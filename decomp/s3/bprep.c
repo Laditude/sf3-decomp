@@ -57,7 +57,7 @@
  *
  * Step 4 (28 Nov 2026; the user's design of 26 Nov, BP16, BP18 A, BP19 B, round 48's BPS9 and BPS10, round 49): the
  * storage bar under the member window (the 2 x 8 mockup): the depot's kinds as X026's withdraw lists them, 10 a page, each
- * its icon and, above 1, its count under it in the game's small digits (BP14: about 66 % of the text). The items take two
+ * its icon and, above 1, its count at the icon's bottom-right corner (round 51, BPS24) in the game's small digits (BP14: about 66 % of the text). The items take two
  * presses (BPS9): A or C picks an item (the member's worn or carried one, or a depot kind: then the cursor goes to the
  * bag's first slot, the user's 26 Nov text), marked by a box when X003 has a cursor free, else blinking on the beat;
  * A or C on a second place swaps the two by the game's rules (a worn slot takes only what the member may wear there; the
@@ -128,7 +128,6 @@
 #define x003_elem_attach    CALLF(0x06036884, void, (u8 *, u8 *, s32))   /* export 11: added to a window as type */
 #define x003_string         CALLF(0x060368C0, void, (const char *, u8 *, s32, s32))   /* export 16: ASCII at (x, y) */
 #define x003_text_at        CALLF(0x060368D8, void, (s32, u8 *, s32, s32))   /* export 18: a message at (x, y) */
-#define x003_msg_width      CALLF(0x0603695C, s32, (s32))          /* export 29: a message's width as laid out */
 #define x003_number_digits  CALLF(0x060368F0, void, (s32, s32, u8 *, s32, s32))   /* export 20: a number in the small
                                                                       digits (value, digits, window, x, y: 8 apart, 8 x 7) */
 #define x003_msg_arg_set    CALLF(0x06036914, void, (s32, s32))    /* export 23: a message argument (value, kind) */
@@ -244,34 +243,29 @@
 #define M_Y                 133                     /* (frame 93-173) */
 #define M_W                 293
 #define M_H                 69
-/* round 50 (BPS17's note, "the text/items in the stat window are still shifted down some pixels, they need to be moved
- * back up a few pixels"): everything in the window 3 lines higher than step 3 had it (the name's top row then on the
- * inside's first line, the last stat row and the second icon row ending on its last: measured 3 lines below the name
- * and 3 into the bottom frame before) */
-#define MW_DY               (-3)
-#define TOP_Y               MW_DY                   /* the name, class, level */
-#define ROW(k)              (15 + MW_DY + 14 * (k)) /* the stats' rows */
+/* rounds 50-51 (BPS17's note "the text/items in the stat window are still shifted down some pixels"; BPS25 "it looks too
+ * tight, we might as well just remove the Magic/Equip/Item headers and realign the magic/item icons to fit the space"):
+ * the window's inside is 69 lines and a text row's ink spans y + 3 .. y + 14. Round 50 had every row 3 lines up (name at
+ * -3, rows 14 apart from 12: the last row's ink ending on the inside's last line); now the name at -1 and the four stat
+ * rows 13 apart from 14, so 2 lines free above the name and 1-2 under the last row */
+#define TOP_Y               (-1)                    /* the name, class, level */
+#define ROW(k)              (14 + 13 * (k))         /* the stats' rows */
 #define L_LABEL             8                       /* HP, MP, MOV, EXP: labels at 8, values ending at 62 */
 #define L_VALUE             62
 #define R_LABEL             70                      /* ATK, DEF, AGL, LCK: at 70, ending at 130 */
 #define R_VALUE             130
-#define HEAD_Y              (12 + MW_DY)            /* MAGIC, EQUIP, ITEM: each centred over its icons (round 50: "should be
-                                                       centered"; the message's width, X003 export 29) */
-#define MSG_MAGIC           0x4F                    /* the headings: the bank's messages (X026 x026_info_draw's MAGIC and */
-#define MSG_EQUIP           0x58                    /* EQUIP; round 48, BPS14 B: ITEM from the bank's text too, its */
-#define MSG_ITEM            0x9B                    /* "ITEM" (every scenario's bank has it at 0x9B, as 0x4F and 0x58) */
-#define ICON_Y(r)           (37 + MW_DY + 24 * (r)) /* icon centres: two rows */
+#define ICON_Y(r)           (28 + 26 * (r))         /* icon centres: two rows (24 high), the first under the name row's ink (to 13),
+                                                       the second ending at line 66 (BPS25: no headings above them any more) */
 #define SPELL_X(c)          (150 + 24 * (c))
 #define WORN_X              208
 #define BAG_X(c)            (248 + 26 * (c))
-#define HEAD_X(cx, msg)     ((cx) - x003_msg_width(msg) / 2)   /* a heading centred on x cx */
 #define ICON_WORN           4                       /* the icon elements: 4 spells, 2 worn, 4 bag, the bar's 10 */
 #define ICON_BAG            6
 #define ICON_BAR            10
 #define ICONS               20
 /* the storage bar (step 4; round 49 A: under the member window, as the 2 x 8 mockup): 10 cells a page, the icons'
- * centres 28 apart, a count under its icon (the small digits' 8 x 7 from (x + 3, y + 3) each: n digits centred at x + 4 n
- * + 3) */
+ * centres 28 apart, a count at its icon's bottom-right corner (the small digits' 8 x 7 from (x + 3, y + 3) each: n digits end at x + 8 n
+ * + 3, the icon's right edge being its centre + 12) */
 #define B_X                 160
 #define B_Y                 192                     /* (frame 174-209) */
 #define B_W                 293
@@ -279,7 +273,7 @@
 #define PAGE                10
 #define BAR_X(c)            (20 + 28 * (c))
 #define BAR_Y               12
-#define COUNT_Y             16
+#define COUNT_Y             14                      /* (the digits' ink y + 3 .. y + 9: ending on the icon's bottom edge, 24) */
 /* the depot's last item id: the modules' BANK_ITEM_LAST. The overlay is built without OPT_SCENARIO_BANKS (banks.h's layer
  * symbols are not linked into it), so tools/decomp/banks_build.py, whose builds carry the scenarios' own items (ids
  * 300-317, X002's rows at BANK_ITEM_ROWS, the icon tables of 318), names them with -DBPREP_BANK_ITEMS=1 */
@@ -1127,9 +1121,6 @@ static void member_draw(s32 m)
     value(r[R_EXP], L_VALUE, ROW(3), TEXT_WHITE);
     for (m = 0; m < STATS; m++) value(r[R_STATS + m], stat_x[m], stat_y[m], TEXT_WHITE);
     x003_colour(TEXT_WHITE);
-    x003_text_at(MSG_MAGIC, S.mwin, HEAD_X((SPELL_X(0) + SPELL_X(1)) / 2, MSG_MAGIC), HEAD_Y);
-    x003_text_at(MSG_EQUIP, S.mwin, HEAD_X(WORN_X, MSG_EQUIP), HEAD_Y);
-    x003_text_at(MSG_ITEM, S.mwin, HEAD_X((BAG_X(0) + BAG_X(1)) / 2, MSG_ITEM), HEAD_Y);
     icons_draw(r);
 }
 
@@ -1149,7 +1140,7 @@ static void kinds_list(void)
 }
 
 /* the bar's page: its kinds' icons (the cells after the last kind empty, the first of them the place an item is stored
- * without one taken: BPS10), a count above 1 under its icon in the small digits (round 49: none for 1) */
+ * without one taken: BPS10), a count above 1 at its icon's bottom-right in the small digits (round 49: none for 1) */
 static void bar_draw(void)
 {
     s32 c, v, n;
@@ -1158,7 +1149,7 @@ static void bar_draw(void)
         v = S.page * PAGE + c < S.nk ? S.kinds[S.page * PAGE + c] : 0;
         icon_set(ICON_BAR + c, item_src(v), 0);
         n = v ? x002_depot_count(v, 0) : 0;
-        if (n > 1) x003_number_digits(n, 0, S.bwin, BAR_X(c) - (n > 9 ? 11 : 7), COUNT_Y);   /* (0: its digits alone;
+        if (n > 1) x003_number_digits(n, 0, S.bwin, BAR_X(c) + 9 - (n > 9 ? 16 : 8), COUNT_Y);   /* (0: its digits alone;
                                                                       n gives n + 1 characters, a space first) */
     }
 }

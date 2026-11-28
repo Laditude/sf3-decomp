@@ -850,15 +850,15 @@ def deploy_expect(h, model, order):
     return want, moved
 
 
-MW_DY = -3                                         # round 50: the member window's text and icons 3 lines higher
-TOP_Y, HEAD_Y = MW_DY, 12 + MW_DY                  # the name row; MAGIC, EQUIP, ITEM
-ROW_Y = tuple(15 + MW_DY + 14 * k for k in range(4))
+TOP_Y = -1                                         # rounds 50-51: the name row; the stat rows 13 apart from 14
+ROW_Y = tuple(14 + 13 * k for k in range(4))
+ICON_Y = lambda r: 28 + 26 * r                     # BPS25: no headings, the two icon rows' centres
 L_VALUE, R_VALUE = 62, 130
 STAT_AT = ((0x85, R_VALUE, ROW_Y[0]), (0x86, R_VALUE, ROW_Y[1]), (0x87, R_VALUE, ROW_Y[2]), (0x88, L_VALUE, ROW_Y[2]),
            (0x89, R_VALUE, ROW_Y[3]))
 STAT_NAMES = ('ATK', 'DEF', 'AGL', 'MOV', 'LCK')
-ICON_AT = tuple((x, y + MW_DY) for x, y in ((150, 37), (174, 37), (150, 61), (174, 61), (208, 37), (208, 61), (248, 37),
-                                              (274, 37), (248, 61), (274, 61)))
+ICON_AT = tuple((x, ICON_Y(r)) for x, r in ((150, 0), (174, 0), (150, 1), (174, 1), (208, 0), (208, 1), (248, 0),
+                                              (274, 0), (248, 1), (274, 1)))
 COL_UP, COL_DOWN, RGB_UP, RGB_DOWN = 19, 20, 0x43F0, 0x47FF   # BP17's light green / light yellow (X003 rows 19, 20)
 ITEM_CG_AT = 0x002E0000                            # where the screen reads ITEM_CG.DAT (X014's backdrop scratch)
 LUT_TABLE, LUT_BASE = 0x0603C300, 0x0603C640
@@ -1033,12 +1033,7 @@ def mw_expect(txt, rec, stats=None):
     for k, (o, x, y) in enumerate(STAT_AT):
         v, c = (stats or {}).get(k, (rec[o], 7))
         out += txt.right(str(v), x, y, c)
-    # MAGIC, EQUIP and the bank's ITEM (round 48, BPS14 B: message 0x9B), each centred over its icons (round 50): x the
-    # column's centre less half the message's width as x003_measure counts it (the font's widths, a dakuten 1)
-    for msg, cx in ((0x4F, (150 + 174) // 2), (0x58, 208), (0x9B, (248 + 274) // 2)):
-        cs = txt.codes(msg, 7)
-        w = sum(1 if c in (0xDE, 0xDF) else txt.width(c) for c, _ in cs)
-        out += txt.place(cs, cx - w // 2, HEAD_Y)
+    # (round 51, BPS25: no MAGIC / EQUIP / ITEM headings)
     return {(x, y): (c, col) for x, y, c, col in out}
 
 
@@ -1164,7 +1159,7 @@ class Items:
 
 # ---- step 4: the storage bar, the pick's marks (round 49 A: under the member window, as the 2 x 8 mockup) -----------
 BAR_GEOM = (160, 192, 293, 24)                    # the bar's window: centre, inside (frame lines 174-209)
-PAGE, BAR_Y, COUNT_Y = 10, 12, 16
+PAGE, BAR_Y, COUNT_Y = 10, 12, 14
 BAR_X = lambda c: 20 + 28 * c
 DEPOT, RARE_INDEX = 0x060311A0, 0x06036520        # X002's depot counts (S3's nibbles, byte counters by x002_rare_init)
 DIGITS = 0x0600D7A8                               # x003_digit's 8 x 7 digit textures (64 bytes each, 1ST's data)
@@ -1211,7 +1206,7 @@ def bar_check(R, h, model, secs, icg, label):
         kinds.append(f'{k:#x} x{n}')
         if n == 1: ones += 1; continue
         many += 1
-        x = BAR_X(c) - (11 if n > 9 else 7)
+        x = BAR_X(c) + 9 - (16 if n > 9 else 8)   # round 51: ending at the icon's right edge
         for j, ch in enumerate(str(n)): want.add((x + 8 * j + 6, COUNT_Y + 6, int(ch)))
     got = {(e['x'], e['y'], dtex.get(vram[e['tex'] * 8:e['tex'] * 8 + 64])) for e in els if e['type'] == 1}
     R.check(not bad and got == want and len(icons) == PAGE,
