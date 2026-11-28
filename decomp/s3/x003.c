@@ -2537,10 +2537,13 @@ ORIG(0x0603A9B0) CURSORS_ORDER void x003_cursors(void)
 #if defined(PLATFORM_PC) || CFG_HAS_INSTANT
 /* (options2a; OPT_MENU_INSTANT_TEXT) whether a stream typing with Message Speed's Instant (GS +0xFC 4) goes on in this frame
  * where it would stop: after a character, a space (32) or a new line (3); not at a window's end (codes 0, 30) or its
- * animation (15) */
+ * animation (15). (28 Nov 2026, textbug) Nor after a wait for a button (1, 2) has been answered: the task has set the window
+ * to close (act 1), and going on read the codes past the message's end, stale buffer words typed as 14-wide kanji
+ * until a 0 came (hundreds of glyphs, the pool of 255 elements used up and the text typed again round the 256-code
+ * ring: Gabriel's room, the Fey dialogue, Message Speed Instant, A at the page's end) */
 static s32 x003_instant_on(s32 code)
 {
-    return CFG_ON(INSTANT_TEXT) && GS[0xFC] == 4 && code != 0 && code != 30 && code != 15;
+    return CFG_ON(INSTANT_TEXT) && GS[0xFC] == 4 && (u32)code > 2 && code != 30 && code != 15;   /* (not 0, 1, 2) */
 }
 #endif
 
