@@ -1868,3 +1868,35 @@ Report Work/runs/agents/2026-11-28_bprep5.md.
   columns as before (spells 150 / 174, worn 208, bag 248 / 274). The text got its room back: name row at -1, stat rows
   `ROW(k)` = 14 + 13 k (were -3 and 12 + 14 k, everything squeezed 3 lines up in round 50), so the ink (y + 3 .. y + 14)
   ends inside the 69-line window. The driver (emu/battle_prep_play.py) models both.
+
+## 28 Nov 2026, rsound: Revised Soundtrack built (REVISED_SOUNDTRACK)
+
+The user (MU2 follow-up, round 50): "just go with A for now and build, will adjust later". Study and data: `Work/runs/agents/
+2026-11-27_soundtrack.md`, `data/music/battle_music.csv` (149 rows). Branch `revised-soundtrack-1`; report
+`Work/runs/agents/2026-11-28_rsound.md`.
+
+- **Data into tables, not into C.** `tools/music/revised_soundtrack.py` reads the CSV and writes the `revised` song of every
+  row that differs from `original`: the scene table's +8 (source `row`) and the front table's music bytes (source `front`).
+  S1/S2/PD: the bank's `rows` / `fronts` (banks_build.py `revised_soundtrack()`, in `banks` and `banks_pd`); S3: X002.BIN's table
+  0x0602F7D0 and front table 0x06030264 (banks_build.py `banks` patches the X002 every all-in-one and S1/S2 image carries;
+  recipes.py `build_revised_soundtrack` writes a patched copy for the S3 builds, passed as `--file X002.BIN=`). Each target is
+  compared with the CSV's `original` first (a table that isn't the CSV's stops the build: all 149 rows matched the Work copies'
+  tables and S3's X002); an id outside 0x01-0x47 is refused. A front byte of 0 takes front 1's song, so every front of a battle
+  with a changed row is written together.
+- **The engine plays them already** (x002 main loop at the battle's start; `x007_front_change` -> export 5 -> export 3 at each
+  front change), so no engine function changed. The scene files' own requests by literal id (S1 X1BTL128, S2 X1BTL226 and X1BTL228,
+  S3 X1BTL328 and X1BTL329) are `RS_PLAY(id)` (decomp/include/revised_soundtrack.h): the literal with the switch off, export 3 with
+  it on. The first form, `s1st_sound_cmd(*(s16 *)(row + 8))`, made X1BTL328's 0x0605EB14 and 0x06060158 outgrow their packed slots
+  ("carries build option code"): export 3 costs the same as the literal. S2 X1BTL226 0x0605F79C still gets 8 bytes over (C 1620,
+  slot 1612) and is relinked as the image takes such files (fitcheck lists it "NOT BUILT": its packed build refuses, the relink
+  is made, and the all-in-one image build took the relinked file).
+- **One valued switch**: the CSV's single `code` row (S2 B28, inside the tank after Mad Garvin arrives) is `RS_GARVIN_SONG=N`
+  (catalog.soundtrack_switches; no switch while it is 0x09), read by `RS_GARVIN()` at the two requests of 0x09 in X1BTL228.
+- **Catalog**: `revised-soundtrack` available, `requires: stha-music` dropped (every revised id is one of S3's own songs;
+  tools/builder/test_framework.py no longer uses it as its example of a Framework item brought in by a requirement), wording
+  through wording.xlsx.
+- **Switch off**: `build.py fitcheck S1 S2 ALL --off --ident` (the 35 packed modules equal the nightly baseline); the five scene files built
+  packed with no switch from the branch and from its parent: byte-identical (Work/tmp/rsound/ident_scenes.py).
+- **Beetle** (emu/revised_soundtrack_play.py, all-in-one with the item on, the user's real saves continued inside battles; 1ST's
+  music queue read from RAM each frame): see the report's table. S2 B18's second floor plays 0x11 (the first time the real game
+  shows that floor with the item), S1 B6 alternates 0x31 / 0x18 across front changes, S2 B28 0x22 / 0x44.
