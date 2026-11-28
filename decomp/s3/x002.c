@@ -1676,6 +1676,7 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
  * them exactly; otherwise the force's members (active and reserve, all of them: X002 has no room to look at their HP, which
  * the overlay counts) must outnumber the battle's slots (bprep_slots, as X012 counts them), else nothing is read and the
  * battle starts as with the switch off. No force: the overlay would return as well */
+__attribute__((optimize("no-bit-tests"), noinline))   /* the locks' compares as compares: a bit mask needs a variable shift (libgcc) */
 static s32 x002_bprep_wanted(u32 bank)
 {
     s32 g = GS[0x102], b = *(s16 *)(GS + 0x18);
