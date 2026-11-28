@@ -489,7 +489,7 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   battle?" ("You still have room in your force." added when you could take more) with the game's own Yes and No icons (from
   your Scenario 3 disc); the buttons are always C, B, A and Start, whatever the game's button settings; Yes starts the battle with your choice,
   each member on the starting cells in the order chosen. Left as it opened, the battle starts exactly as without the screen, and with no more members than places there
-  is no screen and nothing extra is read. Hold Start as the screen goes dark to skip it. Under the portraits, the member the cursor is on: name, class, level, HP,
+  is no screen and nothing extra is read (battles where the story fixes members read it and leave at once). Hold Start as the screen goes dark to skip it. Under the portraits, the member the cursor is on: name, class, level, HP,
   MP, MOV, EXP, ATK, DEF, AGL and LCK (without the maximum HP and MP), the spells, the equipment and the four items they
   carry. Under that, the headquarters storage: ten kinds of item at a time (equipment first, as the HQ lists them), each with
   how many you hold under it in small digits (nothing shown for one). Empty portrait places, empty spell, equipment and item places and the storage's empty places are blank. A opens a small cursor over the equipment and the

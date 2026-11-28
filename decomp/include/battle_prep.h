@@ -96,6 +96,11 @@ typedef struct {
 #define BPREP_PICKS_MAGIC   0x4250          /* 'BP' */
 #define BPREP_PICKS_MAX     26
 
+/* The battles that have an entry in a scenario's lock table (tools/decomp/bprep_build.py _locks; the builder stops when one is
+ * missing here): X002 reads the overlay for these whatever the counts, as the locks can add a member who fights or lower the
+ * limit. Bank 1 is S1, 2 is S2, 0 is S3 (none) */
+#define BPREP_LOCKED(bank, b) (((bank) == 1 && ((b) == 25 || (b) == 28))                                || ((bank) == 2 && ((b) == 47 || (b) == 51 || ((b) >= 54 && (b) <= 58) || (b) == 61                                                    || (b) == 63 || (b) == 68)))
+
 /* The rule for when the screen opens (round 54, the user: "the battle screen should only load when there are more members in
  * the force than there are deployment slots"): the members who could be deployed (the force's, active or in the reserve, with
  * HP, the story's locks counted: bprep.c force_read) must outnumber the battle's slots. X002 does not read the overlay when
