@@ -271,6 +271,13 @@
 #define BAR_X(c)            (20 + 28 * (c))
 #define BAR_Y               12
 #define COUNT_Y             16
+/* the depot's last item id: the modules' BANK_ITEM_LAST. The overlay is built without OPT_SCENARIO_BANKS (banks.h's layer
+ * symbols are not linked into it), so tools/decomp/banks_build.py, whose builds carry the scenarios' own items (ids
+ * 300-317, X002's rows at BANK_ITEM_ROWS, the icon tables of 318), names them with -DBPREP_BANK_ITEMS=1 */
+#ifndef BPREP_BANK_ITEMS
+#define BPREP_BANK_ITEMS    0
+#endif
+#define DEPOT_LAST          (BPREP_BANK_ITEMS ? BANK_ITEM_FIRST + BANK_ITEM_ROWS_N - 1 : BANK_ITEM_LAST)
 #define COL_NAME            6                       /* X026's colours: yellow, green, light grey */
 #define COL_CLASS           4
 #define COL_GREY            14
@@ -343,7 +350,7 @@ static struct {
     s16 giver, pass;                                /* the member whose items were open at the pick; choosing whom to */
     s16 blink, blink_on;                            /* the icon blinking for the pick (-1 none), shown */
     s16 nk;                                         /* the depot's kinds listed; the empty cell after them */
-    s16 kinds[BANK_ITEM_LAST + 2];
+    s16 kinds[DEPOT_LAST + 2];
 } S;
 
 static void member_draw(s32 m);
@@ -1116,7 +1123,7 @@ static void kinds_list(void)
 {
     s32 k, n = 0, e, i;
     for (e = 1; e >= 0; e--)
-        for (k = 0; k <= BANK_ITEM_LAST; k++) {
+        for (k = 0; k <= DEPOT_LAST; k++) {
             if ((x002_equip_slot(k) >= 0) != e || !x002_depot_count(k, 0)) continue;
             for (i = n++; e && i > 0 && x002_item(S.kinds[i - 1])[2] > x002_item(k)[2]; i--) S.kinds[i] = S.kinds[i - 1];
             S.kinds[i] = k;
@@ -1134,7 +1141,8 @@ static void bar_draw(void)
         v = S.page * PAGE + c < S.nk ? S.kinds[S.page * PAGE + c] : 0;
         icon_set(ICON_BAR + c, item_src(v), 0);
         n = v ? x002_depot_count(v, 0) : 0;
-        if (n > 1) x003_number_digits(n, n > 9 ? 2 : 1, S.bwin, BAR_X(c) - (n > 9 ? 11 : 7), COUNT_Y);
+        if (n > 1) x003_number_digits(n, 0, S.bwin, BAR_X(c) - (n > 9 ? 11 : 7), COUNT_Y);   /* (0: its digits alone;
+                                                                      n gives n + 1 characters, a space first) */
     }
 }
 

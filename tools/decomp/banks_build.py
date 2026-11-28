@@ -1283,10 +1283,12 @@ def spbk_file(ids, rep):
 
 def bprep_build(scen, out, rep):
     """tools/decomp/bprep_build.py for scenario SCEN's picture into OUT (the build's switches, the relinked engine's 1ST
-    for its pins, the player's S1 disc from SF3_DISCS) -> the file's path"""
+    for its pins, the player's S1 disc from SF3_DISCS) -> the file's path. Without OPT_SCENARIO_BANKS (banks.h's layer
+    symbols are not linked into the overlay), but with BPREP_BANK_ITEMS: the scenarios' own items (ids 300-317) are in
+    these builds' depot lists (step 4's storage bar, as X026's withdraw)"""
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
-    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join([f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f] + ['-DBPREP_BANK_ITEMS=1'])}
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'bprep_build.py'), '--scenario', scen, '--out', out,
             '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], os.path.join(out, 'bprep.log'), ex, cwd=ROOT):
         sys.exit(f'the battle preparation screen: {os.path.join(out, "bprep.log")}')

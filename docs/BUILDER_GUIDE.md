@@ -1,7 +1,7 @@
 # The SF3Sync builder: a guide for players
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
-date as it is built. Each section says what works today and what is still planned. Last updated 28 Nov 2026: Battle preparation, your round-48 and 49 answers (two rows of portraits that scroll, the 2 x 8 layout, the ITEM heading from the game's text); before that, 27 Nov 2026: Battle preparation, your round-47 answers (the buttons, the game's Yes / No, the windows lower, greyed members, the story's locks; Quality of life); before that, 27 Nov 2026: Battle preparation, its third part (the member window, swapping equipment); before that, 27 Nov 2026: Battle preparation, its second part (the portraits, choosing the force); before that, 27 Nov 2026: Battle preparation, its first part; before that, 27 Nov 2026: Core > Menu's rows built in phase 2a (Instant, Mute, Text Pause, the tints, the sounds, Auto Zoom,
+date as it is built. Each section says what works today and what is still planned. Last updated 28 Nov 2026: Battle preparation, its fourth part (the storage bar, swaps in two presses, passing items between members); before that, 28 Nov 2026: Battle preparation, your round-48 and 49 answers (two rows of portraits that scroll, the 2 x 8 layout, the ITEM heading from the game's text); before that, 27 Nov 2026: Battle preparation, your round-47 answers (the buttons, the game's Yes / No, the windows lower, greyed members, the story's locks; Quality of life); before that, 27 Nov 2026: Battle preparation, its third part (the member window, swapping equipment); before that, 27 Nov 2026: Battle preparation, its second part (the portraits, choosing the force); before that, 27 Nov 2026: Battle preparation, its first part; before that, 27 Nov 2026: Core > Menu's rows built in phase 2a (Instant, Mute, Text Pause, the tints, the sounds, Auto Zoom,
 Auto Orientate; Battle camera memory folded into Auto Orientate's Off); before that, 26 Nov 2026: Widescreen's Picture width setting, 320 or 352 (Tweaks, Graphics); before that, 26 Nov 2026: Core > Menu, the options menu's rows (The tree); before that, 26 Nov 2026: Widescreen's Menus and windows setting (Tweaks, Graphics). Before that, 23 Nov 2026: the Retail debug mode tweak (Tweaks; Test-play's test copy needs it). Before that, 16 Nov 2026 (late): the standalones are their campaign as the Definitive has it (What a standalone has); Core's quality of life is never named when an engine part has no room. Before that, 15 Nov 2026: the First-person camera tweak (Tweaks, Graphics). Before that, 14 Nov 2026: the Weapon models editor (see Weapon models). Before that, 13 Nov 2026 (later): the catalog's sections (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks; see The tree). Earlier that day: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
 user's list of 66 items added to the catalog (a Difficulty mods folder, Randomizers, Tweaks groups), and the number of
 characters is no longer a setting: each character mod adds its own (up to 126).
@@ -471,7 +471,7 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   page 3 of the in-game options offer the same five values; 0 % silences his hum. Combat songs the
   game has to read from the disc (a monster's theme from a group that isn't loaded) still read it as the original does, and
   the map's music is read back after the scene before it carries on, so the load times are the original's.
-- **Battle preparation** (27 Nov 2026, three of five parts; Quality of life, **off by default**): before a battle, as it
+- **Battle preparation** (27-28 Nov 2026, four of five parts; Quality of life, **off by default**): before a battle, as it
   loads, a screen opens over a view from the Lookover tower (Scenario 1 the walled valley, Scenario 2 the coastal mountains,
   Scenario 3 the snowy peaks, widened to the screen with the edges stretched). The views are read from your Scenario 1 disc
   when the image is built; without it the screen is black (film clips are planned for that case). Over it the force's
@@ -485,12 +485,20 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   each member on the starting cells in the order chosen. Left as it opened, the battle starts exactly as without the screen.
   Hold Start as the screen goes dark to skip it. Under the portraits, the member the cursor is on: name, class, level, HP,
   MP, MOV, EXP, ATK, DEF, AGL and LCK (without the maximum HP and MP), the spells, the equipment and the four items they
-  carry. A opens a small cursor over the equipment and the items: A or C on an item they carry puts it on in place of what
-  they wear in that hand, by the game's own rules (it must be equipment they can wear, and what they wear there must not be
-  cursed or unremovable; a broken item can be worn, as in the field). While the cursor is on such an item, the stats it would
-  change flicker between the value now (white) and the value with it on (light green higher, light yellow lower). B puts the
-  cursor away. Swaps are kept even when the force is left as it was. The storage bar and passing items between members follow
-  in the next parts; in the Premium Disc the screen shows its picture only for now.
+  carry. Under that, the headquarters storage: ten kinds of item at a time (equipment first, as the HQ lists them), each with
+  how many you hold under it in small digits (nothing shown for one). A opens a small cursor over the equipment and the
+  items; Down from the items goes to the storage and Up comes back; L and R, or Left and Right past its ends, turn the
+  storage's pages. Items move in two presses: A or C picks one (a box goes round it, or it blinks when the screen has no box
+  free), then A or C on a second place swaps the two. Picking from the storage puts the cursor on the first item slot. The
+  game's own rules apply: a worn slot only takes equipment the member can wear there, cursed or unremovable equipment stays
+  on (a broken item can be worn, as in the field), and the storage keeps no key items, no broken items and no more than it
+  holds of a kind; a worn item may also go to an empty item slot, or to the empty place after the storage's last item. To
+  give an item to another member, pick it and press Up past the top row: the portrait cursor moves, the window shows each
+  member, the giver's portrait stays marked, and A or C drops the item in that member's items (when they carry four, their
+  items open to pick one to swap, as in the field); then you are back in the giver's items. While the cursor is on an item
+  that would be put on, the stats it would change flicker between the value now (white) and the value with it on (light
+  green higher, light yellow lower). B goes back a step (to the giver, then the pick dropped, then the cursor away). Item
+  moves are kept even when the force is left as it was. In the Premium Disc the screen shows its picture only for now.
 
 Each mod has a small badge: **SF3Sync** (the project's own), **Premium Disc** (a fix Sega made there, brought to the
 whole game) or **Translation patcher** (an item of the SF3 Translation Project's patcher). Mods you add yourself
