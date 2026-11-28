@@ -1550,6 +1550,8 @@ def run(a):
                 if tk == 'CHK':
                     h.run(4); f += 4
                     grid_check(R, h, model, state_sections(h.state_bytes()), f'after "{ev}"')
+                    blank_check(R, h, state_sections(h.state_bytes()), f'after "{ev}"')
+                    R.shot('chk')
                     continue
                 if tk == 'MW':
                     h.run(4); f += 4
