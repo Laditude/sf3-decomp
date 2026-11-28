@@ -49,7 +49,7 @@ def header():
     out = {}
     for k in ('BPREP_BASE', 'BPREP_CODE_BYTES', 'BPREP_MAGIC', 'BPREP_VERSION', 'BPREP_PICS_MAX', 'BPREP_NONE',
               'BPREP_BUF', 'BPREP_PIC_W', 'BPREP_PIC_H', 'BPREP_PIC_COLOURS', 'BPREP_LOCKS_MAX', 'BPREP_LOCK_SKIP',
-              'BPREP_LOCK_OUT', 'BPREP_LOCK_IN', 'BPREP_FLAG_ANY', 'BPREP_FLAG_SET'):
+              'BPREP_LOCK_OUT', 'BPREP_LOCK_IN', 'BPREP_LOCK_GUEST', 'BPREP_FLAG_ANY', 'BPREP_FLAG_SET'):
         out[k] = int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1).rstrip('u'), 0)
     out['BPREP_TABLE_OFS'] = out['BPREP_CODE_BYTES'] - 0x100
     return out
@@ -198,14 +198,15 @@ def yes_no_icons(track):
 # S1 25 (X1BTL125's slot 18 forces Dantares, Masqurin, Grace and fits the party to 11, Murasame the 12th); S1 28
 # (X1BTL128's slot 26 sends Fynnding to the second front); S2 47 Zero (slot 4), 51 David (slot 4), 54-58 Donhort (slot 27),
 # 61 no screen (Saraband Prison: X1SAR_E5 moved ten members to force 3), 63 Medion, Campbell, Syntesis, Uryudo and Garosh
-# (flag 0x412 clear) or Jade (set) (slot 18), 68 David to the second front (slot 18)
+# (flag 0x412 clear) or Jade (set) (slot 18), 68 David to the second front (slot 18). S2 47's Zero is a guest (28 Nov,
+# bprep3b: with the screen skipped the game deploys the table's 7 and its own code puts Zero at (31, 22) as an 8th)
 
 def _locks():
-    S, O, I, A, F = (H['BPREP_LOCK_SKIP'], H['BPREP_LOCK_OUT'], H['BPREP_LOCK_IN'], H['BPREP_FLAG_ANY'],
-                     H['BPREP_FLAG_SET'])
+    S, O, I, A, F, G = (H['BPREP_LOCK_SKIP'], H['BPREP_LOCK_OUT'], H['BPREP_LOCK_IN'], H['BPREP_FLAG_ANY'],
+                        H['BPREP_FLAG_SET'], H['BPREP_LOCK_GUEST'])
     return {
         'S1': [(25, I, 1, 11, A), (25, I, 2, 11, A), (25, I, 3, 11, A), (28, O, 19, 0, A)],
-        'S2': [(47, I, 27, 0, A), (51, I, 29, 0, A)] + [(b, I, 32, 0, A) for b in range(54, 59)]
+        'S2': [(47, G, 27, 0, A), (51, I, 29, 0, A)] + [(b, I, 32, 0, A) for b in range(54, 59)]
               + [(61, S, 0, 0, A)] + [(63, I, c, 0, A) for c in (20, 21, 22, 23)]
               + [(63, I, 36, 0, 0x412), (63, I, 37, 0, 0x412 | F), (68, O, 29, 0, A)],
         'S3': [],

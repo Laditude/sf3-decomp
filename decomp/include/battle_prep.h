@@ -75,6 +75,10 @@ typedef struct {
 #define BPREP_LOCK_SKIP     1               /* no screen for this battle */
 #define BPREP_LOCK_OUT      2               /* the member is kept out: faded, refused */
 #define BPREP_LOCK_IN       3               /* the member fights: chosen and locked (added when not in the force) */
+#define BPREP_LOCK_GUEST    4               /* as IN, but the battle's own code places the member off the table's slots
+                                               after X012's deployment (S2 47's Zero at (31, 22), measured with the screen
+                                               skipped): one more than the table's limit, and last in the pick order so
+                                               the table's slots go to the others, as the game's id order has it */
 #define BPREP_FLAG_ANY      0xFFFF
 #define BPREP_FLAG_SET      0x8000
 

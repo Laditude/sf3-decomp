@@ -41,8 +41,8 @@ which loads in its own bank). The battle's load is watched each frame:
 --hold-start: Start held from the load to the deployment (BP6: the screen skipped; the overlay's table never read).
 --fresh-battle: SYNTHETIC, a save made during a battle (flag 0x109 set: it would resume, no deployment, no screen) started
   over: the flag cleared the moment the game state shows the save's scene (as reserves_play.py --fresh-battle).
---all-in-force: SYNTHETIC, every character 0-59 not in the force put into its reserve at the load (a force of 60: three
-  pages, for BP16's page turns).
+--all-in-force: SYNTHETIC, every character 0-59 not in the force put into its reserve at the load (a force of 60: eight
+  rows, for BPS15's scrolling).
 From the deployment, AFTER frames (default 3,000) are played with lockstep.py's auto input (B tapped every 20 frames, the
 characters on the battlefield given the AI flag every 30) and SGL's seed written to 0x12345678 then and after every frame
 (as game_lockstep.py does), and the logic memory (the character and monster records, the game state with its play time (+4)
@@ -85,7 +85,7 @@ MASK = [(0x06030C50 + 4, 4)]                               # the play time (V-bl
 # it returns: whether a frame's end falls inside it is the code's timing (the images' X002 lies differently)
 MASK_IMAGE = [(0x06030C50 + 0x1A, 2), (0x06030FA0 + (0x246 >> 3), 1, 1 << (0x246 & 7))]
 SEED, SEED_HELD = 0x060FFF3C, 0x12345678
-COLS, ROWS, CELLS, CELL_W, CELL_H = 8, 3, 24, 36, 34
+COLS, ROWS, CELLS, CELL_W, CELL_H = 8, 2, 16, 36, 34          # round 48, BPS15: 2 rows of 8 shown, scrolled a row at a time
 HEROES = (0, 0x14, 7)
 # RetroPad ids for the Saturn's buttons in Beetle (ENGINE_NOTES "Buttons in the field"): Saturn A = B, B = A, C = R
 SATURN = {'A': 'B', 'B': 'A', 'C': 'R', 'S': 'START', 'L': 'LEFT', 'R': 'RIGHT', 'U': 'UP', 'D': 'DOWN'}
@@ -199,10 +199,12 @@ class Model:
               if b == self.battle and (fl is None or (self.flag(fl & 0x7FFF) == bool(fl & 0x8000)))]
         self.skip = any(k == 'skip' for k, _, _ in lk)
         self.out = {c for k, c, _ in lk if k == 'out'}
-        self.forced = {c for k, c, _ in lk if k == 'in'}
+        # a guest (S2 47's Zero): made to fight, placed by the battle's own code off the table: one over the limit, written last
+        self.guests = {c for k, c, _ in lk if k == 'guest'}
+        self.forced = {c for k, c, _ in lk if k == 'in'} | self.guests
         self.ids = sorted(set(self.ids) | self.forced)
         plain_limit = self.limit
-        self.limit = next((lim for _, _, lim in lk if lim), self.limit)
+        self.limit = next((lim for _, _, lim in lk if lim), self.limit) + sum(1 for k, _, _ in lk if k == 'guest')
         on = [i for i in self.ids if not self.nib[i] & 8 and self.nib[i] & 7 == self.g]
         if ra and len(on) > self.limit:
             ld = self.lead
@@ -224,7 +226,7 @@ class Model:
         self.adjusted = self.order != plain
         lock = {self.lead, 0x1F} | (set(HEROES) if ra else set())
         self.locked = {i for i in self.order if i in lock} | self.forced
-        self.page = self.row = self.col = 0
+        self.top = self.row = self.col = 0                  # the first row shown; the cursor's row in the list, its column
         self.prompt = None                                  # None: the grid; else the prompt's choice (0 yes, 1 no)
         self.left = False
         self.events = []
@@ -314,39 +316,34 @@ class Model:
         return out
 
     @property
-    def pages(self):
-        return (len(self.ids) + CELLS - 1) // CELLS
+    def rows(self):
+        return (len(self.ids) + COLS - 1) // COLS
 
     def member(self):
-        return self.page * CELLS + self.row * COLS + self.col
+        return self.row * COLS + self.col
 
     def room(self):
         return len(self.order) < self.limit and any(i not in self.order and not self.refused(i) for i in self.ids)
 
     def move(self, d):
-        col, row, page, n = self.col, self.row, self.page, len(self.ids)
+        """round 48, BPS15 (vertical scrolling): Left / Right within the row (its ends stop), Up / Down a row, the two rows
+        shown following the cursor a row at a time; onto a short last row: its last member"""
+        col, row, top, n = self.col, self.row, self.top, len(self.ids)
         if d == 'L':
             col -= 1
-            if col < 0:
-                if page == 0: return
-                page, col = page - 1, COLS - 1
+            if col < 0: return
         elif d == 'R':
             col += 1
-            if col >= COLS:
-                if page + 1 >= self.pages: return
-                page, col = page + 1, 0
-            elif page * CELLS + row * COLS + col >= n: return
+            if col >= COLS or row * COLS + col >= n: return
         elif d == 'U':
             row -= 1
             if row < 0: return
         else:
             row += 1
-            if row >= ROWS or page * CELLS + row * COLS >= n: return
-        m = page * CELLS + row * COLS + col
-        if m >= n:
-            k = n - 1 - page * CELLS
-            row, col = k // COLS, k % COLS
-        self.page, self.row, self.col = page, row, col
+            if row >= self.rows: return
+        top = min(top, row) if row < top else (row - ROWS + 1 if row >= top + ROWS else top)
+        if row * COLS + col >= n: col = n - 1 - row * COLS
+        self.top, self.row, self.col = top, row, col
 
     def token(self, t):
         """one token played; returns what happened (for the report)"""
@@ -363,8 +360,8 @@ class Model:
             self.items, self.icol, self.irow = True, 1, 0
             return f'A: the item cursor out on {self.where()}'
         if t in 'LRUD':
-            before = (self.page, self.row, self.col); self.move(t)
-            return f'cursor {before} -> {(self.page, self.row, self.col)}'
+            before = (self.row, self.col, self.top); self.move(t)
+            return f'cursor (row, col, top row) {before} -> {(self.row, self.col, self.top)}'
         if t == 'S':
             self.prompt = 0; return 'Start: the prompt' + (' with the room line' if self.room() else '')
         m = self.member()
@@ -382,10 +379,14 @@ class Model:
     def changed(self):
         return self.order != self.order0 or self.adjusted
 
+    def written(self):
+        """the pick order as the screen writes it (BPREP_PICKS): the picks in order, the story's guests after them"""
+        return [c for c in self.order if c not in self.guests] + [c for c in self.order if c in self.guests]
+
     def path(self, m):
-        """tokens moving the cursor to member index m (one page: rows and columns)"""
+        """tokens moving the cursor to member index m (rows, scrolled as they go, and columns)"""
         out = []
-        tr, tc = (m % CELLS) // COLS, m % COLS
+        tr, tc = m // COLS, m % COLS
         r, c = self.row, self.col
         out += ['U'] * max(0, r - tr) + ['D'] * max(0, tr - r)
         out += ['L'] * max(0, c - tc) + ['R'] * max(0, tc - c)
@@ -446,7 +447,7 @@ def grid_check(R, h, model, secs, label):
     if gp != b''.join(struct.pack('>H', i | i << 5 | i << 10) for i in range(32)):
         bad.append('CRAM palette 3 0x20-0x3F is not the 32 greys')
     offs = struct.unpack_from('>256i', big, 0)
-    first = model.page * CELLS
+    first = model.top * COLS
     on_page = model.ids[first:first + CELLS]
     have = [(k, cid) for k, cid in enumerate(on_page) if offs[cid * 4 + tier(model.rec[cid])] > 0]
     if have:
@@ -468,7 +469,7 @@ def grid_check(R, h, model, secs, label):
         n_faces += 1
     extra = [p for p in cells if p not in expect]
     R.check(not bad and not extra and n_faces == len(have),
-            f'{label}: page {model.page + 1} of {model.pages}: {n_faces} faces at their cells ({tex_ok} textures = the member\'s '
+            f'{label}: rows {model.top + 1}-{min(model.top + ROWS, model.rows)} of {model.rows} shown: {n_faces} faces at their cells ({tex_ok} textures = the member\'s '
             f'FACE32 picture), chosen {sum(1 for _, c in have if c in model.order)} at 0x2100, {n_grey} greyed (no HP) at 0x2300 '
             f'(the picture through the greys, palette 3 0x20-0x3F), the rest faded at 0x2200'
             + (f'; kept out {sorted(model.out & set(on_page))}, made to fight {sorted(model.forced & set(on_page))}' if model.out or model.forced else '')
@@ -485,7 +486,9 @@ def windows_open(h):
 
 
 # ---- step 3: the member window and the item cursor (the user's design of 26 Nov, BP15, BP17; the mockup's places) -------
-MW_GEOM = (160, 157 + 16, 293, 69)                 # the member window: centre, inside (BP15: 69 lines; round 47: 16 lower)
+MW_GEOM = (160, 133, 293, 69)                      # the member window: centre, inside (BP15: 69 lines; round 48: under the grid)
+GRID_GEOM = (160, 53, 293, 67)                     # the grid's window (round 48, BPS15: 2 rows, the frame from line 14)
+SHOWN = (8, 231)                                   # the lines a TV and the emulator's picture show of X003's 240
 Q_CENTRE = (160, 156 + 16)                         # the prompt's text window
 QI = {'yes': (107, 0xD4), 'no': (0xD6, 0xD4), 'label': (0xA0, 0xD4)}   # X021's question (x021_question mode 0)
 GREY0 = 0x20                                       # BPS7's greys: palette 3 0x20-0x3F
@@ -493,10 +496,42 @@ GREY0 = 0x20                                       # BPS7's greys: palette 3 0x2
 # flag | 0x8000: holds while it is set, else while clear)
 STORY_LOCKS = {
     1: [(25, 'in', 1, 11, None), (25, 'in', 2, 11, None), (25, 'in', 3, 11, None), (28, 'out', 19, 0, None)],
-    2: [(47, 'in', 27, 0, None), (51, 'in', 29, 0, None)] + [(b, 'in', 32, 0, None) for b in range(54, 59)]
+    2: [(47, 'guest', 27, 0, None), (51, 'in', 29, 0, None)] + [(b, 'in', 32, 0, None) for b in range(54, 59)]
        + [(61, 'skip', 0, 0, None)] + [(63, 'in', c, 0, None) for c in (20, 21, 22, 23)]
        + [(63, 'in', 36, 0, 0x412), (63, 'in', 37, 0, 0x412 | 0x8000), (68, 'out', 29, 0, None)],
 }
+# the battle's own code after X012's deployment (x012_battle_deploy's hook 27, the scene's) puts these members elsewhere
+# (bank, battle id): {character: cell}. Measured 28 Nov with the screen skipped (Start held: the game's own code on the
+# user's saves, Work/tmp/bprep3b/out/bp3h_s2_*): S2 47 Zero (31, 22) (an 8th beside the table's 7), 55 Zero (11, 34) and
+# Donhort (9, 53) (off their slots), 57 Donhort (34, 19) (without HP: no slot, placed all the same). S2 63: X1BTL223's
+# hook 27 (0x06060678, decomp/s2/scenes/x1btl223.c) gives every deployed member a cell of its own list (HOOK63)
+BATTLE_CELLS = {(2, 0x2F): {27: (31, 22)}, (2, 0x37): {27: (11, 34), 32: (9, 53)}, (2, 0x39): {32: (34, 19)}}
+HOOK63_LIST, HOOK63_FIXED = 0x06062194, {20: 0, 22: 1, 23: 2, 21: 3, 36: 4, 37: 4}
+
+
+def deploy_expect(h, model, order):
+    """({character: cell}, what the battle's code moved) the deployment gives: x012_deploy_members (ORDER's members over the
+    table's usable slots in turn, a member without HP skipped without a slot), then the battle's own code (BATTLE_CELLS;
+    S2 63: f_06060678, every deployed member by the hook's list in id order (bank_s2_force_list): Medion, Syntesis,
+    Uryudo, Campbell, Garosh or Jade at entries 0-4, the rest from entry 5)"""
+    want, it = {}, iter(order)
+    for x, y in model.slots:
+        c = next((c for c in it if model.hp[c] > 0), None)
+        if c is None: break
+        want[c] = (x & 0xFF, y & 0xFF)
+    moved = {}
+    for c, cell in BATTLE_CELLS.get((model.bank, model.battle), {}).items():
+        if c in order: want[c] = moved[c] = cell
+    if (model.bank, model.battle) == (2, 0x3F):
+        k = 5
+        for c in sorted(want):
+            if c in HOOK63_FIXED: e = HOOK63_FIXED[c]
+            else: e, k = k, k + 1
+            x, y = struct.unpack('>hh', h.read(HOOK63_LIST + 4 * e, 4))
+            want[c] = moved[c] = (x & 0xFF, y & 0xFF)
+    return want, moved
+
+
 ROW_Y = (15, 29, 43, 57)
 L_VALUE, R_VALUE = 62, 130
 STAT_AT = ((0x85, R_VALUE, 15), (0x86, R_VALUE, 29), (0x87, R_VALUE, 43), (0x88, L_VALUE, 43), (0x89, R_VALUE, 57))
@@ -677,7 +712,7 @@ def mw_expect(txt, rec, stats=None):
         v, c = (stats or {}).get(k, (rec[o], 7))
         out += txt.right(str(v), x, y, c)
     out += txt.place(txt.codes(0x4F, 7), 136, 12) + txt.place(txt.codes(0x58, 7), 186, 12)
-    out += txt.place([(ord(c), 7) for c in 'ITEM'], 238, 12)
+    out += txt.place(txt.codes(0x9B, 7), 238, 12)         # round 48, BPS14 B: the bank's ITEM (message 0x9B)
     return {(x, y): (c, col) for x, y, c, col in out}
 
 
@@ -924,8 +959,9 @@ def question_check(R, h, txt, secs, fb, model, n, q, mw):
     if q:
         got = sorted((e['y'] - 8, e['x'] - 6, txt.by_tex.get(tex_rows(vram, e['tex'] * 8))) for e in elems(h, q) if e['type'] == 1)
         lines = {}
-        for y, x, c in got: lines.setdefault(y, []).append(chr(c) if c else '?')
-        text = [''.join(v).replace('?', '') for _, v in sorted(lines.items())]
+        # (a character whose texture is no glyph of the font shows as U+FFFD and fails the check: the text's own "?" stays)
+        for y, x, c in got: lines.setdefault(y, []).append(chr(c) if c else '\ufffd')
+        text = [''.join(v) for _, v in sorted(lines.items())]
         want = ['Areyoureadyforbattle?'] + (['Youstillhaveroominyourforce.'] if model.room() else [])
         if text != want: bad.append(f'text {text}, the model {want}')
     R.check(not bad and n == 5, f'the prompt: {n} X003 windows (the grid, the text, X021\'s yes, no and label; the member window '
@@ -973,7 +1009,7 @@ def run(a):
                 if (fl[i >> 1] >> s) & 7 != g:
                     fl[i >> 1] = (fl[i >> 1] & ~(15 << s) & 0xFF) | ((g | 8) << s); added.append(i)
             h.write(FLAGS, bytes(fl))
-            R.say(f'boot frame {f}: SYNTHETIC: characters {added} put into force {g}\'s reserve (a force of 60, three pages)')
+            R.say(f'boot frame {f}: SYNTHETIC: characters {added} put into force {g}\'s reserve (a force of 60, eight rows)')
         raise Loaded()
     try:
         ok = R.boot(at_load)
@@ -1025,6 +1061,17 @@ def run(a):
                   f'limit {model.limit} (the table\'s usable force slots); the opening choice {model.order}; locked '
                   f'{sorted(model.locked)}; without HP {[i for i in model.ids if model.hp[i] <= 0]}')
             grid_check(R, h, model, secs, 'the opening grid')
+            # round 48, BPS15 (the 2 x 8 mockup): the grid's window and the member window opened at their places (X003's
+            # window records), the grid's frame (6 lines outside a window's inside) within the lines shown, the member
+            # window's frame right under it, at least 36 lines left under that for step 4's storage bar
+            fr = lambda g: (g[1] - g[3] // 2 - 6, g[1] + g[3] // 2 + 6)
+            (gt, gb), (mt, mb) = fr(GRID_GEOM), fr(MW_GEOM)
+            gw_, mw_ = find_window(h, *GRID_GEOM), find_window(h, *MW_GEOM)
+            R.check(bool(gw_ and mw_) and gt >= SHOWN[0] and gb < mt and SHOWN[1] - mb >= 36,
+                    f"the layout: the grid's window"
+                    f' {GRID_GEOM} (frame lines {gt}-{gb}, the lines shown {SHOWN[0]}-{SHOWN[1]}), '
+                    f'the member window {MW_GEOM} (frame {mt}-{mb}), lines {mb + 1}-{SHOWN[1]} ({SHOWN[1] - mb}) left for the '
+                    f'storage bar' + ('' if gw_ and mw_ else f'; open: grid {bool(gw_)}, member window {bool(mw_)}'))
             # step 3: ITEM_CG.DAT as read, BP17's colours, the member window for the first member
             txt = Text(h)
             dicg = disc_file(a.image, 'ITEM_CG.DAT')
@@ -1101,11 +1148,12 @@ def run(a):
                 pk = h.read(PICKS, 32)
                 if model.changed():
                     want = [((model.g if i in model.order else model.g | 8) if i in model.ids else nib_up[i]) for i in range(60)]
-                    wpk = struct.pack('>Hh', H['BPREP_PICKS_MAGIC'], model.battle) + bytes([model.g, len(model.order[:H['BPREP_PICKS_MAX']])]) \
-                        + bytes(model.order[:H['BPREP_PICKS_MAX']])
+                    wr = model.written()[:H['BPREP_PICKS_MAX']]
+                    wpk = struct.pack('>Hh', H['BPREP_PICKS_MAGIC'], model.battle) + bytes([model.g, len(wr)]) + bytes(wr)
                     R.check(nib == want, f'the force written: {model.order} active (X002 export 22), the rest of force {model.g} in the reserve'
                             + ('' if nib == want else f'; differs at {[i for i in range(60) if nib[i] != want[i]]}'))
-                    R.check(pk[:len(wpk)] == wpk, f'BPREP_PICKS: battle {model.battle:#x}, force {model.g}, the pick order {model.order}'
+                    R.check(pk[:len(wpk)] == wpk, f'BPREP_PICKS: battle {model.battle:#x}, force {model.g}, the pick order {wr}'
+                            + (f' (the guests {sorted(model.guests)} last)' if model.guests else '')
                             + ('' if pk[:len(wpk)] == wpk else f' (memory: {pk.hex()})'))
                 else:
                     R.check(nib == nib_up, 'left as it opened: the force nibbles unchanged')
@@ -1126,14 +1174,22 @@ def run(a):
     marks['deploy'] = deployed
     bid = h.r16(R.gs() + 0x18)
     R.say(f'frame {deployed} (+{deployed - t0}): battle {bid:#04x} deployed: {R.names(on)}')
-    if a.hold_start: R.check('code' not in marks, 'Start held: the screen skipped (the overlay never read)')
+    if a.hold_start:
+        R.check('code' not in marks, 'Start held: the screen skipped (the overlay never read)')
+        # the game's own deployment (no screen): each deployed member's cell against the force table's usable slots, so
+        # that cells the battle's own code gives (its hook 27, after x012_deploy_members) show as off their slot
+        m0 = Model(h, ra, R.bank)
+        sl = [(x & 0xFF, y & 0xFF) for x, y in m0.table_slots()]
+        cl = {i: (h.read(CHARS + 0xB0 * i + 0x7C, 1)[0], h.read(CHARS + 0xB0 * i + 0x7E, 1)[0]) for i in on}
+        R.say(f'  the original\'s deployment: force {m0.g}, table slots {sl}; '
+              + ', '.join(f'{i} {cl[i]} ' + (f'slot {sl.index(cl[i])}' if cl[i] in sl else 'OFF the table') for i in on))
     elif pre.get('skip'): R.check('code' in marks and 'up' not in marks, 'the story\'s skip (S2 61, BPS8 A): the overlay read, '
                                    'no screen shown, the battle deployed')
     elif a.bprep: R.check('up' in marks and 'left' in marks, 'the screen shown and left')
     if model:
-        order = (model.order if model.changed() else model.order0)
+        order = (model.written() if model.changed() else model.order0)
         cells = {i: (h.read(CHARS + 0xB0 * i + 0x7C, 1)[0], h.read(CHARS + 0xB0 * i + 0x7E, 1)[0]) for i in on}
-        want = {cid: (x & 0xFF, y & 0xFF) for cid, (x, y) in zip(order, model.slots)}
+        want, moved = deploy_expect(h, model, order)
         mine = [i for i in on if model.nib[i] & 7 == model.g or i in model.forced]
         f2 = set(model.table_slots(4)) if model.out else set()       # a second front (table 4: the benched members)
         front2 = [i for i in mine if (cells[i][0], cells[i][1]) in {(x & 0xFF, y & 0xFF) for x, y in f2}]
@@ -1142,8 +1198,9 @@ def run(a):
             R.check(all(c in front2 for c in model.out if c in on), f'the second front (table 4, {len(f2)} usable slots): '
                     f'{front2}; kept out of the main team by the story {sorted(model.out)} there')
         R.check(sorted(mine) == sorted(want) and all(cells[i] == want[i] for i in want),
-                f'the deployment: force {model.g}\'s {len(want)} on the table\'s first {len(want)} usable force slots in the order '
-                f'{order} (BP22: the pick order{"" if model.changed() else ", here the opening id order"})'
+                f'the deployment: force {model.g}\'s {len(want)}: the order {order} over the table\'s usable force slots (BP22: the '
+                f'pick order{"" if model.changed() else ", here the opening id order"}; no slot for a member without HP)'
+                + (f', then the battle\'s own code: {moved}' if moved else '')
                 + ('' if sorted(mine) == sorted(want) else f'; deployed {sorted(mine)}')
                 + ('' if all(cells.get(i) == want[i] for i in want) else
                    f'; cells {[(i, cells.get(i), want[i]) for i in want if cells.get(i) != want[i]]}'))
