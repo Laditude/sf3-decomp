@@ -1910,14 +1910,16 @@ Report Work/runs/agents/2026-11-28_bprep6.md. Branch battle-prep-6.
   of source -1 in the overlay (the faces and icons copy from BUF). The driver checks it (`blank_check`: every 8 x 8 sprite's
   64 texture bytes are 0, and 16 + 10 + 10 elements are in the command list).
 - **When the screen opens (round 54, adds to BP6)**: only when the members who could be deployed outnumber the battle's slots.
-  `bprep_slots(g)` (the old `battle_limit`, now in battle_prep.h) and `bprep_viable()` (the force's members, active or in the
-  reserve, with HP above 0) are shared. X002 (`x002_bprep_wanted`, called in x002_main's screen condition after the
-  existing ones): the PD (bank 3) as before; a force of 0 or over 4: none; viable above slots: the overlay is read as
-  before; otherwise only the file's last 2 KB sector (its table) is read, to see whether the story's locks have an entry for
-  this battle (a lock can add a member who fights or lower the limit); none: nothing more is read and the battle starts as with
-  the switch off; an entry: the overlay is read (after `file_idle`'s wait for the same file's GFS handle) and its `force_read`
-  counts the locks: members with HP or made to fight, less those kept out, against the limit with the locks' own
-  (S1 25's 11, a guest's one more); not above: no screen.
+  `bprep_slots(g)` (the old `battle_limit`, now in battle_prep.h) is shared. X002 (`x002_bprep_wanted`, called in x002_main's
+  screen condition after the existing ones): the PD (bank 3) as before; a force of 0 or over 4: none; the force's members (X002
+  export 20's count: active and reserve, HP not looked at: X002 has no room for that, 360 bytes were all it could take) above
+  the slots: the overlay is read as before; otherwise only the file's last 2 KB sector (its table) is read, to see whether the
+  story's locks have an entry for this battle (a lock can add a member who fights or lower the limit); none: nothing more is
+  read and the battle starts as with the switch off; an entry: the overlay is read (after `file_idle`'s wait for the same file's
+  GFS handle). The overlay's `force_read` then counts exactly: members with HP or made to fight, less those kept out, against
+  the limit with the locks' own (S1 25's 11, a guest's one more); not above: no screen (bprep_main returns at once). So a
+  force with more members than slots of whom too few have HP still reads the overlay, which leaves at once.
+  X002 with the switch is 360 bytes longer (the first version, 432 with an HP loop, was 60 over ALL's room).
 - **Not changed**: BP6's exclusions, holding Start, the PD's picture, RESERVES_ALWAYS' fit.
 
 ## 28 Nov 2026, rsound: Revised Soundtrack built (REVISED_SOUNDTRACK)
