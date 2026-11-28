@@ -1851,3 +1851,8 @@ Work/runs/agents/2026-11-28_bprep4.md.
 - **Cursors**: X003's four are the grid's, its two arrows and the item cursor; the pick's box and the giver's box take
   what is left after them (`marks` runs last), else the picked icon blinks (proven with every character in the force,
   SYNTHETIC, the grid scrolled so both arrows are out).
+- **Round 50** (answers_50.md): BPS19 B in `cursor_move` (only the last row can be short, so Left past a row's first
+  always lands on a full row's last); the member window's contents 3 lines higher (MW_DY: measured on the S3 screen, the
+  name's top 3 lines under the inside's first line and the last stat row and second icon row 3 into the bottom frame),
+  the headings centred with X003 export 29's width; BPS17 A needed no change in the overlay (David and Fynnding were
+  already refused): the driver now models the battles' own fill (FILLS, `Model.filled`) and the runs show it.

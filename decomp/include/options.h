@@ -1152,7 +1152,10 @@
  * or, with no X003 cursor free, a blink) by the game's rules (x008_equip_ask, x026_deposit / x026_depot_full; BPS10: a worn
  * piece to an empty bag slot or the bar's empty cell), L / R and the bar's ends turn its pages (BP16), passing to another
  * member (BP19: Up from the items to the portraits, A or C drops it in their bag or, full, opens theirs for an exchange
- * as x008_item_give); the file's first 0x4000 bytes (was 0x3000). Step 5 (the cases) follows.
+ * as x008_item_give); the file's first 0x4000 bytes (was 0x3000). Round 50 (28 Nov 2026): Left / Right past a
+ * row's ends go on to the previous row's last member or the next row's first (BPS19 B); the member window's text and
+ * icons 3 lines higher, MAGIC / EQUIP / ITEM centred over their icons; BPS17 A (the story's kept-out refused, the
+ * battle's own fill after the screen kept). Step 5 (the cases) follows.
  * Catalog battle-preparation (Quality of life) */
 #ifndef OPT_BATTLE_PREP
 #define OPT_BATTLE_PREP 0
