@@ -1628,7 +1628,7 @@ ORIG(0x0605E8B0) void f_0605E8B0(void)
   x012_e19(0x3c,0x80);
   x012_e19(0x87e,0x80);
   x012_e19(0x87e,0x80);
-  s1st_sound_cmd(0x22);
+  RS_PLAY(0x22);
   x002_cutscene_end();
   return;
 }

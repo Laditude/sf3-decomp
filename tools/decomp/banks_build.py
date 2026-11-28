@@ -1117,6 +1117,19 @@ def text_room(which, add, limit=DIR_RAML):
     return TEXT_AT + size <= limit, size, name
 
 
+def revised_soundtrack(bank, x2=None):
+    """Revised Soundtrack (REVISED_SOUNDTRACK, 28 Nov 2026; tools/music/revised_soundtrack.py): the CSV's revised battle songs put in
+    this scenario's BANK (its rows' music and fronts, in place) or, with X2 (S3's X002.BIN), in S3's own scene and front tables ->
+    report lines; nothing without the switch. A table that isn't what the CSV was made for stops the build"""
+    if 'REVISED_SOUNDTRACK' not in on_switches(): return []
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'music'))
+    import revised_soundtrack as rs
+    try:
+        return rs.apply_s3(x2) if x2 is not None else rs.apply_bank(SCEN, bank)
+    except rs.Refused as e:
+        sys.exit(f'Revised Soundtrack: {e}')
+
+
 def s3_rows():
     x2 = open(os.path.join(WORK, 'S3', 'X002.BIN'), 'rb').read()
     return [struct.unpack_from('>8h', x2, 0x0602F7D0 - 0x0602A000 + 16 * k) for k in range(169)]
@@ -1894,6 +1907,7 @@ def banks(a):
     rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
     if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
     put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(), rows_at, 'the items\' rows in X002')
+    rep += revised_soundtrack(None, x02)                        # (Revised Soundtrack: S3's scene table and front table)
     open(os.path.join(OUT_BANKS, 'X002.BIN'), 'wb').write(x02)
     rep.append(f'X002: the rows of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {rows_at:08X} (its code ends at '
                f'{end02:08X})')
@@ -1923,6 +1937,7 @@ def banks(a):
     # the scenario's bank file
     ver, gold = new_game_values()
     bank = j['banks'][str(SC['bank'])]
+    rep += revised_soundtrack(bank)                          # (Revised Soundtrack: this scenario's songs in its bank's rows and fronts)
     rowsb = b''
     for r in bank['rows']:
         rowsb += struct.pack('>8H', int(r['location'], 16), img(r['x1']), int(r['chp'], 16), img(r['x5']),
@@ -2122,6 +2137,7 @@ def banks_pd(a):
            f'file at {FIRST_NEW}-{nxt - 1}']
     ver, gold = new_game_values()
     bank = j['banks'][str(SC['bank'])]
+    rep += revised_soundtrack(bank)                          # (Revised Soundtrack: this scenario's songs in its bank's rows and fronts)
     rowsb = b''
     for r in bank['rows']:
         rowsb += struct.pack('>8H', int(r['location'], 16), img(r['x1']), int(r['chp'], 16), img(r['x5']),

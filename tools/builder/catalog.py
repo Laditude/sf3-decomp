@@ -644,9 +644,23 @@ def guest_clashes(cat, on):
     return out
 
 
+def soundtrack_switches(on):
+    """(28 Nov 2026) RS_GARVIN_SONG=N when Revised Soundtrack is ON and the CSV's one code row (S2 X1BTL228's song inside the tank
+    after Mad Garvin arrives) names another song than the original's 0x09: the C reads it as a valued switch (the other rows
+    go into the tables, tools/music/revised_soundtrack.py). A CSV the tool refuses adds nothing here: the build's own step stops"""
+    if 'revised-soundtrack' not in on: return []
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'music'))
+    try:
+        import revised_soundtrack
+        g = revised_soundtrack.garvin_switch()
+    except Exception:
+        return []
+    return [g] if g else []
+
+
 def build_switches(cat, template, on, settings=None):
     """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches() and off_switches()"""
-    return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(guest_switches(cat, on))
+    return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(guest_switches(cat, on)) | set(soundtrack_switches(on))
                   | set(off_switches(cat, template, on)))
 
 

@@ -454,7 +454,7 @@ ORIG(0x0605EB5C) undefined4 f_0605EB5C(void)
   iVar6 = 1;
   x012_e36(0x84,1);
   x012_cost_fill(0x60);
-  s1st_sound_cmd(9);
+  s1st_sound_cmd(RS_GARVIN());
   FUN_06070480(0x84);
   x012_ai_strategy_item(0x8e,0x10000000,0x10000000);
   iVar2 = x002_get_unit_record(0x8e);
@@ -1362,7 +1362,7 @@ ORIG(0x0605E684) undefined4 f_0605E684(void)
     iVar6 = (int)(short)(bVar2 - 9);
     iVar3 = x002_flag_test(0x290);
     if (iVar3 != 0) {
-      s1st_sound_cmd(0x22);
+      RS_PLAY(0x22);
     }
     iVar3 = iVar6;
     if (x002_flag_test(0x114) == 1 && x002_flag_test(0x2a0) == 0) {
@@ -1397,7 +1397,7 @@ ORIG(0x0605E684) undefined4 f_0605E684(void)
   else if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x04') {
     iVar3 = x002_flag_test(0x290);
     if (iVar3 != 0) {
-      s1st_sound_cmd(9);
+      s1st_sound_cmd(RS_GARVIN());
     }
     x002_flag_clear(0x2a0);
   }

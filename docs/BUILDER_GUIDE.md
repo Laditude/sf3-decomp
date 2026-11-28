@@ -408,7 +408,7 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   characters (planned; its way in is a window in the builder with the list of characters, to be built), Restored Friendships
   (planned) and StHA Music (planned). The user: "'Framework' types should follow Extensions behaviour and automatically enable if
   required by a mod, but also be available for people who are using the editors as part of the asset library." So a Framework item
-  **switches on by itself when a chosen item names it in `requires`** (Revised Soundtrack needs StHA Music), with the reason in the
+  **switches on by itself when a chosen item names it in `requires`** (Revised Soundtrack named StHA Music until 28 Nov 2026; no item does now), with the reason in the
   plan, as the Extensions do (`catalog.auto_frameworks`; the planner and the default selection); and it can also be ticked by hand,
   when nothing needs it. A template that doesn't take it blocks the build with the reason, as for an Extension.
   **Reserves always accessible** (26 Nov 2026, round 41, R12: "a Framework mod that's only switched on if any character mods have
@@ -437,7 +437,7 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   to its start angle, as Y does; Off, the default: it keeps your angle; the Battle camera memory item of Quality of life is
   now this row's Off). Battle Skip and Smart Target are still **planned** (off by default). The menu's words are in
   `wording.xlsx` (`game.options.*`).
-- **Core > Quality of life** also holds HQ Bestiary and Revised Soundtrack (both **off by default**: an item's `default_off`),
+- **Core > Quality of life** also holds HQ Bestiary and Revised Soundtrack (both **off by default**: an item's `default_off`; Revised Soundtrack is available since 28 Nov 2026: `data/music/battle_music.csv`'s `revised` songs put in each scenario's scene and front tables, scene.h `RS_PLAY` at the scene files' own requests, needs no other game's music),
   Unbroken Music (renamed from Looping Music; available since 26 Nov 2026, below) with its component **Continues through battle** and the setting
   **Continues in towns (HQ/Blacksmith/Pub/Church)** (its Volume adjustment row was Quiet Walcuray's: round 39, below), and Scenario 1 HQ
   bookcase added (planned). **Bestiary Trackers** is a component of the HQ Bestiary (`component_of`; the CSV lists it beneath).

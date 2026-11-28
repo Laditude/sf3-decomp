@@ -494,6 +494,26 @@ def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None,
     return merged, scenes
 
 
+def build_revised_soundtrack(job, switches, work, merged):
+    """Revised Soundtrack (REVISED_SOUNDTRACK, 28 Nov 2026) on an S3 build: the CSV's revised battle songs put in S3's own scene and
+    front tables of the build's X002 (tools/music/revised_soundtrack.py), written under WORK -> [('X002.BIN', path)] for the
+    image step's --file; nothing without the switch. The scenario banks' songs are the banks_build step's (the S1/S2 images)"""
+    if 'REVISED_SOUNDTRACK' not in {sw_name(o) for o in switches}: return []
+    sys.path.insert(0, app_paths.repo_path('tools', 'music'))
+    import revised_soundtrack as rs
+    src = os.path.join(merged, 'X002.BIN') if merged else os.path.join(app_paths.WORK, 'S3', 'X002.BIN')
+    x2 = bytearray(open(src, 'rb').read())
+    try:
+        rep = rs.apply_s3(x2)
+    except rs.Refused as e:
+        raise Failed(wording.t('msg.build.revised_soundtrack_refused', why=str(e)))
+    out = os.path.join(work, 'revised_soundtrack')
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, 'X002.BIN'), 'wb') as f: f.write(x2)
+    job.say(wording.t('msg.build.revised_soundtrack_done', count=len(rep) - 1))
+    return [('X002.BIN', os.path.join(out, 'X002.BIN'))]
+
+
 def item_text_spec(switches):
     """the text step's spec (tools/text/item_text.py parse_spec) for the switches: WEAPON_TEXT=N its mode, else
     RESISTANCE_ICONS the icon block alone, else '' (no step)"""
@@ -531,6 +551,8 @@ def s3_base_run(job, plan, ctx):
         eff = build_effects(job, plan['switches'], work, plan, ctx.get('catalog'))
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
         for name, path in build_bestiary(job, plan['switches'], work, cue, merged):
+            extra += ['--file', f'{name}={path}']
+        for name, path in build_revised_soundtrack(job, plan['switches'], work, merged):
             extra += ['--file', f'{name}={path}']
         # the films (20 Nov 2026): one opening and one logo in S3's places, from the linked disc they belong to
         if any(o.split('=')[0] in films_mod().SWITCHES + (films_mod().NONE_SWITCH,) for o in plan['switches']):   # (No FMV: placeholders)

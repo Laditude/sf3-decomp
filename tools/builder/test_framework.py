@@ -18,7 +18,8 @@ for i in fw:
     assert m['category'][:2] == ['Core', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
 env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}}
 rs = cat.items['revised-soundtrack']
-assert rs['requires'] == ['stha-music'] and rs['default_off'] and not rs['optional_core'], 'off by default, needs StHA Music'
+# (28 Nov 2026) built without Shining the Holy Ark's music: every revised song is one of Scenario 3's own 0x01-0x47
+assert not rs['requires'] and rs['default_off'] and not rs['optional_core'] and rs['status'] == 'available', 'off by default, needs nothing'
 
 on = catalog.default_on(cat, cat.items['definitive'])
 # needed by default-on items, so on (Framework follows the Extensions): the options page (the default QoL rows) and the
@@ -30,9 +31,8 @@ p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
 assert not (fw - NEEDED) & set(p['on']), 'nothing else needs a Framework item: all off'
 assert NEEDED <= set(p['on']) and 'Sky Tint' in p['auto']['battle-tint-list'], p['auto']
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['revised-soundtrack']}, env)
-assert 'stha-music' in p['on'] and 'stha-music' in p['auto'] and 'revised-soundtrack' in p['on'], 'a chosen item brings the Framework item it requires'
-assert not [i for i in p['issues'] if i['level'] == 'bad' and i.get('item') in ('revised-soundtrack', 'stha-music')], p['issues']
-assert 'Revised Soundtrack' in p['auto']['stha-music'], p['auto']['stha-music']
+assert 'revised-soundtrack' in p['on'] and 'stha-music' not in p['on'] and 'REVISED_SOUNDTRACK' in p['switches'], 'Revised Soundtrack no longer brings StHA Music'
+assert not [i for i in p['issues'] if i['level'] == 'bad' and i.get('item') == 'revised-soundtrack'], p['issues']
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['stha-music']}, env)
 assert 'stha-music' in p['on'] and 'stha-music' not in p['auto'] and 'revised-soundtrack' not in p['on'], 'ticked by hand: on, nothing else follows'
 

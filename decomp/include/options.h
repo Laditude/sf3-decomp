@@ -634,6 +634,26 @@
 #define UM_END              0xEF            /* it is over: the map's music goes on (sent before 0xF9) */
 #define UM_OVER             0xED            /* it is over and ended the battle: the combat song plays on until the next music */
 
+/* Revised Soundtrack (the user, 12 Nov 2026; the song list 27 Nov 2026, rounds 43, 47-50; catalog revised-soundtrack): each
+ * battle's map music follows data/music/battle_music.csv's `revised` column. The data go in at build time, not in C
+ * (tools/music/revised_soundtrack.py): the scene table rows' music halfword (+8) and the front table's music bytes
+ * (S1/S2/PD: the bank's rows and fronts, banks_build.py `banks`; S3: X002's table 0x0602F7D0 and 0x06030264, patched in
+ * the built X002.BIN), so the engine's own start (X002 main loop) and front changes (x007_front_change -> export 5, export 3)
+ * play them. The C is the scene code that asks for an area's song by a literal id (RS_SONG in scene.h): with the switch it
+ * asks for the current row's music, which export 5 has set to the current front's song: S1 X1BTL128 0x0605E8B0, S2 X1BTL226
+ * 0x0605F79C and X1BTL228 0x0605E684 / 0x0605EB5C, S3 X1BTL328 0x0605EB14 and its cannon cuts, X1BTL329 0x0605EC5C. Off: the
+ * scene files are byte-identical. Catalog revised-soundtrack */
+#ifndef OPT_REVISED_SOUNDTRACK
+#define OPT_REVISED_SOUNDTRACK 0
+#endif
+
+/* The one song the data can't hold in a table: S2 X1BTL228's inside-the-tank song after Mad Garvin arrives (CSV area "inside the
+ * tank after Mad Garvin arrives", source code: 0x0605EB5C's request and the front 4 branch of 0x0605E684). 0 is the original's
+ * 0x09; the builder gives `RS_GARVIN_SONG=N` (catalog.soundtrack_switches) when the CSV's value is another. Only with REVISED_SOUNDTRACK */
+#ifndef OPT_RS_GARVIN_SONG
+#define OPT_RS_GARVIN_SONG 0
+#endif
+
 /* X013 0x060825CC (x013_is_healer_class): Irene's final class 0x4E and Jane's class 0x6B (Premium Disc, learns Aura) are
  * on the healer list, so they earn healer EXP for healing. Catalog healer-xp (Ratchet's part is S3's own list) */
 #ifndef OPT_FIX_HEALER_CLASSES

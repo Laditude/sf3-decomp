@@ -22,18 +22,22 @@ ids, map file names and code addresses only, nothing from the discs.
 | code_sites | battle code that requests this area's song by its id (they must follow the area's revised song) |
 | notes | questions, and the other songs the battle's own code plays (cutscenes, endings: not part of this table) |
 
-## How the item applies it (to build)
+## How the item applies it (built 28 Nov 2026, catalog `revised-soundtrack`, switch `REVISED_SOUNDTRACK`)
 
-Only rows whose `revised` differs from `original` change anything, so the item with every row at its original builds
-the original bytes.
+`tools/music/revised_soundtrack.py` reads this CSV when the item is on. Only rows whose `revised` differs from `original`
+change anything, so the item with every row at its original builds the original bytes. Each target is checked first (the
+table must hold the CSV's `original`, else the build stops) and an id outside 0x01-0x47 is refused.
 
-1. `source = row`: the battle row's music halfword (+8). S1, S2 and the PD: the bank rows `tools/decomp/banks_build.py`
-   packs (`bank['rows'][row]['music']`); S3: X002's scene table (0x06030260).
-2. `source = front`: the front table entry's `music[front - 1]` (S1/S2: `bank['fronts']`, read by `bank_fronts`; S3:
-   X002's table at 0x06030264). The engine plays it at the battle's start (`x002_front_row` overwrites row +8) and at
-   every front change (`x007_front_change` -> X002 export 3), so no code changes are needed for these.
-3. `code_sites`: the calls that ask for an area's song by its literal id (S1 X1BTL128, S2 X1BTL226 and X1BTL228, S3
-   X1BTL328 and X1BTL329) change with the switch on to ask for the current area's revised song; `source = code` rows
-   (S2 X1BTL228's Mad Garvin phase) change only there.
-
-Ids must be ones the build has (0x01-0x47 on S3's tables, or a song a later item adds); the builder should refuse others.
+1. `source = row`: the battle row's music halfword (+8). S1, S2 and the PD: the bank's rows (`bank['rows'][row]['music']`,
+   `tools/decomp/banks_build.py` `banks` / `banks_pd`); S3: X002's scene table (0x0602F7D0), patched in the built X002.BIN
+   (`banks_build.py` `banks`, which the all-in-one and the S1/S2 images use; `tools/builder/recipes.py` `s3_base_run` for
+   the S3 builds, as a `--file X002.BIN=` replacement).
+2. `source = front`: the front table entry's `music[front - 1]` (S1/S2/PD: `bank['fronts']`; S3: X002's table at 0x06030264).
+   Every front of a battle in the CSV is written together (a 0 byte, which takes front 1's song, never drifts). The engine
+   plays it at the battle's start (`x002_front_row` overwrites row +8) and at every front change (`x007_front_change` ->
+   export 5, then X002 export 3), so no code changes are needed for these.
+3. `code_sites`: the scene files' requests of an area's song by its literal id (S1 X1BTL128, S2 X1BTL226 and X1BTL228, S3
+   X1BTL328 and X1BTL329) are `RS_PLAY(id)` (decomp/include/revised_soundtrack.h): the literal with the switch off, X002's
+   export 3 (the current row's song, which export 5 set to the current front's) with it on. The one `source = code` row (S2
+   X1BTL228, inside the tank after Mad Garvin arrives) is the valued switch `RS_GARVIN_SONG=N` (`catalog.soundtrack_switches`;
+   no switch while it is the original's 0x09).
