@@ -7050,8 +7050,9 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
   S3 0x998-0x99D); the farewell S1 0x845 / 0x846, S2 0x45E / 0x45F, S3 0x9A8 / 0x9A9, the Synchronology S2's 0x45F after a copy of
   0x45E with the leader's name code (`{0010}`, x003_expand code 16 = the name of unit `GS[0x100]`) in place of Medion's
   `{0011}{0015}` (IN3). Load closes with S1's pair (0x847 / 0x848, ids 0x9E2 / 0x9E3) for every save (IN4).
-- **Code layout** (O176, 28 Nov): S2's carry walk and its nine welcome-back lines are one helper `dream_carry_s2(lines)` at 0x06060FA4 (HELPER, in the dead
-  tail of 0x06060C28's slot, 504 of 532 bytes), so the room's main function 0x0605E714 is 7,324 bytes in its 7,360-byte slot with the debug code kept.
+- **Code layout** (O176, 28 Nov): S2's earlier-game prompt, its carry walk and its nine welcome-back lines are one helper `dream_s2_import(lines)` at
+  0x06060FA4 (HELPER, in the dead tail of 0x06060C28's slot, 532 of 532 bytes), so the room's main function 0x0605E714 is 7,296-7,316 bytes in its
+  7,360-byte slot with the debug code kept (the codespace measure sets -DCAMPSEL_FILE: with it 0 the list's code is left out and the size is short).
 - **Differences from each own room, kept on purpose**: S1 and the Synchronology offer no earlier game; S2 offers the S1 import as
   its own room does (`DM_FILES_COUNT(2, 0)`: X032 counts by the scenario digit, so the room writes the S2 version word 0xF321 right
   after `x002_new_game`, whose X033 wrote S3's, and calls `DM_SCENARIO`), then `dream_carry_s2` (S2's `f_0605F84C`: the same walk as
