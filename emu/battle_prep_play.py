@@ -793,6 +793,22 @@ def grid_check(R, h, model, secs, label):
             + (f'; {bad[:6]}' if bad else '') + (f'; sprites at cells no member has: {extra[:6]}' if extra else ''))
 
 
+def blank_check(R, h, secs, label):
+    """round 54 (empty places draw nothing): every 8 x 8 sprite of colour word 0x2000 in the command list (an empty portrait,
+    spell, equipment, item or storage place: the blank texture) has 64 bytes of colour 0 (transparent) in VDP1's VRAM, and
+    the page's 16 + 10 + 10 elements are all there (the 32 x 32 faces, the 24 x 24 icons, the blanks)"""
+    sprites, vram = vdp1_sprites(secs)
+    blanks = [s for s in sprites if s[4] == 8 and s[5] == 8 and s[2] == 0x2000]
+    faces = [s for s in sprites if s[4] == 32 and s[5] == 32 and s[2] in (0x2100, 0x2200, 0x2300)]
+    icons = [s for s in sprites if s[4] == 24 and s[5] == 24 and s[2] == 0x2000]
+    zero = {s[3] for s in blanks if vram[s[3]:s[3] + 64] == bytes(64)}
+    texs = {s[3] for s in blanks}
+    R.check(bool(blanks) and zero == texs and len(blanks) + len(faces) + len(icons) == CELLS + 20,
+            f'{label}: {len(blanks)} empty places draw the blank texture (VRAM {sorted(f"{t:05X}" for t in texs)}: '
+            f'{"all 64 bytes colour 0" if zero == texs else "NOT all zero: " + str(sorted(f"{t:05X}" for t in texs - zero))}), '
+            f'{len(faces)} faces + {len(icons)} icons + {len(blanks)} blanks = {len(blanks) + len(faces) + len(icons)} of {CELLS + 20} elements')
+
+
 def tier(rec):
     cls = rec[0x78]
     return 2 if cls > 71 else 1 if cls > 31 else 0
@@ -1462,7 +1478,11 @@ def run(a):
         h.buttons = {PAD[x] for x in b}; h.run(1)
         if 'set_in' not in marks and h.read(X015, 32) != x15:
             marks['set_in'] = f; R.say(f'frame {f}: X015 read (0x{X015:08X}): the battle set in, the battle starts')
-        if 'code' not in marks and h.read(TABLE, 4) == MAGIC:
+        if 'code' not in marks and 'peek' not in marks and fb and h.read(TABLE, 4) == MAGIC                 and h.read(H['BPREP_BASE'], 16) != fb[0][:16]:
+            # round 54: X002 reads the file's last sector (its table) alone to tell whether the battle has a story lock; the
+            # overlay is read when its first bytes (the entry) are where the file has them
+            marks['peek'] = f; R.say(f'frame {f}: the table sector of the file read alone (X002: story locks)')
+        if 'code' not in marks and h.read(TABLE, 4) == MAGIC and (not fb or h.read(H['BPREP_BASE'], 16) == fb[0][:16]):
             marks['code'] = f; R.say(f'frame {f}: the overlay read (its table at {TABLE:08X})')
             pre['lut'] = h.read(LUT_TABLE + COL_UP * 32, 64)
             cr = vdp2(state_sections(h.state_bytes()))[1]
@@ -1470,6 +1490,7 @@ def run(a):
             pre['grey'] = cr[0x600 + 2 * GREY0:0x600 + 2 * GREY0 + 64]
             bid = h.r16(gs + 0x18)
             pre['skip'] = any(b == bid and k == 'skip' for b, k, _, _, _ in STORY_LOCKS.get(R.bank, []))
+            if a.no_screen: pre['skip'] = True      # round 54: the rule (members not above the slots): no screen
             if pre['skip']: R.say(f'  battle {bid} (bank {R.bank}): the story skips the screen here (BPS8 A)')
         regs = h.read(VREGS, 0x120)
         bgon = struct.unpack_from('>H', regs, 0x20)[0]
@@ -1520,6 +1541,7 @@ def run(a):
                     f'(light green), 20 {RGB_DOWN:#06x} (light yellow)')
             mw_check(R, h, txt, secs, model.recnow[model.ids[0]], 'the opening member window', icg=icg)
             bar_check(R, h, model, secs, icg, 'the opening bar')
+            blank_check(R, h, secs, 'the opening screen')
             R.say(f'  the depot: {len(model.kinds)} kinds {[(hex(k), model.depot[k]) for k in model.kinds]}')
             tokens = (a.script.split() if a.script else model.auto() if a.auto else model.auto4() if a.auto4 else ['S', 'W2', 'C'])
             R.say(f'  the script: {" ".join(tokens)}')
@@ -1627,6 +1649,11 @@ def run(a):
         cl = {i: (h.read(CHARS + 0xB0 * i + 0x7C, 1)[0], h.read(CHARS + 0xB0 * i + 0x7E, 1)[0]) for i in on}
         R.say(f'  the original\'s deployment: force {m0.g}, table slots {sl}; '
               + ', '.join(f'{i} {cl[i]} ' + (f'slot {sl.index(cl[i])}' if cl[i] in sl else 'OFF the table') for i in on))
+    elif a.no_screen:
+        R.check('up' not in marks and 'shown' not in marks and ('code' in marks) == a.lock_read,
+                "round 54, no screen (the members who could be deployed not above the battle's slots): the screen never shown; "
+                + ('the overlay read and left at once (the battle has a story lock: X002 reads it, bprep_main counts)' if a.lock_read
+                   else 'the overlay never read') + f' (marks {sorted(marks)})')
     elif pre.get('skip'): R.check('code' in marks and 'up' not in marks, 'the story\'s skip (S2 61, BPS8 A): the overlay read, '
                                    'no screen shown, the battle deployed')
     elif a.bprep: R.check('up' in marks and 'left' in marks, 'the screen shown and left')
@@ -1812,6 +1839,8 @@ def main():
     r.add_argument('--bram', required=True); r.add_argument('--file', required=True)
     r.add_argument('--bprep'); r.add_argument('--hold-start', action='store_true')
     r.add_argument('--fresh-battle', action='store_true')
+    r.add_argument('--no-screen', action='store_true', help='round 54: the screen is not to open (the rule); with --bprep, the overlay never read')
+    r.add_argument('--lock-read', action='store_true', help='with --no-screen: the battle has a story lock, so the overlay is read and returns')
     r.add_argument('--script', help='the tokens played at the screen (the module docstring)')
     r.add_argument('--auto', action='store_true', help='a script made from the force (one page)')
     r.add_argument('--auto4', action='store_true', help='step 4\'s script made from the force and the depot')

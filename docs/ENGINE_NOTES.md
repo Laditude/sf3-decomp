@@ -7106,3 +7106,12 @@ all-in-one the campaign chosen in the one Gabriel's room (portal 0x1F1 -> 38.1) 
 - **Why `OPT_CAMPAIGN_SELECT` and not a new switch**: the all-in-one Definitive's S1 is the only build with S1's scene files and the Campaign select
   (S1's Standalone and the disc build without it, so its bytes are the original's); the branch is a plain `#if` around the scene's own code, no engine
   or layer change. The Synchronology (`BANK_SYNC`, bank mode cut) enters 38.1 as S2's docks hand over to S1; `bank_sync_on()` keeps the approach there.
+## s1st_tex_set's "zeroes" source (-1) reads a word on its own stack (28 Nov 2026, bprep6)
+
+`s1st_tex_set(i, w, h, shift, src, kind)` with src -1 fills the texture with zeroes by `zero = 0; s1st_dma_fill(vram,
+&zero, bytes)`: the SCU DMA with the source address held (`sgl_scu_fill`, 0x06016DFC; `sgl_scu_dma` starts the channel and
+returns 3 without waiting for it). The word is a local of `s1st_tex_set`, so a small fill is read after the function has
+returned and its stack is in use again (and the frame interrupt's copies can set the add value back, turning the fill into
+a copy from the stack). A texture made so is zero only when that stack word happens to still be 0. A caller that needs
+colour 0 gives a source that stays: the battle preparation screen's `S.zero` (grid_open). Other callers of source -1 in the
+game's own code are not examined.
