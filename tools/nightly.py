@@ -924,6 +924,9 @@ def queue(a):
         after = [x for x in after if x in pick]
         # priority -1 (27 Nov 2026): proofs and merge gates queued at the default 0 start before the regression run's jobs
         cmd = [PY, '-I', jobq, 'add', 'nt-' + k, '--slots', str(slots), '--priority', '-1']
+        # weight 1.5 (28 Nov 2026, emuspeed): a one-slot step is mostly one Beetle run, measured at ~1.45 cores (its VDP2
+        # renderer runs in a worker thread), so the CPU gate counts it as such
+        if slots == 1: cmd += ['--weight', '1.5']
         if after: cmd += ['--after', ','.join('nt-' + x for x in after)] + ([] if k == 'all_report' else ['--if-ok'])
         elif [x for x in SERIAL.get(k, []) if x in pick]:
             cmd += ['--after', ','.join('nt-' + x for x in SERIAL[k] if x in pick)]
