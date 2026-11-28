@@ -52,6 +52,11 @@ With the translation folder linked, step 1 shows **Voice language priority: Japa
 Each disc slot takes **either the translation's English image of that disc or the original disc**. You only need the
 discs for what you build. For example, a Scenario 3 build needs only Scenario 3.
 
+When the builder runs from the project's own folder (or an export of it), an empty slot is filled with the project's
+disc list for that slot (the translated images the developer's tools use). To switch that off, set the environment
+variable `SF3_NO_DEV_DISCS=1` before starting the builder: only the discs you choose (or a caller passes) are then
+used, and an empty slot stays empty. A player's installed builder has no such list, so it is unaffected.
+
 The builder checks each disc by what it is, not by its file name: the game and scenario, the product code and
 version written on the disc, and whether it's the English translation's image. Today the Discs tab only identifies
 original discs; building from them comes later. The Base build reads the English translation's Scenario 3 image

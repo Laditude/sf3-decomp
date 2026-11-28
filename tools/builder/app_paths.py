@@ -51,8 +51,9 @@ def repo_path(*p):
 
 def default_discs():
     """{slot: path} the builder suggests before the player picks: the repo's tools/text/x5lib.py DISCS (the
-    translated discs the project's tools read), when the app runs from the repo"""
-    if not REPO: return {}
+    translated discs the project's tools read), when the app runs from the repo. SF3_NO_DEV_DISCS=1 (a caller such as
+    SF3PC's test runs from an export) turns the list off: no slot gets a suggestion, only the discs given are used"""
+    if not REPO or os.environ.get('SF3_NO_DEV_DISCS', '').strip().lower() not in ('', '0', 'false', 'no'): return {}
     sys.path.insert(0, os.path.join(REPO, 'tools', 'text'))
     try:
         import x5lib

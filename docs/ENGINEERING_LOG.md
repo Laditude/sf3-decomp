@@ -1796,3 +1796,16 @@ section "Rounds 48-49".
 - **sync5_lossA3's forced loss came too late**: X007 checks the leader's HP at each turn's start; the unit under way 600
   frames after the record reached the bridge, whose scene and cut (slot 8, after the action) end the battle with 61 before
   the next check. `--force-loss BANK:ROW:FRAMES` (1 frame) puts it before the first turn.
+
+## 28 Nov 2026, SF3PC requests 40 and 41 (builder from an export; S1 port from the original discs alone)
+
+- **Request 41, SF3_NO_DEV_DISCS=1**: `app_paths.default_discs()` (the developer's disc list, tools/text/x5lib.py DISCS, used
+  when the app runs from the repo or an export) returns `{}` when the variable is set to anything but empty, 0, false, no.
+  `disc_paths()` then gives only the player's (or the caller's) discs. Unset: unchanged. Test:
+  tools/builder/test_no_dev_discs.py; docs/BUILDER_GUIDE.md (disc slots).
+- **Request 40, reproduced on main (acf31387), not changed**: US S1 + JP S2 Rev A + JP S3 (no translation) still stops in
+  port_scenes.py at "X5ASPI_2.BIN: ported bank too big (65960)". Cause: the bank is S3's own shared text part plus the
+  source's dialogue; the original S3 bank carries its whole 781-glyph kanji table (18,744 bytes, a translated S3 has none: 45,596
+  bytes against 63,772) and S1's English dialogue (12,457 code units) replaces S3's Japanese family strings (8,918). Keeping
+  only the kanji the strings use fits X5ASPI_2 but four more banks stay over (X5BAKAIN 65,644, X5MAROIN 65,816, X5MARO_1
+  66,108, X5SEGAL 65,820): a design question, left open (Work/runs/agents/2026-11-28_pcreq4041.md).
