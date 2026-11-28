@@ -1673,17 +1673,18 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 
 /* OPT_BATTLE_PREP, round 54 (the user: the screen "should only load when there are more members in the force than there
  * are deployment slots"): whether this battle's screen is read at all. The bank's own PD picture, as before. Otherwise
- * the members who could be deployed (bprep_viable: the force's, with HP) must outnumber the battle's slots (bprep_slots,
- * as X012 counts them); when they don't, the overlay's file is read only as far as its table's last sector (the story's
- * locks, which can add a member or take a limit: a battle with an entry there still reads the overlay, which counts them)
- * and nothing more, the battle starting as with the switch off. No table or force: the overlay would return as well */
+ * the force's members (active and reserve, all of them: X002 has no room to look at their HP, which the overlay counts) must
+ * outnumber the battle's slots (bprep_slots, as X012 counts them); when they don't, the overlay's file is read only as far
+ * as its table's last sector (the story's locks, which can add a member or take a limit: a battle with an entry there still
+ * reads the overlay, which counts them exactly) and nothing more, the battle starting as with the switch off. No force: the
+ * overlay would return as well */
 static s32 x002_bprep_wanted(u32 bank)
 {
     const BprepTable *t = (const BprepTable *)BPREP_TABLE;
     s32 g = GS[0x102], b = *(s16 *)(GS + 0x18), i;
     if ((bank & 3) == 3) return 1;
     if (g < 1 || g > 4) return 0;
-    if (bprep_viable() > bprep_slots(g)) return 1;
+    if (x002_members_stub(0, 0) > bprep_slots(g)) return 1;
     s1st_load_now(BPREP_FILE, BPREP_TABLE & ~0x7FF, BPREP_TABLE_OFS & ~0x7FF, 0x800);
     if (t->magic != BPREP_MAGIC || t->version < 2) return 0;
     for (i = 0; i < t->nlocks; i++)
