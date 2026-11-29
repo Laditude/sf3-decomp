@@ -7084,3 +7084,25 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
   translated discs (the table's place 0x0020B400 allows 46,080).
 - Not done: a complete S3 save taking the player back to S1 at endgame stats (IN5's new part) is deferred until after the weekly
   reset (the user); the questionnaire for S2 / S3 (IN6) is in the report as findings and questions only.
+
+## S1's opening in the all-in-one Definitive starts in Saraband (28 Nov 2026, branch s1-opening-1; DECISIONS round 54)
+
+S1's new game goes to scene 38 entry 1 (X1OP101), the camera's approach to Saraband, then 39 (X1OP102: the masked monk and the flower
+girl, then Masqurin and Grace trying to see into the conference, a fade to black), then 40 (X1OP103, where the player has control). In the
+all-in-one the campaign chosen in the one Gabriel's room (portal 0x1F1 -> 38.1) now plays 38 without its picture: `f_0605E074`
+(`decomp/s1/scenes/x1op101.c`), under `OPT_CAMPAIGN_SELECT` and `!bank_sync_on()`, does the scene's set-up and ends at once.
+- **What 38 sets that 39 and 40 depend on** (read from the function): X022's cutscene begin / end (`x002_cutscene_begin`, `_end`), the scene's music
+  (`x002_play_scene_music`: scene 38's song 0x26, which keeps playing through 39 until 39's own `s1st_sound_cmd(0x1a)`; 39 never starts music itself),
+  `f_0605F810(1, 0)` (the library's scene set-up), the next scene 0x27.1 in the game state's scene change (GS+0x10 / +0x12 of the record at
+  0x0602A054's pointer) with the exit mode 999 in region word 1 (0x0602A06C + 4), `x002_scene_load_files(0 and 1)` (the next scene's files), the camera
+  object's byte +0x5D = 0, `x022_camera_move(0, 0xFF800000, 0, 0)`, the camera block's fields (0x0603CA80's pointer: +2 0x6002, +0 0xE800, +4 0xFED40000,
+  +0x14 0x100, +0x10 0x80, +0x18 0xFE000000, +8 0x20; the copies at 0x0603CA20 / 0x0603CA2C), the fade length 0x06023AF4, the sight setting 1ST
+  0x0600CC7C(0xC80000) and the leader's sprite byte +0x5C = 0. What it does only for the picture: the 0x134 flag (set during the approach, cleared
+  before the end: a draw flag, X005 clears it at every scene's set-up), the camera moves, the pitch loops, the white fade and flag 0x100 (X002's
+  scene change fades white while it is set and clears it).
+- **No story flag, party, leader, gold or item is written by 38**: X033 / `bank_new_game` (the portal's new game, before the scene) set them. The only
+  field the skipped part leaves behind that 39 reads without writing it is the camera's pitch `CAMH(0)` (39 copies it into the camera table), which the
+  two loops leave at 0xE800 - 0x10 * (0x80 + 0x3C) = 0xDC40; the branch writes that value.
+- **Why `OPT_CAMPAIGN_SELECT` and not a new switch**: the all-in-one Definitive's S1 is the only build with S1's scene files and the Campaign select
+  (S1's Standalone and the disc build without it, so its bytes are the original's); the branch is a plain `#if` around the scene's own code, no engine
+  or layer change. The Synchronology (`BANK_SYNC`, bank mode cut) enters 38.1 as S2's docks hand over to S1; `bank_sync_on()` keeps the approach there.

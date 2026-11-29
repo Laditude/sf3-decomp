@@ -59,6 +59,21 @@ ORIG(0x0605E074) undefined4 f_0605E074(void)
   s1st_CC7C(0xc80000);
   iVar2 = x022_actor_get((u8)((int)*(undefined1 *)((*(volatile u32 *)0x0602A054) + 0x100)));
   *(undefined1 *)(iVar2 + 0x5c) = 0;
+#if OPT_CAMPAIGN_SELECT
+  /* (28 Nov 2026, DECISIONS round 54) The all-in-one Definitive's Scenario 1 starts in Saraband with the masked monk and the
+   * flower girl (scene 39, X1OP102), not with the camera's approach to the town: this scene keeps what it sets up for the
+   * next one (the scene's music, the next scene 0x27.1 and its files, the camera's fields 39 does not set itself: the pitch
+   * CAMH(0) where the approach's two loops leave it, 0xE800 - 0x10 * (0x80 + 0x3C), CAMW(8), CAMW(24), the fade length 30
+   * its fade-in uses, the sight setting 1ST 0x0600CC7C, the leader's sprite shown) and ends at once. Not in the Synchronology,
+   * whose S2 -> S1 switch plays the approach as before (bank_sync_on); not in S1's own disc or Standalone (the switch is off) */
+  if (!bank_sync_on()) {
+    CAMH(0) = 0xe800 - 0x10 * (0x80 + 0x3c);
+    (*(volatile u32 *)0x06023AF4) = 0x1e;
+    x002_flag_clear(0x134);
+    x002_cutscene_end();
+    return 0;
+  }
+#endif
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   x022_camera_move(0x4eb0000,-1,0x23e0000,1);
   x022_wait(0x16);
