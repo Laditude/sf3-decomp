@@ -34,7 +34,7 @@ S1_OPEN = [RL_S1 + 5 + k for k in range(7)] + [RL_S1 + 12 + k for k in range(6)]
 S2_OPEN = [RL_S2 + k for k in range(7)] + [RL_S2 + 8 + k for k in range(6)] + [RL_S2 + 14, RL_S2 + 15]
 S3_OPEN = [0x991 + k for k in range(7)] + [0x998 + k for k in range(6)] + [0x9A8, 0x9A9]
 SYNC_OPEN = S2_OPEN[:13] + [0x9FF, RL_S2 + 15]
-EXPECT = {'s1open': (S1_OPEN, 39, 'bank'), 's1': (S1_OPEN, 38, 'bank'), 's2': (S2_OPEN, 46, 'bank'), 's3': (S3_OPEN, 0x2B, 's3'), 'sync': (SYNC_OPEN, 46, 'bank')}
+EXPECT = {'s1open': (S1_OPEN, 39, 'bank'), 's1': (S1_OPEN, 39, 'bank'), 's2': (S2_OPEN, 46, 'bank'), 's3': (S3_OPEN, 0x2B, 's3'), 'sync': (SYNC_OPEN, 46, 'bank')}
 DOWNS = {'s1': 0, 's2': 1, 's3': 2}
 
 
