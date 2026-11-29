@@ -3,6 +3,22 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **29 Nov 2026 (load-time-1 / load2): slow loads on the all-in-one are seek time, the relink is not the cause; the layout's third order.**
+  The user's reports (loads take longer, notably after S1 battle 1; the music stops; "only started after everything was relinked").
+  Measured with the loadtime CD-log core on the test build 2026-11-28c, the switch-off all-in-one, the S1 Standalone, the original
+  disc and the 23 Nov images (before the relink and the layout step): after a battle's victory the same 12 reads and 545 sectors
+  load on every image (original 11 / 536); the black screen lasts 7.4 s on the all-in-one, 5.6 s on the S1 Standalone, 5.3 s on the
+  original disc, and the difference is the seeks (2.84 / 1.30 / 1.09 s: S1's modules and data at FAD 227k-255k against the base's sound,
+  combat models and modules at 77k-127k). The relink moved no module's size, added no read, no wait (frames beside reads and seeks are
+  1.2-1.4 s on every image); the 23 Nov all-in-one was slower than the current one in every opening transition. The music's stop at a
+  scene change is the engine's own (fade 0xfb, stop 0xfe, the field song loaded at the new scene's start; the same ~1 s of silence on the
+  original disc); it lasts as long as the loads before the song's read. Change: `layout.ORDER_ALL` third order (`basem`: the port's
+  modules, banks and _CAMPSEL right after the base's module run) and `space_share.dirs_anchor` (the root and bank directories there
+  too), `test_layout.py` follows. Not changed: the files' bytes, records, ids. Measured in the emulator on the test build re-laid by
+  the builder's plan (relayout2): boot seeks 5.26 -> 3.95 s, S1's first scene 11.1 -> 9.9 s dark (seeks 4.35 -> 3.20 s). Simulated seek time on the read logs: victory window
+  3.3 -> 2.7 s, b1 run 12.7 -> 9.9, opening 24.4 -> 20.6, sync run 56.3 -> 50.1, S3 39.1 -> 39.2 (one window +372 ms). Options not taken
+  (report questions): per-scenario zones with hot copies of the base's small files named in the scenario's directory (b1 6.1 s, sync
+  41 s), keeping the music across loads, the O85 re-reads. Report `Work/runs/agents/2026-11-29_load2.md`.
 - **28 Nov 2026 (one-room-intro): the one Gabriel's room.** DECISIONS round 52 IN1-IN8: one room (S3's X1DREAM) for every campaign
   of the all-in-one, Begin opens the Campaign select after the menu, the campaign's own opening plays in the same room. Choices made
   without the user, each from the user's answers: (1) the confirm lock is 60 frames (X003's pause code 4, `x003_expand`), fixed; (2) S2's

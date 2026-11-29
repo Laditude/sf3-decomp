@@ -4,7 +4,7 @@ A small Mode 1 image is made, files are added and replaced with layout on, and t
 byte for byte, every sector's EDC/ECC is valid, no record's size or place in the directory changed, that a grown file of
 the base stays between its neighbours, and that the same input gives the same bytes twice.
 """
-import os, sys, struct, hashlib, tempfile, random
+import re, os, sys, struct, hashlib, tempfile, random
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', '..', 'patches', 'sf3x'))
 import build_disc as B, layout as L
@@ -115,12 +115,17 @@ def main():
         print('two scenarios: order', seq)
         base_after = [n for n, _ in base_files if n != 'LOGO.SPR']
         i = seq.index('1ST.BIN')
-        assert seq[i:i + len(base_after)] == base_after, 'the base block keeps its order with nothing inside'
+        # (29 Nov 2026, load2) the port's modules and banks sit right after the base's last module, then the base goes on in order
+        port = ['_BANK1.BIN', '_S1X017.BIN', '_S2X017.BIN']
+        k = max(j for j, n in enumerate(base_after) if re.match(r'^X\d{3}\.BIN$', n)) + 1
+        assert seq[i:i + k] == base_after[:k], 'the base block keeps its order up to its last module'
+        assert seq[i + k:i + k + 4] == port + ['_SPBK.BIN'], seq[i + k:i + k + 5]
+        rest = [n for n in seq[i + k:] if n not in port + ['_SPBK.BIN']]
+        assert rest[:len(base_after) - k] == base_after[k:], 'then the base order, nothing else inside'
         assert seq[0] == '_FOPEN2.CPK' and seq[1] == 'LOGO.SPR', 'the films, then the files before 1ST.BIN'
-        tail = seq[i + len(base_after):]
-        assert tail[:3] == ['_S2X017.BIN', '_BANK1.BIN', '_SPBK.BIN'] and tail[3] == '_SF0001.DAT', tail
-        assert tail[4:8] == ['_2F0001.DAT', '_2M0001.MPD', '_2S0001.BIN', '_2C0001.CHR'], tail
-        assert tail[8:] == ['_S1X017.BIN', '_SS0001.BIN', '_SC0001.CHR'], tail
+        tail = rest[len(base_after) - k:]
+        assert tail[0] == '_SF0001.DAT' and tail[1:5] == ['_2F0001.DAT', '_2M0001.MPD', '_2S0001.BIN', '_2C0001.CHR'], tail
+        assert tail[5:] == ['_SS0001.BIN', '_SC0001.CHR'], tail
         # S3 only (no S1 / S2 files): the base order, the grown file in its place
         B.build(cue, os.path.join(d, 'c'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')}, {}, repack=False, layout=True)
         t1, got = read_back(os.path.join(d, 'c'))

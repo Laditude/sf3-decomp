@@ -2534,13 +2534,29 @@ needs no new table.
   frames longer before the scripted press (the boot is 1.9 s faster); fade to picture is 198 frames in both. The 26
   1-sector placeholder models (X8PC59X, X8PC791 ... one shared extent) are at their first name's base place, as on the
   base disc; the 25 Nov image had them in a hole beside ITEM_CG.DAT (compact()).
+- **The all-in-one's order, third version (29 Nov 2026, load2; `Work/runs/agents/2026-11-29_load2.md`).** The user's reports
+  ("a lot of instances where the game takes longer to load, notably after winning S1B1"). Measured on the test build
+  (2026-11-28c, S1 battle 1 from the 004 state, victory forced, SYNTHETIC; the loads after it are the game's): the black
+  screen from the scene change to the first lit field frame lasts 7.4 s on the all-in-one against 5.6 s on the S1 Standalone
+  and 5.3 s on the original disc, with the same 12 reads and 545 sectors; the whole difference is seek time (2.84 s against 1.30 s
+  and 1.09 s: five reads of 390-480 ms between S1's modules and data at FAD 227k-255k and the base's sound, combat models and
+  modules at 77k-127k). The relink changed no extent size (every X0nn module has the size it has on the 23 Nov images) and no
+  read; the 23 Nov all-in-one, before the relink and the layout step, is slower (S1 start 12.3 s dark against 9.8 s). The step's
+  third order, `ORDER_ALL = rest pre basem S1:F S2:FKMSTC S1:KMSTC` (`basem`: the base in its order with the port's
+  per-scenario modules, banks and _CAMPSEL, 386 sectors, right after the base's module run, as in `ORDER_ONE`), plus
+  `space_share.dirs_anchor`: the root and the banks' directories right behind them (old: at the track's end), so that a bank
+  load and every scene change read modules and directories within 100 sectors of each other. p13d's simulator (`Work/tmp/p13d`, the
+  logs of this report): the seek time of the b1 run 12.7 -> 9.9 s, the story opening 24.4 -> 20.6 s, the sync run 56.3 -> 50.1 s,
+  the S3 Standalone's run 39.1 -> 39.2 s; the victory window 3.3 -> 2.7 s; measured in the emulator on the test build re-laid this way: the boot's seeks 5.26 -> 3.95 s, S1's first scene 11.1 -> 9.9 s dark;
+  one window of 40 slower (+372 ms: a battle's second
+  `_S1X019` read follows the map at 237k, the module now sits at 78k).
 - **Not done**: per-scene clusters inside a scenario (a scene's script, text, sprite sheet and map are in four type blocks;
   the scene-to-file mapping is in the bank plans, not in the build step), the re-reads of ITEM_CG.DAT and CBW00.CHP (OPEN_ISSUES
   O85), the second `_SxX017` read at a bank's first scene. (p13d) The directories after every file: the boot reads the
   root twice and a bank (re)load reads the root and the bank's directory (`bank_directory`), 0.3-0.8 s a seek each at the
   track's end; placed after the banks (`write_dirs` writing into a gap the layout leaves, `space_share.write` keeping
   segments with the directories in place order) the simulator gives the sync run 133.3 s instead of 139.0 s and the
-  title 0.3 s less; not done (build_disc, write_dirs and the space pass change, every all-in-one image).
+  title 0.3 s less; not done (build_disc, write_dirs and the space pass change, every all-in-one image). Done 29 Nov (load2, above).
 
 ### 16.9 The art pass: the monster/NPC art review applied (26 Nov 2026, art1)
 
