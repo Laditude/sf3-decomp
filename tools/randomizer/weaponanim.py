@@ -305,6 +305,7 @@ def main():
     reports = []
     for rc in recipes:
         if names and rc['name'] not in names: continue
+        if rc.get('status') == 'pending': continue          # waits for a converter (a monster source)
         for tier in tiers_of(R, rc):
             if tiers and tier not in tiers: continue
             try:

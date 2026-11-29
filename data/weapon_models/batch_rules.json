@@ -1,10 +1,85 @@
 {
   "about": "Rules for generated weapon recipes (tools/randomizer/weaponbatch.py -> batch.json; docs/WEAPON_MODELS.md 'Generated recipes'). The owner's rules of 29 Nov 2026: a weapon class's types share the class's motions, so a character with one type of a class gets the others by a weapon swap on its own model of that class (its 'source' type when it has it); staff users get every sword, lance and axe type on their staff model; the donor of a weapon is the holder of that type nearest the character in height. Centaurs follow their own rule (pools, not here yet).",
   "classes": {
-    "Sword": {"types": ["Knife", "Sword", "Rapier", "Blade", "Katana"], "source": "Knife"},
-    "Lance": {"types": ["Lance", "Spear", "Halberd"], "source": "Spear"},
-    "Axe": {"types": ["Axe", "Tomahawk", "Mace"], "source": "Tomahawk"}
+    "Sword": {
+      "types": [
+        "Knife",
+        "Sword",
+        "Rapier",
+        "Blade",
+        "Katana"
+      ],
+      "source": "Knife"
+    },
+    "Lance": {
+      "types": [
+        "Lance",
+        "Spear",
+        "Halberd"
+      ],
+      "source": "Spear"
+    },
+    "Axe": {
+      "types": [
+        "Axe",
+        "Tomahawk",
+        "Mace"
+      ],
+      "source": "Tomahawk"
+    }
   },
-  "staff": {"types": ["Rod", "Wand", "Ankh", "Staff"], "prefer": "Rod", "gets": ["Sword", "Lance", "Axe"]},
-  "families": ["humanoid"]
+  "staff": {
+    "types": [
+      "Rod",
+      "Wand",
+      "Ankh",
+      "Staff"
+    ],
+    "prefer": "Rod",
+    "gets": [
+      "Sword",
+      "Lance",
+      "Axe"
+    ]
+  },
+  "families": [
+    "humanoid"
+  ],
+  "centaurs": {
+    "about": "The owner's rule (29 Nov 2026): a centaur's new melee type (the three classes; no fists) takes its motions from one of melee_pool, a new ranged type from one of ranged_pool, chosen at random but fixed per character and weapon; monster sources have no Item or Magic (taken from the character's own model by bone role) and their weapons are body parts (no mount): those recipes stay pending until the converter is built. Honesty (flying) not covered yet.",
+    "characters": [
+      "Arthur",
+      "Campbell",
+      "Cybel",
+      "Dantares",
+      "Donhort",
+      "Justin",
+      "Waltz"
+    ],
+    "melee_pool": [
+      "Durahan",
+      "Varlant",
+      "Franz",
+      "Dantares",
+      "Cybel",
+      "Donhort",
+      "Arthur"
+    ],
+    "ranged_pool": [
+      "Justin",
+      "Waltz",
+      "Bow Knight"
+    ],
+    "ranged": [
+      "Arrow",
+      "Quarrel",
+      "Shell"
+    ],
+    "monsters": {
+      "Durahan": "monster:27",
+      "Varlant": "monster:154",
+      "Franz": "monster:100",
+      "Bow Knight": "monster:7"
+    }
+  }
 }

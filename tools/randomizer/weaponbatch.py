@@ -69,6 +69,47 @@ def generate(R, rules, hand=()):
             if slot is None or dn is None: continue
             out.append(dict(name=n, weapon=w, batch=True, base={'own': slot}, weapon_from=dn, status='generated',
                             notes=f'{why} rule: its {src} model ({slot}) with {dn.split(":")[0]}\'s {w}'))
+    out += centaurs(chars, rules, done, donor, own_slot)
+    return out
+
+
+def centaurs(chars, rules, done, donor, own_slot):
+    """the centaur rule: each new type's motions from a source drawn at random from its pool (fixed per character and
+    weapon: random.Random('name|weapon')). A knight source's model of that type (its Lance model for a sword or an
+    axe), the character's body fitted onto it as the knights share one skeleton; the weapon swapped in when the
+    source's model holds another. The character itself drawn: its own model, as the humanoid rule. A monster source:
+    pending (its weapon a body part, no Item or Magic)"""
+    import random
+    C = rules.get('centaurs')
+    if not C: return []
+    melee = [w for c in rules['classes'].values() for w in c['types']]
+    out = []
+    for n in C['characters']:
+        ts = chars.get(n)
+        if not ts: continue
+        have = set().union(*[set(ws) for ws in ts.values()])
+        for w in [x for x in melee + C['ranged'] if x not in have]:
+            if (n, w) in done: continue
+            pool = C['ranged_pool'] if w in C['ranged'] else C['melee_pool']
+            src = random.Random(f'{n}|{w}').choice(pool)
+            base = dict(name=n, weapon=w, batch=True, source=src)
+            if src in C['monsters']:
+                out.append(dict(base, base={'rig': C['monsters'][src]}, status='pending',
+                                notes=f'centaur rule: {src}\'s motions (monster: its weapon a body part, no Item or '
+                                      'Magic; waits for the converter)'))
+                continue
+            sts = chars.get(src, {})
+            sh = set().union(*[set(ws) for ws in sts.values()]) if sts else set()
+            st = w if w in sh else next((x for x in ('Lance', 'Spear', 'Halberd', 'Arrow') if x in sh), None)
+            slot = own_slot(sts, st) if st else None
+            if slot is None: continue
+            r = dict(base, base={'own': slot} if src == n else {'rig': f'{src}:{{t}}:{slot}'}, status='generated',
+                     notes=f'centaur rule: {src}\'s {st} model ({slot})')
+            if st != w:
+                dn = donor(w, n)
+                if dn is None: continue
+                r['weapon_from'] = dn; r['notes'] += f' with {dn.split(":")[0]}\'s {w}'
+            out.append(r)
     return out
 
 
