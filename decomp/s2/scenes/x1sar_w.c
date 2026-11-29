@@ -18,6 +18,10 @@
  * _2T02F9.BIN, X5SAR_W) from S1's version of the meeting (X5SARA3 0x837-0x83C, 0x83F): the bank's next id; tools/text/
  * sync_lines.py (data/text/sync_lines.csv) stops the build when the bank's next id is another */
 #define SYNC_MEETING_MSG 0x9e7
+/* the party leader's five lines (S2's silent 0x92C, 0x935, 0x93C, 0x941, 0x944: S1's 0x843, 0x84C, 0x853, 0x858, 0x85B) and
+ * Dantares's closing line (S1's 0x85D, round 57 SY1) follow at 0x9ee-0x9f2 and 0x9f3 (data/text/sync_lines.csv) */
+#define SYNC_FILL_MSG 0x9ee
+#define SYNC_TAIL_MSG 0x9f3
 void f_0605E078(void);
 void f_0605E118(void);
 void f_0605E180(void);
@@ -97,6 +101,7 @@ ORIG(0x0605E180) void f_0605E180(void)
   int iVar2;
   int iVar3;
   int sync_m;
+  u32 sync_c;
   
   iVar2 = x002_flag_test(0x800);
   if (iVar2 == 0) {
@@ -713,7 +718,12 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_actor_turn_toward(3,0x14);
     x022_actor_turn_toward(2,0x14);
     x022_wait(0x10);
+    if (sync_m) {                                    /* (round 57 SY4) the line the party leader shows (S2's silent one, Leaders Speak's fill row) always from S1's version: the bank's appended copy */
+      sync_c = (*(volatile u32 *)0x06023B04);
+      (*(volatile u32 *)0x06023B04) = SYNC_FILL_MSG + 0;
+    }
     x022_say_face(0,0x80,0);
+    if (sync_m) (*(volatile u32 *)0x06023B04) = sync_c + 1;
     x022_actor_set_speed(0,0x60000,0x30000);
     x022_actor_set_speed(3,0x40000,0x20000);
     x022_actor_set_speed(1,0x40000,0x20000);
@@ -735,7 +745,12 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_actor_set_anim(0,4);
     x022_actor_wait_anim(0);
     x022_actor_set_anim(0,1);
+    if (sync_m) {                                    /* (round 57 SY4) the line the party leader shows (S2's silent one, Leaders Speak's fill row) always from S1's version: the bank's appended copy */
+      sync_c = (*(volatile u32 *)0x06023B04);
+      (*(volatile u32 *)0x06023B04) = SYNC_FILL_MSG + 1;
+    }
     x022_say_face(0,0x80,0);
+    if (sync_m) (*(volatile u32 *)0x06023B04) = sync_c + 1;
     x022_actors_face_each_other(0x15,0x14);
     x022_wait(0x18);
     x022_actor_turn_toward(0x4a,0x14);
@@ -777,7 +792,12 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_actor_set_anim(0,3);
     x022_actor_wait_anim(0);
     x022_actor_set_anim(0,1);
+    if (sync_m) {                                    /* (round 57 SY4) the line the party leader shows (S2's silent one, Leaders Speak's fill row) always from S1's version: the bank's appended copy */
+      sync_c = (*(volatile u32 *)0x06023B04);
+      (*(volatile u32 *)0x06023B04) = SYNC_FILL_MSG + 2;
+    }
     x022_say_face(0,0x80,0);
+    if (sync_m) (*(volatile u32 *)0x06023B04) = sync_c + 1;
     x022_actor_turn_toward(0x14,0);
     x022_wait(0x10);
     x022_actor_set_anim(0x14,3);
@@ -857,7 +877,12 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_wait(0x20);
     x022_wait(0x20);
     x022_actor_turn_toward(0,1);
+    if (sync_m) {                                    /* (round 57 SY4) the line the party leader shows (S2's silent one, Leaders Speak's fill row) always from S1's version: the bank's appended copy */
+      sync_c = (*(volatile u32 *)0x06023B04);
+      (*(volatile u32 *)0x06023B04) = SYNC_FILL_MSG + 3;
+    }
     x022_say_face(0,0x80,0);
+    if (sync_m) (*(volatile u32 *)0x06023B04) = sync_c + 1;
     x022_actor_set_anim(1,4);
     x022_actor_wait_anim(1);
     x022_actor_set_anim(1,1);
@@ -892,7 +917,12 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_actor_set_anim(0,3);
     x022_actor_wait_anim(0);
     x022_actor_set_anim(0,1);
+    if (sync_m) {                                    /* (round 57 SY4) the line the party leader shows (S2's silent one, Leaders Speak's fill row) always from S1's version: the bank's appended copy */
+      sync_c = (*(volatile u32 *)0x06023B04);
+      (*(volatile u32 *)0x06023B04) = SYNC_FILL_MSG + 4;
+    }
     x022_say_face(0,0x80,0);
+    if (sync_m) (*(volatile u32 *)0x06023B04) = sync_c + 1;
     x022_wait(0x10);
     x022_actor_set_anim(0x14,3);
     x022_actor_set_anim(0,3);
@@ -969,6 +999,62 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_actor_walk_to(0x14,0x6100000,0x1f00000);
     x022_actor_wait_move(0x14);
     x022_actor_set_anim(0x14,1);
+    if (sync_m) {
+      /* (BANK_SYNC, round 57 SY1 "A)") S1's tail of the meeting, after Synbios's reply (S2's own, above): the party stands
+       * again where S1 has it (X1SARA3 f_0605E17C before Dantares's line), Dantares: "Let's hurry back to the command center"
+       * (the bank's SYNC_TAIL_MSG), then the party leaves toward the battle (S1's own walk: 1, 3 and 2 into 0, 0 away to
+       * the place S1's exit 1 is) */
+      x022_actor_set_pos(0,0x5900000,0x1800000);
+      x022_actor_set_pos(1,0x5900000,0x1a00000);
+      x022_actor_set_pos(3,0x5700000,0x1a00000);
+      x022_actor_set_pos(2,0x5700000,0x1800000);
+      x022_actor_set_anim(0,1);
+      x022_actor_set_anim(1,1);
+      x022_actor_set_anim(3,1);
+      x022_actor_set_anim(2,1);
+      x022_actor_turn_toward(0,0x14);
+      x022_actor_turn_toward(1,0x14);
+      x022_actor_turn_toward(3,0x14);
+      x022_actor_turn_toward(2,0x14);
+      x022_wait(0x10);
+      (*(volatile u32 *)0x06023B04) = SYNC_TAIL_MSG;
+      x022_actors_face_each_other(1,0);
+      x022_say(1,0x80);
+      x022_actor_set_anim(0,3);
+      x022_actor_wait_anim(0);
+      x022_actor_set_anim(0,1);
+      x022_actors_face_each_other(2,3);
+      x022_actor_set_anim(2,3);
+      x022_actor_set_anim(3,3);
+      x022_actor_wait_anim(2);
+      x022_wait(0x18);
+      iVar2 = x022_actor_get(0);
+      iVar3 = *(int *)(iVar2 + 0xc);
+      if (iVar3 < 0) {
+        iVar3 = iVar3 + 0xffff;
+      }
+      iVar2 = *(int *)(iVar2 + 0x14);
+      if (iVar2 < 0) {
+        iVar2 = iVar2 + 0xffff;
+      }
+      x022_actor_set_anim(1,2);
+      iVar2 = (int)(short)((uint)iVar2 >> 0x10) << 0x10;
+      iVar3 = (int)(short)((uint)iVar3 >> 0x10) << 0x10;
+      x022_actor_walk_to(1,iVar3,iVar2);
+      x022_actor_set_anim(3,2);
+      x022_actor_walk_to(3,iVar3,iVar2);
+      x022_actor_set_anim(2,2);
+      x022_actor_walk_to(2,iVar3,iVar2);
+      x022_actor_wait_move(3);
+      x022_actor_set_pos(1,0x10000000,0x10000000);
+      x022_actor_set_pos(3,0x10000000,0x10000000);
+      x022_actor_set_pos(2,0x10000000,0x10000000);
+      x022_wait(0x10);
+      x022_actor_set_anim(0,2);
+      x022_actor_walk_to(0,0x4f00000,0x1f00000);
+      x022_actor_wait_move(0);
+      x022_actor_set_anim(0,1);
+    }
     x002_flag_set(0x800);
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
     iVar2 = (*(volatile u32 *)0x0602A054);
