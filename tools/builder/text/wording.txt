@@ -748,6 +748,9 @@ item.magic-randomizer.summary	Randomizes the magic that characters learn.
 item.magic-range-display.description	On the battle map, the range of a caster's spells is shown in its own colour (a dark, muted red), next to the move and attack ranges.
 item.magic-range-display.name	Magic Range Display
 item.magic-range-display.summary	Shows how far a caster's spells reach, in a colour of its own.
+item.map-animations-fix.changes	Scenario 1 and 2 maps animate their water, fountains and flames again
+item.map-animations-fix.description	The maps of Scenarios 1 and 2 keep their animated textures (the fountain in central Saraband, waterfalls, flames) in a table the Scenario 3 engine, which both scenarios run on, cannot read, so none of them moved. The fix writes each table again in the form the engine reads.\n\nNothing else about the maps changes.
+item.map-animations-fix.name	Map animations (water, fountains)
 item.menu-auto-camera.description	The battle camera's automatic angle, on or off, as the original's option. Without this item the row is left off the options menu.
 item.menu-auto-camera.name	Auto Camera Angle
 item.menu-auto-camera.summary	The Auto Camera Angle row of the options menu.

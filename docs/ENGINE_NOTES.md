@@ -7174,3 +7174,6 @@ aliases of one `bank_absent()` that returns -1 (4 B). All-in-one with the Synchr
 (without it 15,008, 592 free). The PD joining the all-in-one (a `BANK_FILE_PD` id) brings its 260 B back with no edit; check the room then.
 Left for later: the two retired stubs (`bank_cd_stall`, `bank_s1_complete_save`, 12 B each) keep their places because the stubs are one
 table in every build's map; dropping them renumbers every `BANKSYM_`.
+## Map texture animations in 16-bit words (28 Nov 2026, sync7)
+
+The map files' header word 6 (+0x18) points at the texture animation table (water, fountains, flames): runs of {texture handle, width, height, wait, {frame offset, wait} ..., end 0xFFFE}, list end 0xFFFF. S1's own X006 (0x0604696C) reads it in 16-bit words; S3's X006 (`x006_texanim_init` 0x06044688, `x006_texanim_frame` 0x0604473C) in 32-bit words. The ports of S1 and S2 kept the 16-bit table, which S3's reader sees as no animation (the fountain of Central Saraband in the Synchronology stood still; 0 animations on all 221 ported maps by a model of the init). `tools/port/mpd_anims.py widen_anims` rewrites it as 32-bit words in the header area's free space (below 0x2000) and repoints word 6; 85 of S1's 109 and 50 of S2's 112 maps have one. OPT_FIX_MAP_ANIMS, build step only. The S3 and Premium Disc maps already use 32 bits.

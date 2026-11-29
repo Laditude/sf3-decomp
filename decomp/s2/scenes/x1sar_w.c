@@ -14,6 +14,10 @@
 #define f_0605E06C ((s32 (*)())FN(0x0605E06C))
 #define f_06061AF4 ((s32 (*)())FN(0x06061AF4))
 #define f_06061B6C ((s32 (*)())FN(0x06061B6C))
+/* (BANK_SYNC, the Synchronology: round 55) the first of the seven lines appended to this scene's text bank (the port's
+ * _2T02F9.BIN, X5SAR_W) from S1's version of the meeting (X5SARA3 0x837-0x83C, 0x83F): the bank's next id; tools/text/
+ * sync_lines.py (data/text/sync_lines.csv) stops the build when the bank's next id is another */
+#define SYNC_MEETING_MSG 0x9e7
 void f_0605E078(void);
 void f_0605E118(void);
 void f_0605E180(void);
@@ -92,15 +96,136 @@ ORIG(0x0605E180) void f_0605E180(void)
   undefined *puVar1;
   int iVar2;
   int iVar3;
+  int sync_m;
   
   iVar2 = x002_flag_test(0x800);
   if (iVar2 == 0) {
     x002_cutscene_begin();
-    /* (BANK_SYNC, the Synchronology's phase 2: docs/SYNC_BATTLES.md "Phase 2") after S1's cut (X1SARA3, after Medion's
-     * 0x85B) the meeting runs unseen to Synbios's reply 0x945 (C message 0x9DF), then plays from there */
-    if (bank_cut_in(SYNC_CUT_S1_MEETING)) bank_ff_start(0x9df);
+    /* (BANK_SYNC, the Synchronology: the user's round 55) S1's side left before the meeting (X1SARA3, at its start): the
+     * mark its cut set is cleared here and the whole meeting plays, as in Scenario 2 */
+    sync_m = bank_cut_in(SYNC_CUT_S1_MEETING);
+    if (sync_m) {
+      /* Synbios's party in the scene before the guards stop it: S1's own beats (X1SARA3 f_0605E17C before 0x836: the
+       * soldiers turn, Synbios walks up), the party shown (the +0x5c byte S2 sets at 0x923) */
+      iVar2 = x022_actor_get(0);
+      *(undefined1 *)(iVar2 + 0x5c) = 1;
+      iVar2 = x022_actor_get(1);
+      *(undefined1 *)(iVar2 + 0x5c) = 1;
+      iVar2 = x022_actor_get(2);
+      *(undefined1 *)(iVar2 + 0x5c) = 1;
+      iVar2 = x022_actor_get(3);
+      *(undefined1 *)(iVar2 + 0x5c) = 1;
+      iVar2 = x022_camera_obj();                     /* the camera on the party (S1's follows Synbios), at once */
+      *(undefined1 *)(iVar2 + 0x5d) = 0;
+      x022_camera_move(0x5100000,-1,0x1b00000,0);
+      x022_actor_boing(0x4c,1);
+      x022_actor_boing(0x4d,1);
+      x022_actor_boing(0x4e,1);
+      x022_actor_boing(0x4f,1);
+      x022_actor_boing(0x50,1);
+      x022_actor_turn_toward(0x4c,0);
+      x022_wait(0x10);
+      x022_actor_set_anim(0,2);
+      x022_actor_walk_to(0,0x5100000,0x1b00000);
+      s1st_sound_cmd(0);
+    }
     (*(volatile u32 *)0x06023B04) = 0x9b9;
     x022_say(0x4c,0x80);
+    if (sync_m) {
+      /* S1's 0x837-0x83C (Masqurin, Grace and the soldiers; the lines appended to the bank, data/text/sync_lines.csv,
+       * SYNC_MEETING_MSG) and the party's moves, as S1 plays them after the first line (the party stands in the scene
+       * already, near S1's places: no jump to the arrival's place, no arrival sound); S2's own 0x920 follows */
+      (*(volatile u32 *)0x06023B04) = SYNC_MEETING_MSG;
+      x022_camera_set_speed(0x20000,0x10000);
+      iVar2 = x022_camera_obj();
+      *(undefined1 *)(iVar2 + 0x5d) = 0;
+      x022_camera_yaw_to(0x760000,0x30);
+      x022_actor_wait_move(0);
+      x022_actor_set_anim(0,1);
+      x022_actor_turn_to(0,-0x8000);
+      x022_wait(0x10);
+      x022_actor_turn_toward(0x4c,0);
+      x022_actor_turn_toward(0x4d,0);
+      x022_actor_turn_toward(0x4e,0);
+      x022_actor_turn_toward(0x4f,0);
+      x022_actor_turn_toward(0x50,0);
+      x022_wait(0x18);
+      x022_wait(0x18);
+      x022_actor_set_anim(1,2);
+      x022_actor_walk_to(1,0x5300000,0x1d00000);
+      x022_actor_set_anim(3,2);
+      x022_actor_walk_to(3,0x5100000,0x1f00000);
+      x022_actor_set_anim(2,2);
+      x022_actor_walk_to(2,0x4f00000,0x1d00000);
+      x022_actor_wait_move(2);
+      x022_actor_set_anim(1,1);
+      x022_actor_turn_to(1,-0x8000);
+      x022_actor_set_anim(3,1);
+      x022_actor_turn_to(3,-0x8000);
+      x022_actor_set_anim(2,1);
+      x022_actor_turn_to(2,-0x8000);
+      x022_wait(0x18);
+      x022_actor_turn_toward(2,3);
+      x022_say(2,0x80);
+      x022_wait(0x10);
+      x022_actor_set_anim(3,3);
+      x022_actor_wait_anim(3);
+      x022_actor_set_anim(3,1);
+      x022_actor_set_anim(0x4c,2);
+      x022_actor_walk_to(0x4c,0x5100000,0x1700000);
+      x022_actor_wait_move(0x4c);
+      x022_actor_set_anim(0x4c,1);
+      x022_actor_turn_toward(0x4c,2);
+      x022_wait(0x18);
+      x022_say(0x4c,0x80);
+      x022_actor_boing(3,1);
+      x022_wait(0x18);
+      x022_actor_turn_toward(3,0);
+      x022_wait(0x10);
+      x022_say(3,0x80);
+      x022_wait(0x10);
+      x022_actor_set_anim(0,3);
+      x022_actor_wait_anim(0);
+      x022_actor_set_anim(0,1);
+      x022_wait(4);
+      x022_actor_set_anim(1,3);
+      x022_actor_set_anim(3,3);
+      x022_actor_set_anim(2,3);
+      x022_actor_wait_anim(1);
+      x022_actor_set_anim(1,1);
+      x022_actor_set_anim(3,1);
+      x022_actor_set_anim(2,1);
+      x022_wait(0x10);
+      x022_actor_turn_to(3,-0x2000);
+      x022_actor_turn_to(2,-0x2000);
+      x022_wait(8);
+      x022_actor_boing(0x4d,1);
+      x022_wait(8);
+      x022_say(0x4d,0x80);
+      x022_actor_boing(3,1);
+      x022_actor_boing(2,1);
+      x022_wait(0x10);
+      x022_actor_turn_to(3,-0x8000);
+      x022_actor_turn_to(2,-0x8000);
+      x022_say(0x4d,0x80);
+      x022_actors_face_each_other(2,3);
+      x022_wait(8);
+      x022_actors_face_each_other(0,1);
+      x022_wait(0x10);
+      x022_actor_turn_to(0,-0x8000);
+      x022_actor_turn_to(1,-0x8000);
+      x022_actor_turn_to(3,-0x8000);
+      x022_actor_turn_to(2,-0x8000);
+      x022_wait(0x10);
+      x022_actor_boing(0x4e,1);
+      x022_wait(0x18);
+      x022_actor_set_anim(0x4e,2);
+      x022_actor_walk_to(0x4e,0x5500000,0x1900000);
+      x022_actor_wait_move(0x4e);
+      x022_actor_set_anim(0x4e,1);
+      x022_say(0x4e,0x80);
+      (*(volatile u32 *)0x06023B04) = 0x9ba;
+    }
     iVar2 = x022_camera_obj();
     *(undefined1 *)(iVar2 + 0x5d) = 0;
     x022_camera_move(0x6100000,-1,0x1f00000,1);
@@ -146,7 +271,39 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_actors_face_each_other(0x15,0x4a);
     x022_wait(8);
     x022_say(0x4a,0x80);
+    if (sync_m) {                                    /* S1's soldiers and Synbios's party react to Dantares (before 0x83E) */
+      x022_actor_boing(0x4c,1);
+      x022_actor_boing(0x4d,1);
+      x022_actor_boing(0x4e,1);
+      x022_actor_boing(0x4f,1);
+      x022_actor_boing(0x50,1);
+      x022_wait(0xc);
+      x022_actor_turn_toward(3,1);
+      x022_actor_turn_toward(2,1);
+      x022_wait(0xc);
+      x022_actors_face_each_other(0x4c,0x4e);
+      x022_actors_face_each_other(0x4d,0x50);
+      x022_wait(0x18);
+      x022_actor_turn_toward(0x4c,1);
+      x022_actor_turn_toward(0x4d,1);
+      x022_actor_turn_toward(0x4e,1);
+      x022_actor_turn_toward(0x4f,1);
+      x022_actor_turn_toward(0x50,1);
+      x022_wait(0x18);
+      x022_actor_set_anim(1,3);
+      x022_actor_wait_anim(1);
+      x022_actor_set_anim(1,1);
+      x022_wait(8);
+    }
     x022_say_face(1,0x80,1);
+    if (sync_m) {                                    /* S1's 0x83F: the soldier's "HA!" (the bank's SYNC_MEETING_MSG + 6) */
+      x022_actor_boing(0x4c,1);
+      x022_wait(0x1c);
+      x022_wait(0x18);
+      (*(volatile u32 *)0x06023B04) = SYNC_MEETING_MSG + 6;
+      x022_say(0x4c,0x80);
+      (*(volatile u32 *)0x06023B04) = 0x9bf;
+    }
     x022_actor_boing(0x15,1);
     x022_wait(0xc);
     x022_actor_turn_to(0x15,-0x6000);
@@ -168,6 +325,36 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_actor_turn_toward(0x14,0x15);
     x022_actor_turn_toward(0x4a,0x15);
     x022_say(0x4a,0x80);
+    if (sync_m) {                                    /* S1's Dantares and Synbios before Dantares's 0x840 */
+      x022_actor_set_anim(1,4);
+      x022_actor_wait_anim(1);
+      x022_actor_set_anim(1,1);
+      x022_actor_turn_toward(1,0);
+      x022_wait(0x10);
+      x022_actor_turn_toward(0,1);
+      x022_actor_set_anim(1,3);
+      x022_actor_wait_anim(1);
+      x022_actor_set_anim(1,1);
+      x022_wait(8);
+      x022_actor_set_anim(0,4);
+      x022_actor_wait_anim(0);
+      x022_actor_set_anim(0,1);
+      x022_actor_boing(1,1);
+      x022_wait(0x18);
+      x022_actor_set_anim(1,3);
+      x022_actor_wait_anim(1);
+      x022_actor_set_anim(1,1);
+      x022_actor_boing(0,1);
+      x022_wait(0x18);
+      x022_actor_set_anim(0,3);
+      x022_actor_wait_anim(0);
+      x022_actor_set_anim(0,1);
+      x022_actor_turn_to(1,-0x8000);
+      x022_wait(0x20);
+      x022_actor_set_anim(1,4);
+      x022_actor_wait_anim(1);
+      x022_actor_set_anim(1,1);
+    }
     x022_say_face(1,0x80,1);
     x022_actor_turn_to(0x14,0);
     x022_actor_turn_to(0x15,-0x8000);
@@ -1494,7 +1681,7 @@ ORIG(0x06060B48) undefined4 f_06060B48(void)
     *(undefined1 *)(iVar1 + 0x5c) = 0;
     iVar1 = x022_actor_get(3);
     *(undefined1 *)(iVar1 + 0x5c) = 0;
-    /* (BANK_SYNC, phase 2) entered by S1's cut: the meeting (cell 10's event, f_06060B24) at once; with a region word
+    /* (BANK_SYNC) entered by S1's cut: the meeting (cell 10's event, f_06060B24) at once; with a region word
      * set x008_field skips the arrival's fade-in, so the screen stays black into it */
     if (bank_cut_due(SYNC_CUT_S1_MEETING)) ((volatile u32 *)(*(volatile u32 *)0x0602A06C))[0] = 10;
   }

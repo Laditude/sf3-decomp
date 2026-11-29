@@ -338,6 +338,16 @@
 #define OPT_FIX_HORIZON_SCROLL 0
 #endif
 
+/* (28 Nov 2026) No C: a build step (tools/decomp/banks_build.py `map_anims`, tools/port/mpd_anims.py widen_anims). The map files
+ * of Scenarios 1 and 2 keep their texture animation table (header word 6: water, fountains, flames) in 16-bit words;
+ * S3's X006 (x006_texanim_init 0x06044688, x006_texanim_frame 0x0604473C), which both scenarios run on, reads 32-bit
+ * words, so all 221 ported maps had no animation at all (the fountain of Central Saraband stood still). With the option
+ * the table is written in 32-bit words in the header area's free space and the header's word 6 points at it. Catalog
+ * map-animations-fix (Bug fixes). BUILD_STEP_SWITCHES (tools/builder/catalog.py) */
+#ifndef OPT_FIX_MAP_ANIMS
+#define OPT_FIX_MAP_ANIMS 0
+#endif
+
 /* X003 0x060379D8 (x003_task): text code 14 (a position) read x twice and left y (rec[2]); with the option the second
  * value is y. No shipped message uses it. Catalog text-code-14-fix */
 #ifndef OPT_FIX_TEXT_CODE_14

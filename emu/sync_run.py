@@ -224,7 +224,15 @@ def main():
                     'X022\'s skip flag: which lines were shown and which run unseen')
     ap.add_argument('--msg-shot', action='append', default=[], metavar='HEX', help='--msg-log: a screenshot when the counter '
                     'becomes this message (C id)')
-    ap.add_argument('--force-win', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle '
+    ap.add_argument('--via', action='append', default=[], metavar='BANK:SCENE', help='(28 Nov 2026) SYNTHETIC: before the guide '
+                    'moves to the due switch\'s scene it moves to this scene first (once, in the order given), so a scene the '
+                    'forced moves skip is on screen (--scene-shot there)')
+    ap.add_argument('--scene-shot', action='append', default=[], metavar='BANK:SCENE:AFTER:EVERY:COUNT', help='(28 Nov 2026) '
+                    'screenshots in a scene: AFTER frames after the scene is up, then every EVERY frames, COUNT of them '
+                    '(scene_BANK_SCENE_<frame>.png, the first with a state of its own); the map\'s texture animations\' '
+                    'count and states (X006 0x0604873C, 0x06048750) are logged with each')
+    ap.add_argument('--msg-shot-delay', type=int, default=0, help='--msg-shot: frames after the counter changes (the text is drawn a few frames after it)')
+    ap.add_argument('--force-win', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle'
                     'row the forced wins as in any battle, the split aids off (a battle won before its cut: the fallback)')
     ap.add_argument('--force-loss', action='append', default=[], metavar='BANK:ROW[:FRAMES]', help='SYNTHETIC: in that bank\'s '
                     'battle row, FRAMES (default 600) after its record was applied (a split battle resumed), its leader to 0 HP '
@@ -508,7 +516,11 @@ def main():
     sw_seen = {SPLIT_HOME: bytes(5), SPLIT_TMP2: bytes(5)}
     applied = [None]                                         # (27 Nov 2026) the last record applied: (battle id, frame)
     msg_last = [None]                                        # (27 Nov 2026) --msg-log: the last counter logged
+    vias = [[int(x) for x in v.split(':')] + [False] for v in a.via]                 # (bank, scene, done)
+    scene_shots = [[int(x) for x in v.split(':')] + [0] for v in a.scene_shot]      # (bank, scene, after, every, count, taken)
+    scene_up = [0]                                           # the frame the scene on screen came up
     shot_msgs = {int(x, 16) for x in a.msg_shot}
+    pend_shots = []                                          # (frame due, message): screenshots to take
     retries = []                                             # (27 Nov 2026) the waterfall's retries: (frame, bits cleared, bank)
     pre_held = set()                                         # (27 Nov 2026) --from: records waiting in the state (not compared)
     if a.start:
@@ -609,6 +621,7 @@ def main():
             say(f'frame {f}: bank {prev.bank} scene {sc} entry {en}' + (f' BATTLE {bid:#x}' if bid else '') + f' ({how})')
             how = 'by the game'
             last, since, menu_at, msgs = cur, 0, None, {h.r32(MSG)}
+            scene_up[0] = f
             in_battle, b_start, forced_win = bool(bid), f, False
             if bid: played[prev.bank].add(sc)
             if again[0] and again[0] == (prev.bank, sc): again[0] = None
@@ -661,6 +674,17 @@ def main():
             say(f'  frame {f}: the first line after switch {first_line[0]}: message {h.r32(MSG):#x} (bank {snap.bank} '
                 f'scene {snap.scene}, {f - first_line[2]} frames after it)')
             first_line[0] = None
+        for ss in scene_shots:
+            if (snap.bank, scene()[0]) == (ss[0], ss[1]) and ss[5] < ss[4] and f - scene_up[0] >= ss[2] + ss[5] * ss[3]:
+                nm = f'scene_{ss[0]}_{ss[1]}_{f}'
+                try: h.screenshot(os.path.join(a.out, nm + '.png'))
+                except Exception: pass
+                if ss[5] == 0:
+                    try: h.save_state(os.path.join(a.out, nm + '.state'))
+                    except Exception: pass
+                say(f'  frame {f}: scene shot {nm}: texture animations {h.r16(0x0604873C)}, states '
+                    f'{[hex(h.r16(0x06048750 + 2 * k)) for k in range(min(h.r16(0x0604873C), 8))]}, map header {h.r32(0x06048700):#x}')
+                ss[5] += 1
         m = h.r32(MSG)
         if luma_msg is not None and luma_from[0] is None and m == luma_msg: luma_from[0] = f
         if luma_from[0] is not None and f - luma_from[0] <= luma_n and (f - luma_from[0]) % 4 == 0 and getattr(h, 'frame', None):
@@ -669,10 +693,12 @@ def main():
             say(f'  frame {f}: picture level {lv_:.1f} (message {m:#x}{", skip " + hex(sk) if sk else ""}; --luma)')
         if a.msg_log and m != msg_last[0]:                 # (27 Nov 2026) every message counter change, with X022's skip
             say(f'  frame {f}: message {m:#x}{" (skip " + hex(sk) + ")" if sk else ""} (bank {snap.bank} scene {snap.scene})')
-            if m in shot_msgs:
-                try: h.screenshot(os.path.join(a.out, f'msg_{m:x}_{f}.png'))
-                except Exception: pass
+            if m in shot_msgs: pend_shots.append((f + a.msg_shot_delay, m))
             msg_last[0] = m
+        for ps_ in [x for x in pend_shots if x[0] <= f]:          # (28 Nov 2026) --msg-shot-delay: the window drawn by then
+            pend_shots.remove(ps_)
+            try: h.screenshot(os.path.join(a.out, f'msg_{ps_[1]:x}_{f}.png'))
+            except Exception: pass
         moved = m not in msgs or scene() != last
         msgs.add(m)
         if f % 30 == 0 and getattr(h, 'frame', None):         # a picture that changes (a film, the ending) holds the
@@ -873,7 +899,12 @@ def main():
             how_sw = how
             goto(due['from'] + 1, 1)
         else:
-            how = f'forced move to scene {due["from"]} (switch {done + 1}\'s scene)'; goto(due['from'], 1)
+            via_ = next((v for v in vias if not v[2] and v[0] == snap.bank), None)
+            if via_ and scene()[0] != via_[1]:                # (28 Nov 2026) --via: a scene the guide would skip
+                via_[2] = True
+                how = f'forced move to scene {via_[1]} (--via)'; goto(via_[1], 1)
+            else:
+                how = f'forced move to scene {due["from"]} (switch {done + 1}\'s scene)'; goto(due['from'], 1)
         say(f'  frame {f}: {"control" if control else "stuck"} in scene {scene()}: {how}')
         since, still, menu_at = 0, 0, None
     say(f'# the run ended at frame {f}: {done} of {len(sws)} switches; ' + (stop or 'the frame budget'))

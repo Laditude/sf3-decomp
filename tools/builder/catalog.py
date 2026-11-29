@@ -193,7 +193,7 @@ class Catalog:
                 'file_categories': FILE_CATEGORIES.asdict()}
 
 
-BUILD_STEP_SWITCHES = set()                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
+BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
                                              # the answer's line, 26 Nov 2026, round 39)
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
