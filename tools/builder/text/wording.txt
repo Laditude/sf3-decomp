@@ -36,6 +36,8 @@ folder.core.framework.name	Framework
 folder.core.menu.description	The rows of the in-game options menu, one item each (three pages: R and L turn them). A row whose item is off is not on the menu. Part of Core, but not locked: each available row is on by default.
 folder.core.menu.name	Menu
 folder.core.name	Core
+folder.core.port-fixes.description	Mistakes of the port itself, not of the original games: things that worked on the original discs and stopped when Scenarios 1 and 2 were moved onto Scenario 3's engine. Part of Core, so always on in every template that has ported maps.
+folder.core.port-fixes.name	Port fixes
 folder.core.quality-of-life.description	Small changes that make the games nicer to play. Part of Core, but not locked: each is on by default and you can switch any of them off.
 folder.core.quality-of-life.name	Quality of life
 folder.core.translation.description	The English text and the engine changes it needs. Appears only when the translation patch folder is linked on the Discs tab. It is not a mod and has no mods of its own.
@@ -749,7 +751,7 @@ item.magic-range-display.description	On the battle map, the range of a caster's 
 item.magic-range-display.name	Magic Range Display
 item.magic-range-display.summary	Shows how far a caster's spells reach, in a colour of its own.
 item.map-animations-fix.changes	Scenario 1 and 2 maps animate their water, fountains and flames again
-item.map-animations-fix.description	The maps of Scenarios 1 and 2 keep their animated textures (the fountain in central Saraband, waterfalls, flames) in a table the Scenario 3 engine, which both scenarios run on, cannot read, so none of them moved. The fix writes each table again in the form the engine reads.\n\nNothing else about the maps changes.
+item.map-animations-fix.description	The maps of Scenarios 1 and 2 keep their animated textures (the fountain in central Saraband, waterfalls, flames) in a table the Scenario 3 engine, which both scenarios run on once ported, cannot read, so none of them moved. This is a fault of the port, not of the original games, which animate these maps. The fix writes each table again in the form the engine reads.\n\nNothing else about the maps changes.
 item.map-animations-fix.name	Map animations (water, fountains)
 item.menu-auto-camera.description	The battle camera's automatic angle, on or off, as the original's option. Without this item the row is left off the options menu.
 item.menu-auto-camera.name	Auto Camera Angle

@@ -343,7 +343,7 @@
  * S3's X006 (x006_texanim_init 0x06044688, x006_texanim_frame 0x0604473C), which both scenarios run on, reads 32-bit
  * words, so all 221 ported maps had no animation at all (the fountain of Central Saraband stood still). With the option
  * the table is written in 32-bit words in the header area's free space and the header's word 6 points at it. Catalog
- * map-animations-fix (Bug fixes). BUILD_STEP_SWITCHES (tools/builder/catalog.py) */
+ * map-animations-fix (Core > Port fixes). BUILD_STEP_SWITCHES (tools/builder/catalog.py) */
 #ifndef OPT_FIX_MAP_ANIMS
 #define OPT_FIX_MAP_ANIMS 0
 #endif

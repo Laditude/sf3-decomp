@@ -241,6 +241,7 @@ def main():
     ap.add_argument('--luma', metavar='HEX:N', help='(28 Nov 2026) from the message counter becoming HEX (C id), for N '
                     'frames: the picture\'s mean level every 4 frames (a fade shows as steps, a cut to black as one jump)')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
+    ap.add_argument('--old-boot', action='store_true', help='the boot before the one Gabriel room (images built before 28 Nov 2026)')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
                     'no choice')
@@ -354,6 +355,78 @@ def main():
             if not h.r32(sl) and h.r32(sl + 4):
                 h.write(sl + 4, bytes(4)); say(f'  frame {f}: load slot {k} with no file but sectors left freed (SYNTHETIC)')
 
+    def one_room_boot():
+        """(29 Nov 2026, sync8) the boot since the one Gabriel's room (emu/one_room_play.py, case sync): power-on and Start; S1's
+        wake-up lines; the Begin / Load menu; Begin opens the Campaign select; the Synchronology (choice byte 0x30); S2's told
+        lines, the three names (confirmed as offered) and the farewell; the fade into S2's first scene 0x2E.1 on the bank's
+        own table. -> the frame the cut's new game is up, or None"""
+        import one_room_play as O
+        from campsel_nav import list_open
+        from campsel_shots import block
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'text')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+        import x5lib
+        from iso import Iso
+        cue = a.image + '.cue'
+        ids, _n = O.id_map(cue)
+        import bisect
+        seen = []
+
+        def where():
+            g = h.r32(GSP)
+            return (h.r32(TABLE), h.r16(g + 0x10), h.r16(g + 0x12)) if 0x06000000 <= g < 0x06100000 else None
+
+        def tick(b=()):
+            nonlocal f
+            h.buttons = {PAD[x] for x in b}; h.run(1); f += 1
+            v = h.r32(O.STREAM)
+            if 0x00200000 < v < 0x00210000:
+                i = bisect.bisect_right(ids, v) - 1
+                if i >= 0 and v - ids[i] < 300 and (not seen or seen[-1] != i): seen.append(i)
+
+        def tap(b, wait=12):
+            for _ in range(4): tick((b,))
+            for _ in range(wait): tick()
+        for t in range(15000):                               # power-on, Start, the room
+            w = where()
+            tick(('START',) if t > 900 and t % 120 in range(60, 64) and not (w and w[1:3] == (1, 1)) else ())
+            if w and w[1:3] == (1, 1) and w[0] == O.S3_TABLE: break
+        else:
+            say("FAIL: S3 Gabriel room not reached"); return None
+        say(f"# frame {f}: Gabriel room; S1 wake-up lines")
+        for t in range(6000):                                # the wake-up lines, then the menu
+            tick(('B',) if t % 40 in range(20, 24) else ())
+            if seen and seen[-1] == O.WAKE[-1]:
+                for _ in range(80): tick()
+                tap('B', 4)
+                for _ in range(120): tick()
+                break
+        else:
+            say('FAIL: the wake-up lines not said'); return None
+        for t in range(3000):                                # Begin: the Campaign select
+            tick(('B',) if t % 45 in range(0, 4) else ())
+            if list_open(h): break
+        else:
+            say('FAIL: the Campaign select not opened'); return None
+        for _ in range(170): tick()
+        iso = Iso(x5lib.track1(cue))
+        fl = {e['name']: e for e in iso.walk()}
+        blk = os.path.join(a.out, '_CAMPSEL.BIN')
+        open(blk, 'wb').write(iso.read(fl['_CAMPSEL.BIN']['lba'], fl['_CAMPSEL.BIN']['size']))
+        entries = block(blk)[0]
+        names = [e[3] for e in entries]
+        first = next(i for i, e in enumerate(entries) if e[0] and 0x10 <= e[1] < 0x20)
+        d = names.index('Synchronology') - first
+        for _ in range(abs(d)): tap('DOWN' if d > 0 else 'UP', 12)
+        for _ in range(10): tick()
+        tap('B', 4)
+        for _ in range(8): tick()
+        say(f'# frame {f}: the list: Synchronology chosen, choice byte {h.read(CHOICE, 1)[0]:#x}')
+        for t in range(40000 - 0):                           # S2's told lines, the names, the farewell, the fade into 0x2E.1
+            tick(('B',) if t % 40 in range(20, 24) else ())
+            w = where()
+            if w and w[1] == 46 and w[0] != O.S3_TABLE and h.read(camp + C_BANK, 2)[1] == 1: return f
+        say('FAIL: the fade into the cut first scene not reached'); return None
+
     report = []                                              # (switch, frame, how, [(check, ok, got, want)])
     first_fail = [None]
     # ---- boot: the title, the Campaign select's Synchronology, Gabriel's room, the cut's new game ----------------------
@@ -370,7 +443,9 @@ def main():
         want_mode, want_bank = (0, {0: 1, 1: 2, 2: 0}[a.mechanics]) if a.mechanics is not None else (1, table["start"]["bank"])
         choice = 0x10 + want_bank if a.mechanics is not None else CAMPSEL_ACT_SYNC
         started, bypassed = None, None
-        while f < 40000:
+        if a.mechanics is None and not a.bypass_select and not a.old_boot:
+            started = one_room_boot()                        # (29 Nov 2026, sync8) the one Gabriel's room, as on main
+        while f < 40000 and not (a.mechanics is None and not a.bypass_select and not a.old_boot):
             sc, en = scene()
             b = set()
             if a.bypass_select and (sc, en) == (0, 1) and (bypassed is None or h.r16(bypassed[1]) == 0x400B | bypassed[2] << 8):
@@ -389,7 +464,7 @@ def main():
             snap_bank = h.read(camp + C_BANK, 2)
             if nav.chosen is not None and snap_bank[1] == want_mode and snap_bank[0] == want_bank and scene()[0] not in (None, 1):
                 started = f; break
-        say(f'# Synchronology: the choice byte {nav.choice if nav.choice is not None else h.read(CHOICE, 1)[0]:#x} (want '
+        say(f'# Synchronology: the choice byte {h.read(CHOICE, 1)[0]:#x} (want '
             f'{CAMPSEL_ACT_SYNC:#x}); the cut\'s new game at frame {started}: bank {h.read(camp + C_BANK, 1)[0]}, scene {scene()}')
         if started is None:
             say('FAIL: the cut\'s new game not reached'); report.append((None, f, 'boot', [('the cut\'s new game', False, scene(), 'start')]))
