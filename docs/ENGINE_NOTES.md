@@ -4178,6 +4178,17 @@ past the name buffer, in the original too.
   (`Ver-2.2.0 … Tue Jul 8 1997`); S1 (US and JP) has `Ver- 2.08`. Shining the Holy Ark ships its own file,
   SHASOUND.DRV (33,024 bytes, `Ver-2.10`). All are Sega's standard driver, so StHA's songs and tone banks play
   on SF3's driver.
+- **StHA's music on SF3's driver, measured (stha1, 29 Nov 2026; `Work/runs/agents/2026-11-29_stha1.md`, renders
+  Work/tmp/stha1).** A volume step is 0.375 dB. StHA plays its title at volume 120 (its disc in Beetle: -17.77 LUFS; our
+  render with its driver and bank at 120: -17.78); `tools/music/stha.py` sets 100, so the as-built songs sit 7.7-8.4 LUFS
+  below StHA, 7.4-7.5 dB of it the level. The rest is the sample conversion (8-bit at half or quarter rate): 0.3-1.0 LUFS
+  but about 5 dB less in 3-6 kHz and a spectral centroid 7-43 % lower (the dullness). StHA's effect bank 0 and SF3's
+  delay program differ only in 9 bytes of the file name (renders with either are bit-identical). Its driver 2.10 and
+  SF3's 2.2.0 render the same four songs within 0.03 dB (0.2 dB in any band); 5,703 of about 6,546 instructions match
+  (76 differing blocks, mostly 2.2.0 additions, not traced). SF3's sound RAM is fully allocated: bank 0 SOUND.TON 204
+  KB (jingles, resident songs), bank 1 the effect voices 78 KB (battle effects use only it), bank 2 the loaded song 46
+  KB. StHA's songs need a median 111 KB of full-quality samples (the title 242 KB): 6 of 36 fit bank 2 at 16-bit, 14 at
+  8-bit full rate; 32 of 36 fit bank 0's area; StHA's whole 254 KB bank does not fit beside SF3's banks.
 - **Layout** (sound RAM 0 = the image's 0). 0x000-0x3FF: the 68000's vector table, with the initial stack 0xA000,
   reset 0x1000, bus and address errors 0x1A02 and 0x1A0C, every unused vector 0x1A26, and interrupt handlers at
   0x16DC, 0x16E0 and 0x1A1E (corrected the same day, next section: 0x100-0x3FF are vectors 64-255, not the host
