@@ -627,6 +627,30 @@ def run(prefix, dry=False, map_out=None, enemy_before=None, log=print, near=0, o
     return write(img, bks, refs, named, size, new_files, new_size, block_map, merged, subs, enemy_before, map_out, log)
 
 
+def dirs_anchor(img, seg):
+    """(29 Nov 2026, load2) the index in SEG after which the directories of an all-in-one go: the end of the run of the
+    engine's modules and the port's per-scenario modules (layout.py puts the port's core right after the base's modules).
+    Every bank change and the boot read the root and a bank's directory, and every scene change reads the modules: at the
+    track's end (where write_dirs puts them) each of those reads seeks 0.3-0.5 s there and back, next to the modules it is
+    80 ms. None when the layout is not that one (the modules are not one run in the first part of the track: the
+    directories stay at the end)."""
+    import layout as LY
+    ext = {}
+    for k, recs in img.dirs.items():
+        for r in recs[2:]:
+            if r[25] & 2 or not bd.rec_size(r): continue
+            n = bd.rec_name(r).split(b';')[0].decode('latin1').upper()
+            if LY.MODULE_RE.match(n) or LY.PORT_CORE.match(n): ext[bd.rec_extent(r)] = n
+    idx = {x[0]: i for i, x in enumerate(seg)}
+    have = sorted(l for l in ext if l in idx)
+    if len(have) < 20: return None
+    lo, hi = have[0], have[-1]
+    run = [x for x in seg if lo <= x[0] <= hi]
+    # one run: what lies between the first and last module is the modules and little else (the port's core, X4*, X9*)
+    if sum(x[1] for x in run) > 4 * sum(x[1] for x in run if x[0] in ext) + 400 or hi > seg[len(seg) * 6 // 10][0]: return None
+    return idx[hi]
+
+
 def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, subs, enemy_before, map_out, log):
     hud = next((g for g in new_files if any(r.kind == 'hud' and r.lba == g for r in refs)), None)
     seg = [[l, size[l], new_files.get(l)] for l in sorted(size) if l not in merged and l not in subs]
@@ -635,8 +659,11 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
         s = next(x for x in seg if x[0] == hud); seg.remove(s)
         seg.insert(next(i for i, x in enumerate(seg) if x[0] == tgt), s)
     dirs_at = dict(img.dir_at)
+    at_mod = dirs_anchor(img, seg) if len(dirs_at) > 1 else None
     for k, (l, n) in sorted(dirs_at.items(), key=lambda kv: kv[1][0]):
-        seg.append([l, secs(n), ('dir', k)])
+        d = [l, secs(n), ('dir', k)]
+        if at_mod is None: seg.append(d)
+        else: seg.insert(at_mod + 1, d); at_mod += 1       # (29 Nov 2026) the directories beside the modules
     first = min(x[0] for x in seg)
     new_at, at = {}, first
     for s in seg:

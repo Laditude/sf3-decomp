@@ -124,7 +124,13 @@ ORDER_ONE = ['pre', 'tail', 'core', 'scenes', 'core2', 'S3', 'rest']
 # system area aside, moves as one. Chosen on the read logs of the all-in-one's story and sync runs and the S3
 # Standalone's (Work/tmp/p13d: every transition's seek time no longer than before the layout step: 0 of 97 windows
 # slower, the first order 31).
-ORDER_ALL = ['rest', 'pre', 'base', 'pcore:S2', 'pcore:banks', 'S1:F', 'S2:FKMSTC', 'pcore:S1', 'S1:KMSTC']
+# 29 Nov 2026 (load2): the port's per-scenario modules, the banks and _CAMPSEL (386 sectors in all) go right after the base's module
+# run ('basem': an inserted run so short it moves nothing of S3's by more than 1 ms), and write_dirs' directories follow them
+# (space_share.dirs_anchor): the modules, the banks and the directories are read at every scene and bank change, and a battle's
+# victory -> field change seeked to S1's modules (FAD 227k, beside S1's data) four times from the base's 77k. Measured on the
+# read logs with the p13d simulator (docs/SCENARIO_BANKS.md 16.8).
+ORDER_ALL = ['rest', 'pre', 'basem', 'S1:F', 'S2:FKMSTC', 'S1:KMSTC']
+ORDER_ALL_P13D = ['rest', 'pre', 'base', 'pcore:S2', 'pcore:banks', 'S1:F', 'S2:FKMSTC', 'pcore:S1', 'S1:KMSTC']
 DEFAULT_ORDER = ORDER_ONE
 TYPE_RE = re.compile(r'^_(?:S|2)([A-Z])[0-9A-F]{4}\.')
 
@@ -168,6 +174,8 @@ def plan(entries, scenarios, order=None):
         elif tok == 'scenes': out += [e for g in ('S1', 'S2') for e in srt(by[g])]
         elif tok == 'combat': out += srt(by['core2']) + srt(by['tail'])
         elif tok == 'base': out += srt(by['core'] + by['core2'] + by['S3'] + by['tail'])
+        elif tok == 'basem': out += _after_modules(srt(by['core'] + by['core2'] + by['S3'] + by['tail']), srt(by['pcore']))
+        elif tok == 'bnt': out += _after_modules(srt(by['core'] + by['core2'] + by['S3']), srt(by['pcore']))
         elif tok.startswith('pcore:'): out += srt([e for e in by['pcore'] if pcore_group(e) == tok[6:]])
         elif ':' in tok:
             g, types = tok.split(':')
