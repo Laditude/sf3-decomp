@@ -573,6 +573,14 @@
 #define OPT_FIX_SND_HOLD_PEDAL 0
 #endif
 
+/* drv68k lv3.c midi_note_on (0x3086) and midi_note_off (0x37A8): a new note takes the free slot released longest ago,
+ * not the lowest-numbered free slot (which is usually one released a moment ago, so its release tail was cut: the clicks
+ * of songs 0x26 and 0x31 and most busy songs). Note-off stamps the slot's +0x3E with the note counter. Which slots are
+ * free and the priority order without a free slot are unchanged. AUDIBLE. Catalog snd-slot-lru-fix */
+#ifndef OPT_FIX_SND_SLOT_LRU
+#define OPT_FIX_SND_SLOT_LRU 0
+#endif
+
 /* The 15 Nov 2026 batch of Core bug fixes (the user's decisions on the bug sheet and the 14 Nov answers; docs/BUGS_AND_FIXES.md;
  * each a few tokens in an engine module, default off, in the Definitive preset, off byte-identical). */
 

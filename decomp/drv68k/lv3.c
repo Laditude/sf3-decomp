@@ -226,6 +226,12 @@ static void midi_note_off(u32 chan, u32 note)
         }
         M8(a4 + 0x3B) &= ~0x08;
         M8(a4 + 0x3A) = 0;
+#if OPT_FIX_SND_SLOT_LRU
+        /* the slot's time word (+0x3E) becomes the release time: note-on's free-slot choice reads it. Nothing else reads
+         * +0x3E of a released slot (a slot with +0x3A == 0 is found by the first search, never by the oldest-note one),
+         * and a restart overwrites it */
+        M16(a4 + 0x3E) = M16(CODE_COUNTER);
+#endif
     }
 }
 
@@ -410,13 +416,25 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
         u32 j, use = 0, have = 0;
         u16 cur = M16(CUR_PLAYER), note = M16(CODE_NOTE), off = 0, f;
         u16 any_free = 0xFFFF, same_note = 0xFFFF, mine = 0xFFFF, mine_free = 0xFFFF;
+#if OPT_FIX_SND_SLOT_LRU
+        u16 best_age = 0;
+#endif
         a4 = SLOTS;
         for (j = 0; j < 32; j++, off += 0x40, a4 += 0x40) {
             f = M16(a4 + 0x3A);
             if (f == 0) {
+#if OPT_FIX_SND_SLOT_LRU
+                /* of the free slots, the one released longest ago (the greatest counter difference; the first on a
+                 * tie), so a slot just released keeps its release tail for as long as the others allow. Slots never
+                 * used have the oldest time words */
+                u16 age = (u16)(M16(CODE_COUNTER) - M16(a4 + 0x3E));
+                if (!have || age > best_age) { best_age = age; use = off; have = 1; }
+                continue;
+#else
                 use = off;
                 have = 1;
                 break;
+#endif
             }
             if (!(f & 0xFFCC)) any_free = off;
             if (M16(a4 + 6) != cur) continue;

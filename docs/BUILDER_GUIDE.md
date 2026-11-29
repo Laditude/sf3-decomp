@@ -533,6 +533,7 @@ Mods available in the source code today (under Bug fixes; on by default in every
 | Premium Disc: Flyers and status effects | the Premium Disc's fix: both kinds of flying unit are immune to the effect Blizzard can cause (the original spared only one kind) |
 | Premium Disc: Spell 68's immunity check | the Premium Disc's fix: that spell's effect goes through the same immunity check as the others |
 | Premium Disc: Confuse levels | the Premium Disc's fix: levels 3 and 4 of the Confuse family work as level 2, not level 1 |
+| Sound driver: note slots | a new note takes the free sound slot released longest ago, not the lowest-numbered one, so the note that just ended keeps its fading tail: the clicks in the Gabriel's room and Synchronology songs and most busy songs (Core, like the sound driver's other fixes) |
 
 The engine's staff-sparks change (the Elbesem Staff showing a staff's hit sparks) is not offered: the user left it out
 (14 Nov 2026; the original's sparks may be intended), and the developers' Definitive preset dropped it too (16 Nov 2026).

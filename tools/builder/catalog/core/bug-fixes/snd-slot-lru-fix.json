@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "snd-slot-lru-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_SND_SLOT_LRU"
+  },
+  "x-decided": "29 Nov 2026 (the user, round 57 CK1-CK3): a driver fix switch, Core (always on), program 2's attack left as is.",
+  "discs": [
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "switches": [
+    "FIX_SND_SLOT_LRU"
+  ],
+  "x-built": "29 Nov 2026: driver switch FIX_SND_SLOT_LRU (decomp/include/options.h), C driver decomp/drv68k lv3.c midi_note_on / midi_note_off. A build with it on uses the C-built driver (tools/drv68k/build_driver.py --opt FIX_SND_SLOT_LRU); with all off the disc keeps its own SOUND.ENV. Driver 2.2.0: S2, S3, the PD; S1 has 2.08 and no C. In the Definitive preset; off in Base."
+}

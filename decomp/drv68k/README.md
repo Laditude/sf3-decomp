@@ -61,7 +61,7 @@ SOUND.ENV there too.
 ## Build switches (14 Nov 2026)
 
 drv.h includes ../include/options.h: the driver's bug fixes are `OPT_FIX_SND_*` (command 10 with the mixer load, event IRQ,
-command 06, 33rd layer, pan controller, hold pedal), all 0 = the original's behaviour, the build byte for byte. A disc
+command 06, 33rd layer, pan controller, hold pedal, slot choice: `FIX_SND_SLOT_LRU`, 29 Nov), all 0 = the original's behaviour, the build byte for byte. A disc
 reaches the C driver through tools/drv68k/build_driver.py (`--opt NAMES` or `--preset FILE`), which decomp_image.py
 (`--sound-switches`, passed by the builder's recipes.py with the plan's FIX_SND_* switches since d242624) and banks_build.py
 (since 34b6525) call: with a FIX_SND_* switch on, the built disc's SOUND.ENV is the C driver's; with none, the disc's own.

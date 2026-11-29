@@ -1983,3 +1983,12 @@ decomp/s3/scenes/x1dream.c, `OPT_CAMPAIGN_SELECT` only; no change in behaviour (
   count tables come after the file menu, as before.
 - **Sizes** (real flags, CAMPSEL_FILE set): main 7,400 -> 7,316 alone, 7,296 with DEBUG_PAD1 + FIX_CARRY_ITEM_SHIFT (slot 7,360); with the whole
   all-in-one flag set (fitcheck ALL + retail-debug-mode) 7,296; the helper 532 of 532.
+
+## 29 Nov 2026, click2: FIX_SND_SLOT_LRU (O177)
+
+decomp/drv68k/lv3.c `midi_note_on` / `midi_note_off`, switch `FIX_SND_SLOT_LRU` (Core, Definitive preset, catalog snd-slot-lru-fix); the user's answers CK1-CK3.
+- **Fix**: note-off stamps +0x3E of a freed slot with the note counter; note-on's free-slot choice takes the free slot released longest ago, not the
+  lowest-numbered one (the old choice cut the release tails, the clicks of 0x26 / 0x31 and most busy songs).
+- **Checks**: switch off byte-identical to before; rtest lv3 switch off all same; tick bench (snd_fix_test.py, new tools/drv68k/slot_lru_test.py) with effects on
+  players 2-7: effects start as often, slot occupancy the same; Beetle 0x26 39 -> 0, 0x31 83 -> 8 click events in 60 s (ENGINE_NOTES, "Slot choice cuts release tails").
+- **Not changed**: program 2's hard attack (CK3), the priority order when no slot is free, S1's driver 2.08 (no C).
