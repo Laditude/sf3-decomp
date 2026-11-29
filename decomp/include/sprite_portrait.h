@@ -21,6 +21,8 @@
 #define SP_FACE(id)         (0x4000 + (id))
 #define SP_IS(f)            ((u32)((f) - 0x4000) < 0x400)
 #define SP_ID(f)            ((f) - 0x4000)
+/* a portrait window's inside size: 64, a sprite portrait's 48 (X022's conversation window only) */
+#define SP_BOX(f)           (OPT(SPRITE_PORTRAITS) && SP_IS(f) ? 48 : 64)
 /* the battle units' sprite ids, 200 + X007's sheet row (S3's 192 rows); 0x189 up are a sheet's own (cutscene poses) */
 #define SP_MON(id)          ((u32)((id) - 0xC8) < 0xC0)
 #define SP_TMP              0x060B0000              /* X005's frame upload buffer (8 KB, refilled as it is used): the
@@ -66,12 +68,13 @@ static inline s32 sp_frame(s32 id, s32 *w, s32 *h, s32 *flip)
     return 1;
 }
 
-/* the frame at SP_TMP (w x h; flip: mirrored) as a 64 x 64 picture at out: its drawn pixels' box enlarged by 1.5 (the
- * step 0xAAAB source pixels a pixel), or less so the box fits 64, centred; nothing else drawn (0, transparent). bytes
+/* the frame at SP_TMP (w x h; flip: mirrored) as a picture in the top-left box x box (box 64 or 48; the buffer is 64
+ * wide either way, 64 x 64 cleared) at out: its drawn pixels' box at the step st0 source pixels a pixel (X017: 0xAAAB, 1.5
+ * times; X022's conversation window: 0x10000, its own size), or less so the box fits, centred; nothing else drawn (0, transparent). bytes
  * 2: the 15-bit colours; 1: palette indices, the colours put in pal (256 entries; 0 transparent), each new colour the
  * next index, past 255 the nearest one (the sum of the channels' differences). The source's drawn pixels are turned
  * into their indices first (bit 15 kept) */
-static inline __attribute__((always_inline)) void sp_compose(s32 w, s32 h, s32 flip, u8 *out, s32 bytes, u16 *pal)
+static inline __attribute__((always_inline)) void sp_compose(s32 w, s32 h, s32 flip, u8 *out, s32 bytes, u16 *pal, s32 box, s32 st0)
 {
     u16 *s = (u16 *)SP_TMP;
     s32 x0 = w, y0 = h, x1 = -1, y1 = -1, x, y, st, dw, dh, ox, oy, sx, n = 1, k, b, dk, e;
@@ -115,13 +118,14 @@ static inline __attribute__((always_inline)) void sp_compose(s32 w, s32 h, s32 f
             }
     }
     if (x1 < 0) return;
-    st = 0xAAAB;
-    if ((x1 + 1 - x0) << 10 > st) st = (x1 + 1 - x0) << 10;
-    if ((y1 + 1 - y0) << 10 > st) st = (y1 + 1 - y0) << 10;
-    for (dw = 0; dw < 64 && (dw * st) >> 16 <= x1 - x0; dw++);
-    for (dh = 0; dh < 64 && (dh * st) >> 16 <= y1 - y0; dh++);
-    ox = (64 - dw) >> 1;
-    oy = (64 - dh) >> 1;
+    st = st0;
+    k = box == 64 ? 1024 : 1366;                    /* 0x10000 / box rounded up: the step that fits a source pixel count in the box */
+    if ((x1 + 1 - x0) * k > st) st = (x1 + 1 - x0) * k;
+    if ((y1 + 1 - y0) * k > st) st = (y1 + 1 - y0) * k;
+    for (dw = 0; dw < box && (dw * st) >> 16 <= x1 - x0; dw++);
+    for (dh = 0; dh < box && (dh * st) >> 16 <= y1 - y0; dh++);
+    ox = (box - dw) >> 1;
+    oy = (box - dh) >> 1;
     for (y = 0; y < dh; y++)
         for (x = 0; x < dw; x++) {
             sx = (x * st) >> 16;

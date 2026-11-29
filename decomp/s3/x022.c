@@ -1931,8 +1931,8 @@ ORIG(0x06072D74) void x022_portrait_show(void)
     s32 f, k, c, v;
     if (MEM16(p + 4) & 1) {
         s = (u8 *)MEM32(p + 48);
-        MEM16(s + 8) = 32;
-        MEM16(s + 10) = 32;
+        MEM16(s + 8) = SP_BOX(MEM32(p)) / 2;
+        MEM16(s + 10) = SP_BOX(MEM32(p)) / 2;
         MEM32(s + 12) = 0x10000;
         MEM16(s + 16) = 2;
         MEM16(s + 20) = 0xA0;
@@ -2138,7 +2138,9 @@ ORIG(0x0607313C) void x022_portrait_task(void)
  * -1), counted, a handle and image for the face (flag 1), the eyes' (2) and the mouth's (4), the file buffer's first
  * 0x1000 bytes set to 0xFF; then the colour banks shown on the debug screen; an open window (flag 8): -1; else a window (64 x 64; none:
  * -1) at scale 1.0 and its sprite commands (none: -1) and the portrait shown (0x06072D74): 0 */
-/* OPT_SPRITE_PORTRAITS: a sprite portrait's face block made where a KAO face is unpacked (sprite_portrait.h): 64 x 64,
+/* OPT_SPRITE_PORTRAITS: a sprite portrait's face block made where a KAO face is unpacked (sprite_portrait.h): 48 x 48
+ * in the conversation (the sprite at its own size, shrunk to fit; the window 48 x 48 inside, 63 x 63 with its frame, its
+ * top-left where the 64 x 64 one's is; the picture still 64 wide in memory),
  * no eye or mouth frames (a still face: the nine frame words, their sizes and places 0), the sprite's colours as its
  * 256 (index 0 transparent: the window shows through), the 8-bit picture at +0x222. 0 when the sprite has no frame to
  * show (no portrait, as a face without a file) */
@@ -2146,10 +2148,10 @@ static inline __attribute__((always_inline)) s32 x022_sp_make(s32 id, u8 *h)
 {
     s32 w, hh, fl, k;
     if (!sp_frame(id, &w, &hh, &fl)) return 0;
-    MEM16(h) = 64;
-    MEM16(h + 2) = 64;
+    MEM16(h) = 48;
+    MEM16(h + 2) = 48;
     for (k = 4; k < 34; k += 2) MEM16(h + k) = 0;
-    sp_compose(w, hh, fl, h + 0x222, 1, (u16 *)(h + 34));
+    sp_compose(w, hh, fl, h + 0x222, 1, (u16 *)(h + 34), 48, 0x10000);
     return 1;
 }
 
@@ -2335,7 +2337,7 @@ ORIG(0x0607387C) s32 x022_portrait_open_face(s32 face, s32 x, s32 y, s32 a3, s32
     x022_portraits_debug();
     if (MEM16(CUR + 4) & 8)
         return -1;
-    w = (u8 *)x003_window(x, y, 64, 64, kind);
+    w = (u8 *)x003_window(x, y, SP_BOX(face), SP_BOX(face), kind);
     p = CUR;
     MEM32(p + 44) = (u32)w;
     if (!w)

@@ -2020,3 +2020,14 @@ The user's round 57 answers (DECISIONS): SY1 A, SY2 A, SY3 A, SY4 B, MA1.
 - **SY4 (B)**: S2's five silent party-leader lines (`x022_say_face(0,0x80,0)`: 0x92C, 0x935, 0x93C, 0x941, 0x944) show, with `sync_m`, appended copies of S1's lines (0x843, 0x84C, 0x853, 0x858, 0x85B; ports ids 0x9EE-0x9F2), whatever Leaders Speak is: the message counter (0x06023B04) is set to the copy and, after the call, to the saved value + 1. The step runs in every Synchronology build (banks_build.py `sync_lines_banks`), so its switch is the Synchronology's own.
 - **MA1**: `map-animations-fix` moved to Core > Port fixes (`tools/builder/catalog/core/port-fixes/`, a new Core subsection, locked like the rest of Core): a fix of the port, not of the original games; on in every template that has ported maps (Core is on in every template but Base). Wording in wording.xlsx (`folder.core.port-fixes.*`, the item's description), BUILDER_GUIDE's Core list.
 - **Proof harness**: `emu/sync_run.py` boots as `emu/one_room_play.py` case sync does (power-on, Start, S1's wake-up lines, the menu, Begin, the Campaign select's Synchronology 0x30, S2's told lines, the three names, the farewell, the fade into scene 0x2E.1); `--old-boot` keeps the old way for earlier images.
+
+## 29 Nov 2026, spconv: sprite portraits in conversation (rounds 55 and 57, SP2 "B)")
+
+decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRITE_PORTRAITS only, off byte-identical.
+- **Look**: in X022's message window a sprite portrait is the sprite at its own size (1x), centred in a 48 x 48 window (63 x 63 with the frame), the
+  top-left x, y unchanged, shrunk to fit if larger than 48. X017's pages keep 1.5x and 64 x 64; real faces keep the 64 x 64 window.
+- **Code**: `sp_compose(..., box, st0)`: box 64 or 48, st0 the first step (0xAAAB the pages, 0x10000 conversation); the 64-wide stride and the 64 x 64
+  clear stay. `x022_sp_make` writes a 48 x 48 header; `x022_portrait_open_face` opens `x003_window(x, y, SP_BOX(face), SP_BOX(face), kind)`;
+  `x022_portrait_show` puts the face command at SP_BOX/2 (the window's centre; the face command's +8/+10 were 32, 32). The face's word 26 size is 48 wide / 6.
+- **Checked**: see Work/runs/agents/2026-11-29_spconv_handover.md (queued jobs spc_*). The `build_modules --pack` of X017 / X022 with the preset fails on
+  main as well (no room by that tool alone); the builder's own relink is the check.
