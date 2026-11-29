@@ -2348,7 +2348,7 @@ static inline __attribute__((always_inline)) void x017_sp_draw(u32 win, s32 *rec
     s1st_load_flush();
     if (mode) s1st_frame_wait(1);
     if (sp_frame(SP_ID(face), &w, &h, &fl))
-        sp_compose(w, h, fl, (u8 *)FACE_BUF, 2, 0);
+        sp_compose(w, h, fl, (u8 *)FACE_BUF, 2, 0, 64, 0xAAAB);
     else
         for (w = 0; w < 0x2000; w += 4) MEM32(FACE_BUF + w) = 0;
     if (!mode) x017_image_out1(win, rec, FACE_BUF, 0x300, 0x10000);
