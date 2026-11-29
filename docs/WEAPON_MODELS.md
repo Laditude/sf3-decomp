@@ -182,6 +182,33 @@ What the first round found:
   survey finds one arm, so nothing can be fitted onto him yet (David, Produn blocked).
 - Robby's mesh has three part lists; the swap works on the lists (x8model), not on makepack's two-list rebuild.
 
+## Generated recipes (weaponbatch.py)
+
+The owner's rules (29 Nov 2026), in `data/weapon_models/batch_rules.json`; `tools/randomizer/weaponbatch.py` writes
+`data/weapon_models/batch.json` from them and the survey (never edited by hand: a recipe in `recipes.json` for the
+same character and weapon wins), built like any recipe (`weaponanim.py OUT --recipes .../batch.json [--no-packs]`;
+a generated recipe's pack goes under its weapon, `OUT/<weapon>/<name>_<stage>`):
+
+- a weapon class's types share its motions: Knife, Sword, Rapier, Blade, Katana; Lance, Spear, Halberd; Axe,
+  Tomahawk, Mace. A character with one type of a class gets the others by a weapon swap on its own model of that
+  class (its Knife, Spear or Tomahawk model when it has one, else its first of the class);
+- a staff user (no sword, lance or axe of its own) gets every type of the three classes on its staff model (Rod when
+  it has one), as Marky's Blade on her Rod;
+- the weapon comes from the holder of that type nearest the character in height (a taller model's weapon comes out
+  oversized: Ratchet's anchor on Harold); lances come from centaurs, the only holders;
+- humanoids only (centaurs: their own rule, below), and only slots with a weapon part of their own: 80 of S3's
+  character slots hold the weapon as a body part (Edmund's knife and mace, Spiriel's halberd and mace, Kate's bow).
+
+First run (29 Nov, S3): 176 recipes (staff 119, swords 47, lances 4, axes 6), 422 builds, 409 within the limits;
+13 are 1 to 9 polygons over 512 (Marky's Knife, Sword, Katana, Tomahawk; Isabella's, Primula's, Rogan's Knife).
+Not filmed: the owner tests them in bulk.
+
+**Centaurs** (the owner's rule, 29 Nov; being built): a centaur's new melee type (swords, lances, axes; not fists)
+takes its motions from one of Durahan, Varlant, Franz, Dantares, Cybel, Donhort or Arthur, a new ranged type from
+Justin, Waltz or the Bow Knight, chosen at random (fixed per character and weapon); the sources left over go at random
+to the SF1, SF2 and Gaiden centaurs when they are modelled. The monster sources have no Item or Magic: those come
+from the character's own model, bone by bone by role; specials copy the attack. Honesty (flying) is not covered yet.
+
 ## Not yet
 
 - Packs of characters from outside S3 (their models are in packs, not on the disc): the survey reads disc models only.

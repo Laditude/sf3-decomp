@@ -1,0 +1,10 @@
+{
+  "about": "Rules for generated weapon recipes (tools/randomizer/weaponbatch.py -> batch.json; docs/WEAPON_MODELS.md 'Generated recipes'). The owner's rules of 29 Nov 2026: a weapon class's types share the class's motions, so a character with one type of a class gets the others by a weapon swap on its own model of that class (its 'source' type when it has it); staff users get every sword, lance and axe type on their staff model; the donor of a weapon is the holder of that type nearest the character in height. Centaurs follow their own rule (pools, not here yet).",
+  "classes": {
+    "Sword": {"types": ["Knife", "Sword", "Rapier", "Blade", "Katana"], "source": "Knife"},
+    "Lance": {"types": ["Lance", "Spear", "Halberd"], "source": "Spear"},
+    "Axe": {"types": ["Axe", "Tomahawk", "Mace"], "source": "Tomahawk"}
+  },
+  "staff": {"types": ["Rod", "Wand", "Ankh", "Staff"], "prefer": "Rod", "gets": ["Sword", "Lance", "Axe"]},
+  "families": ["humanoid"]
+}

@@ -294,6 +294,7 @@ def main():
     from s3_swap import Disc
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('out'); ap.add_argument('--names'); ap.add_argument('--tiers'); ap.add_argument('--recipes', default=RECIPES)
+    ap.add_argument('--no-packs', action='store_true', help='build and check only (the report), no pack written')
     a = ap.parse_args()
     d = Disc(randomize.track1(CUE)); t = cast.Tables(d); game = scenario.Game(d)
     R = json.load(open(os.path.join(WORK, 'rigs', 'rigs.json'), encoding='utf-8'))
@@ -308,16 +309,19 @@ def main():
             if tiers and tier not in tiers: continue
             try:
                 data, rep = build(d, t, R, rc, tier)
-                rep['pack'] = write_pack(d, t, game, R, rc, tier, data, a.out)
+                if not a.no_packs:          # a generated recipe's pack under its weapon (several per character)
+                    rep['pack'] = write_pack(d, t, game, R, rc, tier, data,
+                                             os.path.join(a.out, rc['weapon']) if rc.get('batch') else a.out)
             except Exception as e:
-                rep = dict(name=rc['name'], tier=tier, error=f'{type(e).__name__}: {e}')
+                rep = dict(name=rc['name'], tier=tier, weapon=rc['weapon'], error=f'{type(e).__name__}: {e}')
             rep['status'] = rc.get('status', 'draft')
             reports.append(rep)
-            print(json.dumps({k: rep.get(k) for k in ('name', 'tier', 'polygons', 'problems', 'error', 'notes')}))
+            print(json.dumps({k: rep.get(k) for k in ('name', 'weapon', 'tier', 'polygons', 'problems', 'error', 'notes')}))
     path = os.path.join(a.out, 'report.json')
     if names or tiers:                     # a partial run keeps the other entries of an earlier one
-        done = {(r['name'], r['tier']) for r in reports}
-        try: reports = [r for r in json.load(open(path, encoding='utf-8')) if (r['name'], r['tier']) not in done] + reports
+        key = lambda r: (r['name'], r.get('weapon'), r['tier'])
+        done = {key(r) for r in reports}
+        try: reports = [r for r in json.load(open(path, encoding='utf-8')) if key(r) not in done] + reports
         except (OSError, ValueError): pass
     json.dump(reports, open(path, 'w', encoding='utf-8'), indent=1)
 
