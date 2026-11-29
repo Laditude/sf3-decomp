@@ -34,7 +34,7 @@ S1_OPEN = [RL_S1 + 5 + k for k in range(7)] + [RL_S1 + 12 + k for k in range(6)]
 S2_OPEN = [RL_S2 + k for k in range(7)] + [RL_S2 + 8 + k for k in range(6)] + [RL_S2 + 14, RL_S2 + 15]
 S3_OPEN = [0x991 + k for k in range(7)] + [0x998 + k for k in range(6)] + [0x9A8, 0x9A9]
 SYNC_OPEN = S2_OPEN[:13] + [0x9FF, RL_S2 + 15]
-EXPECT = {'s1': (S1_OPEN, 38, 'bank'), 's2': (S2_OPEN, 46, 'bank'), 's3': (S3_OPEN, 0x2B, 's3'), 'sync': (SYNC_OPEN, 46, 'bank')}
+EXPECT = {'s1open': (S1_OPEN, 39, 'bank'), 's1': (S1_OPEN, 38, 'bank'), 's2': (S2_OPEN, 46, 'bank'), 's3': (S3_OPEN, 0x2B, 's3'), 'sync': (SYNC_OPEN, 46, 'bank')}
 DOWNS = {'s1': 0, 's2': 1, 's3': 2}
 
 
@@ -181,6 +181,7 @@ def begin_to_list(p, limit=3000):
 def run_campaign(a, case):
     want, last_scene, table = EXPECT[case]
     p = Play(a, case)
+    if case == 's1open': p.sampler = Sampler(p.h)
     f = p.boot_to_room()
     C.check(f is not None, f'{case}: power-on, Start: S3\'s Gabriel\'s room (scene 1.1 on S3\'s table) at frame {f}')
     if f is None: return False
@@ -206,7 +207,7 @@ def run_campaign(a, case):
     entries = block(blk)[0]
     names = [e[3] for e in entries]
     first = next(i for i, e in enumerate(entries) if e[0] and 0x10 <= e[1] < 0x20)
-    target = {'s1': 'Scenario 1', 's2': 'Scenario 2', 's3': 'Scenario 3', 'sync': 'Synchronology'}[case]
+    target = {'s1open': 'Scenario 1', 's1': 'Scenario 1', 's2': 'Scenario 2', 's3': 'Scenario 3', 'sync': 'Synchronology'}[case]
     d = names.index(target) - first
     for _ in range(abs(d)): p.tap('DOWN' if d > 0 else 'UP', 12)
     p.run(10); p.r.shot('list_' + case)
@@ -215,7 +216,7 @@ def run_campaign(a, case):
     C.say(f'{case}: {target} chosen at frame {chosen_at}')
     p.run(8)
     choice = p.h.read(CHOICE, 1)[0]
-    C.check(choice == {'s1': 0x11, 's2': 0x12, 's3': 0x10, 'sync': 0x30}[case], f'{case}: choice byte {choice:#x}')
+    C.check(choice == {'s1open': 0x11, 's1': 0x11, 's2': 0x12, 's3': 0x10, 'sync': 0x30}[case], f'{case}: choice byte {choice:#x}')
     w = p.where()
     C.check(w[1:3] == (1, 1) and w[0] == S3_TABLE, f'{case}: the room stays: scene {w[1]}.{w[2]} on S3\'s table (no scene change after the choice)')
     # the campaign's own lines, the name entries (Start finishes one), the farewell
@@ -262,6 +263,7 @@ def run_campaign(a, case):
     room_only = all(w_[1:3] == (1, 1) and w_[0] == S3_TABLE for f_, w_ in ws if f_ <= p.r.frame and w_[1] not in (last_scene,) and w_[1] != 0 and w_[1] != 0x2B and w_[1] < 0x100 or False)
     gs = p.r.gsb()
     C.say(f'{case}: version word {p.h.r32(gs):#06x}')
+    if case == 's1open': return s1open_after(a, p)
     return not C.checks or all(c for c in C.checks)
 
 
@@ -375,11 +377,114 @@ def run_s2imp(a):
     return all(c for c in C.checks)
 
 
+# ---- S1's opening in the all-in-one (28 Nov 2026, DECISIONS round 54): the fade from the room goes into the monk scene ----------
+SND, FIELD_MENU = 0x06023850, 0x060304BB
+REC_AT, REC_N, DEPOT_AT, CAMP = 0x06033BE0, 60, 0x060311A0, 0x0603CA80
+
+
+class Sampler:
+    """1ST's music queue (write index SND + 0x24, the 8 entries at SND + 0x30) and the current song of player 0 (SND), read every
+    frame (as revised_soundtrack_play.py's sampler): events (frame, kind, id, scene)"""
+    def __init__(self, h):
+        self.h, self.ev, self.frame, self.w, self.cur = h, [], 0, None, None
+        self.base_run = h.run
+        h.run = self.run
+
+    def _scene(self):
+        gs = self.h.r32(GSP)
+        return self.h.r16(gs + 0x10) if 0x06000000 <= gs < 0x06100000 else -1
+
+    def run(self, n=1):
+        for _ in range(n):
+            self.base_run(1)
+            self.frame += 1
+            b = self.h.read(SND, 0x50)
+            cur, w = struct.unpack_from('>i', b, 0)[0], struct.unpack_from('>I', b, 0x24)[0] & 7
+            q = struct.unpack_from('>8I', b, 0x30)
+            if self.w is None: self.w, self.cur = w, cur
+            if w != self.w:
+                for k in range((w - self.w) & 7): self.ev.append((self.frame, 'queued', q[(self.w + k) & 7], self._scene()))
+                self.w = w
+            if cur != self.cur:
+                self.ev.append((self.frame, 'playing', cur, self._scene()))
+                self.cur = cur
+
+
+def snapshot(p):
+    """the game state a later scene may depend on: the game state's first 0x180 bytes (scene, leader, scenario, force, gold,
+    options, play time), the flags (force nibbles first, then the story flags), the 60 records (names, classes, stats,
+    items), the depot (the items held in common), the song playing, the camera object"""
+    h = p.h
+    gs = h.r32(GSP)
+    cam = h.r32(CAMP)
+    return dict(gs=h.read(gs, 0x180).hex(), flags=h.read(0x06030FA0, 0x200).hex(), rec=h.read(REC_AT, 0xB0 * REC_N).hex(),
+                depot=h.read(DEPOT_AT, 256).hex(), song=h.r32(SND), scene=h.r16(gs + 0x10), entry=h.r16(gs + 0x12),
+                gold=h.r32(gs + 0x0C), leader=h.read(gs + 0x100, 1)[0], scenario=h.read(gs + 0x101, 1)[0], force=h.read(gs + 0x102, 1)[0],
+                cam=h.read(cam, 0x60).hex() if 0x06000000 <= cam < 0x06100000 else '')
+
+
+def s1open_after(a, p):
+    """after the fade (run_campaign broke when scene 39 was seen, then ran 60 frames): the scenes S1's campaign passes (38 only
+    in the original flow), the monk scene's pictures and snapshots of the game state, the story on to the player's control in
+    scene 40 (the field menu opens on a confirm tap) and a snapshot there; the music events"""
+    import json
+    sc = [(f, w[1], w[2]) for f, w in p.scenes]
+    seen38 = [f for f, s_, e in sc if s_ == 38]
+    f39 = next((f for f, s_, e in sc if s_ == 39), None)
+    C.check(f39 is not None, f's1open: scene 39 (X1OP102, the monk and the flower girl) reached at frame {f39}')
+    C.say(f's1open: scene 38 (X1OP101, the camera\'s approach) first seen at frame {seen38[0] if seen38 else None}; scene 39 at {f39}'
+          + (f' ({f39 - seen38[0]} frames later)' if seen38 and f39 else ''))
+    snaps = {}
+    snaps['+2'] = snapshot(p)                          # (60 frames after scene 39 was first seen: the fade-in's end)
+    done = 0
+    for n in (28, 70, 100, 200):
+        p.run(n - done); done = n
+        if n in (28, 70, 200): p.r.shot(f'monk_{n}')
+        if n == 200: snaps['+200'] = snapshot(p)
+    for t in range(40000):
+        w = p.where()
+        p.step(('B',) if t % 40 in range(20, 24) else ())
+        if w and w[1] == 40 and p.h.read(FIELD_MENU, 1)[0]:
+            p.run(30)
+            break
+    w = p.where()
+    C.check(w and w[1] == 40 and p.h.read(FIELD_MENU, 1)[0] == 1, f's1open: the player has control in scene 40 (the field menu opens on a confirm tap) at frame {p.r.frame}, scene {w[1]}.{w[2]}')
+    p.r.shot('control')
+    snaps['control'] = snapshot(p)
+    sc = [(f, w_[1], w_[2]) for f, w_ in p.scenes]
+    C.say('s1open: scenes (decimal): ' + '; '.join(f'frame {f}: {s_}.{e}' for f, s_, e in sc if s_ < 0x100))
+    C.say('s1open: music events [frame, kind, id, scene]: ' + ' '.join(f'[{f} {k[0]} {i:#x} s{s_}]' for f, k, i, s_ in p.sampler.ev))
+    json.dump(dict(snaps=snaps, scenes=sc, music=p.sampler.ev, frames=p.r.frame), open(os.path.join(a.out, 'snap_s1open.json'), 'w'))
+    return all(c for c in C.checks)
+
+
+def compare(a):
+    """the two snapshot files of s1open (original flow, new flow): each region's differing bytes, the song, the camera object"""
+    import json
+    A, B = (json.load(open(f, encoding='utf-8')) for f in a.snaps)
+    for key in ('+200', 'control'):
+        for reg in ('gs', 'flags', 'rec', 'depot'):
+            x, y = bytes.fromhex(A['snaps'][key][reg]), bytes.fromhex(B['snaps'][key][reg])
+            d = [i for i in range(min(len(x), len(y))) if x[i] != y[i]]
+            C.say(f'compare {key} {reg}: {len(d)} differing bytes of {len(x)}' + (': ' + ', '.join(f'+{i:#x} {x[i]:#04x}->{y[i]:#04x}' for i in d[:40]) if d else ''))
+        for k in ('song', 'gold', 'leader', 'scenario', 'force', 'scene', 'entry'):
+            C.say(f'compare {key} {k}: {A["snaps"][key][k]:#x} vs {B["snaps"][key][k]:#x}')
+    for k in ('+2', '+200'):
+        x, y = bytes.fromhex(A['snaps'][k]['cam']), bytes.fromhex(B['snaps'][k]['cam'])
+        d = [i for i in range(min(len(x), len(y))) if x[i] != y[i]]
+        C.say(f'compare camera object {k}: {len(d)} differing bytes of {len(x)}: ' + ', '.join(f'+{i:#x} {x[i]:#04x}->{y[i]:#04x}' for i in d[:40]))
+    ma = [(k, i) for f, k, i, s_ in A['music'] if k == 'playing']
+    mb = [(k, i) for f, k, i, s_ in B['music'] if k == 'playing']
+    C.say(f'compare music (songs playing, in order): original {[hex(i) for k, i in ma]}; new {[hex(i) for k, i in mb]}')
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('out')
-    ap.add_argument('--case', required=True, choices=('s1', 's2', 's3', 'sync', 'cancel', 'lock', 'load2', 'load3', 'instant', 's2imp'))
+    ap.add_argument('--case', required=True, choices=('s1open', 'compare', 's1', 's2', 's3', 'sync', 'cancel', 'lock', 'load2', 'load3', 'instant', 's2imp'))
     ap.add_argument('--frames', type=int, default=14000)
+    ap.add_argument('--snaps', nargs=2, help='compare: the two snapshot files (OUT/snap_s1open.json of two s1open runs): original flow, new flow')
     a = ap.parse_args()
     a.cue, a.out = os.path.abspath(a.cue), os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
@@ -387,7 +492,8 @@ def main():
     C.OUT = a.out
     C.checks[:] = []
     C.lines[:] = []
-    if a.case in ('s1', 's2', 's3', 'sync'): ok = run_campaign(a, a.case)
+    if a.case in ('s1', 's2', 's3', 'sync', 's1open'): ok = run_campaign(a, a.case)
+    elif a.case == 'compare': ok = compare(a)
     elif a.case == 'instant': ok = run_campaign(a, 's3')
     elif a.case == 'cancel': ok = run_cancel(a)
     elif a.case == 's2imp': ok = run_s2imp(a)
