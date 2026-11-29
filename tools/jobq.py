@@ -8,7 +8,7 @@ tools it ran (and how far main is ahead).
     python -I tools/jobq.py add NAME [--slots N] [--weight CORES] [--after NAME[,NAME]] [--after-pid PID[,PID]] [--if-ok]
             [--idle-timeout MIN] [--max-time MIN] [--tools DIR] [--boot-check IMAGE.cue [--boot-frames N] [--boot-args "..."]]
             [--priority N] -- COMMAND ARG...
-    python -I tools/jobq.py run [--budget 13] [--target 80]     until nothing is queued or running
+    python -I tools/jobq.py run [--budget 13] [--target 80] [--min-free-gb 6]     until nothing is queued or running
     python -I tools/jobq.py status
     python -I tools/jobq.py prio N NAME...                      set queued jobs' priority
 
@@ -209,6 +209,27 @@ def cpu_percent(interval=3.0):
     return 100.0 * (1 - (i1 - i0) / max(1, t1 - t0))
 
 
+class MEMORYSTATUSEX(ctypes.Structure):
+    _fields_ = [('dwLength', wintypes.DWORD), ('dwMemoryLoad', wintypes.DWORD), ('ullTotalPhys', ctypes.c_ulonglong),
+                ('ullAvailPhys', ctypes.c_ulonglong), ('ullTotalPageFile', ctypes.c_ulonglong),
+                ('ullAvailPageFile', ctypes.c_ulonglong), ('ullTotalVirtual', ctypes.c_ulonglong),
+                ('ullAvailVirtual', ctypes.c_ulonglong), ('ullAvailExtendedVirtual', ctypes.c_ulonglong)]
+
+
+def mem_free_gb():
+    """(physical memory available, commit available) in GB, the whole machine's"""
+    m = MEMORYSTATUSEX(); m.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+    _k.GlobalMemoryStatusEx(ctypes.byref(m))
+    return m.ullAvailPhys / 2**30, m.ullAvailPageFile / 2**30
+
+
+def mem_of(j):
+    """GB a job is expected to commit: --mem, else 1 GB + 0.4 GB a slot (a 9-slot image build about 4.6 GB; the
+    29 Nov 2026 freeze saw one build's python at 3.5 GB)"""
+    if j.get('mem') is not None: return float(j['mem'])
+    return 1.0 + 0.4 * j['slots']
+
+
 def alive(pid, ctime=None):
     """a process still running (and, when ctime is given, still the one that was started then: pids are reused)"""
     h = _k.OpenProcess(0x1000, False, pid)           # PROCESS_QUERY_LIMITED_INFORMATION
@@ -318,6 +339,7 @@ def _entry(a, name, cmd, slots, after, if_ok, weight=None):
              if_ok=if_ok, state='queued', added=time.strftime('%H:%M:%S'))
     w = weight if weight is not None else a.weight
     if w is not None: j['weight'] = w
+    if getattr(a, 'mem', None) is not None: j['mem'] = a.mem
     if a.idle_timeout is not None: j['idle_timeout'] = a.idle_timeout
     if a.max_time is not None: j['max_time'] = a.max_time
     if a.tools: j['tools'] = os.path.abspath(a.tools)
@@ -400,6 +422,7 @@ def run(a):
     procs, logs, watch = {}, {}, {}
     blocked, reserved_said = {}, set()             # name -> when it first didn't fit (the reservation below)
     cpu_blocked = {}                               # name -> when it first didn't fit the load target
+    mem_said = set()                               # jobs already reported as waiting for memory
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
     while True:
@@ -478,6 +501,7 @@ def run(a):
                      and not any(alive(pid) for pid in j.get('after_pid', []))]
             ready.sort(key=lambda j: -j.get('priority', 0))     # stable: the order queued within a priority
             reserve = 0
+            pending_mem = 0.0                          # GB of the jobs started in this pass (not yet allocated)
             for j in ready:
                 # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
                 # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue.
@@ -508,6 +532,18 @@ def run(a):
                         break
                     continue
                 cpu_blocked.pop(j['name'], None)
+                # the memory floor (29 Nov 2026: the PC froze and rebooted after Windows' low virtual memory warnings,
+                # a game, the browser and the queue's builds together): a job starts only if the machine's available
+                # physical memory and commit, less what this pass has already started, stay above --min-free-gb after it
+                phys, commit_free = mem_free_gb()
+                need = mem_of(j)
+                if running and min(phys, commit_free) - pending_mem - need < a.min_free_gb:
+                    if j['name'] not in mem_said:
+                        mem_said.add(j['name'])
+                        say(f'{j["name"]} waits for memory: {phys:.1f} GB physical and {commit_free:.1f} GB commit free, '
+                            f'it needs about {need:.1f} GB and {a.min_free_gb:g} GB stay free')
+                    continue
+                mem_said.discard(j['name']); pending_mem += need
                 # (no CPU share is kept for the waiting job: load from outside the queue would then stop every job for
                 # good, as on 26 Nov with 64 % of other processes' CPU; only its slots are kept)
                 root = j.get('tools') or ROOT
@@ -589,6 +625,7 @@ def main():
     p.add_argument('--after'); p.add_argument('--if-ok', action='store_true')
     p.add_argument('--after-pid', help='PID[,PID]: processes started outside the queue to wait for')
     p.add_argument('--weight', type=float, help='cores the job uses (default: its slots; slots - 1 from 7)')
+    p.add_argument('--mem', type=float, help='GB the job is expected to commit (default: 1 + 0.4 a slot)')
     p.add_argument('--idle-timeout', type=float, help='minutes without CPU or I/O in the process tree before the job is killed as hung (default 20, 0 = off)')
     p.add_argument('--max-time', type=float, help='minutes of run time after which the job is killed')
     p.add_argument('--tools', help='run from this copy of the repository (a frozen copy of the tools), not the runner\'s')
@@ -598,6 +635,7 @@ def main():
     p.add_argument('--priority', type=int, default=0, help='higher starts first among ready jobs (default 0; the nightly run -1)')
     p = sub.add_parser('prio'); p.add_argument('n', type=int); p.add_argument('names', nargs='+')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
+    p.add_argument('--min-free-gb', type=float, default=6.0, help='physical memory and commit kept free (GB)')
     sub.add_parser('status')
     p = sub.add_parser('wait', help='block until the named jobs end (done/failed/dropped), at most --max seconds; for agents: '
                        'call it in the foreground (repeat while it says "still waiting") instead of ending the turn, so no '
