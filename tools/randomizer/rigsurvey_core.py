@@ -12,7 +12,10 @@ def survey(d, head=None, gear=(), arm_cap=None):
     import makepack
     M, parent, owner, mount = skeleton(d)
     P = M.parts
-    real = [i for i, (pts, polys) in enumerate(P) if pts and polys and i not in M.alternates]
+    # every part with points and polygons: the stream's 0x80 parts too (X014 0x060944EC: polygons a gold or silver
+    # item recolours, the flag cleared otherwise; drawn at rest. Left out as "alternates", Produn's P1 hair was
+    # dropped from every fitting, 27 Nov)
+    real = [i for i, (pts, polys) in enumerate(P) if pts and polys]
     body = [i for i in real if i != M.weapon_part and i not in gear]
     allpts = [p for i in body for p in P[i][0]]
     (bx0, by0, bz0), (bx1, by1, bz1) = box(allpts)

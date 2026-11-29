@@ -169,7 +169,10 @@ def fix_loadable(d):
 
 def hierarchy(m, at, nparts):
     """the hierarchy stream at `at` -> ({marker: (x, y, z)}, [part flag]). Bytes: 0xFD push, 0xFE pop, 0x00 the next
-    part, 0x80 the next part as an alternate (another hat, hair or face, hidden at rest); 0x01-0x7F a marker whose
+    part, 0x80 the next part as a "metal" part (X014 0x060944EC recolours its polygons gold or silver for a unit
+    whose +44 is 0xFC or 0xFD and clears the flag otherwise; x014_part_draw 0x06095950 draws 0x80 parts as 0x00
+    ones, at rest: Produn's P1 hair, Penn's beak, Harold's turret. Called "alternates" here from an earlier misreading
+    that they were hidden at rest); 0x01-0x7F a marker whose
     words start at the next 4-byte boundary, the first three a 16.16 position: 0x30 the weapon mount (10 words:
     position, rotation, scale, 1.0), 0x10 grip, 0x11 tip, 0x09 chest, 0x20-0x24 effect points (3 words). Every one
     of S3's 384 sub-models parses to its part count this way."""
@@ -271,7 +274,7 @@ def rgb(v):
     return ((v & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v >> 10 & 31) * 255 // 31)
 
 
-def render(model, yaw=0.0, pitch=-0.35, size=(260, 300), bg=(40, 40, 48), alternates=False):
+def render(model, yaw=0.0, pitch=-0.35, size=(260, 300), bg=(40, 40, 48), alternates=True):
     """the rest pose drawn with textures (painter's order, each textured quad split into its texels), yaw and pitch
     in radians (0: facing the viewer) -> PIL image. Parts are drawn where the mesh stores them (most in model space;
     a few sit where only an animation would place them, which this doesn't decode)."""
