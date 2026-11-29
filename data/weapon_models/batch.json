@@ -1936,6 +1936,869 @@
    "weapon_from": "Jubei:{t}:1",
    "status": "generated",
    "notes": "Sword rule: its Sword model (1) with Jubei's Katana"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Knife",
+   "batch": true,
+   "source": "Donhort",
+   "base": {
+    "rig": "Donhort:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Donhort's Lance model (1) with Synbios's Knife",
+   "weapon_from": "Synbios:{t}:4"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Sword",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Rapier",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Eldar's Rapier",
+   "weapon_from": "Eldar:{t}:2"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Blade",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "own": 1
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Rogan's Blade",
+   "weapon_from": "Rogan:{t}:2"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Katana",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Axe",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Rock's Axe",
+   "weapon_from": "Rock:{t}:1"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Mace",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Rock's Mace",
+   "weapon_from": "Rock:{t}:3"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Arrow",
+   "batch": true,
+   "source": "Waltz",
+   "base": {
+    "rig": "Waltz:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Waltz's Arrow model (1)"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Quarrel",
+   "batch": true,
+   "source": "Bow Knight",
+   "base": {
+    "rig": "monster:7"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Bow Knight's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Arthur",
+   "weapon": "Shell",
+   "batch": true,
+   "source": "Waltz",
+   "base": {
+    "rig": "Waltz:{t}:3"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Waltz's Shell model (3)"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Knife",
+   "batch": true,
+   "source": "Cybel",
+   "base": {
+    "rig": "Cybel:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Cybel's Lance model (1) with Synbios's Knife",
+   "weapon_from": "Synbios:{t}:4"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Sword",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Eldar's Sword",
+   "weapon_from": "Eldar:{t}:1"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Blade",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "rig": "Arthur:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Rogan's Blade",
+   "weapon_from": "Rogan:{t}:2"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Katana",
+   "batch": true,
+   "source": "Varlant",
+   "base": {
+    "rig": "monster:154"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Varlant's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Axe",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Rock's Axe",
+   "weapon_from": "Rock:{t}:1"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Mace",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Rock's Mace",
+   "weapon_from": "Rock:{t}:3"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Arrow",
+   "batch": true,
+   "source": "Bow Knight",
+   "base": {
+    "rig": "monster:7"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Bow Knight's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Quarrel",
+   "batch": true,
+   "source": "Justin",
+   "base": {
+    "rig": "Justin:{t}:2"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Justin's Quarrel model (2)"
+  },
+  {
+   "name": "Campbell",
+   "weapon": "Shell",
+   "batch": true,
+   "source": "Bow Knight",
+   "base": {
+    "rig": "monster:7"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Bow Knight's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Knife",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Sword",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Rapier",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Blade",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Katana",
+   "batch": true,
+   "source": "Donhort",
+   "base": {
+    "rig": "Donhort:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Donhort's Lance model (1) with Jubei's Katana",
+   "weapon_from": "Jubei:{t}:1"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Axe",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Rock's Axe",
+   "weapon_from": "Rock:{t}:1"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "source": "Donhort",
+   "base": {
+    "rig": "Donhort:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Donhort's Lance model (1) with Rock's Tomahawk",
+   "weapon_from": "Rock:{t}:2"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Mace",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Rock's Mace",
+   "weapon_from": "Rock:{t}:3"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Arrow",
+   "batch": true,
+   "source": "Justin",
+   "base": {
+    "rig": "Justin:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Justin's Arrow model (1)"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Quarrel",
+   "batch": true,
+   "source": "Waltz",
+   "base": {
+    "rig": "Waltz:{t}:2"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Waltz's Quarrel model (2)"
+  },
+  {
+   "name": "Cybel",
+   "weapon": "Shell",
+   "batch": true,
+   "source": "Bow Knight",
+   "base": {
+    "rig": "monster:7"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Bow Knight's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Knife",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Sword",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Rapier",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "own": 1
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Eldar's Rapier",
+   "weapon_from": "Eldar:{t}:2"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Blade",
+   "batch": true,
+   "source": "Varlant",
+   "base": {
+    "rig": "monster:154"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Varlant's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Katana",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Axe",
+   "batch": true,
+   "source": "Cybel",
+   "base": {
+    "rig": "Cybel:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Cybel's Lance model (1) with Rock's Axe",
+   "weapon_from": "Rock:{t}:1"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "rig": "Arthur:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Rock's Tomahawk",
+   "weapon_from": "Rock:{t}:2"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Mace",
+   "batch": true,
+   "source": "Cybel",
+   "base": {
+    "rig": "Cybel:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Cybel's Lance model (1) with Rock's Mace",
+   "weapon_from": "Rock:{t}:3"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Arrow",
+   "batch": true,
+   "source": "Waltz",
+   "base": {
+    "rig": "Waltz:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Waltz's Arrow model (1)"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Quarrel",
+   "batch": true,
+   "source": "Waltz",
+   "base": {
+    "rig": "Waltz:{t}:2"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Waltz's Quarrel model (2)"
+  },
+  {
+   "name": "Dantares",
+   "weapon": "Shell",
+   "batch": true,
+   "source": "Bow Knight",
+   "base": {
+    "rig": "monster:7"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Bow Knight's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Knife",
+   "batch": true,
+   "source": "Varlant",
+   "base": {
+    "rig": "monster:154"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Varlant's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Sword",
+   "batch": true,
+   "source": "Varlant",
+   "base": {
+    "rig": "monster:154"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Varlant's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Rapier",
+   "batch": true,
+   "source": "Varlant",
+   "base": {
+    "rig": "monster:154"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Varlant's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Blade",
+   "batch": true,
+   "source": "Cybel",
+   "base": {
+    "rig": "Cybel:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Cybel's Lance model (1) with Rogan's Blade",
+   "weapon_from": "Rogan:{t}:2"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Katana",
+   "batch": true,
+   "source": "Varlant",
+   "base": {
+    "rig": "monster:154"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Varlant's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Axe",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "rig": "Arthur:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Rock's Tomahawk",
+   "weapon_from": "Rock:{t}:2"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Mace",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Arrow",
+   "batch": true,
+   "source": "Waltz",
+   "base": {
+    "rig": "Waltz:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Waltz's Arrow model (1)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Quarrel",
+   "batch": true,
+   "source": "Waltz",
+   "base": {
+    "rig": "Waltz:{t}:2"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Waltz's Quarrel model (2)"
+  },
+  {
+   "name": "Donhort",
+   "weapon": "Shell",
+   "batch": true,
+   "source": "Waltz",
+   "base": {
+    "rig": "Waltz:{t}:3"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Waltz's Shell model (3)"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Knife",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Sword",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "rig": "Arthur:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Eldar's Sword",
+   "weapon_from": "Eldar:{t}:1"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Rapier",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Blade",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Katana",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Jubei's Katana",
+   "weapon_from": "Jubei:{t}:1"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Lance",
+   "batch": true,
+   "source": "Cybel",
+   "base": {
+    "rig": "Cybel:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Cybel's Lance model (1)"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Spear",
+   "batch": true,
+   "source": "Varlant",
+   "base": {
+    "rig": "monster:154"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Varlant's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Halberd",
+   "batch": true,
+   "source": "Donhort",
+   "base": {
+    "rig": "Donhort:{t}:3"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Donhort's Halberd model (3)"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Axe",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "rig": "Arthur:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Rock's Axe",
+   "weapon_from": "Rock:{t}:1"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "source": "Dantares",
+   "base": {
+    "rig": "Dantares:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Dantares's Lance model (1) with Rock's Tomahawk",
+   "weapon_from": "Rock:{t}:2"
+  },
+  {
+   "name": "Justin",
+   "weapon": "Mace",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Knife",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Sword",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Rapier",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Blade",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "rig": "Arthur:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Rogan's Blade",
+   "weapon_from": "Rogan:{t}:2"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Katana",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Lance",
+   "batch": true,
+   "source": "Durahan",
+   "base": {
+    "rig": "monster:27"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Durahan's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Spear",
+   "batch": true,
+   "source": "Donhort",
+   "base": {
+    "rig": "Donhort:{t}:2"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Donhort's Spear model (2)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Halberd",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Axe",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "rig": "Arthur:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Rock's Axe",
+   "weapon_from": "Rock:{t}:1"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "source": "Franz",
+   "base": {
+    "rig": "monster:100"
+   },
+   "status": "pending",
+   "notes": "centaur rule: Franz's motions (monster: its weapon a body part, no Item or Magic; waits for the converter)"
+  },
+  {
+   "name": "Waltz",
+   "weapon": "Mace",
+   "batch": true,
+   "source": "Arthur",
+   "base": {
+    "rig": "Arthur:{t}:1"
+   },
+   "status": "generated",
+   "notes": "centaur rule: Arthur's Lance model (1) with Rock's Mace",
+   "weapon_from": "Rock:{t}:3"
   }
  ]
 }
