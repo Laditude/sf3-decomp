@@ -4258,6 +4258,24 @@ past the name buffer, in the original too.
   (64 big ones). The new note's registers are written into the still-releasing slot before the key-on (1-3 ms bursts). The
   disc's driver and the C driver do it alike; the song and instrument files are the same on every source. A scratch
   prototype (the free slot released longest ago, `Work/tmp/click1/proto`) takes 0x26 to 0 big clicks and 0x31 to 6.
+- **Fixed: `FIX_SND_SLOT_LRU`** (click2, 29 Nov 2026; decomp/drv68k/lv3.c; the user's answers CK1-CK3: a driver switch, Core, program 2's
+  attack left alone). `midi_note_off` (0x37A8) also writes the note counter (CODE_COUNTER, 0x6250) into the slot's word +0x3E
+  when it frees the slot; `midi_note_on` (0x3086), in the "other layers" search, no longer stops at the first slot whose
+  +0x3A is 0: it takes the one with the greatest `(u16)(counter - +0x3E)` (the first of equals). The stamp is safe because a
+  slot with +0x3A == 0 is always found by the first search; the "oldest by +0x3E" fallback (used only when no slot has +0x3A == 0)
+  never reads it, and `slot_voice_start` overwrites it at the next start. Never-used slots keep their old start stamps, so they
+  are taken first. The other candidates (releasing slot of the same note, the current player's slots, the oldest) are computed
+  and used as before. Layers of the first kind (+0x19 bit 7, needing a free slot, 0x33C4) are not touched.
+  Checks: off build byte-identical to main's off build; `rtest --tests lv3` with the switch off, 18 of 18 routines same
+  as the original; on, only the eight `midi_message_play_*` tests differ (they reach note-on with free slots); `snd_fix_test.py`
+  Dragon Graveyard 6,000 ticks, all six older switches still the original's tick for tick; with the new one the chip writes
+  differ in 60 ticks (slot choice) and the slot records' +0x3E (work area) differ from the first note-off. Effects:
+  `tools/drv68k/slot_lru_test.py` on battle 301's music with an effect song every 150 ticks on players 2-7 (6,000 ticks, 39
+  effect starts): effect key-ons 360 off / 361 on, music 307 / 304, peak sounding slots 30 / 30, mean 23.4 / 23.4; steals of
+  sounding notes 65 / 53 (44 / 42 by effects), tails cut within 25 ticks (50 ms) 414 / 282 and the mean ticks since release at
+  a key-on 83 / 101. The state is saturated (23 of 32 slots sounding), so the gain is smaller there than in the songs. Beetle,
+  the same start states as click1 (drvplay, 60 s): 0x26 39 -> 0 and 0x31 83 -> 8 click events (L + R, |d2| >= 1,500 at 10x the
+  local level; the study's 20 / 64 counted L and R as one).
 
 ## 1ST's small hand-written pieces and the compiler's runtime (code + sh2emu, 26 Nov 2026; branch pc-ground-1)
 

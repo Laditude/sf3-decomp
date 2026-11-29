@@ -11,6 +11,8 @@ Builds the driver (tools/drv68k/build_driver.py) with no switch, with each switc
      original's: only FIX_SND_HOLD_PEDAL may differ. For the pedal: the pedal-up ticks (the original's 0x2DFA with bit 6
      of the value clear) and the key-off writes (chip byte +0 of a slot with 0x10 set, bit 3 clear) each image makes in
      them;
+  (FIX_SND_SLOT_LRU changes slot choice, so it differs from the original by design: chip writes in some ticks and the slot records'
+  +0x3E from the first note-off; tools/drv68k/slot_lru_test.py checks it with effects.)
   3. planted: the hold pedal with several held notes (without and with a release step on the voice: the original's bug needs
      the step's low nibble not 0), command 06 and command 10 sent by hand, off against on. The stack page (0x9E00-0x9FFF)
      is left out of the compare: its leftovers follow the code's frames.
@@ -29,7 +31,7 @@ SEQ3, SEQ3_MAX = 0x6A800, 0x6000
 STEP = int(os.environ.get("SND_STEP", "0x21"), 0)
 TON2, TON2_MAX = 0x70800, 0xB800
 SWITCHES = ['FIX_SND_COMMAND_10', 'FIX_SND_EVENT_IRQ', 'FIX_SND_COMMAND_06', 'FIX_SND_33RD_LAYER',
-            'FIX_SND_PAN_CONTROLLER', 'FIX_SND_HOLD_PEDAL']
+            'FIX_SND_PAN_CONTROLLER', 'FIX_SND_HOLD_PEDAL', 'FIX_SND_SLOT_LRU']
 
 
 def build(env, work, names):
