@@ -1,0 +1,8 @@
+scenario,bank,id,source,source_bank,source_id,why
+S2,X5SAR_W,0x9E7,S1,X5SARA3,0x837,"the guards stop Synbios's party (S1's scene 43 cell 2): Masqurin; shown after S2's 0x91F by X1SAR_W f_0605E180 in the Synchronology"
+S2,X5SAR_W,0x9E8,S1,X5SARA3,0x838,Imperial Soldier D
+S2,X5SAR_W,0x9E9,S1,X5SARA3,0x839,Grace
+S2,X5SAR_W,0x9EA,S1,X5SARA3,0x83A,Imperial Soldier E
+S2,X5SAR_W,0x9EB,S1,X5SARA3,0x83B,Imperial Soldier E
+S2,X5SAR_W,0x9EC,S1,X5SARA3,0x83C,Imperial Soldier F
+S2,X5SAR_W,0x9ED,S1,X5SARA3,0x83F,"Imperial Soldier D, after Dantares's 0x924 (S2's 0x925-0x928 are Medion's side's own)"

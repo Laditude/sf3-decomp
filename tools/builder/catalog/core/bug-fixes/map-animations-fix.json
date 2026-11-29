@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "map-animations-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 61,
+  "applies_to": [
+    "S1",
+    "S2"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "switches": [
+    "FIX_MAP_ANIMS"
+  ],
+  "discs": [],
+  "x-decided": "28 Nov 2026: the user's bug report on the Synchronology (round 55): \"the fountain in central Saraband is not flowing\". The user's rule: all bug fixes.",
+  "x-built": "28 Nov 2026 (sync7): build switch FIX_MAP_ANIMS (decomp/include/options.h; a build step, no C). Scenario 1's and 2's map files keep the texture animation table (header word 6) in 16-bit words and S3's X006, which both run on, reads 32-bit words: none of the 221 ported maps animated (checked on every map of Work/port/S1bank and S2bank with a model of x006_texanim_init: 0 animations each). tools/port/mpd_anims.py widen_anims writes the table again in 32-bit words in the header area's free space and points word 6 at it (85 of S1's 109 and 50 of S2's 112 maps have one); tools/decomp/banks_build.py map_anims applies it to the scenario's map files in the image step. In the Definitive preset."
+}

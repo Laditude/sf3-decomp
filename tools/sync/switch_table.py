@@ -173,17 +173,17 @@ ANCHORS = [
 REPLAN_TSV = os.path.join(WORK, 'incoming', 'playtest_2026-11-25', 'opening_replan.tsv')
 REPLAN_UNTIL = 'Medion enters Dusty'
 REPLAN_ANCHORS = [
-    dict(key='Medion "I think we have much in common', out='S1', move=(43, 6), line=0x85B,
-         why='West Saraband (43): the guard encounter (cell 2, while flag 0x432 is clear) ends after Medion\'s 0x85B and '
-             'Synbios\'s 0x85C with Dantares\'s "Let\'s hurry back to the command center" (flag 0x432 set); the scene end '
-             'nearest is its exit 1 into battle B1 (row 6, while flag 0x431 is clear)',
-         cut=dict(name='S1_MEETING', next=0x991, first=0x9DF, set=[0x432],
-                  out='S1 43 (X1SARA3 cell 2) after Medion\'s 0x85B (C message 0x990): flag 0x432, then the move 43 -> 6.1',
-                  into='S2 48 (X1SAR_W): the meeting (cell 10\'s event, at once) run unseen to Synbios\'s reply 0x945 (C '
-                       '0x9DF), shown from there'),
-         phase2='built (26 Nov 2026, the user\'s choice (c), DECISIONS round 36): Synbios\'s side to Medion\'s 0x85B "...I '
-                'think we have much in common...", Medion\'s side (S2\'s version) from Synbios\'s reply 0x945 "Yes, we should '
-                'return to our headquarters as well..." to Medion leaving'),
+    dict(key='Medion "I think we have much in common', out='S1', move=(43, 6),
+         why="West Saraband (43): the guard encounter (cell 2, while flag 0x432 is clear) is played from Medion's side; "
+             "Synbios's side leaves at its start, before the first line (flag 0x432 set), through exit 1 into battle B1 (row 6, "
+             "while flag 0x431 is clear) (the user, round 55, 28 Nov 2026: the switch inside the meeting fades out mid conversation)",
+         cut=dict(name='S1_MEETING', next=0x96B, first=0x9B9, set=[0x432],
+                  out="S1 43 (X1SARA3 cell 2) at the cutscene's start, before the guards' first line (C message 0x96B, not "
+                      "shown): flag 0x432, then the move 43 -> 6.1",
+                  into="S2 48 (X1SAR_W): the meeting (cell 10's event, at once) plays whole, from its first line (C 0x9B9)"),
+         phase2="built (28 Nov 2026, the user's round 55; replaces round 36's (c)): Synbios's side leaves before the meeting, "
+                "Medion's side (S2's version; with Leaders Speak on, Medion's silences take S1's lines) plays all of it, the "
+                "guards stopping Synbios's party included"),
     dict(key='Campbell: I am not comfortable with social formalities', out='S2', move=(49, 50), line=0x8FD, lines_scene=48,
          entry=16, unchecked='scene 49 shares X1SAR_W\'s code and rows with 48; its warp section (the file\'s warp table: '
                              'scene 49, exit 16 -> 50.16) is not in the workbook',

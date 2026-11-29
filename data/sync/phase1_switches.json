@@ -104,8 +104,8 @@
    "phase2": true,
    "cut": {
     "name": "S1_MEETING",
-    "next": "0x991",
-    "first": "0x9DF",
+    "next": "0x96B",
+    "first": "0x9B9",
     "set": [
      "0x432"
     ]

@@ -1060,6 +1060,42 @@ def leaders_speak_banks(files):
     return leaders_speak.banks(SCEN, on_switches(), files, os.path.join(BANKS, 'leaders_' + SCEN.lower()), limit=limit)
 
 
+def sync_lines_banks(files):
+    """(28 Nov 2026, sync7; tools/text/sync_lines.py) the lines the Synchronology's scenes show that the scenario's own bank
+    lacks (S2's X1SAR_W: the guards' and Synbios's party's lines of S1's version of the Imperial district meeting), appended
+    to the port's banks among FILES after the other text steps -> ({name: path}, [report lines]); only in a Synchronology
+    build, with Leaders Speak or without, within the directory table's place as they keep it"""
+    if not SYNC: return {}, []
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import sync_lines, item_text
+    if not any(r['scenario'] == SCEN for r in sync_lines.table()): return {}, []
+    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT)
+    return sync_lines.banks(SCEN, files, os.path.join(BANKS, 'synclines_' + SCEN.lower()), limit=limit)
+
+
+def map_anims(files):
+    """(FIX_MAP_ANIMS, 28 Nov 2026; tools/port/mpd_anims.py widen_anims) the scenario's map files among FILES with their texture
+    animation table in 32-bit words, the form S3's X006 reads (the ports keep S1's and S2's 16-bit one, so no ported map
+    animated: the fountain of Central Saraband stood still) -> ({name: path}, [report lines]); nothing without the switch,
+    for S3 or for the Premium Disc (their maps are S3's already)"""
+    if 'FIX_MAP_ANIMS' not in on_switches() or SCEN not in ('S1', 'S2'): return {}, []
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'port'))
+    import mpd_anims
+    out_dir = os.path.join(BANKS, 'mapanims_' + SCEN.lower())
+    os.makedirs(out_dir, exist_ok=True)
+    res, n, runs = {}, 0, 0
+    for name in sorted(files):
+        if not name.upper().endswith('.MPD'): continue
+        n += 1
+        d = open(files[name], 'rb').read()
+        new, changed = mpd_anims.widen_anims(d)
+        if not changed: continue
+        p = os.path.join(out_dir, name)
+        open(p, 'wb').write(new)
+        res[name] = p
+    return res, [f'Map animations (FIX_MAP_ANIMS): {SCEN}: the texture animation table in 32-bit words in {len(res)} of {n} map files']
+
+
 TEXT_AT, DIR_RAML, DIR_CART = 0x00200000, 0x0020B400, 0x22400000   # banks.h BANK_DIR_RAML, BANK_DIR_CART
 DIR_HIGH = 0x0020B800                                                 # banks.h BANK_DIR_RAML with BANK_DIR_HIGH (17 Nov 2026)
 DIR_END = 0x00210000                                                  # the sprite sheet's load (X002); the table ends there
@@ -2642,6 +2678,10 @@ def image(a):
     add.update(tb); rep += trep
     lb, lrep = leaders_speak_banks(add)                    # (after the item text: its room kept first)
     add.update(lb); rep += lrep
+    sl_, slrep = sync_lines_banks(add)                     # (the Synchronology's own lines, after the other text steps)
+    add.update(sl_); rep += slrep
+    mb_, mrep = map_anims(add)                             # (the map files' texture animations: S1's and S2's)
+    add.update(mb_); rep += mrep
     nb, nrep = art_names(add, SCEN, os.path.join(BANKS, 'artnames_' + SCEN.lower()))   # (the art pass's names, within the
     add.update(nb); rep += nrep                                                        # table's place as the steps above)
     # GFS's directory table (banks.h): work RAM-L from DIR_RAML when every text bank ends before it; else, the port's
@@ -2746,6 +2786,10 @@ def all_dirs(rep, base='original'):
         files.update(tb); rep += trep
         lb, lrep = leaders_speak_banks(files)
         files.update(lb); rep += lrep
+        sl_, slrep = sync_lines_banks(files)
+        files.update(sl_); rep += slrep
+        mb_, mrep = map_anims(files)
+        files.update(mb_); rep += mrep
         nb, nrep = art_names(files, SCEN, os.path.join(BANKS, 'artnames_' + SCEN.lower()))
         files.update(nb); rep += nrep
         rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
