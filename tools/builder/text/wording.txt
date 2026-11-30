@@ -126,13 +126,6 @@ game.options.difficulty.value.0	Standard
 game.options.difficulty.value.1	Hard
 game.options.difficulty.value.2	Hardest
 game.options.difficulty.value.3	Insane
-game.options.enemy_speed.help	Enemy Walking Speed
-game.options.enemy_speed.label	Enemy Movement
-game.options.enemy_speed.value.0	1x
-game.options.enemy_speed.value.1	1.5x
-game.options.enemy_speed.value.2	2x
-game.options.enemy_speed.value.3	3x
-game.options.enemy_speed.value.4	Instant
 game.options.friend.help	Friendship Points Place
 game.options.friend.label	Friend Points
 game.options.friend.value.0	List
@@ -452,16 +445,6 @@ item.enemy-friendship.summary	Adds friendships between enemies when a battle sta
 item.enemy-levelling.description	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
 item.enemy-levelling.name	Enemy Levelling
 item.enemy-levelling.summary	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
-item.enemy-movement-speed.description	Enemy units walk faster on the battle map: 1x (as the original), 1.5x, 2x, 3x or Instant. Guests (computer-controlled allies) walk at the normal speed. Combat scenes are unchanged.
-item.enemy-movement-speed.name	Faster enemy movement
-item.enemy-movement-speed.setting.speed.choice.instant	Instant
-item.enemy-movement-speed.setting.speed.choice.x1	1x (normal)
-item.enemy-movement-speed.setting.speed.choice.x1_5	1.5x
-item.enemy-movement-speed.setting.speed.choice.x2	2x
-item.enemy-movement-speed.setting.speed.choice.x3	3x
-item.enemy-movement-speed.setting.speed.help	1x is the original speed. Instant puts the enemy on its destination at once.
-item.enemy-movement-speed.setting.speed.label	Enemy movement
-item.enemy-movement-speed.summary	Enemy units move faster on the battle map.
 item.enemy-specials.description	Gives special attacks to generic enemies.
 item.enemy-specials.name	Enemy Specials
 item.enemy-specials.summary	Gives special attacks to generic enemies.

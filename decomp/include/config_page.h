@@ -28,14 +28,14 @@
 /* the bytes (game-state offsets) and each value's place: CFG_<item> = offset << 8 | shift (0 the low nibble, 4 the high
  * one, 8 the whole byte) */
 #define CFG_B_A             0x112           /* the cursor (low), the tint rows (high) */
-#define CFG_B_B             0x113           /* the enemies' speed (low), the palette (high) */
+#define CFG_B_B             0x113           /* the enemies' speed (low; reserved since 30 Nov 2026: the item was removed, the nibble stays 0), the palette (high) */
 #define CFG_B_C             0x11A           /* Walcuray's level + 1 */
 #define CFG_B_D             0x118           /* Text Pause (low; options2a, 27 Nov 2026), (reserved, high) Unbroken Music: continues
                                                in towns (a 2-bit value) */
 #define CFG_B_E             0xF7            /* the Friendship Counter's mode (low: qol_runtime.h's bits 0-1, qol-3), (high) Sort HQ by Level's order */
 #define CFG_CURSOR          (CFG_B_A << 8 | 0)    /* Faster automatic cursor: 0 normal, 1 fast (FAST_AUTO_CURSOR's speeds) */
 #define CFG_TINTS           (CFG_B_A << 8 | 4)    /* the battle tint list's added rows (the PD's): 0 off, 1 on */
-#define CFG_ENEMY           (CFG_B_B << 8 | 0)    /* Faster enemy movement: 0 1x, 1 1.5x, 2 2x, 3 3x, 4 Instant */
+/* (CFG_B_B's low nibble, 0: Faster enemy movement, removed 30 Nov 2026 at the user's request; reserved so that saves and SF3GLOBAL keep their layout) */
 #define CFG_PALETTE         (CFG_B_B << 8 | 4)    /* Colour-blind colours: 0 blue / orange, 1 white / red, 2 white / dark, 3 off */
 #define CFG_WALCURAY        (CFG_B_C << 8 | 8)    /* Quiet Walcuray: player 2's driver level for his hum (0 mute, 127 full) */
 #define CFG_FRIEND          (CFG_B_E << 8 | 0)    /* the Friendship Counter's place: 0 beside every name, 1 the selected pair's beside
@@ -138,21 +138,18 @@
 
 /* page 3 (today's second page): the page built and the item built */
 #define CFG_HAS_CURSOR      (OPT_CONFIG_PAGE && OPT_FAST_AUTO_CURSOR)
-#define CFG_HAS_ENEMY       (OPT_CONFIG_PAGE && OPT_ENEMY_MOVE_SPEED)
 #define CFG_HAS_PALETTE     (OPT_CONFIG_PAGE && OPT_COLOUR_BLIND_PALETTE)
 #define CFG_HAS_WALCURAY    (OPT_CONFIG_PAGE && OPT_QUIET_WALCURAY)
 #define CFG_HAS_TINTS       (OPT_CONFIG_PAGE && OPT_BATTLE_TINTS && OPT_PD_BATTLE_TINTS)
 #define CFG_HAS_FRIEND      (OPT_CONFIG_PAGE && OPT_FRIENDSHIP_COUNTER)
 #define CFG_HAS_SORT        (OPT_CONFIG_PAGE && OPT_SORT_HQ_BY_LEVEL)
-#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_ENEMY + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND +                              CFG_HAS_SORT)
+#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND +                              CFG_HAS_SORT)
 #define CFG_ROWS_3          CFG_ITEMS
 #define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3)
 
 /* each item's last value and its default, the builder's setting (the valued switch: 1 + the setting's index) */
 #define CFG_LAST_CURSOR     1
 #define CFG_DEF_CURSOR      1               /* the item on: fast */
-#define CFG_LAST_ENEMY      4
-#define CFG_DEF_ENEMY       (OPT_ENEMY_MOVE_SPEED ? OPT_ENEMY_MOVE_SPEED - 1 : 0)
 #define CFG_LAST_PALETTE    3               /* 3 Off (round 32, 24 Nov 2026: "need to be able to turn on/off"): the original colours */
 #define CFG_DEF_PALETTE     (OPT_COLOUR_BLIND_PALETTE ? OPT_COLOUR_BLIND_PALETTE - 1 : 0)
 #define CFG_LAST_WALCURAY   4               /* the page's values: 0 %, 25 %, 50 %, 75 %, 100 % (round 39; the level of each:
