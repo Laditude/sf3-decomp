@@ -226,9 +226,10 @@ class Ref:
         for a, v in k.items(): setattr(self, a, v)
 
 
-def collect(img, bks):
-    """every table entry of every bank (a place two banks share once) -> [Ref]"""
-    refs, seen = [], {}
+def collect(img, bks, copies=False):
+    """every table entry of every bank (a place two banks share once) -> [Ref]. COPIES (the proof of a zoned image): two banks may name
+    a file by two extents (a zone's copy in one scenario's directory) when the files read the same bytes"""
+    refs, seen, rsize = [], {}, {}
     root = img.ids(None)
     for b in bks:
         d = img.dirs[b.key]
@@ -243,10 +244,10 @@ def collect(img, bks):
             ref = Ref(bank=b.name, kind=kind, mod=mod, at=at, form=form, fid=fid, lba=bd.rec_extent(r), off=off, size=size)
             key = (mod, at, ref.lba if kind == 'sets' else 0)
             if key in seen:                              # one place read by two banks must name the same file
-                if seen[key].lba != ref.lba:
+                if seen[key].lba != ref.lba and not (copies and img.sectors(seen[key].lba, secs(rsize[seen[key].lba])) == img.sectors(ref.lba, secs(bd.rec_size(r)))):
                     raise SystemExit(f'{kind}: module at {mod} +{at:#x} names other files in {seen[key].bank} and {b.name}')
                 return
-            seen[key] = ref; refs.append(ref)
+            seen[key] = ref; refs.append(ref); rsize[ref.lba] = bd.rec_size(r)
         for name, addr, cnt, kind in ROWS:
             mod, x = module(name); o = addr - BASE[name]; k = 0
             while (cnt < 0 and struct.unpack_from('>h', x, o + 28 * k)[0] != -1) or (cnt > 0 and k < cnt):
@@ -602,7 +603,7 @@ def substrings(img, size, touched, near):
     return {l: v for l, v in out.items() if v[0] not in out}
 
 
-def run(prefix, dry=False, map_out=None, enemy_before=None, log=print, near=0, only=None, loaders=None):
+def run(prefix, dry=False, map_out=None, enemy_before=None, log=print, near=0, only=None, loaders=None, zones=None):
     img = Image(prefix)
     bks = banks(img)
     log(f'space passes on {img.path}: {img.n} sectors; banks ' +
@@ -624,22 +625,23 @@ def run(prefix, dry=False, map_out=None, enemy_before=None, log=print, near=0, o
     log(f'passes A, S and the voice trim {saved_a} sectors ({saved_a * DATA / 1048576:.2f} MiB) in {len(refs)} table entries, pass B {saved_b} '
         f'sectors ({saved_b * DATA / 1048576:.2f} MiB)')
     if dry: return dict(a=saved_a, b=saved_b)
-    return write(img, bks, refs, named, size, new_files, new_size, block_map, merged, subs, enemy_before, map_out, log)
+    return write(img, bks, refs, named, size, new_files, new_size, block_map, merged, subs, enemy_before, map_out, log, zones)
 
 
-def dirs_anchor(img, seg):
+def dirs_anchor(img, seg, ignore=None):
     """(29 Nov 2026, load2) the index in SEG after which the directories of an all-in-one go: the end of the run of the
     engine's modules and the port's per-scenario modules (layout.py puts the port's core right after the base's modules).
     Every bank change and the boot read the root and a bank's directory, and every scene change reads the modules: at the
     track's end (where write_dirs puts them) each of those reads seeks 0.3-0.5 s there and back, next to the modules it is
     80 ms. None when the layout is not that one (the modules are not one run in the first part of the track: the
-    directories stay at the end)."""
+    directories stay at the end). IGNORE: a regex of module names that are not part of the run (a zone's modules, zones.py)."""
     import layout as LY
     ext = {}
     for k, recs in img.dirs.items():
         for r in recs[2:]:
             if r[25] & 2 or not bd.rec_size(r): continue
             n = bd.rec_name(r).split(b';')[0].decode('latin1').upper()
+            if ignore and ignore.match(n): continue
             if LY.MODULE_RE.match(n) or LY.PORT_CORE.match(n): ext[bd.rec_extent(r)] = n
     idx = {x[0]: i for i, x in enumerate(seg)}
     have = sorted(l for l in ext if l in idx)
@@ -651,7 +653,7 @@ def dirs_anchor(img, seg):
     return idx[hi]
 
 
-def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, subs, enemy_before, map_out, log):
+def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, subs, enemy_before, map_out, log, zones=None):
     hud = next((g for g in new_files if any(r.kind == 'hud' and r.lba == g for r in refs)), None)
     seg = [[l, size[l], new_files.get(l)] for l in sorted(size) if l not in merged and l not in subs]
     if enemy_before and hud is not None:
@@ -659,12 +661,34 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
         s = next(x for x in seg if x[0] == hud); seg.remove(s)
         seg.insert(next(i for i, x in enumerate(seg) if x[0] == tgt), s)
     dirs_at = dict(img.dir_at)
-    at_mod = dirs_anchor(img, seg) if len(dirs_at) > 1 else None
+    # (30 Nov 2026, zones.py) ZONES {scenario: [names]}: a scenario's directory and the copies of the base's small files it reads
+    # go in its zone (in front of its modules and scene data; a module whose table entries the passes rewrote is not copied: the proof
+    # counts a table's entries once per module extent), and the run of the modules that the root directory follows leaves
+    # the scenarios' own modules out
+    import zones as ZN
+    bad = {r.mod for r in refs} | {l for l, _ in block_map} | set(subs) | {h for h, _ in subs.values()}
+    segd = {x[0]: x for x in seg}
+    def zres(l):
+        if l in bad: return None
+        g = l if l in new_files else block_map[(l, 0)][0] if l in merged else l
+        x = segd.get(g)
+        return None if x is None else (g, secs(len(x[2])) if isinstance(x[2], bytes) else x[1])
+    zext = ZN.pick(img.dirs, zones, zres, log) if zones else {}
+    zanc = {k: ZN.anchors(img.dirs[k], k) for k in zext}
+    zext = {k: v for k, v in zext.items() if zanc[k][0] is not None or zanc[k][1] is not None}
+    at_mod = dirs_anchor(img, seg, re.compile(r'^_S\dX') if zext else None) if len(dirs_at) > 1 else None
     for k, (l, n) in sorted(dirs_at.items(), key=lambda kv: kv[1][0]):
         d = [l, secs(n), ('dir', k)]
+        if k in zext: continue
         if at_mod is None: seg.append(d)
         else: seg.insert(at_mod + 1, d); at_mod += 1       # (29 Nov 2026) the directories beside the modules
     first = min(x[0] for x in seg)
+    zadd = {}
+    for k, ex in zext.items():
+        l, n = dirs_at[k]
+        zadd[k] = ZN.insert(seg, k, ex, [l, secs(n), ('dir', k)], *zanc[k])
+        log(f'  zone {k}: {len(ex)} files copied, {zadd[k]} sectors ({zadd[k] * DATA / 1048576:.2f} MiB)')
+    zat = {(k, e): ex[e] for k, ex in zext.items() for e in ex}
     new_at, at = {}, first
     for s in seg:
         new_at[s[0]] = at; at += secs(len(s[2])) if isinstance(s[2], bytes) else s[1]
@@ -704,7 +728,9 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
             if bd.rec_name(r).split(b';')[0] == b'CDDA2': recs[i] = bd.set_extent_size(r, cdda, bd.rec_size(r)); continue
             if not is_data(r): continue
             l = bd.rec_extent(r)
-            if l in merged or l in new_files:
+            if (k, l) in zat:                            # the scenario's own copy of the file (zones.py)
+                recs[i] = bd.set_extent_size(r, new_at[ZN.copy_key(k, l)], new_size[zat[(k, l)][0]] if zat[(k, l)][0] in new_size else bd.rec_size(r))
+            elif l in merged or l in new_files:
                 g = l if l in new_files else block_map[(l, 0)][0]; recs[i] = bd.set_extent_size(r, new_at[g], new_size[g])
             else:
                 recs[i] = bd.set_extent_size(r, where(l), bd.rec_size(r))
@@ -717,7 +743,14 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
     out = bytearray(img.raw[:first * SECTOR]); moved = 0
     for l, n, c in seg:
         a = new_at[l]
-        if isinstance(c, bytes):
+        if isinstance(c, tuple) and c[0] == 'copy':          # a zone's copy of an extent: the (final) bytes of the original at a new address
+            src = next((x[2] for x in seg if x[0] == c[1]), None)
+            if isinstance(src, bytes):
+                for k in range(n): out += build_sector(a + k, src[k * DATA:(k + 1) * DATA].ljust(DATA, b'\0'))
+            else:
+                for k in range(n): out += moved_sector(img.raw[(c[1] + k) * SECTOR:(c[1] + k + 1) * SECTOR], c[1] + k, a + k)
+            moved += n
+        elif isinstance(c, bytes):
             for k in range(secs(len(c))): out += build_sector(a + k, c[k * DATA:(k + 1) * DATA].ljust(DATA, b'\0'))
             moved += secs(len(c))
         elif a == l: out += img.raw[l * SECTOR:(l + n) * SECTOR]
@@ -753,7 +786,8 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
     rel = dict(old_n=old_n, new_n=end, new_at={str(k): v for k, v in new_at.items()},
                size={str(k): v for k, v in size.items()},
                blocks=[[l, s, g, ns] for (l, s), (g, ns) in sorted(block_map.items())],
-               subs={str(k): list(v) for k, v in subs.items()}, merged=sorted(merged))
+               subs={str(k): list(v) for k, v in subs.items()}, merged=sorted(merged),
+               zones={k: {str(e): new_at[ZN.copy_key(k, e)] for e in ex} for k, ex in zext.items()})
     if map_out: json.dump(rel, open(map_out, 'w'), indent=0)
     new = Image.__new__(Image)                           # the proof reads the new track before it replaces the old
     new.prefix, new.path, new.raw, new.n = img.prefix, tmp, out, end
@@ -764,7 +798,7 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
         if r[25] & 2:
             k = bd.rec_name(r).split(b';')[0].decode('latin1')
             new.dirs[k] = bd.records(new, bd.rec_extent(r), bd.rec_size(r)); new.dir_at[k] = (bd.rec_extent(r), bd.rec_size(r))
-    prove(img, new, bks, changed, {new_at[m] for m in mods}, log)
+    prove(img, new, bks, changed, {new_at[m] for m in mods} | {new_at[ZN.copy_key(k, e)] for k, e in zat if e in mods}, log)
     os.replace(tmp, img.path)
     return rel
 
@@ -773,7 +807,7 @@ def prove(old, new, bks, changed, new_mods, log=print):
     """every table entry of every bank reads the same bytes (whole sectors: a read takes the last sector's slack too);
     every other record reads the same bytes, the modules but for the table entries; the directories keep every record's
     name and place"""
-    ro, rn = collect(old, bks), collect(new, banks(new))
+    ro, rn = collect(old, bks), collect(new, banks(new), True)
     if len(ro) != len(rn): raise SystemExit(f'proof: {len(ro)} table entries before, {len(rn)} after')
     nb = banks(new); named_n, size_n = records_by_extent(new)
     voice_census(new, nb, rn, named_n, size_n, log)
@@ -818,9 +852,11 @@ def main():
                     'build: the load-time replay found reads it makes slower)')
     ap.add_argument('--only', nargs='+', help='the table kinds taken (voice: the S1 voice file only, as the S1 Standalone)')
     ap.add_argument('--loaders', help='the layer banks_map.h: with it, pass S (the unused S1/S2 sprite sets) runs')
+    ap.add_argument('--zones', nargs='?', const='', help='the per-scenario zones (zones.py) with the hot lists of this JSON (default zone_hot.json)')
     a = ap.parse_args()
+    import zones as ZN
     run(a.prefix, a.dry, a.map, a.enemy_before, near=a.near, only=tuple(a.only) if a.only else None,
-        loaders=loaders_from_map(a.loaders) if a.loaders else None)
+        loaders=loaders_from_map(a.loaders) if a.loaders else None, zones=ZN.load_hot(a.zones or None) if a.zones is not None else None)
 
 
 if __name__ == '__main__':

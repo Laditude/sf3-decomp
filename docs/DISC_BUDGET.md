@@ -47,6 +47,13 @@ rounded up to whole 2048-byte sectors.
 - Not yet: the S2 ending (its X1ENDING is not ported; EDCPK.DAT has no caller) and the PD's and
   S1/S2's openings (no caller: S3's X002 plays only F33OP).
 
+## Zones' copies (30 Nov 2026)
+
+The all-in-one's S1 and S2 zones (docs/SCENARIO_BANKS.md 16.8) hold copies of the base's small files each scenario reads, so a scene change
+stays inside the zone (DECISIONS round 58 LD1: load time over disc space). Cost: about 1,400 sectors for S1 and 1,200 for S2 (2.7 and 2.4 MiB, 2,600
+sectors in all) on top of the Track 1 length the space passes leave; the limit is 333,000 sectors on a 74-minute CD. Each build prints the sectors
+per zone in the space step's log ("zone S1: n files copied, m sectors").
+
 ## Structural duplication
 
 Each battle's sprite sheet (`XBTLnnn.CHR`) contains the field sprites of every unit in that battle,

@@ -130,6 +130,10 @@ ORDER_ONE = ['pre', 'tail', 'core', 'scenes', 'core2', 'S3', 'rest']
 # victory -> field change seeked to S1's modules (FAD 227k, beside S1's data) four times from the base's 77k. Measured on the
 # read logs with the p13d simulator (docs/SCENARIO_BANKS.md 16.8).
 ORDER_ALL = ['rest', 'pre', 'basem', 'S1:F', 'S2:FKMSTC', 'S1:KMSTC']
+# 30 Nov 2026 (zones, DECISIONS round 58 LD1): each scenario is a zone: its modules, then (tools/disc/zones.py, in the space step) its
+# directory and the copies of the base's small files it reads, then its scene data in one run; the banks stay in the base's module run.
+# The first token 'basemb' is 'basem' with the banks only (the scenarios' own modules go to their zones).
+ORDER_ALL_ZONES = ['rest', 'pre', 'basemb', 'pcore:S1', 'S1:FKMSTC', 'pcore:S2', 'S2:FKMSTC']
 ORDER_ALL_P13D = ['rest', 'pre', 'base', 'pcore:S2', 'pcore:banks', 'S1:F', 'S2:FKMSTC', 'pcore:S1', 'S1:KMSTC']
 DEFAULT_ORDER = ORDER_ONE
 TYPE_RE = re.compile(r'^_(?:S|2)([A-Z])[0-9A-F]{4}\.')
@@ -175,6 +179,7 @@ def plan(entries, scenarios, order=None):
         elif tok == 'combat': out += srt(by['core2']) + srt(by['tail'])
         elif tok == 'base': out += srt(by['core'] + by['core2'] + by['S3'] + by['tail'])
         elif tok == 'basem': out += _after_modules(srt(by['core'] + by['core2'] + by['S3'] + by['tail']), srt(by['pcore']))
+        elif tok == 'basemb': out += _after_modules(srt(by['core'] + by['core2'] + by['S3'] + by['tail']), srt([e for e in by['pcore'] if pcore_group(e) == 'banks']))
         elif tok == 'bnt': out += _after_modules(srt(by['core'] + by['core2'] + by['S3']), srt(by['pcore']))
         elif tok.startswith('pcore:'): out += srt([e for e in by['pcore'] if pcore_group(e) == tok[6:]])
         elif ':' in tok:
