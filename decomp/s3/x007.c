@@ -7,6 +7,7 @@
  * Exports return what the original leaves in r0 where a caller could read it (battle scenes call them; see X002's
  * note). */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway (X039's code) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
@@ -2845,7 +2846,7 @@ ORIG(0x0605B2AC) s32 x007_item_info(s32 unit, s32 kind)
         x003_export8(*w, 0, 0, 0x82, 89);
     if (unit <= 59 && !r[0x97]) side = 0;
     if (!side) {
-        x003_text_at(r[0x78] + 0x19F, *w, 2, -4);
+        x003_text_at(CLS_REC(r) + 0x19F, *w, 2, -4);
         x003_export28(8);
         x003_string(0x0605B2A8, *w, 86, -4);
         x003_number(x002_record_stub(unit)[19], 2, *w, 90, -4);
@@ -2887,12 +2888,12 @@ ORIG(0x0605B2AC) s32 x007_item_info(s32 unit, s32 kind)
             x003_text_at(0x95D, *w, 10, 44);
         } else
             x003_text_at(0x95E, *w, 10, 44);
-    } else if (r[0x78] > 31)
+    } else if (CLS_GT31(CLS_REC(r)))
         x003_text_at(0x967, *w, 10, 44);
     else {
-        r[0x78] += 32;
+        CLS_TRY(r);
         e = x002_can_equip(unit, kind);
-        r[0x78] -= 32;
+        CLS_UNDO(r);
         x003_text_at(e ? 0x967 : 0x96F, *w, 10, 44);
     }
     x003_style_reset();
@@ -3720,7 +3721,7 @@ turn:
         goto restart;
     }
     if (k == 0) {
-        if (unit <= 59 && r[0x78] != 6 && r[0x78] != 38 && !*(s16 *)(r + 44)) {
+        if (unit <= 59 && CLS_REC(r) != 6 && CLS_REC(r) != 38 && !*(s16 *)(r + 44)) {
             x003_say(0x955, 0xA0, 120, 1);
             goto turn;
         }
