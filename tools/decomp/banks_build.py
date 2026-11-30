@@ -3151,7 +3151,8 @@ def image_all(a):
     # in front of their scene data (tools/disc/zones.py; layout.ORDER_ALL_ZONES); --no-zones / BANKS_ZONES=0: the 29 Nov order
     import layout as LY
     zones_on = os.environ.get('BANKS_ZONES', '1') != '0'
-    build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True, layout=LY.ORDER_ALL_ZONES if zones_on else True)
+    build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True, layout=LY.ORDER_ALL_ZONES if zones_on else True,
+                     hold=True)
     rep.append(f'base: {base_cue(a.base)}; {len(replace)} S3 files replaced, {len(disc)} files added (every directory\'s), '
                f'identical files kept once (--dedupe)')
     recs = build_disc.built_records(tmp)
@@ -3172,13 +3173,16 @@ def image_all(a):
     # kept once through the tables that read them (tools/disc/space_share.py; SCENARIO_BANKS.md 16.6;
     # it proves every table entry and every other file reads the same bytes, or stops)
     import space_share
-    before = os.path.getsize(tmp + ' (Track 1).bin') // 2352
+    before = len(build_disc.held(tmp + ' (Track 1).bin') or b'') // 2352 or os.path.getsize(tmp + ' (Track 1).bin') // 2352
     # (space-2) plus S1's voice file trimmed to its nine clips and S1/S2's own sprite sets nothing can read cut to their first
     # sector: each proved by its census inside the step (the loader addresses are this layer's banks_map.h)
     import zones as ZN
-    space_share.run(tmp, log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None),
-                    loaders=space_share.loaders_from_map(os.path.join(LAYER, 'banks_map.h')),
-                    zones=ZN.load_hot() if zones_on else None)
+    try:
+        space_share.run(tmp, log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None),
+                        loaders=space_share.loaders_from_map(os.path.join(LAYER, 'banks_map.h')),
+                        zones=ZN.load_hot() if zones_on else None)
+    finally:
+        build_disc.flush(tmp + ' (Track 1).bin')                 # (Track 1 was held in memory since build(): written once, here or by the passes)
     after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
     place = {k: (l, (n + 2047) // 2048) for k, (l, n) in space_share.Image(tmp).dir_at.items()}
     rep.append(f'space passes: Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')

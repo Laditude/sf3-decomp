@@ -17,7 +17,7 @@ FILM_END_S3: S3's ending plays F33ED.CPK); in the Synchronology only S3's ending
 
     python -I tools/disc/films.py list [--disc TAG]...   the films each disc has (name, file id, bytes)
 """
-import os, sys
+import os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -190,22 +190,49 @@ def clip_offsets(raw):
     return out
 
 
+CACHE_ROOT = None     # a folder for the compact copies kept between builds (the builder sets it: recipes.films_mod); else SF3_BUILD_CACHE
+
+
+def compact_cache(out_dir):
+    """where the compact copies are kept: <the build cache folder>/films_compact (30 Nov 2026: shared by every build; before,
+    <the build's own banks folder>/films_compact, which each build deleted with its work folder and so compacted again, 4-5
+    minutes of CPU and the disc's 163 MiB written twice), else beside OUT_DIR's parent when there is no cache (off, or a
+    timing run: SF3_BUILD_FRESH=1)"""
+    v = (CACHE_ROOT or os.environ.get('SF3_BUILD_CACHE', '')).strip()
+    if os.environ.get('SF3_BUILD_FRESH') == '1' or v.lower() in ('off', '0', 'no', 'none'): v = ''
+    return os.path.join(v, 'films_compact') if v else os.path.join(os.path.dirname(os.path.abspath(out_dir)), 'films_compact')
+
+
 def compact_file(tag, name, out_dir, as_name=None, discs=None, log=print):
-    """the compact copy of NAME from disc TAG written to OUT_DIR/compact/ (reused while the source and the encoder are the
-    same); returns the path. Runs tools/video/cinepak.py in its own Python (numpy is a user-site package: not under -I)"""
-    import subprocess
-    d = os.path.join(os.path.dirname(os.path.abspath(out_dir)), 'films_compact'); os.makedirs(d, exist_ok=True)   # one cache for every build
-    src = write(tag, name, d, f'{tag}_{name}.src', discs)
-    dst = os.path.join(d, as_name or f'{tag}_{name}')
-    if as_name and as_name == name: dst = os.path.join(d, f'{tag}_{name}')
-    stamp = f'{os.path.getsize(src)} {tools_stamp()}'
-    if os.path.isfile(dst) and os.path.isfile(dst + '.stamp') and open(dst + '.stamp').read() == stamp: return dst
-    log(f'films: compacting {tag} {name} ({os.path.getsize(src) / 2**20:,.1f} MiB; tools/video/cinepak.py)')
-    r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'video', 'cinepak.py'), 'compact', src, dst + '.part',
-                        '--lam', str(LAM), '--key', str(KEY), '--workers', str(min(4, os.cpu_count() or 1))],
-                       capture_output=True, text=True)
-    if r.returncode: raise SystemExit(f'compact films: the encoder failed on {name} (needs numpy: pip install numpy): {r.stderr[-400:]}')
-    os.replace(dst + '.part', dst); open(dst + '.stamp', 'w').write(stamp)
+    """the compact copy of NAME from disc TAG, kept in compact_cache(OUT_DIR) under a name made of the source file's SHA-1
+    and the encoder's stamp (so it is reused while the source and the encoder are the same, whatever build asks); returns the
+    path. Runs tools/video/cinepak.py in its own Python (numpy is a user-site package: not under -I). The source is read
+    once and written out only when the copy has to be made (it was written beside the copy every time)"""
+    import subprocess, hashlib
+    d = compact_cache(out_dir); os.makedirs(d, exist_ok=True)
+    data = disc_file(tag, name, discs)
+    key = hashlib.sha1(data).hexdigest()[:16] + '-' + tools_stamp()
+    dst = os.path.join(d, f'{tag}_{name}.{key}')
+    if os.path.isfile(dst) and os.path.getsize(dst) > 0:
+        os.utime(dst); return dst
+    log(f'films: compacting {tag} {name} ({len(data) / 2**20:,.1f} MiB; tools/video/cinepak.py)')
+    tmp = f'{dst}.{os.getpid()}'
+    with open(tmp + '.src', 'wb') as f: f.write(data)
+    del data
+    try:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'video', 'cinepak.py'), 'compact', tmp + '.src', tmp + '.part',
+                            '--lam', str(LAM), '--key', str(KEY), '--workers', str(min(4, os.cpu_count() or 1))],
+                           capture_output=True, text=True)
+        if r.returncode: raise SystemExit(f'compact films: the encoder failed on {name} (needs numpy: pip install numpy): {r.stderr[-400:]}')
+        os.replace(tmp + '.part', dst)
+    finally:
+        for x in (tmp + '.src', tmp + '.part'):
+            if os.path.exists(x): os.remove(x)
+    for x in os.listdir(d):                         # an older copy of the same file (another source or encoder) goes, unless a
+        q = os.path.join(d, x)                      # build running now may still use it (touched in the last day)
+        if x.startswith(f'{tag}_{name}.') and q != dst and x.count('.') == 2 and time.time() - os.path.getmtime(q) > 86400:
+            try: os.remove(q)
+            except OSError: pass
     return dst
 
 

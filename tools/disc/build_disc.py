@@ -60,6 +60,24 @@ def parse_cue(path):
     return tracks
 
 
+# (30 Nov 2026) Track 1 images kept in memory between the steps of one build instead of written and read back at each:
+# build(hold=True) does not write Track 1, write_dirs and space_share.Image take it from here, space_share's write puts the
+# final file down (flush() when nothing else did). Only the all-in-one image uses it; the file is the same bytes.
+HELD = {}
+
+
+def held(path):
+    """the bytes of Track 1 PATH when a step holds them (not yet written), else None"""
+    return HELD.get(path)
+
+
+def flush(path):
+    """writes Track 1 PATH when a step still holds it"""
+    raw = HELD.pop(path, None)
+    if raw is not None:
+        with open(path, 'wb') as f: f.write(raw)
+
+
 class Track1:
     def __init__(self, path, length):
         f = open(path, 'rb'); self.raw = bytearray(f.read(length)); f.close()
@@ -263,7 +281,7 @@ def added_ids(base_cue, names):
     return out
 
 
-def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False, layout=None):
+def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False, layout=None, hold=False):
     tracks = parse_cue(base_cue)
     t1i, t2i = tracks[0], tracks[1] if len(tracks) > 1 else None
     if t2i and t2i['file'] == t1i['file']:
@@ -375,7 +393,10 @@ def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False, l
 
     # write Track 1, Track 2 (with its pregap), cue
     out1, out2 = f'{out_prefix} (Track 1).bin', f'{out_prefix} (Track 2).bin'
-    open(out1, 'wb').write(t1.raw)
+    if hold: HELD[out1] = t1.raw
+    else:
+        HELD.pop(out1, None)
+        open(out1, 'wb').write(t1.raw)
     if t2i: open(out2, 'wb').write(audio)
     b1, b2 = os.path.basename(out1), os.path.basename(out2)
     cue = f'FILE "{b1}" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n'
@@ -404,6 +425,12 @@ def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False, l
 def built_records(prefix):
     """{name (no ';1'): record} of a built image's root directory (build()'s output: every file of the image)"""
     t1 = Track1.__new__(Track1)
+    raw = held(f'{prefix} (Track 1).bin')
+    if raw is not None:
+        pvd = bytes(raw[16 * SECTOR + 16:16 * SECTOR + 16 + DATA]); root = pvd[156:190]
+        lba, size = rec_extent(root), rec_size(root)
+        t1.raw = bytearray(lba * SECTOR) + bytearray(raw[lba * SECTOR:lba * SECTOR + ((size + DATA - 1) // DATA) * SECTOR])
+        return {rec_name(r).split(b';')[0].decode('latin1'): r for r in records(t1, lba, size)[2:]}
     with open(f'{prefix} (Track 1).bin', 'rb') as f:
         head = f.read(17 * SECTOR)
         t1.raw = bytearray(head)
@@ -430,7 +457,8 @@ def write_dirs(prefix, root, subdirs):
     root and each subdirectory) written. -> {name or None: (lba, sectors)}"""
     out1 = f'{prefix} (Track 1).bin'
     t1 = Track1.__new__(Track1)
-    t1.raw = bytearray(open(out1, 'rb').read())
+    was_held = held(out1) is not None
+    t1.raw = HELD.pop(out1) if was_held else bytearray(open(out1, 'rb').read())
     t1.dirty = set()
     pvd = bytearray(t1.user(16)); assert pvd[1:6] == b'CD001'
     rootrec = pvd[156:190]
@@ -487,7 +515,8 @@ def write_dirs(prefix, root, subdirs):
         lba = struct.unpack('<I' if off < 148 else '>I', pvd[off:off + 4])[0]
         if lba: t1.write(lba, tab)
     t1.write(16, bytes(pvd))
-    open(out1, 'wb').write(t1.raw)
+    if was_held: HELD[out1] = t1.raw
+    else: open(out1, 'wb').write(t1.raw)
     return place
 
 

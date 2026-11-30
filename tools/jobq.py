@@ -7,14 +7,20 @@ tools it ran (and how far main is ahead).
 
     python -I tools/jobq.py add NAME [--slots N] [--weight CORES] [--after NAME[,NAME]] [--after-pid PID[,PID]] [--if-ok]
             [--idle-timeout MIN] [--max-time MIN] [--tools DIR] [--boot-check IMAGE.cue [--boot-frames N] [--boot-args "..."]]
-            [--priority N] -- COMMAND ARG...
-    python -I tools/jobq.py run [--budget 13] [--target 80] [--min-free-gb 6]     until nothing is queued or running
+            [--priority N] [--io heavy|light] -- COMMAND ARG...
+    python -I tools/jobq.py run [--budget 13] [--target 80] [--min-free-gb 6] [--io-max 2]     until nothing is queued or running
     python -I tools/jobq.py status
     python -I tools/jobq.py prio N NAME...                      set queued jobs' priority
 
 --priority N (default 0; 27 Nov 2026): of the jobs that are ready, higher priorities are tried first (in the order queued
 within a priority), so merge gates and proofs (0) start before a regression run's jobs (nightly.py queues them at -1); the
 slots and the load target are as before, and a job already running is never stopped for a higher one.
+
+--io heavy|light (30 Nov 2026): the disk, not the CPU, is the bottleneck (P: is one HDD: image builds and fitchecks read and write
+gigabytes). At most --io-max jobs (default 2) that are disk-heavy run at once; CPU-only jobs fill the rest. A job is heavy when
+--io says so, else when its command is an image build (build.py with a definitive recipe, not --check; banks_build.py image;
+alltest_build.py) or a fitcheck (build.py fitcheck, fitcheck.py, a fit*.sh wrapper), so jobs queued before this are covered too;
+--io light turns that off for one job.
 
 --after: start only once those jobs have ended (with --if-ok: ended with exit status 0, else the job is dropped, with the
 reason in its note; a dropped job drops its own --if-ok dependants in turn).
@@ -368,6 +374,7 @@ def _entry(a, name, cmd, slots, after, if_ok, weight=None):
     if a.max_time is not None: j['max_time'] = a.max_time
     if a.tools: j['tools'] = os.path.abspath(a.tools)
     if getattr(a, 'priority', 0): j['priority'] = a.priority
+    if getattr(a, 'io', None): j['io'] = a.io
     return j
 
 
@@ -389,6 +396,23 @@ def _add(jobs, a, cmd):
         ok = a.if_ok
     jobs.append(_entry(a, a.name, cmd, a.slots, after, ok))
     print(f'queued {a.name} ({a.slots} slots)' + (f' after {",".join(after)}' if after else ''))
+
+
+# ---------------------------------------------------------------- disk-heavy jobs
+
+import re
+HEAVY_CMD = re.compile(r'''fitcheck|build\.py['" ]+definitive|banks_build\.py['" ]+image|alltest_build\.py|fit\w*\.sh|run_build\.py''',
+                       re.I)
+HEAVY_NAME = re.compile(r'(?:^|[_-])(?:fit\w*|img\w*|aio\w*)$', re.I)       # (a wrapper script the command doesn't show: sync5_fit, rs_aio)
+
+
+def is_heavy(j):
+    """a disk-heavy job (image build, fitcheck): its --io, else by its command (and, for a wrapper script, its name)"""
+    if j.get('io'): return j['io'] == 'heavy'
+    s = ' '.join(str(x) for x in j.get('cmd', []))
+    if re.search(r'''build\.py['" ]+(?:definitive\S*)[^|;&]*--check''', s): return False
+    if HEAVY_CMD.search(s): return True
+    return bool(HEAVY_NAME.search(j.get('name', ''))) and any(x in s for x in ('.sh', 'bash', 'build.py', 'fit'))
 
 
 # ---------------------------------------------------------------- run
@@ -540,6 +564,8 @@ def run(a):
                      and not any(alive(pid) for pid in j.get('after_pid', []))]
             ready.sort(key=lambda j: -j.get('priority', 0))     # stable: the order queued within a priority
             reserve = 0
+            heavy_run = sum(1 for j in running if is_heavy(j))      # (the disk: --io-max of them at a time)
+            io_said = set()
             pending_mem = 0.0                          # GB of the jobs started in this pass (not yet allocated)
             for j in ready:
                 # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
@@ -556,6 +582,8 @@ def run(a):
                                 reserved_said.add(j['name']); say(f'{j["name"]} has waited {int((now - t) / 60)} min: its {j["slots"]} slots are kept for it')
                     continue
                 blocked.pop(j['name'], None)
+                if is_heavy(j) and heavy_run >= a.io_max:      # a CPU-only job behind it may still start
+                    continue
                 # the load target: the job's own expected share (its weight in cores of this machine's), not a share
                 # derived from the running slots (24 Nov 2026, O71: three 1-core emulators at 57% made a 6-core build
                 # look like 7 x 19%)
@@ -611,6 +639,7 @@ def run(a):
                 j['tool_commit'], j['main_commit'], j['tool_behind'] = commit, main, behind
                 j.pop('note', None); j.pop('ended', None); j.pop('rc', None)
                 running.append(j); used += j['slots']; cpu += est
+                if is_heavy(j): heavy_run += 1
                 say(f'start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%, tools {commit}'
                     + (f', {behind} behind main' if behind else '') + ')')
         time.sleep(10)
@@ -621,7 +650,7 @@ def status():
         print(f'{j["state"]:8s} {j["name"]:24s} {j["slots"]} slots  after {",".join(j["after"]) or "-":20s} '
               f'{j.get("started", "")} {j.get("ended", "")}' + (f'  [{j["note"]}]' if j.get('note') else '')
               + (f'  tools {j["tool_commit"]}' + (f' (-{j["tool_behind"]})' if j.get('tool_behind') else '') if j.get('tool_commit') else '')
-              + (f'  prio {j["priority"]}' if j.get('priority') else ''))
+              + (f'  prio {j["priority"]}' if j.get('priority') else '') + ('  io heavy' if is_heavy(j) else ''))
 
 
 def prio(a):
@@ -675,10 +704,12 @@ def main():
     p.add_argument('--boot-check', metavar='IMAGE.cue', help='queue a boot check of the image first; run only if it passes')
     p.add_argument('--boot-frames', type=int, default=BOOT_FRAMES)
     p.add_argument('--boot-args', help='more boot_check.py options, e.g. "--cart none --scene 2"')
+    p.add_argument('--io', choices=('heavy', 'light'), help='disk use: heavy jobs run at most --io-max at a time (default: by the command: image builds, fitchecks)')
     p.add_argument('--priority', type=int, default=0, help='higher starts first among ready jobs (default 0; the nightly run -1)')
     p = sub.add_parser('prio'); p.add_argument('n', type=int); p.add_argument('names', nargs='+')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
     p.add_argument('--min-free-gb', type=float, default=6.0, help='physical memory and commit kept free (GB)')
+    p.add_argument('--io-max', type=int, default=2, help='most disk-heavy jobs (image builds, fitchecks) running at once; others are not held back')
     sub.add_parser('status')
     p = sub.add_parser('wait', help='block until the named jobs end (done/failed/dropped), at most --max seconds; for agents: '
                        'call it in the foreground (repeat while it says "still waiting") instead of ending the turn, so no '

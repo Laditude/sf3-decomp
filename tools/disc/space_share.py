@@ -94,7 +94,8 @@ class Image:
     def __init__(self, prefix):
         self.prefix = prefix
         self.path = f'{prefix} (Track 1).bin'
-        self.raw = bytearray(open(self.path, 'rb').read())
+        self.raw = bd.held(self.path)                       # (30 Nov 2026: a track a step still holds is not read from the disk)
+        if self.raw is None: self.raw = bytearray(open(self.path, 'rb').read())
         self.n = len(self.raw) // SECTOR
         self.pvd = bytearray(self.user(16)); assert self.pvd[1:6] == b'CD001'
         root = self.pvd[156:190]
@@ -799,6 +800,7 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
             new.dirs[k] = bd.records(new, bd.rec_extent(r), bd.rec_size(r)); new.dir_at[k] = (bd.rec_extent(r), bd.rec_size(r))
     prove(img, new, bks, changed, {new_at[m] for m in mods} | {new_at[ZN.copy_key(k, e)] for k, e in zat if e in mods}, log)
     os.replace(tmp, img.path)
+    bd.HELD.pop(img.path, None)                          # (the file is the track now)
     return rel
 
 
