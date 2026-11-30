@@ -829,8 +829,13 @@ ORIG(0x0601001C) void sgl_screen_init(u32 mode, u32 listp)
     MEM16(0x25D00008) = 0;
     MEM16(0x25D0000A) = 0x58FF;
     SGL_G32(36) = *(volatile u32 *)0x06021494;
+#ifdef PLATFORM_PC
+    r1 = sgl_cap_points;   /* PLATFORM_PC: the caps are the platform's variables (sgl_cmd_queue_obj and SGL_RESERVE read GBR+136's copy) */
+    r3 = sgl_cap_polys;
+#else
     r1 = (u32)(s32)*(volatile s16 *)0x06010150;
     r3 = (u32)(s32)*(volatile s16 *)0x06010152;
+#endif
     SGL_G32(136) = (r3 << 16) | (r1 & 0xFFFF);
     SGL_G16(112) = 0x3FFF;
     SGL_G8(168) = 0;
