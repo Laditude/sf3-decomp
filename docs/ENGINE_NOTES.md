@@ -4878,6 +4878,14 @@ as it is.
     next record), and the slot's sector count is not touched. A first read keeps its file: when a read that GFS served finishes, before its callback, its bytes are
     copied to the cartridge (synchronously, in the job). A read that continues a read-ahead (slot with sectors left: the map's prefetch at a combat's exit followed by
     `x002_scene_files(2)`) is kept only when the prefetch's own key (per slot, 12 bytes at 0x22440060 + the slot's offset) is the same.
+  - *Combat entry (virtual read-aheads, 1 Dec 2026)*: the entry's stage files (`x014_stage_load`: `s1st_queue_load(file, 0)`, whole file) and model packs (`x014_preload`: `s1st_load_part(file, 0, entry * size, size)`)
+    are read-aheads (no address): the file system is seeked and told how many sectors to read, and the reads that follow (`x014_stage_step`: 0x800 directory, then its parts; `x014_model_load`: 0x800
+    header, then four parts) take the stream **in order, their offsets ignored** while the slot has sectors left (`s1st_load_cb` seeks only when `!rec+4 || !slot+4`). Keying them by the offset
+    given fails (a pack entry's reads give offsets inside the model, entries differ by the read-ahead's offset). So a slot's read-ahead has a stream position (3rd word at 0x22440060 + the slot's
+    offset: the read-ahead's offset, plus the sectors each read took; unknown after a read whose length is not a whole sector) and each read is kept under file + position (rec +8 set to it).
+    A later read-ahead whose first part is in the cache gets no file system call (no seek, no read, the slot's sectors zeroed): it leaves a **virtual read-ahead** (16 at 0x22441200: id + 1, position,
+    sectors left or -1 to the end, the file's disc address) and each read after it is served at the position (the position and sectors move by the entry's sectors; done when none left). A read that
+    is not in the cache starts the real read-ahead at that position for the sectors left (`gfs_19E84` for -1), and goes on as the stream's read; `s1st_load_flush` / `s1st_load_drop` clear them.
   - *Budget and eviction*: 0x22440000-0x227EFFFF (the cartridge's first 256 KB stay with `BANK_DIR_CART` and the Extended specials' cartridge steps): header 0x22440000
     (magic 'RCC1', write point, entry ring position, the copy under way, counters: hits +32, fills +36, bytes served +40 and filled +44), 128 entries of 32 bytes at
     +0x100, data at 0x22442000 (3.5 MB) written round a ring (first in, first out); a file goes at the write point (to the start when it does not fit), the entries
