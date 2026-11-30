@@ -167,7 +167,7 @@ def check_entries(p, case, asks):
     C.check(pu == [[0], [0x14], [7]], f'{case}: the three prompts {[hex(a) for a in asks]} name units {pu} (want [0], [0x14], [7]; 0x1F is Gracia)')
     seq = [u for _, u in p.entries]
     C.say(f'{case}: units that reached the name entry, in order: {[hex(u) for u in seq]} (frames {[f for f, _ in p.entries]})')
-    C.check(set(seq) <= NAMED, f'{case}: only units 0, 0x14 and 7 reach the name entry: {[hex(u) for u in seq]}')
+    C.check(seq == [0, 0x14, 7], f'{case}: units 0, 0x14 and 7 (and only they) reach the name entry, in order: {[hex(u) for u in seq]}')
 
 
 def finish(a, ok):
@@ -250,7 +250,10 @@ def run_campaign(a, case, quest=0):
             started_names = True
         b = ()
         if t % 40 in range(20, 24): b = ('B',)
-        if m in asks and len(p.entries) <= asks.index(m) and t % 40 in range(10, 14): b = ('DOWN',)   # No: the name entry opens
+        # 'is this name okay?' is X011's question too (right = no, its label 0x77 / 0x78 is the last id while it is up): key on the
+        # last line id shown (labels are below 0x100); No opens X032's name entry
+        lastq = next((m_ for _, m_ in reversed(p.seq) if m_ >= 0x100), None)
+        if lastq in asks and len(p.entries) <= asks.index(lastq) and t % 40 in range(10, 14): b = ('RIGHT',)
         # the yes / no after a line (0x96E) is a window of its own (0x06068090): the stream no longer shows the line's
         # place while it is up, so the answer keys on the last id shown
         last = p.seq[-1][1] if p.seq else None
