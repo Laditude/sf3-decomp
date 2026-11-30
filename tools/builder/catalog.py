@@ -1392,7 +1392,7 @@ def plan(cat, sel, env):
         for c in m['conflicts']:
             if c in onset and (c > i or i not in cat.items[c]['conflicts']):
                 off = i if i not in locked else c if c not in locked else None      # the side the player can turn off
-                issues.append({'level': 'bad', 'text': wording.t('msg.plan.name_can_t_be_used_with', name=m["name"], other_name=cat.items[c]["name"]),
+                issues.append({'level': 'bad', 'text': wording.t('msg.plan.name_can_t_be_used_with', name=m["name"], other_name=cat.items[c]["name"]) + (' ' + m['notes'] if m['notes'] else ''),
                                'fix': {'disable': off} if off else None, 'item': i, 'other': c,
                                'tech': f'conflicts: {i} <-> {c} (both on)'})
         if m['target_notes'].get(target):
