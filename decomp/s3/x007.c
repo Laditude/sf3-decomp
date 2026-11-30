@@ -8,6 +8,7 @@
  * note). */
 #include "sf3.h"
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
+#include "wide_spells.h"    /* OPT_WIDE_SPELLS: SPELL_UGET(I), SPELL_ITEM (the PC's 16-bit spell ids) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway (X039's code) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
@@ -1979,11 +1980,11 @@ ORIG(0x060570E4) void x007_entry_reach(s32 k)
     slot = k & 3;
     if (MENU_KIND == 1) {
         if (!lvl) lvl = r[0x25 + slot * 2];
-        x012_spell_range((s16)MENU_UNIT, r[0x24 + slot * 2], (s16)lvl, 0, 0x060B9000, 0x060B6000);
+        x012_spell_range((s16)MENU_UNIT, SPELL_UGETI(r, 0x24 + slot * 2), (s16)lvl, 0, 0x060B9000, 0x060B6000);
         shown = 1;
     } else if (MENU_KIND == 2) {
         it = *(s16 *)(r + 48 + slot * 2);
-        if (x002_item_row_stub(it)[22]
+        if (SPELL_ITEM(x002_item_row_stub(it), it)
                 && !(x002_can_equip(MENU_UNIT, it) && x002_item_row_stub(it)[2] > 9) && !(it & 0x4000)) {
             x012_item_range((s16)MENU_UNIT, (s16)it, 0, 0x060B9000, 0x060B6000);
             shown = 1;
@@ -3152,11 +3153,11 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
         size = sp[((act[2] - 1) & 3) * 4 + 5];
     } else if (k == 2) {
         row = x002_item_row_stub(act[2]);
-        sp = x002_spell_row_stub(row[22]);
+        sp = x002_spell_row_stub(SPELL_ITEM(row, act[2]));
         size = sp[((row[23] - 1) & 3) * 4 + 5];
     } else if (k == 3) {
         row = x002_item_row_stub(*(s16 *)(x002_record_stub(unit) + 44 + act[1] * 2));
-        sp = x002_spell_row_stub(row[22]);
+        sp = x002_spell_row_stub(SPELL_ITEM(row, *(s16 *)(x002_record_stub(unit) + 44 + act[1] * 2)));
         size = sp[((row[23] - 1) & 3) * 4 + 5];
     }
     if (size > 4) size = 1;
@@ -3730,7 +3731,7 @@ turn:
     }
     if (k == 1) {
         for (n = 0, i = 0; i <= 3; i++)
-            if (r[0x24 + i * 2]) n++;
+            if (SPELL_UGETI(r, 0x24 + i * 2)) n++;
         if (!n) {
             x003_say(0x951, 0xA0, 120, 1);
             goto turn;
@@ -3743,11 +3744,11 @@ turn:
             goto turn;
         }
         q = r + 0x24 + k * 2;
-        if (r[0x84] < x002_spell_row_stub(*q)[(lvl - 1) * 4 + 6]) {
+        if (r[0x84] < x002_spell_row_stub(SPELL_UGET(q))[(lvl - 1) * 4 + 6]) {
             x003_say(0x952, 0xA0, 120, 1);
             goto turn;
         }
-        act[1] = *q;
+        act[1] = SPELL_UGET(q);
         act[2] = lvl;
         goto chosen;
     }
@@ -3762,7 +3763,7 @@ items:
             sl = x011_item_pick(unit, 0x060570E4, 0);
             if (sl == -1) goto items;
             it = *(s16 *)(x002_record_stub(unit) + 48 + sl * 2);
-            if (!x002_item_row_stub(it)[22]) {
+            if (!SPELL_ITEM(x002_item_row_stub(it), it)) {
                 x003_say(0x956, 0xA0, 120, 1);
                 goto items;
             }
@@ -3835,7 +3836,7 @@ items:
                 x003_say(0x953, 0xA0, 120, 1);
                 goto items;
             }
-            if (!x002_item_row_stub(it)[22] || (x002_can_equip(unit, it) && x002_item_row_stub(it)[2] > 9)) {
+            if (!SPELL_ITEM(x002_item_row_stub(it), it) || (x002_can_equip(unit, it) && x002_item_row_stub(it)[2] > 9)) {
                 x003_say(0x956, 0xA0, 120, 1);
                 goto items;
             }
