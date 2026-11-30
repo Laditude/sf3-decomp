@@ -81,8 +81,11 @@
  * boot. A save carries 60 character records (units 0-59) through the scratch record (unit 127), so the planes' scratch element
  * is no place to restore them. X002's export 30 (x002_save) calls pc_save_out(buf) once the file's data is in buf; export 31
  * (x002_load, every load: Continue, the one room's Load, the Synchronology's) calls pc_save_in(buf) after the records are
- * unpacked. The platform keeps the unit planes' elements of units 0-59 in the save's container, keyed by the buffer it writes
- * from / reads into, and fills them back at pc_save_in; a Saturn save (no container) leaves them 0. */
+ * unpacked. The platform keeps the unit planes' elements of characters 0-59 in the save's container, keyed by the buffer it
+ * writes from / reads into, and fills them back at pc_save_in; a Saturn save (no container) leaves them 0. The planes are keyed
+ * by record address, (addr - 0x0602BAA0) / 0xB0: characters 0-59 (0x06033BE0 + 0xB0 c) are indices 188-247, monsters 0x80-0xBB
+ * indices 128-187; the scratch record (unit 127, 0x06030EF0) is off that grid, so the copies through it (x002_record_save /
+ * load) carry no hi bytes on the PC (SF3PC caught the index range, 30 Nov 2026). */
 void pc_save_out(const u8 *buf);
 void pc_save_in(const u8 *buf);
 
