@@ -523,7 +523,7 @@ ORIG(0x060707CC) void x022_sprites_free_all(void)
 {
     u8 *o = X005_POOL;
     s32 i;
-    for (i = 0; i <= 79; i++, o += 116)
+    for (i = 0; i <= X005_OBJ_LAST; i++, o += 116)
         if (MEM32(o) && (o[92] & 15) == 1)
             x005_obj_free(o);
 }
