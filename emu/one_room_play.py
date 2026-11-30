@@ -15,7 +15,7 @@ room, the three name entries, the farewell and the fade into that campaign.
                   list stays open and nothing is chosen during the lock; the button still held after it chooses
   q2 q3           S2 / S3 with no earlier save in the memory (30 Nov 2026, round 57 IN10): after the three names the yes / no prompt
                   0x96E, Yes, S3's questions (S2: the S1 part only, ids 0x96F-0x980 on an all-Yes path; S3 on to 0x990), S3's
-                  naming prompt 0x99E answered No, then the farewell
+                  no 'name everyone?' (0x99E, 0x9A0-0x9A3 never shown: dropped, round 61 RM1), then the farewell
   q3imp           S3 with the user's complete S1 save in the memory, Yes to the earlier-game prompt: no question is asked
   load2 load3     Load of the real Scenario 2 / Scenario 3 save from Work/saves (internal memory): S1's closing pair (0x9E2,
                   0x9E3, not S3's 0x9B3 / 0x9B4; since round 58 IN9 with the leader's name code {0010}, the leader of the save,
@@ -251,11 +251,9 @@ def run_campaign(a, case, quest=0):
         b = ()
         if t % 40 in range(20, 24): b = ('B',)
         if m in asks and len(p.entries) <= asks.index(m) and t % 40 in range(10, 14): b = ('DOWN',)   # No: the name entry opens
-        # the yes / no after a line (0x96E, S3's 0x99E) is a window of its own (0x06068090): the stream no longer shows the line's
-        # place while it is up, so the answer keys on the last id shown (30 Nov: keyed on the stream, B chose Yes and S3 named all
-        # 40 units, which is S3's own feature but not what these cases test)
+        # the yes / no after a line (0x96E) is a window of its own (0x06068090): the stream no longer shows the line's
+        # place while it is up, so the answer keys on the last id shown
         last = p.seq[-1][1] if p.seq else None
-        if quest == 3 and last == 0x99E and t % 40 in range(10, 14): b = ('DOWN',)   # S3's 'name everyone?' after the questions: No
         if not quest and case in ('s2', 's3') and last == 0x96E and t % 40 in range(10, 14): b = ('DOWN',)   # no questionnaire: No
         if started_names and t % 240 in range(160, 164): b = ('START',)
         p.step(b)
@@ -277,7 +275,7 @@ def run_campaign(a, case, quest=0):
     fw = [m for m in ok_seq if m in want[13:]]
     C.check(fw == want[13:], f'{case}: the farewell {[hex(m) for m in fw]} (want {[hex(m) for m in want[13:]]})')
     foreign = [m for m in got if (RL_S1 <= m < RL_S1 + 0x32 or 0x991 <= m <= 0x9B4) and m not in want and m not in WAKE
-               and not (quest == 3 and m == 0x99E)]
+               ]
     C.check(not foreign, f'{case}: no other campaign\'s lines: {[hex(m) for m in sorted(set(foreign))]}')
     check_entries(p, case, [want[8], want[10], want[12]])
     qs = sorted({m for m in got if 0x96E <= m <= 0x990})
@@ -290,8 +288,8 @@ def run_campaign(a, case, quest=0):
         last_n = max(f_ for f_, m_ in p.seq if m_ in want[7:13])
         far = next((f_ for f_, m_ in p.seq if m_ == want[13]), None)
         C.check(far is not None and last_n < first_q < far, f'{case}: order: the third name line at frame {last_n}, the prompt {first_q}, the farewell {far}')
-        if quest == 3: C.check(0x99E in got, f'{case}: S3\'s naming prompt 0x99E shown (answered No)')
-        else: C.check(0x99E not in got, f'{case}: S2 has no naming prompt')
+        C.check(not [m for m in got if m == 0x99E or 0x9A0 <= m <= 0x9A3], f'{case}: no name everyone (0x99E, 0x9A0-0x9A3 never shown)')
+        if quest == 3: C.check(0x9A8 in got and 0x9A9 in got, f'{case}: the S3 farewell 0x9A8, 0x9A9 shown')
         flags = p.h.read(0x06030FA0, 0x200)
         C.say(f'{case}: flag bytes after the questions (0x06030FA0): {flags[:0x120].hex()}')
     else:
@@ -438,7 +436,7 @@ def run_s2imp(a):
 
 def run_q3imp(a):
     """Scenario 3 chosen with the user's complete Scenario 1 record in the memory: the earlier-game prompt 0x96D, Yes, the record
-    picked: an imported game is the answer, so no question (0x96E-0x990, S3's naming prompt 0x99E) is asked and the lines
+    picked: an imported game is the answer, so no question (0x96E-0x990, S3's 0x99E) is asked and the lines
     of the import (0x9AA-0x9B2) follow"""
     raw = open(os.path.join(C.WORK, 'saves', 'mednafen_InternalBackupRAM - Sc1 COMPLETE.bkr'), 'rb').read()
     p = Play(a, 'q3imp', raw=raw)

@@ -1148,7 +1148,9 @@ named:                                          /* 0x0605F37C */
     DM_SAY();
     x002_flag_set(0x16f);
     DM_GS[0x102] = 3;
-    DM_E5D0();
+#if !OPT_CAMPAIGN_SELECT
+    DM_E5D0();                                  /* S3's 'name everyone?' (0x99E): not asked in the one room (round 61 RM1), as if No */
+#endif
   }
 #if OPT_CAMPAIGN_SELECT
 farewell:

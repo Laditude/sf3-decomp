@@ -7120,10 +7120,10 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
   under `OPT_CAMPAIGN_SELECT`. A complete earlier save imported leaves the room before `named:` (`started`), so the questions come
   only when none was: S3's earlier-game prompt answered No or no complete save in the memory. First the yes / no prompt (0x96E, "remind
   me": Yes = ask), `x033_earlier_force` having set the defaults before it (a No keeps them). S3 asks the whole list (S1's part under
-  `GS[0x102] = 1` and 2 for its two S2-hero lines, S2's part under 2, then flag 0x16F, `GS[0x102] = 3`, `f_0605E5D0`: the "name everyone?"
-  prompt 0x99E); S2 asks the S1 part only (ends after the 0x52D question; `GS[0x102]` put back as it was; no flag 0x16F, which
+  `GS[0x102] = 1` and 2 for its two S2-hero lines, S2's part under 2, then flag 0x16F, `GS[0x102] = 3`; S3's own next call, `f_0605E5D0`
+  ("name everyone?" 0x99E, names 0x9A0-0x9A3), is NOT made under `OPT_CAMPAIGN_SELECT`: round 61 RM1, no longer asked, as if No; the gold stays); S2 asks the S1 part only (ends after the 0x52D question; `GS[0x102]` put back as it was; no flag 0x16F, which
   `sc_dream_06060828` pays 200,000 gold for as both scenarios' marker, and no naming prompt). The Synchronology and S1 ask nothing
-  (the cut starts from nothing; the PD has no such room). `DM_E5D0` stays S3's. Measured (codespace's scene build, `-DOPT_CAMPAIGN_SELECT`
+  (the cut starts from nothing; the PD has no such room). `DM_E5D0` is called only without `OPT_CAMPAIGN_SELECT`. Measured (codespace's scene build, `-DOPT_CAMPAIGN_SELECT`
   `-DCAMPSEL_FILE=1190`): main 0x0605E714 7,272 bytes with the debug code kept, 7,252 with DEBUG_PAD1, 7,148 stripped, in its 7,360-byte slot
   (the questions are now in every build, so STRIP_DEBUG no longer drops their ~1,700 bytes).
 - **Differences from each own room, kept on purpose**: S1 and the Synchronology offer no earlier game; S2 offers the S1 import as

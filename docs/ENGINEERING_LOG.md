@@ -2060,6 +2060,8 @@ decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRI
 - IN10: `x1dream.c` `named:`: the questionnaire (S3's prompt 0x96E, then 0x96F-0x990) asked for S2 (S1's part, up to the 0x52D question) and
   S3 (both parts) when no complete earlier save was imported, the retail debug gate gone under `OPT_CAMPAIGN_SELECT`; the Synchronology
   and S1 ask nothing. `GS[0x102]` kept for S2; no flag 0x16F / naming prompt for S2 (ENGINE_NOTES "The one Gabriel's room").
+  Round 61 RM1: S3's "name everyone?" (0x99E, `f_0605E5D0`) is skipped in the one room (no call under `OPT_CAMPAIGN_SELECT`), S3's gold bonus kept;
+  `emu/one_room_play.py` expects 0x99E / 0x9A0-0x9A3 never shown and the S3 farewell 0x9A8, 0x9A9.
 - IN9: the Synchronology's farewell is S2's own line (Medion, `{0011}{0015}`; the `{0010}` copy 0x9FF is gone, 49 room lines); Load's
   closing pair (0x9E2 / 0x9E3) takes `{0010}` (the save's leader, `GS[0x100]`) in place of Synbios's `{0011}{0001}` (csv edits).
 - Size: main 0x0605E714 7,272 of 7,360 bytes (debug kept), 7,148 stripped. `emu/one_room_play.py`: cases q2, q3, q3imp, the lock and
