@@ -135,10 +135,10 @@ ORIG(0x060A0598) s32 x045_bank_key(s32 unit)
     v = x045_voice_id(unit, x014_model(unit));
     if (!BANK_BATTLE_S1S2 || !(unit & 0x80)) return v;
     m = MON_ID(x002_record(unit));
+    if (m == 0x70 || m == 0x9C) return -1;  /* BANK_VOICE_CHR is -1 for these two on both discs */
     if (m == 0x54) m = 0x80;                /* (23 Nov 2026) Spiriel's other S1 entry: as 0x80 (S2's: no voice) */
-    if (m != 0x70 && m != 0x80 && m != 0x9C && m != 0xA7) return v;
-    m = BANK_VOICE_CHR(m);
-    return m < 0 ? -1 : m == 0x35 ? 0x10035 : v;
+    if (BANK_BATTLE_S1) return m == 0x80 ? 0x10035 : m == 0xA7 ? -1 : v;
+    return m == 0x80 ? -1 : v;              /* S2: 0xA7 keeps its model's voice (character 0x32) */
 }
 #endif
 
