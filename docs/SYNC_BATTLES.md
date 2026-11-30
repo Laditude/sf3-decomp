@@ -287,7 +287,7 @@ the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_ph
   place's the exit that leaves or enters it (Medion leaves Saraband Docks: S2 47 -> 48). Every move is checked against the
   workbook (a scene change or exit of that scene to that target; the line's message in that scene's rows); one the
   workbook cannot show (S2 48 -> 49.16, a computed scene change) is marked. The resume points follow from the order.
-- **47 switches** since phase 2 (26 Nov 2026: the generals' conversation is three switches, "Phase 2" below; S1 20, S2
+- **55 switches** since 30 Nov 2026 (S1's battle B3 in two, below: two more); **47 switches** since phase 2 (26 Nov 2026: the generals' conversation is three switches, "Phase 2" below; S1 20, S2
   21, S3 6). Before it: **45 switches** (25 Nov 2026, with the opening replan below; 43 before): S1 19, S2 20, S3 6. The opening's 9 come from
   the replan's 11 hand-overs (three in the generals' conversation are one switch); the chrono's other 32 hand-overs give
   30 (the waterfall's three are one switch); the switching point adds four from the 22 Nov plan (S1 battle B7 won -> S2's
@@ -450,6 +450,9 @@ script into Medion's so that transition isn't necessary?", built below);
 | 8 | S1 8 -> 73.1, into S2 56.1 (set place) | battle B3 (Balsamo East Plains) won: X1BTL103's after-action hook (`f_0605F1D8`) drops every monster once the boss and unit 0x87 are both down; X007's turn loop then finds no counting monster (won), the battle's blackout, exit 1 to 73.1. S2 enters the HQ again: the conversation runs unseen to the blackout and plays from there: the ticking (0x279) and its 180 frames, the generals re-posed, Mageron's 0x907 (C 0x9A1) |
 | 9 | S2 56 -> 49.12, into S1 73.1 | Medion leaves the HQ after Fiderit's 0x93B (flag 0x801): phase 1's switch |
 
+**(30 Nov 2026) Between switches 7 and 8 the table now has two more** (battle B3 split at the first boss's fall, the second
+half shown up to Crewart's walk-off: "S1's battle B3 in two" below); the rows 8 and 9 here are switches 10 and 11 of the 55.
+
 The other 38 switches are the 25 Nov table's 8-45 unchanged (compared field by field). The ticking plays on S2's
 return, as the time that passed while Synbios fought; the user's row "before screen darkens and ticking sound effect
 plays" puts the cut at the darkening.
@@ -457,6 +460,56 @@ plays" puts the cut at the darkening.
 Real-play proof of the replay's final code (`5fd5db8b`, job s2p_run3, 200,000 frames): switches 1-11 of 47, every check ok;
 the other halves show after **246 unseen frames** (S1_MEETING as built then, resuming at 0x9DF; run2: 1,102; no unseen run since round 55) and **92** (S2_GENERALS,
 0x9A1; run2: 756). The bank switch's own load before each cut-in (about 430-500 frames black) is phase 1's.
+
+### S1's battle B3 in two (30 Nov 2026; the user's DECISIONS round 59; switches 8 and 9 of 55)
+
+The user: "the second half of the imperial camp scene (after Franz and Garzel have left and the screen has darkened) up
+until Crewart leaves the HQ after blushing, slotted in after Synbios's force defeats either 1 of the 2 bosses in S1B3, and
+then resuming at Fiderit saying "It must be hard for you, Prince Medion. But do not lose hope." once Synbios kills the 2nd
+boss to finish his fight". The camp scene is S2 scene 56, the Imperial HQ's generals' conversation (flag 0x801; the
+workbook's rows 4363-5508). The table has two more switches (**55 in all**, the retry's bit 55; every number after switch 7
+below is two higher than in the text above, which the earlier rounds wrote):
+
+| Part | Workbook (S2 56) | C counter (+0x9A) | Where |
+|---|---|---|---|
+| first half | 0x8CC Arrawnt ... 0x906 Arrawnt "Now that the Imperial force is on the move, victory awaits!"; Garzel and Franz leave, the screen darkens | up to 0x9A0 | switch 7 (S2 56 -> 49.12 into S1 8.1, `SYNC_CUT_S2_GENERALS`), as before |
+| the battle, to the first boss's fall | S1 battle B3 (row 8): the boss `x012_find_boss` names and unit 0x87 | | S1 `f_0605F1D8` (slot 8, after every action) |
+| second half, part 1 | 0x907 Mageron ... 0x92B Mageron; 0x92C Crewart "-blushes- Er...um. My ship is leaving!" and his walk off the HQ (actor 0x44 set off the map) | 0x9A1 - 0x9C6 | switch 8 (S1 8 -> 255 into S2 56.1, hold 8.1, `SYNC_CUT_S1_B3`), shown from the blackout; cut-out at Crewart's walk-off (before 0x92D, C 0x9C7) |
+| the battle again | B3 from its record, to the second boss's fall (the original's rule: both down, every monster to 0 HP, won) | | switch 9 (S2 56 -> 255 into S1 8.1, hold 56.1, `SYNC_CUT_S2_GENERALS2`) |
+| second half, part 2 | 0x933 Fiderit "It must be hard for you, Prince Medion, but don't lose hope." ... 0x93B "Please go now, Prince Medion", Medion leaves the HQ | 0x9CD - 0x9D5 and on | switch 10 (S1 8 -> 73.1 into S2 56.1, set place) enters it: unseen to 0x9CD, shown from there; switch 11 (S2 56 -> 49.12 into S1 73.1) as before |
+
+**What is in neither half**: Arrawnt's 0x92D "Medion, if you want to be useful, search for defeated Republican soldiers..." and
+Arrawnt's walk off, Mageron's 0x92E "Those two sure left in a hurry..." and his offer to Campbell, 0x92F-0x932 with Campbell's
+answer, and Mageron's walk off: the user's two cut points (Crewart leaving, Fiderit's line) leave them out and the code
+follows the words (the run to 0x9CD is unseen). Moving a cut point is one line each (`bank_cut_out(SYNC_CUT_S2_GENERALS2)` in
+`f_0605EAF0` after the `x022_actor_set_pos(0x44, ...)`, and the `0x9cd` in `f_0605EA00`).
+
+**The cut in S1** (`decomp/s1/scenes/x1btl103.c` `f_0605F1D8`, with BANK_SYNC): run after every action by X007's slot 8. When
+`bank_cut_next(SYNC_CUT_S1_B3)` (switch 6 fired, 7 not) and **exactly one** of the two bosses is down (HP +0x82 below 1: the
+record `x012_find_boss(side)` names, unit 0x87), a fade out, `split_arm()`, `bank_cut_move(255, 1)` (the move only names the
+switch, S1 comes back at 8.1: BANK_TR_HOLD) and a return of 61: X007 ends the battle (`done:`, result 61), `x039_split_cut`
+writes the continuation record (the home place: nothing else waits) with flag 0x10B (no healing), and S2 is entered. The dead
+boss's object is not warped out (the fade hides it and `x007_map_return` rebuilds the map's objects from the live records
+only, as after any combat scene). Either boss first: the test is the exclusive or of the two HP tests, so both orders cut; with
+both down at once (one action kills both) the original's rule below it runs and the battle ends (the fallback below). The
+battle comes back through the waterfall's machinery unchanged (`x039_split_begin` finds the record of battle 3: fresh set-up
+without the intro hooks, `x039_split_resume` lays the units, turn order, round, flags 0x200-0x2FF (the second group's trigger
+0x280 among them) and joining list over it).
+
+**The conversation in S2** (`decomp/s2/scenes/x1s2srm1.c`): `f_0605EA00` (slot 5) reads the campaign's cut mark: switch 7's
+mark (7) makes it run `f_0605EAF0` unseen to 0x9A1 (the blackout's end, as before), the mark of the new cut (9) unseen to
+0x9CD. In `f_0605EAF0` the blackout resets the skip only when it is 0x9A1 (a run to 0x9CD goes on unseen through the
+blackout: the ticking (0x279) is left out there); after Crewart's walk-off `bank_cut_out(SYNC_CUT_S2_GENERALS2)` (7 fired, 8
+not: a fade out, `bank_cut_move(255, 1)`, `goto cut`) leaves for S1 with the mark 9. The conversation's end (flags 0x801 /
+0x875) is made only when no mark is due (`bank_cut_pending()`, new in banks.h). The tables and the cut header come from
+`tools/sync/switch_table.py` (the two cuts `S1_B3`, `S2_GENERALS2` in `EXTRA['Garzel and Franz leave']`).
+
+**The fallback**: switch 10 ("both bosses are killed", S1 8 -> 73) is armed with switch 8's arming (`armed_with`): a battle
+that ends before the cut (both bosses down in one action, or a forced win) takes it, S2 enters at 56.1 with switch 7's mark
+due and plays the second half whole from the blackout to the end, as before this change (the Crewart cut needs switch 8 done).
+A battle B3 lost after it came back is not retried (the second half was seen: B3 is then fought whole from the start, the cut
+no longer armed, and its end enters S2 at Fiderit's line). Nothing of this is in a build without the Synchronology
+(`--off --ident`).
 
 ### The switching point's cuts (27 Nov 2026; switches 15 and 18 of 47)
 

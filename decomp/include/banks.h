@@ -363,6 +363,9 @@ s32 bank_force_list();
                              && (BANK_CUT_MARK = (k) + 1))
 #define bank_cut_due(k)     ((k) < BANK_TRANSITIONS && BANK_CUT_MARK == (k) + 1)
 #define bank_cut_in(k)      (bank_cut_due(k) && !(BANK_CUT_MARK = 0))
+/* (30 Nov 2026) any cut's other half due (the mark is not 0): a scene that ends only when none waits (S2's HQ: its
+ * conversation has two out halves, the generals' blackout and Crewart's walk-off) */
+#define bank_cut_pending()  (BANK_CUT_MARK)
 /* (27 Nov 2026) bank_cut_out without the mark: switch k next (k - 1 fired, k not), for a cut whose two halves need no
  * mark: one with no other half (S2's switching point: the scene's own end, then the other bank from its resume point)
  * or an other half that knows itself by the switches done (S2's post-battle scene after switch k - 1 brought it in) */
@@ -376,6 +379,7 @@ s32 bank_force_list();
 #define bank_cut_out(k)     0
 #define bank_cut_due(k)     0
 #define bank_cut_in(k)      0
+#define bank_cut_pending()  0
 #define bank_cut_next(k)    0
 #define bank_cut_armed(k, a) 0
 #define bank_sync_on()      0

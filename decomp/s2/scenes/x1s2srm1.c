@@ -45,9 +45,14 @@ ORIG(0x0605EA00) undefined4 f_0605EA00(void)
      * f_0605EAF0): the conversation runs unseen (X022's skip, its fade-in left out) to the blackout after Arrawnt's 0x906
      * (C message 0x9A0), then plays from there: the ticking, the generals re-posed, Mageron's 0x907 (C 0x9A1) */
     if (bank_cut_in(SYNC_CUT_S2_GENERALS)) BANK_SKIP_MSG = 0x9a1;
+    /* (BANK_SYNC, 30 Nov 2026: the user's round 59, S1's battle B3 split) back after the battle's end: the conversation runs
+     * unseen to Fiderit's 0x933 "It must be hard for you, Prince Medion, but don't lose hope." (C 0x9CD) and is shown
+     * from there; the second half to Crewart's walk-off was shown in between (the cut in f_0605EAF0) */
+    else if (bank_cut_in(SYNC_CUT_S2_GENERALS2)) BANK_SKIP_MSG = 0x9cd;
     f_0605EAF0();
-    /* (BANK_SYNC, phase 2) cut at the blackout (f_0605EAF0): the conversation's end, with its flags, comes on its return */
-    if (!bank_cut_due(SYNC_CUT_S2_GENERALS)) {
+    /* (BANK_SYNC, phase 2) cut at the blackout or at Crewart's walk-off (f_0605EAF0): the conversation's end, with its flags,
+     * comes on its return */
+    if (!bank_cut_pending()) {
     x002_flag_set(0x801);
     iVar1 = x002_flag_test(0x412);
     if (iVar1 == 0) {
@@ -680,11 +685,14 @@ ORIG(0x0605EAF0) void f_0605EAF0(void)
   s1st_fade_wait();
   /* (BANK_SYNC, phase 2: the user's replan) the switch to S1's battle B3 at this blackout (the move 56 -> 49.12 the
    * conversation's end makes, the transition's own); back here after B3 (bank_cut_in above) */
-  if (BANK_SYNC && BANK_SKIP_MSG > 0) BANK_SKIP_MSG = 0;
+  if (BANK_SYNC && BANK_SKIP_MSG > 0) {
+    if (BANK_SKIP_MSG == 0x9a1) BANK_SKIP_MSG = 0;       /* (the run to Fiderit's 0x933 goes on unseen) */
+  }
   else if (bank_cut_out(SYNC_CUT_S2_GENERALS)) {
     bank_cut_exit(1);
     goto cut;
   }
+  if (!(BANK_SYNC && BANK_SKIP_MSG > 0))         /* (not in the run unseen to Fiderit's 0x933: the ticking is the blackout's) */
   s1st_sound_cmd(0x279);
   x022_wait(0xb4);
   x022_actor_turn_to(0x41,0x5000);
@@ -1139,6 +1147,15 @@ ORIG(0x0605EAF0) void f_0605EAF0(void)
   x022_actor_wait_move(0x44);
   x022_actor_set_anim(0x44,1);
   x022_actor_set_pos(0x44,0x10000000,0x10000000);
+  /* (BANK_SYNC, 30 Nov 2026: the user's round 59) the conversation's second half stops once Crewart has walked off after his
+   * 0x92C "-blushes- Er...um. My ship is leaving!" (C 0x9C6), before Arrawnt's 0x92D (C 0x9C7): a fade out and the move
+   * (S1 goes back into battle B3; S2 comes back here, BANK_TR_HOLD, for the rest from Fiderit's 0x933, the mark) */
+  if (bank_cut_out(SYNC_CUT_S2_GENERALS2)) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    bank_cut_move(255, 1);
+    goto cut;
+  }
   x022_actor_boing(0x41,1);
   x022_wait(10);
   x022_actor_turn_toward(0x41,0x14);

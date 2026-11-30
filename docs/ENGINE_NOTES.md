@@ -6688,6 +6688,11 @@ within the original's own timing spread. The tool, its rule and the per-file res
   its list at 0x06061474, which `f_0605F30C` brings in); X007's turn loop then finds no counting monster: won, slot 9,
   flag 0x380 + 3, the battle's end and exit 1 to 73.1 (the post-battle scene). So "the blackout following the death of the
   second boss" is the battle's end: the move 8 -> 73.
+  (30 Nov 2026) `f_0605F1D8` is the file's slot 8 (X007 calls slot 8 with the unit after every action, before the
+  unit-down warp-out; a non-zero return ends the battle with that result, 61 keeping a continuation record). The Synchronology
+  cuts B3 there when exactly one of the two (the boss `x012_find_boss` names, unit 0x87) is at 0 HP: `SYNC_BATTLES.md` "S1's
+  battle B3 in two". The S2 side: X1S2SRM1's conversation in `f_0605EAF0` has Crewart (actor 0x44) say 0x92C (C counter 0x9C6)
+  and walk off by set-pos at the end of his walk; Fiderit's 0x933 is C 0x9CD (say number 45 after the blackout's 0x9A1).
 
 ## Address-like data words the relink lists as "middle"; an original S1 save on a unified-save build (code + Beetle, 26 Nov 2026; SF3PC requests 23, 24)
 
