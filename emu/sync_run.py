@@ -941,6 +941,10 @@ def main():
                 say(f'  frame {f}: forced win, units {", ".join(hex((r - MONS) // 0xB0) for r in hit)} alone to 0 HP '
                     f'(--kill-first; {len(en_) - len(hit)} others standing)')
                 kill_watch[0] = f
+            elif en_ and (kill_rw or (kill_watch[0] is not None and f - kill_watch[0] < 2400)):
+                pass                                         # (30 Nov 2026) a --kill-first fall's combat and its after-action
+                # block (slot 8's cut, the win check) come first: b3f_proofB's plain forced win 468 frames later, in the same
+                # combat, dropped the second boss too and the game took its both-down rule
             elif en_:
                 for r in en_: h.write(r + 0x82, b'\x00\x00')
                 forced_win = True; since = 0
