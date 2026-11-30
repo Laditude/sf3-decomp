@@ -37,7 +37,11 @@ class CampselNav:
     def buttons(self, h, want):
         self.frames += 1
         if self.chosen is not None:
-            if self.choice is None and self.frames - self.chosen > 6: self.choice = h.read(CHOICE, 1)[0]
+            # (30 Nov 2026) the choice byte is written some frames after the confirm (100+ on the all-in-one's current room): read it once it is
+            # set, or after 300 frames
+            if self.choice is None and self.frames - self.chosen > 6:
+                b = h.read(CHOICE, 1)[0]
+                if b or self.frames - self.chosen > 300: self.choice = b
             return want
         if not list_open(h):
             self.t = 0
