@@ -676,7 +676,11 @@ def step_load(s):
     for name, cmd in runs:
         recf = os.path.join(s.dir, f'rec_{name}.jsonl')
         # story_run and sync_run end with exit 1 at a stop they report themselves: the record decides
-        s.run('record ' + name, cmd, timeout=3 * 3600, ok=lambda o: (True, ''))
+        # (1 Dec 2026) the image in memory (SF3_CDCACHE: no CD read thread in the core, whose freezes stopped long runs during
+        # CD loading; the drive's seek timing is the CD block's, unchanged), and one more go after a freeze (exit 75)
+        for _ in range(2):
+            s.run('record ' + name, cmd, env={'SF3_CDCACHE': '1'}, timeout=3 * 3600, ok=lambda o: (True, ''))
+            if 'STALL inside retro_run' not in open(s.log('record ' + name), encoding='utf-8', errors='replace').read(): break
         try: rows = [json.loads(l) for l in open(recf, encoding='utf-8')]
         except OSError: rows = []
         if len(rows) < 5000:
