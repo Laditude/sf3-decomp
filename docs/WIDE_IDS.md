@@ -157,9 +157,9 @@ replaces `pc_spell_unit_i` when the records move.
 | X031, X033 | 6 + 6 | the level-up's learned spell: the row's id with its hi byte (`pc_spell_get`), the three slot compares and the store | 76/83 new-game record writes, 250/277 class stat copies (not spells). The wide path reads the row's byte as unsigned (the original's `(s8)` made ids 128-255 never equal a record byte) |
 | X003 | 4 | 1557 text code 21 | 982, 2057 pass message numbers; 1538 name copy |
 | X032 | 10 (S3 file 4) | 3263 icon table | 3176/3178 `(s16)spell` and the message (`SPELL_NAME_MSG + id`: data); 1156-1206 name entry copies; the PD's `decomp/pd/x032.c` copy (6) is a follow-up |
+| X007 | 9 (phase 7 follow-up) | `x007_entry_reach` (slot `SPELL_UGETI`, item `SPELL_ITEM`), `x007_target_pick` (item and equipped-item spells), `x007_player_turn` (slot count, `SPELL_UGET(q)` for the row and `act[1]`, the two item checks) | `act[1]` of a spell command is already s16 |
 
-**Not converted (follow-up, outside the plan's module list or off limits):** X007 (11 sites: 1986-1991 reach, 3156-3164 target pick, 3738-3770, 3843: record slots, item spells and `act[1]`;
-the branch x007-room owns the file), X026 (4: `FACE_SPELL(f, k)` reads record +0x24.. through a face struct: needs the struct's source), X045 (6: compare `sp` to original ids and `(s16)sp`:
+**Not converted (follow-up, outside the plan's module list or off limits):** X026 (4: `FACE_SPELL(f, k)` reads record +0x24.. through a face struct: needs the struct's source), X045 (6: compare `sp` to original ids and `(s16)sp`:
 narrow as above), X046 (3: debug viewer), `splitbtl.c` (4: the split-battle snapshot stores record bytes; on the PC the sidecar is saved whole by the container, so a snapshot restored later
 needs the hi bytes of the same moment: a design point for the PC session), bprep (7, off limits), banks.c/banks.h (3: `bank_spell_msg` stays), bestiary (2: its own spell list), X018, X019, the scene C
 and scene libraries (21 + 8 immediates: passed to the engine as s16/s32, nothing to change), `decomp/pd/x026.c`, `decomp/pd/x032.c`, the scenes' `x1btl*` files.
