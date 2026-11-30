@@ -608,6 +608,7 @@ def films_mod():
     d = app_paths.repo_path('tools', 'disc')
     if d and d not in sys.path: sys.path.insert(0, d)
     import films
+    films.CACHE_ROOT = build_cache_dir()          # (the compact film copies are kept with the build cache: every build reuses them)
     return films
 
 
