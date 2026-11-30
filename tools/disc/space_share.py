@@ -676,17 +676,16 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
     zext = ZN.pick(img.dirs, zones, zres, log) if zones else {}
     zanc = {k: ZN.anchors(img.dirs[k], k) for k in zext}
     zext = {k: v for k, v in zext.items() if zanc[k][0] is not None or zanc[k][1] is not None}
-    at_mod = dirs_anchor(img, seg, re.compile(r'^_S\dX') if zext else None) if len(dirs_at) > 1 else None
+    at_mod = dirs_anchor(img, seg, re.compile(r'^_S1X') if zext else None) if len(dirs_at) > 1 else None
     for k, (l, n) in sorted(dirs_at.items(), key=lambda kv: kv[1][0]):
         d = [l, secs(n), ('dir', k)]
-        if k in zext: continue
         if at_mod is None: seg.append(d)
         else: seg.insert(at_mod + 1, d); at_mod += 1       # (29 Nov 2026) the directories beside the modules
     first = min(x[0] for x in seg)
     zadd = {}
     for k, ex in zext.items():
         l, n = dirs_at[k]
-        zadd[k] = ZN.insert(seg, k, ex, [l, secs(n), ('dir', k)], *zanc[k])
+        zadd[k] = ZN.insert(seg, k, ex, None, *zanc[k])
         log(f'  zone {k}: {len(ex)} files copied, {zadd[k]} sectors ({zadd[k] * DATA / 1048576:.2f} MiB)')
     zat = {(k, e): ex[e] for k, ex in zext.items() for e in ex}
     new_at, at = {}, first

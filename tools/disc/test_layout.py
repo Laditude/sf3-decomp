@@ -138,11 +138,13 @@ def main():
         seq = [n for n in sorted(got, key=lambda n: got[n][0])]
         print('zones: order', seq)
         i = seq.index('1ST.BIN')
-        assert seq[i + km:i + km + 2] == ['_BANK1.BIN', '_SPBK.BIN'], seq[i + km:i + km + 3]
-        zs = seq[i + km + 2:]
+        mods = seq[i + km:i + km + 6]
+        assert set(mods[:3]) == {'_BANK1.BIN', '_SPBK.BIN', '_S2X017.BIN'} and '_S1X017.BIN' not in mods, mods
+        zs = seq[i + km:]
         s1, s2 = zs.index('_S1X017.BIN'), zs.index('_S2X017.BIN')
-        assert zs[s1 + 1:s1 + 4] == ['_SS0001.BIN', '_SF0001.DAT', '_SC0001.CHR'] and s2 > s1, zs
-        assert zs[s2 + 1:s2 + 5] == ['_2S0001.BIN', '_2F0001.DAT', '_2M0001.MPD', '_2C0001.CHR'], zs
+        assert zs[s2 + 1:s2 + 5] != [] and s1 > s2, zs
+        assert zs.index('_2F0001.DAT') < zs.index('_2M0001.MPD') < zs.index('_2S0001.BIN') < zs.index('_2C0001.CHR') < s1, zs
+        assert zs[s1 + 1:s1 + 4] == ['_SS0001.BIN', '_SF0001.DAT', '_SC0001.CHR'], zs      # S2: base layout, data in front; S1: its zone, S T F K M C
         # the zones' pure parts (zones.py): the names a scenario directory holds are picked, shared / unsafe extents are not, the copies go
         # in front of the scenario's first scene file and its directory in front of its first module
         import zones as Z
@@ -160,7 +162,7 @@ def main():
         add_n = Z.insert(seg, 'S1', got_ex['S1'], [50, 1, ('dir', 'S1')], pc, sc)
         assert add_n == 3 and [x[0] for x in seg] == [100, 200, 50, 900, ('z', 'S1', 100), ('z', 'S1', 200), 1000, 1500], [x[0] for x in seg]
         assert [x[2] for x in seg[4:6]] == [('copy', 100), ('copy', 200)]
-        assert Z.load_hot()['S1'] and Z.load_hot()['S2'], 'the checked-in lists'
+        assert Z.load_hot()['S1'] and 'S2' not in Z.load_hot(), 'the checked-in list: S1 only (S2 has no zone)'
         # S3 only (no S1 / S2 files): the base order, the grown file in its place
         B.build(cue, os.path.join(d, 'c'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')}, {}, repack=False, layout=True)
         t1, got = read_back(os.path.join(d, 'c'))
