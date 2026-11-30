@@ -103,6 +103,8 @@ class Merge:
         self.same = {}                  # table -> eq(column, a, b): values equal although their text differs (art assets)
         import s1_identity
         self.s1 = s1_identity.load()    # {table: {S1 id: project id}}: S1's records by id, not by name (SF3PC request 42)
+        import s2_identity
+        self.s2 = s2_identity.load()    # the same for S2's spells, specials and classes (O179)
 
     def rows(self, tag, name):
         if (tag, name) not in self.raw:
@@ -125,6 +127,9 @@ class Merge:
                 self.idmap[name][tag][i] = p; owner.setdefault(p, {})[tag] = i
             if tag == 'S1':             # by id, whatever the disc's names (the original US disc's differ from the translation's)
                 for i, p in self.s1.get(name, {}).items():
+                    if i not in self.idmap[name][tag]: self.idmap[name][tag][i] = p; owner.setdefault(p, {})[tag] = i
+            if tag == 'S2':             # likewise: the original Japanese disc's names differ from the translation's
+                for i, p in self.s2.get(name, {}).items():
                     if i not in self.idmap[name][tag]: self.idmap[name][tag][i] = p; owner.setdefault(p, {})[tag] = i
             for r in rows:
                 i = number(r[idcol])
