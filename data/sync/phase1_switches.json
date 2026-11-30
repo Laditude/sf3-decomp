@@ -228,6 +228,10 @@
    },
    "join_lvl": [
     1
+   ],
+   "hold": [
+    56,
+    1
    ]
   },
   {
@@ -239,7 +243,7 @@
    "entry": null,
    "into": "S2",
    "bank_into": 2,
-   "target": "scene",
+   "target": "resume",
    "at": [
     56,
     1

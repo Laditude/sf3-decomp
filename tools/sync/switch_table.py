@@ -206,7 +206,7 @@ REPLAN_ANCHORS = [
              'Sounds like you\'re going to get me in trouble again", a fade to black and exit 1 to the Imperial HQ (56.1)'),
     dict(key='Synbios exits Saraband Bridge', out='S1', move=(54, 8),
          why='the Docking Pier\'s exit 2 to Balsamo East Plains, battle B3 (row 8); CAMPAIGN.md D'),
-    dict(key='Garzel and Franz leave', out='S2', move=(56, 49), line=0x906,
+    dict(key='Garzel and Franz leave', out='S2', move=(56, 49), line=0x906, hold=(56, 1),   # (30 Nov 2026) S2 comes back to 56.1
          why='the Imperial HQ (56): the generals\' conversation (on entering, while flag 0x801 is clear) cut at the blackout '
              'after Arrawnt\'s 0x906 "Now that the Imperial force is on the move, victory awaits!" (s1st_fade_142A8): the '
              'move its end makes (exit 1 to Saraband West District, 49.12), made there',
@@ -305,7 +305,7 @@ def read_replan(path):
 EXTRA = {
     # (30 Nov 2026, sync-b3-split) the generals' conversation\'s second half in the middle of S1's battle B3
     'Garzel and Franz leave': [
-        dict(key=B3_FIRST, out='S1', move=(8, HOLD_KEY), hold=(8, 1), into_at=(56, 1),
+        dict(key=B3_FIRST, out='S1', move=(8, HOLD_KEY), hold=(8, 1),
              unchecked='a split battle\'s cut (phase 3): the move only names the switch',
              why='S1 battle B3 (row 8, Balsamo East Plains) cut when the first of its two bosses falls (the boss '
                  '`x012_find_boss` names, or unit 0x87): the battle file\'s after-action hook (slot 8, f_0605F1D8) sees exactly one of '
@@ -629,6 +629,11 @@ def build(rows, replan=None):
             sw['at'] = FIRST[nxt]
             entered.add(nxt)
         live = nxt
+        # (30 Nov 2026) the bank build's rule (banks_build.sync_blocks) at the table's own build: one scene/entry pair per
+        # record, so a switch with a hold cannot also name a set place (into_at) for the bank it enters
+        if sw.get('hold') and sw['target'] != 'resume':
+            sys.exit(f'switch_table: switch {sw["seq"] + 1} ({sw["key"]}): "hold" needs the target "resume", not "{sw["target"]}" '
+                     f'(the record has one scene/entry pair: give the previous switch of {sw["into"]} a hold instead of into_at)')
     by_key = {s['key']: s for s in out}
     for s in out:                                        # (27 Nov 2026) an earlier arming: the named switch's own `after`
         if s.get('after_as') and s['after_as'] not in by_key: sys.exit(f'switch_table: {s["key"]}: no switch {s["after_as"]}')
