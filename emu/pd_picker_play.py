@@ -177,14 +177,16 @@ def deploy(R, a, team, lead0, done):
     hero_in = 0 in on
     R.check(R.scene() and R.scene()[0] != 0x17, f'in the battle (scene {R.scene()})')
     # the map menu's Advice (X007 x007_map_menu command 1, the scene's hook 14: the hero's line, message 0xA93 + 3 (force - 1) + n,
-    # X1BTLP01-P10): the cursor moved to an empty cell, A opens the map menu, DOWN, A. Said: the variable moves on by one. Round 47
+    # X1BTLP01-P10): the cursor moved to an empty cell, A opens the map menu, LEFT, A. Said: the variable moves on by one. Round 47
     # (RA6 follow-up 1 "B)"): said with the hero not in the team too, as the original does
     got = None
     for k, seq in enumerate((('RIGHT',) * 9, ('UP',) * 9, ('DOWN',) * 9, ('LEFT',) * 9, ('RIGHT',) * 5 + ('UP',) * 5, ('LEFT',) * 5 + ('DOWN',) * 5,
                              ('RIGHT',) * 5 + ('DOWN',) * 5, ('LEFT',) * 5 + ('UP',) * 5)):
         for d in seq: R.tap(d, 8)
-        R.tap('A', 50); R.shot(f'menu_{k}')
-        R.tap('DOWN', 10)
+        R.tap('A', 60); R.shot(f'menu_{k}')
+        R.tap('LEFT', 20)                        # (the map menu is 4 icons: up 0 members, LEFT 1 Advice, right 2, DOWN 3 the rest of the
+                                                 # game's menu (X011 x011_input); the menu starts on icon 0 after its slide in. The first
+                                                 # version pressed DOWN here: icon 3, the give-up question, never the Advice)
         vs = [h.r32(0x06023B04)]
         R.run(4, ('A',))
         for f in range(240):                     # (a said line closes with a button: B tapped from frame 90 on)
