@@ -8,6 +8,7 @@
  * each only once the layer is loaded, BANK_LAYER_READY). The save's hook (bank_before_save) waits for the save's
  * campaign block: a single scenario's save needs none (the bank is its version word). */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "banks.h"
 #include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
@@ -98,6 +99,7 @@ ORIG(0x0602A46C) u32 *x002_record_save(u32 id)
     u32 *e = d + 44;
 #ifdef PLATFORM_PC
     if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)s, (u8 *)d);     /* the slots' high bytes follow the record */
+    if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)s, (u8 *)d);     /* the class's high byte follows the record */
 #endif
     do *d++ = *s++; while (d != e);
     return s;
@@ -111,6 +113,7 @@ ORIG(0x0602A494) u32 *x002_record_load(u32 id)
     u32 *e = d + 44;
 #ifdef PLATFORM_PC
     if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)s, (u8 *)d);
+    if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)s, (u8 *)d);
 #endif
     do *d++ = *s++; while (d != e);
     return d;
@@ -287,10 +290,10 @@ ORIG(0x0602A7C8) s32 x002_force_group(u32 id, u32 g)
 ORIG(0x0602A7F8) s32 x002_eff_level(s32 id)
 {
     u8 *r = x002_record(id);
-    s32 lv = r[0x13], cls = r[0x78];
+    s32 lv = r[0x13], cls = CLS_REC(r);
     if (id <= 59) {
-        if (cls > 31) lv += 10;
-        if (cls > 71) lv += 20;
+        if (CLS_GT31(cls)) lv += 10;
+        if (CLS_GT71(cls)) lv += 20;
     }
     return lv;
 }
@@ -435,9 +438,9 @@ ORIG(0x0602A9AC) s32 x002_members(u32 mode, s16 *out)
 /* export 37: a unit's class tier: 2 above class 71, 1 above 31, else 0 */
 ORIG(0x0602B044) s32 x002_class_tier(s32 id)
 {
-    s32 c = x002_record(id)[0x78];
-    if (c > 71) return 2;
-    return c > 31;
+    s32 c = CLS_REC(x002_record(id));
+    if (CLS_GT71(c)) return 2;
+    return CLS_GT31(c);
 }
 
 /* export 28: the friendship points of two characters in the same group (force nibble bits 0-2); 0 for a character
@@ -807,7 +810,7 @@ ORIG(0x0602BC60) s32 x002_item_listed(s32 id)
 ORIG(0x0602BC84) s32 x002_can_equip(s32 id, s32 kind)
 {
     u8 *r = x002_record(id);
-    u32 cls = r[0x78];
+    u32 cls = CLS_REC(r);
     u8 *e = x002_item_row(kind);
     u32 t = e[2], f = e[4];
     s32 i;
@@ -820,8 +823,8 @@ ORIG(0x0602BC84) s32 x002_can_equip(s32 id, s32 kind)
     if ((f & 4) && !x002_item_listed(id)) return -3;
     if ((f & 8) && r[0x0F] != 1) return -4;
     if ((f & 16) && r[0x0F] != 2) return -4;
-    if ((f & 1) && cls <= 31) return -5;
-    if ((f & 2) && cls <= 71) return -6;
+    if ((f & 1) && CLS_LE31(cls)) return -5;
+    if ((f & 2) && CLS_LE71(cls)) return -6;
     return 0;
 }
 
@@ -1649,16 +1652,19 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         x002_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31), 0xB0, 0);
 #ifdef PLATFORM_PC
         if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
 #endif
         x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, x002_flag_stub(0x160) ? 20 * 0xB0 : 15, 0);
         x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 20 * 0xB0, 0);
         x002_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31), 0xB0, 0);
 #ifdef PLATFORM_PC
         if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31));
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31));
 #endif
         x002_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80), 0xB0, 0);
 #ifdef PLATFORM_PC
         if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
 #endif
         for (i = 0; i < 60; i++) x002_friend_set(7, i, x002_friend_points(31, i));
         for (i = 0; i < 60; i++) x002_friend_set(31, i, 0);
