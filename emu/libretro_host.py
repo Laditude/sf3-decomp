@@ -112,6 +112,8 @@ class Host:
         self.lib = C.CDLL(core)
         self.audio = [] if audio else None            # the kept samples (bytes chunks), None: not kept
         self.options = dict(DEFAULT_OPTIONS, **(options or {}))
+        if os.environ.get('SF3_CDCACHE') == '1':     # (30 Nov 2026) the image read into memory at load: no CD read thread in
+            self.options['beetle_saturn_cdimagecache'] = 'enabled'   # the core (the freezes came during CD reads); opt-in
         self._opt_bufs = {}
         self._system = C.c_char_p(system.encode()); self._saves = C.c_char_p(saves.encode())
         self.pixfmt = 0; self._frame = None; self._pend = None; self._mem = None; self.size = (0, 0); self.buttons = set(); self.buttons2 = set(); self.verbose = verbose
