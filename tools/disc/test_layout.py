@@ -141,8 +141,8 @@ def main():
         assert seq[i + km:i + km + 2] == ['_BANK1.BIN', '_SPBK.BIN'], seq[i + km:i + km + 3]
         zs = seq[i + km + 2:]
         s1, s2 = zs.index('_S1X017.BIN'), zs.index('_S2X017.BIN')
-        assert zs[s1 + 1:s1 + 4] == ['_SF0001.DAT', '_SS0001.BIN', '_SC0001.CHR'] and s2 > s1, zs
-        assert zs[s2 + 1:s2 + 6] == ['_2F0001.DAT', '_2M0001.MPD', '_2S0001.BIN', '_2C0001.CHR'][:5], zs
+        assert zs[s1 + 1:s1 + 4] == ['_SS0001.BIN', '_SF0001.DAT', '_SC0001.CHR'] and s2 > s1, zs
+        assert zs[s2 + 1:s2 + 5] == ['_2S0001.BIN', '_2F0001.DAT', '_2M0001.MPD', '_2C0001.CHR'], zs
         # the zones' pure parts (zones.py): the names a scenario directory holds are picked, shared / unsafe extents are not, the copies go
         # in front of the scenario's first scene file and its directory in front of its first module
         import zones as Z
