@@ -101,11 +101,22 @@ static inline void pc_spell_unit_copy(const u8 *src, u8 *dst)
     for (k = 0; k < 4; k++) *pc_spell_hi(SPELL_PL_UNIT, d + k) = *pc_spell_hi(SPELL_PL_UNIT, s + k);
 }
 
+/* a monster unit's four slots' hi bytes from its type's (the battle bank's rows have no room: SPELL_PL_MON, type * 4 + slot) */
+static inline void pc_spell_unit_from_mon(const u8 *rec, u32 type)
+{
+    u32 d = pc_spell_unit_i(rec + 0x24), k;
+    if (d >= PC_SPELL_PLANE_N) return;
+    for (k = 0; k < 4; k++) *pc_spell_hi(SPELL_PL_UNIT, d + k) = *pc_spell_hi(SPELL_PL_MON, type * 4 + k);
+}
+
 #else   /* the Saturn: u8 and the original expression */
 
 typedef u8 spell_t;
 
 #endif
+
+/* the spell of an item row e (the row of item word `kind`, masked 0x1FF): row +0x16 and the PC's high byte */
+#define SPELL_ITEM(e, kind)         SPELL_XGET(SPELL_PL_ITEM, (kind) & 0x1FF, &(e)[22])
 
 #define SPELL_UGET(p)               WIDE_SEL(SPELLS, *(p), pc_spell_unit_get(p))
 #define SPELL_UPUT(p, v)            WIDE_SEL(SPELLS, (*(p) = (v)), pc_spell_unit_put((p), (v)))

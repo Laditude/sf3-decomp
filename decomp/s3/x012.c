@@ -14,6 +14,12 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "battle_prep.h"   /* OPT_BATTLE_PREP: the screen's pick list (BP22, x012_deploy_members) */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGET, SPELL_ITEM) */
+/* the heal strategy's plan record (x012_ai_heal, x012_compact_lists): {s16 flag, spell, level, s16}; spell_t is u8 on the Saturn (6 bytes) */
+#define HR_SP   2
+#define HR_LV   (2 + (int)sizeof(spell_t))
+#define HR_W    (2 + 2 * (int)sizeof(spell_t))
+#define HR_SZ   (4 + 2 * (int)sizeof(spell_t))
 
 /* the battle's id (game state +24) for S3's rules keyed by it (battles 90, 99, 100, 101, above 109): -1 outside S3's bank with
  * per-bank battle numbering (banks.h BANK_S3_RULES, 1 without it: the plain read) */
@@ -308,12 +314,12 @@ ORIG(0x0607343C) u32 x012_spell_type(s16 sp)
 ORIG(0x06073450) u32 x012_item_reach(s32 kind, s16 *far, s16 *near)
 {
     u8 *e = x002_item_row_stub(kind & 0x1FF);
-    if (!e[22]) {
+    if (!SPELL_ITEM(e, kind)) {
         *near = -1;
         *far = -1;
         return (u32)e;
     }
-    return x012_spell_reach(e[22], e[23], far, near);
+    return x012_spell_reach(SPELL_ITEM(e, kind), e[23], far, near);
 }
 
 /* a unit's placement slot's byte 35 + 3 k (25 + 3 k of its table entry) */
@@ -986,14 +992,14 @@ ORIG(0x060712FC) s32 x012_path_xy(s16 x, s16 y, s16 *xy_out, const u16 *cost, co
 ORIG(0x060721C0) s32 x012_mark_item_range(s16 unit, s16 item, s16 *list, u8 *range, const u16 *attr)
 {
     u8 *e = x002_item_row_stub(item & 0x1FF);
-    return (s16)x012_mark_spell_range(unit, e[22], e[23], list, range, attr);
+    return (s16)x012_mark_spell_range(unit, SPELL_ITEM(e, item), e[23], list, range, attr);
 }
 
 /* export 19: an item's targets: its spell's, through export 18 */
 ORIG(0x060722F0) s32 x012_list_item_targets(s16 unit, s16 item, s16 *out, const u16 *attr)
 {
     u8 *e = x002_item_row_stub(item & 0x1FF);
-    return (s16)x012_list_spell_targets(unit, e[22], e[23], out, attr);
+    return (s16)x012_list_spell_targets(unit, SPELL_ITEM(e, item), e[23], out, attr);
 }
 
 /* the scene's AI override for a unit (hook 19: 1 handled) */
@@ -1861,7 +1867,7 @@ ORIG(0x06073868) s32 x012_unit_path_costs(s16 unit, u16 *cost, u16 *attr)
 /* the unit's spells (record +0x24: 3 {id, level}) of a kind (spell row byte 1; 4 any; spell 5 counts as kind 0 too)
  * whose row byte 3 is 0, into out as {id, level}; none for a silenced unit (+0xA1) of side 0 or of class 2 or 3
  * (+0x44). Returns how many */
-ORIG(0x0607792C) s32 x012_unit_spells(s16 unit, s16 kind, u8 *out)
+ORIG(0x0607792C) s32 x012_unit_spells(s16 unit, s16 kind, spell_t *out)
 {
     u8 *p, *e;
     s16 i, n = 0;
@@ -1869,16 +1875,16 @@ ORIG(0x0607792C) s32 x012_unit_spells(s16 unit, s16 kind, u8 *out)
     if ((u16)(x012_field_u8(unit, -60) - 2) <= 1 && x012_field_s8(unit, 33)) return 0;
     p = x012_field(unit, -92);
     for (i = 0; i <= 2; i++, p += 2) {
-        if (!p[0]) continue;
-        e = x002_spell_row_stub(p[0]);
-        if (!(e[1] == kind || kind == 4 || (p[0] == 5 && !kind))) continue;
+        if (!SPELL_UGET(p)) continue;
+        e = x002_spell_row_stub(SPELL_UGET(p));
+        if (!(e[1] == kind || kind == 4 || (SPELL_UGET(p) == 5 && !kind))) continue;
         if (e[3]) continue;
 #if OPT_SCENARIO_BANKS
         /* S2's battle 69: S1's characters (0-19) leave out spell 5 and take a level-4 spell as level 3 (S2 X012
          * 0x060779D4, 0x060779FE; S2_BATTLE_RULES.md case I) */
-        if (S2_BATTLE69() && unit <= 19 && p[0] == 5) continue;
+        if (S2_BATTLE69() && unit <= 19 && SPELL_UGET(p) == 5) continue;
 #endif
-        out[n * 2] = p[0];
+        out[n * 2] = SPELL_UGET(p);
         out[n * 2 + 1] = p[1];
 #if OPT_SCENARIO_BANKS
         if (S2_BATTLE69() && unit <= 19 && p[1] == 4) out[n * 2 + 1] = 3;
@@ -1890,9 +1896,10 @@ ORIG(0x0607792C) s32 x012_unit_spells(s16 unit, s16 kind, u8 *out)
 
 /* the unit's spells of a kind (0x0607792C) at every level its MP (+0x84) pays for (the level's cost: row +6 + 4
  * (level - 1)), highest first, into out as {id, level}; only the highest when best is 1. Returns how many */
-ORIG(0x0607349C) s32 x012_castable(s16 unit, s16 kind, u8 *out, s16 best)
+ORIG(0x0607349C) s32 x012_castable(s16 unit, s16 kind, spell_t *out, s16 best)
 {
-    u8 sp[8], *e;
+    spell_t sp[8];
+    u8 *e;
     s16 mp = x012_field_u8(unit, 4), n, i, m = 0, l, lv;
     n = x012_unit_spells(unit, kind, sp);
     for (i = 0; i < n; i++) {
@@ -2326,27 +2333,27 @@ ORIG(0x0607B7B4) void x012_vote_lowest_hp(const s16 *ids, s16 n, s16 *votes)
 
 /* the unit's spells (record +0x24, 3 {id, level}) whose row has byte 1 0 and byte 3 t, into out as {id, level};
  * returns how many */
-static inline __attribute__((always_inline)) s32 x012_spells_type(s16 unit, u8 *out, u32 t)
+static inline __attribute__((always_inline)) s32 x012_spells_type(s16 unit, spell_t *out, u32 t)
 {
     u8 *p = x012_field(unit, -92), *e;
     s16 i, n = 0;
     for (i = 0; i <= 2; i++, p += 2) {
-        if (!p[0]) continue;
-        e = x002_spell_row_stub(p[0]);
+        if (!SPELL_UGET(p)) continue;
+        e = x002_spell_row_stub(SPELL_UGET(p));
         if (e[1] || e[3] != t) continue;
-        out[n * 2] = p[0];
+        out[n * 2] = SPELL_UGET(p);
         out[n * 2 + 1] = p[1];
         n++;
     }
     return n;
 }
 
-ORIG(0x06077A18) s32 x012_unit_spells_t1(s16 unit, u8 *out)
+ORIG(0x06077A18) s32 x012_unit_spells_t1(s16 unit, spell_t *out)
 {
     return x012_spells_type(unit, out, 1);
 }
 
-ORIG(0x06077AA4) s32 x012_unit_spells_t2(s16 unit, u8 *out)
+ORIG(0x06077AA4) s32 x012_unit_spells_t2(s16 unit, spell_t *out)
 {
     return x012_spells_type(unit, out, 2);
 }
@@ -2665,6 +2672,9 @@ ORIG(0x0607534C) void x012_monster_init(s16 unit, s16 mid)
 #else
     for (i = 0; i < 75; i++) d[i] = src[i];
     MON_SET_ID(r, (u16)mid);
+#endif
+#ifdef PLATFORM_PC
+    if (OPT(WIDE_SPELLS)) pc_spell_unit_from_mon(r, (u16)mid);      /* the type's four spell slots' high bytes (the record was cleared) */
 #endif
 }
 
@@ -3525,32 +3535,33 @@ ORIG(0x06074078) s32 x012_list_targets_for(s16 unit, s16 sp, s16 level, u16 *cos
 }
 
 /* three parallel lists (n entries: ids a and b, 6-byte records c {s16, u8, u8, s16}) with the entries whose record
- * starts with -1 left out, in order; returns how many remain */
+ * starts with -1 left out, in order; returns how many remain. OPT_WIDE_SPELLS (the PC): the two bytes are spell_t, u16, the
+ * record 8 bytes (HR_SZ, HR_SP, HR_LV, HR_W) */
 ORIG(0x0607B5C4) s32 x012_compact_lists(s16 n, s16 *a, s16 *b, u8 *c)
 {
     s16 a2[74], b2[74], i, k = 0;
-    u8 c2[74 * 6], *r, *d;
+    u8 c2[74 * HR_SZ], *r, *d;
     for (i = 0; i < n; i++) {
-        r = c + i * 6;
+        r = c + i * HR_SZ;
         if (*(s16 *)r == -1) continue;
         a2[k] = a[i];
         b2[k] = b[i];
-        d = c2 + k * 6;
+        d = c2 + k * HR_SZ;
         *(s16 *)d = *(s16 *)r;
-        d[2] = r[2];
-        d[3] = r[3];
-        *(s16 *)(d + 4) = *(s16 *)(r + 4);
+        *(spell_t *)(d + HR_SP) = *(spell_t *)(r + HR_SP);
+        *(spell_t *)(d + HR_LV) = *(spell_t *)(r + HR_LV);
+        *(s16 *)(d + HR_W) = *(s16 *)(r + HR_W);
         k++;
     }
     for (i = 0; i < k; i++) {
         a[i] = a2[i];
         b[i] = b2[i];
-        r = c2 + i * 6;
-        d = c + i * 6;
+        r = c2 + i * HR_SZ;
+        d = c + i * HR_SZ;
         *(s16 *)d = *(s16 *)r;
-        d[2] = r[2];
-        d[3] = r[3];
-        *(s16 *)(d + 4) = *(s16 *)(r + 4);
+        *(spell_t *)(d + HR_SP) = *(spell_t *)(r + HR_SP);
+        *(spell_t *)(d + HR_LV) = *(spell_t *)(r + HR_LV);
+        *(s16 *)(d + HR_W) = *(s16 *)(r + HR_W);
     }
     return k;
 }
@@ -3681,10 +3692,10 @@ ORIG(0x06077B30) s32 x012_usable_items(s16 unit, s16 kind, s16 *out)
             v = it[i];
             if (!v) continue;
             e = x002_item_row_stub(v & 0x1FF);
-            if (!e[22] || (e[3] & 0x40) || (it[i] & 0x4000)) continue;
+            if (!SPELL_ITEM(e, v) || (e[3] & 0x40) || (it[i] & 0x4000)) continue;
             tier = e[4] >> 5;
             if (tier && x002_nibble_stub(0xE6) >= tier) continue;
-            if (x002_spell_row_stub(e[22])[1] != kind && e[22] != 5) continue;
+            if (x002_spell_row_stub(SPELL_ITEM(e, v))[1] != kind && SPELL_ITEM(e, v) != 5) continue;
             out[n++] = it[i];
         }
         return n;
@@ -3694,10 +3705,10 @@ ORIG(0x06077B30) s32 x012_usable_items(s16 unit, s16 kind, s16 *out)
         v = it[i];
         if (!v) continue;
         e = x002_item_row_stub(v & 0x1FF);
-        if (!e[22] || (e[3] & 0x40) || !(it[i] & 0x2000) || (it[i] & 0x4000)) continue;
+        if (!SPELL_ITEM(e, v) || (e[3] & 0x40) || !(it[i] & 0x2000) || (it[i] & 0x4000)) continue;
         tier = e[4] >> 5;
         if (tier && x002_nibble_stub(0xE6) >= tier) continue;
-        if (x002_spell_row_stub(e[22])[1] != kind) continue;
+        if (x002_spell_row_stub(SPELL_ITEM(e, v))[1] != kind) continue;
         out[n++] = it[i];
     }
     return n;
@@ -3988,7 +3999,7 @@ place:
 ORIG(0x0607751C) s32 x012_ai_attack_from(s16 unit, s16 x, s16 y, s16 *act, s32 unused, const u16 *attr, s16 margin)
 {
     s16 list[74], n, i, j;
-    u8 spells[32], *e;
+    spell_t spells[32], *e;
     s32 m = margin, k, ns, h;
     if (x012_field_s8(unit, 31)) return 0;
     if (x012_field_s8(unit, 40)) return 0;
@@ -4202,7 +4213,8 @@ s2_back:
 ORIG(0x06079520) s32 x012_ai_item(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
 {
     s16 cands[4][74], scores[4][74], cnt[4], items[4], sel[4], top[4], r[4], i, j, k, n, any, tgt;
-    u8 sp[4][2], *e;
+    spell_t sp[4][2];
+    u8 *e;
     s16 *worn;
     if (x012_field_s8(unit, 31)) return 0;
     if (*(s16 *)0x0607BAE0 != 2) x012_unit_move_range(unit, cost, attr);
@@ -4210,7 +4222,7 @@ ORIG(0x06079520) s32 x012_ai_item(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
     if (!n) return 0;
     for (i = 0; i < n; i++) {
         e = x002_item_row_stub(items[i] & 0x1FF);
-        sp[i][0] = e[22];
+        sp[i][0] = SPELL_ITEM(e, items[i]);
         sp[i][1] = e[23];
     }
     for (i = 0; i < n; i++)
@@ -4504,17 +4516,21 @@ typedef struct {                                     /* the original's frame: r8
     s16 cands[4][74];                                /* +0x000 */
     s16 cnt[4];                                      /* +0x250 */
     s16 scores[4][74];                               /* +0x258 */
-    u8 sp[4][2];                                     /* +0x4A8 the spells (id, level) */
-    u8 sel[4][2];                                    /* +0x4B0 those with the best score */
+    spell_t sp[4][2];                                /* +0x4A8 the spells (id, level) */
+    spell_t sel[4][2];                               /* +0x4B0 those with the best score */
     s16 key[4];                                      /* +0x4B8 */
     s16 idx[4];                                      /* +0x4C0 */
-    u8 ch[2], pad[2];                                /* +0x4C8 the spell chosen */
+    spell_t ch[2];                                   /* +0x4C8 the spell chosen */
+    u8 pad[2];
     s16 r[4];                                        /* +0x4CC its reach, the attack cell */
     s32 keep[5];                                     /* +0x4D4 the original's unit, cost, attr and act, and &sel (k > 1):
                                                         the C writes them too, the frame then holding the original's
                                                         words for whatever reads it later */
 } MagicFrame;
 #define MAGIC_FRAME 0x508                            /* its locals' start below the caller's r15 */
+#ifdef PLATFORM_PC
+typedef char x012_magic_frame_fits[sizeof(MagicFrame) <= MAGIC_FRAME ? 1 : -1];   /* the u16 spell lists still fit room[] */
+#endif
 ORIG(0x06078F10) s32 x012_ai_magic(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx, s16 mode)
 {
     /* as wander's: room right under the registers GCC saves, the original's frame F in it at its own address */
@@ -4526,7 +4542,8 @@ ORIG(0x06078F10) s32 x012_ai_magic(s16 unit, u16 *cost, u16 *attr, s16 *act, s16
 #endif
     s16 (*cands)[74] = F->cands, (*scores)[74] = F->scores, *cnt = F->cnt, *key = F->key, *idx = F->idx, *r = F->r;
     s16 i, j, k, n, any, best, tgt, ix;
-    u8 (*sp)[2] = F->sp, (*sel)[2] = F->sel, *ch = F->ch, *row;
+    spell_t (*sp)[2] = F->sp, (*sel)[2] = F->sel, *ch = F->ch;
+    u8 *row;
     __asm__ volatile("" : : "r"(room) : "memory");
     F->keep[0] = unit;
     F->keep[1] = (s32)cost;
@@ -4616,7 +4633,8 @@ ORIG(0x0607AEC8) s32 x012_ai_heal(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
 {
     s16 list[74], hv[74], tl[74], items[4], r[4], m, ns, i, j, l, k, nt, v, y;
     s32 kind, hp, mhp, lvl;
-    u8 spells[8], rec[74][6], *e, *row, *rr;
+    spell_t spells[8], *e;
+    u8 rec[74][HR_SZ], *row, *rr;
     if (x012_field_s8(unit, 40)) return 0;
     kind = (s16)x012_mode_param(unit);
     ns = x012_castable(unit, 2, spells, 1);
@@ -4639,7 +4657,7 @@ ORIG(0x0607AEC8) s32 x012_ai_heal(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
         hv[i] = 0;
         for (j = 0; j < ns; j++) {
             e = spells + j * 2;
-            row = x002_spell_row_stub(e[0]);
+            row = x002_spell_row_stub(e[0]);                 /* (e: a {spell, level} pair of spells) */
             for (l = 0; l < e[1]; l++) {
                 lvl = l + 1;
                 if ((s16)(mhp / 8) * 7 > hp + row[l * 4 + 7] && lvl != e[1]) continue;
@@ -4656,8 +4674,8 @@ ORIG(0x0607AEC8) s32 x012_ai_heal(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
                 rr = rec[i];
                 if (*(s16 *)rr == -1 || v > hv[i]) {
                     *(s16 *)rr = 1;
-                    rr[2] = e[0];
-                    rr[3] = lvl;
+                    *(spell_t *)(rr + HR_SP) = e[0];
+                    *(spell_t *)(rr + HR_LV) = lvl;
                     hv[i] = v;
                 }
                 break;
@@ -4670,8 +4688,8 @@ ORIG(0x0607AEC8) s32 x012_ai_heal(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
     rr = rec[k];
     if (*(s16 *)rr != 1) return 0;
     act[0] = 1;
-    act[1] = rr[2];
-    act[2] = rr[3];
+    act[1] = *(spell_t *)(rr + HR_SP);
+    act[2] = *(spell_t *)(rr + HR_LV);
     x002_flag_set_stub(0x246);
     act[3] = x012_list_spell_targets(list[k], act[1], act[2], act + 4, attr);
     x002_flag_clear_stub(0x246);
@@ -5034,7 +5052,7 @@ void x012_ring_colours(void);
 HELPER(0x06077790)
 ORIG(0x06077790) void x012_spell_ring(s16 unit, const u8 *range, const u16 *attr)
 {
-    u8 sp[24];
+    spell_t sp[24];
     s16 far, near;
     s32 best = 0, n, i;
     n = (s16)x012_castable(unit, 4, sp, 0);
