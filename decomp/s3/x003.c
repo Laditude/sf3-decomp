@@ -8,6 +8,7 @@
 #include "sf3.h"
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: text code 21 takes the whole id */
 #include "text_icons.h"    /* TI_COLOURS (colours 17, 18), TI_ICONS (the icon codes) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
 #include "config_page.h"   /* (options2a) Text Pause (x003_expand) and Instant, Message Speed 4 (x003_task) */
@@ -1554,7 +1555,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
 #endif
             goto put;
         } else if (code == 21) {
-            x003_msg_to(bank_spell_msg(x003_arg_take(4) & 127), w);   /* 0x4D2 + spell (banks.h) */
+            x003_msg_to(bank_spell_msg(x003_arg_take(4) & WIDE_SEL(SPELLS, 127, 0xFFFF)), w);   /* 0x4D2 + spell (banks.h) */
             goto put;
         } else if (code == 22) {
             s = x003_number_str(x003_arg_take(5), 0);
