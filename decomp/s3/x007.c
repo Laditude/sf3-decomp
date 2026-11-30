@@ -429,7 +429,7 @@ ORIG(0x06055CF8) u8 *x007_unit_marker(s32 id)
     s32 i;
     if (!u) return 0;
     p = X005_POOL;
-    for (i = 0; i <= 79; i++, p += 0x74)
+    for (i = 0; i <= X005_OBJ_LAST; i++, p += 0x74)
         if (*(u32 *)p == 0x0605D578 && *(u8 **)(p + 0x6C) == u) return p;
     return 0;
 }
