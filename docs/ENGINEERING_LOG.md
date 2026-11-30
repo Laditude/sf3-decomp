@@ -2120,3 +2120,4 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 - **room_aio** runs emu/one_room_play.py cases s1 s2 s3 sync cancel lock load2 load3 instant, one check each (PASS on its last line).
 - `queue --image CUE` (plan.json aio_image) points both at an existing image instead of the night's img_aio.
 - Next addition (not built): the battle preparation screenshot check with empty cells (its harness is on an unmerged branch).
+- 30 Nov 2026, wide ids phase 4 (46b): X005's object pool (pc_objects, PC_SZ_OBJECTS, 256), X006's block window (pc_view_blocks, six PC_SZ_X006_* tables, 8 to 16 blocks across, O99) and the effect slot tables (PC_SZ_FX_SPELL / PC_SZ_FX_SPECIAL filled with the Saturn's wrap) as PLATFORM_PC variables; decomp/include/pc_sizes.h holds the map and the Saturn's constants; x005/x006/x007/x008/x014/x022/x044 Saturn objects cmp-identical (docs/PC_SIZES.md section 6)
