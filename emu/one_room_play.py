@@ -20,6 +20,7 @@ room, the three name entries, the farewell and the fade into that campaign.
   load2 load3     Load of the real Scenario 2 / Scenario 3 save from Work/saves (internal memory): S1's closing pair (0x9E2,
                   0x9E3, not S3's 0x9B3 / 0x9B4; since round 58 IN9 with the leader's name code {0010}, the leader of the save,
                   GS+0x100: Medion 0x14 / Julian 7 here) and the fade into the save's own scene
+  s2 s3           (round 57 IN10) the yes / no prompt 0x96E answered No: no question, the farewell follows at once
   sync            (round 58 IN9) the farewell is S2's own line naming Medion ({0011}{0015}, unit 0x14)
   instant         Message Speed Instant (GS + 0xFC = 4) through the whole of --case-like s3 opening: the messages end at their own
                   pages (the textbug fix), the sequence of ids as with Normal
@@ -250,7 +251,12 @@ def run_campaign(a, case, quest=0):
         b = ()
         if t % 40 in range(20, 24): b = ('B',)
         if m in asks and len(p.entries) <= asks.index(m) and t % 40 in range(10, 14): b = ('DOWN',)   # No: the name entry opens
-        if quest == 3 and m == 0x99E and t % 40 in range(10, 14): b = ('DOWN',)   # S3's 'name everyone?' after the questions: No
+        # the yes / no after a line (0x96E, S3's 0x99E) is a window of its own (0x06068090): the stream no longer shows the line's
+        # place while it is up, so the answer keys on the last id shown (30 Nov: keyed on the stream, B chose Yes and S3 named all
+        # 40 units, which is S3's own feature but not what these cases test)
+        last = p.seq[-1][1] if p.seq else None
+        if quest == 3 and last == 0x99E and t % 40 in range(10, 14): b = ('DOWN',)   # S3's 'name everyone?' after the questions: No
+        if not quest and case in ('s2', 's3') and last == 0x96E and t % 40 in range(10, 14): b = ('DOWN',)   # no questionnaire: No
         if started_names and t % 240 in range(160, 164): b = ('START',)
         p.step(b)
         if started_names and t % 240 == 150: p.r.shot('entry')
@@ -282,14 +288,17 @@ def run_campaign(a, case, quest=0):
         else: C.check(0x981 in qs and max(qs) > 0x980, f'{case}: S3 asks S2\'s questions too (ids on from 0x981: up to {max(qs):#x})')
         first_q = next(f_ for f_, m_ in p.seq if m_ == 0x96E)
         last_n = max(f_ for f_, m_ in p.seq if m_ in want[7:13])
-        far = next(f_ for f_, m_ in p.seq if m_ == want[13])
-        C.check(last_n < first_q < far, f'{case}: order: the third name line at frame {last_n}, the prompt {first_q}, the farewell {far}')
+        far = next((f_ for f_, m_ in p.seq if m_ == want[13]), None)
+        C.check(far is not None and last_n < first_q < far, f'{case}: order: the third name line at frame {last_n}, the prompt {first_q}, the farewell {far}')
         if quest == 3: C.check(0x99E in got, f'{case}: S3\'s naming prompt 0x99E shown (answered No)')
         else: C.check(0x99E not in got, f'{case}: S2 has no naming prompt')
         flags = p.h.read(0x06030FA0, 0x200)
         C.say(f'{case}: flag bytes after the questions (0x06030FA0): {flags[:0x120].hex()}')
     else:
-        C.check(not qs, f'{case}: no questionnaire line is shown: {[hex(m) for m in qs]}')
+        if case in ('s2', 's3'):                    # round 57 IN10: only the yes / no prompt 0x96E, answered No here
+            C.check(qs == [0x96E], f'{case}: only the prompt 0x96E is shown, no question: {[hex(m) for m in qs]}')
+        else:
+            C.check(not qs, f'{case}: no questionnaire line is shown: {[hex(m) for m in qs]}')
     if case == 'sync':                               # IN9: Medion's name
         un, lead = line_units(a.cue, want[13])
         C.check(un == [0x14] and not lead, f'{case}: the farewell 0x{want[13]:X} names unit {un} by {{0011}} (want [0x14] Medion), leader code {lead}')
