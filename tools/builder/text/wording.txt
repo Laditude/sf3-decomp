@@ -445,6 +445,16 @@ item.enemy-friendship.summary	Adds friendships between enemies when a battle sta
 item.enemy-levelling.description	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
 item.enemy-levelling.name	Enemy Levelling
 item.enemy-levelling.summary	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
+item.enemy-movement-speed.description	Enemy units walk faster on the battle map: 1.5x, 2x, 3x or Instant (1x is the original pace). Guests (computer-controlled allies) walk at the normal speed. Combat scenes are unchanged. The speed is chosen here and fixed when the disc is built; there is no in-game setting for it.
+item.enemy-movement-speed.name	Faster enemy movement
+item.enemy-movement-speed.setting.speed.choice.instant	Instant
+item.enemy-movement-speed.setting.speed.choice.x1	1x (normal)
+item.enemy-movement-speed.setting.speed.choice.x1_5	1.5x
+item.enemy-movement-speed.setting.speed.choice.x2	2x
+item.enemy-movement-speed.setting.speed.choice.x3	3x
+item.enemy-movement-speed.setting.speed.help	1x is the original speed. Instant puts the enemy on its destination at once. Fixed when the disc is built, not changeable in the options menu.
+item.enemy-movement-speed.setting.speed.label	Enemy movement
+item.enemy-movement-speed.summary	Enemy units move faster on the battle map. Fixed when the disc is built.
 item.enemy-specials.description	Gives special attacks to generic enemies.
 item.enemy-specials.name	Enemy Specials
 item.enemy-specials.summary	Gives special attacks to generic enemies.

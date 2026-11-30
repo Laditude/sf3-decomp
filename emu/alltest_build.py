@@ -4,7 +4,7 @@
     python -I emu/alltest_build.py all|base|definitive OUT_DIR [--own-start]
 
 all: every switch of the Definitive preset (COLOUR_BLIND_PALETTE=3) and FIX_BLAZE_THAW, SNOW_FREEZE, TURN_ORDER_STRIP,
-FIRST_PERSON (ENEMY_MOVE_SPEED=5 until it was removed on 30 Nov 2026) (the switches the preset leaves off): OUT_DIR/alltest_on.cue, the list in
+FIRST_PERSON, ENEMY_MOVE_SPEED=5 (Instant; build-time only since 30 Nov 2026) (the switches the preset leaves off): OUT_DIR/alltest_on.cue, the list in
 switches_all.txt. base: no switch: OUT_DIR/alltest_off.cue. definitive: the Definitive preset's switches only (the
 builder's Definitive S3 build, which its recipe refuses to start while the template lists items it can't build yet:
 tools/nightly.py uses this one for the S3 image check): OUT_DIR/alltest_definitive.cue. The work folders are build_<mode>
@@ -23,7 +23,7 @@ from paths import DISC
 
 CUE = os.path.splitext(DISC)[0] + '.cue'
 DEF = [l.strip() for l in open(os.path.join(app_paths.REPO, 'decomp/presets/definitive.txt')) if l.strip() and not l.startswith('#')]
-EXTRA = ['FIX_BLAZE_THAW', 'SNOW_FREEZE', 'TURN_ORDER_STRIP', 'FIRST_PERSON']
+EXTRA = ['FIX_BLAZE_THAW', 'SNOW_FREEZE', 'TURN_ORDER_STRIP', 'FIRST_PERSON', 'ENEMY_MOVE_SPEED=5']
 ALL = [s for s in DEF if not s.startswith('COLOUR_BLIND_PALETTE')] + ['COLOUR_BLIND_PALETTE=3'] + EXTRA
 
 

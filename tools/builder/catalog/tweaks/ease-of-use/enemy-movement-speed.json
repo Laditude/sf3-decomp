@@ -1,0 +1,59 @@
+{
+  "format": 2,
+  "id": "enemy-movement-speed",
+  "kind": "mod",
+  "status": "available",
+  "order": 55,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "ENEMY_MOVE_SPEED"
+  },
+  "settings": [
+    {
+      "id": "speed",
+      "type": "choice",
+      "default": "x1",
+      "choices": [
+        {
+          "value": "x1"
+        },
+        {
+          "value": "x1_5"
+        },
+        {
+          "value": "x2"
+        },
+        {
+          "value": "x3"
+        },
+        {
+          "value": "instant"
+        }
+      ]
+    }
+  ],
+  "discs": [
+    "S3"
+  ],
+  "setting_switches": {
+    "speed": {
+      "switch": "ENEMY_MOVE_SPEED",
+      "values": {
+        "x1": 1,
+        "x1_5": 2,
+        "x2": 3,
+        "x3": 4,
+        "instant": 5
+      }
+    }
+  },
+  "x-type": "Battle",
+  "x-decided": "15 Nov 2026 (the user, chat and sheet): options 1x, 1.5x, 2x, 3x and Instant; enemies only (guests walk at the normal speed); the automatic cursor is its own item (faster-auto-cursor). 30 Nov 2026 (the user, round 62): \"Remove the enemy move speed, it's not worth that size - move speed can remain fixed, the default pace is fine\" (the options page's row went). Follow-up, 30 Nov 2026: \"I was unaware about the space cost of the speedup being an in-game setting - it could still be allowed as a build-time mod.\"",
+  "x-built": "15 Nov 2026: valued engine switch ENEMY_MOVE_SPEED (decomp/include/options.h; the builder maps the setting speed to it, setting_switches), X007 x007_ai_turn (0x06058528: the unit object's speed +52 / acceleration +56 of 0x80000 / 0x40000 become 0xC0000 / 0x60000, 0x100000 / 0x80000, 0x180000 / 0xC0000 for an enemy) and x007_unit_walk_path (0x06059820: Instant keeps the per-cell record updates, skips move_to and wait_move, puts the object on the last cell, still, facing the last step). Enemy = record +0x97 none of 0, 3, 6, 7, 8, 9 (the win check's test), so guests and the player's own units walk as before. 30 Nov 2026: BUILD-TIME ONLY again (round 62 follow-up): not in the Definitive or any preset, no options page row (CONFIG_PAGE does not read it; the game-state nibble 0x113 low stays reserved); a chosen speed costs X007 36-228 bytes, nothing when the item is off."
+}

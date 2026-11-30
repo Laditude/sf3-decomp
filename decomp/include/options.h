@@ -710,8 +710,19 @@
 #define OPT_FIX_HEALER_CLASSES 0
 #endif
 
-/* ENEMY_MOVE_SPEED (Faster enemy movement) removed on 30 Nov 2026 at the user's request ("it's not worth that size - move speed can
- * remain fixed, the default pace is fine"): enemies walk at the original's pace; the switch no longer exists (x007-room, O178) */
+/* X007 0x06059820 (x007_unit_walk_path) and 0x06058528 (x007_ai_turn): how fast an enemy (record +0x97 none of 0, 3, 6, 7, 8, 9: not a
+ * guest or the player's own) walks on the battle map. A VALUED switch (0 off, the original's pace; the builder bakes it from the item's
+ * setting, the tools take NAME=N): 1 is 1x (no change), 2 is 1.5x (the unit object's speed +52 0xC0000, acceleration +56 0x60000; the
+ * game's 0x80000 / 0x40000), 3 is 2x (0x100000 / 0x80000, the game's own walk-back values), 4 is 3x (0x180000 / 0xC0000), 5 is Instant
+ * (the per-cell record updates kept, the object put on the last cell, still, facing the last step). BUILD-TIME ONLY since 30 Nov 2026
+ * (round 62 follow-up: the options page's row went, "it's not worth that size"; "it could still be allowed as a build-time mod"):
+ * CONFIG_PAGE does not read it, the game state's nibble (0x113 low) stays reserved. Catalog enemy-movement-speed (setting speed) */
+#ifndef OPT_ENEMY_MOVE_SPEED
+#define OPT_ENEMY_MOVE_SPEED 0
+#endif
+#if OPT_ENEMY_MOVE_SPEED < 0 || OPT_ENEMY_MOVE_SPEED > 5
+#error "OPT_ENEMY_MOVE_SPEED is 0 (off), 1 (1x) to 5 (Instant)"
+#endif
 
 /* X007 0x0605A1D0 (x007_battle, the turn-start flight of the cursor to the next unit: twice the speed, faster ramps, the camera
  * rig with it) and 0x06058804 (x007_target_pick, the AI's target cursor: the marker at twice the speed, 5 frames' pause at
