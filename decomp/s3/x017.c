@@ -4,6 +4,7 @@
  * Slots 0-7 are exports (0x06088000 + 12 k). The code is 0x06088060-0x0608D7E4, data after it. Functions not in this
  * file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
@@ -688,7 +689,7 @@ drawn:
             c = 0;
         }
         y = row * 14 + 14;
-        x003_text_at(MON_ID(REC) + 0x19F, win, 80, y);
+        x003_text_at(CLS_NAME(REC) + 0x19F, win, 80, y);
         x003_number_style(8);
         x003_number(REC[0x13], 2, win, 0xB4, y);
     }
@@ -902,7 +903,7 @@ ORIG(0x060894E8) s32 x017_unit_stats(u32 win, s32 unit, s32 mode)
         x003_style_reset();
         x017_name_arg(unit, 0);
         w = x003_msg_width(0x137);
-        c = MON_ID(r) + 0x19F;
+        c = CLS_NAME(r) + 0x19F;
         x003_text_at(c, win, w + 20, 0);
         w += x003_msg_width(c);
         x003_string(S_L, win, w + 30, 0);
@@ -1499,7 +1500,7 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
         x017_name_arg(unit, 0);
         x003_text_at(0x137, win, 4, 20);
         x003_style_reset();
-        x003_text_at(MON_ID(x002_record(unit)) + 0x19F, win, 4, 33);
+        x003_text_at(CLS_NAME(x002_record(unit)) + 0x19F, win, 4, 33);
         x003_string(S_LV, win, 4, 46);
         x003_number_style(8);
         x003_number(r[0x13], 2, win, 46, 46);
@@ -2250,7 +2251,7 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
     x017_name_arg(unit, 0);
     x003_text_at(0x137, win, 4, 20);
     x003_style_reset();
-    c = MON_ID(x002_record(unit));
+    c = CLS_NAME(x002_record(unit));
     if (PAGE_MODE == 2)
         x017_page_range(win, unit);
     else {
