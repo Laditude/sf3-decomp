@@ -2561,7 +2561,7 @@ needs no new table.
 - **Per-scenario zones (30 Nov 2026; DECISIONS round 58 LD1, "load time savings are far more valuable than disc space"; `tools/disc/zones.py`,
   `zone_hot.py`, `zone_hot.json`; `Work/runs/agents/2026-11-30_zones_handover.md`).** The third order still leaves S1's and S2's data 100k+ sectors
   from the base's small shared files a scene reads (X012, X021, the songs, KAO faces, ITEM_CG, CBW/CBP/CBF), each 390-480 ms of seek against 80-100 ms
-  beside. The all-in-one now lays out `ORDER_ALL_ZONES = rest pre basemb pcore:S1 S1:FKMSTC pcore:S2 S2:FKMSTC` (`basemb`: the base in order with the
+  beside. The all-in-one now lays out `ORDER_ALL_ZONES = rest pre basemb pcore:S1 S1:STFKMC pcore:S2 S2:STFKMC (30 Nov, second run: scripts and text S, T first in a zone, S2's were 27k sectors away)` (`basemb`: the base in order with the
   banks right after its modules; each scenario's own modules in front of its data) and `space_share.write` builds each scenario's zone: its directory
   in front of its modules, then in front of its scene data copies (second extents, the same bytes) of the files `zone_hot.json` lists, and the
   scenario's directory records name the copies. The root directory (S3) names the originals, so S3 reads what it read. 1ST's file table and the banks'
