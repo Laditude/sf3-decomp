@@ -7285,3 +7285,17 @@ Found by SF3PC's `widecheck` (the same program with `OPT_WIDE_MONSTER_IDS` off a
   same RNG state. The same holds at later scene starts that rebuild the unit records in a loop (town: frames 8,260-8,267). In
   battle 13.4 the first window (16,783) is followed by single-byte differences in the game state area (0x06030C5E-0x06031B5E,
   0x06035CA4...) for the rest of the run: a phase shift of timers and later random draws, not traced to a logic difference.
+
+- **The combat polygon limit, cause (wide ids phase 2, 30 Nov 2026).** The "512" is X014's gouraud numbering, not a pool size of the parts or
+  items. `x014_models_init` (0x06094184) gives 1ST's gouraud library (`sgl_gour_init`, 0x06013274) 0x400 colour records of 8 bytes at
+  *0x0609A520 = 0x060B6000-0x060B7FFF and a shade table (a halfword a point, *0x0609A51C = 0x060B5C00, 512 entries); the records are VDP1
+  colour tables, handle 0xFA00 + record (VDP1 address handle x 8, 0x7D000-0x7F000). `x014_model_load` (0x060948CC) gives the near model
+  base 0xFA00 and the far one 0xFC00; `x014_gouraud_number` (0x0609623C) numbers every polygon of every variant n = 0, 1, ... and writes
+  base + n into its attribute word +8, but stops counting at 0x200: with the test `n > 0x1FF`, polygon 513 and every later one still write
+  base + 0x200. For the near model that is the far model's first record (a shared colour, harmless); **for the far model it is record
+  0x400, 0x060B8000, the head of the part pool** (110 x 0xA4 bytes, *0x0609A554): `sgl_gour_shade` (0x060132A8) stores the polygon's four
+  vertex colours there on every lit draw, so part record 0's number and its child pointer become colours (0xDEF7D2A0 is two of them), and
+  the part tree is walked through them: the crash, and the reads of the pools around. X044's twin (0x0607A0F0) tests `n > 0x1FE`, one
+  lower, so its last record is 0x3FF and it cannot reach the pool. The items pool (146 x 56 at 0x060B0000) is not touched by the numbering;
+  it follows the part records. Textures end at 0x7D000 and 0xFF00 (0x7F800) starts the shared tables, so 1,280 records (640 a side) is the
+  most the handle space has. PC: `pc_model_polys` (sf3.h), X014 and X044 `*_models_init`, `*_model_load`, `*_gouraud_number`; docs/PC_SIZES.md P30.
