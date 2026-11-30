@@ -264,7 +264,10 @@ def run_campaign(a, case, quest=0):
                    and not any(0x96F <= m_ <= 0x990 or m_ in want[13:] for m_ in p.ids_seen()))
         if wait_no and t % 40 in range(10, 14): b = ('RIGHT',)
         if started_names and not wait_no and t % 240 in range(160, 164): b = ('START',)
+        n_ent = len(p.entries)
         p.step(b)
+        if len(p.entries) > n_ent:                       # an entry opened: Start at once, so the run's B presses type nothing
+            p.run(30); p.r.shot('entry'); p.tap('START', 30)   # (typed names can match: the game then says 'same name as ...')
         if started_names and t % 240 == 150: p.r.shot('entry')
         if p.msg() == want[13] and not shot_f:           # the farewell typed out: its picture (the name shown)
             p.run(150); p.r.shot('farewell'); shot_f = True
