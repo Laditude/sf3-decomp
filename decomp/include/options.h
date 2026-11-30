@@ -320,6 +320,38 @@
 #define OPT_WIDE_MONSTER_IDS 0
 #endif
 
+/* Wide ids on the PC (docs/WIDE_IDS.md; decomp/include/wide_ids.h has the accessors and the sidecar addresses): one switch
+ * per id kind, each widening that kind's id past the Saturn's width where the layout allows (16 bits, 0xFFFF the end mark;
+ * characters 1,024). A PC-only capacity change: every one stays 0 on the Saturn, and with any of them 1 the build refuses
+ * to compile without PLATFORM_PC (the #error below). Phase 0 (30 Nov 2026) is the switches and the header only: no site
+ * is converted yet, so on or off nothing changes. Extensions of SF3PC: in no preset, no catalog item */
+#ifndef OPT_WIDE_ITEMS
+#define OPT_WIDE_ITEMS 0        /* items: the 9-bit word, the depot and deals nibbles */
+#endif
+#ifndef OPT_WIDE_SPELLS
+#define OPT_WIDE_SPELLS 0       /* spells: the byte slots, text code 0x7F */
+#endif
+#ifndef OPT_WIDE_CLASSES
+#define OPT_WIDE_CLASSES 0      /* classes: the byte at record +0x78, tiers from a table */
+#endif
+#ifndef OPT_WIDE_CHARS
+#define OPT_WIDE_CHARS 0        /* characters: 1,024 (the Saturn's 60, engine maximum 126) */
+#endif
+#ifndef OPT_WIDE_BATTLES
+#define OPT_WIDE_BATTLES 0      /* battles: `id & 0x7F`, the won flags and rounds table */
+#endif
+#ifndef OPT_WIDE_FACES
+#define OPT_WIDE_FACES 0        /* faces and portraits: the 300-row face table, the 0x80 monster slot flag */
+#endif
+#ifndef OPT_WIDE_SHOPS
+#define OPT_WIDE_SHOPS 0        /* shops: X023's 41 lists */
+#endif
+#ifndef PLATFORM_PC
+#if OPT_WIDE_ITEMS || OPT_WIDE_SPELLS || OPT_WIDE_CLASSES || OPT_WIDE_CHARS || OPT_WIDE_BATTLES || OPT_WIDE_FACES || OPT_WIDE_SHOPS
+#error "OPT_WIDE_ITEMS/SPELLS/CLASSES/CHARS/BATTLES/FACES/SHOPS are PC-only (PLATFORM_PC): the Saturn build keeps the original widths"
+#endif
+#endif
+
 /* The 14 engine bug fixes of 14 Nov 2026 (the user's decision on the bug sheet: Core bug fixes, on in every template but
  * Base; docs/BUGS_AND_FIXES.md, Work/analysis/bug_fix_assessment.md for the sites and why). Each is a few tokens in an
  * engine module (decomp/s3), switch off byte-identical, in the presets other than base. Catalog core/bug-fixes/<item>.json. */
