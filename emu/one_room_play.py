@@ -254,8 +254,13 @@ def run_campaign(a, case, quest=0):
         # the yes / no after a line (0x96E) is a window of its own (0x06068090): the stream no longer shows the line's
         # place while it is up, so the answer keys on the last id shown
         last = p.seq[-1][1] if p.seq else None
-        if not quest and case in ('s2', 's3') and last == 0x96E and t % 40 in range(10, 14): b = ('RIGHT',)  # no questionnaire: No (X011's question: left yes, right no)
-        if started_names and t % 240 in range(160, 164): b = ('START',)
+        # no questionnaire: No. X011's question (0x0606B15C) takes left = yes, right = no (PAD_REPEAT 0x4000 / 0x8000) and draws its
+        # label (message 0x77 / 0x78) through the stream, so the last id shown is the label, not 0x96E: answer from 0x96E seen until
+        # a question (0x96F on) or the farewell is shown, and no Start while it waits
+        wait_no = (not quest and case in ('s2', 's3') and 0x96E in p.ids_seen()
+                   and not any(0x96F <= m_ <= 0x990 or m_ in want[13:] for m_ in p.ids_seen()))
+        if wait_no and t % 40 in range(10, 14): b = ('RIGHT',)
+        if started_names and not wait_no and t % 240 in range(160, 164): b = ('START',)
         p.step(b)
         if started_names and t % 240 == 150: p.r.shot('entry')
         if p.msg() == want[13] and not shot_f:           # the farewell typed out: its picture (the name shown)
@@ -263,6 +268,7 @@ def run_campaign(a, case, quest=0):
         if want[-1] in p.ids_seen() and t > 100 and not p.in_room() and p.where()[1] == last_scene: break
     p.run(60); p.r.shot('after')
     got = [m for m in p.ids_seen() if m not in WAKE]
+    C.say(f'{case}: low ids shown (window labels etc.): {[(f_, hex(m_)) for f_, m_ in p.seq if m_ < 0x100][:12]}')
     ids = [m for m in got if m in want]
     ok_seq = []
     for m in got:
