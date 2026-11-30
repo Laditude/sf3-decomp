@@ -2068,3 +2068,14 @@ decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRI
   Load cases changed (the leader read at the closing line), the Synchronology's farewell names unit 0x14.
 - **WM1 (wide-mon-fix, 30 Nov 2026)**: `mon_bank_load` (WIDE_MONSTER_IDS) reads the bank file only when the directory has it and the slot lies inside it (`mon_file_has`): the original S3 disc has no `_MBANK.BIN` and the read never completed (hang at scene 4.1); the scene-start 7-record window found by SF3PC widecheck is cycle timing from the switch's X003 code (ENGINE_NOTES, not a logic difference). Test `tools/decomp/wide_ids_bankfile_test.py`.
 - 30 Nov 2026, wide ids phase 6 (shops, the pilot): X023 reads of the shop id's row, town and list through WIDE_SEL(SHOPS, ...) with PLATFORM_PC helpers over PC_IDX_SHOPS planes 0-3; Saturn x023.c object identical to main (cmp of the .o); recipe and site table in docs/WIDE_IDS.md sections 5-6; proof w6_fit/w6_fit_sync.
+## The 4MB-only RAM cartridge read cache (cartcache, 30 Nov 2026, branch ramcart-cache on combat-load-1)
+
+- `OPT_RAMCART_CACHE` (options.h; catalog `tweaks/ease-of-use/ramcart-cache.json`, `cart_only: true`, words through `wording.set_text`; BUILDER_GUIDE section "4MB only"): 1ST's CD read queue keeps
+  the files it reads into work RAM in the 4 MB RAM cartridge and serves later reads by a copy (64 KB a frame); read-aheads of a cached file are skipped. Cartridge detection and A-bus set-up at
+  `s1st_cd_init` from Sega's Technical Bulletin 47 (ID 0x5C at 0x24FFFFFF, 1 written to 0x257EFFFE, ASR0 0x23301FF0, AREF 0x13): unverified on real hardware. ENGINE_NOTES "The RAM cartridge read cache".
+- The code sits in `RC_*` macros: the packed build keeps 0x06011B54, 0x06011CA0 and 0x06012238 original for want of room, and `hybrid.py` refuses a kept function whose text names `OPT_`; the
+  macros hide it as `DEBUG_ON` does. The packed 1ST with the switch off is byte-identical to combat-load-1's (cmp of 1ST.BIN, `build_modules.py --pack --pack-keep`); with it on the packed
+  build refuses (the kept functions carry option code, which banks_build tolerates: the relink builds them).
+- Plan: a `cart_only` mod makes the plan need the cartridge and warns on the no-cartridge target (fix: the cartridge target); `tools/builder/test_ramcart_cache.py`.
+- Checks queued (rc_*): fitcheck, fitcheck with the switch, the Definitive with it, boot_check with and without the cartridge, combat timing runs with and without the cartridge. Results in the handover.
+

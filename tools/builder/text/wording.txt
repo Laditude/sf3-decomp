@@ -920,6 +920,10 @@ item.raised-tile-flips-fix.changes	Raised tiles with a flip bit are drawn flippe
 item.raised-tile-flips-fix.description	A raised tile on the polygon map with a flip bit writes its flags far past the quad table and is drawn unflipped (X006 0x06047EF8; S3's LEMON has 15 such tiles, BARRIE one; S2's S_SOTO 30 and TANK00 2). The fix writes them in the quad's own attributes, so those tiles are drawn flipped.
 item.raised-tile-flips-fix.name	Raised tiles drawn flipped
 item.raised-tile-flips-fix.summary	Raised tiles with a flip bit are drawn flipped (S3's LEMON and BARRIE maps).
+item.ramcart-cache.changes	Files read twice come from the 4 MB RAM cartridge the second time (4MB only; no effect without the cartridge)
+item.ramcart-cache.description	The game re-reads the same files from the disc over and over: the battle map after every combat (about 400 KB, the biggest part of the black screen when a combat ends), the combat scene's stage, units and attack files, the leader's sprites and the item pictures at every scene change. With this tweak, and only when a 4 MB RAM cartridge is detected at the start, every file the game reads into memory is also copied into the cartridge (3.5 MB, the oldest files making room for new ones), and each later read of it is a copy from the cartridge. The first combat of a battle is as slow as before; the following ones are shorter, by an estimated one to two seconds each. Nothing else changes, songs start at the same points; the changed timing can make random outcomes differ. With no cartridge, or a 1 MB one, the game plays exactly as without this tweak. The cartridge must be in the console (in an emulator: the 4 MB RAM cartridge option on). The cartridge set-up is written from Sega's documentation but has not been tried on a real Saturn.
+item.ramcart-cache.name	Faster loads with the RAM cartridge (4MB only)
+item.ramcart-cache.summary	With the 4 MB RAM cartridge in the console, files the game has read once are kept in it and read again from there instead of the disc. Without the cartridge it does nothing.
 item.remove-slowdown.description	Removes slowdown from the game, keeping it at 30 FPS.
 item.remove-slowdown.name	Remove Slowdown
 item.remove-slowdown.notes	On real hardware this depends on measurement, and it may become emulator-only.
@@ -1551,6 +1555,7 @@ msg.plan.built_for_the_4_mb_ram	Built for the 4 MB RAM cartridge.
 msg.plan.cart_needed	needed
 msg.plan.cart_not_needed	not needed
 msg.plan.cart_not_needed_advised	not needed, though advised (see the warning)
+msg.plan.cart_only_needs_the_cartridge	{names} works only with the 4 MB RAM cartridge, which this target does not have, so it would do nothing.
 msg.plan.cast_effect	{total} characters (the original {original_chars} and {added} added): about {extra_ram} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is {save_bytes} bytes, {fit}. The 4 MB RAM cartridge is {cart}. The engine holds up to {char_max} characters.
 msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
 msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.

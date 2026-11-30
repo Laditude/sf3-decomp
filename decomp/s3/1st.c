@@ -1001,6 +1001,65 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
     s1st_09D0C(3, 5);
 }
 
+#if OPT_RAMCART_CACHE
+/* RAMCART_CACHE (options.h; "4MB only"): the CD reads of the load queue served from the 4 MB RAM cartridge after the first
+ * time. The cartridge is at A-bus CS0, cache-through 0x22400000-0x227FFFFF; 0x22400000-0x2243FFFF stay the other cartridge
+ * users' (BANK_DIR_CART, the Extended specials block); the cache is 0x22440000-0x227EFFFF:
+ *   header 0x22440000: +0 magic, +4 next data address (the write point), +8 next entry slot, +12 the cached read being
+ *     copied (its record's address, 0 none), +16 its source, +20 its destination, +24 bytes left, +28 its total,
+ *     +32 hits, +36 fills, +40 bytes served, +44 bytes filled (counters, for the measurements), +0x60 the pending
+ *     read-ahead of each load slot {byte offset, bytes asked, -} x 8 (12 bytes each, to 0xC0)
+ *   entries 0x22440100: 128 x 32 bytes {dir word 0, dir word 1, offset, bytes asked, length, cartridge address, valid, -}
+ *   data 0x22442000-0x227EFFFF, written round the ring: a new file goes at the write point (to the start when it does not
+ *     fit) and the entries it overwrites are dropped (first in, first out; none over 512 KB; none that a queued read holds)
+ * The key is the file's directory entry (its first two words, the disc address and the size: a scenario bank's directory
+ * gives other files other extents, so a switch needs no flush) with the read's byte offset and bytes asked. Only reads into
+ * work RAM, 4-byte aligned. Not on the cartridge (the ID byte is not 0x5C) or not set up: nothing here runs */
+#define RC_ID           MEM8(0x24FFFFFF)           /* the cartridge's ID byte: 0x5A 1 MB, 0x5C 4 MB, else none (Sega ST-TECH 47) */
+#define RC_INIT         MEM16(0x257EFFFE)          /* the cartridge's initialisation address: 1 written as a word */
+#define RC_ASR0         MEM32(0x25FE00B0)          /* SCU's A-bus set register */
+#define RC_AREF         MEM32(0x25FE00B8)          /* SCU's A-bus refresh register */
+#define RC_HDR          0x22440000
+#define RC_MAGIC        0x52434331                 /* 'RCC1' */
+#define RC_W(o)         MEM32(RC_HDR + (o))
+#define RC_ENT          (RC_HDR + 0x100)
+#define RC_NENT         128
+#define RC_DATA         0x22442000
+#define RC_END          0x227F0000
+#define RC_MAXLEN       0x80000
+#define RC_CHUNK        0x10000                    /* bytes copied from the cartridge a frame */
+#define RC_PF(slot)     (RC_HDR + 0x60 + (slot) - RC_SLOT0)   /* a load slot's pending read-ahead, at the slot's own offset (12 bytes each: no division) */
+#define RC_REC(i)       (0x06024400 + (i) * 32)    /* 1ST's read records (the loader's, below) */
+#define RC_SLOT0        0x060237E4
+#define RC_READY()      (RC_ID == 0x5C && RC_W(0) == RC_MAGIC)
+
+/* the cartridge made ready, once at the boot (s1st_cd_init, before GFS: the directory table may sit there too): the ID
+ * read, the initialisation word, the A-bus registers (Sega's Saturn Technical Bulletin 47, "Extended RAM cartridge":
+ * ID check at 0x24FFFFFF, write 1 as a word to 0x257EFFFE, A-bus set register 0x25FE00B0 = 0x23301FF0 (CS0 and CS1
+ * only), refresh 0x25FE00B8 = 0x13), then a write and read-back at both ends of the cache's room; the cache emptied.
+ * Without a 4 MB cartridge it reads one byte and stops. UNVERIFIED ON REAL HARDWARE (Beetle needs none of it) */
+static inline __attribute__((always_inline)) void rc_init(void)
+{
+    u32 i;
+    if (RC_ID != 0x5C)
+        return;
+    RC_INIT = 1;
+    RC_ASR0 = 0x23301FF0;
+    RC_AREF = 0x13;
+    MEM32(RC_HDR + 0x80) = 0x12345678;
+    MEM32(RC_END - 4) = 0x9ABCDEF0;
+    if (MEM32(RC_HDR + 0x80) != 0x12345678 || MEM32(RC_END - 4) != 0x9ABCDEF0)
+        return;
+    for (i = 0; i < 0x1100; i += 4)
+        RC_W(i) = 0;
+    RC_W(4) = RC_DATA;
+    RC_W(0) = RC_MAGIC;
+}
+#define RC_INIT_CALL    rc_init()
+#else
+#define RC_INIT_CALL
+#endif
+
 /* the loader set up: its queues and the 16 read records cleared, the 8 load slots emptied, GFS set up (9 open files,
  * the directory at 0x06024620, 0x514 entries) until it succeeds (error -23: back to the BIOS's menu); 0.
  * OPT_SCENARIO_BANKS: the directory at BANK_DIR_TABLE (1,621 entries: S3's files and a scenario's; work RAM-L, or the
@@ -1009,6 +1068,7 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 ORIG(0x06011B54) s32 s1st_cd_init(void)
 {
     s32 i;
+    RC_INIT_CALL;
     MEM32(0x06021548) = 1;
     MEM32(0x060237DC) = 0;
     MEM32(0x060237D8) = 0;
@@ -1064,6 +1124,162 @@ ORIG(0x06011C28) void s1st_cd_close(void)
                                                    * argument, +24 state (2 to open, 1 reading) */
 #define LOAD_SLOTS(i)       (0x060237E4 + (i) * 12)   /* load slot: +0 file id, +4 sectors left, +8 GFS handle */
 
+#if OPT_RAMCART_CACHE
+/* a read's bytes asked as the cache keys it (more than 0xFFFFF: the whole file) */
+#define RC_REQ(b)           ((s32)(b) > 0xFFFFF ? 0x01000000u : (u32)(b))
+/* a destination the cache serves: work RAM-L or -H, 4-byte aligned */
+#define RC_DEST_OK(to)      (!((to) & 3) && ((((u32)(to)) >> 20) == 0x002 || (((u32)(to)) >> 20) == 0x060))
+
+/* n bytes (a multiple of 4 on the cartridge side; the destination's last 1-3 bytes are written singly) between the
+ * cartridge and work RAM through cache-through addresses, by long words (the cartridge is read and written whole
+ * words only) */
+static inline __attribute__((always_inline)) void rc_copy_in(u32 d, u32 s, u32 n)
+{
+    for (; n >= 4; n -= 4, d += 4, s += 4)
+        MEM32(d) = MEM32(s);
+    if (n) {
+        u32 v = MEM32(s);
+        for (; n; n--, d++, v <<= 8)
+            MEM8(d) = v >> 24;
+    }
+}
+
+/* the entry (address) of the file's read in the cache, else 0 */
+static inline __attribute__((always_inline)) u32 rc_find(u32 id, u32 off, u32 req)
+{
+    u32 d = MEM32(0x06024618) + id * 12, k0 = MEM32(d), k1 = MEM32(d + 4), e, i;
+    for (i = 0; i < RC_NENT; i++) {
+        e = RC_ENT + i * 32;
+        if (MEM32(e + 24) && MEM32(e) == k0 && MEM32(e + 4) == k1 && MEM32(e + 8) == off && MEM32(e + 12) == req)
+            return e;
+    }
+    return 0;
+}
+
+/* a read's file kept: the record's bytes (just read into its address) copied to the cache's write point. Skipped when it
+ * would overwrite an entry that a queued read holds */
+static inline __attribute__((always_inline)) void rc_store(u32 rec)
+{
+    u32 id = MEM32(rec), to = MEM32(rec + 4), len = MEM32(rec + 12), n = (len + 3) & ~3u, wp = RC_W(4), d, i, j, e, slot;
+    u32 req = MEM32(rec + 28) == 2 ? 0x01000000u : len;
+    if (!len || len > RC_MAXLEN)
+        return;
+    if (wp + n > RC_END)
+        wp = RC_DATA;
+    slot = RC_ENT + (RC_W(8) % RC_NENT) * 32;
+    d = MEM32(0x06024618) + id * 12;
+#define RC_VICTIM(e)    (MEM32((e) + 24) && ((e) == slot || !(MEM32((e) + 20) >= wp + n || MEM32((e) + 20) + ((MEM32((e) + 16) + 3) & ~3u) <= wp)                          || (MEM32(e) == MEM32(d) && MEM32((e) + 4) == MEM32(d + 4) && MEM32((e) + 8) == MEM32(rec + 8) && MEM32((e) + 12) == req)))
+    for (i = 0; i < RC_NENT; i++) {
+        e = RC_ENT + i * 32;
+        if (RC_VICTIM(e))
+            for (j = 0; j < 16; j++)
+                if (MEM32(RC_REC(j) + 24) && MEM32(RC_REC(j) + 28) == e)
+                    return;
+    }
+    for (i = 0; i < RC_NENT; i++) {
+        e = RC_ENT + i * 32;
+        if (RC_VICTIM(e))
+            MEM32(e + 24) = 0;
+    }
+    RC_W(8) = RC_W(8) + 1;
+    rc_copy_in(wp, (to & 0x0FFFFFFF) | 0x20000000, n);
+    MEM32(slot) = MEM32(d);
+    MEM32(slot + 4) = MEM32(d + 4);
+    MEM32(slot + 8) = MEM32(rec + 8);
+    MEM32(slot + 12) = req;
+    MEM32(slot + 16) = len;
+    MEM32(slot + 20) = wp;
+    MEM32(slot + 24) = 1;
+    RC_W(4) = wp + n;
+    RC_W(36) = RC_W(36) + 1;
+    RC_W(44) = RC_W(44) + len;
+}
+/* the load queue's statements (the cache's code is in these macros, so that a function the packed build keeps as the original's code
+ * carries no OPT_ text: hybrid.py kept_with_options; the relinked build, which has the switches on, expands them) */
+#define RC_JOB_DECL       u32 rcok = RC_READY(), rcact = 0, rcdone = 0, rchit = 0      /* s1st_load_job: the cache set up; the cached read being copied (its record); it ended; one begins */
+#define RC_ACT            rcact
+#define RC_JOB_ACTIVE     if (rcok && RC_W(12)) {                   /* a cached read under way: only if it is this record's and still reading */ \
+        if (RC_W(12) == LOAD_REC(LOAD_INDEX) && MEM32(RC_W(12) + 24) == 1) \
+            rcact = RC_W(12); \
+        else \
+            RC_W(12) = 0; \
+    }
+#define RC_GFS_STATE(c)   if (rcact) {                              /* the cartridge's copy, RC_CHUNK bytes a frame */ \
+            u32 n = RC_W(24) > RC_CHUNK ? RC_CHUNK : RC_W(24); \
+            rc_copy_in(RC_W(20), RC_W(16), n); \
+            RC_W(16) += n; \
+            RC_W(20) += n; \
+            RC_W(24) -= n; \
+            if (RC_W(24)) { \
+                stat = 1; \
+                bytes = 0; \
+            } else { \
+                stat = 0; \
+                bytes = RC_W(28); \
+                rcdone = 1; \
+            } \
+        } else c
+#define RC_JOB_DONE       if (rcdone) { \
+            RC_W(12) = 0; \
+            RC_W(32) += 1; \
+            RC_W(40) += bytes; \
+        } else if (rcok && (MEM32(rec + 28) == 1 || MEM32(rec + 28) == 2) && bytes >= (s32)MEM32(rec + 12)) \
+            rc_store(rec)                    /* a first read: kept before its callback may change it */
+#define RC_UNLESS_CACHED  if (!rcdone)
+#define RC_JOB_HIT        if (rcok && MEM32(rec + 28) >= RC_ENT) {  /* a file in the cache: copied from the cartridge, no disc read */ \
+            u32 e = MEM32(rec + 28); \
+            RC_W(12) = rec; \
+            RC_W(16) = MEM32(e + 20); \
+            RC_W(20) = (MEM32(rec + 4) & 0x0FFFFFFF) | 0x20000000; \
+            RC_W(24) = MEM32(e + 16); \
+            RC_W(28) = MEM32(e + 16); \
+            rchit = 1; \
+        }
+#define RC_IF_NOT_HIT     if (!rchit)
+#define RC_FLUSH          if (RC_READY()) RC_W(12) = 0
+#define RC_DROP(id)       if (RC_READY() && RC_W(12) && MEM32(RC_W(12)) == (u32)(id)) RC_W(12) = 0
+/* s1st_load_cb: the cache set up and the file's directory entry in range; the file's entry in the cache; the read to be kept when it ends; the bytes asked */
+#define RC_CB_DECL        u32 rcok = RC_READY() && (u32)id < MEM32(0x06024614), rce = 0, rcf = 0, rcr = RC_REQ(bytes)
+#define RC_CB_LOOKUP      MEM32(rec + 28) = 0; \
+    if (rcok && (!to || RC_DEST_OK(to))) { \
+        if (k < 8 && to && MEM32(slot + 4)) {      /* a read-ahead of this file is under way: the file system serves it; kept if it is this read's */ \
+            if (MEM32(RC_PF(slot)) == (u32)offset && MEM32(RC_PF(slot) + 4) == rcr) \
+                rcf = 1; \
+        } else { \
+            rce = rc_find(id, offset, rcr); \
+            rcf = !rce && to; \
+        } \
+    } \
+    if (rce) {                                    /* in the cache: no slot, no file system */ \
+        MEM32(rec + 12) = MEM32(rce + 16); \
+        if (to) \
+            MEM32(rec + 28) = rce; \
+    }
+#define RC_IF_MISS        if (!rce)
+#define RC_CB_SEEKED      if (rcok) {                               /* this read positions the file: the read-ahead's key */ \
+            MEM32(RC_PF(slot)) = offset; \
+            MEM32(RC_PF(slot) + 4) = rcr; \
+        }
+#define RC_CB_KEEP        if (rcf) MEM32(rec + 28) = rcr == 0x01000000 ? 2 : 1       /* a read into RAM that the file system serves: kept when it ends */
+
+#else
+#define RC_JOB_DECL
+#define RC_ACT            0
+#define RC_JOB_ACTIVE
+#define RC_GFS_STATE(c)   c
+#define RC_JOB_DONE
+#define RC_UNLESS_CACHED
+#define RC_JOB_HIT
+#define RC_IF_NOT_HIT
+#define RC_FLUSH
+#define RC_DROP(id)
+#define RC_CB_DECL
+#define RC_CB_LOOKUP
+#define RC_IF_MISS
+#define RC_CB_SEEKED
+#define RC_CB_KEEP
+#endif
+
 #if OPT_FIX_CD_STALL
 /* the stall watch (options.h OPT_FIX_CD_STALL), after s1st_sound_pump in its slot (the load job's slot has no room
  * for it in the packed build); no_reorder keeps the two in this order, the pump first */
@@ -1082,6 +1298,7 @@ ORIG(0x06011CA0) void s1st_load_job(void)
 {
     s32 out[3], stat, bytes, i;
     u32 rec, cell;
+    RC_JOB_DECL;
 #if OPT_FIX_CD_STALL
     if (LOAD_STOP)
         s1st_load_unstall();                /* the stall watch: may lift the pause (options.h); without the fix the
@@ -1093,11 +1310,12 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     LOAD_BUSY = 1;
     gfs_1A51C(&out[0]);
     gfs_1B2D0(&out[1], &out[2], &stat);
-    if (stat == 0)
+    RC_JOB_ACTIVE;
+    if (stat == 0 && !RC_ACT)
         LOAD_STOP = 1;
     rec = LOAD_REC(LOAD_INDEX);
     if (MEM32(rec + 24) == 1) {
-        gfs_1A3B0(LOAD_FILE, &stat, &bytes);
+        RC_GFS_STATE(gfs_1A3B0(LOAD_FILE, &stat, &bytes));
         if (DEBUG_ON && stat < 0) {
             s1st_print_str(0x06011C60, s1st_text_cell(23, 1));
             s1st_print_hex(stat, s1st_text_cell(32, 1));
@@ -1107,9 +1325,11 @@ ORIG(0x06011CA0) void s1st_load_job(void)
         if (stat == 0 || bytes >= (s32)MEM32(rec + 12)) {
             if (DEBUG_ON)
                 s1st_print_str(0x06011C6C, s1st_text_cell(1, 27));
+            RC_JOB_DONE;
             if (MEM32(rec + 16))
                 ((void (*)(u32))MEM32(rec + 16))(MEM32(rec + 20));
             MEM32(rec + 24) = 0;
+            RC_UNLESS_CACHED
             MEM32(LOAD_SLOT + 4) -= (bytes + 0x7FF) / 0x800;
             if ((s32)++LOAD_INDEX > 15)
                 LOAD_INDEX = 0;
@@ -1129,6 +1349,9 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     }
     rec = LOAD_REC(LOAD_INDEX);
     if (MEM32(rec + 24) == 2) {
+        RC_JOB_HIT;
+        RC_IF_NOT_HIT
+        {
         if (DEBUG_ON) {
             s1st_E884(MEM32(rec + 4), s1st_text_cell(16, 27));
             cell = s1st_text_cell(7, 27);
@@ -1152,6 +1375,7 @@ ORIG(0x06011CA0) void s1st_load_job(void)
             s1st_cd_error();
             s1st_debug_print(0x06011C94, 26, 1);
         }
+        }
         MEM32(rec + 24) = 1;
         LOAD_STOP = 0;
         LOAD_FRAMES = 0;
@@ -1164,6 +1388,7 @@ ORIG(0x06011F7C) void s1st_load_flush(void)
 {
     s16 i;
     LOAD_BUSY = 1;
+    RC_FLUSH;
     MEM32(0x06024604) = 0;
     LOAD_INDEX = 0;
     for (i = 0; i <= 15; i++)
@@ -1203,6 +1428,7 @@ ORIG(0x06012020) s32 s1st_load_drop(s32 id)
 {
     s16 i;
     LOAD_BUSY = 1;
+    RC_DROP(id);
     for (i = 0; i <= 15; i++)
         if (MEM32(LOAD_REC(i)) == (u32)id)
             MEM32(LOAD_REC(i) + 24) = 0;
@@ -1302,6 +1528,7 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
     s32 ssize, nsct, last, n, i, k;
     s32 h = 0;
     u32 slot = 0, rec;
+    RC_CB_DECL;
     for (;;) {
         for (n = 0, i = 0; i <= 15; i++)
             if (MEM32(LOAD_REC(i) + 24))
@@ -1339,6 +1566,9 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
     MEM32(rec + 16) = cb;
     MEM32(rec + 20) = arg;
     MEM32(rec + 8) = offset;
+    RC_CB_LOOKUP;
+    RC_IF_MISS
+    {
     if (k == 8) {
         do {
             MEM32(0x060237D4) = (MEM32(0x060237D4) + 1) & 7;
@@ -1369,6 +1599,9 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
             gfs_1A294(h, nsct);
             MEM32(slot + 4) = nsct;
         }
+        RC_CB_SEEKED;
+    }
+    RC_CB_KEEP;
     }
     if (MEM32(rec + 4)) {
         k = MEM32(0x06024604);
