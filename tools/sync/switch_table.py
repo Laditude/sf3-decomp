@@ -45,6 +45,15 @@ ANY = 'any'
 # switch's `hold`)
 HOLD_KEY = 255
 
+# (30 Nov 2026, sync-b3-split; the user's DECISIONS round 59) S1's battle B3 is split at the first of its two bosses to fall:
+# the generals' conversation (S2 56) plays its second half then (from the blackout after Arrawnt's 0x906 to Crewart's walk-off
+# after his blush, 0x92C), S1 goes back into B3 from its record, and the rest of the conversation (from Fiderit's 0x933
+# "It must be hard for you, Prince Medion...") plays after the second boss falls. B3_FIRST is the key of the first new switch
+# (the battle's cut), which the battle's end (the 'both bosses are killed' move) is armed with: a battle that ends before the
+# cut (both bosses down in one action) plays the second half whole afterwards, as phase 2 had it
+B3_FIRST = '(S1 battle B3: the first boss down)'
+B3_CREWART = '(S2 56: Crewart leaves the HQ)'
+
 # The chrono cut's hand-overs (the workbook's Hand-over rows, by the start of their text after the arrow) resolved to a
 # move in the outgoing bank: (out, from scene, to scene or ANY); `line`: a message id the workbook shows in the from
 # scene's rows (a line's hand-over); `why`: the evidence; `phase2` / `phase3`: what the later phases cut instead;
@@ -208,7 +217,7 @@ REPLAN_ANCHORS = [
                        'from there (the ticking 0x279, 180 frames, the generals re-posed, Mageron\'s 0x907, C 0x9A1)'),
          phase2='built (26 Nov 2026): the replan\'s cut; S2 resumes at the blackout, so the ticking (time passing) plays on '
                 'its return'),
-    dict(key='both bosses are killed', out='S1', move=(8, 73), into_at=(56, 1),
+    dict(key='both bosses are killed', out='S1', move=(8, 73), into_at=(56, 1), after_as=B3_FIRST,
          why='battle B3 (row 8, Balsamo East Plains) won: when the boss and unit 0x87 are both down X1BTL103\'s after-action '
              'hook (0x0605F1D8) drops every monster, the battle ends (X007: no counting monster stands), its blackout, then '
              'exit 1 to the post-battle scene (73.1) (the user, round 36: "after the blackout following the death of the '
@@ -224,7 +233,7 @@ REPLAN_ANCHORS = [
 # no mark (bank_cut_next: S2_SWITCHPOINT's out half, then S1 from its resume point; S2_POSTBATTLE's in half, the switch's
 # entry into S2 after S1's whole scene)
 CUTS = ('S1_MEETING', 'S2_GENERALS', 'S2_SWITCHPOINT', 'S2_POSTBATTLE', 'S1_FLANKED', 'S2_PARTC', 'S1_BRIDGE', 'S1_CHAPTER',
-        'S2_PARTD')
+        'S2_PARTD', 'S1_B3', 'S2_GENERALS2')
 CUTS_H = os.path.join(ROOT, 'decomp', 'include', 'sync_cuts.h')
 # (27 Nov 2026, sync5) the waterfall's retry (the user, round 45 "b)": a resumed waterfall battle lost plays "The whole
 # waterfall again from the first cut (both battles and their switches)"): the switches from FALL_FIRST's (S1's cut at
@@ -294,7 +303,32 @@ def read_replan(path):
 
 # the plan's switches that are no hand-over row of the chrono sheet: (after the anchor whose key ..., the switch)
 EXTRA = {
-    # (27 Nov 2026, phase 3) the waterfall's split battles (transitions_flow_2026-11-22 steps 3-15): the switches after the
+    # (30 Nov 2026, sync-b3-split) the generals' conversation\'s second half in the middle of S1's battle B3
+    'Garzel and Franz leave': [
+        dict(key=B3_FIRST, out='S1', move=(8, HOLD_KEY), hold=(8, 1), into_at=(56, 1),
+             unchecked='a split battle\'s cut (phase 3): the move only names the switch',
+             why='S1 battle B3 (row 8, Balsamo East Plains) cut when the first of its two bosses falls (the boss '
+                 '`x012_find_boss` names, or unit 0x87): the battle file\'s after-action hook (slot 8, f_0605F1D8) sees exactly one of '
+                 'the two down, a fade out, the record armed and the battle ended (61, split.h); S1 comes back to it (hold 8.1) '
+                 'when Crewart has left (the user, DECISIONS round 59)',
+             cut=dict(name='S1_B3', out='S1 8 (X1BTL103 f_0605F1D8, slot 8) when exactly one of the battle\'s two bosses is '
+                                       'down: a fade out, the record armed, 61',
+                      into='none: S2 resumes at its HQ scene 56.1: the conversation\'s second half (SYNC_CUT_S2_GENERALS\'s '
+                           'other half, the mark due since switch 7)')),
+        dict(key=B3_CREWART, out='S2', move=(56, HOLD_KEY), line=0x92C, hold=(56, 1),
+             unchecked='a cut scene\'s hold: the move only names the switch',
+             why='S2 56 (X1S2SRM1 f_0605EAF0), the conversation\'s second half shown from the blackout after Arrawnt\'s 0x906 '
+                 '(the ticking, Mageron\'s 0x907) to Crewart\'s 0x92C "-blushes- Er...um. My ship is leaving!" and his walk off '
+                 'the HQ (the user, DECISIONS round 59: "up until Crewart leaves the HQ after blushing"); a fade out, the move; '
+                 'S1 goes back into battle B3 (hold 8.1)',
+             cut=dict(name='S2_GENERALS2', next=0x9C7, first=0x9CD,
+                      out='S2 56 (X1S2SRM1 f_0605EAF0) once Crewart (actor 0x44) has walked off after 0x92C (C 0x9C6), before '
+                          'Arrawnt\'s 0x92D (C 0x9C7): a fade out, the move (flags 0x801 / 0x875 left for the end), the mark',
+                      into='S2 56.1 again after the battle\'s end (switch "both bosses are killed"): the conversation run unseen '
+                           'to Fiderit\'s 0x933 "It must be hard for you, Prince Medion, but don\'t lose hope." (C 0x9CD), shown '
+                           'from there to its end (Arrawnt\'s 0x92D and the talk with Campbell, 0x92E-0x932, are in neither half)')),
+    ],
+    # (27 Nov 2026, phase 3) the waterfall\'s split battles (transitions_flow_2026-11-22 steps 3-15): the switches after the
     # first (S1's cut at "flanked", the anchor 'Dantares: The gods')
     'Dantares: The gods': [
         dict(key='(the waterfall: S2 at the end of the map)', out='S2', move=(102, HOLD_KEY), line=0x90E, hold=(102, 1),

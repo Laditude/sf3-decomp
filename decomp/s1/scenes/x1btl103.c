@@ -1,6 +1,7 @@
 /* X1BTL103.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "split.h"         /* (BANK_SYNC) the Synchronology's split battles: split_arm */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -760,6 +761,21 @@ ORIG(0x0605F1D8) undefined4 f_0605F1D8(void)
   }
   iVar1 = x012_find_boss(side);
   iVar1 = x002_get_unit_record(iVar1);
+#if BANK_SYNC
+  /* (BANK_SYNC, the Synchronology's battle B3 split, 30 Nov 2026: the user's DECISIONS round 59, docs/SYNC_BATTLES.md "S1's
+   * battle B3 in two") exactly one of the battle's two bosses is down (the one x012_find_boss names, unit 0x87): a fade out,
+   * the record armed and the battle ended (61, kept by X007 / X039); the move only names the switch (S1 comes back here,
+   * BANK_TR_HOLD). With both down the original's rule below ends the battle as it always did (then the generals' second
+   * half plays after the battle, the cut's fallback) */
+  if (bank_cut_next(SYNC_CUT_S1_B3) &&
+      ((*(short *)(iVar1 + 0x82) < 1) != (*(short *)(x002_get_unit_record(0x87) + 0x82) < 1))) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    split_arm();
+    bank_cut_move(255, 1);
+    return 0x3d;
+  }
+#endif
   if ((*(short *)(iVar1 + 0x82) < 1) &&
      (iVar1 = x002_get_unit_record(0x87), *(short *)(iVar1 + 0x82) < 1)) {
     a0 = 0x80;

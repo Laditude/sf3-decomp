@@ -672,8 +672,10 @@ def main():
     aid_at = [None]
     first_line, firsts = [None, None, None], []              # the switch whose first line is awaited, the counter, its frame
     kill_first = {}                                          # --kill-first: battle row -> unit ids its first forced win drops
+    kill_invert, kill_done = set(), set()                    # (30 Nov 2026) `~` ids: every enemy but those; the rows already used
     for kf in a.kill_first:
         b_, r_, ids_ = kf.split(':')
+        if ids_.startswith('~'): kill_invert.add((int(b_), int(r_))); ids_ = ids_[1:]
         kill_first[int(b_), int(r_)] = [int(x, 0) for x in ids_.split(',')]
     kill_watch = [None]                                      # the frame a --kill-first left others standing
     battle_exit = {}                                         # --battle-exit: battle row -> its victory exit (scene, entry)
@@ -894,13 +896,21 @@ def main():
             if en_ and ex_:                                  # --battle-exit (SYNTHETIC): the victory's scene and entry
                 h.write(gs() + 0x10, struct.pack('>HH', *ex_))
                 say(f'  frame {f}: the battle\'s exit set to {ex_[0]}.{ex_[1]} (--battle-exit, SYNTHETIC)')
-            only = kill_first.get((snap.bank, scene()[0])) if not forced_win else None
-            hit = [r for r in en_ if (r - MONS) // 0xB0 in (only or ())]
-            if only and len(hit) < len(only) and f - b_start < 20000:
+            kf_key = (snap.bank, scene()[0])
+            only = kill_first.get(kf_key) if not forced_win and kf_key not in kill_done else None
+            if only and kf_key in kill_invert:               # `~ID,ID` (30 Nov 2026, S1's battle B3: the first boss alone): every
+                hit = [r for r in en_ if (r - MONS) // 0xB0 not in only]    # enemy but those, which must all stand
+                if sum((r - MONS) // 0xB0 in only for r in en_) < len(only) and f - b_start < 20000: hit = []
+            else:
+                hit = [r for r in en_ if (r - MONS) // 0xB0 in (only or ())]
+            if only and kf_key not in kill_invert and len(hit) < len(only) and f - b_start < 20000:
                 pass                                         # (until all of them stand: a later group arrives by its round)
+            elif only and kf_key in kill_invert and not hit:
+                pass                                         # (the ones to spare are not all up yet)
             elif en_ and only and hit:                       # --kill-first: those units alone; the game's own rules end it
                 for r in hit: h.write(r + 0x82, b'\x00\x00')
                 forced_win = True; since = 0
+                kill_done.add(kf_key)                        # (a resumed battle's forced wins then drop every enemy)
                 say(f'  frame {f}: forced win, units {", ".join(hex((r - MONS) // 0xB0) for r in hit)} alone to 0 HP '
                     f'(--kill-first; {len(en_) - len(hit)} others standing)')
                 kill_watch[0] = f
