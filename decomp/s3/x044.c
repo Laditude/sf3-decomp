@@ -2309,6 +2309,25 @@ ORIG(0x0607BC94) void x044_94164(void)
         s1st_133CC();
 }
 
+#ifdef PLATFORM_PC
+/* wide ids phase 4 (46b, docs/PC_SIZES.md P9): the PC's effect slot tables, PC_SZ_FX_SPELL (65,536 s16) and PC_SZ_FX_SPECIAL (1,024 s16), filled
+ * at each combat's start with what the Saturn's code answers for every id (the original table through the same wrap: (u8) id % 74, and
+ * (u8) id % 37), so no id changes its block. pc_fx_slots_own = 1: the platform filled them (its data) and the game leaves them. */
+static void x044_fx_fill(void)
+{
+    s16 *sp = (s16 *)PC_SZ_FX_SPELL, *sc = (s16 *)PC_SZ_FX_SPECIAL;
+    u32 i, b;
+    if (pc_fx_slots_own)
+        return;
+    for (i = 0; i < PC_SZ_FX_SPELL_N; i++) {
+        b = (u8)i;
+        sp[i] = ((s16 *)0x0607E9D4)[b % 74];
+    }
+    for (i = 0; i < PC_SZ_FX_SPECIAL_N; i++)
+        sc[i] = ((s16 *)0x0607EA68)[(u8)i % 37];
+}
+#endif
+
 /* (X014 0x06094184) the models' set-up: 1ST's 0x06013274 on the model work area (*0x0607DE4C, *0x0607DE48), the task
  * x044_94164, the part tables (x044_98768, x044_98A88), and eight 32-step colour ramps (grey, red, green, blue,
  * yellow, magenta, cyan, red) into colour RAM from 0x200 */
@@ -2318,6 +2337,7 @@ ORIG(0x0607BCB4) void x044_models_init(void)
     s32 i;
 #ifdef PLATFORM_PC
     /* wide ids 47b (as X014 0x06094184): the colour records and the shade table in PC_SZ_* */
+    x044_fx_fill();
     MEM32(0x0607DE4C) = PC_SZ_GOU_RECS;
     MEM32(0x0607DE48) = PC_SZ_GOU_SHADE;
     s1st_13274(MEM32(0x0607DE4C), 2 * pc_model_polys_now(), 0xFA00, MEM32(0x0607DE48));
@@ -3217,6 +3237,11 @@ ORIG(0x0607CF78) s32 x044_effect_slot(s32 k)
 #endif
     if (!(k & 0x8000))
         return ((s16 *)0x0607E9D4)[b % 74];
+#ifdef PLATFORM_PC
+    /* as x014_effect_slot: from 37 up the PC's table, PC_SZ_FX_SPECIAL[k & 0x3FF] */
+    if ((k & 0x3FF) >= 37)
+        return ((s16 *)PC_SZ_FX_SPECIAL)[k & 0x3FF];
+#endif
     return ((s16 *)0x0607EA68)[b % 37];
 }
 
