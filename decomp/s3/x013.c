@@ -7,6 +7,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
+#include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
 
 /* entry points the disassembler doesn't find (reached through registers, no prologue; from the traces' call edges
  * and the code no found function covers), not decompiled yet: slots end there (sf3.h ENTRY). Data among the code:
@@ -456,18 +457,23 @@ ORIG(0x0608288C) s32 x013_defence_pierce(s32 unit)
 }
 
 /* a spell's effect code: table 0x06087A58 of 45 {u8 spell, u8 level, u16 code}, else spell | level << 8 */
-ORIG(0x06086978) u32 x013_fx_code(const u8 *pair)
+ORIG(0x06086978) u32 x013_fx_code(const spell_t *pair)
 {
     const u8 *t = (const u8 *)0x06087A58;
     u32 code = 0;
     s32 i;
+#ifdef PLATFORM_PC
+    /* OPT_WIDE_SPELLS: the word keeps the low byte; the full id goes where X014 and X044's slot lookup reads it (wide_spells.h) */
+    if (OPT(WIDE_SPELLS)) PC_SPELL_FXID = pair[0];
+#endif
     for (i = 0; i <= 44; i++, t += 4)
         if (t[0] == pair[0] && t[1] == pair[1]) { code = *(const u16 *)(t + 2); break; }
     if (i == 45) {
-        code = pair[0] | pair[1] << 8;
+        code = WIDE_SEL(SPELLS, pair[0], (u8)pair[0]) | pair[1] << 8;
 #if BANK_PD_COMBAT
         /* the PD's four more rows of its 49 (difference 23, PD 0x06087934): Confuse level 3 (0x0D, 2) 0x020E, Iom Beam (75)
          * 0x034B, Poison Blow (76) 0x0604, Demon Breath level 3 (74, 2) 0x024D; its debug print of the code is left out */
+        if (WIDE_SEL(SPELLS, 0, pair[0] > 255)) return code;      /* a wide id is never one of the PD's four */
         if (code == (13 | 2 << 8)) code = 0x020E;
         else if (code == 75) code = 0x034B;
         else if (code == 76) code = 0x0604;
@@ -480,7 +486,7 @@ ORIG(0x06086978) u32 x013_fx_code(const u8 *pair)
 /* the effect code of the action's spell and level */
 ORIG(0x06083D14) u32 x013_spell_fx(void)
 {
-    u8 pair[4];
+    spell_t pair[4];
     pair[0] = ACT_SPELL;
     pair[1] = ACT_LEVEL;
     return (u16)x013_fx_code(pair);
@@ -2938,7 +2944,7 @@ ORIG(0x06083F64) void x013_use_item(s32 unit)
     else if (*(s16 *)ACT_F4C == 2) NO_BONUS = *(s16 *)(r + 0x30 + slot * 2);
     else if (*(s16 *)ACT_F4C == 3) NO_BONUS = *(s16 *)(r + 0x2C + slot * 2) & 0x1FF;
     row = x002_item(NO_BONUS);
-    ACT_SPELL = row[22];
+    ACT_SPELL = SPELL_XGET(SPELL_PL_ITEM, NO_BONUS & 0x1FF, &row[22]);
     ACT_LEVEL = row[23] - 1;
     if (ACT_SPELL == 59) {
         ACT_SPELL = x013_random_summon();

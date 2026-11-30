@@ -36,7 +36,13 @@ typedef u16 spell_t;
 #define SPELL_PL_ITEM       2   /* item row +0x16 (use spell): item kind (the 9-bit word; wide items later) */
 #define SPELL_PL_MON        3   /* monster row spell slots: monster type id * 4 + slot (slot 3 the weapon spell); 32,768 types */
 #define SPELL_PL_WSPELL     4   /* weapon-spell rows (X002 0x0602F734, 5 B): the row number v */
-/* 5-7: free */
+#define SPELL_PL_STATE      7   /* not a plane: the state words below, in the first bytes of the sub-block */
+/* 5-6: free */
+
+/* The effect word (X013's x013_fx_code builds it, X014/X044's x014_effect_slot reads it) is spell | level << 8, with 0x8000 for a
+ * special: 16 bits, so a wide id's high bits can't ride in it. X013 notes the full id here each time it builds a spell's word, and the
+ * slot lookup takes it when its low byte is the word's (a word that came from elsewhere keeps the byte). */
+#define PC_SPELL_FXID       (*(volatile u16 *)PC_IDX_SUB(SPELLS, SPELL_PL_STATE))
 
 /* the three PC-size tables of the spell ids (docs/PC_SIZES.md P16 and P9; pc_sizes.h defines the same values, phase 4) */
 #ifndef PC_SZ_SPELL_ROWS
@@ -52,6 +58,13 @@ typedef u16 spell_t;
 
 /* the ids below this read the game's own tables (X002's 74 rows, the PD's 77 with BANK_PD_COMBAT); from it up, the PC tables above */
 #define PC_SPELL_ORIG_N     (BANK_PD_COMBAT ? 77 : 74)
+
+/* the spell an effect word (spell | level << 8, no 0x8000) names: the id X013 noted last when its low byte is the word's, else the byte */
+static inline u32 pc_spell_fx_id(s32 k)
+{
+    u32 id = PC_SPELL_FXID;
+    return (u8)id == (u8)k ? id : (u8)k;
+}
 
 /* the unit records are X002's: unit u at 0x0602BAA0 + u * 0xB0 (monsters 128-187 first, then characters 0-59 and the copy 127) */
 #define PC_SPELL_REC0       0x0602BAA0u
