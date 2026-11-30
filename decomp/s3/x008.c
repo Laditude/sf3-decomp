@@ -17,6 +17,7 @@
 #include "banks.h"
 #include "hq_bestiary.h"
 #include "config_page.h"   /* (options2a) Instant's wait (x008_lv_message), Auto Orientate (x008_map_enter) */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGET, SPELL_ITEM) */
 
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
@@ -1833,11 +1834,11 @@ ORIG(0x06057674) s32 x008_field_levelup(s32 unit)
     if (k != -1) {
         s = rec + k * 2;
         if (s[37] > 1) {
-            x003_msg_arg_set(s[36], 4);
+            x003_msg_arg_set(SPELL_UGET(&s[36]), 4);
             x003_msg_arg_set(rec[g[1] * 2 + 37], 5);
             x008_lv_message(0x8D0);
-        } else if (s[36]) {
-            x003_msg_arg_set(s[36], 4);
+        } else if (SPELL_UGET(&s[36])) {
+            x003_msg_arg_set(SPELL_UGET(&s[36]), 4);
             x008_lv_message(0x8CF);
         }
     }
@@ -2006,7 +2007,7 @@ caster:
             return -1;
         }
         who = r;
-        if (x002_record_stub(who)[36])
+        if (SPELL_UGETI(x002_record_stub(who), 36))
             break;
     }
     for (;;) {
@@ -2018,7 +2019,7 @@ caster:
             x008_menu_redraw(who, 1);
             goto caster;
         }
-        sp = x002_record_stub(who)[36 + s * 2];
+        sp = SPELL_UGETI(x002_record_stub(who), 36 + s * 2);
         if (!(x002_spell_row_stub((s16)sp)[1] & 0x80)) {
             x008_prompt(0x959);
             x008_wait_abc();
@@ -2127,7 +2128,7 @@ member:
             GS[0xFC] = 3;
             goto check;
         }
-        sp = x002_item_row_stub(it)[22];
+        sp = SPELL_ITEM(x002_item_row_stub(it), it);
         lv = x002_item_row_stub(it)[23] - 1;
         if (!(x002_spell_row_stub((s16)sp)[1] & 0x80)) {
             x008_prompt(0x959);
@@ -2457,7 +2458,7 @@ use_worn:
         GS[0xFC] = 3;
         goto done;
     }
-    sp = x002_item_row_stub(raw)[22];
+    sp = SPELL_ITEM(x002_item_row_stub(raw), raw);
     lv = x002_item_row_stub(raw)[23] - 1;
     if (!(x002_spell_row_stub((s16)sp)[1] & 0x80)) {
         x008_prompt(0x958);
@@ -2624,7 +2625,7 @@ ORIG(0x0605907C) s32 x008_info_panel(s32 u, s32 mode)
             }
     }
     for (i = 0; i <= 3; i++) {
-        sp = x002_record_stub(u)[36 + i * 2];
+        sp = SPELL_UGETI(x002_record_stub(u), 36 + i * 2);
         lv = x002_record_stub(u)[37 + i * 2];
         if (sp) {
             x017_level_marks(MW(5), 0x0605C9F0 + 112 * i, lv, 44, 17 + 24 * i, 0);
@@ -2654,7 +2655,7 @@ ORIG(0x06059258) s32 x008_list_panel(s32 u, s32 kind)
             l[i] = MEMS16(x002_record_stub(u) + 48 + i * 2);
     else
         for (i = 0; i <= 3; i++)
-            l[i] = x002_record_stub(u)[36 + i * 2];
+            l[i] = SPELL_UGETI(x002_record_stub(u), 36 + i * 2);
     x008_list_draw(MW(2), l, 41, 44, mode);
     return 0;
 }
