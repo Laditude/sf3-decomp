@@ -14,6 +14,7 @@
  * bookcase, which no talk table names) examined from behind or from the front opens the Bestiary (x008_search,
  * x008_examine; the front since 16 Nov 2026, the user: until S1 has records). */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "banks.h"
 #include "hq_bestiary.h"
 #include "config_page.h"   /* (options2a) Instant's wait (x008_lv_message), Auto Orientate (x008_map_enter) */
@@ -2520,7 +2521,7 @@ ORIG(0x06058BB0) NO_TABLES s32 x008_list_page(s32 top, u32 page)
             LIST_NAME(who, y);
             i++;
             x003_style_reset();
-            x003_text_at(MON_ID(x002_record_stub(who)) + 0x19F, MW(0), 0x60, y);
+            x003_text_at(CLS_NAME(x002_record_stub(who)) + 0x19F, MW(0), 0x60, y);
             x003_export28(8);
             x003_number(x002_record_stub(who)[0x13], 2, MW(0), 0xB2, y);
         }
@@ -3299,7 +3300,7 @@ ORIG(0x0605A6E4) s32 x008_item_info(s32 unit, s32 kind)
         x003_export8(*w, 0, 0, 0x82, 89);
     if (unit <= 59 && !r[0x97]) side = 0;
     if (!side) {
-        x003_text_at(r[0x78] + 0x19F, *w, 2, -4);
+        x003_text_at(CLS_REC(r) + 0x19F, *w, 2, -4);
         x003_export28(8);
         x003_string(0x0605A6E0, *w, 86, -4);
         x003_number(x002_record_stub(unit)[19], 2, *w, 90, -4);
@@ -3341,12 +3342,12 @@ ORIG(0x0605A6E4) s32 x008_item_info(s32 unit, s32 kind)
             x003_text_at(0x93D, *w, 10, 44);
         } else
             x003_text_at(0x93E, *w, 10, 44);
-    } else if (r[0x78] > 31)
+    } else if (CLS_GT31(CLS_REC(r)))
         x003_text_at(0x948, *w, 10, 44);
     else {
-        r[0x78] += 32;
+        CLS_TRY(r);
         e = x002_can_equip(unit, kind);
-        r[0x78] -= 32;
+        CLS_UNDO(r);
         x003_text_at(e ? 0x948 : 0x950, *w, 10, 44);
     }
     x003_style_reset();
