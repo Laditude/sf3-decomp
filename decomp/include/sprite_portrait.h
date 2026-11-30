@@ -68,8 +68,8 @@ static inline s32 sp_frame(s32 id, s32 *w, s32 *h, s32 *flip)
     return 1;
 }
 
-/* the frame at SP_TMP (w x h; flip: mirrored) as a picture in the top-left box x box (box 64 or 48; the buffer is 64
- * wide either way, 64 x 64 cleared) at out: its drawn pixels' box at the step st0 source pixels a pixel (X017: 0xAAAB, 1.5
+/* the frame at SP_TMP (w x h; flip: mirrored) as a picture in the top-left box x box (box 64 or 48; the buffer is box
+ * wide, box x box cleared: the VDP1 command's width is the box) at out: its drawn pixels' box at the step st0 source pixels a pixel (X017: 0xAAAB, 1.5
  * times; X022's conversation window: 0x10000, its own size), or less so the box fits, centred; nothing else drawn (0, transparent). bytes
  * 2: the 15-bit colours; 1: palette indices, the colours put in pal (256 entries; 0 transparent), each new colour the
  * next index, past 255 the nearest one (the sum of the channels' differences). The source's drawn pixels are turned
@@ -87,7 +87,7 @@ static inline __attribute__((always_inline)) void sp_compose(s32 w, s32 h, s32 f
                 if (y < y0) y0 = y;
                 if (y > y1) y1 = y;
             }
-    for (k = 0; k < 64 * 64 * bytes; k += 2) MEM16(out + k) = 0;
+    for (k = 0; k < box * box * bytes; k += 2) MEM16(out + k) = 0;
     if (bytes == 1) {
         for (k = 0; k < 256; k++) pal[k] = 0;
         for (y = y0; y <= y1; y++)
@@ -132,9 +132,9 @@ static inline __attribute__((always_inline)) void sp_compose(s32 w, s32 h, s32 f
             c = s[(y0 + ((y * st) >> 16)) * w + (flip ? x1 - sx : x0 + sx)];
             if (!(c & 0x8000)) continue;
             if (bytes == 2)
-                MEM16(out + 2 * ((oy + y) * 64 + ox + x)) = c;
+                MEM16(out + 2 * ((oy + y) * box + ox + x)) = c;
             else
-                out[(oy + y) * 64 + ox + x] = c;
+                out[(oy + y) * box + ox + x] = c;
         }
 }
 

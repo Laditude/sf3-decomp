@@ -2140,7 +2140,7 @@ ORIG(0x0607313C) void x022_portrait_task(void)
  * -1) at scale 1.0 and its sprite commands (none: -1) and the portrait shown (0x06072D74): 0 */
 /* OPT_SPRITE_PORTRAITS: a sprite portrait's face block made where a KAO face is unpacked (sprite_portrait.h): 48 x 48
  * in the conversation (the sprite at its own size, shrunk to fit; the window 48 x 48 inside, 63 x 63 with its frame, its
- * top-left where the 64 x 64 one's is; the picture still 64 wide in memory),
+ * top-left where the 64 x 64 one's is; the picture 48 wide in memory: the VDP1 command's width),
  * no eye or mouth frames (a still face: the nine frame words, their sizes and places 0), the sprite's colours as its
  * 256 (index 0 transparent: the window shows through), the 8-bit picture at +0x222. 0 when the sprite has no frame to
  * show (no portrait, as a face without a file) */
