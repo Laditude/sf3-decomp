@@ -557,6 +557,8 @@ makers" section of its page.
 
 Features asked for, kept here until they're planned or built:
 
+- **Naming the force in the builder or installer** (30 Nov 2026, round 61, RM1): "The 'name everyone' should have been dropped as it's now both no longer needed due to the Save changes, and also should be a builder/installer element itself". The game's own "name everyone?" prompt is gone from the one Gabriel's room; the names of the force members would be set when the image is built (or by the PC installer). Not planned yet.
+
 - **Time-of-day tints** (26 Nov 2026, in chat, not now): "time tints, so normal/night/dusk/dawk, as there's a dusk tint on
   S2B7 outside Anafect and night scenes, but I don't know how this is actually done. I don't want to waste resources on
   it at the moment, battle tint is fine." A setting for the scenes' own time-of-day tints, separate from the options
