@@ -2079,3 +2079,4 @@ decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRI
 - Plan: a `cart_only` mod makes the plan need the cartridge and warns on the no-cartridge target (fix: the cartridge target); `tools/builder/test_ramcart_cache.py`.
 - Checks queued (rc_*): fitcheck, fitcheck with the switch, the Definitive with it, boot_check with and without the cartridge, combat timing runs with and without the cartridge. Results in the handover.
 
+- 30 Nov 2026, wide ids phase 7: OPT_WIDE_SPELLS (decomp/include/wide_spells.h, WIDE_IDS.md section 6): spell ids are 16 bits on the PC, the high bytes in the SPELLS window's planes; X002, X003, X008, X011/X021, X012, X013, X014/X044, X017, X031/X033, X032 converted (X007 left to its branch); Saturn objects identical (per module, then w7_fit / w7_fit_sync).
