@@ -345,6 +345,20 @@ MON_INL void mon_file_idle(s32 id)
         }
 }
 
+/* Whether file `id` is on the disc and holds at least `bytes` bytes (30 Nov 2026): 1ST's part read (0x06012510) of a file
+ * the disc's directory doesn't have, or past a file's end, never completes (ENGINE_NOTES.md), which hung the battle deploy at
+ * scene 4.1 of the original S3 disc (no _MBANK.BIN: its directory ends at id 1185). GFS's current directory (the descriptor
+ * 0x06024610 {0, capacity, table}; 12-byte records {FAD, bytes, unit, gap, fn, atr}) holds, past the last file, records whose
+ * bytes 8-11 are all 0x01 (the filler 1ST leaves; the FAD word too in the original). So: the id below the capacity, a FAD in
+ * a CD's range and not the filler, and the size to cover the read */
+MON_INL u32 mon_file_has(s32 id, u32 bytes)
+{
+    const u32 *e;
+    if ((u32)id >= *(const u32 *)0x06024614) return 0;
+    e = (const u32 *)(*(const u32 *)0x06024618 + (u32)id * 12);
+    return e[0] && e[0] < 0x00080000u && e[2] != 0x01010101u && e[1] >= bytes;
+}
+
 /* the battle's bank read into the rows' place (1ST's load of part of a file, 0x06012510: id, address, byte offset, bytes);
  * a battle without a slot, or whose slot is not a bank (the file's first sector holds no 'MBNK' and version 1: a disc built
  * without it, or MON_BANK_FILE another file), leaves X019's own rows where they are and the look and name blocks empty, so
@@ -357,9 +371,10 @@ static inline void mon_bank_load(s32 battle)
     u8 *dst = MON_BANK_BASE(), *bank = 0;
     const u8 *head = (const u8 *)MON_LOOK_ADDR;
     s32 (*rd)(s32, u32, s32, s32) = (s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510);
-    if ((u32)battle < MON_BANK_BATTLES) {
+    if ((u32)battle < MON_BANK_BATTLES && mon_file_has(MON_BANK_FILE, (u32)battle * MON_BANK_SLOT + 2048)) {
         rd(MON_BANK_FILE, (u32)head, battle * MON_BANK_SLOT, 2048);
-        if (*(const u32 *)head == MON_BANK_MAGIC && *(const u16 *)(head + 4) == MON_BANK_VERSION) {
+        if (*(const u32 *)head == MON_BANK_MAGIC && *(const u16 *)(head + 4) == MON_BANK_VERSION
+            && mon_file_has(MON_BANK_FILE, ((u32)battle + 1) * MON_BANK_SLOT)) {
             mon_file_idle(MON_BANK_FILE);                   /* GFS done with the first read (mon_file_idle, above) */
             rd(MON_BANK_FILE, (u32)dst, battle * MON_BANK_SLOT, MON_BANK_SLOT);
             bank = dst;
