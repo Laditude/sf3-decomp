@@ -33,7 +33,8 @@ def main():
     sys.argv = [script] + sys.argv[3:]
 
     _init = LH.Host.__init__
-    def init(self, core_=None, *a, **k):
+    def init(self, *a, **k):
+        k.pop('core', None); a = a[1:] if a else a          # the first argument is the core: ours replaces it
         _init(self, core, *a, **k)
         self._cd_ready = False; self._cd_f = 0; self._cd_prev = [0, 0, 0]
     LH.Host.__init__ = init
