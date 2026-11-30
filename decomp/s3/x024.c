@@ -7,6 +7,7 @@
  * with them): generated from x023.c by scratch make_x024.py, the rest written for X024. Slots 0-7 are exports
  * (0x0028C000 + 12 k); the code is 0x0028C060-0x0028DA9C, data after it. 37 functions, all in C. */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -99,6 +100,12 @@
 #define MENU_IMG            0x0028DA9C              /* the icon menu's images (compressed) */
 #define PROMO2              ((s8 *)0x0028E1F4)      /* the second promotions: {character, class, next class, 0} rows,
                                                        0xFF ended (CLASSES_AUDIT "Second promotion") */
+/* a second promotion row's class and next class: byte +1 / +2 (the PC's wide classes: the high bytes are CLASS_PL_P2 elements row * 2, row * 2 + 1) */
+#ifdef PLATFORM_PC
+#define P2_ROW(p)           (((u32)(p) - (u32)PROMO2) / 4u * 2u)
+#endif
+#define P2_CLS(p)           WIDE_SEL(CLASSES, ((p)[1]), pc_cls_row_get((const u8 *)(p) + 1, CLASS_PL_P2, P2_ROW(p)))
+#define P2_NEXT(p)          WIDE_SEL(CLASSES, ((p)[2]), pc_cls_row_get((const u8 *)(p) + 2, CLASS_PL_P2, P2_ROW(p) + 1))
 #define WIN_A               MEM32(0x0028E2E8)       /* the item's window */
 #define WIN_B               MEM32(0x0028E2EC)       /* the count window */
 #define WIN_C               MEM32(0x0028E2F0)       /* the gold window */
@@ -531,7 +538,7 @@ ORIG(0x0028CB88) s32 x024_panel_class(u32 win, s32 m, s32 item, s32 flag, s32 mo
     s32 next;
 
     WIN_CLEAR(win);
-    x003_text_at(rec[0x78] + 0x19F, win, 8, 9);
+    x003_text_at(CLS_REC(rec) + 0x19F, win, 8, 9);
     if (x024_can_promote(*pid, &next)) {
         x003_text_at(0x6A, win, 8, 54);
         return 0;
@@ -870,20 +877,20 @@ ORIG(0x0028D628) s32 x024_can_promote(s32 id, s32 *pnew)
     s8 *p = PROMO2;
     u32 cls;
 
-    *pnew = rec[0x78];
-    cls = rec[0x78];
-    if (cls > 71) return -1;
-    if (cls <= 31) {
+    *pnew = CLS_REC(rec);
+    cls = CLS_REC(rec);
+    if (CLS_GT71(cls)) return -1;
+    if (CLS_LE31(cls)) {
         if (rec[0x13] <= 9) return -2;
-        *pnew = cls + 32;
+        *pnew = CLS_PROMO1(cls);
         return 0;
     }
     if (!x002_flag(0x15F)) return -3;
     for (;; p += 4) {
         if (*p == -1) return -1;
-        if (*p != id || p[1] != rec[0x78]) continue;
+        if (*p != id || P2_CLS(p) != CLS_REC(rec)) continue;
         if (rec[0x13] <= 19) return -2;
-        *pnew = p[2];
+        *pnew = P2_NEXT(p);
         return 0;
     }
 }
@@ -892,12 +899,12 @@ ORIG(0x0028D628) s32 x024_can_promote(s32 id, s32 *pnew)
  * the character and class, else the class */
 ORIG(0x0028D6DC) s32 x024_next_class(s32 id)
 {
-    u32 cls = x002_record(id)[0x78];
+    u32 cls = CLS_REC(x002_record(id));
     s8 *p;
 
-    if (cls <= 31) return cls + 32;
+    if (CLS_LE31(cls)) return CLS_PROMO1(cls);
     for (p = PROMO2; *p != -1; p += 4)
-        if (*p == id && p[1] == (s32)cls) return p[2];
+        if (*p == id && P2_CLS(p) == (s32)cls) return P2_NEXT(p);
     return cls;
 }
 
@@ -928,7 +935,7 @@ ORIG(0x0028D748) s32 x024_promote_ui(s32 m)
     x003_msg_arg_set(MEMBERS[m], 1);
     x003_text_at(0x137, WIN_P, 4, 2);
     x003_style_reset();
-    x003_text_at(rec[120] + 0x19F, WIN_P, 8, 24);
+    x003_text_at(CLS_REC(rec) + 0x19F, WIN_P, 8, 24);
     x008_export10(WIN_P, 3, 30, 48, 5);
     x003_text_at(next + 0x19F, WIN_P, 8, 54);
     x003_style_reset();
