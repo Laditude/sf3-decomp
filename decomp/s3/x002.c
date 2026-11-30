@@ -14,6 +14,7 @@
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
 #include "reserve_limits.h"    /* OPT_RESERVES_ALWAYS: the deployment limits (x002_force_fit_export) */
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
+#include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
@@ -543,7 +544,15 @@ ORIG(0x0602B304) s32 x002_save(u8 *buf)
         *(u32 *)(g + 36) = *(u32 *)(v + 20);
         *(s16 *)(g + 40) = *(s16 *)(v + 8);
     }
+#ifdef PLATFORM_PC
+    {
+        s32 r = x002_save_data(buf, 1);
+        pc_save_out(buf);                       /* the wide ids' unit planes into the save's container (wide_ids.h) */
+        return r;
+    }
+#else
     return x002_save_data(buf, 1);
+#endif
 }
 
 /* 1ST: n words cleared */
@@ -557,6 +566,9 @@ ORIG(0x0602B374) s32 x002_load(u8 *buf)
     s32 r;
     s1st_clear_words(0x060312A0, 0xA50);
     r = x002_save_data(buf, 0);
+#ifdef PLATFORM_PC
+    pc_save_in(buf);                            /* the wide ids' unit planes of units 0-59 from the save's container */
+#endif
     GS[0xFD] = (*(u32 *)(MEM32(0x06004F10) + 16) & 0x200) ? 0 : 1;
 #if BANK_SYNC && OPT_SAVE_UNIFIED
     /* (the Synchronology's save, 25 Nov 2026) the layer handed its own campaign: a Continue of the cut's file has put

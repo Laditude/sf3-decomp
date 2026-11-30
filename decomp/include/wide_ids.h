@@ -76,6 +76,16 @@
 #define PC_IDX_SUB(KIND, n)     (PC_IDX_##KIND + (u32)(n) * PC_IDX_SUB_SIZE)
 #define PC_IDX_U16(KIND, n, i)  (((volatile u16 *)PC_IDX_SUB(KIND, n))[(i)])
 
+/* A save's PC-only unit state (30 Nov 2026, SF3PC's question on phase 7's container): the unit planes of the wide ids (spells
+ * plane 0 SPELL_PL_UNIT, the classes' unit plane, later the items') hold state, the other planes are data the install fills at
+ * boot. A save carries 60 character records (units 0-59) through the scratch record (unit 127), so the planes' scratch element
+ * is no place to restore them. X002's export 30 (x002_save) calls pc_save_out(buf) once the file's data is in buf; export 31
+ * (x002_load, every load: Continue, the one room's Load, the Synchronology's) calls pc_save_in(buf) after the records are
+ * unpacked. The platform keeps the unit planes' elements of units 0-59 in the save's container, keyed by the buffer it writes
+ * from / reads into, and fills them back at pc_save_in; a Saturn save (no container) leaves them 0. */
+void pc_save_out(const u8 *buf);
+void pc_save_in(const u8 *buf);
+
 #else   /* the Saturn: the original expression, the wide one is never compiled */
 
 #define WIDE_SEL(KIND, orig, wide)  (orig)
