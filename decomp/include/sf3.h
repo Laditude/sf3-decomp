@@ -27,7 +27,9 @@ u32 sf3_pc_sr_get(void);
 void sf3_pc_sr_set(u32 v);
 extern s32 sf3_pc_caller_r13;
 /* SGL's two caps (wide ids phase 1, 47a): the points one mesh may have (Saturn: the word 0x06010150, 512) and the polygons one frame may
- * hold (word 0x06010152, S3 1500). PC only; the platform sets them before the first sgl_screen_init (each at most 65,535: they share GBR+136's two halves). */
+ * hold (word 0x06010152, S3 1500). PC only; the platform sets them before the first sgl_screen_init (points at most 65,535, polygons at most 32,767: they share
+ * GBR+136's two halves, and the slave adds 1 to the polygon half (0x060FFC88) per culled polygon in a frame (1st_sgl7.c:611), so a polygon
+ * cap near 65,535 wraps to 0 and drops the rest of the frame; measured by SF3PC 30 Nov 2026). */
 extern u32 sgl_cap_points;
 extern u32 sgl_cap_polys;
 void sf3_pc_trap(u32 n);
