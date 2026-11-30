@@ -17,8 +17,8 @@ battles, faces, shops) are `WIDE_IDS.md`'s phases 6-12; this file only fixes the
   the game already has one: X006's six block pointers (0x06048960 ...), X005's export-27 word 0x0603CA44, SGL's matrix base 0x060214A8.
 - **The region.** Phase 0 (`WIDE_IDS.md` section 3) gave the wide-id sidecars 0x23000000-0x23FFFFFF (`PC_IDX_*`, 1 MB windows) and kept
   0x24000000-0x24EFFFFF (`PC_IDX_SIZES_FIRST` .. `PC_IDX_END`, 15 MB) for this file. **This file's sub-range is exactly that:
-  0x24000000-0x24EFFFFF, names `PC_SZ_*`.** It never touches a `PC_IDX_*` window. The tables below use 7.92 MB (4 KB aligned, with the 1 MB reserve for phase 10); 7.81 MB are free
-  (0x2478E000-0x24EFFFFF). SF3PC maps and zeroes the whole range (`addrplan.h`); zero is therefore the initial content of every table.
+  0x24000000-0x24EFFFFF, names `PC_SZ_*`.** It never touches a `PC_IDX_*` window. The tables below use 7.94 MB (4 KB aligned, with the 1 MB reserve for phase 10); 7.79 MB are free
+  (0x24793000-0x24EFFFFF). SF3PC maps and zeroes the whole range (`addrplan.h`); zero is therefore the initial content of every table.
 - **Sizes at the id caps.** An id-indexed table gets 65,536 entries (ids 0-0xFFFE plus the reserved 0xFFFF) except characters (1,024). A
   table of rows that is searched to an end mark (class rows, promotions) gets a row capacity instead, because rows exist only for defined
   things, not per id.
@@ -62,6 +62,7 @@ lines are older) gives the id-indexed sites per module, run `idsites.py scan` ag
 | P27 | **Music and sound ids**: 1ST's fixed tables, ids 0x80 and up from the audio editor, SEQ up to 24,576 B | 1ST tables, the 68000 driver and its sound RAM | **No.** The limits sit in the sound driver's RAM, which the PC build runs as the Saturn does | none | none | none |
 | P28 | **Banks**: `BANK_COUNT` 4, 384 B of story flags a bank in the layer | scenario layer | **No.** The layer's own budget (EXTENSION_LIMITS "The layer is the tight budget"); not a PC-table question | none | none | none |
 | P29 | **Scene library's model-object pool**: 96 x 36 B at 0x06053500 ("error 11" when full) | scene library `lib_objects.c` (scene C: other branches are in flight) | **Out of this pass.** Scene code; recorded so the next scene-library pass sees it | none | none | none |
+| P30 | **Combat model polygons** (47b, done in wide ids phase 2): gouraud colour records 2 x 512 of 8 B at *0x0609A520 (0x060B6000, ends at the part pool 0x060B8000) and a shade table of 512 halfwords at *0x0609A51C (0x060B5C00); each polygon of a model gets record `base + n`, base 0xFA00 near and 0xFC00 far, n capped at 0x200 (X014; X044 0x1FF) | X014 `x014_models_init` 0x06094184, `x014_gouraud_number` 0x0609623C, `x014_model_load` 0x060948CC; twin X044 0x0607BCB4, 0x0607A0F0, 0x06078CA8 | **Yes, to 640 a side.** The records are VDP1 colour tables addressed by handle (handle x 8): 0xFA00-0xFEFF is all the room below the shared tables at 0xFF00 (1,280 records, 0x7D000-0x7F7FF, textures end at 0x7D000), so 640 is the VDP1 bound, not RAM's | `PC_SZ_GOU_RECS` 0x2478E000, 2 x 640 x 8 = 10,240 B (0x2800 used, 0x3000 reserved); `PC_SZ_GOU_SHADE` 0x24791000, 4,096 halfwords = 8,192 B (a mesh is at most 0x8000 B = 2,730 points). The variable `pc_model_polys` (sf3.h; platform sets, 0 = 512, clamped to `PC_MODEL_POLYS_MAX` 640) is the polygons a side may have | x014.c `x014_models_init`, `x014_gouraud_number` (a polygon past the limit takes the side's last record), `x014_model_load` (far base 0xFA00 + limit); x044.c the same three | done |
 
 ## 3. Address map of `PC_SZ_*` (0x24000000-0x24EFFFFF)
 
@@ -100,7 +101,9 @@ Sequential, 4 KB aligned; the sizes are the table rows above. `PC_SZ_DERIVED` is
 | `PC_SZ_SHOP_DEALS` | 0x2460E000 | 262,144 | P19 |
 | `PC_SZ_SHOP_HAGGLE` | 0x2464E000 | 262,144 | P19 |
 | `PC_SZ_DERIVED` (reserved) | 0x2468E000 | 1,048,576 | P12 |
-| free | 0x2478E000-0x24EFFFFF | 7,806,976 | |
+| `PC_SZ_GOU_RECS` | 0x2478E000 | 10,240 | P30 |
+| `PC_SZ_GOU_SHADE` | 0x24791000 | 8,192 | P30 |
+| free | 0x24793000-0x24EFFFFF | 7,786,496 | |
 
 Sizes are the rows' bytes; each table starts on the next 4 KB boundary after the one before (the X005 pool's 0x7400 B take 0x8000).
 

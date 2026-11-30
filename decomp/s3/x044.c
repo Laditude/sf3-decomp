@@ -734,7 +734,11 @@ ORIG(0x06078CA8) s32 x044_model_load(u8 *m, s32 side, s32 a, s32 b, s32 c, s32 d
         MEM32(0x0607ED30) = 0x2B8000;
         MEM32(m + 20) = 0x2A0000;
         MEM16(m + 80) = 0x12C;
+#ifdef PLATFORM_PC
+        MEM16(m + 78) = 0xFA00 + pc_model_polys_now();   /* the far side's records follow the near side's (512: 0xFC00) */
+#else
         MEM16(m + 78) = 0xFC00;
+#endif
         MEM16(m + 76) = 0xFE20;
     }
     MEM32(0x0607ED34) = (u32)m;
@@ -1302,11 +1306,20 @@ ORIG(0x0607A0F0) s32 x044_gouraud_number(u32 *list, s32 base, s32 n)
     u8 *a;
     for (; list[0] != 0xFFFFFFFF; list += 6)
         for (i = 0, a = (u8 *)list[4] + 8; i < list[3]; i++, a += 12) {
+#ifdef PLATFORM_PC
+            /* wide ids 47b: up to pc_model_polys records a side, a polygon past it shares the last (as X014 0x0609623C) */
+            MEM16(a) = base + (n >= (s32)pc_model_polys_now() ? (s32)pc_model_polys_now() - 1 : n);
+            if (n >= (s32)pc_model_polys_now())
+                s1st_debug_print(0x0607A0D8, 10, 2);
+            else
+                n++;
+#else
             MEM16(a) = base + n;
             if (n > 0x1FE)
                 s1st_debug_print(0x0607A0D8, 10, 2);
             else
                 n++;
+#endif
         }
     return n;
 }
@@ -2303,7 +2316,14 @@ ORIG(0x0607BCB4) void x044_models_init(void)
 {
     u16 *b = (u16 *)0x060AFC00;
     s32 i;
+#ifdef PLATFORM_PC
+    /* wide ids 47b (as X014 0x06094184): the colour records and the shade table in PC_SZ_* */
+    MEM32(0x0607DE4C) = PC_SZ_GOU_RECS;
+    MEM32(0x0607DE48) = PC_SZ_GOU_SHADE;
+    s1st_13274(MEM32(0x0607DE4C), 2 * pc_model_polys_now(), 0xFA00, MEM32(0x0607DE48));
+#else
     s1st_13274(MEM32(0x0607DE4C), 0x400, 0xFA00, MEM32(0x0607DE48));
+#endif
     s1st_task_add(0x0607BC94, 0);
     x044_parts_init();
     x044_items_init();

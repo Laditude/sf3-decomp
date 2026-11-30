@@ -32,6 +32,20 @@ extern s32 sf3_pc_caller_r13;
  * cap near 65,535 wraps to 0 and drops the rest of the frame; measured by SF3PC 30 Nov 2026). */
 extern u32 sgl_cap_points;
 extern u32 sgl_cap_polys;
+/* Combat model polygons (wide ids phase 2, 47b): the polygons one model may have, i.e. the gouraud colour records X014 and X044 give each
+ * side of a combat (Saturn: 512 a side, 1,024 records at *0x0609A520 / *0x0607DE4C, 0x060B6000, followed by X014's part pool 0x060B8000). PC only:
+ * the platform sets pc_model_polys before the first combat (0 = the Saturn's 512); the code clamps it to PC_MODEL_POLYS_MAX, the room the
+ * VDP1 handles 0xFA00-0xFEFF leave below the shared tables at 0xFF00 (two sides x 640 x 8 bytes). The records and the shade table (a halfword
+ * a point, 4,096 points: a mesh is at most 0x8000 bytes) live in PC_SZ_* tables (docs/PC_SIZES.md P30). */
+extern u32 pc_model_polys;
+#define PC_MODEL_POLYS_MAX  640
+#define PC_SZ_GOU_RECS      0x2478E000   /* 2 x 640 records of 8 bytes (0x2800) */
+#define PC_SZ_GOU_SHADE     0x24791000   /* 4,096 halfwords (0x2000) */
+static inline u32 pc_model_polys_now(void)
+{
+    u32 n = pc_model_polys;
+    return n == 0 ? 512 : (n > PC_MODEL_POLYS_MAX ? PC_MODEL_POLYS_MAX : n);
+}
 void sf3_pc_trap(u32 n);
 #define SF3_SR_GET(v)       ((v) = sf3_pc_sr_get())
 #define SF3_SR_GET_MEM(v)   ((v) = sf3_pc_sr_get())

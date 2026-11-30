@@ -163,3 +163,9 @@ the branch x007-room owns the file), X026 (4: `FACE_SPELL(f, k)` reads record +0
 narrow as above), X046 (3: debug viewer), `splitbtl.c` (4: the split-battle snapshot stores record bytes; on the PC the sidecar is saved whole by the container, so a snapshot restored later
 needs the hi bytes of the same moment: a design point for the PC session), bprep (7, off limits), banks.c/banks.h (3: `bank_spell_msg` stays), bestiary (2: its own spell list), X018, X019, the scene C
 and scene libraries (21 + 8 immediates: passed to the engine as s16/s32, nothing to change), `decomp/pd/x026.c`, `decomp/pd/x032.c`, the scenes' `x1btl*` files.
+## Phase 2 (47b): the combat defender above 512 polygons (30 Nov 2026)
+
+Cause and fix: ENGINE_NOTES "The combat polygon limit, cause" and PC_SIZES P30. PC only: `pc_model_polys` (sf3.h) is the polygons a combat model
+may have (the platform sets it; 0 = 512; clamped to 640). X014 and X044 `models_init` point the gouraud records (PC_SZ_GOU_RECS) and shade table
+(PC_SZ_GOU_SHADE) into the PC_SZ range, `model_load` puts the far side's base at 0xFA00 + the limit, `gouraud_number` caps at the limit and a polygon
+past it takes the side's last record. The Saturn compiles none of it.

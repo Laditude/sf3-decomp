@@ -6257,7 +6257,15 @@ ORIG(0x06094184) void x014_models_init(void)
 {
     u16 *b = (u16 *)0x060AFC00;
     s32 i;
+#ifdef PLATFORM_PC
+    /* wide ids 47b: the colour records (2 x pc_model_polys, behind the module's word *0x0609A520 = 0x060B6000, which
+     * ends where the part pool 0x060B8000 begins) and the shade table (*0x0609A51C = 0x060B5C00, 512 halfwords) in PC_SZ_* */
+    MEM32(0x0609A520) = PC_SZ_GOU_RECS;
+    MEM32(0x0609A51C) = PC_SZ_GOU_SHADE;
+    s1st_13274(MEM32(0x0609A520), 2 * pc_model_polys_now(), 0xFA00, MEM32(0x0609A51C));
+#else
     s1st_13274(MEM32(0x0609A520), 0x400, 0xFA00, MEM32(0x0609A51C));
+#endif
     s1st_task_add(0x06094164, 0);
     x014_parts_init();
     x014_items_init();
@@ -6551,7 +6559,11 @@ ORIG(0x060948CC) s32 x014_model_load(u8 *m, s32 side, s32 a, s32 b, s32 c, s32 d
         MEM32(0x0609CF98) = 0x2B8000;
         MEM32(m + 20) = 0x2A0000;
         MEM16(m + 80) = 0x12C;
+#ifdef PLATFORM_PC
+        MEM16(m + 78) = 0xFA00 + pc_model_polys_now();   /* the far side's records follow the near side's (512: 0xFC00) */
+#else
         MEM16(m + 78) = 0xFC00;
+#endif
         MEM16(m + 76) = 0xFE20;
     }
     MEM32(0x0609CF9C) = (u32)m;
@@ -7261,11 +7273,21 @@ ORIG(0x0609623C) s32 x014_gouraud_number(u32 *list, s32 base, s32 n)
     u8 *a;
     for (; list[0] != 0xFFFFFFFF; list += 6)
         for (i = 0, a = (u8 *)list[4] + 8; i < list[3]; i++, a += 12) {
+#ifdef PLATFORM_PC
+            /* wide ids 47b: the record of a polygon past the limit is the side's last one (the original's 0x200 is the
+             * far side's first, or, for the far side, record 0x400 = the part pool 0x060B8000: the crash) */
+            MEM16(a) = base + (n >= (s32)pc_model_polys_now() ? (s32)pc_model_polys_now() - 1 : n);
+            if (n >= (s32)pc_model_polys_now())
+                s1st_debug_print(0x06096224, 10, 2);
+            else
+                n++;
+#else
             MEM16(a) = base + n;
             if (n > 0x1FF)
                 s1st_debug_print(0x06096224, 10, 2);
             else
                 n++;
+#endif
         }
     return n;
 }
