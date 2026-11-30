@@ -210,6 +210,10 @@ def main():
     ap.add_argument('--kill-first', action='append', default=[], metavar='BANK:ROW:ID,ID', help='SYNTHETIC like every forced '
                     'win: in that bank\'s battle row the first forced win drops those units alone (a battle\'s bosses: what '
                     'the game does when they are down is then its own), the later ones every enemy')
+    ap.add_argument('--kill-in-action', action='store_true', help='SYNTHETIC: with --kill-first, the units fall while a combat '
+                    'scene runs (0x0601621C set by X014), rewritten every frame until it ends, not by a bare memory write: '
+                    'the game then runs its own order, the action, slot 8 (after-action hook), the next turn\'s win check '
+                    '(x007_battle)')
     ap.add_argument('--battle-exit', action='append', default=[], metavar='BANK:ROW:SCENE.ENTRY', help='SYNTHETIC like every '
                     'forced win: in that bank\'s battle row each forced win also sets the game state\'s scene and entry to '
                     'SCENE.ENTRY, the battle\'s victory exit (27 Nov 2026: S2\'s battle B5, row 11, restarts itself at any end '
@@ -677,7 +681,8 @@ def main():
         b_, r_, ids_ = kf.split(':')
         if ids_.startswith('~'): kill_invert.add((int(b_), int(r_))); ids_ = ids_[1:]
         kill_first[int(b_), int(r_)] = [int(x, 0) for x in ids_.split(',')]
-    kill_watch = [None]                                      # the frame a --kill-first left others standing
+    kill_rw = []                                             # --kill-in-action: the records rewritten while the combat scene runs
+    kill_watch = [None]                                     # the frame a --kill-first left others standing
     battle_exit = {}                                         # --battle-exit: battle row -> its victory exit (scene, entry)
     for be in a.battle_exit:
         b_, r_, t_ = be.split(':')
@@ -865,6 +870,26 @@ def main():
                 if h.read(r, 1)[0] and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0: h.write(r + 0x96, b'\x01')
         # the forced win, again every 3,000 frames while enemies stand (reinforcements, a battle whose end waits for a
         # turn): a battle is left by its own end, the guide's moves don't work inside one
+        if a.kill_in_action and in_battle:                   # (30 Nov 2026) --kill-in-action: the --kill-first fall inside a combat scene
+            kf_k = (snap.bank, scene()[0])
+            in_cmb = h.r32(0x0601621C) != 0
+            if kill_rw and not in_cmb:
+                kill_rw.clear()                              # the action is over: slot 8 and the next turn's win check follow
+            elif kill_rw:
+                for r in kill_rw: h.write(r + 0x82, b'\x00\x00')
+            elif in_cmb and kf_k in kill_first and kf_k not in kill_done and not forced_win and f - b_start > 600:
+                only_, en2 = kill_first[kf_k], enemies()
+                if kf_k in kill_invert:
+                    hit2 = [r for r in en2 if (r - MONS) // 0xB0 not in only_]
+                    ok2 = sum((r - MONS) // 0xB0 in only_ for r in en2) == len(only_) and hit2
+                else:
+                    hit2 = [r for r in en2 if (r - MONS) // 0xB0 in only_]
+                    ok2 = len(hit2) == len(only_)
+                if ok2:
+                    for r in hit2: h.write(r + 0x82, b'\x00\x00')
+                    kill_rw.extend(hit2); kill_done.add(kf_k); forced_win = True; since = 0; kill_watch[0] = f
+                    say(f'  frame {f}: units {", ".join(hex((r - MONS) // 0xB0) for r in hit2)} to 0 HP inside a combat scene '
+                        f'(--kill-in-action, SYNTHETIC; {len(en2) - len(hit2)} others standing; slot 8 and the win check follow)')
         ad = aid_due() if in_battle and (snap.bank, scene()[0]) not in force_win else None
         fl_key = (snap.bank, scene()[0])
         if in_battle and force_loss.get(fl_key) and applied[0] and applied[0][0] == battle_id() & 0xFF \
@@ -897,13 +922,15 @@ def main():
                 h.write(gs() + 0x10, struct.pack('>HH', *ex_))
                 say(f'  frame {f}: the battle\'s exit set to {ex_[0]}.{ex_[1]} (--battle-exit, SYNTHETIC)')
             kf_key = (snap.bank, scene()[0])
-            only = kill_first.get(kf_key) if not forced_win and kf_key not in kill_done else None
+            only = kill_first.get(kf_key) if not forced_win and kf_key not in kill_done and not a.kill_in_action else None
             if only and kf_key in kill_invert:               # `~ID,ID` (30 Nov 2026, S1's battle B3: the first boss alone): every
                 hit = [r for r in en_ if (r - MONS) // 0xB0 not in only]    # enemy but those, which must all stand
                 if sum((r - MONS) // 0xB0 in only for r in en_) < len(only) and f - b_start < 20000: hit = []
             else:
                 hit = [r for r in en_ if (r - MONS) // 0xB0 in (only or ())]
-            if only and kf_key not in kill_invert and len(hit) < len(only) and f - b_start < 20000:
+            if a.kill_in_action and kf_key in kill_first and kf_key not in kill_done:
+                pass                                         # (--kill-in-action: the fall waits for a combat scene, no bare forced win)
+            elif only and kf_key not in kill_invert and len(hit) < len(only) and f - b_start < 20000:
                 pass                                         # (until all of them stand: a later group arrives by its round)
             elif only and kf_key in kill_invert and not hit:
                 pass                                         # (the ones to spare are not all up yet)
