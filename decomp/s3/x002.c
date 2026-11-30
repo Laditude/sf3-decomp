@@ -14,6 +14,7 @@
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
 #include "reserve_limits.h"    /* OPT_RESERVES_ALWAYS: the deployment limits (x002_force_fit_export) */
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
+#include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
@@ -94,6 +95,9 @@ ORIG(0x0602A46C) u32 *x002_record_save(u32 id)
 {
     u32 *s = (u32 *)x002_record(id), *d = SCRATCH_REC;
     u32 *e = d + 44;
+#ifdef PLATFORM_PC
+    if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)s, (u8 *)d);     /* the slots' high bytes follow the record */
+#endif
     do *d++ = *s++; while (d != e);
     return s;
 }
@@ -104,6 +108,9 @@ ORIG(0x0602A494) u32 *x002_record_load(u32 id)
 {
     u32 *d = (u32 *)x002_record(id), *s = SCRATCH_REC;
     u32 *e = d + 44;
+#ifdef PLATFORM_PC
+    if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)s, (u8 *)d);
+#endif
     do *d++ = *s++; while (d != e);
     return d;
 }
@@ -903,7 +910,8 @@ u8 *x002_spell_row(s16 sp);
 /* export 49: the type (spell row +0: 1 attack, 2 heal) of the spell kind casts */
 ORIG(0x0602BFE4) u32 x002_item_spell_type(s32 kind)
 {
-    return *x002_spell_row(x002_item_row(kind)[22]);
+    u8 *e = x002_item_row(kind);
+    return *x002_spell_row(SPELL_XGET(SPELL_PL_ITEM, kind & 0x1FF, &e[22]));
 }
 
 /* export 53: the unit's skill entry for its weapon's type (4 at +0x62: {type, ?, u16 points}), taken when missing;
@@ -1075,6 +1083,10 @@ ORIG(0x0602C3C0) u8 *x002_spell_row(s16 sp)
 #if BANK_PD_COMBAT
     if ((u16)(sp - 74) < 3) return (u8 *)0x0602FF00 + (sp - 74) * 20;
 #endif
+#ifdef PLATFORM_PC
+    /* OPT_WIDE_SPELLS: the ids from the original's count up are rows of the PC's table (PC_SZ_SPELL_ROWS, docs/PC_SIZES.md P16) */
+    if (OPT(WIDE_SPELLS) && (u16)sp >= PC_SPELL_ORIG_N) return (u8 *)PC_SZ_SPELL_ROWS + (u16)sp * 20;
+#endif
     if ((u16)sp > 255) sp = 0;
     return (u8 *)0x0602F16C + sp * 20;
 }
@@ -1086,13 +1098,13 @@ ORIG(0x0602C3E0) s32 x002_spell_learn(s16 id, s16 sp)
     u8 *r = x002_record(id);
     s32 i;
     for (i = 0; i < 3; i++)
-        if (r[0x24 + i * 2] == sp) {
+        if (SPELL_UGET(&r[0x24 + i * 2]) == (WIDE_SEL(SPELLS, sp, (u16)sp))) {
             if (r[0x25 + i * 2] <= 2) r[0x25 + i * 2]++;
             return i;
         }
     for (i = 0; i < 3; i++)
-        if (!r[0x24 + i * 2]) {
-            r[0x24 + i * 2] = sp;
+        if (!SPELL_UGET(&r[0x24 + i * 2])) {
+            SPELL_UPUT(&r[0x24 + i * 2], sp);
             r[0x25 + i * 2] = 0;
             return i;
         }
@@ -1468,7 +1480,7 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
 #if OPT_EXTENDED_SPECIALS
     u32 sw = 0;                     /* the weapon's special, the full id: stored after the items (kinds 18 and 22) */
 #endif
-    r[0x2A] = 0;
+    SPELL_UPUT(&r[0x2A], 0);
     r[0x2B] = 0;
     for (i = 0; i < 8; i++) st[i] = r[0x14 + i];
     st[5] &= 15;
@@ -1496,7 +1508,7 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
                     if (*m == e[2]) {
                         lv = ws[m[1] + 1];
                         if (lv) {
-                            r[0x2A] = ws[0];
+                            SPELL_UPUT(&r[0x2A], SPELL_XGET(SPELL_PL_WSPELL, v, &ws[0]));
                             r[0x2B] = lv;
                         }
                         break;
@@ -1623,10 +1635,19 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         x002_copy(FLAGS, buf + 0x1AC, 20, 0);
         x002_copy(FLAGS + 0x20, buf + 0x1CC, 0x160, 0);
         x002_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31), 0xB0, 0);
+#ifdef PLATFORM_PC
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
+#endif
         x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, x002_flag_stub(0x160) ? 20 * 0xB0 : 15, 0);
         x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 20 * 0xB0, 0);
         x002_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31), 0xB0, 0);
+#ifdef PLATFORM_PC
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31));
+#endif
         x002_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80), 0xB0, 0);
+#ifdef PLATFORM_PC
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
+#endif
         for (i = 0; i < 60; i++) x002_friend_set(7, i, x002_friend_points(31, i));
         for (i = 0; i < 60; i++) x002_friend_set(31, i, 0);
         x002_flag_set_stub(0x161);
