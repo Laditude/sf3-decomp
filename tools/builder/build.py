@@ -4,6 +4,7 @@
     python -I tools/builder/build.py fitcheck [S1 S2 ALL PD] [--off] [--ident] [--enable ITEM]   the engine's room check, no image (tools/decomp/fitcheck.py)
     python -I tools/builder/build.py TEMPLATE [--disc SLOT=IMAGE ...] [--out FOLDER] [--enable ID ...] [--disable ID ...]
                                      [--replace] [--force] [--data-only --layout FILE.json[.gz]] [--record-layout FILE.json[.gz]]
+    python -I tools/builder/build.py TEMPLATE --check [--with-port] [the same --disc / --enable / --disable]
 
 TEMPLATE: a template id (definitive-s1, definitive-s2, base ...). The discs are the player's linked ones (the Discs tab's
 settings, else the defaults) unless --disc gives a slot's image (S1, S2, S3, PD; a .cue). --out: the folder for the image
@@ -11,6 +12,12 @@ settings, else the defaults) unless --disc gives a slot's image (S1, S2, S3, PD;
 --force (for development): build although the plan lists problems (a planned template, planned items, an item's missing
 requirement): they are printed and passed over; what the recipe itself needs before it can start (its 'ready' check:
 the project's files, the discs it reads) still stops it. Exit code 0 when the image was written.
+
+--check (30 Nov 2026, SF3PC request 43; templates definitive, definitive-s1, definitive-s2): no image. The checks a build would stop
+at after minutes, run first (tools/builder/checkrun.py says which and what they need): the discs and the plan, the drives' room,
+X003's room for the scenarios' own items' text, the tables the Extended specials block reads (read and merged from the discs, seconds)
+and the block made from them. The problems are printed in plain words and the exit code is 1; none: 0. --with-port also makes the port (the build's first ten minutes, kept
+for the build) so the text banks' 64 KB, the maps and sprites are checked too, else they are listed as not checked.
 
 --data-only (27 Nov 2026, SF3PC request 37; recipe definitive, the all-in-one): no code is compiled and no SH-2 toolchain is needed;
 the image's code files are stand-ins (not for a Saturn or an emulator) and everything else is what a normal build writes. It needs
@@ -23,6 +30,34 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import app_paths, discs, recipes, server, wording
 from jobs import Runner
+
+
+def check(a, plan, s):
+    """--check (checkrun.py): the plan's own problems, then the checks; the exit code 1 with the problems when any"""
+    import checkrun
+    if plan.get('recipe') not in ('definitive', 'definitive-s1', 'definitive-s2'):
+        sys.exit(f'--check: only the Definitive templates (definitive, definitive-s1, definitive-s2), not {a.template}')
+    import tempfile
+    out = plan.get('output_dir') or os.path.join(tempfile.gettempdir(), 'sf3sync_check')
+    ctx = {'discs': server.disc_report(s), 'output_dir': out, 'prefix': '', 'catalog': server.get_catalog()}
+    if not plan['can_build']:                            # (the plan's own: a disc missing or not recognised, a mod's requirement)
+        print('the plan says a build would refuse: ' + ' / '.join(plan['reasons']), flush=True)
+    runner = Runner()
+    job = runner.start('check', lambda job: checkrun.run(job, plan, ctx, with_port=a.with_port))
+    n = 0
+    while True:
+        snap = job.snapshot(n)
+        for t, kind, text in snap['lines']:
+            print(f'[{t:7.1f}] {"   " if kind == "out" else kind.upper()[:3]} {text}', flush=True)
+        n = snap['n']
+        if snap['status'] != 'running' and not snap['lines']: break
+        time.sleep(0.5)
+    refused = not plan['can_build'] and not a.force       # (--force: the plan's own problems are passed over, as a build does)
+    ok = snap['status'] == 'done' and not refused
+    print(f'check {"passed" if ok else "FOUND PROBLEMS"} after {snap["elapsed"]} s' +
+          (' (the plan lists problems: a build would refuse; --force passes them over)' if refused and snap['status'] == 'done' else ''),
+          flush=True)
+    return 0 if ok else 1
 
 
 def main():
@@ -39,6 +74,8 @@ def main():
     ap.add_argument('--setting', action='append', default=[], metavar='ITEM.SETTING=VALUE', help='a setting of an item (22 Nov 2026; e.g. battle-numbering.step=1)')
     ap.add_argument('--replace', action='store_true', help='write over an image of the same name')
     ap.add_argument('--force', action='store_true', help='build although the plan lists problems (development)')
+    ap.add_argument('--check', action='store_true', help='no image: the cheap checks of the build, the problems in plain words (checkrun.py)')
+    ap.add_argument('--with-port', action='store_true', help='--check: make the port too (about ten minutes the first time)')
     ap.add_argument('--data-only', action='store_true', help='no compile, stand-ins for the code (needs --layout; recipe definitive)')
     ap.add_argument('--layout', help='the layout record a data-only build lays the stand-ins out by (dataonly.py)')
     ap.add_argument('--record-layout', help='after a normal build: write its layout record here (for later --data-only builds)')
@@ -66,6 +103,8 @@ def main():
         print(f'  disc {d["slot"]}: {d.get("path")} ({d.get("have")}){"" if d["ok"] else " - " + d["why"]}')
     r = recipes.RECIPES.get(plan.get('recipe'))
     if not r: sys.exit(f'no recipe for {a.template}: {plan["reasons"]}')
+    if a.check:
+        return check(a, plan, s)
     if not plan['can_build']:
         if not a.force: sys.exit('the plan says it can\'t be built:\n  ' + '\n  '.join(plan['reasons']))
         print('--force: building although the plan lists:\n  ' + '\n  '.join(plan['reasons']))

@@ -30,6 +30,19 @@ def rows(x002, base, table, n):
     return [x002[table - base + ROW * i:table - base + ROW * (i + 1)] for i in range(n)]
 
 
+def pinned_remap(tag, n):
+    """{source id: merged id} of the scenario's items that don't keep their id, from tools/port/item_remap.json (ids only,
+    made by this module's name rule on the translated discs; 30 Nov 2026, SF3PC request 44). The rule below compares the
+    source's item names with S3's, which only works when both discs are in the same language: S1's US names against the
+    translation's S3 made 102 "new" items instead of 12 (0xEA, a ruin map, 0x22F instead of 0x1D7), and with a Japanese S3
+    241. The item data of a scenario's disc is one game whatever the language, so its ids don't come from the names.
+    None when the file has no entry for TAG or the table isn't the 256 items."""
+    p = os.path.join(HERE, 'item_remap.json')
+    if n != 256 or not os.path.exists(p): return None
+    t = json.load(open(p, encoding='utf-8')).get(tag)
+    return {int(k, 0): int(v, 0) for k, v in t.items()} if t else None
+
+
 def item_map(tag, src_rows, src_names, src_descs, s3_rows, s3_names):
     """-> (remap {source id: merged id}, new items [{id, src, row, name, desc}])"""
     over = {}
@@ -39,6 +52,13 @@ def item_map(tag, src_rows, src_names, src_descs, s3_rows, s3_names):
     by_name = {}
     for i, nm in enumerate(s3_names):
         if nm.strip(): by_name.setdefault(nm, []).append(i)
+    pinned = pinned_remap(tag, len(src_rows))
+    if pinned:                                   # (30 Nov 2026) the ids of the project's own run, whatever the discs' language
+        new = []
+        for i, nid in sorted(pinned.items()):
+            if not any(src_rows[i]): raise SystemExit(f'{tag} item {i:#x}: an empty row, not the item table of the game')
+            if nid >= NEW_BASE[tag]: new.append(dict(id=nid, src=i, row=src_rows[i].hex(), name=src_names[i], desc=src_descs[i]))
+        return dict(pinned), new
     remap, new, nxt = {}, [], NEW_BASE[tag]
     for i, nm in enumerate(src_names):
         if i == 0 or not nm.strip() or 'NOT SET' in nm.upper(): continue

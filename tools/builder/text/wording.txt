@@ -1443,10 +1443,21 @@ msg.check.cart_none	(Without the RAM cartridge.)
 msg.check.debug_byte_debug	Debug byte {debug}.
 msg.check.did_not_reach_scene	Did not reach scene {want} in {frames} frames (stopped in scene {scene}, entry {entry}).
 msg.check.did_not_reach_the_title_screen	Did not reach the title screen in {frames} frames (stopped in scene {scene}, entry {entry}).
+msg.check.found	The check found {count} problem(s) after {seconds} s; the build would stop at them.
 msg.check.got_past_the_title_scene_scene	Got past the title (scene {scene}) after about {frames} frames.
+msg.check.none	The check found no problems in {seconds} s ({skipped} check(s) not made, listed above).
+msg.check.ported	The port made from these discs is there from an earlier run ({folder}): its text banks fit, its maps and sprites load, the checks the port makes are passed.
+msg.check.ported_now	The port is made and kept for the build: its text banks fit, its maps and sprites load.
 msg.check.reached_scene_after_about	Reached scene {scene} (entry {entry}) after about {frames} frames.
 msg.check.reached_the_title_screen_after_about	Reached the title screen after about {frames} frames.
+msg.check.skipped_port	Not checked, it needs the port made from your discs (about ten minutes the first time, kept for the build; --with-port makes it here): the converted text banks within 64 KB, the maps and sprites loading, the directory table's room.
+msg.check.specials	Making the specials block from the merged tables.
+msg.check.specials_problem	The specials block cannot be made from these discs: {why}.
+msg.check.start	Checking before a build (no image is made). Discs: {discs}.
+msg.check.tables	Reading the game's tables the specials block needs from your discs and merging them.
+msg.check.tables_failed	The game's tables could not be read from your discs; see the lines above.
 msg.check.the_check_could_not_run_e	The check could not run: {e}
+msg.check.tool_failed	A check could not run to its end ({tool}); see the lines above.
 msg.codespace.effect_block	Spell effects, block {block}
 msg.codespace.over_all	{unit} ({name}) has no room for all the code your choices add. Turning off these together makes room: {items}.
 msg.codespace.over_core	{unit} ({name}) has no room even for Core's own changes. That is a problem in the project, not in your choices; the build will say for sure.
