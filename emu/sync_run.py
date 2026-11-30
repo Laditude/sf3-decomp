@@ -64,6 +64,9 @@ one as it was. --force-win BANK:ROW (SYNTHETIC) lets that battle's forced wins e
 BANK:ROW (SYNTHETIC) sets its leader to 0 HP 600 frames after its record was applied (once)."""
 import os, sys, re, json, struct, hashlib, argparse, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
+# (1 Dec 2026) long runs read the image from memory (libretro_host SF3_CDCACHE: the core's CD read thread froze long runs
+# during CD loading; b3g proofs and the nightly load check ran clean with it, the drive's timing unchanged); SF3_CDCACHE=0 opts out
+os.environ.setdefault('SF3_CDCACHE', '1')
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from campsel_nav import CampselNav, CHOICE                 # noqa: E402
