@@ -1,4 +1,4 @@
-/* wide_spells.h: OPT_WIDE_SPELLS, the PC's 16-bit spell ids (docs/WIDE_IDS.md section 6; plan phase 7, 30 Nov 2026). Included by the
+/* wide_spells.h: OPT_WIDE_SPELLS, the PC's 16-bit spell ids (docs/WIDE_IDS.md section 7; plan phase 7, 30 Nov 2026). Included by the
  * modules that hold a spell id in a byte. On the Saturn (no PLATFORM_PC) every macro below is the original expression and
  * `spell_t` is u8, so the object code is the original's; the PC-only code is never compiled there.
  *
