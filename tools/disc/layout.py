@@ -134,7 +134,10 @@ ORDER_ALL = ['rest', 'pre', 'basem', 'S1:F', 'S2:FKMSTC', 'S1:KMSTC']
 # directory and the copies of the base's small files it reads, then its scene data in one run; the banks stay in the base's module run.
 # The first token 'basemb' is 'basem' with the banks only (the scenarios' own modules go to their zones).
 # S and T (scene scripts and text, 3.0k sectors in S1 and 3.6k in S2) come first in each zone: every scene reads them, and with F K M in front they lay 19k (S1) and 27k (S2) sectors from the zone (S2: 28160-sector seek to its first S file).
-ORDER_ALL_ZONES = ['rest', 'pre', 'basemb', 'pcore:S1', 'S1:STFKMC', 'pcore:S2', 'S2:STFKMC']
+# 30 Nov 2026, third round: S2 has no zone (measured: its select -> scene 46 seeks 3.27 s unzoned, 4.30 s zoned; zones.py SCENARIOS). S2 keeps the 29 Nov
+# layout: its modules after the base's ('basem2': the banks and S2's modules), its data right behind the base block and in front of S1's zone, so
+# S1's zone lies about 30k sectors farther out than in the second round (its directory is in the base's run, see space_share.write).
+ORDER_ALL_ZONES = ['rest', 'pre', 'basem2', 'S2:FKMSTC', 'pcore:S1', 'S1:STFKMC']
 ORDER_ALL_P13D = ['rest', 'pre', 'base', 'pcore:S2', 'pcore:banks', 'S1:F', 'S2:FKMSTC', 'pcore:S1', 'S1:KMSTC']
 DEFAULT_ORDER = ORDER_ONE
 TYPE_RE = re.compile(r'^_(?:S|2)([A-Z])[0-9A-F]{4}\.')
@@ -181,6 +184,7 @@ def plan(entries, scenarios, order=None):
         elif tok == 'base': out += srt(by['core'] + by['core2'] + by['S3'] + by['tail'])
         elif tok == 'basem': out += _after_modules(srt(by['core'] + by['core2'] + by['S3'] + by['tail']), srt(by['pcore']))
         elif tok == 'basemb': out += _after_modules(srt(by['core'] + by['core2'] + by['S3'] + by['tail']), srt([e for e in by['pcore'] if pcore_group(e) == 'banks']))
+        elif tok == 'basem2': out += _after_modules(srt(by['core'] + by['core2'] + by['S3'] + by['tail']), srt([e for e in by['pcore'] if pcore_group(e) != 'S1']))
         elif tok == 'bnt': out += _after_modules(srt(by['core'] + by['core2'] + by['S3']), srt(by['pcore']))
         elif tok.startswith('pcore:'): out += srt([e for e in by['pcore'] if pcore_group(e) == tok[6:]])
         elif ':' in tok:

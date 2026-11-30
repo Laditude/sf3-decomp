@@ -21,7 +21,7 @@ import build_disc as bd
 import layout as LY
 
 HOT = os.path.join(HERE, 'zone_hot.json')
-SCENARIOS = ('S1', 'S2')
+SCENARIOS = ('S1',)       # S2's list stays in zone_hot.json; S2 has no zone (3rd round: its zone cost 1.03 s of seeks in select -> scene 46, see the handover)
 
 
 def load_hot(path=None):
