@@ -2047,3 +2047,4 @@ decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRI
   in X007). `x007_cb_make` (COLOUR_BLIND_PALETTE under CONFIG_PAGE, 248 bytes, the log's own "next candidate" of 27 Nov) now lives in X039 as `x039_cb_make`
   (pin 0x060C6B60, 256 bytes, `layouts: relinked`, config_page.h `CFG_AT_CB_MAKE`, called by address as `x039_fac_pick` is) when OPT_SPLIT_BATTLE is on
   (`CFG_CB_IN_X039`); the code and its `CB_FILL` macro (moved to magic_range.h from x007.c) are unchanged, so every build without the split battles compiles as before.
+
