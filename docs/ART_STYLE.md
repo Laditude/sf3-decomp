@@ -171,6 +171,18 @@ own art, within the ranges below.
 
 ### Hair
 
+- **Trace each character's own hair from the art, lock by lock** (the owner, 30 Nov: "relying on hairstyle
+  templates"; Palsis's centre parting squaring off the sides of his hair). Read the art's head close-up for the
+  parting, where each mass of hair goes (up off the parting, over the forehead's corners, out at the temples,
+  straight down), its outline from the front and side, and its length, then lay each mass as a clump along that
+  path (headmodel "clumps": a strip along a spine of [deg, y, out] points, a roof along it where it is seen close,
+  flat where it hangs; [x, y, out, "f"/"b"] points for hair combed straight back). Long hair is all clumps with no
+  shell under it ("shell": false: the disc's hair is its outside only). The shell, curtains and locks below remain
+  for short hair under the clumps and for heads not yet traced.
+- **Inside the polygon room.** A head costs what its base leaves: the base's heaviest weapon sub-model plus the
+  head stays within 483 polygons (makepack; Edmund's second weapon adds 72, so his heads have about 100 to 125).
+  Ridges (two polygons a step) where hair is seen close, one flat polygon a step where it hangs or lies behind;
+  a moustache "flat" and a beard of one row where the room is short.
 - A shell over the skull, grown out about 1.14 to 1.24 of the skull's size, faceted so the light breaks into
   ridges running down from the crown (every other column out).
 - **A fringe is strands, never a block.** A fringe may fall over the eyes (the owner, 5 Nov: covering them was
