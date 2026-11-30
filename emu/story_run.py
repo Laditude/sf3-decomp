@@ -214,7 +214,7 @@ def main():
     # and S1 / S2 as --standalone (their X1DREAM in their bank, the bank's table in RAM from their first scene)
     nav = None
     if campsel_on(a):
-        from campsel_nav import CampselNav
+        from campsel_nav import CampselNav, list_open
         nav = CampselNav(CAMPSEL_DOWNS[a.scenario]); nav.said = False
         if a.scenario == 's3': a.vanilla = True
         else: a.standalone = True
@@ -244,7 +244,9 @@ def main():
         else:
             h.buttons = {3} if f > 900 and f % 120 in range(60, 64) else set()
         if nav is not None:
-            if nav.chosen is None and (sc, en) == (1, 1): h.buttons = set()   # the list: only the cursor's buttons
+            # the list: only the cursor's buttons. (30 Nov 2026) Only while the list is really up: in the one Gabriel's room the
+            # wake-up lines and the room's Begin need the harness's own buttons first (as the load work's story_t.py did)
+            if nav.chosen is None and (sc, en) == (1, 1) and list_open(h): h.buttons = set()
             h.buttons = nav.buttons(h, h.buttons)
             if nav.choice is not None and not nav.said:
                 nav.said = True
