@@ -47,10 +47,10 @@ ORIG(0x0605EA00) undefined4 f_0605EA00(void)
     if (bank_cut_in(SYNC_CUT_S2_GENERALS)) BANK_SKIP_MSG = 0x9a1;
     /* (BANK_SYNC, 30 Nov 2026: the user's round 59, S1's battle B3 split) back after the battle's end: the conversation runs
      * unseen to Fiderit's 0x933 "It must be hard for you, Prince Medion, but don't lose hope." (C 0x9CD) and is shown
-     * from there; the second half to Crewart's walk-off was shown in between (the cut in f_0605EAF0) */
+     * from there; the second half to Campbell's answer (0x932) was shown in between (the cut in f_0605EAF0) */
     else if (bank_cut_in(SYNC_CUT_S2_GENERALS2)) BANK_SKIP_MSG = 0x9cd;
     f_0605EAF0();
-    /* (BANK_SYNC, phase 2) cut at the blackout or at Crewart's walk-off (f_0605EAF0): the conversation's end, with its flags,
+    /* (BANK_SYNC, phase 2) cut at the blackout or after Campbell's answer 0x932 (f_0605EAF0): the conversation's end, with its flags,
      * comes on its return */
     if (!bank_cut_pending()) {
     x002_flag_set(0x801);
@@ -1147,15 +1147,6 @@ ORIG(0x0605EAF0) void f_0605EAF0(void)
   x022_actor_wait_move(0x44);
   x022_actor_set_anim(0x44,1);
   x022_actor_set_pos(0x44,0x10000000,0x10000000);
-  /* (BANK_SYNC, 30 Nov 2026: the user's round 59) the conversation's second half stops once Crewart has walked off after his
-   * 0x92C "-blushes- Er...um. My ship is leaving!" (C 0x9C6), before Arrawnt's 0x92D (C 0x9C7): a fade out and the move
-   * (S1 goes back into battle B3; S2 comes back here, BANK_TR_HOLD, for the rest from Fiderit's 0x933, the mark) */
-  if (bank_cut_out(SYNC_CUT_S2_GENERALS2)) {
-    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
-    s1st_fade_wait();
-    bank_cut_move(255, 1);
-    goto cut;
-  }
   x022_actor_boing(0x41,1);
   x022_wait(10);
   x022_actor_turn_toward(0x41,0x14);
@@ -1221,6 +1212,15 @@ ORIG(0x0605EAF0) void f_0605EAF0(void)
   x022_wait(10);
   x022_say(0x3e,0x80);
   x022_wait(10);
+  /* (BANK_SYNC, 30 Nov 2026: the user's round 61, the cut moved after the six lines 0x92D-0x932) the conversation's second
+   * half stops after Mageron's answer to Campbell (0x932, C 0x9CC), before his turn to leave and Fiderit's 0x933 (C 0x9CD): a
+   * fade out and the move (S1 goes back into battle B3; S2 comes back here, BANK_TR_HOLD, for the rest from 0x933, the mark) */
+  if (bank_cut_out(SYNC_CUT_S2_GENERALS2)) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    bank_cut_move(255, 1);
+    goto cut;
+  }
   x022_actor_set_speed(0x48,0x30000,0x10000);
   x022_actor_boing(0x3e,2);
   x022_wait(10);
