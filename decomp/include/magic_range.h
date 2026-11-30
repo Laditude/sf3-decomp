@@ -96,6 +96,27 @@
 #define CB_PEAKS(R, G, B)   ((u32)((B) & 0xFF) | (u32)((G) & 0xFF) << 8 | (u32)((R) & 0xFF) << 16)
 #define CB_PK_MOVE(n)       ((n) == 1 ? CB_PEAKS(1, 6, 15) : CB_PEAKS(12, 12, 12))
 #define CB_PK_REACH(n)      ((n) == 1 ? CB_PEAKS(15, 7, -5) : (n) == 2 ? CB_PEAKS(15, -3, -3) : CB_PEAKS(-7, -7, -4))
+
+/* the palette's colours into CB_RGB (23 Nov 2026, playtest P5; here since 30 Nov 2026, x007-room: x007_cb_make's in X007, or
+ * x039_cb_make's in X039): the move glow at levels 0-15 over its peak 12, the
+ * attack glow at 0-16 over 15, held to 15; each channel 16 + the peak offset x the level / the peak, held to 0-31; PM, PR the
+ * move and attack glows' peak offsets (CB_PEAKS) */
+#define CB_FILL(PM, PR)                                                                                                \
+    do {                                                                                                               \
+        s32 l_, w_, f_, ch_, v_, c_;                                                                                   \
+        u32 pk_;                                                                                                       \
+        u16 *t_ = (u16 *)CB_RGB;                                                                                       \
+        for (l_ = 0; l_ < CB_COLOURS; l_++) {                                                                          \
+            w_ = l_, f_ = 5461, pk_ = (PM);                                                                            \
+            if (l_ >= 16)                                                                                              \
+                w_ = l_ > 31 ? 15 : l_ - 16, f_ = 4369, pk_ = (PR);                                                    \
+            for (c_ = 0, ch_ = 3; ch_; ch_--, pk_ >>= 8) {                                                             \
+                v_ = 16 + (((s8)pk_ * w_ * f_ + 32768) >> 16);                                                         \
+                c_ = c_ << 5 | (v_ < 0 ? 0 : v_ > 31 ? 31 : v_);                                                       \
+            }                                                                                                          \
+            *t_++ = c_;                                                                                                \
+        }                                                                                                              \
+    } while (0)
 #endif
 
 /* X012's helpers, for X007 and X006 (x012.c, which defines MAGIC_RANGE_X012, has them as functions) */

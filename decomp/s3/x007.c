@@ -1743,7 +1743,11 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
  * Synchronology */
 #define x007_fac_pick       CALLF(CFG_AT_FAC_PICK, s32, (u8 *, s32))
 #endif
-#if CFG_HAS_PALETTE
+#if CFG_CB_IN_X039
+/* (30 Nov 2026, x007-room) in X039 (x039_cb_make, config_page.h CFG_AT_CB_MAKE): X007's room in the all-in-one with the
+ * Synchronology and the retail debug code */
+#define x007_cb_make        CALLF(CFG_AT_CB_MAKE, void, (void))
+#elif CFG_HAS_PALETTE
 ORIG(0x06058440) void x007_cb_make(void);
 #endif
 
@@ -3305,32 +3309,10 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
 #include "magic_range.h"
 #endif
 
-#if OPT_COLOUR_BLIND_PALETTE
-/* the palette's colours into magic_range.h CB_RGB (23 Nov 2026, playtest P5): the move glow at levels 0-15 over its peak 12, the
- * attack glow at 0-16 over 15, held to 15; each channel 16 + the peak offset x the level / the peak, held to 0-31; PM, PR the
- * move and attack glows' peak offsets (CB_PEAKS) */
-#define X007_CB_FILL(PM, PR)                                                                                           \
-    do {                                                                                                               \
-        s32 l_, w_, f_, ch_, v_, c_;                                                                                   \
-        u32 pk_;                                                                                                       \
-        u16 *t_ = (u16 *)CB_RGB;                                                                                       \
-        for (l_ = 0; l_ < CB_COLOURS; l_++) {                                                                          \
-            w_ = l_, f_ = 5461, pk_ = (PM);                                                                            \
-            if (l_ >= 16)                                                                                              \
-                w_ = l_ > 31 ? 15 : l_ - 16, f_ = 4369, pk_ = (PR);                                                    \
-            for (c_ = 0, ch_ = 3; ch_; ch_--, pk_ >>= 8) {                                                             \
-                v_ = 16 + (((s8)pk_ * w_ * f_ + 32768) >> 16);                                                         \
-                c_ = c_ << 5 | (v_ < 0 ? 0 : v_ > 31 ? 31 : v_);                                                       \
-            }                                                                                                          \
-            *t_++ = c_;                                                                                                \
-        }                                                                                                              \
-    } while (0)
-#endif
-
 /* (OPT_CONFIG_PAGE) x007_target_pick's marker speed and pause: X039's x039_fac_pick (decomp/s3/x039.c; until 27 Nov 2026
  * x007_fac_pick in x007_player_turn's dead tail, 0x06058400) */
 
-#if CFG_HAS_PALETTE
+#if CFG_HAS_PALETTE && !CFG_CB_IN_X039
 /* (OPT_CONFIG_PAGE, 24 Nov 2026) x007_map_look's palette colours for a picked unit's range, the palette the game state's
  * (config_page.h CFG_PALETTE, the item's setting the default), then the mark x006_request_refresh takes. In
  * x007_player_turn's dead tail: map_look has no room for the choice */
@@ -3339,7 +3321,7 @@ ORIG(0x06058440) void x007_cb_make(void)
 {
     u32 n = CFG_GET(CFG_PALETTE, CFG_DEF_PALETTE, CFG_LAST_PALETTE);
     if (n == 3) return;                             /* Off (round 32): no mark, so the refresh shows the original colours */
-    X007_CB_FILL(n == 0 ? CB_PK_MOVE(1) : CB_PK_MOVE(2), n == 0 ? CB_PK_REACH(1) : n == 1 ? CB_PK_REACH(2) : CB_PK_REACH(3));
+    CB_FILL(n == 0 ? CB_PK_MOVE(1) : CB_PK_MOVE(2), n == 0 ? CB_PK_REACH(1) : n == 1 ? CB_PK_REACH(2) : CB_PK_REACH(3));
     MEM32(CB_STATE) = CB_FRESH;
 }
 #endif
@@ -3506,7 +3488,7 @@ chosen:
             /* OPT_COLOUR_BLIND_PALETTE (23 Nov 2026, playtest P5): the refresh below shows a picked unit's range: the palette's
              * colours (X007_CB_FILL), then the mark x006_request_refresh takes */
             u32 pm = CB_PK_MOVE(OPT_COLOUR_BLIND_PALETTE), pr = CB_PK_REACH(OPT_COLOUR_BLIND_PALETTE);
-            X007_CB_FILL(pm, pr);
+            CB_FILL(pm, pr);
             MEM32(CB_STATE) = CB_FRESH;
         }
 #endif
