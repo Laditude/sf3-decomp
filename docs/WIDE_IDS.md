@@ -209,3 +209,7 @@ expression on the Saturn (compared: the SH-2 objects of every changed module are
 name text 0x19F + id: data, see the question below), X026, X044, X045, X046, banks, splitbtl, campsel, scenes and their libraries. Their class reads are monster legacy compares or the
 text base; none of them has a tier rule.
 **Data question.** The class name message is `0x19F + class` (S1: 0x19C): a class above 255 needs names in the PC's message data (the same question as the spells'): the data side's.
+## Phase 4 (46b): X005 pool, X006 block window, effect slots (30 Nov 2026)
+
+PC only (docs/PC_SIZES.md section 6; `decomp/include/pc_sizes.h`): `pc_objects` (80 to 256), `pc_view_blocks` (8 to 16, the O99 window), `pc_fx_slots_own`.
+The Saturn objects of x005, x006, x007, x008, x014, x022, x044 are cmp-identical to main's.
