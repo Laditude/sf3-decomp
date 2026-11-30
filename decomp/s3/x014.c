@@ -6250,6 +6250,30 @@ ORIG(0x06094164) void x014_94164(void)
 
 /* ---- the models: set-up, status effects on parts, the part streams and their loads ------------------------- */
 
+#ifdef PLATFORM_PC
+/* wide ids phase 4 (46b, docs/PC_SIZES.md P9): the PC's effect slot tables, PC_SZ_FX_SPELL (65,536 s16) and PC_SZ_FX_SPECIAL (1,024 s16), filled
+ * at each combat's start with what the Saturn's code answers for every id (the original table through the same wrap: (u8) id % 74 (the PD: % 78, its four added slots), and
+ * (u8) id % 37), so no id changes its block. pc_fx_slots_own = 1: the platform filled them (its data) and the game leaves them. */
+static void x014_fx_fill(void)
+{
+    s16 *sp = (s16 *)PC_SZ_FX_SPELL, *sc = (s16 *)PC_SZ_FX_SPECIAL;
+    u32 i, b;
+    if (pc_fx_slots_own)
+        return;
+    for (i = 0; i < PC_SZ_FX_SPELL_N; i++) {
+        b = (u8)i;
+#if BANK_PD_COMBAT
+        b %= 78;
+        sp[i] = b < 74 ? ((s16 *)0x0609B0D0)[b] : (b == 74 ? 70 : b == 75 ? 65 : b == 76 ? 33 : 71);
+#else
+        sp[i] = ((s16 *)0x0609B0D0)[b % 74];
+#endif
+    }
+    for (i = 0; i < PC_SZ_FX_SPECIAL_N; i++)
+        sc[i] = ((s16 *)0x0609B164)[(u8)i % 37];
+}
+#endif
+
 /* the models' set-up: 1ST's 0x06013274 on the model work area (*0x0609A520, *0x0609A51C), the task x014_94164, the
  * part tables (x014_98768, x014_98A88), and eight 32-step colour ramps (grey, red, green, blue, yellow, magenta,
  * cyan, red) into colour RAM from 0x200 */
@@ -6260,6 +6284,7 @@ ORIG(0x06094184) void x014_models_init(void)
 #ifdef PLATFORM_PC
     /* wide ids 47b: the colour records (2 x pc_model_polys, behind the module's word *0x0609A520 = 0x060B6000, which
      * ends where the part pool 0x060B8000 begins) and the shade table (*0x0609A51C = 0x060B5C00, 512 halfwords) in PC_SZ_* */
+    x014_fx_fill();
     MEM32(0x0609A520) = PC_SZ_GOU_RECS;
     MEM32(0x0609A51C) = PC_SZ_GOU_SHADE;
     s1st_13274(MEM32(0x0609A520), 2 * pc_model_polys_now(), 0xFA00, MEM32(0x0609A51C));
@@ -9166,6 +9191,11 @@ ORIG(0x06098F28) s32 x014_effect_slot(s32 k)
 #else
     if (!(k & 0x8000))
         return ((s16 *)0x0609B0D0)[b % 74];
+#endif
+#ifdef PLATFORM_PC
+    /* a special's block: from 37 up the PC's table, PC_SZ_FX_SPECIAL[k & 0x3FF] (the descriptor's type in the low byte); below it the original's */
+    if ((k & 0x3FF) >= 37)
+        return ((s16 *)PC_SZ_FX_SPECIAL)[k & 0x3FF];
 #endif
     return ((s16 *)0x0609B164)[b % 37];
 }
