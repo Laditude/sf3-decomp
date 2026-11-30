@@ -10,6 +10,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: BANK_ACTIVE (PD_START_PROMOTED) */
 #include "save_global.h"   /* OPT_SAVE_UNIFIED: SF3GLOBAL's options for a new campaign (stage i) */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
 
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
@@ -421,22 +422,26 @@ spells:
         lvl = (s8)*s++;
         sp = (s8)*s++;
         sl = (s8)*s++;
+#ifdef PLATFORM_PC
+        /* OPT_WIDE_SPELLS: the row's spell byte as an unsigned id with its high byte (SPELL_PL_CLASS, the row's number * 16 + i) */
+        if (OPT(WIDE_SPELLS)) sp = pc_spell_get(SPELL_PL_CLASS, (u32)(w - (u8 *)CLASS_ROWS) / 123 * 16 + i, s - 2);
+#endif
         if (!lvl || lvl > r[19])
             continue;
-        if ((r[36] == sp && r[37] >= sl) || (r[38] == sp && r[39] >= sl) || (r[40] == sp && r[41] >= sl))
+        if ((SPELL_UGETI(r, 36) == sp && r[37] >= sl) || (SPELL_UGETI(r, 38) == sp && r[39] >= sl) || (SPELL_UGETI(r, 40) == sp && r[41] >= sl))
             continue;
         for (k = 0; k <= 2; k++)
-            if (r[36 + k * 2] == sp)
+            if (SPELL_UGETI(r, 36 + k * 2) == sp)
                 break;
         if (k > 2) {
             for (k = 0; k <= 2; k++)
-                if (!r[36 + k * 2])
+                if (!SPELL_UGETI(r, 36 + k * 2))
                     break;
             if (k == 3)
                 continue;
         } else if (r[37 + k * 2] >= sl)
             continue;
-        r[36 + k * 2] = sp;
+        SPELL_UPUT(&r[36 + k * 2], sp);
         r[37 + k * 2] = sl;
         LEVEL_UP[1] = k;
         break;
