@@ -13,6 +13,7 @@
  * record's +23..+35 defaults; +103.. its +78..+97. */
 #include "sf3.h"
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
@@ -83,7 +84,7 @@ ORIG(0x0604C840) void x031_new_game(void)
     for (e = (u8 *)START_FORCE; (s8)e[0] != -1; e += 32) {
         r = x002_record((s8)e[0]);
         r[15] = e[3];
-        x031_set_class((s8)e[0], e[1]);
+        x031_set_class((s8)e[0], CLS_START(e, START_FORCE));
         for (k = 0; k <= 1; k++)
             MEM16(r + 44 + k * 2) = MEM16(e + 4 + k * 2);
         for (k = 0; k <= 3; k++)
@@ -223,7 +224,7 @@ ORIG(0x0604CD58) u8 *x031_class_row(s32 c, s32 cls)
 {
     u8 *p;
     for (p = (u8 *)CLASS_ROWS; (s8)p[0] != -1; p += 123)
-        if ((s8)p[0] == c && p[1] == cls)
+        if ((s8)p[0] == c && CLS_ROW_IS(p, CLASS_ROWS, cls))
             return p;
     return 0;
 }
@@ -237,7 +238,7 @@ ORIG(0x0604CD90) s32 x031_set_class(s32 c, s32 cls)
     s32 k;
     if (!w)
         return -1;
-    r[120] = cls;
+    CLS_PUT(r, cls);
     r[19] = 0;
     r[0x95] = 0;
     if (!r[24])
@@ -341,7 +342,7 @@ ORIG(0x0604D038) s32 x031_growth(s32 lv, s32 cur, u8 *curve, s32 cap)
 ORIG(0x0604D180) s16 *x031_level_up(s32 c)
 {
     u8 *r = x002_record(c), *w, *s;
-    s32 cls = r[120], lv = r[19], i, k, lvl, sp, sl;
+    s32 cls = CLS_REC(r), lv = r[19], i, k, lvl, sp, sl;
     s32 (*grow)(s32, s32, u8 *, s32);
     LEVEL_UP[0] = lv;
     LEVEL_UP[1] = -1;
@@ -350,7 +351,7 @@ ORIG(0x0604D180) s16 *x031_level_up(s32 c)
     LEVEL_UP[4] = 0;
     LEVEL_UP[5] = 0;
     LEVEL_UP[6] = 0;
-    if (cls <= 31 && lv > 19)
+    if (CLS_LE31(cls) && lv > 19)
         return 0;
     if (lv > 98)
         return 0;
@@ -375,7 +376,7 @@ ORIG(0x0604D180) s16 *x031_level_up(s32 c)
         }
         lv = -1;
         grow = x031_growth_promoted;
-    } else if (cls > 31)
+    } else if (CLS_GT31(cls))
         grow = x031_growth_promoted;
     else
         grow = x031_growth;
@@ -471,7 +472,7 @@ ORIG(0x0604D5D0) s16 *x031_weapon_skill(s32 c, s32 type)
     if ((u16)MEM16(p + 2) < SKILL_STEPS[p[1]])
         return 0;
     p[1] = p[1] + 1;
-    w = x031_class_row(c, r[120]);
+    w = x031_class_row(c, CLS_REC(r));
     if (!w)
         return 0;
     for (j = 0; j <= 3; j++)
@@ -506,7 +507,7 @@ ORIG(0x0604D6E4) s16 *x031_promotion(s32 c, s32 cls)
     PROMOTION[4] = 0;
     PROMOTION[5] = 0;
     PROMOTION[6] = 0;
-    if (r[120] == cls)
+    if (CLS_REC(r) == cls)
         return PROMOTION;
     w = x031_class_row(c, cls);
     if (!w)
