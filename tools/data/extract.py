@@ -23,11 +23,12 @@ ALL = [items.TABLE, spells.TABLE, spells.WEAPON_TABLE, specials.TABLES[0], *spec
 BY_NAME = {t.name: t for t in ALL}
 
 
-def extract(tags, out):
+def extract(tags, out, tables=None):
     report, counts, trips = [], collections.defaultdict(dict), collections.defaultdict(dict)
+    use = [t for t in ALL if tables is None or t.name in tables]       # (TABLES: the check run's few)
     for tag in tags:
         d = disc(tag)
-        for t in ALL:
+        for t in use:
             if not t.available(d):
                 counts[t.name][tag] = '-'; trips[t.name][tag] = 'not on this disc'; continue
             rows = t.read(d)
@@ -38,15 +39,15 @@ def extract(tags, out):
                 continue
             ok, msg = round_trip(t, d, rows)
             trips[t.name][tag] = ('OK ' if ok else 'FAILS ') + msg
-        print(f'{tag}: {len(ALL)} tables written')
-    w = max(len(t.name) for t in ALL)
+        print(f'{tag}: {len(use)} tables written')
+    w = max(len(t.name) for t in use)
     report.append('Rows per disc')
     report.append(f'{"table":{w}}  ' + '  '.join(f'{t:>5}' for t in tags))
-    for t in ALL:
+    for t in use:
         report.append(f'{t.name:{w}}  ' + '  '.join(f'{str(counts[t.name].get(g, "")):>5}' for g in tags))
     report.append('')
     report.append('Round trips (CSV -> binary, compared with the disc)')
-    for t in ALL:
+    for t in use:
         for g in tags:
             report.append(f'{t.name:{w}}  {g:3}  {trips[t.name].get(g, "")}')
     return report, counts, trips
@@ -94,10 +95,13 @@ def main():
     ap.add_argument('--discs', default=','.join(TAGS))
     ap.add_argument('--out', default=WORK_DATA)
     ap.add_argument('--no-merge', action='store_true')
+    ap.add_argument('--tables', help='only these tables, NAME,NAME (and the merge of them: the same rows as the full run makes; `build.py --check`)')
     a = ap.parse_args()
     tags = [t.strip() for t in a.discs.split(',') if t.strip()]
-    report, counts, trips = extract(tags, a.out)
-    report += ['', 'Stored columns with one value on every disc'] + constant_columns(tags, a.out)
+    only = {n.strip() for n in a.tables.split(',') if n.strip()} if a.tables else None
+    if only and only - set(BY_NAME): ap.error('--tables: no such table: ' + ', '.join(sorted(only - set(BY_NAME))))
+    report, counts, trips = extract(tags, a.out, only)
+    if not only: report += ['', 'Stored columns with one value on every disc'] + constant_columns(tags, a.out)
     bad = [f'{t} {g}' for t, v in trips.items() for g, m in v.items() if m.startswith('FAILS')]
     if not a.no_merge:
         import merge
@@ -108,7 +112,7 @@ def main():
     with open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(report) + '\n')
     print('\n'.join(report))
-    if not bad and not a.no_merge and len(tags) == len(TAGS):
+    if not bad and not a.no_merge and len(tags) == len(TAGS) and not only:
         sys.path.insert(0, os.path.join(HERE, '..'))
         import cachestamp, x5lib            # (tools/cachestamp.py: what made the tables; banks_build's check reads it)
         cachestamp.write(a.out, 'data', {t: x5lib.DISCS[t] for t in tags if t in x5lib.DISCS})

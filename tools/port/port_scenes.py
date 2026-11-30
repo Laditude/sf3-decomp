@@ -226,12 +226,46 @@ X039_PLAY = 0x060C0100              # X039 0: play a voice clip (r4 file id, r5 
 S3_SHARED = {'X5JINMEI.BIN', 'ITEM_CG.DAT', 'DEBUG.FNT'}    # engine-wide data: S3's copy serves every scene
 COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
 S3_MONSTER_NAMES = 0x648
+S3_DEBUG_SCENES, S3_ROWS = 0x2B3, 169                           # X018's debug scene select: 0x2B3 + the scene-table row
 S3_MODELS_N = 0xD2          # X014 combat models 0x2000 + m: files 0x353 + m, m < 0x425 - 0x353 (0x06098D3C)
 TRANSPLANT_AT = 0x8000              # bank data offset of transplanted engine functions (cart/banks.c: 64 KB a bank)
 BANK_DATA = lambda b: 0x02700000 + 0x10000 * b      # cart/banks.c BANK_DATA(b)
 S3_FACES = 0x060765B0                # X022: 300 x {file id, offset?, size}; character c = c + 60 x tier
 TIER2 = ((256, 44), (226, 16))      # bank face numbers for S3's tier-2 character faces (cart/faces.c)
 LEADER_FACES = (0xF6, 0xF0, 0xB4, 0xD9)   # X002 0x0602B918: actor 60 (the leader) by force and battle
+
+
+def unused_groups(SRC, iremap, kind):
+    """[(label, [shared-part ids])]: the shared strings (S3's ids below the family start) the ported scenario cannot read,
+    safest first (30 Nov 2026, SF3PC request 40, O171). Today one group:
+      - X018's debug scene select names (0x2B3 + a scene-table row, 169 of them: OPMOVIE, DREAM ... TESTRYUTA). The scan of
+        S3's 205 engine modules and scene files for a 16-bit or 32-bit literal 0x2B3 (the table's base, 691) finds it in
+        X018 alone (the select: the others are other numbers with the same value, X1A_RM01's is an object id), and the
+        scenes' own references to ids of the range are kept (shrink_shared). The names are those of S3's scene rows, not
+        the ported scenario's, and the select is a developer's menu.
+    Measured on the original discs (US S1, JP S2 Rev A, JP S3): X5BAKAIN, X5MAROIN, X5MARO_1 and X5SEGAL are 108-572
+    bytes over after the kanji table is cut to the glyphs used, and 0.7-1.2 KB under with this group blank. Not needed on
+    those discs, so not taken: the items 256-299 (S3 only) and the monsters 142-210 names"""
+    return [('the debug scene select names', list(range(S3_DEBUG_SCENES, S3_DEBUG_SCENES + S3_ROWS)))]
+
+
+def shrink_shared(strings, t, fam_start, m, groups, name):
+    """STRINGS (an S3-layout bank over the 64 KB area) with the groups' ids, one group at a time, emptied until it fits
+    (an id a scene file uses, the values of M, is kept); the kanji table made again from what is left.
+    -> (strings, kanji, data, [what was blanked])"""
+    keep = {v for v in m.values() if v < fam_start}
+    gone, s2, kanji = [], strings, t.font_kanji
+    data = x5lib.encode(s2, t.font_base, kanji, check=False)
+    for label, ids in groups:
+        ids = [i for i in ids if i < fam_start and i not in keep and strings[i][:1] not in ([], [0])]
+        if not ids: continue
+        for i in ids: strings[i] = [0]
+        gone.append(f'{label} ({len(ids)})')
+        s2, kanji = x5port.merge_kanji(strings, [t] * len(strings)) if t.font_kanji else (strings, t.font_kanji)
+        data = x5lib.encode(s2, t.font_base, kanji, check=False)
+        if os.environ.get('DBGBANK'): print('  shrink', name, label, len(ids), len(data), flush=True)
+        if len(data) <= x5lib.X5_RAM_LIMIT: break
+    return s2, kanji, data, gone
 
 
 def rows_arg(s):
@@ -803,8 +837,25 @@ def main():
             strings, kanji = x5port.merge_kanji(strings, origin)
             data = x5lib.encode(strings, src.font_base, kanji, check=False)
         else:
-            data = x5lib.encode(strings, t.font_base, t.font_kanji, check=False)
-        if len(data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{x5n}: ported bank too big ({len(data)})')
+            kanji = t.font_kanji
+            if kanji:
+                # S3's own (Japanese) bank carries its whole kanji table (781 glyphs in X5ASPI_2); the strings of S3's
+                # family that the source's dialogue replaces leave glyphs nothing uses, and with the source's English
+                # dialogue longer than the Japanese it replaces the bank passed 64 KB (X5ASPI_2: 65,960) on the
+                # original discs alone. Only the glyphs the bank's strings use are kept (28 Nov 2026, SF3PC request
+                # 40). A translated S3 has no table: this branch does not run and its output is the same as before
+                strings, kanji = x5port.merge_kanji(strings, [t] * len(strings))
+            data = x5lib.encode(strings, t.font_base, kanji, check=False)
+            if len(data) > x5lib.X5_RAM_LIMIT:
+                # still over the area (the original S3 is Japanese, its shared part and S1's longer English dialogue: SF3PC
+                # request 40, O171): blank the shared strings the scenario's data can't name, a group at a time, as far as
+                # it takes (a translated S3's bank never gets here)
+                strings, kanji, data, gone = shrink_shared(strings, t, fam_start, m, unused_groups(SRC, iremap, kind),
+                                                           x5n)
+                if gone: rep.append(f'{x5n}: shared strings {tag} never names blanked to fit 64 KB: ' + ', '.join(gone))
+        if len(data) > x5lib.X5_RAM_LIMIT:
+            if os.environ.get('DBGBANK'): print('OVER', x5n, len(data), flush=True)
+            else: raise SystemExit(f'{x5n}: ported bank too big ({len(data)})')
         if nn: rep.append(f'{x5n}: {nn} character names in dialogue for the unified roster')
         idmap[x5n] = (lambda k, m=m, fstart=fstart, shift=shift: m[k] if k < fstart else k + shift)
         shifts[x5n] = data

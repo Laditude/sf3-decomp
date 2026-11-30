@@ -278,6 +278,23 @@ scenes are phase 2 and not built. A build without it (`--disable chronological-c
 
     python -I tools/builder/build.py definitive [--disc S3=IMAGE.cue ...] [--out FOLDER] [--force]
 
+**Checking before building (`--check`, 30 Nov 2026).** The same command with `--check` makes no image: it runs the checks a build
+would stop at after minutes and prints the problems in plain words (exit code 1; none: 0). Give it the same `--disc`, `--enable`,
+`--disable` and `--setting` arguments as the build:
+
+    python -I tools/builder/build.py definitive --check [--with-port] --disc S1=... --disc S2=... --disc S3=... [--out FOLDER]
+
+It checks: the discs and the plan (a disc missing or not recognised, a change that needs another), the free room of the drives, X003's
+room for the scenarios' own items' text (from your discs: the original US Scenario 1 takes 1,600 of 1,696 bytes), and, with the
+Extended specials on, the specials block made from the game's tables read from your discs and merged (the stop of an install with
+the US Scenario 1: "character 4: class 0x71 carries other specials ..."). About 10 seconds on a machine that has seen the discs
+before; the first time the builder identifies a disc it reads the whole image once (about 100 seconds for three). What it cannot
+check without the port made from your discs (the build's first ten minutes: extracting, converting the scenes and maps, the text
+banks) it lists as "not checked": the converted text banks within 64 KB, the maps and sprites loading, the directory table's room.
+With a work folder from an earlier build or check for the same discs those count as passed (the port stops at the first one that
+fails); `--with-port` makes the port during the check and keeps it for the build. The engine's rooms (what the chosen changes need of
+each module: `build.py fitcheck`) and the image's size are not part of it. The code is `tools/builder/checkrun.py`.
+
 **What it reads.** Your Scenario 1, 2 and 3 discs (the image is a copy of your Scenario 3 disc with the other two
 scenarios' files added). The first build with your discs makes both scenarios' converted content from them into one
 work folder (the same steps as a Standalone's, for Scenario 1 and for Scenario 2).
