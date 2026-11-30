@@ -1029,6 +1029,7 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 #define RC_MAXLEN       0x80000
 #define RC_CHUNK        0x10000                    /* bytes copied from the cartridge a frame */
 #define RC_PF(slot)     (RC_HDR + 0x60 + (slot) - RC_SLOT0)   /* a load slot's pending read-ahead, at the slot's own offset (12 bytes each: no division) */
+#define RC_VS           (RC_HDR + 0x1200)          /* 16 virtual read-aheads of 16 bytes: file id + 1, position (bytes), sectors left (-1: to the file's end), the file's disc address */
 #define RC_REC(i)       (0x06024400 + (i) * 32)    /* 1ST's read records (the loader's, below) */
 #define RC_SLOT0        0x060237E4
 #define RC_READY()      (RC_ID == 0x5C && RC_W(0) == RC_MAGIC)
@@ -1050,7 +1051,7 @@ static inline __attribute__((always_inline)) void rc_init(void)
     MEM32(RC_END - 4) = 0x9ABCDEF0;
     if (MEM32(RC_HDR + 0x80) != 0x12345678 || MEM32(RC_END - 4) != 0x9ABCDEF0)
         return;
-    for (i = 0; i < 0x1100; i += 4)
+    for (i = 0; i < 0x1300; i += 4)
         RC_W(i) = 0;
     RC_W(4) = RC_DATA;
     RC_W(0) = RC_MAGIC;
@@ -1150,10 +1151,103 @@ static inline __attribute__((always_inline)) u32 rc_find(u32 id, u32 off, u32 re
     u32 d = MEM32(0x06024618) + id * 12, k0 = MEM32(d), k1 = MEM32(d + 4), e, i;
     for (i = 0; i < RC_NENT; i++) {
         e = RC_ENT + i * 32;
-        if (MEM32(e + 24) && MEM32(e) == k0 && MEM32(e + 4) == k1 && MEM32(e + 8) == off && MEM32(e + 12) == req)
+        if (MEM32(e + 24) && MEM32(e) == k0 && MEM32(e + 4) == k1 && MEM32(e + 8) == off && (req == 0xFFFFFFFF || MEM32(e + 12) == req))
             return e;
     }
     return 0;
+}
+
+/* a file's virtual read-ahead (its address in the table), else 0 (see rc_lookup) */
+static inline __attribute__((always_inline)) u32 rc_vs(u32 id)
+{
+    u32 i, v, dw = id + 1 ? MEM32(MEM32(0x06024618) + id * 12) : 0;
+    for (i = 0; i < 16; i++) {
+        v = RC_VS + i * 16;
+        if (MEM32(v) == id + 1 && (!(id + 1) || MEM32(v + 12) == dw))
+            return v;
+    }
+    return 0;
+}
+
+/* the file's virtual read-ahead dropped (id + 1 given, 0: every one) */
+static inline __attribute__((always_inline)) void rc_vs_drop(u32 id1)
+{
+    u32 i, v;
+    for (i = 0; i < 16; i++) {
+        v = RC_VS + i * 16;
+        if (!id1 || MEM32(v) == id1)
+            MEM32(v) = 0;
+    }
+}
+
+/* s1st_load_cb's decisions for a read of file id (its directory entry in range) into `to` (0: a read-ahead), the file's
+ * load slot (0: none; its sectors left +4), the byte offset, bytes asked (rcr: as keyed: 0x01000000 the whole file).
+ * A read-ahead is followed by the reads that take the file's stream in order, their offsets ignored by the file system
+ * while sectors are left; so a stream is keyed by its position (the read-ahead's offset, then the sectors the reads
+ * took), not by the offsets given. First time (a real stream): each read is kept under its stream position (rec +8 set
+ * to it) while the position is known. Later: a read-ahead of a file whose first read is in the cache gets no file system
+ * call; it leaves a "virtual read-ahead" {id, position, sectors left}, and each following read is served from the cache
+ * at the position. A read that is not in the cache starts the real read-ahead there (rcm; rcp the position, rcl the
+ * sectors left, -1 to the file's end) and goes on as the stream's read. *rce: the entry served; *rcf: kept when it ends */
+static inline __attribute__((always_inline)) void rc_lookup(u32 id, u32 to, u32 offset, u32 bytes, u32 rcr, u32 rec, u32 slot,
+                                                            u32 *rce, u32 *rcf, u32 *rcm, u32 *rcp, u32 *rcl)
+{
+    u32 v = rc_vs(id), e, n, pf, ok = !to || RC_DEST_OK(to);
+    if (!to) {                                  /* a read-ahead: a real one, or the cache's */
+        if (v)
+            MEM32(v) = 0;
+        if (!(offset & 0x7FF) && (e = rc_find(id, offset, 0xFFFFFFFF)) && (v = rc_vs(0xFFFFFFFF))) {          /* (a free one: id + 1 wraps to 0) */
+            *rce = e;
+            MEM32(v) = id + 1;
+            MEM32(v + 12) = MEM32(MEM32(0x06024618) + id * 12);
+            MEM32(v + 4) = offset;
+            MEM32(v + 8) = rcr == 0x01000000 ? 0xFFFFFFFF : (rcr + 0x7FF) >> 11;
+            if (slot)
+                MEM32(slot + 4) = 0;
+        }
+        return;
+    }
+    if (v) {                                    /* the stream is the cache's */
+        n = MEM32(v + 4);
+        e = ok ? rc_find(id, n, rcr) : 0;
+        if (e) {
+            *rce = e;
+            n = (MEM32(e + 16) + 0x7FF) >> 11;
+            MEM32(v + 4) += n << 11;
+            if (MEM32(v + 8) != 0xFFFFFFFF) {
+                if (MEM32(v + 8) <= n)
+                    MEM32(v) = 0;
+                else
+                    MEM32(v + 8) -= n;
+            }
+            return;
+        }
+        *rcm = 1;
+        *rcp = n;
+        *rcl = MEM32(v + 8);
+        MEM32(rec + 8) = n;
+        MEM32(v) = 0;
+        if (slot)
+            MEM32(slot + 4) = 0;
+        *rcf = ok;
+        return;
+    }
+    if (slot && MEM32(slot + 4)) {              /* a real stream under way */
+        pf = RC_PF(slot);
+        if (rcr == 0x01000000) {
+            if (ok && MEM32(pf) == offset && MEM32(pf + 4) == rcr)
+                *rcf = 1;
+        } else if (MEM32(pf + 8) != 0xFFFFFFFF) {
+            MEM32(rec + 8) = MEM32(pf + 8);
+            MEM32(pf + 8) = bytes & 0x7FF ? 0xFFFFFFFF : MEM32(pf + 8) + bytes;
+            *rcf = ok;
+        }
+        return;
+    }
+    if (ok) {
+        *rce = rc_find(id, offset, rcr);
+        *rcf = !*rce;
+    }
 }
 
 /* a read's file kept: the record's bytes (just read into its address) copied to the cache's write point. Skipped when it
@@ -1236,19 +1330,15 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
             rchit = 1; \
         }
 #define RC_IF_NOT_HIT     if (!rchit)
-#define RC_FLUSH          if (RC_READY()) RC_W(12) = 0
-#define RC_DROP(id)       if (RC_READY() && RC_W(12) && MEM32(RC_W(12)) == (u32)(id)) RC_W(12) = 0
+#define RC_FLUSH          if (RC_READY()) { RC_W(12) = 0; rc_vs_drop(0); }
+#define RC_DROP(id)       if (RC_READY()) { if (RC_W(12) && MEM32(RC_W(12)) == (u32)(id)) RC_W(12) = 0; rc_vs_drop((u32)(id) + 1); }
 /* s1st_load_cb: the cache set up and the file's directory entry in range; the file's entry in the cache; the read to be kept when it ends; the bytes asked */
-#define RC_CB_DECL        u32 rcok = RC_READY() && (u32)id < MEM32(0x06024614), rce = 0, rcf = 0, rcr = RC_REQ(bytes)
+#define RC_CB_DECL        u32 rcok = RC_READY() && (u32)id < MEM32(0x06024614), rce = 0, rcf = 0, rcr = RC_REQ(bytes), rcm = 0, rcp = 0, rcl = 0
 #define RC_CB_LOOKUP      MEM32(rec + 28) = 0; \
-    if (rcok && (!to || RC_DEST_OK(to))) { \
-        if (k < 8 && to && MEM32(slot + 4)) {      /* a read-ahead of this file is under way: the file system serves it; kept if it is this read's */ \
-            if (MEM32(RC_PF(slot)) == (u32)offset && MEM32(RC_PF(slot) + 4) == rcr) \
-                rcf = 1; \
-        } else { \
-            rce = rc_find(id, offset, rcr); \
-            rcf = !rce && to; \
-        } \
+    if (rcok) { \
+        rc_lookup(id, to, offset, bytes, rcr, rec, slot, &rce, &rcf, &rcm, &rcp, &rcl); \
+        if (rcm) \
+            offset = rcp; \
     } \
     if (rce) {                                    /* in the cache: no slot, no file system */ \
         MEM32(rec + 12) = MEM32(rce + 16); \
@@ -1256,10 +1346,19 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
             MEM32(rec + 28) = rce; \
     }
 #define RC_IF_MISS        if (!rce)
-#define RC_CB_SEEKED      if (rcok) {                               /* this read positions the file: the read-ahead's key */ \
-            MEM32(RC_PF(slot)) = offset; \
-            MEM32(RC_PF(slot) + 4) = rcr; \
-        }
+#define RC_CB_NSCT        if (rcm) {                                /* the cache's read-ahead starts here: the sectors left */ \
+        if (rcl == 0xFFFFFFFF) { \
+            gfs_19E84(h, &ssize, &nsct, &last); \
+            nsct -= rcp >> 11; \
+        } else \
+            nsct = rcl; \
+    }
+#define RC_CB_SEEKED      if (rcok) {                               /* this read positions the file: the read-ahead's key and stream position */ \
+        MEM32(RC_PF(slot)) = offset; \
+        MEM32(RC_PF(slot) + 4) = rcr; \
+        MEM32(RC_PF(slot) + 8) = rcm ? ((MEM32(rec + 12) & 0x7FF) || rcr == 0x01000000 ? 0xFFFFFFFF : offset + MEM32(rec + 12)) \
+                                     : (!to && !(offset & 0x7FF) ? offset : 0xFFFFFFFF); \
+    }
 #define RC_CB_KEEP        if (rcf) MEM32(rec + 28) = rcr == 0x01000000 ? 2 : 1       /* a read into RAM that the file system serves: kept when it ends */
 
 #else
@@ -1275,6 +1374,7 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #define RC_DROP(id)
 #define RC_CB_DECL
 #define RC_CB_LOOKUP
+#define RC_CB_NSCT
 #define RC_IF_MISS
 #define RC_CB_SEEKED
 #define RC_CB_KEEP
@@ -1593,6 +1693,7 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
         MEM32(rec + 12) = (nsct - 1) * ssize + last;
     } else
         nsct = ((s32)MEM32(rec + 12) + 0x7FF) / 0x800;
+    RC_CB_NSCT;
     if (!MEM32(rec + 4) || !MEM32(slot + 4)) {
         gfs_19CD0(h, (s32)MEM32(rec + 8) / 0x800, 0);
         if (MEM32(rec + 12)) {
