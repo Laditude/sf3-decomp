@@ -42,3 +42,5 @@ The four shared budgets every row draws on:
 - **Battle ids tie three things together:** the won flags, the rounds table and the Extended monster list's bank slots
   (slot = battle id). Per-bank battle numbering needs the monster bank file per scenario bank as well (it is, on the
   Standalones: `banks_build.py` passes `MON_BANK_FILE` per image).
+- **PC sizes (30 Nov 2026):** `PC_SIZES.md` goes through every row above for the PC build (request 46): which table grows, where it
+  moves to in 0x24000000-0x24EFFFFF (`PC_SZ_*`), the sites and the phase. The Saturn values in this table stay the Saturn's.
