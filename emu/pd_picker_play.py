@@ -180,28 +180,51 @@ def deploy(R, a, team, lead0, done):
     # X1BTLP01-P10): the cursor moved to an empty cell, A opens the map menu, LEFT, A. Said: the variable moves on by one. Round 47
     # (RA6 follow-up 1 "B)"): said with the hero not in the team too, as the original does
     got = None
-    for k, seq in enumerate((('RIGHT',) * 9, ('UP',) * 9, ('DOWN',) * 9, ('LEFT',) * 9, ('RIGHT',) * 5 + ('UP',) * 5, ('LEFT',) * 5 + ('DOWN',) * 5,
-                             ('RIGHT',) * 5 + ('DOWN',) * 5, ('LEFT',) * 5 + ('UP',) * 5)):
-        for d in seq: R.tap(d, 8)
-        R.tap('A', 60); R.shot(f'menu_{k}')
-        R.tap('LEFT', 20)                        # (the map menu is 4 icons: up 0 members, LEFT 1 Advice, right 2, DOWN 3 the rest of the
-                                                 # game's menu (X011 x011_input); the menu starts on icon 0 after its slide in. The first
-                                                 # version pressed DOWN here: icon 3, the give-up question, never the Advice)
+    MAP_OBJ = 0x0605DC8C
+    used = set()
+    for base in (0x06033BE0, 0x060312A0):
+        for i in range(60):
+            rec = base + 0xB0 * i
+            if h.read(rec + 0x99, 1)[0]: used.add((h.read(rec + 0x7C, 1)[0], h.read(rec + 0x7E, 1)[0]))
+    def cell():
+        g = h.r32(h.r32(MAP_OBJ) + 108)
+        return h.r32(g + 12) >> 21, h.r32(g + 20) >> 21
+    # (the harness's A is the Saturn's free cursor, B its confirm: on a unit B would pick it; every wait below has a frame limit)
+    R.tap('A', 40)
+    c0 = cell(); free = None
+    for d in ('LEFT', 'RIGHT', 'UP', 'DOWN'):
+        for f in range(90):
+            R.run(1, (d,))
+            if cell() not in used and cell() != c0: break
+        R.run(30)
+        if cell() not in used: free = cell(); break
+        opp = {'LEFT': 'RIGHT', 'RIGHT': 'LEFT', 'UP': 'DOWN', 'DOWN': 'UP'}[d]
+        for f in range(90):
+            R.run(1, (opp,))
+            if cell() == c0: break
+        R.run(20)
+    R.say(f'the free cursor walked from cell {c0} to {free} (no unit there)')
+    R.shot('cursor_empty_cell')
+    if free is not None:
         vs = [h.r32(0x06023B04)]
-        R.run(4, ('A',))
-        for f in range(240):                     # (a said line closes with a button: B tapped from frame 90 on)
-            R.run(1, ('B',) if f >= 90 and f % 20 in range(0, 3) else ())
+        R.tap('B', 90); R.shot('menu')           # the map menu (4 icons: up Members, LEFT Advice, right, DOWN the give-up question)
+        R.tap('LEFT', 20)
+        R.run(4, ('B',))
+        for f in range(300):                     # (a said line closes with the confirm button: 3 taps from frame 90 on)
+            R.run(1, ('B',) if f in (90, 110, 130) else ())
             v = h.r32(0x06023B04)
             if v != vs[-1]: vs.append(v)
-            if f == 60: R.shot(f'advice_{k}')
-        if any(0xA93 <= v <= 0xA9C for v in vs): got = vs; break
-        for _ in range(8): R.tap('B', 20)
+            if f == 60: R.shot('advice')
+        if any(0xA93 <= v <= 0xA9C for v in vs): got = vs
+        R.shot('after_advice')
+        for _ in range(8): R.tap('A', 40)        # (A = cancel: the map menu closes, then the free cursor is left)
+        R.shot('cursor_left')
     R.say(f'the Advice command: message variable {[hex(v) for v in (got or [])]}')
     if got:
         line = [v for v in got if 0xA93 <= v <= 0xA9B]
-        said = len(line) >= 1 and got[-1] == line[0] + 1
-        R.check(said, ('the hero is deployed' if hero_in else 'the hero is not deployed') + f': Advice says his line (variable {[hex(v) for v in line]} moves on by one)')
-        for _ in range(8): R.tap('B', 20)
+        # (the scene hook sets the variable to 0xA93 + 3 (force - 1) + rand % 3 and says it: it left 0x9B1 for a value in 0xA93..0xA9B)
+        said = len(line) >= 1
+        R.check(said, ('the hero is deployed' if hero_in else 'the hero is not deployed') + f': Advice says his line (the variable set to {[hex(v) for v in line]})')
     else: R.check(False, 'the Advice command was not reached')
 
     def auto():
