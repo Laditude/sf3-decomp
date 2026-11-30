@@ -11,7 +11,7 @@ keep their own headers.
 | Kind | Switch | Original | PC cap | End mark (PC) | Sidecar window | Planned first use (plan row) |
 |---|---|---|---|---|---|---|
 | items | `OPT_WIDE_ITEMS` | 9-bit word, 512 | 65,534 | 0xFFFF | `PC_IDX_ITEMS` 0x23000000 | 8 |
-| spells | `OPT_WIDE_SPELLS` | byte slots (text code masks 0x7F) | 65,534 | 0xFFFF | `PC_IDX_SPELLS` 0x23100000 | 77 (done, section 6) |
+| spells | `OPT_WIDE_SPELLS` | byte slots (text code masks 0x7F) | 65,534 | 0xFFFF | `PC_IDX_SPELLS` 0x23100000 | 77 (done, section 7) |
 | classes | `OPT_WIDE_CLASSES` | byte at record +0x78, shared with the monster id; tier from id ranges | 65,534 | 0xFFFF | `PC_IDX_CLASSES` 0x23200000 | 9 |
 | characters | `OPT_WIDE_CHARS` | 60 records (engine maximum 126) | **1,024** (the user) | 0xFFFF | `PC_IDX_CHARS` 0x23300000 | 11 |
 | battles | `OPT_WIDE_BATTLES` | `id & 0x7F`, 128 | 65,534 | 0xFFFF | `PC_IDX_BATTLES` 0x23400000 | 12 |
@@ -113,7 +113,7 @@ original, and `DEAL_LISTS` / `HAGGLE_LISTS` / `x002_flag` ranges for a town abov
 | `x023_list` | `SHOP_LISTS[k]` (mode 0) | converted: `x023_wide_list(k)` (the u32 table, else `SHOP_LISTS[k]`) |
 | `x023_list` | mode 2 `LISTS_E620 + k` | stays narrow, because nothing passes mode 2 |
 | scene C: 3 calls (x1a_rm01 line 128, x1beerin 76 and 88) | constants 0x6B, 6, 0x6A to `x023_*_shop` | untouched: small constants, no mask or cast; phase 13 has nothing for shops |
-## 6. Spells, `OPT_WIDE_SPELLS` (phase 7, 30 Nov 2026; `decomp/include/wide_spells.h`)
+## 7. Spells, `OPT_WIDE_SPELLS` (phase 7, 30 Nov 2026; `decomp/include/wide_spells.h`)
 
 **What a spell id is in the game.** Four kinds of storage, each handled differently:
 1. **Byte slots that cannot grow**: a unit record's spell slots (+0x24, +0x26, +0x28: {id, level}; +0x2A the weapon spell), a class row's 12 learned
