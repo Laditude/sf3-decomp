@@ -10,6 +10,9 @@
     "S3",
     "PD"
   ],
+  "conflicts": [
+    "chronological-cut"
+  ],
   "off_switches": [
     "STRIP_DEBUG"
   ],
@@ -23,5 +26,6 @@
   "x-type": "Developer",
   "x-decided": "23 Nov 2026 (the user, round 22, 'The retail debug menu (B+X+Z on pad 2 in Gabriel's room): keep it?'): \"1 - strip debug by default, but it would be a Tweak the user can enable if desired.\" So every template that takes mods leaves the debug code out (engine switch STRIP_DEBUG, set by this item's off_switches while it is off) and this Tweak, off by default, keeps it. 23 Nov 2026 (the user, the mods sheet): \"Have the controller combination work for controller 1 since it's an enabled option so the controller 2 barrier is unneccessary.\" (engine switch DEBUG_PAD1, on with the Tweak)",
   "x-built": "23 Nov 2026: engine switch STRIP_DEBUG (decomp/include/options.h; sf3.h DEBUG_ONLY around every read of the debug byte 0x06023A1E in 1ST, X005, X007, X008, X013, X014, X022, X044, the effect library and the scene C of the four discs; X003 x003_debug_menu 0x0603ACC8 an empty function; the task of the pad 2 code B + X + Z, lib_xdisc.c sc_dream_0605E3D8, not registered in S3, S1, S2 and PD X1DREAM, PD X1BTLPRE and X1F3BKUP; X013's action editor not compiled). The catalog's off_switches (tools/builder/catalog.py off_switches, build_switches): the switch is on in every template that takes mods while this item is off; Base (accepts none) never has it. The Test Play tab's test copy needs this Tweak on (testplay.make_test_copy refuses a build with STRIP_DEBUG). 23 Nov 2026: engine switch DEBUG_PAD1 (decomp/include/options.h): the scene C's own function at the task's address in the six files that register it (X1DREAM of S3 0x0605E3D8, S1 0x0605E3E0, S2 0x0605E3D8, PD 0x0605E3D8; PD X1BTLPRE 0x0605E280, X1F3BKUP 0x0605E3B0) replaces the library's and tests pad 1's held word 0x060214AC for 0x150 as well as pad 2's 0x060214BA. The task is registered without the Secret File flag 0x06023A10 too (the user, 24 Nov 2026: \"Yes, A\"). 25 Nov 2026 (x018room, O83): with STRIP_DEBUG X018's tools Flg, Prm, Itm and Scn (exports 1, 3, 4, 5) are empty functions too (3,128 bytes of the options menu's room), so this Tweak is what keeps them; with it the all-in-one's X018 is laid out into its extension past its BSS (tools/decomp/relink_modules.py EXT: a 14,060-byte file).",
+  "x-decided-b": "30 Nov 2026 (O178, the user: \"A if worth the effort and we have leads, otherwise B\"; A ran out of leads): with the Synchronology on, X007 (the Battle module) needs 30,018 bytes where 30,008 are free (Work/jobq/rd2_img.log; fitcheck ALL --sync --enable retail-debug-mode: OVER by 10), so the two conflict (conflicts: chronological-cut, the plan's \"can't be used with\" problem; the build is never attempted). Standalones and a Definitive without the Synchronology fit.",
   "x-open": "The planned Debug items (tweaks/debug: the debug menu and the button functions) are the debug code this Tweak keeps; when they are built they need it on (requires)."
 }
