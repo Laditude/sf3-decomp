@@ -345,6 +345,17 @@ def item_text_table():
     return bytes(out), [x5lib.codes_to_text(s) for s in names]
 
 
+def item_text_hole():
+    """the hole X003's layout keeps for the items' text (relink_modules.HOLE): the text's own length (4-aligned) when the
+    source discs' banks read, else ITEM_TEXT_ROOM. The room is 1,696 bytes for any disc, the text 1,544 (the translated
+    S1) to 1,600 (the original US S1): the rest is code room. Retail debug mode (30 Nov 2026, O178: X003's debug menu
+    kept, about 24 bytes over)"""
+    try:
+        return max(4, min(ITEM_TEXT_ROOM, len(item_text_table()[0])))
+    except (Exception, SystemExit):
+        return ITEM_TEXT_ROOM
+
+
 def item_icons():
     """(the image's ITEM_CG.DAT, [ITEM_CG offset of ids 300-317]): each appended item's icon from its source disc's
     ITEM_CG.DAT (the bytes from its offset to the next one in that disc's X011 table); where S3's ITEM_CG.DAT holds
@@ -983,7 +994,7 @@ def relink(a):
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
                            {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
                             'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
-    relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, ITEM_TEXT_ROOM)}
+    relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, item_text_hole())}
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
     # the PINs from a scan of this copy's C over this packed build (its own, beside the relinked modules: S3's
