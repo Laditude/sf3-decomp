@@ -423,7 +423,18 @@ def read_rc(name):
         return None
 
 
+STALL_EXIT = 75          # emu/libretro_host.py: the core froze inside retro_run (no frame for 300 s); the job is run once more
+
+
 def finish(j, state, note, rc=None):
+    if state == 'failed' and rc == STALL_EXIT and j.get('stall_retries', 0) < 1:
+        # (30 Nov 2026) the emulator core freezes at times while the game reads the CD (no CPU, no I/O, the main thread in
+        # retro_run): a rerun of the same job does not freeze there, so it goes back to the queue once; its log is kept
+        j['stall_retries'] = j.get('stall_retries', 0) + 1
+        j['state'] = 'queued'; j['note'] = f'the core froze (exit {STALL_EXIT}): queued again ({j["stall_retries"]} of 1)'
+        for k in ('pid', 'pid_ctime', 'started', 'ended', 'rc', '_t0'): j.pop(k, None)
+        say(f'{j["name"]}: {j["note"]}')
+        return
     j['state'] = state; j['ended'] = time.strftime('%H:%M:%S'); j['note'] = note
     if rc is not None: j['rc'] = rc
     started = j.pop('_t0', None)
@@ -574,7 +585,11 @@ def run(a):
                 # good, as on 26 Nov with 64 % of other processes' CPU; only its slots are kept)
                 root = j.get('tools') or ROOT
                 commit, main, behind = tool_stamp(root)
-                lf = open(os.path.join(Q, j['name'] + '.log'), 'wb')
+                lpath = os.path.join(Q, j['name'] + '.log')
+                if j.get('stall_retries') and os.path.exists(lpath):          # the frozen run's log stays beside the new one
+                    try: os.replace(lpath, os.path.join(Q, f'{j["name"]}.stall{j["stall_retries"]}.log'))
+                    except OSError: pass
+                lf = open(lpath, 'wb')
                 lf.write((f'# jobq {time.strftime("%H:%M:%S")}: tools {root} at {commit} (main {main}'
                           + (f', main is {behind} commits ahead' if behind else '') + ')\n').encode()); lf.flush()
                 rcf = os.path.join(Q, j['name'] + '.rc')
