@@ -39,7 +39,7 @@
 #define CAMERA_DIST         0x060418A0             /* two 16.16 distances */
 #define CAMERA_BOUNDS       ((s32 *)0x060418B0)    /* export 14: 4 bounds, 16.16 */
 #define PLAYER_BOUNDS       ((s32 *)0x06041890)    /* export 15: 4 bounds, 16.16 */
-#define OBJECTS             0x060FA000             /* the object pool: 80 x 0x74 bytes, +0 the script (0 free) */
+#define OBJECTS             X005_POOL_BASE         /* the object pool: 80 x 0x74 bytes, +0 the script (0 free); PC: PC_SZ_OBJECTS, pc_objects of them (pc_sizes.h) */
 #define s1st_14354          CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* a number on the debug screen (value, x, y) */
 #define s1st_D298           CALLF(FN1ST(0x0600D298), void, (u32, u32))    /* a debug text (text, where) */
 #define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
@@ -754,7 +754,10 @@ ORIG(0x0603D664) void x005_ground_quad(s32 x, s32 z, u8 *c)
 ORIG(0x0603D7CC) void x005_init(void)
 {
     x005_sprites_init();
-    s1st_clear_words(OBJECTS, 0x910);
+#ifdef PLATFORM_PC
+    MEM32(0x0603CA44) = OBJECTS;                   /* export 27's word: X006, X007, X008, X022 and the scenes read the pool through it */
+#endif
+    s1st_clear_words(OBJECTS, X005_POOL_WORDS);
     MEM32(CAMERA_TARGET) = 0;
     MEM16(CAMERA_ANGLES + 4) = 0;
     MEM16(CAMERA_ANGLES + 2) = 0;
@@ -790,7 +793,7 @@ ORIG(0x0603D8E0) u8 *x005_obj_alloc(void)
 {
     u8 *o = (u8 *)OBJECTS;
     s32 i;
-    for (i = 0; i <= 79; i++, o += 116)
+    for (i = 0; i <= X005_OBJ_LAST; i++, o += 116)
         if (!MEM32(o))
             return o;
     return 0;
@@ -1006,7 +1009,7 @@ ORIG(0x0603DEFC) void x005_draw_task(void)
     s1st_0A274(m);
     f = x002_flag(0x13C);
     if (!x002_flag(0x10F))
-        for (i = 0, o = (u8 *)OBJECTS; i <= 79; i++, o += 116) {
+        for (i = 0, o = (u8 *)OBJECTS; i <= X005_OBJ_LAST; i++, o += 116) {
             if (!MEM32(o))
                 continue;
             if (f) {
@@ -1115,7 +1118,7 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
     u32 *ins;
     u8 *o, *p;
     MEM32(CUR_OBJ) = OBJECTS;
-    for (i = 0; i <= 79; i++, MEM32(CUR_OBJ) = MEM32(CUR_OBJ) + 116) {
+    for (i = 0; i <= X005_OBJ_LAST; i++, MEM32(CUR_OBJ) = MEM32(CUR_OBJ) + 116) {
         o = (u8 *)MEM32(CUR_OBJ);
         if (!MEM32(o))
             continue;
@@ -1500,7 +1503,7 @@ ORIG(0x0603EDAC) s32 x005_obj_hit(u8 *o, u32 p)
 {
     u8 *q = (u8 *)OBJECTS;
     s32 i;
-    for (i = 0; i <= 79; i++, q += 116)
+    for (i = 0; i <= X005_OBJ_LAST; i++, q += 116)
         if (MEM32(q) && q[97] && q != o && s1st_0D04C((u32)(q + 12), MEMS32(q + 24) / 2, p, MEMS32(o + 24) / 2) >= 0)
             return -1;
     return 0;

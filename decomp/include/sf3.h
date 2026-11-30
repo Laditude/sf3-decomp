@@ -63,6 +63,7 @@ void sf3_pc_trap(u32 n);
 #define SF3_CALLER_R13(v)   __asm__ volatile ("mov r13,%0" : "=r"(v) : : "r13")
 #define SF3_TRAPA(n)        __asm__ volatile("trapa #" #n)
 #endif
+#include "pc_sizes.h"   /* the PC's table places and the limits the platform sets (X005's pool, X006's view window); the Saturn's constants */
 
 /* PC-only frame caps on graphical-only waits (SF3PC request 39, 28 Nov 2026). A wait that only ends when a kept model is shown
  * again, or a task flag is set, can spin forever on the PC if the thing it waits for never comes (the Saturn's timing made it
