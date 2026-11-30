@@ -565,7 +565,6 @@ def run(a):
             ready.sort(key=lambda j: -j.get('priority', 0))     # stable: the order queued within a priority
             reserve = 0
             heavy_run = sum(1 for j in running if is_heavy(j))      # (the disk: --io-max of them at a time)
-            io_said = set()
             pending_mem = 0.0                          # GB of the jobs started in this pass (not yet allocated)
             for j in ready:
                 # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
