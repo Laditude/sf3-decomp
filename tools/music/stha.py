@@ -13,7 +13,11 @@ loops shorter than SHORT_LOOP samples keep their rate (halving an odd loop detun
 whose TON is still too large has its largest samples halved again until it fits.
 
 MUSIC06.MDT is left out: its one song uses StHA's second tone bank (MUSIC01.TON), 127 KB at 8-bit.
-StHA's DSP programs (the MDT headers) are not used: the songs play through SF3's delay effect.
+StHA's DSP programs (the MDT headers) are not used: the songs play through SF3's delay effect (StHA's
+effect bank 0 is the same program; its second bank is never selected by StHA's code, docs/ENGINE_NOTES.md).
+
+Each song's volume (music.json) is StHA's own: its sound pump sets the level from a byte table in 1ST.BIN
+(indexed by music id; the id map gives each id's MDT and song), 120 for every id; a jingle plays at 120 too.
 
 OUT_DIR gets GS-9203/ (the mod folder: PREFIX + nn .SEQ / .TON, named to sort after every ported
 and compiled scene file so no other file id moves), music.json (ids and files, for build_sf3x.py
@@ -31,7 +35,32 @@ TONE_BANK = 'MUSIC00.TON'
 TON_MAX, SEQ_MAX = 47104, 24576
 PREFIX = '_ZZH'
 SHORT_LOOP = 400
-VOLUME = 100                # SF3's usual per-id volume (its table holds 90-115)
+FIRST = '1ST.BIN'           # StHA's game code (loaded at 0x06004000): the sound library and its tables
+FIRST_BASE = 0x06004000
+VOL_TABLE, ID_MAP = 0x0601F66C, 0x0601F5A8   # music volume (byte per id) and id map (group, then id/song pairs, -1)
+JINGLE_VOL_INS = 0x06015B94                  # mov #120,r5 before the library's volume call for a jingle (slot 1)
+VOLUME_FALLBACK = 120       # a song whose own level cannot be read (StHA's table holds 120 everywhere)
+
+
+def stha_levels(first):
+    """StHA's own music volumes, read from its code (1ST.BIN): the pump (0x06015E9C-0x06015F1C) sets the
+    music level from the byte table at 0x0601F66C[id]; the id map at 0x0601F5A8 gives each id's MDT (group
+    n = MUSICnn.MDT) and song number. -> ({(group, song): volume}, jingle volume, notes)"""
+    notes = []
+    w16 = lambda a: struct.unpack_from('>H', first, a - FIRST_BASE)[0]
+    # the pump must still read the table at that address (a pool word) and the map where we parse it
+    for name, a in (('volume table', VOL_TABLE), ('id map', ID_MAP)):
+        if struct.pack('>I', a) not in first: raise SystemExit(f'{FIRST}: no pool word for the {name} {a:#x} (another disc version?)')
+    levels, a = {}, ID_MAP
+    while w16(a) != 0xFFFF:                       # groups, ended by -1
+        g = w16(a); a += 2
+        while w16(a) != 0xFFFF:                   # (id, song) pairs, ended by -1
+            mid, song = w16(a), w16(a + 2); a += 4
+            levels[(g, song)] = first[VOL_TABLE - FIRST_BASE + mid]
+        a += 2
+    ins = w16(JINGLE_VOL_INS)
+    jingle = ins & 0xFF if ins >> 8 == 0xE5 else None     # mov #imm,r5
+    return levels, jingle
 
 
 def shrink(vals, layer, times):
@@ -115,6 +144,16 @@ def build_seq(d, so, pmap):
     return struct.pack('>HI', 1, 6) + bytes(body)
 
 
+def song_volume(where, levels, jingle_vol):
+    """the level StHA plays this song at: from any of its places (MUSICnn.MDT#song, JINGLE.SEQ#n); None if unread"""
+    for w in where:
+        f, _, n = w.partition('#')
+        if f.startswith('MUSIC') and f.endswith('.MDT') and (int(f[5:7]), int(n)) in levels:
+            return levels[(int(f[5:7]), int(n))]
+        if f == 'JINGLE.SEQ' and jingle_vol is not None: return jingle_vol
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out'); ap.add_argument('--stha', default=STHA)
@@ -123,6 +162,8 @@ def main():
     iso = Iso(a.stha); files = {e['name']: e for e in iso.walk()}
     rd = lambda n: iso.read(files[n]['lba'], files[n]['size'])
     tdata = rd(TONE_BANK); ton = parse_ton(tdata)
+    levels, jingle_vol = stha_levels(rd(FIRST))
+    unread = []
     mod = os.path.join(a.out, 'GS-9203'); os.makedirs(mod, exist_ok=True)
     for f in os.listdir(mod):
         if f.startswith(PREFIX): os.remove(os.path.join(mod, f))
@@ -164,14 +205,19 @@ def main():
         open(os.path.join(mod, name + '.TON'), 'wb').write(tb)
         secs, loop = timing(d, so)
         mid = a.first_id + k
-        out.append(dict(id=mid, seq=name + '.SEQ', ton=name + '.TON', volume=VOLUME, where=s['where'],
+        vol = song_volume(s['where'], levels, jingle_vol)
+        if vol is None: vol = VOLUME_FALLBACK; unread.append(s['where'][0])
+        out.append(dict(id=mid, seq=name + '.SEQ', ton=name + '.TON', volume=vol, where=s['where'],
                         seconds=round(secs, 1), loop=[round(x, 1) for x in loop] if loop else None,
                         programs=sorted(pmap), ton_bytes=len(tb), seq_bytes=len(sb)))
         total += len(tb) + len(sb)
         report.append(f'  {mid:#04x} {name} {",".join(s["where"]):34s} {secs:6.1f}s '
                       f'{"loop " + "-".join(f"{x:.1f}" for x in loop) if loop else "once":16s} programs '
                       f'{sorted(pmap)}: TON {len(tb)}, SEQ {len(sb)}' + ''.join(f'; {n}' for n in notes))
-    if a.first_id + len(out) - 1 > 0xEC: raise SystemExit('music ids past 0xEC (0xED-0xEF: Unbroken Music's requests, options.h UM_OVER .. UM_END)')
+    if a.first_id + len(out) - 1 > 0xEC: raise SystemExit('music ids past 0xEC (0xED-0xEF: Unbroken Music requests, options.h UM_OVER .. UM_END)')
+    vols = sorted({o['volume'] for o in out})
+    report.append(f'volumes (StHA own, from its 1ST.BIN): {vols}; {len(unread)} songs with no readable level took {VOLUME_FALLBACK}'
+                  + ''.join(f' ({u})' for u in unread))
     report.append(f'{len(out)} songs, ids {a.first_id:#04x}-{a.first_id + len(out) - 1:#04x}, {2 * len(out)} files, '
                   f'{total} bytes (MUSIC06.MDT left out: MUSIC01.TON voices, 127 KB at 8-bit)')
     json.dump(dict(first_id=a.first_id, prefix=PREFIX, songs=out), open(os.path.join(a.out, 'music.json'), 'w', encoding='utf-8'), indent=1)
