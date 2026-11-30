@@ -15,6 +15,7 @@
  * description window's y. */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGETI, SPELL_ICON_OFS) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -563,7 +564,7 @@ ORIG(0x06068F3C) void x021_icons_build(u8 *m)
                 id = SPELL_ID(k);
                 if (id) {
                     if (id < 0) id = 0;
-                    s1st_decompress(SPELL_ICONS[id] + 0x12A48 + 0x2D0000, 0x060BE480);
+                    s1st_decompress(SPELL_ICON_OFS(SPELL_ICONS, id) + 0x12A48 + 0x2D0000, 0x060BE480);
                     buf = x021_compose((u8 *)0x060BE180, (u8 *)0x060BE480, 0);
                 } else
                     buf = x021_compose((u8 *)0x060BE180, (u8 *)0x060BE480, 1);
@@ -751,13 +752,13 @@ ORIG(0x06069708) s32 x021_spell_pick(s32 unit, s32 *lvl, u32 cb)
 {
     u8 *m = (u8 *)0x0606E020;
     s32 i, n = 0, spell, r, row;
-    if (!x002_record(unit)[0x24]) return -1;
+    if (!SPELL_UGETI(x002_record(unit), 0x24)) return -1;
     for (i = 0; i <= 3; i++) {
         SPELL_ID(i) = 0;
         SPELL_LVL(i) = 0;
     }
     for (i = 0; i <= 3; i++) {
-        spell = x002_record(unit)[0x24 + 2 * i];
+        spell = SPELL_UGETI(x002_record(unit), 0x24 + 2 * i);
         if (!x002_spell_row((s16)spell)[3]) {
             SPELL_ID(n) = spell;
             SPELL_LVL(n) = x002_record(unit)[0x25 + 2 * i];
