@@ -7229,3 +7229,28 @@ Watched on the Synchronology image (`emu/scene_probe.py` from a state at the swi
   condition is gone, so the Synchronology skips it too and plays the card, then X1OP102 from its first frame. The state kept is the list in the section above (the chapter card
   stays: it is not this function's). **The two cases now coincide**: the all-in-one's S1 campaign also starts at X1OP102's first frame, which is the district flyover, not at the
   monk's approach (reached in X1OP102 some 300 frames later); starting at the monk would take a second cut inside X1OP102 (open question for the user).
+## The monster bank file is not on the disc; the scene-start timing window (30 Nov 2026, wide-mon-fix)
+
+Found by SF3PC's `widecheck` (the same program with `OPT_WIDE_MONSTER_IDS` off and on, game logic logs frame by frame).
+- **Hang.** The original S3 disc's directory ends at id 1185; `MON_BANK_FILE` (1186, the builder's appended `_MBANK.BIN`) has no
+  record: GFS's directory (descriptor 0x06024610 {0, capacity 1300, table 0x06024620}, 12-byte records {FAD, bytes, unit, gap,
+  fn, atr}) holds 0x01 in all 12 bytes of every record past the last file (measured in the b10 state: records 1186-1299). 1ST's part
+  read (0x06012510) of such a file never completes ("A part read past a file's end", above), so `mon_bank_load` hung the deploy at
+  scene 4.1 (opening_battle1_ai, frame 29,370: message 0x9B0, calls 0x06019BE8 / 0x0601ABAC repeating). Fix (switch's own code,
+  `registry_monsters.h` `mon_file_has`): the read is made only when the id is below the capacity, its record has a FAD in a
+  CD's range (not 0, below 0x80000) and bytes 8-11 are not the 0x01 filler, and its size covers the read (the head sector at
+  `battle * 0x2000 + 2048`; the slot at `(battle + 1) * 0x2000`); otherwise the original monster table is used as with the switch
+  off (`mon_look_load(0)` / `mon_name_load(0)` leave the blocks empty). Switch off: no code changed. Test:
+  `tools/decomp/wide_ids_bankfile_test.py` (sh2emu, the real `mon_bank_load`, 10 directory cases).
+- **The 7-record window at frames 46-52 (power-on) is timing, not logic.** Frame 43 is the first entry of `x002_new_game`
+  (0x0602BBB4), which clears the unit records (0x06033BE0, 60 x 0xB0) and calls X033's export 0 (`x033_new_game` 0x06078000): each
+  start row's `x033_set_class` / `x033_set_level` builds its record with random level gains (SGL's RNG 0x060FFF3C), a long loop
+  that the frame interrupts split. The log samples the table at each frame boundary; the front of the loop sits a few bytes
+  apart (27 bytes in all, +3-5 bytes a frame) because the switch's code in X003 costs counted cycles in the text decoder path
+  (`x003_open` / `x003_open2` / `x003_expand`'s `MON_NAME_IS` / `SPEC_NAME_IS` tests, running while the opening's text is
+  decoded: SF3PC's `--profile` over 60 power-on frames, off against on: 0x060394F4 `x003_huff2`'s attributed cycles 863,332
+  against 868,808, entries equal 726, total 26,869,889 against 26,869,909). The loop and the RNG draws are the same, the frame
+  boundary falls a few cycles earlier in the loop, and once X033 returns (frame 52) both sides hold the same records and the
+  same RNG state. The same holds at later scene starts that rebuild the unit records in a loop (town: frames 8,260-8,267). In
+  battle 13.4 the first window (16,783) is followed by single-byte differences in the game state area (0x06030C5E-0x06031B5E,
+  0x06035CA4...) for the rest of the run: a phase shift of timers and later random draws, not traced to a logic difference.

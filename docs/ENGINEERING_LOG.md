@@ -2066,3 +2066,4 @@ decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRI
   closing pair (0x9E2 / 0x9E3) takes `{0010}` (the save's leader, `GS[0x100]`) in place of Synbios's `{0011}{0001}` (csv edits).
 - Size: main 0x0605E714 7,272 of 7,360 bytes (debug kept), 7,148 stripped. `emu/one_room_play.py`: cases q2, q3, q3imp, the lock and
   Load cases changed (the leader read at the closing line), the Synchronology's farewell names unit 0x14.
+- **WM1 (wide-mon-fix, 30 Nov 2026)**: `mon_bank_load` (WIDE_MONSTER_IDS) reads the bank file only when the directory has it and the slot lies inside it (`mon_file_has`): the original S3 disc has no `_MBANK.BIN` and the read never completed (hang at scene 4.1); the scene-start 7-record window found by SF3PC widecheck is cycle timing from the switch's X003 code (ENGINE_NOTES, not a logic difference). Test `tools/decomp/wide_ids_bankfile_test.py`.
