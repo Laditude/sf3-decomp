@@ -113,18 +113,28 @@ class locked:
             try: owner = int(open(os.path.join(lk, 'owner')).read().strip())
             except (OSError, ValueError): owner = None
             if (owner is not None and age > 5 and _pid_dead(owner)) or (owner is None and age > 120):
-                try: os.remove(os.path.join(lk, 'owner'))
-                except OSError: pass
-                os.rmdir(lk)
+                # (30 Nov 2026) one breaker only: an atomic rename to a name of our own, then remove that (two processes
+                # breaking the same stale lock at once removed the new owner's lock: the runner died on its release)
+                gone = f'{lk}.stale.{os.getpid()}.{time.time_ns()}'
+                os.rename(lk, gone)
+                for f in os.listdir(gone):
+                    try: os.remove(os.path.join(gone, f))
+                    except OSError: pass
+                os.rmdir(gone)
         except OSError:
             pass
 
     def __exit__(self, *exc):
         global _held
         _held -= 1
-        try: os.remove(os.path.join(QF + '.lock', 'owner'))
+        lk = QF + '.lock'
+        try:                                        # only our own owner file and lock (30 Nov 2026: a lock taken over meanwhile is
+            if open(os.path.join(lk, 'owner')).read().strip() != str(os.getpid()): return    # someone else's now)
+            os.remove(os.path.join(lk, 'owner'))
+        except (OSError, ValueError):
+            pass
+        try: os.rmdir(lk)
         except OSError: pass
-        os.rmdir(QF + '.lock')
 
 
 def load():
