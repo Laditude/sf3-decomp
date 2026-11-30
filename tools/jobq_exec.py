@@ -16,7 +16,8 @@ def main():
     except OSError:
         pass
     try:
-        rc = subprocess.call(cmd)
+        rc = subprocess.call(cmd, stdin=subprocess.DEVNULL)    # (30 Nov 2026) an inherited open stdin pipe: runs that read it
+                                                              # waited forever with no CPU (emulator runs hung without < /dev/null)
     except OSError as e:
         print(f'jobq_exec: cannot start {cmd[0]}: {e}', flush=True)
         rc = 127
