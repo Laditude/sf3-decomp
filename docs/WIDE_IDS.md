@@ -11,7 +11,7 @@ keep their own headers.
 | Kind | Switch | Original | PC cap | End mark (PC) | Sidecar window | Planned first use (plan row) |
 |---|---|---|---|---|---|---|
 | items | `OPT_WIDE_ITEMS` | 9-bit word, 512 | 65,534 | 0xFFFF | `PC_IDX_ITEMS` 0x23000000 | 8 |
-| spells | `OPT_WIDE_SPELLS` | byte slots (text code masks 0x7F) | 65,534 | 0xFFFF | `PC_IDX_SPELLS` 0x23100000 | 7 |
+| spells | `OPT_WIDE_SPELLS` | byte slots (text code masks 0x7F) | 65,534 | 0xFFFF | `PC_IDX_SPELLS` 0x23100000 | 77 (done, section 6) |
 | classes | `OPT_WIDE_CLASSES` | byte at record +0x78, shared with the monster id; tier from id ranges | 65,534 | 0xFFFF | `PC_IDX_CLASSES` 0x23200000 | 9 |
 | characters | `OPT_WIDE_CHARS` | 60 records (engine maximum 126) | **1,024** (the user) | 0xFFFF | `PC_IDX_CHARS` 0x23300000 | 11 |
 | battles | `OPT_WIDE_BATTLES` | `id & 0x7F`, 128 | 65,534 | 0xFFFF | `PC_IDX_BATTLES` 0x23400000 | 12 |
@@ -60,6 +60,12 @@ platform's to map (SF3PC mirrors them in `addrplan.h`); none exists on the Satur
 | shops | 0 | u16 per shop id: the item list row + 1 (0 = the original rule `id % 100`, +20 from 100) | 6 |
 | shops | 1 | u16 per shop id: the town + 1 (deals, rare items; 0 = `id % 100`) | 6 |
 | shops | 2-3 (256 KB) | u32 per list row: the item list's address (0 = `SHOP_LISTS[row]`) | 6 |
+| spells | 0 (`SPELL_PL_UNIT`) | u8 high byte of a unit record's spell slot: unit id (0-255) x 4 + slot (0-2 the spells, 3 the weapon spell) | 7 |
+| spells | 1 (`SPELL_PL_CLASS`) | u8 high byte of a class row's learned spell: row number (row = (address - 0x0604D7F4 or 0x06079030) / 123) x 16 + k (k 0-11); 8,192 rows | 7 |
+| spells | 2 (`SPELL_PL_ITEM`) | u8 high byte of an item row's use spell (+0x16): the item word & 0x1FF (phase 8 may widen the index) | 7 |
+| spells | 3 (`SPELL_PL_MON`) | u8 high byte of a monster type's four spell slots: type id x 4 + slot (32,768 types); the data side fills it | 7 |
+| spells | 4 (`SPELL_PL_WSPELL`) | u8 high byte of a weapon-spell row's spell (X002 0x0602F734, 5 B rows): the row number | 7 |
+| spells | 7 (`SPELL_PL_STATE`) | the effect word's state: `PC_SPELL_FXID`, the u16 id X013 noted last (not a plane) | 7 |
 
 ## 5. Converting a site (the recipe; phase 6, shops, is the worked example)
 
@@ -107,3 +113,53 @@ original, and `DEAL_LISTS` / `HAGGLE_LISTS` / `x002_flag` ranges for a town abov
 | `x023_list` | `SHOP_LISTS[k]` (mode 0) | converted: `x023_wide_list(k)` (the u32 table, else `SHOP_LISTS[k]`) |
 | `x023_list` | mode 2 `LISTS_E620 + k` | stays narrow, because nothing passes mode 2 |
 | scene C: 3 calls (x1a_rm01 line 128, x1beerin 76 and 88) | constants 0x6B, 6, 0x6A to `x023_*_shop` | untouched: small constants, no mask or cast; phase 13 has nothing for shops |
+## 6. Spells, `OPT_WIDE_SPELLS` (phase 7, 30 Nov 2026; `decomp/include/wide_spells.h`)
+
+**What a spell id is in the game.** Four kinds of storage, each handled differently:
+1. **Byte slots that cannot grow**: a unit record's spell slots (+0x24, +0x26, +0x28: {id, level}; +0x2A the weapon spell), a class row's 12 learned
+   spells (X031/X033 row +0x2A + 3 k, a signed byte `(s8)` in the C), an item row's use spell (+0x16), a weapon-spell row's spell (+0), a monster
+   row's four slots. They keep the **low byte**; the **high byte** is a u8 in a sidecar plane of the SPELLS window (section 4 rows). The id is
+   `byte | hi << 8`. A Saturn save loads with every hi byte 0 (the plain load). A store writes both (`SPELL_UPUT`, `pc_spell_put`). 0 is "no spell",
+   0xFFFF reserved (-1 as an s16, the AI's "none").
+2. **Variables that are already 16 bits or more**: `ACT_SPELL` (X013, `VAR16S(0x06087E8A)`), the action list (`ACT_F4C + 2`, s16), the AI's act
+   array (`s16 *act`), the menu entries (`SPELL_ID(k)`, s32 words in X011/X021), script words (`PUT`/`cmd_word`, s16). **Nothing to widen**; ids
+   above 32,767 are negative as an s16, which matters only to a signed compare (none found: every one is `==` or a `(u16)`/`(u32)` range).
+3. **Local pair lists** `{id, level}` in AI and menu code: `u8` arrays become `spell_t` (u8 on the Saturn, u16 on the PC): X012's `out` lists, `sp[4][2]`,
+   `MagicFrame`, the heal plan record (`HR_SZ` 6 or 8 bytes), X017's `ids[4]`.
+4. **Tables indexed by the id**: X002's rows (`x002_spell_row`: ids from `PC_SPELL_ORIG_N` = 74, the PD's 77, up read `PC_SZ_SPELL_ROWS`, 20 B each; below it the
+   original's code, so ids 74-255 (garbage rows on the Saturn) now read the PC table, zeros until the data side fills them), the menu icon offsets
+   (`SPELL_ICON_OFS`: ids from 75 up read `PC_SZ_SPELL_ICONS`: X011, X021, X017, X032), the effect slots (below).
+
+**The effect word.** X013's `x013_fx_code` builds spell | level << 8 (16 bits, 0x8000 = a special) and X014/X044's `x014_effect_slot` reads only its low byte
+(`% 74`). A wide id can't ride in it, so X013 notes the full id in `PC_SPELL_FXID` each time it builds a word and the slot lookup takes it when its low byte is
+the word's (`pc_spell_fx_id`); from 74 (the PD's 78) up the slot is `PC_SZ_FX_SPELL[id]` (docs/PC_SIZES.md P9; zeros until phase 4's fill or the data side).
+
+**Text.** X003's code 21 (`x003_expand`) masked the id with 127; with the switch on it masks 0xFFFF. `bank_spell_msg(sp)` stays `0x4D2 + sp` and the
+description lines `0x35C + id` (X011, X021, X017) too: the message tables have no such entries for a wide id (the item names follow the spells'), so the PC's message
+data needs its own names for them: **a question for the data side, not an engine change** (see the handover).
+
+**Records copied whole** (`x002_record_save/load`, X002's carry-over, `x012_monster_init`): the four hi bytes follow (`pc_spell_unit_copy`, `pc_spell_unit_from_mon`).
+The key of the unit plane is the record's address, `(address - 0x0602BAA0) / 0xB0` = the unit id (monsters 128-187, characters 0-59, the copy 127). Phase 11 (1,024 characters)
+replaces `pc_spell_unit_i` when the records move.
+
+**Table of sites.** idsites (export of main c591bf24, 420 lines; the line numbers are that export's): converted = the line is now a `SPELL_*` accessor, a `spell_t` array or a PC table; "narrow" = left as it is.
+
+| Module | Lines | Converted | Stays narrow, because |
+|---|---|---|---|
+| X002 | 17 | 906 item spell type, 1078 spell row, 1089-1095 learn, 1471/1499 recompute (weapon spell), record copies (not listed by idsites) | 39 the Acid Breath element byte is data in the Saturn's own row 36; 514, 1619-1629 copies to and from the save buffer keep the record's bytes (the sidecar is saved whole by the PC container) |
+| X013 | 85 | 459-486 `x013_fx_code`/`x013_spell_fx` (the effect word), 2941 item spell | the other 80: `ACT_SPELL` and the F4C list are s16, ids compare with the original's constants (`== 44`, `(u16)(sp - 17) <= 1`), `x002_spell((s16)spell)` passes 16 bits, `x013_split_spell` and `x013_random_summon` read the s8 list of the 12 summons (original ids), script words (`x013_cmd4(37, ACT_SPELL ...)`) are s16 |
+| X012 | 51 | 311-316, 989, 996, 3684-3700, 4213 item spells; 1873, 1899, 2335, 4539-4541 pair lists (spell_t); 2651-2666 monster init (high bytes); 5042 ring | 295, 303, 1231, 1504-1507, 2733, 2932-2950, 3413-3512, 4011, 4217-4678 pass or compare an s16 `sp`/`act[1]` (already 16 bits); 467, 1055 are map and stat reads (idsites false hits); 2637, 2642 clear a record: the hi bytes are set by `pc_spell_unit_from_mon` |
+| X008 | 43 | 1836-1840 level-up message, 2009, 2021 magic menu, 2130, 2460 item spells, 2627, 2657 panels | 1497-1507 item events; 1619-1630 `x008_field_effect(u32 k)` compares original ids; 1658, 1705 `(s16)k` cast to the row lookup (16 bits suffice); 2022-2050 compare/pass an s32 `sp` |
+| X011, X021 | 35 + 36 | spell pick (record slots), `x011_icons_build` icon offsets (`SPELL_ICON_OFS`), X021's first-slot test | `SPELL_ID`/`SPELL_LVL` are s32 menu words; the level callbacks `(lvl << 8) + sel` carry the entry number, not an id; compares of the menu levels |
+| X017 | 24 | 336 count, 376 icon, 981-984, 1619-1622, 1951 reads and `ids[]` as spell_t | 293-301 level marks (levels, not ids); 362-392 `x017_icon`'s id is s32 (kind 1 takes the spell, the table is converted); 1627, 1634 pass a spell_t |
+| X014 | 15 | 2723-2728 level-up message; 9127-9139 `x014_effect_slot` | 862-864, 1081 `x014_effect_load` pass the s32 word to the slot (converted inside); 2114 `x014_cmd_arg4` reads a script word (s16); 9151 `is38` passes the word; `x014_const_74` (the count the debug viewer X046 steps through) stays 74/78: the viewer lists the original's effects |
+| X044 | 5 | 3189-3192 `x044_effect_slot` (the twin of X014's) | 3204 `is38` |
+| X031, X033 | 6 + 6 | the level-up's learned spell: the row's id with its hi byte (`pc_spell_get`), the three slot compares and the store | 76/83 new-game record writes, 250/277 class stat copies (not spells). The wide path reads the row's byte as unsigned (the original's `(s8)` made ids 128-255 never equal a record byte) |
+| X003 | 4 | 1557 text code 21 | 982, 2057 pass message numbers; 1538 name copy |
+| X032 | 10 (S3 file 4) | 3263 icon table | 3176/3178 `(s16)spell` and the message (`SPELL_NAME_MSG + id`: data); 1156-1206 name entry copies; the PD's `decomp/pd/x032.c` copy (6) is a follow-up |
+
+**Not converted (follow-up, outside the plan's module list or off limits):** X007 (11 sites: 1986-1991 reach, 3156-3164 target pick, 3738-3770, 3843: record slots, item spells and `act[1]`;
+the branch x007-room owns the file), X026 (4: `FACE_SPELL(f, k)` reads record +0x24.. through a face struct: needs the struct's source), X045 (6: compare `sp` to original ids and `(s16)sp`:
+narrow as above), X046 (3: debug viewer), `splitbtl.c` (4: the split-battle snapshot stores record bytes; on the PC the sidecar is saved whole by the container, so a snapshot restored later
+needs the hi bytes of the same moment: a design point for the PC session), bprep (7, off limits), banks.c/banks.h (3: `bank_spell_msg` stays), bestiary (2: its own spell list), X018, X019, the scene C
+and scene libraries (21 + 8 immediates: passed to the engine as s16/s32, nothing to change), `decomp/pd/x026.c`, `decomp/pd/x032.c`, the scenes' `x1btl*` files.
