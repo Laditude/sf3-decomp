@@ -510,7 +510,9 @@ def run(a):
                     try: p.wait(timeout=20)
                     except subprocess.TimeoutExpired: pass
                     logs[name].write(f'\n# jobq {time.strftime("%H:%M:%S")}: {why}\n'.encode()); logs[name].flush()
-                    finish(j, 'failed', why, -9)
+                    # (30 Nov 2026) a hung job is queued once more like a core freeze (exit 75): branch worktrees keep
+                    # older emu tools without the freeze exit, and the freezes so far did not repeat on a rerun
+                    finish(j, 'failed', why, STALL_EXIT if why.startswith('hung') else -9)
                     logs.pop(name).close(); watch.pop(name, None); del procs[name]
 
             # 3. drop --if-ok jobs whose predecessor failed or was dropped (a chain drops all the way down), with the reason
