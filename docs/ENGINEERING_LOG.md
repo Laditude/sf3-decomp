@@ -2140,3 +2140,12 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
   224 of its 232 rows: the last 8 are noise), file 1188 (the directory's next id after the layer and the bank file), banks_build `bprep_id`.
   The PD Standalone's BANK_ACTIVE byte reads 0, so X002 passes 3 under BANK_PD_COMBAT (bprep.c shows the picture alone for bank 3, the grid else).
 
+
+## 30 Nov 2026, pd-standalone rebased on main 4698975c (pdf_*)
+- Rebase over 79 main commits: conflicts in bprep_build.py (kept main's S3-disc Yes / No icons and locks, plus the PD picture: `--scenario PD`,
+  `--disc PD=`), the battle-preparation catalog entry (main's text, the PD sentence and `applies_to` PD re-added), ENGINEERING_LOG (both sides),
+  wording.xlsx (main's file, `msg.build.pd.needs_work` replayed with wording.set_text; wording.txt regenerated).
+- X007 re-checked against main: main changed nothing in x007.c since the branch point, so the PD_LEADER / X007_PD_LEADER_CODE guards apply as
+  they were (x007_battle start check of 31, the after-action chain, the loss ending's 1 HP lift).
+- Queued, pdf_*: fitcheck S1 S2 ALL --off --ident, the PD Standalone image (definitive-pd with RESERVES_ALWAYS + BATTLE_PREP) with boot_check
+  --scene 27, and the plays (leader / hero falls, Advice, the bprep picture): results in Work/runs/agents/2026-11-30_pd1_handover.md.
