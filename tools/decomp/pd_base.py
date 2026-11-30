@@ -308,12 +308,32 @@ def make_one(name, r, pd, s3id_of_name, pdname):
         out[a:a + n] = (b'\x00\x0b\x00\x09' * (n // 4 + 1))[:n]
     base, pd_base = bases_of().get(name, 0x06004000), r.get('base', 0x06004000)
     if name == 'X014.BIN': pd_stage_table(out, pd, base, pd_base, pdname, s3id_of_name)
+    if name == 'X022.BIN': pd_face_table(out, pd, base, pd_base, pdname, s3id_of_name)
     for op in CHOICES.get(name, ()):
         a = op[1] - base
         if op[0] == 'move': out[a:a + op[3]] = pd[op[2] - pd_base:op[2] - pd_base + op[3]]
         elif op[0] == 'fill': out[a:a + op[2]] = bytes([op[3]]) * op[2]
         else: out[a:a + op[2]] = op[3].to_bytes(op[2], 'big')
     return bytes(out)
+
+
+# ---- the PD's face table (30 Nov 2026) ----------------------------------------------------------------------------------
+# X022's 300 x {file id, offset, bytes} at 0x060765B0 sits at the same place in the PD's file and S3's, but the table is
+# made of 12-byte records whose ids differ between the discs, so derive's anchored segments cut it into pieces from wrong
+# PD places (218 of 300 records wrong; face 246, the leader's face by force 1 for actor 60, came out all zero: file 0, 0
+# bytes). A battle's Advice (the scenes' hook 14: X022 say with actor 60) loaded "file 0, 0 bytes", decompressed that and
+# overran work RAM past 0x060C0000 (X003's sprite-command pool: an address error, 1ST's halt at 0x06014200, the blank
+# windows). The table is the PD's own, file ids by name into S3's order; no id (0, 0xFFFFFFFF: no face) is kept.
+FACE_TABLE = 0x060765B0
+
+
+def pd_face_table(out, pd, base, pd_base, pdname, s3id_of_name):
+    for k in range(300):
+        f, o, z = struct.unpack_from('>III', pd, FACE_TABLE - pd_base + 12 * k)
+        if f not in (0, 0xFFFFFFFF):
+            if pdname.get(f) not in s3id_of_name: sys.exit(f'X022 face table: face {k} names PD file {f}, no place in S3 order')
+            f = s3id_of_name[pdname[f]]
+        struct.pack_into('>III', out, FACE_TABLE - base + 12 * k, f, o, z)
 
 
 # ---- the PD's combat stages (phase 3, 22 Nov 2026; PD_STANDALONE.md 9.7) ------------------------------------------------
