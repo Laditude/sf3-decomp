@@ -3,7 +3,7 @@ an all-in-one Definitive image: from power-on, the title, Start, S3's Gabriel's 
 play, the Begin / Load / Erase / Copy menu, Begin opening the Campaign select, the chosen campaign's own lines in the same
 room, the three name entries, the farewell and the fade into that campaign.
 
-    python -I emu/one_room_play.py IMAGE.cue OUT --case s1|s2|s3|sync|cancel|lock|load2|load3|instant [--frames N]
+    python -I emu/one_room_play.py IMAGE.cue OUT --case s1|s2|s3|sync|cancel|lock|load2|load3|instant|q2|q3|q3imp [--frames N]
 
   s1 s2 s3 sync   the campaign's whole opening; the message ids read from X003's open message (0x0603B6E0, the stream's
                   place in the room's text bank, mapped to ids through the image's X5DREAM) and the scene numbers from the
@@ -11,10 +11,16 @@ room, the three name entries, the farewell and the fade into that campaign.
                   on the bank's own table); the room must stay the one scene (1.1 on S3's table) until the fade
   cancel          B on the list: back to the menu (the list closed, scene 1.1 kept, the choice byte 0), Begin again: the list
                   opens again
-  lock            the confirm held from the moment the list opens (a press during the first 60 frames and held on): the list
-                  stays open and nothing is chosen; released and pressed again it chooses
+  lock            the confirm held from the moment the list opens (CAMPSEL_LOCK, 40 game waits since 30 Nov 2026, round 57 IN12): the
+                  list stays open and nothing is chosen during the lock; the button still held after it chooses
+  q2 q3           S2 / S3 with no earlier save in the memory (30 Nov 2026, round 57 IN10): after the three names the yes / no prompt
+                  0x96E, Yes, S3's questions (S2: the S1 part only, ids 0x96F-0x980 on an all-Yes path; S3 on to 0x990), S3's
+                  naming prompt 0x99E answered No, then the farewell
+  q3imp           S3 with the user's complete S1 save in the memory, Yes to the earlier-game prompt: no question is asked
   load2 load3     Load of the real Scenario 2 / Scenario 3 save from Work/saves (internal memory): S1's closing pair (0x9E2,
-                  0x9E3, not S3's 0x9B3 / 0x9B4) and the fade into the save's own scene
+                  0x9E3, not S3's 0x9B3 / 0x9B4; since round 58 IN9 with the leader's name code {0010}, the leader of the save,
+                  GS+0x100: Medion 0x14 / Julian 7 here) and the fade into the save's own scene
+  sync            (round 58 IN9) the farewell is S2's own line naming Medion ({0011}{0015}, unit 0x14)
   instant         Message Speed Instant (GS + 0xFC = 4) through the whole of --case-like s3 opening: the messages end at their own
                   pages (the textbug fix), the sequence of ids as with Normal
 Writes OUT/report.txt and screenshots; exit 0 when every check passes."""
@@ -33,7 +39,7 @@ WAKE = [RL_S1 + k for k in range(5)]
 S1_OPEN = [RL_S1 + 5 + k for k in range(7)] + [RL_S1 + 12 + k for k in range(6)] + [RL_S1 + 18, RL_S1 + 19]
 S2_OPEN = [RL_S2 + k for k in range(7)] + [RL_S2 + 8 + k for k in range(6)] + [RL_S2 + 14, RL_S2 + 15]
 S3_OPEN = [0x991 + k for k in range(7)] + [0x998 + k for k in range(6)] + [0x9A8, 0x9A9]
-SYNC_OPEN = S2_OPEN[:13] + [0x9FF, RL_S2 + 15]
+SYNC_OPEN = list(S2_OPEN)                     # round 58 IN9: S2's own farewell, naming Medion
 EXPECT = {'s1open': (S1_OPEN, 39, 'bank'), 's1': (S1_OPEN, 39, 'bank'), 's2': (S2_OPEN, 46, 'bank'), 's3': (S3_OPEN, 0x2B, 's3'), 'sync': (SYNC_OPEN, 46, 'bank')}
 DOWNS = {'s1': 0, 's2': 1, 's3': 2}
 
@@ -63,6 +69,18 @@ def prompt_units(cue, ids):
         s = s[:s.index(0)] if 0 in s else s
         out.append([s[k + 1] - 1 for k in range(len(s) - 1) if s[k] == 0x11])
     return out
+
+
+def line_units(cue, i):
+    """the name codes of one room line: ([units named by code 0x11 (param - 1)], whether it has the leader code 0x10)"""
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools', 'text'))
+    import x5lib
+    from iso import Iso
+    iso = Iso(x5lib.track1(cue))
+    f = [e for e in iso.walk() if e['name'] == 'X5DREAM.BIN' and '/' not in e['name']][0]
+    x = x5lib.X5(iso.read(f['lba'], f['size']), 'X5DREAM')
+    s = list(x.strings[i]); s = s[:s.index(0)] if 0 in s else s
+    return [s[k + 1] - 1 for k in range(len(s) - 1) if s[k] == 0x11], 0x10 in s
 
 
 class Play:
@@ -178,9 +196,9 @@ def begin_to_list(p, limit=3000):
     return None
 
 
-def run_campaign(a, case):
+def run_campaign(a, case, quest=0):
     want, last_scene, table = EXPECT[case]
-    p = Play(a, case)
+    p = Play(a, ('q%d' % quest) if quest else case)
     if case == 's1open': p.sampler = Sampler(p.h)
     f = p.boot_to_room()
     C.check(f is not None, f'{case}: power-on, Start: S3\'s Gabriel\'s room (scene 1.1 on S3\'s table) at frame {f}')
@@ -226,12 +244,13 @@ def run_campaign(a, case):
     for t in range(a.frames):
         w = p.where()
         m = p.msg()
-        if m is not None and (m in want[7:] or m == 0x9FF):
+        if m is not None and m in want[7:]:
             if not started_names: p.arm_names()
             started_names = True
         b = ()
         if t % 40 in range(20, 24): b = ('B',)
         if m in asks and len(p.entries) <= asks.index(m) and t % 40 in range(10, 14): b = ('DOWN',)   # No: the name entry opens
+        if quest == 3 and m == 0x99E and t % 40 in range(10, 14): b = ('DOWN',)   # S3's 'name everyone?' after the questions: No
         if started_names and t % 240 in range(160, 164): b = ('START',)
         p.step(b)
         if started_names and t % 240 == 150: p.r.shot('entry')
@@ -251,9 +270,29 @@ def run_campaign(a, case):
     C.check(len(pr) >= 2 and pr == sorted(pr), f'{case}: the name entries\' lines: {[hex(m) for m in pr]}')
     fw = [m for m in ok_seq if m in want[13:]]
     C.check(fw == want[13:], f'{case}: the farewell {[hex(m) for m in fw]} (want {[hex(m) for m in want[13:]]})')
-    foreign = [m for m in got if (RL_S1 <= m < RL_S1 + 0x32 or 0x991 <= m <= 0x9B4) and m not in want and m not in WAKE]
+    foreign = [m for m in got if (RL_S1 <= m < RL_S1 + 0x32 or 0x991 <= m <= 0x9B4) and m not in want and m not in WAKE
+               and not (quest == 3 and m == 0x99E)]
     C.check(not foreign, f'{case}: no other campaign\'s lines: {[hex(m) for m in sorted(set(foreign))]}')
     check_entries(p, case, [want[8], want[10], want[12]])
+    qs = sorted({m for m in got if 0x96E <= m <= 0x990})
+    if quest:                                        # IN10: after the names, before the farewell; an all-Yes path
+        C.say(f'{case}: the questionnaire ids seen: {[hex(m) for m in qs]}')
+        C.check(0x96E in qs and 0x96F in qs and 0x980 in qs, f'{case}: the prompt 0x96E, the first question 0x96F and the last S1 question 0x980 were asked')
+        if quest == 2: C.check(max(qs) == 0x980, f'{case}: S2 asks S1\'s questions only (the last id {max(qs):#x}, want 0x980)')
+        else: C.check(0x981 in qs and max(qs) > 0x980, f'{case}: S3 asks S2\'s questions too (ids on from 0x981: up to {max(qs):#x})')
+        first_q = next(f_ for f_, m_ in p.seq if m_ == 0x96E)
+        last_n = max(f_ for f_, m_ in p.seq if m_ in want[7:13])
+        far = next(f_ for f_, m_ in p.seq if m_ == want[13])
+        C.check(last_n < first_q < far, f'{case}: order: the third name line at frame {last_n}, the prompt {first_q}, the farewell {far}')
+        if quest == 3: C.check(0x99E in got, f'{case}: S3\'s naming prompt 0x99E shown (answered No)')
+        else: C.check(0x99E not in got, f'{case}: S2 has no naming prompt')
+        flags = p.h.read(0x06030FA0, 0x200)
+        C.say(f'{case}: flag bytes after the questions (0x06030FA0): {flags[:0x120].hex()}')
+    else:
+        C.check(not qs, f'{case}: no questionnaire line is shown: {[hex(m) for m in qs]}')
+    if case == 'sync':                               # IN9: Medion's name
+        un, lead = line_units(a.cue, want[13])
+        C.check(un == [0x14] and not lead, f'{case}: the farewell 0x{want[13]:X} names unit {un} by {{0011}} (want [0x14] Medion), leader code {lead}')
     ws = p.scenes
     C.say(f'{case}: scenes: ' + '; '.join(f'frame {f}: {w[1]:#x}.{w[2]} table {w[0]:08X}' for f, w in ws))
     w = p.where()
@@ -309,13 +348,13 @@ def run_lock(a):
     chosen = None
     for t in range(400):
         p.step(('B',))                              # held from the moment the list is seen
-        if t == 100:
+        if t == 60:
             C.check(list_open(p.h) and p.h.read(CHOICE, 1)[0] == 0, f'lock: held A at +{t} frames: the list still up, no choice (choice {p.h.read(CHOICE, 1)[0]:#x})')
             p.r.shot('held')
         if chosen is None and p.h.read(CHOICE, 1)[0]:
             chosen = t
-    C.say(f'lock: with the button held on, the first choice came at +{chosen} frames after the list was seen (the lock is 60 frame waits of the loop of the list; the pad word repeats a held button after it)')
-    C.check(chosen is not None and chosen > 100, f'lock: the held button chose only after the lock ran out (+{chosen})')
+    C.say(f'lock: with the button held on, the first choice came at +{chosen} frames after the list was seen (the lock is 40 waits of the loop of the list, each two vsyncs; the pad word repeats a held button after it)')
+    C.check(chosen is not None and 60 < chosen < 160, f'lock: the held button chose only after the lock ran out, and then did (+{chosen}; 129 with 60 waits)')
     # released inside a fresh list: a press after the lock chooses at once (cancel then reopen)
     return all(c for c in C.checks)
 
@@ -332,15 +371,26 @@ def run_load(a, case):
     p.r.shot('menu_load')
     p.tap('B', 60)                                  # confirm
     p.r.shot('files')
+    lead = None
     # the file list: the first save, confirm until the closing lines show
     for t in range(a.frames):
         p.step(('B',) if t % 40 in range(20, 24) else ())
         ids = p.ids_seen()
+        if 0x9E2 in ids and lead is None:
+            lead = p.h.read(p.r.gsb() + 0x100, 1)[0]
+            p.run(200); p.r.shot('closing')
         if 0x9E3 in ids or 0x9B4 in ids: break
     p.run(1500); p.r.shot('after')
     ids = [m for m in p.ids_seen() if m not in WAKE]
     C.check(0x9E2 in ids and 0x9E3 in ids and 0x9B3 not in ids and 0x9B4 not in ids,
             f'{case}: Load closes with S1\'s pair {[hex(m) for m in ids]} (S3\'s 0x9B3 / 0x9B4 not shown)')
+    want_lead = {'load2': 0x14, 'load3': 7}[case]
+    for i in (0x9E2, 0x9E3):
+        un, ld = line_units(a.cue, i)
+        C.check(ld and not un, f'{case}: line {i:#x} names the leader by {{0010}} (units by {{0011}}: {un}, leader code {ld})')
+    C.check(lead == want_lead, f'{case}: the leader GS+0x100 when the closing line is up: {lead if lead is None else hex(lead)} (want {want_lead:#x}: {"Medion" if want_lead == 0x14 else "Julian"})')
+    nm = p.h.read(0x06033BE0 + 0xB0 * (lead or 0), 15)
+    C.say(f'{case}: that record\'s name: {nm.split(bytes(1))[0]!r}')
     w = p.where()
     C.say(f'{case}: scenes: ' + '; '.join(f'frame {f}: {w_[1]:#x}.{w_[2]} table {w_[0]:08X}' for f, w_ in p.scenes))
     C.check(w[1:3] != (1, 1) or w[0] != S3_TABLE, f'{case}: the room left for the save\'s own scene: {w[1]:#x}.{w[2]} table {w[0]:08X}')
@@ -374,6 +424,34 @@ def run_s2imp(a):
     C.check(w[1] == 46 and w[0] != S3_TABLE, f's2imp: the fade into S2: scene {w[1]}.{w[2]} on table {w[0]:08X}')
     hp = [p.h.r16(0x06033BE0 + 0xB0 * k + 0x82) for k in range(0, 20)]
     C.check(any(hp), f's2imp: the records of the carried heroes, 0-19 kept through the portal (HP words {hp})')
+    return all(c for c in C.checks)
+
+
+def run_q3imp(a):
+    """Scenario 3 chosen with the user's complete Scenario 1 record in the memory: the earlier-game prompt 0x96D, Yes, the record
+    picked: an imported game is the answer, so no question (0x96E-0x990, S3's naming prompt 0x99E) is asked and the lines
+    of the import (0x9AA-0x9B2) follow"""
+    raw = open(os.path.join(C.WORK, 'saves', 'mednafen_InternalBackupRAM - Sc1 COMPLETE.bkr'), 'rb').read()
+    p = Play(a, 'q3imp', raw=raw)
+    if p.boot_to_room() is None: return C.check(False, 'q3imp: the room')
+    to_menu(p)
+    f = begin_to_list(p)
+    C.check(f is not None, 'q3imp: Begin opens the list')
+    if f is None: return False
+    p.run(170)
+    p.tap('DOWN', 12); p.tap('DOWN', 12); p.run(10); p.r.shot('list_s3'); p.tap('B', 4)
+    for t in range(a.frames):
+        p.step(('B',) if t % 40 in range(20, 24) else ())
+        if 0x9B2 in p.ids_seen() and t > 100 and not p.in_room(): break
+    p.run(120); p.r.shot('after')
+    ids = sorted({m for m in p.ids_seen() if m not in WAKE})
+    C.say(f'q3imp: ids seen: {[hex(m) for m in ids]}')
+    C.check(0x96D in ids, 'q3imp: the earlier-game prompt 0x96D shown')
+    C.check(not [m for m in ids if 0x96E <= m <= 0x990 or m == 0x99E], 'q3imp: no questionnaire line (0x96E-0x990, 0x99E) shown')
+    C.check(all(m in ids for m in range(0x9AA, 0x9B3)), 'q3imp: the import\'s lines 0x9AA-0x9B2 shown')
+    w = p.where()
+    C.say('q3imp: scenes: ' + '; '.join(f'frame {f}: {w_[1]:#x}.{w_[2]} table {w_[0]:08X}' for f, w_ in p.scenes))
+    C.check(not p.in_room(), f'q3imp: the room left for scene {w[1]:#x}.{w[2]} table {w[0]:08X}')
     return all(c for c in C.checks)
 
 
@@ -482,7 +560,7 @@ def compare(a):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('out')
-    ap.add_argument('--case', required=True, choices=('s1open', 'compare', 's1', 's2', 's3', 'sync', 'cancel', 'lock', 'load2', 'load3', 'instant', 's2imp'))
+    ap.add_argument('--case', required=True, choices=('s1open', 'compare', 's1', 's2', 's3', 'sync', 'cancel', 'lock', 'load2', 'load3', 'instant', 's2imp', 'q2', 'q3', 'q3imp'))
     ap.add_argument('--frames', type=int, default=14000)
     ap.add_argument('--snaps', nargs=2, help='compare: the two snapshot files (OUT/snap_s1open.json of two s1open runs): original flow, new flow')
     a = ap.parse_args()
@@ -495,6 +573,8 @@ def main():
     if a.case in ('s1', 's2', 's3', 'sync', 's1open'): ok = run_campaign(a, a.case)
     elif a.case == 'compare': ok = compare(a)
     elif a.case == 'instant': ok = run_campaign(a, 's3')
+    elif a.case in ('q2', 'q3'): ok = run_campaign(a, 's' + a.case[1], quest=int(a.case[1]))
+    elif a.case == 'q3imp': ok = run_q3imp(a)
     elif a.case == 'cancel': ok = run_cancel(a)
     elif a.case == 's2imp': ok = run_s2imp(a)
     elif a.case == 'lock': ok = run_lock(a)

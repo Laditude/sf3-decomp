@@ -36,8 +36,9 @@
 #define CAMPSEL_STAY        0
 #define CAMPSEL_LEAVE       1           /* (before round 52: the list wrote the next scene; no route does now) */
 #define CAMPSEL_BACK        2
-#define CAMPSEL_LOCK        60          /* frames: the pause code 4 of X003's messages is 60 frames (x003_expand), the "text skip
-                                         * pause"; fixed, not the Text Pause option's setting (round 52 IN1) */
+#define CAMPSEL_LOCK        40          /* loop waits: 40 (round 57 IN12; round 52 IN1 asked for the length of X003's pause code 4, 60
+                                         * frames, the "text skip pause"); fixed, not the Text Pause option's setting; a button still
+                                         * held after it chooses (the pad word repeats) */
 #define CAMPSEL_ROOM_SCENE  0x1E0
 
 /* the choice made, handed on to the new game: one byte in the free run of work RAM-H at 0x060FC440 (docs/RAM_SLACK.md):

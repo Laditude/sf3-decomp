@@ -237,7 +237,6 @@ s32 f_0605E714(void);
 #define RL_S1_SAME       0x9E4          /* S1's "same name as hero n" (disc 0x858) */
 #define RL_S2            0x9E5
 #define RL_S2_SAME       0x9FE          /* S2's (disc 0x47B) */
-#define RL_SYNC_FAREWELL 0x9FF          /* S2's farewell with the leader's name code (the Synchronology, round 52 IN3) */
 #define CAMP_S3          (CAMPSEL_ACT_BANK + 0)
 #define CAMP_S1          (CAMPSEL_ACT_BANK + 1)
 #define CAMP_S2          (CAMPSEL_ACT_BANK + 2)
@@ -359,7 +358,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   s32 (*fn)();
   s32 m;
 #if OPT_CAMPAIGN_SELECT
-  s32 camp = 0, told_for = 0, told_id = 0x991, nm_id = 0x998, same_id = 0x9cb;
+  s32 camp = 0, told_for = 0, told_id = 0x991, nm_id = 0x998, same_id = 0x9cb, gs102 = 0;
 #endif
 
   (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
@@ -983,11 +982,15 @@ named:                                          /* 0x0605F37C */
   if (camp != CAMP_S1)                          /* S1's own room has none (S2's calls it here, as this does) */
 #endif
   x033_earlier_force();
-  if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != 0
 #if OPT_CAMPAIGN_SELECT
-      && (camp == CAMP_S3 || camp == CAMP_SYNC)  /* the questions are S3's (S2's room has none) */
+  /* (30 Nov 2026, round 57 IN10) the questionnaire is asked here for S2 and S3 whatever the retail debug byte is (an imported
+   * complete earlier game left this room above): the yes / no first (S3's 0x96E), then S3's own questions, S2 the S1 part
+   * only; the Synchronology and S1 ask nothing */
+  gs102 = DM_GS[0x102];
+  if (camp != CAMP_S1 && camp != CAMP_SYNC) {
+#else
+  if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != 0) {
 #endif
-      ) {
     DM_TALK = 0;
     DM_WIN(0x96e);
     r = DM_YESNO();
@@ -1077,6 +1080,12 @@ named:                                          /* 0x0605F37C */
     DM_SAY();
     if (DM_YESNO() == 0) x002_flag_set(0x52d);
     else x002_flag_clear(0x52d);
+#if OPT_CAMPAIGN_SELECT
+    if (camp == CAMP_S2) {                      /* S2 asks S1's questions only: the force state as it was */
+      DM_GS[0x102] = gs102;
+      goto farewell;
+    }
+#endif
     DM_GS[0x102] = 2;
     DM_SAY();
     if (DM_YESNO() == 0) {
@@ -1142,11 +1151,12 @@ named:                                          /* 0x0605F37C */
     DM_E5D0();
   }
 #if OPT_CAMPAIGN_SELECT
-  m = camp == CAMP_S1 ? RL_S1 + 18 : camp == CAMP_S2 ? RL_S2 + 14 : camp == CAMP_SYNC ? RL_SYNC_FAREWELL : 0x9a8;
+farewell:
+  m = camp == CAMP_S1 ? RL_S1 + 18 : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2 + 14 : 0x9a8;   /* the Synchronology's: S2's, naming Medion (round 58 IN9) */
   DM_MSG = m;
   DM_SAY();
   DM_TALK = 0;
-  DM_WIN(camp == CAMP_SYNC ? RL_S2 + 15 : m + 1);
+  DM_WIN(m + 1);
 #else
   m = 0x9a8;                                    /* 0x0605F9CA */
   DM_MSG = m;

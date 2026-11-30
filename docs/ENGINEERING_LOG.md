@@ -2054,3 +2054,13 @@ decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRI
   (the 228 bytes at the switch's top value, more with CONFIG_PAGE where the code for every speed is built), the options page's row (x018.c, config_page_text.h), the catalog item
   and its wording are gone. The game-state byte 0x113's low nibble (CFG_B_B) stays reserved (0), so saves and SF3GLOBAL keep their layout. Not needed, so not done: x007_cb_make to X039
   (tried and reverted: pin 0x060C6B60, 248 bytes; the next candidate if X007 needs room again, with emu/colour_blind_scope_test.py and emu/config_page_play.py).
+
+## 30 Nov 2026: the one Gabriel's room, round 2 (branch room-2; DECISIONS rounds 57 IN9, IN10, IN12 and 58 IN9)
+- IN12: `CAMPSEL_LOCK` 60 -> 40 loop waits; a button still held after the lock chooses (as built).
+- IN10: `x1dream.c` `named:`: the questionnaire (S3's prompt 0x96E, then 0x96F-0x990) asked for S2 (S1's part, up to the 0x52D question) and
+  S3 (both parts) when no complete earlier save was imported, the retail debug gate gone under `OPT_CAMPAIGN_SELECT`; the Synchronology
+  and S1 ask nothing. `GS[0x102]` kept for S2; no flag 0x16F / naming prompt for S2 (ENGINE_NOTES "The one Gabriel's room").
+- IN9: the Synchronology's farewell is S2's own line (Medion, `{0011}{0015}`; the `{0010}` copy 0x9FF is gone, 49 room lines); Load's
+  closing pair (0x9E2 / 0x9E3) takes `{0010}` (the save's leader, `GS[0x100]`) in place of Synbios's `{0011}{0001}` (csv edits).
+- Size: main 0x0605E714 7,272 of 7,360 bytes (debug kept), 7,148 stripped. `emu/one_room_play.py`: cases q2, q3, q3imp, the lock and
+  Load cases changed (the leader read at the closing line), the Synchronology's farewell names unit 0x14.

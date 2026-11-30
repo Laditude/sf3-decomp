@@ -7099,38 +7099,53 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
 0, 0x14, 7 for every campaign), the farewell -> `leave:` (fade to black) -> S3's bank file portal -> the campaign's first scene.
 - **The list** (`decomp/s3/campsel.c` `cs_main`): returns `CAMPSEL_STAY` with the choice set, or `CAMPSEL_BACK` (cancel: the room goes
   `goto menu`, IN7). It writes no scene any more (`leave()` and the S1 / S2 room portals 0x1E1 / 0x1E2 are unused). The confirm
-  buttons (the game state's +0x104 button and Start) are ignored for `CAMPSEL_LOCK` = 60 frames after the list opens (IN1: the pause
-  code 4 of X003's messages is sixty frames, `x003_expand`; a fixed lock, not the Text Pause option's setting), the cursor moves
-  meanwhile; a button held from the menu's Begin is not a new press, so it never chooses.
+  buttons (the game state's +0x104 button and Start) are ignored for `CAMPSEL_LOCK` = 40 loop waits after the list opens (IN1; 30 Nov,
+  round 57 IN12: 40, was 60 = the pause code 4 of X003's messages, `x003_expand`; a fixed lock, not the Text Pause option's setting;
+  each wait is two vsyncs), the cursor moves meanwhile; a button held from the menu's Begin is not a new press, so it never chooses
+  during the lock, but one still held after it does (`PAD_PRESSED` repeats a held button).
 - **Lines per campaign** (`told_id`, `nm_id`, `same_id`, the farewell in x1dream.c; one told block and one name sequence driven by
   ids): the told block is seven lines in the same say / window pattern in S1 (disc 0x838-0x83E), S2 (0x450-0x456, also the
   Synchronology's) and S3 (0x991-0x997); the names are a description and a "named" prompt each (S1 0x83F-0x844, S2 0x458-0x45D,
-  S3 0x998-0x99D); the farewell S1 0x845 / 0x846, S2 0x45E / 0x45F, S3 0x9A8 / 0x9A9, the Synchronology S2's 0x45F after a copy of
-  0x45E with the leader's name code (`{0010}`, x003_expand code 16 = the name of unit `GS[0x100]`) in place of Medion's
-  `{0011}{0015}` (IN3). Load closes with S1's pair (0x847 / 0x848, ids 0x9E2 / 0x9E3) for every save (IN4).
+  S3 0x998-0x99D); the farewell S1 0x845 / 0x846, S2 0x45E / 0x45F (the Synchronology's too: since 30 Nov, round 58 IN9, S2's own line,
+  `{0011}{0015}` = Medion, the first leader the player plays; before, a copy with `{0010}` showed S3's leader, Julian), S3 0x9A8 / 0x9A9.
+  Load closes with S1's pair (0x847 / 0x848, ids 0x9E2 / 0x9E3) for every save (IN4), the name edited to `{0010}` (x003_expand code
+  16 = the name of the unit `GS[0x100]`, the game state's leader byte, which the save's load has written by then): S1's own lines say
+  `{0011}{0001}` = Synbios (code 0x11 takes a unit + 1, `x003_code() - 1`), so each save names its own leader: Synbios, Medion or Julian.
+  `GS[0x100]` is the leader the part's new game (X033 / the part's scenes) set; the proof run reads it at the closing line.
 - **Code layout** (O176, 28 Nov): S2's earlier-game prompt, its carry walk and its nine welcome-back lines are one helper `dream_s2_import(lines)` at
   0x06060FA4 (HELPER, in the dead tail of 0x06060C28's slot, 532 of 532 bytes), so the room's main function 0x0605E714 is 7,296-7,316 bytes in its
   7,360-byte slot with the debug code kept (the codespace measure sets -DCAMPSEL_FILE: with it 0 the list's code is left out and the size is short).
+- **The questionnaire (30 Nov, round 57 IN10)**, after the three names, before the farewell (`named:` in `f_0605E714`; S3's own questions,
+  prompt 0x96E, questions 0x96F-0x990 on S3's bank): asked for S2 and S3 only, the retail debug gate (`DEBUG_ONLY(MEM8(0x06023A1E))`) gone
+  under `OPT_CAMPAIGN_SELECT`. A complete earlier save imported leaves the room before `named:` (`started`), so the questions come
+  only when none was: S3's earlier-game prompt answered No or no complete save in the memory. First the yes / no prompt (0x96E, "remind
+  me": Yes = ask), `x033_earlier_force` having set the defaults before it (a No keeps them). S3 asks the whole list (S1's part under
+  `GS[0x102] = 1` and 2 for its two S2-hero lines, S2's part under 2, then flag 0x16F, `GS[0x102] = 3`, `f_0605E5D0`: the "name everyone?"
+  prompt 0x99E); S2 asks the S1 part only (ends after the 0x52D question; `GS[0x102]` put back as it was; no flag 0x16F, which
+  `sc_dream_06060828` pays 200,000 gold for as both scenarios' marker, and no naming prompt). The Synchronology and S1 ask nothing
+  (the cut starts from nothing; the PD has no such room). `DM_E5D0` stays S3's. Measured (codespace's scene build, `-DOPT_CAMPAIGN_SELECT`
+  `-DCAMPSEL_FILE=1190`): main 0x0605E714 7,272 bytes with the debug code kept, 7,252 with DEBUG_PAD1, 7,148 stripped, in its 7,360-byte slot
+  (the questions are now in every build, so STRIP_DEBUG no longer drops their ~1,700 bytes).
 - **Differences from each own room, kept on purpose**: S1 and the Synchronology offer no earlier game; S2 offers the S1 import as
   its own room does (`DM_FILES_COUNT(2, 0)`: X032 counts by the scenario digit, so the room writes the S2 version word 0xF321 right
   after `x002_new_game`, whose X033 wrote S3's, and calls `DM_SCENARIO`), then `dream_carry_s2` (S2's `f_0605F84C`: the same walk as
   S3's kind 1 carry, S3's table 0x06061D94 + 0x26, whose 60 rows equal S2's at 0x06060F34 on both discs, without S3's extra clears
   of flag bytes 0x180-0x1B8) and S2's nine welcome-back lines; S3 offers the S1 / S2 import as before (`DM_COMPLETE_ANY`).
-  `x033_earlier_force` runs for S2, S3 and the Synchronology (S2's own room calls it at the same place), not for S1; the retail
-  debug questionnaire only for S3 and the Synchronology (S2's room has none).
+  `x033_earlier_force` runs for S2, S3 and the Synchronology (S2's own room calls it at the same place), not for S1; the
+  questionnaire (above) for S2 and S3 only.
 - **Carry-over through the portal** (`banks.c` `bank_new_game`, `CAMPSEL_IMPORT` 0x060FC441): the portal's new game for another
   bank clears the 60 records and runs the bank's X033 (`other`). With the S1 record carried in by X002's carry over (records 0-19,
   force nibbles 0-9, flags), the room sets the byte and `bank_new_game` keeps records 0-19 and nibbles 0-9 through the clear and
   X033 (S2's own room has X033 first, the carry after, so the carried heroes are what is left). Cleared at each Begin.
 - **Text** (`tools/text/room_lines.py`, `data/text/room_lines.csv`, `banks_build.py room_lines_root`, after the art pass in
-  `image_all`): S3's X5DREAM gets 50 lines of S1's X5DREAM and S2's X5JINMEI, read from the player's discs at build time (the csv
-  names ids, sources and the one code edit; no disc text is in the repository), at the bank's next ids 0x9CE-0x9FF (S1 disc
-  0x833-0x848 = 0x9CE-0x9E3, 0x858 = 0x9E4; S2 0x450-0x468 = 0x9E5-0x9FD, 0x47B = 0x9FE; the edited 0x45E = 0x9FF). Every code is
+  `image_all`): S3's X5DREAM gets 49 lines of S1's X5DREAM and S2's X5JINMEI, read from the player's discs at build time (the csv
+  names ids, sources and the two code edits; no disc text is in the repository), at the bank's next ids 0x9CE-0x9FF (S1 disc
+  0x833-0x848 = 0x9CE-0x9E3, 0x858 = 0x9E4; S2 0x450-0x468 = 0x9E5-0x9FD, 0x47B = 0x9FE; the Load pair 0x9E2 / 0x9E3 with the one edit `{0011}{0001}` > `{0010}`). Every code is
   checked against S3's font (a drawn base glyph, a kanji the same bitmap; control codes' parameters skipped), the bank is encoded
   again (`x5lib.encode`) and laid out tight if the directory table's place asks (`x5lib.compact`): 39,320 -> 42,104 bytes on the
   translated discs (the table's place 0x0020B400 allows 46,080).
 - Not done: a complete S3 save taking the player back to S1 at endgame stats (IN5's new part) is deferred until after the weekly
-  reset (the user); the questionnaire for S2 / S3 (IN6) is in the report as findings and questions only.
+  reset (the user).
 
 ## S1's opening in the all-in-one Definitive starts in Saraband (28 Nov 2026, branch s1-opening-1; DECISIONS round 54)
 
