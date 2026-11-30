@@ -435,7 +435,7 @@ ORIG(0x06044040) void x006_map_init(void)
     x006_textures(1);
     x006_textures(2);
     if (HDR[0] & 2) {
-        MEM32(0x060489CC) = s1st_handle_layout(0x100, 32, 0x100, 2, 0x060B0000, 0);
+        MEM32(0x060489CC) = s1st_handle_layout(0x100, X006_ATLAS_W, X006_ATLAS_H, 2, 0x060B0000, 0);
         MEM32(0x060489F4) = s1st_handle_layout(0x101, 24, 64, 2, 0x060B0000, 0);
     }
     if ((s32)MAP_CHUNK(0xA4) > 0)
@@ -914,7 +914,7 @@ ORIG(0x06044E44) void x006_frame(void)
         x006_view_window((s16)(WHOLE(MEM32(CAMERA_POS)) + 64), (s16)(WHOLE(MEM32(CAMERA_POS + 8)) + 64));
         if ((MEMS16(VIEW_BX) != MEMS16(STREAM_BX) || MEMS16(VIEW_BZ) != MEMS16(STREAM_BZ) || (MEM8(REFRESH) & 0x80))
             && !MEM8(0x060489DC)) {
-            for (r = 0; r <= 63; r++)
+            for (r = 0; r <= X006_NLAST; r++)
                 MEM16(BLOCK_PLACES + r * 10) = 0xFFFF;
             r = MEM8(REFRESH);
             if (r == 0x80)
@@ -1355,12 +1355,12 @@ ORIG(0x06046090) s32 x006_stream_cell(s32 x, s32 z)
     z = (s16)z;
     bx = x / 4;
     bz = z / 4;
-    if (bx < x0 || bx >= x0 + 8)
+    if (bx < x0 || bx >= x0 + X006_W)
         return -1;
-    if (bz < z0 || bz >= z0 + 8)
+    if (bz < z0 || bz >= z0 + X006_W)
         return -1;
-    c = (s16)((bz - z0) * 8 + (bx - x0));
-    return (c / 8) * 128 + (s16)(c % 8) * 4 + (s16)(z % 4) * 32 + (s16)(x % 4);
+    c = (s16)((bz - z0) * X006_W + (bx - x0));
+    return (c / X006_W) * X006_CROW + (s16)(c % X006_W) * 4 + (s16)(z % 4) * X006_CCELLROW + (s16)(x % 4);
 }
 
 /* export 5: an object (X005 export 11) for map model id: kind 6, radius 48.0, scale 1.0, speeds 4.0 and 2.0, no
@@ -1417,7 +1417,7 @@ ORIG(0x06046370) void x006_map_models(void)
 {
     u8 *o = X005_POOL;
     s32 i;
-    for (i = 0; i <= 79; i++, o += 116)
+    for (i = 0; i <= X005_OBJ_LAST; i++, o += 116)
         if (o && o[92] == 6)
             x006_model_light(o);
 }
@@ -1457,12 +1457,12 @@ ORIG(0x060463B8) void x006_request_refresh(s32 mode)
 ORIG(0x06046418) u8 *x006_view_cell(s32 x, s32 z)
 {
     s32 bx = (s16)x / 4, bz = (s16)((s16)z / 4), x0 = MEMS16(VIEW_BX), z0;
-    if (bx < x0 || bx >= x0 + 8)
+    if (bx < x0 || bx >= x0 + X006_W)
         return 0;
     z0 = MEMS16(VIEW_BZ);
-    if (bz < z0 || bz >= z0 + 8)
+    if (bz < z0 || bz >= z0 + X006_W)
         return 0;
-    return BLOCK_MODELS + (s16)((bz - z0) * 8 + (bx - x0)) * 20;
+    return BLOCK_MODELS + (s16)((bz - z0) * X006_W + (bx - x0)) * 20;
 }
 
 /* export 12: cell (x, z)'s polygon attributes (12 bytes) in its block's model, or 0 outside the view window */
@@ -1620,15 +1620,15 @@ ORIG(0x06046920) void x006_map_colours(void)
             MEM8(0x060489DC) = 1;
             return;
         }
-        for (i = 0; i <= 63; i++) {
+        for (i = 0; i <= X006_NLAST; i++) {
             blk = MEMS16(BLOCK_PLACES + i * 10);
             if (blk < 0)
                 continue;
             q = s1st_div(blk, 16);
             src = q * 256 + (blk - q * 16) * 4;
-            dst = (s16)(i / 8) * 128 + (s16)(i % 8) * 4;
+            dst = (s16)(i / X006_W) * X006_CROW + (s16)(i % X006_W) * 4;
             for (k = 0; k <= 3; k++)
-                s1st_dma_copy(MEM32(CELL_COLOURS) + (dst + k * 32) * 8, (u32)(GOURAUD + (src + k * 64) * 8), 32);
+                s1st_dma_copy(MEM32(CELL_COLOURS) + (dst + k * X006_CCELLROW) * 8, (u32)(GOURAUD + (src + k * 64) * 8), 32);
         }
         MEM8(0x060489DC) = 0;
         MEM8(0x060489A9) = 0;
@@ -1739,13 +1739,13 @@ ORIG(0x06046920) void x006_map_colours(void)
             SHADE_RGB[k] = ((b & 31) << 10) | ((g & 31) << 5) | (r & 31);
         }
     }
-    for (i = 0; i <= 63; i++) {
+    for (i = 0; i <= X006_NLAST; i++) {
         blk = MEMS16(BLOCK_PLACES + i * 10);
         if (blk < 0)
             continue;
         q = s1st_div(blk, 16);
         sh = CORNER_SHADES + (q * 256 + (blk - q * 16) * 4) * 4;
-        d = (u16 *)(MEM32(CELL_COLOURS) + ((s16)(i / 8) * 128 + (s16)(i % 8) * 4) * 8);
+        d = (u16 *)(MEM32(CELL_COLOURS) + ((s16)(i / X006_W) * X006_CROW + (s16)(i % X006_W) * 4) * 8);
         for (k = 0; k <= 3; k++) {
             for (m = 0; m <= 3; m++) {
                 rot = (GRID[(s16)(blk * 16) + (s16)(k * 4) + m] >> 8) & 3;
@@ -1763,7 +1763,7 @@ ORIG(0x06046920) void x006_map_colours(void)
                 }
             }
             sh += 240;
-            d += 112;
+            d += X006_CROW - 16;
         }
     }
 }
@@ -1783,7 +1783,7 @@ ORIG(0x06046E14) void x006_quad(s32 x, s32 z, s16 *q)
 ORIG(0x06046E40) void x006_46E40(void)
 {
     if (!MEM8(0x060FFC13) && (HDR[0] & 2))
-        s1st_dma_copy(MEM32(0x060489CC), MEM32(0x06048964), 0x2000);
+        s1st_dma_copy(MEM32(0x060489CC), MEM32(0x06048964), X006_COLOUR_BYTES);
 }
 
 /* the streaming set up: its status bytes cleared, the windows at 800 (none), 10 frames' count, its buffers
@@ -2045,6 +2045,26 @@ ORIG(0x0604716C) void x006_gouraud_build(void)
         }
 }
 
+/* the places of the block window's tables: the Saturn's bss (the six pointers below are set to them), the PC's PC_SZ_X006_* (sized for the
+ * whole 16 x 16 map; the window is pc_view_blocks blocks across, 8 = the Saturn's look; docs/PC_SIZES.md P3) */
+#ifdef PLATFORM_PC
+#define X006_T_COLOURS      PC_SZ_X006_COLOURS
+#define X006_T_PLACES       PC_SZ_X006_PLACES
+#define X006_T_MODELS       PC_SZ_X006_MODELS
+#define X006_T_POINTS       PC_SZ_X006_POINTS
+#define X006_T_POLYS        PC_SZ_X006_POLYS
+#define X006_T_POLYS_SHARED PC_SZ_X006_POLYS        /* the one shared set of 16: the head of the same table */
+#define X006_T_ATTRS        PC_SZ_X006_ATTRS
+#else
+#define X006_T_COLOURS      0x06048D00
+#define X006_T_PLACES       0x0604AD00
+#define X006_T_MODELS       0x0604AF80
+#define X006_T_POINTS       0x0604B480
+#define X006_T_POLYS        0x060AB000
+#define X006_T_POLYS_SHARED 0x0604FF80
+#define X006_T_ATTRS        0x060500C0
+#endif
+
 /* the polygon map's tables placed (cell colours 0x06048D00, block places, models, points; the polygons at 0x060AB000,
  * a set a block, with header byte 1's bit 1, else one set at 0x0604FF80; attributes, the wave table, 0x06048974) and
  * the blocks' models laid out: block 0's 5 x 5 points (32 units apart from -64; the loop runs 6 x 6, the extra ones
@@ -2055,15 +2075,15 @@ ORIG(0x06047448) void x006_blocks_init(void)
 {
     s32 a, b, i, k;
     u8 *p, *e;
-    MEM32(CELL_COLOURS) = 0x06048D00;
-    MEM32(0x06048960) = 0x0604AD00;
-    MEM32(0x060489B8) = 0x0604AF80;
-    MEM32(0x060489A4) = 0x0604B480;
+    MEM32(CELL_COLOURS) = X006_T_COLOURS;
+    MEM32(0x06048960) = X006_T_PLACES;
+    MEM32(0x060489B8) = X006_T_MODELS;
+    MEM32(0x060489A4) = X006_T_POINTS;
     if (HDR[1] & 2)
-        MEM32(0x060489E0) = 0x060AB000;
+        MEM32(0x060489E0) = X006_T_POLYS;
     else
-        MEM32(0x060489E0) = 0x0604FF80;
-    MEM32(0x060489B4) = 0x060500C0;
+        MEM32(0x060489E0) = X006_T_POLYS_SHARED;
+    MEM32(0x060489B4) = X006_T_ATTRS;
     MEM32(0x060489D0) = 0x060530C0;
     MEM32(0x06048974) = 0x06053120;
     for (a = 0; a <= 5; a++)
@@ -2073,7 +2093,7 @@ ORIG(0x06047448) void x006_blocks_init(void)
             MEM32(p + 4) = 0;
             MEM32(p + 8) = 0xFFC00000 + a * 0x200000;
         }
-    for (i = 1; i <= 63; i++)
+    for (i = 1; i <= X006_NLAST; i++)
         s1st_16ED4(BLOCK_POINTS, (u32)(BLOCK_POINTS + i * 300), 300);
     if (HDR[1] & 2)
         x006_block_polys(0);
@@ -2098,9 +2118,9 @@ ORIG(0x06047448) void x006_blocks_init(void)
         MEM16(e + 6) = MEM16(0x060486A2);
         MEM16(e + 10) = MEM16(0x060486A6);
     }
-    for (i = 1; i <= 63; i++)
+    for (i = 1; i <= X006_NLAST; i++)
         s1st_16ED4(CELL_ATTRS, (u32)(CELL_ATTRS + i * 192), 192);
-    for (i = 0; i <= 63; i++) {
+    for (i = 0; i <= X006_NLAST; i++) {
         p = BLOCK_MODELS + i * 20;
         MEM32(p) = (u32)(BLOCK_POINTS + i * 300);
         MEM32(p + 4) = 25;
@@ -2118,8 +2138,8 @@ ORIG(0x060476DC) void x006_cell_textures(u32 a)
     u8 *e = (u8 *)MEM32(0x060489B4);
     u16 base = (s32)(a + 0xDA400000) / 8, t;
     s32 i, j, r, c;
-    for (i = 0; i <= 7; i++) {
-        for (j = 0; j <= 7; j++) {
+    for (i = 0; i <= X006_W - 1; i++) {
+        for (j = 0; j <= X006_W - 1; j++) {
             t = 0;
             for (r = 0; r <= 3; r++) {
                 for (c = 0; c <= 3; c++) {
@@ -2127,11 +2147,11 @@ ORIG(0x060476DC) void x006_cell_textures(u32 a)
                     e += 12;
                     t++;
                 }
-                t += 28;
+                t += X006_ATLAS_PAD;
             }
             base += 4;
         }
-        base += 96;
+        base += X006_ATLAS_BLOCKROW;
     }
 }
 
@@ -2145,11 +2165,11 @@ ORIG(0x0604775C) void x006_view_window(s32 x, s32 z)
 #if OPT_FIRST_PERSON
     /* OPT_FIRST_PERSON: in first person (camera mode 3) the window 448 units ahead, so the ground at the eye's feet is in it */
     s32 k = ((u8 *)MEM32(0x0602A054))[0x11E] == 3 ? 0x1C0 : VIEW_AHEAD;
-    MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * k)) / 128 - 4;
-    MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * k)) / 128 - 4;
+    MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * k)) / 128 - X006_HALF;
+    MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * k)) / 128 - X006_HALF;
 #else
-    MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * VIEW_AHEAD)) / 128 - 4;
-    MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * VIEW_AHEAD)) / 128 - 4;
+    MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * VIEW_AHEAD)) / 128 - X006_HALF;
+    MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * VIEW_AHEAD)) / 128 - X006_HALF;
 #endif
 }
 
@@ -2161,12 +2181,12 @@ ORIG(0x060477D0) void x006_block_places(void)
 {
     s32 x0 = MEMS16(VIEW_BX), z0 = MEMS16(VIEW_BZ), i, r, c, j, k, bx, bz, blk, lo, hi, y, sum;
     u8 *h, *pl;
-    for (i = 0; i <= 63; i++)
+    for (i = 0; i <= X006_NLAST; i++)
         MEM16(BLOCK_PLACES + i * 10) = 0xFFFF;
-    for (r = 0; r <= 7; r++) {
+    for (r = 0; r <= X006_W - 1; r++) {
         bz = z0 + r;
-        for (c = 0; c <= 7; c++) {
-            k = (s16)(r * 8 + c);
+        for (c = 0; c <= X006_W - 1; c++) {
+            k = (s16)(r * X006_W + c);
             bx = x0 + c;
             if (bx < 0 || bz < 0 || bx >= 16 || bz >= 16)
                 continue;
@@ -2230,7 +2250,7 @@ ORIG(0x0604796C) void x006_view_attrs(void)
     u8 *a;
     x006_block_places();
     mode = (s8)MEM8(REFRESH);
-    for (i = 0, off = 0; i <= 63; i++, off += 10) {
+    for (i = 0, off = 0; i <= X006_NLAST; i++, off += 10) {
         blk = MEMS16(BLOCK_PLACES + off);
         if (blk < 0)
             continue;
@@ -2310,7 +2330,7 @@ ORIG(0x06047C5C) void x006_blocks_draw(void)
     rot[0] = 0;
     rot[1] = 0;
     rot[2] = 0;
-    for (i = 0; i <= 63; i++) {
+    for (i = 0; i <= X006_NLAST; i++) {
         b = BLOCK_PLACES + i * 10;
         if (MEMS16(b) < 0)
             continue;
@@ -2351,7 +2371,7 @@ ORIG(0x06047330) s32 x006_fp_ceiling(u8 *gs)
     rot[1] = 0;
     rot[2] = 0;
     pos[1] = MEMS32(CAMERA_POS + 4) - 0x500000;
-    for (i = 0; i <= 63; i++) {
+    for (i = 0; i <= X006_NLAST; i++) {
         b = BLOCK_PLACES + i * 10;
         dx = MEMS16(b + 2) - (MEMS32(CAMERA_POS) >> 16);
         dz = MEMS16(b + 6) - (MEMS32(CAMERA_POS + 8) >> 16);
@@ -2617,7 +2637,7 @@ ORIG(0x06048528) void x006_block_polys(s32 placed)
     s16 blk, p, *t;
     u8 *e;
     u16 *v;
-    for (i = 0; i <= 63; i++) {
+    for (i = 0; i <= X006_NLAST; i++) {
         if (placed) {
             blk = MEMS16(BLOCK_PLACES + i * 10);
             if (blk < 0)
