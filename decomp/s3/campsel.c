@@ -309,8 +309,8 @@ again:                                              /* (after the options menu: 
         pad = PAD_PRESSED;
         if (lock) {
             /* (28 Nov 2026, round 52 IN1) the confirm buttons are ignored while the list has just opened: a player holding
-             * A or C from the menu's Begin did not get the first entry. CAMPSEL_LOCK frames (the length of X003's pause code
-             * 4, the text skip pause), not the Text Pause option's setting; the cursor moves meanwhile */
+             * A or C from the menu's Begin did not get the first entry. CAMPSEL_LOCK loop waits (40, round 57 IN12: shorter
+             * than X003's pause code 4, the text skip pause), not the Text Pause option's setting; the cursor moves meanwhile */
             lock--;
             pad &= ~(MEM16(GS + 0x104) | 0x800);
         }

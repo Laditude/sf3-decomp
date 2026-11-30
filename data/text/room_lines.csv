@@ -19,8 +19,8 @@ id,source,disc_id,edit,note
 0x9DF,S1,0x844,,S1 third name: asked
 0x9E0,S1,0x845,,S1 farewell
 0x9E1,S1,0x846,,S1 farewell: preparations
-0x9E2,S1,0x847,,S1 Load closing 1 (IN4)
-0x9E3,S1,0x848,,S1 Load closing 2 (IN4)
+0x9E2,S1,0x847,0011 0001>0010,S1 Load closing 1 (IN4); the leader name code in place of Synbios (round 58 IN9)
+0x9E3,S1,0x848,0011 0001>0010,S1 Load closing 2 (IN4); the leader name code in place of Synbios (round 58 IN9)
 0x9E4,S1,0x858,,S1 same name as hero n
 0x9E5,S2,0x450,,S2 told 1
 0x9E6,S2,0x451,,S2 told 2
@@ -48,4 +48,3 @@ id,source,disc_id,edit,note
 0x9FC,S2,0x467,,S2 8
 0x9FD,S2,0x468,,S2 9
 0x9FE,S2,0x47B,,S2 same name as hero n
-0x9FF,S2,0x45E,0011 0015>0010,S2 farewell with the leader name code in place of Medion (IN3)
