@@ -68,12 +68,17 @@ class AVInfo(C.Structure):
 
 
 STALL_SECONDS = 300
+STALL_EXIT = 75                 # the process code of a core freeze (jobq retries the job once)
 
 
 def _stall_watch(host):
     """(30 Nov 2026) emulator runs froze at times beside image builds (alive, no CPU, every thread waiting): once per
     host, a daemon thread prints every thread's Python stack to stderr (the job log) when no frame ran for STALL_SECONDS,
-    so the next freeze shows whether the wait is in the core's retro_run or in the harness"""
+    so the next freeze shows whether the wait is in the core's retro_run or in the harness.
+    (30 Nov evening) b3e_proofA's dump: the main thread waits inside retro_run (frame 1108, boot), no CPU, no I/O, while the
+    game reads the CD; every freeze so far came during CD loading (cdimagecache disabled: the core reads through its own
+    thread). When the main thread is inside retro_run at that point, the process exits STALL_EXIT (75): jobq requeues such
+    a job once, so a core freeze costs 5 minutes, not 20 and a manual rerun. Outside retro_run (harness work) it only dumps"""
     if getattr(host, '_stall_thread', None): return
     import threading, time, faulthandler
 
@@ -94,6 +99,9 @@ def _stall_watch(host):
                         faulthandler.dump_traceback(file=f, all_threads=True)
                 except Exception:
                     pass
+                if getattr(host, '_in_run', False) and getattr(host, '_ran', 0) == n:
+                    print(f'# libretro_host: STALL inside retro_run (the core): exit {STALL_EXIT}', file=sys.stderr, flush=True)
+                    os._exit(STALL_EXIT)
     host._stall_thread = threading.Thread(target=watch, daemon=True, name='stall-watch'); host._stall_thread.start()
 
 
@@ -217,8 +225,12 @@ class Host:
     def run(self, frames=1):
         run = self.lib.retro_run
         _stall_watch(self)
-        for _ in range(frames):
-            run(); self._ran = getattr(self, '_ran', 0) + 1
+        self._in_run = True
+        try:
+            for _ in range(frames):
+                run(); self._ran = getattr(self, '_ran', 0) + 1
+        finally:
+            self._in_run = False
 
     def hold(self, button, frames=4, release=4):
         self.buttons = {PAD[b] for b in button.split('+')}
