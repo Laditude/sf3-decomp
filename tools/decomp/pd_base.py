@@ -289,7 +289,7 @@ def derive(names):
 
 
 # ---- make ------------------------------------------------------------------------------------------------------------
-def make_one(name, r, pd, s3id_of_name, pdname):
+def make_one(name, r, pd, s3id_of_name, pdname, other=None):
     if hashlib.sha1(pd).hexdigest() != r['pd_sha1']:
         sys.exit(f'{name}: the PD file is not the one the recipe was made for (PDJP 6106979 V1.000)')
     out = bytearray(r['size'])
@@ -308,7 +308,9 @@ def make_one(name, r, pd, s3id_of_name, pdname):
         out[a:a + n] = (b'\x00\x0b\x00\x09' * (n // 4 + 1))[:n]
     base, pd_base = bases_of().get(name, 0x06004000), r.get('base', 0x06004000)
     if name == 'X014.BIN': pd_stage_table(out, pd, base, pd_base, pdname, s3id_of_name)
-    if name == 'X022.BIN': pd_face_table(out, pd, base, pd_base, pdname, s3id_of_name)
+    pd_id_tables(name, out, pd, pdname, s3id_of_name)
+    if name == 'X014.BIN': pd_pack_row59(out, pd, base, pd_base, pdname, s3id_of_name)
+    if name == 'X002.BIN' and other: pd_element_row(out, other('X013.BIN'), base)
     for op in CHOICES.get(name, ()):
         a = op[1] - base
         if op[0] == 'move': out[a:a + op[3]] = pd[op[2] - pd_base:op[2] - pd_base + op[3]]
@@ -327,13 +329,88 @@ def make_one(name, r, pd, s3id_of_name, pdname):
 FACE_TABLE = 0x060765B0
 
 
-def pd_face_table(out, pd, base, pd_base, pdname, s3id_of_name):
-    for k in range(300):
-        f, o, z = struct.unpack_from('>III', pd, FACE_TABLE - pd_base + 12 * k)
-        if f not in (0, 0xFFFFFFFF):
-            if pdname.get(f) not in s3id_of_name: sys.exit(f'X022 face table: face {k} names PD file {f}, no place in S3 order')
-            f = s3id_of_name[pdname[f]]
-        struct.pack_into('>III', out, FACE_TABLE - base + 12 * k, f, o, z)
+# ---- the PD's combat model packs and Jane's element row (30 Nov 2026) -------------------------------------------------------
+# X014's model pack rows (0x0609AA00, 12 bytes {file id, entry size, entries' mask}, one per character: x014_pack) sit
+# 180 bytes further on in the PD's file; derive's segments cut rows 48-51 up (one row's file id came out 583, X1FIELD.BIN
+# in S3's order, the next two zero: characters 48-51 had no combat models) and the PD's row 59 (Jane's X8PC59X.BIN, which
+# S3's table lacks: its row 59 is the attack animation table 0x0609ACC4) has no place in S3's layout. Rows 0-58 are the
+# PD's own, file ids by name; row 59 goes to the end of the stage table's room (X014 0x0609A1B0: the PD's records and
+# pairs use 216 of its 736 bytes, the -1 ends the list), where x014_pack finds it with BANK_PD_COMBAT.
+PACK_TABLE, PACK_PD_TABLE, PACK_ROWS = 0x0609AA00, 0x0609AAB4, 59
+PACK_JANE = 0x0609A1BC - 12                  # STAGE_TABLE_END - 12 (below)
+# X013's element rows (0x06086A40, 8 bytes, the class's +0x69: x013_element_mod): the PD has 76, S3's 75 end where X013's
+# monster table begins; the PD's class row 142 (Jane's, 0x6B) names row 75 and read that table. The row goes to X002's
+# data behind the spell rows 74-76 (0x0602FF00 + 60, the room of S3's scene rows the PD bank doesn't use), where
+# x013_element_mod finds it with BANK_PD_COMBAT.
+ELEMENT_PD_TABLE, ELEMENT_ROW = 0x06086914, 75
+ELEMENT_ROW_AT = 0x0602FF3C
+
+
+def pd_pack_row59(out, pd, base, pd_base, pdname, s3id_of_name):
+    f, s, m = struct.unpack_from('>III', pd, PACK_PD_TABLE - pd_base + 12 * PACK_ROWS)
+    if pdname.get(f) not in s3id_of_name: sys.exit(f'X014 pack row {PACK_ROWS}: PD file {f} names no place in S3 order')
+    struct.pack_into('>III', out, PACK_JANE - base, s3id_of_name[pdname[f]], s, m)
+
+
+def pd_id_tables(name, out, pd, pdname, s3id_of_name):
+    """the ID_TABLES' rows of this module are the PD's own, their file ids by name into S3's order (ids 0 and -1, none, kept)"""
+    for label, so, po, size, rows, ids in ID_TABLES.get(name, ()):
+        k = 0
+        while rows is None and struct.unpack_from('>h', pd, po + size * k)[0] != -1 or rows is not None and k < rows:
+            b = bytearray(pd[po + size * k:po + size * (k + 1)])
+            for off, w in ids:
+                q = int.from_bytes(b[off:off + w], 'big')
+                if q in (0, (1 << 8 * w) - 1): continue
+                if pdname.get(q) not in s3id_of_name: sys.exit(f'{name} {label} row {k}: PD file {q} names no place in S3 order')
+                b[off:off + w] = s3id_of_name[pdname[q]].to_bytes(w, 'big')
+            out[so + size * k:so + size * (k + 1)] = b
+            k += 1
+
+
+def pd_element_row(out, pd13, base):
+    a = ELEMENT_PD_TABLE - 0x06080000 + 8 * ELEMENT_ROW
+    out[ELEMENT_ROW_AT - base:ELEMENT_ROW_AT - base + 8] = pd13[a:a + 8]
+
+
+# ---- the check: the tables made above, against the PD's own (30 Nov 2026) ---------------------------------------------------
+# Tables of records that hold file ids (or sit where the recipe's segments could cut them up): [module, S3 offset, PD
+# offset, record size, rows (None: to a record whose first s16 is -1), [(offset, width) of a file id]]. A record is the
+# PD's own but for its file ids, which name the same file in S3's order; an id of 0 or -1 (none) is kept. A table that
+# fails stops the build (the face table of X022 once held "file 0, 0 bytes" for face 246 and a battle's Advice halted
+# the game; the model packs of X014 had four rows with other files' ids).
+ID_TABLES = {'X022.BIN': [('face table', 0x65B0, 0x65B0, 12, 300, [(0, 4)]),
+                          ('field sprite rows', 0x5EE0, 0x5EE0, 28, 60, [(2, 2)])],
+             'X007.BIN': [('party sprite rows', 0x8150, 0x8110, 28, 60, [(2, 2)])],
+             'X008.BIN': [('leader sprite rows', 0x6BF4, 0x6BFC, 28, None, [(2, 2)])],
+             'X014.BIN': [('model packs', PACK_TABLE - 0x06088000, PACK_PD_TABLE - 0x06088000, 12, PACK_ROWS, [(0, 4)])]}
+
+
+def check_tables(made, pd_of, pdname, s3id_of_name):
+    s3name = {i: n for n, i in s3id_of_name.items()}
+    for name, tabs in ID_TABLES.items():
+        if name not in made: continue
+        m, pd = made[name], pd_of(name)
+        for label, so, po, size, rows, ids in tabs:
+            k = 0
+            while rows is None and struct.unpack_from('>h', pd, po + size * k)[0] != -1 or rows is not None and k < rows:
+                a, b = m[so + size * k:so + size * (k + 1)], bytearray(pd[po + size * k:po + size * (k + 1)])
+                for off, w in ids:
+                    f = int.from_bytes(a[off:off + w], 'big'); q = int.from_bytes(b[off:off + w], 'big')
+                    if q in (0, (1 << 8 * w) - 1):
+                        if f != q: sys.exit(f'{name} {label} row {k}: no file in the PD, {f} in the made file')
+                    elif s3name.get(f) != pdname.get(q):
+                        sys.exit(f'{name} {label} row {k}: PD file {q} ({pdname.get(q)}), the made file names {f} ({s3name.get(f)})')
+                    b[off:off + w] = a[off:off + w]
+                if bytes(b) != a: sys.exit(f'{name} {label} row {k}: not the PD row')
+                k += 1
+    if 'X014.BIN' in made:
+        f, s, mk = struct.unpack_from('>III', made['X014.BIN'], PACK_JANE - 0x06088000)
+        if s3name.get(f) != pdname.get(struct.unpack_from('>I', pd_of('X014.BIN'), PACK_PD_TABLE - 0x06088000 + 12 * PACK_ROWS)[0]):
+            sys.exit('X014 pack row 59 (Jane) is not in its room')
+    if 'X002.BIN' in made:
+        a = ELEMENT_PD_TABLE - 0x06080000 + 8 * ELEMENT_ROW
+        if made['X002.BIN'][ELEMENT_ROW_AT - 0x0602A000:ELEMENT_ROW_AT - 0x0602A000 + 8] != pd_of('X013.BIN')[a:a + 8]:
+            sys.exit('X002: element row 75 (class 142, Jane) is not in its room')
 
 
 # ---- the PD's combat stages (phase 3, 22 Nov 2026; PD_STANDALONE.md 9.7) ------------------------------------------------
@@ -344,6 +421,7 @@ def pd_face_table(out, pd, base, pd_base, pdname, s3id_of_name):
 # of the S3-only places the port doesn't use (banks_build.standalone_plan reads the same list), so the records name
 # them by those ids. The pairs go behind the records. Both lie in the data after X014's code, which the relink keeps.
 STAGE_TABLE, STAGE_TABLE_END = 0x06099EDC, 0x06099EDC + 45 * 16 + 16
+assert STAGE_TABLE_END - 12 == PACK_JANE
 STAGE_PD_TABLE, STAGE_PD_PAIRS = 0x0609A110, 0x0609A0A8
 STAGE_FILES = [f'X2ST{401 + k}.BIN' for k in range(10)]
 
@@ -392,8 +470,9 @@ def make(names, out):
     os.makedirs(out, exist_ok=True)
     made = {}
     for n in names:
-        made[n] = make_one(n, recipes[n], read(isop, fp[n]), s3id_of_name, pdname)
+        made[n] = make_one(n, recipes[n], read(isop, fp[n]), s3id_of_name, pdname, lambda o: read(isop, fp[o]))
         open(os.path.join(out, n), 'wb').write(made[n])
+    check_tables(made, lambda o: read(isop, fp[o]), pdname, s3id_of_name)
     json.dump({'made_from': 'the PD disc (PDJP 6106979 V1.000) and data/pd_standalone/bases.json',
                'files': {n: hashlib.sha1(d).hexdigest() for n, d in made.items()}},
               open(os.path.join(out, 'provenance.json'), 'w'), indent=1)
