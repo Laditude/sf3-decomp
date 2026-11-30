@@ -63,12 +63,17 @@ def pick(dirs, hot, resolve, log=print):
 def anchors(recs, k):
     """(first module extent, first scene-data extent) of scenario K from its directory's records (None where it has none)"""
     pc = sc = None
+    es = []
     for r in recs[2:]:
         if not is_data(r): continue
         role = LY.role_of(name_of(r), False)[0]
         e = bd.rec_extent(r)
         if role == 'pcore' and name_of(r).startswith('_' + k + 'X'): pc = e if pc is None else min(pc, e)
-        elif role == k: sc = e if sc is None else min(sc, e)
+        elif role == k: es.append(e)
+    # a scene record that names a file lying in the base's block (a file the scenario shares with S3, e.g. S2's _2C04CF.CHR at 85,715)
+    # is not the start of the scenario's data: with the zone's modules known, only extents after the first module count
+    es = [e for e in es if pc is None or e > pc]
+    sc = min(es) if es else None
     return pc, sc
 
 
