@@ -223,15 +223,21 @@ def deploy(R, a, team, lead0, done):
         t0 = h.r16(g + 42)
         h.write(CHARS + 0xB0 * 0 + 0x82, bytes(2))
         R.say(f'SYNTHETIC: the hero HP set to 0 (he is not the leader); the unit counter {t0}')
-        end = False
+        end, prev, steps, wraps = False, t0, 0, 0
         for f in range(3000):
-            if f % 30 == 0: auto()
+            if f % 30 == 0:
+                auto()
+                # GS +42 is the index into the turn order: it counts up a unit at a time and starts again at 0 when a new
+                # turn begins (a drop is a turn that began, not a fault; the first run of this check counted 19 -> 14 as none)
+                c = h.r16(R.gs() + 42)
+                if c != prev: steps, wraps, prev = steps + (c > prev), wraps + (c < prev), c
             sc = R.scene()
             if sc and sc[0] == 0x17 and f > 100: end = True; break
             R.run(1, ('B',) if f % 30 in range(15, 19) else ())
         t1 = h.r16(R.gs() + 42)
         R.shot('after_hero_fall')
-        R.check(not end and t1 - t0 >= 3, f'the hero fell, the battle goes on (3,000 frames; unit counter {t0} -> {t1}; scene {R.scene()})')
+        R.check(not end and steps + wraps >= 3, f'the hero fell, the battle goes on (3,000 frames; turn-order index {t0} -> {t1}; '
+                f'{steps} steps on and {wraps} new turns seen; scene {R.scene()})')
     h.write(CHARS + 0xB0 * lead + 0x82, bytes(2))
     R.say(f'SYNTHETIC: the leader {R.name(lead)} HP set to 0 (standing in for his fall)')
     end, seen = lost_hub(a.frames * 2)
