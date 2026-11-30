@@ -244,6 +244,13 @@ def main(argv=None):
     a.with_ = [w.strip().upper() for w in a.with_.split(',') if w.strip()]
     for t in a.targets:
         if t not in TEMPLATES: ap.error(f'{t}: one of {" ".join(TEMPLATES)}')
+    if a.sync:                                       # (30 Nov 2026) the bank build's table rules, at once (b3_img stopped on one)
+        import json
+        tj = json.load(open(os.path.join(ROOT, 'data', 'sync', 'phase1_switches.json'), encoding='utf-8'))
+        for sw in tj['switches'] + tj.get('retry', []):
+            if sw.get('hold') and sw['target'] != 'resume':
+                print(f'fitcheck: switch {sw["seq"] + 1}: "hold" needs the target "resume" (banks_build.sync_blocks), not "{sw["target"]}"')
+                return 1
     t0 = time.time()
     results, pending = [], list(a.targets)
     running = []
