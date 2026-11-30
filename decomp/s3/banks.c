@@ -331,9 +331,28 @@ s32 bank_##set##_file_load_part_wait(s32 id, u32 to, s32 off, s32 n) \
     { return s1st_load_at(bank_file(SRC, id), to, off, n); } \
 s32 bank_##set##_voice_play(s32 id, s32 sector) { return x039_voice(bank_file(SRC, id), sector); }
 
+/* (30 Nov 2026) A scene set whose bank has no file on this disc (BANK_FILE_<set> 0: S2's and the PD's in a Definitive S1,
+ * S1's and the PD's in a Definitive S2 and in the all-in-one, whose bank files are S3's, S1's and S2's) has no scene code
+ * to call these: its seven entry points (the stubs are at fixed places, banks_build.py STUBS) are one shared trap that
+ * returns -1, not 7 wrappers of 260 bytes (the layer's room: 15,584 of 15,600 in the all-in-one with the Synchronology) */
+s32 bank_absent(void) { return -1; }
+#define BANK_PORT_ABSENT(set) s32 bank_##set##_file_load_cb() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load_whole_cb() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load_part() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load_wait() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load_part_wait() __attribute__((alias("bank_absent"))); s32 bank_##set##_voice_play() __attribute__((alias("bank_absent")));
+
+#if BANK_FILE_S1
 BANK_PORT_CALLS(s1, BANK_S1)
+#else
+BANK_PORT_ABSENT(s1)
+#endif
+#if BANK_FILE_S2
 BANK_PORT_CALLS(s2, BANK_S2)
+#else
+BANK_PORT_ABSENT(s2)
+#endif
+#if BANK_FILE_PD
 BANK_PORT_CALLS(pd, BANK_PD)
+#else
+BANK_PORT_ABSENT(pd)
+#endif
 
 /* X002 export 20 into a 60-entry buffer: a full list has no end mark (with 60 or more members the original's end
  * mark lands past the buffer: SF3X enum_short, BUGS_AND_FIXES) */

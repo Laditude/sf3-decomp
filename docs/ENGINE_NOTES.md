@@ -7152,3 +7152,25 @@ returned and its stack is in use again (and the frame interrupt's copies can set
 a copy from the stack). A texture made so is zero only when that stack word happens to still be 0. A caller that needs
 colour 0 gives a source that stays: the battle preparation screen's `S.zero` (grid_open). Other callers of source -1 in the
 game's own code are not examined.
+
+## The scenario layer's room: no RAM range proved free, the unused scene sets' wrappers dropped (30 Nov 2026, branch layer-room)
+
+The layer (`_BANKL.BIN`, 0x06024620-0x0602830F, 15,600 B) was 15,584 B in the all-in-one with the Synchronology (.text 5,888, .bss
+9,128: the resident buffer 6,144, `bank_campaign` 2,636); `bank-load-once` needed 60 B more. **Its state stays where it is.** No range
+outside it can be shown never written and never read in all four scenarios and the all-in-one: work RAM-H past the layer is 1ST's
+(`LOAD_INDEX` 0x06028310 and the next variables); 0x060FC4FE-0x060FC4FF (2 B) is all that `RAM_SLACK.md` leaves free; 0x060FE208-0x060FEC5F is
+the stack's margin; 0x060EE228-0x060FC43F is the draw-job queue's, whose only bound is SGL's matrix stack; work RAM-L has "no 256-byte run zero
+in 1,708 states" (`RAM_SLACK.md`, "Work RAM-L") except 0x0020B400-0x0020FFFF, which is GFS's directory table (1,621 entries, S1 / PD
+Standalone use 1,619, S2 1,508-1,610: no 512-entry tail, the 6,144 B buffer's size, is unused on every disc). The buffer cannot be
+trimmed either: a bank load reads whole sectors (`bank_load_block` reads `BANK_BUFFER_BYTES` from the file's start, S2's resident part is
+5,540 B, three sectors). The sound and VDP RAMs were measured busy (`SCENARIO_BANKS.md` 13.11). So the layer's size (`LAYER_BYTES`) stays and
+its code shrank instead.
+
+**What changed** (`decomp/s3/banks.c`): the scene-set wrappers `bank_<set>_file_load_cb` ... `_voice_play` (`BANK_PORT_CALLS`, 7 per set,
+260 B each set: they map a scene file id through the active bank's map and call 1ST's loader) are compiled only for a set whose bank file is on
+the disc (`BANK_FILE_S1` / `_S2` / `_PD` not 0). A set without a bank file has no scene code that calls them (the all-in-one's bank files are S3's, S1's
+and S2's; a Definitive S1 has S3's and S1's; the PD Standalone S3's and the PD's); their seven entry points, which stay at their fixed stubs, are
+aliases of one `bank_absent()` that returns -1 (4 B). All-in-one with the Synchronology: 15,584 -> 15,324 B (.text 5,628), 276 B free
+(without it 15,008, 592 free). The PD joining the all-in-one (a `BANK_FILE_PD` id) brings its 260 B back with no edit; check the room then.
+Left for later: the two retired stubs (`bank_cd_stall`, `bank_s1_complete_save`, 12 B each) keep their places because the stubs are one
+table in every build's map; dropping them renumbers every `BANKSYM_`.
