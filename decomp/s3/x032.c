@@ -7,6 +7,7 @@
 #include "sf3.h"
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: the icon table past 75 */
 #include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
 #include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
 
@@ -3260,7 +3261,7 @@ ORIG(0x0608D314) void x032_icons_build(u8 *m)
                 id = SPELL_ID(k);
                 if (id) {
                     if (id < 0) id = 0;
-                    s1st_decompress(SPELL_ICONS[id] + 0x12A48 + 0x2D0000, 0x060BE480);
+                    s1st_decompress(SPELL_ICON_OFS(SPELL_ICONS, id) + 0x12A48 + 0x2D0000, 0x060BE480);
                     buf = x032_compose((u8 *)0x060BE180, (u8 *)0x060BE480, 0);
                 } else
                     buf = x032_compose((u8 *)0x060BE180, (u8 *)0x060BE480, 1);
