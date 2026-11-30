@@ -3147,7 +3147,11 @@ def image_all(a):
     out_dir = os.path.join(IMAGES, a.name or 'all')
     os.makedirs(out_dir, exist_ok=True)
     tmp = a.out or os.path.join(out_dir, 'SF3 Definitive')
-    build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True, layout=True)
+    # (30 Nov 2026, DECISIONS round 58 LD1) zones: S1's and S2's modules, directories and copies of the base's small files they read
+    # in front of their scene data (tools/disc/zones.py; layout.ORDER_ALL_ZONES); --no-zones / BANKS_ZONES=0: the 29 Nov order
+    import layout as LY
+    zones_on = os.environ.get('BANKS_ZONES', '1') != '0'
+    build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True, layout=LY.ORDER_ALL_ZONES if zones_on else True)
     rep.append(f'base: {base_cue(a.base)}; {len(replace)} S3 files replaced, {len(disc)} files added (every directory\'s), '
                f'identical files kept once (--dedupe)')
     recs = build_disc.built_records(tmp)
@@ -3171,8 +3175,10 @@ def image_all(a):
     before = os.path.getsize(tmp + ' (Track 1).bin') // 2352
     # (space-2) plus S1's voice file trimmed to its nine clips and S1/S2's own sprite sets nothing can read cut to their first
     # sector: each proved by its census inside the step (the loader addresses are this layer's banks_map.h)
+    import zones as ZN
     space_share.run(tmp, log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None),
-                    loaders=space_share.loaders_from_map(os.path.join(LAYER, 'banks_map.h')))
+                    loaders=space_share.loaders_from_map(os.path.join(LAYER, 'banks_map.h')),
+                    zones=ZN.load_hot() if zones_on else None)
     after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
     place = {k: (l, (n + 2047) // 2048) for k, (l, n) in space_share.Image(tmp).dir_at.items()}
     rep.append(f'space passes: Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')
@@ -3286,7 +3292,9 @@ def main():
     ap.add_argument('--sync', dest='sync', action='store_true', default=None,
                     help='the all-in-one with the Synchronology (phase 1; -DBANK_SYNC=1; the builder: chronological-cut on)')
     ap.add_argument('--no-sync', dest='sync', action='store_false', help='the all-in-one without it (overrides BANKS_SYNC)')
+    ap.add_argument('--no-zones', action='store_true', help='image ALL: no per-scenario zones (the 29 Nov layout; BANKS_ZONES=0)')
     a = ap.parse_args()
+    if a.no_zones: os.environ['BANKS_ZONES'] = '0'
     if a.sync is not None:                       # (explicit: the environment's BANKS_SYNC is replaced for this run's children too)
         global SYNC
         SYNC = ALL and a.sync

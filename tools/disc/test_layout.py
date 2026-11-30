@@ -126,6 +126,41 @@ def main():
         tail = rest[len(base_after) - k:]
         assert tail[0] == '_SF0001.DAT' and tail[1:5] == ['_2F0001.DAT', '_2M0001.MPD', '_2S0001.BIN', '_2C0001.CHR'], tail
         assert tail[5:] == ['_SS0001.BIN', '_SC0001.CHR'], tail
+        km = max(j for j, n in enumerate(base_after) if re.match(r'^X\d{3}\.BIN$', n)) + 1
+        # (30 Nov 2026, zones) ORDER_ALL_ZONES: the banks after the base's modules, then each scenario as one run: its modules, then its data
+        B.build(cue, os.path.join(d, 'z'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')},
+                {k: os.path.join(d, k) for k in add2}, repack=False, layout=L.ORDER_ALL_ZONES)
+        t1, got = read_back(os.path.join(d, 'z'))
+        for nm, v in add2.items(): assert got[nm][2] == v, nm
+        for lba in range(t1.nsect()):
+            sec = bytes(t1.raw[lba * 2352:(lba + 1) * 2352])
+            assert build_sector(lba, sec[16:16 + 2048]) == sec, lba
+        seq = [n for n in sorted(got, key=lambda n: got[n][0])]
+        print('zones: order', seq)
+        i = seq.index('1ST.BIN')
+        assert seq[i + km:i + km + 2] == ['_BANK1.BIN', '_SPBK.BIN'], seq[i + km:i + km + 3]
+        zs = seq[i + km + 2:]
+        s1, s2 = zs.index('_S1X017.BIN'), zs.index('_S2X017.BIN')
+        assert zs[s1 + 1:s1 + 4] == ['_SF0001.DAT', '_SS0001.BIN', '_SC0001.CHR'] and s2 > s1, zs
+        assert zs[s2 + 1:s2 + 6] == ['_2F0001.DAT', '_2M0001.MPD', '_2S0001.BIN', '_2C0001.CHR'][:5], zs
+        # the zones' pure parts (zones.py): the names a scenario directory holds are picked, shared / unsafe extents are not, the copies go
+        # in front of the scenario's first scene file and its directory in front of its first module
+        import zones as Z
+        rec = lambda name, ext, size: B.make_record(bytes(34), B.iso_name(name) + ';1', ext, size)
+        dirs = {'S1': [bytes(34), bytes(34), rec('X012.BIN', 100, 4096), rec('KAO001.DAT', 200, 2048), rec('KAO002.DAT', 300, 2048),
+                       rec('_S1X017.BIN', 900, 2048), rec('_SS0001.BIN', 1000, 2048), rec('SC1.CHR', 400, 2048)],
+                'S2': [bytes(34), bytes(34)]}
+        hot = {'S1': ['X012.BIN', 'KAO001.DAT', 'KAO002.DAT', 'NOPE.DAT'], 'S2': ['X012.BIN']}
+        size = {100: 2, 200: 1, 300: 1, 900: 1, 1000: 1, 400: 1}
+        got_ex = Z.pick(dirs, hot, lambda e: None if e == 300 else (e, size[e]), log=lambda *a: None)
+        assert got_ex == {'S1': {100: (100, 2), 200: (200, 1)}, 'S2': {}}, got_ex
+        pc, sc = Z.anchors(dirs['S1'], 'S1')
+        assert (pc, sc) == (900, 1000), (pc, sc)
+        seg = [[100, 2, None], [200, 1, None], [900, 1, None], [1000, 1, None], [1500, 4, None]]
+        add_n = Z.insert(seg, 'S1', got_ex['S1'], [50, 1, ('dir', 'S1')], pc, sc)
+        assert add_n == 3 and [x[0] for x in seg] == [100, 200, 50, 900, ('z', 'S1', 100), ('z', 'S1', 200), 1000, 1500], [x[0] for x in seg]
+        assert [x[2] for x in seg[4:6]] == [('copy', 100), ('copy', 200)]
+        assert Z.load_hot()['S1'] and Z.load_hot()['S2'], 'the checked-in lists'
         # S3 only (no S1 / S2 files): the base order, the grown file in its place
         B.build(cue, os.path.join(d, 'c'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')}, {}, repack=False, layout=True)
         t1, got = read_back(os.path.join(d, 'c'))

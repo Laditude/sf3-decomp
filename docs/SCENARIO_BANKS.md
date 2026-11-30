@@ -2558,6 +2558,24 @@ needs no new table.
   segments with the directories in place order) the simulator gives the sync run 133.3 s instead of 139.0 s and the
   title 0.3 s less; not done (build_disc, write_dirs and the space pass change, every all-in-one image). Done 29 Nov (load2, above).
 
+- **Per-scenario zones (30 Nov 2026; DECISIONS round 58 LD1, "load time savings are far more valuable than disc space"; `tools/disc/zones.py`,
+  `zone_hot.py`, `zone_hot.json`; `Work/runs/agents/2026-11-30_zones_handover.md`).** The third order still leaves S1's and S2's data 100k+ sectors
+  from the base's small shared files a scene reads (X012, X021, the songs, KAO faces, ITEM_CG, CBW/CBP/CBF), each 390-480 ms of seek against 80-100 ms
+  beside. The all-in-one now lays out `ORDER_ALL_ZONES = rest pre basemb pcore:S1 S1:FKMSTC pcore:S2 S2:FKMSTC` (`basemb`: the base in order with the
+  banks right after its modules; each scenario's own modules in front of its data) and `space_share.write` builds each scenario's zone: its directory
+  in front of its modules, then in front of its scene data copies (second extents, the same bytes) of the files `zone_hot.json` lists, and the
+  scenario's directory records name the copies. The root directory (S3) names the originals, so S3 reads what it read. 1ST's file table and the banks'
+  directory keys are untouched: the engine finds a file by id in the bank's directory, only the extent a scenario record names changes. Where it
+  lives: `zones.pick` (names -> extents, minus modules whose table entries the passes rewrote, hosts of pass B, files with rewritten ranges; each
+  at most 300 sectors; a listed name the directory lacks is skipped and logged), `zones.insert` (the positions), `space_share.write` (the records, the
+  copies written from the final bytes or the original sectors with `moved_sector`, `dirs_anchor(ignore=)` leaves the scenarios' modules out of the
+  module run), `space_share.collect(copies=True)` (the proof accepts two banks naming one file by two extents when the bytes are equal: the shared modules
+  X007/X008/X022 resolve a sheet's file id through each bank's directory), `prove()` (every record of every directory, the copies too, reads the old
+  bytes). Off with `--no-zones` / `BANKS_ZONES=0`. About 1,400 sectors for S1 and 1,200 for S2 (2.7 and 2.4 MiB). Measured in the study
+  (Work/tmp/load1, simulator on the read logs, one prototype in the emulator): S1's first scene 9.9 -> 9.3 s dark, victory window seeks 2.7 -> 1.5 s,
+  the sync run 50.1 -> 41.4 s of seeks, S3 untouched. The hot lists are file names from play logs (`zone_hot.py` regenerates them; how they go stale:
+  its docstring). Tests: `python -I tools/disc/test_layout.py` (order, pick, insert, the checked-in lists).
+
 ### 16.9 The art pass: the monster/NPC art review applied (26 Nov 2026, art1)
 
 The user's review (DECISIONS.md "the monster/NPC art review and widescreen" and the entries after it, c14c6c53) as a fixed
