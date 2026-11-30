@@ -67,6 +67,28 @@ class AVInfo(C.Structure):
     _fields_ = [('geometry', Geometry), ('timing', Timing)]
 
 
+STALL_SECONDS = 300
+
+
+def _stall_watch(host):
+    """(30 Nov 2026) emulator runs froze at times beside image builds (alive, no CPU, every thread waiting): once per
+    host, a daemon thread prints every thread's Python stack to stderr (the job log) when no frame ran for STALL_SECONDS,
+    so the next freeze shows whether the wait is in the core's retro_run or in the harness"""
+    if getattr(host, '_stall_thread', None): return
+    import threading, time, faulthandler
+
+    def watch():
+        last, since, said = -1, time.time(), False
+        while True:
+            time.sleep(30)
+            n = getattr(host, '_ran', 0)
+            if n != last: last, since, said = n, time.time(), False; continue
+            if not said and time.time() - since > STALL_SECONDS:
+                print(f'\n# libretro_host: no frame for {STALL_SECONDS} s after frame {n}; the threads:', file=sys.stderr, flush=True)
+                faulthandler.dump_traceback(file=sys.stderr, all_threads=True); said = True
+    host._stall_thread = threading.Thread(target=watch, daemon=True, name='stall-watch'); host._stall_thread.start()
+
+
 class Host:
     def __init__(self, core=os.path.join(TOOLS, 'mednafen_saturn_libretro.dll'),
                  system=os.path.join(TOOLS, 'system'), saves=os.path.join(TOOLS, 'saves'),
@@ -186,7 +208,9 @@ class Host:
 
     def run(self, frames=1):
         run = self.lib.retro_run
-        for _ in range(frames): run()
+        _stall_watch(self)
+        for _ in range(frames):
+            run(); self._ran = getattr(self, '_ran', 0) + 1
 
     def hold(self, button, frames=4, release=4):
         self.buttons = {PAD[b] for b in button.split('+')}
