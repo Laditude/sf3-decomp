@@ -42,6 +42,10 @@ class CampselNav:
             if self.choice is None and self.frames - self.chosen > 6:
                 b = h.read(CHOICE, 1)[0]
                 if b or self.frames - self.chosen > 300: self.choice = b
+            # (30 Nov 2026, round 57 IN12) the list ignores confirm for CAMPSEL_LOCK loop waits after it opens (60-160 frames):
+            # while it is still up and nothing is chosen, B again every 16 frames (the cursor stays on the entry)
+            if self.choice is None and list_open(h) and not h.read(CHOICE, 1)[0]:
+                return {B} if (self.frames - self.chosen) % 16 < 4 else set()
             return want
         if not list_open(h):
             self.t = 0
