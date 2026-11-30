@@ -4835,6 +4835,24 @@ as it is.
   loaded group (e.g. 0x01/0x03, STAFF.SEQ) adds its SEQ (+ its TON when the tone bank differs) to the entry and the
   map's group back after the combat (all-in-one S2B1 with FIX_UNPROMOTED_MUSIC: +92 frames a combat). The exit reads
   ITEM_CG.DAT (48 sectors) every time.
+- **Combat load anatomy, measured on the original disc and the all-in-one** (30 Nov 2026, combat1; `emu/combat_probe.py` + `emu/combat_windows.py` on the CD-log core,
+  Work/runs/agents/2026-11-30_combat1.md). A player's or enemy's combat is two black windows: **entry** (command -> first lit combat frame) and **exit** (fade-out -> first lit
+  map frame). Means over 6-10 combats per image: original S1 disc 1.63 s / 2.48 s, S1 Standalone 1.58 / 2.20, switch-off all-in-one 1.59 / 2.62, test build (the user's
+  states 8 and 9) 1.8 / 1.9-2.6 s: the all-in-one costs at most 0.15 s a combat over the original; the combat's 4 s of black is the original's own.
+  - Entry (`x007_battle`: `x007_scene_preload(sub, t0)` queues the reads at the command, the 30-frame fade-out runs beside them, `x013_combat` starts when they close):
+    3-5 serial reads: the stage file(s) `_SF....BIN` (21-26 sectors; two when attacker and target stand on different ground; `X2ST001` on the original), the pack `X8PC...`
+    (18-65 sectors), `X045.BIN` (3 sectors, FAD 77,860: 208-314 ms seek on the all-in-one), `EFFECT.BIN` for a spell or special. Seeks 0.33 s (original) / 0.55-0.70 s
+    (all-in-one), transfer 0.6-0.7 s, the rest fades and frame waits.
+  - Exit: X014 export 33 (`OVL88(33)`, after `x013_combat`) flushes the queue and calls `x002_prefetch_map` (X002 export 4): the battle map `_SM....MPD` (159-192 sectors,
+    1.3 s transfer + 0.3-0.45 s seek on the all-in-one) and ITEM_CG.DAT (48 sectors) are read into the CD buffer, then `x007_battle` copies them (`x002_scene_files(2)`, `(99)`)
+    after the fade-out. When the combat's last animation gave the MPD time to arrive, the exit has no map read in the dark (1.37-1.5 s); when it did not, the read is in the
+    dark (2.3-2.7 s). The map is re-read every combat because the combat's own data overwrites its memory (0x00290000 on).
+  - **ITEM_CG.DAT is not on the exit's critical path.** Poke test (`LT_POKE=0x0602CE98=000b`, the test build's `x002_prefetch_map` tail call `jmp @r1` -> `rts`, so file 0xE5 is no
+    longer prefetched and `x002_scene_files(99)` reads it from disc after the fade-in has started): exit windows 138 / 145 / 82 / 144 frames before, 137 / 144 / 82 / 143 after;
+    the read now runs under the lit map, the fade-in starts on the same frame as before. The black after the map read (about 43 frames) is not CD time. So a cache or a
+    deferred read of ITEM_CG saves nothing visible in a combat exit (it saves its 0.4-0.7 s at scene changes, where the reads are serial).
+  - **No room for a RAM cache**: eight work-RAM snapshots (map phase, mid-combat, before the exit, after it, two combats; 1 MB LWRAM + 1 MB HWRAM) hold no 4 KB page zero in
+    all of them; ITEM_CG's 0x002D0000-0x002E787C region is intact in the map phase and overwritten 15 KB to 62 KB by a combat (X014's scratch).
 - **Re-reads at scene starts and combat exits (O85, 26 Nov 2026 p13d, CD-log read logs)**: ITEM_CG.DAT (to 0x002D0000) is
   read again at every combat exit on retail S3 too (battle 301: 14 reads, one a combat exit, `l_s3ret`): the original's
   own. The leader's sheet after the map at each scene start is the original's pattern too (retail S3: CBW07.CHP after
