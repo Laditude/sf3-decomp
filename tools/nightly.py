@@ -87,6 +87,17 @@ Steps (slots: what the job gives the queue's CPU budget):
                steps (SYNC_EVENTS, SYNC_KILL_FIRST): a line cut runs only from its scene's own event   (after img_aio)
   all_build_aio  1  emu/own_start.py on img_aio (no build): its own start state for the sweep, check "own start state"
   all_aio_k (k 0-2)  1  emu/alldrive.py over a third of the S3 battle rows on img_aio from that start, as all_on_k
+  load_aio  1  (30 Nov 2026) emu/load_check.py: the load times of about 20 transitions, from two recorded runs on the all-in-one with the
+               CD-log core (emu/cdlog_wrap.py: the V-blanks dark, the CD reads and the seek time of each fade-out / fade-in window):
+               story_run S1 (boot to the title, Gabriel's room, S1's first scenes, the field, battle 1's start and end, its combats)
+               and sync_run (the Synchronology's first switches). Each window against Work/nightly/baseline/load_s1.json /
+               load_sync.json (the first run writes them; `nightly.py accept` after an intended change): FAIL when a transition's
+               dark V-blanks or seek time is more than 10 % (and 6 V-blanks / 100 ms) longer; faster ones are reported. SKIP without
+               the CD-log core (SF3_CDLOG_CORE, P:/sf3-toolchain/beetle-saturn-cdlog). The image: `queue --image CUE`, else
+               img_aio's; the table is load_aio/load_<run>.md                                                     (after img_aio)
+  room_aio  1  (30 Nov 2026) emu/one_room_play.py cases s1 s2 s3 sync cancel lock load2 load3 instant on the all-in-one: the one Gabriel's
+               room's play (each campaign's opening lines in order, cancel, the held confirm, Load of the real saves, Message Speed
+               Instant); each case a check, PASS when it prints PASS                                                (after img_aio)
   all_report also compares the aio rows (when there are any) with the off rows; with no off rows of the date's own it
                takes the latest earlier date's (the switch-off build is ident's, byte for byte) and says which
 
@@ -123,6 +134,8 @@ WIDE_BANK_MODULES = 'X005 X007 X008 X012 X013 X014 X017'.split()
 # (26 Nov 2026) build.py definitive's extra options. (27 Nov 2026) img_aio_nosync dropped: the Synchronology
 # (chronological-cut) is a locked Core item, so `--disable chronological-cut` changed nothing and the image equalled img_aio
 AIO = {'img_aio': []}
+LOAD_S1_FRAMES, LOAD_SYNC_FRAMES = 90000, 60000    # load_aio's two recorded runs (story_run reaches battle 1's end at about 55,000 frames)
+ROOM_CASES = 's1 s2 s3 sync cancel lock load2 load3 instant'.split()
 SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone story run (about 50 minutes)
 # sync_aio's SYNTHETIC steps (26 Nov 2026, syncreg): phase 2's proof run's (s2p_run3, SYNC_BATTLES "Phase 2"). A line cut
 # switch is made by the leaving scene's own C at its cut line (S1's meeting: X1SARA3 f_0605E17C, from cell 2's event), so the
@@ -165,6 +178,8 @@ for _i in AIO:                           # (26 Nov 2026) the all-in-one
     STEPS[_i] = (7, [], False)
     for _s in ('s1', 's2', 's3'): STEPS[f'story_{_i[4:]}_{_s}'] = (1, [_i], False)
 STEPS['sync_aio'] = (1, ['img_aio'], False)
+STEPS['load_aio'] = (1, ['img_aio'], False)
+STEPS['room_aio'] = (1, ['img_aio'], False)
 STEPS['all_build_aio'] = (1, ['img_aio'], False)
 STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off', 'aio') for k in range(DRIVE_PARTS)], False)
 # builds that share a work folder run one after another (the first night, 17 Nov 2026: img_s1 and img_s2 raced on the
@@ -174,7 +189,7 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off', 'aio') for k in
 # switch-off modules it plays (waiting only: an ident FAIL is a baseline difference, the modules are still there)
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
           'lockstep': ['ident'], 'img_aio': ['img_pd']}
-AIO_STEPS = list(AIO) + [f'story_{i[4:]}_{s}' for i in AIO for s in ('s3', 's1', 's2')] + ['sync_aio', 'all_build_aio']
+AIO_STEPS = list(AIO) + [f'story_{i[4:]}_{s}' for i in AIO for s in ('s3', 's1', 's2')] + ['sync_aio', 'load_aio', 'room_aio', 'all_build_aio']
 ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
          'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + AIO_STEPS[len(AIO):] + \
         [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off', 'aio')] + ['all_report', 'pc']
@@ -631,6 +646,70 @@ def step_sync(s):
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if v[0] else 'FAIL'), v[1]
 
 
+def aio_cue(s):
+    """the all-in-one image of load_aio / room_aio: the plan's (`queue --image CUE`), else the night's img_aio"""
+    plan = read_json(os.path.join(NIGHTLY, s.date, 'plan.json'), {})
+    if plan.get('aio_image'): return plan['aio_image'] if os.path.isfile(plan['aio_image']) else None
+    return image_of(s.date, 'img_aio')
+
+
+def step_load(s):
+    """(30 Nov 2026) the load-time check: story_run S1 and sync_run recorded with emu/cdlog_wrap.py (the CD-log core), the
+    transitions of each (emu/load_check.py) against Work/nightly/baseline/load_<run>.json; the first run writes the baseline"""
+    import glob
+    sys.path.insert(0, os.path.join(ROOT, 'emu'))
+    import cdlog_wrap, load_check
+    cue = aio_cue(s)
+    if not cue: return s.skip('load times', 'no all-in-one image (img_aio, or queue --image)')
+    if not cdlog_wrap.core_path(): return s.skip('load times', 'the CD-log core is missing (SF3_CDLOG_CORE, P:/sf3-toolchain/beetle-saturn-cdlog)')
+    rec = read_json(os.path.splitext(cue)[0] + '.sf3sync.json', {})
+    cart = ['--cart', 'none' if rec.get('needs_cart') is False else '4mb']
+    pre = os.path.splitext(cue)[0]
+    runs = [('s1', py('emu/cdlog_wrap.py', os.path.join(s.dir, 'rec_s1.jsonl'), 'emu/story_run.py', pre, 's1', os.path.join(s.dir, 'run_s1'),
+                      '--frames', LOAD_S1_FRAMES, '--work', WORK, '--campsel', 'on', *cart))]
+    lm = glob.glob(os.path.join(os.path.dirname(cue), 'build_work', '*', 'banks', 'layer', 'ALL', 'banks_map.h'))
+    if (rec.get('image_has') or {}).get('synchronology') and lm:
+        runs.append(('sync', py('emu/cdlog_wrap.py', os.path.join(s.dir, 'rec_sync.jsonl'), 'emu/sync_run.py', pre, os.path.join(s.dir, 'run_sync'),
+                                '--layer-map', lm[0], '--frames', LOAD_SYNC_FRAMES, *cart,
+                                *[x for e in SYNC_EVENTS for x in ('--event', e)], *[x for k in SYNC_KILL_FIRST for x in ('--kill-first', k)])))
+    else: s.skip('load times sync', 'the image has no Synchronology, or no layer map (build_work/*/banks/layer/ALL/banks_map.h) beside it')
+    for name, cmd in runs:
+        recf = os.path.join(s.dir, f'rec_{name}.jsonl')
+        # story_run and sync_run end with exit 1 at a stop they report themselves: the record decides
+        s.run('record ' + name, cmd, timeout=3 * 3600, ok=lambda o: (True, ''))
+        try: rows = [json.loads(l) for l in open(recf, encoding='utf-8')]
+        except OSError: rows = []
+        if len(rows) < 5000:
+            s.add('load times ' + name, 'FAIL', f'no record of the run ({len(rows)} frames): ' + last_line(open(s.log('record ' + name), encoding='utf-8').read())[:160]); continue
+        tail = open(s.log('record ' + name), encoding='utf-8', errors='replace').read()
+        if 'not reached' in tail or 'no new game' in tail.lower():       # the harness stopped before the story's places: nothing to compare
+            s.add('load times ' + name, 'FAIL', 'the run stopped early: ' + last_line(tail)[:160], 0, tail[-1500:]); continue
+        w = load_check.windows(rows)
+        json.dump(w, open(os.path.join(s.dir, f'load_{name}.json'), 'w'), indent=0)
+        bp = os.path.join(NIGHTLY, 'baseline', f'load_{name}.json'); base = read_json(bp)
+        if base is None and len(w) < 8:
+            s.add('load times ' + name, 'FAIL', f'only {len(w)} transitions in {len(rows)} frames: too few for a baseline'); continue
+        if base is None:
+            os.makedirs(os.path.dirname(bp), exist_ok=True); json.dump(w, open(bp, 'w'), indent=0)
+            s.add('load times ' + name, 'PASS', f'no baseline yet: this run\'s {len(w)} transitions ({len(rows)} frames) written as the baseline')
+            continue
+        fail, head, table = load_check.report(w, base)
+        open(os.path.join(s.dir, f'load_{name}.md'), 'w', encoding='utf-8', newline='\n').write(f'# {name}: {head}\n\n' + '\n'.join(table) + '\n')
+        s.add('load times ' + name, 'FAIL' if fail else 'PASS', head + (' (if intended: python -I tools/nightly.py accept)' if fail else ''), 0,
+              '\n'.join(table))
+    for f in os.listdir(s.dir):
+        if f.startswith('rec_') and f.endswith('.jsonl'): os.remove(os.path.join(s.dir, f))      # tens of MB each; the windows are kept
+
+
+def step_room(s):
+    """(30 Nov 2026) emu/one_room_play.py's cases on the all-in-one, one check each"""
+    cue = aio_cue(s)
+    if not cue: return s.skip('one_room_play', 'no all-in-one image (img_aio, or queue --image)')
+    for case in ROOM_CASES:
+        s.run('one_room_play ' + case, py('emu/one_room_play.py', cue, os.path.join(s.dir, case), '--case', case),
+              ok=lambda o: ('PASS' in o.strip().splitlines()[-1] if o.strip() else False, ''), timeout=2 * 3600)
+
+
 def step_lockstep(s):
     """emu/base_lockstep.py: the Base build (ident's switch-off packed modules) against the original disc on the user's
     real-play states, the logic compared frame by frame (timing may differ)"""
@@ -880,6 +959,8 @@ def run_step(date, name, ref=None):
         elif name in AIO: step_image(s, 'definitive', AIO[name])
         elif name.startswith('story_aio'): step_story(s, name[-2:], 'img_' + name[len('story_'):-3])
         elif name == 'sync_aio': step_sync(s)
+        elif name == 'load_aio': step_load(s)
+        elif name == 'room_aio': step_room(s)
         elif name.startswith('all_build_'): step_all_build(s, {'on': 'all', 'off': 'base', 'aio': 'aio'}[name[len('all_build_'):]])
         elif name == 'all_report': step_all_report(s)
         elif name == 'pc': step_pc(s, ref)
@@ -911,6 +992,7 @@ def queue(a):
     os.makedirs(nd, exist_ok=True)
     plan = read_json(os.path.join(nd, 'plan.json'), {}) if not a.fresh else {}
     plan['date'] = date
+    if a.image: plan['aio_image'] = os.path.abspath(a.image)
     plan['steps'] = sorted(set(plan.get('steps', [])) | set(pick), key=ORDER.index)
     if any(k.startswith('all_') for k in pick):
         plan['drive_rows'] = battle_rows()
@@ -994,14 +1076,15 @@ def summary(a):
 def accept(a):
     """the date's (default: the latest run's) switch-off hashes and the fixbatch outputs become the baselines"""
     n = 0
-    for step, pat, mk in (('ident', 'hashes.json', lambda f: 'ident.json'), ('fixbatch', 'golden_', lambda f: f[len('golden_'):])):
+    for step, pat, mk in (('ident', 'hashes.json', lambda f: 'ident.json'), ('fixbatch', 'golden_', lambda f: f[len('golden_'):]),
+                          ('load_aio', 'load_', lambda f: f if f.endswith('.json') else None)):
         days = sorted(d for d in os.listdir(NIGHTLY) if os.path.isdir(os.path.join(NIGHTLY, d, step)))
         days = [d for d in days if any(f.startswith(pat) or f == pat for f in os.listdir(os.path.join(NIGHTLY, d, step)))]
         if a.date: days = [d for d in days if d == a.date]
         if not days: continue
         d = os.path.join(NIGHTLY, days[-1], step)
         for f in os.listdir(d):
-            if f.startswith(pat) or f == pat:
+            if (f.startswith(pat) or f == pat) and mk(f):
                 dst = os.path.join(NIGHTLY, 'baseline', mk(f))
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 open(dst, 'wb').write(open(os.path.join(d, f), 'rb').read()); n += 1
@@ -1014,6 +1097,7 @@ def main():
     sub = ap.add_subparsers(dest='op', required=True)
     p = sub.add_parser('queue'); p.add_argument('--date'); p.add_argument('--quick', action='store_true', help='fast, planted, wide, prison, fixbatch')
     p.add_argument('--only'); p.add_argument('--skip'); p.add_argument('--fresh', action='store_true', help='forget the date\'s earlier plan')
+    p.add_argument('--image', help='load_aio / room_aio: an existing all-in-one image (.cue) instead of the night\'s img_aio')
     p.add_argument('--pc-ref', help='the pc step\'s commit (default: HEAD when it has PLATFORM_PC, else pc-compat-2)')
     p = sub.add_parser('step'); p.add_argument('--date', required=True); p.add_argument('--ref', help='the pc step\'s commit'); p.add_argument('name')
     p = sub.add_parser('summary'); p.add_argument('--date')

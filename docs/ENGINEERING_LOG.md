@@ -2092,3 +2092,22 @@ The user's round 59 (DECISIONS): the camp scene's second half (from the darkenin
 - **Code**: X1BTL103 `f_0605F1D8` (slot 8): exactly one boss down -> fade, `split_arm()`, `bank_cut_move(255, 1)`, return 61 (the waterfall's X1BTL115 slot 8 pattern). X1S2SRM1: `f_0605EA00` skips to 0x9CD on the new mark and sets the end's flags only when `bank_cut_pending()` (banks.h, new) is 0; `f_0605EAF0` keeps a 0x9CD skip through the blackout (and leaves the ticking out), and cuts out at Crewart's walk-off. Switch off: every addition is under BANK_SYNC (or a macro that is 0).
 - **Harness**: `emu/sync_run.py --kill-first BANK:ROW:~ID,ID` (every enemy but those; and a row's later forced wins drop every enemy once the first was used).
 - **Checked**: both files syntax-check and build (`scenes.py --disc S1 build X1BTL103`, packed, BANK_SYNC / OPT_SPLIT_BATTLE on: `f_0605F1D8` 272 bytes, moved within its file). Queued: fitcheck, the Definitive image, the sync_run proof (handover `Work/runs/agents/2026-11-30_syncb3_handover.md`).
+## 30 Nov 2026, night2: load-time and one-room checks in the nightly run
+
+Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `queue --only load_aio,room_aio [--image CUE]`).
+
+- **load_aio** records two runs on the all-in-one with the CD-log core (`emu/cdlog_wrap.py`, the load work's wrap.py moved into the repo:
+  the Beetle build with retro_sf3cd_events / retro_sf3cd_counters, a built file outside the repo, SF3_CDLOG_CORE or
+  P:/sf3-toolchain/beetle-saturn-cdlog; the step SKIPs without it). Per frame it keeps the scene, the picture's luminance, the drive's seeks
+  (target FAD, delta, ms by Beetle's seek model: 80 ms + 26 clocks a sector, +6.6 ms backwards or 150+ sectors forward) and the sectors
+  delivered. `emu/load_check.py` cuts the record into transitions: a run of 8+ frames at luminance <= 3, widened back to where the fade
+  began and on to the first lit frame; kind in / out for a combat (the attacker word 0x06087E84 holds a unit id during the dark / before and
+  not after), else the scene change; key KIND:SCENE>SCENE#N. Measured: dark V-blanks, seek ms, reads, sectors, seeks >= 300 ms. The simulator
+  of the load work is not needed (the real core's seeks are exact on a real run). Runs: `story_run.py ... s1 --campsel on` (boot, title,
+  Gabriel's room, S1's opening, battle 1, its combats) and `sync_run.py` (the Synchronology's switches). Baselines
+  Work/nightly/baseline/load_s1.json, load_sync.json (first run writes them; `nightly.py accept` takes the date's); FAIL when a transition is
+  more than 10 % longer in dark V-blanks or seek ms (and more than 6 V-blanks / 100 ms: a small window moves a frame without a cause), faster
+  ones are reported in load_<run>.md; fewer than 5 transitions in common fails (the run did not reach the baseline's places).
+- **room_aio** runs emu/one_room_play.py cases s1 s2 s3 sync cancel lock load2 load3 instant, one check each (PASS on its last line).
+- `queue --image CUE` (plan.json aio_image) points both at an existing image instead of the night's img_aio.
+- Next addition (not built): the battle preparation screenshot check with empty cells (its harness is on an unmerged branch).
