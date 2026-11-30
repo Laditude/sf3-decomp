@@ -12,7 +12,7 @@ keep their own headers.
 |---|---|---|---|---|---|---|
 | items | `OPT_WIDE_ITEMS` | 9-bit word, 512 | 65,534 | 0xFFFF | `PC_IDX_ITEMS` 0x23000000 | 8 |
 | spells | `OPT_WIDE_SPELLS` | byte slots (text code masks 0x7F) | 65,534 | 0xFFFF | `PC_IDX_SPELLS` 0x23100000 | 77 (done, section 7) |
-| classes | `OPT_WIDE_CLASSES` | byte at record +0x78, shared with the monster id; tier from id ranges | 65,534 | 0xFFFF | `PC_IDX_CLASSES` 0x23200000 | 9 |
+| classes | `OPT_WIDE_CLASSES` | byte at record +0x78, shared with the monster id; tier from id ranges | 65,534 | 0xFFFF | `PC_IDX_CLASSES` 0x23200000 | 9 (done, section 8) |
 | characters | `OPT_WIDE_CHARS` | 60 records (engine maximum 126) | **1,024** (the user) | 0xFFFF | `PC_IDX_CHARS` 0x23300000 | 11 |
 | battles | `OPT_WIDE_BATTLES` | `id & 0x7F`, 128 | 65,534 | 0xFFFF | `PC_IDX_BATTLES` 0x23400000 | 12 |
 | faces | `OPT_WIDE_FACES` | 300-row face table, 0x80 monster slot flag | 65,534 | 0xFFFF (groups: 999 on the Saturn) | `PC_IDX_FACES` 0x23500000 | 10 |
@@ -169,3 +169,43 @@ Cause and fix: ENGINE_NOTES "The combat polygon limit, cause" and PC_SIZES P30. 
 may have (the platform sets it; 0 = 512; clamped to 640). X014 and X044 `models_init` point the gouraud records (PC_SZ_GOU_RECS) and shade table
 (PC_SZ_GOU_SHADE) into the PC_SZ range, `model_load` puts the far side's base at 0xFA00 + the limit, `gouraud_number` caps at the limit and a polygon
 past it takes the side's last record. The Saturn compiles none of it.
+
+## 8. Classes and tiers, `OPT_WIDE_CLASSES` (phase 9, 30 Nov 2026; `decomp/include/wide_classes.h`)
+
+**What a class id is in the game.** The record byte +0x78 (a character's class; a monster's legacy monster id: `registry_monsters.h`), the class rows' +1
+(X031/X033, 123 B), the second promotion rows' +1/+2 (X024, 4 B), the new game's start rows' +1 (X031/X033, 32 B); the tier is derived from id ranges
+(above 31 tier 1, above 71 tier 2; X002's `x002_class_tier`, X013's EXP and level rules, X024's promotion, X033's level-up curves, X007/X008's equip test).
+The record, the rows and the Saturn save keep their shape, so a wide class is `byte | hi << 8` with the high byte in a sidecar plane (the spells' recipe).
+**Monsters reuse the monster Extension**: a monster's class-like byte is its legacy id (every special-case compare reads it) and its wide type is the
+halfword at +0x72 (`MON_ID`), so no class plane is kept for monster units (their hi byte stays 0) and `U_CLASS(r)` of a monster is still the legacy byte.
+
+**Planes** (window `PC_IDX_CLASSES` 0x23200000, sub-blocks of 0x20000):
+
+| Sub-block | Name | Holds | Kind |
+|---|---|---|---|
+| 0 | `CLASS_PL_UNIT` | u8 hi byte of a unit record's class: unit index (record address - 0x0602BAA0) / 0xB0, 0-255 | game state: the container saves it with the records; a Saturn save loads it empty |
+| 1 | `CLASS_PL_TIER` | u8 per class id: bits 0-1 tier + 1 (0 = the range rule), bit 4 healer class (ids from 256) | data (the mod's class table) |
+| 2 | `CLASS_PL_PROMO` | u16 per class id: the first promotion's target + 1 (0 = class + 32) | data |
+| 3 | `CLASS_PL_ROW` | u8 hi byte of a class row's class: row number (address - CLASS_ROWS) / 123 (8,192 rows) | data |
+| 4 | `CLASS_PL_P2` | u8 hi bytes of the second promotion rows: row * 2 (class), row * 2 + 1 (next class) | data |
+| 5 | `CLASS_PL_START` | u8 hi byte of a start row's class: row number (address - START_FORCE) / 32 | data |
+
+With every plane empty the PC acts as the original (tier from the ranges, promotion class + 32, hi bytes 0), so switching the option on without data changes nothing.
+Accessors (`CLS_REC`, `CLS_PUT`, `CLS_NAME`, `CLS_GT31/GT71/LE31/LE71`, `CLS_PROMO1`, `CLS_ROW_IS`, `CLS_ROW_CLS`, `CLS_START`, `CLS_TRY/CLS_UNDO`) are the original
+expression on the Saturn (compared: the SH-2 objects of every changed module are byte-identical to main's); the wide operand uses the inline `pc_cls_*` helpers.
+
+**Sites.** idsites (export 50aff43b; line numbers there are older than main's):
+
+| Module | Converted | Stays narrow, because |
+|---|---|---|
+| X002 | `x002_eff_level`, `x002_class_tier`, `x002_can_equip` (tier tests, record class); `x002_record_save/load` and the new game's three record copies carry the hi byte | friendship rows and `id <= 59` are characters (phase 11); 1430-1432, 1576-1586 buffer copies: the container saves the plane whole |
+| X013 | `U_CLASS` is now `CLS_REC` (all uses read the wide class; a monster still reads its legacy byte); EXP tiers 1539-1542, 2076-2080, level cap 737, 1387; `x013_is_healer_class` (ids from 256 take the plane's bit) and its `(s8)` caller | boss and special-case compares (`c == 86 / 106 / 164`, 145, 162, 166, 185, 187, `MON_LEGACY(...)`) are monster legacy ids; 1642 debug number; `else if (U_CLASS(ra) > 63)` is the original's tier bug (FIX_EXP_TIERS off): kept as an id compare |
+| X024 | `x024_can_promote`, `x024_next_class` (tier tests, first promotion `CLS_PROMO1`, second promotion rows `P2_CLS`/`P2_NEXT`), the class panels' names | the rows' character byte and the 0xFF end mark are characters (phase 11); the table's 0xFF end stays the original's |
+| X031, X033 | `class_row` (`CLS_ROW_IS`), `set_class` store, `level_up` and `promotion` reads and tiers, new game's start class (`CLS_START`, the PD's start row search `CLS_ROW_CLS`) | the PD start's `p[1] >= 0x48` (a tier-2 test on a row byte: reached only with OPT_PD_START_PROMOTED) |
+| X007, X008 | class name, "equip if promoted" (`CLS_TRY/UNDO`: on the PC the promoted class is `pc_cls_promo`, not +32), X007's "class 6 or 38" test | monster sound keys (`MON_ID`, legacy compares) |
+| X017 | class name texts (`CLS_NAME`: the wide class first, else `MON_ID`) | the 125 parameter passes are unit ids (idsites false hits); `x017_npc_face` is for monsters; `x017_face`'s tier read goes through `x002_class_tier` (converted) |
+
+**Not converted (follow-up, outside the plan's module list):** X008's other sites, X012 (12), X027 (13), X011 (12), X023 (10), X003 (9), X014, X015, X018, X019, X032 and `pd/x032` (the class
+name text 0x19F + id: data, see the question below), X026, X044, X045, X046, banks, splitbtl, campsel, scenes and their libraries. Their class reads are monster legacy compares or the
+text base; none of them has a tier rule.
+**Data question.** The class name message is `0x19F + class` (S1: 0x19C): a class above 255 needs names in the PC's message data (the same question as the spells'): the data side's.

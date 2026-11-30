@@ -1,4 +1,4 @@
-/* wide_classes.h: OPT_WIDE_CLASSES, the PC's 16-bit class ids and the table-driven tiers (docs/WIDE_IDS.md section 7; plan phase 9,
+/* wide_classes.h: OPT_WIDE_CLASSES, the PC's 16-bit class ids and the table-driven tiers (docs/WIDE_IDS.md section 8; plan phase 9,
  * 30 Nov 2026). Included by the modules that read or write a class. On the Saturn (no PLATFORM_PC) every macro below is the original
  * expression, so the object code is the original's; the PC-only code is never compiled there.
  *
