@@ -9,6 +9,7 @@
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a unit without a portrait shown with its sprite */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -333,7 +334,7 @@ ORIG(0x0608CB40) s32 x017_counts(s32 unit)
         if (k <= 1 && *(s16 *)(x002_record(unit) + 44 + 2 * k)) nworn++;
         if (k <= 2 && st[k]) nst++;
         if (*(s16 *)(x002_record(unit) + 48 + 2 * k)) nit++;
-        if (x002_record(unit)[36 + 2 * k]) nsp++;
+        if (SPELL_UGETI(x002_record(unit), 36 + 2 * k)) nsp++;
     }
     if (nst == 2) PART_TWO[0] = 1;
     if (nsp == 2) PART_TWO[1] = 1;
@@ -373,7 +374,7 @@ ORIG(0x0608A28C) s32 x017_icon(u32 win, s32 *rec, s32 id, s32 x, s32 y, s32 kind
         break;
     case 1:
     case 4:
-        src = SPELL_ICONS[idx] + 0x12A48;
+        src = SPELL_ICON_OFS(SPELL_ICONS, idx) + 0x12A48;
         break;
     case 2:
     case 5:
@@ -956,7 +957,8 @@ ORIG(0x06089804) s32 x017_list_scroll(u32 win, s32 dir)
 __attribute__((optimize("no-tree-loop-distribute-patterns")))
 ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
 {
-    u8 ids[4], lvs[4];
+    spell_t ids[4];
+    u8 lvs[4];
     s32 k, n, id, x = 0, y = 0, mx = 0, my = 0;
     if (!flag) x003_export6(win);
     x003_style_reset();
@@ -978,7 +980,7 @@ ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
         lvs[k] = 0;
     }
     for (k = n = 0; k <= 3; k++) {
-        id = x002_record(unit)[36 + 2 * k];
+        id = SPELL_UGETI(x002_record(unit), 36 + 2 * k);
         if (id && !x002_spell_row((s16)id)[3]) {
             ids[n] = id;
             lvs[n] = x002_record(unit)[37 + 2 * k];
@@ -1583,7 +1585,8 @@ ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))
 ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
 {
-    u8 ids[4], lvs[4], *row;
+    spell_t ids[4];
+    u8 lvs[4], *row;
     s32 k, n, lv, x, y, v, bonus = 0;
     u8 *r = x002_record(unit);
     switch (part) {
@@ -1616,7 +1619,7 @@ ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
         for (k = n = 0; k <= 3; k++) {
             ids[k] = 0;
             lvs[k] = 0;
-            v = r[36 + 2 * k];
+            v = SPELL_UGETI(r, 36 + 2 * k);
             if (v && !x002_spell_row((s16)v)[3]) {
                 ids[n] = v;
                 lvs[n] = r[37 + 2 * k];
@@ -1933,7 +1936,7 @@ __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion", "no-tree-
 ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
 {
     s8 st[4];
-    u8 ids[4];
+    spell_t ids[4];
     s16 worn[2];
     s32 k, n, v;
     for (k = 0; k <= 3; k++) ids[k] = 0;
@@ -1948,7 +1951,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
         break;
     case 1:
         for (k = n = 0; k <= 3; k++) {
-            v = x002_record(unit)[36 + 2 * k];
+            v = SPELL_UGETI(x002_record(unit), 36 + 2 * k);
             if (v) ids[n++] = v;
         }
         v = ids[PART_SEL[1]];
