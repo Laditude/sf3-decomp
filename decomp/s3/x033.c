@@ -9,6 +9,7 @@
  * rules: x031.c. */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: BANK_ACTIVE (PD_START_PROMOTED) */
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "save_global.h"   /* OPT_SAVE_UNIFIED: SF3GLOBAL's options for a new campaign (stage i) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
 
@@ -74,7 +75,7 @@ ORIG(0x0607807C) void x033_new_game(void)
 #define START_CLASS cls
 #define START_LEVEL lv
 #else
-#define START_CLASS e[1]
+#define START_CLASS CLS_START(e, START_FORCE)
 #define START_LEVEL e[2]
 #endif
     for (i = 0; i <= 59; i++) {
@@ -92,13 +93,13 @@ ORIG(0x0607807C) void x033_new_game(void)
         r[15] = e[3];
 #if OPT_PD_START_PROMOTED
         lv = e[2];
-        cls = e[1];
+        cls = CLS_START(e, START_FORCE);
         if (OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD) {
             /* the Premium Disc's new game: every row at the character's second promotion (the first class row of
              * the character at class 0x48 or more: the PD has one each, the default path) at level 10 */
             for (p = (u8 *)CLASS_ROWS; (s8)p[0] != -1; p += 123)
                 if ((s8)p[0] == (s8)e[0] && p[1] >= 0x48) {
-                    cls = p[1];
+                    cls = CLS_ROW_CLS(p, CLASS_ROWS);
                     lv = 10;
                     break;
                 }
@@ -250,7 +251,7 @@ ORIG(0x06078594) u8 *x033_class_row(s32 c, s32 cls)
 {
     u8 *p;
     for (p = (u8 *)CLASS_ROWS; (s8)p[0] != -1; p += 123)
-        if ((s8)p[0] == c && p[1] == cls)
+        if ((s8)p[0] == c && CLS_ROW_IS(p, CLASS_ROWS, cls))
             return p;
     return 0;
 }
@@ -264,7 +265,7 @@ ORIG(0x060785CC) s32 x033_set_class(s32 c, s32 cls)
     s32 k;
     if (!w)
         return -1;
-    r[120] = cls;
+    CLS_PUT(r, cls);
     r[19] = 0;
     r[0x95] = 0;
     if (!r[24])
@@ -368,7 +369,7 @@ ORIG(0x06078874) s32 x033_growth(s32 lv, s32 cur, u8 *curve, s32 cap)
 ORIG(0x060789BC) s16 *x033_level_up(s32 c)
 {
     u8 *r = x002_record(c), *w, *s;
-    s32 cls = r[120], lv = r[19], i, k, lvl, sp, sl;
+    s32 cls = CLS_REC(r), lv = r[19], i, k, lvl, sp, sl;
     s32 (*grow)(s32, s32, u8 *, s32);
     LEVEL_UP[0] = lv;
     LEVEL_UP[1] = -1;
@@ -377,7 +378,7 @@ ORIG(0x060789BC) s16 *x033_level_up(s32 c)
     LEVEL_UP[4] = 0;
     LEVEL_UP[5] = 0;
     LEVEL_UP[6] = 0;
-    if (cls <= 31 && lv > 19)
+    if (CLS_LE31(cls) && lv > 19)
         return 0;
     if (lv > 98)
         return 0;
@@ -402,7 +403,7 @@ ORIG(0x060789BC) s16 *x033_level_up(s32 c)
         }
         lv = -1;
         grow = x033_growth_promoted;
-    } else if (cls > 31)
+    } else if (CLS_GT31(cls))
         grow = x033_growth_promoted;
     else
         grow = x033_growth;
@@ -498,7 +499,7 @@ ORIG(0x06078E0C) s16 *x033_weapon_skill(s32 c, s32 type)
     if ((u16)MEM16(p + 2) < SKILL_STEPS[p[1]])
         return 0;
     p[1] = p[1] + 1;
-    w = x033_class_row(c, r[120]);
+    w = x033_class_row(c, CLS_REC(r));
     if (!w)
         return 0;
     for (j = 0; j <= 3; j++)
@@ -533,7 +534,7 @@ ORIG(0x06078F20) s16 *x033_promotion(s32 c, s32 cls)
     PROMOTION[4] = 0;
     PROMOTION[5] = 0;
     PROMOTION[6] = 0;
-    if (r[120] == cls)
+    if (CLS_REC(r) == cls)
         return PROMOTION;
     w = x033_class_row(c, cls);
     if (!w)
