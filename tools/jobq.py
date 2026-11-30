@@ -577,7 +577,7 @@ def run(a):
                 if jenv is not env and not env.get('SF3_DISC'):
                     jenv['SF3_DISC'] = os.path.join(os.path.dirname(os.path.normpath(WORK)), 'SF3Sync', 'GS-9203_V1.001.bin')
                 p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=jenv, stdout=lf,
-                                     stderr=subprocess.STDOUT)
+                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
                 procs[j['name']] = p; logs[j['name']] = lf
                 j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = p.pid
                 j['pid_ctime'] = proc_ctime(p.pid)
