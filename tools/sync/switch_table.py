@@ -46,13 +46,13 @@ ANY = 'any'
 HOLD_KEY = 255
 
 # (30 Nov 2026, sync-b3-split; the user's DECISIONS round 59) S1's battle B3 is split at the first of its two bosses to fall:
-# the generals' conversation (S2 56) plays its second half then (from the blackout after Arrawnt's 0x906 to Crewart's walk-off
-# after his blush, 0x92C), S1 goes back into B3 from its record, and the rest of the conversation (from Fiderit's 0x933
+# the generals' conversation (S2 56) plays its second half then (from the blackout after Arrawnt's 0x906 to Mageron's answer
+# to Campbell, 0x932; the user's round 61), S1 goes back into B3 from its record, and the rest of the conversation (from Fiderit's 0x933
 # "It must be hard for you, Prince Medion...") plays after the second boss falls. B3_FIRST is the key of the first new switch
 # (the battle's cut), which the battle's end (the 'both bosses are killed' move) is armed with: a battle that ends before the
 # cut (both bosses down in one action) plays the second half whole afterwards, as phase 2 had it
 B3_FIRST = '(S1 battle B3: the first boss down)'
-B3_CREWART = '(S2 56: Crewart leaves the HQ)'
+B3_CREWART = '(S2 56: Mageron answers Campbell)'
 
 # The chrono cut's hand-overs (the workbook's Hand-over rows, by the start of their text after the arrow) resolved to a
 # move in the outgoing bank: (out, from scene, to scene or ANY); `line`: a message id the workbook shows in the from
@@ -310,23 +310,23 @@ EXTRA = {
              why='S1 battle B3 (row 8, Balsamo East Plains) cut when the first of its two bosses falls (the boss '
                  '`x012_find_boss` names, or unit 0x87): the battle file\'s after-action hook (slot 8, f_0605F1D8) sees exactly one of '
                  'the two down, a fade out, the record armed and the battle ended (61, split.h); S1 comes back to it (hold 8.1) '
-                 'when Crewart has left (the user, DECISIONS round 59)',
+                 'when the six lines 0x92D-0x932 are said (the user, DECISIONS rounds 59, 61)',
              cut=dict(name='S1_B3', out='S1 8 (X1BTL103 f_0605F1D8, slot 8) when exactly one of the battle\'s two bosses is '
                                        'down: a fade out, the record armed, 61',
                       into='none: S2 resumes at its HQ scene 56.1: the conversation\'s second half (SYNC_CUT_S2_GENERALS\'s '
                            'other half, the mark due since switch 7)')),
-        dict(key=B3_CREWART, out='S2', move=(56, HOLD_KEY), line=0x92C, hold=(56, 1),
+        dict(key=B3_CREWART, out='S2', move=(56, HOLD_KEY), line=0x932, hold=(56, 1),
              unchecked='a cut scene\'s hold: the move only names the switch',
              why='S2 56 (X1S2SRM1 f_0605EAF0), the conversation\'s second half shown from the blackout after Arrawnt\'s 0x906 '
-                 '(the ticking, Mageron\'s 0x907) to Crewart\'s 0x92C "-blushes- Er...um. My ship is leaving!" and his walk off '
-                 'the HQ (the user, DECISIONS round 59: "up until Crewart leaves the HQ after blushing"); a fade out, the move; '
+                 '(the ticking, Mageron\'s 0x907) through Crewart\'s 0x92C "-blushes- Er...um. My ship is leaving!" and the six lines 0x92D-0x932 '
+                 '(Arrawnt\'s, then Mageron\'s and Campbell\'s; the user, DECISIONS round 61: the cutoff is after those 6 lines); a fade out, the move; '
                  'S1 goes back into battle B3 (hold 8.1)',
-             cut=dict(name='S2_GENERALS2', next=0x9C7, first=0x9CD,
-                      out='S2 56 (X1S2SRM1 f_0605EAF0) once Crewart (actor 0x44) has walked off after 0x92C (C 0x9C6), before '
-                          'Arrawnt\'s 0x92D (C 0x9C7): a fade out, the move (flags 0x801 / 0x875 left for the end), the mark',
+             cut=dict(name='S2_GENERALS2', next=0x9CD, first=0x9CD,
+                      out='S2 56 (X1S2SRM1 f_0605EAF0) after Mageron\'s 0x932 (C 0x9CC) to Campbell, before '
+                          'his turn to leave and Fiderit\'s 0x933 (C 0x9CD): a fade out, the move (flags 0x801 / 0x875 left for the end), the mark',
                       into='S2 56.1 again after the battle\'s end (switch "both bosses are killed"): the conversation run unseen '
                            'to Fiderit\'s 0x933 "It must be hard for you, Prince Medion, but don\'t lose hope." (C 0x9CD), shown '
-                           'from there to its end (Arrawnt\'s 0x92D and the talk with Campbell, 0x92E-0x932, are in neither half)')),
+                           'from there to its end (0x92D-0x932 were shown before the battle)')),
     ],
     # (27 Nov 2026, phase 3) the waterfall\'s split battles (transitions_flow_2026-11-22 steps 3-15): the switches after the
     # first (S1's cut at "flanked", the anchor 'Dantares: The gods')
