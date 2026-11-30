@@ -591,6 +591,45 @@ def _x007_unit(c, uid, side, cell=(5, 5), obj=None):
     return r, o
 
 
+def enemy_speed():
+    """OPT_ENEMY_MOVE_SPEED (15 Nov 2026), X007: x007_ai_turn's speed and acceleration stores for the unit's side, then x007_unit_walk_path.
+    Builds under TMP: off, ems2 ... ems5 (build_modules.py --opt ENEMY_MOVE_SPEED=N X007; N 2 = 1.5x .. 5 = Instant). Build-time only since 30 Nov 2026 (round 62 follow-up). Each value against off, for a unit of side 1 (an enemy), 5
+    (an enemy), 3 (a guest) and 0 (the player's own); the walk: calls to the object move and wait, and the object after an Instant walk"""
+    sides = ((1, 'enemy side 1'), (5, 'enemy side 5'), (3, 'guest, side 3'), (0, 'player'))
+    for n in (2, 3, 4, 5):
+        os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'off', f'ems{n}'
+        for side, lab in sides:
+            c = Case('X007', 0x06054500)
+            r, o = _x007_unit(c, 0x80, side)
+            c.stub(0x0602A084, [r])
+            for a in (0x06070048, 0x06043D48, 0x0602A09C, 0x0602A0A8, 0x06070108, 0x0603C948, 0x0607000C, 0x06057284, 0x060597F8, 0x060572EC):
+                c.stub(a, [0])
+            seen = []
+            def walk(cpu, seen=seen, o=o): seen.append((cpu.rl(o + 52), cpu.rl(o + 56)))
+            c.R.c.stubs[0x06059820] = walk
+            c.run(0x06058528, (0x80, SCR + 0x4000))
+            hx = lambda v: f'{v[0]:#x}/{v[1]:#x}'
+            print(f'[ai_turn ENEMY_MOVE_SPEED={n}, {lab}] speed/accel at the walk: off {hx(seen[0])}, on {hx(seen[1])}')
+        # the walk itself: a path of three cells (5,5) -> (6,5) -> (6,6) -> (6,7), then end
+        for side, lab in ((1, 'enemy'), (3, 'guest'), (0, 'player')):
+            c = Case('X007', 0x06054500)
+            r, o = _x007_unit(c, 0x80, side)
+            c.stub(0x0602A084, [r])
+            for a in (0x060567EC, 0x06056898, 0x0603C930, 0x0603C9F0):
+                c.stub(a, [0])
+            path = SCR + 0x4000
+            for i, v in enumerate((6, 5, 6, 6, 6, 7, -1)): c.plant(path + 2 * i, be(v, 2))
+            ro, rh = c.run(0x06059820, (0x80, path))
+            ncalls = lambda x, a: sum(1 for k in x[2] if k[0] == a)
+            fin = lambda x: ('cell', (x[1][0].get(r + 0x7C), x[1][0].get(r + 0x7E)),
+                             'obj x,z', tuple(hex(word(x[1][0], o + k) or 0) for k in (12, 20)), 'face', hex(word(x[1][0], o + 8) >> 16 if word(x[1][0], o + 8) is not None else 0),
+                             'vel', tuple(hex(word(x[1][0], o + k) or 0) for k in (40, 48)), 'target', tuple(hex(word(x[1][0], o + k) or 0) for k in (60, 68)))
+            same = ro[1] == rh[1] and [k[0] for k in ro[2]] == [k[0] for k in rh[2]]      # the memory written and the calls' targets (the
+            print(f'[walk ENEMY_MOVE_SPEED={n}, {lab}] ' + ('SAME as off' if same else 'differs') +      # stubs' leftover registers aside)
+                  f'; move_to calls off {ncalls(ro, 0x0603C930)} on {ncalls(rh, 0x0603C930)}, wait_move off {ncalls(ro, 0x0603C9F0)} on {ncalls(rh, 0x0603C9F0)}')
+            if n == 5: print('    on after the walk:', fin(rh))
+
+
 def fast_cursor():
     """OPT_FAST_AUTO_CURSOR (15 Nov 2026), X007 x007_target_pick (0x06058804) in the AI's mode (1): the marker's speed and acceleration, and the
     frame waits (the pause per candidate 10 -> 5). Builds under TMP: off, fac (--opt FAST_AUTO_CURSOR). Three candidates, the chosen the third.
@@ -690,7 +729,7 @@ def pcm_return():
 
 CASES = {
     'parts_pool': parts_pool, 'pcm_return': pcm_return,
-    'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
+    'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
     'fire_thaw': fire_thaw, 'snow_freeze': snow_freeze,
     'healer': healer, 'music': music, 'difficulty': difficulty, 'counter_ko': counter_ko, 'counter_receive': counter_receive,
     'counter_gift': counter_gift,
