@@ -833,6 +833,20 @@ def layout_backfill(x, secs, pins, lo, hi, islands, by_size=False):
 
 
 def layout_fit(x, secs, pins, lo, hi, islands, near=None):
+    """layout_fit_(), and when a function finds no free part, again with each function put first into the parts only
+    the files that overwrite it also overwrite (retail debug mode, 30 Nov 2026, O178: X003's functions an overlay
+    overwrites took the best-fitting free parts, among them the resident ones that the head's functions need)"""
+    try:
+        return layout_fit_(x, secs, pins, lo, hi, islands, near)
+    except RelinkError as e:
+        if 'finds no free part' not in str(e): raise
+        try:
+            return layout_fit_(x, secs, pins, lo, hi, islands, near, specific=True)
+        except RelinkError:
+            raise e
+
+
+def layout_fit_(x, secs, pins, lo, hi, islands, near=None, specific=False):
     """{section: address} as layout()'s, but the functions placed biggest first, each into the free part (between
     the islands and the pinned functions) it fits best: for a region cut into many parts by islands, where the
     original's order leaves a gap before each island that the functions after it can't use (1ST: 84 islands, SGL's
@@ -877,7 +891,7 @@ def layout_fit(x, secs, pins, lo, hi, islands, near=None):
                 p = max(p, (near[n] + 4 - 4096 + al - 1) // al * al)
                 if not hybrid.near(near[n], p): continue
             if p + sz > g[1] or not lab(g[0], g[1]) <= own: continue
-            k = (g[1] - p - sz, p)
+            k = (-len(lab(g[0], g[1])) if specific else 0, g[1] - p - sz, p)
             if best is None or k < best[0]: best = (k, g, p)
         if best is None:
             raise RelinkError(f'{a:08X} ({sz} bytes) finds no free part' + (f' within a bra of its pin' if n in near else '')
