@@ -86,6 +86,14 @@ def _stall_watch(host):
             if not said and time.time() - since > STALL_SECONDS:
                 print(f'\n# libretro_host: no frame for {STALL_SECONDS} s after frame {n}; the threads:', file=sys.stderr, flush=True)
                 faulthandler.dump_traceback(file=sys.stderr, all_threads=True); said = True
+                try:                      # also a file of its own: a parent that captures this process's output loses it
+                    from paths import WORK                                   # when the job is killed
+                    d = os.path.join(WORK, 'jobq', 'stalls'); os.makedirs(d, exist_ok=True)
+                    with open(os.path.join(d, f'{time.strftime("%m%d_%H%M%S")}_{os.getpid()}.txt'), 'w') as f:
+                        f.write(f'{" ".join(sys.argv)}\nno frame for {STALL_SECONDS} s after frame {n}\n'); f.flush()
+                        faulthandler.dump_traceback(file=f, all_threads=True)
+                except Exception:
+                    pass
     host._stall_thread = threading.Thread(target=watch, daemon=True, name='stall-watch'); host._stall_thread.start()
 
 
