@@ -58,7 +58,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -485,6 +485,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('default_off: true or false, on a mod')
     if 'multi_campaign' in m and (not is_mod or not isinstance(m['multi_campaign'], bool)):
         e.append('multi_campaign: true or false, on a mod')
+    if 'cart_only' in m and (not is_mod or not isinstance(m['cart_only'], bool)):
+        e.append('cart_only: true or false, on a mod ("4MB only": it works only with the 4 MB RAM cartridge, and does nothing without one)')
     if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
         e.append('default: true or false, on a template')
     if 'standalone_of' in m and (not is_template(m) or not isinstance(m['standalone_of'], str) or len(m.get('scenarios') or ()) != 1):
@@ -566,7 +568,7 @@ def normalise(m, fpath, user=False):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
-    m.setdefault('multi_campaign', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
+    m.setdefault('multi_campaign', False); m.setdefault('cart_only', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
     if m['kind'] == 'mod':
         m.setdefault('adds_characters', 0)
@@ -1483,6 +1485,11 @@ def plan(cat, sel, env):
             issues.append({'level': 'bad', 'item': x, 'text': wording.t('msg.plan.step_over_the_largest', name=cat.items[x]['name'], n=info['count'],
                                                                          fits=max(t['fits'] for t in info['steps']))})
     step_cart = [cat.items[x]['name'] for x, info in ext_steps.items() if info['cartridge']]     # a cartridge-only step is built (the specials list's 120 / 300 / 512)
+    only_cart = [cat.items[x]['name'] for x in on if cat.items[x].get('cart_only')]          # "4MB only" mods: they work only with the cartridge
+    if only_cart and target == 'none':
+        issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
+                       'tech': 'a 4MB-only mod + target none',
+                       'text': wording.t('msg.plan.cart_only_needs_the_cartridge', names=_and().join(only_cart))})
     player_settings = {i: dict(v) for i, v in settings.items()}
     for xid, info in ext_steps.items():
         settings[xid] = dict(settings.get(xid) or {}, step=info['effective'] or 'auto')
@@ -1579,7 +1586,7 @@ def plan(cat, sel, env):
             order.insert(order.index('save') + 1, 'save_where')
     ram_used = limits.get('ram', {}).get('value') or 0
     needs_cart = ram_used > TARGETS['none']['ram']
-    wants_cart = needs_cart or japanese_multi or files_cart or bool(step_cart)      # (files_cart: the directory table goes on the cartridge; step_cart: an Extension's cartridge-only step)
+    wants_cart = needs_cart or japanese_multi or files_cart or bool(step_cart) or bool(only_cart)      # (files_cart: the directory table goes on the cartridge; step_cart: an Extension's cartridge-only step)
     if step_cart and target == 'none':
         issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
                        'tech': 'an Extension step that needs the 4 MB cartridge + target none',

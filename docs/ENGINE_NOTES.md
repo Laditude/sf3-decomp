@@ -4863,6 +4863,29 @@ as it is.
     deferred read of ITEM_CG saves nothing visible in a combat exit (it saves its 0.4-0.7 s at scene changes, where the reads are serial).
   - **No room for a RAM cache**: eight work-RAM snapshots (map phase, mid-combat, before the exit, after it, two combats; 1 MB LWRAM + 1 MB HWRAM) hold no 4 KB page zero in
     all of them; ITEM_CG's 0x002D0000-0x002E787C region is intact in the map phase and overwritten 15 KB to 62 KB by a combat (X014's scratch).
+- **The RAM cartridge read cache** ("4MB only", `OPT_RAMCART_CACHE`, 30 Nov 2026, branch ramcart-cache; `decomp/s3/1st.c` RC_* macros; not measured on hardware).
+  - *Set-up* (`s1st_cd_init`, before GFS, so the directory-on-cartridge builds are covered too): read the ID byte 0x24FFFFFF; only 0x5C (the 4 MB cartridge) goes on
+    (0x5A, the 1 MB one, is too small; open bus or any other value: nothing else runs). Then, as Sega's Saturn Technical Bulletin 47 ("Extended RAM cartridge", Sega
+    Technical Bulletins STN-47) gives the sequence: write 1 as a word to 0x257EFFFE; SCU A-bus set register 0x25FE00B0 = 0x23301FF0 (only CS0 and CS1 set); A-bus
+    refresh 0x25FE00B8 = 0x13. (The values agree with the earlier SF3X cartridge code, which had them from libyaul's dram-cart init; STN-46 is the data ROM cartridge:
+    0x13301FF0 for 150 ns ROM, a different case.) Then a write and read-back at both ends of the room (0x22440080, 0x227EFFFC) and the cache emptied. Beetle gives the
+    cartridge RAM at once with no register, so this sequence has run only as writes Beetle ignores: **unverified on real hardware**, as is the copy speed.
+  - *Where in the queue*: `s1st_load_cb` (a read queued): the key is the file's GFS directory entry (words 0-1 of 12 bytes at `*0x06024618 + id * 12`: the disc address
+    and the size, so a scenario bank's directory, which gives an id another extent, never matches a stale entry: no flush on a bank switch), the byte offset and the bytes
+    asked (0xFFFFF+ normalised to "whole file"). A read into work RAM (0x002xxxxx or 0x060xxxxx, 4-byte aligned) that is in the cache gets no load slot and no GFS call
+    (no seek, no read-ahead): its record carries the entry (+28) and the length (+12). A read-ahead (no address) of a cached file is skipped the same way. `s1st_load_job`:
+    a record carrying an entry is "read" by a copy of 64 KB a frame from the cartridge to the address (cache-through), the record then closes as a read does (callback,
+    next record), and the slot's sector count is not touched. A first read keeps its file: when a read that GFS served finishes, before its callback, its bytes are
+    copied to the cartridge (synchronously, in the job). A read that continues a read-ahead (slot with sectors left: the map's prefetch at a combat's exit followed by
+    `x002_scene_files(2)`) is kept only when the prefetch's own key (per slot, 12 bytes at 0x22440060 + the slot's offset) is the same.
+  - *Budget and eviction*: 0x22440000-0x227EFFFF (the cartridge's first 256 KB stay with `BANK_DIR_CART` and the Extended specials' cartridge steps): header 0x22440000
+    (magic 'RCC1', write point, entry ring position, the copy under way, counters: hits +32, fills +36, bytes served +40 and filled +44), 128 entries of 32 bytes at
+    +0x100, data at 0x22442000 (3.5 MB) written round a ring (first in, first out); a file goes at the write point (to the start when it does not fit), the entries
+    it overwrites are dropped, none over 512 KB, none that a queued record holds (it is skipped then). A hit does not refresh it.
+  - *Flush and drop*: `s1st_load_flush` and `s1st_load_drop` end a cached copy under way with its record.
+  - *Expected effect* (study numbers, `Work/runs/agents/2026-11-30_combat1.md`): the exit's map (159-192 sectors, 1.6-1.8 s with seek on the all-in-one) and the entry's stage,
+    pack and X045.BIN (about 1.2 s) from the second combat of a battle; copying 390 KB at 2-8 MB/s is 0.05-0.2 s. The first fill of the map is a synchronous copy of the
+    same size in the load job (0.05-0.2 s without frames).
 - **Re-reads at scene starts and combat exits (O85, 26 Nov 2026 p13d, CD-log read logs)**: ITEM_CG.DAT (to 0x002D0000) is
   read again at every combat exit on retail S3 too (battle 301: 14 reads, one a combat exit, `l_s3ret`): the original's
   own. The leader's sheet after the map at each scene start is the original's pattern too (retail S3: CBW07.CHP after

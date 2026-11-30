@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "ramcart-cache",
+  "kind": "mod",
+  "status": "available",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "RAMCART_CACHE"
+  ],
+  "cart_only": true,
+  "source": {
+    "type": "decomp-option",
+    "item": "RAMCART_CACHE"
+  },
+  "x-decided": "30 Nov 2026 (the user, DECISIONS rounds 59-60): load times first, then RAM, storage and disc space; combat scenes load too often; 'we can just add a 4MB only variation of mods that would make use of the extra RAM in any notable way'. Different random outcomes from the changed timing are fine; no song starts at another time.",
+  "x-built": "30 Nov 2026: engine switch RAMCART_CACHE (decomp/include/options.h), 1ST only (decomp/s3/1st.c: s1st_cd_init, s1st_load_cb, s1st_load_job, s1st_load_flush, s1st_load_drop). Off byte-identical. The cartridge is set up at the boot only when its ID byte reads 0x5C; without it the game plays as without the mod. Not tested on real hardware.",
+  "x-open": "The cartridge's bus set-up (ID check, initialisation word, A-bus registers) and the copy speed are unproven on a real Saturn; the saving per combat is an estimate until then. Mods that need the same cartridge room (the Extended specials' cartridge steps) keep their own part, 0x22400000-0x2243FFFF."
+}

@@ -176,6 +176,23 @@
 #define OPT_FIX_CD_STALL 0
 #endif
 
+/* RAMCART_CACHE ("4MB only"; the user, DECISIONS rounds 59-60: load times first, "a '4MB only' variation of mods that would make
+ * use of the extra RAM"): 1ST's CD read queue (s1st_load_cb 0x06012238, s1st_load_job 0x06011CA0, s1st_load_flush,
+ * s1st_load_drop) keeps each file it reads into work RAM in the 4 MB RAM cartridge (A-bus CS0, 0x22440000-0x227EFFFF, a ring
+ * of 3.5 MB: first in, first out, no file over 512 KB) and serves later reads of the same bytes by a copy from there, 64 KB a
+ * frame: the battle map each combat exit re-reads (159-192 sectors, 1.6-1.8 s), the combat entry's stage, pack and X045.BIN,
+ * the scene starts' repeats (CBW00.CHP, ITEM_CG.DAT). A read-ahead (a queued read with no address) of a cached file is skipped.
+ * The cartridge is set up at the boot (s1st_cd_init: ID byte 0x5C at 0x24FFFFFF, 1 written as a word to 0x257EFFFE, SCU A-bus
+ * set register 0x25FE00B0 = 0x23301FF0, refresh 0x25FE00B8 = 0x13: Sega's Saturn Technical Bulletin 47, "Extended RAM
+ * cartridge"); without a 4 MB cartridge (any other ID byte) the build reads that byte and plays as without the option. NOT
+ * VERIFIED ON REAL HARDWARE: the set-up and the copy speed (Beetle needs no set-up and gives the cartridge no wait states).
+ * Key: the file's directory entry (disc address and size), byte offset and bytes asked, so a scenario bank's directory
+ * switch needs no flush. docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
+ * Off, 1ST is byte-identical */
+#ifndef OPT_RAMCART_CACHE
+#define OPT_RAMCART_CACHE 0
+#endif
+
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
  * some of the Kraken's parts, so those spells never work on them, where the other limbs have 25 and 25. With the
  * option they are 20 and 20 (the user's decision, 12 Nov 2026; the patch wizard's community fix uses 25): S3's 0xA4
