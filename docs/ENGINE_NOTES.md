@@ -7177,3 +7177,11 @@ table in every build's map; dropping them renumbers every `BANKSYM_`.
 ## Map texture animations in 16-bit words (28 Nov 2026, sync7)
 
 The map files' header word 6 (+0x18) points at the texture animation table (water, fountains, flames): runs of {texture handle, width, height, wait, {frame offset, wait} ..., end 0xFFFE}, list end 0xFFFF. S1's own X006 (0x0604696C) reads it in 16-bit words; S3's X006 (`x006_texanim_init` 0x06044688, `x006_texanim_frame` 0x0604473C) in 32-bit words. The ports of S1 and S2 kept the 16-bit table, which S3's reader sees as no animation (the fountain of Central Saraband in the Synchronology stood still; 0 animations on all 221 ported maps by a model of the init). `tools/port/mpd_anims.py widen_anims` rewrites it as 32-bit words in the header area's free space (below 0x2000) and repoints word 6; 85 of S1's 109 and 50 of S2's 112 maps have one. OPT_FIX_MAP_ANIMS, build step only. The S3 and Premium Disc maps already use 32 bits.
+### Bank block read once at a new game (30 Nov 2026, branch bank-load-once)
+`bank_load_block` (decomp/s3/banks.c) reads the root directory (28 sectors), the bank file (3) and the bank's directory (33-35), 87 V-blanks. A new game portal
+(`bank_scene_request` -> `bank_enter` -> `bank_new_game`) ran it twice: `bank_enter`'s switch loaded bank b (S3 -> S1, S3 -> the Synchronology's first bank), then
+`bank_new_game(b, mode, other)` called it again for the same b on its non-keep path (144-148 V-blanks in the logs test_s1 and off_sync). The second load changes
+nothing (same buffer, directory and swaps; CAMPSEL_IMPORT and X033's carry of records 0-19 and the force nibbles are not touched by it). New static `bank_fresh` = b + 1,
+set by a successful `bank_load_block` (cleared at its start, so any load or failure clears it), cleared by `bank_scene_request` before the portal's `bank_enter` and by
+`bank_after_load`; `bank_new_game` skips its load when it equals b + 1 and consumes it. A new game with b equal to the active bank (no switch, so no fresh load) still loads
+as before, which keeps `bank_stale` (swaps rewritten, X002 reloads its module set). The keep path (BANK_TR_NEW_GAME, other 2) never loaded.

@@ -119,6 +119,10 @@ static const BankFile *bank_block;                             /* 0: the engine'
 static u32 bank_last;                                          /* bank << 16 | the scene that ran last; ~0 none */
 static u32 bank_dir_now;                                       /* the directory GFS has: 0 the root */
 static u32 bank_file_miss;                                     /* the last id the map didn't have (SF3X PORT_MISS) */
+/* (30 Nov 2026) b + 1 when bank_enter's switch has just read bank b's block, directory and swaps (bank_scene_request clears it
+ * before the portal's bank_enter): bank_new_game then skips its own bank_load_block (a second read of the root directory,
+ * _BANKn and the bank's directory, 144-148 V-blanks at a new game). Any load clears it, a failed one leaves it 0 */
+static u32 bank_fresh;
 static u32 bank_armed;                                         /* a new game since the last save read */
 static u32 bank_stale;                                         /* the swaps changed: X002 loads its module set again at
                                                                 * the next scene (12 Nov 2026: a save read into a bank
@@ -232,6 +236,7 @@ static s32 bank_load_block(u32 b)
 {
     const BankFile *f = (const BankFile *)bank_buffer;
     u32 id = bank_file_ids[b];
+    bank_fresh = 0;
     bank_swaps(0);
     bank_block = 0;
     if (id) {
@@ -243,6 +248,7 @@ static s32 bank_load_block(u32 b)
         bank_block = f;
         bank_directory(f->dir);
         bank_swaps(1);
+        bank_fresh = b + 1;
     } else if (b != BANK_S3) {
         return -1;
     }
@@ -788,6 +794,7 @@ s32 bank_scene_request(void)
         if (p->number != to) continue;
         if ((p->flags & BANK_PORTAL_NEW_GAME) && !bank_armed) continue;
         pt = *p;                                             /* the switch replaces the buffer p points into */
+        bank_fresh = 0;
         if (bank_enter(pt.bank, pt.scene, pt.entry) == 0) {
 #if BANK_SYNC
             /* (the Synchronology) the portal says which game: the cut's (BANK_PORTAL_CUT) or one scenario's (a campaign
@@ -897,7 +904,8 @@ void bank_new_game(u32 b, u32 mode, u32 other)
         bank_campaign.bank = b;
         bank_campaign.entered = BIT8(b);
         bank_armed = 0;
-        if (bank_load_block(b) < 0) return;
+        if (bank_fresh == b + 1) bank_fresh = 0;             /* (read by the switch just before: same block, tables, swaps) */
+        else if (bank_load_block(b) < 0) return;
     }
     if (!bank_block || !(ofs = bank_block->new_game_at)) return;
 #else
@@ -905,7 +913,9 @@ void bank_new_game(u32 b, u32 mode, u32 other)
     bank_campaign.bank = b;
     bank_campaign.entered = BIT8(b);
     bank_armed = 0;
-    if (bank_load_block(b) < 0 || !bank_block || !(ofs = bank_block->new_game_at)) return;
+    if (bank_fresh == b + 1) bank_fresh = 0;
+    else if (bank_load_block(b) < 0) return;
+    if (!bank_block || !(ofs = bank_block->new_game_at)) return;
 #endif
     if (ofs + sizeof(BankNewGame) > BANK_BUFFER_BYTES) return;        /* (the builder keeps it inside the buffer) */
     ng = (const BankNewGame *)((const u8 *)bank_block + ofs);
@@ -984,6 +994,7 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
     u8 *d = (u8 *)&bank_campaign;
     u32 k, v = version & 0xFFF0, was = bank_campaign.bank;
     bank_armed = 0;
+    bank_fresh = 0;
     bank_last = 0xFFFFFFFF;
     if (saved && saved->version == BANK_CAMPAIGN_VERSION) {
         for (k = 0; k < sizeof bank_campaign; k++) d[k] = s[k];
