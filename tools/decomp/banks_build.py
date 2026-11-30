@@ -237,7 +237,9 @@ BATTLE_ADDR, BATTLE_END = 0x0605C400, 0x0605C608     # banks.h BANK_BATTLE_ADDR;
 # go after X007's code, before the battle block at BATTLE_ADDR, and S1's AI search (1,920 bytes) after X013's code, so the
 # relink (relink_modules.ROOM) ends their code that many bytes before the region's end, whatever the switches add. Both
 # scenarios share the relinked set, so S2 gives the room up too. `banks` still checks the real sizes (put_in_region)
-S1_X007_ROOM = 2176                                  # before BATTLE_ADDR
+S1_X007_ROOM = 2168                                  # before BATTLE_ADDR (S1's blob is exactly 2,168 bytes: 30 Nov 2026 measured with
+                                                     # transplant.build; it was 2,176, 8 bytes spare, until Retail debug mode in the Synchronology
+                                                     # build was 6 over; `banks` put_in_region still checks the real size)
 S1_X013_ROOM = 1920                                  # before the region's end
 BT_S1_RULES, BT_NO_SETS, BT_S2_RULES, BT_SLOTS_40 = 1, 2, 4, 8   # banks.h BANK_BT_*
 STUB = bytes.fromhex('d001402b00090009')           # a scene file's slot: mov.l @(pc),r0; jmp @r0; nop; nop; .long target

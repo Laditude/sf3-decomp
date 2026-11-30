@@ -1622,14 +1622,14 @@ fit". Cause: with the layer and a switch such as `FIX_HUD_FACE_CURSOR`, X007's r
 order (`layout()`); a big function that did not fit before the island at 0x0605A1CC jumped past it and left 2,800 bytes
 unused, so the last functions ended at 0x0605C4BC, past the battle block, though the functions themselves (29,226 bytes)
 would have ended at 0x0605B882. Fix, `relink_modules.ROOM` (set by `banks_build.relink`, so the relinked set is the same for S1
-and S2): the layout is told that the region ends `ROOM[module]` bytes early (X007: `S1_X007_ROOM` 2,176 before the battle block,
+and S2): the layout is told that the region ends `ROOM[module]` bytes early (X007: `S1_X007_ROOM` 2,168 (2,176 until 30 Nov 2026) before the battle block,
 plus the block's 520 bytes; X013: `S1_X013_ROOM` 1,920, S1's AI search). The original's order then fails and `layout_fit`
 (biggest first, best fit) takes over; if that fails too (X013: its combat-data parts hold only the functions that were there,
 so best-fit strands bytes) `layout_backfill` (new: the original's order, later functions into the parts it skipped; or the
 biggest first from the start with the smaller ones into the skipped parts) is tried. Only when none fits, the error names the
 sizes (functions + islands against the bytes left); nothing is dropped, and `banks` still checks the real transplant sizes
 (`put_in_region`). Without `ROOM` (the S3 builder, no switches) the first two layouts are tried exactly as before.
-X007 ends at 0x0605BB80 (S1's functions 0x0605BB80-0x0605C3F8, the block at 0x0605C400), X013 at 0x06086134 (the AI search at
+X007 ends at 0x0605BB88 (S1's functions 0x0605BB88-0x0605C400; X007 ended at 0x0605BB80 until 30 Nov 2026; the block at 0x0605C400), X013 at 0x06086134 (the AI search at
 the same place). Three more things stopped the full Definitive set on the way, all fixed: (1) the relink knew no `HELPER()`
 (16 Nov: X007's 06058CE8, X012's five, X013's 06084C00 are not in the option-off packed build the relink follows): it now
 adds a report line for a `HELPER` function the C defines, its slot the tail of the function holding it; (2) the 55ef9fe
