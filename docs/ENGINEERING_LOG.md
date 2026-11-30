@@ -1992,3 +1992,12 @@ decomp/drv68k/lv3.c `midi_note_on` / `midi_note_off`, switch `FIX_SND_SLOT_LRU` 
 - **Checks**: switch off byte-identical to before; rtest lv3 switch off all same; tick bench (snd_fix_test.py, new tools/drv68k/slot_lru_test.py) with effects on
   players 2-7: effects start as often, slot occupancy the same; Beetle 0x26 39 -> 0, 0x31 83 -> 8 click events in 60 s (ENGINE_NOTES, "Slot choice cuts release tails").
 - **Not changed**: program 2's hard attack (CK3), the priority order when no slot is free, S1's driver 2.08 (no C).
+## Combat scene loads measured, LD4 not built (combat1, 30 Nov 2026, branch combat-load-1)
+
+- Read-only diagnosis: `emu/combat_probe.py` (a battle state, units AI-led, per-V-blank CD record, optional RAM snapshots and pokes) and `emu/combat_windows.py`
+  (black windows split into combat entry / exit with reads, seek, transfer and the remainder). The user's RetroArch states load in the Beetle harness only with the 4 MB
+  cartridge option (saved with it; without it `retro_unserialize` fails).
+- Result and ENGINE_NOTES "Combat load anatomy": a combat is about 4.1 s of black on every image (original included); the all-in-one adds at most 0.15 s.
+- LD4 (cache ITEM_CG.DAT, CBW00.CHP, the repeated `_SxX017`): not built. No free RAM (8 snapshots, no zero page in all), and the poke test shows the ITEM_CG read is off the
+  exit's critical path (same window with the read moved under the lit map). `_SxX017`'s second read is in `banks.c` (another branch). The in-cartridge form is the
+  "4MB only" variation proposed in the report. No engine or catalog change in this commit; no jobs queued (nothing to build).
