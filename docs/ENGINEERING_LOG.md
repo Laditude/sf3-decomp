@@ -2038,3 +2038,4 @@ decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRI
   `x022_portrait_show` puts the face command at SP_BOX/2 (the window's centre; the face command's +8/+10 were 32, 32). The face's word 26 size is 48 wide / 6.
 - **Checked**: see Work/runs/agents/2026-11-29_spconv_handover.md (queued jobs spc_*). The `build_modules --pack` of X017 / X022 with the preset fails on
   main as well (no room by that tool alone); the builder's own relink is the check.
+- 30 Nov 2026, wide ids phase 1 (47a): SGL's two caps are PLATFORM_PC variables (sgl_cap_points, sgl_cap_polys; sf3.h) read by sgl_screen_init (1st_sgl5.c, GBR+136's two halves) and 1ST's combat reset of GBR+136 (1st.c); Saturn code untouched, proof w1_fit/w1_fit_sync (ident covers 1ST.BIN).

@@ -688,7 +688,11 @@ ORIG(0x060111C0) void s1st_frame_wait(s32 n)
         MEM16(0x060243E4) = MEM16(0x060FFC74);
         MEM16(0x060243E0) = MEM16(0x060FFC76);
         MEM16(0x060243E2) = MEM16(0x060FFCA4);
+#ifdef PLATFORM_PC
+        MEM16(0x060FFC88) = (u16)sgl_cap_polys;   /* PLATFORM_PC: the polygon cap variable, not the word */
+#else
         MEM16(0x060FFC88) = MEM16(0x06010152);
+#endif
         s1st_E722();
         s1st_11198(1);
         s1st_slave_func(FN(0x06011188), 0);
