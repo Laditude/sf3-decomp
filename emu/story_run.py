@@ -52,6 +52,9 @@ window table (0x0603BEC0, 12 x 56 bytes) goes from empty to in use, once per sce
 is set long before the window opens, and moves on when the line ends)."""
 import os, sys, re, json, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
+# (1 Dec 2026) long runs read the image from memory (libretro_host SF3_CDCACHE: the core's CD read thread froze long runs
+# during CD loading; the drive's timing is unchanged); SF3_CDCACHE=0 opts out
+os.environ.setdefault('SF3_CDCACHE', '1')
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
 sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'text'))
 import x5lib
