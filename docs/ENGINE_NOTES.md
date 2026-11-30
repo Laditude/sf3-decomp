@@ -7185,3 +7185,22 @@ nothing (same buffer, directory and swaps; CAMPSEL_IMPORT and X033's carry of re
 set by a successful `bank_load_block` (cleared at its start, so any load or failure clears it), cleared by `bank_scene_request` before the portal's `bank_enter` and by
 `bank_after_load`; `bank_new_game` skips its load when it equals b + 1 and consumes it. A new game with b equal to the active bank (no switch, so no fresh load) still loads
 as before, which keeps `bank_stale` (swaps rewritten, X002 reloads its module set). The keep path (BANK_TR_NEW_GAME, other 2) never loaded.
+  or layer change. The Synchronology (`BANK_SYNC`, bank mode cut) enters 38.1 as S2's docks hand over to S1; `bank_sync_on()` kept the approach there (changed 30 Nov 2026: see "What S1's opening shows, and where the Synchronology's starts").
+
+
+## What S1's opening shows, and where the Synchronology's starts (30 Nov 2026, branch s1-sync-start; DECISIONS rounds 57 / 59, S1O1)
+
+Watched on the Synchronology image (`emu/scene_probe.py` from a state at the switch, a screenshot every 20 to 25 frames; 38.1 entered from S2's docks):
+- **Scene 38.1 is two things one after the other.** (1) the chapter 1 card ("Nightmare in the Floating City of Saraband", stile 1 of the bank's STTL1.SPR, started by
+  `f_0605F810(1, 0)`) over black for about 700 frames, the map not drawn; (2) after it the game state already names scene 39 (`f_0605E074` writes GS +0x10 = 0x27 at its start),
+  but the code running is still X1OP101's `f_0605E074`: black fading in at once on the overworld (sea, coast, forest), the camera flying in over the land to the
+  floating city seen from above, ending in the white fade (about 1,150 frames after the card). `x022_wait(n)` is about 2 frames a unit here. The harness's "scene 39 first
+  seen" is therefore the start of the flight, not of X1OP102.
+- **X1OP102 starts after the white fade** with the Republic district at street level: the camera panning over the roofs and the alleys with townspeople walking, on to the group
+  of three (the masked monk approaching the flower girl, `f_0605E268`'s actors 0x3D-0x3F), then Masqurin and Grace. This district flyover with the actors moving is what the
+  user's S1O1 asks the Synchronology to start at, and it is the first part of X1OP102, not of `f_0605E074`: the overworld part is all of `f_0605E074` (its camera moves,
+  pitch loops and the white fade at its end), the district part begins where it returns.
+- **The cut** is therefore the whole picture of `f_0605E074`, the same one `OPT_CAMPAIGN_SELECT` already skipped for the all-in-one's S1 campaign (round 54): the `!bank_sync_on()`
+  condition is gone, so the Synchronology skips it too and plays the card, then X1OP102 from its first frame. The state kept is the list in the section above (the chapter card
+  stays: it is not this function's). **The two cases now coincide**: the all-in-one's S1 campaign also starts at X1OP102's first frame, which is the district flyover, not at the
+  monk's approach (reached in X1OP102 some 300 frames later); starting at the monk would take a second cut inside X1OP102 (open question for the user).

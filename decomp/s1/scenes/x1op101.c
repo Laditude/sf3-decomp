@@ -60,13 +60,17 @@ ORIG(0x0605E074) undefined4 f_0605E074(void)
   iVar2 = x022_actor_get((u8)((int)*(undefined1 *)((*(volatile u32 *)0x0602A054) + 0x100)));
   *(undefined1 *)(iVar2 + 0x5c) = 0;
 #if OPT_CAMPAIGN_SELECT
-  /* (28 Nov 2026, DECISIONS round 54) The all-in-one Definitive's Scenario 1 starts in Saraband with the masked monk and the
-   * flower girl (scene 39, X1OP102), not with the camera's approach to the town: this scene keeps what it sets up for the
+  /* (28 Nov 2026, DECISIONS round 54; the Synchronology 30 Nov 2026, round 57 / 59 S1O1) With the Campaign select (the all-in-one
+   * Definitive, whose S1 campaign and Synchronology both come through here) S1's opening skips the camera's flight over the
+   * overworld to the floating city (everything below: the pitch loops, the two approaches, the white fade that ends them is
+   * this scene's last act) and goes on at once to scene 39 (X1OP102), whose own first part is the flyover of Saraband's Republic
+   * district with the actors walking about, then the masked monk and the flower girl. This scene keeps what it sets up for the
    * next one (the scene's music, the next scene 0x27.1 and its files, the camera's fields 39 does not set itself: the pitch
    * CAMH(0) where the approach's two loops leave it, 0xE800 - 0x10 * (0x80 + 0x3C), CAMW(8), CAMW(24), the fade length 30
-   * its fade-in uses, the sight setting 1ST 0x0600CC7C, the leader's sprite shown) and ends at once. Not in the Synchronology,
-   * whose S2 -> S1 switch plays the approach as before (bank_sync_on); not in S1's own disc or Standalone (the switch is off) */
-  if (!bank_sync_on()) {
+   * its fade-in uses, the sight setting 1ST 0x0600CC7C, the leader's sprite shown) and ends at once. The chapter 1 card is not
+   * this function's (f_0605F810(1, 0) above starts its task; it runs its own time). Not in S1's own disc or Standalone (the
+   * switch is off: the original approach) */
+  {
     CAMH(0) = 0xe800 - 0x10 * (0x80 + 0x3c);
     (*(volatile u32 *)0x06023AF4) = 0x1e;
     x002_flag_clear(0x134);
