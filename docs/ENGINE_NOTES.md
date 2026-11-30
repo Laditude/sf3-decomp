@@ -778,8 +778,18 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   0x060D0E98 polygon records (36 bytes each, linked to the previous record of the same bucket; the
   slave's write pointer is kept in GBR+0x34 between jobs and in r11 during one), 0x060EB628
   transformed vertices (+0x10 used), 0x060ED628, 0x060EE228 draw-job queue, 0x25A78000 (VDP1
-  VRAM), 0x060FA000 object pool, 0x060F9DA8 matrix stack. Nothing bounds the polygon records: a
-  job with a bad polygon count runs past 0x060EB628 into everything above.
+  VRAM), 0x060FA000 object pool, 0x060F9DA8 matrix stack. The polygon records ARE bounded (corrected 30 Nov 2026,
+  request 47; the earlier note "Nothing bounds the polygon records" was wrong): the size word at 0x06010158 sets the room.
+  `sgl_screen_init` (`decomp/s3/1st_sgl5.c:821-823`) reads it and sets GBR+48, the record write limit, to the record base
+  (0x06021490) - 36 + size/2; the frame flip (`1st_sgl4.c:381-386`) xors GBR+64 with size/2 and sets GBR+48 = base + (GBR+64 +
+  size/2) - 36, so the two halves of the record area are size/2 apart. The count caps are 16-bit values in the same screen set-up
+  (`1st_sgl5.c:832-834`): 0x06010150 (points) goes to the low half and 0x06010152 (polygons) to the high half of GBR+136
+  (big-endian, so `SGL_G16(136)` is the polygon cap). `SGL_RESERVE` (`1st_sgl2.c:594`, 806) compares the running polygon count
+  (high half of GBR+116) against the high half and `sgl_cmd_queue_obj` (`1st_sgl5.c:1059-1065`) tests an object's point count
+  (obj[1], 512 on the Saturn) against the low half and its polygon count (obj[3]) added to the running count against the high
+  half: an object past either cap is dropped, not drawn, so a bad count in a job is refused rather than run past 0x060EB628.
+  Both caps pack into one word, so a PC maximum is 65,535 each. The slave's own GBR+136 is a different counter
+  (`1st_sgl7.c:38, 611`: polygons dropped as facing away) *(unproven: that the slave's work area is a separate block)*.
 - (verified) Draw-job queue records: {0x30, function, argument} = call (e.g. X006 0x06044E38);
   {0x14, 5 words copied from the model's PDATA, 12-word matrix} = polygon model, done on the slave
   by 1ST 0x06015EEC (per polygon: 3 normal rows by mac.l, a 9-way jump table at 0x06016270 by the
