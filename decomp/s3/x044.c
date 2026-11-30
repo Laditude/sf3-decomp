@@ -8,6 +8,7 @@
  * helpers. */
 #include "sf3.h"
 #include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (as X014's x014_model_render) */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (x044_effect_slot, as X014's) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -3187,6 +3188,13 @@ ORIG(0x0607CF30) s32 x044_model_scale_of(u8 *m)
 ORIG(0x0607CF78) s32 x044_effect_slot(s32 k)
 {
     u32 b = (u8)k;
+#ifdef PLATFORM_PC
+    /* OPT_WIDE_SPELLS: as x014_effect_slot (this module has no PD's 78: from 74 up the PC's table) */
+    if (OPT(WIDE_SPELLS) && !(k & 0x8000)) {
+        b = pc_spell_fx_id(k);
+        if (b >= 74u) return ((s16 *)PC_SZ_FX_SPELL)[b];
+    }
+#endif
     if (!(k & 0x8000))
         return ((s16 *)0x0607E9D4)[b % 74];
     return ((s16 *)0x0607EA68)[b % 37];
