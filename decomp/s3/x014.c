@@ -10,6 +10,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the tint list's added rows on or off (CFG_TINTS) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (x014_model_render) */
+#include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the level-up message, the effect slots) */
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
@@ -2720,12 +2721,12 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
         u8 *s = r + *p * 2;
         if (s[0x25] > 1) {
             s1st_sound(0x257);
-            x003_msg_arg_set(r[*p * 2 + 0x24], 4);
+            x003_msg_arg_set(SPELL_UGETI(r, *p * 2 + 0x24), 4);
             x003_msg_arg_set(r[*p * 2 + 0x25], 5);
             x014_message(msg + 2, 0);                      /* 0x921: a spell's level */
-        } else if (s[0x24]) {
+        } else if (SPELL_UGETI(s, 0x24)) {
             s1st_sound(0x257);
-            x003_msg_arg_set(r[*p * 2 + 0x24], 4);
+            x003_msg_arg_set(SPELL_UGETI(r, *p * 2 + 0x24), 4);
             x014_message(msg + 1, 0);                      /* 0x920: a new spell */
         }
         x014_msg_wait();
@@ -9125,6 +9126,14 @@ ORIG(0x06098EE0) s32 x014_model_scale_of(u8 *m)
 ORIG(0x06098F28) s32 x014_effect_slot(s32 k)
 {
     u32 b = (u8)k;
+#ifdef PLATFORM_PC
+    /* OPT_WIDE_SPELLS: the spell's full id (X013 noted it with the word, wide_spells.h pc_spell_fx_id); from the original's count up
+     * the slot is the PC's table (PC_SZ_FX_SPELL, docs/PC_SIZES.md P9), below it the original's mapping as before */
+    if (OPT(WIDE_SPELLS) && !(k & 0x8000)) {
+        b = pc_spell_fx_id(k);
+        if (b >= (BANK_PD_COMBAT ? 78u : 74u)) return ((s16 *)PC_SZ_FX_SPELL)[b];
+    }
+#endif
 #if BANK_PD_COMBAT
     /* the PD's 78 (difference 38): its spells 74-77 take blocks 70, 65, 33 and 71 (the PD's EFFECT.BIN, pd_effects.py);
      * the table's last four entries don't fit before S3's special table, so they are here */
