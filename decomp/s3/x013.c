@@ -6,6 +6,7 @@
  * Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
 
@@ -91,7 +92,7 @@ s32 x013_damage(s32 x);
 #define U_4C(r)      (*(s16 *)((r) + 0x4C))  /* 14: (?) halves the damage (0x060824E0), no counter (0x06082DDC) */
 #define U_HP(r)      (*(s16 *)((r) + 0x82))
 #define U_MOVETYPE(r) ((r)[0x51])       /* movement type (5, 6 fly) */
-#define U_CLASS(r)   ((r)[0x78])        /* class (monsters: monster id) */
+#define U_CLASS(r)   CLS_REC(r)         /* class (monsters: monster id; OPT_WIDE_CLASSES: the PC's 16 bits for a character) */
 #define U_MAPX(r)    ((r)[0x7C])        /* map position */
 #define U_HEIGHT(r)  ((r)[0x7D])
 #define U_MAPZ(r)    ((r)[0x7E])
@@ -427,6 +428,9 @@ ORIG(0x060825B0) s32 x013_9A_high(s32 unit)
 __attribute__((optimize("no-jump-tables", "no-bit-tests")))
 ORIG(0x060825CC) s32 x013_is_healer_class(s32 cls)
 {
+#ifdef PLATFORM_PC
+    if (OPT(WIDE_CLASSES) && cls >= 256) return pc_cls_healer(cls);    /* a wide class: the table's flag (the list below is the original's ids) */
+#endif
     if (cls == 3 || cls == 6 || cls == 35 || cls == 38 || cls == 52 || cls == 54 || cls == 62 || cls == 88
         || cls == 95 || cls == 103 || cls == 75 || cls == 80) return 1;
 #if OPT_FIX_HEALER_CLASSES
@@ -740,7 +744,7 @@ ORIG(0x06086818) void x013_level_up(void)
 {
     u8 *r = s3_unit_record(ACT_TARGET);
     s32 t = ACT_TARGET;
-    if (t > 60 || (r[0x78] <= 31 && r[0x13] == 20) || r[0x13] == 99) ACT_EA2 = 1;
+    if (t > 60 || (CLS_LE31(U_CLASS(r)) && r[0x13] == 20) || r[0x13] == 99) ACT_EA2 = 1;
     else x013_cmd2(3, t);
 }
 
@@ -1390,7 +1394,7 @@ ORIG(0x06080A8C) void x013_weapon_exp(void)
         return;
     }
     if (!skill) return;
-    if (U_CLASS(r) <= 31) {
+    if (CLS_LE31(U_CLASS(r))) {
         s32 lim = 150 - *(u16 *)(skill + 2);
         if (ACT_E90 > lim) ACT_E90 = lim;
     }
@@ -1542,9 +1546,9 @@ ORIG(0x06082268) void x013_damage_points(void)
     u8 *ra = s3_unit_record(ACT_ATTACKER), *rt = s3_unit_record(ACT_TARGET);
     t[0] = 650; t[1] = 550; t[2] = 500; t[3] = 440; t[4] = 390; t[5] = 330; t[6] = 280; t[7] = 160; t[8] = 0;
     lv = ra[0x13];
-    if (U_CLASS(ra) > 31) lv = (s16)(lv + 10);
+    if (CLS_GT31(U_CLASS(ra))) lv = (s16)(lv + 10);
     if (OPT(FIX_EXP_TIERS)) {
-        if (U_CLASS(ra) > 71) lv = (s16)(lv + 20);
+        if (CLS_GT71(U_CLASS(ra))) lv = (s16)(lv + 20);
     } else if (U_CLASS(ra) > 63)
         lv = (s16)(lv + 10);
     d = (s16)(lv - rt[0x13] + 2);
@@ -1884,7 +1888,7 @@ ORIG(0x06084A38) void x013_spell_heal(void)
         x013_heal_exp();
     }
     if (!ACT_HITS) return;
-    if (x013_is_healer_class((s8)U_CLASS(s3_unit_record(ACT_ATTACKER)))) {
+    if (x013_is_healer_class(WIDE_SEL(CLASSES, (s8)U_CLASS(s3_unit_record(ACT_ATTACKER)), U_CLASS(s3_unit_record(ACT_ATTACKER))))) {
         if (ACT_EXP <= 9) ACT_EXP = 10;
         if (ACT_EXP > 20) ACT_EXP = 20;
         x013_e90_hundreds();
@@ -2079,11 +2083,11 @@ ORIG(0x06081FA8) void x013_damage_exp(void)
     if (SNAP_HP(x013_snap_find(ACT_TARGET)) == U_HP(s3_unit_record(ACT_TARGET))) return;
     la = ra[0x13];
     lt = rt[0x13];
-    if (U_CLASS(ra) > 31) la = (s16)(la + 10);
-    if (U_CLASS(ra) > 71) la = (s16)(la + 20);
+    if (CLS_GT31(U_CLASS(ra))) la = (s16)(la + 10);
+    if (CLS_GT71(U_CLASS(ra))) la = (s16)(la + 20);
     if ((s32)ACT_TARGET <= 59) {
-        if (U_CLASS(rt) > 31) lt = (s16)(lt + 10);
-        if (U_CLASS(rt) > 71) lt = (s16)(lt + 20);
+        if (CLS_GT31(U_CLASS(rt))) lt = (s16)(lt + 10);
+        if (CLS_GT71(U_CLASS(rt))) lt = (s16)(lt + 20);
     }
     d = (s16)(la - lt + 2);
     if (d < 0) d = 0;
