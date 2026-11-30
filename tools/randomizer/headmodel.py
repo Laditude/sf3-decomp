@@ -97,6 +97,11 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
                  "back": 0.0, "stripe": "#..", "lift": 0.0, "lengths": [...], "near": false}]   long hair hanging
                       from the shell, through the back (100 to -100 by 180), every other strand in "stripe"; across
                       the front (-70 to 70), "near" and lifted off the shell, a fringe joined to the hair
+    "shell": false   the hair shell's cells not drawn (hair all "clumps", covering the skull)
+    "clumps": [{"path": [[deg, y, out], ...], "width": 0.2, "ridge": 0.05, "hang": 0.62, "near": false,
+                "mirror": false, "colour": hair}]   the hair traced lock by lock from the art (clump): each a strip
+                      along its spine over the head, a roof along it; over a tight shell (volume about 1.03), each
+                      head's own hairstyle in place of the shell, curtains and locks
     "gear": [...]    headgear.py's shapes (braids, ribbons, circlets), their box the skull's and neck's; a "fin"
                       with "paint": {"kind": "feather" | "wing", "light", "dark"} gets drawn detail (paint_piece)
     "crest": {"from": 0.16, "to": 0.6, "width": 0.16, "height": 0.16, "segments": 8, "jag": 0.4, "sweep": 0.25}
@@ -105,7 +110,7 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
               "jag": 0.0, "segments": 6, "rows": 3, "under": darker}   a mass over the lower face from its top edge
                       (under the nose in the middle, rising to the sideburns) hanging below the chin, points along its
                       edge; the face's texture under it painted its colour (beard)
-    "moustache": {"colour": the beard's, "y": 0.76, "w": 0.42, "thick": 0.06, "droop": 0.06, "out": 0.05}   a strip
+    "moustache": {"colour": the beard's, "y": 0.76, "w": 0.42, "thick": 0.06, "droop": 0.06, "out": 0.05, "flat": false}   a strip
                       under the nose standing off the face, its ends pointed (moustache)
     "nose_ball": {"colour": darker skin, "y": 0.7, "w": 0.14, "h": 0.06, "out": 0.08}   a big round nose built
                       out from the face (a dwarf's)
@@ -819,9 +824,13 @@ def build(spec):
     # the crown and the underside are fans: two of their triangles of one colour make one quad (as the disc's heads
     # spend their polygons on the face and the hair's outline, not on what the camera hardly sees)
     u = M.point((0.0, 0.88 * h.H, 0.12 * h.D / 2))
+    # "shell": false, the hair all clumps: the skull's hair cells not drawn (under the clumps; through a gap between
+    # them the far clumps' backs show, as on the disc's heads, whose hair is its outside only)
+    bare = s.get('shell', True) is False
     for c in range(0, n, 2):
         a, b_, d = ids[1, c], ids[1, (c + 1) % n], ids[1, (c + 2) % n]
-        if is_hair(0, c) == is_hair(0, c + 1):
+        if bare and is_hair(0, c) and is_hair(0, c + 1) and not tonsure: pass
+        elif is_hair(0, c) == is_hair(0, c + 1):
             M.quad(orient(M, [ids[0, 0], d, b_, a], centre_at(0.3 * h.H)), col(hair if is_hair(0, c) and not tonsure else skin))
         else:
             for cc, q in ((c, [ids[0, 0], b_, a, ids[0, 0]]), (c + 1, [ids[0, 0], d, b_, ids[0, 0]])):
@@ -846,6 +855,7 @@ def build(spec):
             q = orient(M, q, centre_at(ymid))
             if face: textured.append(q)
             elif hair_cell and rim and not is_hair(b + 1, c): M.quad(q, col(rim))       # a helmet's rim: its last row
+            elif hair_cell and bare and b >= tonsure: pass
             else: M.quad(q, col((stripe if c in STRIPE_COLS else hair) if hair_cell and b >= tonsure else skin))
     h.face_mesh, h.face_rejects = None, []
     for k, mesh in enumerate(h.meshes if cells else ()):  # the face on a disc face's own polygons: the first that fits
@@ -881,6 +891,7 @@ def build(spec):
         sb = s['sideburns']
         sideburns(M, h, sb, col(sb.get('colour', hair)), h.ring(min(line['side'], 7), 80)[1] / h.H)
     for cu in s.get('curtain', []): curtain(M, h, cu, col(cu.get('colour', hair)))
+    for cl in s.get('clumps', []): clump(M, h, cl, col(cl.get('colour', hair)))
     if 'nape' in s: nape(M, h, s['nape'], col(s['nape'].get('colour', hair)))
     if 'lines' in s: hair_lines(M, h, s['lines'], col(s['lines'].get('colour', shade(hair, 0.72))), s.get('facet', 0.0))
     if 'crest' in s: crest(M, h, s['crest'], col(s['crest'].get('colour', hair)))
@@ -986,6 +997,8 @@ def mirror_spec(s):
             if cu.get('lengths'): cu['lengths'] = cu['lengths'][::-1]
             cs.append(cu)
         s['curtain'] = cs
+    if 'clumps' in s:
+        s['clumps'] = [dict(cl, path=[[-p[0]] + list(p[1:]) for p in cl['path']]) for cl in s['clumps']]
     if 'gear' in s:
         gs = []
         for g in s['gear']:
@@ -1657,6 +1670,83 @@ def lock(M, h, lk, colour):
     M.quad(orient(M, [ir, ib, it, ir], inside), colour, sort=0xC1)
 
 
+def hair_point(h, deg, y, out, hang=0.62):
+    """a point "out" (of D/2) off the head at deg and y (of H): out from a centre on the head's axis a quarter of H
+    below it (at most 0.45 H down: on the crown it is up), past the face's own planes where they stand out
+    (disc_face); below "hang" (of H) the point at "hang" dropped straight down, as hair hangs past the jaw"""
+    deg = (deg + 180) % 360 - 180
+    p = h.surface(deg, min(y, hang))
+    c = (0.0, min(p[1] + 0.25 * h.H, 0.45 * h.H), 0.0)
+    d = [p[i] - c[i] for i in range(3)]
+    L = math.sqrt(sum(v * v for v in d)) or 1
+    d = [v / L for v in d]
+    far = [v for v in (ray_tri(c, d, t) for t in getattr(h, 'face_tris', ())) if v is not None]
+    L = max([L] + far) + out * h.D / 2
+    q = [c[i] + d[i] * L for i in range(3)]
+    if y > hang: q[1] = y * h.H
+    return tuple(q)
+
+
+def deg_x(h, xk, y, back=False):
+    """the angle (from the face) of the skull's point at height y (of H) whose x is xk (of W/2), on the front or the
+    back half; past the skull's width there, its side (90)"""
+    x = xk * h.W / 2
+    side = 1 if x >= 0 else -1
+    if abs(h.surface(side * 90, y)[0]) <= abs(x): return side * 90.0
+    lo, hi = 0.0, 90.0
+    for _ in range(24):
+        m = (lo + hi) / 2
+        if abs(h.surface(side * (180 - m if back else m), y)[0]) < abs(x): lo = m
+        else: hi = m
+    return side * (180 - lo if back else lo)
+
+
+def clump(M, h, cl, colour):
+    """a clump of hair, one lock as the art draws it, laid along a path over the head: "path" [[deg, y, out], ...]
+    its spine (deg from the face, + the model's left; y of H, past 1 below the chin; out off the head, of D/2: the
+    root's at or under the hair shell's, so it grows out of it), "width" across it, one or one a point (of W/2; a last
+    0 ends it in a point), "ridge" its spine stood out over its edges, one or one a point (of D/2: a roof the light
+    breaks on; 0 flat, one polygon a step), "hang" (hair_point), "near" (sorted by its nearest corner: drawn over the
+    face, a fringe), "mirror" (its twin on the other side as well). The art's locks traced one by one, so each head's
+    hair is its own shape (the owner, 30 Nov: not the shell and curtain templates). A point [x, y, out, "f" | "b"]
+    is placed by its x (of W/2) on the front or back half instead (deg_x: hair combed straight back, a strand at one
+    x over the crown)"""
+    path = [(deg_x(h, p[0], p[1], p[3] == 'b'), p[1], p[2]) if len(p) == 4 else tuple(p) for p in cl['path']]
+    n = len(path)
+    per = lambda v, d: (list(v) + [v[-1]] * n)[:n] if isinstance(v, (list, tuple)) else [v] * n
+    wid, rid = per(cl.get('width', 0.2), 0.2), per(cl.get('ridge', 0.05), 0.05)
+    hang, srt = cl.get('hang', 0.62), 0xC1 if cl.get('near') else None
+    for side in ((1, -1) if cl.get('mirror') else (1,)):
+        P = [(d * side, y, o) for d, y, o in path]
+        base = [hair_point(h, d, y, o, hang) for d, y, o in P]
+        cen = [(0.0, min(b[1] + 0.25 * h.H, 0.45 * h.H), 0.0) for b in base]
+        L, S, R = [], [], []
+        for k in range(n):
+            a, b = base[max(k - 1, 0)], base[min(k + 1, n - 1)]
+            t = [b[i] - a[i] for i in range(3)]
+            nrm = [base[k][i] - cen[k][i] for i in range(3)]
+            ac = [t[1] * nrm[2] - t[2] * nrm[1], t[2] * nrm[0] - t[0] * nrm[2], t[0] * nrm[1] - t[1] * nrm[0]]
+            la = math.sqrt(sum(v * v for v in ac)) or 1
+            w = wid[k] * h.W / 4
+            ends = []
+            for sg in (1, -1):
+                e = [base[k][i] + ac[i] / la * w * sg for i in range(3)]
+                # back onto the head (its own deg and y) and out as the spine is
+                ed = math.degrees(math.atan2(e[0], -e[2]))
+                ends.append(M.point(hair_point(h, ed, e[1] / h.H, P[k][2], hang)) if w else None)
+            spine = M.point(hair_point(h, P[k][0], P[k][1], P[k][2] + rid[k], hang))
+            L.append(ends[0] if w else spine); R.append(ends[1] if w else spine); S.append(spine)
+        for k in range(n - 1):
+            inside = tuple((cen[k][i] + cen[k + 1][i]) / 2 for i in range(3))
+            if rid[k] or rid[k + 1]:
+                for q in ([L[k], S[k], S[k + 1], L[k + 1]], [S[k], R[k], R[k + 1], S[k + 1]]):
+                    q = list(dict.fromkeys(q)); q += [q[0]] * (4 - len(q))
+                    if len(set(q)) >= 3: M.quad(orient(M, q, inside), colour, True, sort=srt)
+            else:
+                q = list(dict.fromkeys([L[k], R[k], R[k + 1], L[k + 1]])); q += [q[0]] * (4 - len(q))
+                if len(set(q)) >= 3: M.quad(orient(M, q, inside), colour, True, sort=srt)
+
+
 def sideburns(M, h, sb, colour, side_row):
     """hair down the side of the face in front of the ear, lying on it: from inside the shell's lower edge at the
     side (side_row: that edge's height, of H) down to "y", from "from" to "to" degrees (toward the ear), "out" off
@@ -1964,11 +2054,13 @@ def moustache(M, h, mu, colour, tris):
             cols.append((p, p, p))
         else:
             o = lift + out * (1 - a * a)
+            e = lift + (o - lift) * 0.6 if mu.get('flat') else lift      # flat: its edges stood off the face too
             cols.append(tuple(M.point(on_head(h, tris, deg_at(h, x, yy), yy, lf)) for yy, lf in
-                              ((yt, lift), (yt + tk / 2, o), (yt + tk, lift))))
+                              ((yt, e), (yt + tk / 2, o), (yt + tk, e))))
         cover_t.append((x, yt)); cover_b.append((x, yt + tk))
     for (t0, f0, b0), (t1, f1, b1) in zip(cols, cols[1:]):
-        for q in ([t0, t1, f1, f0], [f0, f1, b1, b0]):
+        # "flat": one row of faces, top edge to bottom over the bulge's line (half the polygons)
+        for q in ([t0, t1, b1, b0],) if mu.get('flat') else ([t0, t1, f1, f0], [f0, f1, b1, b0]):
             q = [i for k, i in enumerate(q) if i not in q[:k]]
             q = q + [q[0]] * (4 - len(q))
             ym = sum(M.pts[i][1] for i in q) / 4

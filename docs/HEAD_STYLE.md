@@ -136,6 +136,29 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   *Technique:* blades pointing down at the temples (Ian: at 88 degrees, height 0.42, width 0.36, root 0.3).
 - **Long hair** (2 Nov). *Technique:* "curtain": a strip from the shell round the back, flaring out, with jagged
   ends and alternating strand colours ("stripe"). Used for Karry; not yet compared with a disc reference.
+- **Hair traced lock by lock** (30 Nov; the owner: the SF3 cast drafts relied on hairstyle templates, the shell,
+  curtains and locks giving every head the same masses; Palsis's centre parting squares off the sides of his hair).
+  *Technique:* "clumps": each mass of the art's hair a strip along a spine of points [deg, y, out] over the head
+  (headmodel.hair_point: out from the head's axis a quarter of H below the point, past the face's own planes;
+  below "hang", 0.62 H, straight down), its width across the spine (a last 0 a point), a roof along it ("ridge":
+  two polygons a step) or flat (one), "near" over the face, "mirror". Hair combed straight back: points by x on the
+  front or back half ([x, y, out, "f"/"b"], deg_x), so each strand keeps its line over the crown. Long hair has no
+  shell under it ("shell": false; the clumps are two-sided, so through a gap the far clumps' backs show, as on the
+  disc's heads). Palsis: from the parting, over the forehead's corners to the temples (out 0.28 to 0.34), there out
+  to a corner with two flat wisps, then straight down to 1.6 H. Benetram: a bob of three clumps a side and one
+  behind, close about the head (out 0.18 to 0.22), turning in at the jaw ("hang" 1.0, so its ends follow the jaw in),
+  his fringe arching over the circlet (out 0.12 to 0.13 there). Garvin and Tyrin: five strands combed back by x
+  (0, +-0.3, +-0.6) and hanging behind. Conrad and Fiderit keep the shell as their short hair, clumps for the
+  forelock, tufts and swept locks.
+- **Polygon room for the head** (30 Nov). makepack warns above 483 polygons a sub-model (the base's own count if
+  more): every weapon slot's model with the new head must fit. Edmund's second weapon adds 72 polygons and his robe
+  bands 14 to 26, so heads on Edmund get about 100 to 125 (Palsis 99, Conrad and Scholar 111, Benetram 125);
+  Fiderit on Campbell 114 (Campbell's third slot 492). The 30 Nov drafts before the clumps were already over
+  (Palsis 506, Benetram 518, Scholar 516, Conrad 484 in slot 2), not reported then.
+  *Technique:* ridged clumps where seen close, flat ones where hair hangs or lies behind, "shell": false under long
+  hair, beards of one row ("rows" 1, "segments" 4 where short), moustaches "flat" (one row, its edges stood off
+  the face), no ears where the hair covers them. Scratch hairlab.py prints each head's pieces and the over-limit
+  warnings of every slot.
 
 ## Bands and gear
 

@@ -25,6 +25,8 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
         greys (saturation <= smax): tinted to hue `to` at saturation s
     {"from": "#rrggbb", "to": "#rrggbb", "tol": 24}
         colours within tol (per channel, 0-255) of `from`: shifted by the same difference to `to`
+    "set": "#rrggbb" on a hue or grey rule: the colours it matches all become that one colour (a solid headband
+        whose texture draws a pattern: Lyon's, over Frank's)
   A stage may be on a monster's rig: "U": {"monster": 7, "body": {...}} (X8PC707.BIN, the enemy Bow Knight: its
   one model and attack in weapon slot 1; the sprites "sprites": {"base", "tier"} or the body's donor's).
   A stage may take another character's parts on the base's rig: "body": {"base": "Dantares", "tier": 0, "slot": 1,
@@ -95,10 +97,12 @@ def rule_fn(rule):
             if all(abs(a - b) <= tol for a, b in zip(c, src)):
                 return word(*((a + d - s) / 255 for a, s, d in zip(c, src, dst)))
         return f
+    fixed = word(*(x / 255 for x in hexrgb(rule['set']))) if 'set' in rule else None   # "set": one solid colour
     if rule.get('grey'):
         def f(v):
             h, s, val = colorsys.rgb_to_hsv(*rgb(v))
             if s > rule.get('smax', 0.15) or not rule.get('vmin', 0.55) <= val <= rule.get('vmax', 1.0): return None
+            if fixed is not None: return fixed
             return word(*colorsys.hsv_to_rgb(rule['to'] / 360, rule['sat'], min(1, val * rule.get('val', 1.0))))
         return f
     lo, hi = rule['hue']
@@ -107,6 +111,7 @@ def rule_fn(rule):
         inb = lo <= hd <= hi if lo <= hi else (hd >= lo or hd <= hi)
         if not inb or not rule.get('smin', 0.15) <= s <= rule.get('smax', 1.0) or not rule.get('vmin', 0.0) <= val <= rule.get('vmax', 1.0):
             return None
+        if fixed is not None: return fixed
         nh = rule['to'] / 360 if 'to' in rule else h
         return word(*colorsys.hsv_to_rgb(nh, min(1, s * rule.get('sat', 1.0)), min(1, val * rule.get('val', 1.0))))
     return f
