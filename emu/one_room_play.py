@@ -254,7 +254,7 @@ def run_campaign(a, case, quest=0):
         # the yes / no after a line (0x96E) is a window of its own (0x06068090): the stream no longer shows the line's
         # place while it is up, so the answer keys on the last id shown
         last = p.seq[-1][1] if p.seq else None
-        if not quest and case in ('s2', 's3') and last == 0x96E and t % 40 in range(10, 14): b = ('DOWN',)   # no questionnaire: No
+        if not quest and case in ('s2', 's3') and last == 0x96E and t % 40 in range(10, 14): b = ('RIGHT',)  # no questionnaire: No (X011's question: left yes, right no)
         if started_names and t % 240 in range(160, 164): b = ('START',)
         p.step(b)
         if started_names and t % 240 == 150: p.r.shot('entry')
