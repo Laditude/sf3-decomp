@@ -1415,6 +1415,48 @@ def question_check(R, h, txt, secs, fb, model, n, q, mw):
             + f'; the label {"NO" if sel else "YES"}' + (f'; {bad}' if bad else ''))
 
 
+def one_room_boot(R, at_load=None):
+    """the save loaded through the one-room boot (the old boot's copy, 30 Nov 2026): Start; S1's five wake-up lines in Gabriel's
+    room (scene 1.1, B tapped: no Campaign select is chosen); the Begin / Load / Erase / Copy menu; Load, the file list, the
+    chosen save; S1's closing pair of lines (B tapped); the save's own scene. Same marks as reserves_play.Run.boot"""
+    import reserves_play as RP
+    h, PAD = R.h, R.PAD
+    menu, listed, cleared, tries = None, None, False, 0
+    dirs = ['LEFT', 'RIGHT', 'UP']
+    scene = struct.unpack_from('>h', R.save, 12 + 0x10)[0]
+    for f in range(R.a.frames):
+        w = RP.T.where(h)
+        sc = (w[1], w[2]) if w else None
+        b = set()
+        if sc and sc[0] == 0 and not cleared:
+            h.write(RP.MENU_REC + 0xF4, bytes(8)); cleared = True
+        if listed is not None:
+            if at_load and sc and sc[0] == scene:
+                at_load(f); at_load = None
+            if f > listed + 100 and sc and sc[0] == scene and f > listed + 400:
+                R.say(f'frame {f}: the file own scene {scene} (entry {sc[1]})'); return True
+            b = {PAD['B']} if f % 40 in range(20, 24) else set()      # (the closing lines too)
+        elif sc and sc[0] == 0: b = {PAD['START']} if f % 120 in range(60, 63) else set()
+        elif sc == (1, 1):
+            if menu is None and cleared and h.r32(RP.MENU_REC + 0xF4) == 0x1D and h.r32(RP.MENU_REC + 0xF8) == 0x1E:
+                menu = f
+            if menu is not None:
+                t = f - menu
+                d = dirs[tries % len(dirs)]
+                b = {PAD[d]} if t in range(60, 64) else {PAD['B']} if t in range(130, 133) else set()
+                if t in range(420, 424) or t in range(480, 484): b = {PAD['A']}
+                if t == 600: menu, tries = f - 30, tries + 1
+            else:
+                b = {PAD['B']} if f % 40 in range(20, 24) else set()  # the wake-up lines
+        h.buttons = b; h.run(1)
+        if menu is not None and listed is None and h.read(RP.FM_STATE, 1)[0] == 1 and h.read(RP.FM_SCEN, 1)[0] == 4                 and h.read(RP.FILES + 2, 1)[0]:
+            listed = f
+            R.run(90); R.shot('continue_list')
+            R.run(4, ('B',)); R.run(10)
+    R.say(f'NOT LOADED: the file own scene {scene} was not reached in {R.a.frames} frames'); R.shot('not_loaded')
+    return False
+
+
 def run(a):
     import reserves_play as RP
     from libretro_host import PAD
@@ -1457,7 +1499,7 @@ def run(a):
             R.say(f'boot frame {f}: SYNTHETIC: characters {added} put into force {g}\'s reserve (a force of 60, eight rows)')
         raise Loaded()
     try:
-        ok = R.boot(at_load)
+        ok = (R.boot if a.old_boot else lambda cb: one_room_boot(R, cb))(at_load)
     except Loaded:
         ok = True
     if not ok or 'load' not in marks: R.fails += 1; return done(R, a, marks)
@@ -1839,6 +1881,7 @@ def main():
     r = sub.add_parser('run')
     r.add_argument('image'); r.add_argument('out')
     r.add_argument('--bram', required=True); r.add_argument('--file', required=True)
+    r.add_argument('--old-boot', action='store_true', help='the old boot (Campaign select, no one-room menu)')
     r.add_argument('--bprep'); r.add_argument('--hold-start', action='store_true')
     r.add_argument('--fresh-battle', action='store_true')
     r.add_argument('--no-screen', action='store_true', help='round 54: the screen is not to open (the rule); with --bprep, the overlay never read')
