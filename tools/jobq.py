@@ -301,6 +301,20 @@ def kill_tree(pid):
     subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True)
 
 
+def tree_report(root):
+    """the tree's processes with their command lines, for the log of a job killed as hung (30 Nov 2026: two image builds
+    stalled in build_modules.py --pack with no crash logged; this says which child was waiting next time)"""
+    pids = tree(root)
+    if not pids: return ''
+    ps = ('Get-CimInstance Win32_Process | Where-Object { @(' + ','.join(map(str, pids)) + ') -contains $_.ProcessId } | '
+          'ForEach-Object { "$($_.ProcessId) <- $($_.ParentProcessId) $($_.Name): $($_.CommandLine)" }')
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True, timeout=60)
+        return r.stdout
+    except (OSError, subprocess.SubprocessError) as e:
+        return f'(no process list: {e})\n'
+
+
 # ---------------------------------------------------------------- tool copies
 
 def git(root, *args):
@@ -469,6 +483,8 @@ def run(a):
                 elif j.get('max_time') and now - w['t0'] > j['max_time'] * 60:
                     why = f'ran past --max-time {j["max_time"]:g} min; killed'
                 if why:
+                    if why.startswith('hung'):
+                        logs[name].write(f'\n# jobq: the process tree before the kill:\n{tree_report(p.pid)}'.encode())
                     kill_tree(p.pid)
                     try: p.wait(timeout=20)
                     except subprocess.TimeoutExpired: pass
