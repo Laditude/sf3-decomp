@@ -20,5 +20,5 @@ shot('start')
 for step in sys.argv[4:]:
     for b in step.split(','):
         run(4, (b,)); run(10)
-    for k in range(4):
-        run(25); shot(f'{step}_{k}')
+    for k in range(int(os.environ.get('DIAG_SHOTS', '4'))):
+        run(int(os.environ.get('DIAG_EVERY', '25'))); shot(f'{step}_{k}')
