@@ -173,6 +173,7 @@ def deploy(R, a, team, lead0, done):
     lead = h.read(R.gs() + 0x100, 1)[0]
     R.say(f'the message variable through the intro: {[hex(m) for m in msgs]}; leader (game state +0x100) {lead}')
     R.check(lead == max(on), f'the leader is the highest id deployed: {R.name(lead)}')
+    open(os.path.join(a.out, 'battle.state'), 'wb').write(h.state_bytes())     # (for emu/pd_advice_diag.py)
     hero_in = 0 in on
     R.check(R.scene() and R.scene()[0] != 0x17, f'in the battle (scene {R.scene()})')
     # the map menu's Advice (X007 x007_map_menu command 1, the scene's hook 14: the hero's line, message 0xA93 + 3 (force - 1) + n,
