@@ -762,3 +762,21 @@ ORIG(0x060C6B18) s32 x039_fac_pick(u8 *g, s32 mode)
     return fast ? 5 : 10;
 }
 #endif
+
+#if CFG_CB_IN_X039
+#include "magic_range.h"
+/* (OPT_CONFIG_PAGE and OPT_COLOUR_BLIND_PALETTE, 24 Nov 2026; moved from X007 30 Nov 2026, x007-room: X007's room in the
+ * all-in-one with the Synchronology and the retail debug code) x007_map_look's palette colours for a picked unit's range:
+ * the palette the game state's (config_page.h CFG_PALETTE, the item's setting the default), then the mark x006_request_refresh
+ * takes. X007 calls it by address (config_page.h CFG_AT_CB_MAKE, a pin in tools/decomp/x039_map.json); the code is x007_cb_make's
+ * (x007.c until 30 Nov 2026), unchanged */
+HELPER(0x060C6B60)
+__attribute__((noinline, noclone))
+ORIG(0x060C6B60) void x039_cb_make(void)
+{
+    u32 n = CFG_GET(CFG_PALETTE, CFG_DEF_PALETTE, CFG_LAST_PALETTE);
+    if (n == 3) return;                             /* Off (round 32): no mark, so the refresh shows the original colours */
+    CB_FILL(n == 0 ? CB_PK_MOVE(1) : CB_PK_MOVE(2), n == 0 ? CB_PK_REACH(1) : n == 1 ? CB_PK_REACH(2) : CB_PK_REACH(3));
+    MEM32(CB_STATE) = CB_FRESH;
+}
+#endif

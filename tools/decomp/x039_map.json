@@ -40,7 +40,8 @@
   {"name": "x039_split_begin",  "at": "060C59FC", "room": 108, "option": "SPLIT_BATTLE (the relinked all-in-one only)", "macro": "SP_AT_BEGIN",  "caller": "X007", "layouts": ["relinked"], "why": "27 Nov 2026, sync4b: the split battles' code out of X007 (its room); room = its whole code, which only the relinked layout holds"},
   {"name": "x039_split_resume", "at": "060C5DF0", "room": 776, "option": "SPLIT_BATTLE (the relinked all-in-one only)", "macro": "SP_AT_RESUME", "caller": "X007", "layouts": ["relinked"]},
   {"name": "x039_split_cut",    "at": "060C64A8", "room": 856, "option": "SPLIT_BATTLE (the relinked all-in-one only)", "macro": "SP_AT_CUT",    "caller": "X007", "layouts": ["relinked"]},
-  {"name": "x039_fac_pick",     "at": "060C6B18", "room": 72,  "option": "CONFIG_PAGE and FAST_AUTO_CURSOR", "macro": "CFG_AT_FAC_PICK", "caller": "X007", "why": "27 Nov 2026, sync4b: x007_fac_pick out of X007 (its room); room = its code; the packed layout moves it (a jump at the mark, 32 bytes there)"}
+  {"name": "x039_fac_pick",     "at": "060C6B18", "room": 72,  "option": "CONFIG_PAGE and FAST_AUTO_CURSOR", "macro": "CFG_AT_FAC_PICK", "caller": "X007", "why": "27 Nov 2026, sync4b: x007_fac_pick out of X007 (its room); room = its code; the packed layout moves it (a jump at the mark, 32 bytes there)"},
+  {"name": "x039_cb_make",     "at": "060C6B60", "room": 256, "option": "CONFIG_PAGE and COLOUR_BLIND_PALETTE and SPLIT_BATTLE (the relinked all-in-one only)", "macro": "CFG_AT_CB_MAKE", "caller": "X007", "layouts": ["relinked"], "why": "30 Nov 2026, x007-room: x007_cb_make out of X007 (its room with the retail debug code); room = its code (248 bytes) rounded up; the relinked layout only, as the split pins (OPT_SPLIT_BATTLE)"}
  ],
  "helpers": [
   {"name": "su_place",      "at": "060C1524", "room": 12,  "option": "SAVE_UNIFIED"},

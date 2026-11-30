@@ -181,5 +181,11 @@
  * x007_target_pick calls by address: the marker's speed and the pause by the game state's cursor (x007_fac_pick in
  * X007 until then, moved for X007's room with the Synchronology's split battles) */
 #define CFG_AT_FAC_PICK     0x060C6B18
+/* (30 Nov 2026, x007-room) X039's x039_cb_make (decomp/s3/x039.c; pin in x039_map.json), which X007's x007_map_look calls by
+ * address: the palette's colours for a picked unit's range (x007_cb_make in X007 until then, 248 bytes, moved for X007's room
+ * in the all-in-one with the Synchronology and the retail debug code, which does not fit otherwise). Only where the relinked
+ * X039 is the layout (OPT_SPLIT_BATTLE, as the split battles' pins) */
+#define CFG_AT_CB_MAKE      0x060C6B60
+#define CFG_CB_IN_X039      (CFG_HAS_PALETTE && OPT_SPLIT_BATTLE)
 
 #endif
