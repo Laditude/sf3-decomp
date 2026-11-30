@@ -585,7 +585,7 @@ turned:
     }
     flags |= 1;
 objects:
-    for (i = 0, q = X005_POOL; i <= 79; i++, q += 116) {
+    for (i = 0, q = X005_POOL; i <= X005_OBJ_LAST; i++, q += 116) {
         if (!MEM32(q) || !q[97] || q == o)
             continue;
         if (s1st_0D04C((s32 *)(q + 12), MEMS32(q + 24) / 2, v, MEMS32(o + 24) / 2) < 0)
