@@ -14,7 +14,7 @@ ITEMS = (('speed', 'SPEED', 4), ('text_pause', 'TEXTPAUSE', 3), ('shadow', 'SHAD
          ('sky_tint', 'SKY', 0), ('strength', 'STRENGTH', 0), ('sound', 'SOUND', 2), ('battle_sounds', 'BSOUNDS', 2),
          ('menu_sounds', 'MSOUNDS', 2), ('map_sounds', 'MAPSOUNDS', 2), ('voices', 'VOICES', 2), ('zoom', 'ZOOM', 3),
          ('camera', 'CAMERA', 2), ('orientate', 'ORIENTATE', 2), ('difficulty', 'DIFFICULTY', 4),
-         ('cursor', 'CURSOR', 2), ('enemy_speed', 'ENEMY', 5), ('palette', 'PALETTE', 4), ('walcuray', 'WALCURAY', 5),
+         ('cursor', 'CURSOR', 2), ('palette', 'PALETTE', 4), ('walcuray', 'WALCURAY', 5),
          ('tints', 'TINTS', 2), ('friend', 'FRIEND', 3), ('sort', 'SORT', 2))
 # a value a separate item adds at the end of a row's names: (row key, the C's name, the value's number)
 EXTRA = (('speed', 'SPEED_INSTANT', 4), ('sound', 'SOUND_MUTE', 2))

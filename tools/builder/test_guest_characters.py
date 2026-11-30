@@ -11,7 +11,7 @@ import catalog
 
 cat = catalog.load()
 assert not cat.problems, cat.problems
-base = cat.items['enemy-movement-speed']
+base = cat.items['faster-auto-cursor']
 
 
 def dummy(name, **kw):

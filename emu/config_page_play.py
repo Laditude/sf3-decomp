@@ -21,7 +21,7 @@ menu (an image with SAVE_UNIFIED and the Campaign select): an empty internal mem
 battle: the internal memory holding the user's real Scenario 3 save --save (default Ch1 SFORCE33_07); power-on, the
    title, Continue (the title input of emu/bootstep.py); the battle loads with the save's own game state (its page bytes 0:
    the build's defaults); a force member's move phase, Saturn B (the free cursor), Start (the options), L (page 3): the
-   rows changed (cursor Normal, enemies 3x, palette white / red, Walcuray 75 %, tints Off, Friend Points Level), R (page 1),
+   rows changed (cursor Normal, palette white / red, Walcuray 75 %, tints Off, Friend Points Level), R (page 1),
    B; Saturn C on the turn unit (x007_map_look's C display): CB_RGB holds the white / red palette; then from the state
    before the options (defaults) and from the one after (the changes), each AI-led for N frames (every force member given
    the AI flag, confirm tapped, as lockstep --auto): the turn-start flights (MAP_OBJ +52 / +56 and their frames), the AI's
@@ -52,7 +52,7 @@ CB_STATE, CB_RGB, CB_SHOW = 0x060FC4B8, 0x060FC4BC, 0x43425331
 OPTIONS_DOWNS = 5
 WQ_LEVELS = [0, 95, 111, 120, 127]                           # config_page.h CFG_LEVELS: 0 %, 25 %, 50 %, 75 %, 100 % (round 39)
 # the battle phase's page-3 changes: row -> (presses, button)
-CHANGES = [('cursor', 1, 'LEFT'), ('enemy', 3, 'RIGHT'), ('palette', 1, 'RIGHT'), ('walcuray', 1, 'RIGHT'), ('tints', 1, 'LEFT'),
+CHANGES = [('cursor', 1, 'LEFT'), ('palette', 1, 'RIGHT'), ('walcuray', 1, 'RIGHT'), ('tints', 1, 'LEFT'),
            ('friend', 1, 'RIGHT')]
 checks, lines = [], []
 
@@ -77,7 +77,7 @@ ROWS = [R_('speed', 1, ('gs', 0xFC), 4), R_('text_pause', 1, ('gs', 0x118), 2, 0
         R_('voices', 2, ('gs', 0xFA), 1), R_('zoom', 2, ('fl', 0x38), 2, 4, 2, True, 1, new=True),
         R_('camera', 2, ('gs', 0x11B), 1), R_('orientate', 2, ('fl', 0x38), 1, 6, 2, True, 0, new=True),
         R_('difficulty', 2, ('fl', 0x23), 3, 4, 2, diff=True),
-        R_('cursor', 3, ('gs', 0x112), 1, 0, 4, True, 1), R_('enemy', 3, ('gs', 0x113), 4, 0, 4, True, 0),
+        R_('cursor', 3, ('gs', 0x112), 1, 0, 4, True, 1),
         R_('palette', 3, ('gs', 0x113), 3, 4, 4, True, 0), R_('walcuray', 3, ('gs', 0x11A), 4, 0, 8, True, 2, lv=True),
         R_('tints', 3, ('gs', 0x112), 1, 4, 4, True, 1), R_('friend', 3, ('gs', 0xF7), 2, 0, 4, True, 0),
         R_('sort', 3, ('gs', 0xF7), 1, 4, 4, True, 0, new=True)]
@@ -266,10 +266,10 @@ def page3_battle(r, rows, label):
     tints = 'tints' in have
     exp_a = (c0[0] & 0xF0) | 1                                  # cursor normal: 0 + 1
     if tints: exp_a = (exp_a & 0x0F) | (1 << 4)                 # tints off: 0 + 1
-    exp_b = (4) | (2 << 4)                                      # enemy 3x: 3 + 1; palette white / red: 1 + 1
+    exp_b = (2 << 4)                                            # palette white / red: 1 + 1 (the enemies' nibble is reserved: 0, 30 Nov 2026)
     exp_c = WQ_LEVELS[3] + 1                                    # 75 %: level 120 + 1
     check(c1[0] == exp_a, f'{label}: cursor Normal{" and tints Off" if tints else ""}: +0x112 = {c1[0]:#04x} (expected {exp_a:#04x})')
-    check(c1[1] == exp_b, f'{label}: enemies 3x and palette white / red: +0x113 = {c1[1]:#04x} (expected {exp_b:#04x})')
+    check(c1[1] == exp_b, f'{label}: palette white / red, the reserved enemy nibble 0: +0x113 = {c1[1]:#04x} (expected {exp_b:#04x})')
     check(c1[2] == exp_c, f'{label}: Walcuray 75 %: +0x11A = {c1[2]} (level 120 + 1)')
     check(c1[4] == (c0[4] & 0xF0) | 2, f'{label}: the Friendship Counter at Level: +0xF7 = {c1[4]:#04x} (bits 0-1: 2, qol_runtime.h)')
     check(c1[3] == c0[3], f'{label}: the Text Pause byte +0x118 unchanged ({c1[3]})')
@@ -576,7 +576,7 @@ def phase_battle(a, x018, x032, rows, raw_bram=None):
             check(r.cfg() == c1, f'the page bytes kept through the save: {r.cfg()} (set {c1})')
             m = to_move_phase(r)
             check(m is not None, f'b2: a force member\'s move phase (unit {turn_unit(r)})')
-            chg = measure(r, a.frames, 'changed (cursor normal, enemies 3x)')
+            chg = measure(r, a.frames, 'changed (cursor normal)')
             r.close()
     # core 3: the defaults
     r = continue_battle(a, files, 'b3', scene, raw_bram)
@@ -594,16 +594,12 @@ def phase_battle(a, x018, x032, rows, raw_bram=None):
     say(f'the AI marker\'s rests at a candidate (10 frames or more): defaults (fast) {rb}, changed (normal) {rc}')
     med = lambda v: v[len(v) // 2] if v else None
     check(rb and rc and med(rc) - med(rb) >= 4, f'the rest at each candidate {med(rc) - med(rb) if rb and rc else None} frames longer with the normal cursor (median {med(rb)} -> {med(rc)}; the pause 5 -> 10)')
-    # an enemy by the item's rule (X007_ENEMY_SIDE: side +0x97 none of 0, 3, 6, 7, 8, 9); the others walk at 1x in both
-    en = lambda sd: sd not in (0, 3, 6, 7, 8, 9)
+    # (30 Nov 2026: the Faster enemy movement item was removed; every monster walks at the original's pace in both runs)
     wb, wc = base[3], chg[3]
     say(f'enemy walks, frames a cell: defaults {[(hex(v), sd, round(n / c, 1)) for v, c, n, _, sd in wb]}, changed '
         f'{[(hex(v), sd, round(n / c, 1)) for v, c, n, _, sd in wc]}')
     check(wb and all(sp == 0x80000 for *_, sp, sd in wb), 'defaults: every monster walks at +52 0x80000 (1x)')
-    check([w for w in wc if en(w[4])] and all(sp == 0x180000 for *_, sp, sd in wc if en(sd)),
-          f'changed: the enemies (side not 0, 3, 6-9) walk at +52 0x180000 (3x): {[(hex(v), sd) for v, *_, sd in wc if en(sd)]}')
-    check(all(sp == 0x80000 for *_, sp, sd in wc if not en(sd)),
-          f'changed: the other monsters at 1x as the item\'s rule has it: {[(hex(v), sd) for v, *_, sd in wc if not en(sd)]}')
+    check(all(sp == 0x80000 for *_, sp, sd in wc), 'changed: every monster still at +52 0x80000 (no enemy speed row)')
 
 
 def phase_hum(a, x018, x032, rows, raw_bram=None):

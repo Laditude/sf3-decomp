@@ -15,7 +15,7 @@ es = cat.items['extended-specials']
 assert es['extension'] and es['core'] and ['Core', 'Extensions'] == es['category'][:2]
 assert [s['id'] for s in es['steps']] == ['basic', '120', '300', '512'] and [s['fits'] for s in es['steps']] == [75, 124, 319, 514]
 assert [bool(s.get('cartridge')) for s in es['steps']] == [False, True, True, True], 'only the basic step needs no cartridge'
-base = cat.items['enemy-movement-speed']
+base = cat.items['faster-auto-cursor']
 
 
 def dummy(name, **kw):

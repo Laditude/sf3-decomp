@@ -16,7 +16,7 @@ sx = cat.items['storage-extension']
 assert sx['extension'] and sx['core'] and sx['category'][:2] == ['Core', 'Extensions'], sx['category']
 for i in ('storage-extension', 'unified-save'):
     cat.items[i]['status'] = 'available'                    # (planned in the catalog: no template takes them yet)
-base = cat.items['enemy-movement-speed']
+base = cat.items['faster-auto-cursor']
 
 
 def dummy(name, **kw):
