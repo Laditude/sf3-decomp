@@ -7318,4 +7318,10 @@ Found by SF3PC's `widecheck` (the same program with `OPT_WIDE_MONSTER_IDS` off a
   0xA93-0xA9B (the bank has 11 block entries: the last entry is a block start, not the text end; tools/x5decode.py's docstring says
   otherwise). Fixed in tools/decomp/pd_base.py `pd_face_table`: the PD's own table, file ids by name into S3's order. With the corrected
   table poked in after the cutscene loaded X022, the Advice showed the hero's portrait and the whole line.
-  Other tables read through derive's segments (X002's NPC face table at 0x0602D3B0, ...) were not checked for the same cut-up.
+  Audit of the other tables (30 Nov 2026): X002's NPC face table (66 entries) is the PD's own; the registry's 40 module tables
+  (tools/data, every table of both discs) equal the PD's bytes at their S3 places but for the PD's own re-pointed words and
+  CHOICES; wrong were X014's model pack rows 48-51 (file ids 583, 584, 0, 0: X1FIELD.BIN for character 48), the PD's pack row 59
+  (Jane, X8PC59X: S3's row 59 is the attack animation table), X022's field sprite rows 11, 21, 56 (sector and size words that
+  derive took for a message id +271 or a file id), and the PD's element row 75 (class 0x6B: it read X013's monster table).
+  `pd_base.py` now writes the ID_TABLES' rows from the PD (ids by name), puts pack row 59 at 0x0609A1B0 and element row 75 at
+  0x0602FF3C (x014_pack, x013_element_mod with BANK_PD_COMBAT), and `check_tables` stops `make` when a row is not the PD's.

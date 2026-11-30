@@ -8985,6 +8985,11 @@ ORIG(0x06098C24) u32 *x014_pack(s32 n)
     if (n & 0x80)
         n = 0;
     e = (u8 *)0x0609AA00 + n * 12;
+#if BANK_PD_COMBAT
+    if (n == 59)                        /* Jane's row (X8PC59X): S3's table ends at 58 (59 is the attack animation table); the PD Standalone's
+                                         * base file holds it at the end of the stage table's room (pd_base.py PACK_JANE) */
+        e = (u8 *)0x0609A1B0;
+#endif
     if (!MEM32(e + 8))
         e = (u8 *)0x0609AA00;
     return (u32 *)e;

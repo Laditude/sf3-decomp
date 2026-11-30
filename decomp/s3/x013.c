@@ -267,7 +267,13 @@ ORIG(0x06081658) s32 x013_mp_regain(s32 unit)
 /* export 8: a unit's modifier `k` (signed) from its element's row of 0x06086A40 (8 per row) */
 ORIG(0x06081AA8) s32 x013_element_mod(s32 unit, s32 k)
 {
-    return MEMS8(0x06086A40 + U_ELEMENT(s3_unit_record(unit)) * 8 + k);
+    s32 row = U_ELEMENT(s3_unit_record(unit));
+#if BANK_PD_COMBAT
+    if (row == 75)                      /* the PD's row 75 (class 0x6B, Jane's): S3's 75 rows end where the monster table begins; the PD
+                                         * Standalone's base file holds it in X002's data after the spell rows 74-76 (pd_base.py ELEMENT_ROW_AT) */
+        return MEMS8(0x0602FF3C + k);
+#endif
+    return MEMS8(0x06086A40 + row * 8 + k);
 }
 
 /* a unit's barrier (record +0x9A, low nibble; 8-15 read as 0-7) */
