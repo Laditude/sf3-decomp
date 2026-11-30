@@ -57,17 +57,53 @@ platform's to map (SF3PC mirrors them in `addrplan.h`); none exists on the Satur
 
 | Kind | Sub-block | Holds | Phase |
 |---|---|---|---|
-| (none yet) | | | |
+| shops | 0 | u16 per shop id: the item list row + 1 (0 = the original rule `id % 100`, +20 from 100) | 6 |
+| shops | 1 | u16 per shop id: the town + 1 (deals, rare items; 0 = `id % 100`) | 6 |
+| shops | 2-3 (256 KB) | u32 per list row: the item list's address (0 = `SHOP_LISTS[row]`) | 6 |
 
-## 5. Converting a site (a later phase's recipe)
+## 5. Converting a site (the recipe; phase 6, shops, is the worked example)
 
-1. Take the kind's rows from the idsites csv (`Work/sf3pc/idsites/`), one module per commit.
-2. Wrap the site: the read of a byte or word id becomes `WIDE_SEL(KIND, <original>, <read the original and the sidecar plane>)`; a store writes both;
-   a list end test uses `WIDE_END(KIND)`; a table length `WIDE_CAP(KIND)`. Structural code (tables, helpers) goes under `#ifdef PLATFORM_PC`.
-3. Mark a site that stays narrow with the reason in the csv's notes.
-4. Add the plane's row to section 4 and, if it is saved, to the PC container list.
-5. Gate: `python -I tools/builder/build.py fitcheck S1 S2 ALL --off --ident` (and with `--sync`) must still report the packed modules equal to the
-   baseline; never add a Saturn byte (X007 has 2 bytes spare).
-6. SF3PC runs `idsites recall` for the kind and the wide-on logic check (plan section 5).
+1. **Sites.** Take the kind's rows from the idsites csv (`Work/sf3pc/idsites*/`; never commit them), engine C only, one module per commit. Match by
+   content: lines drift. For every row decide: convert it, or write "stays narrow, because ..." in the table in section 6.
+2. **Read of an id or of what it selects.** `WIDE_SEL(KIND, <the original expression, verbatim>, <the wide one>)`. The wide operand is a call of
+   a `static inline` helper that sits just above its first user inside `#ifdef PLATFORM_PC` (the Saturn compiles none of it), e.g.
+   `s32 town = WIDE_SEL(SHOPS, SHOP % 100, x023_wide_town(SHOP));`. Commas inside an operand need parentheses (it is a macro argument).
+3. **The helper is "sidecar, else the original rule".** It reads the kind's plane (`PC_IDX_U16(KIND, n, id)`, or a u32 table at
+   `PC_IDX_SUB(KIND, n)`); `0` means "no entry: do exactly what the original does", and an id of `WIDE_END_PC` or more skips the plane. So an
+   empty sidecar (a Saturn save, unchanged data) behaves as the switch off. Store `value + 1` when 0 is a legal value.
+4. **What goes in a sidecar.** Only what a record has no room for: the wide high part of an id, or what an id selects when the id outgrows a fixed
+   table (here the row, the town, the list address). An id that already travels in a 32-bit word (a parameter, `SHOP`) is NOT widened: nothing to store.
+   Writes store both the original field and the plane. List ends test `WIDE_END(KIND)`; table lengths `WIDE_CAP(KIND)`.
+5. **Register the plane** in section 4 (next free sub-block of the kind's window), and name it to SF3PC.
+6. **The save container.** A plane that holds game state (changes during play: items, spells known, classes) is a section in the PC container,
+   added to the container's section list with the plane's address, length (entries x 2 or 4) and the kind's switch; the PC loads a Saturn save with
+   every such section empty. A plane that is DATA (the shop rows above: read-only tables from the mod, filled when the mod loads) is not saved.
+   Shops have no saved plane, so phase 6 adds no container section. SF3PC owns the container's code; this repo only names the planes.
+7. **Gate.** `python -I tools/builder/build.py fitcheck S1 S2 ALL --off --ident` (and `--sync`) must report the packed modules equal to the
+   baseline; never add a Saturn byte (X007 has 2 bytes spare). Also compile the module with the SH-2 GCC, once plain and once with
+   `-DPLATFORM_PC -include <stub declaring extern int sf3_opt_WIDE_*>`: the plain objects must be identical to main's (`cmp` on the .o). The PC switch is
+   a runtime variable (`sf3_opt_WIDE_<KIND>`), so `-DOPT_WIDE_<KIND>=1` changes nothing in a PC compile.
+8. SF3PC runs `idsites recall` for the kind and the wide-on logic check (plan section 5).
 
 Not touched by any wide-id work: `tools/data/extract.py`, `emu/one_room_play.py`, `tools/disc/zones.py`.
+
+## 6. Shops (phase 6, X023): every site
+
+The shop id is a 32-bit word on the Saturn already (`SHOP` 0x0607E4D8, the parameters of exports 1 and 2), so a 16-bit id needs no wider storage;
+what limits it is what the id selects: the list row `id % 100` (+20 from 100) into the 41 `SHOP_LISTS`, and the town `id % 100` into the deal and
+rare-item lists. Those two reads are converted; the sidecar (section 4) maps an id to its own row, town and list. No list of shop ids exists in
+X023 (the item lists end with a 0 item word, the items phase's), so `WIDE_END(SHOPS)` has no site. The data side (rows for ids above the
+original, and `DEAL_LISTS` / `HAGGLE_LISTS` / `x002_flag` ranges for a town above the original's) is the PC mod format's, after pcr40b-check and O179.
+
+| x023.c (function) | Site | Result |
+|---|---|---|
+| `x023_weapon_shop`, `x023_item_shop` | `SHOP = shop;`, `x023_shop(shop, msg)` (the parameter, a 32-bit write) | stays narrow, because it is a 32-bit word: it holds 0xFFFE as it is |
+| `x023_deals_unlock` | `town = SHOP % 100` | converted: `WIDE_SEL(SHOPS, ..., x023_wide_town(SHOP))` |
+| `x023_deals_unlock` | `for (k = 0; k <= town; ...)` | stays narrow, because it follows `town` (a town above the table is the data's to size) |
+| `x023_haggle_item` | `town = SHOP % 100` | converted (as above) |
+| `x023_haggle_item` | `town == 14`, `town == 15` | stays narrow, because they test the town (already wide), not the shop id |
+| `x023_shop` | `shop == 101` (no selling) | stays narrow, because it names shop 101 itself and the id is 32-bit: wide id 101 is still that shop |
+| `x023_list` | `k = shop % 100 + (shop > 99 ? 20 : 0)` | converted: `x023_wide_row(shop)` |
+| `x023_list` | `SHOP_LISTS[k]` (mode 0) | converted: `x023_wide_list(k)` (the u32 table, else `SHOP_LISTS[k]`) |
+| `x023_list` | mode 2 `LISTS_E620 + k` | stays narrow, because nothing passes mode 2 |
+| scene C: 3 calls (x1a_rm01 line 128, x1beerin 76 and 88) | constants 0x6B, 6, 0x6A to `x023_*_shop` | untouched: small constants, no mask or cast; phase 13 has nothing for shops |

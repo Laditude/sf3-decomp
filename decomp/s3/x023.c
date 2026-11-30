@@ -7,6 +7,7 @@
  * image (the menu's icons) follows, the code is 0x060787E4-0x0607CE7C, data after it. 63 functions, all in C. */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "wide_ids.h"      /* OPT_WIDE_SHOPS: the shop id's sidecar (docs/WIDE_IDS.md) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -457,6 +458,29 @@ ORIG(0x06078E20) void x023_gold_change(s32 n)
     x023_gold_draw(0, 0);
 }
 
+/* OPT_WIDE_SHOPS (PLATFORM_PC only; docs/WIDE_IDS.md section 5): the shop id is a u16 (0xFFFF is the end mark, so ids 0-0xFFFE). The
+ * id is a 32-bit word here already (SHOP, the parameters), so only what the id selects needs room: the item list row, the town
+ * (deals, rare items) and the list itself. Sidecar PC_IDX_SHOPS: plane 0 (u16 per id) the row + 1, plane 1 (u16 per id) the town + 1,
+ * sub-blocks 2-3 (u32 per row) the list's address. 0 in a plane (or an id of 0xFFFF and up) is the original's rule, so an
+ * empty sidecar changes nothing: the town is id % 100, the row id % 100 (+20 from 100), the list SHOP_LISTS[row]. */
+#ifdef PLATFORM_PC
+static inline s32 x023_wide_town(s32 shop)
+{
+    u32 t = (u32)shop < WIDE_END_PC ? PC_IDX_U16(SHOPS, 1, shop) : 0;
+    return t ? (s32)t - 1 : shop % 100;
+}
+static inline s32 x023_wide_row(s32 shop)
+{
+    u32 r = (u32)shop < WIDE_END_PC ? PC_IDX_U16(SHOPS, 0, shop) : 0;
+    return r ? (s32)r - 1 : shop % 100 + (shop > 99 ? 20 : 0);
+}
+static inline u32 *x023_wide_list(s32 row)
+{
+    u32 p = (u32)row < WIDE_END_PC ? ((volatile u32 *)PC_IDX_SUB(SHOPS, 2))[row] : 0;
+    return p ? (u32 *)p : SHOP_LISTS[row];
+}
+#endif
+
 /* export 1: a weapon shop (keeper the shopkeeper's actor, shop its id, msg its first line, labels its first label) */
 ORIG(0x06078E40) void x023_weapon_shop(s32 keeper, s32 shop, s32 msg, s32 labels)
 {
@@ -521,7 +545,7 @@ ORIG(0x06078FCC) s32 x023_held_slot(s32 id, s32 item)
 /* the deals of every town up to this shop's (list id % 100) added once (each list's flag), then x023_uniques */
 ORIG(0x0607902C) void x023_deals_unlock(void)
 {
-    s32 town = SHOP % 100, k;
+    s32 town = WIDE_SEL(SHOPS, SHOP % 100, x023_wide_town(SHOP)), k;
     u32 *p, flag, item;
 
     for (k = 0; k <= town; k++) {
@@ -538,7 +562,7 @@ ORIG(0x0607902C) void x023_deals_unlock(void)
  * sells (the weapon shop weapons, the item shop the rest); its flag set. 0 when none */
 ORIG(0x060790D0) s32 x023_haggle_item(void)
 {
-    s32 town = SHOP % 100;
+    s32 town = WIDE_SEL(SHOPS, SHOP % 100, x023_wide_town(SHOP));
     u32 *p, item, flag;
 
     if (town == 14) town = 7;
@@ -1390,7 +1414,7 @@ ORIG(0x0607ADDC) u32 *x023_deals_list(void)
 ORIG(0x0607AE80) __attribute__((optimize("no-isolate-erroneous-paths-dereference", "no-delete-null-pointer-checks")))
 u32 *x023_list(s32 mode, s32 *plast)
 {
-    s32 shop = SHOP, k = shop % 100 + (shop > 99 ? 20 : 0), n = 0;
+    s32 shop = SHOP, k = WIDE_SEL(SHOPS, shop % 100 + (shop > 99 ? 20 : 0), x023_wide_row(shop)), n = 0;
     u32 *list = 0, *p;
 
     s1st_debug_number(k, 20, 15);
@@ -1398,7 +1422,7 @@ u32 *x023_list(s32 mode, s32 *plast)
     if (mode == 1)
         list = x023_deals_list();
     else if (mode == 0)
-        list = SHOP_LISTS[k];
+        list = WIDE_SEL(SHOPS, SHOP_LISTS[k], x023_wide_list(k));
     else if (mode == 2)
         list = LISTS_E620 + k;
     p = list;
