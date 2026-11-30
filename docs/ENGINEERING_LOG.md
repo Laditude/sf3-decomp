@@ -2149,3 +2149,8 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
   they were (x007_battle start check of 31, the after-action chain, the loss ending's 1 HP lift).
 - Queued, pdf_*: fitcheck S1 S2 ALL --off --ident, the PD Standalone image (definitive-pd with RESERVES_ALWAYS + BATTLE_PREP) with boot_check
   --scene 27, and the plays (leader / hero falls, Advice, the bprep picture): results in Work/runs/agents/2026-11-30_pd1_handover.md.
+- **Advice blank-window finding (30 Nov, third session): a real fault of the PD Standalone, not the harness.** Cause: X022's face table in the
+  PD-made original had 218 wrong records (face 246 = file 0), the Advice's portrait load overran RAM and the CPU stopped on an address error
+  in X003's sprite allocator. Fix: tools/decomp/pd_base.py `pd_face_table` (CHOICES-style step after the recipe). Proof: ENGINE_NOTES
+  "The PD Standalone's X022 face table"; the old image's table vs the PD's own (218 differ), the live state's PC (1ST 0x06014200 halt),
+  free-list head 0x0603C1C0 = 0x301C0009 at the frame the hook's say runs, and the portrait + text appearing with the table poked.

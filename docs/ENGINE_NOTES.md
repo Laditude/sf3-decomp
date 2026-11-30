@@ -7304,3 +7304,18 @@ Found by SF3PC's `widecheck` (the same program with `OPT_WIDE_MONSTER_IDS` off a
   lower, so its last record is 0x3FF and it cannot reach the pool. The items pool (146 x 56 at 0x060B0000) is not touched by the numbering;
   it follows the part records. Textures end at 0x7D000 and 0xFF00 (0x7F800) starts the shared tables, so 1,280 records (640 a side) is the
   most the handle space has. PC: `pc_model_polys` (sf3.h), X014 and X044 `*_models_init`, `*_model_load`, `*_gouraud_number`; docs/PC_SIZES.md P30.
+- (verified, 30 Nov 2026, PD Standalone, SYNTHETIC battle state) **The PD Standalone's X022 face table was cut up by the recipe, and a battle's
+  Advice crashed on it.** The 300 x {file id, offset, bytes} at 0x060765B0 are at the same place in the PD's X022 and S3's, but their records'
+  ids differ between the discs, so derive's anchored segments (data/pd_standalone/bases.json) took pieces from wrong PD places: 218 of 300
+  records were wrong (a neighbour's file, S3's byte count) and 90 faces that exist on the disc were file 0 / 0 bytes, among them face 246
+  (KAO121.DAT). X002 export 67 gives actor 60 (the leader) the face 0xF6 for game state +0x102 = 1 (the PD's hub sets it), and every PD
+  battle scene's Advice (map menu LEFT icon, scene hook 14, X1BTLP01 0x0605E968: begin cutscene, message 0xA93 + 3 (force - 1) + n,
+  `x022_say(0x3c, 0x80)`) opens that portrait: x022_face_load(246) read "file 0, 0 bytes" into 0x060B9000 and x022_portrait_open_face
+  decompressed it to 0x060BC800, which wrote over work RAM up to 0x060E1564, through X003's sprite-command pool (0x060C9000-0x060CC000,
+  48-byte nodes, free list head at 0x0603C1C0): the next X003 0x060372C8 allocation read a freed node's next word as 0x301C0009 (code
+  bytes), a CPU address error (vector 9), and 1ST's handler at 0x06014200 (the builds' address: it prints and halts with `bra self`)
+  stopped the machine with the portrait box and message window on screen, empty. The text was there all along: X5BTL399's block 10 holds
+  0xA93-0xA9B (the bank has 11 block entries: the last entry is a block start, not the text end; tools/x5decode.py's docstring says
+  otherwise). Fixed in tools/decomp/pd_base.py `pd_face_table`: the PD's own table, file ids by name into S3's order. With the corrected
+  table poked in after the cutscene loaded X022, the Advice showed the hero's portrait and the whole line.
+  Other tables read through derive's segments (X002's NPC face table at 0x0602D3B0, ...) were not checked for the same cut-up.
