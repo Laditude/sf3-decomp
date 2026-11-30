@@ -2048,3 +2048,9 @@ decomp/include/sprite_portrait.h, decomp/s3/x022.c, x017.c (call only); OPT_SPRI
   (pin 0x060C6B60, 256 bytes, `layouts: relinked`, config_page.h `CFG_AT_CB_MAKE`, called by address as `x039_fac_pick` is) when OPT_SPLIT_BATTLE is on
   (`CFG_CB_IN_X039`); the code and its `CB_FILL` macro (moved to magic_range.h from x007.c) are unchanged, so every build without the split battles compiles as before.
 
+
+- **30 Nov 2026, x007-room (O178): X007 10 bytes over with Retail debug mode in the all-in-one with the Synchronology**: retail debug turns STRIP_DEBUG off (332 bytes back in X007).
+  The user removed ENEMY_MOVE_SPEED ("it's not worth that size - move speed can remain fixed, the default pace is fine"): x007_ai_turn's speed stores and x007_unit_walk_path's Instant walk
+  (the 228 bytes at the switch's top value, more with CONFIG_PAGE where the code for every speed is built), the options page's row (x018.c, config_page_text.h), the catalog item
+  and its wording are gone. The game-state byte 0x113's low nibble (CFG_B_B) stays reserved (0), so saves and SF3GLOBAL keep their layout. Not needed, so not done: x007_cb_make to X039
+  (tried and reverted: pin 0x060C6B60, 248 bytes; the next candidate if X007 needs room again, with emu/colour_blind_scope_test.py and emu/config_page_play.py).
