@@ -474,15 +474,16 @@ below is two higher than in the text above, which the earlier rounds wrote):
 |---|---|---|---|
 | first half | 0x8CC Arrawnt ... 0x906 Arrawnt "Now that the Imperial force is on the move, victory awaits!"; Garzel and Franz leave, the screen darkens | up to 0x9A0 | switch 7 (S2 56 -> 49.12 into S1 8.1, `SYNC_CUT_S2_GENERALS`), as before |
 | the battle, to the first boss's fall | S1 battle B3 (row 8): the boss `x012_find_boss` names and unit 0x87 | | S1 `f_0605F1D8` (slot 8, after every action) |
-| second half, part 1 | 0x907 Mageron ... 0x92B Mageron; 0x92C Crewart "-blushes- Er...um. My ship is leaving!" and his walk off the HQ (actor 0x44 set off the map) | 0x9A1 - 0x9C6 | switch 8 (S1 8 -> 255 into S2 56.1, hold 8.1, `SYNC_CUT_S1_B3`), shown from the blackout; cut-out at Crewart's walk-off (before 0x92D, C 0x9C7) |
+| second half, part 1 | 0x907 Mageron ... 0x92B Mageron; 0x92C Crewart "-blushes- Er...um. My ship is leaving!" and his walk off the HQ; then (round 61) the six lines 0x92D-0x932: Arrawnt's 0x92D and his walk off, Mageron's 0x92E "Those two sure left in a hurry..." and his offer to Campbell, 0x92F-0x932 with Campbell's answer | 0x9A1 - 0x9CC | switch 8 (S1 8 -> 255 into S2 56.1, hold 8.1, `SYNC_CUT_S1_B3`), shown from the blackout; cut-out after the say of 0x932 (C 0x9CC, +10 frames), before Mageron's turn-to-leave |
 | the battle again | B3 from its record, to the second boss's fall (the original's rule: both down, every monster to 0 HP, won) | | switch 9 (S2 56 -> 255 into S1 8.1, hold 56.1, `SYNC_CUT_S2_GENERALS2`) |
 | second half, part 2 | 0x933 Fiderit "It must be hard for you, Prince Medion, but don't lose hope." ... 0x93B "Please go now, Prince Medion", Medion leaves the HQ | 0x9CD - 0x9D5 and on | switch 10 (S1 8 -> 73.1 into S2 56.1, set place) enters it: unseen to 0x9CD, shown from there; switch 11 (S2 56 -> 49.12 into S1 73.1) as before |
 
-**What is in neither half**: Arrawnt's 0x92D "Medion, if you want to be useful, search for defeated Republican soldiers..." and
-Arrawnt's walk off, Mageron's 0x92E "Those two sure left in a hurry..." and his offer to Campbell, 0x92F-0x932 with Campbell's
-answer, and Mageron's walk off: the user's two cut points (Crewart leaving, Fiderit's line) leave them out and the code
-follows the words (the run to 0x9CD is unseen). Moving a cut point is one line each (`bank_cut_out(SYNC_CUT_S2_GENERALS2)` in
-`f_0605EAF0` after the `x022_actor_set_pos(0x44, ...)`, and the `0x9cd` in `f_0605EA00`).
+**The cut point (round 61, the user: "I made a mistake, the cutoff point should be after those 6 lines.")**: the six lines
+0x92D-0x932 that round 59's words ("up until Crewart leaves") left in neither half now close part 1; only Mageron's walk off
+(between 0x932 and Fiderit's 0x933) is unseen, in the run to 0x9CD. The cut block (fade, `bank_cut_move(255,1)`) sits after
+the say of 0x932 in `f_0605EAF0` (X1S2SRM1); the `0x9cd` skip in `f_0605EA00` is unchanged. Proven 1 Dec 2026 (b3g_proofA:
+the second boss first; b3g_proofB: the first boss first, its fall inside a combat scene): part 1 to 0x9CC, B3 back from its
+record, part 2 from 0x9CD, no line twice.
 
 **The cut in S1** (`decomp/s1/scenes/x1btl103.c` `f_0605F1D8`, with BANK_SYNC): run after every action by X007's slot 8. When
 `bank_cut_next(SYNC_CUT_S1_B3)` (switch 6 fired, 7 not) and **exactly one** of the two bosses is down (HP +0x82 below 1: the
