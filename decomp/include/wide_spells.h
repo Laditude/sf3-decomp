@@ -119,6 +119,7 @@ typedef u8 spell_t;
 #define SPELL_ITEM(e, kind)         SPELL_XGET(SPELL_PL_ITEM, (kind) & 0x1FF, &(e)[22])
 
 #define SPELL_UGET(p)               WIDE_SEL(SPELLS, *(p), pc_spell_unit_get(p))
+#define SPELL_UGETI(b, i)           WIDE_SEL(SPELLS, (b)[i], pc_spell_unit_get(&(b)[i]))      /* the same for b[i]: the original's indexing kept */
 #define SPELL_UPUT(p, v)            WIDE_SEL(SPELLS, (*(p) = (v)), pc_spell_unit_put((p), (v)))
 #define SPELL_XGET(pl, i, p)        WIDE_SEL(SPELLS, *(p), pc_spell_get((pl), (i), (p)))
 #define SPELL_XPUT(pl, i, p, v)     WIDE_SEL(SPELLS, (*(p) = (v)), pc_spell_put((pl), (i), (p), (v)))
