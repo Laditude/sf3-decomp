@@ -3061,8 +3061,8 @@ def all_s3_scenes(rep):
 
 
 def baked_dirs():
-    """the bank files carry their directory's table (BANKS_DIRTAB=0: off, as before)"""
-    return os.environ.get('BANKS_DIRTAB', '1') != '0'
+    """the bank files carry their directory's table (always: the all-in-one's layer has no other way to its directory)"""
+    return True
 
 
 def gfs_entry(r):
