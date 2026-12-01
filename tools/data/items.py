@@ -36,8 +36,8 @@ def _layout():
                  'sold), 0x20 rare message only, 0x40 healing (higher tier), 0x80 depot byte counter (S3)', where=W + ' +3'), 3),
          Field(c('requires', 'x', 1, desc='equip rules, bits: 1 promoted, 2 second promotion, 4 hero list (hero_list), '
                  '8 male, 0x10 female', where=W + ' +4; x002_can_equip 0x0602BC84'), 4),
-         Field(c('range_max', 'u', 0.5, desc='attack range, farthest (cells)', where=W + ' +5 high nibble; X012 0x0607337C'), 5, 'hi'),
-         Field(c('range_min', 'u', 0.5, desc='attack range, nearest (cells)', where=W + ' +5 low nibble'), 5, 'lo'),
+         Field(c('range_max', 'u', 0.5, desc='attack range, farthest (cells; 4 and 5 need the Framework item New Attack Targeting, whose reach is the plain diamond: cells within that many steps; 6 and more reach nothing)', where=W + ' +5 high nibble; X012 0x0607337C, diamonds 0x0607B97C'), 5, 'hi'),
+         Field(c('range_min', 'u', 0.5, desc='attack range, nearest (cells; at most the farthest; 0 and 1 are the same)', where=W + ' +5 low nibble'), 5, 'lo'),
          Field(c('attack', desc='attack added when worn', where=W + ' +6'), 6),
          Field(c('defence', desc='defence added when worn', where=W + ' +7'), 7),
          Field(c('attack_rank', desc='row of the weapon-skill attack bonus (weapon_ranks): bonus = attack_bonus[rank][skill '

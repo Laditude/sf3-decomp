@@ -13,6 +13,8 @@ Each spell level (X002 spell record, `0x0602F16C + 20 x spell`, 4 bytes per leve
 | MP | cost |
 | power | damage or heal amount |
 
+(1 Dec 2026: max range 4 and 5 are built behind OPT_NEW_ATTACK_TARGETING, ENGINE_NOTES "New attack targeting".)
+
 Ranges need no code: any min/max pair works through the same marker (`0x060733FC` splits the nibbles;
 X012 slot 14 `mark_spell_range`). Weapons use the same encoding in item byte +5. Bows already use a
 minimum of 2 (`0x32`). Long ranges exist in the data (Tremor `0x99`).

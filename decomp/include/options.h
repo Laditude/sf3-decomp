@@ -266,6 +266,17 @@
 #define OPT_SCENE_REREAD_SKIP 0
 #endif
 
+/* NEW_ATTACK_TARGETING (the user, 23 Nov 2026, Core > Framework; phase 1 = Artillery ranges 4 and 5; Work/runs/agents/2026-12-01_natgt_plan.md):
+ * X012's reach diamonds (0x0607B97C: radius 0-3 of 1/5/13/29 squares; entry 4 empty, 5+ other data) gain radius 4 (41 squares) and
+ * radius 5 (61), the plain |dx| + |dy| shape (the "chequered" pattern of radius 1 and 2), not radius 3's rounded one (29: it adds the
+ * four (+-2, +-2) corners); a radius above 5 has no squares. Every reach through DIAMOND / DIAMOND_N (x012_collect, x012_best_attack_cell,
+ * x012_mark_shape, x012_weapon_reach_ring, the spell ring) takes them, so a weapon's range byte (item +5: high nibble 4 or 5, low
+ * nibble 0-5) or a spell level's (+4 + 4 (level - 1)) reaches that far for the player's cursor, the overlay and the AI alike. The new
+ * squares' height tolerances extend the table's own rule (38 + 9 (R - distance)). Off, X012 is byte-identical. Catalog core/framework */
+#ifndef OPT_NEW_ATTACK_TARGETING
+#define OPT_NEW_ATTACK_TARGETING 0
+#endif
+
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
  * some of the Kraken's parts, so those spells never work on them, where the other limbs have 25 and 25. With the
  * option they are 20 and 20 (the user's decision, 12 Nov 2026; the patch wizard's community fix uses 25): S3's 0xA4
