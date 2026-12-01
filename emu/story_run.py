@@ -397,6 +397,12 @@ def main():
             say(f'  frame {f}: forced win ({len(en_)} enemies to 0 HP)')
         if f % 600 == 0:
             pc = mpc()
+            # (1 Dec 2026) a sample inside the BIOS (below 0x80000) is the backup library's BIOS routine of a save (the chapter
+            # save of X1RAIL1: a one-frame call at frame +150 of the scene, 171,000 in the 1 Dec run, which looked like a
+            # fault): sampled again over the next frames, a fault only when it is still there after 30 frames
+            for _ in range(30):
+                if pc >= 0x80000: break
+                tick(set()); pc = mpc()
             # 16 Nov 2026: this image's own handlers (vector table in RAM), CRASH stays as a floor (see crash_handlers.py)
             if any(lo <= pc <= hi for lo, hi in CRASH + crash_handlers.handler_ranges(h.read)) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000 or 0x00200000 <= pc < 0x00300000):
                 steps[-1]['result'] = f'FAULT, PC {pc:08X}'
