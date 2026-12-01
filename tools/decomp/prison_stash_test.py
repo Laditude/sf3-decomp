@@ -16,7 +16,9 @@ and nothing when it took nothing; off, never.
 """
 import os, sys, struct
 ROOT = 'P:/Projects/Modding - SF3 Project/SF3Sync/sf3sync'
-DISC = "P:/Projects/Modding - SF3 Project/Disc files"
+# (1 Dec 2026) the originals' extracted files: Work/<disc> (S3's X002.BIN) and Work/S2/X1 (S2's scene files); the old
+# "Disc files/s3" folder no longer exists (the nightly's prison step failed on it)
+WORK = os.environ.get('SF3_WORK') or os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from sh2emu import SH2
 
@@ -36,7 +38,7 @@ def build(scene_path):
         cpu.ww(a, 0x000B); cpu.ww(a + 2, 0x0009)
     for a in range(0x0602A000, 0x06036800):        # X002's RAM and data: clear
         cpu.wb(a, 0)
-    x2 = open(os.path.join(DISC, 's3', 'X002.BIN'), 'rb').read()
+    x2 = open(os.path.join(WORK, 'S3', 'X002.BIN'), 'rb').read()
     cpu.write_bytes(0x0602A000, x2)
     sc = open(scene_path, 'rb').read()
     cpu.write_bytes(0x0605E000, sc)
@@ -357,5 +359,5 @@ def fix_check(off_path, on_path):
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == '--fix':          # --fix OFF.BIN ON.BIN: FIX_PRISON_GLITCH off against on
         sys.exit(0 if fix_check(sys.argv[2], sys.argv[3]) else 1)
-    scene = sys.argv[1] if len(sys.argv) > 1 else os.path.join(DISC, 's2', 'X1BTL221.BIN')
+    scene = sys.argv[1] if len(sys.argv) > 1 else os.path.join(WORK, 'S2', 'X1', 'X1BTL221.BIN')
     print('\n'.join(scenario(scene, os.path.basename(scene))))
