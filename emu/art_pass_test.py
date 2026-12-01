@@ -159,7 +159,7 @@ def main():
         T.request(h, row); h.buttons = set(); h.run(3)
         if not T.taken(h): result('battle', f'{bt:#x}', 'FAIL', f'the request for row {row} was not taken'); continue
         say(f'battle {bt} (row {row}) requested from {os.path.basename(a.base)}: SYNTHETIC entry')
-        handlers = list(T.CRASH) + crash_handlers.handler_ranges(h.read)
+        handlers = crash_handlers.fault_ranges(h.read)
         head = img.file('X014.BIN')[:16]
         in_c, idle, start, cur, pend, named, fault = False, 0, None, None, {}, False, None
         watch = set(art_pass.OWN_MODELS.get(sc, {}))

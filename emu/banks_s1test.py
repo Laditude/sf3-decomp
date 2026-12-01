@@ -231,10 +231,7 @@ def row_worker(a, row):
     print(('BAD ' if bad else 'ok  ') + line, flush=True)
 
 
-# 14 Nov 2026: 0x0600A6FC-0x0600A72A was listed here as an error loop; it is slAtan (live code), a false 'fault' in battle 69
-CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636),   # 1ST's error loops (an address error, an undefined
-         (0x0601B38C, 0x0601B3B8), (0x060194A8, 0x060194E4),   # (13 Nov 2026) the option-on packed 1ST's moved
-         (0x0601BB6C, 0x0601BBA8), (0x0601BBDC, 0x0601BC18)]   # reports: undefined instruction, DMA, slot, matrix
+# (14 Nov 2026: 0x0600A6FC-0x0600A72A was once listed as an error loop; it is slAtan, live code. The fault ranges are the image's own: crash_handlers.fault_ranges)
 CHARS, MONS = 0x06033BE0, 0x0602BAA0                           # instruction); the records (X002 export 11)
 ROSTER = range(21)                                             # S1's characters (its X033's 21 start rows)
 ACTIVE = 12                                                    # of them active, the rest in reserve: X007 loads every
@@ -283,9 +280,9 @@ def battle_play(h, blob, row, bid, a, logic_from=None, shots=None):
     import lockstep
     h.load_state(blob)
     # 16 Nov 2026: this image's own exception handlers, from the vector table in RAM (a rebuilt 1ST's ADDRESS ERROR loop is
-    # at 0x0600A722, inside the range 5679db1 dropped as slAtan: a fixed range is image-dependent); CRASH stays as a floor
+    # at 0x0600A722, inside the range 5679db1 dropped as slAtan: a fixed range is image-dependent); crash_handlers.fault_ranges keeps the fixed floor only where it is an error loop
     import crash_handlers
-    handlers = list(CRASH) + crash_handlers.handler_ranges(h.read)
+    handlers = crash_handlers.fault_ranges(h.read)
     if logic_from:                                    # the synthetic base: the reference's logic bytes
         keep = h.read(MASK[0][0], 4)
         for (x, n), b in zip(lockstep.LOGIC, logic_from):

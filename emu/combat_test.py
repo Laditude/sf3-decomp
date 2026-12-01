@@ -80,8 +80,7 @@ def main():
                 in_c = c
             if f % 50 == 0 or f == a.frames - 1:
                 pc = mpc()
-                if 0x0601056C <= pc <= 0x060105A0 or 0x06010610 <= pc <= 0x06010636 or \
-                        any(lo <= pc <= hi for lo, hi in crash_handlers.handler_ranges(h.read)) or \
+                if any(lo <= pc <= hi for lo, hi in crash_handlers.fault_ranges(h.read)) or \
                         not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000):
                     fault = (f, pc); break
         total += combats; faults += bool(fault)

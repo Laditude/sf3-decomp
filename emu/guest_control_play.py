@@ -73,7 +73,7 @@ def main():
             P.bram_image([(name.encode(), comment, date, data)]))
     h = Host(core=POKE_CORE, options={'beetle_saturn_cart': T.CARTS[a.cart]}, saves=saves)
     h.load_game(a.cue)
-    handlers = list(T.CRASH)
+    handlers = []                                  # (1 Dec 2026: the image's own, added below from its vector table)
     # 1. into the battle
     if a.s2_save:
         last, inb = None, None
@@ -94,7 +94,7 @@ def main():
         T.request(h, a.request); h.run(3)
         say(f'SYNTHETIC entry: row {a.request} requested from {a.state} (taken: {T.taken(h)})')
         battle_scene = a.request
-    handlers += crash_handlers.handler_ranges(h.read)
+    handlers += crash_handlers.fault_ranges(h.read)
     shot('battle_start')
     # 2. the turns
     turns, cur, t0, still, lastpic = [], h.r32(CUR_UNIT), None, 0, None     # (a turn starts when x007_battle writes its unit)

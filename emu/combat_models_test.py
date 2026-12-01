@@ -100,7 +100,7 @@ def main():
         if not T.taken(h): sys.exit(f'the request for row {row} was not taken')
         say(f'battle {a.battle} (row {row}) requested from {os.path.basename(a.base)}: SYNTHETIC entry'
             + (', S1\'s roster in force 1 (SYNTHETIC)' if a.roster else ''))
-    handlers = list(T.CRASH) + crash_handlers.handler_ranges(h.read)
+    handlers = crash_handlers.fault_ranges(h.read)
     head = x014_head(a.cue)                            # X014 in memory: its file's first bytes (the base is a field)
     phase, seen, scenes, problems, fault = 0, {}, [], [], None
     in_c, idle, start, cur = False, 0, None, None
