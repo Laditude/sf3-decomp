@@ -212,28 +212,60 @@ from the character's own model, bone by bone by role; specials copy the attack. 
 ## Item colours (weaponcolour.py)
 
 The owner, 1 Dec 2026: each sword's model in its icon's colours, the blade (metal), the handle and the trim, and the
-details that stand out, within the limits; colours first, shapes later. `data/weapon_models/item_colours.json` holds
-a spec per item (the items workbook's ids): blade, blade2 (the blade's +y facets: a crystal's two tones), tip, fuller
-(a strip down the middle), guard, jewel (the guard's centre faces), grip, pommel. `python
-tools/randomizer/weaponcolour.py IMAGE OUT [--who Synbios:0:1 ...] [--icons DIR]` writes a review sheet per sub-model.
+details that stand out, within the limits; colours first, shapes later; the icons take precedence over the items
+workbook's colour notes; no see-through blades. `data/weapon_models/item_colours.json` holds a spec per item (the
+items workbook's ids): blade, blade2 (the blade's +y bevels: a crystal's two tones), tip, fuller (the blade's middle),
+guard, jewel (the guard's centre), grip, pommel. `python tools/randomizer/weaponcolour.py IMAGE OUT [--who
+Synbios:0:1 ...] [--icons DIR]` writes a review sheet per sub-model (`--who` takes rig survey keys: **slot 1 is the
+first sub-model**, `sub_models()` index 0; the first sheets of 1 Dec read index 1, the Rapier, by that mistake).
 
-- **The disc's swords**: 17 of S3's 20 sword sub-models (Synbios, Julian, Medion, Eldar, Fynnding, Zero) carry one
-  sword, 30 flat polygons in three colours (blade 0xE318 or 0xC210, gold 0x8E38, brown grip 0x848A): a pyramid guard
-  with swept quillons and a knuckle bow, a four-faced blade (a diamond: ridge at y = 0, edges at x = 0) with a four-face
-  point. Rogan's is his own (a textured scimitar blade, a flat handle), Produn's a pole sword (shaft, socket, head).
-- **Roles by geometry**, not polygon order: the blade is the colour group reaching the tip (textured polygons count as
-  one group); the grip the group across the origin (the mount), the thinnest if several; past the grip's end on the
-  axis the pommel; the rest guard, its faces turned to the blade's flats at the middle the jewel.
-- **The fuller** costs 2 polygons: each side's two long faces become three, edge to strip to edge, the strip tapering
-  from its width (`fuller_width`, of the blade's width, 0.4) at the base to the ridge where the point starts. The
-  cross-section stays convex (a hexagon), so with back faces culled nothing overlaps and the centre sort can't misorder
-  it (a strip laid on the faces would vanish at angles: sorted by its centre against theirs). Four-faced blades only.
-- **Textured blades** (Rogan's): its own textures (none the body shares) take the blade colour by brightness.
-- **In the game**: X014 picks a model per character, tier and weapon slot (`x014_model_of_unit`, 0x06098AC8), never by
-  item, so every sword a character holds is one model. Per-item colours need a hook there: at a combat's model load,
-  the equipped item's colours written into the weapon part's polygon colour words (no extra disc read); the fuller's
-  two polygons would be in every sword model, in the blade's colour when an item has none. Not built (the decomp
-  order comes first).
+- **The disc's sword** (weapon slot of type Sword, 11): 18 of S3's 20 sword sub-models (Synbios, Julian, Medion,
+  Eldar, Fynnding, Zero, Rogan; every tier) carry one sword, the same 31 flat polygons in the same order, two colours:
+  the blade 0xE318 (0xC210 on the bird men) and the hilt 0x98C6 (0xB527 Synbios tier 2, 0xB508 Fynnding tier 2).
+  Weapon frame (the mount, 0x30, at the origin; blade along -z): blade z -2.42 to -20.9, 2.5 wide (y), 0.44 thick (x),
+  a hexagon in section: a flat middle face each side (y +-0.51 at the base, +-0.4 at -18.45; 40 % of the width), a
+  bevel each side of it to the edge; the point four faces; guard a bar z -1.59 to -2.52, y +-2.17, x +-0.46 at the
+  middle to +-0.18 at the ends (each flat side two faces meeting at y = 0); grip z -1.74 to 2.54; pommel 2.54 to 3.48.
+  Produn's sword (both tiers) is his own: 19 polygons, a textured blade (8 polygons), a box guard, a grip.
+- **Roles by geometry**, not polygon order: the blade is the colour group reaching the point (textured polygons one
+  group), its faces touching the point the tip, its flat faces square to x the middle; the grip the thinnest polygons
+  across the origin; past the grip's end the pommel; the rest guard (a pyramid guard's centre triangles the jewel: the
+  Rapier's).
+- **Costs**: colours, the fuller on a blade with a flat middle (recoloured), two-tone bevels and the tip: 0 polygons.
+  The jewel: a bar guard's four side faces each split where the band's edge lies (`jewel_band`, 22 % of the half
+  length each side of y = 0), +4 polygons, the surface unchanged (coplanar parts, no overlap: the centre sort can't
+  misorder them; a patch laid on a face would vanish at angles). A four-faced (diamond) blade's fuller, as the Rapier's,
+  is +2: each side's two faces become edge, strip, edge, the strip tapering to the point (`fuller_width`).
+- **Totals with the jewel** (the heaviest case): Rogan 511 (stock 507), Medion Champion 500 (mesh 0x7E50 of 0x8000),
+  Synbios Champion 497; Produn 464 (no jewel or fuller: textured blade, box guard). Limit 512 (the defender crash).
+- **Textured blades** (Produn's): its own textures (none the body shares) take the blade colour by brightness; no
+  fuller, bevels or tip there.
+
+### Handover to the decomp (when the colours are agreed)
+
+X014 picks a combat model per character, tier and weapon slot, never by item: `x014_model_of_unit` (0x06098AC8)
+returns unit*16 + tier*4 + x002_export64(unit) (the slot of the equipped weapon's type); `x014_weapon_pose`
+(0x06098BB4, export 81, table 0x0609A9E0 {pack, item, pose}, 6 bytes, -1 ends) is the only per-item lookup and gives
+the pose only. So every sword a character holds draws one model. Wanted: a per-item hook at the combat model load.
+
+- **What it writes**: after a side's sub-model is loaded (mesh chunk 2 in RAM), the weapon part's polygon colour words:
+  the mesh header's fourth u32 is the weapon part record (6 u32: points, count, polygons, count, attributes, vertex
+  normals); each attribute is 12 bytes {u8 plane flag, u8 sort|options (0xC3: Gouraud, near clip, centre sort), u16
+  texture, u16 draw mode (0x04C4), u16 colour, u16 Gouraud table, u16 type (4 polygon, 2 textured)}; the colour at +6
+  is RGB (0x8000 | b<<10 | g<<5 | r), lit by SGL (Gouraud from the vertex normals). Writing 31 (35) halfwords per
+  load: no disc read, no load time.
+- **Data**: per item 8 colours (blade, blade2, tip, middle, guard, jewel, grip, pommel; 16 bytes) from
+  item_colours.json (absent keys resolve as weaponcolour.apply does: tip -> blade2/blade by side, middle -> blade,
+  jewel and pommel -> guard); per sword model a role per weapon polygon. The shared sword's, by index: 0, 6 blade2
+  (+y bevels); 2, 8 blade; 1, 3, 7, 9 middle; 4, 10 tip (+y); 5, 11 tip; 12, 15, 16, 18, 29 pommel; 13, 14, 17, 19
+  grip; 20-28, 30 guard; 31-34 jewel (the builder's split, appended). The builder knows every model's roles
+  (`Weapon.roles()`), so it can write a role table per model (or into a spare attribute bit, if SGL ignores one: to
+  check) for models it builds (packs, weapon swaps).
+- **Decisions for the hook**: (1) bake the jewel split into every sword model (+4 polygons each, Rogan 511 of 512) or
+  only where it fits; (2) Produn's textured blade: tint its texture in RAM before the VDP1 upload, or leave it; (3)
+  items without a spec keep the model's own colours; (4) other weapon types (Rapier, Blade, Knife, Spear, ...) take
+  the same roles when their colours are done (the Rapier: diamond blade +2 for a fuller, pyramid guard centre faces
+  the jewel at 0).
 
 ## Not yet
 
