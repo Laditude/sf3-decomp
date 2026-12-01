@@ -596,7 +596,7 @@ def step_story(s, scen, img=None):
     --standalone), the cartridge as its record says. PASS when no step faulted; stalls (a battle that didn't end, no exit
     moving the game on: a forced move followed) are counted, not failed"""
     img = img or 'img_' + scen
-    cue = image_of(s.date, img)
+    cue = aio_cue(s) if img == 'img_aio' else image_of(s.date, img)    # (1 Dec 2026) the plan's aio_image, as load_aio / room_aio
     if not cue: return s.skip('story_run ' + scen, 'no image from ' + img)
     out = os.path.join(s.dir, 'run')
     frames = STORY_FRAMES if scen == 's3' else STANDALONE_STORY_FRAMES
