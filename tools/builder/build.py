@@ -113,7 +113,8 @@ def main():
     if not plan.get('output_prefix'): sys.exit('no output folder')
     if plan.get('output_exists') and not a.replace: sys.exit(f'{plan["output_prefix"]}.cue exists (--replace)')
     ctx = {'discs': server.disc_report(s), 'output_dir': plan['output_dir'], 'prefix': plan['output_prefix'],
-           'catalog': server.get_catalog()}
+           'catalog': server.get_catalog(),
+           'no_fast': bool(a.record_layout)}      # (--record-layout reads the whole work folder afterwards: not on the fast disk)
     if a.data_only:
         if plan.get('recipe') != 'definitive': sys.exit('--data-only: only the all-in-one Definitive (recipe definitive) so far')
         if not a.layout or not os.path.isfile(a.layout): sys.exit('--data-only needs --layout FILE (a layout record: --record-layout of a normal build)')
