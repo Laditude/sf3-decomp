@@ -11,6 +11,7 @@
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the tint list's added rows on or off (CFG_TINTS) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (x014_model_render) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the level-up message, the effect slots) */
+#include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the entry fade-in's length (COMBAT_FADE) */
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))

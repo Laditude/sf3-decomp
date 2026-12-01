@@ -215,9 +215,8 @@
 #if OPT_COMBAT_FADE_PCT != 0 && (OPT_COMBAT_FADE_PCT < 50 || OPT_COMBAT_FADE_PCT > 100)
 #error "OPT_COMBAT_FADE_PCT is 0 (off) or 50 to 100 (percent of the original fade length)"
 #endif
-#define COMBAT_FADE_ON (OPT_COMBAT_FADE_PCT != 0 && OPT_COMBAT_FADE_PCT != 100)
-/* a combat fade of n steps at the chosen length, at least m */
-#define COMBAT_FADE(n, m) (COMBAT_FADE_ON ? (((n) * OPT_COMBAT_FADE_PCT + 50) / 100 < (m) ? (m) : ((n) * OPT_COMBAT_FADE_PCT + 50) / 100) : (n))
+/* COMBAT_FADE_ON and COMBAT_FADE(n, m): combat_fade.h (a header of their own so tools/decomp/option_index.py counts their uses
+ * in x007.c and x014.c as uses of the switch; it skips options.h's own macros) */
 
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
  * some of the Kraken's parts, so those spells never work on them, where the other limbs have 25 and 25. With the

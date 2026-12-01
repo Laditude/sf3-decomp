@@ -12,6 +12,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway (X039's code) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
+#include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the combat fades' lengths (COMBAT_FADE, COMBAT_FADE_ON) */
 #define UM_ANY          (OPT(UNBROKEN_MUSIC) || OPT(UNBROKEN_MUSIC_BATTLE))   /* Unbroken Music (options.h UM_BEGIN ..) */
 
 /* X005 (objects, base 0x0603C900) through its stubs */
