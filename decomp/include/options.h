@@ -253,7 +253,7 @@
  * s1st_load_job 0x06011CA0) keeps, for each of a few fixed destinations, the key of the last read into it (the file's directory entry words, the
  * byte offset and the bytes) and two 32-bit checksums of the destination's bytes taken when that read finished, before its callback (12 bytes
  * a destination at 0x060FC480, docs/RAM_SLACK.md). A read of the same key into that destination is not read when no queued read touches the
- * destination or the file and the destination's bytes still give the same two checksums (read through the uncached mirror): its record
+ * destination or the file and the destination's bytes still give the same two checksums (the cache purged before each pass): its record
  * completes in the job without a file system call, with its callback, as a read does; a read-ahead of that key (no address) is not started
  * either, and a read-ahead already under way for it is closed. On any doubt the file is read. With RAMCART_CACHE on the check comes first
  * (a skipped read makes no cache entry, its virtual read-ahead is dropped). docs/ENGINE_NOTES.md "Scene re-reads skipped". Off, 1ST is

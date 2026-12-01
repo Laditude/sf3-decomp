@@ -1383,17 +1383,21 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #endif
 
 #if OPT_SCENE_REREAD_SKIP
-/* SCENE_REREAD_SKIP (options.h): a read whose destination still holds the file's bytes is not read. The state, 12 bytes for each of the
- * destinations below at RR_TAB (0x060FC480-0x060FC4AF, docs/RAM_SLACK.md): the key of the last read into it, then two checksums of the
- * destination's bytes, taken when that read had finished and before its callback (both 0: the read is under way, or was never finished: no skip).
+/* SCENE_REREAD_SKIP (options.h): a read whose destination still holds the file's bytes is not read. The state, for each of the
+ * destinations below at RR_TAB (0x060FC480-0x060FC49F, docs/RAM_SLACK.md), 16 bytes each: the key of the last read into it, two checksums of the
+ * destination's bytes taken when a read of that key had finished (in the job, before its callback), and the state: 0 none, a record's address (0x06024400-0x060245FF): that
+ * read is under way and will be checksummed (an earlier read of the destination finishing meanwhile leaves it alone), 2 checksums valid. (Every read
+ * into a destination is checksummed, the combat's packs and sheets too: each is at most 73 KB, a few milliseconds in a combat of over a second; a
+ * rule that only repeated keys count would lose the first skip after every combat.)
  * The key is the file's directory entry (its two words: the disc address and the size, so another bank's file never matches), the byte offset and the
- * bytes (a whole-file read: the directory's size). RR_CNT (0x060FC4B0, four halfwords): skipped reads, skipped read-aheads, regions that
- * had changed, reads kept. The regions are read through the cache-through mirror (0x20000000 +): a DMA's bytes may not be in the cache. */
+ * bytes (a whole-file read: the directory's size). RR_CNT (0x060FC4A0, four halfwords): skipped reads, skipped read-aheads, regions that
+ * had changed, reads kept. The cache is purged before each pass (CCR = 0x11, as sgl_cache_purge_all 0x06016F42): the loader's bytes are written
+ * by DMA behind it, so a line of the region that the CPU cached earlier must not be read. */
 #define RR_TAB              0x060FC480
-#define RR_CNT              0x060FC4B0
+#define RR_CNT              0x060FC4A0
 #define RR_MARK             3                          /* rec +28 of a record that is "read" by doing nothing (RAMCART_CACHE's values are 1, 2 and cartridge addresses) */
 #define RR_MAXLEN           0x40000                    /* the longest region kept (the time of its two passes) */
-#define RR_E(i)             (RR_TAB + (i) * 12)
+#define RR_E(i)             (RR_TAB + (i) * 16)                /* +0 key, +4 and +8 the checksums, +12 the state */
 #define RR_BUMP(n)          MEM16(RR_CNT + (n) * 2) = MEM16(RR_CNT + (n) * 2) + 1
 #define RR_N                2
 
@@ -1422,11 +1426,14 @@ static inline __attribute__((always_inline)) u32 rr_key(u32 d, u32 off, u32 len)
     return k ? k : 1;
 }
 
-/* the two checksums of len bytes at `to` (work RAM, 4-byte aligned): a = (a ^ word) * prime, b the rotated sum; a last partial word masked;
- * both 0 stands for "not known", so a result of 0 and 0 becomes 0 and 1 */
+/* the two checksums of len bytes at `to` (work RAM, 4-byte aligned): a = (a ^ word) * prime, b the rotated sum; a last partial word masked */
 static inline __attribute__((always_inline)) void rr_hash(u32 to, u32 len, u32 *h1, u32 *h2)
 {
-    u32 p = (to & 0x0FFFFFFF) | 0x20000000, a = 0x9E3779B9, b = len, w, n = len >> 2;
+    u32 p = to & 0x0FFFFFFF, a = 0x9E3779B9, b = len, w, n = len >> 2;
+    volatile u32 v_;
+    MEM8(0xFFFFFE92) = 0x11;                           /* the cache purged as sgl_cache_purge_all does (CCR = enable + purge): a DMA wrote the bytes behind it */
+    for (v_ = 2; v_; v_--)
+        ;
     for (; n; n--, p += 4) {
         w = MEM32(p);
         a = (a ^ w) * 0x01000193;
@@ -1437,8 +1444,6 @@ static inline __attribute__((always_inline)) void rr_hash(u32 to, u32 len, u32 *
         a = (a ^ w) * 0x01000193;
         b = ((b << 1) | (b >> 31)) + w;
     }
-    if (!(a | b))
-        b = 1;
     *h1 = a;
     *h2 = b;
 }
@@ -1453,7 +1458,7 @@ static inline __attribute__((always_inline)) u32 rr_len(u32 d, s32 bytes)
 static inline __attribute__((always_inline)) u32 rr_intact(s32 i, u32 key, u32 len)
 {
     u32 e = RR_E(i), h1, h2;
-    if (MEM32(e) != key || !(MEM32(e + 4) | MEM32(e + 8)) || !len || len > RR_MAXLEN)
+    if (MEM32(e) != key || MEM32(e + 12) != 2 || !len || len > RR_MAXLEN)
         return 0;
     rr_hash(rr_dest(i), len, &h1, &h2);
     if (h1 == MEM32(e + 4) && h2 == MEM32(e + 8))
@@ -1482,7 +1487,7 @@ static inline __attribute__((always_inline)) u32 rr_ahead(s32 id, s32 offset, s3
 
 /* a read into a destination of the table (rec: its record, just set; slot: the file's load slot, 0 none): 1 when it is not to be read. The skip
  * needs the key and checksums to agree and no other queued read of the file or touching the region; it closes the read-ahead that the file's slot may
- * hold. Not skipped: the entry is marked "under way" with this read's key (the job fills in its checksums when the read has finished) */
+ * hold. Not skipped: the entry takes this read's key, pending on this record (the job fills in its checksums when the read has finished) */
 static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 offset, s32 bytes, u32 rec, u32 slot)
 {
     u32 d, key, len, r, rt, rl, e;
@@ -1516,13 +1521,12 @@ static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 o
             return 1;
         }
     }
+    MEM32(e + 12) = rec;
     MEM32(e) = key;
-    MEM32(e + 4) = 0;
-    MEM32(e + 8) = 0;
     return 0;
 }
 
-/* a finished read's destination (record rec, its bytes in): the entry marked "under way" gets its checksums */
+/* a finished read's destination (record rec, its bytes in): the entry whose pending read it is gets its checksums and state 2 */
 static inline __attribute__((always_inline)) void rr_done(u32 rec)
 {
     u32 h1, h2, e, len = MEM32(rec + 12);
@@ -1530,11 +1534,12 @@ static inline __attribute__((always_inline)) void rr_done(u32 rec)
     if (i < 0 || !len || len > RR_MAXLEN)
         return;
     e = RR_E(i);
-    if (!MEM32(e) || MEM32(e + 4) | MEM32(e + 8))
+    if (MEM32(e + 12) != rec)
         return;
     rr_hash(MEM32(rec + 4), len, &h1, &h2);
     MEM32(e + 4) = h1;
     MEM32(e + 8) = h2;
+    MEM32(e + 12) = 2;
     RR_BUMP(3);
 }
 #define RR_JOB_DECL         u32 rrdone = 0
