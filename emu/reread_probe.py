@@ -22,7 +22,7 @@ ENTRIES = {0x06012238: 'cb', 0x0601249C: 'file', 0x060124BC: 'queue', 0x060124DC
 RECS = 0x06024400
 DIR_PTR = 0x06024618
 RR_CNT = 0x060FC4A0                                     # SCENE_REREAD_SKIP's counters: four halfwords (skipped reads, skipped read-aheads, changed regions, reads kept)
-RR_DESTS = (0x002D0000, 0x002E8000)
+RR_DESTS = (0x002D0000,)
 WRAM = ((0x00200000, 0x00300000), (0x06000000, 0x06100000))
 
 
@@ -58,7 +58,7 @@ def install(outp, script_args):
     def init(self, *a, **k):
         k.pop('core', None); a = a[1:] if a else a
         _init(self, CORE, *a, **k)
-        self._rrcnt = 0; self._rrskips = 0; self._f = 0; self._armed = False; self._rrp = {}; self._rrc = {}
+        self._rrcnt = 0; self._rrskips = 0; self._rrlast = {}; self._f = 0; self._armed = False; self._rrp = {}; self._rrc = {}
     LH.Host.__init__ = init
     _run = LH.Host.run
 
@@ -101,6 +101,7 @@ def install(outp, script_args):
                     w0 = self.r32(tab + rid * 12); w1 = self.r32(tab + rid * 12 + 4)
                 cnt = self._rrc.get((w0, w1), 0) + (1 if to else 0)
                 self._rrc[(w0, w1)] = cnt
+                if to in RR_DESTS: self._rrlast[to] = (f, rid, off, nb, w0, w1)
                 if not to:
                     out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=0, off=off, bytes=nb, w0=w0, w1=w1, ahead=1)) + '\n')
                     continue
@@ -111,24 +112,19 @@ def install(outp, script_args):
                         rec = r
                 if rec is None:
                     out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, w0=w0, w1=w1, unseen=1)) + '\n')
-                    if to in RR_DESTS: cand.append((rid, to, off, nb, w0, w1))
                     continue
                 ln = self.r32(rec + 12)
-                if rd is not None and self.r32(rec + 28) == 3 and to in RR_DESTS and ln:     # the engine's own "read by doing nothing"
-                    ok = int(self.read(to, ln) == rd(w0, off, ln))
-                    out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, skip=1, ok=ok)) + '\n')
-                    self._rrskips += 1
-                    continue
                 if not ln or not in_wram(to, ln):
                     out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, other=1)) + '\n')
                     continue
                 self._rrp[rec] = dict(f0=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, n=cnt, snap=self.read(to, ln))
         c16 = self.r16(RR_CNT)
-        if ((c16 - self._rrcnt) & 0xFFFF) and cand and rd is not None:
-            for rid, to, off, nb, w0, w1 in cand:
+        if ((c16 - self._rrcnt) & 0xFFFF) and rd is not None:     # the engine's counter rose: a read was skipped; the last read asked of that destination is it
+            for to, (f0, rid, off, nb, w0, w1) in list(self._rrlast.items()):
+                if f - f0 > 4: continue
                 ln = w1 if nb > 0xFFFFF else nb                  # a whole file: the directory's size
                 ok = int(self.read(to, ln) == rd(w0, off, ln))
-                out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, skip=1, ok=ok)) + '\n')
+                out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, skip=1, ok=ok, n=(c16 - self._rrcnt) & 0xFFFF)) + chr(10))
         self._rrcnt = c16
         if self._f % 2000 == 0: out.flush(); print('frame', self._f, flush=True)
     LH.Host.run = run
