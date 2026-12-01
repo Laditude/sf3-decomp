@@ -192,6 +192,7 @@ def main():
     ap.add_argument('--until', type=int, default=0, help='stop once this many switches are done (0: the whole table)')
     ap.add_argument('--until-tail', type=int, default=6000, help='--until: frames played on after the last switch')
     ap.add_argument('--states', action='store_true')
+    ap.add_argument('--save-at', type=int, action='append', default=[], help='a state saved at this frame (OUT_DIR/at_FRAME.state), repeatable')
     ap.add_argument('--from', dest='start', help='a state to go on from (--done: the switches done in it)')
     ap.add_argument('--done', type=int, default=0)
     ap.add_argument('--move-now', action='store_true', help='SYNTHETIC, with --from in a field: the due switch\'s move '
@@ -335,6 +336,7 @@ def main():
         m = h.r32(MSG)
         if buttons == {PAD['B']} and m in DREAM_Q: buttons = {PAD['A']}      # No (Saturn B) at Gabriel's debug questions
         h.buttons = buttons; h.run(1); f += 1
+        if f in a.save_at: h.save_state(os.path.join(a.out, f'at_{f}.state'))
         if a.cards: card_check()
 
     def bypass(choice):
