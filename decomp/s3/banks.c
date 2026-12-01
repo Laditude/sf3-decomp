@@ -198,12 +198,27 @@ static void bank_swaps(u32 on)
     bank_stale = 1;
 }
 
-/* GFS's directory for bank file f: the root, or the bank's own directory (the root's S3 files first, so the engine's
- * file ids stay the same, then the bank's: section 4). Back to the root through the directory's parent entry (1) */
-static void bank_directory(u32 dir)
+/* GFS's table as the bank's directory has it: '..' first (up), then into dir (0: none); fs_dirtab_set then takes the table
+ * in place (BANK_DIR_NOW), which also counts its entries from the end entry. With the loader busy (slots_forget) */
+static void dirtab_go(u32 up, u32 dir)
 {
     static u32 desc[3];                                    /* GFS keeps the descriptor's address */
-    u32 busy;
+    u32 busy = LOAD_BUSY;
+    LOAD_BUSY = 1;
+    desc[0] = 0;
+    desc[1] = BANK_DIR_COUNT;
+    desc[2] = BANK_DIR_NOW;
+    if (up) fs_dir_change(1, desc);
+    if (dir) fs_dir_change(dir, desc);
+    fs_dirtab_set(desc);
+    LOAD_BUSY = busy;
+}
+
+/* GFS's directory for bank file f: the root, or the bank's own directory (the root's S3 files first, so the engine's
+ * file ids stay the same, then the bank's: section 4). Back to the root through the directory's parent entry (1) */
+#if !BANK_ALL
+static void bank_directory(u32 dir)
+{
     if (dir == bank_dir_now) return;
 #if BANK_ALL
     /* (the all-in-one) the reads queued before (a field's prefetch) done, then every idle load slot closed: a slot keeps
@@ -218,17 +233,10 @@ static void bank_directory(u32 dir)
      * _S2X033). The old scene's files are of no use after the switch (X002 loads the new bank's) */
     slots_forget(0, 0);
 #endif
-    busy = LOAD_BUSY;                                      /* GFS with the loader busy (slots_forget) */
-    LOAD_BUSY = 1;
-    desc[0] = 0;
-    desc[1] = BANK_DIR_COUNT;
-    desc[2] = BANK_DIR_NOW;
-    if (bank_dir_now) fs_dir_change(1, desc);
-    if (dir) fs_dir_change(dir, desc);
-    fs_dirtab_set(desc);
+    dirtab_go(bank_dir_now != 0, dir);
     bank_dir_now = dir;
-    LOAD_BUSY = busy;
 }
+#endif
 
 #if BANK_ALL
 /* (1 Dec 2026, bank-dir-in-bank) A switch out of a subdirectory used to read the root directory (GFS's '..': 28 sectors),
@@ -236,57 +244,22 @@ static void bank_directory(u32 dir)
  * bank file now carries its directory's table, 12-byte GFS entries as the iterator packs them (the builder's bake_dirs;
  * head dirtab_at, dirtab_n): one file read, the table straight into GFS's. The bank file's id is the root's, which the
  * subdirectory's table names otherwise: its entry is overwritten with the root's own (saved while the root's table was in
- * place, bank_root_save) for the one read. A file without the table (dirtab_n 0), or a read that fails, takes the old path. */
-#define TAB_ENT(i)          ((u8 *)BANK_DIR_NOW + (i) * 12)
-static u8 bank_root_ent[BANK_COUNT][12];                       /* the root's entries of the bank files */
-static u32 bank_root_ok;
+ * place, bank_root_save) for the one read. A file without the table (dirtab_n 0) is no bank file. */
+#define TAB_ENT(i)          ((u32 *)BANK_DIR_NOW + (i) * 3)
+static u32 bank_root_ent[BANK_COUNT][3];                       /* the root's entries of the bank files */
+
+static void ent_copy(u32 *d, const u32 *s)
+{
+    d[0] = s[0]; d[1] = s[1]; d[2] = s[2];
+}
 
 /* the root's table is in place: the bank files' entries kept */
 static void bank_root_save(void)
 {
-    u32 b, k;
-    for (b = 0; b < BANK_COUNT; b++) {
-        if (!bank_file_ids[b]) continue;
-        for (k = 0; k < 12; k++) bank_root_ent[b][k] = TAB_ENT(bank_file_ids[b])[k];
-    }
-    bank_root_ok = 1;
-}
-
-/* the bank file of bank b read from a subdirectory (its table in place) through the root's entry, its table loaded:
- * 1 done (the bank's block and GFS's table are the bank's), 0 not possible, nothing changed but the buffer */
-static s32 bank_load_fast(u32 b, u32 id)
-{
-    const BankFile *f = (const BankFile *)bank_buffer;
-    u8 save[12], *ent = TAB_ENT(id);
-    u32 k, busy, n, ok;
-    static u32 desc[3];
-    s1st_load_wait();
-    slots_forget(0, 0);                                    /* no slot keeps a file open by an id that is about to mean another */
-    for (k = 0; k < 12; k++) { save[k] = ent[k]; ent[k] = bank_root_ent[b][k]; }
-    s1st_load_at(id, (u32)bank_buffer, 0, BANK_BUFFER_BYTES);
-    n = f->dirtab_n;
-    ok = f->magic == BANK_MAGIC && f->version == BANK_FILE_VERSION && f->bank == b && f->resident <= BANK_BUFFER_BYTES
-         && n && f->dirtab_at && n <= BANK_DIR_COUNT;
-    if (ok && f->dir != bank_dir_now)
-        s1st_load_at(id, (u32)BANK_DIR_NOW, f->dirtab_at, n * 12);
-    slots_forget(0, 0);
-    if (!ok) {
-        for (k = 0; k < 12; k++) ent[k] = save[k];
-        return 0;
-    }
-    if (f->dir != bank_dir_now) {
-        busy = LOAD_BUSY;
-        LOAD_BUSY = 1;
-        desc[0] = 0;
-        desc[1] = BANK_DIR_COUNT;
-        desc[2] = BANK_DIR_NOW;
-        fs_dirtab_set(desc);                               /* the count worked out from the end entry */
-        LOAD_BUSY = busy;
-        bank_dir_now = f->dir;
-    } else {
-        for (k = 0; k < 12; k++) ent[k] = save[k];         /* the same directory: its table stays */
-    }
-    return 1;
+    u32 b;
+    u32 *dir = TAB_ENT(0);
+    for (b = 0; b < BANK_COUNT; b++)
+        if (bank_file_ids[b]) ent_copy(bank_root_ent[b], dir + bank_file_ids[b] * 3);
 }
 #endif
 
@@ -299,24 +272,32 @@ static s32 bank_load_block(u32 b)
     bank_fresh = 0;
     bank_swaps(0);
     bank_block = 0;
-#if BANK_ALL
-    if (id && bank_dir_now == 0) bank_root_save();
-    if (id && bank_root_ok && bank_load_fast(b, id)) {
-        bank_block = f;
-        bank_swaps(1);
-        bank_fresh = b + 1;
-        SCENE_TABLE_PTR = bank_block->rows_at ? (u32)at(bank_block->rows_at) : S3_SCENE_TABLE;
-        return 0;
-    }
-#endif
     if (id) {
+#if BANK_ALL
+        if (bank_dir_now == 0) bank_root_save();
+        s1st_load_wait();
+        slots_forget(0, 0);                                  /* no slot keeps a file open by an id that is about to mean another */
+        ent_copy(TAB_ENT(id), bank_root_ent[b]);            /* (in the root: its own) the bank file by its root id */
+#else
         bank_directory(0);                                   /* bank files are in the root */
+#endif
         s1st_load_at(id, (u32)bank_buffer, 0, BANK_BUFFER_BYTES);
         if (f->magic != BANK_MAGIC || f->version != BANK_FILE_VERSION || f->bank != b
-            || f->resident > BANK_BUFFER_BYTES)
+            || f->resident > BANK_BUFFER_BYTES
+#if BANK_ALL
+            || f->dirtab_n == 0 || f->dirtab_n > BANK_DIR_COUNT
+#endif
+            )
             return -1;
         bank_block = f;
+#if BANK_ALL
+        s1st_load_at(id, (u32)BANK_DIR_NOW, f->dirtab_at, f->dirtab_n * 12);   /* the directory's table, baked in */
+        slots_forget(0, 0);
+        dirtab_go(0, 0);
+        bank_dir_now = f->dir;
+#else
         bank_directory(f->dir);
+#endif
         bank_swaps(1);
         bank_fresh = b + 1;
     } else if (b != BANK_S3) {
