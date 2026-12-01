@@ -31,6 +31,12 @@
 #define SKILL_UP            ((s16 *)0x0607DC78)    /* a weapon skill gained: the type, its level, the skill */
 #define PROMOTION           ((s16 *)0x0607DC80)    /* a class's bonuses: the level, -1, five gains */
 
+/* OPT_FIX_GAROSH_GROWTH (options.h): Garosh's class 0x4C HP curve entry 6 (the level-30 value), 12 on the disc, becomes 121 (0x79):
+ * row 0x24/0x4C of the class rows (CLASS_ROWS + 123 x 119 = 0x0607C95D; the row's +2 is its HP promotion bonus, the curve at +3..+9) + 8. Data, no function's text */
+#if OPT_FIX_GAROSH_GROWTH
+DATA_AT(0x0607C965) const u8 x033_garosh_hp30[1] = { 0x79 };
+#endif
+
 ORIG(0x06078054) u8 *x033_exp_check_(s32 c);
 ORIG(0x06078068) s16 *x033_weapon_exp_(s32 c);
 ORIG(0x0607807C) void x033_new_game(void);

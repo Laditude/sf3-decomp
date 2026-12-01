@@ -46,6 +46,14 @@
 #define OPT_FIX_PD_YASHA_RULE 0
 #endif
 
+/* X033 0x0607C965 and X031 0x06051129 (data, the two copies of the class rows the level-up reads): Garosh's second-promotion
+ * (class 0x4C) HP curve entry 6, the level-30 value, 0x0C (12) on the disc (the curve is 61 71 81 91 101 12 161: he lost
+ * HP from level 20 to 29), becomes 0x79 (121). A data byte, no function. BUGS_AND_FIXES "Garosh"; Work/analysis/
+ * growth_variations.md; the user, 13 Nov 2026. Definitive */
+#ifndef OPT_FIX_GAROSH_GROWTH
+#define OPT_FIX_GAROSH_GROWTH 0
+#endif
+
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
 #ifndef OPT_PD_FLYERS_STATUS40
