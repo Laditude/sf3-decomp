@@ -28,7 +28,8 @@ import lockstep, crash_handlers
 X014_BASE, STEP = 0x06088000, 0x0609A524
 MODEL = 0x0609CF9C
 POOL = 0x060B8000
-SCRATCH = 0x060E0000
+SCRATCH = 0x060E2800        # (1 Dec 2026) bf1_explore: the zero runs in work RAM at the model load were 0x060D53F0-0x060DD130 and
+                            # 0x060E27A0-0x060EA500; 0x060E0000 was in use (the assert below would have stopped every run)
 CART = 'Extended RAM (4MB)'
 
 
