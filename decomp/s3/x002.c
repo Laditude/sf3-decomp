@@ -1720,7 +1720,8 @@ static inline s32 x002_bprep_wanted(u32 bank)
     s32 g = GS[0x102], b = *(s16 *)(GS + 0x18);
     if ((bank & 3) == 3 || BPREP_LOCKED(bank & 3, b)) return 1;
     if (g < 1 || g > 4) return 0;
-    return x002_members_stub(0, 0) > bprep_slots(g);
+    s32 slots = bprep_slots_for(g, b, g);
+    return x002_members_stub(0, 0) > slots;
 }
 
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).

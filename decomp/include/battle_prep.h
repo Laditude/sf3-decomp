@@ -110,13 +110,12 @@ typedef struct {
  * (x012_table 0x06075F88's own index: battle ids above 109 use only this force's table; table 5 in place of the active one
  * while flag 0x244 is set, x012_table_index): the force member slots (code -1) with a cell (x not -1), those
  * x012_deploy_members fills. 0 when there is none */
-static inline s32 bprep_slots(s32 g)
+static inline s32 bprep_slots_for(s32 g, s32 b, s32 gact)   /* (b: the battle id (state +0x18), gact: the state's active force (+0x102), both as the caller already has them) */
 {
-    u8 *gs = (u8 *)MEM32(0x0602A054);
     u32 *p = *(u32 **)MEM32(0x0605E024);
     s32 k = g, act = 0, i, n = 0;
     u8 *t, *sl;
-    if (MEMS16(gs + 0x18) > 109) act = gs[0x102];
+    if (b > 109) act = gact;
     else
         for (i = 0; i <= 3; i++)
             if (p[i]) {
@@ -131,6 +130,12 @@ static inline s32 bprep_slots(s32 g)
         if (MEMS16(sl) == -1 && MEMS16(sl + 2) != -1) n++;
     }
     return n;
+}
+
+static inline s32 bprep_slots(s32 g)
+{
+    u8 *gs = (u8 *)MEM32(0x0602A054);
+    return bprep_slots_for(g, MEMS16(gs + 0x18), gs[0x102]);
 }
 
 #endif
