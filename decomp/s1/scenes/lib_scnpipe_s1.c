@@ -9210,7 +9210,7 @@ LIB(X1MY_BAR, 0x060604E8) void s1_my_bar_060604E8(int param_1)
   }
   (*(volatile u16 *)((u32)((u32)&s1s_my_bar_06063290))) = 0x58;
   iVar1 = x002_flag_test(0x22e);
-  (*(volatile u16 *)((u32)((u32)&s1s_my_bar_06063168))) = bank_s1_force_list(iVar1 == 0,((u32)((u32)&s1s_my_bar_060630BC)));
+  (*(volatile u16 *)((u32)((u32)&s1s_my_bar_06063168))) = bank_s1_force_list(OPT_RESERVES_IN_SHOPS ? 0 : iVar1 == 0,((u32)((u32)&s1s_my_bar_060630BC)));
   (*(gh_code *)0x6088048)();
   iVar1 = 0;
   iVar3 = 0;

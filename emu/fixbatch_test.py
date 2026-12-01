@@ -811,6 +811,29 @@ def garosh():
             print(f'    level {lv}: gain off {ro[0]}, on {rh[0]}')
 
 
+def reserves():
+    """RESERVES_IN_SHOPS: S1's shop and blacksmith window start (X1RINOIN 0x06060DAC, the library function in X1MY_BAR / X1MY_RM / X1MY_RM2 / X1RINOIN /
+    X1SHOP_T), game flag 0x22E clear: the mode the force list is asked for; then X002's list (export 20, 0x0602A9AC) in a state with one active and one
+    benched character of the group, for that mode"""
+    _dirs('scn_off', 'scn_on')
+    c = Case('X1RINOIN', 0x0605E000)
+    c.stub(0x0602A090, [0]); c.stub(0x06088048, [0]); c.stub(0x02431270, [2]); c.stub(0x060700F0, [0])
+    ro, rh = c.run(0x06060DAC, (1,))
+    force = lambda x: [cl for cl in x[2] if cl[0] == 0x02431270]
+    mo, mh = force(ro)[0][1][0], force(rh)[0][1][0]
+    print(f'[reserves in shops, S1 shop window start, flag 0x22E clear] force list called with mode off {mo}, on {mh}')
+    R = c.R                                                   # the state's X002 (resident) lists the force
+    for mode in (mo, mh):
+        R.restore()
+        gs = R.c.rl(0x0602A054)
+        R.c.wb(gs + 0x101, 1); R.c.wb(gs + 0x102, 1)
+        for i in range(0, 60): R.c.wb(0x06030FA0 + (i >> 1), 0)
+        R.c.wb(0x06030FA0 + 0, 0x91)                         # character 0: group 1, active (low nibble 1); character 1: group 1, reserve (high nibble 9)
+        n = R.c.call(0x0602A9AC, mode, SCR + 0x3000) & 0xFFFFFFFF
+        ids = [R.c.rw(SCR + 0x3000 + 2 * k) for k in range(n)]
+        print(f'    X002 export 20 mode {mode}: {n} characters {ids} (character 1 is in the reserve)')
+
+
 CASES = {
     'parts_pool': parts_pool, 'pcm_return': pcm_return,
     'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
@@ -826,7 +849,7 @@ CASES = {
     'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
     'save_dir': save_dir, 'save_dir_pd': lambda: save_dir(True),
-    'yasha': yasha, 'difficulty_always': difficulty_always, 'garosh': garosh, 
+    'yasha': yasha, 'difficulty_always': difficulty_always, 'garosh': garosh, 'reserves': reserves, 
 }
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES):
