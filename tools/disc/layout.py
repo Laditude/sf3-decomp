@@ -77,7 +77,7 @@ def shift_sector(sec, old, new):
 
 
 # ---- roles -------------------------------------------------------------------------------------------------------------
-TYPES = 'CFHKMSTV'
+TYPES = 'ACFHKMSTV'   # A: the 8-file battle-start group (_2A0816, _2A0872-8; S1 has _SA0816), 264 sectors: it was 'rest', at the disc's start (4th round zones)
 PORT_CORE = re.compile(r'^(_S\dX[0-9A-F]{3}|_BANK.|_SPBK|_CAMPSEL|_PAD\d+)\.')
 SCENE_RE = {'S1': re.compile(r'^(_S[%s][0-9A-F]{4}|_S1\w+)\.' % TYPES), 'S2': re.compile(r'^(_2[%s][0-9A-F]{4}|_S2\w+)\.' % TYPES)}
 S3_SCENE = re.compile(r'^(X1\w*\.BIN|X5\w*\.BIN|\w+\.CHR|\w+\.MPD)$')
@@ -104,7 +104,7 @@ class Entry:
 
     def __init__(self, ext, nsec, names, base):
         self.ext, self.nsec, self.names, self.base = ext, nsec, names, base
-        rs = [role_of(n, base is not None) for n in names]
+        rs = [role_of(n, base is not None) for n in sorted(names)]   # sorted: a file both scenarios name (_2A0816 = _SA0816) goes with S2, whose data lies nearer the base block
         # an extent several names share: the first role that is not 'rest'
         self.role = next((r for r, _ in rs if r != 'rest'), 'rest')
         self.key = (base if base is not None else 1 << 40, min(names))
