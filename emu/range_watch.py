@@ -81,6 +81,9 @@ def main():
                 lines.append('%s: %s' % (name, ', '.join(runs(m)) or 'none')); bad += len(m)
             w = [x for x in st['writes'] if lo <= (x[3] | 0x06000000) < hi]
             lines.append('writes: %d' % len(w)); bad += len(w)
+            hist = {}
+            for x in w: hist[x[3] | 0x06000000] = hist.get(x[3] | 0x06000000, 0) + 1
+            lines.append('writes by address: ' + ', '.join('0x%08X x%d' % (a, n) for a, n in sorted(hist.items())))
             lines += ['  f%d %s' % (x[0], ' '.join('%08X' % v for v in x[1:])) for x in w[:40]]
             open(outp, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
             print('\n'.join(lines[:8]), flush=True)
