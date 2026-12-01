@@ -28,7 +28,9 @@ import lockstep, crash_handlers
 X014_BASE, STEP = 0x06088000, 0x0609A524
 MODEL = 0x0609CF9C
 POOL = 0x060B8000
-SCRATCH = 0x060E2800        # (1 Dec 2026) bf1_explore: the zero runs in work RAM at the model load were 0x060D53F0-0x060DD130 and
+SCRATCH_DEFAULT = 0x060F0080        # (1 Dec 2026) 0x060E2800 (inside the zero run 0x060E27A0-0x060EA500 of the load step) was NOT free: the battle wrote
+                            # there within 30 frames (bf1b runs: the padded tables overwritten, an address error in 1ST's shading).
+                            # bf1d_explore: 0x060F0070-0x060F6000 stays zero from the load step to f900. Before: the zero runs in work RAM at the model load were 0x060D53F0-0x060DD130 and
                             # 0x060E27A0-0x060EA500; 0x060E0000 was in use (the assert below would have stopped every run)
 CART = 'Extended RAM (4MB)'
 
@@ -94,13 +96,44 @@ def pad(h, m, total, scratch, say):
     return t0 + add
 
 
+def pad_pre(h, total, scratch, say):
+    """the same padding BEFORE X014's step 5 makes the file's offsets addresses (the numbering of the colour records, step 8, then
+    runs over the padded lists as it would over a real model): the buffer *0x0609CF94 holds offsets from its own start; the first
+    variant's first list entry (24 bytes: points, count, polygons, count, attributes, normals, as offsets) gets the offsets of the
+    new tables (scratch - base) and the raised count. Returns the polygon total, or 0 when the buffer is not as expected"""
+    base = h.r32(0x0609CF94)
+    q = h.r32(base)
+    if not 0 < q < 0x100000: return 0
+    first = h.r32(base + q)
+    ents, e = [], base + first
+    while h.r32(e) != 0xFFFFFFFF:
+        ents.append((e, [h.r32(e + 4 * k) for k in range(6)])); e += 24
+    t0 = sum(w[3] for _, w in ents)
+    say(f'  buffer {base:08X}: variants at +{q:X}, first variant {len(ents)} lists, {t0} polygons: ' + '; '.join(f'{w[3]}' for _, w in ents))
+    if total <= t0: return t0
+    a, w = ents[0]
+    n0, pl, at = w[3], base + w[2], base + w[4]
+    add = total - t0
+    pol, att = h.read(pl, n0 * 20), h.read(at, n0 * 12)
+    row = bytearray(pol[:20]); row[12:20] = bytes(8)
+    npl = scratch
+    nat = (npl + (n0 + add) * 20 + 3) & ~3
+    h.write(npl, pol + bytes(row) * add)
+    h.write(nat, att + att[:12] * add)
+    h.write(a + 8, struct.pack('>I', (npl - base) & 0xFFFFFFFF)); h.write(a + 12, struct.pack('>I', n0 + add))
+    h.write(a + 16, struct.pack('>I', (nat - base) & 0xFFFFFFFF))
+    say(f'  padded (offsets): list 0 {n0} -> {n0 + add} polygons, tables at {npl:08X} / {nat:08X} (SYNTHETIC zero-area polygons)')
+    return t0 + add
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('cue'); ap.add_argument('state'); ap.add_argument('out')
     ap.add_argument('--module', default='orig'); ap.add_argument('--polys', type=int, default=0)
     ap.add_argument('--side', type=int, default=1); ap.add_argument('--frames', type=int, default=3000)
-    ap.add_argument('--explore', action='store_true')
+    ap.add_argument('--explore', action='store_true'); ap.add_argument('--pool-ref', default='00fe0000060b80a40000000000000000'); ap.add_argument('--scratch', type=lambda x: int(x, 16), default=SCRATCH_DEFAULT)
     a = ap.parse_args()
+    SCRATCH = a.scratch
     os.makedirs(a.out, exist_ok=True)
     log = open(os.path.join(a.out, 'result.txt'), 'w')
     def say(s):
@@ -113,10 +146,16 @@ def main():
     h.load_game(a.cue); h.load_state(blob_of(a.state))
     handlers = list(lockstep.__dict__.get('CRASH', [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)])) + crash_handlers.handler_ranges(h.read)
     say(f'{os.path.basename(a.state)}, module {a.module}, polygons {a.polys or "as is"}, side {a.side}')
+    if mod != orig:                         # (2 Dec: the module as the state holds it differs from the disc's file in 300 data bytes, so the
+        funcs = lockstep.packed_funcs(a.module)       # whole-module compare never held: install the replaced functions as lockstep.play does)
+        left = lockstep.install_funcs(h, X014_BASE, mod, orig, funcs) if funcs else lockstep.install(h, X014_BASE, mod, orig)
+        say(f'module installed over X014 in the state' + (f'; left original (state saved inside): {[hex(x) for x in left]}' if left else ''))
     padded = None
     prev = h.r16(STEP)
     f_done, verdict, vd = None, None, None
     pool0 = None
+    cand = None
+    head120 = None
     for f in range(a.frames):
         h.buttons = lockstep.auto_buttons(h, f)
         if f % 30 == 0:
@@ -125,43 +164,49 @@ def main():
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
         h.run(1)
-        if mod != orig and h.read(X014_BASE, len(orig)) == orig and not lockstep.loading(h, X014_BASE, len(orig)):
-            h.write(X014_BASE, mod); say(f'f{f}: module written over the disc copy')
         st = h.r16(STEP)
         if st != prev:
             say(f'f{f}: load step {prev} -> {st}'); prev = st
+        if st == 4 and not padded and a.polys and not a.explore:
+            m = h.r32(MODEL)
+            if (h.r16(m + 78) != 0xFA00) == bool(a.side):
+                pool0 = h.read(POOL, 16)
+                say(f'f{f}: step 4, model {m:08X} +78 {h.r16(m + 78):04X}; pool head before: {pool0.hex()}')
+                assert not any(h.read(SCRATCH, a.polys * 32 + 64)), 'scratch is not free'
+                total = pad_pre(h, a.polys, SCRATCH, say)
+                assert total, 'the model buffer was not as expected'
+                padded = (f, m, total)
         if st == 8 and not padded:
             m = h.r32(MODEL)
             far = h.r16(m + 78) != 0xFA00
             if a.explore:
-                zr = [(hex(x), hex(y)) for x, y in zero_runs(h, 0x06000000, 0x06100000)]
+                zr = [(hex(x), hex(y)) for x, y in zero_runs(h, 0x06000000, 0x06100000) + zero_runs(h, 0x00200000, 0x00300000, 0x4000)]
                 say(f'  zero runs in work RAM: {zr}'); say(f'  model {m:08X} +78 {h.r16(m + 78):04X}, far {far}')
+                if far == bool(a.side): cand = zero_runs(h, 0x06000000, 0x06100000, 0x4000) + zero_runs(h, 0x00200000, 0x00300000, 0x4000)
                 say('  ' + str(lists_of(h, m)))
-            if far == bool(a.side) and a.polys:
-                pool0 = h.read(POOL, 16)
-                say(f'f{f}: pool head before: {pool0.hex()}')
-                scr = h.read(SCRATCH, 0x6000)
-                assert not any(scr), 'scratch is not free'
-                total = pad(h, m, a.polys, SCRATCH, say)
-                padded = (f, m, total)
-            elif far == bool(a.side):
+            if far == bool(a.side) and not a.polys:
                 padded = (f, m, 0)
         if padded and st == 0 and f_done is None:
             f_done = f
             f0, m, total = padded
-            say(f'f{f}: model load finished (step 8 at f{f0})')
+            say(f'f{f}: model load finished (pad at f{f0})')
             ls = lists_of(h, m)
             if a.polys and ls:
-                _, w = ls[0]
-                recs = {k: h.r16(w[4] + 12 * k + 8) for k in (510, 511, 512, 513, 515, a.polys - 1) if k < w[3]}
+                allrec = [h.r16(w[4] + 12 * k + 8) for _, w in ls for k in range(w[3])]
+                recs = {k: allrec[k] for k in (510, 511, 512, 513, 515, a.polys - 1) if k < len(allrec)}
                 base = h.r16(m + 78)
+                say('  records after step 8 (polygons 0-14, 255-262): ' + ' '.join(f'{h.r16(w[4] + 12 * k + 8):04X}' for _, w in ls[:1] for k in list(range(15)) + list(range(255, 263)) if k < w[3]))
                 say(f'  base {base:04X}; record numbers (attr +8) of polygons: ' + ', '.join(f'{k}: {v - base:#x}' for k, v in recs.items()))
+        if a.explore and cand and f > 452 and f % 100 == 0:
+            keep = [(lo, hi) for lo, hi in cand if not any(h.read(lo, hi - lo))]
+            say(f'f{f}: runs of the load step still zero: ' + ', '.join(f'{lo:08X}-{hi:08X}' for lo, hi in keep)); cand = keep
         if f_done is not None and f - f_done == 120:
             p = os.path.join(a.out, 'after120.state'); h.save_state(p)
             n, tex, pr = check_vdp1(vdp1_commands(p))
             say(f'  +120: VDP1 {n} commands, {tex} textured, {len(pr)} problems {pr[:3]}')
             if pool0 is not None:
-                say(f'  pool head now: {h.read(POOL, 16).hex()}')
+                head120 = h.read(POOL, 16)
+                say(f'  pool head now: {head120.hex()} (a run that opens with nothing over 511 records: {a.pool_ref})')
         if padded and f % 30 == 0:
             pc = master_pc(h, os.path.join(a.out, '_pc.state'))
             if any(lo <= pc <= hi for lo, hi in handlers) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000):
@@ -171,10 +216,10 @@ def main():
     if not verdict:
         if not padded or not padded[2] and a.polys: verdict = 'NO TEST: the model load was not seen'
         else:
-            now = h.read(POOL, 16)
-            verdict = 'OPENS' + (' (pool head unchanged)' if pool0 is None or now == pool0 else f' but the pool head changed: {pool0.hex()} -> {now.hex()}')
+            ok = head120 is None or head120.hex() == a.pool_ref
+            verdict = 'OPENS' + (' (pool head unchanged)' if ok else f' but the pool head was overwritten: {head120.hex()} not {a.pool_ref}')
     say(f'{verdict}; module {a.module}, {a.polys or "no"} polygons, SYNTHETIC padding')
-    sys.exit(0 if verdict.startswith('OPENS') or a.explore else 1)
+    sys.exit(0 if verdict.startswith('OPENS (') or a.explore else 1)
 
 
 if __name__ == '__main__':
