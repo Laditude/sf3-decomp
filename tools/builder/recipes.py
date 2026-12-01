@@ -1188,7 +1188,9 @@ def keep_after_build(work, final):
     image_files.json names the folder it was made in: FINAL's"""
     src = os.path.join(work, 'banks')
     # (1 Dec 2026) bankfiles/bprep too: emu/battle_prep_play.py --bprep reads the screen's built overlay map from there
-    for sub in ('layer', 'images', os.path.join('bankfiles', 'bprep')):
+    # (every scenario's own: bankfiles_S2/bprep, bankfiles_PD/bprep, bprep_s3 hold their own pictures)
+    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3'))]
+    for sub in subs:
         if os.path.isdir(os.path.join(src, sub)): shutil.copytree(os.path.join(src, sub), os.path.join(final, 'banks', sub), dirs_exist_ok=True)
     for root, _, files in os.walk(src):
         if 'flags.txt' in files:
