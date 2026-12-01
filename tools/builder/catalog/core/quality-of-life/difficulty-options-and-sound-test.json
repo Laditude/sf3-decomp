@@ -2,7 +2,7 @@
   "format": 2,
   "id": "tp-difficulty-options-and-sound-test",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -11,7 +11,15 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "DIFFICULTY_ALWAYS"
   },
-  "x-decided": "13 Nov 2026 (the user, item sheet): this is the \"Difficulty Always Available\" QoL item: the difficulty options open without a finished save in storage; the difficulty mechanics otherwise as the original. 13 Nov (chat): only what the user asked for: the difficulty options always available (the patcher's sound test part removed)."
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "DIFFICULTY_ALWAYS"
+  ],
+  "x-decided": "13 Nov 2026 (the user, item sheet): this is the \"Difficulty Always Available\" QoL item: the difficulty options open without a finished save in storage; the difficulty mechanics otherwise as the original. 13 Nov (chat): only what the user asked for: the difficulty options always available (the patcher's sound test part removed).",
+  "x-built": "1 Dec 2026 (branch core-fixes): engine switch DIFFICULTY_ALWAYS (decomp/include/options.h; Definitive preset), X018 x018_options 0x060895C8 (decomp/s3/x018.c, DIFF_SHOWN): the Difficulty row (labels, row count, value text, cursor travel) is shown whether or not game byte 0x060214D1 (set by X032 for a COMPLETE save) is set; the config page's page 2 (MENU_DIFFICULTY) the same. The sound test (Down past the last row) still follows the flag alone, so it is not offered by this item."
 }
