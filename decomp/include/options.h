@@ -757,6 +757,15 @@
 #define OPT_RESERVES_IN_SHOPS 0
 #endif
 
+/* X013 0x0608736C (data, the friendship rate table: 1,770 signed bytes, one per pair of characters 0-59; x013_pair_rate 0x06085FDC reads
+ * it): every pair takes the higher of Scenario 3's rate and the Premium Disc's (196 pairs rise; the PD lowers 621 pairs, which this
+ * does not follow). The values are game data, read from the player's discs at build time into friendship_gen.h
+ * (tools/builder/friend_rates.py; the builder writes it with the translation values); without the file (no Premium Disc linked) the
+ * table is S3's. Catalog pd-friendship-rates; the user, 15 Nov 2026. Definitive */
+#ifndef OPT_PD_FRIENDSHIP_RATES
+#define OPT_PD_FRIENDSHIP_RATES 0
+#endif
+
 /* X007 0x06056698 (x007_unit_sound): a character of the first tier (class 31 or below) plays S2's unpromoted track in
  * a force that has one (nibble 0 and 1: 0x01, 2: 0x03; Julian's force has none) instead of the promoted one the
  * party table gives it, unless a table edit already gave the tiers different tracks. Those two songs (STAFF.SEQ #0, #1) are

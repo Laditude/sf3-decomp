@@ -1396,6 +1396,7 @@ msg.build.engine_parts_one	{count} engine part
 msg.build.films.one_of_kind_logo	This edition can play exactly one Sega logo film for now: tick one under Films (a random choice among several is built on the Definitive Standalones).
 msg.build.films.one_of_kind_opening	This edition can play exactly one opening film for now: tick one under Films (a random choice among several is built on the Definitive Standalones).
 msg.build.films.s3_ending_kept	This edition keeps Scenario 3's ending film for now: tick it under Films.
+msg.build.friend_rates_failed	Couldn't read the friendship rates from your Scenario 3 and Premium Disc discs ({why}). Check both discs are the originals, or turn off the Premium Disc friendship rates.
 msg.build.fromdisc.cached	The scenario's files made from your discs are ready from an earlier build.
 msg.build.fromdisc.checking	Checking your discs, and what was made from them in an earlier build.
 msg.build.fromdisc.info	Made from your discs at the first build with them, then kept

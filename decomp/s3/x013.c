@@ -10,6 +10,17 @@
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
 
+/* OPT_PD_FRIENDSHIP_RATES (options.h): the friendship rate table, the higher of S3's and the Premium Disc's for each pair; the 1,770
+ * bytes come from friendship_gen.h (tools/builder/friend_rates.py, from the player's discs: game data, not in the repository).
+ * Data over X013's own table at 0x0608736C, no function's text; no file, no change */
+#if OPT_PD_FRIENDSHIP_RATES && defined(__has_include)
+#if __has_include("friendship_gen.h")
+DATA_AT(0x0608736C) const u8 x013_friend_rates[1770] = {
+#include "friendship_gen.h"
+};
+#endif
+#endif
+
 /* entry points the disassembler doesn't find (reached through registers, no prologue; from the traces' call edges
  * and the code no found function covers), not decompiled yet: slots end there (sf3.h ENTRY). Data among the code:
  * 0x06080090 (12 bytes X048 reads), 0x060813CC (0x060813DC's debug text). */

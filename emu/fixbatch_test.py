@@ -834,6 +834,25 @@ def reserves():
         print(f'    X002 export 20 mode {mode}: {n} characters {ids} (character 1 is in the reserve)')
 
 
+def friendship():
+    """PD_FRIENDSHIP_RATES: x013_pair_rate (0x06085FDC) for a pair the PD raises, one it lowers and one it leaves (the merged table, Work/data/merged/
+    friendship_pairs.csv: rate S3's, rate@PD the PD's); the table byte count and bytes that differ between the builds"""
+    import csv
+    _dirs('b/off', 'b/fr_on')
+    rows = list(csv.DictReader(open(W + '/data/merged/friendship_pairs.csv')))
+    pick = {}
+    for r in rows:
+        s3 = int(r['rate']); pd = s3 if r['rate@PD'] == 'same' else int(r['rate@PD'])
+        k = 'rises' if pd > s3 else 'falls' if pd < s3 else 'same'
+        pick.setdefault(k, (int(r['a'], 16), int(r['b'], 16), s3, pd))
+    c = Case('X013', 0x06080000)
+    dif = sum(1 for a, b in zip(c.off, c.on) if a != b)
+    print(f'[friendship rates] bytes differing in X013 off/on: {dif} (the table is 1,770 bytes; 196 pairs rise)')
+    for k in ('rises', 'falls', 'same'):
+        a, b, s3, pd = pick[k]
+        ro, rh = c.run(0x06085FDC, (a, b))
+        print(f'    pair {a:#x},{b:#x} (S3 {s3}, PD {pd}, {k}): x013_pair_rate off {ro[0]}, on {rh[0]}')
+
 CASES = {
     'parts_pool': parts_pool, 'pcm_return': pcm_return,
     'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
@@ -849,7 +868,7 @@ CASES = {
     'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
     'save_dir': save_dir, 'save_dir_pd': lambda: save_dir(True),
-    'yasha': yasha, 'difficulty_always': difficulty_always, 'garosh': garosh, 'reserves': reserves, 
+    'yasha': yasha, 'difficulty_always': difficulty_always, 'garosh': garosh, 'reserves': reserves, 'friendship': friendship,
 }
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES):

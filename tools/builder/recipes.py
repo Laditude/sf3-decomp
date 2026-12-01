@@ -33,6 +33,7 @@ import app_paths
 import wording
 import workdisc
 import transl_values
+import friend_rates
 import discs as discs_mod
 from jobs import Failed
 
@@ -882,8 +883,11 @@ def _tree_sig(root, rels, contents=True, skip=()):
 def _trv_text(job):
     """the generated transl_values_gen.h of this job (with_translation_values), '' when the build has none"""
     d = getattr(job, 'env', {}).get('CPATH') if job else None
-    p = os.path.join(d, transl_values.GEN_NAME) if d else None
-    return open(p, encoding='utf-8').read() if p and os.path.isfile(p) else ''
+    out = ''
+    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME):         # (the friendship rates, with_friend_rates, are in the key too)
+        p = os.path.join(d, n) if d else None
+        if p and os.path.isfile(p): out += open(p, encoding='utf-8').read()
+    return out
 
 
 def _banks_keys(copy, scen, banks, switches, fw=None, trv=None):
@@ -1453,6 +1457,39 @@ def server_patch_state():
     return discs_mod.patch_folder(s.get('patch_folder') or app_paths.default_patch_folder()).get('state') == 'ok'
 
 
+def _gen_dir(job, ctx):
+    """the folder of this build's generated headers (the compiler's CPATH): the translation's values and the friendship rates share it"""
+    d = getattr(job, 'env', {}).get('CPATH')
+    if not d:
+        d = os.path.join(ctx['output_dir'], 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(ctx['prefix'])).strip('_') + '_trv')
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def with_friend_rates(run):
+    """a recipe's run with the friendship rates (PD_FRIENDSHIP_RATES, 1 Dec 2026): each pair takes the higher of S3's and the
+    Premium Disc's rate, read from the two linked discs' X013 modules and written as friendship_gen.h into the build's header
+    folder (friend_rates.py); X013's C includes it. The switch off, or a disc missing: no file, S3's table"""
+    def go(job, plan, ctx):
+        if 'PD_FRIENDSHIP_RATES' in (plan.get('switches') or ()):
+            discs = ctx.get('discs') or {}
+            s3, pd = ((discs.get(t) or {}).get('track1') for t in ('S3', 'PD'))
+            if s3 and pd:
+                try:
+                    mods = [transl_values.read_modules(p, ('X013',)).get('X013') for p in (s3, pd)]
+                    if not all(mods): raise ValueError('no X013 on the disc')
+                    data = friend_rates.table(*mods)
+                except (OSError, ValueError, transl_values.Mismatch) as e:
+                    raise Failed(wording.t('msg.build.friend_rates_failed', why=str(e)))
+                d = _gen_dir(job, ctx)
+                friend_rates.write_header(data, os.path.join(d, friend_rates.GEN_NAME))
+                if not hasattr(job, 'env'): job.env = {}
+                job.env['CPATH'] = d
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
 def with_translation_values(run):
     """a recipe's run with the translation's engine values (27 Nov 2026, docs/TRANSLATION_CHANGES.md; transl_values.py): the
     player's translated discs' modules are read at the sites data/translation/sites.json lists and written as
@@ -1474,8 +1511,7 @@ def with_translation_values(run):
             dflt = transl_values.defaults()
             changed = sorted(k for k in src if values[k] != dflt[k])
             if changed:
-                d = os.path.join(ctx['output_dir'], 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(ctx['prefix'])).strip('_') + '_trv')
-                os.makedirs(d, exist_ok=True)
+                d = _gen_dir(job, ctx)
                 transl_values.write_header(values, os.path.join(d, transl_values.GEN_NAME))
                 if not hasattr(job, 'env'): job.env = {}
                 job.env['CPATH'] = d
@@ -1486,6 +1522,7 @@ def with_translation_values(run):
 
 
 for _r in RECIPES.values(): _r['run'] = with_translation_values(_r['run'])
+for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])      # (outermost: it makes the header folder first)
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)
 s3_reference_check, s3_reference_run, s3_reference_info = s3_base_check, s3_base_run, s3_base_info    # old names
