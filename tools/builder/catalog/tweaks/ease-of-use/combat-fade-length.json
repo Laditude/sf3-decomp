@@ -1,0 +1,63 @@
+{
+  "format": 2,
+  "id": "combat-fade-length",
+  "kind": "mod",
+  "status": "planned",
+  "order": 58,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "COMBAT_FADE_PCT"
+  },
+  "settings": [
+    {
+      "id": "length",
+      "type": "choice",
+      "default": "p100",
+      "choices": [
+        {
+          "value": "p50"
+        },
+        {
+          "value": "p60"
+        },
+        {
+          "value": "p70"
+        },
+        {
+          "value": "p80"
+        },
+        {
+          "value": "p90"
+        },
+        {
+          "value": "p100"
+        }
+      ]
+    }
+  ],
+  "discs": [
+    "S3"
+  ],
+  "setting_switches": {
+    "length": {
+      "switch": "COMBAT_FADE_PCT",
+      "values": {
+        "p50": 50,
+        "p60": 60,
+        "p70": 70,
+        "p80": 80,
+        "p90": 90,
+        "p100": 100
+      }
+    }
+  },
+  "x-type": "Battle",
+  "x-decided": "2 Dec 2026 (the user, sheet LT1): \"B) as a builder option - but allow the user to choose between 50/60/70/80/90/100%\"; in chat: \"Small gains are good, with granular fade options I think everyone can be satisfied. This would be a Tweak mod though\". So a Tweak (not Core, not in the Definitive preset); 100% is the original length.",
+  "x-open": "Not built yet. Plan: valued engine switch COMBAT_FADE_PCT scaling the four combat fades' step counts (entry: x007_battle s1st_fade_black(115, 30) and x014_scene s1st_fade_in(115, 20); exit: s1st_fade_black(115, 20) and its fade-in of 20), rounded, the exit's fade-out never under 8 steps (its four sound commands 0xF2, 0xFB, 0xFC, 0xFD need 8 frames). Measured basis: Work/runs/agents/2026-12-01_entryprof.md."
+}
