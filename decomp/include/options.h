@@ -748,6 +748,15 @@
 #define OPT_DIFFICULTY_ALWAYS 0
 #endif
 
+/* S1's scene library (decomp/s1/scenes/lib_scnpipe_s1.c s1_my_bar_060604E8, the same function in X1MY_BAR, X1MY_RM, X1MY_RM2, X1RINOIN
+ * and X1SHOP_T: S1's shop and blacksmith window start): the member list called with mode 0 (the force with its reserve) always;
+ * the original asks for mode 1 (the active party only) unless game flag 0x22E is set (the HQ's). S1's other shops run S3's X023
+ * (mode 0), S2's shop and blacksmith code asks for mode 0 as it is, S3's X023 and X027 too. Catalog tp-reserves-available-in-shops;
+ * the user, 26 Nov 2026 ("all scenarios should have 'reserves in shops' behaviour with the switch on"). Definitive */
+#ifndef OPT_RESERVES_IN_SHOPS
+#define OPT_RESERVES_IN_SHOPS 0
+#endif
+
 /* X007 0x06056698 (x007_unit_sound): a character of the first tier (class 31 or below) plays S2's unpromoted track in
  * a force that has one (nibble 0 and 1: 0x01, 2: 0x03; Julian's force has none) instead of the promoted one the
  * party table gives it, unless a table edit already gave the tiers different tracks. Those two songs (STAFF.SEQ #0, #1) are
