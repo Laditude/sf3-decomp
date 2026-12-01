@@ -502,8 +502,8 @@ def bprep_on(scenario=None):
 def bprep_id(scenario=None):
     """its file's id: BPREP_ID, or in the PD Standalone (whose directory ends after the layer and its bank file) the next
     one (27 Nov 2026, BPS3)"""
-    sc = SCENARIOS[scenario or SCEN]
-    return FIRST_NEW + len(sc['new_files']) if 'standalone' in sc else BPREP_ID
+    sc = SCENARIOS.get(scenario or SCEN)          # (1 Dec 2026) S3 has no row here: the all-in-one's S3 copy is file BPREP_ID
+    return FIRST_NEW + len(sc['new_files']) if sc and 'standalone' in sc else BPREP_ID
 
 
 def added_files():
