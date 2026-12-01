@@ -907,6 +907,14 @@
 #define OPT_FIX_PARTS_POOL 0
 #endif
 
+/* X014 0x0609623C (x014_gouraud_number): the numbering of a combat model's shaded polygons stops at 0x1FE as X044's twin 0x0607A0F0 does (the
+ * original stops at 0x1FF, one too many): a model over 512 polygons no longer writes colour record 0x200 for polygon 513 on, which for the far
+ * side is 0x060B8000, the head of the part pool (the combat crashes as it opens). Polygons past the limit share the last record and may shade
+ * wrongly. The discs' models are all under 512. Catalog x014-poly-limit-fix */
+#ifndef OPT_FIX_X014_POLY_LIMIT
+#define OPT_FIX_X014_POLY_LIMIT 0
+#endif
+
 /* X039 0x060C35CC (pcm_service): the two error exits (no work area, 0x702 and 0x703) return the error code; the original returns an unset
  * stack slot. Catalog pcm-error-return-fix */
 #ifndef OPT_FIX_PCM_RETURN

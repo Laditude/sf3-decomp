@@ -1301,6 +1301,9 @@ item.widescreen.setting.windows.choice.original	Original width (stretched on 16:
 item.widescreen.setting.windows.help	Narrowed draws the windows, their text, portraits and icons 3/4 as wide, towards the centre of the screen. Original width is the default. It applies at the picture width 320 only: at 352 the windows keep their original width, centred.
 item.widescreen.setting.windows.label	Menus and windows
 item.widescreen.summary	A wider picture for 16:9 screens.
+item.x014-poly-limit-fix.description	The combat engine numbers a model's shaded polygons up to 512 but let the 513th and later still write a colour record, which for the defending side lands on the start of the model's part list. The fix stops the numbering at the same point as the twin module, so a model over 512 polygons opens; its polygons past 512 may shade wrongly. The discs' own models are all under 512; it matters for new or modded models.
+item.x014-poly-limit-fix.name	Combat model over 512 polygons
+item.x014-poly-limit-fix.summary	A combat model with more than 512 shaded polygons no longer crashes the battle as it opens.
 msg.build.a_spell_effect_could_not_be	A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.
 msg.build.all.building	Building {output_name} from {s3}, {s1} and {s2}.
 msg.build.all.how	This compiles the game's code with your choices, lays the engine out afresh, and puts Scenario 1's and Scenario 2's files beside your Scenario 3 disc's, each scenario in a folder of its own on the disc. The first build takes an hour or more.

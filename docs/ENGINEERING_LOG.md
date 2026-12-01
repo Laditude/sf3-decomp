@@ -2154,3 +2154,4 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
   in X003's sprite allocator. Fix: tools/decomp/pd_base.py `pd_face_table` (CHOICES-style step after the recipe). Proof: ENGINE_NOTES
   "The PD Standalone's X022 face table"; the old image's table vs the PD's own (218 differ), the live state's PC (1ST 0x06014200 halt),
   free-list head 0x0603C1C0 = 0x301C0009 at the frame the hook's say runs, and the portrait + text appearing with the table poked.
+- 1 Dec 2026, BF1 (round 63 A): `FIX_X014_POLY_LIMIT` (X014 `x014_gouraud_number` stops at 0x1FE as X044 does; Core bug fix, Definitive preset, catalog x014-poly-limit-fix); `emu/poly_limit_test.py` pads a battle-1 combat model to 513 / 516 / 600 polygons in RAM (SYNTHETIC) on the plain S3 disc with the original, off and on modules; results in the handover Work/runs/agents/2026-12-01_bf1_handover.md.
