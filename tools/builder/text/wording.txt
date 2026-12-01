@@ -1118,9 +1118,10 @@ item.tp-critical-and-counter-fix.description	The default 3% critical/counter cha
 item.tp-critical-and-counter-fix.name	Critical/Counter
 item.tp-critical-and-counter-fix.notes	The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.
 item.tp-critical-and-counter-fix.summary	Characters, not weapons, carry the 3% critical and counter chance.
-item.tp-dantares-paladin-sprite-fix.description	Sprite fixes for Dantares, Jane and Rogan, and maybe Eldar too (to be decided).\n\nIn the translation patcher these are three items. "Dantares Paladin Sprite Fix": his field sprite changes after his final promotion, as on the Premium Disc. "Jane Sprite Fix": Jane holds the right weapon. "Rogan Sprite Fix": Rogan's sprite works when he is added to the force.
+item.tp-dantares-paladin-sprite-fix.changes	Dantares: final-promotion field sprite from the Premium Disc\nRogan: sprite sets registered under his own number\nJane: right weapon (Premium Disc files)
+item.tp-dantares-paladin-sprite-fix.description	Sprite fixes, using your own discs when the build runs.\n\nDantares: his field sprite after his final promotion is the Premium Disc's, the picture his battle sprite shows (Scenario 3's field figure differs from it). Rogan: his sprite sets were registered under another character's number, so the game found none when he was added to the force; they are registered as his own. Jane: she holds the right weapon in the Premium Disc's own files, which come with her (see Jane: Premium Disc data). Eldar: her final-promotion sprites and models were compared with Zero's and Fynnding's, who are fine, and nothing is wrong, so nothing is changed.\n\nIn the translation patcher these are three items: "Dantares Paladin Sprite Fix", "Jane Sprite Fix" and "Rogan Sprite Fix".
 item.tp-dantares-paladin-sprite-fix.name	Sprite Fixes
-item.tp-dantares-paladin-sprite-fix.summary	Sprite fixes for Dantares, Jane and Rogan (and perhaps Eldar).
+item.tp-dantares-paladin-sprite-fix.summary	Rogan's sprite shows when he joins, and Dantares' final-promotion field sprite is the Premium Disc's.
 item.tp-difficulty-fix.changes	The menu's Hard and Harder entries set the flags the other way round, so each name gets its intended difficulty
 item.tp-difficulty-fix.description	The difficulty levels are reordered for clarity.\n\nIn the translation patcher this is "Difficulty Fix": The difficulty choices are in order and clearly named: Standard, Hard, Harder, Insane.
 item.tp-difficulty-fix.name	Difficulty Order

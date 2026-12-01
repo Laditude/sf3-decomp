@@ -93,3 +93,4 @@ CONFIG_PAGE
 # art taken from the player's Premium Disc and fixed in place (core-pd, 1 Dec 2026; Core, locked on)
 JANE_PD_DATA
 PD_PORTRAITS
+FIX_SPRITES
