@@ -14,7 +14,7 @@ otherwise (story_run.py, sync_run.py ...)."""
 import sys, os, json, runpy, ctypes as C
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GS = 0x0602A054
+GS = int(os.environ.get('SF3_GS', '0x0602A054'), 0)    # the game-state pointer's address: S1's own engine has 0x06028854 (the original S1 disc)
 DEFAULT_CORE = 'P:/sf3-toolchain/beetle-saturn-cdlog/mednafen_saturn_cdlog_libretro.dll'
 
 
