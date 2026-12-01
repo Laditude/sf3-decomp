@@ -31,7 +31,7 @@ def main():
     N = 1 << 20
     hot = {}
     busy = []
-    IDLE = ((0x0600E74E, 0x0600E75A), (0x0600443C, 0x0600443E))   # the master's wait loops (emu/slowdown_probe.py IDLE_M)
+    IDLE = ((0x06004070, 0x06004072), (0x0600A41E, 0x0600A42A))   # the master wait loops of this layout (the top addresses of a run: 1ST 0x06004070, 0x0600A41E-0x0600A428)
     buf = (C.c_uint32 * (3 * N))()
     _init = LH.Host.__init__
 
