@@ -60,7 +60,7 @@ def main():
     handlers = None
     for bank, row, entry in targets:
         h.load_state(blob); h.run(2)
-        if handlers is None: handlers = crash_handlers.handler_ranges(h.read)
+        if handlers is None: handlers = crash_handlers.fault_ranges(h.read)
         sc0, en0, _, b0, _ = where()
         h.write(DEBUG_BYTE, b'\x01')
         h.run(10)
@@ -95,7 +95,7 @@ def main():
         h.save_state(os.path.join(a.out, f'after_b{bank}_r{row}.state'))
         import banks_s1test
         pcs = banks_s1test.master_pc(h)
-        in_handler = pcs is not None and any(lo <= pcs < hi for lo, hi in list(banks_s1test.CRASH) + handlers)
+        in_handler = pcs is not None and any(lo <= pcs < hi for lo, hi in handlers)
         battle = (bank, row) in ((1, a.s1_battle_row), (2, 7), (0, 4))
         ok = (sc, en, act) == (row, entry, bank) and (table == S3_TABLE) == (bank == 0) and not in_handler and bool(bid) == battle
         bad += not ok

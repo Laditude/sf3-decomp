@@ -17,7 +17,7 @@ Per run (OUT_DIR/result.txt): the padding done (frame, side, counts), the colour
 halfword +8 of polygon 510, 511, 512, 513, N - 1), the part pool's head 0x060B8000 (first 16 bytes) at the pad and 200 frames on,
 the master CPU's PC every 30 frames after the pad against the image's exception handlers (crash_handlers), and, 120 frames after
 the load step finished, a state whose VDP1 command list is checked (pd_combat_test.check_vdp1). Verdict: OPENS (no fault for
---frames frames after the pad, the pool head not rewritten by colours) or CRASH."""
+--frames frames after the pad, the pool head not rewritten by colours) or CRASH (crash_handlers.fault_ranges)."""
 import os, sys, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
@@ -144,7 +144,7 @@ def main():
     from pd_combat_test import vdp1_commands, check_vdp1
     h = Host(core=POKE_CORE, options={'beetle_saturn_cart': CART})
     h.load_game(a.cue); h.load_state(blob_of(a.state))
-    handlers = list(lockstep.__dict__.get('CRASH', [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)])) + crash_handlers.handler_ranges(h.read)
+    handlers = crash_handlers.fault_ranges(h.read)
     say(f'{os.path.basename(a.state)}, module {a.module}, polygons {a.polys or "as is"}, side {a.side}')
     if mod != orig:                         # (2 Dec: the module as the state holds it differs from the disc's file in 300 data bytes, so the
         funcs = lockstep.packed_funcs(a.module)       # whole-module compare never held: install the replaced functions as lockstep.play does)

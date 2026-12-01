@@ -74,7 +74,6 @@ import crash_handlers                                       # noqa: E402
 
 GSP, TABLE, FLAGS, MSG = 0x0602A054, 0x06030260, 0x06030FA0, 0x06023B04
 CHARS, MONS, FIELD_MENU, FIELD = 0x06033BE0, 0x0602BAA0, 0x060304BB, 0x0602A06C
-CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
 EVENTS, UNIT_OBJS, WALK_BLOCKED = 0x06023AB0, 0x0605C5B0, 0x0605B0D8   # X008: the scene's event table (12 bytes each), the
 # units' objects (+8 the facing), the frames the leader's walk has been blocked
 CAMPSEL_ACT_SYNC = 0x30                                      # campsel.h: the list's Synchronology (main's value)
@@ -956,7 +955,7 @@ def main():
             say(f'  frame {f}: every other enemy fell by the game\'s own rules ({f - kill_watch[0]} frames after --kill-first)')
             kill_watch[0] = None
         if f % 600 == 0:
-            bad = lambda p: any(lo <= p <= hi for lo, hi in CRASH + crash_handlers.handler_ranges(h.read)) or not (
+            bad = lambda p: any(lo <= p <= hi for lo, hi in crash_handlers.fault_ranges(h.read)) or not (
                 0x06000000 <= p < 0x06100000 or 0x02000000 <= p < 0x02800000 or 0x00200000 <= p < 0x00300000)
             p = pc()
             if bad(p) and p < 0x00080000:                    # the BIOS ROM: a BIOS call caught in the act (img_c, S1's

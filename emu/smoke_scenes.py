@@ -26,18 +26,16 @@ from beetle import load
 from nav import sheet
 import crash_handlers
 
-CRASH = [(0x0601056C, 0x060105A0, 'error loop'), (0x06010610, 0x06010636, 'undefined instruction')]
-
 
 def crash_ranges(read):
-    """CRASH as a floor plus this image's own handlers from the vector table (16 Nov 2026): vectors 9/10 (address errors)
-    are the 'error loop', 4/6 (illegal instructions) the 'undefined instruction'"""
-    out = list(CRASH)
+    """this image's own handlers from the vector table (16 Nov 2026): vectors 9/10 (address errors) are the 'error loop',
+    4/6 (illegal instructions) the 'undefined instruction'. With no table yet: crash_handlers.fault_ranges' floor (1 Dec 2026)"""
+    out = []
     for vecs, name in (((9, 10), 'error loop'), ((4, 6), 'undefined instruction')):
         crash_handlers.VECTORS = vecs
         try: out += [(lo, hi, name) for lo, hi in crash_handlers.handler_ranges(read)]
         finally: crash_handlers.VECTORS = (4, 6, 9, 10)
-    return out
+    return out or [(lo, hi, 'error loop' if lo == 0x0601056C else 'undefined instruction') for lo, hi in crash_handlers.fault_ranges(read)]
 
 
 CODE = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000), (0x22400000, 0x22800000)]   # WRAM-H, WRAM-L, cart

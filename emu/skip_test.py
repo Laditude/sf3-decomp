@@ -32,7 +32,6 @@ CALL, RET = 0x0605A9AC, 0x0605A9B0          # X007: the combat scene's call and 
 LOGIC = [('char', 0x06033BE0, 60 * 0xB0), ('mon', 0x060312A0, 60 * 0xB0), ('gs', 0x06030C50, 0x350),
          ('flags', 0x06030FA0, 0x200)]
 SKIP_BYTE = 0x06030C50 + 0xFD               # game state +0xFD: Battle Scenes (1 On, 0 Off)
-FAULTS = (0x0601056C, 0x06010610)          # 1ST's error loops (a fault ends in one)
 TURN = 0x06080F20                           # X013 export 4: a unit's turn starts (statuses, regeneration)
 STALL = 2500                                # frames without a turn starting: the battle is stuck (one takes < 1200)
 
@@ -48,11 +47,15 @@ class Run:
         self.h = Host(core=CORE, options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
         self.h.load_game(cue)
         self.L = self.h.lib; self.L.retro_sf3trace_captures.restype = C.c_size_t
-        for w in (CALL, RET, TURN) + FAULTS: self.L.retro_sf3trace_watch(w, 1)
+        for w in (CALL, RET, TURN): self.L.retro_sf3trace_watch(w, 1)
+        self.faults = set()                 # the image's own error handlers' entries (1 Dec 2026: from its vector table, set when a state is loaded)
         self.L.retro_sf3trace_set(4)
 
     def start(self, blob, scenes_on):
         self.h.load_state(blob)
+        import crash_handlers
+        for lo, _ in crash_handlers.fault_ranges(self.h.read):
+            if lo not in self.faults: self.faults.add(lo); self.L.retro_sf3trace_watch(lo, 1)     # (a fault ends in one of them)
         self.h.write(SKIP_BYTE, bytes([1 if scenes_on else 0]))
         self.L.retro_sf3trace_captures(None, 0, 1)        # drop old captures
         self.f = 0
@@ -143,7 +146,7 @@ def main():
                 for pc, r4, _ in hits:
                     if pc == CALL: calls += 1; units.add(r.h.read(0x06087E84, 4))
                     if pc == TURN: gap = max(gap, r.f - last); last = r.f
-                    if pc in FAULTS and fault is None: fault = r.f
+                    if pc in r.faults and fault is None: fault = r.f
                 if fault is not None: break
             gap = max(gap, r.f - last) if ended is None else gap
             stalled = gap > STALL

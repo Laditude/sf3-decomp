@@ -71,7 +71,6 @@ SELECT_Q = {'s1': 0x1203, 's2': 0x1204, 's3': 0x1205}   # Gabriel's question k (
 BANK = {'s1': 1, 's2': 2, 's3': 0}
 CHARS, MONS = 0x06033BE0, 0x0602BAA0
 FIELD_MENU = 0x060304BB        # field state +0x0B: 1 while the field menu is open (only when the player has control)
-CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
 CAMPSEL_DOWNS = {'s1': 0, 's2': 1, 's3': 2}   # the Campaign select's cursor starts on Scenario 1 (emu/campsel_nav.py, both
 #                                              the Definitive's list and the Synchronology's, whose entry is above it)
 
@@ -403,8 +402,8 @@ def main():
             for _ in range(30):
                 if pc >= 0x80000: break
                 tick(set()); pc = mpc()
-            # 16 Nov 2026: this image's own handlers (vector table in RAM), CRASH stays as a floor (see crash_handlers.py)
-            if any(lo <= pc <= hi for lo, hi in CRASH + crash_handlers.handler_ranges(h.read)) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000 or 0x00200000 <= pc < 0x00300000):
+            # this image's own handlers (vector table in RAM; crash_handlers.fault_ranges: the fixed floor only where it is an error loop)
+            if any(lo <= pc <= hi for lo, hi in crash_handlers.fault_ranges(h.read)) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000 or 0x00200000 <= pc < 0x00300000):
                 steps[-1]['result'] = f'FAULT, PC {pc:08X}'
                 say(f'  frame {f}: FAULT pc {pc:08X}'); h.screenshot(os.path.join(a.out, f'{a.scenario}_fault.png')); break
         control = menu_at is not None and f - menu_at > 600

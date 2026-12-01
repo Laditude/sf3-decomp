@@ -28,7 +28,7 @@ if a.request is not None:                              # base.state: the frame w
     T.request(h, a.request); h.buttons = set(); h.run(3)
 else:
     h.run(1)
-handlers = list(T.CRASH) + crash_handlers.handler_ranges(h.read)
+handlers = crash_handlers.fault_ranges(h.read)
 w0 = T.where(h)
 row = w0[1]
 if a.request is not None and (row != a.request or not T.taken(h)):

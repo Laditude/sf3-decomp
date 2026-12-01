@@ -74,7 +74,6 @@ CB_LO, CB_HI = _cb_block()
 SLACK_LO, SLACK_HI = 0x060FC440, 0x060FE208
 CLASSES, MONSTERS = 142, 212
 STATUS = [0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA6, 0xA8, 0xA9]
-CRASH_FIXED = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
 FALSE_POS = (0x0600A6FC, 0x0600A72A)
 SPELL_SETS = ['1:4,2:4,68:3', '2:4,6:4,17:4', '3:4,28:3,13:2', '4:4,10:3,16:2', '5:3,19:3,22:2', '1:4,17:3,28:4']
 SPEC_SETS = [(25, 81, 27), (86, 23, 43), (3, 4, 5), (10, 11, 12), (30, 31, 32), (40, 41, 42), (50, 51, 52), (60, 61, 62), (70, 71, 72)]
@@ -154,25 +153,6 @@ def patch_start(image_bin, log, start=None):
                 else: i += 1
             log(f'sound driver: {nrun} runs patched in sound RAM, {nmiss} not found')
     return SP.patch(blob, writes), writes
-
-
-def crash_ranges(first_st_path):
-    """1ST's error-handler loops (a branch to itself just before a handler's string pointer)"""
-    import re
-    d = open(first_st_path, 'rb').read()
-    base = 0x06004000
-    bras = [m.start() for m in re.finditer(b'\xaf\xfe', d) if m.start() % 2 == 0]
-    out = list(CRASH_FIXED)
-    for lit in (0x0601055C, 0x060105A4, 0x060105F0, 0x06010648, 0x0601069C):
-        pat = lit.to_bytes(4, 'big')
-        for m in re.finditer(re.escape(pat), d):
-            a = m.start()
-            if a % 4: continue
-            for b in bras:
-                if 0 < a - b <= 0x20:
-                    r = (base + b - 0x20, base + b + 2)
-                    if r not in out: out.append(r)
-    return out
 
 
 class Run:
@@ -464,7 +444,7 @@ def run_row(h, blob, outdir, tag, row, name, fdata, frames, seed, crash, head14,
     if loaded is None:
         h.screenshot(os.path.join(outdir, f'{tag}_r{row}_noload.png'))
         return dict(row=row, name=name, tag=tag, error='scene file never loaded', frames_run=0)
-    crash = crash_handlers.handler_ranges(h.read)          # this image's own handlers, from its vector table (not a fixed range)
+    crash = crash_handlers.fault_ranges(h.read)          # this image's own handlers, from its vector table (not a fixed range)
     R = Run(h, outdir, tag, row, name, frames, seed, crash, head14, None, x013_head)
     start_turn = turn_of_state(h)
     R.spells = spells; R.shift = seed; R.mscaled = set(); R.scale_frame = -999; R.crashed = False; R.turn = None
