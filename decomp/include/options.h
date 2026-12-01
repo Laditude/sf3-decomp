@@ -193,20 +193,11 @@
 #define OPT_RAMCART_CACHE 0
 #endif
 
-/* COMBAT_FAST_LOAD (the user's load-time priority, 30 Nov 2026; Work/runs/agents/2026-12-01_entryprof.md): the black screens of a
- * combat's entry and exit shortened by waits and rebuilds that change nothing visible; no fade length, no song command and no file
- * read changes, and each part is a different order or a skipped repeat of the same work:
- *  1. X013 x013_action 0x06080B5C (two) and x013_cast 0x06083D7C (one): the s1st_frame_wait(1) calls (2 V each at 30 fps) that
- *     pace the command script's building in the dark before X014's first command are left out; nothing runs in them (the scene
- *     tasks are off, no read is queued by X013) but 1ST's frame jobs;
- *  2. X014 x014_vdp2_init 0x0608FE10: 1ST's sgl_recip_table 0x0600DFEC (the 128 KB reciprocal table at VDP2 VRAM 0x25E20000, built
- *     at the boot by s1st_display_init and again at every combat, 2.2 V) is not rebuilt when the table is still there: every 32nd
- *     word of it is compared with the value the divider gives, and the last 0x200 bytes (the back colour table 0x25E3FE00 the map
- *     writes into it) are written as the rebuild writes them; any other word that differs makes the rebuild run as before;
- *  3. X007 x007_battle 0x0605A1D0 (the combat's exit): the map's load (x002_scene_files(2)) is queued before the frame-buffer
- *     restore (s1st_heap, 0x06011878, up to 4 V of frame waits), so the disc read and the copy from the CD buffer proceed while
- *     the restore waits for the frame buffer's pages.
- * Off, X007, X013, X014 are byte-identical. Catalog core/quality-of-life/combat-fast-load.json, preset definitive */
+/* COMBAT_FAST_LOAD (the user's load-time priority, 30 Nov 2026; Work/runs/agents/2026-12-01_entryprof.md): X013's x013_action 0x06080B5C
+ * (two) and x013_cast 0x06083D7C (one) leave out their s1st_frame_wait(1) calls (2 V each at 30 fps), which pace the command script's
+ * building in the dark before X014's first command. Nothing runs in them but 1ST's frame jobs (the scene tasks are off, X013 queues no
+ * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter. Off, X013 is byte-identical.
+ * Catalog core/quality-of-life/combat-fast-load.json, preset definitive */
 #ifndef OPT_COMBAT_FAST_LOAD
 #define OPT_COMBAT_FAST_LOAD 0
 #endif
