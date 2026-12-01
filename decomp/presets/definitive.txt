@@ -58,6 +58,8 @@ FIX_ELBESEMS_LIGHT
 FAST_AUTO_CURSOR
 FIX_ACID_BREATH_ELEMENT
 FIX_SLOWDOWN
+# shorter black screens at a combat's entry and exit (catalog combat-fast-load, Quality of life, on by default; 1 Dec 2026)
+COMBAT_FAST_LOAD
 FIX_BANK_VOICES
 FIX_PARTS_POOL
 FIX_X014_POLY_LIMIT

@@ -3911,9 +3911,47 @@ ORIG(0x0608FBE4) void x014_stages_draw(void)
     }
 }
 
+#if OPT_COMBAT_FAST_LOAD
+/* word k of sgl_recip_table's table (1ST 0x0600DFEC, 0x8000 words from 0x25E20000): 0xFF000000 for the first 0x4002, then for
+ * iteration j = k - 0x4002 of its loop the divider's 2^32 / (0x200 * (j + 2)) in the low 23 bits, and the exponent bytes
+ * 0x7F000000 - 0x200000 * (j + 1) & 0x7F000000 while that is above 0 (1,016 words, none after) */
+static inline __attribute__((always_inline)) u32 x014_recip_word(u32 k)
+{
+    u32 n;
+    if (k < 0x4002)
+        return 0xFF000000;
+    k -= 0x4002;
+    MEM32(0xFFFFFF00) = 0x200 * (k + 2);
+    MEM32(0xFFFFFF10) = 1;
+    MEM32(0xFFFFFF14) = 0;
+    n = k + 1 > 0x3F8 ? 0x3F8 : k + 1;
+    return (MEM32(0xFFFFFF1C) & 0x7FFFFF) | ((0x7F000000 - n * 0x200000) & 0x7F000000);
+}
+
+/* COMBAT_FAST_LOAD (options.h): 1 when the reciprocal table at VDP2 VRAM 0x25E20000 is still the one sgl_recip_table builds, so
+ * the rebuild (2.2 V) can go: every 32nd word of the first 0x7F80 is read and compared (a write of 128 bytes or more into it
+ * shows), 0 on the first that differs (the caller rebuilds it all). The last 0x80 words (0x25E3FE00, where the map's back colour
+ * table goes) are written as the rebuild writes them; the table's pointer (SGL +536) is set as the rebuild sets it */
+static inline __attribute__((always_inline)) s32 x014_recip_keep(void)
+{
+    volatile u32 *t = (volatile u32 *)0x25E20000;
+    u32 k;
+    for (k = 0; k < 0x7F80; k += 32)
+        if (t[k] != x014_recip_word(k))
+            return 0;
+    for (k = 0x7F80; k < 0x8000; k++)
+        t[k] = x014_recip_word(k);
+    MEM32(0x060FFE18) = 0x25E20000;                 /* SGL +536 (GBR 0x060FFC00) */
+    return 1;
+}
+#endif
+
 /* the scene's VDP2 set up: the backdrop layers, the line colour */
 ORIG(0x0608FE10) void x014_vdp2_init(void)
 {
+#if OPT_COMBAT_FAST_LOAD
+    if (!x014_recip_keep())
+#endif
     s1st_DFEC(0x25E20000);
     s1st_E078(0x25E20000, 97);
     s1st_CFA8(16, 2, 0x25E00000);

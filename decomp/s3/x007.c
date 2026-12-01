@@ -4248,8 +4248,13 @@ again:
     s1st_callbacks_reset();
     *(u32 *)0x0601621C = 0;
     x002_flag_clear_stub(0x10A);
+#if OPT_COMBAT_FAST_LOAD
+    x002_scene_files(2);                        /* (COMBAT_FAST_LOAD, options.h) the map's load first: its read and the copy from the CD buffer */
+    h2 = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 1);   /* go on while the restore waits for the frame buffer's pages */
+#else
     h2 = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 1);
     x002_scene_files(2);
+#endif
     s1st_150F0();
     if (h || h2) {
         s1st_debug_print(0x0605A1CC, 10, 11);
