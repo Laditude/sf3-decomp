@@ -76,14 +76,18 @@ def main():
             rd = {k: C.string_at(L.retro_sf3trace_reads(i), 0x20000) for i, k in enumerate(('master reads', 'slave reads', 'DMA reads', 'block-copy reads'))}
             lines = ['range 0x%08X-0x%08X, %d frames' % (lo, hi, st['f'])]
             bad = 0
-            for name, bm in rd.items():
+            for name, bm in (rd.items() if lo >= 0x06000000 else ()):     # (the read marks cover work RAM-H only)
                 m = [a for a in range(lo, hi) if bm[(a - 0x06000000) >> 3] >> ((a - 0x06000000) & 7) & 1]
                 lines.append('%s: %s' % (name, ', '.join(runs(m)) or 'none')); bad += len(m)
-            w = [x for x in st['writes'] if lo <= (x[3] | 0x06000000) < hi]
+            w = [x for x in st['writes'] if lo <= ((x[3] | 0x06000000) if lo >= 0x06000000 else (x[3] & 0x0FFFFFFF)) < hi]
             lines.append('writes: %d' % len(w)); bad += len(w)
             hist = {}
-            for x in w: hist[x[3] | 0x06000000] = hist.get(x[3] | 0x06000000, 0) + 1
-            lines.append('writes by address: ' + ', '.join('0x%08X x%d' % (a, n) for a, n in sorted(hist.items())))
+            for x in w: hist[x[3] | (0x06000000 if lo >= 0x06000000 else 0)] = hist.get(x[3] | (0x06000000 if lo >= 0x06000000 else 0), 0) + 1
+            if len(hist) > 64: lines.append('writes by address: %d addresses, 0x%08X-0x%08X' % (len(hist), min(hist), max(hist)))
+            else: lines.append('writes by address: ' + ', '.join('0x%08X x%d' % (a, n) for a, n in sorted(hist.items())))
+            pcs = {}
+            for x in w: pcs[x[2]] = pcs.get(x[2], 0) + 1
+            lines.append('writes by pc (the writing instruction; 0: a DMA): ' + ', '.join('0x%08X x%d' % (a, n) for a, n in sorted(pcs.items(), key=lambda t: -t[1])[:40]))
             lines += ['  f%d %s' % (x[0], ' '.join('%08X' % v for v in x[1:])) for x in w[:40]]
             open(outp, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
             print('\n'.join(lines[:8]), flush=True)
