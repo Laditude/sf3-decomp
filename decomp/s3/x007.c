@@ -1844,7 +1844,14 @@ ORIG(0x0605BBC0) s32 x007_item_discard(s32 unit, s32 pick_only)
  * reset), X006 export 6 (2), the units' objects (0x06054FCC), the front's statics (0x06055114), 0x06055178, a frame,
  * the battle file's slot 16 (0), the map object (code 0x4000 at the unit's object, +108 that object), X005's angle
  * GS +0x116 + 0x400, X005 export 31, 2 frames, a fade in (115, 20), the textures (0x06055888); 0x0605DC88 = u */
+#if COMBAT_FADE_ON
+/* (COMBAT_FADE_PCT) fade = the fade-in's steps: 20 from a combat's exit scaled, 20 as the original's elsewhere */
+ORIG(0x060568B0) void x007_map_return(s32 u, s32 fade)
+#define MAP_RETURN(u, f) x007_map_return(u, f)
+#else
 ORIG(0x060568B0) void x007_map_return(s32 u)
+#define MAP_RETURN(u, f) x007_map_return(u)
+#endif
 {
     u8 *o, *m;
     s1st_13814(-1);
@@ -1881,7 +1888,11 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
                                     : *(s16 *)(GS + 0x116) + 0x800;
     x005_export31();
     s1st_frame_wait(2);
+#if COMBAT_FADE_ON
+    s1st_fade_in(115, fade);
+#else
     s1st_fade_in(115, 20);
+#endif
     x007_textures_create();
     *(s32 *)0x0605DC88 = u;
 }
@@ -2626,7 +2637,7 @@ ORIG(0x06056D68) void x007_front_change(void)
     x007_nothing();
     s1st_150F0();
     x007_units_list(list);
-    x007_map_return(list[0]);
+    MAP_RETURN(list[0], 20);
     x002_scene_files(99);
     s1st_fade_wait();
 }
@@ -4023,7 +4034,7 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     if (OPT(SPLIT_BATTLE) && sr) x039_split_resume(sr);
     u = TURN_CUR;
     if (u == -1) u = GS[0x100];
-    x007_map_return(u);
+    MAP_RETURN(u, 20);
     s1st_fade_wait();
     if (!x002_flag_stub(0x109)) {
         res = CALLF(SCENE_HOOK(5), s32, (s32))(0);
@@ -4212,9 +4223,9 @@ again:
     *(s16 *)(q + 0x80) = *(s16 *)(o + 8);
     x007_scene_preload(sub, t0);
     if (x002_flag_stub(0x100))
-        s1st_fade_white(115, 30);
+        s1st_fade_white(115, COMBAT_FADE(30, 1));
     else
-        s1st_fade_black(115, 30);
+        s1st_fade_black(115, COMBAT_FADE(30, 1));
     *(s16 *)(GS + 0x116) = *(s16 *)(X005_CAMERA + 2) - 0x800;
     if (UM_ANY) s1st_sound(UM_BEGIN);           /* (Unbroken Music, options.h) 1ST keeps the map's song for after the scene */
     s1st_128C8();
@@ -4230,9 +4241,9 @@ again:
     if (t0 == sub) t0 = -1;
     CALLF(OVL88(33), s32, (s32, s32, s32, s32, s32))(sub, t0, sa, pk, 0);
     if (x002_flag_stub(0x100))
-        s1st_fade_white(115, 20);
+        s1st_fade_white(115, COMBAT_FADE(20, 8));
     else
-        s1st_fade_black(115, 20);
+        s1st_fade_black(115, COMBAT_FADE(20, 8));
     s1st_sound(0xF2);
     s1st_frame_wait(2);
     s1st_sound(0xFB);
@@ -4266,7 +4277,7 @@ again:
     if (UM_ANY) s1st_sound(UM_END);             /* (Unbroken Music) the map's song goes on where it was (0xF9 is then nothing) */
     s1st_sound(0xF9);
     x002_flag_set_stub(0x137);
-    x007_map_return(u);
+    MAP_RETURN(u, COMBAT_FADE(20, 1));
     x002_scene_files(99);
     s1st_fade_wait();
     s1st_sound(0xFE);

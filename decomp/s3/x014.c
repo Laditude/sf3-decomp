@@ -1095,7 +1095,7 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
         s1st_9D0C(3, 0);
         MEM8(0x0609D15C) = 1;
     }
-    s1st_fade_in(115, 20);
+    s1st_fade_in(115, COMBAT_FADE(20, 1));
     x003_export22();
     x014_debug_load(0, 7);
     MEM8(0x0609D171) = 0;
