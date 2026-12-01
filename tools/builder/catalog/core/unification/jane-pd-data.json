@@ -2,7 +2,7 @@
   "format": 2,
   "id": "jane-pd-data",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 51,
   "applies_to": [
     "PD"
@@ -10,5 +10,12 @@
   "source": {
     "type": "sf3sync",
     "badge": "Premium Disc"
-  }
+  },
+  "switches": [
+    "JANE_PD_DATA"
+  ],
+  "discs": [],
+  "x-decided": "1 Dec 2026 (the user, the planned-items round): \"Jane's data should be included, yes.\" Her Premium Disc data comes with her into every build that has her.",
+  "x-built": "1 Dec 2026 (branch core-pd): no C; the Premium Disc Standalone's engine files are made from the player's PD disc (tools/decomp/pd_base.py `make`, which stops when a check fails): X013's support type of character 59 (0x06087278 + 118: 3, S3: 0), the element row 75 (the PD's 8 bytes at X002 0x0602FF3C, read by x013_element_mod under BANK_PD_COMBAT), X014's model pack row 59 (X8PC59X.BIN, in the room at the end of the stage table, 0x0609A1B0), the sprite rows of X007/X022/X008 (ids by name), and her files (CBP59.CHP, CBF59.CHP, X8PC59X.BIN, KAO059, FACE*) are the PD disc's own. Checked 1 Dec 2026 by `pd_base.py make` on the developer's PD (support type 3, row 75 = 00 0C 05 05 05 0A 08 00, pack row 59 = X8PC59X, 0x1A800 stride, mask 0x100). The Definitive's Premium Disc content (campaign-pd, planned) is not built yet: her X033/X031 rows are ready (pd_base.bank_tables), her combat model, sprites, element row and support type travel with that bank; her face is PD_PORTRAITS' (tp-pd-portraits). Overlap with Sync > Jane's integration (janes-integration): none, that item is her equipment.",
+  "x-open": "The Definitive all-in-one has no Premium Disc bank yet (docs/SCENARIO_BANKS.md section 17), so Jane is only in the Premium Disc Standalone today."
 }
