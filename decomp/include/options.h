@@ -739,6 +739,15 @@
 #define OPT_FIX_DIFFICULTY_ORDER 0
 #endif
 
+/* X018 0x060895C8 (x018_options) and the config page's page 2 (config_page.h, MENU_DIFFICULTY): the Difficulty row is offered
+ * with no finished save in storage (the original: only while 0x060214D1, set by X032 for a COMPLETE save, is set). The flag
+ * itself stays as it is, so the sound test (Down past the last row, which the same flag opens) is not offered by this. The
+ * difficulty's own mechanics are the original's. Catalog tp-difficulty-options-and-sound-test ("Difficulty Always Available"),
+ * the user, 13 Nov 2026. Definitive */
+#ifndef OPT_DIFFICULTY_ALWAYS
+#define OPT_DIFFICULTY_ALWAYS 0
+#endif
+
 /* X007 0x06056698 (x007_unit_sound): a character of the first tier (class 31 or below) plays S2's unpromoted track in
  * a force that has one (nibble 0 and 1: 0x01, 2: 0x03; Julian's force has none) instead of the promoted one the
  * party table gives it, unless a table edit already gave the tiers different tracks. Those two songs (STAFF.SEQ #0, #1) are

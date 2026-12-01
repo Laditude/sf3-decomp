@@ -760,6 +760,42 @@ def yasha():
               f'class 145 (0x85): off {h(g(ro, 0x85))}, on {h(g(rh, 0x85))}')
 
 
+def difficulty_always():
+    """DIFFICULTY_ALWAYS: x018_options (0x060895C8), the pad scripted (down x12, right x2, B), game byte 0x060214D1 clear (no COMPLETE save) and set:
+    the two difficulty flags after (0x11C, 0x11D) and the function's result (the sound test asked for)"""
+    _dirs('b/off', 'b/on')
+    PADP, FLAGS_ = 0x060214AE, 0x06030FA0
+    bit = lambda f: (FLAGS_ + (f >> 3), 1 << (f & 7))
+    for plus in (0, 1):
+        c = Case('X018', 0x06088000)
+        R = c.R
+        for a in (0x0600E59C, 0x06010C64, 0x06010D14, 0x060111C0, 0x060120D8, 0x060124DC, 0x060128E8, 0x06012FF8, 0x060139F8, 0x06013A80,
+                  0x0601706C, 0x06036830, 0x06036848, 0x06036860, 0x06036884, 0x060368C0, 0x060368D8, 0x060368E4, 0x060368FC, 0x06036920,
+                  0x0603692C, 0x0603698C, 0x060369EC):
+            c.stub(a, [0])
+        for a, v in ((0x06036818, SCR + 0x2000), (0x06036980, SCR + 0x2100), (0x06013C38, SCR + 0x2200), (0x06036878, SCR + 0x2300)):
+            c.stub(a, [v])
+        c.plant(SCR + 0x2000, bytes(0x400)); c.plant(0x060214D1, bytes([plus])); c.plant(0x060214AC, be(0, 2))
+        fa, fb = bit(0x11C), bit(0x11D)
+        R.restore(); cur = {fa[0]: R.c.rb(fa[0]), fb[0]: R.c.rb(fb[0])}
+        c.plant(fa[0], bytes([cur[fa[0]] & ~fa[1]])); c.plant(fb[0], bytes([cur[fb[0]] & ~fb[1]]))
+        script = [0] + [0x2000] * 12 + [0x8000] * 2 + [0x0100]
+        n = [0]
+
+        def tick(cpu):
+            v = script[min(n[0], len(script) - 1)]; n[0] += 1
+            cpu.ww(PADP, v)
+        res = []
+        for lab, mod, ovl in (('off', c.off, c.ovl_off), ('on', c.on, c.ovl_on)):
+            n[0] = 0
+            R.extra = ovl
+            R.c.stubs[0x06011560] = tick
+            r = R.run(mod, 0x060895C8, ())
+            m = r[1][0]
+            res.append(f'{lab}: flags 0x11C {int(bool(m.get(fa[0], 0) & fa[1]))} 0x11D {int(bool(m.get(fb[0], 0) & fb[1]))}, result {r[0]}')
+        print(f'[difficulty always, 0x060214D1 = {plus} (a COMPLETE save {"in storage" if plus else "not in storage"})] ' + '; '.join(res))
+
+
 def garosh():
     """FIX_GAROSH_GROWTH: the bytes that differ between the builds (X033, X031), and x033_growth_promoted (0x0607871C) / x031_growth_promoted
     (0x0604CEE0) for Garosh's class row (0x24 / 0x4C) at level 25 (his HP between its level-20 and level-30 values), the random draws stubbed to 0"""
@@ -790,7 +826,7 @@ CASES = {
     'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
     'save_dir': save_dir, 'save_dir_pd': lambda: save_dir(True),
-    'yasha': yasha, 'garosh': garosh, 
+    'yasha': yasha, 'difficulty_always': difficulty_always, 'garosh': garosh, 
 }
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES):

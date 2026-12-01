@@ -82,6 +82,13 @@
 #define PAD_PRESS           MEM16(0x060214AE)      /* the pad: pressed this frame */
 #define OPTIONS_PLUS        MEM8(0x060214D1)       /* set by X032 for a cleared save: the difficulty options and the
                                                       sound test offered */
+/* option DIFFICULTY_ALWAYS: the difficulty row is offered whether or not OPTIONS_PLUS is set; the sound test (Down past the
+ * last row) still follows the flag alone */
+#if OPT_DIFFICULTY_ALWAYS
+#define DIFF_SHOWN          1
+#else
+#define DIFF_SHOWN          OPTIONS_PLUS
+#endif
 
 /* the module's data and variables */
 #define S_NO                0x06088048              /* "No." */
@@ -854,7 +861,7 @@ ORIG(0x060894F8) void x018_labels(u32 win)
     x003_text_at(0xFA, win, 8, 4);
     for (k = 0; k <= 9; k++)
         x003_text_at(0xFB + k, win, 16, 20 + 16 * k);
-    if (OPTIONS_PLUS)
+    if (DIFF_SHOWN)
         x003_text_at(0xFB + 10, win, 16, 0xB4);
 }
 #endif
@@ -1258,7 +1265,7 @@ ORIG(0x060895C8) s32 x018_options(void)
         for (k = 0; k < page; k++)
             c.first += pg->n[k];
         c.n = pg->n[page];
-        if (CFG_HAS_DIFFICULTY && page == 1 && !OPTIONS_PLUS)
+        if (CFG_HAS_DIFFICULTY && page == 1 && !DIFF_SHOWN)
             c.n--;                                  /* (the difficulty: page 2's last row) */
         if (c.n <= 0) {                             /* no row on this page: the next one the same way */
             if (++tries > 3)
@@ -1404,7 +1411,7 @@ ORIG(0x060895C8) s32 x018_options(void)
     for (;;) {
         test = 0;
         last = 9;
-        if (OPTIONS_PLUS) last = 10;
+        if (DIFF_SHOWN) last = 10;
         s1st_load_part(x002_chapter_file(), PALETTE_BUF, 0, 0x800);
         win = x003_export2(0xA0, 120, 300, 200, test);
         if (!win) return 0;
@@ -1423,7 +1430,7 @@ ORIG(0x060895C8) s32 x018_options(void)
         v[10] = x002_flag(DIFF_BIT1) * 2 + k;
         x018_labels(win);
         dy = 0;
-        if (!OPTIONS_PLUS) dy = 10;
+        if (!DIFF_SHOWN) dy = 10;
         for (k = 0; k <= 9; k++) {
             steps = s1st_div(v[k] * 63, OPTION_MAX[k]);
             bars[k] = x018_bar_new(win, 0xA0, 20 + 16 * k, steps);
@@ -1470,7 +1477,7 @@ ORIG(0x060895C8) s32 x018_options(void)
                 x002_flag_clear(DIFF_BIT1);
                 if (v[10] & 1) x002_flag_set(DIFF_BIT0);
                 if (v[10] & 2) x002_flag_set(DIFF_BIT1);
-                if (OPTIONS_PLUS) x003_text_at(v[10] + 0x119, win, 0xF0, 0xB4);
+                if (DIFF_SHOWN) x003_text_at(v[10] + 0x119, win, 0xF0, 0xB4);
                 if (item == 1) {
                     x003_export8(win, 0, 0, 0x168, 16);
                     x003_export8(win, 0, 16, 0x96, 0xC0);
