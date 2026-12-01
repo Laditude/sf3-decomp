@@ -60,6 +60,8 @@ FIX_ACID_BREATH_ELEMENT
 FIX_SLOWDOWN
 # shorter black screens at a combat's entry and exit (catalog combat-fast-load, Quality of life, on by default; 1 Dec 2026)
 COMBAT_FAST_LOAD
+# enemies' in-depth status pages from the free-look cursor (catalog enemy-status, Core; 1 Dec 2026)
+ENEMY_STATUS
 FIX_BANK_VOICES
 FIX_PARTS_POOL
 FIX_X014_POLY_LIMIT

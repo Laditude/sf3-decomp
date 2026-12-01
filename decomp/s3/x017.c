@@ -150,6 +150,29 @@
                                                        friends */
 #define PART_SEL            ((s8 *)0x0608F254)      /* the cursor in each part */
 
+/* OPT_ENEMY_STATUS (options.h): an enemy's in-depth pages. ES_FLAG (an unused zero byte of the module's data, 0x0608D899) is set by
+ * x017_unit_pages around x017_status_page: 1 for a monster or a unit of another side, 2 when it has no portrait, else 0. Set: three tabs
+ * (ES_LAST is the last), no member before / after, no portrait window for 2. The other items' hooks are one #if each on their future
+ * switch (not built yet: HIDDEN_STATS, HIDDEN_HP) */
+#if OPT_ENEMY_STATUS
+#define ES_FLAG             (*(u8 *)0x0608D899)
+#define ES_LAST             (ES_FLAG ? 2 : 3)
+#define ES_MON(u)           ((u) > 59)
+#define ES_ENEMY(u)         ((u) > 59 || x002_record(u)[0x97])
+#if defined(OPT_HIDDEN_STATS) && OPT_HIDDEN_STATS
+#define ES_PAGES_OFF        1       /* Hidden Stats removes the pages: the original's refusal */
+#else
+#define ES_PAGES_OFF        0
+#endif
+#if defined(OPT_HIDDEN_HP) && OPT_HIDDEN_HP
+#define ES_HIDE_HP()        (ES_FLAG)   /* Hidden HP: an enemy's HP and MP as ??? / ??? */
+#else
+#define ES_HIDE_HP()        0
+#endif
+#else
+#define ES_LAST             3
+#endif
+
 /* text inside the code range (strings the text calls take): data, so KEEP() ends the slot before each and its
  * bytes stay (ENTRY() until 11 Nov 2026, which made each a function start: code to relink) */
 KEEP(0x060881C0)
@@ -863,15 +886,27 @@ ORIG(0x06088850) s32 x017_unit_view(s32 unit)
 }
 
 /* export 3: a unit's summary (export 2), then for a character of the force its status pages (export 1) until those
- * return -2; a cancel in the summary, or another unit, ends it. Returns 0 */
+ * return -2; a cancel in the summary, or another unit, ends it. Returns 0. OPT_ENEMY_STATUS (options.h): a monster or a unit of
+ * another side gets the pages too (ES_FLAG 1, 2 with no portrait, set around the call), unless Hidden Stats removes them */
 ORIG(0x06088C4C) s32 x017_unit_pages(s32 unit)
 {
     u8 *r;
+#if OPT_ENEMY_STATUS
+    s32 i;
+#endif
     for (;;) {
         if (x017_unit_view(unit) == -1) return 0;
         r = x002_record(unit);
+#if OPT_ENEMY_STATUS
+        if ((unit > 59 || r[0x97]) && ES_PAGES_OFF) return 0;
+        ES_FLAG = ES_ENEMY(unit) ? x017_npc_face(unit) == -1 ? 2 : 1 : 0;
+        i = x017_status_page(unit);
+        ES_FLAG = 0;
+        if (i == -2) return 0;
+#else
         if (unit > 59 || r[0x97]) return 0;
         if (x017_status_page(unit) == -2) return 0;
+#endif
     }
 }
 
@@ -1216,6 +1251,9 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
 {
     u32 wf, wa, wb, wp, wt, wd, wff = 0, wfn = 0;
     s32 i, k, r, m, n = 0, open_a, open_b, open_f = 0;
+#if OPT_ENEMY_STATUS
+    u8 fl = ES_FLAG;                            /* 1 an enemy, 2 an enemy with no portrait (x017_unit_pages) */
+#endif
     SHOWN_ST = 0;
     SHOWN_MG = 0;
     SHOWN_IT = 0;
@@ -1245,13 +1283,20 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
     FR_TOP0 = FR_TOP;
     for (i = 0; i <= 2; i++) PAGE_ST[i] = 0;
     x017_status_list(unit, PAGE_ST, 0);
+#if OPT_ENEMY_STATUS
+    if (fl != 2 && !(wf = x003_export2(40, 54, 64, 64, 2))) return -1;
+#else
     if (!(wf = x003_export2(40, 54, 64, 64, 2))) return -1;
+#endif
     if (!(wa = x003_export2(40, 122, 64, 46, 0))) return -1;
     if (!(wb = x003_export2(40, 0xAE, 64, 32, 0))) return -1;
     if (!(wp = x003_export2(0xC5, 106, 0xE0, 0xA8, 0))) return -1;
     if (!(wt = x003_export2(0xC5, 27, 0xE0, 10, 0))) return -1;
     if (!(wd = x003_export2(0x9E, 0xD2, 0x12C, 14, 0))) return -1;
     open_b = 1;
+#if OPT_ENEMY_STATUS
+    if (fl != 2)
+#endif
     *(s16 *)(wf + 22) = 1;
     *(s16 *)(wa + 22) = 2;
     *(s16 *)(wb + 22) = 3;
@@ -1267,7 +1312,12 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
     x017_page_part(wp, unit, 1);
     x017_page_part(wa, unit, 2);
     x017_page_part(wb, unit, 3);
+#if OPT_ENEMY_STATUS
+    if (fl == 2) {
+    } else if (fl || COUNT > 1)
+#else
     if (COUNT > 1)
+#endif
         x017_face_draw(wf, FACE_REC, x017_npc_face(unit), 32, 32, 0);
     else if (COUNT == 1)
         x017_face_draw(wf, FACE_REC, x017_npc_face(LIST[0]), 32, 32, 0);
@@ -1438,9 +1488,15 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
     if (open_b == 1) x003_window_close_se(wb);
     x003_window_close_se(wd);
     x003_window_close_se(wt);
+#if OPT_ENEMY_STATUS
+    if (fl != 2) {
+#endif
     x003_window_close_se(wf);
     s1st_load_wait();
     s1st_text_free(FACE_REC[1]);
+#if OPT_ENEMY_STATUS
+    }
+#endif
     if (open_f == 1) {
         x003_window_close_se(wff);
         x003_window_close_se(wfn);
@@ -1466,12 +1522,33 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
         x003_string(S_SLASH2, win, 60, 59);                                                                           \
         x003_string(S_SLASH2, win, 60, 72);                                                                           \
     } while (0)
-#define STAT_VALUES(win, r)                                                                                           \
+#if OPT_ENEMY_STATUS
+#define STAT_HPMP(win, r)                                                                                             \
+    do {                                                                                                              \
+        if (ES_HIDE_HP()) {                                                                                           \
+            x003_string(S_QQQ, win, 36, 59);                                                                          \
+            x003_string(S_QQQ, win, 68, 59);                                                                          \
+            x003_string(S_QQQ, win, 36, 72);                                                                          \
+            x003_string(S_QQQ, win, 68, 72);                                                                          \
+        } else {                                                                                                      \
+            x003_number(*(s16 *)((r) + 0x82), 2, win, 36, 59);                                                        \
+            x003_number(*(s16 *)((r) + 16), 2, win, 68, 59);                                                          \
+            x003_number((r)[0x84], 2, win, 36, 72);                                                                   \
+            x003_number((r)[18], 2, win, 68, 72);                                                                     \
+        }                                                                                                             \
+    } while (0)
+#else
+#define STAT_HPMP(win, r)                                                                                             \
     do {                                                                                                              \
         x003_number(*(s16 *)((r) + 0x82), 2, win, 36, 59);                                                            \
         x003_number(*(s16 *)((r) + 16), 2, win, 68, 59);                                                              \
         x003_number((r)[0x84], 2, win, 36, 72);                                                                       \
         x003_number((r)[18], 2, win, 68, 72);                                                                         \
+    } while (0)
+#endif
+#define STAT_VALUES(win, r)                                                                                           \
+    do {                                                                                                              \
+        STAT_HPMP(win, r);                                                                                            \
         x003_number((r)[0x85], 2, win, 68, 85);                                                                       \
         x003_number((r)[0x86], 2, win, 68, 98);                                                                       \
         x003_number((r)[0x87], 2, win, 68, 111);                                                                      \
@@ -1500,6 +1577,9 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
         x017_name_arg(unit, 0);
         x003_text_at(0x137, win, 4, 20);
         x003_style_reset();
+#if OPT_ENEMY_STATUS
+        if (!ES_MON(unit))
+#endif
         x003_text_at(CLS_NAME(x002_record(unit)) + 0x19F, win, 4, 33);
         x003_string(S_LV, win, 4, 46);
         x003_number_style(8);
@@ -1519,6 +1599,9 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
         x003_export6(win);
         x003_style_reset();
         x003_text_at(0xA4, win, 2, -2);
+#if OPT_ENEMY_STATUS
+        sp[0] = sp[1] = 0;                      /* (X013 export 7 leaves it alone for a monster: no support types) */
+#endif
         x013_support_types(unit, sp);
         for (k = 0, y = 14; k <= 1; k++)
             if (sp[k]) {
@@ -1538,7 +1621,7 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
     case 4:
         x003_export8(win, 0, 0, 0x12C, 12);
         x003_style_reset();
-        for (k = 0; k <= 3; k++) {
+        for (k = 0; k <= ES_LAST; k++) {
             x003_colour(5);
             x += TRV(X017_TAB_ADV) + w;         /* the translation's: x += 13 + w, at (x - 11, -3) */
             if (PAGE_MODE == k) x003_style_reset();
@@ -1555,9 +1638,17 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
  * their values below, eight columns of 27 from x 4: Fire, Ice, Spark, Wind (+0x8E-+0x91), Earth (+0x8D: its icon when the bank has
  * one, else "Erth"), Light, Dark (+0x92, +0x93), the eighth free; the icon and its value centred in the column. A
  * HELPER in x017_status_page's dead tail (its C ends at 0x0608B40C; page_magic's slot has no room for it) */
+#if OPT_ENEMY_STATUS
+HELPER(0x06089340)                              /* x017_list_draw's dead tail: x017_status_page's own now holds its growth */
+#else
 HELPER(0x0608B440)
+#endif
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))
+#if OPT_ENEMY_STATUS
+ORIG(0x06089340) void x017_ri_rows(u32 win, u8 *r)
+#else
 ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
+#endif
 {
     s16 c[2];
     u32 s[2];
@@ -1697,12 +1788,25 @@ ORIG(0x0608BDA0) s32 x017_page_class(u32 win, s32 unit, u32 part)
         x017_page_clear(win, 0);
         x017_page_head(win, unit);
         x003_style_reset();
+#if OPT_ENEMY_STATUS
+        if (!ES_MON(unit)) {                    /* (no weapon skill for a monster: its headings stay out) */
+#endif
         x003_text_at(0xAF, win, 4, 37);
         x003_text_at(0xB0, win, 58, 68);
+#if OPT_ENEMY_STATUS
+        }
+#endif
         x003_text_at(0xB1, win, 4, 99);
+#if OPT_ENEMY_STATUS
+        if ((*(s16 *)(x002_record(unit) + 44) & 0x1FF) > 0 || ES_MON(unit)) {
+#else
         if ((*(s16 *)(x002_record(unit) + 44) & 0x1FF) > 0) {
+#endif
             n = x013_specials(unit, 3, sp);
             for (i = 0; i < n; i++) x003_text_at(SPEC_NAME_MSG(sp[i]), win, 4, 113 + 13 * i);   /* 0x71B + id */
+#if OPT_ENEMY_STATUS
+            if (ES_MON(unit)) break;            /* a monster: its specials ready (its four at +0x38 and +0xAE), no weapon skill */
+#endif
             q = x002_weapon_skill(unit);
             x003_text_at(q[0] + 0x81B, win, 4, 52);
             if (OPT(WEAPON_XP)) {
@@ -2033,6 +2137,12 @@ ORIG(0x0608CC4C) s32 x017_page_input(void)
         s1st_sound(0x201);
         return -2;
     }
+#if OPT_ENEMY_STATUS
+    if ((PAD_PRESSED & 0x88) && !ES_FLAG) {         /* (an enemy has no member before or after) */
+        s1st_sound(0x201);
+        return PAD_PRESSED & 8 ? 3 : 4;
+    }
+#else
     if (PAD_PRESSED & 8) {
         s1st_sound(0x201);
         return 3;
@@ -2041,16 +2151,17 @@ ORIG(0x0608CC4C) s32 x017_page_input(void)
         s1st_sound(0x201);
         return 4;
     }
+#endif
     if (PAD_REPEAT & 0x4000) {
         s1st_sound(0x201);
         PAGE_MODE--;
-        if (PAGE_MODE < 0) PAGE_MODE = 3;
+        if (PAGE_MODE < 0) PAGE_MODE = ES_LAST;
         return 1;
     }
     if (PAD_REPEAT & 0x8000) {
         s1st_sound(0x201);
         PAGE_MODE++;
-        if (PAGE_MODE > 3) PAGE_MODE = 0;
+        if (PAGE_MODE > ES_LAST) PAGE_MODE = 0;
         return 1;
     }
     switch (PAGE_MODE) {
@@ -2244,17 +2355,28 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
     u8 *r = x002_record(unit);
     s32 c;
     x003_style_reset();
+#if OPT_ENEMY_STATUS
+    if (*(s16 *)(r + 0x82) > 0) {               /* (the record kept: this function has no room for a second call) */
+#else
     if (*(s16 *)(x002_record(unit) + 0x82) > 0) {
+#endif
         if (x017_status_list(unit, st, 1) == 1) x003_colour(5);
     } else
         x003_colour(3);
     x017_name_arg(unit, 0);
     x003_text_at(0x137, win, 4, 20);
     x003_style_reset();
+#if OPT_ENEMY_STATUS
+    c = CLS_NAME(r);
+#else
     c = CLS_NAME(x002_record(unit));
+#endif
     if (PAGE_MODE == 2)
         x017_page_range(win, unit);
     else {
+#if OPT_ENEMY_STATUS
+        if (!ES_MON(unit))                      /* (a monster has no class: the line stays blank) */
+#endif
         x003_text_at(c + 0x19F, win, 4, 33);
         x003_string(S_LV, win, 4, 46);
         x003_number_style(8);
