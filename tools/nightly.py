@@ -146,7 +146,9 @@ SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone sto
 # stepped on, so the switch fires by the scene's own exit instead of the guide's forced move
 SYNC_EVENTS = ['2:47:exit:2', '1:43:cell:2', '2:49:cell:12', '1:51:exit:1', '1:54:exit:2', '2:56:exit:1', '1:58:exit:6',
                '1:134:exit:3']
-SYNC_KILL_FIRST = ['1:8:0x80,0x87']
+# (1 Dec 2026) B3 is split at the first boss's fall (the generals' cut-in): only 0x87 falls first (b3g_proofA's option); the
+# old '1:8:0x80,0x87' dropped both bosses at once, the game's both-down rule ended the battle and the cut-in never ran
+SYNC_KILL_FIRST = ['1:8:0x87']
 # (27 Nov 2026) S2's battle B5 (row 11) restarted itself at any end until fix-fake-fns (O140: X1BTL205's warp table had
 # been compiled as a fake function); the run's forced wins then set the victory's exit 83.2. Not needed since: empty.
 SYNC_BATTLE_EXIT = []
@@ -209,7 +211,11 @@ class Step:
         os.makedirs(self.dir, exist_ok=True); os.makedirs(self.tmp, exist_ok=True)
         self.root = os.path.join(NIGHTLY, date)
         self.checks = []
-        self.env = dict(os.environ, TMP=self.tmp, TEMP=self.tmp, TMPDIR=self.tmp, PYTHONIOENCODING='utf-8', PYTHONUNBUFFERED='1')
+        self.env = dict(os.environ, TMP=self.tmp, TEMP=self.tmp, TMPDIR=self.tmp, PYTHONIOENCODING='utf-8', PYTHONUNBUFFERED='1',
+                        SF3_CDCACHE=os.environ.get('SF3_CDCACHE', '1'))
+        # (1 Dec 2026) every emulator run reads its image from memory: the core's CD read thread froze lockstep state 15 and
+        # the sweep's all_off_0 / all_off_2 rows in the 30 Nov night (STALL inside retro_run, exit 75); story_run / sync_run
+        # already default to it, SF3_CDCACHE=0 opts out
 
     def log(self, name):
         return os.path.join(self.dir, re.sub(r'[^A-Za-z0-9_.-]+', '_', name) + '.log')
@@ -763,7 +769,7 @@ def step_all_build(s, mode):
         json.dump({'cue': cue}, open(os.path.join(s.dir, 'image.json'), 'w'))
         st = os.path.join(out, 'start', 'start.state')
         if os.path.isfile(st): os.remove(st)
-        return s.run('own start state', py('emu/own_start.py', cue, os.path.join(out, 'start')),
+        return s.run('own start state', py('emu/own_start.py', cue, os.path.join(out, 'start'), '--frames', 42000),   # (1 Dec 2026) battle 301 came at 28,145 (was 25,825): its field needs ~7,000 more
                      ok=lambda o: (os.path.isfile(st), last_line(o)))
     cue = os.path.join(out, 'alltest_%s.cue' % ('on' if mode == 'all' else 'off'))
     ok = s.run('build ' + mode, py('emu/alltest_build.py', mode, out, '--own-start'),
