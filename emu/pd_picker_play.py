@@ -263,6 +263,9 @@ def deploy(R, a, team, lead0, done):
         R.shot('after_hero_fall')
         R.check(not end and steps + wraps >= 3, f'the hero fell, the battle goes on (3,000 frames; turn-order index {t0} -> {t1}; '
                 f'{steps} steps on and {wraps} new turns seen; scene {R.scene()})')
+    # (1 Dec 2026) every party unit AI-led first, the leader included: auto() skips units at 0 HP, so a leader zeroed during his
+    # own turn (pdf9_nohero: he is the highest id and the first to act) waited for input and the defeat never came
+    auto(); R.run(60)
     h.write(CHARS + 0xB0 * lead + 0x82, bytes(2))
     R.say(f'SYNTHETIC: the leader {R.name(lead)} HP set to 0 (standing in for his fall)')
     end, seen = lost_hub(a.frames * 2)
