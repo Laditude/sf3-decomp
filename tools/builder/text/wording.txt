@@ -735,7 +735,7 @@ item.items-retain-value.setting.loss.help	The part of the price a shop keeps whe
 item.items-retain-value.setting.loss.label	Value lost when selling
 item.items-retain-value.summary	Items sell for more of their purchase price.
 item.jane-pd-data.changes	Jane's support type (3)\nJane's element row (75)\nJane's Premium Disc sprites and models
-item.jane-pd-data.description	Jane's Premium Disc data comes with her into the build: her support type 3, her element row (75), and her Premium Disc sprites and models. These are packaged with the builder.\n\nOn by default wherever Jane is in the build.
+item.jane-pd-data.description	Jane's Premium Disc data comes with her into the build: her support type 3, her element row (75), and her Premium Disc sprites and models. They are read from your Premium Disc when the build runs; nothing is packaged with the builder.\n\nOn by default wherever Jane is in the build. Her face is part of PD Portraits.
 item.jane-pd-data.name	Jane: Premium Disc data
 item.jane-pd-data.summary	Jane keeps her Premium Disc support type, element row and sprites and models.
 item.janes-integration.changes	Jane: Staff, Rod, Wand and Ankh at every promotion stage
