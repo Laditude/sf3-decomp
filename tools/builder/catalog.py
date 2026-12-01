@@ -29,7 +29,7 @@ STATUSES = ('available', 'planned')
 SLOTS = ('S1', 'S2', 'S3', 'PD')
 SLOT_NAMES = wording.names('slot.', SLOTS)                       # the discs' names, read live from wording.xlsx
 FORMS = ('original', 'translated', 'either')
-SETTING_TYPES = ('bool', 'choice', 'int', 'seed', 'text', 'folder')
+SETTING_TYPES = ('bool', 'choice', 'int', 'seed', 'text', 'folder', 'names')   # names: {character id: name} (Rename characters: renames.py)
 ID_RE = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 
 
@@ -682,6 +682,9 @@ def setting_values(m, given, ranges=None):
                 if v is not None and hi is not None: v = min(hi, v)
             elif t == 'choice':
                 if v not in [c['value'] for c in s['choices']]: v = d
+            elif t == 'names':
+                import renames
+                v = renames.clean(v)
             else: v = '' if v is None else str(v)
         except (TypeError, ValueError):
             v = d
@@ -1479,6 +1482,11 @@ def plan(cat, sel, env):
         limits[lim['id']] = dict(lim); order.append(lim['id'])
     settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), template['setting_ranges'].get(i))
                 for i in on}
+    if 'rename-characters' in on:          # (1 Dec 2026) the names the player chose: each must fit the font and the windows (renames.py)
+        import renames
+        for who, why in renames.problems(settings['rename-characters'].get('names'), env.get('discs')):
+            issues.append({'level': 'bad', 'item': 'rename-characters',
+                           'text': wording.t('msg.rename.plan_name', name=cat.items['rename-characters']['name'], who=who if who is not None else '', why=why)})
     ext_steps = extension_steps(cat, on, picks)         # an Extension with steps is built at the larger of the step its content needs and the one picked
     for x, info in ext_steps.items():
         if info['over']:

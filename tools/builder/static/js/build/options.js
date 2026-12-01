@@ -4,6 +4,7 @@ import { h, icon } from '../dom.js';
 import { store } from '../store.js';
 import { pick } from '../api.js';
 import { t } from '../wording.js';
+import { namesControl } from './names.js';
 
 export function settingsForm(m) {
   const vals = store.modSettings[m.id] || {};
@@ -34,6 +35,8 @@ export function settingsForm(m) {
       control = s.type === 'seed' ? h('div', { class: 'row' }, inp, h('button', { class: 'btn', type: 'button', onclick: () => {
         const x = 1 + Math.floor(Math.random() * Math.min(s.max || 2147483647, 2147483646)); inp.value = x; set(s, x);
       } }, icon('shuffle'), t('ui.options.new_seed'))) : inp;
+    } else if (s.type === 'names') {
+      control = namesControl(m, s);
     } else if (s.type === 'folder') {
       const inp = h('input', { id, class: 'input mono', value: v(s) || '', onchange: e => set(s, e.target.value) });
       control = h('div', { class: 'row' }, h('div', { class: 'grow' }, inp), h('button', { class: 'btn', type: 'button', onclick: async () => {

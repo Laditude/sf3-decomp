@@ -2288,6 +2288,8 @@ def image_pd(a):
                 replace[x5] = os.path.join(PORT, 'mod', n); src[x5] = f'generated (the port\'s {n})'
     left = sorted(n for n in s3.values() if n.startswith('X5') and n in pdf and n not in replace)
     if left: sys.exit(f'text banks of S3\'s names left in the PD\'s numbering: {left}')
+    rename_root(a, replace, rep, DIR_RAML, 'pd')            # (Rename characters: the port's room text with the player's names)
+    if 'rename_pd' in str(replace.get('X5DREAM.BIN', '')): src['X5DREAM.BIN'] = "generated (the port's, with the names the build gives the characters)"
     add = {'_BANKL.BIN': os.path.join(LAYER, '_BANKL.BIN'), SC['standalone']['placeholder']:
            os.path.join(OUT_BANKS, SC['standalone']['placeholder'])}
     for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
@@ -2749,6 +2751,7 @@ def image(a):
                                               f'0x{TEXT_AT + size:08X}' + ('; 1ST built with BANK_DIR_HIGH)' if step else ')'))
                + f', {entries} entries of {dir_entries(at)}')
     extra_files(a, replace, rep)
+    rename_root(a, replace, rep, None if at == DIR_CART else at)   # (Rename characters: S3's room text with the player's names)
     cart = {n: cart_words(p) for n, p in scenes.items()}
     cart = {n: w for n, w in cart.items() if w}
     rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
@@ -2906,6 +2909,33 @@ def room_lines_root(a, replace, rep, limit):
     open(os.path.join(out, room_lines.TARGET), 'wb').write(new)
     replace[room_lines.TARGET] = os.path.join(out, room_lines.TARGET)
     rep += lines
+
+
+def rename_root(a, replace, rep, limit=None, scen=None):
+    """(1 Dec 2026, Rename characters; tools/text/rename_names.py) the names the build gives the characters (SF3_RENAMES, the file the
+    builder writes) in S3's room text bank (X5DREAM: the root's, as the steps above left it in REPLACE, else the base image's; in the
+    PD Standalone the port's) as a replacement: each record's name is string 0x13A + c of that bank, which X033's new game copies into
+    the record. LIMIT: where the text banks must end (the directory table's place; None: the cartridge, the X5 area's 64 KB). Nothing
+    without names, or with only the current ones: the image is as without the item"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    import rename_names
+    names = rename_names.env_names()
+    if not names: return
+    if rename_names.BANK in replace:
+        data = open(replace[rename_names.BANK], 'rb').read()
+    else:
+        import iso as iso_
+        img_ = iso_.Iso(base_bin(a.base))
+        e = [f for f in img_.walk() if f['name'] == rename_names.BANK and '/' not in f['name']]
+        if len(e) != 1: sys.exit(f'{rename_names.BANK} is not on the base disc')
+        data = img_.read(e[0]['lba'], e[0]['size'])
+    new, lines = rename_names.apply(data, names, limit)
+    rep += lines
+    if new == data: return
+    out = os.path.join(BANKS, 'rename_' + (scen or SCEN).lower())
+    os.makedirs(out, exist_ok=True)
+    open(os.path.join(out, rename_names.BANK), 'wb').write(new)
+    replace[rename_names.BANK] = os.path.join(out, rename_names.BANK)
 
 
 ALL_CHOICE_SCENE = 0x1F0                             # x002.c BANK_CHOICE_SCENE: a chosen bank b's new game goes to 0x1F0 + b
@@ -3222,6 +3252,7 @@ def image_all(a):
     pd_art_files(replace, rep)                       # (core-pd: the Premium Disc's faces, the sprite fixes, from the player's discs)
     art_names_root(a, replace, rep)                  # (the art pass: S3's renamed monsters in its own text banks)
     room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
+    rename_root(a, replace, rep, None if at == DIR_CART else at, 'all')  # (Rename characters: the names a build gives the cast)
     # every file once on the disc: the root's added files and each directory's own under one name each (a name two
     # directories hold with other bytes gets a disc name of its own, its records the directory's name)
     disc, by_hash, rename = dict(root_files), {}, {}

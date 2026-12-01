@@ -34,6 +34,7 @@ import wording
 import workdisc
 import transl_values
 import friend_rates
+import renames
 import discs as discs_mod
 from jobs import Failed
 
@@ -634,7 +635,8 @@ def switchless_mods(plan):
     import catalog
     cat = catalog.load()
     return [wording.t('msg.build.name_can_t_be_built_into', name=m['name']) for m in (cat.items.get(i) for i in plan.get('on', []))
-            if m and m['kind'] == 'mod' and not m['switches'] and not m['off_switches']]
+            if m and m['kind'] == 'mod' and not m['switches'] and not m['off_switches']
+            and not any(s.get('type') == 'names' for s in m.get('settings') or [])]       # (Rename characters: the build writes the names itself)
 
 
 def films_mod():
@@ -1521,7 +1523,24 @@ def with_translation_values(run):
     return go
 
 
-for _r in RECIPES.values(): _r['run'] = with_translation_values(_r['run'])
+def with_renames(run):
+    """a recipe's run with the names of "Rename characters" (1 Dec 2026; renames.py, tools/text/rename_names.py): the plan's names written
+    as a file of this build and named by SF3_RENAMES, which every tool of the job reads (banks_build's rename_root, decomp_image). A
+    plan with the item off, or no names, sets nothing: the build is the one without the item"""
+    def go(job, plan, ctx):
+        names = renames.plan_names(plan)
+        if names:
+            d = os.path.join(ctx['output_dir'], 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(ctx['prefix'])).strip('_') + '_rn')
+            p = renames.write_file(plan, d)
+            if not hasattr(job, 'env'): job.env = {}
+            job.env['SF3_RENAMES'] = p
+            job.say(wording.t('msg.build.renames', count=len(names)))
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
+for _r in RECIPES.values(): _r['run'] = with_renames(with_translation_values(_r['run']))
 for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])      # (outermost: it makes the header folder first)
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)
