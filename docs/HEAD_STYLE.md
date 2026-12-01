@@ -150,6 +150,22 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   his fringe arching over the circlet (out 0.12 to 0.13 there). Garvin and Tyrin: five strands combed back by x
   (0, +-0.3, +-0.6) and hanging behind. Conrad and Fiderit keep the shell as their short hair, clumps for the
   forelock, tufts and swept locks.
+- **Hair as solid masses** (1 Dec; the owner: the round-4 hair read as long strands, bits missing at Palsis's;
+  Benetram's side hair missing, his fringe to be shorter and wider; Conrad's fringe closer to the head and angled
+  down; the Scholar's beard a single thick line along the chin with long sideburns and swept-back hair; Fiderit
+  close-cropped, hair and beard; Karna's circlet round her hair, not her forehead). *Technique:* "masses": columns
+  of points ([deg, y, out] or [x, y, out, "f"/"b"]) from root to tip, side by side, every column the same count,
+  joined into one two-sided sheet (one polygon a cell); "mirror" joins the twin where the first or last column lies
+  on the middle (deg 0 or 180), apart otherwise (Palsis's parting: both halves rooted on the parting line, so they
+  meet); "facet" pushes every other column out for lock ridges. Palsis: 9 columns of 5 (32 polygons), the corner at
+  64 degrees and 0.36 H then straight down to 1.55-1.62 H. Benetram: the bob 9 columns of 5 from the crown to the
+  jaw (out 0.04 at the crown, 0.21-0.23 at the cheeks, 0.12 at the turned-in ends), the fringe 7 columns of 3,
+  temple to temple (66 degrees), its tips jagged over the circlet's top (0.26-0.32 H). Tyrin, Garvin: combed back,
+  7 columns of 5 from the front hairline over the top to the back and down (24 polygons). Scholar: the mane 7
+  columns of 5, the sideburns 2 of 3 a side to 1.3 H, the beard one row from 0.9 H in the middle and 0.8 at the
+  sides. Karna: the band at 0.16 H, where the lattice is her raised hair all round, with a red jewel on its front
+  ("jewel"). Hairline "behind" (95 to 135 degrees) for the strip behind the ears the masses do not reach.
+  Polygons: Palsis 91, Benetram 101, Scholar 111, Tyrin 83, Garvin 83, Fiderit 94: every pack within its limit.
 - **Polygon room for the head** (30 Nov). makepack warns above 483 polygons a sub-model (the base's own count if
   more): every weapon slot's model with the new head must fit. Edmund's second weapon adds 72 polygons and his robe
   bands 14 to 26, so heads on Edmund get about 100 to 125 (Palsis 99, Conrad and Scholar 111, Benetram 125);

@@ -25,6 +25,8 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
         greys (saturation <= smax): tinted to hue `to` at saturation s
     {"from": "#rrggbb", "to": "#rrggbb", "tol": 24}
         colours within tol (per channel, 0-255) of `from`: shifted by the same difference to `to`
+    {"black": "#rrggbb"}
+        pure black (0x8000), which every other rule leaves alone: a black robe recoloured
     "set": "#rrggbb" on a hue or grey rule: the colours it matches all become that one colour (a solid headband
         whose texture draws a pattern: Lyon's, over Frank's)
   A stage may be on a monster's rig: "U": {"monster": 7, "body": {...}} (X8PC707.BIN, the enemy Bow Knight: its
@@ -32,7 +34,8 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
   A stage may take another character's parts on the base's rig: "body": {"base": "Dantares", "tier": 0, "slot": 1,
   "parts": {"host part": donor part | "-n" (the donor's part n mirrored)}, "drop": [host parts folded away]}
   (transplant_body: each part as it lies, for two characters of one skeleton: Dantares's armour on the Bow
-  Knight's centaur rig, so the base's animations and weapons move it).
+  Knight's centaur rig, so the base's animations and weapons move it). "body": {"monster": n, ...} takes the parts
+  from a monster's model (X8PC7nn.BIN): Garvin in the enemy High Priest's robe on the Zombie's rig.
   A stage may take another character's head: "U": {"base": "Synbios", "tier": 0, "head": {"base": "Julian",
   "tier": 0, "drop": [parts], "scale": 1.0, "lift": 0.0, "part": n, "host_part": n}} (transplant_head; models only).
   A part may be "largest" instead of a number (head_part: where the topmost part is a bun or a plume, as Jubei's,
@@ -97,6 +100,9 @@ def rule_fn(rule):
             if all(abs(a - b) <= tol for a, b in zip(c, src)):
                 return word(*((a + d - s) / 255 for a, s, d in zip(c, src, dst)))
         return f
+    if 'black' in rule:          # pure black (0x8000, left alone by every other rule): the enemy High Priest's robe
+        to = word(*(x / 255 for x in hexrgb(rule['black'])))
+        return lambda v: to if v == 0x8000 else None
     fixed = word(*(x / 255 for x in hexrgb(rule['set']))) if 'set' in rule else None   # "set": one solid colour
     if rule.get('grey'):
         def f(v):
@@ -128,7 +134,9 @@ def recolourer(rules, on, texno=None, flat=False, head=None, zone=None):
            and not (not flat and r.get('flat') == 'only')
            and not ('head' in r and head is not None and r['head'] != head)
            and not ('head' in r and head is None and flat and r['head'])]
+    blacks = [fn for r, fn in fns if 'black' in r]
     def f(v):
+        if v == 0x8000 and blacks: return blacks[0](v)
         if v in KEEP or not v & 0x8000: return v
         for _, fn in fns:
             n = fn(v)
@@ -532,6 +540,12 @@ def transplant_part(host, donor, hp, dp, mirror=False, fit=None, scale=1.0, ref=
     return put_head(host, hp, (), dnpt, dnpl, (pts, nrm, bytes(polys), bytes(attrs)), textures)
 
 
+def monster_model(disc, n):
+    """a monster's combat model (X8PC7nn.BIN, n its model number) as {0: sub-model}: one model, its own attack"""
+    data = disc.read(f'X8PC{700 + n:03d}.BIN')
+    return {0: bytes(data[:max(c['off'] + c['size'] for c in x8view.chunks(data))])}
+
+
 def transplant_body(host, donor, parts, drop=(), scale=1.0):
     """host's sub-model with several parts' geometry from the donor (transplant_part): parts {host part: donor part,
     or "-n": the donor's part n mirrored, or {"part": n, "mirror": false, "fit": "top" | "bottom" | "centre", "with": m}: fitted
@@ -833,9 +847,7 @@ def build(disc, t, recipe, out_dir):
         if 'monster' in s:
             # a monster's combat model as the rig (one model, its own attack: packs on monster rigs fill weapon slot
             # 1); the sprites, the class's weapon types and the like come from "sprites": a cast character, tier
-            data = disc.read(f'X8PC{700 + s["monster"]:03d}.BIN')
-            cs = x8view.chunks(data)
-            subs = {0: bytes(data[:max(c_['off'] + c_['size'] for c_ in cs)])}
+            subs = monster_model(disc, s['monster'])
             sp = s.get('sprites') or s.get('body', {})
             c, tier = ids[sp['base']], sp['tier']
         else:
@@ -853,7 +865,7 @@ def build(disc, t, recipe, out_dir):
         hd = s.get('head')                               # another character's head on the base's body
         donor = sub_models(disc, t, ids[hd['base']], hd['tier']) if hd and 'new' not in hd else None
         bd = s.get('body')                               # another character's parts on the base's rig
-        bdonor = sub_models(disc, t, ids[bd['base']], bd['tier']) if bd else None
+        bdonor = (monster_model(disc, bd['monster']) if 'monster' in bd else sub_models(disc, t, ids[bd['base']], bd['tier'])) if bd else None
         for w, d in subs.items():
             head_tex = head_p = None
             if bd:

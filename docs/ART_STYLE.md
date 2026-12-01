@@ -179,6 +179,14 @@ own art, within the ranges below.
   flat where it hangs; [x, y, out, "f"/"b"] points for hair combed straight back). Long hair is all clumps with no
   shell under it ("shell": false: the disc's hair is its outside only). The shell, curtains and locks below remain
   for short hair under the clumps and for heads not yet traced.
+- **Hair is solid masses, not strands** (the owner, 1 Dec: the clumps read as long strands with bits missing). Lay
+  each mass of hair as one sheet (headmodel "masses": columns of points from root to tip side by side, joined into
+  quads), its locks shown by "facet" ridges and a jagged end, not by separate strips with gaps between. Clumps stay
+  for a few loose wisps and short tufts. The masses set the hairline: the skull's hair cells under them are not
+  drawn (free), every one must lie under a mass (hairlab HAIRLAB_BARE draws the uncovered ones magenta), and where
+  a mass cannot reach (behind the ears) the hairline ("behind") makes those cells skin. A parting shows skin.
+- **Close-cropped** hair is the shell alone, tight (volume about 1.04), no locks; a close-cropped beard one row
+  lying on the face (length about 0.06, out 0.02).
 - **Inside the polygon room.** A head costs what its base leaves: the base's heaviest weapon sub-model plus the
   head stays within 483 polygons (makepack; Edmund's second weapon adds 72, so his heads have about 100 to 125).
   Ridges (two polygons a step) where hair is seen close, one flat polygon a step where it hangs or lies behind;
