@@ -218,6 +218,21 @@
 /* COMBAT_FADE_ON and COMBAT_FADE(n, m): combat_fade.h (a header of their own so tools/decomp/option_index.py counts their uses
  * in x007.c and x014.c as uses of the switch; it skips options.h's own macros) */
 
+/* ENEMY_STATUS (catalog core/quality-of-life/enemy-status.json; the user, 13 Nov 2026): an enemy's or boss's summary from the free-look cursor
+ * (X007 x007_map_look 0x06058EB8 -> X017 x017_unit_pages 0x06088C4C) gets the in-depth pages a force member has, opened by confirm (A or C):
+ * the statuses and stats (current values), the spells and resistances, the class page. x017_unit_pages no longer refuses a monster or a unit
+ * of another side; it sets ES_FLAG (0x0608D899, an unused data byte of X017: 1 an enemy, 2 an enemy with no portrait) around x017_status_page
+ * (0x0608AA88), which then has three tabs (x017_page_input, x017_page_part 4), no member before / after, a portrait window only when the
+ * summary has a face (a FACE64M group, or a sprite portrait with SPRITE_PORTRAITS), a blank class line for a monster (x017_page_head), its
+ * specials without a weapon skill (x017_page_class). With it on, the RESISTANCE_ICONS helper x017_ri_rows moves from 0x0608B440 to 0x06089340
+ * (status_page's tail is used). Tweaks it follows, each a single #if on the other item's future switch (not built yet; nothing changes until
+ * they are): HIDDEN_STATS removes the pages again (x017_unit_pages), HIDDEN_HP prints ??? for the page's HP and MP (STAT_VALUES),
+ * ENEMY_FRIENDSHIP would add the fourth tab. Off, X017 is byte-identical. docs/ENGINE_NOTES.md "An enemy's in-depth status pages"; preset
+ * definitive */
+#ifndef OPT_ENEMY_STATUS
+#define OPT_ENEMY_STATUS 0
+#endif
+
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
  * some of the Kraken's parts, so those spells never work on them, where the other limbs have 25 and 25. With the
  * option they are 20 and 20 (the user's decision, 12 Nov 2026; the patch wizard's community fix uses 25): S3's 0xA4

@@ -2,7 +2,7 @@
   "format": 2,
   "id": "enemy-status",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,8 +10,17 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "ENEMY_STATUS"
   },
   "x-type": "Interface",
-  "x-decided": "13 Nov 2026 (the user, item sheet): enemies and bosses keep their usual status page, plus the in-depth pages (A/C) with the same information as the members' in-battle status pages, no friendship section unless Enemy Friendship is on; no portrait unless Sprite Portraits is installed; in battle (free look and target windows, and anywhere else an enemy summary appears); with Hidden HP the values show ?/? or ???/??? by space (Move and Luck ?/?); current values. 13 Nov (chat): no conflict: when Hidden Stats is on, the A/C detailed enemy pages of Enemy Status are not available (Hidden Stats removes them); Enemy Status stays in Core."
+  "x-decided": "13 Nov 2026 (the user, item sheet): enemies and bosses keep their usual status page, plus the in-depth pages (A/C) with the same information as the members' in-battle status pages, no friendship section unless Enemy Friendship is on; no portrait unless Sprite Portraits is installed; in battle (free look and target windows, and anywhere else an enemy summary appears); with Hidden HP the values show ?/? or ???/??? by space (Move and Luck ?/?); current values. 13 Nov (chat): no conflict: when Hidden Stats is on, the A/C detailed enemy pages of Enemy Status are not available (Hidden Stats removes them); Enemy Status stays in Core.",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "ENEMY_STATUS"
+  ],
+  "x-built": "1 Dec 2026 (branch enemy-status): engine switch ENEMY_STATUS (decomp/include/options.h; Definitive preset). X017 only: x017_unit_pages (0x06088C4C, no longer refuses a monster or a unit of another side; sets ES_FLAG 0x0608D899 around the call), x017_status_page (0x0608AA88, the portrait window only when the summary has a face), x017_page_input (0x0608CC4C, three tabs, no member before / after), x017_page_part (0x0608B570: no fourth tab name, support list zeroed for a monster), x017_page_head (0x0608D324, a monster's class line blank), x017_page_class (0x0608BDA0, a monster's specials, no weapon skill). The pages show the record's current values (HP, MP, attack, defence, agility, move, luck, EXP, level), statuses, spells with levels and power, resistances, worn items, items, specials, kills and defeats; no support types for a monster. Hooks, one #if each on the other item's future switch (none exists yet): HIDDEN_STATS (x017_unit_pages returns the original refusal: A / C pages gone), HIDDEN_HP (the page's HP and MP print ???), ENEMY_FRIENDSHIP (the fourth tab). Sprite Portraits is honoured through x017_npc_face. Room: X017 +208 bytes of its free tail room in the Definitive layout (1,888 -> 1,680 free, largest hole 172; 9 functions moved instead of 7); with the switch on the RESISTANCE_ICONS helper x017_ri_rows sits at 0x06089340 instead of 0x0608B440. Off: X017 byte-identical (plain and Definitive-preset layouts compared). Beetle on the original disc's state 20 (battle 305, build's X017 quick-patched): the Brute and a Ghoul, summary, confirm, three tabs wrapping both ways, shoulder buttons inert, stats window decoded equal to the record; docs/ENGINE_NOTES.md 'An enemy's in-depth status pages'. Work/runs/agents/2026-12-01_enemystatus_handover.md.",
+  "x-open": "The Move / Luck '?/?' of the 13 Nov decision belongs to Hidden HP (the page prints single values for them). Support types are blank for a monster (the heading stays); a monster's class line is blank. The target windows have no route to the pages in the original (free look only), so none was added."
 }
