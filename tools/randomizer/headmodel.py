@@ -36,7 +36,9 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
                       lines lying on the shell from the front hairline over the crown to the back (Hawel's combed
                       hair), thin strips just off it
     "hairline": {"front": 2, "temple": 3, "side": 4, "back": 7}   rows of cells from the crown that are hair, by
-                      column: front (within 30 degrees), temple (60), side (95), back
+                      column: front (within 30 degrees), temple (60), side (95), back; "behind" (95 to 135, behind
+                      the ears) the back's unless given. With "shell": false hair cells are not drawn (free) and the
+                      masses must cover them; skin cells under the masses cost a polygon each
     "nose": 0.14, "chin": [x, y, z] the chin's point (JAW[0])
     "ears": "human" | "elf" | {"type": "elf", "length": 0.6, "rise": 0.12, "back": 0.25} | {"type": "human",
             "size": 1.3}
@@ -97,7 +99,11 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
                  "back": 0.0, "stripe": "#..", "lift": 0.0, "lengths": [...], "near": false}]   long hair hanging
                       from the shell, through the back (100 to -100 by 180), every other strand in "stripe"; across
                       the front (-70 to 70), "near" and lifted off the shell, a fringe joined to the hair
-    "shell": false   the hair shell's cells not drawn (hair all "clumps", covering the skull)
+    "shell": false   the hair shell's cells not drawn (hair all "clumps" and "masses", covering the skull)
+    "masses": [{"cols": [[[deg, y, out] | [x, y, out, "f" | "b"], ...], ...], "facet": 0.0, "mirror": false,
+                "closed": false, "hang": 0.62, "near": false, "colour": hair}]   solid sheets of hair (mass): columns
+                      of points from root to tip side by side, joined into one surface; the head's own hair shape
+                      without the gaps strands leave (the owner, 1 Dec)
     "clumps": [{"path": [[deg, y, out], ...], "width": 0.2, "ridge": 0.05, "hang": 0.62, "near": false,
                 "mirror": false, "colour": hair}]   the hair traced lock by lock from the art (clump): each a strip
                       along its spine over the head, a roof along it; over a tight shell (volume about 1.03), each
@@ -414,7 +420,7 @@ def face_ref(pts, polys, textures):
 
 def colgroup(d0, d1):
     a = max(abs(d0), abs(d1)) if (d0, d1) != (180, -135) and (d0, d1) != (-135, 180) else 180
-    return 'front' if a <= 30 else 'temple' if a <= 60 else 'side' if a <= 95 else 'back'
+    return 'front' if a <= 30 else 'temple' if a <= 60 else 'side' if a <= 95 else 'behind' if a <= 135 else 'back'
 
 
 # ---- painting ----------------------------------------------------------------------------------------------------
@@ -794,6 +800,7 @@ def build(spec):
     stripe = s.get('hair_stripe', hair)         # strand lines: these columns of the shell in a second shade
     rim = s.get('rim')                          # a helmet's rim: the shell's lowest row of cells in this colour
     line = dict(front=2, temple=3, side=4, back=7); line.update(s.get('hairline', {}))
+    line.setdefault('behind', line['back'])     # 95 to 135 degrees: behind the ears (the back's unless said)
     h.line_front = line['front']
     n = len(COLS)
     is_hair = lambda b, c: b < line[colgroup(COLS[c], COLS[(c + 1) % n])]
@@ -829,7 +836,8 @@ def build(spec):
     bare = s.get('shell', True) is False
     for c in range(0, n, 2):
         a, b_, d = ids[1, c], ids[1, (c + 1) % n], ids[1, (c + 2) % n]
-        if bare and is_hair(0, c) and is_hair(0, c + 1) and not tonsure: pass
+        if bare and is_hair(0, c) and is_hair(0, c + 1) and not tonsure:
+            if s.get('_bare_debug'): M.quad(orient(M, [ids[0, 0], d, b_, a], centre_at(0.3 * h.H)), col(s['_bare_debug']))
         elif is_hair(0, c) == is_hair(0, c + 1):
             M.quad(orient(M, [ids[0, 0], d, b_, a], centre_at(0.3 * h.H)), col(hair if is_hair(0, c) and not tonsure else skin))
         else:
@@ -855,7 +863,8 @@ def build(spec):
             q = orient(M, q, centre_at(ymid))
             if face: textured.append(q)
             elif hair_cell and rim and not is_hair(b + 1, c): M.quad(q, col(rim))       # a helmet's rim: its last row
-            elif hair_cell and bare and b >= tonsure: pass
+            elif hair_cell and bare and b >= tonsure:
+                if s.get('_bare_debug'): M.quad(q, col(s['_bare_debug']))    # (a review: the cells the clumps must cover)
             else: M.quad(q, col((stripe if c in STRIPE_COLS else hair) if hair_cell and b >= tonsure else skin))
     h.face_mesh, h.face_rejects = None, []
     for k, mesh in enumerate(h.meshes if cells else ()):  # the face on a disc face's own polygons: the first that fits
@@ -892,6 +901,7 @@ def build(spec):
         sideburns(M, h, sb, col(sb.get('colour', hair)), h.ring(min(line['side'], 7), 80)[1] / h.H)
     for cu in s.get('curtain', []): curtain(M, h, cu, col(cu.get('colour', hair)))
     for cl in s.get('clumps', []): clump(M, h, cl, col(cl.get('colour', hair)))
+    for ms in s.get('masses', []): mass(M, h, ms, col(ms.get('colour', hair)))
     if 'nape' in s: nape(M, h, s['nape'], col(s['nape'].get('colour', hair)))
     if 'lines' in s: hair_lines(M, h, s['lines'], col(s['lines'].get('colour', shade(hair, 0.72))), s.get('facet', 0.0))
     if 'crest' in s: crest(M, h, s['crest'], col(s['crest'].get('colour', hair)))
@@ -999,6 +1009,8 @@ def mirror_spec(s):
         s['curtain'] = cs
     if 'clumps' in s:
         s['clumps'] = [dict(cl, path=[[-p[0]] + list(p[1:]) for p in cl['path']]) for cl in s['clumps']]
+    if 'masses' in s:
+        s['masses'] = [dict(ms, cols=[[[-p[0]] + list(p[1:]) for p in c] for c in ms['cols']]) for ms in s['masses']]
     if 'gear' in s:
         gs = []
         for g in s['gear']:
@@ -1747,6 +1759,41 @@ def clump(M, h, cl, colour):
                 if len(set(q)) >= 3: M.quad(orient(M, q, inside), colour, True, sort=srt)
 
 
+def mass(M, h, ms, colour):
+    """a sheet of hair, solid: "cols" [[point, ...], ...] lines of points from the root to the tip lying side by side
+    across the hair (each point [deg, y, out] or [x, y, out, "f" | "b"], as clump's), every column the same count of
+    points; neighbouring columns joined into quads, so the hair is one surface without gaps between its locks (the
+    owner, 1 Dec: the clumps' strands showed gaps and bits missing). "facet": every other column out that much more
+    (of D/2): ridges along it the light breaks on, the locks without splitting them; "mirror": its twin on the other
+    side, joined to it where its first or last column lies on the middle (x 0, deg 0 or 180: one sheet over both
+    sides), apart otherwise (a parting); "closed": the last column joined back to the first; "hang", "near" as
+    clump's"""
+    hang, srt, fac = ms.get('hang', 0.62), 0xC1 if ms.get('near') else None, ms.get('facet', 0.0)
+    cols = [[(deg_x(h, p[0], p[1], p[3] == 'b'), p[1], p[2]) if len(p) == 4 else tuple(p) for p in c] for c in ms['cols']]
+    n = len(cols[0])
+    if any(len(c) != n for c in cols): raise ValueError('mass: every column needs the same count of points')
+    mid = lambda c: all(abs((d + 180) % 360 - 180) < 1e-6 or abs(abs((d + 180) % 360 - 180) - 180) < 1e-6 for d, _, _ in c)
+    sheets = [cols]
+    if ms.get('mirror'):
+        neg = [[(-d, y, o) for d, y, o in c] for c in cols]
+        if mid(cols[0]): sheets = [neg[:0:-1] + cols]
+        elif mid(cols[-1]): sheets = [cols + neg[-2::-1]]
+        else: sheets = [cols, neg]
+    for sh in sheets:
+        m = len(sh)
+        P = [[M.point(hair_point(h, d, y, o + (fac if j % 2 and 0 < j < m - 1 else 0.0), hang)) for d, y, o in c]
+             for j, c in enumerate(sh)]
+        pairs = [(j, j + 1) for j in range(m - 1)] + ([(m - 1, 0)] if ms.get('closed') else [])
+        for j0, j1 in pairs:
+            for k in range(n - 1):
+                q = list(dict.fromkeys([P[j0][k], P[j1][k], P[j1][k + 1], P[j0][k + 1]]))
+                if len(q) < 3: continue
+                q += [q[0]] * (4 - len(q))
+                my = sum(M.pts[i][1] for i in q) / 4
+                inside = (0.0, min(my + 0.25 * h.H, max(0.45 * h.H, my)), 0.0)
+                M.quad(orient(M, q, inside), colour, True, sort=srt)
+
+
 def sideburns(M, h, sb, colour, side_row):
     """hair down the side of the face in front of the ear, lying on it: from inside the shell's lower edge at the
     side (side_row: that edge's height, of H) down to "y", from "from" to "to" degrees (toward the ear), "out" off
@@ -1855,6 +1902,16 @@ def headband(M, h, hb, ids, is_hair, col):
             back = [M.point(off_face(h, w, ya, 0.0)), M.point(off_face(h, -w, ya, 0.0))]
             M.quad(orient(M, [back[0], back[1], q[1], q[0]], (0.0, ya * h.H + 0.2 * h.H, 0.0)),
                    col(pl.get('edge', shade(pl.get('colour', '#e8ecf0'), 1.12))), sort=0xC1)
+    if hb.get('jewel'):
+        # a jewel on the band's front where the band is quads (over hair: Karna's circlet round her bouffant): a
+        # diamond "w" (of W/2) across and "h" (of H) high, "out" (of D/2) in front of the band
+        jw = hb['jewel']
+        t0, b0 = M.pts[top[0]], M.pts[bot[0]]
+        cx, cy, cz = ((t0[i] + b0[i]) / 2 for i in range(3))
+        cz -= jw.get('out', 0.03) * h.D / 2
+        hw, hh = jw.get('w', 0.1) * h.W / 2, jw.get('h', 0.1) * h.H / 2
+        q = [M.point(p) for p in ((cx, cy - hh, cz), (cx + hw, cy, cz), (cx, cy + hh, cz), (cx - hw, cy, cz))]
+        M.quad(orient(M, q, (cx, cy, cz + 1.0)), col(jw.get('colour', '#d02838')), sort=0xC1)
     if hb.get('tails'):
         L = hb['tails'] * h.H
         kd = hb.get('knot', 180)                 # the knot's column: 180 behind, 135 / -135 behind an ear
