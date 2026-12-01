@@ -291,6 +291,12 @@ static s32 bank_load_block(u32 b)
             return -1;
         bank_block = f;
 #if BANK_ALL
+        /* (1 Dec 2026) the head's file closed before the table is read: a second read of the one open file, started within
+         * the frame the first one ended, found GFS's access state still 1 (fs_read_start 0x0601A188 sets the new read's
+         * range, fs_xfer_begin, only from state 0): the range stayed the head's 3 sectors, no sector came, and the first
+         * switch out of a subdirectory (S2's exit 47 -> 48, into S1) hung on a black screen with the CD error shown. From
+         * the root the read ended a frame later and the state was 0. A closed and opened file starts from 0 either way */
+        slots_forget(0, 0);
         s1st_load_at(id, (u32)BANK_DIR_NOW, f->dirtab_at, f->dirtab_n * 12);   /* the directory's table, baked in */
         slots_forget(0, 0);
         dirtab_go(0, 0);
