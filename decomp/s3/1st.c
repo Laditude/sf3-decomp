@@ -1332,10 +1332,11 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #define RC_IF_NOT_HIT     if (!rchit)
 #define RC_FLUSH          if (RC_READY()) { RC_W(12) = 0; rc_vs_drop(0); }
 #define RC_DROP(id)       if (RC_READY()) { if (RC_W(12) && MEM32(RC_W(12)) == (u32)(id)) RC_W(12) = 0; rc_vs_drop((u32)(id) + 1); }
+#define RC_VDROP(id)      if (RC_READY()) rc_vs_drop((u32)(id) + 1)         /* (SCENE_REREAD_SKIP: a read-ahead not started: the file's virtual one dropped) */
 /* s1st_load_cb: the cache set up and the file's directory entry in range; the file's entry in the cache; the read to be kept when it ends; the bytes asked */
 #define RC_CB_DECL        u32 rcok = RC_READY() && (u32)id < MEM32(0x06024614), rce = 0, rcf = 0, rcr = RC_REQ(bytes), rcm = 0, rcp = 0, rcl = 0
-#define RC_CB_LOOKUP      MEM32(rec + 28) = 0; \
-    if (rcok) { \
+#define RC_CB_LOOKUP      if (!RR_SKIPPED) MEM32(rec + 28) = 0; \
+    if (rcok && !RR_SKIPPED) { \
         rc_lookup(id, to, offset, bytes, rcr, rec, slot, &rce, &rcf, &rcm, &rcp, &rcl); \
         if (rcm) \
             offset = rcp; \
@@ -1372,12 +1373,203 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #define RC_IF_NOT_HIT
 #define RC_FLUSH
 #define RC_DROP(id)
+#define RC_VDROP(id)
 #define RC_CB_DECL
 #define RC_CB_LOOKUP
 #define RC_CB_NSCT
 #define RC_IF_MISS
 #define RC_CB_SEEKED
 #define RC_CB_KEEP
+#endif
+
+#if OPT_SCENE_REREAD_SKIP
+/* SCENE_REREAD_SKIP (options.h): a read whose destination still holds the file's bytes is not read. The state, 12 bytes for each of the
+ * destinations below at RR_TAB (0x060FC480-0x060FC4AF, docs/RAM_SLACK.md): the key of the last read into it, then two checksums of the
+ * destination's bytes, taken when that read had finished and before its callback (both 0: the read is under way, or was never finished: no skip).
+ * The key is the file's directory entry (its two words: the disc address and the size, so another bank's file never matches), the byte offset and the
+ * bytes (a whole-file read: the directory's size). RR_CNT (0x060FC4B0, four halfwords): skipped reads, skipped read-aheads, regions that
+ * had changed, reads kept. The regions are read through the cache-through mirror (0x20000000 +): a DMA's bytes may not be in the cache. */
+#define RR_TAB              0x060FC480
+#define RR_CNT              0x060FC4B0
+#define RR_MARK             3                          /* rec +28 of a record that is "read" by doing nothing (RAMCART_CACHE's values are 1, 2 and cartridge addresses) */
+#define RR_MAXLEN           0x40000                    /* the longest region kept (the time of its two passes) */
+#define RR_E(i)             (RR_TAB + (i) * 12)
+#define RR_BUMP(n)          MEM16(RR_CNT + (n) * 2) = MEM16(RR_CNT + (n) * 2) + 1
+#define RR_N                2
+
+/* a destination's entry, else -1: the item pictures (file 0xE5, 0x002D0000), the leader's field sprite sheet (X008 0x060559E4, 0x002E8000) */
+static inline __attribute__((always_inline)) s32 rr_idx(u32 to)
+{
+    if (to == 0x002D0000)
+        return 0;
+    if (to == 0x002E8000)
+        return 1;
+    return -1;
+}
+
+static inline __attribute__((always_inline)) u32 rr_dest(s32 i)
+{
+    return i ? 0x002E8000 : 0x002D0000;
+}
+
+/* a read's key: the file's directory entry, the offset and the bytes */
+static inline __attribute__((always_inline)) u32 rr_key(u32 d, u32 off, u32 len)
+{
+    u32 k = MEM32(d);
+    k = (k * 0x01000193) ^ MEM32(d + 4);
+    k = (k * 0x01000193) ^ off;
+    k = (k * 0x01000193) ^ len;
+    return k ? k : 1;
+}
+
+/* the two checksums of len bytes at `to` (work RAM, 4-byte aligned): a = (a ^ word) * prime, b the rotated sum; a last partial word masked;
+ * both 0 stands for "not known", so a result of 0 and 0 becomes 0 and 1 */
+static inline __attribute__((always_inline)) void rr_hash(u32 to, u32 len, u32 *h1, u32 *h2)
+{
+    u32 p = (to & 0x0FFFFFFF) | 0x20000000, a = 0x9E3779B9, b = len, w, n = len >> 2;
+    for (; n; n--, p += 4) {
+        w = MEM32(p);
+        a = (a ^ w) * 0x01000193;
+        b = ((b << 1) | (b >> 31)) + w;
+    }
+    if (len & 3) {
+        w = MEM32(p) & ((len & 3) == 1 ? 0xFF000000u : (len & 3) == 2 ? 0xFFFF0000u : 0xFFFFFF00u);
+        a = (a ^ w) * 0x01000193;
+        b = ((b << 1) | (b >> 31)) + w;
+    }
+    if (!(a | b))
+        b = 1;
+    *h1 = a;
+    *h2 = b;
+}
+
+/* the bytes asked as a length: a whole-file read (more than 0xFFFFF) is the directory's size */
+static inline __attribute__((always_inline)) u32 rr_len(u32 d, s32 bytes)
+{
+    return bytes > 0xFFFFF ? MEM32(d + 4) : (u32)bytes;
+}
+
+/* entry i holds the file of key `key` and its destination still gives its checksums */
+static inline __attribute__((always_inline)) u32 rr_intact(s32 i, u32 key, u32 len)
+{
+    u32 e = RR_E(i), h1, h2;
+    if (MEM32(e) != key || !(MEM32(e + 4) | MEM32(e + 8)) || !len || len > RR_MAXLEN)
+        return 0;
+    rr_hash(rr_dest(i), len, &h1, &h2);
+    if (h1 == MEM32(e + 4) && h2 == MEM32(e + 8))
+        return 1;
+    RR_BUMP(2);
+    return 0;
+}
+
+/* a read-ahead (no address) of a file whose bytes a destination still holds: not started */
+static inline __attribute__((always_inline)) u32 rr_ahead(s32 id, s32 offset, s32 bytes)
+{
+    u32 d, key, len;
+    s32 i;
+    if ((u32)id >= MEM32(0x06024614))
+        return 0;
+    d = MEM32(0x06024618) + id * 12;
+    len = rr_len(d, bytes);
+    key = rr_key(d, offset, len);
+    for (i = 0; i < RR_N; i++)
+        if (rr_intact(i, key, len)) {
+            RR_BUMP(1);
+            return 1;
+        }
+    return 0;
+}
+
+/* a read into a destination of the table (rec: its record, just set; slot: the file's load slot, 0 none): 1 when it is not to be read. The skip
+ * needs the key and checksums to agree and no other queued read of the file or touching the region; it closes the read-ahead that the file's slot may
+ * hold. Not skipped: the entry is marked "under way" with this read's key (the job fills in its checksums when the read has finished) */
+static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 offset, s32 bytes, u32 rec, u32 slot)
+{
+    u32 d, key, len, r, rt, rl, e;
+    s32 i = rr_idx(to);
+    if (i < 0 || (u32)id >= MEM32(0x06024614))
+        return 0;
+    d = MEM32(0x06024618) + id * 12;
+    len = rr_len(d, bytes);
+    key = rr_key(d, offset, len);
+    e = RR_E(i);
+    if (rr_intact(i, key, len)) {
+        for (i = 0; i <= 15; i++) {
+            r = LOAD_REC(i);
+            if (r == rec || !MEM32(r + 24))
+                continue;
+            rt = MEM32(r + 4);
+            rl = MEM32(r + 12) > 0xFFFFF ? 0x100000 : MEM32(r + 12);
+            if (MEM32(r) == (u32)id || (rt < to + len && to < rt + rl))
+                break;
+        }
+        if (i > 15) {
+            if (slot && MEM32(slot + 4)) {
+                gfs_1A344(MEM32(slot + 8));
+                gfs_close(MEM32(slot + 8));
+                MEM32(slot + 4) = 0;
+                MEM32(slot + 8) = 0;
+                MEM32(slot) = 0;
+            }
+            MEM32(rec + 12) = len;
+            RR_BUMP(0);
+            return 1;
+        }
+    }
+    MEM32(e) = key;
+    MEM32(e + 4) = 0;
+    MEM32(e + 8) = 0;
+    return 0;
+}
+
+/* a finished read's destination (record rec, its bytes in): the entry marked "under way" gets its checksums */
+static inline __attribute__((always_inline)) void rr_done(u32 rec)
+{
+    u32 h1, h2, e, len = MEM32(rec + 12);
+    s32 i = rr_idx(MEM32(rec + 4));
+    if (i < 0 || !len || len > RR_MAXLEN)
+        return;
+    e = RR_E(i);
+    if (!MEM32(e) || MEM32(e + 4) | MEM32(e + 8))
+        return;
+    rr_hash(MEM32(rec + 4), len, &h1, &h2);
+    MEM32(e + 4) = h1;
+    MEM32(e + 8) = h2;
+    RR_BUMP(3);
+}
+#define RR_JOB_DECL         u32 rrdone = 0
+#define RR_SKIPPED          rrskip
+#define RR_ACT              (MEM32(LOAD_REC(LOAD_INDEX) + 24) && MEM32(LOAD_REC(LOAD_INDEX) + 28) == RR_MARK)     /* a skipped read is in the job's hands: GFS idle is no reason to stop */
+#define RR_GFS_STATE(c)     if (MEM32(rec + 28) == RR_MARK) { \
+            stat = 0; \
+            bytes = MEM32(rec + 12); \
+            rrdone = 1; \
+        } else c
+#define RR_JOB_DONE         if (!rrdone && bytes >= (s32)MEM32(rec + 12)) \
+            rr_done(rec)
+#define RR_UNLESS_SKIP      if (!rrdone)
+#define RR_IF_NOT_SKIP      if (MEM32(rec + 28) != RR_MARK)
+#define RR_CB_DECL          u32 rrskip = 0
+#define RR_CB_EARLY         if (!to && rr_ahead(id, offset, bytes)) { \
+        RC_VDROP(id); \
+        return 99; \
+    }
+#define RR_CB_CHECK         MEM32(rec + 28) = 0; \
+    if (to && (rrskip = rr_decide(id, to, offset, bytes, rec, slot))) \
+        MEM32(rec + 28) = RR_MARK
+#define RR_IF_MISS          if (!rrskip)
+#else
+#define RR_JOB_DECL
+#define RR_SKIPPED          0
+#define RR_ACT              0
+#define RR_GFS_STATE(c)     c
+#define RR_JOB_DONE
+#define RR_UNLESS_SKIP
+#define RR_IF_NOT_SKIP
+#define RR_CB_DECL
+#define RR_CB_EARLY
+#define RR_CB_CHECK
+#define RR_IF_MISS
 #endif
 
 #if OPT_FIX_CD_STALL
@@ -1399,6 +1591,7 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     s32 out[3], stat, bytes, i;
     u32 rec, cell;
     RC_JOB_DECL;
+    RR_JOB_DECL;
 #if OPT_FIX_CD_STALL
     if (LOAD_STOP)
         s1st_load_unstall();                /* the stall watch: may lift the pause (options.h); without the fix the
@@ -1411,11 +1604,11 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     gfs_1A51C(&out[0]);
     gfs_1B2D0(&out[1], &out[2], &stat);
     RC_JOB_ACTIVE;
-    if (stat == 0 && !RC_ACT)
+    if (stat == 0 && !RC_ACT && !RR_ACT)
         LOAD_STOP = 1;
     rec = LOAD_REC(LOAD_INDEX);
     if (MEM32(rec + 24) == 1) {
-        RC_GFS_STATE(gfs_1A3B0(LOAD_FILE, &stat, &bytes));
+        RC_GFS_STATE(RR_GFS_STATE(gfs_1A3B0(LOAD_FILE, &stat, &bytes)));
         if (DEBUG_ON && stat < 0) {
             s1st_print_str(0x06011C60, s1st_text_cell(23, 1));
             s1st_print_hex(stat, s1st_text_cell(32, 1));
@@ -1426,10 +1619,12 @@ ORIG(0x06011CA0) void s1st_load_job(void)
             if (DEBUG_ON)
                 s1st_print_str(0x06011C6C, s1st_text_cell(1, 27));
             RC_JOB_DONE;
+            RR_JOB_DONE;
             if (MEM32(rec + 16))
                 ((void (*)(u32))MEM32(rec + 16))(MEM32(rec + 20));
             MEM32(rec + 24) = 0;
             RC_UNLESS_CACHED
+            RR_UNLESS_SKIP
             MEM32(LOAD_SLOT + 4) -= (bytes + 0x7FF) / 0x800;
             if ((s32)++LOAD_INDEX > 15)
                 LOAD_INDEX = 0;
@@ -1451,6 +1646,7 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     if (MEM32(rec + 24) == 2) {
         RC_JOB_HIT;
         RC_IF_NOT_HIT
+        RR_IF_NOT_SKIP
         {
         if (DEBUG_ON) {
             s1st_E884(MEM32(rec + 4), s1st_text_cell(16, 27));
@@ -1629,6 +1825,7 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
     s32 h = 0;
     u32 slot = 0, rec;
     RC_CB_DECL;
+    RR_CB_DECL;
     for (;;) {
         for (n = 0, i = 0; i <= 15; i++)
             if (MEM32(LOAD_REC(i) + 24))
@@ -1657,6 +1854,7 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
             h = MEM32(slot + 8);
             break;
         }
+    RR_CB_EARLY;
     LOAD_BUSY = 1;
     rec = LOAD_REC(MEM32(0x06024604));
     MEM32(rec) = id;
@@ -1666,8 +1864,10 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
     MEM32(rec + 16) = cb;
     MEM32(rec + 20) = arg;
     MEM32(rec + 8) = offset;
+    RR_CB_CHECK;
     RC_CB_LOOKUP;
     RC_IF_MISS
+    RR_IF_MISS
     {
     if (k == 8) {
         do {

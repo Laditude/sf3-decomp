@@ -87,6 +87,8 @@ SPRITE_PORTRAITS
 WEAPON_TEXT=1
 # Unbroken Music (Quality of life, on by default; its component Continues through battle, UNBROKEN_MUSIC_BATTLE, off: round 38)
 UNBROKEN_MUSIC
+# Scene Re-read Skip (Quality of life, on by default; the user, 1 Dec 2026: load times first)
+SCENE_REREAD_SKIP
 # (Faster enemy movement, ENEMY_MOVE_SPEED, removed on 30 Nov 2026 at the user's request: enemies walk at the original's pace)
 # the options menu's second page (catalog config-page, Core > Framework: on with the items above that use it; round 29)
 CONFIG_PAGE
