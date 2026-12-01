@@ -136,7 +136,8 @@ WIDE_BANK_MODULES = 'X005 X007 X008 X012 X013 X014 X017'.split()
 AIO = {'img_aio': []}
 LOAD_S1_FRAMES, LOAD_SYNC_FRAMES = 90000, 60000    # load_aio's two recorded runs (story_run reaches battle 1's end at about 55,000 frames)
 ROOM_CASES = 's1 s2 s3 sync cancel lock load2 load3 instant'.split()
-SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone story run (about 50 minutes)
+SYNC_SHORT = 3                           # (2 Dec 2026) sync_aio fails this many switches below the baseline's count (sync_switches.json)
+SYNC_FRAMES = 300000                    # sync_aio: as long as a Standalone story run (about 50 minutes)
 # sync_aio's SYNTHETIC steps (26 Nov 2026, syncreg): phase 2's proof run's (s2p_run3, SYNC_BATTLES "Phase 2"). A line cut
 # switch is made by the leaving scene's own C at its cut line (S1's meeting: X1SARA3 f_0605E17C, from cell 2's event), so the
 # guide's forced move 43 -> 6 skips the cut and its checks fail: the meeting's cell (and the exits the guide would force)
@@ -635,6 +636,9 @@ def step_sync(s):
     if not lm: return s.skip('sync_run', 'no layer map (build_work/*/banks/layer/ALL/banks_map.h) beside the image')
     out = os.path.join(s.dir, 'run')
 
+    bp = os.path.join(NIGHTLY, 'baseline', 'sync_switches.json')
+    best = (read_json(bp) or {}).get('done')
+
     def verdict(o):
         md = os.path.join(out, 'sync_run.md')
         if not os.path.isfile(md): return False, 'no sync_run.md written: ' + last_line(o)[:160]
@@ -642,6 +646,14 @@ def step_sync(s):
         # a stop for want of a switch (--give-up) is the guide's stall, counted as story_run counts its stalls; a fault, a
         # failed check, a bank change without a switch, a done bit past the table or a switch due in another bank fail
         good = 'first failure: none' in head and ('the frame budget ran out' in head or 'stopped: no switch for' in head)
+        # (2 Dec 2026) the frame budget alone passed a run that hung on a black screen at its first switch (0 of 55, the
+        # bank-dir-in-bank hang): no switch at all, or SYNC_SHORT fewer than the baseline's count, fails
+        m = re.match(r'\s*(\d+) of (\d+) switches', head)
+        done = int(m.group(1)) if m else 0
+        if m: json.dump({'done': done, 'of': int(m.group(2))}, open(os.path.join(s.dir, 'sync_switches.json'), 'w'), indent=0)
+        if good and done == 0: return False, 'no switch made: ' + head.strip()[:200]
+        if good and best is not None and done < best - SYNC_SHORT:
+            return False, f'{done} switches against the baseline\'s {best} (accept if intended): ' + head.strip()[:160]
         return good, head.strip()[:230]
     s.run('sync_run', py('emu/sync_run.py', os.path.splitext(cue)[0], out, '--layer-map', lm[0], '--frames', SYNC_FRAMES,
                          '--cart', 'none' if rec.get('needs_cart') is False else '4mb',
@@ -651,6 +663,9 @@ def step_sync(s):
                          *[x for k in SYNC_QUICK_WIN for x in ('--quick-win', k)]), ok=verdict)
     v = verdict(open(s.log('sync_run'), encoding='utf-8', errors='replace').read())   # (its exit status is 1 for any stop: the md decides)
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if v[0] else 'FAIL'), v[1]
+    got = read_json(os.path.join(s.dir, 'sync_switches.json'))
+    if v[0] and got and (best is None or got['done'] > best):       # the first count, or a better one, is the new baseline
+        os.makedirs(os.path.dirname(bp), exist_ok=True); json.dump(got, open(bp, 'w'), indent=0)
 
 
 def aio_cue(s):
@@ -695,6 +710,9 @@ def step_load(s):
         tail = open(s.log('record ' + name), encoding='utf-8', errors='replace').read()
         if 'not reached' in tail or 'no new game' in tail.lower():       # the harness stopped before the story's places: nothing to compare
             s.add('load times ' + name, 'FAIL', 'the run stopped early: ' + last_line(tail)[:160], 0, tail[-1500:]); continue
+        # (2 Dec 2026) a sync record with no switch compared "0 slower" while the game hung black at its first switch
+        if name == 'sync' and re.search(r'\b0 of \d+ switches', tail):
+            s.add('load times sync', 'FAIL', 'the run made no switch (a hang at the first switch?): ' + last_line(tail)[:150], 0, tail[-1500:]); continue
         w = load_check.windows(rows)
         json.dump(w, open(os.path.join(s.dir, f'load_{name}.json'), 'w'), indent=0)
         bp = os.path.join(NIGHTLY, 'baseline', f'load_{name}.json'); base = read_json(bp)
@@ -1057,7 +1075,8 @@ def accept(a):
     """the date's (default: the latest run's) switch-off hashes and the fixbatch outputs become the baselines"""
     n = 0
     for step, pat, mk in (('ident', 'hashes.json', lambda f: 'ident.json'), ('fixbatch', 'golden_', lambda f: f[len('golden_'):]),
-                          ('load_aio', 'load_', lambda f: f if f.endswith('.json') else None)):
+                          ('load_aio', 'load_', lambda f: f if f.endswith('.json') else None),
+                          ('sync_aio', 'sync_switches.json', lambda f: 'sync_switches.json')):
         days = sorted(d for d in os.listdir(NIGHTLY) if os.path.isdir(os.path.join(NIGHTLY, d, step)))
         days = [d for d in days if any(f.startswith(pat) or f == pat for f in os.listdir(os.path.join(NIGHTLY, d, step)))]
         if a.date: days = [d for d in days if d == a.date]
