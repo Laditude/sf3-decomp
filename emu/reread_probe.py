@@ -47,12 +47,12 @@ def in_wram(a, n):
     return any(lo <= a and a + n <= hi for lo, hi in WRAM)
 
 
-def main():
+def install(outp, script_args):
+    """the probe put on Host (init and run patched); the open output file (the caller closes it). script_args: the script's arguments, which name the image"""
     sys.path.insert(0, HERE)
     import libretro_host as LH
-    out = open(sys.argv[1], 'w', encoding='utf-8')
-    script = os.path.abspath(sys.argv[2]); sys.argv = [script] + sys.argv[3:]
-    rd = disc_reader(sys.argv[1:])
+    out = open(outp, 'w', encoding='utf-8')
+    rd = disc_reader(script_args)
     _init = LH.Host.__init__
 
     def init(self, *a, **k):
@@ -132,6 +132,13 @@ def main():
         self._rrcnt = c16
         if self._f % 2000 == 0: out.flush(); print('frame', self._f, flush=True)
     LH.Host.run = run
+    return out
+
+
+def main():
+    script = os.path.abspath(sys.argv[2])
+    out = install(sys.argv[1], sys.argv[3:])
+    sys.argv = [script] + sys.argv[3:]
     sys.path.insert(0, os.path.dirname(script))
     try:
         runpy.run_path(script, run_name='__main__')
