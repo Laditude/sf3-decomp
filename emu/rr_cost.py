@@ -30,6 +30,8 @@ def main():
     st = dict(f=0, armed=False, scene=None, scenes=[], tot={n: 0 for n in rngs}, fr={n: 0 for n in rngs}, mx={n: 0 for n in rngs}, top={n: [] for n in rngs})
     N = 1 << 20
     hot = {}
+    busy = []
+    IDLE = ((0x0600E74E, 0x0600E75A), (0x0600443C, 0x0600443E))   # the master's wait loops (emu/slowdown_probe.py IDLE_M)
     buf = (C.c_uint32 * (3 * N))()
     _init = LH.Host.__init__
 
@@ -54,11 +56,15 @@ def main():
         m = array('I', C.string_at(buf, 12 * n))
         L.retro_sf3prof_dump(1, buf, N)                                              # (the slave's profile dropped)
         sums = {k: 0 for k in rngs}
+        fb = 0
         for i in range(0, len(m), 3):
             a = m[i]
-            if 0x06004000 <= a < 0x06021000: hot[a] = hot.get(a, 0) + m[i + 1]
+            if 0x06004000 <= a < 0x06021000:
+                hot[a] = hot.get(a, 0) + m[i + 1]
+                if not any(lo <= a < hi for lo, hi in IDLE): fb += m[i + 1]
             for k, (lo, hi) in rngs.items():
                 if lo <= a < hi: sums[k] += m[i + 1]
+        busy.append(fb)
         for k, v in sums.items():
             if v:
                 st['tot'][k] += v; st['fr'][k] += 1; st['mx'][k] = max(st['mx'][k], v)
@@ -72,7 +78,7 @@ def main():
     try:
         runpy.run_path(script, run_name='__main__')
     finally:
-        json.dump(dict(clock_hz=CLOCK_HZ, vblank_cycles=477700, frames=st['f'], scenes=st['scenes'], hot_1st=sorted(hot.items(), key=lambda x: -x[1])[:80],
+        json.dump(dict(clock_hz=CLOCK_HZ, vblank_cycles=477700, frames=st['f'], scenes=st['scenes'], hot_1st=sorted(hot.items(), key=lambda x: -x[1])[:80], busy_1st=busy,
                        ranges={k: dict(total=st['tot'][k], frames=st['fr'][k], max=st['mx'][k], top=st['top'][k]) for k in rngs}),
                   open(outp, 'w', encoding='utf-8'), indent=1)
 
