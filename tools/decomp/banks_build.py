@@ -2275,6 +2275,9 @@ def image_pd(a):
     data = pd_effects.make(os.path.join(eff, 'EFFECT.BIN'))
     replace['EFFECT.BIN'] = os.path.join(eff, 'EFFECT.BIN')
     src['EFFECT.BIN'] = 'our build (the PD blocks, ' + str(len(data) // pd_effects.BLOCK) + ', re-pointed: tools/decomp/pd_effects.py)'
+    if 'FIX_SPRITES' in on_switches(): pd_art_files(replace, rep, 'PD')      # (core-pd: Rogan's two sprite files, the PD's own, id 41)
+    for n in ('CBP41.CHP', 'CBF41.CHP'):
+        if n in replace: src[n] = 'the PD disc (' + n + ', Rogan: sprite id set to 41: tools/data/pd_art.py)'
     # the text banks under S3's names: the port's (S3's numbering; the PD's own are in the PD's), by the PD file id in
     # the port file's name (_PT<id>); 1ST loads X5SAMPLE at boot, X001's combat test X5BTL99
     by_id = {f['dirindex']: n for n, f in pdf.items()}
@@ -3216,6 +3219,7 @@ def image_all(a):
     replace.update(all_s3_scenes(rep))               # (after the 1ST check: `image` runs again after high1st)
     root_files['_CAMPSEL.BIN'] = all_campsel(rep)
     extra_files(a, replace, rep)
+    pd_art_files(replace, rep)                       # (core-pd: the Premium Disc's faces, the sprite fixes, from the player's discs)
     art_names_root(a, replace, rep)                  # (the art pass: S3's renamed monsters in its own text banks)
     room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
     # every file once on the disc: the root's added files and each directory's own under one name each (a name two
@@ -3285,6 +3289,27 @@ def image_all(a):
                                 image=tmp, image_step='the space passes (tools/disc/space_share.py)'))
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
+
+
+def pd_art_files(replace, rep, scen='S3'):
+    """(1 Dec 2026, core-pd; PD_PORTRAITS, FIX_SPRITES: tools/data/pd_art.py) the art files the switches change, read from the
+    player's discs into BANKS/pd_art_<scen> and put in REPLACE (the S3 root's, or for the PD Standalone Rogan's two sprite files);
+    the table words X022 needs written into REPLACE's X022 (a copy: the relinked module stays as it is)"""
+    sw = on_switches()
+    pp, fs = 'PD_PORTRAITS' in sw and scen == 'S3', 'FIX_SPRITES' in sw
+    if not (pp or fs): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import pd_art
+    out = os.path.join(BANKS, 'pd_art_' + scen.lower())
+    if os.path.isdir(out): shutil.rmtree(out)
+    plan = pd_art.build(out, pp, fs, scen)
+    for n, p in list(plan['files'].items()) + list(plan['bigger'].items()): replace[n] = p
+    for mod in plan['patches']:
+        if mod not in replace: sys.exit(f'pd_art: {mod} is not among the files this image replaces')
+        dst = os.path.join(out, mod)
+        pd_art.patch_module(plan, mod, replace[mod], dst)
+        replace[mod] = dst
+    rep += [f'art ({scen}): {line}' for line in plan['report']]
 
 
 def extra_files(a, replace, rep):

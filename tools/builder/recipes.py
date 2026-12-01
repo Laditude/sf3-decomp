@@ -524,6 +524,38 @@ def item_text_spec(switches):
     return 'icons' if 'RESISTANCE_ICONS' in (switches or ()) else ''
 
 
+PD_ART_SWITCHES = ('PD_PORTRAITS', 'FIX_SPRITES')
+
+
+def pd_art_step(job, switches, work, merged, ctx):
+    """(1 Dec 2026, core-pd) PD_PORTRAITS and FIX_SPRITES for a Scenario 3 image (tools/data/pd_art.py): the dialogue, status and menu
+    faces and sprite sets read from the player's Scenario 3 and Premium Disc images into the build's folder; the arguments
+    for decomp_image.py (--file for a file of the disc's size, --bigger for one that gained a sector) and the table words
+    X022 needs written into MERGED's copy of it"""
+    on = [x for x in PD_ART_SWITCHES if x in {o.split('=')[0] for o in switches}]
+    if not on: return []
+    out = os.path.join(work, 'pd_art')
+    given = {t: (ctx['discs'].get(t) or {}).get('cue') for t in ('S1', 'S2', 'S3', 'PD')}
+    cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'data', 'pd_art.py'), 'build', out]
+    if 'PD_PORTRAITS' in on: cmd.append('--portraits')
+    if 'FIX_SPRITES' in on: cmd.append('--sprites')
+    job.say(wording.t('msg.build.pd_art_reading'))
+    if job.run(cmd, cwd=app_paths.REPO, env={'SF3_DISCS': json.dumps({k: v for k, v in given.items() if v})}):
+        raise Failed(wording.t('msg.build.pd_art_failed'))
+    plan = json.load(open(os.path.join(out, 'plan.json')))
+    extra = []
+    for n, p in sorted(plan['files'].items()): extra += ['--file', f'{n}={p}']
+    for n, p in sorted(plan['bigger'].items()): extra += ['--bigger', f'{n}={p}']
+    for mod in sorted(plan['patches']):
+        if not merged or not os.path.isfile(os.path.join(merged, mod)): raise Failed(wording.t('msg.build.pd_art_failed'))
+        patched = os.path.join(work, 'pd_art', mod)
+        if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'pd_art.py'), 'patch', os.path.join(out, 'plan.json'),
+                    mod, os.path.join(merged, mod), patched], cwd=app_paths.REPO):
+            raise Failed(wording.t('msg.build.pd_art_failed'))
+        os.replace(patched, os.path.join(merged, mod))
+    return extra
+
+
 def s3_base_run(job, plan, ctx):
     d = ctx['discs']['S3']
     cue = d.get('cue')
@@ -545,6 +577,7 @@ def s3_base_run(job, plan, ctx):
                                                                 scene_cflags=' '.join(end_fl))
         if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
         if bprep: extra += ['--add', f'{BPREP}={build_bprep(job, plan["switches"], work, merged, ctx.get("discs"))}']
+        extra += pd_art_step(job, plan['switches'], work, merged, ctx)       # (core-pd: before --modules is used: it patches X022 in it)
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names

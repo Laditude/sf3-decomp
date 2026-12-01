@@ -1419,6 +1419,8 @@ msg.build.not_compiled_yet	not compiled yet
 msg.build.nothing_turned_off	Nothing was turned off for you.
 msg.build.part_rebuilt	{part} rebuilt.
 msg.build.pd.needs_work	The Premium Disc Standalone is built from the project's own Work folder for now (the developer's setting SF3_WORK_COPIES=1): the files it reads, made from your Premium Disc, are not made by the builder yet.
+msg.build.pd_art_failed	The faces and sprites could not be made from your discs. The lines above say why.
+msg.build.pd_art_reading	Reading the faces and sprites from your Scenario 3 and Premium Disc images.
 msg.build.rebuilding_count_spell_effect_blocks_one	Rebuilding {count} spell effect ({blocks}).
 msg.build.rebuilding_count_spell_effects_blocks	Rebuilding {count} spell effects ({blocks}).
 msg.build.rebuilding_files_for_changes	Rebuilding {files} for {changes}{built}
