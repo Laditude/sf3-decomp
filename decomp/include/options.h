@@ -248,17 +248,18 @@
 #ifndef OPT_ENEMY_STATUS
 #define OPT_ENEMY_STATUS 0
 /* SCENE_REREAD_SKIP (the user, 1 Dec 2026: load times first; the load study `Work/runs/agents/2026-12-01_loadbase.md` 4 and 6 fix 3): a
- * field scene change reads the leader's field sprite sheet (CBW..CHP, 40-45 sectors, into 0x002E8000, before the screen lights) and the item
- * pictures (ITEM_CG.DAT, 48 sectors, into 0x002D0000) again although the destination often still holds them (S1: 16 and 13 of 40, S3: 5 of 5 and
- * 2 of 2). 1ST's load queue (s1st_load_cb 0x06012238, s1st_load_job 0x06011CA0) keeps the key of the last read into each of the two destinations
- * (the file's directory entry words, the byte offset and the bytes) and two 32-bit checksums of its bytes taken when that read had finished,
- * after its callback (16 bytes an entry at 0x060FC480, docs/RAM_SLACK.md). A read of the same key is not made when no queued read touches the
- * destination or the file and the destination still gives the same two checksums (the cache purged before each pass): its record completes
- * in the job without a file system call, and its callback runs as it does for a read (X008's sheet register 0x060559D0, which relocates a
- * sheet once and on its own result only enters the sheet's slots again; a read with another callback is never kept or skipped); a read-ahead
- * of that key (no address) is not started either, and one already under way for the read is closed. On any doubt the file is read. With
- * RAMCART_CACHE on the check comes first (a skipped read makes no cache entry, its virtual read-ahead is dropped). docs/ENGINE_NOTES.md
- * "Scene re-reads skipped". Off, 1ST is byte-identical. Catalog core/quality-of-life/scene-reread-skip.json */
+ * field scene change reads the leader's field sprite sheet (CBW..CHP, 40-45 sectors into 0x002E8000, before the screen lights) again although
+ * the destination often still holds it (S1: 16 of 42, S3: 5 of 5). 1ST's load queue (s1st_load_cb 0x06012238, s1st_load_job 0x06011CA0) keeps the
+ * key of the last read into that destination (the file's directory entry words, the byte offset and the bytes) and a checksum of a SAMPLE of its
+ * bytes, taken when that read had finished, after its callback (X008's sheet register 0x060559D0 relocates the sheet in place once; run again
+ * on its result it only enters the sheet's slots again): 16 bytes at 0x060FC480, docs/RAM_SLACK.md. A read of the same key is not made when
+ * no queued read touches the destination or the file and the destination still gives the sample (the first 512 bytes and every 16th longword,
+ * through the uncached mirror, 5 ms; a whole checksum pass over 86 KB took as long as the read, 17 frames in Beetle, so it is not used); any
+ * read queued over the place (0x002E8000-0x002FFFFF) ends the entry; a read with another callback is never kept or skipped. Its record
+ * completes in the job without a file system call, callback included; a read-ahead of that key (no address) is not started either, and one
+ * already under way for the read is closed. On any doubt the file is read. With RAMCART_CACHE on the check comes first (a skipped read makes no
+ * cache entry, its virtual read-ahead is dropped). docs/ENGINE_NOTES.md "Scene re-reads skipped". Off, 1ST is byte-identical. Catalog
+ * core/quality-of-life/scene-reread-skip.json */
 #ifndef OPT_SCENE_REREAD_SKIP
 #define OPT_SCENE_REREAD_SKIP 0
 #endif
