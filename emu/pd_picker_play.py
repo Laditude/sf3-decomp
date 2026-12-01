@@ -217,7 +217,14 @@ def deploy(R, a, team, lead0, done):
             if f == 60: R.shot('advice')
         if any(0xA93 <= v <= 0xA9C for v in vs): got = vs
         R.shot('after_advice')
-        for _ in range(8): R.tap('A', 40)        # (A = cancel: the map menu closes, then the free cursor is left)
+        # (A = cancel: the map menu closes, then the free cursor is left. A toggles the free cursor, so a fixed count of taps can end in it:
+        # the 8 of pdf10_nohero did, and no turn ever came. 0x06022620 is 1 in the player phase's own state (the unit strip up), 0 in the
+        # menu and the free cursor, measured from battle.state)
+        for _ in range(10):
+            R.tap('A', 40)
+            if h.r32(0x06022620) == 1: break
+        R.say(f'the player phase is back: 0x06022620 = {h.r32(0x06022620)}')
+        R.check(h.r32(0x06022620) == 1, 'the free cursor is left (the battle can go on)')
         R.shot('cursor_left')
     R.say(f'the Advice command: message variable {[hex(v) for v in (got or [])]}')
     if got:
