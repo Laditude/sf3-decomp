@@ -29,6 +29,7 @@ def main():
     script = os.path.abspath(sys.argv[3]); sys.argv = [script] + sys.argv[4:]
     st = dict(f=0, armed=False, scene=None, scenes=[], tot={n: 0 for n in rngs}, fr={n: 0 for n in rngs}, mx={n: 0 for n in rngs}, top={n: [] for n in rngs})
     N = 1 << 20
+    hot = {}
     buf = (C.c_uint32 * (3 * N))()
     _init = LH.Host.__init__
 
@@ -55,6 +56,7 @@ def main():
         sums = {k: 0 for k in rngs}
         for i in range(0, len(m), 3):
             a = m[i]
+            if 0x06004000 <= a < 0x06021000: hot[a] = hot.get(a, 0) + m[i + 1]
             for k, (lo, hi) in rngs.items():
                 if lo <= a < hi: sums[k] += m[i + 1]
         for k, v in sums.items():
@@ -70,7 +72,7 @@ def main():
     try:
         runpy.run_path(script, run_name='__main__')
     finally:
-        json.dump(dict(clock_hz=CLOCK_HZ, vblank_cycles=477700, frames=st['f'], scenes=st['scenes'],
+        json.dump(dict(clock_hz=CLOCK_HZ, vblank_cycles=477700, frames=st['f'], scenes=st['scenes'], hot_1st=sorted(hot.items(), key=lambda x: -x[1])[:80],
                        ranges={k: dict(total=st['tot'][k], frames=st['fr'][k], max=st['mx'][k], top=st['top'][k]) for k in rngs}),
                   open(outp, 'w', encoding='utf-8'), indent=1)
 
