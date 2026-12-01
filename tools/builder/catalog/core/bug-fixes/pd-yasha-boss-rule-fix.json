@@ -2,13 +2,21 @@
   "format": 2,
   "id": "pd-yasha-boss-rule-fix",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 60,
   "applies_to": [
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_PD_YASHA_RULE"
   },
-  "x-decided": "15 Nov 2026 (the user): a mistake on the Premium Disc: the Yasha in Special Battle 2 (battle 122, X1BTLP02) uses id 0xB9, S3's Fortress Gate id, so it gets the boss rule (no knockback, fewer criticals; x013_snapshot, class 185). Fix: that Yasha no longer gets the rule; the rule itself stays for the monsters it is meant for. Found by the special-variant check (Work/analysis/special_variant_battles_2026-11-15.md)."
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_PD_YASHA_RULE"
+  ],
+  "x-decided": "15 Nov 2026 (the user): a mistake on the Premium Disc: the Yasha in Special Battle 2 (battle 122, X1BTLP02) uses id 0xB9, S3's Fortress Gate id, so it gets the boss rule (no knockback, fewer criticals; x013_snapshot, class 185). Fix: that Yasha no longer gets the rule; the rule itself stays for the monsters it is meant for. Found by the special-variant check (Work/analysis/special_variant_battles_2026-11-15.md).",
+  "x-built": "1 Dec 2026 (branch core-fixes): engine switch FIX_PD_YASHA_RULE (decomp/include/options.h; Definitive preset), X013 x013_snapshot 0x0608030C (decomp/s3/x013.c): in the Premium Disc's bank (BANK_ACTIVE == BANK_PD, needs SCENARIO_BANKS) class 185 no longer gets barrier high nibble 15; S3's Fortress Gate (the same id in S3's bank) and classes 145, 162, 164, 166, 187 keep the rule. The PD's other S3-id clashes (162, 166, 187: the PD's own X013 dropped them too) were not asked for and are unchanged here."
 }

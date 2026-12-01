@@ -94,3 +94,5 @@ CONFIG_PAGE
 JANE_PD_DATA
 PD_PORTRAITS
 FIX_SPRITES
+# the core fixes of 1 Dec 2026 (Core: on and locked)
+FIX_PD_YASHA_RULE

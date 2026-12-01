@@ -727,6 +727,39 @@ def pcm_return():
               f'calls off {[hex(x[0]) for x in ro[2]]} on {[hex(x[0]) for x in rh[2]]}')
 
 
+
+# ---- the core-fixes branch (1 Dec 2026): FIX_PD_YASHA_RULE, DIFFICULTY_ALWAYS, FIX_GAROSH_GROWTH, RESERVES_IN_SHOPS, PD_FRIENDSHIP_RATES ----
+# builds under TMP: b/off (X013 X018 X031 X033), b/on (X018 X031 X033 with DIFFICULTY_ALWAYS,FIX_GAROSH_GROWTH), b/bank_off and b/bank_on (X013 with
+# SCENARIO_BANKS, the second with FIX_PD_YASHA_RULE; HYBRID_EXTRA_CFLAGS=-I Work/banks/layer), b/fr_on (X013 with PD_FRIENDSHIP_RATES, decomp/include/
+# friendship_gen.h in place), scn_off / scn_on (scenes.py --disc S1 build X1RINOIN.BIN, SCENES_PACK=1, the second with -DOPT_RESERVES_IN_SHOPS=1)
+# (Work/tmp/corefix/run/mkbuilds.py makes the b/ ones); then Work/tmp/corefix/run/cases.py runs the five cases below.
+BANKB = 0x06025F04 + 1                                     # bank_campaign.bank (Work/banks/layer/banks_map.h)
+
+
+def _dirs(off, on):
+    os.environ['FIX_OFF'], os.environ['FIX_ON'] = off, on
+
+
+def yasha():
+    """FIX_PD_YASHA_RULE: x013_snapshot (export 0, 0x06080000) with a monster record of class 185 (+0x78; the PD's Yasha 0xB9, S3's Fortress Gate), plus one
+    of class 145 (a boss the rule is kept for), in S3's bank (0) and the PD's (3): the barrier byte (+0x9A) after. Off: b/off (X013 of the plain build:
+    no bank test); on: b/img_on, the X013.BIN of a Definitive image built with the switch (the bank test needs SCENARIO_BANKS, which only the relinked
+    modules of the scenario builds fit), BANKB (env CFX_BANKB, default bank_campaign.bank of Work/banks/layer's banks_map.h)"""
+    _dirs('b/off', 'b/img_on')
+    bankb = int(os.environ.get('CFX_BANKB', hex(BANKB)), 0)
+    for bank in (0, 3):
+        c = Case('X013', 0x06080000)
+        r = {i: rec(c, i) for i in (0x80, 0x85)}
+        c.plant(r[0x80] + 0x78, bytes([185])); c.plant(r[0x80] + 0x9A, bytes([0x01]))
+        c.plant(r[0x85] + 0x78, bytes([145])); c.plant(r[0x85] + 0x9A, bytes([0x01]))
+        c.plant(0x06087E98, be(0xFFFFFFFF)); c.plant(bankb, bytes([bank]))
+        ro, rh = c.run(0x06080000, ())
+        g = lambda x, i: x[1][0].get(r[i] + 0x9A, 'kept')
+        h = lambda v: v if isinstance(v, str) else hex(v)
+        print(f'[yasha rule, bank {bank} ({"S3" if bank == 0 else "PD"})] class 185 (0x80): barrier off {h(g(ro, 0x80))}, on {h(g(rh, 0x80))}; '
+              f'class 145 (0x85): off {h(g(ro, 0x85))}, on {h(g(rh, 0x85))}')
+
+
 CASES = {
     'parts_pool': parts_pool, 'pcm_return': pcm_return,
     'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
@@ -742,6 +775,7 @@ CASES = {
     'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
     'save_dir': save_dir, 'save_dir_pd': lambda: save_dir(True),
+    'yasha': yasha, 
 }
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES):

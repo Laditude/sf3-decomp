@@ -38,6 +38,14 @@
 #define OPT_FIX_BOSS_RULES 0
 #endif
 
+/* X013 0x0608030C (the combat snapshot): the boss barrier of class 185 (S3's Fortress Gate, id 0xB9) not given in the Premium
+ * Disc's bank: the PD's Yasha in Special Battle 2 (X1BTLP02, battle 122) has the same id and got the rule by mistake; the
+ * PD's own X013 has no rule for 185. Classes 145, 162, 164, 166, 187 and S3's own 185 unchanged. Needs OPT_SCENARIO_BANKS
+ * (the bank test); BUGS_AND_FIXES "PD Yasha"; the user, 15 Nov 2026. Definitive */
+#ifndef OPT_FIX_PD_YASHA_RULE
+#define OPT_FIX_PD_YASHA_RULE 0
+#endif
+
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
 #ifndef OPT_PD_FLYERS_STATUS40
