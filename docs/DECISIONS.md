@@ -372,6 +372,16 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   expanded (collapsed by default) part of the limits display holds the scene-file bars and other rarely needed limits;
   any of them that fills up is flagged in the main view.
 - **20 Nov 2026, a films section below Bug fixes:** see "Campaigns, titles and films".
+- **1 Dec 2026, the mod layer's ids** (the user to SF3PC, relayed by PC Native; `Work/sf3pc/promotions_proposal.md`,
+  "The agreed data design this follows"; the mod layer itself stays after the foundations): "Real IDs would be just the
+  0x00 right, and local IDs can be anything except for 0x prefix"; "users can enter whatever ID they want, I'll warn them
+  about excel formatting". The parent column is always filled, with "SF3" written out: "I want "SF3" there so users can
+  filter and sort more easily, and not conflate mods where a parent name has accidentally be deleted or is yet to be
+  written." So a blank parent is reported. Follow-ups when the layer is built: eight merged tables still write decimal
+  sf3sync_ids (element_bonus, effect_types, hero_list, special_chance, friendship_levels, weapon_ranks,
+  support_bonuses, monster_portraits) and must write 0x; DATA_TABLES.md's decimal-ids-accepted rule ends for id
+  columns; "/" joins several-part keys, so a local id can't hold one. Still to confirm with the user: a mod's own new
+  ids carry the mod's name as parent; a parent column for the row's own id (to change another mod's entry).
 
 ## Extensions and Tweaks
 
