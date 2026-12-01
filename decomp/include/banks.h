@@ -557,6 +557,9 @@ typedef struct {
     u32 places_at;          /* place names for the file menu: {u16 count, u16 offset per scene} (not resident) */
     u32 actor_faces_at;     /* {u16 actor, u16 the bank's face}, 0xFFFF ends it: speakers 0-60 whose portrait is the
                              * scene set's own (S1's actor 0x18, Benetram), X002 export 67 */
+    u32 dirtab_at;          /* (1 Dec 2026, BANK_ALL) the bank's directory table baked in: 12-byte GFS entries (the
+                             * layout GFS parses the ISO records into), sector-aligned, in the file's end; 0 without */
+    u32 dirtab_n;           /* its entries (0: the switch reads the directory itself, as before) */
 } BankFile;
 
 #define BANK_MAGIC          0x42414E4B      /* 'BANK' */

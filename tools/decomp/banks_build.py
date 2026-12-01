@@ -1831,7 +1831,7 @@ def map_runs(m, img):
     return struct.pack('>HH', len(out), 0) + b''.join(struct.pack('>HH', a, b) for a, b in out)
 
 
-HEAD = 76                                         # sizeof(BankFile), banks.h
+HEAD = 84                                         # sizeof(BankFile), banks.h
 
 
 def pad_to(n):
@@ -1864,13 +1864,13 @@ def place_block(bd, off):
     return b'PLC1' + struct.pack(f'>H{n}H', n, *table) + names
 
 
-def bank_head(bank, source, first, resident, n_rows, n_transitions, n_portals, n_swaps, n_shared=0, dir=0, **at):
+def bank_head(bank, source, first, resident, n_rows, n_transitions, n_portals, n_swaps, n_shared=0, dir=0, dirtab=(0, 0), **at):
     """BankFile (banks.h): magic, version 1, bank, source, the first entry's game-state bytes, resident, the counts,
     the blocks' offsets (rows map swaps fronts npc lead transitions portals shared ng places act)"""
     keys = 'rows map swaps fronts npc lead transitions portals shared ng places act'.split()
     if set(at) - set(keys): sys.exit(f'bank_head: {set(at) - set(keys)}')
-    h = struct.pack('>IHBB4BI6H12I', 0x42414E4B, 1, bank, source, *first, resident, n_rows, n_transitions, n_portals,
-                    n_swaps, n_shared, dir, *(at.get(k, 0) for k in keys))
+    h = struct.pack('>IHBB4BI6H14I', 0x42414E4B, 1, bank, source, *first, resident, n_rows, n_transitions, n_portals,
+                    n_swaps, n_shared, dir, *(at.get(k, 0) for k in keys), *dirtab)
     assert len(h) == HEAD
     return h
 
@@ -3060,6 +3060,71 @@ def all_s3_scenes(rep):
     return got
 
 
+def baked_dirs():
+    """the bank files carry their directory's table (BANKS_DIRTAB=0: off, as before)"""
+    return os.environ.get('BANKS_DIRTAB', '1') != '0'
+
+
+def gfs_entry(r):
+    """one ISO record of a directory as GFS parses it into a 12-byte table entry (1ST fs_dir_record_read 0x0601CD40 and
+    fs_dir_record_pack 0x0601D0B0: fad = extent + 150, size, unit, gap, file number, attributes; a record longer than its
+    name carries the extended attributes: attribute byte & 0xF8 and the file number, else 0x80 for a directory)"""
+    n = r[32]
+    used = 33 + n + (1 if (n + 1) & 1 else 0)
+    fileno, attr = 0, 0x80 if r[25] & 2 else 0
+    if used < r[0]:
+        attr, fileno = r[used + 4] & 0xF8, r[used + 8]
+    return struct.pack('>IIBBBB', struct.unpack('<I', r[2:6])[0] + 150, struct.unpack('<I', r[10:14])[0], r[26], r[27],
+                       fileno, attr)
+
+
+def gfs_table(recs):
+    """a directory's records (the '.' and '..' first) -> the table GFS holds: 12-byte entries, the last one's attribute
+    bit 0 set (fs_dir_read_short 0x0601C97C)"""
+    t = bytearray(b''.join(gfs_entry(r) for r in recs))
+    t[-1] |= 1
+    return bytes(t)
+
+
+def bank_reserve(path, n, out):
+    """(1 Dec 2026, bank-dir-in-bank) a bank file of the all-in-one with room for its directory's table, baked in after
+    the layout (bake_dirs): dirtab_at = the file's end, whole sectors; dirtab_n 0 until baked (the layer then reads the
+    directory itself)"""
+    f = bytearray(open(path, 'rb').read())
+    assert len(f) % 2048 == 0
+    at = len(f)
+    f[HEAD - 8:HEAD] = struct.pack('>II', at, 0)
+    f += bytes(((n * 12 + 2047) & ~2047))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    open(out, 'wb').write(f)
+    return out
+
+
+def bake_dirs(tmp, rep):
+    """each bank file of the all-in-one gets its directory's table (the root's, S1's, S2's records as the image has them
+    after the space passes) in the room bank_reserve left, and dirtab_n set: banks.c bank_load_block reads it instead of
+    the root directory and the bank's directory (the audit's row 1: two directories of 28 and 33-35 sectors a switch)"""
+    import space_share, build_disc
+    img = space_share.Image(tmp)
+    t1 = build_disc.Track1.__new__(build_disc.Track1)
+    t1.raw, t1.dirty = img.raw, set()
+    ids = img.ids(None)
+    for b, key in ((0, None), (1, 'S1'), (2, 'S2')):
+        r = img.dirs[None][ids[f'_BANK{b}.BIN']]
+        lba, size = build_disc.rec_extent(r), build_disc.rec_size(r)
+        head = bytearray(img.read(lba, 2048))
+        at, n0 = struct.unpack_from('>II', head, HEAD - 8)
+        tab = gfs_table(img.dirs[key])
+        if not at or n0 or at + len(tab) > size:
+            sys.exit(f'_BANK{b}.BIN: no room for its directory table ({at}, {n0}, {len(tab)}, {size})')
+        struct.pack_into('>I', head, HEAD - 4, len(tab) // 12)
+        body = bytes(head) + img.read(lba + 1, at - 2048) + tab
+        for k in range(0, len(body), 2048):
+            t1.write(lba + k // 2048, body[k:k + 2048])
+        rep.append(f"_BANK{b}.BIN: {key or 'the root'}'s directory table baked in ({len(tab) // 12} entries at {at})")
+    open(f'{tmp} (Track 1).bin', 'wb').write(t1.raw)
+
+
 def image_all(a):
     """the all-in-one Definitive's image: S3's root with ALL_ROOT, a directory a scenario (section 17's layout)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
@@ -3135,6 +3200,13 @@ def image_all(a):
         replace['1ST.BIN'] = p
     over = {k or 'the root': n for k, n in entries.items() if n > dir_entries(at)}
     if over: sys.exit(f'directories with more entries than GFS\'s table at 0x{at:08X} holds ({dir_entries(at)}): {over}')
+    if baked_dirs():                                 # (1 Dec 2026) room for each bank file's directory table (bake_dirs after the layout)
+        for b, key in ((0, None), (1, 'S1'), (2, 'S2')):
+            n = f'_BANK{b}.BIN'
+            res = bank_reserve(root_files[n], entries[key], os.path.join(BANKS, 'bankfiles_all', 'dirtab', n))
+            root_files[n] = res
+            for s in ALL_SCENARIOS:
+                if n in dirs[s]['files']: dirs[s]['files'][n] = res
     rep.append('GFS\'s directory table: ' + (f'the RAM CARTRIDGE 0x{DIR_CART:08X} (the largest text bank, {big}, ends at '
                                              f'0x{TEXT_AT + size:08X}): the image needs the cartridge' if at == DIR_CART else
                                              f'work RAM-L 0x{at:08X} (the largest text bank, {big}, ends at 0x{TEXT_AT + size:08X}'
@@ -3200,6 +3272,7 @@ def image_all(a):
     finally:
         build_disc.flush(tmp + ' (Track 1).bin')                 # (Track 1 was held in memory since build(): written once, here or by the passes)
     after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
+    if baked_dirs(): bake_dirs(tmp, rep)
     place = {k: (l, (n + 2047) // 2048) for k, (l, n) in space_share.Image(tmp).dir_at.items()}
     rep.append(f'space passes: Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')
     sz = os.path.getsize(tmp + ' (Track 1).bin') // 2352
