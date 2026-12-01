@@ -81,21 +81,23 @@ for n in pd_art.ROGAN_FILES:
     a = s3.read(n)
     check(len(a) == len(d), n)
 
-# Dantares
-cbf = plan['bigger']['CBF01.CHP']
-d, a, p = open(cbf, 'rb').read(), s3.read('CBF01.CHP'), pd.read('CBF01.CHP')
+# Dantares: sheet 4 is the PD's (S3's tier byte), everything else of CBF01.CHP the disc's, X022's row size 1032
+d, a, p = new['CBF01.CHP'], s3.read('CBF01.CHP'), pd.read('CBF01.CHP')
 sh3, _ = pd_art.sheets(s3, 'S3', 1, 'CBF'); shp, _ = pd_art.sheets(pd, 'PD', 1, 'CBF')
-check(d[:sh3[4][0]] == a[:sh3[4][0]], 'CBF01 sheets 0-3 are the disc\'s')
-check(d[sh3[4][0]:sh3[4][0] + shp[4][1]] == p[shp[4][0]:shp[4][0] + shp[4][1]], 'CBF01 sheet 4 is the PD\'s')
-check(d[sh3[5][0]:sh3[5][0] + shp[5][1]] == p[shp[5][0]:shp[5][0] + shp[5][1]], 'CBF01 sheet 5 is the PD\'s')
-check(len(d) % 2048 == 0 and len(d) == sh3[5][0] + (shp[5][1] + 2047) // 2048 * 2048, 'CBF01 length')
+(s4, z4), (s5, z5) = sh3[4], sh3[5]
+check(len(d) == len(a) and 'CBF01.CHP' in plan['files'], 'CBF01.CHP keeps its size')
+check(d[:s4] == a[:s4] and d[s5:] == a[s5:], 'CBF01 outside sheet 4 is the disc own')
+want = pd_art.keep_registration(p[shp[4][0]:shp[4][0] + shp[4][1]], a[s4:s4 + z4])
+check(d[s4:s4 + len(want)] == want and not any(d[s4 + len(want):s5]), 'CBF01 sheet 4 is the PD own')
+check(d[s4 + 10] == a[s4 + 10] == 2, 'the tier byte is S3 own')
+check(sum(1 for x, y in zip(d[s4:s4 + len(want)], p[shp[4][0]:shp[4][0] + len(want)]) if x != y) == 1, 'sheet 4 differs from the PD in the tier byte only')
 tmp = os.path.join(out, 'X022.test')
-x22 = bytearray(s3.read('X022.BIN'))
-open(os.path.join(out, 'X022.src'), 'wb').write(bytes(x22))
+x22 = s3.read('X022.BIN')
+open(os.path.join(out, 'X022.src'), 'wb').write(x22)
 pd_art.patch_module(plan, 'X022.BIN', os.path.join(out, 'X022.src'), tmp)
 y = open(tmp, 'rb').read()
-check(struct.unpack_from('>HHHH', y, pd_art.X022_FIELD + 28 + 20) == (sh3[4][0] // 2048, shp[4][1] // 16, sh3[5][0] // 2048, shp[5][1] // 16), 'X022 row')
-check(sum(1 for i in range(len(y)) if y[i] != x22[i]) <= 4, 'X022: only the sizes change')
+check(struct.unpack_from('>HH', y, pd_art.X022_FIELD + 28 + 20) == (s4 // 2048, shp[4][1] // 16), 'X022 row')
+check(sum(1 for i in range(len(y)) if y[i] != x22[i]) <= 2, 'X022: only the size changes')
 try:
     pd_art.patch_module(plan, 'X022.BIN', tmp, os.path.join(out, 'X022.again'))
     check(False, 'a second patch must be refused (old bytes differ)')
