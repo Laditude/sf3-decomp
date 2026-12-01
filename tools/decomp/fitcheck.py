@@ -27,7 +27,7 @@ scene file (the defaults' scene files are the images' own concern); a --with run
            also turn a default switch off
 A module with an extension (relink_modules.EXT: X018) shows its region's spare bytes and the extension's, used or not.
 """
-import os, sys, re, json, time, hashlib, argparse, subprocess, threading
+import os, sys, re, json, time, shutil, hashlib, argparse, subprocess, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
@@ -86,6 +86,11 @@ def check_one(target, a, out, results):
         t0 = time.time()
         d = os.path.join(base, mode)
         banks, copy, tmp = (os.path.join(d, n) for n in ('banks', 'copy', 'tmp'))
+        # (2 Dec 2026) the copy fresh each run, as the builder's own (its work folder is removed first): banks_build's copy
+        # step takes tools/ and emu/ from BANKS_REF only when they are missing, so this folder kept the tools of its first run
+        # (24 Nov) for every later fitcheck and branch; a scene file rebuild then ran those tools, and cachestamp.require
+        # inside the copy saw their hash as a stale port (combat-fast's --enable retail-debug-mode --sync run)
+        if os.path.isdir(copy): shutil.rmtree(copy)
         os.makedirs(tmp, exist_ok=True)
         log = os.path.join(d, 'log.txt')
         open(log, 'wb').close()
