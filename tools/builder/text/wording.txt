@@ -331,6 +331,18 @@ item.colour-blind-colours.summary	Colours that are easier to tell apart for the 
 item.coloured-friendships.description	The friendship icon backgrounds change colour to show the level of friendship.
 item.coloured-friendships.name	Coloured Friendships
 item.coloured-friendships.summary	The friendship icon backgrounds change colour to show the level of friendship.
+item.combat-fade-length.changes	The fades into and out of each combat are shorter (50% to 100% of the original)
+item.combat-fade-length.description	Every combat starts with the battle map fading to black and the combat scene fading in, and ends with the reverse. This tweak shortens those four fades to the share you choose: 100% is the original length; at 50% each combat start has about 0.4 s less black screen and each combat end about 0.3 s less. The fades look quicker. Every song is queued at the same point as before; the map's song comes back sooner after a combat. When a combat's files still have to come from the disc, part of the saving is lost, because the read takes as long as before. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before.
+item.combat-fade-length.name	Combat fade length
+item.combat-fade-length.setting.length.choice.p100	100% (original)
+item.combat-fade-length.setting.length.choice.p50	50%
+item.combat-fade-length.setting.length.choice.p60	60%
+item.combat-fade-length.setting.length.choice.p70	70%
+item.combat-fade-length.setting.length.choice.p80	80%
+item.combat-fade-length.setting.length.choice.p90	90%
+item.combat-fade-length.setting.length.help	100% is the original length. Fixed when the disc is built.
+item.combat-fade-length.setting.length.label	Fade length
+item.combat-fade-length.summary	The fades into and out of a combat take less time: 50% to 100% of the original length.
 item.combat-fast-load.changes	Combat entry loses a few hundredths to a tenth of a second of black screen; nothing visible changes
 item.combat-fast-load.description	Entering a combat, the game waited a few frames, three times, before the scene started, with nothing happening in them; they are skipped. Nothing on screen changes: the fades keep their length, every file is read as before and every song starts at the same point. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before. Without this, the game plays as the original does.
 item.combat-fast-load.name	Shorter black screen at combat start
