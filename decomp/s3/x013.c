@@ -60,6 +60,13 @@
 #define s1st_debug_value CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))  /* (value, x, y); only in debug mode */
 #define s1st_debug_number CALLF(FN1ST(0x06014354), void, (s32, s32, s32)) /* (signed value, x, y) in decimal; debug mode */
 #define s1st_wait_frames CALLF(FN1ST(0x060111C0), void, (s32))
+/* the action's own frame waits (x013_action's two, x013_cast's one): in the dark before X014's first command; left out with COMBAT_FAST_LOAD
+ * (options.h): nothing runs in them but 1ST's frame jobs */
+#if OPT_COMBAT_FAST_LOAD
+#define ACT_WAIT(n) ((void)0)
+#else
+#define ACT_WAIT(n) s1st_wait_frames(n)
+#endif
 #define DEBUG_MODE       DEBUG_ONLY(MEM8(0x06023A1E))
 
 /* X013's own functions defined further down */
@@ -2915,7 +2922,7 @@ ORIG(0x06083D7C) void x013_cast(s32 unit)
     VAR16S(0x06087E7E) = x013_spell_fx();
     VAR16S(0x06087E88) = x002_spell(ACT_SPELL)[ACT_LEVEL * 4 + 6];
     if (ACT_SPELL == 9) VAR16S(0x06087E88) = U_MP(s3_unit_record(ACT_ATTACKER));
-    s1st_wait_frames(1);
+    ACT_WAIT(1);
     if (!DEBUG_ONLY(VAR8(0x06087F40))) {
         if (U_MP(s3_unit_record(ACT_ATTACKER)) < VAR16S(0x06087E88)) {
             x013_cmd31(0x8D2);
@@ -3201,7 +3208,7 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
         if (f > 0) s1st_queue_load(f, 0);
     }
     s1st_debug_mark();
-    s1st_wait_frames(1);
+    ACT_WAIT(1);
     if (*(s16 *)ACT_F4C != -1) {
         ACT_TARGET = *(s16 *)(ACT_F4C + 8);
         PUT(1);
@@ -3231,7 +3238,7 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     *(s16 *)DROP_PTR = 0;
     x013_cmd2(32, -1);
     s1st_debug_mark();
-    s1st_wait_frames(1);
+    ACT_WAIT(1);
     *(s16 *)MEM32(0x060884B0) = VAR16S(0x06087F50);
     *(s16 *)MEM32(0x060884BC) = VAR16S(0x06087E7C);
     *(s16 *)MEM32(0x060884C8) = *(s16 *)(ACT_F4C + 6);
