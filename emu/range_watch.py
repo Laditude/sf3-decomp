@@ -88,6 +88,10 @@ def main():
             pcs = {}
             for x in w: pcs[x[2]] = pcs.get(x[2], 0) + 1
             lines.append('writes by pc (the writing instruction; 0: a DMA): ' + ', '.join('0x%08X x%d' % (a, n) for a, n in sorted(pcs.items(), key=lambda t: -t[1])[:40]))
+            import json as _j
+            pf = {}
+            for x in w: pf.setdefault('0x%08X' % x[2], set()).add(x[0])
+            _j.dump({k: sorted(v) for k, v in pf.items()}, open(outp + '.pcf.json', 'w', encoding='utf-8'))      # the frames each writing instruction wrote in
             lines += ['  f%d %s' % (x[0], ' '.join('%08X' % v for v in x[1:])) for x in w[:40]]
             open(outp, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
             print('\n'.join(lines[:8]), flush=True)
