@@ -7308,7 +7308,8 @@ ORIG(0x0609623C) s32 x014_gouraud_number(u32 *list, s32 base, s32 n)
                 n++;
 #else
             MEM16(a) = base + n;
-            if (n > 0x1FF)
+            /* FIX_X014_POLY_LIMIT: stop at 0x1FE as X044 does, so record 0x200 (the far side's 0x400, the part pool) is never written */
+            if (n > (OPT_FIX_X014_POLY_LIMIT ? 0x1FE : 0x1FF))
                 s1st_debug_print(0x06096224, 10, 2);
             else
                 n++;
