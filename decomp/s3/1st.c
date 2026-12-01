@@ -1508,7 +1508,7 @@ static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 o
             if (MEM32(r) == (u32)id || (rt < to + len && to < rt + rl))
                 break;
         }
-        if (i > 15) {
+        if (i > 15 && (!slot || !MEM32(slot + 4) || MEM32(slot + 4) == ((len + 0x7FF) >> 11))) {      /* (a stream under way in the file's slot must be this read's own read-ahead: its sectors) */
             if (slot && MEM32(slot + 4)) {
                 gfs_1A344(MEM32(slot + 8));
                 gfs_close(MEM32(slot + 8));
