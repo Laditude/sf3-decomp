@@ -1384,12 +1384,12 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 
 #if OPT_SCENE_REREAD_SKIP
 /* SCENE_REREAD_SKIP (options.h): a read whose destination still holds the file's bytes is not read. The state, for each of the
- * destinations below (one: the item pictures, 0x002D0000) at RR_TAB (0x060FC480; 16 bytes an entry, room for a second to 0x060FC49F,
- * docs/RAM_SLACK.md): the key of the last read into it, two checksums of the destination's bytes taken when that read had finished (in the
- * job, before its callback: a read with a callback is not kept, its callback may change the bytes), and the state: 0 none, a record's address
- * (0x06024400-0x060245FF): that read is under way and will be checksummed (an earlier read of the destination finishing meanwhile leaves it
- * alone), 2 checksums valid. Every read into the destination is checksummed (the face sets too: at most RR_MAXLEN bytes), so that the first
- * skip after a combat is not lost.
+ * destinations below (the item pictures 0x002D0000 and the leader's sheet 0x002E8000) at RR_TAB (0x060FC480; 16 bytes an entry, to 0x060FC49F,
+ * docs/RAM_SLACK.md): the key of the last read into it, two checksums of the destination's bytes taken when that read had finished (in the job,
+ * after its callback: the sheet's callback, X008 0x060559D0, relocates the sheet in place, so the bytes that stay are the callback's result; any other
+ * callback keeps nothing), and the state: 0 none, a record's address (0x06024400-0x060245FF): that read is under way and will be checksummed (an
+ * earlier read of the destination finishing meanwhile leaves it alone), 2 checksums valid. Every read into a destination is checksummed (a combat's
+ * packs and the face sets too: at most RR_MAXLEN bytes), so that the first skip after a combat is not lost.
  * The key is the file's directory entry (its two words: the disc address and the size, so another bank's file never matches), the byte offset and the
  * bytes (a whole-file read: the directory's size). RR_CNT (0x060FC4A0, four halfwords): skipped reads, skipped read-aheads, regions that
  * had changed, reads kept. The cache is purged before each pass (CCR = 0x11, as sgl_cache_purge_all 0x06016F42): the loader's bytes are written
@@ -1400,19 +1400,17 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #define RR_MAXLEN           0x40000                    /* the longest region kept (the time of its two passes) */
 #define RR_E(i)             (RR_TAB + (i) * 16)                /* +0 key, +4 and +8 the checksums, +12 the state */
 #define RR_BUMP(n)          MEM16(RR_CNT + (n) * 2) = MEM16(RR_CNT + (n) * 2) + 1
-#define RR_N                1
+#define RR_N                2
 
-/* a destination's entry, else -1: the item pictures (file 0xE5, 0x002D0000). (The leader's field sprite sheet, 0x002E8000, is not kept: its read has a
- * callback, X008's 0x060559D0 registering the sheet, which changes the bytes in place; a skip would run it again on its own result. A read with a
- * callback is never skipped: rr_decide) */
+/* a destination's entry, else -1: the item pictures (file 0xE5, 0x002D0000) and the leader's field sprite sheet (X008 0x060559E4, 0x002E8000) */
 static inline __attribute__((always_inline)) s32 rr_idx(u32 to)
 {
-    return to == 0x002D0000 ? 0 : -1;
+    return to == 0x002D0000 ? 0 : to == 0x002E8000 ? 1 : -1;
 }
 
 static inline __attribute__((always_inline)) u32 rr_dest(s32 i)
 {
-    return 0x002D0000 + i * 0;
+    return i ? 0x002E8000 : 0x002D0000;
 }
 
 /* a read's key: the file's directory entry, the offset and the bytes */
@@ -1493,7 +1491,9 @@ static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 o
     s32 i = rr_idx(to);
     if (i < 0 || (u32)id >= MEM32(0x06024614))
         return 0;
-    if (cb) {                                      /* a callback may change the bytes: the destination is not known by any key now */
+    if (cb && cb != 0x060559D0) {                  /* another callback may change the bytes: the destination is not known by any key now (X008's
+                                                    * sheet register 0x060559D0 relocates a sheet's lists once, +16 still below 0x200000: run again on its result
+                                                    * it only enters the sheet's slots again) */
         MEM32(RR_E(i) + 12) = 0;
         MEM32(RR_E(i)) = 0;
         return 0;
@@ -1628,9 +1628,9 @@ ORIG(0x06011CA0) void s1st_load_job(void)
             if (DEBUG_ON)
                 s1st_print_str(0x06011C6C, s1st_text_cell(1, 27));
             RC_JOB_DONE;
-            RR_JOB_DONE;
             if (MEM32(rec + 16))
                 ((void (*)(u32))MEM32(rec + 16))(MEM32(rec + 20));
+            RR_JOB_DONE;
             MEM32(rec + 24) = 0;
             RC_UNLESS_CACHED
             RR_UNLESS_SKIP
