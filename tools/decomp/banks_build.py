@@ -3324,6 +3324,13 @@ def main():
         import cachestamp                   # a build on the dev's Work folder: its port and tables must be as new as the tools
         cachestamp.require(WORK, 'port', a.scenario)
         cachestamp.require(WORK, 'data')
+    if a.scenario == 'PD' and a.step in ('new', 'relink', 'layer', 'banks', 'image'):
+        sys.path.insert(0, HERE)                # the PD's originals (Work/pdstand/base) as pd_base.py makes them now
+        import pd_base
+        bad = pd_base.stale(SCENARIOS['PD']['standalone']['base'])
+        if bad:
+            sys.exit(f'STALE pdstand base: {", ".join(bad)} differ from what tools/decomp/pd_base.py makes now '
+                     f'(a table fix since it was made): python -I tools/decomp/pd_base.py make')
     use_scenario(a.scenario)
     set_opt_flags(None if a.options is None else a.options.split(','), a.scenario)
     if dataonly.on() and a.step != 'ref':           # (27 Nov 2026) the data-only build: the layout record's maps first
