@@ -7380,3 +7380,27 @@ Found by SF3PC's `widecheck` (the same program with `OPT_WIDE_MONSTER_IDS` off a
   - `DIFFICULTY_ALWAYS`: X018's `OPTIONS_PLUS` (0x060214D1, set by X032 for a COMPLETE save) gated the difficulty row and the sound test together. `DIFF_SHOWN` (1 with the switch) replaces it at the row's five uses (label, row count `last`, cursor offset `dy`, value text, and the config page's `c.n--`); the two sound-test tests (Down past the last row) still read the flag.
   - `RESERVES_IN_SHOPS`: surveyed with `tools/sh2/scenedis.py` on the discs' scene files (pool words of X002 export 20: S1 0x060288F0, S2/S3 0x0602A0F0). S3: `x023_shop` and `x027_windows_init` ask mode 0 (the force with its reserve). S1's and S2's shops run S3's X023 in every build: mode 0. S2's inline shop/blacksmith window start (X1S_RM51, X1STIN, X1SHOP_T: `mov #0,r4`): mode 0. S1's scene library function `s1_my_bar_060604E8` (X1MY_BAR, X1MY_RM, X1MY_RM2, X1RINOIN, X1SHOP_T; the copy at 0x06060DAC in X1RINOIN) asked for mode `flag 0x22E ? 0 : 1`: the active party only outside HQ. That one call is the only place a reserve was left out; with the switch it is mode 0. The PD has no shop module of its own (its shops are S3's X023). Church member lists (flag 0x22E in about 40 scene files) are Reserves in town's, not this item.
   - `PD_FRIENDSHIP_RATES`: X013's rate table 0x0608736C (1,770 signed bytes, pair (a < b) at b (b - 1) / 2 + a; `x013_pair_rate` 0x06085FDC). The PD raises 196 pairs against S3 and lowers 621; each pair takes the higher. The bytes are game data: `friend_rates.table` makes them from the two discs' X013 files at build time (`recipes.with_friend_rates` writes `friendship_gen.h` beside the translation's generated header, one CPATH folder; `python -I tools/builder/friend_rates.py` writes a developer's `decomp/include/friendship_gen.h`, git-ignored); x013.c puts them over the table with `DATA_AT` when the file exists (`__has_include`), else the table is S3's. The banks builds' cache key includes the file's text.
+- **Where a character's name lives (1 Dec 2026, Rename characters; `tools/text/rename_names.py`, `tools/builder/renames.py`).** One table, read once.
+  *The table:* string 0x13A + c (c = 0-59; S1's own disc 0x137 + c) of the text bank loaded when a new game starts: S3's X5DREAM (Gabriel's room; the
+  Definitive's one room for all four campaigns, S1's and S2's directories reuse the root's file; the PD Standalone's X5DREAM is the port's bank in S3's
+  numbering). Each is a string of one-byte font codes ended by 0 (the Japanese discs: half-width katakana, 0xDE / 0xDF the dakuten marks that sit over the
+  letter before); the translated S2, S3 and PD discs carry the same table in every bank, but only the loaded one is read. *The copy:* X033 `x033_new_game`
+  0x0607807C reads string 0x13A + c (literal 0x06078328) through X003 slot 31 for c = 0-59 and stores up to 14 bytes at the record's +0x00 (+0x0E = 0); the
+  records are at 0x06033BE0 (176 bytes each), so the name is part of the save (the field save writes the record). *The readers:* message code 0x10 (leader),
+  0x11 (character by the next code - 1), 0x12 (unit by text parameter 1; above 59 a monster's name 0x648 + id) copy 15 bytes of the record (`x003_expand`
+  0x060398B4 `name[i] = rec[i]`, i 0-14, so 14 characters and the end byte), code 0x1C P1 P2 (`x003_name_cat` 0x06039854) the first P2 - 1 characters; the
+  menus, status pages and shops print the record the same way. Code 26 ("three names", used where the party's names run together) takes 2 + 2 + 3
+  characters of Julian, Medion and Synbios (TRV_X003_NAME_CAT_U20 / _U0; 2 + 1 + 2 in the original): a renamed hero shows the first letters of the new
+  name there. *The name entry:* X032 export 1 (0x0608974C) offers characters 0, 20 and 7 at a new game: `x032_name_entry` (0x06089414) starts from the
+  record's name (up to 12 bytes copied into ENTRY_OLD / ENTRY_NAME, a window of 86 x 32 pixels) and lets the player type 6 characters (ENTRY_NAME[13] <= 5);
+  Done writes the typed name back to the record only when something was typed (ENTRY_NAME[14]), so a name given in the table survives an untouched Done.
+  *Dialogue:* the ported banks (S1's 80, S2's 84) and S3's translated banks name the force only through those codes; the dialogue strings (ids from
+  0x850) that spell one of the 60 names out are a handful ("the Julian army", "the Thousand Year War", "Arthur", "Pappets", "Unoma" in some lines, one
+  "Synbios" in a bird scene of S1's text, `_ST02D7`: `python -I tools/text/rename_names.py literals`). *The limits that follow:* the record 14
+  characters; the windows' width is the engine's own layout for the widest of the 60 names in the font (translation: 62 px, Murasame; the Japanese
+  discs 69 px, six kana and marks), measured as the sum of the base font's glyph advances with the marks counted as 0; the font's glyphs 0x21-0xFF
+  (every code a name can hold is one byte). The builder rewrites the bank with `x5lib.encode` (a new Huffman tree: the translated X5DREAM 39,320 bytes
+  before and after) and lays it out tight only when the directory table's place needs it (`banks_build.rename_root`, as `room_lines_root`). Not covered:
+  the monster-name entries (0x648 + m) of the enemy versions of Edmund, Marky, Produn and the White Dragon keep their own names (the randomizer renames
+  them with the character, `cast.rename`; this item does not), and characters of the extended roster (ids 60 and up, a mod's) have no entry in the table.
+
