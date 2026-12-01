@@ -557,9 +557,37 @@ The engine's staff-sparks change (the Elbesem Staff showing a staff's hit sparks
 (14 Nov 2026; the original's sparks may be intended), and the developers' Definitive preset dropped it too (16 Nov 2026).
 
 Everything else in the tree is planned: the campaigns and other game content, character mods, Sync battles,
-widescreen, the campaign select, Rename characters, the Gaidens, the character randomizer, and the patcher items you
+widescreen, the campaign select, the Gaidens, the character randomizer, and the patcher items you
 asked for (each with what it changes). Also planned: the rest of the
 bug fixes (`BUGS_AND_FIXES.md`) and the Premium Disc's other engine improvements.
+
+### Rename characters (Core > Framework, 1 Dec 2026)
+
+Switch the item on (it is off until you do), then open **Rename characters...** in its Options. A window lists the playable
+characters of the scenarios your build holds (each scenario's force: Scenario 1, 2, 3 and the Premium Disc, as the build includes
+them; the tags on a row say which), each with its current name and a field for a new one. Names and limits are read from your
+linked Scenario 3 image, so a translated disc shows the English names and an original one the half-width katakana.
+
+The window shows what fits **before** you type, and counts live while you do:
+
+- **Saved record and dialogue**: at most 14 characters (the character's record, which the save keeps, holds 14);
+- **Menus, status pages and shops**: no wider than the widest of the game's own 60 names in your disc's font (62 pixels on the
+  translation: Murasame, Thousand, Hayward), so a narrow name can have more letters and a wide one fewer;
+- **The name entry**: a new game offers Synbios, Medion and Julian in its name entry, starting from the name you give here (typing
+  a new one there takes 6 characters);
+- **Characters**: the keyboard's letters, digits and punctuation, and the half-width katakana (a list under the limits shows what
+  the font has). Any other code the font has can be written as two hex digits in braces.
+
+A name that breaks a limit is refused with the reason beside the field and is not kept. A field left empty, or a name equal to the
+current one, changes nothing: with every name as it is the disc is the same as without the item. The names are saved with your choice
+(they stay when you reload the page), are listed in the build record (`.sf3sync.json`, the item's settings) and give the same disc
+on a rebuild. From the command line: `build.py definitive --enable rename-characters --setting 'rename-characters.names={"0":"Nick"}'`
+(the character numbers are the window's "No." column).
+
+What changes in the game: the builder writes each name into the room text of Scenario 3 (Gabriel's room, X5DREAM), which a new game
+copies into the characters' records; the menus, status pages, shops, battle messages and dialogue print the record, so every place
+shows the new name. A save you already made keeps the names it was saved with. A few lines of dialogue spell a name out in words
+instead of using the name code ("the Julian army", "the Thousand Year War"); those are not changed.
 
 ## Making your own mods
 
