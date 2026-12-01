@@ -169,6 +169,18 @@ def bprep_file(d):
     return data, syms
 
 
+def bprep_for_bank(d, bank, fb):
+    """(1 Dec 2026) an all-in-one image has a _BPREP.BIN per scenario, each with its own picture (the builder keeps them in
+    banks/bankfiles/bprep = S1, bankfiles_S2/bprep, bankfiles_PD/bprep, bprep_s3 = S3): the one for BANK where the sibling
+    folders are there, else FB (the file of D itself). The picture checks compared S2's screen with S1's picture before"""
+    if not d: return fb
+    banks = os.path.dirname(os.path.dirname(os.path.abspath(d)))
+    sub = {0: 'bprep_s3', 1: os.path.join('bankfiles', 'bprep'), 2: os.path.join('bankfiles_S2', 'bprep'),
+           3: os.path.join('bankfiles_PD', 'bprep')}.get(bank)
+    p = os.path.join(banks, sub) if sub else None
+    return bprep_file(p) if p and os.path.exists(os.path.join(p, '_BPREP.BIN')) else fb
+
+
 def picture(data, bank):
     """the picture the file's table gives bank BANK: (palette bytes, rows bytes) or None"""
     magic, ver, n, _ = struct.unpack_from('>IHBB', data, TABLE_OFS)
@@ -1546,7 +1558,7 @@ def run(a):
             open(os.path.join(a.out, 'screen.state'), 'wb').write(st)
             R.shot('screen')
             secs = state_sections(st)
-            check_screen(R, *vdp2(secs), fb, R.bank)
+            check_screen(R, *vdp2(secs), bprep_for_bank(a.bprep, R.bank, fb), R.bank)
             model = Model(h, ra, R.bank, 317 if image_banks(a.image) else 299)
             nib_up = list(model.nib)
             R.say(f'  the force {model.g} (leader {model.lead}, battle {model.battle:#x}): {len(model.ids)} members {model.ids}; the '
