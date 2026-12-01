@@ -480,6 +480,25 @@ def make(names, out):
     return made
 
 
+def stale(out=OUT):
+    """the files of OUT (Work/pdstand/base, the originals the standalone's builds start from) that differ from what `make`
+    makes now, [] when current. A build reads OUT as it is: the table fixes of 30 Nov 2026 (face table, packs, element
+    row) sat unused in a base made on 23 Nov and the 1 Dec image still had face 246 = file 0, 0 bytes (a battle's Advice:
+    a blank window, the face load over X003's pool). Made in memory (the disc reads and the recipes' rules, about 2 s)"""
+    recipes = json.load(open(RECIPES))
+    t = json.load(open(S3_FILES))
+    s3id_of_name = {n: t['first_id'] + k for k, n in enumerate(t['names'])}
+    isop, fp = disc('PD')
+    pdname = {f['dirindex']: n for n, f in fp.items()}
+    made = {n: make_one(n, recipes[n], read(isop, fp[n]), s3id_of_name, pdname, lambda o: read(isop, fp[o])) for n in FILES}
+    check_tables(made, lambda o: read(isop, fp[o]), pdname, s3id_of_name)
+    bad = []
+    for n, d in made.items():
+        p = os.path.join(out, n)
+        if not os.path.isfile(p) or open(p, 'rb').read() != d: bad.append(n)
+    return bad
+
+
 # ---- the PD's own engine modules (phase 2, 17 Nov 2026) ------------------------------------------------------------
 # X026 (Battle Mode's member selection), X044 (the polygon character viewer) and X032 (the saves with the PD's own
 # files) are the PD's, not S3's: their C (decomp/pd/x0NN.c, decomp/pd/pd.h) is linked at the PD's own addresses over the
