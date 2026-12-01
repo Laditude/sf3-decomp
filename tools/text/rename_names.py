@@ -157,7 +157,8 @@ def apply(data, names, limit=None, name=BANK):
     y = x5lib.X5(out, name)
     if [strip(s) for s in y.strings] != [strip(s) for s in strings]:
         sys.exit(f'rename: {name} with the names does not decode as written')
-    line = ', '.join(f'{c} "{show(info.names[c])}" -> "{show(v)}"' for c, v in sorted(ok.items()))
+    a = lambda t: t.encode('ascii', 'backslashreplace').decode()          # (the build's console may be cp1252: katakana names are written as \uXXXX)
+    line = ', '.join(f'{c} "{a(show(info.names[c]))}" -> "{a(show(v))}"' for c, v in sorted(ok.items()))
     rep = [f'rename: {len(ok)} names in {name} ({line}): {len(data)} -> {len(out)} bytes']
     if limit is not None and x5lib.RAM + len(out) > limit:
         out, kept = x5lib.compact(out, name)
