@@ -202,6 +202,23 @@
 #define OPT_COMBAT_FAST_LOAD 0
 #endif
 
+/* COMBAT_FADE_PCT (the user's choice, sheet LT1, 1 Dec 2026; Work/runs/agents/2026-12-01_entryprof.md): the four combat fades' step
+ * counts scaled to this percentage (0 or 100 = off, 50-100 = on; the builder's setting length p50..p100). Entry: X007 x007_battle's
+ * s1st_fade_black / s1st_fade_white (115, 30) and X014 x014_scene's s1st_fade_in(115, 20); exit: x007_battle's fade out (115, 20) and
+ * the fade-in in x007_map_return (115, 20) when it comes from a combat. Steps = round(n * pct / 100), at least 1 and, for the exit's
+ * fade-out, at least 8: its four sound commands (0xF2, 0xFB, 0xFC, 0xFD) wait 2 frames each. A fade step is one frame
+ * (1ST s1st_fade_step), the last step reaches the target colour at any length. No sound call or read moves; the map's song only
+ * comes back sooner. Off, X007 and X014 are byte-identical. Catalog tweaks/ease-of-use/combat-fade-length */
+#ifndef OPT_COMBAT_FADE_PCT
+#define OPT_COMBAT_FADE_PCT 0
+#endif
+#if OPT_COMBAT_FADE_PCT != 0 && (OPT_COMBAT_FADE_PCT < 50 || OPT_COMBAT_FADE_PCT > 100)
+#error "OPT_COMBAT_FADE_PCT is 0 (off) or 50 to 100 (percent of the original fade length)"
+#endif
+#define COMBAT_FADE_ON (OPT_COMBAT_FADE_PCT != 0 && OPT_COMBAT_FADE_PCT != 100)
+/* a combat fade of n steps at the chosen length, at least m */
+#define COMBAT_FADE(n, m) (COMBAT_FADE_ON ? (((n) * OPT_COMBAT_FADE_PCT + 50) / 100 < (m) ? (m) : ((n) * OPT_COMBAT_FADE_PCT + 50) / 100) : (n))
+
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
  * some of the Kraken's parts, so those spells never work on them, where the other limbs have 25 and 25. With the
  * option they are 20 and 20 (the user's decision, 12 Nov 2026; the patch wizard's community fix uses 25): S3's 0xA4

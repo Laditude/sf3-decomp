@@ -2,7 +2,7 @@
   "format": 2,
   "id": "combat-fade-length",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 58,
   "applies_to": [
     "S1",
