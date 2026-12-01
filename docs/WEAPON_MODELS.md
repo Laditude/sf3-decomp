@@ -209,6 +209,32 @@ Justin, Waltz or the Bow Knight, chosen at random (fixed per character and weapo
 to the SF1, SF2 and Gaiden centaurs when they are modelled. The monster sources have no Item or Magic: those come
 from the character's own model, bone by bone by role; specials copy the attack. Honesty (flying) is not covered yet.
 
+## Item colours (weaponcolour.py)
+
+The owner, 1 Dec 2026: each sword's model in its icon's colours, the blade (metal), the handle and the trim, and the
+details that stand out, within the limits; colours first, shapes later. `data/weapon_models/item_colours.json` holds
+a spec per item (the items workbook's ids): blade, blade2 (the blade's +y facets: a crystal's two tones), tip, fuller
+(a strip down the middle), guard, jewel (the guard's centre faces), grip, pommel. `python
+tools/randomizer/weaponcolour.py IMAGE OUT [--who Synbios:0:1 ...] [--icons DIR]` writes a review sheet per sub-model.
+
+- **The disc's swords**: 17 of S3's 20 sword sub-models (Synbios, Julian, Medion, Eldar, Fynnding, Zero) carry one
+  sword, 30 flat polygons in three colours (blade 0xE318 or 0xC210, gold 0x8E38, brown grip 0x848A): a pyramid guard
+  with swept quillons and a knuckle bow, a four-faced blade (a diamond: ridge at y = 0, edges at x = 0) with a four-face
+  point. Rogan's is his own (a textured scimitar blade, a flat handle), Produn's a pole sword (shaft, socket, head).
+- **Roles by geometry**, not polygon order: the blade is the colour group reaching the tip (textured polygons count as
+  one group); the grip the group across the origin (the mount), the thinnest if several; past the grip's end on the
+  axis the pommel; the rest guard, its faces turned to the blade's flats at the middle the jewel.
+- **The fuller** costs 2 polygons: each side's two long faces become three, edge to strip to edge, the strip tapering
+  from its width (`fuller_width`, of the blade's width, 0.4) at the base to the ridge where the point starts. The
+  cross-section stays convex (a hexagon), so with back faces culled nothing overlaps and the centre sort can't misorder
+  it (a strip laid on the faces would vanish at angles: sorted by its centre against theirs). Four-faced blades only.
+- **Textured blades** (Rogan's): its own textures (none the body shares) take the blade colour by brightness.
+- **In the game**: X014 picks a model per character, tier and weapon slot (`x014_model_of_unit`, 0x06098AC8), never by
+  item, so every sword a character holds is one model. Per-item colours need a hook there: at a combat's model load,
+  the equipped item's colours written into the weapon part's polygon colour words (no extra disc read); the fuller's
+  two polygons would be in every sword model, in the blade's colour when an item has none. Not built (the decomp
+  order comes first).
+
 ## Not yet
 
 - Packs of characters from outside S3 (their models are in packs, not on the disc): the survey reads disc models only.
