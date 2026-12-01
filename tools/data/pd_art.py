@@ -2,7 +2,7 @@
 
 Nothing of the discs is stored here: the tool reads the player's Scenario 3 and Premium Disc images when a build runs
 (tools/text/x5lib.py DISCS, SF3_DISCS) and writes the changed files into a build folder. Every changed file keeps its
-size on the disc except CBF01.CHP, which grows by one sector (a "bigger" file, see below).
+size on the disc except the FACE32 files that gain a few bytes inside their last sector (a "bigger" file, see below).
 
   PD_PORTRAITS  (catalog bug-fixes/tp-pd-portraits)  the dialogue faces the Premium Disc draws differently from S3's:
       each face of X022's table (faces 0-179: character c = face % 60, tier = face // 60) whose KAO block differs
@@ -14,9 +14,10 @@ size on the disc except CBF01.CHP, which grows by one sector (a "bigger" file, s
   FIX_SPRITES   (catalog bug-fixes/tp-dantares-paladin-sprite-fix)
       Rogan: CBP41.CHP and CBF41.CHP register all six sets under 0x36 (the id of another character), so the sprite
       lookup by character 41 finds none when he joins the force; the id word of every entry becomes 41.
-      Dantares: his field sprite at the final tier (CBF01.CHP sheets 4 and 5) is the PD's, as on the PD, where it is
-      the picture his battle sprite shows; the file gains the sector the PD's larger sheet needs and X022's field row
-      for character 1 (0x06075EE0 + 28) gets the two sheet sizes.
+      Dantares: his small field sprite at the final tier (CBF01.CHP sheet 4) is the PD's, as on the PD, where it is
+      the picture his battle sprite shows (S3's differs; for every other character the two are equal); it fills the
+      sheet's own nine sectors, the tier byte of its entry stays S3's, and X022's field row for character 1
+      (0x06075EE0 + 28 + 20) gets its size.
 
     python -I tools/data/pd_art.py build OUT_DIR [--portraits] [--sprites] [--disc S3|PD]    writes the files + plan.json
     python -I tools/data/pd_art.py patch PLAN.json MODULE SRC DST                            applies a plan's module patches
@@ -282,35 +283,46 @@ def rogan(disc, files, log):
     log.append(f'Rogan ({disc.tag}): {n} entries of CBP41.CHP / CBF41.CHP registered under {ROGAN_WRONG:#x}, now {ROGAN}')
 
 
+def keep_registration(sheet, old):
+    """the PD's sheet with the class tier byte (entry +10) of each entry as S3's own sheet has it: x005_dir_register
+    (0x0603D194) registers a character's set only for the tier that byte names (0: always), and the PD's own sets
+    carry other values (its sheet 4: 0, S3's: 2); only the art changes, not when the set registers"""
+    out = bytearray(sheet)
+    o = 0
+    while o + 0x18 <= len(old) and struct.unpack_from('>H', old, o)[0] != 0xFFFF:
+        if struct.unpack_from('>3H', sheet, o) != struct.unpack_from('>3H', old, o) or sheet[o + 6] != old[o + 6]:
+            raise SystemExit("pd_art: the PD's sprite entry is not S3's (id, size or directions differ)")
+        out[o + 10] = old[o + 10]
+        o += 0x18
+    return bytes(out)
+
+
 def dantares(s3, pd, files, bigger, patches, log):
-    """CBF01.CHP: the PD's final-tier field sheets (sector s of S3's row), X022's row sizes"""
+    """CBF01.CHP: the PD's sheet 4 (the final tier's small field sprite) in S3's place for it, X022's row size for it"""
     sh3, f3 = sheets(s3, 'S3', DANTARES, 'CBF')
     shp, fp = sheets(pd, 'PD', DANTARES, 'CBF')
     if f3 not in s3.by_id or s3.by_id[f3] != 'CBF01.CHP' or pd.by_id.get(fp) != 'CBF01.CHP':
-        raise SystemExit('pd_art: character 1\'s field row names no CBF01.CHP')
-    a = s3.read('CBF01.CHP')
+        raise SystemExit("pd_art: character 1's field row names no CBF01.CHP")
+    a = bytearray(s3.read('CBF01.CHP'))
     pdf = pd.read('CBF01.CHP')
     (s4, z4), (s5, z5) = sh3[4], sh3[5]
-    (p4, q4), (p5, q5) = shp[4], shp[5]
-    if s4 + ((z4 + SECTOR - 1) // SECTOR) * SECTOR > s5 or s5 + z5 > len(a):
-        raise SystemExit('pd_art: CBF01.CHP\'s final-tier sheets are not where X022\'s row says')
-    new = bytearray(a[:s4])
-    first = pdf[p4:p4 + q4]
-    new += first + bytes(-len(first) % SECTOR)
-    if len(new) != s5:
-        raise SystemExit(f'pd_art: the PD\'s sheet 4 ({q4} bytes) does not end where S3\'s sheet 5 starts ({s5:#x})')
-    second = pdf[p5:p5 + q5]
-    new += second + bytes(-len(second) % SECTOR)
+    p4, q4 = shp[4]
+    room = s5 - s4
+    if s4 % SECTOR or s5 % SECTOR or z4 > room or s5 + z5 > len(a):
+        raise SystemExit("pd_art: CBF01.CHP's final-tier sheets are not where X022's row says")
+    sheet = keep_registration(pdf[p4:p4 + q4], bytes(a[s4:s4 + z4]))
+    if len(sheet) > room:
+        raise SystemExit(f"pd_art: the PD's sheet 4 ({len(sheet)} bytes) does not fit the {room} bytes before S3's sheet 5")
+    a[s4:s5] = sheet + bytes(room - len(sheet))
     row = X022_FIELD + 28 * DANTARES + 20
-    x22 = s3.read('X022.BIN')
-    old = x22[row:row + 8]
-    if struct.unpack('>HHHH', old) != (s4 // SECTOR, z4 // 16, s5 // SECTOR, z5 // 16):
-        raise SystemExit('pd_art: X022\'s field row of character 1 is not the disc\'s')
-    newrow = struct.pack('>HHHH', s4 // SECTOR, q4 // 16, s5 // SECTOR, q5 // 16)
-    bigger['CBF01.CHP'] = bytes(new)
-    patches.setdefault('X022.BIN', []).append([row, old.hex(), newrow.hex()])
-    log.append(f'Dantares: CBF01.CHP sheets 4 and 5 (final tier) from the PD ({q4} and {q5} bytes; S3\'s {z4} and {z5}), the file '
-               f'{len(a)} -> {len(new)} bytes; X022 row 1 sizes {z4 // 16}, {z5 // 16} -> {q4 // 16}, {q5 // 16}')
+    old = s3.read('X022.BIN')[row:row + 4]
+    if struct.unpack('>HH', old) != (s4 // SECTOR, z4 // 16):
+        raise SystemExit("pd_art: X022's field row of character 1 is not the disc's")
+    files['CBF01.CHP'] = a
+    patches.setdefault('X022.BIN', []).append([row, old.hex(), struct.pack('>HH', s4 // SECTOR, q4 // 16).hex()])
+    log.append(f"Dantares: CBF01.CHP sheet 4 (the final tier's small field sprite) from the PD ({q4} bytes; S3's {z4}, room {room}), "
+               f"tier byte kept as S3's; X022's field row of character 1: size {z4 // 16} -> {q4 // 16}. Sheet 5 (4 directions in S3, "
+               f"6 in the PD's) and the other tiers are S3's")
 
 
 # ------------------------------------------------------------------------------------------------ the plan
