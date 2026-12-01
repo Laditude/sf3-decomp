@@ -182,6 +182,9 @@ def main():
                     'SOUND.ENV) and replaces the disc\'s')
     ap.add_argument('--file', action='append', default=[], help='NAME=PATH: a disc file replaced by PATH (same size, e.g. '
                     'EFFECT.BIN rebuilt with switches on)')
+    ap.add_argument('--bigger', action='append', default=[], help='NAME=PATH (1 Dec 2026, core-pd): a disc file (not a film) replaced '
+                    'by PATH of any size: a data file that gained a sector (tools/data/pd_art.py: CBF01.CHP); build_disc keeps a '
+                    'smaller file in its place and moves a larger one to the end of the track, or with --layout places every file again')
     ap.add_argument('--film', action='append', default=[], help='NAME=PATH (26 Nov 2026): a film (.CPK) replaced by PATH of '
                     'any size (another disc\'s film in S3\'s place, a compact copy, No FMV\'s placeholder: tools/disc/films.py '
                     'placement)')
@@ -231,6 +234,13 @@ def main():
         check_file_size(build_disc.parse_cue(cue)[0]['file'], n, p)
         files[n.strip().upper()] = os.path.abspath(p)
         print(f'{n.strip().upper()}: replaced by {p}')
+    for x in a.bigger:
+        n, _, p = x.partition('=')
+        if not n or not os.path.isfile(p): sys.exit(f'--bigger {x}: NAME=PATH of an existing file')
+        iso, ents = x5lib.disc_files(build_disc.parse_cue(cue)[0]['file'])
+        if not any(e['name'].upper().split(';')[0] == n.strip().upper() for e in ents): sys.exit(f'--bigger {n}: the base image has no such file')
+        files[n.strip().upper()] = os.path.abspath(p)
+        print(f'{n.strip().upper()}: replaced by {p} ({os.path.getsize(p):,} bytes)')
     for x in a.film:
         n, _, p = x.partition('=')
         if not n or not os.path.isfile(p): sys.exit(f'--film {x}: NAME=PATH of an existing file')

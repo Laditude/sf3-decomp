@@ -437,6 +437,25 @@
 #define OPT_FIX_MAP_ANIMS 0
 #endif
 
+/* (1 Dec 2026, core-pd) No C: build steps (tools/data/pd_art.py; banks_build.py `pd_art_files`, tools/builder/recipes.py `pd_art_step`);
+ * the files and table words come from the player's own Scenario 3 and Premium Disc images when the build runs. Off: the files are the disc's.
+ * PD_PORTRAITS: S3's dialogue faces (KAOnnn.DAT, one block per tier) that the Premium Disc draws otherwise take the PD's blocks, in S3's own
+ * slots, and get the status (FACE64A-D) and menu (FACE32A-D) versions made from them. Catalog bug-fixes/tp-pd-portraits.
+ * FIX_SPRITES: Rogan's sprite sets (CBP41, CBF41) register under his own id 41, not 0x36, and Dantares' final-tier field sheets (CBF01 sheets 4, 5)
+ * are the PD's. Catalog bug-fixes/tp-dantares-paladin-sprite-fix.
+ * JANE_PD_DATA: Jane keeps her Premium Disc support type 3, element row 75, combat model pack row and sprites: in the Premium Disc Standalone it is
+ * the PD's own data (tools/decomp/pd_base.py: the made X013, X014, X007, X022, X008 and the disc's files; the checks of `make`); a marker, no step
+ * of its own. Catalog unification/jane-pd-data. BUILD_STEP_SWITCHES (tools/builder/catalog.py) */
+#ifndef OPT_PD_PORTRAITS
+#define OPT_PD_PORTRAITS 0
+#endif
+#ifndef OPT_FIX_SPRITES
+#define OPT_FIX_SPRITES 0
+#endif
+#ifndef OPT_JANE_PD_DATA
+#define OPT_JANE_PD_DATA 0
+#endif
+
 /* X003 0x060379D8 (x003_task): text code 14 (a position) read x twice and left y (rec[2]); with the option the second
  * value is y. No shipped message uses it. Catalog text-code-14-fix */
 #ifndef OPT_FIX_TEXT_CODE_14
