@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "scene-reread-skip",
+  "kind": "mod",
+  "status": "available",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "SCENE_REREAD_SKIP"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "SCENE_REREAD_SKIP"
+  ],
+  "x-type": "Interface",
+  "x-decided": "1 Dec 2026 (the user, load times first: loads > RAM > storage > disc space): a field scene change does not read again what its destination in memory still holds, byte for byte; different random outcomes from the changed timing are fine; no song starts at another time; nothing visible changes but shorter black screens. On in the Definitive presets, off in the Reference build.",
+  "x-built": "1 Dec 2026: engine switch SCENE_REREAD_SKIP (decomp/include/options.h), 1ST only (decomp/s3/1st.c: s1st_load_cb, s1st_load_job; RR_* macros and helpers). 12 bytes of state a destination at 0x060FC480 (docs/RAM_SLACK.md). Off byte-identical. docs/ENGINE_NOTES.md \"Scene re-reads skipped\".",
+  "x-open": "The saving is measured in Beetle (Work/runs/agents/2026-12-01_reread_handover.md); the checksum passes' real cost on a Saturn is the SH-2's own and was counted, not timed."
+}

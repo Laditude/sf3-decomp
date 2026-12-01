@@ -247,6 +247,19 @@
  * definitive */
 #ifndef OPT_ENEMY_STATUS
 #define OPT_ENEMY_STATUS 0
+/* SCENE_REREAD_SKIP (the user, 1 Dec 2026: load times first; the load study `Work/runs/agents/2026-12-01_loadbase.md` 4 and 6 fix 3): a
+ * field scene change reads files that its destination in work RAM still holds, byte for byte, from the last time (the leader's CBW .CHP into
+ * 0x002E8000, ITEM_CG.DAT into 0x002D0000: S1's scene windows had 312 of 402 sectors read before). 1ST's load queue (s1st_load_cb 0x06012238,
+ * s1st_load_job 0x06011CA0) keeps, for each of a few fixed destinations, the key of the last read into it (the file's directory entry words, the
+ * byte offset and the bytes) and two 32-bit checksums of the destination's bytes taken when that read finished, before its callback (12 bytes
+ * a destination at 0x060FC480, docs/RAM_SLACK.md). A read of the same key into that destination is not read when no queued read touches the
+ * destination or the file and the destination's bytes still give the same two checksums (read through the uncached mirror): its record
+ * completes in the job without a file system call, with its callback, as a read does; a read-ahead of that key (no address) is not started
+ * either, and a read-ahead already under way for it is closed. On any doubt the file is read. With RAMCART_CACHE on the check comes first
+ * (a skipped read makes no cache entry, its virtual read-ahead is dropped). docs/ENGINE_NOTES.md "Scene re-reads skipped". Off, 1ST is
+ * byte-identical. Catalog tweaks/ease-of-use/scene-reread-skip.json */
+#ifndef OPT_SCENE_REREAD_SKIP
+#define OPT_SCENE_REREAD_SKIP 0
 #endif
 
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
