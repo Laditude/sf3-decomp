@@ -58,7 +58,7 @@ def install(outp, script_args):
     def init(self, *a, **k):
         k.pop('core', None); a = a[1:] if a else a
         _init(self, CORE, *a, **k)
-        self._rrcnt = 0; self._rrskips = 0; self._rrlast = {}; self._f = 0; self._armed = False; self._rrp = {}; self._rrc = {}
+        self._rrcnt = 0; self._rrskips = 0; self._rrlast = {}; self._rrpost = {}; self._f = 0; self._armed = False; self._rrp = {}; self._rrc = {}
     LH.Host.__init__ = init
     _run = LH.Host.run
 
@@ -79,6 +79,7 @@ def install(outp, script_args):
             if self.r32(rec + 24) == 0 or self.r32(rec) != p['id'] or self.r32(rec + 4) != p['to'] or f - p['f0'] > 2000:
                 del self._rrp[rec]
                 new = self.read(p['to'], p['len'])
+                if p['to'] in RR_DESTS: self._rrpost[(p['w0'], p['off'], p['len'])] = new       # what a read of this key leaves behind (its callback's result too)
                 old = p['snap']
                 nd = sum(1 for a, b in zip(old, new) if a != b) if old != new else 0
                 fr = next((i for i, (a, b) in enumerate(zip(old, new)) if a != b), -1) if nd else -1
@@ -123,8 +124,11 @@ def install(outp, script_args):
             for to, (f0, rid, off, nb, w0, w1) in list(self._rrlast.items()):
                 if f - f0 > 4: continue
                 ln = w1 if nb > 0xFFFFF else nb                  # a whole file: the directory's size
-                ok = int(self.read(to, ln) == rd(w0, off, ln))
-                out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, skip=1, ok=ok, n=(c16 - self._rrcnt) & 0xFFFF)) + chr(10))
+                now = self.read(to, ln); raw = rd(w0, off, ln)
+                post = self._rrpost.get((w0, off, ln))
+                nd_raw = sum(1 for a, b in zip(now, raw) if a != b)             # bytes the callback changed (a sheet's relocated lists)
+                ok = int(now == raw or (post is not None and now == post))      # the file's bytes, or what the last read of this key left (callback applied)
+                out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, skip=1, ok=ok, nd_raw=nd_raw, vs_last=int(post is not None and now == post), n=(c16 - self._rrcnt) & 0xFFFF)) + chr(10))
         self._rrcnt = c16
         if self._f % 2000 == 0: out.flush(); print('frame', self._f, flush=True)
     LH.Host.run = run
