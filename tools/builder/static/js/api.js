@@ -46,5 +46,6 @@ export const api = {
   detectEmulator: () => post('/api/emulator/detect'),
   play: (image, jump) => post('/api/play', { image, jump: !!jump }),
   scenes: discs => get('/api/scenes?discs=' + encodeURIComponent((discs || []).join(','))),
+  rename: selection => post('/api/rename', { selection }),
   bootCheck: image => post('/api/bootcheck', { image }),
 };

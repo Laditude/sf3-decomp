@@ -15,7 +15,7 @@ from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import app_paths, catalog, discs, recipes, launch, pickers, testplay
+import app_paths, catalog, discs, recipes, launch, pickers, testplay, renames
 import wording
 from jobs import Runner
 
@@ -215,6 +215,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = self.body()
             if p == '/api/plan': return self.send(200, make_plan(b.get('selection') or {}))
+            if p == '/api/rename':                       # the Rename characters window: the limits and the characters of the choice's scenarios
+                st = app_paths.load_settings()
+                return self.send(200, renames.table(make_plan(b.get('selection') or {}, st), disc_report(st)))
             if p == '/api/settings':
                 changes = {k: v for k, v in b.items() if k in app_paths.DEFAULTS}
                 return self.send(200, app_paths.save_settings(changes))
