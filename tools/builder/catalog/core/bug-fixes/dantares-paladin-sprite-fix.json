@@ -2,7 +2,7 @@
   "format": 2,
   "id": "tp-dantares-paladin-sprite-fix",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S3",
@@ -20,5 +20,10 @@
   "x-reference": {
     "translation_patcher_item": "Dantares Paladin Sprite Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "switches": [
+    "FIX_SPRITES"
+  ],
+  "discs": [],
+  "x-built": "1 Dec 2026 (branch core-pd): build switch FIX_SPRITES (no C; tools/data/pd_art.py). Rogan: the id word of every entry of CBP41.CHP and CBF41.CHP (S3 and the PD's own files) 0x36 -> 41 (the sets registered under another character's id, so the lookup by Rogan's id found none when he joined). Dantares: S3's CBF01.CHP sheets 4 and 5 (his final tier's field figures) are the PD's (the picture his battle sprite shows; S3's differ from it in 10,412 pixels), the file one sector longer and X022's field row of character 1 (0x06075EE0 + 28 + 20) gets the two sizes (1032, 3901). Jane: her PD sprite and model files are the Premium Disc Standalone's own (jane-pd-data). Eldar: compared with Zero and Fynnding, nothing wrong (docs/ENGINE_NOTES.md, 'Eldar's final tier')."
 }
