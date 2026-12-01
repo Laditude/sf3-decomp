@@ -1384,11 +1384,12 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 
 #if OPT_SCENE_REREAD_SKIP
 /* SCENE_REREAD_SKIP (options.h): a read whose destination still holds the file's bytes is not read. The state, for each of the
- * destinations below at RR_TAB (0x060FC480-0x060FC49F, docs/RAM_SLACK.md), 16 bytes each: the key of the last read into it, two checksums of the
- * destination's bytes taken when a read of that key had finished (in the job, before its callback), and the state: 0 none, a record's address (0x06024400-0x060245FF): that
- * read is under way and will be checksummed (an earlier read of the destination finishing meanwhile leaves it alone), 2 checksums valid. (Every read
- * into a destination is checksummed, the combat's packs and sheets too: each is at most 73 KB, a few milliseconds in a combat of over a second; a
- * rule that only repeated keys count would lose the first skip after every combat.)
+ * destinations below (one: the item pictures, 0x002D0000) at RR_TAB (0x060FC480; 16 bytes an entry, room for a second to 0x060FC49F,
+ * docs/RAM_SLACK.md): the key of the last read into it, two checksums of the destination's bytes taken when that read had finished (in the
+ * job, before its callback: a read with a callback is not kept, its callback may change the bytes), and the state: 0 none, a record's address
+ * (0x06024400-0x060245FF): that read is under way and will be checksummed (an earlier read of the destination finishing meanwhile leaves it
+ * alone), 2 checksums valid. Every read into the destination is checksummed (the face sets too: at most RR_MAXLEN bytes), so that the first
+ * skip after a combat is not lost.
  * The key is the file's directory entry (its two words: the disc address and the size, so another bank's file never matches), the byte offset and the
  * bytes (a whole-file read: the directory's size). RR_CNT (0x060FC4A0, four halfwords): skipped reads, skipped read-aheads, regions that
  * had changed, reads kept. The cache is purged before each pass (CCR = 0x11, as sgl_cache_purge_all 0x06016F42): the loader's bytes are written
@@ -1399,21 +1400,19 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #define RR_MAXLEN           0x40000                    /* the longest region kept (the time of its two passes) */
 #define RR_E(i)             (RR_TAB + (i) * 16)                /* +0 key, +4 and +8 the checksums, +12 the state */
 #define RR_BUMP(n)          MEM16(RR_CNT + (n) * 2) = MEM16(RR_CNT + (n) * 2) + 1
-#define RR_N                2
+#define RR_N                1
 
-/* a destination's entry, else -1: the item pictures (file 0xE5, 0x002D0000), the leader's field sprite sheet (X008 0x060559E4, 0x002E8000) */
+/* a destination's entry, else -1: the item pictures (file 0xE5, 0x002D0000). (The leader's field sprite sheet, 0x002E8000, is not kept: its read has a
+ * callback, X008's 0x060559D0 registering the sheet, which changes the bytes in place; a skip would run it again on its own result. A read with a
+ * callback is never skipped: rr_decide) */
 static inline __attribute__((always_inline)) s32 rr_idx(u32 to)
 {
-    if (to == 0x002D0000)
-        return 0;
-    if (to == 0x002E8000)
-        return 1;
-    return -1;
+    return to == 0x002D0000 ? 0 : -1;
 }
 
 static inline __attribute__((always_inline)) u32 rr_dest(s32 i)
 {
-    return i ? 0x002E8000 : 0x002D0000;
+    return 0x002D0000 + i * 0;
 }
 
 /* a read's key: the file's directory entry, the offset and the bytes */
@@ -1488,12 +1487,17 @@ static inline __attribute__((always_inline)) u32 rr_ahead(s32 id, s32 offset, s3
 /* a read into a destination of the table (rec: its record, just set; slot: the file's load slot, 0 none): 1 when it is not to be read. The skip
  * needs the key and checksums to agree and no other queued read of the file or touching the region; it closes the read-ahead that the file's slot may
  * hold. Not skipped: the entry takes this read's key, pending on this record (the job fills in its checksums when the read has finished) */
-static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 offset, s32 bytes, u32 rec, u32 slot)
+static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 offset, s32 bytes, u32 rec, u32 slot, u32 cb)
 {
     u32 d, key, len, r, rt, rl, e;
     s32 i = rr_idx(to);
     if (i < 0 || (u32)id >= MEM32(0x06024614))
         return 0;
+    if (cb) {                                      /* a callback may change the bytes: the destination is not known by any key now */
+        MEM32(RR_E(i) + 12) = 0;
+        MEM32(RR_E(i)) = 0;
+        return 0;
+    }
     d = MEM32(0x06024618) + id * 12;
     len = rr_len(d, bytes);
     key = rr_key(d, offset, len);
@@ -1560,7 +1564,7 @@ static inline __attribute__((always_inline)) void rr_done(u32 rec)
         return 99; \
     }
 #define RR_CB_CHECK         MEM32(rec + 28) = 0; \
-    if (to && (rrskip = rr_decide(id, to, offset, bytes, rec, slot))) \
+    if (to && (rrskip = rr_decide(id, to, offset, bytes, rec, slot, cb))) \
         MEM32(rec + 28) = RR_MARK
 #define RR_IF_MISS          if (!rrskip)
 #else
