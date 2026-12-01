@@ -3092,7 +3092,9 @@ ORIG(0x0608030C) void x013_snapshot(void)
         if ((u32)(c - 73) < 5 || (u32)(c - 123) < 5 || c == 145 || c == 164)
             U_BARRIER(r) |= 0xF0;
 #else
-        if (c == 145 || c == 166 || c == 162 || c == 185 || c == 187 || (c == 164 && !x002_flag(0)))
+        /* option FIX_PD_YASHA_RULE: the PD's Yasha (id 0xB9 = 185, battle 122) is not S3's Fortress Gate: no barrier in the PD's bank */
+        if (c == 145 || c == 166 || c == 162 || (c == 185 && !(OPT_FIX_PD_YASHA_RULE && OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD)) ||
+            c == 187 || (c == 164 && !x002_flag(0)))
             U_BARRIER(r) |= 0xF0;
 #endif
     }
