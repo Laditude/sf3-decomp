@@ -2,7 +2,7 @@
   "format": 2,
   "id": "tp-pd-portraits",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 80,
   "applies_to": [
     "S3"
@@ -15,5 +15,12 @@
     "translation_patcher_item": "PD Portraits",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "14 Nov 2026 (the user, open questions 17): make menu and status versions (64x64 and 32x32) of the Premium Disc's dialogue faces too, so they show on every screen."
+  "x-decided": "14 Nov 2026 (the user, open questions 17): make menu and status versions (64x64 and 32x32) of the Premium Disc's dialogue faces too, so they show on every screen.",
+  "switches": [
+    "PD_PORTRAITS"
+  ],
+  "needs_linked": "PD",
+  "discs": [],
+  "x-built": "1 Dec 2026 (branch core-pd): build switch PD_PORTRAITS (decomp/include/options.h; no C: tools/data/pd_art.py reads the player's S3 and PD discs; banks_build.py pd_art_files for the all-in-one, recipes.py pd_art_step for the Scenario 3 recipe). Every face 0-179 of X022's table whose KAO block the PD draws otherwise (found by comparing the two discs' streams) takes the PD's block in S3's own file, offset and slot: the final tier of Synbios (0), Dantares (1), Irene (6), Julian (7), Medion (20), Campbell (21), Edmund (42) and Jane (59: S3's blocks are empty). The status portrait (FACE64A-D, through X017's slot table, a slot nobody else reads) and the menu face (FACE32A-D entry 4 c + tier: 2 x 2 means, at most 8-24 colours a picture, the file's shared palette) are made from the same face. S3's X022 table, the module files are not touched; off: every file is the disc's.",
+  "x-open": "Jane's base and first-tier blocks (KAO059 slots of 4,096 bytes; the PD's are 6,144) stay S3's: she only ever has her final class. Her status slot is S3's placeholder slot 2 of FACE64C/D (read by her row only)."
 }
