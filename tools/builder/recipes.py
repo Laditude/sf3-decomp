@@ -999,7 +999,7 @@ def space_check(job, dirs, discs, extra_gb=1.5):
     job.say(wording.t('msg.build.space_ok', free=f'{min(shutil.disk_usage(d).free for d in by.values()) / 2 ** 30:.1f}', need=f'{need / 2 ** 30:.1f}'))
 
 
-def banks_run(job, plan, ctx):
+def _banks_run(job, plan, ctx, work, final):
     scen = BANK_SCENARIOS[plan['recipe']]
     pd = scen == 'PD'                                # (27 Nov 2026) the PD Standalone: this recipe's steps without S3's scene files
     sname = wording.t('slot.' + scen)
@@ -1009,8 +1009,8 @@ def banks_run(job, plan, ctx):
     out_dir, prefix = ctx['output_dir'], ctx['prefix']
     os.makedirs(out_dir, exist_ok=True)
     space_check(job, [out_dir, app_paths.DATA_DIR, os.environ.get('TMP') or out_dir], ctx['discs'])
-    work = os.path.join(out_dir, 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(prefix)).strip('_'))
-    if os.path.isdir(work): shutil.rmtree(work)          # a fresh copy and fresh builds (each stage's stamp is checked)
+    if os.path.isdir(final): shutil.rmtree(final)         # a fresh copy and fresh builds (each stage's stamp is checked)
+    if os.path.isdir(work): shutil.rmtree(work)
     banks, copy, tmp = (os.path.join(work, n) for n in ('banks', 'copy', 'tmp'))
     os.makedirs(tmp)
     # the scenario's content: the files, port and tables the tools made from the player's discs (22 Nov 2026: workdisc.py,
@@ -1135,9 +1135,94 @@ def banks_run(job, plan, ctx):
     if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
     sd = scenes_dir                                                 # (as the S3 recipe's record: {disc: [names]})
     plan['rebuilt_scenes'] = {scen: sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
-    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')), build=build_facts(banks, copy, scen))
+    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')), build=_remap(build_facts(banks, copy, scen), work, final))
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the temporary work folder on the fast disk (1 Dec 2026, sheet IO1): a build's work folder (banks, copy, tmp: its compile
+# and link results, the copies of the caches, the work-disc copy) is read and written during the build only; the output
+# folder's disk (a hard disk) was its bottleneck. SF3_BUILD_WORK_FAST names a folder on another (fast) disk (default
+# D:\SF3Syncuild_work; empty: off; no such disk: off): the build runs in <it>/<name>.<pid>, and when it ends (done or
+# not) the few files other tools read afterwards (layer/, images/, every flags.txt of banks/) are copied to
+# <output folder>/build_work/<name>/banks as before, and the fast folder is deleted. Folders of a build that died (older
+# than FAST_STALE_HOURS) are swept at the next build. A plain copy, no link: nothing can follow a link into the other disk.
+
+FAST_ENV, FAST_DEFAULT, FAST_STALE_HOURS = 'SF3_BUILD_WORK_FAST', 'D:\\SF3Sync\\build_work', 12
+
+
+def work_name(prefix):
+    return re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(prefix)).strip('_')
+
+
+def fast_work_root(out_dir, ctx=None):
+    """the fast disk's folder for temporary work folders, or None (off: the variable empty, no such disk, the output folder on that
+    disk already, a data-only or layout-recording build, which read the whole work folder afterwards)"""
+    root = os.environ.get(FAST_ENV, FAST_DEFAULT)
+    if not root or (ctx or {}).get('no_fast') or (ctx or {}).get('data_only'): return None
+    drive = os.path.splitdrive(root)[0]
+    if not drive or not os.path.isdir(drive + os.sep): return None
+    if os.path.normcase(os.path.splitdrive(os.path.abspath(out_dir))[0]) == os.path.normcase(drive): return None
+    try:
+        os.makedirs(root, exist_ok=True)
+        for n in os.listdir(root):
+            d = os.path.join(root, n)
+            if os.path.isdir(d) and time.time() - os.path.getmtime(d) > FAST_STALE_HOURS * 3600: shutil.rmtree(d, ignore_errors=True)
+    except OSError:
+        return None
+    return root
+
+
+def _remap(build, work, final):
+    """the record's build facts with the work folder's path as the output folder's (the files were copied there)"""
+    if build and build.get('banks') and work != final:
+        b = os.path.abspath(build['banks'])
+        if os.path.normcase(b).startswith(os.path.normcase(os.path.abspath(work))):
+            build['banks'] = os.path.join(final, b[len(os.path.abspath(work)):].lstrip('\\/'))
+    return build
+
+
+def keep_after_build(work, final):
+    """copies what tools read after a build (banks/layer, banks/images, banks/**/flags.txt) from WORK to FINAL, in the same places;
+    image_files.json names the folder it was made in: FINAL's"""
+    src = os.path.join(work, 'banks')
+    for sub in ('layer', 'images'):
+        if os.path.isdir(os.path.join(src, sub)): shutil.copytree(os.path.join(src, sub), os.path.join(final, 'banks', sub), dirs_exist_ok=True)
+    for root, _, files in os.walk(src):
+        if 'flags.txt' in files:
+            rel = os.path.relpath(root, src)
+            if rel.split(os.sep)[0] in ('layer', 'images'): continue
+            os.makedirs(os.path.join(final, 'banks', rel), exist_ok=True)
+            shutil.copy2(os.path.join(root, 'flags.txt'), os.path.join(final, 'banks', rel, 'flags.txt'))
+    for p in glob.glob(os.path.join(final, 'banks', 'images', '*', 'image_files.json')):
+        try:
+            j = json.load(open(p, encoding='utf-8'))
+            j['banks'] = os.path.join(final, 'banks')
+            with open(p, 'w', encoding='utf-8', newline='\n') as f: json.dump(j, f, indent=1)
+        except (OSError, ValueError): pass
+
+
+def on_fast_disk(run_body):
+    """RUN_BODY(job, plan, ctx, work, final) as a recipe's run: its work folder on the fast disk when there is one"""
+    def go(job, plan, ctx):
+        out_dir = ctx['output_dir']
+        final = os.path.join(out_dir, 'build_work', work_name(ctx['prefix']))
+        root = fast_work_root(out_dir, ctx)
+        if not root: return run_body(job, plan, ctx, final, final)
+        work = os.path.join(root, '%s.%d' % (work_name(ctx['prefix']), os.getpid()))
+        try:
+            return run_body(job, plan, ctx, work, final)
+        finally:
+            try:
+                if os.path.isdir(os.path.join(work, 'banks')): keep_after_build(work, final)
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+    go.__doc__ = run_body.__doc__
+    return go
+
+
+banks_run = on_fast_disk(_banks_run)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1180,14 +1265,14 @@ def definitive_info():
     return out
 
 
-def definitive_run(job, plan, ctx):
+def _definitive_run(job, plan, ctx, work, final):
     given = linked_discs(ctx['discs'])
     for s in ('S3',) + ALL_SCENARIOS:
         if s not in given: raise Failed(wording.t('msg.build.banks.disc_missing', disc=wording.t('slot.' + s)))
     out_dir, prefix = ctx['output_dir'], ctx['prefix']
     os.makedirs(out_dir, exist_ok=True)
     space_check(job, [out_dir, app_paths.DATA_DIR, os.environ.get('TMP') or out_dir], ctx['discs'])
-    work = os.path.join(out_dir, 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(prefix)).strip('_'))
+    if os.path.isdir(final): shutil.rmtree(final)
     if os.path.isdir(work): shutil.rmtree(work)
     banks, copy, tmp = (os.path.join(work, n) for n in ('banks', 'copy', 'tmp'))
     os.makedirs(tmp)
@@ -1295,13 +1380,15 @@ def definitive_run(job, plan, ctx):
                                         if f.startswith('X1') and f.endswith('.BIN')) for s in ALL_SCENARIOS}
     write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')),
                  built={'campaign_select': True, 'synchronology': sync, 'scenarios': ['S3'] + list(ALL_SCENARIOS)},
-                 build=build_facts(banks, copy, 'all'))
+                 build=_remap(build_facts(banks, copy, 'all'), work, final))
     if data_only:
         import dataonly_manifest
         dataonly_manifest.write(prefix, data_only['layout'], job.say)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
+
+definitive_run = on_fast_disk(_definitive_run)
 
 RECIPES = {
     # (24 Nov 2026: the S3 builds' engine is laid out from scratch too, relink_engine)
