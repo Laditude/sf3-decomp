@@ -760,6 +760,21 @@ def yasha():
               f'class 145 (0x85): off {h(g(ro, 0x85))}, on {h(g(rh, 0x85))}')
 
 
+def garosh():
+    """FIX_GAROSH_GROWTH: the bytes that differ between the builds (X033, X031), and x033_growth_promoted (0x0607871C) / x031_growth_promoted
+    (0x0604CEE0) for Garosh's class row (0x24 / 0x4C) at level 25 (his HP between its level-20 and level-30 values), the random draws stubbed to 0"""
+    _dirs('b/off', 'b/on')
+    for mod, base, fn, row in (('X033', 0x06078000, 0x0607871C, 0x0607C95D), ('X031', 0x0604C800, 0x0604CEE0, 0x06051121)):
+        c = Case(mod, base)
+        dif = [(base + i, a, b) for i, (a, b) in enumerate(zip(c.off, c.on)) if a != b]
+        print(f'[garosh {mod}] bytes differing off/on: {[(hex(a), hex(x), hex(y)) for a, x, y in dif]}; row at {row:08X}: '
+              f'{c.off[row - base]:#x} {c.off[row - base + 1]:#x} (character, class), HP curve off {list(c.off[row - base + 2:row - base + 10])}, on {list(c.on[row - base + 2:row - base + 10])}')
+        c.stub(0x060137BC, [0])
+        for lv in (19, 25, 30):
+            ro, rh = c.run(fn, (lv, 100, row + 2, 999))
+            print(f'    level {lv}: gain off {ro[0]}, on {rh[0]}')
+
+
 CASES = {
     'parts_pool': parts_pool, 'pcm_return': pcm_return,
     'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
@@ -775,7 +790,7 @@ CASES = {
     'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
     'save_dir': save_dir, 'save_dir_pd': lambda: save_dir(True),
-    'yasha': yasha, 
+    'yasha': yasha, 'garosh': garosh, 
 }
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES):

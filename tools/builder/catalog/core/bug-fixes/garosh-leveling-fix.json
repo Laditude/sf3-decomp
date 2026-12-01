@@ -2,7 +2,7 @@
   "format": 2,
   "id": "tp-garosh-leveling-fix",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -10,8 +10,15 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_GAROSH_GROWTH"
   },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_GAROSH_GROWTH"
+  ],
   "x-type": "Growths",
   "x-patcher-items": [
     "Garosh Leveling Fix",
@@ -21,5 +28,6 @@
     "translation_patcher_item": "Garosh Leveling Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "11-13 Nov 2026 (the user, item sheet): every story uses the S3 class rows of the foundation tables, which fixes S1 Hagane's MP at 21-30 (Work/analysis/growth_variations.md: the curves are otherwise the same on all discs); Garosh's level-30 HP value 0x0C becomes 0x79; no other growth oddities known; just change the value (no long tests for a known single value). The unpromoted stat-cap overflow is its own bug fix (stat-cap-fix)."
+  "x-decided": "11-13 Nov 2026 (the user, item sheet): every story uses the S3 class rows of the foundation tables, which fixes S1 Hagane's MP at 21-30 (Work/analysis/growth_variations.md: the curves are otherwise the same on all discs); Garosh's level-30 HP value 0x0C becomes 0x79; no other growth oddities known; just change the value (no long tests for a known single value). The unpromoted stat-cap overflow is its own bug fix (stat-cap-fix).",
+  "x-built": "1 Dec 2026 (branch core-fixes): engine switch FIX_GAROSH_GROWTH (decomp/include/options.h; Definitive preset), a data byte (DATA_AT) in the two copies of the class rows the level-up reads: X033 0x0607C965 (decomp/s3/x033.c) and X031 0x06051129 (decomp/s3/x031.c), Garosh's class 0x4C HP curve entry (the level-30 value) 0x0C -> 0x79. Hagane: S1's own disc row (MP 26) is never used: S1's builds run S3's X033 and X031 with S1's start rows only (banks_build.py), and S3's row holds 36, so the Hagane part needs no change. The same rows sit in X046 (the debug combat test's character table) and are left as they are."
 }
