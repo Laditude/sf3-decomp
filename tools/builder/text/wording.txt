@@ -1159,9 +1159,11 @@ item.tp-pcs-with-enemy-weaknesses-fix.description	Rock and others share types wi
 item.tp-pcs-with-enemy-weaknesses-fix.name	Mixed Weakness
 item.tp-pcs-with-enemy-weaknesses-fix.notes	The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.
 item.tp-pcs-with-enemy-weaknesses-fix.summary	Rock is no longer weak to Demon attacks.
-item.tp-pd-portraits.description	Replaces Scenario 3's portraits with the Premium Disc's portraits for Dantares, Irene and Edmund.\n\nIn the translation patcher this is "PD Portraits": Scenario 3 uses the Premium Disc's portraits for final promotions (Synbios, Dantares, Irene, Julian, Medion, Edmund, Jane).
+item.tp-pd-portraits.changes	Dialogue faces of the final promotions: Synbios, Dantares, Irene, Julian, Medion, Campbell, Edmund, Jane\nStatus portraits (64 x 64) and menu faces (32 x 32) made from them
+item.tp-pd-portraits.description	Replaces Scenario 3's final-promotion faces with the ones the Premium Disc draws, read from your Premium Disc when the build runs.\n\nComparing the two discs, the Premium Disc redraws the dialogue face of the last promotion of Synbios, Dantares, Irene, Julian, Medion, Campbell and Edmund (Synbios's and Medion's only in colouring) and gives Jane a face, which Scenario 3 has none of. The translation patcher's list names the same, without Campbell. Each of these also gets a status-page portrait (64 x 64) and a menu face (32 x 32) made from the same picture, so the new face shows on every screen, not only in conversations. Menu faces are reduced to a few colours so they fit the file.
+item.tp-pd-portraits.known_issues	Jane's first two promotion tiers keep Scenario 3's empty faces: she only ever has her final class.\nThe menu faces (32 x 32) are scaled down from the dialogue faces, so they are softer than the hand-drawn ones.
 item.tp-pd-portraits.name	PD Portraits
-item.tp-pd-portraits.summary	Scenario 3 uses the Premium Disc's portraits for Dantares, Irene and Edmund.
+item.tp-pd-portraits.summary	Scenario 3 shows the Premium Disc's redrawn faces for the final promotions of Synbios, Dantares, Irene, Julian, Medion, Campbell and Edmund, and gives Jane one, on every screen.
 item.tp-reserves-available-in-shops.name	Reserves in shops
 item.tp-reserves-available-in-shops.summary	Characters in reserve can use Scenario 1's shops and blacksmith.
 item.tp-reserves-available-in-town.description	Out of battle, the field menu's member list shows the whole force, the members in reserve too, as it does at HQ, so their status pages (and their friendships) can be opened in any town. In battle the list is as before.
