@@ -11,15 +11,14 @@ builds the variants for review; it is also the data that hook would read.
 data/weapon_models/item_colours.json, one spec per item id (colours '#rrggbb'; all but blade/guard/grip optional):
   blade    the blade's faces                      blade2   its +y half (two-tone facets: a crystal blade)
   tip      the four faces at its point            fuller   a strip down the blade's middle, both sides (+2 polygons:
-  guard    the cross-guard and knuckle bow                 the blade's cross-section becomes a hexagon, no overlap;
-                                                           fuller_width: its share of the blade's width, 0.4)
-  jewel    the guard's two centre faces           grip     the handle
+  guard    the cross-guard                                 on a four-faced blade; a flat middle face is recoloured)
+                                                           fuller_width: a four-faced blade's strip, 0.4 of the width
+  jewel    the guard's centre (+4 polygons)       grip     the handle
   pommel   the pommel (the guard's colour if not given)
-A weapon's parts are found by geometry, not by polygon order (the weapon lies in its mount's frame: grip at the
-origin, blade along -z): the blade is the colour group reaching the tip, the grip the group across the origin,
-the rest trim (pommel past the grip's end on the axis, guard otherwise). The disc's sword (30 flat polygons in
-three colours, 17 of S3's 20 sword sub-models) takes every key; Rogan's (a textured blade: its textures take the
-blade colour by brightness) and Produn's (a pole sword, no pommel) take the colours."""
+Roles are found by geometry, not by polygon order (the weapon lies in its mount's frame: grip at the origin, blade
+along -z). The disc's sword (31 flat polygons, 18 of S3's 20 sword sub-models) takes every key: its blade has a flat
+middle face each side (the fuller, 0 polygons); its bar guard's sides split for the jewel (+4). Produn's (a textured
+blade: its textures take the blade colour by brightness) takes the colours. docs/WEAPON_MODELS.md "Item colours"."""
 import os, sys, json, math, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,35 +68,60 @@ class Weapon:
     def corners(self, p): return [self.pts[v] for v in p['vs']]
 
     def roles(self):
-        """[role of each polygon]: blade, tip, guard, jewel, grip, pommel"""
+        """[role of each polygon]: blade, tip (touching the point), middle (a blade's flat middle face), guard, jewel,
+        grip, pommel. The blade is the colour group reaching the point (textured polygons one group); the grip the
+        thinnest polygons across the origin (the mount); past the grip's end the pommel; the rest guard"""
         P = self.polys
-        zs = [[c[2] for c in self.corners(p)] for p in P]
+        cs = [self.corners(p) for p in P]
+        zs = [[c[2] for c in q] for q in cs]
         tip = min(range(len(P)), key=lambda i: min(zs[i]))
-        bkey = self.key(P[tip])
-        groups = {}
-        for i, p in enumerate(P): groups.setdefault(self.key(p), []).append(i)
-        span = lambda g: (min(min(zs[i]) for i in g), max(max(zs[i]) for i in g))
-        across = [k for k, g in groups.items() if k != bkey and span(g)[0] < 0 < span(g)[1]]
-        thick = lambda g: max(max(abs(c[0]), abs(c[1])) for i in g for c in self.corners(P[i]))
-        gkey = min(across, key=lambda k: thick(groups[k])) if across else None
-        gtop = span(groups[gkey])[1] if gkey is not None else 0.0
-        bz = span(groups[bkey]); blen = bz[1] - bz[0]
+        bkey, zt = self.key(P[tip]), min(zs[tip])
+        blade = {i for i, p in enumerate(P) if self.key(p) == bkey}
+        thick = lambda i: max(max(abs(c[0]), abs(c[1])) for c in cs[i])
+        across = [i for i in range(len(P)) if i not in blade and min(zs[i]) < 0 < max(zs[i])]
+        t0 = min((thick(i) for i in across), default=0.0)
+        grip = {i for i in across if thick(i) <= 1.5 * t0 + 0.05}
+        gtop = max((max(zs[i]) for i in grip), default=0.0)
         out = []
         for i, p in enumerate(P):
-            k, cs = self.key(p), self.corners(p)
-            u = [self.pts[v] for v in dict.fromkeys(p['vs'])]
-            cx, cy = sum(c[0] for c in u) / len(u), sum(c[1] for c in u) / len(u)
-            if k == bkey:
-                out.append('tip' if max(zs[i]) < bz[0] + 0.1 * blen else 'blade')
-            elif k == gkey:
-                out.append('grip')
-            elif min(zs[i]) >= gtop - 0.05 and all(abs(c[0]) < 0.6 and abs(c[1]) < 0.6 for c in cs):
-                out.append('pommel')
+            n = p['n']; ln = math.sqrt(sum(v * v for v in n)) or 1.0
+            if i in blade:
+                if min(zs[i]) < zt + 0.05: out.append('tip')
+                elif not self.textured(p) and abs(n[1]) < 0.05 * ln and abs(n[0]) > 0.9 * ln: out.append('middle')
+                else: out.append('blade')
+            elif i in grip: out.append('grip')
+            elif min(zs[i]) >= gtop - 0.05: out.append('pommel')
             else:
-                n = p['n']; ln = math.sqrt(sum(v * v for v in n)) or 1.0
-                jewel = abs(n[1]) < 0.1 * ln and abs(n[0]) > 0.3 * ln and abs(cy) < 0.3 and abs(cx) < 1.5
+                u = [self.pts[v] for v in dict.fromkeys(p['vs'])]
+                cx, cy = sum(c[0] for c in u) / len(u), sum(c[1] for c in u) / len(u)
+                jewel = (len(u) == 3 and abs(n[1]) < 0.1 * ln and abs(n[0]) > 0.3 * ln and abs(cy) < 0.3
+                         and abs(cx) < 1.5)                   # a pyramid guard's centre faces (the rapier's)
                 out.append('jewel' if jewel else 'guard')
         return out
+
+    def jewel_band(self, roles, colour, frac=0.22):
+        """a band of colour across the middle of a bar guard's flat sides: each of its four side faces (halves of a
+        side, meeting at y = 0) split there, the inner part the jewel (+4 polygons, the guard's surface unchanged)"""
+        sides = [i for i, r in enumerate(roles) if r == 'guard' and abs(self.polys[i]['n'][0]) > 0.9
+                 and abs(self.polys[i]['n'][2]) < 0.1 and len(set(self.polys[i]['vs'])) == 4]
+        quads = []
+        for i in sides:
+            cs = self.corners(self.polys[i])
+            peak = sorted([c for c in cs if abs(c[1]) < 0.02], key=lambda c: c[2])
+            outer = sorted([c for c in cs if abs(c[1]) >= 0.02], key=lambda c: c[2])
+            if len(peak) != 2 or len(outer) != 2: continue
+            quads.append((i, peak, outer))
+        if len(quads) != 4: return False
+        lerp = lambda a, b: tuple(a[k] + frac * (b[k] - a[k]) for k in range(3))
+        for i, peak, outer in quads:
+            p = self.polys[i]; n = tuple(p['n'])
+            mid = [lerp(peak[0], outer[0]), lerp(peak[1], outer[1])]
+            self.reshape(p, [mid[0], outer[0], outer[1], mid[1]], n)
+            attr = bytearray(p['attr']); struct.pack_into('>H', attr, 6, word(colour))
+            self.polys.append(dict(n=list(n), vs=[self.add_point(c, n) for c in (peak[0], mid[0], mid[1], peak[1])],
+                                   attr=attr))
+            roles.append('jewel')
+        return True
 
     def long_faces(self, roles):
         """the blade's four long faces (a diamond cross-section: ridge at y = 0, edges at x = 0), or None"""
@@ -194,20 +218,22 @@ def apply(d, spec):
     W = Weapon(d)
     roles = W.roles()
     log = []
-    if spec.get('fuller') and not W.fuller(roles, spec['fuller'], spec.get('fuller_width', 0.4)):
-        log.append('no fuller: the blade is not the four-faced kind')
-    upper = set()
-    for i, (p, r) in enumerate(zip(W.polys, roles)):
-        if r == 'blade' and spec.get('blade2') and p['n'][1] > 0.05 and abs(p['n'][0]) > 0.3: upper.add(i)
-    pick = dict(blade=spec['blade'], tip=spec.get('tip', spec['blade']), guard=spec['guard'],
-                jewel=spec.get('jewel', spec['guard']), grip=spec['grip'], pommel=spec.get('pommel', spec['guard']),
-                fuller=spec.get('fuller'))
+    if spec.get('fuller') and 'middle' not in roles and not W.fuller(roles, spec['fuller'], spec.get('fuller_width', 0.4)):
+        log.append('no fuller: the blade has no flat middle and is not the four-faced kind')
+    if spec.get('jewel') and 'jewel' not in roles and not W.jewel_band(roles, spec['jewel']):
+        log.append('no jewel: the guard is neither a pyramid nor a bar')
+    upper = {i for i, (p, r) in enumerate(zip(W.polys, roles))
+             if r in ('blade', 'tip') and spec.get('blade2') and p['n'][1] > 0.05 and abs(p['n'][0]) > 0.3}
+    pick = dict(blade=spec['blade'], guard=spec['guard'], jewel=spec.get('jewel', spec['guard']), grip=spec['grip'],
+                pommel=spec.get('pommel', spec['guard']), fuller=spec.get('fuller'),
+                middle=spec.get('fuller', spec['blade']))
     tex_blade = set()
     for i, (p, r) in enumerate(zip(W.polys, roles)):
         if W.textured(p):
             if r in ('blade', 'tip'): tex_blade.add(struct.unpack_from('>H', p['attr'], 2)[0])
             continue
-        c = spec['blade2'] if i in upper else pick[r]
+        c = (spec['tip'] if r == 'tip' and spec.get('tip') else spec['blade2'] if i in upper else
+             spec['blade'] if r == 'tip' else pick[r])
         struct.pack_into('>H', p['attr'], 6, word(c))
     npt, npl, data = W.bytes()
     m = makepack.rebuild_mesh(W.m, {W.index: (npt, npl, data)})
@@ -283,8 +309,8 @@ def render(d, turn=0.55, size=(230, 520), bg=(38, 38, 46), zrange=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('image'); ap.add_argument('out')
-    ap.add_argument('--who', nargs='*', default=['Synbios:0:1', 'Rogan:1:1', 'Produn:1:1'],
-                    help='name:tier:slot sub-models (Work/rigs/rigs.json keys)')
+    ap.add_argument('--who', nargs='*', default=['Synbios:0:1', 'Produn:1:1'],
+                    help='name:tier:slot sub-models (Work/rigs/rigs.json keys: slot 1 the first)')
     ap.add_argument('--icons', help='folder of icon PNGs named <item id>.png, drawn on the sheet')
     a = ap.parse_args()
     from PIL import Image, ImageDraw
@@ -297,7 +323,7 @@ def main():
     for who in a.who:
         name, tier, slot = who.split(':')
         c = _char(name)
-        d = makepack.sub_models(disc, t, c, int(tier))[int(slot)]
+        d = makepack.sub_models(disc, t, c, int(tier))[int(slot) - 1]     # the survey counts slots from 1
         cells = [('stock', d, [])]
         for iid, s in sp.items():
             nd, log = apply(d, s)
