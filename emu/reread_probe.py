@@ -21,7 +21,7 @@ LOAD_CB = 0x06012238
 ENTRIES = {0x06012238: 'cb', 0x0601249C: 'file', 0x060124BC: 'queue', 0x060124DC: 'part'}   # 1ST's loader entries (some are not calls of s1st_load_cb)
 RECS = 0x06024400
 DIR_PTR = 0x06024618
-RR_CNT = 0x060FC4B0                                     # SCENE_REREAD_SKIP's counters: four halfwords (skipped reads, skipped read-aheads, changed regions, reads kept)
+RR_CNT = 0x060FC4A0                                     # SCENE_REREAD_SKIP's counters: four halfwords (skipped reads, skipped read-aheads, changed regions, reads kept)
 RR_DESTS = (0x002D0000, 0x002E8000)
 WRAM = ((0x00200000, 0x00300000), (0x06000000, 0x06100000))
 
@@ -58,7 +58,7 @@ def main():
     def init(self, *a, **k):
         k.pop('core', None); a = a[1:] if a else a
         _init(self, CORE, *a, **k)
-        self._rrcnt = 0; self._f = 0; self._armed = False; self._rrp = {}; self._rrc = {}
+        self._rrcnt = 0; self._rrskips = 0; self._f = 0; self._armed = False; self._rrp = {}; self._rrc = {}
     LH.Host.__init__ = init
     _run = LH.Host.run
 
@@ -114,6 +114,11 @@ def main():
                     if to in RR_DESTS: cand.append((rid, to, off, nb, w0, w1))
                     continue
                 ln = self.r32(rec + 12)
+                if rd is not None and self.r32(rec + 28) == 3 and to in RR_DESTS and ln:     # the engine's own "read by doing nothing"
+                    ok = int(self.read(to, ln) == rd(w0, off, ln))
+                    out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, skip=1, ok=ok)) + '\n')
+                    self._rrskips += 1
+                    continue
                 if not ln or not in_wram(to, ln):
                     out.write(json.dumps(dict(f=f, sc=sc, en=en, id=rid, to=to, off=off, bytes=nb, len=ln, w0=w0, w1=w1, other=1)) + '\n')
                     continue
