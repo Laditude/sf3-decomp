@@ -22,7 +22,7 @@ ENTRIES = {0x06012238: 'cb', 0x0601249C: 'file', 0x060124BC: 'queue', 0x060124DC
 RECS = 0x06024400
 DIR_PTR = 0x06024618
 RR_CNT = 0x060FC4A0                                     # SCENE_REREAD_SKIP's counters: four halfwords (skipped reads, skipped read-aheads, changed regions, reads kept)
-RR_DESTS = (0x002D0000,)
+RR_DESTS = (0x002D0000, 0x002E8000)
 WRAM = ((0x00200000, 0x00300000), (0x06000000, 0x06100000))
 
 
