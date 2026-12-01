@@ -598,8 +598,8 @@ Record: X002 item row (x002_item_row 0x0602BC48: 0x0602D54C + 24 x id). The Engi
 | `flag_names` | info | the flags in words |  |
 | `requires` | id/hex 8 | equip rules, bits: 1 promoted, 2 second promotion, 4 hero list (hero_list), 8 male, 0x10 female | +4; x002_can_equip 0x0602BC84 |
 | `requires_names` | info | the equip rules in words |  |
-| `range_max` | nibble | attack range, farthest (cells) | +5 high nibble; X012 0x0607337C |
-| `range_min` | nibble | attack range, nearest (cells) | +5 low nibble |
+| `range_max` | nibble | attack range, farthest (cells; 4 and 5 need the Framework item New Attack Targeting, whose reach is the plain diamond: cells within that many steps; 6 and more reach nothing) | +5 high nibble; X012 0x0607337C, diamonds 0x0607B97C |
+| `range_min` | nibble | attack range, nearest (cells; at most the farthest; 0 and 1 are the same) | +5 low nibble |
 | `attack` | u8 | attack added when worn | +6 |
 | `defence` | u8 | defence added when worn | +7 |
 | `attack_rank` | u8 | row of the weapon-skill attack bonus (weapon_ranks): bonus = attack_bonus[rank][skill level] | +8; X002 recompute, table 0x0602D39C |
@@ -643,22 +643,22 @@ Record: X002 spell record (x002_spell_data, export 39: 0x0602F16C + 20 x id). Th
 | `element` | u8 | 0 earth (none) 1 fire 2 ice 3 spark 4 wind 5 light 6 dark (resistance index) | +2 |
 | `element_name` | info |  |  |
 | `formula` | u8 | damage formula: 0 magic (power + magic bonus vs resistance), 1 breath, 2 fixed | +3; X013 0x06081AD8 |
-| `L1_range_max` | nibble | level 1: farthest target (cells; at most 3: X012's diamond table; 9/8 = Tremor's and Rockfall's scene markers) | +4 high nibble; X012 0x060733FC |
+| `L1_range_max` | nibble | level 1: farthest target (cells; at most 3, 5 with the Framework item New Attack Targeting: X012's diamond table; 9/8 = Tremor's and Rockfall's scene markers) | +4 high nibble; X012 0x060733FC |
 | `L1_range_min` | nibble | nearest target (cells) | +4 low nibble |
 | `L1_area` | u8 | area: 1 one cell, 2 plus (5), 3 diamond radius 2 (13), 4 everyone; an unused level reads range 0, area 1, MP 0, power 0 | +5; X012 0x06072450, shapes 0x0607B9D8 |
 | `L1_mp` | u8 | MP cost | +6 |
 | `L1_power` | u8 | power (damage or healing; Attack/Resist buffs: not used, the engine adds 15 / 30) | +7 |
-| `L2_range_max` | nibble | level 2: farthest target (cells; at most 3: X012's diamond table; 9/8 = Tremor's and Rockfall's scene markers) | +8 high nibble; X012 0x060733FC |
+| `L2_range_max` | nibble | level 2: farthest target (cells; at most 3, 5 with the Framework item New Attack Targeting: X012's diamond table; 9/8 = Tremor's and Rockfall's scene markers) | +8 high nibble; X012 0x060733FC |
 | `L2_range_min` | nibble | nearest target (cells) | +8 low nibble |
 | `L2_area` | u8 | area: 1 one cell, 2 plus (5), 3 diamond radius 2 (13), 4 everyone; an unused level reads range 0, area 1, MP 0, power 0 | +9; X012 0x06072450, shapes 0x0607B9D8 |
 | `L2_mp` | u8 | MP cost | +10 |
 | `L2_power` | u8 | power (damage or healing; Attack/Resist buffs: not used, the engine adds 15 / 30) | +11 |
-| `L3_range_max` | nibble | level 3: farthest target (cells; at most 3: X012's diamond table; 9/8 = Tremor's and Rockfall's scene markers) | +12 high nibble; X012 0x060733FC |
+| `L3_range_max` | nibble | level 3: farthest target (cells; at most 3, 5 with the Framework item New Attack Targeting: X012's diamond table; 9/8 = Tremor's and Rockfall's scene markers) | +12 high nibble; X012 0x060733FC |
 | `L3_range_min` | nibble | nearest target (cells) | +12 low nibble |
 | `L3_area` | u8 | area: 1 one cell, 2 plus (5), 3 diamond radius 2 (13), 4 everyone; an unused level reads range 0, area 1, MP 0, power 0 | +13; X012 0x06072450, shapes 0x0607B9D8 |
 | `L3_mp` | u8 | MP cost | +14 |
 | `L3_power` | u8 | power (damage or healing; Attack/Resist buffs: not used, the engine adds 15 / 30) | +15 |
-| `L4_range_max` | nibble | level 4: farthest target (cells; at most 3: X012's diamond table; 9/8 = Tremor's and Rockfall's scene markers) | +16 high nibble; X012 0x060733FC |
+| `L4_range_max` | nibble | level 4: farthest target (cells; at most 3, 5 with the Framework item New Attack Targeting: X012's diamond table; 9/8 = Tremor's and Rockfall's scene markers) | +16 high nibble; X012 0x060733FC |
 | `L4_range_min` | nibble | nearest target (cells) | +16 low nibble |
 | `L4_area` | u8 | area: 1 one cell, 2 plus (5), 3 diamond radius 2 (13), 4 everyone; an unused level reads range 0, area 1, MP 0, power 0 | +17; X012 0x06072450, shapes 0x0607B9D8 |
 | `L4_mp` | u8 | MP cost | +18 |

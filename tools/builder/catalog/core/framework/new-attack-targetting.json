@@ -10,8 +10,17 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "NEW_ATTACK_TARGETING"
   },
   "x-type": "Combat",
-  "x-decided": "23 Nov 2026 (the user, the mods sheet): a Framework item (Core > Framework), planned: the Cleave 3x1, Pierce 1x2 / 1x3 areas and Artillery ranges 4 and 5 with all permutations of maximums and minimums, on the chequered 2-range pattern (not the 3-range logic that lets units target an extra diagonal tile)."
+  "x-decided": "23 Nov 2026 (the user, the mods sheet): a Framework item (Core > Framework), planned: the Cleave 3x1, Pierce 1x2 / 1x3 areas and Artillery ranges 4 and 5 with all permutations of maximums and minimums, on the chequered 2-range pattern (not the 3-range logic that lets units target an extra diagonal tile).",
+  "switches": [
+    "NEW_ATTACK_TARGETING"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "x-built": "1 Dec 2026 (branch new-attack-targeting, phase 1): Artillery ranges 4 and 5 only. Engine switch NEW_ATTACK_TARGETING (decomp/include/options.h): X012's reach diamonds gain radius 4 (41 squares) and 5 (61), the plain |dx|+|dy| diamonds (not radius 3's rounded 29), through DIAMOND/DIAMOND_N (x012_dia_p/x012_dia_n and two byte-table helpers in X012's dead tails): the collector, the AI's attack cell, the overlay, the counter reach and the spell ring all take them. Data: item +5 / spell range byte high nibble 4 or 5, low nibble 0..max (the editor's range fields say so). Off: X012 byte-identical. emu/new_attack_targeting_test.py (battle-10 state, planted weapon ranges, a mod build's synthetic state): 16 ranges pass. Cleave and Pierce (a weapon area, direction-dependent) are in Work/runs/agents/2026-12-01_natgt_plan.md.",
+  "x-open": "Cleave 3x1 and Pierce 1x2 / 1x3 not built: questions Q1-Q8 in the plan (cursor display, scene with several defenders, direction, friendly fire, counters, EXP, height tolerance, AI)."
 }

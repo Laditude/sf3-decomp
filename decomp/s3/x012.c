@@ -1260,8 +1260,104 @@ ORIG(0x0607337C) s32 x012_weapon_range(s16 unit, s16 *far, s16 *near)
 /* the diamonds by radius 0-3 (0x0607B97C, 8-byte entries {pointer, count}; 1/5/13/29 squares of {dx, dy, the
  * largest height difference}); radius 4 has no squares and 5 on is other data */
 #define DIAMONDS     ((const u8 *)0x0607B97C)
+#if OPT_NEW_ATTACK_TARGETING
+/* (OPT_NEW_ATTACK_TARGETING) radius 4 (41 squares) and 5 (61): the plain |dx| + |dy| diamonds, {dx, dy, the largest height
+ * difference} in the originals' order ((0, 0) first, then by row); the height difference extends the originals' 38 + 9 (R - d)
+ * (d the distance from the centre, rounded); a radius above 5 has no squares. The hybrid linker has no data sections: each table is
+ * the bytes of a helper function (its result their address): radius 5's in the dead tail of x012_list_spell_targets' slot (C 508
+ * bytes of 836; the host's budget 520, to 0x06072640), radius 4's with x012_dia_p and x012_dia_n in x012_collect's (C 772 of 1,212;
+ * the host's budget 832, to 0x06071E2C) */
+
+#define DIAMOND(r)   x012_dia_p(r)
+#define DIAMOND_N(r) x012_dia_n(r)
+const s8 *x012_dia4_tab(void);
+const s8 *x012_dia5_tab(void);
+
+/* the reach diamond of radius r (its squares) and their count (calls, not inline: the collector's 1,212-byte slot has 440 spare) */
+HELPER(0x06071E2C)
+ORIG(0x06071E2C) const s8 *x012_dia_p(s32 r)
+{
+    if (r == 4) return x012_dia4_tab();
+    if (r == 5) return x012_dia5_tab();
+    return *(const s8 **)(DIAMONDS + r * 8);
+}
+
+HELPER(0x06071E5C)
+ORIG(0x06071E5C) s32 x012_dia_n(s32 r)
+{
+    if (r == 4) return 41;
+    if (r == 5) return 61;
+    if (r > 5) return 0;
+    return (s8)DIAMONDS[r * 8 + 4];
+}
+
+HELPER(0x06072640)
+ORIG(0x06072640) const s8 *x012_dia5_tab(void)
+{
+#ifdef PLATFORM_PC
+    static const s8 t[183] = {
+        0, 0, 0, 0, -5, 38, -1, -4, 46, 0, -4, 47, 1, -4, 46, -2, -3, 51,
+        -1, -3, 55, 0, -3, 56, 1, -3, 55, 2, -3, 51, -3, -2, 51, -2, -2, 58,
+        -1, -2, 63, 0, -2, 65, 1, -2, 63, 2, -2, 58, 3, -2, 51, -4, -1, 46,
+        -3, -1, 55, -2, -1, 63, -1, -1, 70, 0, -1, 74, 1, -1, 70, 2, -1, 63,
+        3, -1, 55, 4, -1, 46, -5, 0, 38, -4, 0, 47, -3, 0, 56, -2, 0, 65,
+        -1, 0, 74, 1, 0, 74, 2, 0, 65, 3, 0, 56, 4, 0, 47, 5, 0, 38,
+        -4, 1, 46, -3, 1, 55, -2, 1, 63, -1, 1, 70, 0, 1, 74, 1, 1, 70,
+        2, 1, 63, 3, 1, 55, 4, 1, 46, -3, 2, 51, -2, 2, 58, -1, 2, 63,
+        0, 2, 65, 1, 2, 63, 2, 2, 58, 3, 2, 51, -2, 3, 51, -1, 3, 55,
+        0, 3, 56, 1, 3, 55, 2, 3, 51, -1, 4, 46, 0, 4, 47, 1, 4, 46,
+        0, 5, 38 };
+    return t;
+#else
+    const s8 *t;
+    __asm__("mova 1f,%0\n\tbra 2f\n\tnop\n\t.align 2\n1:\n"
+                "\t.byte 0, 0, 0, 0, -5, 38, -1, -4, 46, 0, -4, 47, 1, -4, 46, -2, -3, 51\n"
+                "\t.byte -1, -3, 55, 0, -3, 56, 1, -3, 55, 2, -3, 51, -3, -2, 51, -2, -2, 58\n"
+                "\t.byte -1, -2, 63, 0, -2, 65, 1, -2, 63, 2, -2, 58, 3, -2, 51, -4, -1, 46\n"
+                "\t.byte -3, -1, 55, -2, -1, 63, -1, -1, 70, 0, -1, 74, 1, -1, 70, 2, -1, 63\n"
+                "\t.byte 3, -1, 55, 4, -1, 46, -5, 0, 38, -4, 0, 47, -3, 0, 56, -2, 0, 65\n"
+                "\t.byte -1, 0, 74, 1, 0, 74, 2, 0, 65, 3, 0, 56, 4, 0, 47, 5, 0, 38\n"
+                "\t.byte -4, 1, 46, -3, 1, 55, -2, 1, 63, -1, 1, 70, 0, 1, 74, 1, 1, 70\n"
+                "\t.byte 2, 1, 63, 3, 1, 55, 4, 1, 46, -3, 2, 51, -2, 2, 58, -1, 2, 63\n"
+                "\t.byte 0, 2, 65, 1, 2, 63, 2, 2, 58, 3, 2, 51, -2, 3, 51, -1, 3, 55\n"
+                "\t.byte 0, 3, 56, 1, 3, 55, 2, 3, 51, -1, 4, 46, 0, 4, 47, 1, 4, 46\n"
+                "\t.byte 0, 5, 38\n"
+                "\t.align 1\n2:" : "=z"(t));
+    return t;
+#endif
+}
+
+HELPER(0x06071E80)
+ORIG(0x06071E80) const s8 *x012_dia4_tab(void)
+{
+#ifdef PLATFORM_PC
+    static const s8 t[123] = {
+        0, 0, 0, 0, -4, 38, -1, -3, 46, 0, -3, 47, 1, -3, 46, -2, -2, 49,
+        -1, -2, 54, 0, -2, 56, 1, -2, 54, 2, -2, 49, -3, -1, 46, -2, -1, 54,
+        -1, -1, 61, 0, -1, 65, 1, -1, 61, 2, -1, 54, 3, -1, 46, -4, 0, 38,
+        -3, 0, 47, -2, 0, 56, -1, 0, 65, 1, 0, 65, 2, 0, 56, 3, 0, 47,
+        4, 0, 38, -3, 1, 46, -2, 1, 54, -1, 1, 61, 0, 1, 65, 1, 1, 61,
+        2, 1, 54, 3, 1, 46, -2, 2, 49, -1, 2, 54, 0, 2, 56, 1, 2, 54,
+        2, 2, 49, -1, 3, 46, 0, 3, 47, 1, 3, 46, 0, 4, 38 };
+    return t;
+#else
+    const s8 *t;
+    __asm__("mova 1f,%0\n\tbra 2f\n\tnop\n\t.align 2\n1:\n"
+                "\t.byte 0, 0, 0, 0, -4, 38, -1, -3, 46, 0, -3, 47, 1, -3, 46, -2, -2, 49\n"
+                "\t.byte -1, -2, 54, 0, -2, 56, 1, -2, 54, 2, -2, 49, -3, -1, 46, -2, -1, 54\n"
+                "\t.byte -1, -1, 61, 0, -1, 65, 1, -1, 61, 2, -1, 54, 3, -1, 46, -4, 0, 38\n"
+                "\t.byte -3, 0, 47, -2, 0, 56, -1, 0, 65, 1, 0, 65, 2, 0, 56, 3, 0, 47\n"
+                "\t.byte 4, 0, 38, -3, 1, 46, -2, 1, 54, -1, 1, 61, 0, 1, 65, 1, 1, 61\n"
+                "\t.byte 2, 1, 54, 3, 1, 46, -2, 2, 49, -1, 2, 54, 0, 2, 56, 1, 2, 54\n"
+                "\t.byte 2, 2, 49, -1, 3, 46, 0, 3, 47, 1, 3, 46, 0, 4, 38\n"
+                "\t.align 1\n2:" : "=z"(t));
+    return t;
+#endif
+}
+#else
 #define DIAMOND(r)   (*(const s8 **)(DIAMONDS + (r) * 8))
 #define DIAMOND_N(r) ((s8)DIAMONDS[(r) * 8 + 4])
+#endif
 #define OCC          (*(u8 **)0x0607B9F0)
 
 /* a range cell's mark 2 back to 0xFF; returns the cell's old byte */
@@ -5063,7 +5159,7 @@ ORIG(0x06077790) void x012_spell_ring(s16 unit, const u8 *range, const u16 *attr
         if (far > best)
             best = far;
     }
-    if (!x012_ring_mark(best > 3 ? 3 : best, range, attr)) {
+    if (!x012_ring_mark(best > (OPT_NEW_ATTACK_TARGETING ? 5 : 3) ? (OPT_NEW_ATTACK_TARGETING ? 5 : 3) : best, range, attr)) {
         MEM32(MR_MASKS) = 0;
         MEM32(MR_MASKS + 4) = 0;
     }
