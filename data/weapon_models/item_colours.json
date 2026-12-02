@@ -466,7 +466,8 @@
    "blade": "#bd9431",
    "guard": "#a59442",
    "grip": "#8c6321",
-   "note": "gold-wood crook, brown shaft (the red gem: no gem part)"
+   "note": "gold-wood crook, brown shaft, the red gem in the crook (its inner panel)",
+   "inner": "#d63108"
   },
   "0x030": {
    "name": "Bronze Rod",
@@ -474,7 +475,8 @@
    "blade": "#317b63",
    "guard": "#949494",
    "grip": "#393939",
-   "note": "verdigris crook, dark shaft"
+   "note": "verdigris crook, dark shaft",
+   "inner": "#5a5ae7"
   },
   "0x031": {
    "name": "Talisman Rod",
@@ -482,7 +484,8 @@
    "blade": "#a5adc6",
    "guard": "#737b94",
    "grip": "#393939",
-   "note": "silver crook, dark shaft"
+   "note": "silver crook, dark shaft",
+   "inner": "#9c52ce"
   },
   "0x032": {
    "name": "Small Wand",
@@ -1215,7 +1218,8 @@
    "blade": "#313131",
    "guard": "#5a1094",
    "grip": "#393939",
-   "note": "black crook, purple collar"
+   "note": "black crook, purple collar",
+   "inner": "#c60000"
   },
   "0x0AB": {
    "name": "Sleepy Rod",
@@ -1223,7 +1227,8 @@
    "blade": "#b5b5b5",
    "guard": "#007b10",
    "grip": "#847321",
-   "note": "silver head, green collar, olive shaft"
+   "note": "silver head, green collar, olive shaft",
+   "inner": "#42c642"
   },
   "0x0AC": {
    "name": "Alchemy Rod",
@@ -1231,7 +1236,8 @@
    "blade": "#bd9431",
    "guard": "#e7c642",
    "grip": "#6b4210",
-   "note": "gold head, brown shaft"
+   "note": "gold head, brown shaft",
+   "inner": "#4a4ac6"
   },
   "0x0AD": {
    "name": "Crystal Rod",
@@ -1239,7 +1245,8 @@
    "blade": "#4a4ac6",
    "guard": "#bd9431",
    "grip": "#737373",
-   "note": "blue crystal head, gold bands, grey shaft"
+   "note": "blue crystal head, gold bands, grey shaft",
+   "inner": "#4a4ac6"
   },
   "0x0AE": {
    "name": "Demon Rod",
@@ -1247,7 +1254,8 @@
    "blade": "#9c0010",
    "guard": "#5a1094",
    "grip": "#525252",
-   "note": "red winged head, purple orb, grey shaft"
+   "note": "red winged head, purple orb, grey shaft",
+   "inner": "#7b31ad"
   },
   "0x0AF": {
    "name": "Jester Wand",
@@ -1600,7 +1608,8 @@
    "blade": "#a59442",
    "guard": "#e7c642",
    "grip": "#212121",
-   "note": "old-gold head, black shaft"
+   "note": "old-gold head, black shaft",
+   "inner": "#ce0000"
   },
   "0x0F4": {
    "name": "God Rapier",
@@ -1630,7 +1639,8 @@
    "blade": "#215a42",
    "guard": "#427b52",
    "grip": "#212121",
-   "note": "dark green dragon head, black shaft"
+   "note": "dark green dragon head, black shaft",
+   "inner": "#4a4ac6"
   },
   "0x0F7": {
    "name": "Earth Rod",
@@ -1638,7 +1648,8 @@
    "blade": "#737373",
    "guard": "#9c7b4a",
    "grip": "#423118",
-   "note": "stone-grey head, brown shaft"
+   "note": "stone-grey head, brown shaft",
+   "inner": "#ad0000"
   },
   "0x100": {
    "name": "Staff of Besem",
@@ -1796,7 +1807,8 @@
    "blade": "#317b63",
    "guard": "#7bc6ad",
    "grip": "#393939",
-   "note": "green head, dark shaft"
+   "note": "green head, dark shaft",
+   "inner": "#8c8cff"
   },
   "0x116": {
    "name": "Eternal Wand",

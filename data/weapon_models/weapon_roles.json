@@ -1,5 +1,5 @@
 {
- "about": "Role overrides where tools/randomizer/weaponcolour.py's geometry guesses wrong: type -> {material: role} for every model of that weapon type; model (Weapon.sig()) -> {polygon index or material: role}. Roles: blade, tip, middle, grip, guard, jewel, pommel, keep (left as it is). body: weapons built into a character's body (no weapon part), {name: {type, slot, tiers, parts: {part: role, or {material: role} with the rest kept}, show (the parts drawn on the review sheet)}}.",
+ "about": "Role overrides where tools/randomizer/weaponcolour.py's geometry guesses wrong: type -> {material: role} for every model of that weapon type; model (Weapon.sig()) -> {polygon index or material: role}. Roles: blade, tip, middle, grip, guard, jewel, pommel, inner (a rod head's panel inside the crook), keep (left as it is). body: weapons built into a character's body (no weapon part), {name: {type, slot, tiers, parts: {part: role, or {material: role} with the rest kept}, show (the parts drawn on the review sheet)}}.",
  "type": {
   "Claw": {
    "c:0xb678": "keep",
@@ -260,6 +260,105 @@
    "26": "grip",
    "27": "grip",
    "28": "grip"
+  },
+  "fb081b33": {
+   "30": "inner",
+   "31": "inner",
+   "32": "inner"
+  },
+  "0062cc33": {
+   "0": "inner",
+   "1": "inner",
+   "2": "inner"
+  },
+  "8f0c6122": {
+   "0": "inner",
+   "1": "inner",
+   "2": "inner"
+  },
+  "eb51344f": {
+   "0": "inner",
+   "1": "inner",
+   "2": "inner"
+  },
+  "843c592d": {
+   "0": "inner",
+   "1": "inner",
+   "2": "inner"
+  },
+  "b1dee609": {
+   "23": "inner",
+   "24": "inner",
+   "25": "inner"
+  }
+ },
+ "body": {
+  "Turk": {
+   "about": "his anchor: the right forearm's armoured sleeve (part 15: plates and rim strips the fist's colour, the major one; the wrist wrap, textures 95 and 96 and polygon 21 on texture 13, which his leg wraps share, the band's, the trim: the owner, 2 Dec; the skin and inside kept), the claw (part 17) and its copy at the weapon mount (part 36) the fist's; the hand (16) is skin. The same parts and textures on both tiers; 511 polygons, so colours only",
+   "type": "Anchor",
+   "slot": 1,
+   "tiers": [
+    1,
+    2
+   ],
+   "parts": {
+    "15": {
+     "t:78": "blade",
+     "t:79": "blade",
+     "t:80": "blade",
+     "t:81": "blade",
+     "t:82": "blade",
+     "t:83": "blade",
+     "t:84": "blade",
+     "t:85": "blade",
+     "t:86": "blade",
+     "t:87": "blade",
+     "t:88": "blade",
+     "t:89": "blade",
+     "t:90": "blade",
+     "t:91": "blade",
+     "t:92": "blade",
+     "t:93": "blade",
+     "t:94": "blade",
+     "t:95": "guard",
+     "t:96": "guard",
+     "21": "guard"
+    },
+    "17": "blade",
+    "36": "blade"
+   },
+   "show": [
+    15,
+    16,
+    17
+   ]
+  }
+ },
+ "graft": {
+  "about": "a model's polygons given another model's look (attribute words and textures, read from the disc at build time) where the shapes match corner for corner: sig -> {from: Name:tier:slot, polys: {polygon: donor polygon}}. The flat-panel rods take Grace's jewel (the owner, 2 Dec)",
+  "eb51344f": {
+   "from": "Grace:0:1",
+   "polys": {
+    "0": 0,
+    "1": 1,
+    "2": 2
+   }
+  },
+  "843c592d": {
+   "from": "Grace:0:1",
+   "polys": {
+    "0": 0,
+    "1": 1,
+    "2": 2
+   }
+  },
+  "b1dee609": {
+   "from": "Grace:0:1",
+   "polys": {
+    "23": 0,
+    "24": 1,
+    "25": 2
+   }
   }
  }
 }
