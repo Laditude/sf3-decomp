@@ -893,7 +893,7 @@ item.pd-poison-below-zero.description	The original subtracts the poison damage f
 item.pd-poison-below-zero.name	Poison stops at 0 HP
 item.pd-poison-below-zero.summary	Poison stops at 0 HP instead of pushing HP below 0.
 item.pd-specials.changes	Cursed Siren and Dazzle Curse: the Premium Disc's triggers\nCursed Siren and Dazzle Curse: antimagic and slow
-item.pd-specials.description	Cursed Siren and Dazzle Curse take the Premium Disc's special triggers and its status effects (antimagic, slow).\n\nThe user to confirm whether it's on by default.
+item.pd-specials.description	The Premium Disc gave two of its monster specials, Cursed Siren and Dazzle Curse, a working trigger and a status effect that Scenario 3's data leaves out. With this on, Cursed Siren can be picked as an attack special and puts antimagic on its target, and Dazzle Curse can be picked and slows its target, as on the Premium Disc. Only the Premium Disc's Iom of Special Battle 8 use them.\n\nOn in every Definitive and Enhanced build.
 item.pd-specials.name	Premium Disc specials
 item.pd-specials.summary	Cursed Siren and Dazzle Curse gain the Premium Disc's triggers and status effects.
 item.pd-spell68-check.changes	One spell's status effect

@@ -2182,3 +2182,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 ## 2 Dec 2026, battle-skip phase 3: the first action's records and the X031 return (branch battle-skip)
 - The differing records were X013's rolls at another frame (the skip omits the scene's lead-in), not the walker: with the seed frozen per frame in both runs, same / kill / level-up give equal records, game state and gold. Fixed: the level-up path's map return hung (the map file not reloaded: `x002_scene_files(2)` added to `bsk_x031`); the test's defeat poke (monsters' HP 1, a kill) and its record compare (the row's own flag byte excepted). ENGINE_NOTES "Battle Skip" corrected.
 
+
+## 2 Dec 2026, Premium Disc specials (branch pd-specials)
+- PD_SPECIALS (Core > Unification, Definitive preset, the user's CM1 answer "it's considered a correction"): Cursed Siren (0xFE) and Dazzle Curse (0xFF) take the PD's X013 data: table rows 254/255 trigger 0 -> 1 (0x06087110), 0xFE on the antimagic list (0x060871B1), 0xFF on the slow list (0x06087168). 10 data bytes in `decomp/s3/x013.c`, no code, no disc read; only the PD's Iom of Special Battle 8 carry them. Off: byte-identical.
