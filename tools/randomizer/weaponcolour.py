@@ -18,6 +18,7 @@ data/weapon_models/item_colours.json, one spec per item id (colours '#rrggbb'; a
                                                            fuller_width: a four-faced blade's strip, 0.4 of the width
   jewel    the guard's centre (+4 polygons)       grip     the handle
   pommel   the pommel (the guard's colour if not given)
+  inner    a rod head's inner panel, its jewel (the plate takes the blade colour; not given: the disc's jewel)
 Item details (the item's own model or textures): paint (a part's icon picture on its textures), project (the icon as
 the whole weapon's side view: an axe's head, fixings and haft), runes (rune-like glyphs along a part's textures),
 mirror (the head's blade on both sides), shape (head and handle proportions), gem (+8 polygons).
@@ -584,6 +585,20 @@ def _tint(px, colour):
     return out
 
 
+def _tint_inner(px, gem, plate):
+    """a rod head's inner panel (its jewel on a plate, spokes): the jewel's texels (saturated) in the gem colour
+    (None: as they are), the plate's in the head's, each keeping its brightness"""
+    import colorsys
+    sat = lambda v: colorsys.rgb_to_hsv(*(c / 255 for c in x8view.rgb(v)))[1:]
+    is_gem = [bool(v & 0x8000) and v != 0x8000 and sat(v)[0] > 0.4 and sat(v)[1] > 0.15 for v in px]
+    out = list(px)
+    for want, colour in ((True, gem), (False, plate)):
+        ids = [i for i, g in enumerate(is_gem) if g == want]
+        if colour and ids:
+            for i, v in zip(ids, _tint([px[i] for i in ids], colour)): out[i] = v
+    return out
+
+
 def colour_of(spec, role, upper=False):
     """the colour an item gives a role (None: left as it is)"""
     if role in ('keep', 'gem'): return None              # the gem: coloured as it is made
@@ -594,7 +609,40 @@ def colour_of(spec, role, upper=False):
     if role == 'fuller': return spec.get('fuller') or spec['blade']
     if role == 'jewel': return spec.get('jewel') or spec['guard']
     if role == 'pommel': return spec.get('pommel') or spec['guard']
+    if role == 'inner': return spec['blade']             # a textured panel's plate (its jewel: _tint_inner)
     return spec[role]
+
+
+def _add_textures(d, texs):
+    """the sub-model with textures [(w, h, texels)] added at the end of its list -> (bytes, the first's number)"""
+    import makepack, wlzss
+    cs = x8view.chunks(d); o0 = cs[0]['off']
+    hs, cnt, _ = struct.unpack_from('>III', d, o0)
+    words = list(wlzss.decompress(d, cs[1]['off'])[0])
+    entries = [bytes(d[o0 + hs + 8 * k:o0 + hs + 8 * k + 8]) for k in range(cnt)]
+    for w, h, px in texs:                             # the entry's last word: the VDP1 size, (w / 8) << 8 | h
+        while len(words) % 4: words.append(0)
+        entries.append(struct.pack('>HHHH', w, h, len(words) // 4, (w // 8) << 8 | h)); words += list(px)[:w * h]
+    c0 = bytearray(d[o0:o0 + hs]) + b''.join(entries)
+    struct.pack_into('>II', c0, 4, len(entries), 2 * len(words))
+    out = makepack.replace_chunk(d, 0, bytes(c0))
+    return makepack.replace_chunk(out, 1, wlzss.compress_optimal(words)), cnt
+
+
+def _graft(d, W, g, donor):
+    """the donor model's polygons' look (attribute words, textures) onto W's polygons of the same shape: g {"from":
+    key, "polys": {polygon: donor polygon}} -> d with the donor's textures added (W's attributes changed in place;
+    the flat rods' panels take Grace's jewel)"""
+    D = Weapon(donor); dm = x8view.Model(donor)
+    used = []
+    for k, j in g['polys'].items():
+        if D.textured(D.polys[j]) and D.texno(D.polys[j]) not in used: used.append(D.texno(D.polys[j]))
+    d, first = _add_textures(d, [dm.textures[t] for t in used])
+    for k, j in g['polys'].items():
+        a = bytearray(D.polys[j]['attr'])
+        if D.textured(D.polys[j]): struct.pack_into('>H', a, 2, first + used.index(D.texno(D.polys[j])))
+        W.polys[int(k)]['attr'] = a
+    return d
 
 
 def body_weapons(wtype=None):
@@ -613,16 +661,23 @@ def body_group(d, entry):
     return out
 
 
-def apply(d, spec, wtype=None, icon=None, body=None):
+def apply(d, spec, wtype=None, icon=None, body=None, sub=None):
     """the sub-model d with its weapon in an item's colours -> (bytes, log); wtype: its weapon type (the overrides);
     icon: the item's icon (a PIL image, 24 x 24) for "paint". An item's own shape ("shape": {head, handle}) and an
     added gem ("gem": {colour, t, size}) change the model for that item alone. body: a body weapon's entry
-    (body_weapons()): its parts take the colours (no shapes or details: the body's polygons are its own)"""
+    (body_weapons()): its parts take the colours (no shapes or details: the body's polygons are its own). sub: a
+    reader 'Name:tier:slot' -> sub-model bytes, for a model's graft (weapon_roles.json "graft": another model's
+    look copied onto polygons of the same shape, its textures read from the disc)"""
     log = []
     if body is not None:
         return _colour(d, body_group(d, body), spec, log), log
     W = Weapon(d)
     roles = W.roles(wtype)
+    g = overrides().get('graft', {}).get(W.sig())
+    if g and sub is None: log.append(f'graft from {g["from"]}: no sub-model reader given')
+    elif g:
+        d = _graft(d, W, g, sub(g['from']))
+        log.append(f'graft: polygons {sorted(map(int, g["polys"]))} as those of {g["from"]}')
     if spec.get('shape'):
         W.stretch(roles, spec['shape'].get('head', 1.0), spec['shape'].get('handle', 1.0))
     if spec.get('mirror'):
@@ -664,7 +719,7 @@ def _colour(d, group, spec, log, detail=None):
             if W.textured(p):
                 tex_roles.setdefault(W.texno(p), []).append((p, r)); continue
             upper = p['n'][1] > 0.05 and abs(p['n'][0]) > 0.3
-            c = colour_of(spec, r, upper)
+            c = spec.get('inner') if r == 'inner' else colour_of(spec, r, upper)   # a flat panel: the gem or kept
             if c: struct.pack_into('>H', p['attr'], 6, word(c))
     # a texture the body draws too gets a copy of its own for the weapon (when the weapon's use of it is coloured)
     cs0 = x8view.chunks(d); o0 = cs0[0]['off']
@@ -698,7 +753,8 @@ def _colour(d, group, spec, log, detail=None):
             c = colour_of(spec, role)
             if not c: continue
             w, h, off = ent[k]
-            words[off * 4:off * 4 + w * h] = _tint(words[off * 4:off * 4 + w * h], c)
+            words[off * 4:off * 4 + w * h] = (_tint_inner(words[off * 4:off * 4 + w * h], spec.get('inner'), c)
+                                              if role == 'inner' else _tint(words[off * 4:off * 4 + w * h], c))
         if detail: detail(words, {k: ent[k] for k in tex_roles if k not in others})
         if 2 * len(words) > makepack.TEX_SIDE: log.append(f'textures {2 * len(words):#x} bytes > {makepack.TEX_SIDE:#x}')
         c0 = bytearray(d[o0:o0 + hs]) + b''.join(entries)
@@ -711,7 +767,8 @@ def _colour(d, group, spec, log, detail=None):
 
 # ---- review ----------------------------------------------------------------------------------------------------
 ROLE_RGB = dict(blade=(120, 170, 255), tip=(190, 220, 255), middle=(60, 110, 230), grip=(150, 90, 40),
-                guard=(240, 190, 40), jewel=(240, 40, 220), pommel=(255, 120, 30), fuller=(60, 110, 230))
+                guard=(240, 190, 40), jewel=(240, 40, 220), pommel=(255, 120, 30), fuller=(60, 110, 230),
+                inner=(200, 40, 60))
 
 
 def render(d, turn=0.55, size=(230, 520), bg=(38, 38, 46), zrange=None, roles=None, body=None):
@@ -727,12 +784,14 @@ def render(d, turn=0.55, size=(230, 520), bg=(38, 38, 46), zrange=None, roles=No
         mount = m.markers.get(0x30, (0, 0, 0))
         pts = [(x - mount[0], y - mount[1], z - mount[2]) for x, y, z in pts]
         ns = [p['n'] for p in Weapon(d).polys]
+        duals = [p['attr'][0] & 1 for p in Weapon(d).polys]
     else:                                                 # body parts: in model space, drawn together
-        pts, polys, ns, rl = [], [], [], []
+        pts, polys, ns, rl, duals = [], [], [], [], []
         for part in body.get('show') or sorted(int(k) for k in body['parts']):
             pp, pl = m.parts[part]
             polys += [(tuple(v + len(pts) for v in vs), dr, t, c) for vs, dr, t, c in pl]
             pts = pts + list(pp); ns += [p['n'] for p in Weapon(d, part).polys]
+            duals += [p['attr'][0] & 1 for p in Weapon(d, part).polys]
             rl += (roles or {}).get(part) or [None] * len(pl)
         roles = rl if roles else None
     ext = [max(p[k] for p in pts) - min(p[k] for p in pts) for k in range(3)]
@@ -754,10 +813,11 @@ def render(d, turn=0.55, size=(230, 520), bg=(38, 38, 46), zrange=None, roles=No
     faces = []
     for k, (vs, dirr, texno, colno) in enumerate(polys):
         n = rot(perm(ns[k]))
-        if n[0] >= 0 and not both: continue                   # facing away (the viewer looks along +x)
+        two = both or duals[k]                                # plane flag 1: SGL draws both sides (a rod's panel)
+        if n[0] >= 0 and not two: continue                    # facing away (the viewer looks along +x)
         q = [vp[i] for i in vs]
         nl = n[0] * L[0] + n[1] * L[1] + n[2] * L[2]
-        lit = 0.45 + 0.65 * max(0.0, abs(nl) if both else nl)
+        lit = 0.45 + 0.65 * max(0.0, abs(nl) if two else nl)
         faces.append((sum(v[0] for v in q) / 4, q, dirr, texno, colno, lit, roles[k] if roles else None))
     im = Image.new('RGB', size, bg); dr = ImageDraw.Draw(im)
     shade = lambda rgb, k: tuple(min(255, round(c * k)) for c in rgb)
@@ -828,7 +888,7 @@ def main():
             cells.append(('stock', mdl['keys'][0], mdl['d'], None, mdl['body']))
             for iid, s in items:
                 ic = icon(iid)
-                nd, log = apply(mdl['d'], s, T, ic, mdl['body'])
+                nd, log = apply(mdl['d'], s, T, ic, mdl['body'], sub)
                 r = report.setdefault(f'{T} {iid} {s["name"]}', {})
                 n = x8view.Model(nd).polygons
                 if j == 0: r.update(polygons=n, log=log)
@@ -837,7 +897,7 @@ def main():
         for mdl in (models[1:] if not a.fast and not a.every else []):   # the other models take them too (logs)
             for iid, s in items:
                 try:
-                    report[f'{T} {iid} {s["name"]}'][mdl['sig']] = apply(mdl['d'], s, T, icon(iid), mdl['body'])[1]
+                    report[f'{T} {iid} {s["name"]}'][mdl['sig']] = apply(mdl['d'], s, T, icon(iid), mdl['body'], sub)[1]
                 except ValueError as e:
                     report[f'{T} {iid} {s["name"]}'][mdl['sig']] = str(e)
         CW, CH = 330, 600
