@@ -23,6 +23,7 @@ INC = os.path.join(REPO, 'decomp', 'include')
 OUT_VALUES, OUT_TYPES = os.path.join(INC, 'restored_friends.h'), os.path.join(INC, 'restored_types_gen.h')
 GEN_VALUES, GEN_TYPES = 'restored_friends_gen.h', 'restored_types_gen.h'
 BASE, TYPES_AT, N_CHARS = 0x06080000, 0x06087278, 60
+GUARD_NAME = 'Guard'                            # type 13's line on the tab when its pair has a restored type (a pair of Guard alone shows the game's own text, 0x197)
 NAME_MAX = 16                                   # a type's name on the friendship tab: 4 words of the code (rf_name_word)
 # what the engine does with each type (decomp/s3/x013.c): fixed by the id, only names and values are the user's
 KINDS = {15: 'regen_hp', 16: 'regen_mp', 17: 'resist_fire', 18: 'resist_ice', 19: 'resist_spark', 20: 'resist_wind', 21: 'resist_light',
@@ -95,6 +96,8 @@ def values_header(types):
         w = _name_words(types[t]['name'])
         body = ' '.join(f'nm[{k}] = {v:#010x}u;' for k, v in enumerate(w) if v)
         L.append(f'    if (t == {t}) {{ {body} return; }}   /* {types[t]["name"]} */')
+    w = _name_words(GUARD_NAME)                  # type 13 (Guard, an original type: its value row is the game's own) in a pair with a restored type
+    L.append('    if (t == 13) { ' + ' '.join(f'nm[{k}] = {v:#010x}u;' for k, v in enumerate(w) if v) + f' return; }}   /* {GUARD_NAME} */')
     L += ['}', '', '#endif', '']
     return '\n'.join(L)
 

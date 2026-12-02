@@ -28,6 +28,7 @@ static inline __attribute__((always_inline)) void rf_name(s32 t, u32 *nm)
     if (t == 22) { nm[0] = 0x4461726bu; nm[1] = 0x20526573u; nm[2] = 0x69737400u; return; }   /* Dark Resist */
     if (t == 23) { nm[0] = 0x462f532fu; nm[1] = 0x4c205265u; nm[2] = 0x73697374u; return; }   /* F/S/L Resist */
     if (t == 24) { nm[0] = 0x492f572fu; nm[1] = 0x44205265u; nm[2] = 0x73697374u; return; }   /* I/W/D Resist */
+    if (t == 13) { nm[0] = 0x47756172u; nm[1] = 0x64000000u; return; }   /* Guard */
 }
 
 #endif
