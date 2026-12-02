@@ -657,6 +657,8 @@ def fresh_new():
     sys.path.insert(0, HERE)
     import gen_config_page
     gen_config_page.write(os.path.join(dst, 'include', 'config_page_text.h'))
+    import gen_save_text                                       # (2 Dec 2026) the save menu's offer to replace an original save
+    gen_save_text.write(os.path.join(dst, 'include', 'save_text.h'))
     main_map = os.path.join(BANKS, 'layer', 'banks_map.h')    # (every layer's stubs are where it says: `layer`)
     own_map = os.path.join(LAYER, 'banks_map.h')              # the scenario's own (23 Nov 2026: the PD's layer has the
     if os.path.exists(own_map) and stubs_match(main_map, own_map):    # campaign block 44 bytes later: BANK_ACTIVE)

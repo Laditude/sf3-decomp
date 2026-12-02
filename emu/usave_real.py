@@ -172,6 +172,12 @@ def main():
     ap.add_argument('--frames', type=int, default=30000)
     ap.add_argument('--nostate', action='store_true', help='(a switch-off image: X032 menu variables are elsewhere)')
     ap.add_argument('--save', action='store_true', help='also save at the priest and Continue after a power cycle')
+    ap.add_argument('--replace', choices=('yes', 'no'), help='(US3 B) the memory has no room beside the original: the game offers to write the unified save over '
+                    'the original; answer yes (the unified file is written, the original removed) or no (nothing written, nothing deleted). Needs --save')
+    ap.add_argument('--dummy', type=int, default=0, metavar='BLOCKS', help='another file of this many blocks in the memory (SYNTHETIC content: zeros; its '
+                    'size is what counts), to test the block arithmetic: the offer is made only when the free blocks plus the original blocks reach the '
+                    'unified file blocks, 326')
+    ap.add_argument('--expect', choices=('offer', 'none'), help='with --dummy: whether the offer must appear (default: offer when --replace, else none)')
     a = ap.parse_args()
     a.image, a.out = os.path.abspath(a.image), os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
@@ -180,7 +186,10 @@ def main():
     want_lay, nch = model(N, f0)
     O.say(f'all-in-one, scenario {N}: the user\'s real {f0["name"]} ({len(f0["data"])} bytes, word {struct.unpack(">I", f0["data"][8:12])[0]:#x}) '
           f'in the internal memory; the original\'s scene {struct.unpack_from(">h", f0["data"], 12 + 0x10)[0]}')
-    raw = P.bram_image([(f0['name'].encode(), f0['comment'], f0['date'], f0['data'])])
+    files = [(f0['name'].encode(), f0['comment'], f0['date'], f0['data'])]
+    if a.dummy: files.append((b'DUMMYFILE', b'DUMMY', f0['date'], bytes(a.dummy * 58 - 32)))      # blocks: 58 * k >= len + 32 (bram_image)
+    raw = P.bram_image(files)
+    O.say(f'the memory: {len(files)} file(s), {sum(-(-(len(d) + 32) // 58) for _, _, _, d in files)} of 510 blocks used')
     r = O.Run(a.image, [], a.out, 'a', raw)
     fr, rows = boot_continue(r, a, 'orig', N)
     O.check(fr is not None, 'Continue\'s list reached')
@@ -222,15 +231,44 @@ def main():
     # (a) with the original in the internal memory the Saturn has no room (the original S1 224 / S2 281 / S3 421 blocks + the unified file's
     # 326 > 510: one Definitive save per memory, docs/SAVE_FORMAT.md 11.6 (2)): the game's own "Insufficient memory to save record" is the
     # expected answer; the memory stays as it was.
-    refused = True
-    for t in range(8):
+    refused, offer = True, False
+    want_offer = (a.expect or ('offer' if a.replace else 'none')) == 'offer'
+    def offered():                          # the offer's lines are drawn from a buffer on the stack: they are in the work RAM while it is up
+        return h.read(0x06000000, 0x100000).find(b'Save over this original save?') >= 0
+    for t in range(40 if a.replace or a.dummy else 8):
         r.run(3, ('B',)); r.run(90)
         if marked(): refused = False; break
-    r.shot('refused')
+        if offered(): offer = True; break
+    r.shot('offer' if offer else 'refused')
     raw1, fs1 = r.bram_files()
-    O.say(f'with the original in the memory: the save is {"written (the memory had room)" if not refused else "refused (no room: expected)"}; files {sorted(fs1)}')
+    O.say(f'with the original in the memory: the offer is {"shown" if offer else "not shown"}; the save is {"written" if not refused else "not written"}; files {sorted(fs1)}')
+    if a.replace or a.dummy:
+        O.check(offer == want_offer, f'the offer {"appears" if want_offer else "does not appear"} (free blocks + the original blocks {"reach" if want_offer else "fall short of"} 326)')
+    if offer:
+        r.run(30); r.shot('offer_shown')
+        lines = h.read(0x06000000, 0x100000)
+        O.check(all(lines.find(t) >= 0 for t in (b'No room for this save.', b'Save over this original save?', b'The original save will be lost.')),
+                'the three lines are drawn')
+        O.check(f0['name'] in fs1 and fs1[f0['name']]['data'] == f0['data'], 'before the answer the original is still in the memory, unchanged')
+        if a.replace == 'no':
+            r.tap('RIGHT', 4); r.run(10); r.shot('offer_no_cursor'); r.tap('B', 4); r.run(400); r.shot('offer_no')
+            raw3, fs3 = r.bram_files()
+            O.check(sorted(fs3) == sorted(fs1) and all(fs3[k]['data'] == fs1[k]['data'] for k in fs3), 'No: nothing written, nothing deleted (every file as before)')
+            O.check(not marked(), 'No: the buffer holds no unified save')
+            return finish(a)
+        if a.replace == 'yes':
+            for t in range(40):
+                r.run(3, ('B',)); r.run(90)
+                if marked(): refused = False; break
+            O.check(not refused, 'Yes: the game was saved into the buffer (the unified file)')
+        else:
+            return finish(a)
+    elif a.replace or a.dummy:
+        raw3, fs3 = r.bram_files()
+        O.check(sorted(fs3) == sorted(fs1) and all(fs3[k]['data'] == fs1[k]['data'] for k in fs3), 'no offer: the memory as it was (the refusal stands)')
+        return finish(a)
     if refused:
-        O.check(sorted(fs1) == [f0['name']] and fs1[f0['name']]['data'] == f0['data'], 'the refused save left the memory as it was (the original only, unchanged)')
+        O.check(sorted(fs1) == sorted(x[0].decode() for x in files) and fs1[f0['name']]['data'] == f0['data'], 'the refused save left the memory as it was (the original only, unchanged)')
         # (b) the player erases the original (or moves it to a cartridge): SYNTHETIC step, the file removed from the core's memory
         L = h.lib; L.retro_get_memory_data.restype = C.c_void_p
         blank = bytearray(0x8000); blank[:64] = b'BackUpRam Format' * 4
@@ -254,7 +292,10 @@ def main():
     O.check(name.startswith(f'SF3DEF{N}_'.encode()), f'the save is named SF3DEF{N}_nn ({name!r})')
     raw2, fs = r.bram_files()
     O.say('backup RAM: ' + ', '.join(f'{k} ({v["size"]} bytes)' for k, v in sorted(fs.items())))
-    O.check(name.decode() in fs and (refused or f0['name'] in fs), 'the memory holds the new file' + ('' if refused else ' and the original'))
+    replaced = a.replace == 'yes'
+    O.check(name.decode() in fs and (refused or (f0['name'] not in fs if replaced else f0['name'] in fs)),
+            'the memory holds the new file' + (' and not the original (replaced)' if replaced else ('' if refused else ' and the original')))
+    if a.dummy: O.check('DUMMYFILE' in fs, 'the other file is still there')
     # 3. power cycle (the memory kept), Continue: the newest file first
     h.lib.retro_reset()
     r.frame = 0

@@ -850,6 +850,7 @@ finds their sum wrong.
 | A Standalone's game in the Definitive, or the reverse | listed when the bits and steps allow | the save as made |
 | A game of another scenario in a Standalone | not listed for Continue; COMPLETE games of earlier scenarios listed for the carry-over | |
 | Internal memory too full to save | the original's device check (X032 export 27) with the unified size; the message's block count the unified file's (326 blocks, the BIOS's count: the original's 203/255/381 were short of its 224/281/421) | the original's message |
+| Internal memory too full to save, an original save in it that frees enough (2 Dec 2026, US3 B) | the file menu's New file offers to write the unified save over the original: a window with "No room for this save.", "Save over this original save?", the original's leader, scenario and play time, "The original save will be lost.", and the game's own yes / no (`x032_replace_ask`); yes deletes it and writes, no changes nothing. Which original: the one this game was loaded from (the system bytes' name), else the newest; offered only when the memory's free blocks (BupStat +16) plus its blocks (BupDir +32) reach the unified file's 326 (`x032_replace_find`) | the offer; with no such original the message above |
 | More than 20 files on one device | `FIX_SAVE_DIR_ROOM`: 20 listed (the library's order) | 20 entries per device |
 
 Refusing rather than loading follows the user's rule ("I just don't want players loading their files and having the game
@@ -1069,6 +1070,8 @@ the cartridge's RAM is free but not for every player.
    COMPLETE file offered as the slot to save over); a second save needs a backup cartridge or a deletion. The user's
    reasoning in round 21 ("the two aren't able to exist on the same internal ram simultaneously") holds for the unified
    layout. Question 11.8 (2) names the one lever that would give two saves.
+   *(2 Dec 2026, US3 B)* With no room, the save menu offers to write the unified save over an original save (see 11.4's row); the
+   original is lost on yes.
 3. **The Synchronology's save** takes 372-409 blocks (the earlier design: 467-510).
 4. **Original saves stay as they are:** a converted game saves to a new SF3DEF file, so both show until the player
    deletes one.
