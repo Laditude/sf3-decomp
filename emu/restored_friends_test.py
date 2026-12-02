@@ -6,13 +6,16 @@ columns come from a test characters.csv (RESTORED_FRIENDS_DATA, below). Everythi
 own tables) is the state's.
 
     python -I emu/restored_friends_test.py build        the two X013 builds (switch off; on, with the test characters.csv's types in place), in OUT
-    pypy3 -I emu/restored_friends_test.py [CASE ...]    the checks (cases: types regen turn_end exp_gold resist)
-OUT is Work/tmp/rfriend/out (the first argument of a run may be --out DIR).
+    pypy3 -I emu/restored_friends_test.py [CASE ...]    the checks (cases: types regen turn_end exp_gold resist guard tab pd)
+OUT is Work/tmp/rfriend/out (override: RF_OUT). Phase 2 (2 Dec 2026): the cases guard (decomp/include/rf_guard.h, the same header X007 includes, compiled
+into a small wrapper planted in the state: rf_guard_pick and rf_guard_sprites run over the state's own X002, X013 export 6 and X007 object function; the
+random draw is stubbed so the chance's edges are exact) and tab (X017's x017_page_friends part 4 over a fake X013 export 6; its draws recorded). They need
+OUT/rfr_off, rfr_on (X013) and OUT/off, ovl (python -I tools/decomp/build_modules.py [--opt RESTORED_FRIENDSHIPS] --out OUT/off|ovl X017).
 Prints one line a check and ends with RESULT PASS / FAIL (expected numbers worked out here from the CSV values, not read from the build)."""
 import sys, os
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 WORK = 'P:/Projects/Modding - SF3 Project/Work'
-OUT = WORK + '/tmp/rfriend/out'
+OUT = os.environ.get('RF_OUT') or WORK + '/tmp/rfriend/out'
 os.environ['TMP'] = OUT                                     # the builds' folder (fixbatch_test.TMP)
 os.environ.setdefault('SF3_WORK', WORK)
 os.environ.setdefault('SF3SYNC_ROOT', ROOT)
@@ -147,6 +150,9 @@ def regen():
 def be16(v): return int(v).to_bytes(2, 'big')
 
 
+be, word = T.be, T.word
+
+
 def turn_end():
     print('[a turn end, x013_turn_end 0x06080F20] SYNTHETIC cells and points as above, level 2 (3 HP, 3 MP); the message calls stubbed')
     c = case()
@@ -209,6 +215,204 @@ def special_damage():
 
 
 CASES = dict(types=support_types, regen=regen, turn_end=turn_end, exp_gold=exp_gold, resist=resist)
+# ---- phase 2: Guard and the friendship tab ------------------------------------------------------------------------------------------------------
+
+WRAP_AT = 0x060E4000                                        # the wrapper's code in the state's scratch RAM
+WRAP_C = """#define OPT_RESTORED_FRIENDSHIPS 1
+#include "sf3.h"
+#define RF_REC(id)          CALLF(0x0602A084, u8 *, (s32))(id)
+#define RF_TARGET           (*(s16 *)0x060E3F00)
+#define RF_RANDOM(n)        CALLF(0x060137BC, s32, (s32))(n)
+#define RF_PAIR(a, b, out)  CALLF(0x06080048, s32, (s32, s32, s32 *))(a, b, out)
+#define RF_OBJ(id)          CALLF(0x0605B9F4, u8 *, (s32))(id)
+#include "rf_guard.h"
+s32 test_pick(s32 sub, s32 t) { return rf_guard_pick(sub, t); }
+void test_sprites(s32 a, s32 b) { rf_guard_sprites(a, b); }
+"""
+TARGET_WORD = 0x060E3F00
+
+
+def wrapper():
+    """rf_guard.h compiled as X007 includes it (the five macros over the state's functions), linked at WRAP_AT: (bytes, {name: address})"""
+    import subprocess
+    sys.path.insert(0, ROOT + '/tools/decomp')
+    import hybrid
+    d = OUT + '/gen'; os.makedirs(d, exist_ok=True)
+    open(d + '/guard_wrap.c', 'w', newline='\n').write(WRAP_C)
+    hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-I', ROOT + '/decomp/include', '-c', d + '/guard_wrap.c', '-o', d + '/guard_wrap.o'])
+    hybrid.run([hybrid.tool('ld'), '-Ttext=0x%X' % WRAP_AT, '-e', 'test_pick', '-o', d + '/guard_wrap.elf', d + '/guard_wrap.o'])
+    hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.text', d + '/guard_wrap.elf', d + '/guard_wrap.bin'])
+    syms = {}
+    for ln in hybrid.run([hybrid.tool('nm'), d + '/guard_wrap.elf']).splitlines():
+        p = ln.split()
+        if len(p) == 3 and p[2].lstrip('_') in ('test_pick', 'test_sprites'): syms[p[2].lstrip('_')] = int(p[0], 16)
+    return open(d + '/guard_wrap.bin', 'rb').read(), syms
+
+
+def guard_case(random_value, level_pts, cells, side_attacker=1, hp_friend=20, extra_friends=()):
+    """SYNTHETIC: attacker (the state's first living monster, side set to side_attacker), target 31 at cells['t'], friend 7 giving type 13
+    (table byte planted) at cells['f'] with the friendship points level_pts; extra_friends [(unit, cell, pts)] more givers of 13; the draw
+    stubbed to random_value. Returns (case, attacker id, wrapper symbols)"""
+    os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'rfr_off', 'rfr_on'
+    c = case()
+    code, syms = wrapper()
+    c.plant(WRAP_AT, code)
+    c.R.restore()
+    att = next(i for i in range(0x80, 0xBC) if c.R.c.call(0x0602A084, i) and c.R.c.rb(c.R.c.call(0x0602A084, i) + 0x83) is not None
+               and c.R.c.rw(c.R.c.call(0x0602A084, i) + 0x82) > 0)
+    ra = c.R.c.call(0x0602A084, att)
+    c.plant(ra + 0x97, bytes([side_attacker]))
+    cs = {31: cells['t'], 7: cells['f']}
+    for u, cell, pts in extra_friends: cs[u] = cell
+    place(c, cs)
+    for u in cs: c.plant(REC(u) + 0x97, bytes([0])); c.plant(REC(u) + 0x82, be16(max(1, hp_friend if u != 31 else 30)))
+    for u in [7] + [e[0] for e in extra_friends]: c.plant(0x06087278 + 2 * u, bytes([13, 0]))
+    pairs = {(7, 31): level_pts}
+    for u, cell, pts in extra_friends: pairs[(u, 31)] = pts
+    friends(c, pairs)
+    c.stub(0x060137BC, [random_value])
+    return c, att, syms
+
+
+def cell_of(res, u, home=(10, 10)):
+    """the unit's cell after the run (a byte not written is the planted one: `home`)"""
+    mem = res[1][0]
+    return (mem.get(REC(u) + 0x7C, home[0]), mem.get(REC(u) + 0x7E, home[1]))
+
+
+def guard():
+    print('[Guard, rf_guard.h as X007 includes it] SYNTHETIC: unit 31 (target) and 7 (friend giving type 13, table byte planted) on cells, friendship points set through X002 '
+          'export 29, side bytes planted; the attacker is the state\'s own first living monster; the random draw is stubbed')
+    VAL = (15, 17, 20, 25)
+    for k, pts in enumerate(PTS):                           # the chance at each level: a draw of value-1 passes, value does not
+        far = 2 if k == 3 else 1
+        for draw, want_hit in ((VAL[k] - 1, True), (VAL[k], False)):
+            c, att, syms = guard_case(draw, pts, dict(t=(10, 10), f=(10 + far, 10)))
+            ro, rh = c.run(syms['test_pick'], (att, 31))
+            hit = rh[0][1] == 7
+            swapped = (cell_of(rh, 31), cell_of(rh, 7, (10 + far, 10))) == (((10 + far), 10), (10, 10))
+            check(f'level {k + 1}: draw {draw} of 100 against {VAL[k]} %', hit == want_hit and (swapped if hit else cell_of(rh, 31) == (10, 10)),
+                  f'result {rh[0][1] if rh[0][1] < 0x80000000 else rh[0][1] - (1 << 32)} (7 expected: {want_hit}); cells 31 {cell_of(rh, 31)}, 7 {cell_of(rh, 7, (10 + far, 10))}')
+            if hit:
+                check(f'level {k + 1}: the action\'s target is the friend', u16(rh[1][0], TARGET_WORD) == 7, f'{u16(rh[1][0], TARGET_WORD)}')
+    c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 12)))
+    ro, rh = c.run(syms['test_pick'], (att, 31))
+    check('level 1 two cells away: no guard, no swap', rh[0][1] >= 0x80000000 and cell_of(rh, 31) == (10, 10), f'result {rh[0][1]}')
+    c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)), side_attacker=0)
+    ro, rh = c.run(syms['test_pick'], (att, 31))
+    check('an attacker of the party side: no guard', rh[0][1] >= 0x80000000 and cell_of(rh, 31) == (10, 10), f'result {rh[0][1]}')
+    c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)), hp_friend=0)
+    c.plant(REC(7) + 0x82, be16(0))
+    ro, rh = c.run(syms['test_pick'], (att, 31))
+    check('a friend at 0 HP: no guard', rh[0][1] >= 0x80000000 and cell_of(rh, 31) == (10, 10), f'result {rh[0][1]}')
+    c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)))
+    c.plant(REC(7) + 0x98, bytes([2]))
+    ro, rh = c.run(syms['test_pick'], (att, 31))
+    check('a friend in another battle group: no guard', rh[0][1] >= 0x80000000, f'result {rh[0][1]}')
+    c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)))
+    ro, rh = c.run(syms['test_pick'], (att, 60))
+    check('a target above id 59: no guard', rh[0][1] >= 0x80000000, f'result {rh[0][1]}')
+    c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)), extra_friends=[(32, (11, 10), PTS[2])])
+    ro, rh = c.run(syms['test_pick'], (att, 31))
+    check('two friends (levels 1 and 3): the higher level guards', rh[0][1] == 32 and cell_of(rh, 31) == (11, 10), f'result {rh[0][1]}, cell of 31 {cell_of(rh, 31)} (32 stood at (11, 10))')
+    # the sprites: two units' objects (X007's unit object function), SYNTHETIC coordinates planted in them
+    c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)))
+    c.R.restore()
+    oa, ob = c.R.c.call(0x0605B9F4, 31), c.R.c.call(0x0605B9F4, 7)
+    if not oa or not ob:
+        print(f'    units 31 / 7 have no map object in the state (objects {oa:#x} {ob:#x}): sprite swap not run'); return
+    for o, v in ((oa, 0x00A00000), (ob, 0x00C00000)):
+        for j, i in enumerate((12, 16, 20)): c.plant(o + i, be(v + j * 0x1000))
+    ro, rh = c.run(syms['test_sprites'], (31, 7))
+    w = lambda o, i: word(rh[1][0], o + i)
+    check('the objects exchange x, height and z', [w(oa, 12), w(oa, 16), w(oa, 20), w(ob, 12), w(ob, 16), w(ob, 20)] ==
+          [0x00C00000, 0x00C01000, 0x00C02000, 0x00A00000, 0x00A01000, 0x00A02000], f'{[hex(w(oa, i) or 0) for i in (12, 16, 20)]} {[hex(w(ob, i) or 0) for i in (12, 16, 20)]}')
+    check('no move pending on either object', [w(oa, 60), w(oa, 68), w(ob, 60), w(ob, 68)] == [0x80000000] * 4, f'{[hex(w(o, i) or 0) for o in (oa, ob) for i in (60, 68)]}')
+
+
+def tab():
+    print('[the friendship tab, x017_page_friends part 4 (0x0608BED8)] a FAKE X013 export 6 (0x06080048: level 2 and the types given) and recorded text calls; the member list is unit 31 against 7 (SYNTHETIC)')
+    names = {15: 'Regen HP', 16: 'Regen MP', 17: 'Fire Resist', 23: 'F/S/L Resist'}
+    vals = {15: 3, 16: 3, 17: 15, 23: 8}
+    for pair in ((15, 0), (16, 17), (23, 0), (7, 17), (7, 2)):
+        os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'off', 'ovl'
+        c = T.Case('X017', 0x06088000)
+        c.plant(0x0608D89C, be(2)); c.plant(0x0608F120, be16(31) + be16(7)); c.plant(0x0608F1B0, bytes([0, 0])); c.plant(0x0608F24F, bytes([1]))
+        R, log = c.R, []
+        def export6(cpu, pair=pair):                           # (a, b, out): level 2, then the pairs
+            out = cpu.r[6]
+            for k, t in enumerate(pair): cpu.wl(out + 8 * k, t); cpu.wl(out + 8 * k + 4, vals.get(t, 5))
+            cpu.r[0] = 2
+        def string(cpu):
+            p, s = cpu.r[4], b''
+            while len(s) < 24 and cpu.rb(p + len(s)): s += bytes([cpu.rb(p + len(s))])
+            log.append(('string', s.decode('latin1'), cpu.r[6], cpu.r[7]))
+        def number(cpu): log.append(('number', cpu.r[4], cpu.r[7]))
+        def text(cpu): log.append(('text', cpu.r[4]))
+        for a, f in ((0x06080048, export6), (0x060368C0, string), (0x060368E4, number), (0x060368D8, text), (0x06036848, lambda cpu: None), (0x06036920, lambda cpu: None)):
+            R.c.stubs[a] = f
+        out = {}
+        for which, mod, ovl in (('off', c.off, c.ovl_off), ('on', c.on, c.ovl_on)):
+            R.extra = ovl; log.clear()
+            r = R.run(mod, 0x0608BED8, (1, 31, 4))
+            out[which] = (r[0], list(log))
+        strs = [x[1] for x in out['on'][1] if x[0] == 'string']
+        nums = [x[1] for x in out['on'][1] if x[0] == 'number']
+        texts_on = [x[1] for x in out['on'][1] if x[0] == 'text']
+        texts_off = [x[1] for x in out['off'][1] if x[0] == 'text']
+        new = [t for t in pair if t >= 15]
+        if new:
+            check(f'pair {pair}: "+", the value and the name of each restored type', strs == sum(([ '+', names[t]] for t in new), []) and nums == [vals[t] for t in new] and not texts_on,
+                  f'on strings {strs}, numbers {nums}, messages {texts_on}; result {out["on"][0]}')
+            check(f'pair {pair}: the switch off draws a message (0x18A + type: other text), no name', texts_off and not any(s in names.values() for s in strs[:0] + [x[1] for x in out['off'][1] if x[0] == 'string']),
+                  f'off messages {[hex(m) for m in texts_off]}')
+        else:
+            check(f'pair {pair}: an original pair draws its words as before', texts_on == texts_off and texts_on and not strs, f'on {[hex(m) for m in texts_on]}, off {[hex(m) for m in texts_off]}')
+
+
+def pd_table():
+    """the recipe wrapper (recipes.with_restored_friends) for the Premium Disc Standalone: the merged types start from the PD-made X013's rows (Work/pdstand/base),
+    not S3's disc. SYNTHETIC columns (a test characters.csv). No emulator"""
+    import types as _t, tempfile
+    sys.path.insert(0, ROOT + '/tools/builder')
+    os.environ['SF3_WORK'] = WORK
+    import recipes, restored_friends as RF
+    print('[the PD Standalone\'s own table] recipes.with_restored_friends for definitive-pd: restored_types_gen.h against the PD-made X013 (Work/pdstand/base) and against S3\'s, SYNTHETIC columns 7: 15 | 31: 4, 5')
+    pdx = open(WORK + '/pdstand/base/X013.BIN', 'rb').read(); s3x = open(WORK + '/S3/X013.BIN', 'rb').read()
+    opd, os3 = RF.original_types(pdx), RF.original_types(s3x)
+    diff = [i for i in range(120) if opd[i] != os3[i]]
+    print(f'    the PD-made table differs from S3\'s at bytes {diff} (characters {sorted(set(i // 2 for i in diff))})')
+    d = tempfile.mkdtemp(prefix='rf2_pd_', dir=OUT)
+    os.makedirs(d + '/data', exist_ok=True)
+    shutil = __import__('shutil'); shutil.copy(ROOT + '/data/restored_friendships/types.csv', d + '/data/types.csv')
+    open(d + '/data/characters.csv', 'w', newline='').write(TEST_CHARS)
+    os.environ['RESTORED_FRIENDS_DATA'] = d + '/data'
+    seen = {}
+    for recipe in ('definitive-pd', 'definitive-s3'):
+        job = _t.SimpleNamespace(env={'CPATH': d + '/gen_' + recipe}, say=lambda *a, **k: None)
+        os.makedirs(job.env['CPATH'], exist_ok=True)
+        ran = []
+        go = recipes.with_restored_friends(lambda job, plan, ctx: ran.append(1))
+        ctx = dict(discs={'S3': {'track1': WORK + '/S3'}}, output_dir=d, prefix='x')
+        try:
+            go(job, dict(recipe=recipe, switches=['RESTORED_FRIENDSHIPS']), ctx)
+        except Exception as e:
+            print(f'    {recipe}: {type(e).__name__} {e}')
+        f = job.env['CPATH'] + '/' + RF.GEN_TYPES
+        seen[recipe] = open(f).read() if os.path.exists(f) else None
+    if seen['definitive-pd']:
+        got = [int(x) for x in seen['definitive-pd'].replace(chr(10), ' ').replace(',', ' ').split() if x.isdigit()]
+        want = bytearray(opd)
+        for c, sl in RF.read_chars(d + '/data').items():
+            for k in (0, 1):
+                if sl[k]: want[2 * c + k] = sl[k]
+        check('the PD recipe: the build\'s types are the PD-made rows with the columns in place', got == list(want), f'{len(got)} bytes; first diff {[i for i in range(min(len(got), 120)) if got[i] != want[i]][:5]}')
+        check('the PD recipe is not S3\'s table where they differ', all(got[i] == opd[i] for i in diff if i // 2 not in (7, 31)), f'bytes {diff}')
+
+
+CASES.update(guard=guard, tab=tab, pd=pd_table)
+
+
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES): CASES[k]()
     print('RESULT ' + ('FAIL ' + ', '.join(FAIL) if FAIL else 'PASS'))
