@@ -15,7 +15,8 @@ fixbatch: about 30 minutes); `accept` makes the last run's switch-off module has
 
 Steps (slots: what the job gives the queue's CPU budget):
   fast      1  build_tools_test, builder test_codespace, catalog --check, wording check, codespace --check,
-               map_check (self-test; S3's maps), check_templates --structure (Work/templates' columns against their target files, the example rows)
+               map_check (self-test; S3's maps), check_templates --structure (Work/templates' columns against their target files, the example rows),
+               narrow_lint (2 Dec 2026: the narrow forms of the widened ids against tools/decomp/narrow_lint_allow.json), wide_tools_test (its and range_readers' tests)
   ext       1  build_modules.py --pack --pack-keep X002 X003 X013 X017 X031 X033 off and with EXTENDED_SPECIALS; ext_specials_probe,
                _class, _names, _recompute, _tables tests (docs/EXTENDED_SPECIALS.md section 6); ext_specials_battle_test
                (lockstep, the switch-on modules against the originals on the user's battle states 4, 6, 9, 4,000 frames)
@@ -293,6 +294,8 @@ def step_fast(s):
     s.run('map_check self-test', py('tools/data/map_check.py', '--self-test'))
     s.run('map_check S3 maps', py('tools/data/map_check.py', '--disc', 'S3', '--skip', 'AS_OKU.MPD'))   # AS_OKU: S1's leftover, scene row 77, unreachable
     s.run('check_templates --structure', py('tools/data/check_templates.py', '--structure'))
+    s.run('narrow_lint', py(DEC + 'narrow_lint.py'))        # a new narrow-form site of a widened id fails (tools/decomp/narrow_lint_allow.json; docs/WIDE_IDS.md)
+    s.run('wide_tools_test', py(DEC + 'wide_tools_test.py'), ok=lambda o: (last_line(o) == 'ok', ''))   # range_readers + narrow_lint
 
 
 def step_ext(s):

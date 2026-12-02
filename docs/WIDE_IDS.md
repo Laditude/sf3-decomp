@@ -69,7 +69,9 @@ platform's to map (SF3PC mirrors them in `addrplan.h`); none exists on the Satur
 
 ## 5. Converting a site (the recipe; phase 6, shops, is the worked example)
 
-1. **Sites.** Take the kind's rows from the idsites csv (`Work/sf3pc/idsites*/`; never commit them), engine C only, one module per commit. Match by
+1. **Sites.** Take the kind's rows from the idsites csv (`Work/sf3pc/idsites*/`; never commit them), one module per commit. The csv covers every
+   area: engine, headers, scenes and the scene libraries of S1/S2/S3/PD; a scene row gets a verdict like an engine row (review B, 2 Dec 2026: scene
+   rows waved through with a blanket line were 9 of its 14 findings). Run `tools/decomp/range_readers.py` and `tools/decomp/narrow_lint.py` (below). Match by
    content: lines drift. For every row decide: convert it, or write "stays narrow, because ..." in the table in section 6.
 2. **Read of an id or of what it selects.** `WIDE_SEL(KIND, <the original expression, verbatim>, <the wide one>)`. The wide operand is a call of
    a `static inline` helper that sits just above its first user inside `#ifdef PLATFORM_PC` (the Saturn compiles none of it), e.g.
@@ -213,3 +215,48 @@ text base; none of them has a tier rule.
 
 PC only (docs/PC_SIZES.md section 6; `decomp/include/pc_sizes.h`): `pc_objects` (80 to 256), `pc_view_blocks` (8 to 16, the O99 window), `pc_fx_slots_own`.
 The Saturn objects of x005, x006, x007, x008, x014, x022, x044 are cmp-identical to main's.
+
+## Before moving or widening anything: the range search (2 Dec 2026)
+
+Reviews A and B (2 Dec 2026) found what the phases' own searches missed: 13 scene functions that read X006's window at the Saturn's addresses, and
+14 sites that still read a widened id as a byte. Both searches had covered "the module that owns the data" under one spelling. Two tools now do the search:
+
+- **`python -I tools/decomp/range_readers.py LO-HI [--stride N --count M] [--counts 64,80]`** (about 10 s for the C side, 1-3 min with the original binaries).
+  Every reader and writer of an address range in ALL C (modules, decomp/s3 LIB/LIBSYM, the per-scene C of S1/S2/S3/PD, EFFECT.BIN C, 1ST, include;
+  tools/port and tools/decomp too), in every spelling: `0x0604AD00`, `0x604ad00`, the cache-through `0x2604AD00`, a `#define` that evaluates into the range,
+  `base + offset`, a macro body and its uses; each hit names its function (and the ORIG address it replaces). And every 32-bit word of the original files in
+  Work\S1, S2, S3, PD (modules, 1ST, EFFECT.BIN, every scene file; read at run time), each marked C (the build report's slot is C, or the module's ORIG list has the
+  function) or "kept original" (the function runs from the disc's bytes and keeps the Saturn address and counts whatever the C says). `--counts` lists the
+  lines of the hit functions that use the table's bounds and strides as candidates. `--ref REV` searches a git revision (a before/after).
+- **Rule.** A PC_SZ move, a table resize or an id widening is committed only with this tool's output in its handover, **the search scope written down** (the
+  ranges, the spellings, which discs) and every hit explained (converted, "stays because ...", or "kept original: the PC runs it from disc bytes, see SF3PC"). A table
+  that other code reaches through a pointer variable (X006's six block pointers) is named by its pointer words too: search those as ranges. Its limits: literal pools
+  only (an address built from halves in a register is not seen), and the module C status of S1/S2 modules and of the other discs' 1ST is "?" (read the disc build's report).
+- **`python -I tools/decomp/narrow_lint.py`** (4 s; `--list` shows every hit and whether it is allowlisted): the narrow forms of the widened ids. Rules: CLASS_W / CLASS_R
+  (the byte at record +0x78), PROMOTE32 (`+= 32`, `cls + 32`), CLASS_TIER (31 / 71 / 72), SPELL_MASK (0x7F / 0xFF and 74 / 75 / 77 next to a spell), ID_MASK, SHOP_LIST
+  (`SHOP_LISTS[...]`, the 41 lists' bound), MON_BOUND (212), RECMOVE (below). A line it flags is either converted (the accessor of the kind's header: CLS_REC, CLS_PUT, CLS_TRY, CLS_UNDO,
+  CLS_GT31 ..., MON_ID, MON_SET_ID, SPELL_UGET ...) or added to `tools/decomp/narrow_lint_allow.json` with a reason ("by design: ...", "not a unit record: ...", or
+  "fix pending: <branch>", which that branch deletes when it converts the site). A new narrow site fails the nightly `fast` step. The Ghidra-drafted scenes spell the byte
+  `*(byte *)(p + 0x78)`; a class held in a local (`bVar3`) is seen only where it is read from the record on the same line, so a converted read does not make the later
+  tests safe: read the function.
+
+## Record movers: the checklist (2 Dec 2026)
+
+A wide id's high part lives in a plane outside the 0xB0-byte unit record (CLASS_PL_UNIT, SPELL_PL_UNIT: element = unit index), so everything that clears, copies, imports
+or exports a whole record must clear, copy or restore the planes too (review B 1-4: the carry-over, the New Game clear, the scratch record, monster_init). Every new
+sidecar design answers each line (the lint's RECMOVE rule lists the callers: `narrow_lint.py --list --rule RECMOVE`). Unit records are 0x0602BAA0 (monsters, units 128-187) and
+0x06033BE0 (characters 0-59) + unit * 0xB0; unit 127 is the copy slot.
+
+| Mover | Where | What it must do with the planes | State (2 Dec 2026) |
+|---|---|---|---|
+| Save container write / read | x002_save_data, x002.c:494-526; `pc_save_out` / `pc_save_in` x002.c:553/573 | planes of units 0-59 into and out of the container | converted |
+| Import of an earlier scenario's characters | x002_carry_over (export 32), X032 `x002_carry` / `su_carry` (x039.c) | `pc_save_in(buf)` after the copies; remap class 31 to 7 for F320 | review B 1, fix pending (wide-ids-fixes) |
+| New Game | x002_new_game (x002.c, `clear_words(0x06033BE0 ...)`), banks.c bank_new_game | zero elements 188-247 of both planes with the records | review B 2, fix pending |
+| Scratch record | x002_record_backup / x002_record_load (exports 34/35), X1BTL221 | the scratch record needs its own spell element (unit 127's), class element 122 | review B 3, fix pending |
+| Monster set-up | x012_monster_init | clears the class plane element too | review B 4, fix pending |
+| Single record save / load | x002_record_save / x002_record_load | copy the unit's elements (`pc_spell_unit_copy`, `pc_cls_*`) | converted |
+| Battle snapshot, preparation copy | splitbtl.c, bprep.c | known and left (documented) | left |
+| Tools | tools/sf3save.py, tools/save_unified.py, tools/savemap.py (save files), tools/editor (records), SF3PC `savewide.cpp` (KINDS) | read and write the plane sections with the records | check when a plane is added |
+
+A new mover is added to this table in the commit that adds it; a line the RECMOVE rule flags and this table does not name is a gap.
+
