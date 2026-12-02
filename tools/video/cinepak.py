@@ -25,65 +25,7 @@ STRIP_H = 112
 # ---------------------------------------------------------------------------------------------------------------
 # the FILM container
 
-class Film:
-    """one FILM clip: head (the bytes before the STAB entries), samples [(off, len, time, dur)], data (the sample bytes)"""
-    def __init__(self, raw, at=0):
-        assert raw[at:at + 4] == b'FILM', 'not a FILM file'
-        hl = struct.unpack_from('>I', raw, at + 4)[0]
-        o = at + 16
-        self.fdsc = None
-        while o < at + hl:
-            tag, ln = raw[o:o + 4], struct.unpack_from('>I', raw, o + 4)[0]
-            if tag == b'FDSC': self.fdsc = bytes(raw[o:o + ln])
-            if tag == b'STAB':
-                self.stab_at = o
-                self.base, n = struct.unpack_from('>II', raw, o + 8)
-                self.samples = [struct.unpack_from('>IIII', raw, o + 16 + 16 * i) for i in range(n)]
-            o += ln
-        self.pre = bytes(raw[at + 16:self.stab_at])               # the chunks before the STAB (FDSC)
-        self.hl = hl
-        self.data = bytes(raw[at + hl:at + hl + max(s[0] + s[1] for s in self.samples)])
-        self.height, self.width = struct.unpack_from('>II', self.fdsc, 12) if self.fdsc[8:12] == b'cvid' else (0, 0)
-
-    def size(self):
-        return self.hl + len(self.data)
-
-    def is_video(self, s):
-        return s[2] != 0xFFFFFFFF
-
-    def frame(self, i):
-        s = self.samples[i]
-        return self.data[s[0]:s[0] + s[1]]
-
-    def pack(self, frames):
-        """FILM bytes with the video frames replaced by FRAMES {sample index: (bytes, is_key)}: the other samples
-        (audio) are copied, the sample table keeps every time and duration"""
-        out, tab, t = bytearray(), [], 0
-        for i, s in enumerate(self.samples):
-            if i in frames:
-                b, key = frames[i]
-                tm = s[2] & 0x7FFFFFFF
-                tab.append((len(out), len(b), tm if key else tm | 0x80000000, s[3])); out += b
-            else:
-                tab.append((len(out), s[1], s[2], s[3])); out += self.data[s[0]:s[0] + s[1]]
-        hl = 16 + len(self.pre) + 16 + 16 * len(tab)
-        head = b'FILM' + struct.pack('>I', hl) + b'1.09' + bytes(4) + self.pre
-        head += b'STAB' + struct.pack('>III', 16 + 16 * len(tab), self.base, len(tab))
-        head += b''.join(struct.pack('>IIII', *e) for e in tab)
-        assert len(head) == hl
-        return bytes(head) + bytes(out)
-
-
-def split_clips(raw):
-    """[(sector offset, Film)] of the clips joined on sector boundaries in one file (S3's F33ED.CPK); one for a plain film"""
-    out, o = [], 0
-    while o < len(raw):
-        if raw[o:o + 4] != b'FILM':
-            o += SECTOR; continue
-        f = Film(raw, o)
-        out.append((o // SECTOR, f))
-        o += (f.size() + SECTOR - 1) // SECTOR * SECTOR
-    return out
+from cinepak_lite import Film, split_clips            # noqa: E402  (the container, standard library only: the builder's film cut uses it)
 
 
 # ---------------------------------------------------------------------------------------------------------------
