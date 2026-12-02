@@ -362,7 +362,7 @@
   }
  },
  "stud": {
-  "about": "where an item's jewel (its \"inner\" colour) is set on a model without an inner part: sig -> {at, n (the face normal), size (the base's half width)}; a four-sided pyramid, +4 polygons. The gloves' (Irene, Kahn, Hera): the back of the fist, the ridge where its two +z faces (19, 22) meet, the side away from the thumb (the owner, 2 Dec: the Pretty Glove's red jewel)",
+  "about": "where an item's jewel (its \"inner\" colour) is set on a model without an inner part: sig -> {at, n (the face normal), size (the base's half width)}; a four-sided pyramid, +4 polygons. The gloves' (Irene, Kahn, Hera): the back of the fist, the ridge where its two +z faces (19, 22) meet, the side away from the thumb (the owner, 2 Dec: the Pretty Glove's red jewel). Parked: the gloves are tackled at the end (owner, 2 Dec); no item uses a stud until then",
   "534badaa": {
    "at": [
     -0.163,
