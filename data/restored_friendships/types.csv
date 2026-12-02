@@ -1,6 +1,6 @@
 type,name,kind,level1,level2,level3,level4,note
-15,Regen HP,regen_hp,1,3,5,8,HP regained at the unit's turn end
-16,Regen MP,regen_mp,1,3,5,8,MP regained at the unit's turn end
+15,Regen HP,regen_hp,1,2,4,6,HP regained at the unit's turn end
+16,Regen MP,regen_mp,1,2,4,6,MP regained at the unit's turn end
 17,Fire Resist,resist_fire,8,15,25,40,added to the fire resistance
 18,Ice Resist,resist_ice,8,15,25,40,added to the ice resistance
 19,Spark Resist,resist_spark,8,15,25,40,added to the spark resistance
