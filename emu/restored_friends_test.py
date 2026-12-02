@@ -332,9 +332,9 @@ def guard():
 
 def tab():
     print('[the friendship tab, x017_page_friends part 4 (0x0608BED8)] a FAKE X013 export 6 (0x06080048: level 2 and the types given) and recorded text calls; the member list is unit 31 against 7 (SYNTHETIC)')
-    names = {15: 'Regen HP', 16: 'Regen MP', 17: 'Fire Resist', 23: 'F/S/L Resist'}
-    vals = {15: 3, 16: 3, 17: 15, 23: 8}
-    for pair in ((15, 0), (16, 17), (23, 0), (7, 17), (7, 2)):
+    names = {13: 'Guard', 15: 'Regen HP', 16: 'Regen MP', 17: 'Fire Resist', 23: 'F/S/L Resist'}
+    vals = {13: 20, 15: 3, 16: 3, 17: 15, 23: 8}
+    for pair in ((15, 0), (16, 17), (23, 0), (7, 17), (7, 2), (13, 0), (13, 15), (17, 13), (7, 13)):
         os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'off', 'ovl'
         c = T.Case('X017', 0x06088000)
         c.plant(0x0608D89C, be(2)); c.plant(0x0608F120, be16(31) + be16(7)); c.plant(0x0608F1B0, bytes([0, 0])); c.plant(0x0608F24F, bytes([1]))
@@ -360,13 +360,14 @@ def tab():
         nums = [x[1] for x in out['on'][1] if x[0] == 'number']
         texts_on = [x[1] for x in out['on'][1] if x[0] == 'text']
         texts_off = [x[1] for x in out['off'][1] if x[0] == 'text']
-        new = [t for t in pair if t >= 15]
+        new = [t for t in pair if t >= 13] if any(t >= 15 for t in pair) else []     # a Guard (13) line only beside a restored type (rf6)
         if new:
             check(f'pair {pair}: "+", the value and the name of each restored type', strs == sum(([ '+', names[t]] for t in new), []) and nums == [vals[t] for t in new] and not texts_on,
                   f'on strings {strs}, numbers {nums}, messages {texts_on}; result {out["on"][0]}')
             check(f'pair {pair}: the switch off draws a message (0x18A + type: other text), no name', texts_off and not any(s in names.values() for s in strs[:0] + [x[1] for x in out['off'][1] if x[0] == 'string']),
                   f'off messages {[hex(m) for m in texts_off]}')
         else:
+            if 13 in pair: check(f'pair {pair}: Guard, no restored type: the original message 0x18A + the first type (13: 0x197)', texts_on == [0x18A + pair[0]], f'{[hex(m) for m in texts_on]}')
             check(f'pair {pair}: an original pair draws its words as before', texts_on == texts_off and texts_on and not strs, f'on {[hex(m) for m in texts_on]}, off {[hex(m) for m in texts_off]}')
 
 

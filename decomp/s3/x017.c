@@ -1881,7 +1881,7 @@ static inline __attribute__((always_inline)) void x017_rf_words(u32 win, const s
     u32 nm[5];
     s32 k, y = TRV(X017_FRIEND_TEXT_Y);
     for (k = 0; k <= 2; k += 2) {
-        if (sp[k] < 15) continue;
+        if (sp[k] < 13) continue;           /* 13 (Guard) too: 14 does not occur */
         nm[0] = nm[1] = nm[2] = nm[3] = nm[4] = 0;
         rf_name(sp[k], nm);
         x003_string(S_PLUS, win, 0, y);
