@@ -15,7 +15,8 @@
 /* Before an attack's scene is set up: when a hostile unit (record side +0x97 not 0) attacks a party character (side 0) that has a living party
  * partner giving type 13 within its support reach (the cell distance X013's x013_in_reach uses: 1, 2 at friendship level 4; same battle
  * group +0x98, heights +0x7D within 64), the chance is that partner's value of the type at the pair's level (15 / 17 / 20 / 25 %), the best
- * level when there are several; a roll under it swaps the two units' cells (+0x7C, +0x7D, +0x7E) and puts the partner as the action's
+ * level when there are several (a partner that is asleep +0x9E, paralysed +0xA2, charmed +0xA4, berserk +0xA8 or has frozen feet +0xA9 does not
+ * count: the user's RF6, 2 Dec 2026); a roll under it swaps the two units' cells (+0x7C, +0x7D, +0x7E) and puts the partner as the action's
  * target, so X013's combat, the scene's models and its terrain are the partner's. Returns the partner, else -1 (no roll without a partner) */
 static inline __attribute__((always_inline)) s32 rf_guard_pick(s32 sub, s32 t)
 {
@@ -25,6 +26,7 @@ static inline __attribute__((always_inline)) s32 rf_guard_pick(s32 sub, s32 t)
     for (j = 0; j <= 59; j++) {
         rj = RF_REC(j);
         if (j == t || !rj || rj[0x97] || *(s16 *)(rj + 0x82) <= 0 || rj[0x98] != rt[0x98]) continue;
+        if (rj[0x9E] | rj[0xA2] | rj[0xA4] | rj[0xA8] | rj[0xA9]) continue;     /* RF6: asleep, paralysed, charmed, berserk, frozen feet: no guard */
         w[0] = w[2] = 0;
         lv = RF_PAIR(t, j, w);
         if (lv <= best || (w[0] != 13 && w[2] != 13)) continue;

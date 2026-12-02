@@ -30,6 +30,7 @@ DATA_AT(0x0608736C) const u8 x013_friend_rates[1770] = {
 #else
 #include "restored_friends.h"
 #endif
+#include "rf_guard_mark.h"
 #if defined(__has_include) && __has_include("restored_types_gen.h")
 DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
 #include "restored_types_gen.h"
@@ -2054,6 +2055,9 @@ ORIG(0x06082DDC) void x013_counter_roll(void)
         return;
     }
     ACT_COUNTER = 0;
+#if OPT_RESTORED_FRIENDSHIPS
+    if (((s16 *)ACT_F4C)[RF_GUARD_MARK_WORD] == RF_GUARD_MARK) return;      /* Guard (X007's x007_rf_guard): the friend only takes the hit, no counter and so no EXP */
+#endif
     team = (s16)x013_team(ACT_TARGET);
     if (s3_unit_record(ACT_TARGET)[0x46] == 1) return;
     if (!U_WEAPON(s3_unit_record(ACT_TARGET))) return;
@@ -3320,6 +3324,9 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     x013_weapon_exp();
     x013_friend_end();
     x013_results();
+#if OPT_RESTORED_FRIENDSHIPS
+    if (!*(s16 *)ACT_F4C) ((s16 *)ACT_F4C)[RF_GUARD_MARK_WORD] = 0;        /* the Guard's mark for this attack is spent (an attack has one target: word 8 is free) */
+#endif
     *(s16 *)DROP_PTR = 0;
     x013_cmd2(32, -1);
     s1st_debug_mark();
