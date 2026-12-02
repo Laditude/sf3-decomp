@@ -1,6 +1,7 @@
 /* X1BTL229.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -466,7 +467,7 @@ ORIG(0x06061850) void f_06061850(void)
     if (((k & 8) == 0) || ((k & 7) != 1) || (i == 1)) continue;
     rec = (u8 *)x002_get_unit_record(i);
     /* key: the level (+ 11 promoted, + 32 twice promoted) << 6, + id + 1; Eldar's 0, first */
-    k = (i == 9) ? 0 : ((rec[0x13] + ((rec[0x78] > 71) ? 32 : ((rec[0x78] > 31) ? 11 : 0))) << 6) + i + 1;
+    k = (i == 9) ? 0 : ((rec[0x13] + (CLS_GT71(CLS_REC(rec)) ? 32 : (CLS_GT31(CLS_REC(rec)) ? 11 : 0))) << 6) + i + 1;
     for (j = n; (j > 0) && (key[j - 1] > k); j--) key[j] = key[j - 1];
     key[j] = (short)k;
     n++;

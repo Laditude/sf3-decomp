@@ -8,6 +8,7 @@
  * after them are X027's own. A compressed image follows the slot, the code is 0x060787CC-0x0607C454, data after it.
  * 55 functions, all in C. */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_TRY/CLS_UNDO and the tier test (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
@@ -1675,10 +1676,10 @@ ORIG(0x0607B80C) s32 x027_deliver(void)
         }
         if (!x002_can_equip(id, ORDER)) break;
         rec = x002_record(id);
-        rec[0x78] += 32;
+        CLS_TRY(rec);
         r = x002_can_equip(id, ORDER);
         rec = x002_record(id);
-        rec[0x78] -= 32;
+        CLS_UNDO(rec);
         if (!r) break;
         x003_msg_arg_set(id, 1);
         if (!x027_question(MSG2 + 19, 92)) break;
@@ -1869,7 +1870,7 @@ chosen:
             }
         }
         if (n) break;
-        if (retry || rec[0x78] > 72) goto none;
+        if (retry || WIDE_SEL(CLASSES, rec[0x78] > 72, CLS_REC(rec) != 72 && CLS_GT71(CLS_REC(rec)))) goto none;
         retry = 1;
     }
     *pprice = MAT_PRICE(mt);

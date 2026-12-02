@@ -77,6 +77,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items (ids to BANK_ITEM_LAST) in the depot */
 #include "battle_prep.h"
+#include "wide_classes.h"   /* CLS_REC: the member panel's class name (the PC's 16-bit classes; wfix 2 Dec 2026) */
 
 /* ---- the engine ------------------------------------------------------------------------------------------------ */
 /* 1ST (each pinned at its address in the relinked builds, or reached through a jump there: bprep_build.py checks the
@@ -1096,7 +1097,7 @@ static void member_draw(s32 m)
     x003_msg_arg_set(id, 1);
     x003_text_at(0x137, S.mwin, 4, TOP_Y);
     x003_colour(COL_CLASS);
-    x003_text_at(0x19F + r[R_CLASS], S.mwin, 92, TOP_Y);
+    x003_text_at(0x19F + CLS_REC(r), S.mwin, 92, TOP_Y);
     x003_colour(COL_NAME);
     x003_string("Lv", S.mwin, 196, TOP_Y);
     value(r[R_LEVEL], 232, TOP_Y, COL_NAME);
