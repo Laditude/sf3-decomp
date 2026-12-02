@@ -271,6 +271,11 @@ def main(argv=None):
     ths = [threading.Thread(target=work) for _ in range(max(1, min(a.parallel, len(a.targets))))]
     for th in ths: th.start()
     for th in ths: th.join()
+    # (2 Dec 2026) the narrow forms of the widened ids: a new site fails before a merge (narrow_lint.py, ~5 s; allowlist
+    # tools/decomp/narrow_lint_allow.json; docs/WIDE_IDS.md "Before moving or widening anything")
+    nl = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'narrow_lint.py')], cwd=ROOT,
+                        capture_output=True, text=True)
+    results.append(('narrow_lint', (nl.returncode == 0, [ln for ln in (nl.stdout + nl.stderr).splitlines() if ln.strip()][-3:])))
     bad = False
     for name, (ok, lines) in sorted(results):
         print(f'fitcheck {name}: {"FIT" if ok else "DOES NOT FIT"}')
