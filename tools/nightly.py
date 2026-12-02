@@ -15,7 +15,10 @@ fixbatch: about 30 minutes); `accept` makes the last run's switch-off module has
 
 Steps (slots: what the job gives the queue's CPU budget):
   fast      1  build_tools_test, builder test_codespace, catalog --check, wording check, codespace --check,
-               map_check (self-test; S3's maps), check_templates --structure (Work/templates' columns against their target files, the example rows)
+               map_check (self-test; S3's maps), check_templates --structure (Work/templates' columns against their target files, the example rows);
+               (2 Dec 2026) the builder's plan tests of the late merges: test_upkeep_items (the 1-2 Dec items' catalog entries, OPT_ names, the
+               switches each template plans), test_framework, test_scene_reread_skip, test_rename_names, test_retail_debug_sync, tools/disc/
+               test_layout.py (S2_NEAR / ORDER_ALL_NEAR's layout), tools/data/test_pd_art.py (PD_PORTRAITS, FIX_SPRITES; the player's discs)
   ext       1  build_modules.py --pack --pack-keep X002 X003 X013 X017 X031 X033 off and with EXTENDED_SPECIALS; ext_specials_probe,
                _class, _names, _recompute, _tables tests (docs/EXTENDED_SPECIALS.md section 6); ext_specials_battle_test
                (lockstep, the switch-on modules against the originals on the user's battle states 4, 6, 9, 4,000 frames)
@@ -28,6 +31,17 @@ Steps (slots: what the job gives the queue's CPU budget):
   prison    1  S2's X1BTL221 built off and with FIX_PRISON_GLITCH (scenes.py); prison_stash_test the original's way and --fix
   fixbatch  1  the 14 modules of emu/fixbatch_test.py built off and with the Definitive preset (+ the batch B switches);
                its cases poison snapshot guests queue hud
+  mods      1  (2 Dec 2026) the 1-2 Dec merges' own tests (docs/ENGINEERING_LOG.md 2 Dec): friend_rates.py (the PD_FRIENDSHIP_RATES header),
+               X013 X018 X031 X033 off and with DIFFICULTY_ALWAYS + FIX_GAROSH_GROWTH, X013 with PD_FRIENDSHIP_RATES, S1's X1RINOIN scene off and
+               with RESERVES_IN_SHOPS; fixbatch_test cases difficulty_always garosh friendship reserves (golden, as fixbatch's); X012 off and with
+               NEW_ATTACK_TARGETING: emu/new_attack_targeting_test.py (every range byte's cells against the plan's diamond; PASS on RESULT PASS);
+               X013 off and with RESTORED_FRIENDSHIPS (test types): emu/restored_friends_test.py cases (RESULT PASS); X007 X014 off and with
+               COMBAT_FADE_PCT=50, X017 off and with ENEMY_STATUS, X002 X013 X014 X007 with COMBAT_FAST_LOAD, 1ST with SCENE_REREAD_SKIP (builds
+               only: 0 problems). Not covered here: FIX_PD_YASHA_RULE (its case needs X013 relinked in an image: the Definitive's story/own-start
+               runs play it, `fixbatch_test.py yasha` by hand), the rename window, PD_PORTRAITS / FIX_SPRITES / JANE_PD_DATA (test_pd_art in fast)
+  fit_opt   2  (2 Dec 2026) tools/decomp/fitcheck.py with the switches no template turns on: COMBAT_FADE_PCT=50, NEW_ATTACK_TARGETING,
+               RESTORED_FRIENDSHIPS added (S1 S2 ALL --off --ident; ALL --enable retail-debug-mode; ALL --sync): the engine still fits with them on,
+               the switch-off modules equal the ident baseline
   branches  3  every unmerged branch with a worktree under Work/tmp/*/wt: commits behind main, merge conflicts y/n (git merge-tree), and
                on a clean merge that changes engine code, tools/decomp/fitcheck.py (S2, all-in-one) in a temporary worktree of the merge
   ident     1  the 35 modules packed (--pack --pack-keep) with no switch on, and (24 Nov 2026) the engine laid out from
@@ -163,7 +177,7 @@ SYNC_QUICK_WIN = ['1:20:27']
 
 # step: (slots, after, in the quick run)
 STEPS = {
-    'fast': (1, [], True), 'ext': (1, [], True), 'wide': (1, [], True), 'prison': (1, [], True), 'fixbatch': (1, [], True),
+    'fast': (1, [], True), 'ext': (1, [], True), 'wide': (1, [], True), 'prison': (1, [], True), 'fixbatch': (1, [], True), 'mods': (1, [], False), 'fit_opt': (2, [], False),
     'ident': (1, [], False), 'lockstep': (3, [], False),
     'img_s1': (3, [], False), 'img_s2': (3, [], False), 'img_s3': (3, [], False), 'img_pd': (3, [], False),
     'play_s1': (1, ['img_s1'], False), 'play_s2': (1, ['img_s2'], False), 'story_s3': (1, ['img_s3'], False),
@@ -193,7 +207,7 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off', 'aio') for k in
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
           'lockstep': ['ident'], 'img_aio': ['img_pd']}
 AIO_STEPS = list(AIO) + [f'story_{i[4:]}_{s}' for i in AIO for s in ('s3', 's1', 's2')] + ['sync_aio', 'load_aio', 'room_aio', 'all_build_aio']
-ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
+ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch', 'mods', 'fit_opt',
          'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + AIO_STEPS[len(AIO):] + \
         [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off', 'aio')] + ['all_report', 'pc']
 # steps a default `queue` leaves out (`queue --only pc` runs them): the PC check needs the SF3PC project; the all-in-one's
@@ -293,6 +307,11 @@ def step_fast(s):
     s.run('map_check self-test', py('tools/data/map_check.py', '--self-test'))
     s.run('map_check S3 maps', py('tools/data/map_check.py', '--disc', 'S3', '--skip', 'AS_OKU.MPD'))   # AS_OKU: S1's leftover, scene row 77, unreachable
     s.run('check_templates --structure', py('tools/data/check_templates.py', '--structure'))
+    # (2 Dec 2026) the late merges' plan tests, each printing OK (test_layout: ok); no emulator
+    for t, word in ((BLD + 'test_upkeep_items.py', 'OK'), (BLD + 'test_framework.py', 'OK'), (BLD + 'test_scene_reread_skip.py', 'OK'),
+                    (BLD + 'test_rename_names.py', 'OK'), (BLD + 'test_retail_debug_sync.py', 'OK'), ('tools/disc/test_layout.py', 'ok')):
+        s.run(os.path.basename(t)[:-3], py(t), ok=lambda o, word=word: (last_line(o) == word, ''))
+    s.run('test_pd_art', py('tools/data/test_pd_art.py', os.path.join(s.tmp, 'pd_art')), timeout=3600)
 
 
 def step_ext(s):
@@ -393,6 +412,55 @@ def bank_disc(s):
     s.add('bank test disc', 'PASS' if ok else 'FAIL', f'{len(data[:room])} bytes of the bank in VOICEEG.DAT (file {WIDE_BANK_FILE}): '
           + ('; '.join(lines)[:120] or 'written'))
     return cue if ok else None
+
+
+def step_mods(s):
+    """(2 Dec 2026) the tests the 1-2 Dec branches wrote, on this checkout's C: the three fixbatch_test cases of the core-fixes that need only
+    module builds (garosh, difficulty_always, friendship) and the reserves scene, NEW_ATTACK_TARGETING's and RESTORED_FRIENDSHIPS' own
+    tests, and compile-only builds of the other switches (COMBAT_FADE_PCT, ENEMY_STATUS, COMBAT_FAST_LOAD, SCENE_REREAD_SKIP)"""
+    # fixbatch_test's core-fixes cases read $TMP/b/off, b/on, b/fr_on, scn_off, scn_on (their folders are fixed in the cases)
+    s.run('friend_rates (friendship_gen.h)', py(BLD + 'friend_rates.py'))
+    off = s.build('b/off', 'X013 X018 X031 X033'.split())
+    on = s.build('b/on', ['--opt', 'DIFFICULTY_ALWAYS,FIX_GAROSH_GROWTH', 'X018', 'X031', 'X033'])
+    fr = s.build('b/fr_on', ['--opt', 'PD_FRIENDSHIP_RATES', 'X013'])
+    scn = {}
+    for tag, flags in (('off', ''), ('on', '-DOPT_RESERVES_IN_SHOPS=1')):
+        d = os.path.join(s.dir, 'scn_' + tag)
+        ok = s.run('build scn_' + tag, py(DEC + 'scenes.py', '--disc', 'S1', 'build', 'X1RINOIN.BIN'),
+                   env={'SCENES_OUT': d, 'SCENES_PACK': '1', 'HYBRID_EXTRA_CFLAGS': flags}, ok=lambda o: (True, ''))
+        scn[tag] = ok and os.path.isfile(os.path.join(d, 'X1RINOIN.BIN'))
+    fb = dict(TMP=s.dir, TEMP=s.dir, TMPDIR=s.dir)
+    for case, have in (('difficulty_always', off and on), ('garosh', off and on), ('friendship', off and fr), ('reserves', scn['off'] and scn['on'])):
+        if not have: s.skip('fixbatch_test ' + case, 'a build it needs failed'); continue
+        s.run('fixbatch_test ' + case, py('emu/fixbatch_test.py', case), env=fb,
+              ok=lambda o, case=case: (not re.search(r'Traceback', o)) and golden(s, 'fixbatch_' + case, o) or (False, 'a traceback'))
+    # NEW_ATTACK_TARGETING: X012 packed off and on, every range byte's marked cells against the plan's diamonds
+    noff = s.build('nat_off', ['X012'], pack=True)
+    non = s.build('nat_on', ['--opt', 'NEW_ATTACK_TARGETING', 'X012'], pack=True)
+    if need(s, 'new_attack_targeting_test', noff, non):
+        s.run('new_attack_targeting_test', py('emu/new_attack_targeting_test.py'),
+              env=dict(fb, FIX_OFF='nat_off', FIX_ON='nat_on'), ok=lambda o: ('RESULT PASS' in o, ''))
+    # RESTORED_FRIENDSHIPS: its own builds (test characters' types, SYNTHETIC) and the five cases on the real Battle 2 state
+    rfo = os.path.join(s.dir, 'rfr')
+    if s.run('restored_friends_test build', py('emu/restored_friends_test.py', 'build'), env=dict(RFR_OUT=rfo), ok=lambda o: ('RESULT PASS' in o, '')):
+        s.run('restored_friends_test', py('emu/restored_friends_test.py'), env=dict(RFR_OUT=rfo), ok=lambda o: ('RESULT PASS' in o, ''))
+    else:
+        s.skip('restored_friends_test', 'its builds failed')
+    # compile-only: the switches whose behaviour the images' own runs play (the Definitive's) or a person plays (COMBAT_FADE_PCT)
+    s.build('fade_on', ['--opt', 'COMBAT_FADE_PCT=50', 'X007', 'X014'])
+    s.build('estat_on', ['--opt', 'ENEMY_STATUS', 'X017'])
+    s.build('cfl_on', ['--opt', 'COMBAT_FAST_LOAD', 'X002', 'X007', 'X013', 'X014'])
+    s.build('rrs_on', ['--opt', 'SCENE_REREAD_SKIP', '1ST'])
+
+
+def step_fit_opt(s):
+    """(2 Dec 2026) fitcheck with the switches no template turns on, in the three forms the pre-merge rule asks for"""
+    more = 'COMBAT_FADE_PCT=50,NEW_ATTACK_TARGETING,RESTORED_FRIENDSHIPS'
+    ok = lambda o: ('fitcheck passed' in o, '')
+    out = lambda n: os.path.join(s.dir, n)
+    s.run('fitcheck S1 S2 ALL --off --ident', py(DEC + 'fitcheck.py', 'S1', 'S2', 'ALL', '--off', '--ident', '--with', more, '--out', out('a')), ok=ok)
+    s.run('fitcheck ALL retail-debug-mode', py(DEC + 'fitcheck.py', 'ALL', '--enable', 'retail-debug-mode', '--with', more, '--out', out('b')), ok=ok)
+    s.run('fitcheck ALL --sync', py(DEC + 'fitcheck.py', 'ALL', '--sync', '--with', more, '--out', out('c')), ok=ok)
 
 
 def step_prison(s):
@@ -946,6 +1014,8 @@ def run_step(date, name, ref=None):
         elif name == 'wide': step_wide(s)
         elif name == 'prison': step_prison(s)
         elif name == 'fixbatch': step_fixbatch(s)
+        elif name == 'mods': step_mods(s)
+        elif name == 'fit_opt': step_fit_opt(s)
         elif name == 'ident': step_ident(s)
         elif name == 'branches': step_branches(s)
         elif name == 'lockstep': step_lockstep(s)
