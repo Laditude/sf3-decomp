@@ -4505,8 +4505,8 @@ LIB(X1BTL215, 0x06062248) void s2_btl215_06062248(void)
   iVar1 = 0;
   s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile s16 *)0x06023A1C));
   ((s32 (*)())FN1ST(0x0600A274))((int)((gh_undefined1 *)((u8 *)pipe_frame + 0x2C)));
-  a0 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
+  a0 = X006_WIN_MODELS;
+  psVar3 = (short *)X006_WIN_PLACES;
   do {
     if ((-1 < *psVar3) && (iVar2 = (int)psVar3[1] << 0x10, psVar3[1] < 0x301)) {
       (*(int *)((u8 *)pipe_frame + 0x24)) = (int)psVar3[2] << 0x10;
@@ -4529,7 +4529,7 @@ LIB(X1BTL215, 0x06062248) void s2_btl215_06062248(void)
     a0 = a0 + 0x14;
     iVar1 = iVar1 + 1;
     psVar3 = psVar3 + 5;
-  } while (iVar1 < 0x40);
+  } while (iVar1 < X006_N);
   ((s32 (*)())0x06015650)();
   return;
 }
@@ -5530,8 +5530,8 @@ LIB(X1BTL227, 0x0605F388) void s2_btl227_0605F388(void)
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
   iVar1 = 0;
-  a0_00 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
+  a0_00 = X006_WIN_MODELS;
+  psVar3 = (short *)X006_WIN_PLACES;
   do {
     if (-1 < *psVar3) {
       ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)psVar3[1] << 0x10;
@@ -5555,7 +5555,7 @@ LIB(X1BTL227, 0x0605F388) void s2_btl227_0605F388(void)
     a0_00 = a0_00 + 0x14;
     iVar1 = iVar1 + 1;
     psVar3 = psVar3 + 5;
-  } while (iVar1 < 0x40);
+  } while (iVar1 < X006_N);
   return;
 }
 
@@ -15388,8 +15388,8 @@ LIB(X1BTL219, 0x060620A8) void s2_btl219_060620A8(void)
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
   iVar1 = 0;
-  a0_00 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
+  a0_00 = X006_WIN_MODELS;
+  psVar3 = (short *)X006_WIN_PLACES;
   do {
     if (-1 < *psVar3) {
       ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)psVar3[1] << 0x10;
@@ -15416,7 +15416,7 @@ LAB_06062170:
     a0_00 = a0_00 + 0x14;
     iVar1 = iVar1 + 1;
     psVar3 = psVar3 + 5;
-    if (0x3f < iVar1) {
+    if (X006_NLAST < iVar1) {
       return;
     }
   } while( 1 );
