@@ -1648,14 +1648,14 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
     return 1;
 }
 
-/* export 17: the map's state set up again: the frame callbacks cleared, 1ST 0x06013814 (-1), X005 exports 33 and 0, the sprite sheets
- * (export 24), X003 export 0 (0), the load queue emptied, X006 export 0, the battle file's slot 0, X006 export 6 (2),
- * the object 0x4000 made (0x0605DC8C: +52 0x100000, +56 0x80000, +108 itself, +93 16; X005 exports 23 and 13), the
- * battle file's slot 16 (0), X002 export 68 (its result returned) */
-ORIG(0x060569F8) s32 x007_map_reset(void)
+#if X007_TIGHT
+/* The first eight steps x007_map_reset and x007_map_return both do (the frame callbacks cleared only by the first), as a HELPER (not an
+ * original function) in the dead tail of x007_player_turn's slot, after x007_face_find: 1ST 0x06013814 (-1), X005 exports 33 and 0, the
+ * sprite sheets (export 24), X003 export 0 (0), the load queue emptied, X006 export 0, the scene's slot 0, X006 export 6 (2) */
+HELPER(0x06058100)
+__attribute__((noinline, noclone))
+ORIG(0x06058100) void x007_map_set_up(void)
 {
-    u8 *o;
-    s1st_callbacks_reset();
     s1st_13814(-1);
     x005_export33();
     x005_export0();
@@ -1665,6 +1665,30 @@ ORIG(0x060569F8) s32 x007_map_reset(void)
     x006_export0();
     CALLF(SCENE_HOOK(0), void, (void))();
     x006_export6(2);
+}
+#endif
+
+/* export 17: the map's state set up again: the frame callbacks cleared, 1ST 0x06013814 (-1), X005 exports 33 and 0, the sprite sheets
+ * (export 24), X003 export 0 (0), the load queue emptied, X006 export 0, the battle file's slot 0, X006 export 6 (2),
+ * the object 0x4000 made (0x0605DC8C: +52 0x100000, +56 0x80000, +108 itself, +93 16; X005 exports 23 and 13), the
+ * battle file's slot 16 (0), X002 export 68 (its result returned) */
+ORIG(0x060569F8) s32 x007_map_reset(void)
+{
+    u8 *o;
+    s1st_callbacks_reset();
+#if X007_TIGHT
+    x007_map_set_up();
+#else
+    s1st_13814(-1);
+    x005_export33();
+    x005_export0();
+    x007_sheets_register();
+    x003_export0(0);
+    s1st_load_wait();
+    x006_export0();
+    CALLF(SCENE_HOOK(0), void, (void))();
+    x006_export6(2);
+#endif
     o = x005_obj_create(0x4000, 0, 0, 0);
     MAP_OBJ = o;
     *(s32 *)(o + 52) = 0x100000;
@@ -1967,6 +1991,9 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
 #endif
 {
     u8 *o, *m;
+#if X007_TIGHT
+    x007_map_set_up();
+#else
     s1st_13814(-1);
     x005_export33();
     x005_export0();
@@ -1976,6 +2003,7 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
     x006_export0();
     CALLF(SCENE_HOOK(0), void, (void))();
     x006_export6(2);
+#endif
     x007_unit_objs_create();
     x007_statics_create();
     x007_map_objects_create();
