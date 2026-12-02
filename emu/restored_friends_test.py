@@ -230,6 +230,7 @@ s32 test_pick(s32 sub, s32 t) { return rf_guard_pick(sub, t); }
 void test_sprites(s32 a, s32 b) { rf_guard_sprites(a, b); }
 """
 TARGET_WORD = 0x060E3F00
+STATUSES = ((0x9E, 'asleep'), (0xA2, 'paralysed'), (0xA4, 'charmed'), (0xA8, 'berserk'), (0xA9, 'with frozen feet'))     # record bytes, ENGINE_NOTES "Statuses"
 
 
 def wrapper():
@@ -305,6 +306,20 @@ def guard():
     c.plant(REC(7) + 0x82, be16(0))
     ro, rh = c.run(syms['test_pick'], (att, 31))
     check('a friend at 0 HP: no guard', rh[0][1] >= 0x80000000 and cell_of(rh, 31) == (10, 10), f'result {rh[0][1]}')
+    for off, nm in STATUSES:                                # RF6 (2 Dec 2026): a friend that cannot act does not guard (the draw would pass: 0 < 15)
+        c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)))
+        c.plant(REC(7) + off, bytes([2]))
+        ro, rh = c.run(syms['test_pick'], (att, 31))
+        check(f'RF6: a friend {nm} (+0x{off:X}) does not guard', rh[0][1] >= 0x80000000 and cell_of(rh, 31) == (10, 10) and cell_of(rh, 7, (10, 11)) == (10, 11), f'result {rh[0][1]}, cells 31 {cell_of(rh, 31)}, 7 {cell_of(rh, 7, (10, 11))}')
+    for off, nm in ((0x9B, 'with Resist'), (0x9C, 'with Attack'), (0x9D, 'with Support/Slow'), (0x9F, 'confused'), (0xA0, 'under Illusion'), (0xA1, 'silenced'), (0xA3, 'poisoned'), (0xA6, 'cursed')):
+        c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)))      # the other statuses still guard (not in the user's list)
+        c.plant(REC(7) + off, bytes([2]))
+        ro, rh = c.run(syms['test_pick'], (att, 31))
+        check(f'RF6: a friend {nm} (+0x{off:X}) still guards', rh[0][1] == 7, f'result {rh[0][1]}')
+    c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)), extra_friends=[(32, (11, 10), PTS[2])])
+    c.plant(REC(32) + 0x9E, bytes([2]))
+    ro, rh = c.run(syms['test_pick'], (att, 31))
+    check('RF6: the best friend asleep: the lower one guards', rh[0][1] == 7 and cell_of(rh, 31) == (10, 11), f'result {rh[0][1]}, cell of 31 {cell_of(rh, 31)}')
     c, att, syms = guard_case(0, PTS[0], dict(t=(10, 10), f=(10, 11)))
     c.plant(REC(7) + 0x98, bytes([2]))
     ro, rh = c.run(syms['test_pick'], (att, 31))
@@ -416,8 +431,8 @@ def pd_table():
 # call of the pick, the return value; x007_rf_guard_sprites; their calls in x007_battle) never ran. This runs the relinked X007.BIN of a built
 # build (RF_X007: build_modules.py's X007, every function at its original address; RF_IMG: a built image's folder, every X007.BIN.map under its build_work
 # with the relinked X007.BIN beside it, if the builder left one) from the same real state, with
-# the X013 of the switch-on build in place, at the (new) addresses of 0x060581D0 and 0x06058380. SYNTHETIC setup as the guard case.
-GUARD_ORIG, SPRITES_ORIG, ACTION_AT = 0x060581D0, 0x06058380, 0x0605DC00        # ACTION[0] kind, ACTION[4] first target (s16)
+# the X013 of the switch-on build in place, at the (new) addresses of 0x060581D0 and 0x060583E0. SYNTHETIC setup as the guard case.
+GUARD_ORIG, SPRITES_ORIG, ACTION_AT = 0x060581D0, 0x060583E0, 0x0605DC00        # ACTION[0] kind, ACTION[4] first target (s16)
 
 
 def image_x007s():
@@ -471,6 +486,11 @@ def glue_one(folder, x007, new, ovl):
         c.plant(ACTION_AT, be(kind, 2)); c.plant(ACTION_AT + 8, be(31, 2))
         friends(c, dict({(7, 31): level_pts}, **{(u, 31): pts for u, cell, pts in extra}))
         c.stub(0x060137BC, [draw])
+        c.log = []                                              # the message calls x007_rf_guard makes (X003 exports 23, 14 and 39), recorded, not run
+        def argf(cpu): c.log.append(('arg', cpu.r[4], cpu.r[5]))
+        def sayf(cpu): c.log.append(('say', cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7]))
+        def closef(cpu): c.log.append(('close',))
+        for a, f in ((0x06036914, argf), (0x060368A8, sayf), (0x060369D4, closef)): c.R.c.stubs[a] = f
         return c, att
 
     def run(c, fn, args):
@@ -487,9 +507,16 @@ def glue_one(folder, x007, new, ovl):
             sw = (cell_of(rh, 31), cell_of(rh, 7, (10 + far, 10))) == (((10 + far), 10), (10, 10))
             check(f'level {k + 1}: draw {draw} of 100 against {VAL[k]} %', hit == want and (sw and tgt(rh) == 7 if hit else rh[0] == ('ret', 0xFFFFFFFF) and cell_of(rh, 31) == (10, 10) and tgt(rh) in (None, 31)),
                   f'r0 {rh[0]} (31 expected: {want}); ACTION[4] now {tgt(rh)} (7 on a hit; a miss leaves 31, not written); cells 31 {cell_of(rh, 31)}, 7 {cell_of(rh, 7, (10 + far, 10))}')
-    c, att = fresh(0, PTS[0], dict(t=(10, 10), f=(10, 11)), kind=1)
-    rh = run(c, g, (att,))
-    check('a spell (ACTION[0] = 1) is not guarded: -1, nothing written', rh[0] == ('ret', 0xFFFFFFFF) and cell_of(rh, 31) == (10, 10) and tgt(rh) in (None, 31), f'r0 {rh[0]}, ACTION[4] {tgt(rh)}, cell 31 {cell_of(rh, 31)}')
+            if k == 0:                                          # RF4 and RF5 once (the lowest level), both ways of the draw
+                mark = u16(rh[1][0], ACTION_AT + 16)
+                want_log = [('arg', 7, 1), ('arg', 31, 1), ('say', 0x892, 0xA0, 0x98, 1), ('close',)]
+                check(f'RF4: {"a guard" if want else "no guard"}: the message calls', c.log == (want_log if want else []), f'{c.log}')
+                check(f'RF5: {"a guard" if want else "no guard"}: word 8 of the action (the counter mark)', mark == (0x4752 if want else None), f'{mark if mark is None else hex(mark)}')
+    for kind, nm in ((1, 'a spell'), (2, 'an item'), (96, 'an event command')):      # RF7: only kind 0 (the normal attack, with the specials it rolls)
+        c, att = fresh(0, PTS[0], dict(t=(10, 10), f=(10, 11)), kind=kind)
+        rh = run(c, g, (att,))
+        check(f'{nm} (ACTION[0] = {kind}) is not guarded: -1, nothing written, no message', rh[0] == ('ret', 0xFFFFFFFF) and cell_of(rh, 31) == (10, 10) and tgt(rh) in (None, 31)
+              and u16(rh[1][0], ACTION_AT + 16) is None and not c.log, f'r0 {rh[0]}, ACTION[4] {tgt(rh)}, cell 31 {cell_of(rh, 31)}, word 8 {u16(rh[1][0], ACTION_AT + 16)}, calls {c.log}')
     c, att = fresh(0, PTS[0], dict(t=(10, 10), f=(10, 13)))
     rh = run(c, g, (att,))
     check('an attack with the friend three cells away (not qualifying): untouched', rh[0] == ('ret', 0xFFFFFFFF) and cell_of(rh, 31) == (10, 10) and tgt(rh) in (None, 31), f'r0 {rh[0]}, ACTION[4] {tgt(rh)}, cell 31 {cell_of(rh, 31)}')
@@ -520,7 +547,34 @@ def glue():
     for folder, x007, new, ovl in found: glue_one(folder, x007, new, ovl)
 
 
-CASES.update(guard=guard, tab=tab, pd=pd_table)
+def counter():
+    print('[Guard, the friend only takes the hit (RF5), x013_action 0x06080B5C] SYNTHETIC: a monster attacks a party unit on the next cell (kind 0, one target), every random '
+          'draw 0 (no critical, and the counter roll passes in the switch-off build); word 8 of the action buffer carries the mark of the Guard or not; X013 off against on')
+    CA, ACT_COUNTER, ACT_EXP = 0x0605DC00, 0x06087EA1, 0x06087E80
+    for t in (31, 7):
+        out = {}
+        for mark in (0, 0x4752):
+            os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'rfr_off', 'rfr_on'
+            c = case(); R = c.R; R.restore()
+            att = next(i for i in range(0x80, 0xBC) if R.c.call(0x0602A084, i) and R.c.rw(R.c.call(0x0602A084, i) + 0x82) > 0)
+            ra = R.c.call(0x0602A084, att)
+            ax, az, ah = R.c.rb(ra + 0x7C), R.c.rb(ra + 0x7E), R.c.rb(ra + 0x7D)
+            c.plant(ra + 0x97, bytes([1]))
+            c.plant(REC(t) + 0x7C, bytes([ax + 1])); c.plant(REC(t) + 0x7E, bytes([az])); c.plant(REC(t) + 0x7D, bytes([ah])); c.plant(REC(t) + 0x98, bytes([R.c.rb(ra + 0x98)]))
+            c.plant(CA, be16(0) + be16(0) + be16(0) + be16(1) + be16(t) + be16(0xFFFF) + be16(0) + be16(0) + be16(mark))
+            c.stub(0x060137BC, [0])
+            out[mark] = c.run(0x06080B5C, (att, CA))
+        cnt = lambda r: r[1][0].get(ACT_COUNTER)
+        exp = lambda r: u16(r[1][0], ACT_EXP)
+        (o0, h0), (o1, h1) = out[0], out[0x4752]
+        print(f'    target {t}: counter flag off/on, no mark {cnt(o0)}/{cnt(h0)}; with the mark {cnt(o1)}/{cnt(h1)}; ACT_EXP (the EXP of a counter) no mark {exp(h0)}, mark {exp(h1)}; calls {len(h0[2])} / {len(h1[2])}')
+        check(f'unit {t} attacked, no mark: the counter happens as before (off = on)', cnt(o0) == 1 and cnt(h0) == 1 and exp(o0) == exp(h0) and len(o0[2]) - len(h0[2]) in range(0, 5), f'counter off {cnt(o0)}, on {cnt(h0)}; EXP off {exp(o0)}, on {exp(h0)}')
+        check(f'unit {t} attacked, with the mark: no counter, no EXP (the switch-off build ignores it)', cnt(o1) == 1 and cnt(h1) == 0 and not exp(h1) and (t != 7 or exp(h0)), f'counter off {cnt(o1)}, on {cnt(h1)}; EXP {exp(h1)} (without the mark {exp(h0)})')
+        check(f'unit {t}: the mark is spent at the end of the action (word 8 = 0)', u16(h1[1][0], CA + 16) == 0 and u16(h0[1][0], CA + 16) in (0, None), f'{u16(h1[1][0], CA + 16)}')
+        check(f'unit {t}: the attack itself still runs (calls after the roll: the hit and its script)', len(h1[2]) > 100 and h1[0] == ('ret', 1), f'{len(h1[2])} calls, result {h1[0]}')
+
+
+CASES.update(guard=guard, tab=tab, pd=pd_table, counter=counter)
 
 
 if __name__ == '__main__':
