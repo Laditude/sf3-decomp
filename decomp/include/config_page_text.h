@@ -15,7 +15,7 @@
 #define CFGT_GUIDE "Battle Guide\0" "Battle auto select.\0" "Off\0" "On\0"
 #define CFGT_MESSAGE "Battle Message\0" "Skips battle notifications.\0" "Off\0" "On\0"
 #define CFGT_SKIP "Battle Skip\0" "Skips battle scenes.\0" "Off\0" "On\0"
-#define CFGT_SMART "Smart Target\0" "Targets weakest unit.\0" "Off\0" "On\0"
+#define CFGT_SMART "Targeting\0" "Heal target: most hurt (S3) / first (S1)\0" "S1\0" "S3\0"
 #define CFGT_SKY "Sky Tint\0" "Adjust screen tint.\0"
 #define CFGT_STRENGTH "Tint Strength\0" "Adjust tint strength.\0"
 #define CFGT_SOUND "Sound Channel\0" "Selects or mutes sound channel.\0" "Mono\0" "Stereo\0"
