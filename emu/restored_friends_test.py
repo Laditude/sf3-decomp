@@ -246,7 +246,7 @@ def wrapper():
     for ln in hybrid.run([hybrid.tool('nm'), d + '/guard_wrap.elf']).splitlines():
         p = ln.split()
         if len(p) == 3 and p[2].lstrip('_') in ('test_pick', 'test_sprites'): syms[p[2].lstrip('_')] = int(p[0], 16)
-    return open(d + '/guard_wrap.bin', 'rb').read(), syms
+    with open(d + '/guard_wrap.bin', 'rb') as f: return f.read(), syms
 
 
 def guard_case(random_value, level_pts, cells, side_attacker=1, hp_friend=20, extra_friends=()):
@@ -385,7 +385,7 @@ def pd_table():
     d = tempfile.mkdtemp(prefix='rf2_pd_', dir=OUT)
     os.makedirs(d + '/data', exist_ok=True)
     shutil = __import__('shutil'); shutil.copy(ROOT + '/data/restored_friendships/types.csv', d + '/data/types.csv')
-    open(d + '/data/characters.csv', 'w', newline='').write(TEST_CHARS)
+    with open(d + '/data/characters.csv', 'w', newline='') as f: f.write(TEST_CHARS)
     os.environ['RESTORED_FRIENDS_DATA'] = d + '/data'
     seen = {}
     for recipe in ('definitive-pd', 'definitive-s3'):
