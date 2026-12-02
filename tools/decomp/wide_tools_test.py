@@ -175,8 +175,33 @@ def test_lint():
         assert e['rule'] in dict((r[0], 1) for r in NL.RULES) and e['file'].startswith('decomp/') and e['text'] and e['n'] >= 1 and len(e['reason']) > 8, e
 
 
+def test_py_hit_and_ifelse():
+    # (a) a hit in a .py file: Src has no scopes for it, but scope_at must not crash (2 Dec: PC Native's report)
+    py = RR.Src('tools/x.py', 'A = 0x0604AD00\n')
+    assert py.scope_at(1) is None
+    h = c_hits([('tools/x.py', 'A = 0x0604AD00\n')], (0x0604AD00, 0x0604B480), no_tools=False)
+    assert any(x['spelling'] == '0x0604AD00' for x in h), h
+    # (b) #if / #else with an `if (` header in each branch: only the first branch counts for the braces
+    src = ('ORIG(0x06050000) void a(void)\n{\n#if X\n    if (p) {\n#else\n    if (q) {\n#endif\n        f();\n    }\n}\n'
+           'ORIG(0x06050100) void b(void)\n{\n    g();\n}\n')
+    s = RR.Src('decomp/s3/t.c', src)
+    assert [(x[2], x[3]) for x in s.scopes] == [('a', '0x06050000'), ('b', '0x06050100')], s.scopes
+    # (c) the two sites PC Native saw labelled "kept original": both are C (X008 0x0605AAB4 sits after such an #if/#else; 1ST 0x0601431C
+    # sits after a function the same way); the real C files, the .setup function list made up around the address
+    srcs = [RR.Src(p, open(os.path.join(RR.ROOT, p), encoding='utf-8', errors='replace').read())
+            for p in ('decomp/s3/x008.c', 'decomp/s3/1st.c')]
+    by_addr, by_file = RR.orig_index(srcs)
+    for disc_file, fn, funcs in (('X008.BIN', 0x0605AAB4, [0x0605AA80, 0x0605AAB4, 0x0605AB00]),
+                                 ('1ST.BIN', 0x0601431C, [0x060142E8, 0x0601431C, 0x06014360])):
+        base = funcs[0] - 0x10
+        o = (fn - base) + 4                                                         # a word a little into the function
+        r = RR.site('S3', disc_file, bytes(o + 4), o, 0x0604AD00, 0, base, funcs, False, by_addr, by_file, args())
+        assert r['status'] == 'C' and r['unit'] == 'func 0x%08X' % fn, (disc_file, r)
+
+
 def main():
     test_c_side()
+    test_py_hit_and_ifelse()
     test_binary()
     test_lint()
     test_acceptance()

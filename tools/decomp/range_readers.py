@@ -145,6 +145,7 @@ class Src:
             self.code = MASK.sub(blank, text)
         self.scopes = []                                     # (start_line, end_line, name, orig) 1-based lines
         self.defs = {}
+        self.scope_starts = []
         self.macros = []                                     # (start_line, end_line, name) of every #define
         if not self.is_py: self.parse_scopes(); self.parse_defines()
 
@@ -165,6 +166,7 @@ class Src:
 
     def parse_scopes(self):
         pre = re.sub(r'(?m)^[ \t]*#(?:[^\n]*\\\n)*[^\n]*', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), self.code)
+        pre = self.first_branches(pre)
         depth, last, start = 0, 0, 0
         cur = None
         for m in re.finditer(r'[{};]', pre):
@@ -184,6 +186,20 @@ class Src:
             elif depth == 0:
                 last = m.end()
         self.scope_starts = [s[0] for s in self.scopes]
+
+    def first_branches(self, pre):
+        """blank the #else / #elif branches (the directives themselves are already blanked in `pre`): both branches of an #if can
+        hold braces that only balance one at a time (2 Dec: x008_item_equip's #if/#else around an `if (` header)"""
+        lines, code = pre.split('\n'), self.code.split('\n')
+        stack, out = [], []                                   # per open #if: are we in its #else / #elif branch
+        for i, ln in enumerate(lines):
+            d = re.match(r'[ \t]*#[ \t]*(\w+)', code[i]) if i < len(code) else None
+            k = d.group(1) if d else ''
+            if k in ('if', 'ifdef', 'ifndef'): stack.append(False)
+            elif k in ('else', 'elif') and stack: stack[-1] = True
+            elif k == 'endif' and stack: stack.pop()
+            out.append(re.sub(r'[^\n]', ' ', ln) if any(stack) and not k else ln)
+        return '\n'.join(out)
 
     @staticmethod
     def header(h):
