@@ -226,6 +226,10 @@ item.actor-tint-fix.changes	A 33rd tinted cutscene actor is refused instead of w
 item.actor-tint-fix.description	A 33rd actor added to the cutscene tints writes past the 32-entry table (X022 0x06071B80). The fix prints the "full" message and returns. No scene adds more than 3.
 item.actor-tint-fix.name	Tinted cutscene actors
 item.actor-tint-fix.summary	A 33rd tinted cutscene actor is refused instead of written past the tint table.
+item.bank-read-skip.changes	The start-up no longer reads the Scenario 3 bank file and the disc's file directory twice over
+item.bank-read-skip.description	The combined disc keeps a small table for each scenario (its scenes, its portals, its files) and reads it when the game starts. The start-up read two things the disc already has in hand: the head of the Scenario 3 table, and a copy of the disc's file directory that the game had just read for itself. With this, the head is stored inside the file the game loads first, and the directory copy is skipped when the game's own is still in place (it is the same list, made from the same disc). Any later switch between scenarios reads as before.\n\nNothing you see changes except a slightly shorter start-up: two disc reads fewer each time the game is switched on or returns to the title. It needs no cartridge.
+item.bank-read-skip.name	Faster start-up
+item.bank-read-skip.summary	Switching the game on, or coming back to the title, makes two disc reads fewer.
 item.base.changes	Nothing: the rebuilt game with no changes from the original
 item.base.description	The original Scenario 3, rebuilt from the project's source code with nothing changed: no fixes, no extras. It plays like the original disc, and it is what the builder starts on. Choose another template to add fixes and changes.\n\nFor now it is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today; the project is moving to building from the raw original discs.
 item.base.limit.characters.label	Characters a save holds

@@ -266,6 +266,19 @@
 #define OPT_SCENE_REREAD_SKIP 0
 #endif
 
+/* BANK_READ_SKIP (the user, 1 Dec 2026: load times first; Work/runs/agents/2026-12-02_reads_brief.md task 1): the scenario layer's boot
+ * (bank_reset, the all-in-one) read the S3 bank file twice, its head (the resident part, 3 sectors into the layer's buffer) and then its
+ * directory table (8 sectors into GFS's table), and 1ST's table already held that very table (the root's records, which the table baked
+ * into the file is made from). With the switch the layer's own file (_BANKL.BIN, whose .bss the file carries as zeros) has the head in the
+ * place of the buffer (the builder, tools/decomp/banks_build.py bank_prefill, after the bank file's table is baked) and bank_reset's block
+ * load (a) does not read the head when the buffer holds this bank's block, (b) does not read the table when GFS holds the root's and the bank's
+ * is the root's (bank_dir_now 0, the bank's dir 0): two reads fewer at every power-on and title return (about 20 V-blanks). Any other load
+ * (a switch into a bank, a save read) reads as before. Only the layer's build reads it. docs/ENGINE_NOTES.md "Boot reads of the all-in-one".
+ * Off, the layer is byte-identical. Catalog core/quality-of-life/bank-read-skip.json */
+#ifndef OPT_BANK_READ_SKIP
+#define OPT_BANK_READ_SKIP 0
+#endif
+
 /* NEW_ATTACK_TARGETING (the user, 23 Nov 2026, Core > Framework; phase 1 = Artillery ranges 4 and 5; Work/runs/agents/2026-12-01_natgt_plan.md):
  * X012's reach diamonds (0x0607B97C: radius 0-3 of 1/5/13/29 squares; entry 4 empty, 5+ other data) gain radius 4 (41 squares) and
  * radius 5 (61), the plain |dx| + |dy| shape (the "chequered" pattern of radius 1 and 2), not radius 3's rounded one (29: it adds the

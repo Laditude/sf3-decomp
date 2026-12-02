@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "bank-read-skip",
+  "kind": "mod",
+  "status": "planned",
+  "order": 61,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "BANK_READ_SKIP"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "BANK_READ_SKIP"
+  ],
+  "x-type": "Interface",
+  "x-decided": "1 Dec 2026 (the user, load times first: loads > RAM > storage > disc space): the extra reads the all-in-one's scenario layer makes at power-on and at every return to the title are not made when the disc image already carries what they would read; nothing visible changes but a shorter start-up. On in the Definitive presets, off in the Reference (Base) build.",
+  "x-built": "planned until merged (branch read-merging, 2 Dec 2026): engine switch BANK_READ_SKIP (decomp/include/options.h), the scenario layer only (decomp/s3/banks.c bank_reset / bank_load_block; tools/decomp/banks_build.py bank_prefill): S3's bank file's resident part is written into the layer's own file in the place of its buffer, and the root's directory table (8 sectors) is not read when GFS holds it. Off byte-identical. docs/ENGINE_NOTES.md 'Boot reads of the all-in-one'.",
+  "x-open": "The saving is measured in Beetle (Work/runs/agents/2026-12-02_reads_handover.md). The module read merging asked for in the same brief is not built: see the handover."
+}
