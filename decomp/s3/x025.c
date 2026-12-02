@@ -4,6 +4,7 @@
  * one export (0x06078058); the code is 0x0607800C-0x06078C24, then the 198 source entries (0x06078C24) and the
  * portraits' offsets. 9 functions, all in C; three are X008's (the icon maker and the 8 KB buffer's clear and copy). */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -324,7 +325,7 @@ ORIG(0x060785E0) void x025_page_draw(void)
     v = E_INFO2(e);
     if (v != -1) {
         if (v == 0x1000)
-            x003_text_at(x002_record(E_ID(e) & 63)[0x78] + 0x19F, WIN_INFO, 32, 32);
+            x003_text_at(CLS_REC(x002_record(E_ID(e) & 63)) + 0x19F, WIN_INFO, 32, 32);
         else
             x003_text_at(v + 0x64E, WIN_INFO, 32, 32);
     }

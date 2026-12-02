@@ -10,6 +10,7 @@
 #include "sf3.h"
 #include "banks.h"
 #include "campsel.h"        /* CAMPSEL_IMPORT (bank_new_game) */
+#include "wide_units.h"     /* WIDE_UNITS_CLEAR: the wide ids' unit planes with the records cleared (bank_new_game) */
 
 #if OPT_SCENARIO_BANKS
 
@@ -474,7 +475,7 @@ void bank_s1_x022_join(s32 id, s32 how)
     u8 *r = x002_record(id);
     s32 big = how & 0x80;
     x002_force_join(id);
-    x003_msg_arg_set(r[120], 3);
+    x003_msg_arg_set(CLS_REC(r), 3);
     x003_msg_arg_set(id, 1);
     x003_msg_window((how & 15) + 0x38, 0xA0, 120, 1);
     s1st_sound(big ? 0x103 : 0x107);
@@ -981,7 +982,17 @@ void bank_new_game(u32 b, u32 mode, u32 other)
     ng = (const BankNewGame *)((const u8 *)bank_block + ofs);
     if (ofs + sizeof(BankNewGame) + ng->joins > BANK_BUFFER_BYTES + 1) return;
     if (ng->x033 && other) {
-        for (k = 0; k < 60; k++)                             /* the names kept, the records cleared (export 10's clear) */
+        for (k = 0; k < 60; k++) {                           /* the names kept, the records cleared (export 10's clear) */
+#ifdef PLATFORM_PC
+            if (1                                           /* (the PC) the record's planes with it; not a record kept below */
+#if BANK_SYNC
+                && !keep
+#endif
+#if OPT_CAMPAIGN_SELECT
+                && !(carry && k < 20)
+#endif
+                ) WIDE_UNITS_CLEAR(PC_WU_CHAR0 + k, 1);
+#endif
             for (r = x002_record(k), j = 0; j < REC_BYTES; j++) {
                 if (j < NAME_BYTES) names[k * NAME_BYTES + j] = r[j];
 #if BANK_SYNC
@@ -992,6 +1003,7 @@ void bank_new_game(u32 b, u32 mode, u32 other)
 #endif
                 r[j] = 0;
             }
+        }
         s1st_load_file(ng->x033, X033_BASE);
 #if BANK_SYNC
         if (keep) {
@@ -1000,6 +1012,7 @@ void bank_new_game(u32 b, u32 mode, u32 other)
             for (e = o = (u8 *)X033_START; *e != 0xFF; e += 32)   /* the rows of characters in no force, in order */
                 if (!((*e & 1 ? FLAGS[*e >> 1] >> 4 : FLAGS[*e >> 1]) & 7)) {
                     for (r = x002_record(*e), j = 0; j < REC_BYTES; j++) r[j] = 0;
+                    WIDE_UNITS_CLEAR(PC_WU_CHAR0 + *e, 1);          /* (the PC) */
                     mem_copy(o, e, 32);
                     o += 32;
                 }

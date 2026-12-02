@@ -78,10 +78,19 @@ static inline u8 *pc_spell_hi(u32 plane, u32 i)
     return (u8 *)PC_IDX_SUB(SPELLS, plane) + i;
 }
 
+/* The scratch record (X002's unit 127, 0x06030EF0: exports 34/35 copy a record into it and back) lies off the 0xB0 grid of the records
+ * (it starts 0x70 bytes into grid cell 122), so it has an element of its own: unit 127's (no real record has that index: the monsters start
+ * at 128). Its spell slot bytes are SCRATCH + 0x24, 0x26, 0x28, 0x2A (wfix, 2 Dec 2026, review finding 3: S2 battle 221 copies a character
+ * through it, and pc_spell_unit_copy skipped it). */
+#define PC_SPELL_SCRATCH    0x06030EF0u
+#define PC_SPELL_SCRATCH_I  127u
+
 /* the element of SPELL_PL_UNIT for a spell slot byte (record + 0x24, 0x26, 0x28 or 0x2A) */
 static inline u32 pc_spell_unit_i(const u8 *p)
 {
     u32 a = (u32)p - PC_SPELL_REC0, o;
+    o = (u32)p - PC_SPELL_SCRATCH;
+    if (o < PC_SPELL_RECSZ) return o < 0x24 || o > 0x2A || (o & 1) ? PC_SPELL_PLANE_N : PC_SPELL_SCRATCH_I * 4 + (o - 0x24) / 2;
     if (a >= 256u * PC_SPELL_RECSZ) return PC_SPELL_PLANE_N;
     o = a % PC_SPELL_RECSZ;
     if (o < 0x24 || o > 0x2A || (o & 1)) return PC_SPELL_PLANE_N;
@@ -120,6 +129,10 @@ typedef u8 spell_t;
 
 /* a spell's menu icon offset (X011, X021, X026, X032): the module's table of 75, the PC's table (PC_SZ_SPELL_ICONS) from id 75 */
 #define SPELL_ICON_OFS(table, id)   WIDE_SEL(SPELLS, (table)[id], ((u32)(id) >= 75u ? ((const u32 *)PC_SZ_SPELL_ICONS)[(u32)(id)] : (table)[id]))
+
+/* does a unit record's spell slot byte p hold a wide id (hi byte set)? For code whose lists are byte pairs that original SH-2 callers read (the PD's
+ * battle scenes' own copies of X012's spell lists): the slot is left out of the list, not offered as its low byte's other spell */
+#define SPELL_IS_WIDE(p)            WIDE_SEL(SPELLS, 0, pc_spell_unit_get((const u8 *)(p)) > 255)
 
 #define SPELL_UGET(p)               WIDE_SEL(SPELLS, *(p), pc_spell_unit_get(p))
 #define SPELL_UGETI(b, i)           WIDE_SEL(SPELLS, (b)[i], pc_spell_unit_get(&(b)[i]))      /* the same for b[i]: the original's indexing kept */

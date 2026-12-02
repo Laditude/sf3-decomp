@@ -17,6 +17,7 @@
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
+#include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
@@ -568,6 +569,7 @@ ORIG(0x0602B374) s32 x002_load(u8 *buf)
 {
     s32 r;
     s1st_clear_words(0x060312A0, 0xA50);
+    WIDE_UNITS_CLEAR(PC_WU_MON0, 60);           /* (the PC) the monsters' planes with their records */
     r = x002_save_data(buf, 0);
 #ifdef PLATFORM_PC
     pc_save_in(buf);                            /* the wide ids' unit planes of units 0-59 from the save's container */
@@ -753,6 +755,7 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x06030DF0, 64);
     s1st_clear_words(0x060312A0, 0xA50);
     s1st_clear_words(0x06033BE0, 0xA50);
+    WIDE_UNITS_CLEAR(PC_WU_MON0, 120);          /* (the PC) the planes of the 120 records cleared above: a loaded game's wide ids must not read on */
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
     if (OPT(SPLIT_BATTLE)) {                        /* (the Synchronology's split battles) no battle waits in a new game */
@@ -1645,26 +1648,28 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         x002_copy(FLAGS + 0x70, buf + 0x21C, 0x90, 0);
         x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, 20 * 0xB0, 0);
         x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 15, 0);
+        WIDE_CHARS_IN(buf, 0, 20);              /* (the PC) the carried characters' hi bytes, from the file's container: 0-19 only */
         x002_flag_set_stub(0x160);
     } else if (v == 0xF320) {
         x002_copy(FLAGS, buf + 0x1AC, 20, 0);
         x002_copy(FLAGS + 0x20, buf + 0x1CC, 0x160, 0);
-        x002_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31), 0xB0, 0);
+        x002_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31), 0xB0, 0);       /* (x002_copy(a, b, n, 0) copies b to a: 31 into the monster record) */
 #ifdef PLATFORM_PC
-        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
-        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));    /* (pc_*_unit_copy(src, dst): the same direction) */
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
 #endif
         x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, x002_flag_stub(0x160) ? 20 * 0xB0 : 15, 0);
         x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 20 * 0xB0, 0);
+        WIDE_CHARS_IN(buf, x002_flag_stub(0x160) ? 0 : 20, x002_flag_stub(0x160) ? 40 : 20);   /* (the PC) 0-39 (20-39 without the flag), before the copies of 31 below */
         x002_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31), 0xB0, 0);
 #ifdef PLATFORM_PC
-        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31));
-        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31));
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)CHAR_REC(7));
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)CHAR_REC(7));
 #endif
         x002_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80), 0xB0, 0);
 #ifdef PLATFORM_PC
-        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
-        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
 #endif
         for (i = 0; i < 60; i++) x002_friend_set(7, i, x002_friend_points(31, i));
         for (i = 0; i < 60; i++) x002_friend_set(31, i, 0);
@@ -1673,10 +1678,12 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         if (BANK_PD_IMPORT) {                   /* (banks.h) the PD's: copied, no set-up (PD 0x0602B668) */
             x002_copy(FLAGS, buf + 0x1AC, 0x200, 0);
             x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 59 * 0xB0, 0);
+            WIDE_CHARS_IN(buf, 0, 59);          /* (the PC) */
         } else {
             x002_copy(FLAGS, buf + 0x1AC, 20, 0);
             x002_copy(FLAGS + 0x20, buf + 0x1CC, 0x160, 0);
             x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 60 * 0xB0, 0);
+            WIDE_CHARS_IN(buf, 0, 60);          /* (the PC) */
             for (i = 81; i <= 119; i++) x002_flag_clear_stub(0x380 + i);
         }
         x002_flag_set_stub(0x162);

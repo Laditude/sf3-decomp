@@ -1,6 +1,7 @@
 /* X1LEMO3J.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 #include "hq_bestiary.h"     /* OPT_HQ_BESTIARY: the bookcase's back opens the Bestiary */
 #if OPT_HQ_BESTIARY
 /* the bookcase's talk entry (the first of each talk table) without its facing check: HQ_BOOK_SIDE() sorts it */
@@ -150,7 +151,7 @@ ORIG(0x0605E320) void f_0605E320(void)
   x022_say(0x3a,0x80);
   x022_actor_turn_toward(0x3a,7);
   x022_say(0x3a,0x80);
-  x003_msg_arg_set((int)*(undefined1 *)(iVar1 + 0x78),3);
+  x003_msg_arg_set((int)CLS_REC((u8 *)iVar1),3);
   x003_msg_arg_set(0x3a,1);
   x002_force_join(0x3a);
   s1st_sound_cmd(0x38);

@@ -1,6 +1,7 @@
 /* X1MY_RM2.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -273,10 +274,10 @@ LAB_0605fb2c:
           return;
         }
         iVar5 = x002_get_unit_record(iVar2);
-        *(char *)(iVar5 + 0x78) = *(char *)(iVar5 + 0x78) + ' ';
+        CLS_TRY((u8 *)iVar5);
         iVar5 = x002_can_equip(iVar2,(u8)((uint)*(byte *)((*(volatile u32 *)0x0602A054) + 0x11c)));
         iVar3 = x002_get_unit_record(iVar2);
-        *(char *)(iVar3 + 0x78) = *(char *)(iVar3 + 0x78) + -0x20;
+        CLS_UNDO((u8 *)iVar3);
         if (iVar5 == 0) goto LAB_0605fb2c;
         x003_msg_arg_set(iVar2,1);
         iVar5 = f_06061B28(0x98c,0x5c);

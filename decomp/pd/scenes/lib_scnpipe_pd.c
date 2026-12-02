@@ -4,6 +4,7 @@
  * are LIBSYMs (pds_<file>_<address>, or the name a lib file already gives the address). Ghidra's types carry a gh_
  * prefix here (ghidra.h's own names would reach every file compiled after this one). */
 #include "scene.h"
+#include "wide_spells.h"    /* SPELL_UGET (the PC's 16-bit spells; wfix, 2 Dec 2026) */
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic warning "-Wint-conversion"
@@ -292,7 +293,7 @@ LIB(X1BTLP02, 0x0606105C) int pd_btlp02_0606105C(short param_1,gh_ushort param_2
     pcVar6 = (char *)(iVar1 + 0x25);
     iVar2 = 0;
     do {
-      if ((*pcVar5 != '\0') &&
+      if ((*pcVar5 != '\0') && !SPELL_IS_WIDE(pcVar5) &&
          ((((iVar1 = x002_spell_data((int)*pcVar5), *(gh_byte *)(iVar1 + 1) == param_2 ||
             (param_2 == 4)) || ((*pcVar5 == '\x05' && (param_2 == 0)))) &&
           (*(char *)(iVar1 + 3) == '\0')))) {

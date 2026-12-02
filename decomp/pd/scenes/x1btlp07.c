@@ -1,6 +1,7 @@
 /* X1BTLP07.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_spells.h"    /* SPELL_UGET (the PC's 16-bit spells; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -246,7 +247,7 @@ ORIG(0x06061368) int f_06061368(short param_1,ushort param_2,int param_3)
   sVar2 = 0;
   pcVar6 = (char *)(iVar1 + 0x25);
   do {
-    if (((*pcVar4 != '\0') &&
+    if (((*pcVar4 != '\0') && !SPELL_IS_WIDE(pcVar4) &&
         (((iVar1 = x002_spell_data((int)*pcVar4), *(byte *)(iVar1 + 1) == param_2 || (param_2 == 4))
          || ((*pcVar4 == '\x05' && (param_2 == 0)))))) && (*(char *)(iVar1 + 3) == '\0')) {
       pcVar3 = (char *)(iVar5 * 2 + param_3);
