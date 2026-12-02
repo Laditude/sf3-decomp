@@ -7,5 +7,5 @@ type,name,kind,level1,level2,level3,level4,note
 20,Wind Resist,resist_wind,8,15,25,40,added to the wind resistance
 21,Light Resist,resist_light,8,15,25,40,added to the light resistance
 22,Dark Resist,resist_dark,8,15,25,40,added to the dark resistance
-23,Fire/Spark/Light Resist,resist_group_a,4,8,12,20,added to the fire and spark and light resistance
-24,Ice/Wind/Dark Resist,resist_group_b,4,8,12,20,added to the ice and wind and dark resistance
+23,F/S/L Resist,resist_group_a,4,8,12,20,added to the fire and spark and light resistance
+24,I/W/D Resist,resist_group_b,4,8,12,20,added to the ice and wind and dark resistance

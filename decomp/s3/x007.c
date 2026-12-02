@@ -4027,6 +4027,17 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
 #define X007_SKIP 0
 #endif
 
+#if OPT_RESTORED_FRIENDSHIPS
+/* OPT_RESTORED_FRIENDSHIPS, Guard: rf_guard.h (the chance, the swap of the two units' cells, the action's target). In X007 and not X013 because
+ * X007 reads the action's target (ACTION word 4) for the scene's terrain and models before X013's combat runs */
+#define RF_REC(id)          x002_record_stub(id)
+#define RF_TARGET           ACTION[4]
+#define RF_RANDOM(n)        s1st_137BC(n)
+#define RF_PAIR(a, b, out)  CALLF(0x06080048, s32, (s32, s32, s32 *))(a, b, out)    /* X013 export 6 */
+#define RF_OBJ(id)          x007_unit_obj(id)
+#include "rf_guard.h"
+#endif
+
 ORIG(0x0605A1D0) s32 x007_battle(void)
 {
 #if OPT_FIX_TURN_LIST_SIZE
@@ -4036,6 +4047,9 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
 #endif
     u8 *q, *o, *g, *prev, *m;
     s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
+#if OPT_RESTORED_FRIENDSHIPS
+    s32 gt, gf;                                         /* the target a Guard partner took the place of, the partner */
+#endif
     u8 *sr = 0;
     /* (OPT_SPLIT_BATTLE, the Synchronology's phase 3: split.h, X039's code) a battle coming back with a waiting record: its
      * memory was another battle's (the other scenario's), so it is set up fresh (deployment, monsters) without its start
@@ -4254,6 +4268,13 @@ again:
     }
     x007_targets_last(sub, (u8 *)ACTION);
     t0 = ACTION[4];
+#if OPT_RESTORED_FRIENDSHIPS
+    gt = -1;                                            /* (each action: the loop comes back here) */
+    if (ACTION[0] == 0 && (gf = rf_guard_pick(sub, t0)) >= 0) {
+        gt = t0;
+        t0 = gf;
+    }
+#endif
     sa = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(sub), 0);
     sb = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(t0), 1);
     pk = x007_pick_class119(sub, sa, sb);
@@ -4277,6 +4298,9 @@ again:
     s1st_frame_wait(2);
     h = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 0);
     s1st_fade_wait();
+#if OPT_RESTORED_FRIENDSHIPS
+    if (gt >= 0) rf_guard_sprites(gt, t0);
+#endif
     s1st_task_off();
     s1st_callbacks_reset();
     x013_combat(sub, ACTION);
