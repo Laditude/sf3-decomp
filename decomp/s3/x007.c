@@ -194,11 +194,21 @@ s32 x007_mon_sheet(s32 id);
 #define TEX_POS             (*(s16 **)0x06021920)  /* a word per texture */
 #define TEX_KIND            (*(u8 **)0x0602191C)   /* a byte per texture */
 #define DEBUG_MODE          DEBUG_ONLY(MEM8(0x06023A1E))
-/* X007_TIGHT (2 Dec 2026, rfriend4): X007 is at its room's limit, so with RESTORED_FRIENDSHIPS the loops over the characters 0-59 and the monsters 0x80-0xBB
- * that the original wrote twice (once a range) are one loop over ALL_UNITS (the same units in the same order, the same tests): about 40-60 bytes a loop.
- * Off (every switch off) the original shape stays, so the baseline's packed module is byte for byte the same. Another item short of room here
- * ORs its switch in (`#define X007_TIGHT (OPT_RESTORED_FRIENDSHIPS || OPT_...)` before this line is not needed: edit this line) */
-#define X007_TIGHT          (OPT_RESTORED_FRIENDSHIPS)
+/* X007_TIGHT (2 Dec 2026, rfriend4/x7r): X007 is at its room's limit, so whenever a feature that adds code here is on (Restored Friendships, Battle Skip,
+ * Smart Target) the loops over the characters 0-59 and the monsters 0x80-0xBB that the original wrote twice (once a range) are one loop over ALL_UNITS
+ * (the same units in the same order, the same tests), and the other shared-code rewrites below apply: about 40-60 bytes a loop. With every one of them off
+ * the original shape stays, so the baseline's packed module is byte for byte the same. Another item that adds code to X007 ORs its switch in here
+ * (defined()-safe: a switch absent from options.h counts as off) */
+#ifndef OPT_RESTORED_FRIENDSHIPS
+#define OPT_RESTORED_FRIENDSHIPS 0
+#endif
+#ifndef OPT_MENU_BATTLE_SKIP
+#define OPT_MENU_BATTLE_SKIP 0
+#endif
+#ifndef OPT_MENU_SMART_TARGET
+#define OPT_MENU_SMART_TARGET 0
+#endif
+#define X007_TIGHT          (OPT_RESTORED_FRIENDSHIPS || OPT_MENU_BATTLE_SKIP || OPT_MENU_SMART_TARGET)
 #define ALL_UNITS(id)       (id) = 0; (id) <= 0xBB; (id) = (id) == 59 ? 0x80 : (id) + 1
 #define PAD                 (*(volatile s16 *)0x060214AC)  /* the buttons held */
 #define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
