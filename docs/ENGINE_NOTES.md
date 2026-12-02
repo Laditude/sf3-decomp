@@ -5614,6 +5614,12 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   (0x06082608) is their only reader. **X014's attack animation table** (0x0609ACC4, 122 rows) names any unit (-1, 97 rows)
   or characters 9-58, never a monster: a monster's special plays 0x60 (else 0x30). X044's copy of `x014_attack_anim`
   (0x0607CDA0) has no caller in X044.
+- (disc tables + code, 2 Dec 2026, XS1) **The attack animation table in all three scenarios**: `x014_attack_anim` is the same code in S1
+  (0x0609225C-0x060922B8, table 0x06097C98, 68 rows), S2 (0x06098114, table 0x0609A704, 72 rows) and S3 (0x06098D54, 0x0609ACC4, 122
+  rows): the default is 0x60 when the model has it, else 0x30 (`x014_anim_find`), the table is {s16 unit (-1 any), u8 special, u8
+  animation}, and the 0xF0 test in `x014_anim_pick` is the same (S2 0x06089994). S1's row for Demon Call (special 0x26) is {any, 0x90}; S2
+  has no row for Flame Prison (0xC4: its last row is special 0xC1), so Tybalt's special plays the default animation there too. Rows past
+  255 are served from the specials block (+10 / +12) by X003's `x003_spec_anim` (0x06038830), which `x014_attack_anim` tail-calls for k > 255.
 - (Beetle, 16 Nov 2026) **The translated discs' engine changes include their own S3 X003** (it differs from
   S3JP's in `x003_expand`, among others; X013 is the same): there too a special past 255 is named by message 0x71B + id.
 

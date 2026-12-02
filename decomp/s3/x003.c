@@ -2032,6 +2032,17 @@ ORIG(0x06038710) s32 x003_spec_in_list(s32 id, const u8 *list)
 {
     return spec_in_list(id, list);
 }
+
+/* XS1: the attack animation of a special past 255 (x014_attack_anim tail-calls it for those): the block's row for the unit
+ * (its s16 at +68) and special, else the default (X014's 0x60 / 0x30) */
+HELPER(0x06038830)
+__attribute__((noinline, noclone))
+ORIG(0x06038830) s32 x003_spec_anim(const u8 *m, s32 k)
+{
+    if (!m)
+        return -1;
+    return spec_anim(m, k, CALLF(SPEC_ANIM_FIND, u8 *, (const u8 *, s32))(m, 0x60) ? 0x60 : 0x30);
+}
 #endif
 
 /* export 31: a message decoded (the second decoder) into a buffer of codes, 0-ended; codes 8-12 and 15 keep their

@@ -72,5 +72,5 @@
       }
     }
   },
-  "x-built": "22 Nov 2026: the cartridge steps (docs/EXTENDED_SPECIALS.md 3.8): the engine switch SPECIALS_CART 1-3 puts the block on the 4 MB RAM cartridge (0x22410000) at 124 / 319 / 514 named specials (3, 7, 11 sectors); the catalog's steps: basic (75, no cartridge), 120, 300, 512 (the sizes the sectors pack to), each mod's `adds_specials` counted, the smallest step that holds them built, the player may pick a larger one."
+  "x-built": "2 Dec 2026 (XS1): the attack animation of a special past 255: the block's animation rows (+10 / +12), Demon Call {any, 0x90} from S1's own table, Flame Prison the default as in S2 (docs/EXTENDED_SPECIALS.md 8, question 4 B). 22 Nov 2026: the cartridge steps (docs/EXTENDED_SPECIALS.md 3.8): the engine switch SPECIALS_CART 1-3 puts the block on the 4 MB RAM cartridge (0x22410000) at 124 / 319 / 514 named specials (3, 7, 11 sectors); the catalog's steps: basic (75, no cartridge), 120, 300, 512 (the sizes the sectors pack to), each mod's `adds_specials` counted, the smallest step that holds them built, the player may pick a larger one."
 }
