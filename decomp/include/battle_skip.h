@@ -31,6 +31,11 @@
 #define BSKIP_WAIT_FRAMES   0               /* SK2 (provisional): 0 until a button; n at most n frames (a button sooner) */
 #define BSKIP_FADE_FRAMES   10              /* SK3 (provisional): the fade out for X031 and the map's fade in after it */
 
+#ifndef BSKIP_ONE_WINDOW
+#define BSKIP_ONE_WINDOW    0               /* SK1 follow-up (phase 4): 1 = the action's lines in ONE three-line window that scrolls (the
+                                               scenes' own message window: X003 exports 8 and 9); 0 = today's windows of up to nine lines.
+                                               The builder passes -DBSKIP_ONE_WINDOW=1 from the environment variable BSKIP_ONE_WINDOW */
+#endif
 #define BSKIP_BUF           150             /* s16 words: the action's lines */
 #define BSKIP_LV            44              /* the level-ups' */
 
