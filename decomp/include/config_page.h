@@ -89,7 +89,7 @@
 #define CFG_DEF_ORIENTATE   0               /* Off (round 37, Q13 a: "default Off") */
 #define CFG_LAST_ONOFF      1               /* Battle Skip, Smart Target, the three sound rows: 0 Off, 1 On */
 #define CFG_DEF_BATTLE_SKIP 0               /* Off: the combat scenes play (the original) */
-#define CFG_DEF_SMART_TARGET 0              /* Off (placeholder: the user's default not given) */
+#define CFG_DEF_SMART_TARGET 1              /* On = S3 targeting, the original S2 / S3 / PD rule (round 81 ST2 B: "switched on by default"); Off = S1's */
 #define CFG_DEF_SOUNDS      1               /* On: the sounds play (the original) */
 #define CFG_LAST_TEXT_PAUSE 2               /* Text Pause: 0 Off, 1 Story, 2 On */
 #define CFG_DEF_TEXT_PAUSE  2               /* On (round 40 I1: "'On' being default"): the original */
