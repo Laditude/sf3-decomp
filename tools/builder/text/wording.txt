@@ -804,9 +804,9 @@ item.menu-message-speed.summary	The Message Speed row of the options menu.
 item.menu-sky-tint.description	0: each battle's own tint; 1-10: one of the Premium Disc's ten tints on every battle's combat scenes. Default 0.
 item.menu-sky-tint.name	Sky Tint
 item.menu-sky-tint.summary	One of the Premium Disc's ten battle tints on every battle.
-item.menu-smart-target.description	On: the target cursor starts on the weakest unit; Off: on the lowest id first (round 37). Not ready yet: the row is built, what it does comes later.
+item.menu-smart-target.description	On (the default): the original Scenario 2, Scenario 3 and Premium Disc targeting: a healing spell or item starts the cursor on the most hurt ally (lowest HP first). Off: the original Scenario 1 targeting: heals start on the first unit in the game's fixed scan order, whoever is hurt. Attacks, attack spells and other items start on the first unit in that scan order in every game (the map's top row first, then left to right; not the nearest). Not ready yet: the row is built, the in-game name and help line are still to be settled.
 item.menu-smart-target.name	Smart Target
-item.menu-smart-target.summary	The target cursor starts on the weakest unit.
+item.menu-smart-target.summary	Healing starts on the most hurt ally (the Scenario 2/3 way) or on the first in reach (Scenario 1).
 item.menu-sound-channel.description	Mono or stereo sound as the original's Sound option, and Mute (all game sound off; films and the sound test are still heard). Without this item the row is left off the options menu.
 item.menu-sound-channel.name	Sound Channel
 item.menu-sound-channel.summary	The Sound Channel row of the options menu.

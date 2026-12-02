@@ -2182,3 +2182,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 ## 2 Dec 2026, battle-skip phase 3: the first action's records and the X031 return (branch battle-skip)
 - The differing records were X013's rolls at another frame (the skip omits the scene's lead-in), not the walker: with the seed frozen per frame in both runs, same / kill / level-up give equal records, game state and gold. Fixed: the level-up path's map return hung (the map file not reloaded: `x002_scene_files(2)` added to `bsk_x031`); the test's defeat poke (monsters' HP 1, a kill) and its record compare (the row's own flag byte excepted). ENGINE_NOTES "Battle Skip" corrected.
 
+
+## 2 Dec 2026, S1 targeting vs S3 targeting (branch s1-targeting)
+- The original games' first target: the cursor starts on the first of X012's candidate list (scan order of the reach diamond, caster last) in all four; only heals differ (S2/S3/PD sort the wounded first, S1 does not). MENU_SMART_TARGET rebuilt as that choice (X012 x012_spell_mark; default On = S3), the weakest-first rule dropped. emu/s1_targeting_test.py PASS. ENGINE_NOTES "S1 targeting vs S3 targeting".
