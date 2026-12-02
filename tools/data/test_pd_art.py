@@ -3,7 +3,7 @@ what the tables read, the unchanged parts are the disc's own, and the changed on
 
     python -I tools/data/test_pd_art.py [OUT_DIR]
 """
-import os, sys, struct, json, tempfile
+import os, sys, struct, json, shutil, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pd_art, lzss, portraits
@@ -103,4 +103,5 @@ try:
     check(False, 'a second patch must be refused (old bytes differ)')
 except SystemExit:
     check(True, 'refusal')
-print(f'{n_ok} checks passed ({out})')
+print(f'{n_ok} checks passed ({out if len(sys.argv) > 1 else "a temporary folder, removed"})')
+if len(sys.argv) <= 1: shutil.rmtree(out, ignore_errors=True)    # the disc's files are not left behind in TEMP
