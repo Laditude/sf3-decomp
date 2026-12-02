@@ -8,7 +8,7 @@
 
 static inline __attribute__((always_inline)) u32 rf_levels(s32 t)
 {
-    if (t >= 15 && t <= 16) return 0x08050301u;   /* Regen HP, Regen MP */
+    if (t >= 15 && t <= 16) return 0x06040201u;   /* Regen HP, Regen MP */
     if (t >= 17 && t <= 22) return 0x28190f08u;   /* Fire Resist, Ice Resist, Spark Resist, Wind Resist, Light Resist, Dark Resist */
     if (t >= 23 && t <= 24) return 0x140c0804u;   /* F/S/L Resist, I/W/D Resist */
     return 0;

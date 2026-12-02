@@ -59,7 +59,7 @@ import funcdiff as F
 FAIL = []
 REC = lambda i: 0x06033BE0 + 0xB0 * i                       # a unit's record (X002 export 4 returns it; the state's pool)
 PTS = (10, 20, 30, 45)                                      # points for friendship levels 1-4 (X013 0x06087270)
-REGEN = (1, 3, 5, 8)
+REGEN = (1, 2, 4, 6)
 RES1, RES2 = (8, 15, 25, 40), (4, 8, 12, 20)                # single-element and grouped resistance
 EXPV, GOLDV = (5, 7, 10, 15), (5, 7, 10, 15)                # the original table's rows for types 4 and 5
 
