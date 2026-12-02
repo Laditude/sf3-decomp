@@ -4036,6 +4036,21 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
 #define RF_PAIR(a, b, out)  CALLF(0x06080048, s32, (s32, s32, s32 *))(a, b, out)    /* X013 export 6 */
 #define RF_OBJ(id)          x007_unit_obj(id)
 #include "rf_guard.h"
+/* The two functions as HELPERs (not original functions) in the dead tail of x007_player_turn's slot, below x007_cb_make: inlined into x007_battle they
+ * made its C 488 bytes bigger and the module went over its room (fitcheck S2 with retail-debug-mode, 2 Dec 2026: 30 bytes); here they cost x007_battle two calls */
+HELPER(0x060581D0)
+__attribute__((noinline, noclone))
+ORIG(0x060581D0) s32 x007_rf_guard(s32 sub, s32 t)
+{
+    return rf_guard_pick(sub, t);
+}
+
+HELPER(0x06058380)
+__attribute__((noinline, noclone))
+ORIG(0x06058380) void x007_rf_guard_sprites(s32 a, s32 b)
+{
+    rf_guard_sprites(a, b);
+}
 #endif
 
 ORIG(0x0605A1D0) s32 x007_battle(void)
@@ -4270,7 +4285,7 @@ again:
     t0 = ACTION[4];
 #if OPT_RESTORED_FRIENDSHIPS
     gt = -1;                                            /* (each action: the loop comes back here) */
-    if (ACTION[0] == 0 && (gf = rf_guard_pick(sub, t0)) >= 0) {
+    if (ACTION[0] == 0 && (gf = x007_rf_guard(sub, t0)) >= 0) {
         gt = t0;
         t0 = gf;
     }
@@ -4299,7 +4314,7 @@ again:
     h = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 0);
     s1st_fade_wait();
 #if OPT_RESTORED_FRIENDSHIPS
-    if (gt >= 0) rf_guard_sprites(gt, t0);
+    if (gt >= 0) x007_rf_guard_sprites(gt, t0);
 #endif
     s1st_task_off();
     s1st_callbacks_reset();
