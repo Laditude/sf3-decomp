@@ -39,6 +39,22 @@ REC, NMON = 176, 60
 # the cell +0x7C-+0x7E, facing +0x80-+0x81, HP and MP +0x82-+0x84, +0x96-+0xAF; the stats block +0x85-+0x94 rides with them
 CODED = set([0x01, 0x45, 0x47, 0x74, 0x75, 0x76, 0x77, 0x7C, 0x7D, 0x7E, 0x80, 0x81, 0x82, 0x83, 0x84] + list(range(0x96, 0xB0)))
 STATS = set(range(0x85, 0x95))
+EXTRA = [0x05] + list(range(0x2C, 0x38))          # kept in the model beyond the coder's 41: +0x05 (changes in play), the item words (a kill drops, an item is used)
+K = sorted(CODED) + EXTRA
+
+
+def stats_on(r):
+    return any(r[o] for o in range(0x9B, 0xAD) if o not in (0xA3, 0xA6, 0xAA, 0xAB))
+
+
+def model_bytes(rec, late):
+    """the bytes one unit costs in the proposed record: a unit set up by the deployment: a bitmap over the kept fields (K, and
+    one bit for the 16 current-stat bytes) and the non-zero ones; a unit the battle created: a 176-bit bitmap and its non-zero bytes
+    (the base is zero)"""
+    if late: return 22 + sum(1 for b in rec if b)
+    nz = sum(1 for o in K if rec[o])
+    so = stats_on(rec)
+    return (len(K) + 1 + 7) // 8 + nz + (16 if so else 0)
 
 
 def battle_saves():
@@ -186,7 +202,8 @@ def run(h, cfg, row, save, frames, sample, name, pr_file, play=False):
                 else:
                     unc.setdefault(hex(o), []).append(i)
                     detail.setdefault(i, []).append((hex(o), ra[o], rb[o]))
-        res['vs_save'] = dict(units_both=len(both), coded_bytes=coded, stats_bytes=stats, uncoded=unc, detail=detail,
+        model = 8 + sum(model_bytes(other[REC * i:REC * i + REC], False) for i in both) + sum(model_bytes(other[REC * i:REC * i + REC], True) for i in late)
+        res['vs_save'] = dict(model_bytes=model, units_both=len(both), coded_bytes=coded, stats_bytes=stats, uncoded=unc, detail=detail,
                               late=dict((i, dict(mid=other[REC * i + 0x78], nonzero=sum(1 for o in range(REC) if other[REC * i + o]),
                                                  side=other[REC * i + 0x97], onfield=other[REC * i + 0x99])) for i in late),
                               stale=stale, gone=gone)
