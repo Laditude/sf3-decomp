@@ -210,8 +210,11 @@ def run(h, cfg, row, save, frames, sample, name, pr_file, play=False):
     res['vs_later'] = []
     for k, t in snaps + [(frames - f0 - 1, table(h))]:
         df = diff(m0, t)
+        new = [i for i in df if not present(m0, i) and present(t, i)]          # units the battle created (summons, reinforcements)
+        df = {i: l for i, l in df.items() if i not in new}
         coded, stats, unc = classify(df)
-        res['vs_later'].append(dict(after=k, slots=len(df), coded_bytes=coded, stats_bytes=stats, uncoded={hex(o): v for o, v in sorted(unc.items())}))
+        res['vs_later'].append(dict(after=k, slots=len(df), coded_bytes=coded, stats_bytes=stats, uncoded={hex(o): v for o, v in sorted(unc.items())},
+                                    created=new, created_mid=[t[REC * i + 0x78] for i in new]))
     return res, m0
 
 
