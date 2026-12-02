@@ -84,8 +84,9 @@
  * unpacked. The platform keeps the unit planes' elements of characters 0-59 in the save's container, keyed by the buffer it
  * writes from / reads into, and fills them back at pc_save_in; a Saturn save (no container) leaves them 0. The planes are keyed
  * by record address, (addr - 0x0602BAA0) / 0xB0: characters 0-59 (0x06033BE0 + 0xB0 c) are indices 188-247, monsters 0x80-0xBB
- * indices 128-187; the scratch record (unit 127, 0x06030EF0) is off that grid, so the copies through it (x002_record_save /
- * load) carry no hi bytes on the PC (SF3PC caught the index range, 30 Nov 2026). */
+ * indices 128-187; the scratch record (unit 127, 0x06030EF0) is off that grid: it has its own element, 127 (pc_spell_unit_i,
+ * pc_cls_unit_i; wfix 2 Dec 2026), so the copies through it (x002_record_save / load) carry the hi bytes. Where records are cleared or
+ * imported whole the planes follow: decomp/include/wide_units.h. */
 void pc_save_out(const u8 *buf);
 void pc_save_in(const u8 *buf);
 

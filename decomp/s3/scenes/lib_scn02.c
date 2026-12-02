@@ -4,7 +4,7 @@
  *
  * X1BTL301 / X1HNSNOP: a scene on a floating platform. Its set-up allocates the platform (an X005 object running a
  * script) and hooks X006's map drawing: the light drifts along z (hook 3), the scenery is drawn with eight levels of
- * detail by distance and some records only from some view angles (hook 0), the map's one-quad models and polygon
+ * detail by distance and some records only from some view angles (hook 0), the view window's block places and models (X006's P3 window, docs/PC_SIZES.md; not P4's one-quad models) and polygon
  * blocks (hooks 1 and 2) drawn through the platform's swaying matrix (sc_far_matrix) when they lie on it; a task
  * scrolls the backdrop's 240 line offsets with the camera target's movement. The map edits copy tiles whole (X1BORO's
  * keep the destination's high byte, as lib_battle1.c's sc_map_tiles_copy does). */
@@ -16,8 +16,8 @@
 #define CAMERA_ROLL         0x06023A1C          /* s16 */
 #define RANGE_MAP           0x060B9000              /* u8 per cell */
 #define MPD_GRID            MEM32(0x00292010)       /* the streamed map's tile grid (its file's word 4) */
-#define FAR_SCALE           0x00B40000          /* the on-screen radius of the map's one-quad models */
-#define QUADS               X006_WIN_PLACES          /* X006's one-quad models: 64 of {s16 id (< 0 none), x, y, z, ?} */
+#define FAR_SCALE           0x00B40000          /* the on-screen radius of the window's block models (P3) */
+#define QUADS               X006_WIN_PLACES          /* the view window's block places (X006's P3 window, not P4's one-quad models): 64 of {s16 id (< 0 none), x, y, z, ?} */
 #define QUAD_MODELS         X006_WIN_MODELS          /* and their polygon models, 20 bytes each */
 #define BLOCKS              0x002BFA98          /* the polygon map's 150 blocks: {s16 id (< 0 none), x, y, z} */
 #define BLOCK_TEX           0x002BE7D8          /* their texture records, 12 bytes each */
@@ -304,7 +304,7 @@ done:
     s1st_mtx_pop();
 }
 
-/* X006 hook 1: the map's one-quad models (64) drawn where on screen and x <= 0x569, through the platform's matrix
+/* X006 hook 1: the view window's block places (P3, 64 of them: not P4's one-quad models) drawn where on screen and x <= 0x569, through the platform's matrix
  * left of far x (none under flag 0x234); the gouraud table rebuilt first under flag 0x111 */
 LIB(X1BTL301, 0x0605ED24) void sc_quads_draw(void)
 {
