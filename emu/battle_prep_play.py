@@ -190,7 +190,12 @@ def picture(data, bank, battle=0):
     if k >= n: return None
     off, size = struct.unpack_from('>II', data, TABLE_OFS + 0x10 + 8 * k)
     fn = data[TABLE_OFS + 12] if ver >= 3 else 0
-    if fn > 1: off += (battle % fn) * 77824
+    if fn > 1:
+        b = battle % fn
+        first, ln = data[TABLE_OFS + 13], data[TABLE_OFS + 14]          # BP21: the sheet's choice from film_map (after the locks), else the id modulo
+        m = battle - first
+        if ver >= 3 and 0 <= m < ln and data[TABLE_OFS + 206 + m] < fn: b = data[TABLE_OFS + 206 + m]
+        off += b * 77824
     pic = data[off:off + size]
     return pic[:512], pic[512:]
 

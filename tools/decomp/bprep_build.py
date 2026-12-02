@@ -30,7 +30,7 @@ banks_build passes them), else the project's S1 original (x5lib). --modules MODS
 1ST.BIN.map): every 1ST function the overlay calls must be pinned there (at its address or a jump there).
 DIR (default Work/decomp_build/S3/bprep): _BPREP.BIN, bprep.map, bprep.txt (sizes), cflags.txt; --preview: preview.ppm (the
 picture as shown, 320 x 240)."""
-import os, re, sys, json, math, struct, shutil, argparse, tempfile
+import os, re, sys, csv, json, math, struct, shutil, argparse, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -58,7 +58,7 @@ def header():
     t = open(os.path.join(INC, 'battle_prep.h'), encoding='utf-8').read()
     out = {}
     for k in ('BPREP_FILM_WHEN', 'BPREP_FILM_PICK', 'BPREP_PIC_STRIDE', 'BPREP_BASE', 'BPREP_CODE_BYTES', 'BPREP_MAGIC', 'BPREP_VERSION', 'BPREP_PICS_MAX', 'BPREP_NONE',
-              'BPREP_BUF', 'BPREP_PIC_W', 'BPREP_PIC_H', 'BPREP_PIC_COLOURS', 'BPREP_LOCKS_MAX', 'BPREP_LOCK_SKIP',
+              'BPREP_BUF', 'BPREP_PIC_W', 'BPREP_PIC_H', 'BPREP_PIC_COLOURS', 'BPREP_LOCKS_MAX', 'BPREP_FILM_MAP_MAX', 'BPREP_LOCK_SKIP',
               'BPREP_LOCK_OUT', 'BPREP_LOCK_IN', 'BPREP_LOCK_GUEST', 'BPREP_FLAG_ANY', 'BPREP_FLAG_SET'):
         out[k] = int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1).rstrip('u'), 0)
     out['BPREP_TABLE_OFS'] = out['BPREP_CODE_BYTES'] - 0x100
@@ -198,6 +198,27 @@ FILM_FRAMES = {                       # the n-th video frame of the film's first
     'S2': (339, 370, 404, 469, 562, 586, 620, 638, 701, 707, 756, 784, 827, 867, 901, 1064, 1120, 1188, 1328),
     'S3': (220, 243, 261, 290, 456),
 }
+FILM_IDS = {'S1': 1, 'S2': 41, 'S3': 81}      # the first battle id of each scenario's own numbering (the film frame map covers BPREP_FILM_MAP_MAX ids from it)
+PICKS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'builder', 'data', 'bprep_film_picks.csv')
+
+
+def film_picks(scenario):
+    """BP21: the player's frame choices {battle id: index into FILM_FRAMES[scenario]} from the CSV (env BPREP_FILM_PICKS, else
+    tools/builder/data/bprep_film_picks.csv when it exists; columns scenario, battle_id, frame (the film frame number); written by
+    tools/decomp/bprep_film_sheet.py export from the filled bp21 sheet). An empty frame, or no file, leaves the default (A: the id
+    modulo the count). A row naming a frame that is not one of the scenario's, or an id outside the scenario's map, stops the build."""
+    path = os.environ.get('BPREP_FILM_PICKS') or PICKS_CSV
+    if not os.path.isfile(path): return {}
+    frames, out = list(sorted(FILM_FRAMES[scenario])), {}
+    for row in csv.DictReader(open(path, encoding='utf-8-sig', newline='')):
+        if row.get('scenario', '').strip().upper() != scenario or not (row.get('frame') or '').strip(): continue
+        b, f = int(row['battle_id'], 0), int(row['frame'])
+        if not 0 <= b - FILM_IDS[scenario] < H['BPREP_FILM_MAP_MAX']: sys.exit(f'{path}: battle id {b} is outside the film frame map ({scenario})')
+        if f not in frames: sys.exit(f'{path}: frame {f} is not one of the {scenario} film frames {frames}')
+        out[b] = frames.index(f)
+    return out
+
+
 FILM_FILES = {'S1': ('F3.CPK', 'F31OP.CPK'), 'S2': ('F32OP.CPK', 'F32OP.CPK'), 'S3': ('F33OP.CPK', 'F33OP.CPK')}   # (own disc, PD)
 FILM_K = 1.2
 FILM_FADE = {95: 1.0, 96: 0.94, 97: 0.92, 98: 0.88, 99: 0.80, 100: 0.72, 101: 0.63, 102: 0.53, 103: 0.41, 104: 0.32,
@@ -372,7 +393,9 @@ def table(pics, scenario, yn=(0, 0), film=False):
     # (the PD Standalone's active bank byte, banks.h BANK_ACTIVE, reads 0 as it boots into bank 3: the table names the picture
     # for both; there is no other bank on that disc)
     bank = [0 if n else none, none, none, 0 if n else none] if scenario == 'PD' else [0 if n else none] * 3 + [none]
-    t = struct.pack('>IHBB4BBBBB', H['BPREP_MAGIC'], H['BPREP_VERSION'], 1 if film else n, 0, *bank, n if film else 0, 0, 0, 0)
+    first = FILM_IDS.get(scenario, 0)
+    t = struct.pack('>IHBB4BBBBB', H['BPREP_MAGIC'], H['BPREP_VERSION'], 1 if film else n, 0, *bank, n if film else 0,
+                    first if film else 0, H['BPREP_FILM_MAP_MAX'] if film else 0, 0)
     for k in range(H['BPREP_PICS_MAX']):
         t += struct.pack('>II', *(offs[k] if k < (1 if film else n) else (0, 0)))
     locks = _locks().get(scenario, [])
@@ -383,6 +406,10 @@ def table(pics, scenario, yn=(0, 0), film=False):
     t += struct.pack('>HHBB', yn[0], yn[1], len(locks), 0)
     for b, kind, cid, lim, flag in locks:
         t += struct.pack('>BBBBH', b, kind, cid, lim, flag)
+    t += bytes(6 * (H['BPREP_LOCKS_MAX'] - len(locks)))          # (the lock array's unused entries)
+    fmap, picks = [255 if film else 0] * H['BPREP_FILM_MAP_MAX'], film_picks(scenario) if film else {}
+    for b, i in picks.items(): fmap[b - first] = i
+    t += bytes(fmap)                                            # BP21: the frame of each battle id (255: the default, id modulo n)
     if len(t) > 0x100: sys.exit('the table is past its 0x100 bytes')
     return t, offs
 
