@@ -1384,29 +1384,35 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 
 #if OPT_SCENE_REREAD_SKIP
 /* SCENE_REREAD_SKIP (options.h): a read whose destination still holds the file's bytes is not read. The state, for the one destination below (the
- * leader's field sprite sheet, 0x002E8000) at RR_TAB (0x060FC480, 16 bytes): +0 the key of the last read into it, +4 and +8 a Fletcher pair over
- * a SAMPLE of its bytes, +12 the state. The sample is taken when that read had finished (in the job, after its callback: the sheet's callback, X008
- * 0x060559D0, relocates the sheet in place, so the bytes that stay are the callback's result; any other callback keeps nothing). The state: 0 none,
- * a record's address (0x06024400-0x060245FF): that read is under way and will be sampled (an earlier read of the destination finishing meanwhile
- * leaves it alone), 2 valid. Every read into the destination is sampled (a combat's packs too), so that the first skip after a combat is not lost.
+ * leader's field sprite sheet, 0x002E8000) at RR_TAB (0x060FC480, 20 bytes): +0 the key of the last read of the sheet into it, +4 and +8 a Fletcher
+ * pair over ALL its bytes, +12 the state, +16 a Fletcher pair of a sample folded to one word. They are taken when that read had finished (in the job,
+ * after its callback: the sheet's callback, X008 0x060559D0, relocates the sheet in place, so the bytes that stay are the callback's result). Only a
+ * read with that callback is kept (a combat's packs, read into the same place, cost no pass); any other read into the place ends the entry. The state:
+ * 0 none, a record's address (0x06024400-0x060245FF): that read is under way and will be summed (an earlier read of the destination finishing
+ * meanwhile leaves it alone), 2 valid.
  * The key is the file's directory entry (its two words: the disc address and the size, so another bank's file never matches), the byte offset and the
- * bytes (a whole-file read: the directory's size).
- * Why a sample (measured, `Work/runs/agents/2026-12-01_reread_handover.md`): a pass over 86 KB of work RAM-L took 17 frames in Beetle, as long as the read
- * it would save. The sample is the first 512 bytes (the sheet's directory entries, where X005 writes) and every 16th longword after them, read
- * through the cache-through mirror (0x20000000 +: no cache purge, no line fills): about 1,500 reads, 5 ms. What it does not see is guarded by
- * the writers: the tracing core's write log over the Definitive all-in-one's story runs (`emu/range_watch.py 0x002E8000 0x002FD000`) shows only the
- * loader's copy loop (1ST 0x0601E874) and X005's relocation (0x0603D1xx, the callback) writing the sheet's place, and the loader's reads all pass
- * through s1st_load_cb, where any read that touches the place (to .. to + length over 0x002E8000-0x002FFFFF) ends the entry (rr_touch).
- * RR_CNT (0x060FC4A0, four halfwords): skipped reads, skipped read-aheads, samples that differed, reads sampled; then two words: the FRT ticks
- * the samples took in all (128 cycles a tick) and their number. */
+ * bytes (a whole-file read: the directory's size). The Fletcher pair of the longwords (a += w; b += a, started at the length) detects any single
+ * change and any swap of two words. The sample (the first 512 bytes, where X005 writes, then every 16th longword) is compared first: a read-ahead is
+ * decided by it alone, a read goes on to the whole pass only when it agrees.
+ * Cost (counted by the engine in FRT ticks, RR_CNT +8..+23; Beetle, `Work/tmp/reread/cnt_*.txt`): a sample of 1,500 uncached longwords takes about 1 ms, a pass over
+ * the 86 KB sheet about 15 ms (extrapolated: 21,600 longwords at the same 20 cycles), against a read of 300 to 450 ms. The reads go through the cache-through
+ * mirror (0x20000000 +): no cache purge, no stale line (a cached pass after CCR = 0x11 read old bytes in Beetle: the first versions skipped read-aheads that
+ * they should not).
+ * Why this is safe where a pass cannot see: the tracing core's write log over the Definitive all-in-one's story runs (`emu/range_watch.py 0x002E8000
+ * 0x002FD000`) shows only the loader's copy loop (1ST 0x0601E874) and X005's relocation (0x0603D1xx, the callback) writing the sheet's place in field
+ * scenes (s1st_decompress and X014's code write there in combat windows only), and every loader read passes through s1st_load_cb, where any read that touches
+ * the place (to .. to + length over 0x002E8000-0x002FFFFF) ends the entry (rr_touch).
+ * RR_CNT (0x060FC4A0): four halfwords: skipped reads, skipped read-aheads, passes that differed, reads summed; then words: the ticks and the number of sample
+ * passes (+8, +12), of whole passes (+16, +20). */
 #define RR_TAB              0x060FC480
 #define RR_CNT              0x060FC4A0
 #define RR_MARK             3                          /* rec +28 of a record that is "read" by doing nothing (RAMCART_CACHE's values are 1, 2 and cartridge addresses) */
 #define RR_MAXLEN           0x18000                    /* the longest sheet kept (the place is 0x002E8000-0x002FFFFF) */
-#define RR_E(i)             (RR_TAB + (i) * 16)
+#define RR_E(i)             (RR_TAB + (i) * 20)
 #define RR_BUMP(n)          MEM16(RR_CNT + (n) * 2) = MEM16(RR_CNT + (n) * 2) + 1
 #define RR_N                1
-#define RR_FRC()            ((MEM8(0xFFFFFE12) << 8) | MEM8(0xFFFFFE13))      /* the free-running timer (SGL_FRC) */
+#define RR_SHEET_CB         0x060559D0                 /* X008 x008_sheet_register: the callback of the leader's sheet read */
+#define RR_FRC()            ((MEM8(0xFFFFFE12) << 8) | MEM8(0xFFFFFE13))      /* the free-running timer (SGL_FRC; SGL sets it to phi / 128) */
 
 /* a destination's entry, else -1: the leader's field sprite sheet (X008 0x060559E4, 0x002E8000). (The item pictures, 0x002D0000, are read after
  * the screen lights: skipping them saves no black screen.) */
@@ -1430,22 +1436,45 @@ static inline __attribute__((always_inline)) u32 rr_key(u32 d, u32 off, u32 len)
     return k ? k : 1;
 }
 
-/* the Fletcher pair of the sample of len bytes at `to` (work RAM, 4-byte aligned): the first 512 bytes and every 16th longword after them */
-static inline __attribute__((always_inline)) void rr_sum(u32 to, u32 len, u32 *h1, u32 *h2)
+/* the Fletcher pair of len bytes at `to` (work RAM, 4-byte aligned), every longword (the last partial one masked) or, with `sample`, the first 128 longwords
+ * and every 16th after them (folded: *h1 ^ *h2 is the sample's word). Read through the cache-through mirror; the cost is counted */
+static inline __attribute__((always_inline)) void rr_sum(u32 to, u32 len, u32 sample, u32 *h1, u32 *h2)
 {
-    u32 p = (to & 0x0FFFFFFF) | 0x20000000, a = len, b = 0, n = len >> 2, k, t0 = RR_FRC();
-    for (k = 0; k < 128 && n; k++, n--, p += 4) {
-        a += MEM32(p);
-        b += a;
-    }
-    for (; n; n = n > 16 ? n - 16 : 0, p += 64) {
-        a += MEM32(p);
-        b += a;
+    u32 p = (to & 0x0FFFFFFF) | 0x20000000, a = len, b = 0, n = len >> 2, k, w, t0 = RR_FRC(), c = RR_CNT + (sample ? 8 : 16);
+    if (sample) {
+        for (k = 0; k < 128 && n; k++, n--, p += 4) {
+            a += MEM32(p);
+            b += a;
+        }
+        for (; n; n = n > 16 ? n - 16 : 0, p += 64) {
+            a += MEM32(p);
+            b += a;
+        }
+    } else {
+        for (; n >= 4; n -= 4, p += 16) {
+            a += MEM32(p);
+            b += a;
+            a += MEM32(p + 4);
+            b += a;
+            a += MEM32(p + 8);
+            b += a;
+            a += MEM32(p + 12);
+            b += a;
+        }
+        for (; n; n--, p += 4) {
+            a += MEM32(p);
+            b += a;
+        }
+        if (len & 3) {
+            w = MEM32(p) & ((len & 3) == 1 ? 0xFF000000u : (len & 3) == 2 ? 0xFFFF0000u : 0xFFFFFF00u);
+            a += w;
+            b += a;
+        }
     }
     *h1 = a;
     *h2 = b;
-    MEM32(RR_CNT + 8) = MEM32(RR_CNT + 8) + ((RR_FRC() - t0) & 0xFFFF);     /* the cost, in FRT ticks (SGL sets the clock to phi / 128: 128 cycles a tick) */
-    MEM32(RR_CNT + 12) = MEM32(RR_CNT + 12) + 1;
+    MEM32(c) = MEM32(c) + ((RR_FRC() - t0) & 0xFFFF);
+    MEM32(c + 4) = MEM32(c + 4) + 1;
 }
 
 /* a read of file d / offset / length touching the sheet's place (0x002E8000-0x002FFFFF) ends the entry, whatever it is */
@@ -1461,13 +1490,20 @@ static inline __attribute__((always_inline)) u32 rr_len(u32 d, s32 bytes)
     return bytes > 0xFFFFF ? MEM32(d + 4) : (u32)bytes;
 }
 
-/* entry i holds the file of key `key` and its destination still gives its sample */
-static inline __attribute__((always_inline)) u32 rr_intact(s32 i, u32 key, u32 len)
+/* entry i holds the file of key `key` and its destination still gives its sample (and, with `full`, every longword's pair) */
+static inline __attribute__((always_inline)) u32 rr_intact(s32 i, u32 key, u32 len, u32 full)
 {
     u32 e = RR_E(i), h1, h2;
     if (MEM32(e) != key || MEM32(e + 12) != 2 || !len || len > RR_MAXLEN)
         return 0;
-    rr_sum(rr_dest(i), len, &h1, &h2);
+    rr_sum(rr_dest(i), len, 1, &h1, &h2);
+    if ((h1 ^ h2) != MEM32(e + 16)) {
+        RR_BUMP(2);
+        return 0;
+    }
+    if (!full)
+        return 1;
+    rr_sum(rr_dest(i), len, 0, &h1, &h2);
     if (h1 == MEM32(e + 4) && h2 == MEM32(e + 8))
         return 1;
     RR_BUMP(2);
@@ -1486,7 +1522,7 @@ static inline __attribute__((always_inline)) u32 rr_ahead(s32 id, s32 offset, s3
     len = rr_len(d, bytes);
     key = rr_key(d, offset, len);
     for (i = 0; i < RR_N; i++)
-        if (rr_intact(i, key, len)) {
+        if (rr_intact(i, key, len, 0)) {
             RR_BUMP(1);
             return 1;
         }
@@ -1507,9 +1543,9 @@ static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 o
         rr_touch(to, rr_len(d, bytes));
         return 0;
     }
-    if (cb && cb != 0x060559D0) {                  /* another callback may change the bytes: the destination is not known by any key now (X008's
-                                                    * sheet register 0x060559D0 relocates a sheet's lists once, +16 still below 0x200000: run again on its result
-                                                    * it only enters the sheet's slots again) */
+    if (cb != RR_SHEET_CB) {                       /* not the sheet's read: whatever it brings, the destination is not known by any key now (X008's sheet
+                                                    * register 0x060559D0 relocates a sheet's lists once, +16 still below 0x200000: run again on its result it only
+                                                    * enters the sheet's slots again) */
         MEM32(RR_E(i) + 12) = 0;
         MEM32(RR_E(i)) = 0;
         return 0;
@@ -1518,7 +1554,7 @@ static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 o
     len = rr_len(d, bytes);
     key = rr_key(d, offset, len);
     e = RR_E(i);
-    if (rr_intact(i, key, len)) {
+    if (rr_intact(i, key, len, 1)) {
         for (i = 0; i <= 15; i++) {
             r = LOAD_REC(i);
             if (r == rec || !MEM32(r + 24))
@@ -1556,9 +1592,11 @@ static inline __attribute__((always_inline)) void rr_done(u32 rec)
     e = RR_E(i);
     if (MEM32(e + 12) != rec)
         return;
-    rr_sum(MEM32(rec + 4), len, &h1, &h2);
+    rr_sum(MEM32(rec + 4), len, 0, &h1, &h2);
     MEM32(e + 4) = h1;
     MEM32(e + 8) = h2;
+    rr_sum(MEM32(rec + 4), len, 1, &h1, &h2);
+    MEM32(e + 16) = h1 ^ h2;
     MEM32(e + 12) = 2;
     RR_BUMP(3);
 }
