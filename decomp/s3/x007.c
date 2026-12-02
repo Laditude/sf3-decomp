@@ -1846,9 +1846,10 @@ ORIG(0x0605BBC0) s32 x007_item_discard(s32 unit, s32 pick_only)
  * reset), X006 export 6 (2), the units' objects (0x06054FCC), the front's statics (0x06055114), 0x06055178, a frame,
  * the battle file's slot 16 (0), the map object (code 0x4000 at the unit's object, +108 that object), X005's angle
  * GS +0x116 + 0x400, X005 export 31, 2 frames, a fade in (115, 20), the textures (0x06055888); 0x0605DC88 = u */
-#if defined(PLATFORM_PC) || COMBAT_FADE_ON
+#if defined(PLATFORM_PC) || COMBAT_FADE_ON || CFG_HAS_SKIP
 /* (COMBAT_FADE_PCT) fade = the fade-in's steps: 20 from a combat's exit scaled, 20 as the original's elsewhere.
- * On the PC the argument is always there (the callers give 20 with the switch off) */
+ * On the PC the argument is always there (the callers give 20 with the switch off). Battle Skip (CFG_HAS_SKIP) needs it
+ * too: its return after X031 fades in over BSKIP_FADE_FRAMES (SK3), which the one-argument form dropped (20 instead) */
 ORIG(0x060568B0) void x007_map_return(s32 u, s32 fade)
 #define MAP_RETURN(u, f) x007_map_return(u, f)
 #define MAP_RETURN_FADE fade
