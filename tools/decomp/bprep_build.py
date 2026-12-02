@@ -216,20 +216,12 @@ def film_discs(scenario, discs=None):
 
 def film_pictures(scenario, tracks):
     """([(blob, pal, idx)], the disc label) for the scenario's frames, cut from the first of TRACKS ([(label, track)]: the
-    scenario's own disc ('own'), then the PD's) that has its film; ([], None) when none does. The cutting needs numpy (a
-    user-site package, not under -I: as tools/disc/films.py's compact films), so tools/decomp/bprep_film.py does it in its own Python"""
-    import subprocess
-    out = os.path.join(tempfile.mkdtemp(prefix='bpfilm_', dir=os.path.join(WORK, 'tmp') if os.path.isdir(os.path.join(WORK, 'tmp')) else None), 'film.bin')
-    try:
-        cmd = [sys.executable, os.path.join(HERE, 'bprep_film.py'), scenario, out] + [f'--disc={l}={tr}' for l, tr in tracks]
-        r = subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT)
-        if r.returncode:
-            sys.exit('the film backgrounds need numpy (pip install numpy) and the scenario intro film: ' + (r.stderr or r.stdout)[-400:])
-        label = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else None
-        if not label or not os.path.isfile(out): return [], None
-        data = open(out, 'rb').read()
-    finally:
-        shutil.rmtree(os.path.dirname(out), ignore_errors=True)
+    scenario's own disc ('own'), then the PD's) that has its film; ([], None) when none does. Standard library only
+    (tools/decomp/bprep_film.py, tools/video/cinepak_lite.py: runs under the builder's python -I)"""
+    import bprep_film
+    data, label = bprep_film.cut(scenario, tracks)
+    if not data: return [], None
+    data = b''.join(data)
     n = H['BPREP_PIC_COLOURS']
     size = 2 * n + H['BPREP_PIC_W'] * H['BPREP_PIC_H']
     res = []
