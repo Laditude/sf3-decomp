@@ -93,6 +93,7 @@ def poke_save(h, d):
     for ram, data in ((0x06030C50, d[12:12 + 0x1A0]), (FLAGS, bytes(fl)), (0x060311A0, d[0x3AC:0x4AC]), (0x06030DF0, d[0x4AC:0x5AC]),
                       (CHARS, d[cat:cat + cn * REC])):
         h.write(ram, bytes(data))
+    poke_save.chars = d[cat:cat + cn * REC] + bytes((NMON - cn) * REC)
     return d[mat:mat + mn * REC] + bytes((NMON - mn) * REC)
 
 
@@ -174,6 +175,7 @@ def run(h, cfg, row, save, frames, sample, name, pr_file, play=False):
                     return run(h, cfg, row, save, frames, sample, name, pr_file, play)
             elif pr and pc == pr and f_in is not None and m0 is None:
                 m0, f0 = table(h), f
+                c0 = h.read(CHARS, NMON * REC)
         if m0 is not None and sample and f > f0 and (f - f0) % sample == 0: snaps.append((f - f0, table(h)))
         if m0 is not None and (f - f0 >= (3 if save is not None else frames)): break      # a save: the set-up is all it needs; a row: FRAMES of play after it
     gs = h.r32(GSP)
@@ -209,6 +211,16 @@ def run(h, cfg, row, save, frames, sample, name, pr_file, play=False):
                               late=dict((i, dict(mid=other[REC * i + 0x78], nonzero=sum(1 for o in range(REC) if other[REC * i + o]),
                                                  side=other[REC * i + 0x97], onfield=other[REC * i + 0x99])) for i in late),
                               stale=stale, gone=gone)
+    if other is not None:                               # the deployment's member pass writes the characters: what it leaves different from the save's
+        sc = poke_save.chars
+        inside, outside_, pres = {}, {}, 0
+        for i in range(NMON):
+            a, b = sc[REC * i:REC * i + REC], c0[REC * i:REC * i + REC]
+            if not (a[0x98] or a[0x99]): continue
+            pres += 1
+            for o in range(REC):
+                if a[o] != b[o]: (inside if (o in K or o in STATS) else outside_).setdefault(hex(o), []).append(i)
+        res['chars_vs_save'] = dict(present=pres, in_record=inside, outside=outside_)
     res['vs_later'] = []
     for k, t in snaps + [(f - f0, table(h))]:
         df = diff(m0, t)
