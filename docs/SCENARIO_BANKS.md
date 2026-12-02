@@ -2550,6 +2550,18 @@ needs no new table.
   the S3 Standalone's run 39.1 -> 39.2 s; the victory window 3.3 -> 2.7 s; measured in the emulator on the test build re-laid this way: the boot's seeks 5.26 -> 3.95 s, S1's first scene 11.1 -> 9.9 s dark;
   one window of 40 slower (+372 ms: a battle's second
   `_S1X019` read follows the map at 237k, the module now sits at 78k).
+- **S2's battle scenes near the modules (2 Dec 2026, load-layout; `layout.ORDER_ALL_NEAR`, `layout.S2_NEAR`, `banks_build.s2_near_names`).** S2's scene files
+  lay 120k sectors from the modules (the base block holds S3's data between them), so a battle start crossed 4 times at 360-390 ms (+0.9 s over the original disc).
+  The files of the scene rows with a battle id (column 2 non-zero: 39 rows, script / text / map / sprite sheet by directory id, read from `_BANK2.BIN`'s rows
+  at the offset in its header; 115 extents, 7,587 sectors) and S2's K file (1,088 sectors, read at every battle start) are moved, in type order K S T C M, to
+  between the films and VOICEEG.DAT (tokens `pre1`, `S2near`, `pre2`): 13k sectors in front of the modules instead of 120k; the base block, its order
+  and its distances do not change, only its place (8,675 sectors later). An extent the S1 directory or the root also names stays. Chosen with
+  `Work/tmp/loadlay/run/lsim.py` (the seek model fitted on the logged seeks, the loadbase logs replayed on each candidate; it ignores the content of
+  reads and so what a scene does between them): in front of 1ST.BIN S2's battle start -0.83 s, but S3's two VOICE.DAT reads in a combat +21 ms each; in front
+  of VOICEEG.DAT -0.70 s, S3 unchanged (only the boot, +0.13 s of seeks: the opening's reads cross the block once). The same replay: S2 combat exit -0.26 s
+  each, entry -0.1 s, battle end -0.4 s, field scene -0.06 s (the shared maps), S1 combat -0.08 s (S1's zone now lies nearer the base block's end).
+  `BANKS_NEAR=0` or `--no-zones`: the 30 Nov order. No gain was found for the boot's root-directory reads (placing the root directory at LBA 20 as the
+  original does: the three long seeks of the boot are PVD to directory to 1ST.BIN either way, 1ST.BIN lies at 76.8k).
 - **Not done**: per-scene clusters inside a scenario (a scene's script, text, sprite sheet and map are in four type blocks;
   the scene-to-file mapping is in the bank plans, not in the build step), the re-reads of ITEM_CG.DAT and CBW00.CHP (OPEN_ISSUES
   O85), the second `_SxX017` read at a bank's first scene. (p13d) The directories after every file: the boot reads the
