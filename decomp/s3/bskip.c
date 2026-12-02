@@ -31,6 +31,7 @@
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))                /* export 11: a unit's record */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))                 /* export 12: an event flag */
 #define x002_nibble         CALLF(0x0602A0FC, u32, (u32))                 /* export 21: a 4-bit field (a character's force at 4 x id) */
+#define x002_scene_files   CALLF(0x0602A00C, s32, (s32))                /* export 1: the scene's files (2: the map file read to 0x00290000) */
 #define x002_item_row       CALLF(0x0602A1EC, u8 *, (s32))                /* export 41: an item's 24-byte row */
 #define x002_recompute      CALLF(0x0602A1B0, void, (s32))                /* export 36: a unit's current stats recomputed */
 #define x002_hp_add         CALLF(0x0602A294, void, (s32, s32))           /* export 55: HP + n, kept within 0..max */
@@ -87,6 +88,7 @@ static void bsk_x031(BskipLines *S)
     s1st_fade_wait();
     s1st_task_off();
     s1st_callbacks_reset();
+    x002_scene_files(2);                                    /* the map file again as the scene's return does (X006's set-up works on it in place) */
     s1st_queue_load(0x1DD, 0x0604C800);
     s1st_load_wait();
     s1st_frame_wait(4);

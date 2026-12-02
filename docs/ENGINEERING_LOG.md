@@ -2178,3 +2178,7 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 2 Dec 2026, battle-skip phase 2: the overlay host and the skip (branch battle-skip)
 - Battle Skip's code built: `_BSKIP.BIN` (decomp/s3/bskip.c, tools/decomp/bskip_build.py) read over X013's place by `x007_battle`'s new branch (`x007_skip`, inlined; 216 bytes of its dead tail); the builder places one file per directory like `_BPREP.BIN` (banks_build.py `bskip_file`, recipes.py `build_bskip`, id 1207). SK1-SK3 built as provisional one-line defines (battle_skip.h). Catalog item stays planned / default off. Checks queued (prefix bsk2_): fitcheck x3, image, boot, the same-state Off / On real-play compare, a synthetic level-up and a synthetic defeat. Handover Work/runs/agents/2026-12-02_battleskip2_handover.md.
+
+## 2 Dec 2026, battle-skip phase 3: the first action's records and the X031 return (branch battle-skip)
+- The differing records were X013's rolls at another frame (the skip omits the scene's lead-in), not the walker: with the seed frozen per frame in both runs, same / kill / level-up give equal records, game state and gold. Fixed: the level-up path's map return hung (the map file not reloaded: `x002_scene_files(2)` added to `bsk_x031`); the test's defeat poke (monsters' HP 1, a kill) and its record compare (the row's own flag byte excepted). ENGINE_NOTES "Battle Skip" corrected.
+
