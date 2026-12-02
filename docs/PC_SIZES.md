@@ -139,8 +139,11 @@ Waits for phases 3 (this file) and 6 (item and shop sites in x023, x026, x027): 
   (the stack-mark scan from 0x060FA000). With the matrix base and the pool moved they stop firing or scan unrelated words; leave them.
 - **0x06048D00 is two things.** X006's cell colours pointer and X014's EFFECT.BIN window use the same address on the Saturn (a field map and a
   combat scene never need both). Moving the colours to `PC_SZ_X006_COLOURS` is safe; moving only the EFFECT.BIN window would not be needed.
-- **Matrix stack depth on the Saturn**: 40 levels of 48 B do not fit the 600 B below the pool. This is a Saturn latent fault, never reached;
-  the PC moves it, the Saturn build is not changed (rule 1).
+- **Matrix stack depth on the Saturn**: 40 levels of 48 B do not fit the 600 B below the pool, and the game does go past it: PC Native
+  measured depth 13-14 during X014's model drawing and in an X003 menu, writing 0x060FA004-0x060FA044 (X005 object 0 on the Saturn;
+  `Work\runs\agents\2026-12-02_vacated_handover.md`, 2 Dec). That is the original game's own behaviour, kept on the Saturn (rule 1);
+  on the PC the pool has moved, so the writes land in the vacated range and harm nothing. Saturn free-space rule: nothing new may live
+  at 0x060FA000-0x060FA0FF (the stack reaches at least 0x060FA044).
 - **Save compatibility.** The Saturn save keeps its 256 B depot and deals, 60 character slots and 8-bit ids; a PC table only extends, and
   with every plane empty a Saturn save must load to the same state as without the plane (phase 8's check).
 - **Region mirror.** SF3PC's `addrplan.h` already maps 0x23000000-0x24EFFFFF as the game's PLATFORM_PC tables, zeroed; nothing new for it
