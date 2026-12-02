@@ -213,6 +213,9 @@
  * (two) and x013_cast 0x06083D7C (one) leave out their s1st_frame_wait(1) calls (2 V each at 30 fps), which pace the command script's
  * building in the dark before X014's first command. Nothing runs in them but 1ST's frame jobs (the scene tasks are off, X013 queues no
  * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter. Off, X013 is byte-identical.
+ * 2 Dec 2026 (Work/runs/agents/2026-12-02_cexit_handover.md): also X006's Gouraud build x006_gouraud_build 0x0604716C (the map init after
+ * a combat: every cell's four corner colours) and x006_asin_dot 0x0604661C: the same bytes, a third to a half of the instructions
+ * (corners read only for the points the cache lacks, no -1 fill, the integer root of 1ST's sqrtfx done in line for 0-0x10000). Off, X006 is byte-identical.
  * Catalog core/quality-of-life/combat-fast-load.json, preset definitive */
 #ifndef OPT_COMBAT_FAST_LOAD
 #define OPT_COMBAT_FAST_LOAD 0

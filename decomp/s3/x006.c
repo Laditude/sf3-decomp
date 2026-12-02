@@ -1500,7 +1500,22 @@ ORIG(0x060464F4) void x006_cell_corners(s32 x, s32 z, s32 *out)
 ORIG(0x0604661C) s32 x006_asin_dot(s32 *a, s32 *b)
 {
     s32 v = s1st_dot(a, b);
+#if OPT_COMBAT_FAST_LOAD
+    /* OPT_COMBAT_FAST_LOAD: 1ST's sqrtfx (0x0600A6E4: sgl_isqrt, 16 loop turns, about 270 cycles a call) of an argument in 0-0x10000
+     * as the root's bits tried from 256 down (9 squares): sgl_isqrt is the exact integer root (0-0x10000 and 200,000 random 32-bit
+     * values compared with math.isqrt); a larger or negative argument takes the library call as before */
+    u32 w = 0x10000 - s1st_mulfx(v, v), r = 0, t, k;
+    if (w > 0x10000)
+        return (s16)s1st_atan(v, s1st_sqrtfx(w));
+    for (k = 256; k; k >>= 1) {
+        t = r + k;
+        if (t * t <= w)
+            r = t;
+    }
+    return (s16)s1st_atan(v, r << 8);
+#else
     return (s16)s1st_atan(v, s1st_sqrtfx(0x10000 - s1st_mulfx(v, v)));
+#endif
 }
 
 /* a shade from the angle between unit vectors a and b (0x0604661C): (sin(0x8000 - a) + 1.0) / 4 >> 10 (with header byte
@@ -2006,6 +2021,57 @@ ORIG(0x06046F44) void x006_shade_tiles(void)
 /* export 11: the map's Gouraud colours: the light's direction from its angles (+0x22 about y, +0x20 about x) into
  * 0x060489C0, then each of the 64 x 64 cells' corners shaded (0x06046660: the light against the corner's point; each
  * grid point once) through the light table, turned with the tile's bits 8-9 (header byte 1's bit 1) */
+#if OPT_COMBAT_FAST_LOAD
+/* OPT_COMBAT_FAST_LOAD (the map's init after a combat, Work/runs/agents/2026-12-02_cexit_brief.md): the same table, cache and light
+ * bytes written, the same shade calls in the same order. The original takes all four corners of every cell (x006_cell_corners: 4,096
+ * calls, 12 words each, 2.7 V-blanks of the exit's 28), tests four cache bytes against -1 and uses a corner's point only when its byte
+ * is still -1: a grid point's shade comes from the first cell in row order that reaches it. That cell is known from the position:
+ * cell (0, 0) reaches all four of its corners first, a cell of row 0 its corners 1 and 2, a cell of column 0 its corners 2 and 3, any
+ * other its corner 2 alone (corner 0 = the cell's point, 1 the next, 2 the one below the next, 3 the one below). So pass 1 walks the
+ * cells in order and shades just those points, from those corners; pass 2 writes each cell's four colours (the rotation by the tile's
+ * bits 8-9 puts each at its place at once, no temporary copy). Every cache byte is written by pass 1 (the 65 x 65 points are all reached),
+ * so the -1 fill of the original is not needed for the same final bytes (a shade is never -1: 0-33) */
+ORIG(0x0604716C) void x006_gouraud_build(void)
+{
+    s32 pts[3], i, x, z, k, j, rot, w, m, bit, hb = HDR[1] & 2;
+    s8 *cache = SHADE_CACHE;
+    u16 *c, *idx, *g = GRID;
+    u8 *bp, *mdl;
+    s16 *p;
+    s1st_15676();
+    s1st_09ADC(MEMS16(LIGHT + 0x22));
+    s1st_09A64(MEMS16(LIGHT + 0x20));
+    s1st_09BCC(0, 0, 0x10000, (s32 *)LIGHT_DIR);
+    s1st_15650();
+    bp = (u8 *)MEM32(0x0604899C);
+    mdl = (u8 *)MEM32(BLOCK_MODELS + 8);
+    for (z = 0; z <= 63; z++)
+        for (x = 0; x <= 63; x++) {
+            m = z ? (x ? 4 : 12) : (x ? 6 : 15);
+            idx = (u16 *)(mdl + ((x & 3) + (z & 3) * 4) * 20 + 12);
+            for (k = 0, bit = 1; k < 4; k++, bit <<= 1) {
+                if (!(m & bit))
+                    continue;
+                p = (s16 *)(bp + ((z >> 2) * 16 + (x >> 2)) * 150 + idx[k] * 6);
+                for (j = 0; j < 3; j++) {
+                    w = p[j];
+                    pts[j] = (w & 1) ? (w | 0xFFFF0000) : w;
+                }
+                cache[z * 65 + x + (k >> 1) * 65 + ((k ^ (k >> 1)) & 1)] = x006_shade((s32 *)LIGHT_DIR, pts);
+            }
+        }
+    for (z = 0; z <= 63; z++)
+        for (x = 0; x <= 63; x++) {
+            i = z * 65 + x;
+            c = (u16 *)(GOURAUD + (z * 64 + x) * 8);
+            rot = hb ? (g[(z & 3) * 4 + ((z >> 2) * 16 + (x >> 2)) * 16 + (x & 3)] >> 8) & 3 : 0;
+            c[(0 - rot) & 3] = LIGHT_TAB[cache[i]];
+            c[(1 - rot) & 3] = LIGHT_TAB[cache[i + 1]];
+            c[(2 - rot) & 3] = LIGHT_TAB[cache[i + 66]];
+            c[(3 - rot) & 3] = LIGHT_TAB[cache[i + 65]];
+        }
+}
+#else
 ORIG(0x0604716C) void x006_gouraud_build(void)
 {
     s32 pts[12], i, x, z, k, cell, blk, rot;
@@ -2044,6 +2110,7 @@ ORIG(0x0604716C) void x006_gouraud_build(void)
             }
         }
 }
+#endif
 
 /* the places of the block window's tables: the Saturn's bss (the six pointers below are set to them), the PC's PC_SZ_X006_* (sized for the
  * whole 16 x 16 map; the window is pc_view_blocks blocks across, 8 = the Saturn's look; docs/PC_SIZES.md P3) */
