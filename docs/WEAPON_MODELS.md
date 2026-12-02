@@ -224,7 +224,7 @@ colours per type:
 | Sword, Rapier, Blade, Katana, Knife | blade | handle | cross-guard, tsuba | guard centre | pommel, end |
 | Lance, Spear, Halberd | head | shaft | socket, fittings | | butt |
 | Axe, Tomahawk, Mace | head | haft | fittings | | butt |
-| Anchor (Ratchet's, Robby's) | the iron fist | | its band | | |
+| Anchor (Ratchet's, Robby's) | the iron fist, the top | | its band (cuff) | | |
 | Claw, Glove, Cestus (forearm and fist) | claws, studs | glove, gauntlet, wrap | straps, plates, cuff | | |
 | Rod, Ankh, Staff | head (crook, loop) | shaft | collars | | butt |
 | Wand | metal fittings | shaft | | gem | butt |
@@ -234,8 +234,16 @@ colours per type:
 `python tools/randomizer/weaponcolour.py IMAGE OUT --survey SURVEY [--types Sword ...] [--icons DIR]` writes a review
 sheet per type: every model of the type in its roles' false colours (blue blade, brown grip, gold guard, magenta
 jewel, orange pommel, as they are: keep), the commonest model as it is, then every item on it (the other models take
-each item too, into report.json's logs). SURVEY lists the distinct weapon models (type, sig, rig survey keys: **slot 1
-is the first sub-model**, `sub_models()` index 0; the first sword sheets of 1 Dec read index 1, the Rapier).
+each item too, into report.json's logs; `--every`: every item on every model, a row each). SURVEY lists the distinct
+weapon models (type, sig, rig survey keys: **slot 1 is the first sub-model**, `sub_models()` index 0; the first sword
+sheets of 1 Dec read index 1, the Rapier).
+
+- **The anchors, each holder's own shape** (the owner, 2 Dec: they differ to fit the models; `--every`): the icons
+  draw a fist, a cuff (the band's colour, rivets) and a top (the fist's colour). Ratchet's two (a mech arm: tier 1
+  061b48ba, tier 2 7ac451fc): top, band, fist. Robby's (605b4740, both tiers: his rocket forearm, the projectile on
+  bone 0, so a rest-pose render shows it at his hip): end caps and cones the fist's colour, the six-sided barrel
+  (textures 6, 9, 13, 15) the band's. Turk's (built into his body): being reviewed. Robby's copies 16 textures the body draws too (+7,824 bytes), Ratchet's
+  +1,872 (tier 1) and +400 (tier 2); all within the texture room.
 
 - **88 distinct weapon models** in S3's 23 weapon types (`Weapon.sig()`: shape and materials). Wing, Beak, Horn, Talon
   and Whip have no weapon part (the weapon is the body: Zero's wings, Pappets's whip), nor some sub-models of other
