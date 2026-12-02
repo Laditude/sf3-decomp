@@ -33,7 +33,11 @@ import banks_s1test as T
 from paths import WORK
 
 CHARS, MONS = T.CHARS, T.MONS
-PROBES = (0x06087EB4, 0x0609D142)                         # X013 / X014: the picked special (phase 4's Tybalt run)
+# XS1 (2 Dec 2026): X014's two sides: (model pointer, picked special, attack animation word). x014_anim_pick turns animation 0xF0 into
+# x014_attack_anim(model, special): a special past 255 now reads the specials block's rows (X003's x003_spec_anim): 0x101 Demon Call
+# {any, 0x90}; 0x100 Flame Prison has no row (S2 plays the default too): 0x60 when the model has it, else 0x30
+SIDES = ((0x06099E3C, 0x0609D142, 0x0609D148), (0x06099E40, 0x0609D0BA, 0x0609D0B8))
+PROBES = (0x06087EB4, 0x0609D142, 0x0609D0BA)                         # X013 / X014: the picked special (phase 4's Tybalt run)
 RAPIER = 0x12D                                            # S1's Dark Rapier in the unified numbering
 RAM_BLOCK = 0x060FC740
 
@@ -91,6 +95,7 @@ def play(a):
     T.request(h, row)
     seen, fired_at, left, f, still, lastpic, stop = {}, set(), None, 0, 0, None, None
     rapier_read = None
+    watch = {}
     limit, forced = a.cap, None
     while f < limit:
         h.buttons = lockstep.auto_buttons(h, f)
@@ -130,6 +135,17 @@ def play(a):
                 rep['fired'].append(dict(frame=f, addr=p, special=v, name=nm, name_at=at))
                 try: h.screenshot(os.path.join(d, f'{stem}_f{f}_{v:x}.png'))
                 except Exception: pass
+        for mp, sp_at, an_at in SIDES:                         # XS1: the attack animation after a special past 255 was picked
+            sp = h.r16(sp_at)
+            if 0x100 <= sp < 0x400 and sp_at not in watch: watch[sp_at] = dict(frame=f, special=sp, anims=[], list=None)
+            wt = watch.get(sp_at)
+            if wt and f <= wt['frame'] + 900:
+                an, mdl = h.r16(an_at), struct.unpack('>I', h.read(mp, 4))[0]
+                if mdl and wt['list'] is None:
+                    lst, e = [], struct.unpack('>I', h.read(mdl + 4, 4))[0]
+                    while e and h.r16(e) != 0xFFFF and len(lst) < 200: lst.append(h.r16(e + 4)); e += 12
+                    wt['list'], wt['unit'] = lst, h.r16(mdl + 68)
+                if not wt['anims'] or wt['anims'][-1][1] != an: wt['anims'].append((f, an))
         pic = hashlib.sha1(bytes(h.frame[0])).digest() if getattr(h, 'frame', None) else None
         still = still + 1 if pic == lastpic else 0
         lastpic = pic
@@ -150,6 +166,16 @@ def play(a):
     say(f'{stem}: battle {bid:#x}: ' + (stop or ('won' if won else 'not won')) + f' at frame {left if left is not None else f}'
         + (f' (forced win at {forced})' if forced is not None else '') + f'; carriers of a special past 255: {len(seen)}; fired: {len(rep["fired"])}')
     problems = []
+    rep['anims'] = {}
+    for sp_at, wt in watch.items():
+        lst, sp = wt['list'] or [], wt['special']
+        want = ([x for x in (0x90, 0x80, 0x30, 0x60) if x in lst] or [0])[0] if sp == 0x101 else ([x for x in (0x60, 0x30) if x in lst] or [0])[0]
+        seen_an = [an for _, an in wt['anims']]
+        say(f'attack animation of special {sp:#x} (side word {sp_at:#x}, model unit {wt.get("unit")}, frame {wt["frame"]}): the animation word took '
+            f'{[(fr, hex(an)) for fr, an in wt["anims"]][:8]}; the model has {[hex(x) for x in lst][:24]}; expected {want:#x}: '
+            + ('seen' if want in seen_an else 'NOT seen'))
+        rep['anims'][f'{sp:#x}'] = dict(special=sp, side_word=sp_at, unit=wt.get('unit'), seen=[hex(x) for x in seen_an], model=[hex(x) for x in lst], expected=hex(want), ok=want in seen_an)
+        if want not in seen_an: problems.append(f'special {sp:#x}: the attack animation {want:#x} was not played')
     if stop: problems.append(stop)
     if a.tybalt_check:
         if not any(0x100 in [int(x, 16) for x in c['specials']] for c in seen.values()): problems.append('no unit carries 0x100 (Flame Prison)')

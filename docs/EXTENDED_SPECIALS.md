@@ -15,7 +15,7 @@ specials by `SPEC_NAME_MSG` (its rows are the disc's X019 rows, whose byte is th
 and table E** are done as well: a special past 255 is on the lists its block row's status flags name and has its row's
 effect descriptor; in a battle where monsters were given Tybalt's specials (planted, SYNTHETIC) their criticals pick Flame
 Prison, its banner and an effect show and the battle goes on. **Cartridge steps built (22 Nov 2026, 3.8):** 124 / 319 / 514 named specials on the 4 MB cartridge, as steps of the Extension in the builder.
-**Open:** the attack animations past 255 (question 4, section 8: their data), and phase 7 (the builder writes `_SPBK.BIN`; the disc builder appends it and builds with
+**Attack animations past 255:** built 2 Dec 2026 (question 4 answered B, section 8: Demon Call's row from S1's own table, Flame Prison keeps the default as in S2). **Open:** phase 7 (the builder writes `_SPBK.BIN`; the disc builder appends it and builds with
 `-DSPEC_BLOCK_FILE=<its id>`: `tools/decomp/banks_build.py`'s part is open).
 
 **The user's direction (16 Nov 2026):** "We'll need extended specials regardless so start working on it, 512 should be
@@ -144,7 +144,7 @@ scene files of S3, S1, S2 and the PD (36,440 functions). Results:
 | C: special_chance | X013 0x060871DC / 0x060871E4 | by the number of candidates | `x013_crit_roll`, `x013_counter_roll` | not keyed by the id |
 | E: effect descriptors | X013 0x06087B0C, 216 x {u16 key, u16 descriptor} (864 B, to the file's end) | linear search of the full u16 (count 0xD8 in code) | `x013_special_fx` | the search works but the table is full and fixed in size: the block's descriptor column. **Built (phase 4):** an id past 255 reads its block row (X003's `x003_spec_fx`), so key 0x103 stays unreached |
 | F: effect slots | X014 0x0609B164, 37 x s16 | by the effect type (`desc & 0xFF`) | `x014_effect_slot` | not keyed by the id |
-| Attack animations | X014 0x0609ACC4, 122 x {s16 unit, u8 special, u8 anim} (X044's copy 0x0607E5C8) | `e[2] == k`: a byte | `x014_attack_anim` from `x014_anim_pick` (a weapon special, animation 0xF0) | never matches: the default animation (0x60, else 0x30). The block's rows (3.5). **Open:** the data (section 8, question 4). Its rows name characters (9-58) or any unit (-1), never a monster; X044's copy has no caller |
+| Attack animations | X014 0x0609ACC4, 122 x {s16 unit, u8 special, u8 anim} (X044's copy 0x0607E5C8) | `e[2] == k`: a byte | `x014_attack_anim` from `x014_anim_pick` (a weapon special, animation 0xF0) | never matches: the default animation (0x60, else 0x30). The block's rows (3.5), **built 2 Dec 2026 (section 8, question 4 B)**: `x003_spec_anim`. Its rows name characters (9-58) or any unit (-1), never a monster; X044's copy has no caller |
 | Action voices | X045 0x060A0660, 321 x {s16 voice id, s16 action, clip} | `row[1] & 0xFFF`; codes 0x3DD-0x3E5; `action - 225 <= 24` for code 0x3DD | `x045_action` (X014 1127) | **works below 0x3DD**: an id from 989 to 997 collides with a code (section 5) |
 | Names | every X5 text bank, message 0x71B + id (0x71B-0x81A, then 0x81B the weapon types) | message id | X003 code 24 (argument type 7), X017 class page, X046 viewer | **aliases**: 0x71B + 0x101 = 0x81C, a weapon type's name. A mark (3.6, built) |
 | Merged tables | `specials.csv`, `special_effects.csv`, `monster_types.csv`, `character_classes.csv`, `items.csv` (kind 18), `voice_actions.csv` | u16 ids already | the writers | none: the Reference tables hold u16 ids |
@@ -559,3 +559,14 @@ All three answered (7a): 1. size 1024; 2. option A; 3. class specials past 255 b
      functions then stay the original's code in that build.
    - **C.** Rows you choose (for example Demon Call as S3's rapier specials: animation 0x80 or 0x90), with the same reader.
    Recommendation: A until the animations are decided (nothing changes from today); B or C then.
+   **Answered B (the user, 14 Nov 2026 sheet XS1); built 2 Dec 2026 (branch xs1-attack-anims).** Read from the discs' own X014 tables
+   (`tools/data/special_anims_check.py`): S1's table (0x06097C98, 68 rows) has {any, 0x26, 0x90} for Demon Call (0x101); S2's (0x0609A704,
+   72 rows, the last special 0xC1) has no row for Flame Prison's 0xC4, so S2 plays the default (0x60 when the model has it, else 0x30)
+   through the same `x014_attack_anim` (0x06098D50, the same code in S1, S2 and S3) and `x014_anim_pick` (the same 0xF0 test): Flame
+   Prison keeps the default (no row), Demon Call gets the row {any, 0x90} in the block's animation part (+10 / +12, 6-byte rows
+   {s16 unit, u16 special, u8 animation, u8 0}, `specials_block.DISC_ANIMS`). 0x90 is the animation code S3's own table uses for its
+   weapon specials of the same kind; a model without it falls back 0x90 > 0x80 > 0x30 in `x014_anim_pick` as for any special. The
+   reader: `x014_attack_anim` sends k > 255 to X003's HELPER `x003_spec_anim` (0x06038830, `spec_anim`: the block's first matching row,
+   else the default through `x014_anim_find` at its own address, -1 without a model); X014 pays 20 bytes of the function (it grows from
+   92 to 112 bytes and moves into a free part: a bra stub in its slot), no function more stays original with the Definitive's switches.
+   Test: `tools/decomp/ext_specials_anim_test.py` (2,628 calls, equal to the original below 256, 0x90 for 0x101).

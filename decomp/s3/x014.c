@@ -9053,6 +9053,12 @@ ORIG(0x06098D50) s32 x014_attack_anim(u8 *m, s32 k)
 {
     u8 *e;
     s32 r, i;
+#if OPT_EXTENDED_SPECIALS
+    /* XS1: a special past 255 has no row in this table (a byte compare): the specials block's animation rows (X003's helper,
+     * which also answers -1 without a model and the default below) */
+    if (k > 255)
+        return SPEC_ANIM(m, k);
+#endif
     if (!m)
         return -1;
     r = x014_anim_find(m, 0x60) ? 0x60 : 0x30;

@@ -333,6 +333,27 @@ SPEC_INL s32 spec_fx(u32 id)
 #define SPEC_IN_LIST(id, list)          CALLF(SPEC_IN_LIST_AT, s32, (s32, const u8 *))((s32)(id), (const u8 *)(list))
 #define SPEC_FX(id)                     CALLF(SPEC_FX_AT, s32, (u32))((u32)(id))
 
+/* ---- the attack animations past 255 (XS1, 2 Dec 2026) ---------------------------------------------------------------------
+ * X014's x014_attack_anim picks a weapon special's own animation from its table (0x0609ACC4: 122 rows {s16 unit (-1 any), u8
+ * special, u8 animation}); a special past 255 has no row there (the byte compare never matches) and plays the default. The
+ * block's part at +SPB_ANIMS (offset) / +SPB_ANIMS_N (count) holds rows of 6 bytes {s16 unit, u16 special, u8 animation,
+ * u8 0}: x003_spec_anim (an X003 helper, X014 has 16 bytes of room) answers the animation of the first row that names the
+ * special and the unit (or any), else X014's default (0x60 when the model has it, else 0x30: x014_anim_find at its own
+ * address), -1 without a model, as x014_attack_anim */
+#define SPEC_ANIM_FIND          0x060963B8             /* X014's x014_anim_find(m, id): the model's animation or 0 */
+#define SPB_ANIM_ROW            6
+SPEC_INL s32 spec_anim(const u8 *m, s32 k, s32 dflt)
+{
+    u32 off = *(const u16 *)(SPEC_BLOCK + SPB_ANIMS), n = *(const u16 *)(SPEC_BLOCK + SPB_ANIMS_N);
+    const u8 *e;
+    if (!off) return dflt;
+    for (e = SPEC_BLOCK + off; n; n--, e += SPB_ANIM_ROW)
+        if ((*(const s16 *)e == -1 || *(const s16 *)e == *(const s16 *)(m + 68)) && *(const u16 *)(e + 2) == (u32)k) return e[4];
+    return dflt;
+}
+#define SPEC_ANIM_AT            0x06038830             /* X003's helper (x003.c), after FIRST_PERSON's x003_fp_kind */
+#define SPEC_ANIM(m, k)                 CALLF(SPEC_ANIM_AT, s32, (const u8 *, s32))((const u8 *)(m), (s32)(k))
+
 /* A monster's four specials' high bits come with its stats: the bank row's column MON_ROW_SPEC_HI (u8, the record's
  * +0x7F as SPEC_SET leaves it; registry_monsters.h's bank, OPT_WIDE_MONSTER_IDS), which x012_monster_init copies after the
  * stats. Without the bank (X019's own rows: every id below 256) +0x7F stays 0 */
