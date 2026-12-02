@@ -1440,6 +1440,7 @@ msg.build.rebuilding_the_scene_files_stopped_with	Rebuilding the scene files sto
 msg.build.rebuilding_the_spell_effects_stopped_with	Rebuilding the spell effects stopped with an error. The lines above say where.
 msg.build.rebuilt_game_ready_scenes_scene_files	Rebuilt game ready: {scenes} scene files and {parts} engine parts. Writing the image...
 msg.build.renames	Writing {count} character names into the game's text.
+msg.build.restored_friends_failed	Couldn't read the Restored Friendships data ({why}). Check the data/restored_friendships files and that your Scenario 3 disc is linked, or turn off Restored Friendships.
 msg.build.revised_soundtrack_done	Revised Soundtrack: {count} battle music entries placed in Scenario 3's tables.
 msg.build.revised_soundtrack_refused	Revised Soundtrack stopped: {why}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.

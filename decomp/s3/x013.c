@@ -21,6 +21,22 @@ DATA_AT(0x0608736C) const u8 x013_friend_rates[1770] = {
 #endif
 #endif
 
+#if OPT_RESTORED_FRIENDSHIPS
+/* OPT_RESTORED_FRIENDSHIPS (options.h): the values of the friendship types 15-24 (rf_levels, restored_friends.h from data/restored_friendships/types.csv,
+ * or the build's own restored_friends_gen.h) and, when a character has a restored column, X013's support types 0x06087278 (2 bytes a character)
+ * with the restored types in their slots (restored_types_gen.h: from the player's disc at build time, tools/builder/restored_friends.py) */
+#if defined(__has_include) && __has_include("restored_friends_gen.h")
+#include "restored_friends_gen.h"
+#else
+#include "restored_friends.h"
+#endif
+#if defined(__has_include) && __has_include("restored_types_gen.h")
+DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
+#include "restored_types_gen.h"
+};
+#endif
+#endif
+
 /* entry points the disassembler doesn't find (reached through registers, no prologue; from the traces' call edges
  * and the code no found function covers), not decompiled yet: slots end there (sf3.h ENTRY). Data among the code:
  * 0x06080090 (12 bytes X048 reads), 0x060813CC (0x060813DC's debug text). */
@@ -99,6 +115,7 @@ void x013_spell19_fx(void);
 void x013_spell58_fx(void);
 s32 x013_ko(s32 unit);
 s32 x013_damage(s32 x);
+s32 x013_support_bonus(s32 unit, s32 type);
 
 /* X013's own functions not decompiled yet */
 
@@ -227,12 +244,24 @@ ORIG(0x06081498) void x013_snap_hp_add(s32 unit, s32 delta)
     if (SNAP_HP(i) > max) SNAP_HP(i) = max;
 }
 
+/* OPT_RESTORED_FRIENDSHIPS: the regeneration a unit's partners add (support types 15, HP, and 16, MP; at its turn end, in the rate's place
+ * where it has none); 0 with the option off */
+#if OPT_RESTORED_FRIENDSHIPS
+#define RF_REGEN(unit, type) x013_support_bonus(unit, type)
+#else
+#define RF_REGEN(unit, type) 0
+#endif
+
 /* HP regeneration due: alive, below max HP, with a regeneration rate */
 ORIG(0x060812E8) s32 x013_hp_regen_due(s32 unit)
 {
     u8 *r = s3_unit_record(unit);
     s32 hp = U_HP(r);
+#if OPT_RESTORED_FRIENDSHIPS
+    if (hp < U_MAXHP(r) && hp > 0 && (U_HPREGEN(r) || RF_REGEN(unit, 15))) return 1;
+#else
     if (hp < U_MAXHP(r) && hp > 0 && U_HPREGEN(r)) return 1;
+#endif
     return 0;
 }
 
@@ -241,7 +270,11 @@ ORIG(0x06081320) s32 x013_mp_regen_due(s32 unit)
 {
     u8 *r = s3_unit_record(unit);
     if (U_MP(r) >= U_MAXMP(r) || U_HP(r) <= 0) return 0;
+#if OPT_RESTORED_FRIENDSHIPS
+    return U_MPREGEN(r) != 0 || RF_REGEN(unit, 16) != 0;
+#else
     return U_MPREGEN(r) != 0;
+#endif
 }
 
 /* a percentage roll from table 0x06086A30 (6 columns per row) by |d| - 1, at most 5; never for a dead unit or d 0 */
@@ -279,6 +312,9 @@ ORIG(0x06081658) s32 x013_mp_regain(s32 unit)
 {
     u8 *r = s3_unit_record(unit);
     s32 rate = U_MPREGEN(r), room = U_MAXMP(r) - U_MP(r);
+#if OPT_RESTORED_FRIENDSHIPS
+    rate += RF_REGEN(unit, 16);
+#endif
     return rate > room ? room : rate;
 }
 
@@ -383,13 +419,43 @@ ORIG(0x06086368) s32 x013_best_partner(s32 unit, s32 type)
     return best;
 }
 
+/* a support type's value at friendship level lv (0-4): *(0x06087330 + 4 type), 5 signed bytes. OPT_RESTORED_FRIENDSHIPS: the types 15-24 are
+ * not in that table (its 15 pointers end at 0x0608736C, the pair rates): their four levels come from rf_levels (restored_friends.h) */
+#if OPT_RESTORED_FRIENDSHIPS
+static inline __attribute__((always_inline)) s32 x013_support_value(s32 type, s32 lv)
+{
+    if (type >= 15) {                               /* (a constant shift a step: SH-2 has no variable one) */
+        u32 w = rf_levels(type);
+        if (lv == 0) return 0;
+        while (--lv) w >>= 8;
+        return (s8)w;
+    }
+    return ((const s8 *)MEM32(0x06087330 + type * 4))[lv];
+}
+#else
+#define x013_support_value(type, lv) (((const s8 *)MEM32(0x06087330 + (type) * 4))[lv])
+#endif
+
 /* a unit's support bonus of `type` (ENGINE_NOTES "Support (friendship) bonuses"): the type's value at the best
  * partner's level (*(0x06087330 + 4 type), 5 signed bytes); the party's side only */
 ORIG(0x060863E4) s32 x013_support_bonus(s32 unit, s32 type)
 {
     if (x013_team(unit)) return 0;
-    return ((const s8 *)MEM32(0x06087330 + type * 4))[x013_best_partner(unit, type)];
+    return x013_support_value(type, x013_best_partner(unit, type));
 }
+
+#if OPT_RESTORED_FRIENDSHIPS
+/* OPT_RESTORED_FRIENDSHIPS: the target's added resistance to element e (1 fire, 2 ice, 3 spark, 4 wind, 5 light, 6 dark; earth and the
+ * unused row: none): the type of its own element (16 + e) and the group's (fire, spark, light odd: 23; ice, wind, dark even: 24) */
+static inline __attribute__((always_inline)) s32 x013_rf_resist(s32 target, s32 e)
+{
+    if ((u32)(e - 1) > 5) return 0;
+    return x013_support_bonus(target, 16 + e) + x013_support_bonus(target, (e & 1) ? 23 : 24);
+}
+#define RF_ADD_RESIST(res, target, e) ((res) += x013_rf_resist(target, e))
+#else
+#define RF_ADD_RESIST(res, target, e) ((void)0)
+#endif
 
 /* ---- the action ------------------------------------------------------------------------------------------- */
 
@@ -588,7 +654,7 @@ ORIG(0x06086524) s32 x013_pair_support(s32 a, s32 b, s32 *out)
     s32 t[3], lv = x013_friend_level(a, b), n = x013_support_types(b, t), i;
     for (i = 0; i < n; i++) {
         out[0] = t[i];
-        out[1] = ((const s8 *)MEM32(0x06087330 + t[i] * 4))[lv];
+        out[1] = x013_support_value(t[i], lv);
         out += 2;
     }
     return lv;
@@ -671,7 +737,11 @@ ORIG(0x060815F8) s32 x013_hp_regain(s32 unit)
     } else {
         r[0xAC] = 0;
     }
+#if OPT_RESTORED_FRIENDSHIPS
+    n = (s16)(U_HPREGEN(r) + extra + RF_REGEN(unit, 15));
+#else
     n = (s16)(U_HPREGEN(r) + extra);
+#endif
     room = (s16)(U_MAXHP(r) - U_HP(r));
     return n > room ? room : n;
 }
@@ -871,6 +941,7 @@ ORIG(0x0608243C) void x013_e90_hundreds(void)
 #define RESISTED(v, target, e, bonus) do {                                    \
         s32 res_ = U_RESIST(s3_unit_record(target), e);                     \
         if (bonus) res_ += x013_support_bonus(target, 11);                  \
+        RF_ADD_RESIST(res_, target, e);                                       \
         if (res_ > 100) res_ = 100;                                           \
         if (res_ < -100) res_ = -100;                                         \
         v = (100 - res_) * (v) / 100;                                         \
@@ -1855,6 +1926,7 @@ ORIG(0x060829F0) s32 x013_special_damage(s32 x)
     if (lo == 100) {
         r = U_RESIST(s3_unit_record(ACT_TARGET), mid);
         r = (s16)(r + x013_support_bonus(ACT_TARGET, 11));
+        RF_ADD_RESIST(r, ACT_TARGET, mid);
         if (r > 100) r = 100;
         if (r < -100) r = -100;
         v = (s16)(100 - r) * hi / 100;
