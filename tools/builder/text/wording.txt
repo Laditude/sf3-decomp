@@ -753,6 +753,10 @@ item.leader-always-active-fix.summary	The force's leader can't be put in reserve
 item.leaders-speak.description	In a conversation two heroes share, the scenario you play shows its own hero's lines as ". . . . . . .", while the other scenario's version of the same scene gives him his words. With this on, each such silent line takes the hero's line from the other version (Scenario 3's first, then Scenario 2's, then Scenario 1's): Synbios and Medion both speak at the Imperial district meeting, the Railway Switching Point, Garzel's trap and the meeting at Aspia's moat.\n\nThe lines are read from your discs, so the other scenario's disc must be linked; without it those lines stay silent. Three of Synbios's lines in Scenario 1 stay silent: there Scenario 1 asks you a question and Scenario 2 shows a different line for each answer.
 item.leaders-speak.name	Leaders Speak
 item.leaders-speak.summary	Your hero speaks in the conversations the heroes share: his lines from the other scenario's version replace the silent ". . .".
+item.load-turnaround.changes	The next file of a load is asked for from the disc one frame earlier
+item.load-turnaround.description	When the game loads several files in a row (a battle start reads about 17 of them), it finishes one, then waits for its next turn before telling the disc drive to fetch the next, which costs about three video frames between files. With this, the game tells the drive in the same frame it moves on, so the gap is about two frames.\n\nNothing you see changes except slightly shorter black screens at battle starts, battle ends and scene changes. The same files are read in the same order; songs start at the same points, and the changed timing can make random outcomes differ.
+item.load-turnaround.name	Quicker file hand-over
+item.load-turnaround.summary	Each file the game reads from the disc one after another starts one frame sooner: a little shorter loading screens at battle starts and ends.
 item.magic-randomizer.description	Randomizes the magic that characters learn.
 item.magic-randomizer.name	Magic Randomizer
 item.magic-randomizer.summary	Randomizes the magic that characters learn.

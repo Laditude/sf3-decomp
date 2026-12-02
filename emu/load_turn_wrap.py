@@ -89,11 +89,39 @@ def main():
         return r
     LH.Host.load_state = load_state
 
+    # every finished read without a callback: what its destination holds against the file's bytes on the image (the disc), counted
+    import reread_probe as RP
+    rd = RP.disc_reader(sys.argv[1:])
+    chk = dict(n=0, same=0, bad=[], skipped=0)
+    _run2 = LH.Host.run
+    def run2(self, frames=1):
+        if frames != 1: return _run2(self, frames)
+        pre = getattr(self, '_lt_pre', None)
+        if pre is None: pre = self._lt_pre = [0] * 16
+        _run2(self, 1)
+        if rd is None: return
+        for j in range(16):
+            r = 0x06024400 + j * 32; st = self.r32(r + 24)
+            if pre[j] == 1 and st == 0:
+                to, ln, cb = self.r32(r + 4), self.r32(r + 12), self.r32(r + 16)
+                tab = self.r32(RP.DIR_PTR); rid = C.c_int32(self.r32(r)).value
+                if to and not cb and 0 < ln <= 0x100000 and RP.in_wram(to, ln) and (0x06000000 <= tab < 0x06100000 or 0x00200000 <= tab < 0x00300000):
+                    w0 = self.r32(tab + rid * 12); off = self.r32(r + 8)
+                    try: raw = rd(w0, off, ln)
+                    except Exception: chk['skipped'] += 1; continue
+                    now = self.read(to, ln); chk['n'] += 1
+                    if now == raw: chk['same'] += 1
+                    else: chk['bad'].append((self._cd_f, rid, to, ln, sum(1 for a, b in zip(now, raw) if a != b)))
+                else: chk['skipped'] += 1
+            pre[j] = st
+    LH.Host.run = run2
+
     sys.path.insert(0, os.path.dirname(script))
     try:
         runpy.run_path(script, run_name='__main__')
     finally:
         out.close()
+        json.dump(chk, open(sys.argv[0] and os.path.splitext(out.name)[0] + '.bytes.json', 'w'))
 
 
 if __name__ == '__main__':
