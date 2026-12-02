@@ -378,8 +378,12 @@ ORIG(0x0605B9D8) void x007_unit_obj_clear(void)
 ORIG(0x06055070) void x007_unit_obj_free(u32 id)
 {
     u8 **p = 0;
+#if X007_TIGHT
+    if (id <= 59 || id - 128 <= 59) p = &UNIT_OBJ[id];
+#else
     if (id <= 59) p = &UNIT_OBJ[id];
     if (id - 128 <= 59) p = &UNIT_OBJ[id];
+#endif
     if (p && *p) {
         x005_obj_free(*p);
         *p = 0;
@@ -391,8 +395,12 @@ ORIG(0x06055070) void x007_unit_obj_free(u32 id)
 ORIG(0x060550BC) void x007_unit_obj_replace(u32 id, u8 *obj)
 {
     u8 **p = 0;
+#if X007_TIGHT
+    if (id <= 59 || id - 128 <= 59) p = &UNIT_OBJ[id];
+#else
     if (id <= 59) p = &UNIT_OBJ[id];
     if (id - 128 <= 59) p = &UNIT_OBJ[id];
+#endif
     if (p && *p) {
         x005_obj_free(*p);
         *p = obj;
@@ -413,10 +421,15 @@ ORIG(0x06054D80) s32 x007_unit_sprite_reload(s32 id)
 ORIG(0x06054DB4) s32 x007_sheets_register(void)
 {
     s32 i;
+#if X007_TIGHT
+    for (i = 0; i <= 75; i++)                           /* the two tables are one run of 76 words (0x0605D840 + 60 * 4 = 0x0605D930) */
+        if (SHEETS_CHAR[i]) x005_sheet_register(SHEETS_CHAR[i]);
+#else
     for (i = 0; i <= 59; i++)
         if (SHEETS_CHAR[i]) x005_sheet_register(SHEETS_CHAR[i]);
     for (i = 0; i <= 15; i++)
         if (SHEETS_OTHER[i]) x005_sheet_register(SHEETS_OTHER[i]);
+#endif
     return x005_sheet_register(0x00210000);
 }
 
@@ -1204,6 +1217,41 @@ ORIG(0x06057284) s32 x007_event_cell_ok(u8 *r, s32 dx, s32 dy, s16 k)
     return x007_condition(*(s16 *)(e + 4)) ? 1 : 0;
 }
 
+#if X007_TIGHT
+/* The turn to face an event cell next to a unit, written twice in the original (x007_ai_turn after its walk, x007_player_turn before its
+ * icon): as two HELPERs (not original functions) in the dead tail of x007_player_turn's slot, below the Guard's. x007_face_find: the direction
+ * of the last of the four neighbouring event cells (down 0, up 0x8000, right 0x4000, left 0xC000) that has its condition met, else -1;
+ * x007_face_turn: the object's angle (+8) moved to it, 0x1000 a frame at most, a frame wait each */
+HELPER(0x06058030)
+__attribute__((noinline, noclone))
+ORIG(0x06058030) void x007_face_turn(u8 *o, s32 face)
+{
+    s16 *p;
+    s32 d;
+    if (face != -1) {
+        p = (s16 *)(o + 8);
+        while ((d = (s16)(face - *p)) != 0) {
+            if (d > 0x1000) d = 0x1000;
+            if (d < -0x1000) d = -0x1000;
+            *p += d;
+            s1st_frame_wait(1);
+        }
+    }
+}
+
+HELPER(0x06058090)
+__attribute__((noinline, noclone))
+ORIG(0x06058090) s32 x007_face_find(u8 *r)
+{
+    s32 face = -1;
+    if (x007_event_cell_ok(r, 0, 1, 0)) face = 0;
+    if (x007_event_cell_ok(r, 0, -1, (s16)0x8000)) face = (s16)0x8000;
+    if (x007_event_cell_ok(r, 1, 0, 0x4000)) face = 0x4000;
+    if (x007_event_cell_ok(r, -1, 0, (s16)0xC000)) face = (s16)0xC000;
+    return face;
+}
+#endif
+
 /* units' sprites (n of a list) set by mode: 0 frame 0x428, 1 frame 0x42C with 0x1798, 2 frame 0x42A (+4, and +28 -1
  * otherwise) on each one's sprite instance (kind 1, +88) */
 ORIG(0x06058764) void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode)
@@ -1739,7 +1787,7 @@ ORIG(0x0605B87C) void x007_map_enter(u32 t)
 ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
 {
     u8 *r = x002_record_stub(unit), *m;
-    s32 res = unit, id, dx, dy;
+    s32 res = unit, id, dx, dy, k;
 #if OPT_SCENARIO_BANKS
     if (BANK_BATTLE_S1S2) return unit;
 #endif
@@ -1756,6 +1804,17 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
                 break;
             }
         }
+#if X007_TIGHT
+    id = unit > 127 ? MON_LEGACY(r) : 0;                /* the two later searches (the one of 0xA3 for 0x9E, the one of 0xBB for 87) as one: they never both run */
+    if (id == 0xA3 || id == 0xBB) {
+        k = id == 0xA3 ? 0x9E : 87;
+        for (id = 0x80; id <= 0xBB; id++)
+            if (MON_LEGACY(x002_record_stub(id)) == k) {
+                res = id;
+                break;
+            }
+    }
+#else
     if (unit > 127 && MON_LEGACY(r) == 0xA3)
         for (id = 0x80; id <= 0xBB; id++)
             if (MON_LEGACY(x002_record_stub(id)) == 0x9E) {
@@ -1768,6 +1827,7 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
                 res = id;
                 break;
             }
+#endif
     return res;
 }
 
@@ -2733,8 +2793,12 @@ ORIG(0x06054A30) void x007_sheets_load(void)
     u32 *top = (u32 *)0x0605DBB4;
     x005_export33();
     x005_sheet_register(0x00210000);
+#if X007_TIGHT
+    for (i = 0; i <= 75; i++) SHEETS_CHAR[i] = 0;       /* both tables: one run of 76 words */
+#else
     for (i = 0; i <= 59; i++) SHEETS_CHAR[i] = 0;
     for (i = 0; i <= 15; i++) SHEETS_OTHER[i] = 0;
+#endif
     mode = GS[0x103];
 #if OPT_SCENARIO_BANKS
     if ((u32)mode <= 2)                                  /* front mode 2 through the layer (banks.h) */
@@ -2890,6 +2954,9 @@ ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
     x005_obj_set_anim(o, 1);
     x012_range_clear(0x060B9000);
     x006_export6(0);
+#if X007_TIGHT
+    x007_face_turn(o, x007_face_find(r));
+#else
     if (x007_event_cell_ok(r, 0, 1, 0)) face = 0;
     if (x007_event_cell_ok(r, 0, -1, (s16)0x8000)) face = (s16)0x8000;
     if (x007_event_cell_ok(r, 1, 0, 0x4000)) face = 0x4000;
@@ -2903,6 +2970,7 @@ ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
             s1st_frame_wait(1);
         }
     }
+#endif
     sub = x007_action_subject(unit, act);
     if (x007_command_kind(act)) {
         s1st_frame_wait(5);
@@ -3777,6 +3845,12 @@ move:
     r[0x7E] = CELL_OF(*(s32 *)(o + 20));
     r[0x7D] = *(u8 *)(0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2);
     x007_entry_reach(-1);
+#if X007_TIGHT
+    face = x007_face_find(r);
+    x007_partners_update(unit, 1);
+turn:
+    x007_face_turn(o, face);
+#else
     face = -1;
     if (x007_event_cell_ok(r, 0, 1, 0)) face = 0;
     if (x007_event_cell_ok(r, 0, -1, (s16)0x8000)) face = (s16)0x8000;
@@ -3793,6 +3867,7 @@ turn:
             s1st_frame_wait(1);
         }
     }
+#endif
     icon = 99;
     x007_cell_ahead(unit, &cx, &cz);
     k = 0;
