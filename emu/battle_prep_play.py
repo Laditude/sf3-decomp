@@ -181,13 +181,16 @@ def bprep_for_bank(d, bank, fb):
     return bprep_file(p) if p and os.path.exists(os.path.join(p, '_BPREP.BIN')) else fb
 
 
-def picture(data, bank):
-    """the picture the file's table gives bank BANK: (palette bytes, rows bytes) or None"""
+def picture(data, bank, battle=0):
+    """the picture the file's table gives bank BANK: (palette bytes, rows bytes) or None. Version 3 with film frames
+    (film_n at +12, BP21 A): the frame is the battle's number modulo their count, each 77,824 bytes after the one before"""
     magic, ver, n, _ = struct.unpack_from('>IHBB', data, TABLE_OFS)
     if magic != 0x42505250: return None
     k = data[TABLE_OFS + 8 + (bank & 3)]
     if k >= n: return None
     off, size = struct.unpack_from('>II', data, TABLE_OFS + 0x10 + 8 * k)
+    fn = data[TABLE_OFS + 12] if ver >= 3 else 0
+    if fn > 1: off += (battle % fn) * 77824
     pic = data[off:off + size]
     return pic[:512], pic[512:]
 
@@ -1558,7 +1561,7 @@ def run(a):
             open(os.path.join(a.out, 'screen.state'), 'wb').write(st)
             R.shot('screen')
             secs = state_sections(st)
-            check_screen(R, *vdp2(secs), bprep_for_bank(a.bprep, R.bank, fb), R.bank)
+            check_screen(R, *vdp2(secs), bprep_for_bank(a.bprep, R.bank, fb), R.bank, bid)
             model = Model(h, ra, R.bank, 317 if image_banks(a.image) else 299)
             nib_up = list(model.nib)
             R.say(f'  the force {model.g} (leader {model.lead}, battle {model.battle:#x}): {len(model.ids)} members {model.ids}; the '
@@ -1766,7 +1769,7 @@ def run(a):
     return done(R, a, marks)
 
 
-def check_screen(R, words, cram, vram, fb, bank):
+def check_screen(R, words, cram, vram, fb, bank, battle=0):
     reg = lambda o: words[o // 2]
     R.say('  VDP2: ' + ' '.join(f'{n} {reg(o):04X}' for n, o in (('TVMD', 0), ('RAMCTL', 0x0E), ('CYCB1L', 0x1C), ('BGON', 0x20),
                                                                    ('CHCTLA', 0x28), ('BMPNA', 0x2C), ('MPOFN', 0x3C), ('SCRCTL', 0x9A),
@@ -1778,7 +1781,9 @@ def check_screen(R, words, cram, vram, fb, bank):
             'scroll, B1 read by NBG0 and not RBG0, the colour offset 0; NBG1 (X003\'s window bodies) on beside it, nothing else')
     if not fb:
         R.say('  (no --bprep: the colours and bitmap not compared)'); return
-    p = picture(fb[0], bank)
+    p = picture(fb[0], bank, battle)
+    fn = fb[0][TABLE_OFS + 12] if fb[0][TABLE_OFS + 4:TABLE_OFS + 6] == bytes([0, 3]) else 0
+    if fn > 1: R.say(f'  film background: battle {battle} of {fn} frames: frame {battle % fn} of its film list')
     if p is None:
         R.say(f'  the file has no picture for bank {bank}'); return
     pal, rows = p
