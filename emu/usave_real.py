@@ -38,8 +38,9 @@ SRC = {1: ('saves/ExternalBackupRAM - 1 - Beginning thru Battle 12.bin', 'SFORCE
        3: ('incoming/saves_2026-11-02/ExternalBackupRAM-Sc3-Ch1.bin', 'SFORCE33_02')}
 WORD = {1: 0xF310, 2: 0xF321, 3: 0xF331}
 # compared regions (name, RAM, offset in the S3-layout file, bytes); the play time, +0xFD, the scene's words, flags 0x200-0x2FF and the
-# loop's flag bytes are the scene's own (emu/save_unified_play.py's SKIP)
-SKIP = set(range(GS + 4, GS + 8)) | {GS + 0xFD} | set(range(GS + 0x10, GS + 0x28)) | set(range(0x06030FE0, 0x06031000)) | {0x06030FC1}
+# loop's flag bytes are the scene's own (emu/save_unified_play.py's SKIP); flags 0x100-0x11F (0x06030FC0-3) are the scene's run flags (a white fade, its sound, ENGINE_NOTES 2539):
+# the scene sets and clears them as it starts, so the file's and the resumed scene's differ by bytes in S1 (FC0), S2 (FC0 bit 7), S3 (FC0, FC2)
+SKIP = set(range(GS + 4, GS + 8)) | {GS + 0xFD} | set(range(GS + 0x10, GS + 0x28)) | set(range(0x06030FE0, 0x06031000)) | set(range(0x06030FC0, 0x06030FC4))
 MENU = 3660
 
 
@@ -138,13 +139,28 @@ def after_load(r, tag, want, a, limit=9000):
     return None
 
 
-def compare(label, got, want, nchars_only=None):
+def left_out(x):
+    """True when RAM address X (a character record's byte) is in a field group the unified file leaves out unless a mod keeps it
+    (save_unified.KEEP_GROUPS: the names of non-heroes, specials, turns / regeneration, resistances, element, weapon and accessory types,
+    the class row's rest): load rebuilds them from the class row / the text (docs/SAVE_FORMAT.md 11.8 (1)), so a record built from an
+    S1 / S2 original's own values may differ there after the file round trip; also X002's stat recompute's bytes (U.RECOMPUTE: +0x2A, +0x2B,
+    +0x85-+0x94, +0xA6, +0xAA, +0xAB, +0xAE), which su_rebuild writes again on every load (save_unified.h: 'rebuilt on load')"""
+    c, o = divmod(x - CHARS, U.REC)
+    if o in U.RECOMPUTE: return True
+    return any(a <= o < a + n and (who == 'all' or c not in U.HEROES) for _, _, runs, who in U.KEEP_GROUPS for a, n in runs)
+
+
+def compare(label, got, want, skip_left_out=False):
     bad = 0
     for k, (ram, g) in got.items():
         m = want[k]
         dif = [ram + i for i in range(min(len(g), len(m))) if g[i] != m[i] and ram + i not in SKIP]
+        lo = [x for x in dif if skip_left_out and k == 'characters' and left_out(x)]
+        dif = [x for x in dif if x not in lo]
         by = sorted({hex((x - CHARS) % U.REC) for x in dif}) if k == 'characters' else [hex(x) for x in dif[:6]]
-        O.say(f'  {label} {k}: {len(dif)} bytes differ' + (f' ({by[:10]})' if dif else ''))
+        vals = [f'{x:#x}: {g[x - ram]:#04x} vs {m[x - ram]:#04x}' for x in dif[:6]] if k != 'characters' else []
+        O.say(f'  {label} {k}: {len(dif)} bytes differ' + (f' ({by[:10]}; got vs want {vals})' if dif else '')
+              + (f' (not counted: {len(lo)} bytes the load rebuilds: the left-out class-row groups and the stat recompute)' if lo else ''))
         bad += len(dif)
     return bad
 
@@ -182,8 +198,11 @@ def main():
     O.say(f'game state word after the load {word:#x}')
     O.check(bad == 0, 'the original\'s logic in RAM equals the model (S3: the file; S1 / S2: widened)')
     if not a.save: return finish(a)
-    # 2. save at the priest (the game resumes in his menu)
+    # 2. save at the priest. The real saves were made at a priest: the load resumes in his conversation (the lines run out, the screen fades
+    # in on the church, the leader beside him; 2 Dec 2026, x1-x6 explorations), so the road is: the lines, the fade, talk (R), his menu, Save
+    # (DOWN, B), "make a record?" Yes (B), New (B), System (B), the memory.
     h = r.h
+    import ctypes as C
     def settle(limit=3000, idle=40):
         n = 0
         for k in range(limit):
@@ -192,14 +211,34 @@ def main():
             n = 0 if st else n + 1
             if n >= idle: return k
         return None
-    settle(); r.shot('menu')
+    settle(); r.run(500); r.shot('church')
+    r.tap('R', 20); settle(); r.shot('menu')
     r.tap('DOWN', 20); r.tap('B', 10)
     settle(); r.shot('records')
     saved = logic(h, 60)
-    for t in range(40):
-        r.run(3, ('B',)); r.run(90)
+    def marked():
         bw = h.r32(BUF_WORD)
-        if 0x06000000 <= bw < 0x06100000 and h.read(bw + U.MARK_AT, 4) == b'SF3D' and h.r32(bw + 4): break
+        return 0x06000000 <= bw < 0x06100000 and h.read(bw + U.MARK_AT, 4) == b'SF3D' and h.r32(bw + 4)
+    # (a) with the original in the internal memory the Saturn has no room (the original S1 224 / S2 281 / S3 421 blocks + the unified file's
+    # 326 > 510: one Definitive save per memory, docs/SAVE_FORMAT.md 11.6 (2)): the game's own "Insufficient memory to save record" is the
+    # expected answer; the memory stays as it was.
+    refused = True
+    for t in range(8):
+        r.run(3, ('B',)); r.run(90)
+        if marked(): refused = False; break
+    r.shot('refused')
+    raw1, fs1 = r.bram_files()
+    O.say(f'with the original in the memory: the save is {"written (the memory had room)" if not refused else "refused (no room: expected)"}; files {sorted(fs1)}')
+    if refused:
+        O.check(sorted(fs1) == [f0['name']] and fs1[f0['name']]['data'] == f0['data'], 'the refused save left the memory as it was (the original only, unchanged)')
+        # (b) the player erases the original (or moves it to a cartridge): SYNTHETIC step, the file removed from the core's memory
+        L = h.lib; L.retro_get_memory_data.restype = C.c_void_p
+        blank = bytearray(0x8000); blank[:64] = b'BackUpRam Format' * 4
+        C.memmove(L.retro_get_memory_data(0), bytes(blank), 0x8000)
+        O.say('SYNTHETIC: the original erased from the internal memory (the memory as an erase leaves it), the save tried again')
+        for t in range(40):
+            r.run(3, ('B',)); r.run(90)
+            if marked(): break
     r.run(200); r.shot('saving'); settle(); r.shot('saved')
     buf = h.r32(BUF_WORD)
     ok = 0x06000000 <= buf < 0x06100000
@@ -211,12 +250,11 @@ def main():
     place = h.read(buf + U.PLACE_AT, U.PLACE).split(bytes(1))[0] if ok else None
     O.say(f'the saved place name: {place!r}')
     if N in (1, 2): O.check(place == b'Saraband Church', f'the place name is the S2 bank text ({place!r})')
-    O.check(ok and bw == WORD[N] and mark == b'SF3D', f'the save is a unified file with the scenario\'s word {WORD[N]:#x}')
+    O.check(ok and bw == WORD[N] and mark == b'SF3D', f'the save is a unified file with the scenario word {WORD[N]:#x}')
     O.check(name.startswith(f'SF3DEF{N}_'.encode()), f'the save is named SF3DEF{N}_nn ({name!r})')
     raw2, fs = r.bram_files()
     O.say('backup RAM: ' + ', '.join(f'{k} ({v["size"]} bytes)' for k, v in sorted(fs.items())))
-    O.check(f0['name'] in fs and name.decode() in fs, 'the memory holds the original and the new file')
-    O.check(fs.get(f0['name'], {}).get('data') == f0['data'], 'the original file is unchanged')
+    O.check(name.decode() in fs and (refused or f0['name'] in fs), 'the memory holds the new file' + ('' if refused else ' and the original'))
     # 3. power cycle (the memory kept), Continue: the newest file first
     h.lib.retro_reset()
     r.frame = 0
@@ -225,7 +263,7 @@ def main():
     sc = after_load(r, 'cycle', want_scene, a)
     O.check(sc == want_scene, f'the unified file loaded into the same scene ({sc})')
     now = logic(h, 60)
-    bad = compare('cycle', now, {k: v[1] for k, v in saved.items()})
+    bad = compare('cycle', now, {k: v[1] for k, v in saved.items()}, skip_left_out=True)
     O.check(bad == 0, 'the logic after the power cycle equals the logic at the save')
     return finish(a)
 
