@@ -11,6 +11,9 @@ battles, faces, shops) are `WIDE_IDS.md`'s phases 6-12; this file only fixes the
 
 - **Saturn untouched.** Every change here is `#ifdef PLATFORM_PC`; the Saturn compiles none of it and keeps its tables where they are.
   Gate for each phase: `python -I tools/builder/build.py fitcheck S1 S2 ALL --off --ident` (and with `--sync`) equal to the baseline.
+- **Before moving or widening anything** (2 Dec 2026, reviews A and B): run `python -I tools/decomp/range_readers.py LO-HI` over every range the change vacates or
+  resizes (and its pointer words), and put its output, with the search scope and an explanation of every hit, in the handover (`WIDE_IDS.md`, "Before moving or widening
+  anything"; 13 scene functions of X006's window were missed by a module-only search). Widening an id: also `narrow_lint.py` and the record-mover checklist there.
 - **Address, not variable.** A moved table lives at a fixed `PC_SZ_*` address (section 3), a compile-time constant under PLATFORM_PC;
   the sizes are `PC_SZ_*_N` constants beside them. Reason: nothing to initialise, and a module overlay cannot lose it (X008, X012, X017,
   X022 and X032 overlay each other's addresses on the Saturn; the extension region is permanent). A real pointer variable is used only where
