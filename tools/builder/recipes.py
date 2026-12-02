@@ -35,6 +35,7 @@ import workdisc
 import transl_values
 import friend_rates
 import renames
+import restored_friends
 import discs as discs_mod
 from jobs import Failed
 
@@ -886,7 +887,7 @@ def _trv_text(job):
     """the generated transl_values_gen.h of this job (with_translation_values), '' when the build has none"""
     d = getattr(job, 'env', {}).get('CPATH') if job else None
     out = ''
-    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME):         # (the friendship rates, with_friend_rates, are in the key too)
+    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES):   # (the friendship rates and the restored types are in the key too)
         p = os.path.join(d, n) if d else None
         if p and os.path.isfile(p): out += open(p, encoding='utf-8').read()
     return out
@@ -1492,6 +1493,33 @@ def with_friend_rates(run):
     return go
 
 
+def with_restored_friends(run):
+    """a recipe's run with the Restored Friendships data (RESTORED_FRIENDSHIPS, 2 Dec 2026): the friendship types' values (types.csv) as
+    restored_friends_gen.h, and, when a character has a restored column (characters.csv), X013's support types with those in their
+    slots over the originals', read from the Scenario 3 disc's X013 module, as restored_types_gen.h, both in the build's header folder
+    (restored_friends.py). The switch off: nothing written"""
+    def go(job, plan, ctx):
+        if 'RESTORED_FRIENDSHIPS' in (plan.get('switches') or ()):
+            try:
+                types, chars = restored_friends.read_types(), restored_friends.read_chars()
+                d = _gen_dir(job, ctx)
+                restored_friends.write(os.path.join(d, restored_friends.GEN_VALUES), restored_friends.values_header(types))
+                if chars:
+                    s3 = ((ctx.get('discs') or {}).get('S3') or {}).get('track1')
+                    if not s3: raise ValueError('the Scenario 3 disc is not linked: its support types are the ones the restored columns fill in')
+                    x013 = transl_values.read_modules(s3, ('X013',)).get('X013')
+                    if not x013: raise ValueError('no X013 on the disc')
+                    restored_friends.write(os.path.join(d, restored_friends.GEN_TYPES),
+                                           restored_friends.types_header(restored_friends.merged_types(restored_friends.original_types(x013), chars)))
+            except (OSError, ValueError, transl_values.Mismatch) as e:
+                raise Failed(wording.t('msg.build.restored_friends_failed', why=str(e)))
+            if not hasattr(job, 'env'): job.env = {}
+            job.env['CPATH'] = d
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
 def with_translation_values(run):
     """a recipe's run with the translation's engine values (27 Nov 2026, docs/TRANSLATION_CHANGES.md; transl_values.py): the
     player's translated discs' modules are read at the sites data/translation/sites.json lists and written as
@@ -1541,7 +1569,8 @@ def with_renames(run):
 
 
 for _r in RECIPES.values(): _r['run'] = with_renames(with_translation_values(_r['run']))
-for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])      # (outermost: it makes the header folder first)
+for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])
+for _r in RECIPES.values(): _r['run'] = with_restored_friends(_r['run'])      # (outermost: it makes the header folder first)
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)
 s3_reference_check, s3_reference_run, s3_reference_info = s3_base_check, s3_base_run, s3_base_info    # old names

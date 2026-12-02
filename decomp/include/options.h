@@ -794,6 +794,18 @@
 #define OPT_PD_FRIENDSHIP_RATES 0
 #endif
 
+/* X013 (support types 15-24 and their effects; Restored Friendships, phase 1): the friendship types the original never gave anyone, as the
+ * user asked (12-13 Nov 2026): HP and MP regeneration (types 15, 16: 1 / 3 / 5 / 8 at friendship level 1-4, at the unit's turn end, within
+ * what is missing), a resistance to one element (17-22: fire, ice, spark, wind, light, dark; 8 / 15 / 25 / 40) and to the groups fire +
+ * spark + light (23) and ice + wind + dark (24; 4 / 8 / 12 / 20), added to the target's resistance in every elemental spell and special.
+ * The support types an original character gives come from X013's table 0x06087278; the data table's two extra columns per character
+ * (data/restored_friendships/characters.csv) take the place of the original's in their slot. EXP and Gold (types 4, 5) need no code (X013's
+ * results already use them): characters are given them in the same columns. Values and names: data/restored_friendships/types.csv
+ * (tools/builder/restored_friends.py). Catalog restored-friendships */
+#ifndef OPT_RESTORED_FRIENDSHIPS
+#define OPT_RESTORED_FRIENDSHIPS 0
+#endif
+
 /* X007 0x06056698 (x007_unit_sound): a character of the first tier (class 31 or below) plays S2's unpromoted track in
  * a force that has one (nibble 0 and 1: 0x01, 2: 0x03; Julian's force has none) instead of the promoted one the
  * party table gives it, unless a table edit already gave the tiers different tracks. Those two songs (STAFF.SEQ #0, #1) are
