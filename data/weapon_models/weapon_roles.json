@@ -1,5 +1,5 @@
 {
- "about": "Role overrides where tools/randomizer/weaponcolour.py's geometry guesses wrong: type -> {material: role} for every model of that weapon type; model (Weapon.sig()) -> {polygon index or material: role}. Roles: blade, tip, middle, grip, guard, jewel, pommel, keep (left as it is).",
+ "about": "Role overrides where tools/randomizer/weaponcolour.py's geometry guesses wrong: type -> {material: role} for every model of that weapon type; model (Weapon.sig()) -> {polygon index or material: role}. Roles: blade, tip, middle, grip, guard, jewel, pommel, keep (left as it is). body: weapons built into a character's body (no weapon part), {name: {type, slot, tiers, parts: {part: role, or {material: role} with the rest kept}, show (the parts drawn on the review sheet)}}.",
  "type": {
   "Claw": {
    "c:0xb678": "keep",
@@ -217,15 +217,15 @@
    "t:3": "blade",
    "t:4": "blade",
    "t:5": "blade",
-   "t:6": "blade",
+   "t:6": "guard",
    "t:7": "blade",
    "t:8": "blade",
-   "t:9": "blade",
+   "t:9": "guard",
    "t:10": "blade",
    "t:11": "blade",
    "t:12": "blade",
-   "t:15": "blade",
-   "t:13": "blade",
+   "t:15": "guard",
+   "t:13": "guard",
    "t:14": "blade",
    "c:0x8000": "keep"
   },
