@@ -126,6 +126,7 @@ def classify(df):
     return coded, stats, unc
 
 
+CAP = 9000                 # frames to wait for the set-up (X1BTL115's intro plays first)
 DEPLOY = 0x06074BF8        # x012_battle_deploy (X012 export 8): the whole battle's deployment
 
 
@@ -158,7 +159,7 @@ def run(h, cfg, row, save, frames, sample, name, pr_file, play=False):
     pr = int(open(pr_file).read(), 16) if os.path.exists(pr_file) else None
     other = start(h, cfg, row, save, pr)
     m0, f0, snaps, f_in = None, None, [], None
-    for f in range(frames):
+    for f in range(CAP):
         h.buttons = {PAD['B']} if f % (20 if play else 40) in ((10, 11, 12) if play else (0, 1, 2)) else set()
         if play and f % 30 == 0 and m0 is not None:       # the force AI-led, as emu/split_battle_test.py plays it (SYNTHETIC play)
             for cid in range(60):
@@ -174,8 +175,9 @@ def run(h, cfg, row, save, frames, sample, name, pr_file, play=False):
             elif pr and pc == pr and f_in is not None and m0 is None:
                 m0, f0 = table(h), f
         if m0 is not None and sample and f > f0 and (f - f0) % sample == 0: snaps.append((f - f0, table(h)))
+        if m0 is not None and (f - f0 >= (3 if save is not None else frames)): break      # a save: the set-up is all it needs; a row: FRAMES of play after it
     gs = h.r32(GSP)
-    res = dict(name=name, disc=cfg['disc'], row=row, battle=h.r16(gs + 0x18), round=h.read(gs + 0x11F, 1)[0], frames=frames,
+    res = dict(name=name, disc=cfg['disc'], row=row, battle=h.r16(gs + 0x18), round=h.read(gs + 0x11F, 1)[0], frames=f,
                deploy_entered=f_in, m0_frame=f0)
     if m0 is None:
         res['error'] = 'no set-up seen'
@@ -208,7 +210,7 @@ def run(h, cfg, row, save, frames, sample, name, pr_file, play=False):
                                                  side=other[REC * i + 0x97], onfield=other[REC * i + 0x99])) for i in late),
                               stale=stale, gone=gone)
     res['vs_later'] = []
-    for k, t in snaps + [(frames - f0 - 1, table(h))]:
+    for k, t in snaps + [(f - f0, table(h))]:
         df = diff(m0, t)
         new = [i for i in df if not present(m0, i) and present(t, i)]          # units the battle created (summons, reinforcements)
         df = {i: l for i, l in df.items() if i not in new}
@@ -225,7 +227,7 @@ def main():
     ap.add_argument('--save', help='FILE:RECORD, or "all": every battle save of --disc (--shard i/n)')
     ap.add_argument('--shard', default='0/1')
     ap.add_argument('--play', action='store_true', help='the player side AI-led after the set-up (SYNTHETIC play)')
-    ap.add_argument('--frames', type=int, default=1500)
+    ap.add_argument('--frames', type=int, default=1500, help='a row: frames played after the set-up (a save: none needed)')
     ap.add_argument('--sample', type=int, default=300)
     ap.add_argument('--out', default=os.path.join(WORK, 'tmp', 'usmon', 'out'))
     ap.add_argument('--list-saves', action='store_true')
