@@ -773,6 +773,9 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   *(0x0602149C) = 0x060EE228). Matrix stack base 0x060F9DA8 (1ST variable 0x060214A8; S3 allows 40
   levels, S1 20). X005 object pool from 0x060FA000. The space just below the matrix stack is not free: the
   draw-job queue grows into it (corrected 17 Nov 2026, "The draw-job queue overflows in a battle cutscene").
+  The stack also runs past its top into X005's pool in the original game: only 12 matrices fit below
+  0x060FA000, and depth 13-14 is reached during X014's model drawing and in an X003 menu, writing
+  0x060FA004-0x060FA044 (X005 object 0). Measured by PC Native, 2 Dec 2026 (SF3PC `docs/PC_NATIVE.md` 24.6).
 - (verified) SGL's buffer table in 1ST (0x06021480): 0x060FFC00 work area (GBR), 0x06001E00 slave
   stack, 0x060CC000, 0x060D0698 z-sort bucket heads (0x800 bytes; current pointer GBR+0x38),
   0x060D0E98 polygon records (36 bytes each, linked to the previous record of the same bucket; the
