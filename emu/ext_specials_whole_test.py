@@ -2,6 +2,7 @@
 
     python -I emu/ext_specials_whole_test.py play TAG --scenario S1|S2 (--row N | --battle ID) [--rapier] [--cap 20000] [--tybalt-check]
     python -I emu/ext_specials_whole_test.py cart IMAGE.cue|DIR [--frames 3600]
+    python -I emu/ext_specials_whole_test.py bootcheck DIR            (boot_check.py --cart 4mb on the folder's .cue)
     python -I emu/ext_specials_whole_test.py prep IMAGE.cue|DIR --tag TAG     (boot_check, then banks_s1test boot and base into Work/banks/test/TAG)
 
 TAG is a banks_s1test tag (Work/banks/test/TAG: meta.json and base.state, made by `banks_s1test.py boot` and `base` on the image).
@@ -215,7 +216,7 @@ def prep(a):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['play', 'cart', 'prep'])
+    ap.add_argument('mode', choices=['play', 'cart', 'prep', 'bootcheck'])
     ap.add_argument('--tag')
     ap.add_argument('arg')
     ap.add_argument('--scenario', default='S1', choices=('S1', 'S2'))
@@ -225,6 +226,9 @@ def main():
     a = ap.parse_args()
     if a.mode == 'play':
         a.tag = a.arg; play(a)
+    elif a.mode == 'bootcheck':                    # tools/builder/boot_check.py on an image folder (the cartridge in)
+        import subprocess
+        sys.exit(subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'builder', 'boot_check.py'), cue_of(a.arg), '--cart', '4mb']).returncode)
     elif a.mode == 'prep':
         a.frames = a.frames or 40000; prep(a)
     else:
