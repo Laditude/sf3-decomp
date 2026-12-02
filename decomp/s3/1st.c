@@ -1397,7 +1397,8 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
  * the writers: the tracing core's write log over the Definitive all-in-one's story runs (`emu/range_watch.py 0x002E8000 0x002FD000`) shows only the
  * loader's copy loop (1ST 0x0601E874) and X005's relocation (0x0603D1xx, the callback) writing the sheet's place, and the loader's reads all pass
  * through s1st_load_cb, where any read that touches the place (to .. to + length over 0x002E8000-0x002FFFFF) ends the entry (rr_touch).
- * RR_CNT (0x060FC4A0, four halfwords): skipped reads, skipped read-aheads, samples that differed, reads sampled. */
+ * RR_CNT (0x060FC4A0, four halfwords): skipped reads, skipped read-aheads, samples that differed, reads sampled; then two words: the FRT ticks
+ * the samples took in all (128 cycles a tick) and their number. */
 #define RR_TAB              0x060FC480
 #define RR_CNT              0x060FC4A0
 #define RR_MARK             3                          /* rec +28 of a record that is "read" by doing nothing (RAMCART_CACHE's values are 1, 2 and cartridge addresses) */
@@ -1405,6 +1406,7 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #define RR_E(i)             (RR_TAB + (i) * 16)
 #define RR_BUMP(n)          MEM16(RR_CNT + (n) * 2) = MEM16(RR_CNT + (n) * 2) + 1
 #define RR_N                1
+#define RR_FRC()            ((MEM8(0xFFFFFE12) << 8) | MEM8(0xFFFFFE13))      /* the free-running timer (SGL_FRC) */
 
 /* a destination's entry, else -1: the leader's field sprite sheet (X008 0x060559E4, 0x002E8000). (The item pictures, 0x002D0000, are read after
  * the screen lights: skipping them saves no black screen.) */
@@ -1431,7 +1433,7 @@ static inline __attribute__((always_inline)) u32 rr_key(u32 d, u32 off, u32 len)
 /* the Fletcher pair of the sample of len bytes at `to` (work RAM, 4-byte aligned): the first 512 bytes and every 16th longword after them */
 static inline __attribute__((always_inline)) void rr_sum(u32 to, u32 len, u32 *h1, u32 *h2)
 {
-    u32 p = (to & 0x0FFFFFFF) | 0x20000000, a = len, b = 0, n = len >> 2, k;
+    u32 p = (to & 0x0FFFFFFF) | 0x20000000, a = len, b = 0, n = len >> 2, k, t0 = RR_FRC();
     for (k = 0; k < 128 && n; k++, n--, p += 4) {
         a += MEM32(p);
         b += a;
@@ -1442,6 +1444,8 @@ static inline __attribute__((always_inline)) void rr_sum(u32 to, u32 len, u32 *h
     }
     *h1 = a;
     *h2 = b;
+    MEM32(RR_CNT + 8) = MEM32(RR_CNT + 8) + ((RR_FRC() - t0) & 0xFFFF);     /* the cost, in FRT ticks (SGL sets the clock to phi / 128: 128 cycles a tick) */
+    MEM32(RR_CNT + 12) = MEM32(RR_CNT + 12) + 1;
 }
 
 /* a read of file d / offset / length touching the sheet's place (0x002E8000-0x002FFFFF) ends the entry, whatever it is */
