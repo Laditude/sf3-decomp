@@ -1,36 +1,1994 @@
 {
- "about": "Each weapon item's model colours (the owner, 1 Dec 2026: the blade or metal, the handle and the trim as the item's icon shows them, and the details that stand out; colours only, shapes later). Ids are the items workbook's (SF3Sync ids). Keys: tools/randomizer/weaponcolour.py. Colours read from each icon's own palette entries.",
+ "about": "Each weapon item's model colours (the owner, 1 Dec 2026: the metal, the handle and the trim as the item's icon shows them, and the details that stand out; colours only, shapes later; the icons take precedence over the items workbook's notes). Ids are the items workbook's (SF3Sync ids); type the weapon model type. Keys and what they colour per type: tools/randomizer/weaponcolour.py.",
  "items": {
-  "0x004": {"name": "Steel Sword", "blade": "#b5b5b5", "guard": "#949494", "grip": "#525252", "pommel": "#737373",
-            "note": "all steel: grey blade, guard and pommel, a dark grey grip"},
-  "0x005": {"name": "Broad Sword", "blade": "#c6cee7", "guard": "#d6ad39", "grip": "#4a4ac6",
-            "note": "bright blade, gold guard and pommel, blue grip"},
-  "0x006": {"name": "Bastard Sword", "blade": "#c6cee7", "fuller": "#7b0000", "guard": "#a5adc6", "grip": "#7b31ad",
-            "note": "a dark red fuller down the bright blade; silver guard and pommel, purple grip"},
-  "0x007": {"name": "Great Sword", "blade": "#c6cee7", "guard": "#525252", "jewel": "#d6ad39", "grip": "#6b4210",
-            "pommel": "#949494", "note": "dark iron guard with a gold centre, brown grip, grey pommel"},
-  "0x074": {"name": "Counter Sword", "blade": "#c6cee7", "fuller": "#5a637b", "guard": "#b5b5b5", "grip": "#8c6321",
-            "pommel": "#737373", "note": "the dark line down the blade's middle as a slate fuller; grey guard, brown grip"},
-  "0x075": {"name": "Shiva Sword", "blade": "#dee7f7", "guard": "#317b63", "grip": "#18634a",
-            "note": "icy white blade, the hilt jade green (the icon's dragon hilt is a shape: later)"},
-  "0x076": {"name": "Leviathan", "blade": "#c6cee7", "guard": "#d6ad39", "grip": "#6b4210",
-            "note": "bright blade, gold guard and pommel, dark brown grip"},
-  "0x077": {"name": "Dark Sword", "blade": "#ad0000", "blade2": "#6b0000", "fuller": "#ff5a00", "tip": "#ffa500",
-            "guard": "#292929", "jewel": "#f729f7", "grip": "#3129a5", "pommel": "#4a4ac6",
-            "note": "a burning blade: dark red facets, an orange core, a yellow-orange point; black guard with the magenta jewel, indigo grip, blue pommel"},
-  "0x078": {"name": "Phoenix Sword", "blade": "#ff5a00", "blade2": "#ff0000", "fuller": "#ffff63", "tip": "#fff708",
-            "guard": "#b5b5b5", "grip": "#6b4210",
-            "note": "crystal: two-tone facets (orange, red) round a yellow core, the point yellow; silver guard and pommel, brown grip"},
-  "0x079": {"name": "Justice Sword", "blade": "#7373ff", "fuller": "#ffffff", "tip": "#dedeff", "guard": "#d6ad39",
-            "jewel": "#29299c", "grip": "#847321",
-            "note": "a white core with blue-violet edges; gold guard with a dark blue jewel, olive-gold grip"},
-  "0x106": {"name": "Lord Sword", "blade": "#9494ff", "guard": "#d6ad39", "grip": "#392100",
-            "note": "light blue blade, gold guard and pommel, dark brown grip"},
-  "0x11F": {"name": "Shining Sword", "blade": "#21bd18", "blade2": "#42c642", "fuller": "#73ff73", "guard": "#d6ad39",
-            "grip": "#6b4210", "note": "green crystal: two-tone facets round a light green core; gold guard and pommel, brown grip"},
-  "0x1D0": {"name": "Gladius", "blade": "#cecece", "guard": "#bd8442", "grip": "#6b3100", "pommel": "#8c5210",
-            "note": "S1: a silver blade, bronze guard and pommel, dark bronze grip"},
-  "0x1D5": {"name": "Spark Blade", "blade": "#8c94ad", "fuller": "#29394a", "guard": "#d6ad39", "grip": "#317b63",
-            "note": "S1: steel blue-grey blade with its dark markings as a fuller, gold guard and pommel, teal grip (the icon's sparks: an effect, not modelled)"}
+  "0x001": {
+   "name": "Bronze Knife",
+   "type": "Knife",
+   "blade": "#317b63",
+   "guard": "#18634a",
+   "grip": "#6b4210",
+   "note": "verdigris bronze blade and guard, brown grip"
+  },
+  "0x002": {
+   "name": "Steel Knife",
+   "type": "Knife",
+   "blade": "#8c94ad",
+   "guard": "#bd9431",
+   "grip": "#6b4210",
+   "pommel": "#8c6321",
+   "note": "steel blade, gold guard, brown grip"
+  },
+  "0x003": {
+   "name": "Hunter Knife",
+   "type": "Knife",
+   "blade": "#b5b5b5",
+   "guard": "#393939",
+   "grip": "#7b31ad",
+   "pommel": "#3129a5",
+   "note": "steel blade, black guard, purple grip, blue end"
+  },
+  "0x004": {
+   "name": "Steel Sword",
+   "type": "Sword",
+   "blade": "#b5b5b5",
+   "guard": "#949494",
+   "grip": "#525252",
+   "pommel": "#737373",
+   "note": "all steel: grey blade, guard and pommel, a dark grey grip"
+  },
+  "0x005": {
+   "name": "Broad Sword",
+   "type": "Sword",
+   "blade": "#c6cee7",
+   "guard": "#d6ad39",
+   "grip": "#4a4ac6",
+   "note": "bright blade, gold guard and pommel, blue grip"
+  },
+  "0x006": {
+   "name": "Bastard Sword",
+   "type": "Sword",
+   "blade": "#c6cee7",
+   "fuller": "#7b0000",
+   "guard": "#a5adc6",
+   "grip": "#7b31ad",
+   "note": "a dark red fuller down the bright blade; silver guard and pommel, purple grip"
+  },
+  "0x007": {
+   "name": "Great Sword",
+   "type": "Sword",
+   "blade": "#c6cee7",
+   "guard": "#525252",
+   "jewel": "#d6ad39",
+   "grip": "#6b4210",
+   "pommel": "#949494",
+   "note": "dark iron guard with a gold centre, brown grip, grey pommel"
+  },
+  "0x008": {
+   "name": "Epee",
+   "type": "Rapier",
+   "blade": "#a5adc6",
+   "guard": "#d6ad39",
+   "grip": "#6b4210",
+   "note": "steel blade, big gold hand guard and pommel, brown grip"
+  },
+  "0x009": {
+   "name": "Foil",
+   "type": "Rapier",
+   "blade": "#a5adc6",
+   "guard": "#737373",
+   "grip": "#393939",
+   "pommel": "#949494",
+   "note": "steel blade, dark iron guard, black grip"
+  },
+  "0x00A": {
+   "name": "Rapier",
+   "type": "Rapier",
+   "blade": "#a5adc6",
+   "guard": "#5a637b",
+   "grip": "#6b4210",
+   "jewel": "#e7c642",
+   "note": "steel blade, blued steel guard with a gold centre, brown grip"
+  },
+  "0x00B": {
+   "name": "Iron Blade",
+   "type": "Blade",
+   "blade": "#949494",
+   "guard": "#393939",
+   "grip": "#524200",
+   "note": "iron blade, dark olive grip"
+  },
+  "0x00C": {
+   "name": "Battle Blade",
+   "type": "Blade",
+   "blade": "#427b52",
+   "guard": "#6b3100",
+   "grip": "#7b4200",
+   "paint": [
+    {
+     "role": "blade",
+     "from": [
+      5,
+      15
+     ],
+     "to": [
+      22.5,
+      0.5
+     ],
+     "w": "fit"
+    }
+   ],
+   "note": "dark green blade (the icon's red streaks: a texture detail), brown grip; the icon's blade detail drawn on (owner 2 Dec)"
+  },
+  "0x00D": {
+   "name": "Steel Blade",
+   "type": "Blade",
+   "blade": "#a5adc6",
+   "guard": "#d6ad39",
+   "grip": "#5a1094",
+   "runes": {
+    "colour": "#292152"
+   },
+   "note": "steel blade, purple grip, gold pommel; rune writing along the blade (owner 2 Dec: the icon drawn on read as blotches)"
+  },
+  "0x00E": {
+   "name": "Small Katana",
+   "type": "Katana",
+   "blade": "#8c94ad",
+   "guard": "#393939",
+   "grip": "#212121",
+   "pommel": "#8c5210",
+   "note": "steel blade, black tsuba and grip, a medium brown end (owner 2 Dec: not orange)"
+  },
+  "0x00F": {
+   "name": "Ninja Katana",
+   "type": "Katana",
+   "blade": "#949494",
+   "guard": "#a59442",
+   "grip": "#5a1094",
+   "note": "grey blade, old-gold tsuba and end, purple grip"
+  },
+  "0x010": {
+   "name": "Steel Ninjato",
+   "type": "Katana",
+   "blade": "#b5b5b5",
+   "guard": "#212121",
+   "grip": "#6b4210",
+   "pommel": "#bd9431",
+   "note": "steel blade, black tsuba, brown grip, gold end"
+  },
+  "0x011": {
+   "name": "Bronze Lance",
+   "type": "Lance",
+   "blade": "#948431",
+   "guard": "#c6cee7",
+   "grip": "#635200",
+   "pommel": "#736310",
+   "note": "bronze lance, silver fittings"
+  },
+  "0x012": {
+   "name": "Iron Lance",
+   "type": "Lance",
+   "blade": "#737373",
+   "guard": "#393939",
+   "grip": "#393939",
+   "jewel": "#3129a5",
+   "pommel": "#525252",
+   "note": "dark iron lance with a blue gem"
+  },
+  "0x013": {
+   "name": "Heavy Lance",
+   "type": "Lance",
+   "blade": "#525252",
+   "guard": "#393939",
+   "grip": "#212121",
+   "pommel": "#737373",
+   "note": "black iron"
+  },
+  "0x014": {
+   "name": "Steel Lance",
+   "type": "Lance",
+   "blade": "#8c94ad",
+   "guard": "#5a637b",
+   "grip": "#737b94",
+   "note": "blued steel; the grip just less pale than the head (owner 2 Dec)"
+  },
+  "0x015": {
+   "name": "Spear",
+   "type": "Spear",
+   "blade": "#949494",
+   "guard": "#525252",
+   "grip": "#8c6321",
+   "note": "grey head and socket, brown shaft"
+  },
+  "0x016": {
+   "name": "Power Spear",
+   "type": "Spear",
+   "blade": "#949494",
+   "guard": "#393939",
+   "grip": "#313131",
+   "pommel": "#212121",
+   "note": "grey head, black shaft"
+  },
+  "0x017": {
+   "name": "Battle Spear",
+   "type": "Spear",
+   "blade": "#949494",
+   "guard": "#ad0000",
+   "grip": "#313131",
+   "pommel": "#212121",
+   "note": "grey head, red binding, black shaft"
+  },
+  "0x018": {
+   "name": "Halberd",
+   "type": "Halberd",
+   "blade": "#b5b5b5",
+   "guard": "#4a4ac6",
+   "grip": "#8c6321",
+   "pommel": "#4a3108",
+   "note": "grey head, blue band, brown shaft"
+  },
+  "0x019": {
+   "name": "Heavy Halberd",
+   "type": "Halberd",
+   "blade": "#737373",
+   "guard": "#ad3129",
+   "grip": "#313131",
+   "pommel": "#212121",
+   "note": "dark iron head, red binding, black shaft"
+  },
+  "0x01A": {
+   "name": "Poleaxe",
+   "type": "Halberd",
+   "blade": "#8c94ad",
+   "guard": "#5a637b",
+   "grip": "#635200",
+   "pommel": "#6b4210",
+   "note": "blued steel head, olive shaft"
+  },
+  "0x01B": {
+   "name": "Small Axe",
+   "type": "Axe",
+   "blade": "#949494",
+   "guard": "#525252",
+   "grip": "#8c6321",
+   "project": {
+    "from": [
+     19.6,
+     2.7
+    ],
+    "to": [
+     8.8,
+     22.3
+    ]
+   },
+   "note": "grey head, brown haft; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x01C": {
+   "name": "Power Axe",
+   "type": "Axe",
+   "blade": "#949494",
+   "guard": "#393939",
+   "grip": "#6b3100",
+   "project": {
+    "from": [
+     19.2,
+     1.8
+    ],
+    "to": [
+     10.2,
+     22.2
+    ]
+   },
+   "note": "grey head, dark brown haft; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x01D": {
+   "name": "Battle Axe",
+   "type": "Axe",
+   "blade": "#949494",
+   "guard": "#525252",
+   "grip": "#8c6321",
+   "project": {
+    "from": [
+     20.4,
+     0.7
+    ],
+    "to": [
+     11.8,
+     22.5
+    ]
+   },
+   "note": "grey head, brown haft; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x01E": {
+   "name": "Great Axe",
+   "type": "Axe",
+   "blade": "#949494",
+   "guard": "#bd9431",
+   "grip": "#7b0000",
+   "pommel": "#524200",
+   "project": {
+    "from": [
+     21.5,
+     1.7
+    ],
+    "to": [
+     6.6,
+     18.2
+    ]
+   },
+   "note": "grey head, red haft with gold bands; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x01F": {
+   "name": "Tomahawk",
+   "type": "Tomahawk",
+   "blade": "#a5adc6",
+   "guard": "#6b3100",
+   "grip": "#7b0000",
+   "note": "blued steel head, red haft"
+  },
+  "0x020": {
+   "name": "Power Hatchet",
+   "type": "Tomahawk",
+   "blade": "#948431",
+   "guard": "#392100",
+   "grip": "#8c5a31",
+   "note": "bronze head, leathery brown haft (owner 2 Dec)"
+  },
+  "0x021": {
+   "name": "Battle Hatchet",
+   "type": "Tomahawk",
+   "blade": "#949494",
+   "guard": "#392100",
+   "grip": "#6b3100",
+   "project": {
+    "from": [
+     2.6,
+     22.2
+    ],
+    "to": [
+     19.5,
+     5.0
+    ],
+    "roles": [
+     "blade",
+     "tip"
+    ]
+   },
+   "note": "grey head with the icon's dark and red sections drawn on (owner 2 Dec), brown haft"
+  },
+  "0x022": {
+   "name": "Mace",
+   "type": "Mace",
+   "blade": "#8c94ad",
+   "guard": "#29394a",
+   "grip": "#ad0000",
+   "note": "blued steel head, red haft"
+  },
+  "0x023": {
+   "name": "Flail",
+   "type": "Mace",
+   "blade": "#737373",
+   "guard": "#393939",
+   "grip": "#4a4ac6",
+   "note": "iron head, blue haft"
+  },
+  "0x024": {
+   "name": "Battle Mace",
+   "type": "Mace",
+   "blade": "#393939",
+   "guard": "#212121",
+   "grip": "#737373",
+   "note": "black spiked head, grey haft"
+  },
+  "0x025": {
+   "name": "Bronze Claw",
+   "type": "Claw",
+   "blade": "#b5b5b5",
+   "guard": "#737373",
+   "grip": "#525252",
+   "note": "all grey"
+  },
+  "0x026": {
+   "name": "Iron Claw",
+   "type": "Claw",
+   "blade": "#949494",
+   "guard": "#ad3129",
+   "grip": "#393939",
+   "note": "grey claws, red plate, black gauntlet"
+  },
+  "0x027": {
+   "name": "Steel Claw",
+   "type": "Claw",
+   "blade": "#dee7f7",
+   "guard": "#bd9431",
+   "grip": "#5a637b",
+   "note": "white claws, gold trim, blued steel gauntlet"
+  },
+  "0x028": {
+   "name": "Battle Claw",
+   "type": "Claw",
+   "blade": "#c6cee7",
+   "guard": "#bd9431",
+   "grip": "#6b4210",
+   "note": "bright claws, gold trim, brown gauntlet"
+  },
+  "0x029": {
+   "name": "Leather Glove",
+   "type": "Glove",
+   "blade": "#8c5210",
+   "guard": "#6b3100",
+   "grip": "#8c5210",
+   "note": "brown leather"
+  },
+  "0x02A": {
+   "name": "Iron Glove",
+   "type": "Glove",
+   "blade": "#737373",
+   "guard": "#6b3100",
+   "grip": "#525252",
+   "note": "iron glove, leather cuff"
+  },
+  "0x02B": {
+   "name": "Steel Glove",
+   "type": "Glove",
+   "blade": "#737373",
+   "guard": "#6b3100",
+   "grip": "#525252",
+   "note": "steel glove, leather cuff"
+  },
+  "0x02C": {
+   "name": "Cestus",
+   "type": "Cestus",
+   "blade": "#949494",
+   "guard": "#392100",
+   "grip": "#7b4200",
+   "note": "brown leather wrap, iron studs"
+  },
+  "0x02D": {
+   "name": "Iron Cestus",
+   "type": "Cestus",
+   "blade": "#e7c642",
+   "guard": "#18634a",
+   "grip": "#8c6321",
+   "note": "brown-gold wrap, green band, gold studs"
+  },
+  "0x02E": {
+   "name": "Steel Cestus",
+   "type": "Cestus",
+   "blade": "#b5b5b5",
+   "guard": "#3129a5",
+   "grip": "#737373",
+   "note": "steel wrap, blue band"
+  },
+  "0x02F": {
+   "name": "Wooden Rod",
+   "type": "Rod",
+   "blade": "#bd9431",
+   "guard": "#a59442",
+   "grip": "#8c6321",
+   "note": "gold-wood crook, brown shaft (the red gem: no gem part)"
+  },
+  "0x030": {
+   "name": "Bronze Rod",
+   "type": "Rod",
+   "blade": "#317b63",
+   "guard": "#949494",
+   "grip": "#393939",
+   "note": "verdigris crook, dark shaft"
+  },
+  "0x031": {
+   "name": "Talisman Rod",
+   "type": "Rod",
+   "blade": "#a5adc6",
+   "guard": "#737b94",
+   "grip": "#393939",
+   "note": "silver crook, dark shaft"
+  },
+  "0x032": {
+   "name": "Small Wand",
+   "type": "Wand",
+   "blade": "#a5adc6",
+   "guard": "#a5adc6",
+   "grip": "#6b4210",
+   "jewel": "#3129a5",
+   "pommel": "#737373",
+   "note": "silver fittings, blue gem, brown shaft"
+  },
+  "0x033": {
+   "name": "Magic Wand",
+   "type": "Wand",
+   "blade": "#bd9431",
+   "guard": "#bd9431",
+   "grip": "#393939",
+   "jewel": "#427b52",
+   "note": "gold fittings, green gem, dark shaft"
+  },
+  "0x034": {
+   "name": "Anger Wand",
+   "type": "Wand",
+   "blade": "#737373",
+   "guard": "#bd9431",
+   "grip": "#ad3129",
+   "jewel": "#7b31ad",
+   "note": "iron fittings, purple gem, red shaft"
+  },
+  "0x035": {
+   "name": "Power Ankh",
+   "type": "Ankh",
+   "blade": "#949494",
+   "guard": "#737373",
+   "grip": "#525252",
+   "note": "grey"
+  },
+  "0x036": {
+   "name": "Saint Ankh",
+   "type": "Ankh",
+   "blade": "#a5adc6",
+   "guard": "#8c94ad",
+   "grip": "#737b94",
+   "note": "silver-blue"
+  },
+  "0x037": {
+   "name": "Mystery Ankh",
+   "type": "Ankh",
+   "blade": "#4a947b",
+   "guard": "#317b63",
+   "grip": "#bdbdff",
+   "note": "green ankh, pale blue shaft"
+  },
+  "0x038": {
+   "name": "Wooden Arrow",
+   "type": "Arrow",
+   "blade": "#949494",
+   "guard": "#42c642",
+   "grip": "#8c6321",
+   "note": "grey head, brown shaft, green fletching"
+  },
+  "0x039": {
+   "name": "Steel Arrow",
+   "type": "Arrow",
+   "blade": "#cecece",
+   "guard": "#b5b5b5",
+   "grip": "#737373",
+   "note": "steel"
+  },
+  "0x03A": {
+   "name": "Robin Arrow",
+   "type": "Arrow",
+   "blade": "#cecece",
+   "guard": "#7373ff",
+   "grip": "#8c6321",
+   "note": "silver head, brown shaft, blue fletching"
+  },
+  "0x03B": {
+   "name": "King Arrow",
+   "type": "Arrow",
+   "blade": "#b5b5b5",
+   "guard": "#e7c642",
+   "grip": "#8c6321",
+   "note": "silver head, brown shaft, gold fletching"
+  },
+  "0x03C": {
+   "name": "Light Quarrel",
+   "type": "Quarrel",
+   "blade": "#949494",
+   "guard": "#737373",
+   "grip": "#6b4210",
+   "note": "grey head, brown shaft"
+  },
+  "0x03D": {
+   "name": "Middle Quarrel",
+   "type": "Quarrel",
+   "blade": "#b5b5b5",
+   "guard": "#8c6321",
+   "grip": "#393939",
+   "note": "steel head, dark shaft, brown band"
+  },
+  "0x03E": {
+   "name": "Heavy Quarrel",
+   "type": "Quarrel",
+   "blade": "#cecece",
+   "guard": "#bd9431",
+   "grip": "#212121",
+   "note": "white head, black shaft, gold bands"
+  },
+  "0x03F": {
+   "name": "Assault Shell",
+   "type": "Shell",
+   "blade": "#737373",
+   "guard": "#949494",
+   "grip": "#8c5210",
+   "note": "iron head, brown body"
+  },
+  "0x040": {
+   "name": "Great Shell",
+   "type": "Shell",
+   "blade": "#737373",
+   "guard": "#948431",
+   "grip": "#525252",
+   "note": "iron, old-gold band"
+  },
+  "0x041": {
+   "name": "Buster Shot",
+   "type": "Shell",
+   "blade": "#737373",
+   "guard": "#948431",
+   "grip": "#393939",
+   "note": "iron, old-gold band"
+  },
+  "0x042": {
+   "name": "Scimitar",
+   "type": "Sword",
+   "blade": "#a5adc6",
+   "guard": "#736310",
+   "grip": "#524200",
+   "note": "steel blade, olive-gold guard and pommel, dark olive grip"
+  },
+  "0x06F": {
+   "name": "Mithril Dirk",
+   "type": "Knife",
+   "blade": "#b5b5b5",
+   "guard": "#e7c642",
+   "grip": "#392100",
+   "note": "bright blade, big gold guard and pommel, dark brown grip"
+  },
+  "0x070": {
+   "name": "Butterfly Knife",
+   "type": "Knife",
+   "blade": "#c6cee7",
+   "guard": "#8c6321",
+   "grip": "#4a3108",
+   "jewel": "#ffff63",
+   "pommel": "#6b4210",
+   "note": "bright blade, brown-gold wing guard with a yellow centre"
+  },
+  "0x071": {
+   "name": "Assassin Knife",
+   "type": "Knife",
+   "blade": "#c6cee7",
+   "guard": "#ad0000",
+   "grip": "#ff5a00",
+   "pommel": "#d65200",
+   "note": "bright curved blade, red guard, orange handle, its pommel a darker orange (owner 2 Dec)"
+  },
+  "0x072": {
+   "name": "Thief Knife",
+   "type": "Knife",
+   "blade": "#8c94ad",
+   "guard": "#737373",
+   "grip": "#525252",
+   "fuller": "#18634a",
+   "pommel": "#bd9431",
+   "note": "steel blade with a green line, grey guard, gold end"
+  },
+  "0x073": {
+   "name": "Joker Knife",
+   "type": "Knife",
+   "blade": "#948431",
+   "guard": "#7b31ad",
+   "grip": "#5a1094",
+   "pommel": "#390873",
+   "note": "old-gold blade, purple guard and grip"
+  },
+  "0x074": {
+   "name": "Counter Sword",
+   "type": "Sword",
+   "blade": "#c6cee7",
+   "fuller": "#5a637b",
+   "guard": "#b5b5b5",
+   "grip": "#8c6321",
+   "pommel": "#737373",
+   "note": "the dark line down the blade's middle as a slate fuller; grey guard, brown grip"
+  },
+  "0x075": {
+   "name": "Shiva Sword",
+   "type": "Sword",
+   "blade": "#dee7f7",
+   "guard": "#317b63",
+   "grip": "#18634a",
+   "note": "icy white blade, the hilt jade green (the icon's dragon hilt is a shape: later)"
+  },
+  "0x076": {
+   "name": "Leviathan",
+   "type": "Sword",
+   "blade": "#c6cee7",
+   "guard": "#d6ad39",
+   "grip": "#6b4210",
+   "note": "bright blade, gold guard and pommel, dark brown grip"
+  },
+  "0x077": {
+   "name": "Dark Sword",
+   "type": "Sword",
+   "blade": "#ad0000",
+   "blade2": "#6b0000",
+   "fuller": "#ff5a00",
+   "tip": "#ffa500",
+   "guard": "#292929",
+   "jewel": "#f729f7",
+   "grip": "#3129a5",
+   "pommel": "#4a4ac6",
+   "note": "a burning blade: dark red facets, an orange core, a yellow-orange point; black guard with the magenta jewel, indigo grip, blue pommel"
+  },
+  "0x078": {
+   "name": "Phoenix Sword",
+   "type": "Sword",
+   "blade": "#ff5a00",
+   "blade2": "#ff0000",
+   "fuller": "#ffff63",
+   "tip": "#fff708",
+   "guard": "#b5b5b5",
+   "grip": "#6b4210",
+   "note": "crystal: two-tone facets (orange, red) round a yellow core, the point yellow; silver guard and pommel, brown grip"
+  },
+  "0x079": {
+   "name": "Justice Sword",
+   "type": "Sword",
+   "blade": "#7373ff",
+   "fuller": "#ffffff",
+   "tip": "#dedeff",
+   "guard": "#d6ad39",
+   "jewel": "#29299c",
+   "grip": "#847321",
+   "note": "a white core with blue-violet edges; gold guard with a dark blue jewel, olive-gold grip"
+  },
+  "0x07A": {
+   "name": "Mist Rapier",
+   "type": "Rapier",
+   "blade": "#9c52ce",
+   "guard": "#5a1094",
+   "grip": "#6b4210",
+   "tip": "#e7c6ff",
+   "note": "purple blade, dark purple guard, brown grip"
+  },
+  "0x07B": {
+   "name": "Magic Rapier",
+   "type": "Rapier",
+   "blade": "#c6a56b",
+   "guard": "#215a42",
+   "grip": "#003931",
+   "pommel": "#427b52",
+   "note": "pale gold blade, dark green guard and grip (the sparkles: an effect)"
+  },
+  "0x07C": {
+   "name": "Shiny Rapier",
+   "type": "Rapier",
+   "blade": "#dee7f7",
+   "guard": "#d6ad39",
+   "grip": "#3129a5",
+   "note": "bright blade, ornate gold guard and pommel, blue grip"
+  },
+  "0x07D": {
+   "name": "Final Rapier",
+   "type": "Rapier",
+   "blade": "#c6cee7",
+   "guard": "#d6ad39",
+   "grip": "#215a42",
+   "jewel": "#ff0042",
+   "note": "bright blade, gold guard with a red jewel, dark green grip"
+  },
+  "0x07E": {
+   "name": "Luster Blade",
+   "type": "Blade",
+   "blade": "#949494",
+   "guard": "#9c7b4a",
+   "grip": "#524200",
+   "note": "grey blade, olive grip, pale gold pommel"
+  },
+  "0x07F": {
+   "name": "Rune Blade",
+   "type": "Blade",
+   "blade": "#a5adc6",
+   "guard": "#d6ad39",
+   "grip": "#317b63",
+   "runes": {
+    "colour": "#292152"
+   },
+   "note": "steel blade, teal grip, gold pommel; rune writing along the blade (owner 2 Dec: the icon drawn on read as blotches)"
+  },
+  "0x080": {
+   "name": "Photon Blade",
+   "type": "Blade",
+   "blade": "#ffff63",
+   "guard": "#bd9431",
+   "grip": "#ad0000",
+   "note": "a glowing yellow-white blade, red grip, gold pommel"
+  },
+  "0x081": {
+   "name": "Venom Blade",
+   "type": "Blade",
+   "blade": "#9c52ce",
+   "guard": "#212121",
+   "grip": "#847321",
+   "note": "purple blade, olive grip, black pommel"
+  },
+  "0x082": {
+   "name": "Force Blade",
+   "type": "Blade",
+   "blade": "#c6cee7",
+   "guard": "#d6ad39",
+   "grip": "#29299c",
+   "note": "bright steel blade, blue grip, gold pommel"
+  },
+  "0x083": {
+   "name": "Gale Lance",
+   "type": "Lance",
+   "blade": "#bd9431",
+   "guard": "#bd9431",
+   "grip": "#6b4210",
+   "pommel": "#8c6321",
+   "tip": "#cecece",
+   "shape": {
+    "head": 1.35,
+    "handle": 0.55
+   },
+   "note": "owner 2 Dec (their \"Nelson Lance\", the UK translation's name for this item: a long silver lance with a gold end): silver head, gold base, the grip as it was; a longer head and a shorter handle"
+  },
+  "0x084": {
+   "name": "Holy Lance",
+   "type": "Lance",
+   "blade": "#9494ff",
+   "guard": "#5a5ae7",
+   "grip": "#292152",
+   "tip": "#ffffff",
+   "note": "lavender lance with a white point"
+  },
+  "0x085": {
+   "name": "Dragon Lance",
+   "type": "Lance",
+   "blade": "#427b52",
+   "guard": "#215a42",
+   "grip": "#ad0000",
+   "tip": "#bdde9c",
+   "pommel": "#003931",
+   "note": "green dragon-scale lance, red grip"
+  },
+  "0x086": {
+   "name": "Gungnir",
+   "type": "Lance",
+   "blade": "#cecece",
+   "guard": "#bd9431",
+   "grip": "#5a1094",
+   "gem": {
+    "colour": "#e7c642",
+    "t": 0.05,
+    "size": 1.5
+   },
+   "note": "a pale grey lance with a gold gem at its base (owner 2 Dec; +8 polygons), gold fittings, purple grip"
+  },
+  "0x087": {
+   "name": "Silver Spear",
+   "type": "Spear",
+   "blade": "#dee7f7",
+   "guard": "#4a4ac6",
+   "grip": "#c6cee7",
+   "pommel": "#dee7f7",
+   "note": "silver, with a blue midsection: the band under the head (owner 2 Dec)"
+  },
+  "0x088": {
+   "name": "Counter Spear",
+   "type": "Spear",
+   "blade": "#cecece",
+   "guard": "#d600d6",
+   "grip": "#9c7b4a",
+   "pommel": "#524200",
+   "note": "white head, magenta socket, tan shaft"
+  },
+  "0x089": {
+   "name": "Rune Spear",
+   "type": "Spear",
+   "blade": "#c6cee7",
+   "guard": "#e7c642",
+   "grip": "#3129a5",
+   "pommel": "#bd9431",
+   "note": "silver head, gold star socket, blue shaft"
+  },
+  "0x08A": {
+   "name": "Beast Spear",
+   "type": "Spear",
+   "blade": "#e7ce9c",
+   "guard": "#42c642",
+   "grip": "#ad7331",
+   "pommel": "#6b4210",
+   "note": "bone head, green leaves, brown shaft"
+  },
+  "0x08B": {
+   "name": "Comet Spear",
+   "type": "Spear",
+   "blade": "#ffffff",
+   "guard": "#e7c642",
+   "grip": "#ad0000",
+   "note": "white head, gold socket and butt, red shaft (sparkles: an effect)"
+  },
+  "0x08C": {
+   "name": "Holy Halberd",
+   "type": "Halberd",
+   "blade": "#a5adc6",
+   "guard": "#737b94",
+   "grip": "#215a42",
+   "pommel": "#003931",
+   "note": "silver head, green shaft"
+  },
+  "0x08D": {
+   "name": "Lord Halberd",
+   "type": "Halberd",
+   "blade": "#a5adc6",
+   "guard": "#e7c642",
+   "grip": "#6b4210",
+   "jewel": "#3129a5",
+   "pommel": "#bd9431",
+   "note": "silver head, gold socket with a blue gem, brown shaft"
+  },
+  "0x08E": {
+   "name": "Ark Halberd",
+   "type": "Halberd",
+   "blade": "#dee7f7",
+   "guard": "#ad0000",
+   "grip": "#9494ff",
+   "blade2": "#9494ff",
+   "jewel": "#ff5a00",
+   "pommel": "#e7ce9c",
+   "note": "white and blue head, red socket, pale blue shaft"
+  },
+  "0x08F": {
+   "name": "Dark Halberd",
+   "type": "Halberd",
+   "blade": "#9c52ce",
+   "guard": "#847321",
+   "grip": "#313131",
+   "pommel": "#524200",
+   "note": "purple head, old-gold socket, black shaft"
+  },
+  "0x090": {
+   "name": "Heat Axe",
+   "type": "Axe",
+   "blade": "#ff5a00",
+   "guard": "#737373",
+   "grip": "#4a0800",
+   "project": {
+    "from": [
+     21.4,
+     1.5
+    ],
+    "to": [
+     9.6,
+     22.3
+    ]
+   },
+   "note": "a fiery head, dark red haft; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x091": {
+   "name": "Giant Axe",
+   "type": "Axe",
+   "blade": "#949494",
+   "guard": "#393939",
+   "grip": "#525252",
+   "project": {
+    "from": [
+     19.4,
+     1.2
+    ],
+    "to": [
+     11.5,
+     21.2
+    ]
+   },
+   "note": "all iron; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x092": {
+   "name": "Dragon Axe",
+   "type": "Axe",
+   "blade": "#cecece",
+   "guard": "#c6a56b",
+   "grip": "#6b5221",
+   "project": {
+    "from": [
+     21.4,
+     0.2
+    ],
+    "to": [
+     3.6,
+     21.4
+    ]
+   },
+   "note": "bone-white head, tan fittings, brown haft (the green gem: no gem part here); the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x093": {
+   "name": "Gaia Axe",
+   "type": "Axe",
+   "blade": "#a5adc6",
+   "guard": "#bd9431",
+   "grip": "#18634a",
+   "project": {
+    "from": [
+     21.3,
+     0.8
+    ],
+    "to": [
+     6.9,
+     19.1
+    ]
+   },
+   "note": "silver head, gold ornament, green haft; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x094": {
+   "name": "Evil Axe",
+   "type": "Axe",
+   "blade": "#9c52ce",
+   "guard": "#a59442",
+   "grip": "#393939",
+   "project": {
+    "from": [
+     19.7,
+     1.8
+    ],
+    "to": [
+     10.4,
+     21.2
+    ],
+    "head": [
+     0.45,
+     1.0
+    ]
+   },
+   "note": "purple head, old-gold fittings, black haft; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x095": {
+   "name": "Rune Tomahawk",
+   "type": "Tomahawk",
+   "blade": "#8c94ad",
+   "guard": "#e7c642",
+   "grip": "#317b63",
+   "runes": {
+    "colour": "#292152",
+    "where": "faces"
+   },
+   "note": "rune-marked steel head, teal haft with gold bands; teal haft, rune writing on the head (owner 2 Dec)"
+  },
+  "0x096": {
+   "name": "Killer Hatchet",
+   "type": "Tomahawk",
+   "blade": "#4a4a4a",
+   "guard": "#a59442",
+   "grip": "#5a1094",
+   "note": "dark metal head, purple haft (owner 2 Dec)"
+  },
+  "0x097": {
+   "name": "Sky Tomahawk",
+   "type": "Tomahawk",
+   "blade": "#9ca5ff",
+   "guard": "#21188c",
+   "grip": "#317b63",
+   "note": "light blue head, teal haft (owner 2 Dec)"
+  },
+  "0x098": {
+   "name": "Ultra Tomahawk",
+   "type": "Tomahawk",
+   "blade": "#8c94ad",
+   "guard": "#e7c642",
+   "grip": "#317b63",
+   "runes": {
+    "colour": "#292152",
+    "where": "faces"
+   },
+   "note": "as the Rune Tomahawk (the same icon); teal haft, rune writing on the head (owner 2 Dec)"
+  },
+  "0x099": {
+   "name": "Saint Mace",
+   "type": "Mace",
+   "blade": "#5a5ae7",
+   "guard": "#3129a5",
+   "grip": "#e7c642",
+   "note": "blue head, gold haft"
+  },
+  "0x09A": {
+   "name": "Revenge Mace",
+   "type": "Mace",
+   "blade": "#393939",
+   "guard": "#525252",
+   "grip": "#9c6321",
+   "note": "black head, brown haft"
+  },
+  "0x09B": {
+   "name": "Thor Hammer",
+   "type": "Mace",
+   "blade": "#525252",
+   "guard": "#393939",
+   "grip": "#9c6321",
+   "note": "dark iron head, brown haft"
+  },
+  "0x09C": {
+   "name": "Macho Mace",
+   "type": "Mace",
+   "blade": "#5a5ae7",
+   "guard": "#3129a5",
+   "grip": "#e7c642",
+   "tip": "#bdbdff",
+   "note": "blue head, gold haft"
+  },
+  "0x09D": {
+   "name": "Mithril Claw",
+   "type": "Claw",
+   "blade": "#dee7f7",
+   "guard": "#bd9431",
+   "grip": "#5a637b",
+   "note": "white claws, gold trim, steel gauntlet"
+  },
+  "0x09E": {
+   "name": "Tiger Claw",
+   "type": "Claw",
+   "blade": "#7373ff",
+   "guard": "#bd9431",
+   "grip": "#393939",
+   "note": "blue claws, gold trim, black gauntlet"
+  },
+  "0x09F": {
+   "name": "Berserk Claw",
+   "type": "Claw",
+   "blade": "#cecece",
+   "guard": "#e7c642",
+   "grip": "#393939",
+   "note": "white claws, gold trim, black gauntlet"
+  },
+  "0x0A0": {
+   "name": "Digitalis Claw",
+   "type": "Claw",
+   "blade": "#dee7f7",
+   "guard": "#8c6321",
+   "grip": "#bd9431",
+   "note": "white claws, gold gauntlet"
+  },
+  "0x0A1": {
+   "name": "Spiked Glove",
+   "type": "Glove",
+   "blade": "#fffff7",
+   "guard": "#6b5221",
+   "grip": "#bd9431",
+   "note": "gold glove, brown cuff (white spikes)"
+  },
+  "0x0A2": {
+   "name": "Muscle Glove",
+   "type": "Glove",
+   "blade": "#9c7b4a",
+   "guard": "#9c7b4a",
+   "grip": "#423118",
+   "note": "dark brown glove, pale bands"
+  },
+  "0x0A3": {
+   "name": "Spark Glove",
+   "type": "Glove",
+   "blade": "#737373",
+   "guard": "#3129a5",
+   "grip": "#737373",
+   "note": "grey glove, blue cuff"
+  },
+  "0x0A4": {
+   "name": "Magna Glove",
+   "type": "Glove",
+   "blade": "#737373",
+   "guard": "#ad0000",
+   "grip": "#737373",
+   "note": "grey glove, red cuff"
+  },
+  "0x0A5": {
+   "name": "Pretty Glove",
+   "type": "Glove",
+   "blade": "#737373",
+   "guard": "#bd9431",
+   "grip": "#737373",
+   "note": "grey glove, gold cuff (its red gem: no gem part)"
+  },
+  "0x0A6": {
+   "name": "Giant Cestus",
+   "type": "Cestus",
+   "blade": "#847321",
+   "guard": "#a59442",
+   "grip": "#313131",
+   "note": "black wrap, old-gold trim"
+  },
+  "0x0A7": {
+   "name": "Mist Cestus",
+   "type": "Cestus",
+   "blade": "#cecece",
+   "guard": "#a59442",
+   "grip": "#737373",
+   "note": "grey wrap, silver dome, old-gold rims"
+  },
+  "0x0A8": {
+   "name": "Wire Cestus",
+   "type": "Cestus",
+   "blade": "#b5b5b5",
+   "guard": "#bd9431",
+   "grip": "#313131",
+   "note": "black wrap, silver wire, gold rims"
+  },
+  "0x0A9": {
+   "name": "Dragon Cestus",
+   "type": "Cestus",
+   "blade": "#e7c642",
+   "guard": "#313131",
+   "grip": "#bd9431",
+   "note": "gold wrap, black straps"
+  },
+  "0x0AA": {
+   "name": "Torture Rod",
+   "type": "Rod",
+   "blade": "#313131",
+   "guard": "#5a1094",
+   "grip": "#393939",
+   "note": "black crook, purple collar"
+  },
+  "0x0AB": {
+   "name": "Sleepy Rod",
+   "type": "Rod",
+   "blade": "#b5b5b5",
+   "guard": "#007b10",
+   "grip": "#847321",
+   "note": "silver head, green collar, olive shaft"
+  },
+  "0x0AC": {
+   "name": "Alchemy Rod",
+   "type": "Rod",
+   "blade": "#bd9431",
+   "guard": "#e7c642",
+   "grip": "#6b4210",
+   "note": "gold head, brown shaft"
+  },
+  "0x0AD": {
+   "name": "Crystal Rod",
+   "type": "Rod",
+   "blade": "#4a4ac6",
+   "guard": "#bd9431",
+   "grip": "#737373",
+   "note": "blue crystal head, gold bands, grey shaft"
+  },
+  "0x0AE": {
+   "name": "Demon Rod",
+   "type": "Rod",
+   "blade": "#9c0010",
+   "guard": "#5a1094",
+   "grip": "#525252",
+   "note": "red winged head, purple orb, grey shaft"
+  },
+  "0x0AF": {
+   "name": "Jester Wand",
+   "type": "Wand",
+   "blade": "#a5adc6",
+   "guard": "#a5adc6",
+   "grip": "#bd9431",
+   "jewel": "#ce3152",
+   "note": "silver fittings, pink-red gem, gold shaft"
+  },
+  "0x0B0": {
+   "name": "Charm Wand",
+   "type": "Wand",
+   "blade": "#8c94ad",
+   "guard": "#bd9431",
+   "grip": "#736310",
+   "jewel": "#9c0010",
+   "note": "silver fittings, red heart, olive shaft"
+  },
+  "0x0B1": {
+   "name": "Witch Wand",
+   "type": "Wand",
+   "blade": "#a59442",
+   "guard": "#a59442",
+   "grip": "#8c4a18",
+   "jewel": "#3129a5",
+   "pommel": "#a5adc6",
+   "note": "old-gold ring, blue gem, brown shaft"
+  },
+  "0x0B2": {
+   "name": "Pyra's Wand",
+   "type": "Wand",
+   "blade": "#bd9431",
+   "guard": "#737373",
+   "grip": "#427b52",
+   "jewel": "#5a1094",
+   "note": "gold ring, purple gem, green shaft"
+  },
+  "0x0B3": {
+   "name": "Wendigo Wand",
+   "type": "Wand",
+   "blade": "#8c5210",
+   "guard": "#6b3100",
+   "grip": "#7b4200",
+   "jewel": "#7b4200",
+   "note": "all brown wood (no gem)"
+  },
+  "0x0B4": {
+   "name": "Druid Ankh",
+   "type": "Ankh",
+   "blade": "#8c94ad",
+   "guard": "#737b94",
+   "grip": "#5a637b",
+   "note": "blued silver"
+  },
+  "0x0B5": {
+   "name": "Silence Ankh",
+   "type": "Ankh",
+   "blade": "#9c52ce",
+   "guard": "#3129a5",
+   "grip": "#5a637b",
+   "pommel": "#b57342",
+   "note": "purple ankh, blue collar, grey shaft"
+  },
+  "0x0B6": {
+   "name": "Blessed Ankh",
+   "type": "Ankh",
+   "blade": "#a5adc6",
+   "guard": "#847321",
+   "grip": "#635200",
+   "note": "silver ankh, olive shaft"
+  },
+  "0x0B7": {
+   "name": "Holy Ankh",
+   "type": "Ankh",
+   "blade": "#e7c642",
+   "guard": "#3129a5",
+   "grip": "#6b4210",
+   "pommel": "#bd9431",
+   "note": "gold ankh, blue gem collar, brown shaft"
+  },
+  "0x0B8": {
+   "name": "Moonlight Arrow",
+   "type": "Arrow",
+   "blade": "#e7c642",
+   "guard": "#bd9431",
+   "grip": "#6b4210",
+   "note": "gold head and fletching, brown shaft"
+  },
+  "0x0B9": {
+   "name": "Dragon Arrow",
+   "type": "Arrow",
+   "blade": "#a5adc6",
+   "guard": "#4a947b",
+   "grip": "#737b94",
+   "note": "silver head, steel shaft, green fletching"
+  },
+  "0x0BA": {
+   "name": "Breaker Arrow",
+   "type": "Arrow",
+   "blade": "#c6a56b",
+   "guard": "#bd9431",
+   "grip": "#525252",
+   "note": "bone head, dark shaft, gold-brown fletching"
+  },
+  "0x0BB": {
+   "name": "Cantarella",
+   "type": "Arrow",
+   "blade": "#ff5a00",
+   "guard": "#949494",
+   "grip": "#393939",
+   "note": "fiery head, dark shaft, grey fletching"
+  },
+  "0x0BC": {
+   "name": "Moogie Arrow",
+   "type": "Arrow",
+   "blade": "#9c52ce",
+   "guard": "#949494",
+   "grip": "#393939",
+   "note": "purple head, dark shaft, grey fletching"
+  },
+  "0x0BD": {
+   "name": "Mithril Quarrel",
+   "type": "Quarrel",
+   "blade": "#949494",
+   "guard": "#737373",
+   "grip": "#6b4210",
+   "note": "as the Light Quarrel (the same colours)"
+  },
+  "0x0BE": {
+   "name": "Flame Quarrel",
+   "type": "Quarrel",
+   "blade": "#949494",
+   "guard": "#737373",
+   "grip": "#ad0000",
+   "note": "grey head, red flame shaft"
+  },
+  "0x0BF": {
+   "name": "Sonic Quarrel",
+   "type": "Quarrel",
+   "blade": "#dee7f7",
+   "guard": "#6b9463",
+   "grip": "#525252",
+   "note": "silver head, green fletching"
+  },
+  "0x0C0": {
+   "name": "Needle Quarrel",
+   "type": "Quarrel",
+   "blade": "#8c94ad",
+   "guard": "#c6cee7",
+   "grip": "#8c5210",
+   "note": "steel head, brown shaft, white fletching"
+  },
+  "0x0C1": {
+   "name": "Magnum Shell",
+   "type": "Shell",
+   "blade": "#525252",
+   "guard": "#949494",
+   "grip": "#8c5210",
+   "note": "dark iron ball, brown body"
+  },
+  "0x0C2": {
+   "name": "Storm Shot",
+   "type": "Shell",
+   "blade": "#8c94ad",
+   "guard": "#737b94",
+   "grip": "#7b4200",
+   "note": "steel head, brown body"
+  },
+  "0x0C3": {
+   "name": "Meteor Shot",
+   "type": "Shell",
+   "blade": "#8c94ad",
+   "guard": "#737b94",
+   "grip": "#7b4200",
+   "tip": "#ce0010",
+   "note": "steel head with a red tip, brown body"
+  },
+  "0x0C5": {
+   "name": "Wind Cutter",
+   "type": "Katana",
+   "blade": "#8c94ad",
+   "guard": "#737373",
+   "grip": "#6b4210",
+   "tip": "#dedeff",
+   "note": "steel blade (the wind arc: an effect), brown grip"
+  },
+  "0x0C6": {
+   "name": "Bone Eater",
+   "type": "Katana",
+   "blade": "#8c94ad",
+   "guard": "#393939",
+   "grip": "#ad0000",
+   "pommel": "#6b0000",
+   "note": "steel blade, black tsuba, red grip"
+  },
+  "0x0C7": {
+   "name": "Rumbling Sea",
+   "type": "Katana",
+   "blade": "#7373ff",
+   "guard": "#393939",
+   "grip": "#8c5210",
+   "pommel": "#3129a5",
+   "note": "blue blade, black tsuba, medium brown grip (owner 2 Dec: not orange)"
+  },
+  "0x0C8": {
+   "name": "Kusanagi",
+   "type": "Katana",
+   "blade": "#8c94ad",
+   "guard": "#215a42",
+   "grip": "#427b52",
+   "pommel": "#ffff00",
+   "note": "steel blade, dark green tsuba and grip, a yellow end"
+  },
+  "0x0C9": {
+   "name": "Muramasa",
+   "type": "Katana",
+   "blade": "#ce94ff",
+   "guard": "#393939",
+   "grip": "#6b4210",
+   "pommel": "#bd9431",
+   "note": "pale purple blade (the aura: an effect), black tsuba, brown grip"
+  },
+  "0x0CA": {
+   "name": "Cross Shuriken",
+   "type": "Shuriken",
+   "blade": "#525252",
+   "guard": "#525252",
+   "grip": "#525252",
+   "note": "dark iron"
+  },
+  "0x0CB": {
+   "name": "Fox Shuriken",
+   "type": "Shuriken",
+   "blade": "#313131",
+   "guard": "#313131",
+   "grip": "#313131",
+   "note": "black"
+  },
+  "0x0CC": {
+   "name": "Shaken",
+   "type": "Shuriken",
+   "blade": "#737373",
+   "guard": "#737373",
+   "grip": "#737373",
+   "note": "iron"
+  },
+  "0x0CD": {
+   "name": "Spark Shuriken",
+   "type": "Shuriken",
+   "blade": "#525252",
+   "guard": "#525252",
+   "grip": "#525252",
+   "note": "dark iron (its pink sparks: an effect)"
+  },
+  "0x0CE": {
+   "name": "Octagon Star",
+   "type": "Shuriken",
+   "blade": "#737373",
+   "guard": "#737373",
+   "grip": "#737373",
+   "note": "iron"
+  },
+  "0x0CF": {
+   "name": "Wind Shuriken",
+   "type": "Shuriken",
+   "blade": "#949494",
+   "guard": "#949494",
+   "grip": "#949494",
+   "note": "light iron"
+  },
+  "0x0D8": {
+   "name": "Light Anchor",
+   "type": "Anchor",
+   "blade": "#737373",
+   "guard": "#4a4ac6",
+   "grip": "#393939",
+   "note": "iron fist, blue band"
+  },
+  "0x0D9": {
+   "name": "Heavy Anchor",
+   "type": "Anchor",
+   "blade": "#393939",
+   "guard": "#21188c",
+   "grip": "#212121",
+   "note": "black fist, dark blue band"
+  },
+  "0x0DA": {
+   "name": "Power Anchor",
+   "type": "Anchor",
+   "blade": "#215a42",
+   "guard": "#4a4ac6",
+   "grip": "#212121",
+   "note": "dark green fist, blue band"
+  },
+  "0x0DB": {
+   "name": "Spin Anchor",
+   "type": "Anchor",
+   "blade": "#737373",
+   "guard": "#393939",
+   "grip": "#212121",
+   "note": "all iron"
+  },
+  "0x0DC": {
+   "name": "Crash Anchor",
+   "type": "Anchor",
+   "blade": "#215a42",
+   "guard": "#6b0000",
+   "grip": "#212121",
+   "note": "dark green fist, red band"
+  },
+  "0x0DD": {
+   "name": "Gravity Anchor",
+   "type": "Anchor",
+   "blade": "#393939",
+   "guard": "#5a1094",
+   "grip": "#212121",
+   "note": "black fist, purple band"
+  },
+  "0x0E0": {
+   "name": "Volcanon Wand",
+   "type": "Wand",
+   "blade": "#e7c642",
+   "guard": "#bd9431",
+   "grip": "#6b4210",
+   "jewel": "#ff0000",
+   "note": "gold fittings, red gem, brown shaft"
+  },
+  "0x0E4": {
+   "name": "Mitra Ankh",
+   "type": "Ankh",
+   "blade": "#949494",
+   "guard": "#737373",
+   "grip": "#393939",
+   "note": "grey ankh, dark shaft"
+  },
+  "0x0E6": {
+   "name": "Divine Cane",
+   "type": "Wand",
+   "blade": "#8c94ad",
+   "guard": "#9c0010",
+   "grip": "#423118",
+   "jewel": "#ff0000",
+   "pommel": "#212121",
+   "note": "silver crook head with red, dark shaft"
+  },
+  "0x0E7": {
+   "name": "Hell Rod",
+   "type": "Rod",
+   "blade": "#a59442",
+   "guard": "#e7c642",
+   "grip": "#212121",
+   "note": "old-gold head, black shaft"
+  },
+  "0x0F4": {
+   "name": "God Rapier",
+   "type": "Rapier",
+   "blade": "#ff5a00",
+   "guard": "#8c94ad",
+   "grip": "#393939",
+   "fuller": "#ffff63",
+   "tip": "#ffff63",
+   "jewel": "#ff0042",
+   "pommel": "#a5adc6",
+   "note": "a burning blade, orange with a yellow core; silver guard with a red jewel, black grip"
+  },
+  "0x0F5": {
+   "name": "Thunder Wand",
+   "type": "Wand",
+   "blade": "#737373",
+   "guard": "#737373",
+   "grip": "#525252",
+   "jewel": "#ff5a00",
+   "pommel": "#393939",
+   "note": "iron fittings, orange gem (the lightning: an effect)"
+  },
+  "0x0F6": {
+   "name": "Dragon Rod",
+   "type": "Rod",
+   "blade": "#215a42",
+   "guard": "#427b52",
+   "grip": "#212121",
+   "note": "dark green dragon head, black shaft"
+  },
+  "0x0F7": {
+   "name": "Earth Rod",
+   "type": "Rod",
+   "blade": "#737373",
+   "guard": "#9c7b4a",
+   "grip": "#423118",
+   "note": "stone-grey head, brown shaft"
+  },
+  "0x100": {
+   "name": "Staff of Besem",
+   "type": "Staff",
+   "blade": "#9494ff",
+   "guard": "#bdbdff",
+   "grip": "#52527b",
+   "pommel": "#393939",
+   "note": "lavender head, slate shaft"
+  },
+  "0x105": {
+   "name": "Reaper Knife",
+   "type": "Knife",
+   "blade": "#ad3129",
+   "guard": "#393939",
+   "grip": "#6b4210",
+   "blade2": "#7b0000",
+   "pommel": "#bd9431",
+   "note": "blood-red blade, black guard, brown grip"
+  },
+  "0x106": {
+   "name": "Lord Sword",
+   "type": "Sword",
+   "blade": "#9494ff",
+   "guard": "#d6ad39",
+   "grip": "#392100",
+   "note": "light blue blade, gold guard and pommel, dark brown grip"
+  },
+  "0x107": {
+   "name": "Nebula Rapier",
+   "type": "Rapier",
+   "blade": "#9494ff",
+   "guard": "#d6ad39",
+   "grip": "#6b0000",
+   "blade2": "#5a5ae7",
+   "jewel": "#ff5a00",
+   "note": "lavender blade, gold guard with an orange jewel, dark red grip"
+  },
+  "0x108": {
+   "name": "Varion Blade",
+   "type": "Blade",
+   "blade": "#7373ff",
+   "guard": "#847321",
+   "grip": "#392100",
+   "note": "blue blade, dark brown grip, old-gold pommel"
+  },
+  "0x109": {
+   "name": "Masamune",
+   "type": "Katana",
+   "blade": "#7373ff",
+   "guard": "#313131",
+   "grip": "#524200",
+   "pommel": "#a59442",
+   "note": "blue blade, black tsuba, olive grip"
+  },
+  "0x10B": {
+   "name": "Bozon Lance",
+   "type": "Lance",
+   "blade": "#9494ff",
+   "guard": "#317b63",
+   "grip": "#317b63",
+   "blade2": "#4a4ac6",
+   "pommel": "#ade7ce",
+   "note": "blue two-tone lance, teal fittings and handle (owner 2 Dec)"
+  },
+  "0x10C": {
+   "name": "Mercurius",
+   "type": "Spear",
+   "blade": "#7373ff",
+   "guard": "#ad3129",
+   "grip": "#313131",
+   "pommel": "#212121",
+   "note": "blue head, red socket, black shaft"
+  },
+  "0x10D": {
+   "name": "Buster Halberd",
+   "type": "Halberd",
+   "blade": "#7373ff",
+   "guard": "#18634a",
+   "grip": "#313131",
+   "jewel": "#ad3129",
+   "pommel": "#212121",
+   "note": "blue head, green socket, black shaft"
+  },
+  "0x10E": {
+   "name": "Apollo Axe",
+   "type": "Axe",
+   "blade": "#8c94ad",
+   "guard": "#ad0000",
+   "grip": "#423118",
+   "pommel": "#3129a5",
+   "project": {
+    "from": [
+     22.4,
+     0.9
+    ],
+    "to": [
+     9.3,
+     22.8
+    ]
+   },
+   "note": "dark steel head, red fittings, brown haft, blue end; the icon drawn on as the weapon's side view: head, fixings and haft (owner 2 Dec)"
+  },
+  "0x10F": {
+   "name": "Flame Hatchet",
+   "type": "Tomahawk",
+   "blade": "#ff5a00",
+   "guard": "#425263",
+   "grip": "#6b3100",
+   "note": "a fiery head, dark brown haft"
+  },
+  "0x110": {
+   "name": "Geo Hammer",
+   "type": "Mace",
+   "blade": "#8c6321",
+   "guard": "#e7c642",
+   "grip": "#212121",
+   "note": "brown-gold head, black haft (its gem: no gem part)"
+  },
+  "0x111": {
+   "name": "Plasma Anchor",
+   "type": "Anchor",
+   "blade": "#393939",
+   "guard": "#ff5a00",
+   "grip": "#212121",
+   "note": "black fist, fiery band (the blue ring: an effect)"
+  },
+  "0x112": {
+   "name": "Gehenna Claw",
+   "type": "Claw",
+   "blade": "#7373ff",
+   "guard": "#ff5a00",
+   "grip": "#393939",
+   "note": "blue claws, orange band, black gauntlet"
+  },
+  "0x113": {
+   "name": "Cocytus Glove",
+   "type": "Glove",
+   "blade": "#4a4ac6",
+   "guard": "#6b3100",
+   "grip": "#4a4ac6",
+   "note": "blue glove, brown cuff"
+  },
+  "0x114": {
+   "name": "Aura Cestus",
+   "type": "Cestus",
+   "blade": "#bdbdff",
+   "guard": "#e7c642",
+   "grip": "#4a4ac6",
+   "note": "blue wrap, gold rim"
+  },
+  "0x115": {
+   "name": "Rod of Will",
+   "type": "Rod",
+   "blade": "#317b63",
+   "guard": "#7bc6ad",
+   "grip": "#393939",
+   "note": "green head, dark shaft"
+  },
+  "0x116": {
+   "name": "Eternal Wand",
+   "type": "Wand",
+   "blade": "#6b4210",
+   "guard": "#317b63",
+   "grip": "#ad7331",
+   "jewel": "#3129a5",
+   "pommel": "#737373",
+   "note": "brown fittings, blue gem, orange shaft"
+  },
+  "0x117": {
+   "name": "Golgotha Ankh",
+   "type": "Ankh",
+   "blade": "#ffa500",
+   "guard": "#ffff00",
+   "grip": "#6b4210",
+   "note": "orange-gold ankh, brown shaft"
+  },
+  "0x118": {
+   "name": "Sagittarius",
+   "type": "Arrow",
+   "blade": "#e7c642",
+   "guard": "#e7c642",
+   "grip": "#8c6321",
+   "note": "gold head and fletching, brown shaft"
+  },
+  "0x119": {
+   "name": "Doppler Quarrel",
+   "type": "Quarrel",
+   "blade": "#7373ff",
+   "guard": "#4a4ac6",
+   "grip": "#393939",
+   "note": "blue head and fletching, dark shaft"
+  },
+  "0x11A": {
+   "name": "Hot Rod Shell",
+   "type": "Shell",
+   "blade": "#bd9431",
+   "guard": "#4a4ac6",
+   "grip": "#393939",
+   "note": "gold head, dark body, blue fins"
+  },
+  "0x11B": {
+   "name": "Dark Shuriken",
+   "type": "Shuriken",
+   "blade": "#ad0000",
+   "guard": "#ad0000",
+   "grip": "#ad0000",
+   "note": "red-black, fiery"
+  },
+  "0x11F": {
+   "name": "Shining Sword",
+   "type": "Sword",
+   "blade": "#21bd18",
+   "blade2": "#42c642",
+   "fuller": "#73ff73",
+   "guard": "#d6ad39",
+   "grip": "#6b4210",
+   "note": "green crystal: two-tone facets round a light green core; gold guard and pommel, brown grip"
+  },
+  "0x120": {
+   "name": "Ark Rapier",
+   "type": "Rapier",
+   "blade": "#21bd18",
+   "guard": "#d6ad39",
+   "grip": "#3129a5",
+   "fuller": "#73ff73",
+   "note": "green blade with a light core, gold guard and pommel, blue grip"
+  },
+  "0x121": {
+   "name": "Dragonman Claw",
+   "type": "Claw",
+   "blade": "#e7c642",
+   "guard": "#ff0000",
+   "grip": "#6b0000",
+   "note": "gold claws, red trim, dark red gauntlet"
+  },
+  "0x122": {
+   "name": "Chaos Blade",
+   "type": "Blade",
+   "blade": "#3129a5",
+   "guard": "#212121",
+   "grip": "#007b10",
+   "paint": [
+    {
+     "role": "blade",
+     "from": [
+      7,
+      12
+     ],
+     "to": [
+      22,
+      0.5
+     ],
+     "w": "fit"
+    }
+   ],
+   "note": "dark blue blade (the red marks: texture shading), green grip, black pommel; the icon's blade detail drawn on (owner 2 Dec)"
+  },
+  "0x123": {
+   "name": "Raphael Ankh",
+   "type": "Ankh",
+   "blade": "#7373ff",
+   "guard": "#bdbdff",
+   "grip": "#3129a5",
+   "note": "blue"
+  },
+  "0x124": {
+   "name": "Abyss Wand",
+   "type": "Wand",
+   "blade": "#737373",
+   "guard": "#737373",
+   "grip": "#3129a5",
+   "jewel": "#4a4ac6",
+   "pommel": "#b5b5b5",
+   "note": "iron fittings, blue gem, blue shaft"
+  },
+  "0x125": {
+   "name": "Murasame",
+   "type": "Katana",
+   "blade": "#9c52ce",
+   "guard": "#313131",
+   "grip": "#21005a",
+   "pommel": "#948431",
+   "note": "purple blade, black tsuba, dark purple grip"
+  },
+  "0x127": {
+   "name": "Halberod",
+   "type": "Halberd",
+   "blade": "#ad7331",
+   "guard": "#007b10",
+   "grip": "#392100",
+   "jewel": "#42c642",
+   "pommel": "#737373",
+   "mirror": true,
+   "note": "orange-brown head, a green fixer between head and handle (owner 2 Dec), dark shaft; a second blade on the other side (owner 2 Dec)"
+  },
+  "0x12A": {
+   "name": "Staff of Besem",
+   "type": "Staff",
+   "blade": "#9494ff",
+   "guard": "#bdbdff",
+   "grip": "#52527b",
+   "pommel": "#393939",
+   "note": "lavender head, slate shaft (the second one)"
+  },
+  "0x1D0": {
+   "name": "Gladius",
+   "type": "Sword",
+   "blade": "#cecece",
+   "guard": "#bd8442",
+   "grip": "#6b3100",
+   "pommel": "#8c5210",
+   "note": "S1: a silver blade, bronze guard and pommel, dark bronze grip"
+  },
+  "0x1D1": {
+   "name": "Dark Rapier",
+   "type": "Rapier",
+   "blade": "#393939",
+   "guard": "#737373",
+   "grip": "#524200",
+   "fuller": "#ad0000",
+   "pommel": "#a59442",
+   "note": "S1: a black blade with a red line of jewels, dark iron guard, olive grip, old-gold pommel"
+  },
+  "0x1D2": {
+   "name": "Pulsar Shot",
+   "type": "Shell",
+   "blade": "#737373",
+   "guard": "#948431",
+   "grip": "#393939",
+   "note": "S1: as the Buster Shot (the same icon)"
+  },
+  "0x1D4": {
+   "name": "Negate Cane",
+   "type": "Wand",
+   "blade": "#8c94ad",
+   "guard": "#9c0010",
+   "grip": "#423118",
+   "jewel": "#ff0000",
+   "pommel": "#212121",
+   "note": "S1: as the Divine Cane (the same icon)"
+  },
+  "0x1D5": {
+   "name": "Spark Blade",
+   "type": "Sword",
+   "blade": "#8c94ad",
+   "fuller": "#29394a",
+   "guard": "#d6ad39",
+   "grip": "#317b63",
+   "note": "S1: steel blue-grey blade with its dark markings as a fuller, gold guard and pommel, teal grip (the icon's sparks: an effect, not modelled)"
+  }
  }
 }

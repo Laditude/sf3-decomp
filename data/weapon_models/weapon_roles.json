@@ -1,0 +1,265 @@
+{
+ "about": "Role overrides where tools/randomizer/weaponcolour.py's geometry guesses wrong: type -> {material: role} for every model of that weapon type; model (Weapon.sig()) -> {polygon index or material: role}. Roles: blade, tip, middle, grip, guard, jewel, pommel, keep (left as it is).",
+ "type": {
+  "Claw": {
+   "c:0xb678": "keep",
+   "c:0x8000": "keep",
+   "c:0xa929": "keep",
+   "c:0xa94a": "grip",
+   "c:0xac80": "grip",
+   "c:0x8d91": "grip",
+   "c:0xbdef": "guard",
+   "c:0xc210": "guard",
+   "c:0xdad6": "blade",
+   "c:0xa6f6": "blade",
+   "c:0xad6b": "blade"
+  },
+  "Glove": {
+   "c:0xb678": "keep",
+   "c:0x8000": "keep",
+   "c:0xa929": "keep",
+   "c:0x84ab": "grip",
+   "c:0x882c": "grip",
+   "c:0x912f": "guard"
+  },
+  "Cestus": {
+   "c:0xb678": "keep",
+   "c:0x8000": "keep",
+   "c:0xa929": "keep",
+   "c:0x80cd": "grip",
+   "c:0x94c0": "grip",
+   "c:0x8888": "guard",
+   "c:0xd273": "blade",
+   "c:0xc2b5": "blade"
+  },
+  "Wand": {
+   "c:0xe0e0": "jewel"
+  },
+  "Arrow": {
+   "c:0x8538": "guard",
+   "c:0xd6b5": "grip",
+   "c:0xe2d3": "blade",
+   "c:0x8018": "guard",
+   "c:0x8885": "grip",
+   "c:0xe317": "blade"
+  },
+  "Quarrel": {
+   "c:0x8012": "guard",
+   "c:0xb16a": "grip",
+   "c:0xe317": "blade",
+   "c:0x81b8": "guard",
+   "c:0x88e9": "grip"
+  },
+  "Shell": {
+   "c:0xd6b5": "blade",
+   "c:0x84cb": "grip",
+   "c:0x8538": "guard",
+   "c:0xd293": "blade",
+   "c:0x8020": "grip",
+   "c:0x8018": "guard"
+  }
+ },
+ "model": {
+  "a036e992": {
+   "0": "blade"
+  },
+  "545fe214": {
+   "c:0x8027": "grip"
+  },
+  "ee4a509b": {
+   "t:168": "jewel",
+   "t:169": "jewel",
+   "t:170": "jewel",
+   "t:171": "jewel",
+   "t:172": "jewel",
+   "t:173": "jewel",
+   "t:174": "jewel",
+   "t:175": "jewel"
+  },
+  "93e15a5f": {
+   "t:110": "keep",
+   "t:109": "keep",
+   "t:191": "keep",
+   "t:192": "keep",
+   "t:193": "keep",
+   "t:194": "keep",
+   "t:195": "keep"
+  },
+  "cca3d698": {
+   "t:191": "keep",
+   "t:109": "keep",
+   "t:192": "keep",
+   "t:193": "keep",
+   "t:110": "keep",
+   "t:194": "keep",
+   "t:195": "keep"
+  },
+  "361b6651": {
+   "t:137": "keep",
+   "t:138": "keep",
+   "t:139": "keep",
+   "t:140": "keep",
+   "t:141": "keep",
+   "t:142": "keep",
+   "t:143": "keep"
+  },
+  "07fa3596": {
+   "t:137": "keep",
+   "t:138": "keep",
+   "t:139": "keep",
+   "t:140": "keep",
+   "t:141": "keep",
+   "t:142": "keep",
+   "t:143": "keep"
+  },
+  "fd516d9e": {
+   "t:111": "jewel",
+   "t:112": "jewel",
+   "t:113": "jewel",
+   "t:114": "jewel",
+   "t:115": "jewel",
+   "t:116": "jewel",
+   "t:117": "jewel",
+   "t:118": "jewel"
+  },
+  "061b48ba": {
+   "t:59": "guard",
+   "t:60": "guard",
+   "t:61": "guard",
+   "t:142": "guard",
+   "t:143": "guard",
+   "t:62": "blade",
+   "t:63": "blade",
+   "t:64": "blade",
+   "t:144": "blade",
+   "t:145": "blade",
+   "t:65": "blade",
+   "t:66": "blade",
+   "t:67": "blade",
+   "t:68": "blade",
+   "t:146": "blade",
+   "t:70": "blade",
+   "t:147": "blade",
+   "t:72": "blade",
+   "c:0x8842": "guard"
+  },
+  "7ac451fc": {
+   "t:54": "blade",
+   "t:55": "guard",
+   "t:161": "blade",
+   "t:162": "blade",
+   "t:163": "blade",
+   "t:164": "blade",
+   "t:165": "blade",
+   "t:166": "blade",
+   "t:167": "blade",
+   "t:168": "blade",
+   "c:0x8000": "keep"
+  },
+  "84d4e442": {
+   "t:79": "guard",
+   "t:80": "guard",
+   "t:81": "guard"
+  },
+  "f47d8a75": {
+   "t:135": "jewel",
+   "t:136": "jewel",
+   "t:137": "jewel",
+   "t:138": "jewel",
+   "t:139": "jewel",
+   "t:140": "jewel",
+   "t:141": "jewel",
+   "t:142": "jewel"
+  },
+  "4b76476f": {
+   "t:117": "grip",
+   "t:118": "grip",
+   "t:119": "pommel",
+   "t:120": "pommel"
+  },
+  "9c340723": {
+   "t:172": "keep",
+   "t:173": "keep",
+   "t:174": "keep",
+   "t:175": "keep",
+   "t:176": "keep",
+   "t:177": "keep",
+   "t:178": "keep"
+  },
+  "412c1f85": {
+   "t:172": "keep",
+   "t:173": "keep",
+   "t:174": "keep",
+   "t:175": "keep",
+   "t:176": "keep",
+   "t:177": "keep",
+   "t:178": "keep"
+  },
+  "03184f5e": {
+   "t:172": "keep",
+   "t:173": "keep",
+   "t:174": "keep",
+   "t:175": "keep"
+  },
+  "9b543fc9": {
+   "t:145": "keep",
+   "t:146": "keep",
+   "t:147": "keep",
+   "t:148": "keep",
+   "t:149": "keep",
+   "t:150": "keep",
+   "t:151": "keep"
+  },
+  "605b4740": {
+   "t:0": "blade",
+   "t:1": "blade",
+   "t:2": "blade",
+   "t:3": "blade",
+   "t:4": "blade",
+   "t:5": "blade",
+   "t:6": "blade",
+   "t:7": "blade",
+   "t:8": "blade",
+   "t:9": "blade",
+   "t:10": "blade",
+   "t:11": "blade",
+   "t:12": "blade",
+   "t:15": "blade",
+   "t:13": "blade",
+   "t:14": "blade",
+   "c:0x8000": "keep"
+  },
+  "f47d876f": {
+   "t:60": "keep"
+  },
+  "869e475f": {
+   "t:60": "keep",
+   "t:128": "guard",
+   "t:129": "guard",
+   "t:130": "guard"
+  },
+  "b2d950db": {
+   "t:60": "keep"
+  },
+  "c1d57bf1": {
+   "t:114": "blade",
+   "t:115": "blade",
+   "c:0x8216": "pommel"
+  },
+  "60a6fc62": {
+   "0": "grip",
+   "1": "grip",
+   "2": "grip"
+  },
+  "e47f0b44": {
+   "0": "grip",
+   "1": "grip",
+   "2": "grip"
+  },
+  "c68e5362": {
+   "26": "grip",
+   "27": "grip",
+   "28": "grip"
+  }
+ }
+}
