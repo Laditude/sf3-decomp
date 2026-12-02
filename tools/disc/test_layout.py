@@ -145,6 +145,26 @@ def main():
         assert zs[s2 + 1:s2 + 5] != [] and s1 > s2, zs
         assert zs.index('_2F0001.DAT') < zs.index('_2M0001.MPD') < zs.index('_2S0001.BIN') < zs.index('_2C0001.CHR') < s1, zs
         assert zs[s1 + 1:s1 + 4] == ['_SS0001.BIN', '_SF0001.DAT', '_SC0001.CHR'], zs      # S2: base layout, data in front; S1: its zone, S T F K M C
+        # (2 Dec 2026, loadlay) ORDER_ALL_NEAR: S2's battle scenes' files (L.S2_NEAR) between the films / pre files and the base block, by type
+        # K S T C M, the rest of S2 as in ORDER_ALL_ZONES; with S2_NEAR empty the same bytes as ORDER_ALL_ZONES
+        L.S2_NEAR = {'_2M0001.MPD', '_2S0001.BIN', '_2C0001.CHR'}
+        try:
+            B.build(cue, os.path.join(d, 'n'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')},
+                    {k: os.path.join(d, k) for k in add2}, repack=False, layout=L.ORDER_ALL_NEAR)
+        finally:
+            L.S2_NEAR = set()
+        t1, got = read_back(os.path.join(d, 'n'))
+        for nm, v in add2.items(): assert got[nm][2] == v, nm
+        for lba in range(t1.nsect()):
+            sec = bytes(t1.raw[lba * 2352:(lba + 1) * 2352])
+            assert build_sector(lba, sec[16:16 + 2048]) == sec, lba
+        seq = [n for n in sorted(got, key=lambda n: got[n][0])]
+        print('near: order', seq)
+        assert seq[:5] == ['_FOPEN2.CPK', 'LOGO.SPR', '_2S0001.BIN', '_2C0001.CHR', '_2M0001.MPD'] and seq[5] == '1ST.BIN', seq[:7]
+        assert seq.index('_2F0001.DAT') > seq.index('X049.BIN'), 'the rest of S2 stays behind the base'
+        B.build(cue, os.path.join(d, 'n0'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')},
+                {k: os.path.join(d, k) for k in add2}, repack=False, layout=L.ORDER_ALL_NEAR)
+        assert open(os.path.join(d, 'n0 (Track 1).bin'), 'rb').read() == open(os.path.join(d, 'z (Track 1).bin'), 'rb').read(), 'no S2_NEAR: the zones order'
         # the zones' pure parts (zones.py): the names a scenario directory holds are picked, shared / unsafe extents are not, the copies go
         # in front of the scenario's first scene file and its directory in front of its first module
         import zones as Z

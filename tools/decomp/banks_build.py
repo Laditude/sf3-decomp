@@ -3133,6 +3133,30 @@ def bank_reserve(path, n, out):
     return out
 
 
+def s2_near_names(dirs, rename, bank_file, rep):
+    """(2 Dec 2026, loadlay) the disc names (upper case) of the S2 files its battle scenes read, for layout.S2_NEAR: the scene table's rows
+    with a battle id (column 2, 39 on S2) name their script (X1), text (X5), map (MPD) and sprite sheet (CHR) by directory id, in the bank
+    file (banks.h BankFile: n_rows u16 at 16, the rows' offset u32 at 28, rows of 8 u16: location, x1, chp, x5, music, mpd, unknown,
+    chr), and S2's K file (_2K0000.DAT, read at every battle start). An id of S3's own files (a reused place) is not S2's and stays."""
+    b = open(bank_file, 'rb').read()
+    h = struct.unpack_from('>IHBB4BI6H14I', b, 0)
+    if h[0] != 0x42414E4B or h[2] != SCENARIOS['S2']['bank']: sys.exit(f'{bank_file}: not the bank file of S2')
+    n_rows, rows_at = h[9], h[15]
+    ids, reuse = dirs['S2']['ids'], dirs['S2']['reuse']
+    at_id = {i: n for n, i in ids.items()}
+    got = set()
+    for i in range(n_rows):
+        row = struct.unpack_from('>8H', b, rows_at + 16 * i)
+        if not row[2]: continue
+        for k in (1, 3, 5, 7):
+            f = row[k]
+            if f and f in at_id and (f >= FIRST_NEW or f in reuse) and ('S2', at_id[f]) in rename: got.add(at_id[f])
+    got |= {n for n in ids if re.match(r'^_2K[0-9A-F]{4}\.', n)}
+    names = {rename[('S2', n)].upper() for n in got if ('S2', n) in rename}
+    rep.append(f'layout: the files of the battle scenes of S2 go beside the modules ({len(names)} names; {n_rows} scene rows, those with a battle id)')
+    return names
+
+
 def bake_dirs(tmp, rep):
     """each bank file of the all-in-one gets its directory's table (the root's, S1's, S2's records as the image has them
     after the space passes) in the room bank_reserve left, and dirtab_n set: banks.c bank_load_block reads it instead of
@@ -3274,8 +3298,14 @@ def image_all(a):
     # in front of their scene data (tools/disc/zones.py; layout.ORDER_ALL_ZONES); --no-zones / BANKS_ZONES=0: the 29 Nov order
     import layout as LY
     zones_on = os.environ.get('BANKS_ZONES', '1') != '0'
-    build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True, layout=LY.ORDER_ALL_ZONES if zones_on else True,
-                     hold=True)
+    # (2 Dec 2026, loadlay) S2's battle scenes' files beside the modules (layout.ORDER_ALL_NEAR; BANKS_NEAR=0: the 30 Nov order)
+    near_on = zones_on and os.environ.get('BANKS_NEAR', '1') != '0'
+    LY.S2_NEAR = s2_near_names(dirs, rename, root_files['_BANK2.BIN'], rep) if near_on else set()
+    try:
+        build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True,
+                         layout=(LY.ORDER_ALL_NEAR if near_on else LY.ORDER_ALL_ZONES) if zones_on else True, hold=True)
+    finally:
+        LY.S2_NEAR = set()
     rep.append(f'base: {base_cue(a.base)}; {len(replace)} S3 files replaced, {len(disc)} files added (every directory\'s), '
                f'identical files kept once (--dedupe)')
     recs = build_disc.built_records(tmp)
