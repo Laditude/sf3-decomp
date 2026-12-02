@@ -532,12 +532,12 @@ def build_revised_soundtrack(job, switches, work, merged):
 
 def item_text_spec(switches):
     """the text step's spec (tools/text/item_text.py parse_spec) for the switches: WEAPON_TEXT=N its mode, else
-    RESISTANCE_ICONS the icon block alone, else '' (no step)"""
-    for o in switches or ():
-        n, _, v = o.partition('=')
-        if n == 'WEAPON_TEXT' and v not in ('', '0'): return v
-        if n == 'WEAPON_TEXT' and not v: return '1'
-    return 'icons' if 'RESISTANCE_ICONS' in (switches or ()) else ''
+    RESISTANCE_ICONS the icon block alone, else '' (no step), then '+<key>' for each project line at a shared id whose switch is on
+    (tools/text/shared_lines.py: Restored Friendships' Guard line, 2 Dec 2026); the rule is item_text.switch_spec's"""
+    d = app_paths.repo_path('tools', 'text')
+    if d not in sys.path: sys.path.insert(0, d)
+    import item_text
+    return item_text.switch_spec(switches or ())
 
 
 PD_ART_SWITCHES = ('PD_PORTRAITS', 'FIX_SPRITES')
