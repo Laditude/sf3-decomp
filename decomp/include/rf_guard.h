@@ -33,8 +33,7 @@ static inline __attribute__((always_inline)) s32 rf_guard_pick(s32 sub, s32 t)
         dy = rt[0x7D] - rj[0x7D];
         if (dx < 0) dx = -dx;
         if (dz < 0) dz = -dz;
-        if (dy < 0) dy = -dy;
-        if (dx + dz > (lv == 4 ? 2 : 1) || dy > 64) continue;
+        if (dx + dz > (lv == 4 ? 2 : 1) || (u32)(dy + 64) > 128) continue;      /* (|dy| > 64 as one unsigned compare) */
         best = lv;
         bj = j;
         v = w[0] == 13 ? w[1] : w[3];

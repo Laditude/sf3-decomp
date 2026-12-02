@@ -194,6 +194,12 @@ s32 x007_mon_sheet(s32 id);
 #define TEX_POS             (*(s16 **)0x06021920)  /* a word per texture */
 #define TEX_KIND            (*(u8 **)0x0602191C)   /* a byte per texture */
 #define DEBUG_MODE          DEBUG_ONLY(MEM8(0x06023A1E))
+/* X007_TIGHT (2 Dec 2026, rfriend4): X007 is at its room's limit, so with RESTORED_FRIENDSHIPS the loops over the characters 0-59 and the monsters 0x80-0xBB
+ * that the original wrote twice (once a range) are one loop over ALL_UNITS (the same units in the same order, the same tests): about 40-60 bytes a loop.
+ * Off (every switch off) the original shape stays, so the baseline's packed module is byte for byte the same. Another item short of room here
+ * ORs its switch in (`#define X007_TIGHT (OPT_RESTORED_FRIENDSHIPS || OPT_...)` before this line is not needed: edit this line) */
+#define X007_TIGHT          (OPT_RESTORED_FRIENDSHIPS)
+#define ALL_UNITS(id)       (id) = 0; (id) <= 0xBB; (id) = (id) == 59 ? 0x80 : (id) + 1
 #define PAD                 (*(volatile s16 *)0x060214AC)  /* the buttons held */
 #define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
 #define s1st_13814          CALLF(FN1ST(0x06013814), s32, (s32))
@@ -613,6 +619,12 @@ ORIG(0x06054FCC) void x007_unit_objs_create(void)
     s32 i;
     u8 *r;
     x007_unit_obj_clear();
+#if X007_TIGHT
+    for (ALL_UNITS(i)) {
+        r = x002_record_stub(i);
+        if (r[0x98] == GS[0x101] && r[0x99]) x007_unit_obj_create(i);
+    }
+#else
     for (i = 0; i <= 59; i++) {
         r = x002_record_stub(i);
         if (r[0x98] == GS[0x101] && r[0x99]) x007_unit_obj_create(i);
@@ -621,6 +633,7 @@ ORIG(0x06054FCC) void x007_unit_objs_create(void)
         r = x002_record_stub(i + 128);
         if (r[0x98] == GS[0x101] && r[0x99]) x007_unit_obj_create(i + 128);
     }
+#endif
 }
 
 /* the active front's static objects (the scene's list for it, *0x0605E180 [(front - 1) & 3]) placed from the first
@@ -1447,6 +1460,15 @@ ORIG(0x06059998) s32 x007_units_list(s16 *out)
 {
     s32 n = 0, id;
     u8 *r;
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && (id < 60 || r[0x97] != 9)) {
+            if (out) *out++ = id;
+            n++;
+        }
+    }
+#else
     for (id = 0; id <= 59; id++) {
         r = x002_record_stub(id);
         if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0) {
@@ -1461,6 +1483,7 @@ ORIG(0x06059998) s32 x007_units_list(s16 *out)
             n++;
         }
     }
+#endif
     return n;
 }
 
@@ -1486,6 +1509,15 @@ ORIG(0x06059B58) s32 x007_units_down_list(s16 *out)
 {
     s32 n = 0, id;
     u8 *r;
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) <= 0 && r[0x99]) {
+            if (out) *out++ = id;
+            n++;
+        }
+    }
+#else
     for (id = 0; id <= 59; id++) {
         r = x002_record_stub(id);
         if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) <= 0 && r[0x99]) {
@@ -1500,6 +1532,7 @@ ORIG(0x06059B58) s32 x007_units_down_list(s16 *out)
             n++;
         }
     }
+#endif
     if (out) *out = -1;
     return n;
 }
@@ -1532,6 +1565,13 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
     s32 id;
     s16 *hp;
     if (!DEBUG_MODE) return 0;
+#if X007_TIGHT
+    for (ALL_UNITS(id))                             /* characters 0-59 with 0x20, monsters 0x80-0xBB with 0x10 (one loop: smaller) */
+        if (PAD & (id < 60 ? 32 : 16)) {
+            hp = (s16 *)(x002_record_stub(id) + 0x82);
+            if (*hp > 0) *hp = 0;
+        }
+#else
     if (PAD & 32)
         for (id = 0; id <= 59; id++) {
             hp = (s16 *)(x002_record_stub(id) + 0x82);
@@ -1542,6 +1582,7 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
             hp = (s16 *)(x002_record_stub(id) + 0x82);
             if (*hp > 0) *hp = 0;
         }
+#endif
     if ((PAD & 64) && !ACTION[0])
         *(s16 *)(x002_record_stub(ACTION[4]) + 0x82) = 0;
     if (PAD & 0x800)
@@ -2522,6 +2563,18 @@ ORIG(0x06056B18) s32 x007_turn_order(void)
     s32 a, b, n = 0, id, j, i, v1, v2, k, m1, m2, sw, left;
     s16 t;
     u8 *r;
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {
+        r = x002_record_stub(id);
+        if (*(s16 *)(r + 0x82) <= 0 || (id < 60 && !r[0x99])) continue;
+        x007_turn_keys(id, &a, &b);
+        for (j = 0; j < b; j++) {
+            e[n].id = id;
+            e[n++].key = a;
+            a /= 2;
+        }
+    }
+#else
     for (id = 0; id <= 59; id++) {
         r = x002_record_stub(id);
         if (*(s16 *)(r + 0x82) <= 0 || !r[0x99]) continue;
@@ -2542,6 +2595,7 @@ ORIG(0x06056B18) s32 x007_turn_order(void)
             a /= 2;
         }
     }
+#endif
     for (i = 0; i < n; i++) {
         k = e[i].key;
         v1 = s1st_rand16();
@@ -2598,6 +2652,15 @@ ORIG(0x06056D68) void x007_front_change(void)
     for (k = 0; k < nf; k++) {
         if ((u32)(mode - 1) <= 1) GS[0x101] = GS[0x101] == 4 ? GS[0x102] : 4;
         if (mode == 3) x002_scenario(0);
+#if X007_TIGHT
+        for (ALL_UNITS(id)) {
+            r = x002_record_stub(id);
+            if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0) {
+                if (id < 60) nc++;
+                else if (!(x012_slot_flags((s16)id) & 64)) nm++;
+            }
+        }
+#else
         for (id = 0; id <= 59; id++) {
             r = x002_record_stub(id);
             if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0) nc++;
@@ -2606,6 +2669,7 @@ ORIG(0x06056D68) void x007_front_change(void)
             r = x002_record_stub(id);
             if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && !(x012_slot_flags((s16)id) & 64)) nm++;
         }
+#endif
         if (nc || nm) break;
     }
     if (!nc && !nm) {
@@ -3477,6 +3541,12 @@ step:
     x005_export22(g);
     cx = CELL_OF(*(s32 *)(g + 12));
     cz = CELL_OF(*(s32 *)(g + 20));
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {                           /* the characters 0-59, then the monsters 0x80-0xBB (one loop: smaller) */
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x7C] == cx && r[0x7E] == cz) goto chosen;
+    }
+#else
     for (id = 0; id <= 59; id++) {
         r = x002_record_stub(id);
         if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x7C] == cx && r[0x7E] == cz) goto chosen;
@@ -3485,6 +3555,7 @@ step:
         r = x002_record_stub(id);
         if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x7C] == cx && r[0x7E] == cz) goto chosen;
     }
+#endif
     x012_range_clear(0x060B9000);
     x006_export6(0);
     s1st_frame_wait(1);
@@ -3645,6 +3716,14 @@ move:
     n = 0;
     r[0x7C] = CELL_OF(*(s32 *)(o + 12));
     r[0x7E] = CELL_OF(*(s32 *)(o + 20));
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {
+        q = x002_record_stub(id);
+        if (q != r && q[0x98] == GS[0x101] && *(s16 *)(q + 0x82) > 0
+                && (*(u32 *)(q + 0x7C) & 0xFF00FF00) == (*(u32 *)(r + 0x7C) & 0xFF00FF00))
+            n++;
+    }
+#else
     for (id = 0; id <= 59; id++) {
         q = x002_record_stub(id);
         if (q != r && q[0x98] == GS[0x101] && *(s16 *)(q + 0x82) > 0
@@ -3657,6 +3736,7 @@ move:
                 && (*(u32 *)(q + 0x7C) & 0xFF00FF00) == (*(u32 *)(r + 0x7C) & 0xFF00FF00))
             n++;
     }
+#endif
     if ((*(s16 *)(0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2) & 15) == 10) n |= 64;
     o[99] = 1;
     if (CALLF(SCENE_HOOK(15), s32, (s32))(unit)) {
@@ -4040,9 +4120,11 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
  * made its C 488 bytes bigger and the module went over its room (fitcheck S2 with retail-debug-mode, 2 Dec 2026: 30 bytes); here they cost x007_battle two calls */
 HELPER(0x060581D0)
 __attribute__((noinline, noclone))
-ORIG(0x060581D0) s32 x007_rf_guard(s32 sub, s32 t)
+ORIG(0x060581D0) s32 x007_rf_guard(s32 sub)
 {
-    return rf_guard_pick(sub, t);
+    s32 t = ACTION[4], g;                               /* (attacks only: the first target is the unit attacked) */
+    if (ACTION[0] != 0 || (g = rf_guard_pick(sub, t)) < 0) return -1;
+    return t;                                           /* the unit that was attacked; ACTION[4] is now the friend */
 }
 
 HELPER(0x06058380)
@@ -4063,7 +4145,7 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     u8 *q, *o, *g, *prev, *m;
     s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
 #if OPT_RESTORED_FRIENDSHIPS
-    s32 gt, gf;                                         /* the target a Guard partner took the place of, the partner */
+    s32 gt;                                             /* the target a Guard partner took the place of */
 #endif
     u8 *sr = 0;
     /* (OPT_SPLIT_BATTLE, the Synchronology's phase 3: split.h, X039's code) a battle coming back with a waiting record: its
@@ -4282,14 +4364,10 @@ again:
         x007_ovl_73_0(sub);
     }
     x007_targets_last(sub, (u8 *)ACTION);
-    t0 = ACTION[4];
 #if OPT_RESTORED_FRIENDSHIPS
-    gt = -1;                                            /* (each action: the loop comes back here) */
-    if (ACTION[0] == 0 && (gf = x007_rf_guard(sub, t0)) >= 0) {
-        gt = t0;
-        t0 = gf;
-    }
+    gt = x007_rf_guard(sub);                            /* (each action: the loop comes back here) the attacked unit when a friend steps in, else -1 */
 #endif
+    t0 = ACTION[4];
     sa = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(sub), 0);
     sb = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(t0), 1);
     pk = x007_pick_class119(sub, sa, sb);
