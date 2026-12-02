@@ -143,7 +143,7 @@ def main():
         for _ in range(n): h.buttons = {PAD[x] for x in b}; h.run(1)
     gs = lambda: h.r32(GS_PTR)
     # 1. boot to the first S2 field (the title input), watching the resident copy and the import
-    seen_sg, base, last = None, None, None
+    seen_sg, base, last, ng = None, None, None, None
     for f in range(a.frames):
         g = h.game_frames if hasattr(h, 'game_frames') else f
         b = ('B',) if f % 20 in range(0, 3) else ()
@@ -151,6 +151,10 @@ def main():
         run(1, b)
         if seen_sg is None and h.read(SG_RAM, 4) == b'SG01':
             seen_sg = f; say(f'boot: SF3GLOBAL\'s resident copy read at frame {f}: {h.read(SG_RAM, 20).hex()}')
+        if seen_sg is not None and ng is None and 0x06000000 < gs() < 0x06100000 and h.r32(gs()) == 0xF331:
+            # (2 Dec 2026) the new game's first moment (scene 43, word 0xF331 from X033's new game, SF3GLOBAL read already): the options as
+            # X033's sg_apply left them, before the carry-over import (X002) puts the imported file's over them (DECISIONS 24 Nov, O55)
+            ng = ([h.read(gs() + o, 1)[0] for o in OPT], h.read(0x06030FA0 + 0x23, 2)); say(f'frame {f}: the new game (0xF331) holds options {ng[0]}')
         w = T.where(h)
         if w and w != last:
             last = w; say(f'frame {f}: table {w[0]:08X} scene {w[1]} entry {w[2]}'); shot(f'scene_{w[1]}_{w[2]}')
@@ -168,7 +172,13 @@ def main():
     opts = [h.read(g + o, 1)[0] for o in OPT]
     fl = h.read(0x06030FA0 + 0x23, 2)
     slot = h.read(SYS, 13)
-    ok_i = opts[:5] == SG_VALS[:5] and opts[5] == SG_VALS[5] and opts[6:] == SG_VALS[6:] and fl[0] & 0x30 == SG_DIFF and fl[1] & 0x20
+    # stage i: at the new game's first moment the options are the file's (sg_apply); at the base (after the import) they are the imported
+    # S1 file's, which win by decision (24 Nov, O55: "Global options only apply to entirely new games")
+    ok_i = ng is not None and ng[0] == SG_VALS and ng[1][0] & 0x30 == SG_DIFF and bool(ng[1][1] & 0x20)
+    imp = [u1[12 + o] for o in OPT]
+    ok_imp = opts == imp
+    say(f'the imported S1 files options {imp}: the base holds them: {ok_imp}')
+    ok_i = ok_i and ok_imp
     ok_e1 = slot[:10] == b'SF3DEF1_01' and slot[12] == 0
     if a.s2save: ok_i = ok_e1 = True               # (not checked: the file is loaded, not a new game's)
     say(f'new game: word {h.r32(g):#x}, options {opts} (the file\'s {SG_VALS}), difficulty bits {fl[0] & 0x30:#x}, auto camera '
