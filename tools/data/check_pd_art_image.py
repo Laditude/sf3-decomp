@@ -25,12 +25,37 @@ def main():
     iso, files = x5lib.disc_files(x5lib.track1(a.cue))
     root = {f['name']: f for f in files}
     bad = 0
-    for name, path in sorted({**plan['files'], **plan['bigger']}.items()):
+    sprite_files = {'CBF01.CHP', 'CBF41.CHP', 'CBP41.CHP'}       # (the all-in-one's space passes keep shared sheets once and move the
+    for name, path in sorted({**plan['files'], **plan['bigger']}.items()):    # tables: these are read through the tables below)
         f = root.get(name)
         if f is None: print(f'MISSING {name}'); bad += 1; continue
         d = iso.read(f['lba'], f['size']); want = open(path, 'rb').read()
         ok = d == want
+        if name in sprite_files and not ok: print(f'note    {name}: {f["size"]} bytes in the image, {len(want)} made (read through the tables below)'); continue
         print(('ok      ' if ok else 'DIFFERS ') + f'{name}: {f["size"]} bytes in the image, {len(want)} made')
+        bad += not ok
+    if a.sprites:
+        by_id = {f['dirindex']: n for n, f in root.items() if '/' not in n}       # (the root's own: the scenarios' folders number from 2 again)
+        x7, x22 = (iso.read(root[n]['lba'], root[n]['size']) for n in ('X007.BIN', 'X022.BIN'))
+
+        def sheet(table, base, c, k):
+            r = struct.unpack_from('>14H', table, base + 28 * c)
+            if r[0] != c: raise SystemExit(f'row {c} names character {r[0]}')
+            f = root[by_id[r[1]]]
+            return iso.read(f['lba'], f['size'])[r[2 + 2 * k] * 2048:r[2 + 2 * k] * 2048 + r[3 + 2 * k] * 16], by_id[r[1]], r[2 + 2 * k]
+        for kind, table, base in (('CBP', x7, pd_art.X007_PARTY['S3']), ('CBF', x22, pd_art.X022_FIELD)):
+            for k in range(6):
+                d, fname, sec = sheet(table, base, 41, k)
+                ids = set(); o = 0
+                while struct.unpack_from('>H', d, o)[0] != 0xFFFF: ids.add(struct.unpack_from('>H', d, o)[0]); o += 0x18
+                ok = ids == {41}
+                print(('ok      ' if ok else 'DIFFERS ') + f'Rogan {kind} row 41, sheet {k}: {fname} sector {sec}, sprite id(s) {sorted(ids)}')
+                bad += not ok
+        d, fname, sec = sheet(x22, pd_art.X022_FIELD, 1, 4)
+        made = open(plan['files']['CBF01.CHP'], 'rb').read()
+        s4 = pd_art.sheets(pd_art.Disc('S3'), 'S3', 1, 'CBF')[0][4][0]
+        ok = d == made[s4:s4 + len(d)] and len(d) == 1032 * 16
+        print(('ok      ' if ok else 'DIFFERS ') + f'Dantares field row, tier 2 small sheet: {fname} sector {sec}, {len(d)} bytes = the PD sheet 4 with the tier byte of S3')
         bad += not ok
     for mod, patches in plan['patches'].items():
         f = root[mod]; d = iso.read(f['lba'], f['size'])
