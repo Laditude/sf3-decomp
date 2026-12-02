@@ -23,9 +23,9 @@
    "type": "Knife",
    "blade": "#b5b5b5",
    "guard": "#393939",
-   "grip": "#7b31ad",
+   "grip": "#3129a5",
    "pommel": "#3129a5",
-   "note": "steel blade, black guard, purple grip, blue end"
+   "note": "steel blade, black guard, blue grip and end (owner 2 Dec: a fully blue handle)"
   },
   "0x004": {
    "name": "Steel Sword",
@@ -392,9 +392,9 @@
    "name": "Iron Claw",
    "type": "Claw",
    "blade": "#949494",
-   "guard": "#ad3129",
-   "grip": "#393939",
-   "note": "grey claws, red plate, black gauntlet"
+   "guard": "#949494",
+   "grip": "#ad3129",
+   "note": "grey claws, red middle (the gauntlet), grey sides (the plates): owner 2 Dec"
   },
   "0x027": {
    "name": "Steel Claw",
@@ -1178,7 +1178,8 @@
    "blade": "#737373",
    "guard": "#bd9431",
    "grip": "#737373",
-   "note": "grey glove, gold cuff (its red gem: no gem part)"
+   "note": "grey glove, gold cuff, a red jewel on the back of the hand (owner 2 Dec: a stud, or the jewel drawn on Frank's and the Cyclops's glove)",
+   "inner": "#e70000"
   },
   "0x0A6": {
    "name": "Giant Cestus",
@@ -1620,8 +1621,8 @@
    "fuller": "#ffff63",
    "tip": "#ffff63",
    "jewel": "#ff0042",
-   "pommel": "#a5adc6",
-   "note": "a burning blade, orange with a yellow core; silver guard with a red jewel, black grip"
+   "pommel": "#9c0010",
+   "note": "a burning blade, orange with a yellow core; silver guard with a red jewel, black grip, red pommel (owner 2 Dec)"
   },
   "0x0F5": {
    "name": "Thunder Wand",
@@ -1767,7 +1768,13 @@
    "blade": "#8c6321",
    "guard": "#e7c642",
    "grip": "#212121",
-   "note": "brown-gold head, black haft (its gem: no gem part)"
+   "note": "brown-gold head, a red jewel between the flanges (owner 2 Dec: diamonds facing out in alternate gaps, +4), black haft",
+   "gem": {
+    "colour": "#ce0010",
+    "shape": "gaps",
+    "t": 0.5,
+    "size": 0.4
+   }
   },
   "0x111": {
    "name": "Plasma Anchor",

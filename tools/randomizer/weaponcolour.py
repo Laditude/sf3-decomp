@@ -18,7 +18,9 @@ data/weapon_models/item_colours.json, one spec per item id (colours '#rrggbb'; a
                                                            fuller_width: a four-faced blade's strip, 0.4 of the width
   jewel    the guard's centre (+4 polygons)       grip     the handle
   pommel   the pommel (the guard's colour if not given)
-  inner    a rod head's inner panel, its jewel (the plate takes the blade colour; not given: the disc's jewel)
+  inner    the item's jewel: a model's inner part (a rod's panel, a jewel drawn on
+           a glove's texture: role inner[:plate role], its plate the blade's or that role's colour), else a stud
+           where weapon_roles.json "stud" places one (+4 polygons: the back of a glove's fist)
 Item details (the item's own model or textures): paint (a part's icon picture on its textures), project (the icon as
 the whole weapon's side view: an axe's head, fixings and haft), runes (rune-like glyphs along a part's textures),
 mirror (the head's blade on both sides), shape (head and handle proportions), gem (+8 polygons).
@@ -232,11 +234,12 @@ class Weapon:
             elif z > 1e-6: c[2] = z * handle * sgn; moved.add(k)
         self.renormal([i for i, p in enumerate(self.polys) if moved & set(p['vs'])])
 
-    def gem(self, roles, colour, t=0.05, size=1.5):
+    def gem(self, roles, colour, t=0.05, size=1.5, on=None):
         """a gem (an octahedron, +8 polygons) round the head near its base (t: along the head from its base to its
-        point; size: of the head's radius there)"""
+        point; size: of the head's radius there); on: the role it sits on (default the tip, else the blade: a
+        rapier's at the blade's base, by the guard)"""
         sgn = -1.0 if getattr(self, 'flip', False) else 1.0
-        ids = [i for i, r in enumerate(roles) if r == 'tip'] or [i for i, r in enumerate(roles) if r == 'blade']
+        ids = ([i for i, r in enumerate(roles) if r == on] if on else []) or               [i for i, r in enumerate(roles) if r == 'tip'] or [i for i, r in enumerate(roles) if r == 'blade']
         zz = [c[2] * sgn for i in ids for c in self.corners(self.polys[i])]
         zc = (max(zz) + t * (min(zz) - max(zz))) * sgn
         sx, sy = self.section(ids, zc, 0), self.section(ids, zc, 1)
@@ -251,6 +254,52 @@ class Weapon:
                 vs = [self.add_point(c, n) for c in q]
                 self.polys.append(dict(n=list(n), vs=vs + vs[-1:], attr=bytearray(attr)))
                 roles.append('gem')
+
+    def gaps(self, roles, colour, t=0.5, size=0.4, count=4):
+        """a jewel set between a mace's flanges (8 flanges, at 0, 45, ... degrees round the axis z): flat diamonds
+        facing out in alternate gaps (22.5 degrees on, then every 90: from any side one faces the viewer), +4 polygons;
+        at t across the head (0 its base, 1 its far end), `size` of the flanges' reach out from the axis (outside the
+        core), as wide as the gap allows there and 1.6 times as tall -> the diamonds made. A radial vane in the gap
+        (2 Dec's first try) is edge-on or behind a flange from every side"""
+        sgn = -1.0 if getattr(self, 'flip', False) else 1.0
+        ids = [i for i, r in enumerate(roles) if r == 'blade']
+        fl = [i for i in ids if self.polys[i]['attr'][0] & 1] or ids     # the flanges (two-sided): their span
+        cs = [c for i in fl for c in self.corners(self.polys[i])]
+        zz = [c[2] * sgn for c in cs]
+        zc = (max(zz) + t * (min(zz) - max(zz))) * sgn
+        r = size * max(math.hypot(c[0], c[1]) for c in cs)
+        w = 0.75 * r * math.sin(math.pi / 8); h = 1.6 * w
+        attr = bytearray(struct.pack('>BBHHHHH', 0, 0xC3, 0, 0x04C4, word(colour), 0, 4))
+        for k in range(count):
+            a = math.pi / 8 + k * 2 * math.pi / count
+            u, v = (math.cos(a), math.sin(a), 0.0), (-math.sin(a), math.cos(a), 0.0)
+            o = [r * u[0], r * u[1], zc]
+            q = [(o[0], o[1], zc - h), (o[0] + w * v[0], o[1] + w * v[1], zc), (o[0], o[1], zc + h),
+                 (o[0] - w * v[0], o[1] - w * v[1], zc)]
+            vs = [self.add_point(c, u) for c in q]
+            self.polys.append(dict(n=list(u), vs=vs, attr=bytearray(attr)))
+            roles.append('gem')
+        return count
+
+    def stud(self, roles, colour, at, n, size=0.5):
+        """a jewel set on a face (a four-sided pyramid, +4 polygons: its base sunk a little below the surface at
+        `at`, its point out along the normal `n` by 0.7 of `size`, the base's half width)"""
+        n = [v / (math.sqrt(sum(x * x for x in n)) or 1.0) for v in n]
+        a = [1.0, 0.0, 0.0] if abs(n[0]) < 0.9 else [0.0, 1.0, 0.0]
+        u = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]]
+        ln = math.sqrt(sum(x * x for x in u)); u = [x / ln for x in u]
+        v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]]
+        base = [at[k] - 0.15 * size * n[k] for k in range(3)]
+        ring = [[base[k] + size * (su * u[k] + sv * v[k]) for k in range(3)] for su, sv in ((1, 0), (0, 1), (-1, 0), (0, -1))]
+        apex = [at[k] + 0.7 * size * n[k] for k in range(3)]
+        attr = bytearray(struct.pack('>BBHHHHH', 0, 0xC3, 0, 0x04C4, word(colour), 0, 4))
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            tri = [apex, p, q]
+            mid = [sum(c[k] for c in tri) / 3 for k in range(3)]
+            nn = _normal(tri, [mid[k] - base[k] for k in range(3)])
+            vs = [self.add_point(c, nn) for c in tri]
+            self.polys.append(dict(n=list(nn), vs=vs + vs[-1:], attr=bytearray(attr)))
+            roles.append('gem')
 
     def paint(self, words, tex_entry, roles, pt, icon):
         """the icon's picture of a part drawn onto its textures (pt: role, from (the part's grip end in the icon),
@@ -588,9 +637,15 @@ def _tint(px, colour):
 def _tint_inner(px, gem, plate):
     """a rod head's inner panel (its jewel on a plate, spokes): the jewel's texels (saturated) in the gem colour
     (None: as they are), the plate's in the head's, each keeping its brightness"""
-    import colorsys
-    sat = lambda v: colorsys.rgb_to_hsv(*(c / 255 for c in x8view.rgb(v)))[1:]
-    is_gem = [bool(v & 0x8000) and v != 0x8000 and sat(v)[0] > 0.4 and sat(v)[1] > 0.15 for v in px]
+    import colorsys, collections
+    hsv = lambda v: colorsys.rgb_to_hsv(*(c / 255 for c in x8view.rgb(v)))
+    solid = [v for v in px if v & 0x8000 and v != 0x8000]
+    ph, ps, _pv = hsv(collections.Counter(v & 0xFBDE for v in solid).most_common(1)[0][0]) if solid else (0, 0, 0)
+    far = lambda h: min(abs(h - ph), 1 - abs(h - ph)) > 0.12
+    # the plate grey (a rod's): the jewel is the saturated texels; the plate coloured (Frank's glove band, dark red):
+    # the saturated texels of another hue (its green jewel)
+    is_gem = [bool(v & 0x8000) and v != 0x8000 and hsv(v)[1] > 0.4 and hsv(v)[2] > 0.15 and (ps < 0.25 or far(hsv(v)[0]))
+              for v in px]
     out = list(px)
     for want, colour in ((True, gem), (False, plate)):
         ids = [i for i, g in enumerate(is_gem) if g == want]
@@ -609,7 +664,7 @@ def colour_of(spec, role, upper=False):
     if role == 'fuller': return spec.get('fuller') or spec['blade']
     if role == 'jewel': return spec.get('jewel') or spec['guard']
     if role == 'pommel': return spec.get('pommel') or spec['guard']
-    if role == 'inner': return spec['blade']             # a textured panel's plate (its jewel: _tint_inner)
+    if role.startswith('inner'): return colour_of(spec, role.partition(':')[2] or 'blade')   # its plate (_tint_inner)
     return spec[role]
 
 
@@ -682,8 +737,14 @@ def apply(d, spec, wtype=None, icon=None, body=None, sub=None):
         W.stretch(roles, spec['shape'].get('head', 1.0), spec['shape'].get('handle', 1.0))
     if spec.get('mirror'):
         log.append(f'mirror: the blade on both sides (+{W.mirror(roles)} polygons)')
-    if spec.get('gem'):
-        g = spec['gem']; W.gem(roles, g['colour'], g.get('t', 0.05), g.get('size', 1.5))
+    if spec.get('gem') and spec['gem'].get('shape') == 'gaps':
+        g = spec['gem']; log.append(f'gem: {W.gaps(roles, g["colour"], g.get("t", 0.5), g.get("size", 0.4))} diamonds in the gaps (+4)')
+    elif spec.get('gem'):
+        g = spec['gem']; W.gem(roles, g['colour'], g.get('t', 0.05), g.get('size', 1.5), g.get('on'))
+    st = overrides().get('stud', {}).get(W.sig())
+    if spec.get('inner') and st and not any(r.startswith('inner') for r in roles):
+        W.stud(roles, spec['inner'], st['at'], st['n'], st.get('size', 0.5))
+        log.append('stud: the jewel (+4 polygons)')
     if spec.get('fuller') and 'middle' not in roles and not W.fuller(roles, spec['fuller'], spec.get('fuller_width', 0.4)):
         log.append('no fuller: the blade has no flat middle and is not the four-faced kind')
     if spec.get('jewel') and 'jewel' not in roles and not W.jewel_band(roles, spec['jewel']):
@@ -719,7 +780,8 @@ def _colour(d, group, spec, log, detail=None):
             if W.textured(p):
                 tex_roles.setdefault(W.texno(p), []).append((p, r)); continue
             upper = p['n'][1] > 0.05 and abs(p['n'][0]) > 0.3
-            c = spec.get('inner') if r == 'inner' else colour_of(spec, r, upper)   # a flat panel: the gem or kept
+            c = (spec.get('inner') or colour_of(spec, r) if r.startswith('inner')   # a flat inner part: the jewel
+                 else colour_of(spec, r, upper))
             if c: struct.pack_into('>H', p['attr'], 6, word(c))
     # a texture the body draws too gets a copy of its own for the weapon (when the weapon's use of it is coloured)
     cs0 = x8view.chunks(d); o0 = cs0[0]['off']
@@ -753,8 +815,9 @@ def _colour(d, group, spec, log, detail=None):
             c = colour_of(spec, role)
             if not c: continue
             w, h, off = ent[k]
-            words[off * 4:off * 4 + w * h] = (_tint_inner(words[off * 4:off * 4 + w * h], spec.get('inner'), c)
-                                              if role == 'inner' else _tint(words[off * 4:off * 4 + w * h], c))
+            words[off * 4:off * 4 + w * h] = (_tint_inner(words[off * 4:off * 4 + w * h], spec['inner'], c)
+                                              if role.startswith('inner') and spec.get('inner')
+                                              else _tint(words[off * 4:off * 4 + w * h], c))
         if detail: detail(words, {k: ent[k] for k in tex_roles if k not in others})
         if 2 * len(words) > makepack.TEX_SIDE: log.append(f'textures {2 * len(words):#x} bytes > {makepack.TEX_SIDE:#x}')
         c0 = bytearray(d[o0:o0 + hs]) + b''.join(entries)
@@ -823,8 +886,8 @@ def render(d, turn=0.55, size=(230, 520), bg=(38, 38, 46), zrange=None, roles=No
     shade = lambda rgb, k: tuple(min(255, round(c * k)) for c in rgb)
     for _, q, dirr, texno, colno, lit, role in sorted(faces, key=lambda f: -f[0]):
         p = [scr(v) for v in q]
-        if role in ROLE_RGB:
-            dr.polygon(p, fill=shade(ROLE_RGB[role], lit))
+        if (role or '').partition(':')[0] in ROLE_RGB:
+            dr.polygon(p, fill=shade(ROLE_RGB[role.partition(':')[0]], lit))
         elif dirr & 0xF == 2 and texno < len(m.textures):
             tw, th, px = m.textures[texno]
             fx, fy = dirr & 0x10, dirr & 0x20
