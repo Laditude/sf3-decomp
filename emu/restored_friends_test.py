@@ -410,10 +410,121 @@ def pd_table():
         check('the PD recipe is not S3\'s table where they differ', all(got[i] == opd[i] for i in diff if i // 2 not in (7, 31)), f'bytes {diff}')
 
 
+# ---- the compiled glue (rf5, 2 Dec 2026): the IMAGE's own X007 ----------------------------------------------------------------------
+# The guard case above runs rf_guard.h in a wrapper; the compiled glue in x007.c (x007_rf_guard: ACTION[0] == 0, the target ACTION[4], the
+# call of the pick, the return value; x007_rf_guard_sprites; their calls in x007_battle) never ran. This runs the relinked X007.BIN of a built
+# build (RF_X007: build_modules.py's X007, every function at its original address; RF_IMG: a built image's folder, every X007.BIN.map under its build_work
+# with the relinked X007.BIN beside it, if the builder left one) from the same real state, with
+# the X013 of the switch-on build in place, at the (new) addresses of 0x060581D0 and 0x06058380. SYNTHETIC setup as the guard case.
+GUARD_ORIG, SPRITES_ORIG, ACTION_AT = 0x060581D0, 0x06058380, 0x0605DC00        # ACTION[0] kind, ACTION[4] first target (s16)
+
+
+def image_x007s():
+    """[(folder, X007.BIN bytes, {orig: new}, overflow)]: RF_X007's own build (build_modules.py --opt RESTORED_FRIENDSHIPS[,MENU_BATTLE_SKIP]: every function
+    at its original address, the overflow code beside it) and every relink map under RF_IMG's build_work that moved both helpers (the image's
+    relinked X007; the builder removes its maps after the build, so there may be none)"""
+    import re
+    out = []
+    d = os.environ.get('RF_X007')
+    if d:
+        out.append((d, open(d + '/X007.BIN', 'rb').read(), {GUARD_ORIG: GUARD_ORIG, SPRITES_ORIG: SPRITES_ORIG}, F.overflow(d + '/X007.BIN')))
+    root = os.environ.get('RF_IMG', '') + '/build_work'
+    for dp, dn, fn in os.walk(root) if os.path.isdir(root) else ():
+        if 'X007.BIN.map' in fn and 'X007.BIN' in fn:
+            new = {}
+            for ln in open(dp + '/X007.BIN.map', encoding='utf-8'):
+                m = re.match(r'([0-9A-F]{8}) -> ([0-9A-F]{8})\s+\d+ bytes', ln)
+                if m: new[int(m.group(1), 16)] = int(m.group(2), 16)
+            if GUARD_ORIG in new and SPRITES_ORIG in new: out.append((dp, open(dp + '/X007.BIN', 'rb').read(), new, []))
+    return out
+
+
+def glue_one(folder, x007, new, ovl):
+    base = 0x06054500
+    g, sp = new[GUARD_ORIG], new[SPRITES_ORIG]
+    print(f'[glue, {folder}] X007 {len(x007)} bytes at {base:#x}; x007_rf_guard {GUARD_ORIG:#x} -> {g:#x}, x007_rf_guard_sprites {SPRITES_ORIG:#x} -> {sp:#x}')
+    lits = [x007.count(v.to_bytes(4, 'big')) for v in (g, sp)]
+    check('x007_battle reaches both helpers: their new addresses stand as literals in X007 (the call sites'' pool words)', all(n >= 1 for n in lits), f'{lits[0]} word(s) of {g:#x}, {lits[1]} of {sp:#x}')
+
+    def fresh(draw, level_pts, cells, kind=0, side=1, extra=()):
+        os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'rfr_off', 'rfr_on'
+        c = case()
+        c.R.base, c.R.end = base, base + len(x007)            # the module under test is X007; X013 (switch on) is put in place by loads
+        c.R.loads.append((0x06080000, c.on))
+        for a, d in c.ovl_on + ovl: c.R.loads.append((a, d))   # (the builds' overflow code, as Case.run puts it in)
+        c.R.restore()
+        # only the image's CHANGED bytes go over the state's live X007 (its object tables and other data stay the state's): the image's file
+        # against the original S3 X007.BIN, byte for byte
+        orig = open(WORK + '/S3/X007.BIN', 'rb').read()
+        mod = bytearray(c.R.c.rb(base + i) for i in range(len(x007)))
+        for i in range(min(len(orig), len(x007))):
+            if x007[i] != orig[i]: mod[i] = x007[i]
+        c.mod = bytes(mod)
+        att = next(i for i in range(0x80, 0xBC) if c.R.c.call(0x0602A084, i) and c.R.c.rw(c.R.c.call(0x0602A084, i) + 0x82) > 0)
+        c.plant(c.R.c.call(0x0602A084, att) + 0x97, bytes([side]))
+        cs = {31: cells['t'], 7: cells['f']}
+        for u, cell, pts in extra: cs[u] = cell
+        place(c, cs)
+        for u in cs: c.plant(REC(u) + 0x97, bytes([0])); c.plant(REC(u) + 0x82, be16(30 if u == 31 else 20))
+        for u in [7] + [e[0] for e in extra]: c.plant(0x06087278 + 2 * u, bytes([13, 0]))
+        c.plant(ACTION_AT, be(kind, 2)); c.plant(ACTION_AT + 8, be(31, 2))
+        friends(c, dict({(7, 31): level_pts}, **{(u, 31): pts for u, cell, pts in extra}))
+        c.stub(0x060137BC, [draw])
+        return c, att
+
+    def run(c, fn, args):
+        return c.R.run(c.mod, fn, args)
+
+    tgt = lambda rh: u16(rh[1][0], ACTION_AT + 8)
+    VAL = (15, 17, 20, 25)
+    for k, pts in enumerate(PTS):
+        far = 2 if k == 3 else 1
+        for draw, want in ((VAL[k] - 1, True), (VAL[k], False)):
+            c, att = fresh(draw, pts, dict(t=(10, 10), f=(10 + far, 10)))
+            rh = run(c, g, (att,))
+            hit = rh[0] == ('ret', 31)
+            sw = (cell_of(rh, 31), cell_of(rh, 7, (10 + far, 10))) == (((10 + far), 10), (10, 10))
+            check(f'level {k + 1}: draw {draw} of 100 against {VAL[k]} %', hit == want and (sw and tgt(rh) == 7 if hit else rh[0] == ('ret', 0xFFFFFFFF) and cell_of(rh, 31) == (10, 10) and tgt(rh) in (None, 31)),
+                  f'r0 {rh[0]} (31 expected: {want}); ACTION[4] now {tgt(rh)} (7 on a hit; a miss leaves 31, not written); cells 31 {cell_of(rh, 31)}, 7 {cell_of(rh, 7, (10 + far, 10))}')
+    c, att = fresh(0, PTS[0], dict(t=(10, 10), f=(10, 11)), kind=1)
+    rh = run(c, g, (att,))
+    check('a spell (ACTION[0] = 1) is not guarded: -1, nothing written', rh[0] == ('ret', 0xFFFFFFFF) and cell_of(rh, 31) == (10, 10) and tgt(rh) in (None, 31), f'r0 {rh[0]}, ACTION[4] {tgt(rh)}, cell 31 {cell_of(rh, 31)}')
+    c, att = fresh(0, PTS[0], dict(t=(10, 10), f=(10, 13)))
+    rh = run(c, g, (att,))
+    check('an attack with the friend three cells away (not qualifying): untouched', rh[0] == ('ret', 0xFFFFFFFF) and cell_of(rh, 31) == (10, 10) and tgt(rh) in (None, 31), f'r0 {rh[0]}, ACTION[4] {tgt(rh)}, cell 31 {cell_of(rh, 31)}')
+    c, att = fresh(0, PTS[0], dict(t=(10, 10), f=(10, 11)), side=0)
+    rh = run(c, g, (att,))
+    check('an attack by a party-side unit: untouched', rh[0] == ('ret', 0xFFFFFFFF) and tgt(rh) in (None, 31), f'r0 {rh[0]}, ACTION[4] {tgt(rh)}')
+    # the sprites: the image's own x007_rf_guard_sprites over two real unit objects, SYNTHETIC coordinates planted in them
+    c, att = fresh(0, PTS[0], dict(t=(10, 10), f=(10, 11)))
+    c.R.restore()
+    oa, ob = c.R.c.call(0x0605B9F4, 31), c.R.c.call(0x0605B9F4, 7)       # (the state's own X007 object function, before the image's X007 is written)
+    if not oa or not ob:
+        print(f'    units 31 / 7 have no map object in the state (objects {oa:#x} {ob:#x}): sprite swap not run'); return
+    for o, v in ((oa, 0x00A00000), (ob, 0x00C00000)):
+        for j, i in enumerate((12, 16, 20)): c.plant(o + i, be(v + j * 0x1000))
+    rh = run(c, sp, (31, 7))
+    w = lambda o, i: word(rh[1][0], o + i)
+    check('the image\'s x007_rf_guard_sprites: the objects exchange x, height and z', [w(oa, 12), w(oa, 16), w(oa, 20), w(ob, 12), w(ob, 16), w(ob, 20)] ==
+          [0x00C00000, 0x00C01000, 0x00C02000, 0x00A00000, 0x00A01000, 0x00A02000], f'r0 {rh[0]}; {[hex(w(oa, i) or 0) for i in (12, 16, 20)]} {[hex(w(ob, i) or 0) for i in (12, 16, 20)]}')
+    check('no move pending on either object', [w(oa, 60), w(oa, 68), w(ob, 60), w(ob, 68)] == [0x80000000] * 4, f'{[hex(w(o, i) or 0) for o in (oa, ob) for i in (60, 68)]}')
+
+
+def glue():
+    print('[the compiled Guard glue in the image\'s own X007] SYNTHETIC: friendship points set through X002 export 29, the friend\'s type-13 byte planted, side and cells planted, '
+          'the random draw stubbed; the state is the user\'s real battle (b10 state 5); X013 is the switch-on build')
+    found = image_x007s()
+    check('an X007 to run', bool(found), 'RF_X007 / RF_IMG not set or empty')
+    print(f'    {len(found)} X007 build(s): ' + ', '.join(f[0] for f in found))
+    for folder, x007, new, ovl in found: glue_one(folder, x007, new, ovl)
+
+
 CASES.update(guard=guard, tab=tab, pd=pd_table)
 
 
 if __name__ == '__main__':
-    for k in (sys.argv[1:] or CASES): CASES[k]()
+    if sys.argv[1:2] == ['glue']: glue()      # needs RF_IMG (a built image's folder); not one of the default cases
+    else:
+        for k in (sys.argv[1:] or CASES): CASES[k]()
     print('RESULT ' + ('FAIL ' + ', '.join(FAIL) if FAIL else 'PASS'))
     sys.exit(1 if FAIL else 0)
