@@ -40,6 +40,8 @@
 #define x002_maxmp_add      CALLF(0x0602A2B8, void, (s32, s32))           /* export 58 */
 #define x003_window_new     CALLF(0x06036824, u32, (s32, s32, s32, s32, s32))   /* export 3: (centre x, y, inner w, h, kind) */
 #define x003_window_close   CALLF(0x0603683C, void, (u32))                /* export 5: closed (no sound) */
+#define x003_rect_remove   CALLF(0x06036860, void, (u32, s32, s32, s32, s32))   /* export 8: the elements inside a rectangle removed */
+#define x003_rect_move     CALLF(0x0603686C, void, (u32, s32, s32, s32, s32, s32, s32))   /* export 9: the elements inside moved (dx, dy) */
 #define x003_text_at        CALLF(0x060368D8, s32, (s32, u32, s32, s32))  /* export 18: a message at (x, y) */
 #define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))            /* export 23: a message argument (value, kind) */
 #define x003_msg_width      CALLF(0x0603695C, s32, (u32))                 /* export 29: a message's width as laid out */
@@ -248,6 +250,55 @@ static void bsk_run(BskipLines *S, s32 sub, s32 t0)
     if (tgt != -1) x002_recompute(tgt);
 }
 
+#if BSKIP_ONE_WINDOW
+/* SK1 follow-up (4 Dec 2026, phase 4): the action's lines in ONE window three lines tall that scrolls, as the scenes' own message window
+ * does (x1lecha's f_06062954: the first row removed (export 8), the others moved up a row (export 9), the new line drawn on the last
+ * row). The first three lines are written without waiting for a button (each after a short pause, as the scene pauses by its message
+ * speed); once the window is full each new line waits for a button before the scroll, and the last line waits for the button that
+ * closes the window (BSKIP_WAIT_FRAMES: at most that long). */
+static void bsk_wait(void)
+{
+    s32 k;
+    for (k = 0; k < 10; k++) s1st_frame_wait(1);
+    for (k = 0; !(PAD_EDGE & 0x0F00) && (!BSKIP_WAIT_FRAMES || k < BSKIP_WAIT_FRAMES); k++) s1st_frame_wait(1);
+}
+
+static void bsk_show3(const s16 *l, s32 n)
+{
+    const s16 *e = l;
+    s32 i, k, w = 0, rows = 0, row;
+    u32 win;
+    for (; e < l + n; e += 2 + 2 * e[1]) {                     /* the lines and the widest */
+        for (k = 0; k < e[1]; k++) x003_msg_arg_set(e[2 + 2 * k], e[3 + 2 * k]);
+        i = x003_msg_width(e[0]);
+        x003_text_params_reset();
+        if (i > w) w = i;
+        rows++;
+    }
+    if (!rows) return;
+    if (rows > 3) rows = 3;
+    win = x003_window_new(160, 204 - (16 * rows - 16) / 2, w + 8, 16 * rows, 0);
+    x003_style_reset();
+    for (e = l, i = 0; e < l + n; e += 2 + 2 * e[1], i++) {
+        if (i >= 3) {                                          /* full: a button, then the first row out, the rest up */
+            bsk_wait();
+            x003_rect_remove(win, 0, 0, 0xFA, 0x10);
+            s1st_frame_wait(5);
+            x003_rect_move(win, 0, 0x10, 0xFA, 0x30, 0, -0x10);
+            s1st_frame_wait(2);
+            row = 2;
+        } else
+            row = i;
+        for (k = 0; k < e[1]; k++) x003_msg_arg_set(e[2 + 2 * k], e[3 + 2 * k]);
+        x003_text_at(e[0], win, 0, 16 * row);
+        x003_text_params_reset();
+    }
+    bsk_wait();
+    x003_window_close(win);
+    s1st_frame_wait(2);
+}
+#endif
+
 /* the lines of list l (n words) in windows of at most 9: the width from X003's own measure, each line where the scene's message
  * window puts one, each window until a button (BSKIP_WAIT_FRAMES: at most that long) */
 static void bsk_show(const s16 *l, s32 n)
@@ -289,6 +340,10 @@ void bskip_main(BskipLines *S, s32 mode, s32 sub, s32 t0)
         bsk_run(S, sub, t0);
         if (S->x031) return;
     }
+#if BSKIP_ONE_WINDOW
+    bsk_show3(S->a, S->pa);
+#else
     bsk_show(S->a, S->pa);
+#endif
     bsk_show(S->b, S->pb);
 }

@@ -51,6 +51,7 @@ def build(scenario, out, mods=None):
     try:
         obj, so, s, ld, elf, binf = (os.path.join(work, n) for n in ('bskip.o', 'head.o', 'head.s', 'bskip.ld', 'bskip.elf', 'bskip.bin'))
         flags = list(hybrid.CFLAGS)
+        if os.environ.get('BSKIP_ONE_WINDOW', '0') == '1': flags.append('-DBSKIP_ONE_WINDOW=1')    # phase 4: the scrolling three-line window
         hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-c', SRC, '-o', obj])
         open(s, 'w', encoding='utf-8', newline='\n').write('\n'.join([
             '\t.section .head,"ax"', '\t.align 2', '\t.global _bskip_entry', '_bskip_entry:',
