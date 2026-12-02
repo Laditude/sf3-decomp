@@ -247,6 +247,8 @@
  * definitive */
 #ifndef OPT_ENEMY_STATUS
 #define OPT_ENEMY_STATUS 0
+#endif
+
 /* SCENE_REREAD_SKIP (the user, 1 Dec 2026: load times first; the load study `Work/runs/agents/2026-12-01_loadbase.md` 4 and 6 fix 3): a
  * field scene change reads the leader's field sprite sheet (CBW..CHP, 40-45 sectors into 0x002E8000, before the screen lights) again although
  * the destination often still holds it (S1: 16 of 42, S3: 5 of 5). 1ST's load queue (s1st_load_cb 0x06012238, s1st_load_job 0x06011CA0) keeps
