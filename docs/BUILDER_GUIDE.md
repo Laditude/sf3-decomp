@@ -695,6 +695,18 @@ points; the changed timing can make random events differ. The first read of ever
   cartridge is slow the saving is smaller.
 - **Room.** It uses 0x22440000-0x227EFFFF; the Extended specials' cartridge steps keep their own 0x22400000-0x2243FFFF.
 
+## Faster scene changes (2 Dec 2026)
+
+**Faster scene changes** is a Core > Quality of life item (on in the Definitive templates, off in Base; no cartridge needed). Going through a door or onto another map,
+the game reads the leader's field sprites (about 85 KB, 40 to 45 sectors) from the disc again before the picture comes back, although the memory they go to often still
+holds them from the last place (in Scenario 1 play about two scene changes in five, in Scenario 3 nearly all). With this item the game keeps a note of which file it last
+read there and a checksum of a sample of the bytes, and does not read the file again when the note and the sample still agree, nothing else is queued for that memory and
+nothing has been read over it. Nothing you see changes but a shorter black screen at those scene changes (about 0.2 s in the measurements, 13 V-blanks in Scenario 1);
+songs start at the same points; the changed timing can make random outcomes differ. It works beside the cartridge cache of "Faster loads with the RAM cartridge (4MB only)":
+with both on the check comes first. The item pictures (`ITEM_CG.DAT`) are not kept: their read happens after the picture has lit, so skipping it would not shorten any black
+screen. The maps, the town sets and the scene modules are not kept either: they are never the same as the last scene's (one place in memory holds one file). Engine notes:
+`ENGINE_NOTES.md` "Scene re-reads skipped".
+
 ## Known limits
 
 - Unused areas the original discs left in (developer test rooms, unfinished maps) stay on the disc as they are.
