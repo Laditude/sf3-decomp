@@ -10,6 +10,7 @@
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: the icon table past 75 */
 #include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
 #include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
+#include "save_text.h"    /* OPT_SAVE_UNIFIED: the offer to replace an original save (US3 B) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -2059,6 +2060,66 @@ ORIG(0x0608AF00) s32 x032_class_tier(s32 c)
     return c > 31;
 }
 
+#if OPT_SAVE_UNIFIED
+/* (US3 B, 2 Dec 2026; the user: "B) would be ideal for smoothness") the original save the unified save may be written over
+ * when the Saturn's memory has no room for it: the memory (device 0) ready, and an original save of a scenario (a listed
+ * file SFORCE3<1-3>_nn, x032_list's records newest first, +27 its device) whose blocks (the directory entry's +32, the
+ * BUP's BupDir.blocksize) with the memory's free blocks (the status's +16, BupStat.freeblock) reach the unified file's
+ * (SU_BLOCKS). The one this game was loaded from (its name kept in the system bytes: x032_load) when it is among them,
+ * else the newest. 0: none, the original's refusal stands. x032_list reads files into the save buffer: call it before the
+ * game is saved into it (x032_fm_do) */
+static inline __attribute__((always_inline)) u8 *x032_replace_find(void)
+{
+    u8 st[24], dir[36], **l, *r, *pick = 0;
+    s32 i, j, same;
+    if (x032_stat(0, SU_BYTES, st))
+        return 0;
+    l = x032_list(0);
+    for (i = 0; l[i][0]; i++) {
+        r = l[i];
+        if (r[27] || r[2] != 'O' || (u8)(r[7] - '1') > 2 || !x032_bup_dir(0, r, 1, dir))
+            continue;
+        if (MEM32(st + 16) + MEM16(dir + 32) < SU_BLOCKS)
+            continue;
+        for (j = 0, same = 1; j < 11; j++)
+            if (r[j] != SYS_BYTES[j])
+                same = 0;
+        if (!pick || same)
+            pick = r;
+    }
+    return pick;
+}
+
+/* the offer: a window with the full memory's line, the question, the save that would be lost (the leader's name, "Scen."
+ * and its digit, its play time, as the file menu's rows and details show them) and the line that it is lost, then the
+ * game's own yes / no (x032_answer0, as the delete question's); the confirm button first let go. 1 yes (0), else 0 */
+static inline __attribute__((always_inline)) s32 x032_replace_ask(u8 *r)
+{
+    u32 t1[SRT_FULL_WORDS], t2[SRT_ASK_WORDS], t3[SRT_LOST_WORDS], w;
+    s32 a;
+    w = (u32)x003_window_se(0xA0, 0x96, 0x128, 0x4C, 0);
+    if (!w)
+        return 0;
+    SRT_SET_FULL((u8 *)t1);
+    SRT_SET_ASK((u8 *)t2);
+    SRT_SET_LOST((u8 *)t3);
+    x003_text_clear(w);
+    x003_style_reset();
+    x003_string((u32)t1, w, 12, -2);
+    x003_string((u32)t2, w, 12, 13);
+    x003_string((u32)(r + 12), w, 12, 28);
+    x003_text_at(0x2D, w, 147, 28);              /* (FM_SCN_X) */
+    x003_string(0x0608B930 + (r[7] - '1') * 4, w, 0xBA, 28);
+    x032_time_out(w, MEM32(r + 36), 43);
+    x003_string((u32)t3, w, 12, 58);
+    while (PAD_HELD)
+        s1st_frame_wait(1);
+    a = x032_answer0();
+    x003_window_close_se(w);
+    return !a;
+}
+#endif
+
 /* the file menu's set-up (mode 0 load, 1 save; k its command): load k 0 a new game (a device problem's message first,
  * 0x0608B498 kind 0; scenarios past 1 with complete saves of the one before ask (label 1) whether to carry one over:
  * no, the names (export 1: -1 back, else 1); yes, the scenario before's files listed (none: message 5, -1)); save k 0
@@ -2095,7 +2156,11 @@ ORIG(0x0608AF1C) s32 x032_fm_setup(s32 mode, s32 k, s32 a, s32 b)
             FM_OPEN = 1;
             FM_KIND = 2;
         } else if (mode == 1) {
-            if ((s8)x032_dev_problem(0, 0) == 9) {
+            if ((s8)x032_dev_problem(0, 0) == 9
+#if OPT_SAVE_UNIFIED
+                && !x032_replace_find()         /* (US3 B) an original save to offer: the device menu follows, the offer there */
+#endif
+                ) {
                 x032_fm_message(4, a, b, 0);
                 return -1;
             }
@@ -2246,6 +2311,19 @@ ORIG(0x0608B3A0) s32 x032_fm_dev_pick(s32 mode, s32 k)
     p = (s8)x032_dev_problem(d, 1);
     if (p <= 0)
         return d;
+#if OPT_SAVE_UNIFIED
+    if (p == 3 && mode == 1 && !k && !d) {      /* (US3 B) the Saturn's memory full for a new file: offer an original save's room */
+        u8 *o = x032_replace_find();
+        if (o) {
+            if (!x032_replace_ask(o))
+                return -1;                      /* no: nothing deleted, nothing written */
+            x032_delete(0, (u32)o);
+            p = (s8)x032_dev_problem(d, 1);
+            if (p <= 0)
+                return d;
+        }
+    }
+#endif
     if (mode == 1 && !k && p == 3)
         p = 4;
     x032_fm_message(p, 0, 0, 1);
