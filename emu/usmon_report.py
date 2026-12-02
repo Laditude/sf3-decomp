@@ -4,7 +4,7 @@
 
 Per disc: the real saves (rebuilt set-up against the user's own battle saves) and the AI-played rows. "Outside" = bytes that
 differ and are neither in the continuation coder's 41 fields (splitbtl.c), nor in the 16 current-stat bytes, nor in usmon_proof.EXTRA
-(+0x00-+0x08 and the 12 item bytes +0x2C-+0x37): what the proposed record would fail to carry."""
+(+0x00-+0x08, the 12 item bytes +0x2C-+0x37 and the action slots +0x54-+0x59): what the proposed record would fail to carry."""
 import os, sys, json, glob, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
