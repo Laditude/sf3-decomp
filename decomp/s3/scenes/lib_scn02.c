@@ -17,8 +17,8 @@
 #define RANGE_MAP           0x060B9000              /* u8 per cell */
 #define MPD_GRID            MEM32(0x00292010)       /* the streamed map's tile grid (its file's word 4) */
 #define FAR_SCALE           0x00B40000          /* the on-screen radius of the map's one-quad models */
-#define QUADS               0x0604AD00          /* X006's one-quad models: 64 of {s16 id (< 0 none), x, y, z, ?} */
-#define QUAD_MODELS         0x0604AF80          /* and their polygon models, 20 bytes each */
+#define QUADS               X006_WIN_PLACES          /* X006's one-quad models: 64 of {s16 id (< 0 none), x, y, z, ?} */
+#define QUAD_MODELS         X006_WIN_MODELS          /* and their polygon models, 20 bytes each */
 #define BLOCKS              0x002BFA98          /* the polygon map's 150 blocks: {s16 id (< 0 none), x, y, z} */
 #define BLOCK_TEX           0x002BE7D8          /* their texture records, 12 bytes each */
 #define BLOCK_MODELS        0x002BEEE0          /* their polygon models, 20 bytes each */
@@ -319,7 +319,7 @@ LIB(X1BTL301, 0x0605ED24) void sc_quads_draw(void)
     ang[0] = ang[1] = ang[2] = 0;
     model = QUAD_MODELS;
     q = (s16 *)QUADS;
-    for (k = 0; k <= 63; k++, model += 20, q += 5) {
+    for (k = 0; k <= X006_NLAST; k++, model += 20, q += 5) {
         if (q[0] < 0)
             continue;
         at[0] = pos[0] = q[1] << 16;

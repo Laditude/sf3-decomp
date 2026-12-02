@@ -3,7 +3,7 @@
  *
  * Most are a battle scene's set-up: the map's header kept, the scenery records (the copy at 0x060A0000 when the map
  * streams, else in place), the model objects and the object lists started, X006's hooks, the scenery's tags; then
- * the scenery's own draws (X006 hooks: the 64 one-quad models at 0x0604AD00 and the polygon map's 150 blocks at
+ * the scenery's own draws (X006 hooks: the 64 one-quad models through X006's pointers (0x06048960; 0x0604AD00 on the Saturn) and the polygon map's 150 blocks at
  * 0x002BFA98, each with its model, drawn when on screen), a wave or the light drifting, and X1BTL324's monster
  * swap (one unit takes another's place, stats and orders). */
 #include "scene.h"
@@ -16,8 +16,8 @@
 #define MPD_TILE_COUNT      MEMS16(0x00292108)
 #define MPD_TILES_COPY      0x060A000C                  /* the copy a streaming map uses */
 #define MPD_TILE_COUNT_COPY MEMS16(0x060A0008)
-#define QUADS               0x0604AD00                  /* X006's one-quad models: 64 x 10 bytes {s16 on, x, y, z, ?} */
-#define QUAD_MODELS         0x0604AF80                  /* their models, 20 bytes each */
+#define QUADS               X006_WIN_PLACES                  /* X006's one-quad models: 64 x 10 bytes {s16 on, x, y, z, ?} */
+#define QUAD_MODELS         X006_WIN_MODELS                  /* their models, 20 bytes each */
 #define BLOCKS              0x002BFA98                  /* the polygon map's blocks: 150 x 8 bytes {s16 on, x, y, z} */
 #define BLOCK_ATTRS         0x002BE7D8                  /* their attributes, 12 bytes each */
 #define BLOCK_MODELS        0x002BEEE0                  /* their models, 20 bytes each */
@@ -166,7 +166,7 @@ void sc_drops_ramps(void);
             x006_gouraud_build(); \
         scale[0] = scale[1] = scale[2] = 0x10000; \
         ang[0] = ang[1] = ang[2] = 0; \
-        for (k = 0; k <= 63; k++, model += 20, rec += 5) { \
+        for (k = 0; k <= X006_NLAST; k++, model += 20, rec += 5) { \
             if (rec[0] < 0 || !(keep)) \
                 continue; \
             c[0] = pos[0] = rec[1] << 16; \

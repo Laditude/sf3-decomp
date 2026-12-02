@@ -111,6 +111,9 @@ static inline s32 pc_view_w(void)
 #define X006_COLOUR_BYTES   (128 * X006_N)              /* the Gouraud cell colours of all the blocks (DMA length) */
 #define X006_ATLAS_W        (4 * pc_view_w())           /* the atlas's layout: width in 8-pixel units */
 #define X006_ATLAS_H        (32 * pc_view_w())          /* and its height in pixels */
+/* where a scene function that draws the window itself finds its block places (10 B) and models (20 B): X006's pointers */
+#define X006_WIN_PLACES     (*(u32 *)0x06048960)
+#define X006_WIN_MODELS     (*(u32 *)0x060489B8)
 
 #else  /* the Saturn: the original's constants, so nothing changes */
 
@@ -128,6 +131,8 @@ static inline s32 pc_view_w(void)
 #define X006_COLOUR_BYTES   0x2000
 #define X006_ATLAS_W        32
 #define X006_ATLAS_H        0x100
+#define X006_WIN_PLACES     0x0604AD00
+#define X006_WIN_MODELS     0x0604AF80
 
 #endif
 
