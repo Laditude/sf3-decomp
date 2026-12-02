@@ -3,8 +3,8 @@ RR_CNT block (0x060FC4A0) holds every 5,000 run calls and at the end.
 
     python -I emu/rr_counters.py OUT.txt SCRIPT.py ARGS...
 
-Line: run call, skipped reads, skipped read-aheads, samples that differed, reads sampled, FRT ticks the samples took (128 SH-2 cycles each), samples
-taken, then the mean ticks, cycles and microseconds a sample (28.6364 MHz). The script runs unchanged otherwise."""
+Line: run call, skipped reads, skipped read-aheads, passes that differed, reads summed, then the sample passes (number, FRT ticks, mean) and the whole passes
+(the same; a tick is 128 SH-2 cycles; 28.6364 MHz). The script runs unchanged otherwise."""
 import sys, os, runpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,8 +27,11 @@ def main():
     def snap(h):
         c = [h.r16(0x060FC4A0 + 2 * i) for i in range(4)]
         t, n = h.r32(0x060FC4A8), h.r32(0x060FC4AC)
+        t2, n2 = h.r32(0x060FC4B0), h.r32(0x060FC4B4)
         m = (t / n) if n else 0
-        return '%d %d %d %d %d ticks %d samples %d | per sample %.1f ticks = %.0f cycles = %.0f us' % (st['f'], c[0], c[1], c[2], c[3], t, n, m, m * 128, m * 128 / 28.6364)
+        m2 = (t2 / n2) if n2 else 0
+        return ('%d skipped %d ahead %d differed %d summed %d | sample passes %d, ticks %d: %.1f ticks = %.0f cycles = %.2f ms | whole passes %d, ticks %d: %.1f ticks = %.0f cycles = %.2f ms'
+                % (st['f'], c[0], c[1], c[2], c[3], n, t, m, m * 128, m * 128 / 28636.4, n2, t2, m2, m2 * 128, m2 * 128 / 28636.4))
 
     def run(self, frames=1):
         _run(self, frames); st['f'] += frames
