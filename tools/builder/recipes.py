@@ -219,13 +219,14 @@ def specials_block_id(switches, cue):
 
 
 BPREP = '_BPREP.BIN'            # the battle preparation screen's file (BATTLE_PREP: decomp/include/battle_prep.h)
+BSKIP = '_BSKIP.BIN'            # Battle Skip's overlay (MENU_BATTLE_SKIP: decomp/include/battle_skip.h)
 
 
 def added_file_ids(switches, cue):
     """{name: file id} of every file the switches add after the disc's own (the specials block, the battle preparation
     screen's file): build_disc.added_ids over all of them, as the image gives them (in ISO order)"""
     names = {sw_name(o) for o in switches}
-    add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else [])
+    add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else []) + ([BSKIP] if 'MENU_BATTLE_SKIP' in names else [])
     if not add: return {}
     sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
     import build_disc
@@ -246,6 +247,18 @@ def build_bprep(job, switches, work, modules, discs=None, scen='S3'):
     if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, BPREP)):
         raise Failed(wording.t('msg.build.the_battle_preparation_screen_could_not'))
     return os.path.join(out, BPREP)
+
+
+def build_bskip(job, switches, work, modules, scen='S3'):
+    """Battle Skip's overlay (switch MENU_BATTLE_SKIP; tools/decomp/bskip_build.py): built with the build's switches, the 1ST pins checked
+    against MODULES (the image's engine). Its path, for decomp_image.py --add"""
+    out = os.path.join(work, 'bskip')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'bskip_build.py'), '--scenario', scen, '--out', out, '--modules', modules]
+    if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, BSKIP)):
+        raise Failed("Battle Skip's overlay could not be made (see the log above)")
+    return os.path.join(out, BSKIP)
 
 
 def linked_discs(discs):
@@ -568,19 +581,21 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.building_output_name_from_game', output_name=plan["output_name"], game=d.get("game")))
     job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
-    extra, spbk, bprep = ['--layout'], None, None     # (P13) the files placed where their reads happen
+    extra, spbk, bprep, bskip = ['--layout'], None, None, None     # (P13) the files placed where their reads happen
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
         bprep = added_file_ids(plan['switches'], cue).get(BPREP)  # (BATTLE_PREP) X002 loads the screen's file by this id
+        bskip = added_file_ids(plan['switches'], cue).get(BSKIP)  # (MENU_BATTLE_SKIP) X007 reads Battle Skip's overlay by this id
         end_fl = films_mod().end_flags(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))   # X1ENDING's offsets
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
                                                                 cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else [])
-                                                                                + ([f'-DBPREP_FILE={bprep}'] if bprep else []) + end_fl),
+                                                                                + ([f'-DBPREP_FILE={bprep}'] if bprep else []) + ([f'-DBSKIP_FILE={bskip}'] if bskip else []) + end_fl),
                                                                 scene_cflags=' '.join(end_fl))
         if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
         if bprep: extra += ['--add', f'{BPREP}={build_bprep(job, plan["switches"], work, merged, ctx.get("discs"))}']
         extra += pd_art_step(job, plan['switches'], work, merged, ctx)       # (core-pd: before --modules is used: it patches X022 in it)
+        if bskip: extra += ['--add', f'{BSKIP}={build_bskip(job, plan["switches"], work, merged)}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
@@ -625,6 +640,8 @@ def s3_base_run(job, plan, ctx):
         raise Failed(wording.t('msg.build.the_specials_block_s_file_id', got=added.get(SPBK), want=spbk))
     if bprep and added.get(BPREP) != bprep:  # (the same for the battle preparation screen's file)
         raise Failed(wording.t('msg.build.the_battle_preparation_screen_s_file_id', got=added.get(BPREP), want=bprep))
+    if bskip and added.get(BSKIP) != bskip:  # (and Battle Skip's overlay)
+        raise Failed(f"Battle Skip's overlay file id {added.get(BSKIP)} is not the one X007 was built with ({bskip})")
     if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
     write_record(prefix, plan, ctx)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t)}
@@ -1229,7 +1246,7 @@ def keep_after_build(work, final):
     src = os.path.join(work, 'banks')
     # (1 Dec 2026) bankfiles/bprep too: emu/battle_prep_play.py --bprep reads the screen's built overlay map from there
     # (every scenario's own: bankfiles_S2/bprep, bankfiles_PD/bprep, bprep_s3 hold their own pictures)
-    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3'))]
+    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3')) + glob.glob(os.path.join(src, 'bankfiles*', 'bskip')) + glob.glob(os.path.join(src, 'bskip_s3'))]
     for sub in subs:
         if os.path.isdir(os.path.join(src, sub)): shutil.copytree(os.path.join(src, sub), os.path.join(final, 'banks', sub), dirs_exist_ok=True)
     for root, _, files in os.walk(src):

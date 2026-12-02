@@ -13,6 +13,7 @@
 #include "split.h"              /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway (X039's code) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
 #include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the combat fades' lengths (COMBAT_FADE, COMBAT_FADE_ON) */
+#include "battle_skip.h"   /* OPT_MENU_BATTLE_SKIP: the overlay x007_skip reads in place of the combat scene (decomp/s3/bskip.c) */
 #define UM_ANY          (OPT(UNBROKEN_MUSIC) || OPT(UNBROKEN_MUSIC_BATTLE))   /* Unbroken Music (options.h UM_BEGIN ..) */
 
 /* X005 (objects, base 0x0603C900) through its stubs */
@@ -3991,6 +3992,41 @@ static inline __attribute__((always_inline)) s32 x007_guest_control(s32 u, const
     return OPT(CONTROL_MELINDA) && !q[0x97] && m == 0x76 && !BANK_BATTLE_S1S2;
 }
 
+/* Battle Skip (the Options row Battle Skip On; battle_skip.h, decomp/s3/bskip.c): the action applied with no combat scene. The set-up
+ * the other actions do (the panels and range marks closed), x013_combat (the command script at 0x060C8000), then the overlay read
+ * over X013's place and called: it walks the script, applies it and shows the lines. X013 is read back at once (nothing may call it
+ * with the overlay there: x013_export4 after the action, x007_map_return). When the overlay read X031 over the map's data it returns
+ * before its windows: the map is built again (a short fade in) and the overlay read again for them (mode 1). Then the scene's
+ * after-action slot (7) as always; its result is the scene's (non-zero: the battle ends). In x007_battle's own dead tail: the
+ * module has no part for another function */
+#if CFG_HAS_SKIP && !defined(PLATFORM_PC)
+#define X007_SKIP 1
+static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t0)
+{
+    BskipLines S;
+    s32 mode;
+    x007_partners_unmark(u);
+    x011_export20(0);
+    x012_range_clear(0x060B9000);
+    x006_export6(0);
+    s1st_load_wait();
+    x013_combat(sub, ACTION);
+    for (mode = 0;; mode = 1) {
+        s1st_load_at(BSKIP_FILE, BSKIP_BASE, 0, BSKIP_CODE_BYTES);
+        BSKIP_ENTRY(&S, mode, sub, t0);
+        s1st_queue_load(0x1CF, 0x06080000);
+        s1st_load_wait();
+        if (mode || !S.x031) break;
+        MAP_RETURN(u, BSKIP_FADE_FRAMES);
+    }
+    mode = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
+    x002_flag_clear_stub(0x10A);
+    return mode;
+}
+#else
+#define X007_SKIP 0
+#endif
+
 ORIG(0x0605A1D0) s32 x007_battle(void)
 {
 #if OPT_FIX_TURN_LIST_SIZE
@@ -4222,6 +4258,13 @@ again:
     sb = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(t0), 1);
     pk = x007_pick_class119(sub, sa, sb);
     *(s16 *)(q + 0x80) = *(s16 *)(o + 8);
+#if X007_SKIP
+    if (CFG_F_GET(CFG_F_BATTLE_SKIP, CFG_DEF_BATTLE_SKIP, CFG_LAST_ONOFF)) {
+        res = x007_skip(u, sub, t0);                    /* (Battle Skip On) no scene: the action applied, its lines shown */
+        if (res) goto done;
+        goto after;
+    }
+#endif
     x007_scene_preload(sub, t0);
     if (x002_flag_stub(0x100))
         s1st_fade_white(115, COMBAT_FADE(30, 1));
