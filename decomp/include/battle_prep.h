@@ -39,7 +39,8 @@
 #define BPREP_VERSION       3               /* 2 (round 47): the Yes / No icons and the story's locks; 3 (2 Dec 2026): film_n */
 #define BPREP_PICS_MAX      8
 #define BPREP_NONE          0xFF
-#define BPREP_LOCKS_MAX     28              /* the table's room for lock entries (6 bytes each) */
+#define BPREP_LOCKS_MAX     20              /* the table's room for lock entries (6 bytes each; the most used is S2's 15) */
+#define BPREP_FILM_MAP_MAX  40              /* the table's room for the film frame map (BP21: one byte a battle id) */
 
 #define BPREP_BUF           0x06080000      /* the picture as read (X013's place) */
 #define BPREP_PIC_W         320
@@ -70,7 +71,8 @@ typedef struct {
     u8 pad;
     u8 bank_pic[4];                         /* the picture of bank 0-3, BPREP_NONE none */
     u8 film_n;                              /* version 3: film frames: 0 none, else pic[0] is the first of film_n, each BPREP_PIC_STRIDE on */
-    u8 reserved[3];
+    u8 film_first, film_len;                /* version 3: the battle ids film_map covers: film_first .. film_first + film_len - 1 (0: none) */
+    u8 reserved;
     struct { u32 offset, bytes; } pic[BPREP_PICS_MAX];      /* in the file; offset a sector's */
     /* version 2 (round 47, BPS5 B): X021's Yes / No question icons as the builder copied them from the player's S3 disc
      * (X021.BIN's word-LZSS stream at 0x0606CFA0: four 32 x 24 8-bit pictures, yes, yes lit, no, no lit), in the
@@ -82,6 +84,8 @@ typedef struct {
                                                        limit: the battle's limit instead of its table's (0 keep); flag:
                                                        the entry holds only while this story flag is clear (bit 15: set),
                                                        0xFFFF always */
+    u8 film_map[BPREP_FILM_MAP_MAX];        /* version 3 (BP21): the film frame of battle film_first + i (the builder's bprep_film_picks.csv;
+                                               the sheet's choice, else the default: the id modulo film_n); >= film_n: the default */
 } BprepTable;
 
 #define BPREP_LOCK_SKIP     1               /* no screen for this battle */

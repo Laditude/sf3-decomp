@@ -1659,8 +1659,10 @@ void bprep_main(u32 bank, s32 file)
         u32 at = t->pic[k].offset;
         if (t->version >= 3 && t->film_n > 1) {      /* the film's frames (BP21 A): the battle's number modulo their count */
             s32 b = MEMS16(GS + 0x18);
+            s32 m = b - t->film_first;
             while (b >= t->film_n) b -= t->film_n;
             if (b < 0) b = 0;
+            if (m >= 0 && m < t->film_len && m < BPREP_FILM_MAP_MAX && t->film_map[m] < t->film_n) b = t->film_map[m];   /* the sheet's choice (BP21) */
             at += (BPREP_FILM_PICK ? 0 : b) * BPREP_PIC_STRIDE;
         }
         for (i = 0; i < BPREP_PIC_COLOURS; i++) saved_cram[2][i] = MEM16(BPREP_CRAM + 2 * i);
