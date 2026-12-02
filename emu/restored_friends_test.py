@@ -238,7 +238,7 @@ def wrapper():
     sys.path.insert(0, ROOT + '/tools/decomp')
     import hybrid
     d = OUT + '/gen'; os.makedirs(d, exist_ok=True)
-    open(d + '/guard_wrap.c', 'w', newline='\n').write(WRAP_C)
+    with open(d + '/guard_wrap.c', 'w', newline='\n') as f: f.write(WRAP_C)    # closed before gcc reads it (PyPy does not flush at once)
     hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-I', ROOT + '/decomp/include', '-c', d + '/guard_wrap.c', '-o', d + '/guard_wrap.o'])
     hybrid.run([hybrid.tool('ld'), '-Ttext=0x%X' % WRAP_AT, '-e', 'test_pick', '-o', d + '/guard_wrap.elf', d + '/guard_wrap.o'])
     hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.text', d + '/guard_wrap.elf', d + '/guard_wrap.bin'])
