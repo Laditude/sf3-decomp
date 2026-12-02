@@ -1164,7 +1164,7 @@ lets them stand, so 1 is built, +0x19-+0x23 left out, and 2 waits for stage g's 
    records whole; a fixed block for the worst case, about 3,200 bytes for 60 monsters *(estimate)*), a save would be
    about 12,150 bytes, 210 blocks: two saves (and the Challenge file) fit internal memory. Do that, or keep one save per
    internal memory? *Recommended: do it after stage g* (it reuses the record's coder), once a test shows the placement
-   rebuilds each battle's monsters exactly; until then whole.
+   rebuilds each battle's monsters exactly; until then whole. Phase 1 (2 Dec 2026): §11.9 (the proof so far, the design).
 3. **Unity's reading in the carry-over (stage d, built as below; new 23 Nov 2026).** "The whole force, every character"
    is built as: the originals' carried ranges (S1 0-20 into S2; S1 0-19 + 20's name, S2 20-39 and its S1 import 0-19,
    S3 all into S3) *plus every character the source game had in a force* (record and force nibble). A character the
@@ -1176,3 +1176,131 @@ lets them stand, so 1 is built, +0x19-+0x23 left out, and 2 waits for stage g's 
    from the S1 file only characters 0-19 and their nibbles (the S2 file's flags, gold and depot kept), or also S1's flags
    that the original S1 import takes (0x000-0x04F, 0x380-0x7FF; these would overwrite the S2 file's)? *Recommended:
    characters only* (not built until answered).
+
+
+### 11.9 Rebuilt monsters: the proof and the design (phase 1, 2 Dec 2026; no engine change)
+
+Question 2 of 11.8 (decided 23 Nov, round 24: "(a) rebuilt from the battle's placement plus what changed ... if A can be proved,
+that's optimal"): is a battle save's monster table (60 records, 10,560 of the 18,876 bytes) reproducible from the placement, so a
+save keeps only what the battle changed? Stage g's continuation coder (`decomp/s3/splitbtl.c`) is the "what changed" half.
+
+**How a battle's monsters are made** (read in `decomp/s3/x012.c`, `x019.c`, `x007.c`):
+- `x007_battle` (0x0605A1D0) with flag 0x109 clear: scene hook 18, `x002_scene_files`, flags and rounds reset, X019 loaded
+  (file 0x1D5 at 0x060A0000), then **`x012_battle_deploy`** (X012 export 8, 0x06074BF8). With 0x109 set (a load or a return from
+  another scene) it skips all of that: the records are whatever RAM holds. A battle save sets it on load, so today's records
+  come whole from the file.
+- `x012_battle_deploy`: bank load (`OPT_WIDE_MONSTER_IDS`: the battle's monster rows), scene hook 26 (may replace it), next
+  monster id 0x80, characters 0-59 off the field, then for each placement table k = 1-4 of the battle file (52-byte rows from the
+  pointer array at 0x0605E024; +0 monster code, +2 x, +4 y, +6 and +8 item, +13 kind, +15 AI mode, +16 facing, +17 side, +48
+  flags, +50 a flag number): `x012_deploy_members(k)` (the characters) and **`x012_deploy_monsters(k)`**, then X019's two passes
+  ("Ally Dragon" 0xB7 and "Monster" 0xBC spots from the stored monsters in flag bytes 0xE80+8n / 0x180+8n), then scene hook 27.
+- A monster: `x012_monster_init(unit, id)` (export 70): record cleared, +0 = 6, +1..+8 = 0, +0x10-+0x5A from the 76-byte row of
+  that id (X019's table, or the battle's bank row), +0x78 the id, +0xAF = 0xFF; then attack and defence less the worn items'
+  rows (+6, +7), the difficulty (flags 0x11D, 0x11C: attack +25 % / +50 %, defence +25 % / +50 %), carried items marked
+  0x2000, the slot's item given; placed (cell, facing, side +0x97, group +0x98, on the field +0x99); `x012_stats_from_base`
+  (+0x82-+0x94 from the maximums); AI mode bits (a random draw, `s1st_random(6)`, for mode 3: in the AI word, which the record
+  codes); statuses cleared; `x002_recompute`.
+- Inputs of the whole set-up: the battle file (placement tables, hooks), the monster rows, the item rows, flags 0x11C / 0x11D,
+  the stored-monster flag bytes, flag 0x244 (table 5), the force (X019's room count), the scene-local flags 0x200-0x2FF that
+  hooks may read, and one random draw. After it, play writes the records (combat, AI, statuses, reinforcements moved onto
+  the field by `x012_unit_move_to_group`).
+
+**The proof** (`emu/usmon_proof.py`; its table `emu/usmon_report.py`; both in branch usave-monsters): the game's own code in the
+tracing Beetle core. A battle row's scene state (`emu/scene_states.py`'s sc<N>_load.state: the battle file just in RAM,
+deployment ahead; S1, S2, the PD in the unified image) is loaded, the monster table cleared, and
+- **real play**: the user's save is written in as the loader does (game state, event flags with 0x103 and 0x109 cleared, depot,
+  deals, characters; never its monsters), the battle runs its own fresh set-up, and the table is read at the frame
+  `x012_battle_deploy` returns (the core's call capture: entry, then the caller's return address; one frame for S1 and S2,
+  280 frames for S3 battle 108, 5,640 for S1 battle 15, whose intro plays first). That table, "the set-up", is compared
+  byte for byte with the save's own 60 records. The entry is a clean scene entry with the save's flags: what the load of
+  a battle save would do under 11.9's design. The S1 and S2 saves are put into the image's banks by a poke, not by the
+  Definitive's own import (SYNTHETIC load of real data); no PD save exists.
+- **played rows** (every battle row of S1, S2, S3, the PD, 169): the set-up of a row from its scene state (SYNTHETIC entry:
+  the debug scene select's) and then 3,500 frames with the player's side AI-led (SYNTHETIC play), the table compared with
+  the set-up at 500-frame steps: which bytes the battle changes, and whether it creates units.
+Each byte that differs is sorted: **kept** (the coder's 41 fields and the 16 current-stat bytes), **in the model** (below) or
+**outside** (what a record of that shape would lose).
+
+*Result so far* (11 real saves run by hand, 2 Dec; the queued sweep over all 247 battle saves, 82 S3 / 95 S2 / 70 S1, and the
+169 rows is in the handover, `emu/usmon_report.py` prints it):
+
+| Save (the user's) | Battle | Set-up units / in the save | Bytes differing | Not kept by the 41 fields |
+|---|---|---|---|---|
+| S3 Ch1 01 | 81 | 6 / 6 | 0 | none |
+| S3 Ch5 14 | 98 | 38 / 38 | 3 | none |
+| S3 Ch2 09 | 88 | 36 / 36 | 161 | +0x00 (6 -> 1, 6 units), +0x05 (8 units), +0x31 (5) |
+| S3 Ch4 06 | 96 | 31 / 38 | 227 | +0x31; 7 stale records |
+| S3 Ch6 09 | 105 | 22 / 39 | 63 | none; 17 stale records |
+| S3 Ch7 09 | 108 (60 monsters) | 60 / 60 | 421 | +0x31 (14 units) |
+| S2 Ch2 06, 09 | 50 | 27 / 27 | 39, 187 | +0x31 |
+| S2 Ch4 14 | 58 | 34 / 34 | 142 | +0x31, +0x59 (5 units) |
+| S1 Sc1-1 28 | 10 | 17 / 23 | 36 | none; 6 stale |
+| S1 Sc1-2 08 | 15 | 30 / 32 | 56 | +0x59 (2 units); 2 stale |
+
+- **The set-up reproduces every byte the battle does not change**: stats, spells, rows, items as given, boosts and difficulty
+  (the 41 fields hold what play wrote). In all 11, no byte outside the lists above differed; no unit the save has on the
+  field is missing from the set-up. *Stale records* are slots of an earlier battle (maximum HP set, +0x98 = +0x99 = 0, HP 0):
+  the deployment clears only +0x98, +0x99, +0x82 and +0xAF of the slots past its last unit, and every reader of the engine
+  goes through those; a rebuilt table has zeros there (a new game's state).
+- **Four things the 41 fields of the continuation coder do not carry** (found in these 11 and by the first played rows): the
+  item words +0x2C-+0x37 (a kill drops the carried item, +0x30/+0x31; a monster uses one), +0x00 and +0x05 (the init's 6 and 0:
+  changed in play on some units of S3 battle 88 and in the played PD row 4, battle 38), and the AI's action slots +0x54-+0x59 (a used slot is
+  zeroed: +0x59 5 -> 0). The model adds all of +0x00-+0x08, +0x2C-+0x37, +0x54-+0x59: 61 kept fields.
+- **Units created in play**: none in the 11 (S1 battle 10's 6 extra records were stale, side 0 and off the field). The sweep
+  lists any slot that has +0x98 or +0x99 set in the save and is absent from the set-up ("late"); the model gives such a unit
+  its whole record (a 22-byte bitmap and its non-zero bytes).
+
+**What a save keeps per monster** (`usmon_proof.model_bytes`, the coder of `splitbtl.c` widened):
+- two 60-bit present maps (monsters, characters; 8 bytes each); a monster slot absent from its map is cleared on load;
+- per present slot: a bitmap over the 61 kept fields + 1 bit for the 16 current-stat bytes +0x85-+0x94 (8 bytes), and the
+  non-zero kept bytes (absent = 0, as the coder does; the value overrides the rebuilt one whatever it was). The kept fields:
+  +0x00-+0x08, +0x2C-+0x37, +0x45, +0x47, +0x54-+0x59, the AI word +0x74-+0x77, cell +0x7C-+0x7E, facing +0x80-+0x81, HP and
+  MP +0x82-+0x84, +0x96-+0xAF; the stat block only when a status that changes stats is on (`split_stats_on`);
+- a created unit: a 22-byte bitmap over its 176 bytes and the non-zero ones;
+- two bits: flags 0x11C / 0x11D as the set-up read them (the options menu can change the difficulty during a battle; the
+  rebuild runs with the saved pair and puts the current one back), and the battle id (as the continuation record's +4).
+The units' typical cost: 9 + about 11 bytes (characters the same, at most about 12 deployed). **Sizes**: measured (model, 11 saves) 440-750 bytes for 22-38 units and 1,217 for
+the 60 monsters of battle 108 (older 41-field list; the sweep gives the largest of 247). The worst case, every kept byte non-zero
+and every unit's stat block: 8 + 9 + 61 + 16 = 94 a unit, 5,650 for 60; with the continuation record's own assumption (every
+status on, no item or slot bytes: 63 a unit) 3,790. **Recommended block: 3,300 bytes (+4 head)**, the earlier estimate (monsters and the deployed characters): more than
+twice the largest measured, the capture refusing (as the continuation record's, "63 bytes left" rule) in a state no play
+reaches. A build whose largest battle has fewer units sizes it by units x 63 + 80 (S1, S2: 34 units: 2,220).
+**Saves**: 18,876 - 10,560 + 3,304 = **11,620 bytes, 202 blocks** (a Standalone, the Definitive's single campaigns, the PD); two
+saves and SF3GLOBAL take 406 of 510. The Synchronology with numbering 2, a Gaiden bank and its continuation record:
+11,620 + 2,692 + 1,604 = 15,916 bytes, 276 blocks (one save, as today's 409).
+
+**The rebuild on load** (the continuation record's own path, `x007_battle` with `x039_split_begin` / `x039_split_resume`):
+1. X032 reads the file; its mark says format 3 (monsters coded; a format 2 file, monsters whole, loads as today); `su_prepare`
+   puts the block where the record waits and the unpack leaves the buffer's monster area zero.
+2. X002's load writes game state, flags, depot, deals, friendship and characters (the saved ones, as now); the monster table
+   stays zero; the scene is the battle's row (game state +0x10), flag 0x103 is the battle save's mark.
+3. `x007_battle` finds the record of this battle (the id byte): the intro hooks (slots 18 and 4) are skipped, flags 0x11C /
+   0x11D take the record's pair, scene-local flags 0x200-0x2FF are cleared for the set-up (the sweep's first runs left them as
+   saved and passed; a second sweep with `--clear-local` is queued only if one fails), X019 is loaded, `x012_export8()` runs the
+   deployment, the pair and the local flags go back, then **the record is laid over the monsters** (present units: the kept
+   fields; created units: whole; absent slots: cleared) and flag 0x109 is set: X007 resumes as the engine's own resume does
+   (`x007_map_return` rebuilds the map objects from the records' cells).
+4. The deployment's member pass writes the characters too (cell +0x7C-+0x7E, facing +0x80-+0x81, AI word, +0x98, +0x99, +0x97,
+   +0xA5, +0xAF): the record's *characters* part (the coder's, as the continuation record has it) lays the saved ones back,
+   so the record is the coder's two unit tables without the game-state parts (round, fronts, camera, turn list, flags are in
+   the save already). Checked on the sample: after the set-up of S3 battle 88's save the 10 present characters differ from the
+   file's only in +0x7C-+0x7E, +0x80, +0x81, +0xAF (the record's own fields); nothing outside them.
+Cost of a load: the set-up's own time on top of today's, 0 frames (S1 and S2 saves measured) to 280 frames (S3 battle 108
+with its hooks, where the intro hooks of 18 and 4 are skipped in the real path: measure with the build). 
+
+**Room** (`tools/builder/data/codespace.json` of 1 Dec 2026, free bytes): X039 13,844 (its relinked tail pieces: 6,912 in 4, the
+largest 3,936 with the continuation's 1,604 home already taken), X032 3,104, X007 4,236 (the relinked all-in-one: 326 spare
+with the Synchronology, 414 for S1 / S2: the four `OPT_SPLIT_BATTLE` hooks, 52 bytes, are the only X007 cost, and they now
+go into every Definitive build, not only the Synchronology), X002 1,092 (untouched). Estimated, phase 2: a "monsters only"
+mode of `split_capture` / `split_apply` (the game-state, flags, joining-list parts skipped: they are in the save) about +100
+bytes in X039 over the 856 / 776 of the continuation's, the kept-field widening +40, `su_*` block copies +100 in X039 and +60
+in X032. **The wait place is the open point**: 3,304 bytes while the file loads and the scene starts. The continuation home
+(0x060C6D4C, 1,604) is too small and is the continuation's; the "second place" (0x06001000-0x06001CFF, 3,328 bytes, the slave
+stack's unused depth, `SYNC_BATTLES.md`) fits and was proved free in play, not on the load path (a write watch of a Continue is
+the first phase 2 step); X039's 3,936-byte piece fits if code placement leaves it; there is no spare resident RAM (`RAM_SLACK.md`).
+
+**What the proof does not show** (listed, not hidden): (1) the sweep's results beyond the 11 runs by hand; (2) battles without
+any real save (the AI-played rows stand in, SYNTHETIC); (3) the load path's characters and flags order (point 4);
+(4) the PD, which has no save; (5) an uncommon field no play of ours writes: a byte the coder does not keep reverts to the
+set-up's value on load (the effect is that one field of that monster, not a crash), and the sweep's "outside" column lists
+every such byte seen.
