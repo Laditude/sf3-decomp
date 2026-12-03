@@ -77,6 +77,21 @@ static void bsk_msg(BskipLines *S, s32 msg, s32 routine)
  * writes them back after it has read X013 again */
 #define X013_VARS           0x06086A0C
 
+/* The slave SH-2 reads the swapped range: X006's block models (the 64 blocks' SGL PDATA, 0x0604AF80) point at BLOCK_POINTS (0x0604B480 +
+ * 300 a block, to 0x0604FF80: the range holds its blocks 16-63), the shared polygons (0x0604FF80) and CELL_ATTRS (0x060500C0 + 192 a
+ * block: the range holds blocks 0-47), and the slave transforms them for each block's object command (type 20). 1ST
+ * waits for it every frame in s1st_frame_wait (0x060111C0) with exactly this loop, before sgl_frame_synch: GBR+68, the slave's read
+ * pointer (0x060FFC44, written after each command is done: 1st_sgl7.c slv_run), equal to GBR+72, the master's write pointer
+ * (0x060FFC48). Equal = every queued command is finished (the slave idles on the timer's flag: nothing is read); nothing is queued
+ * during the exchange (this code and X031's exports only call X002 and 1ST's random number), so the slave stays idle until it is undone */
+#define BSK_SLAVE_RD        0x260FFC44      /* GBR+68 through the cache-through mirror, as 1ST reads it */
+#define BSK_SLAVE_WR        0x260FFC48      /* GBR+72 */
+static void bsk_slave_idle(void)
+{
+    while (MEM32(BSK_SLAVE_RD) != MEM32(BSK_SLAVE_WR))
+        ;
+}
+
 /* The exchange: X031's block and the scratch swap their words (the second call undoes the first) */
 static void bsk_swap(void)
 {
@@ -89,9 +104,9 @@ static void bsk_swap(void)
     }
 }
 
-/* X031 needed (the first time): its file read into the scratch (frames pass: the map is untouched), then, in one go with the interrupts
- * masked, exchanged with the map's data at 0x0604C800 so that its exports run at their own address. bsk_x031_end undoes it before any
- * frame passes. The result blocks past the file's end (to 0x06052450) are not X031's bytes: the scratch keeps the map's there */
+/* X031 needed (the first time): its file read into the scratch (frames pass: the map is untouched), then, with the interrupts masked and
+ * the slave SH-2 idle (bsk_slave_idle), exchanged with the map's data at 0x0604C800 so that its exports run at their own address.
+ * bsk_x031_end undoes it before any frame passes. The result blocks past the file's end (to 0x06052450) are not X031's bytes: the scratch keeps the map's there */
 static void bsk_x031(BskipLines *S)
 {
     u32 *a = (u32 *)BSKIP_X031_BASE, *b = (u32 *)BSKIP_X031_SCRATCH, sr;
@@ -105,6 +120,7 @@ static void bsk_x031(BskipLines *S)
     SF3_SR_GET(sr);
     S->sr = sr;
     SF3_SR_SET(sr | 0xF0);
+    bsk_slave_idle();                                   /* masked first: no interrupt can queue a job between the wait and the swap */
     bsk_swap();
     S->x031 = 1;
 }
