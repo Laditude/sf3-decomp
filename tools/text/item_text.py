@@ -285,7 +285,7 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
     block, line = block_for(s3, s1) if icons else (None, '')
     rep = [line] if line else []
     os.makedirs(out, exist_ok=True)
-    res, n, grow, plain, no_lines = {}, 0, 0, [], []
+    res, n, grow, plain, no_lines, lines_only = {}, 0, 0, [], [], []
     for name, path in sorted(files.items()):
         d = open(path, 'rb').read()
         if not is_bank(d): continue
@@ -294,8 +294,12 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
             elif b: new = add_block(d, b, name, lines)
             else: new = d
             if not limit or len(new) <= limit: break
-        if limit and len(new) > limit: new = d; no_lines.append(name)
-        if b is None and block and new != d: plain.append(name)
+        if limit and len(new) > limit and lines:          # the full step does not fit: the shared lines alone (short), if that fits
+            alone, _ = bank(d, 0, None, name, lines)
+            if len(alone) <= limit: new = alone; lines_only.append(name)
+            else: new = d; no_lines.append(f'{name} ({len(alone)} bytes with the lines, {len(alone) - limit} past 0x{limit:X})')
+        elif limit and len(new) > limit: new = d; no_lines.append(name)
+        if b is None and block and new != d and name not in lines_only: plain.append(name)
         if new == d: continue
         if room and len(new) > room.get(name, len(new)):
             sys.exit(f'item text: {name} grows to {len(new)} bytes, past its {room[name]}')
@@ -309,6 +313,7 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
     rep.append(f'item text ({"descriptions shortened, mode %d" % mode if mode else "the icon block only" if icons else "the shared lines only"}): {n} banks, '
                f'each laid out tight; the most one grew {grow} bytes' + (f'; within 0x{limit:X} bytes' if limit else '')
                + (f'; without the icons (too long with them): {" ".join(plain)}' if plain else '')
+               + (f'; only the shared lines (the item text too long): {" ".join(lines_only)}' if lines_only else '')
                + (f'; the bank stays as it was (too long): {" ".join(no_lines)}' if no_lines else ''))
     if lines: rep.append('shared lines (data/text/shared_lines.csv): ' + ', '.join(lines))
     return res, rep
