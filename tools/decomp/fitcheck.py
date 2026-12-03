@@ -233,7 +233,7 @@ def report(target, mode, banks, log, bad, secs):
     return ok, lines
 
 
-def pc_compile(root=None, pcdir=None):
+def pc_compile(root=None, pcdir=None, base_ref='main'):
     """(ok, lines): the PLATFORM_PC compile of the units this branch changed (3 Dec 2026; DECISIONS S5 a: one repo's game C for
     both platforms). SF3PC's tools/pc_check.py (read only, run as it is) with --changed-since the merge base with main, on the
     checkout fitcheck builds from; a failed unit is one line. Skipped when the SF3PC project or the script is missing."""
@@ -241,7 +241,7 @@ def pc_compile(root=None, pcdir=None):
     pcdir = pcdir or os.path.normpath(os.path.join(app_paths.WORK, '..', 'SF3PC'))
     script = os.path.join(pcdir, 'tools', 'pc_check.py')
     if not os.path.isfile(script): return True, ['skipped (no SF3PC)']
-    mb = subprocess.run(['git', '-C', root, 'merge-base', 'HEAD', 'main'], capture_output=True, text=True)
+    mb = subprocess.run(['git', '-C', root, 'merge-base', 'HEAD', base_ref], capture_output=True, text=True)
     base = mb.stdout.strip()
     if mb.returncode or not base: return False, ['no merge base with main: ' + (mb.stderr.strip() or 'empty')[:200]]
     r = subprocess.run([sys.executable, '-I', script, '--src', root, '--changed-since', base, '--jobs', '2',
