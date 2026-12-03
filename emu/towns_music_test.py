@@ -14,7 +14,8 @@ only the HQ (value 1; the others not built: their bits must never keep a song). 
   place on = built and (nibble bit XOR build default). Result: the row's own song, except
   - on, a song plays that is not the scene's own: -1 (kept);
   - on, nothing plays (-1) and the place is the church: the song of the first warp of exit 1 (or 63) in the scene's section whose
-    guard flag is clear (0xFFF / 0x7FF none) and whose scene has no battle id, when there is one.
+    guard flag is clear (0xFFF / 0x7FF none) and whose scene has no battle id and starts no place's song (0x1C 0x1D 0x1E 0x13: Foothill's
+    X1MAYA2), when there is one.
 Writes OUT/report.txt; exit 0 when every case passes."""
 import os, sys, csv, json, struct, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,7 +108,7 @@ def main():
                         g = int(x['guard'], 16)
                         if g not in (0xFFF, 0x7FF) and gset: continue
                         t = rows[int(x['scene'])]
-                        if int(t['battle'], 16) == 0:
+                        if int(t['battle'], 16) == 0 and int(t['music'], 16) not in PLACE:     # (a place's song: not a town)
                             town = int(t['music'], 16); break
                     for cur in (-1, own, 0x0E if own != 0x0E else 0x0F):
                         for nib in range(16):

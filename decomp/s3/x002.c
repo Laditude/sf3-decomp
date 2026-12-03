@@ -1739,7 +1739,7 @@ static inline s32 x002_bprep_wanted(u32 bank)
  * 2 Pub, 3 Church of CFG_TOWNS_PRESENT / the nibble. It is kept (-1) when the place is on (the nibble's bit differs from the
  * build's default) and a song other than the scene's own plays (1ST's SND_CUR(0), -1 none). With nothing playing (a game loaded
  * in the place; TM3) a church that is on plays the song of the town it leaves to (the first warp of exit 1 whose guard is
- * clear and whose scene is not a battle, as x002_warp walks the scene file's warp table 0x0605E018), the rest play their own.
+ * clear, whose scene is not a battle and does not start a place's song (HQ, Smithy, Pub, Church), as x002_warp walks the scene file's warp table 0x0605E018), the rest play their own.
  * Compares only (no jump table or data: a module's code has no data room); a HELPER in the dead tail of x002_recompute's slot
  * (0x0602AB00 + 1348 ends at 0x0602B044; its C is 984 bytes, 968 with EXTENDED_SPECIALS, in every measured build) */
 s32 x002_town_song(const u8 *row);
@@ -1776,7 +1776,10 @@ ORIG(0x0602AF60) __attribute__((optimize("no-tree-switch-conversion", "no-jump-t
             id = (w << 5) >> 20;
             if (id != 0x7FF && x002_flag_stub(id)) continue;
             id = (w & 0x1FF) * 16 + *(s32 *)0x06030260;
-            if (!*(s16 *)(id + 4)) return *(s16 *)(id + 8);
+            if (!*(s16 *)(id + 4)) {
+                id = *(s16 *)(id + 8);              /* (a scene that starts a place's song is no town: Foothill's X1MAYA2) */
+                if (id != 0x1C && id != 0x1D && id != 0x1E && id != 0x13) return id;
+            }
         }
     }
     return own;
