@@ -211,13 +211,139 @@ from the character's own model, bone by bone by role; specials copy the attack. 
 
 ## Item colours (weaponcolour.py)
 
-The owner, 1 Dec 2026: each sword's model in its icon's colours, the blade (metal), the handle and the trim, and the
+The owner, 1 Dec 2026: each weapon's model in its item's icon colours, the metal, the handle and the trim, and the
 details that stand out, within the limits; colours first, shapes later; the icons take precedence over the items
-workbook's colour notes; no see-through blades. `data/weapon_models/item_colours.json` holds a spec per item (the
-items workbook's ids): blade, blade2 (the blade's +y bevels: a crystal's two tones), tip, fuller (the blade's middle),
-guard, jewel (the guard's centre), grip, pommel. `python tools/randomizer/weaponcolour.py IMAGE OUT [--who
-Synbios:0:1 ...] [--icons DIR]` writes a review sheet per sub-model (`--who` takes rig survey keys: **slot 1 is the
-first sub-model**, `sub_models()` index 0; the first sheets of 1 Dec read index 1, the Rapier, by that mistake).
+workbook's colour notes; no see-through blades. Swords first, then (same day) every weapon type.
+`data/weapon_models/item_colours.json` holds a spec per item (the items workbook's ids, 213 items: S3's and the S1
+imports; not the planned items without an id, nor SF3X's Test Blade) with its model type and: blade, blade2 (the
+blade's +y bevels: a crystal's two tones), tip, fuller (the blade's middle), guard, jewel, grip, pommel. What a key
+colours per type:
+
+| Types | blade | grip | guard | jewel | pommel |
+|---|---|---|---|---|---|
+| Sword, Rapier, Blade, Katana, Knife | blade | handle | cross-guard, tsuba | guard centre | pommel, end |
+| Lance, Spear, Halberd | head | shaft | socket, fittings | | butt |
+| Axe, Tomahawk, Mace | head | haft | fittings | | butt |
+| Anchor (Ratchet's, Robby's, Turk's) | the iron fist, the top | | its band (cuff) | | |
+| Claw, Glove, Cestus (forearm and fist) | claws, studs | glove, gauntlet, wrap | straps, plates, cuff | | |
+| Rod, Ankh, Staff | head (crook, loop) | shaft | collars | | butt |
+| (Rod: `inner`) | the panel's plate | | | | |
+| Wand | metal fittings | shaft | | gem | butt |
+| Arrow, Quarrel, Shell (the projectile) | head | shaft, body | fletching, fins | | |
+| Shuriken | the star | | | | |
+
+`python tools/randomizer/weaponcolour.py IMAGE OUT --survey SURVEY [--types Sword ...] [--icons DIR]` writes a review
+sheet per type: every model of the type in its roles' false colours (blue blade, brown grip, gold guard, magenta
+jewel, orange pommel, as they are: keep), the commonest model as it is, then every item on it (the other models take
+each item too, into report.json's logs; `--every`: every item on every model, a row each). SURVEY lists the distinct
+weapon models (type, sig, rig survey keys: **slot 1 is the first sub-model**, `sub_models()` index 0; the first sword
+sheets of 1 Dec read index 1, the Rapier).
+
+- **The anchors, each holder's own shape** (the owner, 2 Dec: they differ to fit the models; `--every`): the icons
+  draw a fist, a cuff (the band's colour, rivets) and a top (the fist's colour). Ratchet's two (a mech arm: tier 1
+  061b48ba, tier 2 7ac451fc): top, band, fist. Robby's (605b4740, both tiers: his rocket forearm, the projectile on
+  bone 0, so a rest-pose render shows it at his hip): end caps and cones the fist's colour, the six-sided barrel
+  (textures 6, 9, 13, 15) the band's. Turk's is built into his body (no weapon part: `body` in weapon_roles.json,
+  `body_group`, `apply(..., body=)`): his right forearm's armoured sleeve (part 15: plates and rim strips, textures
+  78-94, the fist's colour, the major one; the wrist wrap, textures 95-96 and polygon 21 on texture 13, the band's,
+  the trim: the owner, 2 Dec; the skin and inside kept), the claw (part 17) and its copy at the weapon mount (part 36)
+  the fist's; the same parts and textures on both tiers, 511 polygons, so colours only (texture 13, which his leg
+  wraps share, copied: +160 bytes). Robby's copies 16 textures the body draws too (+7,824 bytes), Ratchet's +1,872
+  (tier 1) and +400 (tier 2); all within the texture room.
+
+- **88 distinct weapon models** in S3's 23 weapon types (`Weapon.sig()`: shape and materials). Wing, Beak, Horn, Talon
+  and Whip have no weapon part (the weapon is the body: Zero's wings, Pappets's whip), nor some sub-models of other
+  types: their 24 items are not coloured. The archers' bow is their body too: the Arrow, Quarrel and Shell weapon
+  part is the projectile, and the icons draw arrows and bolts, so the projectile takes the item's colours.
+- **Roles by geometry** (`Weapon.roles(type)`): the weapon lies in its mount's frame, the striking end toward -z (or
+  +z: held the other way round, as Hazuki's katana: the side with more polygons past the grip). The grip: thin
+  polygons (under a twentieth of the length) across the origin; else a thin material on both sides of it within 1 (a
+  shaft with a gap at the hand: Masqurin's rod); else the nearest thin ones not of a metal-looking material (a blade
+  can start at the hand: Edmund's rapier, Jubei's katana); joined by the thin ones of their materials along the axis.
+  The blade: the materials reaching the far end, or metal-looking (saturation under 0.3, value over 0.3, a texture by
+  its mean) on the striking side of the grip's middle (an axe head round the haft's end). Past the grip's other end
+  the pommel; the rest guard (a pyramid guard's centre triangles the jewel: the Rapier's).
+- **Overrides** (`data/weapon_models/weapon_roles.json`): by type and material (`c:<colour word>`, `t:<texture>`) or by
+  model (sig) and polygon or material, where geometry can't tell: the fist weapons (laid along y, the skin kept:
+  Irene's flat 0xB678, Kahn's and Hera's textures, Frank's and the Cyclops's), the wands' gems, Gracia's staff (her
+  long shaft behind the hand), Primula's wand, the anchors (grey fist, coloured band), the arrows', bolts' and shells'
+  materials, the shuriken (one textured polygon).
+- **Textures** take their polygons' commonest role's colour by brightness (`_tint`). A texture the body draws too
+  (Horst's and Obright's axe haft, Robby's anchor) is copied for the weapon first (+its bytes: 960 for the haft), so
+  the body keeps its own. Textured weapons get one colour per role: no two-tone, fuller or tip there.
+- **Item details** (the owner, 2 Dec):
+  - `paint`: the icon's picture of a part drawn onto its textures: `{role, from, to, w}`, from (the part's grip end)
+    and to (its far end) in icon pixels; each texel's place on the part (bilinear from its polygon's corners, the
+    VDP1 flips honoured) maps to the icon along from-to and across the part's width (`w` icon pixels, or "fit": each
+    slice's own centre and width found in the icon's pixels, which follows a curved blade). Background pixels are
+    skipped; the texel's own brightness shades it a little. The Battle and Chaos Blades' blades.
+  - `project`: `{from, to, roles, head, scale}`, the icon as the whole weapon's side view (`Weapon.project`): from
+    (the butt end, the grip side) and to (the far end) in icon pixels; the icon's head found from its pixels (where
+    the picture reaches more than 2 pixels past the haft's width from the line, on the side that reaches further) and
+    the model's head from its geometry (blade polygons wider than twice the grip), fitted piecewise along the line
+    (butt to head, head, head to the far end) and across it by the widest point (icons draw heads larger than the
+    models'); a head on both sides of the shaft (the double axes) takes the icon's one head on each side (|y|). `head`
+    overrides the icon's head span (the Evil Axe: its gold hook at the butt read as head). Every axe (head, fixings,
+    haft: the icons draw the head at the bottom), the Battle Hatchet's head (roles blade, tip). Strip textures
+    (under 3 texels a side) are skipped: Rock's and Leon's axes shade every head face with one 8 x 1 strip, so they
+    take the colours only (detail there would need textures of their own: bytes in their packs).
+  - `runes`: `{colour, role, where, step}`, rune-like glyphs (3 x 5 texels, `RUNES`) in a row along each texture's
+    long side, centred across it: where "centre" (the textures across the blade's middle) or "faces" (every texture
+    at least 7 x 10). Icons draw runes as a few dark pixels; drawn on from the icon they read as blotches (the owner,
+    2 Dec). The Steel and Rune Blades, the Rune and Ultra Tomahawks' heads.
+  - `mirror`: true, the head's blade copied to the other side of the shaft (`Weapon.mirror`: the blade's and tip's
+    polygons wholly on one side, past 1 unit, mirrored across y = 0; the back spike stays, inside the new blade). The
+    Halberod (the Bishop's): +8 polygons, the halberd models 454 and 495 (limit 512); on a Bishop's own rig (weapon
+    batch) about 420-440.
+  - `shape`: `{head, handle}`, the head past its base scaled out from there and the handle behind the hand toward it,
+    normals again (the Gale Lance, the UK translation's "Nelson Lance", confirmed by the owner 2 Dec: head 1.35,
+    handle 0.55).
+  - `gem`: `{colour, t, size, on}`, an octahedron round the head near its base (+8 polygons; Gungnir's gold gem);
+    `on`: the role it sits on. `shape: "gaps"` (`Weapon.gaps`): a mace's jewel between its flanges (8 flanges at 45
+    degrees): four flat diamonds facing out in alternate gaps, at t across the flanges' span and `size` of their
+    reach, +4 (Rogan's mace sub-model 509; an octahedron, +8, would be 513). Radial diamonds in the gaps (the first
+    try) are edge-on or behind a flange from every side; the core coloured reads as a stripe (and on Leon's runs below
+    the flanges). The Geo Hammer (owner, 2 Dec).
+  - `cap`: `{colour, f}`, a pyramid guard's point turned into a jewel, flush with its faces (`Weapon.cap`): each face
+    meeting at the point where the blade leaves the guard cut across f (0.4) of the way to its base, the part above
+    the jewel, +1 polygon a face (the rapiers' six-faced cone +6, Spiriel's rapier sub-model 503; Edmund's four +4).
+    The Final Rapier (owner, 2 Dec: "replacing the upper end of the guard"; an octahedron above the point first, which
+    stood off it). The rapiers' `jewel` role, one triangle of the cone, is too small to see.
+  - `inner`: the item's jewel colour (owner, 2 Dec): on a model's inner part (role `inner[:plate role]`: a rod's
+    panel) the jewel's texels (`_tint_inner`: saturated, and of another hue than the plate's when the plate is
+    coloured) take it, the plate its role's colour; without an inner part, a `stud` where weapon_roles.json places
+    one: a four-sided pyramid on a face, +4. Without an item `inner` the inner part takes its plate's colour. The
+    gloves are parked (owner, 2 Dec: tackled at the end; the Pretty Glove's jewel reverted): weapon_roles.json keeps
+    the studs' places on Irene's, Kahn's and Hera's fists (the back, the side away from the thumb; Hera's 488 with
+    one), and Frank's and the Cyclops's glove draw a green jewel on their band (polygons 5-8) that an `inner:<role>`
+    would recolour; mapping their rims and band as Irene's (tried 2 Dec) showed that jewel on every glove item.
+  - `bands`: `[{to, colour}]`, sections of the shaft below the head (`Weapon.bands`), each from the last's end (the
+    head's first) to `to`, a fraction of the shaft's length: every shaft face cut across at each band's end, +1
+    polygon a face a band (Justin's and Waltz's flat arrow and quarrel 1, Jade's and Harold's three-finned ones 3:
+    Harold's quarrel sub-model 505, so two bands at most). The arrows' short band under the head (Steel, Robin, King,
+    Moonlight, Breaker: 0.15) and the quarrels' sections read from their icons head to tail (owner, 2 Dec): the
+    fletching is the guard, so a band the icon draws on the shaft is a band, not the guard's colour.
+- **Tomahawk hafts**: the disc's three textured tomahawk models (Obright/Horst 60a6fc62, Rock e47f0b44, David
+  c68e5362) have four haft faces on four textures; the geometry found one face as grip and three as guard (wider than
+  the grip limit), so the haft took the guard's colour. Overridden in weapon_roles.json (those faces: grip).
+- **Ratchet's shells**: tier 1's (b38a096c) and tier 2's (a16007ef) are the same 36 faces in the same order (a wide
+  block, a neck above and below, a wedge along one side); the geometry gave tier 2's wide block the head's colour
+  (blade, tip: its top) and tier 1's side wedge (the owner, 2 Dec: the shell's tip along the top). Tier 1 takes tier
+  2's roles face by face (weapon_roles.json).
+- **The rods' inner panel** (the owner, 2 Dec: "missing their interior designs"): every crook rod has a flat
+  three-polygon panel at x = 0 below the crook, two-sided (attribute byte 0, the plane flag, 1: SGL draws both sides;
+  the review render culled it as facing away until 2 Dec, so the sheets never showed it). Masqurin's and Grace's
+  (fb081b33, 0062cc33, 8f0c6122; Noon and Uryudo share 0062cc33) are textured: a red jewel with dark spokes on a grey
+  plate. Syntesis's, Hedva's, Marky's, Isabella's and Brigit's (eb51344f, 843c592d, b1dee609) are one flat colour, no
+  jewel. Role `inner` (weapon_roles.json, by model and polygon; geometry read it as blade or middle and took the
+  crook's colour): an item's `inner` (the icon's gem: red, blue, purple, green) colours the jewel's texels (saturation
+  over 0.4, `_tint_inner`) and the plate takes the blade colour by brightness, spokes kept; the flat panels take
+  Grace's jewel first (the owner, 2 Dec: every rod shows one): weapon_roles.json `graft`, the donor's attribute words
+  and textures (Grace:0:1's 8 x 2, 24 x 7, 24 x 9: +800 bytes, read from the disc at build time) onto polygons of the
+  same corners (`_graft`, `_add_textures`; apply's `sub` reader); Marky's rod sub-model, the fullest, 0x1B270 of
+  0x1C000 texture bytes. 0 polygons. Other two-sided parts the sheets hid until then, coloured all along: the rapiers'
+  cup guards, the wands' wings, the maces' flanges, Frank's and the Cyclops's claws, Gracia's staff head, Marky's
+  ankh, a katana guard face (single-colour textures or flat: no design lost).
 
 - **The disc's sword** (weapon slot of type Sword, 11): 18 of S3's 20 sword sub-models (Synbios, Julian, Medion,
   Eldar, Fynnding, Zero, Rogan; every tier) carry one sword, the same 31 flat polygons in the same order, two colours:
@@ -261,11 +387,21 @@ the pose only. So every sword a character holds draws one model. Wanted: a per-i
   grip; 20-28, 30 guard; 31-34 jewel (the builder's split, appended). The builder knows every model's roles
   (`Weapon.roles()`), so it can write a role table per model (or into a spare attribute bit, if SGL ignores one: to
   check) for models it builds (packs, weapon swaps).
+- **Every type**: the same hook for every weapon part; the role table per model is the builder's (88 disc models,
+  `Weapon.roles(type)` with the overrides). Many weapon parts are textured (Blade, Axe, Tomahawk, Mace, Anchor, Staff,
+  some wands, claws and gloves): their textures need tinting by role at load (in RAM before the VDP1 upload: the
+  weapon's textures are small, the tint a multiply per texel), or per-item tinted copies in the pack (load time).
+- **Per-item shapes, gems, mirrored blades and painted textures** are more than colour words: a lance with its own
+  proportions, a gem or the Halberod's second blade is its own weapon part (points, polygons), a painted blade, axe
+  (`project`) or rune-written head (`runes`) its own textures. A hook would load the item's
+  own weapon part or textures (from the pack, at combat start: a small read) instead of recolouring.
+- **Body weapons** (Turk's anchor): no weapon part, so the hook recolours body parts 15, 17 and 36 of his slot 1
+  sub-model (their attribute records, the mesh's part table) and tints his textures 78-96 and 110-113 by role (and the
+  copy of 13 for the wrap's third face); the data is the same 8 colours per item plus that part list
+  (weapon_roles.json `body`).
 - **Decisions for the hook**: (1) bake the jewel split into every sword model (+4 polygons each, Rogan 511 of 512) or
-  only where it fits; (2) Produn's textured blade: tint its texture in RAM before the VDP1 upload, or leave it; (3)
-  items without a spec keep the model's own colours; (4) other weapon types (Rapier, Blade, Knife, Spear, ...) take
-  the same roles when their colours are done (the Rapier: diamond blade +2 for a fuller, pyramid guard centre faces
-  the jewel at 0).
+  only where it fits; (2) textured weapons: tint at load, or leave them; (3) items without a spec keep the model's own
+  colours; (4) the Rapier's fuller (+2: its diamond blade becomes six-faced) baked into every rapier model or not.
 
 ## Not yet
 

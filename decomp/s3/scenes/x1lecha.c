@@ -1,6 +1,7 @@
 /* X1LECHA.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -1540,10 +1541,10 @@ ORIG(0x060623C0) undefined4 f_060623C0(int param_1,uint *param_2)
   
   iVar1 = x002_get_unit_record(param_1);
   pbVar7 = (byte *)(iVar1 + 0x78);
-  *param_2 = (uint)*pbVar7;
-  if (*pbVar7 < 0x48) {
+  *param_2 = (uint)CLS_P78(pbVar7);
+  if (CLS_LE71(CLS_P78(pbVar7))) {
     uVar2 = 0xfffffffb;
-    if (*pbVar7 < 0x80) {
+    if (WIDE_SEL(CLASSES, *pbVar7 < 0x80, 1)) {      /* (always true after the tier test on the Saturn; the PC's wide class can be 0x80 and up) */
       pcVar6 = (char *)0x60648c8;
       iVar3 = x002_flag_test(0x15f);
       if (iVar3 == 0) {
@@ -1553,7 +1554,7 @@ ORIG(0x060623C0) undefined4 f_060623C0(int param_1,uint *param_2)
         pcVar5 = &(*(volatile u8 *)0x060648CA);
         pcVar4 = &(*(volatile u8 *)0x060648C9);
         for (; *pcVar6 != -1; pcVar6 = pcVar6 + 4) {
-          if ((*pcVar6 == param_1) && ((int)*pcVar4 == (uint)*pbVar7)) {
+          if ((*pcVar6 == param_1) && ((int)*pcVar4 == (uint)CLS_P78(pbVar7))) {
             if (0x13 < *(byte *)(iVar1 + 0x13)) {
               *param_2 = (int)*pcVar5;
               return 0;
@@ -1769,8 +1770,8 @@ ORIG(0x060628B0) undefined4 f_060628B0(char param_1)
     if (0 < iVar2) {
       do {
         iVar3 = x002_get_unit_record((int)*psVar5);
-        if (((*(byte *)(iVar3 + 0x13) < 0x14) && (*(byte *)(iVar3 + 0x78) < 0x48)) ||
-           (*(byte *)(iVar3 + 0x78) < 0x20)) {
+        if (((*(byte *)(iVar3 + 0x13) < 0x14) && CLS_LE71(CLS_REC((u8 *)iVar3))) ||
+           CLS_LE31(CLS_REC((u8 *)iVar3))) {
           iVar6 = iVar6 + 1;
         }
         iVar4 = iVar4 + 1;
@@ -1801,7 +1802,7 @@ ORIG(0x06062AD4) void f_06062AD4(int param_1,int *param_2)
       iVar1 = *param_2;
       param_2 = param_2 + 1;
       iVar1 = x002_get_unit_record(iVar1);
-      x003_msg_arg_set((uint)*(byte *)(iVar1 + 0x78),3);
+      x003_msg_arg_set((uint)CLS_REC((u8 *)iVar1),3);
       f_06062954(0xa07,param_1);
     } while (iVar2 < param_1);
   }

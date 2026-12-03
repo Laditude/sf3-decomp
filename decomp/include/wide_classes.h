@@ -20,6 +20,7 @@
  *   CLS_NAME(r)             MON_ID(r), but the PC's wide class first: the id the class name message (0x19F + id) is keyed by
  *   CLS_GT31/GT71/LE31/LE71(c)   the tier tests of a class value c
  *   CLS_PROMO1(c)           the class a first promotion gives: c + 32
+ *   CLS_P78(p)              the same for a pointer p to the record's class byte (+0x78; Ghidra-style scene code holds it)
  *   CLS_ROW_OK(p, hiplane, base, cls)  a class row p's class equals cls
  *   CLS_TRY(r) / CLS_UNDO(r)  X007/X008's "would it equip once promoted" test: r[0x78] += 32 and back
  */
@@ -53,9 +54,15 @@ static inline u8 *pc_cls_hi(u32 plane, u32 i)
     return (u8 *)PC_IDX_SUB(CLASSES, plane) + i;
 }
 
+/* the scratch record (X002's unit 127, 0x06030EF0, exports 34/35) is off the 0xB0 grid: it takes element 127 (the plane's one free
+ * unit index below the monsters), not the cell it falls in (122) by accident (wfix, review finding 3) */
+#define PC_CLS_SCRATCH      0x06030EF0u
+#define PC_CLS_SCRATCH_I    127u
+
 static inline u32 pc_cls_unit_i(const u8 *r)
 {
     u32 a = (u32)r - PC_CLS_REC0;
+    if ((u32)r - PC_CLS_SCRATCH < PC_CLS_RECSZ) return PC_CLS_SCRATCH_I;
     return a < PC_CLS_UNIT_N * PC_CLS_RECSZ ? a / PC_CLS_RECSZ : PC_CLS_PLANE_N;
 }
 
@@ -75,6 +82,13 @@ static inline void pc_cls_unit_copy(const u8 *src, u8 *dst)
     u32 s = pc_cls_unit_i(src), d = pc_cls_unit_i(dst);
     if (s >= PC_CLS_UNIT_N || d >= PC_CLS_UNIT_N) return;
     *pc_cls_hi(CLASS_PL_UNIT, d) = *pc_cls_hi(CLASS_PL_UNIT, s);
+}
+
+/* a unit record cleared or started again (x012_monster_init): its hi byte goes with it */
+static inline void pc_cls_unit_clear(const u8 *r)
+{
+    u32 i = pc_cls_unit_i(r);
+    if (i < PC_CLS_UNIT_N) *pc_cls_hi(CLASS_PL_UNIT, i) = 0;
 }
 
 /* the tier of a class: the table's, else the original's ranges */
@@ -109,6 +123,7 @@ static inline void pc_cls_undo(u8 *r) { pc_cls_put(r, (s32)pc_cls_try_saved); }
 
 #define CLS_REC(r)              WIDE_SEL(CLASSES, ((r)[0x78]), pc_cls_get((const u8 *)(r)))
 #define CLS_PUT(r, v)           WIDE_SEL(CLASSES, ((r)[0x78] = (v)), pc_cls_put((u8 *)(r), (v)))
+#define CLS_P78(p)              CLS_REC((const u8 *)(p) - 0x78)
 #define CLS_NAME(r)             WIDE_SEL(CLASSES, MON_ID(r), pc_cls_name((const u8 *)(r)))
 #define CLS_GT31(c)             WIDE_SEL(CLASSES, ((c) > 31), pc_cls_tier(c) >= 1)
 #define CLS_GT71(c)             WIDE_SEL(CLASSES, ((c) > 71), pc_cls_tier(c) >= 2)
@@ -128,6 +143,7 @@ typedef u8 class_t;
 
 #define CLS_REC(r)              ((r)[0x78])
 #define CLS_PUT(r, v)           ((r)[0x78] = (v))
+#define CLS_P78(p)              (*(p))
 #define CLS_NAME(r)             MON_ID(r)
 #define CLS_GT31(c)             ((c) > 31)
 #define CLS_GT71(c)             ((c) > 71)

@@ -6,6 +6,7 @@
  * "1", "0"; the code is 0x06088054-0x06089F00, data after it (the second promotions, the skill steps, the sound
  * test's limits, the voices, the options' limits, two compressed images). 12 functions, all in C. */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* BANK_PLACE_MSG: the scenes' names */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the second page (L / R) */
 
@@ -106,6 +107,13 @@
 #define S_ALL_ITEMS         0x06088D80              /* "All Item Honjin" */
 #define PROMO2              ((s8 *)0x06089F00)      /* the second promotions: {character, class, next class, 0}, -1
                                                        ended (as X024's) */
+/* a second promotion row's class and next class (X024's P2_CLS / P2_NEXT: the PC's wide classes keep the high bytes in CLASS_PL_P2 at row * 2, row * 2 + 1;
+ * this copy of the table has X024's row order) */
+#ifdef PLATFORM_PC
+#define P2_ROW(p)           (((u32)(p) - (u32)PROMO2) / 4u * 2u)
+#endif
+#define P2_CLS(p)           WIDE_SEL(CLASSES, ((p)[1]), pc_cls_row_get((const u8 *)(p) + 1, CLASS_PL_P2, P2_ROW(p)))
+#define P2_NEXT(p)          WIDE_SEL(CLASSES, ((p)[2]), pc_cls_row_get((const u8 *)(p) + 2, CLASS_PL_P2, P2_ROW(p) + 1))
 #define SKILL_STEPS         ((s16 *)0x06089FF4)     /* a weapon skill's points to its next level: 70, 150, 250, 250 */
 #define SOUND_MAX           ((s32 *)0x06089FFC)     /* the sound test's last ids: music 0x47, jingles 9, effects 0x95,
                                                        voices 0x222 */
@@ -284,7 +292,7 @@ static inline __attribute__((always_inline)) void x018_member_row(u32 win, s32 i
     x003_number(id, 2, win, 0, y);
     x003_string((u32)x002_record(id), win, 40, y);
     x003_number(x002_nibble(id * 4), 2, win, 104, y);
-    x003_text_at(rec[120] + 0x19F, win, 0x90, y);
+    x003_text_at(CLS_REC(rec) + 0x19F, win, 0x90, y);
     x003_number(rec[19], 2, win, 0xC8, y);
     if (kind) {
         for (j = 0; j <= 3; j++, s += 4)
@@ -354,16 +362,16 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
                 x002_nibble_set(id * 4, v);
                 break;
             case 1:
-                c = rec[120];
-                if (c <= 31)
-                    c += 32;
+                c = CLS_REC(rec);
+                if (CLS_LE31(c))
+                    c = CLS_PROMO1(c);
                 else
                     for (p = PROMO2; p[0] != -1; p += 4)
-                        if (p[0] == id && p[1] == c) {
-                            c = p[2];
+                        if (p[0] == id && P2_CLS(p) == c) {
+                            c = P2_NEXT(p);
                             break;
                         }
-                if (c == rec[120]) rec[19] = 1;
+                if (c == CLS_REC(rec)) rec[19] = 1;
                 x033_set_class(id, c);
                 if (id == 31) {
                     *(s16 *)(x002_record(31) + 44) = 0x12A;

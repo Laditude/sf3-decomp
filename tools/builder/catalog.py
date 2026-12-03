@@ -1325,6 +1325,23 @@ def files_limit(cat, room, on, settings):
     return lim, names
 
 
+_BANKS = {}
+def text_bank_sizes(track1):
+    """[(name, bytes)] of the text banks (the X5*.BIN files) of the disc image's first track, [] when it can't be read: the
+    original Japanese text's banks are 47-60 KB, which is why that text needs the 4 MB cartridge (PD_STANDALONE.md 9.1)"""
+    if not track1 or not app_paths.REPO: return []
+    try:
+        key = (track1, os.path.getmtime(track1), os.path.getsize(track1))
+        if key not in _BANKS:
+            d = app_paths.repo_path('tools', 'disc')
+            if d not in sys.path: sys.path.append(d)
+            from iso import Iso
+            _BANKS[key] = sorted((r['name'], r['size']) for r in Iso(track1).walk() if re.match(r'X5.*\.BIN$', r['name']))
+        return _BANKS[key]
+    except Exception:
+        return []
+
+
 def plan(cat, sel, env):
     """ENV: {discs: {slot: discs.identify() result}, patch: discs.patch_folder() result, output_dir,
     recipes: {name: check(plan) -> [problems]}}"""
@@ -1466,6 +1483,12 @@ def plan(cat, sel, env):
             if pick == 'japanese':
                 if d['have'] == 'original' and d.get('region') == 'Japan':
                     if d['slot'] not in japanese_text: japanese_text.append(d['slot'])
+                    banks = text_bank_sizes(((env.get('discs') or {}).get(d['slot']) or {}).get('track1'))
+                    if banks:        # the plan shows the banks that put GFS's directory table on the cartridge (3 Dec 2026)
+                        big = max(banks, key=lambda b: b[1])
+                        issues.append({'level': 'info', 'item': i, 'tech': 'japanese text banks: ' + ', '.join(f'{n} {z}' for n, z in banks),
+                                       'text': wording.t('msg.plan.text_choice_bank_sizes', slot=d['name'], count=len(banks),
+                                                         small=f'{min(z for n, z in banks):,}', large=f'{big[1]:,}', largest=big[0])})
                 else:
                     issues.append({'level': 'bad', 'item': i, 'text': wording.t('msg.plan.text_choice_needs_the_japanese_disc', slot=d['name'])})
             elif d['slot'] in japanese_text:
