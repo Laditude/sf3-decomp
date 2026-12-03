@@ -853,6 +853,29 @@ def friendship():
         ro, rh = c.run(0x06085FDC, (a, b))
         print(f'    pair {a:#x},{b:#x} (S3 {s3}, PD {pd}, {k}): x013_pair_rate off {ro[0]}, on {rh[0]}')
 
+def pd_specials():
+    """PD_SPECIALS (2 Dec 2026; SYNTHETIC records, X013 only): off against on (builds b/off and b/on of `build_modules.py --opt PD_SPECIALS X013`).
+    x013_in_list (0x06082608) for 0xFE on the antimagic list 0x060871AC and 0xFF on the slow list 0x06087160 (and each on the other list, and
+    an old member as controls); x013_specials (0x060839D4, the candidate list of the attack, mask 1, and the counter, mask 2) for a monster
+    record (unit 0x80) with four 0xFE, one with four 0xFF, one with Critical Hit (1) as a control; the bytes that differ between the modules"""
+    _dirs('b/off', 'b/on')
+    c = Case('X013', 0x06080000)
+    dif = [(0x06080000 + i, a, b) for i, (a, b) in enumerate(zip(c.off, c.on)) if a != b]
+    print('[pd_specials] bytes differing in X013 off/on: %d %s' % (len(dif), [(hex(a), x, y) for a, x, y in dif]))
+    for lab, sid, lst in (('0xFE on antimagic', 0xFE, 0x060871AC), ('0xFF on slow', 0xFF, 0x06087160), ('0xFE on slow', 0xFE, 0x06087160),
+                          ('0xFF on antimagic', 0xFF, 0x060871AC), ('0x8B on antimagic (control)', 0x8B, 0x060871AC), ('0xF3 on slow (control)', 0xF3, 0x06087160)):
+        ro, rh = c.run(0x06082608, (sid, lst))
+        print(f'    x013_in_list({lab}): off {ro[0]}, on {rh[0]}')
+    for lab, sp in (('4 x 0xFE (Cursed Siren)', 0xFE), ('4 x 0xFF (Dazzle Curse)', 0xFF), ('4 x 1 (control)', 1)):
+        for mask, mn in ((1, 'attack'), (2, 'counter')):
+            c = Case('X013', 0x06080000)
+            r = rec(c, 0x80)
+            c.plant(r + 0x38, bytes([sp] * 4)); c.plant(r + 0xAE, bytes([0]))
+            out = SCR + 0x400
+            ro, rh = c.run(0x060839D4, (0x80, mask, out))
+            ids = lambda x, n: [hex(word(x[1][0], out + 4 * k)) if word(x[1][0], out + 4 * k) is not None else '-' for k in range(n)]
+            print(f'    x013_specials(unit 0x80, {lab}, {mn} mask {mask}): off returns {ro[0][1]} {ids(ro, ro[0][1])}, on returns {rh[0][1]} {ids(rh, rh[0][1])}')
+
 CASES = {
     'parts_pool': parts_pool, 'pcm_return': pcm_return,
     'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
@@ -868,7 +891,7 @@ CASES = {
     'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
     'save_dir': save_dir, 'save_dir_pd': lambda: save_dir(True),
-    'yasha': yasha, 'difficulty_always': difficulty_always, 'garosh': garosh, 'reserves': reserves, 'friendship': friendship,
+    'yasha': yasha, 'difficulty_always': difficulty_always, 'garosh': garosh, 'reserves': reserves, 'friendship': friendship, 'pd_specials': pd_specials,
 }
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES):

@@ -799,6 +799,16 @@
 #define OPT_PD_FRIENDSHIP_RATES 0
 #endif
 
+/* X013 data, specials 0xFE (Cursed Siren) and 0xFF (Dazzle Curse): Scenario 3's rows 254 and 255 of the special table (0x06086D18, 4 bytes a
+ * row: trigger mask, three power bytes) are all zero, so neither can ever be picked (trigger 0), and neither is on a status list. The Premium
+ * Disc sets the trigger byte to 1 (attack; power 0 / 0 / 0, nothing added to the damage), puts 0xFE on the antimagic list (0x060871AC, status
+ * 57) and 0xFF on the slow list (0x06087160, status 53): 10 bytes of data, no code (the PD's X013 code for them is S3's). Only the PD's Iom of
+ * Special Battle 8 (monster ids 0x7C and 0x7D, four such specials each) carries them. Catalog pd-specials; the user's answer CM1, 14 Nov 2026
+ * ("it's considered a correction"): on in every Definitive build. Definitive */
+#ifndef OPT_PD_SPECIALS
+#define OPT_PD_SPECIALS 0
+#endif
+
 /* X013 (support types 15-24 and their effects; Restored Friendships, phase 1): the friendship types the original never gave anyone, as the
  * user asked (12-13 Nov 2026): HP and MP regeneration (types 15, 16: 1 / 2 / 4 / 6 at friendship level 1-4, at the unit's turn end, within
  * what is missing), a resistance to one element (17-22: fire, ice, spark, wind, light, dark; 8 / 15 / 25 / 40) and to the groups fire +
