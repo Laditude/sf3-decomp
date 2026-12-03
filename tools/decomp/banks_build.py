@@ -1948,12 +1948,8 @@ def banks(a):
     if 'SINGLE_WEAPON' in on_switches():             # (3 Dec 2026, Single Weapon) start weapons of another type than the drawn one, in the disc's own ids
         sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
         import single_weapon
-        sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
-        import characters as chars_
-        own33 = open(os.path.join(WORK, SCEN, 'X033.BIN'), 'rb').read()      # (sw4) the scenario's own class rows first, S3's for a row it lacks
-        kit = single_weapon.apply_to_rows(rows33, int(on_switches()['SINGLE_WEAPON']), SCEN, open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read(),
-                                          own33, chars_.PLACES[SCEN]['stats'][0][1], (s3x33, 0x1030))
-        rep.append(f"Single Weapon: {len(kit)} of {SCEN}'s start weapons replaced by the cheapest of the character's drawn type (class rows of {SCEN}'s own X033, S3's for a row it lacks)")
+        kit = single_weapon.apply_to_rows(rows33, int(on_switches()['SINGLE_WEAPON']), SCEN, open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read(), bytes(x33), 0x1030)
+        rep.append(f"Single Weapon: {len(kit)} of {SCEN}'s start weapons replaced by the cheapest of the character's drawn type (class rows of S3's X033)")
     # their item words (+4-+0xB) with the registry's ids
     for k in range(0, len(rows33), 32):
         for f in range(4, 12, 2):
