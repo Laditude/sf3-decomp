@@ -212,7 +212,12 @@
 /* COMBAT_FAST_LOAD (the user's load-time priority, 30 Nov 2026; Work/runs/agents/2026-12-01_entryprof.md): X013's x013_action 0x06080B5C
  * (two) and x013_cast 0x06083D7C (one) leave out their s1st_frame_wait(1) calls (2 V each at 30 fps), which pace the command script's
  * building in the dark before X014's first command. Nothing runs in them but 1ST's frame jobs (the scene tasks are off, X013 queues no
- * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter. Off, X013 is byte-identical.
+ * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter.
+ * Exit (3 Dec 2026, branch combat-exit-read-2): X014's cmd 9 (EXP, gold) starts X002 export 4 (the battle map and ITEM_CG into the CD buffer)
+ * from the message wait, as soon as X031's read has ended and nothing else loads (x014_message / x014_wait_ahead / x014_map_try), not after the
+ * script; a likely level-up (its animation read) starts it in x014_levelup before its last fade. The tail of x014_scene skips its own flush
+ * and prefetch while the map's load slot still has sectors left. Same reads, same files, same order, sooner; not on the PC.
+ * Off, X013 and X014 are byte-identical.
  * Catalog core/quality-of-life/combat-fast-load.json, preset definitive */
 #ifndef OPT_COMBAT_FAST_LOAD
 #define OPT_COMBAT_FAST_LOAD 0
