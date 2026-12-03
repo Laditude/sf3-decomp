@@ -2219,3 +2219,5 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 2 Dec 2026, Premium Disc specials (branch pd-specials)
 - PD_SPECIALS (Core > Unification, Definitive preset, the user's CM1 answer "it's considered a correction"): Cursed Siren (0xFE) and Dazzle Curse (0xFF) take the PD's X013 data: table rows 254/255 trigger 0 -> 1 (0x06087110), 0xFE on the antimagic list (0x060871B1), 0xFF on the slow list (0x06087168). 10 data bytes in `decomp/s3/x013.c`, no code, no disc read; only the PD's Iom of Special Battle 8 carry them. Off: byte-identical.
+## 3 Dec 2026, Enemy Criticals (branch enemy-criticals)
+- ENEMY_CRITICALS (options.h): monster records with four blank specials get Critical Hit in +0x28; data only. S3 by x019.c + x019_crit.h (97 DATA_AT lines, tools/decomp/enemy_criticals_gen.py), S1/S2/PD by banks_build.py over their records (101/119/89), bank rows by monsters.bank_rows(criticals=). Map objects (+0x36 = 1) stay blank. Off: X019 build identical to main's. Test: tools/decomp/enemy_criticals_test.py.
