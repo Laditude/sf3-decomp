@@ -219,6 +219,10 @@ class Host:
     # ---- control --------------------------------------------------------------------------
     def load_game(self, path):
         self._flush_frame(); self._mem = None
+        # (3 Dec 2026) one kind of slash: the core names the game's backup RAM file from the path after its last '/', so a glob'd
+        # 'dir/sub\name.cue' (a job's glob.glob) gave 'sub\name.bkr' and the SYNTHETIC backup RAM a test made was never read
+        # (usave us5: SF3GLOBAL and the S1 file missing, the S2 Standalone's boot 240 frames later)
+        path = path.replace(chr(92), '/')
         self._game = GameInfo(path.encode(), None, 0, None)
         if not self.lib.retro_load_game(C.byref(self._game)): raise RuntimeError('core refused the game')
         av = AVInfo(); self.lib.retro_get_system_av_info(C.byref(av)); self.fps = av.timing.fps
