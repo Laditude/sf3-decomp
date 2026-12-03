@@ -1657,9 +1657,18 @@ void bprep_main(u32 bank, s32 file)
     if (t->magic == BPREP_MAGIC && file) k = t->bank_pic[bank & 3];
     pic = k < t->n && k < BPREP_PICS_MAX;
     if (pic) {
+        u32 at = t->pic[k].offset;
+        if (t->version >= 3 && t->film_n > 1) {      /* the film's frames (BP21 A): the battle's number modulo their count */
+            s32 b = MEMS16(GS + 0x18);
+            s32 m = b - t->film_first;
+            while (b >= t->film_n) b -= t->film_n;
+            if (b < 0) b = 0;
+            if (m >= 0 && m < t->film_len && m < BPREP_FILM_MAP_MAX && t->film_map[m] < t->film_n) b = t->film_map[m];   /* the sheet's choice (BP21) */
+            at += (BPREP_FILM_PICK ? 0 : b) * BPREP_PIC_STRIDE;
+        }
         for (i = 0; i < BPREP_PIC_COLOURS; i++) saved_cram[2][i] = MEM16(BPREP_CRAM + 2 * i);
         file_idle(file);                /* (X002 has just read the overlay from it) */
-        s1st_load_at(file, BPREP_BUF, t->pic[k].offset, t->pic[k].bytes);
+        s1st_load_at(file, BPREP_BUF, at, t->pic[k].bytes);
         show(grid);
     } else {                            /* no picture (BP13): the back screen (and the windows) */
         VREG(R_BGON) = grid ? saved_regs[R_BGON / 2] & BGON_NBG1 : 0;

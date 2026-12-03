@@ -236,7 +236,8 @@ def added_file_ids(switches, cue):
 def build_bprep(job, switches, work, modules, discs=None, scen='S3'):
     """the battle preparation screen's file (switch BATTLE_PREP; tools/decomp/bprep_build.py): its overlay with the build's
     switches, the 1ST pins checked against MODULES (the image's engine), and the scenario's picture from the player's
-    linked Scenario 1 disc (none without it: the screen shows black, BP13). Its path, for decomp_image.py --add"""
+    linked Scenario 1 disc (without it: stills of the scenario's own intro film from the linked disc or the PD, BP20; none
+    of those: black). Its path, for decomp_image.py --add"""
     out = os.path.join(work, 'bprep')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
@@ -244,6 +245,7 @@ def build_bprep(job, switches, work, modules, discs=None, scen='S3'):
     s1, s3 = linked_discs(discs).get('S1'), linked_discs(discs).get('S3')
     cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'bprep_build.py'), '--scenario', scen, '--out', out,
            '--modules', modules] + ([f'--disc=S1={s1}'] if s1 else ['--no-disc']) + ([f'--disc=S3={s3}'] if s3 else [])
+    cmd += [f'--film-from={k}={v}' for k, v in sorted(linked_discs(discs).items()) if k in ('S1', 'S2', 'S3', 'PD')]   # BP20: the intro films' stills, when there is no S1 disc
     if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, BPREP)):
         raise Failed(wording.t('msg.build.the_battle_preparation_screen_could_not'))
     return os.path.join(out, BPREP)
