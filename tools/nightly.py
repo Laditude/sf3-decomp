@@ -29,6 +29,10 @@ Steps (slots: what the job gives the queue's CPU budget):
   prison    1  S2's X1BTL221 built off and with FIX_PRISON_GLITCH (scenes.py); prison_stash_test the original's way and --fix
   fixbatch  1  the 14 modules of emu/fixbatch_test.py built off and with the Definitive preset (+ the batch B switches);
                its cases poison snapshot guests queue hud
+  pc_compile 2  (3 Dec 2026) SF3PC's tools/pc_check.py --src <this checkout> --jobs 2 on ALL units (no --changed-since): the
+               PLATFORM_PC compile of the shared game C (DECISIONS 3 Dec, S5 a); FAIL lists the failed units, one line each. 1 min
+               warm, 13-18 min cold (after any decomp/include or tools/decomp change). SKIP when SF3PC is missing. After fixbatch,
+               before ident (the C-only checks; fitcheck runs the changed units only, once a branch)
   branches  3  every unmerged branch with a worktree under Work/tmp/*/wt: commits behind main, merge conflicts y/n (git merge-tree), and
                on a clean merge that changes engine code, tools/decomp/fitcheck.py (S2, all-in-one) in a temporary worktree of the merge
   ident     1  the 35 modules packed (--pack --pack-keep) with no switch on, and (24 Nov 2026) the engine laid out from
@@ -164,7 +168,7 @@ SYNC_QUICK_WIN = ['1:20:27']
 
 # step: (slots, after, in the quick run)
 STEPS = {
-    'fast': (1, [], True), 'ext': (1, [], True), 'wide': (1, [], True), 'prison': (1, [], True), 'fixbatch': (1, [], True),
+    'fast': (1, [], True), 'ext': (1, [], True), 'wide': (1, [], True), 'prison': (1, [], True), 'fixbatch': (1, [], True), 'pc_compile': (2, [], False),
     'ident': (1, [], False), 'lockstep': (3, [], False),
     'img_s1': (3, [], False), 'img_s2': (3, [], False), 'img_s3': (3, [], False), 'img_pd': (3, [], False),
     'play_s1': (1, ['img_s1'], False), 'play_s2': (1, ['img_s2'], False), 'story_s3': (1, ['img_s3'], False),
@@ -194,7 +198,7 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off', 'aio') for k in
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
           'lockstep': ['ident'], 'img_aio': ['img_pd']}
 AIO_STEPS = list(AIO) + [f'story_{i[4:]}_{s}' for i in AIO for s in ('s3', 's1', 's2')] + ['sync_aio', 'load_aio', 'room_aio', 'all_build_aio']
-ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
+ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch', 'pc_compile',
          'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + AIO_STEPS[len(AIO):] + \
         [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off', 'aio')] + ['all_report', 'pc']
 # steps a default `queue` leaves out (`queue --only pc` runs them): the PC check needs the SF3PC project; the all-in-one's
@@ -923,6 +927,13 @@ def step_all_report(s):
         s.add(name, 'PASS' if ok else 'FAIL', why + note + f' ({table_md})')
 
 
+def step_pc_compile(s):
+    """SF3PC's pc_check.py on every unit of this checkout (3 Dec 2026; read only there: it caches under Work)"""
+    script = os.path.normpath(os.path.join(WORK, '..', 'SF3PC', 'tools', 'pc_check.py'))
+    if not os.path.isfile(script): return s.skip('pc_compile', 'SF3PC/tools/pc_check.py not found')
+    s.run('pc_compile', py(script, '--src', ROOT, '--jobs', 2), timeout=2 * 3600)
+
+
 def step_pc(s, ref=None):
     """the SF3PC project's nightly check of one commit (tools/nightly_pc.py there, run as it is: no pull, fetch or push)"""
     pcdir = os.path.normpath(os.path.join(WORK, '..', 'SF3PC'))
@@ -965,6 +976,7 @@ def run_step(date, name, ref=None):
         elif name.startswith('all_build_'): step_all_build(s, {'on': 'all', 'off': 'base', 'aio': 'aio'}[name[len('all_build_'):]])
         elif name == 'all_report': step_all_report(s)
         elif name == 'pc': step_pc(s, ref)
+        elif name == 'pc_compile': step_pc_compile(s)
         elif name.startswith('all_on_') or name.startswith('all_off_') or name.startswith('all_aio_'):
             _, tag, k = name.split('_'); step_all_drive(s, tag, int(k))
         else: raise SystemExit('no step ' + name)
