@@ -2187,3 +2187,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 2 Dec 2026, X006 window pointers in the scenes (branch x006-window-ptrs)
 - Scene functions that draw X006's block window themselves (S3 lib_scn02/06, lib_scnpipe, lib_xdisc; S1 lib_scnpipe_s1; S2 lib_scnpipe_s2, x1hnsn01, x1tank00: 13 functions) read the places/models through X006's pointers (0x06048960 / 0x060489B8, X006_WIN_PLACES / X006_WIN_MODELS in pc_sizes.h) and walk X006_N, as x006.c does; on the Saturn the macros are the old constants 0x0604AD00 / 0x0604AF80 and 64, so its objects are unchanged. Fixes the PC ship deck / battle ground blocks that were not drawn since wide ids phase 4.
+
+## 3 Dec 2026, Cleave and Pierce phase 1 (branch cleave-pierce)
+- ATTACK_AREA (with NEW_ATTACK_TARGETING): weapon areas Cleave 3x1 / Pierce 1x2 / 1x3 as an item modifier kind 23, scene mode A (one scene with the aimed unit, the others as area-spell lines): X012 (reach on straight lines, the AI's attack cell, the area list through export 18 with spell -1), X007 (the cursor lights the area), X013 (the units hit after the aimed unit's scene, EXP summed within 49, only the aimed unit counters). Mode B (a scene per unit) is phase 2. Catalog: Friendly Fire, XP Cap Removed, AI Enhancements (planned). Test emu/cleave_pierce_test.py (synthetic).
