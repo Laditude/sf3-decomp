@@ -26,8 +26,20 @@ def _repo():
     return r if os.path.isfile(os.path.join(r, 'decomp', 'include', 'options.h')) else None
 
 
+def _main_checkout(repo):
+    """REPO, or the main checkout when REPO is a git worktree (emu/paths.py main_checkout: Work sits beside the main checkout)"""
+    g = os.path.join(repo, '.git')
+    try:
+        with open(g, encoding='utf-8') as f: line = f.read().strip()
+    except OSError: return repo                       # a folder (the main checkout) or no .git
+    if not line.startswith('gitdir:'): return repo
+    gd = os.path.normpath(os.path.join(repo, line[7:].strip()))
+    main = os.path.dirname(os.path.dirname(os.path.dirname(gd)))
+    return main if os.path.basename(os.path.dirname(gd)) == 'worktrees' and os.path.isdir(main) else repo
+
+
 REPO = None if FROZEN else _repo()
-WORK = (os.environ.get('SF3_WORK') or os.path.normpath(os.path.join(REPO, '..', '..', 'Work'))) if REPO else None
+WORK = (os.environ.get('SF3_WORK') or os.path.normpath(os.path.join(_main_checkout(REPO), '..', '..', 'Work'))) if REPO else None
 if WORK and not os.path.isdir(WORK): WORK = None
 
 
