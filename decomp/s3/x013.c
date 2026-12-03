@@ -2396,27 +2396,35 @@ ORIG(0x06083590) void x013_special_status(void)
 }
 
 #if ATTACK_AREA_A
-/* (ATTACK_AREA, mode A; the user's NA1-NA6) the other units a weapon's area covers (act +10 on: X007 worked the list out) are hit after the
- * aimed unit's whole attack as an area spell's targets are: each one switched to (X014 commands 32, 10, 0, 11, 0 as x013_next_target
- * puts them), then a plain weapon hit (the hit roll, the damage, the snapshot HP; no critical, no special, no counter: those are the
- * aimed unit's, put back after), its line (command 33, command 23: message 0x8BE and the damage) or the miss line (the aimed unit's
- * miss message), the unit down. Each hit adds its damage EXP and points; the points are worked out once for the others and added to
- * the aimed unit's, at most 5 (x013_e90_hundreds5's limit), the EXP held to 49 (x013_exp_jitter's). A helper (HELPER, in a dead tail) */
+/* (ATTACK_AREA, mode A; the user's NA1-NA6, CP4 "B", CP7 of 3 Dec 2026) the other units a weapon's area covers (act +6 the count, +8 the
+ * units: X007 worked the list out) are worked out after the aimed unit's whole attack, but the combat scene shows the aimed unit
+ * alone: what happens to each other unit is written as a short script of its own (not into the scene's, SCRIPT_PTR pointed at the
+ * action's +0x20 on) which X007 plays on the battle map after the scene (x007_area_notes): x013_next_target's {32} {10, unit} {0, 20} {11} {0, 10},
+ * then {99, damage} (a hit:
+ * "{unit} took {damage} Cleave damage from {attacker}!") or {36, unit} {31, 0x8CF / 0x8D0} (the unit blocks / dodges: its own line,
+ * X014's miss kind as the scene's lines choose it), then the unit down's lines (x013_unit_down: {36, unit} {31, message}, a drop's
+ * {36} {38} {31}); -1 ends it. The hit is a plain weapon one (the hit roll, the damage, the snapshot HP; no critical, no special, no
+ * counter: those are the aimed unit's, put back after). Each hit adds its damage EXP and points to the aimed unit's (in the scene's
+ * EXP line); the points are worked out once for the others, at most 5 (x013_e90_hundreds5's limit), the EXP held to 49
+ * (x013_exp_jitter's). A helper (HELPER, in a dead tail) */
 HELPER(0x06083BC4)
 ORIG(0x06083BC4) s32 x013_area_one(s32 i)
 {
+    s32 n = ACT_COUNTER, b4 = VAR16S(0x06087EB4);
     x013_next_target(i);
-    if (s3_unit_record(ACT_TARGET)[0x45] & 2) {
-        x013_cmd3(23, 0x8BE, 0);
-        return 0;
-    }
+    if (s3_unit_record(ACT_TARGET)[0x45] & 2) return 0;       /* a unit that can't be attacked: nothing */
+    ACT_CRIT = 0;                                             /* the critical, the special and the counter are the aimed unit's */
+    ACT_COUNTER = 0;
+    VAR16S(0x06087EB4) = 0;
+    VAR8(0x06087EA5) = 0;
     x013_attack_hit(0);
+    ACT_COUNTER = n;
+    VAR16S(0x06087EB4) = b4;
     if (ACT_EA2) {
-        x013_say_8D1();
+        x013_cmd1(98);                                        /* CP4 "B": its own line, blocks or dodges (X007 chooses it) */
         return 0;
     }
-    x013_cmd1(33);
-    x013_cmd3(23, 0x8BE, ACT_AMOUNT);
+    x013_cmd2(99, ACT_AMOUNT);
     x013_unit_down(ACT_TARGET);
     x013_damage_exp();
     x013_damage_points();
@@ -2426,16 +2434,12 @@ ORIG(0x06083BC4) s32 x013_area_one(s32 i)
 HELPER(0x060805AC)
 ORIG(0x060805AC) void x013_area_hits(void)
 {
-    s32 i, any = 0, c = ACT_CRIT, n = ACT_COUNTER, b4 = VAR16S(0x06087EB4), e90 = ACT_E90;
-    ACT_CRIT = 0;
-    ACT_COUNTER = 0;
-    VAR16S(0x06087EB4) = 0;
-    VAR8(0x06087EA5) = 0;
+    s32 i, any = 0, e90 = ACT_E90, sp = SCRIPT_PTR;
+    if (ACT_COUNTER && SNAP_HP(x013_snap_find(*(s16 *)(ACT_F4C + 8))) > 0) return;     /* the aimed unit counters: no Cleave / Pierce effect (CP7) */
+    SCRIPT_PTR = ACT_F4C + 0x20;
     ACT_E90 = 0;
     for (i = 1; i < *(s16 *)(ACT_F4C + 6); i++) any |= x013_area_one(i);
-    ACT_CRIT = c;
-    ACT_COUNTER = n;
-    VAR16S(0x06087EB4) = b4;
+    SCRIPT_PTR = sp;
     ACT_TARGET = *(s16 *)(ACT_F4C + 8);
     if (any) {
         ACT_EA2 = 0;
@@ -3420,7 +3424,11 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     ACT_WAIT(1);
     *(s16 *)MEM32(0x060884B0) = VAR16S(0x06087F50);
     *(s16 *)MEM32(0x060884BC) = VAR16S(0x06087E7C);
+#if ATTACK_AREA_A
+    *(s16 *)MEM32(0x060884C8) = *(s16 *)ACT_F4C ? *(s16 *)(ACT_F4C + 6) : 1;      /* (CP7) the scene shows a weapon's aimed unit alone: X014's target count is 1 */
+#else
     *(s16 *)MEM32(0x060884C8) = *(s16 *)(ACT_F4C + 6);
+#endif
     *(s16 *)MEM32(0x060885AC) = VAR16S(0x06087EB4);
     *(s16 *)MEM32(0x060885B8) = VAR16S(0x06087EB6);
 }

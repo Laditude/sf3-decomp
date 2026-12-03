@@ -17,7 +17,14 @@ modeb (3 Dec, phase 2; FIX_ON the ATTACK_AREA=2 build, FIX_OFF areas off): x013_
   counter, EXP / points cut to what is left, the new total written back)
 killcredit (FIX_ON the ATTACK_AREA=1 or 2 build, FIX_OFF the original): x013_results credits a counter kill to the aimed unit
 x007: x007_command_targets (0x06059704) kind 0 with the on-build X012 installed: the list x007_target_pick lights (the aimed unit and the area), count 3 / 1
-single: x013_action with no area weapon: the on build writes exactly what the off build writes (an ordinary attack)"""
+single: x013_action with no area weapon: the on build writes exactly what the off build writes (an ordinary attack)
+cp7 (3 Dec 2026 phase 4; FIX_ON the ATTACK_AREA=1 build): the scene shows the aimed unit alone and the other units' damage is a notice on the battle map
+  notes13: x013_action's main script holds the aimed unit's lines only; the side script at the action's +0x20 holds each other unit's (a hit {99, damage}, a miss {98}); each
+    damage equals the one an ordinary single-target attack on that unit gives (the same random answers, no critical), a miss for every extra when the roll says so, the unit's own
+  counter: x013_area_hits with the aimed unit's counter flag and HP: it stops the effect (no side script, EXP and the snapshot untouched), the aimed unit down (no counter) does not
+  notes07: X007's x007_area_notes (the HELPER 0x06058028): show 0 takes the damage off (X002 export 55) and shows nothing; show 1 sets the arguments and shows the sentence (its
+    codes read at x003_say), the miss's own line (0x8CF / 0x8D0 by X014's kind), the unit-down lines; the kind from the weapon's modifier (Cleave / Pierce); a wide line broken in two
+  raw: X003's x003_msg_size on the notice's codes at an address: the width of the sentence with the unit names (the text's own, in the engine's English font)"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv, _argv = sys.argv[:1], sys.argv
@@ -213,21 +220,199 @@ def action(area=True):
     return c, ro, rh, act
 
 
+# the words each command carries (docs/ENGINE_NOTES.md "Battle Skip": X014's runner), 98 / 99 this mode's own (a miss, a hit's damage)
+CMDW = {c: 0 for c in range(100)}
+CMDW.update({c: 1 for c in (0, 2, 4, 25, 26, 3, 10, 30, 31, 34, 35, 36, 37, 38, 39, 48, 49, 99)})
+CMDW.update({c: 2 for c in (9, 23, 28, 40, 41, 42, 43, *range(51, 61), 62, 63, 64)})
+CMDW[27] = 3
+
+
+def parse(words):
+    """a command script as [(command, words...)] up to the -1"""
+    out, i = [], 0
+    while i < len(words) and words[i] != -1:
+        c = words[i]; n = CMDW.get(c, 0)
+        out.append((c,) + tuple(words[i + 1:i + 1 + n])); i += 1 + n
+    return out
+
+
+def side_of(m, act, n=52):
+    return parse(act_words(m, act + 0x20, n))
+
+
+def run_area(rnd=50, ids=None, area=3, counter_unit=None):
+    """x013_action on the on build with the planted weapon area (three enemies on a line), random answering rnd; the side script pre-filled with -1 as x007_area_list does"""
+    c = Case('X013', 0x06080000)
+    R = c.R.c
+    cells = {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)}
+    ca = Case('X012', 0x06070000)
+    ca.R = c.R
+    setup(ca, area, cells)
+    ids = ids or [ENEMY[1], ENEMY[2], ENEMY[3]]
+    act = SCR + 0x2000
+    c.plant(act, be(0, 2) + be(0, 2) + be(0, 2) + be(len(ids), 2) + b''.join(be(u, 2) for u in ids) + be(0xFFFF, 2) + bytes(40))
+    c.plant(act + 0x20, be(0xFFFF, 2) * 52)
+    c.stub(0x060137BC, [rnd] if not isinstance(rnd, list) else rnd)
+    c.stub(0x060111C0, [0])
+    ro, rh = c.run(0x06080B5C, (ATT, act))
+    return c, ro, rh, act
+
+
+def single_damage(unit, rnd=50):
+    """the damage an ordinary attack of the actor on `unit` alone gives: the weapon without an area (the same build), command 27's first word"""
+    c = Case('X013', 0x06080000)
+    ca = Case('X012', 0x06070000)
+    ca.R = c.R
+    setup(ca, 0, {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)})
+    act = SCR + 0x2000
+    c.plant(act, be(0, 2) * 3 + be(1, 2) + be(unit, 2) + be(0xFFFF, 2) + bytes(40))
+    c.stub(0x060137BC, [rnd]); c.stub(0x060111C0, [0])
+    ro, rh = c.run(0x06080B5C, (ATT, act))
+    m = rh[1][0]
+    cmds = [x for x in parse(script_of(m)) if x[0] == 27]
+    return cmds[0][1] if cmds else None, m
+
+
 def action_checks():
-    c, ro, rh, act = action(True)
+    print('[action] x013_action, CP7 (the scene shows the aimed unit alone): SYNTHETIC Pierce 1x3 weapon, three enemies on a line north of unit 7')
+    c, ro, rh, act = run_area()
     m = rh[1][0]
     hits_n = (m.get(0x06087EB8, 0) << 8) | m.get(0x06087EB9, 0)
     hits = act_words(m, 0x06087EBA, 4)
     check(hits_n == 3 and sorted(hits[:3]) == sorted(ENEMY.values()), f'hit list: {hits_n} units {hits[:3]}')
     exp = (m.get(0x06087E80, 0) << 8) | m.get(0x06087E81, 0)
-    check(1 <= exp <= 49, f'EXP {exp} (1..49, summed over three hits)')
-    # the script: from 0x060C8000 to the pointer at 0x06087E74
-    end = rd32(m, 0x06087E74)
-    words = act_words(m, 0x060C8000, (end - 0x060C8000) // 2)
-    s = ' '.join(str(w) for w in words)
-    check(f'32 10 {ENEMY[2]} 0 20 11 0 10 33 23 {0x8BE}' in s and f'32 10 {ENEMY[3]} 0 20 11 0 10 33 23 {0x8BE}' in s,
-          f'the script holds both extra units\' lines (32 10 t 0 20 11 0 10 33 23 0x8BE d)')
-    print('   script:', s[:700])
+    check(1 <= exp <= 49, f'EXP {exp} (1..49, summed over three hits, in the scene\'s EXP line)')
+    main = parse(script_of(m))
+    flat = ' '.join(str(w) for x in main for w in x)
+    check(not any(x[0] in (10, 11, 99, 98) for x in main), f'the scene\'s script has no switch to another unit and no extra line: {len(main)} commands')
+    print('   main script:', flat[:300])
+    side = side_of(m, act)
+    units = [x[1] for x in side if x[0] == 10]
+    check(units == [ENEMY[2], ENEMY[3]], f'the side script switches to each extra unit: {units}')
+    dmg = {}
+    cur = None
+    for x in side:
+        if x[0] == 10: cur = x[1]
+        if x[0] == 99: dmg[cur] = x[1]
+    print('   side script:', ' '.join(str(w) for x in side for w in x)[:300])
+    # the standard formula: the damage an ordinary single-target attack on that unit gives (the same random answers, no critical)
+    for u in (ENEMY[2], ENEMY[3]):
+        d, _ = single_damage(u)
+        check(d is not None and dmg.get(u) == d, f'unit {u:#x}: the notice\'s damage {dmg.get(u)} == the ordinary attack\'s {d}')
+    # every extra misses (random 0: the aimed unit crits at once, the extras roll 1 in 32)
+    c, ro, rh, act = run_area(rnd=0)
+    m = rh[1][0]
+    side = side_of(m, act)
+    check([x[0] for x in side if x[0] in (98, 99)] == [98, 98], f'random 0: both extra units miss, each with its own marker 98 (no damage): {[x[0] for x in side if x[0] in (98, 99)]}')
+    check(not any(x[0] == 23 for x in parse(script_of(m))), 'the scene\'s script carries no line for them')
+
+
+def counter_checks():
+    print('[counter] x013_area_hits (0x060805AC): the aimed unit counters (flag set, still standing) -> no Cleave / Pierce effect; down -> the others are hit: SYNTHETIC planted snapshot')
+    res = {}
+    for name, aimed_hp, counter in (('counter', 5, 1), ('aimed down', 0, 1), ('no counter', 5, 0)):
+        c = Case('X013', 0x06080000)
+        ca = Case('X012', 0x06070000); ca.R = c.R
+        setup(ca, 3, {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)})
+        act, snap, scr = SCR + 0x2000, SCR + 0x4000, SCR + 0x6000
+        ids = [ENEMY[1], ENEMY[2], ENEMY[3]]
+        c.plant(act, be(0, 2) * 3 + be(3, 2) + b''.join(be(u, 2) for u in ids) + be(0xFFFF, 2) + bytes(40))
+        c.plant(act + 0x20, be(0xFFFF, 2) * 52)
+        c.plant(0x06087F4C, be(act)); c.plant(0x06087E84, be(ATT)); c.plant(0x06087EA1, bytes([counter]))
+        c.plant(0x06086A0C, be(snap)); c.plant(0x06087E74, be(scr))
+        ent = [(ENEMY[1], aimed_hp), (ATT, 30), (ENEMY[2], 30), (ENEMY[3], 30)] + [(0xFFFF, 0)] * 116
+        c.plant(snap, b''.join(be(u, 2) + be(h, 2) + bytes(20) for u, h in ent))
+        c.stub(0x060137BC, [50]); c.stub(0x060111C0, [0])
+        ro, rh = c.run(0x060805AC, ())
+        m = rh[1][0]
+        res[name] = (side_of(m, act), rd32(m, 0x06087E74), act_words(m, 0x06087EBA, 4), (m.get(0x06087E80, 0) << 8) | m.get(0x06087E81, 0))
+    check(res['counter'][0] == [] and res['counter'][3] == 0 and not any(res['counter'][2][:1]), 'the aimed unit counters: no side script, no hit, no EXP')
+    check(any(x[0] == 99 for x in res['aimed down'][0]), 'the aimed unit down (no counter happens): the others are hit')
+    check(any(x[0] == 99 for x in res['no counter'][0]), 'no counter roll: the others are hit')
+
+
+
+def decode(c, cpu, a):
+    """the notice's codes at address a (u16 each, to the 0): a string with {u} (0x12), {n} (0x16), {wait} (6), {nl} (3)"""
+    out = []
+    for k in range(80):
+        v = cpu.rw(a + 2 * k)
+        if v == 0: break
+        out.append({0x12: '{u}', 0x16: '{n}', 6: '{wait}', 3: '{nl}'}.get(v, chr(v) if 31 < v < 127 else f'<{v:#x}>'))
+    return ''.join(out)
+
+
+def notes07():
+    print('[notes07] X007 x007_area_notes (0x06058028): SYNTHETIC side script and weapon area on battle 10')
+    for area, word in ((3, 'Pierce'), (1, 'Cleave')):
+        for width in (200, 300, 301):
+            c = Case('X007', 0x06054500)
+            R = c.R
+            cpu = R.c
+            ca = Case('X012', 0x06070000); ca.R = R
+            setup(ca, area, {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)})
+            ACT = 0x0605DC00
+            words = [32, 10, ENEMY[2], 0, 20, 11, 0, 10, 99, 17, 36, ENEMY[2], 31, 0x8BD,          # a hit for 17, the unit down
+                     32, 10, ENEMY[3], 0, 20, 11, 0, 10, 98]                                         # a miss
+            c.plant(ACT + 0x20, b''.join(be(w & 0xFFFF, 2) for w in words) + be(0xFFFF, 2) * (52 - len(words)))
+            c.plant(ACT, be(0, 2) * 3 + be(3, 2) + be(ENEMY[1], 2) + be(ENEMY[2], 2) + be(ENEMY[3], 2) + be(0xFFFF, 2))
+            log = []
+            def stub(addr, name, f=None):
+                def g(c_):
+                    log.append((name, tuple(c_.r[4:8])))
+                    if f: f(c_)
+                cpu.stubs[addr] = g
+            def say(c_): log[-1] = ('say', (decode(c, c_, c_.r[4]) if c_.r[4] >= 0x06000000 else c_.r[4],))
+            def size(c_):
+                for k in range(4): c_.wb(c_.r[5] + k, (width >> (8 * (3 - k))) & 255)           # *w (a 32-bit word)
+                for k in range(4): c_.wb(c_.r[6] + k, 0 if k < 3 else 16)                        # *h
+            def miss(c_): c_.r[0] = 1                                                          # X014's kind: 1 dodges (0 / 2 block)
+            stub(0x06036914, 'arg'); stub(0x060368A8, 'say', say); stub(0x06036968, 'size', size)
+            stub(0x0602A294, 'hp'); stub(0x060883C0, 'miss', miss)
+            for show in (0, 1):
+                log.clear()
+                R.extra = c.ovl_on
+                ro, rh = R.run(c.on, 0x06058028, (ATT, show))
+                if show == 0:
+                    check([(n, a[:2]) for n, a in log] == [('hp', (ENEMY[2], (-17) & 0xFFFFFFFF))], f'{word}, width {width}: show 0 takes 17 off unit {ENEMY[2]:#x} and shows nothing: {[(n, a[:2]) for n, a in log]}')
+                else:
+                    seq = [(n, a[:2] if n == 'arg' else a[:1]) for n, a in log if n in ('arg', 'say', 'hp')]
+                    text = ('{u} took {n} ' + word + ' damage from {u}!{wait}') if width <= 300 else ('{u} took {n} ' + word + ' damage{nl}from {u}!{wait}')
+                    exp = [('arg', (ENEMY[2], 1)), ('arg', (17, 5)), ('arg', (ATT, 1)), ('say', (text,)),
+                           ('arg', (ENEMY[2], 1)), ('say', (0x8BD,)),                                  # the unit down: its name and message
+                           ('arg', (ENEMY[3], 1)), ('say', (0x8D0,))]                                    # a miss with kind 1: dodges
+                    check(seq == exp, f'{word}, width {width}: the notices in order: {seq}')
+                    check(not any(n == 'hp' for n, _ in log), '  show 1 changes no HP')
+
+
+def raw():
+    print('[raw] X003: a message given as the address of its codes (x003_open, the notice): x003_msg_size on the sentence, the arguments kept')
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'decomp'))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'builder'))
+    import gen_area_text, area_text
+    for name, s in area_text.lines():
+        cds, brk = gen_area_text.codes(s)
+        c = Case('X003', 0x06036800)
+        ptr = SCR + 0x500
+        c.plant(ptr, b''.join(be(v, 2) for v in cds))
+        for i, (v, t) in enumerate(((ENEMY[2], 1), (17, 5), (ATT, 1))):
+            c.plant(0x0603C620 + 4 * i, be(v)); c.plant(0x0603C658 + i, bytes([t]))
+        ro, rh = c.run(0x06036968, (ptr, SCR + 0x600, SCR + 0x604))
+        m = rh[1][0]
+        w = rd32(m, SCR + 0x600)
+        text = ''.join(chr(v) if 31 < v < 127 else '.' for v in act_words(m, 0x0603C660, 60) if v)
+        kept = [(rd32(m, 0x0603C620 + 4 * i), m.get(0x0603C658 + i)) for i in range(3)]
+        check(rh[0][0] == 'ret' and 0 < w < 600 and ' took 17 ' + name.capitalize() + ' damage from ' in text, f'{name}: width {w}, expanded "{text}"')
+        check(kept == [(ENEMY[2], 1), (17, 5), (ATT, 1)], f'  the three arguments kept for the message itself: {kept}')
+        # the same codes, the break at the space before "from": two lines
+        c2 = cds[:]; c2[brk] = 3
+        c = Case('X003', 0x06036800)
+        c.plant(ptr, b''.join(be(v, 2) for v in c2))
+        for i, (v, t) in enumerate(((ENEMY[2], 1), (17, 5), (ATT, 1))):
+            c.plant(0x0603C620 + 4 * i, be(v)); c.plant(0x0603C658 + i, bytes([t]))
+        ro, rh = c.run(0x06036968, (ptr, SCR + 0x600, SCR + 0x604))
+        m = rh[1][0]
+        check(rd32(m, SCR + 0x604) > 16 or rd32(m, SCR + 0x604) == 32, f'  with the break (code 3 at {brk}) the message is two lines: height {rd32(m, SCR + 0x604)}')
 
 
 def x007():
@@ -329,8 +514,8 @@ def killcredit():
 
 
 if __name__ == '__main__':
-    which = _argv[1:] or ['geometry', 'reach', 'cells', 'action', 'x007', 'single']
+    which = _argv[1:] or ['geometry', 'reach', 'cells', 'action', 'counter', 'notes07', 'raw', 'x007', 'single']
     for w in which:
-        {'geometry': geometry, 'reach': reach, 'cells': cells, 'action': action_checks, 'x007': x007, 'single': single, 'modeb': modeb, 'killcredit': killcredit}[w]()
+        {'geometry': geometry, 'reach': reach, 'cells': cells, 'action': action_checks, 'x007': x007, 'single': single, 'modeb': modeb, 'killcredit': killcredit, 'counter': counter_checks, 'notes07': notes07, 'raw': raw}[w]()
     print('RESULT', 'FAIL ' + str(len(fails)) if fails else 'PASS')
     sys.exit(1 if fails else 0)
