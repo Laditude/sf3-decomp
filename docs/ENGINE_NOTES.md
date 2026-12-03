@@ -272,6 +272,21 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   temporary full member; OPT_GUEST_CHAR_* does that for a character a mod adds for a guest. The user's real S2 saves
   hold battles saved mid-way in 223-226 (Work/saves ExternalBackupRAM-Sc2-Ch5/Ch6.bin, flag 0x109; save +0x1C scene,
   +0x24 battle id, +0xC98 the 34 monster records).
+- (code and data, 3 Dec 2026, control-tweaks) **Guests that are characters: Donhort (S2) and Kahn (S1)**, by Work/data/S1 and
+  S2 battle_units.csv: Donhort (character 32 = 0x20) is a side-0 guest slot (code 0x5B) in X1BTL214-220 (S2 battle ids 54-60,
+  "battles 14-20"; in 218 also a -3 override slot of table 4), Kahn (10) one in S1's X1BTL111 (battle 11, slot 28; Julian 7 is
+  the other guest there, slot 29), none in any other S1 file. X012 x012_deploy_monsters sets the AI flag +0x96 for them
+  (side 0). S2's scene C clears it, in X1BTL214-220, for Zero (X1BTL215, record 0x1B), Hera (X1BTL216, 0x21) and the units
+  0x92-0x96 of 216 (the five side-7 units) and for no one else (read in decomp/s2/scenes, not run): Donhort's
+  scene hooks only steer him on AI turns (record +0x47, the unit he follows, X1BTL215/217/218/219's per-unit hook, f_0605E4A0's
+  message by his HP); S1's X1BTL111 sets Kahn's flag (f_0605E4B0) and clears it (f_0605E620, after the cutscene of flag
+  0x49b). Readers of +0x96 in the modules: X007's control test (0x0605A792) and X013 x013_ko (a monster put down by a unit with
+  the flag drops nothing: `KILLER[0x96] == 1`). X013 x013_is_character takes ids 0-59 whatever the flag, so a controlled
+  character earns EXP and uses items as any (a monster guest can't). OPT_CONTROL_DONHORT / OPT_CONTROL_KAHN give the unit to the
+  player in x007_guest_control (u < 0x80, side 0; Donhort in a BANK_BATTLE_S2 battle, Kahn in a BANK_BATTLE_S1 battle with
+  game state +0x18 == 11: the battle ids are the same in every build, SCENARIO_BANKS 15.3). Round 84 DK1: a mod that adds one of
+  the six characters for its guest turns its Tweak off (catalog.py guest_blocks, a plan conflict); OPT_GUEST_CHAR_* stays in the
+  engine but no build sets it.
 - Who attacks whom comes from the per-side masks (X012 0x06074920): two AI armies fighting each
   other needs data only. Examples: S2 battle 218 (Basanda's side 1 vs the Rainblood pieces, side 4);
   S2 222–226 (Domaric's White Knights, side 6, allied with the player).

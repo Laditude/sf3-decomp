@@ -1569,6 +1569,22 @@
 #ifndef OPT_CONTROL_MELINDA
 #define OPT_CONTROL_MELINDA 0
 #endif
+/* (3 Dec 2026, the user, round 84, DK1: "There should be an individual tweak for all of the mentioned characters. If the
+ * player also installs the relevant character mod, that mod would need to prevent its related Tweak switch from turning
+ * on.") Two Tweaks more, for guests that are CHARACTERS of the game (not monsters): Donhort (character 32), the AI ally
+ * of S2's battles 54-60 (X1BTL214-220: a guest slot, code 0x5B, side 0, which X012 x012_deploy_monsters gives the AI flag
+ * +0x96) and Kahn (character 10), the guest of S1's battle 11 (X1BTL111, the graveyard: the same slot kind). The control
+ * test gives the unit to the player as for the monsters above; as a character he earns EXP, levels and uses items as the
+ * game lets a guest of his kind (X013 x013_is_character, ids 0-59, takes no note of the AI flag), so nothing else is
+ * touched. A mod that adds one of these characters for the guest (manifest "guest_characters") turns the Tweak off: the
+ * builder refuses the pair (catalog.py guest_blocks), so the OPT_GUEST_CHAR_* below are no longer set by any build.
+ * Catalog tweaks/ease-of-use/donhort-control-in-sc2, kahn-control-in-graveyard */
+#ifndef OPT_CONTROL_DONHORT
+#define OPT_CONTROL_DONHORT 0
+#endif
+#ifndef OPT_CONTROL_KAHN
+#define OPT_CONTROL_KAHN 0
+#endif
 /* ... and the mod exception: 1 + the engine id of the character a mod adds for that guest (its manifest's
  * "guest_characters", docs/BUILDER_MODS.md; the builder sets it when the guest's control item is on), 0 none. That
  * character is a full member of the force when the game deploys it as a computer-controlled guest (a side-0 guest slot,
