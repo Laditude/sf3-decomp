@@ -1378,14 +1378,23 @@ ORIG(0x0605B1A0) s32 x007_icons_load(void)
     return 0;
 }
 
-/* a command's targets for unit u into out (-1 ended; when given): kinds 0, 4 and 96 the unit alone (1); 1 a spell's
+/* a command's targets for unit u into out (-1 ended; when given): kinds 0, 4 and 96 the unit alone (1; ATTACK_AREA: kind 0 the area
+ * of the acting unit's weapon around u, X012's export 18 with spell -1 and the actor as the level; the first argument, unused by the
+ * original, is the actor: both callers pass it); 1 a spell's
  * (X012 export 18; cmd[1] the spell, cmd[2] its level); 2 and 3 an item's (X012 export 19; cmd[2]); any other none
  * (0). The first argument is unused. Returns the count */
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion", "no-bit-tests")))
 ORIG(0x06059704) s32 x007_command_targets(s32 unused, s32 u, const s16 *cmd, s16 *out)
 {
     switch (*cmd) {
+#if ATTACK_AREA_ON
+    case 0: {
+        s16 tmp[8];
+        return (s16)x012_spell_targets((s16)u, -1, (s16)unused, out ? out : tmp, 0x060B6000);
+    }
+#else
     case 0:
+#endif
     case 4:
     case 96:
         if (out) {
@@ -1610,6 +1619,24 @@ ORIG(0x060561D4) s32 x007_units_warp_out(s16 *list)
     s1st_frame_wait(22);
     return 0;
 }
+
+#if ATTACK_AREA_ON
+/* ATTACK_AREA: a weapon attack's units worked out where the actor stands when it swings (the player's pick and the AI's plan only hold the
+ * aimed unit): the aimed unit and then the others its weapon's area covers (X012 export 18, spell -1, the actor as the level) into the
+ * action's +8.., the count into +6; the aimed unit alone should the list come back empty */
+static inline __attribute__((always_inline)) void x007_area_list(s32 sub)
+{
+    s16 t = ACTION[4], n;
+    if (ACTION[0] || t == -1) return;
+    n = x012_spell_targets(t, -1, sub, ACTION + 4, 0x060B6000);
+    if (n < 1) {
+        ACTION[4] = t;
+        ACTION[5] = -1;
+        n = 1;
+    }
+    ACTION[3] = n;
+}
+#endif
 
 /* a command's reach for unit u marked (X012 into the map 0x060B9000, attributes 0x060B6000) and its targets put in
  * out: kind 0 a weapon's (export 13), 1 a spell's (export 14; cmd[1], cmd[2]), 2 and 3 an item's (export 15; cmd[2]),
@@ -4009,6 +4036,9 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
     x012_range_clear(0x060B9000);
     x006_export6(0);
     s1st_load_wait();
+#if ATTACK_AREA_ON
+    x007_area_list(sub);
+#endif
     x013_combat(sub, ACTION);
     for (mode = 0;; mode = 1) {
         s1st_load_at(BSKIP_FILE, BSKIP_BASE, 0, BSKIP_CODE_BYTES);
@@ -4278,6 +4308,9 @@ again:
     s1st_fade_wait();
     s1st_task_off();
     s1st_callbacks_reset();
+#if ATTACK_AREA_ON
+    x007_area_list(sub);
+#endif
     x013_combat(sub, ACTION);
     s1st_150F0();
     x007_unit_sound(u);

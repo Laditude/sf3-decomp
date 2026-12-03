@@ -1222,12 +1222,108 @@ ORIG(0x06071FA8) s32 x012_mark_weapon_range(s16 unit, s16 *list, u8 *range, cons
     return (s16)x012_mark_weapon_from(unit, x, y, (s16)x012_map_height(attr, x, y), list, range, attr);
 }
 
+#if ATTACK_AREA_ON
+/* (ATTACK_AREA) a unit's weapon area: the first worn item of weapon type (2-119, the one x012_weapon_range reads) with a modifier of
+ * kind 23 among its four {kind, value} (row +14..+21): value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3; 0 none. Kind 23 is read by no
+ * other code (x002_recompute leaves kinds it doesn't know alone; 22 is the extended specials'); row +4's top bits are not free (the
+ * spell items' tier, x012_usable_items). A helper (HELPER, in a dead tail): the list, the reach filter and the AI's cell all ask */
+HELPER(0x0607A7D4)
+ORIG(0x0607A7D4) s32 x012_weapon_area(s16 unit)
+{
+    const s16 *w = (const s16 *)x012_field(unit, -84);
+    const u8 *e;
+    s32 j, k;
+    for (k = 0; k <= 1; k++) {
+        if (!w[k]) continue;
+        e = x002_item_row_stub(w[k] & 0x1FF);
+        if ((u8)(e[2] - 2) > 117) continue;
+        for (j = 0; j < 4; j++)
+            if (e[14 + j * 2] == 23) return (u8)e[15 + j * 2] > 3 ? 0 : e[15 + j * 2];
+        return 0;
+    }
+    return 0;
+}
+
+/* the offset (dx, dy) of a unit from the attacker is one its area weapon may aim at: Cleave (1) the four orthogonally adjacent cells,
+ * Pierce (2, 3) any cell on the four orthogonal lines (the NA3 answer: no diagonals) */
+static inline __attribute__((always_inline)) s32 x012_area_aims(s32 area, s32 dx, s32 dy)
+{
+    return (dx == 0) != (dy == 0) && (area > 1 || dx + dy == 1 || dx + dy == -1);
+}
+
+s32 x012_occ_build(s16 unit, s16 mode);
+#endif
+
+#if ATTACK_AREA_ON
+/* (ATTACK_AREA) a Cleave or Pierce weapon aims only along the straight lines from its cell (x, y): the units off them leave the list (a
+ * large unit counts by its own cell), the cells off them the overlay (range, when given: a 5-cell reach at most, 0xFF again). Returns the
+ * count; a helper (HELPER) */
+HELPER(0x0607A870)
+ORIG(0x0607A870) s32 x012_area_filter(s16 unit, s16 x, s16 y, s16 *list, u8 *range, s16 n)
+{
+    s32 a = x012_weapon_area(unit), dx, dy, j, k, v;
+    u8 *c;
+    if (range)
+        for (dy = -5; dy <= 5; dy++)
+            for (dx = -5; dx <= 5; dx++)
+                if (dx && dy && (u32)(x + dx) < 64 && (u32)(y + dy) < 64 && *(c = range + (y + dy) * 64 + x + dx) == 2) *c = 0xFF;
+    if (list && n > 0) {
+        for (j = k = 0; k < n; k++) {
+            v = list[k];
+            c = x012_field(v, -4);
+            if (x012_area_aims(a, c[0] - x, c[2] - y)) list[j++] = v;
+        }
+        list[j] = -1;
+        n = j;
+    }
+    return n;
+}
+#endif
+
+#if ATTACK_AREA_ON
+/* (ATTACK_AREA) the cells of a weapon's area as an area spell's table {dx, dy, the largest height difference} around the aimed unit tgt,
+ * for the attacker att: (0, 0) first, then Cleave's two cells beside it across the line from the attacker, or Pierce's one / two behind
+ * it (the plus's height limit 18; the second Pierce cell's 38, the radius-2 area's); only (0, 0) when the weapon has no area or tgt is
+ * not on a line it may aim along. Returns the count; a helper (HELPER) */
+HELPER(0x0607A97C)
+ORIG(0x0607A97C) s32 x012_weapon_cells(s16 att, s16 tgt, s8 *w)
+{
+    const u8 *p = x012_field(att, -4), *q = x012_field(tgt, -4);       /* the cell: +0x7C x, +0x7E y */
+    s32 a = x012_weapon_area(att), dx = q[0] - p[0], dy = q[2] - p[2];
+    w[0] = w[1] = w[2] = 0;
+    if (!a || !x012_area_aims(a, dx, dy)) return 1;
+    dx = (dx > 0) - (dx < 0);
+    dy = (dy > 0) - (dy < 0);
+    w[5] = 18;
+    if (a == 1) {                                    /* Cleave: the two cells beside it, across the line */
+        w[3] = dy * dy;
+        w[4] = dx * dx;
+        w[6] = -w[3];
+        w[7] = -w[4];
+        w[8] = 18;
+        return 3;
+    }
+    w[3] = dx;                                       /* Pierce: the one, and for 1x3 the second, behind it */
+    w[4] = dy;
+    if (a == 2) return 2;
+    w[6] = dx * 2;
+    w[7] = dy * 2;
+    w[8] = 38;
+    return 3;
+}
+#endif
+
 /* a weapon's reach from a cell at a height: the range collector with the unit's reach, the unit's enemies */
 ORIG(0x06072010) s32 x012_mark_weapon_from(s16 unit, s16 x, s16 y, s16 h, s16 *list, u8 *range, const u16 *attr)
 {
     s16 r[2];
     x012_weapon_range(unit, &r[0], &r[1]);
+#if ATTACK_AREA_ON
+    r[0] = x012_collect(unit, x, y, h, r[0], r[1], list, range, 1, attr);
+    return x012_weapon_area(unit) ? x012_area_filter(unit, x, y, list, range, r[0]) : r[0];
+#else
     return (s16)x012_collect(unit, x, y, h, r[0], r[1], list, range, 1, attr);
+#endif
 }
 
 /* export 14: a spell's reach from the unit's cell marked (0x06072100) */
@@ -1291,8 +1387,8 @@ ORIG(0x06071E5C) s32 x012_dia_n(s32 r)
     return (s8)DIAMONDS[r * 8 + 4];
 }
 
-HELPER(0x06072640)
-ORIG(0x06072640) const s8 *x012_dia5_tab(void)
+HELPER(0x06076CC8)
+ORIG(0x06076CC8) const s8 *x012_dia5_tab(void)
 {
 #ifdef PLATFORM_PC
     static const s8 t[183] = {
@@ -2836,16 +2932,51 @@ ORIG(0x06075D0C) s32 x012_unit_move_to_group(s16 unit, u8 g, s16 sel)
 ORIG(0x06072438) s32 x012_list_spell_targets(s16 unit, s16 sp, s16 level, s16 *out, const u16 *attr)
 {
     s16 buf[82], n = 0, k, i, x, y, h, nx, ny, d, v;
+#if ATTACK_AREA_ON
+    u8 *e;
+    u32 area, type;
+    s8 wc[12];
+    s32 cnt;
+#else
     u8 *e = x002_spell_row_stub(sp);
     u32 area = e[5 + (level - 1) * 4], type = e[0];
+#endif
     const s8 *p, *q;
+#if ATTACK_AREA_ON
+    /* ATTACK_AREA: sp -1 is a weapon attack (level: the attacker's id, unit: the aimed unit). Its area is built as the cells of an
+     * area spell, around the aimed unit, and goes through the same loop below (x012_weapon_cells: the aimed unit's own cell, then
+     * Cleave's two cells beside it across the line from the attacker, or Pierce's one / two behind it; the aimed unit alone when it
+     * is not on a line the weapon may aim along or the weapon has no area). Only the attacker's enemies are listed (the
+     * collector's type-1 occupancy) */
+    if (sp < 0) {
+        area = 2;
+        type = 1;
+        cnt = x012_weapon_cells(level, unit, wc);
+        v = -1;
+    } else {
+        e = x002_spell_row_stub(sp);
+        area = e[5 + (level - 1) * 4];
+        type = e[0];
+        v = scene_hook30(unit, area, out, type, attr);
+    }
+#else
     v = scene_hook30(unit, area, out, type, attr);
+#endif
     if (v != -1) return v;
     if (area > 4) {
         *out = -1;
         return 0;
     }
     x012_occ_clear();
+#if ATTACK_AREA_ON
+    if (sp < 0) {
+        if (x012_field_s8(level, 31) || x012_field_s8(level, 40)) {
+            x012_occ_build(level, 2);
+            x012_occ_build(level, 1);
+        } else
+            x012_occ_build(level, x012_field_s8(level, 36) ? 1 : 2);
+    } else
+#endif
     if (type <= 2) x012_occ_build(unit, 1);
     else if (type == 3) x012_occ_build(unit, 3);
     if (area == 4 && type >= 1 && type <= 3) {
@@ -2856,8 +2987,17 @@ ORIG(0x06072438) s32 x012_list_spell_targets(s16 unit, s16 sp, s16 level, s16 *o
         x = x012_field_u8(unit, -4);
         y = x012_field_u8(unit, -2);
         h = x012_map_height(attr, x, y);
+#if ATTACK_AREA_ON
+        if (sp < 0) p = wc;
+        else {
+            p = *(const s8 **)(AREAS + (area - 1) * 8);
+            cnt = (s8)AREAS[(area - 1) * 8 + 4];
+        }
+        for (k = 0; k < cnt; k++) {
+#else
         p = *(const s8 **)(AREAS + (area - 1) * 8);
         for (k = 0; k < (s8)AREAS[(area - 1) * 8 + 4]; k++) {
+#endif
             q = p + k * 3;
             nx = q[0] + x;
             ny = q[1] + y;
@@ -2894,6 +3034,13 @@ ORIG(0x0607277C) s32 x012_best_attack_cell(s16 unit, s16 x, s16 y, s16 far, s16 
     s32 bx = -1, by = -1;
     s16 k, j, nx, ny, d, h, in;
     const s8 *fp, *np, *p, *q;
+#if ATTACK_AREA_ON
+    s32 wa = 0;
+    if (far & 0x100) {                           /* the weapon callers' mark: far | 0x100; a Cleave / Pierce weapon attacks from a line only */
+        far &= 0xFF;
+        wa = x012_weapon_area(unit);
+    }
+#endif
     near--;
     if (near < 0) near = 0;
     h = x012_map_height(attr, x, y);
@@ -2908,6 +3055,9 @@ ORIG(0x0607277C) s32 x012_best_attack_cell(s16 unit, s16 x, s16 y, s16 far, s16 
         if (d < 0) d = -d;
         if ((s16)x012_map_terrain(attr, nx, ny) == 10) continue;
         if (d > p[2]) continue;
+#if ATTACK_AREA_ON
+        if (wa && !x012_area_aims(wa, p[0], p[1])) continue;
+#endif
         in = 0;
         if (near > 0)
             for (j = 0; j < DIAMOND_N(near); j++) {
@@ -3515,7 +3665,12 @@ ORIG(0x06078B20) s32 x012_ai_move_to_attack(s16 unit, u16 *cost, u16 *attr, s16 
     s16 r[4], tgt, tx, ty;
     if (*(s16 *)0x0607BAE0 != 2) x012_unit_move_range(unit, cost, attr);
     switch ((u16)act[0]) {
-    case 0: x012_weapon_range(unit, &r[0], &r[1]); break;
+    case 0:
+        x012_weapon_range(unit, &r[0], &r[1]);
+#if ATTACK_AREA_ON
+        r[0] |= 0x100;
+#endif
+        break;
     case 1: x012_spell_reach(act[1], act[2], &r[0], &r[1]); break;
     case 2: x012_item_reach(((s16 *)x012_field(unit, -80))[act[1]], &r[0], &r[1]); break;
     case 3: x012_item_reach(((s16 *)x012_field(unit, -84))[act[1]], &r[0], &r[1]); break;
@@ -3587,6 +3742,9 @@ ORIG(0x06078D48) s32 x012_ai_strategy_weapon2(s16 unit, u16 *cost, u16 *attr, s1
     act[5] = -1;
     act[3] = 1;
     x012_weapon_range(unit, &r[0], &r[1]);
+#if ATTACK_AREA_ON
+    r[0] |= 0x100;
+#endif
     ty = x012_field_u8(best, -2);
     tx = x012_field_u8(best, -4);
     x012_best_attack_cell(unit, tx, ty, r[0], r[1], &r[2], &r[3], cost, attr);
@@ -3614,8 +3772,13 @@ ORIG(0x06074078) s32 x012_list_targets_for(s16 unit, s16 sp, s16 level, u16 *cos
         mode = t == 2 ? 1 : t == 3 ? 3 : 2;
     }
     n = x012_list_candidates(unit, buf, mode);
-    if (sp == -1) x012_weapon_range(unit, &r[0], &r[1]);
-    else x012_spell_reach(sp, level, &r[0], &r[1]);
+    if (sp == -1) {
+        x012_weapon_range(unit, &r[0], &r[1]);
+#if ATTACK_AREA_ON
+        r[0] |= 0x100;
+#endif
+    } else
+        x012_spell_reach(sp, level, &r[0], &r[1]);
     for (i = 0; i < n; i++) {
         if (mode != 1 && buf[i] == unit) continue;
         ty = x012_field_u8(buf[i], -2);

@@ -2389,6 +2389,58 @@ ORIG(0x06083590) void x013_special_status(void)
     if (OPT_SNOW_FREEZE) x013_snow_freeze(sid);
 }
 
+#if ATTACK_AREA_ON
+/* (ATTACK_AREA, mode A; the user's NA1-NA6) the other units a weapon's area covers (act +10 on: X007 worked the list out) are hit after the
+ * aimed unit's whole attack as an area spell's targets are: each one switched to (X014 commands 32, 10, 0, 11, 0 as x013_next_target
+ * puts them), then a plain weapon hit (the hit roll, the damage, the snapshot HP; no critical, no special, no counter: those are the
+ * aimed unit's, put back after), its line (command 33, command 23: message 0x8BE and the damage) or the miss line (the aimed unit's
+ * miss message), the unit down. Each hit adds its damage EXP and points; the points are worked out once for the others and added to
+ * the aimed unit's, at most 5 (x013_e90_hundreds5's limit), the EXP held to 49 (x013_exp_jitter's). A helper (HELPER, in a dead tail) */
+HELPER(0x06083BC4)
+ORIG(0x06083BC4) s32 x013_area_one(s32 i)
+{
+    x013_next_target(i);
+    if (s3_unit_record(ACT_TARGET)[0x45] & 2) {
+        x013_cmd3(23, 0x8BE, 0);
+        return 0;
+    }
+    x013_attack_hit(0);
+    if (ACT_EA2) {
+        x013_say_8D1();
+        return 0;
+    }
+    x013_cmd1(33);
+    x013_cmd3(23, 0x8BE, ACT_AMOUNT);
+    x013_unit_down(ACT_TARGET);
+    x013_damage_exp();
+    x013_damage_points();
+    return 1;
+}
+
+HELPER(0x060805AC)
+ORIG(0x060805AC) void x013_area_hits(void)
+{
+    s32 i, any = 0, c = ACT_CRIT, n = ACT_COUNTER, b4 = VAR16S(0x06087EB4), e90 = ACT_E90;
+    ACT_CRIT = 0;
+    ACT_COUNTER = 0;
+    VAR16S(0x06087EB4) = 0;
+    VAR8(0x06087EA5) = 0;
+    ACT_E90 = 0;
+    for (i = 1; i < *(s16 *)(ACT_F4C + 6); i++) any |= x013_area_one(i);
+    ACT_CRIT = c;
+    ACT_COUNTER = n;
+    VAR16S(0x06087EB4) = b4;
+    ACT_TARGET = *(s16 *)(ACT_F4C + 8);
+    if (any) {
+        ACT_EA2 = 0;
+        x013_e90_hundreds5();
+        e90 += ACT_E90;
+    }
+    ACT_E90 = e90 > 5 ? 5 : e90;
+    if (ACT_EXP > 49) ACT_EXP = 49;
+}
+#endif
+
 /* an attack by `unit` on the action's first target (*(ACT_F4C + 8)). A target that can't be attacked (record +0x45
  * bit 1): command 27 with zeros (0x06087F50 = 48). Else the critical and counter rolls, the hit (0x06083934), EXP
  * for the damage and its jitter, and, unless missed, the damage points; a counter (the target still standing) with
@@ -3301,6 +3353,9 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
         k = *(s16 *)ACT_F4C;
         if (k == 0) {
             x013_attack(unit);
+#if ATTACK_AREA_ON
+            if (*(s16 *)(ACT_F4C + 6) > 1) x013_area_hits();     /* ATTACK_AREA: the other units the weapon's area covers */
+#endif
         } else if (k == 1) {
             VAR16S(0x06087F50) = 64;
             x013_cast(unit);
