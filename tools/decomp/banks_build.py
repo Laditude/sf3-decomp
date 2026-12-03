@@ -2291,6 +2291,12 @@ def banks_pd(a):
     print('\n'.join(rep))
 
 
+def _relw(p):
+    """P as a path under the Work folder for a report line; the absolute path when it is on another drive (outputs on D:, Work on P:: os.path.relpath raises ValueError across drives)"""
+    try: return os.path.relpath(p, WORK)
+    except ValueError: return os.path.abspath(p)
+
+
 def image_pd(a):
     """the PD Standalone's image on the PD disc's cue (its system area): the engine (1ST, the relinked modules) and the
     PD's text banks of S3's names (the port's, in S3's numbering) replaced; the port's files, the scene builds, the layer,
@@ -2314,9 +2320,9 @@ def image_pd(a):
     replace = {}
     for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'relinked', '*.BIN'))) + ['1ST.BIN']:
         n = os.path.basename(p)
-        if n in pdf: replace[n] = module_of(n); src[n] = 'our build (' + os.path.relpath(replace[n], WORK) + ')'
+        if n in pdf: replace[n] = module_of(n); src[n] = 'our build (' + _relw(replace[n]) + ')'
     for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'pd_own', 'X*.BIN'))):   # the PD's own (relink, 17 Nov 2026)
-        n = os.path.basename(p); replace[n] = p; src[n] = 'our build (' + os.path.relpath(p, WORK) + ')'
+        n = os.path.basename(p); replace[n] = p; src[n] = 'our build (' + _relw(p) + ')'
     # EFFECT.BIN: the PD's 72 blocks with 1ST's addresses and a file id re-pointed (tools/decomp/pd_effects.py; the effect
     # C is S3's code at S3's block layouts, so no switch rebuilds a block here: 9 of the blocks have changed code)
     sys.path.insert(0, HERE)
@@ -2363,7 +2369,7 @@ def image_pd(a):
         if n in stage: continue
         if n == BPREP: src[n] = 'our build (the battle preparation screen, HAJUNOMA.SPR of the PD disc as its picture)'; continue
         if n == BSKIP: src[n] = 'our build (Battle Skip\'s overlay)'; continue
-        src[n] = ('our build (' + os.path.relpath(p, WORK) + ')' if n in scenes or n in NEW_FILES else
+        src[n] = ('our build (' + _relw(p) + ')' if n in scenes or n in NEW_FILES else
                   'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
     big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())
               if n.startswith('X5') or (n[:1] == '_' and n[2:3] == 'T'))
