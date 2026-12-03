@@ -3994,33 +3994,33 @@ static inline __attribute__((always_inline)) s32 x007_guest_control(s32 u, const
 /* Battle Skip (the Options row Battle Skip On; battle_skip.h, decomp/s3/bskip.c): the action applied with no combat scene. The set-up
  * the other actions do (the panels and range marks closed), x013_combat (the command script at 0x060C8000), then the overlay read
  * over X013's place and called: it walks the script, applies it and shows the lines. X013 is read back at once (nothing may call it
- * with the overlay there: x013_export4 after the action, x007_map_return). When the overlay read X031 over the map's data it returns
- * before its windows: the map is built again (a short fade in) and the overlay read again for them (mode 1). Then the scene's
- * after-action slot (7) as always; its result is the scene's (non-zero: the battle ends). In x007_battle's own dead tail: the
- * module has no part for another function */
+ * with the overlay there: x013_export4 after the action). A level-up or a weapon skill rise reads X031 into X013's place behind the
+ * overlay and swaps it in over the map's data for an instant (no fade, no map rebuild: bskip.c); the two words of X013's variables
+ * that sit in what it used are put back after X013 is read again. Then the scene's after-action slot (7) as always; its result is
+ * the scene's (non-zero: the battle ends). In x007_battle's own dead tail: the module has no part for another function */
 #if CFG_HAS_SKIP && !defined(PLATFORM_PC)
 #define X007_SKIP 1
 static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t0)
 {
     BskipLines S;
-    s32 mode;
     x007_partners_unmark(u);
     x011_export20(0);
     x012_range_clear(0x060B9000);
     x006_export6(0);
     s1st_load_wait();
     x013_combat(sub, ACTION);
-    for (mode = 0;; mode = 1) {
-        s1st_load_at(BSKIP_FILE, BSKIP_BASE, 0, BSKIP_CODE_BYTES);
-        BSKIP_ENTRY(&S, mode, sub, t0);
-        s1st_queue_load(0x1CF, 0x06080000);
-        s1st_load_wait();
-        if (mode || !S.x031) break;
-        MAP_RETURN(u, BSKIP_FADE_FRAMES);
+    S.x031 = 0;
+    s1st_load_at(BSKIP_FILE, BSKIP_BASE, 0, BSKIP_CODE_BYTES);
+    BSKIP_ENTRY(&S, sub, t0);
+    s1st_queue_load(0x1CF, 0x06080000);
+    s1st_load_wait();
+    if (S.x031) {
+        *(u32 *)0x06086A0C = S.v[0];
+        *(u32 *)0x06086A10 = S.v[1];
     }
-    mode = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
+    sub = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
     x002_flag_clear_stub(0x10A);
-    return mode;
+    return sub;
 }
 #else
 #define X007_SKIP 0
