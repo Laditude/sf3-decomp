@@ -266,6 +266,30 @@
 #define OPT_ENEMY_STATUS 0
 #endif
 
+/* SHOW_HIGH_HP (catalog tweaks/ease-of-use/show-high-hp; the user, 12-13 Nov 2026: everywhere enemy HP shows, windows widened for 4-digit HP): every
+ * window that prints a unit's HP prints up to 9,999 (above it ???, as the original does above 599): the battle menus' status windows (X011
+ * x011_readout), the combat HUD (X015 x015_side_text), X017's summary (x017_unit_stats) and its in-depth page's HP pair (STAT_HPMP).
+ * x003_number_str prints digits + 1 characters, so the windows' numbers of 3 digits (4 characters) already hold 4 digits: only their ???
+ * limit moves; the summary's maximums start 8 pixels right (a thousands digit would meet the slash at 81) and the page's HP pair has
+ * 3 digits (4 characters) for both numbers. The gauge is phase 2: it keeps today's drawing (the six bands, full brown from 600 on); the
+ * decided bands per 100 HP up to 999 (pink, blue, green, yellow after brown) and the grey full gauge above 999 need palette entries that are
+ * not measured yet. Code is in hp_display.h. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Show High HP" */
+#ifndef OPT_SHOW_HIGH_HP
+#define OPT_SHOW_HIGH_HP 0
+#endif
+
+/* HIDDEN_HP (catalog tweaks/difficulty/hidden-hp; the user, 12 Nov 2026: keep the bar, hide only the numbers; bosses and ordinary enemies; the
+ * combat-scene HUD too; allies and guests shown normally): an enemy's HP and MP numbers print ??? in every window that shows them: the battle
+ * menus' status windows (X011), the combat HUD (X015), X017's summary and in-depth page. The bars stay. An enemy is a unit of sides 1-5 (the
+ * record's +0x97; 0 the player, 6 allied, 7 and 8 allies, 9 guests and barrels), monsters included: hp_display.h HPD_ENEMY. Conflicts with
+ * SHOW_HIGH_HP. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Hidden HP" */
+#ifndef OPT_HIDDEN_HP
+#define OPT_HIDDEN_HP 0
+#endif
+#if OPT_SHOW_HIGH_HP && OPT_HIDDEN_HP
+#error "SHOW_HIGH_HP and HIDDEN_HP conflict (the catalog's conflicts)"
+#endif
+
 /* SCENE_REREAD_SKIP (the user, 1 Dec 2026: load times first; the load study `Work/runs/agents/2026-12-01_loadbase.md` 4 and 6 fix 3): a
  * field scene change reads the leader's field sprite sheet (CBW..CHP, 40-45 sectors into 0x002E8000, before the screen lights) again although
  * the destination often still holds it (S1: 16 of 42, S3: 5 of 5). 1ST's load queue (s1st_load_cb 0x06012238, s1st_load_job 0x06011CA0) keeps
