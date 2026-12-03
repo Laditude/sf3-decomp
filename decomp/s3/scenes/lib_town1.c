@@ -19,6 +19,7 @@
  * address) whose callees are two of the eight. With _in_delay_slot() ignoring words inside a literal pool, LIB_HELD
  * becomes LIB and the #if 0 lines go (checked with that change: the report). */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 
 #define GS                  ((u8 *)MEM32(0x0602A054))   /* the game state: +12 gold, +16 scene, +0x100 the leader,
@@ -219,7 +220,7 @@ LIB(X1ASPI_C, 0x0605E32C) s32 sc_church_raise(void)
         if (MEM16(rec + 0x82))
             continue;
         found = 1;
-        cost = (rec[0x13] + (rec[0x78] > 31 ? 10 : 0)) * 20;
+        cost = (rec[0x13] + (CLS_GT31(CLS_REC(rec)) ? 10 : 0)) * 20;
         if (cost > 9999)
             cost = 9999;
         x003_msg_arg_set(*p, 1);
@@ -409,13 +410,13 @@ LIB(X1ASPI_C, 0x0605EB9C) s32 sc_church_promote(void)
         x003_msg_arg_set(cls, 3);
         if (!x024_ask_yes_no(sc_msg_promote + 5, 105)) {
             x024_church_close(1);
-            if (cls > 72) {
+            if (WIDE_SEL(CLASSES, cls > 72, CLS_GT71(cls) && cls != 72)) {
                 CHURCH_MSG(sc_msg_promote + 11);
                 x022_actor_turn_toward(31, 7);
                 x022_portrait_close(sc_priest);
                 x022_portrait_forget(sc_priest);
                 x003_msg_arg_set(id, 1);
-                x003_msg_arg_set(rec[0x78], 3);
+                x003_msg_arg_set(CLS_REC(rec), 3);
                 x003_msg_arg_set(cls, 3);
                 x022_portrait_open(31, 42, 52, 0x880);
                 CHURCH_MSG(sc_msg_promote + 12);
@@ -451,7 +452,7 @@ LIB(X1ASPI_C, 0x0605EB9C) s32 sc_church_promote(void)
                 }
             } else {
                 x003_msg_arg_set(id, 1);
-                x003_msg_arg_set(rec[0x78], 3);
+                x003_msg_arg_set(CLS_REC(rec), 3);
                 x003_msg_arg_set(cls, 3);
                 CHURCH_MSG(sc_msg_promote + 6);
                 x003_msg_arg_set(id, 1);

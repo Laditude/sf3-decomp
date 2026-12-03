@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "scene-reread-skip",
+  "kind": "mod",
+  "status": "available",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "SCENE_REREAD_SKIP"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "SCENE_REREAD_SKIP"
+  ],
+  "x-type": "Interface",
+  "x-decided": "1 Dec 2026 (the user, load times first: loads > RAM > storage > disc space): a field scene change does not read again what its destination in memory still holds, byte for byte; different random outcomes from the changed timing are fine; no song starts at another time; nothing visible changes but shorter black screens. On in the Definitive presets, off in the Reference (Base) build.",
+  "x-built": "2 Dec 2026: engine switch SCENE_REREAD_SKIP (decomp/include/options.h), 1ST only (decomp/s3/1st.c: s1st_load_cb, s1st_load_job; RR_* macros and helpers): the leader's field sprite sheet (0x002E8000, the read before the screen lights) is not read again when its destination still holds it (key + sample + every-longword Fletcher sums, taken after the sheet's callback); 56 bytes of state and counters at 0x060FC480 (docs/RAM_SLACK.md). Off byte-identical (fitcheck --ident). docs/ENGINE_NOTES.md 'Scene re-reads skipped'.",
+  "x-open": "The saving is measured in Beetle (Work/runs/agents/2026-12-01_reread_handover.md); the checksum passes' cost is counted by the engine in FRT ticks, not timed on a Saturn. The item pictures (ITEM_CG.DAT) are not kept: their read comes after the screen lights."
+}

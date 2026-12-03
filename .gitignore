@@ -15,3 +15,6 @@ __pycache__/
 *.o
 *.elf
 decomp/include/transl_values_gen.h
+decomp/include/friendship_gen.h
+decomp/include/restored_types_gen.h
+decomp/include/restored_friends_gen.h

@@ -13,6 +13,7 @@
 #include "split.h"              /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway (X039's code) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
 #include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the combat fades' lengths (COMBAT_FADE, COMBAT_FADE_ON) */
+#include "battle_skip.h"   /* OPT_MENU_BATTLE_SKIP: the overlay x007_skip reads in place of the combat scene (decomp/s3/bskip.c) */
 #define UM_ANY          (OPT(UNBROKEN_MUSIC) || OPT(UNBROKEN_MUSIC_BATTLE))   /* Unbroken Music (options.h UM_BEGIN ..) */
 
 /* X005 (objects, base 0x0603C900) through its stubs */
@@ -193,6 +194,22 @@ s32 x007_mon_sheet(s32 id);
 #define TEX_POS             (*(s16 **)0x06021920)  /* a word per texture */
 #define TEX_KIND            (*(u8 **)0x0602191C)   /* a byte per texture */
 #define DEBUG_MODE          DEBUG_ONLY(MEM8(0x06023A1E))
+/* X007_TIGHT (2 Dec 2026, rfriend4/x7r): X007 is at its room's limit, so whenever a feature that adds code here is on (Restored Friendships, Battle Skip,
+ * Smart Target) the loops over the characters 0-59 and the monsters 0x80-0xBB that the original wrote twice (once a range) are one loop over ALL_UNITS
+ * (the same units in the same order, the same tests), and the other shared-code rewrites below apply: about 40-60 bytes a loop. With every one of them off
+ * the original shape stays, so the baseline's packed module is byte for byte the same. Another item that adds code to X007 ORs its switch in here
+ * (defined()-safe: a switch absent from options.h counts as off) */
+#ifndef OPT_RESTORED_FRIENDSHIPS
+#define OPT_RESTORED_FRIENDSHIPS 0
+#endif
+#ifndef OPT_MENU_BATTLE_SKIP
+#define OPT_MENU_BATTLE_SKIP 0
+#endif
+#ifndef OPT_MENU_SMART_TARGET
+#define OPT_MENU_SMART_TARGET 0
+#endif
+#define X007_TIGHT          (OPT_RESTORED_FRIENDSHIPS || OPT_MENU_BATTLE_SKIP || OPT_MENU_SMART_TARGET)
+#define ALL_UNITS(id)       (id) = 0; (id) <= 0xBB; (id) = (id) == 59 ? 0x80 : (id) + 1
 #define PAD                 (*(volatile s16 *)0x060214AC)  /* the buttons held */
 #define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
 #define s1st_13814          CALLF(FN1ST(0x06013814), s32, (s32))
@@ -361,8 +378,12 @@ ORIG(0x0605B9D8) void x007_unit_obj_clear(void)
 ORIG(0x06055070) void x007_unit_obj_free(u32 id)
 {
     u8 **p = 0;
+#if X007_TIGHT
+    if (id <= 59 || id - 128 <= 59) p = &UNIT_OBJ[id];
+#else
     if (id <= 59) p = &UNIT_OBJ[id];
     if (id - 128 <= 59) p = &UNIT_OBJ[id];
+#endif
     if (p && *p) {
         x005_obj_free(*p);
         *p = 0;
@@ -374,8 +395,12 @@ ORIG(0x06055070) void x007_unit_obj_free(u32 id)
 ORIG(0x060550BC) void x007_unit_obj_replace(u32 id, u8 *obj)
 {
     u8 **p = 0;
+#if X007_TIGHT
+    if (id <= 59 || id - 128 <= 59) p = &UNIT_OBJ[id];
+#else
     if (id <= 59) p = &UNIT_OBJ[id];
     if (id - 128 <= 59) p = &UNIT_OBJ[id];
+#endif
     if (p && *p) {
         x005_obj_free(*p);
         *p = obj;
@@ -396,10 +421,15 @@ ORIG(0x06054D80) s32 x007_unit_sprite_reload(s32 id)
 ORIG(0x06054DB4) s32 x007_sheets_register(void)
 {
     s32 i;
+#if X007_TIGHT
+    for (i = 0; i <= 75; i++)                           /* the two tables are one run of 76 words (0x0605D840 + 60 * 4 = 0x0605D930) */
+        if (SHEETS_CHAR[i]) x005_sheet_register(SHEETS_CHAR[i]);
+#else
     for (i = 0; i <= 59; i++)
         if (SHEETS_CHAR[i]) x005_sheet_register(SHEETS_CHAR[i]);
     for (i = 0; i <= 15; i++)
         if (SHEETS_OTHER[i]) x005_sheet_register(SHEETS_OTHER[i]);
+#endif
     return x005_sheet_register(0x00210000);
 }
 
@@ -612,6 +642,12 @@ ORIG(0x06054FCC) void x007_unit_objs_create(void)
     s32 i;
     u8 *r;
     x007_unit_obj_clear();
+#if X007_TIGHT
+    for (ALL_UNITS(i)) {
+        r = x002_record_stub(i);
+        if (r[0x98] == GS[0x101] && r[0x99]) x007_unit_obj_create(i);
+    }
+#else
     for (i = 0; i <= 59; i++) {
         r = x002_record_stub(i);
         if (r[0x98] == GS[0x101] && r[0x99]) x007_unit_obj_create(i);
@@ -620,6 +656,7 @@ ORIG(0x06054FCC) void x007_unit_objs_create(void)
         r = x002_record_stub(i + 128);
         if (r[0x98] == GS[0x101] && r[0x99]) x007_unit_obj_create(i + 128);
     }
+#endif
 }
 
 /* the active front's static objects (the scene's list for it, *0x0605E180 [(front - 1) & 3]) placed from the first
@@ -1180,6 +1217,41 @@ ORIG(0x06057284) s32 x007_event_cell_ok(u8 *r, s32 dx, s32 dy, s16 k)
     return x007_condition(*(s16 *)(e + 4)) ? 1 : 0;
 }
 
+#if X007_TIGHT
+/* The turn to face an event cell next to a unit, written twice in the original (x007_ai_turn after its walk, x007_player_turn before its
+ * icon): as two HELPERs (not original functions) in the dead tail of x007_player_turn's slot, below the Guard's. x007_face_find: the direction
+ * of the last of the four neighbouring event cells (down 0, up 0x8000, right 0x4000, left 0xC000) that has its condition met, else -1;
+ * x007_face_turn: the object's angle (+8) moved to it, 0x1000 a frame at most, a frame wait each */
+HELPER(0x06058030)
+__attribute__((noinline, noclone))
+ORIG(0x06058030) void x007_face_turn(u8 *o, s32 face)
+{
+    s16 *p;
+    s32 d;
+    if (face != -1) {
+        p = (s16 *)(o + 8);
+        while ((d = (s16)(face - *p)) != 0) {
+            if (d > 0x1000) d = 0x1000;
+            if (d < -0x1000) d = -0x1000;
+            *p += d;
+            s1st_frame_wait(1);
+        }
+    }
+}
+
+HELPER(0x06058090)
+__attribute__((noinline, noclone))
+ORIG(0x06058090) s32 x007_face_find(u8 *r)
+{
+    s32 face = -1;
+    if (x007_event_cell_ok(r, 0, 1, 0)) face = 0;
+    if (x007_event_cell_ok(r, 0, -1, (s16)0x8000)) face = (s16)0x8000;
+    if (x007_event_cell_ok(r, 1, 0, 0x4000)) face = 0x4000;
+    if (x007_event_cell_ok(r, -1, 0, (s16)0xC000)) face = (s16)0xC000;
+    return face;
+}
+#endif
+
 /* units' sprites (n of a list) set by mode: 0 frame 0x428, 1 frame 0x42C with 0x1798, 2 frame 0x42A (+4, and +28 -1
  * otherwise) on each one's sprite instance (kind 1, +88) */
 ORIG(0x06058764) void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode)
@@ -1446,6 +1518,15 @@ ORIG(0x06059998) s32 x007_units_list(s16 *out)
 {
     s32 n = 0, id;
     u8 *r;
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && (id < 60 || r[0x97] != 9)) {
+            if (out) *out++ = id;
+            n++;
+        }
+    }
+#else
     for (id = 0; id <= 59; id++) {
         r = x002_record_stub(id);
         if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0) {
@@ -1460,6 +1541,7 @@ ORIG(0x06059998) s32 x007_units_list(s16 *out)
             n++;
         }
     }
+#endif
     return n;
 }
 
@@ -1485,6 +1567,15 @@ ORIG(0x06059B58) s32 x007_units_down_list(s16 *out)
 {
     s32 n = 0, id;
     u8 *r;
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) <= 0 && r[0x99]) {
+            if (out) *out++ = id;
+            n++;
+        }
+    }
+#else
     for (id = 0; id <= 59; id++) {
         r = x002_record_stub(id);
         if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) <= 0 && r[0x99]) {
@@ -1499,6 +1590,7 @@ ORIG(0x06059B58) s32 x007_units_down_list(s16 *out)
             n++;
         }
     }
+#endif
     if (out) *out = -1;
     return n;
 }
@@ -1531,6 +1623,13 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
     s32 id;
     s16 *hp;
     if (!DEBUG_MODE) return 0;
+#if X007_TIGHT
+    for (ALL_UNITS(id))                             /* characters 0-59 with 0x20, monsters 0x80-0xBB with 0x10 (one loop: smaller) */
+        if (PAD & (id < 60 ? 32 : 16)) {
+            hp = (s16 *)(x002_record_stub(id) + 0x82);
+            if (*hp > 0) *hp = 0;
+        }
+#else
     if (PAD & 32)
         for (id = 0; id <= 59; id++) {
             hp = (s16 *)(x002_record_stub(id) + 0x82);
@@ -1541,6 +1640,7 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
             hp = (s16 *)(x002_record_stub(id) + 0x82);
             if (*hp > 0) *hp = 0;
         }
+#endif
     if ((PAD & 64) && !ACTION[0])
         *(s16 *)(x002_record_stub(ACTION[4]) + 0x82) = 0;
     if (PAD & 0x800)
@@ -1548,14 +1648,14 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
     return 1;
 }
 
-/* export 17: the map's state set up again: the frame callbacks cleared, 1ST 0x06013814 (-1), X005 exports 33 and 0, the sprite sheets
- * (export 24), X003 export 0 (0), the load queue emptied, X006 export 0, the battle file's slot 0, X006 export 6 (2),
- * the object 0x4000 made (0x0605DC8C: +52 0x100000, +56 0x80000, +108 itself, +93 16; X005 exports 23 and 13), the
- * battle file's slot 16 (0), X002 export 68 (its result returned) */
-ORIG(0x060569F8) s32 x007_map_reset(void)
+#if X007_TIGHT
+/* The first eight steps x007_map_reset and x007_map_return both do (the frame callbacks cleared only by the first), as a HELPER (not an
+ * original function) in the dead tail of x007_player_turn's slot, after x007_face_find: 1ST 0x06013814 (-1), X005 exports 33 and 0, the
+ * sprite sheets (export 24), X003 export 0 (0), the load queue emptied, X006 export 0, the scene's slot 0, X006 export 6 (2) */
+HELPER(0x06058100)
+__attribute__((noinline, noclone))
+ORIG(0x06058100) void x007_map_set_up(void)
 {
-    u8 *o;
-    s1st_callbacks_reset();
     s1st_13814(-1);
     x005_export33();
     x005_export0();
@@ -1565,6 +1665,30 @@ ORIG(0x060569F8) s32 x007_map_reset(void)
     x006_export0();
     CALLF(SCENE_HOOK(0), void, (void))();
     x006_export6(2);
+}
+#endif
+
+/* export 17: the map's state set up again: the frame callbacks cleared, 1ST 0x06013814 (-1), X005 exports 33 and 0, the sprite sheets
+ * (export 24), X003 export 0 (0), the load queue emptied, X006 export 0, the battle file's slot 0, X006 export 6 (2),
+ * the object 0x4000 made (0x0605DC8C: +52 0x100000, +56 0x80000, +108 itself, +93 16; X005 exports 23 and 13), the
+ * battle file's slot 16 (0), X002 export 68 (its result returned) */
+ORIG(0x060569F8) s32 x007_map_reset(void)
+{
+    u8 *o;
+    s1st_callbacks_reset();
+#if X007_TIGHT
+    x007_map_set_up();
+#else
+    s1st_13814(-1);
+    x005_export33();
+    x005_export0();
+    x007_sheets_register();
+    x003_export0(0);
+    s1st_load_wait();
+    x006_export0();
+    CALLF(SCENE_HOOK(0), void, (void))();
+    x006_export6(2);
+#endif
     o = x005_obj_create(0x4000, 0, 0, 0);
     MAP_OBJ = o;
     *(s32 *)(o + 52) = 0x100000;
@@ -1687,7 +1811,7 @@ ORIG(0x0605B87C) void x007_map_enter(u32 t)
 ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
 {
     u8 *r = x002_record_stub(unit), *m;
-    s32 res = unit, id, dx, dy;
+    s32 res = unit, id, dx, dy, k;
 #if OPT_SCENARIO_BANKS
     if (BANK_BATTLE_S1S2) return unit;
 #endif
@@ -1704,6 +1828,17 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
                 break;
             }
         }
+#if X007_TIGHT
+    id = unit > 127 ? MON_LEGACY(r) : 0;                /* the two later searches (the one of 0xA3 for 0x9E, the one of 0xBB for 87) as one: they never both run */
+    if (id == 0xA3 || id == 0xBB) {
+        k = id == 0xA3 ? 0x9E : 87;
+        for (id = 0x80; id <= 0xBB; id++)
+            if (MON_LEGACY(x002_record_stub(id)) == k) {
+                res = id;
+                break;
+            }
+    }
+#else
     if (unit > 127 && MON_LEGACY(r) == 0xA3)
         for (id = 0x80; id <= 0xBB; id++)
             if (MON_LEGACY(x002_record_stub(id)) == 0x9E) {
@@ -1716,6 +1851,7 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
                 res = id;
                 break;
             }
+#endif
     return res;
 }
 
@@ -1845,16 +1981,22 @@ ORIG(0x0605BBC0) s32 x007_item_discard(s32 unit, s32 pick_only)
  * reset), X006 export 6 (2), the units' objects (0x06054FCC), the front's statics (0x06055114), 0x06055178, a frame,
  * the battle file's slot 16 (0), the map object (code 0x4000 at the unit's object, +108 that object), X005's angle
  * GS +0x116 + 0x400, X005 export 31, 2 frames, a fade in (115, 20), the textures (0x06055888); 0x0605DC88 = u */
-#if COMBAT_FADE_ON
-/* (COMBAT_FADE_PCT) fade = the fade-in's steps: 20 from a combat's exit scaled, 20 as the original's elsewhere */
+#if defined(PLATFORM_PC) || COMBAT_FADE_ON
+/* (COMBAT_FADE_PCT) fade = the fade-in's steps: 20 from a combat's exit scaled, 20 as the original's elsewhere.
+ * On the PC the argument is always there (the callers give 20 with the switch off) */
 ORIG(0x060568B0) void x007_map_return(s32 u, s32 fade)
 #define MAP_RETURN(u, f) x007_map_return(u, f)
+#define MAP_RETURN_FADE fade
 #else
 ORIG(0x060568B0) void x007_map_return(s32 u)
 #define MAP_RETURN(u, f) x007_map_return(u)
+#define MAP_RETURN_FADE 20
 #endif
 {
     u8 *o, *m;
+#if X007_TIGHT
+    x007_map_set_up();
+#else
     s1st_13814(-1);
     x005_export33();
     x005_export0();
@@ -1864,6 +2006,7 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
     x006_export0();
     CALLF(SCENE_HOOK(0), void, (void))();
     x006_export6(2);
+#endif
     x007_unit_objs_create();
     x007_statics_create();
     x007_map_objects_create();
@@ -1889,11 +2032,7 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
                                     : *(s16 *)(GS + 0x116) + 0x800;
     x005_export31();
     s1st_frame_wait(2);
-#if COMBAT_FADE_ON
-    s1st_fade_in(115, fade);
-#else
-    s1st_fade_in(115, 20);
-#endif
+    s1st_fade_in(115, MAP_RETURN_FADE);
     x007_textures_create();
     *(s32 *)0x0605DC88 = u;
 }
@@ -2521,6 +2660,18 @@ ORIG(0x06056B18) s32 x007_turn_order(void)
     s32 a, b, n = 0, id, j, i, v1, v2, k, m1, m2, sw, left;
     s16 t;
     u8 *r;
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {
+        r = x002_record_stub(id);
+        if (*(s16 *)(r + 0x82) <= 0 || (id < 60 && !r[0x99])) continue;
+        x007_turn_keys(id, &a, &b);
+        for (j = 0; j < b; j++) {
+            e[n].id = id;
+            e[n++].key = a;
+            a /= 2;
+        }
+    }
+#else
     for (id = 0; id <= 59; id++) {
         r = x002_record_stub(id);
         if (*(s16 *)(r + 0x82) <= 0 || !r[0x99]) continue;
@@ -2541,6 +2692,7 @@ ORIG(0x06056B18) s32 x007_turn_order(void)
             a /= 2;
         }
     }
+#endif
     for (i = 0; i < n; i++) {
         k = e[i].key;
         v1 = s1st_rand16();
@@ -2597,6 +2749,15 @@ ORIG(0x06056D68) void x007_front_change(void)
     for (k = 0; k < nf; k++) {
         if ((u32)(mode - 1) <= 1) GS[0x101] = GS[0x101] == 4 ? GS[0x102] : 4;
         if (mode == 3) x002_scenario(0);
+#if X007_TIGHT
+        for (ALL_UNITS(id)) {
+            r = x002_record_stub(id);
+            if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0) {
+                if (id < 60) nc++;
+                else if (!(x012_slot_flags((s16)id) & 64)) nm++;
+            }
+        }
+#else
         for (id = 0; id <= 59; id++) {
             r = x002_record_stub(id);
             if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0) nc++;
@@ -2605,6 +2766,7 @@ ORIG(0x06056D68) void x007_front_change(void)
             r = x002_record_stub(id);
             if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && !(x012_slot_flags((s16)id) & 64)) nm++;
         }
+#endif
         if (nc || nm) break;
     }
     if (!nc && !nm) {
@@ -2658,8 +2820,12 @@ ORIG(0x06054A30) void x007_sheets_load(void)
     u32 *top = (u32 *)0x0605DBB4;
     x005_export33();
     x005_sheet_register(0x00210000);
+#if X007_TIGHT
+    for (i = 0; i <= 75; i++) SHEETS_CHAR[i] = 0;       /* both tables: one run of 76 words */
+#else
     for (i = 0; i <= 59; i++) SHEETS_CHAR[i] = 0;
     for (i = 0; i <= 15; i++) SHEETS_OTHER[i] = 0;
+#endif
     mode = GS[0x103];
 #if OPT_SCENARIO_BANKS
     if ((u32)mode <= 2)                                  /* front mode 2 through the layer (banks.h) */
@@ -2815,6 +2981,9 @@ ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
     x005_obj_set_anim(o, 1);
     x012_range_clear(0x060B9000);
     x006_export6(0);
+#if X007_TIGHT
+    x007_face_turn(o, x007_face_find(r));
+#else
     if (x007_event_cell_ok(r, 0, 1, 0)) face = 0;
     if (x007_event_cell_ok(r, 0, -1, (s16)0x8000)) face = (s16)0x8000;
     if (x007_event_cell_ok(r, 1, 0, 0x4000)) face = 0x4000;
@@ -2828,6 +2997,7 @@ ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
             s1st_frame_wait(1);
         }
     }
+#endif
     sub = x007_action_subject(unit, act);
     if (x007_command_kind(act)) {
         s1st_frame_wait(5);
@@ -3476,6 +3646,12 @@ step:
     x005_export22(g);
     cx = CELL_OF(*(s32 *)(g + 12));
     cz = CELL_OF(*(s32 *)(g + 20));
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {                           /* the characters 0-59, then the monsters 0x80-0xBB (one loop: smaller) */
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x7C] == cx && r[0x7E] == cz) goto chosen;
+    }
+#else
     for (id = 0; id <= 59; id++) {
         r = x002_record_stub(id);
         if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x7C] == cx && r[0x7E] == cz) goto chosen;
@@ -3484,6 +3660,7 @@ step:
         r = x002_record_stub(id);
         if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x7C] == cx && r[0x7E] == cz) goto chosen;
     }
+#endif
     x012_range_clear(0x060B9000);
     x006_export6(0);
     s1st_frame_wait(1);
@@ -3644,6 +3821,14 @@ move:
     n = 0;
     r[0x7C] = CELL_OF(*(s32 *)(o + 12));
     r[0x7E] = CELL_OF(*(s32 *)(o + 20));
+#if X007_TIGHT
+    for (ALL_UNITS(id)) {
+        q = x002_record_stub(id);
+        if (q != r && q[0x98] == GS[0x101] && *(s16 *)(q + 0x82) > 0
+                && (*(u32 *)(q + 0x7C) & 0xFF00FF00) == (*(u32 *)(r + 0x7C) & 0xFF00FF00))
+            n++;
+    }
+#else
     for (id = 0; id <= 59; id++) {
         q = x002_record_stub(id);
         if (q != r && q[0x98] == GS[0x101] && *(s16 *)(q + 0x82) > 0
@@ -3656,6 +3841,7 @@ move:
                 && (*(u32 *)(q + 0x7C) & 0xFF00FF00) == (*(u32 *)(r + 0x7C) & 0xFF00FF00))
             n++;
     }
+#endif
     if ((*(s16 *)(0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2) & 15) == 10) n |= 64;
     o[99] = 1;
     if (CALLF(SCENE_HOOK(15), s32, (s32))(unit)) {
@@ -3686,6 +3872,12 @@ move:
     r[0x7E] = CELL_OF(*(s32 *)(o + 20));
     r[0x7D] = *(u8 *)(0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2);
     x007_entry_reach(-1);
+#if X007_TIGHT
+    face = x007_face_find(r);
+    x007_partners_update(unit, 1);
+turn:
+    x007_face_turn(o, face);
+#else
     face = -1;
     if (x007_event_cell_ok(r, 0, 1, 0)) face = 0;
     if (x007_event_cell_ok(r, 0, -1, (s16)0x8000)) face = (s16)0x8000;
@@ -3702,6 +3894,7 @@ turn:
             s1st_frame_wait(1);
         }
     }
+#endif
     icon = 99;
     x007_cell_ahead(unit, &cx, &cz);
     k = 0;
@@ -3991,6 +4184,75 @@ static inline __attribute__((always_inline)) s32 x007_guest_control(s32 u, const
     return OPT(CONTROL_MELINDA) && !q[0x97] && m == 0x76 && !BANK_BATTLE_S1S2;
 }
 
+/* Battle Skip (the Options row Battle Skip On; battle_skip.h, decomp/s3/bskip.c): the action applied with no combat scene. The set-up
+ * the other actions do (the panels and range marks closed), x013_combat (the command script at 0x060C8000), then the overlay read
+ * over X013's place and called: it walks the script, applies it and shows the lines. X013 is read back at once (nothing may call it
+ * with the overlay there: x013_export4 after the action). A level-up or a weapon skill rise reads X031 into X013's place behind the
+ * overlay and swaps it in over the map's data for an instant (no fade, no map rebuild: bskip.c); the two words of X013's variables
+ * that sit in what it used are put back after X013 is read again. Then the scene's after-action slot (7) as always; its result is
+ * the scene's (non-zero: the battle ends). In x007_battle's own dead tail: the module has no part for another function */
+#if CFG_HAS_SKIP && !defined(PLATFORM_PC)
+#define X007_SKIP 1
+static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t0)
+{
+    BskipLines S;
+    x007_partners_unmark(u);
+    x011_export20(0);
+    x012_range_clear(0x060B9000);
+    x006_export6(0);
+    s1st_load_wait();
+    x013_combat(sub, ACTION);
+    S.x031 = 0;
+    s1st_load_at(BSKIP_FILE, BSKIP_BASE, 0, BSKIP_CODE_BYTES);
+    BSKIP_ENTRY(&S, sub, t0);
+    s1st_queue_load(0x1CF, 0x06080000);
+    s1st_load_wait();
+    if (S.x031) {
+        *(u32 *)0x06086A0C = S.v[0];
+        *(u32 *)0x06086A10 = S.v[1];
+    }
+    sub = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
+    x002_flag_clear_stub(0x10A);
+    return sub;
+}
+#else
+#define X007_SKIP 0
+#endif
+
+#if OPT_RESTORED_FRIENDSHIPS
+/* OPT_RESTORED_FRIENDSHIPS, Guard: rf_guard.h (the chance, the swap of the two units' cells, the action's target). In X007 and not X013 because
+ * X007 reads the action's target (ACTION word 4) for the scene's terrain and models before X013's combat runs */
+#define RF_REC(id)          x002_record_stub(id)
+#define RF_TARGET           ACTION[4]
+#define RF_RANDOM(n)        s1st_137BC(n)
+#define RF_PAIR(a, b, out)  CALLF(0x06080048, s32, (s32, s32, s32 *))(a, b, out)    /* X013 export 6 */
+#define RF_OBJ(id)          x007_unit_obj(id)
+#include "rf_guard.h"
+#include "rf_guard_mark.h"
+/* The two functions as HELPERs (not original functions) in the dead tail of x007_player_turn's slot, below x007_cb_make: inlined into x007_battle they
+ * made its C 488 bytes bigger and the module went over its room (fitcheck S2 with retail-debug-mode, 2 Dec 2026: 30 bytes); here they cost x007_battle two calls */
+HELPER(0x060581D0)
+__attribute__((noinline, noclone))
+ORIG(0x060581D0) s32 x007_rf_guard(s32 sub)
+{
+    s32 t = ACTION[4], g;                               /* (attacks only, kind 0: normal attacks, close or ranged, with the weapon specials they roll; one target) */
+    if (ACTION[0] != 0 || (g = rf_guard_pick(sub, t)) < 0) return -1;
+    ACTION[RF_GUARD_MARK_WORD] = RF_GUARD_MARK;         /* RF5: the friend only takes the hit: X013's counter roll reads it, its action's end clears it (rf_guard_mark.h) */
+    x003_msg_arg_set(g, 1);                             /* RF4: "<friend> is guarding <attacked>" before the scene */
+    x003_msg_arg_set(t, 1);
+    x003_say(RF_GUARD_MSG, 0xA0, 0x98, 1);
+    x003_close_all();
+    return t;                                           /* the unit that was attacked; ACTION[4] is now the friend */
+}
+
+HELPER(0x060583E0)
+__attribute__((noinline, noclone))
+ORIG(0x060583E0) void x007_rf_guard_sprites(s32 a, s32 b)
+{
+    rf_guard_sprites(a, b);
+}
+#endif
+
 ORIG(0x0605A1D0) s32 x007_battle(void)
 {
 #if OPT_FIX_TURN_LIST_SIZE
@@ -4000,6 +4262,9 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
 #endif
     u8 *q, *o, *g, *prev, *m;
     s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
+#if OPT_RESTORED_FRIENDSHIPS
+    s32 gt;                                             /* the target a Guard partner took the place of */
+#endif
     u8 *sr = 0;
     /* (OPT_SPLIT_BATTLE, the Synchronology's phase 3: split.h, X039's code) a battle coming back with a waiting record: its
      * memory was another battle's (the other scenario's), so it is set up fresh (deployment, monsters) without its start
@@ -4217,11 +4482,21 @@ again:
         x007_ovl_73_0(sub);
     }
     x007_targets_last(sub, (u8 *)ACTION);
+#if OPT_RESTORED_FRIENDSHIPS
+    gt = x007_rf_guard(sub);                            /* (each action: the loop comes back here) the attacked unit when a friend steps in, else -1 */
+#endif
     t0 = ACTION[4];
     sa = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(sub), 0);
     sb = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(t0), 1);
     pk = x007_pick_class119(sub, sa, sb);
     *(s16 *)(q + 0x80) = *(s16 *)(o + 8);
+#if X007_SKIP
+    if (CFG_F_GET(CFG_F_BATTLE_SKIP, CFG_DEF_BATTLE_SKIP, CFG_LAST_ONOFF)) {
+        res = x007_skip(u, sub, t0);                    /* (Battle Skip On) no scene: the action applied, its lines shown */
+        if (res) goto done;
+        goto after;
+    }
+#endif
     x007_scene_preload(sub, t0);
     if (x002_flag_stub(0x100))
         s1st_fade_white(115, COMBAT_FADE(30, 1));
@@ -4234,6 +4509,9 @@ again:
     s1st_frame_wait(2);
     h = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 0);
     s1st_fade_wait();
+#if OPT_RESTORED_FRIENDSHIPS
+    if (gt >= 0) x007_rf_guard_sprites(gt, t0);
+#endif
     s1st_task_off();
     s1st_callbacks_reset();
     x013_combat(sub, ACTION);

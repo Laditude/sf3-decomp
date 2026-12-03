@@ -7,13 +7,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
 TOOLS = os.path.join(ROOT, 'tools')
 SF3X = os.path.join(ROOT, 'patches', 'sf3x')
-WORK = os.environ.get('SF3_WORK', os.path.normpath(os.path.join(ROOT, '..', '..', 'Work')))
+
+
+def main_checkout(root):
+    """ROOT, or the main checkout when ROOT is a git worktree (its .git is a file 'gitdir: <main>/.git/worktrees/<name>'): the
+    project's folders (Work, the discs) sit beside the main checkout, not beside a worktree in D:\\SF3Sync\\wt or Work\\tmp
+    (3 Dec 2026: tools run from D: worktrees made a stray D:\\SF3Sync\\Work; jobq.resolve_work has the same rule, O79)"""
+    g = os.path.join(root, '.git')
+    if not os.path.isfile(g): return root
+    try:
+        with open(g, encoding='utf-8') as f: line = f.read().strip()
+    except OSError: return root
+    if not line.startswith('gitdir:'): return root
+    gd = os.path.normpath(os.path.join(root, line[7:].strip()))
+    main = os.path.dirname(os.path.dirname(os.path.dirname(gd)))
+    return main if os.path.basename(os.path.dirname(gd)) == 'worktrees' and os.path.isdir(main) else root
+
+
+HOME = main_checkout(ROOT)
+WORK = os.environ.get('SF3_WORK', os.path.normpath(os.path.join(HOME, '..', '..', 'Work')))
 OUT = os.environ.get('SF3X_OUT', os.path.join(WORK, 'build', 'sf3x'))
-DISC = os.environ.get('SF3_DISC', os.path.normpath(os.path.join(ROOT, '..', 'GS-9203_V1.001.bin')))
+DISC = os.environ.get('SF3_DISC', os.path.normpath(os.path.join(HOME, '..', 'GS-9203_V1.001.bin')))
 STATES = os.path.join(WORK, 'states')
-WIZARD = os.environ.get('SF3_WIZARD', os.path.normpath(os.path.join(ROOT, '..', '..', 'Translator', 'SF3Translation',
+WIZARD = os.environ.get('SF3_WIZARD', os.path.normpath(os.path.join(HOME, '..', '..', 'Translator', 'SF3Translation',
                                                                      'SF3PatchWizardV25.1')))
-CROSS = os.environ.get('SH_CROSS', os.path.normpath(os.path.join(ROOT, '..', '..', 'Toolchain', 'sh-gcc-14.2.0', 'sh2eb-elf',
+CROSS = os.environ.get('SH_CROSS', os.path.normpath(os.path.join(HOME, '..', '..', 'Toolchain', 'sh-gcc-14.2.0', 'sh2eb-elf',
                                                                   'bin', 'sh2eb-elf-')))
 import tempfile, sys as _sys
 TMP = tempfile.gettempdir()

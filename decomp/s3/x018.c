@@ -6,6 +6,7 @@
  * "1", "0"; the code is 0x06088054-0x06089F00, data after it (the second promotions, the skill steps, the sound
  * test's limits, the voices, the options' limits, two compressed images). 12 functions, all in C. */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* BANK_PLACE_MSG: the scenes' names */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the second page (L / R) */
 
@@ -82,6 +83,13 @@
 #define PAD_PRESS           MEM16(0x060214AE)      /* the pad: pressed this frame */
 #define OPTIONS_PLUS        MEM8(0x060214D1)       /* set by X032 for a cleared save: the difficulty options and the
                                                       sound test offered */
+/* option DIFFICULTY_ALWAYS: the difficulty row is offered whether or not OPTIONS_PLUS is set; the sound test (Down past the
+ * last row) still follows the flag alone */
+#if OPT_DIFFICULTY_ALWAYS
+#define DIFF_SHOWN          1
+#else
+#define DIFF_SHOWN          OPTIONS_PLUS
+#endif
 
 /* the module's data and variables */
 #define S_NO                0x06088048              /* "No." */
@@ -99,6 +107,13 @@
 #define S_ALL_ITEMS         0x06088D80              /* "All Item Honjin" */
 #define PROMO2              ((s8 *)0x06089F00)      /* the second promotions: {character, class, next class, 0}, -1
                                                        ended (as X024's) */
+/* a second promotion row's class and next class (X024's P2_CLS / P2_NEXT: the PC's wide classes keep the high bytes in CLASS_PL_P2 at row * 2, row * 2 + 1;
+ * this copy of the table has X024's row order) */
+#ifdef PLATFORM_PC
+#define P2_ROW(p)           (((u32)(p) - (u32)PROMO2) / 4u * 2u)
+#endif
+#define P2_CLS(p)           WIDE_SEL(CLASSES, ((p)[1]), pc_cls_row_get((const u8 *)(p) + 1, CLASS_PL_P2, P2_ROW(p)))
+#define P2_NEXT(p)          WIDE_SEL(CLASSES, ((p)[2]), pc_cls_row_get((const u8 *)(p) + 2, CLASS_PL_P2, P2_ROW(p) + 1))
 #define SKILL_STEPS         ((s16 *)0x06089FF4)     /* a weapon skill's points to its next level: 70, 150, 250, 250 */
 #define SOUND_MAX           ((s32 *)0x06089FFC)     /* the sound test's last ids: music 0x47, jingles 9, effects 0x95,
                                                        voices 0x222 */
@@ -277,7 +292,7 @@ static inline __attribute__((always_inline)) void x018_member_row(u32 win, s32 i
     x003_number(id, 2, win, 0, y);
     x003_string((u32)x002_record(id), win, 40, y);
     x003_number(x002_nibble(id * 4), 2, win, 104, y);
-    x003_text_at(rec[120] + 0x19F, win, 0x90, y);
+    x003_text_at(CLS_REC(rec) + 0x19F, win, 0x90, y);
     x003_number(rec[19], 2, win, 0xC8, y);
     if (kind) {
         for (j = 0; j <= 3; j++, s += 4)
@@ -347,16 +362,16 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
                 x002_nibble_set(id * 4, v);
                 break;
             case 1:
-                c = rec[120];
-                if (c <= 31)
-                    c += 32;
+                c = CLS_REC(rec);
+                if (CLS_LE31(c))
+                    c = CLS_PROMO1(c);
                 else
                     for (p = PROMO2; p[0] != -1; p += 4)
-                        if (p[0] == id && p[1] == c) {
-                            c = p[2];
+                        if (p[0] == id && P2_CLS(p) == c) {
+                            c = P2_NEXT(p);
                             break;
                         }
-                if (c == rec[120]) rec[19] = 1;
+                if (c == CLS_REC(rec)) rec[19] = 1;
                 x033_set_class(id, c);
                 if (id == 31) {
                     *(s16 *)(x002_record(31) + 44) = 0x12A;
@@ -854,7 +869,7 @@ ORIG(0x060894F8) void x018_labels(u32 win)
     x003_text_at(0xFA, win, 8, 4);
     for (k = 0; k <= 9; k++)
         x003_text_at(0xFB + k, win, 16, 20 + 16 * k);
-    if (OPTIONS_PLUS)
+    if (DIFF_SHOWN)
         x003_text_at(0xFB + 10, win, 16, 0xB4);
 }
 #endif
@@ -1258,7 +1273,7 @@ ORIG(0x060895C8) s32 x018_options(void)
         for (k = 0; k < page; k++)
             c.first += pg->n[k];
         c.n = pg->n[page];
-        if (CFG_HAS_DIFFICULTY && page == 1 && !OPTIONS_PLUS)
+        if (CFG_HAS_DIFFICULTY && page == 1 && !DIFF_SHOWN)
             c.n--;                                  /* (the difficulty: page 2's last row) */
         if (c.n <= 0) {                             /* no row on this page: the next one the same way */
             if (++tries > 3)
@@ -1404,7 +1419,7 @@ ORIG(0x060895C8) s32 x018_options(void)
     for (;;) {
         test = 0;
         last = 9;
-        if (OPTIONS_PLUS) last = 10;
+        if (DIFF_SHOWN) last = 10;
         s1st_load_part(x002_chapter_file(), PALETTE_BUF, 0, 0x800);
         win = x003_export2(0xA0, 120, 300, 200, test);
         if (!win) return 0;
@@ -1423,7 +1438,7 @@ ORIG(0x060895C8) s32 x018_options(void)
         v[10] = x002_flag(DIFF_BIT1) * 2 + k;
         x018_labels(win);
         dy = 0;
-        if (!OPTIONS_PLUS) dy = 10;
+        if (!DIFF_SHOWN) dy = 10;
         for (k = 0; k <= 9; k++) {
             steps = s1st_div(v[k] * 63, OPTION_MAX[k]);
             bars[k] = x018_bar_new(win, 0xA0, 20 + 16 * k, steps);
@@ -1470,7 +1485,7 @@ ORIG(0x060895C8) s32 x018_options(void)
                 x002_flag_clear(DIFF_BIT1);
                 if (v[10] & 1) x002_flag_set(DIFF_BIT0);
                 if (v[10] & 2) x002_flag_set(DIFF_BIT1);
-                if (OPTIONS_PLUS) x003_text_at(v[10] + 0x119, win, 0xF0, 0xB4);
+                if (DIFF_SHOWN) x003_text_at(v[10] + 0x119, win, 0xF0, 0xB4);
                 if (item == 1) {
                     x003_export8(win, 0, 0, 0x168, 16);
                     x003_export8(win, 0, 16, 0x96, 0xC0);

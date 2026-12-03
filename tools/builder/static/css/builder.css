@@ -693,3 +693,29 @@ dialog.modal.confirm-build { width: min(560px, calc(100vw - 32px)); max-width: m
 .cb-group + .cb-group { margin-top: 8px; }
 .cb-gname { font-weight: 600; }
 .cb-names { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
+
+/* Rename characters window (1 Dec 2026): the limits above, a table of characters with a field each */
+dialog.modal.names { width: min(900px, calc(100vw - 32px)); max-width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+dialog.modal.names[open] { display: flex; }
+dialog.modal.names .names-body { overflow: auto; flex: 1; min-height: 0; }
+dialog.modal.names .mbody p.lead { white-space: normal; }
+.rn-limits { margin: 10px 0 12px; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
+.rn-limits dl.kv { margin: 6px 0; }
+.rn-limits dd { color: var(--text-2); }
+.rn-font summary { cursor: pointer; font-size: 12.5px; color: var(--accent); }
+.rn-chars { margin-top: 6px; line-height: 1.5; word-break: break-all; color: var(--text-2); }
+.rn-tools { margin: 8px 0; }
+.rn-wrap { border: 1px solid var(--border); border-radius: var(--radius); max-height: 46vh; overflow: auto; }
+table.rn-table th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; }
+table.rn-table td { vertical-align: middle; }
+.rn-id { width: 40px; color: var(--text-3); }
+.rn-cur { white-space: nowrap; width: 150px; }
+.rn-new { min-width: 260px; }
+.rn-input { width: 100%; max-width: 280px; }
+.rn-line { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; min-height: 18px; }
+.rn-msg.bad { color: var(--bad); }
+.rn-msg.ok { color: var(--ok); }
+table.rn-table tr.bad .rn-input { border-color: var(--bad); }
+table.rn-table tr.changed .rn-input { border-color: var(--ok); }
+.rn-sc .tag { margin-right: 4px; }
+.tag.hero { margin-left: 8px; background: var(--gold-soft); border-color: var(--gold-line); color: var(--gold); }
