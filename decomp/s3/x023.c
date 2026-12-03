@@ -1012,7 +1012,11 @@ ORIG(0x0607A004) s32 x023_offer(void)
 {
     s32 m = 0, item, price, id, slot, q;
 
+#if OPT_HAGGLE_SIXTEENTHS
+    if (s1st_random(16) >= OPT_HAGGLE_SIXTEENTHS) return 0;      /* HAGGLE_SIXTEENTHS (options.h) */
+#else
     if (s1st_random(16) > 1) return 0;
+#endif
     item = x023_haggle_item();
     if (!item) return 0;
     price = PRICE(item);

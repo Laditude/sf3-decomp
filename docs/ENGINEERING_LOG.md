@@ -2188,3 +2188,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 2 Dec 2026, X006 window pointers in the scenes (branch x006-window-ptrs)
 - Scene functions that draw X006's block window themselves (S3 lib_scn02/06, lib_scnpipe, lib_xdisc; S1 lib_scnpipe_s1; S2 lib_scnpipe_s2, x1hnsn01, x1tank00: 13 functions) read the places/models through X006's pointers (0x06048960 / 0x060489B8, X006_WIN_PLACES / X006_WIN_MODELS in pc_sizes.h) and walk X006_N, as x006.c does; on the Saturn the macros are the old constants 0x0604AD00 / 0x0604AF80 and 64, so its objects are unchanged. Fixes the PC ship deck / battle ground blocks that were not drawn since wide ids phase 4.
+
+## 3 Dec 2026, Haggle chance (branch haggle-chance)
+- HAGGLE_SIXTEENTHS (options.h, valued 2-16, 0 off): X023 x023_offer 0x0607A004 offers the rare item when s1st_random(16) < N (original < 2). Setting 12.5/25/50/75/100 -> off/4/8/12/16. Compile: off X023 identical to main's build; N=12 changes one byte (X023 +0x201D, cmp/eq #1 -> #11). Refusal-into-deals not built (DECISIONS round 37).
