@@ -37,7 +37,7 @@ Steps (slots: what the job gives the queue's CPU budget):
                with RESERVES_IN_SHOPS; fixbatch_test cases difficulty_always garosh friendship reserves (golden, as fixbatch's); X012 off and with
                NEW_ATTACK_TARGETING: emu/new_attack_targeting_test.py (every range byte's cells against the plan's diamond; PASS on RESULT PASS);
                X013 off and with RESTORED_FRIENDSHIPS (test types): emu/restored_friends_test.py cases (RESULT PASS); X007 X014 off and with
-               COMBAT_FADE_PCT=50, X017 off and with ENEMY_STATUS, X002 X013 X014 X007 with COMBAT_FAST_LOAD, 1ST with SCENE_REREAD_SKIP (builds
+               COMBAT_FADE_PCT=50, X017 off and with ENEMY_STATUS, X002 X013 X014 X007 with COMBAT_FAST_LOAD (builds
                only: 0 problems). Not covered here: FIX_PD_YASHA_RULE (its case needs X013 relinked in an image: the Definitive's story/own-start
                runs play it, `fixbatch_test.py yasha` by hand), the rename window, PD_PORTRAITS / FIX_SPRITES / JANE_PD_DATA (test_pd_art in fast)
   fit_opt   2  (2 Dec 2026) tools/decomp/fitcheck.py with the switches no template turns on: COMBAT_FADE_PCT=50, NEW_ATTACK_TARGETING,
@@ -424,7 +424,7 @@ def bank_disc(s):
 def step_mods(s):
     """(2 Dec 2026) the tests the 1-2 Dec branches wrote, on this checkout's C: the three fixbatch_test cases of the core-fixes that need only
     module builds (garosh, difficulty_always, friendship) and the reserves scene, NEW_ATTACK_TARGETING's and RESTORED_FRIENDSHIPS' own
-    tests, and compile-only builds of the other switches (COMBAT_FADE_PCT, ENEMY_STATUS, COMBAT_FAST_LOAD, SCENE_REREAD_SKIP)"""
+    tests, and compile-only builds of the other switches (COMBAT_FADE_PCT, ENEMY_STATUS, COMBAT_FAST_LOAD; SCENE_REREAD_SKIP only in images: see below)"""
     # fixbatch_test's core-fixes cases read $TMP/b/off, b/on, b/fr_on, scn_off, scn_on (their folders are fixed in the cases)
     # (3 Dec) the generated header (game data, git-ignored) goes again after the builds when this step made it: left in the checkout,
     # codespace's inputs of X013 include it and `codespace --check` reports X013 out of date (upk_fast2)
@@ -466,7 +466,9 @@ def step_mods(s):
     s.build('fade_on', ['--opt', 'COMBAT_FADE_PCT=50', 'X007', 'X014'])
     s.build('estat_on', ['--opt', 'ENEMY_STATUS', 'X017'])
     s.build('cfl_on', ['--opt', 'COMBAT_FAST_LOAD', 'X002', 'X007', 'X013', 'X014'])
-    s.build('rrs_on', ['--opt', 'SCENE_REREAD_SKIP', '1ST'], pack=True)   # (3 Dec) 1ST as the images build it: unpacked, .orig 0x06004440's 10-byte slot holds no jump
+    # (3 Dec) no rrs_on: 1ST with SCENE_REREAD_SKIP links only in the relinked 1ST of an image build (build_modules unpacked: the
+    # .orig 0x06004440 slot holds no jump; --pack --pack-keep: 0x06011CA0 keeps the original and loses the option). The Definitive
+    # turns it on, so its image builds, fitcheck and the images' own runs are its checks
 
 
 def step_fit_opt(s):
