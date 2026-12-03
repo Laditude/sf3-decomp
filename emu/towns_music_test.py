@@ -118,6 +118,8 @@ def main():
                             got = got - (1 << 32) if got >= 1 << 31 else got
                             on = bool(p & present) and (((nib ^ default) & p) != 0)
                             want = own
+                            exempt = int(r['x1'], 16) in (0x24A, 0x24B, 0x260)       # (r85 TM5: no building within a town)
+                            if exempt: on = False
                             if on and cur != -1 and cur != own: want = -1
                             if on and cur == -1 and p == 8 and town is not None: want = town; town_n += 1
                             n += 1

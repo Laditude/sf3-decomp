@@ -2331,7 +2331,8 @@ out:
  * row (X002 x002_town_song). Nothing playing (SND_CUR -1) plays it */
 static s32 s1st_town_keep(s32 id)
 {
-    s32 p = 0;
+    s32 p = 0, x1;
+    u8 *g = (u8 *)MEM32(0x0602A054);
     if (id == 0x1D)
         p = 2;
     else if (id == 0x1E)
@@ -2342,9 +2343,12 @@ static s32 s1st_town_keep(s32 id)
         p = 8;
     if (!(p & CFG_TOWNS_PRESENT) || SND_CUR(0) == (u32)-1)
         return 0;
-    if (!((((u8 *)MEM32(0x0602A054))[CFG_B_D] >> 4 ^ CFG_TOWNS_DEF) & p))
+    if (!((g[CFG_B_D] >> 4 ^ CFG_TOWNS_DEF) & p))
         return 0;
-    return !(CFG_FLAGS[0x103 >> 3] & 1 << (0x103 & 7));
+    if (CFG_FLAGS[0x103 >> 3] & 1 << (0x103 & 7))
+        return 0;
+    x1 = *(s16 *)(MEM32(0x06030260) + 16 * *(s16 *)(g + 16) + 2);
+    return !CFG_TOWN_EXEMPT_SCRIPT(x1);       /* (r85 TM5: a scene that is no building within a town keeps its own song) */
 }
 #endif
 

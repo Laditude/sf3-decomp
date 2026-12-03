@@ -1748,6 +1748,7 @@ HELPER(0x0602AF60)
 ORIG(0x0602AF60) __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests"))) s32 x002_town_song(const u8 *row)
 {
     s32 own = *(s16 *)(row + 8), cur = *(s32 *)0x06023850, p;
+    if (CFG_TOWN_EXEMPT(*(s16 *)(row + 2))) return own;       /* (r85 TM5: not a building within a town) */
     if (own == 0x1D)
         p = 2;
     else if (own == 0x1E)

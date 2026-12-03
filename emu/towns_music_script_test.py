@@ -23,6 +23,7 @@ W = os.environ.get('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 STATE = W + '/states/GS-9203_V1.001 b10.state3'
 BASE, GSP, SND_CUR, MW, MQ, EW, FLAGS = 0x06004000, 0x0602A054, 0x06023850, 0x06023874, 0x06023880, 0x0602387C, 0x06030FA0
 PLACE = {0x1C: 1, 0x1D: 2, 0x1E: 4, 0x13: 8}
+SCENES = (44, 45, 54, 110, 165)     # S3 rows (the state's table): X1FNKA01 x2, a church, X1FNKA6, X1KANSHO; 54 and 44's neighbours are not exempt
 lines, checks = [], []
 
 
@@ -64,7 +65,11 @@ def main():
         c.write_bytes(BASE, open(p, 'rb').read())
         for ad, data in F.overflow(p): c.write_bytes(ad, data)
         n = bad = dropped = 0
-        for song in (0x1C, 0x1D, 0x1E, 0x13, 0x0E, 0x32, 0xF0, 0x103, 0x225):
+        for scn in SCENES:
+          c.ww(gs + 16, scn)
+          x1 = struct.unpack('>h', c.read_bytes(c.rl(0x06030260) + 16 * scn + 2, 2))[0]
+          exempt = x1 in (0x24A, 0x24B)                            # (r85 TM5: S3's X1FNKA01, X1FNKA6, the scenes whose scripts start a place's song; X1KANSHO has none)
+          for song in (0x1C, 0x1D, 0x1E, 0x13, 0x0E, 0x32, 0xF0, 0x103, 0x225):
             pl = PLACE.get(song, 0)
             for cur in (-1, song, 0x0F if song != 0x0F else 0x10):
                 for nib in range(16):
@@ -79,7 +84,7 @@ def main():
                         c.steps, c.max_steps = 0, 2_000_000
                         c.call(code, song, sp=0x060FF400)
                         got = c.rl(MW if song <= 0xFF else EW)
-                        on = bool(pl & present) and (((nib ^ default) & pl) != 0)
+                        on = bool(pl & present) and (((nib ^ default) & pl) != 0) and not exempt
                         queued = not (song <= 0xFF and (song == cur or (on and cur != -1 and not battle)))
                         n += 1
                         dropped += (not queued)
