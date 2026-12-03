@@ -213,6 +213,11 @@
  * (two) and x013_cast 0x06083D7C (one) leave out their s1st_frame_wait(1) calls (2 V each at 30 fps), which pace the command script's
  * building in the dark before X014's first command. Nothing runs in them but 1ST's frame jobs (the scene tasks are off, X013 queues no
  * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter. Off, X013 is byte-identical.
+ * Second part (2 Dec 2026, branch combat-entry-cpu, Work/runs/agents/2026-12-02_centry_handover.md): the scene set-up's CPU time (stretch C), the same
+ * bytes made faster in four 1ST routines: sgl_recip_table 0x0600DFEC (x014_vdp2_init's 32,768 words; 13,483 of the 16,382 divisions replaced by a
+ * carried remainder, exact), fs_cpu_copy 0x0601D7D0 (the loader's copy, four words a pass), s1st_tex_alloc 0x060138C4's walk along the occupied
+ * map (four entries a test; with FIX_SLOWDOWN) and s1st_decompress 0x06012FF8's back references (an offset of 1 read once, else long reads of the output).
+ * Off, 1ST is byte-identical. Needs the relinked 1ST (the four functions' C is longer than their slots)
  * Catalog core/quality-of-life/combat-fast-load.json, preset definitive */
 #ifndef OPT_COMBAT_FAST_LOAD
 #define OPT_COMBAT_FAST_LOAD 0

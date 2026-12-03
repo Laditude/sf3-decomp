@@ -2841,6 +2841,36 @@ ORIG(0x06012FF8) s32 s1st_decompress(u32 src, u32 dst)
                 return 0;
             off = w >> 5;
             n = (w & 31) + 2;
+#if OPT_COMBAT_FAST_LOAD
+            /* the same words, with the reads of the output (about 9 cycles a halfword, the stores 1) cut: an offset of 1 repeats the word before, read once; else
+             * pairs read as one long from a 4-aligned source (a first single word when it is not: the source is then a word behind the output, so a pair
+             * read is only ever of words already stored) */
+            if (off == 1) {
+                u16 v = d[-1];
+                do {
+                    *d++ = v;
+                } while (--n);
+                continue;
+            }
+            if (off > 1) {
+                const volatile u16 *sp = d - off;
+                if ((u32)sp & 2) {
+                    *d++ = *sp++;
+                    n--;
+                }
+                while (n >= 2) {
+                    u32 x = *(const volatile u32 *)sp;
+                    d[0] = (u16)(x >> 16);
+                    d[1] = (u16)x;
+                    sp += 2;
+                    d += 2;
+                    n -= 2;
+                }
+                if (n)
+                    *d++ = *sp;
+                continue;
+            }
+#endif
             do {
                 *d = d[-off];
                 d++;
@@ -3040,8 +3070,16 @@ ORIG(0x06013814) void s1st_tex_reset(s32 kind)
  * is too long for its slot (280 bytes in 228) and stays the original's code in a packed build unless the shorter search lets it be placed:
  * with the switch off it is the original's code as before; the guard against option code in a kept function (hybrid.py --pack-keep) would
  * refuse the off build for an option that only makes a function quicker */
+/* OPT_COMBAT_FAST_LOAD: the search's walk along an occupied run, four entries a test (the same first free entry or the table's end: the loop leaves a group at the
+ * first entry of -1 and the single steps after it settle the exact place; entries past the end are read as the single walk would read them, never used). The
+ * texture map's first 1,500 entries are usually the walk, about 12 cycles an entry as single steps (87,000 steps and 2.1 V at a combat's start) */
+#if OPT_COMBAT_FAST_LOAD
+#define TEX_SKIP_OCCUPIED   while (p + 4 <= e && p[0] != -1 && p[1] != -1 && p[2] != -1 && p[3] != -1) p += 4; while (p < e && *p != -1) p++;
+#else
+#define TEX_SKIP_OCCUPIED   while (p < e && *p != -1) p++;
+#endif
 #if OPT_FIX_SLOWDOWN
-#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         while (p < e && *p != -1)                                                                                          p++;                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
+#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         TEX_SKIP_OCCUPIED                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
 #else
 #define TEX_ALLOC_FIRST_FIT
 #endif
