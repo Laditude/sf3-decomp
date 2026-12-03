@@ -1091,10 +1091,24 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
     S = SIDE(sd);
     x003_export6(*(u32 *)S);
     x003_style_reset();
+#if OPT_HIDDEN_HP
+    if (S[0x103] <= 1) {                    /* the two kinds' shared name call (the first kind's discarded x002_record call is gone; its class text follows for kind 0): Hidden HP's bytes for the Bestiary's room */
+        x011_name_arg(*(s32 *)(S + 0xFC), 0);
+        w = x003_msg_width(0x137);
+        x011_name_arg(*(s32 *)(S + 0xFC), 0);
+        x003_text_at(0x137, *(u32 *)S, 1, 0);
+        if (S[0x103] == 0) {
+            k = MON_CLASS_MSG(MON_ID(x002_record(*(s32 *)(S + 0xFC))));
+            cw = x003_msg_width(k);
+            x003_text_at(k, *(u32 *)S, w + 9, 0);
+            x = (s16)(cw + w + 12);
+            x003_string(0x0606A290, *(u32 *)S, x + 6, 0);
+            x003_number((s8)S[0x100], TRV(X011_LEVEL_DIGITS), *(u32 *)S, (s8)S[0x100] > 9 ? x + 10 : x, 0);   /* 3 digits in the translation */
+        }
+    }
+#else
     if (S[0x103] == 1) {
-#if !OPT_HIDDEN_HP
         x002_record(*(s32 *)(S + 0xFC));      /* (a call whose result the original ignores) */
-#endif
         x011_name_arg(*(s32 *)(S + 0xFC), 0);
         w = x003_msg_width(0x137);
         x011_name_arg(*(s32 *)(S + 0xFC), 0);
@@ -1114,6 +1128,7 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
         x003_string(0x0606A290, *(u32 *)S, x + 6, 0);
         x003_number((s8)S[0x100], TRV(X011_LEVEL_DIGITS), *(u32 *)S, (s8)S[0x100] > 9 ? x + 10 : x, 0);   /* 3 digits in the translation */
     }
+#endif
     S = SIDE(sd);
     x003_string2(0x0606A294, *(u32 *)S, *(s16 *)(S + 0xE4) - 37, 16);
     x003_string2(0x0606A294, *(u32 *)S, *(s16 *)(S + 0xE4) - 37, 24);
