@@ -30,16 +30,16 @@ def totals(d, at):
     return {(d[p], d[p + 1]): [d[p + 9 + 8 * s] - d[p + 3 + 8 * s] for s in range(5)] for p in g.row_offsets(d, at)}
 
 
-def checks(d0, at, label):
+def checks(d0, at, label, tag='S3'):
     offs = g.row_offsets(d0, at)
     assert offs, label
     for method in (g.BUDGET, g.SHUFFLE):
         d = bytearray(d0)
-        assert g.randomize(d, at, 0, method) is not None and d == d0, 'seed 0 changes nothing'
-        d = bytearray(d0); rep = g.randomize(d, at, 777, method)
-        d2 = bytearray(d0); g.randomize(d2, at, 777, method)
+        assert g.randomize(d, at, 0, method, tag=tag) is not None and d == d0, 'seed 0 changes nothing'
+        d = bytearray(d0); rep = g.randomize(d, at, 777, method, tag=tag)
+        d2 = bytearray(d0); g.randomize(d2, at, 777, method, tag=tag)
         assert d == d2, 'same seed, same result'
-        d3 = bytearray(d0); g.randomize(d3, at, 778, method)
+        d3 = bytearray(d0); g.randomize(d3, at, 778, method, tag=tag)
         assert d3 != d, 'another seed differs'
         assert len(d) == len(d0) and d[:at] == d0[:at] and d[at + g.ROW * len(offs):] == d0[at + g.ROW * len(offs):], 'only the class rows change'
         for p in offs:                                                 # nothing but curves 2-7 and the promotion bytes of a row
@@ -49,7 +49,7 @@ def checks(d0, at, label):
         t0, t1 = totals(d0, at), totals(d, at)
         old, new = {}, {}
         for p in offs:
-            key = (g.tier(d[p + 1]))
+            key = (g.tier(d[p + 1], tag))
             for s in range(5):
                 lv = g.P_LEVELS if key else g.U_LEVELS
                 cs = [d[p + 3 + 8 * s + k] for k in range(7)]
@@ -131,3 +131,19 @@ if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
     assert n == 143, n
     checks(bytearray(pd), pdat, 'PD X033 (own layout)')
     print('PD: the 143 class rows of its X033: both methods keep totals and caps')
+
+    # (grz2) S1's and S2's own discs: the same rows at their own places, every proof of checks() on each module's copy; the three copies agree
+    for tag, nrows in (('S1', 32), ('S2', 65)):
+        res = []
+        for name, at in g.SCENARIO_MODULES[tag].items():
+            x = rd(tag, name[:-4])
+            assert len(g.row_offsets(x, at)) == nrows, (tag, name)
+            checks(bytearray(x), at, f'{tag} {name}', tag)
+            y = bytearray(x); r = g.apply_to_module(name, y, 4242, g.SHUFFLE, tag=tag)
+            assert r and r['curves'], (tag, name)
+            res.append(bytes(y[at:at + nrows * g.ROW]))
+        assert len(set(res)) == 1, tag + ': the three copies disagree after the pass'
+        print(f'{tag}: {nrows} class rows in X033, X031, X046: both methods keep totals and caps, seed 0 identical, same seed same bytes; the three copies agree')
+    # the Definitive's S1 / S2 banks and the Standalones run S3's rows: the pass on S3's X033 is the pass of every scenario of that image
+    assert [r for r in (g.tier(c, 'S1') for c in range(0, 52))] == [g.tier(c) for c in range(0, 52)], 'S1/S2 rule = S3 rule for classes 0-51'
+    print('S1/S2 tier rule gives the same tiers as S3 for every class id that exists on their discs (0-51)')
