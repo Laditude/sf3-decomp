@@ -106,7 +106,8 @@ build cache). `SF3_BUILD_CACHE_LOG=<file>` appends a line a hit, miss and store 
 **Safe to share:** a result is written to a temporary name in the same folder and renamed, so two builds writing at once never
 leave a half file; a file carries the SHA-1 of its body and a damaged one is a miss; a result that exists is not rewritten. A
 build from tools that have no `buildcache.py` (an older frozen copy) ignores the folder and is unaffected.
-**Size:** at most `SF3_BUILD_CACHE_MAX_MB` (default 1536). Whichever process stores a result prunes at most once in six hours
+**Size:** at most `SF3_BUILD_CACHE_MAX_MB` (default 1536). At most once in six hours the first process to store a result starts a prune in a
+detached process of its own, so no build step waits for it; one prune runs at a time (`.prune.lock`)
 (`prune`: the least recently used files go first; a hit refreshes a file's time). To clear it: `buildcache.py clear` or delete the
 folder.
 

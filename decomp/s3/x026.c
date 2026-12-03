@@ -3,6 +3,7 @@
  * "The party screen, X026"). Slots 0-3 are exports (0x06078000 + 12 k). The code is 0x06078030-0x0607D5E4, data after
  * it. Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "config_page.h"   /* OPT_SORT_HQ_BY_LEVEL's order (CFG_SORT) */
 
@@ -491,10 +492,10 @@ ORIG(0x06078348) void x026_lists(void)
             for (i = 1; i < n; i++) {
                 id = a[i];
                 u8 *r = x002_record(id);
-                lv = r[0x13] + (r[0x78] > 31 ? 10 : 0) + (r[0x78] > 71 ? 20 : 0);
+                lv = r[0x13] + (CLS_GT31(CLS_REC(r)) ? 10 : 0) + (CLS_GT71(CLS_REC(r)) ? 20 : 0);
                 for (j = i - 1; j >= 0; j--) {
                     r = x002_record(a[j]);
-                    lj = r[0x13] + (r[0x78] > 31 ? 10 : 0) + (r[0x78] > 71 ? 20 : 0);
+                    lj = r[0x13] + (CLS_GT31(CLS_REC(r)) ? 10 : 0) + (CLS_GT71(CLS_REC(r)) ? 20 : 0);
                     if (low ? lj <= lv : lj >= lv) break;
                     a[j + 1] = a[j];
                 }
@@ -1674,13 +1675,13 @@ ORIG(0x0607B7F4) s32 x026_panel_class(u32 win, s32 m, s32 item, s32 flag, s32 mo
     u8 *rec = x002_record(MEMBER_IDS[m]);
 
     WIN_CLEAR(win);
-    x003_text_at(rec[0x78] + 0x19F, win, 8, 9);
+    x003_text_at(CLS_REC(rec) + 0x19F, win, 8, 9);
     if (rec[0x13] <= 9) {
         x003_text_at(0xA7F, win, 8, 54);
         return 0;
     }
     x008_export10(win, 3, 32, 32, 5);
-    x003_text_at(rec[0x78] + 0x19F + 32, win, 8, 58);
+    x003_text_at(CLS_PROMO1(CLS_REC(rec)) + 0x19F, win, 8, 58);
     return 0;
 }
 
@@ -2138,7 +2139,7 @@ ORIG(0x0607C8D0) s32 x026_sign(s32 v)
 ORIG(0x0607C8F8) s32 x026_promo_panel(s32 m)
 {
     s16 *pid = &MEMBER_IDS[m];
-    u8 *rec = x002_record(*pid), *cls;
+    u8 *rec = x002_record(*pid);
     u8 *g = x033_gains(*pid);
 
     if (!g) return 0;
@@ -2155,11 +2156,10 @@ ORIG(0x0607C8F8) s32 x026_promo_panel(s32 m)
     x003_msg_arg_set(MEMBER_IDS[m], 1);
     x003_text_at(0x137, WIN_P, 4, 0);
     x003_style_reset();
-    cls = rec + 120;
-    x003_text_at(*cls + 0x19F, WIN_P, 8, 20);
+    x003_text_at(CLS_REC(rec) + 0x19F, WIN_P, 8, 20);
     x008_export10(WIN_P, 3, 30, 48, 5);
-    x003_text_at(*cls + 0x19F + 32, WIN_P, 8, 58);
-    x003_text_at(*cls + 0x19F + 32, WIN_P, 8, 58);
+    x003_text_at(CLS_PROMO1(CLS_REC(rec)) + 0x19F, WIN_P, 8, 58);
+    x003_text_at(CLS_PROMO1(CLS_REC(rec)) + 0x19F, WIN_P, 8, 58);
     x003_style_reset();
     x003_string(S_MAXHP, WIN_P, 95, 0);
     x003_string(S_MAXMP, WIN_P, 95, 15);

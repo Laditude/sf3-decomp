@@ -747,8 +747,8 @@ ORIG(0x0605F528) void f_0605F528(void)
   (*(undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
   (*(undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
   iVar1 = 0;
-  a0_00 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
+  a0_00 = X006_WIN_MODELS;
+  psVar3 = (short *)X006_WIN_PLACES;
   do {
     if (-1 < *psVar3) {
       ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)psVar3[1] << 0x10;
@@ -774,7 +774,7 @@ ORIG(0x0605F528) void f_0605F528(void)
     a0_00 = a0_00 + 0x14;
     iVar1 = iVar1 + 1;
     psVar3 = psVar3 + 5;
-  } while (iVar1 < 0x40);
+  } while (iVar1 < X006_N);
   return;
 }
 

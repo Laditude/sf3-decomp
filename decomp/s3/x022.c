@@ -5,6 +5,7 @@
  * 0270F000). SHC's block-copy routine after the last function (0x06075C1C-0x06075CC6), which only 0x060741DC's
  * 164-byte copy called (a loop here), stays as it is. */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a face made from a speaker's sprite */
 #include "config_page.h"       /* (options2a) Auto Orientate at a cutscene's start and end (CFG_F_ORIENTATE) */
 
@@ -568,7 +569,7 @@ ORIG(0x060708C4) void x022_join_force(s32 chr, s32 flags)
         x002_nibble_set(chr << 2, GS[0x102]);
     else
         x002_force_join(chr);
-    x003_msg_arg_set(r[120], 3);
+    x003_msg_arg_set(CLS_REC(r), 3);
     x003_msg_arg_set(chr, 1);
     x003_say((flags & 15) + 0x38, 0xA0, 120, 1);
     s1st_sound((flags & 0x80) ? 0x103 : 0x107);
@@ -583,12 +584,12 @@ ORIG(0x06070990) void x022_join_force2(s32 a, s32 b)
 {
     u8 *r = x002_record(a);
     x002_force_join(a);
-    x003_msg_arg_set(r[120], 3);
+    x003_msg_arg_set(CLS_REC(r), 3);
     x003_msg_arg_set(a, 1);
     if (b) {
         r = x002_record(b);
         x002_force_join(b);
-        x003_msg_arg_set(r[120], 3);
+        x003_msg_arg_set(CLS_REC(r), 3);
         x003_msg_arg_set(b, 1);
         x003_say(0x3A, 0xA0, 120, 1);
     } else

@@ -18,7 +18,8 @@ Steps (slots: what the job gives the queue's CPU budget):
                map_check (self-test; S3's maps), check_templates --structure (Work/templates' columns against their target files, the example rows);
                (2 Dec 2026) the builder's plan tests of the late merges: test_upkeep_items (the 1-2 Dec items' catalog entries, OPT_ names, the
                switches each template plans), test_framework, test_scene_reread_skip, test_rename_names, test_retail_debug_sync, tools/disc/
-               test_layout.py (S2_NEAR / ORDER_ALL_NEAR's layout), tools/data/test_pd_art.py (PD_PORTRAITS, FIX_SPRITES; the player's discs)
+               test_layout.py (S2_NEAR / ORDER_ALL_NEAR's layout), tools/data/test_pd_art.py (PD_PORTRAITS, FIX_SPRITES; the player's discs);
+               narrow_lint (2 Dec 2026: the narrow forms of the widened ids against tools/decomp/narrow_lint_allow.json), wide_tools_test (its and range_readers' tests)
   ext       1  build_modules.py --pack --pack-keep X002 X003 X013 X017 X031 X033 off and with EXTENDED_SPECIALS; ext_specials_probe,
                _class, _names, _recompute, _tables tests (docs/EXTENDED_SPECIALS.md section 6); ext_specials_battle_test
                (lockstep, the switch-on modules against the originals on the user's battle states 4, 6, 9, 4,000 frames)
@@ -42,6 +43,10 @@ Steps (slots: what the job gives the queue's CPU budget):
   fit_opt   2  (2 Dec 2026) tools/decomp/fitcheck.py with the switches no template turns on: COMBAT_FADE_PCT=50, NEW_ATTACK_TARGETING,
                RESTORED_FRIENDSHIPS added (S1 S2 ALL --off --ident; ALL --enable retail-debug-mode; ALL --sync): the engine still fits with them on,
                the switch-off modules equal the ident baseline
+  pc_compile 2  (3 Dec 2026) SF3PC's tools/pc_check.py --src <this checkout> --jobs 2 on ALL units (no --changed-since): the
+               PLATFORM_PC compile of the shared game C (DECISIONS 3 Dec, S5 a); FAIL lists the failed units, one line each. 1 min
+               warm, 13-18 min cold (after any decomp/include or tools/decomp change). SKIP when SF3PC is missing. After fixbatch,
+               before ident (the C-only checks; fitcheck runs the changed units only, once a branch)
   branches  3  every unmerged branch with a worktree under Work/tmp/*/wt: commits behind main, merge conflicts y/n (git merge-tree), and
                on a clean merge that changes engine code, tools/decomp/fitcheck.py (S2, all-in-one) in a temporary worktree of the merge
   ident     1  the 35 modules packed (--pack --pack-keep) with no switch on, and (24 Nov 2026) the engine laid out from
@@ -177,7 +182,7 @@ SYNC_QUICK_WIN = ['1:20:27']
 
 # step: (slots, after, in the quick run)
 STEPS = {
-    'fast': (1, [], True), 'ext': (1, [], True), 'wide': (1, [], True), 'prison': (1, [], True), 'fixbatch': (1, [], True), 'mods': (1, [], False), 'fit_opt': (2, [], False),
+    'fast': (1, [], True), 'ext': (1, [], True), 'wide': (1, [], True), 'prison': (1, [], True), 'fixbatch': (1, [], True), 'mods': (1, [], False), 'fit_opt': (2, [], False), 'pc_compile': (2, [], False),
     'ident': (1, [], False), 'lockstep': (3, [], False),
     'img_s1': (3, [], False), 'img_s2': (3, [], False), 'img_s3': (3, [], False), 'img_pd': (3, [], False),
     'play_s1': (1, ['img_s1'], False), 'play_s2': (1, ['img_s2'], False), 'story_s3': (1, ['img_s3'], False),
@@ -207,7 +212,7 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off', 'aio') for k in
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
           'lockstep': ['ident'], 'img_aio': ['img_pd']}
 AIO_STEPS = list(AIO) + [f'story_{i[4:]}_{s}' for i in AIO for s in ('s3', 's1', 's2')] + ['sync_aio', 'load_aio', 'room_aio', 'all_build_aio']
-ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch', 'mods', 'fit_opt',
+ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch', 'mods', 'fit_opt', 'pc_compile',
          'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + AIO_STEPS[len(AIO):] + \
         [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off', 'aio')] + ['all_report', 'pc']
 # steps a default `queue` leaves out (`queue --only pc` runs them): the PC check needs the SF3PC project; the all-in-one's
@@ -312,6 +317,8 @@ def step_fast(s):
                     (BLD + 'test_rename_names.py', 'OK'), (BLD + 'test_retail_debug_sync.py', 'OK'), ('tools/disc/test_layout.py', 'ok')):
         s.run(os.path.basename(t)[:-3], py(t), ok=lambda o, word=word: (last_line(o) == word, ''))
     s.run('test_pd_art', py('tools/data/test_pd_art.py', os.path.join(s.tmp, 'pd_art')), timeout=3600)
+    s.run('narrow_lint', py(DEC + 'narrow_lint.py'))        # a new narrow-form site of a widened id fails (tools/decomp/narrow_lint_allow.json; docs/WIDE_IDS.md)
+    s.run('wide_tools_test', py(DEC + 'wide_tools_test.py'), ok=lambda o: (last_line(o) == 'ok', ''))   # range_readers + narrow_lint
 
 
 def step_ext(s):
@@ -988,6 +995,13 @@ def step_all_report(s):
         s.add(name, 'PASS' if ok else 'FAIL', why + note + f' ({table_md})')
 
 
+def step_pc_compile(s):
+    """SF3PC's pc_check.py on every unit of this checkout (3 Dec 2026; read only there: it caches under Work)"""
+    script = os.path.normpath(os.path.join(WORK, '..', 'SF3PC', 'tools', 'pc_check.py'))
+    if not os.path.isfile(script): return s.skip('pc_compile', 'SF3PC/tools/pc_check.py not found')
+    s.run('pc_compile', py(script, '--src', ROOT, '--jobs', 2, '--out', r'D:\SF3Sync\pc_check'), timeout=2 * 3600)
+
+
 def step_pc(s, ref=None):
     """the SF3PC project's nightly check of one commit (tools/nightly_pc.py there, run as it is: no pull, fetch or push)"""
     pcdir = os.path.normpath(os.path.join(WORK, '..', 'SF3PC'))
@@ -1032,6 +1046,7 @@ def run_step(date, name, ref=None):
         elif name.startswith('all_build_'): step_all_build(s, {'on': 'all', 'off': 'base', 'aio': 'aio'}[name[len('all_build_'):]])
         elif name == 'all_report': step_all_report(s)
         elif name == 'pc': step_pc(s, ref)
+        elif name == 'pc_compile': step_pc_compile(s)
         elif name.startswith('all_on_') or name.startswith('all_off_') or name.startswith('all_aio_'):
             _, tag, k = name.split('_'); step_all_drive(s, tag, int(k))
         else: raise SystemExit('no step ' + name)

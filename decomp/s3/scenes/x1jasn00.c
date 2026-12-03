@@ -1,6 +1,7 @@
 /* X1JASN00.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-03: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -498,29 +499,29 @@ ORIG(0x0605ECE0) void f_0605ECE0(void)
   x022_load_char_sprites(0x6064364,0x247000);
   s1st_load_wait();
   iVar2 = x002_get_unit_record(0x28);
-  if (*(byte *)(iVar2 + 0x78) < 0x48) {
+  if (CLS_LE71(CLS_REC((u8 *)iVar2))) {
     (*(volatile u16 *)0x06064274) = 0xcb;
   }
   iVar2 = x002_get_unit_record(0x2b);
-  if (*(byte *)(iVar2 + 0x78) < 0x48) {
+  if (CLS_LE71(CLS_REC((u8 *)iVar2))) {
     (*(volatile u16 *)0x0606428C) = 0xd5;
   }
   iVar2 = x002_get_unit_record(0x2b);
-  if (*(byte *)(iVar2 + 0x78) < 0x48) {
+  if (CLS_LE71(CLS_REC((u8 *)iVar2))) {
     (*(volatile u16 *)0x060642A4) = 0xd3;
   }
   iVar2 = x002_get_unit_record(0);
-  if (*(byte *)(iVar2 + 0x78) < 0x20) {
+  if (CLS_LE31(CLS_REC((u8 *)iVar2))) {
     (*(volatile u16 *)0x06064304) = 0xd8;
   }
-  else if (*(byte *)(iVar2 + 0x78) < 0x48) {
+  else if (CLS_LE71(CLS_REC((u8 *)iVar2))) {
     (*(volatile u16 *)0x06064304) = 0xd9;
   }
   iVar2 = x002_get_unit_record(0x14);
-  if (*(byte *)(iVar2 + 0x78) < 0x20) {
+  if (CLS_LE31(CLS_REC((u8 *)iVar2))) {
     (*(volatile u16 *)0x0606431C) = 0xd0;
   }
-  else if (*(byte *)(iVar2 + 0x78) < 0x48) {
+  else if (CLS_LE71(CLS_REC((u8 *)iVar2))) {
     (*(volatile u16 *)0x0606431C) = 0xd1;
   }
   x022_cutscene_start(0x6064154);

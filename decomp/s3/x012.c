@@ -15,6 +15,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "battle_prep.h"   /* OPT_BATTLE_PREP: the screen's pick list (BP22, x012_deploy_members) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGET, SPELL_ITEM) */
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: a monster record's class plane cleared with it (x012_monster_init) */
 /* the heal strategy's plan record (x012_ai_heal, x012_compact_lists): {s16 flag, spell, level, s16}; spell_t is u8 on the Saturn (6 bytes) */
 #define HR_SP   2
 #define HR_LV   (2 + (int)sizeof(spell_t))
@@ -2771,6 +2772,7 @@ ORIG(0x0607534C) void x012_monster_init(s16 unit, s16 mid)
 #endif
 #ifdef PLATFORM_PC
     if (OPT(WIDE_SPELLS)) pc_spell_unit_from_mon(r, (u16)mid);      /* the type's four spell slots' high bytes (the record was cleared) */
+    if (OPT(WIDE_CLASSES)) pc_cls_unit_clear(r);                    /* the class's hi byte too: a monster's stays 0 (a carry-over's copy of character 31 left its own in this record's element) */
 #endif
 }
 
