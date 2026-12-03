@@ -24,6 +24,24 @@ BSS = (0x0609D000, 0x0609F000)
 AFTER = 150
 
 
+PHASES = (0x06033BE0, 0x06033B00)      # the character records' alignment (0xB0 each): the Standalone's (S3's) and the original PD's
+
+
+def party_records(h):
+    """addresses of the player-side units on the field whose AI flag is still 0. The character records sit at 0x06033BE0 + 0xB0 n
+    in the Standalone; the original PD keeps them at 0x06033B00 + 0xB0 n (Tiger 0x060332C0, Dantares 0x06033370 in Special
+    Battle 1: measured 3 Dec 2026 in a state of the original disc, the party is those two), so both alignments are scanned from
+    0x06031000 to 0x06036000 and a record counts when its name starts 'Aa' (a name, not code) and +0x99 = 1, +0x97 = 0"""
+    out = []
+    for ph in PHASES:
+        a = ph - 0xB0 * ((ph - 0x06031000) // 0xB0)
+        while a < 0x06036000:
+            r = h.read(a, 0xB0)
+            if 65 <= r[0] <= 90 and 97 <= r[1] <= 122 and r[0x99] == 1 and r[0x97] == 0 and r[0x96] == 0: out.append(a)
+            a += 0xB0
+    return out
+
+
 def vdp2_of(state):
     import beetle
     s = beetle.sections(state)['VDP2']
@@ -119,9 +137,7 @@ def main():
         h.buttons = {PAD['A']} if f % 20 in range(10, 14) else set()
         h.run(1); frame[0] += 1
         if f % 30 == 0:
-            for i in range(60):
-                r = 0x06033BE0 + 0xB0 * i
-                if h.read(r, 1)[0] and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0: h.write(r + 0x96, b'\x01')
+            for r in party_records(h): h.write(r + 0x96, b'\x01')
         if f % 10 == 0 and not seen:
             seen = record_ptr(h)
             if seen: print(f'frame {frame[0]}: stage record chosen {seen}', flush=True); first = f
@@ -134,6 +150,7 @@ def main():
             print(json.dumps(d))
             print('RESULT MEASURED')
             h.close(); return
+    h.screenshot(os.path.join(a.out, 'fail.png')); h.save_state(os.path.join(a.out, 'fail.state'))
     print('RESULT FAIL: no combat scene (no stage record pointer) in', a.frames, 'frames'); sys.exit(1)
 
 
