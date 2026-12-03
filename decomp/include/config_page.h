@@ -45,8 +45,13 @@
                                                      the nibble that was reserved for Unbroken Music's volume adjustment (removed in round 39) */
 #define CFG_TEXT_PAUSE      (CFG_B_D << 8 | 0)    /* Text Pause (page 1; round 40 I1): 0 Off, 1 Story (cutscenes only: story flag
                                                      0x116), 2 On (the writers' pauses, codes 4-6, as the original); stored + 1 */
-#define CFG_MUSIC_TOWNS     (CFG_B_D << 8 | 4)    /* (reserved) Unbroken Music: continues in towns (the high nibble since
-                                                     options2a; it had the whole byte) */
+#define CFG_MUSIC_TOWNS     (CFG_B_D << 8 | 4)    /* Unbroken Music: continues in towns (the high nibble: one bit a place, CFG_TOWNS_DEF; built 3 Dec 2026) */
+/* Unbroken Music, Continues in towns (options.h OPT_UNBROKEN_MUSIC_HQ ...): the high nibble of +0x118, one bit a place (bit 4
+ * HQ, 5 Blacksmith, 6 Pub, 7 Church); a set bit = the place differs from the build's default (CFG_TOWNS_DEF), so a nibble of
+ * 0 is the build's default for all four */
+#define CFG_TOWNS_PRESENT   ((OPT_UNBROKEN_MUSIC_HQ > 0) | (OPT_UNBROKEN_MUSIC_BLACKSMITH > 0) << 1 | (OPT_UNBROKEN_MUSIC_PUB > 0) << 2 | (OPT_UNBROKEN_MUSIC_CHURCH > 0) << 3)
+#define CFG_TOWNS_DEF       ((OPT_UNBROKEN_MUSIC_HQ == 2) | (OPT_UNBROKEN_MUSIC_BLACKSMITH == 2) << 1 | (OPT_UNBROKEN_MUSIC_PUB == 2) << 2 | (OPT_UNBROKEN_MUSIC_CHURCH == 2) << 3)
+#define CFG_HAS_TOWNS       (CFG_TOWNS_PRESENT != 0)
 /* the five bytes from +0xF5 (SF3GLOBAL's copy: the bytes of a word and one more, no data block) */
 #define CFG_BYTES           5
 #define CFG_OFFS_F5         (u32)((CFG_B_A - 0xF5) << 24 | (CFG_B_B - 0xF5) << 16 | (CFG_B_C - 0xF5) << 8 | (CFG_B_D - 0xF5))
@@ -143,7 +148,12 @@
 #define CFG_HAS_TINTS       (OPT_CONFIG_PAGE && OPT_BATTLE_TINTS && OPT_PD_BATTLE_TINTS)
 #define CFG_HAS_FRIEND      (OPT_CONFIG_PAGE && OPT_FRIENDSHIP_COUNTER)
 #define CFG_HAS_SORT        (OPT_CONFIG_PAGE && OPT_SORT_HQ_BY_LEVEL)
-#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND +                              CFG_HAS_SORT)
+#define CFG_HAS_TOWN_HQ     (OPT_CONFIG_PAGE && OPT_UNBROKEN_MUSIC_HQ)
+#define CFG_HAS_TOWN_SMITH  (OPT_CONFIG_PAGE && OPT_UNBROKEN_MUSIC_BLACKSMITH)
+#define CFG_HAS_TOWN_PUB    (OPT_CONFIG_PAGE && OPT_UNBROKEN_MUSIC_PUB)
+#define CFG_HAS_TOWN_CHURCH (OPT_CONFIG_PAGE && OPT_UNBROKEN_MUSIC_CHURCH)
+#define CFG_TOWN_ROWS       (CFG_HAS_TOWN_HQ + CFG_HAS_TOWN_SMITH + CFG_HAS_TOWN_PUB + CFG_HAS_TOWN_CHURCH)
+#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND +                              CFG_HAS_SORT) + CFG_TOWN_ROWS
 #define CFG_ROWS_3          CFG_ITEMS
 #define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3)
 
