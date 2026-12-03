@@ -121,6 +121,8 @@ static inline int sf3_pc_wait_tick(s32 *c, const char *site)
 #include "options.h"     /* named build switches, all off unless a preset turns them on */
 /* the weapon areas Cleave and Pierce are built (options.h ATTACK_AREA, with NEW_ATTACK_TARGETING) */
 #define ATTACK_AREA_ON (OPT_NEW_ATTACK_TARGETING && OPT_ATTACK_AREA)
+#define ATTACK_AREA_A  (ATTACK_AREA_ON && OPT_ATTACK_AREA == 1)     /* mode A: one scene, the other units as lines */
+#define ATTACK_AREA_B  (ATTACK_AREA_ON && OPT_ATTACK_AREA == 2)     /* mode B: one scene per unit hit */
 #include "registry_monsters.h"   /* the monster id's accessors (MON_ID ...): r[0x78] with OPT_WIDE_MONSTER_IDS off */
 #include "registry_specials.h"   /* the special id's accessors (SPEC_OF ...): r[0x38 + k] with OPT_EXTENDED_SPECIALS off */
 

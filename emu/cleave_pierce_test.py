@@ -13,6 +13,9 @@ reach: x012_mark_weapon_range (export 13): the reach list and overlay, with a Pi
 cells: x012_best_attack_cell with far | 0x100: the AI's attack cell on a line from the target
 action: x013_action (0x06080B5C) with the planted area weapon on a three-unit line: the hit list, each unit's snapshot HP, the EXP summed
   and held to 49, the command script's extra lines (32 10 t 0 20 11 0 10 / 33 / 23 0x8BE damage), X014's count 1, the aimed unit's own commands unchanged
+modeb (3 Dec, phase 2; FIX_ON the ATTACK_AREA=2 build, FIX_OFF areas off): x013_action as mode B hands it over (the first scene = the areas-off script, a follow-up: no
+  counter, EXP / points cut to what is left, the new total written back)
+killcredit (FIX_ON the ATTACK_AREA=1 or 2 build, FIX_OFF the original): x013_results credits a counter kill to the aimed unit
 x007: x007_command_targets (0x06059704) kind 0 with the on-build X012 installed: the list x007_target_pick lights (the aimed unit and the area), count 3 / 1
 single: x013_action with no area weapon: the on build writes exactly what the off build writes (an ordinary attack)"""
 import sys, os
@@ -249,9 +252,85 @@ def single():
     check(F.same(ro, rh), 'the on build writes exactly what the off build writes' + ('' if F.same(ro, rh) else ': ' + F.detail(ro, rh)))
 
 
+def b_action(marker, carry, ids, rnd=50, actor=ATT):
+    """x013_action as X007 hands it over in mode B: the action's count 1 and the one unit, +10 the scene mark (-1 the first scene, -2 a follow-up),
+    +12 what the scenes before gave (EXP low byte, points high); random stubbed to rnd. Runs the off build (areas off) and the B build"""
+    c = Case('X013', 0x06080000)
+    cells = {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)}
+    ca = Case('X012', 0x06070000)
+    ca.R = c.R
+    setup(ca, 3, cells)
+    act = SCR + 0x2000
+    c.plant(act, be(0, 2) + be(0, 2) + be(0, 2) + be(1, 2) + b''.join(be(u, 2) for u in ids) + be(marker, 2) + be(carry, 2) + bytes(40))
+    c.stub(0x060137BC, [rnd])
+    c.stub(0x060111C0, [0])
+    ro, rh = c.run(0x06080B5C, (actor, act))
+    return ro, rh, act
+
+
+def script_of(m):
+    end = rd32(m, 0x06087E74)
+    return act_words(m, 0x060C8000, (end - 0x060C8000) // 2)
+
+
+def modeb():
+    print('[modeB] x013_action in scene mode B: SYNTHETIC (a Pierce weapon and three enemies planted on battle 10)')
+    # the first scene: the aimed unit alone, the same script and EXP as the build with areas off
+    ro, rh, act = b_action(-1, 0, [ENEMY[1]])
+    so, sb_ = script_of(ro[1][0]), script_of(rh[1][0])
+    check(so == sb_, f'the first scene (+10 -1) writes the script areas-off writes ({len(sb_)} words)')
+    eo = (ro[1][0].get(0x06087E80, 0) << 8) | ro[1][0].get(0x06087E81, 0)
+    eb = (rh[1][0].get(0x06087E80, 0) << 8) | rh[1][0].get(0x06087E81, 0)
+    check(eo == eb, f"  the first scene's EXP {eb} == off {eo}")
+    carry0 = act_words(rh[1][0], act + 12, 1)[0] & 0xFFFF
+    print('   first scene carry word', hex(carry0), 'EXP', eb)
+    # a follow-up with nothing given before, then with 40 EXP and 4 points given
+    _, rh1, act = b_action(-2, 0, [ENEMY[2]])
+    m1 = rh1[1][0]
+    _, rh2, act = b_action(-2, 40 | 4 << 8, [ENEMY[2]])
+    m2 = rh2[1][0]
+    e1 = (m1.get(0x06087E80, 0) << 8) | m1.get(0x06087E81, 0)
+    e2 = (m2.get(0x06087E80, 0) << 8) | m2.get(0x06087E81, 0)
+    p2 = rd32(m2, 0x06087E90)
+    w2 = act_words(m2, act + 12, 1)[0] & 0xFFFF
+    check(e2 <= 9, f'a follow-up after 40 EXP given: EXP {e2} <= 9 (with none given {e1})')
+    check((w2 & 0xFF) <= 49 and (w2 >> 8) <= 5, f'  the total written back: EXP {w2 & 0xFF}, points {w2 >> 8} (limits 49, 5)')
+    # the follow-up never counters: x013_counter_roll with +10 -2 returns at once with the flag clear (no call: no roll, no reach); with -1 it goes on
+    n = {}
+    for mk in (-1, -2):
+        c = Case('X013', 0x06080000)
+        act = SCR + 0x2000
+        c.plant(act, bytes(10) + be(mk, 2) + bytes(40))
+        c.plant(0x06087E84, be(ENEMY[1])); c.plant(0x06087E98, be(ATT)); c.plant(0x06087F4C, be(act)); c.plant(0x06087EA1, bytes([1]))
+        c.stub(0x060137BC, [0]); c.stub(0x060111C0, [0])
+        ro, rh = c.run(0x06082DDC, ())
+        n[mk] = (len(rh[2]), rh[1][0].get(0x06087EA1))
+    print('   x013_counter_roll calls / flag after: first scene', n[-1], 'follow-up', n[-2])
+    check(n[-2] == (0, 0) and n[-1][0] > 0, 'a follow-up scene (+10 -2) gets no counter roll at all')
+
+
+def killcredit():
+    print('[killcredit] x013_results: a monster attacker downed by the counter of the aimed unit: SYNTHETIC (planted snapshot, units 7 and 0x1F as targets)')
+    c = Case('X013', 0x06080000)
+    act, snap, scr = SCR + 0x2000, SCR + 0x4000, SCR + 0x6000
+    c.plant(act, be(0, 2) + be(0, 2) + be(0, 2) + be(2, 2) + be(7, 2) + be(0x1F, 2) + be(0xFFFF, 2) + bytes(20))
+    c.plant(0x06087F4C, be(act)); c.plant(0x06087E84, be(0x80)); c.plant(0x06087EA1, bytes([1]))
+    c.plant(0x06086A0C, be(snap)); c.plant(0x06087E74, be(scr))
+    ent = [(0x80, 0), (7, 5), (0x1F, 5)] + [(0xFFFF, 0)] * 117
+    c.plant(snap, b''.join(be(u, 2) + be(h, 2) + bytes(20) for u, h in ent))
+    c.stub(0x060137BC, [50])
+    ro, rh = c.run(0x0608067C, ())
+    kills = lambda m, u: (m.get(REC(u) + 0x7A, 0) << 8) | m.get(REC(u) + 0x7B, 0)
+    ko = (kills(ro[1][0], 7), kills(ro[1][0], 0x1F))
+    kb = (kills(rh[1][0], 7), kills(rh[1][0], 0x1F))
+    print('   record +0x7A writes (unit 7, unit 0x1F): off', ko, 'on', kb)
+    check(ko[0] == 0 and ko[1] != 0, 'the original credits the kill to the last unit hit (0x1F): the known bug')
+    check(kb[0] != 0 and kb[1] == 0, 'the fix credits the aimed unit (7)')
+
+
 if __name__ == '__main__':
     which = _argv[1:] or ['geometry', 'reach', 'cells', 'action', 'x007', 'single']
     for w in which:
-        {'geometry': geometry, 'reach': reach, 'cells': cells, 'action': action_checks, 'x007': x007, 'single': single}[w]()
+        {'geometry': geometry, 'reach': reach, 'cells': cells, 'action': action_checks, 'x007': x007, 'single': single, 'modeb': modeb, 'killcredit': killcredit}[w]()
     print('RESULT', 'FAIL ' + str(len(fails)) if fails else 'PASS')
     sys.exit(1 if fails else 0)

@@ -1638,6 +1638,25 @@ static inline __attribute__((always_inline)) void x007_area_list(s32 sub)
 }
 #endif
 
+#if ATTACK_AREA_B
+/* ATTACK_AREA mode B (one combat scene per unit hit): the area's units worked out once before the first scene (x007_area_list), kept in
+ * list, and the action handed to X013 with the aimed unit alone (count 1, +8 the aimed unit, +10 -1: X013 reads -2 there as "a follow-up
+ * scene" and keeps what the scenes before gave in +12). Returns the number of units (1 at least). x007_battle then runs its scene part
+ * again for each other unit (X007_AREA_NEXT) with +10 set to -2 and +8 the next unit */
+static inline __attribute__((always_inline)) s32 x007_area_split(s32 sub, s16 *list)
+{
+    s32 i, n;
+    x007_area_list(sub);
+    n = ACTION[3];
+    if (n < 1) n = 1;
+    for (i = 0; i < n; i++) list[i] = ACTION[4 + i];
+    ACTION[3] = 1;
+    ACTION[5] = -1;
+    ACTION[6] = 0;
+    return n;
+}
+#endif
+
 /* a command's reach for unit u marked (X012 into the map 0x060B9000, attributes 0x060B6000) and its targets put in
  * out: kind 0 a weapon's (export 13), 1 a spell's (export 14; cmd[1], cmd[2]), 2 and 3 an item's (export 15; cmd[2]),
  * 4 the unit alone (1; after export 16), 96 the neighbours the scene has a handler for (0x0605C3C4; after export 16),
@@ -4036,7 +4055,7 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
     x012_range_clear(0x060B9000);
     x006_export6(0);
     s1st_load_wait();
-#if ATTACK_AREA_ON
+#if ATTACK_AREA_A
     x007_area_list(sub);
 #endif
     x013_combat(sub, ACTION);
@@ -4054,6 +4073,12 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
 }
 #else
 #define X007_SKIP 0
+#endif
+
+#if ATTACK_AREA_B
+/* (mode B) another unit of the area waits (the action's turn not lost, the actor standing); the next scene's target and its follow-up mark */
+#define X007_AREA_MORE() (++id < n && !ACTION[0] && *(s16 *)(x002_record_stub(sub) + 0x82) > 0)
+#define X007_AREA_NEXT() do { ACTION[5] = -2; ACTION[4] = list[id]; goto scene_next; } while (0)
 #endif
 
 ORIG(0x0605A1D0) s32 x007_battle(void)
@@ -4282,6 +4307,12 @@ again:
         x007_ovl_73_0(sub);
     }
     x007_targets_last(sub, (u8 *)ACTION);
+#if ATTACK_AREA_B
+    n = 1;
+    id = 0;
+    if (!ACTION[0] && ACTION[4] != -1) n = x007_area_split(sub, list);
+scene_next:                                             /* (mode B) the next unit of the area: its own scene */
+#endif
     t0 = ACTION[4];
     sa = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(sub), 0);
     sb = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(t0), 1);
@@ -4291,6 +4322,9 @@ again:
     if (CFG_F_GET(CFG_F_BATTLE_SKIP, CFG_DEF_BATTLE_SKIP, CFG_LAST_ONOFF)) {
         res = x007_skip(u, sub, t0);                    /* (Battle Skip On) no scene: the action applied, its lines shown */
         if (res) goto done;
+#if ATTACK_AREA_B
+        if (X007_AREA_MORE()) X007_AREA_NEXT();
+#endif
         goto after;
     }
 #endif
@@ -4300,7 +4334,7 @@ again:
     else
         s1st_fade_black(115, COMBAT_FADE(30, 1));
     *(s16 *)(GS + 0x116) = *(s16 *)(X005_CAMERA + 2) - 0x800;
-    if (UM_ANY) s1st_sound(UM_BEGIN);           /* (Unbroken Music, options.h) 1ST keeps the map's song for after the scene */
+    if (UM_ANY && (!ATTACK_AREA_B || !id)) s1st_sound(UM_BEGIN);   /* (Unbroken Music, options.h) 1ST keeps the map's song for after the scene; once for a chain of scenes */
     s1st_128C8();
     s1st_sound(0xF2);
     s1st_frame_wait(2);
@@ -4308,7 +4342,7 @@ again:
     s1st_fade_wait();
     s1st_task_off();
     s1st_callbacks_reset();
-#if ATTACK_AREA_ON
+#if ATTACK_AREA_A
     x007_area_list(sub);
 #endif
     x013_combat(sub, ACTION);
@@ -4350,6 +4384,9 @@ again:
         if (UM_ANY) s1st_sound(UM_OVER);        /* (Unbroken Music) the battle ends here: the map's song is dropped */
         goto done;
     }
+#if ATTACK_AREA_B
+    if (X007_AREA_MORE()) X007_AREA_NEXT();     /* (mode B) the area's next unit: a scene of its own, straight from this one's black */
+#endif
     if (UM_ANY) s1st_sound(UM_END);             /* (Unbroken Music) the map's song goes on where it was (0xF9 is then nothing) */
     s1st_sound(0xF9);
     x002_flag_set_stub(0x137);

@@ -27,6 +27,46 @@ class ModValue(Field):
         rec[self.off] = v & 0xFF
 
 
+class AreaField(Field):
+    """(ATTACK_AREA, 3 Dec 2026; the owner's CP1) a weapon's area as a column of its own: 0 none, 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3. It is
+    not stored: it reads and writes the item modifier of kind 23 (one of the four {kind, value} pairs, row +14..+21; docs/DATA_TABLES.md). It
+    comes after the modifier columns: an empty cell leaves the modifiers as they are; a value that agrees with the modifiers changes nothing;
+    a value on a row with no kind 23 puts one in the first free pair (an error when all four are in use); a row whose modifier columns hold a
+    kind 23 and whose area column says something else is an error (change one of the two)"""
+    virtual = True
+
+    def __init__(self, col):
+        super().__init__(col, 0)
+
+    @staticmethod
+    def _slot(rec):
+        for k in range(4):
+            if rec[14 + 2 * k] == 23: return k
+        return None
+
+    def get(self, rec):
+        k = self._slot(rec)
+        return rec[15 + 2 * k] if k is not None else 0
+
+    def put(self, rec, v):
+        if v is None: return
+        if not 0 <= v <= 3: raise ValueError(f'area: {v} is not 0 (none), 1 (Cleave), 2 (Pierce 1x2) or 3 (Pierce 1x3)')
+        k = self._slot(rec)
+        if k is not None:
+            if rec[15 + 2 * k] != v:
+                raise ValueError(f'area: the area column says {v} but modifier {k + 1} is kind 23 value {rec[15 + 2 * k]}: change one of them')
+            return
+        if not v: return
+        for k in range(4):
+            if rec[14 + 2 * k] == 0 and rec[15 + 2 * k] == 0:
+                rec[14 + 2 * k], rec[15 + 2 * k] = 23, v
+                return
+        raise ValueError('area: all four modifier pairs are in use: no room for the area')
+
+
+AREA_NAMES = {0: '', 1: 'Cleave 3x1', 2: 'Pierce 1x2', 3: 'Pierce 1x3'}
+
+
 def _layout():
     c = lambda *a, **k: Col(*a, **k)
     f = [Field(c('price', 'u', 2, desc='price in gold (selling: half)', where=W + ' +0'), 0),
@@ -58,7 +98,10 @@ def _layout():
               ModValue(c(f'mod{k + 1}_value', 's', desc='its value: signed for the stat kinds; for kind 17 the '
                          'weapon_spells row and for kind 18 the special id (written unsigned)', where=W + f' +{o + 1}'), o + 1)]
     f += [Field(c('use_spell', 'x', 1, desc='the spell it casts when used (0 none)', where=W + ' +22', ref='spells'), 22),
-          Field(c('use_level', desc='that spell\'s level (1-4)', where=W + ' +23'), 23)]
+          Field(c('use_level', desc='that spell\'s level (1-4)', where=W + ' +23'), 23),
+          AreaField(c('area', desc='a weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting): 0 none, '
+                      '1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3. Not stored of its own: it is the modifier of kind 23 (an empty cell leaves the '
+                      'modifier columns as they are)', where=W + ' +14..+21 (a modifier pair of kind 23)'))]
     return Layout(24, f).check()
 
 
@@ -91,6 +134,7 @@ class Items(ArrayTable):
                 ('eff1', info('eff1_name')), ('eff2', info('eff2_name')),
                 ('mod1_kind', info('mod1_name')), ('mod2_kind', info('mod2_name')), ('mod3_kind', info('mod3_name')),
                 ('mod4_kind', info('mod4_name')),
+                ('area', info('area_name', 'the area in words: Cleave 3x1, Pierce 1x2, Pierce 1x3 (empty: none)')),
                 ('use_spell', info('use_spell_name')),
                 ('use_level', info('icon_offset', 'the icon\'s byte offset in ITEM_CG.DAT, for reading: the writer '
                                    'ignores it; which icon an item shows is the art table item_icons (DATA_TABLES.md '
@@ -105,6 +149,7 @@ class Items(ArrayTable):
                    flag_names=_flags(g('flags'), reg_items.FLAG_NAMES), requires_names=_flags(g('requires'), reg_items.REQ_NAMES),
                    eff1_name=EFFECTIVE.get(g('eff1'), ''), eff2_name=EFFECTIVE.get(g('eff2'), ''),
                    use_spell_name=d.name('spells', g('use_spell')) if g('use_spell') else '')
+        out['area_name'] = AREA_NAMES.get(LAYOUT.fields[-1].get(rec), '')
         for k in range(1, 5):
             kind, val = g(f'mod{k}_kind'), rec[15 + 2 * (k - 1)]
             out[f'mod{k}_name'] = reg_items.STAT.get(kind, '') if kind else ''

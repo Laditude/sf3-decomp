@@ -279,8 +279,8 @@
 
 /* ATTACK_AREA (with NEW_ATTACK_TARGETING; the user's round-82 answers NA1-NA8, 2 Dec 2026; Work/runs/agents/2026-12-02_cleave_plan.md):
  * the weapon areas Cleave 3x1 and Pierce 1x2 / 1x3, and the setting's value: 0 off (no area: a weapon hits its one target), 1 mode A
- * (one combat scene with the aimed unit, the other units hit as lines, as an area spell's), 2 mode B (one scene per unit hit: phase 2,
- * not built; the build stops). A weapon has an area when one of its four item-row modifiers {kind, value} (row +14..+21) is kind 23:
+ * (one combat scene with the aimed unit, the other units hit as lines, as an area spell's), 2 mode B (one combat scene per unit hit, the aimed
+ * unit's first: X007 runs x007_battle's scene part again for each other unit, X013 works each out as a plain hit; 3 Dec 2026, phase 2). A weapon has an area when one of its four item-row modifiers {kind, value} (row +14..+21) is kind 23:
  * value 1 Cleave (the aimed unit and the two beside it across the line), 2 Pierce 1x2, 3 Pierce 1x3 (the aimed unit and the one / two
  * behind it). Cleave aims at an orthogonally adjacent unit, Pierce along the four straight lines (also the AI's); only the attacker's
  * enemies are hit; only the aimed unit counters; each unit hit gives its EXP, added, within the action's 49. Off: X007, X012 and X013
@@ -288,8 +288,8 @@
 #ifndef OPT_ATTACK_AREA
 #define OPT_ATTACK_AREA 0
 #endif
-#if OPT_ATTACK_AREA > 1
-#error "ATTACK_AREA 2 (mode B, one scene per unit hit) is phase 2 and not built yet"
+#if OPT_ATTACK_AREA > 2
+#error "ATTACK_AREA: 0 off, 1 mode A, 2 mode B"
 #endif
 
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
