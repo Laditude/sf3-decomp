@@ -154,7 +154,7 @@ be, word = T.be, T.word
 
 
 def turn_end():
-    print('[a turn end, x013_turn_end 0x06080F20] SYNTHETIC cells and points as above, level 2 (3 HP, 3 MP); the message calls stubbed')
+    print('[a turn end, x013_turn_end 0x06080F20] SYNTHETIC cells and points as above, level 2 (2 HP, 2 MP, the 1/2/4/6 rates); the message calls stubbed')
     c = case()
     place(c, {31: (10, 10), 7: (10, 11), 32: (10, 9)})
     friends(c, {(7, 31): PTS[1], (31, 32): PTS[1]})
@@ -164,8 +164,8 @@ def turn_end():
     hp = lambda r: u16(r[1][0], REC(31) + 0x82)
     mp = lambda r: r[1][0].get(REC(31) + 0x84)
     print(f'    HP written: off {hp(ro)}, on {hp(rh)} (state 9); MP written: off {mp(ro)}, on {mp(rh)} (state 10); calls off {len(ro[2])}, on {len(rh[2])}')
-    check('turn end: +3 HP', hp(rh) == 12 and hp(ro) in (None, 9), f'on {hp(rh)}')
-    check('turn end: +3 MP', mp(rh) == 13 and mp(ro) in (None, 10), f'on {mp(rh)}')
+    check('turn end: +2 HP', hp(rh) == 11 and hp(ro) in (None, 9), f'on {hp(rh)}')
+    check('turn end: +2 MP', mp(rh) == 12 and mp(ro) in (None, 10), f'on {mp(rh)}')
 
 
 def exp_gold():
