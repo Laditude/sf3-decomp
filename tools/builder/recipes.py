@@ -532,12 +532,12 @@ def build_revised_soundtrack(job, switches, work, merged):
 
 def item_text_spec(switches):
     """the text step's spec (tools/text/item_text.py parse_spec) for the switches: WEAPON_TEXT=N its mode, else
-    RESISTANCE_ICONS the icon block alone, else '' (no step)"""
-    for o in switches or ():
-        n, _, v = o.partition('=')
-        if n == 'WEAPON_TEXT' and v not in ('', '0'): return v
-        if n == 'WEAPON_TEXT' and not v: return '1'
-    return 'icons' if 'RESISTANCE_ICONS' in (switches or ()) else ''
+    RESISTANCE_ICONS the icon block alone, else '' (no step), then '+<key>' for each project line at a shared id whose switch is on
+    (tools/text/shared_lines.py: Restored Friendships' Guard line, 2 Dec 2026); the rule is item_text.switch_spec's"""
+    d = app_paths.repo_path('tools', 'text')
+    if d not in sys.path: sys.path.insert(0, d)
+    import item_text
+    return item_text.switch_spec(switches or ())
 
 
 PD_ART_SWITCHES = ('PD_PORTRAITS', 'FIX_SPRITES')
@@ -1513,7 +1513,7 @@ def with_friend_rates(run):
 def with_restored_friends(run):
     """a recipe's run with the Restored Friendships data (RESTORED_FRIENDSHIPS, 2 Dec 2026): the friendship types' values (types.csv) as
     restored_friends_gen.h, and, when a character has a restored column (characters.csv), X013's support types with those in their
-    slots over the originals', read from the Scenario 3 disc's X013 module, as restored_types_gen.h, both in the build's header folder
+    slots over the originals', read from the build's own X013 (the Scenario 3 disc's; the Premium Disc Standalone's own, Work/pdstand/base), as restored_types_gen.h, both in the build's header folder
     (restored_friends.py). The switch off: nothing written"""
     def go(job, plan, ctx):
         if 'RESTORED_FRIENDSHIPS' in (plan.get('switches') or ()):
@@ -1522,9 +1522,14 @@ def with_restored_friends(run):
                 d = _gen_dir(job, ctx)
                 restored_friends.write(os.path.join(d, restored_friends.GEN_VALUES), restored_friends.values_header(types))
                 if chars:
-                    s3 = ((ctx.get('discs') or {}).get('S3') or {}).get('track1')
-                    if not s3: raise ValueError('the Scenario 3 disc is not linked: its support types are the ones the restored columns fill in')
-                    x013 = transl_values.read_modules(s3, ('X013',)).get('X013')
+                    if BANK_SCENARIOS.get(plan.get('recipe')) == 'PD':       # (the PD Standalone's own X013: the PD's rows in S3's places, as the build reads it)
+                        f = _work('pdstand', 'base', 'X013.BIN')
+                        if not f or not os.path.isfile(f): raise ValueError("the Premium Disc Standalone's own X013 (Work/pdstand/base) is not there")
+                        x013 = open(f, 'rb').read()
+                    else:
+                        s3 = ((ctx.get('discs') or {}).get('S3') or {}).get('track1')
+                        if not s3: raise ValueError('the Scenario 3 disc is not linked: its support types are the ones the restored columns fill in')
+                        x013 = transl_values.read_modules(s3, ('X013',)).get('X013')
                     if not x013: raise ValueError('no X013 on the disc')
                     restored_friends.write(os.path.join(d, restored_friends.GEN_TYPES),
                                            restored_friends.types_header(restored_friends.merged_types(restored_friends.original_types(x013), chars)))

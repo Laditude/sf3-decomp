@@ -800,7 +800,7 @@
 #endif
 
 /* X013 (support types 15-24 and their effects; Restored Friendships, phase 1): the friendship types the original never gave anyone, as the
- * user asked (12-13 Nov 2026): HP and MP regeneration (types 15, 16: 1 / 3 / 5 / 8 at friendship level 1-4, at the unit's turn end, within
+ * user asked (12-13 Nov 2026): HP and MP regeneration (types 15, 16: 1 / 2 / 4 / 6 at friendship level 1-4, at the unit's turn end, within
  * what is missing), a resistance to one element (17-22: fire, ice, spark, wind, light, dark; 8 / 15 / 25 / 40) and to the groups fire +
  * spark + light (23) and ice + wind + dark (24; 4 / 8 / 12 / 20), added to the target's resistance in every elemental spell and special.
  * The support types an original character gives come from X013's table 0x06087278; the data table's two extra columns per character
