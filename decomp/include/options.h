@@ -672,6 +672,14 @@
 #define OPT_FIX_DEAD_GUESTS_LIST 0
 #endif
 
+/* X002 0x0602BC84 (x002_can_equip, export 42; every equip, give-and-equip, shop and equip-picker test calls it): a character
+ * (id 0-59) may equip only the one weapon type the build's seed draws for them out of their own (record +0x5A-0x5D); 0 off,
+ * else the seed (1 - 2147483647, the catalog's valued switch SINGLE_WEAPON from the item's "seed" setting). A function, not
+ * save data (the user, 12 Nov 2026). Catalog single-weapon */
+#ifndef OPT_SINGLE_WEAPON
+#define OPT_SINGLE_WEAPON 0
+#endif
+
 /* 1ST 0x060146C4 (s1st_debug_mark, called by X013, X014, X027, X044, X046 and X048): the debug text layer's clear (a
  * fill of VDP2 0x25E58000 with the zero word at 0x06021974) covers 32 rows (0x1000 bytes), as the Premium Disc's 0x06014698
  * does, not 28 (0xE00): the layer's last four rows are cleared too. Catalog pd-text-layer-rows */

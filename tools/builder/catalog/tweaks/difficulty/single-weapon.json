@@ -16,5 +16,22 @@
   "conflicts": [
     "starting-weapon"
   ],
-  "x-decided": "12 Nov 2026 (the user, item sheet row 3 and chat): own types; drawn once per build, not per new game; a function that blocks the other types, not save data; the cheapest weapon of the drawn type replaces a starting weapon of another type; type not shown."
+  "x-decided": "12 Nov 2026 (the user, item sheet row 3 and chat): own types; drawn once per build, not per new game; a function that blocks the other types, not save data; the cheapest weapon of the drawn type replaces a starting weapon of another type; type not shown.",
+  "switches": [],
+  "settings": [
+    {
+      "id": "seed",
+      "type": "seed",
+      "default": 1,
+      "min": 1,
+      "max": 2147483647
+    }
+  ],
+  "setting_switches": {
+    "seed": {
+      "switch": "SINGLE_WEAPON",
+      "seed": true
+    }
+  },
+  "x-built": "3 Dec 2026 phase 1 (branch single-weapon): engine switch SINGLE_WEAPON=<seed> (decomp/include/options.h), X002 0x0602BC84 x002_can_equip (export 42, which every equip, give, shop and picker test calls): a character (id 0-59) can put on only the weapon type the seed draws out of their own (record +0x5A-0x5D), 144 bytes of X002's 1,092 free (S3's engine runs S1, S2 and the PD). The draw is tools/builder/single_weapon.py's (same hash, no division). Proved in sh2emu on a state's records (emu/single_weapon_test.py). NOT built yet: the start kit (cheapest weapon of the drawn type, single_weapon.start_kit works it out from the disc files) and the blacksmith's own type list; the item stays planned until they are wired."
 }

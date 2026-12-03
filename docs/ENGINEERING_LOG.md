@@ -2188,3 +2188,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 2 Dec 2026, X006 window pointers in the scenes (branch x006-window-ptrs)
 - Scene functions that draw X006's block window themselves (S3 lib_scn02/06, lib_scnpipe, lib_xdisc; S1 lib_scnpipe_s1; S2 lib_scnpipe_s2, x1hnsn01, x1tank00: 13 functions) read the places/models through X006's pointers (0x06048960 / 0x060489B8, X006_WIN_PLACES / X006_WIN_MODELS in pc_sizes.h) and walk X006_N, as x006.c does; on the Saturn the macros are the old constants 0x0604AD00 / 0x0604AF80 and 64, so its objects are unchanged. Fixes the PC ship deck / battle ground blocks that were not drawn since wide ids phase 4.
+
+## 3 Dec 2026, Single Weapon phase 1 (branch single-weapon)
+- OPT_SINGLE_WEAPON=<seed> in x002_can_equip (X002 0x0602BC84): weapons (item type 10-99) of a character (0-59) are allowed only for the type the seed draws from the record's four own weapon types (+0x5A-0x5D; +0x5E-0x61 are accessory types). Off: X002 identical to main's pack build; on: 144 bytes more (948 of 1,092 free). tools/builder/single_weapon.py draws the same type (and works out the start kit); seed settings now map to valued switches (catalog setting_switches {"switch", "seed": true}). emu/single_weapon_test.py: 15,517 can-equip answers match the Python draw.
