@@ -221,10 +221,10 @@ def action(area=True):
     return c, ro, rh, act
 
 
-# the words each command carries (docs/ENGINE_NOTES.md "Battle Skip": X014's runner), 98 / 99 this mode's own (a miss, a hit's damage)
+# the words each command carries (docs/ENGINE_NOTES.md "Battle Skip": X014's runner), 97 / 98 / 99 this mode's own (the head {EXP, gold} of the other units, a miss, a hit's damage)
 CMDW = {c: 0 for c in range(100)}
 CMDW.update({c: 1 for c in (0, 2, 4, 25, 26, 3, 10, 30, 31, 34, 35, 36, 37, 38, 39, 48, 49, 99)})
-CMDW.update({c: 2 for c in (9, 23, 28, 40, 41, 42, 43, *range(51, 61), 62, 63, 64)})
+CMDW.update({c: 2 for c in (9, 23, 28, 40, 41, 42, 43, 97, *range(51, 61), 62, 63, 64)})
 CMDW[27] = 3
 
 
@@ -388,7 +388,7 @@ def apply13():
     for kind, count, expect in ((0, 3, True), (0, 1, False), (1, 3, False)):
         c = Case('X013', 0x06080000)
         act = SCR + 0x2000
-        words = [32, 10, ENEMY[2], 0, 20, 11, 0, 10, 99, 17, 36, ENEMY[2], 31, 0x8BD, 32, 10, ENEMY[3], 0, 20, 11, 0, 10, 98, 32, 10, ENEMY[1], 0, 20, 11, 0, 10, 99, 2, -1]
+        words = [97, 12, 30, 32, 10, ENEMY[2], 0, 20, 11, 0, 10, 99, 17, 36, ENEMY[2], 31, 0x8BD, 32, 10, ENEMY[3], 0, 20, 11, 0, 10, 98, 32, 10, ENEMY[1], 0, 20, 11, 0, 10, 99, 2, -1]       # (the head {97, EXP, gold} first)
         c.plant(act, be(kind, 2) + be(0, 2) * 2 + be(count, 2) + b''.join(be(u, 2) for u in (ENEMY[1], ENEMY[2], ENEMY[3])) + be(0xFFFF, 2) + bytes(20) + b''.join(be(w & 0xFFFF, 2) for w in words))
         c.plant(0x06087F4C, be(act))
         hp = lambda u: c.R.c.rw(REC(u) + 0x82)
@@ -509,6 +509,123 @@ def modeb():
     check(n[-2] == (0, 0) and n[-1][0] > 0, 'a follow-up scene (+10 -2) gets no counter roll at all')
 
 
+def mains(m):
+    """the {9, EXP, gold} the scene's script ends with"""
+    return [x for x in parse(script_of(m)) if x[0] == 9]
+
+
+def exp_checks():
+    print('[exp] CP8 B: the scene\'s EXP line counts the aimed unit alone; the other units\' EXP and gold are the side script\'s head {97, EXP, gold}: SYNTHETIC Pierce 1x3, units 2 and 3 monsters planted with 1 HP and 100 / 50 gold')
+    one = run_area(ids=[ENEMY[1]])
+    m1 = one[1][1][0]
+    c, ro, rh, act = run_area(ids=[ENEMY[1], ENEMY[2], ENEMY[3]])
+    m3 = rh[1][0]
+    c0 = Case('X013', 0x06080000)
+    # (the first run has the extras alive, so no gold anywhere)
+    s9 = mains(m3)
+    s9_1 = mains(m1)
+    check(len(s9) == 1 and s9 == s9_1, f'three units hit: the scene\'s {{9, EXP, gold}} {s9} equals the aimed unit alone\'s {s9_1}')
+    side = side_of(m3, act)
+    check(side and side[0][0] == 97 and side[0][1] >= 1 and side[0][2] == 0, f'the side script\'s head {side[0] if side else None}: the others\' EXP (at least 1), no gold (nobody died)')
+    # the extras die: every monster unit 1 HP, gold planted (the aimed unit too: its gold stays the scene's)
+    res = {}
+    for ids in ([ENEMY[1]], [ENEMY[1], ENEMY[2], ENEMY[3]]):
+        c = Case('X013', 0x06080000)
+        R = c.R.c
+        cells = {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)}
+        ca = Case('X012', 0x06070000); ca.R = c.R
+        setup(ca, 3, cells)
+        for u, gold in ((ENEMY[1], 20), (ENEMY[2], 100), (ENEMY[3], 50)):
+            c.plant(REC(u) + 0x82, be(1, 2)); c.plant(REC(u) + 0x48, be(gold, 2))
+        act = SCR + 0x2000
+        c.plant(act, be(0, 2) * 3 + be(len(ids), 2) + b''.join(be(u, 2) for u in ids) + be(0xFFFF, 2) + bytes(40))
+        c.plant(act + 0x20, be(0xFFFF, 2) * 52)
+        c.stub(0x060137BC, [50]); c.stub(0x060111C0, [0])
+        ro, rh = c.run(0x06080B5C, (ATT, act))
+        res[len(ids)] = (mains(rh[1][0]), side_of(rh[1][0], act), rd32(rh[1][0], 0x06087E8C) >> 16)
+    (n9, ns, _), (a9, as_, _) = res[1], res[3]
+    print('   aimed alone', n9, '; three units', a9, as_[:1])
+    bonus = lambda g: g
+    check(a9 and n9 and a9[0][2] == n9[0][2] == 20, f'the scene\'s gold word with three monsters down: {a9[0][2] if a9 else None} == the aimed unit\'s alone {n9[0][2] if n9 else None} (20)')
+    check(as_ and as_[0][0] == 97 and as_[0][2] == 150, f'the head\'s gold {as_[0] if as_ else None}: 100 + 50 of the two others (no support bonus in this state)')
+    check(a9 and n9 and a9[0][1] == n9[0][1], f'the scene\'s EXP {a9[0][1] if a9 else None} == the aimed unit alone\'s {n9[0][1] if n9 else None}')
+
+
+def map12():
+    print('[map] CP8 B: X012 on the map after the notices: the EXP line, the record\'s EXP, the force\'s gold, X031 for a level-up, then the level-up window: SYNTHETIC head {97, 12, 30} planted on battle 10')
+    for exp0, spell in ((50, False), (95, False), (95, True)):
+        c = Case('X012', 0x06070000)
+        R = c.R
+        cpu = R.c
+        setup(c, 3, {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)})
+        c.plant(REC(ATT) + 0x95, bytes([exp0]))
+        out = SCR + 0x3000
+        words = [97, 12, 30, 32, 10, ENEMY[2], 0, 20, 11, 0, 10, 98, -1]
+        c.plant(out, b''.join(be(w & 0xFFFF, 2) for w in words))
+        blk = SCR + 0x3400                                                  # X031's result block: level 7, a spell (index 2 or none), gains 4 0 0 0 2
+        gl = [7, 2 if spell else -1, 4, 0, 0, 0, 2]
+        c.plant(blk, b''.join(be(w & 0xFFFF, 2) for w in gl))
+        if spell:
+            c.plant(REC(ATT) + 0x28, bytes([0, 0]))                         # (placeholder: spell slot 2's id / level bytes below)
+        log = []
+        def stub(addr, name, f=None):
+            def g(c_):
+                log.append((name, tuple(c_.r[4:8])))
+                if f: f(c_)
+            cpu.stubs[addr] = g
+        def say(c_): log[-1] = ('say', (c_.r[4],))
+        def width(c_): c_.r[0] = 40
+        def winnew(c_): c_.r[0] = 5
+        def x031(c_): c_.r[0] = blk
+        def miss(c_): c_.r[0] = 1
+        for a_, n_ in ((0x06036914, 'arg'), (0x060368A8, 'say'), (0x060883C0, 'miss'), (0x06036968, 'size'), (0x06036908, 'preset'), (0x06036920, 'style'),
+                       (0x0603683C, 'close'), (0x060120D8, 'loadwait'), (0x060124BC, 'queue'), (0x0601423C, 'fadeb'), (0x06014284, 'fadew'),
+                       (0x06014090, 'fadewait'), (0x060150CC, 'taskoff'), (0x06010BA8, 'cbreset'), (0x0602A00C, 'scene'), (0x060111C0, 'wait')):
+            stub(a_, n_, say if n_ == 'say' else None)
+        stub(0x060883C0, 'miss', miss); stub(0x0603695C, 'width', width); stub(0x06036824, 'winnew', winnew); stub(0x060368D8, 'textat'); stub(0x0604C800, 'x031', x031)
+        R.extra = c.ovl_on
+        rh = R.run(c.on, 0x06072438, (ATT, 0xFFFFFFFE, 0, out, ATTR))
+        names = [n for n, a in log]
+        texts = [(a[0], a[1:]) for n, a in log if n == 'textat']
+        r = rh[1][0]
+        exp1 = r.get(REC(ATT) + 0x95)
+        gold1 = rd32(r, rd32(r, 0x0602A054) + 12) if rd32(r, 0x0602A054) else None
+        lvl = exp0 + 12 > 99
+        check(rh[0] == ('ret', 1 if lvl else 0), f'EXP {exp0} + 12: export 18 / -2 returns {rh[0]} (1: X031 read, the map to be built again)' if lvl else f'EXP {exp0} + 12: returns {rh[0]}, no X031')
+        check([t[0] for t in texts[:2]] == [0x91D, 0x91C], f'  the lines: gold 0x91D then EXP 0x91C: {[hex(t[0]) for t in texts[:2]]}')
+        check(exp1 == exp0 + 12, f'  the record\'s EXP {exp0} -> {exp1}')
+        check(('x031' in names) == lvl and ('queue' in names) == lvl and (any(n == 'queue' and a[:2] == (0x1DD, 0x0604C800) for n, a in log)) == lvl, f'  X031 (file 0x1DD to 0x0604C800) read only for the level-up: {lvl}')
+        check('say' in names and 0x8D0 in [a[0] for n, a in log if n == 'say'], '  the notices still shown before the EXP line (the miss line)')
+        if lvl:
+            blkw = act_words(r, out, 8)
+            check(blkw[:7] == gl and blkw[7] == 1, f'  the result block kept at the script\'s start: {blkw}')
+            # the level-up window (export 18 / -3) from those words (the map built again)
+            c2 = Case('X012', 0x06070000); R2 = c2.R; cpu2 = R2.c
+            setup(c2, 3, {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)})
+            if spell:
+                c2.plant(REC(ATT) + 0x24 + 4, bytes([0x15])); c2.plant(REC(ATT) + 0x25 + 4, bytes([3]))       # spell slot 2: id 0x15, level 3
+            c2.plant(out, b''.join(be(w & 0xFFFF, 2) for w in blkw))
+            c2.plant(0x060214B0, be(0x0100, 2))                                 # a button pressed (the window waits for one)
+            log2 = []
+            def stub2(addr, name, f=None):
+                def g(c_):
+                    log2.append((name, tuple(c_.r[4:8])))
+                    if f: f(c_)
+                cpu2.stubs[addr] = g
+            for a_, n_ in ((0x06036914, 'arg'), (0x06036908, 'preset'), (0x06036920, 'style'), (0x0603683C, 'close'), (0x060111C0, 'wait'), (0x060368D8, 'textat')):
+                stub2(a_, n_)
+            stub2(0x0603695C, 'width', lambda c_: c_.r.__setitem__(0, 40)); stub2(0x06036824, 'winnew', lambda c_: c_.r.__setitem__(0, 5))
+            R2.extra = c2.ovl_on
+            rh2 = R2.run(c2.on, 0x06072438, (ATT, 0xFFFFFFFD, 0, out, ATTR))
+            lines = [(a[0]) for n, a in log2 if n == 'textat']
+            args = [(a[0], a[1]) for n, a in log2 if n == 'arg']
+            want = [0x91F] + ([0x921] if spell else []) + [0x924, 0x928]
+            print('   -3 result', rh2[0]); check(rh2[0][0] == 'ret' and lines == want, f'  the level-up window (-3): lines {[hex(x) for x in lines]}, expected {[hex(x) for x in want]}')
+            check(args[:2] == [(ATT, 1), (7, 5)], f'  the first line\'s arguments: the unit and the level {args[:2]}')
+            check(log2.count(('winnew', log2[[n for n, a in log2].index('winnew')][1])) == 1, '  one window for the lines')
+
+
+
 def killcredit():
     print('[killcredit] x013_results: a monster attacker downed by the counter of the aimed unit: SYNTHETIC (planted snapshot, units 7 and 0x1F as targets)')
     c = Case('X013', 0x06080000)
@@ -529,8 +646,8 @@ def killcredit():
 
 
 if __name__ == '__main__':
-    which = _argv[1:] or ['geometry', 'reach', 'cells', 'action', 'counter', 'notes12', 'apply', 'raw', 'x007', 'single']
+    which = _argv[1:] or ['geometry', 'reach', 'cells', 'action', 'counter', 'notes12', 'apply', 'raw', 'x007', 'single', 'exp', 'map']
     for w in which:
-        {'geometry': geometry, 'reach': reach, 'cells': cells, 'action': action_checks, 'x007': x007, 'single': single, 'modeb': modeb, 'killcredit': killcredit, 'counter': counter_checks, 'notes12': notes12, 'apply': apply13, 'raw': raw}[w]()
+        {'geometry': geometry, 'reach': reach, 'cells': cells, 'action': action_checks, 'x007': x007, 'single': single, 'modeb': modeb, 'killcredit': killcredit, 'counter': counter_checks, 'notes12': notes12, 'apply': apply13, 'raw': raw, 'exp': exp_checks, 'map': map12}[w]()
     print('RESULT', 'FAIL ' + str(len(fails)) if fails else 'PASS')
     sys.exit(1 if fails else 0)
