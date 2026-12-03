@@ -497,6 +497,36 @@ def _cache_key(bc, original, base, c_file, ovl_base, opts, syms, includes, pack,
 
 def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
           pack_keep=False):
+    """the module of build_core, then (GROWTH_RANDOMIZER=seed) the class rows' growth pass: see growth_pass"""
+    build_core(original, base, c_file, out, report, ovl_base, opts, syms, includes, pack, pack_keep)
+    growth_pass(original, out, opts)
+
+
+def growth_args(opts):
+    """(seed, method, level cap, promo cap) of the -DOPT_GROWTH_* flags; seed 0 = off, the others 0 = the defaults (1, 7, 15)"""
+    v = {k: next((int(m.group(1)) for o in opts for m in [re.match(r'-DOPT_GROWTH_' + k + r'=(\d+)$', o)] if m), 0)
+         for k in ('RANDOMIZER', 'METHOD', 'LEVEL_CAP', 'PROMO_CAP')}
+    return v['RANDOMIZER'], v['METHOD'] or 1, v['LEVEL_CAP'] or 7, v['PROMO_CAP'] or 15
+
+
+def growth_pass(original, out, opts):
+    """(3 Dec 2026, Growth Randomizer: OPT_GROWTH_RANDOMIZER=seed) the class rows of X033, X031 and X046 get the randomized growth curves
+    and promotion bonuses (tools/builder/growth_randomizer.py; S3-layout modules: S3's own, the PD-made bases). Written after the build
+    cache's copy, so the cache holds the plain build; the data-only build is left alone"""
+    seed, method, lcap, pcap = growth_args(opts)
+    name = os.path.basename(original).upper()
+    if not seed or os.environ.get('SF3_DATA_ONLY') == '1' or name not in ('X033.BIN', 'X031.BIN', 'X046.BIN'): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+    import growth_randomizer
+    data = bytearray(open(out, 'rb').read())
+    rep = growth_randomizer.apply_to_module(name, data, seed, method, lcap, pcap)
+    if rep is None: print(f'{name}: Growth Randomizer: no class rows at the S3-layout place, left as built'); return
+    open(out, 'wb').write(data)
+    print(f"{name}: Growth Randomizer, seed {seed}, {'shuffle' if method == 2 else 'budget'}, caps {lcap} / {pcap}: {rep['curves']} curves, {rep['promos']} promotion rows")
+
+
+def build_core(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
+               pack_keep=False):
     """syms: {name: address} for symbols the C declares extern (tools/decomp/scenes.py: a scene file's variables,
     which sit at other addresses in each file); includes: more header folders; pack: --pack (no overflow area);
     pack_keep: a function --pack finds no place for stays the original's code instead of failing the build (KEPT).

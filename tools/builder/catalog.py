@@ -193,7 +193,8 @@ class Catalog:
                 'file_categories': FILE_CATEGORIES.asdict()}
 
 
-BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
+BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
+                      'GROWTH_PROMO_CAP'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
                                              # the answer's line, 26 Nov 2026, round 39)
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
@@ -401,6 +402,12 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     if m.get('off_switches') and m.get('kind', 'mod') != 'mod': e.append('off_switches: only a mod has them')
     for sid, v in (m.get('setting_switches') or {}).items():
         st = next((s for s in m.get('settings', []) if isinstance(s, dict) and s.get('id') == sid), None)
+        if st and st.get('type') == 'seed':        # a seed setting's number is the switch's value: {"switch": NAME, "seed": true}
+            if not isinstance(v, dict) or not isinstance(v.get('switch'), str) or v.get('seed') is not True:
+                e.append(f'setting_switches: {sid} (a seed) needs {{"switch": NAME, "seed": true}}')
+            elif opts is not None and v['switch'] not in opts: e.append(f'setting_switches: {v["switch"]} is not in decomp/include/options.h')
+            if st and st.get('min', 0) < 1: e.append(f'setting_switches: {sid}: the seed minimum is 1 (0 is the switch off)')
+            continue
         if not st or st.get('type') != 'choice': e.append(f'setting_switches: {sid} is not a choice setting of this item'); continue
         if not isinstance(v, dict) or not isinstance(v.get('switch'), str) or not isinstance(v.get('values'), dict):
             e.append(f'setting_switches: {sid} needs {{"switch": NAME, "values": {{choice: number}}}}'); continue
@@ -610,6 +617,11 @@ def item_switches(m, values=None):
         st = next((s for s in m.get('settings', []) if s.get('id') == sid), None)
         if not st: continue
         val = (values or {}).get(sid, st.get('default'))
+        if v.get('seed'):                         # (3 Dec 2026) the seed itself: NAME=seed (min 1, so never 0)
+            try: n = int(val)
+            except (TypeError, ValueError): n = int(st.get('default') or 0)
+            if n >= 1: out.append(f'{v["switch"]}={n}')
+            continue
         n = v['values'].get(val, v['values'].get(st.get('default'), 0))
         if n: out.append(f'{v["switch"]}={n}')
     return out

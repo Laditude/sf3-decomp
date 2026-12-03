@@ -1,0 +1,133 @@
+"""(3 Dec 2026) tools/builder/growth_randomizer.py: totals kept, the caps (7 per stat per level, 15 per promotion stat), the same result
+for the same seed (and the module copies), seed 0 and the switch off identical, the catalog's switches; on the local disc files
+(skipped without them) the S3 class rows of X033, X031 and X046."""
+import os, sys, json
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "data")); sys.path.insert(0, os.path.join(HERE, ".."))
+import growth_randomizer as g, catalog
+
+
+def synth():
+    """a small made-up table in S3's layout: characters 0-3, a tier 0, 1 and 2 row each (classes 0/1, 32/33, 72/73); a caster (MP) and
+    non-casters; an end mark"""
+    rows = bytearray()
+    for ch in range(4):
+        for cls, t in ((ch % 2, 0), (32 + ch % 2, 1), (72 + ch % 2, 2)):
+            r = bytearray(g.ROW)
+            r[0], r[1] = ch, cls
+            lv = g.P_LEVELS if t else g.U_LEVELS
+            for s in range(5):
+                if s == 1 and ch % 2: continue                         # odd characters: no MP
+                base = 8 + 3 * s + ch
+                for k in range(7):
+                    r[3 + 8 * s + k] = base + (lv[k] - 1) * (1 + (s + ch) % 3) // 6 if t else base + (lv[k] - 1) * (1 + (s + ch) % 3) // 4
+                if t: r[2 + 8 * s] = (3 + s + ch) if not (s == 1 and ch % 2) else 0
+            rows += r
+    return bytearray(b'\x00' * 16) + rows + b'\xff' * 8, 16
+
+
+def totals(d, at):
+    return {(d[p], d[p + 1]): [d[p + 9 + 8 * s] - d[p + 3 + 8 * s] for s in range(5)] for p in g.row_offsets(d, at)}
+
+
+def checks(d0, at, label):
+    offs = g.row_offsets(d0, at)
+    assert offs, label
+    for method in (g.BUDGET, g.SHUFFLE):
+        d = bytearray(d0)
+        assert g.randomize(d, at, 0, method) is not None and d == d0, 'seed 0 changes nothing'
+        d = bytearray(d0); rep = g.randomize(d, at, 777, method)
+        d2 = bytearray(d0); g.randomize(d2, at, 777, method)
+        assert d == d2, 'same seed, same result'
+        d3 = bytearray(d0); g.randomize(d3, at, 778, method)
+        assert d3 != d, 'another seed differs'
+        assert len(d) == len(d0) and d[:at] == d0[:at] and d[at + g.ROW * len(offs):] == d0[at + g.ROW * len(offs):], 'only the class rows change'
+        for p in offs:                                                 # nothing but curves 2-7 and the promotion bytes of a row
+            for i in range(g.ROW):
+                if d[p + i] != d0[p + i]:
+                    assert any(i == 2 + 8 * s or 4 + 8 * s <= i <= 9 + 8 * s for s in range(5)), (label, p, i)
+        t0, t1 = totals(d0, at), totals(d, at)
+        old, new = {}, {}
+        for p in offs:
+            key = (g.tier(d[p + 1]))
+            for s in range(5):
+                lv = g.P_LEVELS if key else g.U_LEVELS
+                cs = [d[p + 3 + 8 * s + k] for k in range(7)]
+                assert all(cs[k + 1] >= cs[k] for k in range(6)), (label, 'non-decreasing curve', p)
+                for k in range(6):                                     # the cap per level
+                    assert cs[k + 1] - cs[k] <= g.LEVEL_CAP * (lv[k + 1] - lv[k]), (label, 'level cap')
+                assert d[p + 3 + 8 * s] == d0[p + 3 + 8 * s], 'curve value 1 (the joining stat) stays'
+                if not any(d0[p + 3 + 8 * s:p + 10 + 8 * s]): assert not any(d[p + 3 + 8 * s:p + 10 + 8 * s]), 'no MP for a non-caster'
+                old.setdefault((key, s), 0); new.setdefault((key, s), 0)
+                old[(key, s)] += d0[p + 9 + 8 * s] - d0[p + 3 + 8 * s]; new[(key, s)] += d[p + 9 + 8 * s] - d[p + 3 + 8 * s]
+            b0 = [d0[p + 2 + 8 * s] for s in range(5)]; b1 = [d[p + 2 + 8 * s] for s in range(5)]
+            assert sum(b0) == sum(b1) and max(b1) <= g.PROMO_CAP, (label, 'promotion bonuses', b0, b1)
+            if not b0[1]: assert not b1[1] or any(d0[p + 3 + 8 * 1:p + 10 + 8 * 1]), 'a promotion MP bonus only where the row has MP'
+            if method == g.BUDGET:
+                assert t0[(d[p], d[p + 1])] == t1[(d[p], d[p + 1])], (label, 'budget: each character keeps its own totals')
+        if method == g.SHUFFLE:
+            # (kept, but a value past 255 is cut (clipped) and a dip in an original curve counts 0 (Garosh's HP before his fix))
+            assert sum(old.values()) - sum(new.values()) == rep['clipped'] - rep.get('dips', 0), (label, 'shuffle: totals kept', old, new, rep)
+        else:
+            assert rep['cut'] == 0 and rep['clipped'] == 0, rep
+    return rep
+
+
+d, at = synth()
+checks(d, at, 'synthetic')
+# the caps bite when set low: a budget under cap 1 is cut, and counted
+small = bytearray(d)
+rep = g.randomize(small, at, 5, g.BUDGET, level_cap=1, promo_cap=2)
+assert rep['cut'] > 0 and max(small[p + 2 + 8 * s] for p in g.row_offsets(small, at) for s in range(5)) <= 2
+# a table that is no class table is refused; another module is not ours
+assert g.randomize(bytearray(1000), 0, 5) is None and g.apply_to_module('X002.BIN', bytearray(10), 5) is None
+# the draw is the same on every copy of the table (the three modules hold the same rows)
+a, b = bytearray(d), bytearray(b'\x00' * 40) + d[at:]
+g.randomize(a, at, 99); g.randomize(b, 40, 99)
+assert a[at:] == b[40:]
+
+# the catalog: seed + method + caps -> GROWTH_* switches; seed off (none) = no switch
+cat = catalog.load() if hasattr(catalog, 'load') else None
+if cat is not None:
+    m = cat.items['growth-randomizer']
+    assert catalog.item_switches(m, {'seed': 77}) == ['GROWTH_RANDOMIZER=77', 'GROWTH_METHOD=1', 'GROWTH_LEVEL_CAP=7', 'GROWTH_PROMO_CAP=15'], catalog.item_switches(m, {'seed': 77})
+    assert catalog.item_switches(m, {'seed': 77, 'method': 'shuffle', 'level_cap': '5', 'promo_cap': '20'}) == \
+        ['GROWTH_RANDOMIZER=77', 'GROWTH_METHOD=2', 'GROWTH_LEVEL_CAP=5', 'GROWTH_PROMO_CAP=20']
+    raw = json.load(open(os.path.join(HERE, 'catalog', 'packages', 'randomizers', 'growth-randomizer.json'), encoding='utf-8'))
+    bad = [e for e in catalog.check_manifest(raw) if not e.startswith('! name')]
+    assert not bad, bad
+    # the pass (hybrid.py) reads the same switches
+    sys.path.insert(0, os.path.join(HERE, '..', 'decomp'))
+    import hybrid
+    opts = hybrid.options(None, ['GROWTH_RANDOMIZER=77', 'GROWTH_METHOD=2', 'GROWTH_LEVEL_CAP=5', 'GROWTH_PROMO_CAP=20'])
+    assert hybrid.growth_args(opts) == (77, 2, 5, 20) and hybrid.growth_args([]) == (0, 1, 7, 15), hybrid.growth_args(opts)
+print('synthetic table: seed 0 identical, same seed same result, totals kept, caps 7 / 15 held, no MP for a non-caster (both methods)')
+
+# the local disc files: S3's and the PD's class rows in X033, X031, X046
+W = os.path.normpath(os.path.join(HERE, '..', '..', '..', '..', 'Work'))
+W = os.environ['SF3_WORK'] if os.environ.get('SF3_WORK') else W
+if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
+    rd = lambda t, n: open(os.path.join(W, t, n + '.BIN'), 'rb').read()
+    base = None
+    for name, at in g.MODULES.items():
+        x = rd('S3', name[:-4])
+        offs = g.row_offsets(x, at)
+        assert len(offs) == 142, (name, len(offs))
+        rows = b''.join(x[p:p + g.ROW] for p in offs)
+        assert base is None or rows == base, name + ' differs from X033 on the disc'
+        base = rows
+        rep = checks(bytearray(x), at, 'S3 ' + name)
+    print('S3: X033, X031, X046 hold the same 142 class rows; both methods keep totals and caps (budget: cut 0, clipped 0)')
+    results = []
+    for name, at in g.MODULES.items():
+        x = bytearray(rd('S3', name[:-4]))
+        g.apply_to_module(name, x, 4242, g.SHUFFLE)
+        results.append(bytes(x[at:at + 142 * g.ROW]))
+    assert len(set(results)) == 1, 'the three copies disagree after the pass'
+    print('S3: the pass gives the three copies identical rows')
+    pd = rd('PD', 'X033')
+    pdat = 0x1204                                                       # the PD's own layout (its bank's tables are S3's offsets)
+    n = len(g.row_offsets(pd, pdat))
+    assert n == 143, n
+    checks(bytearray(pd), pdat, 'PD X033 (own layout)')
+    print('PD: the 143 class rows of its X033: both methods keep totals and caps')

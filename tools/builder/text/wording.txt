@@ -679,9 +679,34 @@ item.glyph-outline-fix.changes	A glyph's top row no longer reads the byte 17 bef
 item.glyph-outline-fix.description	A glyph's outline pass reads the byte 17 before the pixel buffer on its top row (X003 0x06038E80), which is stack memory. When that byte happens to equal the fill colour a stray outline pixel can appear above the glyph; the fix skips that test on the top row.
 item.glyph-outline-fix.name	Glyph outline read
 item.glyph-outline-fix.summary	A glyph's top row no longer reads the byte 17 before its pixel buffer.
-item.growth-randomizer.description	Randomizes the growth curves.
+item.growth-randomizer.description	Each party member's stat growth is randomized when the build is made, from the build's seed (the same seed gives the same growth again). Two ways to do it: Budget keeps each character's own total gain for each stat from level 1 to the top of the curve (level 30, or 99 once promoted) and spreads it over the level ranges at random; Shuffle keeps every curve as it is and swaps them between the characters of one promotion tier. Promotion bonuses are always re-dealt among the stats of the same promotion (the total is kept). No stat gains more than the caps below, and a character with no MP never gets MP.\n\nOnly the party is changed; enemies are not.
 item.growth-randomizer.name	Growth Randomizer
-item.growth-randomizer.summary	Randomizes the growth curves.
+item.growth-randomizer.setting.level_cap.choice.10	10
+item.growth-randomizer.setting.level_cap.choice.3	3
+item.growth-randomizer.setting.level_cap.choice.4	4
+item.growth-randomizer.setting.level_cap.choice.5	5
+item.growth-randomizer.setting.level_cap.choice.6	6
+item.growth-randomizer.setting.level_cap.choice.7	7
+item.growth-randomizer.setting.level_cap.choice.8	8
+item.growth-randomizer.setting.level_cap.choice.9	9
+item.growth-randomizer.setting.level_cap.help	The highest average gain per level any stat can get between two points of its curve (the game adds up to 1 more by chance). The original game never goes past 3.
+item.growth-randomizer.setting.level_cap.label	Most a stat gains per level
+item.growth-randomizer.setting.method.choice.budget	Budget (random within each character's own totals)
+item.growth-randomizer.setting.method.choice.shuffle	Shuffle (swap curves between characters of a tier)
+item.growth-randomizer.setting.method.help	Budget: each character keeps their own totals, spread differently. Shuffle: the growth curves are swapped between characters of the same promotion tier.
+item.growth-randomizer.setting.method.label	Method
+item.growth-randomizer.setting.promo_cap.choice.10	10
+item.growth-randomizer.setting.promo_cap.choice.12	12
+item.growth-randomizer.setting.promo_cap.choice.15	15
+item.growth-randomizer.setting.promo_cap.choice.18	18
+item.growth-randomizer.setting.promo_cap.choice.20	20
+item.growth-randomizer.setting.promo_cap.choice.25	25
+item.growth-randomizer.setting.promo_cap.choice.30	30
+item.growth-randomizer.setting.promo_cap.help	The highest bonus any stat can get when a character is promoted. The original game never goes past 12.
+item.growth-randomizer.setting.promo_cap.label	Most a promotion adds to a stat
+item.growth-randomizer.setting.seed.help	The same seed gives every character the same growth again. Press New seed for a different draw.
+item.growth-randomizer.setting.seed.label	Seed
+item.growth-randomizer.summary	Randomizes how the party members grow: their stat gains per level and their promotion bonuses.
 item.healer-xp.changes	Irene: healing XP in her second promotion (class 0x4E)\nJane (Premium Disc): class 0x6B on the healer list\nRatchet: no healing XP in his first promotion (already in the rebuilt engine)
 item.healer-xp.description	Healer XP (the user's wording): removes Ratchet's healing XP in his first promotion, and adds Irene's healing XP in her second promotion.\n\nJane (Premium Disc): her class 0x6B learns Aura, so it is on the healer list too and she earns healing XP.\n\nIn the translation patcher these are two items, "Ratchet Healing XP Fix" (Ratchet no longer earns the healing EXP meant for priests) and "Irene Healer XP Fix" (Irene keeps earning EXP for healing after her final promotion).
 item.healer-xp.name	Healer XP
