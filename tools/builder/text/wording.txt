@@ -219,9 +219,9 @@ game.options.zoom.label	Auto Zoom
 game.options.zoom.value.0	Close
 game.options.zoom.value.1	Normal
 game.options.zoom.value.2	Far
-game.save.replace.ask	Save over this original save?
-game.save.replace.full	No room for this save.
-game.save.replace.lost	The original save will be lost.
+game.save.replace.ask	Which save do you want to overwrite?
+game.save.replace.full	Not enough room in storage.
+game.save.replace.lost	This save will be permanently lost
 item.acid-breath-element-fix.description	The game's data gives Acid Breath the fire element. With this fix it is Dark, so fire resistance no longer applies to it and it doesn't thaw frozen feet.
 item.acid-breath-element-fix.name	Acid Breath's element
 item.acid-breath-element-fix.summary	Acid Breath counts as Dark, not Fire.

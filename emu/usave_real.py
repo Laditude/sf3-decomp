@@ -29,6 +29,7 @@ import options_play as O
 import save_stages_play as P
 import banks_s1test as T
 import npc_visit
+import battle_prep_play as BP
 
 SYS, BUF_WORD = 0x0602D38C, 0x06097C54
 RECS, FILES, FM_STATE, FM_SCEN = 0x06099CE0, 0x0609F9F0, 0x06090089, 0x0609008C
@@ -42,12 +43,44 @@ WORD = {1: 0xF310, 2: 0xF321, 3: 0xF331}
 # the scene sets and clears them as it starts, so the file's and the resumed scene's differ by bytes in S1 (FC0), S2 (FC0 bit 7), S3 (FC0, FC2)
 SKIP = set(range(GS + 4, GS + 8)) | {GS + 0xFD} | set(range(GS + 0x10, GS + 0x28)) | set(range(0x06030FE0, 0x06031000)) | set(range(0x06030FC0, 0x06030FC4))
 MENU = 3660
+ORIG_CUT = 4500          # bytes kept of each stand-in original (--originals 2 / 3): 4500 + 32 -> 79 blocks of 58
 
 
 def original(n):
     fn, nm = SRC[n]
     f = [x for x in U.bram_files(open(os.path.join(WORK, fn), 'rb').read()) if x['name'] == nm][0]
     return f
+
+
+# the owner's three lines (3 Dec 2026, US6 B), as wording.xlsx game.save.replace.*
+LINES = ('Not enough room in storage.', 'Which save do you want to overwrite?', 'This save will be permanently lost')
+_TXT = []
+
+
+def win_lines(r, cx, cy):
+    """the text of X003's window at (cx, cy) decoded from its elements' glyph textures in VDP1 memory (not the screenshot): [(y, text)]
+    top to bottom, a space where the gap between two characters is a space wide; None when no such window is open. Also the window's
+    width and the right edge of the text (x of its last character + its width, window-relative as the elements are placed)"""
+    h = r.h
+    w = BP.find_window(h, cx, cy)
+    if not w: return None
+    if not _TXT: _TXT.append(BP.Text(h))
+    txt = _TXT[0]
+    vram = BP.beetle_vram1(BP.state_sections(h.state_bytes()))
+    rows = {}
+    for e in BP.elems(h, w):
+        if e['type'] != 1: continue
+        code = txt.by_tex.get(BP.tex_rows(vram, e['tex'] * 8))
+        rows.setdefault(e['y'], []).append((e['x'], code))
+    out, right = [], 0
+    for y in sorted(rows):
+        s, px = '', None
+        for x, c in sorted(rows[y]):
+            if px is not None and x - px >= txt.width(32): s += ' ' * max(1, (x - px) // txt.width(32))
+            s += chr(c) if c else '?'
+            px = x + txt.width(c) if c else x
+        out.append((y, s)); right = max(right, px - min(x for x, _ in rows[y]))
+    return out, h.r16(w + 8), right
 
 
 def model(n, f):
@@ -177,6 +210,11 @@ def main():
     ap.add_argument('--dummy', type=int, default=0, metavar='BLOCKS', help='another file of this many blocks in the memory (SYNTHETIC content: zeros; its '
                     'size is what counts), to test the block arithmetic: the offer is made only when the free blocks plus the original blocks reach the '
                     'unified file blocks, 326')
+    ap.add_argument('--originals', type=int, default=1, choices=(1, 2, 3), help='(US5 B) how many original saves are in the memory when the save is made. 1: the '
+                    'real original of the scenario. 2 / 3: SYNTHETIC stand-ins (each real original, its bytes cut to %d, 79 blocks: two real originals never leave room for the unified file '
+                    'by deleting one of them; SYNTHETIC memory put in place after the real one was loaded), one per scenario, newest first in the order scenario N, then the '
+                    'next ones' % ORIG_CUT)
+    ap.add_argument('--pick', type=int, default=0, help='the list row (0 = the first, newest) the player picks')
     ap.add_argument('--expect', choices=('offer', 'none'), help='with --dummy: whether the offer must appear (default: offer when --replace, else none)')
     a = ap.parse_args()
     a.image, a.out = os.path.abspath(a.image), os.path.abspath(a.out)
@@ -225,6 +263,17 @@ def main():
     r.tap('DOWN', 20); r.tap('B', 10)
     settle(); r.shot('records')
     saved = logic(h, 60)
+    synth = []
+    if a.originals > 1:
+        # SYNTHETIC: the memory with 2 or 3 stand-in originals (the scenarios' real files cut short), newest first, in place of the real one
+        for i in range(a.originals):
+            n_ = (N - 1 + i) % 3 + 1
+            f_ = f0 if n_ == N else original(n_)
+            synth.append((f_['name'].encode(), f_['comment'], f0['date'] - 1000 * i, f_['data'][:ORIG_CUT]))
+        L_ = h.lib; L_.retro_get_memory_data.restype = C.c_void_p
+        C.memmove(L_.retro_get_memory_data(0), P.bram_image(synth), 0x8000)
+        files = synth
+        O.say(f'SYNTHETIC: the memory now holds {a.originals} stand-in originals {[x[0].decode() for x in files]} ({ORIG_CUT} bytes of each real file), newest first')
     def marked():
         bw = h.r32(BUF_WORD)
         return 0x06000000 <= bw < 0x06100000 and h.read(bw + U.MARK_AT, 4) == b'SF3D' and h.r32(bw + 4)
@@ -233,9 +282,10 @@ def main():
     # expected answer; the memory stays as it was.
     refused, offer = True, False
     want_offer = (a.expect or ('offer' if a.replace else 'none')) == 'offer'
-    def offered():                          # the offer's lines are drawn from a buffer on the stack: they are in the work RAM while it is up
-        return h.read(0x06000000, 0x100000).find(b'Save over this original save?') >= 0
-    for t in range(40 if a.replace or a.dummy else 8):
+    def offered():                          # the offer's help window (the first two lines) is open: its text decoded from VDP1
+        w_ = win_lines(r, 0xA0, 0xCA)
+        return bool(w_) and w_[0] and w_[0][0][1] == LINES[0]
+    for t in range(40 if a.replace or a.dummy or a.originals > 1 else 8):
         r.run(3, ('B',)); r.run(90)
         if marked(): refused = False; break
         if offered(): offer = True; break
@@ -246,12 +296,34 @@ def main():
         O.check(offer == want_offer, f'the offer {"appears" if want_offer else "does not appear"} (free blocks + the original blocks {"reach" if want_offer else "fall short of"} 326)')
     if offer:
         r.run(30); r.shot('offer_shown')
-        lines = h.read(0x06000000, 0x100000)
-        O.check(all(lines.find(t) >= 0 for t in (b'No room for this save.', b'Save over this original save?', b'The original save will be lost.')),
-                'the three lines are drawn')
-        O.check(f0['name'] in fs1 and fs1[f0['name']]['data'] == f0['data'], 'before the answer the original is still in the memory, unchanged')
+        hw = win_lines(r, 0xA0, 0xCA)
+        O.say(f'the help window (VDP1 characters decoded): {hw}')
+        O.check(hw is not None and [t for _, t in hw[0]] == [LINES[0], LINES[1]], f'the help window reads the lines 1 and 2 as worded: {LINES[0]!r} / {LINES[1]!r}')
+        O.check(hw is not None and hw[2] <= hw[1], f'the longest line ({hw[2]} px) fits the window ({hw[1]} px wide, sized to the text)')
+        n_files = len(files)
+        lw = win_lines(r, 51, 92)
+        recs = h.r32(0x060900AC)
+        want_rows = []
+        for i in range(n_files):
+            ra = h.r32(recs + 4 * i)
+            want_rows.append(h.read(ra + 12, 14).split(bytes(1))[0].decode('latin-1'))
+        O.say(f'the list window (VDP1 characters): {lw}; the list records name the leaders {want_rows}; FILES[2] = {h.read(FILES + 2, 1)[0]}')
+        O.check(h.read(FILES + 2, 1)[0] == n_files, f'the list holds {n_files} original(s) (FILES[2])')
+        O.check(lw is not None and [t for _, t in lw[0]] == want_rows[:4], 'the list window shows the leader names as the game lists saves (the Load list rows)')
+        dn = [(f_[0].decode(), f_[3]) for f_ in files]
+        O.check(all(nm in fs1 and fs1[nm]['data'] == d for nm, d in dn), 'before the answer every original is still in the memory, unchanged')
+        for _ in range(a.pick): r.tap('DOWN', 12)
+        r.run(20); r.shot('picked')
+        O.check(h.read(FILES + 4, 1)[0] == a.pick, f'the cursor is on list row {a.pick} (FILES[4])')
+        pn = files[a.pick][0].decode()
+        r.tap('B', 8); r.run(60); r.shot('lost_line')
+        lb = win_lines(r, 0xA0, 0xB6)
+        O.say(f'the label window: {lb}')
+        O.check(lb is not None and [t for _, t in lb[0]] == [LINES[2]] and lb[2] <= lb[1], f'the picked save asks line 3 as worded: {LINES[2]!r}')
+        O.check(win_lines(r, 0xA0, 0xCA) is None, 'the help window is closed when the label is up')
         if a.replace == 'no':
             r.tap('RIGHT', 4); r.run(10); r.shot('offer_no_cursor'); r.tap('B', 4); r.run(400); r.shot('offer_no')
+            O.check(win_lines(r, 0xA0, 0xB6) is None and win_lines(r, 51, 92) is None, 'No: the label and the list are closed (back in the save menu)')
             raw3, fs3 = r.bram_files()
             O.check(sorted(fs3) == sorted(fs1) and all(fs3[k]['data'] == fs1[k]['data'] for k in fs3), 'No: nothing written, nothing deleted (every file as before)')
             O.check(not marked(), 'No: the buffer holds no unified save')
@@ -293,8 +365,12 @@ def main():
     raw2, fs = r.bram_files()
     O.say('backup RAM: ' + ', '.join(f'{k} ({v["size"]} bytes)' for k, v in sorted(fs.items())))
     replaced = a.replace == 'yes'
-    O.check(name.decode() in fs and (refused or (f0['name'] not in fs if replaced else f0['name'] in fs)),
-            'the memory holds the new file' + (' and not the original (replaced)' if replaced else ('' if refused else ' and the original')))
+    pn = files[a.pick][0].decode() if replaced else f0['name']
+    O.check(name.decode() in fs and (refused or (pn not in fs if replaced else f0['name'] in fs)),
+            'the memory holds the new file' + (f' and not the picked original {pn} (replaced)' if replaced else ('' if refused else ' and the original')))
+    if replaced:
+        O.check(all(f_[0].decode() in fs and fs[f_[0].decode()]['data'] == f_[3] for i_, f_ in enumerate(files) if i_ != a.pick),
+                f'every other original ({[f_[0].decode() for i_, f_ in enumerate(files) if i_ != a.pick]}) is still there, byte for byte')
     if a.dummy: O.check('DUMMYFILE' in fs, 'the other file is still there')
     # 3. power cycle (the memory kept), Continue: the newest file first
     h.lib.retro_reset()

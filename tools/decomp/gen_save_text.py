@@ -15,7 +15,19 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
 import save_text                                           # noqa: E402
 
 OUT = os.path.join(ROOT, 'decomp', 'include', 'save_text.h')
-MAXLEN = 34                                                # the offer's window (296 px) holds about this many characters
+MAXLEN = 60                                                # characters (a sanity cap; the limit is the pixel width below)
+PX_MAX = 296                                               # the header / label windows are sized to the text at run time (x032_replace_ask): at most this wide
+FONT = os.path.join(os.environ.get('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work'), 'S3', 'X5', 'X5DREAM.BIN')
+
+
+def px(s):
+    """the line's width in the engine's font (S3's X5DREAM base font: S1's, S2's and the port's banks measured equal, 3 Dec 2026), or None when the disc files are not at hand"""
+    try:
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'text')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+        import rename_names
+        return rename_names.Info(open(FONT, 'rb').read()).width([ord(c) for c in s])
+    except (OSError, ImportError, ValueError):
+        return None
 
 
 def words(s, key):
