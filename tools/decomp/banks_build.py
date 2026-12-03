@@ -145,7 +145,7 @@ SCENARIOS = {
     # face table ...); the PD's battle builds wait for phase 4
     'PD': dict(port='PDstand', bd='_PB0000.BIN', bank=3, pre='_PD', ver_at=0x06078378, gold_at=0x06078318,
                first=(0, 3, 3, 0), out='bankfiles_PD', new_files=['_BANKL.BIN', '_BANK3.BIN'],
-               standalone=dict(base=os.path.join(WORK, 'pdstand', 'base'), port=os.path.join(WORK, 'pdstand', 'port'),
+               standalone=dict(base=os.environ.get('PD_BASE_DIR') or os.path.join(WORK, 'pdstand', 'base'), port=os.path.join(WORK, 'pdstand', 'port'),
                                opt='new_opt_pd', placeholder='_PDNONE.BIN',
                                # X002's start scenes (banks.h BANK_TITLE_SCENE, BANK_NEW_GAME_SCENE): the PD X002's
                                # pool words of x002_main's boot (0x0602C79C: 27, S3 0) and export 10 (0x0602BBB4: 14,
@@ -459,6 +459,10 @@ def set_opt_flags(options, scenario):
     # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
     # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
+    # the PD Standalone's Special Battles' map (BANK_PD_STAGE_MAP, banks.h): the image's id of the port's _PM016A.MPD (the scene
+    # rows' map file; x014_stage_of tests it where the PD tests its own file 0x16A), in the flags so every stamp carries it
+    if 'standalone' in SCENARIOS[scenario] and '-DBANK_PD_STAGE_MAP=' not in OPT_FLAGS:
+        OPT_FLAGS += f' -DBANK_PD_STAGE_MAP={pd_stage_map(scenario)}'
     if 'standalone' not in SCENARIOS[scenario] and '-DOPT_FILM_PICK=' not in OPT_FLAGS:
         OPT_FLAGS = ' '.join([OPT_FLAGS] + films.pick_flags(on_switches(), FILM_ID))
         OPT_FLAGS = ' '.join([OPT_FLAGS] + films.end_flags(on_switches(), os.path.join(BANKS, 'films_' + scenario.lower())))   # compact / No FMV ending: X1ENDING's offsets
@@ -505,6 +509,20 @@ def wide_on():
 def bprep_on(scenario=None):
     """the battle preparation screen's file goes on the disc: its switch is on"""
     return 'BATTLE_PREP' in on_switches()
+
+
+def pd_stage_map(scenario):
+    """the PD Standalone's image id of the Special Battles' map file, the port's _PM016A.MPD (the PD's file 0x16A, PD_MAP.MPD,
+    which the scene rows X1BTLP01-10 name): standalone_plan's ids, the places the image gives the port's files (3 Dec 2026:
+    0x227; x014_stage_of tested 0x16A, which no scene ever sets in the Standalone, so every Special Battle took the fallback
+    stage record, S3's battle 8 backdrop)"""
+    keep = SCEN
+    if SCEN != scenario: use_scenario(scenario)
+    try:
+        ids = standalone_plan('original')[0]
+    finally:
+        if keep != scenario: use_scenario(keep)
+    return ids['_PM016A.MPD']
 
 
 def bprep_id(scenario=None):
