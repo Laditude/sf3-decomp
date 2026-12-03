@@ -2193,3 +2193,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 3 Dec 2026, Cleave and Pierce phase 2 (branch cleave-pierce-2)
 - ATTACK_AREA=2 (mode B, one combat scene per unit hit): X007 repeats its scene part for each unit of the area, X013 works each as a whole attack (own critical and special; only the aimed unit counters; EXP 49 / points 5 over the scenes); the counter kill credit goes to the aimed unit (A and B); items table column `area` (CP1). Tests: emu/cleave_pierce_test.py modeb killcredit (synthetic). Sizes and jobs: Work/runs/agents/2026-12-03_cleave2_handover.md.
+
+## 3 Dec 2026, Cleave and Pierce phase 3 (branch cleave-pierce-3)
+- ATTACK_AREA=2 (mode B): the battle file's after-action hook 7 runs once, after the last scene of the chain (x007_battle `more`, X007_AREA_PEEK); the map file read-back (x002_scene_files(2), ~1.4 s) happens only after the last scene. X007 +36 bytes in the B layout; areas off and mode A byte-identical to phase 2.
