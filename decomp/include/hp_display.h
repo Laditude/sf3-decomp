@@ -1,4 +1,4 @@
-/* hp_display.h: OPT_SHOW_HIGH_HP (options.h; catalog tweaks/ease-of-use/show-high-hp), the numbers every window prints for a unit's HP.
+/* hp_display.h: OPT_SHOW_HIGH_HP and OPT_HIDDEN_HP (options.h; catalog tweaks/ease-of-use/show-high-hp, tweaks/difficulty/hidden-hp), the numbers every window prints for a unit's HP.
  * Included by x011.c (the battle menus' status windows), x015.c (the combat HUD) and x017.c (the summary and the in-depth page). A header
  * of its own (not options.h) so option_index.py counts the uses as uses of the switch. Off every macro gives the original's value: the object
  * code is the original's. */
@@ -15,5 +15,8 @@
  * the page never had a ??? limit and has none now */
 #define HPD_PAGE_DIG        (OPT_SHOW_HIGH_HP ? 3 : 2)
 #define HPD_PAGE_CX         (OPT_SHOW_HIGH_HP ? 28 : 36)
+
+/* Hidden HP: an enemy (the record's side +0x97 1-5; the argument is used once, it may be a call) */
+#define HPD_ENEMY(rec)      (OPT_HIDDEN_HP && (u8)((rec)[0x97] - 1) < 5)
 
 #endif
