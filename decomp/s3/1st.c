@@ -2284,6 +2284,16 @@ static s32 s1st_sound_off(s32 id) __attribute__((section(".orig.0x060128E8"), no
 s32 s1st_sound_off(s32 id);                            /* (not built: the call is dropped with the switches off) */
 #define SOUND_ORDER
 #endif
+#if CFG_HAS_TOWNS && !(defined(PLATFORM_PC) || CFG_HAS_BSOUNDS || CFG_HAS_MSOUNDS || CFG_HAS_MAPSOUNDS)
+ORIG(0x060128E8) __attribute__((no_reorder)) void s1st_sound(s32 id);      /* (declared before s1st_town_keep: it stays the section's start) */
+#undef SOUND_ORDER
+#define SOUND_ORDER         __attribute__((no_reorder))
+#endif
+#if CFG_HAS_TOWNS
+static s32 s1st_town_keep(s32 id) __attribute__((section(".orig.0x060128E8"), noinline, used, no_reorder));
+#else
+s32 s1st_town_keep(s32 id);                            /* (not built: the call is dropped with the places off) */
+#endif
 
 /* a sound command queued: up to 0xFF on the music queue (dropped when it is the current music), the rest (jingles
  * 0x100-0x1FF, effects 0x200 up) on the effect queue; the queues locked meanwhile. (options2a) With a sound row's item, a
@@ -2300,6 +2310,8 @@ ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
     } else {
         if ((u32)id == SND_CUR(0))
             goto out;
+        if (CFG_HAS_TOWNS && s1st_town_keep(id))
+            goto out;
         w = 0x06023874;
         q = 0x06023880;
     }
@@ -2309,6 +2321,32 @@ ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
 out:
     SND_LOCK = 0;
 }
+
+#if CFG_HAS_TOWNS
+/* (Unbroken Music, Continues in towns; the owner, 3 Dec 2026, round 84 TM1 "anywhere that plays them": one rule for the rows
+ * and the scripts) a request for a place's song (0x1C HQ, 0x1D Blacksmith, 0x1E Pub, 0x13 Church) is dropped when that place
+ * is on (its bit of the options nibble, GS +0x118 high, differs from the build's default), another song plays on slot 0 and
+ * no battle runs (flag 0x103: a battle's cutscene keeps its own request); so a script's start of the song (a scene's
+ * s1st_sound_cmd, S1 X1MY_RM / X1RINOIN / X1RINO / X1YAKA3, S2 X1B_ROYA, ...) keeps the town's song like the arrival's
+ * row (X002 x002_town_song). Nothing playing (SND_CUR -1) plays it */
+static s32 s1st_town_keep(s32 id)
+{
+    s32 p = 0;
+    if (id == 0x1D)
+        p = 2;
+    else if (id == 0x1E)
+        p = 4;
+    else if (id == 0x1C)
+        p = 1;
+    else if (id == 0x13)
+        p = 8;
+    if (!(p & CFG_TOWNS_PRESENT) || SND_CUR(0) == (u32)-1)
+        return 0;
+    if (!((((u8 *)MEM32(0x0602A054))[CFG_B_D] >> 4 ^ CFG_TOWNS_DEF) & p))
+        return 0;
+    return !(CFG_FLAGS[0x103 >> 3] & 1 << (0x103 & 7));
+}
+#endif
 
 #if defined(PLATFORM_PC) || CFG_HAS_BSOUNDS || CFG_HAS_MSOUNDS || CFG_HAS_MAPSOUNDS
 static s32 s1st_sound_off(s32 id)

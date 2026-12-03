@@ -5006,15 +5006,22 @@ as it is.
   scenes, which carry their own ids (HQ rows on S3HONJ.MPD 0x1C, churches on S3CHUR.MPD / DECHA.MPD 0x13, ...), switch songs at
   the door and the town's song starts from its beginning on the way back. With a place on, the arrival at that place skips its
   own request while another song plays; on the way out the town row's id equals the song still playing and is dropped. A scene
-  script's own x002_play_scene_music (export 3) is untouched (cutscenes in a church still start the church's song). The place of
+  script's own start of a place's song follows the same rule since um3 (3 Dec 2026, TM1 "anywhere that plays them": the request
+  itself is gated, below). The place of
   a scene (round 84, TM1-TM3): the song its row starts (+8): 0x1D Blacksmith, 0x1E Pub (the owner: "wherever music 0x1D plays"), 0x1C HQ,
   0x13 Church, so the same on all four discs and in every scenario bank (rows read through 0x06030260). Measured from the discs' scene
   tables (Work/data/<disc>/scenes.csv): S1 HQ 9, Blacksmith 1 (X1SHOP_T, the test scene), Pub 2, Church 9; S2 13, 1, 2, 12; S3 17, 4,
-  1, 10; PD 0, 1, 0, 0. Songs started by a scene's script (S1 X1MY_RM / X1RINOIN 0x1D, X1RINO / X1YAKA3 / X1BTL117 0x1E, S2 X1B_ROYA
-  0x1D, all mid-scene cues) are not arrivals and are untouched. A game loaded in a church (nothing playing, SND_CUR -1) plays the
+  1, 10; PD 0, 1, 0, 0. Songs started by a scene's script (S1 X1MY_RM / X1RINOIN 0x1D, X1RINO / X1YAKA3 / X1BTL117 0x1E, X1EKI 0x1C,
+  X1BTL115 / X1BTL26 0x13, S2 X1B_ROYA 0x1D, X1EV210 0x13, S3 X1FNKA01 / X1FNKA6 0x13: literal `s1st_sound_cmd(0x1C/0x1D/0x1E/0x13)`
+  in the per-scene C of the four discs, searched with git grep over decomp/s1 s2 s3 pd scenes; S3 and PD have no other literal, and the
+  variable calls pass jingles 0x103/0x107, battle songs or the PD sound-test table) are not arrivals: **1ST's s1st_sound (0x060128E8)
+  drops a request for 0x1C / 0x1D / 0x1E / 0x13 (`s1st_town_keep`, in the same section after s1st_sound_off, 144 bytes) when that
+  place's bit is on, a song plays on slot 0 (SND_CUR(0) != -1) and no battle runs (flag 0x103: a battle cutscene's 0x13 / 0x1E keeps
+  its own request). So rows (x002_main) and scripts (any caller, also data-driven ones) share one rule, at the song start. A game loaded in a church (nothing playing, SND_CUR -1) plays the
   church's own song, or with the Church on the song of the town it leaves to: the first warp of exit 1 (or 63) in the scene file's
   warp table (header +0x18, pointer 0x0605E018, read at arrival after the scene file's load wait; measured in the real-play state b10: the
-  section of scene 44 decodes equal to warps.csv) whose guard flag is clear and whose scene has no battle id.
+  section of scene 44 decodes equal to warps.csv) whose guard flag is clear, whose scene has no battle id and does not start a place's song (Foothill's church leads first to X1MAYA2, the
+  Smithy's 0x1D: skipped, the next exit-1 warp is taken).
   X002 has no data room: the helper is compares only (a jump table or switch conversion put a .rodata in the module: the helper
   carries `optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")`), placed in the dead tail of x002_recompute's slot
   (0x0602AB00 + 1348; its C 984 bytes, 968 with EXTENDED_SPECIALS). The player's four choices are bits 4-7 of game state +0x118
