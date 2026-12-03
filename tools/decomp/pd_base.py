@@ -45,7 +45,7 @@ from paths import WORK
 DATA = os.path.join(ROOT, 'data', 'pd_standalone')
 RECIPES = os.path.join(DATA, 'bases.json')
 S3_FILES = os.path.join(DATA, 's3_files.json')
-OUT = os.path.join(WORK, 'pdstand', 'base')
+OUT = os.environ.get('PD_BASE_DIR') or os.path.join(WORK, 'pdstand', 'base')      # (PD_BASE_DIR: a branch's own base, not the shared one)
 RELINKED = os.environ.get('PD_BASE_RELINKED') or os.path.join(WORK, 'banks', 'new_opt', 'relinked', 'manifest.json')
 # the files our builds start from: 1ST (the packed hybrid) and the engine modules (relink_modules, build_modules.MODULES)
 FILES = ['1ST.BIN'] + [f'X{n:03d}.BIN' for n in (1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23,
@@ -424,6 +424,11 @@ STAGE_TABLE, STAGE_TABLE_END = 0x06099EDC, 0x06099EDC + 45 * 16 + 16
 assert STAGE_TABLE_END - 12 == PACK_JANE
 STAGE_PD_TABLE, STAGE_PD_PAIRS = 0x0609A110, 0x0609A0A8
 STAGE_FILES = [f'X2ST{401 + k}.BIN' for k in range(10)]
+# the PD's battles 1-3 (0x79-0x7B) are S1's second visits too: the port moves them to free ids (tools/port/port_scenes.py
+# SOURCES['PD'] battle_ids, the scene rows' column 2 = game state +0x18), so the pairs {battle number, map} above name
+# the moved numbers (3 Dec 2026: with the PD's own the lookup missed battle 0x26 = Special Battle 1 and the fallback record,
+# S3's battle 8 backdrop, was used). tools/decomp/test_pd_stage.py checks this equals the port's
+PD_BATTLE_MOVES = {0x79: 0x26, 0x7A: 0x27, 0x7B: 0x28}
 
 
 def stage_places(s3_names, pd_names):
@@ -456,7 +461,11 @@ def pd_stage_table(out, pd, base, pd_base, pdname, s3id_of_name):
     recs.append([0xFFFFFFFF, 0, 0, 0])
     for j, w in enumerate(recs): struct.pack_into('>4I', out, a + 16 * j, *w)
     pairs = STAGE_TABLE + 16 * len(recs)
-    out[pairs - base:pairs - base + 40] = pd[STAGE_PD_PAIRS - pd_base:STAGE_PD_PAIRS - pd_base + 40]
+    pr = bytearray(pd[STAGE_PD_PAIRS - pd_base:STAGE_PD_PAIRS - pd_base + 40])
+    for j in range(10):                          # the port's battle numbers (the scene rows the Standalone runs carry them)
+        bn = struct.unpack_from('>H', pr, 4 * j)[0]
+        struct.pack_into('>H', pr, 4 * j, PD_BATTLE_MOVES.get(bn, bn))
+    out[pairs - base:pairs - base + 40] = pr
     assert 16 * len(recs) + 40 <= STAGE_TABLE_END - STAGE_TABLE
     return pairs
 
