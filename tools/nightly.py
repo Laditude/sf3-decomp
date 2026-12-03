@@ -931,7 +931,7 @@ def step_pc_compile(s):
     """SF3PC's pc_check.py on every unit of this checkout (3 Dec 2026; read only there: it caches under Work)"""
     script = os.path.normpath(os.path.join(WORK, '..', 'SF3PC', 'tools', 'pc_check.py'))
     if not os.path.isfile(script): return s.skip('pc_compile', 'SF3PC/tools/pc_check.py not found')
-    s.run('pc_compile', py(script, '--src', ROOT, '--jobs', 2), timeout=2 * 3600)
+    s.run('pc_compile', py(script, '--src', ROOT, '--jobs', 2, '--out', r'D:\SF3Sync\pc_check'), timeout=2 * 3600)
 
 
 def step_pc(s, ref=None):

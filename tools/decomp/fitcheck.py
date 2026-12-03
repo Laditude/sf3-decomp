@@ -244,7 +244,8 @@ def pc_compile(root=None, pcdir=None):
     mb = subprocess.run(['git', '-C', root, 'merge-base', 'HEAD', 'main'], capture_output=True, text=True)
     base = mb.stdout.strip()
     if mb.returncode or not base: return False, ['no merge base with main: ' + (mb.stderr.strip() or 'empty')[:200]]
-    r = subprocess.run([sys.executable, '-I', script, '--src', root, '--changed-since', base, '--jobs', '2'],
+    r = subprocess.run([sys.executable, '-I', script, '--src', root, '--changed-since', base, '--jobs', '2',
+                        '--out', r'D:\SF3Sync\pc_check'],
                        capture_output=True, text=True, timeout=2 * 3600)
     out = [ln.rstrip() for ln in (r.stdout + r.stderr).splitlines() if ln.strip()]
     if r.returncode == 0: return True, [f'PLATFORM_PC compile of the units changed since {base[:8]}: ok'] + out[-1:]
