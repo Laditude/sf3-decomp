@@ -37,10 +37,19 @@ BUDGET, SHUFFLE = 1, 2                      # GROWTH_METHOD
 
 # the S3 layout (S3 itself, the PD-made bases and the PD bank's tables): the class rows' file offsets (tools/data/characters.py PLACES)
 MODULES = {'X033.BIN': 0x1030, 'X031.BIN': 0xFF4, 'X046.BIN': 0x34D0}
+# (grz2, 3 Dec 2026) the scenarios' own discs: the same 123-byte rows at their own places (tools/data/characters.py PLACES); S1 has 32 rows
+# and S2 65, classes 0-44 / 0-51 (no second promotion). The Definitive's S1 and S2 banks and the Standalones run S3's X033 / X031 with
+# S1's / S2's start rows only (banks_build.py), so their class rows ARE S3's (the S3 places above, the pass of hybrid.growth_pass); these
+# places serve a build that uses a scenario's own module (tests, a future per-scenario variant)
+SCENARIO_MODULES = {'S3': MODULES,
+                    'PD': {'X033.BIN': 0x1204, 'X031.BIN': 0x11BC, 'X046.BIN': 0x34C8},
+                    'S2': {'X033.BIN': 0xF08, 'X031.BIN': 0xEB4, 'X046.BIN': 0x2FA4},
+                    'S1': {'X033.BIN': 0xDA4, 'X031.BIN': 0xD74, 'X046.BIN': 0x331C}}
 
 
-def tier(cls):
-    """promotion tier of a class id in S3's layout (S3, the PD): the engine's rule (X002 0x0602B044)"""
+def tier(cls, tag='S3'):
+    """promotion tier of a class id: S3's and the PD's rule (X002 0x0602B044: > 71, > 31), S1's and S2's (0x20, 0x40)"""
+    if tag in ('S1', 'S2'): return 0 if cls < 0x20 else 1 if cls < 0x40 else 2
     return 0 if cls <= 31 else 1 if cls <= 71 else 2
 
 
@@ -114,7 +123,7 @@ def distribute(total, caps, weights, rng):
     return out, total - sum(out)
 
 
-def randomize(data, at, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROMO_CAP):
+def randomize(data, at, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROMO_CAP, tag='S3'):
     """the pass; seed 0 changes nothing. -> {'rows', 'curves' (stat curves changed), 'promos' (rows' bonuses changed), 'cut' (units of
     a total that did not fit under a cap, so not kept), 'clipped' (values past 255), 'dips' (shuffle: a donor curve's falls, counted 0)}"""
     rep = dict(rows=0, curves=0, promos=0, cut=0, clipped=0, dips=0, method=method)
@@ -122,7 +131,7 @@ def randomize(data, at, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROM
     offs = row_offsets(data, at)
     if not offs: return None
     rep['rows'] = len(offs)
-    info = {p: (data[p], data[p + 1], tier(data[p + 1]), [curve(data, p, s) for s in range(5)]) for p in offs}
+    info = {p: (data[p], data[p + 1], tier(data[p + 1], tag), [curve(data, p, s) for s in range(5)]) for p in offs}
     if method == BUDGET:
         for p in offs:
             ch, cl, t, cv = info[p]
@@ -181,9 +190,9 @@ def randomize(data, at, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROM
     return rep
 
 
-def apply_to_module(name, data, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROMO_CAP):
-    """the pass on S3-layout module NAME's bytes (a bytearray): None for another module or one without class rows at the place
-    (the PD-made X046 may lie elsewhere), else randomize's report"""
-    at = MODULES.get(name.upper())
+def apply_to_module(name, data, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROMO_CAP, tag='S3'):
+    """the pass on module NAME's bytes (a bytearray) of scenario TAG's layout (default S3's, which every build's modules have): None
+    for another module or one without class rows at the place (the PD-made X046 may lie elsewhere), else randomize's report"""
+    at = SCENARIO_MODULES[tag].get(name.upper())
     if at is None: return None
-    return randomize(data, at, seed, method, level_cap, promo_cap)
+    return randomize(data, at, seed, method, level_cap, promo_cap, tag)
