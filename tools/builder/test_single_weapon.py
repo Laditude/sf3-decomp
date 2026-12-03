@@ -57,7 +57,7 @@ if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
         old = bytes(d)
         ch = sw.apply_to_module(name, d, 12345, rd('S3', 'X002'))
         diff = [i for i in range(len(d)) if d[i] != old[i]]
-        assert ch and all(start <= i < start + 32 * 60 and (i - start) % 32 in range(4, 12) for i in diff), name
+        assert ch and all(start <= i < start + 32 * 60 and ((i - start) % 32 in range(4, 12) or (i - start) % 32 >= 16) for i in diff), name
         mods[name] = bytes(d[start:start + 32 * 60])
     assert len(set(mods.values())) == 1, 'X033 and X031 start rows differ'
     assert sw.apply_to_module('X002.BIN', bytearray(4), 1, b'') == []
@@ -75,20 +75,63 @@ if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
         kit = pd_base.bank_tables(name, s3m, base, 12345, pdx02)
         start = sw.MODULES[name][0]
         diff = [i for i in range(len(kit)) if kit[i] != plain[i]]
-        assert diff and all(start <= i < start + 32 * 60 and (i - start) % 32 in range(4, 12) for i in diff), name
+        assert diff and all(start <= i < start + 32 * 60 and ((i - start) % 32 in range(4, 12) or (i - start) % 32 >= 16) for i in diff), name
         assert pd_base.bank_tables(name, s3m, base, 0) == plain
         print(f'PD bank {name}: {len(diff)} start-row bytes change with the seed, switch off identical')
+    # 4. (sw5) the rows a build uses: every scenario build runs S3's class rows (X033 0x1030), and a bank's start rows come from the port's
+    #    bank data with S2's Julian renumbered 31 -> 7 (S2's own row 7 dropped: ENGINE_NOTES "The start rows overlap"; measured on a built S2
+    #    bank's X033, 39 rows, ids 0-6, 8-30, 7, 32-39, none 31). So the lookup is S3's rows, and no row of any bank is skipped
+    def bank_rows(tag, rows):
+        out = bytearray()
+        for i in range(0, len(rows), 32):
+            r = bytearray(rows[i:i + 32])
+            if r[0] == 0xFF: break
+            if tag == 'S2':
+                if r[0] == 7: continue
+                if r[0] == 31: r[0] = 7
+            out += r
+        return bytes(out)
     for tag in ('S1', 'S2', 'S3', 'PD'):
         x33, x02 = rd(tag, 'X033'), rd(tag, 'X002')
         so = ch_.PLACES[tag]['start'][0][1]
-        rows = x33[so:so + 32 * 70]
+        rows = bank_rows(tag, x33[so:so + 32 * 70])
         items, n = sw.native_items(tag, x02)
-        co = ch_.PLACES[tag]['stats'][0][1]
-        nc, ni = sw.skipped(12345, rows, items, n, x33, co)
-        nc3, _ = sw.skipped(12345, rows, items, n, s3x33, 0x1030)
-        ncf, _ = sw.skipped(12345, rows, items, n, x33, co, (s3x33, 0x1030))        # sw4: own class rows, S3's as the fallback
-        assert not ncf, (tag, ncf)                                                  # no start row of any disc is skipped any more
-        r2 = bytearray(rows[:32 * 70]); k2 = sw.apply_to_rows(r2, 12345, tag, x02, x33, co, (s3x33, 0x1030))
-        print(f'   with the own class rows first: skipped rows 0, kit {len(k2)} replaced')
-        print(f'{tag}: start rows with no class row in the disc own X033 {len(nc)} {nc}, in S3 X033 {len(nc3)} {nc3}; weapon words with no usable item of the drawn type {len(ni)}')
+        nc3, ni = sw.skipped(12345, rows, items, n, s3x33, 0x1030)
+        print(f'{tag}: {len(rows) // 32} rows as a bank has them: no class row in S3 X033 {len(nc3)} {nc3}; weapon words with no usable item of the drawn type {len(ni)}')
+        if tag != 'PD': assert not nc3, (tag, nc3)                 # (the PD standalone has its own class rows: X033 of the PD-made base)
+        # 5. (SW2 B) the weapon skill entry follows the new weapon, on every row of every disc, for seeds 1-40
+        moved = swapped = retyped = noentry = 0
+        for seed in range(1, 41):
+            rb = bytearray(rows)
+            clsrows = x33 if tag == 'PD' else s3x33
+            cb = ch_.PLACES[tag]['stats'][0][1] if tag == 'PD' else 0x1030
+            kit = sw.apply_to_rows(rb, seed, tag, x02, clsrows, cb)
+            for k in range(0, len(rows), 32):
+                a, b = rows[k:k + 32], rb[k:k + 32]
+                w = [(f, struct.unpack('>H', a[f:f + 2])[0], struct.unpack('>H', b[f:f + 2])[0]) for f in (4, 6, 8, 10)]
+                ts = [(items[24 * (o & 0x1FF) + 2] if o & 0x1FF else 0, items[24 * (nw & 0x1FF) + 2] if nw & 0x1FF else 0) for f, o, nw in w]
+                reps = [(t, d) for t, d in ts if t != d]
+                other = [i for i in range(32) if a[i] != b[i] and not 4 <= i < 12 and not 16 <= i < 32]
+                assert not other, (tag, seed, k // 32, other)                           # nothing but item words and skill entries
+                ent = lambda r: [(r[16 + 4 * j], struct.unpack('>H', r[18 + 4 * j:20 + 4 * j])[0]) for j in range(4)]
+                ea, eb = ent(a), ent(b)
+                if not reps:
+                    assert ea == eb, (tag, seed, k // 32)
+                    continue
+                t, d = reps[0]
+                moved += 1
+                pa = dict((ty, p) for ty, p in ea if ty)
+                if len({t for t, _ in reps}) == 1 and len({d for _, d in reps}) == 1:   # the usual row: one type replaced by one
+                    if t not in pa: noentry += 1; assert ea == eb; continue
+                    pb = dict((ty, p) for ty, p in eb if ty)
+                    if d in pa:
+                        swapped += 1
+                        assert pb[d] == pa[t] and pb[t] == pa[d], (tag, seed, k // 32, ea, eb)    # the weapon's points follow
+                        assert [ty for ty, _ in ea] == [ty for ty, _ in eb]                     # the same four types
+                    else:
+                        retyped += 1
+                        assert d in pb and t not in pb and pb[d] == pa[t], (tag, seed, k // 32, ea, eb)
+                    assert sum(pa.values()) == sum(pb.values())
+        print(f'   skill entries ({tag}, seeds 1-40): {moved} rows with a replaced weapon: {swapped} swapped, {retyped} retyped, {noentry} with no entry of the old type')
+        assert not moved or swapped + retyped + noentry >= moved * 0.8, (tag, moved, swapped, retyped, noentry)
 print('single_weapon: ok')

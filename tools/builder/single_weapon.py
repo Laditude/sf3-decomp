@@ -52,15 +52,7 @@ def cheapest(items, kind_count, t, sex):
     return best
 
 
-def types_of(character, cls, x033, class_base, fallback=None):
-    """(3 Dec 2026, sw4) the character's own types from the class rows of x033 (the scenario's own), else from FALLBACK's
-    (x033, class_base) (S3's: a row the scenario's list lacks, e.g. S1 character 20), else []"""
-    t = class_types(x033, class_base, character, cls)
-    if not t and fallback: t = class_types(fallback[0], fallback[1], character, cls)
-    return t
-
-
-def start_kit(seed, rows, items, kind_count, x033, class_base, fallback=None):
+def start_kit(seed, rows, items, kind_count, x033, class_base):
     """[(row index, field offset, character, old word, new word)] for every item word of a start row (+4, +6, +8, +10) that is a weapon
     (type 10-99) not of the character's drawn type; the new word is the cheapest item of the drawn type (cheapest) with the old
     word's upper bits (the cracked bit). A character with no own type, or a drawn type with no item they may use, keeps the word
@@ -69,7 +61,7 @@ def start_kit(seed, rows, items, kind_count, x033, class_base, fallback=None):
     for n in range(0, len(rows), 32):
         r = rows[n:n + 32]
         if r[0] == 0xFF: break                       # the list's end
-        d = draw_type(seed, r[0], types_of(r[0], r[1], x033, class_base, fallback))
+        d = draw_type(seed, r[0], class_types(x033, class_base, r[0], r[1]))
         if not d: continue
         for f in (4, 6, 8, 10):
             w = struct.unpack('>H', r[f:f + 2])[0]
@@ -80,13 +72,41 @@ def start_kit(seed, rows, items, kind_count, x033, class_base, fallback=None):
     return out
 
 
+def skill_follow(row, t, d):
+    """(3 Dec 2026, sw5, SW2 B: "the weapon skill entry follows the new weapon") a start row's four weapon skill entries ({type, -, u16 points}
+    at +16 + 4k, in a bytearray slice or the rows' buffer at the row's offset ROW=(buf, off)): the entry of the replaced weapon's type T
+    gives its points to the entry of the new type D (the two entries swap their points: the character's total is kept and x033_new_game
+    raises D's entry to the level the points give, the class row's skills of D); with no entry of D the entry of T becomes D's (same
+    points). With no entry of T nothing changes. -> True if the row changed"""
+    buf, off = row
+    e = [off + 16 + 4 * k for k in range(4)]
+    kt = next((a for a in e if buf[a] == t), None)
+    if kt is None: return False
+    kd = next((a for a in e if buf[a] == d), None)
+    if kd is None: buf[kt] = d; return True
+    pt, pd = bytes(buf[kt + 2:kt + 4]), bytes(buf[kd + 2:kd + 4])
+    buf[kt + 2:kt + 4], buf[kd + 2:kd + 4] = pd, pt
+    return pt != pd
+
+
+def write_kit(buf, base, ch, items):
+    """the kit's changes CH (start_kit's tuples) into BUF, the rows starting at BASE: the item word, then its skill entry (skill_follow)"""
+    done = set()                                    # (row, old type): two weapons of one type move the entry once, not back
+    for row, f, cid, old, new in ch:
+        o = base + 32 * row
+        struct.pack_into('>H', buf, o + f, new)
+        t = items[24 * (old & 0x1FF) + 2]
+        if (row, t) not in done:
+            done.add((row, t)); skill_follow((buf, o), t, items[24 * (new & 0x1FF) + 2])
+
+
 def apply_start_kit(data, seed, start, class_base, items, kind_count):
     """start_kit on a module's bytes (a bytearray, changed in place): the start rows at file offset START, the class rows at
     CLASS_BASE of the same bytes, ITEMS the item rows (24 bytes each). -> the changes (start_kit's tuples)"""
     n = 0
     while data[start + 32 * n] != 0xFF: n += 1
     ch = start_kit(seed, bytes(data[start:start + 32 * n]), items, kind_count, bytes(data), class_base)
-    for row, f, cid, old, new in ch: struct.pack_into('>H', data, start + 32 * row + f, new)
+    write_kit(data, start, ch, items)
     return ch
 
 
@@ -113,7 +133,7 @@ def apply_to_bank_module(name, data, seed, bank_x002, tag='PD'):
     return apply_start_kit(data, seed, start, cls, items, n)
 
 
-def skipped(seed, rows, items, kind_count, x033, class_base, fallback=None):
+def skipped(seed, rows, items, kind_count, x033, class_base):
     """the start rows' weapon words the kit leaves: ([no class row: (row, character, class)], [no usable item of the drawn type:
     (row, character, field)]) for the weapons of a type other than the draw (type 10-99). A row with no class row is skipped
     whole: its weapon may still be of a type the engine's own draw blocks (it reads the record)"""
@@ -121,7 +141,7 @@ def skipped(seed, rows, items, kind_count, x033, class_base, fallback=None):
     for n in range(0, len(rows), 32):
         r = rows[n:n + 32]
         if r[0] == 0xFF: break
-        own = types_of(r[0], r[1], x033, class_base, fallback)
+        own = class_types(x033, class_base, r[0], r[1])
         if not own: noclass.append((n // 32, r[0], r[1])); continue
         d = draw_type(seed, r[0], own)
         for f in (4, 6, 8, 10):
@@ -143,10 +163,10 @@ def native_items(tag, x002):
     return x002[at:at + 24 * n], n
 
 
-def apply_to_rows(rows, seed, tag, x002, x033, class_base, fallback=None):
+def apply_to_rows(rows, seed, tag, x002, x033, class_base):
     """the kit on start ROWS (a bytearray of 32-byte rows, native words, no end mark) of scenario TAG, X033 giving the class rows at
     CLASS_BASE; -> the changes (start_kit's tuples), the rows changed in place"""
     items, n = native_items(tag, x002)
-    ch = start_kit(seed, bytes(rows), items, n, x033, class_base, fallback)
-    for row, f, cid, old, new in ch: struct.pack_into('>H', rows, 32 * row + f, new)
+    ch = start_kit(seed, bytes(rows), items, n, x033, class_base)
+    write_kit(rows, 0, ch, items)
     return ch
