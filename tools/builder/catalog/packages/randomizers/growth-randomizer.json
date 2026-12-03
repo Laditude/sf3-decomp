@@ -37,6 +37,19 @@
       ]
     },
     {
+      "id": "shuffle_scope",
+      "type": "choice",
+      "default": "bracket",
+      "choices": [
+        {
+          "value": "bracket"
+        },
+        {
+          "value": "tier"
+        }
+      ]
+    },
+    {
       "id": "level_cap",
       "type": "choice",
       "default": "7",
@@ -108,6 +121,13 @@
         "shuffle": 2
       }
     },
+    "shuffle_scope": {
+      "switch": "GROWTH_SCOPE",
+      "values": {
+        "bracket": 1,
+        "tier": 2
+      }
+    },
     "level_cap": {
       "switch": "GROWTH_LEVEL_CAP",
       "values": {
@@ -134,5 +154,5 @@
       }
     }
   },
-  "x-built": "3 Dec 2026 (branch growth-randomizer), party part only (enemies: not now): a builder-time data pass, no C. Switches GROWTH_RANDOMIZER=<seed> (drawn per build like Single Weapon's), GROWTH_METHOD (1 budget, 2 shuffle), GROWTH_LEVEL_CAP (7), GROWTH_PROMO_CAP (15) (decomp/include/options.h). tools/builder/growth_randomizer.py rewrites the class rows' curve values 2-7 and promotion bonuses (X033 0x1030, X031 0xFF4, X046 0x34D0 in S3's layout; the PD bank's tables at the same offsets) after the module build (tools/decomp/hybrid.py growth_pass). Proved: seed 0 / switch off identical, same seed same rows in all three copies, totals, caps 7 / 15 and no MP for non-casters on S3's and the PD's real rows (test_growth_randomizer.py). S1 and S2 (grz2): the Definitive's S1/S2 banks and the Standalones run S3's X033/X031 (only the start rows are theirs), so they get S3's randomized rows from the same module pass; the pass also reads the scenarios' own discs' rows (S1 X033 0xDA4, S2 0xF08, X031/X046 twins; tests on all three copies). NOT done: the PD bank's tables in the Definitive's build (banks_build does not take them yet), a play-through. Stays planned until the owner's questions (handover) are answered."
+  "x-built": "3 Dec 2026 (branch growth-randomizer), party part only (enemies: not now): a builder-time data pass, no C. Switches GROWTH_RANDOMIZER=<seed> (drawn per build like Single Weapon's), GROWTH_METHOD (1 budget, 2 shuffle), GROWTH_LEVEL_CAP (7), GROWTH_PROMO_CAP (15) (decomp/include/options.h). tools/builder/growth_randomizer.py rewrites the class rows' curve values 2-7 and promotion bonuses (X033 0x1030, X031 0xFF4, X046 0x34D0 in S3's layout; the PD bank's tables at the same offsets) after the module build (tools/decomp/hybrid.py growth_pass). Proved: seed 0 / switch off identical, same seed same rows in all three copies, totals, caps 7 / 15 and no MP for non-casters on S3's and the PD's real rows (test_growth_randomizer.py). S1 and S2 (grz2): the Definitive's S1/S2 banks and the Standalones run S3's X033/X031 (only the start rows are theirs), so they get S3's randomized rows from the same module pass; the pass also reads the scenarios' own discs' rows (S1 X033 0xDA4, S2 0xF08, X031/X046 twins; tests on all three copies). NOT done: the PD bank's tables in the Definitive's build (banks_build does not take them yet), a play-through. Round 84 (3 Dec, gr3): GR1 B budget pools hp/attack/defence/agility per character with MP out of the pool (a caster's MP keeps its own total, no MP growth for a character with no MP; MP's promotion bonus stays), GR2 each tier's last bracket (17-30 / 30-99) keeps its own growth and is not dealt or shuffled, GR3 setting shuffle_scope (GROWTH_SCOPE 1 growth bracket = default, 2 promotion tier). Stays planned until the owner's remaining questions (handover gr3) are answered."
 }

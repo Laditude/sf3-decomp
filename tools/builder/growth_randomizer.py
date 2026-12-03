@@ -13,15 +13,20 @@ character_classes) and what the engine does with them (decomp/s3/x033.c x033_gro
   - the promotion bonus (byte +2 + 8 x stat) is added once when the character is promoted INTO the row's class.
 The five stats are hp, mp, attack, defence, agility.
 
-The decision (catalog growth-randomizer x-decided, 12-13 Nov 2026) leaves readings open; each is a constant here, the recommended
-one set (docs: the handover's questions):
-    POOL            'stat'      a stat's budget is its own total (so a caster's MP stays MP, a non-caster's MP stays 0); 'all' pools
-                                the budgets of the stats the row has (hp, attack, defence, agility, and mp when the row has it)
-    SEGMENT_CHANCE  'segments'  each unit of a budget goes to a random segment with room, each segment equally likely; 'levels'
-                                weights a segment by its length (more late-level gain: the last segment of a promoted row is 69 levels)
-    TOTAL           the character's total = a row's curve value 7 minus value 1, per stat (the gain from level 1 to 30 / 99)
-    SHUFFLE_BLOCK   the four non-MP stats' gains travel together between characters of one tier (one permutation), MP gains travel
-                    among the rows that have MP (a second permutation): nobody loses or gains their MP by it
+The owner's answers (round 84, 3 Dec 2026) and what is built; the readings they leave open are constants, the recommended one set:
+    GR1 B  POOL            'nonmp'  a character's hp, attack, defence and agility growth is ONE budget pooled across those four stats (a
+                                    stat may gain what another loses); MP is OUT of the pool for every character: a caster's MP keeps its
+                                    own budget, a character with no MP gets no MP growth (nor a promotion bonus). ('stat' = the old
+                                    per-stat budgets, MP included)
+    GR2 A  KEPT_LAST       1        the budget is dealt equally likely over each tier's brackets (the six segments between two curve values:
+                                    unpromoted 1-5-10-12-14-17-30, promoted 1-5-10-15-20-30-99) EXCEPT the last of each tier (17-30 /
+                                    30-99), which keeps its own growth; the pool is then the first five brackets' gains. ('levels'
+                                    in SEGMENT_CHANCE weights a bracket by its length instead)
+    GR3 A  scope           BRACKET  shuffle: each bracket's growth is swapped among the characters of a promotion tier by its own
+                                    permutation (a character's brackets can come from different donors); TIER = whole curves swapped as
+                                    one block (the setting GROWTH_SCOPE 1 / 2). The last bracket is left out of the shuffle too (the
+                                    handover asks); MP gains travel only among the rows that have MP, so nobody gains or loses MP.
+    TOTAL  the gain of a stat = the sum of its segments' rises (a fall counts 0); curve value 1 (the stat the character joins with) stays
 The caps: LEVEL_CAP (7 by default) on a stat's gain per level (a segment's difference at most cap x its length), PROMO_CAP (15) on
 a stat's promotion bonus."""
 import struct
@@ -30,10 +35,12 @@ M32 = 0xFFFFFFFF
 STATS = ('hp', 'mp', 'attack', 'defence', 'agility')
 U_LEVELS, P_LEVELS = (1, 5, 10, 12, 14, 17, 30), (1, 5, 10, 15, 20, 30, 99)
 ROW = 123
-POOL = 'stat'
+POOL = 'nonmp'
 SEGMENT_CHANCE = 'segments'
 LEVEL_CAP, PROMO_CAP = 7, 15
 BUDGET, SHUFFLE = 1, 2                      # GROWTH_METHOD
+BRACKET, TIER = 1, 2                        # GROWTH_SCOPE (shuffle: within each growth bracket / whole curves within a promotion tier)
+KEPT_LAST = 1                               # GR2: the last of a tier's six brackets keeps its own growth (not dealt, not shuffled)
 
 # the S3 layout (S3 itself, the PD-made bases and the PD bank's tables): the class rows' file offsets (tools/data/characters.py PLACES)
 MODULES = {'X033.BIN': 0x1030, 'X031.BIN': 0xFF4, 'X046.BIN': 0x34D0}
@@ -123,76 +130,86 @@ def distribute(total, caps, weights, rng):
     return out, total - sum(out)
 
 
-def randomize(data, at, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROMO_CAP, tag='S3'):
+def randomize(data, at, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROMO_CAP, tag='S3', scope=BRACKET):
     """the pass; seed 0 changes nothing. -> {'rows', 'curves' (stat curves changed), 'promos' (rows' bonuses changed), 'cut' (units of
-    a total that did not fit under a cap, so not kept), 'clipped' (values past 255), 'dips' (shuffle: a donor curve's falls, counted 0)}"""
-    rep = dict(rows=0, curves=0, promos=0, cut=0, clipped=0, dips=0, method=method)
+    a total that did not fit under a cap, so not kept), 'clipped' (values past 255), 'dips' (a curve's falls, counted 0)}.
+    The six segments of a curve are its brackets; the first five are dealt / shuffled, the last of each tier is left as it is (GR2)"""
+    rep = dict(rows=0, curves=0, promos=0, cut=0, clipped=0, dips=0, method=method, scope=scope)
     if not seed: return rep
     offs = row_offsets(data, at)
     if not offs: return None
     rep['rows'] = len(offs)
     info = {p: (data[p], data[p + 1], tier(data[p + 1], tag), [curve(data, p, s) for s in range(5)]) for p in offs}
+    D = 6 - KEPT_LAST                                   # the brackets that are dealt / shuffled: 0 .. D-1
+    for p in offs:
+        rep['dips'] += sum(max(0, c[k] - c[k + 1]) for c in info[p][3] for k in range(6))
     if method == BUDGET:
         for p in offs:
             ch, cl, t, cv = info[p]
             ln = lengths(t)
-            caps = [level_cap * n for n in ln]
-            wts = [1] * 6 if SEGMENT_CHANCE == 'segments' else ln
-            tot = [max(0, c[6] - c[0]) for c in cv]
+            caps = [level_cap * n for n in ln[:D]]
+            wts = [1] * D if SEGMENT_CHANCE == 'segments' else ln[:D]
+            inc = [incs(c) for c in cv]
             new = [None] * 5
-            if POOL == 'stat':
-                for s in range(5):
-                    if not tot[s]: continue
-                    new[s], cut = distribute(tot[s], caps, wts, Rng(seed, 1, ch, cl, s))
-                    rep['cut'] += cut
-            else:
-                st = [s for s in range(5) if tot[s]]
-                if st:
-                    flat, cut = distribute(sum(tot), caps * len(st), wts * len(st), Rng(seed, 1, ch, cl, 9))
-                    rep['cut'] += cut
-                    for i, s in enumerate(st): new[s] = flat[6 * i:6 * i + 6]
-            for s in range(5):
-                if new[s] is not None: put_curve(data, p, s, cv[s][0], new[s], rep); rep['curves'] += 1
+            have = [s for s in range(5) if any(cv[s])]                      # the stats the row has (a non-caster has no MP)
+            pooled = [s for s in have if s != 1] if POOL == 'nonmp' else []
+            if pooled:                                                      # GR1: hp, attack, defence, agility as one budget
+                flat, cut = distribute(sum(sum(inc[s][:D]) for s in pooled), caps * len(pooled), wts * len(pooled), Rng(seed, 1, ch, cl, 9))
+                rep['cut'] += cut
+                for i, s in enumerate(pooled): new[s] = flat[D * i:D * i + D]
+            for s in have:                                                  # MP (out of the pool), or every stat when POOL is 'stat'
+                if s in pooled: continue
+                new[s], cut = distribute(sum(inc[s][:D]), caps, wts, Rng(seed, 1, ch, cl, s))
+                rep['cut'] += cut
+            for s in have:
+                put_curve(data, p, s, cv[s][0], new[s] + inc[s][D:], rep); rep['curves'] += 1
     else:
         for t in (0, 1, 2):
             rows = sorted((info[p][0], info[p][1], p) for p in offs if info[p][2] == t)
             if len(rows) < 2: continue
-            # (a) hp, attack, defence, agility travel together; (b) mp among the rows that have it
+            ln = lengths(t)
+            # (a) hp, attack, defence, agility travel together; (b) mp among the rows that have it (never to a row without)
             for stats, only_mp in (((0, 2, 3, 4), False), ((1,), True)):
-                idx = [i for i, (_, _, p) in enumerate(rows) if not only_mp or max(info[p][3][1][6] - info[p][3][1][0], 0)]
+                idx = [i for i, (_, _, p) in enumerate(rows) if not only_mp or any(info[p][3][1])]
                 if len(idx) < 2: continue
-                perm = list(idx)
-                Rng(seed, 2, t, 1 if only_mp else 0).shuffle(perm)
-                ln = lengths(t)
-                for dst, src in zip(idx, perm):
-                    pd_, ps = rows[dst][2], rows[src][2]
+                # GR3: scope BRACKET = each bracket has its own permutation (a character's brackets can come from different donors);
+                # scope TIER = one permutation for the whole curve
+                perms = []
+                for k in range(D if scope == BRACKET else 1):
+                    perm = list(idx)
+                    Rng(seed, 2, t, 1 if only_mp else 0, k if scope == BRACKET else 9).shuffle(perm)
+                    perms.append(perm)
+                for pos, dst in enumerate(idx):
+                    pd_ = rows[dst][2]
                     for s in stats:
-                        dc = info[ps][3][s]
-                        inc = incs(dc)
-                        rep['dips'] += sum(max(0, dc[k] - dc[k + 1]) for k in range(6))
-                        for k in range(6):                        # the cap, whatever the donor's rate
+                        mine = incs(info[pd_][3][s])
+                        inc = list(mine)
+                        for k in range(D):
+                            src = perms[k if scope == BRACKET else 0][pos]
+                            inc[k] = incs(info[rows[src][2]][3][s])[k]
                             if inc[k] > level_cap * ln[k]: rep['cut'] += inc[k] - level_cap * ln[k]; inc[k] = level_cap * ln[k]
                         put_curve(data, pd_, s, info[pd_][3][s][0], inc, rep)
                         rep['curves'] += 1
-    # promotion bonuses (both methods): a row's total reallocated among its stats, at most promo_cap each; a stat the row never had
-    # (mp of a non-caster: no bonus, a curve of zeros) stays out
+    # promotion bonuses (both methods): the row's total reallocated among hp / attack / defence / agility, at most promo_cap each (a stat the
+    # row never had stays out); MP's bonus is out of the pool and stays as it is (GR1)
     for p in offs:
         ch, cl, t, cv = info[p]
         if not t: continue
         b = promo(data, p)
         if not sum(b): continue
-        elig = [s for s in range(5) if b[s] or any(cv[s])]
-        new, cut = distribute(sum(b), [promo_cap] * len(elig), [1] * len(elig), Rng(seed, 3, ch, cl))
+        poolable = (0, 2, 3, 4) if POOL == 'nonmp' else (0, 1, 2, 3, 4)
+        elig = [s for s in poolable if b[s] or any(cv[s])]
+        new, cut = distribute(sum(b[s] for s in poolable), [promo_cap] * len(elig), [1] * len(elig), Rng(seed, 3, ch, cl))
         rep['cut'] += cut
-        for s in range(5): data[p + 2 + 8 * s] = 0
+        for s in poolable: data[p + 2 + 8 * s] = 0
         for s, n in zip(elig, new): data[p + 2 + 8 * s] = n
         rep['promos'] += 1
     return rep
 
 
-def apply_to_module(name, data, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROMO_CAP, tag='S3'):
+def apply_to_module(name, data, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROMO_CAP, tag='S3', scope=BRACKET):
     """the pass on module NAME's bytes (a bytearray) of scenario TAG's layout (default S3's, which every build's modules have): None
     for another module or one without class rows at the place (the PD-made X046 may lie elsewhere), else randomize's report"""
     at = SCENARIO_MODULES[tag].get(name.upper())
     if at is None: return None
-    return randomize(data, at, seed, method, level_cap, promo_cap, tag)
+    return randomize(data, at, seed, method, level_cap, promo_cap, tag, scope)
