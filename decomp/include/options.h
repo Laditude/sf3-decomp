@@ -294,6 +294,16 @@
 #define OPT_FIX_KRAKEN_SLOW 0
 #endif
 
+/* Enemy Criticals (the user, 12-13 Nov 2026; catalog packages/enemy-upgrades/enemy-criticals.json): every monster record whose
+ * four specials (+0x28..+0x2B) are all blank gets Critical Hit (special 1) in the first, so X013's chance by the number of
+ * specials applies to it (enemies, bosses and monsters on the player's side alike). Map objects (+0x36 = 1) stay blank. Data
+ * only, no code: S3's X019 by x019.c's DATA_AT (decomp/s3/x019_crit.h: the record ids, made by tools/decomp/enemy_criticals_gen.py),
+ * S1's, S2's and the PD's records and the monster bank's rows by tools/data/monsters.py enemy_criticals, called from
+ * tools/decomp/banks_build.py. Off, every byte is the original's. Not in a preset: a mod */
+#ifndef OPT_ENEMY_CRITICALS
+#define OPT_ENEMY_CRITICALS 0
+#endif
+
 /* X013 0x0608443C (x013_spell_hit): Blaze (spell 1) thaws a target's frozen feet (record +0xA9 cleared, message 0x904
  * "'s frozen feet thaw!"). S1 (X013 0x06084644) and S2 (0x06084808) do it for Blaze at every level, on every target
  * the spell hits, whether it goes down or not, with no chance roll; S3 dropped it and has Keppyoudo (68) freeze feet
