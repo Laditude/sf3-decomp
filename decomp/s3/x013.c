@@ -2434,9 +2434,12 @@ ORIG(0x06083BC4) s32 x013_area_one(s32 i)
 HELPER(0x060805AC)
 ORIG(0x060805AC) void x013_area_hits(void)
 {
-    s32 i, any = 0, e90 = ACT_E90, sp = SCRIPT_PTR;
+    s32 i, any = 0, e90 = ACT_E90, sp = SCRIPT_PTR, e0 = ACT_EXP, ex;
+    s16 *h = (s16 *)(ACT_F4C + 0x20);
     if (ACT_COUNTER && SNAP_HP(x013_snap_find(*(s16 *)(ACT_F4C + 8))) > 0) return;     /* the aimed unit counters: no Cleave / Pierce effect (CP7) */
-    SCRIPT_PTR = ACT_F4C + 0x20;
+    SCRIPT_PTR = ACT_F4C + 0x26;                              /* the side script's first three words are {97, EXP, gold} (CP8 B) */
+    h[0] = 97;
+    h[2] = 0;                                                 /* their gold: x013_results adds a monster down's here, not to the scene's */
     ACT_E90 = 0;
     for (i = 1; i < *(s16 *)(ACT_F4C + 6); i++) any |= x013_area_one(i);
     SCRIPT_PTR = sp;
@@ -2447,7 +2450,10 @@ ORIG(0x060805AC) void x013_area_hits(void)
         e90 += ACT_E90;
     }
     ACT_E90 = e90 > 5 ? 5 : e90;
-    if (ACT_EXP > 49) ACT_EXP = 49;
+    ex = ACT_EXP - e0;                                        /* the other units' EXP: the scene's EXP line keeps the aimed unit's alone */
+    ACT_EXP = e0;
+    if (ex > 49) ex = 49;
+    h[1] = ex * (x013_support_bonus(ACT_ATTACKER, 4) + 100) / 100;     /* as x013_results does the scene's */
 }
 
 /* (CP7) the damage of the other units' hits taken off their HP (X002 export 55, kept within 0..max) from the side script, once the action's
@@ -2458,13 +2464,14 @@ ORIG(0x060805AC) void x013_area_hits(void)
 HELPER(0x060818C0)
 ORIG(0x060818C0) void x013_area_apply(void)
 {
-    const s16 *p = (const s16 *)(ACT_F4C + 0x20);
+    s16 *p = (s16 *)(ACT_F4C + 0x20);
     s32 un = -1, c;
     if (*(s16 *)ACT_F4C || *(s16 *)(ACT_F4C + 6) < 2) return;
     while ((c = *p++) != -1) {
         if (c == 10) un = *p++;
         else if (c == 99) x002_hp_add_export(un, -*p++);
         else if (c == 0 || c == 31 || c == 36 || c == 38) p++;
+        else if (c == 97) p += 2;
     }
 }
 #endif
@@ -3294,6 +3301,7 @@ ORIG(0x0608030C) void x013_snapshot(void)
 ORIG(0x0608067C) void x013_results(void)
 {
     s32 j, t, v;
+    s16 *gp;
     u8 *r;
     if (SNAP_HP(x013_snap_find(ACT_ATTACKER)) <= 0 && U_HP(s3_unit_record(ACT_ATTACKER))
         && x013_is_character(ACT_ATTACKER))
@@ -3308,9 +3316,13 @@ ORIG(0x0608067C) void x013_results(void)
         } else if (SNAP_HP(x013_snap_find(ACT_TARGET)) <= 0) {
             r = s3_unit_record(ACT_TARGET);
             v = (s16)(*(u16 *)(r + 0x48) * (x013_support_bonus(ACT_ATTACKER, 5) + 100) / 100);
-            v += VAR16S(0x06087E8C);
+            gp = &VAR16S(0x06087E8C);
+#if ATTACK_AREA_A
+            if (j && !*(s16 *)ACT_F4C && *(s16 *)(ACT_F4C + 0x20) == 97) gp = (s16 *)(ACT_F4C + 0x24);    /* (CP8 B) the other units' gold: the map's EXP line's (the side script's head) */
+#endif
+            v += *gp;
             if (v > 0x7FF4) v = 0x7FF4;
-            VAR16S(0x06087E8C) = v;
+            *gp = v;
         }
     }
     ACT_EXP = ACT_EXP * (x013_support_bonus(ACT_ATTACKER, 4) + 100) / 100;
