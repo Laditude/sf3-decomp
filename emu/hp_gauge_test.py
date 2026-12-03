@@ -27,10 +27,10 @@ def be(v, n=4):
 
 
 # bands: today's six (table indices 0x30.. and 1-3) and the new four, as (light, main, dark) CRAM entries
-NEW = {6: (19, 20, 21), 7: (22, 24, 25), 8: (26, 27, 28), 9: (29, 30, 31)}
+NEW = {5: (19, 20, 21), 6: (22, 24, 25), 7: (26, 27, 28), 8: (29, 30, 31)}   # orange, purple, teal, white; band 9 = grey = OLD_PIX[5]
 OLD_PIX = {0: (0x5A, 0x30, 0x31), 1: (0xB5, 0xB8, 0x3E), 2: (0x73, 0xB2, 0xD2), 3: (0x91, 0x58, 0x4D), 4: (0x26, 0x29, 0x2B), 5: (0x22, 0x25, 0x3B)}
-EXPECT_RGB = {19: 0x733F, 20: 0x5DFF, 21: 0x40DA, 22: 0x7E8F, 24: 0x7D65, 25: 0x58A0, 26: 0x43F4, 27: 0x1B26, 28: 0x01E0, 29: 0x4FDF, 30: 0x035D, 31: 0x0214}
-OVER = int(os.environ.get('HPD_OVER', '5'))                     # the band shown above 999 (HPD_OVER_999_GREY 1: 5, 0: 4)
+EXPECT_RGB = {19: 0x26FF, 20: 0x021F, 21: 0x0156, 22: 0x7E9B, 24: 0x7133, 25: 0x4C6B, 26: 0x73B1, 27: 0x5AE3, 28: 0x39C0, 29: 0x7FFF, 30: 0x735A, 31: 0x5231}
+OVER = int(os.environ.get('HPD_OVER', '9'))                     # the band shown above 999 (HPD_OVER_999_GREY 1: 5, 0: 4)
 
 
 def rgb(w):
@@ -79,7 +79,7 @@ def rows(R, mem, buf, w):
 def judge(label, hp, tier, row4, row3, row5, cram, filled, fails):
     """row4: the fill pixel, row3: the outline's, row5: the end cap's; the expected pixels of the band for this HP"""
     t = OVER if hp > 999 else min(hp // 100, 9)
-    exp = NEW[t] if t >= 6 else OLD_PIX[t]
+    exp = NEW[t] if 5 <= t <= 8 else OLD_PIX[5 if t == 9 else t]
     got = (row5, row4, row3)
     ok = tier == t and got == (exp[0], exp[1], exp[2]) and all(cram[p] == v for p, v in EXPECT_RGB.items())
     print(f'  {label} hp {hp:5d}: band {tier} (expected {t}), pixels light/main/dark {tuple(hex(x) for x in got)} = {[rgb(cram[p]) for p in got]}, filled columns {filled}'
@@ -154,7 +154,7 @@ def x015_update(onp, fails):
     gauge value planted for the state before the hit, the unit's record for after. side_text (the text redraw) runs as the state's real code."""
     R, img = setup('X015', 0x0609D800, onp)
     print('X015 on: x015_hp_update transitions (old HP, old band) -> new HP: band, gauge value')
-    cases = [(650, 6, 850, 8, 0), (850, 8, 650, 6, 99), (1200, 5, 650, 6, 99), (650, 6, 1200, 5, 99), (450, 4, 650, 6, 0), (999, 9, 1000, 5, 99), (1000, 5, 999, 9, 99)]
+    cases = [(650, 6, 850, 8, 0), (850, 8, 650, 6, 99), (1200, 9, 650, 6, 99), (650, 6, 1200, 9, 99), (450, 4, 650, 6, 0), (999, 9, 1000, 9, 99), (1000, 9, 999, 9, 99), (450, 4, 550, 5, 0), (550, 5, 650, 6, 0)]
     for old, otier, new, ntier, ncur in cases:
         R.fixed = []
         plant_hp(R, new, 9999)

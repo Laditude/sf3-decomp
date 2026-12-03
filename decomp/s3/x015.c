@@ -152,9 +152,9 @@ ORIG(0x0609F0D0) s32 x015_side_sprites(s32 *a, s32 *b, s32 side)
     else if (side == 1) k = MEMS8(0x0609FE69);
     else return -1;
 #if OPT_SHOW_HIGH_HP
-    if (k >= 6 && k <= 9) {             /* the new bands (hp_display.h): indices 0x40 + 3 (k - 6), the band below's as the empty part */
-        x = 0x40 + 3 * (k - 6);
-        y = k == 6 ? 60 : x - 3;
+    if (k >= 5 && k <= 9) {             /* bands 5-8 (orange, purple, teal, white): indices 0x40 + 3 (k - 5); band 9 = grey, the original band 5's (60); the empty part = the band below's */
+        x = k == 9 ? 60 : 0x40 + 3 * (k - 5);
+        y = k == 5 ? 57 : k == 9 ? 0x49 : x - 3;
         a[0] = x; a[1] = x + 1; a[2] = x + 2;
         b[0] = y; b[1] = y + 1; b[2] = y + 2;
         return 0;

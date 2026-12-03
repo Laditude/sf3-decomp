@@ -1431,6 +1431,23 @@ ORIG(0x0606AE7C) s32 x011_gauge_colors(s32 *a, s32 *b, s32 k)
         b[1] = 0x37;
         b[2] = 0x38;
         break;
+#if OPT_SHOW_HIGH_HP
+    case 5:
+    case 6:
+    case 7:
+    case 8:                             /* bands 5-8 (orange, purple, teal, white): indices 0x40 + 3 (k - 5), the band below's as the empty part (hp_display.h) */
+        for (i = 0; i <= 2; i++) {
+            a[i] = 0x40 + 3 * (k - 5) + i;
+            b[i] = (k == 5 ? 0x39 : 0x40 + 3 * (k - 6)) + i;
+        }
+        break;
+    case 9:                             /* band 9 = grey, the original band 5's indices; the empty part is band 8's */
+        for (i = 0; i <= 2; i++) {
+            a[i] = 0x3C + i;
+            b[i] = 0x49 + i;
+        }
+        break;
+#else
     case 5:
         a[0] = 0x3C;
         a[1] = 0x3D;
@@ -1438,16 +1455,6 @@ ORIG(0x0606AE7C) s32 x011_gauge_colors(s32 *a, s32 *b, s32 k)
         b[0] = 0x39;
         b[1] = 0x3A;
         b[2] = 0x3B;
-        break;
-#if OPT_SHOW_HIGH_HP
-    case 6:
-    case 7:
-    case 8:
-    case 9:                             /* the new bands: indices 0x40 + 3 (k - 6), the band below's as the empty part (hp_display.h) */
-        for (i = 0; i <= 2; i++) {
-            a[i] = 0x40 + 3 * (k - 6) + i;
-            b[i] = (k == 6 ? 0x3C : 0x40 + 3 * (k - 7)) + i;
-        }
         break;
 #endif
     }
