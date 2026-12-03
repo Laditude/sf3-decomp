@@ -10,6 +10,7 @@
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a unit without a portrait shown with its sprite */
+#include "hp_display.h"    /* OPT_SHOW_HIGH_HP: the HP numbers of the summary and the page */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
 
 /* X002 (0x0602A000) */
@@ -955,16 +956,16 @@ ORIG(0x060894E8) s32 x017_unit_stats(u32 win, s32 unit, s32 mode)
     x003_text_at(0x9F, win, 0x8C, 43);
     x003_text_at(0xA2, win, 0x8C, 56);
     x003_number_style(8);
-    if (*(s16 *)(r + 0x82) > 599)
+    if (*(s16 *)(r + 0x82) > HPD_MAX)
         x003_string(S_QQQ, win, 56, 18);
     else
         x003_number(*(s16 *)(r + 0x82), 3, win, 48, 18);
     x003_number(r[0x84], 3, win, 48, 30);
-    if (*(s16 *)(r + 16) > 599)
-        x003_string(S_QQQ, win, 89, 18);
+    if (*(s16 *)(r + 16) > HPD_MAX)
+        x003_string(S_QQQ, win, 89 + HPD_SUM_DX, 18);
     else
-        x003_number(*(s16 *)(r + 16), 3, win, 81, 18);
-    x003_number(r[18], 3, win, 81, 30);
+        x003_number(*(s16 *)(r + 16), 3, win, 81 + HPD_SUM_DX, 18);
+    x003_number(r[18], 3, win, 81 + HPD_SUM_DX, 30);
     x003_number(r[0x88], 3, win, 81, 43);
     x003_number(r[0x95], 6, win, 57, 56);
     x003_number(r[0x85], 2, win, 0xB4, 18);
@@ -1531,8 +1532,8 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
             x003_string(S_QQQ, win, 36, 72);                                                                          \
             x003_string(S_QQQ, win, 68, 72);                                                                          \
         } else {                                                                                                      \
-            x003_number(*(s16 *)((r) + 0x82), 2, win, 36, 59);                                                        \
-            x003_number(*(s16 *)((r) + 16), 2, win, 68, 59);                                                          \
+            x003_number(*(s16 *)((r) + 0x82), HPD_PAGE_DIG, win, HPD_PAGE_CX, 59);                                                        \
+            x003_number(*(s16 *)((r) + 16), HPD_PAGE_DIG, win, 68, 59);                                                          \
             x003_number((r)[0x84], 2, win, 36, 72);                                                                   \
             x003_number((r)[18], 2, win, 68, 72);                                                                     \
         }                                                                                                             \
@@ -1540,8 +1541,8 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
 #else
 #define STAT_HPMP(win, r)                                                                                             \
     do {                                                                                                              \
-        x003_number(*(s16 *)((r) + 0x82), 2, win, 36, 59);                                                            \
-        x003_number(*(s16 *)((r) + 16), 2, win, 68, 59);                                                              \
+        x003_number(*(s16 *)((r) + 0x82), HPD_PAGE_DIG, win, HPD_PAGE_CX, 59);                                                            \
+        x003_number(*(s16 *)((r) + 16), HPD_PAGE_DIG, win, 68, 59);                                                              \
         x003_number((r)[0x84], 2, win, 36, 72);                                                                       \
         x003_number((r)[18], 2, win, 68, 72);                                                                         \
     } while (0)

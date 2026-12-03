@@ -1202,9 +1202,9 @@ item.tp-sc3-unpromoted-music-fix.changes	A first-tier character plays the unprom
 item.tp-sc3-unpromoted-music-fix.description	Unpromoted characters get the appropriate battle music.\n\nIn the translation patcher this is "Sc3 Unpromoted Music Fix": Scenario 3 plays the unpromoted battle music for unpromoted characters.
 item.tp-sc3-unpromoted-music-fix.name	Unpromoted Audio
 item.tp-sc3-unpromoted-music-fix.summary	Unpromoted characters get the right battle music.
-item.tp-show-high-hp.description	Shows the actual HP if it is above 600.\n\nIn the translation patcher this is "Show High HP v2": Enemies with 600 HP or more show their HP instead of ???.
+item.tp-show-high-hp.description	Shows an HP as a number up to 9,999 where the game prints ??? above 599: in the status windows on the map, in the combat scene's HUD and on the status pages.\n\nThe HP gauge keeps its look for now.
 item.tp-show-high-hp.name	Unhidden HP
-item.tp-show-high-hp.summary	Shows actual HP when it is above 600.
+item.tp-show-high-hp.summary	Shows actual HP up to 9,999 instead of ??? above 599.
 item.tp-silver-beak-in-sc1.description	Allows the blacksmith in Scenario 1 to craft mithril beaks.\n\nIn the translation patcher this is "Silver Beak in Sc1": The Silver Beak can be made by Scenario 1's blacksmith.
 item.tp-silver-beak-in-sc1.name	Silver Beak
 item.tp-silver-beak-in-sc1.summary	Scenario 1's blacksmith can craft mithril beaks.

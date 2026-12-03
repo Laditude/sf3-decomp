@@ -2,6 +2,7 @@
  * scenes) calls exports 0, 1, 3, 4, 5, 6 and 10; 1ST calls export 2 every frame of a combat scene (docs/MODULES.md).
  * Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
+#include "hp_display.h"   /* OPT_SHOW_HIGH_HP: the HP numbers of the combat HUD */
 
 /* variables after the file's end (nothing outside X015 refers to them) */
 #define X015_FF00 MEM32(0x0609FF00)
@@ -524,9 +525,9 @@ ORIG(0x0609F3C0) s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side)
         }
     }
     x003_export17(0x0609F3B8, w, width - 38, 11);
-    if (a > 0x257) x003_export17(0x0609F3BC, w, width - 64, 11);
+    if (a > HPD_MAX) x003_export17(0x0609F3BC, w, width - 64, 11);
     else x003_export20(a, 3, w, width - 72, 11);
-    if (b > 0x257) return x003_export17(0x0609F3BC, w, width - 29, 11);
+    if (b > HPD_MAX) return x003_export17(0x0609F3BC, w, width - 29, 11);
     return x003_export20(b, 3, w, width - 37, 11);
 }
 
