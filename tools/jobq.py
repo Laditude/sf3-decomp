@@ -173,14 +173,18 @@ class edit:
     """with jobq.edit() as jobs: change the list in place; it is loaded under the lock and saved atomically on exit"""
     def __enter__(self):
         self.lk = locked(); self.lk.__enter__()
-        try: self.jobs = load()
+        try:
+            self.jobs = load()
+            self.before = json.dumps(self.jobs, sort_keys=True)
         except BaseException:
             self.lk.__exit__(); raise
         return self.jobs
 
     def __exit__(self, et, *rest):
         try:
-            if et is None: save(self.jobs)
+            # (3 Dec 2026, the owner: the P: disk is audible) saved only when something changed: the runner's loop used to
+            # rewrite the whole file, fsync'd, every 10 s
+            if et is None and json.dumps(self.jobs, sort_keys=True) != self.before: save(self.jobs)
         finally:
             self.lk.__exit__()
 
