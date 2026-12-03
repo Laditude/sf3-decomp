@@ -53,17 +53,65 @@ def cheapest(items, kind_count, t, sex):
 
 
 def start_kit(seed, rows, items, kind_count, x033, class_base):
-    """[(row index, character, old weapon word, new weapon word)] for every start row whose weapon (an item of type 10-99) is not of
-    the character's drawn type; the new word keeps the old one's cracked bit. A weapon with no cheaper-than-nothing answer (no
-    item of the drawn type) is listed with the new word 0 for the plan to flag. rows: the 32-byte start rows, bytes"""
+    """[(row index, field offset, character, old word, new word)] for every item word of a start row (+4, +6, +8, +10) that is a weapon
+    (type 10-99) not of the character's drawn type; the new word is the cheapest item of the drawn type (cheapest) with the old
+    word's upper bits (the cracked bit). A character with no own type, or a drawn type with no item they may use, keeps the word
+    (not listed). rows: the 32-byte start rows, bytes; the list's end is a row starting 0xFF"""
     out = []
     for n in range(0, len(rows), 32):
         r = rows[n:n + 32]
         if r[0] == 0xFF: break                       # the list's end
-        w = struct.unpack('>H', r[4:6])[0]
-        t = items[24 * (w & 0x1FF) + 2] if w else 0
-        if not 10 <= t < 100: continue
         d = draw_type(seed, r[0], class_types(x033, class_base, r[0], r[1]))
-        if not d or d == t: continue
-        out.append((n // 32, r[0], w, cheapest(items, kind_count, d, r[3])))
+        if not d: continue
+        for f in (4, 6, 8, 10):
+            w = struct.unpack('>H', r[f:f + 2])[0]
+            t = items[24 * (w & 0x1FF) + 2] if w & 0x1FF else 0
+            if not 10 <= t < 100 or t == d: continue
+            k = cheapest(items, kind_count, d, r[3])
+            if k: out.append((n // 32, f, r[0], w, (w & ~0x1FF & 0xFFFF) | k))
     return out
+
+
+def apply_start_kit(data, seed, start, class_base, items, kind_count):
+    """start_kit on a module's bytes (a bytearray, changed in place): the start rows at file offset START, the class rows at
+    CLASS_BASE of the same bytes, ITEMS the item rows (24 bytes each). -> the changes (start_kit's tuples)"""
+    n = 0
+    while data[start + 32 * n] != 0xFF: n += 1
+    ch = start_kit(seed, bytes(data[start:start + 32 * n]), items, kind_count, bytes(data), class_base)
+    for row, f, cid, old, new in ch: struct.pack_into('>H', data, start + 32 * row + f, new)
+    return ch
+
+
+# the S3 layout (S3 itself and the PD-made S3-layout bases): the start rows and class rows of X033 and X031 (the copy), the item rows
+# in X002 (tools/data/characters.py PLACES, items.py): MODULES {file: (start, class rows)}, ITEMS_AT (X002 file offset, count)
+MODULES = {'X033.BIN': (0x54E6, 0x1030), 'X031.BIN': (0x54AA, 0xFF4)}
+ITEMS_AT = (0x0602D54C - 0x0602A000, 300)
+
+
+def apply_to_module(name, data, seed, x002):
+    """the kit on S3-layout module NAME's bytes (data, a bytearray) with X002's bytes; [] for another module"""
+    if name.upper() not in MODULES: return []
+    start, cls = MODULES[name.upper()]
+    at, n = ITEMS_AT
+    return apply_start_kit(data, seed, start, cls, x002[at:at + 24 * n], n)
+
+
+# each disc's own item rows in its X002 (the registry's rows, data/registry sources: file offset, count): the scenarios' start words are
+# in their own numbering until a bank build maps them (banks_build.item_word)
+NATIVE_ITEMS = {'S1': (0x0602B328 - 0x06028800, 256), 'S2': (0x0602CE9C - 0x0602A000, 256), 'S3': (0x0602D54C - 0x0602A000, 300),
+                'PD': (0x0602D5FC - 0x0602A000, 300)}
+
+
+def native_items(tag, x002):
+    """(the item rows, the kind count) of disc TAG's X002 bytes"""
+    at, n = NATIVE_ITEMS[tag]
+    return x002[at:at + 24 * n], n
+
+
+def apply_to_rows(rows, seed, tag, x002, x033, class_base):
+    """the kit on start ROWS (a bytearray of 32-byte rows, native words, no end mark) of scenario TAG, X033 giving the class rows at
+    CLASS_BASE; -> the changes (start_kit's tuples), the rows changed in place"""
+    items, n = native_items(tag, x002)
+    ch = start_kit(seed, bytes(rows), items, n, x033, class_base)
+    for row, f, cid, old, new in ch: struct.pack_into('>H', rows, 32 * row + f, new)
+    return ch
