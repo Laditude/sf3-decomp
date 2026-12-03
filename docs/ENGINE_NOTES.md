@@ -5022,6 +5022,16 @@ as it is.
   warp table (header +0x18, pointer 0x0605E018, read at arrival after the scene file's load wait; measured in the real-play state b10: the
   section of scene 44 decodes equal to warps.csv) whose guard flag is clear, whose scene has no battle id and does not start a place's song (Foothill's church leads first to X1MAYA2, the
   Smithy's 0x1D: skipped, the next exit-1 warp is taken).
+  (r85 TM5, the owner: "assuming this only covers buildings within towns") **S3's event scenes are no town buildings.** Measured from
+  Work/data/S3 scenes.csv, entries.csv and the per-scene C: X1FNKA01 (file id 0x24A; rows 44 and 45, place "Opening") and X1FNKA6 (0x24B; row
+  110, place "Guarder") both run on the one map FNKA01.MPD (map id 0xDA, 15 entries on it, not a building map: the real HQ room of the same
+  places is the separate scene X1FNK1_J / X1FNK6_J on S3HONJ.MPD, rows 46 / 111); their scripts start 0x1C at entries 12 and 14 and 0x13 at entry 2
+  (`s1st_sound_cmd`, x1fnka01.c:58, :80, :152; x1fnka6.c:72, :120) as the cutscene's mood, and row 45 starts 0x1C for the same map. X1KANSHO (0x260,
+  row 165, place "Dormant Village") is the character viewer / gallery on BLACK3.MPD (a black screen, no town; ENGINE_NOTES "kanshou start").
+  So the rule skips them: `CFG_TOWN_EXEMPT(x1)` (config_page.h, the scene row's file id at +2: 0x24A, 0x24B, 0x260) in x002_town_song
+  (the row start of 45 and 165 keeps its own song) and `CFG_TOWN_EXEMPT_SCRIPT` (0x24A, 0x24B) in s1st_town_keep (the current scene's row,
+  0x06030260 + 16 x the scene id at game state +16), so these scenes' script starts play. No other disc has a file id above 0x242, so no S1 /
+  S2 / PD scene meets the test. Not exempted: the real HQ rooms X1FNK1_J / X1FNK6_J (S3HONJ.MPD buildings), X1HNKO00.
   X002 has no data room: the helper is compares only (a jump table or switch conversion put a .rodata in the module: the helper
   carries `optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")`), placed in the dead tail of x002_recompute's slot
   (0x0602AB00 + 1348; its C 984 bytes, 968 with EXTENDED_SPECIALS). The player's four choices are bits 4-7 of game state +0x118

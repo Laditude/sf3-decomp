@@ -52,6 +52,12 @@
 #define CFG_TOWNS_PRESENT   ((OPT_UNBROKEN_MUSIC_HQ > 0) | (OPT_UNBROKEN_MUSIC_BLACKSMITH > 0) << 1 | (OPT_UNBROKEN_MUSIC_PUB > 0) << 2 | (OPT_UNBROKEN_MUSIC_CHURCH > 0) << 3)
 #define CFG_TOWNS_DEF       ((OPT_UNBROKEN_MUSIC_HQ == 2) | (OPT_UNBROKEN_MUSIC_BLACKSMITH == 2) << 1 | (OPT_UNBROKEN_MUSIC_PUB == 2) << 2 | (OPT_UNBROKEN_MUSIC_CHURCH == 2) << 3)
 #define CFG_HAS_TOWNS       (CFG_TOWNS_PRESENT != 0)
+/* (r85 TM5, the owner: "only for buildings within towns") the scenes the place rule leaves alone, by the scene row's file id (+2):
+ * S3's X1FNKA01 0x24A and X1FNKA6 0x24B (the Opening's and the Guarder's event scenes on the one village map FNKA01.MPD, their
+ * scripts set the HQ / Church song by entry) and X1KANSHO 0x260 (the gallery's viewer on BLACK3.MPD). No other disc has a file id
+ * above 0x242, so no S1 / S2 / PD scene meets it */
+#define CFG_TOWN_EXEMPT(x1) ((u32)((x1) - 0x24A) <= 1 || (x1) == 0x260)
+#define CFG_TOWN_EXEMPT_SCRIPT(x1) ((u32)((x1) - 0x24A) <= 1)   /* the scenes whose scripts start a place's song (X1KANSHO's only row does) */
 /* the five bytes from +0xF5 (SF3GLOBAL's copy: the bytes of a word and one more, no data block) */
 #define CFG_BYTES           5
 #define CFG_OFFS_F5         (u32)((CFG_B_A - 0xF5) << 24 | (CFG_B_B - 0xF5) << 16 | (CFG_B_C - 0xF5) << 8 | (CFG_B_D - 0xF5))
