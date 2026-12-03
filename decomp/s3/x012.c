@@ -16,6 +16,7 @@
 #include "battle_prep.h"   /* OPT_BATTLE_PREP: the screen's pick list (BP22, x012_deploy_members) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGET, SPELL_ITEM) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: a monster record's class plane cleared with it (x012_monster_init) */
+#include "config_page.h"   /* OPT_MENU_SMART_TARGET: the S1 / S3 targeting row (x012_spell_mark) */
 /* the heal strategy's plan record (x012_ai_heal, x012_compact_lists): {s16 flag, spell, level, s16}; spell_t is u8 on the Saturn (6 bytes) */
 #define HR_SP   2
 #define HR_LV   (2 + (int)sizeof(spell_t))
@@ -1607,7 +1608,14 @@ ORIG(0x06072100) s32 x012_spell_mark(s16 unit, s16 x, s16 y, s16 h, s16 sp, s16 
     x012_spell_reach(sp, level, &r[0], &r[1]);
     t = x012_spell_type(sp);
     n = x012_collect(unit, x, y, h, r[0], r[1], list, range, t, attr);
-    if (list && n > 1 && x002_spell_row_stub(sp)[1] == 2) x012_hurt_first(n, list);
+    if (list && n > 1 && x002_spell_row_stub(sp)[1] == 2
+#if CFG_HAS_SMART
+        /* (OPT_MENU_SMART_TARGET, 2 Dec 2026) S3 targeting (On, the default: S2, S3 and the PD's own rule) lists the wounded first;
+         * S1 targeting (Off): S1's X012 has no x012_hurt_first, its heal lists stay in the collector's order (docs/ENGINE_NOTES.md) */
+        && CFG_F_GET(CFG_F_SMART_TARGET, CFG_DEF_SMART_TARGET, CFG_LAST_ONOFF)
+#endif
+        )
+        x012_hurt_first(n, list);
     return n;
 }
 
