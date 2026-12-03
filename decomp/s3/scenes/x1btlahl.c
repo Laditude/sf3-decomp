@@ -1442,7 +1442,15 @@ ORIG(0x0605F9E4) void f_0605F9E4(void)
   (*(code *)((u32)FN1ST(0x06014090)))();
   (*(code *)((u32)0x6070000))(30);
   (*(code *)((u32)FN1ST(0x060128E8)))(533);
+#ifdef PLATFORM_PC
+  /* sc_whirl (lib_battle2.c) takes six arguments: the original pushes the last two (dy 0x140000, step 91: 0x060602BA-0x060602C2,
+   * `add #8,r15` after the call) and Ghidra's draft dropped them. The Saturn build reads whatever the stack holds there (the
+   * leftovers happen to match); on the PC they are the host call's garbage, and with dy or step 0 the whirl's loops never end
+   * (scene 141.6 hung, 3 Dec 2026). Passed here for the PC only: the Saturn object stays the one the tests passed */
+  (*(code *)((u32)FN(0x060626B0)))(0x3F00000, -0xC80000, 0x4100000, 0x200000, 0x140000, 91);
+#else
   (*(code *)((u32)FN(0x060626B0)))(0x3F00000, -0xC80000, 0x4100000, 0x200000);
+#endif
   (*(code *)((u32)FN1ST(0x060111C0)))(10);
   v257 = (*(code *)((u32)0x602A084))(7);
   while (CLS_LE31(CLS_REC((u8 *)v257))) {
