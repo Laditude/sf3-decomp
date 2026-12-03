@@ -16,7 +16,7 @@
 #include "sf3.h"
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
-#include "hp_display.h"   /* OPT_SHOW_HIGH_HP: the HP numbers of the status windows */
+#include "hp_display.h"   /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the status windows */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGETI, SPELL_ICON_OFS) */
 
 /* X002 (0x0602A000) */
@@ -1054,6 +1054,7 @@ ORIG(0x06069F80) void x011_snapshot(s32 unit, s32 side)
     S[0x100] = x002_record(unit)[19];
     *(s16 *)(S + 0xF0) = *hp;
     *(s16 *)(S + 0xF4) = *hpmax;
+    if (HPD_ENEMY(x002_record(unit))) *(s16 *)(S + 0xF0) = *(s16 *)(S + 0xF4) = 0x7FFF;   /* Hidden HP: x011_readout prints them as ??? */
     S[0xF2] = *mp;
     S[0xF6] = *mpmax;
     if ((s16)(*hp / 100) >= 0) S[0x101] = 0;
@@ -1091,7 +1092,9 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
     x003_export6(*(u32 *)S);
     x003_style_reset();
     if (S[0x103] == 1) {
-        x002_record(*(s32 *)(S + 0xFC));
+#if !OPT_HIDDEN_HP
+        x002_record(*(s32 *)(S + 0xFC));      /* (a call whose result the original ignores) */
+#endif
         x011_name_arg(*(s32 *)(S + 0xFC), 0);
         w = x003_msg_width(0x137);
         x011_name_arg(*(s32 *)(S + 0xFC), 0);
@@ -1122,6 +1125,13 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
         x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 27, 15);
     else
         x003_number2(*(s16 *)(S + 0xF4), 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 35, 15);
+#if OPT_HIDDEN_HP
+    if (S[0x104] == 1) {                    /* Hidden HP: an enemy (the plate colour 1 = sides 1-5; x011_status_open): its MP pair as ???; its HP pair was made 32,767 */
+        x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 62, 24);
+        x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 27, 24);
+        return;
+    }
+#endif
     x003_number2(S[0xF2], 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 70, 24);
     x003_number2(S[0xF6], 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 35, 24);
 }

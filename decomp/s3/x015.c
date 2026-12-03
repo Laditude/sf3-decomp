@@ -2,7 +2,7 @@
  * scenes) calls exports 0, 1, 3, 4, 5, 6 and 10; 1ST calls export 2 every frame of a combat scene (docs/MODULES.md).
  * Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
-#include "hp_display.h"   /* OPT_SHOW_HIGH_HP: the HP numbers of the combat HUD */
+#include "hp_display.h"   /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the combat HUD */
 
 /* variables after the file's end (nothing outside X015 refers to them) */
 #define X015_FF00 MEM32(0x0609FF00)
@@ -517,6 +517,7 @@ ORIG(0x0609F3C0) s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side)
         }
         a = MEMS16(side == 0 ? 0x0609FE90 : 0x0609FE9C);
         b = MEMS16(side == 0 ? 0x0609FE92 : 0x0609FE9E);
+        if (HPD_ENEMY(s3_unit_record(unit))) a = b = 0x7FFF;      /* Hidden HP: an enemy's two numbers print as ??? */
         if (*flag == 0) {
             s32 x;
             x003_export16(0x0609F3B4, w, tw + 8, -2);
