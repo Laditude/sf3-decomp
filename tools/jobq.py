@@ -484,7 +484,21 @@ def run(a):
     mem_said = set()                               # jobs already reported as waiting for memory
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
+    limits_seen = None
     while True:
+        # (3 Dec 2026, the owner: less load on the P: drive) Work/jobq/limits.json, if present, overrides --budget,
+        # --io-max and --target while the runner runs: {"budget": 4, "io_max": 1, "target": 70}; no restart needed
+        try:
+            with open(os.path.join(Q, 'limits.json'), encoding='utf-8') as f:
+                lim = json.load(f)
+        except (OSError, ValueError):
+            lim = None
+        if lim != limits_seen:
+            limits_seen = lim
+            for k in ('budget', 'io_max', 'target'):
+                if isinstance(lim, dict) and k in lim:
+                    setattr(a, k, type(getattr(a, k))(lim[k]))
+            say(f'limits: budget {a.budget}, io-max {a.io_max}, target {a.target:.0f}' + (' (limits.json)' if lim else ''))
         cpu = cpu_percent()                            # measured outside the lock (3 s)
         with edit() as jobs:
             byname = {}
