@@ -73,20 +73,22 @@ def start_kit(seed, rows, items, kind_count, x033, class_base):
 
 
 def skill_follow(row, t, d):
-    """(3 Dec 2026, sw5, SW2 B: "the weapon skill entry follows the new weapon") a start row's four weapon skill entries ({type, -, u16 points}
-    at +16 + 4k, in a bytearray slice or the rows' buffer at the row's offset ROW=(buf, off)): the entry of the replaced weapon's type T
-    gives its points to the entry of the new type D (the two entries swap their points: the character's total is kept and x033_new_game
-    raises D's entry to the level the points give, the class row's skills of D); with no entry of D the entry of T becomes D's (same
-    points). With no entry of T nothing changes. -> True if the row changed"""
+    """(3 Dec 2026, r85 SW3, the owner: "the single weapon should always get the same number of points as the weapon type with the most
+    points") a start row's four weapon skill entries ({type, -, u16 points} at +16 + 4k, in a bytearray slice or the rows' buffer at the
+    row's offset ROW=(buf, off)): the entry of the new weapon's type D takes the highest points among the row's four entries (the
+    other entries stay as they are, no swap); with no entry of D the entry of the replaced type T becomes D's (retyped) and takes the
+    highest points; with neither entry nothing changes. -> True if the row changed"""
     buf, off = row
     e = [off + 16 + 4 * k for k in range(4)]
-    kt = next((a for a in e if buf[a] == t), None)
-    if kt is None: return False
     kd = next((a for a in e if buf[a] == d), None)
-    if kd is None: buf[kt] = d; return True
-    pt, pd = bytes(buf[kt + 2:kt + 4]), bytes(buf[kd + 2:kd + 4])
-    buf[kt + 2:kt + 4], buf[kd + 2:kd + 4] = pd, pt
-    return pt != pd
+    if kd is None:
+        kd = next((a for a in e if buf[a] == t), None)
+        if kd is None: return False
+        buf[kd] = d; ch = True
+    else: ch = False
+    top = max(struct.unpack_from('>H', buf, a + 2)[0] for a in e)
+    if struct.unpack_from('>H', buf, kd + 2)[0] != top: struct.pack_into('>H', buf, kd + 2, top); ch = True
+    return ch
 
 
 def write_kit(buf, base, ch, items):

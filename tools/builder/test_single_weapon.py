@@ -99,7 +99,7 @@ if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
         nc3, ni = sw.skipped(12345, rows, items, n, s3x33, 0x1030)
         print(f'{tag}: {len(rows) // 32} rows as a bank has them: no class row in S3 X033 {len(nc3)} {nc3}; weapon words with no usable item of the drawn type {len(ni)}')
         if tag != 'PD': assert not nc3, (tag, nc3)                 # (the PD standalone has its own class rows: X033 of the PD-made base)
-        # 5. (SW2 B) the weapon skill entry follows the new weapon, on every row of every disc, for seeds 1-40
+        # 5. (SW2 B, SW3) the new weapon's skill entry takes the character's highest points, on every row of every disc, for seeds 1-40
         moved = swapped = retyped = noentry = 0
         for seed in range(1, 41):
             rb = bytearray(rows)
@@ -122,16 +122,19 @@ if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
                 moved += 1
                 pa = dict((ty, p) for ty, p in ea if ty)
                 if len({t for t, _ in reps}) == 1 and len({d for _, d in reps}) == 1:   # the usual row: one type replaced by one
-                    if t not in pa: noentry += 1; assert ea == eb; continue
                     pb = dict((ty, p) for ty, p in eb if ty)
+                    top = max(pa.values())
                     if d in pa:
-                        swapped += 1
-                        assert pb[d] == pa[t] and pb[t] == pa[d], (tag, seed, k // 32, ea, eb)    # the weapon's points follow
-                        assert [ty for ty, _ in ea] == [ty for ty, _ in eb]                     # the same four types
-                    else:
+                        swapped += 1                                                           # (counted as "raised": d's entry takes the top)
+                        assert pb[d] == top, (tag, seed, k // 32, ea, eb)
+                        assert {ty: p for ty, p in pb.items() if ty != d} == {ty: p for ty, p in pa.items() if ty != d}   # the others unchanged
+                        assert [ty for ty, _ in ea] == [ty for ty, _ in eb]
+                    elif t in pa:
                         retyped += 1
-                        assert d in pb and t not in pb and pb[d] == pa[t], (tag, seed, k // 32, ea, eb)
-                    assert sum(pa.values()) == sum(pb.values())
-        print(f'   skill entries ({tag}, seeds 1-40): {moved} rows with a replaced weapon: {swapped} swapped, {retyped} retyped, {noentry} with no entry of the old type')
+                        assert d in pb and t not in pb and pb[d] == top, (tag, seed, k // 32, ea, eb)
+                        assert {ty: p for ty, p in pb.items() if ty != d} == {ty: p for ty, p in pa.items() if ty != t}
+                    else:
+                        noentry += 1; assert ea == eb
+        print(f'   skill entries ({tag}, seeds 1-40): {moved} rows with a replaced weapon: {swapped} new-type entry raised to the top, {retyped} retyped to the top, {noentry} with no entry of either type')
         assert not moved or swapped + retyped + noentry >= moved * 0.8, (tag, moved, swapped, retyped, noentry)
 print('single_weapon: ok')
