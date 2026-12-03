@@ -50,6 +50,7 @@ def checks(d0, at, label, tag='S3'):
                 if d[p + i] != d0[p + i]:
                     assert any(i == 2 + 8 * s or 4 + 8 * s <= i <= 9 + 8 * s for s in range(5)), (lab, p, i)
         old, new = {}, {}
+        mp_old, mp_new = {}, {}
         for p in offs:
             key = g.tier(d[p + 1], tag)
             lv = g.P_LEVELS if key else g.U_LEVELS
@@ -67,12 +68,15 @@ def checks(d0, at, label, tag='S3'):
                     old.setdefault((key, s), 0); new.setdefault((key, s), 0)
                     old[(key, s)] += g0[k]; new[(key, s)] += g1[k]
             b0 = [d0[p + 2 + 8 * s] for s in range(5)]; b1 = [d[p + 2 + 8 * s] for s in range(5)]
-            assert sum(b0) == sum(b1) and max(b1) <= g.PROMO_CAP, (lab, 'promotion bonuses', b0, b1)
-            assert b0[1] == b1[1], 'MP is out of the pool: its promotion bonus stays'
+            assert sum(b0) - b0[1] == sum(b1) - b1[1] and max(b1) <= g.PROMO_CAP, (lab, 'promotion bonuses', b0, b1)
+            assert b1[1] == 0 or any(d[p + 3 + 8:p + 10 + 8]), 'GR6: MP promotion bonus only on a row that has MP'
+            mp_old[key] = mp_old.get(key, 0) + b0[1]; mp_new[key] = mp_new.get(key, 0) + b1[1]
             if method == g.BUDGET:                                     # GR1 B: hp + attack + defence + agility pooled; MP its own total
                 for who, st in (('pool', (0, 2, 3, 4)), ('mp', (1,))):
                     t0 = sum(sum(gains(d0, p, s)[:5]) for s in st); t1 = sum(sum(gains(d, p, s)[:5]) for s in st)
                     assert t0 == t1, (lab, who, 'budget: the pool / MP total kept', t0, t1, rep)
+        for key in mp_old:                                             # GR6 B: the tier's MP bonuses are one total, dealt again
+            assert key == 0 and mp_old[key] == mp_new[key] or 0 <= mp_old[key] - mp_new[key] <= rep['cut'], (lab, 'MP promotion total per tier', mp_old, mp_new, rep)
         if method == g.SHUFFLE:
             # (kept per tier and stat in the first five brackets; a value past 255 is cut (clipped), and over the cap counted in 'cut')
             lost = sum(old.values()) - sum(new.values())

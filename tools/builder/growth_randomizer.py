@@ -40,6 +40,7 @@ SEGMENT_CHANCE = 'segments'
 LEVEL_CAP, PROMO_CAP = 7, 15
 BUDGET, SHUFFLE = 1, 2                      # GROWTH_METHOD
 BRACKET, TIER = 1, 2                        # GROWTH_SCOPE (shuffle: within each growth bracket / whole curves within a promotion tier)
+MP_PROMO_DEAL = 1                           # GR6 B: MP's promotion bonus re-dealt among the rows that have MP (per tier)
 KEPT_LAST = 1                               # GR2: the last of a tier's six brackets keeps its own growth (not dealt, not shuffled)
 
 # the S3 layout (S3 itself, the PD-made bases and the PD bank's tables): the class rows' file offsets (tools/data/characters.py PLACES)
@@ -191,7 +192,7 @@ def randomize(data, at, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROM
                         put_curve(data, pd_, s, info[pd_][3][s][0], inc, rep)
                         rep['curves'] += 1
     # promotion bonuses (both methods): the row's total reallocated among hp / attack / defence / agility, at most promo_cap each (a stat the
-    # row never had stays out); MP's bonus is out of the pool and stays as it is (GR1)
+    # row never had stays out); MP's bonus is out of that pool (GR1) and is re-dealt on its own (GR6, below)
     for p in offs:
         ch, cl, t, cv = info[p]
         if not t: continue
@@ -204,6 +205,19 @@ def randomize(data, at, seed, method=BUDGET, level_cap=LEVEL_CAP, promo_cap=PROM
         for s in poolable: data[p + 2 + 8 * s] = 0
         for s, n in zip(elig, new): data[p + 2 + 8 * s] = n
         rep['promos'] += 1
+    if POOL == 'nonmp' and MP_PROMO_DEAL:
+        # (r85 GR6 B, the owner: "MP's promotion bonus re-dealt at random, only among characters that have MP") per promotion tier, the MP
+        # bonuses of the rows that have MP (an MP curve) are one total, dealt again over those rows, at most promo_cap each; a row without
+        # MP keeps 0. The rows are taken in (character, class) order so each copy of the table (X033, X031, X046) gets the same deal
+        for t in (1, 2):
+            rows = sorted((info[p][0], info[p][1], p) for p in offs if info[p][2] == t and any(info[p][3][1]))
+            tot = sum(data[p + 2 + 8] for _, _, p in rows)
+            if not tot: continue
+            new, cut = distribute(tot, [promo_cap] * len(rows), [1] * len(rows), Rng(seed, 4, t))
+            rep['cut'] += cut
+            for (_, _, p), n in zip(rows, new):
+                if data[p + 2 + 8] != n: rep['promos'] += 1
+                data[p + 2 + 8] = n
     return rep
 
 
