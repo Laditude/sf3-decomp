@@ -2,14 +2,22 @@
   "format": 2,
   "id": "pd-specials",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 52,
   "applies_to": [
     "S3",
     "PD"
   ],
   "source": {
-    "type": "sf3sync",
+    "type": "decomp-option",
+    "item": "PD_SPECIALS",
     "badge": "Premium Disc"
-  }
+  },
+  "discs": [],
+  "switches": [
+    "PD_SPECIALS"
+  ],
+  "x-type": "Specials",
+  "x-decided": "14 Nov 2026 (CM1, answers_81): the user, \"A), it's considered a correction\": on in every Definitive build, locked like the rest of Core; the Base build keeps Scenario 3's versions.",
+  "x-built": "2 Dec 2026 (branch pd-specials): engine switch PD_SPECIALS (decomp/include/options.h; Definitive preset), 10 bytes of X013 data over S3's (decomp/s3/x013.c DATA_AT, no code): special table 0x06086D18 rows 254 and 255 (0x06087110: trigger byte 0 -> 1, power bytes stay 0), 0xFE added to the antimagic list 0x060871AC (byte 0x060871B1; status 57) and 0xFF to the slow list 0x06087160 (byte 0x06087168; status 53), the bytes the PD's X013 holds (0x06086BF4 rows, lists -0x124). The bytes are ids and flags, not disc content, so they sit in the source and need no PD disc. Only the PD's Iom of Special Battle 8 (monsters 0x7C Cursed Siren, 0x7D Dazzle Curse, X1BTLP08) carries them."
 }
