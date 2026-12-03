@@ -332,7 +332,7 @@ def counter_checks():
         c.stub(0x060137BC, [50]); c.stub(0x060111C0, [0])
         ro, rh = c.run(0x060805AC, ())
         m = rh[1][0]
-        res[name] = (side_of(m, act), rd32(m, 0x06087E74), act_words(m, 0x06087EBA, 4), (m.get(0x06087E80, 0) << 8) | m.get(0x06087E81, 0))
+        res[name] = (side_of(m, act) if any(a in m for a in range(act + 0x20, act + 0x88)) else [], rd32(m, 0x06087E74), act_words(m, 0x06087EBA, 4), (m.get(0x06087E80, 0) << 8) | m.get(0x06087E81, 0))
     check(res['counter'][0] == [] and res['counter'][3] == 0 and not any(res['counter'][2][:1]), 'the aimed unit counters: no side script, no hit, no EXP')
     check(any(x[0] == 99 for x in res['aimed down'][0]), 'the aimed unit down (no counter happens): the others are hit')
     check(any(x[0] == 99 for x in res['no counter'][0]), 'no counter roll: the others are hit')
@@ -374,7 +374,7 @@ def notes12():
             def miss(c_): c_.r[0] = 1                                                          # X014's kind: 1 dodges (0 / 2 block)
             stub(0x06036914, 'arg'); stub(0x060368A8, 'say', say); stub(0x06036968, 'size', size); stub(0x060883C0, 'miss', miss)
             R.extra = c.ovl_on
-            ro, rh = R.run(c.on, 0x06072438, (ATT, 0xFFFFFFFE, 0, out, ATTR))
+            rh = R.run(c.on, 0x06072438, (ATT, 0xFFFFFFFE, 0, out, ATTR))
             seq = [(n, a[:2] if n == 'arg' else a[:1]) for n, a in log if n in ('arg', 'say')]
             text = ('{u} took {n} ' + word + ' damage from {u}!{wait}') if width <= 300 else ('{u} took {n} ' + word + ' damage{nl}from {u}!{wait}')
             exp = [('arg', (ENEMY[2], 1)), ('arg', (17, 5)), ('arg', (ATT, 1)), ('say', (text,)),
