@@ -17,7 +17,8 @@ Where: SF3_BUILD_CACHE=<folder>, else <Work>/cache/build (Work: SF3_WORK, else t
 repository; the builder's own run gets the builder's folder). One file a result, `<kind>/<ab>/<key>.sfc` under
 `v<VERSION>/`, written to a temporary name and renamed (two builds at once can't corrupt it; a file is also checked by its
 own SHA-1 when read, a bad one is a miss). Size: at most SF3_BUILD_CACHE_MAX_MB (default 1536) -- the oldest-used files go
-(a read refreshes a file's time); pruned at most every 6 hours by whichever process writes, or `prune`.
+(a read refreshes a file's time); pruned at most every 6 hours in a detached process the first writer after that starts
+(no build step waits for it), or by `prune`.
 Off: SF3_BUILD_CACHE=off (or 0/no/none), and SF3_BUILD_FRESH=1 (the timing / identity runs). SF3_BUILD_CACHE_LOG=<file>
 appends a line per hit / miss / store.
 
@@ -226,17 +227,28 @@ def put(kind, key, entry, cost=0.0):
     _maybe_prune()
 
 
+def _scan(f):
+    """one pass over F -> ([(mtime, size, path) of each entry], [(mtime, path) of each temporary file]). A DirEntry's stat comes
+    with the folder listing on Windows, so no file is opened per entry (3 Dec: os.walk + os.stat of a 32,000-entry cache on the
+    P: disk took over 6 minutes while seven builds ran)"""
+    out, tmps, todo = [], [], [f]
+    while todo:
+        try: it = os.scandir(todo.pop())
+        except OSError: continue
+        with it:
+            for e in it:
+                try:
+                    if e.is_dir(follow_symlinks=False): todo.append(e.path)
+                    elif e.name.endswith('.sfc'):
+                        st = e.stat(follow_symlinks=False); out.append((st.st_mtime, st.st_size, e.path))
+                    elif e.name.endswith('.tmp'): tmps.append((e.stat(follow_symlinks=False).st_mtime, e.path))
+                except OSError: pass
+    return out, tmps
+
+
 def entries():
     f = folder()
-    if not f: return []
-    out = []
-    for d, _, names in os.walk(f):
-        for n in names:
-            if n.endswith('.sfc'):
-                p = os.path.join(d, n)
-                try: st = os.stat(p); out.append((st.st_mtime, st.st_size, p))
-                except OSError: pass
-    return out
+    return _scan(f)[0] if f else []
 
 
 def limit_bytes():
@@ -247,40 +259,61 @@ def limit_bytes():
 def prune(limit=None):
     """delete the oldest-used entries until the folder is within the limit -> (files removed, bytes now)"""
     limit = limit_bytes() if limit is None else limit
-    es = sorted(entries())
+    f = folder()
+    if not f: return 0, 0
+    es, tmps = _scan(f)
+    es.sort()
     total = sum(s for _, s, _ in es)
     n = 0
     for _, s, p in es:
         if total <= limit: break
         try: os.remove(p); total -= s; n += 1
         except OSError: pass
-    for d, _, names in os.walk(folder() or '.'):          # leftovers of a killed writer
-        for x in names:
-            if x.endswith('.tmp'):
-                q = os.path.join(d, x)
-                try:
-                    if time.time() - os.path.getmtime(q) > 3600: os.remove(q)
-                except OSError: pass
+    now = time.time()
+    for m, q in tmps:                                     # leftovers of a killed writer
+        if now - m > 3600:
+            try: os.remove(q)
+            except OSError: pass
     return n, total
 
 
+def locked_prune():
+    """prune() under the folder's lock (one prune at a time) -> (files removed, bytes now), or None when another is running;
+    the mark is the time of the last prune"""
+    f = folder()
+    if not f: return None
+    lock = os.path.join(os.path.dirname(f), '.prune.lock')
+    try:
+        if os.path.exists(lock) and time.time() - os.path.getmtime(lock) > 3600: os.remove(lock)
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except OSError: return None
+    try:
+        r = prune()
+        open(os.path.join(os.path.dirname(f), '.pruned'), 'w').close()
+        return r
+    finally:
+        try: os.remove(lock)
+        except OSError: pass
+
+
 def _maybe_prune():
+    """at most every PRUNE_EVERY, a prune in a detached process of its own: no build step waits for it (3 Dec: a hybrid.py
+    pruning inline sat 7 minutes in the walk with no compiler running, and the job queue took the idle build for a stall)"""
     f = folder()
     mark = os.path.join(os.path.dirname(f), '.pruned')
     try:
         if time.time() - os.path.getmtime(mark) < PRUNE_EVERY: return
     except OSError: pass
-    lock = os.path.join(os.path.dirname(f), '.prune.lock')
-    try:
-        if os.path.exists(lock) and time.time() - os.path.getmtime(lock) > 600: os.remove(lock)
-        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    try: open(mark, 'w').close()                  # first, so the other writers see a fresh mark and start none
     except OSError: return
+    env = dict(os.environ, SF3_BUILD_CACHE=os.path.dirname(f))          # (the base: folder() adds v<VERSION>)
+    env.pop('SF3_BUILD_FRESH', None)
+    flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == 'nt' else 0
     try:
-        prune()
-        open(mark, 'w').close()
-    finally:
-        try: os.remove(lock)
-        except OSError: pass
+        subprocess.Popen([sys.executable, '-I', os.path.abspath(__file__), 'prune', '--quiet'], cwd=os.path.dirname(f), env=env,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
+                         creationflags=flags, start_new_session=os.name != 'nt')
+    except OSError: pass
 
 
 # ---- the stored build outputs -----------------------------------------------------------------------------------------------
@@ -335,14 +368,15 @@ def main():
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument('op', choices=['stats', 'prune', 'clear', 'where'])
+    ap.add_argument('--quiet', action='store_true', help='(prune) print nothing: the writers\' own background prune')
     a = ap.parse_args()
     sys.path.insert(0, HERE)
     f = folder()
     if a.op == 'where':
         print(f or 'off (SF3_BUILD_CACHE / SF3_BUILD_FRESH, or no Work folder)'); return
     if not f: sys.exit('the build cache is off')
-    es = entries()
     if a.op == 'stats':
+        es = entries()
         by = {}
         for _, s, p in es:
             k = os.path.relpath(p, f).split(os.sep)[0]
@@ -350,8 +384,10 @@ def main():
         print(f'{f}: {len(es)} entries, {sum(s for _, s, _ in es) / 2 ** 20:.1f} MB (limit {limit_bytes() / 2 ** 20:.0f} MB)')
         for k, (c, b) in sorted(by.items()): print(f'  {k}: {c} entries, {b / 2 ** 20:.1f} MB')
     elif a.op == 'prune':
-        n, left = prune()
-        print(f'{n} removed, {left / 2 ** 20:.1f} MB left')
+        r = locked_prune()
+        if a.quiet: return
+        if r is None: sys.exit('another prune is running (.prune.lock beside the cache folder)')
+        print(f'{r[0]} removed, {r[1] / 2 ** 20:.1f} MB left')
     else:
         import shutil
         shutil.rmtree(f, ignore_errors=True)

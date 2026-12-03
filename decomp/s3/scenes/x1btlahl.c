@@ -1,6 +1,7 @@
 /* X1BTLAHL.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -1444,7 +1445,7 @@ ORIG(0x0605F9E4) void f_0605F9E4(void)
   (*(code *)((u32)FN(0x060626B0)))(0x3F00000, -0xC80000, 0x4100000, 0x200000);
   (*(code *)((u32)FN1ST(0x060111C0)))(10);
   v257 = (*(code *)((u32)0x602A084))(7);
-  while ((u8)*(char *)(v257 + 120) <= 31) {
+  while (CLS_LE31(CLS_REC((u8 *)v257))) {
     while ((u8)*(char *)(v257 + 19) <= 9) {
       *(char *)(v257 + 149) = 100;
       (*(code *)((u32)0x6078024))(7);

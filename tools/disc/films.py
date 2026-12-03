@@ -168,9 +168,19 @@ def write(tag, name, out_dir, as_name=None, discs=None):
 
 
 def tools_stamp():
-    """what the compact copies depend on: the encoder's source and settings (a cached copy is reused while it is the same)"""
+    """what the compact copies depend on: the encoder's code and settings (a cached copy is reused while they are the same).
+    The code is tools/video/cinepak.py AND every project module it imports (tools/cachestamp.py's closure): the FILM container
+    classes may move to another file, as tools/video/cinepak_lite.py does on bprep-film-3, and the copy then changes with a
+    file cinepak.py's own text doesn't show (3 Dec 2026: the key held cinepak.py alone). Contents, not history"""
     import hashlib
-    h = hashlib.sha1(open(os.path.join(ROOT, 'tools', 'video', 'cinepak.py'), 'rb').read())
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    try:
+        import cachestamp
+        files = cachestamp.closure(['tools/video/cinepak.py'])
+    except Exception: files = ['tools/video/cinepak.py']
+    h = hashlib.sha1()
+    for f in sorted(set(files) | {'tools/video/cinepak.py'}):
+        h.update(f.encode()); h.update(open(os.path.join(ROOT, f), 'rb').read().replace(b'\r\n', b'\n'))
     h.update(f'{LAM}/{KEY}'.encode())
     return h.hexdigest()[:12]
 

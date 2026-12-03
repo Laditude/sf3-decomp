@@ -38,6 +38,22 @@
 #define OPT_FIX_BOSS_RULES 0
 #endif
 
+/* X013 0x0608030C (the combat snapshot): the boss barrier of class 185 (S3's Fortress Gate, id 0xB9) not given in the Premium
+ * Disc's bank: the PD's Yasha in Special Battle 2 (X1BTLP02, battle 122) has the same id and got the rule by mistake; the
+ * PD's own X013 has no rule for 185. Classes 145, 162, 164, 166, 187 and S3's own 185 unchanged. Needs OPT_SCENARIO_BANKS
+ * (the bank test); BUGS_AND_FIXES "PD Yasha"; the user, 15 Nov 2026. Definitive */
+#ifndef OPT_FIX_PD_YASHA_RULE
+#define OPT_FIX_PD_YASHA_RULE 0
+#endif
+
+/* X033 0x0607C965 and X031 0x06051129 (data, the two copies of the class rows the level-up reads): Garosh's second-promotion
+ * (class 0x4C) HP curve entry 6, the level-30 value, 0x0C (12) on the disc (the curve is 61 71 81 91 101 12 161: he lost
+ * HP from level 20 to 29), becomes 0x79 (121). A data byte, no function. BUGS_AND_FIXES "Garosh"; Work/analysis/
+ * growth_variations.md; the user, 13 Nov 2026. Definitive */
+#ifndef OPT_FIX_GAROSH_GROWTH
+#define OPT_FIX_GAROSH_GROWTH 0
+#endif
+
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
 #ifndef OPT_PD_FLYERS_STATUS40
@@ -197,6 +213,11 @@
  * (two) and x013_cast 0x06083D7C (one) leave out their s1st_frame_wait(1) calls (2 V each at 30 fps), which pace the command script's
  * building in the dark before X014's first command. Nothing runs in them but 1ST's frame jobs (the scene tasks are off, X013 queues no
  * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter. Off, X013 is byte-identical.
+ * Second part (2 Dec 2026, branch combat-entry-cpu, Work/runs/agents/2026-12-02_centry_handover.md): the scene set-up's CPU time (stretch C), the same
+ * bytes made faster in four 1ST routines: sgl_recip_table 0x0600DFEC (x014_vdp2_init's 32,768 words; 13,483 of the 16,382 divisions replaced by a
+ * carried remainder, exact), fs_cpu_copy 0x0601D7D0 (the loader's copy, four words a pass), s1st_tex_alloc 0x060138C4's walk along the occupied
+ * map (four entries a test; with FIX_SLOWDOWN) and s1st_decompress 0x06012FF8's back references (an offset of 1 read once, else long reads of the output).
+ * Off, 1ST is byte-identical. Needs the relinked 1ST (the four functions' C is longer than their slots)
  * Catalog core/quality-of-life/combat-fast-load.json, preset definitive */
 #ifndef OPT_COMBAT_FAST_LOAD
 #define OPT_COMBAT_FAST_LOAD 0
@@ -231,6 +252,34 @@
  * definitive */
 #ifndef OPT_ENEMY_STATUS
 #define OPT_ENEMY_STATUS 0
+#endif
+
+/* SCENE_REREAD_SKIP (the user, 1 Dec 2026: load times first; the load study `Work/runs/agents/2026-12-01_loadbase.md` 4 and 6 fix 3): a
+ * field scene change reads the leader's field sprite sheet (CBW..CHP, 40-45 sectors into 0x002E8000, before the screen lights) again although
+ * the destination often still holds it (S1: 16 of 42, S3: 5 of 5). 1ST's load queue (s1st_load_cb 0x06012238, s1st_load_job 0x06011CA0) keeps
+ * the key of the last sheet read into that destination (the file's directory entry words, the byte offset and the bytes) and two checksums of
+ * all its bytes, taken when that read had finished, after its callback (X008's sheet register 0x060559D0 relocates the sheet in place once; run
+ * again on its result it only enters the sheet's slots again): 20 bytes at 0x060FC480, docs/RAM_SLACK.md. A read of the same key is not made when
+ * no queued read touches the destination or the file and the destination still gives a sample sum (the first 512 bytes and every 16th longword, 1 ms)
+ * and then the checksums of every longword (about 15 ms; both through the uncached mirror); any other read queued over the place
+ * (0x002E8000-0x002FFFFF) ends the entry, and only a read with that callback is kept, so a combat's packs cost no pass. Its record completes in the
+ * job without a file system call, callback included; a read-ahead of that key (no address) is not started either (by the sample), and one already
+ * under way for the read is closed. On any doubt the file is read. The passes' cost is counted in the engine's own FRT ticks (RR_CNT). With
+ * RAMCART_CACHE on the check comes first (a skipped read makes no cache entry, its virtual read-ahead is dropped). docs/ENGINE_NOTES.md
+ * "Scene re-reads skipped". Off, 1ST is byte-identical. Catalog core/quality-of-life/scene-reread-skip.json */
+#ifndef OPT_SCENE_REREAD_SKIP
+#define OPT_SCENE_REREAD_SKIP 0
+#endif
+
+/* NEW_ATTACK_TARGETING (the user, 23 Nov 2026, Core > Framework; phase 1 = Artillery ranges 4 and 5; Work/runs/agents/2026-12-01_natgt_plan.md):
+ * X012's reach diamonds (0x0607B97C: radius 0-3 of 1/5/13/29 squares; entry 4 empty, 5+ other data) gain radius 4 (41 squares) and
+ * radius 5 (61), the plain |dx| + |dy| shape (the "chequered" pattern of radius 1 and 2), not radius 3's rounded one (29: it adds the
+ * four (+-2, +-2) corners); a radius above 5 has no squares. Every reach through DIAMOND / DIAMOND_N (x012_collect, x012_best_attack_cell,
+ * x012_mark_shape, x012_weapon_reach_ring, the spell ring) takes them, so a weapon's range byte (item +5: high nibble 4 or 5, low
+ * nibble 0-5) or a spell level's (+4 + 4 (level - 1)) reaches that far for the player's cursor, the overlay and the AI alike. The new
+ * squares' height tolerances extend the table's own rule (38 + 9 (R - distance)). Off, X012 is byte-identical. Catalog core/framework */
+#ifndef OPT_NEW_ATTACK_TARGETING
+#define OPT_NEW_ATTACK_TARGETING 0
 #endif
 
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
@@ -721,6 +770,45 @@
  * 0x11C, and the menu reads them back the same way, so each name gets its intended difficulty. Catalog tp-difficulty-fix */
 #ifndef OPT_FIX_DIFFICULTY_ORDER
 #define OPT_FIX_DIFFICULTY_ORDER 0
+#endif
+
+/* X018 0x060895C8 (x018_options) and the config page's page 2 (config_page.h, MENU_DIFFICULTY): the Difficulty row is offered
+ * with no finished save in storage (the original: only while 0x060214D1, set by X032 for a COMPLETE save, is set). The flag
+ * itself stays as it is, so the sound test (Down past the last row, which the same flag opens) is not offered by this. The
+ * difficulty's own mechanics are the original's. Catalog tp-difficulty-options-and-sound-test ("Difficulty Always Available"),
+ * the user, 13 Nov 2026. Definitive */
+#ifndef OPT_DIFFICULTY_ALWAYS
+#define OPT_DIFFICULTY_ALWAYS 0
+#endif
+
+/* S1's scene library (decomp/s1/scenes/lib_scnpipe_s1.c s1_my_bar_060604E8, the same function in X1MY_BAR, X1MY_RM, X1MY_RM2, X1RINOIN
+ * and X1SHOP_T: S1's shop and blacksmith window start): the member list called with mode 0 (the force with its reserve) always;
+ * the original asks for mode 1 (the active party only) unless game flag 0x22E is set (the HQ's). S1's other shops run S3's X023
+ * (mode 0), S2's shop and blacksmith code asks for mode 0 as it is, S3's X023 and X027 too. Catalog tp-reserves-available-in-shops;
+ * the user, 26 Nov 2026 ("all scenarios should have 'reserves in shops' behaviour with the switch on"). Definitive */
+#ifndef OPT_RESERVES_IN_SHOPS
+#define OPT_RESERVES_IN_SHOPS 0
+#endif
+
+/* X013 0x0608736C (data, the friendship rate table: 1,770 signed bytes, one per pair of characters 0-59; x013_pair_rate 0x06085FDC reads
+ * it): every pair takes the higher of Scenario 3's rate and the Premium Disc's (196 pairs rise; the PD lowers 621 pairs, which this
+ * does not follow). The values are game data, read from the player's discs at build time into friendship_gen.h
+ * (tools/builder/friend_rates.py; the builder writes it with the translation values); without the file (no Premium Disc linked) the
+ * table is S3's. Catalog pd-friendship-rates; the user, 15 Nov 2026. Definitive */
+#ifndef OPT_PD_FRIENDSHIP_RATES
+#define OPT_PD_FRIENDSHIP_RATES 0
+#endif
+
+/* X013 (support types 15-24 and their effects; Restored Friendships, phase 1): the friendship types the original never gave anyone, as the
+ * user asked (12-13 Nov 2026): HP and MP regeneration (types 15, 16: 1 / 2 / 4 / 6 at friendship level 1-4, at the unit's turn end, within
+ * what is missing), a resistance to one element (17-22: fire, ice, spark, wind, light, dark; 8 / 15 / 25 / 40) and to the groups fire +
+ * spark + light (23) and ice + wind + dark (24; 4 / 8 / 12 / 20), added to the target's resistance in every elemental spell and special.
+ * The support types an original character gives come from X013's table 0x06087278; the data table's two extra columns per character
+ * (data/restored_friendships/characters.csv) take the place of the original's in their slot. EXP and Gold (types 4, 5) need no code (X013's
+ * results already use them): characters are given them in the same columns. Values and names: data/restored_friendships/types.csv
+ * (tools/builder/restored_friends.py). Catalog restored-friendships */
+#ifndef OPT_RESTORED_FRIENDSHIPS
+#define OPT_RESTORED_FRIENDSHIPS 0
 #endif
 
 /* X007 0x06056698 (x007_unit_sound): a character of the first tier (class 31 or below) plays S2's unpromoted track in

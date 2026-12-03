@@ -2,16 +2,24 @@
   "format": 2,
   "id": "tp-reserves-available-in-shops",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "RESERVES_IN_SHOPS"
   },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "RESERVES_IN_SHOPS"
+  ],
   "x-reference": {
     "translation_patcher_item": "Reserves Available in Shops",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-built": "1 Dec 2026 (branch core-fixes): engine switch RESERVES_IN_SHOPS (decomp/include/options.h; Definitive preset), S1's scene library function s1_my_bar_060604E8 (decomp/s1/scenes/lib_scnpipe_s1.c: the shop and blacksmith window start of X1MY_BAR, X1MY_RM, X1MY_RM2, X1RINOIN, X1SHOP_T) asks X002 export 20 for mode 0 (the force with its reserve) always; the original asks mode 1 (active party only) unless flag 0x22E. Checked on our engine: S1's other shops run S3's X023 (mode 0), S2's shop and blacksmith scene code asks mode 0, S3's X023 and X027 mode 0, the PD has no shop module of its own: nothing else needed."
 }

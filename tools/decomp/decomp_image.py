@@ -252,6 +252,16 @@ def main():
         banks, rep = item_text.image_banks(cue, a.item_text, a.out + '.text', a.s1_disc)
         files.update(banks)
         print('\n'.join(rep))
+    import rename_names                             # Rename characters (1 Dec 2026): the names of SF3_RENAMES in S3's room text, X5DREAM
+    names = rename_names.env_names()
+    if names:
+        data = open(files['X5DREAM.BIN'], 'rb').read() if 'X5DREAM.BIN' in files else rename_names._x5dream(cue)
+        new, rep = rename_names.apply(data, names)
+        print(*rep, sep='\n')
+        if new != data:
+            os.makedirs(a.out + '.rename', exist_ok=True)
+            files['X5DREAM.BIN'] = os.path.join(a.out + '.rename', 'X5DREAM.BIN')
+            open(files['X5DREAM.BIN'], 'wb').write(new)
     add = {}
     for x in a.add:
         n, _, p = x.partition('=')

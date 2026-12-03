@@ -31,6 +31,7 @@ import os, re, sys, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, '..', 'disc'), os.path.join(HERE, '..', 'data')]
 import x5lib                                    # noqa: E402
+import shared_lines                             # noqa: E402
 
 ICON_MAGIC = b'ELIC'
 ICON_CODE0 = 0x100
@@ -161,12 +162,17 @@ def transform(strings, mode, icons=True):
     return out, changed
 
 
-def bank(data, mode, block, name=''):
+def bank(data, mode, block, name='', lines=()):
     """a bank's bytes -> (the new bank's bytes, {item: (old, new)}); a bank with kanji of its own (the original Japanese
-    text) or not in layout S2 comes back as it is"""
+    text) or not in layout S2 comes back as it is. LINES: keys of tools/text/shared_lines.py's rows put at their ids; with MODE 0 and
+    no block the descriptions stay as they are (the lines alone)"""
     x = x5lib.X5(data, name)
     if x.layout != 'S2' or x.kanji_count: return bytes(data), {}
-    strings, changed = transform(x.strings, mode, icons=block is not None)
+    if mode or block is not None: strings, changed = transform(x.strings, mode, icons=block is not None)
+    else: strings, changed = [list(s) for s in x.strings], {}
+    if lines:
+        strings, done, _ = shared_lines.put(strings, lines)
+        if not mode and block is None and not done: return bytes(data), {}      # (the lines alone, none of them in this bank)
     out = x5lib.encode(strings, x.font_base, block or b'')
     out, _ = x5lib.compact(out, name)          # the context table to its last used context (the room the block takes)
     y = x5lib.X5(out, name)
@@ -210,26 +216,44 @@ def block_for(s3, s1=None, earth=None):
 
 def switch_spec(switches):
     """the spec for a build's switches (NAME or NAME=VALUE): WEAPON_TEXT's mode, else 'icons' with RESISTANCE_ICONS,
-    else '' (no step). (tools/builder/recipes.py item_text_spec is the same rule)"""
+    else '' (no step), then '+<key>' for each of shared_lines.py's rows whose switch is on (2 Dec 2026: Restored Friendships' Guard
+    line). (tools/builder/recipes.py item_text_spec is the same rule)"""
+    base = ''
     for o in switches or ():
         n, _, v = str(o).partition('=')
-        if n == 'WEAPON_TEXT' and v != '0': return v or '1'
-    return 'icons' if any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()) else ''
+        if n == 'WEAPON_TEXT' and v != '0': base = v or '1'; break
+    if not base and any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()): base = 'icons'
+    return '+'.join([base] + shared_lines.keys_for(switches)) if shared_lines.keys_for(switches) else base
+
+
+def split_spec(spec):
+    """'<'' | 'icons' | n>[+<key>...]' -> (the text part, [shared_lines keys])"""
+    toks = str(spec or '').strip().lower().split('+')
+    if toks[0] in ('', '0', 'none', 'icons') or toks[0].isdigit(): return toks[0], toks[1:]
+    return '', toks
 
 
 def parse_spec(spec):
-    """'icons' (the block alone: RESISTANCE_ICONS), '1' / '2' (WEAPON_TEXT's mode, the block too) -> (mode, icons)"""
-    spec = str(spec or '').strip().lower()
+    """'icons' (the block alone: RESISTANCE_ICONS), '1' / '2' (WEAPON_TEXT's mode, the block too), each with '+<key>' tokens that
+    parse_spec ignores (spec_lines has them) -> (mode, icons)"""
+    spec = split_spec(spec)[0]
     if spec in ('', '0', 'none'): return 0, False
     if spec == 'icons': return 0, True
     return int(spec), True
 
 
-def add_block(data, block, name=''):
-    """the bank with the icon block and nothing else changed (its strings encoded again, the table laid out tight)"""
+def spec_lines(spec):
+    """the shared_lines keys of a spec"""
+    return split_spec(spec)[1]
+
+
+def add_block(data, block, name='', lines=()):
+    """the bank with the icon block (and the shared lines of LINES) and nothing else changed (its strings encoded again, the table laid
+    out tight)"""
     x = x5lib.X5(data, name)
     if x.layout != 'S2' or x.kanji_count: return bytes(data)
-    out, _ = x5lib.compact(x5lib.encode(x.strings, x.font_base, block), name)
+    strings = shared_lines.put(x.strings, lines)[0] if lines else x.strings
+    out, _ = x5lib.compact(x5lib.encode(strings, x.font_base, block), name)
     return out
 
 
@@ -256,21 +280,26 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
     take (the S3 image: its sectors), else unchecked. LIMIT (bytes): a bank that would end past it takes the step without
     the icon block (the element names stay words, mode 1 keeps "Cursed"), or none if still too long"""
     mode, icons = parse_spec(spec)
-    if not mode and not icons: return {}, []
+    lines = spec_lines(spec)
+    if not mode and not icons and not lines: return {}, []
     block, line = block_for(s3, s1) if icons else (None, '')
     rep = [line] if line else []
     os.makedirs(out, exist_ok=True)
-    res, n, grow, plain = {}, 0, 0, []
+    res, n, grow, plain, no_lines, lines_only = {}, 0, 0, [], [], []
     for name, path in sorted(files.items()):
         d = open(path, 'rb').read()
         if not is_bank(d): continue
         for b in (block, None) if block else (None,):
-            if mode: new, ch = bank(d, mode, b, name)
-            elif b: new = add_block(d, b, name)
+            if mode or (lines and not b): new, ch = bank(d, mode, b, name, lines)
+            elif b: new = add_block(d, b, name, lines)
             else: new = d
             if not limit or len(new) <= limit: break
-        if limit and len(new) > limit: new = d
-        if b is None and block and new != d: plain.append(name)
+        if limit and len(new) > limit and lines:          # the full step does not fit: the shared lines alone (short), if that fits
+            alone, _ = bank(d, 0, None, name, lines)
+            if len(alone) <= limit: new = alone; lines_only.append(name)
+            else: new = d; no_lines.append(f'{name} ({len(alone)} bytes with the lines, {len(alone) - limit} past 0x{limit:X})')
+        elif limit and len(new) > limit: new = d; no_lines.append(name)
+        if b is None and block and new != d and name not in lines_only: plain.append(name)
         if new == d: continue
         if room and len(new) > room.get(name, len(new)):
             sys.exit(f'item text: {name} grows to {len(new)} bytes, past its {room[name]}')
@@ -281,9 +310,12 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
         res[name] = p
         n += 1
         grow = max(grow, len(new) - len(d))
-    rep.append(f'item text ({"descriptions shortened, mode %d" % mode if mode else "the icon block only"}): {n} banks, '
+    rep.append(f'item text ({"descriptions shortened, mode %d" % mode if mode else "the icon block only" if icons else "the shared lines only"}): {n} banks, '
                f'each laid out tight; the most one grew {grow} bytes' + (f'; within 0x{limit:X} bytes' if limit else '')
-               + (f'; without the icons (too long with them): {" ".join(plain)}' if plain else ''))
+               + (f'; without the icons (too long with them): {" ".join(plain)}' if plain else '')
+               + (f'; only the shared lines (the item text too long): {" ".join(lines_only)}' if lines_only else '')
+               + (f'; the bank stays as it was (too long): {" ".join(no_lines)}' if no_lines else ''))
+    if lines: rep.append('shared lines (data/text/shared_lines.csv): ' + ', '.join(lines))
     return res, rep
 
 

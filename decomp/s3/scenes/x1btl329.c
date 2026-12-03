@@ -870,7 +870,7 @@ ORIG(0x06061690) void unit88_join(void)
     u8 *rec = b9_unit_record(0x88);
 
     rec[0x97] = 1;
-    rec[120] = 0xA5;
+    MON_SET_ID(rec, 0xA5);          /* the type changes in place: with OPT_WIDE_MONSTER_IDS +0x72 holds the base type MON_ID reads (registry_monsters.h) */
     rec[0xA5] = 0;
     b9_set_ai_mode(0x88, 15);
 }
@@ -881,7 +881,7 @@ ORIG(0x060616CC) void unit88_hold(void)
     u8 *rec = b9_unit_record(0x88);
 
     rec[0x97] = 0;
-    rec[120] = 0x97;
+    MON_SET_ID(rec, 0x97);
     rec[0xA5] = 0;
 }
 

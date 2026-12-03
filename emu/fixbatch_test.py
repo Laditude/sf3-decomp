@@ -727,6 +727,132 @@ def pcm_return():
               f'calls off {[hex(x[0]) for x in ro[2]]} on {[hex(x[0]) for x in rh[2]]}')
 
 
+
+# ---- the core-fixes branch (1 Dec 2026): FIX_PD_YASHA_RULE, DIFFICULTY_ALWAYS, FIX_GAROSH_GROWTH, RESERVES_IN_SHOPS, PD_FRIENDSHIP_RATES ----
+# builds under TMP: b/off (X013 X018 X031 X033), b/on (X018 X031 X033 with DIFFICULTY_ALWAYS,FIX_GAROSH_GROWTH), b/bank_off and b/bank_on (X013 with
+# SCENARIO_BANKS, the second with FIX_PD_YASHA_RULE; HYBRID_EXTRA_CFLAGS=-I Work/banks/layer), b/fr_on (X013 with PD_FRIENDSHIP_RATES, decomp/include/
+# friendship_gen.h in place), scn_off / scn_on (scenes.py --disc S1 build X1RINOIN.BIN, SCENES_PACK=1, the second with -DOPT_RESERVES_IN_SHOPS=1)
+# (Work/tmp/corefix/run/mkbuilds.py makes the b/ ones); then Work/tmp/corefix/run/cases.py runs the five cases below.
+BANKB = 0x06025F04 + 1                                     # bank_campaign.bank (Work/banks/layer/banks_map.h)
+
+
+def _dirs(off, on):
+    os.environ['FIX_OFF'], os.environ['FIX_ON'] = off, on
+
+
+def yasha():
+    """FIX_PD_YASHA_RULE: x013_snapshot (export 0, 0x06080000) with a monster record of class 185 (+0x78; the PD's Yasha 0xB9, S3's Fortress Gate), plus one
+    of class 145 (a boss the rule is kept for), in S3's bank (0) and the PD's (3): the barrier byte (+0x9A) after. Off: b/off (X013 of the plain build:
+    no bank test); on: b/img_on, the X013.BIN of a Definitive image built with the switch (the bank test needs SCENARIO_BANKS, which only the relinked
+    modules of the scenario builds fit), BANKB (env CFX_BANKB, default bank_campaign.bank of Work/banks/layer's banks_map.h)"""
+    _dirs('b/off', 'b/img_on')
+    bankb = int(os.environ.get('CFX_BANKB', hex(BANKB)), 0)
+    for bank in (0, 3):
+        c = Case('X013', 0x06080000)
+        r = {i: rec(c, i) for i in (0x80, 0x85)}
+        c.plant(r[0x80] + 0x78, bytes([185])); c.plant(r[0x80] + 0x9A, bytes([0x01]))
+        c.plant(r[0x85] + 0x78, bytes([145])); c.plant(r[0x85] + 0x9A, bytes([0x01]))
+        c.plant(0x06087E98, be(0xFFFFFFFF)); c.plant(bankb, bytes([bank]))
+        ro, rh = c.run(0x06080000, ())
+        g = lambda x, i: x[1][0].get(r[i] + 0x9A, 'kept')
+        h = lambda v: v if isinstance(v, str) else hex(v)
+        print(f'[yasha rule, bank {bank} ({"S3" if bank == 0 else "PD"})] class 185 (0x80): barrier off {h(g(ro, 0x80))}, on {h(g(rh, 0x80))}; '
+              f'class 145 (0x85): off {h(g(ro, 0x85))}, on {h(g(rh, 0x85))}')
+
+
+def difficulty_always():
+    """DIFFICULTY_ALWAYS: x018_options (0x060895C8), the pad scripted (down x12, right x2, B), game byte 0x060214D1 clear (no COMPLETE save) and set:
+    the two difficulty flags after (0x11C, 0x11D) and the function's result (the sound test asked for)"""
+    _dirs('b/off', 'b/on')
+    PADP, FLAGS_ = 0x060214AE, 0x06030FA0
+    bit = lambda f: (FLAGS_ + (f >> 3), 1 << (f & 7))
+    for plus in (0, 1):
+        c = Case('X018', 0x06088000)
+        R = c.R
+        for a in (0x0600E59C, 0x06010C64, 0x06010D14, 0x060111C0, 0x060120D8, 0x060124DC, 0x060128E8, 0x06012FF8, 0x060139F8, 0x06013A80,
+                  0x0601706C, 0x06036830, 0x06036848, 0x06036860, 0x06036884, 0x060368C0, 0x060368D8, 0x060368E4, 0x060368FC, 0x06036920,
+                  0x0603692C, 0x0603698C, 0x060369EC):
+            c.stub(a, [0])
+        for a, v in ((0x06036818, SCR + 0x2000), (0x06036980, SCR + 0x2100), (0x06013C38, SCR + 0x2200), (0x06036878, SCR + 0x2300)):
+            c.stub(a, [v])
+        c.plant(SCR + 0x2000, bytes(0x400)); c.plant(0x060214D1, bytes([plus])); c.plant(0x060214AC, be(0, 2))
+        fa, fb = bit(0x11C), bit(0x11D)
+        R.restore(); cur = {fa[0]: R.c.rb(fa[0]), fb[0]: R.c.rb(fb[0])}
+        c.plant(fa[0], bytes([cur[fa[0]] & ~fa[1]])); c.plant(fb[0], bytes([cur[fb[0]] & ~fb[1]]))
+        script = [0] + [0x2000] * 12 + [0x8000] * 2 + [0x0100]
+        n = [0]
+
+        def tick(cpu):
+            v = script[min(n[0], len(script) - 1)]; n[0] += 1
+            cpu.ww(PADP, v)
+        res = []
+        for lab, mod, ovl in (('off', c.off, c.ovl_off), ('on', c.on, c.ovl_on)):
+            n[0] = 0
+            R.extra = ovl
+            R.c.stubs[0x06011560] = tick
+            r = R.run(mod, 0x060895C8, ())
+            m = r[1][0]
+            res.append(f'{lab}: flags 0x11C {int(bool(m.get(fa[0], 0) & fa[1]))} 0x11D {int(bool(m.get(fb[0], 0) & fb[1]))}, result {r[0]}')
+        print(f'[difficulty always, 0x060214D1 = {plus} (a COMPLETE save {"in storage" if plus else "not in storage"})] ' + '; '.join(res))
+
+
+def garosh():
+    """FIX_GAROSH_GROWTH: the bytes that differ between the builds (X033, X031), and x033_growth_promoted (0x0607871C) / x031_growth_promoted
+    (0x0604CEE0) for Garosh's class row (0x24 / 0x4C) at level 25 (his HP between its level-20 and level-30 values), the random draws stubbed to 0"""
+    _dirs('b/off', 'b/on')
+    for mod, base, fn, row in (('X033', 0x06078000, 0x0607871C, 0x0607C95D), ('X031', 0x0604C800, 0x0604CEE0, 0x06051121)):
+        c = Case(mod, base)
+        dif = [(base + i, a, b) for i, (a, b) in enumerate(zip(c.off, c.on)) if a != b]
+        print(f'[garosh {mod}] bytes differing off/on: {[(hex(a), hex(x), hex(y)) for a, x, y in dif]}; row at {row:08X}: '
+              f'{c.off[row - base]:#x} {c.off[row - base + 1]:#x} (character, class), HP curve off {list(c.off[row - base + 2:row - base + 10])}, on {list(c.on[row - base + 2:row - base + 10])}')
+        c.stub(0x060137BC, [0])
+        for lv in (19, 25, 30):
+            ro, rh = c.run(fn, (lv, 100, row + 2, 999))
+            print(f'    level {lv}: gain off {ro[0]}, on {rh[0]}')
+
+
+def reserves():
+    """RESERVES_IN_SHOPS: S1's shop and blacksmith window start (X1RINOIN 0x06060DAC, the library function in X1MY_BAR / X1MY_RM / X1MY_RM2 / X1RINOIN /
+    X1SHOP_T), game flag 0x22E clear: the mode the force list is asked for; then X002's list (export 20, 0x0602A9AC) in a state with one active and one
+    benched character of the group, for that mode"""
+    _dirs('scn_off', 'scn_on')
+    c = Case('X1RINOIN', 0x0605E000)
+    c.stub(0x0602A090, [0]); c.stub(0x06088048, [0]); c.stub(0x02431270, [2]); c.stub(0x060700F0, [0])
+    ro, rh = c.run(0x06060DAC, (1,))
+    force = lambda x: [cl for cl in x[2] if cl[0] == 0x02431270]
+    mo, mh = force(ro)[0][1][0], force(rh)[0][1][0]
+    print(f'[reserves in shops, S1 shop window start, flag 0x22E clear] force list called with mode off {mo}, on {mh}')
+    R = c.R                                                   # the state's X002 (resident) lists the force
+    for mode in (mo, mh):
+        R.restore()
+        gs = R.c.rl(0x0602A054)
+        R.c.wb(gs + 0x101, 1); R.c.wb(gs + 0x102, 1)
+        for i in range(0, 60): R.c.wb(0x06030FA0 + (i >> 1), 0)
+        R.c.wb(0x06030FA0 + 0, 0x91)                         # character 0: group 1, active (low nibble 1); character 1: group 1, reserve (high nibble 9)
+        n = R.c.call(0x0602A9AC, mode, SCR + 0x3000) & 0xFFFFFFFF
+        ids = [R.c.rw(SCR + 0x3000 + 2 * k) for k in range(n)]
+        print(f'    X002 export 20 mode {mode}: {n} characters {ids} (character 1 is in the reserve)')
+
+
+def friendship():
+    """PD_FRIENDSHIP_RATES: x013_pair_rate (0x06085FDC) for a pair the PD raises, one it lowers and one it leaves (the merged table, Work/data/merged/
+    friendship_pairs.csv: rate S3's, rate@PD the PD's); the table byte count and bytes that differ between the builds"""
+    import csv
+    _dirs('b/off', 'b/fr_on')
+    rows = list(csv.DictReader(open(W + '/data/merged/friendship_pairs.csv')))
+    pick = {}
+    for r in rows:
+        s3 = int(r['rate']); pd = s3 if r['rate@PD'] == 'same' else int(r['rate@PD'])
+        k = 'rises' if pd > s3 else 'falls' if pd < s3 else 'same'
+        pick.setdefault(k, (int(r['a'], 16), int(r['b'], 16), s3, pd))
+    c = Case('X013', 0x06080000)
+    dif = sum(1 for a, b in zip(c.off, c.on) if a != b)
+    print(f'[friendship rates] bytes differing in X013 off/on: {dif} (the table is 1,770 bytes; 196 pairs rise)')
+    for k in ('rises', 'falls', 'same'):
+        a, b, s3, pd = pick[k]
+        ro, rh = c.run(0x06085FDC, (a, b))
+        print(f'    pair {a:#x},{b:#x} (S3 {s3}, PD {pd}, {k}): x013_pair_rate off {ro[0]}, on {rh[0]}')
+
 CASES = {
     'parts_pool': parts_pool, 'pcm_return': pcm_return,
     'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
@@ -742,6 +868,7 @@ CASES = {
     'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
     'save_dir': save_dir, 'save_dir_pd': lambda: save_dir(True),
+    'yasha': yasha, 'difficulty_always': difficulty_always, 'garosh': garosh, 'reserves': reserves, 'friendship': friendship,
 }
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES):

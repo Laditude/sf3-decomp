@@ -171,6 +171,13 @@
 #ifndef BANK_PD_COMBAT
 #define BANK_PD_COMBAT      0
 #endif
+/* BANK_PD_COMBAT: the Special Battles' map in this image's numbering (game state +0x1A). The PD's own is its file 0x16A
+ * (PD_MAP.MPD); the Standalone's scene rows name the port's copy _PM016A.MPD, a file in an S3-only place (0x227 on the
+ * 3 Dec 2026 build), so banks_build.py gives the id in the flags (plan.json's ids) and x014_stage_of tests it. Without the
+ * flag the PD's own 0x16A */
+#ifndef BANK_PD_STAGE_MAP
+#define BANK_PD_STAGE_MAP   0x16A
+#endif
 /* (22 Nov 2026) a spell's name, message 0x4D2 + spell (X013's cast message, X003's text code 21). The PD has 77 spells
  * and S3's text 74 names, with the items' names right behind them (0x51C + item), so for the PD's spells 74-76 (Demon
  * Breath, Iom Beam, Poison Blow; the PD's own messages 0x3C0 + spell, 1034-1036) 0x4D2 + spell is an item's name. With

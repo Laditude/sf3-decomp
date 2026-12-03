@@ -1332,10 +1332,11 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #define RC_IF_NOT_HIT     if (!rchit)
 #define RC_FLUSH          if (RC_READY()) { RC_W(12) = 0; rc_vs_drop(0); }
 #define RC_DROP(id)       if (RC_READY()) { if (RC_W(12) && MEM32(RC_W(12)) == (u32)(id)) RC_W(12) = 0; rc_vs_drop((u32)(id) + 1); }
+#define RC_VDROP(id)      if (RC_READY()) rc_vs_drop((u32)(id) + 1)         /* (SCENE_REREAD_SKIP: a read-ahead not started: the file's virtual one dropped) */
 /* s1st_load_cb: the cache set up and the file's directory entry in range; the file's entry in the cache; the read to be kept when it ends; the bytes asked */
 #define RC_CB_DECL        u32 rcok = RC_READY() && (u32)id < MEM32(0x06024614), rce = 0, rcf = 0, rcr = RC_REQ(bytes), rcm = 0, rcp = 0, rcl = 0
-#define RC_CB_LOOKUP      MEM32(rec + 28) = 0; \
-    if (rcok) { \
+#define RC_CB_LOOKUP      if (!RR_SKIPPED) MEM32(rec + 28) = 0; \
+    if (rcok && !RR_SKIPPED) { \
         rc_lookup(id, to, offset, bytes, rcr, rec, slot, &rce, &rcf, &rcm, &rcp, &rcl); \
         if (rcm) \
             offset = rcp; \
@@ -1372,12 +1373,266 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 #define RC_IF_NOT_HIT
 #define RC_FLUSH
 #define RC_DROP(id)
+#define RC_VDROP(id)
 #define RC_CB_DECL
 #define RC_CB_LOOKUP
 #define RC_CB_NSCT
 #define RC_IF_MISS
 #define RC_CB_SEEKED
 #define RC_CB_KEEP
+#endif
+
+#if OPT_SCENE_REREAD_SKIP
+/* SCENE_REREAD_SKIP (options.h): a read whose destination still holds the file's bytes is not read. The state, for the one destination below (the
+ * leader's field sprite sheet, 0x002E8000) at RR_TAB (0x060FC480, 20 bytes): +0 the key of the last read of the sheet into it, +4 and +8 a Fletcher
+ * pair over ALL its bytes, +12 the state, +16 a Fletcher pair of a sample folded to one word. They are taken when that read had finished (in the job,
+ * after its callback: the sheet's callback, X008 0x060559D0, relocates the sheet in place, so the bytes that stay are the callback's result). Only a
+ * read with that callback is kept (a combat's packs, read into the same place, cost no pass); any other read into the place ends the entry. The state:
+ * 0 none, a record's address (0x06024400-0x060245FF): that read is under way and will be summed (an earlier read of the destination finishing
+ * meanwhile leaves it alone), 2 valid.
+ * The key is the file's directory entry (its two words: the disc address and the size, so another bank's file never matches), the byte offset and the
+ * bytes (a whole-file read: the directory's size). The Fletcher pair of the longwords (a += w; b += a, started at the length) detects any single
+ * change and any swap of two words. The sample (the first 512 bytes, where X005 writes, then every 16th longword) is compared first: a read-ahead is
+ * decided by it alone, a read goes on to the whole pass only when it agrees.
+ * Cost (counted by the engine in FRT ticks, RR_CNT +8..+23; Beetle, `Work/tmp/reread/cnt_*.txt`): a sample of 1,500 uncached longwords takes about 1 ms, a pass over
+ * the 86 KB sheet about 15 ms (extrapolated: 21,600 longwords at the same 20 cycles), against a read of 300 to 450 ms. The reads go through the cache-through
+ * mirror (0x20000000 +): no cache purge, no stale line (a cached pass after CCR = 0x11 read old bytes in Beetle: the first versions skipped read-aheads that
+ * they should not).
+ * Why this is safe where a pass cannot see: the tracing core's write log over the Definitive all-in-one's story runs (`emu/range_watch.py 0x002E8000
+ * 0x002FD000`) shows only the loader's copy loop (1ST 0x0601E874) and X005's relocation (0x0603D1xx, the callback) writing the sheet's place in field
+ * scenes (s1st_decompress and X014's code write there in combat windows only), and every loader read passes through s1st_load_cb, where any read that touches
+ * the place (to .. to + length over 0x002E8000-0x002FFFFF) ends the entry (rr_touch).
+ * RR_CNT (0x060FC4A0): four halfwords: skipped reads, skipped read-aheads, passes that differed, reads summed; then words: the ticks and the number of sample
+ * passes (+8, +12), of whole passes (+16, +20). */
+#define RR_TAB              0x060FC480
+#define RR_CNT              0x060FC4A0
+#define RR_MARK             3                          /* rec +28 of a record that is "read" by doing nothing (RAMCART_CACHE's values are 1, 2 and cartridge addresses) */
+#define RR_MAXLEN           0x18000                    /* the longest sheet kept (the place is 0x002E8000-0x002FFFFF) */
+#define RR_E(i)             (RR_TAB + (i) * 20)
+#define RR_BUMP(n)          MEM16(RR_CNT + (n) * 2) = MEM16(RR_CNT + (n) * 2) + 1
+#define RR_N                1
+#define RR_SHEET_CB         0x060559D0                 /* X008 x008_sheet_register: the callback of the leader's sheet read */
+#define RR_FRC()            ((MEM8(0xFFFFFE12) << 8) | MEM8(0xFFFFFE13))      /* the free-running timer (SGL_FRC; SGL sets it to phi / 128) */
+
+/* a destination's entry, else -1: the leader's field sprite sheet (X008 0x060559E4, 0x002E8000). (The item pictures, 0x002D0000, are read after
+ * the screen lights: skipping them saves no black screen.) */
+static inline __attribute__((always_inline)) s32 rr_idx(u32 to)
+{
+    return to == 0x002E8000 ? 0 : -1;
+}
+
+static inline __attribute__((always_inline)) u32 rr_dest(s32 i)
+{
+    return 0x002E8000 + i * 0;
+}
+
+/* a read's key: the file's directory entry, the offset and the bytes */
+static inline __attribute__((always_inline)) u32 rr_key(u32 d, u32 off, u32 len)
+{
+    u32 k = MEM32(d);
+    k = (k * 0x01000193) ^ MEM32(d + 4);
+    k = (k * 0x01000193) ^ off;
+    k = (k * 0x01000193) ^ len;
+    return k ? k : 1;
+}
+
+/* the Fletcher pair of len bytes at `to` (work RAM, 4-byte aligned), every longword (the last partial one masked) or, with `sample`, the first 128 longwords
+ * and every 16th after them (folded: *h1 ^ *h2 is the sample's word). Read through the cache-through mirror; the cost is counted */
+static inline __attribute__((always_inline)) void rr_sum(u32 to, u32 len, u32 sample, u32 *h1, u32 *h2)
+{
+    u32 p = (to & 0x0FFFFFFF) | 0x20000000, a = len, b = 0, n = len >> 2, k, w, t0 = RR_FRC(), c = RR_CNT + (sample ? 8 : 16);
+    if (sample) {
+        for (k = 0; k < 128 && n; k++, n--, p += 4) {
+            a += MEM32(p);
+            b += a;
+        }
+        for (; n; n = n > 16 ? n - 16 : 0, p += 64) {
+            a += MEM32(p);
+            b += a;
+        }
+    } else {
+        for (; n >= 4; n -= 4, p += 16) {
+            a += MEM32(p);
+            b += a;
+            a += MEM32(p + 4);
+            b += a;
+            a += MEM32(p + 8);
+            b += a;
+            a += MEM32(p + 12);
+            b += a;
+        }
+        for (; n; n--, p += 4) {
+            a += MEM32(p);
+            b += a;
+        }
+        if (len & 3) {
+            w = MEM32(p) & ((len & 3) == 1 ? 0xFF000000u : (len & 3) == 2 ? 0xFFFF0000u : 0xFFFFFF00u);
+            a += w;
+            b += a;
+        }
+    }
+    *h1 = a;
+    *h2 = b;
+    MEM32(c) = MEM32(c) + ((RR_FRC() - t0) & 0xFFFF);
+    MEM32(c + 4) = MEM32(c + 4) + 1;
+}
+
+/* a read of file d / offset / length touching the sheet's place (0x002E8000-0x002FFFFF) ends the entry, whatever it is */
+static inline __attribute__((always_inline)) void rr_touch(u32 to, u32 len)
+{
+    if (to < 0x00300000 && to + len > 0x002E8000)
+        MEM32(RR_E(0) + 12) = 0;
+}
+
+/* the bytes asked as a length: a whole-file read (more than 0xFFFFF) is the directory's size */
+static inline __attribute__((always_inline)) u32 rr_len(u32 d, s32 bytes)
+{
+    return bytes > 0xFFFFF ? MEM32(d + 4) : (u32)bytes;
+}
+
+/* entry i holds the file of key `key` and its destination still gives its sample (and, with `full`, every longword's pair) */
+static inline __attribute__((always_inline)) u32 rr_intact(s32 i, u32 key, u32 len, u32 full)
+{
+    u32 e = RR_E(i), h1, h2;
+    if (MEM32(e) != key || MEM32(e + 12) != 2 || !len || len > RR_MAXLEN)
+        return 0;
+    rr_sum(rr_dest(i), len, 1, &h1, &h2);
+    if ((h1 ^ h2) != MEM32(e + 16)) {
+        RR_BUMP(2);
+        return 0;
+    }
+    if (!full)
+        return 1;
+    rr_sum(rr_dest(i), len, 0, &h1, &h2);
+    if (h1 == MEM32(e + 4) && h2 == MEM32(e + 8))
+        return 1;
+    RR_BUMP(2);
+    return 0;
+}
+
+/* a read-ahead (no address) of a file whose bytes a destination still holds: not started. If they did change in a place the sample missed, the
+ * read that follows is made on its own, as every read without a read-ahead is */
+static inline __attribute__((always_inline)) u32 rr_ahead(s32 id, s32 offset, s32 bytes)
+{
+    u32 d, key, len;
+    s32 i;
+    if ((u32)id >= MEM32(0x06024614))
+        return 0;
+    d = MEM32(0x06024618) + id * 12;
+    len = rr_len(d, bytes);
+    key = rr_key(d, offset, len);
+    for (i = 0; i < RR_N; i++)
+        if (rr_intact(i, key, len, 0)) {
+            RR_BUMP(1);
+            return 1;
+        }
+    return 0;
+}
+
+/* a read into a destination of the table (rec: its record, just set; slot: the file's load slot, 0 none): 1 when it is not to be read. The skip
+ * needs the key and checksums to agree and no other queued read of the file or touching the region; it closes the read-ahead that the file's slot may
+ * hold. Not skipped: the entry takes this read's key, pending on this record (the job fills in its checksums when the read has finished) */
+static inline __attribute__((always_inline)) u32 rr_decide(s32 id, u32 to, s32 offset, s32 bytes, u32 rec, u32 slot, u32 cb)
+{
+    u32 d, key, len, r, rt, rl, e;
+    s32 i = rr_idx(to);
+    if ((u32)id >= MEM32(0x06024614))
+        return 0;
+    if (i < 0) {                                   /* another destination: a read that reaches the sheet's place ends its entry */
+        d = MEM32(0x06024618) + id * 12;
+        rr_touch(to, rr_len(d, bytes));
+        return 0;
+    }
+    if (cb != RR_SHEET_CB) {                       /* not the sheet's read: whatever it brings, the destination is not known by any key now (X008's sheet
+                                                    * register 0x060559D0 relocates a sheet's lists once, +16 still below 0x200000: run again on its result it only
+                                                    * enters the sheet's slots again) */
+        MEM32(RR_E(i) + 12) = 0;
+        MEM32(RR_E(i)) = 0;
+        return 0;
+    }
+    d = MEM32(0x06024618) + id * 12;
+    len = rr_len(d, bytes);
+    key = rr_key(d, offset, len);
+    e = RR_E(i);
+    if (rr_intact(i, key, len, 1)) {
+        for (i = 0; i <= 15; i++) {
+            r = LOAD_REC(i);
+            if (r == rec || !MEM32(r + 24))
+                continue;
+            rt = MEM32(r + 4);
+            rl = MEM32(r + 12) > 0xFFFFF ? 0x100000 : MEM32(r + 12);
+            if (MEM32(r) == (u32)id || (rt < to + len && to < rt + rl))
+                break;
+        }
+        if (i > 15 && (!slot || !MEM32(slot + 4) || MEM32(slot + 4) == ((len + 0x7FF) >> 11))) {      /* (a stream under way in the file's slot must be this read's own read-ahead: its sectors) */
+            if (slot && MEM32(slot + 4)) {
+                gfs_1A344(MEM32(slot + 8));
+                gfs_close(MEM32(slot + 8));
+                MEM32(slot + 4) = 0;
+                MEM32(slot + 8) = 0;
+                MEM32(slot) = 0;
+            }
+            MEM32(rec + 12) = len;
+            RR_BUMP(0);
+            return 1;
+        }
+    }
+    MEM32(e + 12) = rec;
+    MEM32(e) = key;
+    return 0;
+}
+
+/* a finished read's destination (record rec, its bytes in): the entry whose pending read it is gets its checksums and state 2 */
+static inline __attribute__((always_inline)) void rr_done(u32 rec)
+{
+    u32 h1, h2, e, len = MEM32(rec + 12);
+    s32 i = rr_idx(MEM32(rec + 4));
+    if (i < 0 || !len || len > RR_MAXLEN)
+        return;
+    e = RR_E(i);
+    if (MEM32(e + 12) != rec)
+        return;
+    rr_sum(MEM32(rec + 4), len, 0, &h1, &h2);
+    MEM32(e + 4) = h1;
+    MEM32(e + 8) = h2;
+    rr_sum(MEM32(rec + 4), len, 1, &h1, &h2);
+    MEM32(e + 16) = h1 ^ h2;
+    MEM32(e + 12) = 2;
+    RR_BUMP(3);
+}
+#define RR_JOB_DECL         u32 rrdone = 0
+#define RR_SKIPPED          rrskip
+#define RR_ACT              (MEM32(LOAD_REC(LOAD_INDEX) + 24) && MEM32(LOAD_REC(LOAD_INDEX) + 28) == RR_MARK)     /* a skipped read is in the job's hands: GFS idle is no reason to stop */
+#define RR_GFS_STATE(c)     if (MEM32(rec + 28) == RR_MARK) { \
+            stat = 0; \
+            bytes = MEM32(rec + 12); \
+            rrdone = 1; \
+        } else c
+#define RR_JOB_DONE         if (!rrdone && bytes >= (s32)MEM32(rec + 12)) \
+            rr_done(rec)
+#define RR_UNLESS_SKIP      if (!rrdone)
+#define RR_IF_NOT_SKIP      if (MEM32(rec + 28) != RR_MARK)
+#define RR_CB_DECL          u32 rrskip = 0
+#define RR_CB_EARLY         if (!to && rr_ahead(id, offset, bytes)) { \
+        RC_VDROP(id); \
+        return 99; \
+    }
+#define RR_CB_CHECK         MEM32(rec + 28) = 0; \
+    if (to && (rrskip = rr_decide(id, to, offset, bytes, rec, slot, cb))) \
+        MEM32(rec + 28) = RR_MARK
+#define RR_IF_MISS          if (!rrskip)
+#else
+#define RR_JOB_DECL
+#define RR_SKIPPED          0
+#define RR_ACT              0
+#define RR_GFS_STATE(c)     c
+#define RR_JOB_DONE
+#define RR_UNLESS_SKIP
+#define RR_IF_NOT_SKIP
+#define RR_CB_DECL
+#define RR_CB_EARLY
+#define RR_CB_CHECK
+#define RR_IF_MISS
 #endif
 
 #if OPT_FIX_CD_STALL
@@ -1399,6 +1654,7 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     s32 out[3], stat, bytes, i;
     u32 rec, cell;
     RC_JOB_DECL;
+    RR_JOB_DECL;
 #if OPT_FIX_CD_STALL
     if (LOAD_STOP)
         s1st_load_unstall();                /* the stall watch: may lift the pause (options.h); without the fix the
@@ -1411,11 +1667,11 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     gfs_1A51C(&out[0]);
     gfs_1B2D0(&out[1], &out[2], &stat);
     RC_JOB_ACTIVE;
-    if (stat == 0 && !RC_ACT)
+    if (stat == 0 && !RC_ACT && !RR_ACT)
         LOAD_STOP = 1;
     rec = LOAD_REC(LOAD_INDEX);
     if (MEM32(rec + 24) == 1) {
-        RC_GFS_STATE(gfs_1A3B0(LOAD_FILE, &stat, &bytes));
+        RC_GFS_STATE(RR_GFS_STATE(gfs_1A3B0(LOAD_FILE, &stat, &bytes)));
         if (DEBUG_ON && stat < 0) {
             s1st_print_str(0x06011C60, s1st_text_cell(23, 1));
             s1st_print_hex(stat, s1st_text_cell(32, 1));
@@ -1428,8 +1684,10 @@ ORIG(0x06011CA0) void s1st_load_job(void)
             RC_JOB_DONE;
             if (MEM32(rec + 16))
                 ((void (*)(u32))MEM32(rec + 16))(MEM32(rec + 20));
+            RR_JOB_DONE;
             MEM32(rec + 24) = 0;
             RC_UNLESS_CACHED
+            RR_UNLESS_SKIP
             MEM32(LOAD_SLOT + 4) -= (bytes + 0x7FF) / 0x800;
             if ((s32)++LOAD_INDEX > 15)
                 LOAD_INDEX = 0;
@@ -1451,6 +1709,7 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     if (MEM32(rec + 24) == 2) {
         RC_JOB_HIT;
         RC_IF_NOT_HIT
+        RR_IF_NOT_SKIP
         {
         if (DEBUG_ON) {
             s1st_E884(MEM32(rec + 4), s1st_text_cell(16, 27));
@@ -1629,6 +1888,7 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
     s32 h = 0;
     u32 slot = 0, rec;
     RC_CB_DECL;
+    RR_CB_DECL;
     for (;;) {
         for (n = 0, i = 0; i <= 15; i++)
             if (MEM32(LOAD_REC(i) + 24))
@@ -1657,6 +1917,7 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
             h = MEM32(slot + 8);
             break;
         }
+    RR_CB_EARLY;
     LOAD_BUSY = 1;
     rec = LOAD_REC(MEM32(0x06024604));
     MEM32(rec) = id;
@@ -1666,8 +1927,10 @@ ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb,
     MEM32(rec + 16) = cb;
     MEM32(rec + 20) = arg;
     MEM32(rec + 8) = offset;
+    RR_CB_CHECK;
     RC_CB_LOOKUP;
     RC_IF_MISS
+    RR_IF_MISS
     {
     if (k == 8) {
         do {
@@ -2578,6 +2841,36 @@ ORIG(0x06012FF8) s32 s1st_decompress(u32 src, u32 dst)
                 return 0;
             off = w >> 5;
             n = (w & 31) + 2;
+#if OPT_COMBAT_FAST_LOAD
+            /* the same words, with the reads of the output (about 9 cycles a halfword, the stores 1) cut: an offset of 1 repeats the word before, read once; else
+             * pairs read as one long from a 4-aligned source (a first single word when it is not: the source is then a word behind the output, so a pair
+             * read is only ever of words already stored) */
+            if (off == 1) {
+                u16 v = d[-1];
+                do {
+                    *d++ = v;
+                } while (--n);
+                continue;
+            }
+            if (off > 1) {
+                const volatile u16 *sp = d - off;
+                if ((u32)sp & 2) {
+                    *d++ = *sp++;
+                    n--;
+                }
+                while (n >= 2) {
+                    u32 x = *(const volatile u32 *)sp;
+                    d[0] = (u16)(x >> 16);
+                    d[1] = (u16)x;
+                    sp += 2;
+                    d += 2;
+                    n -= 2;
+                }
+                if (n)
+                    *d++ = *sp;
+                continue;
+            }
+#endif
             do {
                 *d = d[-off];
                 d++;
@@ -2777,8 +3070,13 @@ ORIG(0x06013814) void s1st_tex_reset(s32 kind)
  * is too long for its slot (280 bytes in 228) and stays the original's code in a packed build unless the shorter search lets it be placed:
  * with the switch off it is the original's code as before; the guard against option code in a kept function (hybrid.py --pack-keep) would
  * refuse the off build for an option that only makes a function quicker */
+/* OPT_COMBAT_FAST_LOAD: the search's walk along an occupied run, four entries a test (the same first free entry or the table's end: the loop leaves a group at the
+ * first entry of -1 and the single steps after it settle the exact place; entries past the end are read as the single walk would read them, never used). The
+ * texture map's first 1,500 entries are usually the walk, about 12 cycles an entry as single steps (87,000 steps and 2.1 V at a combat's start) */
+/* (3 Dec) one definition, the switch as a constant if: the PC build turns an #if around statements into an expression (?:) and failed */
+#define TEX_SKIP_OCCUPIED   { if (OPT_COMBAT_FAST_LOAD) while (p + 4 <= e && p[0] != -1 && p[1] != -1 && p[2] != -1 && p[3] != -1) p += 4; while (p < e && *p != -1) p++; }
 #if OPT_FIX_SLOWDOWN
-#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         while (p < e && *p != -1)                                                                                          p++;                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
+#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         TEX_SKIP_OCCUPIED                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
 #else
 #define TEX_ALLOC_FIRST_FIT
 #endif

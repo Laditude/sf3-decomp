@@ -804,9 +804,9 @@ item.menu-message-speed.summary	The Message Speed row of the options menu.
 item.menu-sky-tint.description	0: each battle's own tint; 1-10: one of the Premium Disc's ten tints on every battle's combat scenes. Default 0.
 item.menu-sky-tint.name	Sky Tint
 item.menu-sky-tint.summary	One of the Premium Disc's ten battle tints on every battle.
-item.menu-smart-target.description	On: the target cursor starts on the weakest unit; Off: on the lowest id first (round 37). Not ready yet: the row is built, what it does comes later.
+item.menu-smart-target.description	On (the default): the original Scenario 2, Scenario 3 and Premium Disc targeting: a healing spell or item starts the cursor on the most hurt ally (lowest HP first). Off: the original Scenario 1 targeting: heals start on the first unit in the game's fixed scan order, whoever is hurt. Attacks, attack spells and other items start on the first unit in that scan order in every game (the map's top row first, then left to right; not the nearest). Not ready yet: the row is built.
 item.menu-smart-target.name	Smart Target
-item.menu-smart-target.summary	The target cursor starts on the weakest unit.
+item.menu-smart-target.summary	Healing starts on the most hurt ally (the Scenario 2/3 way) or on the first in reach (Scenario 1).
 item.menu-sound-channel.description	Mono or stereo sound as the original's Sound option, and Mute (all game sound off; films and the sound test are still heard). Without this item the row is left off the options menu.
 item.menu-sound-channel.name	Sound Channel
 item.menu-sound-channel.summary	The Sound Channel row of the options menu.
@@ -946,10 +946,12 @@ item.remove-slowdown.notes	On real hardware this depends on measurement, and it 
 item.remove-slowdown.summary	Removes slowdown from the game, keeping it at 30 FPS.
 item.remove-slowdown.target_notes.cart	On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.
 item.remove-slowdown.target_notes.none	On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.
-item.rename-characters.changes	Names of characters other than the heroes
-item.rename-characters.description	A table in the builder lists the characters other than the heroes; type the name you want for each. The builder writes the new names into the game's text when it builds, so this works in every template. The table is planned.
+item.rename-characters.changes	Scenario 3's room text bank (X5DREAM) holds each character's name, which a new game copies into the character's record: the builder writes your names there\nNo line of dialogue is edited: the game prints names from the records\nLeaving a name as it is changes nothing in the build
+item.rename-characters.description	Opens a window in the builder with a list of the characters of the scenarios in your build, each with its current name and a field for a new one. The window shows what fits before you type (the longest name each place allows, the characters the font has) and refuses a name that does not. The builder writes the names into the game's text when it builds, so this works in every template, and leaving every name as it is gives the same disc as a build without the item.\n\nThe new name is the one the menus, status pages, shops and dialogue print. For the three heroes (Synbios, Medion and Julian) it is also the name a new game's name entry starts from.
 item.rename-characters.name	Rename characters
-item.rename-characters.summary	Change the names of characters other than the heroes, in the builder.
+item.rename-characters.setting.names.help	Opens the window with the list of characters. The names are saved with your choice.
+item.rename-characters.setting.names.label	Names
+item.rename-characters.summary	Rename the characters in a window of the builder.
 item.reserves-always-accessible.changes	The active force follows the next battle's deployment limit; the HQ's reserve turns pages with L and R; any team in Battle Mode
 item.reserves-always-accessible.description	The active force is kept to the deployment limit of the next battle the story leads to (12 when no battle is known). When the force is larger, the highest levels stay and the rest wait in the reserve; the leader is never moved. When it is smaller, the highest levels in the reserve fill the empty places, as the HQ does. The leaders and Gracia stay in the force. A new member joins the force if there is room, otherwise the reserve. In a battle with several forces, each force is kept to its own limit the same way.\n\nThe Reserves screen opens at the HQ as before. Its reserve turns pages of nine with L and R, as the Premium Disc's Battle Mode does, so any number of recruits fits. Each force (Synbios's, Medion's, Julian's) has its own reserve. The Premium Disc's Battle Mode opens with the force chosen the same way; any team can go into its battles, Synbios too can stay behind, and the member with the highest character number leads.\n\nIt turns itself on when a mod adds characters, since only then can you have more recruits than a battle takes. You can also tick it by hand.
 item.reserves-always-accessible.name	Reserves always accessible
@@ -984,6 +986,10 @@ item.save-list-faces-fix.summary	The save list's fifth column shows the right cl
 item.scenario-1-hq-bookcase.description	Adds Scenario 3's bookcase to Synbios' HQ, in the same place as in the later scenarios (where Scenario 1 has two crates). For now its front opens Scenario 3's records, as a placeholder: they follow Scenario 3's story, so few entries show. With the HQ Bestiary its back opens the Bestiary.
 item.scenario-1-hq-bookcase.name	Scenario 1 HQ bookcase added
 item.scenario-1-hq-bookcase.summary	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
+item.scene-reread-skip.changes	The leader's field sprites are not read again at a scene change when memory still holds them exactly
+item.scene-reread-skip.description	Every time you go through a door or onto another map, the game reads the leader's field sprites (about 85 KB, 40 to 45 sectors) from the disc again before the picture comes back, although the memory they go to often still holds them from the last place. With this, the game keeps a note of which file it last read there and a checksum of a sample of the bytes (the start of the file and one longword in 16, taken when the read finished); the next time it is asked for the same file it checks the note and the sample, that nothing else is queued for that memory and that nothing has been read over it since, and if all agree it does not read the file and goes on as if it had. If anything differs, or anything is in doubt, the file is read as before.\n\nNothing you see changes except a shorter black screen at the scene changes where the sprites were still there (a little under half of them in Scenario 1 play, more in Scenario 3). Songs start at the same points, and the changed timing can make random outcomes differ. It needs no cartridge; it works beside the RAM cartridge cache, and with that on the check comes first.
+item.scene-reread-skip.name	Faster scene changes
+item.scene-reread-skip.summary	Going through a door or onto another map reads the leader's sprites from the disc again only when the memory no longer holds them: a shorter black screen.
 item.single-weapon.description	Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.\n\nA character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead.\n\nThe drawn type is not shown in the game.\n\nOnly the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon.
 item.single-weapon.name	Single Weapon
 item.single-weapon.summary	Each character can only use one randomly chosen weapon type.
@@ -1396,6 +1402,7 @@ msg.build.engine_parts_one	{count} engine part
 msg.build.films.one_of_kind_logo	This edition can play exactly one Sega logo film for now: tick one under Films (a random choice among several is built on the Definitive Standalones).
 msg.build.films.one_of_kind_opening	This edition can play exactly one opening film for now: tick one under Films (a random choice among several is built on the Definitive Standalones).
 msg.build.films.s3_ending_kept	This edition keeps Scenario 3's ending film for now: tick it under Films.
+msg.build.friend_rates_failed	Couldn't read the friendship rates from your Scenario 3 and Premium Disc discs ({why}). Check both discs are the originals, or turn off the Premium Disc friendship rates.
 msg.build.fromdisc.cached	The scenario's files made from your discs are ready from an earlier build.
 msg.build.fromdisc.checking	Checking your discs, and what was made from them in an earlier build.
 msg.build.fromdisc.info	Made from your discs at the first build with them, then kept
@@ -1432,6 +1439,8 @@ msg.build.rebuilding_the_engine_parts_stopped_with	Rebuilding the engine parts s
 msg.build.rebuilding_the_scene_files_stopped_with	Rebuilding the scene files stopped with an error. The lines above say where.
 msg.build.rebuilding_the_spell_effects_stopped_with	Rebuilding the spell effects stopped with an error. The lines above say where.
 msg.build.rebuilt_game_ready_scenes_scene_files	Rebuilt game ready: {scenes} scene files and {parts} engine parts. Writing the image...
+msg.build.renames	Writing {count} character names into the game's text.
+msg.build.restored_friends_failed	Couldn't read the Restored Friendships data ({why}). Check the data/restored_friendships files and that your Scenario 3 disc is linked, or turn off Restored Friendships.
 msg.build.revised_soundtrack_done	Revised Soundtrack: {count} battle music entries placed in Scenario 3's tables.
 msg.build.revised_soundtrack_refused	Revised Soundtrack stopped: {why}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
@@ -1675,6 +1684,7 @@ msg.plan.storage_buffer	The save is {bytes} bytes; the file menu has room for {r
 msg.plan.storage_group	{group} ({bytes} bytes, for {mods})
 msg.plan.storage_groups	Save storage keeps {groups}: {bytes} bytes in all.
 msg.plan.storage_picked	your choice
+msg.plan.text_choice_bank_sizes	The original Japanese text of the {slot} has {count} text banks of {small} to {large} bytes (the largest is {largest}). They don't leave room for GFS's directory table in main memory, so it goes on the 4 MB RAM cartridge.
 msg.plan.text_choice_needs_the_japanese_disc	The original Japanese text needs the original Japanese {slot} (Discs tab).
 msg.plan.text_choice_needs_the_translation	The English translation needs the translated {slot} image, or the original disc with the translation's patch folder linked (Discs tab).
 msg.plan.the_4_mb_ram_cartridge_the	The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.
@@ -1706,6 +1716,17 @@ msg.plan.this_builder_can_t_make_name	This builder can't make {name} yet.
 msg.plan.this_is_game	This is {game}.
 msg.plan.this_is_game_not_slot	This is {game}, not {slot}.
 msg.plan.turn_the_emulator_s_on	Turn the emulator's on
+msg.rename.cannot_type	{char} can't be typed here: use the keyboard's letters, digits and punctuation, or the half-width katakana.
+msg.rename.empty	Type a name.
+msg.rename.mark_first	A name can't start with a dakuten mark.
+msg.rename.no_bank	The Scenario 3 image's room text (X5DREAM) could not be read.
+msg.rename.no_disc	Link your Scenario 3 image on the Discs tab: the names and the font are read from it.
+msg.rename.no_glyph	The game text font does not draw {char}.
+msg.rename.no_such_character	There is no character {id} in the name table.
+msg.rename.no_tools	The names need the project's tools, which this builder does not have here.
+msg.rename.plan_name	{name}: character {who}: {why}
+msg.rename.too_long	{chars} characters is more than the {max} a character's record holds.
+msg.rename.too_wide	{px} px is wider than the {max} px the game's menus and windows are laid out for ({chars} letters).
 msg.server.a_build_is_already_running	A build is already running.
 msg.server.building_output_name	Building {output_name}
 msg.server.folder_not_found	Folder not found.
@@ -2242,6 +2263,41 @@ ui.randomizer.the_randomizer_as_a_mod_of	The randomizer as a mod of a builder im
 ui.randomizer.the_same_seed_and_choices_give	The same seed and choices give the same disc.
 ui.randomizer.this_form_is_the_planned_shape	This form is the planned shape. Until it works here, the project's randomize tool makes randomized discs (docs/RANDOMIZER.md).
 ui.randomizer.who_can_replace_whom	Who can replace whom
+ui.rename.col_id	No.
+ui.rename.col_in	In
+ui.rename.col_new	New name
+ui.rename.col_now	Name now
+ui.rename.count_changed	{count} names changed
+ui.rename.count_none	No names changed
+ui.rename.done	Done
+ui.rename.filter	Find a character
+ui.rename.footnote	Saves you have already made keep the names they were made with. A few lines of dialogue spell a name out in words (such as "the Julian army" or "the Thousand Year War"); they are not changed, only the name the game prints through its name codes is.
+ui.rename.hero	Hero
+ui.rename.intro	Type a new name for any character of the scenarios this build holds ({scenarios}); a field left empty keeps the character's name. The names are saved with your choice, written into the game's text when the disc is built, and listed in the build record, so a rebuild gives the same disc.
+ui.rename.item_off	Rename characters is switched off in this build. The names you type are kept, but the build ignores them until you switch the item on.
+ui.rename.limit_entry	A new game offers these three heroes' names in its name entry, starting from the name you give here; typing a new one there takes up to {typed} characters.
+ui.rename.limit_entry_h	Name entry (Synbios, Medion, Julian)
+ui.rename.limit_font	Only characters the game's text font draws can be used: the keyboard's letters, digits and punctuation, and the half-width katakana. Any other code the font has can be written as two hex digits in braces.
+ui.rename.limit_font_h	Characters
+ui.rename.limit_record	At most {max} characters. The game keeps each name in the character's record (14 bytes), which the save file holds, and the message code that prints a name copies the whole record.
+ui.rename.limit_record_h	Saved record and dialogue
+ui.rename.limit_windows	No wider than {px} pixels, the width of the widest name the game already draws in them ({widest}). Narrow letters leave room for more of them, wide ones for fewer.
+ui.rename.limit_windows_h	Menus, status pages and shops
+ui.rename.limits	What fits
+ui.rename.loading	Reading the characters and the font from your Scenario 3 image...
+ui.rename.meter	{chars} of {max} characters, {px} of {pxmax} px
+ui.rename.meter_now	{chars} characters, {px} of {pxmax} px now
+ui.rename.new_name_for	New name for {name}
+ui.rename.not_kept	The name is not kept.
+ui.rename.open	Rename characters...
+ui.rename.reset	Reset all
+ui.rename.same	The same as now: nothing changes.
+ui.rename.show_characters	Show the characters the font has
+ui.rename.summary_count	{count} names set
+ui.rename.summary_none	No names set
+ui.rename.title	Rename characters
+ui.rename.unavailable	The window could not be opened.
+ui.rename.will_be_named	Will be used.
 ui.review.a_report_of_every_change_against	A report of every change against the original game, with the details folded away, is planned: the build will write it beside the image. It isn't built yet.
 ui.review.built_for_target_saves_to_save	Built for {target}; saves to {save_target}; text in {language}.
 ui.review.change_report	Change report

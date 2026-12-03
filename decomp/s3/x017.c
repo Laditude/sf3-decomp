@@ -10,6 +10,13 @@
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a unit without a portrait shown with its sprite */
+#if OPT_RESTORED_FRIENDSHIPS
+#if defined(__has_include) && __has_include("restored_friends_gen.h")
+#include "restored_friends_gen.h"      /* OPT_RESTORED_FRIENDSHIPS: rf_name, the names of the friendship types 15-24 (the build's types.csv) */
+#else
+#include "restored_friends.h"
+#endif
+#endif
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
 
 /* X002 (0x0602A000) */
@@ -1865,6 +1872,26 @@ ORIG(0x0608C720) void x017_fc_level(u32 win, s32 unit, s32 v, u32 mode)
 #define FC_POINTS(win, unit, other, y) do { } while (0)
 #endif
 
+#if OPT_RESTORED_FRIENDSHIPS
+/* OPT_RESTORED_FRIENDSHIPS: the friendship tab's words for the restored support types (15-24; message 0x18A + type reads other texts there). Each
+ * type of the pair (sp: X013 export 6's {type, value} words) of 15 or more is a line: "+" and its value at the pair's level, then its name
+ * (types.csv, drawn as text from rf_name's four words), 13 down for the second; the originals' words are not drawn for such a pair */
+static inline __attribute__((always_inline)) void x017_rf_words(u32 win, const s32 *sp)
+{
+    u32 nm[5];
+    s32 k, y = TRV(X017_FRIEND_TEXT_Y);
+    for (k = 0; k <= 2; k += 2) {
+        if (sp[k] < 13) continue;           /* 13 (Guard) too: 14 does not occur */
+        nm[0] = nm[1] = nm[2] = nm[3] = nm[4] = 0;
+        rf_name(sp[k], nm);
+        x003_string(S_PLUS, win, 0, y);
+        x003_number(sp[k + 1], 2, win, 4, y);
+        x003_string((u32)nm, win, 24, y);
+        y += 13;
+    }
+}
+#endif
+
 /* the friendship page: part 0 its head, the members (the unit left out, ten from FR_TOP) and the stats; 1 the members
  * redrawn; 2 the supports FRIEND gives (X013 export 6: "+" and the value at the type's row); 3 the friendship level
  * (0x185 + level), 4 its words (0x18A, or 0x18A + the first type, with pairs of types 14-18). Parts 1-4 need two
@@ -1949,6 +1976,10 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
         x003_style_reset();
         if (x013_pair_support(unit, LIST[FRIEND], sp) <= 0)
             x003_text_at(0x18A, win, 0, TRV(X017_FRIEND_TEXT_Y));
+#if OPT_RESTORED_FRIENDSHIPS
+        else if (sp[0] >= 15 || sp[2] >= 15)
+            x017_rf_words(win, sp);
+#endif
         else {
             m = sp[0];
             if (m == 11 && sp[2] == 12)

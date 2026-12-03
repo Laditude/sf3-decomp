@@ -27,6 +27,7 @@ BANNER_UP = 0x06099E60                  # X014: a banner (its cmd 39, x014_banne
 TEXT_BUF = 0x0603C660                   # X003: the codes of the message last expanded (x003_print_msg)
 SCRIPT_START, SCRIPT_PTR = 0x060C8000, 0x06087E74   # X013's command script for X014 and its write pointer
 ACT_ATTACKER, ACT_SPELL = 0x06087E84, 0x06087E8A    # X013: the acting unit, the spell being resolved
+STAGE_TABLE, STAGE_PTR = 0x06099EDC, 0x0609D144   # X014: the stage records (the default and one per Special Battle), the chosen one
 
 
 def banner_text(h):
@@ -140,6 +141,12 @@ def main():
                 h.save_state(p)
                 n, tex, pr = check_vdp1(vdp1_commands(p))
                 print(f'  combat {len(starts)} +120: VDP1 {n} commands, {tex} textured, {len(pr)} problems', flush=True)
+                rec = h.r32(STAGE_PTR)          # the stage record X014 chose (3 Dec 2026, pd-special-stage): index 0 is the fallback
+                idx = (rec - STAGE_TABLE) // 16 if STAGE_TABLE <= rec < STAGE_TABLE + 16 * 11 else None
+                gs = h.r32(0x0602A054)
+                print(f'  combat {len(starts)} +120: stage record {rec:#010x} = index {idx} (battle {h.r16(gs + 0x18):#x}, map {h.r16(gs + 0x1A):#x}; '
+                      f'the 10 Special Battles have records 1-10, 0 is the fallback)', flush=True)
+                if idx in (None, 0): problems.append(f'combat {len(starts)}: stage record index {idx} (the fallback)')
                 problems += pr[:5]
         if f % 50 == 0:
             import beetle

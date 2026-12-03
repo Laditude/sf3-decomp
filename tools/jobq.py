@@ -77,7 +77,7 @@ def resolve_work():
 WORK, MAIN_CHECKOUT = resolve_work()
 Q = os.path.join(WORK, 'jobq')
 QF = os.path.join(Q, 'queue.json')
-TMPDIR = os.path.join(WORK, 'tmp', 'main')
+TMPDIR = os.environ.get('SF3_JOBQ_TMP') or os.path.join(WORK, 'tmp', 'main')   # (3 Dec 2026) the runner sets it to the SSD
 DEFAULT_IDLE = 20.0                      # minutes
 RESERVE_AFTER = float(os.environ.get('JOBQ_RESERVE_AFTER', 15 * 60))   # seconds a blocked job waits before its slots are kept for it
 BOOT_FRAMES = 3600
@@ -173,14 +173,18 @@ class edit:
     """with jobq.edit() as jobs: change the list in place; it is loaded under the lock and saved atomically on exit"""
     def __enter__(self):
         self.lk = locked(); self.lk.__enter__()
-        try: self.jobs = load()
+        try:
+            self.jobs = load()
+            self.before = json.dumps(self.jobs, sort_keys=True)
         except BaseException:
             self.lk.__exit__(); raise
         return self.jobs
 
     def __exit__(self, et, *rest):
         try:
-            if et is None: save(self.jobs)
+            # (3 Dec 2026, the owner: the P: disk is audible) saved only when something changed: the runner's loop used to
+            # rewrite the whole file, fsync'd, every 10 s
+            if et is None and json.dumps(self.jobs, sort_keys=True) != self.before: save(self.jobs)
         finally:
             self.lk.__exit__()
 
@@ -484,7 +488,21 @@ def run(a):
     mem_said = set()                               # jobs already reported as waiting for memory
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
+    limits_seen = None
     while True:
+        # (3 Dec 2026, the owner: less load on the P: drive) Work/jobq/limits.json, if present, overrides --budget,
+        # --io-max and --target while the runner runs: {"budget": 4, "io_max": 1, "target": 70}; no restart needed
+        try:
+            with open(os.path.join(Q, 'limits.json'), encoding='utf-8') as f:
+                lim = json.load(f)
+        except (OSError, ValueError):
+            lim = None
+        if lim != limits_seen:
+            limits_seen = lim
+            for k in ('budget', 'io_max', 'target'):
+                if isinstance(lim, dict) and k in lim:
+                    setattr(a, k, type(getattr(a, k))(lim[k]))
+            say(f'limits: budget {a.budget}, io-max {a.io_max}, target {a.target:.0f}' + (' (limits.json)' if lim else ''))
         cpu = cpu_percent()                            # measured outside the lock (3 s)
         with edit() as jobs:
             byname = {}

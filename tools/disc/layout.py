@@ -98,6 +98,11 @@ def role_of(name, base):
     return 'rest', None
 
 
+# (2 Dec 2026, loadlay) the disc names (upper case) of S2's files its battle scenes read: the script, text, sprite sheet and map of every
+# scene row with a battle id, and S2's K file. banks_build.image_all sets it (banks_build.s2_near_names) before the layout runs and
+# clears it after. Empty (or an order without the 'S2near' token): the files stay S2's own ('S2'), the layout of before.
+S2_NEAR = set()
+
 # ---- the plan ----------------------------------------------------------------------------------------------------------
 class Entry:
     __slots__ = ('ext', 'nsec', 'names', 'base', 'role', 'key')
@@ -107,6 +112,9 @@ class Entry:
         rs = [role_of(n, base is not None) for n in sorted(names)]   # sorted: a file both scenarios name (_2A0816 = _SA0816) goes with S2, whose data lies nearer the base block
         # an extent several names share: the first role that is not 'rest'
         self.role = next((r for r, _ in rs if r != 'rest'), 'rest')
+        # (2 Dec 2026, loadlay) S2's battle scenes' own files lie beside the base's modules, see S2_NEAR
+        if base is None and S2_NEAR and self.role == 'S2' and all(r == 'S2' for r, _ in rs) and any(n.upper() in S2_NEAR for n in names):
+            self.role = 'S2near'
         self.key = (base if base is not None else 1 << 40, min(names))
 
 
@@ -139,7 +147,17 @@ ORDER_ALL = ['rest', 'pre', 'basem', 'S1:F', 'S2:FKMSTC', 'S1:KMSTC']
 # S1's zone lies about 30k sectors farther out than in the second round (its directory is in the base's run, see space_share.write).
 ORDER_ALL_ZONES = ['rest', 'pre', 'basem2', 'S2:FKMSTC', 'pcore:S1', 'S1:STFKMC']
 ORDER_ALL_P13D = ['rest', 'pre', 'base', 'pcore:S2', 'pcore:banks', 'S1:F', 'S2:FKMSTC', 'pcore:S1', 'S1:KMSTC']
+# 2 Dec 2026 (loadlay, DECISIONS: load time first): S2's battle start was +0.9 s over the original disc: its scenes' files lay 120,000
+# sectors (0.35-0.4 s a seek) from the modules and the shared files, the original's all within 30,000. 'S2near' (S2_NEAR: the files of the
+# 39 battle scenes, 115 extents, 8,675 sectors, moved not copied: no disc space, no byte changes) goes between the films and
+# VOICEEG.DAT ('pre1' / 'pre2': the files before 1ST.BIN split at VOICEEG.DAT), 13,000 sectors in front of the modules; the base
+# block, its order and the files in it do not move relative to each other, only 8,675 sectors later (S3's reads of VOICE.DAT keep their
+# distance to the modules: with the block in front of 1ST.BIN each of its 2 reads a combat cost +21 ms). Seek simulator on the
+# loadbase read logs (Work/tmp/loadlay/run/lsim.py): S2 battle start -0.70 s, combat exit -0.26 s, combat entry -0.1 s, battle end
+# -0.37 s, scene change -0.05 s; S3 unchanged but the boot (+0.13 s of seeks: the opening's reads cross the block once).
+ORDER_ALL_NEAR = ['rest', 'pre1', 'S2near', 'pre2', 'basem2', 'S2:FKMSTC', 'pcore:S1', 'S1:STFKMC']
 DEFAULT_ORDER = ORDER_ONE
+NEAR_TYPES = 'KSTCM'     # the order of S2near's type blocks (K S T C M: the seek simulator's best of nine orders by a few percent)
 TYPE_RE = re.compile(r'^_(?:S|2)([A-Z])[0-9A-F]{4}\.')
 
 
@@ -167,18 +185,25 @@ def plan(entries, scenarios, order=None):
     first = min((e.base for e in entries if e.base is not None and '1ST.BIN' in [n.upper() for n in e.names]), default=0)
     for e in entries:
         if e.base is not None and e.base < first: e.role = 'pre'
+    order = order or DEFAULT_ORDER
+    if 'S2near' not in order:
+        for e in entries:
+            if e.role == 'S2near': e.role = 'S2'
     by = collections.defaultdict(list)
     for e in entries: by[e.role].append(e)
     srt = lambda l: sorted(l, key=lambda e: e.key)
+    split = min((e.base for e in by['pre'] if any(n.upper() == 'VOICEEG.DAT' for n in e.names)), default=1 << 40)   # 'pre1' / 'pre2'
     if not [g for g in ('S1', 'S2') if g in scenarios]:
         return _after_modules(srt([e for e in entries if e.base is not None]), srt([e for e in entries if e.base is None]))
-    order = order or DEFAULT_ORDER
     last = {}
     for i, tok in enumerate(order):
         if ':' in tok and tok.split(':')[0] in ('S1', 'S2'): last[tok.split(':')[0]] = i
     out, done = [], set()
     for i, tok in enumerate(order):
         if tok == 'core': out += _after_modules(srt(by['core']), srt(by['pcore']))
+        elif tok == 'pre1': out += srt([e for e in by['pre'] if e.base < split])
+        elif tok == 'pre2': out += srt([e for e in by['pre'] if e.base >= split])
+        elif tok == 'S2near': out += sorted(by['S2near'], key=lambda e: (NEAR_TYPES.find(scene_type(e)) % 10, e.key))
         elif tok == 'scenes': out += [e for g in ('S1', 'S2') for e in srt(by[g])]
         elif tok == 'combat': out += srt(by['core2']) + srt(by['tail'])
         elif tok == 'base': out += srt(by['core'] + by['core2'] + by['S3'] + by['tail'])

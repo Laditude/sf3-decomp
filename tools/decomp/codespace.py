@@ -122,7 +122,8 @@ def _sha(paths, extra=''):
     h = hashlib.sha1(f'{VERSION}\n{extra}'.encode())
     for p in sorted(set(paths)):
         h.update(os.path.relpath(p, ROOT).replace(os.sep, '/').encode() + b'\0')
-        h.update(open(p, 'rb').read() if os.path.isfile(p) else b'(none)')
+        # line endings are the checkout's (core.autocrlf), not the commit's: hash the LF form
+        h.update(open(p, 'rb').read().replace(b'\r\n', b'\n') if os.path.isfile(p) else b'(none)')
     return h.hexdigest()
 
 

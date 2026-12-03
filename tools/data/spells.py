@@ -28,7 +28,7 @@ def _layout():
         o = 4 + 4 * lv
         p = f'L{lv + 1}_'
         f += [Field(c(p + 'range_max', 'u', 0.5, desc=f'level {lv + 1}: farthest target (cells; at most 3: X012\'s diamond '
-                      'table; 9/8 = Tremor\'s and Rockfall\'s scene markers)', where=W + f' +{o} high nibble; X012 0x060733FC'), o, 'hi'),
+                      'table, 5 with the Framework item New Attack Targeting; 9/8 = Tremor\'s and Rockfall\'s scene markers)', where=W + f' +{o} high nibble; X012 0x060733FC'), o, 'hi'),
               Field(c(p + 'range_min', 'u', 0.5, desc='nearest target (cells)', where=W + f' +{o} low nibble'), o, 'lo'),
               Field(c(p + 'area', desc='area: 1 one cell, 2 plus (5), 3 diamond radius 2 (13), 4 everyone; an unused level reads '
                       'range 0, area 1, MP 0, power 0', where=W + f' +{o + 1}; X012 0x06072450, shapes 0x0607B9D8'), o + 1),
