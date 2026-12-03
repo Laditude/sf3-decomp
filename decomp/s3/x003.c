@@ -1126,6 +1126,13 @@ ORIG(0x060392F0) void x003_open(s32 msg)
 {
     u8 *p;
     s32 i, n;
+#if OPT_NEW_ATTACK_TARGETING && OPT_ATTACK_AREA == 1
+    if ((u32)msg >= 0x06000000) {          /* (ATTACK_AREA mode A, CP7) a message given as the address of its codes (x007_area_notes' notice) */
+        MEM32(0x0603B6D8) = 1;
+        MEM32(0x0603B6E0) = (u32)msg;
+        return;
+    }
+#endif
 #if OPT_WEAPON_RANK
     u32 one = 1;                  /* the open flag: with a weapon's description mark its ranks to add (WR_ARMED) */
     if (ITEM_MARK(msg) && (msg & 0x200)) {

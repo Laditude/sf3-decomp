@@ -80,6 +80,9 @@ folder.tweaks.graphics.name	Graphics
 folder.tweaks.immersion.description	Changes that make the games feel more consistent and alive. All off unless you tick them.
 folder.tweaks.immersion.name	Immersion
 folder.tweaks.name	Tweaks
+game.area.cleave	Cleave
+game.area.pierce	Pierce
+game.area.took	{unit} took {damage} {kind} damage from {attacker}!
 game.campaign.challenge.info	Premium Disc battles...
 game.campaign.challenge.info_off	Challenge Battles aren't built yet.
 game.campaign.challenge.name	Challenge Battles
@@ -843,7 +846,7 @@ item.model-texture-copy-fix.name	Big combat model textures
 item.model-texture-copy-fix.summary	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place.
 item.new-attack-targetting.description	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
 item.new-attack-targetting.name	New Attack Targetting
-item.new-attack-targetting.setting.area.choice.a	A: one scene with the aimed unit, the other units hit shown as lines
+item.new-attack-targetting.setting.area.choice.a	A: the combat scene shows only the unit aimed at; each other unit hit takes its damage on the battle map afterwards, one notice after another
 item.new-attack-targetting.setting.area.choice.b	B: one combat scene per unit hit, one after another
 item.new-attack-targetting.setting.area.choice.off	Off (a weapon hits only the unit aimed at)
 item.new-attack-targetting.setting.area.help	What the combat scene shows when a Cleave or Pierce weapon hits several units. Fixed when the disc is built.
