@@ -326,6 +326,10 @@ sheets of 1 Dec read index 1, the Rapier).
 - **Tomahawk hafts**: the disc's three textured tomahawk models (Obright/Horst 60a6fc62, Rock e47f0b44, David
   c68e5362) have four haft faces on four textures; the geometry found one face as grip and three as guard (wider than
   the grip limit), so the haft took the guard's colour. Overridden in weapon_roles.json (those faces: grip).
+- **Ratchet's shells**: tier 1's (b38a096c) and tier 2's (a16007ef) are the same 36 faces in the same order (a wide
+  block, a neck above and below, a wedge along one side); the geometry gave tier 2's wide block the head's colour
+  (blade, tip: its top) and tier 1's side wedge (the owner, 2 Dec: the shell's tip along the top). Tier 1 takes tier
+  2's roles face by face (weapon_roles.json).
 - **The rods' inner panel** (the owner, 2 Dec: "missing their interior designs"): every crook rod has a flat
   three-polygon panel at x = 0 below the crook, two-sided (attribute byte 0, the plane flag, 1: SGL draws both sides;
   the review render culled it as facing away until 2 Dec, so the sheets never showed it). Masqurin's and Grace's
