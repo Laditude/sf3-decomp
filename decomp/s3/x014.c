@@ -9053,15 +9053,16 @@ ORIG(0x06098D50) s32 x014_attack_anim(u8 *m, s32 k)
 {
     u8 *e;
     s32 r, i;
-#if OPT_EXTENDED_SPECIALS
-    /* XS1: a special past 255 has no row in this table (a byte compare): the specials block's animation rows (X003's helper,
-     * which also answers -1 without a model and the default below) */
-    if (k > 255)
-        return SPEC_ANIM(m, k);
-#endif
     if (!m)
         return -1;
     r = x014_anim_find(m, 0x60) ? 0x60 : 0x30;
+#if OPT_EXTENDED_SPECIALS
+    /* XS1: a special past 255 has no row in this table (a byte compare): the specials block's animation rows (X003's helper, the
+     * default r when none names the special and the unit). xs2 (3 Dec 2026): the default is computed here and passed, so the helper
+     * is a leaf (X003 with retail-debug-mode had 80 bytes of room: the 120-byte helper that called x014_anim_find did not fit) */
+    if (k > 255)
+        return SPEC_ANIM(m, k, r);
+#endif
     for (i = 0, e = (u8 *)0x0609ACC4; i <= 121; i++, e += 4)
         if ((MEMS16(e) == -1 || MEMS16(e) == MEMS16(m + 68)) && e[2] == (u32)k)
             return e[3];
