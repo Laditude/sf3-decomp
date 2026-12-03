@@ -52,7 +52,15 @@ def cheapest(items, kind_count, t, sex):
     return best
 
 
-def start_kit(seed, rows, items, kind_count, x033, class_base):
+def types_of(character, cls, x033, class_base, fallback=None):
+    """(3 Dec 2026, sw4) the character's own types from the class rows of x033 (the scenario's own), else from FALLBACK's
+    (x033, class_base) (S3's: a row the scenario's list lacks, e.g. S1 character 20), else []"""
+    t = class_types(x033, class_base, character, cls)
+    if not t and fallback: t = class_types(fallback[0], fallback[1], character, cls)
+    return t
+
+
+def start_kit(seed, rows, items, kind_count, x033, class_base, fallback=None):
     """[(row index, field offset, character, old word, new word)] for every item word of a start row (+4, +6, +8, +10) that is a weapon
     (type 10-99) not of the character's drawn type; the new word is the cheapest item of the drawn type (cheapest) with the old
     word's upper bits (the cracked bit). A character with no own type, or a drawn type with no item they may use, keeps the word
@@ -61,7 +69,7 @@ def start_kit(seed, rows, items, kind_count, x033, class_base):
     for n in range(0, len(rows), 32):
         r = rows[n:n + 32]
         if r[0] == 0xFF: break                       # the list's end
-        d = draw_type(seed, r[0], class_types(x033, class_base, r[0], r[1]))
+        d = draw_type(seed, r[0], types_of(r[0], r[1], x033, class_base, fallback))
         if not d: continue
         for f in (4, 6, 8, 10):
             w = struct.unpack('>H', r[f:f + 2])[0]
@@ -105,7 +113,7 @@ def apply_to_bank_module(name, data, seed, bank_x002, tag='PD'):
     return apply_start_kit(data, seed, start, cls, items, n)
 
 
-def skipped(seed, rows, items, kind_count, x033, class_base):
+def skipped(seed, rows, items, kind_count, x033, class_base, fallback=None):
     """the start rows' weapon words the kit leaves: ([no class row: (row, character, class)], [no usable item of the drawn type:
     (row, character, field)]) for the weapons of a type other than the draw (type 10-99). A row with no class row is skipped
     whole: its weapon may still be of a type the engine's own draw blocks (it reads the record)"""
@@ -113,7 +121,7 @@ def skipped(seed, rows, items, kind_count, x033, class_base):
     for n in range(0, len(rows), 32):
         r = rows[n:n + 32]
         if r[0] == 0xFF: break
-        own = class_types(x033, class_base, r[0], r[1])
+        own = types_of(r[0], r[1], x033, class_base, fallback)
         if not own: noclass.append((n // 32, r[0], r[1])); continue
         d = draw_type(seed, r[0], own)
         for f in (4, 6, 8, 10):
@@ -135,10 +143,10 @@ def native_items(tag, x002):
     return x002[at:at + 24 * n], n
 
 
-def apply_to_rows(rows, seed, tag, x002, x033, class_base):
+def apply_to_rows(rows, seed, tag, x002, x033, class_base, fallback=None):
     """the kit on start ROWS (a bytearray of 32-byte rows, native words, no end mark) of scenario TAG, X033 giving the class rows at
     CLASS_BASE; -> the changes (start_kit's tuples), the rows changed in place"""
     items, n = native_items(tag, x002)
-    ch = start_kit(seed, bytes(rows), items, n, x033, class_base)
+    ch = start_kit(seed, bytes(rows), items, n, x033, class_base, fallback)
     for row, f, cid, old, new in ch: struct.pack_into('>H', rows, 32 * row + f, new)
     return ch

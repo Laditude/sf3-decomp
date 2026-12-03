@@ -86,5 +86,9 @@ if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
         co = ch_.PLACES[tag]['stats'][0][1]
         nc, ni = sw.skipped(12345, rows, items, n, x33, co)
         nc3, _ = sw.skipped(12345, rows, items, n, s3x33, 0x1030)
+        ncf, _ = sw.skipped(12345, rows, items, n, x33, co, (s3x33, 0x1030))        # sw4: own class rows, S3's as the fallback
+        assert not ncf, (tag, ncf)                                                  # no start row of any disc is skipped any more
+        r2 = bytearray(rows[:32 * 70]); k2 = sw.apply_to_rows(r2, 12345, tag, x02, x33, co, (s3x33, 0x1030))
+        print(f'   with the own class rows first: skipped rows 0, kit {len(k2)} replaced')
         print(f'{tag}: start rows with no class row in the disc own X033 {len(nc)} {nc}, in S3 X033 {len(nc3)} {nc3}; weapon words with no usable item of the drawn type {len(ni)}')
 print('single_weapon: ok')
