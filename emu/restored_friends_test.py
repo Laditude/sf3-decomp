@@ -15,7 +15,7 @@ Prints one line a check and ends with RESULT PASS / FAIL (expected numbers worke
 import sys, os
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 WORK = 'P:/Projects/Modding - SF3 Project/Work'
-OUT = os.environ.get('RF_OUT') or WORK + '/tmp/rfriend/out'
+OUT = os.environ.get('RFR_OUT') or os.environ.get('RF_OUT') or WORK + '/tmp/rfriend/out'     # (2 Dec 2026) RFR_OUT: the nightly's own folder; RF_OUT the branch's runs
 os.environ['TMP'] = OUT                                     # the builds' folder (fixbatch_test.TMP)
 os.environ.setdefault('SF3_WORK', WORK)
 os.environ.setdefault('SF3SYNC_ROOT', ROOT)
