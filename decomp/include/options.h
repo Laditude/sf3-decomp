@@ -223,6 +223,18 @@
 #define OPT_COMBAT_FAST_LOAD 0
 #endif
 
+/* HAGGLE_SIXTEENTHS (the user, 12 Nov 2026, item sheet row 4; catalog tweaks/ease-of-use/haggle-75-chance): X023 x023_offer 0x0607A004
+ * offers the rare item on leaving when s1st_random(16) < 2 (2 in 16, 12.5 %: the original). With N (2 to 16) it offers when the roll
+ * is below N: 4 is 25 %, 8 is 50 %, 12 is 75 %, 16 is 100 % (every visit that has a rare item left; the item and its price are
+ * unchanged, the flag set as before). 0 is off (12.5 %, the original's code). The offer's refusal still goes to the deals, as the game
+ * does (DECISIONS round 37, 26 Nov: not built here). Off, X023 is byte-identical */
+#ifndef OPT_HAGGLE_SIXTEENTHS
+#define OPT_HAGGLE_SIXTEENTHS 0
+#endif
+#if OPT_HAGGLE_SIXTEENTHS != 0 && (OPT_HAGGLE_SIXTEENTHS < 2 || OPT_HAGGLE_SIXTEENTHS > 16)
+#error "OPT_HAGGLE_SIXTEENTHS is 0 (off) or 2 to 16 (offers in 16 visits)"
+#endif
+
 /* COMBAT_FADE_PCT (the user's choice, sheet LT1, 1 Dec 2026; Work/runs/agents/2026-12-01_entryprof.md): the four combat fades' step
  * counts scaled to this percentage (0 or 100 = off, 50-100 = on; the builder's setting length p50..p100). Entry: X007 x007_battle's
  * s1st_fade_black / s1st_fade_white (115, 30) and X014 x014_scene's s1st_fade_in(115, 20); exit: x007_battle's fade out (115, 20) and
