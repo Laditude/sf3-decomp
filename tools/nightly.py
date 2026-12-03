@@ -426,10 +426,19 @@ def step_mods(s):
     module builds (garosh, difficulty_always, friendship) and the reserves scene, NEW_ATTACK_TARGETING's and RESTORED_FRIENDSHIPS' own
     tests, and compile-only builds of the other switches (COMBAT_FADE_PCT, ENEMY_STATUS, COMBAT_FAST_LOAD, SCENE_REREAD_SKIP)"""
     # fixbatch_test's core-fixes cases read $TMP/b/off, b/on, b/fr_on, scn_off, scn_on (their folders are fixed in the cases)
+    # (3 Dec) the generated header (game data, git-ignored) goes again after the builds when this step made it: left in the checkout,
+    # codespace's inputs of X013 include it and `codespace --check` reports X013 out of date (upk_fast2)
+    gen = os.path.join(ROOT, 'decomp', 'include', 'friendship_gen.h')
+    had = os.path.exists(gen)
     s.run('friend_rates (friendship_gen.h)', py(BLD + 'friend_rates.py'))
-    off = s.build('b/off', 'X013 X018 X031 X033'.split())
-    on = s.build('b/on', ['--opt', 'DIFFICULTY_ALWAYS,FIX_GAROSH_GROWTH', 'X018', 'X031', 'X033'])
-    fr = s.build('b/fr_on', ['--opt', 'PD_FRIENDSHIP_RATES', 'X013'])
+    try:
+        off = s.build('b/off', 'X013 X018 X031 X033'.split())
+        on = s.build('b/on', ['--opt', 'DIFFICULTY_ALWAYS,FIX_GAROSH_GROWTH', 'X018', 'X031', 'X033'])
+        fr = s.build('b/fr_on', ['--opt', 'PD_FRIENDSHIP_RATES', 'X013'])
+    finally:
+        if not had:
+            try: os.remove(gen)
+            except OSError: pass
     scn = {}
     for tag, flags in (('off', ''), ('on', '-DOPT_RESERVES_IN_SHOPS=1')):
         d = os.path.join(s.dir, 'scn_' + tag)
