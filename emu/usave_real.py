@@ -214,6 +214,9 @@ def main():
                     'real original of the scenario. 2 / 3: SYNTHETIC stand-ins (each real original, its bytes cut to %d, 79 blocks: two real originals never leave room for the unified file '
                     'by deleting one of them; SYNTHETIC memory put in place after the real one was loaded), one per scenario, newest first in the order scenario N, then the '
                     'next ones' % ORIG_CUT)
+    ap.add_argument('--pair', action='store_true', help='(US7 B) the memory holds the REAL originals of this scenario and the next one whole (S1 224 + S2 281 = 505 of 510 blocks: '
+                    'neither alone makes room, both do): the list holds both; the first pick is deleted and the list comes again with the other, which is picked (row 0) and deleted. '
+                    'SYNTHETIC only in that the memory is put in place after the real original was loaded (a swap of the same two real files). Needs --replace yes')
     ap.add_argument('--pick', type=int, default=0, help='the list row (0 = the first, newest) the player picks')
     ap.add_argument('--expect', choices=('offer', 'none'), help='with --dummy: whether the offer must appear (default: offer when --replace, else none)')
     a = ap.parse_args()
@@ -264,6 +267,15 @@ def main():
     settle(); r.shot('records')
     saved = logic(h, 60)
     synth = []
+    if a.pair:
+        for i in range(2):
+            n_ = (N - 1 + i) % 3 + 1
+            f_ = f0 if n_ == N else original(n_)
+            synth.append((f_['name'].encode(), f_['comment'], f0['date'] - 1000 * i, f_['data']))
+        L_ = h.lib; L_.retro_get_memory_data.restype = C.c_void_p
+        C.memmove(L_.retro_get_memory_data(0), P.bram_image(synth), 0x8000)
+        files = synth
+        O.say(f'the memory now holds the real originals {[x[0].decode() for x in files]} whole ({sum(-(-(len(x[3]) + 32) // 58) for x in files)} of 510 blocks; the second file is a REAL original put in by a swap)')
     if a.originals > 1:
         # SYNTHETIC: the memory with 2 or 3 stand-in originals (the scenarios' real files cut short), newest first, in place of the real one
         for i in range(a.originals):
@@ -285,7 +297,7 @@ def main():
     def offered():                          # the offer's help window (the first two lines) is open: its text decoded from VDP1
         w_ = win_lines(r, 0xA0, 0xCA)
         return bool(w_) and w_[0] and w_[0][0][1] == LINES[0]
-    for t in range(40 if a.replace or a.dummy or a.originals > 1 else 8):
+    for t in range(40 if a.replace or a.dummy or a.originals > 1 or a.pair else 8):
         r.run(3, ('B',)); r.run(90)
         if marked(): refused = False; break
         if offered(): offer = True; break
@@ -328,6 +340,28 @@ def main():
             O.check(sorted(fs3) == sorted(fs1) and all(fs3[k]['data'] == fs1[k]['data'] for k in fs3), 'No: nothing written, nothing deleted (every file as before)')
             O.check(not marked(), 'No: the buffer holds no unified save')
             return finish(a)
+        if a.replace == 'yes' and a.pair:
+            # round 1: Yes deletes the first pick; with the memory still short the game offers the list again (the other original)
+            r.run(3, ('B',)); r.run(90)
+            rows_ = files[:a.pick] + files[a.pick + 1:]
+            O.check(pn not in r.bram_files()[1], f'round 1: the picked original {pn} is deleted')
+            again = False
+            for t in range(40):
+                if offered(): again = True; break
+                r.run(30)
+            r.shot('offer_again')
+            O.check(again, 'round 2: the list comes again (still no room: 5 + the first original < 326)')
+            if again:
+                O.check(h.read(FILES + 2, 1)[0] == len(rows_), f'round 2: the list holds the {len(rows_)} remaining original(s) (FILES[2])')
+                recs2 = h.r32(0x060900AC)
+                names2 = [h.read(h.r32(recs2 + 4 * i) + 12, 14).split(bytes(1))[0].decode('latin-1') for i in range(len(rows_))]
+                lw2 = win_lines(r, 51, 92)
+                O.say(f'round 2: the list window {lw2}; records name {names2}')
+                O.check(lw2 is not None and [t for _, t in lw2[0]] == names2, 'round 2: the list window shows the remaining original')
+                r.tap('B', 8); r.run(60); r.shot('lost_line_2')
+                lb2 = win_lines(r, 0xA0, 0xB6)
+                O.check(lb2 is not None and [t for _, t in lb2[0]] == [LINES[2]], 'round 2: the third line asks again')
+                pn2 = rows_[0][0].decode()
         if a.replace == 'yes':
             for t in range(40):
                 r.run(3, ('B',)); r.run(90)
@@ -366,9 +400,14 @@ def main():
     O.say('backup RAM: ' + ', '.join(f'{k} ({v["size"]} bytes)' for k, v in sorted(fs.items())))
     replaced = a.replace == 'yes'
     pn = files[a.pick][0].decode() if replaced else f0['name']
-    O.check(name.decode() in fs and (refused or (pn not in fs if replaced else f0['name'] in fs)),
+    if a.pair:
+        O.check(name.decode() in fs and all(f_[0].decode() not in fs for f_ in files), f'US7 B: both originals {[f_[0].decode() for f_ in files]} are deleted, the new file {name.decode()} is there')
+        replaced = False; refused = True
+        O.check(len(fs) == 1, f'the memory holds only the unified file ({sorted(fs)})')
+    else:
+      O.check(name.decode() in fs and (refused or (pn not in fs if replaced else f0['name'] in fs)),
             'the memory holds the new file' + (f' and not the picked original {pn} (replaced)' if replaced else ('' if refused else ' and the original')))
-    if replaced:
+    if replaced and not a.pair:
         O.check(all(f_[0].decode() in fs and fs[f_[0].decode()]['data'] == f_[3] for i_, f_ in enumerate(files) if i_ != a.pick),
                 f'every other original ({[f_[0].decode() for i_, f_ in enumerate(files) if i_ != a.pick]}) is still there, byte for byte')
     if a.dummy: O.check('DUMMYFILE' in fs, 'the other file is still there')

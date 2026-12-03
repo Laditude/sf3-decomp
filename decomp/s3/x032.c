@@ -2063,15 +2063,15 @@ ORIG(0x0608AF00) s32 x032_class_tier(s32 c)
 #if OPT_SAVE_UNIFIED
 /* (US3 B, 2 Dec 2026; US5 B / US6 B, 3 Dec 2026, the owner: a list to choose from, and his three lines) the original saves
  * the unified save may be written over when the Saturn's memory has no room for it: the memory (device 0) ready, and a
- * listed file SFORCE3<1-3>_nn (x032_list's records newest first, +27 its device) whose blocks (the directory entry's +32,
- * the BUP's BupDir.blocksize) with the memory's free blocks (the status's +16, BupStat.freeblock) reach the unified file's
- * (SU_BLOCKS). Their records into out[] (RP_MAX at most, 0-ended): their number, 0 none (the original's refusal stands).
+ * listed file SFORCE3<1-3>_nn (x032_list's records newest first, +27 its device); US7 B: every such file (the directory
+ * entry's +32, the BUP's BupDir.blocksize, summed) when the memory's free blocks (the status's +16, BupStat.freeblock) with
+ * all of them together reach the unified file's (SU_BLOCKS), else none. Their records into out[] (RP_MAX at most, 0-ended): their number, 0 none (the original's refusal stands).
  * x032_list reads files into the save buffer: call it before the game is saved into it (x032_fm_do) */
 #define RP_MAX 8
 static inline __attribute__((always_inline)) s32 x032_replace_find(u8 **out)
 {
     u8 st[24], dir[36], **l, *r;
-    s32 i, n = 0;
+    s32 i, n = 0, sum = 0;
     if (x032_stat(0, SU_BYTES, st))
         return 0;
     l = x032_list(0);
@@ -2079,11 +2079,12 @@ static inline __attribute__((always_inline)) s32 x032_replace_find(u8 **out)
         r = l[i];
         if (r[27] || r[2] != 'O' || (u8)(r[7] - '1') > 2 || !x032_bup_dir(0, r, 1, dir))
             continue;
-        if (MEM32(st + 16) + MEM16(dir + 32) < SU_BLOCKS)
-            continue;
+        sum += MEM16(dir + 32);
         out[n++] = r;
     }
     out[n] = 0;
+    if (MEM32(st + 16) + sum < SU_BLOCKS)       /* (US7 B) all of them together would not make room: no offer */
+        return 0;
     return n;
 }
 
@@ -2400,13 +2401,14 @@ ORIG(0x0608B3A0) s32 x032_fm_dev_pick(s32 mode, s32 k)
     if (p == 3 && mode == 1 && !k && !d) {      /* (US3 B) the Saturn's memory full for a new file: offer an original save's room */
         u8 *cand[RP_MAX + 1], *o;
         n = x032_replace_find(cand);
-        if (n) {
+        while (n) {                             /* (US7 B) the list comes again after each deletion until there is room */
             if (!x032_replace_ask(cand, n, &o))
-                return -1;                      /* no (or the cancel button): nothing deleted, nothing written */
+                return -1;                      /* no (or the cancel button): nothing more deleted, nothing written */
             x032_delete(0, (u32)o);
             p = (s8)x032_dev_problem(d, 1);
             if (p <= 0)
                 return d;
+            n = x032_replace_find(cand);
         }
     }
 #endif
