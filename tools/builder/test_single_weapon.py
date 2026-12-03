@@ -2,7 +2,7 @@
 many seeds), the catalog's seed switch, and the start kit on S3's local disc files (skipped without them)."""
 import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "data")); sys.path.insert(0, os.path.join(HERE, ".."))
 import single_weapon as sw, catalog
 
 assert sw.draw_type(5, 3, [0, 0, 0, 0]) == 0 and sw.draw_type(5, 3, [11]) == 11
@@ -23,15 +23,43 @@ if cat is not None:
     bad = [e for e in catalog.check_manifest(raw) if not e.startswith('! name')]
     assert not bad, bad              # (the name and text come from wording.txt)
 
-W = os.path.normpath(os.path.join(HERE, '..', '..', '..', '..', 'Work', 'S3'))
-W = os.path.join(os.environ['SF3_WORK'], 'S3') if os.environ.get('SF3_WORK') else W      # SF3_WORK as emu/paths.py
-if os.path.exists(os.path.join(W, 'X033.BIN')):
-    x33, x02 = (open(os.path.join(W, f'{n}.BIN'), 'rb').read() for n in ('X033', 'X002'))
-    items = x02[0x0602D54C - 0x0602A000:]
-    rows = x33[0x54E6:0x54E6 + 32 * 60]
-    ch = sw.start_kit(12345, rows, items, 0x1B0, x33, 0x1030)
-    assert ch, 'no start weapon changes'
-    for i, cid, old, new in ch:
-        assert new and items[24 * (new & 0x1FF) + 2] == sw.draw_type(12345, cid, sw.class_types(x33, 0x1030, cid, rows[32 * i + 1]))
-    print(f'S3 start kit with seed 12345: {len(ch)} of {len(rows) // 32} start weapons replaced, e.g. {ch[:3]}')
+W = os.path.normpath(os.path.join(HERE, '..', '..', '..', '..', 'Work'))
+W = os.environ['SF3_WORK'] if os.environ.get('SF3_WORK') else W                    # SF3_WORK as emu/paths.py
+if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
+    rd = lambda t, n: open(os.path.join(W, t, n + '.BIN'), 'rb').read()
+    # 1. each disc's item rows (registry addresses; the X002 base differs on S1) against the disc's own start weapons: every start row's
+    #    weapon is an item of type 10-99 and the types are the classes' own (the table is the right one if both hold on all four discs)
+    import characters as ch_                     # tools/data (PLACES: each disc's start and class rows)
+    s3x33 = rd('S3', 'X033')
+    for tag in ('S1', 'S2', 'S3', 'PD'):
+        x33, x02 = rd(tag, 'X033'), rd(tag, 'X002')
+        items, n = sw.native_items(tag, x02)
+        so, co = ch_.PLACES[tag]['start'][0][1], ch_.PLACES[tag]['stats'][0][1]
+        rows, bad, nrows = x33[so:so + 32 * 70], 0, 0
+        for i in range(0, len(rows), 32):
+            r = rows[i:i + 32]
+            if r[0] == 0xFF: break
+            nrows += 1
+            t = items[24 * (struct.unpack('>H', r[4:6])[0] & 0x1FF) + 2]
+            own = sw.class_types(x33, co, r[0], r[1]) or sw.class_types(s3x33, 0x1030, r[0], r[1])
+            if not (10 <= t < 100 and t in own): bad += 1
+        assert nrows and bad <= 2, (tag, nrows, bad)
+        print(f'{tag}: {nrows} start rows, their weapon (item table at the registry address) is of the own types of the class in {nrows - bad}')
+        rb = bytearray(rows[:32 * nrows])
+        kit = sw.apply_to_rows(rb, 12345, tag, x02, s3x33, 0x1030)
+        for row, f, cid, old, new in kit:
+            assert items[24 * (new & 0x1FF) + 2] == sw.draw_type(12345, cid, sw.class_types(s3x33, 0x1030, cid, rb[32 * row + 1]))
+        print(f'   Single Weapon kit, seed 12345: {len(kit)} start weapons replaced')
+    # 2. the module pass hybrid.py makes on X033 and X031 (S3 layout): only start-row item words change; the copies agree
+    mods = {}
+    for name, (start, cls) in sw.MODULES.items():
+        d = bytearray(rd('S3', name[:-4]))
+        old = bytes(d)
+        ch = sw.apply_to_module(name, d, 12345, rd('S3', 'X002'))
+        diff = [i for i in range(len(d)) if d[i] != old[i]]
+        assert ch and all(start <= i < start + 32 * 60 and (i - start) % 32 in range(4, 12) for i in diff), name
+        mods[name] = bytes(d[start:start + 32 * 60])
+    assert len(set(mods.values())) == 1, 'X033 and X031 start rows differ'
+    assert sw.apply_to_module('X002.BIN', bytearray(4), 1, b'') == []
+    print(f'modules: X033 and X031 change the same {len(ch)} item words, nothing else')
 print('single_weapon: ok')
