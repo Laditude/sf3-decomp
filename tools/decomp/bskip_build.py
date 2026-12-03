@@ -28,7 +28,7 @@ def header():
     """the constants of battle_skip.h this tool shares with the C"""
     t = open(os.path.join(INC, 'battle_skip.h'), encoding='utf-8').read()
     return {k: int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1), 0)
-            for k in ('BSKIP_BASE', 'BSKIP_CODE_BYTES')}
+            for k in ('BSKIP_BASE', 'BSKIP_CODE_BYTES', 'BSKIP_X031_FILE', 'BSKIP_X031_SCRATCH')}
 
 
 H = header()
@@ -44,6 +44,11 @@ def build(scenario, out, mods=None):
         lost = [a for a in calls if a not in pins]
         if lost: sys.exit('the overlay calls 1ST functions the image\'s 1ST doesn\'t keep at their address: '
                           + ' '.join(f'{a:08X}' for a in lost))
+    if mods:                                               # the exchange covers X031's file as the header sizes it: the built one must match
+        x31 = os.path.join(mods, 'X031.BIN')
+        if os.path.isfile(x31) and os.path.getsize(x31) != H['BSKIP_X031_FILE']:
+            sys.exit(f'X031.BIN is {os.path.getsize(x31)} bytes, battle_skip.h BSKIP_X031_FILE says {H["BSKIP_X031_FILE"]}: the swap would cut it')
+    if H['BSKIP_X031_SCRATCH'] < H['BSKIP_BASE'] + H['BSKIP_CODE_BYTES']: sys.exit('the X031 scratch overlaps the overlay')
     base = H['BSKIP_BASE']
     tmp = os.path.join(WORK, 'tmp')
     os.makedirs(tmp, exist_ok=True)
@@ -51,6 +56,7 @@ def build(scenario, out, mods=None):
     try:
         obj, so, s, ld, elf, binf = (os.path.join(work, n) for n in ('bskip.o', 'head.o', 'head.s', 'bskip.ld', 'bskip.elf', 'bskip.bin'))
         flags = list(hybrid.CFLAGS)
+        if os.environ.get('BSKIP_ONE_WINDOW', '0') == '1': flags.append('-DBSKIP_ONE_WINDOW=1')    # phase 4: the scrolling three-line window
         hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-c', SRC, '-o', obj])
         open(s, 'w', encoding='utf-8', newline='\n').write('\n'.join([
             '\t.section .head,"ax"', '\t.align 2', '\t.global _bskip_entry', '_bskip_entry:',
