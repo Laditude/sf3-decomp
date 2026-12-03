@@ -12,6 +12,12 @@
 #include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (x014_model_render) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the level-up message, the effect slots) */
 #include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the entry fade-in's length (COMBAT_FADE) */
+/* (COMBAT_FAST_LOAD, the exit's read-ahead below; not the PC, which has no CD buffer) */
+#if OPT_COMBAT_FAST_LOAD && !defined(PLATFORM_PC)
+#define X014_MAP_AHEAD 1
+#else
+#define X014_MAP_AHEAD 0
+#endif
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
@@ -956,6 +962,50 @@ ORIG(0x06089908) s32 x014_anim_pick(u8 *m, s32 anim, s32 arg)
     return k;
 }
 
+#if X014_MAP_AHEAD
+/* (COMBAT_FAST_LOAD, 3 Dec 2026, branch combat-exit-read-2; docs/ENGINE_NOTES.md "Combat exit: the map's read-ahead, from the message wait") the exit's
+ * read-ahead (X002 export 4: the load queue flushed, the battle map and ITEM_CG read into the CD buffer) started where the combat's last read
+ * is behind it, not after the script. cmd 9 (EXP, gold) queues X031 and then shows the gold and EXP messages; X031's read ends inside their
+ * waits, and from there the drive is idle until the tail of x014_scene (measured: 44-61 frames before the window's start, the tail's request
+ * 10-18 after it). x014_cmd_exp passes a pointer to its "started" word in the messages' routine argument (bit 0 stays the routine flag); the
+ * message's wait (x014_wait_ahead) calls x014_map_try every frame until it fires. A level-up that will be shown reads its animation from the
+ * disc (x014_anim_play), so then the hook runs inside x014_levelup instead, just before its last fade. x014_map_try runs only with nothing
+ * loading (no record queued or reading, no model, stage or animation step under way: the things the tail waits for) and outside the debug
+ * viewer (0x0609D164). The tail of x014_scene skips its flush and prefetch while the map's load slot still has sectors left (x014_map_held) */
+static inline __attribute__((always_inline)) s32 x014_map_held(void)
+{
+    u32 f = *(s16 *)(*(u32 *)0x06030260 + MEMS16(GS + 16) * 16 + 10);      /* the scene row's map (X002's SCENE_ROW + 10) */
+    u32 *s;
+    for (s = (u32 *)0x060237E4; s < (u32 *)0x06023844; s += 3)               /* 1ST's eight load slots {file, sectors left, handle} */
+        if (s[0] == f && s[1])
+            return 1;
+    return 0;
+}
+
+static inline __attribute__((always_inline)) s32 x014_map_try(void)
+{
+    if (MEM8(0x0609D164) || MEM16(0x0609A524) || MEM16(0x0609D264) || MEM16(0x0609D4C0) || s1st_121D8())
+        return 0;
+    s1st_load_flush();
+    x002_prefetch_map();
+    return 1;
+}
+
+/* n frames, cut short by a button (x014_wait_skip), the hook tried each frame until it has fired */
+static inline __attribute__((always_inline)) void x014_wait_ahead(s32 n, s32 *ahead)
+{
+    s32 i;
+    for (i = 0; i < n; ) {
+        s1st_frame_wait(1);
+        i++;
+        if (ahead && !*ahead)
+            *ahead = x014_map_try();            /* 0 waiting, 1 started (2: left to x014_levelup) */
+        if (PAD_HELD & 0xF788)
+            return;
+    }
+}
+#endif
+
 /* ---- export 33: the combat scene --------------------------------------------------------------------------- */
 
 static inline __attribute__((always_inline)) void side_anim(u32 side, u32 anim, u32 arg)
@@ -1153,8 +1203,14 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
         while (MEM16(0x0609D264))
             s1st_frame_wait(1);
         x014_debug_load(99, 3);
+#if X014_MAP_AHEAD
+        if (!x014_map_held()) {                             /* (the exit's read-ahead started in cmd 9: its slot is still reading) */
+#endif
         s1st_load_flush();
         x002_prefetch_map();
+#if X014_MAP_AHEAD
+        }
+#endif
         x014_debug_load(99, 4);
         m = SIDE0;
         if (MEMS16(m + 0x66) == MEMS16(0x0609D148) || MEMS16(m + 0x66) == 0x50) {
@@ -2037,6 +2093,10 @@ ORIG(0x0608BFB4) void x014_wait_skip(s32 n)
 /* a scene message (cmds 30, 31): routine ones are left out with Battle Message off; two lines, scrolling */
 ORIG(0x0608BFF4) void x014_message(s32 msg, s32 routine)
 {
+#if X014_MAP_AHEAD
+    s32 *ahead = (s32 *)(routine & ~1);                 /* (cmd 9's "read-ahead started" word, see x014_cmd_exp) */
+    routine &= 1;
+#endif
     if (routine == 1 && GS[0xFB] == 0) {
         x003_export22();
         return;
@@ -2061,7 +2121,11 @@ ORIG(0x0608BFF4) void x014_message(s32 msg, s32 routine)
     }
     x003_export22();
     /* Message Speed (options2a: Instant, 4, Fastest's wait, not Slow's as 4 & 3) */
+#if X014_MAP_AHEAD
+    x014_wait_ahead(MEMS8(0x06099E74 + ((CFG_ON(INSTANT_TEXT) && GS[0xFC] == 4 ? 3 : GS[0xFC]) & 3)), ahead);
+#else
     x014_wait_skip(MEMS8(0x06099E74 + ((CFG_ON(INSTANT_TEXT) && GS[0xFC] == 4 ? 3 : GS[0xFC]) & 3)));
+#endif
 }
 
 /* ---- the message window, the HUD (X015) and the short commands ------------------------------------------------ */
@@ -2613,6 +2677,9 @@ ORIG(0x0608D2A0) void x014_cmd_exp(void)
 {
     s32 exp = cmd_word(), gold = cmd_word();
     u8 *sk;
+#if X014_MAP_AHEAD
+    s32 ahead = 2, ahead_flag = 1;
+#endif
     if (!SIDE0)
         return;
     x014_debug_load(1, 1);
@@ -2625,12 +2692,22 @@ ORIG(0x0608D2A0) void x014_cmd_exp(void)
     }
     s1st_frame_wait(1);
     s1st_queue_load(0x1DD, 0x0604C800);
+#if X014_MAP_AHEAD
+    /* (the read-ahead: started in the messages' waits unless a level-up is likely, which reads its animation and starts it itself;
+     * likely = the EXP word's byte sum past 99, as x031_exp_check will see it) */
+    ahead = (u8)(s3_unit_record(MEMS16(exp_side() + 0x44))[0x95] + (exp > 0 ? exp : 0)) > 99 ? 2 : 0;
+    ahead_flag = (s32)&ahead | 1;
+#endif
     x014_debug_load(1, 3);
     if (gold > 0) {
         u8 *gs;
         s32 g;
         x003_msg_arg_set(gold, 5);
+#if X014_MAP_AHEAD
+        x014_message(0x91D, ahead_flag);
+#else
         x014_message(0x91D, 1);
+#endif
         gs = GS;
         g = MEMS32(gs + 12) + gold;
         MEM32(gs + 12) = g;
@@ -2641,7 +2718,11 @@ ORIG(0x0608D2A0) void x014_cmd_exp(void)
     if (exp > 0) {
         u8 *r;
         x003_msg_arg_set(exp, 5);
+#if X014_MAP_AHEAD
+        x014_message(0x91C, ahead_flag);
+#else
         x014_message(0x91C, 1);
+#endif
         r = s3_unit_record(MEMS16(exp_side() + 0x44));
         r[0x95] = r[0x95] + exp;
     }
@@ -2650,7 +2731,11 @@ ORIG(0x0608D2A0) void x014_cmd_exp(void)
     x014_debug_load(1, 6);
     s1st_frame_wait(4);
     x014_debug_load(1, 7);
+#if X014_MAP_AHEAD
+    x014_levelup(MEMS16(exp_side() + 0x44) | ((ahead != 1) << 16));      /* (not yet started: a likely level-up, or no wait fired it) */
+#else
     x014_levelup(MEMS16(exp_side() + 0x44));
+#endif
     x014_debug_load(1, 8);
     sk = x031_skill(MEMS16(SIDE0 + 0x44));
     if (x002_flag(0x81) && sk) {
@@ -2671,16 +2756,34 @@ ORIG(0x0608D2A0) void x014_cmd_exp(void)
  * force member's is shown, with the model's level-up animation, a flash and sparkles */
 ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
 {
+#if X014_MAP_AHEAD
+    s32 early = (unit >> 16) & 1;                       /* cmd 9's call with a likely level-up: the read-ahead is started here */
+    s16 *g, *p;
+#else
     s16 *g = x031_level_up(unit), *p;
+#endif
     u8 *r, *m;
     s32 anim, w, msg;
     u32 fx;
     s16 rgb[3];
+#if X014_MAP_AHEAD
+    unit &= 0xFFFF;
+    g = x031_level_up(unit);
+#endif
+#if X014_MAP_AHEAD
+    if (!g || !x002_nibble(unit << 2)) {
+        if (early)
+            x014_map_try();
+        return 0;
+    }
+    r = s3_unit_record(unit);
+#else
     if (!g)
         return 0;
     r = s3_unit_record(unit);
     if (!x002_nibble(unit << 2))
         return 0;
+#endif
     m = x014_side_of(unit);
     MEM32(0x06099E78) = (u32)m;
     while (MEM16(0x0609D264))
@@ -2766,6 +2869,10 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
         m[0x100] = 0;
     s1st_task_remove(0x0608D270);
     x014_orbit_end(fx);
+#if X014_MAP_AHEAD
+    if (early)
+        x014_map_try();                                 /* (the level-up's own reads are done; its last fade and wait remain) */
+#endif
     s1st_fade_in(49, 20);
     return s1st_frame_wait(20);
 }
