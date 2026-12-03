@@ -7,7 +7,8 @@
   "applies_to": [
     "S1",
     "S2",
-    "S3"
+    "S3",
+    "PD"
   ],
   "source": {
     "type": "decomp-option",
@@ -38,7 +39,7 @@
       ]
     }
   ],
-  "x-decided": "12 Nov 2026 (the user, item sheet row 4): default 12.5 (original), builder choices 12.5/25/50/75/100, full price, HQ kiosks with the later HQ mod. 26 Nov 2026 (the user, \"Haggled items become deals: A)\"): the deals part is removed from this item, the game already does it; only the chance setting is built here.",
+  "x-decided": "12 Nov 2026 (the user, item sheet row 4): default 12.5 (original), builder choices 12.5/25/50/75/100, full price, HQ kiosks with the later HQ mod. 26 Nov 2026 (the user, \"Haggled items become deals: A)\"): the deals part is removed from this item, the game already does it; only the chance setting is built here. 3 Dec 2026 (the owner, round 84 HG1: \"might as well apply it in case the PD is modded to include them eventually\"): applies to the Premium Disc too.",
   "x-reference": {
     "translation_patcher_item": "Haggle 75% Chance",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
