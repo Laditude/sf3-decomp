@@ -238,14 +238,18 @@ def pc_compile(root=None, pcdir=None, base_ref='main'):
     both platforms). SF3PC's tools/pc_check.py (read only, run as it is) with --changed-since the merge base with main, on the
     checkout fitcheck builds from; a failed unit is one line. Skipped when the SF3PC project or the script is missing."""
     root = root or ROOT
-    pcdir = pcdir or os.path.normpath(os.path.join(app_paths.WORK, '..', 'SF3PC'))
+    if not pcdir:
+        # a worktree outside SF3Sync (D:\SF3Sync\wt\..., Work\tmp\...\wt) finds no Work folder of its own: jobq sets SF3_WORK
+        if not app_paths.WORK: return False, ['no Work folder (set SF3_WORK; jobq sets it for its jobs): the SF3PC check was not run']
+        pcdir = os.path.normpath(os.path.join(app_paths.WORK, '..', 'SF3PC'))
     script = os.path.join(pcdir, 'tools', 'pc_check.py')
     if not os.path.isfile(script): return True, ['skipped (no SF3PC)']
     mb = subprocess.run(['git', '-C', root, 'merge-base', 'HEAD', base_ref], capture_output=True, text=True)
     base = mb.stdout.strip()
     if mb.returncode or not base: return False, ['no merge base with main: ' + (mb.stderr.strip() or 'empty')[:200]]
-    r = subprocess.run([sys.executable, '-I', script, '--src', root, '--changed-since', base, '--jobs', '2',
-                        '--out', r'D:\SF3Sync\pc_check'],
+    out_dir = os.environ.get('SF3_PC_CHECK_OUT') or (r'D:\SF3Sync\pc_check' if os.path.isdir(r'D:\SF3Sync') else '')
+    r = subprocess.run([sys.executable, '-I', script, '--src', root, '--changed-since', base, '--jobs', '2']
+                       + (['--out', out_dir] if out_dir else []),
                        capture_output=True, text=True, timeout=2 * 3600)
     out = [ln.rstrip() for ln in (r.stdout + r.stderr).splitlines() if ln.strip()]
     if r.returncode == 0: return True, [f'PLATFORM_PC compile of the units changed since {base[:8]}: ok'] + out[-1:]
