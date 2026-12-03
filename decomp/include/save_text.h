@@ -5,11 +5,11 @@
 #ifndef SAVE_TEXT_H
 #define SAVE_TEXT_H
 
-#define SRT_FULL_WORDS 6
-#define SRT_SET_FULL(t) do { MEM32((t) + 0) = 0x4E6F2072; MEM32((t) + 4) = 0x6F6F6D20; MEM32((t) + 8) = 0x666F7220; MEM32((t) + 12) = 0x74686973; MEM32((t) + 16) = 0x20736176; MEM32((t) + 20) = 0x652E0000; } while (0)
-#define SRT_ASK_WORDS 8
-#define SRT_SET_ASK(t) do { MEM32((t) + 0) = 0x53617665; MEM32((t) + 4) = 0x206F7665; MEM32((t) + 8) = 0x72207468; MEM32((t) + 12) = 0x6973206F; MEM32((t) + 16) = 0x72696769; MEM32((t) + 20) = 0x6E616C20; MEM32((t) + 24) = 0x73617665; MEM32((t) + 28) = 0x3F000000; } while (0)
-#define SRT_LOST_WORDS 8
-#define SRT_SET_LOST(t) do { MEM32((t) + 0) = 0x54686520; MEM32((t) + 4) = 0x6F726967; MEM32((t) + 8) = 0x696E616C; MEM32((t) + 12) = 0x20736176; MEM32((t) + 16) = 0x65207769; MEM32((t) + 20) = 0x6C6C2062; MEM32((t) + 24) = 0x65206C6F; MEM32((t) + 28) = 0x73742E00; } while (0)
+#define SRT_FULL_WORDS 7
+#define SRT_SET_FULL(t) do { MEM32((t) + 0) = 0x4E6F7420; MEM32((t) + 4) = 0x656E6F75; MEM32((t) + 8) = 0x67682072; MEM32((t) + 12) = 0x6F6F6D20; MEM32((t) + 16) = 0x696E2073; MEM32((t) + 20) = 0x746F7261; MEM32((t) + 24) = 0x67652E00; } while (0)
+#define SRT_ASK_WORDS 10
+#define SRT_SET_ASK(t) do { MEM32((t) + 0) = 0x57686963; MEM32((t) + 4) = 0x68207361; MEM32((t) + 8) = 0x76652064; MEM32((t) + 12) = 0x6F20796F; MEM32((t) + 16) = 0x75207761; MEM32((t) + 20) = 0x6E742074; MEM32((t) + 24) = 0x6F206F76; MEM32((t) + 28) = 0x65727772; MEM32((t) + 32) = 0x6974653F; MEM32((t) + 36) = 0x00000000; } while (0)
+#define SRT_LOST_WORDS 9
+#define SRT_SET_LOST(t) do { MEM32((t) + 0) = 0x54686973; MEM32((t) + 4) = 0x20736176; MEM32((t) + 8) = 0x65207769; MEM32((t) + 12) = 0x6C6C2062; MEM32((t) + 16) = 0x65207065; MEM32((t) + 20) = 0x726D616E; MEM32((t) + 24) = 0x656E746C; MEM32((t) + 28) = 0x79206C6F; MEM32((t) + 32) = 0x73740000; } while (0)
 
 #endif
