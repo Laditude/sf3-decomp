@@ -4078,6 +4078,7 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
 #if ATTACK_AREA_B
 /* (mode B) another unit of the area waits (the action's turn not lost, the actor standing); the next scene's target and its follow-up mark */
 #define X007_AREA_MORE() (++id < n && !ACTION[0] && *(s16 *)(x002_record_stub(sub) + 0x82) > 0)
+#define X007_AREA_PEEK() (id + 1 < n && !ACTION[0] && *(s16 *)(x002_record_stub(sub) + 0x82) > 0)   /* as MORE, without stepping */
 #define X007_AREA_NEXT() do { ACTION[5] = -2; ACTION[4] = list[id]; goto scene_next; } while (0)
 #endif
 
@@ -4090,6 +4091,9 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
 #endif
     u8 *q, *o, *g, *prev, *m;
     s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
+#if ATTACK_AREA_B
+    s32 more;
+#endif
     u8 *sr = 0;
     /* (OPT_SPLIT_BATTLE, the Synchronology's phase 3: split.h, X039's code) a battle coming back with a waiting record: its
      * memory was another battle's (the other scenario's), so it is set up fresh (deployment, monsters) without its start
@@ -4363,13 +4367,21 @@ scene_next:                                             /* (mode B) the next uni
     s1st_sound(0xFD);
     s1st_frame_wait(2);
     s1st_fade_wait();
+#if ATTACK_AREA_B
+    more = X007_AREA_PEEK();                            /* (mode B) the battle file's after-action hook 7 runs once, after the last scene of the chain */
+    res = more ? 0 : CALLF(SCENE_HOOK(7), s32, (s32))(sub);
+#else
     res = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
+#endif
     s1st_10708();
     s1st_task_off();
     s1st_callbacks_reset();
     *(u32 *)0x0601621C = 0;
     x002_flag_clear_stub(0x10A);
     h2 = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 1);
+#if ATTACK_AREA_B
+    if (!more)                                          /* (mode B) the map is read back only for the last scene: the next scene's backdrop writes over it (0x00290000) and MAP_RETURN's X006 set-up is the only reader */
+#endif
     x002_scene_files(2);
     s1st_150F0();
     if (h || h2) {
@@ -4385,7 +4397,7 @@ scene_next:                                             /* (mode B) the next uni
         goto done;
     }
 #if ATTACK_AREA_B
-    if (X007_AREA_MORE()) X007_AREA_NEXT();     /* (mode B) the area's next unit: a scene of its own, straight from this one's black */
+    if (more) { ++id; X007_AREA_NEXT(); }       /* (mode B) the area's next unit: a scene of its own, straight from this one's black */
 #endif
     if (UM_ANY) s1st_sound(UM_END);             /* (Unbroken Music) the map's song goes on where it was (0xF9 is then nothing) */
     s1st_sound(0xF9);
