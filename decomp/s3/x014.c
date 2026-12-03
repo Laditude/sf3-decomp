@@ -4254,7 +4254,7 @@ ORIG(0x06090468) u8 *x014_stage_of(s32 map)
     if (map == 0x20 && GS[0x102] == 2)
         map = 0x7CF;
 #if BANK_PD_COMBAT
-    if (map == 0x16A) {                 /* the Special Battles' map: by the battle number (game state +0x18) the PD's own */
+    if (map == BANK_PD_STAGE_MAP) {     /* the Special Battles' map (the PD's 0x16A; the Standalone's port file, banks.h): by the battle number (game state +0x18) the PD's own */
         u16 *t = (u16 *)0x06099F9C;    /* map 0x1131-0x113A (the pairs behind the stage records, pd_base.pd_stage_table) */
         s32 i, bn = MEMS16(MEM32(0x0602A054) + 0x18);
         for (i = 0; i < 10; i++)
