@@ -42,6 +42,24 @@ class Film:
         """[(sample index, is_key)] of the video frames in order (a key frame has the time word's top bit clear)"""
         return [(i, not s[2] & 0x80000000) for i, s in enumerate(self.samples) if self.is_video(s)]
 
+    def pack(self, frames):
+        """FILM bytes with the video frames replaced by FRAMES {sample index: (bytes, is_key)}: the other samples
+        (audio) are copied, the sample table keeps every time and duration"""
+        out, tab, t = bytearray(), [], 0
+        for i, s in enumerate(self.samples):
+            if i in frames:
+                b, key = frames[i]
+                tm = s[2] & 0x7FFFFFFF
+                tab.append((len(out), len(b), tm if key else tm | 0x80000000, s[3])); out += b
+            else:
+                tab.append((len(out), s[1], s[2], s[3])); out += self.data[s[0]:s[0] + s[1]]
+        hl = 16 + len(self.pre) + 16 + 16 * len(tab)
+        head = b'FILM' + struct.pack('>I', hl) + b'1.09' + bytes(4) + self.pre
+        head += b'STAB' + struct.pack('>III', 16 + 16 * len(tab), self.base, len(tab))
+        head += b''.join(struct.pack('>IIII', *e) for e in tab)
+        assert len(head) == hl
+        return bytes(head) + bytes(out)
+
 
 def split_clips(raw):
     """[(sector offset, Film)] of the clips joined on sector boundaries in one file (S3's F33ED.CPK); one for a plain film"""
