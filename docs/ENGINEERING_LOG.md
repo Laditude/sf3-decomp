@@ -2190,3 +2190,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 3 Dec 2026, Cleave and Pierce phase 1 (branch cleave-pierce)
 - ATTACK_AREA (with NEW_ATTACK_TARGETING): weapon areas Cleave 3x1 / Pierce 1x2 / 1x3 as an item modifier kind 23, scene mode A (one scene with the aimed unit, the others as area-spell lines): X012 (reach on straight lines, the AI's attack cell, the area list through export 18 with spell -1), X007 (the cursor lights the area), X013 (the units hit after the aimed unit's scene, EXP summed within 49, only the aimed unit counters). Mode B (a scene per unit) is phase 2. Catalog: Friendly Fire, XP Cap Removed, AI Enhancements (planned). Test emu/cleave_pierce_test.py (synthetic).
+
+## 3 Dec 2026, Cleave and Pierce phase 2 (branch cleave-pierce-2)
+- ATTACK_AREA=2 (mode B, one combat scene per unit hit): X007 repeats its scene part for each unit of the area, X013 works each as a whole attack (own critical and special; only the aimed unit counters; EXP 49 / points 5 over the scenes); the counter kill credit goes to the aimed unit (A and B); items table column `area` (CP1). Tests: emu/cleave_pierce_test.py modeb killcredit (synthetic). Sizes and jobs: Work/runs/agents/2026-12-03_cleave2_handover.md.

@@ -625,6 +625,8 @@ Record: X002 item row (x002_item_row 0x0602BC48: 0x0602D54C + 24 x id). The Engi
 | `use_spell` | id/hex 8 | the spell it casts when used (0 none) (refers to spells) | +22 |
 | `use_spell_name` | info |  |  |
 | `use_level` | u8 | that spell's level (1-4) | +23 |
+| `area` | u8 (virtual) | a weapon's area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting): 0 none, 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3. Not stored of its own: it is the modifier of kind 23 (read from the first pair of kind 23; written into it, or into the first free pair; an empty cell leaves the modifier columns as they are; an area that disagrees with a kind-23 pair in the same row is an error) | +14..+21 |
+| `area_name` | info | the area in words |  |
 | `icon_offset` | info | the icon's byte offset in ITEM_CG.DAT, for reading: the writer ignores it; which icon an item shows is the art table item_icons (DATA_TABLES.md §9a), whose writer works these offsets out from ITEM_CG.DAT as built | X011 icon offsets (u32 per item; copies in X021, X026) |
 
 ### spells

@@ -2048,6 +2048,12 @@ ORIG(0x06085A18) void x013_spell_status(void)
 ORIG(0x06082DDC) void x013_counter_roll(void)
 {
     s32 t[16], team, n, c;
+#if ATTACK_AREA_B
+    if (*(s16 *)(ACT_F4C + 10) == -2) {                  /* a follow-up scene of a weapon's area: only the aimed unit counters (NA5) */
+        ACT_COUNTER = 0;
+        return;
+    }
+#endif
     if (DEBUG_ONLY(VAR8(0x06087F40)) && (u8)(VAR8(0x06087F41) - 3) <= 1) {
         ACT_COUNTER = 1;
         s1st_wait_frames(1);
@@ -2389,7 +2395,7 @@ ORIG(0x06083590) void x013_special_status(void)
     if (OPT_SNOW_FREEZE) x013_snow_freeze(sid);
 }
 
-#if ATTACK_AREA_ON
+#if ATTACK_AREA_A
 /* (ATTACK_AREA, mode A; the user's NA1-NA6) the other units a weapon's area covers (act +10 on: X007 worked the list out) are hit after the
  * aimed unit's whole attack as an area spell's targets are: each one switched to (X014 commands 32, 10, 0, 11, 0 as x013_next_target
  * puts them), then a plain weapon hit (the hit roll, the damage, the snapshot HP; no critical, no special, no counter: those are the
@@ -2438,6 +2444,29 @@ ORIG(0x060805AC) void x013_area_hits(void)
     }
     ACT_E90 = e90 > 5 ? 5 : e90;
     if (ACT_EXP > 49) ACT_EXP = 49;
+}
+#endif
+
+#if ATTACK_AREA_B
+/* (ATTACK_AREA, mode B; the user's NA2 "B": one combat scene per unit hit) X007 runs a scene for each unit the weapon's area covers, the
+ * aimed unit's first and then each other unit's as a follow-up: the action's second target slot (+10) is -2 for a follow-up (-1 for the first
+ * scene; the list holds one unit and X013 reads nothing past its count). Every scene is X013's own whole attack (x013_attack: the unit's
+ * own critical and weapon special, CP3 "B"), the aimed unit's alone with a counter (NA5: x013_counter_roll gives none in a follow-up) and no
+ * new lost-turn roll (x013_action). EXP and weapon-skill points are held to what mode A gives (NA6: added, within the action's 49 and 5):
+ * action +12 holds what the scenes before gave (EXP in its low byte, points in its high), x013_b_cap cuts this scene's to what is left and
+ * writes the new total. A helper (HELPER, in a dead tail) */
+HELPER(0x060805AC)
+ORIG(0x060805AC) void x013_b_cap(void)
+{
+    s16 *a = (s16 *)ACT_F4C;
+    s32 e = 0, p = 0;
+    if (a[5] == -2) {
+        e = a[6] & 0xFF;
+        p = (u16)a[6] >> 8;
+        if (ACT_EXP > 49 - e) ACT_EXP = 49 - e;
+        if (ACT_E90 > 5 - p) ACT_E90 = 5 - p;
+    }
+    a[6] = (e + ACT_EXP) | (p + ACT_E90) << 8;
 }
 #endif
 
@@ -3267,7 +3296,9 @@ ORIG(0x0608067C) void x013_results(void)
         *(s16 *)(s3_unit_record(ACT_ATTACKER) + 0x7A) += VAR16S(0x06087F3C);
     } else {
         if (!ACT_COUNTER) return;
-        if (SNAP_HP(x013_snap_find(ACT_ATTACKER)) <= 0) *(s16 *)(s3_unit_record(ACT_TARGET) + 0x7A) += 1;
+        /* ATTACK_AREA: the unit that countered is the aimed one (the loop above left ACT_TARGET on the last unit hit) */
+        if (SNAP_HP(x013_snap_find(ACT_ATTACKER)) <= 0)
+            *(s16 *)(s3_unit_record(ATTACK_AREA_ON ? *(s16 *)(ACT_F4C + 8) : ACT_TARGET) + 0x7A) += 1;
     }
     x013_cmd4(33, 9, ACT_EXP, VAR16S(0x06087E8C));
 }
@@ -3349,12 +3380,20 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     if (*(s16 *)ACT_F4C != -1) {
         ACT_TARGET = *(s16 *)(ACT_F4C + 8);
         PUT(1);
+#if ATTACK_AREA_B
+        if (*(s16 *)act || *(s16 *)(act + 10) != -2)             /* not a weapon's follow-up scene (ATTACK_AREA mode B: no new lost-turn roll) */
+#endif
         x013_turn_lost(ACT_ATTACKER);
         k = *(s16 *)ACT_F4C;
         if (k == 0) {
+#if ATTACK_AREA_B
+#endif
             x013_attack(unit);
-#if ATTACK_AREA_ON
+#if ATTACK_AREA_A
             if (*(s16 *)(ACT_F4C + 6) > 1) x013_area_hits();     /* ATTACK_AREA: the other units the weapon's area covers */
+#endif
+#if ATTACK_AREA_B
+            x013_b_cap();
 #endif
         } else if (k == 1) {
             VAR16S(0x06087F50) = 64;
