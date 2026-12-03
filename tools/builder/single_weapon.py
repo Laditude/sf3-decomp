@@ -96,6 +96,33 @@ def apply_to_module(name, data, seed, x002):
     return apply_start_kit(data, seed, start, cls, x002[at:at + 24 * n], n)
 
 
+def apply_to_bank_module(name, data, seed, bank_x002, tag='PD'):
+    """(3 Dec 2026) the kit on a bank's own X033/X031 build (pd_base.bank_tables: S3's file with the PD's tables): the rows and class
+    rows are the bank's, the item rows those of the bank's disc (tag, its X002: the registry's address); [] for another module"""
+    if name.upper() not in MODULES: return []
+    start, cls = MODULES[name.upper()]
+    items, n = native_items(tag, bank_x002)
+    return apply_start_kit(data, seed, start, cls, items, n)
+
+
+def skipped(seed, rows, items, kind_count, x033, class_base):
+    """the start rows' weapon words the kit leaves: ([no class row: (row, character, class)], [no usable item of the drawn type:
+    (row, character, field)]) for the weapons of a type other than the draw (type 10-99). A row with no class row is skipped
+    whole: its weapon may still be of a type the engine's own draw blocks (it reads the record)"""
+    noclass, noitem = [], []
+    for n in range(0, len(rows), 32):
+        r = rows[n:n + 32]
+        if r[0] == 0xFF: break
+        own = class_types(x033, class_base, r[0], r[1])
+        if not own: noclass.append((n // 32, r[0], r[1])); continue
+        d = draw_type(seed, r[0], own)
+        for f in (4, 6, 8, 10):
+            w = struct.unpack('>H', r[f:f + 2])[0]
+            t = items[24 * (w & 0x1FF) + 2] if w & 0x1FF else 0
+            if 10 <= t < 100 and t != d and not cheapest(items, kind_count, d, r[3]): noitem.append((n // 32, r[0], f))
+    return noclass, noitem
+
+
 # each disc's own item rows in its X002 (the registry's rows, data/registry sources: file offset, count): the scenarios' start words are
 # in their own numbering until a bank build maps them (banks_build.item_word)
 NATIVE_ITEMS = {'S1': (0x0602B328 - 0x06028800, 256), 'S2': (0x0602CE9C - 0x0602A000, 256), 'S3': (0x0602D54C - 0x0602A000, 300),

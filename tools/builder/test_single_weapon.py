@@ -62,4 +62,29 @@ if os.path.exists(os.path.join(W, 'S3', 'X033.BIN')):
     assert len(set(mods.values())) == 1, 'X033 and X031 start rows differ'
     assert sw.apply_to_module('X002.BIN', bytearray(4), 1, b'') == []
     print(f'modules: X033 and X031 change the same {len(ch)} item words, nothing else')
+    # 3. the PD bank in the Definitive (pd_base.bank_tables with the seed): the PD Standalone's module (hybrid: the PD-made base, here the
+    #    PD's own X033 with the PD's items) and the bank's build give the same start words; the skipped rows, per disc
+    sys.path.insert(0, os.path.join(HERE, '..', 'decomp'))
+    import pd_base
+    pdx33, pdx02 = rd('PD', 'X033'), rd('PD', 'X002')
+    for name in sw.MODULES:
+        s3m = rd('S3', name[:-4])
+        if name != 'X033.BIN' or not os.path.exists(os.path.join(W, 'pdstand', 'base', name)): continue
+        base = open(os.path.join(W, 'pdstand', 'base', name), 'rb').read()
+        plain = pd_base.bank_tables(name, s3m, base)
+        kit = pd_base.bank_tables(name, s3m, base, 12345, pdx02)
+        start = sw.MODULES[name][0]
+        diff = [i for i in range(len(kit)) if kit[i] != plain[i]]
+        assert diff and all(start <= i < start + 32 * 60 and (i - start) % 32 in range(4, 12) for i in diff), name
+        assert pd_base.bank_tables(name, s3m, base, 0) == plain
+        print(f'PD bank {name}: {len(diff)} start-row bytes change with the seed, switch off identical')
+    for tag in ('S1', 'S2', 'S3', 'PD'):
+        x33, x02 = rd(tag, 'X033'), rd(tag, 'X002')
+        so = ch_.PLACES[tag]['start'][0][1]
+        rows = x33[so:so + 32 * 70]
+        items, n = sw.native_items(tag, x02)
+        co = ch_.PLACES[tag]['stats'][0][1]
+        nc, ni = sw.skipped(12345, rows, items, n, x33, co)
+        nc3, _ = sw.skipped(12345, rows, items, n, s3x33, 0x1030)
+        print(f'{tag}: start rows with no class row in the disc own X033 {len(nc)} {nc}, in S3 X033 {len(nc3)} {nc3}; weapon words with no usable item of the drawn type {len(ni)}')
 print('single_weapon: ok')
