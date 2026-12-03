@@ -1,7 +1,7 @@
 {
   "format": 2,
   "id": "campaign-s2",
-  "status": "planned",
+  "status": "available",
   "order": 20,
   "discs": [
     "S2"
@@ -20,5 +20,6 @@
     "extended-specials"
   ],
   "needs_linked": "S2",
-  "x-decided": "16 Nov 2026 (the user): needs the Extended specials list (option A): Flame Prison (S2) and Demon Call (S1) live in the extended table; the Extension is automatic as part of Core."
+  "x-decided": "16 Nov 2026 (the user): needs the Extended specials list (option A): Flame Prison (S2) and Demon Call (S1) live in the extended table; the Extension is automatic as part of Core.",
+  "x-built": "3 Dec 2026 (catalog consistency): the campaign is in the all-in-one: S1's opening starts in Saraband (s1-opening-1, 28 Nov), the one Gabriel's room (one-room-intro), S2's spells/specials/classes matched by id (s2-identity, 30 Nov O179), the dream scene (s2-dream-complete); merged and played (docs/ENGINEERING_LOG.md). O86 (docs/OPEN_ISSUES.md) asked whether a campaign item is `available` per template: marked available here for the owner to confirm."
 }
