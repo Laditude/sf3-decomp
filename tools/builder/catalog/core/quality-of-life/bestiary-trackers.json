@@ -16,6 +16,6 @@
   "requires": [
     "hq-bestiary"
   ],
-  "x-decided": "15 Nov 2026 (the user): a separate QoL mod (separate because it needs new counters and hooks, so it carries more risk): the right half of the Bestiary's status record shows Damage Dealt, Damage Taken, Defeated, and Losses (the names of the player's units this monster type has killed). Feasibility and save cost to be checked. 15 Nov 2026 (the user, round 4): stays a placeholder for now; the user is thinking about it. 23 Nov 2026 (the user, the mods sheet): a component of the HQ Bestiary.",
+  "x-decided": "15 Nov 2026 (the user): a separate QoL mod (separate because it needs new counters and hooks, so it carries more risk): the right half of the Bestiary's status record shows Damage Dealt, Damage Taken, Defeated, and Losses (the names of the player's units this monster type has killed). Feasibility and save cost to be checked. 15 Nov 2026 (the user, round 4): a placeholder (superseded by the 26 Nov decision below). 23 Nov 2026 (the user, the mods sheet): a component of the HQ Bestiary. 26 Nov 2026 (the user, round 37, Bestiary Trackers \"A)\"): per save, four counters, to be built once the Synchronology's save size is final.",
   "component_of": "hq-bestiary"
 }

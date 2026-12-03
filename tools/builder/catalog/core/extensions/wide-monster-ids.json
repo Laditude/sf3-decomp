@@ -13,5 +13,6 @@
   "source": {
     "type": "sf3sync"
   },
-  "x-decided": "14 Nov 2026 (the user): a separate Extension patch, planned meticulously and tested once developed; the main project uses the safe route (master table, per-battle banks); if the patch causes problems, the per-campaign tables stay."
+  "x-decided": "14 Nov 2026 (the user): a separate Extension patch, planned meticulously and tested once developed; the main project uses the safe route (master table, per-battle banks); if the patch causes problems, the per-campaign tables stay.",
+  "x-built": "3 Dec 2026 (state, status stays planned: the fit of every module is not re-proven): the engine switch WIDE_MONSTER_IDS (master table, per-battle banks; mon_bank_load reads _MBANK.BIN only when the directory has it, WM1 30 Nov; x045_bank_key 164 -> 188 bytes, X045 re-cut) and the PC-only wide-id phases are on main (docs/WIDE_IDS.md, docs/ENGINEERING_LOG.md). No Saturn consumer yet."
 }
