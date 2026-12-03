@@ -450,7 +450,7 @@ def step_mods(s):
     s.build('fade_on', ['--opt', 'COMBAT_FADE_PCT=50', 'X007', 'X014'])
     s.build('estat_on', ['--opt', 'ENEMY_STATUS', 'X017'])
     s.build('cfl_on', ['--opt', 'COMBAT_FAST_LOAD', 'X002', 'X007', 'X013', 'X014'])
-    s.build('rrs_on', ['--opt', 'SCENE_REREAD_SKIP', '1ST'])
+    s.build('rrs_on', ['--opt', 'SCENE_REREAD_SKIP', '1ST'], pack=True)   # (3 Dec) 1ST as the images build it: unpacked, .orig 0x06004440's 10-byte slot holds no jump
 
 
 def step_fit_opt(s):
