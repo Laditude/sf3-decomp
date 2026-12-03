@@ -21,6 +21,8 @@ scene file (the defaults' scene files are the images' own concern); a --with run
            a parity break shows now, not the next night
   --parallel N   targets at a time (default 2; each compiles in SF3_BUILD_JOBS workers)
   --with A,B     switches added to the template's defaults (a switch off by default, e.g. a Tweak, checked for room)
+  (3 Dec 2026) the plain run (no --enable, no --sync) also runs `pc_compile`, beside the Saturn builds: SF3PC's tools/pc_check.py
+           --changed-since <merge base with main> (PLATFORM_PC; ~5 s a unit warm, 13-18 min cold); "skipped (no SF3PC)" when missing
   --sync   ALL with the Synchronology (BANKS_SYNC=1, its 'on' run; 27 Nov 2026): the all-in-one images the builder makes
   --enable ITEM[,ITEM]   catalog items on beside the template's defaults (x018room, 25 Nov 2026: `--enable retail-debug-mode`,
            the Tweak that keeps the debug code: DEBUG_PAD1 on, STRIP_DEBUG off; O83). Unlike --with, an item's plan can
@@ -231,6 +233,24 @@ def report(target, mode, banks, log, bad, secs):
     return ok, lines
 
 
+def pc_compile(root=None, pcdir=None):
+    """(ok, lines): the PLATFORM_PC compile of the units this branch changed (3 Dec 2026; DECISIONS S5 a: one repo's game C for
+    both platforms). SF3PC's tools/pc_check.py (read only, run as it is) with --changed-since the merge base with main, on the
+    checkout fitcheck builds from; a failed unit is one line. Skipped when the SF3PC project or the script is missing."""
+    root = root or ROOT
+    pcdir = pcdir or os.path.normpath(os.path.join(app_paths.WORK, '..', 'SF3PC'))
+    script = os.path.join(pcdir, 'tools', 'pc_check.py')
+    if not os.path.isfile(script): return True, ['skipped (no SF3PC)']
+    mb = subprocess.run(['git', '-C', root, 'merge-base', 'HEAD', 'main'], capture_output=True, text=True)
+    base = mb.stdout.strip()
+    if mb.returncode or not base: return False, ['no merge base with main: ' + (mb.stderr.strip() or 'empty')[:200]]
+    r = subprocess.run([sys.executable, '-I', script, '--src', root, '--changed-since', base, '--jobs', '2'],
+                       capture_output=True, text=True, timeout=2 * 3600)
+    out = [ln.rstrip() for ln in (r.stdout + r.stderr).splitlines() if ln.strip()]
+    if r.returncode == 0: return True, [f'PLATFORM_PC compile of the units changed since {base[:8]}: ok'] + out[-1:]
+    return False, out[:20] if r.returncode == 1 else [f'pc_check exit {r.returncode}'] + out[-5:]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('targets', nargs='*', default=[], help='S1 S2 ALL (default S1 S2 ALL)')
@@ -268,6 +288,13 @@ def main(argv=None):
             try: check_one(t, a, a.out, results)
             except Exception as ex:
                 with lock: results.append((t, (False, [f'fitcheck itself failed: {ex!r}'])))
+    # (3 Dec 2026) the PC compile runs beside the Saturn builds: once a branch, in the plain run only
+    pcres = []
+    def pcwork():
+        try: pcres.append(pc_compile())
+        except Exception as ex: pcres.append((False, [f'pc_compile itself failed: {ex!r}']))
+    pcth = None
+    if not a.enable and not a.sync: pcth = threading.Thread(target=pcwork); pcth.start()
     ths = [threading.Thread(target=work) for _ in range(max(1, min(a.parallel, len(a.targets))))]
     for th in ths: th.start()
     for th in ths: th.join()
@@ -276,6 +303,9 @@ def main(argv=None):
     nl = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'narrow_lint.py')], cwd=ROOT,
                         capture_output=True, text=True)
     results.append(('narrow_lint', (nl.returncode == 0, [ln for ln in (nl.stdout + nl.stderr).splitlines() if ln.strip()][-3:])))
+    if pcth:
+        pcth.join()
+        results.append(('pc_compile', pcres[0]))
     bad = False
     for name, (ok, lines) in sorted(results):
         print(f'fitcheck {name}: {"FIT" if ok else "DOES NOT FIT"}')
