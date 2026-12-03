@@ -119,8 +119,14 @@ static void bsk_x031(BskipLines *S)
     for (i = BSKIP_X031_FILE / 4; i < BSKIP_X031_SPAN / 4; i++) b[i] = a[i];
     SF3_SR_GET(sr);
     S->sr = sr;
-    SF3_SR_SET(sr | 0xF0);
-    bsk_slave_idle();                                   /* masked first: no interrupt can queue a job between the wait and the swap */
+    /* wait with the interrupts on (should the slave's queue need one to drain, a masked wait could never end), then mask and
+     * look again: idle and masked, no job can be queued before the swap is undone; a job queued in between: unmask and wait again */
+    for (;;) {
+        bsk_slave_idle();
+        SF3_SR_SET(sr | 0xF0);
+        if (MEM32(BSK_SLAVE_RD) == MEM32(BSK_SLAVE_WR)) break;
+        SF3_SR_SET(sr);
+    }
     bsk_swap();
     S->x031 = 1;
 }
