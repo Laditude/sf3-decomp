@@ -2191,3 +2191,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 3 Dec 2026, PD text picker (branch pd-text-picker)
 - pd-text (translation | japanese) was already shown and checked in the plan (17 Nov); the plan now lists the Japanese text banks' sizes (catalog.text_bank_sizes: X5*.BIN of the PD track 1, 46,900-59,864 bytes) next to the 4 MB cartridge warning; tools/builder/test_pd_text.py. The build honouring the pick stays phase 6.
+
+## 3 Dec 2026, the PC compile check in fitcheck and nightly (branch pc-compile-check)
+- One private repo holds both platforms' game C (DECISIONS 3 Dec, S5 a); our condition is a PLATFORM_PC compile before merges. `tools/decomp/fitcheck.py` has a `pc_compile` result: SF3PC's `tools/pc_check.py --src <this checkout> --changed-since <merge-base with main> --jobs 2`, once a branch, in the plain run only (not `--enable`, not `--sync`), as a thread beside the Saturn builds; a failed unit is one line and fails fitcheck like narrow_lint; "skipped (no SF3PC)" when the script is missing. `tools/nightly.py` has a step `pc_compile` (2 slots, all units, after fixbatch and before ident, in the default run): 1 min warm, 13-18 min cold. SF3PC is only read.
