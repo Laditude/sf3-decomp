@@ -10,6 +10,7 @@
 #include "sf3.h"
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "banks.h"
+#include "config_page.h"  /* CFG_HAS_TOWNS: Unbroken Music's towns (x002_town_keep) */
 #include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
@@ -1731,6 +1732,37 @@ static inline s32 x002_bprep_wanted(u32 bank)
     return x002_members_stub(0, 0) > slots;
 }
 
+/* Unbroken Music, Continues in towns (options.h OPT_UNBROKEN_MUSIC_HQ ..., config_page.h CFG_TOWNS_*): 1 when the scene of ROW
+ * arrives with the town's song kept, 0 for its own. Its place: the forge's rooms and the pubs by their X1 file (row +2, S3's
+ * own: X1DLROOM, X1FUTTIN, X1GLRM01, X1HOWIN, X1LEMIN2, X1OH_RM, X1SHOP_T for the blacksmith, X1GL_BAR, X1BEER, X1BEERIN for the
+ * pub; a map is shared by other rooms there), else by its map (row +10: S3HONJ.MPD 0x1AA the HQ, S3CHUR.MPD 0x1A9 and DECHA.MPD
+ * 0xB3 the church). Bit 0 HQ, 1 Blacksmith, 2 Pub, 3 Church; a scenario bank's scenes have other files and maps and are
+ * not listed (S3's engine only). It is kept when the place is on (the nibble's bit differs from the build's default) and a song
+ * other than the scene's own plays (1ST's SND_CUR(0), -1 none: a load straight into a place plays its own). Compares only
+ * (no jump table or data: a module's code has no data room); a HELPER in the dead tail of x002_recompute's slot (0x0602AB00 +
+ * 1348 ends at 0x0602B044; its C is 984 bytes, 968 with EXTENDED_SPECIALS, in every measured build) */
+s32 x002_town_keep(const u8 *row);
+#if CFG_HAS_TOWNS
+HELPER(0x0602AF60)
+ORIG(0x0602AF60) __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests"))) s32 x002_town_keep(const u8 *row)
+{
+    s32 f = *(s16 *)(row + 2), m = *(s16 *)(row + 10), cur = *(s32 *)0x06023850, p;
+    if (f == 0x237 || f == 0x24C || f == 0x250 || f == 0x25A || f == 0x265 || f == 0x279 || f == 0x282)
+        p = 2;
+    else if (f == 0x251 || f == 0x1F3 || f == 0x1F5)
+        p = 4;
+    else if (m == 0x1AA)
+        p = 1;
+    else if (m == 0x1A9 || m == 0xB3)
+        p = 8;
+    else
+        return 0;
+    if (!(p & CFG_TOWNS_PRESENT) || cur == -1 || cur == *(s16 *)(row + 8))
+        return 0;
+    return ((GS[CFG_B_D] >> 4 ^ CFG_TOWNS_DEF) & p) != 0;
+}
+#endif
+
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).
  *  - set-up: the scene file caches forgotten, the play-time task off (0x060214C8), 99 at the system bytes +12
  *    (export 8's data), X032 (0x1DE) to 0x06088000 and file 0x1E1 to 0x060C0100 queued, the chapter's file loaded to
@@ -1865,7 +1897,8 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             x002_flag_clear_stub(0x11A);
         } else {
             s1st_load_wait();
-            s1st_sound(*(s16 *)(row + 8));
+            if (!(CFG_HAS_TOWNS && x002_town_keep(row)))    /* (Unbroken Music: continues in towns) */
+                s1st_sound(*(s16 *)(row + 8));
             s1st_sound_pump();
         }
         *(s16 *)(GS + 24) = *(s16 *)(row + 4);

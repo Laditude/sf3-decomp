@@ -4998,6 +4998,21 @@ as it is.
     leave player 0 held to UM_END (the component: held for the jingle only, as on the field), UM_OVER lets the combat song
     play on until the next request, and a combat song equal to the map's id leaves the map's song playing until a stop
     holds it.
+- **Unbroken Music, Continues in towns** (code + sh2emu on the function, 3 Dec 2026; options.h UNBROKEN_MUSIC_HQ / _BLACKSMITH / _PUB / _CHURCH,
+  X002 `x002_town_keep`, X018's four rows). **What a scene change does to the music in the original:** x002_main's scene loop sends
+  no music command at a scene's end (only 0xFB / 0xFE: players 2 and 1 stopped; slot 0, the map's song, is not touched); the
+  arrival sends the new row's music id (row +8; `s1st_sound(row + 8)` then the pump, unless flag 0x11A) and 1ST's s1st_sound
+  drops a music id equal to the song playing (SND_CUR(0) = 0x06023850). So a town scene and its HQ / church / smithy / pub
+  scenes, which carry their own ids (HQ rows on S3HONJ.MPD 0x1C, churches on S3CHUR.MPD / DECHA.MPD 0x13, ...), switch songs at
+  the door and the town's song starts from its beginning on the way back. With a place on, the arrival at that place skips its
+  own request while another song plays; on the way out the town row's id equals the song still playing and is dropped. A scene
+  script's own x002_play_scene_music (export 3) is untouched (cutscenes in a church still start the church's song). The place of
+  a scene: the forge rooms and pubs by X1 file id (the maps are shared by other rooms), HQ / church by the row's map (+10).
+  X002 has no data room: the helper is compares only (a jump table or switch conversion put a .rodata in the module: the helper
+  carries `optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")`), placed in the dead tail of x002_recompute's slot
+  (0x0602AB00 + 1348; its C 984 bytes, 968 with EXTENDED_SPECIALS). The player's four choices are bits 4-7 of game state +0x118
+  (Text Pause's byte, the nibble CFG_MUSIC_TOWNS was reserved on), each XOR the build's default so 0 is the default; X018's rows
+  use the original-byte kind (no +1) with the default in the row's [2] and two XORs in the page's read and store.
 - **The queue's stall inside a combat scene** (12 Nov 2026, Definitive S1 battles 107-109 on the decomp engine; the
   same on unified131): X014 queues its model and stage files with no address before reading their parts
   (`x014_preload`, export 0, and `x014_stage_queue`: 1ST seeks the file and sets its whole length reading, so its
