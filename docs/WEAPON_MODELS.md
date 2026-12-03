@@ -298,7 +298,31 @@ sheets of 1 Dec read index 1, the Rapier).
   - `shape`: `{head, handle}`, the head past its base scaled out from there and the handle behind the hand toward it,
     normals again (the Gale Lance, the UK translation's "Nelson Lance", confirmed by the owner 2 Dec: head 1.35,
     handle 0.55).
-  - `gem`: `{colour, t, size}`, an octahedron round the head near its base (+8 polygons; Gungnir's gold gem).
+  - `gem`: `{colour, t, size, on}`, an octahedron round the head near its base (+8 polygons; Gungnir's gold gem);
+    `on`: the role it sits on. `shape: "gaps"` (`Weapon.gaps`): a mace's jewel between its flanges (8 flanges at 45
+    degrees): four flat diamonds facing out in alternate gaps, at t across the flanges' span and `size` of their
+    reach, +4 (Rogan's mace sub-model 509; an octahedron, +8, would be 513). Radial diamonds in the gaps (the first
+    try) are edge-on or behind a flange from every side; the core coloured reads as a stripe (and on Leon's runs below
+    the flanges). The Geo Hammer (owner, 2 Dec).
+  - `cap`: `{colour, f}`, a pyramid guard's point turned into a jewel, flush with its faces (`Weapon.cap`): each face
+    meeting at the point where the blade leaves the guard cut across f (0.4) of the way to its base, the part above
+    the jewel, +1 polygon a face (the rapiers' six-faced cone +6, Spiriel's rapier sub-model 503; Edmund's four +4).
+    The Final Rapier (owner, 2 Dec: "replacing the upper end of the guard"; an octahedron above the point first, which
+    stood off it). The rapiers' `jewel` role, one triangle of the cone, is too small to see.
+  - `inner`: the item's jewel colour (owner, 2 Dec): on a model's inner part (role `inner[:plate role]`: a rod's
+    panel) the jewel's texels (`_tint_inner`: saturated, and of another hue than the plate's when the plate is
+    coloured) take it, the plate its role's colour; without an inner part, a `stud` where weapon_roles.json places
+    one: a four-sided pyramid on a face, +4. Without an item `inner` the inner part takes its plate's colour. The
+    gloves are parked (owner, 2 Dec: tackled at the end; the Pretty Glove's jewel reverted): weapon_roles.json keeps
+    the studs' places on Irene's, Kahn's and Hera's fists (the back, the side away from the thumb; Hera's 488 with
+    one), and Frank's and the Cyclops's glove draw a green jewel on their band (polygons 5-8) that an `inner:<role>`
+    would recolour; mapping their rims and band as Irene's (tried 2 Dec) showed that jewel on every glove item.
+  - `bands`: `[{to, colour}]`, sections of the shaft below the head (`Weapon.bands`), each from the last's end (the
+    head's first) to `to`, a fraction of the shaft's length: every shaft face cut across at each band's end, +1
+    polygon a face a band (Justin's and Waltz's flat arrow and quarrel 1, Jade's and Harold's three-finned ones 3:
+    Harold's quarrel sub-model 505, so two bands at most). The arrows' short band under the head (Steel, Robin, King,
+    Moonlight, Breaker: 0.15) and the quarrels' sections read from their icons head to tail (owner, 2 Dec): the
+    fletching is the guard, so a band the icon draws on the shaft is a band, not the guard's colour.
 - **Tomahawk hafts**: the disc's three textured tomahawk models (Obright/Horst 60a6fc62, Rock e47f0b44, David
   c68e5362) have four haft faces on four textures; the geometry found one face as grip and three as guard (wider than
   the grip limit), so the haft took the guard's colour. Overridden in weapon_roles.json (those faces: grip).

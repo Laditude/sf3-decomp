@@ -553,47 +553,87 @@
    "blade": "#cecece",
    "guard": "#b5b5b5",
    "grip": "#737373",
-   "note": "steel"
+   "note": "steel; a brown band below the head (owner 2 Dec)",
+   "bands": [
+    {
+     "to": 0.15,
+     "colour": "#8c6321"
+    }
+   ]
   },
   "0x03A": {
    "name": "Robin Arrow",
    "type": "Arrow",
    "blade": "#cecece",
-   "guard": "#7373ff",
+   "guard": "#949494",
    "grip": "#8c6321",
-   "note": "silver head, brown shaft, blue fletching"
+   "note": "silver head, a blue band below it, brown shaft, grey fletching (owner 2 Dec)",
+   "bands": [
+    {
+     "to": 0.15,
+     "colour": "#4a4ac6"
+    }
+   ]
   },
   "0x03B": {
    "name": "King Arrow",
    "type": "Arrow",
    "blade": "#b5b5b5",
    "guard": "#e7c642",
-   "grip": "#8c6321",
-   "note": "silver head, brown shaft, gold fletching"
+   "grip": "#949494",
+   "note": "silver head, a yellow band below it, grey shaft (owner 2 Dec), gold fletching",
+   "bands": [
+    {
+     "to": 0.15,
+     "colour": "#e7c642"
+    }
+   ]
   },
   "0x03C": {
    "name": "Light Quarrel",
    "type": "Quarrel",
    "blade": "#949494",
-   "guard": "#737373",
-   "grip": "#6b4210",
-   "note": "grey head, brown shaft"
+   "guard": "#949494",
+   "grip": "#8c6321",
+   "note": "grey head, a grey neck, brown body, grey fletching (the icon's sections)",
+   "bands": [
+    {
+     "to": 0.27,
+     "colour": "#737373"
+    }
+   ]
   },
   "0x03D": {
    "name": "Middle Quarrel",
    "type": "Quarrel",
    "blade": "#b5b5b5",
-   "guard": "#8c6321",
+   "guard": "#949494",
    "grip": "#393939",
-   "note": "steel head, dark shaft, brown band"
+   "note": "steel head, a brown band below it, dark grey shaft, grey fletching (the icon's sections)",
+   "bands": [
+    {
+     "to": 0.28,
+     "colour": "#8c6321"
+    }
+   ]
   },
   "0x03E": {
    "name": "Heavy Quarrel",
    "type": "Quarrel",
    "blade": "#cecece",
    "guard": "#bd9431",
-   "grip": "#212121",
-   "note": "white head, black shaft, gold bands"
+   "grip": "#393939",
+   "note": "white head, a black neck, a brown band, dark grey shaft, gold fletching (the icon's sections)",
+   "bands": [
+    {
+     "to": 0.22,
+     "colour": "#212121"
+    },
+    {
+     "to": 0.3,
+     "colour": "#6b4210"
+    }
+   ]
   },
   "0x03F": {
    "name": "Assault Shell",
@@ -766,8 +806,11 @@
    "blade": "#c6cee7",
    "guard": "#d6ad39",
    "grip": "#215a42",
-   "jewel": "#ff0042",
-   "note": "bright blade, gold guard with a red jewel, dark green grip"
+   "note": "bright blade, gold guard whose point is a red jewel, flush with it (owner 2 Dec: cap, +6), dark green grip",
+   "cap": {
+    "colour": "#ff0042",
+    "f": 0.4
+   }
   },
   "0x07E": {
    "name": "Luster Blade",
@@ -1342,8 +1385,14 @@
    "type": "Arrow",
    "blade": "#e7c642",
    "guard": "#bd9431",
-   "grip": "#6b4210",
-   "note": "gold head and fletching, brown shaft"
+   "grip": "#949494",
+   "note": "gold head, a gold band below it, grey shaft (owner 2 Dec), gold fletching",
+   "bands": [
+    {
+     "to": 0.15,
+     "colour": "#bd9431"
+    }
+   ]
   },
   "0x0B9": {
    "name": "Dragon Arrow",
@@ -1359,7 +1408,13 @@
    "blade": "#c6a56b",
    "guard": "#bd9431",
    "grip": "#525252",
-   "note": "bone head, dark shaft, gold-brown fletching"
+   "note": "bone head, a gold band below it (owner 2 Dec), dark shaft, gold-brown fletching",
+   "bands": [
+    {
+     "to": 0.15,
+     "colour": "#bd9431"
+    }
+   ]
   },
   "0x0BB": {
    "name": "Cantarella",
@@ -1381,25 +1436,43 @@
    "name": "Mithril Quarrel",
    "type": "Quarrel",
    "blade": "#949494",
-   "guard": "#737373",
-   "grip": "#6b4210",
-   "note": "as the Light Quarrel (the same colours)"
+   "guard": "#949494",
+   "grip": "#8c6321",
+   "note": "as the Light Quarrel (the same icon): grey head and neck, brown body, grey fletching",
+   "bands": [
+    {
+     "to": 0.27,
+     "colour": "#737373"
+    }
+   ]
   },
   "0x0BE": {
    "name": "Flame Quarrel",
    "type": "Quarrel",
    "blade": "#949494",
-   "guard": "#737373",
-   "grip": "#ad0000",
-   "note": "grey head, red flame shaft"
+   "guard": "#949494",
+   "grip": "#ff5a00",
+   "note": "grey head and neck, an orange shaft (owner 2 Dec: the icon's reds are its lighting), grey fletching",
+   "bands": [
+    {
+     "to": 0.27,
+     "colour": "#737373"
+    }
+   ]
   },
   "0x0BF": {
    "name": "Sonic Quarrel",
    "type": "Quarrel",
    "blade": "#dee7f7",
    "guard": "#6b9463",
-   "grip": "#525252",
-   "note": "silver head, green fletching"
+   "grip": "#949494",
+   "note": "silver head, an olive band below it, grey shaft, green fletching (the icon's sections)",
+   "bands": [
+    {
+     "to": 0.3,
+     "colour": "#847321"
+    }
+   ]
   },
   "0x0C0": {
    "name": "Needle Quarrel",
@@ -1407,7 +1480,17 @@
    "blade": "#8c94ad",
    "guard": "#c6cee7",
    "grip": "#8c5210",
-   "note": "steel head, brown shaft, white fletching"
+   "note": "steel head, a grey neck, a gold band, brown body, white fletching (the icon's sections)",
+   "bands": [
+    {
+     "to": 0.28,
+     "colour": "#737373"
+    },
+    {
+     "to": 0.45,
+     "colour": "#bd9431"
+    }
+   ]
   },
   "0x0C1": {
    "name": "Magnum Shell",
@@ -1848,7 +1931,17 @@
    "blade": "#7373ff",
    "guard": "#4a4ac6",
    "grip": "#393939",
-   "note": "blue head and fletching, dark shaft"
+   "note": "blue head, a dark neck, a blue band, dark shaft, blue fletching (the icon's sections)",
+   "bands": [
+    {
+     "to": 0.15,
+     "colour": "#212121"
+    },
+    {
+     "to": 0.22,
+     "colour": "#3129a5"
+    }
+   ]
   },
   "0x11A": {
    "name": "Hot Rod Shell",
