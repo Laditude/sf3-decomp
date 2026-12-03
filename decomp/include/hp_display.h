@@ -29,7 +29,7 @@
 #ifndef HPD_OVER_999_GREY
 #define HPD_OVER_999_GREY   1
 #endif
-#define HPD_OVER_TIER       (HPD_OVER_999_GREY ? 5 : 4)
+#define HPD_OVER_TIER       (HPD_OVER_999_GREY ? 9 : 4)
 /* the highest band, and the band of a unit with `hp` whose hundreds are `t`: the original's min(t, 5); above HPD_CAP the over band */
 #define HPD_TMAX            (OPT_SHOW_HIGH_HP ? 9 : 5)
 #define HPD_TIER(hp, t)     (OPT_SHOW_HIGH_HP ? ((hp) > HPD_CAP ? HPD_OVER_TIER : ((t) > 9 ? 9 : (t))) : ((t) > 5 ? 5 : (t)))
@@ -39,23 +39,23 @@
 #define HPD_WAS_OVER(shown) (OPT_SHOW_HIGH_HP ? MEMS16(shown) > HPD_CAP : 0)
 
 #if OPT_SHOW_HIGH_HP
-/* the new bands' colours (light, main, dark of each; the empty part is the band below's): pink 19-21, blue 22 24 25, green 26-28, yellow 29-31.
+/* the new bands' colours (light, main, dark of each; the empty part is the band below's): orange 19-21, purple 22 24 25, teal 26-28, white 29-31 (band 9 grey = the original band 5's own colours).
  * 15-bit (B << 10 | G << 5 | R), the 8-bit values in the comments; the shades are mine (the owner decided only the hues): see the handover */
 static __attribute__((always_inline, unused)) inline void hpd_cram(void)
 {
 #define HPD_C(n, w) (*(volatile u16 *)(0x25F00000 + 2 * (n)) = (w))
-    HPD_C(19, 0x733F);  /* pink (248, 200, 224) */
-    HPD_C(20, 0x5DFF);  /* (248, 120, 184) */
-    HPD_C(21, 0x40DA);  /* (208, 48, 128) */
-    HPD_C(22, 0x7E8F);  /* blue (120, 160, 248) */
-    HPD_C(24, 0x7D65);  /* (40, 88, 248) */
-    HPD_C(25, 0x58A0);  /* (0, 40, 176) */
-    HPD_C(26, 0x43F4);  /* green (160, 248, 128) */
-    HPD_C(27, 0x1B26);  /* (48, 200, 48) */
-    HPD_C(28, 0x01E0);  /* (0, 120, 0) */
-    HPD_C(29, 0x4FDF);  /* yellow (248, 240, 152) */
-    HPD_C(30, 0x035D);  /* (232, 208, 0) */
-    HPD_C(31, 0x0214);  /* (160, 128, 0) */
+    HPD_C(19, 0x26FF);  /* orange (248, 184, 72) */
+    HPD_C(20, 0x021F);  /* (248, 128, 0) */
+    HPD_C(21, 0x0156);  /* (176, 80, 0) */
+    HPD_C(22, 0x7E9B);  /* purple (216, 160, 248) */
+    HPD_C(24, 0x7133);  /* (152, 72, 224) */
+    HPD_C(25, 0x4C6B);  /* (88, 24, 152) */
+    HPD_C(26, 0x73B1);  /* teal (136, 232, 224) */
+    HPD_C(27, 0x5AE3);  /* (24, 184, 176) */
+    HPD_C(28, 0x39C0);  /* (0, 112, 112) */
+    HPD_C(29, 0x7FFF);  /* white (248, 248, 248) */
+    HPD_C(30, 0x735A);  /* (208, 208, 224) */
+    HPD_C(31, 0x5231);  /* (136, 136, 160) */
 #undef HPD_C
 }
 #define HPD_CRAM()          hpd_cram()
