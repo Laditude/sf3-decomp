@@ -2198,3 +2198,5 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 2 Dec 2026, S1 targeting vs S3 targeting (branch s1-targeting)
 - The original games' first target: the cursor starts on the first of X012's candidate list (scan order of the reach diamond, caster last) in all four; only heals differ (S2/S3/PD sort the wounded first, S1 does not). MENU_SMART_TARGET rebuilt as that choice (X012 x012_spell_mark; default On = S3), the weakest-first rule dropped. emu/s1_targeting_test.py PASS. ENGINE_NOTES "S1 targeting vs S3 targeting".
+## 3 Dec 2026, the compact-film key (branch film-cache-key)
+- `films.tools_stamp()` (the key of the compact copies in `<build cache>/films_compact`) hashed tools/video/cinepak.py alone; it now hashes cinepak.py and every project module it imports (tools/cachestamp.py closure), so moving the FILM classes to another file (bprep-film-3: cinepak_lite.py) changes the key. The bpf_fit_off failure (`Film` has no `pack`) was not a cache fault: that branch moved `Film` without `pack`; the copy is a plain file, never a pickle.
