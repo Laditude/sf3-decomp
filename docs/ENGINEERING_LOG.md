@@ -2195,3 +2195,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 3 Dec 2026, the PC compile check in fitcheck and nightly (branch pc-compile-check)
 - One private repo holds both platforms' game C (DECISIONS 3 Dec, S5 a); our condition is a PLATFORM_PC compile before merges. `tools/decomp/fitcheck.py` has a `pc_compile` result: SF3PC's `tools/pc_check.py --src <this checkout> --changed-since <merge-base with main> --jobs 2`, once a branch, in the plain run only (not `--enable`, not `--sync`), as a thread beside the Saturn builds; a failed unit is one line and fails fitcheck like narrow_lint; "skipped (no SF3PC)" when the script is missing. `tools/nightly.py` has a step `pc_compile` (2 slots, all units, after fixbatch and before ident, in the default run): 1 min warm, 13-18 min cold. SF3PC is only read.
+
+## 3 Dec 2026, the compact-film key (branch film-cache-key)
+- `films.tools_stamp()` (the key of the compact copies in `<build cache>/films_compact`) hashed tools/video/cinepak.py alone; it now hashes cinepak.py and every project module it imports (tools/cachestamp.py closure), so moving the FILM classes to another file (bprep-film-3: cinepak_lite.py) changes the key. The bpf_fit_off failure (`Film` has no `pack`) was not a cache fault: that branch moved `Film` without `pack`; the copy is a plain file, never a pickle.
