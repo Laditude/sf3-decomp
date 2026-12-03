@@ -2,7 +2,7 @@
   "format": 2,
   "id": "tp-show-high-hp",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -11,7 +11,8 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "SHOW_HIGH_HP"
   },
   "x-type": "Interface",
   "conflicts": [
@@ -21,5 +22,13 @@
     "translation_patcher_item": "Show High HP v2",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12-13 Nov 2026 (the user, item sheet): everywhere enemy HP shows; windows widened for 4-digit HP; gauge bands per 100 HP: grey, white, teal, purple, orange, brown (today's) then pink, blue, green, yellow up to 999; above 999 the gauge stays fully grey as now; all enemies including bosses."
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): everywhere enemy HP shows; windows widened for 4-digit HP; gauge bands per 100 HP: grey, white, teal, purple, orange, brown (today's) then pink, blue, green, yellow up to 999; above 999 the gauge stays fully grey as now; all enemies including bosses.",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "SHOW_HIGH_HP"
+  ],
+  "x-built": "3 Dec 2026 (branch show-high-hp): engine switch SHOW_HIGH_HP (decomp/include/options.h, hp_display.h). The ??? limit of every window that prints an HP moves from 599 to 9,999: the status windows of the battle menus (X011 x011_readout 0x0606A29C), the combat HUD (X015 x015_side_text 0x0609F3C0) and X017's summary (x017_unit_stats 0x060894E8: the maximums start 8 pixels right, ??? at 97, so a thousands digit clears the slash at 81) and in-depth page (STAT_HPMP in x017_page_part 0x0608B570 and 0x0608BED8: HP pair of 4 digits, current value at 28, maximum at 68). x003_number_str prints digits + 1 characters, so the other windows' numbers (3 digits = 4 characters) already held 4 digits. No function grows (codespace: X011, X015, X017 free unchanged: 1,852 / 1,672 / 2,776). Off: the three modules byte-identical to main (hybrid compare). Layout not yet seen in the emulator (queued).",
+  "x-open": "Phase 2: the HP gauge. Decided: bands per 100 HP up to 999 (pink, blue, green, yellow after today's brown), above 999 fully grey. Today the gauge is full brown from 600 up (X011 x011_snapshot, X015 x015_gauge_start / HP_CLAMP / HP_UPDATE). The band colours are 3 entries each of the 64-entry colour table of the name-plate image (X011 data 0x0606EBD0 unpacked to 0x060BE480, X015 0x0609FEC0 which ends at the variables from 0x0609FF00): the table has no room for 12 more entries, and the palette (CRAM) entries for pink, blue, green and yellow are not measured. The map's target window of X007 is not touched. The member list (x017_list_draw, x008 page) print members only and keep their 3 digits."
 }

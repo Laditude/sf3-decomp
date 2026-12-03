@@ -16,6 +16,7 @@
 #include "sf3.h"
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "hp_display.h"   /* OPT_SHOW_HIGH_HP: the HP numbers of the status windows */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGETI, SPELL_ICON_OFS) */
 
 /* X002 (0x0602A000) */
@@ -1079,7 +1080,7 @@ ORIG(0x06069F80) void x011_snapshot(s32 unit, s32 side)
 
 /* a side's window text: the name (message 0x137 with the unit as argument) at x 1, for characters (+0x103 0) also the
  * class (0x19F + class), "L" and the level (2 digits); "/" between HP and MP and their maximums at the right (+0xE4;
- * "???" for values above 599) */
+ * "???" for values above 599, Show High HP 9,999) */
 ORIG(0x0606A29C) void x011_readout(s32 side)
 {
     s32 sd = (s8)side, w = 0, cw = 0, x, k;
@@ -1113,11 +1114,11 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
     S = SIDE(sd);
     x003_string2(0x0606A294, *(u32 *)S, *(s16 *)(S + 0xE4) - 37, 16);
     x003_string2(0x0606A294, *(u32 *)S, *(s16 *)(S + 0xE4) - 37, 24);
-    if (*(s16 *)(S + 0xF0) > 599)
+    if (*(s16 *)(S + 0xF0) > HPD_MAX)
         x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 62, 15);
     else
         x003_number2(*(s16 *)(S + 0xF0), 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 70, 15);
-    if (*(s16 *)(S + 0xF4) > 599)
+    if (*(s16 *)(S + 0xF4) > HPD_MAX)
         x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 27, 15);
     else
         x003_number2(*(s16 *)(S + 0xF4), 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 35, 15);
