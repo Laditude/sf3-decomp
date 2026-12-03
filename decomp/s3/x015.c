@@ -151,6 +151,15 @@ ORIG(0x0609F0D0) s32 x015_side_sprites(s32 *a, s32 *b, s32 side)
     if (side == 0) k = MEMS8(0x0609FE98);
     else if (side == 1) k = MEMS8(0x0609FE69);
     else return -1;
+#if OPT_SHOW_HIGH_HP
+    if (k >= 5 && k <= 9) {             /* bands 5-8 (orange, purple, teal, white): indices 0x40 + 3 (k - 5); band 9 = grey, the original band 5's (60); the empty part = the band below's */
+        x = k == 9 ? 60 : 0x40 + 3 * (k - 5);
+        y = k == 5 ? 57 : k == 9 ? 0x49 : x - 3;
+        a[0] = x; a[1] = x + 1; a[2] = x + 2;
+        b[0] = y; b[1] = y + 1; b[2] = y + 2;
+        return 0;
+    }
+#endif
     if ((u32)k > 4) { x = 60; y = 57; }
     else if (k == 0) { x = 1; y = 8; }
     else { x = 48 + 3 * (k - 1); y = k == 1 ? 1 : 48 + 3 * (k - 2); }
@@ -368,9 +377,9 @@ ORIG(0x0609F8DC) s32 x015_side_icons_redraw(s32 side)
 ORIG(0x0609E438) s32 x015_gauge_start(void)
 {
     s32 hp = *(s16 *)(s3_unit_record(X015_FF08) + 0x82), t = hp / 100, v = hp < 0 ? 0 : hp;
-    if (t >= 0) MEM8(0x0609FE98) = t > 5 ? 5 : t;
-    if ((u32)(hp - 100) <= 0x1F3) v = hp - 100 * t;
-    if (hp > 0x257) v = 99;
+    if (t >= 0) MEM8(0x0609FE98) = HPD_TIER(hp, t);
+    if ((u32)(hp - 100) <= HPD_CAP - 100) v = hp - 100 * t;
+    if (hp > HPD_CAP) v = 99;
     MEM32(0x0609FDAC) = v;
     MEM32(0x0609FDB4) = v;
     MEM16(0x0609FE90) = hp;
@@ -534,10 +543,10 @@ ORIG(0x0609F3C0) s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side)
 
 /* one side's HP for export 0: current and maximum (record +0x82, +0x10, each fetched with its own call) as words, the
  * shown HP clamped to 0..max, the hundreds (capped at 5; not written for negative HP) */
-#define HP_SIDE(u, cur, max, shown, tier) do {                                  s32 t_;                                                                 cur = *(s16 *)(s3_unit_record(u) + 0x82);                               max = *(s16 *)(s3_unit_record(u) + 0x10);                               MEM16(shown) = cur;                                                     MEM16((shown) + 2) = max;                                               if ((s16)cur < 0) MEM16(shown) = 0;                                     if (MEMS16(shown) > (s16)max) MEM16(shown) = max;                       t_ = cur / 100;                                                         if (t_ >= 0) MEM8(tier) = t_ > 5 ? 5 : t_;                          } while (0)
+#define HP_SIDE(u, cur, max, shown, tier) do {                                  s32 t_;                                                                 cur = *(s16 *)(s3_unit_record(u) + 0x82);                               max = *(s16 *)(s3_unit_record(u) + 0x10);                               MEM16(shown) = cur;                                                     MEM16((shown) + 2) = max;                                               if ((s16)cur < 0) MEM16(shown) = 0;                                     if (MEMS16(shown) > (s16)max) MEM16(shown) = max;                       t_ = cur / 100;                                                         if (t_ >= 0) MEM8(tier) = HPD_TIER(cur, t_);                          } while (0)
 /* then the value kept below 100 (0 below 0, the rest from 100 to 599, 99 above), the maximum clamped to 0..99 and
  * the value to the maximum */
-#define HP_CLAMP(cur, max) do {                                                 s32 v_;                                                                 if (cur < 0) cur = 0;                                                   v_ = cur;                                                               if ((u32)(v_ - 100) <= 0x1F3) cur = v_ - v_ / 100 * 100;                if (cur > 0x257) cur = 99;                                              if (max < 0) max = 0;                                                   if (max > 99) max = 99;                                                 if (cur > max) cur = max;                                           } while (0)
+#define HP_CLAMP(cur, max) do {                                                 s32 v_;                                                                 if (cur < 0) cur = 0;                                                   v_ = cur;                                                               if ((u32)(v_ - 100) <= HPD_CAP - 100) cur = v_ - v_ / 100 * 100;       if (cur > HPD_CAP) cur = 99;                                              if (max < 0) max = 0;                                                   if (max > 99) max = 99;                                                 if (cur > max) cur = max;                                           } while (0)
 
 /* export 0: a combat scene's HUD state for its two units (-1 leaves that side as it is): the side's handle cleared,
  * the gauges' state reset, the units kept (0x0609FF08 / 0x0609FF00) with their enemy flags (0x0609FC4C / 0x0609FC4D),
@@ -546,6 +555,7 @@ ORIG(0x0609F3C0) s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side)
  * gauges' shown and target values set to them. 0. */
 ORIG(0x0609D940) s32 x015_scene_start(s32 u0, s32 u1)
 {
+    HPD_CRAM();
     if (u0 != -1) X015_FF10 = 0;
     if (u1 != -1) X015_FF0C = 0;
     G_SIDE = 0;
@@ -572,7 +582,7 @@ ORIG(0x0609D940) s32 x015_scene_start(s32 u0, s32 u1)
  * differs from the shown HP, the shown HP takes it (0 below 0, at most the maximum) and for hundreds 0..5 the gauge
  * value and the side's record start at 99 when the hundreds fell (a full digit to run down), at 0 when they rose,
  * as they are when they stayed; above 599 everything is 99 */
-#define HP_UPDATE(unit, tgt, shown, tier, cur, rec) do {                        s32 m_ = MEMS16((shown) + 2), t_;                                       tgt = *(s16 *)(s3_unit_record(unit) + 0x82);                            if (tgt > m_) tgt = m_;                                                 if (MEMS16(shown) != tgt) {                                                 MEM16(shown) = tgt;                                                     if ((s16)tgt < 0) MEM16(shown) = 0;                                     if (MEMS16(shown) > m_) MEM16(shown) = m_;                              t_ = tgt / 100;                                                         if (t_ >= 0 && t_ <= 5) {                                                   if (MEMS8(tier) > t_) { cur = 99; rec = 99; }                           else if (t_ && MEMS8(tier) <= t_ - 1) { cur = 0; rec = 0; }                 MEM8(tier) = t_;                                                    } else if (tgt > 0x257) { cur = 99; tgt = 99; rec = 99; }           }                                                                       if (tgt > 0x257) { cur = 99; tgt = 99; rec = 99; }                  } while (0)
+#define HP_UPDATE(unit, tgt, shown, tier, cur, rec) do { s32 m_ = MEMS16((shown) + 2), t_, o_; tgt = *(s16 *)(s3_unit_record(unit) + 0x82); if (tgt > m_) tgt = m_; if (MEMS16(shown) != tgt) { o_ = HPD_WAS_OVER(shown); MEM16(shown) = tgt; if ((s16)tgt < 0) MEM16(shown) = 0; if (MEMS16(shown) > m_) MEM16(shown) = m_; t_ = tgt / 100; if (t_ >= 0 && t_ <= HPD_TMAX) { if (MEMS8(tier) > t_ || o_) { cur = 99; rec = 99; } else if (t_ && MEMS8(tier) <= t_ - 1) { cur = 0; rec = 0; } MEM8(tier) = t_; } else if (tgt > HPD_CAP) { cur = 99; tgt = 99; rec = 99; if (OPT_SHOW_HIGH_HP) MEM8(tier) = HPD_OVER_TIER; } } if (tgt > HPD_CAP) { cur = 99; tgt = 99; rec = 99; } } while (0)
 /* then the target kept below 100 (0 below 0, the rest above 99) and at most the side's maximum */
 #define HP_REST(tgt, max) do {                                                  s32 v_;                                                                 if (tgt < 0) tgt = 0;                                                   v_ = tgt;                                                               if (v_ > 99) tgt = v_ - v_ / 100 * 100;                                 if (tgt > max) tgt = max;                                           } while (0)
 
@@ -608,6 +618,11 @@ ORIG(0x0609DF20) s32 x015_hp_update(void)
  * 0x0609FDA8's state) and lay the item out again while a gauge moves; 4 and 5 draw the whole bar only. */
 #define GBUF (*(u8 *volatile *)0x0609FC48)
 #define PUT(v) (buf[i] = (v))
+#if OPT_SHOW_HIGH_HP
+#define PV(n) pv[n]
+#else
+#define PV(n) pix[s[n]]
+#endif
 /* the buffer pointer and the colours are read once (the original reads them at each store; nothing here changes
  * them); no bit tests: GCC would turn `y == 0 || y == 9` into a variable shift (a libgcc call on the SH-2) */
 __attribute__((optimize("no-bit-tests")))
@@ -617,6 +632,9 @@ ORIG(0x0609E980) s32 x015_gauge_draw(u32 w, s32 *p, u8 *pix, u32 unit, s32 mode)
     s32 tgt = 0, cur = 0, max = 0, xs = 0, xstart = 0, skip = 0, pad, xend, xclr, x, y, i;
     u32 m4 = mode - 4;
     u8 *buf = GBUF, c4 = pix[4], c22 = pix[0x22], c23 = pix[0x23], c24 = pix[0x24];
+#if OPT_SHOW_HIGH_HP
+    u8 pv[6];                                   /* the six colours as pixels (the new bands' indices are not in the table: hp_display.h) */
+#endif
     (void)unit;
     if (mode == 0 || mode == 2) for (i = 0; i <= 0x3FF; i++) buf[i] = 0;
     if ((u32)mode <= 5) {
@@ -626,6 +644,9 @@ ORIG(0x0609E980) s32 x015_gauge_draw(u32 w, s32 *p, u8 *pix, u32 unit, s32 mode)
         max = MEMS32(side ? 0x0609FC3C : 0x0609FC28) + 5;
         xs = max;
         x015_side_sprites(s, s + 3, side);
+#if OPT_SHOW_HIGH_HP
+        for (i = 0; i < 6; i++) pv[i] = HPD_PIX(pix, s[i]);
+#endif
     }
     pad = (xs + 4) % 8;
     if (pad > 0) pad = 8 - pad;
@@ -656,11 +677,11 @@ ORIG(0x0609E980) s32 x015_gauge_draw(u32 w, s32 *p, u8 *pix, u32 unit, s32 mode)
             /* below the target: the sprite colours (rows 3-8) */
             if ((((x < tgt) && (mode == 0 || mode == 2 || m4 < 2 || G_STATE == 1)) || (x < cur && G_STATE == 3))
                 && ym3 < 6) {
-                if (y == 3 || y == 6) PUT(pix[s[2]]);
-                else if (ym4 < 2) PUT(pix[s[1]]);
-                else if (y == 5) PUT(pix[s[0]]);
-                if (x == 5 && ym3 < 4) PUT(pix[s[0]]);
-                if (G_STATE != 3 && x == tgt - 1 && (y == 4 || y == 6)) PUT(pix[s[2]]);
+                if (y == 3 || y == 6) PUT(PV(2));
+                else if (ym4 < 2) PUT(PV(1));
+                else if (y == 5) PUT(PV(0));
+                if (x == 5 && ym3 < 4) PUT(PV(0));
+                if (G_STATE != 3 && x == tgt - 1 && (y == 4 || y == 6)) PUT(PV(2));
             }
             /* between the target and the shown value: the moving colours */
             if ((tgt <= x && x < xs && G_DIR == 1) || (G_DIR == 2 && x < tgt && cur < x)
@@ -670,12 +691,12 @@ ORIG(0x0609E980) s32 x015_gauge_draw(u32 w, s32 *p, u8 *pix, u32 unit, s32 mode)
                     else if (ym4 < 2) PUT(pix[0x12]);
                     else if (y == 5) PUT(pix[0]);
                 } else if (!(((mode != 0 && mode != 2 && m4 > 1) && (x < cur || cur + 2 < x)) || G_STATE == 3)) {
-                    if (y == 3 || y == 6) PUT(pix[s[5]]);
-                    else if (ym4 < 2) PUT(pix[s[4]]);
-                    if (x == tgt && x != 1) PUT(pix[s[4]]);
-                    if (x == max - 2 && ym3 < 3) PUT(pix[s[5]]);
+                    if (y == 3 || y == 6) PUT(PV(5));
+                    else if (ym4 < 2) PUT(PV(4));
+                    if (x == tgt && x != 1) PUT(PV(4));
+                    if (x == max - 2 && ym3 < 3) PUT(PV(5));
                     if (x == max - 1) PUT(c4);
-                    if (tgt == 0 && x == 1 && (u32)(y - 5) <= 1) PUT(pix[s[3]]);
+                    if (tgt == 0 && x == 1 && (u32)(y - 5) <= 1) PUT(PV(3));
                 }
             }
             /* the frame */
