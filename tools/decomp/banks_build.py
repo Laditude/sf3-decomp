@@ -552,6 +552,11 @@ def kraken_slow_on():
     return '-DOPT_FIX_KRAKEN_SLOW=1' in OPT_FLAGS.split()
 
 
+def criticals_on():
+    """OPT_ENEMY_CRITICALS (options.h): blank special columns get Critical Hit (monsters.enemy_criticals)"""
+    return '-DOPT_ENEMY_CRITICALS=1' in OPT_FLAGS.split()
+
+
 def flag_set():
     return sorted(OPT_FLAGS.split())
 
@@ -1497,7 +1502,7 @@ def mbank_file(ids, j, rep):
         if bad: sys.exit(f'{SCEN} battle {bid}: monster ids {[hex(p) for p in bad]} are no type of the master table')
         rows = []
         for p in ps:
-            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on())[0]
+            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on(), criticals=criticals_on())[0]
             row.update(type_id=p, legacy_id=p)                  # the battle file's own id (its placement) as the key
             if own:
                 lk = {k: v for k, v in row.get('look', {}).items() if k not in ('miss_kind', 'scale')}
@@ -1625,6 +1630,11 @@ def battle_builds(bd, img, rep, ids=None, names=None):
         recs = kraken_slow(recs, SCEN)
         if KRAKEN_SLOW[SCEN]: rep.append(f'X019: OPT_FIX_KRAKEN_SLOW: {SCEN}\'s records '
                                          + ', '.join(f'{m:#x}' for m in KRAKEN_SLOW[SCEN]) + ' Slow/Support 20/20')
+    if criticals_on():
+        import monsters
+        was = recs
+        recs = monsters.enemy_criticals_table(recs)
+        rep.append(f'X019: OPT_ENEMY_CRITICALS: {sum(was[o:o + 76] != recs[o:o + 76] for o in range(0, len(recs), 76))} of {nmon} records get Critical Hit')
     x19[at19:at19 + 76 * nmon] = recs
     nit = 0                                          # S1's own items in the records (weapon, accessory, items, drop)
     for m in range(nmon):
