@@ -22,8 +22,9 @@ cp7 (3 Dec 2026 phase 4; FIX_ON the ATTACK_AREA=1 build): the scene shows the ai
   notes13: x013_action's main script holds the aimed unit's lines only; the side script at the action's +0x20 holds each other unit's (a hit {99, damage}, a miss {98}); each
     damage equals the one an ordinary single-target attack on that unit gives (the same random answers, no critical), a miss for every extra when the roll says so, the unit's own
   counter: x013_area_hits with the aimed unit's counter flag and HP: it stops the effect (no side script, EXP and the snapshot untouched), the aimed unit down (no counter) does not
-  notes07: X007's x007_area_notes (the HELPER 0x06058028): show 0 takes the damage off (X002 export 55) and shows nothing; show 1 sets the arguments and shows the sentence (its
-    codes read at x003_say), the miss's own line (0x8CF / 0x8D0 by X014's kind), the unit-down lines; the kind from the weapon's modifier (Cleave / Pierce); a wide line broken in two
+  notes12: X012's x012_area_notes (the HELPER 0x0607AB00, reached by export 18 with spell -2): arguments set and the sentence shown (its codes read at x003_say) for a hit, the miss's own
+    line (0x8CF / 0x8D0 by X014's kind), the unit-down lines; the kind from the weapon's modifier (Cleave / Pierce); a wide line broken in two (the width stubbed 200 / 300 / 301)
+  apply: X013's x013_area_apply (the HELPER 0x060818C0): the hits' damage taken off the units' HP (X002 export 55), only for a weapon action with more than one unit
   raw: X003's x003_msg_size on the notice's codes at an address: the width of the sentence with the unit names (the text's own, in the engine's English font)"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -295,6 +296,12 @@ def action_checks():
         if x[0] == 10: cur = x[1]
         if x[0] == 99: dmg[cur] = x[1]
     print('   side script:', ' '.join(str(w) for x in side for w in x)[:300])
+    # x013_area_apply: the other units' HP down by those damages after the results, the aimed unit's alone (the scene's) untouched
+    c0 = Case('X013', 0x06080000)
+    h0 = {u: c0.R.c.rw(REC(u) + 0x82) for u in ENEMY.values()}
+    hp1 = {u: (m.get(REC(u) + 0x82, h0[u] >> 8) << 8) | m.get(REC(u) + 0x83, h0[u] & 255) for u in ENEMY.values()}
+    want = {ENEMY[1]: h0[ENEMY[1]], ENEMY[2]: max(0, h0[ENEMY[2]] - dmg.get(ENEMY[2], 0)), ENEMY[3]: max(0, h0[ENEMY[3]] - dmg.get(ENEMY[3], 0))}
+    check(hp1 == want, f'HP after the action: {hp1}, expected {want} (the aimed unit {ENEMY[1]:#x} unchanged: the scene applies its damage)')
     # the standard formula: the damage an ordinary single-target attack on that unit gives (the same random answers, no critical)
     for u in (ENEMY[2], ENEMY[3]):
         d, _ = single_damage(u)
@@ -342,20 +349,18 @@ def decode(c, cpu, a):
     return ''.join(out)
 
 
-def notes07():
-    print('[notes07] X007 x007_area_notes (0x06058028): SYNTHETIC side script and weapon area on battle 10')
+def notes12():
+    print('[notes12] X012 x012_area_notes (export 18, spell -2): SYNTHETIC side script and weapon area on battle 10')
     for area, word in ((3, 'Pierce'), (1, 'Cleave')):
         for width in (200, 300, 301):
-            c = Case('X007', 0x06054500)
+            c = Case('X012', 0x06070000)
             R = c.R
             cpu = R.c
-            ca = Case('X012', 0x06070000); ca.R = R
-            setup(ca, area, {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)})
-            ACT = 0x0605DC00
+            setup(c, area, {ATT: (27, 29), ENEMY[1]: (27, 28), ENEMY[2]: (27, 27), ENEMY[3]: (27, 26)})
             words = [32, 10, ENEMY[2], 0, 20, 11, 0, 10, 99, 17, 36, ENEMY[2], 31, 0x8BD,          # a hit for 17, the unit down
-                     32, 10, ENEMY[3], 0, 20, 11, 0, 10, 98]                                         # a miss
-            c.plant(ACT + 0x20, b''.join(be(w & 0xFFFF, 2) for w in words) + be(0xFFFF, 2) * (52 - len(words)))
-            c.plant(ACT, be(0, 2) * 3 + be(3, 2) + be(ENEMY[1], 2) + be(ENEMY[2], 2) + be(ENEMY[3], 2) + be(0xFFFF, 2))
+                     32, 10, ENEMY[3], 0, 20, 11, 0, 10, 98, -1]                                     # a miss
+            out = SCR + 0x3000
+            c.plant(out, b''.join(be(w & 0xFFFF, 2) for w in words))
             log = []
             def stub(addr, name, f=None):
                 def g(c_):
@@ -367,22 +372,32 @@ def notes07():
                 for k in range(4): c_.wb(c_.r[5] + k, (width >> (8 * (3 - k))) & 255)           # *w (a 32-bit word)
                 for k in range(4): c_.wb(c_.r[6] + k, 0 if k < 3 else 16)                        # *h
             def miss(c_): c_.r[0] = 1                                                          # X014's kind: 1 dodges (0 / 2 block)
-            stub(0x06036914, 'arg'); stub(0x060368A8, 'say', say); stub(0x06036968, 'size', size)
-            stub(0x0602A294, 'hp'); stub(0x060883C0, 'miss', miss)
-            for show in (0, 1):
-                log.clear()
-                R.extra = c.ovl_on
-                ro, rh = R.run(c.on, 0x06058028, (ATT, show))
-                if show == 0:
-                    check([(n, a[:2]) for n, a in log] == [('hp', (ENEMY[2], (-17) & 0xFFFFFFFF))], f'{word}, width {width}: show 0 takes 17 off unit {ENEMY[2]:#x} and shows nothing: {[(n, a[:2]) for n, a in log]}')
-                else:
-                    seq = [(n, a[:2] if n == 'arg' else a[:1]) for n, a in log if n in ('arg', 'say', 'hp')]
-                    text = ('{u} took {n} ' + word + ' damage from {u}!{wait}') if width <= 300 else ('{u} took {n} ' + word + ' damage{nl}from {u}!{wait}')
-                    exp = [('arg', (ENEMY[2], 1)), ('arg', (17, 5)), ('arg', (ATT, 1)), ('say', (text,)),
-                           ('arg', (ENEMY[2], 1)), ('say', (0x8BD,)),                                  # the unit down: its name and message
-                           ('arg', (ENEMY[3], 1)), ('say', (0x8D0,))]                                    # a miss with kind 1: dodges
-                    check(seq == exp, f'{word}, width {width}: the notices in order: {seq}')
-                    check(not any(n == 'hp' for n, _ in log), '  show 1 changes no HP')
+            stub(0x06036914, 'arg'); stub(0x060368A8, 'say', say); stub(0x06036968, 'size', size); stub(0x060883C0, 'miss', miss)
+            R.extra = c.ovl_on
+            ro, rh = R.run(c.on, 0x06072438, (ATT, 0xFFFFFFFE, 0, out, ATTR))
+            seq = [(n, a[:2] if n == 'arg' else a[:1]) for n, a in log if n in ('arg', 'say')]
+            text = ('{u} took {n} ' + word + ' damage from {u}!{wait}') if width <= 300 else ('{u} took {n} ' + word + ' damage{nl}from {u}!{wait}')
+            exp = [('arg', (ENEMY[2], 1)), ('arg', (17, 5)), ('arg', (ATT, 1)), ('say', (text,)),
+                   ('arg', (ENEMY[2], 1)), ('say', (0x8BD,)),                                  # the unit down: its name and message
+                   ('arg', (ENEMY[3], 1)), ('say', (0x8D0,))]                                    # a miss with kind 1: dodges
+            check(rh[0][0] == 'ret' and seq == exp, f'{word}, width {width}: the notices in order: {seq}')
+
+
+def apply13():
+    print('[apply] X013 x013_area_apply (0x060818C0): SYNTHETIC side script on battle 10')
+    for kind, count, expect in ((0, 3, True), (0, 1, False), (1, 3, False)):
+        c = Case('X013', 0x06080000)
+        act = SCR + 0x2000
+        words = [32, 10, ENEMY[2], 0, 20, 11, 0, 10, 99, 17, 36, ENEMY[2], 31, 0x8BD, 32, 10, ENEMY[3], 0, 20, 11, 0, 10, 98, 32, 10, ENEMY[1], 0, 20, 11, 0, 10, 99, 2, -1]
+        c.plant(act, be(kind, 2) + be(0, 2) * 2 + be(count, 2) + b''.join(be(u, 2) for u in (ENEMY[1], ENEMY[2], ENEMY[3])) + be(0xFFFF, 2) + bytes(20) + b''.join(be(w & 0xFFFF, 2) for w in words))
+        c.plant(0x06087F4C, be(act))
+        hp = lambda u: c.R.c.rw(REC(u) + 0x82)
+        h0 = {u: hp(u) for u in ENEMY.values()}
+        ro, rh = c.run(0x060818C0, ())
+        m = rh[1][0]
+        got = {u: ((m.get(REC(u) + 0x82, h0[u] >> 8) << 8) | m.get(REC(u) + 0x83, h0[u] & 255)) for u in ENEMY.values()}
+        want = {ENEMY[1]: max(0, h0[ENEMY[1]] - 2), ENEMY[2]: max(0, h0[ENEMY[2]] - 17), ENEMY[3]: h0[ENEMY[3]]} if expect else dict(h0)
+        check(got == want, f'kind {kind}, {count} unit(s): HP now {got}, expected {want}' + ('' if expect else ' (unchanged)'))
 
 
 def raw():
@@ -514,8 +529,8 @@ def killcredit():
 
 
 if __name__ == '__main__':
-    which = _argv[1:] or ['geometry', 'reach', 'cells', 'action', 'counter', 'notes07', 'raw', 'x007', 'single']
+    which = _argv[1:] or ['geometry', 'reach', 'cells', 'action', 'counter', 'notes12', 'apply', 'raw', 'x007', 'single']
     for w in which:
-        {'geometry': geometry, 'reach': reach, 'cells': cells, 'action': action_checks, 'x007': x007, 'single': single, 'modeb': modeb, 'killcredit': killcredit, 'counter': counter_checks, 'notes07': notes07, 'raw': raw}[w]()
+        {'geometry': geometry, 'reach': reach, 'cells': cells, 'action': action_checks, 'x007': x007, 'single': single, 'modeb': modeb, 'killcredit': killcredit, 'counter': counter_checks, 'notes12': notes12, 'apply': apply13, 'raw': raw}[w]()
     print('RESULT', 'FAIL ' + str(len(fails)) if fails else 'PASS')
     sys.exit(1 if fails else 0)

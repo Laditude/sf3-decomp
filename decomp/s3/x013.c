@@ -2399,7 +2399,7 @@ ORIG(0x06083590) void x013_special_status(void)
 /* (ATTACK_AREA, mode A; the user's NA1-NA6, CP4 "B", CP7 of 3 Dec 2026) the other units a weapon's area covers (act +6 the count, +8 the
  * units: X007 worked the list out) are worked out after the aimed unit's whole attack, but the combat scene shows the aimed unit
  * alone: what happens to each other unit is written as a short script of its own (not into the scene's, SCRIPT_PTR pointed at the
- * action's +0x20 on) which X007 plays on the battle map after the scene (x007_area_notes): x013_next_target's {32} {10, unit} {0, 20} {11} {0, 10},
+ * action's +0x20 on) which X012 plays on the battle map after the scene (x012_area_notes, its damage taken off by x013_area_apply): x013_next_target's {32} {10, unit} {0, 20} {11} {0, 10},
  * then {99, damage} (a hit:
  * "{unit} took {damage} Cleave damage from {attacker}!") or {36, unit} {31, 0x8CF / 0x8D0} (the unit blocks / dodges: its own line,
  * X014's miss kind as the scene's lines choose it), then the unit down's lines (x013_unit_down: {36, unit} {31, message}, a drop's
@@ -2448,6 +2448,24 @@ ORIG(0x060805AC) void x013_area_hits(void)
     }
     ACT_E90 = e90 > 5 ? 5 : e90;
     if (ACT_EXP > 49) ACT_EXP = 49;
+}
+
+/* (CP7) the damage of the other units' hits taken off their HP (X002 export 55, kept within 0..max) from the side script, once the action's
+ * results are worked out (x013_results reads the records as they were: "alive before"): the scene shows the aimed unit alone and X014 changes
+ * no other unit's HP, so the battle file's hook 7 and the victory tests see them as down as a scene would have left them; x012_area_notes
+ * shows the notices on the map. Only a weapon action with more than one unit; the script ends at the -1 X007's x007_area_list left. A
+ * helper (HELPER, in the dead tail of x013_equip_bonus's slot, after x013_snow_tex's) */
+HELPER(0x060818C0)
+ORIG(0x060818C0) void x013_area_apply(void)
+{
+    const s16 *p = (const s16 *)(ACT_F4C + 0x20);
+    s32 un = -1, c;
+    if (*(s16 *)ACT_F4C || *(s16 *)(ACT_F4C + 6) < 2) return;
+    while ((c = *p++) != -1) {
+        if (c == 10) un = *p++;
+        else if (c == 99) x002_hp_add_export(un, -*p++);
+        else if (c == 0 || c == 31 || c == 36 || c == 38) p++;
+    }
 }
 #endif
 
@@ -3418,6 +3436,9 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     x013_weapon_exp();
     x013_friend_end();
     x013_results();
+#if ATTACK_AREA_A
+    x013_area_apply();                                           /* (CP7) the other units' damage taken, after the results read the records */
+#endif
     *(s16 *)DROP_PTR = 0;
     x013_cmd2(32, -1);
     s1st_debug_mark();

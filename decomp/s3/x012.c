@@ -2923,6 +2923,66 @@ ORIG(0x06075D0C) s32 x012_unit_move_to_group(s16 unit, u8 g, s16 sel)
  * the plus (5), the radius-2 diamond (13); 4 has no cells (everyone, in code) */
 #define AREAS     ((const u8 *)0x0607B9D8)
 
+#if ATTACK_AREA_A
+#include "area_text.h"      /* the notice's sentence (tools/decomp/gen_area_text.py from the wording) */
+#define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* X003 export 23: a message argument (value, kind: 1 a unit, 2 an item, 5 a number) */
+#define x003_msg_size       CALLF(0x06036968, void, (s32, s32 *, s32 *))   /* export 30: a message's size (w, h), its arguments kept */
+#define x003_say            CALLF(0x060368A8, void, (s32, s32, s32, s32))   /* export 14: a message (id, x, y, flags) */
+#define x014_miss_kind      CALLF(0x060883C0, s32, (s32))          /* the battle file's export 80: the kind of a unit's miss message (0 blocks, 1 dodges, 2 as 0) */
+/* (ATTACK_AREA mode A, the owner's CP7 of 3 Dec 2026) the battle map's notices for the other units a Cleave or Pierce weapon hit: the script
+ * X013's x013_area_hits wrote at the action's +0x20 (p; words, -1 ends: {10, unit} the unit now, {99, damage} a hit, {98} a miss, {36, unit} /
+ * {38, item} a message's arguments, {31, message} a message, x013_next_target's {32} {0, 20} {11} {0, 10} left alone; the damage was taken
+ * off by x013_area_apply) shown one after another, as the poison lines of x013_poison_tick are (x003_say at (0xA0, 0x98), the wait flag, a
+ * button or 60 frames): for a hit the owner's "{unit} took {damage} {Cleave / Pierce} damage from {attacker}!" (the codes of area_text.h
+ * at an address, which X003's x003_open takes for a message; a unit's name is the first argument of kind 1 set, the attacker's the
+ * second; two lines, the break marked by the generator, when it would be wider than the message window), for a miss the unit's own line
+ * 0x8CF / 0x8D0 (CP4 B), then the unit down's and the drops' lines. Reached by export 18 with spell -2 (unit the attacker, out the script).
+ * A helper (HELPER, in the dead tail of x012_list_spell_targets' neighbour) */
+HELPER(0x0607AB00)
+__attribute__((noinline, noclone))
+ORIG(0x0607AB00) s32 x012_area_notes(s32 sub, const s16 *p)
+{
+    u32 t[ART_MAX_WORDS];
+    u16 w[ART_MAX_WORDS * 4];
+    s32 c, v, j, un = -1, kind = x012_weapon_area((s16)sub), ww, hh;
+    while ((c = *p++) != -1) {
+        if (c == 10) {
+            un = *p++;
+        } else if (c == 99) {
+            v = *p++;
+#ifdef PLATFORM_PC
+            x003_msg_arg_set(un, 1);                    /* (SF3PC: X003 takes no address as a message: the game's own line until SF3PC chooses its words) */
+            x003_msg_arg_set(v, 5);
+            x003_say(0x8BE, 0xA0, 0x98, 1);
+            (void)ww; (void)hh; (void)t; (void)w; (void)j; (void)kind;
+#else
+            if (kind == 1) { ART_SET_CLEAVE((u8 *)t); } else { ART_SET_PIERCE((u8 *)t); }
+            for (j = 0; (w[j] = ((u8 *)t)[j]) != 0; j++) ;
+            x003_msg_arg_set(un, 1);
+            x003_msg_arg_set(v, 5);
+            x003_msg_arg_set(sub, 1);
+            x003_msg_size((s32)w, &ww, &hh);
+            if (ww > 300) w[kind == 1 ? ART_BREAK_CLEAVE : ART_BREAK_PIERCE] = 3;
+            x003_say((s32)w, 0xA0, 0x98, 1);
+#endif
+        } else if (c == 98) {                   /* a miss: the unit's own line, blocks or dodges (X014's kind of miss line, 2 as 0) */
+            v = x014_miss_kind(un);
+            x003_msg_arg_set(un, 1);
+            x003_say(0x8CF + (v == 2 ? 0 : v), 0xA0, 0x98, 1);
+        } else if (c == 36 || c == 38) {
+            v = *p++;
+            x003_msg_arg_set(v, c == 36 ? 1 : 2);
+        } else if (c == 31) {
+            v = *p++;
+            x003_say(v, 0xA0, 0x98, 1);
+        } else if (c == 0) {
+            p++;                                /* x013_next_target's waits for the scene ({32} {11} have no word) */
+        }
+    }
+    return 0;
+}
+#endif
+
 /* export 18: the units a spell's area (the level's area byte, row +5 + 4 (level - 1)) catches around the unit it is
  * aimed at. Area 4: every unit of that unit's own and allied sides (export 69 mode 1; spell type 3, row +0, also mode
  * 2). Areas 1-3: the area's cells on the map within each square's height difference of the unit's cell, through the
@@ -2932,6 +2992,9 @@ ORIG(0x06075D0C) s32 x012_unit_move_to_group(s16 unit, u8 g, s16 sel)
 ORIG(0x06072438) s32 x012_list_spell_targets(s16 unit, s16 sp, s16 level, s16 *out, const u16 *attr)
 {
     s16 buf[82], n = 0, k, i, x, y, h, nx, ny, d, v;
+#if ATTACK_AREA_A
+    if (sp == -2) return x012_area_notes(unit, out);   /* (CP7) the battle map's notices for the weapon's other units: out is the side script */
+#endif
 #if ATTACK_AREA_ON
     u8 *e;
     u32 area, type;
