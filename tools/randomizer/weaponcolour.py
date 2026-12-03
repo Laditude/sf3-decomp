@@ -281,6 +281,78 @@ class Weapon:
             roles.append('gem')
         return count
 
+    def bands(self, roles, bands):
+        """sections of the shaft below the head in their own colours (an arrow's or a quarrel's: the owner, 2 Dec):
+        bands [{to, colour}], each from the last's end (the head's end first) to `to`, a fraction of the shaft's length;
+        every shaft (grip) face is cut across at each band's end, +1 polygon a face a band (the flat arrows 1, the
+        three-finned ones 3) -> polygons added"""
+        key = lambda c: tuple(round(v, 4) for v in c)
+        ext = [max(p[k] for p in self.pts) - min(p[k] for p in self.pts) for k in range(3)]
+        ax = max(range(3), key=lambda k: ext[k])                        # the long axis
+        head = [c[ax] for i, r in enumerate(roles) if r in ('blade', 'tip') for c in self.corners(self.polys[i])]
+        hc = sum(head) / len(head)
+        cut = {}
+        def at(a, b, f):                                                 # the point f along the edge a -> b
+            k = (key(self.pts[a]), key(self.pts[b]), round(f, 4))
+            if k not in cut:
+                pa, pb = self.pts[a], self.pts[b]
+                n = [round(x + f * (y - x)) for x, y in zip(self.vns[a], self.vns[b])] if self.has_vn else [0, 0, 4096]
+                cut[k] = len(self.pts); self.pts.append([pa[j] + f * (pb[j] - pa[j]) for j in range(3)]); self.vns.append(n)
+            return cut[k]
+        made = 0
+        for i in [i for i, r in enumerate(roles) if r == 'grip']:
+            p = self.polys[i]; vs = p['vs']
+            if len(set(vs)) != 4: continue
+            d = [abs(self.pts[v][ax] - hc) for v in vs]
+            near = sorted(range(4), key=lambda j: d[j])[:2]
+            s = next((j for j in range(4) if j in near and (j + 1) % 4 in near), None)
+            if s is None: continue
+            q = [vs[(s + j) % 4] for j in range(4)]                     # q0, q1 the head's end; q2, q3 the tail's
+            prev = (q[0], q[1]); a0 = p['attr']
+            for b in bands:
+                nxt = (at(q[0], q[3], b['to']), at(q[1], q[2], b['to']))
+                attr = bytearray(a0); struct.pack_into('>H', attr, 6, word(b['colour']))
+                self.polys.append(dict(n=list(p['n']), vs=[prev[0], prev[1], nxt[1], nxt[0]], attr=attr))
+                roles.append('band'); made += 1; prev = nxt
+            p['vs'] = [prev[0], prev[1], q[2], q[3]]
+        return made
+
+    def cap(self, roles, colour, f=0.4):
+        """a pyramid guard's point turned into a jewel, flush with its faces: each face meeting at the point (where the
+        blade leaves the guard) cut across f of the way from the point to its base, the part above a jewel face (role
+        gem, its colour), the part below the guard (+1 polygon a face: the Final Rapier, 6) -> faces cut"""
+        key = lambda c: tuple(round(v, 3) for v in c)
+        ids = [i for i, r in enumerate(roles) if r in ('guard', 'jewel')]
+        use = {}
+        for i in ids:
+            for c in dict.fromkeys(key(self.pts[v]) for v in self.polys[i]['vs']): use.setdefault(c, []).append(i)
+        near = [c for c, fs in use.items() if len(fs) >= 3 and math.hypot(c[0], c[1]) < 0.05]
+        if not near: return 0
+        sgn = -1.0 if getattr(self, 'flip', False) else 1.0
+        apex = min(near, key=lambda c: c[2] * sgn)                     # the point toward the blade
+        cut = {}
+        def at(v, va):                                                 # the cut point on the edge apex -> v
+            if v not in cut:
+                p, a = self.pts[v], self.pts[va]
+                n = [round((x + y) / 2) for x, y in zip(self.vns[v], self.vns[va])] if self.has_vn else [0, 0, 4096]
+                cut[v] = len(self.pts); self.pts.append([a[k] + f * (p[k] - a[k]) for k in range(3)]); self.vns.append(n)
+            return cut[v]
+        made = 0
+        for i in use[apex]:
+            p = self.polys[i]; vs = p['vs']
+            k = next(j for j, v in enumerate(vs) if key(self.pts[v]) == apex)
+            ring = [vs[(k + j) % 4] for j in range(4)]                 # apex first, the winding kept
+            others = [v for v in dict.fromkeys(ring[1:]) if key(self.pts[v]) != apex]
+            if len(others) != 2: continue
+            va = ring[0]; A, B = others
+            a1, b1 = at(A, va), at(B, va)
+            p['vs'] = [A, B, b1, a1] if ring.index(A) < ring.index(B) else [B, A, a1, b1]
+            if roles[i] == 'jewel': roles[i] = 'guard'
+            attr = bytearray(struct.pack('>BBHHHHH', 0, 0xC3, 0, 0x04C4, word(colour), 0, 4))
+            top = [va, a1, b1, va] if ring.index(A) < ring.index(B) else [va, b1, a1, va]
+            self.polys.append(dict(n=list(p['n']), vs=top, attr=attr)); roles.append('gem'); made += 1
+        return made
+
     def stud(self, roles, colour, at, n, size=0.5):
         """a jewel set on a face (a four-sided pyramid, +4 polygons: its base sunk a little below the surface at
         `at`, its point out along the normal `n` by 0.7 of `size`, the base's half width)"""
@@ -656,7 +728,7 @@ def _tint_inner(px, gem, plate):
 
 def colour_of(spec, role, upper=False):
     """the colour an item gives a role (None: left as it is)"""
-    if role in ('keep', 'gem'): return None              # the gem: coloured as it is made
+    if role in ('keep', 'gem', 'band'): return None      # a gem, a band: coloured as they are made
     b2 = spec.get('blade2') if upper else None
     if role == 'tip': return spec.get('tip') or b2 or spec['blade']
     if role == 'middle': return spec.get('fuller') or spec['blade']
@@ -741,6 +813,10 @@ def apply(d, spec, wtype=None, icon=None, body=None, sub=None):
         g = spec['gem']; log.append(f'gem: {W.gaps(roles, g["colour"], g.get("t", 0.5), g.get("size", 0.4))} diamonds in the gaps (+4)')
     elif spec.get('gem'):
         g = spec['gem']; W.gem(roles, g['colour'], g.get('t', 0.05), g.get('size', 1.5), g.get('on'))
+    if spec.get('bands'):
+        log.append(f'bands: +{W.bands(roles, spec["bands"])} polygons')
+    if spec.get('cap'):
+        log.append(f'cap: the point of the guard a jewel (+{W.cap(roles, spec["cap"]["colour"], spec["cap"].get("f", 0.4))})')
     st = overrides().get('stud', {}).get(W.sig())
     if spec.get('inner') and st and not any(r.startswith('inner') for r in roles):
         W.stud(roles, spec['inner'], st['at'], st['n'], st.get('size', 0.5))
