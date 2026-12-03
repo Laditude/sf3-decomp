@@ -75,7 +75,6 @@ s32 x007_mon_sheet(s32 id);
 #define x002_scene_files    CALLF(0x0602A00C, s32, (s32))        /* export 1: the current scene's files (99: file
                                                                     0xE5 to 0x002D0000) */
 #define x002_item_row_stub  CALLF(0x0602A1EC, u8 *, (s32))      /* export 41: an item's 24-byte row */
-#define x002_hp_add_stub    CALLF(0x0602A294, void, (s32, s32))     /* export 55: a unit's HP + n, kept within 0..max */
 #define x002_spell_row_stub CALLF(0x0602A1D4, u8 *, (s32))      /* export 39: a spell's 20-byte row */
 #define x002_recompute      CALLF(0x0602A1B0, void, (s32))       /* export 36: a unit's current stats recomputed */
 #define x002_give_item      CALLF(0x0602A204, s32, (s32, s32))   /* export 43: an item into the first free slot (its
@@ -103,7 +102,6 @@ s32 x007_mon_sheet(s32 id);
 #define x003_export40       CALLF(0x060369E0, s32, (void))
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: a sprite command (0: none free) */
 #define x003_msg_width      CALLF(0x0603695C, s32, (u32))          /* export 29: a message's width as laid out */
-#define x003_msg_size       CALLF(0x06036968, void, (s32, s32 *, s32 *))   /* export 30: a message's size (w, h), its arguments kept */
 #define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24: the text style back to the default */
 #define x003_cmd_link       CALLF(0x06036884, void, (s32, u8 *, s32))   /* export 11: (list, command, priority) */
 #define x003_number         CALLF(0x060368E4, s32, (s32, s32, s32, s32, s32))   /* export 19: (value, digits,
@@ -1648,85 +1646,12 @@ static inline __attribute__((always_inline)) void x007_area_list(s32 sub)
 #endif
 
 #if ATTACK_AREA_A
-#include "area_text.h"      /* the notice's sentence (tools/decomp/gen_area_text.py from the wording) */
-#define x014_miss_kind     CALLF(0x060883C0, s32, (s32))        /* the battle file's export 80: the kind of a unit's miss message (0 blocks, 1 dodges, 2 as 0) */
-/* (ATTACK_AREA mode A, the owner's CP7 of 3 Dec 2026) what happened to the other units a Cleave or Pierce weapon hits, the script X013's
- * x013_area_hits wrote at the action's +0x20 (words, -1 ends: {10, unit} the unit now, {99, damage} a hit, {36, unit} / {38, item}
- * a message's arguments, {31, message} a message, x013_next_target's {32} {0, 20} {11} {0, 10} left alone): the combat scene showed the aimed unit alone. show 0 (in the scene's black, before
- * the battle file's after-action hook 7 sees the units): each hit's damage taken off the unit's HP (X002 export 55), so the hook, the
- * victory tests and the units down are as they were when the scene played them; show 1 (on the battle map, after the scene: x007_battle's
- * after:): a window for each hit, the owner's "{unit} took {damage} {Cleave / Pierce} damage from {attacker}!" (X003 reads the codes
- * of area_text.h at an address, x003_open; a name is the first argument of kind 1, the attacker's the second, the same message code
- * 0x12; the line made two when the window would be wider than the message window, at the break the generator marked), a miss's block /
- * dodge line (0x8CF / 0x8D0: the unit's own, CP4 B), then the unit's down and drop lines, each as the poison lines on the map are shown
- * (x003_say, wait flag, a button or 60 frames). The kind is the weapon's area, as x012_weapon_area reads it (the first weapon worn of
- * type 2-119 with a modifier of kind 23: 1 Cleave, 2 and 3 Pierce). A helper (HELPER, in x007_player_turn's dead tail) */
-HELPER(0x06058028)
-__attribute__((noinline, noclone))
-ORIG(0x06058028) void x007_area_notes(s32 sub, s32 show)
-{
-    const s16 *p = (const s16 *)(ACTION + 16);
-    const s16 *wp = (const s16 *)(x002_record_stub(sub) + 0x2C);
-    const u8 *e;
-    u32 t[ART_MAX_WORDS];
-    u16 w[ART_MAX_WORDS * 4];
-    s32 c, v, j, k, un = -1, kind = 0, ww, hh;
-    for (k = 0; k <= 1 && !kind; k++) {
-        if (!wp[k]) continue;
-        e = x002_item_row_stub(wp[k] & 0x1FF);
-        if ((u8)(e[2] - 2) > 117) continue;
-        for (j = 0; j < 4; j++)
-            if (e[14 + j * 2] == 23) {
-                kind = e[15 + j * 2] > 3 ? 0 : e[15 + j * 2];
-                break;
-            }
-        break;
-    }
-    while ((c = *p++) != -1) {
-        if (c == 10) {
-            un = *p++;
-        } else if (c == 99) {
-            v = *p++;
-            if (!show) {
-                x002_hp_add_stub(un, -v);
-                continue;
-            }
-#ifdef PLATFORM_PC
-            x003_msg_arg_set(un, 1);                    /* (SF3PC: X003 takes no address as a message: the game's own line until SF3PC chooses its words) */
-            x003_msg_arg_set(v, 5);
-            x003_say(0x8BE, 0xA0, 0x98, 1);
-            (void)ww; (void)hh; (void)t; (void)w; (void)j;
+/* (ATTACK_AREA mode A, the owner's CP7 of 3 Dec 2026) on the battle map, after the scene (x007_battle's after:): a notice for each other unit a
+ * Cleave or Pierce weapon hit, by X012 (export 18 with spell -2: x012_area_notes plays the script X013's x013_area_hits wrote at the action's
+ * +0x20, 0x0605DC20, and x013_area_apply has already taken the damage off); only for a weapon action that hit more than one unit */
+#define X007_AREA_SHOW(s) do { if (!ACTION[0] && ACTION[3] > 1) x012_spell_targets(s, -2, 0, ACTION + 16, 0x060B6000); } while (0)
 #else
-            if (kind == 1) { ART_SET_CLEAVE((u8 *)t); } else { ART_SET_PIERCE((u8 *)t); }
-            for (j = 0; (w[j] = ((u8 *)t)[j]) != 0; j++) ;
-            x003_msg_arg_set(un, 1);
-            x003_msg_arg_set(v, 5);
-            x003_msg_arg_set(sub, 1);
-            x003_msg_size((s32)w, &ww, &hh);
-            if (ww > 300) w[kind == 1 ? ART_BREAK_CLEAVE : ART_BREAK_PIERCE] = 3;
-            x003_say((s32)w, 0xA0, 0x98, 1);
-#endif
-        } else if (c == 98) {                   /* a miss: the unit's own line, blocks or dodges (X014's kind of miss line, 2 as 0) */
-            if (show) {
-                v = x014_miss_kind(un);
-                x003_msg_arg_set(un, 1);
-                x003_say(0x8CF + (v == 2 ? 0 : v), 0xA0, 0x98, 1);
-            }
-        } else if (c == 36 || c == 38) {
-            v = *p++;
-            if (show) x003_msg_arg_set(v, c == 36 ? 1 : 2);
-        } else if (c == 31) {
-            v = *p++;
-            if (show) x003_say(v, 0xA0, 0x98, 1);
-        } else if (c == 0) {
-            p++;                                /* x013_next_target's waits for the scene: nothing here ({32} {11} have no word) */
-        }
-    }
-}
-/* the other units' damage taken (show 0) or announced on the map (show 1): only for a weapon action that hit more than one unit */
-#define X007_AREA_NOTES(s, show) do { if (!ACTION[0] && ACTION[3] > 1) x007_area_notes(s, show); } while (0)
-#else
-#define X007_AREA_NOTES(s, show) do { } while (0)
+#define X007_AREA_SHOW(s) do { } while (0)
 #endif
 
 #if ATTACK_AREA_B
@@ -4158,7 +4083,6 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
         if (mode || !S.x031) break;
         MAP_RETURN(u, BSKIP_FADE_FRAMES);
     }
-    X007_AREA_NOTES(sub, 0);                            /* (ATTACK_AREA mode A) the other units' damage taken, as the scene would have */
     mode = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
     x002_flag_clear_stub(0x10A);
     return mode;
@@ -4463,7 +4387,6 @@ scene_next:                                             /* (mode B) the next uni
     more = X007_AREA_PEEK();                            /* (mode B) the battle file's after-action hook 7 runs once, after the last scene of the chain */
     res = more ? 0 : CALLF(SCENE_HOOK(7), s32, (s32))(sub);
 #else
-    X007_AREA_NOTES(sub, 0);                            /* (mode A) the other units' damage taken here, as the scene would have taken it */
     res = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
 #endif
     s1st_10708();
@@ -4500,7 +4423,7 @@ scene_next:                                             /* (mode B) the next uni
     s1st_fade_wait();
     s1st_sound(0xFE);
 after:
-    X007_AREA_NOTES(sub, 1);                            /* (mode A) on the map: a notice for each other unit the weapon's area hit */
+    X007_AREA_SHOW(sub);                                /* (mode A) on the map: a notice for each other unit the weapon's area hit */
     x007_debug_kills();
     if (*(s16 *)(q + 0x82) > 0 && x007_bosses_down() != 1 && ACTION[0] != 97) x013_export4(u);
     x007_rest_fall();
