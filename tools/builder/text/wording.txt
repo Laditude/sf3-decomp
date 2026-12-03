@@ -1684,6 +1684,7 @@ msg.plan.storage_buffer	The save is {bytes} bytes; the file menu has room for {r
 msg.plan.storage_group	{group} ({bytes} bytes, for {mods})
 msg.plan.storage_groups	Save storage keeps {groups}: {bytes} bytes in all.
 msg.plan.storage_picked	your choice
+msg.plan.text_choice_bank_sizes	The original Japanese text of the {slot} has {count} text banks of {small} to {large} bytes (the largest is {largest}). They don't leave room for GFS's directory table in main memory, so it goes on the 4 MB RAM cartridge.
 msg.plan.text_choice_needs_the_japanese_disc	The original Japanese text needs the original Japanese {slot} (Discs tab).
 msg.plan.text_choice_needs_the_translation	The English translation needs the translated {slot} image, or the original disc with the translation's patch folder linked (Discs tab).
 msg.plan.the_4_mb_ram_cartridge_the	The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.

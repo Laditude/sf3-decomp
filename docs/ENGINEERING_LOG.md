@@ -2188,3 +2188,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 2 Dec 2026, X006 window pointers in the scenes (branch x006-window-ptrs)
 - Scene functions that draw X006's block window themselves (S3 lib_scn02/06, lib_scnpipe, lib_xdisc; S1 lib_scnpipe_s1; S2 lib_scnpipe_s2, x1hnsn01, x1tank00: 13 functions) read the places/models through X006's pointers (0x06048960 / 0x060489B8, X006_WIN_PLACES / X006_WIN_MODELS in pc_sizes.h) and walk X006_N, as x006.c does; on the Saturn the macros are the old constants 0x0604AD00 / 0x0604AF80 and 64, so its objects are unchanged. Fixes the PC ship deck / battle ground blocks that were not drawn since wide ids phase 4.
+
+## 3 Dec 2026, PD text picker (branch pd-text-picker)
+- pd-text (translation | japanese) was already shown and checked in the plan (17 Nov); the plan now lists the Japanese text banks' sizes (catalog.text_bank_sizes: X5*.BIN of the PD track 1, 46,900-59,864 bytes) next to the 4 MB cartridge warning; tools/builder/test_pd_text.py. The build honouring the pick stays phase 6.
