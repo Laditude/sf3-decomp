@@ -2195,3 +2195,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 3 Dec 2026, the PC compile check in fitcheck and nightly (branch pc-compile-check)
 - One private repo holds both platforms' game C (DECISIONS 3 Dec, S5 a); our condition is a PLATFORM_PC compile before merges. `tools/decomp/fitcheck.py` has a `pc_compile` result: SF3PC's `tools/pc_check.py --src <this checkout> --changed-since <merge-base with main> --jobs 2`, once a branch, in the plain run only (not `--enable`, not `--sync`), as a thread beside the Saturn builds; a failed unit is one line and fails fitcheck like narrow_lint; "skipped (no SF3PC)" when the script is missing. `tools/nightly.py` has a step `pc_compile` (2 slots, all units, after fixbatch and before ident, in the default run): 1 min warm, 13-18 min cold. SF3PC is only read.
+
+## 2 Dec 2026, S1 targeting vs S3 targeting (branch s1-targeting)
+- The original games' first target: the cursor starts on the first of X012's candidate list (scan order of the reach diamond, caster last) in all four; only heals differ (S2/S3/PD sort the wounded first, S1 does not). MENU_SMART_TARGET rebuilt as that choice (X012 x012_spell_mark; default On = S3), the weakest-first rule dropped. emu/s1_targeting_test.py PASS. ENGINE_NOTES "S1 targeting vs S3 targeting".
