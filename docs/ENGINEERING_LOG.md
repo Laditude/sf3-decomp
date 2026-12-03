@@ -2188,3 +2188,6 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
 
 ## 2 Dec 2026, X006 window pointers in the scenes (branch x006-window-ptrs)
 - Scene functions that draw X006's block window themselves (S3 lib_scn02/06, lib_scnpipe, lib_xdisc; S1 lib_scnpipe_s1; S2 lib_scnpipe_s2, x1hnsn01, x1tank00: 13 functions) read the places/models through X006's pointers (0x06048960 / 0x060489B8, X006_WIN_PLACES / X006_WIN_MODELS in pc_sizes.h) and walk X006_N, as x006.c does; on the Saturn the macros are the old constants 0x0604AD00 / 0x0604AF80 and 64, so its objects are unchanged. Fixes the PC ship deck / battle ground blocks that were not drawn since wide ids phase 4.
+
+## 3 Dec 2026, Enemy Criticals (branch enemy-criticals)
+- ENEMY_CRITICALS (options.h): monster records with four blank specials get Critical Hit in +0x28; data only. S3 by x019.c + x019_crit.h (97 DATA_AT lines, tools/decomp/enemy_criticals_gen.py), S1/S2/PD by banks_build.py over their records (101/119/89), bank rows by monsters.bank_rows(criticals=). Map objects (+0x36 = 1) stay blank. Off: X019 build identical to main's. Test: tools/decomp/enemy_criticals_test.py.
