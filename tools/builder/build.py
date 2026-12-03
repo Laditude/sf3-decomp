@@ -80,6 +80,9 @@ def main():
     ap.add_argument('--layout', help='the layout record a data-only build lays the stand-ins out by (dataonly.py)')
     ap.add_argument('--record-layout', help='after a normal build: write its layout record here (for later --data-only builds)')
     a = ap.parse_args()
+    # (3 Dec 2026, rf8) "--enable a,b" was one unknown id that the plan dropped silently (rf7's image had neither switch): split commas, refuse unknown ids
+    a.enable = [x for v in a.enable for x in v.split(',') if x]
+    a.disable = [x for v in a.disable for x in v.split(',') if x]
     s = app_paths.load_settings()
     s['discs'] = dict(s.get('discs') or {})
     for d in a.disc:
@@ -90,6 +93,8 @@ def main():
     # the template's defaults (its "defaults": the Films, 20 Nov 2026), as the page starts a template with them
     tm = server.get_catalog().items.get(a.template) or {}
     enabled = [i for i in list(tm.get('defaults') or []) + a.enable if i not in a.disable]
+    unknown = [i for i in a.enable + a.disable if i not in server.get_catalog().items]
+    if unknown: ap.error('no such item id: ' + ', '.join(unknown))
     sel = {'template': a.template, 'enabled': list(dict.fromkeys(enabled)), 'disabled': a.disable}
     for st in a.setting:
         k, _, v = st.partition('=')
