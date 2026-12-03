@@ -59,6 +59,7 @@ def start_kit(seed, rows, items, kind_count, x033, class_base):
     out = []
     for n in range(0, len(rows), 32):
         r = rows[n:n + 32]
+        if r[0] == 0xFF: break                       # the list's end
         w = struct.unpack('>H', r[4:6])[0]
         t = items[24 * (w & 0x1FF) + 2] if w else 0
         if not 10 <= t < 100: continue
