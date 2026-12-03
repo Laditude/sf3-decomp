@@ -2891,18 +2891,19 @@ def all_dirs(rep, base='original'):
     return out
 
 
-def art_names(files, scen, out, room=True):
+def art_names(files, scen, out, room=True, at=None):
     """(the art pass, tools/decomp/art_pass.py NAMES; the all-in-one and the Standalones) every text bank among FILES {name: path} with SCEN's
     renamed monsters -> ({name: new path}, [report lines]). A bank is encoded again (x5lib.encode: a new Huffman tree)
     and laid out tight (x5lib.compact), so shorter names can still give a few bytes more (26 Nov: S1's _ST02B2.BIN
     37,592 -> 37,608). ROOM (the port's banks): each bank stays within the directory table's place as the item text step
     keeps it (item_text.place_limit, as Leaders Speak; image_all's text_room then sees the banks as written). ROOM
-    False (S3's own X5 files, replaced after text_room counted the base disc's sizes): never longer"""
+    False (S3's own X5 files, replaced after text_room counted the base disc's sizes): never longer, or, with AT (the most a
+    bank may take, as the table's place leaves it: 3 Dec 2026, S3's banks went through the text step first), within AT"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import item_text
     ren = art_pass.NAMES.get(scen)
     if not ren: return {}, []
-    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT) if room else None
+    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT) if room else at
     res, done, left, saved, grew = {}, {}, {}, 0, []
     for name, path in sorted(files.items()):
         d = open(path, 'rb').read()
@@ -2927,9 +2928,12 @@ def art_names(files, scen, out, room=True):
     return res, [line]
 
 
-def art_names_root(a, replace, rep):
-    """(the art pass) S3's own text banks (the root's X5 files, from the base image) with S3's renamed monsters, as
-    replacements"""
+def art_names_root(a, replace, rep, limit=None):
+    """S3's own text banks (the root's X5 files, from the base image) as replacements: first the text step of the switches
+    (item_text_banks' rule: WEAPON_TEXT's descriptions, the icon block, the shared lines such as Restored Friendships' Guard
+    line at 0x892; 3 Dec 2026, rf9: the all-in-one wrote S3's own banks without it, only the ports' got it), then the art
+    pass's S3 renamed monsters. LIMIT: where the text banks must end (the directory table's place minus TEXT_AT; None: the
+    cartridge, the X5 area's limit)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
     import iso as iso_
     img_ = iso_.Iso(base_bin(a.base))
@@ -2941,7 +2945,12 @@ def art_names_root(a, replace, rep):
         p = os.path.join(src, e['name'])
         open(p, 'wb').write(img_.read(e['lba'], e['size']))
         files[e['name']] = p
-    nb, nrep = art_names(files, 'S3', os.path.join(BANKS, 'artnames_s3'), room=False)
+    import item_text
+    spec = item_text.switch_spec([f'{k}={v}' for k, v in on_switches().items()])
+    if spec:
+        tb, trep = item_text.banks_files(files, spec, base_cue(a.base), os.path.join(BANKS, 'itemtext_s3'), limit=limit)
+        files.update(tb); replace.update(tb); rep += trep
+    nb, nrep = art_names(files, 'S3', os.path.join(BANKS, 'artnames_s3'), room=False, at=limit)
     replace.update(nb); rep += nrep
 
 
@@ -3333,7 +3342,7 @@ def image_all(a):
     root_files['_CAMPSEL.BIN'] = all_campsel(rep)
     extra_files(a, replace, rep)
     pd_art_files(replace, rep)                       # (core-pd: the Premium Disc's faces, the sprite fixes, from the player's discs)
-    art_names_root(a, replace, rep)                  # (the art pass: S3's renamed monsters in its own text banks)
+    art_names_root(a, replace, rep, None if at == DIR_CART else at - TEXT_AT)                  # (the art pass: S3's renamed monsters in its own text banks)
     room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
     rename_root(a, replace, rep, None if at == DIR_CART else at, 'all')  # (Rename characters: the names a build gives the cast)
     # every file once on the disc: the root's added files and each directory's own under one name each (a name two
