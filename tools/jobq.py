@@ -77,7 +77,7 @@ def resolve_work():
 WORK, MAIN_CHECKOUT = resolve_work()
 Q = os.path.join(WORK, 'jobq')
 QF = os.path.join(Q, 'queue.json')
-TMPDIR = os.path.join(WORK, 'tmp', 'main')
+TMPDIR = os.environ.get('SF3_JOBQ_TMP') or os.path.join(WORK, 'tmp', 'main')   # (3 Dec 2026) the runner sets it to the SSD
 DEFAULT_IDLE = 20.0                      # minutes
 RESERVE_AFTER = float(os.environ.get('JOBQ_RESERVE_AFTER', 15 * 60))   # seconds a blocked job waits before its slots are kept for it
 BOOT_FRAMES = 3600
