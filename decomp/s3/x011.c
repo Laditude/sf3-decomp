@@ -1003,6 +1003,8 @@ ORIG(0x06069B60) s32 x011_status(s32 unit, s32 side)
     x011_bar_label(*(u32 *)S, (s32 *)(S + 0x3C), 0);
     x011_bar_label(*(u32 *)S, (s32 *)(S + 0x58), 1);
     s1st_decompress(0x0606EBD0, 0x060BE480);
+    HPD_CRAM();
+    HPD_X011_TABLE((u8 *)0x060BE480);
     x011_name_plate(*(u32 *)S, (s32 *)(S + 0x74), (u8 *)0x060BE480, sd);
     if (*(s16 *)(S + 0xEC) > 0) {
         x011_gauge_colors((s32 *)0x0606F8C0, (s32 *)0x0606FBE0, (s8)S[0x101]);
@@ -1068,9 +1070,13 @@ ORIG(0x06069F80) void x011_snapshot(s32 unit, s32 side)
     if ((u8)(*mp / 100) > 2) S[0x102] = 3;
     if ((u8)(*mp / 100) > 3) S[0x102] = 4;
     if ((u8)(*mp / 100) > 4) S[0x102] = 5;
+#if OPT_SHOW_HIGH_HP
+    /* the bands 6-9 (600-999) and the over band above 999 (hp_display.h) */
+    if (*hp > 599) S[0x101] = HPD_TIER(*hp, (s16)(*hp / 100));
+#endif
     if (*hp < 0) *hp = 0;
-    if ((u16)(*hp - 100) <= 0x1F3) *hp = *hp - *hp / 100 * 100;
-    if (*hp > 599) *hp = 99;
+    if ((u16)(*hp - 100) <= HPD_CAP - 100) *hp = *hp - *hp / 100 * 100;
+    if (*hp > HPD_CAP) *hp = 99;
     if (*hpmax > 99) *hpmax = 99;
     if (*hp > *hpmax) *hp = *hpmax;
     if (*mp > 99) *mp = *mp - *mp / 100 * 100;
@@ -1433,6 +1439,17 @@ ORIG(0x0606AE7C) s32 x011_gauge_colors(s32 *a, s32 *b, s32 k)
         b[1] = 0x3A;
         b[2] = 0x3B;
         break;
+#if OPT_SHOW_HIGH_HP
+    case 6:
+    case 7:
+    case 8:
+    case 9:                             /* the new bands: indices 0x40 + 3 (k - 6), the band below's as the empty part (hp_display.h) */
+        for (i = 0; i <= 2; i++) {
+            a[i] = 0x40 + 3 * (k - 6) + i;
+            b[i] = (k == 6 ? 0x3C : 0x40 + 3 * (k - 7)) + i;
+        }
+        break;
+#endif
     }
     return 0;
 }

@@ -254,9 +254,8 @@
  * x011_readout), the combat HUD (X015 x015_side_text), X017's summary (x017_unit_stats) and its in-depth page's HP pair (STAT_HPMP).
  * x003_number_str prints digits + 1 characters, so the windows' numbers of 3 digits (4 characters) already hold 4 digits: only their ???
  * limit moves; the summary's maximums start 8 pixels right (a thousands digit would meet the slash at 81) and the page's HP pair has
- * 3 digits (4 characters) for both numbers. The gauge is phase 2: it keeps today's drawing (the six bands, full brown from 600 on); the
- * decided bands per 100 HP up to 999 (pink, blue, green, yellow after brown) and the grey full gauge above 999 need palette entries that are
- * not measured yet. Code is in hp_display.h. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Show High HP" */
+ * 3 digits (4 characters) for both numbers. The gauge (phase 2): bands per 100 HP up to 999 (pink, blue, green, yellow after today's six, colour RAM 19-22 and
+ * 24-31) and the full gauge above 999 in an old band (HPD_OVER_999_GREY in hp_display.h). Code is in hp_display.h. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Show High HP" */
 #ifndef OPT_SHOW_HIGH_HP
 #define OPT_SHOW_HIGH_HP 0
 #endif
