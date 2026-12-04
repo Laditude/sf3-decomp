@@ -17,14 +17,11 @@
   "discs": [
     "S3"
   ],
-  "requires": [
-    "battle-tint-list"
-  ],
   "switches": [
     "WEAPON_COLOURS"
   ],
   "x-type": "Battle",
   "x-decided": "4 Dec 2026 (the owner: \"bring in the coloured weapon models as a QoL mod\"); 1 Dec 2026 (the weapons work): each weapon's model in its item's icon colours (the metal, the handle and the trim), colours first, shapes later: phase 1 changes no polygon and no shape. In no preset: the owner decides the presets (sheet).",
   "x-built": "4 Dec 2026 (branch weapon-colours): engine switch WEAPON_COLOURS (decomp/include/options.h, weapon_colours.h). X014 x014_model_step state 8: the weapon part's flat polygon colour words (attribute +6) rewritten in RAM from the worn item (unit record +0x2C) by each polygon's role; the item table (213 items, data/weapon_models/item_colours.json) and the role blobs (every weapon model of the linked Scenario 3 and Premium Disc images, found by a hash of the part's own data) are written at build time by tools/builder/weapon_colours.py (recipes.with_weapon_colours) as weapon_colours_gen.h, not committed. No disc read, no load time. Textured weapons, body weapons (Turk's anchor) and the per-item shapes: phase 2.",
-  "x-open": "Needs the Battle tint list (the data sits after its table in X014, section 0x06096DCC; options.h refuses the switch without BATTLE_TINTS). Items the discs' models do not cover (S1 / S2 imports on a model the hash does not know) keep their model's colours."
+  "x-open": "Needs no other item (the data is its own helper section in X014, 0x06096E0C). Items the discs' models do not cover (S1 / S2 imports on a model the hash does not know) keep their model's colours."
 }

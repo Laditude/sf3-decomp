@@ -1,5 +1,5 @@
 /* weapon_colours.h: OPT_WEAPON_COLOURS (Quality of life: each weapon drawn in the colours of the item the unit wears; the owner, 4 Dec 2026).
- * Included by x014.c after its tint rows (the data lives in their section). tools/builder/weapon_colours.py writes the data from
+ * Included by x014.c (the data is a HELPER of its own, 0x06096E0C: a section placed freely in the relinked layout). tools/builder/weapon_colours.py writes the data from
  * data/weapon_models/item_colours.json (the project's own) and the player's discs (roles by Weapon.roles(); game data: not in the
  * repository) into weapon_colours_gen.h; without that file the hook is not compiled and the switch changes nothing.
  *
@@ -22,7 +22,7 @@
 #include "weapon_colours_gen.h"
 #define WC_ON 1
 
-#define WC_DATA __attribute__((section(".orig.0x" "06096DCC"), used, no_reorder))
+#define WC_DATA __attribute__((section(".orig.0x" "06096E0C"), used, no_reorder))
 static const u32 wc_hash[WC_MODELS] WC_DATA = { WC_HASH_INIT };
 static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
 static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
