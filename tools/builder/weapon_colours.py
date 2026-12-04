@@ -137,6 +137,7 @@ def unblob(b):
 
 
 TEX_CODE = {'blade': 1, 'tip': 3, 'middle': 5, 'fuller': 5, 'grip': 6, 'guard': 7, 'jewel': 8, 'pommel': 9}   # (not keep, gem, band, inner)
+TINY = 16                              # textures of this many texels or fewer are left as they are
 INV_NUM = 33693                       # the C's k (Q8) = (77 r + 151 g + 28 b) * (INV_NUM / reference byte) >> 12 = lum / reference (reference = brightness * 255)
 
 
@@ -160,6 +161,7 @@ def texture_list(W, roles, d, mine, claimed=None):
         rs = use[k]
         code = TEX_CODE.get(sorted(rs, key=lambda r: (-rs.count(r), r))[0], 0) if k not in others and k < len(m0.textures) else 0
         if not code or (claimed is not None and k in claimed): continue
+        if len(m0.textures[k][2]) <= TINY: continue                      # (a sliver of a few texels: not worth its two bytes)
         if claimed is not None: claimed.add(k)
         if last is None: t0, step = k, 0
         else:
