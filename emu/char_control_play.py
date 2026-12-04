@@ -138,8 +138,15 @@ def main():
     for t in mine:
         if (a.expect == 'player') != t['player']:
             bad.append(f'character {a.char}\'s turn at frame {t["frame"]} was {"the player\'s" if t["player"] else "the AI\'s"}')
+    # (4 Dec 2026) only the force's side 0 is AI-led by the harness: a unit of another side with AI flag 0 that the build itself gives
+    # the player (S2 battle 56: side-7 units 0x92-0x96, the same with the Tweak off: pct_off_s2_56) is the build's own, noted, not a fault
+    # of the Tweak; a side-0 unit other than the guest taking a player turn still fails
     for t in turns:
-        if t['unit'] != a.char and t['player']: bad.append(f'unit {t["unit"]:#x} (side {t["before"]["side"]}, AI flag {t["before"]["ai"]}) was the player\'s')
+        if t['unit'] == a.char or not t['player']: continue
+        if t['before']['side'] == 0:
+            bad.append(f'unit {t["unit"]:#x} (side 0, AI flag {t["before"]["ai"]}) was the player\'s')
+        else:
+            say(f'note: unit {t["unit"]:#x} (side {t["before"]["side"]}, AI flag {t["before"]["ai"]}) took a player turn: the build\'s own, not the Tweak\'s')
     say(f'the guest\'s AI flag at its first turn: {mine[0]["before"]["ai"] if mine else "n/a"} (the guest slot gives 1); its turns: {len(mine)}; '
         f'attacks or spells by it: {sum(1 for t in mine if t["act"] in (0, 1))} (EXP and level in the lines above)')
     say(('PASS' if not bad else 'FAIL') + f': {len(turns)} turns, expect {a.expect}' + ('' if not bad else '; ' + '; '.join(bad)))
