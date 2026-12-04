@@ -178,7 +178,20 @@ class BS(RP.Run):
         self.check(NV.is_idle(self.h), 'cancel closes the menu and the talk ends (the field loop idles)')
 
     # ---- driving the screens -------------------------------------------------------------------------------------------
-    def question_up(self): return self.h.r32(0x0606E138) not in (0, 0x80000000)          # X021's yes/no windows (Q_WIN)
+    def qscale(self):
+        """X021's question: the pulse of its two icons' scale (Q_CMD 0x0606E130: +12 moves every frame while it is up; Q_WIN stays set after it closes)"""
+        h, out = self.h, []
+        for k in range(2):
+            c = h.r32(0x0606E130 + 4 * k)
+            out.append(h.r32(c + 12) if 0x06000000 <= c < 0x06100000 or 0x00200000 <= c < 0x00300000 else 0)
+        return tuple(out)
+
+    def question_up(self):
+        a = self.qscale()
+        for _ in range(4):
+            self.run(1)
+            if self.qscale() != a: return True
+        return False
 
     def pump(self, cond, frames, tag, yes=True, hold=False, wait_tap=True):
         """frames run until cond() holds: a text typing is held, one waiting for a button tapped, a yes/no question answered Yes (the first icon)"""
@@ -410,13 +423,52 @@ class BS(RP.Run):
         before = self.items(first)
         self.say(f'Request: handed to member {first} (the first with a free last bag slot)')
         self.pick_member(first)
-        self.pump(lambda: NV.is_idle(h) and self.order_bytes() == 0, 2400, 'the talk over')
+        for k in range(14):
+            if NV.is_idle(h) and self.order_bytes() == 0: break
+            self.pump(lambda: NV.is_idle(h) and self.order_bytes() == 0, 100, 'the talk over')
+            self.say(f'  [after the hand-over +{100 * k}] idle {NV.is_idle(h)} text {NV.text_state(h)} order {self.order_bytes():#x} WIN_LIST {h.r32(WIN_LIST):#x} Q {self.question_up()} menu {self.menu_words()} BS_IN {h.r32(BS_IN)}')
+            self.shot(f'after_{k}')
         self.run(30)
         after = self.items(first)
         self.shot('delivered')
         self.check([x & 0x1FF for x in after].count(w1) == [x & 0x1FF for x in before].count(w1) + 1,
                    f'Request: one more item {w1:#x} in member {first} items: now {[hex(x) for x in after]} (before {[hex(x) for x in before]}; the equip offer swapped it into the hands)')
         self.check(self.order_bytes() == 0, f'Request: the order cleared ({self.order_bytes():#x})')
+
+    def case_back(self, a, lead):
+        """cancels: Craft's member list cancelled returns to the menu; Request's list cancelled returns to its member list, that one to the menu"""
+        h = self.h
+        self.tap(self.talk, 6)
+        if not self.pump(self.member_list_up, 900, 'the member list', yes=False, wait_tap=False): return self.check(False, 'back: no member list')
+        self.run(30); self.tap(self.back, 10)
+        self.run(60)
+        self.check(not self.member_list_up(), 'back: Craft member list closed on cancel')
+        self.check(self.press_menu('DOWN') == 3, 'back: the menu is up again (down moves to Request: LAST_DIR 3)')
+        self.tap(self.talk, 6)                                           # Request
+        if not self.pump(self.member_list_up, 900, 'the member list', yes=False, wait_tap=False): return self.check(False, 'back: no member list (Request)')
+        self.run(30); self.tap(self.talk, 6)
+        if not self.pump(self.my_list_up, 900, 'the list', yes=False, wait_tap=False): return self.check(False, 'back: no Request list')
+        self.run(40); self.tap(self.back, 10)
+        self.run(30)
+        self.check(not self.my_list_up(), 'back: the Request list closed on cancel')
+        self.check(self.pump(self.member_list_up, 900, 'the member list again', yes=False, wait_tap=False) is not None, 'back: the member list again after the list was cancelled')
+        self.run(30); self.tap(self.back, 10); self.run(60)
+        self.check(self.press_menu('LEFT') == 1, 'back: the menu again after the member list was cancelled (left moves to Reforge: LAST_DIR 1)')
+        self.check(self.gold() == 83410 and self.order_bytes() == 0, f'back: nothing paid or ordered (gold {self.gold()}, order {self.order_bytes():#x})')
+
+    def case_poor(self, a, lead):
+        """Request without the gold: the price asked, the 'not enough gold' line (+9), nothing taken or ordered"""
+        h = self.h
+        self.set_gold(50)
+        self.say('SYNTHETIC: gold set to 50')
+        self.tap('DOWN', 12); self.tap(self.talk, 6)
+        if not self.pump(self.member_list_up, 900, 'the member list', yes=False, wait_tap=False): return self.check(False, 'poor: no member list')
+        self.pick_member(lead)
+        if not self.pump(self.my_list_up, 900, 'the list', yes=False, wait_tap=False): return self.check(False, 'poor: no list')
+        self.run(30); self.tap(self.talk, 6)
+        self.pump(lambda: NV.is_idle(h) and not self.question_up(), 2400, 'the talk over')
+        self.run(30)
+        self.check(self.gold() == 50 and self.order_bytes() == 0, f'poor: nothing taken (gold {self.gold()}), no order ({self.order_bytes():#x}), the talk over')
 
 
 def main():
