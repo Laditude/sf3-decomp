@@ -10,7 +10,8 @@ room left. Then the logic in RAM against the S1 file's own bytes and the rule:
   synth   SYNTHETIC: the same file with flags 0x406 and 0x46F CLEARED (sum corrected), to see the rule act: the real file cannot (both
           set). Labelled in the report. Everything else of the file is the user's.
 
-Checked: (1) every flag of 0x380-0x7FF, but 0x406, 0x46F and the scratch 0x600-0x6FF (X1DREAM's carry table writes the gold flags there),
+Checked: (1) every flag of 0x380-0x7FF, but 0x406, 0x46F, the scratch 0x600-0x6FF (X1DREAM's carry table writes the gold flags there) and the
+carry table's item-count fields (S3's own walk after the copy: they hold the walk's counts, as on the original disc),
 equals the file's; (2) 0x406 and 0x46F are set in RAM (the rule); (3) the flags in the shared range written by S2 only (0x3B2) equal the file's
 (clear: the assumed value); (4) the force nibbles and records of characters 0-19 but 7 (X002 puts 7 in force 3), the names and the heal's
 bytes (+0x82, +0x97) equal the file's; (5) flag 0x160 set (the import), the S1 guesses of X033 export 6 NOT applied (0x412 etc. keep the file's value).
@@ -76,8 +77,34 @@ def main():
     C.check(bit(fl, 0x160) == 1, 'flag 0x160 (an S1 game imported) set')
     for sh in SHARED:
         C.check(bit(fl, sh) == 1, f'shared flag {sh:#x}: RAM {bit(fl, sh)} (the file {bit(fl_f, sh)}; the rule: S3\'s assumed Scenario 2 value, set)')
-    bad = [x for x in range(0x380, 0x800) if x not in SHARED and x not in SCRATCH and bit(fl, x) != bit(fl_f, x)]
-    C.check(not bad, f'every other flag of 0x380-0x7FF (scratch 0x600-0x6FF aside) equals the file\'s: {len(bad)} differ {[hex(x) for x in bad[:12]]}')
+    # S3's own import walk (X1DREAM 0x06060584 kind 1, after the copy): each carried item's count (the file's depot +0x3AC and deals
+    # +0x4AC, a byte per item id) at most the row's limit into the flag field the carry table {item, flag bit, limit} names (4 bits under
+    # 16, else 8; 0x06061D94 + 0x26: S3's X1DREAM.BIN, loaded at 0x0605E000, read from Work as the disc has it; at this check the scene
+    # is no longer in RAM). The original disc does the same (4 Dec 2026, emu/us13_orig_import.py on the Japanese S3 disc with this file:
+    # its 19 flags = this walk reading byte k - 1; our image's 20 = the walk reading byte k: FIX_CARRY_ITEM_SHIFT, in the image's
+    # switches). Those fields take the walk's values, not the file's
+    import json, glob
+    man = glob.glob(os.path.join(os.path.dirname(a.cue), '*.sf3sync.json'))
+    fix = bool(man) and 'FIX_CARRY_ITEM_SHIFT' in json.load(open(man[0], encoding='utf-8')).get('switches', [])
+    x1 = open(os.path.join(C.WORK, 'S3', 'X1', 'X1DREAM.BIN'), 'rb').read()
+    tab = x1[0x06061D94 + 0x26 - 0x0605E000:][:6 * 256]
+    walk, fields, nrow = {}, set(), 0
+    for i in range(256):
+        it, fb, lim = struct.unpack_from('>hhh', tab, 6 * i)
+        if it == -1: break
+        nrow += 1; k = it if fix else it - 1
+        use = min(d[0x3AC + k] + d[0x4AC + k], lim) if 0 <= k < 256 else 0
+        for j in range(4 if lim < 16 else 8):
+            walk[fb + j] = (use >> j) & 1; fields.add(fb + j)
+    C.say(f'the carry walk ({"FIX_CARRY_ITEM_SHIFT: byte k" if fix else "the original: byte k - 1"}; {nrow} table rows): sets '
+          + ' '.join(hex(x) for x in sorted(x for x, v in walk.items() if v and 0x380 <= x < 0x800)))
+    bw = [hex(x) for x in sorted(fields) if 0x380 <= x < 0x800 and x not in SCRATCH and bit(fl, x) != walk[x]]
+    C.check(fields and not bw, f'the carry table\'s flag fields hold the walk\'s counts: differ {bw}')
+    bad = [x for x in range(0x380, 0x800) if x not in SHARED and x not in SCRATCH and x not in fields and bit(fl, x) != bit(fl_f, x)]
+    C.say('other flags of 0x380-0x7FF (0x600-0x6FF aside) not the file\'s (file > RAM): ' + ' '.join(f'{x:#x}:{bit(fl_f, x)}>{bit(fl, x)}' for x in bad))
+    json.dump({hex(x): [bit(fl_f, x), bit(fl, x)] for x in range(0x380, 0x800) if x not in SCRATCH and bit(fl, x) != bit(fl_f, x)},
+              open(os.path.join(a.out, 'flags.json'), 'w', encoding='utf-8'), indent=1)
+    C.check(not bad, f'every other flag of 0x380-0x7FF (scratch 0x600-0x6FF and the carry fields aside) equals the file\'s: {len(bad)} differ {[hex(x) for x in bad[:12]]}')
     C.check(bit(fl, 0x3B2) == bit(fl_f, 0x3B2) == 0, 'S2\'s own won flag 0x3B2 (written by S2 only): the file\'s, clear')
     guesses = [0x412, 0x420, 0x421, 0x422, 0x423, 0x424, 0x425, 0x426, 0x427, 0x42A, 0x45E, 0x463, 0x46D, 0x489, 0x518, 0x52D, 0x405]
     bg = [hex(x) for x in guesses if bit(fl, x) != bit(fl_f, x)]
