@@ -23,6 +23,8 @@ INC = os.path.join(REPO, 'decomp', 'include')
 OUT_VALUES, OUT_TYPES = os.path.join(INC, 'restored_friends.h'), os.path.join(INC, 'restored_types_gen.h')
 GEN_VALUES, GEN_TYPES = 'restored_friends_gen.h', 'restored_types_gen.h'
 BASE, TYPES_AT, N_CHARS = 0x06080000, 0x06087278, 60
+GUARD_NAME = 'Guard'                            # type 13's line on the tab when its pair has a restored type (a pair of Guard alone shows the game's own text, 0x197)
+NAME_MAX = 16                                   # a type's name on the friendship tab: 4 words of the code (rf_name_word)
 # what the engine does with each type (decomp/s3/x013.c): fixed by the id, only names and values are the user's
 KINDS = {15: 'regen_hp', 16: 'regen_mp', 17: 'resist_fire', 18: 'resist_ice', 19: 'resist_spark', 20: 'resist_wind', 21: 'resist_light',
          22: 'resist_dark', 23: 'resist_group_a', 24: 'resist_group_b'}
@@ -40,7 +42,10 @@ def read_types(folder=None):
             lv = [int(r[f'level{k}'], 0) for k in (1, 2, 3, 4)]
             if any(not -128 <= v <= 127 for v in lv): raise ValueError(f'types.csv: type {t} levels {lv} (signed bytes)')
             if t in out: raise ValueError(f'types.csv: type {t} twice')
-            out[t] = dict(name=r['name'], levels=lv)
+            nm = r['name'].strip()
+            if not nm.isascii() or not nm.isprintable() or not 1 <= len(nm) <= NAME_MAX:
+                raise ValueError(f'types.csv: type {t} name {nm!r} (1-{NAME_MAX} plain ASCII characters: the friendship tab draws it as text)')
+            out[t] = dict(name=nm, levels=lv)
     if sorted(out) != sorted(KINDS): raise ValueError(f'types.csv: types {sorted(out)}, the engine has {sorted(KINDS)}')
     return out
 
@@ -58,6 +63,11 @@ def read_chars(folder=None):
             if c in out: raise ValueError(f'characters.csv: id {c} twice')
             if any(s): out[c] = s
     return out
+
+
+def _name_words(name):
+    b = name.encode('ascii').ljust(NAME_MAX, bytes(1))
+    return [int.from_bytes(b[i:i + 4], 'big') for i in range(0, NAME_MAX, 4)]
 
 
 def _packed(levels): return sum((v & 0xFF) << (8 * i) for i, v in enumerate(levels))
@@ -78,7 +88,17 @@ def values_header(types):
         names = ', '.join(types[t]['name'] for t in range(lo, hi + 1))
         cond = f't == {lo}' if lo == hi else f't >= {lo} && t <= {hi}'
         L.append(f'    if ({cond}) return {w:#010x}u;   /* {names} */')
-    L += ['    return 0;', '}', '', '#endif', '']
+    L += ['    return 0;', '}', '']
+    L += ['/* a type\'s name (types.csv, up to 16 ASCII characters) as the friendship tab draws it: the nonzero words of its text (the first character',
+          ' * in the top byte) stored into nm[0..3], which the caller has cleared; nothing for a type above 24. Stores, not a table: no data sections */',
+          'static inline __attribute__((always_inline)) void rf_name(s32 t, u32 *nm)', '{']
+    for t in sorted(types):
+        w = _name_words(types[t]['name'])
+        body = ' '.join(f'nm[{k}] = {v:#010x}u;' for k, v in enumerate(w) if v)
+        L.append(f'    if (t == {t}) {{ {body} return; }}   /* {types[t]["name"]} */')
+    w = _name_words(GUARD_NAME)                  # type 13 (Guard, an original type: its value row is the game's own) in a pair with a restored type
+    L.append('    if (t == 13) { ' + ' '.join(f'nm[{k}] = {v:#010x}u;' for k, v in enumerate(w) if v) + f' return; }}   /* {GUARD_NAME} */')
+    L += ['}', '', '#endif', '']
     return '\n'.join(L)
 
 

@@ -34,7 +34,7 @@ export const store = {
       .sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.name.localeCompare(b.name));
   },
   showDeveloper() { return !!(this.settings && this.settings.show_developer); },
-  setShowDeveloper(on) { return this.saveSettings({ show_developer: !!on }).then(() => this.emit('developer')); },
+  setShowDeveloper(on) { return this.saveSettings({ show_developer: !!on }).then(() => { this.emit('developer'); this.refreshPlan(true); }); },
   templateItem() { return this.item(this.template); },
 
   load(state) {
@@ -226,7 +226,19 @@ export const store = {
     this.emit('selected', node);
   },
 
+  // a "seed" setting with "draw": true gets a random number the first time its item is on (3 Dec 2026, Single Weapon: drawn per build,
+  // not the default 1 for everybody); kept with the choice, shown in the item's options, re-drawn with the New seed button
+  drawSeeds() {
+    for (const id of this.enabled()) {
+      const m = this.item(id);
+      for (const s of (m && m.settings) || []) {
+        const vals = this.modSettings[id] || {};
+        if (s.type === 'seed' && s.draw && !(s.id in vals)) (this.modSettings[id] = vals)[s.id] = 1 + Math.floor(Math.random() * Math.min(s.max || 2147483647, 2147483646));
+      }
+    }
+  },
   changed() {
+    this.drawSeeds();
     this.emit('selection');
     this.refreshPlan();
     this.persist();

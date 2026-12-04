@@ -45,7 +45,7 @@ from paths import WORK
 DATA = os.path.join(ROOT, 'data', 'pd_standalone')
 RECIPES = os.path.join(DATA, 'bases.json')
 S3_FILES = os.path.join(DATA, 's3_files.json')
-OUT = os.path.join(WORK, 'pdstand', 'base')
+OUT = os.environ.get('PD_BASE_DIR') or os.path.join(WORK, 'pdstand', 'base')      # (PD_BASE_DIR: a branch's own base, not the shared one)
 RELINKED = os.environ.get('PD_BASE_RELINKED') or os.path.join(WORK, 'banks', 'new_opt', 'relinked', 'manifest.json')
 # the files our builds start from: 1ST (the packed hybrid) and the engine modules (relink_modules, build_modules.MODULES)
 FILES = ['1ST.BIN'] + [f'X{n:03d}.BIN' for n in (1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23,
@@ -424,6 +424,11 @@ STAGE_TABLE, STAGE_TABLE_END = 0x06099EDC, 0x06099EDC + 45 * 16 + 16
 assert STAGE_TABLE_END - 12 == PACK_JANE
 STAGE_PD_TABLE, STAGE_PD_PAIRS = 0x0609A110, 0x0609A0A8
 STAGE_FILES = [f'X2ST{401 + k}.BIN' for k in range(10)]
+# the PD's battles 1-3 (0x79-0x7B) are S1's second visits too: the port moves them to free ids (tools/port/port_scenes.py
+# SOURCES['PD'] battle_ids, the scene rows' column 2 = game state +0x18), so the pairs {battle number, map} above name
+# the moved numbers (3 Dec 2026: with the PD's own the lookup missed battle 0x26 = Special Battle 1 and the fallback record,
+# S3's battle 8 backdrop, was used). tools/decomp/test_pd_stage.py checks this equals the port's
+PD_BATTLE_MOVES = {0x79: 0x26, 0x7A: 0x27, 0x7B: 0x28}
 
 
 def stage_places(s3_names, pd_names):
@@ -456,7 +461,11 @@ def pd_stage_table(out, pd, base, pd_base, pdname, s3id_of_name):
     recs.append([0xFFFFFFFF, 0, 0, 0])
     for j, w in enumerate(recs): struct.pack_into('>4I', out, a + 16 * j, *w)
     pairs = STAGE_TABLE + 16 * len(recs)
-    out[pairs - base:pairs - base + 40] = pd[STAGE_PD_PAIRS - pd_base:STAGE_PD_PAIRS - pd_base + 40]
+    pr = bytearray(pd[STAGE_PD_PAIRS - pd_base:STAGE_PD_PAIRS - pd_base + 40])
+    for j in range(10):                          # the port's battle numbers (the scene rows the Standalone runs carry them)
+        bn = struct.unpack_from('>H', pr, 4 * j)[0]
+        struct.pack_into('>H', pr, 4 * j, PD_BATTLE_MOVES.get(bn, bn))
+    out[pairs - base:pairs - base + 40] = pr
     assert 16 * len(recs) + 40 <= STAGE_TABLE_END - STAGE_TABLE
     return pairs
 
@@ -705,10 +714,20 @@ def compare(a_dir, b_dir):
 BANK_TABLES = {'X033.BIN': 0x1030, 'X031.BIN': 0x1030 - 0x3C}
 
 
-def bank_tables(name, s3, base):
+def bank_tables(name, s3, base, single_weapon=0, pd_x002=None):
+    """the PD bank's build of NAME. single_weapon (3 Dec 2026): the Single Weapon seed (the build's SINGLE_WEAPON value, 0 off) with
+    the PD disc's X002 bytes: the start rows get the same kit the PD Standalone's module does (hybrid.start_kit), the PD's item rows"""
     at = BANK_TABLES[name]
     if len(s3) != len(base): raise ValueError(f'{name}: {len(s3)} bytes against {len(base)}')
-    return s3[:at] + base[at:]
+    r = s3[:at] + base[at:]
+    if single_weapon:
+        if pd_x002 is None: raise ValueError(f'{name}: Single Weapon needs the PD X002')
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'builder'))
+        import single_weapon as sw
+        r = bytearray(r)
+        sw.apply_to_bank_module(name, r, single_weapon, pd_x002)
+        r = bytes(r)
+    return r
 
 
 def main():
@@ -716,6 +735,7 @@ def main():
     ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap', 'compare', 'own', 'banktables'])
     ap.add_argument('files', nargs='*')
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--single-weapon', type=int, default=0, help='banktables: the Single Weapon seed (the PD bank start kit)')
     a = ap.parse_args()
     if a.step == 'compare': return compare(*a.files)
     if a.step == 'own':                      # default out: Work/pdstand/own
@@ -730,7 +750,8 @@ def main():
     elif a.step == 'banktables':             # --out: the folder `make` wrote; writes <name>.pdbank beside it
         for n in (a.files and names or list(BANK_TABLES)):
             s3 = open(os.path.join(WORK, 'S3', n), 'rb').read()
-            r = bank_tables(n, s3, open(os.path.join(a.out, n), 'rb').read())
+            r = bank_tables(n, s3, open(os.path.join(a.out, n), 'rb').read(), a.single_weapon,
+                            open(os.path.join(WORK, 'PD', 'X002.BIN'), 'rb').read() if a.single_weapon else None)
             open(os.path.join(a.out, n + '.pdbank'), 'wb').write(r)
             print(f'{n}.pdbank: {len(r)} bytes, {sum(x != y for x, y in zip(r, s3))} differ from S3\'s')
     else: verify(names, a.out)

@@ -2284,6 +2284,16 @@ static s32 s1st_sound_off(s32 id) __attribute__((section(".orig.0x060128E8"), no
 s32 s1st_sound_off(s32 id);                            /* (not built: the call is dropped with the switches off) */
 #define SOUND_ORDER
 #endif
+#if CFG_HAS_TOWNS && !(defined(PLATFORM_PC) || CFG_HAS_BSOUNDS || CFG_HAS_MSOUNDS || CFG_HAS_MAPSOUNDS)
+ORIG(0x060128E8) __attribute__((no_reorder)) void s1st_sound(s32 id);      /* (declared before s1st_town_keep: it stays the section's start) */
+#undef SOUND_ORDER
+#define SOUND_ORDER         __attribute__((no_reorder))
+#endif
+#if CFG_HAS_TOWNS
+static s32 s1st_town_keep(s32 id) __attribute__((section(".orig.0x060128E8"), noinline, used, no_reorder));
+#else
+s32 s1st_town_keep(s32 id);                            /* (not built: the call is dropped with the places off) */
+#endif
 
 /* a sound command queued: up to 0xFF on the music queue (dropped when it is the current music), the rest (jingles
  * 0x100-0x1FF, effects 0x200 up) on the effect queue; the queues locked meanwhile. (options2a) With a sound row's item, a
@@ -2300,6 +2310,8 @@ ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
     } else {
         if ((u32)id == SND_CUR(0))
             goto out;
+        if (CFG_HAS_TOWNS && s1st_town_keep(id))
+            goto out;
         w = 0x06023874;
         q = 0x06023880;
     }
@@ -2309,6 +2321,36 @@ ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
 out:
     SND_LOCK = 0;
 }
+
+#if CFG_HAS_TOWNS
+/* (Unbroken Music, Continues in towns; the owner, 3 Dec 2026, round 84 TM1 "anywhere that plays them": one rule for the rows
+ * and the scripts) a request for a place's song (0x1C HQ, 0x1D Blacksmith, 0x1E Pub, 0x13 Church) is dropped when that place
+ * is on (its bit of the options nibble, GS +0x118 high, differs from the build's default), another song plays on slot 0 and
+ * no battle runs (flag 0x103: a battle's cutscene keeps its own request); so a script's start of the song (a scene's
+ * s1st_sound_cmd, S1 X1MY_RM / X1RINOIN / X1RINO / X1YAKA3, S2 X1B_ROYA, ...) keeps the town's song like the arrival's
+ * row (X002 x002_town_song). Nothing playing (SND_CUR -1) plays it */
+static s32 s1st_town_keep(s32 id)
+{
+    s32 p = 0, x1;
+    u8 *g = (u8 *)MEM32(0x0602A054);
+    if (id == 0x1D)
+        p = 2;
+    else if (id == 0x1E)
+        p = 4;
+    else if (id == 0x1C)
+        p = 1;
+    else if (id == 0x13)
+        p = 8;
+    if (!(p & CFG_TOWNS_PRESENT) || SND_CUR(0) == (u32)-1)
+        return 0;
+    if (!((g[CFG_B_D] >> 4 ^ CFG_TOWNS_DEF) & p))
+        return 0;
+    if (CFG_FLAGS[0x103 >> 3] & 1 << (0x103 & 7))
+        return 0;
+    x1 = *(s16 *)(MEM32(0x06030260) + 16 * *(s16 *)(g + 16) + 2);
+    return !CFG_TOWN_EXEMPT_SCRIPT(x1);       /* (r85 TM5: a scene that is no building within a town keeps its own song) */
+}
+#endif
 
 #if defined(PLATFORM_PC) || CFG_HAS_BSOUNDS || CFG_HAS_MSOUNDS || CFG_HAS_MAPSOUNDS
 static s32 s1st_sound_off(s32 id)
@@ -2841,6 +2883,36 @@ ORIG(0x06012FF8) s32 s1st_decompress(u32 src, u32 dst)
                 return 0;
             off = w >> 5;
             n = (w & 31) + 2;
+#if OPT_COMBAT_FAST_LOAD
+            /* the same words, with the reads of the output (about 9 cycles a halfword, the stores 1) cut: an offset of 1 repeats the word before, read once; else
+             * pairs read as one long from a 4-aligned source (a first single word when it is not: the source is then a word behind the output, so a pair
+             * read is only ever of words already stored) */
+            if (off == 1) {
+                u16 v = d[-1];
+                do {
+                    *d++ = v;
+                } while (--n);
+                continue;
+            }
+            if (off > 1) {
+                const volatile u16 *sp = d - off;
+                if ((u32)sp & 2) {
+                    *d++ = *sp++;
+                    n--;
+                }
+                while (n >= 2) {
+                    u32 x = *(const volatile u32 *)sp;
+                    d[0] = (u16)(x >> 16);
+                    d[1] = (u16)x;
+                    sp += 2;
+                    d += 2;
+                    n -= 2;
+                }
+                if (n)
+                    *d++ = *sp;
+                continue;
+            }
+#endif
             do {
                 *d = d[-off];
                 d++;
@@ -3040,8 +3112,13 @@ ORIG(0x06013814) void s1st_tex_reset(s32 kind)
  * is too long for its slot (280 bytes in 228) and stays the original's code in a packed build unless the shorter search lets it be placed:
  * with the switch off it is the original's code as before; the guard against option code in a kept function (hybrid.py --pack-keep) would
  * refuse the off build for an option that only makes a function quicker */
+/* OPT_COMBAT_FAST_LOAD: the search's walk along an occupied run, four entries a test (the same first free entry or the table's end: the loop leaves a group at the
+ * first entry of -1 and the single steps after it settle the exact place; entries past the end are read as the single walk would read them, never used). The
+ * texture map's first 1,500 entries are usually the walk, about 12 cycles an entry as single steps (87,000 steps and 2.1 V at a combat's start) */
+/* (3 Dec) one definition, the switch as a constant if: the PC build turns an #if around statements into an expression (?:) and failed */
+#define TEX_SKIP_OCCUPIED   { if (OPT_COMBAT_FAST_LOAD) while (p + 4 <= e && p[0] != -1 && p[1] != -1 && p[2] != -1 && p[3] != -1) p += 4; while (p < e && *p != -1) p++; }
 #if OPT_FIX_SLOWDOWN
-#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         while (p < e && *p != -1)                                                                                          p++;                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
+#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         TEX_SKIP_OCCUPIED                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
 #else
 #define TEX_ALLOC_FIRST_FIT
 #endif

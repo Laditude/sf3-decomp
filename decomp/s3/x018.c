@@ -6,6 +6,7 @@
  * "1", "0"; the code is 0x06088054-0x06089F00, data after it (the second promotions, the skill steps, the sound
  * test's limits, the voices, the options' limits, two compressed images). 12 functions, all in C. */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* BANK_PLACE_MSG: the scenes' names */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the second page (L / R) */
 
@@ -106,6 +107,13 @@
 #define S_ALL_ITEMS         0x06088D80              /* "All Item Honjin" */
 #define PROMO2              ((s8 *)0x06089F00)      /* the second promotions: {character, class, next class, 0}, -1
                                                        ended (as X024's) */
+/* a second promotion row's class and next class (X024's P2_CLS / P2_NEXT: the PC's wide classes keep the high bytes in CLASS_PL_P2 at row * 2, row * 2 + 1;
+ * this copy of the table has X024's row order) */
+#ifdef PLATFORM_PC
+#define P2_ROW(p)           (((u32)(p) - (u32)PROMO2) / 4u * 2u)
+#endif
+#define P2_CLS(p)           WIDE_SEL(CLASSES, ((p)[1]), pc_cls_row_get((const u8 *)(p) + 1, CLASS_PL_P2, P2_ROW(p)))
+#define P2_NEXT(p)          WIDE_SEL(CLASSES, ((p)[2]), pc_cls_row_get((const u8 *)(p) + 2, CLASS_PL_P2, P2_ROW(p) + 1))
 #define SKILL_STEPS         ((s16 *)0x06089FF4)     /* a weapon skill's points to its next level: 70, 150, 250, 250 */
 #define SOUND_MAX           ((s32 *)0x06089FFC)     /* the sound test's last ids: music 0x47, jingles 9, effects 0x95,
                                                        voices 0x222 */
@@ -284,7 +292,7 @@ static inline __attribute__((always_inline)) void x018_member_row(u32 win, s32 i
     x003_number(id, 2, win, 0, y);
     x003_string((u32)x002_record(id), win, 40, y);
     x003_number(x002_nibble(id * 4), 2, win, 104, y);
-    x003_text_at(rec[120] + 0x19F, win, 0x90, y);
+    x003_text_at(CLS_REC(rec) + 0x19F, win, 0x90, y);
     x003_number(rec[19], 2, win, 0xC8, y);
     if (kind) {
         for (j = 0; j <= 3; j++, s += 4)
@@ -295,13 +303,65 @@ static inline __attribute__((always_inline)) void x018_member_row(u32 win, s32 i
     x003_number(v, 1, win, 0x100, y);
 }
 
+#if !OPT_STRIP_DEBUG
+/* (dbr, 4 Dec 2026) X003's debug menu's window and cursor, moved here from X003 (x003_debug_menu: 632 bytes of its 15,400 free
+ * with Retail debug mode on) and reached through export 3 (Prm, x018_promote(pick, &row)) with a first argument: the menu's nine names (X003's table at
+ * 0x0603B608) in a window, the cursor moved by up / down (B leaves: -1; A, C, Start pick), the window closed. SEL is the
+ * row the cursor starts on; the pick is returned and X003 runs it (some tests load files over this module) */
+static inline __attribute__((always_inline)) s32 x018_dbg_pick(s32 sel)
+{
+    u32 win, cur;
+    s32 i, y, moved, p;
+
+    win = x003_export2(160, 120, 160, 200, 0);
+    if (!win) return -1;
+    x003_style_reset();
+    for (i = 0, y = 4; i <= 8; i++, y += 16)
+        x003_string(MEM32(0x0603B608 + i * 4), win, 16, y);
+    cur = x003_export32(win, 0, 120, 16, 0);
+    moved = 1;
+    while (PAD_HOLD)
+        s1st_frame_wait(1);
+    s1st_11560();
+    s1st_frame_wait(1);
+    y = sel * 16 + 4;
+    for (;;) {
+        if (moved) {
+            x003_export33(cur, 8, y, 6);
+            moved = 0;
+        }
+        s1st_frame_wait(1);
+        s1st_11560();
+        p = (s16)PAD_PRESS;
+        if (p & 0x100) {
+            sel = -1;
+            break;
+        }
+        if (p & 0x600)
+            break;
+        if ((p & 0x1000) && sel > 0) {
+            y -= 16;
+            sel--;
+            moved = 1;
+        }
+        if (!(PAD_PRESS & 0x2000) || sel > 7)
+            continue;
+        y += 16;
+        sel++;
+        moved = 1;
+    }
+    x003_window_close_se(win);
+    return sel;
+}
+#endif
+
 /* export 3, the characters (debug "Prm"; X033 loaded at 0x06078000): ten characters from 20 (R and L page by 10, up
  * to 59), four columns; A or C on the team cycles the force nibble 0-3 (+8 with Start, 0x0800, held), on the class
  * promotes (class + 32 up to 31, else the second promotion's next, none: level 1 again; X033 export 1; characters 31,
  * 47 and 46 get items 0x12A, 0x104 and 0x102 in hand), on the level gives 100 EXP through X033 export 3 (ten times
  * with Start held), on the skill fills the worn weapon's kind's points to its step and raises it (X033 export 4);
  * then HP and MP full. B leaves */
-ORIG(0x060883DC) NO_TABLES void x018_promote(void)
+ORIG(0x060883DC) NO_TABLES void x018_promote(s32 pick, s32 *sel)
 {
 #if !OPT_STRIP_DEBUG                                /* (x018room) the debug menu's tool: see above */
     u32 win, cursor;
@@ -309,6 +369,12 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
     u8 *rec, *s;
     s8 *p;
 
+#if OPT_DEBUG_ROOM
+    if (pick) {                                     /* (dbr) X003's debug menu's pick (the row in, the pick out) */
+        *sel = x018_dbg_pick(*sel);
+        return;
+    }
+#endif
     win = x003_export2(0xA0, 120, 0x12C, 0xC8, 0);
     if (!win) return;
     cursor = x003_export32(win, 0, 16, 16, row);
@@ -354,16 +420,16 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
                 x002_nibble_set(id * 4, v);
                 break;
             case 1:
-                c = rec[120];
-                if (c <= 31)
-                    c += 32;
+                c = CLS_REC(rec);
+                if (CLS_LE31(c))
+                    c = CLS_PROMO1(c);
                 else
                     for (p = PROMO2; p[0] != -1; p += 4)
-                        if (p[0] == id && p[1] == c) {
-                            c = p[2];
+                        if (p[0] == id && P2_CLS(p) == c) {
+                            c = P2_NEXT(p);
                             break;
                         }
-                if (c == rec[120]) rec[19] = 1;
+                if (c == CLS_REC(rec)) rec[19] = 1;
                 x033_set_class(id, c);
                 if (id == 31) {
                     *(s16 *)(x002_record(31) + 44) = 0x12A;
@@ -1101,11 +1167,44 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_SORT
 #define OPX_SORT
 #endif
+/* Unbroken Music's four towns rows (page 3, after Sort HQ by Level): a bit each of +0x118's high nibble, not stored + 1 (a
+ * nibble has no room for four fields of two bits): the row's value is the bit XOR the build's default (its [2]; read and
+ * stored with CFG_HAS_TOWNS' two XORs below), so a nibble of 0 is the build's default for every place */
+#define OP_TOWN(i, def)     OP_ROW(OP_GS(CFG_B_D), 1, def, 0, 4 + (i), 1)
+#if CFG_HAS_TOWN_HQ
+#define OPR_TOWN_HQ         OP_TOWN(0, OPT_UNBROKEN_MUSIC_HQ == 2)
+#define OPX_TOWN_HQ         CFGT_TOWN_HQ
+#else
+#define OPR_TOWN_HQ
+#define OPX_TOWN_HQ
+#endif
+#if CFG_HAS_TOWN_SMITH
+#define OPR_TOWN_SMITH      OP_TOWN(1, OPT_UNBROKEN_MUSIC_BLACKSMITH == 2)
+#define OPX_TOWN_SMITH      CFGT_TOWN_SMITH
+#else
+#define OPR_TOWN_SMITH
+#define OPX_TOWN_SMITH
+#endif
+#if CFG_HAS_TOWN_PUB
+#define OPR_TOWN_PUB        OP_TOWN(2, OPT_UNBROKEN_MUSIC_PUB == 2)
+#define OPX_TOWN_PUB        CFGT_TOWN_PUB
+#else
+#define OPR_TOWN_PUB
+#define OPX_TOWN_PUB
+#endif
+#if CFG_HAS_TOWN_CHURCH
+#define OPR_TOWN_CHURCH     OP_TOWN(3, OPT_UNBROKEN_MUSIC_CHURCH == 2)
+#define OPX_TOWN_CHURCH     CFGT_TOWN_CHURCH
+#else
+#define OPR_TOWN_CHURCH
+#define OPX_TOWN_CHURCH
+#endif
 #define OP_TEXT             CFGT_TITLES                                                                               \
                             OPX_SPEED OPX_TEXTPAUSE OPX_SHADOW OPX_COLOUR OPX_BRIGHT OPX_TRANS OPX_GUIDE OPX_MESSAGE OPX_SKIP OPX_SMART \
                             OPX_SKY OPX_STRENGTH OPX_SOUND OPX_BSOUNDS OPX_MSOUNDS OPX_MAPSOUNDS OPX_VOICES OPX_ZOOM       \
                             OPX_CAMERA OPX_ORIENTATE OPX_DIFFICULTY                                                       \
-                            OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT
+                            OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT                                    \
+                            OPX_TOWN_HQ OPX_TOWN_SMITH OPX_TOWN_PUB OPX_TOWN_CHURCH
 
 typedef struct {
     u8 n[3];                                /* each page's rows */
@@ -1119,7 +1218,8 @@ ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3
     { OPR_SPEED OPR_TEXTPAUSE OPR_SHADOW OPR_COLOUR OPR_BRIGHT OPR_TRANS OPR_GUIDE OPR_MESSAGE OPR_SKIP OPR_SMART
       OPR_SKY OPR_STRENGTH OPR_SOUND OPR_BSOUNDS OPR_MSOUNDS OPR_MAPSOUNDS OPR_VOICES OPR_ZOOM OPR_CAMERA OPR_ORIENTATE
       OPR_DIFFICULTY
-      OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT }, OP_TEXT };
+      OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT
+      OPR_TOWN_HQ OPR_TOWN_SMITH OPR_TOWN_PUB OPR_TOWN_CHURCH }, OP_TEXT };
 
 #define OP_PAGE_MAX         12                  /* a page's rows at most (page 2: 11; BARS holds 16) */
 struct OpCtx {                                  /* the page on screen (x018_options' stack) */
@@ -1203,6 +1303,8 @@ ORIG(0x06088934) void x018_cfg_open(u32 win, s32 page, OpCtx *c)
             } else {
                 if (OPT(FIX_DIFFICULTY_ORDER) && w[0] == OP_DIFF_AT)
                     b = (b >> 1 | b << 1) & 3;      /* (DIFF_BIT0 is 0x11D: bit 5) */
+                if (CFG_HAS_TOWNS && w[0] == OP_GS(CFG_B_D))
+                    b ^= w[2];                      /* (a towns row: the bit differs from the build's default) */
                 if (b > w[1])
                     b = w[1];
             }
@@ -1228,6 +1330,8 @@ ORIG(0x06088340) s32 x018_cfg_store(s32 k, s32 v)
         x = (m == 0xFF ? pg->levels[v] : v) + 1;
     else if (OPT(FIX_DIFFICULTY_ORDER) && w[0] == OP_DIFF_AT)
         x = (x >> 1 | x << 1) & 3;
+    if (CFG_HAS_TOWNS && !(w[3] & OP_PLUS) && w[0] == OP_GS(CFG_B_D))
+        x ^= w[2];
     *p = (*p & ~m) | x * u;
     return w[0];
 }

@@ -2,15 +2,17 @@
   "format": 2,
   "id": "tp-haggle-75-chance",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
     "S2",
-    "S3"
+    "S3",
+    "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "HAGGLE_SIXTEENTHS"
   },
   "x-type": "Shops",
   "settings": [
@@ -37,9 +39,25 @@
       ]
     }
   ],
-  "x-decided": "12 Nov 2026 (the user, item sheet row 4): default 12.5 (original), builder choices 12.5/25/50/75/100, full price, refused offers into the deals as S3 does, HQ kiosks with the later HQ mod.",
+  "x-decided": "12 Nov 2026 (the user, item sheet row 4): default 12.5 (original), builder choices 12.5/25/50/75/100, full price, HQ kiosks with the later HQ mod. 26 Nov 2026 (the user, \"Haggled items become deals: A)\"): the deals part is removed from this item, the game already does it; only the chance setting is built here. 3 Dec 2026 (the owner, round 84 HG1: \"might as well apply it in case the PD is modded to include them eventually\"): applies to the Premium Disc too.",
   "x-reference": {
     "translation_patcher_item": "Haggle 75% Chance",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "discs": [
+    "S3"
+  ],
+  "setting_switches": {
+    "chance": {
+      "switch": "HAGGLE_SIXTEENTHS",
+      "values": {
+        "12.5": 0,
+        "25": 4,
+        "50": 8,
+        "75": 12,
+        "100": 16
+      }
+    }
+  },
+  "x-built": "3 Dec 2026: valued engine switch HAGGLE_SIXTEENTHS (decomp/include/options.h; the builder maps the setting chance to it, setting_switches: 12.5 off, 25 -> 4, 50 -> 8, 75 -> 12, 100 -> 16). X023 x023_offer 0x0607A004: the rare item offered on leaving when s1st_random(16) < N (the original: < 2, 12.5 %); the item, its price and the flag are unchanged, and a refusal goes to the deals as the game does. 12.5 builds no switch: X023 byte-identical. Tweak: in no preset, default 12.5. HQ kiosks come with the later HQ mod."
 }

@@ -10,6 +10,14 @@
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a unit without a portrait shown with its sprite */
+#if OPT_RESTORED_FRIENDSHIPS
+#if defined(__has_include) && __has_include("restored_friends_gen.h")
+#include "restored_friends_gen.h"      /* OPT_RESTORED_FRIENDSHIPS: rf_name, the names of the friendship types 15-24 (the build's types.csv) */
+#else
+#include "restored_friends.h"
+#endif
+#endif
+#include "hp_display.h"    /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the summary and the page */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
 
 /* X002 (0x0602A000) */
@@ -153,7 +161,7 @@
 /* OPT_ENEMY_STATUS (options.h): an enemy's in-depth pages. ES_FLAG (an unused zero byte of the module's data, 0x0608D899) is set by
  * x017_unit_pages around x017_status_page: 1 for a monster or a unit of another side, 2 when it has no portrait, else 0. Set: three tabs
  * (ES_LAST is the last), no member before / after, no portrait window for 2. The other items' hooks are one #if each on their future
- * switch (not built yet: HIDDEN_STATS, HIDDEN_HP) */
+ * switch (HIDDEN_STATS is not built yet; HIDDEN_HP is hp_display.h's: STAT_HPMP and x017_unit_stats) */
 #if OPT_ENEMY_STATUS
 #define ES_FLAG             (*(u8 *)0x0608D899)
 #define ES_LAST             (ES_FLAG ? 2 : 3)
@@ -163,11 +171,6 @@
 #define ES_PAGES_OFF        1       /* Hidden Stats removes the pages: the original's refusal */
 #else
 #define ES_PAGES_OFF        0
-#endif
-#if defined(OPT_HIDDEN_HP) && OPT_HIDDEN_HP
-#define ES_HIDE_HP()        (ES_FLAG)   /* Hidden HP: an enemy's HP and MP as ??? / ??? */
-#else
-#define ES_HIDE_HP()        0
 #endif
 #else
 #define ES_LAST             3
@@ -955,16 +958,27 @@ ORIG(0x060894E8) s32 x017_unit_stats(u32 win, s32 unit, s32 mode)
     x003_text_at(0x9F, win, 0x8C, 43);
     x003_text_at(0xA2, win, 0x8C, 56);
     x003_number_style(8);
-    if (*(s16 *)(r + 0x82) > 599)
+#if OPT_HIDDEN_HP
+    if (HPD_ENEMY(r)) {                     /* Hidden HP: an enemy's four numbers as ??? */
+        x003_string(S_QQQ, win, 56, 18);
+        x003_string(S_QQQ, win, 56, 30);
+        x003_string(S_QQQ, win, 89, 18);
+        x003_string(S_QQQ, win, 89, 30);
+    } else {
+#endif
+    if (*(s16 *)(r + 0x82) > HPD_MAX)
         x003_string(S_QQQ, win, 56, 18);
     else
         x003_number(*(s16 *)(r + 0x82), 3, win, 48, 18);
     x003_number(r[0x84], 3, win, 48, 30);
-    if (*(s16 *)(r + 16) > 599)
-        x003_string(S_QQQ, win, 89, 18);
+    if (*(s16 *)(r + 16) > HPD_MAX)
+        x003_string(S_QQQ, win, 89 + HPD_SUM_DX, 18);
     else
-        x003_number(*(s16 *)(r + 16), 3, win, 81, 18);
-    x003_number(r[18], 3, win, 81, 30);
+        x003_number(*(s16 *)(r + 16), 3, win, 81 + HPD_SUM_DX, 18);
+    x003_number(r[18], 3, win, 81 + HPD_SUM_DX, 30);
+#if OPT_HIDDEN_HP
+    }
+#endif
     x003_number(r[0x88], 3, win, 81, 43);
     x003_number(r[0x95], 6, win, 57, 56);
     x003_number(r[0x85], 2, win, 0xB4, 18);
@@ -1525,14 +1539,14 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
 #if OPT_ENEMY_STATUS
 #define STAT_HPMP(win, r)                                                                                             \
     do {                                                                                                              \
-        if (ES_HIDE_HP()) {                                                                                           \
+        if (HPD_ENEMY(r)) {                                                                                           \
             x003_string(S_QQQ, win, 36, 59);                                                                          \
             x003_string(S_QQQ, win, 68, 59);                                                                          \
             x003_string(S_QQQ, win, 36, 72);                                                                          \
             x003_string(S_QQQ, win, 68, 72);                                                                          \
         } else {                                                                                                      \
-            x003_number(*(s16 *)((r) + 0x82), 2, win, 36, 59);                                                        \
-            x003_number(*(s16 *)((r) + 16), 2, win, 68, 59);                                                          \
+            x003_number(*(s16 *)((r) + 0x82), HPD_PAGE_DIG, win, HPD_PAGE_CX, 59);                                                        \
+            x003_number(*(s16 *)((r) + 16), HPD_PAGE_DIG, win, 68, 59);                                                          \
             x003_number((r)[0x84], 2, win, 36, 72);                                                                   \
             x003_number((r)[18], 2, win, 68, 72);                                                                     \
         }                                                                                                             \
@@ -1540,8 +1554,8 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
 #else
 #define STAT_HPMP(win, r)                                                                                             \
     do {                                                                                                              \
-        x003_number(*(s16 *)((r) + 0x82), 2, win, 36, 59);                                                            \
-        x003_number(*(s16 *)((r) + 16), 2, win, 68, 59);                                                              \
+        x003_number(*(s16 *)((r) + 0x82), HPD_PAGE_DIG, win, HPD_PAGE_CX, 59);                                                            \
+        x003_number(*(s16 *)((r) + 16), HPD_PAGE_DIG, win, 68, 59);                                                              \
         x003_number((r)[0x84], 2, win, 36, 72);                                                                       \
         x003_number((r)[18], 2, win, 68, 72);                                                                         \
     } while (0)
@@ -1865,6 +1879,26 @@ ORIG(0x0608C720) void x017_fc_level(u32 win, s32 unit, s32 v, u32 mode)
 #define FC_POINTS(win, unit, other, y) do { } while (0)
 #endif
 
+#if OPT_RESTORED_FRIENDSHIPS
+/* OPT_RESTORED_FRIENDSHIPS: the friendship tab's words for the restored support types (15-24; message 0x18A + type reads other texts there). Each
+ * type of the pair (sp: X013 export 6's {type, value} words) of 15 or more is a line: "+" and its value at the pair's level, then its name
+ * (types.csv, drawn as text from rf_name's four words), 13 down for the second; the originals' words are not drawn for such a pair */
+static inline __attribute__((always_inline)) void x017_rf_words(u32 win, const s32 *sp)
+{
+    u32 nm[5];
+    s32 k, y = TRV(X017_FRIEND_TEXT_Y);
+    for (k = 0; k <= 2; k += 2) {
+        if (sp[k] < 13) continue;           /* 13 (Guard) too: 14 does not occur */
+        nm[0] = nm[1] = nm[2] = nm[3] = nm[4] = 0;
+        rf_name(sp[k], nm);
+        x003_string(S_PLUS, win, 0, y);
+        x003_number(sp[k + 1], 2, win, 4, y);
+        x003_string((u32)nm, win, 24, y);
+        y += 13;
+    }
+}
+#endif
+
 /* the friendship page: part 0 its head, the members (the unit left out, ten from FR_TOP) and the stats; 1 the members
  * redrawn; 2 the supports FRIEND gives (X013 export 6: "+" and the value at the type's row); 3 the friendship level
  * (0x185 + level), 4 its words (0x18A, or 0x18A + the first type, with pairs of types 14-18). Parts 1-4 need two
@@ -1949,6 +1983,10 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
         x003_style_reset();
         if (x013_pair_support(unit, LIST[FRIEND], sp) <= 0)
             x003_text_at(0x18A, win, 0, TRV(X017_FRIEND_TEXT_Y));
+#if OPT_RESTORED_FRIENDSHIPS
+        else if (sp[0] >= 15 || sp[2] >= 15)
+            x017_rf_words(win, sp);
+#endif
         else {
             m = sp[0];
             if (m == 11 && sp[2] == 12)

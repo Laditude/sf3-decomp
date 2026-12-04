@@ -786,6 +786,32 @@ ORIG(0x0601D7D0) __attribute__((optimize("no-tree-scev-cprop"))) void fs_cpu_cop
     if (dst == 0)
         return;
     words = size >> 2;
+#if OPT_COMBAT_FAST_LOAD
+    /* the destination's stride 1 (every loader read) with the source's 1 (a buffer in memory) or 0 (the CD block's data port: one address): four words
+     * a pass, the same loads and stores in the same order, the loop's own cost a quarter */
+    if (dstride == 1 && sstride == 1) {
+        i = words >> 2;
+        while (i-- > 0) {
+            ((volatile u32 *)dst)[0] = ((volatile u32 *)src)[0];
+            ((volatile u32 *)dst)[1] = ((volatile u32 *)src)[1];
+            ((volatile u32 *)dst)[2] = ((volatile u32 *)src)[2];
+            ((volatile u32 *)dst)[3] = ((volatile u32 *)src)[3];
+            dst += 4;
+            src += 4;
+        }
+        words &= 3;
+    } else if (dstride == 1 && sstride == 0) {
+        i = words >> 2;
+        while (i-- > 0) {
+            ((volatile u32 *)dst)[0] = *(volatile u32 *)src;
+            ((volatile u32 *)dst)[1] = *(volatile u32 *)src;
+            ((volatile u32 *)dst)[2] = *(volatile u32 *)src;
+            ((volatile u32 *)dst)[3] = *(volatile u32 *)src;
+            dst += 4;
+        }
+        words &= 3;
+    }
+#endif
     for (i = 0; i < words; i++) {
         *(volatile u32 *)dst = *(volatile u32 *)src;
         dst += dstride;

@@ -476,8 +476,11 @@ static inline s32 x023_wide_row(s32 shop)
 }
 static inline u32 *x023_wide_list(s32 row)
 {
+    static u32 none[1];                             /* an empty list (the 0 item word ends it) */
     u32 p = (u32)row < WIDE_END_PC ? ((volatile u32 *)PC_IDX_SUB(SHOPS, 2))[row] : 0;
-    return p ? (u32 *)p : SHOP_LISTS[row];
+    /* a row of the original's 41 lists without an entry reads the original's list; a row past them with none is a data error: an empty list, not
+     * SHOP_LISTS[row] past the table (wfix, 2 Dec 2026, review finding 14) */
+    return p ? (u32 *)p : (u32)row < WIDE_CAP_ORIG_SHOPS ? SHOP_LISTS[row] : none;
 }
 #endif
 
@@ -1009,7 +1012,11 @@ ORIG(0x0607A004) s32 x023_offer(void)
 {
     s32 m = 0, item, price, id, slot, q;
 
+#if OPT_HAGGLE_SIXTEENTHS
+    if (s1st_random(16) >= OPT_HAGGLE_SIXTEENTHS) return 0;      /* HAGGLE_SIXTEENTHS (options.h) */
+#else
     if (s1st_random(16) > 1) return 0;
+#endif
     item = x023_haggle_item();
     if (!item) return 0;
     price = PRICE(item);

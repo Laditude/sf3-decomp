@@ -1482,8 +1482,8 @@ ORIG(0x060606AC) void f_060606AC(void)
   (*(undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
   (*(undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
   iVar1 = 0;
-  a0 = 0x604af80;
-  psVar4 = (short *)0x604ad00;
+  a0 = X006_WIN_MODELS;
+  psVar4 = (short *)X006_WIN_PLACES;
   do {
     if (-1 < *psVar4) {
       psVar3 = psVar4 + 1;
@@ -1507,7 +1507,7 @@ ORIG(0x060606AC) void f_060606AC(void)
     a0 = a0 + 0x14;
     iVar1 = iVar1 + 1;
     psVar4 = psVar4 + 5;
-  } while (iVar1 < 0x40);
+  } while (iVar1 < X006_N);
   return;
 }
 

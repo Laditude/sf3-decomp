@@ -54,6 +54,28 @@
 #define OPT_FIX_GAROSH_GROWTH 0
 #endif
 
+/* Growth Randomizer, party part (catalog growth-randomizer; the user, 12-13 Nov 2026). A builder-time pass over the class rows' growth
+ * curves and promotion bonuses (tools/builder/growth_randomizer.py, run by tools/decomp/hybrid.py growth_pass after X033 / X031 / X046 are
+ * built): no C tests these. GROWTH_RANDOMIZER=seed (1 - 2147483647, 0 off); GROWTH_METHOD 1 random within each character's own totals, 2
+ * shuffled between the characters of a promotion tier; GROWTH_LEVEL_CAP the most a stat gains per level (default 7), GROWTH_PROMO_CAP the
+ * most a promotion adds to a stat (default 15); GROWTH_SCOPE (method 2) 1 swaps each growth bracket on its own among the characters of a tier, 2 swaps whole curves;
+ * 0 = the default. Randomizers */
+#ifndef OPT_GROWTH_RANDOMIZER
+#define OPT_GROWTH_RANDOMIZER 0
+#endif
+#ifndef OPT_GROWTH_METHOD
+#define OPT_GROWTH_METHOD 0
+#endif
+#ifndef OPT_GROWTH_LEVEL_CAP
+#define OPT_GROWTH_LEVEL_CAP 0
+#endif
+#ifndef OPT_GROWTH_PROMO_CAP
+#define OPT_GROWTH_PROMO_CAP 0
+#endif
+#ifndef OPT_GROWTH_SCOPE
+#define OPT_GROWTH_SCOPE 0
+#endif
+
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
 #ifndef OPT_PD_FLYERS_STATUS40
@@ -213,9 +235,26 @@
  * (two) and x013_cast 0x06083D7C (one) leave out their s1st_frame_wait(1) calls (2 V each at 30 fps), which pace the command script's
  * building in the dark before X014's first command. Nothing runs in them but 1ST's frame jobs (the scene tasks are off, X013 queues no
  * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter. Off, X013 is byte-identical.
+ * Second part (2 Dec 2026, branch combat-entry-cpu, Work/runs/agents/2026-12-02_centry_handover.md): the scene set-up's CPU time (stretch C), the same
+ * bytes made faster in four 1ST routines: sgl_recip_table 0x0600DFEC (x014_vdp2_init's 32,768 words; 13,483 of the 16,382 divisions replaced by a
+ * carried remainder, exact), fs_cpu_copy 0x0601D7D0 (the loader's copy, four words a pass), s1st_tex_alloc 0x060138C4's walk along the occupied
+ * map (four entries a test; with FIX_SLOWDOWN) and s1st_decompress 0x06012FF8's back references (an offset of 1 read once, else long reads of the output).
+ * Off, 1ST is byte-identical. Needs the relinked 1ST (the four functions' C is longer than their slots)
  * Catalog core/quality-of-life/combat-fast-load.json, preset definitive */
 #ifndef OPT_COMBAT_FAST_LOAD
 #define OPT_COMBAT_FAST_LOAD 0
+#endif
+
+/* HAGGLE_SIXTEENTHS (the user, 12 Nov 2026, item sheet row 4; catalog tweaks/ease-of-use/haggle-75-chance): X023 x023_offer 0x0607A004
+ * offers the rare item on leaving when s1st_random(16) < 2 (2 in 16, 12.5 %: the original). With N (2 to 16) it offers when the roll
+ * is below N: 4 is 25 %, 8 is 50 %, 12 is 75 %, 16 is 100 % (every visit that has a rare item left; the item and its price are
+ * unchanged, the flag set as before). 0 is off (12.5 %, the original's code). The offer's refusal still goes to the deals, as the game
+ * does (DECISIONS round 37, 26 Nov: not built here). Off, X023 is byte-identical */
+#ifndef OPT_HAGGLE_SIXTEENTHS
+#define OPT_HAGGLE_SIXTEENTHS 0
+#endif
+#if OPT_HAGGLE_SIXTEENTHS != 0 && (OPT_HAGGLE_SIXTEENTHS < 2 || OPT_HAGGLE_SIXTEENTHS > 16)
+#error "OPT_HAGGLE_SIXTEENTHS is 0 (off) or 2 to 16 (offers in 16 visits)"
 #endif
 
 /* COMBAT_FADE_PCT (the user's choice, sheet LT1, 1 Dec 2026; Work/runs/agents/2026-12-01_entryprof.md): the four combat fades' step
@@ -234,6 +273,20 @@
 /* COMBAT_FADE_ON and COMBAT_FADE(n, m): combat_fade.h (a header of their own so tools/decomp/option_index.py counts their uses
  * in x007.c and x014.c as uses of the switch; it skips options.h's own macros) */
 
+/* ENEMY_LEVELLING (catalog tweaks/immersion/enemy-levelling.json; the user, 13 Nov and 4 Dec 2026, basic form): a monster gains a level whenever
+ * it starts a combat action (X013 x013_action -> the helper x013_enemy_level), a boss on ELV_BOSS_PCT in 100 of its actions; its base attack, defence and agility
+ * rise by ELV_PCT % each level (at least 1); level 99 and the stat caps (250) are the engine's. Off, X013 is byte-identical. docs/ENGINE_NOTES.md
+ * "Enemy Levelling" */
+#ifndef OPT_ENEMY_LEVELLING
+#define OPT_ENEMY_LEVELLING 0
+#endif
+#ifndef ELV_PCT
+#define ELV_PCT 10
+#endif
+#ifndef ELV_BOSS_PCT
+#define ELV_BOSS_PCT 15
+#endif
+
 /* ENEMY_STATUS (catalog core/quality-of-life/enemy-status.json; the user, 13 Nov 2026): an enemy's or boss's summary from the free-look cursor
  * (X007 x007_map_look 0x06058EB8 -> X017 x017_unit_pages 0x06088C4C) gets the in-depth pages a force member has, opened by confirm (A or C):
  * the statuses and stats (current values), the spells and resistances, the class page. x017_unit_pages no longer refuses a monster or a unit
@@ -247,6 +300,41 @@
  * definitive */
 #ifndef OPT_ENEMY_STATUS
 #define OPT_ENEMY_STATUS 0
+#endif
+
+/* SHOW_HIGH_HP (catalog tweaks/ease-of-use/show-high-hp; the user, 12-13 Nov 2026: everywhere enemy HP shows, windows widened for 4-digit HP): every
+ * window that prints a unit's HP prints up to 9,999 (above it ???, as the original does above 599): the battle menus' status windows (X011
+ * x011_readout), the combat HUD (X015 x015_side_text), X017's summary (x017_unit_stats) and its in-depth page's HP pair (STAT_HPMP).
+ * x003_number_str prints digits + 1 characters, so the windows' numbers of 3 digits (4 characters) already hold 4 digits: only their ???
+ * limit moves; the summary's maximums start 8 pixels right (a thousands digit would meet the slash at 81) and the page's HP pair has
+ * 3 digits (4 characters) for both numbers. The gauge (phase 2): bands per 100 HP up to 999 (pink, blue, green, yellow after today's six, colour RAM 19-22 and
+ * 24-31) and the full gauge above 999 in an old band (HPD_OVER_999_GREY in hp_display.h). Code is in hp_display.h. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Show High HP" */
+#ifndef OPT_SHOW_HIGH_HP
+#define OPT_SHOW_HIGH_HP 0
+#endif
+
+/* WEAPON_COLOURS (catalog tweaks/ease-of-use/weapon-colours; the owner, 4 Dec 2026: "bring in the coloured weapon models as a QoL mod"; phase 1,
+ * colours only: no polygon and no shape changes): each weapon part in combat is drawn in the colours of the item the unit wears (blade, guard,
+ * grip, and where the item has them tip, fuller, jewel, pommel, bevel tone), by X014's model step (x014_model_step state 8, weapon_colours.h
+ * wc_apply): the weapon part's polygon colour words rewritten in RAM after the model is loaded, by each polygon's role (a role table per
+ * weapon model, found by a hash of the part's own data). No disc read, no load time. Flat polygons only (textured weapons and body weapons:
+ * phase 2); an item with no spec, a model the table does not know, a monster keep their own colours. The item and role data are
+ * generated from item_colours.json and the player's discs at build time (tools/builder/weapon_colours.py: weapon_colours_gen.h, not in the
+ * repository); without that file the switch changes nothing. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Weapon colours" */
+#ifndef OPT_WEAPON_COLOURS
+#define OPT_WEAPON_COLOURS 0
+#endif
+
+/* HIDDEN_HP (catalog tweaks/difficulty/hidden-hp; the user, 12 Nov 2026: keep the bar, hide only the numbers; bosses and ordinary enemies; the
+ * combat-scene HUD too; allies and guests shown normally): an enemy's HP and MP numbers print ??? in every window that shows them: the battle
+ * menus' status windows (X011), the combat HUD (X015), X017's summary and in-depth page. The bars stay. An enemy is a unit of sides 1-5 (the
+ * record's +0x97; 0 the player, 6 allied, 7 and 8 allies, 9 guests and barrels), monsters included: hp_display.h HPD_ENEMY. Conflicts with
+ * SHOW_HIGH_HP. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Hidden HP" */
+#ifndef OPT_HIDDEN_HP
+#define OPT_HIDDEN_HP 0
+#endif
+#if OPT_SHOW_HIGH_HP && OPT_HIDDEN_HP
+#error "SHOW_HIGH_HP and HIDDEN_HP conflict (the catalog's conflicts)"
 #endif
 
 /* SCENE_REREAD_SKIP (the user, 1 Dec 2026: load times first; the load study `Work/runs/agents/2026-12-01_loadbase.md` 4 and 6 fix 3): a
@@ -277,6 +365,24 @@
 #define OPT_NEW_ATTACK_TARGETING 0
 #endif
 
+/* ATTACK_AREA (with NEW_ATTACK_TARGETING; the user's round-82 answers NA1-NA8, 2 Dec 2026; Work/runs/agents/2026-12-02_cleave_plan.md):
+ * the weapon areas Cleave 3x1 and Pierce 1x2 / 1x3, and the setting's value: 0 off (no area: a weapon hits its one target), 1 mode A
+ * (one combat scene with the aimed unit alone; round 84 CP7, 3 Dec 2026: back on the battle map each other unit hit gets a notice "{unit}
+ * took {damage} {Cleave / Pierce} damage from {attacker}!", one after another, its block / dodge line for a miss (CP4 B), no notice at all
+ * when the aimed unit counters; x013_area_hits's side script at the action's +0x20, x012_area_notes; X003 reads the sentence given as an
+ * address, area_text.h from the wording), 2 mode B (one combat scene per unit hit, the aimed
+ * unit's first: X007 runs x007_battle's scene part again for each other unit, X013 works each out as a plain hit; 3 Dec 2026, phase 2). A weapon has an area when one of its four item-row modifiers {kind, value} (row +14..+21) is kind 23:
+ * value 1 Cleave (the aimed unit and the two beside it across the line), 2 Pierce 1x2, 3 Pierce 1x3 (the aimed unit and the one / two
+ * behind it). Cleave aims at an orthogonally adjacent unit, Pierce along the four straight lines (also the AI's); only the attacker's
+ * enemies are hit; only the aimed unit counters; each unit hit gives its EXP, added, within the action's 49. Off: X007, X012 and X013
+ * are byte-identical to NEW_ATTACK_TARGETING alone */
+#ifndef OPT_ATTACK_AREA
+#define OPT_ATTACK_AREA 0
+#endif
+#if OPT_ATTACK_AREA > 2
+#error "ATTACK_AREA: 0 off, 1 mode A, 2 mode B"
+#endif
+
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
  * some of the Kraken's parts, so those spells never work on them, where the other limbs have 25 and 25. With the
  * option they are 20 and 20 (the user's decision, 12 Nov 2026; the patch wizard's community fix uses 25): S3's 0xA4
@@ -287,6 +393,16 @@
  * bug-fixes/kraken-support-and-slow-fix.json. Definitive, on by default (a bug fix) */
 #ifndef OPT_FIX_KRAKEN_SLOW
 #define OPT_FIX_KRAKEN_SLOW 0
+#endif
+
+/* Enemy Criticals (the user, 12-13 Nov 2026; catalog packages/enemy-upgrades/enemy-criticals.json): every monster record whose
+ * four specials (+0x28..+0x2B) are all blank gets Critical Hit (special 1) in the first, so X013's chance by the number of
+ * specials applies to it (enemies, bosses and monsters on the player's side alike). Map objects (+0x36 = 1) stay blank. Data
+ * only, no code: S3's X019 by x019.c's DATA_AT (decomp/s3/x019_crit.h: the record ids, made by tools/decomp/enemy_criticals_gen.py),
+ * S1's, S2's and the PD's records and the monster bank's rows by tools/data/monsters.py enemy_criticals, called from
+ * tools/decomp/banks_build.py. Off, every byte is the original's. Not in a preset: a mod */
+#ifndef OPT_ENEMY_CRITICALS
+#define OPT_ENEMY_CRITICALS 0
 #endif
 
 /* X013 0x0608443C (x013_spell_hit): Blaze (spell 1) thaws a target's frozen feet (record +0xA9 cleared, message 0x904
@@ -406,6 +522,16 @@
  * The user's decision, 13 Nov 2026; catalog tweaks/snow-freeze.json. A tweak: in no preset */
 #ifndef OPT_SNOW_FREEZE
 #define OPT_SNOW_FREEZE 0
+#endif
+
+/* Changing Weather (a world item, 4 Dec 2026; weather.h, catalog tweaks/graphics/changing-weather.json): the weather (clear, rain,
+ * storm, snow: 70 / 10 / 10 / 10 %) is rolled when a battle is over and the next scene is no battle (X002 x002_main), kept in
+ * event flag byte 0x3E, and in an outdoor battle (not on the first-person camera's indoor list) tints the combat scenes' lighting (X014 x014_tint),
+ * changes every unit's resistances (storm: fire and ice -15; rain: fire +15, spark and ice -10; X013 x013_wx_resist, the spell
+ * and special power formulas), lets snow weather turn on Snow Freeze's check (cells with snow textures only) and starts the
+ * combat snowfall on any map in snow. In no preset */
+#ifndef OPT_CHANGING_WEATHER
+#define OPT_CHANGING_WEATHER 0
 #endif
 
 /* Extended monster list (the Extension, docs/WIDE_MONSTER_IDS.md): monster ids past 255 (the user's size: 1024). The unit
@@ -672,6 +798,24 @@
 #define OPT_FIX_DEAD_GUESTS_LIST 0
 #endif
 
+/* X002 0x0602BC84 (x002_can_equip, export 42; every equip, give-and-equip, shop and equip-picker test calls it): a character
+ * (id 0-59) may equip only the one weapon type the build's seed draws for them out of their own (record +0x5A-0x5D); 0 off,
+ * else the seed (1 - 2147483647, the catalog's valued switch SINGLE_WEAPON from the item's "seed" setting). A function, not
+ * save data (the user, 12 Nov 2026). The draw is decomp/include/single_weapon.h's; the Saturn build runs it in X039 (x039_single_refuses, 0x060C0510), X002 has no room (4 Dec 2026). Catalog single-weapon */
+#ifndef OPT_SINGLE_WEAPON
+#define OPT_SINGLE_WEAPON 0
+#endif
+
+/* X027 0x0607B608 (x027_blacksmith, the one export the blacksmith rooms call) with the dead picker's slots (x027_icons4_*, x027_pick, x027_icons_row,
+ * x027_price_digits, x027_deals_list, x027_list: stubs) holding the new x027_bs_* helpers: the Blacksmith mod (the user's spec, 27 Nov 2026; built
+ * 4 Dec 2026, phase 1). The talk opens an icon menu (the shop's X021 menu and images) of Craft (the old order flow), Reforge (a crafted weapon is
+ * the material: the crafting price + 1/4 of the material's purchase price), Request (a craftable item the member can equip, bought at once for its
+ * purchase price + 1/2 of its material's) and Temper (its icon left out: waits for the owner's tempered list). The labels are the shared lines
+ * data/text/shared_lines.csv puts at ids 0x81D-0x820 of every text bank. S3's blacksmith scenes only; S1 and S2 keep their own forge code. Catalog blacksmith */
+#ifndef OPT_BLACKSMITH
+#define OPT_BLACKSMITH 0
+#endif
+
 /* 1ST 0x060146C4 (s1st_debug_mark, called by X013, X014, X027, X044, X046 and X048): the debug text layer's clear (a
  * fill of VDP2 0x25E58000 with the zero word at 0x06021974) covers 32 rows (0x1000 bytes), as the Premium Disc's 0x06014698
  * does, not 28 (0xE00): the layer's last four rows are cleared too. Catalog pd-text-layer-rows */
@@ -794,8 +938,18 @@
 #define OPT_PD_FRIENDSHIP_RATES 0
 #endif
 
+/* X013 data, specials 0xFE (Cursed Siren) and 0xFF (Dazzle Curse): Scenario 3's rows 254 and 255 of the special table (0x06086D18, 4 bytes a
+ * row: trigger mask, three power bytes) are all zero, so neither can ever be picked (trigger 0), and neither is on a status list. The Premium
+ * Disc sets the trigger byte to 1 (attack; power 0 / 0 / 0, nothing added to the damage), puts 0xFE on the antimagic list (0x060871AC, status
+ * 57) and 0xFF on the slow list (0x06087160, status 53): 10 bytes of data, no code (the PD's X013 code for them is S3's). Only the PD's Iom of
+ * Special Battle 8 (monster ids 0x7C and 0x7D, four such specials each) carries them. Catalog pd-specials; the user's answer CM1, 14 Nov 2026
+ * ("it's considered a correction"): on in every Definitive build. Definitive */
+#ifndef OPT_PD_SPECIALS
+#define OPT_PD_SPECIALS 0
+#endif
+
 /* X013 (support types 15-24 and their effects; Restored Friendships, phase 1): the friendship types the original never gave anyone, as the
- * user asked (12-13 Nov 2026): HP and MP regeneration (types 15, 16: 1 / 3 / 5 / 8 at friendship level 1-4, at the unit's turn end, within
+ * user asked (12-13 Nov 2026): HP and MP regeneration (types 15, 16: 1 / 2 / 4 / 6 at friendship level 1-4, at the unit's turn end, within
  * what is missing), a resistance to one element (17-22: fire, ice, spark, wind, light, dark; 8 / 15 / 25 / 40) and to the groups fire +
  * spark + light (23) and ice + wind + dark (24; 4 / 8 / 12 / 20), added to the target's resistance in every elemental spell and special.
  * The support types an original character gives come from X013's table 0x06087278; the data table's two extra columns per character
@@ -837,6 +991,27 @@
  * jingle still holds it while it plays, as everywhere). Catalog unbroken-music-battle */
 #ifndef OPT_UNBROKEN_MUSIC_BATTLE
 #define OPT_UNBROKEN_MUSIC_BATTLE 0
+#endif
+/* Unbroken Music's settings "Continues in towns" (the user, 23 Nov 2026, the mods sheet: one setting for each of the HQ, the
+ * Blacksmith, the Pub and the Church, bunched in one entry; 24 Nov 2026, round 28: "Default off for all 4"). Four VALUED
+ * switches, one a place: 0 the place is not built, 1 built and off by default, 2 built and on by default. The options page's
+ * four rows (config_page.h CFG_TOWNS_*; page 3) hold the player's choice, as a bit of game state +0x118's high nibble that
+ * differs from the build's default. In effect, X002's scene loop (x002_main) does not send the scene's own music request
+ * on arriving at a scene of that place (town_song.h, X039's x039_town_song: by the song the scene starts) while another song plays, so the town's song
+ * goes on through the HQ, the smithy, the pub and the church, and on the way back the town's own request equals the song
+ * playing and is dropped by 1ST's s1st_sound as ever. A scene script's own music call (x002_play_scene_music) and a
+ * jingle are untouched. Catalog unbroken-music (settings hq, blacksmith, pub, church) */
+#ifndef OPT_UNBROKEN_MUSIC_HQ
+#define OPT_UNBROKEN_MUSIC_HQ 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_BLACKSMITH
+#define OPT_UNBROKEN_MUSIC_BLACKSMITH 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_PUB
+#define OPT_UNBROKEN_MUSIC_PUB 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_CHURCH
+#define OPT_UNBROKEN_MUSIC_CHURCH 0
 #endif
 /* the requests X007 sends with either switch (music ids the id map has no entry for: 0x48-0xEF are free) */
 #define UM_BEGIN            0xEE            /* a combat scene starts (before the map's id is saved) */
@@ -1300,6 +1475,16 @@
 #define OPT_DEBUG_PAD1 0
 #endif
 
+/* (dbr, 4 Dec 2026) Room for the retail debug code beside the bigger switches (Wide monster ids, Extended specials: X003 had 15,396 bytes to place
+ * against 15,400 free, X007 18 bytes over in the all-in-one). The builder sets it with the Tweak Retail debug mode (its "switches"), with STRIP_DEBUG
+ * off. X003's debug menu (x003_debug_menu 0x0603ACC8) keeps its dispatch; its window and cursor loop (632 bytes) is X018's x018_dbg_pick, reached
+ * through export 3 (x018_promote(pick, row): X003 passes (1, row) and takes the picked row back, the Prm tool itself is called with (0, 0)).
+ * X007's x007_debug_kills is the one loop over the characters and the monsters (X007_TIGHT's shape), and X007_TIGHT is on with Wide monster ids.
+ * The menu works the same. Off (the Base, no Tweak): the original's code, token for token */
+#ifndef OPT_DEBUG_ROOM
+#define OPT_DEBUG_ROOM 0
+#endif
+
 /* 1ST 0x0601293C (s1st_sound_pump, the effect branch): Quiet Walcuray. Walcuray's hum is sound effect 0x284 (song 0x84 of
  * the effect bank on song player 2: SND_EFSLOT), which S3's X1BTL304 (battle 4), X1BTL328 (battle 28) and the cutscenes
  * X1DESUTO and X1DESU02 start and nothing else plays. A valued switch, 0 off (the original's 100 %); otherwise 1 + the
@@ -1569,8 +1754,25 @@
 #ifndef OPT_CONTROL_MELINDA
 #define OPT_CONTROL_MELINDA 0
 #endif
+/* (3 Dec 2026, the user, round 84, DK1: "There should be an individual tweak for all of the mentioned characters. If the
+ * player also installs the relevant character mod, that mod would need to prevent its related Tweak switch from turning
+ * on.") Two Tweaks more, for guests that are CHARACTERS of the game (not monsters): Donhort (character 32), the AI ally
+ * of S2's battles 54-60 (X1BTL214-220: a guest slot, code 0x5B, side 0, which X012 x012_deploy_monsters gives the AI flag
+ * +0x96) and Kahn (character 10), the guest of S1's battle 11 (X1BTL111, the graveyard: the same slot kind). The control
+ * test gives the unit to the player as for the monsters above; as a character he earns EXP, levels and uses items as the
+ * game lets a guest of his kind (X013 x013_is_character, ids 0-59, takes no note of the AI flag), so nothing else is
+ * touched. A mod that adds one of these characters for the guest (manifest "guest_characters") makes that character a full
+ * member for the stint (OPT_GUEST_CHAR_* below, round 37) and prevents the Tweak: the builder refuses the pair (catalog.py
+ * guest_blocks, round 84 DK1).
+ * Catalog tweaks/ease-of-use/donhort-control-in-sc2, kahn-control-in-graveyard */
+#ifndef OPT_CONTROL_DONHORT
+#define OPT_CONTROL_DONHORT 0
+#endif
+#ifndef OPT_CONTROL_KAHN
+#define OPT_CONTROL_KAHN 0
+#endif
 /* ... and the mod exception: 1 + the engine id of the character a mod adds for that guest (its manifest's
- * "guest_characters", docs/BUILDER_MODS.md; the builder sets it when the guest's control item is on), 0 none. That
+ * "guest_characters", docs/BUILDER_MODS.md; the builder sets it whenever such a mod is on, its Tweak then being blocked), 0 none. That
  * character is a full member of the force when the game deploys it as a computer-controlled guest (a side-0 guest slot,
  * code 0x5B, gives it the AI flag +0x96, X012 x012_deploy_monsters): the control test gives it to the player, and its own
  * record earns EXP, levels up and trades items as any member's (X013, x007_player_turn), all kept. Putting the
@@ -1583,6 +1785,12 @@
 #endif
 #ifndef OPT_GUEST_CHAR_MELINDA
 #define OPT_GUEST_CHAR_MELINDA 0
+#endif
+#ifndef OPT_GUEST_CHAR_DONHORT
+#define OPT_GUEST_CHAR_DONHORT 0
+#endif
+#ifndef OPT_GUEST_CHAR_KAHN
+#define OPT_GUEST_CHAR_KAHN 0
 #endif
 
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as

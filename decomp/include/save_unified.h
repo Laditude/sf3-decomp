@@ -230,6 +230,7 @@ static inline __attribute__((always_inline)) s32 su_refused_body(const u8 *s)
 #define SU_SUM_ADD_BODY(s) (MEM32((s) + 8) == 0xF332 && su_is_unified(s) ? SU_MARK : 0)
 
 #ifdef SU_HELPERS                                       /* the helpers' bodies (X039) */
+#include "wide_units.h"                                 /* the wide ids' unit planes where records are imported (su_import, su_carry) and the class compare */
 /* su_prefix: a file name's prefix into NAME (stage c, names by game; SAVE_FORMAT.md 11.1.1): ORIG 0 the Definitive's
  * "SF3DEF", 1 the originals' "SFORCE3", then the scenario digit N (none for 0: every scenario's), ended. A byte at a
  * time (no string: the modules link no .rodata) */
@@ -586,10 +587,20 @@ static inline __attribute__((always_inline)) s32 su_load_body(u8 *buf)
 static inline __attribute__((always_inline)) s32 su_import_body(u8 *buf)
 {
     u8 names[4 * SU_NAME + 4];
+#ifdef PLATFORM_PC
+    WIDE_KEEP_DECL(wk);                                 /* (the PC: the kept records' planes, which the load's pc_save_in restores from the file) */
+#endif
     s32 uni = su_prepare(buf, names, 1), res, c, d = buf[11] & 0xF0;
     for (c = d == 0x10 ? 21 : d == 0x20 ? 40 : 60; c < 60; c++)
-        if (!SU_NIBBLE(buf, c)) SU_MEMCPY(buf + SU_CHARS_AT + SU_REC * c, SU_RECORD(c), SU_REC);
+        if (!SU_NIBBLE(buf, c)) {
+            SU_MEMCPY(buf + SU_CHARS_AT + SU_REC * c, SU_RECORD(c), SU_REC);
+            WIDE_KEEP_NOTE(wk, c);
+        }
     res = SU_X002_LOAD(buf);
+#ifdef PLATFORM_PC
+    for (c = d == 0x10 ? 21 : d == 0x20 ? 40 : 60; c < 60; c++)
+        if (!SU_NIBBLE(buf, c)) WIDE_KEEP_BACK(wk, c);
+#endif
     if (uni) su_rebuild(buf, names);
     return res;
 }
@@ -610,6 +621,7 @@ static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
     for (c = 0; c < 60; c++) {
         if ((u32)c - lo <= hi - lo || !(n = SU_NIBBLE(buf, c))) continue;
         SU_MEMCPY(SU_RECORD(c), buf + SU_CHARS_AT + SU_REC * c, SU_REC);
+        WIDE_CHAR_IN(buf, c);                           /* (the PC) its hi bytes, from the file's container */
         f = (u8 *)SU_FLAGS + (c >> 1);
         *f = c & 1 ? (*f & 0x0F) | (n << 4) : (*f & 0xF0) | n;
     }
@@ -664,7 +676,7 @@ static inline __attribute__((always_inline)) void su_fix_row_body(s32 c, u8 *r, 
     s32 k, j, l, t;
     if (c == 31 && ((*(u8 **)0x0602A054)[3] & 0xF0) == 0x20)
         c = 7;                                          /* an S2 game's Julian (31) is S3's 7: his class rows */
-    for (w = buf + SU_X033_ROWS; w[0] != c || w[1] != r[0x78]; w += 123)
+    for (w = buf + SU_X033_ROWS; w[0] != c || CLS_ROW_CLS(w, buf + SU_X033_ROWS) != CLS_REC(r); w += 123)
         if (w[0] == 0xFF) return;
     u32 x[SU_KEEP_N], o;
     SU_KEEP_RUNS(x);

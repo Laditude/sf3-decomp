@@ -30,11 +30,12 @@ banks_build passes them), else the project's S1 original (x5lib). --modules MODS
 1ST.BIN.map): every 1ST function the overlay calls must be pinned there (at its address or a jump there).
 DIR (default Work/decomp_build/S3/bprep): _BPREP.BIN, bprep.map, bprep.txt (sizes), cflags.txt; --preview: preview.ppm (the
 picture as shown, 320 x 240)."""
-import os, re, sys, json, math, struct, shutil, argparse, tempfile
+import os, re, sys, csv, json, math, struct, shutil, argparse, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
-sys.path[:0] = [HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'disc'), os.path.join(ROOT, 'tools', 'text')]
+sys.path[:0] = [HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'disc'), os.path.join(ROOT, 'tools', 'text'),
+                os.path.join(ROOT, 'tools', 'video')]
 import hybrid                                              # noqa: E402
 from paths import WORK                                     # noqa: E402
 
@@ -56,8 +57,8 @@ def header():
     """the constants of battle_prep.h this tool shares with the C"""
     t = open(os.path.join(INC, 'battle_prep.h'), encoding='utf-8').read()
     out = {}
-    for k in ('BPREP_BASE', 'BPREP_CODE_BYTES', 'BPREP_MAGIC', 'BPREP_VERSION', 'BPREP_PICS_MAX', 'BPREP_NONE',
-              'BPREP_BUF', 'BPREP_PIC_W', 'BPREP_PIC_H', 'BPREP_PIC_COLOURS', 'BPREP_LOCKS_MAX', 'BPREP_LOCK_SKIP',
+    for k in ('BPREP_FILM_WHEN', 'BPREP_FILM_PICK', 'BPREP_PIC_STRIDE', 'BPREP_BASE', 'BPREP_CODE_BYTES', 'BPREP_MAGIC', 'BPREP_VERSION', 'BPREP_PICS_MAX', 'BPREP_NONE',
+              'BPREP_BUF', 'BPREP_PIC_W', 'BPREP_PIC_H', 'BPREP_PIC_COLOURS', 'BPREP_LOCKS_MAX', 'BPREP_FILM_MAP_MAX', 'BPREP_LOCK_SKIP',
               'BPREP_LOCK_OUT', 'BPREP_LOCK_IN', 'BPREP_LOCK_GUEST', 'BPREP_FLAG_ANY', 'BPREP_FLAG_SET'):
         out[k] = int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1).rstrip('u'), 0)
     out['BPREP_TABLE_OFS'] = out['BPREP_CODE_BYTES'] - 0x100
@@ -185,6 +186,76 @@ def preview(path, pal, idx):
         f.write(bytes(v for r in idx for i in r for v in (x << 3 | x >> 2 for x in rgb(pal[i]))))
 
 
+# ---- the film backgrounds (2 Dec 2026, BP20 / BP21; the user's "apply the rounding effect, like Lookover views, and then
+# stretch to get similar proportions to Gabriel's room background"): without the Scenario 1 disc each scenario's file holds
+# stills from the scenario's own intro film (S1 F3.CPK, S2 F32OP.CPK, S3 F33OP.CPK; the PD has all three as F31OP, F32OP and
+# F33OP), cut here from the player's disc, each whole 320 x 224 frame under the Lookover views' round telescope frame (measured
+# from TOMEGA.SPR: a circle centred in the 224 x 224 view, full brightness to radius 95, fading to black by 110), stretched as
+# the S1-S3 backgrounds are (the x of each row through sin(1.2 t) / sin(1.2)). Only the frames' numbers are in the repository
+
+FILM_FRAMES = {                       # the n-th video frame of the film's first clip, in play order (ids only)
+    'S1': (294, 471, 480, 534, 584, 617, 648, 709, 806, 870, 972, 1076, 1163, 1225, 1402, 1520),
+    'S2': (339, 370, 404, 469, 562, 586, 620, 638, 701, 707, 756, 784, 827, 867, 901, 1064, 1120, 1188, 1328),
+    'S3': (220, 243, 261, 290, 456),
+}
+FILM_IDS = {'S1': 1, 'S2': 41, 'S3': 81}      # the first battle id of each scenario's own numbering (the film frame map covers BPREP_FILM_MAP_MAX ids from it)
+PICKS_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'builder', 'data', 'bprep_film_picks.csv')
+
+
+def film_picks(scenario):
+    """BP21: the player's frame choices {battle id: index into FILM_FRAMES[scenario]} from the CSV (env BPREP_FILM_PICKS, else
+    tools/builder/data/bprep_film_picks.csv when it exists; columns scenario, battle_id, frame (the film frame number); written by
+    tools/decomp/bprep_film_sheet.py export from the filled bp21 sheet). An empty frame, or no file, leaves the default (A: the id
+    modulo the count). A row naming a frame that is not one of the scenario's, or an id outside the scenario's map, stops the build."""
+    path = os.environ.get('BPREP_FILM_PICKS') or PICKS_CSV
+    if not os.path.isfile(path): return {}
+    frames, out = list(sorted(FILM_FRAMES[scenario])), {}
+    for row in csv.DictReader(open(path, encoding='utf-8-sig', newline='')):
+        if row.get('scenario', '').strip().upper() != scenario or not (row.get('frame') or '').strip(): continue
+        b, f = int(row['battle_id'], 0), int(row['frame'])
+        if not 0 <= b - FILM_IDS[scenario] < H['BPREP_FILM_MAP_MAX']: sys.exit(f'{path}: battle id {b} is outside the film frame map ({scenario})')
+        if f not in frames: sys.exit(f'{path}: frame {f} is not one of the {scenario} film frames {frames}')
+        out[b] = frames.index(f)
+    return out
+
+
+FILM_FILES = {'S1': ('F3.CPK', 'F31OP.CPK'), 'S2': ('F32OP.CPK', 'F32OP.CPK'), 'S3': ('F33OP.CPK', 'F33OP.CPK')}   # (own disc, PD)
+FILM_K = 1.2
+FILM_FADE = {95: 1.0, 96: 0.94, 97: 0.92, 98: 0.88, 99: 0.80, 100: 0.72, 101: 0.63, 102: 0.53, 103: 0.41, 104: 0.32,
+             105: 0.23, 106: 0.14, 107: 0.09, 108: 0.04, 109: 0.01, 110: 0.0}   # the frame's brightness by radius
+
+
+def film_discs(scenario, discs=None):
+    """[(label, track)] the scenario's film may come from: its own disc, then the PD's (empty: none is there)"""
+    out = []
+    for label in (scenario, 'PD'):
+        given = (discs or {}).get(label)
+        tr = disc_track(label, given) if given or not os.environ.get('SF3_DISCS') else None     # (the builder's: only its linked discs)
+        if tr: out.append((label if label == 'PD' else 'own', tr))
+    return out
+
+
+def film_pictures(scenario, tracks):
+    """([(blob, pal, idx)], the disc label) for the scenario's frames, cut from the first of TRACKS ([(label, track)]: the
+    scenario's own disc ('own'), then the PD's) that has its film; ([], None) when none does. Standard library only
+    (tools/decomp/bprep_film.py, tools/video/cinepak_lite.py: runs under the builder's python -I)"""
+    import bprep_film
+    data, label = bprep_film.cut(scenario, tracks)
+    if not data: return [], None
+    data = b''.join(data)
+    n = H['BPREP_PIC_COLOURS']
+    size = 2 * n + H['BPREP_PIC_W'] * H['BPREP_PIC_H']
+    res = []
+    for k in range(len(data) // size):
+        blob = data[k * size:(k + 1) * size]
+        pal = list(struct.unpack('>%dH' % n, blob[:2 * n]))
+        w = H['BPREP_PIC_W']
+        body = blob[2 * n:]
+        res.append((blob, pal, [list(body[y * w:(y + 1) * w]) for y in range(H['BPREP_PIC_H'])]))
+    return res, label
+
+
+
 # ---- the Yes / No icons (round 47, BPS5 B) ---------------------------------------------------------------------------
 
 YN_OFFSET = 0x0606CFA0 - 0x06068000                        # X021.BIN: the question's word-LZSS stream (x021_question)
@@ -307,7 +378,7 @@ def overlay(out, mods=None):
                   + ' '.join(f'{a:08X}' for a in calls) + ('' if pins is None else ' (pinned in the image\'s 1ST)'))
 
 
-def table(pics, scenario, yn=(0, 0)):
+def table(pics, scenario, yn=(0, 0), film=False):
     """the table (BprepTable): the scenario's picture for banks 0-2, none for the PD's; the Yes / No icons' place in the
     overlay's part; the scenario's locks"""
     n = len(pics)
@@ -316,13 +387,17 @@ def table(pics, scenario, yn=(0, 0)):
     for p in pics:
         offs.append((at, len(p)))
         at += (len(p) + SECTOR - 1) // SECTOR * SECTOR
+    if film and any(b - a != H['BPREP_PIC_STRIDE'] for (a, _), (b, _) in zip(offs, offs[1:])):
+        sys.exit('the film pictures are not a stride apart')      # (version 3: one entry, the first frame; the rest at the stride)
     none = H['BPREP_NONE']
     # (the PD Standalone's active bank byte, banks.h BANK_ACTIVE, reads 0 as it boots into bank 3: the table names the picture
     # for both; there is no other bank on that disc)
     bank = [0 if n else none, none, none, 0 if n else none] if scenario == 'PD' else [0 if n else none] * 3 + [none]
-    t = struct.pack('>IHBB4BI', H['BPREP_MAGIC'], H['BPREP_VERSION'], n, 0, *bank, 0)
+    first = FILM_IDS.get(scenario, 0)
+    t = struct.pack('>IHBB4BBBBB', H['BPREP_MAGIC'], H['BPREP_VERSION'], 1 if film else n, 0, *bank, n if film else 0,
+                    first if film else 0, H['BPREP_FILM_MAP_MAX'] if film else 0, 0)
     for k in range(H['BPREP_PICS_MAX']):
-        t += struct.pack('>II', *(offs[k] if k < n else (0, 0)))
+        t += struct.pack('>II', *(offs[k] if k < (1 if film else n) else (0, 0)))
     locks = _locks().get(scenario, [])
     listed = bprep_locked()
     missing = sorted({b for b, *_ in locks if not listed(BANKS[scenario], b)})
@@ -331,17 +406,23 @@ def table(pics, scenario, yn=(0, 0)):
     t += struct.pack('>HHBB', yn[0], yn[1], len(locks), 0)
     for b, kind, cid, lim, flag in locks:
         t += struct.pack('>BBBBH', b, kind, cid, lim, flag)
+    t += bytes(6 * (H['BPREP_LOCKS_MAX'] - len(locks)))          # (the lock array's unused entries)
+    fmap, picks = [255 if film else 0] * H['BPREP_FILM_MAP_MAX'], film_picks(scenario) if film else {}
+    for b, i in picks.items(): fmap[b - first] = i
+    t += bytes(fmap)                                            # BP21: the frame of each battle id (255: the default, id modulo n)
     if len(t) > 0x100: sys.exit('the table is past its 0x100 bytes')
     return t, offs
 
 
-def build(scenario, out, disc=None, mods=None, want_preview=False, s3disc=None):
+def build(scenario, out, disc=None, mods=None, want_preview=False, s3disc=None, discs=None):
+    """DISCS {S2|S3|PD: image}: where the film frames come from (else SF3_DISCS, else the project's originals)"""
     os.makedirs(out, exist_ok=True)
     code, rep = overlay(out, mods)
     pd = scenario == 'PD'
+    if os.environ.get('BPREP_NO_S1') == '1': disc = False         # (developers: build as without the Scenario 1 disc)
     track = None if disc is False else s1_disc(disc, 'PD' if pd else 'S1')
     tom = tomega(track, PD_PICTURE if pd else 'TOMEGA.SPR') if track else None
-    pics, lines = [], [rep]
+    pics, lines, is_film = [], [rep], False
     if pd and tom and len(tom) >= 2 * H['BPREP_PIC_W'] * PD_ROWS:
         blob, pal, idx = picture(tom, None)
         pics.append(blob)
@@ -349,14 +430,25 @@ def build(scenario, out, disc=None, mods=None, want_preview=False, s3disc=None):
         lines.append(f'picture: {PD_PICTURE} (PD) from {os.path.basename(track)}, in {H["BPREP_PIC_W"]} x {H["BPREP_PIC_H"]}, '
                      f'{used} colours, {len(blob)} bytes')
         if want_preview: preview(os.path.join(out, 'preview.ppm'), pal, idx)
-    elif not pd and tom and len(tom) >= 4 * VIEW_BYTES:
+    elif not pd and tom and len(tom) >= 4 * VIEW_BYTES and H['BPREP_FILM_WHEN'] != 1:
         blob, pal, idx = picture(tom, VIEWS[scenario])
         pics.append(blob)
         used = len(set(i for r in idx for i in r))
         lines.append(f'picture: TOMEGA.SPR view {VIEWS[scenario]} ({scenario}) from {os.path.basename(track)}, widened to '
                      f'{H["BPREP_PIC_W"]} x {H["BPREP_PIC_H"]}, {used} colours, {len(blob)} bytes')
         if want_preview: preview(os.path.join(out, 'preview.ppm'), pal, idx)
-    else:
+    elif not pd and FILM_FRAMES.get(scenario) and film_discs(scenario, discs):
+        film, src = film_pictures(scenario, film_discs(scenario, discs))
+        film = film if H['BPREP_FILM_PICK'] != 1 else film[:1]       # (BP21 B: one fixed frame, the first)
+        if film:
+            pics, is_film = [b for b, _, _ in film], True
+            used = [len(set(i for r in idx for i in r)) for _, _, idx in film]
+            lines.append(f'picture: {len(film)} frame(s) of the {scenario} intro film from the {src} disc, 320 x 224 under the round frame '
+                         f'in {H["BPREP_PIC_W"]} x {H["BPREP_PIC_H"]}, {min(used)}-{max(used)} colours, {len(pics[0])} bytes each '
+                         f'({H["BPREP_PIC_STRIDE"]} on the disc), {len(pics) * H["BPREP_PIC_STRIDE"]} bytes in all (BP20 / BP21)')
+            if want_preview:
+                for k, (_, pal, idx) in enumerate(film): preview(os.path.join(out, f'preview{k:02d}.ppm'), pal, idx)
+    if not pics:
         lines.append('picture: none (no PD disc with ' + PD_PICTURE + ': the screen shows black)' if pd else
                      'picture: none (no Scenario 1 disc with TOMEGA.SPR: the screen shows black; BP13)')
     yn = yes_no_icons(disc_track('S3', s3disc))
@@ -366,7 +458,7 @@ def build(scenario, out, disc=None, mods=None, want_preview=False, s3disc=None):
     lines.append(f'Yes / No icons: {len(yn)} bytes from the S3 disc\'s X021.BIN at +0x{yn_at:X}' if yn else
                  'Yes / No icons: none (no S3 disc with X021.BIN\'s question icons): the prompt shows no icons')
     lines.append(f'locks: {len(_locks().get(scenario, []))} ({scenario})')
-    t, offs = table(pics, scenario, (yn_at, len(yn)) if yn else (0, 0))
+    t, offs = table(pics, scenario, (yn_at, len(yn)) if yn else (0, 0), is_film)
     code = code + bytes(yn_at - len(code)) + yn if yn else code
     head = code + bytes(H['BPREP_TABLE_OFS'] - len(code)) + t
     head += bytes(H['BPREP_CODE_BYTES'] - len(head))
@@ -390,12 +482,14 @@ def main():
     ap.add_argument('--disc', action='append', default=[], metavar='S1|PD|S3=IMAGE', help='S1=IMAGE (the views), PD=IMAGE (the PD picture), S3=IMAGE (the Yes / No icons)')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--modules', help='the image\'s relinked engine (1ST.BIN.map: the pins)')
+    ap.add_argument('--film-from', action='append', default=[], metavar='S2|S3|PD=IMAGE', help='the disc a scenario film frames are cut from (else SF3_DISCS)')
     ap.add_argument('--no-disc', action='store_true', help='no Scenario 1 disc (the builder\'s: none linked): no picture')
     ap.add_argument('--preview', action='store_true')
     a = ap.parse_args()
     disc = next((d.partition('=')[2] for d in a.disc if d.partition('=')[0] == ('PD' if a.scenario == 'PD' else 'S1')), None)
     s3 = next((d.partition('=')[2] for d in a.disc if d.partition('=')[0] == 'S3'), None)
-    build(a.scenario, a.out, False if a.no_disc else disc, a.modules, a.preview, s3)
+    film = {d.partition('=')[0]: d.partition('=')[2] for d in a.film_from}
+    build(a.scenario, a.out, False if a.no_disc else disc, a.modules, a.preview, s3, film)
 
 
 if __name__ == '__main__':

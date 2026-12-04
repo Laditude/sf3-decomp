@@ -4,6 +4,7 @@
  * are LIBSYMs (s2s_<file>_<address>, or the name a lib file already gives the address). Ghidra's types carry a gh_
  * prefix here (ghidra.h's own names would reach every file compiled after this one). */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic warning "-Wint-conversion"
@@ -242,7 +243,7 @@ LIB(X12BALCH, 0x0605EC3C) int s2_2balch_0605EC3C(void)
   if (0 < iVar1) {
     do {
       iVar2 = x002_get_unit_record((int)*psVar3);
-      if ((*(gh_byte *)(iVar2 + 0x78) < 0x20) &&
+      if ((CLS_LE31(CLS_REC((u8 *)iVar2))) &&
          (iVar2 = x002_get_unit_record((int)*psVar3), 9 < *(gh_byte *)(iVar2 + 0x13))) {
         iVar5 = iVar5 + 1;
       }
@@ -4505,8 +4506,8 @@ LIB(X1BTL215, 0x06062248) void s2_btl215_06062248(void)
   iVar1 = 0;
   s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile s16 *)0x06023A1C));
   ((s32 (*)())FN1ST(0x0600A274))((int)((gh_undefined1 *)((u8 *)pipe_frame + 0x2C)));
-  a0 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
+  a0 = X006_WIN_MODELS;
+  psVar3 = (short *)X006_WIN_PLACES;
   do {
     if ((-1 < *psVar3) && (iVar2 = (int)psVar3[1] << 0x10, psVar3[1] < 0x301)) {
       (*(int *)((u8 *)pipe_frame + 0x24)) = (int)psVar3[2] << 0x10;
@@ -4529,7 +4530,7 @@ LIB(X1BTL215, 0x06062248) void s2_btl215_06062248(void)
     a0 = a0 + 0x14;
     iVar1 = iVar1 + 1;
     psVar3 = psVar3 + 5;
-  } while (iVar1 < 0x40);
+  } while (iVar1 < X006_N);
   ((s32 (*)())0x06015650)();
   return;
 }
@@ -5530,8 +5531,8 @@ LIB(X1BTL227, 0x0605F388) void s2_btl227_0605F388(void)
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
   iVar1 = 0;
-  a0_00 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
+  a0_00 = X006_WIN_MODELS;
+  psVar3 = (short *)X006_WIN_PLACES;
   do {
     if (-1 < *psVar3) {
       ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)psVar3[1] << 0x10;
@@ -5555,7 +5556,7 @@ LIB(X1BTL227, 0x0605F388) void s2_btl227_0605F388(void)
     a0_00 = a0_00 + 0x14;
     iVar1 = iVar1 + 1;
     psVar3 = psVar3 + 5;
-  } while (iVar1 < 0x40);
+  } while (iVar1 < X006_N);
   return;
 }
 
@@ -10332,10 +10333,10 @@ LIB(X1SHOP_T, 0x06060A80) gh_undefined4 s2_shop_t_06060A80(int param_1,int param
   iVar1 = x002_get_unit_record((int)*(short *)(param_2 * 2 + ((u32)((u32)&s2s_shop_t_06065C80))));
   x003_window_remove_rect(param_1,0,0,(int)*(short *)(param_1 + 8),(int)*(short *)(param_1 + 10));
   pbVar2 = (gh_byte *)(iVar1 + 0x78);
-  x003_print_msg(*pbVar2 + 0x19f,param_1,8,9);
-  if ((*pbVar2 < 0x20) && (9 < *(gh_byte *)(iVar1 + 0x13))) {
+  x003_print_msg(CLS_P78(pbVar2) + 0x19f,param_1,8,9);
+  if ((CLS_LE31(CLS_P78(pbVar2))) && (9 < *(gh_byte *)(iVar1 + 0x13))) {
     ((s32 (*)())0x06054578)(param_1,3,0x20,0x27,5);
-    x003_print_msg(*pbVar2 + 0x1bf,param_1,8,0x36);
+    x003_print_msg(CLS_PROMO1(CLS_P78(pbVar2)) + 0x19f,param_1,8,0x36);
   }
   else {
     x003_print_msg(0x6a,param_1,8,0x36);
@@ -10946,12 +10947,12 @@ LAB_06063ac8:
     if (iVar12 != 0) break;
     if ((*(int *)((u8 *)pipe_frame + 0x58)) != 0) goto LAB_06063ac8;
     bVar1 = *(gh_byte *)((*(int *)((u8 *)pipe_frame + 0x60)) + 0x78);
-    if (0x1f < bVar1) break;
+    if (WIDE_SEL(CLASSES, 0x1f < bVar1, CLS_GT31(CLS_REC(((u8 *)(*(int *)((u8 *)pipe_frame + 0x60))))))) break;
     (*(int *)((u8 *)pipe_frame + 0x58)) = 1;
-    *(gh_byte *)((*(int *)((u8 *)pipe_frame + 0x60)) + 0x78) = bVar1 + 0x20;
+    WIDE_SEL(CLASSES, (void)(*(gh_byte *)((*(int *)((u8 *)pipe_frame + 0x60)) + 0x78) = bVar1 + 0x20), (void)CLS_TRY(((u8 *)(*(int *)((u8 *)pipe_frame + 0x60)))));
   } while( 1 );
   if ((*(int *)((u8 *)pipe_frame + 0x58)) != 0) {
-    *(char *)((*(int *)((u8 *)pipe_frame + 0x60)) + 0x78) = *(char *)((*(int *)((u8 *)pipe_frame + 0x60)) + 0x78) + -0x20;
+    WIDE_SEL(CLASSES, (void)(*(char *)((*(int *)((u8 *)pipe_frame + 0x60)) + 0x78) = *(char *)((*(int *)((u8 *)pipe_frame + 0x60)) + 0x78) + -0x20), (void)CLS_UNDO(((u8 *)(*(int *)((u8 *)pipe_frame + 0x60)))));
   }
   iVar6 = 0;
   iVar7 = 0;
@@ -11171,7 +11172,7 @@ LIB(X12BALCH, 0x0605E424) gh_undefined4 s2_2balch_0605E424(void)
       if (*(*(short * *)((u8 *)pipe_frame + 0x84)) == 0) {
         bVar4 = 1;
         iVar2 = 0;
-        if (0x1f < *(gh_byte *)(iVar1 + 0x78)) {
+        if (CLS_GT31(CLS_REC((u8 *)iVar1))) {
           iVar2 = 10;
         }
         a0 = ((gh_uint)*(gh_byte *)(iVar1 + 0x13) + iVar2) * 0x14;
@@ -11368,8 +11369,8 @@ LAB_0605eeac:
     a0 = (gh_uint)((short *)((u8 *)pipe_frame + 0x0))[iVar4];
     iVar2 = x002_get_unit_record(a0);
     pbVar3 = (gh_byte *)(iVar2 + 0x78);
-    if (0x1f < *pbVar3) {
-      x003_msg_arg_set(a0,(gh_uint)(0x1f < *pbVar3));
+    if (CLS_GT31(CLS_P78(pbVar3))) {
+      x003_msg_arg_set(a0,(gh_uint)(CLS_GT31(CLS_P78(pbVar3))));
       iVar2 = (*(volatile u32 *)((u32)((u32)&s2s_2balch_060613A0))) + 2;
     }
     else if (*(gh_byte *)(iVar2 + 0x13) < 10) {
@@ -11386,20 +11387,20 @@ LAB_0605eeac:
     ((s32 (*)())0x06054590)();
   } while( 1 );
   ((s32 (*)())0x06054584)();
-  (*(gh_code *)0x28c03c)(iVar4,*pbVar3 + 0x20);
+  (*(gh_code *)0x28c03c)(iVar4,CLS_PROMO1(CLS_P78(pbVar3)));
   x003_msg_arg_set(a0,1);
-  x003_msg_arg_set(*pbVar3 + 0x20,3);
+  x003_msg_arg_set(CLS_PROMO1(CLS_P78(pbVar3)),3);
   iVar2 = (*(gh_code *)0x28c030)((*(volatile u32 *)((u32)((u32)&s2s_2balch_060613A0))) + 5,0x69);
   if (iVar2 == 0) {
     (*(gh_code *)0x28c024)(1);
     x003_msg_arg_set(a0,1);
-    x003_msg_arg_set((u8)((gh_uint)*pbVar3),3);
-    x003_msg_arg_set(*pbVar3 + 0x20,3);
+    x003_msg_arg_set(CLS_P78(pbVar3),3);
+    x003_msg_arg_set(CLS_PROMO1(CLS_P78(pbVar3)),3);
     x003_msg_window((*(volatile u32 *)((u32)((u32)&s2s_2balch_060613A0))) + 6,0x57,0x14,0x81);
     x003_msg_arg_set(a0,1);
-    x003_msg_arg_set(*pbVar3 + 0x20,3);
+    x003_msg_arg_set(CLS_PROMO1(CLS_P78(pbVar3)),3);
     s1st_sound_cmd(0x106);
-    x033_set_class(a0,*pbVar3 + 0x20);
+    x033_set_class(a0,CLS_PROMO1(CLS_P78(pbVar3)));
     if (a0 == *(gh_byte *)((*(volatile u32 *)0x0602A054) + 0x100)) {
       ((s32 (*)())((u32)&s2s_2balch_0605F0A8))();
     }
@@ -12409,10 +12410,10 @@ LIB(X1SHOP_T, 0x0606062C) int s2_shop_t_0606062C(int param_1,int param_2,int par
     x003_window_remove_rect(param_1,0,0,(int)*(short *)(param_1 + 8),(int)*(short *)(param_1 + 10));
     x003_text_style_reset();
     pbVar11 = (gh_byte *)(iVar8 + 0x78);
-    if (*pbVar11 < 0x20) {
-      *pbVar11 = *pbVar11 + 0x20;
+    if (CLS_LE31(CLS_P78(pbVar11))) {
+      CLS_TRY(pbVar11 - 0x78);
       iStack_48 = x002_can_equip((int)*(short *)(param_2 * 2 + ((u32)((u32)&s2s_shop_t_06065C80))),param_3);
-      *pbVar11 = *pbVar11 - 0x20;
+      CLS_UNDO(pbVar11 - 0x78);
       if (iStack_48 != 0) goto LAB_06060914;
       a0 = 0x8b6;
     }
@@ -12862,7 +12863,7 @@ LIB(X1SHOP_T, 0x06061CEC) gh_undefined4 s2_shop_t_06061CEC(int param_1)
   
   psVar4 = (short *)(param_1 * 2 + ((u32)((u32)&s2s_shop_t_06065C80)));
   iVar1 = x002_get_unit_record((int)*psVar4);
-  iVar2 = x033_promotion_preview((int)*psVar4,*(gh_byte *)(iVar1 + 0x78) + 0x20);
+  iVar2 = x033_promotion_preview((int)*psVar4,CLS_PROMO1(CLS_REC((u8 *)iVar1)));
   if (iVar2 != 0) {
     iVar3 = x002_flag_test(0x128);
     if (iVar3 != 0) {
@@ -12887,9 +12888,9 @@ LIB(X1SHOP_T, 0x06061CEC) gh_undefined4 s2_shop_t_06061CEC(int param_1)
       x003_msg_arg_set((int)*psVar4,1);
       x003_print_msg(0x137,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),4,2);
       x003_text_style_reset();
-      x003_print_msg(*(gh_byte *)(iVar1 + 0x78) + 0x19f,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),8,0x18);
+      x003_print_msg(CLS_REC((u8 *)iVar1) + 0x19f,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),8,0x18);
       ((s32 (*)())0x06054578)((*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),3,0x1e,0x30,5);
-      x003_print_msg(*(gh_byte *)(iVar1 + 0x78) + 0x1bf,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),8,0x36);
+      x003_print_msg(CLS_PROMO1(CLS_REC((u8 *)iVar1)) + 0x19f,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),8,0x36);
       x003_text_style_reset();
       x003_print_string(((u32)((u32)&s2s_shop_t_06061CDC)),(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),0x5f,2);
       x003_print_string(((u32)((u32)&s2s_shop_t_06061CE4)),(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),0x5f,0x11);
@@ -15388,8 +15389,8 @@ LIB(X1BTL219, 0x060620A8) void s2_btl219_060620A8(void)
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
   iVar1 = 0;
-  a0_00 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
+  a0_00 = X006_WIN_MODELS;
+  psVar3 = (short *)X006_WIN_PLACES;
   do {
     if (-1 < *psVar3) {
       ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)psVar3[1] << 0x10;
@@ -15416,7 +15417,7 @@ LAB_06062170:
     a0_00 = a0_00 + 0x14;
     iVar1 = iVar1 + 1;
     psVar3 = psVar3 + 5;
-    if (0x3f < iVar1) {
+    if (X006_NLAST < iVar1) {
       return;
     }
   } while( 1 );

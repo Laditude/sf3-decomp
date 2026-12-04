@@ -1111,7 +1111,7 @@ ORIG(0x06040AC4) void x046_model_test(void)
                 break;
             m = x046_side_set(side, side + 0x80, v | 0x2000, 1);
             if (m) {
-                x002_record(MEMS16(m + 68))[120] = v;
+                MON_SET_ID(x002_record(MEMS16(m + 68)), v);
                 MEM16(x002_record(MEMS16(m + 68)) + 44) = 0;
             }
             x046_side_after(m, side);

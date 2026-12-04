@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "id": "control-donhort",
+  "kind": "mod",
+  "status": "available",
+  "order": 50,
+  "applies_to": [
+    "S2"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "CONTROL_DONHORT"
+  },
+  "switches": [
+    "CONTROL_DONHORT"
+  ],
+  "x-type": "Battle",
+  "x-decided": "3 Dec 2026 (the user, round 84, DK1, docs/DECISIONS.md): \"There should be an individual tweak for all of the mentioned characters. If the player also installs the relevant character mod, that mod would need to prevent its related Tweak switch from turning on.\" One Tweak per character: Domaric, his Guards, Rogan, Melinda, Donhort, Kahn. A mod whose manifest names Donhort in \"guest_characters\" (docs/BUILDER_MODS.md) can't be used with this item (the plan's conflict, catalog.py guest_blocks).",
+  "x-built": "3 Dec 2026 (branch control-tweaks): engine switch CONTROL_DONHORT (decomp/include/options.h), X007 x007_battle's control test (x007_guest_control, the character branch): character 32, a side-0 guest in S2's battles 54-60 (X1BTL214-220: slot code 0x5B, which X012 x012_deploy_monsters gives the AI flag +0x96), is given to the player (x007_player_turn instead of x007_ai_turn) in a BANK_BATTLE_S2 battle unless a status takes control away (+0x9F, +0xA4, +0xA8). Nothing else of him is touched: he is a character record (X013 x013_is_character, ids 0-59, ignores the AI flag), the scenes' own per-unit AI hook (+0x47, the unit he follows) only runs on AI turns.",
+  "x-reference": {
+    "translation_patcher_item": "Donhort Control in Sc2",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
+}
