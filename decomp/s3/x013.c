@@ -9,6 +9,7 @@
 #include "guest_control.h"  /* GUEST_CONTROL_ANY, x007_guest_control: the guests a Control Tweak gives the player (x013_ko) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
+#include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), its resistances */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
 
 /* OPT_PD_FRIENDSHIP_RATES (options.h): the friendship rate table, the higher of S3's and the Premium Disc's for each pair; the 1,770
@@ -84,6 +85,7 @@ DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
 
 /* X012 (battle set-up and library) */
 #define x012_terrain       CALLF(0x06070084, s32, (u32, s32, s32)) /* export 11: (map 0x060B6000, x, z) -> terrain */
+#define x012_is_boss       CALLF(0x060702AC, s32, (s32))        /* export 57: a boss (s16) */
 #define x012_reach         CALLF(0x060700FC, s32, (s32, s32))   /* export 21: -1 when a can't reach b (the counter) */
 
 /* X003 (text and windows) */
@@ -119,7 +121,7 @@ s32 x013_special_side(s32 unused, s32 sp, s32 side);
 void x013_confuse(s32 x);
 s32 x013_cure_more(u8 *r);
 void x013_special_thaw(s32 sid);     /* a helper under OPT_FIRE_THAW (below); a call with the option off is never compiled */
-void x013_snow_freeze(s32 sid);      /* a helper under OPT_SNOW_FREEZE (below), likewise */
+void x013_snow_freeze(s32 sid);      /* a helper under OPT_SNOW_FREEZE or OPT_CHANGING_WEATHER (SNOW_CODE, below), likewise */
 s32 x013_look_cats(const u8 *r);     /* helpers under OPT_WIDE_MONSTER_IDS (below), likewise */
 s32 x013_cat_listed(const u8 *r, const u8 *l);
 void x013_spell5_fx(void);
@@ -467,6 +469,28 @@ static inline __attribute__((always_inline)) s32 x013_rf_resist(s32 target, s32 
 #define RF_ADD_RESIST(res, target, e) ((res) += x013_rf_resist(target, e))
 #else
 #define RF_ADD_RESIST(res, target, e) ((void)0)
+#endif
+
+/* Snow Freeze's code is built with OPT_SNOW_FREEZE or with OPT_CHANGING_WEATHER (snow weather turns the check on, on cells with snow
+ * textures only); the check runs with the tweak, or while the weather is snow */
+#define SNOW_CODE   (OPT_SNOW_FREEZE || OPT_CHANGING_WEATHER)
+#define SNOW_ON     (OPT_SNOW_FREEZE || (OPT_CHANGING_WEATHER && WX_NOW == WX_SNOW))
+
+#if OPT_CHANGING_WEATHER
+/* option CHANGING_WEATHER (weather.h): the weather's change to every unit's resistance to element e (1 fire, 2 ice, 3 spark), in
+ * percent, added where the resistance is read (RESISTED, x013_special_damage). A helper (HELPER, 0x06080650: in the dead tail of
+ * x013_snapshot's slot, whose C ends at 0x06080594; the callers have no room for the switch inline) */
+HELPER(0x06080650)
+ORIG(0x06080650) s32 x013_wx_resist(s32 e)
+{
+    s32 w = WX_NOW;
+    if (w == WX_STORM) return (u32)(e - 1) < 2 ? WX_STORM_FIRE : 0;
+    if (w != WX_RAIN) return 0;
+    return e == 1 ? WX_RAIN_FIRE : e == 2 ? WX_RAIN_ICE : e == 3 ? WX_RAIN_SPARK : 0;
+}
+#define WX_ADD_RESIST(res, e) ((res) += x013_wx_resist(e))
+#else
+#define WX_ADD_RESIST(res, e) ((void)0)
 #endif
 
 /* ---- the action ------------------------------------------------------------------------------------------- */
@@ -953,7 +977,8 @@ ORIG(0x0608243C) void x013_e90_hundreds(void)
 #define RESISTED(v, target, e, bonus) do {                                    \
         s32 res_ = U_RESIST(s3_unit_record(target), e);                     \
         if (bonus) res_ += x013_support_bonus(target, 11);                  \
-        RF_ADD_RESIST(res_, target, e);                                       \
+        RF_ADD_RESIST(res_, target, e);                                     \
+        WX_ADD_RESIST(res_, e);                                             \
         if (res_ > 100) res_ = 100;                                           \
         if (res_ < -100) res_ = -100;                                         \
         v = (100 - res_) * (v) / 100;                                         \
@@ -1939,6 +1964,7 @@ ORIG(0x060829F0) s32 x013_special_damage(s32 x)
         r = U_RESIST(s3_unit_record(ACT_TARGET), mid);
         r = (s16)(r + x013_support_bonus(ACT_TARGET, 11));
         RF_ADD_RESIST(r, ACT_TARGET, mid);
+        WX_ADD_RESIST(r, mid);
         if (r > 100) r = 100;
         if (r < -100) r = -100;
         v = (s16)(100 - r) * hi / 100;
@@ -2286,7 +2312,7 @@ ORIG(0x06083204) void x013_attack_script(void)
  * grid (*0x060489AC: 16 x 16 blocks of 4 x 4 tile words, texture in the low byte) at the unit's map cell, and the texture
  * looked up for the battle's map file id (game state +0x1A) in snow_textures.h (data/snow_textures.csv) */
 
-#if OPT_SNOW_FREEZE
+#if SNOW_CODE
 /* the option's code is three helpers (HELPER: not original functions), each in the dead tail of another function's slot, as no
  * single tail holds it all and x013_spell_hit and x013_special_status (pinned in the packed build) have no room for it:
  * x013_snow_target 0x060805AC (the tail of x013_snapshot's slot), x013_snow_tex 0x06081870 (x013_equip_bonus's; 0x0608188C with
@@ -2343,7 +2369,7 @@ ORIG(0x06084C00) void x013_special_thaw(s32 sid)
 }
 #endif
 
-#if OPT_SNOW_FREEZE
+#if SNOW_CODE
 /* option SNOW_FREEZE, the third helper (HELPER, 0x06084C5C: in the dead tail of x013_cure_more's slot, after x013_special_thaw's slot part;
  * x013_spell_hit and x013_special_status are pinned in the packed build and had no room for the logic). sid < 0: x013_spell_hit's
  * call: an ice spell (element 2 in its row) that did damage (ACT_AMOUNT above 0: a hit through barrier 7 reaches x013_spell_hit with 0) freezes a non-flier standing on snow, as Keppyoudo (68, which already
@@ -2377,7 +2403,7 @@ ORIG(0x06084C5C) void x013_snow_freeze(s32 sid)
  * Confuse at level 1 / 0, 0x060871AC status 57 (0x06087EA2 cleared after it), 0x0608716C status 58, special 9
  * status 59 (1), 0x060871B4 status 59 (5), 0x06087180 status 60, 0x060871BC status 63, 0x06087150 status 64 (the
  * last three only while the snapshot's byte 20 / 23 / 10 is 0). The specials of 0x0608711C set 0x06087EA7 first */
-#if OPT_SNOW_FREEZE
+#if SNOW_CODE
 /* with the option the closing call to x013_snow_freeze would be a tail call that copies the epilogue (12 bytes over the 496-byte slot) */
 __attribute__((optimize("no-bit-tests,no-optimize-sibling-calls")))
 #else
@@ -2407,7 +2433,7 @@ ORIG(0x06083590) void x013_special_status(void)
         if (!SNAP_B(x013_snap_find(ACT_TARGET), 10)) x013_status_64(1);
     }
     /* option SNOW_FREEZE: an ice special that did damage freezes a non-flier standing on snow (x013_snow_freeze's) */
-    if (OPT_SNOW_FREEZE) x013_snow_freeze(sid);
+    if (SNOW_ON) x013_snow_freeze(sid);
 }
 
 #if ATTACK_AREA_A
@@ -2749,7 +2775,7 @@ ORIG(0x0608443C) void x013_spell_hit(void)
         x013_cmd31(0x904);
     }
     /* option SNOW_FREEZE: an ice spell that did damage freezes a non-flier standing on snow (x013_snow_freeze's) */
-    if (OPT_SNOW_FREEZE) x013_snow_freeze(-1);
+    if (SNOW_ON) x013_snow_freeze(-1);
 }
 
 /* the attack spells (0x06083D7C's dispatch for spell row byte 1 == 0; SF3X hooks it): the spell's critical roll;
@@ -3397,6 +3423,35 @@ ORIG(0x060808A4) void x013_friend_end(void)
 #define x014_model         CALLF(0x0608836C, s32, (s32))        /* export 73: a unit's combat model */
 #define x014_model_file    CALLF(0x06088378, s32, (s32))        /* export 74: a model's file */
 
+#if OPT_ENEMY_LEVELLING
+/* option ENEMY_LEVELLING (the Enemy Levelling tweak, basic form; the user, 13 Nov and 4 Dec 2026): a monster (unit id above 59: enemies, allied
+ * monsters and dragons) gains a level whenever it starts a combat action of any kind (x013_action, after the script's start, before the lost-turn
+ * roll), a boss (X012 export 57: a side-1 unit whose placement slot has flag 0x10) on 15 in 100 of its actions. Level +1 up to 99 (record +0x13);
+ * base attack, defence and agility (+0x14, +0x15, +0x16) each + ELV_PCT % of themselves, at least 1, up to 250; x002_recompute (export 36) puts
+ * them into the current values (+0x85..) the damage rolls read. HP and MP stay. The level-up line (message 0x91F, the one X014's x014_levelup
+ * shows for a member) goes into the script as {36 unit}{34 level}{31 message}. The EXP a unit gets for hurting or downing it follows the level
+ * by the game's own rule (x013_damage_exp reads the target's record +0x13). A helper (HELPER, in a dead tail of X013's slots) */
+HELPER(0x06081078)
+__attribute__((noinline, noclone))
+ORIG(0x06081078) void x013_enemy_level(s32 unit)
+{
+    u8 *r = s3_unit_record(unit);
+    s32 i, g;
+    if (unit <= 59 || !r || r[0x13] > 98) return;
+    if ((s16)x012_is_boss((s16)unit) == 1 && s1st_random(100) >= ELV_BOSS_PCT) return;
+    r[0x13]++;
+    for (i = 0x14; i <= 0x16; i++) {
+        g = r[i] * ELV_PCT / 100;
+        if (g < 1) g = 1;
+        g += r[i];
+        r[i] = g > 250 ? 250 : g;
+    }
+    x002_recompute(unit);
+    x013_cmd4(36, unit, 34, r[0x13]);
+    x013_cmd31(0x91F);
+}
+#endif
+
 /* export 0: an action of `unit` (X007's turn; act the action, 0x0605DC00): the snapshot; then, unless its kind (+0)
  * is -1, the command script's start (command 1), the lost-turn roll and by kind 0 an attack, 1 a cast (0x06087F50 =
  * 64), 2 or 3 an item (80), 4 the use messages; then command 4 (9), weapon-skill EXP, friendship, the results, the
@@ -3425,6 +3480,9 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     if (*(s16 *)ACT_F4C != -1) {
         ACT_TARGET = *(s16 *)(ACT_F4C + 8);
         PUT(1);
+#if OPT_ENEMY_LEVELLING
+        x013_enemy_level(unit);                                  /* ENEMY_LEVELLING: a monster levels as it starts the action */
+#endif
 #if ATTACK_AREA_B
         if (*(s16 *)act || *(s16 *)(act + 10) != -2)             /* not a weapon's follow-up scene (ATTACK_AREA mode B: no new lost-turn roll) */
 #endif

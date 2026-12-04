@@ -652,12 +652,17 @@ def s3_base_run(job, plan, ctx):
 
 
 def switchless_mods(plan):
-    """the chosen mods this builder can't build in (no switches: the builder only applies the engine switches)"""
+    """the chosen mods this builder can't build in (no switches: the builder only applies the engine switches).
+    (4 Dec 2026) Not refused: the template's core items (its recipe builds them: the campaigns, Synchronology, the opening menu),
+    items with settings (their valued switch comes from the setting, or the recipe reads it: Colour-blind colours, Quiet
+    Walcuray, Friendship Counter, Film disc space, Rename characters) and, with Developer on, the planned items (the plan lists
+    them as a warning)."""
     import catalog
     cat = catalog.load()
+    passed = set(plan.get('planned') or []) if plan.get('planned_included') else set()
     return [wording.t('msg.build.name_can_t_be_built_into', name=m['name']) for m in (cat.items.get(i) for i in plan.get('on', []))
             if m and m['kind'] == 'mod' and not m['switches'] and not m['off_switches']
-            and not any(s.get('type') == 'names' for s in m.get('settings') or [])]       # (Rename characters: the build writes the names itself)
+            and not m.get('core') and not m.get('settings') and m['id'] not in passed]
 
 
 def films_mod():

@@ -34,7 +34,7 @@ export const store = {
       .sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.name.localeCompare(b.name));
   },
   showDeveloper() { return !!(this.settings && this.settings.show_developer); },
-  setShowDeveloper(on) { return this.saveSettings({ show_developer: !!on }).then(() => this.emit('developer')); },
+  setShowDeveloper(on) { return this.saveSettings({ show_developer: !!on }).then(() => { this.emit('developer'); this.refreshPlan(true); }); },
   templateItem() { return this.item(this.template); },
 
   load(state) {
