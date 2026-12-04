@@ -149,7 +149,7 @@ class BS(RP.Run):
                     if st == 'typing': self.run(1, (self.talk,))
                     elif st == 'wait': self.tap(self.talk, 5)
                     elif NV.is_idle(h) and f > 60: break
-                    elif f % 90 == 89 and h.r32(BS_IN) == 0: self.tap(self.back, 5)
+                    elif f % 90 == 89 and f > 240 and h.r32(BS_IN) == 0: self.tap(self.back, 5)
                     else: self.run(1)
                 self.settle(600)
         return None
