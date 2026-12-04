@@ -30,12 +30,11 @@
  * defined in the includer's own file (no addresses). */
 #define WC_AT_HEAD 0x060C0584      /* X039's x039_wc_head (the table tools/decomp/x039_map.json holds it) */
 struct wc_head {
-    const u8 *items, *roles;       /* wc_items[], wc_roles[] */
-    u16 hash[WC_MODELS];           /* the hash's high halfword */
-    u16 pal[WC_NPAL];
-    u16 off[WC_NOFF];
-    u8 idx[WC_MODELS];
-    u8 t0[WC_TEXN];                /* (the models with textures come first in hash[]) */
+    const u8 *items, *roles;       /* +0, +4: wc_items[], wc_roles[] */
+    const u16 *pal, *off;          /* +8, +12: wc_pal[], wc_off[] (no size macro of their own: the gen header's names are unchanged) */
+    u16 hash[WC_MODELS];           /* +16: the hash's high halfword */
+    u8 idx[WC_MODELS];             /* +16 + 2 * WC_MODELS */
+    u8 t0[WC_TEXN];                /* +16 + 3 * WC_MODELS (the models with textures come first in hash[]) */
 };
 #if defined(WC_DEFINE_DATA) || defined(PLATFORM_PC)
 #define WC_DATA_ITEMS __attribute__((section(".orig.0x" "060C0590"), used, no_reorder))
@@ -43,7 +42,9 @@ struct wc_head {
 #define WC_DATA __attribute__((section(".orig.0x" "060C0598"), used, no_reorder))
 static const u8 wc_items[] WC_DATA_ITEMS = { WC_ITEMS_INIT };
 static const u8 wc_roles[] WC_DATA_ROLES = { WC_ROLES_INIT };
-static const struct wc_head wc_head WC_DATA = { wc_items, wc_roles, { WC_HASH_INIT }, { WC_PAL_INIT }, { WC_OFF_INIT }, { WC_IDX_INIT }, { WC_T0_INIT } };
+static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
+static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
+static const struct wc_head wc_head WC_DATA = { wc_items, wc_roles, wc_pal, wc_off, { WC_HASH_INIT }, { WC_IDX_INIT }, { WC_T0_INIT } };
 #endif
 #ifndef WC_HEAD
 #ifdef PLATFORM_PC
