@@ -782,6 +782,16 @@
 #define OPT_SINGLE_WEAPON 0
 #endif
 
+/* X027 0x0607B608 (x027_blacksmith, the one export the blacksmith rooms call) with the dead picker's slots (x027_icons4_*, x027_pick, x027_icons_row,
+ * x027_price_digits, x027_deals_list, x027_list: stubs) holding the new x027_bs_* helpers: the Blacksmith mod (the user's spec, 27 Nov 2026; built
+ * 4 Dec 2026, phase 1). The talk opens an icon menu (the shop's X021 menu and images) of Craft (the old order flow), Reforge (a crafted weapon is
+ * the material: the crafting price + 1/4 of the material's purchase price), Request (a craftable item the member can equip, bought at once for its
+ * purchase price + 1/2 of its material's) and Temper (its icon left out: waits for the owner's tempered list). The labels are the shared lines
+ * data/text/shared_lines.csv puts at ids 0x81D-0x820 of every text bank. S3's blacksmith scenes only; S1 and S2 keep their own forge code. Catalog blacksmith */
+#ifndef OPT_BLACKSMITH
+#define OPT_BLACKSMITH 0
+#endif
+
 /* 1ST 0x060146C4 (s1st_debug_mark, called by X013, X014, X027, X044, X046 and X048): the debug text layer's clear (a
  * fill of VDP2 0x25E58000 with the zero word at 0x06021974) covers 32 rows (0x1000 bytes), as the Premium Disc's 0x06014698
  * does, not 28 (0xE00): the layer's last four rows are cleared too. Catalog pd-text-layer-rows */
