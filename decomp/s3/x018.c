@@ -503,7 +503,9 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
     }
     x003_window_close_se(win);
     s1st_frame_wait(1);
+#if OPT_DEBUG_ROOM
     return 0;
+#endif
 #endif
 }
 
