@@ -2534,6 +2534,31 @@ def end_table_link(scenes, ids, rep):
                 "has its first pair -1: no clip plays (FILM_END_S1 off)"))
 
 
+def end_table_cut_s2(scenes, rep):
+    """S2's X1ENDING clip table cut (4 Dec 2026, s2end): the scene's calls to the movie player (X049, S2's code at 0x0605F0xx)
+    name file id 0x78 itself (S2's EDCPK.DAT) and take a (start sector, end mark) pair per clip from the table at 0x06061498
+    until a start of -1. No build carries EDCPK.DAT (no plan names it), so on the all-in-one 0x78 is S1/S2's CBP16.CHP (a
+    battle chip file: garbage blocks beside the credits, syn2) and on S2's Standalone it is an S3 file. The first pair takes -1:
+    the loop plays nothing and the ending goes on to its credits (the owner, 20 Nov: only S3's ending film plays in the
+    Synchronology). SCENES gets a copy (Work/banks/s2link) of the file"""
+    idx = json.load(open(os.path.join(WORK, 'decomp_build', SCEN, 'originals', 'index.json')))
+    n = next((os.path.basename(v['file']) for x, v in idx.items() if x == 'X1ENDING.BIN'), None)
+    if n not in scenes: sys.exit('S2 X1ENDING.BIN is not among the scene files')
+    d = bytearray(open(scenes[n], 'rb').read())
+    at = 0x06061498 - 0x0605E000
+    pairs = [struct.unpack_from('>II', d, at + 8 * k) for k in range(40)]
+    ends = [k for k, (a, _) in enumerate(pairs) if a == 0xFFFFFFFF]
+    if not ends or pairs[0][0] != 0x42C or pairs[0][1] != 0x82:
+        sys.exit(f'S2 X1ENDING: the clip table at 06061498 is not as expected (first pair {pairs[0][0]:#x}/{pairs[0][1]:#x}, ends {ends})')
+    struct.pack_into('>I', d, at, 0xFFFFFFFF)
+    d_out = os.path.join(BANKS, SCEN.lower() + 'link')
+    os.makedirs(d_out, exist_ok=True)
+    scenes[n] = os.path.join(d_out, n)
+    open(scenes[n], 'wb').write(d)
+    rep.append(f"S2 X1ENDING: the clip table at 06061498 has its first pair -1 (its {ends[0]} clips of EDCPK.DAT, file 0x78, "
+               "which no build carries): no clip plays")
+
+
 def link_scenes(scenes, rep):
     """the words naming SF3X's cartridge code in the built S1 scene files, linked to what replaces it (12 Nov 2026):
     the battle headers' terrain slots 37-40 and the three S1 battle functions the scenes call to S1's own code in S1's
@@ -2796,6 +2821,7 @@ def image(a):
     built = dict(scenes)                                   # (each scene file's build, before the link step: image_files)
     scenes.update(link_scenes(scenes, rep))
     if SCEN == 'S1': end_table_link(scenes, ids, rep)
+    if SCEN == 'S2': end_table_cut_s2(scenes, rep)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
@@ -2908,6 +2934,7 @@ def all_dirs(rep, base='original'):
         built = dict(scenes)                               # (each scene file's build, before the link step: image_files)
         scenes.update(link_scenes(scenes, rep))
         if SCEN == 'S1': end_table_link(scenes, ids, rep)
+        if SCEN == 'S2': end_table_cut_s2(scenes, rep)
         for n in ids:
             if n not in files: files[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
         art = pl.get('art_files', {})                  # (the art pass: the kept looks' models, S3's sprite entries)
