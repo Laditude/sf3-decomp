@@ -24,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
 
 # switch -> (disc tag, kind, the disc's file names). Kinds: opening (the title's film), logo (the Sega logo film before
-# it), ending (the ending scene's films). S2 has no ending film; S2's SEGALOGO.CPK is byte for byte S3's (ENGINE_NOTES)
+# it), ending (the ending scene's films). S2's ending film (EDCPK.DAT, file 0x78 on its own disc) is on no build: banks_build.end_table_cut_s2 cuts its table; S2's SEGALOGO.CPK is byte for byte S3's (ENGINE_NOTES)
 FILMS = {
     'FILM_OPEN_S1': ('S1', 'opening', ('F3.CPK',)),
     'FILM_OPEN_S2': ('S2', 'opening', ('F32OP.CPK',)),

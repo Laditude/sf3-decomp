@@ -395,8 +395,9 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
 7. **"Medion leaves Seagate" (switch 25)**: phase 1 switches when the Seagate sails (134 -> 136), before battle B19 on
    the ship, as the chrono's step order has it. **"Synbios found the Statue Gem" (switch 36)**: the workbook does not show
    where the gem is found; phase 1 switches when it opens the Catacombs (121 -> 150). *Recommended:* as built.
-8. **The endings**: S1's and S2's ending scenes play their ending films in phase 1 (the decision of 20 Nov: only S3's in
-   the Synchronology), and the switch skips their after-ending room (X1DREAM's COMPLETE save, "Will you continue?").
+8. **The endings**: S1's and S2's ending scenes play no film (the decision of 20 Nov: only S3's in the Synchronology;
+   built 4 Dec, s2end: S1's clip table is cut unless film-ending-s1 is on, S2's always, `banks_build.end_table_cut_s2`:
+   S2's EDCPK.DAT is on no build and its file id 0x78 was a battle chip file on the all-in-one), and the switch skips their after-ending room (X1DREAM's COMPLETE save, "Will you continue?").
    *Recommended:* the films cut with phase 2's cuts.
 9. **Saving**: the Synchronology's file (SF3DEFS_nn with the campaign block, `SAVE_FORMAT.md` 11) is not built, so a save
    made in the cut reloads as one scenario (its version word, S2's). *Recommended:* the save stage next. The user, round 31 (24 Nov):
