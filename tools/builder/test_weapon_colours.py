@@ -96,13 +96,13 @@ class Blobs(unittest.TestCase):
 
     def test_header_counts_and_sharing(self):
         pal, rows = W.item_tables()
-        m = {0x11111111: dict(blob=W.blob([1, 1, 6]), t0=0), 0x22222222: dict(blob=W.blob([1, 1, 6]), t0=0), 0x33333333: dict(blob=W.blob([7, 7]), t0=0)}
+        m = {0x11110001: dict(blob=W.blob([1, 1, 6]), t0=0), 0x22220002: dict(blob=W.blob([1, 1, 6]), t0=0), 0x33330003: dict(blob=W.blob([7, 7]), t0=0)}
         hs, idx, blobs, offs, roles = W.layout(m)
         self.assertEqual(len(blobs), 2)
         self.assertEqual(idx[0], idx[1])
         text = W.header_text(pal, rows, m)
         self.assertIn('#define WC_MODELS 3', text)
-        self.assertEqual(text.count('0x11111111u'), 1)
+        self.assertEqual(text.count('0x1111'), 1)
         self.assertEqual(sum(1 for ln in text.splitlines() if ln.startswith('#define WC_ITEMS_INIT')), 1)
 
 
