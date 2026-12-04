@@ -119,8 +119,8 @@ Build 49 to 12 Nov 2026 the port extracted S1/S2 scene files with the wizard's s
 | Change | Files | Scenario |
 |---|---|---|
 | Titan defeatable with the Orb (JP behaviour) | S1 X013 | S1 |
-| Kahn controllable in Battle 11 | X1BTL111 | S1 |
-| Donhort controllable | X1BTL214–219 | S2 |
+| Kahn controllable in Battle 11 | X1BTL111 | S1 | **Built 3 Dec 2026: Tweak `CONTROL_KAHN`** (X007 x007_guest_control)
+| Donhort controllable | X1BTL214–219 (the data has him in 214-220) | S2 | **Built 3 Dec 2026: Tweak `CONTROL_DONHORT`** (X007 x007_guest_control)
 | S1 characters keep their real weapons in S2's final battle | X1BTL229 | S2 |
 | Penn / Penko join at level 9 | X031, X033 | S1 / S2 |
 | Silver Beak craftable in S1 | ITEM_CG, X002, blacksmith scenes | S1 |

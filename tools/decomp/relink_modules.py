@@ -35,7 +35,7 @@ their slot): its relink is the whole-system link.
 Tests: emu/system_lockstep.py --modules DIR [--image IMAGE.cue] (whole-file installs, emu/relink_norm.py), the
 power-on runs (emu/bootstep.py on an image with the modules), emu/relink_funcdiff.py (funcdiff on a relinked module).
 """
-import os, re, sys, json, struct, bisect, hashlib, argparse, collections, subprocess, tempfile, shutil
+import os, re, sys, json, random, struct, bisect, hashlib, argparse, collections, subprocess, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 for p in (os.path.join(ROOT, 'tools', 'sh2'), HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'text')):
@@ -835,15 +835,30 @@ def layout_backfill(x, secs, pins, lo, hi, islands, by_size=False):
 def layout_fit(x, secs, pins, lo, hi, islands, near=None):
     """layout_fit_(), and when a function finds no free part, again with each function put first into the parts only
     the files that overwrite it also overwrite (retail debug mode, 30 Nov 2026, O178: X003's functions an overlay
-    overwrites took the best-fitting free parts, among them the resident ones that the head's functions need)"""
+    overwrites took the best-fitting free parts, among them the resident ones that the head's functions need), and
+    when that fails too, with the most constrained functions (the fewest files overwriting their slot) placed first
+    into the lowest part they fit, then the same with the functions of one constraint in a seeded random order
+    (x3p, 4 Dec 2026: X003 with the debug mode and WIDE_MONSTER_IDS: at 15,368 bytes to place in 15,400 the best-fit
+    orders left pieces of 8 bytes that no function fits, and the class order places it; each try is deterministic,
+    the first that places is used. Where it still fails the message gives the bytes to place against the free bytes)"""
     try:
         return layout_fit_(x, secs, pins, lo, hi, islands, near)
     except RelinkError as e:
         if 'finds no free part' not in str(e): raise
-        try:
-            return layout_fit_(x, secs, pins, lo, hi, islands, near, specific=True)
-        except RelinkError:
-            raise e
+        need, room = FIT_STATS[0]
+        for mode in [True, 'class'] + [('shuffle', i) for i in range(1, SHUFFLE_TRIES + 1)]:
+            try:
+                return layout_fit_(x, secs, pins, lo, hi, islands, near, specific=mode)
+            except RelinkError:
+                pass
+        raise RelinkError(f'{e}; {SHUFFLE_TRIES + 2} other orders tried too (the functions an overlay '
+                          f'overwrites first, the most constrained first, seeded shuffles): the functions still to place need '
+                          f'{need} bytes and the free parts hold {room} (the relaxed sizes grow when '
+                          f'they move apart (bsr to jsr))')
+
+
+SHUFFLE_TRIES = 40
+FIT_STATS = [(0, 0)]                                # layout_fit_'s last (bytes still to place, bytes in the free parts)
 
 
 def layout_fit_(x, secs, pins, lo, hi, islands, near=None, specific=False):
@@ -880,7 +895,17 @@ def layout_fit_(x, secs, pins, lo, hi, islands, near=None, specific=False):
                 a0, a1 = max(cur, c0), min(s, c1)
                 if a0 < a1: free.append([a0, a1])
         cur = max(cur, e)
-    for n, (sz, al) in sorted(secs.items(), key=lambda kv: (kv[0] not in near, -kv[1][0], int(kv[0].split('.')[2], 16))):
+    FIT_STATS[0] = (sum(v[0] for k, v in secs.items() if k not in place), sum(g[1] - g[0] for g in free))
+    if isinstance(specific, tuple) and FIT_STATS[0][0] > FIT_STATS[0][1]:
+        raise RelinkError('finds no free part: the functions need more than the free parts hold')   # (no shuffle helps)
+    if isinstance(specific, tuple) or specific == 'class':   # (the functions with the fewest overwriting files first)
+        rnd = random.Random(specific[1]) if isinstance(specific, tuple) else None
+        cls = {n: len(lab(int(n.split('.')[2], 16), x.c[int(n.split('.')[2], 16)]['slot'])) for n in secs}
+        order = sorted(secs.items(), key=lambda kv: (kv[0] not in near, cls[kv[0]], rnd.random() if rnd else -kv[1][0],
+                                                     int(kv[0].split('.')[2], 16)))
+    else:
+        order = sorted(secs.items(), key=lambda kv: (kv[0] not in near, -kv[1][0], int(kv[0].split('.')[2], 16)))
+    for n, (sz, al) in order:
         if n in place: continue
         a = int(n.split('.')[2], 16)
         own = lab(a, x.c[a]['slot'])
@@ -891,7 +916,8 @@ def layout_fit_(x, secs, pins, lo, hi, islands, near=None, specific=False):
                 p = max(p, (near[n] + 4 - 4096 + al - 1) // al * al)
                 if not hybrid.near(near[n], p): continue
             if p + sz > g[1] or not lab(g[0], g[1]) <= own: continue
-            k = (-len(lab(g[0], g[1])) if specific else 0, g[1] - p - sz, p)
+            if isinstance(specific, tuple) or specific == 'class': k = (p,)          # the lowest part it fits
+            else: k = (-len(lab(g[0], g[1])) if specific else 0, g[1] - p - sz, p)
             if best is None or k < best[0]: best = (k, g, p)
         if best is None:
             raise RelinkError(f'{a:08X} ({sz} bytes) finds no free part' + (f' within a bra of its pin' if n in near else '')
