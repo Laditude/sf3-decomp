@@ -104,6 +104,25 @@ def shared_last_start():
         return 0.0
 
 
+def gate(a):
+    """(4 Dec 2026) block until a heavy start of N jobs is allowed machine-wide: physical memory >= PHYS_FLOOR + 1.5 GB a job and
+    commit headroom >= COMMIT_FLOOR + 1.5 GB a job, every disk >= DISK_IDLE_MIN % idle, START_GAP after the last heavy start
+    of any session (SHARED_STAMP); then stamp it. For agents and other sessions' scripts: run it right before the heavy
+    command. Exit 0 when allowed, 1 after --max seconds without it."""
+    t0 = time.time(); said = None
+    while True:
+        phys, commit_free = mem_free_gb(); need = JOB_MEM_MIN * a.jobs
+        idle, dname = disk_idle_min(); gap = time.time() - shared_last_start()
+        why = (f'memory: {phys:.1f} GB physical / {commit_free:.1f} GB commit free' if phys - need < PHYS_FLOOR or commit_free - need < COMMIT_FLOOR
+               else f'disk {dname} {idle:.0f} % idle' if idle < DISK_IDLE_MIN
+               else f'another heavy start {gap:.0f} s ago' if gap < START_GAP else None)
+        if why is None:
+            shared_mark_start(a.label); print('gate: go'); return 0
+        if why != said: print('gate: waiting for', why, flush=True); said = why
+        if time.time() - t0 > a.max: print('gate: still waiting after', int(a.max), 's'); return 1
+        time.sleep(10)
+
+
 def shared_mark_start(name):
     try:
         os.makedirs(os.path.dirname(SHARED_STAMP), exist_ok=True)
@@ -794,6 +813,9 @@ def main():
     p.add_argument('--min-free-gb', type=float, default=6.0, help='physical memory and commit kept free (GB)')
     p.add_argument('--io-max', type=int, default=2, help='most disk-heavy jobs (image builds, fitchecks) running at once; others are not held back')
     sub.add_parser('status')
+    p = sub.add_parser('gate', help='block until a heavy start is allowed machine-wide (memory, disks, 60 s after any heavy '
+                       'start), then record it; run it right before a heavy command outside the queue')
+    p.add_argument('--jobs', type=int, default=1); p.add_argument('--label', default='agent'); p.add_argument('--max', type=float, default=3600)
     p = sub.add_parser('wait', help='block until the named jobs end (done/failed/dropped), at most --max seconds; for agents: '
                        'call it in the foreground (repeat while it says "still waiting") instead of ending the turn, so no '
                        'wake-ups are spent while builds run')
@@ -801,6 +823,8 @@ def main():
     a = ap.parse_args(argv)
     if a.op == 'wait':
         sys.exit(wait(a))
+    if a.op == 'gate':
+        sys.exit(gate(a))
     if MAIN_CHECKOUT and a.op in ('add', 'run') and not (a.op == 'add' and a.tools):
         # from a worktree the queue is the real one (above), but a job's command runs from the RUNNER's checkout unless --tools
         # names another: refuse the two silent mistakes (a runner of a branch's tools; a job that runs main's tools by accident)
