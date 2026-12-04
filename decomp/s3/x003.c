@@ -12,6 +12,7 @@
 #include "text_icons.h"    /* TI_COLOURS (colours 17, 18), TI_ICONS (the icon codes) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
 #include "config_page.h"   /* (options2a) Text Pause (x003_expand) and Instant, Message Speed 4 (x003_task) */
+#include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the sky outdoors in the field's first person (FPV_ACTIVE, FP2) */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
@@ -1957,7 +1958,7 @@ ORIG(0x060379D8) void x003_task(void)
     s1st_14720();
 }
 
-#if OPT_FIRST_PERSON
+#if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
 /* OPT_FIRST_PERSON (X006's first person; here in the dead tail of x003_task's slot, as X006's tails have no room left in the
  * Definitive build), after the polygon map each frame (x006_frame; also for a map drawing its blocks by its own hook 1, as S3's
  * Flagship Deck does): what is above the horizon in first person (camera mode GS +0x11E = 3), on the back screen, one colour a
@@ -1967,14 +1968,25 @@ ORIG(0x060379D8) void x003_task(void)
  * day's at half each channel, dark navy to a slate horizon (a map's scrolling plane, header byte 0 bit 3, is a ground: the
  * sea, Garzel's mist, drawn below the horizon over the back screen). The table is written when its first word isn't the
  * wanted one. Out of first person a table of ours is put back as 1ST left it (0x0600DED0: one colour, the slot's first word
- * black; its other words zero, as the display's set-up cleared them) */
+ * black; its other words zero, as the display's set-up cleared them). OPT_FIRST_PERSON_VIEW (FP2, round 89): the day sky while the
+ * field's first person is in force (FPV_ACTIVE; indoors it never is, FP1), from x006_frame too */
 HELPER(0x06038740)
 ORIG(0x06038740) void x003_fp_sky(void)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054);
     volatile u16 *t = (u16 *)0x25E59E00;
+#if OPT_FIRST_PERSON
     s32 i, c, v, k = x006_fp_ceiling(gs);
-    u32 want = k < 0 ? 0x12F2CF00 : 0x92F2CF00, now = MEM32(0x060FFD6C);
+#else
+    s32 i, c, v, k = -1;
+    (void)gs;
+#endif
+    u32 want, now = MEM32(0x060FFD6C);
+#if OPT_FIRST_PERSON_VIEW
+    if (k < 0 && MEM8(FPV_ACTIVE))      /* the field's first person (FP2): the day sky (the field has no battle kind) */
+        k = 0;
+#endif
+    want = k < 0 ? 0x12F2CF00 : 0x92F2CF00;
     for (i = 0; i < 240; i++) {
         c = i < 128 ? i : 127;
         v = k == 1 ? ((127 - c) >> 4) * (1 << 10 | 1 << 5 | 1) : (20 << 10 | 8 << 5 | 4) + ((c >> 4) << 10) + ((c >> 3) << 5) + (c >> 3);
@@ -1989,7 +2001,9 @@ ORIG(0x06038740) void x003_fp_sky(void)
     MEM32(0x060FFD6C) = want;
     MEM32(0x25F800AC) = want;           /* (registers 0xAC, 0xAE in one write, as SGL's DMA of its copy writes them) */
 }
+#endif
 
+#if OPT_FIRST_PERSON
 /* OPT_FIRST_PERSON (X006's first-person sky): a battle's kind by its id (GS +0x18), 0 a day sky, 1 indoors, 2 a night sky
  * (data/first_person_indoor.csv, data/first_person_night.csv -> first_person.h). Here, in the dead tail of x003_task's slot
  * (X003 is resident wherever X006 runs), as X006's tails have no room left in the Definitive build */

@@ -10,7 +10,9 @@
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the view window nearer in the field's first person (FPV_ACTIVE) */
 #if OPT_FIRST_PERSON
 #define x003_fp_kind CALLF(0x0603882C, s32, (s32))   /* the battle's kind: 0 day, 1 indoor, 2 night (X003 HELPER) */
-#define x003_fp_sky  CALLF(0x06038740, void, (void))  /* first person's sky and ceiling (X003 HELPER) */
+#endif
+#if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
+#define x003_fp_sky  CALLF(0x06038740, void, (void))  /* first person's sky and ceiling (X003 HELPER; FP2: the field's too) */
 #endif
 #if OPT_MAGIC_RANGE_DISPLAY
 /* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (decomp/include/magic_range.h): while it is shown its masks are set, and a tile
@@ -898,7 +900,7 @@ ORIG(0x06044E44) void x006_frame(void)
             x006_quads_draw();
     } else
         MEM8(SLAVE_BUSY) = 0;
-#if OPT_FIRST_PERSON
+#if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
     x003_fp_sky();
 #endif
     s1st_slave_func(0x06044E38, 0);
