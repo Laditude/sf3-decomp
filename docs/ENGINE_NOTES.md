@@ -272,6 +272,29 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   temporary full member; OPT_GUEST_CHAR_* does that for a character a mod adds for a guest. The user's real S2 saves
   hold battles saved mid-way in 223-226 (Work/saves ExternalBackupRAM-Sc2-Ch5/Ch6.bin, flag 0x109; save +0x1C scene,
   +0x24 battle id, +0xC98 the 34 monster records).
+- (code and data, 3 Dec 2026, control-tweaks) **Guests that are characters: Donhort (S2) and Kahn (S1)**, by Work/data/S1 and
+  S2 battle_units.csv: Donhort (character 32 = 0x20) is a side-0 guest slot (code 0x5B) in X1BTL214-220 (S2 battle ids 54-60,
+  "battles 14-20"; in 218 also a -3 override slot of table 4), Kahn (10) one in S1's X1BTL111 (battle 11, slot 28; Julian 7 is
+  the other guest there, slot 29), none in any other S1 file. X012 x012_deploy_monsters sets the AI flag +0x96 for them
+  (side 0). S2's scene C clears it, in X1BTL214-220, for Zero (X1BTL215, record 0x1B), Hera (X1BTL216, 0x21) and the units
+  0x92-0x96 of 216 (the five side-7 units) and for no one else (read in decomp/s2/scenes, not run): Donhort's
+  scene hooks only steer him on AI turns (record +0x47, the unit he follows, X1BTL215/217/218/219's per-unit hook, f_0605E4A0's
+  message by his HP); S1's X1BTL111 sets Kahn's flag (f_0605E4B0) and clears it (f_0605E620, after the cutscene of flag
+  0x49b). Readers of +0x96 in the modules: X007's control test (0x0605A792) and X013 x013_ko (a monster put down by a unit with
+  the flag drops nothing: `KILLER[0x96] == 1`). X013 x013_is_character takes ids 0-59 whatever the flag, so a controlled
+  character earns EXP and uses items as any (a monster guest can't). OPT_CONTROL_DONHORT / OPT_CONTROL_KAHN give the unit to the
+  player in x007_guest_control (u < 0x80, side 0; Donhort in a BANK_BATTLE_S2 battle, Kahn in a BANK_BATTLE_S1 battle with
+  game state +0x18 == 11: the battle ids are the same in every build, SCENARIO_BANKS 15.3). (r85 CT1, the owner: "the drop is received by the Guest") A
+  guest x007_guest_control gives to the player now drops what it defeats as a force member does: x013_ko (0x0608009C) takes the killer as a
+  character when `x007_guest_control(KILLER, record)` (decomp/include/guest_control.h, moved out of x007.c, shared) and no longer stops at
+  `KILLER[0x96] == 1`; the item goes into the drop list (0x0602A360) and X007's `x007_items_receive` (0x0605BF1C, after the unit's action,
+  called with the acting unit = the guest) puts it in the guest's first free item slot (x002_item_add: record +48, the same slots in a monster
+  record) with message 0x973; with the fourth slot taken (+54) the force member's full-bag route: message 0x972, the guest picks one to
+  drop (0x974, x011_item_pick), the dropped one goes to the deals (x002_deal_add) with 0x975, a cancel offers to leave the new item (0x97B),
+  then it goes to the deals (0x976). Not run: whether x011_item_pick works for a monster record. Round 84 DK1: a mod that adds one of
+  the five characters for its guest keeps round 37's rule (the build sets OPT_GUEST_CHAR_<GUEST> = id + 1, now also DONHORT and
+  KAHN: that character is a full member for its stint) and DK1 adds the conflict: that guest's Tweak can't be on with the mod
+  (catalog.py guest_blocks, a plan conflict).
 - Who attacks whom comes from the per-side masks (X012 0x06074920): two AI armies fighting each
   other needs data only. Examples: S2 battle 218 (Basanda's side 1 vs the Rainblood pieces, side 4);
   S2 222–226 (Domaric's White Knights, side 6, allied with the player).

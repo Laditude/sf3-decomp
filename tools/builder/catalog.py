@@ -70,13 +70,17 @@ KEEP_FIELDS = {'names': ('SAVE_KEEP_NAMES', 57 * 15), 'specials': ('SAVE_KEEP_SP
                'turns_regen': ('SAVE_KEEP_TURNS_REGEN', 60 * 3), 'resistances': ('SAVE_KEEP_RESISTANCES', 60 * 8),
                'element': ('SAVE_KEEP_ELEMENT', 60 * 1), 'weapon_types': ('SAVE_KEEP_WEAPON_TYPES', 60 * 4),
                'accessory_types': ('SAVE_KEEP_ACCESSORY_TYPES', 60 * 4), 'class_rest': ('SAVE_KEEP_CLASS_REST', 60 * 11)}
-# (26 Nov 2026, the user, round 37: "A), unless the character (Domaric/Melinda/Rogan) has been added by a mod, in which case
-# they're treated as a full party member for their temporary stint") the guests a mod can add as a character of its own, in
-# its manifest's "guest_characters": {guest: the character's engine id}. With the guest's control item on, the build's
-# switch GUEST_CHAR_<GUEST> = id + 1 makes that character a full member while the game deploys it as a computer-controlled
-# guest (decomp/include/options.h). The Royal Guards are no character, so not here
+# (26 Nov 2026, round 37: "A), unless the character (Domaric/Melinda/Rogan) has been added by a mod, in which case they're
+# treated as a full party member for their temporary stint"; 3 Dec 2026, round 84, DK1 ADDS: "There should be an individual
+# tweak for all of the mentioned characters. If the player also installs the relevant character mod, that mod would need to
+# prevent its related Tweak switch from turning on.") the guests a mod can add as a character of its own, in its manifest's
+# "guest_characters": {guest: the character's engine id}, each with its control Tweak and the engine switch: a mod ON naming
+# the guest sets GUEST_CHAR_<GUEST> = id + 1 (that character is a full member while the game deploys it as a computer-controlled
+# guest, decomp/include/options.h), and that mod with the guest's Tweak is a conflict (guest_blocks(): a "bad" plan issue on the
+# Tweak with a Turn off). The Royal Guards are no character, so not here
 GUEST_CHARACTERS = {'domaric': ('control-domaric', 'GUEST_CHAR_DOMARIC'), 'rogan': ('control-rogan', 'GUEST_CHAR_ROGAN'),
-                    'melinda': ('control-melinda', 'GUEST_CHAR_MELINDA')}
+                    'melinda': ('control-melinda', 'GUEST_CHAR_MELINDA'), 'donhort': ('control-donhort', 'GUEST_CHAR_DONHORT'),
+                    'kahn': ('control-kahn', 'GUEST_CHAR_KAHN')}
 GUEST_CHAR_IDS = range(0, 127)  # engine character ids (registry_chars.h: 0-126; 60 the leader alias, 127 the scratch record)
 STORAGE_HEAD = 4                # the storage block's head in the save
 SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.h SU_BLOCKS_AT; 24 Nov 2026: + the place's name)
@@ -640,12 +644,13 @@ def off_switches(cat, template, on):
 
 
 def guest_switches(cat, on):
-    """(26 Nov 2026) GUEST_CHAR_<GUEST>=id+1 for each guest whose control item is ON and that an item ON names in its
-    "guest_characters" (the first such item, in the order given; guest_clashes() reports a second)"""
-    onset, out = set(on), []
+    """(26 Nov 2026, restored 3 Dec 2026) GUEST_CHAR_<GUEST>=id+1 for each guest an item ON names in its "guest_characters"
+    (the first such item, in the order given; guest_clashes() reports a second); no Tweak is needed: the character the mod adds
+    is a full member for its stint whether or not the Tweak is wanted (the Tweak is then blocked, guest_blocks())"""
+    out = []
     for g, (ctl, sw) in GUEST_CHARACTERS.items():
         ids = [cat.items[i]['guest_characters'][g] for i in on if g in (cat.items[i].get('guest_characters') or {})]
-        if ctl in onset and ids: out.append(f'{sw}={ids[0] + 1}')
+        if ids: out.append(f'{sw}={ids[0] + 1}')
     return out
 
 
@@ -655,6 +660,16 @@ def guest_clashes(cat, on):
     for g in GUEST_CHARACTERS:
         who = [cat.items[i]['name'] for i in on if g in (cat.items[i].get('guest_characters') or {})]
         if len(who) > 1: out.append((g, who))
+    return out
+
+
+def guest_blocks(cat, on):
+    """(3 Dec 2026, round 84, DK1) [(guest, its control Tweak's id, [the names of the items ON that add the guest as a character
+    of their own])] for each guest whose Tweak is ON while such an item is: a mod for the same character prevents its Tweak"""
+    onset, out = set(on), []
+    for g, (ctl, sw) in GUEST_CHARACTERS.items():
+        who = [cat.items[i]['name'] for i in on if g in (cat.items[i].get('guest_characters') or {})]
+        if ctl in onset and who: out.append((g, ctl, who))
     return out
 
 
@@ -673,7 +688,7 @@ def soundtrack_switches(on):
 
 
 def build_switches(cat, template, on, settings=None):
-    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches() and off_switches()"""
+    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches(), soundtrack_switches() and off_switches()"""
     return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(guest_switches(cat, on)) | set(soundtrack_switches(on))
                   | set(off_switches(cat, template, on)))
 
@@ -1576,6 +1591,9 @@ def plan(cat, sel, env):
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
                        'text': wording.t('msg.plan.guest_character_clash', name=cat.items[GUEST_CHARACTERS[g][0]]['name'], mods=_and().join(who))})
+    for g, ctl, who in guest_blocks(cat, on):              # (3 Dec 2026, round 84 DK1) a mod adding the guest as a character blocks its Tweak
+        issues.append({'level': 'bad', 'item': ctl, 'fix': {'disable': ctl}, 'tech': f'guest_characters {g}: {who} <-> {ctl} (both on)',
+                       'text': wording.t('msg.plan.guest_character_block', name=cat.items[ctl]['name'], mods=_and().join(who))})
     fsel = dict(sel, disc_minutes=int((settings.get('film-space') or {}).get('disc') or 80) if 'film-space' in on else 80,
                 film_forms={m['switches'][0]: (settings.get(i) or {}).get('form') for i, m in cat.items.items()
                             if i in on and m['switches'] and m['switches'][0] in _films_mod().SWITCHES
