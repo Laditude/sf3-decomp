@@ -2,7 +2,7 @@
   "format": 2,
   "id": "enemy-levelling",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,8 +10,16 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "ENEMY_LEVELLING"
   },
   "x-type": "Growths",
-  "x-decided": "13 Nov 2026 (the user, item sheet): an enemy levels up whenever it starts a combat action (friendly spells too); gains from its base character in a new monster-table column (enemies will later get all of a member's parameters); no cap on levels gained per battle (assumed: the engine's own caps, level 99 and the stat caps, as members); a level-up message, no status-window mark; no gold or item change (the EXP rise is enough); spell levels don't rise; allied monsters and dragons included; bosses at 15 %; done = in a test battle levels and stats rise as set and the EXP is right."
+  "x-decided": "13 Nov 2026 (the user, item sheet): an enemy levels up whenever it starts a combat action (friendly spells too); gains from its base character in a new monster-table column (enemies will later get all of a member's parameters); no cap on levels gained per battle (assumed: the engine's own caps, level 99 and the stat caps, as members); a level-up message, no status-window mark; no gold or item change (the EXP rise is enough); spell levels don't rise; allied monsters and dragons included; bosses at 15 %; done = in a test battle levels and stats rise as set and the EXP is right.",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "ENEMY_LEVELLING"
+  ],
+  "x-built": "4 Dec 2026 (branch enemy-levelling), basic form for the first sample: engine switch ENEMY_LEVELLING (decomp/include/options.h; in no preset). X013 only: x013_action calls the helper x013_enemy_level (HELPER, ELV helper address in x013.c) after the script's start command: a monster (unit id above 59, allied monsters and dragons included) gains a level at the start of any combat action, a boss (X012 export 57) on 15 in 100 of its actions; level +1 (record +0x13, to 99); base attack, defence, agility (+0x14..+0x16) + 10 % of themselves each, at least 1, up to 250; x002_recompute; the game's level-up line (message 0x91F) in the script. HP, MP, spells, gold and items unchanged. The per-monster growth column is not built."
 }

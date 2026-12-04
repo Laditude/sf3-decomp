@@ -246,6 +246,10 @@ S1_X007_ROOM = 2168                                  # before BATTLE_ADDR (S1's 
                                                      # transplant.build; it was 2,176, 8 bytes spare, until Retail debug mode in the Synchronology
                                                      # build was 6 over; `banks` put_in_region still checks the real size)
 S1_X013_ROOM = 1920                                  # before the region's end
+# (4 Dec 2026, x14t) X014: Scenario 2's stage lists (10 lists of 64 bytes: 41 maps; Scenario 1's fit S3's scenery table) go after
+# X014's code in its region (battle_builds), so the relink leaves them the region's end. Without it layout_fit filled the region
+# to its end (CHANGING_WEATHER's helper tipped it) and the all-in-one's `banks` step stopped, which no fit check could see
+S2_X014_ROOM = 640                                   # `banks` put_in_region still checks the real size (64 bytes a list)
 BT_S1_RULES, BT_NO_SETS, BT_S2_RULES, BT_SLOTS_40 = 1, 2, 4, 8   # banks.h BANK_BT_*
 STUB = bytes.fromhex('d001402b00090009')           # a scene file's slot: mov.l @(pc),r0; jmp @r0; nop; nop; .long target
 # S1's engine functions its battles use that S3 lacks (tools/port/transplant.py, the port's choice of them): S1's own
@@ -699,6 +703,8 @@ def fresh_new():
     sys.path.insert(0, HERE)
     import gen_config_page
     gen_config_page.write(os.path.join(dst, 'include', 'config_page_text.h'))
+    import gen_area_text      # (3 Dec 2026, CP7) the Cleave / Pierce notice's sentence, the same way
+    gen_area_text.write(os.path.join(dst, 'include', 'area_text.h'))
     main_map = os.path.join(BANKS, 'layer', 'banks_map.h')    # (every layer's stubs are where it says: `layer`)
     own_map = os.path.join(LAYER, 'banks_map.h')              # the scenario's own (23 Nov 2026: the PD's layer has the
     if os.path.exists(own_map) and stubs_match(main_map, own_map):    # campaign block 44 bytes later: BANK_ACTIVE)
@@ -1043,7 +1049,7 @@ def relink(a):
     # X026's layout_fit filled its region to 0x0607D5E4 and `banks` stopped; the fit check, which runs no `banks`, passed)
     x3 = ms['X003']
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
-                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
+                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM, 'X014': S2_X014_ROOM,   # no items' text)
                             'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
     relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, item_text_hole())}
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
@@ -2532,6 +2538,31 @@ def end_table_link(scenes, ids, rep):
                 "has its first pair -1: no clip plays (FILM_END_S1 off)"))
 
 
+def end_table_cut_s2(scenes, rep):
+    """S2's X1ENDING clip table cut (4 Dec 2026, s2end): the scene's calls to the movie player (X049, S2's code at 0x0605F0xx)
+    name file id 0x78 itself (S2's EDCPK.DAT) and take a (start sector, end mark) pair per clip from the table at 0x06061498
+    until a start of -1. No build carries EDCPK.DAT (no plan names it), so on the all-in-one 0x78 is S1/S2's CBP16.CHP (a
+    battle chip file: garbage blocks beside the credits, syn2) and on S2's Standalone it is an S3 file. The first pair takes -1:
+    the loop plays nothing and the ending goes on to its credits (the owner, 20 Nov: only S3's ending film plays in the
+    Synchronology). SCENES gets a copy (Work/banks/s2link) of the file"""
+    idx = json.load(open(os.path.join(WORK, 'decomp_build', SCEN, 'originals', 'index.json')))
+    n = next((os.path.basename(v['file']) for x, v in idx.items() if x == 'X1ENDING.BIN'), None)
+    if n not in scenes: sys.exit('S2 X1ENDING.BIN is not among the scene files')
+    d = bytearray(open(scenes[n], 'rb').read())
+    at = 0x06061498 - 0x0605E000
+    pairs = [struct.unpack_from('>II', d, at + 8 * k) for k in range(40)]
+    ends = [k for k, (a, _) in enumerate(pairs) if a == 0xFFFFFFFF]
+    if not ends or pairs[0][0] != 0x42C or pairs[0][1] != 0x82:
+        sys.exit(f'S2 X1ENDING: the clip table at 06061498 is not as expected (first pair {pairs[0][0]:#x}/{pairs[0][1]:#x}, ends {ends})')
+    struct.pack_into('>I', d, at, 0xFFFFFFFF)
+    d_out = os.path.join(BANKS, SCEN.lower() + 'link')
+    os.makedirs(d_out, exist_ok=True)
+    scenes[n] = os.path.join(d_out, n)
+    open(scenes[n], 'wb').write(d)
+    rep.append(f"S2 X1ENDING: the clip table at 06061498 has its first pair -1 (its {ends[0]} clips of EDCPK.DAT, file 0x78, "
+               "which no build carries): no clip plays")
+
+
 def link_scenes(scenes, rep):
     """the words naming SF3X's cartridge code in the built S1 scene files, linked to what replaces it (12 Nov 2026):
     the battle headers' terrain slots 37-40 and the three S1 battle functions the scenes call to S1's own code in S1's
@@ -2794,6 +2825,7 @@ def image(a):
     built = dict(scenes)                                   # (each scene file's build, before the link step: image_files)
     scenes.update(link_scenes(scenes, rep))
     if SCEN == 'S1': end_table_link(scenes, ids, rep)
+    if SCEN == 'S2': end_table_cut_s2(scenes, rep)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
@@ -2906,6 +2938,7 @@ def all_dirs(rep, base='original'):
         built = dict(scenes)                               # (each scene file's build, before the link step: image_files)
         scenes.update(link_scenes(scenes, rep))
         if SCEN == 'S1': end_table_link(scenes, ids, rep)
+        if SCEN == 'S2': end_table_cut_s2(scenes, rep)
         for n in ids:
             if n not in files: files[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
         art = pl.get('art_files', {})                  # (the art pass: the kept looks' models, S3's sprite entries)

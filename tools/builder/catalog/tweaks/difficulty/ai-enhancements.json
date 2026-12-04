@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "ai-enhancements",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "AI",
+  "x-requested": "2 Dec 2026 (the user, sheet NA8, round 82): \"A), but plan for B and other AI enhancements that we can introduce.\" (B: \"Teach the AI to aim areas to catch the most units\".)",
+  "x-open": "Planned only. First entry: enemies with a Cleave or Pierce weapon aim it to catch the most of your units (today they aim at one unit and the area hits what it covers; decomp/s3/x012.c x012_best_attack_cell, x012_ai_score_targets). Other enhancements are to be agreed one by one (each a gameplay choice for the sheet)."
+}

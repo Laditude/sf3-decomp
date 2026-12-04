@@ -147,6 +147,8 @@ template, target, mods and options, and the discs it came from.
 A template is a starting point, shown at the top of the tree. **The builder opens on Definitive.** Base, the original Scenario 3 rebuilt with nothing on (a plain build changes nothing), is a developer item: it shows only with "Show developer items" on. In every other template (the four single-scenario Definitive Editions, Definitive, Enhanced) **Core is on**: the campaigns, fixes and quality-of-life changes that suit the template, which you can't switch off (a template lists no Core item itself; it only says which it leaves out). Beyond Core, a template turns on whatever else it names, and you can switch those off. Everything except Base
 is **planned** for now: you can choose it, plan with it and see its limits, but it can't be built yet.
 
+**Building Definitive (4 Dec 2026).** Tick the **Developer Template** box (the same setting as "Show developer items"). Ten of Definitive's parts are still marked planned: the Scenario 1, 2 and Premium Disc campaigns, the title screen art, the unified save, the extended monster list, Unpromoted Classes, the extended item and specials lists, and Bestiary Trackers. Without the box the plan refuses the build for them. With it the build includes them: the plan lists them as a warning ("Developer: this build includes 10 changes still planned, not finished") and the Build button works. Every Definitive image so far was made this way (from the command line: `build.py definitive --force`). Every other choice is yours: tick or untick any mod or tweak, such as Enemy Levelling, Changing Weather and the Blacksmith. **Weapon Colours** is on by default (its data moved from X014 to X039 the same evening, so it has room).
+
 | Template | What it is | Status |
 |---|---|---|
 | **Definitive Standalone**: Definitive Standalone: Scenario One, Two, Three and Premium Disc (formerly the Complete editions) | that scenario alone, as a standalone disc on the rebuilt Scenario 3 engine: **the same experience as that scenario's campaign on the Definitive disc** (the user, 16 Nov 2026), with the same fixes and quality-of-life changes on by default (you can change them), the same Extensions (Scenario One and Two: the Extended specials list, with the Definitive's numbers for Flame Prison and Demon Call, and the extended item list) and only the items that suit that scenario. The builder derives this from the Definitive (see "What a standalone has" below), so the two can't drift apart. It boots to the scenario's own title (not yet in the builds: Scenario One and Two still start from Scenario 3's title, Gabriel's room and file menu, with the opening film you chose; their own title is built for testing (`BANKS_OWN_TITLE=1`): Scenario 1's file menu after it stopped on a module loaded at the wrong address, fixed 22 Nov (proved in the emulator, not yet on a rebuilt image), and Scenario 2's dialogue windows are still drawn wrong, so the default stays: `SCENARIO_BANKS.md` 13.3), plays start to finish, ends with the COMPLETE save and the closing lines, and goes back to its own title (Definitive Standalone: Scenario Two ends there: Scenario 3 isn't on the disc). It uses Scenario 3's save layout and the 60 characters of the unified table, so it runs on a Saturn **without** the 4 MB cartridge | planned (Scenario One and Two: the builder's recipe runs from the command line for now, see "How a Definitive Standalone S1 or S2 build works" below) |
@@ -676,6 +678,29 @@ a character can hold); **Test in Beetle** films the new weapon's attack in a rea
 Limits shown on the page: four weapons a character; a model at most 512 polygons (more crashes the battle when the
 character is attacked) and about 112 KB of textures. Humans go on humans and centaurs on centaurs; flying, round
 and robot characters aren't offered yet.
+
+## Weapon Colours (4 Dec 2026; Core > Quality of life, on in the Definitive and Enhanced presets)
+
+In combat scenes each weapon is drawn in the colours of the item its unit holds, as the item's icon shows them (the metal, the handle, the guard and, where the
+item has them, the tip, the jewel and the pommel): two swords on the same character look different. Colours only; no weapon changes shape. The flat
+(untextured) polygons of every weapon take the item's colours, and, since the second step (4 Dec), so do the weapon's own textures: the game tints
+each of those textures by its part's role (blade, handle, guard, tip, jewel, pommel), keeping its brightness, in memory as the model loads (a few hundred to a few
+thousand texels, a few milliseconds; Turk's anchor, which is part of his body, about 46 ms) before the picture is drawn: the textured heads and blades of axes, tomahawks, maces, blades,
+wands, shells and the rest now take them too. What stays as it is: a texture the character's body draws too (copying it would
+cost disc reads), a rod's or glove's jewel and plate, gems and bands, and weapons and items the model table does not know (a new character's pack). Works in
+the Scenario 1 and 2 Standalones and the all-in-one too (their own items, such as the Gladius, have colours); it needs no other item. The colours of each
+model are worked out from your Scenario 3 and Premium Disc discs while the image is built; nothing is read from the disc during play. Needs the Scenario 3
+disc linked.
+
+## Blacksmith (4 Dec 2026; Mods, off in every template: tick it)
+
+Speaking to Scenario 3's blacksmiths opens a menu of four choices with the shop's icons: **Craft** (the Give icon, up) is the blacksmith as he is: hand over a
+crafting material, pick the character, he makes a weapon; **Reforge** (Take, left) is the same with a crafted weapon in place of the material, and that weapon
+stands for the material it was made from (price: the usual crafting price for the type of weapon the character wears, plus a quarter of the material's
+purchase price); **Request** (Special Deal, down): pick a character and the blacksmith lists every craftable item that character can equip, each at the item's price
+plus half the material's, bought at once with no material used; **Temper** (Repair, right) is not built yet and its icon is left out. A finished order waiting
+from before is handed over first, then the menu. Not built yet: Temper, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the
+Premium Disc (they keep their own, old forge). The labels are four lines the build puts into the text banks.
 
 ## Compact films and No FMV (26 Nov 2026)
 

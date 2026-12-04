@@ -80,6 +80,9 @@ folder.tweaks.graphics.name	Graphics
 folder.tweaks.immersion.description	Changes that make the games feel more consistent and alive. All off unless you tick them.
 folder.tweaks.immersion.name	Immersion
 folder.tweaks.name	Tweaks
+game.area.cleave	Cleave
+game.area.pierce	Pierce
+game.area.took	{unit} took {damage} {kind} damage from {attacker}!
 game.campaign.challenge.info	Premium Disc battles...
 game.campaign.challenge.info_off	Challenge Battles aren't built yet.
 game.campaign.challenge.name	Challenge Battles
@@ -242,6 +245,9 @@ item.actor-tint-fix.changes	A 33rd tinted cutscene actor is refused instead of w
 item.actor-tint-fix.description	A 33rd actor added to the cutscene tints writes past the 32-entry table (X022 0x06071B80). The fix prints the "full" message and returns. No scene adds more than 3.
 item.actor-tint-fix.name	Tinted cutscene actors
 item.actor-tint-fix.summary	A 33rd tinted cutscene actor is refused instead of written past the tint table.
+item.ai-enhancements.description	Planned. First: enemy units aim area attacks (Cleave, Pierce) so that they catch the most of your units, where today they aim at one unit and the area hits whatever it covers. Other AI enhancements to be agreed one at a time.
+item.ai-enhancements.name	AI Enhancements
+item.ai-enhancements.summary	Planned: enemies aim area attacks to catch the most of your units, and other AI improvements.
 item.base.changes	Nothing: the rebuilt game with no changes from the original
 item.base.description	The original Scenario 3, rebuilt from the project's source code with nothing changed: no fixes, no extras. It plays like the original disc, and it is what the builder starts on. Choose another template to add fixes and changes.\n\nFor now it is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today; the project is moving to building from the raw original discs.
 item.base.limit.characters.label	Characters a save holds
@@ -310,9 +316,9 @@ item.carry-item-shift-fix.changes	Carried item counts follow their own item when
 item.carry-item-shift-fix.description	When a new game starts from a finished save, the game turns the items you carried into the new game's items. It reads each count one item too early, so every carried count lands on the next item (20 Large Mithril become Small Mithril, the carry list's items get the wrong flags, and the rest are sold at the wrong item's price). The fix reads each item's own count.
 item.carry-item-shift-fix.name	Carried item counts
 item.carry-item-shift-fix.summary	Items carried over from a finished game arrive as the right items.
-item.changing-weather.description	The weather changes every time the player completes a battle or leaves a settlement.\n\nWhat weather the engine can show, and where, is being researched; the details come to the item sheet.
+item.changing-weather.description	After every battle you finish, the weather is rolled again: clear 70 %, rain 10 %, storm 10 %, snow 10 %. It stays the same until the next battle ends, and it is kept in your save.\n\nWhat it does in a battle (indoor battles are left out: the caves, ruins, shrines, prison, train hold and so on of the first-person camera's list):\n- The battle map and the combat scenes are tinted: rain a dim grey-blue, a storm darker still, snow a cold bright white. In snow the combat snowfall also runs on every map (the original has it on four).\n- Rain: every unit resists Fire 15 % more and Spark and Ice 10 % less. Storm: every unit resists Fire and Ice 15 % less. Both sides, spells and specials alike.\n- Snow: Snow Freeze's check is on, as if that Tweak were chosen, on cells with snow textures only.\n\nNot in yet: leaving a settlement does not roll the weather, towns and the world map show nothing, and rooms are not tinted. The engine has no rain or storm particle effect; the tint stands in for it.\n\nA Tweak: off by default.
 item.changing-weather.name	Changing Weather
-item.changing-weather.summary	The weather changes each time you finish a battle or leave a settlement.
+item.changing-weather.summary	The weather changes after each battle: tints combat scenes and shifts fire, ice and spark resistances.
 item.chapter-death.description	A recruited member who falls stays in the force but can't be deployed (greyed-out portrait) until their force's next chapter starts; churches find no dead members to raise.\n\nA chapter starts at the game's chapter title scene and its save prompt; the fallen of that force come back at full HP. In Synchronology only the force whose chapter it is gets its members back.\n\nGuests don't count, only recruited members.\n\nWhen a key character falls (the battle is lost), a game over screen replaces the original's church restart and takes you to load your last save.\n\nNeeds one bit per character in the save; the builder shows the save and RAM change.
 item.chapter-death.name	Chapter Death
 item.chapter-death.summary	Death lasts until the end of the current chapter.
@@ -666,6 +672,9 @@ item.four-icon-cursor-fix.changes	The four-icon cursor resets the other three ic
 item.four-icon-cursor-fix.description	The four-icon cursor resets the icon records by the cursor's index instead of the loop's, so the icon under the cursor is reset three times and the others never (X008 0x0605A1F0 and its copies in X023, X024 and X027). Nothing on the discs calls it; a mod using it would get the icons it expects.
 item.four-icon-cursor-fix.name	Four-icon cursor
 item.four-icon-cursor-fix.summary	The four-icon cursor resets the other three icons, not the one under it three times.
+item.friendly-fire.description	Will include allies in range and optionally allow allies to be targeted with attacks. No XP is provided for attacks reducing HP of units on the same team, unless they have a Berserk or Charm condition - not from friendly targeting.
+item.friendly-fire.name	Friendly Fire
+item.friendly-fire.summary	Allies in range are hit by attacks, and allies can optionally be targeted.
 item.friendship-counter.description	On the Friendship page of the status screen, shows friendship points: beside every member in the list (the points they have with the character whose page it is), or only for the selected pair, beside the friendship level (the Place option). The level's name takes its level's colour: white, teal, blue, hot pink, and Soulmate's cycling colours. The place can also be changed in the game's second options page.
 item.friendship-counter.name	Friendship Counter
 item.friendship-counter.setting.place.choice.level	Beside the level
@@ -888,6 +897,11 @@ item.model-texture-copy-fix.name	Big combat model textures
 item.model-texture-copy-fix.summary	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place.
 item.new-attack-targetting.description	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
 item.new-attack-targetting.name	New Attack Targetting
+item.new-attack-targetting.setting.area.choice.a	A: the combat scene shows only the unit aimed at; each other unit hit takes its damage on the battle map afterwards, one notice after another
+item.new-attack-targetting.setting.area.choice.b	B: one combat scene per unit hit, one after another
+item.new-attack-targetting.setting.area.choice.off	Off (a weapon hits only the unit aimed at)
+item.new-attack-targetting.setting.area.help	What the combat scene shows when a Cleave or Pierce weapon hits several units. Fixed when the disc is built.
+item.new-attack-targetting.setting.area.label	Cleave and Pierce: combat scene
 item.new-attack-targetting.summary	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
 item.new-opening-menu.changes	The menu after Start game on the opening menu
 item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nGaiden Chapters: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. The single-scenario Definitive Editions don't have this list: each boots to its own scenario's title.
@@ -1358,6 +1372,9 @@ item.voice-timing-fix.changes	The Dark Priest's combat voice lines hold the scen
 item.voice-timing-fix.description	A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible.
 item.voice-timing-fix.name	Voice lines move on on time
 item.voice-timing-fix.summary	The Dark Priest's combat voice lines hold the scene for their own length.
+item.weapon-colours.description	In combat scenes the weapon a unit holds is drawn in the colours of its item: the metal of the blade, the handle, the guard and, where the item has them, the tip, the jewel and the pommel, as the item's icon shows them. Two swords on the same character look different.\n\nColours only: no weapon changes shape. Bows, bolts and shells, claws, gloves and other weapons with textures keep their own look for now.
+item.weapon-colours.name	Weapon Colours
+item.weapon-colours.summary	Shows each weapon in combat in its item's colours.
 item.weapon-rank.description	A weapon's description shows its attack rank and magic rank as letters after the weapon type, for example "Rod (A/C) - Dispel L1": C, B and A (and S, which no weapon has yet), with "-" for no rank. Accessories and other items are unchanged.\n\nThe Descriptions option shortens every item description so the ranks fit: Crit, Cntr, Atk, Def and Agi for Critical, Counter, Attack, Defense and Agility, and the elements of a resistance as Scenario 1's element icons; a cursed item shows the curse icon in its description, or its name in purple.
 item.weapon-rank.name	Weapon Rank
 item.weapon-rank.setting.descriptions.choice.as_is	As translated
@@ -1390,6 +1407,13 @@ item.widescreen.summary	A wider picture for 16:9 screens.
 item.x014-poly-limit-fix.description	The combat engine numbers a model's shaded polygons up to 512 but let the 513th and later still write a colour record, which for the defending side lands on the start of the model's part list. The fix stops the numbering at the same point as the twin module, so a model over 512 polygons opens; its polygons past 512 may shade wrongly. The discs' own models are all under 512; it matters for new or modded models.
 item.x014-poly-limit-fix.name	Combat model over 512 polygons
 item.x014-poly-limit-fix.summary	A combat model with more than 512 shaded polygons no longer crashes the battle as it opens.
+item.xp-cap-removed.description	Removes the cap for the XP gains. One mode removes it for all forms of XP gain; the other limits spellcasting and healing to the standard defaults.
+item.xp-cap-removed.name	XP Cap Removed
+item.xp-cap-removed.setting.mode.choice.all	All forms of XP gain
+item.xp-cap-removed.setting.mode.choice.spells-standard	All except spellcasting and healing (standard defaults)
+item.xp-cap-removed.setting.mode.help	Fixed when the disc is built.
+item.xp-cap-removed.setting.mode.label	Mode
+item.xp-cap-removed.summary	Removes the cap on the XP gained in one action.
 msg.build.a_spell_effect_could_not_be	A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.
 msg.build.all.building	Building {output_name} from {s3}, {s1} and {s2}.
 msg.build.all.how	This compiles the game's code with your choices, lays the engine out afresh, and puts Scenario 1's and Scenario 2's files beside your Scenario 3 disc's, each scenario in a folder of its own on the disc. The first build takes an hour or more.
@@ -1528,6 +1552,7 @@ msg.build.translation_values	Taking {count} engine values (text positions and wi
 msg.build.translation_values_from_disc	your translated disc {disc}
 msg.build.translation_values_from_patch	the translation's patch folder (this builder's own English layout values)
 msg.build.translation_values_mismatch	Your translated disc isn't the translation version this builder knows ({why}). Use the disc as the translation project's patcher makes it, or build from the original disc.
+msg.build.weapon_colours_failed	Couldn't read the weapon models for Weapon Colours from your discs ({why}). Check your Scenario 3 disc is the original, or turn off Weapon Colours.
 msg.build.writing_the_rebuilt_spell_effects_stopped	Writing the rebuilt spell effects stopped with an error.
 msg.build.your_scenario_3_image_has_no	Your Scenario 3 image has no .cue file beside it; the build needs one.
 msg.check.cart_4mb	(With the 4 MB RAM cartridge in.)
@@ -1655,6 +1680,7 @@ msg.plan.cast_effect	{total} characters (the original {original_chars} and {adde
 msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
 msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.
 msg.plan.count_of_the_chosen_changes_are	{count} of the chosen changes are planned, not ready yet (marked in the list).
+msg.plan.developer_includes_planned	Developer: this build includes {count} changes still planned, not finished: {list}.
 msg.plan.disc	Disc
 msg.plan.disc_files	Files on the disc
 msg.plan.disc_files_added	Your choices add {count} files: {items}.
@@ -2401,7 +2427,7 @@ ui.steps.next	Next →
 ui.steps.previous	← Previous
 ui.steps.review	Review
 ui.steps.review_your_build	Review Your Build
-ui.steps.show_the_base_template_and_the	Show the Base template (and the Debug mods): for development
+ui.steps.show_the_base_template_and_the	Show the Base template (and the Debug mods), and let a build include changes still planned: for development and test builds
 ui.steps.step_step_of_steps	Step {step} of {steps}
 ui.steps.step_step_of_steps_label	Step {step} of {steps}: {label}
 ui.steps.steps	Steps

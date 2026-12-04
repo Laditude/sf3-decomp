@@ -89,6 +89,16 @@ JOB_MEM_MIN = 1.5
 # a disk-heavy job starts only while every physical disk was idle at least DISK_IDLE_MIN % over the last sample (the queue's own
 # io-max counts only its own jobs; the other sessions' runs and paging load the same disks)
 DISK_IDLE_MIN = float(os.environ.get('JOBQ_DISK_IDLE_MIN', 30))
+# (4 Dec 2026, PC Native: the pagefile moved to D: and grows into its free space) a disk-heavy job starts only while the drive of
+# the queue's temp folder (D: here) has at least DISK_FREE_MIN_GB free
+DISK_FREE_MIN_GB = float(os.environ.get('JOBQ_DISK_FREE_MIN_GB', 16))
+
+
+def disk_free_gb():
+    import shutil
+    d = os.environ.get('SF3_JOBQ_TMP') or 'D:/'
+    try: return shutil.disk_usage(os.path.splitdrive(os.path.abspath(d))[0] + os.sep).free / 2**30
+    except OSError: return 1e9
 # (4 Dec 2026, the owner: batches starting at the same moment, "the outcome could have damaged components") jobs start one at a
 # time, START_GAP seconds apart, so the memory, CPU and disk rules see the last job's real load before the next one; a heavy
 # start also waits START_GAP after ANY session's heavy start recorded in SHARED_STAMP (a file the other sessions' gates can
@@ -700,6 +710,11 @@ def run(a):
                         mem_said.add(j['name'])
                         say(f'{j["name"]} waits for memory: {phys:.1f} GB physical and {commit_free:.1f} GB commit free, '
                             f'it needs about {need:.1f} GB; {PHYS_FLOOR:g} GB physical and {cfloor:g} GB commit stay free')
+                    continue
+                if is_heavy(j) and disk_free_gb() < DISK_FREE_MIN_GB:
+                    if j['name'] not in mem_said:
+                        mem_said.add(j['name'])
+                        say(f'{j["name"]} waits for disk space: {disk_free_gb():.1f} GB free (needs {DISK_FREE_MIN_GB:g} GB)')
                     continue
                 if is_heavy(j) and now - shared_last_start() < START_GAP:
                     continue                                   # another session's heavy start just now
