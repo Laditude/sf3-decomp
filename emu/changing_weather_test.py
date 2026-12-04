@@ -148,7 +148,7 @@ def case4():
             gs = c.R.c.rl(0x0602A054)
             c.plant(WXB, bytes([before]))
             c.plant(SCR + 0x500 + 12, be(kind, 2))
-            c.stub(0x06090468, [SCR + 0x500])
+            c.stub(0x060882D0, [SCR + 0x500])
             rh = run_on(c, 0x0602AEE0, (1,))
             got = rh[1][0].get(WXB)
             want = (before & 3) | (4 if kind == 0 else 0)
