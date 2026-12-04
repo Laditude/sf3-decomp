@@ -34,6 +34,7 @@ WIN_LIST, WIN_P, WIN_FACE, WIN_D940, LIST_CURSOR = 0x0607CEB0, 0x0607CEB8, 0x060
 MEMBERS, MEMBER_N, ORDER, ITEMS7, MSG2 = 0x0607EFC0, 0x0607F03A, 0x0607F070, 0x0607EFA0, 0x0607F074
 BS_MENU, BS_REFORGE, BS_IN, BS_N, BS_LIST, BS_PRICE = 0x0607E3C0, 0x0607E4D0, 0x0607E4D4, 0x0607E4D8, 0x0607E880, 0x0607E980
 MATERIALS, ITEMS = 0x0607D830, 0x0602D54C
+SHOP_LISTS, TEMPER_MARK, RANK_BONUS = 0x0607CC94, 0x1000, 0x0602D39C       # X027's copy of the shop lists; blacksmith.h; X002's attack bonus table
 X027_BASE = 0x06078000
 
 
@@ -124,7 +125,7 @@ class BS(RP.Run):
         return [self.h.r32(BS_MENU + 0xF4 + 4 * k) for k in range(4)]
 
     def menu_up(self):
-        return self.menu_words() == [0x81D, 0x81E, 0x22, 0x820] and self.h.r32(BS_IN) == 1
+        return self.menu_words() == [0x81D, 0x81E, 0x81F, 0x820] and self.h.r32(BS_IN) == 1
 
     def find_smith(self):
         """talk to each target of the room until the Blacksmith menu is up: the target"""
@@ -167,8 +168,9 @@ class BS(RP.Run):
 
     def case_menu(self, a, lead):
         w = self.menu_words()
-        self.check(w == [0x81D, 0x81E, 0x22, 0x820], f'the menu record labels (+0xF4..): Craft 0x81D, Reforge 0x81E, Temper 0x22 (never reached), Request 0x820 = {[hex(x) for x in w]}')
-        self.check(self.press_menu('RIGHT') == 0, 'right (Temper): the cursor stays on the first icon (X021 LAST_DIR 0)')
+        self.check(w == [0x81D, 0x81E, 0x81F, 0x820], f'the menu record labels (+0xF4..): Craft 0x81D, Reforge 0x81E, Temper 0x81F, Request 0x820 = {[hex(x) for x in w]}')
+        self.check(self.press_menu('RIGHT') == 2, 'right: Temper (LAST_DIR 2)')
+        self.shot('menu_temper')
         self.check(self.press_menu('LEFT') == 1, 'left: Reforge (LAST_DIR 1)')
         self.check(self.press_menu('DOWN') == 3, 'down: Request (LAST_DIR 3)')
         self.check(self.press_menu('UP') == 0, 'up: Craft (LAST_DIR 0)')
@@ -438,6 +440,76 @@ class BS(RP.Run):
         self.check([x & 0x1FF for x in after].count(w1) == [x & 0x1FF for x in before].count(w1) + 1,
                    f'Request: one more item {w1:#x} in member {first} items: now {[hex(x) for x in after]} (before {[hex(x) for x in before]}; the equip offer swapped it into the hands)')
         self.check(self.order_bytes() == 0, f'Request: the order cleared ({self.order_bytes():#x})')
+
+    # ---- Temper (the owner's round 88 BS5 shortcut) -------------------------------------------------------------------
+    def shop_weapons(self):
+        """every item X027's 40 shop lists (X023's copy) hold"""
+        h, out = self.h, set()
+        for k in range(40):
+            p = h.r32(SHOP_LISTS + 4 * k)
+            while h.r32(p): out.add(h.r32(p)); p += 4
+        return out
+
+    def row(self, item): return self.h.read(ITEMS + 24 * (item & 0x1FF), 24)
+
+    def temperable(self, w, shop):
+        r = self.row(w)
+        return not (w & (TEMPER_MARK | 0x4000)) and 10 <= r[2] <= 99 and 1 <= r[8] <= 3 and (w & 0x1FF) in shop
+
+    def skill_level(self, uid, wtype):
+        b = self.h.read(self.rec(uid) + 0x62, 16)
+        return next((b[4 * k + 1] for k in range(4) if b[4 * k] == wtype), 0)
+
+    def bonus(self, rank, lv):
+        v = self.h.read(RANK_BONUS + 4 * rank + lv, 1)[0]
+        return v - 256 if v > 127 else v
+
+    def attack(self, uid): return self.h.read(self.rec(uid) + 0x85, 1)[0]
+
+    def case_temper(self, a, lead):
+        """Temper: a member's worn shop weapon (rank A first: the S row; else any rank) tempered: 3/4 of its price, the mark (bit 12) in its word,
+        the member's attack up by the bonus row of rank + 1 less the old row's (X002 0x0602D39C, row 4 = {0, 6, 12, 21} with the switch);
+        a non-temperable item refused first (the cut line, nothing paid); the state after it saved (temper.state) for the status and reforge steps"""
+        h = self.h
+        t = [self.bonus(4, k) for k in range(4)]
+        self.check(t == [0, 6, 12, 21], f'Temper: X002 rank-S row (0x0602D3AC) = {t} (the disc {{0, 8, 15, 30}})')
+        shop = self.shop_weapons()
+        self.say(f'Temper: the shop lists hold {len(shop)} items; temperable weapons among them: {sum(1 for i in shop if self.temperable(i, shop))}')
+        act = self.members_from_force()
+        cands = [(u, h.r16(self.rec(u) + 44)) for u in act if self.temperable(h.r16(self.rec(u) + 44), shop)]
+        cands.sort(key=lambda c: (-self.row(c[1])[8], -self.skill_level(c[0], self.row(c[1])[2])))
+        self.say('Temper: worn temperable weapons: ' + ', '.join(f'{u}:{w:#x} rank {self.row(w)[8]} lv {self.skill_level(u, self.row(w)[2])}' for u, w in cands))
+        if not cands: return self.check(False, 'Temper: no member wears a temperable weapon in this save')
+        who, w = cands[0]
+        r, lv = self.row(w)[8], self.skill_level(who, self.row(w)[2])
+        other = next(((k, x) for k, x in enumerate(self.items(who)) if x and not self.temperable(x, shop)), None)
+        price = self.price(w) * 3 // 4
+        att0, g0 = self.attack(who), self.gold()
+        self.say(f'Temper: member {who} wears {w:#x} (attack rank {r}, its type {self.row(w)[2]:#x} at weapon XP level {lv}, price {self.price(w)}); attack {att0}, gold {g0}')
+        self.tap('RIGHT', 12); self.tap(self.talk, 6)                # the third icon: Temper
+        if not self.pump(self.member_list_up, 900, 'the member list'): return self.check(False, 'Temper: no member list')
+        self.pick_member(who)
+        if other:
+            if not self.pump(self.slot_pick_up, 900, 'the slot picker'): return self.check(False, 'Temper: no slot picker')
+            self.run(30); self.shot('temper_slots')
+            self.pick_slot(who, other[0])
+            self.pump(self.member_list_up, 1500, 'the member list after a refusal', yes=False)
+            self.check(self.gold() == g0 and self.items(who)[other[0]] == other[1], f'Temper: item {other[1]:#x} (slot {other[0]}) refused: the cut line said, nothing paid (gold {self.gold()})')
+            self.pick_member(who)
+        if not self.pump(self.slot_pick_up, 900, 'the slot picker'): return self.check(False, 'Temper: no slot picker')
+        self.pick_slot(who, 0)
+        self.pump(lambda: self.gold() != g0, 2400, 'the payment', yes=True)
+        self.pump(lambda: NV.is_idle(h), 2400, 'the talk over', yes=False)
+        self.run(30); self.shot('tempered')
+        w1, att1 = h.r16(self.rec(who) + 44), self.attack(who)
+        self.gold_check(g0, price, f'Temper: 3/4 of the price {self.price(w)}')
+        self.check(w1 == w | TEMPER_MARK, f'Temper: the worn word {w:#x} -> {w1:#x} (bit 12 set, the kind kept)')
+        want = att0 - self.bonus(r, lv) + self.bonus(r + 1, lv)
+        self.check(att1 == want, f'Temper: attack {att0} -> {att1}: rank {r} -> {r + 1} at level {lv}: bonus {self.bonus(r, lv)} -> {self.bonus(r + 1, lv)} (expected {want})')
+        self.check(h.r16(ORDER) == 0 and self.order_bytes() == 0, f'Temper: no order made (ORDER {h.r16(ORDER):#x}, order bytes {self.order_bytes():#x})')
+        open(os.path.join(a.out, 'temper.state'), 'wb').write(h.state_bytes())
+        import json
+        json.dump({'who': who, 'word': w1, 'rank': r, 'lv': lv, 'attack': [att0, att1]}, open(os.path.join(a.out, 'temper.json'), 'w'))
 
     def case_back(self, a, lead):
         """cancels: Craft's member list cancelled returns to the menu; Request's list cancelled returns to its member list, that one to the menu"""
