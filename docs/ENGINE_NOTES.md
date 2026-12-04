@@ -7630,3 +7630,16 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   outside the view (with the eye 32 up and the view's lower edge 16 degrees down it meets the floor about 110 units out, beyond
   the door); beyond a room's door the map holds nothing. Backed 98 units further, 23 polygons: the doorway's side and the
   carpet, the opening still black. Not the drawn window (its near edge is 64 units behind the eye; the door's cells are in it).
+- **The owner's FP1-FP3 (round 89; fpv2).** *Indoors and outdoors:* no map header bit tells them apart (above, "The battle
+  camera"), so `tools/decomp/gen_first_person_view.py` classes every scene of each scenario's own table from the extracted data:
+  a map with walk terrain in its cells is a battle map too (fields, plains and most towns), outdoor unless it is on the battle
+  first person's indoor list (castles, caves, ruins); a map that five or more scene rows share is a generic interior (the HQ
+  S3HONJ / S2HONJ / HONJIN, the church and shop S3CHUR / S2CHUR / MUCHUR); a still map (no terrain) that any of its scenes
+  warps to one of those interiors from is a town; every other still map is a room. Counts: S3 93 outdoor / 76 indoor, S1 89 /
+  84, S2 97 / 109, PD 13 / 17 (`data/first_person_view_scenes.csv`, with each scene's reason). The game reads the result as
+  `fpv_outdoor(BANK_ACTIVE, GS +0x10)`, eight words a bank in compare trees. *A talk:* `x008_field` keeps the region word +20
+  (`REGIONS[5]`, the talked actor | 0x1000) set while `x008_talk` runs, and a message talk sets flag 0x137 (the debug camera's
+  "keep the camera's own" bit) before `x002_cutscene_in` (which sets 0x116) and the talk's camera (0x10C); a talk whose event
+  is a scene function sets neither 0x138 nor 0x137. The camera's yaw can move under the talk's camera, so the view's yaw is
+  held at 0x060FC4FE for the talk. *The sky:* X003's `x003_fp_sky` table (the back screen one colour a line) works in the field
+  as in a battle; the field has no battle kind, so the day sky.
