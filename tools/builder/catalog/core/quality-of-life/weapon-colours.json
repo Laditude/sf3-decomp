@@ -2,7 +2,7 @@
   "format": 2,
   "id": "weapon-colours",
   "kind": "mod",
-  "status": "available",
+  "status": "planned",
   "order": 60,
   "applies_to": [
     "S1",
@@ -23,5 +23,5 @@
   "x-type": "Battle",
   "x-decided": "4 Dec 2026 (the owner: \"bring in the coloured weapon models as a QoL mod\"); 1 Dec 2026 (the weapons work): each weapon's model in its item's icon colours (the metal, the handle and the trim), colours first, shapes later: phase 1 changes no polygon and no shape. 4 Dec 2026 (round 87, WC1: A): on in the Definitive and Enhanced presets (decomp/presets/definitive.txt) - \"we're aiming for beta release, stuff like this is better caught by beta testers than scanned over. I've had a look at all the weapon designs and approved them.\"",
   "x-built": "4 Dec 2026 (branch weapon-colours): engine switch WEAPON_COLOURS (decomp/include/options.h, weapon_colours.h). X014 x014_model_step state 8: the weapon part's flat polygon colour words (attribute +6) rewritten in RAM from the worn item (unit record +0x2C) by each polygon's role; the item table (213 items, data/weapon_models/item_colours.json) and the role blobs (every weapon model of the linked Scenario 3 and Premium Disc images, found by a hash of the part's own data) are written at build time by tools/builder/weapon_colours.py (recipes.with_weapon_colours) as weapon_colours_gen.h, not committed. No disc read. 4 Dec 2026 (BJ, phases 1b and 2): the data is its own HELPER section in X014 (0x06096E0C; no requirement on the tint list), S1's own items map to their registry ids 0x12C-0x137, the weapon's own textures are tinted by role in VDP1's VRAM at the model step's last state (a texel loop: about 4.5 microseconds a texel, a few ms a weapon, Turk's anchor about 46 ms), and Turk's anchor (body list records 15, 17, 36) is coloured too. Left: shapes, gems, mirrored blades and painted textures (per-item models), a texture the body draws too, rod and glove jewels (inner roles).",
-  "x-open": "Needs no other item (the data is its own helper section in X014, 0x06096E0C). Items the discs' models do not cover (S1 / S2 imports on a model the hash does not know) keep their model's colours."
+  "x-open": "4 Dec 2026 (evening): a real Definitive build with it fails in X014 (\"S2's stage lists in X014 (640 bytes) doesn't fit: 0 bytes left\"); the fitchecks did not see it because the data header is generated only in a real build. Out of the Definitive preset and planned until X014 has room (move the data out of X014) and fitcheck generates weapon_colours_gen.h. Needs no other item (the data is its own helper section in X014, 0x06096E0C). Items the discs' models do not cover (S1 / S2 imports on a model the hash does not know) keep their model's colours."
 }
