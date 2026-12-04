@@ -164,7 +164,7 @@ ORIG(0x060894F8) void x018_labels(u32 win);
  * with Retail debug mode on) and reached through export 1 with a first argument: the menu's nine names (X003's table at
  * 0x0603B608) in a window, the cursor moved by up / down (B leaves: -1; A, C, Start pick), the window closed. SEL is the
  * row the cursor starts on; the pick is returned and X003 runs it (some tests load files over this module) */
-__attribute__((noinline)) static s32 x018_dbg_pick(s32 sel)
+static inline __attribute__((always_inline)) s32 x018_dbg_pick(s32 sel)
 {
     u32 win, cur;
     s32 i, y, moved, p;
