@@ -1744,7 +1744,7 @@ static inline s32 x002_bprep_wanted(u32 bank)
  * x002_recompute's slot, whose C ends at 0x0602AED8), called from x002_main with the battle modules in.
  * mode 0: the roll, once a battle is over and the next scene is no battle: one random number of 0-9 (1ST 0x060137BC), 0-6 clear,
  * 7 rain, 8 storm, 9 snow, into the weather bits of event flag byte 0x3E; mode 1: at a battle's load, bit 2 of the byte set when
- * the battle's scenery record (X014 x014_stage_of 0x06090468, resident with the battle set) has gradient kind 0 (no sky: the
+ * the battle's scenery record (X014 x014_stage_of, its export 60 at 0x060882D0, resident with the battle set) has gradient kind 0 (no sky: the
  * Ruins of the Wise), else cleared: the readers then see no weather there */
 HELPER(0x0602AEE0)
 ORIG(0x0602AEE0) void x002_weather(s32 mode)
@@ -1754,7 +1754,7 @@ ORIG(0x0602AEE0) void x002_weather(s32 mode)
         s32 r = CALLF(FN1ST(0x060137BC), s32, (s32))(WX_ROLL_N);
         WX_BYTE = (b & 4) | (r < WX_ROLL_CLEAR ? 0 : r - (WX_ROLL_CLEAR - 1));
     } else {
-        WX_BYTE = (b & 3) | (MEMS16(CALLF(0x06090468, u8 *, (s32))(MEMS16(GS + 0x1A)) + 12) ? 0 : 4);
+        WX_BYTE = (b & 3) | (MEMS16(CALLF(0x060882D0, u8 *, (s32))(MEMS16(GS + 0x1A)) + 12) ? 0 : 4);
     }
 }
 #endif
