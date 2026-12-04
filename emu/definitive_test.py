@@ -27,6 +27,9 @@ BANK = {'S1': 1, 'S2': 2, 'S3': 0}
 DOWNS = {'S1': 0, 'S2': 1, 'S3': 2}
 FRAMES = {'S1': 30000, 'S2': 17500, 'S3': 30000}
 CARTS = {'none': 'None', '4mb': 'Extended RAM (4MB)'}
+# (4 Dec 2026, xs4: measured on the all-in-one, xs4_prep) after the Campaign select's Scenario 1 the game state holds scene 497 entry 4 (S3's
+# table still read; the screen is Gabriel's room, Fey's line 'are you sure this is the one'), choice byte 0x11, word 0xF310
+AIO_GAB = (497, 4)
 WORDS = {0: 0xF331, 1: 0xF310, 2: 0xF321}
 
 
@@ -62,7 +65,7 @@ def to_gabriel(a, lines):
         # (23 Nov 2026, the user's flow) the list opens in S3's Gabriel's room: Scenario 3 stays there, Scenario 1 or 2
         # goes on to its own Gabriel scene, its X1DREAM (scene 4 entry 1) in its bank (the scene table not S3's)
         if nav.chosen is not None and w and (w[1:3] == (1, 1) if a.scenario == 'S3' else
-                                             (w[1:3] == (4, 1) and w[0] != S3_TABLE)):
+                                             (w[1:3] == (4, 1) and w[0] != S3_TABLE or w[1:3] == AIO_GAB)):
             h.run(120)
             break
     choice = h.read(CHOICE, 1)[0]
@@ -73,7 +76,7 @@ def to_gabriel(a, lines):
     try: h.screenshot(os.path.join(a.out, 'gabriel.png'))
     except Exception: pass
     ok = (seen_list is not None and nav.chosen is not None and choice == 0x10 + BANK[a.scenario]
-          and where(h)[1] == (1 if a.scenario == 'S3' else 4))
+          and where(h)[1:3] in (((1, 1),) if a.scenario == 'S3' else ((4, 1), AIO_GAB)))
     lines.append(f'the list chosen at frame {nav.chosen}: choice byte {choice:#x} (want {0x10 + BANK[a.scenario]:#x}), the game '
                  f'state\'s word {word:#x}; Gabriel\'s room: {where(h)[1:3] if where(h) else None}')
     return ok, st
