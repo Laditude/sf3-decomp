@@ -4028,6 +4028,16 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
     }
 }
 
+/* OPT_WEAPON_COLOURS (options.h): the per-item weapon colours' data and hook (weapon_colours.h); the data is a HELPER of its own
+ * (the slot tail of the function that holds the tint rows, as they are: the relinked layout places it freely), x014_model_step's
+ * state 8 calls wc_apply. It does not depend on the tint rows or any other switch */
+#if OPT_WEAPON_COLOURS
+HELPER(0x06096E0C)
+HELPER(0x06096E10)
+HELPER(0x06096E14)
+#endif
+#include "weapon_colours.h"
+
 #if OPT_BATTLE_TINTS
 /* (22 Nov 2026, PD difference 31, the user: "If we can retain all S3 visuals then build the tint list as described. Have tints
  * as an option for PD.") The per-battle colour tint list. A row is 8 bytes: a key (bits 14-15 the scenario's bank, bit 13 the
@@ -4075,6 +4085,7 @@ static const u16 x014_sky_rows[10][3] __attribute__((section(".orig.0x" "06096DC
 #else
 extern const u16 x014_sky_rows[10][3];                         /* (not built: its uses are dropped with the switch off) */
 #endif
+
 
 #if defined(PLATFORM_PC) || CFG_HAS_SKY || CFG_HAS_STRENGTH
 /* (options2a; OPT_MENU_TINT_STRENGTH) a factor at Tint Strength t: f' = 0x8000 + (f - 0x8000) x t / 10 (t 10: f itself), at
@@ -6762,6 +6773,9 @@ ORIG(0x06094A10) void x014_model_step(void)
             s1st_load_drop(MEM32(0x0609A548));
         break;
     case 8:
+#ifdef WC_ON
+        wc_apply(m);
+#endif
         MEM32(0x0609D4BC) = 0;
         MEM16(0x0609CF82) = 0;
         MEM16(0x0609CF84) = 0;
