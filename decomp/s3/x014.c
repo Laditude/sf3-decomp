@@ -4039,7 +4039,7 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
  * 4401-4410, the battles' maps 0x1131-0x1139 and 0x113A) come after it, for the PD's own battles. Rows are added here
  * (a mod's or a Gaiden's: bank, kind, id, factors); 8 bytes each in X014's code region */
 #define TINT_ROW(bank, kind, id, r, g, b)  (((bank) << 14) | ((kind) << 13) | (id)), (r), (g), (b)
-#if CFG_HAS_SKY || OPT_WEAPON_COLOURS
+#if CFG_HAS_SKY
 #define TINT_ROWS_ORDER     __attribute__((no_reorder))   /* (options2a: x014_sky_rows after it in its section; a moved section's
                                                              start is named by its slot's address, where the jump is) */
 #else
@@ -4076,8 +4076,12 @@ static const u16 x014_sky_rows[10][3] __attribute__((section(".orig.0x" "06096DC
 extern const u16 x014_sky_rows[10][3];                         /* (not built: its uses are dropped with the switch off) */
 #endif
 
-/* OPT_WEAPON_COLOURS (options.h): the per-item weapon colours' data and hook (weapon_colours.h), the data after the tint rows in
- * their section; x014_model_step's state 8 calls wc_apply */
+/* OPT_WEAPON_COLOURS (options.h): the per-item weapon colours' data and hook (weapon_colours.h); the data is a HELPER of its own
+ * (the slot tail of the function that holds the tint rows, as they are: the relinked layout places it freely), x014_model_step's
+ * state 8 calls wc_apply. It does not depend on the tint rows or any other switch */
+#if OPT_WEAPON_COLOURS
+HELPER(0x06096E0C)
+#endif
 #include "weapon_colours.h"
 
 #if defined(PLATFORM_PC) || CFG_HAS_SKY || CFG_HAS_STRENGTH

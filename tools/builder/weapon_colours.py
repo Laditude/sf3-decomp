@@ -36,14 +36,26 @@ def _wc():
 
 
 # ---- the items ----------------------------------------------------------------------------------------------------------
+SF3X_S1_FIRST, SF3X_S1_N, REGISTRY_S1_FIRST = 0x1D0, 12, 0x12C
+
+
+def game_id(iid):
+    """the id the item has in the game's item table. item_colours.json names S1's own items by the SF3X ids the owner's workbook
+    still has (0x1D0-0x1DB: Gladius, Dark Rapier, Pulsar Shot, Negate Cane, Spark Blade ...); the engine (OPT_SCENARIO_BANKS, every
+    S1 / S2 build and the all-in-one) holds them at the registry's 0x12C-0x137 (banks.h BANK_ITEM_S1(id) = id - 0x12C + 0x1D0 without
+    the option; REGISTRY.md section 1.3): a worn Gladius is 0x12C there, and an S1 or S2 item that shares an S3 item has the S3 id,
+    which the file already uses. Measured 4 Dec 2026 against Work/registry/items_full.json: five of the file's items moved"""
+    return iid - SF3X_S1_FIRST + REGISTRY_S1_FIRST if SF3X_S1_FIRST <= iid < SF3X_S1_FIRST + SF3X_S1_N else iid
+
+
 def item_tables(specs=None):
     """(palette [word], rows bytes): the items' spec as the header holds it. specs: {'0x001': spec} (default: item_colours.json)"""
     wc = _wc()
     specs = wc.specs() if specs is None else specs
     pal, rows = [], bytearray()
     idx = lambda c: pal.index(wc.word(c)) if wc.word(c) in pal else (pal.append(wc.word(c)) or len(pal) - 1)
-    for key in sorted(specs, key=lambda k: int(k, 16)):
-        s, iid = specs[key], int(key, 16)
+    for key in sorted(specs, key=lambda k: game_id(int(k, 16))):
+        s, iid = specs[key], game_id(int(key, 16))
         if iid >= 0x200: raise ValueError(f'item {key}: ids above 0x1FF do not fit the table')
         mask = sum(1 << i for i, k in enumerate(OPTIONAL) if s.get(k))
         rows += bytes([iid & 0xFF, iid >> 8 | mask << 1, idx(s['blade']), idx(s['guard']), idx(s['grip'])])
