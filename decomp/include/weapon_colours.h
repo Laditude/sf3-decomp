@@ -22,7 +22,7 @@
 #include "weapon_colours_gen.h"
 #define WC_ON 1
 
-/* (5 Dec 2026, wcr) The data lives in X039, not X014: X014's room went to it (a real Definitive build stopped in banks: S2's stage lists
+/* (4 Dec 2026, wcr) The data lives in X039, not X014: X014's room went to it (a real Definitive build stopped in banks: S2's stage lists
  * found 0 bytes left after the code). X039 is resident from x002_main's first load to the ending, with the most room of any module that
  * is loaded in a combat (tools/decomp/x039_map.json). x039.c defines the data (WC_DEFINE_DATA) as three HELPER sections that the relinked
  * layout places freely, and x039_wc_head (a pin, 0x060C0584, 12 bytes: it returns &wc_head); x014's wc_apply asks it once. The head holds

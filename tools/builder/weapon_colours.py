@@ -214,7 +214,7 @@ def models_of(image, names=None, body=None):
         e['blob'] = blob(e['codes'], tex)
     if body is not None:
         for name, ent in wc.body_weapons().items():
-            # by the character's id when the entry has one (5 Dec 2026: the translated names differ from the original discs', and a build's input is the original), else by the text name
+            # by the character's id when the entry has one (4 Dec 2026: the translated names differ from the original discs', and a build's input is the original), else by the text name
             c = ent.get('character')
             if c is None: c = next((c for c in t.cast() if game.text(t.c['name_base'] + c) == name), None)
             if c is None: continue

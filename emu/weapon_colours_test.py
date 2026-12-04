@@ -46,7 +46,7 @@ def build_test():
     src = os.path.join(OUT, 'wc_test.c')
     open(src, 'w').write('#include "sf3.h"\n#define WC_DEFINE_DATA 1\n#define WC_HEAD() (&wc_head)\n#include "weapon_colours.h"\nvoid wc_test(u8 *m) { wc_apply(m); }\n')
     obj, elf, binf = (os.path.join(OUT, n) for n in ('wc_test.o', 'wc_test.elf', 'wc_test.bin'))
-    # (5 Dec 2026) the build's own header, written here from the project's discs (the file is not in the repository: a frozen copy has none)
+    # (4 Dec 2026) the build's own header, written here from the project's discs (the file is not in the repository: a frozen copy has none)
     gen = os.path.join(OUT, 'gen')
     pal, rows = WCG.item_tables()
     names_, tabs_, body_ = {}, [], {}
