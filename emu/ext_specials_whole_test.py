@@ -20,6 +20,10 @@ gets the Dark Rapier (item 0x12D, S1's unified id) as the first worn item before
 (X002) has to give it Demon Call: +0xAE 0x01 and +0x7F bits 0-1 = 1 are read back.
 Report: OUT/TAG/whole/<scenario>_row<N>[_rapier].txt (and .json), screenshots beside it.
 
+aio: (xs3, 3 Dec 2026) the ALL-IN-ONE (template definitive, EXTENDED_SPECIALS on through campaign-s1): power-on, Start, the Campaign select's
+Scenario 1 (definitive_test.to_gabriel), banks_s1test boot --start from Gabriel's room (the new game into S1's bank) and base -> TAG; then
+`play TAG --scenario S1 --row 6 --rapier --unified`: --unified wants the unified number 0x101 only (S1's own 0x26 is a PROBLEM).
+
 cart: the image's own boot (the 4 MB cartridge in) from power-on to the title, then the cartridge at 0x22410000 against the image's
 file _SPBK.BIN (the whole file, by the directory), the block's magic, version and row count W against the step's cap, and work
 RAM-H's block place (0x060FC740) untouched. Exit 1 on any difference.
@@ -293,18 +297,45 @@ def prep(a):
         if r.returncode: sys.exit(r.returncode)
 
 
+def aio(a):
+    """the all-in-one's S1: Campaign select -> Scenario 1 -> Gabriel -> the new game -> a base state taking requests (tag TAG)"""
+    import subprocess, types
+    import definitive_test as D
+    cue = os.path.abspath(cue_of(a.arg))
+    out = os.path.join(os.environ.get('SF3_XS_OUT', 'D:/SF3Sync/runs/xs3'), 'aio_' + a.tag)
+    os.makedirs(out, exist_ok=True)
+    lines = []
+    ok, gab = D.to_gabriel(types.SimpleNamespace(cue=cue, out=out, scenario='S1', cart=a.cart), lines)
+    for ln in lines: print(ln, flush=True)
+    if not ok: sys.exit('aio: the Campaign select / Scenario 1 / Gabriel not as expected')
+    me = os.path.join(ROOT, 'emu', 'banks_s1test.py')
+    for cmd in ([sys.executable, '-I', me, 'boot', cue, '--tag', a.tag, '--cart', a.cart, '--start', gab, '--frames', str(a.frames or 30000)],
+                [sys.executable, '-I', me, 'base', '--tag', a.tag, '--cart', a.cart]):
+        print('+', ' '.join(cmd[2:]), flush=True)
+        r = subprocess.run(cmd)
+        if r.returncode: sys.exit(r.returncode)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['play', 'cart', 'prep', 'bootcheck'])
+    ap.add_argument('mode', choices=['play', 'cart', 'prep', 'bootcheck', 'aio'])
     ap.add_argument('--tag')
     ap.add_argument('arg')
     ap.add_argument('--scenario', default='S1', choices=('S1', 'S2'))
     ap.add_argument('--row', type=int); ap.add_argument('--battle', type=lambda x: int(x, 0))
     ap.add_argument('--rapier', action='store_true'); ap.add_argument('--free-rng', action='store_true'); ap.add_argument('--tybalt-check', action='store_true')
+    ap.add_argument('--unified', action='store_true', help='play --rapier: the all-in-one, Demon Call must be 0x101 (0x26 is a PROBLEM)')
+    ap.add_argument('--cart', default='none', choices=('none', '4mb'))
     ap.add_argument('--cap', type=int, default=20000); ap.add_argument('--frames', type=int, default=None)
     a = ap.parse_args()
     if a.mode == 'play':
-        a.tag = a.arg; play(a)
+        a.tag = a.arg
+        if a.unified:
+            global DEMON_CALL
+            DEMON_CALL = (0x101,)
+        play(a)
+    elif a.mode == 'aio':
+        aio(a)
     elif a.mode == 'bootcheck':                    # tools/builder/boot_check.py on an image folder (the cartridge in)
         import subprocess
         sys.exit(subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'builder', 'boot_check.py'), cue_of(a.arg), '--cart', '4mb']).returncode)
