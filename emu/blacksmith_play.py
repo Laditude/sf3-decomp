@@ -193,7 +193,7 @@ class BS(RP.Run):
             if self.qscale() != a: return True
         return False
 
-    def pump(self, cond, frames, tag, yes=True, hold=False, wait_tap=True):
+    def pump(self, cond, frames, tag, yes=False, hold=False, wait_tap=True):
         """frames run until cond() holds: a text typing is held, one waiting for a button tapped, a yes/no question answered Yes (the first icon)"""
         h = self.h
         self.buttons_known()
@@ -277,7 +277,7 @@ class BS(RP.Run):
         takes it. Returns (the weapon, the member who took it)"""
         order = self.order_bytes()
         self.say(f'{tag}: the order kept: item {order:#x}')
-        self.pump(lambda: NV.is_idle(self.h), 1800, 'the talk over')
+        self.pump(lambda: NV.is_idle(self.h), 1800, 'the talk over', yes=True)
         if not self.talk_again():
             self.check(False, f'{tag}: the smith again'); return order, None
         return order, True
@@ -304,7 +304,7 @@ class BS(RP.Run):
         self.pick_slot(holder, slot)
         if not self.pump(self.member_list_up, 1500, 'the forge member list'): return self.check(False, 'Craft: no forge member list')
         self.pick_member(who)
-        self.pump(lambda: self.gold() != g0, 2400, 'the payment')
+        self.pump(lambda: self.gold() != g0, 2400, 'the payment', yes=True)
         self.pump(lambda: self.order_bytes() != 0, 1200, 'the order kept')
         self.run(20); self.shot('crafted')
         order = self.order_bytes()
@@ -322,7 +322,7 @@ class BS(RP.Run):
     def after_order(self, tag, order):
         """the party out of the room and back, the smith hands the order over (flag 0x210 cleared by the scene change): the first member takes it"""
         h = self.h
-        self.pump(lambda: NV.is_idle(h), 2400, 'the talk over')
+        self.pump(lambda: NV.is_idle(h), 2400, 'the talk over', yes=True)
         if not self.talk_again():
             return self.check(False, f'{tag}: the smith again')
         self.say(f'{tag}: the smith again: the order bytes {self.order_bytes():#x}')
@@ -334,7 +334,7 @@ class BS(RP.Run):
         before = self.items(who)
         self.say(f'{tag}: handed to member {who} (the first with a free last bag slot; the list {self.members()})')
         self.pick_member(who)
-        self.pump(lambda: self.menu_up() and self.order_bytes() == 0 and not self.member_list_up(), 2400, 'the menu after the delivery')
+        self.pump(lambda: self.menu_up() and self.order_bytes() == 0 and not self.member_list_up(), 2400, 'the menu after the delivery', yes=True)
         self.run(30)
         after = self.items(who)
         self.shot('delivered')
@@ -366,7 +366,7 @@ class BS(RP.Run):
         self.pick_slot(holder, slot)
         if not self.pump(self.member_list_up, 1500, 'the forge member list'): return self.check(False, 'Reforge: no forge member list')
         self.pick_member(who)
-        self.pump(lambda: self.gold() != g0, 2400, 'the payment')
+        self.pump(lambda: self.gold() != g0, 2400, 'the payment', yes=True)
         self.pump(lambda: self.order_bytes() != 0, 1200, 'the order kept')
         self.run(20); self.shot('reforged')
         order = self.order_bytes()
@@ -418,7 +418,7 @@ class BS(RP.Run):
         self.tap('DOWN', 10); self.tap('DOWN', 10); self.tap('UP', 10); self.shot('list_cursor')
         w1, p1 = got[1]
         self.tap(self.talk, 6)                                       # confirm: the price question (Yes), the payment
-        self.pump(lambda: self.gold() != g0, 1800, 'the payment')
+        self.pump(lambda: self.gold() != g0, 1800, 'the payment', yes=True)
         self.run(10)
         self.gold_check(g0, p1, f'Request: item {w1:#x} at its price + 1/2 of its material')
         if not self.pump(self.member_list_up, 900, 'the delivery list', yes=False, wait_tap=False): return self.check(False, 'Request: no delivery member list')
@@ -429,7 +429,7 @@ class BS(RP.Run):
         self.pick_member(first)
         for k in range(14):
             if NV.is_idle(h) and self.order_bytes() == 0: break
-            self.pump(lambda: NV.is_idle(h) and self.order_bytes() == 0, 100, 'the talk over')
+            self.pump(lambda: NV.is_idle(h) and self.order_bytes() == 0, 100, 'the talk over', yes=True)
             self.say(f'  [after the hand-over +{100 * k}] idle {NV.is_idle(h)} text {NV.text_state(h)} order {self.order_bytes():#x} WIN_LIST {h.r32(WIN_LIST):#x} Q {self.question_up()} menu {self.menu_words()} BS_IN {h.r32(BS_IN)}')
             self.shot(f'after_{k}')
         self.run(30)
@@ -470,7 +470,7 @@ class BS(RP.Run):
         self.pick_member(lead)
         if not self.pump(self.my_list_up, 900, 'the list', yes=False, wait_tap=False): return self.check(False, 'poor: no list')
         self.run(30); self.tap(self.talk, 6)
-        self.pump(lambda: NV.is_idle(h) and not self.question_up(), 2400, 'the talk over')
+        self.pump(lambda: NV.is_idle(h) and not self.question_up(), 2400, 'the talk over', yes=True)
         self.run(30)
         self.check(self.gold() == 50 and self.order_bytes() == 0, f'poor: nothing taken (gold {self.gold()}), no order ({self.order_bytes():#x}), the talk over')
 
