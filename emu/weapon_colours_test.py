@@ -44,7 +44,7 @@ def build_test():
     """the test function and the header's data, compiled and linked as the build does -> (bytes at TEST_BASE, wc_test's address)"""
     os.makedirs(OUT, exist_ok=True)
     src = os.path.join(OUT, 'wc_test.c')
-    open(src, 'w').write('#include "sf3.h"\n#include "weapon_colours.h"\nvoid wc_test(u8 *m) { wc_apply(m); }\n')
+    open(src, 'w').write('#include "sf3.h"\n#define WC_DEFINE_DATA 1\n#define WC_HEAD() (&wc_head)\n#include "weapon_colours.h"\nvoid wc_test(u8 *m) { wc_apply(m); }\n')
     obj, elf, binf = (os.path.join(OUT, n) for n in ('wc_test.o', 'wc_test.elf', 'wc_test.bin'))
     # (5 Dec 2026) the build's own header, written here from the project's discs (the file is not in the repository: a frozen copy has none)
     gen = os.path.join(OUT, 'gen')
