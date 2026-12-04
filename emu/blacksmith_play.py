@@ -180,7 +180,7 @@ class BS(RP.Run):
     # ---- driving the screens -------------------------------------------------------------------------------------------
     def question_up(self): return self.h.r32(0x0606E138) not in (0, 0x80000000)          # X021's yes/no windows (Q_WIN)
 
-    def pump(self, cond, frames, tag, yes=True, hold=False):
+    def pump(self, cond, frames, tag, yes=True, hold=False, wait_tap=True):
         """frames run until cond() holds: a text typing is held, one waiting for a button tapped, a yes/no question answered Yes (the first icon)"""
         h = self.h
         self.buttons_known()
@@ -189,7 +189,7 @@ class BS(RP.Run):
             st = NV.text_state(h)
             if yes and self.question_up(): self.tap(self.talk, 8)
             elif st == 'typing' and hold: self.run(1, (self.talk,))
-            elif st == 'wait': self.tap(self.talk, 4)
+            elif st == 'wait' and wait_tap: self.tap(self.talk, 4)
             else: self.run(1)
         self.say(f'  (timeout waiting for {tag})')
         return None
@@ -314,7 +314,7 @@ class BS(RP.Run):
             return self.check(False, f'{tag}: the smith again')
         self.say(f'{tag}: the smith again: the order bytes {self.order_bytes():#x}')
         # an order waiting: the delivery runs first (the member list, then the menu)
-        if not self.pump(self.member_list_up, 1500, 'the delivery member list'):
+        if not self.pump(self.member_list_up, 1500, 'the delivery member list', yes=False, wait_tap=False):
             return self.check(False, f'{tag}: no delivery member list')
         who = next((u for u in self.members() if self.items(u)[5] == 0), self.members()[0])
         before_all = {u: self.items(u) for u in self.members()}
@@ -325,7 +325,7 @@ class BS(RP.Run):
         self.run(30)
         after = self.items(who)
         self.shot('delivered')
-        got = [u for u in self.members() if order in [x & 0x1FF for x in self.items(u)] and order not in [x & 0x1FF for x in before_all[u]]]
+        got = [u for u in self.members() if [x & 0x1FF for x in self.items(u)].count(order) == [x & 0x1FF for x in before_all[u]].count(order) + 1]
         self.check(got == [who], f'{tag}: item {order:#x} went to member(s) {got}: wanted {who}; its items now {[hex(x) for x in after]} (before {[hex(x) for x in before]})')
         self.check(self.order_bytes() == 0, f'{tag}: the order cleared ({self.order_bytes():#x})')
 
@@ -404,7 +404,7 @@ class BS(RP.Run):
         self.pump(lambda: self.gold() != g0, 1800, 'the payment')
         self.run(10)
         self.gold_check(g0, p1, f'Request: item {w1:#x} at its price + 1/2 of its material')
-        if not self.pump(self.member_list_up, 900, 'the delivery list'): return self.check(False, 'Request: no delivery member list')
+        if not self.pump(self.member_list_up, 900, 'the delivery list', yes=False, wait_tap=False): return self.check(False, 'Request: no delivery member list')
         self.run(20); self.shot('delivery')
         first = next((u for u in self.members() if self.items(u)[5] == 0), self.members()[0])
         before = self.items(first)
@@ -414,8 +414,8 @@ class BS(RP.Run):
         self.run(30)
         after = self.items(first)
         self.shot('delivered')
-        self.check(w1 in [x & 0x1FF for x in after] and w1 not in [x & 0x1FF for x in before],
-                   f'Request: item {w1:#x} is in member {first} items now {[hex(x) for x in after]} (before {[hex(x) for x in before]})')
+        self.check([x & 0x1FF for x in after].count(w1) == [x & 0x1FF for x in before].count(w1) + 1,
+                   f'Request: one more item {w1:#x} in member {first} items: now {[hex(x) for x in after]} (before {[hex(x) for x in before]}; the equip offer swapped it into the hands)')
         self.check(self.order_bytes() == 0, f'Request: the order cleared ({self.order_bytes():#x})')
 
 
