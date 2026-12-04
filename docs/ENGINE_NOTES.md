@@ -3881,6 +3881,31 @@ The 13 after them (0x0607B548-0x0607C454) are X027's own.
   0x0028C32C, X027 0x06078A98), after a move sets the icon under the cursor back to rest three times instead of the
   other three: its loop indexes the records by the cursor, not the counter (`BUGS_AND_FIXES.md`).
 
+- **The Blacksmith mod, phase 1** (4 Dec 2026, branch blacksmith-mod; switch `BLACKSMITH`, catalog `blacksmith`). X027 `x027_blacksmith` (0x0607B608) with the
+  switch: an order waiting is delivered or "not ready" as before; the delivery handed over (or no order) goes on to `x027_bs_talk` (HELPER 0x060791F8):
+  the greeting (+0), then X021's icon menu (`x027_bs_menu`, HELPER 0x06078A9C: the record at 0x0607E3C0 as `x023_menu` makes it, X021 exports 17 + 16, the
+  shop's four icons) until something is ordered or it is closed (+2). The four icons keep the shop's places: up Give = Craft (`x027_new_order`, the old
+  flow; its greeting skipped, a cancelled member list returns -2 = back to the menu: `BS_IN` 0x0607E4D4), left Take = Reforge, down Special Deal = Request,
+  right Repair = Temper (not built: its two images in 0x060BE000 blanked after the decompress and its label word 0x22, which `x021_enabled` never lets the
+  cursor reach). **The menu images are already in X027**: the 1,960 bytes at X027 + 0xC (0x0607800C) equal X023's at 0x06078024 byte for byte (so the shop's
+  `s1st_decompress(image, 0x060BE000)` works unchanged); X021, X024, X026, X011 hold the same first 35 bytes. **Labels**: the project's shared lines
+  (`data/text/shared_lines.csv` bs_craft / bs_reforge / bs_temper / bs_request, switch BLACKSMITH) at the weapon-type names 0x81D-0x820 (types 2-5, "?" in every
+  bank: no item has them). **Reforge** (`BS_REFORGE` 0x0607E4D0): `x027_bs_crafted` (HELPER 0x0607891C) is the reverse lookup of MATERIALS (each of the 113
+  craftable items is in exactly one row: the row's key = the material); the slot picker's mode 4 calls `x027_usable`, which with BS_REFORGE 1 answers 2 for a
+  crafted item (0 when cursed or locked in the hands) and `x027_material` the same, so only crafted items are chosen; `x027_forge` takes the material
+  `x027_bs_crafted(item)`, sets BS_REFORGE 2 (x027_material is then the plain table lookup again, which `x027_choose` calls first), asks `x027_choose(material)`
+  for the weapon and its price (the row's crafting price) and adds PRICE(material) / 4 (item row +0, u16: Large Mithril 2,000 -> 500). **Request**
+  (`x027_bs_request`, HELPER 0x0607900C): the member (+13, `x027_member_pick` mode 4), the list = every weapon of every MATERIALS row with `x002_can_equip(who,
+  w) == 0` (Single Weapon included), each at PRICE(w) + PRICE(its row's material) / 2 in `BS_LIST` 0x0607E880 / `BS_PRICE` 0x0607E980 (s16 / u16, the
+  dead picker's DEALS area), shown by `x027_bs_pick` (HELPER 0x06078D00: a 300 x 80 window at (160, 0xB4) of five rows, name 0x51C + id, the price as
+  `x003_number(.., 6, win, 214, y)`, the item's description in a window above, arrows when more rows are above or below; up / down move, confirm picks,
+  cancel goes back to the member); the price asked as the forge's (+7), the gold taken (+9 when short), the order kept (`x027_order_save`) and handed over
+  at once by `x027_deliver` (flag 0x310 set first: line +15). **Room**: the dead picker's functions (`x027_pick`, `x027_icons4_*`, `x027_icon_mark`,
+  `x027_icons_row`, `x027_price_digits`, `x027_deals_list`, `x027_list`) are stubs under the switch (nothing in X027 calls them) and the helpers are cut from
+  their slots; the module's unused data zone holds the variables (0x0607E3C0 menu record, 0x0607E4D0 / 4D4 flags, the lists). Not built: Temper, Gamble, S1's
+  and S2's blacksmith scenes (their own forge code in the scene files: X1MY_RM, X1MY_RM2, X1RINOIN; X1STIN, X1S_RM51), the Premium Disc. Tests:
+  `emu/blacksmith_test.py` (sh2emu: the lookup for all 512 ids, mode 4's answers) and `emu/blacksmith_play.py` (real play).
+
 ## The extra deployment, X019 (code, from the decomp, 31 Oct 2026; `decomp/s3/x019.c`)
 
 All 9 of S3's X019 functions (0x060A0000, file 0x1D5, 19,872 bytes) are in `decomp/s3/x019.c`; the code is

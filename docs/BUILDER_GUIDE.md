@@ -690,6 +690,16 @@ the Scenario 1 and 2 Standalones and the all-in-one too (their own items, such a
 model are worked out from your Scenario 3 and Premium Disc discs while the image is built; nothing is read from the disc during play. Needs the Scenario 3
 disc linked.
 
+## Blacksmith (4 Dec 2026; Mods, off in every template: tick it)
+
+Speaking to Scenario 3's blacksmiths opens a menu of four choices with the shop's icons: **Craft** (the Give icon, up) is the blacksmith as he is: hand over a
+crafting material, pick the character, he makes a weapon; **Reforge** (Take, left) is the same with a crafted weapon in place of the material, and that weapon
+stands for the material it was made from (price: the usual crafting price for the type of weapon the character wears, plus a quarter of the material's
+purchase price); **Request** (Special Deal, down): pick a character and the blacksmith lists every craftable item that character can equip, each at the item's price
+plus half the material's, bought at once with no material used; **Temper** (Repair, right) is not built yet and its icon is left out. A finished order waiting
+from before is handed over first, then the menu. Not built yet: Temper, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the
+Premium Disc (they keep their own, old forge). The labels are four lines the build puts into the text banks.
+
 ## Compact films and No FMV (26 Nov 2026)
 
 The films are about 240 MiB of the all-in-one image (Scenario 3's ending 163 MiB, each opening 23-27 MiB). The user's
