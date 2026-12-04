@@ -254,10 +254,30 @@ def relinked_result(unit, rr, rec, switches):
     fits_ = free >= 0 and not errors
     fill = taken / spare if spare > 0 else (0 if not taken else 2)
     if not fits_: fill = max(fill, 1.0001)
+    margin = relax_margin(rr)
+    # (x13r, 4 Dec 2026) TIGHT: the estimate fits, but only on the relaxation (bsr for jsr) the measured layout got. A choice
+    # that changes the module's code from the measured set gets a layout of its own; when its code doesn't fit the room
+    # unrelaxed (now > room), the relink lays out sizes from a scratch link and other orders, and keeps less of the
+    # relaxation (X013, Retail debug mode + Enemy Levelling + Changing Weather: estimated 220 bytes free, the real relink
+    # 12 to 24 bytes of slack and no layout). So a choice is tight when its free bytes are under RELAX_KEEP of the measured
+    # relaxation (the margin) in that case. Any number of switches, any relinked module: one test on the summed estimate
+    tight = bool(fits_ and now != rr['c'] and now > rr['room'] and free < margin)
     return {'unit': unit, 'kind': 'module', 'layout': 'relinked', 'touched': bool(set(keys) - set(base_keys) or unknown),
             'switches': sorted(set(keys) - set(base_keys)), 'unknown': unknown, 'room': rr['room'], 'spare': spare,
             'free': max(0, free), 'largest': max(0, free), 'taken': taken, 'fits': fits_, 'stuck': [], 'need': max(0, -free),
-            'fill': fill, 'errors': errors}
+            'fill': fill, 'errors': errors, 'tight': tight, 'margin': margin}
+
+
+RELAX_KEEP = 0.5        # (x13r) the share of the measured relaxation a new layout is counted on to lose at most
+
+
+def relax_margin(rr):
+    """the bytes a relinked module's estimate keeps free before it calls a choice tight (relinked_result): RELAX_KEEP of the
+    relaxation the measured layout got. The measurement records it ('relax': unrelaxed minus relaxed code, from the relink's
+    manifest, codespace.py --relinked); an older record has the packed C bytes less the bytes the relink used"""
+    relax = rr.get('relax')
+    if relax is None: relax = max(0, rr['c'] - rr['used'])
+    return int(relax * RELAX_KEEP)
 
 
 def relinked_estimate(switches, d=None, rd=None):
@@ -283,15 +303,16 @@ def relinked_unit(u, switches, d, rd):
     return None
 
 
-def fits(unit, switches, d=None, layout=None):
-    """whether UNIT has room with SWITCHES; LAYOUT 'relinked': as the Definitive S1 / S2 builds lay it out"""
+def fits(unit, switches, d=None, layout=None, strict=False):
+    """whether UNIT has room with SWITCHES; LAYOUT 'relinked': as the Definitive S1 / S2 builds lay it out (STRICT: a tight
+    verdict, relinked_result, counts as no room)"""
     d = d if d is not None else data()
     rec = (d.get('units') or {}).get(unit)
     if not rec or 'error' in rec: return True
     if layout == 'relinked':
         rd = relinked_data()
         r = relinked_unit(unit, switches, d, rd) if rd.get('units') else None
-        return True if r is None else r['fits']
+        return True if r is None else r['fits'] and not (strict and r.get('tight'))
     if rec.get('kind') == 'scene': return scene_unit(unit, rec, switches)['fits']
     return unit_result(unit, rec, list(switches))['fits']
 
@@ -304,14 +325,14 @@ def cost(unit, keys, d=None):
     return sum(max(0, rec.get('free', 0) - sw[k].get('free', 0)) for k in keys if k in sw and sw[k].get('ok'))
 
 
-def advise(unit, fixed, optional, d=None, layout=None):
+def advise(unit, fixed, optional, d=None, layout=None, strict=False):
     """what to turn off when UNIT is over-full. FIXED: the switches of what always keeps its place: Core (its bug fixes
     and its quality of life: the user, 16 Nov 2026, "QoL takes priority"), the Extensions, the template's own items;
     OPTIONAL: [(item id, [switches])] of the optional sections' items the player chose (Gaiden, Sync, Characters,
     Packages, Mods, Tweaks), the only items ever named. -> (kind, [item ids]):
     'fits' nothing to do; 'core' the fixed switches alone don't fit (the project's problem, not the player's);
     'one' any one of the items, turned off, makes room (the largest first); 'all' these together make room.
-    LAYOUT 'relinked': judged as the Definitive S1 / S2 builds lay the unit out (fits)"""
+    LAYOUT 'relinked': judged as the Definitive S1 / S2 builds lay the unit out (fits); STRICT: a tight verdict is no room"""
     d = d if d is not None else data()
     rec = (d.get('units') or {}).get(unit)
     if not rec or 'error' in rec: return 'fits', []
@@ -319,7 +340,7 @@ def advise(unit, fixed, optional, d=None, layout=None):
     rel = [(i, sw) for i, sw in optional if touches(sw)]
     def on_without(off):
         return set(fixed) | {k for i, sw in optional if i not in off for k in sw}
-    ok = lambda sw: fits(unit, sw, d, layout)
+    ok = lambda sw: fits(unit, sw, d, layout, strict)
     if ok(on_without(set())): return 'fits', []
     if not ok(set(fixed)): return 'core', []
     by_cost = sorted(rel, key=lambda x: (-cost(unit, keys_for(rec, x[1])[0], d), x[0]))
