@@ -4033,6 +4033,8 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
  * state 8 calls wc_apply. It does not depend on the tint rows or any other switch */
 #if OPT_WEAPON_COLOURS
 HELPER(0x06096E0C)
+HELPER(0x06096E10)
+HELPER(0x06096E14)
 #endif
 #include "weapon_colours.h"
 

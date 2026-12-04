@@ -22,14 +22,17 @@
 #include "weapon_colours_gen.h"
 #define WC_ON 1
 
+/* three HELPER sections (x014.c names them): the relinked layout places each in a free part of its own, which a single 4,000-byte block cannot use */
 #define WC_DATA __attribute__((section(".orig.0x" "06096E0C"), used, no_reorder))
+#define WC_DATA_ITEMS __attribute__((section(".orig.0x" "06096E10"), used, no_reorder))
+#define WC_DATA_ROLES __attribute__((section(".orig.0x" "06096E14"), used, no_reorder))
 static const u16 wc_hash[WC_MODELS] WC_DATA = { WC_HASH_INIT };                /* the hash's high halfword */
 static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
 static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
 static const u8 wc_idx[WC_MODELS] WC_DATA = { WC_IDX_INIT };
 static const u8 wc_t0[WC_TEXN] WC_DATA = { WC_T0_INIT };                       /* (the models with textures come first in wc_hash[]) */
-static const u8 wc_items[] WC_DATA = { WC_ITEMS_INIT };
-static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
+static const u8 wc_items[] WC_DATA_ITEMS = { WC_ITEMS_INIT };
+static const u8 wc_roles[] WC_DATA_ROLES = { WC_ROLES_INIT };
 
 #ifndef s1st_div
 #define s1st_div CALLF(0x06020E14, s32, (s32, s32))        /* 1ST's signed a / b (x014.c has it too) */
