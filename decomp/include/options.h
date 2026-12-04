@@ -54,6 +54,28 @@
 #define OPT_FIX_GAROSH_GROWTH 0
 #endif
 
+/* Growth Randomizer, party part (catalog growth-randomizer; the user, 12-13 Nov 2026). A builder-time pass over the class rows' growth
+ * curves and promotion bonuses (tools/builder/growth_randomizer.py, run by tools/decomp/hybrid.py growth_pass after X033 / X031 / X046 are
+ * built): no C tests these. GROWTH_RANDOMIZER=seed (1 - 2147483647, 0 off); GROWTH_METHOD 1 random within each character's own totals, 2
+ * shuffled between the characters of a promotion tier; GROWTH_LEVEL_CAP the most a stat gains per level (default 7), GROWTH_PROMO_CAP the
+ * most a promotion adds to a stat (default 15); GROWTH_SCOPE (method 2) 1 swaps each growth bracket on its own among the characters of a tier, 2 swaps whole curves;
+ * 0 = the default. Randomizers */
+#ifndef OPT_GROWTH_RANDOMIZER
+#define OPT_GROWTH_RANDOMIZER 0
+#endif
+#ifndef OPT_GROWTH_METHOD
+#define OPT_GROWTH_METHOD 0
+#endif
+#ifndef OPT_GROWTH_LEVEL_CAP
+#define OPT_GROWTH_LEVEL_CAP 0
+#endif
+#ifndef OPT_GROWTH_PROMO_CAP
+#define OPT_GROWTH_PROMO_CAP 0
+#endif
+#ifndef OPT_GROWTH_SCOPE
+#define OPT_GROWTH_SCOPE 0
+#endif
+
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
 #ifndef OPT_PD_FLYERS_STATUS40
@@ -315,6 +337,24 @@
  * squares' height tolerances extend the table's own rule (38 + 9 (R - distance)). Off, X012 is byte-identical. Catalog core/framework */
 #ifndef OPT_NEW_ATTACK_TARGETING
 #define OPT_NEW_ATTACK_TARGETING 0
+#endif
+
+/* ATTACK_AREA (with NEW_ATTACK_TARGETING; the user's round-82 answers NA1-NA8, 2 Dec 2026; Work/runs/agents/2026-12-02_cleave_plan.md):
+ * the weapon areas Cleave 3x1 and Pierce 1x2 / 1x3, and the setting's value: 0 off (no area: a weapon hits its one target), 1 mode A
+ * (one combat scene with the aimed unit alone; round 84 CP7, 3 Dec 2026: back on the battle map each other unit hit gets a notice "{unit}
+ * took {damage} {Cleave / Pierce} damage from {attacker}!", one after another, its block / dodge line for a miss (CP4 B), no notice at all
+ * when the aimed unit counters; x013_area_hits's side script at the action's +0x20, x012_area_notes; X003 reads the sentence given as an
+ * address, area_text.h from the wording), 2 mode B (one combat scene per unit hit, the aimed
+ * unit's first: X007 runs x007_battle's scene part again for each other unit, X013 works each out as a plain hit; 3 Dec 2026, phase 2). A weapon has an area when one of its four item-row modifiers {kind, value} (row +14..+21) is kind 23:
+ * value 1 Cleave (the aimed unit and the two beside it across the line), 2 Pierce 1x2, 3 Pierce 1x3 (the aimed unit and the one / two
+ * behind it). Cleave aims at an orthogonally adjacent unit, Pierce along the four straight lines (also the AI's); only the attacker's
+ * enemies are hit; only the aimed unit counters; each unit hit gives its EXP, added, within the action's 49. Off: X007, X012 and X013
+ * are byte-identical to NEW_ATTACK_TARGETING alone */
+#ifndef OPT_ATTACK_AREA
+#define OPT_ATTACK_AREA 0
+#endif
+#if OPT_ATTACK_AREA > 2
+#error "ATTACK_AREA: 0 off, 1 mode A, 2 mode B"
 #endif
 
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
@@ -722,6 +762,14 @@
 #define OPT_FIX_DEAD_GUESTS_LIST 0
 #endif
 
+/* X002 0x0602BC84 (x002_can_equip, export 42; every equip, give-and-equip, shop and equip-picker test calls it): a character
+ * (id 0-59) may equip only the one weapon type the build's seed draws for them out of their own (record +0x5A-0x5D); 0 off,
+ * else the seed (1 - 2147483647, the catalog's valued switch SINGLE_WEAPON from the item's "seed" setting). A function, not
+ * save data (the user, 12 Nov 2026). The draw is decomp/include/single_weapon.h's; the Saturn build runs it in X039 (x039_single_refuses, 0x060C0510), X002 has no room (4 Dec 2026). Catalog single-weapon */
+#ifndef OPT_SINGLE_WEAPON
+#define OPT_SINGLE_WEAPON 0
+#endif
+
 /* 1ST 0x060146C4 (s1st_debug_mark, called by X013, X014, X027, X044, X046 and X048): the debug text layer's clear (a
  * fill of VDP2 0x25E58000 with the zero word at 0x06021974) covers 32 rows (0x1000 bytes), as the Premium Disc's 0x06014698
  * does, not 28 (0xE00): the layer's last four rows are cleared too. Catalog pd-text-layer-rows */
@@ -897,6 +945,27 @@
  * jingle still holds it while it plays, as everywhere). Catalog unbroken-music-battle */
 #ifndef OPT_UNBROKEN_MUSIC_BATTLE
 #define OPT_UNBROKEN_MUSIC_BATTLE 0
+#endif
+/* Unbroken Music's settings "Continues in towns" (the user, 23 Nov 2026, the mods sheet: one setting for each of the HQ, the
+ * Blacksmith, the Pub and the Church, bunched in one entry; 24 Nov 2026, round 28: "Default off for all 4"). Four VALUED
+ * switches, one a place: 0 the place is not built, 1 built and off by default, 2 built and on by default. The options page's
+ * four rows (config_page.h CFG_TOWNS_*; page 3) hold the player's choice, as a bit of game state +0x118's high nibble that
+ * differs from the build's default. In effect, X002's scene loop (x002_main) does not send the scene's own music request
+ * on arriving at a scene of that place (town_song.h, X039's x039_town_song: by the song the scene starts) while another song plays, so the town's song
+ * goes on through the HQ, the smithy, the pub and the church, and on the way back the town's own request equals the song
+ * playing and is dropped by 1ST's s1st_sound as ever. A scene script's own music call (x002_play_scene_music) and a
+ * jingle are untouched. Catalog unbroken-music (settings hq, blacksmith, pub, church) */
+#ifndef OPT_UNBROKEN_MUSIC_HQ
+#define OPT_UNBROKEN_MUSIC_HQ 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_BLACKSMITH
+#define OPT_UNBROKEN_MUSIC_BLACKSMITH 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_PUB
+#define OPT_UNBROKEN_MUSIC_PUB 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_CHURCH
+#define OPT_UNBROKEN_MUSIC_CHURCH 0
 #endif
 /* the requests X007 sends with either switch (music ids the id map has no entry for: 0x48-0xEF are free) */
 #define UM_BEGIN            0xEE            /* a combat scene starts (before the map's id is saved) */
@@ -1360,6 +1429,16 @@
 #define OPT_DEBUG_PAD1 0
 #endif
 
+/* (dbr, 4 Dec 2026) Room for the retail debug code beside the bigger switches (Wide monster ids, Extended specials: X003 had 15,396 bytes to place
+ * against 15,400 free, X007 18 bytes over in the all-in-one). The builder sets it with the Tweak Retail debug mode (its "switches"), with STRIP_DEBUG
+ * off. X003's debug menu (x003_debug_menu 0x0603ACC8) keeps its dispatch; its window and cursor loop (632 bytes) is X018's x018_dbg_pick, reached
+ * through export 3 (x018_promote(pick, row): X003 passes (1, row) and takes the picked row back, the Prm tool itself is called with (0, 0)).
+ * X007's x007_debug_kills is the one loop over the characters and the monsters (X007_TIGHT's shape), and X007_TIGHT is on with Wide monster ids.
+ * The menu works the same. Off (the Base, no Tweak): the original's code, token for token */
+#ifndef OPT_DEBUG_ROOM
+#define OPT_DEBUG_ROOM 0
+#endif
+
 /* 1ST 0x0601293C (s1st_sound_pump, the effect branch): Quiet Walcuray. Walcuray's hum is sound effect 0x284 (song 0x84 of
  * the effect bank on song player 2: SND_EFSLOT), which S3's X1BTL304 (battle 4), X1BTL328 (battle 28) and the cutscenes
  * X1DESUTO and X1DESU02 start and nothing else plays. A valued switch, 0 off (the original's 100 %); otherwise 1 + the
@@ -1629,8 +1708,25 @@
 #ifndef OPT_CONTROL_MELINDA
 #define OPT_CONTROL_MELINDA 0
 #endif
+/* (3 Dec 2026, the user, round 84, DK1: "There should be an individual tweak for all of the mentioned characters. If the
+ * player also installs the relevant character mod, that mod would need to prevent its related Tweak switch from turning
+ * on.") Two Tweaks more, for guests that are CHARACTERS of the game (not monsters): Donhort (character 32), the AI ally
+ * of S2's battles 54-60 (X1BTL214-220: a guest slot, code 0x5B, side 0, which X012 x012_deploy_monsters gives the AI flag
+ * +0x96) and Kahn (character 10), the guest of S1's battle 11 (X1BTL111, the graveyard: the same slot kind). The control
+ * test gives the unit to the player as for the monsters above; as a character he earns EXP, levels and uses items as the
+ * game lets a guest of his kind (X013 x013_is_character, ids 0-59, takes no note of the AI flag), so nothing else is
+ * touched. A mod that adds one of these characters for the guest (manifest "guest_characters") makes that character a full
+ * member for the stint (OPT_GUEST_CHAR_* below, round 37) and prevents the Tweak: the builder refuses the pair (catalog.py
+ * guest_blocks, round 84 DK1).
+ * Catalog tweaks/ease-of-use/donhort-control-in-sc2, kahn-control-in-graveyard */
+#ifndef OPT_CONTROL_DONHORT
+#define OPT_CONTROL_DONHORT 0
+#endif
+#ifndef OPT_CONTROL_KAHN
+#define OPT_CONTROL_KAHN 0
+#endif
 /* ... and the mod exception: 1 + the engine id of the character a mod adds for that guest (its manifest's
- * "guest_characters", docs/BUILDER_MODS.md; the builder sets it when the guest's control item is on), 0 none. That
+ * "guest_characters", docs/BUILDER_MODS.md; the builder sets it whenever such a mod is on, its Tweak then being blocked), 0 none. That
  * character is a full member of the force when the game deploys it as a computer-controlled guest (a side-0 guest slot,
  * code 0x5B, gives it the AI flag +0x96, X012 x012_deploy_monsters): the control test gives it to the player, and its own
  * record earns EXP, levels up and trades items as any member's (X013, x007_player_turn), all kept. Putting the
@@ -1643,6 +1739,12 @@
 #endif
 #ifndef OPT_GUEST_CHAR_MELINDA
 #define OPT_GUEST_CHAR_MELINDA 0
+#endif
+#ifndef OPT_GUEST_CHAR_DONHORT
+#define OPT_GUEST_CHAR_DONHORT 0
+#endif
+#ifndef OPT_GUEST_CHAR_KAHN
+#define OPT_GUEST_CHAR_KAHN 0
 #endif
 
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
