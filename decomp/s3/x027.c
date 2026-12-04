@@ -182,6 +182,32 @@
 #define WIN_CLEAR8(w)       x003_export8((w), 0, 0, *(s16 *)((w) + 8), *(s16 *)((w) + 10) + 8)
 #define PRICE(item)         (*(u16 *)x002_item(item))
 
+#if OPT_BLACKSMITH
+/* OPT_BLACKSMITH (the Blacksmith mod, 4 Dec 2026, phase 1; spec Work/incoming/blacksmith_2026-11-27/blacksmith_mod.tsv): the talk opens an icon menu
+ * (X021's, the shop's four icons and images) of Craft (Give: x027_new_order as it is), Reforge (Take: a crafted weapon stands for its material),
+ * Request (Special Deal: a craftable item bought at once) and Temper (Repair: not built yet, its icon left out); the labels are the project's
+ * own lines at the shared ids 0x81D-0x820 (data/text/shared_lines.csv, switch BLACKSMITH). The new code (x027_bs_*) is cut from the tails of
+ * the dead functions' slots below (their bodies are a stub under the switch: nothing in X027 calls them: the unused shop picker x027_pick
+ * with its icon row, price digits, deals and shop lists, and the four-icon helpers). Variables in the module's unused data zone (X023's
+ * menu record, TAG_IMG ... LISTS_E620 and DEALS in the picker's names) */
+#define x021_menu_open     CALLF(0x060680CC, s32, (u8 *))               /* X021 export 17: an icon menu's record made */
+#define x021_icon_menu     CALLF(0x060680C0, s32, (u8 *, s32, void *))  /* export 16: the icon menu run (record, first icon, callback) */
+#define BS_W(m, off)       (*(s32 *)((u8 *)(m) + (off)))                /* a menu record's word (X021's M_W) */
+#define BS_MENU_IMG        0x0607800C                                   /* the shop menu's compressed images, as X023 holds them at 0x06078024 */
+#define BS_MENU            ((u8 *)0x0607E3C0)                           /* the menu record (X023's address for it) */
+#define BS_LABEL(k)        (0x81D + (k))                                /* Craft, Reforge, Temper, Request */
+#define BS_REFORGE         MEMS32(0x0607E4D0)                           /* the order being made is a Reforge */
+#define BS_IN              MEMS32(0x0607E4D4)                           /* the menu is the way in: a cancel goes back to it */
+#define BS_N               MEMS32(0x0607E4D8)                           /* its length */
+#define BS_LIST            ((s16 *)0x0607E880)                          /* the Request list (113 items at most) */
+#define BS_PRICE           ((u16 *)0x0607E980)                          /* and each one's price */
+s32 x027_bs_crafted(s32 item);
+s32 x027_bs_menu(void);
+s32 x027_bs_pick(s32 n);
+s32 x027_bs_request(void);
+s32 x027_bs_talk(void);
+#endif
+
 ORIG(0x060787CC) s32 x027_icon_make(u32 list, u32 *rec, u32 src, s32 bank, s32 z);
 ORIG(0x060788B4) s32 x027_icon_redo(u32 *rec, u32 src, s32 z);
 ORIG(0x06078914) NO_TABLES s32 x027_icons4_draw(u32 win, s32 *list, s32 x, s32 y, s32 mode);
@@ -281,6 +307,9 @@ ORIG(0x060788B4) s32 x027_icon_redo(u32 *rec, u32 src, s32 z)
  * 3 and 4 remake them; 0 */
 ORIG(0x06078914) NO_TABLES s32 x027_icons4_draw(u32 win, s32 *list, s32 x, s32 y, s32 mode)
 {
+#if OPT_BLACKSMITH
+    return 0;
+#endif
     u32 *rec = LIST_REC, *it = LIST_ITEMS, src;
     s32 k;
     rec[3] = x;
@@ -317,6 +346,9 @@ ORIG(0x06078914) NO_TABLES s32 x027_icons4_draw(u32 win, s32 *list, s32 x, s32 y
  * back), after a move it is set back (meant for the others). Confirmed: its number; cancelled, or no item at k: -1 */
 ORIG(0x06078A98) s32 x027_icons4_cursor(s32 k)
 {
+#if OPT_BLACKSMITH
+    return 0;
+#endif
     s32 up = 0, r = 0, i;
     u32 *c;
     if (!LIST_ITEMS[k])
@@ -354,6 +386,9 @@ ORIG(0x06078A98) s32 x027_icons4_cursor(s32 k)
 /* (X023 0x06078B80) a frame, then the four icons' texts freed (X008 0x0605A2C0; unused here); 0 */
 ORIG(0x06078B68) s32 x027_icons4_free(void)
 {
+#if OPT_BLACKSMITH
+    return 0;
+#endif
     s32 i;
     u32 *p = LIST_REC;
     s1st_frame_wait(1);
@@ -366,6 +401,9 @@ ORIG(0x06078B68) s32 x027_icons4_free(void)
  * go to icons 0-3 where they hold something; else k */
 ORIG(0x06078BA4) s32 x027_icons4_input(s32 k)
 {
+#if OPT_BLACKSMITH
+    return 0;
+#endif
     u16 p;
     s1st_11560();
     p = PAD_REPEAT;
@@ -404,6 +442,9 @@ ORIG(0x06078BA4) s32 x027_icons4_input(s32 k)
  * marks (*0x06068024) unpacked to MARK_BUF and the second 8 x 8 copied in at 0x190 */
 ORIG(0x06078C94) void x027_icon_mark(u8 *dst, u32 v)
 {
+#if OPT_BLACKSMITH
+    return;
+#endif
     s32 r, c;
     u8 *src = (u8 *)MARK_BUF;
     if (!((v >> 14) & 1))
@@ -424,6 +465,9 @@ ORIG(0x06078C94) void x027_icon_mark(u8 *dst, u32 v)
  * one (the last wraps to the first), down and up change rows. Returns the item, -1 cancelled or no list */
 ORIG(0x06078CFC) s32 x027_pick(s32 mode, s32 msg, s32 *prow, s32 *pcol)
 {
+#if OPT_BLACKSMITH
+    return -1;
+#endif
     s32 last, row, col, shown = 0, idx, redraw = 0;
     u32 w;
     u16 pad;
@@ -597,6 +641,9 @@ close:
  * DIGITS_IMG drawn on TAG_IMG by x027_price_digits); redo remakes the records in place. Returns how many */
 ORIG(0x060792A4) s32 x027_icons_row(u32 win, u32 *list, s32 x, s32 y, s32 redo)
 {
+#if OPT_BLACKSMITH
+    return 0;
+#endif
     s32 n, price;
     u32 *rec, *tag;
 
@@ -636,6 +683,9 @@ ORIG(0x060792A4) s32 x027_icons_row(u32 win, u32 *list, s32 x, s32 y, s32 redo)
  * 0 pixels see-through), 6 apart from x 2, rows 2-6 */
 ORIG(0x060793DC) void x027_price_digits(s32 v)
 {
+#if OPT_BLACKSMITH
+    return;
+#endif
     s16 d[5];
     s32 seen = 0, k, r, c;
     u8 *src, *dst, b;
@@ -662,6 +712,9 @@ ORIG(0x060793DC) void x027_price_digits(s32 v)
  * others), 0 ended. Returns DEALS */
 ORIG(0x060794A8) u32 *x027_deals_list(void)
 {
+#if OPT_BLACKSMITH
+    return 0;
+#endif
     s32 n = 0, k;
 
     if (!MODE) {
@@ -680,6 +733,9 @@ ORIG(0x060794A8) u32 *x027_deals_list(void)
 ORIG(0x0607954C) __attribute__((optimize("no-isolate-erroneous-paths-dereference", "no-delete-null-pointer-checks")))
 u32 *x027_list(s32 mode, s32 *plast)
 {
+#if OPT_BLACKSMITH
+    return 0;
+#endif
     s32 shop = SHOP, k = shop % 100 + (shop > 99 ? 20 : 0), n = 0;
     u32 *list = 0, *p;
 
@@ -1385,6 +1441,12 @@ ORIG(0x0607AD3C) s32 x027_usable(s32 item, s32 slot, s32 mode)
         if ((row[3] & 8) && slot <= 1) return 0;
         return 1;
     }
+#if OPT_BLACKSMITH
+    if (mode == 4 && BS_REFORGE) {   /* Reforge: a crafted weapon (not cursed or locked in the hands) stands for a material */
+        if ((row[3] & 9) && slot <= 1) return 0;
+        return x027_bs_crafted(id) ? 2 : 0;
+    }
+#endif
     if (mode == 4) return x027_find_d968(id);
     if (mode == 5) return x027_find_e2a0(id);
     return 0;
@@ -1602,6 +1664,23 @@ ORIG(0x0607B608) s32 x027_blacksmith(s32 msg)
     LABELS = msg;
     x027_windows_init(1);
     x027_order_load();
+#if OPT_BLACKSMITH
+    /* the Blacksmith mod: an order waiting is delivered (or not ready) as before; then the menu (x027_bs_talk) */
+    BS_REFORGE = 0;
+    BS_IN = 0;
+    if (ORDER) {
+        if (x002_flag(0x210)) {
+            x027_not_ready();
+            return 0;
+        }
+        if (!x027_deliver()) return 0;
+    }
+    if (x027_bs_talk()) {
+        x002_flag_set(0x310);
+        x002_flag_set(0x210);
+    }
+    return 0;
+#endif
     if (ORDER) {
         if (!x002_flag(0x210))
             x027_deliver();
@@ -1712,6 +1791,9 @@ ORIG(0x0607BA9C) s32 x027_new_order(void)
     s32 m = 0, result = 0, id, slot, item, kind;
     u8 *rec;
 
+#if OPT_BLACKSMITH
+    if (!BS_IN)   /* (the menu's talk said the greeting) */
+#endif
     SAY2(0);
     for (;;) {
         s1st_debug_mark();
@@ -1724,6 +1806,12 @@ ORIG(0x0607BA9C) s32 x027_new_order(void)
         if (m == -1) {
             x027_windows_close(1);
             x003_close_all();
+#if OPT_BLACKSMITH
+            if (BS_IN) {   /* back to the menu */
+                result = -2;
+                break;
+            }
+#endif
             SAY2(1);
             SAY2(2);
             break;
@@ -1930,6 +2018,12 @@ ORIG(0x0607C1C0) s32 x027_forge(s32 id, s32 slot, s32 item)
 {
     s32 m = 0, who, weapon, price, line;
     u8 *rec = x002_record(id);
+#if OPT_BLACKSMITH
+    s32 mat = BS_REFORGE ? x027_bs_crafted(item) : item;   /* Reforge: the material the crafted weapon stands for */
+#endif
+#if OPT_BLACKSMITH
+    if (BS_REFORGE) BS_REFORGE = 2;
+#endif
 
     x003_close_all();
     x027_face_close(1);
@@ -1950,7 +2044,11 @@ ORIG(0x0607C1C0) s32 x027_forge(s32 id, s32 slot, s32 item)
             return -1;
         }
         who = MEMBERS[m];
+#if OPT_BLACKSMITH
+        weapon = x027_choose(mat, who, &price);
+#else
         weapon = x027_choose(item, who, &price);
+#endif
         if ((!x002_equip_slot(weapon) && who == 31) || !weapon) {
             x003_close_all();
             x003_msg_arg_set(who, 1);
@@ -1960,6 +2058,9 @@ ORIG(0x0607C1C0) s32 x027_forge(s32 id, s32 slot, s32 item)
         }
         break;
     }
+#if OPT_BLACKSMITH
+    if (BS_REFORGE) price += PRICE(mat) / 4;   /* Reforge: the crafting price + 1/4 of the material's purchase price */
+#endif
     x027_windows3_close();
     x027_windows_close(1);
     x027_gold_draw(0, 1);
@@ -2000,6 +2101,9 @@ ORIG(0x0607C3FC) s32 x027_material(s32 item)
     s16 *p = MATERIALS;
     s32 k = 0;
 
+#if OPT_BLACKSMITH
+    if (BS_REFORGE == 1) return x027_bs_crafted(item) ? 2 : 0;   /* Reforge: a crafted weapon stands for its material (2: picked, x027_choose looks the material up) */
+#endif
     s1st_debug_number(item, 20, 10);
     s1st_debug_number(*p, 20, 11);
     if (*p == -1) return 0;
@@ -2013,3 +2117,226 @@ ORIG(0x0607C3FC) s32 x027_material(s32 item)
         k++;
     }
 }
+
+#if OPT_BLACKSMITH
+/* ---- the Blacksmith mod (OPT_BLACKSMITH): helpers cut from the tails of the dead functions' stub slots ---- */
+
+/* the material a crafted item is made from: the key of MATERIALS' row that lists it as a result (each of the 113 craftable items is in exactly
+ * one row); 0 for an item no row lists */
+HELPER(0x0607891C)
+ORIG(0x0607891C) s32 x027_bs_crafted(s32 item)
+{
+    s16 *p;
+    s32 k;
+
+    if (!item) return 0;
+    for (p = MATERIALS; *p != -1; p += 20)
+        for (k = 0; k < 8 && MAT_WEAPON(p, k); k++)
+            if (MAT_WEAPON(p, k) == item) return MAT_KEY(p);
+    return 0;
+}
+
+/* the shop's icon menu (as x023_menu, X023 0x06078D14: the record BS_MENU, X021's menu 17 + 16, the images the module holds at 0x0607800C) with
+ * this mod's labels: the icon up Craft, left Reforge, down Request, right (Repair's, for Temper) left out: its two images blank and the
+ * label 0x22 that X021 never lets the cursor reach. The choice 0 Craft, 1 Reforge, 3 Request, -1 closed */
+HELPER(0x06078A9C)
+ORIG(0x06078A9C) s32 x027_bs_menu(void)
+{
+    u8 *m = BS_MENU;
+    s32 i, r, row, v;
+    s32 *p;
+
+    s1st_decompress(BS_MENU_IMG, 0x060BE000);
+    for (row = 0; row <= 1; row++)
+        for (p = (s32 *)(0x060BE000 + (row * 4 + 2) * 0x300), i = 0; i < 0xC0; i++) *p++ = 0;
+    BS_W(m, 0xDC) = 0;
+    BS_W(m, 0xF4) = BS_LABEL(0);
+    BS_W(m, 0xF8) = BS_LABEL(1);
+    BS_W(m, 0xFC) = 0x22;
+    BS_W(m, 0x100) = BS_LABEL(3);
+    for (row = 0, v = 48; row <= 1; row++)
+        for (i = 0; i <= 3; i++) BS_W(m, 0x74 + 16 * row + 4 * i) = v++;
+    x021_menu_open(m);
+    r = x021_icon_menu(m, 0, 0);
+    s1st_frame_wait(1);
+    for (row = 0; row <= 1; row++)
+        for (i = 0; i <= 3; i++) s1st_text_free(BS_W(m, 32 + 16 * row + 4 * i));
+    return r;
+}
+
+/* the Request list (BS_LIST, BS_PRICE, n entries) as a window of five rows at the member list's place: each name (0x51C + id), its price and G, the
+ * cursor, arrows when more are above or below, the item's description above; up and down move (the list's ends stop), confirm gives the entry, cancel
+ * -1 */
+HELPER(0x06078D00)
+ORIG(0x06078D00) s32 x027_bs_pick(s32 n)
+{
+    s32 top = 0, cur = 0, k, y, sel = -1, draw = 1;
+    u32 w, nw;
+    u16 pad;
+
+    w = x003_export3(160, 0xB4, 0x12C, 80, 0);
+    if (!w) return -1;
+    nw = x003_export3(0xA0, 119, 0x12C, 16, 0);
+    LIST_CURSOR = x003_export32(w, 0, 0x128, 15, 0);
+    for (;;) {
+        if (draw) {
+            x003_export6(w);
+            x003_style_reset();
+            for (k = 0; k < 5 && top + k < n; k++) {
+                y = k * 15 + 2;
+                x003_text_at(BS_LIST[top + k] + BANK_ITEM_NAME_MSG, w, 8, y);
+                x003_number(BS_PRICE[top + k], 6, w, 214, y);
+                x003_text_at(LABELS + 4, w, 266, y);
+            }
+            if (n > top + 5) {
+                if (!ARROW_DN) {
+                    ARROW_DN = x003_export32(w, 1, 0x4000, 0, 0);
+                    x003_export33(ARROW_DN, -153, 33, 6);
+                }
+            } else if (ARROW_DN) {
+                x003_export34(ARROW_DN);
+                ARROW_DN = 0;
+            }
+            if (top > 0) {
+                if (!ARROW_UP) {
+                    ARROW_UP = x003_export32(w, 1, 0xC000, 0, 0);
+                    x003_export33(ARROW_UP, -153, -33, 6);
+                }
+            } else if (ARROW_UP) {
+                x003_export34(ARROW_UP);
+                ARROW_UP = 0;
+            }
+            if (nw) {
+                x003_export6(nw);
+                x003_text_at(BS_LIST[top + cur] + BANK_ITEM_DESC_MSG, nw, 0, 0);
+            }
+            if (LIST_CURSOR) x003_export33(LIST_CURSOR, 0, cur * 15 + 4, 6);
+            draw = 0;
+        }
+        s1st_frame_wait(1);
+        s1st_11560();
+        pad = PAD_EDGE;
+        if ((u16)(pad & *(u16 *)(GS + 0x106))) {
+            s1st_sound(0x201);
+            break;
+        }
+        if ((u16)(pad & *(u16 *)(GS + 0x104))) {
+            s1st_sound(0x201);
+            sel = top + cur;
+            break;
+        }
+        pad = PAD_REPEAT;
+        if ((pad & 0x1000) && top + cur > 0) {
+            s1st_sound(0x200);
+            if (cur) cur--;
+            else top--;
+            draw = 1;
+        }
+        if ((pad & 0x2000) && top + cur < n - 1) {
+            s1st_sound(0x200);
+            if (cur < 4) cur++;
+            else top++;
+            draw = 1;
+        }
+    }
+    if (LIST_CURSOR) {
+        x003_export34(LIST_CURSOR);
+        LIST_CURSOR = 0;
+    }
+    if (ARROW_DN) {
+        x003_export34(ARROW_DN);
+        ARROW_DN = 0;
+    }
+    if (ARROW_UP) {
+        x003_export34(ARROW_UP);
+        ARROW_UP = 0;
+    }
+    x003_window_close_se(w);
+    if (nw) x003_window_close_se(nw);
+    return sel;
+}
+
+/* Request: a member (+13), the list of every craftable item (MATERIALS' weapons) the member can equip now (x002_can_equip 0), each at its
+ * purchase price + 1/2 of its material's (no material used); the one chosen asked for as a forge's price (+7), paid at once (+9 short of gold),
+ * kept as the order (x027_order_save) and handed over by x027_deliver; 1 when ordered, -1 when refused for want of gold, -2 back to the menu */
+HELPER(0x0607900C)
+ORIG(0x0607900C) s32 x027_bs_request(void)
+{
+    s32 m = 0, who, n, k, w, sel, price;
+    s16 *p;
+
+    for (;;) {
+        SAY2(13);
+        m = x027_member_pick(4, m, 0);
+        if (m == -1) {
+            x027_windows_close(1);
+            x003_close_all();
+            return -2;
+        }
+        who = MEMBERS[m];
+        n = 0;
+        for (p = MATERIALS; *p != -1; p += 20)
+            for (k = 0; k < 8 && (w = MAT_WEAPON(p, k)); k++)
+                if (!x002_can_equip(who, w)) {
+                    BS_LIST[n] = w;
+                    BS_PRICE[n++] = PRICE(w) + PRICE(MAT_KEY(p)) / 2;
+                }
+        BS_N = n;
+        x027_windows3_close();
+        x027_windows_close(1);
+        x003_close_all();
+        if (!n) {
+            SAY2(2);
+            return -2;
+        }
+        sel = x027_bs_pick(n);
+        if (sel < 0) continue;
+        w = BS_LIST[sel];
+        price = BS_PRICE[sel];
+        x027_gold_draw(0, 1);
+        x003_close_all();
+        x003_msg_arg_set(who, 1);
+        x003_msg_arg_set(price, 5);
+        if (x027_question(MSG2 + 7, 80)) {
+            x027_windows3_close();
+            continue;
+        }
+        if (GOLD < price) {
+            SAY2(9);
+            x027_windows3_close();
+            return -1;
+        }
+        x027_gold_add(-price);
+        x027_gold_draw(0, 1);
+        x027_order_save(w);
+        ORDER = w;
+        x002_flag_set(0x310);
+        x027_deliver();
+        return 1;
+    }
+}
+
+/* the talk with the Blacksmith mod: the greeting (+0), then the menu until something is ordered or it is closed (+2); a submenu cancelled returns
+ * to the menu; the order's answer as x027_new_order's (nonzero sets the story flags 0x310 and 0x210) */
+HELPER(0x060791F8)
+ORIG(0x060791F8) s32 x027_bs_talk(void)
+{
+    s32 k, r;
+
+    SAY2(0);
+    BS_IN = 1;
+    for (;;) {
+        k = x027_bs_menu();
+        if (k < 0 || k == 2) {
+            x003_close_all();
+            SAY2(2);
+            return 0;
+        }
+        BS_REFORGE = k == 1;
+        r = k == 3 ? x027_bs_request() : x027_new_order();
+        BS_REFORGE = 0;
+        if (r != -2) return r;
+        x003_close_all();
+    }
+}
+#endif
