@@ -28,11 +28,37 @@ for _d in ('data', 'disc', 'text'): sys.path.insert(0, os.path.join(os.path.dirn
 import banks_s1test as T
 import config_page_play as CP
 import sync_save_play as SP
-from campsel_nav import CampselNav
+from campsel_nav import CampselNav, list_open
 from libretro_host import PAD
 
 CHARS, MONS, MSG, SKIP = 0x06033BE0, 0x0602BAA0, 0x06023B04, 0x06023AF8
+SP_CHOICE = 0x060FC440
 CUT_AT = 58                                                  # BankCampaign.cut (banks.h)
+
+
+class SlowNav(CampselNav):
+    """CampselNav with the cursor taps later and slower (4 Dec, syn2): after the battle save's power cycle the first taps, from 40
+    frames of the open list at one every 16, were lost (the list's cursor ignores input for its first ~100 frames) and the
+    7 taps ended on Scenario 3 (choice 0x10) not the Synchronology. probe_list (taps from frame 60, one every 20) walked the
+    cursor one row a tap: Scenario 1 + 7 taps = the Synchronology."""
+    TAP0, STEP = 100, 20
+
+    def buttons(self, h, want):
+        from campsel_nav import list_open as lo
+        if self.chosen is not None:
+            return CampselNav.buttons(self, h, want)
+        if not getattr(self, 'started', False):
+            if not lo(h): return want
+            self.started = True
+        # (list_open flickers while the cursor moves: the first version restarted its count each time and tapped 10 times)
+        self.frames += 1; self.t += 1
+        if self.t < self.TAP0: return set()
+        k, r = divmod(self.t - self.TAP0, self.STEP)
+        if k < self.downs: return {5} if r < 4 else set()
+        if k == self.downs:
+            if r < 4: return {0}
+            self.chosen = self.frames
+        return set()
 
 
 class R:
@@ -102,6 +128,24 @@ def main():
             if h.read(rec + 0x99, 1)[0]: d[('m', k)] = (h.r16(rec + 0x82), h.read(rec + 0x7C, 1)[0], h.read(rec + 0x7E, 1)[0])
         return d
 
+    def to_move(r, limit=20000):
+        """CP.to_move_phase with the force's AI flags (+0x96) held at 0 (4 Dec, syn2: the game sets them again from the part-2
+        record: a force member's turn showed +0x96 1 and was taken by the AI, so no move phase was found in 20,000 frames)"""
+        still = 0
+        for f in range(limit):
+            if f % 5 == 0: ai(False)
+            u = CP.turn_unit(r)
+            if f % 10 == 0:
+                rec = CHARS + 0xB0 * u if u < 60 else 0
+                mv = sum(1 for v in h.read(0x060B9000, 4096) if v == 1)
+                win = any(h.r32(0x0603BEC0 + 56 * k + 4) for k in range(12))
+                if f >= 300 and win and u < 60 and mv and not h.read(rec + 0x96, 1)[0] and h.read(rec + 0x97, 1)[0] in (0, 7):
+                    still += 10
+                    if still >= 60: return f
+                else: still = 0
+            r.run(1, ('B',) if (f % 20 in range(10, 13) and not (u < 60 and still)) else ())
+        return None
+
     def ai(on):
         for k in range(60):
             rec = CHARS + 0xB0 * k
@@ -114,9 +158,15 @@ def main():
     # ---- 1. the move phase, the battle map's menu, Save --------------------------------------------------------------
     ai(False)
     say('SYNTHETIC: the force\'s AI flags cleared at the load (sync_run\'s guide sets them; a player\'s units are manual)')
-    m = CP.to_move_phase(r)
+    m = to_move(r)
     check(m is not None, f'a force member\'s move phase (unit {CP.turn_unit(r)}, frame +{m})')
-    if m is None: return finish(out)
+    if m is None:
+        u = CP.turn_unit(r); g_ = r.gsb(); rec = CHARS + 0xB0 * u if u < 60 else MONS + 0xB0 * u
+        say(f'  (diagnosis) turn index {r.h.r16(g_ + 0x2A)} unit {u}: +0x96 {r.h.read(rec + 0x96, 1)[0]}, +0x97 {r.h.read(rec + 0x97, 1)[0]}, '
+            f'msg {r.h.r32(MSG):#x}, windows {sum(1 for k in range(12) if r.h.r32(0x0603BEC0 + 56 * k + 4))}, '
+            f'move-range cells {sum(1 for v in r.h.read(0x060B9000, 4096) if v == 1)}; players alive {sorted(units())[:12]}')
+        r.shot('no_move_phase')
+        return finish(out)
     r.shot('move')
     at_save, g_save, u_save = cb(), gs(0, 0x120), units()
     before = {n: v['data'] for n, v in r.bram().items()}
@@ -149,31 +199,50 @@ def main():
     check(name in fs, f'the memory holds {name} ({fs[name]["size"] if name in fs else 0} bytes)')
     # ---- 2. power cycle, the Campaign select's Synchronology, Gabriel's room, Continue ---------------------------------
     h.lib.retro_reset()
-    nav = CampselNav(SP.SYNC_DOWNS)
+    nav = SlowNav(SP.SYNC_DOWNS)
     menu, listed, loaded, cleared, tries = None, None, None, False, 0
+    logged_choice, seen_list, chosen_f = False, False, None
     dirs = ['LEFT', 'RIGHT', 'UP']
     for f in range(60000):
         w = T.where(h)
         sc = (w[1], w[2]) if w else None
         b = set()
+        if f % 1500 == 0:
+            say(f'  (after the power cycle +{f}: table/scene/entry {w}, chosen {nav.chosen}, choice {nav.choice}, file menu {menu}, list {listed})')
+            try: say(f'    X032: FM_STATE {h.read(SP.FM_STATE, 1)[0]}, FM_SCEN {h.read(SP.FM_SCEN, 1)[0]}, records {h.read(SP.FILES + 2, 1)[0]}, memory {sorted(SP.bram(h)[1])}, msg {h.r32(MSG):#x}')
+            except Exception as e: say(f'    (X032 read: {e})')
+            r.shot(f'cycle_{f}')
+        if not seen_list and list_open(h): seen_list = True       # (a B after the list is up would choose its first entry)
         if sc and sc[0] == 0 and not cleared:
-            h.write(SP.MENU_REC + 0xF4, bytes(8)); cleared = True
+            h.write(SP.MENU_REC + 0xF4, bytes(8)); h.write(SP_CHOICE, bytes(1)); cleared = True
         if sc == (1, 2): b = {PAD['B']} if f % 120 in range(60, 63) else set()
         elif sc and sc[0] == 0 and nav.chosen is None: b = {PAD['START']} if f % 120 in range(60, 63) else set()
+        elif sc == (1, 1) and nav.chosen is None and not seen_list:      # (4 Dec, syn2) after a battle save Gabriel's greeting waits for a button before the list opens
+            b = {PAD['B']} if f % 150 in range(100, 103) else set()
         elif listed is not None and f > listed + 100:
             b = {PAD['B']} if f % 60 in range(30, 33) else set()
-        elif sc == (1, 1) and nav.chosen is not None:
+        elif sc in ((1, 1), (500, 4)) and nav.chosen is not None:
             if menu is None and cleared and h.r32(SP.MENU_REC + 0xF4) == 0x1D and h.r32(SP.MENU_REC + 0xF8) == 0x1E:
                 menu = f; say(f'frame {f}: the room\'s file menu')
             if menu is not None and listed is None:
                 t = f - menu
                 d = dirs[tries % len(dirs)]
-                b = {PAD[d]} if t in range(60, 64) else {PAD['B']} if t in range(130, 133) else set()
+                # (syn2) the direction is a command's own key (idempotent): tapped several times, the first taps being lost while the
+                # menu comes up; the confirm only after them (a confirm on the cursor's first command, Begin, starts a new game)
+                b = {PAD[d]} if t % 30 in range(0, 4) and 60 <= t < 190 else {PAD['B']} if t in range(250, 253) else set()
                 if t in range(420, 424) or t in range(480, 484): b = {PAD['A']}
                 if t == 600: menu, tries = f - 30, tries + 1
             elif menu is None:
                 b = {PAD['B']} if f % 150 in range(100, 103) else set()
         h.buttons = nav.buttons(h, b); h.run(1)
+        if list_open(h) and nav.chosen is None and nav.t in (45, 100, 150):
+            say(f'  (the Campaign select is up, {nav.t} frames: choice byte {h.read(SP_CHOICE, 1)[0]:#x}, cursor presses so far {max(0, (nav.t - 40) // 16)})'); r.shot(f'select_{nav.t}')
+        if nav.chosen is not None and chosen_f is None: chosen_f = f
+        if chosen_f is not None and f - chosen_f < 1200 and (f - chosen_f) % 100 == 0 and listed is None:
+            say(f'  (+{f - chosen_f} after the select: scene {T.where(h)}, menu record {h.r32(SP.MENU_REC + 0xF4):#x} {h.r32(SP.MENU_REC + 0xF8):#x}, FM_STATE {h.read(SP.FM_STATE, 1)[0]}, msg {h.r32(MSG):#x}, buttons {sorted(h.buttons)})')
+            r.shot(f'after_select_{f - chosen_f}')
+        if nav.chosen is not None and nav.choice is not None and not logged_choice:
+            logged_choice = True; say(f'  (frame {f}: the select took choice {nav.choice:#x})'); r.shot('select_chosen')
         if menu is not None and listed is None and h.read(SP.FM_STATE, 1)[0] == 1 and h.read(SP.FM_SCEN, 1)[0] == 4 and h.read(SP.FILES + 2, 1)[0]:
             listed = f
             r.run(90); r.shot('continue_list')
@@ -206,7 +275,7 @@ def main():
           and g[0x100] == g_save[0x100] and g[0x101] == g_save[0x101],
           f'scene {struct.unpack_from(">H", g, 0x10)[0]}, battle {struct.unpack_from(">H", g, 0x18)[0]}, leader and scenario bytes as saved')
     ai(False)
-    m = CP.to_move_phase(r)
+    m = to_move(r)
     check(m is not None, f'the battle is on again: a force member\'s move phase (unit {CP.turn_unit(r)}, frame +{m})')
     r.shot('move_again')
     u_now = units()
@@ -230,8 +299,8 @@ def main():
             into = f; say(f'frame {f}: the switch: bank {w[3]} scene {w[1]} entry {w[2]}; done {done_bits(cb())}, cut mark {cb()[CUT_AT]}')
         if into is not None:
             if h.r16(SKIP) or h.r32(SKIP) >> 16: skip_seen = True
-            mval = h.r32(MSG)
-            if first is None and a.first <= mval < a.first + 0x40 and not (h.r32(SKIP) >> 16):
+            mval = h.r32(MSG)      # (syn2: a window of 0x10, not 0x40: Gabriel's lines 0x9E3-0x9E7 of the power cycle's room are still in the counter)
+            if first is None and a.first <= mval < a.first + 0x10 and not (h.r32(SKIP) >> 16):
                 first = (f, mval)
                 break
     check(into is not None, f'the cut fired: the boss\'s fall ended the battle\'s part (bank changed after {into} frames)')
