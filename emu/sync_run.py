@@ -141,6 +141,7 @@ class Snap:
         return sorted(k for k in range(60) if ((self.flags[k // 2] >> (4 if k & 1 else 0)) & 7) == force)
 
 
+PREP_TABLE = 0x0607BF00                                      # BPREP_BASE + BPREP_CODE_BYTES - 0x100 (battle_prep.h): 'BPRP'
 CARD_FLAG, STILE = 0x113, 0xD800                             # sc_title_card's flag; a stile's size
 
 
@@ -204,6 +205,8 @@ def main():
                     'with no file but sectors left is freed (what the layer does since 0d88ee1, for images built before it)')
     ap.add_argument('--hotfix', action='append', default=[], metavar='ADDR=HEX', help='SYNTHETIC: bytes written over the '
                     'image code after the --from state is loaded (a layer fix tried before the image is rebuilt with it)')
+    ap.add_argument('--prep-watch', action='store_true', help='O164: log every load of the battle preparation overlay (its table BPRP at 0x0607BF00) with the battle, flag 0x109; while it is up Start then A are pressed to leave it')
+    ap.add_argument('--cards-dense', action='store_true', help='with --cards (O165 b): each card also sampled 10-240 frames after its flag rose')
     ap.add_argument('--cards', action='store_true', help='identify every chapter title card shown (its stile in VDP1 '
                     'memory against each disc\'s STTL1.SPR)')
     ap.add_argument('--event', action='append', default=[], metavar='BANK:SCENE:cell|exit:N', help='with the player in '
@@ -308,36 +311,60 @@ def main():
     events = [[int(b), int(s), k, int(n), False] for b, s, k, n in (e.split(':') for e in a.event)]
     if any(e[2] not in ('cell', 'exit') for e in events): sys.exit('--event: BANK:SCENE:cell|exit:N')
     known = stiles() if a.cards else {}
-    cards, card_up, card_shot = [], [False], [None]          # (frame, bank, scene, [(disc, n)]); flag 0x113 last frame
+    cards, card_up, card_shot, card_more, card_rise = [], [False], [None], [], [0]          # (frame, bank, scene, [(disc, n)]); flag 0x113 last frame
     if a.cards: say(f'# --cards: {len(known)} stiles of {sorted({k[0] for k in known})} STTL1.SPR')
+
+    def card_sample(tag=''):
+        import beetle
+        p = os.path.join(bram, 'card.state')
+        h.save_state(p)
+        vram = beetle.be16_words(beetle.sections(p)['VDP1']['VRAM'])
+        who = card_of(vram, known)
+        g = h.r32(GSP)
+        sc = (h.r16(g + 0x10), h.r16(g + 0x12)) if 0x06000000 <= g < 0x06100000 else None
+        bk = h.read(camp + C_BANK, 1)[0]
+        cards.append((f if not tag else f'{f}{tag}', bk, sc, who))
+        say(f'  frame {f}{tag}: title card in bank {bk} scene {sc}: ' +
+            (', '.join(f'{d} STTL1 stile {n}' for d, n in who) if who else 'no known stile in VDP1 memory'))
 
     def card_check():
         up = bool(h.read(FLAGS + (CARD_FLAG >> 3), 1)[0] >> (CARD_FLAG & 7) & 1)
         if up and not card_up[0]:
-            import beetle
-            p = os.path.join(bram, 'card.state')
-            h.save_state(p)
-            vram = beetle.be16_words(beetle.sections(p)['VDP1']['VRAM'])
-            who = card_of(vram, known)
-            g = h.r32(GSP)
-            sc = (h.r16(g + 0x10), h.r16(g + 0x12)) if 0x06000000 <= g < 0x06100000 else None
-            bk = h.read(camp + C_BANK, 1)[0]
-            cards.append((f, bk, sc, who))
-            say(f'  frame {f}: title card in bank {bk} scene {sc}: ' +
-                (', '.join(f'{d} STTL1 stile {n}' for d, n in who) if who else 'no known stile in VDP1 memory'))
+            card_sample()
             card_shot[0] = f + 45                        # (faded in by then: a picture for the report)
+            if a.cards_dense:                            # (O165 b, 4 Dec 2026) the same card again at these frames after the flag rose
+                card_rise[0] = f; card_more[:] = [f + d for d in (10, 20, 30, 45, 60, 90, 120, 180, 240)]
+        if f in card_more:
+            card_sample(f' (+{f - card_rise[0]})')
         if f == card_shot[0]:
             try: h.screenshot(os.path.join(a.out, f'card_{cards[-1][0]}.png'))
             except Exception: pass
         card_up[0] = up
 
+    prep = {'on': False, 'since': None, 'rows': []}          # --prep-watch (O164): the battle preparation overlay's loads
+
+    def prep_check():
+        here = h.read(PREP_TABLE, 4) == b'BPRP'
+        if here and not prep['on']:
+            g = h.r32(GSP)
+            sc = (h.r16(g + 0x10), h.r16(g + 0x12), h.r16(g + 0x18)) if 0x06000000 <= g < 0x06100000 else None
+            f109 = h.read(FLAGS + (0x109 >> 3), 1)[0] >> (0x109 & 7) & 1
+            prep['rows'].append((f, h.read(camp + C_BANK, 1)[0], sc, f109)); prep['since'] = f
+            say(f'  frame {f}: the battle preparation overlay is loaded (bank {prep["rows"][-1][1]}, scene/entry/battle {sc}, flag 0x109 {f109})')
+        if not here: prep['since'] = None
+        prep['on'] = here
+
     def step(buttons):
         nonlocal f
         m = h.r32(MSG)
+        if a.prep_watch and prep['since'] is not None and f - prep['since'] < 3000:    # the screen up: Start, then Yes (the model's way out)
+            t_ = (f - prep['since']) % 240
+            buttons = {PAD['START']} if t_ in range(100, 103) else {PAD['A']} if t_ in range(170, 173) else set()
         if buttons == {PAD['B']} and m in DREAM_Q: buttons = {PAD['A']}      # No (Saturn B) at Gabriel's debug questions
         h.buttons = buttons; h.run(1); f += 1
         if f in a.save_at: h.save_state(os.path.join(a.out, f'at_{f}.state'))
         if a.cards: card_check()
+        if a.prep_watch: prep_check()
 
     def bypass(choice):
         """--bypass-select (SYNTHETIC): the title scene's call of the Campaign select's overlay (X1OPMOV: the pool word
