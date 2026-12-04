@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "id": "control-kahn",
+  "kind": "mod",
+  "status": "available",
+  "order": 50,
+  "applies_to": [
+    "S1"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "CONTROL_KAHN"
+  },
+  "switches": [
+    "CONTROL_KAHN"
+  ],
+  "x-type": "Battle",
+  "x-decided": "3 Dec 2026 (the user, round 84, DK1, docs/DECISIONS.md): \"There should be an individual tweak for all of the mentioned characters. If the player also installs the relevant character mod, that mod would need to prevent its related Tweak switch from turning on.\" One Tweak per character: Domaric, his Guards, Rogan, Melinda, Donhort, Kahn. A mod whose manifest names Kahn in \"guest_characters\" (docs/BUILDER_MODS.md) can't be used with this item (the plan's conflict, catalog.py guest_blocks).",
+  "x-built": "3 Dec 2026 (branch control-tweaks): engine switch CONTROL_KAHN (decomp/include/options.h), X007 x007_battle's control test (x007_guest_control, the character branch): character 10, the side-0 guest of S1's battle 11 (X1BTL111, the graveyard: slot 28, code 0x5B, which X012 x012_deploy_monsters gives the AI flag +0x96; the scene's own f_0605E4B0 sets it again), is given to the player (x007_player_turn instead of x007_ai_turn) in a BANK_BATTLE_S1 battle whose id (game state +0x18) is 11, unless a status takes control away (+0x9F, +0xA4, +0xA8). Nothing else of him is touched.",
+  "x-reference": {
+    "translation_patcher_item": "Kahn Control in Graveyard",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
+}

@@ -4236,24 +4236,7 @@ out:
 #define X007_PD_LEADER_CODE 0
 #endif
 
-/* (26 Nov 2026, the user, round 37) OPT_CONTROL_DOMARIC, _GUARDS, _ROGAN, _MELINDA and OPT_GUEST_CHAR_* (options.h): 1 when
- * unit u (record q) is a guest the build gives to the player. Monster units by side (+0x97) and legacy monster id (+0x78,
- * MON_LEGACY): S2's side-6 allies in an S2 battle (Domaric 0x59 / 0x73, Rogan 0xB2 / 0xB9, the Royal Guards 0x0B / 0x83),
- * S3's Melinda (0x76, side 0) anywhere but an S1 or S2 battle; a character a mod adds for one of them, by its id */
-#define GUEST_CONTROL_ANY (OPT(CONTROL_DOMARIC) || OPT(CONTROL_GUARDS) || OPT(CONTROL_ROGAN) || OPT(CONTROL_MELINDA) \
-                           || OPT(GUEST_CHAR_DOMARIC) || OPT(GUEST_CHAR_ROGAN) || OPT(GUEST_CHAR_MELINDA))
-static inline __attribute__((always_inline)) s32 x007_guest_control(s32 u, const u8 *q)
-{
-    s32 m;
-    if (u < 0x80)
-        return (OPT(GUEST_CHAR_DOMARIC) && u == OPT(GUEST_CHAR_DOMARIC) - 1) || (OPT(GUEST_CHAR_ROGAN) && u == OPT(GUEST_CHAR_ROGAN) - 1)
-               || (OPT(GUEST_CHAR_MELINDA) && u == OPT(GUEST_CHAR_MELINDA) - 1);
-    m = MON_LEGACY(q);
-    if ((OPT(CONTROL_DOMARIC) || OPT(CONTROL_GUARDS) || OPT(CONTROL_ROGAN)) && q[0x97] == 6 && BANK_BATTLE_S2)
-        return (OPT(CONTROL_DOMARIC) && (m == 0x59 || m == 0x73)) || (OPT(CONTROL_ROGAN) && (m == 0xB2 || m == 0xB9))
-               || (OPT(CONTROL_GUARDS) && (m == 0x0B || m == 0x83));
-    return OPT(CONTROL_MELINDA) && !q[0x97] && m == 0x76 && !BANK_BATTLE_S1S2;
-}
+#include "guest_control.h"   /* GUEST_CONTROL_ANY, x007_guest_control (r85: shared with X013) */
 
 /* Battle Skip (the Options row Battle Skip On; battle_skip.h, decomp/s3/bskip.c): the action applied with no combat scene. The set-up
  * the other actions do (the panels and range marks closed), x013_combat (the command script at 0x060C8000), then the overlay read
