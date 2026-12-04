@@ -22,10 +22,13 @@
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
+#include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (x002_weather) */
+#include "first_person.h"       /* fp_kind: the project's indoor battles (x002_weather) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
 #define BANK_CHOICE_SCENE   0x1F0
+void x002_weather(s32 mode);               /* a helper under OPT_CHANGING_WEATHER (below); a call with the option off is never compiled */
 
 /* 1ST */
 #define s1st_shl         CALLF(0x06020C6C, s32, (s32, s32))     /* r4 << r5 (the original compiler's shift helper) */
@@ -1737,6 +1740,28 @@ static inline s32 x002_bprep_wanted(u32 bank)
     return x002_members_stub(0, 0) > slots;
 }
 
+#if OPT_CHANGING_WEATHER
+/* option CHANGING_WEATHER (weather.h), a helper (not an original function: HELPER, 0x0602AEE0 in the dead tail of
+ * x002_recompute's slot, whose C ends at 0x0602AED8), called from x002_main.
+ * mode 0: the roll, once a battle is over and the next scene is no battle: one random number of 0-9 (1ST 0x060137BC), 0-6 clear,
+ * 7 rain, 8 storm, 9 snow, into the weather bits of event flag byte 0x3E; mode 1: at a battle's load, bit 2 of the byte set when
+ * the battle is an indoor one, else cleared: the readers then see no weather there. Indoor = the project's list of indoor battles
+ * (data/first_person_indoor.csv -> first_person.h fp_kind(battle id GS +0x18) == 1: S1's train hold, mansion, castle, catacombs and
+ * shrines, S2's caves, prison and ruins, S3's Bulzome hall and the Ruins of the Wise; none of the Premium Disc's); the engine has
+ * no indoor flag of its own (the scenery record's kind +12 is 0 on 44 of S3's 45 maps) */
+HELPER(0x0602AEE0)
+ORIG(0x0602AEE0) void x002_weather(s32 mode)
+{
+    u8 b = WX_BYTE;
+    if (mode == 0) {
+        s32 r = CALLF(FN1ST(0x060137BC), s32, (s32))(WX_ROLL_N);
+        WX_BYTE = (b & 4) | (r < WX_ROLL_CLEAR ? 0 : r - (WX_ROLL_CLEAR - 1));
+    } else {
+        WX_BYTE = (b & 3) | (fp_kind(MEMS16(GS + 0x18)) == 1 ? 4 : 0);
+    }
+}
+#endif
+
 /* Unbroken Music, Continues in towns: the song an arrival requests, x002_main's call below (town_song.h CFG_TOWN_SONG: X039's
  * x039_town_song on the Saturn since 4 Dec 2026, x2s, which was a HELPER of this file at 0x0602AF60 in the dead tail of
  * x002_recompute's slot until X002's code region had no room for it with the Synchronology) */
@@ -1922,10 +1947,13 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             s1st_load_wait();
             CALLF(FN1ST(0x060150F0), void, (void))();
             x002_flag_set_stub(0x103);
+            if (OPT_CHANGING_WEATHER) x002_weather(1);      /* (the battle set is in: this map has a sky or not) */
             exit = SCENE_RUN(0);
         }
         if (exit == 9999) return ret;
         x002_warp(exit);
+        /* option CHANGING_WEATHER: the battle that ended is followed by a scene with no battle row: the weather rolls */
+        if (OPT_CHANGING_WEATHER && *(s16 *)(row + 4) && !*(s16 *)(SCENE_ROW + 4)) x002_weather(0);
         *(s32 *)0x06036654 = 1;
     }
 }
