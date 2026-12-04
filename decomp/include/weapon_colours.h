@@ -33,6 +33,9 @@ static const u8 wc_body_rec[WC_BODY_RECS] WC_DATA = { WC_BODY_REC_INIT };
 static const u8 wc_items[] WC_DATA = { WC_ITEMS_INIT };
 static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
 
+/* one channel (5 bits at SH) of the colour word C at brightness Y (1/256): C * Y, at most 31 (constant shifts: the hybrid has no variable ones) */
+#define WC_CH(C, Y, SH) ({ u32 q_ = ((((C) >> (SH)) & 31) * (Y) + 128) >> 8; (q_ > 31 ? 31 : q_) << (SH); })
+
 /* the model step's last state, for the model m: the weapon part's colours by the worn item (phase 2: its textures tinted too, and
  * the body weapons': Turk's anchor, records WC_BODY_REC of the body list at his model numbers) */
 static inline __attribute__((always_inline)) void wc_apply(u8 *m)
@@ -96,7 +99,10 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
              * texture's reference (k, in 1/256, at most 1.3) times the role's colour, as weaponcolour._tint does for the
              * builder's models; the texel copy in VDP1's VRAM (the entry state 3 made for the slot state 8's next call moves
              * the polygon's number to); transparent texels and 0x8000 stay */
-            for (nt = *b++, t = wc_t0[j]; nt; nt--, b += 3) {
+            nt = *b++;
+            while (nt && (MEM32(0xFFFFFF8C) & 3) == 1)    /* the texture copy of state 4 (1ST's DMA at 0x06016ED4, SH-2 channel 0, started and not waited for) */
+                ;
+            for (t = wc_t0[j]; nt; nt--, b += 3) {
                 t += b[0];
                 v = b[1] << 8 | b[2];
                 a = MEM32(0x06021924) + 8 * (t > 0xC6 ? t + 0x12B : MEMS16(m + 80) + t + 1);
@@ -109,8 +115,8 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
                     y = ((x & 31) * 77 + (x >> 5 & 31) * 151 + (x >> 10 & 31) * 28) * (v & 0xFFF) >> 12;
                     if (y > 333)
                         y = 333;
-                    for (c = 0, x = 0x8000; c < 15; c += 5)
-                        x |= ((((col[v >> 12] >> c & 31) * y + 128) >> 8) > 31 ? 31 : (((col[v >> 12] >> c & 31) * y + 128) >> 8)) << c;
+                    c = col[v >> 12];
+                    x = 0x8000 | WC_CH(c, y, 0) | WC_CH(c, y, 5) | WC_CH(c, y, 10);
                     MEM16(a) = x;
                 }
             }

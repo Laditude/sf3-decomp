@@ -96,7 +96,7 @@ class Blobs(unittest.TestCase):
 
     def test_header_counts_and_sharing(self):
         pal, rows = W.item_tables()
-        m = {0x11111111: dict(blob=W.blob([1, 1, 6])), 0x22222222: dict(blob=W.blob([1, 1, 6])), 0x33333333: dict(blob=W.blob([7, 7]))}
+        m = {0x11111111: dict(blob=W.blob([1, 1, 6]), t0=0), 0x22222222: dict(blob=W.blob([1, 1, 6]), t0=0), 0x33333333: dict(blob=W.blob([7, 7]), t0=0)}
         hs, idx, blobs, offs, roles = W.layout(m)
         self.assertEqual(len(blobs), 2)
         self.assertEqual(idx[0], idx[1])
