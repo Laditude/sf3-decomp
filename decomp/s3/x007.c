@@ -1648,12 +1648,14 @@ static inline __attribute__((always_inline)) void x007_area_list(s32 sub)
 #if ATTACK_AREA_A
 /* (ATTACK_AREA mode A, the owner's CP7 of 3 Dec 2026) on the battle map, after the scene (x007_battle's after:): a notice for each other unit a
  * Cleave or Pierce weapon hit, by X012 (export 18 with spell -2: x012_area_notes plays the script X013's x013_area_hits wrote at the action's
- * +0x20, 0x0605DC20, and x013_area_apply has already taken the damage off), then the EXP and gold of those units' hits (CP8 B: the EXP line of the map); only for a weapon
- * action that hit more than one unit. When an EXP above 99 needs X031 (read over the map's data by X012: export 18 returns 1) the map is built again here
- * (x007_map_return, a short fade in) and export 18 with spell -3 shows the level-up window */
-#define X007_AREA_SHOW(s) do { if (!ACTION[0] && ACTION[3] > 1 && x012_spell_targets(s, -2, 0, ACTION + 16, 0x060B6000)) {           MAP_RETURN(u, 10); x012_spell_targets(s, -3, 0, ACTION + 16, 0x060B6000); } } while (0)
+ * +0x20 + 4, 0x0605DC24, and x013_area_apply has already taken the damage off), then the gold of the monsters those hits defeated (CP10: one line on
+ * the map; the other units' hits earn no EXP, CP9); only for a weapon action that hit more than one unit. When the battle file's hook 7 ends the
+ * battle before the map (x007_battle's `if (res)`) no window is shown, X007_AREA_GOLD adds that gold to the force's without one */
+#define X007_AREA_SHOW(s) do { if (!ACTION[0] && ACTION[3] > 1) x012_spell_targets(s, -2, 0, ACTION + 16, 0x060B6000); } while (0)
+#define X007_AREA_GOLD() do { s32 gv_; if (!ACTION[0] && ACTION[3] > 1 && ACTION[16] == 97 && ACTION[17] > 0) {           gv_ = *(s32 *)(GS + 12) + ACTION[17]; *(s32 *)(GS + 12) = gv_ > 999999 ? 999999 : gv_; } } while (0)
 #else
 #define X007_AREA_SHOW(s) do { } while (0)
+#define X007_AREA_GOLD() do { } while (0)
 #endif
 
 #if ATTACK_AREA_B
@@ -4412,6 +4414,7 @@ scene_next:                                             /* (mode B) the next uni
     }
     if (res) {
         if (UM_ANY) s1st_sound(UM_OVER);        /* (Unbroken Music) the battle ends here: the map's song is dropped */
+        X007_AREA_GOLD();                       /* (mode A) the gold of the other units' kills, no window: there is no map */
         goto done;
     }
 #if ATTACK_AREA_B

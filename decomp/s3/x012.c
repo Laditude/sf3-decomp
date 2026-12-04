@@ -2939,137 +2939,69 @@ ORIG(0x06075D0C) s32 x012_unit_move_to_group(s16 unit, u8 g, s16 sel)
  * 0x8CF / 0x8D0 (CP4 B), then the unit down's and the drops' lines. Reached by export 18 with spell -2 (unit the attacker, out the script).
  * A helper (HELPER, in the dead tail of x012_list_spell_targets' neighbour) */
 #ifndef PLATFORM_PC
-#define AA_LOAD_WAIT    CALLF(FN1ST(0x060120D8), void, (void))           /* 1ST: until the load queue is empty */
-#define AA_QUEUE_LOAD   CALLF(FN1ST(0x060124BC), void, (s32, u32))       /* a file queued (id, address) */
-#define AA_FADE_BLACK   CALLF(FN1ST(0x0601423C), void, (s32, s32))       /* (layers, frames) */
-#define AA_FADE_WHITE   CALLF(FN1ST(0x06014284), void, (s32, s32))
-#define AA_FADE_WAIT    CALLF(FN1ST(0x06014090), void, (void))
-#define AA_TASK_OFF     CALLF(FN1ST(0x060150CC), void, (void))
-#define AA_CB_RESET     CALLF(FN1ST(0x06010BA8), void, (void))
-#define AA_SCENE_FILES  CALLF(0x0602A00C, s32, (s32))                    /* X002 export 1: the scene's files (2: the map file to 0x00290000) */
 #define AA_WIN_NEW      CALLF(0x06036824, u32, (s32, s32, s32, s32, s32))   /* X003 export 3: (centre x, y, inner w, h, kind) */
 #define AA_WIN_CLOSE    CALLF(0x0603683C, void, (u32))                   /* export 5 */
 #define AA_TEXT_AT      CALLF(0x060368D8, s32, (s32, u32, s32, s32))     /* export 18: a message at (x, y) of a window */
-#define AA_MSG_WIDTH    CALLF(0x0603695C, s32, (u32))                    /* export 29: a message's width as laid out */
 #define AA_PARAMS_RESET CALLF(0x06036908, void, (void))                  /* export 22 */
 #define AA_STYLE_RESET  CALLF(0x06036920, void, (void))                  /* export 24 */
-#define AA_X031_CHECK   CALLF(0x0604C800, s16 *, (s32))                  /* X031 export 0: the level a unit with 100 EXP gains; its result block */
 #define AA_PAD_EDGE     (*(volatile u16 *)0x060214B0)                    /* pressed this frame */
 
-/* (CP8 B) lines {message, argument count, (value, kind) per argument} (n words) in one window on the battle map, the way Battle Skip's lines
- * are (X003's own window, text and measure: bsk_show), each line where the scene's message window puts one; until a button, or at most
- * `max` frames (0: only a button). A helper (HELPER, cut from the tail of x012_area_notes' slot, as the next two) */
+/* (CP8 B, CP10) lines {message, argument count, (value, kind) per argument} (n words) in one window on the battle map, the way Battle Skip's lines
+ * are (X003's own window, text and measure: bsk_show), each line where the scene's message window puts one (a line's height from its measure: the
+ * notice may be broken in two); adr, when not 0, is the one line's message as the address of its codes. The owner's CP10 "A)": the window closes
+ * as Battle Skip's (SK2) after the scene's Message Speed wait (X014 0x06099E74: {45, 30, 20, 10} frames for Slow..Fastest; Instant is Fastest's),
+ * a button sooner (10 frames at least, so a button held from the scene does not close it). A helper (HELPER, cut from the tail of x012_area_notes' slot) */
 HELPER(0x0607AB20)
 __attribute__((noinline, noclone))
-ORIG(0x0607AB20) void x012_area_lines(const s16 *l, s32 n, s32 max)
+ORIG(0x0607AB20) void x012_area_lines(const s16 *l, s32 n, u32 adr)
 {
-    s32 j, k, w = 0, h, m = 0, i;
+    s32 j, k, w = 0, h = 0, m = 0, y = 0, sw, sh, hs[9];
     const s16 *e = l;
     u32 win;
     for (; m < 9 && e < l + n; m++, e += 2 + 2 * e[1]) {
         for (k = 0; k < e[1]; k++) x003_msg_arg_set(e[2 + 2 * k], e[3 + 2 * k]);
-        i = AA_MSG_WIDTH(e[0]);
+        x003_msg_size(adr ? adr : e[0], &sw, &sh);
         AA_PARAMS_RESET();
-        if (i > w) w = i;
+        hs[m] = sh;
+        h += sh;
+        if (sw > w) w = sw;
     }
-    h = 16 * m;
     win = AA_WIN_NEW(160, 204 - (h - 16) / 2, w + 8, h, 0);
     AA_STYLE_RESET();
     for (j = 0, e = l; j < m; j++, e += 2 + 2 * e[1]) {
         for (k = 0; k < e[1]; k++) x003_msg_arg_set(e[2 + 2 * k], e[3 + 2 * k]);
-        AA_TEXT_AT(e[0], win, 0, 16 * j);
+        AA_TEXT_AT(adr ? adr : e[0], win, 0, y);
+        y += hs[j];
         AA_PARAMS_RESET();
     }
     for (k = 0; k < 10; k++) s1st_frame_wait(1);
-    for (k = 0; !(AA_PAD_EDGE & 0x0F00) && (!max || k < max); k++) s1st_frame_wait(1);
+    k = GS[0xFC];
+    h = k < 1 ? 45 : k < 2 ? 30 : k < 3 ? 20 : 10;
+    for (k = 0; !(AA_PAD_EDGE & 0x0F00) && k < h; k++) s1st_frame_wait(1);
     AA_WIN_CLOSE(win);
     s1st_frame_wait(2);
 }
 #endif
 
-/* (CP8 B, the owner's "a second EXP line on the map after the notices, and a level-up window on the map when it comes there") after the last notice
- * the other units' EXP and gold, the script's head {97, EXP, gold}, as the scene's EXP line shows them (the scene's messages 0x91D gold, 0x91C EXP, each
- * with its number; X003's window as Battle Skip's lines use, the game has no other map-side window for them): the gold added to the force's
- * (GS +12, at most 999,999), the EXP to the attacker's record (+0x95). When that is above 99 the level is worked out by X031 (export 0: file 0x1DD
- * over the map's data as Battle Skip's bsk_x031 reads it: the map faded out, its task off, the map file read again, X031 read) and its result block
- * (the level, a spell, five gains) and whether the unit is a force member are kept in the script's first eight words (h); this returns 1 and X007
- * builds the map again (x007_map_return) and calls export 18 with spell -3 (x012_area_levelup: the level-up window, the scene's lines 0x91F,
- * 0x920 / 0x921, 0x924-0x928 as x014_levelup shows them). On the PC the lines are shown and nothing more: the level comes with the next EXP the
- * unit gets (X014's check). A helper (HELPER) */
+/* (CP8 B, CP9, CP10) after the last notice the gold of the monsters the other units' hits defeated, the script's head {97, gold}: the scene's own
+ * line 0x91D with the number in one window (x012_area_lines), the gold added to the force's (GS +12, at most 999,999). The other units' hits earn
+ * no EXP (CP9): no EXP line and no level-up window here. A helper (HELPER) */
 HELPER(0x0607AB40)
 __attribute__((noinline, noclone))
-ORIG(0x0607AB40) s32 x012_area_exp(s32 sub, s32 e, s32 g, s16 *h)
+ORIG(0x0607AB40) void x012_area_gold(s32 g)
 {
-    s16 l[8], *q;
-    s32 n = 0, v, j;
-    u8 *r = x002_record_stub(sub);
+    s16 l[4];
+    s32 v = *(s32 *)(GS + 12) + g;
 #ifdef PLATFORM_PC
-    if (g > 0) { x003_msg_arg_set(g, 5); x003_say(0x91D, 0xA0, 0x98, 1); }
-    if (e > 0) { x003_msg_arg_set(e, 5); x003_say(0x91C, 0xA0, 0x98, 1); }
-    if (g > 0) { v = *(s32 *)(GS + 12) + g; *(s32 *)(GS + 12) = v > 999999 ? 999999 : v; }
-    if (e > 0) r[0x95] = r[0x95] + e > 255 ? 255 : r[0x95] + e;
-    (void)l; (void)q; (void)n; (void)j; (void)h;
+    x003_msg_arg_set(g, 5);
+    x003_say(0x91D, 0xA0, 0x98, 1);
+    (void)l;
 #else
-    if (g > 0) {
-        l[n] = 0x91D; l[n + 1] = 1; l[n + 2] = g; l[n + 3] = 5;
-        n += 4;
-        v = *(s32 *)(GS + 12) + g;
-        *(s32 *)(GS + 12) = v > 999999 ? 999999 : v;
-    }
-    if (e > 0) {
-        l[n] = 0x91C; l[n + 1] = 1; l[n + 2] = e; l[n + 3] = 5;
-        n += 4;
-        r[0x95] = r[0x95] + e > 255 ? 255 : r[0x95] + e;
-    }
-    x012_area_lines(l, n, 60);
-    if (e > 0 && r[0x95] > 99) {                        /* X031 over the map's data, as bsk_x031 reads it */
-        if (x002_flag_stub(0x100)) AA_FADE_WHITE(115, 10); else AA_FADE_BLACK(115, 10);
-        AA_FADE_WAIT();
-        AA_TASK_OFF();
-        AA_CB_RESET();
-        AA_SCENE_FILES(2);
-        AA_QUEUE_LOAD(0x1DD, 0x0604C800);
-        AA_LOAD_WAIT();
-        s1st_frame_wait(4);
-        q = AA_X031_CHECK(sub);
-        for (j = 0; j < 7; j++) h[j] = q ? q[j] : 0;
-        h[7] = q && x002_nibble_stub(sub << 2) ? 1 : 0;
-        return 1;
-    }
+    l[0] = 0x91D; l[1] = 1; l[2] = g; l[3] = 5;
+    x012_area_lines(l, 4, 0);
 #endif
-    return 0;
+    *(s32 *)(GS + 12) = v > 999999 ? 999999 : v;
 }
-
-#ifndef PLATFORM_PC
-/* (CP8 B) the level-up window on the battle map (export 18 with spell -3, after the map was built again): the lines of x014_levelup (0x0608D4F4) as
- * Battle Skip's bsk_levelup collects them, from the result block x012_area_exp kept in h (h[7] 0: not a force member, no window). A helper (HELPER) */
-HELPER(0x0607AB60)
-__attribute__((noinline, noclone))
-ORIG(0x0607AB60) s32 x012_area_levelup(s32 sub, const s16 *h)
-{
-    s16 l[44];
-    s32 n = 6, j, k = h[1] * 2;
-    u8 *r = x002_record_stub(sub), *s = r + k;
-    if (!h[7]) return 0;
-    l[0] = 0x91F; l[1] = 2; l[2] = sub; l[3] = 1; l[4] = h[0]; l[5] = 5;
-    if (h[1] != -1) {
-        if (s[0x25] > 1) {
-            l[n] = 0x921; l[n + 1] = 2; l[n + 2] = SPELL_UGETI(r, k + 0x24); l[n + 3] = 4; l[n + 4] = s[0x25]; l[n + 5] = 5;
-            n += 6;
-        } else if (SPELL_UGETI(s, 0x24)) {
-            l[n] = 0x920; l[n + 1] = 1; l[n + 2] = SPELL_UGETI(r, k + 0x24); l[n + 3] = 4;
-            n += 4;
-        }
-    }
-    for (j = 2; j <= 6; j++)
-        if (h[j]) {
-            l[n] = 0x922 + j; l[n + 1] = 1; l[n + 2] = h[j]; l[n + 3] = 5;
-            n += 4;
-        }
-    x012_area_lines(l, n, 0);
-    return 0;
-}
-#endif
 
 HELPER(0x0607AB00)
 __attribute__((noinline, noclone))
@@ -3077,13 +3009,12 @@ ORIG(0x0607AB00) s32 x012_area_notes(s32 sub, const s16 *p)
 {
     u32 t[ART_MAX_WORDS];
     u16 w[ART_MAX_WORDS * 4];
-    s16 *h = (s16 *)p, e = 0, g = 0;
-    s32 c, v, j, un = -1, kind = x012_weapon_area((s16)sub), ww, hh;
+    s16 g = 0, l[12];
+    s32 c, v, j, un = -1, kind = x012_weapon_area((s16)sub), ww, hh, na = 0;
     while ((c = *p++) != -1) {
         if (c == 97) {
-            e = p[0];
-            g = p[1];
-            p += 2;
+            g = p[0];
+            p++;
         } else if (c == 10) {
             un = *p++;
         } else if (c == 99) {
@@ -3092,7 +3023,7 @@ ORIG(0x0607AB00) s32 x012_area_notes(s32 sub, const s16 *p)
             x003_msg_arg_set(un, 1);                    /* (SF3PC: X003 takes no address as a message: the game's own line until SF3PC chooses its words) */
             x003_msg_arg_set(v, 5);
             x003_say(0x8BE, 0xA0, 0x98, 1);
-            (void)ww; (void)hh; (void)t; (void)w; (void)j; (void)kind;
+            (void)ww; (void)hh; (void)t; (void)w; (void)j; (void)kind; (void)l; (void)na;
 #else
             if (kind == 1) { ART_SET_CLEAVE((u8 *)t); } else { ART_SET_PIERCE((u8 *)t); }
             for (j = 0; (w[j] = ((u8 *)t)[j]) != 0; j++) ;
@@ -3100,25 +3031,45 @@ ORIG(0x0607AB00) s32 x012_area_notes(s32 sub, const s16 *p)
             x003_msg_arg_set(v, 5);
             x003_msg_arg_set(sub, 1);
             x003_msg_size((s32)w, &ww, &hh);
+            AA_PARAMS_RESET();
             if (ww > 300) w[kind == 1 ? ART_BREAK_CLEAVE : ART_BREAK_PIERCE] = 3;
-            x003_say((s32)w, 0xA0, 0x98, 1);
+            l[0] = 0; l[1] = 3; l[2] = un; l[3] = 1; l[4] = v; l[5] = 5; l[6] = sub; l[7] = 1;
+            x012_area_lines(l, 8, (u32)w);
 #endif
         } else if (c == 98) {                   /* a miss: the unit's own line, blocks or dodges (X014's kind of miss line, 2 as 0) */
             v = x014_miss_kind(un);
+#ifdef PLATFORM_PC
             x003_msg_arg_set(un, 1);
             x003_say(0x8CF + (v == 2 ? 0 : v), 0xA0, 0x98, 1);
+#else
+            l[0] = 0x8CF + (v == 2 ? 0 : v); l[1] = 1; l[2] = un; l[3] = 1;
+            x012_area_lines(l, 4, 0);
+#endif
         } else if (c == 36 || c == 38) {
             v = *p++;
+#ifdef PLATFORM_PC
             x003_msg_arg_set(v, c == 36 ? 1 : 2);
+#else
+            l[2 + na] = v;                      /* the line's arguments wait for its message (x012_area_lines sets them) */
+            l[3 + na] = c == 36 ? 1 : 2;
+            na += 2;
+#endif
         } else if (c == 31) {
             v = *p++;
+#ifdef PLATFORM_PC
             x003_say(v, 0xA0, 0x98, 1);
+#else
+            l[0] = v; l[1] = na / 2;
+            x012_area_lines(l, 2 + na, 0);
+            na = 0;
+#endif
         } else if (c == 0) {
             p++;                                /* x013_next_target's waits for the scene ({32} {11} have no word) */
         }
     }
     if (sub > 59) g = 0;                                        /* (a monster attacker's kills pay no gold: x013_results writes no EXP and gold command for it) */
-    return e > 0 || g > 0 ? x012_area_exp(sub, e, g, h) : 0;      /* CP8 B: the EXP line of the map; 1: X031 is read, the map to build again */
+    if (g > 0) x012_area_gold(g);                               /* CP9 / CP10: the gold line of the map */
+    return 0;
 }
 #endif
 
@@ -3133,9 +3084,6 @@ ORIG(0x06072438) s32 x012_list_spell_targets(s16 unit, s16 sp, s16 level, s16 *o
     s16 buf[82], n = 0, k, i, x, y, h, nx, ny, d, v;
 #if ATTACK_AREA_A
     if (sp == -2) return x012_area_notes(unit, out);   /* (CP7) the battle map's notices for the weapon's other units: out is the side script */
-#ifndef PLATFORM_PC
-    if (sp == -3) return x012_area_levelup(unit, out);   /* (CP8 B) the level-up window on the map */
-#endif   /* (CP7) the battle map's notices for the weapon's other units: out is the side script */
 #endif
 #if ATTACK_AREA_ON
     u8 *e;

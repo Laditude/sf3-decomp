@@ -8,10 +8,10 @@
 
 #define ART_CLEAVE_WORDS 8
 #define ART_BREAK_CLEAVE 22
-#define ART_SET_CLEAVE(t) do { MEM32((t) + 0) = 0x1220746F; MEM32((t) + 4) = 0x6F6B2016; MEM32((t) + 8) = 0x20436C65; MEM32((t) + 12) = 0x61766520; MEM32((t) + 16) = 0x64616D61; MEM32((t) + 20) = 0x67652066; MEM32((t) + 24) = 0x726F6D20; MEM32((t) + 28) = 0x12210600; } while (0)
+#define ART_SET_CLEAVE(t) do { MEM32((t) + 0) = 0x1220746F; MEM32((t) + 4) = 0x6F6B2016; MEM32((t) + 8) = 0x20436C65; MEM32((t) + 12) = 0x61766520; MEM32((t) + 16) = 0x64616D61; MEM32((t) + 20) = 0x67652066; MEM32((t) + 24) = 0x726F6D20; MEM32((t) + 28) = 0x12211E00; } while (0)
 #define ART_PIERCE_WORDS 8
 #define ART_BREAK_PIERCE 22
-#define ART_SET_PIERCE(t) do { MEM32((t) + 0) = 0x1220746F; MEM32((t) + 4) = 0x6F6B2016; MEM32((t) + 8) = 0x20506965; MEM32((t) + 12) = 0x72636520; MEM32((t) + 16) = 0x64616D61; MEM32((t) + 20) = 0x67652066; MEM32((t) + 24) = 0x726F6D20; MEM32((t) + 28) = 0x12210600; } while (0)
+#define ART_SET_PIERCE(t) do { MEM32((t) + 0) = 0x1220746F; MEM32((t) + 4) = 0x6F6B2016; MEM32((t) + 8) = 0x20506965; MEM32((t) + 12) = 0x72636520; MEM32((t) + 16) = 0x64616D61; MEM32((t) + 20) = 0x67652066; MEM32((t) + 24) = 0x726F6D20; MEM32((t) + 28) = 0x12211E00; } while (0)
 #define ART_MAX_WORDS 8
 
 #endif
