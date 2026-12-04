@@ -807,6 +807,24 @@ ORIG(0x0602BC60) s32 x002_item_listed(s32 id)
     return 0;
 }
 
+#if OPT_SINGLE_WEAPON
+/* OPT_SINGLE_WEAPON (options.h): the one weapon type of unit id, drawn from the build's seed (the switch's value) out of the unit's
+ * own weapon types (record +0x5A-0x5D, 0 ends the list; the 4 after them are accessory types). No division (SH-2): the hash's
+ * 16 bits scaled by the count. tools/builder/single_weapon.py draws the same type for the builder's plan and the start kit */
+static u32 x002_single_type(const u8 *r, u32 id)
+{
+    u32 h = (u32)OPT_SINGLE_WEAPON ^ (id * 0x9E3779B1u), n = 0, i;
+    h ^= h >> 15; h *= 0x85EBCA6Bu; h ^= h >> 13;
+    for (i = 0; i < 4; i++)
+        if (r[0x5A + i]) n++;
+    if (!n) return 0;
+    h = ((h >> 8) & 0xFFFF) * n >> 16;
+    for (i = 0; i < 4; i++)
+        if (r[0x5A + i] && !h--) return r[0x5A + i];
+    return 0;
+}
+#endif
+
 /* export 42: may the unit equip kind: 0 yes; -1 not equipment, -2 not its weapon types (the 8 at record +0x5A),
  * -3 not listed, -4 the wrong sex (record +0x0F: 1 male, 2 female), -5 not promoted (class +0x78 to 31), -6 not
  * twice promoted (to 71) */
@@ -822,6 +840,9 @@ ORIG(0x0602BC84) s32 x002_can_equip(s32 id, s32 kind)
         for (i = 0; i < 8; i++)
             if (r[0x5A + i] == t) break;
         if (i == 8) return -2;
+#if OPT_SINGLE_WEAPON
+        if (t < 100 && id < 60 && t != x002_single_type(r, id)) return -2;   /* weapons: only the drawn type */
+#endif
     }
     if ((f & 4) && !x002_item_listed(id)) return -3;
     if ((f & 8) && r[0x0F] != 1) return -4;
