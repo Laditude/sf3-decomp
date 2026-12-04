@@ -13,7 +13,8 @@ Cases:
     (100 - clamp(resistance + the weather's change)) x base / 100, the off build's the unchanged one
  3. X013 x013_special_damage (0x060829F0) for the fixed-damage specials of elements 1, 2, 3: the same, relative to the off build
  4. X002 x002_weather (0x0602AEE0): mode 0 with the random number 0-9 stubbed: 0-6 clear, 7 rain, 8 storm, 9 snow in the low two bits,
-    bit 2 kept; mode 1 with the scenery record's kind (+12) 0 / non-zero: bit 2 set / cleared, the weather bits kept"""
+    bit 2 kept; mode 1 with indoor and outdoor battle ids (game state +0x18; the project's list data/first_person_indoor.csv): bit 2 set / cleared, the
+    weather bits kept"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv, _argv = sys.argv[:1], sys.argv
@@ -142,19 +143,19 @@ def case4():
         ok = got == want
         bad += not ok
         if n in (0, 6, 7, 8, 9): print(f'[x002_weather 0, random {n}, byte before 0x04] byte after {got:#04x} (want {want:#04x}): {"ok" if ok else "WRONG"}')
-    for kind in (0, 2):
+    for battle, lab in ((0x6E, 'S3 battle 0x6E, the Ruins of the Wise (indoor)'), (0x65, 'S3 battle 0x65 (outdoor)'), (0x1E, 'S1 battle 0x1E, an Ancient Shrine (indoor)'),
+                        (0x30, 'S2 battle 0x30, the Waterfall Cave (indoor)'), (0x10, 'S1 battle 0x10 (outdoor)')):
         for before in (0, 3, 7):
             c = Case('X002', 0x0602A000)
             gs = c.R.c.rl(0x0602A054)
             c.plant(WXB, bytes([before]))
-            c.plant(SCR + 0x500 + 12, be(kind, 2))
-            c.stub(0x060882D0, [SCR + 0x500])
+            c.plant(gs + 0x18, be(battle, 2))
             rh = run_on(c, 0x0602AEE0, (1,))
             got = rh[1][0].get(WXB)
-            want = (before & 3) | (4 if kind == 0 else 0)
+            want = (before & 3) | (4 if battle in (0x6E, 0x1E, 0x30) else 0)
             ok = got == want
             bad += not ok
-            print(f'[x002_weather 1, scenery kind {kind}, byte before {before:#04x}] after {got:#04x} (want {want:#04x}): {"ok" if ok else "WRONG"}')
+            if before == 3: print(f'[x002_weather 1, {lab}, byte before {before:#04x}] after {got:#04x} (want {want:#04x}): {"ok" if ok else "WRONG"}')
     return bad
 
 
@@ -186,8 +187,43 @@ def case5():
     return bad
 
 
+def case6():
+    """x002_main (0x0602C7E4) end to end on the real battle state (scene 5 is a battle row), the on build: SCENE_RUN (X007's entry
+    0x06054500) stubbed to end the battle (exit 7), then the loop's next round to end the game (9999), x002_warp (0x0602C6F8) stubbed to
+    set the next scene, the random number stubbed, X003's and X032's exports and 1ST's fades, loads and waits stubbed. The weather byte
+    seen when each scene starts (what the battle's readers would see) and at the end: after a battle into a scene with no battle row
+    (row 43) the byte is rolled (random 8 -> storm), into another battle row (5) it is not, random 0 gives clear; the bit 2 is the
+    battle's own mark (battle 82 = 0x52 is outdoor: clear)"""
+    bad = 0
+    for nxt, rnd, w0, want in ((43, 8, 1, 2), (5, 8, 1, 1), (43, 0, 3, 0), (43, 9, 0, 3), (43, 7, 0, 1)):
+        c = Case('X002', 0x0602A000)
+        cpu = c.R.c
+        gs = cpu.rl(0x0602A054)
+        c.plant(WXB, bytes([w0]))
+        seen, n = [], [0]
+        def scene(cpu, seen=seen, n=n):
+            seen.append((cpu.rw(gs + 16), cpu.rb(WXB)))
+            n[0] += 1
+            cpu.r[0] = 7 if n[0] == 1 else 9999
+        def warp(cpu, nxt=nxt):
+            cpu.ww(gs + 16, nxt); cpu.ww(gs + 18, 0); cpu.r[0] = nxt
+        cpu.stubs[0x06054500] = scene
+        cpu.stubs[0x0602C6F8] = warp
+        for k in (0, 1, 14, 39, 41): c.stub(0x06036800 + 12 * k, [0])
+        for k in (9, 11, 14, 17, 25, 27): c.stub(0x06088000 + 12 * k, [0])
+        for a in (0x06011F7C, 0x0601293C, 0x06014260, 0x06014284, 0x06014090, 0x060150CC, 0x060150F0, 0x06011718, 0x06012510): c.stub(a, [0])
+        c.stub(0x060137BC, [rnd])
+        c.R.steps = 3_000_000
+        rh = run_on(c, 0x0602C7E4, (0,))
+        end = rh[1][0].get(WXB)
+        ok = rh[0] == ('ret', 0) and seen[0] == (5, w0) and end == want and seen[-1][1] == want
+        bad += not ok
+        print(f'[x002_main, battle row 5 -> row {nxt}, random {rnd}, weather before {w0}] byte at the battle {seen[0][1]:#04x}, at the next scene {seen[-1][1]:#04x}, end {end:#04x} (want {want:#04x}): {"ok" if ok else "WRONG"}')
+    return bad
+
+
 def main():
-    bad = case1() + case2() + case3() + case4() + case5()
+    bad = case1() + case2() + case3() + case4() + case5() + case6()
     print('PASS' if not bad else f'FAIL ({bad})')
     return bad
 

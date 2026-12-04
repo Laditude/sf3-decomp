@@ -2,8 +2,8 @@
  * event flag byte 0x3E (flags 0x1F0-0x1F7, inside the 0x1C0-0x1FF range every bank shares; free: the options pages took bytes
  * 0x38-0x3A, Difficulty Config's branch 0x3B-0x3C, nothing names 0x3D-0x3F), kept whole by every save layout:
  *   bits 0-1  the weather: 0 clear, 1 rain, 2 storm, 3 snow (a new game, or a save from before the switch, reads 0 = clear)
- *   bit 2     the battle now loading has no sky (X014's scenery record, gradient kind 0): an "indoor" map, weather off for it;
- *             written by X002 at every battle's load (x002_weather 1), meaningless in a room
+ *   bit 2     the battle now loading is an indoor one (the project's list, data/first_person_indoor.csv: first_person.h fp_kind),
+ *             weather off for it; written by X002 at every battle's load (x002_weather 1), meaningless in a room
  * The roll (x002_weather 0) is X002 x002_main's, once a battle is over and the next scene is no battle. A reader takes the
  * value as WX_NOW: 1-3 while the weather counts, else 0 (the bit 2 makes it 4-7, which no case matches).
  * Readers: X014 x014_tint (the colour factors), X013 x013_wx_resist (resistances), x013_snow_target (Snow Freeze's gate),

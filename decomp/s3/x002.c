@@ -23,6 +23,7 @@
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
 #include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (x002_weather) */
+#include "first_person.h"       /* fp_kind: the project's indoor battles (x002_weather) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -1741,11 +1742,13 @@ static inline s32 x002_bprep_wanted(u32 bank)
 
 #if OPT_CHANGING_WEATHER
 /* option CHANGING_WEATHER (weather.h), a helper (not an original function: HELPER, 0x0602AEE0 in the dead tail of
- * x002_recompute's slot, whose C ends at 0x0602AED8), called from x002_main with the battle modules in.
+ * x002_recompute's slot, whose C ends at 0x0602AED8), called from x002_main.
  * mode 0: the roll, once a battle is over and the next scene is no battle: one random number of 0-9 (1ST 0x060137BC), 0-6 clear,
  * 7 rain, 8 storm, 9 snow, into the weather bits of event flag byte 0x3E; mode 1: at a battle's load, bit 2 of the byte set when
- * the battle's scenery record (X014 x014_stage_of, its export 60 at 0x060882D0, resident with the battle set) has gradient kind 0 (no sky: the
- * Ruins of the Wise), else cleared: the readers then see no weather there */
+ * the battle is an indoor one, else cleared: the readers then see no weather there. Indoor = the project's list of indoor battles
+ * (data/first_person_indoor.csv -> first_person.h fp_kind(battle id GS +0x18) == 1: S1's train hold, mansion, castle, catacombs and
+ * shrines, S2's caves, prison and ruins, S3's Bulzome hall and the Ruins of the Wise; none of the Premium Disc's); the engine has
+ * no indoor flag of its own (the scenery record's kind +12 is 0 on 44 of S3's 45 maps) */
 HELPER(0x0602AEE0)
 ORIG(0x0602AEE0) void x002_weather(s32 mode)
 {
@@ -1754,7 +1757,7 @@ ORIG(0x0602AEE0) void x002_weather(s32 mode)
         s32 r = CALLF(FN1ST(0x060137BC), s32, (s32))(WX_ROLL_N);
         WX_BYTE = (b & 4) | (r < WX_ROLL_CLEAR ? 0 : r - (WX_ROLL_CLEAR - 1));
     } else {
-        WX_BYTE = (b & 3) | (MEMS16(CALLF(0x060882D0, u8 *, (s32))(MEMS16(GS + 0x1A)) + 12) ? 0 : 4);
+        WX_BYTE = (b & 3) | (fp_kind(MEMS16(GS + 0x18)) == 1 ? 4 : 0);
     }
 }
 #endif
