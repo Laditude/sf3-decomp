@@ -54,6 +54,28 @@
 #define OPT_FIX_GAROSH_GROWTH 0
 #endif
 
+/* Growth Randomizer, party part (catalog growth-randomizer; the user, 12-13 Nov 2026). A builder-time pass over the class rows' growth
+ * curves and promotion bonuses (tools/builder/growth_randomizer.py, run by tools/decomp/hybrid.py growth_pass after X033 / X031 / X046 are
+ * built): no C tests these. GROWTH_RANDOMIZER=seed (1 - 2147483647, 0 off); GROWTH_METHOD 1 random within each character's own totals, 2
+ * shuffled between the characters of a promotion tier; GROWTH_LEVEL_CAP the most a stat gains per level (default 7), GROWTH_PROMO_CAP the
+ * most a promotion adds to a stat (default 15); GROWTH_SCOPE (method 2) 1 swaps each growth bracket on its own among the characters of a tier, 2 swaps whole curves;
+ * 0 = the default. Randomizers */
+#ifndef OPT_GROWTH_RANDOMIZER
+#define OPT_GROWTH_RANDOMIZER 0
+#endif
+#ifndef OPT_GROWTH_METHOD
+#define OPT_GROWTH_METHOD 0
+#endif
+#ifndef OPT_GROWTH_LEVEL_CAP
+#define OPT_GROWTH_LEVEL_CAP 0
+#endif
+#ifndef OPT_GROWTH_PROMO_CAP
+#define OPT_GROWTH_PROMO_CAP 0
+#endif
+#ifndef OPT_GROWTH_SCOPE
+#define OPT_GROWTH_SCOPE 0
+#endif
+
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
 #ifndef OPT_PD_FLYERS_STATUS40
