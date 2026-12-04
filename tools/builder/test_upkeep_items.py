@@ -32,6 +32,7 @@ ITEMS = {
     'restored-friendships': ('planned', ['RESTORED_FRIENDSHIPS']),
     'combat-fast-load': ('available', ['COMBAT_FAST_LOAD']),
     'rename-characters': ('available', []),
+    'first-person-view': ('available', ['FIRST_PERSON_VIEW']),   # FP4 (round 89): available, off in every template
 }
 for iid, (status, switches) in ITEMS.items():
     m = cat.items[iid]

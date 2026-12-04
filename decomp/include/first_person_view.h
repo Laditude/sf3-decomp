@@ -14,7 +14,15 @@
  * FPV_BACK_SHIFT: the eye is put back from the leader's centre, against the way it looks, by the look vector (256 units
  * level) >> FPV_BACK_SHIFT = 8 units: the walk (X008 x008_walk) refuses a step whose point 8 units ahead is within 8 units of
  * a wall, so the leader's centre stays at least 8 from a wall and the eye at least 16 (phase 2, 4 Dec 2026). The leader is
- * not drawn while FPV_ACTIVE (X005 x005_draw_task), so its sprite, now 8 units ahead of the eye, never shows. */
+ * not drawn while FPV_ACTIVE (X005 x005_draw_task), so its sprite, now 8 units ahead of the eye, never shows.
+ * The owner's FP1-FP5 (round 89, 4 Dec 2026):
+ *   FP1  towns and outdoor maps only: first_person_view_scenes.h fpv_outdoor (generated, tools/decomp/gen_first_person_view.py);
+ *        indoors B + Y does nothing and the view is suspended, the wish kept, so it comes back outdoors
+ *   FP2  the battle first person's sky (X003 x003_fp_sky) behind the map outdoors (X006 x006_fp_ceiling)
+ *   FP3  a talk (the region word +20 set, X008 x008_field, and flag 0x137, X008 x008_talk's message talk) keeps the view:
+ *        FPV_ACTIVE = FPV_TALK, the yaw held at FPV_YAW, the actors turned by the talk; a talk that runs a scene function
+ *        (a story event) has no 0x137 and suspends the view as a cutscene does
+ *   FP4  off by default, in no preset;  FP5  eye height 32 */
 #ifndef FIRST_PERSON_VIEW_H
 #define FIRST_PERSON_VIEW_H
 
@@ -23,5 +31,8 @@
 #define FPV_ON              0x5A
 #define FPV_EYE             32
 #define FPV_BACK_SHIFT      5
+#define FPV_TALK            2           /* FPV_ACTIVE during a talk (FP3) */
+#define FPV_YAW             0x060FC4FE  /* u16: the view's yaw, held through a talk (docs/RAM_SLACK.md) */
+#define FPV_REGIONS         0x0602A06C  /* X002's pointer to the leader's region words (+20: a talk under way, X008) */
 
 #endif
