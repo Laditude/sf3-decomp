@@ -49,7 +49,7 @@ def build_test():
     hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DOPT_WEAPON_COLOURS=1', '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', src, '-o', obj])
     hybrid.run([hybrid.tool('ld'), '-EB', f'-Ttext={TEST_BASE:#x}', f'--section-start=.orig.0x06096DCC={DATA_BASE:#x}', '-e', 'wc_test',
                 *[f'--defsym={k}={v:#x}' for k, v in hybrid.LIBGCC.items()], '-o', elf, obj])
-    hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.text', '-j', '.orig.0x06096E0C', elf, binf])
+    hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.text', '-j', '.orig.0x06096E0C', '-j', '.orig.0x06096E10', '-j', '.orig.0x06096E14', elf, binf])
     nm = hybrid.run([hybrid.tool('nm'), elf])
     fn = next(int(ln.split()[0], 16) for ln in nm.splitlines() if len(ln.split()) == 3 and ln.split()[-1] == '_wc_test')
     return open(binf, 'rb').read(), fn
