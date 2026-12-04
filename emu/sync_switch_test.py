@@ -315,7 +315,7 @@ def main():
         blk = c.read_bytes(camp, 4096)                       # the campaign block's layout, found by what the walk left in it:
         C_BIND = blk.index(bytes([0, 0, 1, 2, 3]))           # bind[0..4] of the cut (force f: store f - 1), and the stores:
         C_STORES = blk.index(struct.pack('>I', want[1]['gold']), C_BIND)     # store 0 is S1's (its last stretch's gold)
-        check('merge: the stores found (store 1 = S2's gold 260 bytes on)', struct.unpack('>I', blk[C_STORES + 260:C_STORES + 264])[0],
+        check("merge: the stores found (store 1 = S2's gold 260 bytes on)", struct.unpack('>I', blk[C_STORES + 260:C_STORES + 264])[0],
               want[2]['gold'])
         stores = [camp + C_STORES + 260 * s_ for s_ in range(4)]
         cnt = lambda addr, k_: c.call(0x0602C140, addr, k_, sp=0x060FF400)
