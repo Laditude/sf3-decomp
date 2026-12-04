@@ -2,7 +2,7 @@
   "format": 2,
   "id": "blacksmith",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 10,
   "applies_to": [
     "S1",
