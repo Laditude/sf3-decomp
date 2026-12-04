@@ -510,6 +510,16 @@
 #define OPT_SNOW_FREEZE 0
 #endif
 
+/* Changing Weather (a world item, 4 Dec 2026; weather.h, catalog tweaks/graphics/changing-weather.json): the weather (clear, rain,
+ * storm, snow: 70 / 10 / 10 / 10 %) is rolled when a battle is over and the next scene is no battle (X002 x002_main), kept in
+ * event flag byte 0x3E, and in a battle with sky (not the Ruins of the Wise's) tints the combat scenes' lighting (X014 x014_tint),
+ * changes every unit's resistances (storm: fire and ice -15; rain: fire +15, spark and ice -10; X013 x013_wx_resist, the spell
+ * and special power formulas), lets snow weather turn on Snow Freeze's check (cells with snow textures only) and starts the
+ * combat snowfall on any map in snow. In no preset */
+#ifndef OPT_CHANGING_WEATHER
+#define OPT_CHANGING_WEATHER 0
+#endif
+
 /* Extended monster list (the Extension, docs/WIDE_MONSTER_IDS.md): monster ids past 255 (the user's size: 1024). The unit
  * record's free halfword +0x72 holds the monster's base type id and +0x78 stays the legacy id every class rule, special
  * case and scene compare reads; the stats rows, names, looks, sounds, portraits and categories are read by type through a
