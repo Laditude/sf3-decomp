@@ -1126,6 +1126,13 @@ ORIG(0x060392F0) void x003_open(s32 msg)
 {
     u8 *p;
     s32 i, n;
+#if OPT_NEW_ATTACK_TARGETING && OPT_ATTACK_AREA == 1
+    if ((u32)msg >= 0x06000000) {          /* (ATTACK_AREA mode A, CP7) a message given as the address of its codes (x012_area_notes' notice) */
+        MEM32(0x0603B6D8) = 1;
+        MEM32(0x0603B6E0) = (u32)msg;
+        return;
+    }
+#endif
 #if OPT_WEAPON_RANK
     u32 one = 1;                  /* the open flag: with a weapon's description mark its ranks to add (WR_ARMED) */
     if (ITEM_MARK(msg) && (msg & 0x200)) {
@@ -2604,6 +2611,48 @@ ORIG(0x0603AC64) void x003_undim(void)
 ORIG(0x0603ACC8) void x003_debug_menu(void)
 {
 #if !OPT_STRIP_DEBUG
+#if OPT_DEBUG_ROOM
+    s32 sel = 0;
+    for (;;) {
+        s1st_load_wait();                                   /* X018's file is only queued by the caller (x008_field) */
+        CALLF(0x06088024, void, (s32, s32 *))(1, &sel);     /* (dbr 4 Dec 2026) the window and cursor are X018's: export 3's
+                                                               pick (the names at 0x0603B608, the row to start on; -1 cancels) */
+        s1st_load_wait();
+        s1st_frame_wait(1);
+        if (sel == -1)
+            return;
+        s1st_load_wait();
+        if (sel == 0)
+            CALLF(0x0608803C, void, (void))();
+        else if (sel == 1)
+            CALLF(0x0608800C, void, (void))();
+        else if (sel == 2) {
+            s1st_load_file(0x1DF, 0x06078000);
+            CALLF(0x06088024, void, (s32, s32 *))(0, 0);
+        } else if (sel == 3)
+            CALLF(0x06088030, void, (void))();
+        else if (sel == 4) {
+            s1st_load_file(0x1DE, 0x06088000);
+            x002_flag_set(0x109);
+            CALLF(0x0608806C, void, (void))();
+            x002_flag_clear(0x109);
+            s1st_queue_load(0x1D4, 0x06088000);
+            s1st_load_file(0xE5, 0x002D0000);
+        } else if (sel == 5) {
+            s1st_queue_load(0x1DE, 0x06088000);
+            s1st_load_file(0x1DF, 0x06078000);
+            CALLF(0x06088060, void, (void))();
+            s1st_queue_load(0x1D4, 0x06088000);
+            s1st_load_file(0xE5, 0x002D0000);
+            MEM32(MEM32(0x0602A06C) + 4) = 999;
+        } else if (sel == 6)
+            CALLF(0x06088018, void, (void))();
+        else if (sel == 7)
+            x002_party_resize(12);
+        else if (sel == 8)
+            CALLF(0x06088000, void, (void))();
+    }
+#else
     u8 *win, *cur;
     s32 sel = 0, i, y, moved, p;
     for (;;) {
@@ -2681,5 +2730,6 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
         else if (sel == 8)
             CALLF(0x06088000, void, (void))();
     }
+#endif
 #endif
 }
