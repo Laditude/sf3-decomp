@@ -370,7 +370,24 @@ def split_specials(row):
     return row, hi
 
 
-def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=None):
+CRITICAL_HIT = 1          # special id 1 (X013: the default when nothing qualifies; names message 0x71C)
+
+
+def enemy_criticals(rec):
+    """OPT_ENEMY_CRITICALS (decomp/include/options.h): one 76-byte monster record with Critical Hit in its first special
+    when all four specials (+0x28..+0x2B) are blank; map objects (+0x36 = 1: barrels, gates; they never attack) and every
+    record with a special stay as they are. The engine's chance by the number of specials then applies."""
+    if rec[0x28:0x2C] != bytes(4) or rec[0x36] == 1: return bytes(rec)
+    out = bytearray(rec); out[0x28] = CRITICAL_HIT
+    return bytes(out)
+
+
+def enemy_criticals_table(recs):
+    """a table of 76-byte records (record 0 first) with enemy_criticals applied to each"""
+    return b''.join(enemy_criticals(recs[o:o + 76]) for o in range(0, len(recs), 76))
+
+
+def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=None, criticals=False):
     """[dict(type_id, legacy_id, flags, base_id, stats, spec_hi)] for the type ids TYPES (duplicates dropped, order kept).
     The stats are the master row packed as an X019 record (all 76 bytes), each special's low byte; spec_hi the high bits of
     the four specials (the record's +0x7F: OPT_EXTENDED_SPECIALS; 0 for a type whose specials are all below 256).
@@ -387,6 +404,7 @@ def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=
         row, hi = split_specials(master[t])
         st = bytearray(LAYOUT.pack(row))
         if t in kraken and st[0x3E:0x40] == bytes(2): st[0x3E:0x40] = bytes((20, 20))
+        if criticals: st = bytearray(enemy_criticals(st))
         ids = disc_ids(master[t], scenario)
         legacy = ids[0] if ids else (t if t < 256 else NEUTRAL_LEGACY)
         out.append(dict(type_id=t, legacy_id=legacy, flags=(flags or {}).get(t, 0), base_id=(base or {}).get(t, t),

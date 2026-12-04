@@ -57,7 +57,9 @@ HYBRID = os.path.join(HERE, 'hybrid.py')
 EFFECTS = os.path.join(HERE, 'effects.py')
 INCLUDE = os.path.join(ROOT, 'decomp', 'include')
 LAYER = os.path.join(build_modules.WORK, 'banks', 'layer')      # banks_map.h: SCENARIO_BANKS builds name the layer by it
-SCRATCH = os.path.join(build_modules.WORK, 'tmp', 'codespace')
+# (4 Dec 2026: ~1,000 builds writing here kept the P: HDD 97 % busy) on the SSD when there is one; SF3_CODESPACE_TMP overrides
+SCRATCH = (os.environ.get('SF3_CODESPACE_TMP') or ('D:/SF3Sync/tmp/codespace' if os.path.isdir('D:/SF3Sync') else '')
+           or os.path.join(build_modules.WORK, 'tmp', 'codespace'))
 LINE = re.compile(r'([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+(?:\s+-> (moved|kept))?')
 
 

@@ -2,7 +2,7 @@
   "format": 2,
   "id": "hidden-hp",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,11 +10,20 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "HIDDEN_HP"
   },
   "x-type": "Stats",
   "conflicts": [
     "tp-show-high-hp"
   ],
-  "x-decided": "12 Nov 2026 (the user, item sheet): keep the bar, hide only the numbers; bosses and ordinary enemies; the combat-scene HUD too; allies and guests shown normally."
+  "x-decided": "12 Nov 2026 (the user, item sheet): keep the bar, hide only the numbers; bosses and ordinary enemies; the combat-scene HUD too; allies and guests shown normally.",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "HIDDEN_HP"
+  ],
+  "x-built": "3 Dec 2026 (branch hidden-hp, on show-high-hp): engine switch HIDDEN_HP (decomp/include/options.h, hp_display.h HPD_ENEMY: the record's side +0x97 1-5, so force members, allies (6-8) and guests / barrels (9) print normally; monsters are side 1-5). An enemy's HP and MP numbers print ???: X011's status windows (x011_snapshot 0x06069F80 sets the shown HP and maximum to 32,767, which x011_readout 0x0606A29C prints as ??? by its own > 599 test; the MP pair by the plate colour 1), X015's HUD (x015_side_text 0x0609F3C0, the same test on the two words), X017's summary (x017_unit_stats 0x060894E8) and in-depth page (STAT_HPMP, ENEMY_STATUS's hook now the side test, no longer 'any other side'). The bars are untouched. Rooms: X011 1,852 -> 1,792 free, X015 1,672 -> 1,640, X017 2,776 -> 2,688 (x017_unit_stats moves, 832 bytes against its 796 slot). Off: all three modules byte-identical to main, also with ENEMY_STATUS (hybrid compare). Not seen in the emulator yet (queued).",
+  "x-open": "X011 does not pack with HIDDEN_HP and WIDE_MONSTER_IDS (the Bestiary's switch) together: x011_readout is 640 bytes against its 608 slot there (WIDE_MONSTER_IDS alone 600), no free part holds that, so a Definitive build with HQ Bestiary and Hidden HP would be refused by the fit check. Options: (a) hide the HP pair only, not MP, in the status windows (saves the 2 strings, about 36 bytes); (b) a new home for the readout's number half. Recommend (a) if the owner accepts MP shown; else (b). The map's free-look summary (X017) and the in-depth page hide both. Move and Luck '?/?' (enemy-status's 13 Nov line) are not part of this item's decision text: the page prints them as numbers. Allies on the enemy side of a battle (sides 6-8) keep their numbers."
 }

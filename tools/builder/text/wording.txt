@@ -201,6 +201,22 @@ game.options.tints.value.1	On
 game.options.title.1	Options:
 game.options.title.2	More Options:
 game.options.title.3	Other Options:
+game.options.town_church.help	Town music goes on in the church.
+game.options.town_church.label	Town Music: Church
+game.options.town_church.value.0	Off
+game.options.town_church.value.1	On
+game.options.town_hq.help	Town music goes on in the HQ.
+game.options.town_hq.label	Town Music: HQ
+game.options.town_hq.value.0	Off
+game.options.town_hq.value.1	On
+game.options.town_pub.help	Town music goes on in the pub.
+game.options.town_pub.label	Town Music: Pub
+game.options.town_pub.value.0	Off
+game.options.town_pub.value.1	On
+game.options.town_smith.help	Town music goes on in the blacksmith.
+game.options.town_smith.label	Town Music: Smithy
+game.options.town_smith.value.0	Off
+game.options.town_smith.value.1	On
 game.options.transparency.help	Adjust window transparency.
 game.options.transparency.label	Window Transparency
 game.options.voices.help	Mutes voices.
@@ -679,9 +695,38 @@ item.glyph-outline-fix.changes	A glyph's top row no longer reads the byte 17 bef
 item.glyph-outline-fix.description	A glyph's outline pass reads the byte 17 before the pixel buffer on its top row (X003 0x06038E80), which is stack memory. When that byte happens to equal the fill colour a stray outline pixel can appear above the glyph; the fix skips that test on the top row.
 item.glyph-outline-fix.name	Glyph outline read
 item.glyph-outline-fix.summary	A glyph's top row no longer reads the byte 17 before its pixel buffer.
-item.growth-randomizer.description	Randomizes the growth curves.
+item.growth-randomizer.description	Each party member's stat growth is randomized when the build is made, from the build's seed (the same seed gives the same growth again). Two ways to do it: Budget takes a character's hit point, attack, defence and agility growth as one pool (from level 1 to the end of the curve: level 30, or 99 once promoted) and deals it out at random over the level ranges, so a stat can gain what another loses; every level range is equally likely, except the last range of each promotion tier (levels 17-30 unpromoted, 30-99 promoted), which keeps its own growth. MP is not part of the pool: a caster's MP keeps its own total and a character with no MP never gets any. Shuffle swaps the growth between the characters of one promotion tier (the last range of each tier stays with its character); see Shuffle by. Promotion bonuses are re-dealt among hit points, attack, defence and agility of the same promotion (the total is kept). MP's promotion bonuses are dealt again at random too, only among the characters that have MP. No stat gains more than the caps below.\n\nOnly the party is changed; enemies are not.
 item.growth-randomizer.name	Growth Randomizer
-item.growth-randomizer.summary	Randomizes the growth curves.
+item.growth-randomizer.setting.level_cap.choice.10	10
+item.growth-randomizer.setting.level_cap.choice.3	3
+item.growth-randomizer.setting.level_cap.choice.4	4
+item.growth-randomizer.setting.level_cap.choice.5	5
+item.growth-randomizer.setting.level_cap.choice.6	6
+item.growth-randomizer.setting.level_cap.choice.7	7
+item.growth-randomizer.setting.level_cap.choice.8	8
+item.growth-randomizer.setting.level_cap.choice.9	9
+item.growth-randomizer.setting.level_cap.help	The highest average gain per level any stat can get between two points of its curve (the game adds up to 1 more by chance). The original game never goes past 3.
+item.growth-randomizer.setting.level_cap.label	Most a stat gains per level
+item.growth-randomizer.setting.method.choice.budget	Budget (random within each character's own totals)
+item.growth-randomizer.setting.method.choice.shuffle	Shuffle (swap growth between characters of a tier)
+item.growth-randomizer.setting.method.help	Budget: each character keeps their own totals, dealt out differently. Shuffle: the growth is swapped between characters of the same promotion tier (see Shuffle by).
+item.growth-randomizer.setting.method.label	Method
+item.growth-randomizer.setting.promo_cap.choice.10	10
+item.growth-randomizer.setting.promo_cap.choice.12	12
+item.growth-randomizer.setting.promo_cap.choice.15	15
+item.growth-randomizer.setting.promo_cap.choice.18	18
+item.growth-randomizer.setting.promo_cap.choice.20	20
+item.growth-randomizer.setting.promo_cap.choice.25	25
+item.growth-randomizer.setting.promo_cap.choice.30	30
+item.growth-randomizer.setting.promo_cap.help	The highest bonus any stat can get when a character is promoted. The original game never goes past 12.
+item.growth-randomizer.setting.promo_cap.label	Most a promotion adds to a stat
+item.growth-randomizer.setting.seed.help	The same seed gives every character the same growth again. Press New seed for a different draw.
+item.growth-randomizer.setting.seed.label	Seed
+item.growth-randomizer.setting.shuffle_scope.choice.bracket	Growth range (each range swapped on its own)
+item.growth-randomizer.setting.shuffle_scope.choice.tier	Promotion tier (whole growth swapped as one)
+item.growth-randomizer.setting.shuffle_scope.help	Only for Shuffle. Growth range: each level range (1-5, 5-10 and so on) is swapped on its own, so a character's ranges can come from different characters of the tier. Promotion tier: a character's whole growth is swapped as one piece with another character of the tier. The last range of each tier always stays with its character.
+item.growth-randomizer.setting.shuffle_scope.label	Shuffle by
+item.growth-randomizer.summary	Randomizes how the party members grow: their stat gains per level and their promotion bonuses.
 item.healer-xp.changes	Irene: healing XP in her second promotion (class 0x4E)\nJane (Premium Disc): class 0x6B on the healer list\nRatchet: no healing XP in his first promotion (already in the rebuilt engine)
 item.healer-xp.description	Healer XP (the user's wording): removes Ratchet's healing XP in his first promotion, and adds Irene's healing XP in her second promotion.\n\nJane (Premium Disc): her class 0x6B learns Aura, so it is on the healer list too and she earns healing XP.\n\nIn the translation patcher these are two items, "Ratchet Healing XP Fix" (Ratchet no longer earns the healing EXP meant for priests) and "Irene Healer XP Fix" (Irene keeps earning EXP for healing after her final promotion).
 item.healer-xp.name	Healer XP
@@ -893,7 +938,7 @@ item.pd-poison-below-zero.description	The original subtracts the poison damage f
 item.pd-poison-below-zero.name	Poison stops at 0 HP
 item.pd-poison-below-zero.summary	Poison stops at 0 HP instead of pushing HP below 0.
 item.pd-specials.changes	Cursed Siren and Dazzle Curse: the Premium Disc's triggers\nCursed Siren and Dazzle Curse: antimagic and slow
-item.pd-specials.description	Cursed Siren and Dazzle Curse take the Premium Disc's special triggers and its status effects (antimagic, slow).\n\nThe user to confirm whether it's on by default.
+item.pd-specials.description	The Premium Disc gave two of its monster specials, Cursed Siren and Dazzle Curse, a working trigger and a status effect that Scenario 3's data leaves out. With this on, Cursed Siren can be picked as an attack special and puts antimagic on its target, and Dazzle Curse can be picked and slows its target, as on the Premium Disc. Only the Premium Disc's Iom of Special Battle 8 use them.\n\nOn in every Definitive and Enhanced build.
 item.pd-specials.name	Premium Disc specials
 item.pd-specials.summary	Cursed Siren and Dazzle Curse gain the Premium Disc's triggers and status effects.
 item.pd-spell68-check.changes	One spell's status effect
@@ -990,8 +1035,10 @@ item.scene-reread-skip.changes	The leader's field sprites are not read again at 
 item.scene-reread-skip.description	Every time you go through a door or onto another map, the game reads the leader's field sprites (about 85 KB, 40 to 45 sectors) from the disc again before the picture comes back, although the memory they go to often still holds them from the last place. With this, the game keeps a note of which file it last read there and a checksum of a sample of the bytes (the start of the file and one longword in 16, taken when the read finished); the next time it is asked for the same file it checks the note and the sample, that nothing else is queued for that memory and that nothing has been read over it since, and if all agree it does not read the file and goes on as if it had. If anything differs, or anything is in doubt, the file is read as before.\n\nNothing you see changes except a shorter black screen at the scene changes where the sprites were still there (a little under half of them in Scenario 1 play, more in Scenario 3). Songs start at the same points, and the changed timing can make random outcomes differ. It needs no cartridge; it works beside the RAM cartridge cache, and with that on the check comes first.
 item.scene-reread-skip.name	Faster scene changes
 item.scene-reread-skip.summary	Going through a door or onto another map reads the leader's sprites from the disc again only when the memory no longer holds them: a shorter black screen.
-item.single-weapon.description	Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.\n\nA character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead.\n\nThe drawn type is not shown in the game.\n\nOnly the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon.
+item.single-weapon.description	Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.\n\nA character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead. The character's skill points in the drawn type start at the highest of their weapon types' points; the other types keep theirs.\n\nThe drawn type is not shown in the game.\n\nOnly the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon.
 item.single-weapon.name	Single Weapon
+item.single-weapon.setting.seed.help	The same seed gives every character the same weapon type again. Press New seed for a different draw.
+item.single-weapon.setting.seed.label	Seed
 item.single-weapon.summary	Each character can only use one randomly chosen weapon type.
 item.snd-33rd-layer-fix.changes	A 33rd layer on one key is refused before it is stored
 item.snd-33rd-layer-fix.description	A key matched by 33 layers wrote the 33rd entry past the layer list before the overflow check. The fix checks first. No tone has more than 5 layers on a key.
@@ -1202,9 +1249,9 @@ item.tp-sc3-unpromoted-music-fix.changes	A first-tier character plays the unprom
 item.tp-sc3-unpromoted-music-fix.description	Unpromoted characters get the appropriate battle music.\n\nIn the translation patcher this is "Sc3 Unpromoted Music Fix": Scenario 3 plays the unpromoted battle music for unpromoted characters.
 item.tp-sc3-unpromoted-music-fix.name	Unpromoted Audio
 item.tp-sc3-unpromoted-music-fix.summary	Unpromoted characters get the right battle music.
-item.tp-show-high-hp.description	Shows the actual HP if it is above 600.\n\nIn the translation patcher this is "Show High HP v2": Enemies with 600 HP or more show their HP instead of ???.
+item.tp-show-high-hp.description	Shows an HP as a number up to 9,999 where the game prints ??? above 599: in the status windows on the map, in the combat scene's HUD and on the status pages.\n\nThe HP gauge keeps its look for now.
 item.tp-show-high-hp.name	Unhidden HP
-item.tp-show-high-hp.summary	Shows actual HP when it is above 600.
+item.tp-show-high-hp.summary	Shows actual HP up to 9,999 instead of ??? above 599.
 item.tp-silver-beak-in-sc1.description	Allows the blacksmith in Scenario 1 to craft mithril beaks.\n\nIn the translation patcher this is "Silver Beak in Sc1": The Silver Beak can be made by Scenario 1's blacksmith.
 item.tp-silver-beak-in-sc1.name	Silver Beak
 item.tp-silver-beak-in-sc1.summary	Scenario 1's blacksmith can craft mithril beaks.
@@ -1279,8 +1326,22 @@ item.unbroken-music-battle.name	Continues through battle
 item.unbroken-music-battle.summary	The map music doesn't stop when a battle scene is initiated, and continues unbroken while the battle audio doesn't play.
 item.unbroken-music.description	The music continues from where it left off before a combat scene.\n\nThe battle map's music pauses while the combat scene plays its own music, then carries on from the same point, fading back in.
 item.unbroken-music.name	Unbroken Music
-item.unbroken-music.setting.continue_towns.help	The map music doesn't stop when entering a town zone or interior with different standard music (e.g. Blacksmith, Church, HQ). Bunched here: one config setting for each.\n\nPlanned: not built yet, so it changes nothing for now.
-item.unbroken-music.setting.continue_towns.label	Continues in towns (HQ/Blacksmith/Pub/Church)
+item.unbroken-music.setting.towns_blacksmith.choice.off	Off (the room plays its own song)
+item.unbroken-music.setting.towns_blacksmith.choice.on	On (the town music goes on)
+item.unbroken-music.setting.towns_blacksmith.help	The map's music goes on when you walk into the blacksmith instead of the room's own song starting; changeable in play on the options page 3 (Town Music).
+item.unbroken-music.setting.towns_blacksmith.label	Continues in the blacksmith
+item.unbroken-music.setting.towns_church.choice.off	Off (the room plays its own song)
+item.unbroken-music.setting.towns_church.choice.on	On (the town music goes on)
+item.unbroken-music.setting.towns_church.help	The map's music goes on when you walk into the church instead of the room's own song starting; changeable in play on the options page 3 (Town Music).
+item.unbroken-music.setting.towns_church.label	Continues in the church
+item.unbroken-music.setting.towns_hq.choice.off	Off (the room plays its own song)
+item.unbroken-music.setting.towns_hq.choice.on	On (the town music goes on)
+item.unbroken-music.setting.towns_hq.help	The map's music goes on when you walk into the HQ instead of the room's own song starting; changeable in play on the options page 3 (Town Music).
+item.unbroken-music.setting.towns_hq.label	Continues in the HQ
+item.unbroken-music.setting.towns_pub.choice.off	Off (the room plays its own song)
+item.unbroken-music.setting.towns_pub.choice.on	On (the town music goes on)
+item.unbroken-music.setting.towns_pub.help	The map's music goes on when you walk into the pub instead of the room's own song starting; changeable in play on the options page 3 (Town Music).
+item.unbroken-music.setting.towns_pub.label	Continues in the pub
 item.unbroken-music.summary	The music continues from where it left off before a combat scene.
 item.unification-decisions.description	A placeholder that points to docs/UNIFICATION.md, where the unified tables and the points still to decide are written down. It changes nothing in the build. Decisions made there will become items in this group.
 item.unification-decisions.name	Unification decisions

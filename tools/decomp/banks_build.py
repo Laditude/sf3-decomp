@@ -570,6 +570,11 @@ def kraken_slow_on():
     return '-DOPT_FIX_KRAKEN_SLOW=1' in OPT_FLAGS.split()
 
 
+def criticals_on():
+    """OPT_ENEMY_CRITICALS (options.h): blank special columns get Critical Hit (monsters.enemy_criticals)"""
+    return '-DOPT_ENEMY_CRITICALS=1' in OPT_FLAGS.split()
+
+
 def flag_set():
     return sorted(OPT_FLAGS.split())
 
@@ -1515,7 +1520,7 @@ def mbank_file(ids, j, rep):
         if bad: sys.exit(f'{SCEN} battle {bid}: monster ids {[hex(p) for p in bad]} are no type of the master table')
         rows = []
         for p in ps:
-            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on())[0]
+            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on(), criticals=criticals_on())[0]
             row.update(type_id=p, legacy_id=p)                  # the battle file's own id (its placement) as the key
             if own:
                 lk = {k: v for k, v in row.get('look', {}).items() if k not in ('miss_kind', 'scale')}
@@ -1643,6 +1648,11 @@ def battle_builds(bd, img, rep, ids=None, names=None):
         recs = kraken_slow(recs, SCEN)
         if KRAKEN_SLOW[SCEN]: rep.append(f'X019: OPT_FIX_KRAKEN_SLOW: {SCEN}\'s records '
                                          + ', '.join(f'{m:#x}' for m in KRAKEN_SLOW[SCEN]) + ' Slow/Support 20/20')
+    if criticals_on():
+        import monsters
+        was = recs
+        recs = monsters.enemy_criticals_table(recs)
+        rep.append(f'X019: OPT_ENEMY_CRITICALS: {sum(was[o:o + 76] != recs[o:o + 76] for o in range(0, len(recs), 76))} of {nmon} records get Critical Hit')
     x19[at19:at19 + 76 * nmon] = recs
     nit = 0                                          # S1's own items in the records (weapon, accessory, items, drop)
     for m in range(nmon):
@@ -1955,14 +1965,20 @@ def banks(a):
     x33 = bytearray(open(module_of('X033.BIN'), 'rb').read())
     s3x33 = open(os.path.join(WORK, 'S3', 'X033.BIN'), 'rb').read()
     at = 0x0607D4E6 - 0x06078000
-    if x33[at:at + 32] != s3x33[at:at + 32]: sys.exit('X033\'s build has no start rows at 0x0607D4E6')
+    if x33[at:at + 4] != s3x33[at:at + 4]: sys.exit('X033\'s build has no start rows at 0x0607D4E6')   # (the item words may be Single Weapon's)
     ng = offs['ng']
     sc, en, nj = struct.unpack_from('>HHB', bd, ng)
     joins = list(bd[ng + 8:ng + 8 + nj])
     p = ng + 8 + ((nj + 3) & ~3)
     rows33 = b''
     while bd[p] != 0xFF: rows33 += bd[p:p + 32]; p += 32
-    rows33 = bytearray(rows33)                       # their item words (+4-+0xB) with the registry's ids
+    rows33 = bytearray(rows33)
+    if 'SINGLE_WEAPON' in on_switches():             # (3 Dec 2026, Single Weapon) start weapons of another type than the drawn one, in the disc's own ids
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+        import single_weapon
+        kit = single_weapon.apply_to_rows(rows33, int(on_switches()['SINGLE_WEAPON']), SCEN, open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read(), bytes(x33), 0x1030)
+        rep.append(f"Single Weapon: {len(kit)} of {SCEN}'s start weapons replaced by the cheapest of the character's drawn type (class rows of S3's X033)")
+    # their item words (+4-+0xB) with the registry's ids
     for k in range(0, len(rows33), 32):
         for f in range(4, 12, 2):
             struct.pack_into('>H', rows33, k + f, item_word(struct.unpack_from('>H', rows33, k + f)[0]))

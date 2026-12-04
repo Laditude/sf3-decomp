@@ -21,6 +21,16 @@ DATA_AT(0x0608736C) const u8 x013_friend_rates[1770] = {
 #endif
 #endif
 
+/* OPT_PD_SPECIALS (options.h): the Premium Disc's data for specials 0xFE (Cursed Siren) and 0xFF (Dazzle Curse): rows 254 and 255 of the
+ * special table 0x06086D18 (trigger byte 1: attack; power bytes 0), 0xFE at the end of the antimagic list 0x060871AC (its zero pad after the 5th
+ * id 0x8B) and 0xFF at the end of the slow list 0x06087160 (after the 8th id 0xF3; both lists are zero-ended and 4-byte padded, so the byte
+ * after each was a pad zero and the terminator is the next one). Data over X013's own tables, no function's text */
+#if OPT_PD_SPECIALS
+DATA_AT(0x06087110) const u8 x013_pds_rows[8] = { 1, 0, 0, 0, 1, 0, 0, 0 };    /* 0x06086D18 + 254 x 4 */
+DATA_AT(0x06087168) const u8 x013_pds_slow[1] = { 0xFF };                       /* the slow list 0x06087160 + 8 */
+DATA_AT(0x060871B1) const u8 x013_pds_antimagic[1] = { 0xFE };                  /* the antimagic list 0x060871AC + 5 */
+#endif
+
 #if OPT_RESTORED_FRIENDSHIPS
 /* OPT_RESTORED_FRIENDSHIPS (options.h): the values of the friendship types 15-24 (rf_levels, restored_friends.h from data/restored_friendships/types.csv,
  * or the build's own restored_friends_gen.h) and, when a character has a restored column, X013's support types 0x06087278 (2 bytes a character)
