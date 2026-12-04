@@ -7,7 +7,8 @@ before merging any C or text change, instead of finding out 20 minutes into an i
 For each target (S1 S2 and ALL, the all-in-one; the PD Standalone's engine has no room reservations: not covered) with its template's default switches (the Definitive preset:
 `definitive-s1`, `definitive-s2`, `definitive`, as build.py chooses them): banks_build.py's copy, layer,
 `new modules` (the packed engine, no switch), `new modules --opt` (the switches on) and `relink` (every module laid out
-with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X002's rows ...). One line a
+with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X014's tail for S2's stage
+lists, X002's rows ...). One line a
 module that is over: unit, bytes over, the limit address; then the tightest modules' spare bytes (always X003's). Exit
 code 1 when a module doesn't fit. The builds are the image build's own (the builder's analysis cache, SF3_BUILD_JOBS
 workers), in DIR/<target>/ (default Work/tmp/fitcheck); the banks step and the image are not part of it.
@@ -75,6 +76,25 @@ def over_line(unit, why):
     return f'{unit}: NOT LAID OUT: {why[:240]}'
 
 
+def gen_headers(sw, d):
+    """the generated data headers a real build writes before it compiles (4 Dec 2026, x14t): the builder's own steps
+    recipes.with_friend_rates / with_weapon_colours / with_restored_friends, run with the linked discs and the switches, into
+    DIR/gen, which the compiler finds through CPATH. Without them the C's switch-on code compiles with no data (the weapon
+    colours' header is about 6 KB of X014: fitcheck saw 6,512 bytes spare where the image build had 323). -> (the folder or None, an error or None): a failure fails the target, as the build would"""
+    import server, recipes
+    class Job:
+        env = None
+        def say(self, *x): pass
+    job = Job(); job.env = {}
+    ctx = {'discs': server.disc_report(), 'output_dir': d, 'prefix': 'gen'}
+    try:
+        for wrap in (recipes.with_friend_rates, recipes.with_weapon_colours, recipes.with_restored_friends):
+            wrap(lambda job, plan, ctx: 0)(job, {'switches': list(sw)}, ctx)
+    except Exception as ex:
+        return None, f'the generated headers: {type(ex).__name__}: {ex}'
+    return job.env.get('CPATH'), None
+
+
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
     on = set(plan_switches(template, a.enable))
@@ -98,6 +118,8 @@ def check_one(target, a, out, results):
         open(log, 'wb').close()
         env = dict(os.environ, SF3_WORK=app_paths.WORK, BANKS_DIR=banks, BANKS_NEW=copy, BANKS_REF=ROOT, BANKS_COPY_DIRS='tools,emu',
                    BANKS_TMP=tmp, TMP=tmp, TEMP=tmp, TMPDIR=tmp, BANKS_CACHE=os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'))
+        cpath, gen_err = gen_headers(sw, d) if sw else (None, None)
+        if cpath: env['CPATH'] = cpath
         tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
         every = ['--scenario', scen, '--switches', ','.join(sw)]
         eall = dict(env, BANKS_ALL='1') if target == 'ALL' else env
@@ -107,8 +129,8 @@ def check_one(target, a, out, results):
         steps += [(['layer', '--scenario', s, '--switches', ','.join(sw)], env) for s in (['S1'] if scen == 'S1' else ['S1', scen])]
         if target == 'ALL': steps += [(['layer'] + every, eall)]
         steps += [(['new', 'modules'] + every, eall), (['new', 'modules', '--opt'] + every, eall), (['relink'] + every, eall)]
-        bad = None
-        for args, e in steps:
+        bad = gen_err
+        for args, e in ([] if gen_err else steps):
             if run(tool + args, e, log):
                 bad = ' '.join(args[:3])
                 break
@@ -219,7 +241,7 @@ def report(target, mode, banks, log, bad, secs):
         # room: `free` counts it (X007 showed 3,038 bytes spare where its code had 342)
         spare = lambda m: m['free'] - m.get('room', 0) + (0 if m.get('ext') or m['module'] not in exts else exts[m['module']][1] - exts[m['module']][0])
         for m in sorted(man, key=spare):
-            if m['module'] in ('X003', 'X018') or spare(m) < NEAR:
+            if m['module'] in ('X003', 'X014', 'X018') or spare(m) < NEAR:   # (X014 always: its tail for S2's stage lists)
                 hole = f', items\' text hole {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
                 ext = exts.get(m['module'])
                 if m.get('ext'):
@@ -228,6 +250,7 @@ def report(target, mode, banks, log, bad, secs):
                 elif ext:
                     hole += f'; {spare(m) - m["free"]} of them its extension {ext[0]:08X}-{ext[1]:08X} (EXT), unused'
                 if m.get('room'): hole += f'; its last {m["room"]} bytes another file\'s or reserved'
+                if m['module'] == 'X014' and m.get('room'): hole += " (Scenario 2's stage lists: banks_build.S2_X014_ROOM)"
                 lines.append(f'{m["module"]}: {spare(m)} bytes spare (region {m["lo"]:08X}-{m["hi"]:08X}, code ends {m["end"]:08X}{hole})')
     lines.append(f'{secs / 60:.1f} min')
     return ok, lines

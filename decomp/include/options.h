@@ -273,6 +273,20 @@
 /* COMBAT_FADE_ON and COMBAT_FADE(n, m): combat_fade.h (a header of their own so tools/decomp/option_index.py counts their uses
  * in x007.c and x014.c as uses of the switch; it skips options.h's own macros) */
 
+/* ENEMY_LEVELLING (catalog tweaks/immersion/enemy-levelling.json; the user, 13 Nov and 4 Dec 2026, basic form): a monster gains a level whenever
+ * it starts a combat action (X013 x013_action -> the helper x013_enemy_level), a boss on ELV_BOSS_PCT in 100 of its actions; its base attack, defence and agility
+ * rise by ELV_PCT % each level (at least 1); level 99 and the stat caps (250) are the engine's. Off, X013 is byte-identical. docs/ENGINE_NOTES.md
+ * "Enemy Levelling" */
+#ifndef OPT_ENEMY_LEVELLING
+#define OPT_ENEMY_LEVELLING 0
+#endif
+#ifndef ELV_PCT
+#define ELV_PCT 10
+#endif
+#ifndef ELV_BOSS_PCT
+#define ELV_BOSS_PCT 15
+#endif
+
 /* ENEMY_STATUS (catalog core/quality-of-life/enemy-status.json; the user, 13 Nov 2026): an enemy's or boss's summary from the free-look cursor
  * (X007 x007_map_look 0x06058EB8 -> X017 x017_unit_pages 0x06088C4C) gets the in-depth pages a force member has, opened by confirm (A or C):
  * the statuses and stats (current values), the spells and resistances, the class page. x017_unit_pages no longer refuses a monster or a unit
@@ -297,6 +311,18 @@
  * 24-31) and the full gauge above 999 in an old band (HPD_OVER_999_GREY in hp_display.h). Code is in hp_display.h. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Show High HP" */
 #ifndef OPT_SHOW_HIGH_HP
 #define OPT_SHOW_HIGH_HP 0
+#endif
+
+/* WEAPON_COLOURS (catalog tweaks/ease-of-use/weapon-colours; the owner, 4 Dec 2026: "bring in the coloured weapon models as a QoL mod"; phase 1,
+ * colours only: no polygon and no shape changes): each weapon part in combat is drawn in the colours of the item the unit wears (blade, guard,
+ * grip, and where the item has them tip, fuller, jewel, pommel, bevel tone), by X014's model step (x014_model_step state 8, weapon_colours.h
+ * wc_apply): the weapon part's polygon colour words rewritten in RAM after the model is loaded, by each polygon's role (a role table per
+ * weapon model, found by a hash of the part's own data). No disc read, no load time. Flat polygons only (textured weapons and body weapons:
+ * phase 2); an item with no spec, a model the table does not know, a monster keep their own colours. The item and role data are
+ * generated from item_colours.json and the player's discs at build time (tools/builder/weapon_colours.py: weapon_colours_gen.h, not in the
+ * repository); without that file the switch changes nothing. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Weapon colours" */
+#ifndef OPT_WEAPON_COLOURS
+#define OPT_WEAPON_COLOURS 0
 #endif
 
 /* HIDDEN_HP (catalog tweaks/difficulty/hidden-hp; the user, 12 Nov 2026: keep the bar, hide only the numbers; bosses and ordinary enemies; the
@@ -496,6 +522,16 @@
  * The user's decision, 13 Nov 2026; catalog tweaks/snow-freeze.json. A tweak: in no preset */
 #ifndef OPT_SNOW_FREEZE
 #define OPT_SNOW_FREEZE 0
+#endif
+
+/* Changing Weather (a world item, 4 Dec 2026; weather.h, catalog tweaks/graphics/changing-weather.json): the weather (clear, rain,
+ * storm, snow: 70 / 10 / 10 / 10 %) is rolled when a battle is over and the next scene is no battle (X002 x002_main), kept in
+ * event flag byte 0x3E, and in an outdoor battle (not on the first-person camera's indoor list) tints the combat scenes' lighting (X014 x014_tint),
+ * changes every unit's resistances (storm: fire and ice -15; rain: fire +15, spark and ice -10; X013 x013_wx_resist, the spell
+ * and special power formulas), lets snow weather turn on Snow Freeze's check (cells with snow textures only) and starts the
+ * combat snowfall on any map in snow. In no preset */
+#ifndef OPT_CHANGING_WEATHER
+#define OPT_CHANGING_WEATHER 0
 #endif
 
 /* Extended monster list (the Extension, docs/WIDE_MONSTER_IDS.md): monster ids past 255 (the user's size: 1024). The unit
@@ -768,6 +804,16 @@
  * save data (the user, 12 Nov 2026). The draw is decomp/include/single_weapon.h's; the Saturn build runs it in X039 (x039_single_refuses, 0x060C0510), X002 has no room (4 Dec 2026). Catalog single-weapon */
 #ifndef OPT_SINGLE_WEAPON
 #define OPT_SINGLE_WEAPON 0
+#endif
+
+/* X027 0x0607B608 (x027_blacksmith, the one export the blacksmith rooms call) with the dead picker's slots (x027_icons4_*, x027_pick, x027_icons_row,
+ * x027_price_digits, x027_deals_list, x027_list: stubs) holding the new x027_bs_* helpers: the Blacksmith mod (the user's spec, 27 Nov 2026; built
+ * 4 Dec 2026, phase 1). The talk opens an icon menu (the shop's X021 menu and images) of Craft (the old order flow), Reforge (a crafted weapon is
+ * the material: the crafting price + 1/4 of the material's purchase price), Request (a craftable item the member can equip, bought at once for its
+ * purchase price + 1/2 of its material's) and Temper (its icon left out: waits for the owner's tempered list). The labels are the shared lines
+ * data/text/shared_lines.csv puts at ids 0x81D-0x820 of every text bank. S3's blacksmith scenes only; S1 and S2 keep their own forge code. Catalog blacksmith */
+#ifndef OPT_BLACKSMITH
+#define OPT_BLACKSMITH 0
 #endif
 
 /* 1ST 0x060146C4 (s1st_debug_mark, called by X013, X014, X027, X044, X046 and X048): the debug text layer's clear (a

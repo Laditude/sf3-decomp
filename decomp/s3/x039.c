@@ -789,3 +789,26 @@ ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
     return cfg_town_song(row);
 }
 #endif
+
+/* OPT_WEAPON_COLOURS (4 Dec 2026, wcr): the weapon colours' data (weapon_colours.h; 4,217 bytes from the build's own weapon_colours_gen.h) lives here, not in
+ * X014 (whose room it took: a real build stopped at S2's stage lists). X039 is resident from x002_main's first load to the ending, so every
+ * combat has it. Three HELPER sections the relinked layout places in X039's free parts (the marks follow the pin below inside the dead tail of
+ * pcm_obj_create's slot, which x039_single_refuses starts: 0x060C0584-0x060C05D4, 80 bytes), and x039_wc_head, a pin X014's wc_apply calls
+ * (WC_AT_HEAD) for the head that holds the tables' addresses. No file: the header does not exist and nothing is compiled */
+/* (4 Dec 2026, SF3PC) the define and the include stay outside the switch's arm, as in x014.c: a header included inside an arm may not
+ * name .orig. sections as literals (the PC's switch rewrite refuses it); with the switch off the header defines nothing */
+#define WC_DEFINE_DATA 1
+#include "weapon_colours.h"
+#if OPT_WEAPON_COLOURS
+#ifdef WC_ON
+HELPER(0x060C0584)
+HELPER(0x060C0590)
+HELPER(0x060C0594)
+HELPER(0x060C0598)
+__attribute__((noinline, noclone))
+ORIG(0x060C0584) const struct wc_head *x039_wc_head(void)
+{
+    return &wc_head;
+}
+#endif
+#endif
