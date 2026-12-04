@@ -69,7 +69,9 @@ platform's to map (SF3PC mirrors them in `addrplan.h`); none exists on the Satur
 
 ## 5. Converting a site (the recipe; phase 6, shops, is the worked example)
 
-1. **Sites.** Take the kind's rows from the idsites csv (`Work/sf3pc/idsites*/`; never commit them), engine C only, one module per commit. Match by
+1. **Sites.** Take the kind's rows from the idsites csv (`Work/sf3pc/idsites*/`; never commit them), one module per commit. The csv covers every
+   area: engine, headers, scenes and the scene libraries of S1/S2/S3/PD; a scene row gets a verdict like an engine row (review B, 2 Dec 2026: scene
+   rows waved through with a blanket line were 9 of its 14 findings). Run `tools/decomp/range_readers.py` and `tools/decomp/narrow_lint.py` (below). Match by
    content: lines drift. For every row decide: convert it, or write "stays narrow, because ..." in the table in section 6.
 2. **Read of an id or of what it selects.** `WIDE_SEL(KIND, <the original expression, verbatim>, <the wide one>)`. The wide operand is a call of
    a `static inline` helper that sits just above its first user inside `#ifdef PLATFORM_PC` (the Saturn compiles none of it), e.g.
@@ -205,11 +207,94 @@ expression on the Saturn (compared: the SH-2 objects of every changed module are
 | X007, X008 | class name, "equip if promoted" (`CLS_TRY/UNDO`: on the PC the promoted class is `pc_cls_promo`, not +32), X007's "class 6 or 38" test | monster sound keys (`MON_ID`, legacy compares) |
 | X017 | class name texts (`CLS_NAME`: the wide class first, else `MON_ID`) | the 125 parameter passes are unit ids (idsites false hits); `x017_npc_face` is for monsters; `x017_face`'s tier read goes through `x002_class_tier` (converted) |
 
-**Not converted (follow-up, outside the plan's module list):** X008's other sites, X012 (12), X027 (13), X011 (12), X023 (10), X003 (9), X014, X015, X018, X019, X032 and `pd/x032` (the class
-name text 0x19F + id: data, see the question below), X026, X044, X045, X046, banks, splitbtl, campsel, scenes and their libraries. Their class reads are monster legacy compares or the
-text base; none of them has a tier rule.
+**Not converted in phase 9 (outside the plan's module list):** X008's other sites, X012 (12), X027 (13), X011 (12), X023 (10), X003 (9), X014, X015, X018, X019, X032 and `pd/x032`, X026, X044, X045, X046,
+banks, splitbtl, campsel, scenes and their libraries. This paragraph said "none of them has a tier rule": **that was wrong** (review B, 2 Dec 2026). The scenes' churches promote by `0x1f < cls` and
+`cls + 0x20`, the shops' "equip once promoted" adds 32, and X023, X026, X027, X018 and the S1/S2/S3 scenes test the tiers by id range. Those sites are section 9.
 **Data question.** The class name message is `0x19F + class` (S1: 0x19C): a class above 255 needs names in the PC's message data (the same question as the spells'): the data side's.
 ## Phase 4 (46b): X005 pool, X006 block window, effect slots (30 Nov 2026)
 
 PC only (docs/PC_SIZES.md section 6; `decomp/include/pc_sizes.h`): `pc_objects` (80 to 256), `pc_view_blocks` (8 to 16, the O99 window), `pc_fx_slots_own`.
 The Saturn objects of x005, x006, x007, x008, x014, x022, x044 are cmp-identical to main's.
+
+## Before moving or widening anything: the range search (2 Dec 2026)
+
+Reviews A and B (2 Dec 2026) found what the phases' own searches missed: 13 scene functions that read X006's window at the Saturn's addresses, and
+14 sites that still read a widened id as a byte. Both searches had covered "the module that owns the data" under one spelling. Two tools now do the search:
+
+- **`python -I tools/decomp/range_readers.py LO-HI [--stride N --count M] [--counts 64,80]`** (about 10 s for the C side, 1-3 min with the original binaries).
+  Every reader and writer of an address range in ALL C (modules, decomp/s3 LIB/LIBSYM, the per-scene C of S1/S2/S3/PD, EFFECT.BIN C, 1ST, include;
+  tools/port and tools/decomp too), in every spelling: `0x0604AD00`, `0x604ad00`, the cache-through `0x2604AD00`, a `#define` that evaluates into the range,
+  `base + offset`, a macro body and its uses; each hit names its function (and the ORIG address it replaces). And every 32-bit word of the original files in
+  Work\S1, S2, S3, PD (modules, 1ST, EFFECT.BIN, every scene file; read at run time), each marked C (the build report's slot is C, or the module's ORIG list has the
+  function) or "kept original" (the function runs from the disc's bytes and keeps the Saturn address and counts whatever the C says). `--counts` lists the
+  lines of the hit functions that use the table's bounds and strides as candidates. `--ref REV` searches a git revision (a before/after).
+- **Rule.** A PC_SZ move, a table resize or an id widening is committed only with this tool's output in its handover, **the search scope written down** (the
+  ranges, the spellings, which discs) and every hit explained (converted, "stays because ...", or "kept original: the PC runs it from disc bytes, see SF3PC"). A table
+  that other code reaches through a pointer variable (X006's six block pointers) is named by its pointer words too: search those as ranges. Its limits: literal pools
+  only (an address built from halves in a register is not seen), and the module C status of S1/S2 modules and of the other discs' 1ST is "?" (read the disc build's report).
+- **`python -I tools/decomp/narrow_lint.py`** (4 s; `--list` shows every hit and whether it is allowlisted): the narrow forms of the widened ids. Rules: CLASS_W / CLASS_R
+  (the byte at record +0x78), PROMOTE32 (`+= 32`, `cls + 32`), CLASS_TIER (31 / 71 / 72), SPELL_MASK (0x7F / 0xFF and 74 / 75 / 77 next to a spell), ID_MASK, SHOP_LIST
+  (`SHOP_LISTS[...]`, the 41 lists' bound), MON_BOUND (212), RECMOVE (below). A line it flags is either converted (the accessor of the kind's header: CLS_REC, CLS_PUT, CLS_TRY, CLS_UNDO,
+  CLS_GT31 ..., MON_ID, MON_SET_ID, SPELL_UGET ...) or added to `tools/decomp/narrow_lint_allow.json` with a reason ("by design: ...", "not a unit record: ...", or
+  "fix pending: <branch>", which that branch deletes when it converts the site). A new narrow site fails the nightly `fast` step. The Ghidra-drafted scenes spell the byte
+  `*(byte *)(p + 0x78)`; a class held in a local (`bVar3`) is seen only where it is read from the record on the same line, so a converted read does not make the later
+  tests safe: read the function.
+
+## Record movers: the checklist (2 Dec 2026)
+
+A wide id's high part lives in a plane outside the 0xB0-byte unit record (CLASS_PL_UNIT, SPELL_PL_UNIT: element = unit index), so everything that clears, copies, imports
+or exports a whole record must clear, copy or restore the planes too (review B 1-4: the carry-over, the New Game clear, the scratch record, monster_init). Every new
+sidecar design answers each line (the lint's RECMOVE rule lists the callers: `narrow_lint.py --list --rule RECMOVE`). Unit records are 0x0602BAA0 (monsters, units 128-187) and
+0x06033BE0 (characters 0-59) + unit * 0xB0; unit 127 is the copy slot.
+
+| Mover | Where | What it must do with the planes | State (2 Dec 2026) |
+|---|---|---|---|
+| Save container write / read | x002_save_data, x002.c:494-526; `pc_save_out` / `pc_save_in` x002.c:553/573 | planes of units 0-59 into and out of the container | converted |
+| Import of an earlier scenario's characters | x002_carry_over (export 32), X032 `x002_carry` / `su_carry` / `su_import` (x039.c) | the carried characters' elements from the file's container only (`WIDE_CHARS_IN`), the others kept; 31 to 7 by the in-C copies | review B 1, converted (wfix, section 9) |
+| New Game | x002_new_game (x002.c, `clear_words(0x06033BE0 ...)`), banks.c bank_new_game | zero elements 188-247 of both planes with the records (`WIDE_UNITS_CLEAR`) | review B 2, converted (wfix) |
+| Scratch record | x002_record_backup / x002_record_load (exports 34/35), X1BTL221 | the scratch record has its own element, 127, in both planes | review B 3, converted (wfix) |
+| Monster set-up | x012_monster_init | clears the class plane element too (`pc_cls_unit_clear`) | review B 4, converted (wfix) |
+| Single record save / load | x002_record_save / x002_record_load | copy the unit's elements (`pc_spell_unit_copy`, `pc_cls_*`) | converted |
+| Battle snapshot, preparation copy | splitbtl.c, bprep.c | known and left (documented) | left |
+| Tools | tools/sf3save.py, tools/save_unified.py, tools/savemap.py (save files), tools/editor (records), SF3PC `savewide.cpp` (KINDS) | read and write the plane sections with the records | check when a plane is added |
+
+A new mover is added to this table in the commit that adds it; a line the RECMOVE rule flags and this table does not name is a gap.
+
+## 9. Review fixes (branch wide-ids-fixes, 2 Dec 2026): record movers, scene tiers, monster type writes, the PD's spell lists
+
+Review B (`Work/runs/agents/2026-12-02_widerev_b.md`) found narrow forms outside the converted modules; each finding was re-checked against the code first (all 14 held, plus the items below).
+`decomp/include/wide_units.h` is the helper header: `WIDE_UNITS_CLEAR(first, n)` zeroes the planes of units first .. first + n - 1 (nothing on the Saturn); `WIDE_CHARS_IN(buf, first, n)` is
+`pc_save_in(buf)` for characters first .. first + n - 1 only (`pc_save_in` restores all 60, so it notes the others' elements first and puts them back); `WIDE_KEEP_*` do the same for records kept across a load.
+
+| Mover | Fix |
+|---|---|
+| `x002_carry_over` (export 32; review 1) | `WIDE_CHARS_IN` after each branch's record copy: F310 characters 0-19, F320 0-39 (20-39 without flag 0x160), before the 31 / 7 copies, F330 0-59 (the PD's import 0-58). `su_carry`: `WIDE_CHAR_IN(buf, c)` for each extra character of a unified file. **Found while fixing**: F320's three `pc_*_unit_copy` calls had src and dst swapped (`x002_copy(a, b, n, 0)` copies b to a, `pc_*_unit_copy(src, dst)`): fixed |
+| `su_import` (X032's new game taking the scenario before's file) | the kept new-game records' planes noted before `x002_load` and put back (`WIDE_KEEP_NOTE/BACK`): `pc_save_in` would overwrite them from the source file (not on the review's list) |
+| `x002_new_game`, `x002_load` (review 2) | `WIDE_UNITS_CLEAR(128, 120)` / `(128, 60)` beside the clears of the 120 / 60 records |
+| `bank_new_game` (review 2) | each cleared character record's planes (not the carried heroes, not under `keep`) and the `keep` branch's cleared rows |
+| `x012_monster_init` (review 4) | `pc_cls_unit_clear(r)`: a carry-over's copy of character 31 into MON_REC(0x80) left a hi byte in that unit's class element |
+| scratch record 0x06030EF0 (exports 34/35; review 3) | element 127 of both planes (`pc_spell_unit_i`, `pc_cls_unit_i`): the spells were skipped (off the grid), the classes sat in cell 122 by accident |
+
+**Tiers and promotion by id range** (review 6, 7, 8), with `CLS_GT31/GT71/LE31/LE71` on `CLS_REC`, `CLS_PROMO1`, `CLS_TRY/CLS_UNDO` and `CLS_P78(p)` (a pointer to +0x78, as the Ghidra-style scenes hold it):
+the S1 and S2 churches (`s1_aspi_c_0605ECE8`, `s2_2balch_0605ECA8`: already promoted, the target, the names) and the PD's promote helper (`x1f3bkup.c f_06060110`); the equip-if-promoted tests
+(S1 x1my_rm, x1my_rm2, x1rinoin, lib_scnpipe_s1 two sites, S2 x1s_rm51, x1shop_t, x1stin, lib_scnpipe_s2 two sites, X027's blacksmith; the review listed 10: S1's second library site at `pbVar11` was missed);
+S3 `lib_town1.c` (raise cost, the second-promotion test, names), S1 `lib_scnpipe_s1.c` and S2 `lib_scnpipe_s2.c` (raise cost, the promotable count, the panels' names and promoted names, the promotion preview),
+`x1jasn00.c`, `x1lecha.c`, `x1btlahl.c`, `x1lemo3j.c`, S2 `x1atbtl2.c`, `x1btl229.c`; X026's HQ sort level and promotion panel, X018's debug promote (own P2 macros: its copy of the table is at 0x06089F00).
+`x1stamp.c` (S2, `class == '$'`) came from the sweep: a wide class 292 has the low byte 36, now `CLS_REC(...) == '$'`. `> 72` tests (blacksmith, the church) keep the original's exclusion of class 72.
+
+**Class names** (review 9): X022's three join messages, X025, X035, X018's member row, X026's panels, bprep's member panel, `bank_s1_x022_join` and the scenes' name arguments use `CLS_REC` (a character's class), not `CLS_NAME`:
+that reads `MON_ID`, which would change the Saturn object with OPT_WIDE_MONSTER_IDS on. The names themselves (0x19F + class) stay the data side's question.
+
+**Stay narrow, each with its reason in `tools/decomp/narrow_lint_allow.json`:** the HQ figure calls by the class byte (`sc_unit_figure_*`, `lib_town2.c`, X1ASPI_H, X1BEERJI and the 12 `f_xxxxxxxx(*(byte *)(rec + 0x78))` calls of the *_J scenes
+and X1SHOP_T / X1STJI: monster units, u > 127, whose byte is the legacy monster id the figure table is keyed by); X023's and X027's `panel_class`, `next_class`, `promo_panel` (no caller);
+X032's file menu (`p[120] << 8 | c`, the sort key, and `r[70] = lead[120]`, the listed leader's class: both read the save buffer's own record, which has no hi byte; a wide class lists by its low byte).
+
+**Monsters** (review 12, 13): `x1btl329.c unit88_join / unit88_hold` and X046's debug model test write the type with `MON_SET_ID` (with OPT_WIDE_MONSTER_IDS the record's +0x72 holds the type, `MON_ID` reads it).
+With the switch off it is `rec[0x78] = id`: the Saturn objects are identical. With it on, the changed bytes are those two functions and X046's.
+
+**Spells** (review 10, 11): S2 battle 219's learned-spell messages read `SPELL_UGET` (as X008's level-up message). The PD's two copies of X012's spell list (`pd_btlp02_0606105C`, `x1btlp07.c f_06061368`) write byte pairs
+that original SH-2 callers read: a slot with a hi byte is **left out of the list** (`SPELL_IS_WIDE`), instead of being offered as its low byte's other spell. Widening those lists needs their callers in C (a question for the user, wfix handover).
+
+**Shops** (review 14): `x023_wide_list` falls back to `SHOP_LISTS[row]` only for a row below the original's 41; a row past it with no entry is an empty list.
+
+**Idsites verdicts of the rows touched** (each row a site above; the lines of the c591bf24 export drifted): converted = section above; narrow with reason = the allowlist entry.

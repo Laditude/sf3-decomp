@@ -33,6 +33,10 @@
 #define CFGT_TINTS "Battle Tints\0" "Premium Disc Battle Tints\0" "Off\0" "On\0"
 #define CFGT_FRIEND "Friend Points\0" "Friendship Points Place\0" "List\0" "Level\0" "Off\0"
 #define CFGT_SORT "HQ Level Sort\0" "HQ list order by level.\0" "Highest\0" "Lowest\0"
+#define CFGT_TOWN_HQ "Town Music: HQ\0" "Town music goes on in the HQ.\0" "Off\0" "On\0"
+#define CFGT_TOWN_SMITH "Town Music: Smithy\0" "Town music goes on in the blacksmith.\0" "Off\0" "On\0"
+#define CFGT_TOWN_PUB "Town Music: Pub\0" "Town music goes on in the pub.\0" "Off\0" "On\0"
+#define CFGT_TOWN_CHURCH "Town Music: Church\0" "Town music goes on in the church.\0" "Off\0" "On\0"
 #define CFGT_SPEED_INSTANT "Instant\0"
 #define CFGT_SOUND_MUTE "Mute\0"
 

@@ -145,7 +145,7 @@ SCENARIOS = {
     # face table ...); the PD's battle builds wait for phase 4
     'PD': dict(port='PDstand', bd='_PB0000.BIN', bank=3, pre='_PD', ver_at=0x06078378, gold_at=0x06078318,
                first=(0, 3, 3, 0), out='bankfiles_PD', new_files=['_BANKL.BIN', '_BANK3.BIN'],
-               standalone=dict(base=os.path.join(WORK, 'pdstand', 'base'), port=os.path.join(WORK, 'pdstand', 'port'),
+               standalone=dict(base=os.environ.get('PD_BASE_DIR') or os.path.join(WORK, 'pdstand', 'base'), port=os.path.join(WORK, 'pdstand', 'port'),
                                opt='new_opt_pd', placeholder='_PDNONE.BIN',
                                # X002's start scenes (banks.h BANK_TITLE_SCENE, BANK_NEW_GAME_SCENE): the PD X002's
                                # pool words of x002_main's boot (0x0602C79C: 27, S3 0) and export 10 (0x0602BBB4: 14,
@@ -215,6 +215,11 @@ assert FILM_ID == films.FIRST_ID
 # Each directory carries its own scenario's picture (the all-in-one's root S3's). The PD Standalone carries none yet
 BPREP = '_BPREP.BIN'
 BPREP_ID = FILM_ID + len(films.EXTRA) * (len(films.ORDER) - 1)                       # 1206
+# Battle Skip (the Options row, MENU_BATTLE_SKIP, 2 Dec 2026; decomp/include/battle_skip.h): tools/decomp/bskip_build.py's _BSKIP.BIN
+# (its overlay, read over X013's place; no picture, so the same file in every directory but for each build's flags) at the id after
+# the battle preparation screen's, which X007 is built with (-DBSKIP_FILE)
+BSKIP = '_BSKIP.BIN'
+BSKIP_ID = BPREP_ID + 1                                                              # 1207
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -241,6 +246,10 @@ S1_X007_ROOM = 2168                                  # before BATTLE_ADDR (S1's 
                                                      # transplant.build; it was 2,176, 8 bytes spare, until Retail debug mode in the Synchronology
                                                      # build was 6 over; `banks` put_in_region still checks the real size)
 S1_X013_ROOM = 1920                                  # before the region's end
+# (4 Dec 2026, x14t) X014: Scenario 2's stage lists (10 lists of 64 bytes: 41 maps; Scenario 1's fit S3's scenery table) go after
+# X014's code in its region (battle_builds), so the relink leaves them the region's end. Without it layout_fit filled the region
+# to its end (CHANGING_WEATHER's helper tipped it) and the all-in-one's `banks` step stopped, which no fit check could see
+S2_X014_ROOM = 640                                   # `banks` put_in_region still checks the real size (64 bytes a list)
 BT_S1_RULES, BT_NO_SETS, BT_S2_RULES, BT_SLOTS_40 = 1, 2, 4, 8   # banks.h BANK_BT_*
 STUB = bytes.fromhex('d001402b00090009')           # a scene file's slot: mov.l @(pc),r0; jmp @r0; nop; nop; .long target
 # S1's engine functions its battles use that S3 lacks (tools/port/transplant.py, the port's choice of them): S1's own
@@ -448,9 +457,16 @@ def set_opt_flags(options, scenario):
     # the flags as well
     if bprep_on(scenario) and '-DBPREP_FILE=' not in OPT_FLAGS:
         OPT_FLAGS += f' -DBPREP_FILE={bprep_id(scenario)}'
+    # Battle Skip's file id (bskip_id: BSKIP_ID, the PD Standalone's the next free after the bank file's and the screen's)
+    if bskip_on(scenario) and '-DBSKIP_FILE=' not in OPT_FLAGS:
+        OPT_FLAGS += f' -DBSKIP_FILE={bskip_id(scenario)}'
     # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
     # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
+    # the PD Standalone's Special Battles' map (BANK_PD_STAGE_MAP, banks.h): the image's id of the port's _PM016A.MPD (the scene
+    # rows' map file; x014_stage_of tests it where the PD tests its own file 0x16A), in the flags so every stamp carries it
+    if 'standalone' in SCENARIOS[scenario] and '-DBANK_PD_STAGE_MAP=' not in OPT_FLAGS:
+        OPT_FLAGS += f' -DBANK_PD_STAGE_MAP={pd_stage_map(scenario)}'
     if 'standalone' not in SCENARIOS[scenario] and '-DOPT_FILM_PICK=' not in OPT_FLAGS:
         OPT_FLAGS = ' '.join([OPT_FLAGS] + films.pick_flags(on_switches(), FILM_ID))
         OPT_FLAGS = ' '.join([OPT_FLAGS] + films.end_flags(on_switches(), os.path.join(BANKS, 'films_' + scenario.lower())))   # compact / No FMV ending: X1ENDING's offsets
@@ -499,6 +515,20 @@ def bprep_on(scenario=None):
     return 'BATTLE_PREP' in on_switches()
 
 
+def pd_stage_map(scenario):
+    """the PD Standalone's image id of the Special Battles' map file, the port's _PM016A.MPD (the PD's file 0x16A, PD_MAP.MPD,
+    which the scene rows X1BTLP01-10 name): standalone_plan's ids, the places the image gives the port's files (3 Dec 2026:
+    0x227; x014_stage_of tested 0x16A, which no scene ever sets in the Standalone, so every Special Battle took the fallback
+    stage record, S3's battle 8 backdrop)"""
+    keep = SCEN
+    if SCEN != scenario: use_scenario(scenario)
+    try:
+        ids = standalone_plan('original')[0]
+    finally:
+        if keep != scenario: use_scenario(keep)
+    return ids['_PM016A.MPD']
+
+
 def bprep_id(scenario=None):
     """its file's id: BPREP_ID, or in the PD Standalone (whose directory ends after the layer and its bank file) the next
     one (27 Nov 2026, BPS3)"""
@@ -506,11 +536,22 @@ def bprep_id(scenario=None):
     return FIRST_NEW + len(sc['new_files']) if sc and 'standalone' in sc else BPREP_ID
 
 
+def bskip_on(scenario=None):
+    """Battle Skip's file goes on the disc: its switch is on"""
+    return 'MENU_BATTLE_SKIP' in on_switches()
+
+
+def bskip_id(scenario=None):
+    """its file's id: BSKIP_ID, or in the PD Standalone the next free one after the bank file and the screen's"""
+    sc = SCENARIOS.get(scenario or SCEN)
+    return FIRST_NEW + len(sc['new_files']) + (1 if bprep_on() else 0) if sc and 'standalone' in sc else BSKIP_ID
+
+
 def added_files():
     """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
     films past the first opening and logo, the battle preparation screen's)"""
     return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
-        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else [])
+        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else [])
 
 
 def end_files():
@@ -531,6 +572,11 @@ KRAKEN_SLOW_AT, KRAKEN_SLOW_TO = 0x3E, bytes([20, 20])
 
 def kraken_slow_on():
     return '-DOPT_FIX_KRAKEN_SLOW=1' in OPT_FLAGS.split()
+
+
+def criticals_on():
+    """OPT_ENEMY_CRITICALS (options.h): blank special columns get Critical Hit (monsters.enemy_criticals)"""
+    return '-DOPT_ENEMY_CRITICALS=1' in OPT_FLAGS.split()
 
 
 def flag_set():
@@ -659,6 +705,8 @@ def fresh_new():
     gen_config_page.write(os.path.join(dst, 'include', 'config_page_text.h'))
     import gen_save_text                                       # (2 Dec 2026) the save menu's offer to replace an original save
     gen_save_text.write(os.path.join(dst, 'include', 'save_text.h'))
+    import gen_area_text      # (3 Dec 2026, CP7) the Cleave / Pierce notice's sentence, the same way
+    gen_area_text.write(os.path.join(dst, 'include', 'area_text.h'))
     main_map = os.path.join(BANKS, 'layer', 'banks_map.h')    # (every layer's stubs are where it says: `layer`)
     own_map = os.path.join(LAYER, 'banks_map.h')              # the scenario's own (23 Nov 2026: the PD's layer has the
     if os.path.exists(own_map) and stubs_match(main_map, own_map):    # campaign block 44 bytes later: BANK_ACTIVE)
@@ -1003,7 +1051,7 @@ def relink(a):
     # X026's layout_fit filled its region to 0x0607D5E4 and `banks` stopped; the fit check, which runs no `banks`, passed)
     x3 = ms['X003']
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
-                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
+                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM, 'X014': S2_X014_ROOM,   # no items' text)
                             'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
     relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, item_text_hole())}
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
@@ -1239,7 +1287,7 @@ def plan():
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
-    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on())) if on}
+    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on())) if on}
     fixed.update({n: FILM_ID + k for k, (n, _, _) in enumerate(film_extras())})     # the films past the first (films.py)
     if len(set(fixed.values())) != len(fixed): sys.exit(f'{SCEN}: two added files at one id: {fixed}')
     for n, i in fixed.items():
@@ -1383,6 +1431,33 @@ def bprep_file(ids, rep):
     shutil.copyfile(bprep_build(SCEN, os.path.join(OUT_BANKS, 'bprep'), rep), out)
 
 
+def bskip_build(scen, out, rep):
+    """tools/decomp/bskip_build.py into OUT (the build's switches, the relinked engine's 1ST for its pins) -> the file's path"""
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'bskip_build.py'), '--scenario', scen, '--out', out,
+            '--modules', os.path.dirname(module_of('1ST.BIN')) if 'standalone' in SC else os.path.join(BANKS, OPT_OUT, 'relinked')],
+           os.path.join(out, 'bskip.log'), ex, cwd=ROOT):
+        sys.exit(f'Battle Skip: {os.path.join(out, "bskip.log")}')
+    rep.append(f'MENU_BATTLE_SKIP ({scen}): {BSKIP} at file {bskip_id(scen)} (-DBSKIP_FILE): '
+               + '; '.join(open(os.path.join(out, 'bskip.txt'), encoding='utf-8').read().split('\n')).strip('; '))
+    return os.path.join(out, BSKIP)
+
+
+def bskip_file(ids, rep):
+    """Battle Skip (MENU_BATTLE_SKIP: decomp/include/battle_skip.h) -> OUT_BANKS/_BSKIP.BIN, the overlay; the image puts it at BSKIP_ID,
+    which the switch-on builds load (-DBSKIP_FILE). Without the switch an older one is removed"""
+    out = os.path.join(OUT_BANKS, BSKIP)
+    if not bskip_on():
+        if os.path.exists(out): os.remove(out)
+        return
+    if ids.get(BSKIP) != bskip_id() or f'-DBSKIP_FILE={bskip_id()}' not in OPT_FLAGS.split():
+        sys.exit(f'Battle Skip: file {ids.get(BSKIP)}, the flags '
+                 f'{[f for f in OPT_FLAGS.split() if "BSKIP" in f]}: not {bskip_id()}')
+    shutil.copyfile(bskip_build(SCEN, os.path.join(OUT_BANKS, 'bskip'), rep), out)
+
+
 def mbank_file(ids, j, rep):
     """the monster bank (WIDE_MONSTER_IDS: docs/WIDE_MONSTER_IDS.md phases 4-6) -> OUT_BANKS/_MBANK.BIN: tools/data/monsters.py's
     bank file, one slot per battle number, for the scenario's battle rows (scenes.json: the row's third column the battle,
@@ -1453,7 +1528,7 @@ def mbank_file(ids, j, rep):
         if bad: sys.exit(f'{SCEN} battle {bid}: monster ids {[hex(p) for p in bad]} are no type of the master table')
         rows = []
         for p in ps:
-            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on())[0]
+            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on(), criticals=criticals_on())[0]
             row.update(type_id=p, legacy_id=p)                  # the battle file's own id (its placement) as the key
             if own:
                 lk = {k: v for k, v in row.get('look', {}).items() if k not in ('miss_kind', 'scale')}
@@ -1581,6 +1656,11 @@ def battle_builds(bd, img, rep, ids=None, names=None):
         recs = kraken_slow(recs, SCEN)
         if KRAKEN_SLOW[SCEN]: rep.append(f'X019: OPT_FIX_KRAKEN_SLOW: {SCEN}\'s records '
                                          + ', '.join(f'{m:#x}' for m in KRAKEN_SLOW[SCEN]) + ' Slow/Support 20/20')
+    if criticals_on():
+        import monsters
+        was = recs
+        recs = monsters.enemy_criticals_table(recs)
+        rep.append(f'X019: OPT_ENEMY_CRITICALS: {sum(was[o:o + 76] != recs[o:o + 76] for o in range(0, len(recs), 76))} of {nmon} records get Critical Hit')
     x19[at19:at19 + 76 * nmon] = recs
     nit = 0                                          # S1's own items in the records (weapon, accessory, items, drop)
     for m in range(nmon):
@@ -1893,14 +1973,20 @@ def banks(a):
     x33 = bytearray(open(module_of('X033.BIN'), 'rb').read())
     s3x33 = open(os.path.join(WORK, 'S3', 'X033.BIN'), 'rb').read()
     at = 0x0607D4E6 - 0x06078000
-    if x33[at:at + 32] != s3x33[at:at + 32]: sys.exit('X033\'s build has no start rows at 0x0607D4E6')
+    if x33[at:at + 4] != s3x33[at:at + 4]: sys.exit('X033\'s build has no start rows at 0x0607D4E6')   # (the item words may be Single Weapon's)
     ng = offs['ng']
     sc, en, nj = struct.unpack_from('>HHB', bd, ng)
     joins = list(bd[ng + 8:ng + 8 + nj])
     p = ng + 8 + ((nj + 3) & ~3)
     rows33 = b''
     while bd[p] != 0xFF: rows33 += bd[p:p + 32]; p += 32
-    rows33 = bytearray(rows33)                       # their item words (+4-+0xB) with the registry's ids
+    rows33 = bytearray(rows33)
+    if 'SINGLE_WEAPON' in on_switches():             # (3 Dec 2026, Single Weapon) start weapons of another type than the drawn one, in the disc's own ids
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+        import single_weapon
+        kit = single_weapon.apply_to_rows(rows33, int(on_switches()['SINGLE_WEAPON']), SCEN, open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read(), bytes(x33), 0x1030)
+        rep.append(f"Single Weapon: {len(kit)} of {SCEN}'s start weapons replaced by the cheapest of the character's drawn type (class rows of S3's X033)")
+    # their item words (+4-+0xB) with the registry's ids
     for k in range(0, len(rows33), 32):
         for f in range(4, 12, 2):
             struct.pack_into('>H', rows33, k + f, item_word(struct.unpack_from('>H', rows33, k + f)[0]))
@@ -2014,6 +2100,7 @@ def banks(a):
     spbk_file(ids, rep)                              # the specials block (EXTENDED_SPECIALS)
     mbank_file(ids, j, rep)                          # the monster bank (WIDE_MONSTER_IDS)
     bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP)
+    bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
     port_files = {}                                  # port files the image takes from elsewhere (the HQ map: the Bestiary's or the bookcase's)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
@@ -2182,6 +2269,9 @@ def standalone_plan(which):
     if bprep_on():                                   # the battle preparation screen's file after the bank file (BPS3)
         ids[BPREP] = nxt
         nxt += 1
+    if bskip_on():                                   # Battle Skip's overlay after it
+        ids[BSKIP] = nxt
+        nxt += 1
     return ids, reuse, holes, s3, pd, nxt
 
 
@@ -2230,6 +2320,7 @@ def banks_pd(a):
     open(os.path.join(OUT_BANKS, f'_BANK{SC["bank"]}.BIN'), 'wb').write(f)
     open(os.path.join(OUT_BANKS, SC['standalone']['placeholder']), 'wb').write(bytes(2048))
     bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP), its picture the PD's (BPS3)
+    bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
     rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, '
                + ', '.join(f'{n} {len(b)}' for n, b in blocks) + f'); the layer boots into it (BANK_BOOT {SC["bank"]}); '
                f'new game (unused): scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file {x33}; '
@@ -2240,6 +2331,12 @@ def banks_pd(a):
     open(os.path.join(OUT_BANKS, 'banks.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     stamp(OUT_BANKS)
     print('\n'.join(rep))
+
+
+def _relw(p):
+    """P as a path under the Work folder for a report line; the absolute path when it is on another drive (outputs on D:, Work on P:: os.path.relpath raises ValueError across drives)"""
+    try: return os.path.relpath(p, WORK)
+    except ValueError: return os.path.abspath(p)
 
 
 def image_pd(a):
@@ -2265,9 +2362,9 @@ def image_pd(a):
     replace = {}
     for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'relinked', '*.BIN'))) + ['1ST.BIN']:
         n = os.path.basename(p)
-        if n in pdf: replace[n] = module_of(n); src[n] = 'our build (' + os.path.relpath(replace[n], WORK) + ')'
+        if n in pdf: replace[n] = module_of(n); src[n] = 'our build (' + _relw(replace[n]) + ')'
     for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'pd_own', 'X*.BIN'))):   # the PD's own (relink, 17 Nov 2026)
-        n = os.path.basename(p); replace[n] = p; src[n] = 'our build (' + os.path.relpath(p, WORK) + ')'
+        n = os.path.basename(p); replace[n] = p; src[n] = 'our build (' + _relw(p) + ')'
     # EFFECT.BIN: the PD's 72 blocks with 1ST's addresses and a file id re-pointed (tools/decomp/pd_effects.py; the effect
     # C is S3's code at S3's block layouts, so no switch rebuilds a block here: 9 of the blocks have changed code)
     sys.path.insert(0, HERE)
@@ -2306,13 +2403,15 @@ def image_pd(a):
         open(p, 'wb').write(iso_pd.read(f['lba'], f['size']))
         add[n] = p; src[n] = 'the PD disc (' + f['name'] + ')'
     if BPREP in ids: add[BPREP] = os.path.join(OUT_BANKS, BPREP)
+    if BSKIP in ids: add[BSKIP] = os.path.join(OUT_BANKS, BSKIP)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
     for n, p in add.items():
         if n in stage: continue
         if n == BPREP: src[n] = 'our build (the battle preparation screen, HAJUNOMA.SPR of the PD disc as its picture)'; continue
-        src[n] = ('our build (' + os.path.relpath(p, WORK) + ')' if n in scenes or n in NEW_FILES else
+        if n == BSKIP: src[n] = 'our build (Battle Skip\'s overlay)'; continue
+        src[n] = ('our build (' + _relw(p) + ')' if n in scenes or n in NEW_FILES else
                   'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
     big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())
               if n.startswith('X5') or (n[:1] == '_' and n[2:3] == 'T'))
@@ -2439,6 +2538,31 @@ def end_table_link(scenes, ids, rep):
     rep.append(f"S1 X1ENDING: the clip table at {0x0605E000 + got[0]:08X} " +
                (f"names the clips' files on this image ({ids[films.END_AT % 1]}-{ids[films.END_AT % 33]})" if on else
                 "has its first pair -1: no clip plays (FILM_END_S1 off)"))
+
+
+def end_table_cut_s2(scenes, rep):
+    """S2's X1ENDING clip table cut (4 Dec 2026, s2end): the scene's calls to the movie player (X049, S2's code at 0x0605F0xx)
+    name file id 0x78 itself (S2's EDCPK.DAT) and take a (start sector, end mark) pair per clip from the table at 0x06061498
+    until a start of -1. No build carries EDCPK.DAT (no plan names it), so on the all-in-one 0x78 is S1/S2's CBP16.CHP (a
+    battle chip file: garbage blocks beside the credits, syn2) and on S2's Standalone it is an S3 file. The first pair takes -1:
+    the loop plays nothing and the ending goes on to its credits (the owner, 20 Nov: only S3's ending film plays in the
+    Synchronology). SCENES gets a copy (Work/banks/s2link) of the file"""
+    idx = json.load(open(os.path.join(WORK, 'decomp_build', SCEN, 'originals', 'index.json')))
+    n = next((os.path.basename(v['file']) for x, v in idx.items() if x == 'X1ENDING.BIN'), None)
+    if n not in scenes: sys.exit('S2 X1ENDING.BIN is not among the scene files')
+    d = bytearray(open(scenes[n], 'rb').read())
+    at = 0x06061498 - 0x0605E000
+    pairs = [struct.unpack_from('>II', d, at + 8 * k) for k in range(40)]
+    ends = [k for k, (a, _) in enumerate(pairs) if a == 0xFFFFFFFF]
+    if not ends or pairs[0][0] != 0x42C or pairs[0][1] != 0x82:
+        sys.exit(f'S2 X1ENDING: the clip table at 06061498 is not as expected (first pair {pairs[0][0]:#x}/{pairs[0][1]:#x}, ends {ends})')
+    struct.pack_into('>I', d, at, 0xFFFFFFFF)
+    d_out = os.path.join(BANKS, SCEN.lower() + 'link')
+    os.makedirs(d_out, exist_ok=True)
+    scenes[n] = os.path.join(d_out, n)
+    open(scenes[n], 'wb').write(d)
+    rep.append(f"S2 X1ENDING: the clip table at 06061498 has its first pair -1 (its {ends[0]} clips of EDCPK.DAT, file 0x78, "
+               "which no build carries): no clip plays")
 
 
 def link_scenes(scenes, rep):
@@ -2677,6 +2801,9 @@ def image(a):
     if BPREP in ids:                                            # the battle preparation screen (`banks` with BATTLE_PREP)
         add[BPREP] = os.path.join(OUT_BANKS, BPREP)
         rep.append(f'{BPREP}: the battle preparation screen at file {ids[BPREP]} (x002_main loads it: -DBPREP_FILE={BPREP_ID})')
+    if BSKIP in ids:                                            # Battle Skip (`banks` with MENU_BATTLE_SKIP)
+        add[BSKIP] = os.path.join(OUT_BANKS, BSKIP)
+        rep.append(f'{BSKIP}: Battle Skip\'s overlay at file {ids[BSKIP]} (x007_battle reads it: -DBSKIP_FILE={BSKIP_ID})')
     add.update(pl.get('port_files', {}))
     # the own title (BANKS_OWN_TITLE, 20 Nov 2026): the scenario's own LOGO.SPR in S3's place (its title code draws it); the films
     # chosen (films.py: the first opening and logo in S3's places, the others at their ids, plan's `fixed`), all from
@@ -2700,6 +2827,7 @@ def image(a):
     built = dict(scenes)                                   # (each scene file's build, before the link step: image_files)
     scenes.update(link_scenes(scenes, rep))
     if SCEN == 'S1': end_table_link(scenes, ids, rep)
+    if SCEN == 'S2': end_table_cut_s2(scenes, rep)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
@@ -2801,6 +2929,7 @@ def all_dirs(rep, base='original'):
             files[BESTIARY_FILE[SCEN]] = os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN])
         if SPBK in ids: files[SPBK] = os.path.join(OUT_BANKS, SPBK)
         if BPREP in ids: files[BPREP] = os.path.join(OUT_BANKS, BPREP)     # (each directory its own scenario's picture)
+        if BSKIP in ids: files[BSKIP] = os.path.join(OUT_BANKS, BSKIP)     # (each directory its own build of the overlay)
         if MBANK in ids: sys.exit('WIDE_MONSTER_IDS: the all-in-one carries no monster bank files yet (one per directory)')
         files.update(pl.get('port_files', {}))
         fdir = os.path.join(BANKS, 'films_all')
@@ -2811,6 +2940,7 @@ def all_dirs(rep, base='original'):
         built = dict(scenes)                               # (each scene file's build, before the link step: image_files)
         scenes.update(link_scenes(scenes, rep))
         if SCEN == 'S1': end_table_link(scenes, ids, rep)
+        if SCEN == 'S2': end_table_cut_s2(scenes, rep)
         for n in ids:
             if n not in files: files[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
         art = pl.get('art_files', {})                  # (the art pass: the kept looks' models, S3's sprite entries)
@@ -2836,18 +2966,19 @@ def all_dirs(rep, base='original'):
     return out
 
 
-def art_names(files, scen, out, room=True):
+def art_names(files, scen, out, room=True, at=None):
     """(the art pass, tools/decomp/art_pass.py NAMES; the all-in-one and the Standalones) every text bank among FILES {name: path} with SCEN's
     renamed monsters -> ({name: new path}, [report lines]). A bank is encoded again (x5lib.encode: a new Huffman tree)
     and laid out tight (x5lib.compact), so shorter names can still give a few bytes more (26 Nov: S1's _ST02B2.BIN
     37,592 -> 37,608). ROOM (the port's banks): each bank stays within the directory table's place as the item text step
     keeps it (item_text.place_limit, as Leaders Speak; image_all's text_room then sees the banks as written). ROOM
-    False (S3's own X5 files, replaced after text_room counted the base disc's sizes): never longer"""
+    False (S3's own X5 files, replaced after text_room counted the base disc's sizes): never longer, or, with AT (the most a
+    bank may take, as the table's place leaves it: 3 Dec 2026, S3's banks went through the text step first), within AT"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import item_text
     ren = art_pass.NAMES.get(scen)
     if not ren: return {}, []
-    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT) if room else None
+    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT) if room else at
     res, done, left, saved, grew = {}, {}, {}, 0, []
     for name, path in sorted(files.items()):
         d = open(path, 'rb').read()
@@ -2872,9 +3003,12 @@ def art_names(files, scen, out, room=True):
     return res, [line]
 
 
-def art_names_root(a, replace, rep):
-    """(the art pass) S3's own text banks (the root's X5 files, from the base image) with S3's renamed monsters, as
-    replacements"""
+def art_names_root(a, replace, rep, limit=None):
+    """S3's own text banks (the root's X5 files, from the base image) as replacements: first the text step of the switches
+    (item_text_banks' rule: WEAPON_TEXT's descriptions, the icon block, the shared lines such as Restored Friendships' Guard
+    line at 0x892; 3 Dec 2026, rf9: the all-in-one wrote S3's own banks without it, only the ports' got it), then the art
+    pass's S3 renamed monsters. LIMIT: where the text banks must end (the directory table's place minus TEXT_AT; None: the
+    cartridge, the X5 area's limit)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
     import iso as iso_
     img_ = iso_.Iso(base_bin(a.base))
@@ -2886,7 +3020,12 @@ def art_names_root(a, replace, rep):
         p = os.path.join(src, e['name'])
         open(p, 'wb').write(img_.read(e['lba'], e['size']))
         files[e['name']] = p
-    nb, nrep = art_names(files, 'S3', os.path.join(BANKS, 'artnames_s3'), room=False)
+    import item_text
+    spec = item_text.switch_spec([f'{k}={v}' for k, v in on_switches().items()])
+    if spec:
+        tb, trep = item_text.banks_files(files, spec, base_cue(a.base), os.path.join(BANKS, 'itemtext_s3'), limit=limit)
+        files.update(tb); replace.update(tb); rep += trep
+    nb, nrep = art_names(files, 'S3', os.path.join(BANKS, 'artnames_s3'), room=False, at=limit)
     replace.update(nb); rep += nrep
 
 
@@ -3228,6 +3367,8 @@ def image_all(a):
     for k, (n, _, _) in enumerate(film_extras()): fixed[FILM_ID + k] = n; root_files[n] = f_add[n]
     if bprep_on():                                   # the root's own: S3's picture (the directories keep theirs)
         fixed[BPREP_ID] = BPREP; root_files[BPREP] = bprep_build('S3', os.path.join(BANKS, 'bprep_s3'), rep)
+    if bskip_on():                                   # (the same for Battle Skip's overlay)
+        fixed[BSKIP_ID] = BSKIP; root_files[BSKIP] = bskip_build('S3', os.path.join(BANKS, 'bskip_s3'), rep)
     for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
         for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK) + tuple(f_add):
             if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])
@@ -3276,7 +3417,7 @@ def image_all(a):
     root_files['_CAMPSEL.BIN'] = all_campsel(rep)
     extra_files(a, replace, rep)
     pd_art_files(replace, rep)                       # (core-pd: the Premium Disc's faces, the sprite fixes, from the player's discs)
-    art_names_root(a, replace, rep)                  # (the art pass: S3's renamed monsters in its own text banks)
+    art_names_root(a, replace, rep, None if at == DIR_CART else at - TEXT_AT)                  # (the art pass: S3's renamed monsters in its own text banks)
     room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
     rename_root(a, replace, rep, None if at == DIR_CART else at, 'all')  # (Rename characters: the names a build gives the cast)
     # every file once on the disc: the root's added files and each directory's own under one name each (a name two

@@ -3160,9 +3160,9 @@ LIB(X1BTL303, 0x060603B0) void sc_btl303_060603B0(void)
   ang[0] = 0;
   ang[1] = 0;
   ang[2] = 0;
-  e = (s16 *)0x0604AD00;
-  o = (u8 *)0x0604AF80;
-  for (i = 0; i < 64; i++, e += 5, o += 20) {
+  e = (s16 *)X006_WIN_PLACES;
+  o = (u8 *)X006_WIN_MODELS;
+  for (i = 0; i < X006_N; i++, e += 5, o += 20) {
     if (e[0] < 0) continue;
     if (e[1] > 0x600) continue;
     pos[0] = e[1] << 16;
@@ -5445,8 +5445,8 @@ LIB(X1BORO, 0x0606037C) void sc_boro_0606037C(void)
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
   (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
   iVar1 = 0;
-  dVar4 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
+  dVar4 = X006_WIN_MODELS;
+  psVar3 = (short *)X006_WIN_PLACES;
   do {
     if ((-1 < *psVar3) && (psVar3[1] < 0x461)) {
       ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)psVar3[1] << 0x10;
@@ -5465,7 +5465,7 @@ LIB(X1BORO, 0x0606037C) void sc_boro_0606037C(void)
     dVar4 = dVar4 + 0x14;
     iVar1 = iVar1 + 1;
     psVar3 = psVar3 + 5;
-  } while (iVar1 < 0x40);
+  } while (iVar1 < X006_N);
   return;
 }
 

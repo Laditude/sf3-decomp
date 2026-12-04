@@ -1,6 +1,7 @@
 /* X1BTL219.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_spells.h"    /* SPELL_UGET (the PC's 16-bit spells; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -1370,12 +1371,12 @@ ORIG(0x060610A8) void f_060610A8(int param_1)
   if (iVar4 != -1) {
     iVar4 = iVar3 + iVar4 * 2;
     if (*(byte *)(iVar4 + 0x25) < 2) {
-      if (*(byte *)(iVar4 + 0x24) == 0) goto LAB_060611a4;
-      x003_msg_arg_set((uint)*(byte *)(iVar4 + 0x24),4);
+      if (SPELL_UGET((u8 *)(iVar4 + 0x24)) == 0) goto LAB_060611a4;
+      x003_msg_arg_set((uint)SPELL_UGET((u8 *)(iVar4 + 0x24)),4);
       uVar5 = 0x9f0;
     }
     else {
-      x003_msg_arg_set((uint)*(byte *)(iVar4 + 0x24),4);
+      x003_msg_arg_set((uint)SPELL_UGET((u8 *)(iVar4 + 0x24)),4);
       x003_msg_arg_set((uint)*(byte *)(psVar2[1] * 2 + iVar3 + 0x25),5);
       uVar5 = 0x9f1;
     }

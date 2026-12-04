@@ -1,6 +1,7 @@
 /* X1F3BKUP.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -1084,14 +1085,14 @@ ORIG(0x06060110) void f_06060110(int param_1,int param_2)
   
   iVar1 = x002_get_unit_record(param_1);
   bVar3 = *(byte *)(iVar1 + 0x78);
-  if (bVar3 < 0x20) {
+  if (CLS_LE31(CLS_REC((u8 *)iVar1))) {
     bVar2 = *(byte *)(iVar1 + 0x13);
     while (bVar2 < 10) {
       *(undefined1 *)(iVar1 + 0x95) = 100;
       x033_weapon_exp(param_1);
       bVar2 = *(byte *)(iVar1 + 0x13);
     }
-    x033_set_class(param_1,bVar3 + 0x20);
+    x033_set_class(param_1,CLS_PROMO1(WIDE_SEL(CLASSES, (s32)bVar3, CLS_REC((u8 *)iVar1))));
     iVar1 = x002_get_unit_record(param_1);
     bVar3 = *(byte *)(iVar1 + 0x13);
     while ((int)(uint)bVar3 < param_2) {

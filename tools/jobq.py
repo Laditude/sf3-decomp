@@ -77,9 +77,69 @@ def resolve_work():
 WORK, MAIN_CHECKOUT = resolve_work()
 Q = os.path.join(WORK, 'jobq')
 QF = os.path.join(Q, 'queue.json')
-TMPDIR = os.path.join(WORK, 'tmp', 'main')
+TMPDIR = os.environ.get('SF3_JOBQ_TMP') or os.path.join(WORK, 'tmp', 'main')   # (3 Dec 2026) the runner sets it to the SSD
 DEFAULT_IDLE = 20.0                      # minutes
 RESERVE_AFTER = float(os.environ.get('JOBQ_RESERVE_AFTER', 15 * 60))   # seconds a blocked job waits before its slots are kept for it
+# (4 Dec 2026: the PC hung: commit 44 GB on 32 GB of RAM paged to P:\pagefile.sys on the HDD, three sessions' batches at once;
+# PC Native's measure and its gate's numbers) every job, the first included, starts only with physical memory >= PHYS_FLOOR and
+# commit headroom >= --min-free-gb (at least COMMIT_FLOOR) after it and the jobs this pass started, each job counted at least JOB_MEM_MIN
+PHYS_FLOOR = float(os.environ.get('JOBQ_PHYS_FLOOR', 4))
+COMMIT_FLOOR = float(os.environ.get('JOBQ_COMMIT_FLOOR', 8))
+JOB_MEM_MIN = 1.5
+# a disk-heavy job starts only while every physical disk was idle at least DISK_IDLE_MIN % over the last sample (the queue's own
+# io-max counts only its own jobs; the other sessions' runs and paging load the same disks)
+DISK_IDLE_MIN = float(os.environ.get('JOBQ_DISK_IDLE_MIN', 30))
+# (4 Dec 2026, PC Native: the pagefile moved to D: and grows into its free space) a disk-heavy job starts only while the drive of
+# the queue's temp folder (D: here) has at least DISK_FREE_MIN_GB free
+DISK_FREE_MIN_GB = float(os.environ.get('JOBQ_DISK_FREE_MIN_GB', 16))
+
+
+def disk_free_gb():
+    import shutil
+    d = os.environ.get('SF3_JOBQ_TMP') or 'D:/'
+    try: return shutil.disk_usage(os.path.splitdrive(os.path.abspath(d))[0] + os.sep).free / 2**30
+    except OSError: return 1e9
+# (4 Dec 2026, the owner: batches starting at the same moment, "the outcome could have damaged components") jobs start one at a
+# time, START_GAP seconds apart, so the memory, CPU and disk rules see the last job's real load before the next one; a heavy
+# start also waits START_GAP after ANY session's heavy start recorded in SHARED_STAMP (a file the other sessions' gates can
+# read and write: the time of their last heavy start, seconds since the epoch)
+START_GAP = float(os.environ.get('JOBQ_START_GAP', 60))
+SHARED_STAMP = os.environ.get('JOBQ_SHARED_STAMP', r'D:/SharedGate/last_heavy_start')
+
+
+def shared_last_start():
+    try:
+        with open(SHARED_STAMP, encoding='ascii') as f: return float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return 0.0
+
+
+def gate(a):
+    """(4 Dec 2026) block until a heavy start of N jobs is allowed machine-wide: physical memory >= PHYS_FLOOR + 1.5 GB a job and
+    commit headroom >= COMMIT_FLOOR + 1.5 GB a job, every disk >= DISK_IDLE_MIN % idle, START_GAP after the last heavy start
+    of any session (SHARED_STAMP); then stamp it. For agents and other sessions' scripts: run it right before the heavy
+    command. Exit 0 when allowed, 1 after --max seconds without it."""
+    t0 = time.time(); said = None
+    while True:
+        phys, commit_free = mem_free_gb(); need = JOB_MEM_MIN * a.jobs
+        idle, dname = disk_idle_min(); gap = time.time() - shared_last_start()
+        why = (f'memory: {phys:.1f} GB physical / {commit_free:.1f} GB commit free' if phys - need < PHYS_FLOOR or commit_free - need < COMMIT_FLOOR
+               else f'disk {dname} {idle:.0f} % idle' if idle < DISK_IDLE_MIN
+               else f'another heavy start {gap:.0f} s ago' if gap < START_GAP else None)
+        if why is None:
+            shared_mark_start(a.label); print('gate: go'); return 0
+        if why != said: print('gate: waiting for', why, flush=True); said = why
+        if time.time() - t0 > a.max: print('gate: still waiting after', int(a.max), 's'); return 1
+        time.sleep(10)
+
+
+def shared_mark_start(name):
+    try:
+        os.makedirs(os.path.dirname(SHARED_STAMP), exist_ok=True)
+        with open(SHARED_STAMP + '.tmp', 'w', encoding='ascii') as f: f.write(f'{time.time():.0f} sf3sync-jobq {name}\n')
+        os.replace(SHARED_STAMP + '.tmp', SHARED_STAMP)
+    except OSError:
+        pass
 BOOT_FRAMES = 3600
 
 
@@ -173,14 +233,18 @@ class edit:
     """with jobq.edit() as jobs: change the list in place; it is loaded under the lock and saved atomically on exit"""
     def __enter__(self):
         self.lk = locked(); self.lk.__enter__()
-        try: self.jobs = load()
+        try:
+            self.jobs = load()
+            self.before = json.dumps(self.jobs, sort_keys=True)
         except BaseException:
             self.lk.__exit__(); raise
         return self.jobs
 
     def __exit__(self, et, *rest):
         try:
-            if et is None: save(self.jobs)
+            # (3 Dec 2026, the owner: the P: disk is audible) saved only when something changed: the runner's loop used to
+            # rewrite the whole file, fsync'd, every 10 s
+            if et is None and json.dumps(self.jobs, sort_keys=True) != self.before: save(self.jobs)
         finally:
             self.lk.__exit__()
 
@@ -242,8 +306,29 @@ def mem_free_gb():
 def mem_of(j):
     """GB a job is expected to commit: --mem, else 1 GB + 0.4 GB a slot (a 9-slot image build about 4.6 GB; the
     29 Nov 2026 freeze saw one build's python at 3.5 GB)"""
-    if j.get('mem') is not None: return float(j['mem'])
-    return 1.0 + 0.4 * j['slots']
+    if j.get('mem') is not None: return max(JOB_MEM_MIN, float(j['mem']))
+    return max(JOB_MEM_MIN, 1.0 + 0.4 * j['slots'])
+
+
+_disk = {'t': 0.0, 'v': None}
+def disk_idle_min():
+    """(the lowest % idle time of the physical disks over 2 seconds, its name): typeperf, measured at most every 20 s"""
+    now = time.time()
+    if _disk['v'] is not None and now - _disk['t'] < 20: return _disk['v']
+    v = (100.0, '')
+    try:
+        r = subprocess.run(['typeperf', r'\PhysicalDisk(*)\% Idle Time', '-si', '1', '-sc', '2'], capture_output=True,
+                           text=True, timeout=20)
+        rows = [ln.strip().strip('"').split('","') for ln in r.stdout.splitlines() if ln.startswith('"')]
+        head, vals = rows[0], rows[1:]
+        for k in range(1, len(head)):
+            if '_Total' in head[k]: continue
+            xs = [float(x[k]) for x in vals if len(x) > k and x[k].strip()]
+            if xs and sum(xs) / len(xs) < v[0]: v = (sum(xs) / len(xs), head[k].split('(')[-1].split(')')[0])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        pass
+    _disk.update(t=now, v=v)
+    return v
 
 
 def alive(pid, ctime=None):
@@ -482,9 +567,24 @@ def run(a):
     blocked, reserved_said = {}, set()             # name -> when it first didn't fit (the reservation below)
     cpu_blocked = {}                               # name -> when it first didn't fit the load target
     mem_said = set()                               # jobs already reported as waiting for memory
+    last_start = 0.0                               # when this runner last started a job (START_GAP)
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
+    limits_seen = None
     while True:
+        # (3 Dec 2026, the owner: less load on the P: drive) Work/jobq/limits.json, if present, overrides --budget,
+        # --io-max and --target while the runner runs: {"budget": 4, "io_max": 1, "target": 70}; no restart needed
+        try:
+            with open(os.path.join(Q, 'limits.json'), encoding='utf-8') as f:
+                lim = json.load(f)
+        except (OSError, ValueError):
+            lim = None
+        if lim != limits_seen:
+            limits_seen = lim
+            for k in ('budget', 'io_max', 'target'):
+                if isinstance(lim, dict) and k in lim:
+                    setattr(a, k, type(getattr(a, k))(lim[k]))
+            say(f'limits: budget {a.budget}, io-max {a.io_max}, target {a.target:.0f}' + (' (limits.json)' if lim else ''))
         cpu = cpu_percent()                            # measured outside the lock (3 s)
         with edit() as jobs:
             byname = {}
@@ -566,6 +666,7 @@ def run(a):
             reserve = 0
             heavy_run = sum(1 for j in running if is_heavy(j))      # (the disk: --io-max of them at a time)
             pending_mem = 0.0                          # GB of the jobs started in this pass (not yet allocated)
+            if now - last_start < START_GAP: ready = []             # one start per START_GAP
             for j in ready:
                 # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
                 # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue.
@@ -603,12 +704,27 @@ def run(a):
                 # physical memory and commit, less what this pass has already started, stay above --min-free-gb after it
                 phys, commit_free = mem_free_gb()
                 need = mem_of(j)
-                if running and min(phys, commit_free) - pending_mem - need < a.min_free_gb:
+                cfloor = max(a.min_free_gb, COMMIT_FLOOR)
+                if phys - pending_mem - need < PHYS_FLOOR or commit_free - pending_mem - need < cfloor:
                     if j['name'] not in mem_said:
                         mem_said.add(j['name'])
                         say(f'{j["name"]} waits for memory: {phys:.1f} GB physical and {commit_free:.1f} GB commit free, '
-                            f'it needs about {need:.1f} GB and {a.min_free_gb:g} GB stay free')
+                            f'it needs about {need:.1f} GB; {PHYS_FLOOR:g} GB physical and {cfloor:g} GB commit stay free')
                     continue
+                if is_heavy(j) and disk_free_gb() < DISK_FREE_MIN_GB:
+                    if j['name'] not in mem_said:
+                        mem_said.add(j['name'])
+                        say(f'{j["name"]} waits for disk space: {disk_free_gb():.1f} GB free (needs {DISK_FREE_MIN_GB:g} GB)')
+                    continue
+                if is_heavy(j) and now - shared_last_start() < START_GAP:
+                    continue                                   # another session's heavy start just now
+                if is_heavy(j):
+                    idle, dname = disk_idle_min()
+                    if idle < DISK_IDLE_MIN:
+                        if j['name'] not in mem_said:
+                            mem_said.add(j['name'])
+                            say(f'{j["name"]} waits for the disks: {dname} only {idle:.0f} % idle (needs {DISK_IDLE_MIN:g} %)')
+                        continue
                 mem_said.discard(j['name']); pending_mem += need
                 # (no CPU share is kept for the waiting job: load from outside the queue would then stop every job for
                 # good, as on 26 Nov with 64 % of other processes' CPU; only its slots are kept)
@@ -638,9 +754,11 @@ def run(a):
                 j['tool_commit'], j['main_commit'], j['tool_behind'] = commit, main, behind
                 j.pop('note', None); j.pop('ended', None); j.pop('rc', None)
                 running.append(j); used += j['slots']; cpu += est
-                if is_heavy(j): heavy_run += 1
+                if is_heavy(j): heavy_run += 1; shared_mark_start(j['name'])
                 say(f'start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%, tools {commit}'
                     + (f', {behind} behind main' if behind else '') + ')')
+                last_start = now
+                break                                          # one start per pass (START_GAP)
         time.sleep(10)
 
 
@@ -710,6 +828,9 @@ def main():
     p.add_argument('--min-free-gb', type=float, default=6.0, help='physical memory and commit kept free (GB)')
     p.add_argument('--io-max', type=int, default=2, help='most disk-heavy jobs (image builds, fitchecks) running at once; others are not held back')
     sub.add_parser('status')
+    p = sub.add_parser('gate', help='block until a heavy start is allowed machine-wide (memory, disks, 60 s after any heavy '
+                       'start), then record it; run it right before a heavy command outside the queue')
+    p.add_argument('--jobs', type=int, default=1); p.add_argument('--label', default='agent'); p.add_argument('--max', type=float, default=3600)
     p = sub.add_parser('wait', help='block until the named jobs end (done/failed/dropped), at most --max seconds; for agents: '
                        'call it in the foreground (repeat while it says "still waiting") instead of ending the turn, so no '
                        'wake-ups are spent while builds run')
@@ -717,6 +838,8 @@ def main():
     a = ap.parse_args(argv)
     if a.op == 'wait':
         sys.exit(wait(a))
+    if a.op == 'gate':
+        sys.exit(gate(a))
     if MAIN_CHECKOUT and a.op in ('add', 'run') and not (a.op == 'add' and a.tools):
         # from a worktree the queue is the real one (above), but a job's command runs from the RUNNER's checkout unless --tools
         # names another: refuse the two silent mistakes (a runner of a branch's tools; a job that runs main's tools by accident)

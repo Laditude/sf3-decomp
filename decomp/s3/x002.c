@@ -10,6 +10,9 @@
 #include "sf3.h"
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "banks.h"
+#include "single_weapon.h"   /* OPT_SINGLE_WEAPON: SW_REFUSES (X039's draw; x002_can_equip) */
+#include "config_page.h"  /* CFG_HAS_TOWNS: Unbroken Music's towns */
+#include "town_song.h"    /* CFG_TOWN_SONG (x039_town_song) */
 #include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
@@ -17,11 +20,15 @@
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
+#include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
+#include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (x002_weather) */
+#include "first_person.h"       /* fp_kind: the project's indoor battles (x002_weather) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
 #define BANK_CHOICE_SCENE   0x1F0
+void x002_weather(s32 mode);               /* a helper under OPT_CHANGING_WEATHER (below); a call with the option off is never compiled */
 
 /* 1ST */
 #define s1st_shl         CALLF(0x06020C6C, s32, (s32, s32))     /* r4 << r5 (the original compiler's shift helper) */
@@ -568,6 +575,7 @@ ORIG(0x0602B374) s32 x002_load(u8 *buf)
 {
     s32 r;
     s1st_clear_words(0x060312A0, 0xA50);
+    WIDE_UNITS_CLEAR(PC_WU_MON0, 60);           /* (the PC) the monsters' planes with their records */
     r = x002_save_data(buf, 0);
 #ifdef PLATFORM_PC
     pc_save_in(buf);                            /* the wide ids' unit planes of units 0-59 from the save's container */
@@ -753,6 +761,7 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x06030DF0, 64);
     s1st_clear_words(0x060312A0, 0xA50);
     s1st_clear_words(0x06033BE0, 0xA50);
+    WIDE_UNITS_CLEAR(PC_WU_MON0, 120);          /* (the PC) the planes of the 120 records cleared above: a loaded game's wide ids must not read on */
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
     if (OPT(SPLIT_BATTLE)) {                        /* (the Synchronology's split battles) no battle waits in a new game */
@@ -819,6 +828,9 @@ ORIG(0x0602BC84) s32 x002_can_equip(s32 id, s32 kind)
         for (i = 0; i < 8; i++)
             if (r[0x5A + i] == t) break;
         if (i == 8) return -2;
+#if OPT_SINGLE_WEAPON
+        if (SW_REFUSES(r, id, t)) return -2;   /* weapons: only the drawn type */
+#endif
     }
     if ((f & 4) && !x002_item_listed(id)) return -3;
     if ((f & 8) && r[0x0F] != 1) return -4;
@@ -1645,26 +1657,28 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         x002_copy(FLAGS + 0x70, buf + 0x21C, 0x90, 0);
         x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, 20 * 0xB0, 0);
         x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 15, 0);
+        WIDE_CHARS_IN(buf, 0, 20);              /* (the PC) the carried characters' hi bytes, from the file's container: 0-19 only */
         x002_flag_set_stub(0x160);
     } else if (v == 0xF320) {
         x002_copy(FLAGS, buf + 0x1AC, 20, 0);
         x002_copy(FLAGS + 0x20, buf + 0x1CC, 0x160, 0);
-        x002_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31), 0xB0, 0);
+        x002_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31), 0xB0, 0);       /* (x002_copy(a, b, n, 0) copies b to a: 31 into the monster record) */
 #ifdef PLATFORM_PC
-        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
-        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));    /* (pc_*_unit_copy(src, dst): the same direction) */
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
 #endif
         x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, x002_flag_stub(0x160) ? 20 * 0xB0 : 15, 0);
         x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 20 * 0xB0, 0);
+        WIDE_CHARS_IN(buf, x002_flag_stub(0x160) ? 0 : 20, x002_flag_stub(0x160) ? 40 : 20);   /* (the PC) 0-39 (20-39 without the flag), before the copies of 31 below */
         x002_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31), 0xB0, 0);
 #ifdef PLATFORM_PC
-        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31));
-        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31));
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)CHAR_REC(7));
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)CHAR_REC(7));
 #endif
         x002_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80), 0xB0, 0);
 #ifdef PLATFORM_PC
-        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
-        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));
+        if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
+        if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));
 #endif
         for (i = 0; i < 60; i++) x002_friend_set(7, i, x002_friend_points(31, i));
         for (i = 0; i < 60; i++) x002_friend_set(31, i, 0);
@@ -1673,10 +1687,12 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         if (BANK_PD_IMPORT) {                   /* (banks.h) the PD's: copied, no set-up (PD 0x0602B668) */
             x002_copy(FLAGS, buf + 0x1AC, 0x200, 0);
             x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 59 * 0xB0, 0);
+            WIDE_CHARS_IN(buf, 0, 59);          /* (the PC) */
         } else {
             x002_copy(FLAGS, buf + 0x1AC, 20, 0);
             x002_copy(FLAGS + 0x20, buf + 0x1CC, 0x160, 0);
             x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 60 * 0xB0, 0);
+            WIDE_CHARS_IN(buf, 0, 60);          /* (the PC) */
             for (i = 81; i <= 119; i++) x002_flag_clear_stub(0x380 + i);
         }
         x002_flag_set_stub(0x162);
@@ -1723,6 +1739,32 @@ static inline s32 x002_bprep_wanted(u32 bank)
     s32 slots = bprep_slots_for(g, b, g);
     return x002_members_stub(0, 0) > slots;
 }
+
+#if OPT_CHANGING_WEATHER
+/* option CHANGING_WEATHER (weather.h), a helper (not an original function: HELPER, 0x0602AEE0 in the dead tail of
+ * x002_recompute's slot, whose C ends at 0x0602AED8), called from x002_main.
+ * mode 0: the roll, once a battle is over and the next scene is no battle: one random number of 0-9 (1ST 0x060137BC), 0-6 clear,
+ * 7 rain, 8 storm, 9 snow, into the weather bits of event flag byte 0x3E; mode 1: at a battle's load, bit 2 of the byte set when
+ * the battle is an indoor one, else cleared: the readers then see no weather there. Indoor = the project's list of indoor battles
+ * (data/first_person_indoor.csv -> first_person.h fp_kind(battle id GS +0x18) == 1: S1's train hold, mansion, castle, catacombs and
+ * shrines, S2's caves, prison and ruins, S3's Bulzome hall and the Ruins of the Wise; none of the Premium Disc's); the engine has
+ * no indoor flag of its own (the scenery record's kind +12 is 0 on 44 of S3's 45 maps) */
+HELPER(0x0602AEE0)
+ORIG(0x0602AEE0) void x002_weather(s32 mode)
+{
+    u8 b = WX_BYTE;
+    if (mode == 0) {
+        s32 r = CALLF(FN1ST(0x060137BC), s32, (s32))(WX_ROLL_N);
+        WX_BYTE = (b & 4) | (r < WX_ROLL_CLEAR ? 0 : r - (WX_ROLL_CLEAR - 1));
+    } else {
+        WX_BYTE = (b & 3) | (fp_kind(MEMS16(GS + 0x18)) == 1 ? 4 : 0);
+    }
+}
+#endif
+
+/* Unbroken Music, Continues in towns: the song an arrival requests, x002_main's call below (town_song.h CFG_TOWN_SONG: X039's
+ * x039_town_song on the Saturn since 4 Dec 2026, x2s, which was a HELPER of this file at 0x0602AF60 in the dead tail of
+ * x002_recompute's slot until X002's code region had no room for it with the Synchronology) */
 
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).
  *  - set-up: the scene file caches forgotten, the play-time task off (0x060214C8), 99 at the system bytes +12
@@ -1858,7 +1900,8 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             x002_flag_clear_stub(0x11A);
         } else {
             s1st_load_wait();
-            s1st_sound(*(s16 *)(row + 8));
+            s32 song = CFG_HAS_TOWNS ? CFG_TOWN_SONG(row) : *(s16 *)(row + 8);    /* (Unbroken Music: continues in towns) */
+            if (!CFG_HAS_TOWNS || song >= 0) s1st_sound(song);
             s1st_sound_pump();
         }
         *(s16 *)(GS + 24) = *(s16 *)(row + 4);
@@ -1904,10 +1947,13 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             s1st_load_wait();
             CALLF(FN1ST(0x060150F0), void, (void))();
             x002_flag_set_stub(0x103);
+            if (OPT_CHANGING_WEATHER) x002_weather(1);      /* (the battle set is in: this map has a sky or not) */
             exit = SCENE_RUN(0);
         }
         if (exit == 9999) return ret;
         x002_warp(exit);
+        /* option CHANGING_WEATHER: the battle that ended is followed by a scene with no battle row: the weather rolls */
+        if (OPT_CHANGING_WEATHER && *(s16 *)(row + 4) && !*(s16 *)(SCENE_ROW + 4)) x002_weather(0);
         *(s32 *)0x06036654 = 1;
     }
 }

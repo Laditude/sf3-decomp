@@ -220,6 +220,7 @@ class Layout:
     def check(self):
         cover = [0] * self.size
         for f in self.fields:
+            if getattr(f, 'virtual', False): continue          # a column that reads and writes other fields' bytes (items: area)
             if f.nib: cover[f.off] += 0.5
             else:
                 for k in range(int(f.col.size)): cover[f.off + k] += 1

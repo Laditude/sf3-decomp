@@ -65,6 +65,9 @@ def run(cmd, env):
 # loops that clear or copy plain memory stay loops (GCC would turn them into memset/memcpy calls, which the driver
 # doesn't have)
 NO_LIBCALLS = ['-fno-tree-loop-distribute-patterns']
+# GCC 14.2's m68k -ffold-mem-offsets (on at -O2 and -Os) dropped a displacement in the Shining Wisdom driver (3 Dec 2026: `move.b
+# (2,A1),(0x80,A0)` stored through (A0)); off for every driver compile (rtest, this build, strict_warnings)
+NO_FOLD = ['-fno-fold-mem-offsets']
 DATA_END = 0x9D80               # the work area's last data: the 32 note records at 0x9C00 (12 bytes each)
 _REGS = re.compile(r'%([ad])(\d)(?:-%([ad])(\d))?')
 
@@ -188,7 +191,7 @@ def build(env_bytes, work, cflags='-Os -flto', switches=()):
     os.makedirs(work, exist_ok=True)
     env = dict(os.environ, PATH=MINGW_BIN + os.pathsep + os.environ['PATH'])
     opt = cflags.split() + [f'-DOPT_{n}=1' for n in switches]
-    common = ['-m68000', '-ffreestanding', '-fno-builtin', '-nostdlib', '-Wall', '-Wno-array-bounds'] + NO_LIBCALLS
+    common = ['-m68000', '-ffreestanding', '-fno-builtin', '-nostdlib', '-Wall', '-Wno-array-bounds'] + NO_LIBCALLS + NO_FOLD
     data_c = os.path.join(work, 'drvdata.c')
     open(data_c, 'w', newline='\n').write(drvdata.c_source(env_bytes))
     objs = []

@@ -40,5 +40,6 @@
       ]
     }
   ],
-  "x-decided": "15 Nov 2026 (the user, sheet): crafting is no longer random: the player picks a material from the character's inventory as usual, then a shop menu offers every weapon type that material can make for that character. 'Select Result' cost: default 1x (the standard crafting cost, no premium), options 0.5, 1, 1.5, 2, 2.5, 3. 'Come back later' as the original (the blacksmith is always crafting). Replaces the earlier Blacksmith Purchase item."
+  "x-decided": "15 Nov 2026 (the user, sheet): crafting is no longer random: the player picks a material from the character's inventory as usual, then a shop menu offers every weapon type that material can make for that character. 'Select Result' cost: default 1x (the standard crafting cost, no premium), options 0.5, 1, 1.5, 2, 2.5, 3. 'Come back later' as the original (the blacksmith is always crafting). Replaces the earlier Blacksmith Purchase item.",
+  "x-open": "3 Dec 2026 overlap, for the owner: this item (15 Nov, a \"Select Result\" crafting menu: material, then a menu of the weapon types it can make, cost 0.5x-3x) and the mod `blacksmith` (27 Nov, tweaks Mods: its own Craft / Reforge / Request / Temper menu) are two specs for one shop. Request also lets the player pick any craftable item. Neither is merged or removed; which one stands, or whether Select Result becomes a setting of the mod, is the owner's call."
 }

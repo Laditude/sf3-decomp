@@ -34,6 +34,7 @@ import wording
 import workdisc
 import transl_values
 import friend_rates
+import weapon_colours
 import renames
 import restored_friends
 import discs as discs_mod
@@ -219,13 +220,14 @@ def specials_block_id(switches, cue):
 
 
 BPREP = '_BPREP.BIN'            # the battle preparation screen's file (BATTLE_PREP: decomp/include/battle_prep.h)
+BSKIP = '_BSKIP.BIN'            # Battle Skip's overlay (MENU_BATTLE_SKIP: decomp/include/battle_skip.h)
 
 
 def added_file_ids(switches, cue):
     """{name: file id} of every file the switches add after the disc's own (the specials block, the battle preparation
     screen's file): build_disc.added_ids over all of them, as the image gives them (in ISO order)"""
     names = {sw_name(o) for o in switches}
-    add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else [])
+    add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else []) + ([BSKIP] if 'MENU_BATTLE_SKIP' in names else [])
     if not add: return {}
     sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
     import build_disc
@@ -235,7 +237,8 @@ def added_file_ids(switches, cue):
 def build_bprep(job, switches, work, modules, discs=None, scen='S3'):
     """the battle preparation screen's file (switch BATTLE_PREP; tools/decomp/bprep_build.py): its overlay with the build's
     switches, the 1ST pins checked against MODULES (the image's engine), and the scenario's picture from the player's
-    linked Scenario 1 disc (none without it: the screen shows black, BP13). Its path, for decomp_image.py --add"""
+    linked Scenario 1 disc (without it: stills of the scenario's own intro film from the linked disc or the PD, BP20; none
+    of those: black). Its path, for decomp_image.py --add"""
     out = os.path.join(work, 'bprep')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
@@ -243,9 +246,22 @@ def build_bprep(job, switches, work, modules, discs=None, scen='S3'):
     s1, s3 = linked_discs(discs).get('S1'), linked_discs(discs).get('S3')
     cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'bprep_build.py'), '--scenario', scen, '--out', out,
            '--modules', modules] + ([f'--disc=S1={s1}'] if s1 else ['--no-disc']) + ([f'--disc=S3={s3}'] if s3 else [])
+    cmd += [f'--film-from={k}={v}' for k, v in sorted(linked_discs(discs).items()) if k in ('S1', 'S2', 'S3', 'PD')]   # BP20: the intro films' stills, when there is no S1 disc
     if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, BPREP)):
         raise Failed(wording.t('msg.build.the_battle_preparation_screen_could_not'))
     return os.path.join(out, BPREP)
+
+
+def build_bskip(job, switches, work, modules, scen='S3'):
+    """Battle Skip's overlay (switch MENU_BATTLE_SKIP; tools/decomp/bskip_build.py): built with the build's switches, the 1ST pins checked
+    against MODULES (the image's engine). Its path, for decomp_image.py --add"""
+    out = os.path.join(work, 'bskip')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'bskip_build.py'), '--scenario', scen, '--out', out, '--modules', modules]
+    if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, BSKIP)):
+        raise Failed("Battle Skip's overlay could not be made (see the log above)")
+    return os.path.join(out, BSKIP)
 
 
 def linked_discs(discs):
@@ -519,12 +535,12 @@ def build_revised_soundtrack(job, switches, work, merged):
 
 def item_text_spec(switches):
     """the text step's spec (tools/text/item_text.py parse_spec) for the switches: WEAPON_TEXT=N its mode, else
-    RESISTANCE_ICONS the icon block alone, else '' (no step)"""
-    for o in switches or ():
-        n, _, v = o.partition('=')
-        if n == 'WEAPON_TEXT' and v not in ('', '0'): return v
-        if n == 'WEAPON_TEXT' and not v: return '1'
-    return 'icons' if 'RESISTANCE_ICONS' in (switches or ()) else ''
+    RESISTANCE_ICONS the icon block alone, else '' (no step), then '+<key>' for each project line at a shared id whose switch is on
+    (tools/text/shared_lines.py: Restored Friendships' Guard line, 2 Dec 2026); the rule is item_text.switch_spec's"""
+    d = app_paths.repo_path('tools', 'text')
+    if d not in sys.path: sys.path.insert(0, d)
+    import item_text
+    return item_text.switch_spec(switches or ())
 
 
 PD_ART_SWITCHES = ('PD_PORTRAITS', 'FIX_SPRITES')
@@ -568,19 +584,21 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.building_output_name_from_game', output_name=plan["output_name"], game=d.get("game")))
     job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
-    extra, spbk, bprep = ['--layout'], None, None     # (P13) the files placed where their reads happen
+    extra, spbk, bprep, bskip = ['--layout'], None, None, None     # (P13) the files placed where their reads happen
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
         bprep = added_file_ids(plan['switches'], cue).get(BPREP)  # (BATTLE_PREP) X002 loads the screen's file by this id
+        bskip = added_file_ids(plan['switches'], cue).get(BSKIP)  # (MENU_BATTLE_SKIP) X007 reads Battle Skip's overlay by this id
         end_fl = films_mod().end_flags(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))   # X1ENDING's offsets
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
                                                                 cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else [])
-                                                                                + ([f'-DBPREP_FILE={bprep}'] if bprep else []) + end_fl),
+                                                                                + ([f'-DBPREP_FILE={bprep}'] if bprep else []) + ([f'-DBSKIP_FILE={bskip}'] if bskip else []) + end_fl),
                                                                 scene_cflags=' '.join(end_fl))
         if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
         if bprep: extra += ['--add', f'{BPREP}={build_bprep(job, plan["switches"], work, merged, ctx.get("discs"))}']
         extra += pd_art_step(job, plan['switches'], work, merged, ctx)       # (core-pd: before --modules is used: it patches X022 in it)
+        if bskip: extra += ['--add', f'{BSKIP}={build_bskip(job, plan["switches"], work, merged)}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
@@ -625,6 +643,8 @@ def s3_base_run(job, plan, ctx):
         raise Failed(wording.t('msg.build.the_specials_block_s_file_id', got=added.get(SPBK), want=spbk))
     if bprep and added.get(BPREP) != bprep:  # (the same for the battle preparation screen's file)
         raise Failed(wording.t('msg.build.the_battle_preparation_screen_s_file_id', got=added.get(BPREP), want=bprep))
+    if bskip and added.get(BSKIP) != bskip:  # (and Battle Skip's overlay)
+        raise Failed(f"Battle Skip's overlay file id {added.get(BSKIP)} is not the one X007 was built with ({bskip})")
     if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
     write_record(prefix, plan, ctx)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t)}
@@ -632,12 +652,17 @@ def s3_base_run(job, plan, ctx):
 
 
 def switchless_mods(plan):
-    """the chosen mods this builder can't build in (no switches: the builder only applies the engine switches)"""
+    """the chosen mods this builder can't build in (no switches: the builder only applies the engine switches).
+    (4 Dec 2026) Not refused: the template's core items (its recipe builds them: the campaigns, Synchronology, the opening menu),
+    items with settings (their valued switch comes from the setting, or the recipe reads it: Colour-blind colours, Quiet
+    Walcuray, Friendship Counter, Film disc space, Rename characters) and, with Developer on, the planned items (the plan lists
+    them as a warning)."""
     import catalog
     cat = catalog.load()
+    passed = set(plan.get('planned') or []) if plan.get('planned_included') else set()
     return [wording.t('msg.build.name_can_t_be_built_into', name=m['name']) for m in (cat.items.get(i) for i in plan.get('on', []))
             if m and m['kind'] == 'mod' and not m['switches'] and not m['off_switches']
-            and not any(s.get('type') == 'names' for s in m.get('settings') or [])]       # (Rename characters: the build writes the names itself)
+            and not m.get('core') and not m.get('settings') and m['id'] not in passed]
 
 
 def films_mod():
@@ -887,7 +912,7 @@ def _trv_text(job):
     """the generated transl_values_gen.h of this job (with_translation_values), '' when the build has none"""
     d = getattr(job, 'env', {}).get('CPATH') if job else None
     out = ''
-    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES):   # (the friendship rates and the restored types are in the key too)
+    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES, weapon_colours.GEN_NAME):   # (the friendship rates and the restored types are in the key too)
         p = os.path.join(d, n) if d else None
         if p and os.path.isfile(p): out += open(p, encoding='utf-8').read()
     return out
@@ -1229,7 +1254,7 @@ def keep_after_build(work, final):
     src = os.path.join(work, 'banks')
     # (1 Dec 2026) bankfiles/bprep too: emu/battle_prep_play.py --bprep reads the screen's built overlay map from there
     # (every scenario's own: bankfiles_S2/bprep, bankfiles_PD/bprep, bprep_s3 hold their own pictures)
-    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3'))]
+    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3')) + glob.glob(os.path.join(src, 'bankfiles*', 'bskip')) + glob.glob(os.path.join(src, 'bskip_s3'))]
     for sub in subs:
         if os.path.isdir(os.path.join(src, sub)): shutil.copytree(os.path.join(src, sub), os.path.join(final, 'banks', sub), dirs_exist_ok=True)
     for root, _, files in os.walk(src):
@@ -1493,10 +1518,37 @@ def with_friend_rates(run):
     return go
 
 
+def with_weapon_colours(run):
+    """a recipe's run with the weapon colours' data (WEAPON_COLOURS, 4 Dec 2026): each item's colours (data/weapon_models/item_colours.json) and
+    the role of every polygon of each weapon model of the linked Scenario 3 and Premium Disc images (weapon_colours.py: Weapon.roles(), the
+    discs' models: game data), written as weapon_colours_gen.h into the build's header folder; X014's C includes it. The switch off, or no
+    Scenario 3 disc: no file (the build refuses: the data needs the disc's models)"""
+    def go(job, plan, ctx):
+        if 'WEAPON_COLOURS' in (plan.get('switches') or ()):
+            discs = ctx.get('discs') or {}
+            imgs = [(discs.get(t) or {}).get('track1') for t in ('S3', 'PD')]
+            imgs = [i for i in imgs if i]
+            if not (discs.get('S3') or {}).get('track1'):
+                raise Failed(wording.t('msg.build.weapon_colours_failed', why='the Scenario 3 disc is not linked'))
+            try:
+                pal, rows = weapon_colours.item_tables()
+                names, tabs, body = {}, [], {}
+                for i in imgs: tabs.append(weapon_colours.models_of(i, names, body))
+                models = weapon_colours.merge(*tabs)
+            except (OSError, ValueError, KeyError, SystemExit) as e:
+                raise Failed(wording.t('msg.build.weapon_colours_failed', why=str(e)))
+            weapon_colours.write_header(pal, rows, models, os.path.join(_gen_dir(job, ctx), weapon_colours.GEN_NAME), body)
+            if not hasattr(job, 'env'): job.env = {}
+            job.env['CPATH'] = _gen_dir(job, ctx)
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
 def with_restored_friends(run):
     """a recipe's run with the Restored Friendships data (RESTORED_FRIENDSHIPS, 2 Dec 2026): the friendship types' values (types.csv) as
     restored_friends_gen.h, and, when a character has a restored column (characters.csv), X013's support types with those in their
-    slots over the originals', read from the Scenario 3 disc's X013 module, as restored_types_gen.h, both in the build's header folder
+    slots over the originals', read from the build's own X013 (the Scenario 3 disc's; the Premium Disc Standalone's own, Work/pdstand/base), as restored_types_gen.h, both in the build's header folder
     (restored_friends.py). The switch off: nothing written"""
     def go(job, plan, ctx):
         if 'RESTORED_FRIENDSHIPS' in (plan.get('switches') or ()):
@@ -1505,9 +1557,14 @@ def with_restored_friends(run):
                 d = _gen_dir(job, ctx)
                 restored_friends.write(os.path.join(d, restored_friends.GEN_VALUES), restored_friends.values_header(types))
                 if chars:
-                    s3 = ((ctx.get('discs') or {}).get('S3') or {}).get('track1')
-                    if not s3: raise ValueError('the Scenario 3 disc is not linked: its support types are the ones the restored columns fill in')
-                    x013 = transl_values.read_modules(s3, ('X013',)).get('X013')
+                    if BANK_SCENARIOS.get(plan.get('recipe')) == 'PD':       # (the PD Standalone's own X013: the PD's rows in S3's places, as the build reads it)
+                        f = _work('pdstand', 'base', 'X013.BIN')
+                        if not f or not os.path.isfile(f): raise ValueError("the Premium Disc Standalone's own X013 (Work/pdstand/base) is not there")
+                        x013 = open(f, 'rb').read()
+                    else:
+                        s3 = ((ctx.get('discs') or {}).get('S3') or {}).get('track1')
+                        if not s3: raise ValueError('the Scenario 3 disc is not linked: its support types are the ones the restored columns fill in')
+                        x013 = transl_values.read_modules(s3, ('X013',)).get('X013')
                     if not x013: raise ValueError('no X013 on the disc')
                     restored_friends.write(os.path.join(d, restored_friends.GEN_TYPES),
                                            restored_friends.types_header(restored_friends.merged_types(restored_friends.original_types(x013), chars)))
@@ -1570,6 +1627,7 @@ def with_renames(run):
 
 for _r in RECIPES.values(): _r['run'] = with_renames(with_translation_values(_r['run']))
 for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])
+for _r in RECIPES.values(): _r['run'] = with_weapon_colours(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_restored_friends(_r['run'])      # (outermost: it makes the header folder first)
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)

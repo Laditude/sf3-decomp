@@ -7,7 +7,8 @@ before merging any C or text change, instead of finding out 20 minutes into an i
 For each target (S1 S2 and ALL, the all-in-one; the PD Standalone's engine has no room reservations: not covered) with its template's default switches (the Definitive preset:
 `definitive-s1`, `definitive-s2`, `definitive`, as build.py chooses them): banks_build.py's copy, layer,
 `new modules` (the packed engine, no switch), `new modules --opt` (the switches on) and `relink` (every module laid out
-with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X002's rows ...). One line a
+with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X014's tail for S2's stage
+lists, X002's rows ...). One line a
 module that is over: unit, bytes over, the limit address; then the tightest modules' spare bytes (always X003's). Exit
 code 1 when a module doesn't fit. The builds are the image build's own (the builder's analysis cache, SF3_BUILD_JOBS
 workers), in DIR/<target>/ (default Work/tmp/fitcheck); the banks step and the image are not part of it.
@@ -21,6 +22,8 @@ scene file (the defaults' scene files are the images' own concern); a --with run
            a parity break shows now, not the next night
   --parallel N   targets at a time (default 2; each compiles in SF3_BUILD_JOBS workers)
   --with A,B     switches added to the template's defaults (a switch off by default, e.g. a Tweak, checked for room)
+  (3 Dec 2026) the plain run (no --enable, no --sync) also runs `pc_compile`, beside the Saturn builds: SF3PC's tools/pc_check.py
+           --changed-since <merge base with main> (PLATFORM_PC; ~5 s a unit warm, 13-18 min cold); "skipped (no SF3PC)" when missing
   --sync   ALL with the Synchronology (BANKS_SYNC=1, its 'on' run; 27 Nov 2026): the all-in-one images the builder makes
   --enable ITEM[,ITEM]   catalog items on beside the template's defaults (x018room, 25 Nov 2026: `--enable retail-debug-mode`,
            the Tweak that keeps the debug code: DEBUG_PAD1 on, STRIP_DEBUG off; O83). Unlike --with, an item's plan can
@@ -73,6 +76,25 @@ def over_line(unit, why):
     return f'{unit}: NOT LAID OUT: {why[:240]}'
 
 
+def gen_headers(sw, d):
+    """the generated data headers a real build writes before it compiles (4 Dec 2026, x14t): the builder's own steps
+    recipes.with_friend_rates / with_weapon_colours / with_restored_friends, run with the linked discs and the switches, into
+    DIR/gen, which the compiler finds through CPATH. Without them the C's switch-on code compiles with no data (the weapon
+    colours' header is about 6 KB of X014: fitcheck saw 6,512 bytes spare where the image build had 323). -> (the folder or None, an error or None): a failure fails the target, as the build would"""
+    import server, recipes
+    class Job:
+        env = None
+        def say(self, *x): pass
+    job = Job(); job.env = {}
+    ctx = {'discs': server.disc_report(), 'output_dir': d, 'prefix': 'gen'}
+    try:
+        for wrap in (recipes.with_friend_rates, recipes.with_weapon_colours, recipes.with_restored_friends):
+            wrap(lambda job, plan, ctx: 0)(job, {'switches': list(sw)}, ctx)
+    except Exception as ex:
+        return None, f'the generated headers: {type(ex).__name__}: {ex}'
+    return job.env.get('CPATH'), None
+
+
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
     on = set(plan_switches(template, a.enable))
@@ -96,6 +118,8 @@ def check_one(target, a, out, results):
         open(log, 'wb').close()
         env = dict(os.environ, SF3_WORK=app_paths.WORK, BANKS_DIR=banks, BANKS_NEW=copy, BANKS_REF=ROOT, BANKS_COPY_DIRS='tools,emu',
                    BANKS_TMP=tmp, TMP=tmp, TEMP=tmp, TMPDIR=tmp, BANKS_CACHE=os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'))
+        cpath, gen_err = gen_headers(sw, d) if sw else (None, None)
+        if cpath: env['CPATH'] = cpath
         tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
         every = ['--scenario', scen, '--switches', ','.join(sw)]
         eall = dict(env, BANKS_ALL='1') if target == 'ALL' else env
@@ -105,8 +129,8 @@ def check_one(target, a, out, results):
         steps += [(['layer', '--scenario', s, '--switches', ','.join(sw)], env) for s in (['S1'] if scen == 'S1' else ['S1', scen])]
         if target == 'ALL': steps += [(['layer'] + every, eall)]
         steps += [(['new', 'modules'] + every, eall), (['new', 'modules', '--opt'] + every, eall), (['relink'] + every, eall)]
-        bad = None
-        for args, e in steps:
+        bad = gen_err
+        for args, e in ([] if gen_err else steps):
             if run(tool + args, e, log):
                 bad = ' '.join(args[:3])
                 break
@@ -217,7 +241,7 @@ def report(target, mode, banks, log, bad, secs):
         # room: `free` counts it (X007 showed 3,038 bytes spare where its code had 342)
         spare = lambda m: m['free'] - m.get('room', 0) + (0 if m.get('ext') or m['module'] not in exts else exts[m['module']][1] - exts[m['module']][0])
         for m in sorted(man, key=spare):
-            if m['module'] in ('X003', 'X018') or spare(m) < NEAR:
+            if m['module'] in ('X003', 'X014', 'X018') or spare(m) < NEAR:   # (X014 always: its tail for S2's stage lists)
                 hole = f', items\' text hole {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
                 ext = exts.get(m['module'])
                 if m.get('ext'):
@@ -226,9 +250,33 @@ def report(target, mode, banks, log, bad, secs):
                 elif ext:
                     hole += f'; {spare(m) - m["free"]} of them its extension {ext[0]:08X}-{ext[1]:08X} (EXT), unused'
                 if m.get('room'): hole += f'; its last {m["room"]} bytes another file\'s or reserved'
+                if m['module'] == 'X014' and m.get('room'): hole += " (Scenario 2's stage lists: banks_build.S2_X014_ROOM)"
                 lines.append(f'{m["module"]}: {spare(m)} bytes spare (region {m["lo"]:08X}-{m["hi"]:08X}, code ends {m["end"]:08X}{hole})')
     lines.append(f'{secs / 60:.1f} min')
     return ok, lines
+
+
+def pc_compile(root=None, pcdir=None, base_ref='main'):
+    """(ok, lines): the PLATFORM_PC compile of the units this branch changed (3 Dec 2026; DECISIONS S5 a: one repo's game C for
+    both platforms). SF3PC's tools/pc_check.py (read only, run as it is) with --changed-since the merge base with main, on the
+    checkout fitcheck builds from; a failed unit is one line. Skipped when the SF3PC project or the script is missing."""
+    root = root or ROOT
+    if not pcdir:
+        # a worktree outside SF3Sync (D:\SF3Sync\wt\..., Work\tmp\...\wt) finds no Work folder of its own: jobq sets SF3_WORK
+        if not app_paths.WORK: return False, ['no Work folder (set SF3_WORK; jobq sets it for its jobs): the SF3PC check was not run']
+        pcdir = os.path.normpath(os.path.join(app_paths.WORK, '..', 'SF3PC'))
+    script = os.path.join(pcdir, 'tools', 'pc_check.py')
+    if not os.path.isfile(script): return True, ['skipped (no SF3PC)']
+    mb = subprocess.run(['git', '-C', root, 'merge-base', 'HEAD', base_ref], capture_output=True, text=True)
+    base = mb.stdout.strip()
+    if mb.returncode or not base: return False, ['no merge base with main: ' + (mb.stderr.strip() or 'empty')[:200]]
+    out_dir = os.environ.get('SF3_PC_CHECK_OUT') or (r'D:\SF3Sync\pc_check' if os.path.isdir(r'D:\SF3Sync') else '')
+    r = subprocess.run([sys.executable, '-I', script, '--src', root, '--changed-since', base, '--jobs', '2']
+                       + (['--out', out_dir] if out_dir else []),
+                       capture_output=True, text=True, timeout=2 * 3600)
+    out = [ln.rstrip() for ln in (r.stdout + r.stderr).splitlines() if ln.strip()]
+    if r.returncode == 0: return True, [f'PLATFORM_PC compile of the units changed since {base[:8]}: ok'] + out[-1:]
+    return False, out[:20] if r.returncode == 1 else [f'pc_check exit {r.returncode}'] + out[-5:]
 
 
 def main(argv=None):
@@ -268,9 +316,24 @@ def main(argv=None):
             try: check_one(t, a, a.out, results)
             except Exception as ex:
                 with lock: results.append((t, (False, [f'fitcheck itself failed: {ex!r}'])))
+    # (3 Dec 2026) the PC compile runs beside the Saturn builds: once a branch, in the plain run only
+    pcres = []
+    def pcwork():
+        try: pcres.append(pc_compile())
+        except Exception as ex: pcres.append((False, [f'pc_compile itself failed: {ex!r}']))
+    pcth = None
+    if not a.enable and not a.sync: pcth = threading.Thread(target=pcwork); pcth.start()
     ths = [threading.Thread(target=work) for _ in range(max(1, min(a.parallel, len(a.targets))))]
     for th in ths: th.start()
     for th in ths: th.join()
+    # (2 Dec 2026) the narrow forms of the widened ids: a new site fails before a merge (narrow_lint.py, ~5 s; allowlist
+    # tools/decomp/narrow_lint_allow.json; docs/WIDE_IDS.md "Before moving or widening anything")
+    nl = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'narrow_lint.py')], cwd=ROOT,
+                        capture_output=True, text=True)
+    results.append(('narrow_lint', (nl.returncode == 0, [ln for ln in (nl.stdout + nl.stderr).splitlines() if ln.strip()][-3:])))
+    if pcth:
+        pcth.join()
+        results.append(('pc_compile', pcres[0]))
     bad = False
     for name, (ok, lines) in sorted(results):
         print(f'fitcheck {name}: {"FIT" if ok else "DOES NOT FIT"}')

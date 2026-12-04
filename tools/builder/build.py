@@ -74,13 +74,18 @@ def main():
     ap.add_argument('--setting', action='append', default=[], metavar='ITEM.SETTING=VALUE', help='a setting of an item (22 Nov 2026; e.g. battle-numbering.step=1)')
     ap.add_argument('--replace', action='store_true', help='write over an image of the same name')
     ap.add_argument('--force', action='store_true', help='build although the plan lists problems (development)')
+    ap.add_argument('--developer', action='store_true', help="as the page's Developer Template box: the build may include planned items (listed as a warning)")
     ap.add_argument('--check', action='store_true', help='no image: the cheap checks of the build, the problems in plain words (checkrun.py)')
     ap.add_argument('--with-port', action='store_true', help='--check: make the port too (about ten minutes the first time)')
     ap.add_argument('--data-only', action='store_true', help='no compile, stand-ins for the code (needs --layout; recipe definitive)')
     ap.add_argument('--layout', help='the layout record a data-only build lays the stand-ins out by (dataonly.py)')
     ap.add_argument('--record-layout', help='after a normal build: write its layout record here (for later --data-only builds)')
     a = ap.parse_args()
+    # (3 Dec 2026, rf8) "--enable a,b" was one unknown id that the plan dropped silently (rf7's image had neither switch): split commas, refuse unknown ids
+    a.enable = [x for v in a.enable for x in v.split(',') if x]
+    a.disable = [x for v in a.disable for x in v.split(',') if x]
     s = app_paths.load_settings()
+    if a.developer: s['show_developer'] = True        # (4 Dec 2026) this run only; the settings file is not written
     s['discs'] = dict(s.get('discs') or {})
     for d in a.disc:
         slot, _, path = d.partition('=')
@@ -90,6 +95,8 @@ def main():
     # the template's defaults (its "defaults": the Films, 20 Nov 2026), as the page starts a template with them
     tm = server.get_catalog().items.get(a.template) or {}
     enabled = [i for i in list(tm.get('defaults') or []) + a.enable if i not in a.disable]
+    unknown = [i for i in a.enable + a.disable if i not in server.get_catalog().items]
+    if unknown: ap.error('no such item id: ' + ', '.join(unknown))
     sel = {'template': a.template, 'enabled': list(dict.fromkeys(enabled)), 'disabled': a.disable}
     for st in a.setting:
         k, _, v = st.partition('=')

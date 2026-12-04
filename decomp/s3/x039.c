@@ -762,3 +762,53 @@ ORIG(0x060C6B18) s32 x039_fac_pick(u8 *g, s32 mode)
     return fast ? 5 : 10;
 }
 #endif
+
+#if OPT_SINGLE_WEAPON
+#include "single_weapon.h"
+/* OPT_SINGLE_WEAPON: whether item type t is a weapon the character's one weapon type (single_weapon.h) excludes, called by X002's x002_can_equip (SW_REFUSES) by address:
+ * X002 has no room for the draw's code. In the dead tail of pcm_obj_create's slot (0x060C0440, 404 bytes, its C 204: free from
+ * 0x060C050C to 0x060C05D4) */
+HELPER(0x060C0510)
+__attribute__((noinline, noclone))
+ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
+{
+    return sw_refuses(r, id, t);
+}
+#endif
+
+#include "town_song.h"
+#if CFG_HAS_TOWNS
+/* Unbroken Music, Continues in towns (town_song.h; 4 Dec 2026, x2s): the song an arrival at a scene requests, called by
+ * X002's x002_main by address (CFG_AT_TOWN_SONG, a pin in tools/decomp/x039_map.json): X002 has no room for its 324 bytes in the
+ * all-in-one with the Synchronology. Relinked layout only (as the split battles': the pin's room is its code); its mark
+ * 0x060C4E94 is inside the slot of 0x060C4E90 (268 bytes, its C 110) */
+HELPER(0x060C4E94)
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")))
+ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
+{
+    return cfg_town_song(row);
+}
+#endif
+
+/* OPT_WEAPON_COLOURS (4 Dec 2026, wcr): the weapon colours' data (weapon_colours.h; 4,217 bytes from the build's own weapon_colours_gen.h) lives here, not in
+ * X014 (whose room it took: a real build stopped at S2's stage lists). X039 is resident from x002_main's first load to the ending, so every
+ * combat has it. Three HELPER sections the relinked layout places in X039's free parts (the marks follow the pin below inside the dead tail of
+ * pcm_obj_create's slot, which x039_single_refuses starts: 0x060C0584-0x060C05D4, 80 bytes), and x039_wc_head, a pin X014's wc_apply calls
+ * (WC_AT_HEAD) for the head that holds the tables' addresses. No file: the header does not exist and nothing is compiled */
+/* (4 Dec 2026, SF3PC) the define and the include stay outside the switch's arm, as in x014.c: a header included inside an arm may not
+ * name .orig. sections as literals (the PC's switch rewrite refuses it); with the switch off the header defines nothing */
+#define WC_DEFINE_DATA 1
+#include "weapon_colours.h"
+#if OPT_WEAPON_COLOURS
+#ifdef WC_ON
+HELPER(0x060C0584)
+HELPER(0x060C0590)
+HELPER(0x060C0594)
+HELPER(0x060C0598)
+__attribute__((noinline, noclone))
+ORIG(0x060C0584) const struct wc_head *x039_wc_head(void)
+{
+    return &wc_head;
+}
+#endif
+#endif
