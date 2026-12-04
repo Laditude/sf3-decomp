@@ -706,11 +706,12 @@ Premium Disc (they keep their own, old forge). The labels are four lines the bui
 
 Outside battle, wherever you walk the leader, hold **B** and press **Y** to look through the leader's eyes; do it again for the normal
 camera. Y on its own still turns the camera back to its starting angle. The controls are the game's own: up walks the way you look,
-down walks back, left and right step sideways, L and R turn the view (the 3D Control Pad's stick and triggers do the same, not yet
-tested). The leader keeps facing the way you look, so talking and examining pick what is in front of you. Talks and story scenes show
-the normal camera and the view comes back after them; it stays on through doors, is off in battle and is not saved. A prototype: open
-places end in black beyond the drawn part of the map, some indoor rooms (made to be seen from above) show little but walls from inside,
-and the eye can be inside a wall or crate you stand against.
+down walks back, left and right step sideways, L and R turn the view (the 3D Control Pad's stick and triggers do the same). The
+leader keeps facing the way you look, so talking and examining pick what is in front of you. Talks and story scenes show the normal
+camera and the view comes back after them; it stays on through doors, is off in battle, is not saved and a soft reset (A+B+C+Start)
+turns it off. The eye stands a little behind the leader, so walls and crates you walk up to stay in view. A prototype: open places
+end in black beyond the drawn part of the map, a doorway seen from close by is black (nothing is built beyond a room's door), and some
+indoor rooms (made to be seen from above) show little but walls from inside.
 
 ## Compact films and No FMV (26 Nov 2026)
 

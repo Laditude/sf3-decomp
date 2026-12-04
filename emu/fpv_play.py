@@ -131,7 +131,7 @@ class FP:
     def settle(self, frames=4000, need=30):
         """texts typed / turned with the talk button until the field loop idles `need` frames in a row"""
         talk, _ = NV.buttons(self.h)
-        idle = 0
+        idle = blind = 0
         for f in range(frames):
             u, o = NV.leader(self.h)
             if o and not 0x06000000 <= o < 0x06100000:      # (fpv2) the leader's record mid-change (a scene change): not yet
@@ -143,9 +143,17 @@ class FP:
                 self.run(1)
                 continue
             idle = 0
+            spin = self.h.r32(NV.SPIN_T)
+            if spin != getattr(self, '_spin', None) and spin <= 9 and getattr(self, '_spin', None) is not None:
+                self._spin = spin                   # (fpv2) X021's icon menu waits (a yes / no question): confirm, the first choice
+                self.tap(talk, 8); self._spin = self.h.r32(NV.SPIN_T); continue
+            self._spin = spin
             st = NV.text_state(self.h)
+            blind = blind + 1 if st is None else 0
             if st == 'typing': self.run(1, (talk,))
             elif st == 'wait': self.tap(talk, 4)
+            elif blind >= 60:                       # (fpv2) nothing typing, not idle: a yes / no question waits (S3 scene 70's)
+                self.tap(talk, 8); blind = -60          # the talk button (Saturn C) answers it with its first choice
             else: self.run(1)
         return None
 
@@ -187,6 +195,7 @@ class FP:
         """the eye FPV_BACK units behind the leader's feet point against the look (fpv2: FPV_BACK_SHIFT), FPV_EYE up, looking
         along the yaw; the nearest walk wall from the leader and from the eye reported"""
         lo, e, at = self.lead(), self.vec(CAM_POS), self.vec(CAM_AT)
+        if lo is None: return self.check(False, f'{t}: no leader in the field (scene {self.where()})')
         look = NV.angle_to(at[0] - e[0], at[2] - e[2])
         bx, bz = NV.ahead(look, -FPV_BACK)
         dx, dy, dz = e[0] - lo['x'], e[1] - lo['y'], e[2] - lo['z']
@@ -206,7 +215,7 @@ class FP:
         self.run(n, (pad,))
         b = self.lead()
         if not b or b['o'] != a['o'] or (self.where() or (0, 0, 0))[1:3] != (w0 or (0, 0, 0))[1:3]:
-            self.say(f'  {t}: the leader left the room (an exit stepped on): scene {self.where()}'); self.settle(4000, 30)
+            self.say(f'  {t}: the leader left the room (an exit stepped on): scene {self.where()}'); self.shot('left_room'); self.settle(4000, 30)
             self.say(f'  settled in scene {self.where()}, first person {self.h.read(FPV_ACTIVE, 1)[0]} (wish {self.state()[0]:#04x})')
             return None
         dx, dz = b['x'] - a['x'], b['z'] - a['z']
@@ -367,6 +376,33 @@ class FP:
             return True
         return self.check(False, 'event: no step-on cell ran anything' if n else 'event: no step-on cell with a clear way')
 
+    def early(self):
+        """(fpv2) a story event that runs when the save is loaded (S3 scene 70's question): B held + Y while it runs (the wish on,
+        first person suspended: FPV_ACTIVE 0 while 0x116 / 0x104 or a scripted camera hold), then the event answered as a
+        player would (texts turned, the question's first choice); first person must come back once the field idles"""
+        h = self.h
+        for f in range(600):
+            if self.flag(0x116) or self.flag(0x10C) or self.flag(0x10D): break
+            self.run(1)
+        busy = (self.flag(0x104), self.flag(0x116), self.flag(0x10C) | self.flag(0x10D))
+        if not (busy[1] or busy[2]):
+            return self.say(f'  early: no story event running after the load (0x104/0x116/scripted camera {busy})')
+        self.combo()
+        act = h.read(FPV_ACTIVE, 1)[0]
+        self.shot('event_wish_on_suspended')
+        self.check(self.state()[0] == FPV_ON and act == 0,
+                   f'story event at the load (0x104/0x116/scripted camera {busy}): B held + Y turns the wish on ({self.state()[0]:#04x}) '
+                   f'and first person stays suspended ({act}): the event keeps the normal camera')
+        f = self.settle(6000, 30)
+        self.run(20)
+        act = h.read(FPV_ACTIVE, 1)[0]
+        self.shot('event_over_first_person')
+        self.check(f is not None and act == 1, f'story event over (idle at {f}): first person resumed ({act}), scene {self.where()}')
+        if act: self.eye_ok('after the story event')
+        self.polys('after_event')
+        self.combo(); self.run(30)
+        self.say(f'  early: toggled off again for the usual round (wish {self.state()[0]:#04x})')
+
     def wall(self):
         """(fpv2) up held until the walk stops (a wall or an object ahead): the eye's place and the nearest walls, a picture"""
         a = self.lead()
@@ -451,6 +487,7 @@ class FP:
         h = self.h
         if self.a.pad == '3d': h.set_pad('3d'); self.say('port 1: the 3D Control Pad (analogue mode)')
         if not self.boot(): self.fails += 1; return
+        if 'early' in self.a.cases: self.early()
         f = self.settle()
         self.check(f is not None, f'the field idles (the leader walks), frame {self.frame}; scene {self.where()}')
         self.say(f'  FPV bytes after the load: {self.state().hex()} (the boot\'s logo copy wrote them; on is {FPV_ON:#04x})')
@@ -481,9 +518,16 @@ class FP:
         self.eye_ok('on')
         self.shot('fp_on')
         self.polys('fp_on')
-        lo = self.walk('UP', 40, self.yaw(), 'forward')
-        self.shot('fp_forward')
-        if 'wall' not in self.a.skip: self.wall()
+        if self.a.wall_path:                     # (fpv2) a set way to a wall first (S2's dock: straight on is the battle's exit)
+            for leg in self.a.wall_path.split(','):
+                yaw, _, n = leg.partition(':')
+                self.turn_to(int(yaw, 16))
+                if n: self.walk('UP', int(n), self.yaw(), f'forward (to the wall, yaw {self.yaw():#06x})')
+            self.wall()
+        else:
+            lo = self.walk('UP', 40, self.yaw(), 'forward')
+            self.shot('fp_forward')
+            if 'wall' not in self.a.skip: self.wall()
         lo = self.walk('RIGHT', 30, (self.yaw() + 0x4000) & 0xFFFF, 'sideways (right)')
         if lo:
             self.check(abs(s16(lo['face'] - self.yaw())) < 0x100, f'sideways: the leader still faces the view ({lo["face"]:#06x}, yaw {self.yaw():#06x})')
@@ -525,6 +569,7 @@ def main():
     ap.add_argument('--frames', type=int, default=6000); ap.add_argument('--tag', default='fpv')
     ap.add_argument('--skip', default='')
     ap.add_argument('--cases', default='', help='extra cases (fpv2): event (a step-on cell), reset (a soft reset)')
+    ap.add_argument('--wall-path', default='', help='(fpv2) legs YAW[:FRAMES] (hex yaw; frames of up held; the last leg: up until the walk stops) to a wall, instead of the forward step')
     ap.add_argument('--pad', default='digital', choices=('digital', '3d'), help='3d: the 3D Control Pad, its stick and triggers')
     a = ap.parse_args()
     a.skip = set(x for x in a.skip.split(',') if x)

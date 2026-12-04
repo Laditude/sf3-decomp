@@ -7608,3 +7608,25 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   the low (limit 1,500 / 3,072).
 - **The leader's sprite**: a 40 x 40 texel frame drawn 38 x 38 px at the normal camera's 512 units (S3 scene 54, VDP1 command
   464, feet at +17 px under the centre): about 38 units from the feet to the frame's top; the eye at 32 sits at the head.
+- **Phase 2 (fpv2, 4 Dec 2026, branch first-person-view-2).** *The walk's stop distance:* `x008_walk` takes a step only when its
+  point 8 units ahead is more than 8 units from every wall of the cell, so the leader's centre stops between 8 and 16 units
+  from a wall (measured: 8.0-8.2 units at S3 scene 54's walls). An eye at the centre is then 8 units from the wall; the eye now
+  stands 8 units behind the centre (`FPV_BACK_SHIFT`: the 256-unit look vector >> 5), at least 16 from a wall, and
+  `x005_draw_task` skips the leader (and its shadow) while FPV_ACTIVE, since its sprite, a 38-unit billboard 8 units ahead of
+  the eye, would fill the view. *The soft reset:* `s1st_frame_irq` resets on the pad word 0x0F00 (A+B+C+Start) after 0x0700
+  (A+B+C) while 0x06021525 allows it; the game's reset function (0x060214C8) or the BIOS's (0x0600026C) goes to the title
+  without the logo, so the logo copy that clears 0x060FC000-0x060FCAAF never runs: the wish 0x5A survived the reset, the title
+  and the Load (real play, S3 scene 70, the phase-1 image): after the save loaded again the wish was still 0x5A. The soft-reset branch now
+  clears FPV_STATE. *The 3D Control Pad:* `s1st_frame_irq` takes SGL's first peripheral record: id 22 (the 3D pad in
+  analogue mode) sets 0x06023AC3 = 1 and keeps the stick's x / y at 0x06023AC1 / 0x06023A90 (128 centre) and the next two
+  bytes (the triggers, by the 3D pad's data layout) at 0x06023AC0 / 0x06023B14; with no D-pad bit held the stick also sets the D-pad bits past 63 / 0xC0 (the pad word
+  0x1000 for the stick up, 0x8000 right). Measured in Beetle (emu/libretro_host.py `set_pad('3d')`): the stick walks along
+  the view (up: the yaw, right: the yaw + 90 degrees), both with first person and without; the analogue triggers alone (no
+  digital L / R) turn the view (L 0x6800 -> 0x40A8 in 20 frames, R back). *A story event at a load:* S3 scene 70 (FED89, the
+  owner's Ch2 save SFORCE33_12) runs a question on arrival (flags 0x104, 0x116 and a scripted camera): B held + Y then sets the
+  wish while first person stays suspended; it comes back when the field idles. *The black door picture* (phase 1,
+  S3 scene 54 facing the exit cell (31, 18) from 64 units): SGL drew 0 polygons that frame (the VDP1 list holds only the
+  system commands): at 64 units the view is a 42 x 30-unit patch, wholly inside the open doorway, and the floor at the feet is
+  outside the view (with the eye 32 up and the view's lower edge 16 degrees down it meets the floor about 110 units out, beyond
+  the door); beyond a room's door the map holds nothing. Backed 98 units further, 23 polygons: the doorway's side and the
+  carpet, the opening still black. Not the drawn window (its near edge is 64 units behind the eye; the door's cells are in it).
