@@ -698,9 +698,12 @@ Speaking to Scenario 3's blacksmiths opens a menu of four choices with the shop'
 crafting material, pick the character, he makes a weapon; **Reforge** (Take, left) is the same with a crafted weapon in place of the material, and that weapon
 stands for the material it was made from (price: the usual crafting price for the type of weapon the character wears, plus a quarter of the material's
 purchase price); **Request** (Special Deal, down): pick a character and the blacksmith lists every craftable item that character can equip, each at the item's price
-plus half the material's, bought at once with no material used; **Temper** (Repair, right) is not built yet and its icon is left out. A finished order waiting
-from before is handed over first, then the menu. Not built yet: Temper, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the
-Premium Disc (they keep their own, old forge). The labels are four lines the build puts into the text banks.
+plus half the material's, bought at once with no material used; **Temper** (Repair, right; for now the owner's shortcut): a weapon the shops sell is
+tempered for three quarters of its purchase price and is one weapon rank higher (C to B, B to A, A to S) until it is reforged; on the status screen its name is
+green and its icon has a sparkle (Confuse's). Rank S, which no weapon had, adds 6, 12 or 21 attack at weapon levels 1, 2 and 3 (it was 8, 15, 30). A tempered
+weapon put into headquarters storage comes back untempered. A finished order waiting from before is handed over first, then the menu. Not built yet: the
+upgraded weapons list, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the Premium Disc (they keep their own, old forge). The labels
+are four lines the build puts into the text banks.
 
 ## Compact films and No FMV (26 Nov 2026)
 

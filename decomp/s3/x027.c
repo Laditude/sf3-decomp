@@ -186,7 +186,7 @@
 #if OPT_BLACKSMITH
 /* OPT_BLACKSMITH (the Blacksmith mod, 4 Dec 2026, phase 1; spec Work/incoming/blacksmith_2026-11-27/blacksmith_mod.tsv): the talk opens an icon menu
  * (X021's, the shop's four icons and images) of Craft (Give: x027_new_order as it is), Reforge (Take: a crafted weapon stands for its material),
- * Request (Special Deal: a craftable item bought at once) and Temper (Repair: not built yet, its icon left out); the labels are the project's
+ * Request (Special Deal: a craftable item bought at once) and Temper (Repair: x027_bs_temper, a shop weapon one attack rank up, blacksmith.h); the labels are the project's
  * own lines at the shared ids 0x81D-0x820 (data/text/shared_lines.csv, switch BLACKSMITH). The new code (x027_bs_*) is cut from the tails of
  * the dead functions' slots below (their bodies are a stub under the switch: nothing in X027 calls them: the unused shop picker x027_pick
  * with its icon row, price digits, deals and shop lists, and the four-icon helpers). Variables in the module's unused data zone (X023's
