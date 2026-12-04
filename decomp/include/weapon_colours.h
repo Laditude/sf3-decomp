@@ -27,17 +27,24 @@ static const u32 wc_hash[WC_MODELS] WC_DATA = { WC_HASH_INIT };
 static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
 static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
 static const u8 wc_idx[WC_MODELS] WC_DATA = { WC_IDX_INIT };
+static const u8 wc_t0[WC_MODELS] WC_DATA = { WC_T0_INIT };
+static const u16 wc_body_id[WC_BODY_IDS] WC_DATA = { WC_BODY_ID_INIT };
+static const u8 wc_body_rec[WC_BODY_RECS] WC_DATA = { WC_BODY_REC_INIT };
 static const u8 wc_items[] WC_DATA = { WC_ITEMS_INIT };
 static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
 
-/* the model step's last state, for the model m: the weapon part's colours by the worn item */
+/* the model step's last state, for the model m: the weapon part's colours by the worn item (phase 2: its textures tinted too, and
+ * the body weapons': Turk's anchor, records WC_BODY_REC of the body list at his model numbers) */
 static inline __attribute__((always_inline)) void wc_apply(u8 *m)
 {
-    u32 *lt, *e, h, a, t, n, mask, opt[6], i, j;
+    u32 *lt, *e, h, a, t, n, mask, opt[6], i, j, bi, nt, v, x, y, c;
     const u8 *r, *o, *b;
     u16 col[11];
-    s32 unit = MEMS16(m + 68), k = MEMS16(m + 74);
-    if (unit < 0 || unit > 59 || k <= 0)
+    s32 unit = MEMS16(m + 68), k = MEMS16(m + 74), id = MEMS16(m + 70), body = 0;
+    for (j = 0; j < WC_BODY_IDS; j++)
+        if (wc_body_id[j] == id)
+            body = 1;
+    if (unit < 0 || unit > 59 || (k <= 0 && !body))
         return;
     t = MEM16(s3_unit_record(unit) + 0x2C) & 0x1FF;
     for (r = wc_items; r[0] | r[1]; r += 5 + n) {
@@ -64,7 +71,9 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
     col[9] = opt[4] ? opt[4] : col[7];
     col[10] = opt[5] ? opt[5] : col[1];
     lt = (u32 *)MEM32(MEM32(m));
-    for (e = (u32 *)lt[k]; e[0] != 0xFFFFFFFF; e += 6) {
+    bi = 0;
+    e = body ? (u32 *)lt[0] + 6 * wc_body_rec[0] : (u32 *)lt[k];
+    while (body ? bi < WC_BODY_RECS : e[0] != 0xFFFFFFFF) {
         h = e[1] | e[3] << 16;
         for (i = 0; i < e[1] * 3; i++)
             h = (h ^ MEM32(e[0] + 4 * i)) * 16777619u;
@@ -76,16 +85,40 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
         }
         for (j = 0; j < WC_MODELS && wc_hash[j] != h; j++)
             ;
-        if (j == WC_MODELS)
-            continue;
-        b = wc_roles + wc_off[wc_idx[j]];
-        if (b[0] != e[3])
-            continue;
-        a = e[4];
-        for (b++, n = e[3]; n; b++)
-            for (i = (*b & 15) + 1; i && n; i--, n--, a += 12)
-                if (*b >> 4)
-                    MEM16(a + 6) = col[*b >> 4];
+        b = j == WC_MODELS ? 0 : wc_roles + wc_off[wc_idx[j]];
+        if (b && b[0] == e[3]) {
+            a = e[4];
+            for (b++, n = e[3]; n; b++)
+                for (i = (*b & 15) + 1; i && n; i--, n--, a += 12)
+                    if (*b >> 4)
+                        MEM16(a + 6) = col[*b >> 4];
+            /* the textures (the list: count, then step, role << 12 | inverse reference): each texel's brightness against the
+             * texture's reference (k, in 1/256, at most 1.3) times the role's colour, as weaponcolour._tint does for the
+             * builder's models; the texel copy in VDP1's VRAM (the entry state 3 made for the slot state 8's next call moves
+             * the polygon's number to); transparent texels and 0x8000 stay */
+            for (nt = *b++, t = wc_t0[j]; nt; nt--, b += 3) {
+                t += b[0];
+                v = b[1] << 8 | b[2];
+                a = MEM32(0x06021924) + 8 * (t > 0xC6 ? t + 0x12B : MEMS16(m + 80) + t + 1);
+                n = MEM16(a) * MEM16(a + 2);
+                a = 0x25C00000 + 8 * MEM16(a + 4);
+                for (i = 0; i < n && n < 0x800; i++, a += 2) {
+                    x = MEM16(a);
+                    if (!(x & 0x8000) || x == 0x8000)
+                        continue;
+                    y = ((x & 31) * 77 + (x >> 5 & 31) * 151 + (x >> 10 & 31) * 28) * (v & 0xFFF) >> 12;
+                    if (y > 333)
+                        y = 333;
+                    for (c = 0, x = 0x8000; c < 15; c += 5)
+                        x |= ((((col[v >> 12] >> c & 31) * y + 128) >> 8) > 31 ? 31 : (((col[v >> 12] >> c & 31) * y + 128) >> 8)) << c;
+                    MEM16(a) = x;
+                }
+            }
+        }
+        if (body)
+            e = ++bi < WC_BODY_RECS ? (u32 *)lt[0] + 6 * wc_body_rec[bi] : e;
+        else
+            e += 6;
     }
 }
 #endif

@@ -1527,12 +1527,12 @@ def with_weapon_colours(run):
                 raise Failed(wording.t('msg.build.weapon_colours_failed', why='the Scenario 3 disc is not linked'))
             try:
                 pal, rows = weapon_colours.item_tables()
-                names, tabs = {}, []
-                for i in imgs: tabs.append(weapon_colours.models_of(i, names))
+                names, tabs, body = {}, [], {}
+                for i in imgs: tabs.append(weapon_colours.models_of(i, names, body))
                 models = weapon_colours.merge(*tabs)
             except (OSError, ValueError, KeyError, SystemExit) as e:
                 raise Failed(wording.t('msg.build.weapon_colours_failed', why=str(e)))
-            weapon_colours.write_header(pal, rows, models, os.path.join(_gen_dir(job, ctx), weapon_colours.GEN_NAME))
+            weapon_colours.write_header(pal, rows, models, os.path.join(_gen_dir(job, ctx), weapon_colours.GEN_NAME), body)
             if not hasattr(job, 'env'): job.env = {}
             job.env['CPATH'] = _gen_dir(job, ctx)
         return run(job, plan, ctx)

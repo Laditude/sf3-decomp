@@ -13,7 +13,9 @@ What the file holds (C: decomp/include/weapon_colours.h):
   wc_hash[], wc_idx[], wc_off[], wc_roles[]   per weapon model of the player's discs (the hash of the weapon part's points, polygon
               corners and the three attribute words that say what a polygon is made of: x014's record hash, record_hash() here, sorted)
               the index of its role blob (equal blobs are shared), wc_off[index] the blob's offset in wc_roles:
-              {polygon count, then runs: (role code << 4 | run - 1)}. Role codes: 0 as it is (textured polygons,
+              {polygon count, then runs: (role code << 4 | run - 1), then the texture list (phase 2): the count of entries and per
+              entry a byte (the step from the previous texture number; wc_t0[model] the first one's) and a halfword (role code << 12 |
+              inverse reference): the weapon's own textures that the body does not draw too, tinted at load by their role}. Role codes: 0 as it is (textured polygons,
               'keep', gems and bands), 1 blade, 2 blade's +y bevels (blade2), 3 tip, 4 tip's +y bevels, 5 middle (the fuller),
               6 grip, 7 guard, 8 jewel, 9 pommel, 10 inner (a flat inner part: the item's jewel)
 The file is generated from the player's discs for each build and is not in the repository (.gitignore); x014.c includes it only
@@ -104,28 +106,68 @@ def role_codes(W, wtype=None):
     return out
 
 
-def blob(codes):
-    """a role blob: the polygon count, then runs of up to 16 equal codes (code << 4 | run - 1)"""
+def blob(codes, tex=()):
+    """a role blob: the polygon count, then runs of up to 16 equal codes (code << 4 | run - 1), then the texture list: its length and
+    3 bytes each (tex: [(number step, role code << 12 | inverse reference)])"""
     out, i = bytearray([len(codes)]), 0
     while i < len(codes):
         j = i
         while j < len(codes) and codes[j] == codes[i] and j - i < 16: j += 1
         out.append(codes[i] << 4 | (j - i - 1)); i = j
+    out.append(len(tex))
+    for dt, v in tex: out += struct.pack('>BH', dt, v)
     return bytes(out)
 
 
 def unblob(b):
-    """the codes of a role blob (the C's loop)"""
+    """(the codes, the texture halfwords) of a role blob (the C's loops)"""
     out, i = [], 1
     while len(out) < b[0]:
         out += [b[i] >> 4] * ((b[i] & 15) + 1); i += 1
-    return out
+    n = b[i]
+    return out, [struct.unpack_from('>BH', b, i + 1 + 3 * k) for k in range(n)]
 
 
-def models_of(image, names=None):
-    """{hash: {'blob', 'type', 'sig', 'users'}} of every party sub-model of a Scenario 3 or Premium Disc image that has a weapon part
+TEX_CODE = {'blade': 1, 'tip': 3, 'middle': 5, 'fuller': 5, 'grip': 6, 'guard': 7, 'jewel': 8, 'pommel': 9}   # (not keep, gem, band, inner)
+INV_SCALE = 4096 * 256 / 7936        # the C's k (Q8) = (77 r + 151 g + 28 b) * inverse >> 12: lum / reference, in 5-bit texel channels
+
+
+def texture_list(W, roles, d, mine):
+    """(t0, [(step, role code << 12 | inverse reference)]) of the weapon's own coloured textures: t0 the first one's number, each entry the step from the one before (0 for the first): each texture the commonest role of the textured
+    polygons that use it (weaponcolour._colour's rule; ties by name), its reference the brightness at three quarters of its texels
+    (weaponcolour._tint's), left out (role 0) when the body's other parts draw it too or its role takes no colour. """
+    import x8view
+    m0 = x8view.Model(d)
+    others = set()
+    for i, (_pts, polys) in enumerate(m0.parts):
+        if i not in mine: others |= {t for _v, dr, t, _c in polys if dr & 0xF == 2}
+    use = {}
+    for p, r in zip(W.polys, roles):
+        if W.textured(p): use.setdefault(W.texno(p), []).append(r)
+    if not use: return 0, []
+    out, last, t0 = [], None, 0
+    for k in sorted(use):
+        rs = use[k]
+        code = TEX_CODE.get(sorted(rs, key=lambda r: (-rs.count(r), r))[0], 0) if k not in others and k < len(m0.textures) else 0
+        if not code: continue
+        if last is None: t0, step = k, 0
+        else:
+            step = k - last
+            if step > 255: raise ValueError(f'texture {k} is {step} after {last}: the list steps by one byte')
+        last = k
+        lum = lambda v: (0.3 * (v & 31) + 0.59 * (v >> 5 & 31) + 0.11 * (v >> 10 & 31)) / 31
+        ls = sorted(lum(v) for v in m0.textures[k][2] if v & 0x8000 and v != 0x8000)
+        ref = ls[int(0.75 * (len(ls) - 1))] if ls else 1.0
+        out.append((step, code << 12 | min(4095, round(INV_SCALE / max(ref, 1e-3)))))
+    return t0, out
+
+
+def models_of(image, names=None, body=None):
+    """{hash: {'blob', 'type', 'sig', 'users', 't0'}} of every party sub-model of a Scenario 3 or Premium Disc image that has a weapon part
     (the first record of the sub-model's list 1, weaponcolour.Weapon); the weapon type from the class table's row of that tier and slot.
-    names: {type id: name} filled from the disc's text (the Premium Disc's text has no type names: S3's, read first, stand for them)"""
+    names: {type id: name} filled from the disc's text (the Premium Disc's text has no type names: S3's, read first, stand for them).
+    body: a dict filled with the weapons built into a body (weapon_roles.json "body": Turk's anchor, parts 15, 17 and 36 of his
+    sub-model): {'ids': [model numbers], 'recs': [part numbers]}; their parts are in the table under their own hashes too"""
     names = {} if names is None else names
     wc = _wc()
     import randomize, cast, scenario, makepack
@@ -153,8 +195,36 @@ def models_of(image, names=None):
         d = None
         for c, tier, w in e['users'][:1]:
             d = makepack.sub_models(disc, t, c, tier)[w]
-        e['codes'] = role_codes(wc.Weapon(d), e['type'] or None)
-        e['blob'] = blob(e['codes'])
+        Wp = wc.Weapon(d)
+        e['codes'] = role_codes(Wp, e['type'] or None)
+        e['t0'], tex = texture_list(Wp, Wp.roles(e['type'] or None), d, {Wp.index})
+        e['blob'] = blob(e['codes'], tex)
+    if body is not None:
+        for name, ent in wc.body_weapons().items():
+            c = next((c for c in t.cast() if game.text(t.c['name_base'] + c) == name), None)
+            if c is None: continue
+            for tier in ent.get('tiers', [1]):
+                try: subs = makepack.sub_models(disc, t, c, tier)
+                except Exception: continue
+                d = subs.get(ent['slot'] - 1)
+                if d is None: continue
+                body.setdefault('ids', []).append(c * 16 + tier * 4 + ent['slot'] - 1)
+                body['recs'] = sorted(int(k) for k in ent['parts'])
+                group = wc.body_group(d, ent)
+                mine = {Wp.index for Wp, _r in group}
+                for Wp, roles in group:
+                    _recs, _w = wc._records(Wp.m)
+                    h = record_hash(Wp.m, _recs[Wp.index])
+                    codes = []
+                    for p, r in zip(Wp.polys, roles):
+                        codes.append(0 if (Wp.textured(p) or r in ('keep', 'gem', 'band') or r.startswith('inner'))
+                                     else {'blade': 1, 'tip': 3, 'middle': 5, 'fuller': 5, 'grip': 6, 'guard': 7, 'jewel': 8, 'pommel': 9}[r])
+                    t0, tex = texture_list(Wp, roles, d, mine)
+                    b = blob(codes, tex)
+                    if h in out and out[h]['blob'] != b: raise ValueError(f'body part hash {h:08X}: two tiers give it different roles')
+                    out.setdefault(h, dict(type=ent['type'], sig=f'{name} (body) part {Wp.index}', users=[(c, tier, ent['slot'] - 1)],
+                                           codes=codes, t0=t0, blob=b))
+        body['ids'] = sorted(set(body.get('ids', [])))
     return out
 
 
@@ -177,8 +247,10 @@ def layout(models):
     return hs, [blobs.index(models[h]['blob']) for h in hs], blobs, offs, bytes(roles)
 
 
-def header_text(pal, rows, models):
+def header_text(pal, rows, models, body=None):
     hs, idx, blobs, offs, roles = layout(models)
+    body = body or {}
+    ids, recs = body.get('ids') or [0xFFFF], body.get('recs') or [0]
     lines = ["/* generated by tools/builder/weapon_colours.py from item_colours.json and the player's discs: OPT_WEAPON_COLOURS data */",
              f'#define WC_MODELS {len(hs)}',
              '#define WC_PAL_INIT ' + ', '.join(f'0x{v:04X}' for v in pal),
@@ -186,19 +258,22 @@ def header_text(pal, rows, models):
              '#define WC_HASH_INIT ' + ', '.join(f'0x{h:08X}u' for h in hs),
              '#define WC_IDX_INIT ' + ', '.join(str(i) for i in idx),
              '#define WC_OFF_INIT ' + ', '.join(str(o) for o in offs),
+             '#define WC_T0_INIT ' + ', '.join(str(models[h]['t0']) for h in hs),
+             f'#define WC_BODY_IDS {len(ids)}', '#define WC_BODY_ID_INIT ' + ', '.join(str(i) for i in ids),
+             f'#define WC_BODY_RECS {len(recs)}', '#define WC_BODY_REC_INIT ' + ', '.join(str(i) for i in recs),
              '#define WC_ROLES_INIT ' + ', '.join(str(b) for b in roles), '']
     return '\n'.join(lines)
 
 
-def write_header(pal, rows, models, path):
+def write_header(pal, rows, models, path, body=None):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, 'w', encoding='utf-8', newline='\n') as f: f.write(header_text(pal, rows, models))
+    with open(path, 'w', encoding='utf-8', newline='\n') as f: f.write(header_text(pal, rows, models, body))
 
 
-def sizes(pal, rows, models):
+def sizes(pal, rows, models, body=None):
     hs, idx, blobs, offs, roles = layout(models)
-    return dict(palette=2 * len(pal), items=len(rows), models=len(hs), hashes=4 * len(hs), index=len(hs), blobs=len(blobs), offsets=2 * len(blobs),
-                roles=len(roles), total=2 * len(pal) + len(rows) + 5 * len(hs) + 2 * len(blobs) + len(roles))
+    return dict(palette=2 * len(pal), items=len(rows), models=len(hs), hashes=4 * len(hs), index=len(hs), t0=len(hs), blobs=len(blobs), offsets=2 * len(blobs),
+                roles=len(roles), total=2 * len(pal) + len(rows) + 6 * len(hs) + 2 * len(blobs) + len(roles))
 
 
 def default_images():
@@ -217,14 +292,14 @@ def main():
     ap.add_argument('--disc', nargs='*', help='Scenario 3 / Premium Disc images (default: the project\'s)')
     a = ap.parse_args()
     pal, rows = item_tables()
-    names, tabs = {}, []
-    for i in (a.disc or default_images()): tabs.append(models_of(i, names))
+    names, tabs, body = {}, [], {}
+    for i in (a.disc or default_images()): tabs.append(models_of(i, names, body))
     models = merge(*tabs)
     print(sizes(pal, rows, models))
     if a.check:
         old = open(a.out, encoding='utf-8').read() if os.path.exists(a.out) else ''
         sys.exit(0 if old == header_text(pal, rows, models) else 1)
-    write_header(pal, rows, models, a.out)
+    write_header(pal, rows, models, a.out, body)
     print(f'wrote {a.out}')
 
 
