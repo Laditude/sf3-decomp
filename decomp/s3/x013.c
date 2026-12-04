@@ -109,6 +109,13 @@ DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
 #define ACT_WAIT(n) s1st_wait_frames(n)
 #endif
 #define DEBUG_MODE       DEBUG_ONLY(MEM8(0x06023A1E))
+/* (x13r, 4 Dec 2026) Room for the retail debug code (OPT_DEBUG_ROOM, on only with the Tweak Retail debug mode, STRIP_DEBUG off): the
+ * debug tests put back about 660 bytes (relinked), and with Enemy Levelling and Changing Weather beside them the relinked X013 no longer
+ * laid out (12-24 bytes of slack, too little for the layout). Two functions nothing reaches are emptied (an rts each): x013_partners
+ * (0x06085E68) and x013_heal_points (0x060823C4). Evidence: all 146 of X013's functions are in C and none calls them; no C of any module
+ * names either address; the relink's reference scan (relink_modules.py scan: every word of every module, 1ST and the scene files) finds
+ * no word naming either. Off: the original's code, token for token */
+#define X013_DEAD_EMPTY  (OPT_DEBUG_ROOM && !OPT_STRIP_DEBUG)
 
 /* X013's own functions defined further down */
 s32 x013_power_attack(s32 spell, s32 level, s32 caster, s32 target);
@@ -954,11 +961,15 @@ ORIG(0x06085FDC) s32 x013_pair_rate(u32 a, u32 b)
  * Nothing refers to it (dead code) */
 ORIG(0x06085E68) s32 x013_partners(s32 unit, s32 *out)
 {
+#if X013_DEAD_EMPTY                            /* dead code (nothing reaches it): empty for room */
+    (void)unit; (void)out;
+#else
     s32 j, lv;
     for (j = 0; j <= 59; j++) {
         lv = x013_friend_level(unit, j);
         if (lv && x013_in_reach(unit, j, lv == 4 ? 2 : 1)) *out++ = j;
     }
+#endif
     return 0;
 }
 
@@ -1707,10 +1718,12 @@ ORIG(0x06082358) void x013_e90_hundreds5(void)
  * 0x06087EA2) */
 ORIG(0x060823C4) void x013_heal_points(void)
 {
+#if !X013_DEAD_EMPTY                           /* dead code (nothing reaches it): empty for room with X013_DEAD_EMPTY */
     s32 cls = U_CLASS(s3_unit_record(ACT_ATTACKER));
     if (ACT_EA2) return;
     if (!x013_is_healer_class(cls)) return;
     ACT_E90 += s1st_div(ACT_AMOUNT * 400, U_MAXHP(s3_unit_record(ACT_TARGET)));
+#endif
 }
 
 /* ---- batch 23 ---------------------------------------------------------------------------------------------- */
