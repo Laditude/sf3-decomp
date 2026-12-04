@@ -4031,7 +4031,7 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
 }
 
 /* OPT_WEAPON_COLOURS (options.h): the per-item weapon colours' hook (weapon_colours.h); x014_model_step's state 8 calls wc_apply. The data
- * is X039's (x039.c, x039_wc_head: X014's room went to it, 5 Dec 2026); it does not depend on the tint rows or any other switch */
+ * is X039's (x039.c, x039_wc_head: X014's room went to it, 4 Dec 2026); it does not depend on the tint rows or any other switch */
 #include "weapon_colours.h"
 
 #if OPT_BATTLE_TINTS

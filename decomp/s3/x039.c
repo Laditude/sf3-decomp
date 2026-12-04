@@ -790,7 +790,7 @@ ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
 }
 #endif
 
-/* OPT_WEAPON_COLOURS (5 Dec 2026, wcr): the weapon colours' data (weapon_colours.h; 4,217 bytes from the build's own weapon_colours_gen.h) lives here, not in
+/* OPT_WEAPON_COLOURS (4 Dec 2026, wcr): the weapon colours' data (weapon_colours.h; 4,217 bytes from the build's own weapon_colours_gen.h) lives here, not in
  * X014 (whose room it took: a real build stopped at S2's stage lists). X039 is resident from x002_main's first load to the ending, so every
  * combat has it. Three HELPER sections the relinked layout places in X039's free parts (the marks follow the pin below inside the dead tail of
  * pcm_obj_create's slot, which x039_single_refuses starts: 0x060C0584-0x060C05D4, 80 bytes), and x039_wc_head, a pin X014's wc_apply calls
