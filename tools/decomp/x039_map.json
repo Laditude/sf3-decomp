@@ -42,9 +42,13 @@
   {"name": "x039_split_cut",    "at": "060C64A8", "room": 856, "option": "SPLIT_BATTLE (the relinked all-in-one only)", "macro": "SP_AT_CUT",    "caller": "X007", "layouts": ["relinked"]},
   {"name": "x039_fac_pick",     "at": "060C6B18", "room": 72,  "option": "CONFIG_PAGE and FAST_AUTO_CURSOR", "macro": "CFG_AT_FAC_PICK", "caller": "X007", "why": "27 Nov 2026, sync4b: x007_fac_pick out of X007 (its room); room = its code; the packed layout moves it (a jump at the mark, 32 bytes there)"},
   {"name": "x039_single_refuses", "at": "060C0510", "room": 116, "option": "SINGLE_WEAPON", "macro": "SW_AT_SINGLE", "caller": "X002", "why": "4 Dec 2026, x2r: the draw out of X002 (its room with Unbroken Music's town helper); in the dead tail of pcm_obj_create's slot (0x060C0440, 404 bytes, its C 204); room = its code"},
-  {"name": "x039_town_song", "at": "060C4E94", "room": 340, "option": "UNBROKEN_MUSIC towns (the relinked layout only)", "macro": "CFG_AT_TOWN_SONG", "caller": "X002", "layouts": ["relinked"], "why": "4 Dec 2026, x2s: x002_town_song out of X002 (its room with the Synchronology); mark inside the slot of 060C4E90 (268 bytes); room = its code (324 measured), which only the relinked layout holds"}
+  {"name": "x039_town_song", "at": "060C4E94", "room": 340, "option": "UNBROKEN_MUSIC towns (the relinked layout only)", "macro": "CFG_AT_TOWN_SONG", "caller": "X002", "layouts": ["relinked"], "why": "4 Dec 2026, x2s: x002_town_song out of X002 (its room with the Synchronology); mark inside the slot of 060C4E90 (268 bytes); room = its code (324 measured), which only the relinked layout holds"},
+  {"name": "x039_wc_head", "at": "060C0584", "room": 12, "option": "WEAPON_COLOURS", "macro": "WC_AT_HEAD", "caller": "X014", "why": "5 Dec 2026, wcr: returns the head of the weapon colours' data (weapon_colours.h; the data left X014's room); in the dead tail of pcm_obj_create's slot after x039_single_refuses (free to 0x060C05D4); room = its code"}
  ],
  "helpers": [
+  {"name": "wc_items",      "at": "060C0590", "room": 4,   "option": "WEAPON_COLOURS (a HELPER data section; the relinked layout places it freely)"},
+  {"name": "wc_roles",      "at": "060C0594", "room": 4,   "option": "WEAPON_COLOURS (a HELPER data section; the relinked layout places it freely)"},
+  {"name": "wc_head_data",  "at": "060C0598", "room": 60,  "option": "WEAPON_COLOURS (a HELPER data section: the head and the small tables; placed freely in the relinked layout)"},
   {"name": "su_place",      "at": "060C1524", "room": 12,  "option": "SAVE_UNIFIED"},
   {"name": "su_runs",       "at": "060C1530", "room": 120, "option": "SAVE_UNIFIED"},
   {"name": "su_camp",       "at": "060C15A8", "room": 156, "option": "SAVE_UNIFIED and BANK_SYNC (the relinked all-in-one only)"},
