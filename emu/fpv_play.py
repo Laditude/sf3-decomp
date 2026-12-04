@@ -14,13 +14,17 @@ backup RAM and is loaded through Gabriel's room (emu/blacksmith_play.py's boot),
               to it with R / L, up held until the scene changes; then FPV_STATE kept and FPV_ACTIVE back once the field is idle
   toggle off  B held + Y: the normal camera back (512 units from its point)
   B alone     B tapped in the field: nothing opens (region words, text)
+Phase 2 (the owner's FP1-FP3, round 89): a save loaded indoors (data/first_person_view_scenes.csv) checks that B held + Y does
+nothing there, then goes out through exits (SYNTHETIC places) to a town or outdoor map first; a door into an indoor scene checks
+first person suspended with the wish kept, B + Y doing nothing, then back out and resumed; the sky (SGL's VDP2 0xAC copy per line)
+on while first person is in force; a talk keeps first person (FPV_ACTIVE 2) and the yaw the whole time the text is up.
 Each frame FPV_ACTIVE and the flags 0x103 / 0x116 / 0x10C-0x10D are logged; the suspensions seen (a cutscene, a scripted camera)
 are listed with whether first person came back after them.
 
     python -I emu/fpv_play.py IMAGE.cue OUT --bram SAVES --file NAME [--frames N] [--skip talk,door]
 
 Writes OUT/report.txt, OUT/*.png (labelled), OUT/*.state; exit 1 when a check fails."""
-import os, sys, struct, argparse, math
+import os, sys, struct, argparse, math, csv
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -37,6 +41,15 @@ CAM_POS, CAM_AT, CAM_YAW, CAM_TARGET = 0x06023AE0, 0x06023AD0, 0x060418C2, 0x060
 FPV_STATE, FPV_ACTIVE, FPV_ON, FPV_EYE, FPV_BACK = 0x060FC442, 0x060FC443, 0x5A, 32, 8   # FPV_BACK: 256 >> FPV_BACK_SHIFT
 SGL_COUNT, SGL_LIMIT = 0x060FFC74, 0x060FFC88       # polygons in the high half, vertices in the low
 CAM_BLOCK = 0x0603CA80
+FPV_TALK, FPV_YAW = 2, 0x060FC4FE                   # (FP3) FPV_ACTIVE during a message talk; the yaw held through it
+SKY_REG, SKY_ON = 0x060FFD6C, 0x92F2CF00            # (FP2) SGL's copy of VDP2 0xAC: the per-line back screen of x003_fp_sky
+BANKS = {0xF331: 0, 0xF310: 1, 0xF321: 2, 0xF332: 3}    # a save's word -> the bank its scenes are numbered in (banks.h)
+
+
+def outdoor_table():
+    """(FP1) data/first_person_view_scenes.csv: (bank, scene) -> 'outdoor' / 'indoor', and how it was classed"""
+    p = os.path.join(HERE, '..', 'data', 'first_person_view_scenes.csv')
+    return {(int(r['bank']), int(r['scene'])): (r['kind'], r['map'], r['reason']) for r in csv.DictReader(open(p, encoding='utf-8'))}
 
 
 def s16(v): return ((v + 0x8000) & 0xFFFF) - 0x8000
@@ -57,6 +70,7 @@ class FP:
         self.h = self.p.h
         self.scene = struct.unpack_from('>h', data, 12 + 0x10)[0]
         self.word = struct.unpack_from('>I', data, 8)[0]
+        self.bank, self.kinds = BANKS.get(self.word & 0xFFFF, 0), outdoor_table()
         self.log, self.last = [], None                       # (frame, active, flags) changes
         self.frame = 0
         self.say(f'real-play save: the owner\'s {a.file} from {os.path.basename(a.bram)} (word {self.word:#x}, scene {self.scene}), '
@@ -91,6 +105,17 @@ class FP:
 
     def where(self):
         return self.p.where()
+
+    def kind(self):
+        """(FP1) the current scene's class: ('outdoor' | 'indoor', map, reason)"""
+        w = self.where()
+        return self.kinds.get((self.bank, w[1] if w else -1), ('?', '?', 'not in the table'))
+
+    def outside(self): return self.kind()[0] == 'outdoor'
+
+    def sky(self):
+        """(FP2) the back screen per line (x003_fp_sky's table in force)"""
+        return self.h.r32(SKY_REG) == SKY_ON
 
     # ---- driving ---------------------------------------------------------------------------------------------------
     def run(self, n, b=()):
@@ -247,10 +272,29 @@ class FP:
                 if NV.text_state(h) is not None: got = f; break
             if got is None:
                 self.say(f'  {NV.name(t)}: no text in 120 frames; next target'); self.settle(600, 15); continue
-            self.run(20); self.shot('talk_text')
-            self.check(True, f'talk: {NV.name(t)} answered {got} frames after the talk button, in first person (FPV_ACTIVE while talking: '
-                             f'{h.read(FPV_ACTIVE, 1)[0]})')
-            self.settle(3000, 20)
+            y0 = self.yaw()
+            for f in range(40):
+                self.run(1); act.append(h.read(FPV_ACTIVE, 1)[0])
+            self.shot('talk_text')
+            win = NV.text_state(h)
+            seen = set()
+            ys = []
+            while NV.text_state(h) is not None and len(ys) < 3000:      # the talk turned as a player would, FPV_ACTIVE each frame
+                st = NV.text_state(h)
+                if st == 'typing': self.run(1, (talk,))
+                elif st == 'wait': self.run(3, (talk,)); self.run(4)
+                else: self.run(1)
+                seen.add(h.read(FPV_ACTIVE, 1)[0]); ys.append(self.yaw())
+            self.say(f'  talk: FPV_ACTIVE seen while the text was up {sorted(seen | set(act[got:]))} (2 = FPV_TALK), the yaw '
+                     f'{y0:#06x} -> {min(ys, default=y0):#06x}..{max(ys, default=y0):#06x}')
+            f = self.settle(3000, 20)
+            self.run(10)
+            during = seen | set(act[got:])
+            self.check(win is not None and 0 not in during and FPV_TALK in during and all(abs(s16(y - y0)) < 0x100 for y in ys),
+                       f'talk (FP3): {NV.name(t)} answered {got} frames after the talk button, its text window up ({win}); first person '
+                       f'kept the whole talk (FPV_ACTIVE {sorted(during)}), the view held at {y0:#06x}')
+            self.check(h.read(FPV_ACTIVE, 1)[0] == 1 and abs(s16(self.yaw() - y0)) < 0x100,
+                       f'talk over (idle at {f}): first person in force ({h.read(FPV_ACTIVE, 1)[0]}), the yaw {self.yaw():#06x}')
             return True
         return self.check(False, 'talk: no target answered')
 
@@ -316,9 +360,24 @@ class FP:
             f = self.settle(4000, 30)
             self.run(20)
             self.shot('after_door')
-            st, act = self.state(), h.read(FPV_ACTIVE, 1)[0]
+            st, act, k = self.state(), h.read(FPV_ACTIVE, 1)[0], self.kind()
+            if k[0] == 'indoor':                     # (FP1) indoors: suspended, the wish kept; then back out
+                self.check(st[0] == FPV_ON and act == 0 and f is not None and not self.sky(),
+                           f'door into an indoor scene ({k[1]}, {k[2]}; idle at {f}): first person suspended ({act}), the wish kept '
+                           f'({st[0]:#04x}), no sky ({h.r32(SKY_REG):#010x})')
+                self.combo()
+                self.check(self.state()[0] == FPV_ON and h.read(FPV_ACTIVE, 1)[0] == 0,
+                           f'indoors B held + Y does nothing: the wish {self.state()[0]:#04x}, active {h.read(FPV_ACTIVE, 1)[0]}')
+                self.shot('indoor_suspended')
+                if self.through_exit(want='outdoor'):
+                    act = h.read(FPV_ACTIVE, 1)[0]
+                    self.shot('outdoor_again')
+                    self.check(act == 1 and self.state()[0] == FPV_ON and self.sky(),
+                               f'back outdoors ({self.kind()[1]}): first person resumed ({act}), the sky on ({h.r32(SKY_REG):#010x})')
+                    if act: self.eye_ok('outdoors again')
+                return True
             self.check(st[0] == FPV_ON and act == 1 and f is not None,
-                       f'door: after the room change (idle at {f}) the wish kept ({st[0]:#04x}) and first person in force ({act})')
+                       f'door: after the room change to {k[1]} ({k[0]}, {k[2]}; idle at {f}) the wish kept ({st[0]:#04x}) and first person in force ({act})')
             if act: self.eye_ok('door')
             return True
         return self.check(False, 'door: no exit reached' if n else 'door: no exit cell with a clear way in the event map')
@@ -334,6 +393,31 @@ class FP:
         self.shot('door_ahead_backed')
         self.polys('door_ahead_backed')
         self.turn_to(a)
+
+    def through_exit(self, want=None, tries=12):
+        """(FP1) SYNTHETIC place before an exit cell, the view turned to it, up held into it, the field settled; with want, exits
+        until the scene's class is want (up to three rooms). True when the class (or any room change) was reached"""
+        for room in range(3):
+            w0, n, moved = self.where(), 0, False
+            for x, z, d, a, cx, cz in [*self.spots(1)][:tries] + [*self.spots(2)][:6]:   # exits, then step-on cells (S1 scene 44's
+                n += 1                                                                      # church has no exit cell)
+                self.put(x, z)
+                self.run(4)
+                self.turn_to(a)
+                for f in range(240):
+                    self.run(1, ('UP',))
+                    w = self.where()
+                    if w and w0 and w[1:3] != w0[1:3]: break
+                w = self.where()
+                if not (w and w0 and w[1:3] != w0[1:3]): self.run(10); continue
+                self.settle(4000, 30); self.run(20)
+                self.say(f'  SYNTHETIC place ({x}, {z}) {d} units from the exit cell ({cx}, {cz}): scene {w0[1]} -> {self.where()[1]} '
+                         f'({self.kind()[0]}: {self.kind()[1]}, {self.kind()[2]})')
+                moved = True
+                break
+            if not moved: return self.check(False, f'exit: no exit reached from scene {w0[1] if w0 else None}')
+            if want is None or self.kind()[0] == want: return True
+        return self.check(False, f'exit: no {want} scene within three rooms')
 
     def event(self):
         """a step-on cell (event map type 2): SYNTHETIC place before it, up held onto it; what the game runs there (a story
@@ -497,6 +581,16 @@ class FP:
                  f'yaw {self.yaw():#06x}, camera target {h.r32(CAM_TARGET):#x} (+108 {h.r32(h.r32(CAM_TARGET) + 108):#x}, the leader {lo["o"]:#x})')
         self.shot('normal')
         self.polys('normal')
+        k = self.kind()
+        self.say(f'  scene {self.where()[1]} of bank {self.bank}: {k[0]} ({k[1]}, {k[2]}; data/first_person_view_scenes.csv)')
+        if k[0] == 'indoor':                     # (FP1) B + Y does nothing indoors; then out to a town or outdoor map
+            self.combo()
+            self.shot('indoor_refused')
+            self.check(self.state()[0] != FPV_ON and h.read(FPV_ACTIVE, 1)[0] == 0 and not self.sky(),
+                       f'indoors ({k[1]}): B held + Y does nothing (the wish {self.state()[0]:#04x}, active {h.read(FPV_ACTIVE, 1)[0]}, '
+                       f'sky {h.r32(SKY_REG):#010x})')
+            if not self.through_exit(want='outdoor'): return
+            self.shot('normal_outdoors')
         # B alone
         reg = h.r32(NV.REGIONS_PTR)
         for _ in range(3): self.tap('A', 10)
@@ -516,6 +610,7 @@ class FP:
                    f'B held + Y: on (FPV {self.state().hex()})')
         self.check(abs(s16(self.yaw() - y0)) < 0x200, f'B held + Y: the yaw kept ({y0:#06x} -> {self.yaw():#06x}), not reset')
         self.eye_ok('on')
+        self.check(self.sky(), f'FP2: the sky behind the map (back screen per line, {h.r32(SKY_REG):#010x})')
         self.shot('fp_on')
         self.polys('fp_on')
         if self.a.wall_path:                     # (fpv2) a set way to a wall first (S2's dock: straight on is the battle's exit)
@@ -551,8 +646,8 @@ class FP:
         self.run(60)
         lo, e = self.lead(), self.vec(CAM_POS)
         d = math.dist((lo['x'], lo['y'] - 20, lo['z']), e)
-        self.check(self.state()[0] != FPV_ON and h.read(FPV_ACTIVE, 1)[0] == 0 and 400 < d < 800,
-                   f'B held + Y again: off, the camera {d:.0f} units from its point')
+        self.check(self.state()[0] != FPV_ON and h.read(FPV_ACTIVE, 1)[0] == 0 and 400 < d < 800 and not self.sky(),
+                   f'B held + Y again: off, the camera {d:.0f} units from its point, the sky gone ({h.r32(SKY_REG):#010x})')
         self.shot('fp_off')
         if self.a.pad == '3d': self.stick(False)
         if 'reset' in self.a.cases: self.reset()
