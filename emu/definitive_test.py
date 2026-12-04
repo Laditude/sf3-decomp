@@ -20,7 +20,7 @@ Writes OUT_DIR/result.txt (PASS / FAIL and the lines) and the logs of each part.
 import os, sys, json, struct, argparse, subprocess, tempfile, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from campsel_nav import CampselNav, list_open, CHOICE
+from campsel_nav import CampselNav, SlowNav, list_open, CHOICE
 
 GSP, TABLE, S3_TABLE = 0x0602A054, 0x06030260, 0x0602F7D0
 BANK = {'S1': 1, 'S2': 2, 'S3': 0}
@@ -40,12 +40,14 @@ def to_gabriel(a, lines):
     from libretro_host import Host, PAD, POKE_CORE
     h = Host(core=POKE_CORE, options={'beetle_saturn_cart': CARTS[a.cart]}, saves=tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP')))
     h.load_game(a.cue)
-    nav = CampselNav(DOWNS[a.scenario])
+    nav = SlowNav(DOWNS[a.scenario])
     seen_list, last = None, None
     for f in range(12000):
         w = where(h)
         b = set()
         if w and (w[1], w[2]) != (1, 1) and f > 900 and f % 120 in range(60, 64) and not seen_list: b = {PAD['START']}
+        # (4 Dec 2026, as fe94c234) Gabriel's greeting waits for a button before the list opens: B every 150 frames until it is up
+        if w and (w[1], w[2]) == (1, 1) and nav.chosen is None and seen_list is None and f % 150 in range(100, 103): b = {PAD['B']}
         h.buttons = nav.buttons(h, b)
         h.run(1)
         if seen_list is None and list_open(h):
