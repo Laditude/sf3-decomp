@@ -1360,8 +1360,10 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
  * OPT_FIRST_PERSON_VIEW (the field's first person, first_person_view.h): outside a battle, while the cancel button is held (GS
  * +0x106, B) a press of the view-reset button (GS +0x10C, Y; the edge word 0x060214B0) turns the wish FPV_STATE on or off, and
  * the view-reset mask is 0 for the camera's frame (so Y doesn't also turn the yaw back), returned in the high half for
- * x005_fp_view to put back. FPV_ACTIVE: the wish, the camera following an object, no story cutscene (0x116) or scripted camera
- * (0x10C, 0x10D); then the zoom button's mask is 0 too. In a battle FPV_ACTIVE is 0 */
+ * x005_fp_view to put back. FPV_ACTIVE: the wish, the camera following an object, no scripted camera (0x10C, 0x10D) and no story
+ * cutscene (0x116) while the field loop is busy (0x104, X008 x008_field: clear while the leader walks under the player's
+ * control): S1's scene 44 keeps 0x116 set while the player walks (until a first talk; 4 Dec 2026, real play), so 0x116
+ * alone doesn't mean the player has no control. Then the zoom button's mask is 0 too. In a battle FPV_ACTIVE is 0 */
 HELPER(0x0603D0A0)
 ORIG(0x0603D0A0) u32 x005_fp_input(void)
 {
@@ -1382,7 +1384,7 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
             MEM16(gs + 0x10C) = 0;
         }
         if (MEM8(FPV_STATE) == FPV_ON && MEM32(CAMERA_TARGET) && !(gs[0x350 + (0x10C >> 3)] & 0x30)
-            && !(gs[0x350 + (0x116 >> 3)] & 1 << (0x116 & 7))) {
+            && !(gs[0x350 + (0x116 >> 3)] & 1 << (0x116 & 7) && gs[0x350 + (0x104 >> 3)] & 1 << (0x104 & 7))) {
             MEM8(FPV_ACTIVE) = 1;
             MEM16(gs + 0x10A) = 0;
         }

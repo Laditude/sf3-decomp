@@ -35,7 +35,8 @@ from pd_combat_test import vdp1_commands                   # noqa: E402
 GSP, FLAGS = 0x0602A054, 0x06030FA0
 CAM_POS, CAM_AT, CAM_YAW, CAM_TARGET = 0x06023AE0, 0x06023AD0, 0x060418C2, 0x06041880
 FPV_STATE, FPV_ACTIVE, FPV_ON, FPV_EYE = 0x060FC442, 0x060FC443, 0x5A, 32
-SGL_COUNT, SGL_LIMIT = 0x060FFC74, 0x060FFC88
+SGL_COUNT, SGL_LIMIT = 0x060FFC74, 0x060FFC88       # polygons in the high half, vertices in the low
+CAM_BLOCK = 0x0603CA80
 
 
 def s16(v): return ((v + 0x8000) & 0xFFFF) - 0x8000
@@ -84,7 +85,7 @@ class FP:
 
     def lead(self):
         u, o = NV.leader(self.h)
-        if not o: return None
+        if not o or not 0x06000000 <= o < 0x06100000: return None
         return dict(o=o, x=s32(self.h.r32(o + 12)) / 65536, y=s32(self.h.r32(o + 16)) / 65536, z=s32(self.h.r32(o + 20)) / 65536,
                     face=self.h.r16(o + 8))
 
@@ -132,7 +133,9 @@ class FP:
         talk, _ = NV.buttons(self.h)
         idle = 0
         for f in range(frames):
-            if NV.is_idle(self.h):
+            u, o = NV.leader(self.h)
+            if NV.is_idle(self.h) or (o and self.h.r32(o) == NV.WALK_SCRIPT and NV.text_state(self.h) is None
+                                      and not self.flag(0x116) and not self.flag(0x104)):
                 idle += 1
                 if idle >= need: return f
                 self.run(1)
@@ -146,16 +149,16 @@ class FP:
 
     def turn_to(self, a, limit=200):
         for f in range(limit):
-            d = s16(a - self.yaw())
-            if abs(d) < 0x500: break
+            d = s16(a - self.h.r16(self.h.r32(CAM_BLOCK) + 2))     # the camera block's yaw (the one R / L move; the view eases to it)
+            if abs(d) <= 0x200: break
             self.run(1, ('R2',) if d > 0 else ('L2',))
         self.run(12)
         return s16(a - self.yaw())
 
     def polys(self, tag, n=60):
-        mx, lim = 0, self.h.r32(SGL_LIMIT)
+        mx, lim = 0, self.h.r32(SGL_LIMIT) >> 16
         for _ in range(n):
-            self.run(1); mx = max(mx, self.h.r32(SGL_COUNT))
+            self.run(1); mx = max(mx, self.h.r32(SGL_COUNT) >> 16)
         st = os.path.join(self.a.out, f'{self.a.tag}_{tag}.state')
         self.h.save_state(st)
         cmds = vdp1_commands(st)
@@ -180,6 +183,9 @@ class FP:
         a = self.lead()
         self.run(n, (pad,))
         b = self.lead()
+        if not b or not 0x06000000 <= b['o'] < 0x06100000 or b['o'] != a['o']:
+            self.say(f'  {t}: the leader left the room (an exit stepped on): scene {self.where()}'); self.settle(4000, 30)
+            return self.lead()
         dx, dz = b['x'] - a['x'], b['z'] - a['z']
         dist = math.hypot(dx, dz)
         way = NV.angle_to(dx, dz)
