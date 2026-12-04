@@ -340,7 +340,12 @@ def main():
             O.say(f'{tag}the list window (VDP1 characters): {lw}; the list records name the leaders {names}; FILES[2] = {h.read(FILES + 2, 1)[0]}')
             O.check(h.read(FILES + 2, 1)[0] == len(left), f'{tag}the list holds {len(left)} original(s) (FILES[2])')
             O.check(rows_ok(lw, names), f'{tag}the list window shows the leader names as the game lists saves (the Load list rows: a name line, then its play time line)')
+        def row_file(i):
+            # the file a list row stands for, from the game's own record (+0 its file name; the rows of broken stand-ins all read
+            # UNKNOWN, and the game orders them its own way, not as the memory was laid out: 4 Dec 2026, usv7_three_s2_p1)
+            return h.read(h.r32(h.r32(0x060900AC) + 4 * i), 12).split(bytes(1))[0].decode('latin-1')
         list_check('', files)
+        O.say(f'the list rows are the files {[row_file(i) for i in range(len(files))]}')
         dn = [(f_[0].decode(), f_[3]) for f_ in files]
         O.check(all(nm in fs1 and fs1[nm]['data'] == d for nm, d in dn), 'before the answer every original is still in the memory, unchanged')
         for _ in range(a.pick): r.tap('DOWN', 12)
@@ -348,7 +353,7 @@ def main():
         # 20 frames lost the confirm of a pick of a real file's row in us8_pair_s1_p1, 4 Dec 2026, a_09_picked.png without faces)
         r.run(150); r.shot('picked')
         O.check(h.read(FILES + 4, 1)[0] == a.pick, f'the cursor is on list row {a.pick} (FILES[4])')
-        pn = files[a.pick][0].decode()
+        pn = row_file(a.pick)
         r.tap('B', 8); r.run(60); r.shot('lost_line')
         lb = win_lines(r, 0xA0, 0xB6)
         O.say(f'the label window: {lb}')
@@ -367,10 +372,10 @@ def main():
             left, pick, rnd = list(files), a.pick, 1
             while True:
                 free_at.append(510 - sum(oblocks(x[3]) for x in left))
+                pn_ = row_file(pick)
                 r.run(3, ('B',)); r.run(90)
-                pn_ = left[pick][0].decode()
                 O.check(pn_ not in r.bram_files()[1], f'round {rnd}: the picked original {pn_} is deleted')
-                deleted.append(pn_); left.pop(pick)
+                deleted.append(pn_); left = [x for x in left if x[0].decode() != pn_]
                 again = False
                 for t in range(40):
                     if marked(): break
@@ -421,7 +426,7 @@ def main():
     raw2, fs = r.bram_files()
     O.say('backup RAM: ' + ', '.join(f'{k} ({v["size"]} bytes)' for k, v in sorted(fs.items())))
     replaced = a.replace == 'yes'
-    pn = files[a.pick][0].decode() if replaced else f0['name']
+    pn = (deleted[0] if deleted else files[a.pick][0].decode()) if replaced else f0['name']
     if replaced and name.decode() in fs:
         need = ublocks(fs[name.decode()]['size'])
         O.say(f'US7 B rounds: the unified file {fs[name.decode()]["size"]} bytes = {need} blocks; deleted in order {deleted}; free blocks before each '
