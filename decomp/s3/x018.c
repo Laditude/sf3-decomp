@@ -159,68 +159,14 @@ ORIG(0x060894F8) void x018_labels(u32 win);
  * cursor moved by the pad (past an edge the page scrolls by 8; left at the top-left corner scrolls on, +8, not back),
  * A clears the flag under the cursor, C sets it, R and L (0x80, 0x08) page by 64, X, Y and Z (0x40, 0x20, 0x10) jump
  * to flags 0x400, 0x800 and 0xC00; B or Start (0x0900) leaves */
-#if !OPT_STRIP_DEBUG
-/* (dbr, 4 Dec 2026) X003's debug menu's window and cursor, moved here from X003 (x003_debug_menu: 632 bytes of its 15,400 free
- * with Retail debug mode on) and reached through export 1 with a first argument: the menu's nine names (X003's table at
- * 0x0603B608) in a window, the cursor moved by up / down (B leaves: -1; A, C, Start pick), the window closed. SEL is the
- * row the cursor starts on; the pick is returned and X003 runs it (some tests load files over this module) */
-static inline __attribute__((always_inline)) s32 x018_dbg_pick(s32 sel)
-{
-    u32 win, cur;
-    s32 i, y, moved, p;
-
-    win = x003_export2(160, 120, 160, 200, 0);
-    if (!win) return -1;
-    x003_style_reset();
-    for (i = 0, y = 4; i <= 8; i++, y += 16)
-        x003_string(MEM32(0x0603B608 + i * 4), win, 16, y);
-    cur = x003_export32(win, 0, 120, 16, 0);
-    moved = 1;
-    while (PAD_HOLD)
-        s1st_frame_wait(1);
-    s1st_11560();
-    s1st_frame_wait(1);
-    y = sel * 16 + 4;
-    for (;;) {
-        if (moved) {
-            x003_export33(cur, 8, y, 6);
-            moved = 0;
-        }
-        s1st_frame_wait(1);
-        s1st_11560();
-        p = (s16)PAD_PRESS;
-        if (p & 0x100) {
-            sel = -1;
-            break;
-        }
-        if (p & 0x600)
-            break;
-        if ((p & 0x1000) && sel > 0) {
-            y -= 16;
-            sel--;
-            moved = 1;
-        }
-        if (!(PAD_PRESS & 0x2000) || sel > 7)
-            continue;
-        y += 16;
-        sel++;
-        moved = 1;
-    }
-    x003_window_close_se(win);
-    return sel;
-}
-ORIG(0x06088054) s32 x018_flags(s32 pick, s32 sel)
-#else
 ORIG(0x06088054) void x018_flags(void)
-#endif
 {
 #if !OPT_STRIP_DEBUG                                /* (x018room) the debug menu's tool: see above */
     u32 win, cursor, s;
     s32 base = 0, col = 0, row = 0, flags = 3, k, r, b, p;
 
-    if (pick) return x018_dbg_pick(sel);              /* (dbr) X003's debug menu's pick */
     win = x003_export2(0xA0, 120, 0xB0, 0x98, 0);
-    if (!win) return 0;
+    if (!win) return;
     cursor = x003_export32(win, 0, 16, 16, 0);
     s1st_11560();
     s1st_frame_wait(1);
@@ -333,7 +279,6 @@ ORIG(0x06088054) void x018_flags(void)
     }
     x003_window_close_se(win);
     s1st_frame_wait(1);
-    return 0;
 #endif
 }
 
@@ -358,13 +303,69 @@ static inline __attribute__((always_inline)) void x018_member_row(u32 win, s32 i
     x003_number(v, 1, win, 0x100, y);
 }
 
+#if !OPT_STRIP_DEBUG
+/* (dbr, 4 Dec 2026) X003's debug menu's window and cursor, moved here from X003 (x003_debug_menu: 632 bytes of its 15,400 free
+ * with Retail debug mode on) and reached through export 3 (Prm) with a first argument: the menu's nine names (X003's table at
+ * 0x0603B608) in a window, the cursor moved by up / down (B leaves: -1; A, C, Start pick), the window closed. SEL is the
+ * row the cursor starts on; the pick is returned and X003 runs it (some tests load files over this module) */
+static inline __attribute__((always_inline)) s32 x018_dbg_pick(s32 sel)
+{
+    u32 win, cur;
+    s32 i, y, moved, p;
+
+    win = x003_export2(160, 120, 160, 200, 0);
+    if (!win) return -1;
+    x003_style_reset();
+    for (i = 0, y = 4; i <= 8; i++, y += 16)
+        x003_string(MEM32(0x0603B608 + i * 4), win, 16, y);
+    cur = x003_export32(win, 0, 120, 16, 0);
+    moved = 1;
+    while (PAD_HOLD)
+        s1st_frame_wait(1);
+    s1st_11560();
+    s1st_frame_wait(1);
+    y = sel * 16 + 4;
+    for (;;) {
+        if (moved) {
+            x003_export33(cur, 8, y, 6);
+            moved = 0;
+        }
+        s1st_frame_wait(1);
+        s1st_11560();
+        p = (s16)PAD_PRESS;
+        if (p & 0x100) {
+            sel = -1;
+            break;
+        }
+        if (p & 0x600)
+            break;
+        if ((p & 0x1000) && sel > 0) {
+            y -= 16;
+            sel--;
+            moved = 1;
+        }
+        if (!(PAD_PRESS & 0x2000) || sel > 7)
+            continue;
+        y += 16;
+        sel++;
+        moved = 1;
+    }
+    x003_window_close_se(win);
+    return sel;
+}
+#endif
+
 /* export 3, the characters (debug "Prm"; X033 loaded at 0x06078000): ten characters from 20 (R and L page by 10, up
  * to 59), four columns; A or C on the team cycles the force nibble 0-3 (+8 with Start, 0x0800, held), on the class
  * promotes (class + 32 up to 31, else the second promotion's next, none: level 1 again; X033 export 1; characters 31,
  * 47 and 46 get items 0x12A, 0x104 and 0x102 in hand), on the level gives 100 EXP through X033 export 3 (ten times
  * with Start held), on the skill fills the worn weapon's kind's points to its step and raises it (X033 export 4);
  * then HP and MP full. B leaves */
+#if !OPT_STRIP_DEBUG
+ORIG(0x060883DC) NO_TABLES s32 x018_promote(s32 pick, s32 sel)
+#else
 ORIG(0x060883DC) NO_TABLES void x018_promote(void)
+#endif
 {
 #if !OPT_STRIP_DEBUG                                /* (x018room) the debug menu's tool: see above */
     u32 win, cursor;
@@ -372,8 +373,9 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
     u8 *rec, *s;
     s8 *p;
 
+    if (pick) return x018_dbg_pick(sel);              /* (dbr) X003's debug menu's pick */
     win = x003_export2(0xA0, 120, 0x12C, 0xC8, 0);
-    if (!win) return;
+    if (!win) return 0;
     cursor = x003_export32(win, 0, 16, 16, row);
     flags = 6;
     s1st_11560();
@@ -495,6 +497,7 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
     }
     x003_window_close_se(win);
     s1st_frame_wait(1);
+    return 0;
 #endif
 }
 
