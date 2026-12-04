@@ -1273,8 +1273,9 @@
  * and the view-reset button pressed (GS +0x10C, Y; its yaw reset is held off while B is down) toggle it: the wish kept in RAM
  * (FPV_STATE 0x060FC442, docs/RAM_SLACK.md; not in the save, overwritten by the boot's logo copy), in force (FPV_ACTIVE
  * 0x060FC443) only while the camera follows an object and no battle (flag 0x103), story cutscene (0x116) or scripted camera
- * (0x10C, 0x10D) has it. Then: the eye at the followed object (the leader), FPV_EYE units up, looking along the camera's yaw
- * 256 ahead and 16 down; the leader's facing = the yaw (so stepping sideways doesn't turn it from what is talked to); the zoom
+ * (0x10C, 0x10D) has it. Then: the eye at the followed object (the leader), FPV_EYE units up and 8 behind it (phase 2), the
+ * leader not drawn (x005_draw_task), looking along the camera's yaw 256 ahead and 16 down; a soft reset clears the wish (1ST
+ * s1st_frame_irq); the leader's facing = the yaw (so stepping sideways doesn't turn it from what is talked to); the zoom
  * button doesn't step the camera mode; the drawn 8 x 8 blocks 448 units ahead (as FIRST_PERSON's mode 3). The walk and L / R
  * are the game's own (camera-relative). */
 #ifndef OPT_FIRST_PERSON_VIEW
