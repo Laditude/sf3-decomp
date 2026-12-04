@@ -339,6 +339,24 @@
 #define OPT_NEW_ATTACK_TARGETING 0
 #endif
 
+/* ATTACK_AREA (with NEW_ATTACK_TARGETING; the user's round-82 answers NA1-NA8, 2 Dec 2026; Work/runs/agents/2026-12-02_cleave_plan.md):
+ * the weapon areas Cleave 3x1 and Pierce 1x2 / 1x3, and the setting's value: 0 off (no area: a weapon hits its one target), 1 mode A
+ * (one combat scene with the aimed unit alone; round 84 CP7, 3 Dec 2026: back on the battle map each other unit hit gets a notice "{unit}
+ * took {damage} {Cleave / Pierce} damage from {attacker}!", one after another, its block / dodge line for a miss (CP4 B), no notice at all
+ * when the aimed unit counters; x013_area_hits's side script at the action's +0x20, x012_area_notes; X003 reads the sentence given as an
+ * address, area_text.h from the wording), 2 mode B (one combat scene per unit hit, the aimed
+ * unit's first: X007 runs x007_battle's scene part again for each other unit, X013 works each out as a plain hit; 3 Dec 2026, phase 2). A weapon has an area when one of its four item-row modifiers {kind, value} (row +14..+21) is kind 23:
+ * value 1 Cleave (the aimed unit and the two beside it across the line), 2 Pierce 1x2, 3 Pierce 1x3 (the aimed unit and the one / two
+ * behind it). Cleave aims at an orthogonally adjacent unit, Pierce along the four straight lines (also the AI's); only the attacker's
+ * enemies are hit; only the aimed unit counters; each unit hit gives its EXP, added, within the action's 49. Off: X007, X012 and X013
+ * are byte-identical to NEW_ATTACK_TARGETING alone */
+#ifndef OPT_ATTACK_AREA
+#define OPT_ATTACK_AREA 0
+#endif
+#if OPT_ATTACK_AREA > 2
+#error "ATTACK_AREA: 0 off, 1 mode A, 2 mode B"
+#endif
+
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
  * some of the Kraken's parts, so those spells never work on them, where the other limbs have 25 and 25. With the
  * option they are 20 and 20 (the user's decision, 12 Nov 2026; the patch wizard's community fix uses 25): S3's 0xA4

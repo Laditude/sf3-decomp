@@ -37,7 +37,7 @@ REQ_NAMES = [(0x01, 'promoted'), (0x02, '2nd promotion'), (0x04, 'hero'), (0x08,
 STAT = {1: 'attack', 2: 'defence', 3: 'agility', 4: 'move', 5: 'luck', 6: 'turns', 7: 'HP regen', 8: 'MP regen',
         9: 'res 9', 10: 'fire res', 11: 'ice res', 12: 'spark res', 13: 'wind res', 14: 'light res', 15: 'dark res',
         16: 'res 16', 17: 'weapon spell', 18: 'special', 19: 'critical', 20: 'counter (S1 engine only)',
-        21: 'effect 21'}
+        21: 'effect 21', 23: 'weapon area'}
 
 
 def h(s): return int(str(s), 0)

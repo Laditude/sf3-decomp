@@ -610,21 +610,23 @@ Record: X002 item row (x002_item_row 0x0602BC48: 0x0602D54C + 24 x id). The Engi
 | `eff2` | u8 | effectiveness type 2: 1 Sword, 2 Lance, 3 Axe/Mace, 4 Bow, 5 Magic, 6 Holy, 7 Demon, 8 Vandal (the weapon triangle and creature lists) | +12; X013 0x06081754 |
 | `eff2_name` | info |  |  |
 | `eff2_power` | u8 | damage added when effectiveness 2 applies | +13 |
-| `mod1_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21 | +14; X002 recompute 0x0602AB00 |
+| `mod1_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +14; X002 recompute 0x0602AB00 |
 | `mod1_name` | info |  |  |
 | `mod1_value` | s8 | its value: signed for the stat kinds; for kind 17 the weapon_spells row and for kind 18 the special id (written unsigned) | +15 |
-| `mod2_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21 | +16; X002 recompute 0x0602AB00 |
+| `mod2_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +16; X002 recompute 0x0602AB00 |
 | `mod2_name` | info |  |  |
 | `mod2_value` | s8 | its value: signed for the stat kinds; for kind 17 the weapon_spells row and for kind 18 the special id (written unsigned) | +17 |
-| `mod3_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21 | +18; X002 recompute 0x0602AB00 |
+| `mod3_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +18; X002 recompute 0x0602AB00 |
 | `mod3_name` | info |  |  |
 | `mod3_value` | s8 | its value: signed for the stat kinds; for kind 17 the weapon_spells row and for kind 18 the special id (written unsigned) | +19 |
-| `mod4_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21 | +20; X002 recompute 0x0602AB00 |
+| `mod4_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +20; X002 recompute 0x0602AB00 |
 | `mod4_name` | info |  |  |
 | `mod4_value` | s8 | its value: signed for the stat kinds; for kind 17 the weapon_spells row and for kind 18 the special id (written unsigned) | +21 |
 | `use_spell` | id/hex 8 | the spell it casts when used (0 none) (refers to spells) | +22 |
 | `use_spell_name` | info |  |  |
 | `use_level` | u8 | that spell's level (1-4) | +23 |
+| `area` | u8 (virtual) | a weapon's area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting): 0 none, 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3. Not stored of its own: it is the modifier of kind 23 (read from the first pair of kind 23; written into it, or into the first free pair; an empty cell leaves the modifier columns as they are; an area that disagrees with a kind-23 pair in the same row is an error) | +14..+21 |
+| `area_name` | info | the area in words |  |
 | `icon_offset` | info | the icon's byte offset in ITEM_CG.DAT, for reading: the writer ignores it; which icon an item shows is the art table item_icons (DATA_TABLES.md §9a), whose writer works these offsets out from ITEM_CG.DAT as built | X011 icon offsets (u32 per item; copies in X021, X026) |
 
 ### spells
