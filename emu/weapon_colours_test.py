@@ -79,9 +79,9 @@ M80 = 0x20                                                                      
 
 
 def c_texel(x, v, colw):
-    """the C's integer rule for one texel: x the texel, v the list entry (role << 12 | inverse reference), colw the role's colour word"""
+    """the C's integer rule for one texel: x the texel, v the texture's reference byte, colw the role's colour word"""
     if not x & 0x8000 or x == 0x8000: return x
-    y = min(333, ((x & 31) * 77 + (x >> 5 & 31) * 151 + (x >> 10 & 31) * 28) * (v & 0xFFF) >> 12)
+    y = min(333, ((x & 31) * 77 + (x >> 5 & 31) * 151 + (x >> 10 & 31) * 28) * (33693 // v) >> 12)
     out = 0x8000
     for c in (0, 5, 10): out |= min(31, ((colw >> c & 31) * y + 128) >> 8) << c
     return out
@@ -126,19 +126,22 @@ def run_textured(R, code, fn, label, mesh, lists, textures, unit, item, spec, mo
             want = WC.word(WCG.resolve(spec, cd)) if cd else struct.unpack_from('>H', mesh, at + 12 * i + 6)[0]
             if got != want: ok = False; print(f'    polygon {i} of the record at {ro:#x}: {got:04X} want {want:04X}')
         t = t0_
-        for step, v in tex:
-            t += step; listed.add(t)
+        for b0, ref in tex:
+            t += b0 >> 4
+            if not b0 & 15: continue
+            listed.add(t)
             w, h, px = textures[t]
-            colw = WC.word(WCG.resolve(spec, v >> 12))
-            wantpx = [c_texel(x, v, colw) for x in px]
+            v = b0 & 15
+            colw = WC.word(WCG.resolve(spec, v))
+            wantpx = [c_texel(x, ref, colw) for x in px]
             got = [wr.get(0x05C00000 + cg[t] * 8 + 2 * i, x) for i, x in enumerate(px)]
             bad = sum(1 for g, x in zip(got, wantpx) if g != x)
             # the builder's float rule on the same texels (weaponcolour._tint): within 2 per channel
-            col = WCG.resolve(spec, v >> 12)
+            col = WCG.resolve(spec, v)
             fl = WC._tint(px, col)
             far = sum(1 for g, f in zip(got, fl) if (g & 0x8000) != (f & 0x8000) or any(abs((g >> c & 31) - (f >> c & 31)) > 2 for c in (0, 5, 10)))
             if bad or far: ok = False
-            print(f'    texture {t}: {w}x{h} role {v >> 12}: {len(px) - bad}/{len(px)} equal the C rule, {far} further than 2 from weaponcolour._tint')
+            print(f'    texture {t}: {w}x{h} role {v}: {len(px) - bad}/{len(px)} equal the C rule, {far} further than 2 from weaponcolour._tint')
     other = sum(1 for k, (w, h, px) in enumerate(textures) if k not in listed
                 for i, x in enumerate(px) if wr.get(0x05C00000 + cg[k] * 8 + 2 * i, x) != x)
     print(f'    texels of the {len(textures) - len(listed)} unlisted textures changed: {other}')
