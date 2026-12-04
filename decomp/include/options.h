@@ -747,7 +747,7 @@
 /* X002 0x0602BC84 (x002_can_equip, export 42; every equip, give-and-equip, shop and equip-picker test calls it): a character
  * (id 0-59) may equip only the one weapon type the build's seed draws for them out of their own (record +0x5A-0x5D); 0 off,
  * else the seed (1 - 2147483647, the catalog's valued switch SINGLE_WEAPON from the item's "seed" setting). A function, not
- * save data (the user, 12 Nov 2026). Catalog single-weapon */
+ * save data (the user, 12 Nov 2026). The draw is decomp/include/single_weapon.h's; the Saturn build runs it in X039 (x039_single_refuses, 0x060C0510), X002 has no room (4 Dec 2026). Catalog single-weapon */
 #ifndef OPT_SINGLE_WEAPON
 #define OPT_SINGLE_WEAPON 0
 #endif

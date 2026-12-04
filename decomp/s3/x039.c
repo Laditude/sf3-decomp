@@ -762,3 +762,16 @@ ORIG(0x060C6B18) s32 x039_fac_pick(u8 *g, s32 mode)
     return fast ? 5 : 10;
 }
 #endif
+
+#if OPT_SINGLE_WEAPON
+#include "single_weapon.h"
+/* OPT_SINGLE_WEAPON: whether item type t is a weapon the character's one weapon type (single_weapon.h) excludes, called by X002's x002_can_equip (SW_REFUSES) by address:
+ * X002 has no room for the draw's code. In the dead tail of pcm_obj_create's slot (0x060C0440, 404 bytes, its C 204: free from
+ * 0x060C050C to 0x060C05D4) */
+HELPER(0x060C0510)
+__attribute__((noinline, noclone))
+ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
+{
+    return sw_refuses(r, id, t);
+}
+#endif

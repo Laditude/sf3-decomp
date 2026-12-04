@@ -1,4 +1,4 @@
-"""Single Weapon (3 Dec 2026, catalog single-weapon; decomp/s3/x002.c x002_single_type, OPT_SINGLE_WEAPON): the weapon type the build's
+"""Single Weapon (3 Dec 2026, catalog single-weapon; decomp/include/single_weapon.h sw_single_type, called by X002 x002_can_equip through X039 x039_single_refuses, OPT_SINGLE_WEAPON): the weapon type the build's
 seed gives a character, the same draw the engine makes.
 
     draw_type(seed, id, own)   own: the character's own weapon types (record +0x5A-0x5D: the class row's +115..+118), 0 ended
