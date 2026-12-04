@@ -341,14 +341,14 @@ def main():
             check(f'merge ({label}): the move {mv[0]} -> {mv[1]} stays in S3, scene and entry kept', (bank(), scene()), (0, (mv[1], 5)))
             g_all = sum(golds)
             want_g = min(g_all, 999999)
-            check(f'merge ({label}) after: Julian's purse (the live gold)', c.rl(gs + 0x0C), want_g)
+            check(f"merge ({label}) after: Julian's purse (the live gold)", c.rl(gs + 0x0C), want_g)
             n_all = sum(items)
             want_n = min(n_all, cap)
             check(f'merge ({label}) after: the item count in the live storage', cnt(DEPOT, item), want_n)
             # what does not fit stays in the force's own store (Synbios's first, then Medion's: forces 1 then 2)
             r0 = max(0, golds[2] + golds[0] - 999999); r1 = max(0, min(999999, golds[2] + golds[0]) + golds[1] - 999999)
             i0 = max(0, items[2] + items[0] - cap); i1 = max(0, min(cap, items[2] + items[0]) + items[1] - cap)
-            check(f'merge ({label}) after: the rest left in Synbios's and Medion's stores (gold)', (c.rl(stores[0]), c.rl(stores[1])), (r0, r1))
+            check(f"merge ({label}) after: the rest left in Synbios's and Medion's stores (gold)", (c.rl(stores[0]), c.rl(stores[1])), (r0, r1))
             check(f'merge ({label}) after: the rest left in their stores (items)',
                   (cnt(stores[0] + 4, item), cnt(stores[1] + 4, item)), (i0, i1))
             check(f'merge ({label}) after: every force on the one store, done bit set', (camp_bind(), m['seq'] in done_bits()),
