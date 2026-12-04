@@ -208,7 +208,12 @@ s32 x007_mon_sheet(s32 id);
 #ifndef OPT_MENU_SMART_TARGET
 #define OPT_MENU_SMART_TARGET 0
 #endif
-#define X007_TIGHT          (OPT_RESTORED_FRIENDSHIPS || OPT_MENU_BATTLE_SKIP || OPT_MENU_SMART_TARGET)
+#ifndef OPT_WIDE_MONSTER_IDS
+#define OPT_WIDE_MONSTER_IDS 0
+#endif
+/* (dbr 4 Dec 2026) Wide monster ids with Retail debug mode on (the debug code's own bytes kept) was 18 bytes over the room in the all-in-one: the same
+ * rewrites then apply. With the debug code stripped, or WMID off, nothing changes */
+#define X007_TIGHT          (OPT_RESTORED_FRIENDSHIPS || OPT_MENU_BATTLE_SKIP || OPT_MENU_SMART_TARGET || (OPT_WIDE_MONSTER_IDS && !OPT_STRIP_DEBUG))
 #define ALL_UNITS(id)       (id) = 0; (id) <= 0xBB; (id) = (id) == 59 ? 0x80 : (id) + 1
 #define PAD                 (*(volatile s16 *)0x060214AC)  /* the buttons held */
 #define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
