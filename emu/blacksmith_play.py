@@ -1,0 +1,477 @@
+"""The Blacksmith mod in real play (OPT_BLACKSMITH; the owner's spec Work/incoming/blacksmith_2026-11-27/blacksmith_mod.tsv, 4 Dec 2026), on the all-in-one
+Definitive built with the switch, in Beetle: one of the owner's real Scenario 3 saves continued (emu/reserves_play.py's boot), a blacksmith scene asked for
+from the field (SYNTHETIC: a scene request, as reserves_play --hq), the smith talked to (emu/npc_visit.py's targets), and each choice played to its end,
+every result read from RAM (not from pictures).
+
+    python -I emu/blacksmith_play.py IMAGE.cue OUT --bram SAVES.bin --file NAME [--scene ROW[:ENTRY]] [--case menu,craft,reforge,request]
+                                      [--gold N] [--cart none|4mb] [--frames N]
+
+Cases (each from the same loaded state, written to OUT/loaded.state):
+  menu     the menu's record (X027 0x0607E3C0: the label words +0xF4.. = 0x81D 0x81E 0x22 0x820), Temper not selectable (right does not move the cursor),
+           cancel closes it
+  craft    Craft: the first member with a material in the bag (the save's own, else SYNTHETIC: material 101 put in the leader's first bag slot, said), the
+           order made (flag bytes 0x600/0x610), the gold taken = the row's price, the material gone
+  reforge  Reforge: a crafted weapon in a bag slot (the save's own, else SYNTHETIC), the order made, the gold taken = the row's crafting price + 1/4 of
+           the material's purchase price, the weapon gone
+  request  Request: the list (BS_LIST / BS_PRICE) against the model (every craftable item the leader can equip, price + 1/2 the material's), the first
+           item bought, the gold taken, the item in a bag
+Exit 1 when a check fails."""
+import os, sys, struct, argparse
+os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import reserves_play as RP                                 # noqa: E402
+import one_room_play as OR                                 # noqa: E402
+import config_page_play as C                               # noqa: E402
+import save_stages_play as P                               # noqa: E402
+import save_unified as U                                   # noqa: E402
+from sf3save import decode                                 # noqa: E402
+import npc_visit as NV                                     # noqa: E402
+
+GSP, CHARS, FLAGS = 0x0602A054, 0x06033BE0, 0x06030FA0
+# X027's variables (decomp/s3/x027.c)
+WIN_LIST, WIN_P, WIN_FACE, WIN_D940, LIST_CURSOR = 0x0607CEB0, 0x0607CEB8, 0x0607CEB4, 0x0607CEBC, 0x0607CEC8
+MEMBERS, MEMBER_N, ORDER, ITEMS7, MSG2 = 0x0607EFC0, 0x0607F03A, 0x0607F070, 0x0607EFA0, 0x0607F074
+BS_MENU, BS_REFORGE, BS_IN, BS_N, BS_LIST, BS_PRICE = 0x0607E3C0, 0x0607E4D0, 0x0607E4D4, 0x0607E4D8, 0x0607E880, 0x0607E980
+MATERIALS, ITEMS = 0x0607D830, 0x0602D54C
+X027_BASE = 0x06078000
+
+
+def s16(v): return v - 0x10000 if v & 0x8000 else v
+
+
+class BS(RP.Run):
+    def __init__(self, a):
+        """the boot is one_room_play's (the one Gabriel's room, 28 Nov: the menu's Load, the file list): the save is the only file in the internal backup RAM"""
+        f = next((f for f in U.bram_files(open(a.bram, 'rb').read()) if f['name'] == a.file), None)
+        if not f: sys.exit(f'{a.file}: not in {a.bram}')
+        data, _ = decode(f['data'])
+        self.save, self.a, self.lines, self.fails, self.k = data, a, [], 0, 0
+        os.makedirs(a.out, exist_ok=True)
+        a.cue, a.frames_ = os.path.abspath(a.image), a.frames
+        C.OUT = a.out
+        raw = P.bram_image([(f['name'].encode(), f['comment'], f['date'], data)])
+        self.p = OR.Play(a, 'bsm', raw=raw)
+        self.h = self.p.h
+        from libretro_host import PAD
+        self.PAD = PAD
+        self.talk, self.back = None, None
+        self.scene = struct.unpack_from('>h', data, 12 + 0x10)[0]
+        self.say(f'real-play save: the owner save {a.file} from {os.path.basename(a.bram)} (word {struct.unpack_from(">I", data, 8)[0]:#x}, scene {self.scene}), the only file in the internal backup RAM')
+
+    def boot(self, at_load=None):
+        """power-on, the title, Start, S3's Gabriel's room, its wake-up lines, the menu (the cursor on Load: this scenario has saves), Load, the file (the
+        only one), confirm until the save's scene shows (then its own events: settle())"""
+        p = self.p
+        if p.boot_to_room() is None: self.say('NOT LOADED: no Gabriel room'); return False
+        OR.to_menu(p); p.run(60); p.run(40)
+        p.r.shot('menu_load')
+        p.tap('B', 60)
+        p.r.shot('files')
+        for t in range(self.a.frames_):
+            p.step(('B',) if t % 40 in range(20, 24) else ())
+            w = p.where()
+            if w and w[1] == self.scene and not p.in_room() and t > 200:
+                self.say(f'frame {t}: the file scene {self.scene} (entry {w[2]})'); p.run(300); return True
+        self.say(f'NOT LOADED: scene {self.scene} not reached'); self.shot('not_loaded')
+        return False
+
+    # ---- memory ---------------------------------------------------------------------------------------------------
+    def gold(self): return struct.unpack('>i', self.h.read(self.gs() + 12, 4))[0]
+    def set_gold(self, v): self.h.write(self.gs() + 12, struct.pack('>i', v))
+    def rec(self, i): return CHARS + 0xB0 * i
+    def items(self, i): return [self.h.r16(self.rec(i) + 44 + 2 * k) for k in range(6)]
+    def set_item(self, i, slot, v): self.h.write(self.rec(i) + 44 + 2 * slot, struct.pack('>H', v))
+    def price(self, item): return self.h.r16(ITEMS + 24 * (item & 0x1FF))
+    def order(self): return (self.h.r16(ORDER))
+
+    def table(self):
+        """MATERIALS rows from RAM: [(material, type, [(weapon, weight)...], price)]"""
+        h, rows, p = self.h, [], MATERIALS
+        while h.r16(p) != 0xFFFF:
+            b = h.read(p, 40)
+            w = [(struct.unpack_from('>H', b, 4 + 4 * k)[0], struct.unpack_from('>H', b, 6 + 4 * k)[0]) for k in range(8)]
+            rows.append((struct.unpack_from('>H', b, 0)[0], struct.unpack_from('>H', b, 2)[0], [x for x in w if x[0]], struct.unpack_from('>I', b, 36)[0]))
+            p += 40
+        return rows
+
+    def material_of(self, item):
+        for m, t, ws, pr in self.table():
+            if any(w == item for w, _ in ws): return m
+        return 0
+
+    def x027_up(self):
+        return self.h.r32(X027_BASE) == 0x060 << 20 | 0x7B608 or True
+
+    # ---- driving --------------------------------------------------------------------------------------------------
+    def buttons_known(self):
+        if self.talk is None: self.talk, self.back = NV.buttons(self.h)
+
+    def advance(self, cond, frames, tag):
+        """frames run until cond() holds: a text typing is held, one waiting for a button tapped; returns the frame or None"""
+        h = self.h
+        self.buttons_known()
+        for f in range(frames):
+            if cond(): return f
+            st = NV.text_state(h)
+            if st == 'typing': self.run(1, (self.talk,))
+            elif st == 'wait': self.tap(self.talk, 4)
+            else: self.run(1)
+        self.say(f'  (timeout waiting for {tag})')
+        return None
+
+    def menu_words(self):
+        return [self.h.r32(BS_MENU + 0xF4 + 4 * k) for k in range(4)]
+
+    def menu_up(self):
+        return self.menu_words() == [0x81D, 0x81E, 0x22, 0x820] and self.h.r32(BS_IN) == 1
+
+    def find_smith(self):
+        """talk to each target of the room until the Blacksmith menu is up: the target"""
+        h = self.h
+        self.buttons_known()
+        tried = set()
+        for rnd in range(2):
+            for t in NV.targets(h):
+                key = (t['kind'], t['id'])
+                if key in tried: continue
+                tried.add(key)
+                h.write(BS_MENU + 0xF4, bytes(16)); h.write(BS_IN, bytes(4))
+                if not NV.place(h, t): continue
+                self.run(2); self.tap(self.talk, 5)
+                for f in range(900):
+                    if self.menu_up():
+                        self.run(30)
+                        self.smith = t
+                        self.say(f'the Blacksmith menu: {NV.name(t)} (talk row {t["row"]:08X}, action {t["action"]:08X}), after {f} frames')
+                        return t
+                    st = NV.text_state(h)
+                    if st == 'typing': self.run(1, (self.talk,))
+                    elif st == 'wait': self.tap(self.talk, 5)
+                    elif NV.is_idle(h) and f > 60: break
+                    elif f % 90 == 89: self.tap(self.back, 5)
+                    else: self.run(1)
+                self.settle(600)
+        return None
+
+    def member_list_up(self): return self.h.r32(WIN_LIST) != 0
+    def slot_pick_up(self): return self.h.r32(WIN_D940) != 0
+    def my_list_up(self): return self.h.r32(LIST_CURSOR) != 0 and self.h.r32(WIN_LIST) == 0
+
+    # ---- the cases -----------------------------------------------------------------------------------------------------
+    LAST_DIR = 0x0606D90C
+
+    def press_menu(self, d):
+        self.tap(d, 12)
+        return self.h.r32(self.LAST_DIR)
+
+    def case_menu(self, a, lead):
+        w = self.menu_words()
+        self.check(w == [0x81D, 0x81E, 0x22, 0x820], f'the menu record labels (+0xF4..): Craft 0x81D, Reforge 0x81E, Temper 0x22 (never reached), Request 0x820 = {[hex(x) for x in w]}')
+        self.check(self.press_menu('RIGHT') == 0, 'right (Temper): the cursor stays on the first icon (X021 LAST_DIR 0)')
+        self.check(self.press_menu('LEFT') == 1, 'left: Reforge (LAST_DIR 1)')
+        self.check(self.press_menu('DOWN') == 3, 'down: Request (LAST_DIR 3)')
+        self.check(self.press_menu('UP') == 0, 'up: Craft (LAST_DIR 0)')
+        self.shot('menu_cursor')
+        self.tap(self.back, 10)
+        self.advance(lambda: NV.is_idle(self.h), 900, 'the talk over')
+        self.check(NV.is_idle(self.h), 'cancel closes the menu and the talk ends (the field loop idles)')
+
+    # ---- driving the screens -------------------------------------------------------------------------------------------
+    def question_up(self): return self.h.r32(0x0606E138) not in (0, 0x80000000)          # X021's yes/no windows (Q_WIN)
+
+    def pump(self, cond, frames, tag, yes=True, hold=False):
+        """frames run until cond() holds: a text typing is held, one waiting for a button tapped, a yes/no question answered Yes (the first icon)"""
+        h = self.h
+        self.buttons_known()
+        for f in range(frames):
+            if cond(): return f + 1
+            st = NV.text_state(h)
+            if yes and self.question_up(): self.tap(self.talk, 8)
+            elif st == 'typing' and hold: self.run(1, (self.talk,))
+            elif st == 'wait': self.tap(self.talk, 4)
+            else: self.run(1)
+        self.say(f'  (timeout waiting for {tag})')
+        return None
+
+    def dump(self, tag):
+        h = self.h
+        self.say(f'  [{tag}] WIN_LIST {h.r32(WIN_LIST):#x} WIN_D940 {h.r32(WIN_D940):#x} CUR {h.r32(LIST_CURSOR):#x} WIN_P {h.r32(WIN_P):#x} ORDER {h.r16(ORDER):#x} text {NV.text_state(h)} Q {h.r32(0x0606E138):#x}')
+        self.shot('dump_' + tag.replace(' ', '_'))
+
+    def members(self):
+        return [s16(self.h.r16(MEMBERS + 2 * k)) for k in range(self.h.r16(MEMBER_N))]
+
+    def pick_member(self, uid):
+        """the member list up: the cursor moved down to member uid, confirmed"""
+        ms = self.members()
+        if uid not in ms:
+            self.say(f'  member {uid} is not in the list {ms}'); return False
+        self.run(20)
+        for _ in range(ms.index(uid)): self.tap('DOWN', 10)
+        self.run(10); self.shot(f'member_{uid}')
+        self.tap(self.talk, 6)
+        return True
+
+    def pick_slot(self, uid, slot):
+        """the slot picker up: the cursor (it starts at the first bag slot; right goes round the filled slots) moved to slot, confirmed"""
+        items = self.items(uid)
+        filled = [k for k in range(6) if items[k] & 0x1FF]
+        start = 2 if any(k >= 2 for k in filled) else 0
+        while start not in filled: start = (start + 1) % 6
+        i0, i1 = filled.index(start), filled.index(slot)
+        self.run(20)
+        for _ in range((i1 - i0) % len(filled)): self.tap('RIGHT', 10)
+        self.run(10); self.shot(f'slot_{uid}_{slot}')
+        self.tap(self.talk, 6)
+
+    def gold_check(self, g0, expect, what):
+        g1 = self.gold()
+        self.check(g0 - g1 == expect, f'{what}: gold {g0} -> {g1} (taken {g0 - g1}, expected {expect})')
+
+    def order_bytes(self):
+        return self.h.read(FLAGS + 0xC0, 1)[0] << 8 | self.h.read(FLAGS + 0xC2, 1)[0]
+
+    def kind(self, item): return self.h.read(ITEMS + 24 * (item & 0x1FF) + 2, 1)[0]
+
+    def craft_row(self, who, mat):
+        """x027_choose's row: (the row's weapons, its price) or None, the rules of decomp/s3/x027.c (the first row whose type is any (0x81) or the kind of a worn
+        weapon, else the first whose type is one of the member's eight at record +0x5A)"""
+        h, rec = self.h, self.rec(who)
+        kinds = [self.kind(h.r16(rec + 44)), self.kind(h.r16(rec + 46))]
+        skills = list(h.read(rec + 0x5A, 8)) + [0x81]
+        rows = [r for r in self.table() if r[0] == mat]
+        for r in rows:
+            if r[1] == 0x81 or r[1] in kinds: return r
+        for r in rows:
+            if r[1] in skills: return r
+        return None
+
+    def talk_again(self):
+        """a scene change (the order's ready flag 0x210 clears with it) and the smith talked to again at the place found: True when placed"""
+        h = self.h
+        row = h.r16(self.gs() + 0x10)
+        at = self.request(row, 0)
+        self.say(f'SYNTHETIC: the scene row {row} asked for again (a scene change; now {at})')
+        self.settle()
+        h.write(BS_MENU + 0xF4, bytes(16)); h.write(BS_IN, bytes(4))
+        if not NV.place(h, self.smith): return False
+        self.run(2); self.tap(self.talk, 5)
+        return True
+
+    def finish_order(self, tag):
+        """the order made (flag bytes 0x600 / 0x610), the party out of the room and back: the smith hands it over: the first member of the list
+        takes it. Returns (the weapon, the member who took it)"""
+        order = self.order_bytes()
+        self.say(f'{tag}: the order kept: item {order:#x}')
+        self.pump(lambda: NV.is_idle(self.h), 1800, 'the talk over')
+        if not self.talk_again():
+            self.check(False, f'{tag}: the smith again'); return order, None
+        return order, True
+
+    # ---- the cases -----------------------------------------------------------------------------------------------------
+    def case_craft(self, a, lead):
+        h, mats = self.h, {m for m, _, _, _ in self.table()}
+        act = self.members_from_force()
+        src = next(((u, k, x & 0x1FF) for u in act for k, x in enumerate(self.items(u)) if (x & 0x1FF) in mats), None)
+        if not src:
+            self.set_item(lead, 2, 101)
+            self.say(f'SYNTHETIC: material 101 (Large Mithril) put in the leader {lead} first bag slot (no member holds one): {self.items(lead)}')
+            src = (lead, 2, 101)
+        holder, slot, mat = src
+        who = lead
+        self.say(f'Craft: member {holder} holds material {mat} in slot {slot}; forging for member {who}')
+        exp = self.craft_row(who, mat)
+        g0 = self.gold()
+        n0 = self.items(holder)
+        self.tap(self.talk, 6)                                     # the first icon: Craft
+        if not self.pump(self.member_list_up, 900, 'the member list'): return self.check(False, 'Craft: no member list')
+        self.pick_member(holder)
+        if not self.pump(self.slot_pick_up, 900, 'the slot picker'): self.dump('craft no slot'); return self.check(False, 'Craft: no slot picker')
+        self.pick_slot(holder, slot)
+        if not self.pump(self.member_list_up, 1500, 'the forge member list'): return self.check(False, 'Craft: no forge member list')
+        self.pick_member(who)
+        self.pump(lambda: self.gold() != g0, 2400, 'the payment')
+        self.pump(lambda: self.order_bytes() != 0, 1200, 'the order kept')
+        self.run(20); self.shot('crafted')
+        order = self.order_bytes()
+        self.say(f'Craft: order {order:#x}; the holder\'s items {[hex(x) for x in self.items(holder)]}')
+        if exp:
+            self.gold_check(g0, exp[3], f'Craft: the row\'s price (material {mat}, type {exp[1]:#x})')
+            self.check(order in [w for w, _ in exp[2]], f'Craft: the order {order:#x} is one of the row\'s weapons {[hex(w) for w, _ in exp[2]]}')
+        self.check(mat not in [x & 0x1FF for x in self.items(holder)] or [x & 0x1FF for x in n0].count(mat) > 1, f'Craft: the material {mat} left the holder items {[hex(x) for x in n0]} -> {[hex(x) for x in self.items(holder)]}')
+        self.after_order('Craft', order)
+
+    def members_from_force(self):
+        grp, lead, nib, lv, won = self.force()
+        return [i for i in range(60) if nib[i] == grp]
+
+    def after_order(self, tag, order):
+        """the party out of the room and back, the smith hands the order over (flag 0x210 cleared by the scene change): the first member takes it"""
+        h = self.h
+        self.pump(lambda: NV.is_idle(h), 2400, 'the talk over')
+        if not self.talk_again():
+            return self.check(False, f'{tag}: the smith again')
+        self.say(f'{tag}: the smith again: the order bytes {self.order_bytes():#x}')
+        # an order waiting: the delivery runs first (the member list, then the menu)
+        if not self.pump(self.member_list_up, 1500, 'the delivery member list'):
+            return self.check(False, f'{tag}: no delivery member list')
+        who = next((u for u in self.members() if self.items(u)[5] == 0), self.members()[0])
+        before_all = {u: self.items(u) for u in self.members()}
+        before = self.items(who)
+        self.say(f'{tag}: handed to member {who} (the first with a free last bag slot; the list {self.members()})')
+        self.pick_member(who)
+        self.pump(lambda: self.menu_up() and self.order_bytes() == 0 and not self.member_list_up(), 2400, 'the menu after the delivery')
+        self.run(30)
+        after = self.items(who)
+        self.shot('delivered')
+        got = [u for u in self.members() if order in [x & 0x1FF for x in self.items(u)] and order not in [x & 0x1FF for x in before_all[u]]]
+        self.check(got == [who], f'{tag}: item {order:#x} went to member(s) {got}: wanted {who}; its items now {[hex(x) for x in after]} (before {[hex(x) for x in before]})')
+        self.check(self.order_bytes() == 0, f'{tag}: the order cleared ({self.order_bytes():#x})')
+
+    def case_reforge(self, a, lead):
+        h, rows = self.h, self.table()
+        crafted = {w for _, _, ws, _ in rows for w, _ in ws}
+        act = self.members_from_force()
+        src = next(((u, k, x & 0x1FF) for u in act for k, x in enumerate(self.items(u)) if k >= 2 and (x & 0x1FF) in crafted and not (h.read(ITEMS + 24 * (x & 0x1FF) + 3, 1)[0] & 9)), None)
+        if not src:
+            item = rows[0][2][0][0]
+            self.set_item(lead, 2, item)
+            self.say(f'SYNTHETIC: crafted weapon {item:#x} put in the leader {lead} first bag slot (no member holds one in the bag): {[hex(x) for x in self.items(lead)]}')
+            src = (lead, 2, item)
+        holder, slot, item = src
+        mat = self.material_of(item)
+        who = lead
+        self.say(f'Reforge: member {holder} holds crafted weapon {item:#x} in slot {slot} (made from material {mat}); forging for member {who}')
+        exp = self.craft_row(who, mat)
+        g0 = self.gold()
+        n0 = self.items(holder)
+        self.tap('LEFT', 12); self.tap(self.talk, 6)                # the second icon: Reforge
+        if not self.pump(self.member_list_up, 900, 'the member list'): return self.check(False, 'Reforge: no member list')
+        self.pick_member(holder)
+        if not self.pump(self.slot_pick_up, 900, 'the slot picker'): return self.check(False, 'Reforge: no slot picker')
+        self.pick_slot(holder, slot)
+        if not self.pump(self.member_list_up, 1500, 'the forge member list'): return self.check(False, 'Reforge: no forge member list')
+        self.pick_member(who)
+        self.pump(lambda: self.gold() != g0, 2400, 'the payment')
+        self.pump(lambda: self.order_bytes() != 0, 1200, 'the order kept')
+        self.run(20); self.shot('reforged')
+        order = self.order_bytes()
+        self.say(f'Reforge: order {order:#x}; the holder items {[hex(x) for x in self.items(holder)]}')
+        if exp:
+            want = exp[3] + self.price(mat) // 4
+            self.gold_check(g0, want, f'Reforge: the row price {exp[3]} (type {exp[1]:#x}) + 1/4 of material {mat} price {self.price(mat)}')
+            self.check(order in [w for w, _ in exp[2]], f'Reforge: the order {order:#x} is one of the row weapons {[hex(w) for w, _ in exp[2]]}')
+        self.check(item not in [x & 0x1FF for x in self.items(holder)] or [x & 0x1FF for x in n0].count(item) > 1, f'Reforge: the crafted weapon {item:#x} left the holder items {[hex(x) for x in n0]} -> {[hex(x) for x in self.items(holder)]}')
+        self.after_order('Reforge', order)
+
+    def model_request(self, uid):
+        """the Request list the rules give: every weapon of every MATERIALS row that X002's equip test (export 42, sh2emu on the saved state) lets member uid
+        have, with its price + 1/2 of the material's"""
+        from beetle import load
+        import tempfile
+        f = os.path.join(os.environ.get('TMP', '.'), 'bsm_model.state')
+        open(f, 'wb').write(self.h.state_bytes())
+        c = load(f); c = c[0] if isinstance(c, tuple) else c
+        out = []
+        for m, t, ws, pr in self.table():
+            for w, _ in ws:
+                if c.call(0x0602A1F8, uid, w) == 0: out.append((w, self.price(w) + self.price(m) // 2))
+        return out
+
+    def case_request(self, a, lead):
+        h = self.h
+        who = lead
+        want = self.model_request(who)
+        self.say(f'Request: the model lists {len(want)} items for member {who}')
+        g0 = self.gold()
+        n0 = self.items(who)
+        self.tap('DOWN', 12); self.tap(self.talk, 6)                 # the fourth icon: Request
+        if not self.pump(self.member_list_up, 900, 'the member list'): return self.check(False, 'Request: no member list')
+        self.pick_member(who)
+        if not self.pump(self.my_list_up, 900, 'the list'): return self.check(False, 'Request: no list')
+        self.run(40); self.shot('list')
+        got = []
+        for k in range(h.r32(BS_N)):
+            w = h.r16(BS_LIST + 2 * k)
+            got.append((w, h.r16(BS_PRICE + 2 * k)))
+        self.say(f'Request: the list holds {len(got)} items: ' + ', '.join(f'{w:#x}:{p}' for w, p in got))
+        self.check(got == want, f'Request: the list = the model ({len(got)} vs {len(want)} items, names and prices in the table order)')
+        # a few moves: down twice then up once (the cursor and the description), then confirm the item under it
+        self.tap('DOWN', 10); self.tap('DOWN', 10); self.tap('UP', 10); self.shot('list_cursor')
+        w1, p1 = got[1]
+        self.tap(self.talk, 6)                                       # confirm: the price question (Yes), the payment
+        self.pump(lambda: self.gold() != g0, 1800, 'the payment')
+        self.run(10)
+        self.gold_check(g0, p1, f'Request: item {w1:#x} at its price + 1/2 of its material')
+        if not self.pump(self.member_list_up, 900, 'the delivery list'): return self.check(False, 'Request: no delivery member list')
+        self.run(20); self.shot('delivery')
+        first = next((u for u in self.members() if self.items(u)[5] == 0), self.members()[0])
+        before = self.items(first)
+        self.say(f'Request: handed to member {first} (the first with a free last bag slot)')
+        self.pick_member(first)
+        self.pump(lambda: NV.is_idle(h) and self.order_bytes() == 0, 2400, 'the talk over')
+        self.run(30)
+        after = self.items(first)
+        self.shot('delivered')
+        self.check(w1 in [x & 0x1FF for x in after] and w1 not in [x & 0x1FF for x in before],
+                   f'Request: item {w1:#x} is in member {first} items now {[hex(x) for x in after]} (before {[hex(x) for x in before]})')
+        self.check(self.order_bytes() == 0, f'Request: the order cleared ({self.order_bytes():#x})')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('image'); ap.add_argument('out')
+    ap.add_argument('--bram', required=True); ap.add_argument('--file', required=True)
+    ap.add_argument('--scene', default='66:0', help='the scene row (S3: 66 X1BEERIN, 91 X1HOWIN, 114 X1LEMIN2, 167 X1SHOP_T)')
+    ap.add_argument('--case', default='menu,craft,reforge,request')
+    ap.add_argument('--gold', type=int, default=0, help='SYNTHETIC: the gold set (0: the save\'s own)')
+    ap.add_argument('--resume', help='an earlier OUT folder: its menu.state and smith.json instead of the boot (the same image)')
+    ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--cart', default='none', choices=('none', '4mb'))
+    a = ap.parse_args()
+    R = BS(a)
+    h = R.h
+
+    def done():
+        open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(R.lines) + '\n')
+        h.close()
+        return 1 if R.fails else 0
+    import json
+    if a.resume:
+        h.load_state(open(os.path.join(a.resume, 'menu.state'), 'rb').read()); R.run(20)
+        R.smith = json.load(open(os.path.join(a.resume, 'smith.json')))
+        R.smith['cells'] = [tuple(c) for c in R.smith.get('cells', [])]
+        R.buttons_known()
+        lead = R.force()[1]
+        R.say(f'resumed from {a.resume}: the Blacksmith menu state; leader {lead}, gold {R.gold()}')
+        open(os.path.join(a.out, 'menu.state'), 'wb').write(h.state_bytes())
+    else:
+        if not R.boot(None): R.fails += 1; return done()
+        R.settle(); R.shot('loaded')
+        row, _, entry = a.scene.partition(':')
+        at = R.request(int(row, 0), int(entry or '0', 0))
+        R.say(f'SYNTHETIC: scene row {row} asked for from the field (now {at})')
+        R.settle(); R.shot('room')
+        if a.gold:
+            R.set_gold(a.gold); R.say(f'SYNTHETIC: gold set to {a.gold}')
+        grp, lead, nib, lv, won = R.force()
+        act = [i for i in range(60) if nib[i] == grp]
+        R.say(f'the force: group {grp}, leader {lead}, active {R.names(act)}; gold {R.gold()}')
+        for i in act: R.say(f'  {i} items {[hex(x) for x in R.items(i)]}')
+        open(os.path.join(a.out, 'room.state'), 'wb').write(h.state_bytes())
+        t = R.find_smith()
+        if not t:
+            R.check(False, 'no talk target of the room opened the Blacksmith menu'); R.shot('no_menu'); return done()
+        json.dump(t, open(os.path.join(a.out, 'smith.json'), 'w'))
+        R.shot('menu')
+        open(os.path.join(a.out, 'menu.state'), 'wb').write(h.state_bytes())
+    for case in a.case.split(','):
+        h.load_state(open(os.path.join(a.out, 'menu.state'), 'rb').read())
+        R.run(10)
+        R.say(f'--- case {case}')
+        getattr(R, 'case_' + case)(a, lead)
+    return done()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -198,6 +198,7 @@
 #define BS_LABEL(k)        (0x81D + (k))                                /* Craft, Reforge, Temper, Request */
 #define BS_REFORGE         MEMS32(0x0607E4D0)                           /* the order being made is a Reforge */
 #define BS_IN              MEMS32(0x0607E4D4)                           /* the menu is the way in: a cancel goes back to it */
+#define BS_N               MEMS32(0x0607E4D8)                           /* its length */
 #define BS_LIST            ((s16 *)0x0607E880)                          /* the Request list (113 items at most) */
 #define BS_PRICE           ((u16 *)0x0607E980)                          /* and each one's price */
 s32 x027_bs_crafted(s32 item);
@@ -2300,6 +2301,7 @@ ORIG(0x0607900C) s32 x027_bs_request(void)
                     BS_LIST[n] = w;
                     BS_PRICE[n++] = PRICE(w) + PRICE(MAT_KEY(p)) / 2;
                 }
+        BS_N = n;
         x027_windows3_close();
         x027_windows_close(1);
         x003_close_all();
