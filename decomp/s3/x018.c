@@ -1109,11 +1109,44 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_SORT
 #define OPX_SORT
 #endif
+/* Unbroken Music's four towns rows (page 3, after Sort HQ by Level): a bit each of +0x118's high nibble, not stored + 1 (a
+ * nibble has no room for four fields of two bits): the row's value is the bit XOR the build's default (its [2]; read and
+ * stored with CFG_HAS_TOWNS' two XORs below), so a nibble of 0 is the build's default for every place */
+#define OP_TOWN(i, def)     OP_ROW(OP_GS(CFG_B_D), 1, def, 0, 4 + (i), 1)
+#if CFG_HAS_TOWN_HQ
+#define OPR_TOWN_HQ         OP_TOWN(0, OPT_UNBROKEN_MUSIC_HQ == 2)
+#define OPX_TOWN_HQ         CFGT_TOWN_HQ
+#else
+#define OPR_TOWN_HQ
+#define OPX_TOWN_HQ
+#endif
+#if CFG_HAS_TOWN_SMITH
+#define OPR_TOWN_SMITH      OP_TOWN(1, OPT_UNBROKEN_MUSIC_BLACKSMITH == 2)
+#define OPX_TOWN_SMITH      CFGT_TOWN_SMITH
+#else
+#define OPR_TOWN_SMITH
+#define OPX_TOWN_SMITH
+#endif
+#if CFG_HAS_TOWN_PUB
+#define OPR_TOWN_PUB        OP_TOWN(2, OPT_UNBROKEN_MUSIC_PUB == 2)
+#define OPX_TOWN_PUB        CFGT_TOWN_PUB
+#else
+#define OPR_TOWN_PUB
+#define OPX_TOWN_PUB
+#endif
+#if CFG_HAS_TOWN_CHURCH
+#define OPR_TOWN_CHURCH     OP_TOWN(3, OPT_UNBROKEN_MUSIC_CHURCH == 2)
+#define OPX_TOWN_CHURCH     CFGT_TOWN_CHURCH
+#else
+#define OPR_TOWN_CHURCH
+#define OPX_TOWN_CHURCH
+#endif
 #define OP_TEXT             CFGT_TITLES                                                                               \
                             OPX_SPEED OPX_TEXTPAUSE OPX_SHADOW OPX_COLOUR OPX_BRIGHT OPX_TRANS OPX_GUIDE OPX_MESSAGE OPX_SKIP OPX_SMART \
                             OPX_SKY OPX_STRENGTH OPX_SOUND OPX_BSOUNDS OPX_MSOUNDS OPX_MAPSOUNDS OPX_VOICES OPX_ZOOM       \
                             OPX_CAMERA OPX_ORIENTATE OPX_DIFFICULTY                                                       \
-                            OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT
+                            OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT                                    \
+                            OPX_TOWN_HQ OPX_TOWN_SMITH OPX_TOWN_PUB OPX_TOWN_CHURCH
 
 typedef struct {
     u8 n[3];                                /* each page's rows */
@@ -1127,7 +1160,8 @@ ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3
     { OPR_SPEED OPR_TEXTPAUSE OPR_SHADOW OPR_COLOUR OPR_BRIGHT OPR_TRANS OPR_GUIDE OPR_MESSAGE OPR_SKIP OPR_SMART
       OPR_SKY OPR_STRENGTH OPR_SOUND OPR_BSOUNDS OPR_MSOUNDS OPR_MAPSOUNDS OPR_VOICES OPR_ZOOM OPR_CAMERA OPR_ORIENTATE
       OPR_DIFFICULTY
-      OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT }, OP_TEXT };
+      OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT
+      OPR_TOWN_HQ OPR_TOWN_SMITH OPR_TOWN_PUB OPR_TOWN_CHURCH }, OP_TEXT };
 
 #define OP_PAGE_MAX         12                  /* a page's rows at most (page 2: 11; BARS holds 16) */
 struct OpCtx {                                  /* the page on screen (x018_options' stack) */
@@ -1211,6 +1245,8 @@ ORIG(0x06088934) void x018_cfg_open(u32 win, s32 page, OpCtx *c)
             } else {
                 if (OPT(FIX_DIFFICULTY_ORDER) && w[0] == OP_DIFF_AT)
                     b = (b >> 1 | b << 1) & 3;      /* (DIFF_BIT0 is 0x11D: bit 5) */
+                if (CFG_HAS_TOWNS && w[0] == OP_GS(CFG_B_D))
+                    b ^= w[2];                      /* (a towns row: the bit differs from the build's default) */
                 if (b > w[1])
                     b = w[1];
             }
@@ -1236,6 +1272,8 @@ ORIG(0x06088340) s32 x018_cfg_store(s32 k, s32 v)
         x = (m == 0xFF ? pg->levels[v] : v) + 1;
     else if (OPT(FIX_DIFFICULTY_ORDER) && w[0] == OP_DIFF_AT)
         x = (x >> 1 | x << 1) & 3;
+    if (CFG_HAS_TOWNS && !(w[3] & OP_PLUS) && w[0] == OP_GS(CFG_B_D))
+        x ^= w[2];
     *p = (*p & ~m) | x * u;
     return w[0];
 }

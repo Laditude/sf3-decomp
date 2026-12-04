@@ -201,6 +201,22 @@ game.options.tints.value.1	On
 game.options.title.1	Options:
 game.options.title.2	More Options:
 game.options.title.3	Other Options:
+game.options.town_church.help	Town music goes on in the church.
+game.options.town_church.label	Town Music: Church
+game.options.town_church.value.0	Off
+game.options.town_church.value.1	On
+game.options.town_hq.help	Town music goes on in the HQ.
+game.options.town_hq.label	Town Music: HQ
+game.options.town_hq.value.0	Off
+game.options.town_hq.value.1	On
+game.options.town_pub.help	Town music goes on in the pub.
+game.options.town_pub.label	Town Music: Pub
+game.options.town_pub.value.0	Off
+game.options.town_pub.value.1	On
+game.options.town_smith.help	Town music goes on in the blacksmith.
+game.options.town_smith.label	Town Music: Smithy
+game.options.town_smith.value.0	Off
+game.options.town_smith.value.1	On
 game.options.transparency.help	Adjust window transparency.
 game.options.transparency.label	Window Transparency
 game.options.voices.help	Mutes voices.
@@ -1310,8 +1326,22 @@ item.unbroken-music-battle.name	Continues through battle
 item.unbroken-music-battle.summary	The map music doesn't stop when a battle scene is initiated, and continues unbroken while the battle audio doesn't play.
 item.unbroken-music.description	The music continues from where it left off before a combat scene.\n\nThe battle map's music pauses while the combat scene plays its own music, then carries on from the same point, fading back in.
 item.unbroken-music.name	Unbroken Music
-item.unbroken-music.setting.continue_towns.help	The map music doesn't stop when entering a town zone or interior with different standard music (e.g. Blacksmith, Church, HQ). Bunched here: one config setting for each.\n\nPlanned: not built yet, so it changes nothing for now.
-item.unbroken-music.setting.continue_towns.label	Continues in towns (HQ/Blacksmith/Pub/Church)
+item.unbroken-music.setting.towns_blacksmith.choice.off	Off (the room plays its own song)
+item.unbroken-music.setting.towns_blacksmith.choice.on	On (the town music goes on)
+item.unbroken-music.setting.towns_blacksmith.help	The map's music goes on when you walk into the blacksmith instead of the room's own song starting; changeable in play on the options page 3 (Town Music).
+item.unbroken-music.setting.towns_blacksmith.label	Continues in the blacksmith
+item.unbroken-music.setting.towns_church.choice.off	Off (the room plays its own song)
+item.unbroken-music.setting.towns_church.choice.on	On (the town music goes on)
+item.unbroken-music.setting.towns_church.help	The map's music goes on when you walk into the church instead of the room's own song starting; changeable in play on the options page 3 (Town Music).
+item.unbroken-music.setting.towns_church.label	Continues in the church
+item.unbroken-music.setting.towns_hq.choice.off	Off (the room plays its own song)
+item.unbroken-music.setting.towns_hq.choice.on	On (the town music goes on)
+item.unbroken-music.setting.towns_hq.help	The map's music goes on when you walk into the HQ instead of the room's own song starting; changeable in play on the options page 3 (Town Music).
+item.unbroken-music.setting.towns_hq.label	Continues in the HQ
+item.unbroken-music.setting.towns_pub.choice.off	Off (the room plays its own song)
+item.unbroken-music.setting.towns_pub.choice.on	On (the town music goes on)
+item.unbroken-music.setting.towns_pub.help	The map's music goes on when you walk into the pub instead of the room's own song starting; changeable in play on the options page 3 (Town Music).
+item.unbroken-music.setting.towns_pub.label	Continues in the pub
 item.unbroken-music.summary	The music continues from where it left off before a combat scene.
 item.unification-decisions.description	A placeholder that points to docs/UNIFICATION.md, where the unified tables and the points still to decide are written down. It changes nothing in the build. Decisions made there will become items in this group.
 item.unification-decisions.name	Unification decisions

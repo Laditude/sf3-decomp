@@ -928,6 +928,27 @@
 #ifndef OPT_UNBROKEN_MUSIC_BATTLE
 #define OPT_UNBROKEN_MUSIC_BATTLE 0
 #endif
+/* Unbroken Music's settings "Continues in towns" (the user, 23 Nov 2026, the mods sheet: one setting for each of the HQ, the
+ * Blacksmith, the Pub and the Church, bunched in one entry; 24 Nov 2026, round 28: "Default off for all 4"). Four VALUED
+ * switches, one a place: 0 the place is not built, 1 built and off by default, 2 built and on by default. The options page's
+ * four rows (config_page.h CFG_TOWNS_*; page 3) hold the player's choice, as a bit of game state +0x118's high nibble that
+ * differs from the build's default. In effect, X002's scene loop (x002_main) does not send the scene's own music request
+ * on arriving at a scene of that place (x002_town_song: by the song the scene starts) while another song plays, so the town's song
+ * goes on through the HQ, the smithy, the pub and the church, and on the way back the town's own request equals the song
+ * playing and is dropped by 1ST's s1st_sound as ever. A scene script's own music call (x002_play_scene_music) and a
+ * jingle are untouched. Catalog unbroken-music (settings hq, blacksmith, pub, church) */
+#ifndef OPT_UNBROKEN_MUSIC_HQ
+#define OPT_UNBROKEN_MUSIC_HQ 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_BLACKSMITH
+#define OPT_UNBROKEN_MUSIC_BLACKSMITH 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_PUB
+#define OPT_UNBROKEN_MUSIC_PUB 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_CHURCH
+#define OPT_UNBROKEN_MUSIC_CHURCH 0
+#endif
 /* the requests X007 sends with either switch (music ids the id map has no entry for: 0x48-0xEF are free) */
 #define UM_BEGIN            0xEE            /* a combat scene starts (before the map's id is saved) */
 #define UM_END              0xEF            /* it is over: the map's music goes on (sent before 0xF9) */
