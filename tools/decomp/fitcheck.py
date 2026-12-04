@@ -75,6 +75,29 @@ def over_line(unit, why):
     return f'{unit}: NOT LAID OUT: {why[:240]}'
 
 
+_gen_cache = {}
+
+
+def gen_headers(sw, out):
+    """the folder of the generated headers the switches SW need, or None (5 Dec 2026, wcr: a real build writes weapon_colours_gen.h from the
+    linked discs into its header folder (recipes.with_weapon_colours, the compiler's CPATH); every fitcheck before this compiled without it, so
+    WC_ON was off and the data's ~4.2 KB never reached the layout). Here the same writer reads the project's S3 / Premium Disc images
+    (weapon_colours.default_images(): the discs the tests use), once a run; no disc: a failure the run reports, never a silent skip"""
+    if 'WEAPON_COLOURS' not in sw: return None
+    with lock:
+        d = _gen_cache.get(out)
+        if d is None:
+            import weapon_colours
+            d = os.path.join(out, 'gen')
+            os.makedirs(d, exist_ok=True)
+            pal, rows = weapon_colours.item_tables()
+            names, tabs, body = {}, [], {}
+            for i in weapon_colours.default_images(): tabs.append(weapon_colours.models_of(i, names, body))
+            weapon_colours.write_header(pal, rows, weapon_colours.merge(*tabs), os.path.join(d, weapon_colours.GEN_NAME), body)
+            _gen_cache[out] = d
+    return d
+
+
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
     on = set(plan_switches(template, a.enable))
@@ -98,6 +121,8 @@ def check_one(target, a, out, results):
         open(log, 'wb').close()
         env = dict(os.environ, SF3_WORK=app_paths.WORK, BANKS_DIR=banks, BANKS_NEW=copy, BANKS_REF=ROOT, BANKS_COPY_DIRS='tools,emu',
                    BANKS_TMP=tmp, TMP=tmp, TEMP=tmp, TMPDIR=tmp, BANKS_CACHE=os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'))
+        gen = gen_headers(sw, out)
+        if gen: env['CPATH'] = os.pathsep.join(x for x in (gen, env.get('CPATH')) if x)
         tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
         every = ['--scenario', scen, '--switches', ','.join(sw)]
         eall = dict(env, BANKS_ALL='1') if target == 'ALL' else env
