@@ -23,13 +23,12 @@
 #define WC_ON 1
 
 #define WC_DATA __attribute__((section(".orig.0x" "06096E0C"), used, no_reorder))
-static const u32 wc_hash[WC_MODELS] WC_DATA = { WC_HASH_INIT };
+static const u16 wc_hash[WC_MODELS] WC_DATA = { WC_HASH_INIT };                /* the hash's high halfword */
 static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
 static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
 static const u8 wc_idx[WC_MODELS] WC_DATA = { WC_IDX_INIT };
-static const u8 wc_t0[WC_MODELS] WC_DATA = { WC_T0_INIT };
+static const u8 wc_t0[WC_TEXN] WC_DATA = { WC_T0_INIT };                       /* (the models with textures come first in wc_hash[]) */
 static const u16 wc_body_id[WC_BODY_IDS] WC_DATA = { WC_BODY_ID_INIT };
-static const u8 wc_body_rec[WC_BODY_RECS] WC_DATA = { WC_BODY_REC_INIT };
 static const u8 wc_items[] WC_DATA = { WC_ITEMS_INIT };
 static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
 
@@ -41,10 +40,10 @@ static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
 #define WC_CH(C, Y, SH) ({ u32 q_ = ((((C) >> (SH)) & 31) * (Y) + 128) >> 8; (q_ > 31 ? 31 : q_) << (SH); })
 
 /* the model step's last state, for the model m: the weapon part's colours by the worn item (phase 2: its textures tinted too, and
- * the body weapons': Turk's anchor, records WC_BODY_REC of the body list at his model numbers) */
+ * the body weapons': Turk's anchor, found in the body list at his model numbers) */
 static inline __attribute__((always_inline)) void wc_apply(u8 *m)
 {
-    u32 *lt, *e, h, a, t, n, mask, opt[6], i, j, bi, nt, v, x, y, z, c;
+    u32 *lt, *e, h, a, t, n, mask, opt[6], i, j, nt, v, x, y, z, c;
     const u8 *r, *o, *b;
     u16 col[11];
     s32 unit = MEMS16(m + 68), k = MEMS16(m + 74), id = MEMS16(m + 70), body = 0;
@@ -78,9 +77,7 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
     col[9] = opt[4] ? opt[4] : col[7];
     col[10] = opt[5] ? opt[5] : col[1];
     lt = (u32 *)MEM32(MEM32(m));
-    bi = 0;
-    e = body ? (u32 *)lt[0] + 6 * wc_body_rec[0] : (u32 *)lt[k];
-    while (body ? bi < WC_BODY_RECS : e[0] != 0xFFFFFFFF) {
+    for (e = body ? (u32 *)lt[0] : (u32 *)lt[k]; e[0] != 0xFFFFFFFF; e += 6) {
         h = e[1] | e[3] << 16;
         for (i = 0; i < e[1] * 3; i++)
             h = (h ^ MEM32(e[0] + 4 * i)) * 16777619u;
@@ -90,7 +87,7 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
             h = (h ^ (MEM16(e[4] + 12 * i + 2) << 16 | MEM16(e[4] + 12 * i + 6))) * 16777619u;
             h = (h ^ MEM16(e[4] + 12 * i + 10)) * 16777619u;
         }
-        for (j = 0; j < WC_MODELS && wc_hash[j] != h; j++)
+        for (j = 0, h >>= 16; j < WC_MODELS && wc_hash[j] != h; j++)
             ;
         b = j == WC_MODELS ? 0 : wc_roles + wc_off[wc_idx[j]];
         if (b && b[0] == e[3]) {
@@ -128,10 +125,6 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
                 }
             }
         }
-        if (body)
-            e = ++bi < WC_BODY_RECS ? (u32 *)lt[0] + 6 * wc_body_rec[bi] : e;
-        else
-            e += 6;
     }
 }
 #endif
