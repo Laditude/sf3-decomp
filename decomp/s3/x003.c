@@ -2607,7 +2607,7 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
 #if OPT_DEBUG_ROOM
     s32 sel = 0;
     for (;;) {
-        sel = CALLF(0x06088024, s32, (s32, s32))(1, sel);   /* (dbr 4 Dec 2026) the window and cursor are X018's: export 3's
+        CALLF(0x06088024, void, (s32, s32 *))(1, &sel);     /* (dbr 4 Dec 2026) the window and cursor are X018's: export 3's
                                                                pick (the names at 0x0603B608, the row to start on; -1 cancels) */
         s1st_load_wait();
         s1st_frame_wait(1);
@@ -2620,7 +2620,7 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
             CALLF(0x0608800C, void, (void))();
         else if (sel == 2) {
             s1st_load_file(0x1DF, 0x06078000);
-            CALLF(0x06088024, s32, (s32, s32))(0, 0);
+            CALLF(0x06088024, void, (s32, s32 *))(0, 0);
         } else if (sel == 3)
             CALLF(0x06088030, void, (void))();
         else if (sel == 4) {
