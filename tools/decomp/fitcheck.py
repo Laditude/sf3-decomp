@@ -23,6 +23,7 @@ scene file (the defaults' scene files are the images' own concern); a --with run
   --with A,B     switches added to the template's defaults (a switch off by default, e.g. a Tweak, checked for room)
   (3 Dec 2026) the plain run (no --enable, no --sync) also runs `pc_compile`, beside the Saturn builds: SF3PC's tools/pc_check.py
            --changed-since <merge base with main> (PLATFORM_PC; ~5 s a unit warm, 13-18 min cold); "skipped (no SF3PC)" when missing
+  (5 Dec 2026) a run with WEAPON_COLOURS on writes the build's weapon_colours_gen.h from the S3 / Premium Disc images (gen_headers, CPATH), as the builder does
   --sync   ALL with the Synchronology (BANKS_SYNC=1, its 'on' run; 27 Nov 2026): the all-in-one images the builder makes
   --enable ITEM[,ITEM]   catalog items on beside the template's defaults (x018room, 25 Nov 2026: `--enable retail-debug-mode`,
            the Tweak that keeps the debug code: DEBUG_PAD1 on, STRIP_DEBUG off; O83). Unlike --with, an item's plan can
