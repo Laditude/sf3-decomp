@@ -684,8 +684,10 @@ What a save in the cut (the layer's campaign mode `BANK_MODE_CUT`) now writes, a
   campaign (`bank_after_load(&bank_campaign, word)`), which it keeps; any other load (no block, a single scenario's block,
   an original file, an import) marks the campaign unread (version 0), so the layer clears it and takes the word's bank, as
   before. The layer is unchanged (0 bytes: its 36 left stay).
-- Not in it: the PD's X032 (O26: none of the save stages); a mark that tells the list an SF3SYNC file from a single
-  scenario's (it shows "Scen. <n>" of the scenario played; the user's design names "Synchronology" as a label: a question).
+- Not in it: the PD's X032 (O26: none of the save stages).
+- **The list label** (4 Dec 2026, the owner's round 87 SY3 "A)"; was "Scen. <n>" of the scenario played): the details' first row
+  shows "Sync." before the scenario's digit for an SF3SYNC file (`x032_scen_label`: the list record's name at +0 has 'S' at 3 and 'Y'
+  at 4; drawn as an ASCII string at the same x, `FM_SCN_X`, no text bank changed), "Scen." (message 0x2D) for every other file.
 - **Proof** (25 Nov 2026, real play, `emu/sync_save_play.py` on the all-in-one rebuilt with the fix, the playtest image's
   switches and `BANKS_SYNC=1`: Work/tmp/syncsave/img_sync; states from `emu/sync_run.py` on it; the church reached by a
   SYNTHETIC scene request, as banks_s1test.py's save): (1) Synbios in S1's Saraband church after switch 3: SF3SYNC_01,
