@@ -6,6 +6,7 @@
  * finds, the 39 accessors and 12 others it doesn't (tools/decomp/hybrid.py, overflow 0x02709000). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: FPV_STATE, FPV_ACTIVE, FPV_EYE */
 
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a set of values tested as such (GCC's bit
                                                                       test needs libgcc's variable shift) */
@@ -167,9 +168,11 @@ ORIG(0x0603E228) void x005_op_goscript(void);
 ORIG(0x0603E244) void x005_obj_wait_move(u8 *o);
 ORIG(0x0603E280) s32 x005_obj_arrived(u8 *o);
 ORIG(0x0603E2C8) void x005_vm_task(void);
-#if OPT_FIRST_PERSON
+#if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
 ORIG(0x0603D0A0) u32 x005_fp_input(void);
 ORIG(0x0603EA70) void x005_fp_view(u32 mask);
+#endif
+#if OPT_FIRST_PERSON
 ORIG(0x0603EB48) void x005_fp_windows(u8 *gs);
 #endif
 ORIG(0x0603EBAC) void x005_obj_set_pos(u8 *o, s32 x, s32 y, s32 z);
@@ -1333,7 +1336,7 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
             }
         }
     }
-#if OPT_FIRST_PERSON
+#if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
     t = x005_fp_input();                 /* (the zoom button's mask, put back after the camera's frame) */
     x005_camera_update();
     x005_fp_view(t);
@@ -1347,30 +1350,55 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
     }
 }
 
-#if OPT_FIRST_PERSON
+#if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
 /* OPT_FIRST_PERSON, before the camera's frame (x005_vm_task; in the dead tail of x005_instance_draw's slot): in a battle (flag 0x103) X, Y and Z pressed together turn the
  * first-person camera (camera mode GS +0x11E = 3) on or off, once a press: while the three are down the camera's own count
  * (0x06041820, which spaces the zoom button's steps: a step needs it above 10) is held negative, and set to 0 when they are let go.
  * In first person the zoom button's mask (GS +0x10A, X 0x40 unless reconfigured) is 0 for the camera's frame, so it doesn't step the mode; returned for
  * x005_fp_view to put back. Outside a battle mode 3 becomes 0 (the zoom's mode 0). The flags are read from the game state's flag
- * bytes (+0x350 + n / 8, bit n & 7), as X002 export 12 does */
+ * bytes (+0x350 + n / 8, bit n & 7), as X002 export 12 does.
+ * OPT_FIRST_PERSON_VIEW (the field's first person, first_person_view.h): outside a battle, while the cancel button is held (GS
+ * +0x106, B) a press of the view-reset button (GS +0x10C, Y; the edge word 0x060214B0) turns the wish FPV_STATE on or off, and
+ * the view-reset mask is 0 for the camera's frame (so Y doesn't also turn the yaw back), returned in the high half for
+ * x005_fp_view to put back. FPV_ACTIVE: the wish, the camera following an object, no story cutscene (0x116) or scripted camera
+ * (0x10C, 0x10D); then the zoom button's mask is 0 too. In a battle FPV_ACTIVE is 0 */
 HELPER(0x0603D0A0)
 ORIG(0x0603D0A0) u32 x005_fp_input(void)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054);
     s32 *n = (s32 *)0x06041820;
     u32 mask = MEM16(gs + 0x10A);
+#if OPT_FIRST_PERSON_VIEW
+    MEM8(FPV_ACTIVE) = 0;
+#endif
     if (!(gs[0x350 + (0x103 >> 3)] & 1 << (0x103 & 7))) {
         if (gs[0x11E] == 3)
             gs[0x11E] = 0;
+#if OPT_FIRST_PERSON_VIEW
+        if (MEM16(PAD_HELD) & MEM16(gs + 0x106)) {
+            mask |= MEM16(gs + 0x10C) << 16;
+            if (MEM16(PAD_PRESSED) & MEM16(gs + 0x10C))
+                MEM8(FPV_STATE) = MEM8(FPV_STATE) == FPV_ON ? 0 : FPV_ON;
+            MEM16(gs + 0x10C) = 0;
+        }
+        if (MEM8(FPV_STATE) == FPV_ON && MEM32(CAMERA_TARGET) && !(gs[0x350 + (0x10C >> 3)] & 0x30)
+            && !(gs[0x350 + (0x116 >> 3)] & 1 << (0x116 & 7))) {
+            MEM8(FPV_ACTIVE) = 1;
+            MEM16(gs + 0x10A) = 0;
+        }
+#endif
         return mask;
     }
+#if OPT_FIRST_PERSON
     if ((MEM16(PAD_HELD) & 0x70) == 0x70) {
         if (*n >= 0)
             gs[0x11E] = gs[0x11E] == 3 ? 0 : 3;
         *n = -0x10000;
     } else if (*n < 0)
         *n = 0;
+#else
+    (void)n;
+#endif
     if (gs[0x11E] == 3)
         MEM16(gs + 0x10A) = 0;
     return mask;
@@ -1380,27 +1408,48 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
  * or a scripted camera, flags 0x10C and 0x10D, has the camera) the eye put at the object the camera follows, 32 units up (its own
  * sprite there is at the eye, so not drawn), and the point it looks at 256 ahead and 16 down (about 3.6 degrees), the way the
  * camera faces (its yaw, which L and R turn). The camera's angles stay its own (X006 draws from the two points; its ground
- * plane's set-up stalled the game with the pitch level, 15 Nov 2026). X011's info windows first (x005_fp_windows) */
+ * plane's set-up stalled the game with the pitch level, 15 Nov 2026). X011's info windows first (x005_fp_windows).
+ * OPT_FIRST_PERSON_VIEW: the view-reset mask put back too (when x005_fp_input took it); while FPV_ACTIVE the eye FPV_EYE units
+ * above the followed object (the leader), looking the same way, and the object's facing (+8) set to the camera's yaw, so a
+ * step sideways (the walk turns the leader to its heading) leaves it facing what the view faces, for talking and examining */
 HELPER(0x0603EA70)
 ORIG(0x0603EA70) void x005_fp_view(u32 mask)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054), *o = (u8 *)MEM32(CAMERA_TARGET);
-    s32 w[3], k, p;
+    s32 w[3], k, p, up = 0x200000;
     MEM16(gs + 0x10A) = mask;
+#if OPT_FIRST_PERSON_VIEW
+    if (mask >> 16)
+        MEM16(gs + 0x10C) = mask >> 16;
+    if (MEM8(FPV_ACTIVE)) {
+        MEM16(o + 8) = MEM16(CAMERA_YAW);
+        up = FPV_EYE << 16;
+        goto view;
+    }
+#endif
+#if OPT_FIRST_PERSON
     x005_fp_windows(gs);
     if (gs[0x11E] != 3 || !o || gs[0x350 + (0x10C >> 3)] & 0x30 || gs[0x350 + (0x116 >> 3)] & 1 << (0x116 & 7))
         return;
+#else
+    return;
+#endif
+#if OPT_FIRST_PERSON_VIEW
+view:
+#endif
     s1st_15676();
     s1st_09ADC(MEMS16(CAMERA_YAW));
     s1st_09BCC(0, 0x100000, 0x1000000, w);
     s1st_15650();
     for (k = 0; k < 3; k++) {
-        p = MEM32(o + 12 + 4 * k) - (k == 1 ? 0x200000 : 0);
+        p = MEM32(o + 12 + 4 * k) - (k == 1 ? up : 0);
         MEM32(CAMERA_POS + 4 * k) = p;
         MEM32(CAMERA_AT + 4 * k) = p + w[k];
     }
 }
+#endif
 
+#if OPT_FIRST_PERSON
 /* OPT_FIRST_PERSON, each frame from x005_fp_view (in the dead tail of x005_vm_task's slot, after it): the battle's info windows,
  * X011's unit status windows (side 0 at y 39, side 1 at y 201) and its land effect window (y 39), 34 high all, moved 1,024 to
  * the left in first person (camera mode GS +0x11E = 3, which is 0 outside a battle) and back after it: off screen, X003 drawing

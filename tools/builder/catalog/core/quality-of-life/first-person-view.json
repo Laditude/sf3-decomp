@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "first-person-view",
+  "kind": "mod",
+  "status": "planned",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIRST_PERSON_VIEW"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIRST_PERSON_VIEW"
+  ],
+  "x-type": "Graphics",
+  "x-decided": "4 Dec 2026 (the owner, chat): a first person camera mode for non-battle scenes where the player has movement control, activated by holding B and pressing Y; a QoL switch; the most reliable control option (delegated: the game's own walk and camera controls, seen from the eyes; both pads without a setting). Status planned, in no preset: the defaults and the look are the owner's to decide.",
+  "x-built": "4 Dec 2026 (phase 1 prototype, branch first-person-view): engine switch FIRST_PERSON_VIEW (decomp/include/options.h, first_person_view.h). X005 x005_vm_task (0x0603E2C8) with FIRST_PERSON's HELPERs x005_fp_input (0x0603D0A0) and x005_fp_view (0x0603EA70), X006 x006_view_window (0x0604775C). The wish in RAM 0x060FC442 (not saved), in force (0x060FC443) outside battle, cutscenes and scripted cameras; the eye 32 units above the leader, the leader facing the view, the drawn blocks 448 ahead."
+}
