@@ -734,6 +734,17 @@ power-on, never played, and taking them would replace S2's own start records (S2
   word's own layout (S1 21 / S2 40 at +0x23F8) and the depot and deals back to S1's / S2's byte per id (`su_bytes`:
   S3's X1DREAM 0x06060584 and S2's 0x0605F84C read them so), then export 32 runs as the original's (its flags, ranges,
   S2's 31 into 7, the heals) and the characters are rebuilt (`su_rebuild`).
+- *S3 importing an S1 save (US1 A, 3 Dec 2026, `answers_85.md`: "A) sounds more stable, go for it"):* S3's new game lists the COMPLETE
+  files of every scenario (`x032_file_menu` k 9, FM_SCEN 0), so an S1 file is offered and goes through `su_carry` / export 32 as
+  before: characters 0-19 and 20's name, the force nibbles, flags 0x380-0x7FF. One import per new game (one file picked; with both an
+  S1 and an S2 save the player picks one: an S2 file that imported S1 already holds S1's characters and outcomes, flag 0x160). New:
+  of the S1 file's flags, the ones S1 AND S2 both write keep S3's assumed Scenario 2 value (`x002_carry_over`'s F310 branch, under
+  `OPT_SAVE_UNIFIED`, only when the game state's word names S3, not the PD's import): **0x406** and **0x46F**, both set. Found in the
+  scene C of S1 and S2 (every `x002_flag_set` / `_clear` of 0x380-0x7FF): S2 writes only 0x3B2 (its own won flag, clear in S1's
+  file too), 0x406 (X12BAL_6, the scene S1's X1BAL_6 runs: once, then set) and 0x46F (X1ANAJI, when 0x463 and 0x45E are set and
+  0x46D clear). S3 reads neither (CAMPAIGN.md: readers S1 X1STRI and S2 X1ST2OLD); the 0x46F value is X033 export 6's no-import
+  guess; 0x406 has no value in S3's lists, S2's scene always leaves it set. Writers made through raw memory are not in the scan.
+  Proof: `emu/us13_import_play.py` (real S1 COMPLETE file and a labelled synthetic one with both cleared).
 - *Decision 5's second read* (an S1 COMPLETE save when the S2 COMPLETE save's game had none) is not built: it needs
   S3's X1DREAM to offer a second file (only S1's) after an S2 import without flag 0x160, and which of the S1 file's
   flags it takes (§11.8 (3)).
