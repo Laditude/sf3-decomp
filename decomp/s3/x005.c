@@ -999,11 +999,17 @@ ORIG(0x0603DD30) void x005_obj_draw(u8 *o, s32 a)
  * roll 0x06023A1C); unless flag 0x10F, each object in use and on screen (with flag 0x13C under its own matrix +84 or
  * the camera's) drawn by its kind (+92 low nibble: 1 a sprite (0x0603DD30), 2 a model (+88; turned z, y, x by +10,
  * +8, +6 and scaled), 4 and 7 X006 export 31 (mode 0, 1), 5 its own function (+88), 8 X006 export 32), with a ground
- * quad first for +92 bit 7; then the colours cycled (0x0603E13C) */
+ * quad first for +92 bit 7; then the colours cycled (0x0603E13C). OPT_FIRST_PERSON_VIEW: while FPV_ACTIVE the leader (the
+ * camera rig's +108, else the followed object) is not drawn, its shadow neither: the eye stands 8 units behind it */
 ORIG(0x0603DEFC) void x005_draw_task(void)
 {
     s32 m[12], a, f, i;
     u8 *o;
+#if OPT_FIRST_PERSON_VIEW
+    u8 *me = 0;                              /* the field's first person: the leader (as x005_fp_view finds it) not drawn */
+    if (MEM8(FPV_ACTIVE) && (me = (u8 *)MEM32(CAMERA_TARGET)) && MEM32(me + 108))
+        me = (u8 *)MEM32(me + 108);
+#endif
     a = (s16)s1st_atan(MEM32(CAMERA_POS + 8) - MEM32(CAMERA_AT + 8), MEM32(CAMERA_POS) - MEM32(CAMERA_AT));
     MEM32(0x060415B0) = MEM32(0x060415B0) + 1;
     MEM32(FRAMES_UPLOADED) = 0;
@@ -1015,6 +1021,10 @@ ORIG(0x0603DEFC) void x005_draw_task(void)
         for (i = 0, o = (u8 *)OBJECTS; i <= X005_OBJ_LAST; i++, o += 116) {
             if (!MEM32(o))
                 continue;
+#if OPT_FIRST_PERSON_VIEW
+            if (o == me)
+                continue;
+#endif
             if (f) {
                 if (MEM32(o + 84))
                     s1st_CC60(MEM32(o + 84));
@@ -1412,13 +1422,17 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
  * camera faces (its yaw, which L and R turn). The camera's angles stay its own (X006 draws from the two points; its ground
  * plane's set-up stalled the game with the pitch level, 15 Nov 2026). X011's info windows first (x005_fp_windows).
  * OPT_FIRST_PERSON_VIEW: the view-reset mask put back too (when x005_fp_input took it); while FPV_ACTIVE the eye FPV_EYE units
- * above the object the camera's rig follows (its +108: the leader; else the followed object itself), looking the same way, and the object's facing (+8) set to the camera's yaw, so a
+ * above the object the camera's rig follows (its +108: the leader; else the followed object itself) and 8 units behind it
+ * (FPV_BACK_SHIFT: clear of the walk's 8-unit stop distance), looking the same way, and the object's facing (+8) set to the camera's yaw, so a
  * step sideways (the walk turns the leader to its heading) leaves it facing what the view faces, for talking and examining */
 HELPER(0x0603EA70)
 ORIG(0x0603EA70) void x005_fp_view(u32 mask)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054), *o = (u8 *)MEM32(CAMERA_TARGET);
     s32 w[3], k, p, up = 0x200000;
+#if OPT_FIRST_PERSON_VIEW
+    s32 back = 0;
+#endif
     MEM16(gs + 0x10A) = mask;
 #if OPT_FIRST_PERSON_VIEW
     if (mask >> 16)
@@ -1428,6 +1442,7 @@ ORIG(0x0603EA70) void x005_fp_view(u32 mask)
             o = (u8 *)MEM32(o + 108);       /* in the camera's bounds: the eye is the leader's own place */
         MEM16(o + 8) = MEM16(CAMERA_YAW);
         up = FPV_EYE << 16;
+        back = 1;
         goto view;
     }
 #endif
@@ -1447,6 +1462,10 @@ view:
     s1st_15650();
     for (k = 0; k < 3; k++) {
         p = MEM32(o + 12 + 4 * k) - (k == 1 ? up : 0);
+#if OPT_FIRST_PERSON_VIEW
+        if (back && k != 1)                 /* the eye 8 units behind the leader's centre (FPV_BACK_SHIFT) */
+            p -= w[k] >> FPV_BACK_SHIFT;
+#endif
         MEM32(CAMERA_POS + 4 * k) = p;
         MEM32(CAMERA_AT + 4 * k) = p + w[k];
     }

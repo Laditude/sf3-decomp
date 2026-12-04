@@ -34,7 +34,7 @@ from pd_combat_test import vdp1_commands                   # noqa: E402
 
 GSP, FLAGS = 0x0602A054, 0x06030FA0
 CAM_POS, CAM_AT, CAM_YAW, CAM_TARGET = 0x06023AE0, 0x06023AD0, 0x060418C2, 0x06041880
-FPV_STATE, FPV_ACTIVE, FPV_ON, FPV_EYE = 0x060FC442, 0x060FC443, 0x5A, 32
+FPV_STATE, FPV_ACTIVE, FPV_ON, FPV_EYE, FPV_BACK = 0x060FC442, 0x060FC443, 0x5A, 32, 8   # FPV_BACK: 256 >> FPV_BACK_SHIFT
 SGL_COUNT, SGL_LIMIT = 0x060FFC74, 0x060FFC88       # polygons in the high half, vertices in the low
 CAM_BLOCK = 0x0603CA80
 
@@ -134,6 +134,8 @@ class FP:
         idle = 0
         for f in range(frames):
             u, o = NV.leader(self.h)
+            if o and not 0x06000000 <= o < 0x06100000:      # (fpv2) the leader's record mid-change (a scene change): not yet
+                idle = 0; self.run(1); continue
             if NV.is_idle(self.h) or (o and self.h.r32(o) == NV.WALK_SCRIPT and NV.text_state(self.h) is None
                                       and not self.flag(0x116) and not self.flag(0x104)):
                 idle += 1
@@ -170,22 +172,43 @@ class FP:
                  f'commands (by kind: {dict(sorted(kinds.items()))}: 0 normal, 1 scaled, 2 distorted sprites, 4 polygons, 5 polylines, 6 lines)')
         return mx, len(cmds)
 
+    def walls_near(self, x, z):
+        """the distance from (x, z) to the nearest wall line of the room's walk walls (X006 export 7, npc_visit.Room.walls)"""
+        best = None
+        for ax, az, bx, bz in NV.Room(self.h).walls():
+            vx, vz = bx - ax, bz - az
+            ll = vx * vx + vz * vz
+            t = 0 if not ll else max(0.0, min(1.0, ((x - ax) * vx + (z - az) * vz) / ll))
+            d = math.hypot(x - ax - t * vx, z - az - t * vz)
+            best = d if best is None or d < best else best
+        return best
+
     def eye_ok(self, t):
+        """the eye FPV_BACK units behind the leader's feet point against the look (fpv2: FPV_BACK_SHIFT), FPV_EYE up, looking
+        along the yaw; the nearest walk wall from the leader and from the eye reported"""
         lo, e, at = self.lead(), self.vec(CAM_POS), self.vec(CAM_AT)
-        dx, dy, dz = e[0] - lo['x'], e[1] - lo['y'], e[2] - lo['z']
         look = NV.angle_to(at[0] - e[0], at[2] - e[2])
-        return self.check(abs(dx) < 1 and abs(dz) < 1 and abs(dy + FPV_EYE) < 1 and abs(s16(look - self.yaw())) < 0x100,
-                          f'{t}: the eye at the leader ({dx:+.1f}, {dy:+.1f}, {dz:+.1f}) from its feet (want 0, -{FPV_EYE}, 0), looking '
-                          f'{look:#06x} along the yaw {self.yaw():#06x}')
+        bx, bz = NV.ahead(look, -FPV_BACK)
+        dx, dy, dz = e[0] - lo['x'], e[1] - lo['y'], e[2] - lo['z']
+        wl, we = self.walls_near(lo['x'], lo['z']), self.walls_near(e[0], e[2])
+        walls = f'; nearest wall from the leader {wl:.1f}, from the eye {we:.1f} units' if wl is not None else '; no walk walls'
+        return self.check(abs(dx - bx) < 1 and abs(dz - bz) < 1 and abs(dy + FPV_EYE) < 1 and abs(s16(look - self.yaw())) < 0x100,
+                          f'{t}: the eye ({dx:+.1f}, {dy:+.1f}, {dz:+.1f}) from the leader\'s feet (want {bx:+.1f}, -{FPV_EYE}, {bz:+.1f}: '
+                          f'{FPV_BACK} behind), looking {look:#06x} along the yaw {self.yaw():#06x}{walls}')
 
     # ---- cases -----------------------------------------------------------------------------------------------------
     def walk(self, pad, n, want, t):
+        """the leader's step with the pad held n frames: its way checked against want; None when it left the room (an exit
+        stepped on: fpv2 fixed the crash there, the settle now waits while the leader's record is mid-change)"""
         a = self.lead()
+        if a is None: self.settle(4000, 30); a = self.lead()
+        w0 = self.where()
         self.run(n, (pad,))
         b = self.lead()
-        if not b or not 0x06000000 <= b['o'] < 0x06100000 or b['o'] != a['o']:
+        if not b or b['o'] != a['o'] or (self.where() or (0, 0, 0))[1:3] != (w0 or (0, 0, 0))[1:3]:
             self.say(f'  {t}: the leader left the room (an exit stepped on): scene {self.where()}'); self.settle(4000, 30)
-            return self.lead()
+            self.say(f'  settled in scene {self.where()}, first person {self.h.read(FPV_ACTIVE, 1)[0]} (wish {self.state()[0]:#04x})')
+            return None
         dx, dz = b['x'] - a['x'], b['z'] - a['z']
         dist = math.hypot(dx, dz)
         way = NV.angle_to(dx, dz)
@@ -222,15 +245,14 @@ class FP:
             return True
         return self.check(False, 'talk: no target answered')
 
-    def door(self):
-        h = self.h
-        r = NV.Room(h)
+    def spots(self, kind):
+        """SYNTHETIC places 48-112 units from an event map cell of type kind (1 exit, 2 step-on) with a clear way to it (no
+        other trigger cell on the way), nearest cells first: (x, z, distance, the angle to the cell, cell x, cell z)"""
+        r = NV.Room(self.h)
         lo = self.lead()
-        exits = sorted({(c % 64, c // 64) for c in range(64 * 64) if r.emap[c] >> 4 == 1},
+        cells = sorted({(c % 64, c // 64) for c in range(64 * 64) if r.emap[c] >> 4 == kind},
                        key=lambda c: math.hypot(c[0] * 32 + 16 - lo['x'], c[1] * 32 + 16 - lo['z']))
-        if not exits: return self.check(False, 'door: no exit cell in the event map')
-        w0 = self.where()
-        for cx, cz in exits[:40]:
+        for cx, cz in cells[:40]:
             mx, mz = cx * 32 + 16, cz * 32 + 16
             for d in (64, 48, 80, 96, 112):
                 for k in range(16):
@@ -242,42 +264,192 @@ class FP:
                         continue
                     if any(r.emap[int((z + dz * q / 8) // 32) * 64 + int((x + dx * q / 8) // 32)] >> 4 in (1, 2) for q in range(0, 5)):
                         continue
-                    t = dict(kind='spot')
-                    fx, fz = x << 16, z << 16
-                    g = r.ground(fx, fz)
-                    y = r.obj(r.lobj)['y'] + g - r.obj(r.lobj)['g']
-                    pos = b''.join((v & 0xFFFFFFFF).to_bytes(4, 'big') for v in (fx, y, fz))
-                    follow = [NV.POOL + q * NV.OBJ for q in range(NV.POOL_N) if r.obj(NV.POOL + q * NV.OBJ)['used']
-                              and r.obj(NV.POOL + q * NV.OBJ)['follow'] == r.lobj and h.r32(NV.POOL + q * NV.OBJ) == NV.FOLLOW_SCRIPT]
-                    for o in [r.lobj] + follow:
-                        h.write(o + 12, pos); h.write(o + 40, bytes(12)); h.write(o + 60, bytes.fromhex('80000000') * 3)
-                    h.write(r.lobj + 80, (g & 0xFFFFFFFF).to_bytes(4, 'big'))
-                    self.say(f'  SYNTHETIC place: the leader put at ({x}, {z}), {d} units from the exit cell ({cx}, {cz}), the way clear')
-                    self.run(4)
-                    left = self.turn_to(a)
-                    self.shot('door_ahead')
-                    self.say(f'  the view turned with R / L to {self.yaw():#06x} ({left:+d} off the way to the door)')
-                    for f in range(240):
-                        self.run(1, ('UP',))
-                        w = self.where()
-                        if w and w0 and w[1:3] != w0[1:3]: break
-                    w = self.where()
-                    if not (w and w0 and w[1:3] != w0[1:3]):
-                        self.say(f'  up held 240 frames: still scene {w[1:3] if w else None}; another spot'); self.run(10)
-                        r = NV.Room(h); continue
-                    self.say(f'  frame {self.frame}: scene {w0[1]}.{w0[2]} -> {w[1]}.{w[2]} through the door')
-                    f = self.settle(4000, 30)
-                    self.run(20)
-                    self.shot('after_door')
-                    st, act = self.state(), h.read(FPV_ACTIVE, 1)[0]
-                    self.check(st[0] == FPV_ON and act == 1 and f is not None,
-                               f'door: after the room change (idle at {f}) the wish kept ({st[0]:#04x}) and first person in force ({act})')
-                    if act: self.eye_ok('door')
-                    return True
-        return self.check(False, 'door: no exit reached')
+                    yield x, z, d, a, cx, cz
+                    r = NV.Room(self.h)
+
+    def put(self, x, z):
+        """SYNTHETIC: the leader (and its followers) put at (x, z) on the ground there, still"""
+        h, r = self.h, NV.Room(self.h)
+        fx, fz = x << 16, z << 16
+        g = r.ground(fx, fz)
+        y = r.obj(r.lobj)['y'] + g - r.obj(r.lobj)['g']
+        pos = b''.join((v & 0xFFFFFFFF).to_bytes(4, 'big') for v in (fx, y, fz))
+        follow = [NV.POOL + q * NV.OBJ for q in range(NV.POOL_N) if r.obj(NV.POOL + q * NV.OBJ)['used']
+                  and r.obj(NV.POOL + q * NV.OBJ)['follow'] == r.lobj and h.r32(NV.POOL + q * NV.OBJ) == NV.FOLLOW_SCRIPT]
+        for o in [r.lobj] + follow:
+            h.write(o + 12, pos); h.write(o + 40, bytes(12)); h.write(o + 60, bytes.fromhex('80000000') * 3)
+        h.write(r.lobj + 80, (g & 0xFFFFFFFF).to_bytes(4, 'big'))
+
+    def door(self):
+        h = self.h
+        w0 = self.where()
+        n = 0
+        for x, z, d, a, cx, cz in self.spots(1):
+            n += 1
+            if n > 12: break
+            self.put(x, z)
+            self.say(f'  SYNTHETIC place: the leader put at ({x}, {z}), {d} units from the exit cell ({cx}, {cz}), the way clear')
+            self.run(4)
+            left = self.turn_to(a)
+            self.shot('door_ahead')
+            self.say(f'  the view turned with R / L to {self.yaw():#06x} ({left:+d} off the way to the door)')
+            if n == 1:                               # (fpv2) the black door picture: the same view from further back
+                self.door_look(a)
+            for f in range(240):
+                self.run(1, ('UP',))
+                w = self.where()
+                if w and w0 and w[1:3] != w0[1:3]: break
+            w = self.where()
+            if not (w and w0 and w[1:3] != w0[1:3]):
+                self.say(f'  up held 240 frames: still scene {w[1:3] if w else None}; another spot'); self.run(10)
+                continue
+            self.say(f'  frame {self.frame}: scene {w0[1]}.{w0[2]} -> {w[1]}.{w[2]} through the door')
+            f = self.settle(4000, 30)
+            self.run(20)
+            self.shot('after_door')
+            st, act = self.state(), h.read(FPV_ACTIVE, 1)[0]
+            self.check(st[0] == FPV_ON and act == 1 and f is not None,
+                       f'door: after the room change (idle at {f}) the wish kept ({st[0]:#04x}) and first person in force ({act})')
+            if act: self.eye_ok('door')
+            return True
+        return self.check(False, 'door: no exit reached' if n else 'door: no exit cell with a clear way in the event map')
+
+    def door_look(self, a):
+        """(fpv2) what the view facing a door holds: the polygons drawn, a state, then down held (the leader backs away, the
+        view kept) and the same again, so a doorway seen from close by can be told from one seen with its frame around it"""
+        self.polys('door_ahead')
+        lo = self.lead()
+        self.run(24, ('DOWN',)); self.run(8)
+        b = self.lead()
+        self.say(f'  backed {math.hypot(b["x"] - lo["x"], b["z"] - lo["z"]):.0f} units from the door, the yaw {self.yaw():#06x}')
+        self.shot('door_ahead_backed')
+        self.polys('door_ahead_backed')
+        self.turn_to(a)
+
+    def event(self):
+        """a step-on cell (event map type 2): SYNTHETIC place before it, up held onto it; what the game runs there (a story
+        event: flag 0x116 with 0x104, a scripted camera 0x10C / 0x10D, texts) is logged with FPV_ACTIVE frame by frame, and
+        first person must be back once the field idles"""
+        h = self.h
+        n = 0
+        for x, z, d, a, cx, cz in self.spots(2):
+            n += 1
+            if n > 12: break
+            self.put(x, z)
+            self.say(f'  SYNTHETIC place: the leader put at ({x}, {z}), {d} units from the step-on cell ({cx}, {cz}), the way clear')
+            self.run(4)
+            self.turn_to(a)
+            k0 = len(self.log)
+            hit = None
+            for f in range(240):
+                self.run(1, ('UP',))
+                if self.flag(0x104) or self.flag(0x116) or self.flag(0x10C) or self.flag(0x10D): hit = f; break
+            if hit is None:
+                self.say('  up held 240 frames: nothing ran; another cell'); self.run(10); continue
+            self.say(f'  frame {self.frame}: the step-on cell ran something (0x104 {self.flag(0x104)}, 0x116 {self.flag(0x116)}, '
+                     f'scripted camera {self.flag(0x10C) | self.flag(0x10D)}), FPV_ACTIVE {h.read(FPV_ACTIVE, 1)[0]}')
+            sus = None
+            for f in range(400):
+                self.run(1)
+                if sus is None and not h.read(FPV_ACTIVE, 1)[0] and (self.flag(0x116) or self.flag(0x10C) or self.flag(0x10D)):
+                    sus = self.frame; self.shot('event_suspended')
+                if NV.text_state(h) is not None: break
+            f = self.settle(6000, 30)
+            self.run(20)
+            self.shot('after_event')
+            act = h.read(FPV_ACTIVE, 1)[0]
+            seen = self.log[k0:]
+            self.say('  during the event (frame, active, flags 0x103/0x116/scripted camera, scene):')
+            for fr, ac, fl, sc, st in seen[:30]:
+                self.say(f'    {fr}: active {ac}, flags {fl}, scene {sc}')
+            self.check(f is not None and act == 1 and self.state()[0] == FPV_ON,
+                       f'event: {"suspended at frame " + str(sus) if sus else "no suspension seen"}; after it (idle at {f}) first person back ({act}), wish {self.state()[0]:#04x}')
+            return True
+        return self.check(False, 'event: no step-on cell ran anything' if n else 'event: no step-on cell with a clear way')
+
+    def wall(self):
+        """(fpv2) up held until the walk stops (a wall or an object ahead): the eye's place and the nearest walls, a picture"""
+        a = self.lead()
+        if a is None: return
+        w0, last, still = self.where(), (a['x'], a['z']), 0
+        for f in range(150):
+            self.run(1, ('UP',))
+            b = self.lead()
+            if b is None or (self.where() or (0, 0, 0))[1:3] != (w0 or (0, 0, 0))[1:3]:
+                self.say(f'  wall: the leader left the room (an exit ahead): scene {self.where()}'); self.settle(4000, 30); return
+            still = still + 1 if math.hypot(b['x'] - last[0], b['z'] - last[1]) < 0.5 else 0
+            last = (b['x'], b['z'])
+            if still >= 10: break
+        self.run(8)
+        b = self.lead()
+        self.say(f'  wall: up held {f + 1} frames, the leader {math.hypot(b["x"] - a["x"], b["z"] - a["z"]):.0f} units on, '
+                 f'{"stopped" if still >= 10 else "still moving"}')
+        self.eye_ok('against a wall')
+        self.shot('fp_against_wall')
+        self.polys('fp_against_wall')
+
+    def stick(self, fp):
+        """(fpv2) the 3D Control Pad (libretro_host set_pad('3d')): the stick pushed up, then right, with first person on (fp) or
+        off (the game's own analogue walk, a control); with fp also the analogue triggers (no digital L / R bit) turning the view"""
+        h, t0 = self.h, 'first person' if fp else 'normal camera'
+        self.check(h.read(0x06023AC3, 1)[0] == 1, f'3D pad ({t0}): the game sees an analogue pad (0x06023AC3 = {h.read(0x06023AC3, 1)[0]})')
+        for x, y, t, off in ((0, -0x7FFF, 'stick up', 0), (0x7FFF, 0, 'stick right', 0x4000), (0, 0x4000, 'stick half down', 0x8000)):
+            a = self.lead()
+            if a is None: self.settle(4000, 30); a = self.lead()
+            w0, want = self.where(), (self.yaw() + off) & 0xFFFF
+            h.analog(x, y)
+            for k in range(24):
+                self.run(1)
+                if k == 4: raw = (h.read(0x06023AC1, 1)[0], h.read(0x06023A90, 1)[0], h.r16(0x060214AC))
+            h.analog(); self.run(8)
+            b = self.lead()
+            if b is None or (self.where() or (0, 0, 0))[1:3] != (w0 or (0, 0, 0))[1:3]:
+                self.say(f'  {t}: the leader left the room: {self.where()}'); self.settle(4000, 30); continue
+            dx, dz = b['x'] - a['x'], b['z'] - a['z']
+            dist, way = math.hypot(dx, dz), NV.angle_to(dx, dz)
+            self.check(dist > 8 and abs(s16(way - want)) < 0x800,
+                       f'3D pad {t} ({t0}): the leader went {dist:.0f} units at {way:#06x} (want {want:#06x}); the stick read '
+                       f'x {raw[0]}, y {raw[1]} (0x06023AC1 / 0x06023A90), the pad word {raw[2]:#06x} (no D-pad bit: the stick)')
+            if fp: self.check(abs(s16(b['face'] - self.yaw())) < 0x100, f'3D pad {t}: the leader faces the view ({b["face"]:#06x}, yaw {self.yaw():#06x})')
+        if not fp: return
+        self.eye_ok('3D pad walk')
+        for tr, sign, name in ((13, 1, 'R'), (12, -1, 'L')):
+            y0 = self.yaw()
+            h.analog(**({'r2': 0x7FFF} if tr == 13 else {'l2': 0x7FFF}))
+            for k in range(16):
+                self.run(1)
+                if k == 4: word = h.r16(0x060214AC)
+            h.analog(); self.run(8)
+            y1 = self.yaw()
+            self.check(sign * s16(y1 - y0) > 0x1000, f'3D pad {name} trigger (analogue only, no RetroPad bit): the view {y0:#06x} -> {y1:#06x}; '
+                                                       f'the pad word {word:#06x}')
+        self.shot('fp_3dpad_turned')
+
+    def reset(self):
+        """(fpv2) a soft reset (Saturn A+B+C held, then Start: 1ST s1st_frame_irq, the pad word 0x0700 then 0x0F00) with first
+        person wished on: the wish after the reset and after the save is loaded again"""
+        h = self.h
+        if self.state()[0] != FPV_ON: self.combo()
+        self.say(f'  reset: before it the wish {self.state()[0]:#04x}, active {h.read(FPV_ACTIVE, 1)[0]}, scene {self.where()}')
+        self.run(6, ('B', 'A', 'R')); self.run(8, ('B', 'A', 'R', 'START')); self.run(2)
+        seen = []
+        for k in range(240):
+            self.run(1)
+            w = self.where()
+            if not seen or seen[-1][1] != (w[1:3] if w else None): seen.append((k, w[1:3] if w else None))
+        self.say(f'  reset: scenes after it {seen[:8]}; the wish {self.state()[0]:#04x} 240 frames on')
+        self.shot('after_reset')
+        self.p.r.frame = 0
+        if not self.boot(): return self.check(False, 'reset: the save did not load again after the soft reset')
+        f = self.settle()
+        self.shot('reset_reloaded')
+        self.check(f is not None and self.state()[0] != FPV_ON and h.read(FPV_ACTIVE, 1)[0] == 0,
+                   f'soft reset: first person off after it (the wish {self.state()[0]:#04x}, active {h.read(FPV_ACTIVE, 1)[0]}), '
+                   f'the save loaded again, scene {self.where()}')
 
     def go(self):
         h = self.h
+        if self.a.pad == '3d': h.set_pad('3d'); self.say('port 1: the 3D Control Pad (analogue mode)')
         if not self.boot(): self.fails += 1; return
         f = self.settle()
         self.check(f is not None, f'the field idles (the leader walks), frame {self.frame}; scene {self.where()}')
@@ -311,10 +483,12 @@ class FP:
         self.polys('fp_on')
         lo = self.walk('UP', 40, self.yaw(), 'forward')
         self.shot('fp_forward')
+        if 'wall' not in self.a.skip: self.wall()
         lo = self.walk('RIGHT', 30, (self.yaw() + 0x4000) & 0xFFFF, 'sideways (right)')
-        self.check(abs(s16(lo['face'] - self.yaw())) < 0x100, f'sideways: the leader still faces the view ({lo["face"]:#06x}, yaw {self.yaw():#06x})')
-        self.walk('LEFT', 30, (self.yaw() - 0x4000) & 0xFFFF, 'sideways (left)')
-        self.walk('DOWN', 20, (self.yaw() + 0x8000) & 0xFFFF, 'back')
+        if lo:
+            self.check(abs(s16(lo['face'] - self.yaw())) < 0x100, f'sideways: the leader still faces the view ({lo["face"]:#06x}, yaw {self.yaw():#06x})')
+        if self.walk('LEFT', 30, (self.yaw() - 0x4000) & 0xFFFF, 'sideways (left)'):
+            self.walk('DOWN', 20, (self.yaw() + 0x8000) & 0xFFFF, 'back')
         y0 = self.yaw(); self.run(16, ('R2',)); self.run(8); y1 = self.yaw()
         self.check(s16(y1 - y0) > 0x1000, f'R turns the view: {y0:#06x} -> {y1:#06x}')
         self.eye_ok('turned')
@@ -327,6 +501,8 @@ class FP:
         if 'door' not in self.a.skip:
             self.door()
             self.polys('fp_after_door')
+        if 'event' in self.a.cases: self.event()
+        if self.a.pad == '3d': self.stick(True)
         self.combo()
         self.run(60)
         lo, e = self.lead(), self.vec(CAM_POS)
@@ -334,6 +510,8 @@ class FP:
         self.check(self.state()[0] != FPV_ON and h.read(FPV_ACTIVE, 1)[0] == 0 and 400 < d < 800,
                    f'B held + Y again: off, the camera {d:.0f} units from its point')
         self.shot('fp_off')
+        if self.a.pad == '3d': self.stick(False)
+        if 'reset' in self.a.cases: self.reset()
         # the log of FPV_ACTIVE and the flags
         self.say('FPV_ACTIVE / flags (0x103 battle, 0x116 cutscene, 0x10C|0x10D scripted camera) / scene / wish, as they changed:')
         for fr, act, fl, sc, st in self.log:
@@ -346,8 +524,11 @@ def main():
     ap.add_argument('--bram', required=True); ap.add_argument('--file', required=True)
     ap.add_argument('--frames', type=int, default=6000); ap.add_argument('--tag', default='fpv')
     ap.add_argument('--skip', default='')
+    ap.add_argument('--cases', default='', help='extra cases (fpv2): event (a step-on cell), reset (a soft reset)')
+    ap.add_argument('--pad', default='digital', choices=('digital', '3d'), help='3d: the 3D Control Pad, its stick and triggers')
     a = ap.parse_args()
     a.skip = set(x for x in a.skip.split(',') if x)
+    a.cases = set(x for x in a.cases.split(',') if x)
     r = FP(a)
     try:
         r.go()

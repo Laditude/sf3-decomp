@@ -10,6 +10,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the directory table's place (s1st_cd_init) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: Walcuray's level in the game state (CFG_WALCURAY) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_352: the TV mode, the window, VDP2 W0, the frame-buffer store */
+#include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the wish FPV_STATE off at a soft reset */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -229,6 +230,9 @@ ORIG(0x06010EDC) void s1st_frame_irq(void)
     if (MEM32(0x0602152C) && MEM8(0x06021525)) {
         if (PAD_HOLD == 0x0F00) {
             if (MEM8(0x06024600) != 1) {
+#if OPT_FIRST_PERSON_VIEW
+                MEM8(FPV_STATE) = 0;        /* the field's first person off: a soft reset skips the logo copy that clears it */
+#endif
                 for (i = 0; i <= 7; i++)
                     s1st_17CA8((u8)i);
                 s1st_14FE8();
