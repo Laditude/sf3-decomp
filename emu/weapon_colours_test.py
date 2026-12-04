@@ -2,7 +2,7 @@
 the colour words of a loaded weapon part for two items of the same type on the same character, sh2emu with funcdiff's Runner on a real battle
 state (Work/states/GS-9203_V1.001 b10.state5: S3's battle 10, the original disc; X002 resident, its unit records).
 
-    python -I emu/weapon_colours_test.py [OUT_DIR]          (the generated decomp/include/weapon_colours_gen.h must exist: weapon_colours.py)
+    python -I emu/weapon_colours_test.py [OUT_DIR]          (writes the build's weapon_colours_gen.h into OUT_DIR/gen from the project's discs)
 
 What runs is the build's own code: weapon_colours.h's wc_apply compiled with the project's flags (OPT_WEAPON_COLOURS 1) into a small
 test function and run by the emulator exactly as x014_model_step state 8 runs it. What is SYNTHETIC (labelled; no real-play state has two
@@ -46,7 +46,13 @@ def build_test():
     src = os.path.join(OUT, 'wc_test.c')
     open(src, 'w').write('#include "sf3.h"\n#include "weapon_colours.h"\nvoid wc_test(u8 *m) { wc_apply(m); }\n')
     obj, elf, binf = (os.path.join(OUT, n) for n in ('wc_test.o', 'wc_test.elf', 'wc_test.bin'))
-    hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DOPT_WEAPON_COLOURS=1', '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', src, '-o', obj])
+    # (5 Dec 2026) the build's own header, written here from the project's discs (the file is not in the repository: a frozen copy has none)
+    gen = os.path.join(OUT, 'gen')
+    pal, rows = WCG.item_tables()
+    names_, tabs_, body_ = {}, [], {}
+    for im in WCG.default_images(): tabs_.append(WCG.models_of(im, names_, body_))
+    WCG.write_header(pal, rows, WCG.merge(*tabs_), os.path.join(gen, WCG.GEN_NAME), body_)
+    hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DOPT_WEAPON_COLOURS=1', '-I', gen, '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', src, '-o', obj])
     hybrid.run([hybrid.tool('ld'), '-EB', f'-Ttext={TEST_BASE:#x}', f'--section-start=.orig.0x06096DCC={DATA_BASE:#x}', '-e', 'wc_test',
                 *[f'--defsym={k}={v:#x}' for k, v in hybrid.LIBGCC.items()], '-o', elf, obj])
     hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.text', '-j', '.orig.0x060C0590', '-j', '.orig.0x060C0594', '-j', '.orig.0x060C0598', elf, binf])
