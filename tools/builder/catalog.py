@@ -1725,7 +1725,13 @@ def plan(cat, sel, env):
              'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}
     # can it build?
     if template['status'] != 'available': reasons.append(wording.t('msg.plan.name_is_planned_it_can_t', name=template["name"]))
-    if planned:
+    # (4 Dec 2026) Developer on (the page's checkbox, settings show_developer): a build may include items still marked planned,
+    # as build.py --force does for them; they stay listed, as a warning, so the build is known for a test build
+    if planned and env.get('include_planned'):
+        issues.append({'level': 'warn', 'text': wording.t('msg.plan.developer_includes_planned', count=len(planned),
+                                                          list=', '.join(cat.items[i]['name'] for i in planned)),
+                       'tech': 'include_planned: Developer on, planned items: ' + ', '.join(planned)})
+    elif planned:
         reasons.append(wording.t('msg.plan.name_is_planned_not_ready_yet', name=cat.items[planned[0]]["name"]) if len(planned) == 1 else
                        wording.t('msg.plan.count_of_the_chosen_changes_are', count=len(planned)))
     recipe = template.get('recipe')
@@ -1741,6 +1747,7 @@ def plan(cat, sel, env):
     if not env.get('output_dir'): reasons.append(wording.t('msg.plan.choose_a_folder_for_the_finished'))
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
     result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
+              'planned_included': bool(planned and env.get('include_planned')),
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
               'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on], 'auto_off': auto_off,
               'not_linked': not_linked, 'load_order': {i: cat.load_order(cat.items[i]) for i in on},

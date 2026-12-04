@@ -246,10 +246,10 @@ S1_X007_ROOM = 2168                                  # before BATTLE_ADDR (S1's 
                                                      # transplant.build; it was 2,176, 8 bytes spare, until Retail debug mode in the Synchronology
                                                      # build was 6 over; `banks` put_in_region still checks the real size)
 S1_X013_ROOM = 1920                                  # before the region's end
-S2_X014_ROOM = 640                                   # X014's end: S2's 10 per-terrain stage lists of 64 bytes (battle_builds puts them after the
-                                                     # relinked code, `put_in_region`; 5 Dec 2026, wcr: a real build with the weapon colours' data in
-                                                     # X014 ended the code at the region's end and `banks` stopped, which no fit check saw: the
-                                                     # relink reserves them now, in the S2 and all-in-one builds (S1's fit after its records))
+# (4 Dec 2026, x14t) X014: Scenario 2's stage lists (10 lists of 64 bytes: 41 maps; Scenario 1's fit S3's scenery table) go after
+# X014's code in its region (battle_builds), so the relink leaves them the region's end. Without it layout_fit filled the region
+# to its end (CHANGING_WEATHER's helper tipped it) and the all-in-one's `banks` step stopped, which no fit check could see
+S2_X014_ROOM = 640                                   # `banks` put_in_region still checks the real size (64 bytes a list)
 BT_S1_RULES, BT_NO_SETS, BT_S2_RULES, BT_SLOTS_40 = 1, 2, 4, 8   # banks.h BANK_BT_*
 STUB = bytes.fromhex('d001402b00090009')           # a scene file's slot: mov.l @(pc),r0; jmp @r0; nop; nop; .long target
 # S1's engine functions its battles use that S3 lacks (tools/port/transplant.py, the port's choice of them): S1's own
@@ -1049,9 +1049,8 @@ def relink(a):
     # X026's layout_fit filled its region to 0x0607D5E4 and `banks` stopped; the fit check, which runs no `banks`, passed)
     x3 = ms['X003']
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
-                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
-                            'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES},
-                            **({'X014': S2_X014_ROOM} if SCEN == 'S2' or ALL else {})})
+                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM, 'X014': S2_X014_ROOM,   # no items' text)
+                            'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
     relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, item_text_hole())}
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
