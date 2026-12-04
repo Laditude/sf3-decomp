@@ -132,10 +132,11 @@ TEX_CODE = {'blade': 1, 'tip': 3, 'middle': 5, 'fuller': 5, 'grip': 6, 'guard': 
 INV_SCALE = 4096 * 256 / 7936        # the C's k (Q8) = (77 r + 151 g + 28 b) * inverse >> 12: lum / reference, in 5-bit texel channels
 
 
-def texture_list(W, roles, d, mine):
+def texture_list(W, roles, d, mine, claimed=None):
     """(t0, [(step, role code << 12 | inverse reference)]) of the weapon's own coloured textures: t0 the first one's number, each entry the step from the one before (0 for the first): each texture the commonest role of the textured
     polygons that use it (weaponcolour._colour's rule; ties by name), its reference the brightness at three quarters of its texels
-    (weaponcolour._tint's), left out (role 0) when the body's other parts draw it too or its role takes no colour. """
+    (weaponcolour._tint's), left out when the body's other parts draw it too, its role takes no colour or an earlier part of the same
+    body weapon (claimed, a set filled here) already lists it (the hook would tint it twice)"""
     import x8view
     m0 = x8view.Model(d)
     others = set()
@@ -149,7 +150,8 @@ def texture_list(W, roles, d, mine):
     for k in sorted(use):
         rs = use[k]
         code = TEX_CODE.get(sorted(rs, key=lambda r: (-rs.count(r), r))[0], 0) if k not in others and k < len(m0.textures) else 0
-        if not code: continue
+        if not code or (claimed is not None and k in claimed): continue
+        if claimed is not None: claimed.add(k)
         if last is None: t0, step = k, 0
         else:
             step = k - last
@@ -211,7 +213,7 @@ def models_of(image, names=None, body=None):
                 body.setdefault('ids', []).append(c * 16 + tier * 4 + ent['slot'] - 1)
                 body['recs'] = sorted(int(k) for k in ent['parts'])
                 group = wc.body_group(d, ent)
-                mine = {Wp.index for Wp, _r in group}
+                mine, claimed = {Wp.index for Wp, _r in group}, set()
                 for Wp, roles in group:
                     _recs, _w = wc._records(Wp.m)
                     h = record_hash(Wp.m, _recs[Wp.index])
@@ -219,7 +221,7 @@ def models_of(image, names=None, body=None):
                     for p, r in zip(Wp.polys, roles):
                         codes.append(0 if (Wp.textured(p) or r in ('keep', 'gem', 'band') or r.startswith('inner'))
                                      else {'blade': 1, 'tip': 3, 'middle': 5, 'fuller': 5, 'grip': 6, 'guard': 7, 'jewel': 8, 'pommel': 9}[r])
-                    t0, tex = texture_list(Wp, roles, d, mine)
+                    t0, tex = texture_list(Wp, roles, d, mine, claimed)
                     b = blob(codes, tex)
                     if h in out and out[h]['blob'] != b: raise ValueError(f'body part hash {h:08X}: two tiers give it different roles')
                     out.setdefault(h, dict(type=ent['type'], sig=f'{name} (body) part {Wp.index}', users=[(c, tier, ent['slot'] - 1)],
