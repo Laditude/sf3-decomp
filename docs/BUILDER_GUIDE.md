@@ -677,7 +677,7 @@ Limits shown on the page: four weapons a character; a model at most 512 polygons
 character is attacked) and about 112 KB of textures. Humans go on humans and centaurs on centaurs; flying, round
 and robot characters aren't offered yet.
 
-## Weapon Colours (4 Dec 2026; Core > Quality of life, in no template)
+## Weapon Colours (4 Dec 2026; Core > Quality of life, on in the Definitive and Enhanced presets)
 
 In combat scenes each weapon is drawn in the colours of the item its unit holds, as the item's icon shows them (the metal, the handle, the guard and, where the
 item has them, the tip, the jewel and the pommel): two swords on the same character look different. Colours only; no weapon changes shape. The flat
