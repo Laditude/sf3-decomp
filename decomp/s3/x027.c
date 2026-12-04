@@ -1759,6 +1759,23 @@ ORIG(0x0607BA9C) s32 x027_new_order(void)
     return result;
 }
 
+#if OPT_SINGLE_WEAPON
+/* the member's one weapon type under Single Weapon (the same draw as X002's x002_single_type and tools/builder/single_weapon.py:
+ * the seed OPT_SINGLE_WEAPON, no division) out of its own types, record +0x5A-0x5D; 0 for none */
+static u32 x027_single_type(const u8 *r, u32 id)
+{
+    u32 h = (u32)OPT_SINGLE_WEAPON ^ (id * 0x9E3779B1u), n = 0, i;
+    h ^= h >> 15; h *= 0x85EBCA6Bu; h ^= h >> 13;
+    for (i = 0; i < 4; i++)
+        if (r[0x5A + i]) n++;
+    if (!n) return 0;
+    h = ((h >> 8) & 0xFFFF) * n >> 16;
+    for (i = 0; i < 4; i++)
+        if (r[0x5A + i] && !h--) return r[0x5A + i];
+    return 0;
+}
+#endif
+
 /* the weapon a material makes for a member (debug lines with story flag 0x128): the first of the material's rows
  * (MATERIALS from FOUND_K) whose type is any (0x81) or a worn weapon's kind; else the first whose type is one of the
  * member's 8 bytes at +0x5A (or 0x81); none: 0 ("CAN NOT 2"). Of that row's weapons the ones the member can wear
@@ -1784,6 +1801,15 @@ ORIG(0x0607BC98) s32 x027_choose(s32 material, s32 who, s32 *pprice)
         if (x002_flag(0x128)) s1st_debug_number(skills[k], 0, k + 15);
     }
     skills[8] = 0x81;
+#if OPT_SINGLE_WEAPON
+    if (who < 60) {   /* Single Weapon: the member's weapon types shrink to the drawn one (worn and own-type tests alike) */
+        u32 d = x027_single_type(rec, who);
+        for (k = 0; k <= 3; k++)
+            if (skills[k] < 100 && skills[k] != d) skills[k] = 0;
+        for (k = 0; k <= 1; k++)
+            if (kinds[k] >= 10 && kinds[k] < 100 && kinds[k] != d) kinds[k] = 0;
+    }
+#endif
     if (x002_flag(0x128)) {
         s1st_debug_number(MAT_KEY(MATERIALS + 20 * FOUND_K), 0, 7);
         s1st_debug_number(FOUND_K, 0, 9);
