@@ -4039,7 +4039,7 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
  * 4401-4410, the battles' maps 0x1131-0x1139 and 0x113A) come after it, for the PD's own battles. Rows are added here
  * (a mod's or a Gaiden's: bank, kind, id, factors); 8 bytes each in X014's code region */
 #define TINT_ROW(bank, kind, id, r, g, b)  (((bank) << 14) | ((kind) << 13) | (id)), (r), (g), (b)
-#if CFG_HAS_SKY
+#if CFG_HAS_SKY || OPT_WEAPON_COLOURS
 #define TINT_ROWS_ORDER     __attribute__((no_reorder))   /* (options2a: x014_sky_rows after it in its section; a moved section's
                                                              start is named by its slot's address, where the jump is) */
 #else
@@ -4075,6 +4075,10 @@ static const u16 x014_sky_rows[10][3] __attribute__((section(".orig.0x" "06096DC
 #else
 extern const u16 x014_sky_rows[10][3];                         /* (not built: its uses are dropped with the switch off) */
 #endif
+
+/* OPT_WEAPON_COLOURS (options.h): the per-item weapon colours' data and hook (weapon_colours.h), the data after the tint rows in
+ * their section; x014_model_step's state 8 calls wc_apply */
+#include "weapon_colours.h"
 
 #if defined(PLATFORM_PC) || CFG_HAS_SKY || CFG_HAS_STRENGTH
 /* (options2a; OPT_MENU_TINT_STRENGTH) a factor at Tint Strength t: f' = 0x8000 + (f - 0x8000) x t / 10 (t 10: f itself), at
@@ -6762,6 +6766,9 @@ ORIG(0x06094A10) void x014_model_step(void)
             s1st_load_drop(MEM32(0x0609A548));
         break;
     case 8:
+#ifdef WC_ON
+        wc_apply(m);
+#endif
         MEM32(0x0609D4BC) = 0;
         MEM16(0x0609CF82) = 0;
         MEM16(0x0609CF84) = 0;

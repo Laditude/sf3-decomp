@@ -1,0 +1,94 @@
+/* weapon_colours.h: OPT_WEAPON_COLOURS (Quality of life: each weapon drawn in the colours of the item the unit wears; the owner, 4 Dec 2026).
+ * Included by x014.c after its tint rows (the data lives in their section). tools/builder/weapon_colours.py writes the data from
+ * data/weapon_models/item_colours.json (the project's own) and the player's discs (roles by Weapon.roles(); game data: not in the
+ * repository) into weapon_colours_gen.h; without that file the hook is not compiled and the switch changes nothing.
+ *
+ * What the hook does (docs/WEAPON_MODELS.md "Handover to the decomp"): x014_model_step's last step (state 8: the model's data is in
+ * RAM, its offsets made addresses by state 5, the textures not yet moved to their slots by x014_model_textures) reads the item the
+ * unit wears (record +0x2C, id in the low 9 bits) and the weapon part's records (the list the pose names: m +0x4A, from list 1 on;
+ * 6 words each: points, count, polygons, count, attributes, normals), finds the part's role table by a hash of the record's points,
+ * polygon corners and attribute words (the same bytes on every disc that has the model: no disc read, no model id), and writes the
+ * item's colour for each polygon's role into the attribute's colour halfword (+6: 0x8000 | b << 10 | g << 5 | r, lit by the
+ * polygon's Gouraud table). Phase 1 changes no polygon and no shape: flat polygons only (a textured polygon's role code is 0);
+ * a model the table does not know, an item with no spec, a monster (unit above 59) keep the model's own colours.
+ * Items: wc_items[] rows {id & 0xFF, id >> 8 | mask << 1, blade, guard, grip, then the optional colours the mask's bits 0-5 name
+ * (blade2, tip, fuller, jewel, pommel, inner)}, palette indices into wc_pal[]; ended by two zero bytes. Roles: a blob per model
+ * {polygon count, runs (role code << 4 | run - 1)}, codes in weapon_colours.py. */
+#ifndef WEAPON_COLOURS_H
+#define WEAPON_COLOURS_H
+
+#if OPT_WEAPON_COLOURS && defined(__has_include)
+#if __has_include("weapon_colours_gen.h")
+#include "weapon_colours_gen.h"
+#define WC_ON 1
+
+#define WC_DATA __attribute__((section(".orig.0x" "06096DCC"), used, no_reorder))
+static const u32 wc_hash[WC_MODELS] WC_DATA = { WC_HASH_INIT };
+static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
+static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
+static const u8 wc_idx[WC_MODELS] WC_DATA = { WC_IDX_INIT };
+static const u8 wc_items[] WC_DATA = { WC_ITEMS_INIT };
+static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
+
+/* the model step's last state, for the model m: the weapon part's colours by the worn item */
+static inline __attribute__((always_inline)) void wc_apply(u8 *m)
+{
+    u32 *lt, *e, h, a, t, n, mask, opt[6], i, j;
+    const u8 *r, *o, *b;
+    u16 col[11];
+    s32 unit = MEMS16(m + 68), k = MEMS16(m + 74);
+    if (unit < 0 || unit > 59 || k <= 0)
+        return;
+    t = MEM16(s3_unit_record(unit) + 0x2C) & 0x1FF;
+    for (r = wc_items; r[0] | r[1]; r += 5 + n) {
+        mask = r[1] >> 1;
+        for (n = 0; mask; mask &= mask - 1)
+            n++;
+        if ((u32)(r[0] | (r[1] & 1) << 8) == t)
+            break;
+    }
+    if (!(r[0] | r[1]))
+        return;
+    mask = r[1] >> 1;
+    for (o = r + 5, j = 0; j < 6; j++)
+        opt[j] = (mask >> j & 1) ? wc_pal[*o++] : 0;
+    col[0] = 0;
+    col[1] = wc_pal[r[2]];
+    col[2] = opt[0] ? opt[0] : col[1];
+    col[3] = opt[1] ? opt[1] : col[1];
+    col[4] = opt[1] ? opt[1] : col[2];
+    col[5] = opt[2] ? opt[2] : col[1];
+    col[6] = wc_pal[r[4]];
+    col[7] = wc_pal[r[3]];
+    col[8] = opt[3] ? opt[3] : col[7];
+    col[9] = opt[4] ? opt[4] : col[7];
+    col[10] = opt[5] ? opt[5] : col[1];
+    lt = (u32 *)MEM32(MEM32(m));
+    for (e = (u32 *)lt[k]; e[0] != 0xFFFFFFFF; e += 6) {
+        h = e[1] | e[3] << 16;
+        for (i = 0; i < e[1] * 3; i++)
+            h = (h << 5 | h >> 27) ^ MEM32(e[0] + 4 * i);
+        for (i = 0; i < e[3]; i++) {
+            h = (h << 5 | h >> 27) ^ MEM32(e[2] + 20 * i + 12);
+            h = (h << 5 | h >> 27) ^ MEM32(e[2] + 20 * i + 16);
+            h = (h << 5 | h >> 27) ^ (MEM16(e[4] + 12 * i + 2) << 16 | MEM16(e[4] + 12 * i + 6));
+            h = (h << 5 | h >> 27) ^ MEM16(e[4] + 12 * i + 10);
+        }
+        for (j = 0; j < WC_MODELS && wc_hash[j] != h; j++)
+            ;
+        if (j == WC_MODELS)
+            continue;
+        b = wc_roles + wc_off[wc_idx[j]];
+        if (b[0] != e[3])
+            continue;
+        a = e[4];
+        for (b++, n = e[3]; n; b++)
+            for (i = (*b & 15) + 1; i && n; i--, n--, a += 12)
+                if (*b >> 4)
+                    MEM16(a + 6) = col[*b >> 4];
+    }
+}
+#endif
+#endif
+
+#endif
