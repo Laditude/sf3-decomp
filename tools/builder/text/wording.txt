@@ -1372,6 +1372,9 @@ item.voice-timing-fix.changes	The Dark Priest's combat voice lines hold the scen
 item.voice-timing-fix.description	A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible.
 item.voice-timing-fix.name	Voice lines move on on time
 item.voice-timing-fix.summary	The Dark Priest's combat voice lines hold the scene for their own length.
+item.weapon-colours.description	In combat scenes the weapon a unit holds is drawn in the colours of its item: the metal of the blade, the handle, the guard and, where the item has them, the tip, the jewel and the pommel, as the item's icon shows them. Two swords on the same character look different.\n\nColours only: no weapon changes shape. Bows, bolts and shells, claws, gloves and other weapons with textures keep their own look for now.
+item.weapon-colours.name	Weapon Colours
+item.weapon-colours.summary	Shows each weapon in combat in its item's colours.
 item.weapon-rank.description	A weapon's description shows its attack rank and magic rank as letters after the weapon type, for example "Rod (A/C) - Dispel L1": C, B and A (and S, which no weapon has yet), with "-" for no rank. Accessories and other items are unchanged.\n\nThe Descriptions option shortens every item description so the ranks fit: Crit, Cntr, Atk, Def and Agi for Critical, Counter, Attack, Defense and Agility, and the elements of a resistance as Scenario 1's element icons; a cursed item shows the curse icon in its description, or its name in purple.
 item.weapon-rank.name	Weapon Rank
 item.weapon-rank.setting.descriptions.choice.as_is	As translated
@@ -1549,6 +1552,7 @@ msg.build.translation_values	Taking {count} engine values (text positions and wi
 msg.build.translation_values_from_disc	your translated disc {disc}
 msg.build.translation_values_from_patch	the translation's patch folder (this builder's own English layout values)
 msg.build.translation_values_mismatch	Your translated disc isn't the translation version this builder knows ({why}). Use the disc as the translation project's patcher makes it, or build from the original disc.
+msg.build.weapon_colours_failed	Couldn't read the weapon models for Weapon Colours from your discs ({why}). Check your Scenario 3 disc is the original, or turn off Weapon Colours.
 msg.build.writing_the_rebuilt_spell_effects_stopped	Writing the rebuilt spell effects stopped with an error.
 msg.build.your_scenario_3_image_has_no	Your Scenario 3 image has no .cue file beside it; the build needs one.
 msg.check.cart_4mb	(With the 4 MB RAM cartridge in.)

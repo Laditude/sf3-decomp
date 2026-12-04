@@ -299,6 +299,18 @@
 #define OPT_SHOW_HIGH_HP 0
 #endif
 
+/* WEAPON_COLOURS (catalog tweaks/ease-of-use/weapon-colours; the owner, 4 Dec 2026: "bring in the coloured weapon models as a QoL mod"; phase 1,
+ * colours only: no polygon and no shape changes): each weapon part in combat is drawn in the colours of the item the unit wears (blade, guard,
+ * grip, and where the item has them tip, fuller, jewel, pommel, bevel tone), by X014's model step (x014_model_step state 8, weapon_colours.h
+ * wc_apply): the weapon part's polygon colour words rewritten in RAM after the model is loaded, by each polygon's role (a role table per
+ * weapon model, found by a hash of the part's own data). No disc read, no load time. Flat polygons only (textured weapons and body weapons:
+ * phase 2); an item with no spec, a model the table does not know, a monster keep their own colours. The item and role data are
+ * generated from item_colours.json and the player's discs at build time (tools/builder/weapon_colours.py: weapon_colours_gen.h, not in the
+ * repository); without that file the switch changes nothing. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Weapon colours" */
+#ifndef OPT_WEAPON_COLOURS
+#define OPT_WEAPON_COLOURS 0
+#endif
+
 /* HIDDEN_HP (catalog tweaks/difficulty/hidden-hp; the user, 12 Nov 2026: keep the bar, hide only the numbers; bosses and ordinary enemies; the
  * combat-scene HUD too; allies and guests shown normally): an enemy's HP and MP numbers print ??? in every window that shows them: the battle
  * menus' status windows (X011), the combat HUD (X015), X017's summary and in-depth page. The bars stay. An enemy is a unit of sides 1-5 (the
