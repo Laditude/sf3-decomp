@@ -431,6 +431,12 @@ def measure_relinked(folder, switches, data):
         used_ext = m['ext'][1] - m['ext'][0] if m.get('ext') else 0
         out[u] = {'room': m['hi'] - m['lo'] - res + room_ext, 'reserved': res, 'used': m['hi'] - m['lo'] + used_ext - m['free'] - hole, 'c': c,
                   'keys': keys}
+        # (x13r, 4 Dec 2026) the relaxation the layout got: its code unrelaxed less relaxed (the builder's tight test,
+        # tools/builder/codespace.py relax_margin): `used` less the islands (X003's hole is in neither). A module that took its
+        # extension (X018) has the gap before it in `used` and not in `islands`: no figure (the builder's fallback)
+        if m.get('unrelaxed') and not m.get('ext'):
+            isl = sum(e - s for s, e in m.get('islands') or ())
+            out[u]['relax'] = max(0, m['unrelaxed'] - (out[u]['used'] - isl))
     return {'format': 1, 'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
             'switches': keys_all, 'units': out}
 
