@@ -1680,6 +1680,7 @@ msg.plan.cast_effect	{total} characters (the original {original_chars} and {adde
 msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
 msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.
 msg.plan.count_of_the_chosen_changes_are	{count} of the chosen changes are planned, not ready yet (marked in the list).
+msg.plan.developer_includes_planned	Developer: this build includes {count} changes still planned, not finished: {list}.
 msg.plan.disc	Disc
 msg.plan.disc_files	Files on the disc
 msg.plan.disc_files_added	Your choices add {count} files: {items}.
@@ -2426,7 +2427,7 @@ ui.steps.next	Next →
 ui.steps.previous	← Previous
 ui.steps.review	Review
 ui.steps.review_your_build	Review Your Build
-ui.steps.show_the_base_template_and_the	Show the Base template (and the Debug mods): for development
+ui.steps.show_the_base_template_and_the	Show the Base template (and the Debug mods), and let a build include changes still planned: for development and test builds
 ui.steps.step_step_of_steps	Step {step} of {steps}
 ui.steps.step_step_of_steps_label	Step {step} of {steps}: {label}
 ui.steps.steps	Steps

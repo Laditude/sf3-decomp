@@ -3,6 +3,7 @@
   "id": "weapon-colours",
   "kind": "mod",
   "status": "planned",
+  "default_off": true,
   "order": 60,
   "applies_to": [
     "S1",
