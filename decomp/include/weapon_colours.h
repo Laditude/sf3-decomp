@@ -50,8 +50,8 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
     if (!(r[0] | r[1]))
         return;
     mask = r[1] >> 1;
-    for (o = r + 5, j = 0; j < 6; j++)
-        opt[j] = (mask >> j & 1) ? wc_pal[*o++] : 0;
+    for (o = r + 5, j = 0; j < 6; j++, mask >>= 1)
+        opt[j] = (mask & 1) ? wc_pal[*o++] : 0;
     col[0] = 0;
     col[1] = wc_pal[r[2]];
     col[2] = opt[0] ? opt[0] : col[1];
@@ -67,12 +67,12 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
     for (e = (u32 *)lt[k]; e[0] != 0xFFFFFFFF; e += 6) {
         h = e[1] | e[3] << 16;
         for (i = 0; i < e[1] * 3; i++)
-            h = (h << 5 | h >> 27) ^ MEM32(e[0] + 4 * i);
+            h = (h ^ MEM32(e[0] + 4 * i)) * 16777619u;
         for (i = 0; i < e[3]; i++) {
-            h = (h << 5 | h >> 27) ^ MEM32(e[2] + 20 * i + 12);
-            h = (h << 5 | h >> 27) ^ MEM32(e[2] + 20 * i + 16);
-            h = (h << 5 | h >> 27) ^ (MEM16(e[4] + 12 * i + 2) << 16 | MEM16(e[4] + 12 * i + 6));
-            h = (h << 5 | h >> 27) ^ MEM16(e[4] + 12 * i + 10);
+            h = (h ^ MEM32(e[2] + 20 * i + 12)) * 16777619u;
+            h = (h ^ MEM32(e[2] + 20 * i + 16)) * 16777619u;
+            h = (h ^ (MEM16(e[4] + 12 * i + 2) << 16 | MEM16(e[4] + 12 * i + 6))) * 16777619u;
+            h = (h ^ MEM16(e[4] + 12 * i + 10)) * 16777619u;
         }
         for (j = 0; j < WC_MODELS && wc_hash[j] != h; j++)
             ;

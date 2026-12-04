@@ -67,13 +67,13 @@ def record_hash(m, off):
     (+12, +16) and its attribute's texture, colour and type halfwords (+2, +6, +10)"""
     pt, npt, pl, npl, at, _vn = struct.unpack_from('>6I', m, off)
     h = (npt | npl << 16) & M32
-    rot = lambda v: ((v << 5) | (v >> 27)) & M32
-    for i in range(npt * 3): h = rot(h) ^ struct.unpack_from('>I', m, pt + 4 * i)[0]
+    fnv = lambda h, v: ((h ^ v) * 16777619) & M32                  # FNV-1a over words (no rotate: the SH-2's shifts by 27 are a libgcc call)
+    for i in range(npt * 3): h = fnv(h, struct.unpack_from('>I', m, pt + 4 * i)[0])
     for i in range(npl):
         a, b = struct.unpack_from('>II', m, pl + 20 * i + 12)
-        h = rot(h) ^ a; h = rot(h) ^ b
+        h = fnv(fnv(h, a), b)
         t, c, k = (struct.unpack_from('>H', m, at + 12 * i + o)[0] for o in (2, 6, 10))
-        h = rot(h) ^ (t << 16 | c); h = rot(h) ^ k
+        h = fnv(fnv(h, t << 16 | c), k)
     return h
 
 
