@@ -7,7 +7,8 @@ before merging any C or text change, instead of finding out 20 minutes into an i
 For each target (S1 S2 and ALL, the all-in-one; the PD Standalone's engine has no room reservations: not covered) with its template's default switches (the Definitive preset:
 `definitive-s1`, `definitive-s2`, `definitive`, as build.py chooses them): banks_build.py's copy, layer,
 `new modules` (the packed engine, no switch), `new modules --opt` (the switches on) and `relink` (every module laid out
-with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X002's rows ...). One line a
+with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X014's tail for S2's stage
+lists, X002's rows ...). One line a
 module that is over: unit, bytes over, the limit address; then the tightest modules' spare bytes (always X003's). Exit
 code 1 when a module doesn't fit. The builds are the image build's own (the builder's analysis cache, SF3_BUILD_JOBS
 workers), in DIR/<target>/ (default Work/tmp/fitcheck); the banks step and the image are not part of it.
