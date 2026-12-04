@@ -28,7 +28,6 @@ static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
 static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
 static const u8 wc_idx[WC_MODELS] WC_DATA = { WC_IDX_INIT };
 static const u8 wc_t0[WC_TEXN] WC_DATA = { WC_T0_INIT };                       /* (the models with textures come first in wc_hash[]) */
-static const u16 wc_body_id[WC_BODY_IDS] WC_DATA = { WC_BODY_ID_INIT };
 static const u8 wc_items[] WC_DATA = { WC_ITEMS_INIT };
 static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
 
@@ -47,10 +46,9 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
     const u8 *r, *o, *b;
     u16 col[11];
     s32 unit = MEMS16(m + 68), k = MEMS16(m + 74), id = MEMS16(m + 70), body = 0;
-    for (j = 0; j < WC_BODY_IDS; j++)
-        if (wc_body_id[j] == id)
-            body = 1;
-    if (unit < 0 || unit > 59 || (k <= 0 && !body))
+    if (id == WC_BODY_ID_A || id == WC_BODY_ID_B)
+        body = 1;
+    if ((u32)unit > 59 || (k <= 0 && !body))
         return;
     t = MEM16(s3_unit_record(unit) + 0x2C) & 0x1FF;
     for (r = wc_items; r[0] | r[1]; r += 5 + n) {
@@ -112,9 +110,9 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
                 a = MEM32(0x06021924) + 8 * (t > 0xC6 ? t + 0x12B : MEMS16(m + 80) + t + 1);
                 n = MEM16(a) * MEM16(a + 2);
                 a = 0x25C00000 + 8 * MEM16(a + 4);
-                for (i = 0; i < n && n < 0x800; i++, a += 2) {
+                for (i = 0; i < n; i++, a += 2) {
                     x = MEM16(a);
-                    if (!(x & 0x8000) || x == 0x8000)
+                    if (x <= 0x8000)                                  /* (transparent: bit 15 clear; 0x8000 stays) */
                         continue;
                     y = ((x & 31) * 77 + (x >> 5 & 31) * 151 + (x >> 10 & 31) * 28) * z >> 12;
                     if (y > 333)
