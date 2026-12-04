@@ -308,6 +308,59 @@ def main():
         request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
         check('retry: B10 lost again before its cut (not resumed): no switch', (bank(), scene()[0]), (2, retry['to']))
         c.write_bytes(0x06000000, end_ram)
+    # (4 Dec 2026, SY4) the forces' gold and storage merge at Remotest: S3's move 30 -> 150 (Remotest Gate to X1LEMON), a detour
+    # that keeps its scene and entry; SYNTHETIC stores: a gold amount and one item count in each force's store
+    for m in table.get('merges', []):
+        mv = (m['from'], m['to'])
+        blk = c.read_bytes(camp, 4096)                       # the campaign block's layout, found by what the walk left in it:
+        C_BIND = blk.index(bytes([0, 0, 1, 2, 3]))           # bind[0..4] of the cut (force f: store f - 1), and the stores:
+        C_STORES = blk.index(struct.pack('>I', want[1]['gold']), C_BIND)     # store 0 is S1's (its last stretch's gold)
+        check('merge: the stores found (store 1 = S2's gold 260 bytes on)', struct.unpack('>I', blk[C_STORES + 260:C_STORES + 264])[0],
+              want[2]['gold'])
+        stores = [camp + C_STORES + 260 * s_ for s_ in range(4)]
+        cnt = lambda addr, k_: c.call(0x0602C140, addr, k_, sp=0x060FF400)
+        setc = lambda addr, k_, n_: c.call(0x0602C1A0, addr, k_, n_, sp=0x060FF400)
+        item = 5
+        def stage(golds, items):                             # S3 playing (Julian's force 3, store 2 live): the stores' contents
+            c.wl(gs + 0x0C, golds[2]); c.write_bytes(DEPOT, bytes(256)); setc(DEPOT, item, items[2])
+            for s_ in (0, 1):
+                c.wl(stores[s_], golds[s_]); c.write_bytes(stores[s_] + 4, bytes(256)); setc(stores[s_] + 4, item, items[s_])
+        cap = (setc(DEPOT, item, 99), cnt(DEPOT, item))[1]   # the item's limit (9, or 99 for a flagged row)
+        for label, golds, items in (('plain', (30000, 20000, 10000), (2, 3, 1)),
+                                    ('overflow', (700000, 800000, 500000), (cap - 2, cap - 1, cap - 3))):
+            c.write_bytes(0x06000000, end_ram)
+            check(f'merge ({label}): S3 playing, the merge not yet done', (bank(), m['seq'] in done_bits()), (0, False))
+            stage(golds, items)
+            check(f'merge ({label}) before: the three purses', (c.rl(gs + 0x0C), c.rl(stores[0]), c.rl(stores[1])),
+                  (golds[2], golds[0], golds[1]))
+            check(f'merge ({label}) before: the item counts (Julian, Synbios, Medion)',
+                  (cnt(DEPOT, item), cnt(stores[0] + 4, item), cnt(stores[1] + 4, item)), (items[2], items[0], items[1]))
+            camp_bind = lambda: tuple(c.read_bytes(camp + C_BIND + 1, 3))
+            check(f'merge ({label}) before: each force its own store', camp_bind(), (0, 1, 2))
+            request(DUMMY, 1); request(mv[0], 1); request(mv[1], 5)
+            check(f'merge ({label}): the move {mv[0]} -> {mv[1]} stays in S3, scene and entry kept', (bank(), scene()), (0, (mv[1], 5)))
+            g_all = sum(golds)
+            want_g = min(g_all, 999999)
+            check(f'merge ({label}) after: Julian's purse (the live gold)', c.rl(gs + 0x0C), want_g)
+            n_all = sum(items)
+            want_n = min(n_all, cap)
+            check(f'merge ({label}) after: the item count in the live storage', cnt(DEPOT, item), want_n)
+            # what does not fit stays in the force's own store (Synbios's first, then Medion's: forces 1 then 2)
+            r0 = max(0, golds[2] + golds[0] - 999999); r1 = max(0, min(999999, golds[2] + golds[0]) + golds[1] - 999999)
+            i0 = max(0, items[2] + items[0] - cap); i1 = max(0, min(cap, items[2] + items[0]) + items[1] - cap)
+            check(f'merge ({label}) after: the rest left in Synbios's and Medion's stores (gold)', (c.rl(stores[0]), c.rl(stores[1])), (r0, r1))
+            check(f'merge ({label}) after: the rest left in their stores (items)',
+                  (cnt(stores[0] + 4, item), cnt(stores[1] + 4, item)), (i0, i1))
+            check(f'merge ({label}) after: every force on the one store, done bit set', (camp_bind(), m['seq'] in done_bits()),
+                  ((2, 2, 2), True))
+            before_ = (c.rl(gs + 0x0C), c.rl(stores[0]), c.rl(stores[1]))
+            request(DUMMY, 1); request(mv[0], 1); request(mv[1], 6)
+            check(f'merge ({label}): the move again: fired once only (purses unchanged, entry 6 as the game chose)',
+                  ((c.rl(gs + 0x0C), c.rl(stores[0]), c.rl(stores[1])), scene()), (before_, (mv[1], 6)))
+        c.write_bytes(0x06000000, end_ram)
+        stage((30000, 20000, 10000), (2, 3, 1))
+        request(DUMMY, 1); request(mv[0], 1); request(mv[1] + 1, 1)
+        check('merge: another move out of the scene (not 30 -> 150): no merge', (bank(), c.rl(gs + 0x0C), camp_bind()), (0, 10000, (0, 1, 2)))
     # a Scenario 2 game from the Campaign select (its own portal, after the cut's game): one scenario, no switch
     call('bank_new_game_arm')
     request(0x1F2, 4)

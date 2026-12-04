@@ -3110,6 +3110,12 @@ def sync_blocks(bank):
             how |= TR_HOLD
         tr += struct.pack('>HHHHHBBBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en, 0,
                           s['bank_into'] | how, s['seq'], 0, 0, 0, s['after'])
+    # (4 Dec 2026, SY4) the stores' merge: a detour in the bank (its own bank, no RESUME) that keeps the move's scene and
+    # entry (entry 0xFFFF, banks.h BANK_TR_KEEP) and merges every other force's store into force `force`'s (BANK_STORE_MERGE_ALL)
+    for m in j.get('merges', []):
+        if m['bank_out'] != bank: continue
+        if m['entry'] != 'keep' or m['action'] != 'merge_all': sys.exit(f'{SYNC_TABLE}: merge {m["seq"]}: only keep / merge_all')
+        tr += struct.pack('>HHHHHBBBBBB', m['from'], m['to'], 0, 0xFFFF, 0, bank, m['seq'], 3, m['force'], 0, m['after'])
     sh = b''.join(struct.pack('>H', int(f, 16)) for f in j['shared_flags'])
     return tr, len(tr) // 16, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
 
