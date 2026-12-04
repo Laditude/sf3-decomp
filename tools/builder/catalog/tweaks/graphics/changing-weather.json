@@ -2,7 +2,7 @@
   "format": 2,
   "id": "changing-weather",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
