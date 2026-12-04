@@ -12,9 +12,11 @@ S2 scene 47, Medion at the docks, church 54 with --priest-dx 60).
    Recorded: the campaign block (its bank, mode, done switches) and the game state (leader, scene, word) at the save; X032's
    buffer: the word at +8 and +12, the mark's scenario byte, the place's name, the blocks (the campaign block id 2); the
    slot's name (X002's system bytes), the file in the backup memory.
-2. A power cycle (retro_reset, the memory kept): the title, Start, the Campaign select's Synchronology entry (the cut's own
-   room flow, S3's Gabriel's room), his lines, the file menu: Continue (down, confirm), the list (one Continue, FM_SCEN 4):
-   its records (name, word, class, level, the place's name) and the details' screenshot; confirm: the newest file loads.
+2. A power cycle (retro_reset, the memory kept): the title, Start, the one Gabriel's room (since 29 Nov 2026, sync8: S3's
+   room, S1's wake-up lines, then the Begin / Load / Erase / Copy menu; the Campaign select opens only from Begin, and the
+   room's Load lists every scenario's files and the Synchronology's SF3SYNC_nn, x032.c n == 4), Load (left, confirm), the
+   list (FM_SCEN 4): its records (name, word, class, level, the place's name) and the details' screenshot; confirm: the
+   newest file loads. The Campaign select must not open.
 3. After the load: the scene, the bank's table, the campaign block against the one saved (bank, mode, done bits, resume
    points, the inactive banks' bytes and story flags, the stores), the leader, the word; the player's control in the church
    (a request taken), and 3,000 frames on: still the church (no loop), the leader the same.
@@ -26,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 import banks_s1test as T
 import npc_visit
-from campsel_nav import CampselNav
+from campsel_nav import list_open
 
 GSP, TABLE, S3_TABLE = 0x0602A054, 0x06030260, 0x0602F7D0
 SYS_PTR, SAVE_BUF = 0x0602A060, 0x06097C54
@@ -34,7 +36,6 @@ RECS, FILES, FM_STATE, FM_SCEN, MENU_REC = 0x06099CE0, 0x0609F9F0, 0x06090089, 0
 PLACES = 0x06096674
 CAMP_BYTES = 2636                                            # banks.h BankCampaign without OPT_BANK_BATTLES
 C_VERSION, C_BANK, C_MODE, C_ENTERED, C_GAME, C_RESUME, C_DONE = 0, 1, 2, 3, 4, 20, 36
-SYNC_DOWNS = 7                                               # sync_run.py: the list's top entry from Scenario 1
 WORDS = {0: 0xF331, 1: 0xF310, 2: 0xF321}
 MARK, PLACE_AT, BLOCKS_AT = 0x494C, 0x49A4, 0x49BC
 
@@ -162,13 +163,12 @@ def main():
     raw, fs = bram(h)
     say('backup memory: ' + ', '.join(f'{n} ({v["size"]} bytes)' for n, v in sorted(fs.items())))
     check(name in fs, f'the memory holds {name}')
-    # ---- 2. power cycle, the Campaign select's Synchronology, Gabriel's room, Continue --------------------------------
+    # ---- 2. power cycle, the one Gabriel's room, its wake-up lines, the menu's Load ------------------------------------
     h.lib.retro_reset()
-    nav = CampselNav(SYNC_DOWNS)
-    menu, listed, loaded, cleared, tries = None, None, None, False, 0
+    menu, listed, loaded, cleared, tries, campsel = None, None, None, False, 0, None
     # the file menu's four commands are the four directions (x032_input: up 0 Begin, left 1 Continue, right 2, down 3 Erase);
     # its record (0x0609F860) lies past X032's file, so a value from before the power cycle stays: cleared at the title
-    dirs = ['LEFT', 'RIGHT', 'UP']
+    dirs = ['LEFT', 'RIGHT']                                # (not UP: Begin, the Campaign select)
     for f in range(40000):
         w = T.where(h)
         sc = (w[1], w[2]) if w else None
@@ -176,8 +176,8 @@ def main():
         if sc and sc[0] == 0 and not cleared:
             h.write(MENU_REC + 0xF4, bytes(8)); cleared = True
         if sc == (1, 2): b = {PAD['B']} if f % 120 in range(60, 63) else set()
-        elif sc and sc[0] == 0 and nav.chosen is None: b = {PAD['START']} if f % 120 in range(60, 63) else set()
-        elif sc == (1, 1) and nav.chosen is not None:
+        elif sc and sc[0] == 0 and menu is None: b = {PAD['START']} if f % 120 in range(60, 63) else set()
+        elif sc == (1, 1):                                   # the room: B through the wake-up lines until its menu
             if menu is None and cleared and h.r32(MENU_REC + 0xF4) == 0x1D and h.r32(MENU_REC + 0xF8) == 0x1E:
                 menu = f; say(f'frame {f}: the room\'s file menu')
             if menu is not None and listed is None:
@@ -193,7 +193,9 @@ def main():
                 b = {PAD['B']} if f % 150 in range(100, 103) else set()
         if listed is not None and f > listed + 100:          # loaded: the game state's scene is the save's while Gabriel's
             b = {PAD['B']} if f % 60 in range(30, 33) else set()   # goodnight lines run: B through them
-        h.buttons = nav.buttons(h, b); h.run(1)
+        if campsel is None and list_open(h):                 # Begin taken (the menu not found): a new game would follow
+            campsel = f; say(f'frame {f}: the Campaign select opened'); shot('campsel_opened'); break
+        h.buttons = b; h.run(1)
         if menu is not None and listed is None and h.read(FM_STATE, 1)[0] == 1 and h.read(FM_SCEN, 1)[0] == 4 and h.read(FILES + 2, 1)[0]:
             listed = f
             run(90); shot('continue_list')
@@ -214,7 +216,8 @@ def main():
             w = where()
             if w and w[1] == struct.unpack_from('>H', g_save, 0x10)[0] and w[0] != S3_TABLE and w[3] == bank:
                 loaded = f; break
-    check(nav.choice == 0x30, f'the Campaign select took the Synchronology (choice byte {nav.choice})')
+    check(menu is not None and campsel is None, f"the room's menu reached (frame {menu}), Load taken, no Campaign select "
+          f'(opened at {campsel})')
     check(listed is not None, 'Continue\'s list reached')
     w = where()
     say(f'after Continue ({loaded}): ' + (f'table {w[0]:08X} scene {w[1]} entry {w[2]}, bank {w[3]}' if w else 'no game state'))

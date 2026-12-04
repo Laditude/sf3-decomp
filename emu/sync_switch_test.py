@@ -37,6 +37,7 @@ from harness import COMMON_STUBS                            # noqa: E402
 LAYER_ADDR = 0x06024620
 GSP, FLAGS, DEPOT, CHARS = 0x0602A054, 0x06030FA0, 0x060311A0, 0x06033BE0
 LOAD_AT, LOAD_FILE, X033, X033_START, FRAMES = 0x06012510, 0x060124F4, 0x06078000, 0x0607D4E6, 0x060214CC
+GFS_STOP, GFS_CLOSE = 0x0601A344, 0x06019C98                # banks.c gfs_stop, gfs_close (GFS: wait on the CD block)
 BANK_FILE = {b: 0x0F70 + b for b in range(4)}               # the test's bank files' ids
 X033_FILE = 0x0F7A
 FIRST = {0: (7, 3, 3, 0), 1: (0, 1, 1, 0), 2: (20, 2, 2, 0)}
@@ -78,7 +79,12 @@ def bank_files(table):
         f = bytearray(head)
         for n, blk in (('portals', ptl), ('transitions', trb), ('shared', shb), ('ng', ng)):
             if blk: f += bytes(at[n] - len(f)) + blk
-        out[b] = bytes(f) + bytes(-len(f) % 2048)
+        f += bytes(-len(f) % 2048)
+        # (4 Dec 2026, sy34fix) the all-in-one layer takes a bank file only with its directory's table baked in (1 Dec,
+        # bank-dir-in-bank: head dirtab_at, dirtab_n; 0 entries = no bank file): one sector at the end, which load_at
+        # below does not copy (the state's own directory stays GFS's table)
+        f[bb.HEAD - 8:bb.HEAD] = struct.pack('>II', len(f), 1)
+        out[b] = bytes(f) + bytes(2048)
     return out, j
 
 
@@ -99,7 +105,8 @@ def main():
 
     def load_at(cpu):                                       # a bank file's part, as 1ST would read it
         b = by_id.get(cpu.r[4] & 0xFFFF)
-        if b is not None: cpu.write_bytes(cpu.r[5], files[b])
+        if b is not None and cpu.r[6] == 0:                 # the head and resident part (the directory's table, at its
+            cpu.write_bytes(cpu.r[5], files[b][:cpu.r[7]])  # offset: not copied, see bank_files)
         cpu.r[0] = 0
     loading = {}
 
@@ -132,7 +139,12 @@ def main():
     c.stubs[LOAD_AT] = load_at
     c.stubs[LOAD_FILE] = load_file
     c.stubs[X033] = x033
-    call = lambda name, *args: c.call(S[name], *args, sp=0x060FF400)
+    # (4 Dec 2026, sy34fix) the all-in-one layer's slots_forget(0, 0) (bank_load_block) closes every load slot with a GFS
+    # handle; the walk's states hold half-read slots (switch_02: files 0x555, 0x5CB, 0x23F), and GFS's stop then polls the
+    # CD block (HIRQ 0x25890008, CR1-4), which sh2emu reads as 0: bank_reset never returned ("step limit at 0601F7C6").
+    # The test has no drive: the stop and close return, and the layer's C still clears the slots
+    c.stubs[GFS_STOP] = c.stubs[GFS_CLOSE] = lambda cpu: None
+    call =lambda name, *args: c.call(S[name], *args, sp=0x060FF400)
     gs = c.rl(GSP)
     flag = lambda f: (c.rb(FLAGS + (f >> 3)) >> (f & 7)) & 1
     def set_flag(f, on=1):
@@ -146,7 +158,7 @@ def main():
 
     def check(what, got, want):
         ok = got == want; n_checks[0] += 1
-        if not ok or len(lines) < 400: lines.append(f'{"ok  " if ok else "FAIL"} {what}: {got}' + ('' if ok else f' (expected {want})'))
+        if not ok or len(lines) < 400 or what.startswith('merge'): lines.append(f'{"ok  " if ok else "FAIL"} {what}: {got}' + ('' if ok else f' (expected {want})'))
         if not ok: fails.append(what)
 
     def request(sc, en):                                    # X002's scene loop: the next scene asked, then the layer
@@ -312,9 +324,8 @@ def main():
     # that keeps its scene and entry; SYNTHETIC stores: a gold amount and one item count in each force's store
     for m in table.get('merges', []):
         mv = (m['from'], m['to'])
-        blk = c.read_bytes(camp, 4096)                       # the campaign block's layout, found by what the walk left in it:
-        C_BIND = blk.index(bytes([0, 0, 1, 2, 3]))           # bind[0..4] of the cut (force f: store f - 1), and the stores:
-        C_STORES = blk.index(struct.pack('>I', want[1]['gold']), C_BIND)     # store 0 is S1's (its last stretch's gold)
+        blk = c.read_bytes(camp, 4096)
+        C_BIND, C_STORES = 52, 1596                          # (sync_run.py's offsets: bind[0..4], store[0..3] of 260 bytes)
         check("merge: the stores found (store 1 = S2's gold 260 bytes on)", struct.unpack('>I', blk[C_STORES + 260:C_STORES + 264])[0],
               want[2]['gold'])
         stores = [camp + C_STORES + 260 * s_ for s_ in range(4)]
