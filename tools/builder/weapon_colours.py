@@ -1,0 +1,220 @@
+"""Writes weapon_colours_gen.h: the data OPT_WEAPON_COLOURS' hook in X014 reads (Quality of life: each weapon drawn in its item's colours;
+docs/WEAPON_MODELS.md "Item colours" and "Handover to the decomp"; the owner, 4 Dec 2026).
+
+    python -I tools/builder/weapon_colours.py [--check] [--out FILE] [--disc IMAGE ...]     (default: the S3 and Premium Disc images)
+    weapon_colours.item_tables() -> the per-item data (the project's own: data/weapon_models/item_colours.json)
+    weapon_colours.models_of(disc_image) -> {hash: model}   (the player's disc: roles by Weapon.roles(), never committed)
+
+What the file holds (C: decomp/include/weapon_colours.h):
+  wc_pal[]    the 15-bit colour words (0x8000 | b << 10 | g << 5 | r) the items use, once each
+  wc_items[]  one row per item with a spec, a byte array ended by two zero bytes: {id & 0xFF, id >> 8 | mask << 1} then the palette
+              indices of blade, guard, grip and, for each set bit of mask (bit 0 blade2, 1 tip, 2 fuller, 3 jewel, 4 pommel,
+              5 inner), that colour: what weaponcolour.colour_of() resolves a role to, the rest fall back as it does
+  wc_hash[], wc_idx[], wc_off[], wc_roles[]   per weapon model of the player's discs (the hash of the weapon part's points, polygon
+              corners and the three attribute words that say what a polygon is made of: x014's record hash, record_hash() here, sorted)
+              the index of its role blob (equal blobs are shared), wc_off[index] the blob's offset in wc_roles:
+              {polygon count, then runs: (role code << 4 | run - 1)}. Role codes: 0 as it is (textured polygons,
+              'keep', gems and bands), 1 blade, 2 blade's +y bevels (blade2), 3 tip, 4 tip's +y bevels, 5 middle (the fuller),
+              6 grip, 7 guard, 8 jewel, 9 pommel, 10 inner (a flat inner part: the item's jewel)
+The file is generated from the player's discs for each build and is not in the repository (.gitignore); x014.c includes it only
+when it exists (no file: the switch changes nothing)."""
+import os, sys, json, struct, argparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
+OUT = os.path.join(REPO, 'decomp', 'include', 'weapon_colours_gen.h')
+GEN_NAME = 'weapon_colours_gen.h'
+OPTIONAL = ('blade2', 'tip', 'fuller', 'jewel', 'pommel', 'inner')          # the mask's bits 0-5
+TYPE_NAMES = 0x81B                                                           # S3's text: weapon type names (rigs.TYPE_NAMES)
+M32 = 0xFFFFFFFF
+
+
+def _wc():
+    sys.path[:0] = [p for p in (os.path.join(REPO, 'tools', 'randomizer'), os.path.join(REPO, 'tools', 'data')) if p not in sys.path]
+    import weaponcolour
+    return weaponcolour
+
+
+# ---- the items ----------------------------------------------------------------------------------------------------------
+def item_tables(specs=None):
+    """(palette [word], rows bytes): the items' spec as the header holds it. specs: {'0x001': spec} (default: item_colours.json)"""
+    wc = _wc()
+    specs = wc.specs() if specs is None else specs
+    pal, rows = [], bytearray()
+    idx = lambda c: pal.index(wc.word(c)) if wc.word(c) in pal else (pal.append(wc.word(c)) or len(pal) - 1)
+    for key in sorted(specs, key=lambda k: int(k, 16)):
+        s, iid = specs[key], int(key, 16)
+        if iid >= 0x200: raise ValueError(f'item {key}: ids above 0x1FF do not fit the table')
+        mask = sum(1 << i for i, k in enumerate(OPTIONAL) if s.get(k))
+        rows += bytes([iid & 0xFF, iid >> 8 | mask << 1, idx(s['blade']), idx(s['guard']), idx(s['grip'])])
+        rows += bytes(idx(s[k]) for k in OPTIONAL if s.get(k))
+    if len(pal) > 255: raise ValueError('more than 255 colours')
+    return pal, bytes(rows) + b'\0\0'
+
+
+def resolve(spec, code):
+    """the colour ('#rrggbb') an item gives a polygon of role code (None: left as it is), as the C resolves it from the row"""
+    b, g, gr = spec['blade'], spec['guard'], spec['grip']
+    o = lambda k: spec.get(k)
+    return {0: None, 1: b, 2: o('blade2') or b, 3: o('tip') or b, 4: o('tip') or o('blade2') or b, 5: o('fuller') or b,
+            6: gr, 7: g, 8: o('jewel') or g, 9: o('pommel') or g, 10: o('inner') or b}[code]
+
+
+# ---- the models ---------------------------------------------------------------------------------------------------------
+def record_hash(m, off):
+    """the hash x014's weapon_colours.h computes over a part record (6 words: points, count, polygons, count, attributes, normals)
+    of a mesh chunk m (offsets in the record are offsets into m): the counts, the points' words, each polygon's corner words
+    (+12, +16) and its attribute's texture, colour and type halfwords (+2, +6, +10)"""
+    pt, npt, pl, npl, at, _vn = struct.unpack_from('>6I', m, off)
+    h = (npt | npl << 16) & M32
+    rot = lambda v: ((v << 5) | (v >> 27)) & M32
+    for i in range(npt * 3): h = rot(h) ^ struct.unpack_from('>I', m, pt + 4 * i)[0]
+    for i in range(npl):
+        a, b = struct.unpack_from('>II', m, pl + 20 * i + 12)
+        h = rot(h) ^ a; h = rot(h) ^ b
+        t, c, k = (struct.unpack_from('>H', m, at + 12 * i + o)[0] for o in (2, 6, 10))
+        h = rot(h) ^ (t << 16 | c); h = rot(h) ^ k
+    return h
+
+
+def role_codes(W, wtype=None):
+    """[role code of each polygon] of a Weapon (weaponcolour.Weapon), the weapon type's name for the role overrides"""
+    out = []
+    for p, r in zip(W.polys, W.roles(wtype)):
+        if W.textured(p) or r in ('keep', 'gem', 'band'): out.append(0); continue
+        upper = p['n'][1] > 0.05 and abs(p['n'][0]) > 0.3
+        if r.startswith('inner'):
+            if r.partition(':')[2] not in ('', 'blade'): raise ValueError(f'role {r}: the table has no code for another plate')
+            out.append(10)
+        else:
+            out.append({'blade': 2 if upper else 1, 'tip': 4 if upper else 3, 'middle': 5, 'fuller': 5, 'grip': 6, 'guard': 7,
+                        'jewel': 8, 'pommel': 9}[r])
+    return out
+
+
+def blob(codes):
+    """a role blob: the polygon count, then runs of up to 16 equal codes (code << 4 | run - 1)"""
+    out, i = bytearray([len(codes)]), 0
+    while i < len(codes):
+        j = i
+        while j < len(codes) and codes[j] == codes[i] and j - i < 16: j += 1
+        out.append(codes[i] << 4 | (j - i - 1)); i = j
+    return bytes(out)
+
+
+def unblob(b):
+    """the codes of a role blob (the C's loop)"""
+    out, i = [], 1
+    while len(out) < b[0]:
+        out += [b[i] >> 4] * ((b[i] & 15) + 1); i += 1
+    return out
+
+
+def models_of(image, names=None):
+    """{hash: {'blob', 'type', 'sig', 'users'}} of every party sub-model of a Scenario 3 or Premium Disc image that has a weapon part
+    (the first record of the sub-model's list 1, weaponcolour.Weapon); the weapon type from the class table's row of that tier and slot.
+    names: {type id: name} filled from the disc's text (the Premium Disc's text has no type names: S3's, read first, stand for them)"""
+    names = {} if names is None else names
+    wc = _wc()
+    import randomize, cast, scenario, makepack
+    from s3_swap import Disc
+    disc = Disc(randomize.track1(image)); t = cast.Tables(disc); game = scenario.Game(disc)
+    out = {}
+    for c in t.cast():
+        for tier in (0, 1, 2):
+            try: subs = makepack.sub_models(disc, t, c, tier)
+            except Exception: continue
+            row = next((r for r in t.stats(c) if cast.tier_of(r[1]) == tier), None)
+            for w, d in subs.items():
+                try: W = wc.Weapon(d)
+                except ValueError: continue
+                wt = row[0x73 + w] if row else None
+                if wt and wt not in names:
+                    names[wt] = game.text(TYPE_NAMES + wt) or ''
+                tname = names.get(wt) or ''
+                _recs, wr = wc._records(W.m)
+                h = record_hash(W.m, wr)
+                e = out.setdefault(h, dict(type=tname, sig=W.sig(), users=[], codes=None))
+                if tname and not e['type']: e['type'] = tname
+                e['users'].append((c, tier, w))
+    for h, e in out.items():                             # roles last, once the type is known (one model, several users)
+        d = None
+        for c, tier, w in e['users'][:1]:
+            d = makepack.sub_models(disc, t, c, tier)[w]
+        e['codes'] = role_codes(wc.Weapon(d), e['type'] or None)
+        e['blob'] = blob(e['codes'])
+    return out
+
+
+def merge(*tables):
+    """the models of several discs in one table; the same hash must have the same roles"""
+    out = {}
+    for tb in tables:
+        for h, e in tb.items():
+            if h in out and out[h]['blob'] != e['blob']: raise ValueError(f'weapon hash {h:08X}: two discs give it different roles')
+            out.setdefault(h, e)
+    return out
+
+
+def layout(models):
+    """(hashes sorted, index of each hash's blob, blobs, offsets of the blobs, the blobs joined): equal role blobs shared"""
+    hs = sorted(models)
+    blobs = sorted({models[h]['blob'] for h in hs})
+    offs, roles = [], bytearray()
+    for b in blobs: offs.append(len(roles)); roles += b
+    return hs, [blobs.index(models[h]['blob']) for h in hs], blobs, offs, bytes(roles)
+
+
+def header_text(pal, rows, models):
+    hs, idx, blobs, offs, roles = layout(models)
+    lines = ["/* generated by tools/builder/weapon_colours.py from item_colours.json and the player's discs: OPT_WEAPON_COLOURS data */",
+             f'#define WC_MODELS {len(hs)}',
+             '#define WC_PAL_INIT ' + ', '.join(f'0x{v:04X}' for v in pal),
+             '#define WC_ITEMS_INIT ' + ', '.join(str(b) for b in rows),
+             '#define WC_HASH_INIT ' + ', '.join(f'0x{h:08X}u' for h in hs),
+             '#define WC_IDX_INIT ' + ', '.join(str(i) for i in idx),
+             '#define WC_OFF_INIT ' + ', '.join(str(o) for o in offs),
+             '#define WC_ROLES_INIT ' + ', '.join(str(b) for b in roles), '']
+    return '\n'.join(lines)
+
+
+def write_header(pal, rows, models, path):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f: f.write(header_text(pal, rows, models))
+
+
+def sizes(pal, rows, models):
+    hs, idx, blobs, offs, roles = layout(models)
+    return dict(palette=2 * len(pal), items=len(rows), models=len(hs), hashes=4 * len(hs), index=len(hs), blobs=len(blobs), offsets=2 * len(blobs),
+                roles=len(roles), total=2 * len(pal) + len(rows) + 5 * len(hs) + 2 * len(blobs) + len(roles))
+
+
+def default_images():
+    sys.path.insert(0, os.path.join(REPO, 'emu'))
+    import paths
+    img = [paths.DISC]
+    pd = os.path.join(os.path.dirname(paths.DISC), 'Shining Force III Premium Disc (Japan) (Track 1).bin')
+    if os.path.isfile(pd): img.append(pd)
+    return img
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--check', action='store_true', help='exit 1 when the file differs from what would be written')
+    ap.add_argument('--out', default=OUT)
+    ap.add_argument('--disc', nargs='*', help='Scenario 3 / Premium Disc images (default: the project\'s)')
+    a = ap.parse_args()
+    pal, rows = item_tables()
+    names, tabs = {}, []
+    for i in (a.disc or default_images()): tabs.append(models_of(i, names))
+    models = merge(*tabs)
+    print(sizes(pal, rows, models))
+    if a.check:
+        old = open(a.out, encoding='utf-8').read() if os.path.exists(a.out) else ''
+        sys.exit(0 if old == header_text(pal, rows, models) else 1)
+    write_header(pal, rows, models, a.out)
+    print(f'wrote {a.out}')
+
+
+if __name__ == '__main__':
+    main()
