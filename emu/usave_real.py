@@ -43,7 +43,7 @@ WORD = {1: 0xF310, 2: 0xF321, 3: 0xF331}
 # the scene sets and clears them as it starts, so the file's and the resumed scene's differ by bytes in S1 (FC0), S2 (FC0 bit 7), S3 (FC0, FC2)
 SKIP = set(range(GS + 4, GS + 8)) | {GS + 0xFD} | set(range(GS + 0x10, GS + 0x28)) | set(range(0x06030FE0, 0x06031000)) | set(range(0x06030FC0, 0x06030FC4))
 MENU = 3660
-ORIG_CUT = 4500          # bytes kept of each stand-in original (--originals 2 / 3): 4500 + 32 -> 79 blocks of 58
+ORIG_CUT = 4500          # bytes kept of each stand-in original (--originals 2 / 3): 4500 + 32 -> 79 blocks of 58 (the Definitive unified file is 23,120 bytes = 400 blocks: 3 stand-ins take 2 rounds, 2 take 1)
 
 
 def original(n):
@@ -81,6 +81,25 @@ def win_lines(r, cx, cy):
             px = x + txt.width(c) if c else x
         out.append((y, s)); right = max(right, px - min(x for x, _ in rows[y]))
     return out, h.r16(w + 8), right
+
+
+def rows_ok(lw, names):
+    """the list window as the game's Load list draws it (x032_fm_rows; 4 Dec 2026: the offer's list in a_08_offer_shown.png and the
+    Load list in a_02_orig_list.png look alike): two lines a row, the leader's name, then the play time 'h: mm'; names = the records'"""
+    import re
+    if lw is None: return False
+    t = [s for _, s in lw[0]]
+    return bool(t) and t[0::2] == names[:4] and len(t[1::2]) == len(t[0::2]) and all(re.fullmatch(r'\d+: \d\d', s) for s in t[1::2])
+
+
+def oblocks(d):
+    """an original's blocks in the internal memory, as P.bram_image lays it (58 * k >= len + 32)"""
+    return -(-(len(d) + 32) // 58)
+
+
+def ublocks(n):
+    """the unified file's blocks, as the game asks for them (save_unified.h SU_BLOCKS: a 30-byte entry, 58 of each 64 bytes)"""
+    return (n + 30 + 57) // 58
 
 
 def model(n, f):
@@ -293,6 +312,7 @@ def main():
     # 326 > 510: one Definitive save per memory, docs/SAVE_FORMAT.md 11.6 (2)): the game's own "Insufficient memory to save record" is the
     # expected answer; the memory stays as it was.
     refused, offer = True, False
+    free_at, deleted, free_left = [], [], None
     want_offer = (a.expect or ('offer' if a.replace else 'none')) == 'offer'
     def offered():                          # the offer's help window (the first two lines) is open: its text decoded from VDP1
         w_ = win_lines(r, 0xA0, 0xCA)
@@ -305,7 +325,7 @@ def main():
     raw1, fs1 = r.bram_files()
     O.say(f'with the original in the memory: the offer is {"shown" if offer else "not shown"}; the save is {"written" if not refused else "not written"}; files {sorted(fs1)}')
     if a.replace or a.dummy:
-        O.check(offer == want_offer, f'the offer {"appears" if want_offer else "does not appear"} (free blocks + the original blocks {"reach" if want_offer else "fall short of"} 326)')
+        O.check(offer == want_offer, f'the offer {"appears" if want_offer else "does not appear"} (free blocks + the original blocks {"reach" if want_offer else "fall short of"} the unified file\'s)')
     if offer:
         r.run(30); r.shot('offer_shown')
         hw = win_lines(r, 0xA0, 0xCA)
@@ -313,19 +333,20 @@ def main():
         O.check(hw is not None and [t for _, t in hw[0]] == [LINES[0], LINES[1]], f'the help window reads the lines 1 and 2 as worded: {LINES[0]!r} / {LINES[1]!r}')
         O.check(hw is not None and hw[2] <= hw[1], f'the longest line ({hw[2]} px) fits the window ({hw[1]} px wide, sized to the text)')
         n_files = len(files)
-        lw = win_lines(r, 51, 92)
-        recs = h.r32(0x060900AC)
-        want_rows = []
-        for i in range(n_files):
-            ra = h.r32(recs + 4 * i)
-            want_rows.append(h.read(ra + 12, 14).split(bytes(1))[0].decode('latin-1'))
-        O.say(f'the list window (VDP1 characters): {lw}; the list records name the leaders {want_rows}; FILES[2] = {h.read(FILES + 2, 1)[0]}')
-        O.check(h.read(FILES + 2, 1)[0] == n_files, f'the list holds {n_files} original(s) (FILES[2])')
-        O.check(lw is not None and [t for _, t in lw[0]] == want_rows[:4], 'the list window shows the leader names as the game lists saves (the Load list rows)')
+        def list_check(tag, left):
+            lw = win_lines(r, 51, 92)
+            recs = h.r32(0x060900AC)
+            names = [h.read(h.r32(recs + 4 * i) + 12, 14).split(bytes(1))[0].decode('latin-1') for i in range(len(left))]
+            O.say(f'{tag}the list window (VDP1 characters): {lw}; the list records name the leaders {names}; FILES[2] = {h.read(FILES + 2, 1)[0]}')
+            O.check(h.read(FILES + 2, 1)[0] == len(left), f'{tag}the list holds {len(left)} original(s) (FILES[2])')
+            O.check(rows_ok(lw, names), f'{tag}the list window shows the leader names as the game lists saves (the Load list rows: a name line, then its play time line)')
+        list_check('', files)
         dn = [(f_[0].decode(), f_[3]) for f_ in files]
         O.check(all(nm in fs1 and fs1[nm]['data'] == d for nm, d in dn), 'before the answer every original is still in the memory, unchanged')
         for _ in range(a.pick): r.tap('DOWN', 12)
-        r.run(20); r.shot('picked')
+        # (the list takes no input while the newly highlighted file's details and faces load, as on the Load list: wait them out;
+        # 20 frames lost the confirm of a pick of a real file's row in us8_pair_s1_p1, 4 Dec 2026, a_09_picked.png without faces)
+        r.run(150); r.shot('picked')
         O.check(h.read(FILES + 4, 1)[0] == a.pick, f'the cursor is on list row {a.pick} (FILES[4])')
         pn = files[a.pick][0].decode()
         r.tap('B', 8); r.run(60); r.shot('lost_line')
@@ -340,29 +361,30 @@ def main():
             O.check(sorted(fs3) == sorted(fs1) and all(fs3[k]['data'] == fs1[k]['data'] for k in fs3), 'No: nothing written, nothing deleted (every file as before)')
             O.check(not marked(), 'No: the buffer holds no unified save')
             return finish(a)
-        if a.replace == 'yes' and a.pair:
-            # round 1: Yes deletes the first pick; with the memory still short the game offers the list again (the other original)
-            r.run(3, ('B',)); r.run(90)
-            rows_ = files[:a.pick] + files[a.pick + 1:]
-            O.check(pn not in r.bram_files()[1], f'round 1: the picked original {pn} is deleted')
-            again = False
-            for t in range(40):
-                if offered(): again = True; break
-                r.run(30)
-            r.shot('offer_again')
-            O.check(again, 'round 2: the list comes again (still no room: 5 + the first original < 326)')
-            if again:
-                O.check(h.read(FILES + 2, 1)[0] == len(rows_), f'round 2: the list holds the {len(rows_)} remaining original(s) (FILES[2])')
-                recs2 = h.r32(0x060900AC)
-                names2 = [h.read(h.r32(recs2 + 4 * i) + 12, 14).split(bytes(1))[0].decode('latin-1') for i in range(len(rows_))]
-                lw2 = win_lines(r, 51, 92)
-                O.say(f'round 2: the list window {lw2}; records name {names2}')
-                O.check(lw2 is not None and [t for _, t in lw2[0]] == names2, 'round 2: the list window shows the remaining original')
-                r.tap('B', 8); r.run(60); r.shot('lost_line_2')
-                lb2 = win_lines(r, 0xA0, 0xB6)
-                O.check(lb2 is not None and [t for _, t in lb2[0]] == [LINES[2]], 'round 2: the third line asks again')
-                pn2 = rows_[0][0].decode()
         if a.replace == 'yes':
+            # (US7 B) each Yes deletes the pick; while the memory is still short the game offers the list again (the rest), row 0
+            # picked from round 2 on. How many rounds follows from the blocks: checked after the save, when the file's size is known
+            left, pick, rnd = list(files), a.pick, 1
+            while True:
+                free_at.append(510 - sum(oblocks(x[3]) for x in left))
+                r.run(3, ('B',)); r.run(90)
+                pn_ = left[pick][0].decode()
+                O.check(pn_ not in r.bram_files()[1], f'round {rnd}: the picked original {pn_} is deleted')
+                deleted.append(pn_); left.pop(pick)
+                again = False
+                for t in range(40):
+                    if marked(): break
+                    if offered(): again = True; break
+                    r.run(30)
+                if not again or not left: break
+                rnd += 1; pick = 0
+                r.run(30); r.shot(f'offer_again_{rnd}')
+                O.say(f'round {rnd}: the list comes again')
+                list_check(f'round {rnd}: ', left)
+                r.tap('B', 8); r.run(60); r.shot(f'lost_line_{rnd}')
+                lb2 = win_lines(r, 0xA0, 0xB6)
+                O.check(lb2 is not None and [t for _, t in lb2[0]] == [LINES[2]], f'round {rnd}: the third line asks again')
+            free_left = 510 - sum(oblocks(x[3]) for x in left)
             for t in range(40):
                 r.run(3, ('B',)); r.run(90)
                 if marked(): refused = False; break
@@ -400,6 +422,16 @@ def main():
     O.say('backup RAM: ' + ', '.join(f'{k} ({v["size"]} bytes)' for k, v in sorted(fs.items())))
     replaced = a.replace == 'yes'
     pn = files[a.pick][0].decode() if replaced else f0['name']
+    if replaced and name.decode() in fs:
+        need = ublocks(fs[name.decode()]['size'])
+        O.say(f'US7 B rounds: the unified file {fs[name.decode()]["size"]} bytes = {need} blocks; deleted in order {deleted}; free blocks before each '
+              f'deletion {free_at}, after the last {free_left}')
+        O.check(bool(free_at) and free_at[0] + sum(oblocks(f_[3]) for f_ in files) >= need, 'the offer was due: the free blocks with every original reach the file\'s')
+        O.check(bool(free_at) and all(f_ < need for f_ in free_at) and free_left is not None and free_left >= need,
+                'the list came again exactly while the memory was short (free < the file\'s blocks before each deletion, enough after the last)')
+        O.check(all(d_ not in fs for d_ in deleted), f'every confirmed pick is deleted ({deleted})')
+        O.check(all(f_[0].decode() in fs and fs[f_[0].decode()]['data'] == f_[3] for f_ in files if f_[0].decode() not in deleted),
+                f'every original not picked ({[f_[0].decode() for f_ in files if f_[0].decode() not in deleted]}) is still there, byte for byte')
     if a.pair:
         O.check(name.decode() in fs and all(f_[0].decode() not in fs for f_ in files), f'US7 B: both originals {[f_[0].decode() for f_ in files]} are deleted, the new file {name.decode()} is there')
         replaced = False; refused = True
@@ -407,9 +439,6 @@ def main():
     else:
       O.check(name.decode() in fs and (refused or (pn not in fs if replaced else f0['name'] in fs)),
             'the memory holds the new file' + (f' and not the picked original {pn} (replaced)' if replaced else ('' if refused else ' and the original')))
-    if replaced and not a.pair:
-        O.check(all(f_[0].decode() in fs and fs[f_[0].decode()]['data'] == f_[3] for i_, f_ in enumerate(files) if i_ != a.pick),
-                f'every other original ({[f_[0].decode() for i_, f_ in enumerate(files) if i_ != a.pick]}) is still there, byte for byte')
     if a.dummy: O.check('DUMMYFILE' in fs, 'the other file is still there')
     # 3. power cycle (the memory kept), Continue: the newest file first
     h.lib.retro_reset()
