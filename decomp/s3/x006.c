@@ -6,6 +6,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_3D: the view window further ahead (x006_view_window) */
+#include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), the battle map light ramp's offsets (x006_wx) */
 #if OPT_FIRST_PERSON
 #define x003_fp_kind CALLF(0x0603882C, s32, (s32))   /* the battle's kind: 0 day, 1 indoor, 2 night (X003 HELPER) */
 #define x003_fp_sky  CALLF(0x06038740, void, (void))  /* first person's sky and ceiling (X003 HELPER) */
@@ -376,6 +377,8 @@ ORIG(0x06043FF0) s32 x006_model_kind(s32 id)
  * (grid, points, heights; 0x0604847C, 0x06047448, 0x06047D38, 0x06046E84, 0x06047EF8); the walls (the three words
  * before the scenery, none for 0xDEADADD0); the light table sent; X005's camera and player bounds (the header's +92);
  * 1ST 0x0600C7D4 (20); the border of the 64 x 64 word map at 0x060B6000 cleared to its high bytes; flag 0x13C off */
+s32 x006_wx(s32 ch);                    /* a helper under OPT_CHANGING_WEATHER (below); a call with the option off is never compiled */
+
 ORIG(0x06044040) void x006_map_init(void)
 {
     s32 k, pass, cnt, j, h = 0, kind, mode, x, z;
@@ -399,6 +402,9 @@ ORIG(0x06044040) void x006_map_init(void)
     MEM16(LIGHT + 34) = MEM16(MEM32(HDR + 8) + 2);
     for (k = 0; k <= 31; k++) {
         o = (s16 *)MEM32(HDR + 12);
+        if (OPT_CHANGING_WEATHER)       /* option CHANGING_WEATHER: the weather's offsets (a battle map only) added to the header's tint */
+            x006_tint(o[0] + x006_wx(0), o[1] + x006_wx(1), o[2] + x006_wx(2), (u16 *)MEM32(HDR + 4) + k);
+        else
         x006_tint(o[0], o[1], o[2], (u16 *)MEM32(HDR + 4) + k);
     }
     x006_light_init();
@@ -2347,6 +2353,29 @@ ORIG(0x06047C5C) void x006_blocks_draw(void)
         x006_model_draw((u32)(BLOCK_MODELS + i * 20), pos, scale, rot);
     }
 }
+
+#if OPT_CHANGING_WEATHER
+/* option CHANGING_WEATHER (weather.h), a helper (not an original function: HELPER, 0x06047B60 in the dead tail of the slot of
+ * 0x0604796C, whose C ends at 0x06047B54), called by x006_map_init for each of the three channels (0 red, 1 green, 2 blue): what the
+ * weather adds to the 32 light-ramp colours of a BATTLE map (game state +0x18, the battle id, is 0 in a room), on top of the
+ * header's own tint (the Gouraud ramp the map's polygons are shaded by: 16 neutral, less darker): rain -3 -2 -1, storm -6 -5 -3, snow +2 +2 +3;
+ * 0 in clear weather and on an indoor battle (WX_NOW 4-7) */
+HELPER(0x06047B60)
+__attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))
+ORIG(0x06047B60) s32 x006_wx(s32 ch)
+{
+    s32 w = WX_NOW;
+    if (!MEM16(MEM32(0x0602A054) + 0x18))
+        return 0;
+    if (w == WX_RAIN)
+        return ch == 0 ? -3 : ch == 1 ? -2 : -1;
+    if (w == WX_STORM)
+        return ch == 0 ? -6 : ch == 1 ? -5 : -3;
+    if (w == WX_SNOW)
+        return ch == 2 ? 3 : 2;
+    return 0;
+}
+#endif
 
 #if OPT_FIRST_PERSON
 /* OPT_FIRST_PERSON, each frame from x003_fp_sky: out of first person (camera mode GS +0x11E not 3) -1; else the battle's kind (x003_fp_kind, by battle id GS +0x18), and for an indoor battle (1) the floor's blocks drawn
