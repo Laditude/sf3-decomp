@@ -1,0 +1,33 @@
+{
+  "format": 2,
+  "id": "xp-cap-removed",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Experience",
+  "settings": [
+    {
+      "id": "mode",
+      "type": "choice",
+      "default": "all",
+      "choices": [
+        {
+          "value": "all"
+        },
+        {
+          "value": "spells-standard"
+        }
+      ]
+    }
+  ],
+  "x-requested": "2 Dec 2026 (the user, sheet NA6, round 82): \"we need to add an Ease of Use mod for 'XP Cap Removed' which removes the cap for the XP gains, one mode for all forms of XP gain, another that limits spellcasting and healing to standard defaults.\"",
+  "x-open": "Not built. The cap is X013's: x013_exp_jitter clamps an action's EXP to 1..49 (decomp/s3/x013.c); spells and healing set EXP in x013_spell_exp / x013_heal_exp, which the second mode would keep at their standard limits. Other limits to check before building (the promotion and level-up paths, the 0x06087E80 word's width). Questions in Work/runs/agents/2026-12-02_cleave_handover.md."
+}

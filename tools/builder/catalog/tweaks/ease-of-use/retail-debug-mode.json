@@ -14,7 +14,8 @@
     "STRIP_DEBUG"
   ],
   "switches": [
-    "DEBUG_PAD1"
+    "DEBUG_PAD1",
+    "DEBUG_ROOM"
   ],
   "source": {
     "type": "decomp-option",
