@@ -2604,6 +2604,7 @@ ORIG(0x0603AC64) void x003_undim(void)
 ORIG(0x0603ACC8) void x003_debug_menu(void)
 {
 #if !OPT_STRIP_DEBUG
+#if OPT_DEBUG_ROOM
     s32 sel = 0;
     for (;;) {
         sel = CALLF(0x06088024, s32, (s32, s32))(1, sel);   /* (dbr 4 Dec 2026) the window and cursor are X018's: export 3's
@@ -2643,5 +2644,84 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
         else if (sel == 8)
             CALLF(0x06088000, void, (void))();
     }
+#else
+    u8 *win, *cur;
+    s32 sel = 0, i, y, moved, p;
+    for (;;) {
+        win = CALLF(X003(2), u8 *, (s32, s32, s32, s32, s32))(160, 120, 160, 200, 0);
+        if (!win)
+            return;
+        CALLF(X003(24), void, (void))();
+        for (i = 0, y = 4; i <= 8; i++, y += 16)
+            CALLF(X003(16), void, (u32, u8 *, s32, s32))(MEM32(0x0603B608 + i * 4), win, 16, y);
+        cur = CALLF(X003(32), u8 *, (u8 *, s32, s32, s32, s32))(win, 0, 120, 16, 0);
+        moved = 1;
+        while (MEM16(0x060214AC))
+            s1st_frame_wait(1);
+        s1st_11560();
+        s1st_frame_wait(1);
+        y = sel * 16 + 4;
+        for (;;) {
+            if (moved) {
+                CALLF(X003(33), void, (u8 *, s32, s32, s32))(cur, 8, y, 6);
+                moved = 0;
+            }
+            s1st_frame_wait(1);
+            s1st_11560();
+            p = MEMS16(0x060214AE);
+            if (p & 0x100) {
+                sel = -1;
+                break;
+            }
+            if (p & 0x600)
+                break;
+            if ((p & 0x1000) && sel > 0) {
+                y -= 16;
+                sel--;
+                moved = 1;
+            }
+            if (!(MEM16(0x060214AE) & 0x2000) || sel > 7)
+                continue;
+            y += 16;
+            sel++;
+            moved = 1;
+        }
+        CALLF(X003(4), void, (u8 *))(win);
+        s1st_load_wait();
+        s1st_frame_wait(1);
+        if (sel == -1)
+            return;
+        s1st_load_wait();
+        if (sel == 0)
+            CALLF(0x0608803C, void, (void))();
+        else if (sel == 1)
+            CALLF(0x0608800C, void, (void))();
+        else if (sel == 2) {
+            s1st_load_file(0x1DF, 0x06078000);
+            CALLF(0x06088024, void, (void))();
+        } else if (sel == 3)
+            CALLF(0x06088030, void, (void))();
+        else if (sel == 4) {
+            s1st_load_file(0x1DE, 0x06088000);
+            x002_flag_set(0x109);
+            CALLF(0x0608806C, void, (void))();
+            x002_flag_clear(0x109);
+            s1st_queue_load(0x1D4, 0x06088000);
+            s1st_load_file(0xE5, 0x002D0000);
+        } else if (sel == 5) {
+            s1st_queue_load(0x1DE, 0x06088000);
+            s1st_load_file(0x1DF, 0x06078000);
+            CALLF(0x06088060, void, (void))();
+            s1st_queue_load(0x1D4, 0x06088000);
+            s1st_load_file(0xE5, 0x002D0000);
+            MEM32(MEM32(0x0602A06C) + 4) = 999;
+        } else if (sel == 6)
+            CALLF(0x06088018, void, (void))();
+        else if (sel == 7)
+            x002_party_resize(12);
+        else if (sel == 8)
+            CALLF(0x06088000, void, (void))();
+    }
+#endif
 #endif
 }

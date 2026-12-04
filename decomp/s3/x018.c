@@ -303,7 +303,7 @@ static inline __attribute__((always_inline)) void x018_member_row(u32 win, s32 i
     x003_number(v, 1, win, 0x100, y);
 }
 
-#if !OPT_STRIP_DEBUG
+#if !OPT_STRIP_DEBUG && OPT_DEBUG_ROOM
 /* (dbr, 4 Dec 2026) X003's debug menu's window and cursor, moved here from X003 (x003_debug_menu: 632 bytes of its 15,400 free
  * with Retail debug mode on) and reached through export 3 (Prm) with a first argument: the menu's nine names (X003's table at
  * 0x0603B608) in a window, the cursor moved by up / down (B leaves: -1; A, C, Start pick), the window closed. SEL is the
@@ -361,7 +361,7 @@ static inline __attribute__((always_inline)) s32 x018_dbg_pick(s32 sel)
  * 47 and 46 get items 0x12A, 0x104 and 0x102 in hand), on the level gives 100 EXP through X033 export 3 (ten times
  * with Start held), on the skill fills the worn weapon's kind's points to its step and raises it (X033 export 4);
  * then HP and MP full. B leaves */
-#if !OPT_STRIP_DEBUG
+#if !OPT_STRIP_DEBUG && OPT_DEBUG_ROOM
 ORIG(0x060883DC) NO_TABLES s32 x018_promote(s32 pick, s32 sel)
 #else
 ORIG(0x060883DC) NO_TABLES void x018_promote(void)
@@ -373,9 +373,15 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
     u8 *rec, *s;
     s8 *p;
 
+#if OPT_DEBUG_ROOM
     if (pick) return x018_dbg_pick(sel);              /* (dbr) X003's debug menu's pick */
+#endif
     win = x003_export2(0xA0, 120, 0x12C, 0xC8, 0);
+#if OPT_DEBUG_ROOM
     if (!win) return 0;
+#else
+    if (!win) return;
+#endif
     cursor = x003_export32(win, 0, 16, 16, row);
     flags = 6;
     s1st_11560();
