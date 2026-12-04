@@ -49,7 +49,7 @@ class Items(unittest.TestCase):
         self.assertEqual(rows[-2:], b'\0\0')
         n = 0
         for key, s in specs.items():
-            col = c_decode(rows, W.game_id(int(key, 16)), pal)
+            col = c_decode(rows, W.game_id(int(key, 16), s.get('name')), pal)
             self.assertIsNotNone(col, key)
             for code in range(1, 11):
                 self.assertEqual(col[code], wc.word(W.resolve(s, code)), f'{key} {s["name"]} code {code}')
@@ -74,7 +74,7 @@ class Items(unittest.TestCase):
         """Gladius, Dark Rapier, Pulsar Shot, Negate Cane, Spark Blade are 0x12C-0x131 in the engine, not SF3X's 0x1D0-0x1D5"""
         pal, rows = W.item_tables()
         for sf3x, reg in ((0x1D0, 0x12C), (0x1D1, 0x12D), (0x1D2, 0x12E), (0x1D4, 0x130), (0x1D5, 0x131)):
-            self.assertEqual(W.game_id(sf3x), reg)
+            self.assertEqual(W.game_id(sf3x, {0x12C: 'Gladius', 0x12D: 'Dark Rapier', 0x12E: 'Pulsar Shot', 0x130: 'Negate Cane', 0x131: 'Spark Blade'}[reg]), reg)
             self.assertIsNotNone(c_decode(rows, reg, pal), hex(reg))
             self.assertIsNone(c_decode(rows, sf3x, pal), hex(sf3x))
         self.assertEqual(W.game_id(0x0AB), 0x0AB)
