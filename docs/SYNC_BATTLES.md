@@ -371,9 +371,15 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
 1. **Where the Synchronology starts**: the chrono sheet's first step, S2's intro and battle B1 at the docks, then S1's
    opening. *Recommended:* as the sheet has it.
 2. **Gold and storage**: each force its own store, as the layer's cut binds them (the user, 11 Nov: per force, merging as
-   a scene event); so S3's late chapters that control Synbios's or Medion's force use that force's own gold, where S3
-   has one purse. Which store a shared HQ or a joint chapter uses needs a merge point. *Recommended:* per force until the
-   user places merges (for example S3's Remotest, or the final battle).
+   a scene event), merged at S3's Remotest (the user, round 87, SY4: "the same merge point as with the original games ...
+   after defeating Medion and before gaining control in Remotest", 4 Dec). *Built* (sy34): the layer's move 30 -> 150 in S3's bank
+   (X1BTL327 Remotest Gate, its exit 1, to X1LEMON, entry 5 or 6 as the game picks) is a detour that keeps its scene and entry and
+   merges the stores once (`BANK_STORE_MERGE_ALL`, `BANK_TR_KEEP`; table key `merges`, done bit 56, armed after the last switch):
+   force 3's (Julian's, the live one) first, then force 1's, then force 2's, gold to 999,999 and each item to X002's 9 (99 for a
+   flagged row); what does not fit stays in the joined force's own store, which no later scene reads (no split is built).
+   The original S3 has no merge code at all (one gold value and one storage from its new game; its carry-over replaces them
+   with the older save's): the point is the owner's reading of the story, see `ENGINE_NOTES.md` "Where S3's forces first share
+   a purse".
 3. **Start records of characters several scenarios have**: a first entry gives start rows only to characters in no
    force, so S1's characters 0-19 get S1's rows at S1's first entry (S2's new game had given them S2's), Medion keeps
    S2's; at S3's first entry S3's rows go to every character in no force (one in Synbios's or Medion's force then keeps
