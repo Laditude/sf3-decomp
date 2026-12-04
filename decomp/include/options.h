@@ -288,6 +288,9 @@
 #ifndef OPT_WEAPON_COLOURS
 #define OPT_WEAPON_COLOURS 0
 #endif
+#if OPT_WEAPON_COLOURS && !OPT_BATTLE_TINTS
+#error "WEAPON_COLOURS needs BATTLE_TINTS (its data sits after X014's tint rows: catalog requires battle-tint-list)"
+#endif
 
 /* HIDDEN_HP (catalog tweaks/difficulty/hidden-hp; the user, 12 Nov 2026: keep the bar, hide only the numbers; bosses and ordinary enemies; the
  * combat-scene HUD too; allies and guests shown normally): an enemy's HP and MP numbers print ??? in every window that shows them: the battle
