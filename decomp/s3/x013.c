@@ -9,6 +9,7 @@
 #include "guest_control.h"  /* GUEST_CONTROL_ANY, x007_guest_control: the guests a Control Tweak gives the player (x013_ko) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
+#include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), its resistances */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
 
 /* OPT_PD_FRIENDSHIP_RATES (options.h): the friendship rate table, the higher of S3's and the Premium Disc's for each pair; the 1,770
@@ -84,6 +85,7 @@ DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
 
 /* X012 (battle set-up and library) */
 #define x012_terrain       CALLF(0x06070084, s32, (u32, s32, s32)) /* export 11: (map 0x060B6000, x, z) -> terrain */
+#define x012_is_boss       CALLF(0x060702AC, s32, (s32))        /* export 57: a boss (s16) */
 #define x012_reach         CALLF(0x060700FC, s32, (s32, s32))   /* export 21: -1 when a can't reach b (the counter) */
 
 /* X003 (text and windows) */
@@ -119,7 +121,7 @@ s32 x013_special_side(s32 unused, s32 sp, s32 side);
 void x013_confuse(s32 x);
 s32 x013_cure_more(u8 *r);
 void x013_special_thaw(s32 sid);     /* a helper under OPT_FIRE_THAW (below); a call with the option off is never compiled */
-void x013_snow_freeze(s32 sid);      /* a helper under OPT_SNOW_FREEZE (below), likewise */
+void x013_snow_freeze(s32 sid);      /* a helper under OPT_SNOW_FREEZE or OPT_CHANGING_WEATHER (SNOW_CODE, below), likewise */
 s32 x013_look_cats(const u8 *r);     /* helpers under OPT_WIDE_MONSTER_IDS (below), likewise */
 s32 x013_cat_listed(const u8 *r, const u8 *l);
 void x013_spell5_fx(void);
@@ -467,6 +469,28 @@ static inline __attribute__((always_inline)) s32 x013_rf_resist(s32 target, s32 
 #define RF_ADD_RESIST(res, target, e) ((res) += x013_rf_resist(target, e))
 #else
 #define RF_ADD_RESIST(res, target, e) ((void)0)
+#endif
+
+/* Snow Freeze's code is built with OPT_SNOW_FREEZE or with OPT_CHANGING_WEATHER (snow weather turns the check on, on cells with snow
+ * textures only); the check runs with the tweak, or while the weather is snow */
+#define SNOW_CODE   (OPT_SNOW_FREEZE || OPT_CHANGING_WEATHER)
+#define SNOW_ON     (OPT_SNOW_FREEZE || (OPT_CHANGING_WEATHER && WX_NOW == WX_SNOW))
+
+#if OPT_CHANGING_WEATHER
+/* option CHANGING_WEATHER (weather.h): the weather's change to every unit's resistance to element e (1 fire, 2 ice, 3 spark), in
+ * percent, added where the resistance is read (RESISTED, x013_special_damage). A helper (HELPER, 0x06080650: in the dead tail of
+ * x013_snapshot's slot, whose C ends at 0x06080594; the callers have no room for the switch inline) */
+HELPER(0x06080650)
+ORIG(0x06080650) s32 x013_wx_resist(s32 e)
+{
+    s32 w = WX_NOW;
+    if (w == WX_STORM) return (u32)(e - 1) < 2 ? WX_STORM_FIRE : 0;
+    if (w != WX_RAIN) return 0;
+    return e == 1 ? WX_RAIN_FIRE : e == 2 ? WX_RAIN_ICE : e == 3 ? WX_RAIN_SPARK : 0;
+}
+#define WX_ADD_RESIST(res, e) ((res) += x013_wx_resist(e))
+#else
+#define WX_ADD_RESIST(res, e) ((void)0)
 #endif
 
 /* ---- the action ------------------------------------------------------------------------------------------- */
@@ -953,7 +977,8 @@ ORIG(0x0608243C) void x013_e90_hundreds(void)
 #define RESISTED(v, target, e, bonus) do {                                    \
         s32 res_ = U_RESIST(s3_unit_record(target), e);                     \
         if (bonus) res_ += x013_support_bonus(target, 11);                  \
-        RF_ADD_RESIST(res_, target, e);                                       \
+        RF_ADD_RESIST(res_, target, e);                                     \
+        WX_ADD_RESIST(res_, e);                                             \
         if (res_ > 100) res_ = 100;                                           \
         if (res_ < -100) res_ = -100;                                         \
         v = (100 - res_) * (v) / 100;                                         \
@@ -1939,6 +1964,7 @@ ORIG(0x060829F0) s32 x013_special_damage(s32 x)
         r = U_RESIST(s3_unit_record(ACT_TARGET), mid);
         r = (s16)(r + x013_support_bonus(ACT_TARGET, 11));
         RF_ADD_RESIST(r, ACT_TARGET, mid);
+        WX_ADD_RESIST(r, mid);
         if (r > 100) r = 100;
         if (r < -100) r = -100;
         v = (s16)(100 - r) * hi / 100;
@@ -2060,6 +2086,12 @@ ORIG(0x06085A18) void x013_spell_status(void)
 ORIG(0x06082DDC) void x013_counter_roll(void)
 {
     s32 t[16], team, n, c;
+#if ATTACK_AREA_B
+    if (*(s16 *)(ACT_F4C + 10) == -2) {                  /* a follow-up scene of a weapon's area: only the aimed unit counters (NA5) */
+        ACT_COUNTER = 0;
+        return;
+    }
+#endif
     if (DEBUG_ONLY(VAR8(0x06087F40)) && (u8)(VAR8(0x06087F41) - 3) <= 1) {
         ACT_COUNTER = 1;
         s1st_wait_frames(1);
@@ -2280,7 +2312,7 @@ ORIG(0x06083204) void x013_attack_script(void)
  * grid (*0x060489AC: 16 x 16 blocks of 4 x 4 tile words, texture in the low byte) at the unit's map cell, and the texture
  * looked up for the battle's map file id (game state +0x1A) in snow_textures.h (data/snow_textures.csv) */
 
-#if OPT_SNOW_FREEZE
+#if SNOW_CODE
 /* the option's code is three helpers (HELPER: not original functions), each in the dead tail of another function's slot, as no
  * single tail holds it all and x013_spell_hit and x013_special_status (pinned in the packed build) have no room for it:
  * x013_snow_target 0x060805AC (the tail of x013_snapshot's slot), x013_snow_tex 0x06081870 (x013_equip_bonus's; 0x0608188C with
@@ -2337,7 +2369,7 @@ ORIG(0x06084C00) void x013_special_thaw(s32 sid)
 }
 #endif
 
-#if OPT_SNOW_FREEZE
+#if SNOW_CODE
 /* option SNOW_FREEZE, the third helper (HELPER, 0x06084C5C: in the dead tail of x013_cure_more's slot, after x013_special_thaw's slot part;
  * x013_spell_hit and x013_special_status are pinned in the packed build and had no room for the logic). sid < 0: x013_spell_hit's
  * call: an ice spell (element 2 in its row) that did damage (ACT_AMOUNT above 0: a hit through barrier 7 reaches x013_spell_hit with 0) freezes a non-flier standing on snow, as Keppyoudo (68, which already
@@ -2371,7 +2403,7 @@ ORIG(0x06084C5C) void x013_snow_freeze(s32 sid)
  * Confuse at level 1 / 0, 0x060871AC status 57 (0x06087EA2 cleared after it), 0x0608716C status 58, special 9
  * status 59 (1), 0x060871B4 status 59 (5), 0x06087180 status 60, 0x060871BC status 63, 0x06087150 status 64 (the
  * last three only while the snapshot's byte 20 / 23 / 10 is 0). The specials of 0x0608711C set 0x06087EA7 first */
-#if OPT_SNOW_FREEZE
+#if SNOW_CODE
 /* with the option the closing call to x013_snow_freeze would be a tail call that copies the epilogue (12 bytes over the 496-byte slot) */
 __attribute__((optimize("no-bit-tests,no-optimize-sibling-calls")))
 #else
@@ -2401,8 +2433,101 @@ ORIG(0x06083590) void x013_special_status(void)
         if (!SNAP_B(x013_snap_find(ACT_TARGET), 10)) x013_status_64(1);
     }
     /* option SNOW_FREEZE: an ice special that did damage freezes a non-flier standing on snow (x013_snow_freeze's) */
-    if (OPT_SNOW_FREEZE) x013_snow_freeze(sid);
+    if (SNOW_ON) x013_snow_freeze(sid);
 }
+
+#if ATTACK_AREA_A
+/* (ATTACK_AREA, mode A; the user's NA1-NA6, CP4 "B", CP7 of 3 Dec 2026) the other units a weapon's area covers (act +6 the count, +8 the
+ * units: X007 worked the list out) are worked out after the aimed unit's whole attack, but the combat scene shows the aimed unit
+ * alone: what happens to each other unit is written as a short script of its own (not into the scene's, SCRIPT_PTR pointed at the
+ * action's +0x20 on) which X012 plays on the battle map after the scene (x012_area_notes, its damage taken off by x013_area_apply): x013_next_target's {32} {10, unit} {0, 20} {11} {0, 10},
+ * then {99, damage} (a hit:
+ * "{unit} took {damage} Cleave damage from {attacker}!") or {36, unit} {31, 0x8CF / 0x8D0} (the unit blocks / dodges: its own line,
+ * X014's miss kind as the scene's lines choose it), then the unit down's lines (x013_unit_down: {36, unit} {31, message}, a drop's
+ * {36} {38} {31}); -1 ends it. The hit is a plain weapon one (the hit roll, the damage, the snapshot HP; no critical, no special, no
+ * counter: those are the aimed unit's, put back after). The other units' hits earn no EXP and no weapon skill points (CP9: the aimed
+ * unit's alone, in the scene); the gold of a monster they defeat is written into the script's head {97, gold}. A helper (HELPER, in a dead tail) */
+HELPER(0x06083BC4)
+ORIG(0x06083BC4) s32 x013_area_one(s32 i)
+{
+    s32 n = ACT_COUNTER, b4 = VAR16S(0x06087EB4);
+    x013_next_target(i);
+    if (s3_unit_record(ACT_TARGET)[0x45] & 2) return 0;       /* a unit that can't be attacked: nothing */
+    ACT_CRIT = 0;                                             /* the critical, the special and the counter are the aimed unit's */
+    ACT_COUNTER = 0;
+    VAR16S(0x06087EB4) = 0;
+    VAR8(0x06087EA5) = 0;
+    x013_attack_hit(0);
+    ACT_COUNTER = n;
+    VAR16S(0x06087EB4) = b4;
+    if (ACT_EA2) {
+        x013_cmd1(98);                                        /* CP4 "B": its own line, blocks or dodges (X007 chooses it) */
+        return 0;
+    }
+    x013_cmd2(99, ACT_AMOUNT);
+    x013_unit_down(ACT_TARGET);
+    return 1;
+}
+
+HELPER(0x060805AC)
+ORIG(0x060805AC) void x013_area_hits(void)
+{
+    s32 i, sp = SCRIPT_PTR, e0 = ACT_EXP, p0 = ACT_E90, m0 = ACT_EA2;
+    s16 *h = (s16 *)(ACT_F4C + 0x20);
+    if (ACT_COUNTER && SNAP_HP(x013_snap_find(*(s16 *)(ACT_F4C + 8))) > 0) return;     /* the aimed unit counters: no Cleave / Pierce effect (CP7) */
+    SCRIPT_PTR = ACT_F4C + 0x24;                              /* the side script's first two words are {97, gold} (CP8 B, CP9) */
+    h[0] = 97;
+    h[1] = 0;                                                 /* their gold: x013_results adds a monster down's here, not to the scene's */
+    for (i = 1; i < *(s16 *)(ACT_F4C + 6); i++) x013_area_one(i);
+    SCRIPT_PTR = sp;
+    ACT_TARGET = *(s16 *)(ACT_F4C + 8);
+    ACT_EXP = e0;                                             /* CP9: the other units' hits earn no EXP and no weapon skill points: only the aimed unit's */
+    ACT_E90 = p0;
+    ACT_EA2 = m0;                                             /* the aimed unit's own miss flag, as its attack left it */
+}
+
+/* (CP7) the damage of the other units' hits taken off their HP (X002 export 55, kept within 0..max) from the side script, once the action's
+ * results are worked out (x013_results reads the records as they were: "alive before"): the scene shows the aimed unit alone and X014 changes
+ * no other unit's HP, so the battle file's hook 7 and the victory tests see them as down as a scene would have left them; x012_area_notes
+ * shows the notices on the map. Only a weapon action with more than one unit; the script ends at the -1 X007's x007_area_list left. A
+ * helper (HELPER, in the dead tail of x013_equip_bonus's slot, after x013_snow_tex's) */
+HELPER(0x060818C0)
+ORIG(0x060818C0) void x013_area_apply(void)
+{
+    s16 *p = (s16 *)(ACT_F4C + 0x20);
+    s32 un = -1, c;
+    if (*(s16 *)ACT_F4C || *(s16 *)(ACT_F4C + 6) < 2) return;
+    while ((c = *p++) != -1) {
+        if (c == 10) un = *p++;
+        else if (c == 99) x002_hp_add_export(un, -*p++);
+        else if (c == 0 || c == 31 || c == 36 || c == 38) p++;
+        else if (c == 97) p++;
+    }
+}
+#endif
+
+#if ATTACK_AREA_B
+/* (ATTACK_AREA, mode B; the user's NA2 "B": one combat scene per unit hit) X007 runs a scene for each unit the weapon's area covers, the
+ * aimed unit's first and then each other unit's as a follow-up: the action's second target slot (+10) is -2 for a follow-up (-1 for the first
+ * scene; the list holds one unit and X013 reads nothing past its count). Every scene is X013's own whole attack (x013_attack: the unit's
+ * own critical and weapon special, CP3 "B"), the aimed unit's alone with a counter (NA5: x013_counter_roll gives none in a follow-up) and no
+ * new lost-turn roll (x013_action). EXP and weapon-skill points are held to what mode A gives (NA6: added, within the action's 49 and 5):
+ * action +12 holds what the scenes before gave (EXP in its low byte, points in its high), x013_b_cap cuts this scene's to what is left and
+ * writes the new total. A helper (HELPER, in a dead tail) */
+HELPER(0x060805AC)
+ORIG(0x060805AC) void x013_b_cap(void)
+{
+    s16 *a = (s16 *)ACT_F4C;
+    s32 e = 0, p = 0;
+    if (a[5] == -2) {
+        e = a[6] & 0xFF;
+        p = (u16)a[6] >> 8;
+        if (ACT_EXP > 49 - e) ACT_EXP = 49 - e;
+        if (ACT_E90 > 5 - p) ACT_E90 = 5 - p;
+    }
+    a[6] = (e + ACT_EXP) | (p + ACT_E90) << 8;
+}
+#endif
 
 /* an attack by `unit` on the action's first target (*(ACT_F4C + 8)). A target that can't be attacked (record +0x45
  * bit 1): command 27 with zeros (0x06087F50 = 48). Else the critical and counter rolls, the hit (0x06083934), EXP
@@ -2650,7 +2775,7 @@ ORIG(0x0608443C) void x013_spell_hit(void)
         x013_cmd31(0x904);
     }
     /* option SNOW_FREEZE: an ice spell that did damage freezes a non-flier standing on snow (x013_snow_freeze's) */
-    if (OPT_SNOW_FREEZE) x013_snow_freeze(-1);
+    if (SNOW_ON) x013_snow_freeze(-1);
 }
 
 /* the attack spells (0x06083D7C's dispatch for spell row byte 1 == 0; SF3X hooks it): the spell's critical roll;
@@ -3213,6 +3338,7 @@ ORIG(0x0608030C) void x013_snapshot(void)
 ORIG(0x0608067C) void x013_results(void)
 {
     s32 j, t, v;
+    s16 *gp;
     u8 *r;
     if (SNAP_HP(x013_snap_find(ACT_ATTACKER)) <= 0 && U_HP(s3_unit_record(ACT_ATTACKER))
         && x013_is_character(ACT_ATTACKER))
@@ -3227,9 +3353,13 @@ ORIG(0x0608067C) void x013_results(void)
         } else if (SNAP_HP(x013_snap_find(ACT_TARGET)) <= 0) {
             r = s3_unit_record(ACT_TARGET);
             v = (s16)(*(u16 *)(r + 0x48) * (x013_support_bonus(ACT_ATTACKER, 5) + 100) / 100);
-            v += VAR16S(0x06087E8C);
+            gp = &VAR16S(0x06087E8C);
+#if ATTACK_AREA_A
+            if (j && !*(s16 *)ACT_F4C && *(s16 *)(ACT_F4C + 0x20) == 97) gp = (s16 *)(ACT_F4C + 0x22);    /* (CP8 B, CP10) the other units' gold: the map's gold line's (the side script's head) */
+#endif
+            v += *gp;
             if (v > 0x7FF4) v = 0x7FF4;
-            VAR16S(0x06087E8C) = v;
+            *gp = v;
         }
     }
     ACT_EXP = ACT_EXP * (x013_support_bonus(ACT_ATTACKER, 4) + 100) / 100;
@@ -3237,7 +3367,9 @@ ORIG(0x0608067C) void x013_results(void)
         *(s16 *)(s3_unit_record(ACT_ATTACKER) + 0x7A) += VAR16S(0x06087F3C);
     } else {
         if (!ACT_COUNTER) return;
-        if (SNAP_HP(x013_snap_find(ACT_ATTACKER)) <= 0) *(s16 *)(s3_unit_record(ACT_TARGET) + 0x7A) += 1;
+        /* ATTACK_AREA: the unit that countered is the aimed one (the loop above left ACT_TARGET on the last unit hit) */
+        if (SNAP_HP(x013_snap_find(ACT_ATTACKER)) <= 0)
+            *(s16 *)(s3_unit_record(ATTACK_AREA_ON ? *(s16 *)(ACT_F4C + 8) : ACT_TARGET) + 0x7A) += 1;
     }
     x013_cmd4(33, 9, ACT_EXP, VAR16S(0x06087E8C));
 }
@@ -3291,6 +3423,35 @@ ORIG(0x060808A4) void x013_friend_end(void)
 #define x014_model         CALLF(0x0608836C, s32, (s32))        /* export 73: a unit's combat model */
 #define x014_model_file    CALLF(0x06088378, s32, (s32))        /* export 74: a model's file */
 
+#if OPT_ENEMY_LEVELLING
+/* option ENEMY_LEVELLING (the Enemy Levelling tweak, basic form; the user, 13 Nov and 4 Dec 2026): a monster (unit id above 59: enemies, allied
+ * monsters and dragons) gains a level whenever it starts a combat action of any kind (x013_action, after the script's start, before the lost-turn
+ * roll), a boss (X012 export 57: a side-1 unit whose placement slot has flag 0x10) on 15 in 100 of its actions. Level +1 up to 99 (record +0x13);
+ * base attack, defence and agility (+0x14, +0x15, +0x16) each + ELV_PCT % of themselves, at least 1, up to 250; x002_recompute (export 36) puts
+ * them into the current values (+0x85..) the damage rolls read. HP and MP stay. The level-up line (message 0x91F, the one X014's x014_levelup
+ * shows for a member) goes into the script as {36 unit}{34 level}{31 message}. The EXP a unit gets for hurting or downing it follows the level
+ * by the game's own rule (x013_damage_exp reads the target's record +0x13). A helper (HELPER, in a dead tail of X013's slots) */
+HELPER(0x06081078)
+__attribute__((noinline, noclone))
+ORIG(0x06081078) void x013_enemy_level(s32 unit)
+{
+    u8 *r = s3_unit_record(unit);
+    s32 i, g;
+    if (unit <= 59 || !r || r[0x13] > 98) return;
+    if ((s16)x012_is_boss((s16)unit) == 1 && s1st_random(100) >= ELV_BOSS_PCT) return;
+    r[0x13]++;
+    for (i = 0x14; i <= 0x16; i++) {
+        g = r[i] * ELV_PCT / 100;
+        if (g < 1) g = 1;
+        g += r[i];
+        r[i] = g > 250 ? 250 : g;
+    }
+    x002_recompute(unit);
+    x013_cmd4(36, unit, 34, r[0x13]);
+    x013_cmd31(0x91F);
+}
+#endif
+
 /* export 0: an action of `unit` (X007's turn; act the action, 0x0605DC00): the snapshot; then, unless its kind (+0)
  * is -1, the command script's start (command 1), the lost-turn roll and by kind 0 an attack, 1 a cast (0x06087F50 =
  * 64), 2 or 3 an item (80), 4 the use messages; then command 4 (9), weapon-skill EXP, friendship, the results, the
@@ -3319,10 +3480,24 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     if (*(s16 *)ACT_F4C != -1) {
         ACT_TARGET = *(s16 *)(ACT_F4C + 8);
         PUT(1);
+#if OPT_ENEMY_LEVELLING
+        x013_enemy_level(unit);                                  /* ENEMY_LEVELLING: a monster levels as it starts the action */
+#endif
+#if ATTACK_AREA_B
+        if (*(s16 *)act || *(s16 *)(act + 10) != -2)             /* not a weapon's follow-up scene (ATTACK_AREA mode B: no new lost-turn roll) */
+#endif
         x013_turn_lost(ACT_ATTACKER);
         k = *(s16 *)ACT_F4C;
         if (k == 0) {
+#if ATTACK_AREA_B
+#endif
             x013_attack(unit);
+#if ATTACK_AREA_A
+            if (*(s16 *)(ACT_F4C + 6) > 1) x013_area_hits();     /* ATTACK_AREA: the other units the weapon's area covers */
+#endif
+#if ATTACK_AREA_B
+            x013_b_cap();
+#endif
         } else if (k == 1) {
             VAR16S(0x06087F50) = 64;
             x013_cast(unit);
@@ -3345,13 +3520,20 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
 #if OPT_RESTORED_FRIENDSHIPS
     if (!*(s16 *)ACT_F4C) ((s16 *)ACT_F4C)[RF_GUARD_MARK_WORD] = 0;        /* the Guard's mark for this attack is spent (an attack has one target: word 8 is free) */
 #endif
+#if ATTACK_AREA_A
+    x013_area_apply();                                           /* (CP7) the other units' damage taken, after the results read the records */
+#endif
     *(s16 *)DROP_PTR = 0;
     x013_cmd2(32, -1);
     s1st_debug_mark();
     ACT_WAIT(1);
     *(s16 *)MEM32(0x060884B0) = VAR16S(0x06087F50);
     *(s16 *)MEM32(0x060884BC) = VAR16S(0x06087E7C);
+#if ATTACK_AREA_A
+    *(s16 *)MEM32(0x060884C8) = *(s16 *)ACT_F4C ? *(s16 *)(ACT_F4C + 6) : 1;      /* (CP7) the scene shows a weapon's aimed unit alone: X014's target count is 1 */
+#else
     *(s16 *)MEM32(0x060884C8) = *(s16 *)(ACT_F4C + 6);
+#endif
     *(s16 *)MEM32(0x060885AC) = VAR16S(0x06087EB4);
     *(s16 *)MEM32(0x060885B8) = VAR16S(0x06087EB6);
 }

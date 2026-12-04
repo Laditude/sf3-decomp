@@ -2,19 +2,21 @@
   "format": 2,
   "id": "blacksmith",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 10,
   "applies_to": [
     "S1",
     "S2",
     "S3"
   ],
-  "adds": [
-    "items"
-  ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "BLACKSMITH"
   },
   "x-type": "Blacksmith",
-  "x-decided": "27 Nov 2026 (the user, chat; spec verbatim in Work/incoming/blacksmith_2026-11-27/blacksmith_mod.tsv and docs/DECISIONS.md): a mod in and of itself, not part of a package. Four menu choices: Craft (Give icon, standard), Reforge (Take icon: a crafted weapon is the material; standard crafting price for the character's equipped weapon type + 1/4 of the material's purchase price), Request (Special Deal icon: every craftable item of every type the character can equip, at the weapon's purchase price + 1/2 the material's, no material used), Temper (Repair icon: replaces the weapon with an upgraded version for 1/2 its purchase price, a sparkle on the icon, with increased stats, resistance, a new special, a spell on use/equip or another trait). Behind the counter: Gamble, at a Haggle's rate when spoken to from the front, 100 % from behind: a random mithril item of that mithril's pool for 9,500. Supersedes blacksmith-expansion and temper-weapons (retired 27 Nov). Study and questions: Work/runs/agents/2026-11-27_blacksmith_study.md; built after the foundations (23-24 Nov rule). applies_to leaves out the PD: no Premium Disc scene calls the blacksmith (open question 1 in the study)."
+  "x-decided": "27 Nov 2026 (the user, chat; spec verbatim in Work/incoming/blacksmith_2026-11-27/blacksmith_mod.tsv and docs/DECISIONS.md): a mod in and of itself, not part of a package. Four menu choices: Craft (Give icon, standard), Reforge (Take icon: a crafted weapon is the material; standard crafting price for the character's equipped weapon type + 1/4 of the material's purchase price), Request (Special Deal icon: every craftable item of every type the character can equip, at the weapon's purchase price + 1/2 the material's, no material used), Temper (Repair icon: replaces the weapon with an upgraded version for 1/2 its purchase price, a sparkle on the icon, with increased stats, resistance, a new special, a spell on use/equip or another trait). Behind the counter: Gamble, at a Haggle's rate when spoken to from the front, 100 % from behind: a random mithril item of that mithril's pool for 9,500. Supersedes blacksmith-expansion and temper-weapons (retired 27 Nov). Study and questions: Work/runs/agents/2026-11-27_blacksmith_study.md; built after the foundations (23-24 Nov rule). applies_to leaves out the PD: no Premium Disc scene calls the blacksmith (open question 1 in the study).",
+  "switches": [
+    "BLACKSMITH"
+  ],
+  "x-built": "4 Dec 2026 (branch blacksmith-mod) phase 1: engine switch BLACKSMITH (decomp/include/options.h; in no preset). X027 x027_blacksmith (S3's blacksmith scenes: X1BEERIN, X1DLROOM, X1FUTTIN, X1GLRM01, X1HOWIN, X1LEMIN2, X1OH_RM, X1SHOP_T) opens X021's icon menu with the shop's four icons and images (kept in X027 at 0x0607800C): Craft (Give, up: the old order flow), Reforge (Take, left: a crafted weapon from the hands or bag is the material; price = the row's crafting price for the member's worn weapon type + 1/4 of the material's purchase price), Request (Special Deal, down: every craftable item the member can equip now, each at its purchase price + 1/2 of its material's, bought at once and handed over), Temper (Repair, right: its icon left out, not selectable). Labels: the shared lines data/text/shared_lines.csv at ids 0x81D-0x820 (switch BLACKSMITH). Not built: Temper (waits for the owner's tempered weapons list, sheet row BS5), Gamble, S1 and S2's blacksmith scenes (their own forge code in X1MY_RM, X1MY_RM2, X1RINOIN, X1STIN, X1S_RM51), the Premium Disc. The Extended items part (adds: items) returns with Temper."
 }
