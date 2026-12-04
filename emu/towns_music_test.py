@@ -8,7 +8,8 @@ flags) are SYNTHETIC: planted from the csvs.
 
     python -I emu/towns_music_test.py [--out DIR] [--no-build]
 
-Three builds of X002 (tools/decomp/build_modules.py --pack): the four places off by default (value 1), all on by default (2), and
+(4 Dec 2026, x2s: the helper moved to X039, x039_town_song; the test compiles town_song.h's body as a probe with the same flags, the
+state's own X002 supplying the flag function at 0x0602A090.) Three builds: the four places off by default (value 1), all on by default (2), and
 only the HQ (value 1; the others not built: their bits must never keep a song). The model (written from the csv, not the C):
   place by the row's song: 0x1C HQ, 0x1D Blacksmith, 0x1E Pub, 0x13 Church; none otherwise.
   place on = built and (nibble bit XOR build default). Result: the row's own song, except
@@ -20,7 +21,7 @@ Writes OUT/report.txt; exit 0 when every case passes."""
 import os, sys, csv, json, struct, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path[:0] = [HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'sh2')]
+sys.path[:0] = [HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'sh2'), os.path.join(ROOT, 'tools', 'decomp')]
 from beetle import load                      # noqa: E402
 from harness import COMMON_STUBS             # noqa: E402
 
@@ -36,17 +37,27 @@ def say(t):
     lines.append(t); print(t, flush=True)
 
 
+PROBE = '''#include "sf3.h"
+#include "town_song.h"
+s32 p_song(const u8 *row) { return cfg_town_song(row); }
+'''
+CODE = 0x060E8000
+
+
 def build(out, name, opts):
+    """the body of town_song.h (X039's x039_town_song, which X002's x002_main calls since 4 Dec 2026, x2s) as compiled with the
+    build's flags: a probe's object, its .text -> (folder, the code, 0)"""
+    import hybrid
     d = os.path.join(out, name)
-    env = dict(os.environ, SF3_WORK=W)
-    p = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'build_modules.py'), '--pack', '--opt', ','.join(opts),
-                        '--out', d, 'X002'], cwd=ROOT, env=env, capture_output=True, text=True)
-    say(f'build {name}: ' + (p.stdout.strip().splitlines() or ['?'])[-1])
-    if p.returncode: say(p.stdout[-1500:] + p.stderr[-1500:]); sys.exit(2)
-    man = json.load(open(os.path.join(d, 'manifest.json')))
-    x = [e for e in man if e['module'] == 'X002'][0]
-    code = [f[2] for f in x['funcs'] if f[0] == 0x0602AF60][0]       # where the helper's code is (it may be moved)
-    return d, code, x['free']
+    os.makedirs(d, exist_ok=True)
+    src, obj, binp = (os.path.join(d, 'probe' + e) for e in ('.c', '.o', '.bin'))
+    open(src, 'w').write(PROBE)
+    fl = [f'-DOPT_{o}' if '=' in o else f'-DOPT_{o}=1' for o in opts]
+    hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, *fl, '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', src, '-o', obj])
+    hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.text', obj, binp])
+    code = open(binp, 'rb').read()
+    say(f'build {name}: probe {len(code)} bytes')
+    return d, code, 0
 
 
 def warp_words(wr, scene):
@@ -83,7 +94,8 @@ def main():
               ('hq', ['UNBROKEN_MUSIC_HQ=1'], 0x1, 0)]
     for name, opts, present, default in builds:
         d, code, free = build(a.out, name, opts)
-        c.write_bytes(BASE, open(os.path.join(d, 'X002.BIN'), 'rb').read())
+        c.write_bytes(CODE, code)
+        code = CODE
         n = bad = kept_n = town_n = 0
         for dn, (rows, wr) in discs.items():
             tab = b''.join(struct.pack('>hhhhhhhh', int(r['location']), int(r['x1'], 16), int(r['battle'], 16), 0, int(r['music'], 16),
@@ -131,7 +143,7 @@ def main():
                         a_ = 0x06030FA0 + ((g & 0xFFF) >> 3)
                         c.wb(a_, c.rb(a_) & ~(1 << (g & 7)) & 0xFF)
         say(f'{"ok  " if not bad else "FAIL"}  {name}: {n} calls, {kept_n} keep the town song, {town_n} church loads play the town song, {bad} different from the model;'
-            f' X002 free {free}, helper at {code:#x}')
+            f' the helper compiled from town_song.h')
         checks.append(bad == 0)
     open(os.path.join(a.out, 'report.txt'), 'w').write('\n'.join(lines) + '\n')
     sys.exit(0 if all(checks) else 1)
