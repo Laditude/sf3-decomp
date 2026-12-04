@@ -497,6 +497,30 @@ def _cache_key(bc, original, base, c_file, ovl_base, opts, syms, includes, pack,
 
 def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
           pack_keep=False):
+    """the module of build_core, then (SINGLE_WEAPON=seed) the start rows' weapons: see start_kit"""
+    build_core(original, base, c_file, out, report, ovl_base, opts, syms, includes, pack, pack_keep)
+    start_kit(original, out, opts)
+
+
+def start_kit(original, out, opts):
+    """(3 Dec 2026, Single Weapon: OPT_SINGLE_WEAPON=seed) X033's and X031's start rows hold the cheapest weapon of the drawn type where
+    a start weapon is of another type (tools/builder/single_weapon.py). The module is S3-layout (S3's own, or the PD-made base):
+    the item rows come from the X002 beside the ORIGINAL. Written after the build cache's copy, so the cache holds the plain build"""
+    seed = next((int(m.group(1)) for o in opts for m in [re.match(r'-DOPT_SINGLE_WEAPON=(\d+)$', o)] if m), 0)
+    name = os.path.basename(original).upper()
+    if not seed or os.environ.get('SF3_DATA_ONLY') == '1' or name not in ('X033.BIN', 'X031.BIN'): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+    import single_weapon
+    x002 = os.path.join(os.path.dirname(os.path.abspath(original)), 'X002.BIN')
+    if not os.path.isfile(x002): sys.exit(f'SINGLE_WEAPON: no X002.BIN beside {original} (the item rows the start kit reads)')
+    data = bytearray(open(out, 'rb').read())
+    ch = single_weapon.apply_to_module(name, data, seed, open(x002, 'rb').read())
+    open(out, 'wb').write(data)
+    print(f'{name}: Single Weapon start kit, seed {seed}: {len(ch)} start weapon(s) replaced')
+
+
+def build_core(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
+               pack_keep=False):
     """syms: {name: address} for symbols the C declares extern (tools/decomp/scenes.py: a scene file's variables,
     which sit at other addresses in each file); includes: more header folders; pack: --pack (no overflow area);
     pack_keep: a function --pack finds no place for stays the original's code instead of failing the build (KEPT).
