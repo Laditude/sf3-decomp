@@ -91,8 +91,8 @@ class Blobs(unittest.TestCase):
             b = W.blob(codes)
             self.assertEqual(b[0], len(codes))
             self.assertEqual(W.unblob(b), (codes, []))
-        b = W.blob([1, 1, 6], [(0, 0x1123), (3, 0x7FFF)])
-        self.assertEqual(W.unblob(b), ([1, 1, 6], [(0, 0x1123), (3, 0x7FFF)]))
+        b = W.blob([1, 1, 6], [(0x01, 200), (0x3A, 7)])
+        self.assertEqual(W.unblob(b), ([1, 1, 6], [(0x01, 200), (0x3A, 7)]))
 
     def test_header_counts_and_sharing(self):
         pal, rows = W.item_tables()

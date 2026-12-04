@@ -33,6 +33,10 @@ static const u8 wc_body_rec[WC_BODY_RECS] WC_DATA = { WC_BODY_REC_INIT };
 static const u8 wc_items[] WC_DATA = { WC_ITEMS_INIT };
 static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
 
+#ifndef s1st_div
+#define s1st_div CALLF(0x06020E14, s32, (s32, s32))        /* 1ST's signed a / b (x014.c has it too) */
+#endif
+
 /* one channel (5 bits at SH) of the colour word C at brightness Y (1/256): C * Y, at most 31 (constant shifts: the hybrid has no variable ones) */
 #define WC_CH(C, Y, SH) ({ u32 q_ = ((((C) >> (SH)) & 31) * (Y) + 128) >> 8; (q_ > 31 ? 31 : q_) << (SH); })
 
@@ -40,7 +44,7 @@ static const u8 wc_roles[] WC_DATA = { WC_ROLES_INIT };
  * the body weapons': Turk's anchor, records WC_BODY_REC of the body list at his model numbers) */
 static inline __attribute__((always_inline)) void wc_apply(u8 *m)
 {
-    u32 *lt, *e, h, a, t, n, mask, opt[6], i, j, bi, nt, v, x, y, c;
+    u32 *lt, *e, h, a, t, n, mask, opt[6], i, j, bi, nt, v, x, y, z, c;
     const u8 *r, *o, *b;
     u16 col[11];
     s32 unit = MEMS16(m + 68), k = MEMS16(m + 74), id = MEMS16(m + 70), body = 0;
@@ -102,9 +106,12 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
             nt = *b++;
             while (nt && (MEM32(0xFFFFFF8C) & 3) == 1)    /* the texture copy of state 4 (1ST's DMA at 0x06016ED4, SH-2 channel 0, started and not waited for) */
                 ;
-            for (t = wc_t0[j]; nt; nt--, b += 3) {
-                t += b[0];
-                v = b[1] << 8 | b[2];
+            for (t = wc_t0[j]; nt; nt--, b += 2) {
+                t += b[0] >> 4;
+                if (!(b[0] & 15))
+                    continue;                                 /* (a filler: a step past 15) */
+                v = b[0] & 15;
+                z = s1st_div(33693, b[1]);                    /* the inverse of the texture's reference brightness (b[1] / 255), * 132.13 */
                 a = MEM32(0x06021924) + 8 * (t > 0xC6 ? t + 0x12B : MEMS16(m + 80) + t + 1);
                 n = MEM16(a) * MEM16(a + 2);
                 a = 0x25C00000 + 8 * MEM16(a + 4);
@@ -112,10 +119,10 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
                     x = MEM16(a);
                     if (!(x & 0x8000) || x == 0x8000)
                         continue;
-                    y = ((x & 31) * 77 + (x >> 5 & 31) * 151 + (x >> 10 & 31) * 28) * (v & 0xFFF) >> 12;
+                    y = ((x & 31) * 77 + (x >> 5 & 31) * 151 + (x >> 10 & 31) * 28) * z >> 12;
                     if (y > 333)
                         y = 333;
-                    c = col[v >> 12];
+                    c = col[v];
                     x = 0x8000 | WC_CH(c, y, 0) | WC_CH(c, y, 5) | WC_CH(c, y, 10);
                     MEM16(a) = x;
                 }

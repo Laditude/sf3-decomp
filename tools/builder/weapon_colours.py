@@ -14,8 +14,8 @@ What the file holds (C: decomp/include/weapon_colours.h):
               corners and the three attribute words that say what a polygon is made of: x014's record hash, record_hash() here, sorted)
               the index of its role blob (equal blobs are shared), wc_off[index] the blob's offset in wc_roles:
               {polygon count, then runs: (role code << 4 | run - 1), then the texture list (phase 2): the count of entries and per
-              entry a byte (the step from the previous texture number; wc_t0[model] the first one's) and a halfword (role code << 12 |
-              inverse reference): the weapon's own textures that the body does not draw too, tinted at load by their role}. Role codes: 0 as it is (textured polygons,
+              entry two bytes (step from the previous texture number << 4 | role code; the texture's reference brightness * 255; wc_t0[model] the
+              first number): the weapon's own textures that the body does not draw too, tinted at load by their role}. Role codes: 0 as it is (textured polygons,
               'keep', gems and bands), 1 blade, 2 blade's +y bevels (blade2), 3 tip, 4 tip's +y bevels, 5 middle (the fuller),
               6 grip, 7 guard, 8 jewel, 9 pommel, 10 inner (a flat inner part: the item's jewel)
 The file is generated from the player's discs for each build and is not in the repository (.gitignore); x014.c includes it only
@@ -108,14 +108,14 @@ def role_codes(W, wtype=None):
 
 def blob(codes, tex=()):
     """a role blob: the polygon count, then runs of up to 16 equal codes (code << 4 | run - 1), then the texture list: its length and
-    3 bytes each (tex: [(number step, role code << 12 | inverse reference)])"""
+    2 bytes each (tex: [(step << 4 | role code, reference)])"""
     out, i = bytearray([len(codes)]), 0
     while i < len(codes):
         j = i
         while j < len(codes) and codes[j] == codes[i] and j - i < 16: j += 1
         out.append(codes[i] << 4 | (j - i - 1)); i = j
     out.append(len(tex))
-    for dt, v in tex: out += struct.pack('>BH', dt, v)
+    for a, b in tex: out += bytes([a, b])
     return bytes(out)
 
 
@@ -125,15 +125,16 @@ def unblob(b):
     while len(out) < b[0]:
         out += [b[i] >> 4] * ((b[i] & 15) + 1); i += 1
     n = b[i]
-    return out, [struct.unpack_from('>BH', b, i + 1 + 3 * k) for k in range(n)]
+    return out, [(b[i + 1 + 2 * k], b[i + 2 + 2 * k]) for k in range(n)]
 
 
 TEX_CODE = {'blade': 1, 'tip': 3, 'middle': 5, 'fuller': 5, 'grip': 6, 'guard': 7, 'jewel': 8, 'pommel': 9}   # (not keep, gem, band, inner)
-INV_SCALE = 4096 * 256 / 7936        # the C's k (Q8) = (77 r + 151 g + 28 b) * inverse >> 12: lum / reference, in 5-bit texel channels
+INV_NUM = 33693                       # the C's k (Q8) = (77 r + 151 g + 28 b) * (INV_NUM / reference byte) >> 12 = lum / reference (reference = brightness * 255)
 
 
 def texture_list(W, roles, d, mine, claimed=None):
-    """(t0, [(step, role code << 12 | inverse reference)]) of the weapon's own coloured textures: t0 the first one's number, each entry the step from the one before (0 for the first): each texture the commonest role of the textured
+    """(t0, [(step << 4 | role code, reference byte)]) of the weapon's own coloured textures: t0 the first one's number, each entry the step
+    from the one before (0 for the first; a bigger gap than 15 is bridged by entries of role 0): each texture the commonest role of the textured
     polygons that use it (weaponcolour._colour's rule; ties by name), its reference the brightness at three quarters of its texels
     (weaponcolour._tint's), left out when the body's other parts draw it too, its role takes no colour or an earlier part of the same
     body weapon (claimed, a set filled here) already lists it (the hook would tint it twice)"""
@@ -155,12 +156,12 @@ def texture_list(W, roles, d, mine, claimed=None):
         if last is None: t0, step = k, 0
         else:
             step = k - last
-            if step > 255: raise ValueError(f'texture {k} is {step} after {last}: the list steps by one byte')
+            while step > 15: out.append((15 << 4, 0)); step -= 15
         last = k
         lum = lambda v: (0.3 * (v & 31) + 0.59 * (v >> 5 & 31) + 0.11 * (v >> 10 & 31)) / 31
         ls = sorted(lum(v) for v in m0.textures[k][2] if v & 0x8000 and v != 0x8000)
         ref = ls[int(0.75 * (len(ls) - 1))] if ls else 1.0
-        out.append((step, code << 12 | min(4095, round(INV_SCALE / max(ref, 1e-3)))))
+        out.append((step << 4 | code, max(1, min(255, round(255 * ref)))))
     return t0, out
 
 
