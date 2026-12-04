@@ -84,6 +84,7 @@ DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
 
 /* X012 (battle set-up and library) */
 #define x012_terrain       CALLF(0x06070084, s32, (u32, s32, s32)) /* export 11: (map 0x060B6000, x, z) -> terrain */
+#define x012_is_boss       CALLF(0x060702AC, s32, (s32))        /* export 57: a boss (s16) */
 #define x012_reach         CALLF(0x060700FC, s32, (s32, s32))   /* export 21: -1 when a can't reach b (the counter) */
 
 /* X003 (text and windows) */
@@ -3397,6 +3398,35 @@ ORIG(0x060808A4) void x013_friend_end(void)
 #define x014_model         CALLF(0x0608836C, s32, (s32))        /* export 73: a unit's combat model */
 #define x014_model_file    CALLF(0x06088378, s32, (s32))        /* export 74: a model's file */
 
+#if OPT_ENEMY_LEVELLING
+/* option ENEMY_LEVELLING (the Enemy Levelling tweak, basic form; the user, 13 Nov and 4 Dec 2026): a monster (unit id above 59: enemies, allied
+ * monsters and dragons) gains a level whenever it starts a combat action of any kind (x013_action, after the script's start, before the lost-turn
+ * roll), a boss (X012 export 57: a side-1 unit whose placement slot has flag 0x10) on 15 in 100 of its actions. Level +1 up to 99 (record +0x13);
+ * base attack, defence and agility (+0x14, +0x15, +0x16) each + ELV_PCT % of themselves, at least 1, up to 250; x002_recompute (export 36) puts
+ * them into the current values (+0x85..) the damage rolls read. HP and MP stay. The level-up line (message 0x91F, the one X014's x014_levelup
+ * shows for a member) goes into the script as {36 unit}{34 level}{31 message}. The EXP a unit gets for hurting or downing it follows the level
+ * by the game's own rule (x013_damage_exp reads the target's record +0x13). A helper (HELPER, in a dead tail of X013's slots) */
+HELPER(0x06081078)
+__attribute__((noinline, noclone))
+ORIG(0x06081078) void x013_enemy_level(s32 unit)
+{
+    u8 *r = s3_unit_record(unit);
+    s32 i, g;
+    if (unit <= 59 || !r || r[0x13] > 98) return;
+    if ((s16)x012_is_boss((s16)unit) == 1 && s1st_random(100) >= ELV_BOSS_PCT) return;
+    r[0x13]++;
+    for (i = 0x14; i <= 0x16; i++) {
+        g = r[i] * ELV_PCT / 100;
+        if (g < 1) g = 1;
+        g += r[i];
+        r[i] = g > 250 ? 250 : g;
+    }
+    x002_recompute(unit);
+    x013_cmd4(36, unit, 34, r[0x13]);
+    x013_cmd31(0x91F);
+}
+#endif
+
 /* export 0: an action of `unit` (X007's turn; act the action, 0x0605DC00): the snapshot; then, unless its kind (+0)
  * is -1, the command script's start (command 1), the lost-turn roll and by kind 0 an attack, 1 a cast (0x06087F50 =
  * 64), 2 or 3 an item (80), 4 the use messages; then command 4 (9), weapon-skill EXP, friendship, the results, the
@@ -3425,6 +3455,9 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     if (*(s16 *)ACT_F4C != -1) {
         ACT_TARGET = *(s16 *)(ACT_F4C + 8);
         PUT(1);
+#if OPT_ENEMY_LEVELLING
+        x013_enemy_level(unit);                                  /* ENEMY_LEVELLING: a monster levels as it starts the action */
+#endif
 #if ATTACK_AREA_B
         if (*(s16 *)act || *(s16 *)(act + 10) != -2)             /* not a weapon's follow-up scene (ATTACK_AREA mode B: no new lost-turn roll) */
 #endif
