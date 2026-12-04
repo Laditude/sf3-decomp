@@ -54,6 +54,28 @@
 #define OPT_FIX_GAROSH_GROWTH 0
 #endif
 
+/* Growth Randomizer, party part (catalog growth-randomizer; the user, 12-13 Nov 2026). A builder-time pass over the class rows' growth
+ * curves and promotion bonuses (tools/builder/growth_randomizer.py, run by tools/decomp/hybrid.py growth_pass after X033 / X031 / X046 are
+ * built): no C tests these. GROWTH_RANDOMIZER=seed (1 - 2147483647, 0 off); GROWTH_METHOD 1 random within each character's own totals, 2
+ * shuffled between the characters of a promotion tier; GROWTH_LEVEL_CAP the most a stat gains per level (default 7), GROWTH_PROMO_CAP the
+ * most a promotion adds to a stat (default 15); GROWTH_SCOPE (method 2) 1 swaps each growth bracket on its own among the characters of a tier, 2 swaps whole curves;
+ * 0 = the default. Randomizers */
+#ifndef OPT_GROWTH_RANDOMIZER
+#define OPT_GROWTH_RANDOMIZER 0
+#endif
+#ifndef OPT_GROWTH_METHOD
+#define OPT_GROWTH_METHOD 0
+#endif
+#ifndef OPT_GROWTH_LEVEL_CAP
+#define OPT_GROWTH_LEVEL_CAP 0
+#endif
+#ifndef OPT_GROWTH_PROMO_CAP
+#define OPT_GROWTH_PROMO_CAP 0
+#endif
+#ifndef OPT_GROWTH_SCOPE
+#define OPT_GROWTH_SCOPE 0
+#endif
+
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
 #ifndef OPT_PD_FLYERS_STATUS40
@@ -722,6 +744,14 @@
 #define OPT_FIX_DEAD_GUESTS_LIST 0
 #endif
 
+/* X002 0x0602BC84 (x002_can_equip, export 42; every equip, give-and-equip, shop and equip-picker test calls it): a character
+ * (id 0-59) may equip only the one weapon type the build's seed draws for them out of their own (record +0x5A-0x5D); 0 off,
+ * else the seed (1 - 2147483647, the catalog's valued switch SINGLE_WEAPON from the item's "seed" setting). A function, not
+ * save data (the user, 12 Nov 2026). The draw is decomp/include/single_weapon.h's; the Saturn build runs it in X039 (x039_single_refuses, 0x060C0510), X002 has no room (4 Dec 2026). Catalog single-weapon */
+#ifndef OPT_SINGLE_WEAPON
+#define OPT_SINGLE_WEAPON 0
+#endif
+
 /* 1ST 0x060146C4 (s1st_debug_mark, called by X013, X014, X027, X044, X046 and X048): the debug text layer's clear (a
  * fill of VDP2 0x25E58000 with the zero word at 0x06021974) covers 32 rows (0x1000 bytes), as the Premium Disc's 0x06014698
  * does, not 28 (0xE00): the layer's last four rows are cleared too. Catalog pd-text-layer-rows */
@@ -897,6 +927,27 @@
  * jingle still holds it while it plays, as everywhere). Catalog unbroken-music-battle */
 #ifndef OPT_UNBROKEN_MUSIC_BATTLE
 #define OPT_UNBROKEN_MUSIC_BATTLE 0
+#endif
+/* Unbroken Music's settings "Continues in towns" (the user, 23 Nov 2026, the mods sheet: one setting for each of the HQ, the
+ * Blacksmith, the Pub and the Church, bunched in one entry; 24 Nov 2026, round 28: "Default off for all 4"). Four VALUED
+ * switches, one a place: 0 the place is not built, 1 built and off by default, 2 built and on by default. The options page's
+ * four rows (config_page.h CFG_TOWNS_*; page 3) hold the player's choice, as a bit of game state +0x118's high nibble that
+ * differs from the build's default. In effect, X002's scene loop (x002_main) does not send the scene's own music request
+ * on arriving at a scene of that place (town_song.h, X039's x039_town_song: by the song the scene starts) while another song plays, so the town's song
+ * goes on through the HQ, the smithy, the pub and the church, and on the way back the town's own request equals the song
+ * playing and is dropped by 1ST's s1st_sound as ever. A scene script's own music call (x002_play_scene_music) and a
+ * jingle are untouched. Catalog unbroken-music (settings hq, blacksmith, pub, church) */
+#ifndef OPT_UNBROKEN_MUSIC_HQ
+#define OPT_UNBROKEN_MUSIC_HQ 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_BLACKSMITH
+#define OPT_UNBROKEN_MUSIC_BLACKSMITH 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_PUB
+#define OPT_UNBROKEN_MUSIC_PUB 0
+#endif
+#ifndef OPT_UNBROKEN_MUSIC_CHURCH
+#define OPT_UNBROKEN_MUSIC_CHURCH 0
 #endif
 /* the requests X007 sends with either switch (music ids the id map has no entry for: 0x48-0xEF are free) */
 #define UM_BEGIN            0xEE            /* a combat scene starts (before the map's id is saved) */

@@ -10,6 +10,9 @@
 #include "sf3.h"
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "banks.h"
+#include "single_weapon.h"   /* OPT_SINGLE_WEAPON: SW_REFUSES (X039's draw; x002_can_equip) */
+#include "config_page.h"  /* CFG_HAS_TOWNS: Unbroken Music's towns */
+#include "town_song.h"    /* CFG_TOWN_SONG (x039_town_song) */
 #include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
@@ -822,6 +825,9 @@ ORIG(0x0602BC84) s32 x002_can_equip(s32 id, s32 kind)
         for (i = 0; i < 8; i++)
             if (r[0x5A + i] == t) break;
         if (i == 8) return -2;
+#if OPT_SINGLE_WEAPON
+        if (SW_REFUSES(r, id, t)) return -2;   /* weapons: only the drawn type */
+#endif
     }
     if ((f & 4) && !x002_item_listed(id)) return -3;
     if ((f & 8) && r[0x0F] != 1) return -4;
@@ -1731,6 +1737,10 @@ static inline s32 x002_bprep_wanted(u32 bank)
     return x002_members_stub(0, 0) > slots;
 }
 
+/* Unbroken Music, Continues in towns: the song an arrival requests, x002_main's call below (town_song.h CFG_TOWN_SONG: X039's
+ * x039_town_song on the Saturn since 4 Dec 2026, x2s, which was a HELPER of this file at 0x0602AF60 in the dead tail of
+ * x002_recompute's slot until X002's code region had no room for it with the Synchronology) */
+
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).
  *  - set-up: the scene file caches forgotten, the play-time task off (0x060214C8), 99 at the system bytes +12
  *    (export 8's data), X032 (0x1DE) to 0x06088000 and file 0x1E1 to 0x060C0100 queued, the chapter's file loaded to
@@ -1865,7 +1875,8 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             x002_flag_clear_stub(0x11A);
         } else {
             s1st_load_wait();
-            s1st_sound(*(s16 *)(row + 8));
+            s32 song = CFG_HAS_TOWNS ? CFG_TOWN_SONG(row) : *(s16 *)(row + 8);    /* (Unbroken Music: continues in towns) */
+            if (!CFG_HAS_TOWNS || song >= 0) s1st_sound(song);
             s1st_sound_pump();
         }
         *(s16 *)(GS + 24) = *(s16 *)(row + 4);

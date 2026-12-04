@@ -762,3 +762,30 @@ ORIG(0x060C6B18) s32 x039_fac_pick(u8 *g, s32 mode)
     return fast ? 5 : 10;
 }
 #endif
+
+#if OPT_SINGLE_WEAPON
+#include "single_weapon.h"
+/* OPT_SINGLE_WEAPON: whether item type t is a weapon the character's one weapon type (single_weapon.h) excludes, called by X002's x002_can_equip (SW_REFUSES) by address:
+ * X002 has no room for the draw's code. In the dead tail of pcm_obj_create's slot (0x060C0440, 404 bytes, its C 204: free from
+ * 0x060C050C to 0x060C05D4) */
+HELPER(0x060C0510)
+__attribute__((noinline, noclone))
+ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
+{
+    return sw_refuses(r, id, t);
+}
+#endif
+
+#include "town_song.h"
+#if CFG_HAS_TOWNS
+/* Unbroken Music, Continues in towns (town_song.h; 4 Dec 2026, x2s): the song an arrival at a scene requests, called by
+ * X002's x002_main by address (CFG_AT_TOWN_SONG, a pin in tools/decomp/x039_map.json): X002 has no room for its 324 bytes in the
+ * all-in-one with the Synchronology. Relinked layout only (as the split battles': the pin's room is its code); its mark
+ * 0x060C4E94 is inside the slot of 0x060C4E90 (268 bytes, its C 110) */
+HELPER(0x060C4E94)
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")))
+ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
+{
+    return cfg_town_song(row);
+}
+#endif

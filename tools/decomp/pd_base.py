@@ -714,10 +714,20 @@ def compare(a_dir, b_dir):
 BANK_TABLES = {'X033.BIN': 0x1030, 'X031.BIN': 0x1030 - 0x3C}
 
 
-def bank_tables(name, s3, base):
+def bank_tables(name, s3, base, single_weapon=0, pd_x002=None):
+    """the PD bank's build of NAME. single_weapon (3 Dec 2026): the Single Weapon seed (the build's SINGLE_WEAPON value, 0 off) with
+    the PD disc's X002 bytes: the start rows get the same kit the PD Standalone's module does (hybrid.start_kit), the PD's item rows"""
     at = BANK_TABLES[name]
     if len(s3) != len(base): raise ValueError(f'{name}: {len(s3)} bytes against {len(base)}')
-    return s3[:at] + base[at:]
+    r = s3[:at] + base[at:]
+    if single_weapon:
+        if pd_x002 is None: raise ValueError(f'{name}: Single Weapon needs the PD X002')
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'builder'))
+        import single_weapon as sw
+        r = bytearray(r)
+        sw.apply_to_bank_module(name, r, single_weapon, pd_x002)
+        r = bytes(r)
+    return r
 
 
 def main():
@@ -725,6 +735,7 @@ def main():
     ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap', 'compare', 'own', 'banktables'])
     ap.add_argument('files', nargs='*')
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--single-weapon', type=int, default=0, help='banktables: the Single Weapon seed (the PD bank start kit)')
     a = ap.parse_args()
     if a.step == 'compare': return compare(*a.files)
     if a.step == 'own':                      # default out: Work/pdstand/own
@@ -739,7 +750,8 @@ def main():
     elif a.step == 'banktables':             # --out: the folder `make` wrote; writes <name>.pdbank beside it
         for n in (a.files and names or list(BANK_TABLES)):
             s3 = open(os.path.join(WORK, 'S3', n), 'rb').read()
-            r = bank_tables(n, s3, open(os.path.join(a.out, n), 'rb').read())
+            r = bank_tables(n, s3, open(os.path.join(a.out, n), 'rb').read(), a.single_weapon,
+                            open(os.path.join(WORK, 'PD', 'X002.BIN'), 'rb').read() if a.single_weapon else None)
             open(os.path.join(a.out, n + '.pdbank'), 'wb').write(r)
             print(f'{n}.pdbank: {len(r)} bytes, {sum(x != y for x, y in zip(r, s3))} differ from S3\'s')
     else: verify(names, a.out)
