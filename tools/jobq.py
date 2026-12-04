@@ -80,6 +80,15 @@ QF = os.path.join(Q, 'queue.json')
 TMPDIR = os.environ.get('SF3_JOBQ_TMP') or os.path.join(WORK, 'tmp', 'main')   # (3 Dec 2026) the runner sets it to the SSD
 DEFAULT_IDLE = 20.0                      # minutes
 RESERVE_AFTER = float(os.environ.get('JOBQ_RESERVE_AFTER', 15 * 60))   # seconds a blocked job waits before its slots are kept for it
+# (4 Dec 2026: the PC hung: commit 44 GB on 32 GB of RAM paged to P:\pagefile.sys on the HDD, three sessions' batches at once;
+# PC Native's measure and its gate's numbers) every job, the first included, starts only with physical memory >= PHYS_FLOOR and
+# commit headroom >= --min-free-gb (at least COMMIT_FLOOR) after it and the jobs this pass started, each job counted at least JOB_MEM_MIN
+PHYS_FLOOR = float(os.environ.get('JOBQ_PHYS_FLOOR', 4))
+COMMIT_FLOOR = float(os.environ.get('JOBQ_COMMIT_FLOOR', 8))
+JOB_MEM_MIN = 1.5
+# a disk-heavy job starts only while every physical disk was idle at least DISK_IDLE_MIN % over the last sample (the queue's own
+# io-max counts only its own jobs; the other sessions' runs and paging load the same disks)
+DISK_IDLE_MIN = float(os.environ.get('JOBQ_DISK_IDLE_MIN', 30))
 BOOT_FRAMES = 3600
 
 
@@ -246,8 +255,29 @@ def mem_free_gb():
 def mem_of(j):
     """GB a job is expected to commit: --mem, else 1 GB + 0.4 GB a slot (a 9-slot image build about 4.6 GB; the
     29 Nov 2026 freeze saw one build's python at 3.5 GB)"""
-    if j.get('mem') is not None: return float(j['mem'])
-    return 1.0 + 0.4 * j['slots']
+    if j.get('mem') is not None: return max(JOB_MEM_MIN, float(j['mem']))
+    return max(JOB_MEM_MIN, 1.0 + 0.4 * j['slots'])
+
+
+_disk = {'t': 0.0, 'v': None}
+def disk_idle_min():
+    """(the lowest % idle time of the physical disks over 2 seconds, its name): typeperf, measured at most every 20 s"""
+    now = time.time()
+    if _disk['v'] is not None and now - _disk['t'] < 20: return _disk['v']
+    v = (100.0, '')
+    try:
+        r = subprocess.run(['typeperf', r'\PhysicalDisk(*)\% Idle Time', '-si', '1', '-sc', '2'], capture_output=True,
+                           text=True, timeout=20)
+        rows = [ln.strip().strip('"').split('","') for ln in r.stdout.splitlines() if ln.startswith('"')]
+        head, vals = rows[0], rows[1:]
+        for k in range(1, len(head)):
+            if '_Total' in head[k]: continue
+            xs = [float(x[k]) for x in vals if len(x) > k and x[k].strip()]
+            if xs and sum(xs) / len(xs) < v[0]: v = (sum(xs) / len(xs), head[k].split('(')[-1].split(')')[0])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        pass
+    _disk.update(t=now, v=v)
+    return v
 
 
 def alive(pid, ctime=None):
@@ -621,12 +651,20 @@ def run(a):
                 # physical memory and commit, less what this pass has already started, stay above --min-free-gb after it
                 phys, commit_free = mem_free_gb()
                 need = mem_of(j)
-                if running and min(phys, commit_free) - pending_mem - need < a.min_free_gb:
+                cfloor = max(a.min_free_gb, COMMIT_FLOOR)
+                if phys - pending_mem - need < PHYS_FLOOR or commit_free - pending_mem - need < cfloor:
                     if j['name'] not in mem_said:
                         mem_said.add(j['name'])
                         say(f'{j["name"]} waits for memory: {phys:.1f} GB physical and {commit_free:.1f} GB commit free, '
-                            f'it needs about {need:.1f} GB and {a.min_free_gb:g} GB stay free')
+                            f'it needs about {need:.1f} GB; {PHYS_FLOOR:g} GB physical and {cfloor:g} GB commit stay free')
                     continue
+                if is_heavy(j):
+                    idle, dname = disk_idle_min()
+                    if idle < DISK_IDLE_MIN:
+                        if j['name'] not in mem_said:
+                            mem_said.add(j['name'])
+                            say(f'{j["name"]} waits for the disks: {dname} only {idle:.0f} % idle (needs {DISK_IDLE_MIN:g} %)')
+                        continue
                 mem_said.discard(j['name']); pending_mem += need
                 # (no CPU share is kept for the waiting job: load from outside the queue would then stop every job for
                 # good, as on 26 Nov with 64 % of other processes' CPU; only its slots are kept)
