@@ -680,11 +680,15 @@ and robot characters aren't offered yet.
 ## Weapon Colours (4 Dec 2026; Core > Quality of life, in no template)
 
 In combat scenes each weapon is drawn in the colours of the item its unit holds, as the item's icon shows them (the metal, the handle, the guard and, where the
-item has them, the tip, the jewel and the pommel): two swords on the same character look different. Colours only; no weapon changes shape. The game
-changes only the weapon's flat (untextured) polygons: swords, rapiers, knives, spears, lances, halberds, ankhs, arrows and bolts take every colour; katanas,
-rods, claws, gloves and cestus most of them (the skin and the fittings keep theirs); axes, tomahawks, maces, blades, wands, shells take what is flat
-(heads and blades drawn in textures keep their own look); anchors, staffs and shuriken none yet. The colours of each model are worked out from your
-Scenario 3 and Premium Disc discs while the image is built; nothing is read from the disc during play. Needs the Scenario 3 disc linked.
+item has them, the tip, the jewel and the pommel): two swords on the same character look different. Colours only; no weapon changes shape. The flat
+(untextured) polygons of every weapon take the item's colours, and, since the second step (4 Dec), so do the weapon's own textures: the game tints
+each of those textures by its part's role (blade, handle, guard, tip, jewel, pommel), keeping its brightness, in memory as the model loads (a few hundred to a few
+thousand texels, a few milliseconds; Turk's anchor, which is part of his body, about 46 ms) before the picture is drawn: the textured heads and blades of axes, tomahawks, maces, blades,
+wands, shells and the rest now take them too. What stays as it is: a texture the character's body draws too (copying it would
+cost disc reads), a rod's or glove's jewel and plate, gems and bands, and weapons and items the model table does not know (a new character's pack). Works in
+the Scenario 1 and 2 Standalones and the all-in-one too (their own items, such as the Gladius, have colours); it needs no other item. The colours of each
+model are worked out from your Scenario 3 and Premium Disc discs while the image is built; nothing is read from the disc during play. Needs the Scenario 3
+disc linked.
 
 ## Compact films and No FMV (26 Nov 2026)
 
