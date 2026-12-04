@@ -34,6 +34,7 @@ import wording
 import workdisc
 import transl_values
 import friend_rates
+import weapon_colours
 import renames
 import restored_friends
 import discs as discs_mod
@@ -906,7 +907,7 @@ def _trv_text(job):
     """the generated transl_values_gen.h of this job (with_translation_values), '' when the build has none"""
     d = getattr(job, 'env', {}).get('CPATH') if job else None
     out = ''
-    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES):   # (the friendship rates and the restored types are in the key too)
+    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES, weapon_colours.GEN_NAME):   # (the friendship rates and the restored types are in the key too)
         p = os.path.join(d, n) if d else None
         if p and os.path.isfile(p): out += open(p, encoding='utf-8').read()
     return out
@@ -1512,6 +1513,33 @@ def with_friend_rates(run):
     return go
 
 
+def with_weapon_colours(run):
+    """a recipe's run with the weapon colours' data (WEAPON_COLOURS, 4 Dec 2026): each item's colours (data/weapon_models/item_colours.json) and
+    the role of every polygon of each weapon model of the linked Scenario 3 and Premium Disc images (weapon_colours.py: Weapon.roles(), the
+    discs' models: game data), written as weapon_colours_gen.h into the build's header folder; X014's C includes it. The switch off, or no
+    Scenario 3 disc: no file (the build refuses: the data needs the disc's models)"""
+    def go(job, plan, ctx):
+        if 'WEAPON_COLOURS' in (plan.get('switches') or ()):
+            discs = ctx.get('discs') or {}
+            imgs = [(discs.get(t) or {}).get('track1') for t in ('S3', 'PD')]
+            imgs = [i for i in imgs if i]
+            if not (discs.get('S3') or {}).get('track1'):
+                raise Failed(wording.t('msg.build.weapon_colours_failed', why='the Scenario 3 disc is not linked'))
+            try:
+                pal, rows = weapon_colours.item_tables()
+                names, tabs = {}, []
+                for i in imgs: tabs.append(weapon_colours.models_of(i, names))
+                models = weapon_colours.merge(*tabs)
+            except (OSError, ValueError, KeyError, SystemExit) as e:
+                raise Failed(wording.t('msg.build.weapon_colours_failed', why=str(e)))
+            weapon_colours.write_header(pal, rows, models, os.path.join(_gen_dir(job, ctx), weapon_colours.GEN_NAME))
+            if not hasattr(job, 'env'): job.env = {}
+            job.env['CPATH'] = _gen_dir(job, ctx)
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
 def with_restored_friends(run):
     """a recipe's run with the Restored Friendships data (RESTORED_FRIENDSHIPS, 2 Dec 2026): the friendship types' values (types.csv) as
     restored_friends_gen.h, and, when a character has a restored column (characters.csv), X013's support types with those in their
@@ -1594,6 +1622,7 @@ def with_renames(run):
 
 for _r in RECIPES.values(): _r['run'] = with_renames(with_translation_values(_r['run']))
 for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])
+for _r in RECIPES.values(): _r['run'] = with_weapon_colours(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_restored_friends(_r['run'])      # (outermost: it makes the header folder first)
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)
