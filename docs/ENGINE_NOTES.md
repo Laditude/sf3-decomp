@@ -4998,6 +4998,45 @@ as it is.
     leave player 0 held to UM_END (the component: held for the jingle only, as on the field), UM_OVER lets the combat song
     play on until the next request, and a combat song equal to the map's id leaves the map's song playing until a stop
     holds it.
+- **Unbroken Music, Continues in towns** (code + sh2emu on the function, 3 Dec 2026; options.h UNBROKEN_MUSIC_HQ / _BLACKSMITH / _PUB / _CHURCH,
+  X002 `x002_town_song` (round 84: places by song), X018's four rows). **What a scene change does to the music in the original:** x002_main's scene loop sends
+  no music command at a scene's end (only 0xFB / 0xFE: players 2 and 1 stopped; slot 0, the map's song, is not touched); the
+  arrival sends the new row's music id (row +8; `s1st_sound(row + 8)` then the pump, unless flag 0x11A) and 1ST's s1st_sound
+  drops a music id equal to the song playing (SND_CUR(0) = 0x06023850). So a town scene and its HQ / church / smithy / pub
+  scenes, which carry their own ids (HQ rows on S3HONJ.MPD 0x1C, churches on S3CHUR.MPD / DECHA.MPD 0x13, ...), switch songs at
+  the door and the town's song starts from its beginning on the way back. With a place on, the arrival at that place skips its
+  own request while another song plays; on the way out the town row's id equals the song still playing and is dropped. A scene
+  script's own start of a place's song follows the same rule since um3 (3 Dec 2026, TM1 "anywhere that plays them": the request
+  itself is gated, below). The place of
+  a scene (round 84, TM1-TM3): the song its row starts (+8): 0x1D Blacksmith, 0x1E Pub (the owner: "wherever music 0x1D plays"), 0x1C HQ,
+  0x13 Church, so the same on all four discs and in every scenario bank (rows read through 0x06030260). Measured from the discs' scene
+  tables (Work/data/<disc>/scenes.csv): S1 HQ 9, Blacksmith 1 (X1SHOP_T, the test scene), Pub 2, Church 9; S2 13, 1, 2, 12; S3 17, 4,
+  1, 10; PD 0, 1, 0, 0. Songs started by a scene's script (S1 X1MY_RM / X1RINOIN 0x1D, X1RINO / X1YAKA3 / X1BTL117 0x1E, X1EKI 0x1C,
+  X1BTL115 / X1BTL26 0x13, S2 X1B_ROYA 0x1D, X1EV210 0x13, S3 X1FNKA01 / X1FNKA6 0x13: literal `s1st_sound_cmd(0x1C/0x1D/0x1E/0x13)`
+  in the per-scene C of the four discs, searched with git grep over decomp/s1 s2 s3 pd scenes; S3 and PD have no other literal, and the
+  variable calls pass jingles 0x103/0x107, battle songs or the PD sound-test table) are not arrivals: **1ST's s1st_sound (0x060128E8)
+  drops a request for 0x1C / 0x1D / 0x1E / 0x13 (`s1st_town_keep`, in the same section after s1st_sound_off, 144 bytes) when that
+  place's bit is on, a song plays on slot 0 (SND_CUR(0) != -1) and no battle runs (flag 0x103: a battle cutscene's 0x13 / 0x1E keeps
+  its own request). So rows (x002_main) and scripts (any caller, also data-driven ones) share one rule, at the song start. A game loaded in a church (nothing playing, SND_CUR -1) plays the
+  church's own song, or with the Church on the song of the town it leaves to: the first warp of exit 1 (or 63) in the scene file's
+  warp table (header +0x18, pointer 0x0605E018, read at arrival after the scene file's load wait; measured in the real-play state b10: the
+  section of scene 44 decodes equal to warps.csv) whose guard flag is clear, whose scene has no battle id and does not start a place's song (Foothill's church leads first to X1MAYA2, the
+  Smithy's 0x1D: skipped, the next exit-1 warp is taken).
+  (r85 TM5, the owner: "assuming this only covers buildings within towns") **S3's event scenes are no town buildings.** Measured from
+  Work/data/S3 scenes.csv, entries.csv and the per-scene C: X1FNKA01 (file id 0x24A; rows 44 and 45, place "Opening") and X1FNKA6 (0x24B; row
+  110, place "Guarder") both run on the one map FNKA01.MPD (map id 0xDA, 15 entries on it, not a building map: the real HQ room of the same
+  places is the separate scene X1FNK1_J / X1FNK6_J on S3HONJ.MPD, rows 46 / 111); their scripts start 0x1C at entries 12 and 14 and 0x13 at entry 2
+  (`s1st_sound_cmd`, x1fnka01.c:58, :80, :152; x1fnka6.c:72, :120) as the cutscene's mood, and row 45 starts 0x1C for the same map. X1KANSHO (0x260,
+  row 165, place "Dormant Village") is the character viewer / gallery on BLACK3.MPD (a black screen, no town; ENGINE_NOTES "kanshou start").
+  So the rule skips them: `CFG_TOWN_EXEMPT(x1)` (config_page.h, the scene row's file id at +2: 0x24A, 0x24B, 0x260) in x002_town_song
+  (the row start of 45 and 165 keeps its own song) and `CFG_TOWN_EXEMPT_SCRIPT` (0x24A, 0x24B) in s1st_town_keep (the current scene's row,
+  0x06030260 + 16 x the scene id at game state +16), so these scenes' script starts play. No other disc has a file id above 0x242, so no S1 /
+  S2 / PD scene meets the test. Not exempted: the real HQ rooms X1FNK1_J / X1FNK6_J (S3HONJ.MPD buildings), X1HNKO00.
+  X002 has no data room: the helper is compares only (a jump table or switch conversion put a .rodata in the module: the helper
+  carries `optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")`), placed in the dead tail of x002_recompute's slot
+  (0x0602AB00 + 1348; its C 984 bytes, 968 with EXTENDED_SPECIALS). The player's four choices are bits 4-7 of game state +0x118
+  (Text Pause's byte, the nibble CFG_MUSIC_TOWNS was reserved on), each XOR the build's default so 0 is the default; X018's rows
+  use the original-byte kind (no +1) with the default in the row's [2] and two XORs in the page's read and store.
 - **The queue's stall inside a combat scene** (12 Nov 2026, Definitive S1 battles 107-109 on the decomp engine; the
   same on unified131): X014 queues its model and stage files with no address before reading their parts
   (`x014_preload`, export 0, and `x014_stage_queue`: 1ST seeks the file and sets its whole length reading, so its
