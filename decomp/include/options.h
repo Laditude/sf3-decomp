@@ -273,6 +273,20 @@
 /* COMBAT_FADE_ON and COMBAT_FADE(n, m): combat_fade.h (a header of their own so tools/decomp/option_index.py counts their uses
  * in x007.c and x014.c as uses of the switch; it skips options.h's own macros) */
 
+/* ENEMY_LEVELLING (catalog tweaks/immersion/enemy-levelling.json; the user, 13 Nov and 4 Dec 2026, basic form): a monster gains a level whenever
+ * it starts a combat action (X013 x013_action -> the helper x013_enemy_level), a boss on ELV_BOSS_PCT in 100 of its actions; its base attack, defence and agility
+ * rise by ELV_PCT % each level (at least 1); level 99 and the stat caps (250) are the engine's. Off, X013 is byte-identical. docs/ENGINE_NOTES.md
+ * "Enemy Levelling" */
+#ifndef OPT_ENEMY_LEVELLING
+#define OPT_ENEMY_LEVELLING 0
+#endif
+#ifndef ELV_PCT
+#define ELV_PCT 10
+#endif
+#ifndef ELV_BOSS_PCT
+#define ELV_BOSS_PCT 15
+#endif
+
 /* ENEMY_STATUS (catalog core/quality-of-life/enemy-status.json; the user, 13 Nov 2026): an enemy's or boss's summary from the free-look cursor
  * (X007 x007_map_look 0x06058EB8 -> X017 x017_unit_pages 0x06088C4C) gets the in-depth pages a force member has, opened by confirm (A or C):
  * the statuses and stats (current values), the spells and resistances, the class page. x017_unit_pages no longer refuses a monster or a unit
