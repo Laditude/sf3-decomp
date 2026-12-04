@@ -377,7 +377,9 @@ ORIG(0x06043FF0) s32 x006_model_kind(s32 id)
  * (grid, points, heights; 0x0604847C, 0x06047448, 0x06047D38, 0x06046E84, 0x06047EF8); the walls (the three words
  * before the scenery, none for 0xDEADADD0); the light table sent; X005's camera and player bounds (the header's +92);
  * 1ST 0x0600C7D4 (20); the border of the 64 x 64 word map at 0x060B6000 cleared to its high bytes; flag 0x13C off */
-s32 x006_wx(s32 ch);                    /* a helper under OPT_CHANGING_WEATHER (below); a call with the option off is never compiled */
+#if OPT_CHANGING_WEATHER
+s32 x006_wx(s32 ch);                    /* a helper under OPT_CHANGING_WEATHER (below) */
+#endif
 
 ORIG(0x06044040) void x006_map_init(void)
 {
@@ -402,10 +404,11 @@ ORIG(0x06044040) void x006_map_init(void)
     MEM16(LIGHT + 34) = MEM16(MEM32(HDR + 8) + 2);
     for (k = 0; k <= 31; k++) {
         o = (s16 *)MEM32(HDR + 12);
-        if (OPT_CHANGING_WEATHER)       /* option CHANGING_WEATHER: the weather's offsets (a battle map only) added to the header's tint */
-            x006_tint(o[0] + x006_wx(0), o[1] + x006_wx(1), o[2] + x006_wx(2), (u16 *)MEM32(HDR + 4) + k);
-        else
+#if OPT_CHANGING_WEATHER        /* option CHANGING_WEATHER: the weather's offsets (a battle map only) added to the header's tint */
+        x006_tint(o[0] + x006_wx(0), o[1] + x006_wx(1), o[2] + x006_wx(2), (u16 *)MEM32(HDR + 4) + k);
+#else
         x006_tint(o[0], o[1], o[2], (u16 *)MEM32(HDR + 4) + k);
+#endif
     }
     x006_light_init();
     /* OPT_SCENARIO_BANKS: S1's battle maps lack the header's bit 0x08 (the combat backdrop's bitmap screen, which X007
