@@ -159,14 +159,68 @@ ORIG(0x060894F8) void x018_labels(u32 win);
  * cursor moved by the pad (past an edge the page scrolls by 8; left at the top-left corner scrolls on, +8, not back),
  * A clears the flag under the cursor, C sets it, R and L (0x80, 0x08) page by 64, X, Y and Z (0x40, 0x20, 0x10) jump
  * to flags 0x400, 0x800 and 0xC00; B or Start (0x0900) leaves */
+#if !OPT_STRIP_DEBUG
+/* (dbr, 4 Dec 2026) X003's debug menu's window and cursor, moved here from X003 (x003_debug_menu: 632 bytes of its 15,400 free
+ * with Retail debug mode on) and reached through export 1 with a first argument: the menu's nine names (X003's table at
+ * 0x0603B608) in a window, the cursor moved by up / down (B leaves: -1; A, C, Start pick), the window closed. SEL is the
+ * row the cursor starts on; the pick is returned and X003 runs it (some tests load files over this module) */
+__attribute__((noinline)) static s32 x018_dbg_pick(s32 sel)
+{
+    u32 win, cur;
+    s32 i, y, moved, p;
+
+    win = x003_export2(160, 120, 160, 200, 0);
+    if (!win) return -1;
+    x003_style_reset();
+    for (i = 0, y = 4; i <= 8; i++, y += 16)
+        x003_string(MEM32(0x0603B608 + i * 4), win, 16, y);
+    cur = x003_export32(win, 0, 120, 16, 0);
+    moved = 1;
+    while (PAD_HOLD)
+        s1st_frame_wait(1);
+    s1st_11560();
+    s1st_frame_wait(1);
+    y = sel * 16 + 4;
+    for (;;) {
+        if (moved) {
+            x003_export33(cur, 8, y, 6);
+            moved = 0;
+        }
+        s1st_frame_wait(1);
+        s1st_11560();
+        p = (s16)PAD_PRESS;
+        if (p & 0x100) {
+            sel = -1;
+            break;
+        }
+        if (p & 0x600)
+            break;
+        if ((p & 0x1000) && sel > 0) {
+            y -= 16;
+            sel--;
+            moved = 1;
+        }
+        if (!(PAD_PRESS & 0x2000) || sel > 7)
+            continue;
+        y += 16;
+        sel++;
+        moved = 1;
+    }
+    x003_window_close_se(win);
+    return sel;
+}
+ORIG(0x06088054) s32 x018_flags(s32 pick, s32 sel)
+#else
 ORIG(0x06088054) void x018_flags(void)
+#endif
 {
 #if !OPT_STRIP_DEBUG                                /* (x018room) the debug menu's tool: see above */
     u32 win, cursor, s;
     s32 base = 0, col = 0, row = 0, flags = 3, k, r, b, p;
 
+    if (pick) return x018_dbg_pick(sel);              /* (dbr) X003's debug menu's pick */
     win = x003_export2(0xA0, 120, 0xB0, 0x98, 0);
-    if (!win) return;
+    if (!win) return 0;
     cursor = x003_export32(win, 0, 16, 16, 0);
     s1st_11560();
     s1st_frame_wait(1);
@@ -279,6 +333,7 @@ ORIG(0x06088054) void x018_flags(void)
     }
     x003_window_close_se(win);
     s1st_frame_wait(1);
+    return 0;
 #endif
 }
 

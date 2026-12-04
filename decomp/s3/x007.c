@@ -1623,7 +1623,8 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
     s32 id;
     s16 *hp;
     if (!DEBUG_MODE) return 0;
-#if X007_TIGHT
+#if X007_TIGHT || !OPT_STRIP_DEBUG                  /* (dbr 4 Dec 2026) also with Retail debug mode on (the one loop, ~50 bytes of X007's room; it is not
+                                                       compiled with the code stripped, so a switch-off build is unchanged) */
     for (ALL_UNITS(id))                             /* characters 0-59 with 0x20, monsters 0x80-0xBB with 0x10 (one loop: smaller) */
         if (PAD & (id < 60 ? 32 : 16)) {
             hp = (s16 *)(x002_record_stub(id) + 0x82);
