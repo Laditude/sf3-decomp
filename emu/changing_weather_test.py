@@ -222,8 +222,30 @@ def case6():
     return bad
 
 
+def case7():
+    """X006 x006_wx (0x06047B60), the battle map's light-ramp offsets (red, green, blue) x006_map_init adds to the header's tint: in a battle
+    (GS +0x18 = 5) rain -3 -2 -1, storm -6 -5 -3, snow +2 +2 +3, clear and indoor (4-7) 0; in a room (GS +0x18 = 0) always 0"""
+    bad = 0
+    want = {1: (-3, -2, -1), 2: (-6, -5, -3), 3: (2, 2, 3), 0: (0, 0, 0), 5: (0, 0, 0)}
+    for battle in (5, 0):
+        for w, exp in want.items():
+            got = []
+            for ch in range(3):
+                c = Case('X006', 0x06043D00)
+                gs = c.R.c.rl(0x0602A054)
+                c.plant(gs + 0x18, be(battle, 2)); c.plant(WXB, bytes([w]))
+                rh = run_on(c, 0x06047B60, (ch,))
+                v = rh[0][1] & 0xFFFFFFFF
+                got.append(v - (1 << 32) if v >> 31 else v)
+            e = exp if battle else (0, 0, 0)
+            ok = tuple(got) == e
+            bad += not ok
+            print(f'[x006_wx battle id {battle}, weather {w}] {tuple(got)} (want {e}): {"ok" if ok else "WRONG"}')
+    return bad
+
+
 def main():
-    bad = case1() + case2() + case3() + case4() + case5() + case6()
+    bad = case1() + case2() + case3() + case4() + case5() + case6() + case7()
     print('PASS' if not bad else f'FAIL ({bad})')
     return bad
 
