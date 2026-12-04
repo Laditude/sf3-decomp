@@ -89,6 +89,28 @@ JOB_MEM_MIN = 1.5
 # a disk-heavy job starts only while every physical disk was idle at least DISK_IDLE_MIN % over the last sample (the queue's own
 # io-max counts only its own jobs; the other sessions' runs and paging load the same disks)
 DISK_IDLE_MIN = float(os.environ.get('JOBQ_DISK_IDLE_MIN', 30))
+# (4 Dec 2026, the owner: batches starting at the same moment, "the outcome could have damaged components") jobs start one at a
+# time, START_GAP seconds apart, so the memory, CPU and disk rules see the last job's real load before the next one; a heavy
+# start also waits START_GAP after ANY session's heavy start recorded in SHARED_STAMP (a file the other sessions' gates can
+# read and write: the time of their last heavy start, seconds since the epoch)
+START_GAP = float(os.environ.get('JOBQ_START_GAP', 60))
+SHARED_STAMP = os.environ.get('JOBQ_SHARED_STAMP', r'D:/SharedGate/last_heavy_start')
+
+
+def shared_last_start():
+    try:
+        with open(SHARED_STAMP, encoding='ascii') as f: return float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return 0.0
+
+
+def shared_mark_start(name):
+    try:
+        os.makedirs(os.path.dirname(SHARED_STAMP), exist_ok=True)
+        with open(SHARED_STAMP + '.tmp', 'w', encoding='ascii') as f: f.write(f'{time.time():.0f} sf3sync-jobq {name}\n')
+        os.replace(SHARED_STAMP + '.tmp', SHARED_STAMP)
+    except OSError:
+        pass
 BOOT_FRAMES = 3600
 
 
@@ -516,6 +538,7 @@ def run(a):
     blocked, reserved_said = {}, set()             # name -> when it first didn't fit (the reservation below)
     cpu_blocked = {}                               # name -> when it first didn't fit the load target
     mem_said = set()                               # jobs already reported as waiting for memory
+    last_start = 0.0                               # when this runner last started a job (START_GAP)
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
     limits_seen = None
@@ -614,6 +637,7 @@ def run(a):
             reserve = 0
             heavy_run = sum(1 for j in running if is_heavy(j))      # (the disk: --io-max of them at a time)
             pending_mem = 0.0                          # GB of the jobs started in this pass (not yet allocated)
+            if now - last_start < START_GAP: ready = []             # one start per START_GAP
             for j in ready:
                 # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
                 # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue.
@@ -658,6 +682,8 @@ def run(a):
                         say(f'{j["name"]} waits for memory: {phys:.1f} GB physical and {commit_free:.1f} GB commit free, '
                             f'it needs about {need:.1f} GB; {PHYS_FLOOR:g} GB physical and {cfloor:g} GB commit stay free')
                     continue
+                if is_heavy(j) and now - shared_last_start() < START_GAP:
+                    continue                                   # another session's heavy start just now
                 if is_heavy(j):
                     idle, dname = disk_idle_min()
                     if idle < DISK_IDLE_MIN:
@@ -694,9 +720,11 @@ def run(a):
                 j['tool_commit'], j['main_commit'], j['tool_behind'] = commit, main, behind
                 j.pop('note', None); j.pop('ended', None); j.pop('rc', None)
                 running.append(j); used += j['slots']; cpu += est
-                if is_heavy(j): heavy_run += 1
+                if is_heavy(j): heavy_run += 1; shared_mark_start(j['name'])
                 say(f'start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%, tools {commit}'
                     + (f', {behind} behind main' if behind else '') + ')')
+                last_start = now
+                break                                          # one start per pass (START_GAP)
         time.sleep(10)
 
 
