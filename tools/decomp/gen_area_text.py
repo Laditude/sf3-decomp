@@ -2,7 +2,7 @@
 map shows for each other unit a Cleave or Pierce weapon hits (decomp/s3/x012.c x012_area_notes, OPT_ATTACK_AREA mode A, CP7). X003 reads it
 as a message's codes (x003_open takes a work RAM address in place of a message id): the characters are the engine font's (plain ASCII),
 the tokens the message codes the text banks use, {unit} and {attacker} 0x12 (a unit's name: the first argument of kind 1 set, then the
-second), {damage} 0x16 (a number), then 6 (the wait the poison lines end with) and the end 0. The modules link no .rodata, so each
+second), {damage} 0x16 (a number), then 30 (the end that leaves the window to its owner: x012_area_lines closes it after the Message Speed wait, CP10) and 0. The modules link no .rodata, so each
 sentence is a macro of word stores into a local buffer (ART_SET_<name>(t), ART_<name>_WORDS words); ART_BREAK_<name> is the index of
 the space before the last word ahead of {attacker}: x012_area_notes turns it into a new line (code 3) when the line would be wider
 than a message window.
@@ -24,7 +24,7 @@ CODES = {'{unit}': 0x12, '{attacker}': 0x12, '{damage}': 0x16}
 
 
 def codes(s, key='game.area.took'):
-    """the sentence as the message codes, ended by 6 and 0, and the index of the break space"""
+    """the sentence as the message codes, ended by 30 and 0, and the index of the break space"""
     out, i, last_att = [], 0, None
     while i < len(s):
         if s[i] == '{':
@@ -45,7 +45,7 @@ def codes(s, key='game.area.took'):
         head = out[:last_att]
         while head and head[-1] == 32: head.pop()
         brk = max((k for k, c in enumerate(head) if c == 32), default=-1)
-    return out + [6, 0], brk
+    return out + [30, 0], brk
 
 
 def text():

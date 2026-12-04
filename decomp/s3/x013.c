@@ -2404,9 +2404,8 @@ ORIG(0x06083590) void x013_special_status(void)
  * "{unit} took {damage} Cleave damage from {attacker}!") or {36, unit} {31, 0x8CF / 0x8D0} (the unit blocks / dodges: its own line,
  * X014's miss kind as the scene's lines choose it), then the unit down's lines (x013_unit_down: {36, unit} {31, message}, a drop's
  * {36} {38} {31}); -1 ends it. The hit is a plain weapon one (the hit roll, the damage, the snapshot HP; no critical, no special, no
- * counter: those are the aimed unit's, put back after). Each hit adds its damage EXP and points to the aimed unit's (in the scene's
- * EXP line); the points are worked out once for the others, at most 5 (x013_e90_hundreds5's limit), the EXP held to 49
- * (x013_exp_jitter's). A helper (HELPER, in a dead tail) */
+ * counter: those are the aimed unit's, put back after). The other units' hits earn no EXP and no weapon skill points (CP9: the aimed
+ * unit's alone, in the scene); the gold of a monster they defeat is written into the script's head {97, gold}. A helper (HELPER, in a dead tail) */
 HELPER(0x06083BC4)
 ORIG(0x06083BC4) s32 x013_area_one(s32 i)
 {
@@ -2426,34 +2425,24 @@ ORIG(0x06083BC4) s32 x013_area_one(s32 i)
     }
     x013_cmd2(99, ACT_AMOUNT);
     x013_unit_down(ACT_TARGET);
-    x013_damage_exp();
-    x013_damage_points();
     return 1;
 }
 
 HELPER(0x060805AC)
 ORIG(0x060805AC) void x013_area_hits(void)
 {
-    s32 i, any = 0, e90 = ACT_E90, sp = SCRIPT_PTR, e0 = ACT_EXP, ex;
+    s32 i, sp = SCRIPT_PTR, e0 = ACT_EXP, p0 = ACT_E90, m0 = ACT_EA2;
     s16 *h = (s16 *)(ACT_F4C + 0x20);
     if (ACT_COUNTER && SNAP_HP(x013_snap_find(*(s16 *)(ACT_F4C + 8))) > 0) return;     /* the aimed unit counters: no Cleave / Pierce effect (CP7) */
-    SCRIPT_PTR = ACT_F4C + 0x26;                              /* the side script's first three words are {97, EXP, gold} (CP8 B) */
+    SCRIPT_PTR = ACT_F4C + 0x24;                              /* the side script's first two words are {97, gold} (CP8 B, CP9) */
     h[0] = 97;
-    h[2] = 0;                                                 /* their gold: x013_results adds a monster down's here, not to the scene's */
-    ACT_E90 = 0;
-    for (i = 1; i < *(s16 *)(ACT_F4C + 6); i++) any |= x013_area_one(i);
+    h[1] = 0;                                                 /* their gold: x013_results adds a monster down's here, not to the scene's */
+    for (i = 1; i < *(s16 *)(ACT_F4C + 6); i++) x013_area_one(i);
     SCRIPT_PTR = sp;
     ACT_TARGET = *(s16 *)(ACT_F4C + 8);
-    if (any) {
-        ACT_EA2 = 0;
-        x013_e90_hundreds5();
-        e90 += ACT_E90;
-    }
-    ACT_E90 = e90 > 5 ? 5 : e90;
-    ex = ACT_EXP - e0;                                        /* the other units' EXP: the scene's EXP line keeps the aimed unit's alone */
-    ACT_EXP = e0;
-    if (ex > 49) ex = 49;
-    h[1] = ex * (x013_support_bonus(ACT_ATTACKER, 4) + 100) / 100;     /* as x013_results does the scene's */
+    ACT_EXP = e0;                                             /* CP9: the other units' hits earn no EXP and no weapon skill points: only the aimed unit's */
+    ACT_E90 = p0;
+    ACT_EA2 = m0;                                             /* the aimed unit's own miss flag, as its attack left it */
 }
 
 /* (CP7) the damage of the other units' hits taken off their HP (X002 export 55, kept within 0..max) from the side script, once the action's
@@ -2471,7 +2460,7 @@ ORIG(0x060818C0) void x013_area_apply(void)
         if (c == 10) un = *p++;
         else if (c == 99) x002_hp_add_export(un, -*p++);
         else if (c == 0 || c == 31 || c == 36 || c == 38) p++;
-        else if (c == 97) p += 2;
+        else if (c == 97) p++;
     }
 }
 #endif
@@ -3318,7 +3307,7 @@ ORIG(0x0608067C) void x013_results(void)
             v = (s16)(*(u16 *)(r + 0x48) * (x013_support_bonus(ACT_ATTACKER, 5) + 100) / 100);
             gp = &VAR16S(0x06087E8C);
 #if ATTACK_AREA_A
-            if (j && !*(s16 *)ACT_F4C && *(s16 *)(ACT_F4C + 0x20) == 97) gp = (s16 *)(ACT_F4C + 0x24);    /* (CP8 B) the other units' gold: the map's EXP line's (the side script's head) */
+            if (j && !*(s16 *)ACT_F4C && *(s16 *)(ACT_F4C + 0x20) == 97) gp = (s16 *)(ACT_F4C + 0x22);    /* (CP8 B, CP10) the other units' gold: the map's gold line's (the side script's head) */
 #endif
             v += *gp;
             if (v > 0x7FF4) v = 0x7FF4;
