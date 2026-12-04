@@ -1410,7 +1410,7 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
  * camera faces (its yaw, which L and R turn). The camera's angles stay its own (X006 draws from the two points; its ground
  * plane's set-up stalled the game with the pitch level, 15 Nov 2026). X011's info windows first (x005_fp_windows).
  * OPT_FIRST_PERSON_VIEW: the view-reset mask put back too (when x005_fp_input took it); while FPV_ACTIVE the eye FPV_EYE units
- * above the followed object (the leader), looking the same way, and the object's facing (+8) set to the camera's yaw, so a
+ * above the object the camera's rig follows (its +108: the leader; else the followed object itself), looking the same way, and the object's facing (+8) set to the camera's yaw, so a
  * step sideways (the walk turns the leader to its heading) leaves it facing what the view faces, for talking and examining */
 HELPER(0x0603EA70)
 ORIG(0x0603EA70) void x005_fp_view(u32 mask)
@@ -1422,6 +1422,8 @@ ORIG(0x0603EA70) void x005_fp_view(u32 mask)
     if (mask >> 16)
         MEM16(gs + 0x10C) = mask >> 16;
     if (MEM8(FPV_ACTIVE)) {
+        if (MEM32(o + 108))                 /* the camera's rig follows the leader (+108, X008 x008_map_enter), held */
+            o = (u8 *)MEM32(o + 108);       /* in the camera's bounds: the eye is the leader's own place */
         MEM16(o + 8) = MEM16(CAMERA_YAW);
         up = FPV_EYE << 16;
         goto view;
