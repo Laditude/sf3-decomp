@@ -411,6 +411,10 @@ class BS(RP.Run):
         self.say(f'Request: the list holds {len(got)} items: ' + ', '.join(f'{w:#x}:{p}' for w, p in got))
         self.check(got == want, f'Request: the list = the model ({len(got)} vs {len(want)} items, names and prices in the table order)')
         # a few moves: down twice then up once (the cursor and the description), then confirm the item under it
+        for _ in range(len(got) - 1): self.tap('DOWN', 4)
+        self.run(20); self.shot('list_end')                         # the last item: the window scrolled to the end
+        for _ in range(len(got) - 1): self.tap('UP', 4)
+        self.run(20); self.shot('list_top_again')
         self.tap('DOWN', 10); self.tap('DOWN', 10); self.tap('UP', 10); self.shot('list_cursor')
         w1, p1 = got[1]
         self.tap(self.talk, 6)                                       # confirm: the price question (Yes), the payment
@@ -469,6 +473,26 @@ class BS(RP.Run):
         self.pump(lambda: NV.is_idle(h) and not self.question_up(), 2400, 'the talk over')
         self.run(30)
         self.check(self.gold() == 50 and self.order_bytes() == 0, f'poor: nothing taken (gold {self.gold()}), no order ({self.order_bytes():#x}), the talk over')
+
+    def case_lists(self, a, lead):
+        """Request's list for several members (the force's first eight), each against the model; cancelled without buying"""
+        h = self.h
+        ids = self.members_from_force()[:8]
+        for k, uid in enumerate(ids):
+            want = self.model_request(uid)
+            if k == 0:
+                self.tap('DOWN', 12)
+            self.tap(self.talk, 6)                                       # Request
+            if not self.pump(self.member_list_up, 900, 'the member list', yes=False, wait_tap=False): return self.check(False, f'lists: no member list for {uid}')
+            self.pick_member(uid)
+            if not self.pump(self.my_list_up, 900, 'the list', yes=False, wait_tap=False): return self.check(False, f'lists: no list for {uid}')
+            self.run(40)
+            got = [(h.r16(BS_LIST + 2 * j), h.r16(BS_PRICE + 2 * j)) for j in range(h.r32(BS_N))]
+            self.check(got == want, f'lists: member {uid}: {len(got)} items = the model ({len(want)}): {" ".join(f"{w:#x}" for w, _ in got)}')
+            self.tap(self.back, 10); self.run(30)
+            self.pump(self.member_list_up, 900, 'the member list again', yes=False, wait_tap=False)
+            self.run(30); self.tap(self.back, 10); self.run(60)
+            self.tap('DOWN', 12)
 
 
 def main():
