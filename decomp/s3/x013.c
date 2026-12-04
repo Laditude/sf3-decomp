@@ -6,6 +6,7 @@
  * Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#include "guest_control.h"  /* GUEST_CONTROL_ANY, x007_guest_control: the guests a Control Tweak gives the player (x013_ko) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
@@ -2931,6 +2932,7 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
     s32 ret = 0, i = x013_snap_find(unit), k, item = 0;
     u8 *r = s3_unit_record(unit);
     s16 *p;
+    s32 gc = 0;
 #if OPT_FIX_COUNTER_ITEMS
     s32 atk = ACT_ATTACKER, hp = SNAP_HP(i);
 #define KILLER atk
@@ -2939,7 +2941,13 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
 #define KILLER ACT_ATTACKER
 #define HPI SNAP_HP(i)
 #endif
-    if (!x013_is_character(KILLER)) {
+#if GUEST_CONTROL_ANY
+    /* (r85 CT1, the owner: "the drop is received by the Guest") a guest a Control Tweak gives to the player drops what it defeats as a
+     * force member does: it counts as a character here and its AI flag (+0x96, kept for the turn order) no longer stops the drop.
+     * x007_items_receive then gives the items to the acting unit, the guest; a full bag takes the force member's route */
+    gc = x007_guest_control(KILLER, s3_unit_record(KILLER));
+#endif
+    if (!x013_is_character(KILLER) && !gc) {
 #if OPT_FIX_COUNTER_ITEMS
         /* the acting unit fell to a counter: the character who countered is the killer; a tag entry names it in the drop list
          * (X007 gives the list's items to it, X022 the Ruins of the Wise gift) */
@@ -2988,7 +2996,7 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
     }
     if (HPI > 0) return 0;
     VAR16S(0x06087F3C)++;
-    if (s3_unit_record(KILLER)[0x96] == 1) return 0;
+    if (s3_unit_record(KILLER)[0x96] == 1 && !gc) return 0;
     item = *(s16 *)(r + 0x4A);
     if (item == -1 || item == 0) return 0;
     if (DROP_N) return 0;
