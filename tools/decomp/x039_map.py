@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 TABLE = os.path.join(HERE, 'x039_map.json')
 X039_C = [os.path.join(ROOT, 'decomp', 's3', f) for f in ('x039.c', 'x039_p1.c', 'x039_p2.c', 'x039_p3.c', 'x039_p4.c')]
 HEADERS = [os.path.join(ROOT, 'decomp', 'include', f) for f in ('save_unified.h', 'turn_strip.h', 'save_global.h', 'bookcase_sort.h',
-                                                                  'split.h', 'config_page.h', 'single_weapon.h')]
+                                                                  'split.h', 'config_page.h', 'single_weapon.h', 'town_song.h')]
 
 
 def h(s): return int(s, 16)
