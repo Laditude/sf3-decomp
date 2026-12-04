@@ -220,7 +220,7 @@ def report(target, mode, banks, log, bad, secs):
         # room: `free` counts it (X007 showed 3,038 bytes spare where its code had 342)
         spare = lambda m: m['free'] - m.get('room', 0) + (0 if m.get('ext') or m['module'] not in exts else exts[m['module']][1] - exts[m['module']][0])
         for m in sorted(man, key=spare):
-            if m['module'] in ('X003', 'X018') or spare(m) < NEAR:
+            if m['module'] in ('X003', 'X014', 'X018') or spare(m) < NEAR:   # (X014 always: its tail for S2's stage lists)
                 hole = f', items\' text hole {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
                 ext = exts.get(m['module'])
                 if m.get('ext'):
@@ -229,6 +229,7 @@ def report(target, mode, banks, log, bad, secs):
                 elif ext:
                     hole += f'; {spare(m) - m["free"]} of them its extension {ext[0]:08X}-{ext[1]:08X} (EXT), unused'
                 if m.get('room'): hole += f'; its last {m["room"]} bytes another file\'s or reserved'
+                if m['module'] == 'X014' and m.get('room'): hole += " (Scenario 2's stage lists: banks_build.S2_X014_ROOM)"
                 lines.append(f'{m["module"]}: {spare(m)} bytes spare (region {m["lo"]:08X}-{m["hi"]:08X}, code ends {m["end"]:08X}{hole})')
     lines.append(f'{secs / 60:.1f} min')
     return ok, lines
