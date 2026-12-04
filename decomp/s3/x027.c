@@ -309,8 +309,7 @@ ORIG(0x06078914) NO_TABLES s32 x027_icons4_draw(u32 win, s32 *list, s32 x, s32 y
 {
 #if OPT_BLACKSMITH
     return 0;
-}
-#else
+#endif
     u32 *rec = LIST_REC, *it = LIST_ITEMS, src;
     s32 k;
     rec[3] = x;
@@ -342,7 +341,6 @@ ORIG(0x06078914) NO_TABLES s32 x027_icons4_draw(u32 win, s32 *list, s32 x, s32 y
     }
     return 0;
 }
-#endif
 
 /* (X023 0x06078AB0) the icon picked from icon k on (X008 0x0605A1F0; unused here): the one under the cursor pulses (z up to 0x15000 and
  * back), after a move it is set back (meant for the others). Confirmed: its number; cancelled, or no item at k: -1 */
@@ -350,8 +348,7 @@ ORIG(0x06078A98) s32 x027_icons4_cursor(s32 k)
 {
 #if OPT_BLACKSMITH
     return 0;
-}
-#else
+#endif
     s32 up = 0, r = 0, i;
     u32 *c;
     if (!LIST_ITEMS[k])
@@ -385,15 +382,13 @@ ORIG(0x06078A98) s32 x027_icons4_cursor(s32 k)
         return r == -2 ? k : 0;
     }
 }
-#endif
 
 /* (X023 0x06078B80) a frame, then the four icons' texts freed (X008 0x0605A2C0; unused here); 0 */
 ORIG(0x06078B68) s32 x027_icons4_free(void)
 {
 #if OPT_BLACKSMITH
     return 0;
-}
-#else
+#endif
     s32 i;
     u32 *p = LIST_REC;
     s1st_frame_wait(1);
@@ -401,7 +396,6 @@ ORIG(0x06078B68) s32 x027_icons4_free(void)
         s1st_text_free(p[1]);
     return 0;
 }
-#endif
 
 /* (X023 0x06078BBC) the four icons' buttons (X008 0x0605A2FC; each with sound 0x201): cancel -1, confirm -2; up, left, right and down
  * go to icons 0-3 where they hold something; else k */
@@ -409,8 +403,7 @@ ORIG(0x06078BA4) s32 x027_icons4_input(s32 k)
 {
 #if OPT_BLACKSMITH
     return 0;
-}
-#else
+#endif
     u16 p;
     s1st_11560();
     p = PAD_REPEAT;
@@ -444,7 +437,6 @@ ORIG(0x06078BA4) s32 x027_icons4_input(s32 k)
     }
     return k;
 }
-#endif
 
 /* (X023 0x06078CAC) an item's icon at dst (24 bytes a row) given the broken mark when its word v has bit 14 (X008 0x0605A3EC): X021's
  * marks (*0x06068024) unpacked to MARK_BUF and the second 8 x 8 copied in at 0x190 */
@@ -452,8 +444,7 @@ ORIG(0x06078C94) void x027_icon_mark(u8 *dst, u32 v)
 {
 #if OPT_BLACKSMITH
     return;
-}
-#else
+#endif
     s32 r, c;
     u8 *src = (u8 *)MARK_BUF;
     if (!((v >> 14) & 1))
@@ -467,7 +458,6 @@ ORIG(0x06078C94) void x027_icon_mark(u8 *dst, u32 v)
         dst += 16;
     }
 }
-#endif
 
 /* (X023 0x0607A630) an item from the list of mode (x027_list: 0 the shop's, 1 the deals; none: the line +42, or +22 for the deals;
  * msg isn't read): rows of 7 icons with their prices (the window at (0xA0, 0xC9), the name above), the place kept in
@@ -477,8 +467,7 @@ ORIG(0x06078CFC) s32 x027_pick(s32 mode, s32 msg, s32 *prow, s32 *pcol)
 {
 #if OPT_BLACKSMITH
     return -1;
-}
-#else
+#endif
     s32 last, row, col, shown = 0, idx, redraw = 0;
     u32 w;
     u16 pad;
@@ -647,7 +636,6 @@ close:
     if (col == -1) return -1;
     return LIST_P[row * 7 + col];
 }
-#endif
 
 /* (X023 0x0607ABD8) up to 7 items of list as icons at (x + 20 + 44 k, y + 15), each with its price tag below (y + 35; the digits
  * DIGITS_IMG drawn on TAG_IMG by x027_price_digits); redo remakes the records in place. Returns how many */
@@ -655,8 +643,7 @@ ORIG(0x060792A4) s32 x027_icons_row(u32 win, u32 *list, s32 x, s32 y, s32 redo)
 {
 #if OPT_BLACKSMITH
     return 0;
-}
-#else
+#endif
     s32 n, price;
     u32 *rec, *tag;
 
@@ -691,7 +678,6 @@ ORIG(0x060792A4) s32 x027_icons_row(u32 win, u32 *list, s32 x, s32 y, s32 redo)
     }
     return n;
 }
-#endif
 
 /* (X023 0x0607AD10) a price's digits (5, leading zeros left out) drawn into the tag TAG_BUF from BUF_FRAME's 8 x 8 digits (5 rows, the
  * 0 pixels see-through), 6 apart from x 2, rows 2-6 */
@@ -699,8 +685,7 @@ ORIG(0x060793DC) void x027_price_digits(s32 v)
 {
 #if OPT_BLACKSMITH
     return;
-}
-#else
+#endif
     s16 d[5];
     s32 seen = 0, k, r, c;
     u8 *src, *dst, b;
@@ -722,7 +707,6 @@ ORIG(0x060793DC) void x027_price_digits(s32 v)
         }
     }
 }
-#endif
 
 /* (X023 0x0607ADDC) the deals this shop sells into DEALS (kinds 0-0x12B the deals hold: the weapon shop's weapons, the item shop's
  * others), 0 ended. Returns DEALS */
@@ -730,8 +714,7 @@ ORIG(0x060794A8) u32 *x027_deals_list(void)
 {
 #if OPT_BLACKSMITH
     return 0;
-}
-#else
+#endif
     s32 n = 0, k;
 
     if (!MODE) {
@@ -744,7 +727,6 @@ ORIG(0x060794A8) u32 *x027_deals_list(void)
     DEALS[n] = 0;
     return DEALS;
 }
-#endif
 
 /* (X023 0x0607AE80) the item list of mode: 0 the shop's (SHOP_LISTS[list id]), 1 the deals, 2 LISTS_E620 + the list id; its last row
  * of 7 into *plast. Others read from address 0 and return 0 (nobody passes them) */
@@ -753,8 +735,7 @@ u32 *x027_list(s32 mode, s32 *plast)
 {
 #if OPT_BLACKSMITH
     return 0;
-}
-#else
+#endif
     s32 shop = SHOP, k = shop % 100 + (shop > 99 ? 20 : 0), n = 0;
     u32 *list = 0, *p;
 
@@ -773,7 +754,6 @@ u32 *x027_list(s32 mode, s32 *plast)
     *plast = (n - 1) / 7;
     return list;
 }
-#endif
 
 /* (X023 0x0607AF80) 1 when the member holds anything (record +0x30, +0x2C or +0x2E) */
 ORIG(0x0607964C) s32 x027_has_items(s32 id)
