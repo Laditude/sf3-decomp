@@ -2607,6 +2607,7 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
 #if OPT_DEBUG_ROOM
     s32 sel = 0;
     for (;;) {
+        s1st_load_wait();                                   /* X018's file is only queued by the caller (x008_field) */
         CALLF(0x06088024, void, (s32, s32 *))(1, &sel);     /* (dbr 4 Dec 2026) the window and cursor are X018's: export 3's
                                                                pick (the names at 0x0603B608, the row to start on; -1 cancels) */
         s1st_load_wait();
