@@ -1360,6 +1360,16 @@
 #define OPT_DEBUG_PAD1 0
 #endif
 
+/* (dbr, 4 Dec 2026) Room for the retail debug code beside the bigger switches (Wide monster ids, Extended specials: X003 had 15,396 bytes to place
+ * against 15,400 free, X007 18 bytes over in the all-in-one). The builder sets it with the Tweak Retail debug mode (its "switches"), with STRIP_DEBUG
+ * off. X003's debug menu (x003_debug_menu 0x0603ACC8) keeps its dispatch; its window and cursor loop (632 bytes) is X018's x018_dbg_pick, reached
+ * through export 3 (x018_promote(pick, row): X003 passes (1, row) and takes the picked row back, the Prm tool itself is called with (0, 0)).
+ * X007's x007_debug_kills is the one loop over the characters and the monsters (X007_TIGHT's shape), and X007_TIGHT is on with Wide monster ids.
+ * The menu works the same. Off (the Base, no Tweak): the original's code, token for token */
+#ifndef OPT_DEBUG_ROOM
+#define OPT_DEBUG_ROOM 0
+#endif
+
 /* 1ST 0x0601293C (s1st_sound_pump, the effect branch): Quiet Walcuray. Walcuray's hum is sound effect 0x284 (song 0x84 of
  * the effect bank on song player 2: SND_EFSLOT), which S3's X1BTL304 (battle 4), X1BTL328 (battle 28) and the cutscenes
  * X1DESUTO and X1DESU02 start and nothing else plays. A valued switch, 0 off (the original's 100 %); otherwise 1 + the
