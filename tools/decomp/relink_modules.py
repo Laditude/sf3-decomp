@@ -709,7 +709,11 @@ def decide_jumps(x, secs, pins, hi, islands, lab):
         sz, al = secs[n]
         slot = x.c[a]['slot'] - a
         nxt = at[i + 1] if i + 1 < len(at) else hi
-        if not a % al and (sz <= slot or (pin_grows(x, a, sz, hi, islands, lab) and a + sz <= nxt)): continue
+        # (5 Dec 2026) the room up to the next pin too: two HELPERs in one host's slot (X003's x003_spec_in_list 0x06038710,
+        # 120 bytes, and FIRST_PERSON's x003_fp_sky 0x06038740) share the host's slot end, so `slot` alone let the first keep
+        # its 120 bytes over the second (check_pins then stopped the relink: Definitive + FIRST_PERSON never built). A pin
+        # whose C reaches the next pin becomes a jump; a layout that relinked before is unchanged (its pins never overlapped)
+        if not a % al and (sz <= min(slot, nxt - a) or (pin_grows(x, a, sz, hi, islands, lab) and a + sz <= nxt)): continue
         if a % al == 0 and sz > slot and a in SOFT_PINS: continue          # (a fall-through pin: not pinned, layout() says so)
         stop = min([nxt, hi] + [s for s, e in isl if s >= x.c[a]['slot']])
         long_ = len(hybrid.stub(a, 0, a in x.marks['KEEPR0']))
