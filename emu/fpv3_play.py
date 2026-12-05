@@ -31,17 +31,15 @@ def night_rows():
 
 
 class FP3(F.FP):
-    def top_colours(self, name):
-        """the picture's rows 2-6 at x = 20, 160, 300 (the back screen's sky when nothing is drawn there): (r, g, b) list"""
-        from PIL import Image
-        path = os.path.join(self.a.out, f'{self.a.tag}_{self.k:02d}_{name}.png')
+    def sky_table(self, name):
+        """the back screen's one colour a line (x003_sky_set's table in VDP2 VRAM 0x25E59E00): entries 0, 64, 127; a picture too"""
+        import beetle
         self.shot(name)
-        im = Image.open(path).convert('RGB')
-        w, h = im.size
-        out = []
-        for x in (20, w // 2, w - 20):
-            out.append(im.getpixel((x * w // 320 if w != 320 else x, 3 * h // 240)))
-        return out, path
+        st = os.path.join(self.a.out, f'{self.a.tag}_{name}.state')
+        self.h.save_state(st)
+        v = beetle.be16_words(beetle.sections(st)['VDP2']['VRAM'])
+        base = 0x59E00 // 2
+        return [v[base + i] for i in (0, 64, 127)]
 
     def windows(self):
         raw = self.h.read(WIN, 12 * 56)
@@ -77,16 +75,13 @@ class FP3(F.FP):
         self.say(f'  night list: bank {self.bank} scene {scene}: ' + ('not on the list' if flag is None else f'flag {flag:#x} = {self.flag(flag)}')
                  + f'; flags now {self.flags_live()}; so night expected {want}')
         act = h.read(FPV_ACTIVE, 1)[0]
-        cols, path = self.top_colours('night_sky')
-        blue = sum(c[2] for c in cols) / len(cols)
-        self.say(f'  FPV_ACTIVE {act} (bit 2 = night), sky pixels {cols} -> {path}')
+        sky = self.sky_table('night_sky')
+        self.say(f'  FPV_ACTIVE {act} (bit 2 = night), back-screen table (VDP2 VRAM 0x25E59E00) lines 0 / 64 / 127: {[hex(v) for v in sky]}')
         self.check(self.state()[0] == FPV_ON and act & 3 != 0, f'first person in force (FPV_ACTIVE {act})')
-        self.check(bool(act & 4) == bool(want), f'FP8: the night bit {act >> 2 & 1} = the list\'s {want}')
-        # day top colour blue ~ 160 (20 << 3), night ~ 80 (10 << 3): the sky only where it shows
-        if blue < 130 and want or blue >= 130 and not want:
-            self.say(f'  sky blue channel mean {blue:.0f}: {"night" if want else "day"} as expected')
-        else:
-            self.say(f'  sky blue channel mean {blue:.0f}: not the expected {"night" if want else "day"} (the top rows may show the map, not the sky)')
+        self.check(bool(act & 4) == bool(want), f'FP8: the night bit {act >> 2 & 1} = the list value {want}')
+        # x003_sky_set: line 0 day 0x5104 (B 20, G 8, R 4), night half of each channel 0x2882
+        self.check(sky[0] == (0x2882 if want else 0x5104) or sky[0] & 0x7FFF == (0x2882 if want else 0x5104),
+                   f'FP8: the sky table is the {"night" if want else "day"} one (line 0 {sky[0]:#06x}, want {0x2882 if want else 0x5104:#06x})')
 
     # ---- examine (FP6) ---------------------------------------------------------------------------------------------
     def examine(self):
