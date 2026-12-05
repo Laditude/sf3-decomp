@@ -6,6 +6,8 @@ in the internal backup RAM, loaded through Gabriel's room); then, by --cases:
            scene and the live story flag, and the sky behind the map (the top rows of the picture) night navy or day blue to match
   examine  (FP6) SYNTHETIC place beside an examined cell (npc_visit.place), the view turned to it, the talk button: FPV_ACTIVE (low
            two bits) must stay 1 / 2 the whole examining (a text, a chest) and the yaw must hold
+  approach SYNTHETIC places 160 ... 34 units from an actor, a picture each (is the speaker drawn at a talk's distance?)
+  normal   no first person (B + Y not pressed): the same cases with the normal camera, for the one-at-a-time comparison
   boxes    (text boxes) SYNTHETIC places beside the room's actors, the view turned to each, the talk button; at every page of a
            text: a picture, the X003 windows (12 x 56 bytes at 0x0603BEC0: +8 size, +12 position, +22 layer, +50, +54 kind), the
            X022 portraits (count 0x060776C3, 164-byte entries at 0x060776D0: +0 face, +44 window), the speaker's object (+12 x,
@@ -170,6 +172,32 @@ class FP3(F.FP):
         json.dump(recs, open(os.path.join(self.a.out, 'boxes.json'), 'w'), indent=1)
         return self.check(done > 0, f'text boxes: {done} talks recorded, {len(recs)} pages (boxes.json)')
 
+    # ---- how near the speaker can be seen ------------------------------------------------------------------------
+    def approach(self):
+        """SYNTHETIC places along the line to the first actor: the leader 160 ... 34 units from it, the view turned to it, a picture each
+        (is the speaker drawn at a talk's distance?)"""
+        h = self.h
+        room = NV.Room(h)
+        acts = [t for t in NV.targets(h, room) if t['kind'] == 'actor']
+        if not acts: return self.say('  approach: no actor in this room')
+        t = acts[self.a.approach_n if self.a.approach_n < len(acts) else 0]
+        s = NV.place(h, t, NV.Room(h))
+        if s is None: return self.say('  approach: no spot')
+        self.run(4)
+        self.turn_to(s[2])
+        room = NV.Room(h)
+        lo = room.lobj
+        dx, dz = NV.ahead(s[2], 1.0)
+        y = h.r32(lo + 16); g = h.r32(lo + 80)
+        for d in (160, 112, 80, 56, 40, 34):
+            lx, lz = t['x'] - dx * d, t['z'] - dz * d
+            pos = b''.join((v & 0xFFFFFFFF).to_bytes(4, 'big') for v in (int(lx * 65536), y, int(lz * 65536)))
+            h.write(lo + 12, pos); h.write(lo + 40, bytes(12)); h.write(lo + 80, g.to_bytes(4, 'big'))
+            h.write(room.gs + 28, pos)
+            self.run(12)
+            self.say(f'  approach {NV.name(t)}: the leader {d} units from it ({lx:.0f}, {lz:.0f}); FPV_ACTIVE {h.read(FPV_ACTIVE, 1)[0]}, facing {s[2]:#06x}, yaw {self.yaw():#06x}')
+            self.shot(f'approach_d{d}')
+
     def go3(self):
         h = self.h
         if not self.boot(): self.fails += 1; return
@@ -181,8 +209,9 @@ class FP3(F.FP):
         if k[0] == 'indoor':
             self.combo(); self.shot('indoor_refused')
             if not self.through_exit(want='outdoor'): return
-        self.combo()
+        if 'normal' not in self.a.cases: self.combo()
         self.run(30)
+        if 'approach' in self.a.cases: self.approach()
         if 'night' in self.a.cases: self.night()
         if 'examine' in self.a.cases: self.examine()
         if 'boxes' in self.a.cases: self.boxes()
@@ -195,7 +224,7 @@ def main():
     ap.add_argument('--bram', required=True); ap.add_argument('--file', required=True)
     ap.add_argument('--frames', type=int, default=6000); ap.add_argument('--tag', default='fpv3')
     ap.add_argument('--cases', default='night')
-    ap.add_argument('--max-targets', type=int, default=6)
+    ap.add_argument('--max-targets', type=int, default=6); ap.add_argument('--approach-n', type=int, default=0)
     ap.add_argument('--skip', default=''); ap.add_argument('--wall-path', default=''); ap.add_argument('--pad', default='digital')
     a = ap.parse_args()
     a.cases = set(x for x in a.cases.split(',') if x)
