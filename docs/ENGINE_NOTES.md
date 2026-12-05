@@ -2035,6 +2035,24 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   `x012_ai_scene_strategy` 0x060780B8 in all four class lists):* S1's lists have the inline buff rule there (0x0607B3F0:
   Attack 0x0B and Support 0x07 only); no S1, S2, S3 or PD monster knows either spell, so no monster loses a cast; only force
   members under the AI (guests, an AI-led member) never buff in S2 / S3 / the PD. Not built (the owner decides).
+- (code + data, 5 Dec 2026, branch status-casters) **`OPT_FIX_STATUS_CASTERS_ALL`: the monsters that know a status spell but have no status action** (the owner,
+  round 92 XS6b: "yes, all enemies that have status magic have it for a reason and should be able to cast it. This will affect
+  balancing but that's acceptable"). *Who, by rule* (X019 records: spells +0x14, 3 pairs; action slots +0x44..+0x49, unit +0x54..):
+  a monster with one of Slow 8, Dispel 0xC, Confuse 0xD, Sleep 0xE, Charm 0xF among its spells and no slot of kind 5. A scan of
+  the four discs' X019 tables finds: Master Mage 0x38 and Skull Mage 0x39 (Sleep; S1, S2, S3, PD), S1's Aspinia Mage 0x79
+  (Confuse), Masked Mage 0x9F (S2, S3, PD) and 0xA1 (S3, PD; Confuse), Produn 0xA7 (Slow; S3, PD), the PD's Darksol 0x7F
+  (Confuse 3; his battle P10 also casts it from its own stub 19). All have the slots [1, 1, 1, 1, 1, 0] but Produn
+  [0, 0, 0, 0, 1, 0] and Darksol [2, 2, 1, 1, 1, 0]. A rule, not a list of ids, because the data decides and a list would go
+  stale with the data editor; the cost is one 4-instruction-loop helper, not a table. *How:* `x012_ai_action_slots` (0x06077EB4),
+  when a pick's slot is of kind 1 and the status bit (bit 0 of its `st`, free until now) is not set, asks the helper
+  `x012_status_slot(unit, slot)` (HELPER 0x06075218, x012_deploy_monsters' dead tail; 1 when the slot is the LAST kind-1 slot,
+  none of the six is kind 5, and a spell of the unit is one of the five): it sets the bit and runs the status rule (`x012_ai_status`
+  when stub 34 is the default, else the scene's stub 34) at the original's depth (CALL5_PUSHED); when that finds nothing the
+  pick goes on as damage magic as before, so no monster loses a damage cast, and each turn tries the rule at most once. With
+  the switch on `x012_ai_status` is at 0x06075278 (the helper takes the first 0x60 bytes of the tail; --pack moves the
+  rule either way). *Why the last kind-1 slot:* the owner said "in place of one of its damage-magic actions"; the last slot
+  keeps the earlier ones' weights and is where SF3X put the status action. Produn (one kind-1 slot) tries Slow first
+  and keeps its damage spell when no unit is in reach. *Does a status land?* See the next entry.
 - (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
   (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
   entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
