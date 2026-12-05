@@ -6444,9 +6444,17 @@ ORIG(0x06094574) void x014_metal(u8 *m)
 {
     if (!m)
         return;
+#if OPT_BLACKSMITH
+    if ((MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) & 0x1FF) == 0xFC)   /* the kind: a tempered Silver Beak (blacksmith.h) too */
+#else
     if (MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) == 0xFC)
+#endif
         MEM8(0x0609CF80) = 2;
+#if OPT_BLACKSMITH
+    else if ((MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) & 0x1FF) == 0xFD)
+#else
     else if (MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) == 0xFD)
+#endif
         MEM8(0x0609CF80) = 1;
     else
         MEM8(0x0609CF80) = 0;

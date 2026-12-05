@@ -855,7 +855,11 @@ ORIG(0x0607990C) s32 x023_repair(void)
                 x003_msg_arg_set(item, 2);
                 SAY(31);
                 x023_gold_change(-price);
+#if OPT_BLACKSMITH
+                *(s16 *)(rec + 44 + 2 * slot) = w & ~0x4000;   /* only the crack cleared: a Temper mark (blacksmith.h) kept */
+#else
                 *(s16 *)(rec + 44 + 2 * slot) = item;
+#endif
                 x023_windows3_close();
                 x023_face_close(1);
                 x023_forge();

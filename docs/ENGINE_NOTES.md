@@ -3907,6 +3907,30 @@ The 13 after them (0x0607B548-0x0607C454) are X027's own.
   their slots; the module's unused data zone holds the variables (0x0607E3C0 menu record, 0x0607E4D0 / 4D4 flags, the lists). Not built: Temper, Gamble, S1's
   and S2's blacksmith scenes (their own forge code in the scene files: X1MY_RM, X1MY_RM2, X1RINOIN; X1STIN, X1S_RM51), the Premium Disc. Tests:
   `emu/blacksmith_test.py` (sh2emu: the lookup for all 512 ids, mode 4's answers) and `emu/blacksmith_play.py` (real play).
+- **Blacksmith Temper** (4-5 Dec 2026, branch blacksmith-temper; switch `BLACKSMITH`; the owner's round 88 BS5 shortcut). *The rank:* a weapon's
+  attack rank is its item row's +8 (per kind); X002 `x002_recompute` adds `0x0602D39C[4 x rank + weapon skill level]` (5 rows by attack rank 0-4, 4
+  columns by level 0-3; the same bytes on all four discs: S3 0x0602D39C, PD 0x0602D44C, S2 0x0602CD00, S1 0x0602B1F8, rows {0,0,0,0} {0,3,6,9}
+  {0,4,7,11} {0,5,9,15} {0,8,15,30}). No item has rank 4 (the weapon-rank text's "S"): its row becomes {0, 6, 12, 21} (`DATA_AT(0x0602D3AC)`).
+  *The mark:* `decomp/include/blacksmith.h` `BS_TEMPER_MARK` = item word bit 12 (0x1000). Item word bits: 0-8 kind, 12 Temper, 13 a monster's
+  carried item (X012 deploy and AI), 14 broken. Audit of every item-word reader (engine C, scenes, bprep, bskip): none reads bit 12; every kind
+  lookup masks 0x1FF (inline or through `x002_item_row`, `x002_count`, deals / depot, `x002_can_equip`, `x002_equip_slot`, the message argument);
+  whole-word copies keep it (equip swap, bag compaction, give / trade X007 / X008, battle prep, crack / repair in X002, saves, carry-over;
+  tools/save_unified.py keeps the high bits). Rebuilt from the kind (mark lost): the HQ depot (counts per kind: X026 deposit and old-weapon store,
+  bprep, the curse-lift with no room, S1 X1RINJIN; the reason the deposit refuses broken items), the deals (selling), X008's give preview
+  (`x008_item_info` gets the kind). Raw-word compares a mark breaks: X014 / X044 `x014_metal` (`== 0xFC` silver, `== 0xFD` gold; 0xFC is sold in
+  S3's later shops: they mask 0x1FF with the switch); X023's repair rewrote the word as the bare kind (with the switch only bit 14 is cleared);
+  the 0x100 / 0x12A key-weapon guards (X007, X008, X023, X026) and X014's weapon-pose table (only item 0 rows) are not reached by a tempered word.
+  `x002_recompute` with the switch: rank = row +8 + (worn word >> 12 & 1). *Temper (X027):* the menu's right icon (Repair's images, label 0x81F);
+  `x027_bs_temper` (HELPER 0x060792A8): member (`x027_member_pick` 4), slot picker mode 4 with `BS_REFORGE` 3 (`x027_usable` -> `x027_bs_temperable`,
+  HELPER 0x06078BA8: a weapon, type 10-99, that one of X027's copy of X023's 40 shop lists (0x0607CC94; 102 ids: lists 1-7 31 C/B weapons, lists 8-13
+  71 A/B ones) holds, attack rank 1-3, not broken, not tempered); `x027_bs_temper_pay` (HELPER 0x06079550, packed elsewhere): PRICE x 3 / 4, the
+  word | 0x1000 where it is, recompute; no order, no story flag. Lines: the original's cut tempering lines, in every smith bank at +12+28 ("not
+  suitable for tempering"), +30 ("To strengthen the {item} will cost you {n} gold coins"), +32 ("There we go, all done"), one line earlier in the
+  Beer smith's banks (X1BEERIN 0x983, X1GLRM01 0x984: `BS_TL`), then +24. "Until refined" = Reforge, which hands over a new word. *X017:*
+  `x017_worn_view` / `x017_items_view` draw a tempered name in X003 colour 4 (green, (32,184,24)); `x017_item_marks` decompresses spell 0x0D's
+  (Confuse) icon from ITEM_CG.DAT (0x002D0000 + SPELL_ICONS[0x0D] + 0x12A48; the item icons' palette) to 0x060BE6C0 and lays its top-left 8 x 8's
+  drawn pixels over the icon's top left (top right where the status page's "E" mark is). Tests: `emu/blacksmith_temper_test.py` (sh2emu: the
+  row, the 512 ids x 3 marks, 408 recomputes), `emu/blacksmith_play.py --case temper,status,reforge_temper` (real play).
 
 ## The extra deployment, X019 (code, from the decomp, 31 Oct 2026; `decomp/s3/x019.c`)
 
