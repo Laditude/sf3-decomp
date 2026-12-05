@@ -2,13 +2,16 @@
 decomp/s3/x012.c; the owner's round 90 XS6, 5 Dec 2026) in an image's S3 battle, in Beetle: an AI vs AI run.
 
     python -I emu/status_casters_play.py IMAGE.cue OUT --state START.state --request ROW [ROW ...] [--frames N] [--cart 4mb|none]
+                                         [--hold-hp]
 
 START.state: a field of the image's own new game where the game takes a scene request (emu/own_start.py: S3's new game, battle
 301 AI-led, the field after it). Each ROW (an S3 scene row: 6 X1BTL303, 19 X1BTL316, 20 X1BTL317, 16 X1BTL313, 22 X1BTL319,
 23 X1BTL320, 27 X1BTL324, 36 X1BTL333) is requested from it (a SYNTHETIC entry, labelled so: the force is the new game's after
 battle 301, not the force a player brings there) and played with lockstep's auto input (confirm tapped, held while a text
 window is open), every unit of the player's side AI-led (record +0x96, as banks_s1test.battle_play), the random seed left
-alone. Each turn (the unit in 0x0605DC88) is logged at its end with the action record (0x0605DC00: kind, spell, level, target
+alone. --hold-hp (a SYNTHETIC aid, labelled in the report): the force's HP and max HP held at 999, since that force (level 1-3)
+is wiped out by a late battle's first spells before most monsters have had a turn (5 Dec 2026: battle 320 lost at frame
+10,504 on the original disc); the monsters' records and AI are untouched. Each turn (the unit in 0x0605DC88) is logged at its end with the action record (0x0605DC00: kind, spell, level, target
 count, targets) and, for a monster's spell of kind 1 (status: Slow 8, Dispel 0xC, Confuse 0xD, Sleep 0xE, Charm 0xF), its MP
 before and after and each target's status bytes (+0x9D Slow, +0x9E Sleep, +0x9F Confuse, +0xA1 Silence, +0xA4 Charm) before and
 after. A run ends when the battle is over (the scene off the row for 600 frames), at a fault (1ST's error loops), when the
@@ -36,6 +39,8 @@ def main():
     ap.add_argument('--state', required=True); ap.add_argument('--request', type=int, nargs='+', required=True)
     ap.add_argument('--frames', type=int, default=40000)
     ap.add_argument('--cart', default='4mb', choices=('none', '4mb'))
+    ap.add_argument('--hold-hp', action='store_true', help='SYNTHETIC aid: the force\'s HP and max HP set to 999 every 30 frames, so '
+                    'the new game\'s force (level 1-3) outlasts a late battle and its monsters get their turns')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     from libretro_host import Host, POKE_CORE
@@ -48,6 +53,7 @@ def main():
     h.load_game(a.cue)
     blob = open(a.state, 'rb').read()
     say(f'image {a.cue}; start {a.state} (the image\'s own new game after battle 301: a real-play field)')
+    if a.hold_hp: say('SYNTHETIC aid (--hold-hp): the force\'s HP and max HP held at 999 (every 30 frames); the monsters\' AI is untouched')
     total = {}
     for row in a.request:
         total[row] = play(h, blob, row, a, say, T, lockstep, crash_handlers)
@@ -74,6 +80,7 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
         if u < 0x80: return f'character {u}'
         return KIND5.get(s['mid']) or OTHER.get(s['mid']) or f'monster id {s["mid"]:#04x}'
     turns, casts, cur, t0 = [], [], h.r32(CUR_UNIT), None
+    cur0 = cur                                      # the unit of the field's last battle turn (stale until the battle writes its own)
     entered, left, still, lastpic, stop = None, None, 0, None, f'--frames {a.frames} reached'
     seen = set()
     def close(t):
@@ -100,14 +107,15 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
                 r = CHARS + 0xB0 * cid
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
+                    if a.hold_hp: h.write(r + 0x10, b'\x03\xe7'); h.write(r + 0x82, b'\x03\xe7')   # SYNTHETIC aid: 999 HP
         h.run(1)
         w = T.where(h)
-        if entered is None and w and w[1] == row:
-            entered = f
-            say(f'frame {f}: in the battle (row {row})')
+        if entered is None and w and w[1] == row and 0x80 <= h.r32(CUR_UNIT) < 0xC0 and h.r32(CUR_UNIT) != cur0:
+            entered = f                                                     # the battle's first monster turn: all placed
+            say(f'frame {f}: in the battle (row {row}), the first monster turn')
             on = [(m, snap(m)) for m in range(0x80, 0xBC) if h.read(rec(m) + 0x99, 1)[0] and h.r16(rec(m) + 0x82)]
             kinds = sorted({f'{name(m, s)} x{sum(1 for _, z in on if z["mid"] == s["mid"])}' for m, s in on})
-            say(f'monsters placed: {", ".join(kinds)}')
+            say(f'monsters on the field: {", ".join(kinds)}')
             shot('start')
         if entered is not None:
             if w and w[1] != row:
