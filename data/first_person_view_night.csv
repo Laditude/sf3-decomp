@@ -1,0 +1,11 @@
+disc,bank,scene,map,place,flag_clear,reason
+S1,1,85,OBAKE,Quonus Village,0x38C,"Quonus is dark from the first chapter 3 arrival until the Vandal is beaten (battle 12, the mansion: its won flag 0x380 + 12); the scene's exits and the HQ/church/graveyard use this same flag to pick the cursed or the cleared village"
+S1,1,86,OBAKEN,Quonus Village,0x38C,"the village while battle 12 is not won (X1OBAJIN/X1OBA_IN/X1OBACHR send the party here unless flag 0x38C is set)"
+S1,1,90,BOCHI,Quonus Graveyard,0x38C,"the graveyard before the Vandal is beaten (it leads back to scene 86); after it scene 91 is used (indoor class)"
+S2,2,104,STAMP,Stump Village Ground,0x871,"Stump at night from the party's arrival (scene 105) until they sleep in HQ: the morning branch of scene 104 (arriving by entry 10) sets flag 0x871"
+S2,2,105,STAMP,Stump Village Entrance,0x871,"the arrival at night (its entry cutscene says so, sets 0x870); same map as scene 104, same flag"
+S3,0,43,HNSNOP,Opening (flagship deck),0xC11,"battle 1's night: the prologue's deck, before the party reaches Destonia harbour (scene 50 sets flag 0xC11 on entering)"
+S3,0,44,FNKA01,Flagship Church,0xC11,"the flagship's town part, before the harbour (flag 0xC11 set by scene 50); FP7: a town"
+S3,0,45,FNKA01,Flagship HQ,0xC11,"same map as scene 44 (FP7: a town), same period"
+S3,0,47,HNEND2,Flagship Event,0xC11,"the flagship event (outdoor terrain map) before the harbour"
+S3,0,99,MAYA2,Maya Village,0x3E2,"Maya from the force's arrival until the village battle (battle 0x62, Maya After Dark) is won: its won flag 0x380 + 0x62; scene 99 is the village while it is clear, scene 93 after"

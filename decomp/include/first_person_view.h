@@ -22,7 +22,11 @@
  *   FP3  a talk (the region word +20 set, X008 x008_field, and flag 0x137, X008 x008_talk's message talk) keeps the view:
  *        FPV_ACTIVE = FPV_TALK, the yaw held at FPV_YAW, the actors turned by the talk; a talk that runs a scene function
  *        (a story event) has no 0x137 and suspends the view as a cutscene does
- *   FP4  off by default, in no preset;  FP5  eye height 32 */
+ *   FP4  off by default, in no preset;  FP5  eye height 32
+ * Round 92 (5 Dec 2026): FP6 examining a spot keeps the view as a talk does (x005_fp_input: the region word +24 set, no scripted camera);
+ *   FP8 a night sky list (first_person_view_night.h from data/first_person_view_night.csv): FPV_ACTIVE bit 2 (FPV_NIGHT) while the
+ *   scene is on the list and its flag clear; X003 x003_sky_set draws the night sky (kind 2) then, else the day sky. FPV_ACTIVE
+ *   = 1 | 2 (talk) with FPV_NIGHT ORed in: compare with & 3 */
 #ifndef FIRST_PERSON_VIEW_H
 #define FIRST_PERSON_VIEW_H
 
@@ -31,7 +35,8 @@
 #define FPV_ON              0x5A
 #define FPV_EYE             32
 #define FPV_BACK_SHIFT      5
-#define FPV_TALK            2           /* FPV_ACTIVE during a talk (FP3) */
+#define FPV_TALK            2           /* FPV_ACTIVE during a talk or an examining (FP3, FP6) */
+#define FPV_NIGHT           4           /* FPV_ACTIVE bit 2: the scene is on the night list (FP8, first_person_view_night.h) */
 #define FPV_YAW             0x060FC4FE  /* u16: the view's yaw, held through a talk (docs/RAM_SLACK.md) */
 #define FPV_REGIONS         0x0602A06C  /* X002's pointer to the leader's region words (+20: a talk under way, X008) */
 
