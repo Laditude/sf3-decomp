@@ -10,6 +10,7 @@
 #include "sf3.h"
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_TRY/CLS_UNDO and the tier test (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: the Temper mark */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -185,7 +186,7 @@
 #if OPT_BLACKSMITH
 /* OPT_BLACKSMITH (the Blacksmith mod, 4 Dec 2026, phase 1; spec Work/incoming/blacksmith_2026-11-27/blacksmith_mod.tsv): the talk opens an icon menu
  * (X021's, the shop's four icons and images) of Craft (Give: x027_new_order as it is), Reforge (Take: a crafted weapon stands for its material),
- * Request (Special Deal: a craftable item bought at once) and Temper (Repair: not built yet, its icon left out); the labels are the project's
+ * Request (Special Deal: a craftable item bought at once) and Temper (Repair: x027_bs_temper, a shop weapon one attack rank up, blacksmith.h); the labels are the project's
  * own lines at the shared ids 0x81D-0x820 (data/text/shared_lines.csv, switch BLACKSMITH). The new code (x027_bs_*) is cut from the tails of
  * the dead functions' slots below (their bodies are a stub under the switch: nothing in X027 calls them: the unused shop picker x027_pick
  * with its icon row, price digits, deals and shop lists, and the four-icon helpers). Variables in the module's unused data zone (X023's
@@ -196,7 +197,11 @@
 #define BS_MENU_IMG        0x0607800C                                   /* the shop menu's compressed images, as X023 holds them at 0x06078024 */
 #define BS_MENU            ((u8 *)0x0607E3C0)                           /* the menu record (X023's address for it) */
 #define BS_LABEL(k)        (0x81D + (k))                                /* Craft, Reforge, Temper, Request */
-#define BS_REFORGE         MEMS32(0x0607E4D0)                           /* the order being made is a Reforge */
+#define BS_REFORGE         MEMS32(0x0607E4D0)                           /* the order being made is a Reforge (1 picking, 2 forging); 3 Temper's pick */
+#define BS_TEMPER          3
+/* the original's cut tempering lines (+28 "not suitable for tempering", +30 "To strengthen the {item} will cost you {n} gold coins", +32 "There we
+ * go, all done"), in every smith bank; the Beer smith's banks (X1BEERIN 0x983, X1GLRM01 0x984) hold them one line earlier */
+#define BS_TL(k)           ((k) - (LABELS <= 0x984))
 #define BS_IN              MEMS32(0x0607E4D4)                           /* the menu is the way in: a cancel goes back to it */
 #define BS_N               MEMS32(0x0607E4D8)                           /* its length */
 #define BS_LIST            ((s16 *)0x0607E880)                          /* the Request list (113 items at most) */
@@ -206,6 +211,9 @@ s32 x027_bs_menu(void);
 s32 x027_bs_pick(s32 n);
 s32 x027_bs_request(void);
 s32 x027_bs_talk(void);
+s32 x027_bs_temperable(s32 w);
+s32 x027_bs_temper(void);
+s32 x027_bs_temper_pay(s32 id, s16 *pw, s32 w);
 #endif
 
 ORIG(0x060787CC) s32 x027_icon_make(u32 list, u32 *rec, u32 src, s32 bank, s32 z);
@@ -1442,6 +1450,7 @@ ORIG(0x0607AD3C) s32 x027_usable(s32 item, s32 slot, s32 mode)
         return 1;
     }
 #if OPT_BLACKSMITH
+    if (mode == 4 && BS_REFORGE == BS_TEMPER) return x027_bs_temperable(item) ? 3 : 0;   /* Temper: a shop weapon not yet tempered (3: the label +11 "Temper Item", the original's unused one) */
     if (mode == 4 && BS_REFORGE) {   /* Reforge: a crafted weapon (not cursed or locked in the hands) stands for a material */
         if ((row[3] & 9) && slot <= 1) return 0;
         return x027_bs_crafted(id) ? 2 : 0;
@@ -2137,23 +2146,17 @@ ORIG(0x0607891C) s32 x027_bs_crafted(s32 item)
 }
 
 /* the shop's icon menu (as x023_menu, X023 0x06078D14: the record BS_MENU, X021's menu 17 + 16, the images the module holds at 0x0607800C) with
- * this mod's labels: the icon up Craft, left Reforge, down Request, right (Repair's, for Temper) left out: its two images blank and the
- * label 0x22 that X021 never lets the cursor reach. The choice 0 Craft, 1 Reforge, 3 Request, -1 closed */
+ * this mod's labels: the icon up Craft, left Reforge, right Temper (Repair's), down Request. The choice 0 Craft, 1 Reforge, 2 Temper, 3 Request,
+ * -1 closed */
 HELPER(0x06078A9C)
 ORIG(0x06078A9C) s32 x027_bs_menu(void)
 {
     u8 *m = BS_MENU;
     s32 i, r, row, v;
-    s32 *p;
 
     s1st_decompress(BS_MENU_IMG, 0x060BE000);
-    for (row = 0; row <= 1; row++)
-        for (p = (s32 *)(0x060BE000 + (row * 4 + 2) * 0x300), i = 0; i < 0xC0; i++) *p++ = 0;
     BS_W(m, 0xDC) = 0;
-    BS_W(m, 0xF4) = BS_LABEL(0);
-    BS_W(m, 0xF8) = BS_LABEL(1);
-    BS_W(m, 0xFC) = 0x22;
-    BS_W(m, 0x100) = BS_LABEL(3);
+    for (i = 0; i <= 3; i++) BS_W(m, 0xF4 + 4 * i) = BS_LABEL(i);
     for (row = 0, v = 48; row <= 1; row++)
         for (i = 0; i <= 3; i++) BS_W(m, 0x74 + 16 * row + 4 * i) = v++;
     x021_menu_open(m);
@@ -2317,7 +2320,7 @@ ORIG(0x0607900C) s32 x027_bs_request(void)
 }
 
 /* the talk with the Blacksmith mod: the greeting (+0), then the menu until something is ordered or it is closed (+2); a submenu cancelled returns
- * to the menu; the order's answer as x027_new_order's (nonzero sets the story flags 0x310 and 0x210) */
+ * to the menu; the order's answer as x027_new_order's (nonzero sets the story flags 0x310 and 0x210; Temper answers 0: no order) */
 HELPER(0x060791F8)
 ORIG(0x060791F8) s32 x027_bs_talk(void)
 {
@@ -2327,16 +2330,98 @@ ORIG(0x060791F8) s32 x027_bs_talk(void)
     BS_IN = 1;
     for (;;) {
         k = x027_bs_menu();
-        if (k < 0 || k == 2) {
+        if (k < 0) {
             x003_close_all();
             SAY2(2);
             return 0;
         }
-        BS_REFORGE = k == 1;
-        r = k == 3 ? x027_bs_request() : x027_new_order();
+        BS_REFORGE = k == 1 ? 1 : k == 2 ? BS_TEMPER : 0;
+        r = k == 3 ? x027_bs_request() : k == 2 ? x027_bs_temper() : x027_new_order();
         BS_REFORGE = 0;
         if (r != -2) return r;
         x003_close_all();
+    }
+}
+/* Temper (the owner's round 88 BS5 shortcut): can the item word w be tempered: a weapon (type 10-99) that one of S3's shop lists sells
+ * (SHOP_LISTS: X023's 40 lists as X027 keeps them), attack rank 1-3 (item row +8), not broken (bit 14) and not tempered yet (blacksmith.h) */
+HELPER(0x06078BA8)
+ORIG(0x06078BA8) s32 x027_bs_temperable(s32 w)
+{
+    s32 id = w & 0x1FF, k;
+    u32 *p;
+    u8 *row = x002_item(id);
+
+    if (w & (BS_TEMPER_MARK | 0x4000)) return 0;
+    if ((u32)(row[2] - 10) > 89 || (u32)(row[8] - 1) > 2) return 0;
+    for (k = 0; k < 40; k++)
+        for (p = SHOP_LISTS[k]; *p; p++)
+            if (*p == (u32)id) return 1;
+    return 0;
+}
+
+/* Temper's payment for the item word w at pw (member id's hands or bag): the price, 3/4 of the purchase price (item row +0), asked with the cut
+ * line +30 (No: 1, the member list again); short of gold +9; paid: the Temper mark set in the word, the member's stats recomputed (X002: the
+ * weapon one attack rank up), the cut line +32 and the goodbye +24. 0 when the talk ends */
+HELPER(0x06079550)
+ORIG(0x06079550) s32 x027_bs_temper_pay(s32 id, s16 *pw, s32 w)
+{
+    s32 price = PRICE(w & 0x1FF) * 3 / 4;
+
+    x027_gold_draw(0, 1);
+    x003_close_all();
+    x003_msg_arg_set(w & 0x1FF, 2);
+    x003_msg_arg_set(price, 5);
+    if (x027_question(MSG2 + BS_TL(30), 80)) {
+        x027_windows3_close();
+        return 1;
+    }
+    if (GOLD < price) {
+        SAY2(9);
+        x027_windows3_close();
+        return 0;
+    }
+    x027_gold_add(-price);
+    x027_gold_draw(0, 1);
+    *pw = w | BS_TEMPER_MARK;
+    x002_recompute(id);
+    SAY2(BS_TL(32));
+    x027_windows3_close();
+    SAY2(24);
+    return 0;
+}
+
+/* Temper (the owner's round 88 BS5 shortcut): a member (x027_member_pick), one of its items (the slot picker, mode 4 greys what can't be
+ * tempered); not temperable: the cut line +28 and another pick; else x027_bs_temper_pay. 0 (no order: Temper sets no story flag), -2 back to
+ * the menu */
+HELPER(0x060792A8)
+ORIG(0x060792A8) s32 x027_bs_temper(void)
+{
+    s32 m = 0, id, slot;
+    s16 *pw;
+
+    for (;;) {
+        x027_face_close(0);
+        x027_windows3_close();
+        m = x027_member_pick(4, m, 0);
+        if (m == -1) {
+            x027_windows_close(1);
+            x003_close_all();
+            return -2;
+        }
+        id = MEMBERS[m];
+        if (!x027_has_items(id)) continue;
+        x027_windows_close(0);
+        slot = x027_slot_pick(m, 4);
+        if (slot == -1) continue;
+        x003_close_all();
+        x027_windows3_close();
+        x027_face_close(1);
+        pw = (s16 *)(x002_record(id) + 44 + 2 * slot);
+        if (!x027_bs_temperable(*pw)) {
+            SAY2(BS_TL(28));
+            continue;
+        }
+        if (!x027_bs_temper_pay(id, pw, *pw)) return 0;
     }
 }
 #endif
