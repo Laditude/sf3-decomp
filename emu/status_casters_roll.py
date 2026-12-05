@@ -25,6 +25,8 @@ def main():
     ap.add_argument('cue'); ap.add_argument('out')
     ap.add_argument('--state', required=True); ap.add_argument('--request', type=int, required=True)
     ap.add_argument('--force-kind5', action='store_true')
+    ap.add_argument('--aid-mp', action='store_true', help="SYNTHETIC aid: the status-knowing non-kind-5 monsters' (status_casters_play.OTHER) MP (+0x84) held at 99, "
+                    "so a Masked Mage that cast its two damage spells has MP left for a status cast (their natural MP is 16)")
     ap.add_argument('--seeds', type=int, default=12)
     ap.add_argument('--frames', type=int, default=30000)
     ap.add_argument('--cart', default='none', choices=('none', '4mb'))
@@ -40,7 +42,7 @@ def main():
     h.load_game(a.cue)
     h.load_state(open(a.state, 'rb').read()); h.run(1)
     T.request(h, a.request); h.run(3)
-    say(f'image {a.cue}; row {a.request}: SYNTHETIC entry (a scene request from {a.state}); force-kind5 {a.force_kind5} (SYNTHETIC aid)')
+    say(f'image {a.cue}; row {a.request}: SYNTHETIC entry (a scene request from {a.state}); force-kind5 {a.force_kind5}, aid-mp {a.aid_mp} (SYNTHETIC aids)')
     rec = P.rec
     cur0 = h.r32(P.CUR_UNIT)
     cur, reset, found = cur0, False, None
@@ -51,6 +53,9 @@ def main():
                 r = P.CHARS + 0xB0 * cid
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
+        if a.aid_mp and f % 30 == 0:
+            for m in range(0x80, 0xC0):
+                if h.read(rec(m) + 0x78, 1)[0] in P.OTHER and h.read(rec(m) + 0x99, 1)[0]: h.write(rec(m) + 0x84, bytes([99]))
         if a.force_kind5 and f % 30 == 0:
             for m in range(0x80, 0xC0):
                 if h.read(rec(m) + 0x78, 1)[0] in P.KIND5 and h.read(rec(m) + 0x99, 1)[0]: h.write(rec(m) + 0x54, bytes([5] * 6))
