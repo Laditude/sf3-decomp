@@ -1970,8 +1970,14 @@ ORIG(0x060379D8) void x003_task(void)
  * wanted one. Out of first person a table of ours is put back as 1ST left it (0x0600DED0: one colour, the slot's first word
  * black; its other words zero, as the display's set-up cleared them). OPT_FIRST_PERSON_VIEW (FP2, round 89): the day sky while the
  * field's first person is in force (FPV_ACTIVE; indoors it never is, FP1), from x006_frame too */
+#if OPT_FIRST_PERSON
 HELPER(0x06038740)
 ORIG(0x06038740) void x003_fp_sky(void)
+#else   /* FIRST_PERSON_VIEW alone: after EXTENDED_SPECIALS' x003_spec_in_list (0x06038710, 120 bytes: relink keeps it whole
+         * at its pin, over 0x06038740), in the room x003_fp_kind would take */
+HELPER(0x06038788)
+ORIG(0x06038788) void x003_fp_sky(void)
+#endif
 {
     u8 *gs = (u8 *)MEM32(0x0602A054);
     volatile u16 *t = (u16 *)0x25E59E00;
