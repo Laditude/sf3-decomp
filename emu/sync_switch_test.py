@@ -37,6 +37,7 @@ from harness import COMMON_STUBS                            # noqa: E402
 LAYER_ADDR = 0x06024620
 GSP, FLAGS, DEPOT, CHARS = 0x0602A054, 0x06030FA0, 0x060311A0, 0x06033BE0
 LOAD_AT, LOAD_FILE, X033, X033_START, FRAMES = 0x06012510, 0x060124F4, 0x06078000, 0x0607D4E6, 0x060214CC
+GFS_STOP, GFS_CLOSE = 0x0601A344, 0x06019C98                # banks.c gfs_stop, gfs_close (GFS: wait on the CD block)
 BANK_FILE = {b: 0x0F70 + b for b in range(4)}               # the test's bank files' ids
 X033_FILE = 0x0F7A
 FIRST = {0: (7, 3, 3, 0), 1: (0, 1, 1, 0), 2: (20, 2, 2, 0)}
@@ -78,7 +79,12 @@ def bank_files(table):
         f = bytearray(head)
         for n, blk in (('portals', ptl), ('transitions', trb), ('shared', shb), ('ng', ng)):
             if blk: f += bytes(at[n] - len(f)) + blk
-        out[b] = bytes(f) + bytes(-len(f) % 2048)
+        f += bytes(-len(f) % 2048)
+        # (4 Dec 2026, sy34fix) the all-in-one layer takes a bank file only with its directory's table baked in (1 Dec,
+        # bank-dir-in-bank: head dirtab_at, dirtab_n; 0 entries = no bank file): one sector at the end, which load_at
+        # below does not copy (the state's own directory stays GFS's table)
+        f[bb.HEAD - 8:bb.HEAD] = struct.pack('>II', len(f), 1)
+        out[b] = bytes(f) + bytes(2048)
     return out, j
 
 
@@ -99,7 +105,8 @@ def main():
 
     def load_at(cpu):                                       # a bank file's part, as 1ST would read it
         b = by_id.get(cpu.r[4] & 0xFFFF)
-        if b is not None: cpu.write_bytes(cpu.r[5], files[b])
+        if b is not None and cpu.r[6] == 0:                 # the head and resident part (the directory's table, at its
+            cpu.write_bytes(cpu.r[5], files[b][:cpu.r[7]])  # offset: not copied, see bank_files)
         cpu.r[0] = 0
     loading = {}
 
@@ -132,7 +139,12 @@ def main():
     c.stubs[LOAD_AT] = load_at
     c.stubs[LOAD_FILE] = load_file
     c.stubs[X033] = x033
-    call = lambda name, *args: c.call(S[name], *args, sp=0x060FF400)
+    # (4 Dec 2026, sy34fix) the all-in-one layer's slots_forget(0, 0) (bank_load_block) closes every load slot with a GFS
+    # handle; the walk's states hold half-read slots (switch_02: files 0x555, 0x5CB, 0x23F), and GFS's stop then polls the
+    # CD block (HIRQ 0x25890008, CR1-4), which sh2emu reads as 0: bank_reset never returned ("step limit at 0601F7C6").
+    # The test has no drive: the stop and close return, and the layer's C still clears the slots
+    c.stubs[GFS_STOP] = c.stubs[GFS_CLOSE] = lambda cpu: None
+    call =lambda name, *args: c.call(S[name], *args, sp=0x060FF400)
     gs = c.rl(GSP)
     flag = lambda f: (c.rb(FLAGS + (f >> 3)) >> (f & 7)) & 1
     def set_flag(f, on=1):
@@ -146,7 +158,7 @@ def main():
 
     def check(what, got, want):
         ok = got == want; n_checks[0] += 1
-        if not ok or len(lines) < 400: lines.append(f'{"ok  " if ok else "FAIL"} {what}: {got}' + ('' if ok else f' (expected {want})'))
+        if not ok or len(lines) < 400 or what.startswith('merge'): lines.append(f'{"ok  " if ok else "FAIL"} {what}: {got}' + ('' if ok else f' (expected {want})'))
         if not ok: fails.append(what)
 
     def request(sc, en):                                    # X002's scene loop: the next scene asked, then the layer
@@ -308,6 +320,58 @@ def main():
         request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
         check('retry: B10 lost again before its cut (not resumed): no switch', (bank(), scene()[0]), (2, retry['to']))
         c.write_bytes(0x06000000, end_ram)
+    # (4 Dec 2026, SY4) the forces' gold and storage merge at Remotest: S3's move 30 -> 150 (Remotest Gate to X1LEMON), a detour
+    # that keeps its scene and entry; SYNTHETIC stores: a gold amount and one item count in each force's store
+    for m in table.get('merges', []):
+        mv = (m['from'], m['to'])
+        blk = c.read_bytes(camp, 4096)
+        C_BIND, C_STORES = 52, 1596                          # (sync_run.py's offsets: bind[0..4], store[0..3] of 260 bytes)
+        check("merge: the stores found (store 1 = S2's gold 260 bytes on)", struct.unpack('>I', blk[C_STORES + 260:C_STORES + 264])[0],
+              want[2]['gold'])
+        stores = [camp + C_STORES + 260 * s_ for s_ in range(4)]
+        cnt = lambda addr, k_: c.call(0x0602C140, addr, k_, sp=0x060FF400)
+        setc = lambda addr, k_, n_: c.call(0x0602C1A0, addr, k_, n_, sp=0x060FF400)
+        item = 5
+        def stage(golds, items):                             # S3 playing (Julian's force 3, store 2 live): the stores' contents
+            c.wl(gs + 0x0C, golds[2]); c.write_bytes(DEPOT, bytes(256)); setc(DEPOT, item, items[2])
+            for s_ in (0, 1):
+                c.wl(stores[s_], golds[s_]); c.write_bytes(stores[s_] + 4, bytes(256)); setc(stores[s_] + 4, item, items[s_])
+        cap = (setc(DEPOT, item, 99), cnt(DEPOT, item))[1]   # the item's limit (9, or 99 for a flagged row)
+        for label, golds, items in (('plain', (30000, 20000, 10000), (2, 3, 1)),
+                                    ('overflow', (700000, 800000, 500000), (cap - 2, cap - 1, cap - 3))):
+            c.write_bytes(0x06000000, end_ram)
+            check(f'merge ({label}): S3 playing, the merge not yet done', (bank(), m['seq'] in done_bits()), (0, False))
+            stage(golds, items)
+            check(f'merge ({label}) before: the three purses', (c.rl(gs + 0x0C), c.rl(stores[0]), c.rl(stores[1])),
+                  (golds[2], golds[0], golds[1]))
+            check(f'merge ({label}) before: the item counts (Julian, Synbios, Medion)',
+                  (cnt(DEPOT, item), cnt(stores[0] + 4, item), cnt(stores[1] + 4, item)), (items[2], items[0], items[1]))
+            camp_bind = lambda: tuple(c.read_bytes(camp + C_BIND + 1, 3))
+            check(f'merge ({label}) before: each force its own store', camp_bind(), (0, 1, 2))
+            request(DUMMY, 1); request(mv[0], 1); request(mv[1], 5)
+            check(f'merge ({label}): the move {mv[0]} -> {mv[1]} stays in S3, scene and entry kept', (bank(), scene()), (0, (mv[1], 5)))
+            g_all = sum(golds)
+            want_g = min(g_all, 999999)
+            check(f"merge ({label}) after: Julian's purse (the live gold)", c.rl(gs + 0x0C), want_g)
+            n_all = sum(items)
+            want_n = min(n_all, cap)
+            check(f'merge ({label}) after: the item count in the live storage', cnt(DEPOT, item), want_n)
+            # what does not fit stays in the force's own store (Synbios's first, then Medion's: forces 1 then 2)
+            r0 = max(0, golds[2] + golds[0] - 999999); r1 = max(0, min(999999, golds[2] + golds[0]) + golds[1] - 999999)
+            i0 = max(0, items[2] + items[0] - cap); i1 = max(0, min(cap, items[2] + items[0]) + items[1] - cap)
+            check(f"merge ({label}) after: the rest left in Synbios's and Medion's stores (gold)", (c.rl(stores[0]), c.rl(stores[1])), (r0, r1))
+            check(f'merge ({label}) after: the rest left in their stores (items)',
+                  (cnt(stores[0] + 4, item), cnt(stores[1] + 4, item)), (i0, i1))
+            check(f'merge ({label}) after: every force on the one store, done bit set', (camp_bind(), m['seq'] in done_bits()),
+                  ((2, 2, 2), True))
+            before_ = (c.rl(gs + 0x0C), c.rl(stores[0]), c.rl(stores[1]))
+            request(DUMMY, 1); request(mv[0], 1); request(mv[1], 6)
+            check(f'merge ({label}): the move again: fired once only (purses unchanged, entry 6 as the game chose)',
+                  ((c.rl(gs + 0x0C), c.rl(stores[0]), c.rl(stores[1])), scene()), (before_, (mv[1], 6)))
+        c.write_bytes(0x06000000, end_ram)
+        stage((30000, 20000, 10000), (2, 3, 1))
+        request(DUMMY, 1); request(mv[0], 1); request(mv[1] + 1, 1)
+        check('merge: another move out of the scene (not 30 -> 150): no merge', (bank(), c.rl(gs + 0x0C), camp_bind()), (0, 10000, (0, 1, 2)))
     # a Scenario 2 game from the Campaign select (its own portal, after the cut's game): one scenario, no switch
     call('bank_new_game_arm')
     request(0x1F2, 4)

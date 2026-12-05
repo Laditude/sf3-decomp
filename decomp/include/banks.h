@@ -603,6 +603,10 @@ typedef struct {
 #define BANK_TR_HOLD        0x20
 #define BANK_STORE_MERGE    1       /* force b's store joins force a's */
 #define BANK_STORE_SPLIT    2       /* force a gets a store of its own again */
+#define BANK_STORE_MERGE_ALL 3      /* (BANK_SYNC) every other force's store joins force a's, forces 1 up (the Synchronology's merge at
+                             * Remotest, SY4); as a detour (the transition's bank is the active one) with `entry` BANK_TR_KEEP
+                             * it only acts on the move, the scene and entry the game chose stay */
+#define BANK_TR_KEEP        0xFFFF
 
 /* a portal: scene number `number` in this bank leads to another bank's (or this bank's) scene and entry; with
  * BANK_PORTAL_NEW_GAME the target bank's new game runs first, and the portal opens only while a new game is armed
