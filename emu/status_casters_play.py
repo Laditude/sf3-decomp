@@ -116,7 +116,7 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
         tr = t.get('tr')
         if tr:
             say("   trace (frames from the cast: caster MP, the targets' status bytes slow/sleep/confuse/silence/charm, scene): " +
-                '; '.join(f'+{d}: MP {m}, {st}, scene {sc}' for d, m, st, sc in tr['ev']))
+                '; '.join(f'+{d}: MP {m}, {st}, scene {sc}' + (f', X013 resisted={x[0]} hits={x[1]} target={x[2]:#x} level={x[3]}' if x else '') for d, m, st, sc, x in tr['ev']))
             for x in tr['tg']:
                 lk = min(h.read(rec(x) + 0x89, 1)[0], 9)
                 say(f"   target {x:#x} luck {lk} (before any support bonus): the game's chance for Sleep / Charm / Confuse L1 "
@@ -164,10 +164,12 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
             tr = t0.get('tr')
             if tr:
                 state = (h.read(rec(t0['unit']) + 0x84, 1)[0], tuple(tuple(h.read(rec(x) + o, 1)[0] for _, o in SBYTES) for x in tr['tg']),
-                         w[1] if w else None)
+                         w[1] if w else None,
+                         (h.read(0x06087EA2, 1)[0], h.r16(0x06087EB8), h.r32(0x06087E98), h.r16(0x06087E94))      # X013 while it resolves this spell:
+                         if h.r16(0x06087E8A) == struct.unpack('>h', t0['act'][2:4])[0] and h.r32(0x06087E84) == t0['unit'] else None)   # resisted flag, hits, target, level
                 if state != tr['last']:
                     tr['last'] = state
-                    tr['ev'].append((f - tr['f0'], state[0], state[1], state[2]))
+                    tr['ev'].append((f - tr['f0'], state[0], state[1], state[2], state[3]))
         pic = hashlib.sha1(bytes(h.frame[0])).digest() if getattr(h, 'frame', None) else None
         still = still + 1 if pic == lastpic else 0
         lastpic = pic
