@@ -29,6 +29,12 @@ KIND5 = {0x6D: 'Chimera', 0x79: 'Zai Ninja', 0xAC: 'Rainblood Bishop', 0xBD: 'Hi
 OTHER = {0x9F: 'Masked Mage', 0xA1: 'Masked Mage', 0x38: 'Master Mage', 0x39: 'Skull Mage', 0xA7: 'Produn'}
 
 
+# X013's luck rows {chance, amount} by luck level 0-9 (*0x0608725C: Confuse level 0 / Confuse L1's fallback; *0x06087264: Sleep, Charm and
+# Confuse level 1; read from the disc's X013 at 0x060871FC and 0x0608722C); a roll of 1-100 above the chance resists
+TABLE0 = [100, 5, 95, 5, 91, 4, 87, 4, 83, 3, 79, 3, 76, 3, 73, 2, 70, 1, 60, 1]
+TABLE2 = [100, 4, 80, 3, 74, 3, 68, 2, 62, 2, 56, 2, 50, 2, 45, 1, 40, 1, 0, 0]
+
+
 def rec(u):
     return CHARS + 0xB0 * u if u < 0x80 else MONS + 0xB0 * u
 
@@ -43,6 +49,8 @@ def main():
                     'the new game\'s force (level 1-3) outlasts a late battle and its monsters get their turns')
     ap.add_argument('--force-kind5', action='store_true', help='SYNTHETIC aid: every kind-5 monster six action slots (+0x54..+0x59) set to 5, so '
                     'each of its picks takes the status rule (without it the monster picks a weapon or a spell first most turns)')
+    ap.add_argument('--trace', action='store_true', help="for each monster status cast: every change of the caster's MP, the targets' "
+                    "status bytes and the scene, by frame from the cast, and the targets' luck with the game's chance for it (X013 rows by luck level)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     from libretro_host import Host, POKE_CORE
@@ -104,6 +112,14 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
                 line += f'; target {x:#x} {name(x, ta)} status {tb["st"] if tb else "?"} -> {ta["st"]}'
             shot(f'cast{len(casts)}')
         say(line)
+        tr = t.get('tr')
+        if tr:
+            say("   trace (frames from the cast: caster MP, the targets' status bytes slow/sleep/confuse/silence/charm, scene): " +
+                '; '.join(f'+{d}: MP {m}, {st}, scene {sc}' for d, m, st, sc in tr['ev']))
+            for x in tr['tg']:
+                lk = min(h.read(rec(x) + 0x89, 1)[0], 9)
+                say(f"   target {x:#x} luck {lk} (before any support bonus): the game's chance for Sleep / Charm / Confuse L1 "
+                    f'{TABLE2[lk * 2]}%, Confuse L0 {TABLE0[lk * 2]}%')
     for f in range(a.frames):
         h.buttons = lockstep.auto_buttons(h, f)
         if f % 30 == 0:
@@ -139,6 +155,17 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
         if t0:
             ra = h.read(ACTION, 24)
             if struct.unpack('>h', ra[:2])[0] not in (99, -32768): t0['act'] = ra
+            if a.trace and 'tr' not in t0 and t0['unit'] >= 0x80:
+                k_, sp_, lv_, n_ = struct.unpack('>hhhh', t0['act'][:8]) if 'act' in t0 else (0, 0, 0, 0)
+                if k_ == 1 and sp_ in STATUS:
+                    t0['tr'] = dict(f0=f, last=None, ev=[], tg=[x for x in struct.unpack('>8h', t0['act'][8:24]) if x >= 0][:max(n_, 0)])
+            tr = t0.get('tr')
+            if tr:
+                state = (h.read(rec(t0['unit']) + 0x84, 1)[0], tuple(tuple(h.read(rec(x) + o, 1)[0] for _, o in SBYTES) for x in tr['tg']),
+                         w[1] if w else None)
+                if state != tr['last']:
+                    tr['last'] = state
+                    tr['ev'].append((f - tr['f0'], state[0], state[1], state[2]))
         pic = hashlib.sha1(bytes(h.frame[0])).digest() if getattr(h, 'frame', None) else None
         still = still + 1 if pic == lastpic else 0
         lastpic = pic

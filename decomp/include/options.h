@@ -57,6 +57,16 @@
 #define OPT_FIX_STATUS_CASTERS 0
 #endif
 
+/* The same rule for the monsters that know a status spell (Slow 8, Dispel 0xC, Confuse 0xD, Sleep 0xE, Charm 0xF) but were
+ * given no status-spell action (kind 5): Masked Mage 0x9F / 0xA1, Master Mage 0x38, Skull Mage 0x39, Produn 0xA7, S1's
+ * Aspinia Mage 0x79, the PD's 0x7F. The monster's LAST damage-magic slot (kind 1) tries the rule first, and when it finds
+ * no target in reach goes on as damage magic as before, so no damage cast is lost. Needs FIX_STATUS_CASTERS (the rule).
+ * The owner, round 92 XS6b (5 Dec 2026): "yes, all enemies that have status magic have it for a reason and should be able
+ * to cast it. This will affect balancing but that's acceptable". Definitive */
+#ifndef OPT_FIX_STATUS_CASTERS_ALL
+#define OPT_FIX_STATUS_CASTERS_ALL 0
+#endif
+
 /* X033 0x0607C965 and X031 0x06051129 (data, the two copies of the class rows the level-up reads): Garosh's second-promotion
  * (class 0x4C) HP curve entry 6, the level-30 value, 0x0C (12) on the disc (the curve is 61 71 81 91 101 12 161: he lost
  * HP from level 20 to 29), becomes 0x79 (121). A data byte, no function. BUGS_AND_FIXES "Garosh"; Work/analysis/
