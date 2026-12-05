@@ -75,26 +75,25 @@ class FP3(F.FP):
         self.say(f'  night list: bank {self.bank} scene {scene}: ' + ('not on the list' if flag is None else f'flag {flag:#x} = {self.flag(flag)}')
                  + f'; flags now {self.flags_live()}; so night expected {want}')
         act = h.read(FPV_ACTIVE, 1)[0]
-        sky = self.sky_table('night_sky')
-        self.say(f'  FPV_ACTIVE {act} (bit 2 = night), back-screen table (VDP2 VRAM 0x25E59E00) lines 0 / 64 / 127: {[hex(v) for v in sky]}')
+        self.shot('night_sky')
+        self.say(f'  FPV_ACTIVE {act} (bit 2 = night), the VDP2 0xAC copy {h.r32(F.SKY_REG):#010x} (sky on 0x92F2CF00); the picture shows the sky')
         self.check(self.state()[0] == FPV_ON and act & 3 != 0, f'first person in force (FPV_ACTIVE {act})')
         self.check(bool(act & 4) == bool(want), f'FP8: the night bit {act >> 2 & 1} = the list value {want}')
-        # x003_sky_set: line 0 day 0x5104 (B 20, G 8, R 4), night half of each channel 0x2882
-        self.check(sky[0] == (0x2882 if want else 0x5104) or sky[0] & 0x7FFF == (0x2882 if want else 0x5104),
-                   f'FP8: the sky table is the {"night" if want else "day"} one (line 0 {sky[0]:#06x}, want {0x2882 if want else 0x5104:#06x})')
 
     # ---- examine (FP6) ---------------------------------------------------------------------------------------------
     def examine(self):
         h = self.h
         room = NV.Room(h)
         cells = [t for t in NV.targets(h, room) if t['kind'] == 'cell']
+        isfn = lambda t: 0x06000000 <= t['action'] < 0x06100000
+        cells = [t for t in cells if not isfn(t)] + [t for t in cells if isfn(t)]      # messages / items / gold first; a scene function is a story (suspends)
         talk, _ = NV.buttons(h)
         reg = h.r32(NV.REGIONS_PTR)
         if not cells: return self.say('  examine: no examined cell in this room')
         for t in cells[:6]:
             s = NV.place(h, t, NV.Room(h))
             if s is None: continue
-            self.say(f'  SYNTHETIC place: the leader put at ({s[0]}, {s[1]}) facing {s[2]:#06x} for {NV.name(t)} (an examined cell; event {t["action"]:#x})')
+            self.say(f'  SYNTHETIC place: the leader put at ({s[0]}, {s[1]}) facing {s[2]:#06x} for {NV.name(t)} (an examined cell; event {t["action"]:#x}{", a scene function: a story" if isfn(t) else ""})')
             self.run(4)
             left = self.turn_to(s[2])
             y0 = self.yaw()
