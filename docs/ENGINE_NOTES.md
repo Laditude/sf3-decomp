@@ -7687,6 +7687,22 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   is a scene function sets neither 0x138 nor 0x137. The camera's yaw can move under the talk's camera, so the view's yaw is
   held at 0x060FC4FE for the talk. *The sky:* X003's `x003_fp_sky` table (the back screen one colour a line) works in the field
   as in a battle; the field has no battle kind, so the day sky.
+- **Round 92 (fpv3): FP6 examining, FP8 the night list, the text boxes.** *Examining:* `x008_field` sets the region word +24
+  (`REGIONS[6]`, the examined cell's code; from a facing press of the talk button or the field menu's Search) around
+  `x008_examine`, as +20 around `x008_talk`; `x005_fp_input` keeps the view through it like a talk (FPV_ACTIVE = FPV_TALK, the yaw held) unless a
+  scripted camera flag (0x10C, 0x10D) is set (an examine whose event is a scene function runs a story). *The night list:* FPV_ACTIVE
+  bit 2 (FPV_NIGHT) is set by `x005_fp_input` while `fpv_night(bank, scene, flags)` (`decomp/include/first_person_view_night.h`,
+  generated from `data/first_person_view_night.csv` by `tools/decomp/gen_first_person_view.py`) holds: the scene is on the list and
+  its story flag is clear; X003's `x003_sky_set` then takes kind 2 (the battle first person's night sky, half each channel of the
+  day's) instead of 0. The flags: S1 0x38C (battle 12's won flag, 0x380 + 12: the Quonus mansion's Vandal) for scenes 85, 86, 90;
+  S2 0x871 (set by scene 104's morning branch, "arriving by entry 10", X1STAMP.c:11545) for 104, 105; S3 0xC11 (set on entering
+  Destonia harbour, scene 50) for 43, 44, 45, 47 and 0x3E2 (battle 0x62's won flag) for the Maya village arrival scene 99 (scene 93 is
+  the village after the battle). Scenes are the screenplay workbooks' numbers (= the scene table's rows). FNKA01 (44, 45) counts
+  as a town by the owner's FP7. *The text boxes:* `x022_say_keep` places a line by the speaker's screen point (`x022_say_point`: the
+  object's centre x, y less +24, z through the camera, from the middle (160, 120)): the box's centre 32 + half its height above the
+  point when the point is in the upper half of the screen (y <= 119), below it when in the lower half, kept 8 from the sides and 20
+  from the top and bottom; the portrait 64 to the side away from the middle, 48 beyond the box. Per line, by the speaker's
+  position, nothing fixed (a line passes a speaker's id with 0x1000 / 0x2000 to force the portrait's side).
 
 ## Spell slots, phase 1: `OPT_SPELL_SLOTS` (5 Dec 2026, branch spell-slots-1; the owner's SS1-SS13, DECISIONS rounds 85-89; catalog mods/spell-slots.json, planned)
 - *What a unit's spells are, measured:* the record (0x06033BE0 + 0xB0 * u, `x002_record` X002 export 11) holds four {id, level} pairs at +0x24 / +0x26 / +0x28 (personal, written by the learn tables: X031 / X033 and X002 export 40) and +0x2A / +0x2B (the weapon spell, rebuilt by `x002_recompute` 0x0602A1B0 from the worn weapon's item modifier kind 17: item rows 0x0602D54C + 24 * id, modifiers {kind, value} at +14 + 2j; the value is a weapon-spell row at 0x0602F734, 5 bytes {spell, level by weapon skill level 0-3}). Every reader indexed +0x24 + 2k for k 0-3 itself: the battle menu (X007 `player_turn` count loop and `x007_entry_reach`, entry k = slot k), the field magic and panels (X008), the spell picks (X011, X021: empty slots kept as entries, only byte-3 spells skipped), the status magic page (X017 `x017_counts`, page_magic, `x017_page_desc`: packed, empty slots left out), the HQ faces (X026, the PD's X026), the level-up lines (X014, X008, the battle skip's overlay). The AI (X012) and the class change (X031 / X033) read the three personal slots only.
