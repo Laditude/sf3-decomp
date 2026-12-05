@@ -4183,8 +4183,14 @@ static inline s32 x012_hook34_empty(void)
  * that unit} and the path to the cell (x012_path_to), 1. None: 0 (the next action slot is tried). As in S1 and the PD,
  * no check of the targets' resistance. In the dead tail of x012_deploy_monsters' slot (its C 852 bytes of 1,164; free
  * since MAGIC_RANGE_DISPLAY's x012_ring_shade moved from 0x06075218 to x012_ai_magic's tail) */
+#if OPT_FIX_STATUS_CASTERS_ALL
+HELPER(0x06075278)                                  /* x012_status_slot's 0x60 bytes come first (below) */
+ORIG(0x06075278)
+#else
 HELPER(0x06075218)
-ORIG(0x06075218) s32 x012_ai_status(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
+ORIG(0x06075218)
+#endif
+s32 x012_ai_status(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
 {
     spell_t sp[8];
     s16 list[74], far, near, cx, cy;
@@ -4216,6 +4222,33 @@ ORIG(0x06075218) s32 x012_ai_status(s16 unit, u16 *cost, u16 *attr, s16 *act, s1
             x012_path_to(unit, cx, cy, ctx, cost, attr);
             return 1;
         }
+    }
+    return 0;
+}
+#endif
+
+#if OPT_FIX_STATUS_CASTERS_ALL
+/* ---- OPT_FIX_STATUS_CASTERS_ALL: the monsters that know a status spell but have no status action (round 92 XS6b) -------
+ * Slot k of the unit's action slots (+0x54..+0x59) is the status slot when it is the LAST damage-magic slot (kind 1), the
+ * unit has no kind-5 slot (those run the rule as OPT_FIX_STATUS_CASTERS has it) and one of its three spells (+0x24) is
+ * Slow 8, Dispel 0xC, Confuse 0xD, Sleep 0xE or Charm 0xF. By rule, not by a list of ids: every monster of all four
+ * discs' X019 tables that qualifies (Masked Mage, Master and Skull Mage, Produn, S1's Aspinia Mage, the PD's 0x7F) does.
+ * x012_ai_action_slots tries the rule when that slot is picked and, when it finds nothing, goes on with the damage spell
+ * as before. A helper (HELPER, the start of x012_deploy_monsters' dead tail; x012_ai_status follows it) */
+HELPER(0x06075218)
+__attribute__((noinline, noclone))
+ORIG(0x06075218) s32 x012_status_slot(s16 unit, s16 k)
+{
+    const u8 *s = x012_field(unit, -44), *p = x012_field(unit, -92);
+    s32 i, last = -1, id;
+    for (i = 0; i < 6; i++) {
+        if (s[i] == 5) return 0;
+        if (s[i] == 1) last = i;
+    }
+    if (last != k) return 0;
+    for (i = 0; i < 3; i++, p += 2) {
+        id = SPELL_UGET(p);
+        if (id == 8 || (id >= 0xC && id <= 0xF)) return 1;
     }
     return 0;
 }
@@ -4260,6 +4293,13 @@ ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *a
         if (c == 5 && x012_hook34_empty()) {       /* the scene supplies no status rule: S1's (above), at the same depth */
             if (CALL5_PUSHED(x012_ai_status, unit, cost, attr, act, ctx) == 1) return 1;
             continue;
+        }
+#endif
+#if OPT_FIX_STATUS_CASTERS_ALL
+        if (c == 1 && !(st & 1) && x012_status_slot(unit, k)) {   /* the monster's status slot (above): the rule first, else magic as before */
+            st |= 1;
+            if (x012_hook34_empty() ? CALL5_PUSHED(x012_ai_status, unit, cost, attr, act, ctx) == 1
+                                    : CALL5_PUSHED(scene_hook34, unit, cost, attr, act, ctx) == 1) return 1;
         }
 #endif
         if (c <= 2) r = CALL6_PUSHED(x012_ai_magic, unit, cost, attr, act, ctx, c - 1);   /* magic, mode 0; 2: mode 1 (breath) */
