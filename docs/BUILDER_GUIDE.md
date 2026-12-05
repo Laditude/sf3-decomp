@@ -714,8 +714,11 @@ caves, castles: the list is data/first_person_view_scenes.csv, made from the gam
 B and Y do nothing: walk indoors with the view on and the normal camera shows there, and the view comes back when you step
 outside. The controls are the game's own: up walks the way you look, down walks back, left and right step sideways, L and R turn
 the view (the 3D Control Pad's stick and triggers do the same). The leader keeps facing the way you look, so talking and examining
-pick what is in front of you. Above the horizon is the first-person camera's blue sky. The view stays on while you talk to someone
-(the windows and faces as usual, the person turning to you); story scenes and scripted camera moves show the normal camera and the
+pick what is in front of you. Above the horizon is the first-person camera's blue sky, or its night sky in the story's night scenes
+(round 92, FP8; the list is data/first_person_view_night.csv, each row with the story flag that ends the night: Quonus in Scenario 1
+until battle 12 is won, Stump in Scenario 2 until the morning scene sets flag 0x871, the Scenario 3 flagship until Destonia harbour
+sets flag 0xC11, Maya village until battle 0x62 is won). The view stays on while you talk to someone or examine something (FP6; the
+windows and faces as usual, the person turning to you); story scenes and scripted camera moves show the normal camera and the
 view comes back after them. It is off in battle, is not saved and a soft reset (A+B+C+Start) turns it off. The eye stands a little
 behind the leader, so walls and crates you walk up to stay in view. A prototype: open places end in black beyond the drawn part of
 the map, and a doorway seen from close by is black (nothing is built beyond a door). The owner's answers: docs/DECISIONS.md round 89
