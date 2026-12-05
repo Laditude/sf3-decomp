@@ -367,6 +367,17 @@ def item_text_hole():
         return ITEM_TEXT_ROOM
 
 
+def spell_slots_ext(flags=None):
+    """(5 Dec 2026) OPT_SPELL_SLOTS on (flags, else HYBRID_EXTRA_CFLAGS): (SS_EXT_AT, SS_EXT_BYTES, 0) from the source's
+    spell_slots.h, the RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
+    if '-DOPT_SPELL_SLOTS=1' not in (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split(): return None
+    h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
+    at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
+    n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
+    if not (at and n): sys.exit('spell_slots.h: SS_EXT_AT / SS_EXT_BYTES not found')
+    return (int(at.group(1), 16), int(n.group(1)), 0)
+
+
 def item_icons():
     """(the image's ITEM_CG.DAT, [ITEM_CG offset of ids 300-317]): each appended item's icon from its source disc's
     ITEM_CG.DAT (the bytes from its offset to the next one in that disc's X011 table); where S3's ITEM_CG.DAT holds
@@ -1022,6 +1033,7 @@ def relink(a):
         print(f'{SCEN} X002 boot scene: {t}')
     sync_map(NEW)
     if dataonly.on():                                # (data-only) the packed stand-ins as the relinked modules, the record's maps
+        if spell_slots_ext(): sys.exit('data-only: OPT_SPELL_SLOTS needs 1ST relinked (its reservation is code in the packed 1ST)')
         out = os.path.join(BANKS, OPT_OUT, 'relinked')
         clear_stamp(out)
         n = dataonly_modules(os.path.join(BANKS, NEWOUT, 'modules'), out)
@@ -1054,6 +1066,11 @@ def relink(a):
                            {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM, 'X014': S2_X014_ROOM,   # no items' text)
                             'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
     relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, item_text_hole())}
+    # OPT_SPELL_SLOTS (5 Dec 2026, decomp/include/spell_slots.h): the record's extension (the spell slots 5-7 of the 60
+    # characters) is RAM reserved in 1ST's relinked room, SS_EXT_AT for SS_EXT_BYTES: kept out of 1ST's layout and zero-filled
+    # (a third element). The packed 1ST has code there, so 1ST must relink (checked below)
+    ss_ext = spell_slots_ext()
+    if ss_ext: relink_modules.HOLE['1ST'] = ss_ext
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
     # the PINs from a scan of this copy's C over this packed build (its own, beside the relinked modules: S3's
@@ -1062,6 +1079,8 @@ def relink(a):
     for f in glob.glob(os.path.join(out, '*.BIN*')): os.remove(f)      # (a module that fails below keeps no older build)
     # (1ST too since 24 Nov 2026: its pins keep their addresses, a jump where its C doesn't fit there; OPEN_ISSUES O17)
     man, bad = relink_modules.relink_all(sorted(build_modules.MODULES), out, pins)
+    if ss_ext and '1ST' in bad:
+        sys.exit(f'OPT_SPELL_SLOTS: 1ST did not relink, so the spell slots\' RAM at {ss_ext[0]:08X} is code in the packed 1ST')
     json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     stamp(out)
     write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())     # (with the start scenes: the build record)
@@ -3116,6 +3135,12 @@ def sync_blocks(bank):
             how |= TR_HOLD
         tr += struct.pack('>HHHHHBBBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en, 0,
                           s['bank_into'] | how, s['seq'], 0, 0, 0, s['after'])
+    # (4 Dec 2026, SY4) the stores' merge: a detour in the bank (its own bank, no RESUME) that keeps the move's scene and
+    # entry (entry 0xFFFF, banks.h BANK_TR_KEEP) and merges every other force's store into force `force`'s (BANK_STORE_MERGE_ALL)
+    for m in j.get('merges', []):
+        if m['bank_out'] != bank: continue
+        if m['entry'] != 'keep' or m['action'] != 'merge_all': sys.exit(f'{SYNC_TABLE}: merge {m["seq"]}: only keep / merge_all')
+        tr += struct.pack('>HHHHHBBBBBB', m['from'], m['to'], 0, 0xFFFF, 0, bank, m['seq'], 3, m['force'], 0, m['after'])
     sh = b''.join(struct.pack('>H', int(f, 16)) for f in j['shared_flags'])
     return tr, len(tr) // 16, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
 
@@ -3671,8 +3696,11 @@ def main():
         # unless BANKS_RELAX=0), not packed: no function kept as the original's code (OPEN_ISSUES O17)
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink_modules.py'), 'build', '1ST',
                '--packed', os.path.join(BANKS, NEWOUT, 'modules'), '--out', out] + (['--relax'] if relax_on() else [])
+        ss_ext = spell_slots_ext(OPT_FLAGS)       # (5 Dec 2026) the spell slots' reservation, as `relink` keeps it
+        if ss_ext: cmd += ['--hole', f'1ST:{ss_ext[0]:#x}:{ss_ext[1]}:zero']
         clear_stamp(out)                          # (16 Nov 2026: stamped as the other stages; `image` checks it when it
         if dataonly.on():                         # (data-only) the packed 1ST as the relinked one, the record's map and manifest
+            if ss_ext: sys.exit('data-only: OPT_SPELL_SLOTS needs 1ST relinked (its reservation is code in the packed 1ST)')
             os.makedirs(out, exist_ok=True)
             shutil.copyfile(os.path.join(BANKS, NEWOUT, 'modules', '1ST.BIN'), os.path.join(out, '1ST.BIN'))
             if not os.path.isfile(os.path.join(out, '1ST.BIN.map')): sys.exit(f'data-only: the layout record has no {out}/1ST.BIN.map')

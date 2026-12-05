@@ -10,6 +10,8 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the directory table's place (s1st_cd_init) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: Walcuray's level in the game state (CFG_WALCURAY) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_352: the TV mode, the window, VDP2 W0, the frame-buffer store */
+#include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the wish FPV_STATE off at a soft reset */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: s1st_ss_slot, s1st_ss_list (the accessor's HELPERs) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -229,6 +231,9 @@ ORIG(0x06010EDC) void s1st_frame_irq(void)
     if (MEM32(0x0602152C) && MEM8(0x06021525)) {
         if (PAD_HOLD == 0x0F00) {
             if (MEM8(0x06024600) != 1) {
+#if OPT_FIRST_PERSON_VIEW
+                MEM8(FPV_STATE) = 0;        /* the field's first person off: a soft reset skips the logo copy that clears it */
+#endif
                 for (i = 0; i <= 7; i++)
                     s1st_17CA8((u8)i);
                 s1st_14FE8();
@@ -2856,6 +2861,33 @@ ORIG(0x06017EB8) s32 s1st_wq_level(s32 id)
         return WQ_NORMAL;
     n = CFG_STATE[CFG_B_C] - 1;
     return n < 0 ? WQ_LEVEL : n;
+}
+#endif
+
+#if OPT_SPELL_SLOTS
+/* OPT_SPELL_SLOTS (spell_slots.h): the accessor every reader of a unit's spells calls. In 1ST (5 Dec 2026; X003 until then, +248
+ * bytes that left FIRST_PERSON no room there): 1ST is loaded once at boot and resident for the whole game, wherever a reader runs
+ * (battle, field, HQ, the battle skip's overlay, the PD's X026). Slot k (0-7) of a unit: id | level << 16, 0 empty: the record's
+ * four (+0x24-+0x2B) for any unit, the class table's (4) and the record's extension (5 accessory, 6 Merchant, 7 Skill) for a
+ * character. In sl_cmd09's dead tail (the sound library's command 0x09, 0x06018000: slot 344 bytes, its C 144; the original is one
+ * function with no entry inside it, slot_refs finds no pointer into the slot): x002_record is X002's export 11, resident with
+ * every reader as with X003. A helper longer than its room goes to a free part with a jump here (hybrid.py --pack, the relink) */
+#define s1st_x002_record    CALLF(0x0602A084, u8 *, (s32))             /* X002 export 11: a unit's record */
+
+HELPER(0x06018090)
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
+ORIG(0x06018090) u32 s1st_ss_slot(s32 unit, s32 k)
+{
+    return ss_slot(unit, s1st_x002_record(unit), k);
+}
+
+/* the 8-entry list (spell_slots.h ss_list): list[k] = slot k {id, level} of a unit, 0 when empty; the number filled. The
+ * phase-2 menus draw their 2 x 4 boxes from it. Next to s1st_ss_slot in the same tail */
+HELPER(0x06018108)
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
+ORIG(0x06018108) s32 s1st_ss_list(s32 unit, ss_entry_t *list)
+{
+    return ss_list(unit, s1st_x002_record(unit), list);
 }
 #endif
 

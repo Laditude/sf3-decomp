@@ -7,6 +7,7 @@
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: the Temper mark (names in green, the sparkle) */
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a unit without a portrait shown with its sprite */
@@ -19,6 +20,7 @@
 #endif
 #include "hp_display.h"    /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the summary and the page */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: the unit's eight slots (SS_ID, SS_LV): the magic page lists the first four filled */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -361,8 +363,14 @@ ORIG(0x0608CB40) s32 x017_counts(s32 unit)
         if (k <= 1 && *(s16 *)(x002_record(unit) + 44 + 2 * k)) nworn++;
         if (k <= 2 && st[k]) nst++;
         if (*(s16 *)(x002_record(unit) + 48 + 2 * k)) nit++;
+#if !OPT_SPELL_SLOTS
         if (SPELL_UGETI(x002_record(unit), 36 + 2 * k)) nsp++;
+#endif
     }
+#if OPT_SPELL_SLOTS
+    for (k = 0; k < SS_SLOTS && nsp < SS_SHOWN; k++)      /* the filled slots of the eight, as many as the page shows */
+        if (SS_ID(unit, x002_record(unit), k)) nsp++;
+#endif
     if (nst == 2) PART_TWO[0] = 1;
     if (nsp == 2) PART_TWO[1] = 1;
     if (nst > 1) nst--;
@@ -519,6 +527,18 @@ ORIG(0x0608A9E0) void x017_item_marks(u8 *buf, s32 item, s32 extra)
         for (r = 0; r <= 7; r++, p += 16)
             for (c = 0; c <= 7; c++) *p++ = DOTS[64 + r * 8 + c];
     }
+#if OPT_BLACKSMITH
+    /* a tempered item (blacksmith.h): the sparkle, the Confuse spell icon's top-left 8 x 8 (ITEM_CG.DAT, the item icons' palette),
+     * unpacked after the icon's buffer and its drawn pixels laid over the icon's top left (top right when the "E" mark is there) */
+    if (BS_TEMPERED(item)) {
+        u8 *s = (u8 *)0x060BE6C0;
+        s1st_decompress(SPELL_ICON_OFS(SPELL_ICONS, BS_SPARKLE_SPELL) + 0x12A48 + 0x002D0000, (u32)s);
+        p = buf + ((s8)extra == 1 ? 16 : 0);
+        for (r = 0; r <= 7; r++, p += 16, s += 16)
+            for (c = 0; c <= 7; c++, p++, s++)
+                if (*s) *p = *s;
+    }
+#endif
 }
 
 /* ---- the member list ------------------------------------------------------------------------------------------ */
@@ -1029,6 +1049,16 @@ ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
         ids[k] = 0;
         lvs[k] = 0;
     }
+#if OPT_SPELL_SLOTS
+    for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {  /* the first four filled of the eight (phase 2: all eight) */
+        id = SS_ID(unit, x002_record(unit), k);
+        if (id && !x002_spell_row((s16)id)[3]) {
+            ids[n] = id;
+            lvs[n] = SS_LV(unit, x002_record(unit), k);
+            n++;
+        }
+    }
+#else
     for (k = n = 0; k <= 3; k++) {
         id = SPELL_UGETI(x002_record(unit), 36 + 2 * k);
         if (id && !x002_spell_row((s16)id)[3]) {
@@ -1037,6 +1067,7 @@ ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
             n++;
         }
     }
+#endif
     for (k = 0; k <= 3; k++) {
         if (ids[k]) {
             x017_icon(win, (s32 *)(SPR_MG + 28 * k), ids[k], x, y + 24 * k, (s8)mode, 0);
@@ -1078,7 +1109,13 @@ ORIG(0x06089A94) s32 x017_worn_view(u32 win, s32 unit, s32 mode, s32 flag)
     for (k = 0; k <= 1; k++) {
         if (it[k]) {
             x017_icon(win, (s32 *)(SPR_EQ + 28 * k), it[k], x, y + 24 * k, (s8)mode, on);
+#if OPT_BLACKSMITH
+            if (BS_TEMPERED(it[k])) x003_colour(BS_TEMPER_TEXT);   /* a tempered weapon's name in green */
+#endif
             x003_text_at(BANK_ITEM_NAME_MSG + (it[k] & 0x1FF), win, x + 6, y + 23 * k - 9);
+#if OPT_BLACKSMITH
+            x003_style_reset();
+#endif
         } else
             x017_icon(win, (s32 *)(SPR_EQ + 28 * k), 0, x, y + 23 * k, mode == 0 ? 6 : 7, on);
     }
@@ -1150,7 +1187,13 @@ ORIG(0x06089FDC) s32 x017_items_view(u32 win, s32 unit, s32 mode, s32 flag)
             if (!flag) x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), it, x + 28 * k, y + 12, (s8)mode, 0);
             if (flag == 1) {
                 x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), it, x, y + 23 * k, (s8)mode, 0);
+#if OPT_BLACKSMITH
+                if (BS_TEMPERED(it)) x003_colour(BS_TEMPER_TEXT);   /* a tempered weapon's name in green */
+#endif
                 x003_text_at(BANK_ITEM_NAME_MSG + (it & 0x1FF), win, x + 8, y + 23 * k - 9);
+#if OPT_BLACKSMITH
+                x003_style_reset();
+#endif
             }
         } else {
             if (!flag) x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), 0, x + 28 * k, y + 12, mode == 0 ? 6 : 7, 0);
@@ -1722,6 +1765,20 @@ ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
         break;
     case 2:
         x003_export8(win, 0, 75, 100, 0x82);
+#if OPT_SPELL_SLOTS
+        for (k = 0; k <= 3; k++) {
+            ids[k] = 0;
+            lvs[k] = 0;
+        }
+        for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {      /* as the magic page lists them */
+            v = SS_ID(unit, r, k);
+            if (v && !x002_spell_row((s16)v)[3]) {
+                ids[n] = v;
+                lvs[n] = SS_LV(unit, r, k);
+                n++;
+            }
+        }
+#else
         for (k = n = 0; k <= 3; k++) {
             ids[k] = 0;
             lvs[k] = 0;
@@ -1732,6 +1789,7 @@ ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
                 n++;
             }
         }
+#endif
         lv = lvs[PART_SEL[PAGE_MODE]];
         row = x002_spell_row(ids[PART_SEL[PAGE_MODE]]);
         if (row[7] && (!row[1] || row[1] == 2)) {
@@ -2093,10 +2151,17 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
         if (v > 0) x003_text_at(v + 0xD8, win, 0, TRV(X017_DESC_Y));            /* y -1 in the translation, as below */
         break;
     case 1:
+#if OPT_SPELL_SLOTS
+        for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {
+            v = SS_ID(unit, x002_record(unit), k);
+            if (v) ids[n++] = v;
+        }
+#else
         for (k = n = 0; k <= 3; k++) {
             v = SPELL_UGETI(x002_record(unit), 36 + 2 * k);
             if (v) ids[n++] = v;
         }
+#endif
         v = ids[PART_SEL[1]];
         if (v > 0) x003_text_at(v + 0x35C, win, 0, TRV(X017_DESC_Y));
         break;

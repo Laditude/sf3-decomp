@@ -24,6 +24,8 @@
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
 #include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (x002_weather) */
 #include "first_person.h"       /* fp_kind: the project's indoor battles (x002_weather) */
+#include "blacksmith.h"         /* OPT_BLACKSMITH: the Temper mark (x002_recompute) */
+#include "spell_slots.h"        /* OPT_SPELL_SLOTS: the accessory spell (slot 5) of x002_recompute */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -45,6 +47,13 @@ void x002_weather(s32 mode);               /* a helper under OPT_CHANGING_WEATHE
 
 /* OPT_FIX_ACID_BREATH_ELEMENT (options.h): spell 36 Acid Breath's element byte (row +2 of the spell table 0x0602F16C + 20 x 36)
  * is 1 (fire) on the disc; it takes 6 (Dark). Data, no function's text */
+/* OPT_BLACKSMITH (options.h; the owner's round 88 BS5): the attack bonus by weapon rank (0x0602D39C, 5 rows by attack rank of 4 by
+ * weapon skill level) gets row 4, rank S, the one no item has ({0, 8, 15, 30} on all four discs), as {0, 6, 12, 21}: a tempered
+ * rank-A weapon (blacksmith.h) reaches it. Data, no function's text */
+#if OPT_BLACKSMITH
+DATA_AT(0x0602D3AC) const s8 x002_rank_s_bonus[4] = { 0, 6, 12, 21 };     /* 0x0602D39C + 4 x 4 */
+#endif
+
 #if OPT_FIX_ACID_BREATH_ELEMENT
 DATA_AT(0x0602F43E) const u8 x002_acid_breath_element[1] = { 6 };     /* 0x0602F16C + 20 x 36 + 2 */
 #endif
@@ -1489,7 +1498,8 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
  *    level by weapon skill level 0-3}) to +0x2A / +0x2B, characters only, by the skill entry of the item's type;
  *    18 +0xAE = value (characters); 19 +0xAA (critical) + value; 21 +0xA6 bit 7 (OPT_EXTENDED_SPECIALS: 22, a weapon
  *    special past 255, row `value` of the specials block's table; the weapon special's high bits in +0x7F bits 0-1)
- *  - a character's weapon skill: attack + 0x0602D39C[4 x weapon row +8 + skill level] (export 53 makes the entry)
+ *  - a character's weapon skill: attack + 0x0602D39C[4 x weapon row +8 + skill level] (export 53 makes the entry; with
+ *    OPT_BLACKSMITH a tempered weapon's rank + 1)
  *  - statuses: +0xA7 adds +0xAC to +0x1A; +0x9C attack +15; +0xA8 attack + base attack; +0x9D > 0 (boost) / < 0
  *    (slow) defence and agility +/- base x +0x4F / +0x4E percent; +0x9B resistances +30
  *  - clamped: attack, defence, agility, +0x18 0-250; move 0-15; +0x19 0-3; +0x1A 0-10000 (stored as a byte); +0x1B
@@ -1509,6 +1519,9 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
 #endif
     SPELL_UPUT(&r[0x2A], 0);
     r[0x2B] = 0;
+#if OPT_SPELL_SLOTS
+    SS_EXT_SET(id, SS_K_ACCESSORY, 0, 0);       /* the accessory spell (slot 5), rebuilt below (characters only: ss_ext) */
+#endif
     for (i = 0; i < 8; i++) st[i] = r[0x14 + i];
     st[5] &= 15;
     for (i = 0; i < 8; i++) st[8 + i] = (s8)r[0x1C + i];
@@ -1531,6 +1544,14 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
             } else if (t == 17) {
                 if (id > 59) continue;
                 ws = (const u8 *)0x0602F734 + v * 5;
+#if OPT_SPELL_SLOTS
+                /* the accessory's spell (slot 5; SS1 A): the weapon-spell row's spell at its first level (the row's level for
+                 * weapon skill level 0; an accessory has no weapon skill). The weapon keeps the original's slot 3 */
+                if (k == 1) {
+                    if (ws[1]) SS_EXT_SET(id, SS_K_ACCESSORY, SPELL_XGET(SPELL_PL_WSPELL, v, &ws[0]), ws[1]);
+                    continue;
+                }
+#endif
                 for (m = r + 0x62, i = 0; i < 4; i++, m += 4)
                     if (*m == e[2]) {
                         lv = ws[m[1] + 1];
@@ -1564,7 +1585,12 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
 #endif
     if (id <= 59) {
         lv = x002_skill_entry(id)[1];
+#if OPT_BLACKSMITH
+        /* a tempered weapon (blacksmith.h: item word bit 12) one attack rank up; Temper takes ranks 1-3 only, so at most 4 */
+        st[0] += ((s8 *)0x0602D39C)[(x002_item_row(WORN(r)[0])[8] + ((WORN(r)[0] >> 12) & 1)) * 4 + lv];
+#else
         st[0] += ((s8 *)0x0602D39C)[x002_item_row(WORN(r)[0])[8] * 4 + lv];
+#endif
     }
     if (r[0xA7]) st[6] += r[0xAC];
     if (r[0x9C]) st[0] += 15;
