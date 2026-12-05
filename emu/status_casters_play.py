@@ -85,8 +85,9 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
     seen = set()
     def close(t):
         u, b = t['unit'], t['before']
-        kind, sp, lv, n = struct.unpack('>hhhh', h.read(ACTION, 8))
-        tg = [x for x in struct.unpack('>8h', h.read(ACTION + 8, 16)) if x >= 0][:max(n, 0)]
+        rawact = t.get('act') or h.read(ACTION, 24)     # the record as last seen with a kind (it is reset to 99 at the next turn's start)
+        kind, sp, lv, n = struct.unpack('>hhhh', rawact[:8])
+        tg = [x for x in struct.unpack('>8h', rawact[8:24]) if x >= 0][:max(n, 0)]
         e = snap(u)
         turns.append(t)
         line = f'turn {len(turns)} f{t["frame"]} unit {u:#x} ({name(u, b)}, side {b["side"]}): action kind {kind}'
@@ -129,6 +130,9 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
             cur = u
             t0 = dict(unit=u, frame=f, before=snap(u),
                       targets={x: snap(x) for x in list(range(60)) + list(range(0x80, 0xBC)) if h.read(rec(x) + 0x99, 1)[0]})
+        if t0:
+            ra = h.read(ACTION, 24)
+            if struct.unpack('>h', ra[:2])[0] not in (99, -32768): t0['act'] = ra
         pic = hashlib.sha1(bytes(h.frame[0])).digest() if getattr(h, 'frame', None) else None
         still = still + 1 if pic == lastpic else 0
         lastpic = pic
