@@ -1267,6 +1267,18 @@
 #define OPT_FIRST_PERSON 0
 #endif
 
+/* Spell slots, phase 1 (SS13, 5 Dec 2026; decomp/include/spell_slots.h; catalog spell-slots, status planned, in no preset): eight
+ * spell slots a unit, read through one accessor. Slots 0-2 the personal spells and 3 the weapon spell (record +0x24-+0x2B, as
+ * today), 4 the class spell (a table by class: data/spell_slots_class.csv), 5 the accessory spell (x002_recompute: an
+ * accessory's item modifier 17), 6 the Merchant slot and 7 the Skill slot (kept). Slots 5-7 of a character live in the
+ * record's extension, 6 bytes a character in a reservation of 1ST's relinked room (SS_EXT_AT, docs/RAM_SLACK.md). X003's two
+ * HELPERs x003_ss_slot (0x060393F8) and x003_ss_list (0x06039590, the 8-entry list) answer every reader: X007, X008, X011,
+ * X014, X017, X021, X026, the battle skip's overlay and the PD's X026. With only today's four slots filled the game plays as
+ * without it; the menus show the eight boxes in phase 2 */
+#ifndef OPT_SPELL_SLOTS
+#define OPT_SPELL_SLOTS 0
+#endif
+
 /* 1ST 0x06009BF8 (sgl_look_at), 0x06009CC8 (sgl_cmd_origin, SGL's light) and 0x06013374 (sgl_gour_draw, the real-time
  * gouraud's light); X014 0x06095C40 (x014_model_render), X044 (its copy) and EFFECT.BIN block 17 (the light of light
  * table 2): widescreen B (the user, 26 Nov 2026: "The Widescreen, B is acceptable but if C can be done this would

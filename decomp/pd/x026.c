@@ -27,6 +27,7 @@
  * places). */
 #include "sf3.h"
 #include "pd.h"
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: the face's four spells through the accessor (SS_ID, SS_LV) */
 
 /* 1ST (S3's addresses, pd.h) */
 #define s1st_11560          CALLF(PFN1ST(0x06011560), void, (void))       /* an empty function */
@@ -382,11 +383,19 @@ ORIG(0x060784DC) void x026_face_fill(s32 id)
     if (FACE_FLAG(f) == -1) return;
     FACE_ITEM(f, 0) = *(s16 *)x026_rec_field(id, -84);
     FACE_ITEM(f, 1) = *(s16 *)(x026_rec_field(id, -84) + 2);
+#if OPT_SPELL_SLOTS
+    for (k = 0; k < SS_SHOWN; k++) {                  /* slots 0-3 through the accessor (the face shows four until phase 2) */
+        f[36 + 2 * k] = (u8)SS_ID(id, 0, k);
+        f[37 + 2 * k] = SS_LV(id, 0, k);
+    }
+    (void)p;
+#else
     for (k = 0; k <= 6; k += 2) {
         p = x026_rec_field(id, -92);
         f[36 + k] = p[k];
         f[37 + k] = p[k + 1];
     }
+#endif
     for (k = 0; k <= 1; k++)
         if (FACE_ITEM_H(f, k) == -1) {
             it = FACE_ITEM(f, k);

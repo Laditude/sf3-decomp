@@ -632,7 +632,8 @@ ROOM = {}                                            # module -> bytes of its re
 # module -> (address, bytes) of a hole inside the region that another build step fills (banks_build.py: X003's items' text at
 # BANK_ITEM_TEXT_AT), kept out of the layout like an island but written as nops. Before 25 Nov 2026 that text's start ended
 # X003's code (ROOM: everything from there to the region's end, 2,296 bytes, 692 of them free after the island at
-# 0x0603ACA4); with a hole the code goes on after it (O73)
+# 0x0603ACA4); with a hole the code goes on after it (O73). A third element (5 Dec 2026, spell slots: 1ST's SS_EXT_AT) makes it a
+# reservation of RAM instead: written as zeros, not nops, and nothing fills it at build time (the game's own data at run time)
 HOLE = {}
 # module -> (start, end) of an extension of its code region past its file and BSS (x018room, 25 Nov 2026, OPEN_ISSUES O83),
 # used only when the module's code fits no layout of its own region (so every module that relinked before is laid out and
@@ -946,7 +947,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         if not (lo <= hole[0] and hole[0] + hole[1] <= hi): raise RelinkError(f'the hole {hole[0]:08X}+{hole[1]} is outside the region')
         if any(s < hole[0] + hole[1] and hole[0] < e for s, e, _ in islands):
             raise RelinkError(f'an island lies in the hole {hole[0]:08X}-{hole[0] + hole[1]:08X}')
-        islands.append((hole[0], hole[0] + hole[1], 'hole (filled by the banks step)'))
+        islands.append((hole[0], hole[0] + hole[1], 'hole (reserved, zeros)' if len(hole) > 2 else 'hole (filled by the banks step)'))
         islands.sort()
     # the C functions the module's own original code (hand-written, kept under option C) branches to: a bsr or bra
     # can't be relocated, so they keep their addresses (1ST: SGL's 0x0600FEB2 bsr 0x0600FF3E)
@@ -1136,6 +1137,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         isl_at = lambda a: any(s <= a < e for s, e, _ in islands)
         for a in list(range(lo, hi, 2)) + (list(range(ext[0], ext[1], 2)) if ext else []):   # the code region: nop, but the
             if not isl_at(a) or (hole and hole[0] <= a < hole[0] + hole[1]): data[a - x.base:a - x.base + 2] = b'\x00\x09'   # islands keep their bytes
+        if hole and len(hole) > 2: data[hole[0] - x.base:hole[0] - x.base + hole[1]] = bytes(hole[1])    # (a reservation: zeros)
         used = bytearray(top - lo)
         for n, a in place.items():
             sz = secs[n][0]
@@ -1184,7 +1186,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 for o in range((a + 3) & ~3, a + secs[n][0] - 3, 4):
                     v = struct.unpack_from('>I', data, o - x.base)[0]
                     if v in moved1 and v not in news and v not in new: first_left.append((o, v))
-        if hole and bytes(data[hole[0] - x.base:hole[0] - x.base + hole[1]]) != b'\x00\x09' * (hole[1] // 2):
+        if hole and bytes(data[hole[0] - x.base:hole[0] - x.base + hole[1]]) != (bytes(hole[1]) if len(hole) > 2 else b'\x00\x09' * (hole[1] // 2)):
             raise RelinkError(f'the hole {hole[0]:08X}+{hole[1]} is not all nops (the banks step writes there)')
         # the original code that stays: a branch of its into a C function (it can't be rewritten)
         br = [(pc, mn, t) for pc, mn, t, (wh, f) in orig_branches(x) if (new.get(f, f) != f and f not in jpins and not (mn == 'falls into' and f in SOFT_PINS)) or wh == 'inside']
