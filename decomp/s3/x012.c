@@ -4155,6 +4155,72 @@ ORIG(0x0607B840) void x012_vote_low_hp_pct(const s16 *ids, s16 n, s16 *votes)
 /* the last scores of the weapon and magic strategies (0x0607BAF8 + 2 k; k 2 never set here) */
 #define AI_STRATEGY_SCORE ((const s16 *)0x0607BAF8)
 
+#if OPT_FIX_STATUS_CASTERS
+/* ---- OPT_FIX_STATUS_CASTERS: S1's status-spell rule for an action slot of kind 5 (5 Dec 2026) ------------------------
+ * S1's X012 has the rule inline (0x0607B098); S2 and S3 call the battle scene's stub 34 for it instead (scene_hook34),
+ * and only the Premium Disc's X1BTLP02 / P03 supply one (a copy of S1's rule, P02 0x06060C64): every S2 / S3 battle's
+ * stub is the default that answers 0, so S3's kind-5 monsters (Chimera Sleep, Zai Ninja, Rainblood Bishop and High
+ * Shinobi Confuse; battles 313-333) never cast them. With the switch, a scene whose stub 34 is that default gets the rule
+ * here; one that supplies its own keeps it (called as before). */
+
+/* 1 when the battle scene's stub 34 (0x0605E198) is the default: its code, or its jump's (D001 402B 0009: mov.l
+ * @(4,pc),r0; jmp @r0; nop, the target word at +8), is rts; mov #0,r0 (000B E000). So in every S2 and S3 battle, the PD's
+ * but P02 and P03, and the S1 battles the port converts (tools/port/s1layout.py's default); anything else is the scene's */
+static inline s32 x012_hook34_empty(void)
+{
+    const u16 *s = (const u16 *)0x0605E198;
+    if (s[0] == 0xD001 && s[1] == 0x402B && s[2] == 0x0009)
+        s = *(const u16 *const *)0x0605E1A0;
+    return s[0] == 0x000B && s[1] == 0xE000;
+}
+
+/* S1's rule (the PD's P02 copy, 0x06060C64, the reference): the unit's status spells (x012_castable kind 1), each at the
+ * highest level its MP pays for, in its spell order; for Slow (8), Dispel (0xC), Confuse (0xD), Sleep (0xE) and Charm
+ * (0xF) the hostile units (x012_list_candidates mode 2; the unit itself skipped) in their order, the first one whose
+ * cell the spell's reach (x012_spell_reach) touches from a cell of the move range (x012_best_attack_cell) and that
+ * isn't already under it: Slow its agility change (+0x9D) not below 0; Dispel not silenced (+0xA1) and with MP (+0x84);
+ * Confuse (+0x9F), Sleep (+0x9E), Charm (+0xA4) clear. Then the action {1, spell, level, x012_list_spell_targets round
+ * that unit} and the path to the cell (x012_path_to), 1. None: 0 (the next action slot is tried). As in S1 and the PD,
+ * no check of the targets' resistance. In the dead tail of x012_deploy_monsters' slot (its C 852 bytes of 1,164; free
+ * since MAGIC_RANGE_DISPLAY's x012_ring_shade moved from 0x06075218 to x012_ai_magic's tail) */
+HELPER(0x06075218)
+ORIG(0x06075218) s32 x012_ai_status(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
+{
+    spell_t sp[8];
+    s16 list[74], far, near, cx, cy;
+    s32 n, m, i, j, id, lv, u;
+    const s8 *r;                                    /* the target's record + 0x80 */
+    n = (s16)x012_castable(unit, 1, sp, 1);
+    if (!n) return 0;
+    x012_unit_move_range(unit, cost, attr);
+    m = (s16)x012_list_candidates(unit, list, 2);
+    for (i = 0; m && i < n; i++) {
+        id = sp[i * 2];
+        lv = sp[i * 2 + 1];
+        if (id != 8 && (id < 0xC || id > 0xF)) continue;
+        x012_spell_reach(id, lv, &far, &near);
+        for (j = 0; j < m; j++) {
+            u = list[j];
+            if (u == unit) continue;
+            r = (const s8 *)x012_field(u, 0);
+            x012_best_attack_cell(unit, (u8)r[-4], (u8)r[-2], far, near, &cx, &cy, cost, attr);
+            if (cx < 0) continue;
+            if (id == 8 ? r[29] < 0                                     /* Slow */
+                : id == 0xC ? r[33] || !r[4]                            /* Dispel */
+                : r[id == 0xD ? 31 : id == 0xE ? 30 : 36])              /* Confuse, Sleep, Charm */
+                continue;
+            act[0] = 1;
+            act[1] = id;
+            act[2] = lv;
+            act[3] = x012_list_spell_targets(u, id, lv, act + 4, attr);
+            x012_path_to(unit, cx, cy, ctx, cost, attr);
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
+
 /* the monsters' action-slot strategy (third in every class list): a berserk unit (+0xA8) the weapon (export 61, 1 or
  * 0); a force member 0x060788A4; a monster up to 6 picks (0x060787B8 with its weights row +0x53; -1: 0) of an action
  * slot (+0x54..+0x59) whose kind is 0 the weapon, 1 magic (export 49 mode 0), 2 breath (mode 1), 3 scene hook 20, 4 an
@@ -4190,6 +4256,12 @@ ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *a
         k = c == 1 ? 2 : c == 2 ? 4 : c == 3 ? 0x20 : c == 4 ? 8 : 0x10;   /* the kind's bit */
         if (st & k) continue;
         st |= k;
+#if OPT_FIX_STATUS_CASTERS
+        if (c == 5 && x012_hook34_empty()) {       /* the scene supplies no status rule: S1's (above), at the same depth */
+            if (CALL5_PUSHED(x012_ai_status, unit, cost, attr, act, ctx) == 1) return 1;
+            continue;
+        }
+#endif
         if (c <= 2) r = CALL6_PUSHED(x012_ai_magic, unit, cost, attr, act, ctx, c - 1);   /* magic, mode 0; 2: mode 1 (breath) */
         else r = CALL5_PUSHED(c == 3 ? (void *)scene_hook20 : c == 4 ? (void *)x012_ai_item : (void *)scene_hook34,
                               unit, cost, attr, act, ctx);
