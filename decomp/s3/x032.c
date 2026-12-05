@@ -2691,9 +2691,7 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
 {
     u8 *r = list[FILES[4]];
     u32 v;
-#if OPT_FIX_LEVEL_LABEL
-    LVL_L_DECL;
-#endif
+    LVL_L_DECL;                                 /* outside the #if: the PC turns option blocks into if blocks */
 #if OPT_FIX_LEVEL_LABEL
     LVL_L_SET();                                /* the details' "Lv" (0x0608B920 on the disc) read "L" (FIX_LEVEL_LABEL) */
 #endif

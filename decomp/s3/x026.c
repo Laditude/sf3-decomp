@@ -928,9 +928,7 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
 ORIG(0x06079880) void x026_info_draw(s32 id)
 {
     s16 k;
-#if OPT_FIX_LEVEL_LABEL
-    LVL_L_DECL;
-#endif
+    LVL_L_DECL;                                 /* outside the #if: the PC turns option blocks into if blocks */
 
     id = (s16)id;
     x003_export6(WIN_INFO);

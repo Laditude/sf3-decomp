@@ -506,9 +506,7 @@ ORIG(0x0609E570) void x015_gauge_task(void)
 ORIG(0x0609F3C0) s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side)
 {
     s32 tw = 0, a = 0, b = 0;
-#if OPT_FIX_LEVEL_LABEL
-    LVL_L_DECL;
-#endif
+    LVL_L_DECL;                                 /* outside the #if: the PC turns option blocks into if blocks */
     x003_export6(w);
     x003_export24();
     if (side == 0 || side == 1) {
