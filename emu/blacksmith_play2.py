@@ -141,6 +141,49 @@ class B2(B.BS):
         else:
             self.check(nw == w and d1 == depot0, f'{tag}: No: the weapon kept (word {nw:#x}), the depot still {d1}')
 
+    def case_probe(self, a, lead):
+        """the field menu's icons, each opened (pictures only): which one is Items (use, give, equip, drop)"""
+        t = self.from_temper(a)
+        if not t: return
+        h = self.h
+        self.pump(lambda: NV.is_idle(h), 900, 'idle')
+        self.tap('DOWN', 30); self.tap('DOWN', 30); self.run(30)
+        for d in ('UP', 'LEFT', 'RIGHT'):
+            self.tap(self.talk, 40); self.run(40)
+            self.tap(d, 25); self.shot(f'probe_{d}_cursor')
+            self.tap(self.talk, 60); self.run(60); self.shot(f'probe_{d}_opened')
+            for _ in range(6):
+                self.tap(self.back, 25)
+            self.run(30)
+
+    def case_give(self, a, lead):
+        """the field menu's Item icon (right), its Give: the leader's worn tempered weapon given to another member: the word (bit 12) kept"""
+        t = self.from_temper(a)
+        if not t: return
+        h, who, w = self.h, t['who'], t['word']
+        self.pump(lambda: NV.is_idle(h), 900, 'idle')
+        # SYNTHETIC: the Item menu's Give lists the bag only, so the tempered weapon is taken off (as Equip would: the whole word moves) into the first bag slot
+        bag = self.items(who)
+        self.say(f'before: items of {who} {[hex(x) for x in bag]}; free bag slots by member: ' + ', '.join(f'{u}:{sum(1 for x in self.items(u)[2:] if not x)}' for u in self.members_from_force()))
+        self.set_item(who, 2, w); self.set_item(who, 0, 0)
+        self.say(f'SYNTHETIC: member {who}: worn slot emptied, the tempered word {w:#x} in bag slot 0 (it replaced {bag[2]:#x}, which is not part of the test)')
+        h.run(1)
+        self.tap('DOWN', 30); self.tap('DOWN', 30); self.run(30)
+        self.tap(self.talk, 40); self.run(40)
+        self.tap('RIGHT', 25); self.tap(self.talk, 60); self.run(60); self.shot('give_item_menu')
+        steps = a.steps.split(',') if a.steps else []
+        for k, st in enumerate(steps):
+            if st in ('UP', 'DOWN', 'LEFT', 'RIGHT'): self.tap(st, 25)
+            elif st == 'A': self.tap(self.talk, 40)
+            elif st == 'B': self.tap(self.back, 40)
+            elif st.startswith('w'): self.run(int(st[1:]))
+            self.run(30); self.shot(f'give_step{k:02d}_{st}')
+            self.say(f'  step {k} {st}: items of {who} {[hex(x) for x in self.items(who)]}; all marks {[(u, kk, hex(x)) for u in range(60) for kk, x in enumerate(self.items(u)) if x & MARK]}')
+        marks = [(u, kk, x) for u in range(60) for kk, x in enumerate(self.items(u)) if x & MARK]
+        got = [(u, kk) for u, kk, x in marks if u != who and x == w]
+        self.check(len(marks) == 1 and len(got) == 1, f'give: the tempered word {w:#x} is now in slot of member {got[0][0] if got else None}, slot {got[0][1] if got else None}; all marked words {[(u, kk, hex(x)) for u, kk, x in marks]} (the temper kept, one copy)')
+
+
     def depot_count(self, kind):
         """X002 export 74's table in the game state: the depot's count of kind (the function itself, through sh2emu on the state)"""
         from beetle import load
@@ -176,7 +219,7 @@ def main():
     ap.add_argument('--case', default='temper,sell,store')
     ap.add_argument('--resume', help='an earlier OUT folder with menu.state, smith.json, temper.state, temper.json')
     ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--cart', default='none', choices=('none', '4mb'))
-    ap.add_argument('--gold', type=int, default=0); ap.add_argument('--scene', default='66:0')
+    ap.add_argument('--steps', default=''); ap.add_argument('--gold', type=int, default=0); ap.add_argument('--scene', default='66:0')
     a = ap.parse_args()
     R = B2(a)
     h = R.h
