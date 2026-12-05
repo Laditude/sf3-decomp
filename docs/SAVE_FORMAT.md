@@ -734,6 +734,17 @@ power-on, never played, and taking them would replace S2's own start records (S2
   word's own layout (S1 21 / S2 40 at +0x23F8) and the depot and deals back to S1's / S2's byte per id (`su_bytes`:
   S3's X1DREAM 0x06060584 and S2's 0x0605F84C read them so), then export 32 runs as the original's (its flags, ranges,
   S2's 31 into 7, the heals) and the characters are rebuilt (`su_rebuild`).
+- *S3 importing an S1 save (US1 A, 3 Dec 2026, `answers_85.md`: "A) sounds more stable, go for it"):* S3's new game lists the COMPLETE
+  files of every scenario (`x032_file_menu` k 9, FM_SCEN 0), so an S1 file is offered and goes through `su_carry` / export 32 as
+  before: characters 0-19 and 20's name, the force nibbles, flags 0x380-0x7FF. One import per new game (one file picked; with both an
+  S1 and an S2 save the player picks one: an S2 file that imported S1 already holds S1's characters and outcomes, flag 0x160). New:
+  of the S1 file's flags, the ones S1 AND S2 both write keep S3's assumed Scenario 2 value (`x002_carry_over`'s F310 branch, under
+  `OPT_SAVE_UNIFIED`, only when the game state's word names S3, not the PD's import): **0x406** and **0x46F**, both set. Found in the
+  scene C of S1 and S2 (every `x002_flag_set` / `_clear` of 0x380-0x7FF): S2 writes only 0x3B2 (its own won flag, clear in S1's
+  file too), 0x406 (X12BAL_6, the scene S1's X1BAL_6 runs: once, then set) and 0x46F (X1ANAJI, when 0x463 and 0x45E are set and
+  0x46D clear). S3 reads neither (CAMPAIGN.md: readers S1 X1STRI and S2 X1ST2OLD); the 0x46F value is X033 export 6's no-import
+  guess; 0x406 has no value in S3's lists, S2's scene always leaves it set. Writers made through raw memory are not in the scan.
+  Proof: `emu/us13_import_play.py` (real S1 COMPLETE file and a labelled synthetic one with both cleared).
 - *Decision 5's second read* (an S1 COMPLETE save when the S2 COMPLETE save's game had none) is not built: it needs
   S3's X1DREAM to offer a second file (only S1's) after an S2 import without flag 0x160, and which of the S1 file's
   flags it takes (§11.8 (3)).
@@ -850,6 +861,7 @@ finds their sum wrong.
 | A Standalone's game in the Definitive, or the reverse | listed when the bits and steps allow | the save as made |
 | A game of another scenario in a Standalone | not listed for Continue; COMPLETE games of earlier scenarios listed for the carry-over | |
 | Internal memory too full to save | the original's device check (X032 export 27) with the unified size; the message's block count the unified file's (326 blocks, the BIOS's count: the original's 203/255/381 were short of its 224/281/421) | the original's message |
+| Internal memory too full to save, an original save in it that frees enough (2 Dec 2026, US3 B; 3 Dec 2026, US5 B and US6 B) | the file menu's New file, Saturn's memory, opens the game's own file list (its two windows, rows as the Load list) holding the original saves (SFORCE3<1-3>, at most 8, newest first) whose deletion would free enough, under a help window with "Not enough room in storage." / "Which save do you want to overwrite?"; the cancel button leaves (nothing deleted); the confirm button picks, the help window gives way to a label "This save will be permanently lost" and the game's own yes / no (`x032_replace_ask`); yes deletes the picked file and writes, no changes nothing. Listed only when the memory's free blocks (BupStat +16) plus the file's blocks (BupDir +32) reach the unified file's 326 (`x032_replace_find`): with real originals (S1 224, S2 281, S3 421 blocks) that is one file at a time, two or more only with originals under 93 blocks | the offer; with no such original the message above |
 | More than 20 files on one device | `FIX_SAVE_DIR_ROOM`: 20 listed (the library's order) | 20 entries per device |
 
 Refusing rather than loading follows the user's rule ("I just don't want players loading their files and having the game
@@ -1069,6 +1081,8 @@ the cartridge's RAM is free but not for every player.
    COMPLETE file offered as the slot to save over); a second save needs a backup cartridge or a deletion. The user's
    reasoning in round 21 ("the two aren't able to exist on the same internal ram simultaneously") holds for the unified
    layout. Question 11.8 (2) names the one lever that would give two saves.
+   *(2 Dec 2026, US3 B)* With no room, the save menu offers to write the unified save over an original save (see 11.4's row); the
+   original is lost on yes.
 3. **The Synchronology's save** takes 372-409 blocks (the earlier design: 467-510).
 4. **Original saves stay as they are:** a converted game saves to a new SF3DEF file, so both show until the player
    deletes one.

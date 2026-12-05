@@ -307,6 +307,7 @@ def mem_of(j):
     """GB a job is expected to commit: --mem, else 1 GB + 0.4 GB a slot (a 9-slot image build about 4.6 GB; the
     29 Nov 2026 freeze saw one build's python at 3.5 GB)"""
     if j.get('mem') is not None: return max(JOB_MEM_MIN, float(j['mem']))
+    if is_pc_peak(j) and not is_heavy(j): return max(JOB_MEM_MIN, PC_MEM)          # (5 Dec 2026) a pc_check job
     return max(JOB_MEM_MIN, 1.0 + 0.4 * j['slots'])
 
 
@@ -491,6 +492,20 @@ HEAVY_CMD = re.compile(r'''fitcheck|build\.py['" ]+definitive|banks_build\.py['"
 HEAVY_NAME = re.compile(r'(?:^|[_-])(?:fit\w*|img\w*|aio\w*)$', re.I)       # (a wrapper script the command doesn't show: sync5_fit, rs_aio)
 
 
+# (5 Dec 2026, PC Native) SF3PC's pc_check / m3 build peaks at about 3 GB of python (the switch rewrite's model of all
+# ~740 files), and a fitcheck runs it as its pc_compile step: three at once left 7.4 GB available (memory pressure like the
+# 3 Dec hang). So at most one of these runs at a time, and a pc_check job is counted at PC_MEM GB unless --mem says otherwise
+PC_CMD = re.compile(r'pc_check\.py|m3[/\\]build\.py|fitcheck', re.I)
+PC_NAME = re.compile(r'(?:^|[_-])pc\d*$', re.I)                            # (a wrapper's pc step: sy34fix_pc, fpv2_pc2)
+PC_MEM = 3.5
+
+
+def is_pc_peak(j):
+    """a job that runs SF3PC's pc_check build (alone or as a fitcheck's pc_compile): one at a time"""
+    s = ' '.join(str(x) for x in j.get('cmd', []))
+    return bool(PC_CMD.search(s) or PC_NAME.search(j.get('name', '')))
+
+
 def is_heavy(j):
     """a disk-heavy job (image build, fitcheck): its --io, else by its command (and, for a wrapper script, its name)"""
     if j.get('io'): return j['io'] == 'heavy'
@@ -665,6 +680,7 @@ def run(a):
             ready.sort(key=lambda j: -j.get('priority', 0))     # stable: the order queued within a priority
             reserve = 0
             heavy_run = sum(1 for j in running if is_heavy(j))      # (the disk: --io-max of them at a time)
+            pc_run = sum(1 for j in running if is_pc_peak(j))       # (5 Dec 2026: SF3PC's ~3 GB build, one at a time)
             pending_mem = 0.0                          # GB of the jobs started in this pass (not yet allocated)
             if now - last_start < START_GAP: ready = []             # one start per START_GAP
             for j in ready:
@@ -683,6 +699,8 @@ def run(a):
                     continue
                 blocked.pop(j['name'], None)
                 if is_heavy(j) and heavy_run >= a.io_max:      # a CPU-only job behind it may still start
+                    continue
+                if is_pc_peak(j) and pc_run >= 1:              # another job's pc_check build is running
                     continue
                 # the load target: the job's own expected share (its weight in cores of this machine's), not a share
                 # derived from the running slots (24 Nov 2026, O71: three 1-core emulators at 57% made a 6-core build
@@ -755,6 +773,7 @@ def run(a):
                 j.pop('note', None); j.pop('ended', None); j.pop('rc', None)
                 running.append(j); used += j['slots']; cpu += est
                 if is_heavy(j): heavy_run += 1; shared_mark_start(j['name'])
+                if is_pc_peak(j): pc_run += 1
                 say(f'start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%, tools {commit}'
                     + (f', {behind} behind main' if behind else '') + ')')
                 last_start = now

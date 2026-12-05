@@ -10,6 +10,7 @@
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: the icon table past 75 */
 #include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
 #include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
+#include "save_text.h"    /* OPT_SAVE_UNIFIED: the offer to replace an original save (US3 B) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -2059,6 +2060,146 @@ ORIG(0x0608AF00) s32 x032_class_tier(s32 c)
     return c > 31;
 }
 
+#if OPT_SAVE_UNIFIED
+/* (US3 B, 2 Dec 2026; US5 B / US6 B, 3 Dec 2026, the owner: a list to choose from, and his three lines) the original saves
+ * the unified save may be written over when the Saturn's memory has no room for it: the memory (device 0) ready, and a
+ * listed file SFORCE3<1-3>_nn (x032_list's records newest first, +27 its device); US7 B: every such file (the directory
+ * entry's +32, the BUP's BupDir.blocksize, summed) when the memory's free blocks (the status's +16, BupStat.freeblock) with
+ * all of them together reach the unified file's (SU_BLOCKS), else none. Their records into out[] (RP_MAX at most, 0-ended): their number, 0 none (the original's refusal stands).
+ * x032_list reads files into the save buffer: call it before the game is saved into it (x032_fm_do) */
+#define RP_MAX 8
+static inline __attribute__((always_inline)) s32 x032_replace_find(u8 **out)
+{
+    u8 st[24], dir[36], **l, *r;
+    s32 i, n = 0, sum = 0;
+    if (x032_stat(0, SU_BYTES, st))
+        return 0;
+    l = x032_list(0);
+    for (i = 0; l[i][0] && n < RP_MAX; i++) {
+        r = l[i];
+        if (r[27] || r[2] != 'O' || (u8)(r[7] - '1') > 2 || !x032_bup_dir(0, r, 1, dir))
+            continue;
+        sum += MEM16(dir + 32);
+        out[n++] = r;
+    }
+    out[n] = 0;
+    if (MEM32(st + 16) + sum < SU_BLOCKS)       /* (US7 B) all of them together would not make room: no offer */
+        return 0;
+    return n;
+}
+
+/* an ASCII line's width in the engine's font (each glyph's own width, the first halfword of its 26 bytes in the font at
+ * *0x00200000, as x003_char takes it): the windows are sized to the lines, as the game's own help line is */
+static inline __attribute__((always_inline)) s32 x032_str_px(const u8 *s)
+{
+    u8 *f = (u8 *)MEM32(0x00200000);
+    s32 w = 0;
+    for (; *s; s++)
+        if (*s >= 32)
+            w += MEM16(f + (*s - 32) * 26);
+    return w;
+}
+
+/* the offer: the game's own file list (its two windows: the rows, the picked file's details and faces) holding the original
+ * saves in out[0..n-1] (the order of the list: newest first), under a help window with the owner's first two lines ("Not
+ * enough room in storage." / "Which save do you want to overwrite?"); the cancel button leaves (0), the confirm button
+ * picks: the help window gives way to a label window with the third line ("This save will be permanently lost", at the
+ * place of the delete question's label, 0xA0, 0xB6) and the game's own yes / no (x032_answer0, as the delete question's), the
+ * confirm button first let go. Yes: *pick the record, 1; else 0. The list's variables (FILES[2..5], FM_*) as they were */
+static inline __attribute__((always_inline)) s32 x032_replace_ask(u8 **out, s32 n, u8 **pick)
+{
+    u32 t1[SRT_FULL_WORDS], t2[SRT_ASK_WORDS], t3[SRT_LOST_WORDS], w1, w2, c, h;
+    u8 **keep_list = FM_LIST;
+    s8 keep_state = FM_STATE, keep_input = FM_INPUT, keep_up = FM_UP, keep_down = FM_DOWN, keep_info = FM_INFO_OPEN;
+    s8 keep3 = FILES[3], keep4 = FILES[4], keep5 = FILES[5], keep2 = FILES[2], sel;
+    u32 keep_force = FM_FORCE;
+    s32 a = 1, wid, v;
+    SRT_SET_FULL((u8 *)t1);
+    SRT_SET_ASK((u8 *)t2);
+    SRT_SET_LOST((u8 *)t3);
+    w1 = (u32)x003_window_se(51, 92, 82, 0x88, 0);
+    if (!w1)
+        return 0;
+    w2 = (u32)x003_window_se(0xCF, 92, 0xCA, 0x88, 0);
+    if (!w2) {
+        x003_window_close_se(w1);
+        return 0;
+    }
+    FM_LIST = out;
+    FM_STATE = 1;
+    FM_INPUT = 1;
+    FM_UP = 0;
+    FM_DOWN = 0;
+    FM_INFO_OPEN = 0;
+    FM_FORCE = (u32)-1;
+    FILES[2] = n;
+    FILES[3] = 0;
+    FILES[4] = 0;
+    FILES[5] = 0;
+    c = (u32)x003_export32(w1, 0, 72, 26, 0);
+    FM_CUR = c;
+    x003_export33(c, 9, 7, 6);
+    x032_fm_members(out, w2, 0);
+    x032_fm_device(w2, 0, 0);
+    wid = x032_str_px((u8 *)t1);
+    v = x032_str_px((u8 *)t2);
+    if (v > wid)
+        wid = v;
+    h = (u32)x003_window_se(0xA0, 0xCA, wid, 32, 0);
+    x003_text_clear(h);
+    x003_style_reset();
+    x003_string((u32)t1, h, 0, 0);
+    x003_string((u32)t2, h, 0, 16);
+    for (;;) {
+        if (FM_INPUT > 0) {
+            if (FM_INPUT == 1) {
+                x032_fm_arrows(w1);
+                x032_fm_rows(out, w1);
+            }
+            x032_fm_detail(out, w2);
+            x032_fm_members(out, w2, 1);
+            FM_INPUT = 0;
+        }
+        sel = (s8)x032_fm_input(FM_CUR);
+        FM_INPUT = sel;
+        if (sel == -1 || sel == 2)
+            break;
+        s1st_frame_wait(1);
+    }
+    x003_window_close_se(h);
+    if (sel == 2) {
+        *pick = out[FILES[4]];
+        wid = x032_str_px((u8 *)t3);
+        h = (u32)x003_window_se(0xA0, 0xB6, wid, 16, 0);
+        x003_text_clear(h);
+        x003_style_reset();
+        x003_string((u32)t3, h, 0, 0);
+        while (PAD_HELD)
+            s1st_frame_wait(1);
+        a = x032_answer0();
+        x003_window_close_se(h);
+    }
+    x003_export34(FM_CUR);
+    if (FM_UP == 1)
+        x003_export34(FM_UP_CUR);
+    if (FM_DOWN == 1)
+        x003_export34(FM_DOWN_CUR);
+    x032_fm_close(w1, w2);
+    FM_LIST = keep_list;
+    FM_STATE = keep_state;
+    FM_INPUT = keep_input;
+    FM_UP = keep_up;
+    FM_DOWN = keep_down;
+    FM_INFO_OPEN = keep_info;
+    FM_FORCE = keep_force;
+    FILES[2] = keep2;
+    FILES[3] = keep3;
+    FILES[4] = keep4;
+    FILES[5] = keep5;
+    return sel == 2 && !a;
+}
+#endif
+
 /* the file menu's set-up (mode 0 load, 1 save; k its command): load k 0 a new game (a device problem's message first,
  * 0x0608B498 kind 0; scenarios past 1 with complete saves of the one before ask (label 1) whether to carry one over:
  * no, the names (export 1: -1 back, else 1); yes, the scenario before's files listed (none: message 5, -1)); save k 0
@@ -2067,6 +2208,9 @@ ORIG(0x0608AF00) s32 x032_class_tier(s32 c)
 ORIG(0x0608AF1C) s32 x032_fm_setup(s32 mode, s32 k, s32 a, s32 b)
 {
     s32 all = 0, n, ans;
+#if OPT_SAVE_UNIFIED
+    u8 *cand[RP_MAX + 1];
+#endif
     mode = (s8)mode;
     k = (s8)k;
     if (k == 0) {
@@ -2095,7 +2239,11 @@ ORIG(0x0608AF1C) s32 x032_fm_setup(s32 mode, s32 k, s32 a, s32 b)
             FM_OPEN = 1;
             FM_KIND = 2;
         } else if (mode == 1) {
-            if ((s8)x032_dev_problem(0, 0) == 9) {
+            if ((s8)x032_dev_problem(0, 0) == 9
+#if OPT_SAVE_UNIFIED
+                && !x032_replace_find(cand)    /* (US3 B) an original save to offer: the device menu follows, the offer there */
+#endif
+                ) {
                 x032_fm_message(4, a, b, 0);
                 return -1;
             }
@@ -2234,6 +2382,9 @@ ORIG(0x0608B360) s32 x032_fm_confirm(s32 mode, s32 k)
 ORIG(0x0608B3A0) s32 x032_fm_dev_pick(s32 mode, s32 k)
 {
     s32 d, p;
+#if OPT_SAVE_UNIFIED
+    s32 n;
+#endif
     mode = (s8)mode;
     k = (s8)k;
     d = (s8)x032_menu_device();
@@ -2246,6 +2397,21 @@ ORIG(0x0608B3A0) s32 x032_fm_dev_pick(s32 mode, s32 k)
     p = (s8)x032_dev_problem(d, 1);
     if (p <= 0)
         return d;
+#if OPT_SAVE_UNIFIED
+    if (p == 3 && mode == 1 && !k && !d) {      /* (US3 B) the Saturn's memory full for a new file: offer an original save's room */
+        u8 *cand[RP_MAX + 1], *o;
+        n = x032_replace_find(cand);
+        while (n) {                             /* (US7 B) the list comes again after each deletion until there is room */
+            if (!x032_replace_ask(cand, n, &o))
+                return -1;                      /* no (or the cancel button): nothing more deleted, nothing written */
+            x032_delete(0, (u32)o);
+            p = (s8)x032_dev_problem(d, 1);
+            if (p <= 0)
+                return d;
+            n = x032_replace_find(cand);
+        }
+    }
+#endif
     if (mode == 1 && !k && p == 3)
         p = 4;
     x032_fm_message(p, 0, 0, 1);
