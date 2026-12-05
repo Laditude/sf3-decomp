@@ -265,6 +265,8 @@ class FP:
             lo = self.lead()
             self.say(f'  the view turned with R / L to {self.yaw():#06x} ({left:+d} off); the leader faces {lo["face"]:#06x}')
             self.shot(f'talk_facing_{NV.name(t).replace(" ", "")}')
+            ao = NV.Room(h).uo[t['id']] if t['kind'] == 'actor' else 0
+            af0 = h.r16(ao + 8) if ao else None
             self.run(3, (talk,))
             got, act = None, []
             for f in range(120):
@@ -277,7 +279,7 @@ class FP:
                 self.run(1); act.append(h.read(FPV_ACTIVE, 1)[0])
             self.shot('talk_text')
             win = NV.text_state(h)
-            seen = set()
+            seen, afs = set(), set()
             ys = []
             while NV.text_state(h) is not None and len(ys) < 3000:      # the talk turned as a player would, FPV_ACTIVE each frame
                 st = NV.text_state(h)
@@ -285,8 +287,13 @@ class FP:
                 elif st == 'wait': self.run(3, (talk,)); self.run(4)
                 else: self.run(1)
                 seen.add(h.read(FPV_ACTIVE, 1)[0]); ys.append(self.yaw())
+                if ao: afs.add(h.r16(ao + 8))
             self.say(f'  talk: FPV_ACTIVE seen while the text was up {sorted(seen | set(act[got:]))} (2 = FPV_TALK), the yaw '
                      f'{y0:#06x} -> {min(ys, default=y0):#06x}..{max(ys, default=y0):#06x}')
+            if ao:
+                to_me = NV.angle_to(lo['x'] - t['x'], lo['z'] - t['z'])
+                self.say(f'  talk: {NV.name(t)} faced {af0:#06x} before the talk, {sorted(hex(a) for a in afs)} during it '
+                         f'(the way to the leader {to_me:#06x}); the game turns an actor whose static entry +22 is 0 or 1 (x008_talk)')
             f = self.settle(3000, 20)
             self.run(10)
             during = seen | set(act[got:])
@@ -303,6 +310,7 @@ class FP:
         other trigger cell on the way), nearest cells first: (x, z, distance, the angle to the cell, cell x, cell z)"""
         r = NV.Room(self.h)
         lo = self.lead()
+        if lo is None: return                    # no leader in the field (a battle)
         cells = sorted({(c % 64, c // 64) for c in range(64 * 64) if r.emap[c] >> 4 == kind},
                        key=lambda c: math.hypot(c[0] * 32 + 16 - lo['x'], c[1] * 32 + 16 - lo['z']))
         for cx, cz in cells[:40]:
@@ -659,10 +667,18 @@ class FP:
             self.door()
             self.polys('fp_after_door')
         if 'event' in self.a.cases: self.event()
-        if self.a.pad == '3d': self.stick(True)
+        if self.a.pad == '3d':
+            if self.kind()[0] == 'indoor':       # (FP1) the stick in first person needs a town or outdoor map
+                self.say(f'  indoors ({self.kind()[1]}) before the 3D pad: out to a town or outdoor map first')
+                self.through_exit(want='outdoor')
+            self.stick(True)
+        if self.kind()[0] == 'indoor':           # (FP1) B + Y does nothing indoors: out first
+            self.say(f'  indoors ({self.kind()[1]}) before the toggle off: out to a town or outdoor map first')
+            self.through_exit(want='outdoor')
         self.combo()
         self.run(60)
         lo, e = self.lead(), self.vec(CAM_POS)
+        if lo is None: lo = dict(x=0, y=0, z=0); self.say(f'  no leader in the field ({self.where()}): a battle')
         d = math.dist((lo['x'], lo['y'] - 20, lo['z']), e)
         self.check(self.state()[0] != FPV_ON and h.read(FPV_ACTIVE, 1)[0] == 0 and 400 < d < 800 and not self.sky(),
                    f'B held + Y again: off, the camera {d:.0f} units from its point, the sky gone ({h.r32(SKY_REG):#010x})')
