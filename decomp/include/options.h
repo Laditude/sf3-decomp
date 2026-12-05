@@ -1267,6 +1267,21 @@
 #define OPT_FIRST_PERSON 0
 #endif
 
+/* First-person view in the field (a Quality of life switch, phase 1 prototype, 4 Dec 2026; catalog first-person-view, status
+ * planned, in no preset). X005 0x0603E2C8 (x005_vm_task) with FIRST_PERSON's two HELPERs (x005_fp_input before the camera's
+ * frame, x005_fp_view after it) and X006 0x0604775C (x006_view_window). Outside a battle the cancel button held (GS +0x106, B)
+ * and the view-reset button pressed (GS +0x10C, Y; its yaw reset is held off while B is down) toggle it: the wish kept in RAM
+ * (FPV_STATE 0x060FC442, docs/RAM_SLACK.md; not in the save, overwritten by the boot's logo copy), in force (FPV_ACTIVE
+ * 0x060FC443) only while the camera follows an object and no battle (flag 0x103), story cutscene (0x116) or scripted camera
+ * (0x10C, 0x10D) has it. Then: the eye at the followed object (the leader), FPV_EYE units up and 8 behind it (phase 2), the
+ * leader not drawn (x005_draw_task), looking along the camera's yaw 256 ahead and 16 down; a soft reset clears the wish (1ST
+ * s1st_frame_irq); the leader's facing = the yaw (so stepping sideways doesn't turn it from what is talked to); the zoom
+ * button doesn't step the camera mode; the drawn 8 x 8 blocks 448 units ahead (as FIRST_PERSON's mode 3). The walk and L / R
+ * are the game's own (camera-relative). */
+#ifndef OPT_FIRST_PERSON_VIEW
+#define OPT_FIRST_PERSON_VIEW 0
+#endif
+
 /* 1ST 0x06009BF8 (sgl_look_at), 0x06009CC8 (sgl_cmd_origin, SGL's light) and 0x06013374 (sgl_gour_draw, the real-time
  * gouraud's light); X014 0x06095C40 (x014_model_render), X044 (its copy) and EFFECT.BIN block 17 (the light of light
  * table 2): widescreen B (the user, 26 Nov 2026: "The Widescreen, B is acceptable but if C can be done this would

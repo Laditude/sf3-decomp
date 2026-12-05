@@ -1,0 +1,579 @@
+disc,bank,scene,map,place,kind,reason
+S3,0,0,VOID3,Opening Movie,indoor,room
+S3,0,1,BLACK3,Sleepy Wise Man,indoor,room
+S3,0,2,BLACK3,COMPLETE,indoor,room
+S3,0,3,VOID3,Ending,indoor,room
+S3,0,4,HNSNOP,Flagship Deck,outdoor,terrain
+S3,0,5,HARBOR,Port of Destonia,outdoor,terrain
+S3,0,6,IWAOKA,Destonia Castle Pass,outdoor,terrain
+S3,0,7,DESUTO,Destonia Castle Gate,outdoor,terrain
+S3,0,8,DIDO00,Great Cavern,outdoor,terrain
+S3,0,9,DORA,Dragon Graveyard,outdoor,terrain
+S3,0,10,BTL87,Barrier Fortress Valley,outdoor,terrain
+S3,0,11,BARRIE,Barrier Fortress,outdoor,terrain
+S3,0,12,BTL89,Guarder Archipelago,outdoor,terrain
+S3,0,13,DAIDAI,Northern Great Lighthouse,outdoor,terrain
+S3,0,14,BTL91,Baersol Coast,outdoor,terrain
+S3,0,15,BTL92,North Baersol Plains,outdoor,terrain
+S3,0,16,BORO,Baersol Ruins,outdoor,terrain
+S3,0,17,SIGERU,North of the Great Wall,outdoor,terrain
+S3,0,18,BTL95,River of a Thousand Miles,outdoor,terrain
+S3,0,19,BTL96,Holy River,outdoor,terrain
+S3,0,20,AHIRU,Holy River Mountain Pass,outdoor,terrain
+S3,0,21,MAYA,Maya After Dark,outdoor,terrain
+S3,0,22,BTLAHL,Ark Hill - First Trial,outdoor,terrain
+S3,0,23,SNDN00,Ark Hill - Second Trial,outdoor,terrain
+S3,0,24,PARIN,Outside Bowlet Cabin,outdoor,terrain
+S3,0,25,SNRK00,Bowlet Mountain Pass,outdoor,terrain
+S3,0,26,BTLA3,Dormant Confluence,outdoor,terrain
+S3,0,27,SINKO,Dormant Cave,outdoor,terrain
+S3,0,28,BTLA5,Dormant Volcano,outdoor,terrain
+S3,0,29,REMOTE,Frozen Sea,outdoor,terrain
+S3,0,30,LEMON,Remotest Gate,outdoor,terrain
+S3,0,31,KUNIEI,Bulzome Temple Shrines,outdoor,terrain
+S3,0,32,JASN00,Bulzome Temple,indoor,battle
+S3,0,33,SD_30,Ruins of the Wise L1,indoor,battle
+S3,0,34,SD_30,Ruins of the Wise L2,indoor,battle
+S3,0,35,SD_30,Ruins of the Wise L4,indoor,battle
+S3,0,36,SD_30,Ruins of the Wise L6,indoor,battle
+S3,0,37,SD_30,Ruins of the Wise L8,indoor,battle
+S3,0,38,SD_30,Ruins of the Wise L9,indoor,battle
+S3,0,39,SD_30,Ruins of the Wise L10,indoor,battle
+S3,0,40,SD_30,Ruins of the Wise L3,indoor,battle
+S3,0,41,SD_30,Ruins of the Wise L5,indoor,battle
+S3,0,42,SD_30,Ruins of the Wise L7,indoor,battle
+S3,0,43,HNSNOP,Opening,outdoor,terrain
+S3,0,44,FNKA01,Opening,outdoor,town (warps to S3HONJ)
+S3,0,45,FNKA01,Opening,outdoor,town (warps to S3HONJ)
+S3,0,46,S3HONJ,Opening,indoor,shared
+S3,0,47,HNEND2,Opening,outdoor,terrain
+S3,0,48,D_PORT,Flagship Church,outdoor,town (warps to S3HONJ)
+S3,0,49,HARBOR,Flagship Church,outdoor,terrain
+S3,0,50,D_SAN,Flagship Church,outdoor,terrain
+S3,0,51,DPRM01,Flagship Church,indoor,room
+S3,0,52,DPRM02,Flagship Church,indoor,room
+S3,0,53,S3HONJ,Flagship Church,indoor,shared
+S3,0,54,DECHA,Flagship Church,indoor,room
+S3,0,55,FED83,Flagship HQ,indoor,room
+S3,0,56,FUTTO,Flagship Dragon Room,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,57,FUTTIN,Flagship Dragon Room,indoor,room
+S3,0,58,S3CHUR,Flagship Dragon Room,indoor,shared
+S3,0,59,S3HONJ,Flagship Dragon Room,indoor,shared
+S3,0,60,GUILD,Flagship Event,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,61,GLRM01,Flagship Event,indoor,room
+S3,0,62,GL_BAR,Flagship Event,indoor,room
+S3,0,63,S3CHUR,Flagship Event,indoor,shared
+S3,0,64,S3HONJ,Flagship Event,indoor,shared
+S3,0,65,BEER,Port of Destonia,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,66,BEERIN,Port of Destonia,indoor,room
+S3,0,67,BUBBLE,Port of Destonia,indoor,room
+S3,0,68,S3CHUR,Port of Destonia,indoor,shared
+S3,0,69,S3HONJ,Port of Destonia,indoor,shared
+S3,0,70,FED89,Destonia Port Battle,outdoor,terrain
+S3,0,71,BTL19,Destonia Harbour,outdoor,terrain
+S3,0,72,ATBTL2,Destonia Refinery,outdoor,terrain
+S3,0,73,ASBRK3,Destonia Indoors,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,74,ASBRK3,Destonia Indoors,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,75,Z_AS,Destonia Indoors,outdoor,terrain
+S3,0,76,ASCASL,Destonia Indoors,indoor,room
+S3,0,77,AS_OKU,Destonia Indoors,indoor,room
+S3,0,78,A_RM01,Destonia Indoors,indoor,room
+S3,0,79,A_RM02,Destonia Indoors,indoor,room
+S3,0,80,AS_MEE,Destonia Indoors,indoor,room
+S3,0,81,S3HONJ,Destonia Indoors,indoor,shared
+S3,0,82,S3CHUR,Destonia Indoors,indoor,shared
+S3,0,83,BTL24,Destonia HQ,outdoor,terrain
+S3,0,84,OHRAL,Destonia Church,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,85,OH_RM,Destonia Church,indoor,room
+S3,0,86,OHCAVE,Destonia Church,indoor,room
+S3,0,87,S3CHUR,Destonia Church,indoor,shared
+S3,0,88,S3HONJ,Destonia Church,indoor,shared
+S3,0,89,FED97,Destonia Plains,outdoor,terrain
+S3,0,90,PARIN,Foothill Village,outdoor,terrain
+S3,0,91,B_KOYA,Foothill Village,outdoor,town (warps to S3HONJ)
+S3,0,92,S3HONJ,Foothill Village,indoor,shared
+S3,0,93,MAYA2,Foothill Indoors,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,94,MAYAIN,Foothill Indoors,indoor,room
+S3,0,95,MAYAIN,Foothill Indoors,indoor,room
+S3,0,96,SC3000,Foothill Indoors,indoor,room
+S3,0,97,S3CHUR,Foothill Indoors,indoor,shared
+S3,0,98,S3HONJ,Foothill Indoors,indoor,shared
+S3,0,99,MAYA2,Foothill Indoors,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,100,MAYAE1,Foothill Indoors,indoor,room
+S3,0,101,MAYAE2,Foothill Indoors,indoor,room
+S3,0,102,DLMANT,Foothill Church,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,103,DLMANT,Foothill Church,outdoor,town (warps to S3CHUR S3HONJ)
+S3,0,104,DLROOM,Foothill Church,indoor,room
+S3,0,105,S3CHUR,Foothill Church,indoor,shared
+S3,0,106,S3HONJ,Foothill Church,indoor,shared
+S3,0,107,S3HONJ,Foothill Church,indoor,shared
+S3,0,108,FEDA5,Foothill HQ,outdoor,terrain
+S3,0,109,HNKO00,Guarder,outdoor,terrain
+S3,0,110,FNKA01,Guarder,outdoor,town (warps to S3HONJ)
+S3,0,111,S3HONJ,Guarder,indoor,shared
+S3,0,112,LEMONC,Guarder Indoors,outdoor,terrain
+S3,0,113,LEMIN1,Guarder Indoors,outdoor,town (warps to S3HONJ)
+S3,0,114,LEMIN2,Guarder Indoors,indoor,room
+S3,0,115,S3CHUR,Guarder Indoors,indoor,shared
+S3,0,116,S3HONJ,Guarder Indoors,indoor,shared
+S3,0,117,S3HONJ,Guarder Indoors,indoor,shared
+S3,0,118,S3HONJ,Guarder Indoors,indoor,shared
+S3,0,119,LECHA,Guarder Indoors,indoor,room
+S3,0,120,LEMIN1,Guarder Indoors,outdoor,town (warps to S3HONJ)
+S3,0,121,LEMIN2,Guarder Indoors,indoor,room
+S3,0,122,LECHA,Guarder Indoors,indoor,room
+S3,0,123,S3CHUR,Guarder Indoors,indoor,shared
+S3,0,124,FEDEND,Oasis,outdoor,terrain
+S3,0,125,IWAOKA,Guarder Church,outdoor,terrain
+S3,0,126,DESUTO,Guarder HQ,outdoor,terrain
+S3,0,127,DESU02,Baersol,indoor,room
+S3,0,128,DIDO00,Baersol Indoors,outdoor,terrain
+S3,0,129,DORA,Baersol Manor,outdoor,terrain
+S3,0,130,BTL87,Baersol Church,outdoor,terrain
+S3,0,131,BARRIE,Baersol HQ,outdoor,terrain
+S3,0,132,BTL89,Guarder Island,outdoor,terrain
+S3,0,133,DAIDAI,West Aspia Plains,outdoor,terrain
+S3,0,134,TODI00,Aspia Ramparts,outdoor,terrain
+S3,0,135,BTL91,Aspia,outdoor,terrain
+S3,0,136,BTL92,Aspia,outdoor,terrain
+S3,0,137,BORO,Aspia Castle Drawbridge,outdoor,terrain
+S3,0,138,SIGERU,Aspia Castle,outdoor,terrain
+S3,0,139,BTL95,Aspia Roof,outdoor,terrain
+S3,0,140,BTL96,Aspia Indoors,outdoor,terrain
+S3,0,141,BTLAHL,Aspia Indoors 2,outdoor,terrain
+S3,0,142,AHIRU,Aspia Meeting Room,outdoor,terrain
+S3,0,143,AHIRU2,Aspia HQ,outdoor,terrain
+S3,0,144,SNDN00,Aspia Church,outdoor,terrain
+S3,0,145,SNRK00,North of the Great Wall,outdoor,terrain
+S3,0,146,BTLA3,Aural Village,outdoor,terrain
+S3,0,147,SINKO,Aural Indoors,outdoor,terrain
+S3,0,148,BTLA5,Aural Cave,outdoor,terrain
+S3,0,149,REMOTE,Aural Church,outdoor,terrain
+S3,0,150,LEMON,Aural HQ,outdoor,terrain
+S3,0,151,BTLA8,Maya Plains,outdoor,terrain
+S3,0,152,BTLA8,Bowlet Cabin,outdoor,terrain
+S3,0,153,KUNIEI,Bowlet Cabin,outdoor,terrain
+S3,0,154,KANPO,Bowlet HQ,indoor,room
+S3,0,155,JASN00,Maya Village,indoor,battle
+S3,0,156,SD_30,Maya Indoors,indoor,battle
+S3,0,157,JASN00,Maya Elder's House,indoor,battle
+S3,0,158,JASN00,Maya Elder's House,indoor,battle
+S3,0,159,DEKA,Sega Room,outdoor,terrain
+S3,0,160,TM_OC,Maya Church,outdoor,terrain
+S3,0,161,YAMIDA,Maya HQ,outdoor,terrain
+S3,0,162,TROCCO,Maya Village,outdoor,terrain
+S3,0,163,BLACK3,Elder's House Roof,indoor,room
+S3,0,164,EPILOG,Elder's House Roof 2,indoor,room
+S3,0,165,BLACK3,Dormant Village,indoor,room
+S3,0,166,SUNPO,Dormant Hot Spring,indoor,room
+S3,0,167,S3CHUR,Dormant Indoors,indoor,shared
+S3,0,168,GUILD,Dormant Church,outdoor,town (warps to S3CHUR S3HONJ)
+S1,1,0,TESMAP,(Measurement Test),indoor,room
+S1,1,1,MUCHUR,(Store Test),indoor,shared
+S1,1,2,VOID,OP Movie *,indoor,room
+S1,1,3,VOID,Logo Screen *,indoor,room
+S1,1,4,BLACK,Sleepy Wise Man,indoor,room
+S1,1,5,VOID,Ending *,indoor,room
+S1,1,6,SARA05,Central Saraband,outdoor,terrain
+S1,1,7,MUHASI,Saraband Docking Pier,outdoor,terrain
+S1,1,8,BTL02,Balsamo East Plains,outdoor,terrain
+S1,1,9,BTL03,Dwarf Valley,outdoor,terrain
+S1,1,10,BTL04A,Dwarf Hill,outdoor,terrain
+S1,1,11,HRRAIL,Railhead Cargo Hold,indoor,battle
+S1,1,12,BTL06,Railhead North Plain,outdoor,terrain
+S1,1,13,POINT,Railway Switching Point,outdoor,terrain
+S1,1,14,GDI5,Aboard Train,outdoor,terrain
+S1,1,15,GDI,Train Roof,outdoor,terrain
+S1,1,16,BOCHI,Quonus Graveyard,outdoor,terrain
+S1,1,17,YAKATA,Quonus Mansion,indoor,battle
+S1,1,18,BTL12,Border Plain,outdoor,terrain
+S1,1,19,BTL13,Barrand North Highlands,outdoor,terrain
+S1,1,20,TURI01,Suspension Bridge,outdoor,terrain
+S1,1,21,BTL19,Aspia West Plain,outdoor,terrain
+S1,1,22,BTL17,Storich South Desert,outdoor,terrain
+S1,1,23,MGMA01,Mountain Passage,outdoor,terrain
+S1,1,24,BTL019,Aspia East Plain,outdoor,terrain
+S1,1,25,FURAIN,Flagard Castle,indoor,battle
+S1,1,26,BTL21,Flagard North Ridge,outdoor,terrain
+S1,1,27,TOMT00,Lookover Tower,outdoor,terrain
+S1,1,28,CHOU00,Great Wall,outdoor,terrain
+S1,1,29,BTL24,Malorie North Marsh,outdoor,terrain
+S1,1,30,MY_BTL,Malorie Courtyard,outdoor,terrain
+S1,1,31,BTL26,Aspia North Plain,outdoor,terrain
+S1,1,32,INKA00,Aspia Catacombs,indoor,battle
+S1,1,33,Z_AS,The Titan of Aspia,outdoor,terrain
+S1,1,34,Z_AS,The Titan of Aspia,outdoor,terrain
+S1,1,35,Z_AS,Battle for Aspia,outdoor,terrain
+S1,1,36,GDI,Unused Battles,outdoor,terrain
+S1,1,37,TURI00,Roof of FSS Train,outdoor,terrain
+S1,1,38,BTL02,FSS Suspension Bridge,outdoor,terrain
+S1,1,39,SARA03,FSS Suspension Bridge,outdoor,town (warps to HONJIN)
+S1,1,40,S_RM01,FSS Suspension Bridge,indoor,room
+S1,1,41,SARA02,FSS Suspension Bridge,outdoor,town (warps to MUCHUR)
+S1,1,42,SARA03,FSS Suspension Bridge,outdoor,town (warps to HONJIN)
+S1,1,43,SARA04,FSS Suspension Bridge,indoor,room
+S1,1,44,MUCHUR,FSS Suspension Bridge,indoor,shared
+S1,1,45,MUBAR,FSS Suspension Bridge,indoor,room
+S1,1,46,HONJIN,FSS Suspension Bridge,indoor,shared
+S1,1,47,S_RM01,FSS Suspension Bridge,indoor,room
+S1,1,48,S_RM01,FSS Suspension Bridge,indoor,room
+S1,1,49,S_RM02,FSS Suspension Bridge,indoor,room
+S1,1,50,S_RM03,FSS Suspension Bridge,indoor,room
+S1,1,51,SARA02,FSS Suspension Bridge,outdoor,town (warps to MUCHUR)
+S1,1,52,SARA03,FSS Suspension Bridge,outdoor,town (warps to HONJIN)
+S1,1,53,S_RM01,FSS Suspension Bridge,indoor,room
+S1,1,54,SARA06,FSS Suspension Bridge,outdoor,terrain
+S1,1,55,SARA03,FSS Suspension Bridge,outdoor,town (warps to HONJIN)
+S1,1,56,S_RM02,FSS Suspension Bridge,indoor,room
+S1,1,57,S_RM03,FSS Suspension Bridge,indoor,room
+S1,1,58,BALSA,Opening 1*,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,59,BAL_1,Opening 1*,indoor,room
+S1,1,60,BAL_2,Opening 1*,indoor,room
+S1,1,61,BAL_3,Opening 1*,indoor,room
+S1,1,62,BAL_4,Opening 1*,indoor,room
+S1,1,63,BAL_5,Opening 1*,indoor,room
+S1,1,64,BAL_6,Opening 1*,indoor,room
+S1,1,65,BAL_7,Opening 1*,indoor,room
+S1,1,66,BAL_8,Opening 1*,indoor,room
+S1,1,67,BAL_9,Opening 1*,indoor,room
+S1,1,68,MUCHUR,Opening 1*,indoor,shared
+S1,1,69,HONJIN,Opening 1*,indoor,shared
+S1,1,70,POINT,Opening 2*,outdoor,terrain
+S1,1,71,POINT,Opening 2*,outdoor,terrain
+S1,1,72,TANIDA,Opening 3*,outdoor,town (warps to HONJIN)
+S1,1,73,BTL02,Central Saraband,outdoor,terrain
+S1,1,74,BTL03,East Saraband,outdoor,terrain
+S1,1,75,BTL04A,West Saraband,outdoor,terrain
+S1,1,76,BTL06,Saraband Church,outdoor,terrain
+S1,1,77,BTL12,Saraband Tavern,outdoor,terrain
+S1,1,78,BTL13,Saraband HQ,outdoor,terrain
+S1,1,79,BTL19,Saraband Shop,outdoor,terrain
+S1,1,80,BTL17,Saraband Indoors 1,outdoor,terrain
+S1,1,81,BTL019,Saraband Indoors 2,outdoor,terrain
+S1,1,82,BTL21,Saraband Indoors 3,outdoor,terrain
+S1,1,83,BTL24,Central Saraband,outdoor,terrain
+S1,1,84,BTL26,East Saraband,outdoor,terrain
+S1,1,85,OBAKE,Saraband Indoors 1,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,86,OBAKEN,Saraband Indoors 1,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,87,OBA_IN,Saraband Indoors 1,indoor,room
+S1,1,88,MUCHUR,Saraband Indoors 1,indoor,shared
+S1,1,89,HONJIN,Saraband Indoors 1,indoor,shared
+S1,1,90,BOCHI,Saraband Docking Pier,outdoor,terrain
+S1,1,91,BOCHIM,Saraband Docking Pier,indoor,room
+S1,1,92,YAKATA,East Saraband,indoor,battle
+S1,1,93,YAKA2,East Saraband,indoor,room
+S1,1,94,YAKA3,East Saraband,indoor,room
+S1,1,95,YAKA4,East Saraband,indoor,room
+S1,1,96,TURI01,Saraband Indoors 2,outdoor,terrain
+S1,1,97,TURI01,Saraband Indoors 2,outdoor,terrain
+S1,1,98,BAKA,Saraband Indoors 3,outdoor,town (warps to HONJIN)
+S1,1,99,BAKA2,Balsamo,outdoor,town (warps to HONJIN)
+S1,1,100,BAKAIN,Balsamo,indoor,room
+S1,1,101,HONJIN,Balsamo,indoor,shared
+S1,1,102,RAIL1,Balsamo Indoors 1,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,103,EKI,Balsamo Indoors 1,indoor,room
+S1,1,104,HOME,Balsamo Indoors 1,outdoor,town (warps to HONJIN)
+S1,1,105,HEYA1,Balsamo Indoors 1,indoor,room
+S1,1,106,HEYA2,Balsamo Indoors 1,indoor,room
+S1,1,107,HONJIN,Balsamo Indoors 1,indoor,shared
+S1,1,108,MUCHUR,Balsamo Indoors 1,indoor,shared
+S1,1,109,GDI4,Balsamo Indoors 1,indoor,room
+S1,1,110,GDI5,Balsamo Indoors 1,outdoor,terrain
+S1,1,111,GDI6,Balsamo Indoors 1,indoor,room
+S1,1,112,TANIDA,Balsamo Indoors 1,outdoor,town (warps to HONJIN)
+S1,1,113,RINO,Balsamo Indoors 2,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,114,RINOIN,Balsamo Indoors 2,indoor,room
+S1,1,115,MUCHUR,Balsamo Indoors 2,indoor,shared
+S1,1,116,HONJIN,Balsamo Indoors 2,indoor,shared
+S1,1,117,FURAIN,Balsamo Indoors 2,indoor,battle
+S1,1,118,FURIN2,Balsamo Indoors 2,outdoor,town (warps to HONJIN)
+S1,1,119,FURIN2,Balsamo Indoors 2,outdoor,town (warps to HONJIN)
+S1,1,120,FURIN2,Balsamo Indoors 2,outdoor,town (warps to HONJIN)
+S1,1,121,FED06,Balsamo Indoors 3,outdoor,terrain
+S1,1,122,Z_AS,Balsamo Indoors 4,outdoor,terrain
+S1,1,123,JOUSAI,Balsamo Indoors 4,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,124,ASCASL,Balsamo Indoors 4,outdoor,town (warps to HONJIN)
+S1,1,125,AS_OKU,Balsamo Indoors 4,indoor,room
+S1,1,126,A_RM01,Balsamo Indoors 4,indoor,room
+S1,1,127,A_RM02,Balsamo Indoors 4,indoor,room
+S1,1,128,HONJIN,Balsamo Indoors 4,indoor,shared
+S1,1,129,MUCHUR,Balsamo Indoors 4,indoor,shared
+S1,1,130,STRI,Balsamo Indoors 5,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,131,STRIIN,Balsamo Indoors 5,indoor,room
+S1,1,132,HONJIN,Balsamo Indoors 5,indoor,shared
+S1,1,133,MUCHUR,Balsamo Indoors 5,indoor,shared
+S1,1,134,TOMT00,Balsamo Indoors 6,outdoor,terrain
+S1,1,135,TOUE00,Balsamo Indoors 7,outdoor,terrain
+S1,1,136,OBU,Balsamo Indoors 8,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,137,OBROOM,Balsamo Indoors 8,indoor,room
+S1,1,138,HONJIN,Balsamo Indoors 8,indoor,shared
+S1,1,139,MUCHUR,Balsamo Indoors 8,indoor,shared
+S1,1,140,CHOU00,Balsamo Indoors 9,outdoor,terrain
+S1,1,141,MARY,Balsamo Church,outdoor,town (warps to HONJIN MUCHUR)
+S1,1,142,MAROIN,Balsamo Church,indoor,room
+S1,1,143,MARO2,Balsamo Church,indoor,room
+S1,1,144,MY_BTL,Balsamo Church,outdoor,terrain
+S1,1,145,MY_RM,Balsamo Church,indoor,room
+S1,1,146,MY_RM,Balsamo Church,indoor,room
+S1,1,147,MY_RM,Balsamo Church,indoor,room
+S1,1,148,HONJIN,Balsamo Church,indoor,shared
+S1,1,149,MUCHUR,Balsamo Church,indoor,shared
+S1,1,150,INKA00,Balsamo HQ,indoor,battle
+S1,1,151,DAM,Railway Switching Point,outdoor,terrain
+S1,1,152,ZLV1,Railway Switching Point,indoor,battle
+S1,1,153,ZLV2,Segale Valley Train,indoor,battle
+S1,1,154,ZLV3,Balsamo East Plains,indoor,battle
+S1,1,155,ZLV4,Dwarf Valley,indoor,battle
+S1,1,156,ZLV1,Dwarf Valley,indoor,battle
+S1,1,157,ZLV2,Railhead North Plain,indoor,battle
+S1,1,158,ZLV3,Border Plains,indoor,battle
+S1,1,159,ZLV4,Barrand North Highlands,indoor,battle
+S1,1,160,BLACK,Aspia West Plain,indoor,room
+S1,1,161,SHIEF1,Storich South Desert,outdoor,terrain
+S1,1,162,SHIEF2,Aspia East Plain,outdoor,terrain
+S1,1,163,SHIEF3,Flagard North Ridge,outdoor,terrain
+S1,1,164,SHIEF4,Malorie North Marsh,outdoor,terrain
+S1,1,165,SHIEF5,Aspia North Plain,outdoor,terrain
+S1,1,166,ZOKU00,Quonus Village,outdoor,terrain
+S1,1,167,HNSN00,Quonus Village,outdoor,terrain
+S1,1,168,TORI00,Quonus Indoors,outdoor,terrain
+S1,1,169,TNKA00,Quonus Church,outdoor,terrain
+S1,1,170,NASU00,Quonus HQ,indoor,room
+S1,1,171,TREE00,Quonus Graveyard,outdoor,terrain
+S1,1,172,SHIO00,Quonus Graveyard,indoor,room
+S2,2,0,TESMAP,(Measurement Test),indoor,room
+S2,2,1,S2CHUR,(Store Test),indoor,shared
+S2,2,2,VOID,Opening Movie,indoor,room
+S2,2,3,VOID,Logo Screen,indoor,room
+S2,2,4,BLACK,Sleepy Wise Man,indoor,room
+S2,2,5,BLACK,COMPLETE,indoor,room
+S2,2,6,VOID,Ending,indoor,room
+S2,2,7,SNIOKI,Saraband Docks,outdoor,terrain
+S2,2,8,BTL42,Balsamo East Plains,outdoor,terrain
+S2,2,9,BTL43,Dusty West Plains,outdoor,terrain
+S2,2,10,B4_DAS,Dusty Mountain Trail,outdoor,terrain
+S2,2,11,BTL45,Railway Switching Point,outdoor,terrain
+S2,2,12,HASBTL,Anafect Docks,outdoor,terrain
+S2,2,13,BTL47,North of Anafect,outdoor,terrain
+S2,2,14,TAID00,Waterfall Cave,indoor,battle
+S2,2,15,BTL49,Rhineside North Plain,outdoor,terrain
+S2,2,16,TURIHA,Suspension Bridge,outdoor,terrain
+S2,2,17,BTL51A,Stump Skywalk,outdoor,terrain
+S2,2,18,BTL52,Stump Treetop,outdoor,terrain
+S2,2,19,BTL53,Barrand West Plains,outdoor,terrain
+S2,2,20,BTL54,Barrand Beach,outdoor,terrain
+S2,2,21,MITI00,Elbesem Road,outdoor,terrain
+S2,2,22,BTL56,Elbesem Plains,outdoor,terrain
+S2,2,23,ELBTL,Elbesem Temple Court,outdoor,terrain
+S2,2,24,ELINA,Elbesem Temple,outdoor,terrain
+S2,2,25,HNSN00,Seagate,outdoor,terrain
+S2,2,26,HNSN02,Seagate and Executor,outdoor,terrain
+S2,2,27,S_ROYA,Saraband Prison,indoor,battle
+S2,2,28,S_SOTO,Governor's Mansion,outdoor,terrain
+S2,2,29,BTL63,Headland,outdoor,terrain
+S2,2,30,SWND,Swampland Cave,indoor,battle
+S2,2,31,BTL65,Swampland Marsh,outdoor,terrain
+S2,2,32,MGMA02,Aspinia Volcano,outdoor,terrain
+S2,2,33,CHIKA,Ruins outside Anafect,indoor,battle
+S2,2,34,AT_BTL,Anafect West Plains,outdoor,terrain
+S2,2,35,ATBTL2,Edmund's Camp,outdoor,terrain
+S2,2,36,LVD_A,Ruins 1st Floor,indoor,battle
+S2,2,37,LVD_A,Ruins 2nd Floor,indoor,battle
+S2,2,38,LVD_A,Ruins 3rd Floor,indoor,battle
+S2,2,39,LVD_A,Ruins 4th Floor,indoor,battle
+S2,2,40,LVD_A,Ruins 5th Floor,indoor,battle
+S2,2,41,LVD_A,Ruins 6th Floor,indoor,battle
+S2,2,42,LVD_A,Ruins 7th Floor,indoor,battle
+S2,2,43,LVD_B,Ruins Bottom Floor,indoor,battle
+S2,2,44,LVD_B,?,indoor,battle
+S2,2,45,LVD_B,?,indoor,battle
+S2,2,46,BTL42,Opening Title,outdoor,terrain
+S2,2,47,SNIOKI,Saraband Docks,outdoor,terrain
+S2,2,48,SARA21,Saraband Docks,outdoor,town (warps to S2HONJ)
+S2,2,49,SARA21,Saraband Docks,outdoor,town (warps to S2HONJ)
+S2,2,50,SARA21,Saraband Docks,outdoor,town (warps to S2HONJ)
+S2,2,51,S2HONJ,Saraband Docks,indoor,shared
+S2,2,52,SARA22,Saraband Docks,outdoor,town (warps to S2CHUR)
+S2,2,53,SARA23,Saraband Docks,outdoor,town (warps to S2HONJ)
+S2,2,54,S2CHUR,Saraband Docks,indoor,shared
+S2,2,55,MUBAR2,Saraband Docks,indoor,room
+S2,2,56,S2SRM1,Saraband Docks,indoor,room
+S2,2,57,S2SRM2,Saraband Docks,indoor,room
+S2,2,58,SERM21,Saraband Docks,indoor,room
+S2,2,59,SERM22,Saraband Docks,indoor,room
+S2,2,60,SERM23,Saraband Docks,indoor,room
+S2,2,61,S_HASI,Saraband Docks,outdoor,terrain
+S2,2,62,BALSA2,Saraband West District,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,63,BAL_21,Saraband West District,indoor,room
+S2,2,64,BAL_22,Saraband West District,indoor,room
+S2,2,65,BAL_23,Saraband West District,indoor,room
+S2,2,66,BAL_24,Saraband West District,indoor,room
+S2,2,67,BAL_25,Saraband West District,indoor,room
+S2,2,68,BAL_26,Saraband West District,indoor,room
+S2,2,69,BAL_27,Saraband West District,indoor,room
+S2,2,70,BAL_28,Saraband West District,indoor,room
+S2,2,71,BAL_29,Saraband West District,indoor,room
+S2,2,72,S2CHUR,Saraband West District,indoor,shared
+S2,2,73,S2HONJ,Saraband West District,indoor,shared
+S2,2,74,BTL42,Saraband West District,outdoor,terrain
+S2,2,75,BTL43,Saraband West District,outdoor,terrain
+S2,2,76,ZOKU01,Saraband West HQ,outdoor,terrain
+S2,2,77,DUSTY,Saraband Central District,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,78,DUIN1,Saraband Central District,indoor,room
+S2,2,79,DUIN2,Saraband Central District,indoor,room
+S2,2,80,S2CHUR,Saraband Central District,indoor,shared
+S2,2,81,S2HONJ,Saraband Central District,indoor,shared
+S2,2,82,B4_DAS,Saraband East District,outdoor,terrain
+S2,2,83,FED45,Saraband Church,outdoor,terrain
+S2,2,84,BTL45,Saraband Inn,outdoor,terrain
+S2,2,85,FUNE_T,Saraband Imperial HQ,outdoor,town (warps to S2CHUR)
+S2,2,86,FTIN_A,Saraband Imperial HQ,outdoor,town (warps to S2HONJ)
+S2,2,87,HASBTL,Saraband Imperial HQ,outdoor,terrain
+S2,2,88,BTL47,Saraband Indoors,outdoor,terrain
+S2,2,89,TAID00,Saraband Republic HQ,indoor,battle
+S2,2,90,BTL49,Saraband Indoors 2,outdoor,terrain
+S2,2,91,LINE,Saraband Indoors 3,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,92,S2HONJ,Saraband Indoors 3,indoor,shared
+S2,2,93,S2CHUR,Saraband Indoors 3,indoor,shared
+S2,2,94,L_RM01,Saraband Indoors 3,indoor,room
+S2,2,95,L_HON,Saraband Indoors 3,indoor,room
+S2,2,96,BTL47,Saraband Pier,outdoor,terrain
+S2,2,97,FUNE_T,Balsamo,outdoor,town (warps to S2CHUR)
+S2,2,98,S2CHUR,Balsamo,indoor,shared
+S2,2,99,S2HONJ,Balsamo,indoor,shared
+S2,2,100,TURIHA,Balsamo Chief's house,outdoor,terrain
+S2,2,101,FED50,Balsamo Duncan's House,indoor,room
+S2,2,102,FED50,Balsamo Duncan's House,indoor,room
+S2,2,103,TURI21,Balsamo Duncan's House,outdoor,terrain
+S2,2,104,STAMP,Balsamo Lodge,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,105,STAMP,Balsamo Lodge,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,106,STAMP2,Balsamo Lodge,indoor,room
+S2,2,107,STAMP3,Balsamo Lodge,indoor,room
+S2,2,108,STAIN,Balsamo Lodge,indoor,room
+S2,2,109,S2HONJ,Balsamo Lodge,indoor,shared
+S2,2,110,S2CHUR,Balsamo Lodge,indoor,shared
+S2,2,111,BTL51A,Balsamo Indoors,outdoor,terrain
+S2,2,112,BTL51B,Balsamo Indoors 2,outdoor,terrain
+S2,2,113,BTL52,Balsamo Neurotic Girl's House,outdoor,terrain
+S2,2,114,BTL53,Balsamo Republic HQ,outdoor,terrain
+S2,2,115,B_LAND,Balsamo Imperial HQ,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,116,B_RM01,Balsamo Imperial HQ,indoor,room
+S2,2,117,B_YAKA,Balsamo Imperial HQ,indoor,room
+S2,2,118,B_ROYA,Balsamo Imperial HQ,indoor,room
+S2,2,119,S2CHUR,Balsamo Imperial HQ,indoor,shared
+S2,2,120,S2HONJ,Balsamo Imperial HQ,indoor,shared
+S2,2,121,B_SANB,Balsamo Imperial HQ,indoor,room
+S2,2,122,BTL54,Balsamo Shops,outdoor,terrain
+S2,2,123,MITI00,Balsamo Church,outdoor,terrain
+S2,2,124,BTL56,Balsamo HQ,outdoor,terrain
+S2,2,125,ELBTL,Balsamo East Plains,outdoor,terrain
+S2,2,126,ZOKU04,Dusty South Plains,outdoor,terrain
+S2,2,127,ELINA,Lake Ruins,outdoor,terrain
+S2,2,128,ELINB,Dusty Village,outdoor,terrain
+S2,2,129,ELT,Dusty Shiraf's House,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,130,ELTIN,Dusty Shiraf's House,indoor,room
+S2,2,131,ELTIN,Dusty Shiraf's House,indoor,room
+S2,2,132,S2CHUR,Dusty Shiraf's House,indoor,shared
+S2,2,133,S2HONJ,Dusty Shiraf's House,indoor,shared
+S2,2,134,FNKA00,Dusty Indoors,indoor,room
+S2,2,135,FNKA00,Dusty Church,indoor,room
+S2,2,136,HNSN00,Dusty HQ,outdoor,terrain
+S2,2,137,HNSN02,Dusty HQ,outdoor,terrain
+S2,2,138,HNSN00,Dusty HQ,outdoor,terrain
+S2,2,139,HNSN01,Dusty HQ,outdoor,terrain
+S2,2,140,SARA21,Dusty Mountain Trail,outdoor,town (warps to S2HONJ)
+S2,2,141,S2HONJ,Dusty Mountain Trail,indoor,shared
+S2,2,142,SARA22,Dusty Mountain Trail,outdoor,town (warps to S2CHUR)
+S2,2,143,SARA23,Dusty Mountain Trail,outdoor,town (warps to S2HONJ)
+S2,2,144,S2CHUR,Dusty Mountain Trail,indoor,shared
+S2,2,145,MUBAR2,Dusty Mountain Trail,indoor,room
+S2,2,146,S2HONJ,Dusty Mountain Trail,indoor,shared
+S2,2,147,S2SRM1,Dusty Mountain Trail,indoor,room
+S2,2,148,S2SRM2,Dusty Mountain Trail,indoor,room
+S2,2,149,SERM21,Dusty Mountain Trail,indoor,room
+S2,2,150,SERM22,Dusty Mountain Trail,indoor,room
+S2,2,151,SERM23,Dusty Mountain Trail,indoor,room
+S2,2,152,SO_1FA,Dusty Mountain Trail,indoor,room
+S2,2,153,SO_2FA,Dusty Mountain Trail,indoor,room
+S2,2,154,SO_B1A,Dusty Mountain Trail,indoor,room
+S2,2,155,SOGEST,Dusty Mountain Trail,indoor,room
+S2,2,156,S_HASI,Dusty Mountain Trail,outdoor,terrain
+S2,2,157,S_ROYA,Switching Point,indoor,battle
+S2,2,158,S_SOTO,Switching Point Battle,outdoor,terrain
+S2,2,159,GURABI,Switching Point Battle,outdoor,terrain
+S2,2,160,BTL63,Anafect Village,outdoor,terrain
+S2,2,161,FED63,Anafect Village,indoor,room
+S2,2,162,UMI,Anafect Village,indoor,room
+S2,2,163,AIRO,Anafect,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,164,AIROIN,Anafect,indoor,room
+S2,2,165,S2CHUR,Anafect,indoor,shared
+S2,2,166,S2HONJ,Anafect,indoor,shared
+S2,2,167,SWND,Anafect Docks,indoor,battle
+S2,2,168,SWA_CT,Barrand Plains,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,169,SWA_RM,Barrand Plains,indoor,room
+S2,2,170,S2CHUR,Barrand Plains,indoor,shared
+S2,2,171,S2HONJ,Barrand Plains,indoor,shared
+S2,2,172,SUWAN,Barrand Plains,indoor,room
+S2,2,173,BTL65,Waterfall Cave,outdoor,terrain
+S2,2,174,MGMA02,Rhineside Plain,outdoor,terrain
+S2,2,175,BTL65,Rhineside Village,outdoor,terrain
+S2,2,176,ST2,Rhineside HQ,indoor,room
+S2,2,177,ST2IN,Rhineside HQ,indoor,room
+S2,2,178,ST2IN2,Rhineside HQ,indoor,room
+S2,2,179,ST2OLD,Rhineside Church,outdoor,town (warps to S2CHUR S2HONJ)
+S2,2,180,STIN,Rhineside Church,indoor,room
+S2,2,181,S2CHUR,Rhineside Church,indoor,shared
+S2,2,182,S2HONJ,Rhineside Church,indoor,shared
+S2,2,183,MGMA02,Rhineside Indoors,outdoor,terrain
+S2,2,184,FED68,Rhineside Republic HQ,outdoor,terrain
+S2,2,185,AT_BTL,Anafect West Plains,outdoor,terrain
+S2,2,186,TANK00,Anafect Village,outdoor,terrain
+S2,2,187,SENNAI,Anafect Church,outdoor,terrain
+S2,2,188,CHIKA,Anafect HQ,indoor,battle
+S2,2,189,ATBTL2,Edmund's Army Camp,outdoor,terrain
+S2,2,190,AS_BRK,Suspension Bridge,indoor,room
+S2,2,191,ATBTL2,Ambushing Edmund's Army,outdoor,terrain
+S2,2,192,AS_BRK,Suspension Bridge Meeting,indoor,room
+S2,2,193,Z_AS2,Stump Village Ground,outdoor,terrain
+S2,2,194,HNEND,Stump Village Entrance,outdoor,terrain
+S2,2,195,TMAP01,Stump Above Canopy,outdoor,terrain
+S2,2,196,TEST01,Stump Treetop,outdoor,terrain
+S2,2,197,TM_OC,Leader's Quarters,indoor,room
+S2,2,198,AMIDA,Stump HQ,outdoor,terrain
+S2,2,199,T_KABE,Stump Church,outdoor,terrain
+S2,2,200,T_MIZU,Elven Forest Skywalk,outdoor,terrain
+S2,2,201,LVD_A,Elven Forest Skywalk,indoor,battle
+S2,2,202,LVD_B,Elven Forest Skywalk,indoor,battle
+S2,2,203,HOR,Barrand Marshland,indoor,room
+S2,2,204,HOR,Barrand,indoor,room
+S2,2,205,HOR,Barrand House,indoor,room
+PD,3,0,VOID3,Opening Movie,indoor,room
+PD,3,1,BLACK3,Sleepy Wise Man,indoor,room
+PD,3,2,BLACK3,COMPLETE,indoor,room
+PD,3,3,VOID3,Ending,indoor,room
+PD,3,4,PD_MAP,Special Battle 1,outdoor,terrain
+PD,3,5,PD_MAP,Special Battle 2,outdoor,terrain
+PD,3,6,PD_MAP,Special Battle 3,outdoor,terrain
+PD,3,7,PD_MAP,Special Battle 4,outdoor,terrain
+PD,3,8,PD_MAP,Special Battle Galm,outdoor,terrain
+PD,3,9,PD_MAP,Special Battle 5,outdoor,terrain
+PD,3,10,PD_MAP,Special Battle 6,outdoor,terrain
+PD,3,11,PD_MAP,Special Battle 7,outdoor,terrain
+PD,3,12,PD_MAP,Special Battle 8,outdoor,terrain
+PD,3,13,PD_MAP,Final Special Battle,outdoor,terrain
+PD,3,14,HNSNOP,Opening Screen,outdoor,terrain
+PD,3,15,SUNPO,Illustration Menu,indoor,room
+PD,3,16,PD_MAP,A,outdoor,terrain
+PD,3,17,NIGI01,Exciter,indoor,room
+PD,3,18,NIGI02,Exciter 2,indoor,room
+PD,3,19,NIGI02,Character Viewer,indoor,room
+PD,3,20,EPILOG,Epilogue,indoor,room
+PD,3,21,PD_MAP,View Characters,outdoor,terrain
+PD,3,22,VOID3,Art Gallery,indoor,room
+PD,3,23,BLACK3,Battle Mode,indoor,room
+PD,3,24,BLACK3,Name Characters,indoor,room
+PD,3,25,VOID3,Movies,indoor,room
+PD,3,26,NIGI01,Sound Test,indoor,room
+PD,3,27,OPPREM,Main Menu,indoor,room
+PD,3,28,SUNPO,Extent,indoor,room
+PD,3,29,S3CHUR,Showing,indoor,room

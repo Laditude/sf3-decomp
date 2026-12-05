@@ -7602,3 +7602,64 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
 - **Enemy Levelling, basic: `OPT_ENEMY_LEVELLING`** (4 Dec 2026, branch enemy-levelling; catalog tweaks/immersion/enemy-levelling.json; the user's 13 Nov decision and, 4 Dec, "a basic stock growth formula or just say 10 % to Atk/Def/Agi"). X013 only. `x013_action` (0x06080B5C) calls the helper `x013_enemy_level(unit)` (HELPER, declared at 0x06081078 in the dead tail of the slot before it; the packer places its 204 bytes in the plain packed layout at 0x06084E0C) right after the script's start command (`PUT(1)`) and before the lost-turn roll, for every action whose kind is not -1 (an attack, a cast, an item, the use messages). It acts on a monster only (`unit > 59`: enemies, allied monsters and dragons alike; a member's record is never written): a boss (X012 export 57 `x012_is_boss` 0x060702AC: a unit not on side 0 whose placement slot has flag 0x10) levels only when `s1st_random(100) < ELV_BOSS_PCT` (15: "bosses at 15 %" read as a boss levelling on 15 in 100 of its actions; every other monster on every action). Gain: record +0x13 (level) + 1, up to 99 (the engine's own cap, as `x031_level_up`: nothing at 99); base attack, defence and agility (+0x14, +0x15, +0x16) each + `ELV_PCT` (10) % of that base value, at least 1, to at most 250 (the stat cap); then `x002_recompute(unit)` (export 36, 0x0602A1B0) rebuilds the current values +0x85.. from the bases, so equipment and statuses stay on top and the attack that follows in the same action already uses them. HP, MP, move, luck, spells, items, gold (+0x48) and resistances are not touched. The base (not the current) value is the one the 10 % is taken of, so a temporary buff is never baked in (the brief said "current": not measured whether the owner means it with buffs). The level-up line is the game's own: X014's `x014_levelup` shows message 0x91F with the unit (kind 1) and the new level (kind 5); the script gets `{36 unit}{34 level}{31 0x91F}` (commands 36 and 34 set those arguments, 31 shows the message always, as for the level-up lines), so X014 shows it at the start of the scene with the Message Speed wait; no status-window mark, no sparkle animation (that is `x014_levelup`'s, for a member). *EXP:* the game's own rule needs no change: `x013_damage_exp` (0x06081FA8) takes the target's record +0x13 (a monster's: no class bonus) against the attacker's (+10 for a class above 31, +20 more above 71), d = attacker - target + 2 within 0..7, value 50 / 40 / 30 / 20 / 15 / 10 / 5 / 0, EXP = damage x value / target max HP (+ the value when it goes down), at least 1; a monster that levelled is worth more (a level-5 member hitting for 19 of 40 HP: target level 15 gives 14, 16 gives 19, 18 gives 23). Max HP does not rise, so the EXP per hit rises only through the level term and the monster's higher defence cuts the damage. Tested: `emu/enemy_levelling_test.py` (sh2emu on the real S3 battle-10 state, enemy 0x83 level 15 ATK 31 DEF 21 AGI 20 attacking unit 7; the boss answer is SYNTHETIC). Open: the PD's and S1's / S2's battles run X013 from the same C (the S3 engine), so the rule holds for them; a monster scripted to start a fight inside a battle file (not through `x013_action`) does not level.
 - (Enemy Levelling, real play, 4 Dec 2026) `emu/enemy_levelling_play.py` on a built standalone S3 image (the base template cannot carry engine switches, so the image's X013 was replaced with the switch-on pack build by `tools/disc/quick_patch.py`; S3's first battle 0x51 from power-on, the force AI-led, 40,000 frames): 9 monster turns levelled, each by exactly +1 level, base ATK/DEF/AGI + max(1, 10 %) (e.g. Masked Monk 0x83: (27,20,18) -> (29,22,19) -> (31,24,20) -> (34,26,22)), the current values by the same, HP/MP/spells unchanged, no level change outside the unit's own turn; the screenshot after one shows the window "Masked Monk is now Level 16!" (message 0x91F) in the scene. Report D:\SF3Sync\runs\elv\play\p2.txt. The Definitive templates did not build on main d7365dd7: X014 "S2's stage lists (640 bytes) doesn't fit: 0 bytes are left" (definitive and definitive-s2; X014 is not touched by this switch; not checked whether main alone shows it), definitive-s3 "can't be built into this template yet".
 - (code/test, 4 Dec 2026, sy34fix) **GFS's stop waits on the CD block; the all-in-one layer calls it at every bank load.** `bank_load_block` (banks.c, BANK_ALL) runs `slots_forget(0, 0)` through `bank_swaps`: every 1ST load slot (0x060237E4, 8 x 12 bytes: +0 file id, +4 sectors left, +8 GFS handle) with a handle gets `gfs_stop` (0x0601A344) and `gfs_close` (0x06019C98). A state taken in a field holds half-read slots (sync_run's switch_02: files 0x555, 0x5CB, 0x23F with 15, 22, 246 sectors left), and `gfs_stop` then polls the CD block's HIRQ (0x25890008) and CR1-CR4 (0x25890018-24) for the stop's answer. A harness without the CD block (sh2emu reads 0 there) never returns from `bank_reset`; the real machine answers. Not a code fault. Also since 1 Dec (bank-dir-in-bank) the all-in-one layer refuses a bank file whose head has `dirtab_n` 0 (`bank_load_block` returns -1), so test bank files need a directory table entry.
+
+## First-person view in the field (code + Beetle, 4 Dec 2026; `OPT_FIRST_PERSON_VIEW`, branch first-person-view, phase 1)
+
+- **The camera follows a rig, not the leader.** `x008_map_enter` (0x060561E8) makes an object of code 0 whose +108 is the leader's
+  object and gives it X005 export 13: CAMERA_TARGET (0x06041880) is that rig. Its script op 11 (`x005_op_follow` 0x0603F0CC) moves
+  it to the leader's x, z at up to +52 (8 units) a frame, **clamped to the camera's bounds** (map header +92, `CAMERA_BOUNDS`),
+  and its y to the leader's ground (+80) by quarters. So near a map's edge the rig stops while the leader walks on; a first-person
+  eye must be the leader's own place (rig +108), not the rig's.
+- **The leader's facing and the walk.** Facing +8 and the camera yaw use the same angle (0 = +z, 0x4000 = +x). `x008_walk` takes
+  its heading from the view (atan of CAMERA_AT - CAMERA_POS) plus the pad's direction, and X005's movement turns the object to
+  its motion by 0x1000 a frame, so a sideways step turns the leader sideways; talking (0x06056F20: the one faced within 0x2FFF
+  beyond 23 units) and examining (the cell 32 ahead by the facing, 0x060558E4) use that facing. With the switch the facing is
+  put back to the yaw each frame after the camera's, so both pick what is in front of the view (measured: S3 scenes 54 and 44,
+  S2 47: the facing = the yaw after steps right and left).
+- **Flags while the player walks (real play).** Talking to a person sets 0x116 and a scripted camera (0x10C or 0x10D) for the
+  whole talk (S3 scene 54: frames 608-732; scene 48 2 frames at an arrival), so the dialogue is shown with the normal camera.
+  **S1's scene 44 (SFORCE31_04) has flag 0x116 set from its load while the player walks**, cleared by the first talk: 0x116 alone
+  doesn't mean "no control". Flag 0x104 does: `x008_field` sets it while it handles a region word (a talk, a menu, an exit, an
+  event) and clears it while the leader walks under the player's control. The switch suspends on 0x10C / 0x10D, and on 0x116
+  only while 0x104 is set.
+- **B in the field** (the cancel mask GS +0x106): nothing reads it in the field loop (X005 export 26 tests the edge word against
+  +0x108, +0x104 and +0x110 only); three taps in S3 scene 54 opened nothing (region words clear, no text).
+- **SGL's counters**: 0x060FFC74 (GBR+116) and the limit 0x060FFC88 (GBR+136) hold polygons in the high halfword and vertices in
+  the low (limit 1,500 / 3,072).
+- **The leader's sprite**: a 40 x 40 texel frame drawn 38 x 38 px at the normal camera's 512 units (S3 scene 54, VDP1 command
+  464, feet at +17 px under the centre): about 38 units from the feet to the frame's top; the eye at 32 sits at the head.
+- **Phase 2 (fpv2, 4 Dec 2026, branch first-person-view-2).** *The walk's stop distance:* `x008_walk` takes a step only when its
+  point 8 units ahead is more than 8 units from every wall of the cell, so the leader's centre stops between 8 and 16 units
+  from a wall (measured: 8.0-8.2 units at S3 scene 54's walls). An eye at the centre is then 8 units from the wall; the eye now
+  stands 8 units behind the centre (`FPV_BACK_SHIFT`: the 256-unit look vector >> 5), at least 16 from a wall, and
+  `x005_draw_task` skips the leader (and its shadow) while FPV_ACTIVE, since its sprite, a 38-unit billboard 8 units ahead of
+  the eye, would fill the view. *The soft reset:* `s1st_frame_irq` resets on the pad word 0x0F00 (A+B+C+Start) after 0x0700
+  (A+B+C) while 0x06021525 allows it; the game's reset function (0x060214C8) or the BIOS's (0x0600026C) goes to the title
+  without the logo, so the logo copy that clears 0x060FC000-0x060FCAAF never runs: the wish 0x5A survived the reset, the title
+  and the Load (real play, S3 scene 70, the phase-1 image): after the save loaded again the wish was still 0x5A. The soft-reset branch now
+  clears FPV_STATE. *The 3D Control Pad:* `s1st_frame_irq` takes SGL's first peripheral record: id 22 (the 3D pad in
+  analogue mode) sets 0x06023AC3 = 1 and keeps the stick's x / y at 0x06023AC1 / 0x06023A90 (128 centre) and the next two
+  bytes (the triggers, by the 3D pad's data layout) at 0x06023AC0 / 0x06023B14; with no D-pad bit held the stick also sets the D-pad bits past 63 / 0xC0 (the pad word
+  0x1000 for the stick up, 0x8000 right). Measured in Beetle (emu/libretro_host.py `set_pad('3d')`): the stick walks along
+  the view (up: the yaw, right: the yaw + 90 degrees), both with first person and without; the analogue triggers alone (no
+  digital L / R) turn the view (L 0x6800 -> 0x40A8 in 20 frames, R back). *A story event at a load:* S3 scene 70 (FED89, the
+  owner's Ch2 save SFORCE33_12) runs a question on arrival (flags 0x104, 0x116 and a scripted camera): B held + Y then sets the
+  wish while first person stays suspended; it comes back when the field idles. *The black door picture* (phase 1,
+  S3 scene 54 facing the exit cell (31, 18) from 64 units): SGL drew 0 polygons that frame (the VDP1 list holds only the
+  system commands): at 64 units the view is a 42 x 30-unit patch, wholly inside the open doorway, and the floor at the feet is
+  outside the view (with the eye 32 up and the view's lower edge 16 degrees down it meets the floor about 110 units out, beyond
+  the door); beyond a room's door the map holds nothing. Backed 98 units further, 23 polygons: the doorway's side and the
+  carpet, the opening still black. Not the drawn window (its near edge is 64 units behind the eye; the door's cells are in it).
+- **The owner's FP1-FP3 (round 89; fpv2).** *Indoors and outdoors:* no map header bit tells them apart (above, "The battle
+  camera"), so `tools/decomp/gen_first_person_view.py` classes every scene of each scenario's own table from the extracted data:
+  a map with walk terrain in its cells is a battle map too (fields, plains and most towns), outdoor unless it is on the battle
+  first person's indoor list (castles, caves, ruins); a map that five or more scene rows share is a generic interior (the HQ
+  S3HONJ / S2HONJ / HONJIN, the church and shop S3CHUR / S2CHUR / MUCHUR); a still map (no terrain) that any of its scenes
+  warps to one of those interiors from is a town; every other still map is a room. Counts: S3 93 outdoor / 76 indoor, S1 89 /
+  84, S2 97 / 109, PD 13 / 17 (`data/first_person_view_scenes.csv`, with each scene's reason). The game reads the result as
+  `fpv_outdoor(BANK_ACTIVE, GS +0x10)`, eight words a bank in compare trees. *A talk:* `x008_field` keeps the region word +20
+  (`REGIONS[5]`, the talked actor | 0x1000) set while `x008_talk` runs, and a message talk sets flag 0x137 (the debug camera's
+  "keep the camera's own" bit) before `x002_cutscene_in` (which sets 0x116) and the talk's camera (0x10C); a talk whose event
+  is a scene function sets neither 0x138 nor 0x137. The camera's yaw can move under the talk's camera, so the view's yaw is
+  held at 0x060FC4FE for the talk. *The sky:* X003's `x003_fp_sky` table (the back screen one colour a line) works in the field
+  as in a battle; the field has no battle kind, so the day sky.
