@@ -11,6 +11,15 @@
 #include "sf3.h"
 #include "bestiary.h"
 
+/* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
+#if OPT_FIX_LEVEL_LABEL
+#define LV_LOW "L"
+#define LV_UP "L"
+#else
+#define LV_LOW "Lv"
+#define LV_UP "LV"
+#endif
+
 /* ---- the engine ------------------------------------------------------------------------------------------------ */
 /* 1ST */
 #define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
@@ -598,7 +607,7 @@ static void page_draw(void)
     msg(&w[W_NAME], MSG_MONSTER + G.ent[G.cstart[G.chapter] + G.sel][0], 130, 8, COL_WHITE);
     num(r[3], b);
     text_r(&w[W_NAME], b, 312, 8, COL_WHITE);
-    text_r(&w[W_NAME], "Lv", 312 - width(b) - 3, 8, COL_YELLOW);
+    text_r(&w[W_NAME], LV_LOW, 312 - width(b) - 3, 8, COL_YELLOW);
     /* the stats */
     for (k = 0; k < 6; k++) {
         text(&w[W_STAT], STAT_LABEL[k], 259, 33 + 12 * k, COL_YELLOW);
@@ -744,7 +753,7 @@ static void record_head(Win *w, s32 id, const u8 *r, s32 lv)
     char b[12];
     msg(w, MSG_MONSTER + id, 90, 37, COL_WHITE);
     if (!lv) return;
-    text(w, "LV", 90, 63, COL_WHITE);
+    text(w, LV_UP, 90, 63, COL_WHITE);
     text_r(w, num(r[3], b), 156, 63, COL_WHITE);
 }
 
@@ -788,7 +797,7 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
                 sp[n] = r[0x14 + 2 * k];
                 lv[n++] = r[0x15 + 2 * k];
             }
-        text(w, "LV", 90, 78, COL_WHITE);
+        text(w, LV_UP, 90, 78, COL_WHITE);
         text(w, "MP", 114, 78, COL_WHITE);
         msg(w, 0xBA, 138, 78, COL_WHITE);
         s1st_decompress(MARKS_IMG, 0x060BE000);

@@ -187,7 +187,11 @@ KEEP(0x0608B560)
 KEEP(0x0608B9C0)
 KEEP(0x0608BED4)
 KEEP(0x0608D064)
+#if OPT_FIX_LEVEL_LABEL
+#define S_LV                S_L                     /* "LV" on the disc: this module's own "L" (FIX_LEVEL_LABEL) */
+#else
 #define S_LV                0x0608B560              /* "LV" */
+#endif
 #define S_HP2               0x0608B564              /* "HP" */
 #define S_MP2               0x0608B568              /* "MP" */
 #define S_SLASH2            0x0608B56C              /* "/" */
@@ -195,7 +199,11 @@ KEEP(0x0608D064)
 #define S_MAX               0x0608B9C8              /* "MAX" */
 #define S_PLUS              0x0608BED4              /* "+" */
 #define S_TRUST             0x0608D064              /* "TrustArw_Num_Check" */
+#if OPT_FIX_LEVEL_LABEL
+#define S_LV2               S_L                     /* "LV" on the disc (FIX_LEVEL_LABEL) */
+#else
 #define S_LV2               0x06088C9C              /* "LV" */
+#endif
 #define S_HPMAX             0x06088CA0              /* "HP/MAX" */
 #define S_MPMAX             0x06088CA8              /* "MP/MAX" */
 #define S_SLASH             0x06088CB0              /* "/" */

@@ -928,6 +928,9 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
 ORIG(0x06079880) void x026_info_draw(s32 id)
 {
     s16 k;
+#if OPT_FIX_LEVEL_LABEL
+    LVL_L_DECL;
+#endif
 
     id = (s16)id;
     x003_export6(WIN_INFO);
@@ -938,7 +941,12 @@ ORIG(0x06079880) void x026_info_draw(s32 id)
     x003_colour(4);
     x003_text_at(x026_rec_u8(id, -8) + 0x19F, WIN_INFO, 106, 0);
     x003_colour(6);
+#if OPT_FIX_LEVEL_LABEL                         /* "Lv" on the disc: an "L" built here (FIX_LEVEL_LABEL) */
+    LVL_L_SET();
+    x003_string(LVL_L_STR, WIN_INFO, 0xD2, 0);
+#else
     x003_string(S_LV, WIN_INFO, 0xD2, 0);
+#endif
     x003_number(x026_rec_u8(id, -109), 0, WIN_INFO, 0xE6, 0);
     x003_colour(14);
     x003_string(S_HP, WIN_INFO, 12, 20);
