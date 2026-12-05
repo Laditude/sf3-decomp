@@ -168,6 +168,26 @@ def planted(on, off, cls_on, state, cls_spell, cls_level, bad, out):
     mf.c.write_bytes(r + 0x24, bytes(8))
     pf, _ = mf.counts(0)
     check('switch off: no spell counted for him', pf[1], 0)
+    # SS14: the level by the wearer's level and tier (SYNTHETIC: the row's four levels set to 2, 4, 6, 8, then with a hole;
+    # the class set to an unpromoted / P1 / P2 one and the level to the edges). x002_recompute reads both fields as it runs
+    row = WSPELL + 5 * v
+    P2 = int(re.search(r'#define\s+SS_ACC_P2_BP\s+(\d+)', H).group(1))
+    cases = [(0x00, 1, 1), (0x00, 9, 1), (0x00, 10, 2), (0x00, 19, 2), (0x20, 1, 2), (0x20, 9, 2), (0x20, 10, 3), (0x20, 19, 3),
+             (0x20, 20, 4), (0x20, 40, 4), (0x48, 1, P2), (0x48, 20, P2)]
+    for lv_row, name in (((2, 4, 6, 8), 'levels 2 4 6 8'), ((2, 0, 6, 0), 'a hole at 2 and 4: levels 2 0 6 0')):
+        mo.c.write_bytes(row + 1, bytes(lv_row))
+        for cl, lv, bp in cases:
+            mo.c.wb(r + 0x78, cl); mo.c.wb(r + 0x13, lv)
+            mo.call(RECOMPUTE, 0)
+            want_lv = next(lv_row[b - 1] for b in range(bp, 0, -1) if lv_row[b - 1])
+            check(f'SS14 {name}: class {cl:#x} level {lv} -> breakpoint {bp}', mo.slot(0, 5), sp_acc | want_lv << 16)
+    mo.c.write_bytes(row + 1, bytes((lv_acc, 0, 0, 0)))
+    mo.c.wb(r + 0x78, cls); mo.c.wb(r + 0x13, 1)
+    mo.call(RECOMPUTE, 0)
+    check('SS14 only a first level: every tier keeps it', mo.slot(0, 5), sp_acc | lv_acc << 16)
+    mo.c.wb(r + 0x78, 0x48); mo.c.wb(r + 0x13, 30)
+    mo.call(RECOMPUTE, 0)
+    check('SS14 only a first level, twice promoted level 30', mo.slot(0, 5), sp_acc | lv_acc << 16)
 
 
 def main():
