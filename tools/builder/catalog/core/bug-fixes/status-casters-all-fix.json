@@ -1,0 +1,29 @@
+{
+  "format": 2,
+  "id": "status-casters-all-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 61,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_STATUS_CASTERS_ALL"
+  ],
+  "requires": [
+    "status-casters-fix"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_STATUS_CASTERS_ALL"
+  },
+  "x-type": "Battle",
+  "x-decided": "5 Dec 2026 (the owner, round 92 XS6b): yes, all enemies that have status magic have it for a reason and should be able to cast it; this affects balancing but that is acceptable. A bug fix (Core), on in Definitive like the others.",
+  "x-built": "5 Dec 2026 (branch status-casters): engine switch FIX_STATUS_CASTERS_ALL (decomp/include/options.h; Definitive preset; needs FIX_STATUS_CASTERS for the rule), X012 x012_ai_action_slots 0x06077EB4 and the helper x012_status_slot at 0x06075218 (decomp/s3/x012.c; x012_ai_status moves to 0x06075278 with it on). By rule, not by a list: a monster that knows Slow, Dispel, Confuse, Sleep or Charm (one of its three spells, record +0x24) and has no kind-5 action slot has the rule tried first when its LAST damage-magic slot (kind 1) is picked, and goes on with the damage spell as before when the rule finds no target in reach, so no damage cast is lost. Monsters of the four discs' X019 tables that qualify: Master Mage 0x38 and Skull Mage 0x39 (Sleep; S1, S2, S3, PD), S1's Aspinia Mage 0x79 (Confuse), Masked Mage 0x9F / 0xA1 (Confuse; S2 0x9F, S3 and PD both), Produn 0xA7 (Slow; S3, PD), the PD's Darksol 0x7F (Confuse; he also casts it from P10's own stub 19)."
+}

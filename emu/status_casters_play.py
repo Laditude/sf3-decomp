@@ -96,7 +96,8 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
     seen = set()
     def close(t):
         u, b = t['unit'], t['before']
-        rawact = t.get('act') or h.read(ACTION, 24)     # the record as last seen with a kind (it is reset to 99 at the next turn's start)
+        rawact = t.get('act') or struct.pack('>12h', 99, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)    # this turn's record as last seen with a kind (5 Dec, msc3: not
+        # the record left by the last unit, which the first runs took for a cast: a Chimera's second cast of msc2 was the first one's)
         kind, sp, lv, n = struct.unpack('>hhhh', rawact[:8])
         tg = [x for x in struct.unpack('>8h', rawact[8:24]) if x >= 0][:max(n, 0)]
         e = snap(u)
@@ -154,7 +155,8 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
                       targets={x: snap(x) for x in list(range(60)) + list(range(0x80, 0xBC)) if h.read(rec(x) + 0x99, 1)[0]})
         if t0:
             ra = h.read(ACTION, 24)
-            if struct.unpack('>h', ra[:2])[0] not in (99, -32768): t0['act'] = ra
+            if struct.unpack('>h', ra[:2])[0] in (99, -32768): t0['reset'] = True
+            elif t0.get('reset'): t0['act'] = ra        # only after this turn's reset: the record at the turn's first frame is still the last unit's
             if a.trace and 'tr' not in t0 and t0['unit'] >= 0x80:
                 k_, sp_, lv_, n_ = struct.unpack('>hhhh', t0['act'][:8]) if 'act' in t0 else (0, 0, 0, 0)
                 if k_ == 1 and sp_ in STATUS:
