@@ -1970,23 +1970,10 @@ ORIG(0x060379D8) void x003_task(void)
  * wanted one. Out of first person a table of ours is put back as 1ST left it (0x0600DED0: one colour, the slot's first word
  * black; its other words zero, as the display's set-up cleared them). OPT_FIRST_PERSON_VIEW (FP2, round 89): the day sky while the
  * field's first person is in force (FPV_ACTIVE; indoors it never is, FP1), from x006_frame too */
-#if OPT_FIRST_PERSON
-HELPER(0x06038740)
-ORIG(0x06038740) void x003_fp_sky(void)
-#else   /* FIRST_PERSON_VIEW alone: after EXTENDED_SPECIALS' x003_spec_in_list (0x06038710, 120 bytes: relink keeps it whole
-         * at its pin, over 0x06038740), in the room x003_fp_kind would take */
-HELPER(0x06038788)
-ORIG(0x06038788) void x003_fp_sky(void)
-#endif
+static inline __attribute__((always_inline)) void x003_sky_set(s32 k)
 {
-    u8 *gs = (u8 *)MEM32(0x0602A054);
     volatile u16 *t = (u16 *)0x25E59E00;
-#if OPT_FIRST_PERSON
-    s32 i, c, v, k = x006_fp_ceiling(gs);
-#else
-    s32 i, c, v, k = -1;
-    (void)gs;
-#endif
+    s32 i, c, v;
     u32 want, now = MEM32(0x060FFD6C);
 #if OPT_FIRST_PERSON_VIEW
     if (k < 0 && MEM8(FPV_ACTIVE))      /* the field's first person (FP2): the day sky (the field has no battle kind) */
@@ -2006,6 +1993,25 @@ ORIG(0x06038788) void x003_fp_sky(void)
     }
     MEM32(0x060FFD6C) = want;
     MEM32(0x25F800AC) = want;           /* (registers 0xAC, 0xAE in one write, as SGL's DMA of its copy writes them) */
+}
+#endif
+
+#if OPT_FIRST_PERSON
+HELPER(0x06038740)
+ORIG(0x06038740) void x003_fp_sky(void)
+{
+    x003_sky_set(x006_fp_ceiling((u8 *)MEM32(0x0602A054)));
+}
+#endif
+
+#if OPT_FIRST_PERSON_VIEW && !OPT_FIRST_PERSON
+/* FIRST_PERSON_VIEW alone (FP2): the same with no battle kind, the day sky while the field's first person is in force. Here,
+ * after EXTENDED_SPECIALS' x003_spec_in_list (0x06038710, 120 bytes: the relink keeps it whole at its pin, over 0x06038740), in
+ * the room x003_fp_kind takes with FIRST_PERSON */
+HELPER(0x06038788)
+ORIG(0x06038788) void x003_fpv_sky(void)
+{
+    x003_sky_set(-1);
 }
 #endif
 

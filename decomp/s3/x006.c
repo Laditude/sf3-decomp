@@ -14,7 +14,7 @@
 #if OPT_FIRST_PERSON
 #define x003_fp_sky  CALLF(0x06038740, void, (void))  /* first person's sky and ceiling (X003 HELPER) */
 #elif OPT_FIRST_PERSON_VIEW
-#define x003_fp_sky  CALLF(0x06038788, void, (void))  /* FP2: the field first person's sky (X003 HELPER, FIRST_PERSON_VIEW alone) */
+#define x003_fpv_sky CALLF(0x06038788, void, (void))  /* FP2: the field first person's sky (X003 HELPER, FIRST_PERSON_VIEW alone) */
 #endif
 #if OPT_MAGIC_RANGE_DISPLAY
 /* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (decomp/include/magic_range.h): while it is shown its masks are set, and a tile
@@ -902,8 +902,10 @@ ORIG(0x06044E44) void x006_frame(void)
             x006_quads_draw();
     } else
         MEM8(SLAVE_BUSY) = 0;
-#if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
+#if OPT_FIRST_PERSON
     x003_fp_sky();
+#elif OPT_FIRST_PERSON_VIEW
+    x003_fpv_sky();
 #endif
     s1st_slave_func(0x06044E38, 0);
     if (HDR[0] & 1) {
