@@ -1,0 +1,191 @@
+"""Spell slots phase 1 (OPT_SPELL_SLOTS, decomp/include/spell_slots.h): the accessor, the 8-entry list, the accessory recompute
+and X017's readers in sh2emu, on the user's real S3 states with built modules written in (X002, X003, X017).
+
+    python -I tools/decomp/spell_slots_test.py DIR_ON DIR_OFF [--class-dir DIR --class-spell S --class-level L]
+                                               [--real STATE ...] [--plant STATE]
+
+DIR_ON / DIR_OFF: build_modules.py --pack outputs of X002 X003 X017, with and without --opt SPELL_SLOTS. --class-dir: the same
+switch-on build of X003 with one row in data/spell_slots_class.csv for Synbios's class in --plant's state (spell S, level L).
+The record's extension (SS_EXT_AT, 360 bytes in 1ST's relinked room; the states hold the original 1ST there) is zeroed first in
+every run, as the relinked image's zero-filled reservation leaves it.
+
+1. REAL (nothing planted; today's four slots only): on each --real state, for every character with a level (+0x13):
+   - x003_ss_slot(u, k) for k 0-7: the record's {id, level} for 0-3, 0 for 4-7; x003_ss_list: those eight and the count;
+   - x002_recompute(u) of the switch-on X002 against the switch-off one: the record (0xB0 bytes), the result, and the
+     extension untouched (no S3 accessory has modifier 17);
+   - x017_counts(u) (PAGE_N, PART_TWO) and x017_page_desc(u, part 1) for each spell entry (the message it prints): the
+     switch-on X017 with X003 against the switch-off X017.
+2. PLANTED (SYNTHETIC: data the game doesn't have yet, on a real state): Synbios given a Merchant spell, a Skill spell, an
+   accessory whose item row gets modifier {17, v} (a weapon-spell row with a first level), and (--class-dir) a class spell:
+   - x002_recompute(0): the accessory's spell in slot 5 at the row's first level; the weapon slot (+0x2A) as the switch-off
+     X002 leaves it;
+   - x003_ss_slot(0, 4..7) and x003_ss_list: each entry where it was put;
+   - with his personal slots emptied: x017_counts' spell count and x017_page_desc's spell entries are the planted ones (the
+     first four filled of the eight: the readers reach slots 5-8).
+Exits 1 on any difference.
+"""
+import os, sys, argparse
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
+sys.path[:0] = [HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'sh2'),
+                os.path.join(ROOT, 'tools', 'data')]
+import ext_specials_class_test as ct
+from ext_specials_class_test import Machine, STATES, CHARS, REC
+import re
+
+ct.BASES.update({'X017': 0x06088000})
+H = open(os.path.join(ROOT, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
+SS_EXT_AT = int(re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', H).group(1), 16)
+SS_EXT_BYTES = int(re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', H).group(1))
+SS_SLOT = int(re.search(r'#define\s+SS_SLOT_AT\s+(0x[0-9A-Fa-f]+)', H).group(1), 16)
+SS_LIST = int(re.search(r'#define\s+SS_LIST_AT\s+(0x[0-9A-Fa-f]+)', H).group(1), 16)
+RECOMPUTE = 0x0602AB00                                       # X002 export 36
+ITEM_ROWS = 0x0602D54C                                       # x002_item_row: + 24 x (id & 0x1FF)
+WSPELL = 0x0602F734                                          # weapon-spell rows, 5 bytes: spell, level by skill level 0-3
+COUNTS, DESC = 0x0608CB40, 0x0608C810                        # x017_counts, x017_page_desc
+PAGE_N, PART_TWO, PART_SEL = 0x0608F1C0, 0x0608F1B8, 0x0608F254
+TEXT_AT = 0x060368D8                                         # X003 export 18: a message at (x, y)
+LIST_AT = 0x060FE000
+NAMES = ('X002', 'X003', 'X017')
+
+
+def modules(d, names=NAMES):
+    return {n: open(os.path.join(d, n + '.BIN'), 'rb').read() for n in names}
+
+
+class M(Machine):
+    def __init__(self, state, mods):
+        super().__init__(state, mods)
+        self.c.write_bytes(SS_EXT_AT, bytes(SS_EXT_BYTES))          # the reservation as the relinked image leaves it
+        self.msgs = []
+        self.c.stubs[TEXT_AT] = lambda cpu: (self.msgs.append(cpu.r[4] & 0xFFFF), cpu.r.__setitem__(0, 0))
+        self.snap = [bytes(r.b) for r in self.c.regions]
+
+    def slot(self, u, k):
+        return self.call(SS_SLOT, u, k)
+
+    def lst(self, u):
+        n = self.call(SS_LIST, u, LIST_AT)
+        return n, [self.c.rb(LIST_AT + 2 * k) | self.c.rb(LIST_AT + 2 * k + 1) << 16 for k in range(8)]
+
+    def counts(self, u):
+        self.c.write_bytes(PART_TWO, bytes(2))                      # (x017_counts only sets them)
+        self.call(COUNTS, u)
+        return self.c.read_bytes(PAGE_N, 6), self.c.read_bytes(PART_TWO, 2)
+
+    def descs(self, u, n=4):
+        out = []
+        for i in range(n):
+            self.c.wb(PART_SEL + 1, i)
+            self.msgs.clear()
+            self.call(DESC, 0, u, 1)
+            out.append(self.msgs[0] - 0x35C if self.msgs else None)
+        return out
+
+
+def rec_slots(m, u):
+    r = m.rec(u)
+    return [m.c.rb(r + 0x24 + 2 * k) | m.c.rb(r + 0x25 + 2 * k) << 16 for k in range(4)]
+
+
+def ext(m):
+    return m.c.read_bytes(SS_EXT_AT, SS_EXT_BYTES)
+
+
+def real(on, off, states, bad, out):
+    for st in states:
+        mo, mf = M(st, on), M(st, off)
+        chars = [u for u in range(60) if mo.c.rb(mo.rec(u) + 0x13)]
+        n = nd = 0
+        for u in chars:
+            for m in (mo, mf): m.restore()
+            want = rec_slots(mo, u) + [0] * 4
+            got = [mo.slot(u, k) for k in range(8)]
+            if got != want: bad.append(f'{os.path.basename(st)} unit {u}: ss_slot {got} / record {want}')
+            cnt, lst = mo.lst(u)
+            if lst != want or cnt != sum(1 for v in want if v & 0xFFFF):
+                bad.append(f'{os.path.basename(st)} unit {u}: ss_list {cnt} {lst}')
+            ra = mo.call(RECOMPUTE, u); rb = mf.call(RECOMPUTE, u)
+            if (ra, mo.c.read_bytes(mo.rec(u), REC)) != (rb, mf.c.read_bytes(mf.rec(u), REC)):
+                bad.append(f'{os.path.basename(st)} unit {u}: x002_recompute differs')
+            if any(ext(mo)): bad.append(f'{os.path.basename(st)} unit {u}: the extension written by the recompute')
+            ca, cb = mo.counts(u), mf.counts(u)
+            if ca != cb: bad.append(f'{os.path.basename(st)} unit {u}: x017_counts {ca} / {cb}')
+            nsp = max(1, ca[0][1] + (1 if ca[1][1] else 0))
+            da, db = mo.descs(u, nsp), mf.descs(u, nsp)
+            if da != db: bad.append(f'{os.path.basename(st)} unit {u}: x017_page_desc {da} / {db}')
+            nd += sum(1 for x in da if x)
+            n += 1
+        out.append(f'{os.path.basename(st)}: {n} characters: ss_slot x8, ss_list, recompute, counts, page_desc compared '
+                   f'({nd} spell descriptions printed)')
+
+
+def planted(on, off, cls_on, state, cls_spell, cls_level, bad, out):
+    def check(what, got, want):
+        ok = got == want
+        out.append(f'  {"ok " if ok else "BAD"} {what}: {got!r}' + ('' if ok else f', wanted {want!r}'))
+        if not ok: bad.append(what)
+    mods = dict(on)
+    if cls_on: mods['X003'] = cls_on['X003']
+    mo, mf = M(state, mods), M(state, off)
+    r = mo.rec(0)
+    cls = mo.c.rb(r + 0x78)
+    out.append(f'  Synbios: class {cls}, personal + weapon {[hex(v) for v in rec_slots(mo, 0)]}, worn {mo.c.rw(r + 0x2C):#x} {mo.c.rw(r + 0x2E):#x}')
+    # a weapon-spell row with a first level; an accessory word not the weapon's, its row's modifier 4 = {17, v}
+    v = next(i for i in range(1, 64) if mo.c.rb(WSPELL + 5 * i) and mo.c.rb(WSPELL + 5 * i + 1))
+    sp_acc, lv_acc = mo.c.rb(WSPELL + 5 * v), mo.c.rb(WSPELL + 5 * v + 1)
+    acc = mo.c.rw(r + 0x2E) & 0x1FF
+    if not acc or acc == mo.c.rw(r + 0x2C) & 0x1FF: acc = 0x150
+    for m in (mo, mf):
+        m.c.ww(r + 0x2E, acc)
+        m.c.wb(ITEM_ROWS + 24 * acc + 14 + 6, 17); m.c.wb(ITEM_ROWS + 24 * acc + 15 + 6, v)
+        m.snap = [bytes(x.b) for x in m.c.regions]
+    ra, rb = mo.call(RECOMPUTE, 0), mf.call(RECOMPUTE, 0)
+    check(f'recompute: slot 5 = weapon-spell row {v} (spell {sp_acc:#x}, level {lv_acc})', mo.slot(0, 5), sp_acc | lv_acc << 16)
+    check('recompute: the weapon slot and the rest of the record (0xB0 bytes) and the result as the switch-off X002 leaves them',
+          (ra, mo.c.read_bytes(r, REC)) == (rb, mf.c.read_bytes(r, REC)), True)
+    # the Merchant and Skill slots: the extension's pairs 6, 7 of character 0
+    mer, ski = (0x0D, 2), (0x01, 1)
+    mo.c.write_bytes(SS_EXT_AT + 2, bytes(mer)); mo.c.write_bytes(SS_EXT_AT + 4, bytes(ski))
+    check('ss_slot(0, 6) Merchant', mo.slot(0, 6), mer[0] | mer[1] << 16)
+    check('ss_slot(0, 7) Skill', mo.slot(0, 7), ski[0] | ski[1] << 16)
+    if cls_on: check(f'ss_slot(0, 4) class {cls}', mo.slot(0, 4), cls_spell | cls_level << 16)
+    want = rec_slots(mo, 0) + [cls_spell | cls_level << 16 if cls_on else 0, sp_acc | lv_acc << 16,
+                               mer[0] | mer[1] << 16, ski[0] | ski[1] << 16]
+    check('ss_list(0): the eight by slot, and the count', mo.lst(0), (sum(1 for x in want if x & 0xFFFF), want))
+    # personal and weapon slots emptied: X017's readers list the planted ones
+    mo.c.write_bytes(r + 0x24, bytes(8))
+    extra = [x & 0xFFFF for x in want[4:] if x & 0xFFFF]
+    pn, pt = mo.counts(0)
+    check('x017_counts: the spell count from slots 4-7 (PAGE_N[1] is one less above 1, PART_TWO[1] marks two)',
+          2 if pt[1] else (pn[1] + 1 if pn[1] >= 2 else pn[1]), min(4, len(extra)))
+    check('x017_page_desc: the spell entries (messages 0x35C + id) from slots 4-7', mo.descs(0, len(extra)), extra[:4])
+    mf.c.write_bytes(r + 0x24, bytes(8))
+    pf, _ = mf.counts(0)
+    check('switch off: no spell counted for him', pf[1], 0)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('dir_on'); ap.add_argument('dir_off')
+    ap.add_argument('--class-dir'); ap.add_argument('--class-spell', type=lambda v: int(v, 0), default=0)
+    ap.add_argument('--class-level', type=int, default=0)
+    ap.add_argument('--plant', default=STATES + '11')
+    ap.add_argument('--real', nargs='*', default=[STATES + s for s in ('4', '9', '15', '11', '12', '13', '14')])
+    a = ap.parse_args()
+    on, off = modules(a.dir_on), modules(a.dir_off)
+    cls_on = modules(a.class_dir, ('X003',)) if a.class_dir else None
+    bad, out = [], []
+    print('1. REAL states (nothing planted): switch on against switch off')
+    real(on, off, [s for s in a.real if os.path.exists(s)], bad, out)
+    print('\n'.join(out), flush=True); out.clear()
+    print(f'2. PLANTED (SYNTHETIC: a Merchant, a Skill, an accessory{" and a class" if cls_on else ""} spell for Synbios, on {os.path.basename(a.plant)})')
+    planted(on, off, cls_on, a.plant, a.class_spell, a.class_level, bad, out)
+    print('\n'.join(out))
+    for b in bad: print('DIFFERENT:', b)
+    print('RESULT:', 'FAIL' if bad else 'PASS')
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()
