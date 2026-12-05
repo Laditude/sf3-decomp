@@ -236,9 +236,7 @@ ORIG(0x06088558) s32 x035_panel(s32 slot)
     s32 who = STATE[1], k = STATE[2], item, r, lo, msg;
     s32 old[5];
     s16 saved;
-#if OPT_FIX_LEVEL_LABEL
-    LVL_L_DECL;
-#endif
+    LVL_L_DECL;                                 /* outside the #if: the PC turns option blocks into if blocks */
     u8 *rec = x002_record(who), *row, *w;
 
     item = slot == -1 ? 0 : *(s16 *)(rec + 48 + 2 * slot);

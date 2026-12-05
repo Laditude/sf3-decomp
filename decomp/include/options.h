@@ -87,11 +87,11 @@
 #ifndef OPT_FIX_LEVEL_LABEL
 #define OPT_FIX_LEVEL_LABEL 0
 #endif
-#if OPT_FIX_LEVEL_LABEL
-#define LVL_L_DECL  u8 lvl_l_[4]
+/* declared in every build (unused and dropped by the compiler when the fix is off): on the PC the switch is a runtime value
+ * and the #if OPT_FIX_LEVEL_LABEL blocks become if blocks, so the buffer can't be declared inside one */
+#define LVL_L_DECL  u8 lvl_l_[4] __attribute__((unused))
 #define LVL_L_SET() (lvl_l_[0] = 'L', lvl_l_[1] = 0)
 #define LVL_L_STR   ((u32)lvl_l_)
-#endif
 
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
