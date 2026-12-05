@@ -26,9 +26,9 @@
  *   7    SS_K_SKILL      the spell a skill grants, kept in the extension. Bottom row, leftmost, shown only when filled
  * Monsters (unit 0x80 and up) have the record's four only: slots 4-7 are empty for them. Characters 0-59 have all eight.
  *
- * The accessor (switch on): slot k of a unit is X003's HELPER x003_ss_slot(unit, k) (X003 is resident wherever a reader
- * runs: battle, field, HQ, the battle skip's overlay), which returns id | level << 16, 0 for an empty slot or a k past 7.
- * The 8-entry list is x003_ss_list(unit, list): the eight {id, level} by slot (box k = list[k], empty boxes 0; the count of
+ * The accessor (switch on): slot k of a unit is 1ST's HELPER s1st_ss_slot(unit, k) (1ST is resident for the whole game: every reader,
+ * battle, field, HQ, the battle skip's overlay; X003 held it until 5 Dec 2026), which returns id | level << 16, 0 for an empty slot or a k past 7.
+ * The 8-entry list is s1st_ss_list(unit, list): the eight {id, level} by slot (box k = list[k], empty boxes 0; the count of
  * filled ones returned): the phase-2 menus draw their 2 x 4 boxes from it, so a box is a slot and the menu's entry needs no
  * mapping back. With the switch off every macro below is the original's expression (record +0x24 + 2k) and nothing of this
  * file is compiled into a module.
@@ -156,9 +156,9 @@ SS_INL s32 ss_list(s32 unit, const u8 *r, ss_entry_t *list)
     return n;
 }
 
-/* X003's HELPERs (x003.c: in the dead tails of x003_huff's and x003_huff2's slots, which no switch grows) */
-#define SS_SLOT_AT          0x060393F8
-#define SS_LIST_AT          0x06039590
+/* 1ST's HELPERs (1st.c s1st_ss_slot / s1st_ss_list: in the dead tail of the sound library's sl_cmd09, whose C no switch changes) */
+#define SS_SLOT_AT          0x06018090
+#define SS_LIST_AT          0x06018108
 #define SS_GET(unit, k)             CALLF(SS_SLOT_AT, u32, (s32, s32))((s32)(unit), (s32)(k))
 #define SS_LIST(unit, list)         CALLF(SS_LIST_AT, s32, (s32, ss_entry_t *))((s32)(unit), (list))
 #define SS_ID(unit, r, k)           ((spell_t)SS_GET(unit, k))

@@ -7,7 +7,7 @@ The CSV has a row per class that gives a spell: class_id (the record's +0x78, 0-
 docs/CLASSES.md), spell_id (1-255; 0 is "no spell"), level (1-4), note (free text). A class appears at most once. No row: no
 class gives a spell (phase 1: the table is empty until the owner supplies it). The header holds one inline function,
 ss_class_spell(class) = spell | level << 16 (0 for a class without one), a chain of compares: the hybrid linker has no data
-sections, and a switch could become a jump table in .rodata (x003_ss_slot is built with no-jump-tables too)."""
+sections, and a switch could become a jump table in .rodata (s1st_ss_slot is built with no-jump-tables too)."""
 import os, sys, csv, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))

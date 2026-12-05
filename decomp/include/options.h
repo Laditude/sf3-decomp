@@ -1289,8 +1289,8 @@
  * spell slots a unit, read through one accessor. Slots 0-2 the personal spells and 3 the weapon spell (record +0x24-+0x2B, as
  * today), 4 the class spell (a table by class: data/spell_slots_class.csv), 5 the accessory spell (x002_recompute: an
  * accessory's item modifier 17), 6 the Merchant slot and 7 the Skill slot (kept). Slots 5-7 of a character live in the
- * record's extension, 6 bytes a character in a reservation of 1ST's relinked room (SS_EXT_AT, docs/RAM_SLACK.md). X003's two
- * HELPERs x003_ss_slot (0x060393F8) and x003_ss_list (0x06039590, the 8-entry list) answer every reader: X007, X008, X011,
+ * record's extension, 6 bytes a character in a reservation of 1ST's relinked room (SS_EXT_AT, docs/RAM_SLACK.md). 1ST's two
+ * HELPERs s1st_ss_slot (0x06018090) and s1st_ss_list (0x06018108, the 8-entry list) answer every reader: X007, X008, X011,
  * X014, X017, X021, X026, the battle skip's overlay and the PD's X026. With only today's four slots filled the game plays as
  * without it; the menus show the eight boxes in phase 2 */
 #ifndef OPT_SPELL_SLOTS
