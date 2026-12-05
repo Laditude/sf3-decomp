@@ -9,6 +9,7 @@
 #include "sf3.h"
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: SPELL_UGET(I), SPELL_ITEM (the PC's 16-bit spell ids) */
+#include "spell_slots.h"    /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway (X039's code) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
@@ -2199,10 +2200,14 @@ ORIG(0x060570E4) void x007_entry_reach(s32 k)
         return;
     }
     lvl = s1st_asr8(k);
+#if OPT_SPELL_SLOTS
+    slot = k & 7;                   /* (the eight slots; today's menus pass entries 0-3) */
+#else
     slot = k & 3;
+#endif
     if (MENU_KIND == 1) {
-        if (!lvl) lvl = r[0x25 + slot * 2];
-        x012_spell_range((s16)MENU_UNIT, SPELL_UGETI(r, 0x24 + slot * 2), (s16)lvl, 0, 0x060B9000, 0x060B6000);
+        if (!lvl) lvl = SS_LV(MENU_UNIT, r, slot);
+        x012_spell_range((s16)MENU_UNIT, SS_ID(MENU_UNIT, r, slot), (s16)lvl, 0, 0x060B9000, 0x060B6000);
         shown = 1;
     } else if (MENU_KIND == 2) {
         it = *(s16 *)(r + 48 + slot * 2);
@@ -4006,8 +4011,8 @@ turn:
         goto chosen;
     }
     if (k == 1) {
-        for (n = 0, i = 0; i <= 3; i++)
-            if (SPELL_UGETI(r, 0x24 + i * 2)) n++;
+        for (n = 0, i = 0; i < SS_SHOWN; i++)          /* (the slots the spell menu shows: X011's four until phase 2) */
+            if (SS_ID(unit, r, i)) n++;
         if (!n) {
             x003_say(0x951, 0xA0, 120, 1);
             goto turn;
@@ -4019,12 +4024,20 @@ turn:
             x007_entry_reach(-1);
             goto turn;
         }
+#if OPT_SPELL_SLOTS
+        if (r[0x84] < x002_spell_row_stub(SS_ID(unit, r, k))[(lvl - 1) * 4 + 6]) {     /* (the menu's entry k is slot k) */
+            x003_say(0x952, 0xA0, 120, 1);
+            goto turn;
+        }
+        act[1] = SS_ID(unit, r, k);
+#else
         q = r + 0x24 + k * 2;
         if (r[0x84] < x002_spell_row_stub(SPELL_UGET(q))[(lvl - 1) * 4 + 6]) {
             x003_say(0x952, 0xA0, 120, 1);
             goto turn;
         }
         act[1] = SPELL_UGET(q);
+#endif
         act[2] = lvl;
         goto chosen;
     }

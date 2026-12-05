@@ -6,6 +6,7 @@
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "config_page.h"   /* OPT_SORT_HQ_BY_LEVEL's order (CFG_SORT) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: the face's four spells through the accessor (SS_ID, SS_LV) */
 
 /* 1ST */
 #define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
@@ -583,6 +584,26 @@ ORIG(0x06078554) void x026_grid_build(void)
         }
 }
 
+/* the face's four spells {id, level} from the record (+0x24..+0x2B); OPT_SPELL_SLOTS: slots 0-3 through the accessor (the HQ
+ * face shows four until phase 2) */
+#if OPT_SPELL_SLOTS
+#define FACE_SPELLS_FILL(f, id)                                                                                      \
+    do {                                                                                                             \
+        s32 k_;                                                                                                      \
+        for (k_ = 0; k_ < SS_SHOWN; k_++) {                                                                          \
+            (f)[36 + 2 * k_] = (u8)SS_ID(id, 0, k_);                                                                 \
+            (f)[37 + 2 * k_] = SS_LV(id, 0, k_);                                                                     \
+        }                                                                                                            \
+        (void)p;                                                                                                     \
+    } while (0)
+#else
+#define FACE_SPELLS_FILL(f, id)                                                                                      \
+        p = x026_rec_field(id, -92); f[36] = p[0]; f[37] = p[1];                                                     \
+        p = x026_rec_field(id, -92); f[38] = p[2]; f[39] = p[3];                                                     \
+        p = x026_rec_field(id, -92); f[40] = p[4]; f[41] = p[5];                                                     \
+        p = x026_rec_field(id, -92); f[42] = p[6]; f[43] = p[7]
+#endif
+
 /* a face record's icons: its two items (record +0x2C, +0x2E; X026's item icons, the broken mark on bit 14) and its
  * four spells (+0x24..+0x2B: the ids at +0x24, +0x26, +0x28, +0x2A) */
 #define ICONS_OF(list, n, err)                                                                                       \
@@ -597,10 +618,7 @@ ORIG(0x06078554) void x026_grid_build(void)
         f = FACES + k * 76;                                                                                          \
         *(s32 *)(f + 12) = *(s16 *)x026_rec_field(id, -84);                                                          \
         *(s32 *)(f + 16) = *(s16 *)(x026_rec_field(id, -84) + 2);                                                    \
-        p = x026_rec_field(id, -92); f[36] = p[0]; f[37] = p[1];                                                     \
-        p = x026_rec_field(id, -92); f[38] = p[2]; f[39] = p[3];                                                     \
-        p = x026_rec_field(id, -92); f[40] = p[4]; f[41] = p[5];                                                     \
-        p = x026_rec_field(id, -92); f[42] = p[6]; f[43] = p[7];                                                     \
+        FACE_SPELLS_FILL(f, id);                                                                                     \
         s1st_decompress(ITEM_ICONS[*(s32 *)(f + 12) & 0x1FF] + 0x002D0000, BUF);                                     \
         if (*(s32 *)(f + 12) & 0x1FF) x026_broken_mark(BUF, *(s32 *)(f + 12));                                     \
         *(s32 *)(f + 20) = s1st_handle_alloc();                                                                      \

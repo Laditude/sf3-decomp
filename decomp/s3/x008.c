@@ -19,6 +19,7 @@
 #include "hq_bestiary.h"
 #include "config_page.h"   /* (options2a) Instant's wait (x008_lv_message), Auto Orientate (x008_map_enter) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGET, SPELL_ITEM) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV) */
 
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
@@ -1816,7 +1817,11 @@ ORIG(0x06057674) s32 x008_field_levelup(s32 unit)
 {
     s32 speed = GS[0xFC], k, r = 0;
     s16 *g;
+#if OPT_SPELL_SLOTS
+    u8 *rec;
+#else
     u8 *rec, *s;
+#endif
     GS[0xFC] = 3;
     s1st_load_wait();
     g = x033_apply_exp(unit);
@@ -1833,6 +1838,17 @@ ORIG(0x06057674) s32 x008_field_levelup(s32 unit)
     LV_WIN = 0;
     k = g[1];
     if (k != -1) {
+#if OPT_SPELL_SLOTS
+        /* the gains word's slot (X031 / X033: a personal one), through the accessor */
+        if (SS_LV(unit, rec, k) > 1) {
+            x003_msg_arg_set(SS_ID(unit, rec, k), 4);
+            x003_msg_arg_set(SS_LV(unit, rec, k), 5);
+            x008_lv_message(0x8D0);
+        } else if (SS_ID(unit, rec, k)) {
+            x003_msg_arg_set(SS_ID(unit, rec, k), 4);
+            x008_lv_message(0x8CF);
+        }
+#else
         s = rec + k * 2;
         if (s[37] > 1) {
             x003_msg_arg_set(SPELL_UGET(&s[36]), 4);
@@ -1842,6 +1858,7 @@ ORIG(0x06057674) s32 x008_field_levelup(s32 unit)
             x003_msg_arg_set(SPELL_UGET(&s[36]), 4);
             x008_lv_message(0x8CF);
         }
+#endif
     }
     if (g[2]) {
         x003_msg_arg_set(unit, 1);
@@ -2008,7 +2025,7 @@ caster:
             return -1;
         }
         who = r;
-        if (SPELL_UGETI(x002_record_stub(who), 36))
+        if (SS_ID(who, x002_record_stub(who), 0))     /* (the first slot, as the original: X021's pick refuses a unit without it) */
             break;
     }
     for (;;) {
@@ -2020,7 +2037,7 @@ caster:
             x008_menu_redraw(who, 1);
             goto caster;
         }
-        sp = SPELL_UGETI(x002_record_stub(who), 36 + s * 2);
+        sp = SS_ID(who, x002_record_stub(who), s);     /* (X021's entry s is slot s) */
         if (!(x002_spell_row_stub((s16)sp)[1] & 0x80)) {
             x008_prompt(0x959);
             x008_wait_abc();
@@ -2625,9 +2642,9 @@ ORIG(0x0605907C) s32 x008_info_panel(s32 u, s32 mode)
                 ICONS(i, k) = -1;
             }
     }
-    for (i = 0; i <= 3; i++) {
-        sp = SPELL_UGETI(x002_record_stub(u), 36 + i * 2);
-        lv = x002_record_stub(u)[37 + i * 2];
+    for (i = 0; i < SS_SHOWN; i++) {
+        sp = SS_ID(u, x002_record_stub(u), i);
+        lv = SS_LV(u, x002_record_stub(u), i);
         if (sp) {
             x017_level_marks(MW(5), 0x0605C9F0 + 112 * i, lv, 44, 17 + 24 * i, 0);
             x003_text_at(sp + 0x4D2, MW(5), 6, -2 + 24 * i);
@@ -2655,8 +2672,8 @@ ORIG(0x06059258) s32 x008_list_panel(s32 u, s32 kind)
         for (i = 0; i <= 3; i++)
             l[i] = MEMS16(x002_record_stub(u) + 48 + i * 2);
     else
-        for (i = 0; i <= 3; i++)
-            l[i] = SPELL_UGETI(x002_record_stub(u), 36 + i * 2);
+        for (i = 0; i < SS_SHOWN; i++)
+            l[i] = SS_ID(u, x002_record_stub(u), i);
     x008_list_draw(MW(2), l, 41, 44, mode);
     return 0;
 }

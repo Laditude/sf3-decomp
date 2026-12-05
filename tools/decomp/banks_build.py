@@ -367,6 +367,17 @@ def item_text_hole():
         return ITEM_TEXT_ROOM
 
 
+def spell_slots_ext():
+    """(5 Dec 2026) OPT_SPELL_SLOTS on (HYBRID_EXTRA_CFLAGS): (SS_EXT_AT, SS_EXT_BYTES, 0) from the source's spell_slots.h, the
+    RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
+    if '-DOPT_SPELL_SLOTS=1' not in os.environ.get('HYBRID_EXTRA_CFLAGS', '').split(): return None
+    h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
+    at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
+    n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
+    if not (at and n): sys.exit('spell_slots.h: SS_EXT_AT / SS_EXT_BYTES not found')
+    return (int(at.group(1), 16), int(n.group(1)), 0)
+
+
 def item_icons():
     """(the image's ITEM_CG.DAT, [ITEM_CG offset of ids 300-317]): each appended item's icon from its source disc's
     ITEM_CG.DAT (the bytes from its offset to the next one in that disc's X011 table); where S3's ITEM_CG.DAT holds
@@ -1052,6 +1063,11 @@ def relink(a):
                            {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM, 'X014': S2_X014_ROOM,   # no items' text)
                             'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
     relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, item_text_hole())}
+    # OPT_SPELL_SLOTS (5 Dec 2026, decomp/include/spell_slots.h): the record's extension (the spell slots 5-7 of the 60
+    # characters) is RAM reserved in 1ST's relinked room, SS_EXT_AT for SS_EXT_BYTES: kept out of 1ST's layout and zero-filled
+    # (a third element). The packed 1ST has code there, so 1ST must relink (checked below)
+    ss_ext = spell_slots_ext()
+    if ss_ext: relink_modules.HOLE['1ST'] = ss_ext
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
     # the PINs from a scan of this copy's C over this packed build (its own, beside the relinked modules: S3's
@@ -1060,6 +1076,8 @@ def relink(a):
     for f in glob.glob(os.path.join(out, '*.BIN*')): os.remove(f)      # (a module that fails below keeps no older build)
     # (1ST too since 24 Nov 2026: its pins keep their addresses, a jump where its C doesn't fit there; OPEN_ISSUES O17)
     man, bad = relink_modules.relink_all(sorted(build_modules.MODULES), out, pins)
+    if ss_ext and '1ST' in bad:
+        sys.exit(f'OPT_SPELL_SLOTS: 1ST did not relink, so the spell slots\' RAM at {ss_ext[0]:08X} is code in the packed 1ST')
     json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     stamp(out)
     write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())     # (with the start scenes: the build record)
