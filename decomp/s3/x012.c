@@ -4286,20 +4286,29 @@ ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *a
             continue;
         }
         if (c > 5) continue;
+#if OPT_FIX_STATUS_CASTERS_ALL
+        /* OPT_FIX_STATUS_CASTERS_ALL: the monster's status slot (x012_status_slot above) first tries the status rule as a kind 5
+         * (st bit 1: once a turn), and when it finds nothing the damage spell follows as before (below) */
+        if (c == 1 && !(st & 1) && x012_hook34_empty() && x012_status_slot(unit, k)) {
+            st |= 1;
+            c = 5;
+        }
+#endif
         k = c == 1 ? 2 : c == 2 ? 4 : c == 3 ? 0x20 : c == 4 ? 8 : 0x10;   /* the kind's bit */
         if (st & k) continue;
         st |= k;
 #if OPT_FIX_STATUS_CASTERS
         if (c == 5 && x012_hook34_empty()) {       /* the scene supplies no status rule: S1's (above), at the same depth */
             if (CALL5_PUSHED(x012_ai_status, unit, cost, attr, act, ctx) == 1) return 1;
-            continue;
-        }
-#endif
 #if OPT_FIX_STATUS_CASTERS_ALL
-        if (c == 1 && !(st & 1) && x012_status_slot(unit, k)) {   /* the monster's status slot (above): the rule first, else magic as before */
-            st |= 1;
-            if (x012_hook34_empty() ? CALL5_PUSHED(x012_ai_status, unit, cost, attr, act, ctx) == 1
-                                    : CALL5_PUSHED(scene_hook34, unit, cost, attr, act, ctx) == 1) return 1;
+            if (!(st & 1)) continue;                /* a real kind-5 slot: the next pick */
+            c = 1;                                  /* the status slot found no one: its damage spell, as before */
+            k = 2;
+            if (st & k) continue;
+            st |= k;
+#else
+            continue;
+#endif
         }
 #endif
         if (c <= 2) r = CALL6_PUSHED(x012_ai_magic, unit, cost, attr, act, ctx, c - 1);   /* magic, mode 0; 2: mode 1 (breath) */
