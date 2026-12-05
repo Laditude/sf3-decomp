@@ -2532,7 +2532,11 @@ ORIG(0x06058BB0) NO_TABLES s32 x008_list_page(s32 top, u32 page)
         x003_style_reset();
         x003_text_at(0x8B, MW(0), 10, -4);
         x003_text_at(0x8C, MW(0), 0x60, -4);
+#if OPT_FIX_LEVEL_LABEL
+        x003_string(0x0605A6E0, MW(0), 0xBA, -4);       /* "LV" on the disc (0x06058B98): the item info's own "L" (FIX_LEVEL_LABEL) */
+#else
         x003_string(0x06058B98, MW(0), 0xBA, -4);
+#endif
         for (i = 0, y = 14; i < rows; y += 15) {
             who = m[start + i];
             LIST_NAME(who, y);

@@ -506,6 +506,9 @@ ORIG(0x0609E570) void x015_gauge_task(void)
 ORIG(0x0609F3C0) s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side)
 {
     s32 tw = 0, a = 0, b = 0;
+#if OPT_FIX_LEVEL_LABEL
+    LVL_L_DECL;
+#endif
     x003_export6(w);
     x003_export24();
     if (side == 0 || side == 1) {
@@ -529,7 +532,12 @@ ORIG(0x0609F3C0) s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side)
         if (HPD_ENEMY(s3_unit_record(unit))) a = b = 0x7FFF;      /* Hidden HP: an enemy's two numbers print as ??? */
         if (*flag == 0) {
             s32 x;
+#if OPT_FIX_LEVEL_LABEL                         /* "LV" on the disc: an "L" built here (FIX_LEVEL_LABEL) */
+            LVL_L_SET();
+            x003_export16(LVL_L_STR, w, tw + 8, -2);
+#else
             x003_export16(0x0609F3B4, w, tw + 8, -2);
+#endif
             x = tw + (s3_unit_record(unit)[0x13] > 9 ? 20 : 12);
             x003_export19(s3_unit_record(unit)[0x13], 2, w, x, -2);
         }
