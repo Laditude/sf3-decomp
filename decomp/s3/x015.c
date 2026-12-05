@@ -4,6 +4,11 @@
 #include "sf3.h"
 #include "hp_display.h"   /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the combat HUD */
 
+/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
+#if OPT_FIX_LEVEL_LABEL
+DATA_AT(0x0609F3B4) const u8 x015_level_label_F3B4[2] = { 'L', 0 };     /* "LV", the combat window level line */
+#endif
+
 /* variables after the file's end (nothing outside X015 refers to them) */
 #define X015_FF00 MEM32(0x0609FF00)
 #define X015_FF05 MEMS8(0x0609FF05)

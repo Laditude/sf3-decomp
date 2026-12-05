@@ -79,6 +79,15 @@
 #include "battle_prep.h"
 #include "wide_classes.h"   /* CLS_REC: the member panel's class name (the PC's 16-bit classes; wfix 2 Dec 2026) */
 
+/* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
+#if OPT_FIX_LEVEL_LABEL
+#define LV_LOW "L"
+#define LV_UP "L"
+#else
+#define LV_LOW "Lv"
+#define LV_UP "LV"
+#endif
+
 /* ---- the engine ------------------------------------------------------------------------------------------------ */
 /* 1ST (each pinned at its address in the relinked builds, or reached through a jump there: bprep_build.py checks the
  * image's 1ST map) */
@@ -1099,7 +1108,7 @@ static void member_draw(s32 m)
     x003_colour(COL_CLASS);
     x003_text_at(0x19F + CLS_REC(r), S.mwin, 92, TOP_Y);
     x003_colour(COL_NAME);
-    x003_string("Lv", S.mwin, 196, TOP_Y);
+    x003_string(LV_LOW, S.mwin, 196, TOP_Y);
     value(r[R_LEVEL], 232, TOP_Y, COL_NAME);
     x003_colour(COL_GREY);
     x003_string("HP", S.mwin, L_LABEL, ROW(0));
