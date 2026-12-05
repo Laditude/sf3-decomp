@@ -8,6 +8,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: FPV_STATE, FPV_ACTIVE, FPV_EYE */
 #include "first_person_view_scenes.h"  /* OPT_FIRST_PERSON_VIEW: fpv_outdoor, the towns and outdoor maps (FP1) */
+#include "first_person_view_night.h"   /* OPT_FIRST_PERSON_VIEW: fpv_night, the scenes whose first-person sky is the night (FP8) */
 
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a set of values tested as such (GCC's bit
                                                                       test needs libgcc's variable shift) */
@@ -1378,7 +1379,9 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
  * FP1 (round 89): all of it only in a town or outdoors (first_person_view_scenes.h fpv_outdoor of the active bank's scene, GS
  * +0x10): indoors B + Y is the game's own and FPV_ACTIVE 0, the wish kept. FP3: a message talk begun while the view was in force
  * (the region word +20, X008 x008_field, and flag 0x137, X008 x008_talk) keeps it, as FPV_TALK, over the talk's cutscene flag
- * and scripted camera; the yaw held through it is put back when it ends */
+ * and scripted camera; the yaw held through it is put back when it ends. FP6 (round 92): an examining (the region word +24 set, X008
+ * x008_field, from a facing press or the menu's Search) keeps it the same way unless a scripted camera is on (a story function). FP8: bit 2
+ * of FPV_ACTIVE (FPV_NIGHT) while fpv_night (first_person_view_night.h) holds, for X003's x003_sky_set */
 HELPER(0x0603D0A0)
 ORIG(0x0603D0A0) u32 x005_fp_input(void)
 {
@@ -1386,7 +1389,7 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
     s32 *n = (s32 *)0x06041820;
     u32 mask = MEM16(gs + 0x10A);
 #if OPT_FIRST_PERSON_VIEW
-    u32 was = MEM8(FPV_ACTIVE), talk;
+    u32 was = MEM8(FPV_ACTIVE) & 3, talk;
     u32 *rg = (u32 *)MEM32(FPV_REGIONS);
     MEM8(FPV_ACTIVE) = 0;
 #endif
@@ -1401,10 +1404,11 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
                     MEM8(FPV_STATE) = MEM8(FPV_STATE) == FPV_ON ? 0 : FPV_ON;
                 MEM16(gs + 0x10C) = 0;
             }
-            talk = was && rg && rg[5] && gs[0x350 + (0x137 >> 3)] & 1 << (0x137 & 7);
+            talk = was && rg && ((rg[5] && gs[0x350 + (0x137 >> 3)] & 1 << (0x137 & 7))
+                                 || (rg[6] && !(gs[0x350 + (0x10C >> 3)] & 0x30)));   /* FP6: examining as a talk */
             if (MEM8(FPV_STATE) == FPV_ON && MEM32(CAMERA_TARGET) && (talk || (!(gs[0x350 + (0x10C >> 3)] & 0x30)
                 && !(gs[0x350 + (0x116 >> 3)] & 1 << (0x116 & 7) && gs[0x350 + (0x104 >> 3)] & 1 << (0x104 & 7))))) {
-                MEM8(FPV_ACTIVE) = talk ? FPV_TALK : 1;
+                MEM8(FPV_ACTIVE) = (talk ? FPV_TALK : 1) | (fpv_night(BANK_ACTIVE, MEM16(gs + 0x10), gs + 0x350) ? FPV_NIGHT : 0);
                 MEM16(gs + 0x10A) = 0;
                 if (!talk && was == FPV_TALK)
                     MEM16(CAMERA_YAW) = MEM16(FPV_YAW);
@@ -1452,7 +1456,7 @@ ORIG(0x0603EA70) void x005_fp_view(u32 mask)
     if (MEM8(FPV_ACTIVE)) {
         if (MEM32(o + 108))                 /* the camera's rig follows the leader (+108, X008 x008_map_enter), held */
             o = (u8 *)MEM32(o + 108);       /* in the camera's bounds: the eye is the leader's own place */
-        if (MEM8(FPV_ACTIVE) == FPV_TALK)   /* a talk: the view held where it was, the actors turned by the talk */
+        if ((MEM8(FPV_ACTIVE) & 3) == FPV_TALK)   /* a talk: the view held where it was, the actors turned by the talk */
             MEM16(CAMERA_YAW) = MEM16(FPV_YAW);
         else {
             MEM16(FPV_YAW) = MEM16(CAMERA_YAW);

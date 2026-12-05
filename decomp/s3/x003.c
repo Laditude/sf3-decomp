@@ -1976,8 +1976,8 @@ static inline __attribute__((always_inline)) void x003_sky_set(s32 k)
     s32 i, c, v;
     u32 want, now = MEM32(0x060FFD6C);
 #if OPT_FIRST_PERSON_VIEW
-    if (k < 0 && MEM8(FPV_ACTIVE))      /* the field's first person (FP2): the day sky (the field has no battle kind) */
-        k = 0;
+    if (k < 0 && MEM8(FPV_ACTIVE))      /* the field's first person (FP2): the day sky (the field has no battle kind); FP8: the night sky on the night list */
+        k = MEM8(FPV_ACTIVE) & FPV_NIGHT ? 2 : 0;
 #endif
     want = k < 0 ? 0x12F2CF00 : 0x92F2CF00;
     for (i = 0; i < 240; i++) {
