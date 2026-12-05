@@ -105,3 +105,5 @@ DIFFICULTY_ALWAYS
 RESERVES_IN_SHOPS
 PD_FRIENDSHIP_RATES
 PD_SPECIALS
+# monsters cast their status spells (round 90 XS6, 5 Dec 2026; Core bug fix)
+FIX_STATUS_CASTERS

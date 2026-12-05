@@ -1119,6 +1119,9 @@ item.stat-cap-fix.changes	An unpromoted class's level-up gain that would pass a 
 item.stat-cap-fix.description	When a level-up gain would take an unpromoted character's stat past its cap (HP 999, others 250), the game adds only the excess (current + gain - cap) instead of what is left to the cap (cap - current), as the promoted rule does. So the stat lands short of the cap (245 + 8 gives 248, not 250) or, from closer in, above it (248 + 8 gives 254). X031 0x0604D038 and X033 0x06078874; BUGS_AND_FIXES section 1.\n\nNo character gets that close before promotion in the original, so it never shows there; mods that raise growth (Growth Randomizer, Class Randomizer) would hit it. This fix stops the stat at its cap.
 item.stat-cap-fix.name	Stat cap on level-up
 item.stat-cap-fix.summary	A level-up that would take a stat past its cap stops at the cap.
+item.status-casters-fix.description	Scenario 1 had a rule for monsters' status spells (Slow, Dispel, Confuse, Sleep, Charm). Scenarios 2 and 3 moved it into each battle's own files, and none of their battles supplies it, so Scenario 3's Chimeras (Sleep), Zai Ninjas, Rainblood Bishops and High Shinobi (Confuse) never cast them. With this fix they do, with Scenario 1's rule: the strongest level their MP pays for, on the first of your units in reach that isn't already affected. The Premium Disc's battles that have their own rule keep it.
+item.status-casters-fix.name	Status casters
+item.status-casters-fix.summary	Monsters given a status-spell action cast their Sleep and Confuse.
 item.stha-music.description	Adds the music from Shining the Holy Ark to the music library. Required by Revised Soundtrack.
 item.stha-music.name	StHA Music
 item.stha-music.notes	Needs a Shining the Holy Ark (USA) disc as an optional input. The builder's disc list is a fixed set (the four Shining Force III discs), so that optional disc is not wired in yet; it is recorded here until the disc list can take it.

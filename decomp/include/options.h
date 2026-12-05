@@ -46,6 +46,17 @@
 #define OPT_FIX_PD_YASHA_RULE 0
 #endif
 
+/* X012 0x06077EB4 (x012_ai_action_slots) and a helper at 0x06075218 (x012_ai_status): a monster's action slot of kind 5
+ * (status spells) calls the battle scene's stub 34, which no S2 or S3 battle supplies (the default answers 0), so S3's
+ * kind-5 monsters (Chimera, Zai Ninja, Rainblood Bishop, High Shinobi; battles 313-333) never cast Sleep or Confuse.
+ * With the switch, where the stub is that default, S1's rule runs instead (the PD's P02 copy the reference: the highest
+ * level the MP pays for, Slow / Dispel / Confuse / Sleep / Charm in spell order, the first hostile unit in reach not
+ * already under it); a scene that supplies its own (the PD's P02 / P03) keeps it. The owner, round 90 XS6 (5 Dec 2026):
+ * a bug fix. Definitive */
+#ifndef OPT_FIX_STATUS_CASTERS
+#define OPT_FIX_STATUS_CASTERS 0
+#endif
+
 /* X033 0x0607C965 and X031 0x06051129 (data, the two copies of the class rows the level-up reads): Garosh's second-promotion
  * (class 0x4C) HP curve entry 6, the level-30 value, 0x0C (12) on the disc (the curve is 61 71 81 91 101 12 161: he lost
  * HP from level 20 to 29), becomes 0x79 (121). A data byte, no function. BUGS_AND_FIXES "Garosh"; Work/analysis/
