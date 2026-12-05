@@ -361,6 +361,9 @@ class FP:
             self.run(20)
             self.shot('after_door')
             st, act, k = self.state(), h.read(FPV_ACTIVE, 1)[0], self.kind()
+            if self.flag(0x103):                     # the exit started a battle: first person off there, the wish kept
+                return self.check(act == 0 and st[0] == FPV_ON, f'door: the exit started a battle (scene {self.where()}): first person '
+                                  f'off in battle ({act}), the wish kept ({st[0]:#04x})')
             if k[0] == 'indoor':                     # (FP1) indoors: suspended, the wish kept; then back out
                 self.check(st[0] == FPV_ON and act == 0 and f is not None and not self.sky(),
                            f'door into an indoor scene ({k[1]}, {k[2]}; idle at {f}): first person suspended ({act}), the wish kept '
@@ -452,11 +455,14 @@ class FP:
             self.shot('after_event')
             act = h.read(FPV_ACTIVE, 1)[0]
             seen = self.log[k0:]
+            inside = self.kind()[0] == 'indoor'
+            if inside: self.say(f'  the event took the party indoors: scene {self.where()[1]} ({self.kind()[1]}, {self.kind()[2]})')
             self.say('  during the event (frame, active, flags 0x103/0x116/scripted camera, scene):')
             for fr, ac, fl, sc, st in seen[:30]:
                 self.say(f'    {fr}: active {ac}, flags {fl}, scene {sc}')
-            self.check(f is not None and act == 1 and self.state()[0] == FPV_ON,
-                       f'event: {"suspended at frame " + str(sus) if sus else "no suspension seen"}; after it (idle at {f}) first person back ({act}), wish {self.state()[0]:#04x}')
+            self.check(f is not None and act == (0 if inside else 1) and self.state()[0] == FPV_ON,
+                       f'event: {"suspended at frame " + str(sus) if sus else "no suspension seen"}; after it (idle at {f}) first person '
+                       f'{"suspended indoors" if inside else "back"} ({act}), wish {self.state()[0]:#04x}')
             return True
         return self.check(False, 'event: no step-on cell ran anything' if n else 'event: no step-on cell with a clear way')
 
@@ -512,7 +518,14 @@ class FP:
         """(fpv2) the 3D Control Pad (libretro_host set_pad('3d')): the stick pushed up, then right, with first person on (fp) or
         off (the game's own analogue walk, a control); with fp also the analogue triggers (no digital L / R bit) turning the view"""
         h, t0 = self.h, 'first person' if fp else 'normal camera'
+        h.set_pad('3d'); self.run(30)           # plugged in for this case only: its buttons map differently (settle's taps)
+        self.say(f'  port 1: the 3D Control Pad (analogue mode) plugged in ({t0})')
         self.check(h.read(0x06023AC3, 1)[0] == 1, f'3D pad ({t0}): the game sees an analogue pad (0x06023AC3 = {h.read(0x06023AC3, 1)[0]})')
+        try: self._stick(fp, t0)
+        finally: h.set_pad('digital'); self.run(30); self.say('  port 1: the Control Pad again')
+
+    def _stick(self, fp, t0):
+        h = self.h
         for x, y, t, off in ((0, -0x7FFF, 'stick up', 0), (0x7FFF, 0, 'stick right', 0x4000), (0, 0x4000, 'stick half down', 0x8000)):
             a = self.lead()
             if a is None: self.settle(4000, 30); a = self.lead()
@@ -569,7 +582,6 @@ class FP:
 
     def go(self):
         h = self.h
-        if self.a.pad == '3d': h.set_pad('3d'); self.say('port 1: the 3D Control Pad (analogue mode)')
         if not self.boot(): self.fails += 1; return
         if 'early' in self.a.cases: self.early()
         f = self.settle()
@@ -591,12 +603,18 @@ class FP:
                        f'sky {h.r32(SKY_REG):#010x})')
             if not self.through_exit(want='outdoor'): return
             self.shot('normal_outdoors')
+            self.arrived = True
+            if not self.a.wall_path:                 # straight on from the arrival: away from the door just used
+                f = self.lead()['face']; self.a.wall_path = f'{f:04x}'
         # B alone
         reg = h.r32(NV.REGIONS_PTR)
         for _ in range(3): self.tap('A', 10)
         busy = any(h.read(reg, 28)) if 0x06000000 <= reg < 0x06100000 else None
-        self.check(not busy and NV.text_state(h) is None and NV.is_idle(h),
-                   f'B alone in the field: nothing opens (region words {"set" if busy else "clear"}, text {NV.text_state(h)})')
+        ok = not busy and NV.text_state(h) is None and NV.is_idle(h)
+        t = f'B alone in the field: nothing opens (region words {"set" if busy else "clear"}, text {NV.text_state(h)})'
+        if getattr(self, 'arrived', False) and busy and NV.text_state(h) is None:
+            self.say(f'  {t}: the arrival cell region word still set (the leader stands where the door put it); not a check here')
+        else: self.check(ok, t)
         # Y alone (normal camera): the yaw back to GS +0x114
         self.turn_to((self.yaw() + 0x3000) & 0xFFFF)
         self.tap('X', 30)
