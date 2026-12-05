@@ -4166,7 +4166,7 @@ ORIG(0x0607B840) void x012_vote_low_hp_pct(const s16 *ids, s16 n, s16 *votes)
 /* 1 when the battle scene's stub 34 (0x0605E198) is the default: its code, or its jump's (D001 402B 0009: mov.l
  * @(4,pc),r0; jmp @r0; nop, the target word at +8), is rts; mov #0,r0 (000B E000). So in every S2 and S3 battle, the PD's
  * but P02 and P03, and the S1 battles the port converts (tools/port/s1layout.py's default); anything else is the scene's */
-static inline s32 x012_hook34_empty(void)
+static inline __attribute__((always_inline)) s32 x012_hook34_empty(void)
 {
     const u16 *s = (const u16 *)0x0605E198;
     if (s[0] == 0xD001 && s[1] == 0x402B && s[2] == 0x0009)
