@@ -498,7 +498,12 @@ class BS(RP.Run):
             self.pick_member(who)
         if not self.pump(self.slot_pick_up, 900, 'the slot picker'): return self.check(False, 'Temper: no slot picker')
         self.pick_slot(who, 0)
+        self.pump(self.question_up, 1500, 'the price question', yes=False)
+        self.run(20); self.shot('temper_price')
         self.pump(lambda: self.gold() != g0, 2400, 'the payment', yes=True)
+        self.run(60); self.shot('temper_paid')
+        self.pump(lambda: NV.text_state(h) == 'wait', 600, 'the done line', wait_tap=False)
+        self.shot('temper_done_line')
         self.pump(lambda: NV.is_idle(h), 2400, 'the talk over', yes=False)
         self.run(30); self.shot('tempered')
         w1, att1 = h.r16(self.rec(who) + 44), self.attack(who)
@@ -514,10 +519,12 @@ class BS(RP.Run):
     def from_temper(self, a):
         """the state Temper left (OUT/temper.state, temper.json): {who, word, rank, lv, attack}"""
         import json
-        f = os.path.join(a.out, 'temper.state')
+        d = a.out if os.path.exists(os.path.join(a.out, 'temper.state')) else (a.resume or a.out)
+        f = os.path.join(d, 'temper.state')
         if not os.path.exists(f): self.check(False, 'no temper.state: run the temper case first'); return None
         self.h.load_state(open(f, 'rb').read()); self.run(10)
-        return json.load(open(os.path.join(a.out, 'temper.json')))
+        self.say(f'from the state Temper left: {f}')
+        return json.load(open(os.path.join(d, 'temper.json')))
 
     def vram_icon_has_sparkle(self, word):
         """is a VDP1 texture in VRAM an item icon (24 x 24 8-bit) of word's kind with the sparkle: the Confuse icon's top-left 8 x 8 drawn pixels
@@ -532,9 +539,12 @@ class BS(RP.Run):
         sp = r32(r32(0x06068030) + 4 * 0x0D) + 0x12A48
         c.call(0x06012FF8, sp + 0x002D0000, 0x060F0000); spark = bytes(c.read_bytes(0x060F0000, 576))
         c.call(0x06012FF8, r32(icons + 4 * (word & 0x1FF)) + 0x002D0000, 0x060F0400); plain = bytes(c.read_bytes(0x060F0400, 576))
+        c.call(0x06012FF8, r32(0x06068024), 0x060F0800); dots = bytes(c.read_bytes(0x060F0800, 64))   # the "E" mark (X021 data word 3)
         want = []
         for off in (0, 16):
             b = bytearray(plain)
+            if off:                                  # the status page's worn item: "E" top left (all 64 pixels), the sparkle top right
+                for y in range(8): b[y * 24:y * 24 + 8] = dots[y * 8:y * 8 + 8]
             for y in range(8):
                 for x in range(8):
                     v = spark[y * 24 + x]
@@ -556,7 +566,8 @@ class BS(RP.Run):
         self.tap(self.talk, 40)                                      # the field menu
         self.run(40); self.shot('field_menu')
         self.say(f'status: field menu byte {h.read(0x060304BB, 1)[0]}')
-        self.tap(self.talk, 60)                                      # its first icon: Member
+        self.tap('DOWN', 20); self.shot('field_menu_member')        # its lower icon: Member (the cursor starts on Inspect, up)
+        self.tap(self.talk, 60)
         self.run(90); self.shot('member_list')
         for k in range(12):
             hits, plain = self.vram_icon_has_sparkle(w)
