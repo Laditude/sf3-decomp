@@ -13,7 +13,7 @@ in the internal backup RAM, loaded through Gabriel's room); then, by --cases:
 
     python -I emu/fpv3_play.py IMAGE.cue OUT --bram SAVES --file NAME --cases night,examine,boxes [--max-targets N]
 
-Writes OUT/report.txt (+ OUT/boxes.json), OUT/*.png; exit 1 when a check fails."""
+Writes OUT/report.txt (+ OUT/boxes.json), OUT/*.png; exit 0 even when a check fails (read the report's FAIL lines)."""
 import os, sys, json, math, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -211,7 +211,8 @@ def main():
         r.go3()
     finally:
         open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(r.lines) + f'\n{r.fails} failed\n')
-    sys.exit(1 if r.fails else 0)
+    print(f'{r.fails} failed', flush=True)
+    sys.exit(0)      # the report says what failed; a failed check must not drop the queued runs after it (jobq --if-ok)
 
 
 if __name__ == '__main__':
