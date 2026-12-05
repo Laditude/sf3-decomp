@@ -2010,6 +2010,66 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   +0xA1 or MP 0, Confuse +0x9F, Sleep +0x9E, Charm +0xA4); act = {1, spell, level, count from
   list_spell_targets export 0x060700D8 (centre, spell, level, out, [attr])}, path export 0x06070150 (u, cx,
   cy, ctx, [mm, attr]). PD P10's Darksol casts Confuse L3 from its own stub 19.
+- (code + data, 5 Dec 2026, branch status-casters) **Status casters: who has what, and `OPT_FIX_STATUS_CASTERS`** (the owner's
+  round 90 XS6). *Who:* monsters with a kind-5 slot: 0x6D Chimera (Sleep; S3 X1BTL316, 319, 320, 333), 0x79 Zai Ninja
+  (Confuse; 313), 0xAC Rainblood Bishop (Confuse; 317; the PD's P03), 0xBD High Shinobi (Confuse; 324; the PD's P02); no S1 or
+  S2 monster has one. Monsters that know a status spell but have only kinds 0-2 (so never cast it, with or without the switch):
+  0x9F / 0xA1 Masked Mage (Confuse; S3 302-304, 311; S2 212, 213, 216-218), 0x38 Master Mage and 0x39 Skull Mage (Sleep; S1
+  113-115, 133, 198; S2 219, 220, 222), 0xA7 Produn (Slow; S3 311), S1's 0x79 Aspinia Mage (Confuse; S1 125); the PD's Darksol
+  (Confuse, its own stub 19). *Stub 34:* the 40 S3 battle files X1BTL301-340 and S2's 31 have the default (`d001 402b 0009
+  0009` jumping to `000B E000`, rts; mov #0,r0); the PD's P02 and P03 supply the rule; the S1 battles the port converts get the
+  default (tools/port/s1layout.py DEFAULTS). *What the owner saw* (a Masked Mage casting Confuse in S3's third battle,
+  X1BTL303, "around Unified 60 or 130"): not this engine. The Masked Mage's slots are [1, 1, 1, 1, 1, 0], kind 1 is
+  `x012_ai_magic` mode 0, which takes only damage spells (x012_castable kind 0), so neither the original nor any decomp
+  build casts its Confuse. The SF3X unified test images (from build 76, unified97-131, 16-20 Oct 2026) carried SF3X's
+  cartridge status AI (`patches/sf3x/src/cart/ai_status.c`, on by default; research only, nothing taken): it gave every
+  monster that knows Slow / Dispel / Confuse / Sleep / Charm a kind-5 last slot and supplied the rule, so the Masked Mage cast
+  there. *The switch* (5 Dec 2026): `x012_ai_action_slots` (0x06077EB4), for a kind-5 pick, tests stub 34 (`x012_hook34_empty`:
+  its code, or its jump target's, is `000B E000`); when it is the default it calls `x012_ai_status` (S1's rule as the PD's
+  P02 copy, 0x06060C64, has it: `x012_castable(unit, 1, sp, 1)`, `x012_unit_move_range`, `x012_list_candidates` mode 2,
+  per spell `x012_spell_reach`, per candidate `x012_best_attack_cell` and the status bytes, then `x012_list_spell_targets` round
+  the target and `x012_path_to`) through CALL5_PUSHED at the original's depth (0x34 below the frame top, ctx pushed), else
+  the scene's stub as before. HELPER 0x06075218 (x012_deploy_monsters' dead tail); the C is 460 bytes against that 308-byte
+  slot, so --pack moves it (Definitive S3 bank: to 0x06074084); `x012_ai_action_slots` 388 -> 496 bytes of its 516 (its frame
+  now exactly 0x30, STACK_AT pads nothing). Off, X012 is byte-identical. *The buff step (stub 33, 0x0605E18C,
+  `x012_ai_scene_strategy` 0x060780B8 in all four class lists):* S1's lists have the inline buff rule there (0x0607B3F0:
+  Attack 0x0B and Support 0x07 only); no S1, S2, S3 or PD monster knows either spell, so no monster loses a cast; only force
+  members under the AI (guests, an AI-led member) never buff in S2 / S3 / the PD. Not built (the owner decides).
+- (code + data, 5 Dec 2026, branch status-casters) **`OPT_FIX_STATUS_CASTERS_ALL`: the monsters that know a status spell but have no status action** (the owner,
+  round 92 XS6b: "yes, all enemies that have status magic have it for a reason and should be able to cast it. This will affect
+  balancing but that's acceptable"). *Who, by rule* (X019 records: spells +0x14, 3 pairs; action slots +0x44..+0x49, unit +0x54..):
+  a monster with one of Slow 8, Dispel 0xC, Confuse 0xD, Sleep 0xE, Charm 0xF among its spells and no slot of kind 5. A scan of
+  the four discs' X019 tables finds: Master Mage 0x38 and Skull Mage 0x39 (Sleep; S1, S2, S3, PD), S1's Aspinia Mage 0x79
+  (Confuse), Masked Mage 0x9F (S2, S3, PD) and 0xA1 (S3, PD; Confuse), Produn 0xA7 (Slow; S3, PD), the PD's Darksol 0x7F
+  (Confuse 3; his battle P10 also casts it from its own stub 19). All have the slots [1, 1, 1, 1, 1, 0] but Produn
+  [0, 0, 0, 0, 1, 0] and Darksol [2, 2, 1, 1, 1, 0]. A rule, not a list of ids, because the data decides and a list would go
+  stale with the data editor; the cost is one small helper function, no table. *How:* `x012_ai_action_slots` (0x06077EB4), for a pick of kind 1 when the scene's stub 34 is the default and `st` bit 1
+  (free until now) is clear, asks `x012_status_slot(unit, slot)` (HELPER 0x06075218, x012_deploy_monsters' dead tail; 1 when the
+  slot is the unit's LAST kind-1 slot, none of its six slots is kind 5, and one of its three spells is Slow, Dispel, Confuse, Sleep or
+  Charm); if so it sets the bit and treats the pick as kind 5, so it goes through the existing kind-5 call (`x012_ai_status`, CALL5_PUSHED
+  at the original's depth). When that finds nothing, bit 1 tells it was the status slot (a real kind 5 never sets it): the pick goes on as
+  kind 1, damage magic, as before (once per turn, the kind bit 2), so no monster loses a damage cast. A scene with its own stub 34 (the PD's
+  P02, P03) is left alone. Cost: `x012_status_slot` 120 bytes (--pack moves it from its 96-byte slot), `x012_ai_action_slots` 496 -> 620
+  (over its 516-byte slot: --pack moves it to 0x0607B2D0 in the Definitive S3 bank), frame still exactly 0x30 (a second call site for the
+  rule made it 0x34, so the existing one is shared); X012's free space 6,892 -> 6,624 bytes (largest part 948). With the switch on
+  `x012_ai_status` is at 0x06075278 (the helper takes the first 0x60 bytes of the tail; --pack moves the rule either way). *Why the last kind-1 slot:* the owner said "in place of one of its damage-magic actions"; the last slot
+  keeps the earlier ones' weights and is where SF3X put the status action. Produn (one kind-1 slot) tries Slow first
+  and keeps its damage spell when no unit is in reach. *Does a status land?* See the next entry.
+- (code + emulator, 5 Dec 2026, branch status-casters) **Does a monster's status cast land? Yes: the game's own roll decides, and the first proof read the wrong byte.**
+  msc2 saw three casts leave the targets' status bytes at 0. Evidence (`emu/status_casters_play.py --trace`, `emu/status_casters_roll.py`:
+  the planned cast saved, then replayed under different values of 1ST's random seed 0x060FFF3C, on the Definitive image from the owner's
+  chapter-4 save, battle scene row 16 = X1BTL313, a SYNTHETIC entry): (1) the casts execute: MP drops after ~130-250 frames (Chimera Sleep
+  12 -> 6, Zai Ninja Confuse 36 -> 30); the Chimera "second cast, MP 12 -> 12" of msc2 never existed: the action record at a turn's first
+  frame is still the last unit's, so a stale record had been taken for a cast (the harness now accepts a record only after the turn's own
+  reset to 99). (2) X013 resolves them: X013's resisted flag 0x06087EA2 and hit count 0x06087EB8 show the roll's outcome, 1 / 0 (resisted)
+  in some replays and 0 / 1 (hit) in others. (3) The Zai Ninja's Confuse is **level 1, and Confuse at level 1 is Illusion** (record
+  +0xA0, "x013_confuse" status command 56, x013 `CONFUSE_L2` is ACT_LEVEL == 1, the 0-based level 1 = spell level 2): the harness had
+  read +0x9F (full Confuse, only a level-2 cast) and +0x9D, 0x9E, 0xA1, 0xA4. With +0xA0 read, the Zai Ninja's Illusion landed on
+  character 49 (stack 3) in 6 of 8 replays; the game's chance for luck 5 at level 1 is 79 % (*0x0608725C row, `x013_confuse`:
+  a roll of 1-100 above the chance resists), 6 of 8 fits it. The rule, like S1's, doesn't look at the target's resistance
+  or at which status its level gives: `x012_ai_status` skips a target with Confuse (+0x9F) already, not Illusion (+0xA0), so a
+  level-1 caster may Illusion the same unit again; and against a luck-9 target the tables give Sleep, Charm and level-2 Confuse chance 0
+  (*0x06087264 row 9: 0, 0), a cast that can't land. Both are S1's rule as it was; neither is changed here (the owner's call).
 - (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
   (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
   entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
