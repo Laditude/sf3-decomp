@@ -10,6 +10,7 @@
 #define BS_TEMPER_MARK      0x1000
 #define BS_TEMPERED(w)      (OPT_BLACKSMITH && ((w) & BS_TEMPER_MARK))
 #define BS_TEMPER_TEXT      4                       /* X003's text colour 4: green (32, 184, 24) */
+#define BS_STORE_MSG        0x821                   /* shared line bs_store (weapon-type name 0x81B + 6): "It will lose some edge in storage, is that okay?" */
 #define BS_SPARKLE_SPELL    0x0D                    /* S3's Confuse: its spell icon's top-left 8 x 8 is the sparkle */
 
 #endif
