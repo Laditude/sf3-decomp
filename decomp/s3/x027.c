@@ -1450,7 +1450,7 @@ ORIG(0x0607AD3C) s32 x027_usable(s32 item, s32 slot, s32 mode)
         return 1;
     }
 #if OPT_BLACKSMITH
-    if (mode == 4 && BS_REFORGE == BS_TEMPER) return x027_bs_temperable(item) ? 2 : 0;   /* Temper: a shop weapon not yet tempered */
+    if (mode == 4 && BS_REFORGE == BS_TEMPER) return x027_bs_temperable(item) ? 3 : 0;   /* Temper: a shop weapon not yet tempered (3: the label +11 "Temper Item", the original's unused one) */
     if (mode == 4 && BS_REFORGE) {   /* Reforge: a crafted weapon (not cursed or locked in the hands) stands for a material */
         if ((row[3] & 9) && slot <= 1) return 0;
         return x027_bs_crafted(id) ? 2 : 0;
