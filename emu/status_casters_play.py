@@ -41,6 +41,8 @@ def main():
     ap.add_argument('--cart', default='4mb', choices=('none', '4mb'))
     ap.add_argument('--hold-hp', action='store_true', help='SYNTHETIC aid: the force\'s HP and max HP set to 999 every 30 frames, so '
                     'the new game\'s force (level 1-3) outlasts a late battle and its monsters get their turns')
+    ap.add_argument('--force-kind5', action='store_true', help='SYNTHETIC aid: every kind-5 monster six action slots (+0x54..+0x59) set to 5, so '
+                    'each of its picks takes the status rule (without it the monster picks a weapon or a spell first most turns)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     from libretro_host import Host, POKE_CORE
@@ -54,6 +56,7 @@ def main():
     blob = open(a.state, 'rb').read()
     say(f'image {a.cue}; start {a.state} (the image\'s own new game after battle 301: a real-play field)')
     if a.hold_hp: say('SYNTHETIC aid (--hold-hp): the force\'s HP and max HP held at 999 (every 30 frames); the monsters\' AI is untouched')
+    if a.force_kind5: say('SYNTHETIC aid (--force-kind5): the kind-5 monsters six action slots set to 5; everything else untouched')
     total = {}
     for row in a.request:
         total[row] = play(h, blob, row, a, say, T, lockstep, crash_handlers)
@@ -109,6 +112,9 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
                     if a.hold_hp: h.write(r + 0x10, b'\x03\xe7'); h.write(r + 0x82, b'\x03\xe7')   # SYNTHETIC aid: 999 HP
+        if a.force_kind5 and f % 30 == 0:
+            for m in range(0x80, 0xC0):
+                if h.read(rec(m) + 0x78, 1)[0] in KIND5 and h.read(rec(m) + 0x99, 1)[0]: h.write(rec(m) + 0x54, bytes([5] * 6))
         h.run(1)
         w = T.where(h)
         if entered is None and w and w[1] == row and 0x80 <= h.r32(CUR_UNIT) < 0xC0 and h.r32(CUR_UNIT) != cur0:
