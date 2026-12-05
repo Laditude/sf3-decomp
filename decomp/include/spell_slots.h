@@ -89,7 +89,7 @@ typedef struct { spell_t id; u8 lv; } ss_entry_t;
 #define SS_EXT_PAIR         4
 #define SS_EXT_UNITS        256
 #else
-#define SS_EXT_AT           0x060211BC     /* 1ST's relinked room: between its islands 0x06020D3C-0x060211BC and 0x06021364 */
+#define SS_EXT_AT           0x06020B04     /* 1ST's relinked room: the 360 bytes before its island at 0x06020C6C (no pin or island there in the builds checked, 5 Dec) */
 #define SS_EXT_BYTES        360            /* 60 characters x 3 pairs x 2 bytes */
 #define SS_EXT_ADDR         SS_EXT_AT
 #define SS_EXT_PAIR         2              /* u8 id, u8 level */

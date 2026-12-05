@@ -591,8 +591,8 @@ ORIG(0x06078554) void x026_grid_build(void)
     do {                                                                                                             \
         s32 k_;                                                                                                      \
         for (k_ = 0; k_ < SS_SHOWN; k_++) {                                                                          \
-            (f)[36 + 2 * k_] = (u8)SS_ID(id, 0, k_);                                                                 \
-            (f)[37 + 2 * k_] = SS_LV(id, 0, k_);                                                                     \
+            (f)[36 + 2 * k_] = (u8)SS_ID(id, (u8 *)0, k_);                                                                 \
+            (f)[37 + 2 * k_] = SS_LV(id, (u8 *)0, k_);                                                                     \
         }                                                                                                            \
         (void)p;                                                                                                     \
     } while (0)

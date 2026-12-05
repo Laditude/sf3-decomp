@@ -385,8 +385,8 @@ ORIG(0x060784DC) void x026_face_fill(s32 id)
     FACE_ITEM(f, 1) = *(s16 *)(x026_rec_field(id, -84) + 2);
 #if OPT_SPELL_SLOTS
     for (k = 0; k < SS_SHOWN; k++) {                  /* slots 0-3 through the accessor (the face shows four until phase 2) */
-        f[36 + 2 * k] = (u8)SS_ID(id, 0, k);
-        f[37 + 2 * k] = SS_LV(id, 0, k);
+        f[36 + 2 * k] = (u8)SS_ID(id, (u8 *)0, k);
+        f[37 + 2 * k] = SS_LV(id, (u8 *)0, k);
     }
     (void)p;
 #else
