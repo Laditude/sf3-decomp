@@ -4,8 +4,8 @@ without it, in Beetle, from one of the owner's real saves (5 Dec 2026, branch sp
     python -I emu/spell_slots_play.py side IMAGE.cue OUT --bram SAVES.bin --file NAME [--frames N] [--monkey SEED] [--battle ROW]
     python -I emu/spell_slots_play.py compare OUT_OFF OUT_ON
 
-side: the file continued as emu/reserves_play.py boots it (the only file in the internal backup RAM; the Campaign select's Scenario 3,
-Gabriel's room, Continue, the file), the field settled (npc_visit's talk / cancel taps until it idles), the random seed set to SEED_FIX
+side: the file continued as emu/blacksmith_play.py boots it (the only file in the internal backup RAM; one_room_play's boot:
+Gabriel's room, the menu's Load, the file), the field settled (npc_visit's talk / cancel taps until it idles), the random seed set to SEED_FIX
 (the same value on both images: their boots take different numbers of frames), the state kept (OUT/loaded.state), then FRAMES played with
 emu/lockstep.py play()'s input: --auto (characters on the battlefield given the AI flag, B for the text windows) and, with --monkey,
 the same random pad input in game frames as lockstep.py --monkey (a direction held, confirm or cancel tapped: the field menu, the magic and
@@ -60,16 +60,16 @@ def main():
     a = ap.parse_args()
     if a.op == 'side':
         os.makedirs(a.out, exist_ok=True)
-        frames, a.frames = a.frames, 30000            # reserves_play's boot limit is a.frames: the boot gets 30,000
+        frames, a.frames = a.frames, 30000            # blacksmith_play's boot limit is a.frames: the boot gets 30,000
         a.hq = None; a.stand_ins = None; a.join = ''; a.level = ''
         side(a, frames)
     else: compare(a)
 
 
 def side(a, frames):
-    import reserves_play as RP
+    import blacksmith_play as B                 # its boot: one_room_play's (Gabriel's room, the menu's Load, the file)
     import lockstep as L
-    r = RP.Run(a)
+    r = B.BS(a)
     if not r.boot(): sys.exit(1)
     r.settle(6000)
     h = r.h
