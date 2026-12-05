@@ -7,7 +7,7 @@ monster's action record names a status spell (Slow 8, Dispel 0xC, Confuse 0xD, S
 is made, the cast not yet resolved. Then the emulator state is saved and the turn replayed N times from it, each time with a different
 value written to 1ST's random seed (RNG_SEED 0x060FFF3C, as emu/lockstep.py holds it; the first replay keeps the seed as it was). Per
 replay: the caster's MP, every change of X013's resisted flag (0x06087EA2), hit count (0x06087EB8) and the targets' status bytes
-(+0x9D Slow, +0x9E Sleep, +0x9F Confuse, +0xA1 Silence, +0xA4 Charm) until the turn ends. The game's own roll (X013 x013_confuse /
+(+0x9D Slow, +0x9E Sleep, +0x9F Confuse, +0xA0 Illusion = Confuse at level 1, +0xA1 Silence, +0xA4 Charm) until the turn ends. The game's own roll (X013 x013_confuse /
 x013_status_54 / x013_status_60: a roll of 1-100 above the chance for the target's luck level resists) then shows as resisted in some
 replays and landed in others, in the share the luck tables give. --force-kind5 is play.py's SYNTHETIC aid (kind-5 monsters' six slots
 set to 5). OUT/report.txt; OUT/landed_<seed>.png for the first replay that landed."""
@@ -96,7 +96,7 @@ def main():
         mp1 = h.read(rec(u) + 0x84, 1)[0]
         ok = any(after[x] != before[x] for x in tg)
         landed += ok
-        say(f'replay {i} seed {seed.hex()}: turn {g} frames; caster MP {mp0} -> {mp1}; X013 (resisted flag, hits) {ev}; targets slow/sleep/confuse/silence/charm '
+        say(f'replay {i} seed {seed.hex()}: turn {g} frames; caster MP {mp0} -> {mp1}; X013 (resisted flag, hits) {ev}; targets slow/sleep/confuse/illusion/silence/charm '
             + '; '.join(f'{x:#x} {before[x]} -> {after[x]}' for x in tg) + ('  ** LANDED' if ok else ''))
         if ok and landed == 1:
             try: h.screenshot(os.path.join(a.out, f'landed_{i}.png'))
