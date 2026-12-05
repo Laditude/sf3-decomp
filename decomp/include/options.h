@@ -79,11 +79,18 @@
 /* The level label (round 92 BS14, the owner: "some incongruity between the usage of Lv and L to denote level ... unified to be L
  * everywhere as a bugfix"): the engine's own ASCII strings read "L" (X007 / X008 item info, X011 unit window, X017 summary),
  * "LV" (X008 member list, X015, X017 pages and lists, X035) or "Lv" (X026 HQ, X032 file menu) or "Level" (X018 member table);
- * with the option the six "LV" / "Lv" / "Level" data strings read "L" (data bytes, DATA_AT in each module) and the Bestiary's
- * and the battle preparation's own drawn "Lv" / "LV" read "L". The translation's text (messages 0xB0 "LV", "Level" in level-up
- * and spell lines) is not touched. Definitive */
+ * with the option the nine places that drew "LV" / "Lv" / "Level" draw "L": X017 and X008 point at their own existing "L"
+ * string (no new bytes), X015 / X018 / X026 / X032 / X035 build a two-byte "L" on the stack (LVL_L_DECL, LVL_L_SET, as
+ * x032_scen_label builds "Sync."; the strings sit inside each module's code region, which DATA_AT refuses to patch), and the
+ * Bestiary's and the battle preparation's own text say "L". The translation's text (message 0xB0 "LV", "Level" in level-up and
+ * spell lines) is not touched. Definitive */
 #ifndef OPT_FIX_LEVEL_LABEL
 #define OPT_FIX_LEVEL_LABEL 0
+#endif
+#if OPT_FIX_LEVEL_LABEL
+#define LVL_L_DECL  u8 lvl_l_[4]
+#define LVL_L_SET() (lvl_l_[0] = 'L', lvl_l_[1] = 0)
+#define LVL_L_STR   ((u32)lvl_l_)
 #endif
 
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
