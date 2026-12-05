@@ -10,11 +10,6 @@
 #include "banks.h"         /* BANK_PLACE_MSG: the scenes' names */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the second page (L / R) */
 
-/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
-#if OPT_FIX_LEVEL_LABEL
-DATA_AT(0x060883CC) const u8 x018_level_label_83CC[2] = { 'L', 0 };     /* "Level", the member table heading */
-#endif
-
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a switch

@@ -22,12 +22,6 @@
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: the unit's eight slots (SS_ID, SS_LV): the magic page lists the first four filled */
 
-/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
-#if OPT_FIX_LEVEL_LABEL
-DATA_AT(0x06088C9C) const u8 x017_level_label_8C9C[2] = { 'L', 0 };     /* "LV", the list pages heading */
-DATA_AT(0x0608B560) const u8 x017_level_label_B560[2] = { 'L', 0 };     /* "LV", the status pages */
-#endif
-
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
 #define x002_class_tier     CALLF(0x0602A1BC, s32, (s32))          /* export 37: 2 above class 71, 1 above 31 */
@@ -193,7 +187,11 @@ KEEP(0x0608B560)
 KEEP(0x0608B9C0)
 KEEP(0x0608BED4)
 KEEP(0x0608D064)
+#if OPT_FIX_LEVEL_LABEL
+#define S_LV                S_L                     /* "LV" on the disc: this module's own "L" (FIX_LEVEL_LABEL) */
+#else
 #define S_LV                0x0608B560              /* "LV" */
+#endif
 #define S_HP2               0x0608B564              /* "HP" */
 #define S_MP2               0x0608B568              /* "MP" */
 #define S_SLASH2            0x0608B56C              /* "/" */
@@ -201,7 +199,11 @@ KEEP(0x0608D064)
 #define S_MAX               0x0608B9C8              /* "MAX" */
 #define S_PLUS              0x0608BED4              /* "+" */
 #define S_TRUST             0x0608D064              /* "TrustArw_Num_Check" */
+#if OPT_FIX_LEVEL_LABEL
+#define S_LV2               S_L                     /* "LV" on the disc (FIX_LEVEL_LABEL) */
+#else
 #define S_LV2               0x06088C9C              /* "LV" */
+#endif
 #define S_HPMAX             0x06088CA0              /* "HP/MAX" */
 #define S_MPMAX             0x06088CA8              /* "MP/MAX" */
 #define S_SLASH             0x06088CB0              /* "/" */

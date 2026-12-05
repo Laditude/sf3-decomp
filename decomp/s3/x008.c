@@ -21,11 +21,6 @@
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGET, SPELL_ITEM) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV) */
 
-/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
-#if OPT_FIX_LEVEL_LABEL
-DATA_AT(0x06058B98) const u8 x008_level_label_8B98[2] = { 'L', 0 };     /* "LV", the member list header */
-#endif
-
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
                                                                       table in .rodata, outside the slots) */
@@ -2537,7 +2532,11 @@ ORIG(0x06058BB0) NO_TABLES s32 x008_list_page(s32 top, u32 page)
         x003_style_reset();
         x003_text_at(0x8B, MW(0), 10, -4);
         x003_text_at(0x8C, MW(0), 0x60, -4);
+#if OPT_FIX_LEVEL_LABEL
+        x003_string(0x0605A6E0, MW(0), 0xBA, -4);       /* "LV" on the disc (0x06058B98): the item info's own "L" (FIX_LEVEL_LABEL) */
+#else
         x003_string(0x06058B98, MW(0), 0xBA, -4);
+#endif
         for (i = 0, y = 14; i < rows; y += 15) {
             who = m[start + i];
             LIST_NAME(who, y);

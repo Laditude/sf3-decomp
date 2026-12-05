@@ -12,11 +12,6 @@
 #include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
 #include "save_text.h"    /* OPT_SAVE_UNIFIED: the offer to replace an original save (US3 B) */
 
-/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
-#if OPT_FIX_LEVEL_LABEL
-DATA_AT(0x0608B920) const u8 x032_level_label_B920[2] = { 'L', 0 };     /* "Lv", the file menu details */
-#endif
-
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
 
@@ -2663,6 +2658,11 @@ ORIG(0x0608B85C) s32 x032_fm_rows(u8 **list, u32 w)
 #define FM_LV_X             TRV(X032_FM_LV_X)
 #define FM_SCN_X            0x8A
 #endif
+#if OPT_FIX_LEVEL_LABEL
+#define FILE_LV_STR         LVL_L_STR
+#else
+#define FILE_LV_STR         0x0608B920
+#endif
 
 /* (4 Dec 2026, SY3; the owner, round 87: "A) 'Sync. <n>' in place of 'Scen. <n>' in the save list") the details' label before the
  * scenario's digit: message 0x2D ("Scen.") for every file but a Synchronology game's (SF3SYNC_nn: the list record's name at +0,
@@ -2691,6 +2691,12 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
 {
     u8 *r = list[FILES[4]];
     u32 v;
+#if OPT_FIX_LEVEL_LABEL
+    LVL_L_DECL;
+#endif
+#if OPT_FIX_LEVEL_LABEL
+    LVL_L_SET();                                /* the details' "Lv" (0x0608B920 on the disc) read "L" (FIX_LEVEL_LABEL) */
+#endif
     x003_text_clear(w);
     x003_style_reset();
     if (r[35]) {
@@ -2699,7 +2705,7 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
     } else {
         v = *(u16 *)(r + 74);
         if (v == 0xF310) {                        /* the translation: "Lv" at 88, the level at 104 (TRV) */
-            x003_string(0x0608B920, w, FM_LV_X, -2);
+            x003_string(FILE_LV_STR, w, FM_LV_X, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
             x003_number(r[71], 2, w, FM_LV_X + 16, -2);
             if (r[34])
@@ -2707,7 +2713,7 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
             x032_scen_label(r, w);
             x003_string(0x0608B930, w, 0xBA, -2);
         } else if (v == 0xF321) {
-            x003_string(0x0608B920, w, FM_LV_X, -2);
+            x003_string(FILE_LV_STR, w, FM_LV_X, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
             x003_number(r[71], 2, w, FM_LV_X + 16, -2);
             if (r[34])
@@ -2715,7 +2721,7 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
             x032_scen_label(r, w);
             x003_string(0x0608B934, w, 0xBA, -2);
         } else if (v == 0xF331) {
-            x003_string(0x0608B920, w, FM_LV_X, -2);
+            x003_string(FILE_LV_STR, w, FM_LV_X, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
             x003_number(r[71], 2, w, FM_LV_X + 16, -2);
 #if OPT_SAVE_UNIFIED
