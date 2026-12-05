@@ -1545,10 +1545,16 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
                 if (id > 59) continue;
                 ws = (const u8 *)0x0602F734 + v * 5;
 #if OPT_SPELL_SLOTS
-                /* the accessory's spell (slot 5; SS1 A): the weapon-spell row's spell at its first level (the row's level for
-                 * weapon skill level 0; an accessory has no weapon skill). The weapon keeps the original's slot 3 */
+                /* the accessory's spell (slot 5; SS1 A, SS14): the weapon-spell row's spell at one of its four breakpoint levels
+                 * (ws[1..4], the row's levels for weapon skill level 0-3; an accessory has no weapon skill) by the wearer's
+                 * level (record +0x13) and tier: breakpoint 1 below level 10 unpromoted, 2 from level 10 unpromoted, 3 from
+                 * level 10 promoted once (P1), 4 from level 20 P1 and always in the second promotion (SS_ACC_P2_BP). A 0 at
+                 * the breakpoint: the highest non-zero below it. The weapon keeps the original's slot 3 */
                 if (k == 1) {
-                    if (ws[1]) SS_EXT_SET(id, SS_K_ACCESSORY, SPELL_XGET(SPELL_PL_WSPELL, v, &ws[0]), ws[1]);
+                    lv = CLS_REC(r);
+                    i = CLS_GT71(lv) ? SS_ACC_P2_BP : CLS_GT31(lv) ? (r[0x13] >= 20 ? 4 : r[0x13] >= 10 ? 3 : 2) : (r[0x13] >= 10 ? 2 : 1);
+                    for (; i > 1 && !ws[i]; i--) ;
+                    if (ws[i]) SS_EXT_SET(id, SS_K_ACCESSORY, SPELL_XGET(SPELL_PL_WSPELL, v, &ws[0]), ws[i]);
                     continue;
                 }
 #endif

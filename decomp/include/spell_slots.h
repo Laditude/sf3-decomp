@@ -70,6 +70,7 @@
 #define SS_K_EXT            5       /* the first slot kept in the extension */
 #define SS_PERSONAL_N       3
 #define SS_SHOWN            4
+#define SS_ACC_P2_BP        4       /* the accessory spell's breakpoint (1-4) once the wearer is twice promoted (SS14; owner's sheet: A = the fourth) */
 #define SS_SLOTS            (OPT_SPELL_SLOTS ? 8 : 4)
 #define SS_CHARS            60      /* characters 0-59 have the extension */
 
