@@ -126,6 +126,8 @@ class B2(B.BS):
         self.pick_slot(who, 0)
         q = self.pump(self.question_up, 900, 'the question', yes=False)
         self.run(20); self.shot(f'{tag}_question')
+        self.say(f'  text state at the question: {NV.text_state(h)}'); self.run(150); self.shot(f'{tag}_question_late')
+        self.say(f'  text state later: {NV.text_state(h)}')
         self.check(q is not None, f'{tag}: the question is asked for the tempered weapon')
         if yes: self.answer(True, 900, lambda: h.r16(self.rec(who) + 44) != w, tag)
         else: self.answer(False, 300, lambda: False, tag + ' (No: nothing to wait for)')
