@@ -1584,6 +1584,10 @@ msg.codespace.over_core	{unit} ({name}) has no room even for Core's own changes.
 msg.codespace.over_one	{unit} ({name}) has no room for all the code your choices add. Turning off one of these makes room: {items}.
 msg.codespace.over_this	{unit} ({name}) has no room for all the code your choices add. Turning off {items} makes room.
 msg.codespace.scene_file	{disc} scene
+msg.codespace.tight_all	{unit} ({name}) is nearly full with your choices: the build may not find room for its code. Turning off these together leaves enough room: {items}.
+msg.codespace.tight_core	{unit} ({name}) is nearly full with your choices: the build may not find room for its code. The build will say for sure.
+msg.codespace.tight_one	{unit} ({name}) is nearly full with your choices: the build may not find room for its code. Turning off one of these leaves enough room: {items}.
+msg.codespace.tight_this	{unit} ({name}) is nearly full with your choices: the build may not find room for its code. Turning off {items} leaves enough room.
 msg.codespace.unit.1ST	Main program
 msg.codespace.unit.X001	Boot
 msg.codespace.unit.X002	Game state
