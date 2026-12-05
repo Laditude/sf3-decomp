@@ -2010,6 +2010,31 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   +0xA1 or MP 0, Confuse +0x9F, Sleep +0x9E, Charm +0xA4); act = {1, spell, level, count from
   list_spell_targets export 0x060700D8 (centre, spell, level, out, [attr])}, path export 0x06070150 (u, cx,
   cy, ctx, [mm, attr]). PD P10's Darksol casts Confuse L3 from its own stub 19.
+- (code + data, 5 Dec 2026, branch status-casters) **Status casters: who has what, and `OPT_FIX_STATUS_CASTERS`** (the owner's
+  round 90 XS6). *Who:* monsters with a kind-5 slot: 0x6D Chimera (Sleep; S3 X1BTL316, 319, 320, 333), 0x79 Zai Ninja
+  (Confuse; 313), 0xAC Rainblood Bishop (Confuse; 317; the PD's P03), 0xBD High Shinobi (Confuse; 324; the PD's P02); no S1 or
+  S2 monster has one. Monsters that know a status spell but have only kinds 0-2 (so never cast it, with or without the switch):
+  0x9F / 0xA1 Masked Mage (Confuse; S3 302-304, 311; S2 212, 213, 216-218), 0x38 Master Mage and 0x39 Skull Mage (Sleep; S1
+  113-115, 133, 198; S2 219, 220, 222), 0xA7 Produn (Slow; S3 311), S1's 0x79 Aspinia Mage (Confuse; S1 125); the PD's Darksol
+  (Confuse, its own stub 19). *Stub 34:* the 40 S3 battle files X1BTL301-340 and S2's 31 have the default (`d001 402b 0009
+  0009` jumping to `000B E000`, rts; mov #0,r0); the PD's P02 and P03 supply the rule; the S1 battles the port converts get the
+  default (tools/port/s1layout.py DEFAULTS). *What the owner saw* (a Masked Mage casting Confuse in S3's third battle,
+  X1BTL303, "around Unified 60 or 130"): not this engine. The Masked Mage's slots are [1, 1, 1, 1, 1, 0], kind 1 is
+  `x012_ai_magic` mode 0, which takes only damage spells (x012_castable kind 0), so neither the original nor any decomp
+  build casts its Confuse. The SF3X unified test images (from build 76, unified97-131, 16-20 Oct 2026) carried SF3X's
+  cartridge status AI (`patches/sf3x/src/cart/ai_status.c`, on by default; research only, nothing taken): it gave every
+  monster that knows Slow / Dispel / Confuse / Sleep / Charm a kind-5 last slot and supplied the rule, so the Masked Mage cast
+  there. *The switch* (5 Dec 2026): `x012_ai_action_slots` (0x06077EB4), for a kind-5 pick, tests stub 34 (`x012_hook34_empty`:
+  its code, or its jump target's, is `000B E000`); when it is the default it calls `x012_ai_status` (S1's rule as the PD's
+  P02 copy, 0x06060C64, has it: `x012_castable(unit, 1, sp, 1)`, `x012_unit_move_range`, `x012_list_candidates` mode 2,
+  per spell `x012_spell_reach`, per candidate `x012_best_attack_cell` and the status bytes, then `x012_list_spell_targets` round
+  the target and `x012_path_to`) through CALL5_PUSHED at the original's depth (0x34 below the frame top, ctx pushed), else
+  the scene's stub as before. HELPER 0x06075218 (x012_deploy_monsters' dead tail); the C is 460 bytes against that 308-byte
+  slot, so --pack moves it (Definitive S3 bank: to 0x06074084); `x012_ai_action_slots` 388 -> 496 bytes of its 516 (its frame
+  now exactly 0x30, STACK_AT pads nothing). Off, X012 is byte-identical. *The buff step (stub 33, 0x0605E18C,
+  `x012_ai_scene_strategy` 0x060780B8 in all four class lists):* S1's lists have the inline buff rule there (0x0607B3F0:
+  Attack 0x0B and Support 0x07 only); no S1, S2, S3 or PD monster knows either spell, so no monster loses a cast; only force
+  members under the AI (guests, an AI-led member) never buff in S2 / S3 / the PD. Not built (the owner decides).
 - (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
   (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
   entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
