@@ -75,8 +75,11 @@ def to_gabriel(a, lines):
     h.save_state(st)
     try: h.screenshot(os.path.join(a.out, 'gabriel.png'))
     except Exception: pass
-    ok = (seen_list is not None and nav.chosen is not None and choice == 0x10 + BANK[a.scenario]
-          and where(h)[1] == 1)
+    # (5 Dec 2026, coordinator) no scene-row check here: after the choice the chosen bank is loaded, so the row the room runs
+    # from reads as that bank's row (S3 43.4, S2 498.4 on sy34_img) while the screen is Gabriel's room playing the
+    # scenario's lines (def_s3 gabriel.png). The next step (the new game reaching the bank's scenes / S3's opening, then a
+    # battle) is the proof that the room handed over
+    ok = seen_list is not None and nav.chosen is not None and choice == 0x10 + BANK[a.scenario]
     lines.append(f'the list chosen at frame {nav.chosen}: choice byte {choice:#x} (want {0x10 + BANK[a.scenario]:#x}), the game '
                  f'state\'s word {word:#x}; Gabriel\'s room: {where(h)[1:3] if where(h) else None}')
     return ok, st
