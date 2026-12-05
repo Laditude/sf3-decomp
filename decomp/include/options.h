@@ -76,6 +76,16 @@
 #define OPT_GROWTH_SCOPE 0
 #endif
 
+/* The level label (round 92 BS14, the owner: "some incongruity between the usage of Lv and L to denote level ... unified to be L
+ * everywhere as a bugfix"): the engine's own ASCII strings read "L" (X007 / X008 item info, X011 unit window, X017 summary),
+ * "LV" (X008 member list, X015, X017 pages and lists, X035) or "Lv" (X026 HQ, X032 file menu) or "Level" (X018 member table);
+ * with the option the six "LV" / "Lv" / "Level" data strings read "L" (data bytes, DATA_AT in each module) and the Bestiary's
+ * and the battle preparation's own drawn "Lv" / "LV" read "L". The translation's text (messages 0xB0 "LV", "Level" in level-up
+ * and spell lines) is not touched. Definitive */
+#ifndef OPT_FIX_LEVEL_LABEL
+#define OPT_FIX_LEVEL_LABEL 0
+#endif
+
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
 #ifndef OPT_PD_FLYERS_STATUS40

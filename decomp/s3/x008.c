@@ -21,6 +21,11 @@
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGET, SPELL_ITEM) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV) */
 
+/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
+#if OPT_FIX_LEVEL_LABEL
+DATA_AT(0x06058B98) const u8 x008_level_label_8B98[2] = { 'L', 0 };     /* "LV", the member list header */
+#endif
+
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
                                                                       table in .rodata, outside the slots) */

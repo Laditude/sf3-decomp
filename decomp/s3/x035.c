@@ -7,6 +7,11 @@
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
+/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
+#if OPT_FIX_LEVEL_LABEL
+DATA_AT(0x06088554) const u8 x035_level_label_8554[2] = { 'L', 0 };     /* "LV", the item window */
+#endif
+
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a switch

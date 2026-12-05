@@ -12,6 +12,11 @@
 #include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
 #include "save_text.h"    /* OPT_SAVE_UNIFIED: the offer to replace an original save (US3 B) */
 
+/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
+#if OPT_FIX_LEVEL_LABEL
+DATA_AT(0x0608B920) const u8 x032_level_label_B920[2] = { 'L', 0 };     /* "Lv", the file menu details */
+#endif
+
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
 

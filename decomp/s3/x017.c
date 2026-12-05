@@ -22,6 +22,12 @@
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: the unit's eight slots (SS_ID, SS_LV): the magic page lists the first four filled */
 
+/* OPT_FIX_LEVEL_LABEL (options.h): the module's own level labels read "L" (data: the string's first two bytes) */
+#if OPT_FIX_LEVEL_LABEL
+DATA_AT(0x06088C9C) const u8 x017_level_label_8C9C[2] = { 'L', 0 };     /* "LV", the list pages heading */
+DATA_AT(0x0608B560) const u8 x017_level_label_B560[2] = { 'L', 0 };     /* "LV", the status pages */
+#endif
+
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
 #define x002_class_tier     CALLF(0x0602A1BC, s32, (s32))          /* export 37: 2 above class 71, 1 above 31 */

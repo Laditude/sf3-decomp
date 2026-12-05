@@ -820,6 +820,10 @@ item.leader-always-active-fix.summary	The force's leader can't be put in reserve
 item.leaders-speak.description	In a conversation two heroes share, the scenario you play shows its own hero's lines as ". . . . . . .", while the other scenario's version of the same scene gives him his words. With this on, each such silent line takes the hero's line from the other version (Scenario 3's first, then Scenario 2's, then Scenario 1's): Synbios and Medion both speak at the Imperial district meeting, the Railway Switching Point, Garzel's trap and the meeting at Aspia's moat.\n\nThe lines are read from your discs, so the other scenario's disc must be linked; without it those lines stay silent. Three of Synbios's lines in Scenario 1 stay silent: there Scenario 1 asks you a question and Scenario 2 shows a different line for each answer.
 item.leaders-speak.name	Leaders Speak
 item.leaders-speak.summary	Your hero speaks in the conversations the heroes share: his lines from the other scenario's version replace the silent ". . .".
+item.level-label-fix.changes	The status pages, lists, combat window, HQ, file menu, member tables, Bestiary and battle preparation label a level L\nThe translation's own level text is left as it is
+item.level-label-fix.description	The game labels a character's level in four ways: L (unit windows, item info), LV (the status pages, member lists, combat window), Lv (the HQ, the file menu) and Level (a member table). This unifies the labels the engine draws to L, including the Bestiary and the battle preparation. The translation's own text (for example the class page heading and the level-up lines) is not changed.
+item.level-label-fix.name	Level label
+item.level-label-fix.summary	Every level in the game is labelled L, instead of a mix of L, Lv, LV and Level.
 item.magic-randomizer.description	Randomizes the magic that characters learn.
 item.magic-randomizer.name	Magic Randomizer
 item.magic-randomizer.summary	Randomizes the magic that characters learn.
