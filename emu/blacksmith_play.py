@@ -541,10 +541,8 @@ class BS(RP.Run):
         c.call(0x06012FF8, r32(icons + 4 * (word & 0x1FF)) + 0x002D0000, 0x060F0400); plain = bytes(c.read_bytes(0x060F0400, 576))
         c.call(0x06012FF8, r32(0x06068024), 0x060F0800); dots = bytes(c.read_bytes(0x060F0800, 64))   # the "E" mark (X021 data word 3)
         want = []
-        for off in (0, 16):
+        for off in (0,):                             # round 92 BS14: the "E" is gone, the sparkle is top left on every list (the E variant, off 16, is not wanted)
             b = bytearray(plain)
-            if off:                                  # the status page's worn item: "E" top left (all 64 pixels), the sparkle top right
-                for y in range(8): b[y * 24:y * 24 + 8] = dots[y * 8:y * 8 + 8]
             for y in range(8):
                 for x in range(8):
                     v = spark[y * 24 + x]
@@ -581,7 +579,7 @@ class BS(RP.Run):
             self.shot(f'status_page_{k}')
             if hits and k: break
             self.tap('RIGHT', 40)
-        self.check(bool(hits), f'status: the status pages: the tempered icon with the sparkle in VRAM {[(hex(0x25C00000 + x), "top right (E mark)" if k else "top left") for x, k in hits]}')
+        self.check(bool(hits), f'status: the status pages: the tempered icon with the sparkle in VRAM {[(hex(0x25C00000 + x), "top left") for x, k in hits]}')
         self.say(f'status: attack in the record {self.attack(who)} (Temper: {t["attack"]})')
 
     def case_reforge_temper(self, a, lead):

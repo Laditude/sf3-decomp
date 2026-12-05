@@ -7,6 +7,7 @@
  * image (the menu's icons) follows, the code is 0x060787E4-0x0607CE7C, data after it. 63 functions, all in C. */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon sells for 1.5 x (BS_SALE) */
 #include "wide_ids.h"      /* OPT_WIDE_SHOPS: the shop id's sidecar (docs/WIDE_IDS.md) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
@@ -183,6 +184,11 @@ KEEP(0x0607AF70)
 #define WIN_CLEAR8(w)       x003_export8((w), 0, 0, *(s16 *)((w) + 8), *(s16 *)((w) + 10) + 8)
 #define M_W(m, off)         (*(s32 *)((u8 *)(m) + (off)))
 #define PRICE(item)         (*(u16 *)x002_item(item))
+#if OPT_BLACKSMITH
+#define BS_SALE(w, p)       (BS_TEMPERED(w) ? (p) * 3 / 2 : (p))   /* a tempered weapon (blacksmith.h) sells for 1.5 x the standard sale price (round 92 BS11) */
+#else
+#define BS_SALE(w, p)       (p)
+#endif
 #define SELL_PAID(p)        ((s32)((u32)(p) * OPT(SELL_RETURN) / 100))   /* OPT_SELL_RETURN: what a sale of price p pays
                                                                            (rounded down; options.h) */
 
@@ -699,6 +705,7 @@ done:
 ORIG(0x060795A4) s32 x023_sell(void)
 {
     s32 m = 0, id, slot, item, price, line;
+    s32 word;
     u8 *row;
 
     SAY(13);
@@ -723,7 +730,8 @@ ORIG(0x060795A4) s32 x023_sell(void)
                 break;
             }
             x003_close_all();
-            item = *(s16 *)(x002_record(id) + 44 + 2 * slot) & 0x1FF;
+            word = *(s16 *)(x002_record(id) + 44 + 2 * slot);
+            item = word & 0x1FF;
             if (slot <= 1 && (x002_item(item)[3] & 1)) {
                 x003_msg_arg_set(item, 2);
                 SAY(14);
@@ -736,6 +744,7 @@ ORIG(0x060795A4) s32 x023_sell(void)
                     price = SELL_PAID(PRICE(item));
                 else
                     price = (u32)(PRICE(item) * 3) >> 2;
+                price = BS_SALE(word, price);
                 if (price > 999999) price = 999999;
                 if (price < 0) price = 9;
                 x003_msg_arg_set(price, 5);
@@ -995,6 +1004,7 @@ ORIG(0x06079ED4) void x023_sell_old(s32 id, s32 m, s32 slot, s32 item)
         price = SELL_PAID(price);
     else
         price = price * 3 / 4;
+    price = BS_SALE(item, price);
     x003_msg_arg_set(price, 5);
     if (!x023_question(MSG + 41, 112)) {
         x002_item_remove(id, slot);
@@ -1853,6 +1863,7 @@ ORIG(0x0607BC80) NO_TABLES void x023_item_info(s32 item, s32 n, s32 mode, s32 sl
             v = SELL_PAID(PRICE(item & 0x1FF) * n);
         else
             v = PRICE(item & 0x1FF) * n * 3 / 4;
+        v = BS_SALE(item, v);
         x = 0xA5;
     } else if (mode == 2) {
         v = (s32)(PRICE(item & 0x1FF) * n) / 4;
