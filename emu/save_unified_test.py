@@ -660,6 +660,7 @@ def step_storage(env, cases):
     def runner(tag):
         ms = build(tag)
         R = F.Runner(STATE, 0x060C0100, len(ms['X039']), [])
+        R.extra = [x for m in ('X002', 'X032', 'X039') for x in F.overflow(os.path.join(env.storage, tag, m + '.BIN'))]   # (the overflow areas, as env.runner)
         R.loads.append((0x0602A000, ms['X002'])); R.loads.append((0x06088000, ms['X032']))
         R.c.stubs[0x06012510] = load_at
         return R, ms['X039']
@@ -687,7 +688,7 @@ def step_storage(env, cases):
         want = U.storage_block(s3, bits) if bits else b''
         ok = r[0] == ('ret', 0) and f[U.MARK_AT + 8] == bits and f[U.BLOCKS_AT:] == want
         bad += not ok
-        print(f'  storage save {tag}: {"OK" if ok else "DIFFERENT"}: {n} bytes, the mark\'s groups {f[U.MARK_AT + 8]:#04x}'
+        print(f'  storage save {tag}: {"OK" if ok else "DIFFERENT"}: {n} bytes, the mark\'s groups {f[U.MARK_AT + 8]:#04x}, run {r[0]}'
               + ('' if f[U.BLOCKS_AT:] == want else ' (the block differs from the model)'))
     # loads: each file in its own build, and in the builds of more groups; refusals
     def load(tag, f):
@@ -988,7 +989,7 @@ def step_bankplace(env, cases):
         def load_at(cpu, x=x):
             to, off, n = cpu.r[5], cpu.r[6], cpu.r[7]
             cpu.write_bytes(to, x[off:off + n]); cpu.r[0] = 16
-        R.c.stubs[0x06012510] = load_at
+        if bank: R.c.stubs[0x06012510] = load_at                            # (the S3 bank decodes the text: no stub, as R2 below)
         r = R.run(x039, 0x060C1524, (BUF,), steps=10_000_000)
         got = bytes(R.c.rb(BUF + U.PLACE_AT + i) for i in range(U.PLACE)).split(bytes(1))[0]
         if want is None:                                                    # the text's (X003's decoder in the state)
@@ -998,7 +999,7 @@ def step_bankplace(env, cases):
             want = bytes(c & 0xFF for c in codes[:codes.index(0)])
         ok = r[0][0] == 'ret' and got == want
         bad += not ok
-        print(f'  bank place: bank {bank} row {row}: {got!r} ({"OK" if ok else "want " + repr(want)})')
+        print(f'  bank place: bank {bank} row {row}: {got!r} ({"OK" if ok else "want " + repr(want) + f"; run {r[0]}"})')
     return bad
 
 
