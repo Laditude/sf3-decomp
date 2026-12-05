@@ -20,6 +20,7 @@
 #endif
 #include "hp_display.h"    /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the summary and the page */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: the unit's eight slots (SS_ID, SS_LV): the magic page lists the first four filled */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -362,8 +363,14 @@ ORIG(0x0608CB40) s32 x017_counts(s32 unit)
         if (k <= 1 && *(s16 *)(x002_record(unit) + 44 + 2 * k)) nworn++;
         if (k <= 2 && st[k]) nst++;
         if (*(s16 *)(x002_record(unit) + 48 + 2 * k)) nit++;
+#if !OPT_SPELL_SLOTS
         if (SPELL_UGETI(x002_record(unit), 36 + 2 * k)) nsp++;
+#endif
     }
+#if OPT_SPELL_SLOTS
+    for (k = 0; k < SS_SLOTS && nsp < SS_SHOWN; k++)      /* the filled slots of the eight, as many as the page shows */
+        if (SS_ID(unit, x002_record(unit), k)) nsp++;
+#endif
     if (nst == 2) PART_TWO[0] = 1;
     if (nsp == 2) PART_TWO[1] = 1;
     if (nst > 1) nst--;
@@ -1042,6 +1049,16 @@ ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
         ids[k] = 0;
         lvs[k] = 0;
     }
+#if OPT_SPELL_SLOTS
+    for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {  /* the first four filled of the eight (phase 2: all eight) */
+        id = SS_ID(unit, x002_record(unit), k);
+        if (id && !x002_spell_row((s16)id)[3]) {
+            ids[n] = id;
+            lvs[n] = SS_LV(unit, x002_record(unit), k);
+            n++;
+        }
+    }
+#else
     for (k = n = 0; k <= 3; k++) {
         id = SPELL_UGETI(x002_record(unit), 36 + 2 * k);
         if (id && !x002_spell_row((s16)id)[3]) {
@@ -1050,6 +1067,7 @@ ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
             n++;
         }
     }
+#endif
     for (k = 0; k <= 3; k++) {
         if (ids[k]) {
             x017_icon(win, (s32 *)(SPR_MG + 28 * k), ids[k], x, y + 24 * k, (s8)mode, 0);
@@ -1747,6 +1765,20 @@ ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
         break;
     case 2:
         x003_export8(win, 0, 75, 100, 0x82);
+#if OPT_SPELL_SLOTS
+        for (k = 0; k <= 3; k++) {
+            ids[k] = 0;
+            lvs[k] = 0;
+        }
+        for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {      /* as the magic page lists them */
+            v = SS_ID(unit, r, k);
+            if (v && !x002_spell_row((s16)v)[3]) {
+                ids[n] = v;
+                lvs[n] = SS_LV(unit, r, k);
+                n++;
+            }
+        }
+#else
         for (k = n = 0; k <= 3; k++) {
             ids[k] = 0;
             lvs[k] = 0;
@@ -1757,6 +1789,7 @@ ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
                 n++;
             }
         }
+#endif
         lv = lvs[PART_SEL[PAGE_MODE]];
         row = x002_spell_row(ids[PART_SEL[PAGE_MODE]]);
         if (row[7] && (!row[1] || row[1] == 2)) {
@@ -2118,10 +2151,17 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
         if (v > 0) x003_text_at(v + 0xD8, win, 0, TRV(X017_DESC_Y));            /* y -1 in the translation, as below */
         break;
     case 1:
+#if OPT_SPELL_SLOTS
+        for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {
+            v = SS_ID(unit, x002_record(unit), k);
+            if (v) ids[n++] = v;
+        }
+#else
         for (k = n = 0; k <= 3; k++) {
             v = SPELL_UGETI(x002_record(unit), 36 + 2 * k);
             if (v) ids[n++] = v;
         }
+#endif
         v = ids[PART_SEL[1]];
         if (v > 0) x003_text_at(v + 0x35C, win, 0, TRV(X017_DESC_Y));
         break;
