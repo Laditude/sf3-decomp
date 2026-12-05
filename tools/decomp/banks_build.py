@@ -367,10 +367,10 @@ def item_text_hole():
         return ITEM_TEXT_ROOM
 
 
-def spell_slots_ext():
-    """(5 Dec 2026) OPT_SPELL_SLOTS on (HYBRID_EXTRA_CFLAGS): (SS_EXT_AT, SS_EXT_BYTES, 0) from the source's spell_slots.h, the
-    RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
-    if '-DOPT_SPELL_SLOTS=1' not in os.environ.get('HYBRID_EXTRA_CFLAGS', '').split(): return None
+def spell_slots_ext(flags=None):
+    """(5 Dec 2026) OPT_SPELL_SLOTS on (flags, else HYBRID_EXTRA_CFLAGS): (SS_EXT_AT, SS_EXT_BYTES, 0) from the source's
+    spell_slots.h, the RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
+    if '-DOPT_SPELL_SLOTS=1' not in (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split(): return None
     h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
     at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
     n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
@@ -1031,6 +1031,7 @@ def relink(a):
         print(f'{SCEN} X002 boot scene: {t}')
     sync_map(NEW)
     if dataonly.on():                                # (data-only) the packed stand-ins as the relinked modules, the record's maps
+        if spell_slots_ext(): sys.exit('data-only: OPT_SPELL_SLOTS needs 1ST relinked (its reservation is code in the packed 1ST)')
         out = os.path.join(BANKS, OPT_OUT, 'relinked')
         clear_stamp(out)
         n = dataonly_modules(os.path.join(BANKS, NEWOUT, 'modules'), out)
@@ -3687,8 +3688,11 @@ def main():
         # unless BANKS_RELAX=0), not packed: no function kept as the original's code (OPEN_ISSUES O17)
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink_modules.py'), 'build', '1ST',
                '--packed', os.path.join(BANKS, NEWOUT, 'modules'), '--out', out] + (['--relax'] if relax_on() else [])
+        ss_ext = spell_slots_ext(OPT_FLAGS)       # (5 Dec 2026) the spell slots' reservation, as `relink` keeps it
+        if ss_ext: cmd += ['--hole', f'1ST:{ss_ext[0]:#x}:{ss_ext[1]}:zero']
         clear_stamp(out)                          # (16 Nov 2026: stamped as the other stages; `image` checks it when it
         if dataonly.on():                         # (data-only) the packed 1ST as the relinked one, the record's map and manifest
+            if ss_ext: sys.exit('data-only: OPT_SPELL_SLOTS needs 1ST relinked (its reservation is code in the packed 1ST)')
             os.makedirs(out, exist_ok=True)
             shutil.copyfile(os.path.join(BANKS, NEWOUT, 'modules', '1ST.BIN'), os.path.join(out, '1ST.BIN'))
             if not os.path.isfile(os.path.join(out, '1ST.BIN.map')): sys.exit(f'data-only: the layout record has no {out}/1ST.BIN.map')

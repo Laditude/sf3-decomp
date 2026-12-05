@@ -1325,8 +1325,13 @@ def main():
     ap.add_argument('--packed', default=PACKED)
     ap.add_argument('-v', '--verbose', action='store_true')
     ap.add_argument('--relax', action='store_true', help='linker relaxation (-mrelax, --relax): RELAX')
+    ap.add_argument('--hole', action='append', default=[], metavar='MODULE:ADDR:BYTES[:zero]',
+                    help='a hole kept out of the module layout (HOLE); :zero makes it a reservation, zero-filled (5 Dec 2026)')
     a = ap.parse_args()
     PACKED = a.packed
+    for h in a.hole:
+        m, at, n, *z = h.split(':')
+        HOLE[m.upper()] = (int(at, 0), int(n, 0), 0) if z == ['zero'] else (int(at, 0), int(n, 0))
     global RELAX
     RELAX = a.relax
     if a.cmd == 'scan':
