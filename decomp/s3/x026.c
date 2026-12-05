@@ -6,6 +6,7 @@
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "config_page.h"   /* OPT_SORT_HQ_BY_LEVEL's order (CFG_SORT) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon asks before the depot takes it (round 92 BS13 B) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: the face's four spells through the accessor (SS_ID, SS_LV) */
 
 /* 1ST */
@@ -1417,6 +1418,15 @@ ORIG(0x0607ABC4) s32 x026_deposit(s32 msg, s32 arg)
                 x026_windows3_close();
                 break;
             }
+#if OPT_BLACKSMITH
+            /* a tempered weapon (blacksmith.h): the depot stores kinds, so it asks first (shared line 0x821, where the broken refusal
+             * would play); yes stores it untempered (the word's bit 12 goes with the cleared slot), no keeps it in the hands / bag */
+            if (BS_TEMPERED(w12) && x026_question(BS_STORE_MSG, 0x73)) {
+                x003_say_at(1);
+                x026_windows3_close();
+                break;
+            }
+#endif
             if (k <= 1) {
                 *(s16 *)(x002_record(who) + 44 + 2 * k) = 0;
                 x002_recompute(who);

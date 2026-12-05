@@ -519,7 +519,7 @@ ORIG(0x0608A9E0) void x017_item_marks(u8 *buf, s32 item, s32 extra)
     u8 *p = buf;
     s32 r, c;
     s1st_decompress(DOTS_IMG, (u32)DOTS);
-    if ((s8)extra == 1)
+    if ((s8)extra == 1 && !OPT_BLACKSMITH)   /* the Blacksmith mod drops the worn items' "E" (round 92 BS14) */
         for (r = 0; r <= 7; r++, p += 16)
             for (c = 0; c <= 7; c++) *p++ = DOTS[r * 8 + c];
     if (item & 0x4000) {
@@ -529,11 +529,11 @@ ORIG(0x0608A9E0) void x017_item_marks(u8 *buf, s32 item, s32 extra)
     }
 #if OPT_BLACKSMITH
     /* a tempered item (blacksmith.h): the sparkle, the Confuse spell icon's top-left 8 x 8 (ITEM_CG.DAT, the item icons' palette),
-     * unpacked after the icon's buffer and its drawn pixels laid over the icon's top left (top right when the "E" mark is there) */
+     * unpacked after the icon's buffer and its drawn pixels laid over the icon's top left (the "E" mark is not drawn with the mod) */
     if (BS_TEMPERED(item)) {
         u8 *s = (u8 *)0x060BE6C0;
         s1st_decompress(SPELL_ICON_OFS(SPELL_ICONS, BS_SPARKLE_SPELL) + 0x12A48 + 0x002D0000, (u32)s);
-        p = buf + ((s8)extra == 1 ? 16 : 0);
+        p = buf;
         for (r = 0; r <= 7; r++, p += 16, s += 16)
             for (c = 0; c <= 7; c++, p++, s++)
                 if (*s) *p = *s;
