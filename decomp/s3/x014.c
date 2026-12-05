@@ -11,6 +11,7 @@
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the tint list's added rows on or off (CFG_TINTS) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (x014_model_render) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the level-up message, the effect slots) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (the level-up message) */
 #include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the entry fade-in's length (COMBAT_FADE) */
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW) and its tints */
 
@@ -2721,6 +2722,19 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
     x014_msg_wait();
     s1st_frame_wait(20);
     if (*p != -1) {
+#if OPT_SPELL_SLOTS
+        /* the gains word's slot (X031 / X033: a personal one), through the accessor */
+        if (SS_LV(unit, r, *p) > 1) {
+            s1st_sound(0x257);
+            x003_msg_arg_set(SS_ID(unit, r, *p), 4);
+            x003_msg_arg_set(SS_LV(unit, r, *p), 5);
+            x014_message(msg + 2, 0);                      /* 0x921: a spell's level */
+        } else if (SS_ID(unit, r, *p)) {
+            s1st_sound(0x257);
+            x003_msg_arg_set(SS_ID(unit, r, *p), 4);
+            x014_message(msg + 1, 0);                      /* 0x920: a new spell */
+        }
+#else
         u8 *s = r + *p * 2;
         if (s[0x25] > 1) {
             s1st_sound(0x257);
@@ -2732,6 +2746,7 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
             x003_msg_arg_set(SPELL_UGETI(r, *p * 2 + 0x24), 4);
             x014_message(msg + 1, 0);                      /* 0x920: a new spell */
         }
+#endif
         x014_msg_wait();
     }
     if (g[2]) {

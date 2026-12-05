@@ -25,6 +25,7 @@
 #include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (x002_weather) */
 #include "first_person.h"       /* fp_kind: the project's indoor battles (x002_weather) */
 #include "blacksmith.h"         /* OPT_BLACKSMITH: the Temper mark (x002_recompute) */
+#include "spell_slots.h"        /* OPT_SPELL_SLOTS: the accessory spell (slot 5) of x002_recompute */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -1518,6 +1519,9 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
 #endif
     SPELL_UPUT(&r[0x2A], 0);
     r[0x2B] = 0;
+#if OPT_SPELL_SLOTS
+    SS_EXT_SET(id, SS_K_ACCESSORY, 0, 0);       /* the accessory spell (slot 5), rebuilt below (characters only: ss_ext) */
+#endif
     for (i = 0; i < 8; i++) st[i] = r[0x14 + i];
     st[5] &= 15;
     for (i = 0; i < 8; i++) st[8 + i] = (s8)r[0x1C + i];
@@ -1540,6 +1544,14 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
             } else if (t == 17) {
                 if (id > 59) continue;
                 ws = (const u8 *)0x0602F734 + v * 5;
+#if OPT_SPELL_SLOTS
+                /* the accessory's spell (slot 5; SS1 A): the weapon-spell row's spell at its first level (the row's level for
+                 * weapon skill level 0; an accessory has no weapon skill). The weapon keeps the original's slot 3 */
+                if (k == 1) {
+                    if (ws[1]) SS_EXT_SET(id, SS_K_ACCESSORY, SPELL_XGET(SPELL_PL_WSPELL, v, &ws[0]), ws[1]);
+                    continue;
+                }
+#endif
                 for (m = r + 0x62, i = 0; i < 4; i++, m += 4)
                     if (*m == e[2]) {
                         lv = ws[m[1] + 1];
