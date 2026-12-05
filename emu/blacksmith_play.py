@@ -511,6 +511,96 @@ class BS(RP.Run):
         import json
         json.dump({'who': who, 'word': w1, 'rank': r, 'lv': lv, 'attack': [att0, att1]}, open(os.path.join(a.out, 'temper.json'), 'w'))
 
+    def from_temper(self, a):
+        """the state Temper left (OUT/temper.state, temper.json): {who, word, rank, lv, attack}"""
+        import json
+        f = os.path.join(a.out, 'temper.state')
+        if not os.path.exists(f): self.check(False, 'no temper.state: run the temper case first'); return None
+        self.h.load_state(open(f, 'rb').read()); self.run(10)
+        return json.load(open(os.path.join(a.out, 'temper.json')))
+
+    def vram_icon_has_sparkle(self, word):
+        """is a VDP1 texture in VRAM an item icon (24 x 24 8-bit) of word's kind with the sparkle: the Confuse icon's top-left 8 x 8 drawn pixels
+        (ITEM_CG.DAT at 0x002D0000, decompressed here by 1ST's own LZSS through sh2emu) over the plain icon's; returns (addresses, plain icon found)"""
+        from beetle import load
+        f = os.path.join(os.environ.get('TMP', '.'), 'bst_vram.state')
+        open(f, 'wb').write(self.h.state_bytes())
+        c = load(f); c = c[0] if isinstance(c, tuple) else c
+        for adr in (0x060111C0, 0x060142E8, 0x06014354, 0x060146C4): c.stubs[adr] = lambda cpu: cpu.r.__setitem__(0, 0)
+        r32 = lambda x: struct.unpack('>I', bytes(c.read_bytes(x, 4)))[0]
+        icons = r32(0x0606803C)                      # X021/X017 data word 5: the item icons' offsets (ITEM_ICONS)
+        sp = r32(r32(0x06068030) + 4 * 0x0D) + 0x12A48
+        c.call(0x06012FF8, sp + 0x002D0000, 0x060F0000); spark = bytes(c.read_bytes(0x060F0000, 576))
+        c.call(0x06012FF8, r32(icons + 4 * (word & 0x1FF)) + 0x002D0000, 0x060F0400); plain = bytes(c.read_bytes(0x060F0400, 576))
+        want = []
+        for off in (0, 16):
+            b = bytearray(plain)
+            for y in range(8):
+                for x in range(8):
+                    v = spark[y * 24 + x]
+                    if v: b[y * 24 + off + x] = v
+            want.append(bytes(b))
+        vram = bytes(c.read_bytes(0x05C00000, 0x80000))
+        hits = [(vram.find(w), k) for k, w in enumerate(want) if vram.find(w) >= 0]
+        return hits, vram.find(plain) >= 0
+
+    def case_status(self, a, lead):
+        """after Temper: the field menu, Member: the member list (x017_member_list: the worn items' names, the bag's icons), then the member's status
+        pages; checked in VDP1's VRAM (the icon texture with the sparkle) and shown in pictures"""
+        t = self.from_temper(a)
+        if not t: return
+        h, who, w = self.h, t['who'], t['word']
+        self.pump(lambda: NV.is_idle(h), 900, 'idle')
+        self.tap('DOWN', 30); self.tap('DOWN', 30)                   # turned away from the smith
+        self.run(30)
+        self.tap(self.talk, 40)                                      # the field menu
+        self.run(40); self.shot('field_menu')
+        self.say(f'status: field menu byte {h.read(0x060304BB, 1)[0]}')
+        self.tap(self.talk, 60)                                      # its first icon: Member
+        self.run(90); self.shot('member_list')
+        for k in range(12):
+            hits, plain = self.vram_icon_has_sparkle(w)
+            if hits: break
+            self.tap('DOWN', 30); self.shot(f'member_list_{k}')
+        self.check(bool(hits), f'status: the member list: an icon of {w & 0x1FF:#x} with the sparkle in VDP1 VRAM {[(hex(0x25C00000 + x), "top right" if k else "top left") for x, k in hits]}')
+        self.shot('member_list_tempered')
+        self.tap(self.talk, 60); self.run(90); self.shot('status_page')
+        for k in range(4):
+            hits, plain = self.vram_icon_has_sparkle(w)
+            self.shot(f'status_page_{k}')
+            if hits and k: break
+            self.tap('RIGHT', 40)
+        self.check(bool(hits), f'status: the status pages: the tempered icon with the sparkle in VRAM {[(hex(0x25C00000 + x), "top right (E mark)" if k else "top left") for x, k in hits]}')
+        self.say(f'status: attack in the record {self.attack(who)} (Temper: {t["attack"]})')
+
+    def case_reforge_temper(self, a, lead):
+        """after Temper: the tempered weapon reforged (its own crafted weapon: the material it stands for), the new one handed over: no item word of
+        the member carries the mark, the attack back to the plain rule"""
+        t = self.from_temper(a)
+        if not t: return
+        h, who, w = self.h, t['who'], t['word']
+        if not self.material_of(w & 0x1FF): return self.check(False, f'reforge: {w & 0x1FF:#x} is not a crafted weapon: Reforge can not take it (its temper stays)')
+        self.pump(lambda: NV.is_idle(h), 900, 'idle')
+        if not self.talk_again(): return self.check(False, 'reforge: the smith again')
+        if not self.pump(self.menu_up, 1500, 'the menu'): return self.check(False, 'reforge: no menu')
+        self.run(40)
+        g0 = self.gold()
+        self.tap('LEFT', 12); self.tap(self.talk, 6)
+        if not self.pump(self.member_list_up, 900, 'the member list'): return self.check(False, 'reforge: no member list')
+        self.pick_member(who)
+        if not self.pump(self.slot_pick_up, 900, 'the slot picker'): return self.check(False, 'reforge: no slot picker')
+        self.pick_slot(who, 0)
+        if not self.pump(self.member_list_up, 1500, 'the forge member list'): return self.check(False, 'reforge: no forge member list')
+        self.pick_member(who)
+        self.pump(lambda: self.gold() != g0, 2400, 'the payment', yes=True)
+        self.pump(lambda: self.order_bytes() != 0, 1200, 'the order kept')
+        order = self.order_bytes()
+        self.check(h.r16(self.rec(who) + 44) == 0, f'reforge: the tempered weapon {w:#x} taken from the hands (word now {h.r16(self.rec(who) + 44):#x}), order {order:#x}')
+        self.after_order('Reforge (tempered)', order)
+        marks = [(u, k, x) for u in self.members() for k, x in enumerate(self.items(u)) if x & TEMPER_MARK]
+        self.check(not marks, f'reforge: no item word of the force carries the Temper mark ({[(u, k, hex(x)) for u, k, x in marks]})')
+        self.shot('reforged_tempered')
+
     def case_back(self, a, lead):
         """cancels: Craft's member list cancelled returns to the menu; Request's list cancelled returns to its member list, that one to the menu"""
         h = self.h
