@@ -24,7 +24,7 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE),
 CUR_UNIT, ACTION = 0x0605DC88, 0x0605DC00
 CHARS, MONS = 0x06033BE0, 0x0602BAA0
 STATUS = {8: 'Slow', 0xC: 'Dispel', 0xD: 'Confuse', 0xE: 'Sleep', 0xF: 'Charm'}
-SBYTES = (('slow', 0x9D), ('sleep', 0x9E), ('confuse', 0x9F), ('silence', 0xA1), ('charm', 0xA4))
+SBYTES = (('slow', 0x9D), ('sleep', 0x9E), ('confuse', 0x9F), ('illusion', 0xA0), ('silence', 0xA1), ('charm', 0xA4))   # Confuse at level 1 sets +0xA0, Illusion (x013_confuse: status 56), level 2 +0x9F
 KIND5 = {0x6D: 'Chimera', 0x79: 'Zai Ninja', 0xAC: 'Rainblood Bishop', 0xBD: 'High Shinobi'}
 OTHER = {0x9F: 'Masked Mage', 0xA1: 'Masked Mage', 0x38: 'Master Mage', 0x39: 'Skull Mage', 0xA7: 'Produn'}
 
@@ -115,7 +115,7 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
         say(line)
         tr = t.get('tr')
         if tr:
-            say("   trace (frames from the cast: caster MP, the targets' status bytes slow/sleep/confuse/silence/charm, scene): " +
+            say("   trace (frames from the cast: caster MP, the targets' status bytes slow/sleep/confuse/illusion/silence/charm, scene): " +
                 '; '.join(f'+{d}: MP {m}, {st}, scene {sc}' + (f', X013 resisted={x[0]} hits={x[1]} target={x[2]:#x} level={x[3]}' if x else '') for d, m, st, sc, x in tr['ev']))
             for x in tr['tg']:
                 lk = min(h.read(rec(x) + 0x89, 1)[0], 9)
