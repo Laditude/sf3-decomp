@@ -1658,6 +1658,18 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, 20 * 0xB0, 0);
         x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 15, 0);
         WIDE_CHARS_IN(buf, 0, 20);              /* (the PC) the carried characters' hi bytes, from the file's container: 0-19 only */
+#if OPT_SAVE_UNIFIED
+        /* (US1 A, 3 Dec 2026, answers_85: "A) sounds more stable, go for it") S3 takes the S1 file's characters and every outcome
+         * flag of 0x380-0x7FF, except the two flags Scenario 1 AND Scenario 2 both write (the scene C of both discs; no other
+         * flag of the range has a writer in S2 but 0x3B2, S2's own won flag, clear in S1's file too): 0x406, set by S1's X1BAL_6 and S2's X12BAL_6 (the same scene, once, then
+         * set), and 0x46F, S1's X1ASPI_H / X1STRI_H and S2's X1ANAJI. They keep S3's assumed Scenario 2 value, which is what
+         * S2's own play leaves: set (0x46F: X033 export 6's list for a game with no import; 0x406: S2's scene sets it
+         * whenever it runs, S3 reads it nowhere). The file's value of them is S1's alone, without the S2 play S3 assumes */
+        if (!BANK_PD_IMPORT && (*(u32 *)GS & 0xF0) == 0x30) {
+            x002_flag_set_stub(0x406);
+            x002_flag_set_stub(0x46F);
+        }
+#endif
         x002_flag_set_stub(0x160);
     } else if (v == 0xF320) {
         x002_copy(FLAGS, buf + 0x1AC, 20, 0);
