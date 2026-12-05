@@ -74,30 +74,37 @@ def main():
     say(f'frame {f0}: unit {u:#x} (monster id {mid:#04x}) planned {P.STATUS[sp]} level {lv} on {[hex(x) for x in tg]}')
     blob = h.state_bytes()
     seed0 = h.read(RNG_SEED, 4)
-    for x in tg:
-        lk = min(h.read(rec(x) + 0x89, 1)[0], 9)
-        say(f'  target {x:#x} luck {lk} (before supports): chance by the tables Sleep/Charm/Confuse L2 {P.TABLE2[lk * 2]}%, Confuse L1 {P.TABLE0[lk * 2]}%')
+    def units():
+        return [x for x in list(range(60)) + list(range(0x80, 0xBC)) if h.read(rec(x) + 0x99, 1)[0]]
+    def sbytes(x):
+        return [h.read(rec(x) + o, 1)[0] for _, o in P.SBYTES]
     landed = 0
     for i in range(a.seeds):
         h.load_state(blob); h.run(1)
         seed = seed0 if i == 0 else struct.pack('>I', (struct.unpack('>I', seed0)[0] + 0x9E3779B1 * i) & 0xFFFFFFFF)
         h.write(RNG_SEED, seed)
-        before = {x: [h.read(rec(x) + o, 1)[0] for _, o in P.SBYTES] for x in tg}
+        us = units()
+        before = {x: sbytes(x) for x in us}
         mp0 = h.read(rec(u) + 0x84, 1)[0]
-        ev, last = [], None
+        ev, last, tgs = [], None, []
         for g in range(1500):
             h.buttons = lockstep.auto_buttons(h, f0 + g)
             h.run(1)
             if h.r32(P.CUR_UNIT) != u and g > 30: break
+            ra = h.read(P.ACTION, 24)
+            kind, sp_, lv_, n_ = struct.unpack('>hhhh', ra[:8])
+            if kind == 1 and sp_ == sp and n_ > 0: tgs = [x for x in struct.unpack('>8h', ra[8:24]) if x >= 0][:n_]
             if h.r16(0x06087E8A) == sp and h.r32(0x06087E84) == u:
                 st = (h.read(EA2, 1)[0], h.r16(HITS))
                 if st != last: last = st; ev.append((g, st))
-        after = {x: [h.read(rec(x) + o, 1)[0] for _, o in P.SBYTES] for x in tg}
+        after = {x: sbytes(x) for x in us}
         mp1 = h.read(rec(u) + 0x84, 1)[0]
-        ok = any(after[x] != before[x] for x in tg)
+        ch = [x for x in us if after[x] != before[x]]
+        ok = any(after[x] != before[x] and any(after[x][k] > before[x][k] for k in range(len(before[x]))) for x in ch)
         landed += ok
-        say(f'replay {i} seed {seed.hex()}: turn {g} frames; caster MP {mp0} -> {mp1}; X013 (resisted flag, hits) {ev}; targets slow/sleep/confuse/illusion/silence/charm '
-            + '; '.join(f'{x:#x} {before[x]} -> {after[x]}' for x in tg) + ('  ** LANDED' if ok else ''))
+        say(f'replay {i} seed {seed.hex()}: turn {g} frames; caster MP {mp0} -> {mp1}; targets {[hex(x) for x in tgs]}; X013 (resisted flag, hits) {ev}; '
+            f'units whose status bytes (slow/sleep/confuse/illusion/silence/charm) changed: ' + ('; '.join(f'{x:#x} {before[x]} -> {after[x]}' for x in ch) or 'none')
+            + ('  ** LANDED' if ok else ''))
         if ok and landed == 1:
             try: h.screenshot(os.path.join(a.out, f'landed_{i}.png'))
             except Exception: pass
