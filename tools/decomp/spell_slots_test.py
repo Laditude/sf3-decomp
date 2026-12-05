@@ -1,16 +1,18 @@
 """Spell slots phase 1 (OPT_SPELL_SLOTS, decomp/include/spell_slots.h): the accessor, the 8-entry list, the accessory recompute
-and X017's readers in sh2emu, on the user's real S3 states with built modules written in (X002, X003, X017).
+and X017's readers in sh2emu, on the user's real S3 states with built modules written in (X002, X003, X017, and the accessor's two helpers of 1ST).
 
     python -I tools/decomp/spell_slots_test.py DIR_ON DIR_OFF [--class-dir DIR --class-spell S --class-level L]
                                                [--real STATE ...] [--plant STATE]
 
-DIR_ON / DIR_OFF: build_modules.py --pack outputs of X002 X003 X017, with and without --opt SPELL_SLOTS. --class-dir: the same
+DIR_ON / DIR_OFF: build_modules.py --pack outputs of X002 X003 X017, with and without --opt SPELL_SLOTS; DIR_ON also holds 1ST.BIN,
+a relinked one (a fitcheck's banks/new_opt/relinked): the accessor lives in 1ST's sl_cmd09 tail since 5 Dec 2026, and only the bytes
+from SS_SLOT_AT to SS_LIST_AT + 128 are written into the switch-on runs (the switch-off runs keep the state's own 1ST). --class-dir: the same
 switch-on build of X003 with one row in data/spell_slots_class.csv for Synbios's class in --plant's state (spell S, level L).
 The record's extension (SS_EXT_AT, 360 bytes in 1ST's relinked room; the states hold the original 1ST there) is zeroed first in
 every run, as the relinked image's zero-filled reservation leaves it.
 
 1. REAL (nothing planted; today's four slots only): on each --real state, for every character with a level (+0x13):
-   - x003_ss_slot(u, k) for k 0-7: the record's {id, level} for 0-3, 0 for 4-7; x003_ss_list: those eight and the count;
+   - s1st_ss_slot(u, k) for k 0-7: the record's {id, level} for 0-3, 0 for 4-7; s1st_ss_list: those eight and the count;
    - x002_recompute(u) of the switch-on X002 against the switch-off one: the record (0xB0 bytes), the result, and the
      extension untouched (no S3 accessory has modifier 17);
    - x017_counts(u) (PAGE_N, PART_TWO) and x017_page_desc(u, part 1) for each spell entry (the message it prints): the
@@ -19,7 +21,7 @@ every run, as the relinked image's zero-filled reservation leaves it.
    accessory whose item row gets modifier {17, v} (a weapon-spell row with a first level), and (--class-dir) a class spell:
    - x002_recompute(0): the accessory's spell in slot 5 at the row's first level; the weapon slot (+0x2A) as the switch-off
      X002 leaves it;
-   - x003_ss_slot(0, 4..7) and x003_ss_list: each entry where it was put;
+   - s1st_ss_slot(0, 4..7) and s1st_ss_list: each entry where it was put;
    - with his personal slots emptied: x017_counts' spell count and x017_page_desc's spell entries are the planted ones (the
      first four filled of the eight: the readers reach slots 5-8).
 Exits 1 on any difference.
@@ -47,16 +49,19 @@ PAGE_N, PART_TWO, PART_SEL = 0x0608F1C0, 0x0608F1B8, 0x0608F254
 TEXT_AT = 0x060368D8                                         # X003 export 18: a message at (x, y)
 LIST_AT = 0x060FE000
 NAMES = ('X002', 'X003', 'X017')
+PATCH = []                                                   # [(address, bytes)]: the helpers' code, only in the switch-on runs
 
 
 def modules(d, names=NAMES):
-    return {n: open(os.path.join(d, n + '.BIN'), 'rb').read() for n in names}
+    return {n: open(os.path.join(d, n + '.BIN'), 'rb').read() for n in names if os.path.exists(os.path.join(d, n + '.BIN'))}
 
 
 class M(Machine):
     def __init__(self, state, mods):
         super().__init__(state, mods)
         self.c.write_bytes(SS_EXT_AT, bytes(SS_EXT_BYTES))          # the reservation as the relinked image leaves it
+        for at, blob in PATCH:                                      # the switch-on accessor's code in 1ST (see main)
+            self.c.write_bytes(at, blob)
         self.msgs = []
         self.c.stubs[TEXT_AT] = lambda cpu: (self.msgs.append(cpu.r[4] & 0xFFFF), cpu.r.__setitem__(0, 0))
         self.snap = [bytes(r.b) for r in self.c.regions]
@@ -174,6 +179,12 @@ def main():
     ap.add_argument('--real', nargs='*', default=[STATES + s for s in ('4', '9', '15', '11', '12', '13', '14')])
     a = ap.parse_args()
     on, off = modules(a.dir_on), modules(a.dir_off)
+    first = os.path.join(a.dir_on, '1ST.BIN')
+    if os.path.exists(first):
+        # the helpers sit at fixed addresses in 1ST (pinned in the relinked build, SS_SLOT_AT / SS_LIST_AT); only their bytes
+        # are taken (SS_LIST_AT + 128 is the list helper's longest), since the rest of a relinked 1ST pairs with relinked modules
+        d = open(first, 'rb').read(); o = SS_SLOT - 0x06004000
+        PATCH.append((SS_SLOT, d[o:o + SS_LIST + 128 - SS_SLOT]))
     cls_on = modules(a.class_dir, ('X003',)) if a.class_dir else None
     bad, out = [], []
     print('1. REAL states (nothing planted): switch on against switch off')

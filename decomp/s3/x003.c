@@ -13,7 +13,6 @@
 #include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
 #include "config_page.h"   /* (options2a) Text Pause (x003_expand) and Instant, Message Speed 4 (x003_task) */
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the sky outdoors in the field's first person (FPV_ACTIVE, FP2) */
-#include "spell_slots.h"   /* OPT_SPELL_SLOTS: x003_ss_slot, x003_ss_list (the accessor's HELPERs) */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
@@ -2065,29 +2064,6 @@ __attribute__((noinline, noclone))
 ORIG(0x06038710) s32 x003_spec_in_list(s32 id, const u8 *list)
 {
     return spec_in_list(id, list);
-}
-#endif
-
-#if OPT_SPELL_SLOTS
-/* OPT_SPELL_SLOTS (spell_slots.h): the accessor every reader of a unit's spells calls, here because X003 is resident wherever
- * they run (battle, field, HQ, the battle skip's overlay). Slot k (0-7) of a unit: id | level << 16, 0 empty: the record's
- * four (+0x24-+0x2B) for any unit, the class table's (4) and the record's extension (5 accessory, 6 Merchant, 7 Skill) for a
- * character. In the dead tail of x003_huff's slot (its C 156 of 276 bytes; no switch changes it); a longer helper is placed
- * in a free part with a jump here (hybrid.py --pack, as x003_spec_in_list) */
-HELPER(0x060393F8)
-__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
-ORIG(0x060393F8) u32 x003_ss_slot(s32 unit, s32 k)
-{
-    return ss_slot(unit, x002_record(unit), k);
-}
-
-/* the 8-entry list (spell_slots.h ss_list): list[k] = slot k {id, level} of a unit, 0 when empty; the number filled. The
- * phase-2 menus draw their 2 x 4 boxes from it. In the dead tail of x003_huff2's slot (its C 156 of 276 bytes) */
-HELPER(0x06039590)
-__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
-ORIG(0x06039590) s32 x003_ss_list(s32 unit, ss_entry_t *list)
-{
-    return ss_list(unit, x002_record(unit), list);
 }
 #endif
 
