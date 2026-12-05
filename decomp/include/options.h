@@ -821,7 +821,10 @@
  * x027_price_digits, x027_deals_list, x027_list: stubs) holding the new x027_bs_* helpers: the Blacksmith mod (the user's spec, 27 Nov 2026; built
  * 4 Dec 2026, phase 1). The talk opens an icon menu (the shop's X021 menu and images) of Craft (the old order flow), Reforge (a crafted weapon is
  * the material: the crafting price + 1/4 of the material's purchase price), Request (a craftable item the member can equip, bought at once for its
- * purchase price + 1/2 of its material's) and Temper (its icon left out: waits for the owner's tempered list). The labels are the shared lines
+ * purchase price + 1/2 of its material's) and Temper (the owner's round 88 BS5 shortcut, 4 Dec 2026: a weapon S3's shops sell, attack rank 1-3,
+ * for 3/4 of its purchase price: blacksmith.h's mark, item word bit 12, makes X002's recompute take it one attack rank up until it is reforged;
+ * X002's unused rank-S row of the attack bonus becomes {0, 6, 12, 21}; X017 shows its name in green and the Confuse spell icon's sparkle on its
+ * icon; X023's repair keeps the mark; X014's and X044's metal tests mask the kind). The labels are the shared lines
  * data/text/shared_lines.csv puts at ids 0x81D-0x820 of every text bank. S3's blacksmith scenes only; S1 and S2 keep their own forge code. Catalog blacksmith */
 #ifndef OPT_BLACKSMITH
 #define OPT_BLACKSMITH 0
@@ -1276,6 +1279,33 @@
  * 0x10C, 0x10D) keep their own view. Catalog first-person-camera */
 #ifndef OPT_FIRST_PERSON
 #define OPT_FIRST_PERSON 0
+#endif
+
+/* First-person view in the field (a Quality of life switch, phase 1 prototype, 4 Dec 2026; catalog first-person-view, status
+ * planned, in no preset). X005 0x0603E2C8 (x005_vm_task) with FIRST_PERSON's two HELPERs (x005_fp_input before the camera's
+ * frame, x005_fp_view after it) and X006 0x0604775C (x006_view_window). Outside a battle the cancel button held (GS +0x106, B)
+ * and the view-reset button pressed (GS +0x10C, Y; its yaw reset is held off while B is down) toggle it: the wish kept in RAM
+ * (FPV_STATE 0x060FC442, docs/RAM_SLACK.md; not in the save, overwritten by the boot's logo copy), in force (FPV_ACTIVE
+ * 0x060FC443) only while the camera follows an object and no battle (flag 0x103), story cutscene (0x116) or scripted camera
+ * (0x10C, 0x10D) has it. Then: the eye at the followed object (the leader), FPV_EYE units up and 8 behind it (phase 2), the
+ * leader not drawn (x005_draw_task), looking along the camera's yaw 256 ahead and 16 down; a soft reset clears the wish (1ST
+ * s1st_frame_irq); the leader's facing = the yaw (so stepping sideways doesn't turn it from what is talked to); the zoom
+ * button doesn't step the camera mode; the drawn 8 x 8 blocks 448 units ahead (as FIRST_PERSON's mode 3). The walk and L / R
+ * are the game's own (camera-relative). */
+#ifndef OPT_FIRST_PERSON_VIEW
+#define OPT_FIRST_PERSON_VIEW 0
+#endif
+
+/* Spell slots, phase 1 (SS13, 5 Dec 2026; decomp/include/spell_slots.h; catalog spell-slots, status planned, in no preset): eight
+ * spell slots a unit, read through one accessor. Slots 0-2 the personal spells and 3 the weapon spell (record +0x24-+0x2B, as
+ * today), 4 the class spell (a table by class: data/spell_slots_class.csv), 5 the accessory spell (x002_recompute: an
+ * accessory's item modifier 17), 6 the Merchant slot and 7 the Skill slot (kept). Slots 5-7 of a character live in the
+ * record's extension, 6 bytes a character in a reservation of 1ST's relinked room (SS_EXT_AT, docs/RAM_SLACK.md). 1ST's two
+ * HELPERs s1st_ss_slot (0x06018090) and s1st_ss_list (0x06018108, the 8-entry list) answer every reader: X007, X008, X011,
+ * X014, X017, X021, X026, the battle skip's overlay and the PD's X026. With only today's four slots filled the game plays as
+ * without it; the menus show the eight boxes in phase 2 */
+#ifndef OPT_SPELL_SLOTS
+#define OPT_SPELL_SLOTS 0
 #endif
 
 /* 1ST 0x06009BF8 (sgl_look_at), 0x06009CC8 (sgl_cmd_origin, SGL's light) and 0x06013374 (sgl_gour_draw, the real-time

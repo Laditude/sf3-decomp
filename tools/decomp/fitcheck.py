@@ -241,8 +241,9 @@ def report(target, mode, banks, log, bad, secs):
         # room: `free` counts it (X007 showed 3,038 bytes spare where its code had 342)
         spare = lambda m: m['free'] - m.get('room', 0) + (0 if m.get('ext') or m['module'] not in exts else exts[m['module']][1] - exts[m['module']][0])
         for m in sorted(man, key=spare):
-            if m['module'] in ('X003', 'X014', 'X018') or spare(m) < NEAR:   # (X014 always: its tail for S2's stage lists)
-                hole = f', items\' text hole {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
+            if m['module'] in ('X003', 'X014', 'X018') or spare(m) < NEAR or len(m.get('hole') or ()) > 2:   # (X014 always: its tail for S2's stage lists)
+                what = "items' text hole" if len(m.get('hole') or ()) < 3 else 'reserved (zeros; spell slots)'
+                hole = f', {what} {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
                 ext = exts.get(m['module'])
                 if m.get('ext'):
                     hole += (f'; with its extension {m["ext"][0]:08X}-{m["ext"][1]:08X} (EXT: {m["ext_code"]} bytes of code there, '

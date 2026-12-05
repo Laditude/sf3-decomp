@@ -2659,6 +2659,24 @@ ORIG(0x0608B85C) s32 x032_fm_rows(u8 **list, u32 w)
 #define FM_SCN_X            0x8A
 #endif
 
+/* (4 Dec 2026, SY3; the owner, round 87: "A) 'Sync. <n>' in place of 'Scen. <n>' in the save list") the details' label before the
+ * scenario's digit: message 0x2D ("Scen.") for every file but a Synchronology game's (SF3SYNC_nn: the list record's name at +0,
+ * 'S' at 3 and 'Y' at 4; SF3DEF<n> has 'D', the originals' SFORCE3<n> 'R', SF3_PREM '_'), which shows "Sync." drawn as an ASCII
+ * string at the same x (a local buffer: x003_string draws at once, as "Lv" is). No message of the text banks is used or added */
+#ifdef SU_SYNC
+static inline __attribute__((always_inline)) void x032_scen_label(u8 *r, u32 w)
+{
+    u8 t[8];
+    if (r[3] == 'S' && r[4] == 'Y') {
+        t[0] = 'S'; t[1] = 'y'; t[2] = 'n'; t[3] = 'c'; t[4] = '.'; t[5] = 0;
+        x003_string((u32)t, w, FM_SCN_X, -2);
+    } else
+        x003_text_at(0x2D, w, FM_SCN_X, -2);
+}
+#else
+#define x032_scen_label(r, w) x003_text_at(0x2D, w, FM_SCN_X, -2)
+#endif
+
 /* the picked file's details: broken, message 11 and the file's name; else by its version (+74): S1's (0xF310) and
  * S2's (0xF321) the leader's class (message 0x19F + class, +70), "Lv" and level (+71),
  * COMPLETE (+34), message 0x2D and the scenario digit; S3's (0xF331) the class, level and the scene's name (message
@@ -2681,7 +2699,7 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
             x003_number(r[71], 2, w, FM_LV_X + 16, -2);
             if (r[34])
                 x003_string(0x0608B924, w, 0x80, 13);
-            x003_text_at(0x2D, w, FM_SCN_X, -2);
+            x032_scen_label(r, w);
             x003_string(0x0608B930, w, 0xBA, -2);
         } else if (v == 0xF321) {
             x003_string(0x0608B920, w, FM_LV_X, -2);
@@ -2689,7 +2707,7 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
             x003_number(r[71], 2, w, FM_LV_X + 16, -2);
             if (r[34])
                 x003_string(0x0608B924, w, 0x80, 13);
-            x003_text_at(0x2D, w, FM_SCN_X, -2);
+            x032_scen_label(r, w);
             x003_string(0x0608B934, w, 0xBA, -2);
         } else if (v == 0xF331) {
             x003_string(0x0608B920, w, FM_LV_X, -2);
@@ -2700,7 +2718,7 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
 #endif
             x003_text_at(*(s16 *)(r + 72) + 0x20A, w,
                          0xC4 - (s16)x003_msg_width(*(s16 *)(r + 72) + 0x20A), 13);
-            x003_text_at(0x2D, w, FM_SCN_X, -2);
+            x032_scen_label(r, w);
             x003_string(0x0608B938, w, 0xBA, -2);
         } else if (v == 0xF390)
             x003_string(0x0608B93C, w, 12, 13);

@@ -18,6 +18,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "hp_display.h"   /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the status windows */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGETI, SPELL_ICON_OFS) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV); the menu's four boxes are slots 0-3 until phase 2 */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -849,11 +850,11 @@ ORIG(0x06069790) s32 x011_spell_pick(s32 unit, s32 *lvl, u32 cb)
         SPELL_ID(i) = 0;
         SPELL_LVL(i) = 0;
     }
-    for (i = 0; i <= 3; i++) {
-        spell = SPELL_UGETI(x002_record(unit), 0x24 + 2 * i);
+    for (i = 0; i < SS_SHOWN; i++) {
+        spell = SS_ID(unit, x002_record(unit), i);
         if (!x002_spell_row((s16)spell)[3]) {
             SPELL_ID(n) = spell;
-            SPELL_LVL(n) = x002_record(unit)[0x25 + 2 * i];
+            SPELL_LVL(n) = SS_LV(unit, x002_record(unit), i);
             n++;
         }
     }

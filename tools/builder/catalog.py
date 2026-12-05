@@ -1198,13 +1198,13 @@ def space_groups(cat, on, locked, settings):
     return fixed, optional
 
 
-def space_advice(cat, unit, on, locked, settings, real=False, layout=None):
+def space_advice(cat, unit, on, locked, settings, real=False, layout=None, strict=False):
     """(kind, [item ids]) for an over-full UNIT (codespace.advise). REAL: the build itself refused, so when the estimate
     thinks it fits, the chosen items that add code to the unit are named instead ('any', largest first). LAYOUT
-    'relinked': the Definitive S1 / S2 builds' layout (codespace.relinked_estimate)"""
+    'relinked': the Definitive S1 / S2 builds' layout (codespace.relinked_estimate); STRICT: a tight unit counts as over"""
     import codespace
     fixed, optional = space_groups(cat, on, locked, settings)
-    kind, ids = codespace.advise(unit, fixed, optional, layout=layout)
+    kind, ids = codespace.advise(unit, fixed, optional, layout=layout, strict=strict)
     if kind == 'fits' and real:
         rec = (codespace.data().get('units') or {}).get(unit) or {}
         rel = [(i, codespace.keys_for(rec, sw)[0]) for i, sw in optional]
@@ -1258,6 +1258,23 @@ def code_space(cat, on, locked, settings, switches, layout=None, discs=None):
                                       'text': wording.t('msg.codespace.over_one' if kind == 'one' and len(ids) > 1 else
                                                         'msg.codespace.over_this' if len(ids) == 1 else 'msg.codespace.over_all',
                                                         unit=u, name=row['name'], items=names)})
+        elif r.get('tight'):
+            # (x13r, 4 Dec 2026) the estimate fits only on the measured layout's relaxation (codespace.relinked_result)
+            row['tight'] = True
+            kind, ids = space_advice(cat, u, on, locked, settings, layout=layout, strict=True)
+            row['advice'] = {'kind': kind, 'items': ids}
+            names = ', '.join(cat.items[i]['name'] for i in ids)
+            tech = (f'code space: {u} relinked estimate (data/codespace_relinked.json, {rd.get("made")}): {r["free"]:,} bytes '
+                    f'free, under the {r["margin"]:,} the layout may lose to relaxation (its code does not fit unrelaxed); '
+                    f'switches {", ".join(r["switches"])}')
+            if ids and kind != 'core':
+                out['issues'].append({'level': 'warn', 'codespace': u, 'item': ids[0], 'fix': {'disable': ids[0]}, 'tech': tech,
+                                      'text': wording.t('msg.codespace.tight_one' if len(ids) > 1 and kind == 'one' else
+                                                        'msg.codespace.tight_this' if len(ids) == 1 else 'msg.codespace.tight_all',
+                                                        unit=u, name=row['name'], items=names)})
+            else:
+                out['issues'].append({'level': 'warn', 'codespace': u, 'tech': tech,
+                                      'text': wording.t('msg.codespace.tight_core', unit=u, name=row['name'])})
         out['units'].append(row)
     out['units'].sort(key=lambda x: (not x['touched'], -x['fill'], x['id']))
     return out

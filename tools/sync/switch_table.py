@@ -695,11 +695,18 @@ def write_json(t, path):
                              'decomp/include/sync_fall.h)',
              start=dict(bank=BANK[t['start']], scenario=t['start'], scene=FIRST[t['start']][0], entry=FIRST[t['start']][1]),
              first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
-             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry)
+             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, merges=MERGES)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(j, f, indent=1)
         f.write('\n')
+
+
+# (4 Dec 2026, SY4) the forces' gold and storage merge: not a switch but a detour that keeps its scene and entry (banks.h
+# BANK_STORE_MERGE_ALL, BANK_TR_KEEP): S3's move 30 -> 150, Remotest Gate (X1BTL327, Medion's fall) to X1LEMON (Remotest, whichever
+# entry the battle's flag picks: 5 with 0x311, else 6), once the chain's last switch has fired (`after` 55); every force's store
+# joins Julian's (force 3, S3's own: the live one at that point), forces 1 and 2 in that order. `seq` is its done bit.
+MERGES = [dict(seq=56, out='S3', bank_out=0, **{'from': 30}, to=150, entry='keep', action='merge_all', force=3, after=55)]
 
 
 def write_md(t, path):

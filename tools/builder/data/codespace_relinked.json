@@ -1,19 +1,16 @@
 {
-"codespace_made": "2026-12-04T20:11:07",
+"codespace_made": "2026-12-05T07:06:13",
 "format": 1,
-"made": "2026-12-04T20:11:17",
+"made": "2026-12-05T07:17:58",
 "switches": [
 "BATTLE_TINTS",
-"BLACKSMITH",
 "BOOKCASE_ORDERED",
 "CAMERA_MEMORY",
-"CHANGING_WEATHER",
 "COLOURED_FRIENDSHIPS",
 "COLOUR_BLIND_PALETTE=1",
 "COMBAT_FAST_LOAD",
 "CONFIG_PAGE",
 "DIFFICULTY_ALWAYS",
-"ENEMY_LEVELLING",
 "ENEMY_STATUS",
 "EXTENDED_SPECIALS",
 "FAST_AUTO_CURSOR",
@@ -161,6 +158,7 @@
 "UNBROKEN_MUSIC_PUB=1",
 "WEAPON_COLOURS"
 ],
+"relax": 0,
 "reserved": 0,
 "room": 119676,
 "used": 115596
@@ -168,14 +166,14 @@
 "X001": {
 "c": 1440,
 "keys": [],
+"relax": 8,
 "reserved": 0,
 "room": 1620,
 "used": 1432
 },
 "X002": {
-"c": 11716,
+"c": 11460,
 "keys": [
-"CHANGING_WEATHER",
 "EXTENDED_SPECIALS",
 "FIX_ACID_BREATH_ELEMENT",
 "FIX_DEAD_GUESTS_LIST",
@@ -189,9 +187,10 @@
 "UNBROKEN_MUSIC_HQ=1",
 "UNBROKEN_MUSIC_PUB=1"
 ],
+"relax": 340,
 "reserved": 432,
 "room": 11748,
-"used": 11648
+"used": 11412
 },
 "X003": {
 "c": 15512,
@@ -211,6 +210,7 @@
 "WEAPON_RANK",
 "WEAPON_TEXT=2"
 ],
+"relax": 244,
 "reserved": 1544,
 "room": 16240,
 "used": 15476
@@ -224,14 +224,14 @@
 "STRIP_DEBUG",
 "WEAPON_COLOURS"
 ],
+"relax": 228,
 "reserved": 0,
 "room": 18752,
 "used": 16670
 },
 "X006": {
-"c": 16714,
+"c": 16586,
 "keys": [
-"CHANGING_WEATHER",
 "COLOUR_BLIND_PALETTE=1",
 "FIX_RAISED_TILE_FLIPS",
 "FIX_SLOWDOWN",
@@ -239,9 +239,10 @@
 "SCENARIO_BANKS",
 "WEAPON_COLOURS"
 ],
+"relax": 268,
 "reserved": 0,
 "room": 18372,
-"used": 16454
+"used": 16326
 },
 "X007": {
 "c": 29214,
@@ -262,6 +263,7 @@
 "UNBROKEN_MUSIC",
 "WEAPON_COLOURS"
 ],
+"relax": 216,
 "reserved": 2688,
 "room": 30008,
 "used": 29338
@@ -279,6 +281,7 @@
 "STRIP_DEBUG",
 "WEAPON_COLOURS"
 ],
+"relax": 624,
 "reserved": 0,
 "room": 27284,
 "used": 24376
@@ -286,6 +289,7 @@
 "X009": {
 "c": 20248,
 "keys": [],
+"relax": 992,
 "reserved": 0,
 "room": 25528,
 "used": 21780
@@ -296,6 +300,7 @@
 "SCENARIO_BANKS",
 "WEAPON_RANK"
 ],
+"relax": 296,
 "reserved": 0,
 "room": 14352,
 "used": 12152
@@ -311,17 +316,16 @@
 "SCENARIO_BANKS",
 "WEAPON_COLOURS"
 ],
+"relax": 988,
 "reserved": 0,
 "room": 46436,
 "used": 38830
 },
 "X013": {
-"c": 25064,
+"c": 24170,
 "keys": [
-"CHANGING_WEATHER",
 "COLOURED_FRIENDSHIPS",
 "COMBAT_FAST_LOAD",
-"ENEMY_LEVELLING",
 "EXTENDED_SPECIALS",
 "FIRE_THAW",
 "FIX_BLAZE_THAW",
@@ -341,15 +345,15 @@
 "STRIP_DEBUG",
 "WEAPON_COLOURS"
 ],
+"relax": 692,
 "reserved": 1920,
 "room": 25072,
-"used": 24388
+"used": 23526
 },
 "X014": {
-"c": 65232,
+"c": 64960,
 "keys": [
 "BATTLE_TINTS",
-"CHANGING_WEATHER",
 "CONFIG_PAGE",
 "FIX_BANK_VOICES",
 "FIX_CD_STALL",
@@ -364,13 +368,15 @@
 "STRIP_DEBUG",
 "WEAPON_COLOURS"
 ],
+"relax": 492,
 "reserved": 0,
 "room": 71632,
-"used": 66508
+"used": 66236
 },
 "X015": {
 "c": 7420,
 "keys": [],
+"relax": 84,
 "reserved": 0,
 "room": 9104,
 "used": 7348
@@ -380,6 +386,7 @@
 "keys": [
 "WEAPON_COLOURS"
 ],
+"relax": 60,
 "reserved": 0,
 "room": 3436,
 "used": 3096
@@ -397,6 +404,7 @@
 "WEAPON_RANK",
 "WEAPON_XP"
 ],
+"relax": 212,
 "reserved": 0,
 "room": 22404,
 "used": 21200
@@ -441,6 +449,7 @@
 "UNBROKEN_MUSIC_PUB=1",
 "WEAPON_COLOURS"
 ],
+"relax": 32,
 "reserved": 0,
 "room": 12268,
 "used": 5091
@@ -451,6 +460,7 @@
 "FIX_KRAKEN_SLOW",
 "SCENARIO_BANKS"
 ],
+"relax": 68,
 "reserved": 0,
 "room": 3708,
 "used": 2884
@@ -461,6 +471,7 @@
 "SCENARIO_BANKS",
 "WEAPON_RANK"
 ],
+"relax": 200,
 "reserved": 0,
 "room": 7912,
 "used": 6818
@@ -477,6 +488,7 @@
 "STRIP_DEBUG",
 "WEAPON_COLOURS"
 ],
+"relax": 112,
 "reserved": 0,
 "room": 22296,
 "used": 21148
@@ -488,6 +500,7 @@
 "SCENARIO_BANKS",
 "WEAPON_RANK"
 ],
+"relax": 280,
 "reserved": 0,
 "room": 18072,
 "used": 16506
@@ -497,6 +510,7 @@
 "keys": [
 "FIX_FOUR_ICON_CURSOR"
 ],
+"relax": 72,
 "reserved": 0,
 "room": 6716,
 "used": 5886
@@ -506,6 +520,7 @@
 "keys": [
 "BOOKCASE_ORDERED"
 ],
+"relax": 36,
 "reserved": 0,
 "room": 3096,
 "used": 2752
@@ -516,21 +531,22 @@
 "SCENARIO_BANKS",
 "WEAPON_RANK"
 ],
+"relax": 380,
 "reserved": 0,
 "room": 21932,
 "used": 19238
 },
 "X027": {
-"c": 12830,
+"c": 14042,
 "keys": [
-"BLACKSMITH",
 "FIX_FOUR_ICON_CURSOR",
 "SCENARIO_BANKS",
 "WEAPON_RANK"
 ],
+"relax": 216,
 "reserved": 0,
 "room": 15496,
-"used": 12742
+"used": 13942
 },
 "X031": {
 "c": 3424,
@@ -539,12 +555,13 @@
 "FIX_GAROSH_GROWTH",
 "FIX_STAT_CAP"
 ],
+"relax": 76,
 "reserved": 0,
 "room": 4044,
 "used": 3348
 },
 "X032": {
-"c": 21614,
+"c": 23470,
 "keys": [
 "FIX_SAVE_DIR_ROOM",
 "FIX_SAVE_LIST_FACES",
@@ -552,9 +569,10 @@
 "SCENARIO_BANKS",
 "WEAPON_RANK"
 ],
+"relax": 336,
 "reserved": 0,
 "room": 24980,
-"used": 21990
+"used": 24198
 },
 "X033": {
 "c": 3456,
@@ -566,6 +584,7 @@
 "SAVE_UNIFIED",
 "SCENARIO_BANKS"
 ],
+"relax": 76,
 "reserved": 0,
 "room": 4044,
 "used": 3428
@@ -575,6 +594,7 @@
 "keys": [
 "SCENARIO_BANKS"
 ],
+"relax": 20,
 "reserved": 0,
 "room": 2840,
 "used": 2552
@@ -594,6 +614,7 @@
 "UNBROKEN_MUSIC_PUB=1",
 "WEAPON_COLOURS"
 ],
+"relax": 576,
 "reserved": 0,
 "room": 29264,
 "used": 26030
@@ -606,6 +627,7 @@
 "STRIP_DEBUG",
 "WEAPON_COLOURS"
 ],
+"relax": 524,
 "reserved": 0,
 "room": 23996,
 "used": 20384
@@ -617,6 +639,7 @@
 "FIX_VOICE_TIMING",
 "SCENARIO_BANKS"
 ],
+"relax": 4,
 "reserved": 0,
 "room": 1456,
 "used": 1436
@@ -627,6 +650,7 @@
 "EXTENDED_SPECIALS",
 "WEAPON_COLOURS"
 ],
+"relax": 20,
 "reserved": 0,
 "room": 12872,
 "used": 11752
@@ -636,6 +660,7 @@
 "keys": [
 "WEAPON_COLOURS"
 ],
+"relax": 40,
 "reserved": 0,
 "room": 1760,
 "used": 1396
@@ -643,6 +668,7 @@
 "X049": {
 "c": 20768,
 "keys": [],
+"relax": 1004,
 "reserved": 0,
 "room": 26220,
 "used": 22584
