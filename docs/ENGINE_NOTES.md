@@ -2043,14 +2043,16 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   (Confuse), Masked Mage 0x9F (S2, S3, PD) and 0xA1 (S3, PD; Confuse), Produn 0xA7 (Slow; S3, PD), the PD's Darksol 0x7F
   (Confuse 3; his battle P10 also casts it from its own stub 19). All have the slots [1, 1, 1, 1, 1, 0] but Produn
   [0, 0, 0, 0, 1, 0] and Darksol [2, 2, 1, 1, 1, 0]. A rule, not a list of ids, because the data decides and a list would go
-  stale with the data editor; the cost is one small helper function, no table. *How:* `x012_ai_action_slots` (0x06077EB4),
-  when a pick's slot is of kind 1 and the status bit (bit 0 of its `st`, free until now) is not set, asks the helper
-  `x012_status_slot(unit, slot)` (HELPER 0x06075218, x012_deploy_monsters' dead tail; 1 when the slot is the LAST kind-1 slot,
-  none of the six is kind 5, and a spell of the unit is one of the five): it sets the bit and runs the status rule (`x012_ai_status`
-  when stub 34 is the default, else the scene's stub 34) at the original's depth (CALL5_PUSHED); when that finds nothing the
-  pick goes on as damage magic as before, so no monster loses a damage cast, and each turn tries the rule at most once. With
-  the switch on `x012_ai_status` is at 0x06075278 (the helper takes the first 0x60 bytes of the tail; --pack moves the
-  rule either way). *Why the last kind-1 slot:* the owner said "in place of one of its damage-magic actions"; the last slot
+  stale with the data editor; the cost is one small helper function, no table. *How:* `x012_ai_action_slots` (0x06077EB4), for a pick of kind 1 when the scene's stub 34 is the default and `st` bit 1
+  (free until now) is clear, asks `x012_status_slot(unit, slot)` (HELPER 0x06075218, x012_deploy_monsters' dead tail; 1 when the
+  slot is the unit's LAST kind-1 slot, none of its six slots is kind 5, and one of its three spells is Slow, Dispel, Confuse, Sleep or
+  Charm); if so it sets the bit and treats the pick as kind 5, so it goes through the existing kind-5 call (`x012_ai_status`, CALL5_PUSHED
+  at the original's depth). When that finds nothing, bit 1 tells it was the status slot (a real kind 5 never sets it): the pick goes on as
+  kind 1, damage magic, as before (once per turn, the kind bit 2), so no monster loses a damage cast. A scene with its own stub 34 (the PD's
+  P02, P03) is left alone. Cost: `x012_status_slot` 120 bytes (--pack moves it from its 96-byte slot), `x012_ai_action_slots` 496 -> 620
+  (over its 516-byte slot: --pack moves it to 0x0607B2D0 in the Definitive S3 bank), frame still exactly 0x30 (a second call site for the
+  rule made it 0x34, so the existing one is shared); X012's free space 6,892 -> 6,624 bytes (largest part 948). With the switch on
+  `x012_ai_status` is at 0x06075278 (the helper takes the first 0x60 bytes of the tail; --pack moves the rule either way). *Why the last kind-1 slot:* the owner said "in place of one of its damage-magic actions"; the last slot
   keeps the earlier ones' weights and is where SF3X put the status action. Produn (one kind-1 slot) tries Slow first
   and keeps its damage spell when no unit is in reach. *Does a status land?* See the next entry.
 - (code + emulator, 5 Dec 2026, branch status-casters) **Does a monster's status cast land? Yes: the game's own roll decides, and the first proof read the wrong byte.**
