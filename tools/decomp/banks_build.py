@@ -703,6 +703,8 @@ def fresh_new():
     sys.path.insert(0, HERE)
     import gen_config_page
     gen_config_page.write(os.path.join(dst, 'include', 'config_page_text.h'))
+    import gen_save_text                                       # (2 Dec 2026) the save menu's offer to replace an original save
+    gen_save_text.write(os.path.join(dst, 'include', 'save_text.h'))
     import gen_area_text      # (3 Dec 2026, CP7) the Cleave / Pierce notice's sentence, the same way
     gen_area_text.write(os.path.join(dst, 'include', 'area_text.h'))
     main_map = os.path.join(BANKS, 'layer', 'banks_map.h')    # (every layer's stubs are where it says: `layer`)
