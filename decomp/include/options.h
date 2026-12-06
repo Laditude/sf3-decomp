@@ -1456,6 +1456,29 @@
 #define OPT_SPECIALS_CART 0
 #endif
 
+/* The cartridge code block (cart1, 6 Dec 2026; decomp/include/cart_map.h "the code block", docs/ENGINE_NOTES.md "The cartridge
+ * map"): code with no room in its module, built into one file, _CART.BIN (decomp/s3/cart_code.c, tools/decomp/cart_build.py),
+ * which x002_main (X002 0x0602C7E4) loads at each start into the 4 MB RAM cartridge at 0x22424000 (CART_CODE_LOAD: the
+ * cartridge's ID byte read first; no cartridge, nothing loaded and CART_CODE_READY() false); modules call its functions through
+ * its jump table (CART_CALL). The framework only: on with any user (CART_CODE_TEST below; the Extended Spells and the Skill
+ * Tree from their phase 2). Cartridge-only. NOT VERIFIED ON REAL HARDWARE. Off byte-identical */
+#ifndef OPT_CART_CODE
+#define OPT_CART_CODE 0
+#endif
+
+/* CART_CODE_TEST (test only, cart1): the code block's proof. X013's x013_turn_end (0x06080F20) calls the block's test function
+ * (cart_test.h: a sum of the turn unit's first 64 record bytes) at each turn's end from the cartridge's cached mirror, its
+ * cache-through mirror and a copy on the stack (work RAM-H), CART_TEST_LOOPS calls each, timed by the free-running timer, and
+ * logs the sums and the ticks in the block's header (CART_LOG; emu/cart_code_test.py reads them). No game change (the sums are
+ * only logged); the turn end takes longer. Brings OPT_CART_CODE. In no preset: the catalog's developer item cart-code-test */
+#ifndef OPT_CART_CODE_TEST
+#define OPT_CART_CODE_TEST 0
+#endif
+#if OPT_CART_CODE_TEST && !OPT_CART_CODE
+#undef OPT_CART_CODE                  /* the block the test calls (so a build, or the codespace measurement, with this */
+#define OPT_CART_CODE 1               /* switch alone has it) */
+#endif
+
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
  * 0x06058CE8), and X013 0x06086470 (x013_band_6_13): Coloured Friendships. The support markers the battle map puts on a turn
  * unit's partners keep their icon (the sword for support types 1-6, the shield for 7-13, the heart at level 4); at friendship
