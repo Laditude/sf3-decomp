@@ -2741,7 +2741,9 @@ ORIG(0x0608418C) void x013_spell_damage(void)
  * it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message 0x8F3,
  * command 64; option PD_SPELL68_CHECK: through 0x06085D00 with no terrain test), Acid Breath (36) status 53 down, Panic
  * (48) Confuse at level 1, Black Breath (57) at level 0; option FIX_BLAZE_THAW: Blaze (1) clears the target's frozen feet;
- * option FIRE_THAW: any fire spell (element 1) does too; option SNOW_FREEZE: an ice spell freezes a non-flier on snow */
+ * option FIRE_THAW: any fire spell (element 1) does too; option SNOW_FREEZE: an ice spell freezes a non-flier on snow;
+ * option SPELL_PACK (the owner's SPL8 A, 6 Dec 2026): Drain's new level 2 takes HP as level 0, level 3 MP as level 1
+ * (OPT_ as an expression: the off build folds to the original compares) */
 __attribute__((optimize("no-bit-tests")))
 ORIG(0x0608443C) void x013_spell_hit(void)
 {
@@ -2752,13 +2754,13 @@ ORIG(0x0608443C) void x013_spell_hit(void)
         return;
     }
     if (ACT_SPELL == 16) {
-        if (ACT_LEVEL == 0) {
+        if (ACT_LEVEL == 0 || (OPT_SPELL_PACK && ACT_LEVEL == 2)) {
             if (ACT_AMOUNT > U_HP(rt)) ACT_AMOUNT = U_HP(rt);
             x013_cmd3(23, 0x8D8, ACT_AMOUNT);
             x013_cmd3(40, ACT_ATTACKER, ACT_AMOUNT);
             return;
         }
-        if (ACT_LEVEL == 1) {
+        if (ACT_LEVEL == 1 || (OPT_SPELL_PACK && ACT_LEVEL == 3)) {
             if (ACT_AMOUNT > U_MP(rt)) ACT_AMOUNT = U_MP(rt);
             x013_cmd3(28, 0x8DA, ACT_AMOUNT);
             x013_cmd2(2, 0x20F);
@@ -2822,7 +2824,7 @@ ORIG(0x06084650) void x013_spell_attack(void)
             continue;
         }
         x013_spell_damage();
-        if (ACT_SPELL == 16 && ACT_LEVEL == 1 && !U_MP(r)) {
+        if (ACT_SPELL == 16 && (ACT_LEVEL == 1 || (OPT_SPELL_PACK && ACT_LEVEL == 3)) && !U_MP(r)) {   /* SPELL_PACK: Drain L4 as L2 */
             ACT_EA2 = 1;
             ACT_AMOUNT = 0;
         } else {

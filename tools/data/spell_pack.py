@@ -24,10 +24,10 @@ OUT_FX = os.path.join(REPO, 'decomp', 'include', 'spell_pack.h')
 TABLE, ROW, N_SPELLS = 0x0602F16C, 20, 74          # X002's spell table (S3; the PD Standalone's rows 0-73 are in the same place)
 ELEMENTS = ('Earth', 'Fire', 'Ice', 'Lightning', 'Wind', 'Light', 'Dark', 'Poison')
 LEVEL_FIELDS = ('range_max', 'range_min', 'area', 'mp', 'power')
-# the sheet's rows the pack leaves out, with the reason (the brief: the * rows wait for question SPL1, Drain's levels 3-4 for SPL8, the
-# Poison element is POISON_ELEMENT's)
+# the sheet's rows the pack leaves out, with the reason (the brief: the * rows wait for question SPL1; the Poison element is
+# POISON_ELEMENT's). Drain's levels 3-4 were left out until the owner's SPL8 answer (6 Dec 2026, A: level 3 takes HP, level 4 MP)
 LEFT_OUT = {'Rockfall*': 'question SPL1 (the * rows)', 'Blizzard*': 'question SPL1 (the * rows)'}
-LEFT_OUT_LEVELS = {(0x10, 3): 'question SPL8', (0x10, 4): 'question SPL8'}
+LEFT_OUT_LEVELS = {}
 SHEET_IDS = {'Blessing': 0x46, 'Rockfall*': 0x32}  # sheet names the game repeats (Blessing 0x46 / 0x49) or marks
 
 

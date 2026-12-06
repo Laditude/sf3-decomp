@@ -39,7 +39,8 @@ X014_BASE, X014_STATE = 0x06088000, 0x0609A524
 # x013_fx_code's codes for the new levels with the switch on (the sh2emu run of the built X013 over all 74 x 4 pairs, 6 Dec 2026)
 EXPECT_FX = {(0x0D, 3): 0x020E, (0x05, 3): 0x0105, (0x05, 4): 0x0105, (0x47, 3): 0x0147, (0x47, 4): 0x0147, (0x06, 3): 0x0106,
              (0x06, 4): 0x0106, (0x20, 3): 0x0120, (0x20, 4): 0x0120, (0x24, 3): 0x021E, (0x24, 4): 0x021E, (0x1E, 4): 0x001E,
-             (0x1F, 4): 0x031E}
+             (0x1F, 4): 0x031E,
+             (0x10, 3): 0x0810, (0x10, 4): 0x0910}          # Drain (SPL8 A): L3 the HP drain's look (L1), L4 the MP drain's (L2)
 EXTRA = [(0x05, 1), (0x05, 2), (0x12, 4)]          # changed values on levels the game has: planted when no knower casts them
 FIX_NAMES = {TABLE + ROW * 0x24 + 2: 'FIX_ACID_BREATH_ELEMENT (Acid Breath +2, element)'}
 
@@ -128,7 +129,14 @@ def battle(r, a, say, jobs, changed, x014_head, out, plant=True):
         res['tg1'] = {x: h.r16(rec(x) + 0x82) for x in res.get('tg0', {})}
         cost = lvl(j.sp, j.lv)['mp']
         seen = 'x013' in res
-        ok_mp = seen and t['mp0'] - mp1 == cost
+        res['tgmp1'] = {x: h.read(rec(x) + 0x84, 1)[0] for x in res.get('tgmp0', {})}
+        drained = sum(res['tgmp0'][x] - res['tgmp1'][x] for x in res.get('tgmp0', {}))
+        mx = h.read(rec(u) + 0x12, 1)[0]
+        if j.sp == 0x10 and j.lv in (2, 4):          # Drain's MP levels (L2 the game's, L4 the pack's): the caster gets the drained MP back
+            ok_mp = seen and mp1 == min(mx, t['mp0'] - cost + drained)
+        else:
+            ok_mp = seen and t['mp0'] - mp1 == cost
+        hp1 = h.r16(rec(u) + 0x82)
         fx = res.get('fx')
         ok_fx = (j.sp, j.lv) not in EXPECT_FX or fx == EXPECT_FX[(j.sp, j.lv)]
         ok_v = res.get('vdp1') is not None and not res['vdp1'][2]
@@ -140,7 +148,9 @@ def battle(r, a, say, jobs, changed, x014_head, out, plant=True):
         say(f'{"PASS" if j.ok else "FAIL"} {lab}: unit {u} {changed.get(j.sp, hex(j.sp))} L{j.lv} at frame {t["frame"]}: '
             + f'X013 resolved it (frame {res["x013"]}), effect code ' + (f'{fx:#06x}' if fx is not None else 'none seen')
             + (f' (expected {EXPECT_FX[(j.sp, j.lv)]:#06x})' if (j.sp, j.lv) in EXPECT_FX else '')
-            + f'; MP {t["mp0"]} -> {mp1} (the row\'s MP {cost})'
+            + f'; MP {t["mp0"]} -> {mp1} (the row\'s MP {cost}' + (f', {drained} drained back' if j.sp == 0x10 else '') + ')'
+            + (f'; caster HP {res["chp0"]} -> {hp1}' if j.sp == 0x10 else '')
+            + (''.join(f'; target {x:#x} MP {res["tgmp0"][x]} -> {res["tgmp1"][x]}' for x in res.get('tgmp0', {})) if j.sp == 0x10 else '')
             + ''.join(f'; target {x:#x} HP {res["tg0"][x]} -> {res["tg1"][x]}' for x in res.get('tg0', {}))
             + (f'; combat scene VDP1 {res["vdp1"][0]} commands, {res["vdp1"][1]} textured, problems {res["vdp1"][2] or "none"}' if res.get('vdp1') else '; no combat scene seen'))
     for f in range(a.frames):
@@ -177,6 +187,8 @@ def battle(r, a, say, jobs, changed, x014_head, out, plant=True):
                     h.write(ACTION, struct.pack('>hhh', 1, j.sp, j.lv))
                     if rows[ROW * j.sp] != 1: h.write(ACTION + 6, struct.pack('>hh', 1, u)); tg = [u]
                     j.res['tg0'] = {x: h.r16(rec(x) + 0x82) for x in tg}
+                    j.res['tgmp0'] = {x: h.read(rec(x) + 0x84, 1)[0] for x in tg}
+                    j.res['chp0'] = h.r16(rec(u) + 0x82)
             if j and h.r32(ACT_ATTACKER) == u and h.r16(ACT_SPELL) == j.sp and h.r16(ACT_LEVEL) == j.lv - 1:
                 j.res.setdefault('x013', f)
                 c = h.r16(FX_CODE)

@@ -714,12 +714,13 @@ are four lines the build puts into the text banks.
 
 The first part of the spell pack: your Spells sheet's values for spells the game already has. Confuse gets a level 3; Soul Steal,
 Chaos Gate, Inferno, Thunder Breath and Acid Breath get levels 3 and 4; Fire Breath and Blizzard Breath get a level 4. A new level
-shows the animation of the spell's level 2 (the two breaths' level 4 already has a look of its own). Soul Steal level 1 reaches only
+shows the animation of the spell's level 2 (the two breaths' level 4 already has a look of its own). Drain gets levels 3 and 4 (your
+answer to SPL8): level 3 takes HP as level 1 does, level 4 takes MP as level 2 does, each with that level's look. Soul Steal level 1 reaches only
 the next square and does 8 damage, level 2 hits one target for 10; Aura level 4 costs 25 MP. Berserk and Attack become Fire, Resist
 Earth, Sleep Ice, Dispel Light and Support Lightning: these spells work by luck, so the element changes nothing in play today. The
 monsters cast the same spells, so the Skull Mage, the Necromancer and Marky cast the new Soul Steal levels 1 and 2. Nobody learns the
-new levels 3 and 4 yet: a later part of the spell pack gives them out. Not in it yet: the starred rows of the sheet (question SPL1),
-Drain's levels 3 and 4 (SPL8), and the Poison element changes (the Poison element item). 4MB only: the builder warns when the
+new levels 3 and 4 yet: a later part of the spell pack gives them out. Not in it yet: the starred rows of the sheet (question SPL1)
+and the Poison element changes (the Poison element item). 4MB only: the builder warns when the
 cartridge isn't chosen, like the other cartridge items. The values live in data/spells/spell_pack_changes.csv (only the ones that
 differ from the game); tools/data/spell_pack.py makes the engine's files from it and `--sheet` compares the result with your sheet.
 

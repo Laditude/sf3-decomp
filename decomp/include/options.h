@@ -1344,13 +1344,14 @@
  * 4MB only, in no preset; a component of the planned Extended Spells). Data and one small hook, no new rule:
  * (1) X002's spell table (0x0602F16C + 20 x id, read through x002_spell_row 0x0602C3C0) takes the owner's values where the sheet
  * differs from the game: new levels 3-4 (Confuse L3; Soul Steal, Chaos Gate, Inferno, Thunder Breath, Acid Breath L3-4; Fire
- * Breath and Blizzard Breath L4), Soul Steal's levels 1-2, Aura's level-4 MP, and six elements (Berserk Fire, Resist Earth,
+ * Breath and Blizzard Breath L4; Drain L3-4), Soul Steal's levels 1-2, Aura's level-4 MP, and six elements (Berserk Fire, Resist Earth,
  * Attack Fire, Sleep Ice, Dispel Light, Support Lightning). x002.c DATA_AT from decomp/s3/x002_spell_pack.h, made by
  * tools/data/spell_pack.py from data/spells/spell_pack_changes.csv (the owner's values only). One row serves the party and the
  * monsters, so a monster's cast of these spells changes too. (2) X013 0x06086978 (x013_fx_code): a new level shows an existing
  * level's animation (decomp/include/spell_pack.h spell_pack_fx_level, the CSV's anim_level: the spell's highest level the game
- * animates), so the effect block never sees a level code it was not written for. The Poison element changes (Charm, Demon King,
- * Antidote, Acid Breath) are POISON_ELEMENT's; Drain's levels 3-4 wait for question SPL8. Off byte-identical */
+ * animates; Drain's L3 L1's, L4 L2's), so the effect block never sees a level code it was not written for. (3) X013
+ * x013_spell_hit / x013_spell_attack: Drain's level 3 takes HP as level 1, level 4 MP as level 2 (the owner's SPL8 A, 6 Dec 2026).
+ * The Poison element changes (Charm, Demon King, Antidote, Acid Breath) are POISON_ELEMENT's. Off byte-identical */
 #ifndef OPT_SPELL_PACK
 #define OPT_SPELL_PACK 0
 #endif

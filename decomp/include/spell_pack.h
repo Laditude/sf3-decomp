@@ -12,6 +12,8 @@ static inline __attribute__((always_inline)) s32 spell_pack_fx_level(s32 s, s32 
 {
     if (lv >= 2 && lv <= 3 && (s == 0x05 || s == 0x06 || s == 0x20 || s == 0x24 || s == 0x47)) return 1;   /* Soul Steal, Inferno, Thunder Breath, Acid Breath, Chaos Gate: L3/L4 as L2 */
     if (lv == 2 && s == 0x0D) return 1;   /* Confuse: L3 as L2 */
+    if (lv == 2 && s == 0x10) return 0;   /* Drain: L3 as L1 */
+    if (lv == 3 && s == 0x10) return 1;   /* Drain: L4 as L2 */
     return lv;
 }
 
