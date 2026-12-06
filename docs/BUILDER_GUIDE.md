@@ -732,8 +732,7 @@ the map, and a doorway seen from close by is black (nothing is built beyond a do
 
 The HQ bookcase (the Biographical Encyclopedia) sorts its records into the 11 tabs of your bookcase.xlsx (6 Dec 2026) instead
 of the original's: Heroes, Nobility, Synbios Army, Republican Army, Medion Army, Imperial Army, Julian Army, Others, Beasts,
-Vandals and Unknown. Each tab has a 3-letter label (Hro, Nob, Syn, Rep, Med, Imp, Jul, Oth, Bst, Van, ???: drafts, the tab holds
-about 24 pixels, three letters) and the tab cursor is wider to frame it. With Universal Bookcase on (the Definitive preset), each
+Vandals and Unknown. Each tab has a one-letter label, the first letter of its name (H, N, S, R, M, I, J, O, B, V, ?), and the tab cursor is wider to frame it. With Universal Bookcase on (the Definitive preset), each
 tab is in alphabetical order; without it, the records keep your sheet's order. The records are the ones on your Scenario 3 disc
 (read when the build runs), and who appears still follows the story. Every scenario's HQ shows Scenario 3's records, as before.
 Not placed yet: Yasha (on no column of the sheet: left out until you give the record a tab); the sheet's Black Knight, Wolf Baron, Bulzome,
