@@ -20,6 +20,7 @@
 #include "config_page.h"   /* (options2a) Instant's wait (x008_lv_message), Auto Orientate (x008_map_enter) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGET, SPELL_ITEM) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
 
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
@@ -3205,6 +3206,9 @@ ORIG(0x0605A3EC) void x008_icon_mark(u8 *dst, u32 v)
 {
     s32 r, c;
     u8 *src = (u8 *)0x0605C524;
+#if OPT_BLACKSMITH
+    BS_SPARKLE(dst, v, BS_ITEM_CG);             /* a tempered weapon's sparkle top left (blacksmith.h; round 93 BS16) */
+#endif
     if (!((v >> 14) & 1))
         return;
     s1st_decompress(MEM32(0x06068024), (u32)src);
