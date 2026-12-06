@@ -52,6 +52,8 @@ def main():
     ap.add_argument('--aid-set', action='append', default=[], metavar='OFF=VAL[:K]', help="SYNTHETIC aid (round 94, sct1): the byte at record +OFF of the "
                     "K lowest-id live player characters (all when :K is left out) written VAL every 30 frames, e.g. 0x89=9:2 raises two characters' luck to 9 "
                     "(Sleep, Charm and level-2 Confuse cannot land on them), 0xA0=3 puts Illusion on all (each also logged in the report)")
+    ap.add_argument('--seed', type=lambda x: int(x, 0), default=None, help="1ST's random seed (0x060FFF3C) written once after the scene request, so a run "
+                    "repeats exactly and different values give different battles (SYNTHETIC: the seed a real battle has comes from play)")
     ap.add_argument('--trace', action='store_true', help="for each monster status cast: every change of the caster's MP, the targets' "
                     "status bytes and the scene, by frame from the cast, and the targets' luck with the game's chance for it (X013 rows by luck level)")
     a = ap.parse_args()
@@ -85,6 +87,7 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
         except Exception: pass
     h.load_state(blob); h.run(1)
     T.request(h, row); h.run(3)
+    if a.seed is not None: h.write(0x060FFF3C, struct.pack('>I', a.seed & 0xFFFFFFFF)); say(f'SYNTHETIC: random seed set to {a.seed:#x} after the request')
     say(f'== row {row}: SYNTHETIC entry (a scene request from the start field; taken: {T.taken(h)})')
     handlers = crash_handlers.fault_ranges(h.read)
     def snap(u):
