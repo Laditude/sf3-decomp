@@ -5051,7 +5051,7 @@ as it is.
   |---|---|---|---|
   | 0x22400000-0x2240FFFF | 64 KB | `GFS_DIR` | `BANK_DIR_ON_CART` (banks.h `BANK_DIR_CART`: GFS's directory table, when the builder finds the text banks too long for work RAM) |
   | 0x22410000-0x2241FFFF | 64 KB | `SPECIALS` | `OPT_SPECIALS_CART` (registry_specials.h `SPEC_CART_ADDR`: the Extended specials' cartridge steps 120 / 300 / 512) |
-  | 0x22420000-0x22420FFF | 4 KB | `SPELL_ROWS` | the spell pack's spell rows (planned) |
+  | 0x22420000-0x22420FFF | 4 KB | `SPELL_ROWS` | the Extended Spells' rows: `OPT_EXTENDED_SPELLS` (registry_spells.h `SPL_BLOCK_ADDR`; the block's layout in the "Extended spells: the rows" note below; the file that fills it is phase 3) |
   | 0x22421000-0x224217FF | 2 KB | `SKILL_STATE` | the skill tree's state (planned) |
   | 0x22421800-0x224227FF | 4 KB | `SKILL_TABLE` | the skill tree's table (planned) |
   | 0x22422800-0x22423FFF | 6 KB | `BATTLE` | per-battle state: 64 units x 64 bytes, then the dead units' cells (planned) |
@@ -5061,6 +5061,15 @@ as it is.
 
   Static asserts keep the ranges back to back, on 2,048-byte sectors and at the plan's sizes; the older users' own constants (`SPEC_CART_ADDR`, `BANK_DIR_CART`,
   `RC_HDR` / `RC_END`) are asserted equal to the map's where they are defined (no byte changes).
+  - *Extended spells: the rows* (xs3, 6 Dec 2026, EXTENDED_SPELLS.md phase 2; `decomp/include/registry_spells.h`; round 93: cartridge-only). One block of 1,528 bytes in `SPELL_ROWS`, read through the
+    cache-through address: +0 u32 magic 'SPL1' (the layout's version is in the magic; a new layout takes a new magic), +6 u16 N (the ids 74 .. 74 + N - 1 have a row, N <= 54), +16 the
+    records (54 x 20 bytes in X002's layout, id 74 + i at +16 + 20 i), +1096 the extra rows (54 x 8: behaves as, animation spell, animation level 4 x 2 bits, flags: bit 0 split damage,
+    bits 1-3 the after-hit status, 4 spare bytes; id 74 + i at +1096 + 8 i), the rest of the 4 KB free. `x002_spell_row` (X002 export 39, 0x0602C3C0) answers ids 74-127 from it
+    (`spell_row_ext`): the cartridge's ID byte first (no cartridge: nothing of 0x22420000 is read), then the magic, then i < N, else spell 0's row (the id does nothing; the
+    accessors say "behaves as 0, looks as 0, no flags"); ids 0-73 and 128 and up as before (the PD Standalone's 74-76 keep their rows at 0x0602FF00 until the data phase moves them into the block).
+    The switch-on `x002_spell_row` is 100 bytes against the original's 32 slot (+68; the slot's other code moves: X002 packed 1,092 -> 1,004 bytes free). No loader yet: the file that
+    fills the block (`spells_block.py`, one builder file read by `x002_main` as the specials block's is) is phase 3, so a phase-2 image has no block and every id past 73 does nothing.
+    A variable shift in a header's inline function is a libgcc call (`__ashiftrt_*`): `spell_anim_lv` uses constant shifts, as the other registry headers do.
   - *0x22420000-0x2243FFFF was unused* before cart1: no C or tool names it (every spelling of the cached and cache-through addresses in the modules' C, LIB / LIBSYM, the
     per-scene C of S1 / S2 / S3 / PD, EFFECT.BIN's and 1ST's C, tools/: only comments, docs and the SF3X research copies); in a Definitive image's 313 code files the
     4-aligned words in the range are instruction pairs (0x22427204 = `mov.l r4,@r2; add #4,r2`), data, a jump thunk's literal half or 16.16 coordinates (X1LEMON's
