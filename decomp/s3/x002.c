@@ -22,6 +22,7 @@
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
+#include "skill_state.h"        /* OPT_SKILL_TREE: no skills in a new game (x002_new_game) */
 #include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (x002_weather) */
 #include "first_person.h"       /* fp_kind: the project's indoor battles (x002_weather) */
 #include "blacksmith.h"         /* OPT_BLACKSMITH: the Temper mark (x002_recompute) */
@@ -774,6 +775,9 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     WIDE_UNITS_CLEAR(PC_WU_MON0, 120);          /* (the PC) the planes of the 120 records cleared above: a loaded game's wide ids must not read on */
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
+#if OPT_SKILL_TREE
+    if (CART_PRESENT()) sk_clear();             /* (the skill state on the cartridge, skill_state.h: no skills, no points; a carried-in game's block is read after) */
+#endif
     if (OPT(SPLIT_BATTLE)) {                        /* (the Synchronology's split battles) no battle waits in a new game */
         SPLIT_REC[0] = 0;
         SPLIT_TMP[0] = 0;
