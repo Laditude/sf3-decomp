@@ -78,7 +78,7 @@ def over_line(unit, why):
 
 def gen_headers(sw, d):
     """the generated data headers a real build writes before it compiles (4 Dec 2026, x14t): the builder's own steps
-    recipes.with_friend_rates / with_weapon_colours / with_restored_friends, run with the linked discs and the switches, into
+    recipes.with_friend_rates / with_weapon_colours / with_bookcase_sections / with_restored_friends, run with the linked discs and the switches, into
     DIR/gen, which the compiler finds through CPATH. Without them the C's switch-on code compiles with no data (the weapon
     colours' header is about 6 KB of X014: fitcheck saw 6,512 bytes spare where the image build had 323). -> (the folder or None, an error or None): a failure fails the target, as the build would"""
     import server, recipes
@@ -88,7 +88,7 @@ def gen_headers(sw, d):
     job = Job(); job.env = {}
     ctx = {'discs': server.disc_report(), 'output_dir': d, 'prefix': 'gen'}
     try:
-        for wrap in (recipes.with_friend_rates, recipes.with_weapon_colours, recipes.with_restored_friends):
+        for wrap in (recipes.with_friend_rates, recipes.with_weapon_colours, recipes.with_bookcase_sections, recipes.with_restored_friends):
             wrap(lambda job, plan, ctx: 0)(job, {'switches': list(sw)}, ctx)
     except Exception as ex:
         return None, f'the generated headers: {type(ex).__name__}: {ex}'

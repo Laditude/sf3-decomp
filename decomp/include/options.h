@@ -1682,6 +1682,18 @@
 #define OPT_BOOKCASE_ORDERED 0
 #endif
 
+/* X025 (the HQ bookcase): Bookcase sections, the expanded bookcase's new sections (the owner's bookcase.xlsx, 6 Dec 2026:
+ * Heroes, Nobility, Synbios Army, Republican Army, Medion Army, Imperial Army, Julian Army, Others, Beasts, Vandals,
+ * Unknown). The table's rows (0x06078C24, 198 x 16 bytes) in the sections' order, written over X025's own as data
+ * (bookcase_sections_gen.h, tools/builder/bookcase_sections.py from the player's disc and data/bookcase_sections.csv:
+ * game data, made for each build); x025_section_labels (a HELPER at 0x06078558) draws the sections' labels from
+ * message 0x426 one line a section (data/text/shared_lines.csv bc_sections), each centred in its 28-pixel tab, and the
+ * tab cursor is 22 wide to hold them. The copy, the conditions and the versions are the original's. With BOOKCASE_ORDERED each new section is sorted
+ * by name; without it the sheet's order stays. Catalog bookcase-sections (Quality of life) */
+#ifndef OPT_BOOKCASE_SECTIONS
+#define OPT_BOOKCASE_SECTIONS 0
+#endif
+
 /* X003 0x060392F0 (x003_open) and 0x060398B4 (x003_expand), and the description sites (banks.h BANK_ITEM_DESC_MSG: X011,
  * X017, X021, X023, X026, X027, X032 and the PD's X032): Weapon rank. A weapon's description (its item row, X002 export
  * 41: type 10-99) shows the weapon's attack rank (+8) and spell rank (+9) as letters, "(A/B)": rank 1 C, 2 B, 3 A, 4 S

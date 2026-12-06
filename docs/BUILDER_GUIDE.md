@@ -652,7 +652,7 @@ Features asked for, kept here until they're planned or built:
   - **A recruit who brings a kit:** a character whose join scene gives them their own gear. Joins otherwise keep
     using the character table, with a join hook for the mods that need one.
   - **An expanded bookcase** with new sections to sort the characters into (Universal Bookcase keeps today's
-    sections).
+    sections). Built 6 Dec 2026 from your bookcase.xlsx: **Expanded Bookcase** (section above).
   - **Missing Weapons** as a Tweak, then a full mod for the new Shining the Holy Ark items and other new items.
 - **Data layout review** (the user, 13 Nov 2026): once the bug fixes and quality-of-life questions are settled, go
   over where the data lives with the user: raw tables, the shipped unified tables, per-mod overrides, and the folders
@@ -725,6 +725,17 @@ view comes back after them. It is off in battle, is not saved and a soft reset (
 behind the leader, so walls and crates you walk up to stay in view. A prototype: open places end in black beyond the drawn part of
 the map, and a doorway seen from close by is black (nothing is built beyond a door). The owner's answers: docs/DECISIONS.md round 89
 (FP1-FP5).
+
+## Expanded Bookcase (6 Dec 2026; Core > Quality of life, available, off by default, in no preset)
+
+The HQ bookcase (the Biographical Encyclopedia) sorts its records into the 11 tabs of your bookcase.xlsx (6 Dec 2026) instead
+of the original's: Heroes, Nobility, Synbios Army, Republican Army, Medion Army, Imperial Army, Julian Army, Others, Beasts,
+Vandals and Unknown. Each tab has a 3-letter label (Hro, Nob, Syn, Rep, Med, Imp, Jul, Oth, Bst, Van, ???: drafts, the tab holds
+about 24 pixels, three letters) and the tab cursor is wider to frame it. With Universal Bookcase on (the Definitive preset), each
+tab is in alphabetical order; without it, the records keep your sheet's order. The records are the ones on your Scenario 3 disc
+(read when the build runs), and who appears still follows the story. Every scenario's HQ shows Scenario 3's records, as before.
+Not placed yet: Yasha (on no column of the sheet: left out until you give the record a tab); the sheet's Black Knight, Wolf Baron, Bulzome,
+Elise and Abdark have no record on any disc (new entries for you to write). The list is data/bookcase_sections.csv.
 
 ## Compact films and No FMV (26 Nov 2026)
 
