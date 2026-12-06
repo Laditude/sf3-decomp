@@ -582,6 +582,28 @@ ORIG(0x0602B304) s32 x002_save(u8 *buf)
 /* 1ST: n words cleared */
 #define s1st_clear_words CALLF(FN1ST(0x0601706C), void, (u32, s32))
 
+/* POISON_ELEMENT (the owner's SPL9, 6 Dec 2026: "apply to player characters and enemy units alike"): after a save's
+ * characters are in the game (export 31, a load; export 32, a carry-over), each character whose base Poison resistance
+ * (record +0x23) is 0 gets the average of its base Dark, Wind and Ice (+0x22, +0x20, +0x1E), rounded to the nearest
+ * percent as the build's pass rounds the class rows (tools/data/poison_res.py: a third toward zero, two thirds away), and
+ * its current stats are recomputed (+0x94 from +0x23). The base resistances are the class row's (x031_set_class copies
+ * them), so this is the class row's value: a game saved before the switch gets what a new game has. A byte that is not 0
+ * stays; a 0 result writes nothing */
+static inline __attribute__((always_inline)) void x002_poison_fill(void)
+{
+    s32 c, s, q;
+    s8 *r;
+    for (c = 0; c < 60; c++) {
+        r = (s8 *)x002_record(c);
+        if (r[0x23]) continue;
+        s = r[0x22] + r[0x20] + r[0x1E];
+        q = ((s < 0 ? -s : s) + 1) / 3;
+        if (!q) continue;
+        r[0x23] = s < 0 ? -q : q;
+        x002_recompute(c);
+    }
+}
+
 /* export 31: a save loaded from buf: the monster records cleared (0xA50 words: 60 records), the data (out of buf),
  * and game state +0xFD from the Saturn's sound setting (BIOS area word +0x10 bit 0x200, mono: 0; else 1; SF3X build
  * 85 makes it always 1, Battle Scenes On); returns the data's result */
@@ -602,6 +624,9 @@ ORIG(0x0602B374) s32 x002_load(u8 *buf)
     if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_after_load((const BankCampaign *)BANKSYM_bank_campaign, *(u32 *)GS);
 #else
     if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_after_load(0, *(u32 *)GS);   /* the bank by the version word */
+#endif
+#if OPT_POISON_ELEMENT
+    x002_poison_fill();                         /* (a game saved before the switch: the characters' Poison resistance) */
 #endif
     return r;
 }
@@ -1761,6 +1786,9 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         *(s16 *)(r + 0x82) = *(s16 *)(r + 0x10);
         r[0x97] = 0;
     }
+#if OPT_POISON_ELEMENT
+    x002_poison_fill();                         /* (the carried characters' Poison resistance: x002_load's) */
+#endif
     return ret;
 }
 

@@ -717,8 +717,8 @@ Antidote and Acid Breath become Poison spells, for your characters and for monst
 damage the way the other resistances lower theirs; it does not change the chance of being poisoned. Every class and monster gets a
 Poison resistance worked out from its own: the average of its Dark, Wind and Ice resistances, rounded to the nearest percent (the
 build reads them from your discs). Most values are small, from -27 to 27; a unit that resisted Dark (for Demon King) or Fire (for
-Acid Breath) but not Poison takes more from those two spells than it did. In a game saved before the mod, your characters keep
-Poison resistance 0 until their next class change (monsters and new games have it at once). With **Resistance icons** on, the status page's MAGIC tab has an eighth column for Poison; its icon
+Acid Breath) but not Poison takes more from those two spells than it did. A game saved before the mod gets it too: when the save
+loads, each character's Poison resistance is worked out the same way. With **Resistance icons** on, the status page's MAGIC tab has an eighth column for Poison; its icon
 is a stand-in drawn by the project (a green drop with a skull) until the final one is chosen. The new Poison spells (Transference,
 Miasma, Bubonic Rot, Toxic Spray) come with the spell expansion later. Like the whole spell pack it is for builds with the 4 MB RAM
 cartridge: without the cartridge target the builder warns and offers it. Not built yet: the Bestiary's Poison column.
@@ -780,7 +780,7 @@ cartridge, which is estimated at one to two seconds shorter for each combat afte
 points; the changed timing can make random events differ. The first read of every file is as slow as before.
 
 - **It needs the cartridge.** The plan marks the build as needing the 4 MB RAM cartridge; with the no-cartridge target it warns that the tweak
-  would do nothing and offers the cartridge target. A build with the tweak on a console without the cartridge (or with the 1 MB one) plays exactly as
+  is made for builds with the cartridge and offers the cartridge target. A build with the tweak on a console without the cartridge (or with the 1 MB one) plays exactly as
   without it, boot included. In an emulator, turn the 4 MB RAM cartridge option on; save states made with it need it on to load.
 - **Not tested on real hardware.** The cartridge's set-up (its ID check, its start word and the SCU's A-bus registers, from Sega's
   Saturn Technical Bulletin 47) is written but has only run in an emulator, which needs none of it. The copy speed is unmeasured; if the
