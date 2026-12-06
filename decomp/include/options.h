@@ -66,6 +66,10 @@
 #ifndef OPT_FIX_STATUS_CASTERS_ALL
 #define OPT_FIX_STATUS_CASTERS_ALL 0
 #endif
+#if OPT_FIX_STATUS_CASTERS_ALL && !OPT_FIX_STATUS_CASTERS
+#undef OPT_FIX_STATUS_CASTERS            /* the rule it runs comes with FIX_STATUS_CASTERS (so a build, or the codespace */
+#define OPT_FIX_STATUS_CASTERS 1         /* measurement, with this switch alone compiles) */
+#endif
 
 /* X033 0x0607C965 and X031 0x06051129 (data, the two copies of the class rows the level-up reads): Garosh's second-promotion
  * (class 0x4C) HP curve entry 6, the level-30 value, 0x0C (12) on the disc (the curve is 61 71 81 91 101 12 161: he lost
