@@ -18,7 +18,8 @@ sell    (as above) + X023's sell slot picker, control and tempered, and their te
 store   (as above) + X026's deposit slot picker
 party   the HQ's party screen (X026 faces: each member's worn items), from OUT/hq.state (store's)
 give    (as bst2, SYNTHETIC move of the worn word to the bag) + X021's / X008's four icons and the Give panel at every --steps step
-equip   the field Item menu's Equip (--steps-equip), the worn tempered weapon (no move)
+equip   the field Item menu's Equip (--steps-equip), the worn tempered weapon (no move): bst3 found its picker lists the bag only (the same X021
+        four icons as Give), so the worn weapon is not drawn there: NOT REACHED, no check
 status  X017's member list and status pages (the tempered weapon), status_ctrl the same from menu.state (untempered); text colours compared
 Exit 1 when a check fails."""
 import os, sys, struct, argparse, json, collections
@@ -193,12 +194,12 @@ class B2(B.BS):
         if e: self.say(f'  {what}: the "E" mark is drawn on {w:#x}\'s icon too ({len(e)} of {len(T)}){" under the sparkle" if tempered else ""}')
 
     def lut_row(self, c):
-        """X003's text colour c: its LUT row's colours (RAM 0x0603C300 + 32 c) as (r, g, b) 8-bit, the distinct non-zero ones"""
+        """X003's text colour c: its LUT row (RAM 0x0603C300 + 32 c), the distinct non-zero words (colour-bank codes into CRAM, not RGB: the bst3
+        run's report printed them misread as RGB)"""
         ws = struct.unpack('>16H', self.h.read(LUT_TABLE + 32 * c, 32))
         out = []
         for v in ws:
-            rgb = ((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3)
-            if v & 0x7FFF and rgb not in out: out.append(rgb)
+            if v and f'{v:#06x}' not in out: out.append(f'{v:#06x}')
         return out
 
     def colours_same(self, what, ctrl, temp):
