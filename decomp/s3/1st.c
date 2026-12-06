@@ -12,6 +12,7 @@
 #include "widescreen.h"    /* OPT_WIDESCREEN_352: the TV mode, the window, VDP2 W0, the frame-buffer store */
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the wish FPV_STATE off at a soft reset */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: s1st_ss_slot, s1st_ss_list (the accessor's HELPERs) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: s1st_bs_sparkle (the Temper sparkle's HELPER) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -2972,6 +2973,30 @@ ORIG(0x06012FF8) s32 s1st_decompress(u32 src, u32 dst)
         flags = (u32)w << 16 | 0x8000;
     }
 }
+
+#if OPT_BLACKSMITH
+/* OPT_BLACKSMITH (blacksmith.h BS_SPARKLE; the owner's round 93 BS16, 6 Dec 2026: "the sparkle everywhere ... drawn over the icon"):
+ * a tempered item word's sparkle over its 24 x 24 icon at buf (24 bytes a row), on every screen that draws an item's icon from its
+ * word (X008, X011, X017, X021, X023, X024, X026, X027, the battle preparation). S3's Confuse spell icon (BS_SPARKLE_SPELL; the item
+ * icons' palette) unpacked from ITEM_CG.DAT at cg through the menus module's spell table (X021 / X011 data word 4, loaded wherever
+ * an item icon is drawn) into a buffer on the stack, its top-left 8 x 8's drawn pixels laid over the icon's top left, after the
+ * icon's own marks. An untempered word: nothing. In the dead tail of the sound library's sl_cmd10 (command 0x10, never called on
+ * S3; 0x06018D78: slot 360 bytes, its C 52; the original is one function with one rts, no word of any S3 module or scene file or
+ * of the S1, S2 and PD originals points inside the slot) */
+HELPER(0x06018DB0)
+__attribute__((noinline, noclone, optimize("no-tree-loop-distribute-patterns")))
+ORIG(0x06018DB0) void s1st_bs_sparkle(u8 *buf, s32 item, u32 cg)
+{
+    u8 spk[576];
+    u8 *s = spk;
+    s32 r, c;
+    if (!BS_TEMPERED(item)) return;
+    s1st_decompress(((const u32 *)MEM32(0x06068030))[BS_SPARKLE_SPELL] + 0x12A48 + cg, (u32)spk);
+    for (r = 0; r <= 7; r++, buf += 16, s += 16)
+        for (c = 0; c <= 7; c++, buf++, s++)
+            if (*s) *buf = *s;
+}
+#endif
 
 /* the next bit of s1st_decompress2's bit stream (16-bit words, a 0x8000 marker under the bits left) */
 static inline __attribute__((always_inline)) u32 dc2_bit(u32 *bits, const u16 **bp)
