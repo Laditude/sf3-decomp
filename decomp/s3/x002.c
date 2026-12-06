@@ -58,6 +58,13 @@ DATA_AT(0x0602D3AC) const s8 x002_rank_s_bonus[4] = { 0, 6, 12, 21 };     /* 0x0
 DATA_AT(0x0602F43E) const u8 x002_acid_breath_element[1] = { 6 };     /* 0x0602F16C + 20 x 36 + 2 */
 #endif
 
+/* OPT_SPELL_PACK (options.h): the owner's values over the spell table where the Spells sheet differs from the game (new levels,
+ * Soul Steal's levels 1-2, Aura's level-4 MP, six elements); the lines are made from data/spells/spell_pack_changes.csv by
+ * tools/data/spell_pack.py. Data, no function's text */
+#if OPT_SPELL_PACK
+#include "x002_spell_pack.h"
+#endif
+
 /* X002's own functions not decompiled yet */
 
 /* exports reached through their stubs, as some functions call them (SF3X redirects stubs) */

@@ -11,6 +11,7 @@
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), its resistances */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
+#include "spell_pack.h"     /* OPT_SPELL_PACK: spell_pack_fx_level, the level a new level's animation shows (x013_fx_code) */
 
 /* OPT_PD_FRIENDSHIP_RATES (options.h): the friendship rate table, the higher of S3's and the Premium Disc's for each pair; the 1,770
  * bytes come from friendship_gen.h (tools/builder/friend_rates.py, from the player's discs: game data, not in the repository).
@@ -593,12 +594,20 @@ ORIG(0x0608288C) s32 x013_defence_pierce(s32 unit)
     return U_DEFENSE(s3_unit_record(ACT_TARGET)) * 30 / 100;
 }
 
-/* a spell's effect code: table 0x06087A58 of 45 {u8 spell, u8 level, u16 code}, else spell | level << 8 */
+/* a spell's effect code: table 0x06087A58 of 45 {u8 spell, u8 level, u16 code}, else spell | level << 8.
+ * OPT_SPELL_PACK: a level the spell pack added is looked up as the level whose animation it shows (spell_pack.h, the CSV's
+ * anim_level), so a new level 3 or 4 gets an existing level's code, never a variant its EFFECT.BIN block was not written for */
 ORIG(0x06086978) u32 x013_fx_code(const spell_t *pair)
 {
     const u8 *t = (const u8 *)0x06087A58;
     u32 code = 0;
     s32 i;
+    spell_t shown[2] __attribute__((unused));   /* outside the #if: the PC turns option blocks into if blocks */
+#if OPT_SPELL_PACK
+    shown[0] = pair[0];
+    shown[1] = (spell_t)spell_pack_fx_level(pair[0], pair[1]);
+    pair = shown;
+#endif
 #ifdef PLATFORM_PC
     /* OPT_WIDE_SPELLS: the word keeps the low byte; the full id goes where X014 and X044's slot lookup reads it (wide_spells.h) */
     if (OPT(WIDE_SPELLS)) PC_SPELL_FXID = pair[0];

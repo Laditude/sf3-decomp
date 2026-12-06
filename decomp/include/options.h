@@ -1335,6 +1335,21 @@
 #define OPT_SPELL_SLOTS 0
 #endif
 
+/* The spell pack's changes to the game's own spells (6 Dec 2026, the owner's Spells sheet Book2; plan phase P2; catalog spell-pack,
+ * 4MB only, in no preset; a component of the planned Extended Spells). Data and one small hook, no new rule:
+ * (1) X002's spell table (0x0602F16C + 20 x id, read through x002_spell_row 0x0602C3C0) takes the owner's values where the sheet
+ * differs from the game: new levels 3-4 (Confuse L3; Soul Steal, Chaos Gate, Inferno, Thunder Breath, Acid Breath L3-4; Fire
+ * Breath and Blizzard Breath L4), Soul Steal's levels 1-2, Aura's level-4 MP, and six elements (Berserk Fire, Resist Earth,
+ * Attack Fire, Sleep Ice, Dispel Light, Support Lightning). x002.c DATA_AT from decomp/s3/x002_spell_pack.h, made by
+ * tools/data/spell_pack.py from data/spells/spell_pack_changes.csv (the owner's values only). One row serves the party and the
+ * monsters, so a monster's cast of these spells changes too. (2) X013 0x06086978 (x013_fx_code): a new level shows an existing
+ * level's animation (decomp/include/spell_pack.h spell_pack_fx_level, the CSV's anim_level: the spell's highest level the game
+ * animates), so the effect block never sees a level code it was not written for. The Poison element changes (Charm, Demon King,
+ * Antidote, Acid Breath) are POISON_ELEMENT's; Drain's levels 3-4 wait for question SPL8. Off byte-identical */
+#ifndef OPT_SPELL_PACK
+#define OPT_SPELL_PACK 0
+#endif
+
 /* 1ST 0x06009BF8 (sgl_look_at), 0x06009CC8 (sgl_cmd_origin, SGL's light) and 0x06013374 (sgl_gour_draw, the real-time
  * gouraud's light); X014 0x06095C40 (x014_model_render), X044 (its copy) and EFFECT.BIN block 17 (the light of light
  * table 2): widescreen B (the user, 26 Nov 2026: "The Widescreen, B is acceptable but if C can be done this would
