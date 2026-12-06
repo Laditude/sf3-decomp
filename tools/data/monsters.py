@@ -7,7 +7,7 @@ monster -> sprite index and monster -> combat model pairs (X005, X014; S3 and th
 import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from common import (Col, Field, Layout, Table, ArrayTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS,
+from common import (Col, Field, Layout, Table, ArrayTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS, POISON_NOTE,
                     MOVEMENT, read_csv, WORK_DATA)
 
 # X019 file offset of the records and their count (scenario.py SCENARIOS)
@@ -33,7 +33,7 @@ def _layout():
          u('luck', 8, 'luck'), u('turns', 9, 'turns a round'), u('hp_regen', 0x0A, 'HP regained each turn'),
          u('mp_regen', 0x0B, 'MP regained each turn')]
     for k, e in enumerate(ELEMENTS):
-        f.append(Field(c(f'res_{e}', 's', desc=f'{e} resistance, percent' + (' (not read: no eighth element)' if e == 'unused' else ''),
+        f.append(Field(c(f'res_{e}', 's', desc=f'{e} resistance, percent' + (POISON_NOTE if e == 'poison' else ''),
                          where=W + f' +{0x0C + k:#04x}'), 0x0C + k))
     for k in range(3):
         f += [Field(c(f'spell{k + 1}', 'x', 1, desc=f'spell slot {k + 1}', where=W + f' +{0x14 + 2 * k:#04x}', ref='spells'), 0x14 + 2 * k),

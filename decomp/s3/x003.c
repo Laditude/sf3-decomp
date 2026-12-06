@@ -681,7 +681,11 @@ ORIG(0x06038970) s32 x003_char(u8 *win, s32 code, s32 x, s32 y)
      * texture through the glyph buffer (the SCU's DMA does not read work RAM-L), drawn 2 higher than a glyph */
     if (ICON_IS(code) && ICON_BANK_HAS()) {
         u8 *b = ICON_BLOCK;
+#if OPT_POISON_ELEMENT
+        u32 k = code - ICON_CODE0, r = ICON_ROW_OF(b, k), n = b[5];      /* the ninth's row at +7 (text_icons.h) */
+#else
         u32 k = code - ICON_CODE0, r = b[8 + k], n = b[5];
+#endif
         if (k >= b[4] || r >= n || n > ICON_ROWS) {
             x003_elem_free(e);
             return ICON_W;

@@ -54,7 +54,16 @@ void x002_weather(s32 mode);               /* a helper under OPT_CHANGING_WEATHE
 DATA_AT(0x0602D3AC) const s8 x002_rank_s_bonus[4] = { 0, 6, 12, 21 };     /* 0x0602D39C + 4 x 4 */
 #endif
 
-#if OPT_FIX_ACID_BREATH_ELEMENT
+/* OPT_POISON_ELEMENT (options.h): the owner's Poison spells' element bytes (7), generated from data/spells/poison_element.csv;
+ * a byte it sets is left out of FIX_ACID_BREATH_ELEMENT's (PE_SETS_24: Acid Breath goes to Poison, not Dark). Data, no function's text */
+#if OPT_POISON_ELEMENT
+#include "poison_element.h"
+#endif
+#ifndef PE_SETS_24
+#define PE_SETS_24 0
+#endif
+
+#if OPT_FIX_ACID_BREATH_ELEMENT && !PE_SETS_24
 DATA_AT(0x0602F43E) const u8 x002_acid_breath_element[1] = { 6 };     /* 0x0602F16C + 20 x 36 + 2 */
 #endif
 

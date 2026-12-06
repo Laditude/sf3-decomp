@@ -1703,13 +1703,14 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
  * their values below, eight columns of 27 from x 4: Fire, Ice, Spark, Wind (+0x8E-+0x91), Earth (+0x8D: its icon when the bank has
  * one, else "Erth"), Light, Dark (+0x92, +0x93), the eighth free; the icon and its value centred in the column. A
  * HELPER in x017_status_page's dead tail (its C ends at 0x0608B40C; page_magic's slot has no room for it) */
-#if OPT_ENEMY_STATUS
-HELPER(0x06089340)                              /* x017_list_draw's dead tail: x017_status_page's own now holds its growth */
+#if OPT_ENEMY_STATUS || OPT_POISON_ELEMENT
+HELPER(0x06089340)                              /* x017_list_draw's dead tail: x017_status_page's own now holds its growth;
+                                                   (POISON_ELEMENT) 352 bytes with the eighth column, past the 304 at 0x0608B440 */
 #else
 HELPER(0x0608B440)
 #endif
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))
-#if OPT_ENEMY_STATUS
+#if OPT_ENEMY_STATUS || OPT_POISON_ELEMENT
 ORIG(0x06089340) void x017_ri_rows(u32 win, u8 *r)
 #else
 ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
@@ -1718,6 +1719,20 @@ ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
     s16 c[2];
     u32 s[2];
     s32 k, x, v, n;
+#if OPT_POISON_ELEMENT
+    /* OPT_POISON_ELEMENT (options.h): the eighth column is Poison, ICON_POISON over record +0x94 (0x92 + 7 - 5). An icon the
+     * bank's block does not hold (ICON_HAS: past its count, or its row 0xFF, as the Earth icon without the owner's tile when the
+     * Poison icon follows it) prints its word: "Erth", "Psn" */
+    for (k = 0, x = 4; k < 8; k++, x += 27) {
+        c[0] = k < 4 ? ICON_FIRE + k : k == 4 ? ICON_EARTH : k == 7 ? ICON_POISON : ICON_LIGHT + k - 5;
+        c[1] = 0;
+        if (!ICON_HAS(c[0])) {
+            s[0] = k == 4 ? 0x45727468 : 0x50736E00;    /* "Erth" (the Bestiary's word), "Psn" */
+            s[1] = 0;
+            x003_string((u32)s, win, x + 1, 0x80);
+        } else
+            x003_print_codes(c, win, x + 5, 0x80);
+#else
     for (k = 0, x = 4; k < 7; k++, x += 27) {
         c[0] = k < 4 ? ICON_FIRE + k : k == 4 ? ICON_EARTH : ICON_LIGHT + k - 5;
         c[1] = 0;
@@ -1727,6 +1742,7 @@ ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
             x003_string((u32)s, win, x + 1, 0x80);
         } else
             x003_print_codes(c, win, x + 5, 0x80);
+#endif
         v = (s8)r[k < 4 ? 0x8E + k : k == 4 ? 0x8D : 0x92 + k - 5];
         n = (v < 0) + (v > 99 || v < -99 ? 3 : v > 9 || v < -9 ? 2 : 1);
         x003_number(v, 0, win, x + 13 - 4 * n, 0x90);       /* centred under the icon (the page's style: the font's
