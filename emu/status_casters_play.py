@@ -49,6 +49,9 @@ def main():
                     'the new game\'s force (level 1-3) outlasts a late battle and its monsters get their turns')
     ap.add_argument('--force-kind5', action='store_true', help='SYNTHETIC aid: every kind-5 monster six action slots (+0x54..+0x59) set to 5, so '
                     'each of its picks takes the status rule (without it the monster picks a weapon or a spell first most turns)')
+    ap.add_argument('--aid-set', action='append', default=[], metavar='OFF=VAL[:K]', help="SYNTHETIC aid (round 94, sct1): the byte at record +OFF of the "
+                    "K lowest-id live player characters (all when :K is left out) written VAL every 30 frames, e.g. 0x89=9:2 raises two characters' luck to 9 "
+                    "(Sleep, Charm and level-2 Confuse cannot land on them), 0xA0=3 puts Illusion on all (each also logged in the report)")
     ap.add_argument('--trace', action='store_true', help="for each monster status cast: every change of the caster's MP, the targets' "
                     "status bytes and the scene, by frame from the cast, and the targets' luck with the game's chance for it (X013 rows by luck level)")
     a = ap.parse_args()
@@ -64,6 +67,7 @@ def main():
     blob = open(a.state, 'rb').read()
     say(f'image {a.cue}; start {a.state} (the image\'s own new game after battle 301: a real-play field)')
     if a.hold_hp: say('SYNTHETIC aid (--hold-hp): the force\'s HP and max HP held at 999 (every 30 frames); the monsters\' AI is untouched')
+    for spec in a.aid_set: say(f'SYNTHETIC aid (--aid-set {spec}): written every 30 frames to the lowest-id live player characters; everything else untouched')
     if a.force_kind5: say('SYNTHETIC aid (--force-kind5): the kind-5 monsters six action slots set to 5; everything else untouched')
     total = {}
     for row in a.request:
@@ -129,6 +133,15 @@ def play(h, blob, row, a, say, T, lockstep, crash_handlers):
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
                     if a.hold_hp: h.write(r + 0x10, b'\x03\xe7'); h.write(r + 0x82, b'\x03\xe7')   # SYNTHETIC aid: 999 HP
+        if a.aid_set and f % 30 == 0:
+            for spec in a.aid_set:
+                lhs, _, kk = spec.partition(':')
+                off, _, val = lhs.partition('=')
+                left_n = int(kk) if kk else 99
+                for cid in range(60):
+                    r = CHARS + 0xB0 * cid
+                    if left_n and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
+                        h.write(r + int(off, 0), bytes([int(val, 0)])); left_n -= 1
         if a.force_kind5 and f % 30 == 0:
             for m in range(0x80, 0xC0):
                 if h.read(rec(m) + 0x78, 1)[0] in KIND5 and h.read(rec(m) + 0x99, 1)[0]: h.write(rec(m) + 0x54, bytes([5] * 6))
