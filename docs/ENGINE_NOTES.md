@@ -7812,5 +7812,6 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   words through one base register (an empty asm keeps GCC from folding it into five literals: 84 bytes; the same calls
   in the same order). Packed: no function moved, 256 bytes free (228 with BOOKCASE_ORDERED); off: byte-identical.
 - **Scenario 2's Definitive HQ** runs the engine's X025 (S3's code and table) with S2's own town bank
-  (`_2T02EA.BIN`, from S2's X5JINMEI, whose bookcase text starts at 0x47D), so S3's ids there are likely other text
-  (not checked in play here). The shared line `bc_sections` is put only where a bank has '01234567890' at 0x426.
+  (`_2T02EA.BIN`, from S2's X5JINMEI, whose bookcase text starts at 0x47D: on S2's disc its 0x426 and 0x42B are empty
+  strings and its digits '01234567890' are at 0x47D), so S3's ids there are likely other text or none (not checked in
+  play here; the port's bank was not read). The shared line `bc_sections` is put only where a bank has '01234567890' at 0x426.
