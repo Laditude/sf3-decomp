@@ -714,13 +714,13 @@ are four lines the build puts into the text banks.
 
 A part of the spell pack. The game has room for an eighth element that nothing used; this mod makes it **Poison**. Charm, Demon King,
 Antidote and Acid Breath become Poison spells, for your characters and for monsters alike. A unit's Poison resistance lowers Poison
-damage the way the other resistances lower theirs; it does not change the chance of being poisoned. For now every class and monster
-has Poison resistance 0, so Demon King (Dark before) and Acid Breath (Fire before, Dark with the Acid Breath fix) hit units that resist
-Dark or Fire harder than they did. With **Resistance icons** on, the status page's MAGIC tab has an eighth column for Poison; its icon
+damage the way the other resistances lower theirs; it does not change the chance of being poisoned. Every class and monster gets a
+Poison resistance worked out from its own: the average of its Dark, Wind and Ice resistances, rounded to the nearest percent (the
+build reads them from your discs). Most values are small, from -27 to 27; a unit that resisted Dark (for Demon King) or Fire (for
+Acid Breath) but not Poison takes more from those two spells than it did. With **Resistance icons** on, the status page's MAGIC tab has an eighth column for Poison; its icon
 is a stand-in drawn by the project (a green drop with a skull) until the final one is chosen. The new Poison spells (Transference,
 Miasma, Bubonic Rot, Toxic Spray) come with the spell expansion later. Like the whole spell pack it is for builds with the 4 MB RAM
-cartridge: without the cartridge target the builder warns and offers it. Not built yet: your Poison resistances for the classes and
-monsters, and the Bestiary's Poison column.
+cartridge: without the cartridge target the builder warns and offers it. Not built yet: the Bestiary's Poison column.
 
 ## First-person view (4 Dec 2026; Core > Quality of life, available, off by default, in no preset)
 

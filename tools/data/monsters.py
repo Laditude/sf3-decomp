@@ -7,7 +7,7 @@ monster -> sprite index and monster -> combat model pairs (X005, X014; S3 and th
 import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from common import (Col, Field, Layout, Table, ArrayTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS, POISON_NOTE,
+from common import (Col, Field, Layout, Table, ArrayTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS, RES_POISON_NOTE,
                     MOVEMENT, read_csv, WORK_DATA)
 
 # X019 file offset of the records and their count (scenario.py SCENARIOS)
@@ -33,7 +33,7 @@ def _layout():
          u('luck', 8, 'luck'), u('turns', 9, 'turns a round'), u('hp_regen', 0x0A, 'HP regained each turn'),
          u('mp_regen', 0x0B, 'MP regained each turn')]
     for k, e in enumerate(ELEMENTS):
-        f.append(Field(c(f'res_{e}', 's', desc=f'{e} resistance, percent' + (POISON_NOTE if e == 'poison' else ''),
+        f.append(Field(c(f'res_{e}', 's', desc=f'{e} resistance, percent' + (RES_POISON_NOTE if e == 'poison' else ''),
                          where=W + f' +{0x0C + k:#04x}'), 0x0C + k))
     for k in range(3):
         f += [Field(c(f'spell{k + 1}', 'x', 1, desc=f'spell slot {k + 1}', where=W + f' +{0x14 + 2 * k:#04x}', ref='spells'), 0x14 + 2 * k),
@@ -387,14 +387,14 @@ def enemy_criticals_table(recs):
     return b''.join(enemy_criticals(recs[o:o + 76]) for o in range(0, len(recs), 76))
 
 
-def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=None, criticals=False):
+def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=None, criticals=False, poison=False):
     """[dict(type_id, legacy_id, flags, base_id, stats, spec_hi)] for the type ids TYPES (duplicates dropped, order kept).
     The stats are the master row packed as an X019 record (all 76 bytes), each special's low byte; spec_hi the high bits of
     the four specials (the record's +0x7F: OPT_EXTENDED_SPECIALS; 0 for a type whose specials are all below 256).
     legacy_id: the type's id on SCENARIO's disc (the first, where a type has several: `ambiguous`), else the neutral id for
     a type with none; a type id below 256 with no id on that disc is its own. kraken_slow: OPT_FIX_KRAKEN_SLOW's 20 / 20 in
     the parts whose Slow and Support are 0 / 0. BASE and FLAGS map type id -> base type id / flag bits (variants, later:
-    default the type itself, 0)"""
+    default the type itself, 0). poison: OPT_POISON_ELEMENT's Poison resistance (0 -> the average of Dark, Wind and Ice: poison_res.py)"""
     kraken = kraken_types(master) if kraken_slow else set()
     out, seen = [], set()
     for t in types:
@@ -405,6 +405,9 @@ def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=
         st = bytearray(LAYOUT.pack(row))
         if t in kraken and st[0x3E:0x40] == bytes(2): st[0x3E:0x40] = bytes((20, 20))
         if criticals: st = bytearray(enemy_criticals(st))
+        if poison:
+            import poison_res
+            st = bytearray(poison_res.monster_record(st))
         ids = disc_ids(master[t], scenario)
         legacy = ids[0] if ids else (t if t < 256 else NEUTRAL_LEGACY)
         out.append(dict(type_id=t, legacy_id=legacy, flags=(flags or {}).get(t, 0), base_id=(base or {}).get(t, t),

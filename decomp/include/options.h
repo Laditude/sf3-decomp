@@ -1261,9 +1261,11 @@
  *  - X003 x003_char: a ninth icon code, ICON_POISON (text_icons.h), its LUT row in the icon block's +7;
  *  - the text step (tools/text/item_text.py): the Poison icon in the icon block (tools/text/poison_icon.py: a placeholder drawn
  *    by the project until the owner picks one).
- * Poison resistance changes Poison damage only, as each element's does (SPL10 A, the recommended reading; a status roll's place is
- * named in ENGINE_NOTES "The Poison element"). The values are the class rows' and monster records' res_poison (SPL9 C; 0 on every
- * disc until the owner's). Cartridge-only (round 93: the spell expansion needs the RAM cartridge). Catalog poison-element */
+ *  - the build's data pass (tools/data/poison_res.py; hybrid.py poison_pass, banks_build.py poison_modules / battle_builds / the
+ *    monster bank's rows): every class row and monster record whose Poison resistance is 0 (all, on the four discs) gets the
+ *    average of its own Dark, Wind and Ice, rounded to the nearest percent (the owner's SPL9, 6 Dec 2026), from the player's disc.
+ * Poison resistance changes Poison damage only, as each element's does (the owner's SPL10 A; it does not lower the chance of the
+ * poison status). Cartridge-only (round 93: the spell expansion needs the RAM cartridge). Catalog poison-element */
 #ifndef OPT_POISON_ELEMENT
 #define OPT_POISON_ELEMENT 0
 #endif

@@ -955,7 +955,7 @@ Record: X033 class row (x033_class_row 0x06078594: 0x06079030 + 123 x n, -1 ends
 | `res_wind` | s8 | wind resistance, percent (record +0x20) | +0x63 |
 | `res_light` | s8 | light resistance, percent (record +0x21) | +0x64 |
 | `res_dark` | s8 | dark resistance, percent (record +0x22) | +0x65 |
-| `res_poison` | s8 | poison resistance, percent (record +0x23) (read with the Poison element, POISON_ELEMENT; nothing reads it without) | +0x66 |
+| `res_poison` | s8 | poison resistance, percent (record +0x23) (read with the Poison element, POISON_ELEMENT, whose build sets a 0 to the average of Dark, Wind and Ice: tools/data/poison_res.py; nothing reads it without) | +0x66 |
 | `slow_pct` | u8 | Slow: defence and agility lowered by this % of the base (record +0x4E) | +0x67 |
 | `boost_pct` | u8 | Boost (Support): raised by this % (record +0x4F) | +0x68 |
 | `element_row` | u8 | row of element_bonus (magic bonus per element) (record +0x50) (refers to element_bonus) | +0x69; X013 0x06086A40 |
@@ -1039,7 +1039,7 @@ Record: X019 monster record (0x060A0EB0 + 0x4C x id; X012 0x0607534C copies +0..
 | `res_wind` | s8 | wind resistance, percent | +0x10 |
 | `res_light` | s8 | light resistance, percent | +0x11 |
 | `res_dark` | s8 | dark resistance, percent | +0x12 |
-| `res_poison` | s8 | poison resistance, percent (read with the Poison element, POISON_ELEMENT; nothing reads it without) | +0x13 |
+| `res_poison` | s8 | poison resistance, percent (read with the Poison element, POISON_ELEMENT, whose build sets a 0 to the average of Dark, Wind and Ice: tools/data/poison_res.py; nothing reads it without) | +0x13 |
 | `spell1` | id/hex 8 | spell slot 1 (refers to spells) | +0x14 |
 | `spell1_name` | info |  |  |
 | `spell1_level` | u8 | its level (1-4) | +0x15 (unit +0x25) |
