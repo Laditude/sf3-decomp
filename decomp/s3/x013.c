@@ -3124,7 +3124,7 @@ static inline __attribute__((always_inline)) void x013_cart_test(s32 unit, const
     u32 buf[CART_TEST_COPY / 4], fn, sr, t0, t1, t2, t3;
     s32 i, a = 0, b = 0, c = 0;
     if (!CART_CODE_READY()) {
-        CART_LOG(10) = CART_LOG(10) + 1;
+        if (CART_PRESENT()) CART_LOG(10) = CART_LOG(10) + 1;       /* (no cartridge: nothing written to the empty A-bus) */
         return;
     }
     fn = CART_FN_ADDR(cart_test_sum);
