@@ -4174,6 +4174,39 @@ static inline __attribute__((always_inline)) s32 x012_hook34_empty(void)
     return s[0] == 0x000B && s[1] == 0xE000;
 }
 
+/* Round 94 (the owner's XS7): a PRIMARY target the status can't be put on is skipped, as one that has it already is. `r` is
+ * the target's record + 0x80, `id` the spell, `lv` its 0-based level. Mirrors X013 (x013_spell_status, 0x06085A18): the unit
+ * can't be hit (record +0x45 bit 1: the effect loop skips it); the luck level (the record's current luck, 0-9: the friendship
+ * bonus of X013's x013_luck_level isn't added, so a unit this misjudges is only cast on, as before) picks a {chance, amount} row
+ * and a roll of 1-100 above the chance resists, so chance 0 never lands: Dispel (X013 status 57: table *0x06087260; no max MP or
+ * no amount: nothing), Sleep (54: *0x06087264; an amount of 0 does nothing), Charm (60: *0x06087264), Confuse (x013_confuse: the
+ * level-2 row *0x06087264, or *0x0608725C; a level-2 cast that fails the roll still lands as Illusion when its amount isn't 0
+ * and the roll is under level 0's chance, so it can land while its own chance is 0 only when level 0's chance is above 1).
+ * Slow (X013 status 53) has no roll. 1 when the spell can land */
+static inline __attribute__((always_inline)) s32 x012_status_can_land(const s8 *r, s32 id, s32 lv)
+{
+    s32 ll = (u8)r[9], c, a, l2;
+    const s8 *t;
+    if (r[-0x3B] & 2) return 0;
+    if (ll > 9) ll = 9;
+    if (id == 8) return 1;
+    if (id == 0xC) {
+        t = (const s8 *)MEM32(0x06087260) + ll * 2;
+        return t[0] > 0 && t[1] > 0 && r[-0x6E];            /* chance, amount, max MP (record +0x12) */
+    }
+    t = (const s8 *)MEM32(0x06087264) + ll * 2;
+    if (id == 0xE) return t[0] > 0 && t[1] > 0;
+    if (id == 0xF) return t[0] > 0;
+    l2 = OPT_PD_CONFUSE_LEVELS ? lv > 0 : lv == 1;
+    if (!l2 && r[32]) return 0;                             /* Illusion (+0xA0) is Confuse's level 1 effect: has it */
+    if (!l2) t = (const s8 *)MEM32(0x0608725C) + ll * 2;
+    c = t[0];
+    a = t[1];
+    if (c > 0) return 1;
+    t = (const s8 *)MEM32(0x0608725C) + ll * 2;
+    return l2 && a && t[0] > 1;
+}
+
 /* S1's rule (the PD's P02 copy, 0x06060C64, the reference): the unit's status spells (x012_castable kind 1), each at the
  * highest level its MP pays for, in its spell order; for Slow (8), Dispel (0xC), Confuse (0xD), Sleep (0xE) and Charm
  * (0xF) the hostile units (x012_list_candidates mode 2; the unit itself skipped) in their order, the first one whose
@@ -4181,7 +4214,8 @@ static inline __attribute__((always_inline)) s32 x012_hook34_empty(void)
  * isn't already under it: Slow its agility change (+0x9D) not below 0; Dispel not silenced (+0xA1) and with MP (+0x84);
  * Confuse (+0x9F), Sleep (+0x9E), Charm (+0xA4) clear. Then the action {1, spell, level, x012_list_spell_targets round
  * that unit} and the path to the cell (x012_path_to), 1. None: 0 (the next action slot is tried). As in S1 and the PD,
- * no check of the targets' resistance. In the dead tail of x012_deploy_monsters' slot (its C 852 bytes of 1,164; free
+ * the other targets in the area aren't looked at. Round 94 (XS7): the primary target is
+ * also skipped when the status can't land on it (x012_status_can_land) or has Confuse's level 1 effect, Illusion (+0xA0). In the dead tail of x012_deploy_monsters' slot (its C 852 bytes of 1,164; free
  * since MAGIC_RANGE_DISPLAY's x012_ring_shade moved from 0x06075218 to x012_ai_magic's tail) */
 #if OPT_FIX_STATUS_CASTERS_ALL
 HELPER(0x06075278)                                  /* x012_status_slot's 0x60 bytes come first (below) */
@@ -4215,6 +4249,7 @@ s32 x012_ai_status(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
                 : id == 0xC ? r[33] || !r[4]                            /* Dispel */
                 : r[id == 0xD ? 31 : id == 0xE ? 30 : 36])              /* Confuse, Sleep, Charm */
                 continue;
+            if (!x012_status_can_land(r, id, lv)) continue;             /* the primary target only: not one it can't land on */
             act[0] = 1;
             act[1] = id;
             act[2] = lv;
