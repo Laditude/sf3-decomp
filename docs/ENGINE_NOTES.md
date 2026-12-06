@@ -4395,6 +4395,17 @@ past the name buffer, in the original too.
 - Tables that are formulas: 0x42AA is i * i for all 256 words; 0x3BA6 is ((i / 12 + 8) & 15) << 4 | i % 12 for
   0..0xBF (the octave and semitone of key + 0x60; past that the index runs into the pitch step table at 0x3C66, 0x600
   bytes); 0x5EFE, 0x5FA8, 0x6052, 0x60FC are triangles over 128 (127 at 0, 0x20, 0x40, 0x60, 4 a step).
+- **SEQ prefix bytes 0x88-0x8F (6 Dec 2026; found by the Shining Wisdom bench, read from the code).** The reader
+  (`seq_step`, decomp/drv68k/lv0_b.c, the original's jump table at 0x539C) adds a constant from a word table to one of two
+  sums and reads the next byte: SF3's 2.2.0 table is at 0x5542, Shining Wisdom's 1.28 at 0x502E (indexed by status - 0x80,
+  the same values in both): **0x88-0x8B add 0x200 / 0x800 / 0x1000 / 0x2000 to D6, the next note's gate** (a note's own
+  gate byte and the status's bit 6, +0x100, are added to the same sum, which goes out as the gate), **0x8C-0x8F add 0x100 /
+  0x200 / 0x800 / 0x1000 to D1, the delay before the event after the one they precede** (any event: a note, a control, a
+  0x82 marker; the event's own step byte is added to the same sum). Both sums start at 0 each call, so they apply once.
+  The tools had read all eight as gate extensions of 0x200 << 2n (tools/music/soundlib.py GATE_EXT, which also had
+  0x8A-0x8F wrong; tools/music/seq.py timing ignored the time prefixes), so songs using 0x8C-0x8F read far too long or
+  short (Shining Wisdom's, one at 4,697 s for 469 s). In SF3's own discs only the sound-effect banks use 0x8A-0x8F (S1 SE.SEQ,
+  S2 / S3 / PD SOUND.DAT's bank 0 at 0x61E40): no music or jingle song does.
 - The main loop counts its passes in +0x185C (+2) and +0x1844 (+1); the original makes about 90 passes a frame with
   music playing (scene state sc4_end).
 
