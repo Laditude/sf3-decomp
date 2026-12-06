@@ -562,7 +562,8 @@ def added_files():
     """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
     films past the first opening and logo, the battle preparation screen's)"""
     return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
-        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else [])
+        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else []) \
+        + (S2_BOOK_FILES if s2_book_on() else [])
 
 
 def end_files():
@@ -1321,6 +1322,8 @@ def plan():
         sys.exit(f'{SCEN}: the port\'s files end at {nxt - 1}, before the id {max(fixed.values())} of '
                  f'{", ".join(fixed)}: the directory would have a hole')
     if bestiary_on(): ids[BESTIARY_FILE[SCEN]] = nxt; nxt += 1     # after every other file: the switch moves no id
+    if s2_book_on():                                              # (FIX_S2_BOOKCASE: after those too)
+        for n in S2_BOOK_FILES: ids[n] = nxt; nxt += 1
     return ids, reuse, s1, nxt
 
 
@@ -1391,6 +1394,163 @@ def hq_bookcase_files(j, names, rep):
     if run([sys.executable, '-I'] + cmd, os.path.join(out, 'mpd.log'), cwd=ROOT): sys.exit(f'the HQ bookcase: {os.path.join(out, "mpd.log")}')
     rep.append(f'S1_HQ_BOOKCASE: {mpd} ({BESTIARY_HQ[SCEN]}) with S3\'s bookcase put in (hq_bookcase/mpd.log)')
     return {mpd: os.path.join(out, BESTIARY_HQ[SCEN])}
+
+
+# ---- Scenario 2's HQ bookcase (switch FIX_S2_BOOKCASE, 6 Dec 2026, bks2; decomp/include/options.h, docs/ENGINE_NOTES.md
+# "Scenario 2's HQ bookcase") ---------------------------------------------------------------------------------------------
+# S2's records handlers (its HQ scenes' C: decomp/s2/scenes, bank_s2_file_load) load S2's file 0x2EA (X5JINMEI, the records'
+# text) to the text bank's place and 0x176 (X025) to 0x06078000, then call X025's export 0. The bank maps 0x2EA to the
+# port's field bank of X5JINMEI (made for S2's Gabriel, title and ending scenes: S3's shared strings to the family start, S2's
+# dialogue after; S2's records are not in it) and 0x176 to the engine's X025 (S3's table, S3's message bases): the tabs,
+# labels and records showed item names and descriptions. With the switch, from the player's S2 disc at build time:
+#   _S2X025.BIN  the image's X025 with S2's 137 rows at S3's table (0x06078C24; its characters in the unified roster's
+#                ids, port_scenes.py's charmap) and -1 rows to the 198th (the copy stops there: x025.c), and S2's NPC
+#                portrait offsets at FACE_OFFS2 (0x0607A5C4; S2's own at 0x0607A2BC, 256 words; the rest -1);
+#   _2TBOOK.BIN  the port's bank as the text steps leave it, 0x425-0x728 (S3's X025 messages) blank, then S2's records'
+#                strings at S3's X025 ids (S2's 0x47C-0x481 at 0x425-0x42A, its text / list / title / details at S3's
+#                bases + S2's own n), their name codes for the unified roster (charmap.name_codes, as the port's
+#                dialogue); with BOOKCASE_SECTIONS the tabs' message (0x426) one character a line (x025_section_labels
+#                draws a line a tab: S2's own sections keep its own digits). Made after the text steps (`image`,
+#                all_dirs: s2_book_text), so the item text step never reads the records as item descriptions;
+#   _S2F64J.DAT  S2's FACE64J.DAT (its NPC portraits, file 0x8C).
+# The bank maps S2's 0x2EA to _2TBOOK.BIN and 0x176 to _S2X025.BIN (only the records' handlers load them: the rows keep the
+# port's bank) and swaps S3's FACE64J.DAT (0xD1, which only X025 reads) for _S2F64J.DAT. Catalog s2-bookcase-fix
+S2_BOOK_X025, S2_BOOK_TEXT, S2_BOOK_FACE = '_S2X025.BIN', '_2TBOOK.BIN', '_S2F64J.DAT'
+S2_BOOK_FILES = [S2_BOOK_X025, S2_BOOK_TEXT, S2_BOOK_FACE]
+S2_BOOK_SRC_TEXT, S2_BOOK_SRC_X025 = 0x2EA, 0x176             # S2's ids of X5JINMEI.BIN and X025.BIN
+S2_BOOK_TABLE, S2_BOOK_ROWS = 0x06078BFC, 137                 # S2's X025: its table (0x88 its last row: x025 0x0607813E)
+S3_BOOK_TABLE, S3_BOOK_ROWS = 0x06078C24, 198                 # the engine's X025 (x025.c SRC)
+S2_BOOK_FACES, S3_BOOK_FACES = (0x0607A2BC, 256), (0x0607A5C4, 300)   # FACE_OFFS2: S2's, the engine's (words)
+# S2's X025 messages -> the engine's (x025.c E_*): (S2's first, the engine's first, how many); the details' n is S2's own
+S2_BOOK_MSGS = ((0x47C, 0x425, 6), (0x482, 0x42B, 0x500 - 0x482), (0x500, 0x4E6, 0x53A - 0x500), (0x53A, 0x535, 0x5B8 - 0x53A),
+                (0x5B8, 0x5F0, 0x5FF - 0x5B8), (0x5FF, 0x64E, 0x640 - 0x5FF), (0x640, 0x6AD, None))
+S3_BOOK_MSGS = (0x425, 0x729)                                 # the engine's X025 messages (0x6AD + 0x7B, S3's last)
+
+
+def s2_book_on():
+    return SCEN == 'S2' and 'FIX_S2_BOOKCASE' in on_switches()
+
+
+def s2_book_charmap():
+    """port_scenes.py's S2 charmap ({S2 id: the unified roster's}) and the names banks (S2's, S3's X5JINMEI) as charmap.names"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'port')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import port_scenes, charmap, x5lib
+    src = port_scenes.SOURCES['S2']
+    nb, nbase = src.get('names_bank', ('X5JINMEI.BIN', charmap.NAME_BASE))
+    s2 = x5lib.X5(disc_file('S2', nb), nb)
+    s3 = x5lib.X5(disc_file('S3', 'X5JINMEI.BIN'), 'X5JINMEI.BIN')
+    return src['charmap'], charmap.names(s2, nbase), charmap.names(s3)
+
+
+def s2_book_files(ids, rep):
+    """_S2X025.BIN and _S2F64J.DAT into OUT_BANKS (above); the swap (S3's FACE64J.DAT, the face file's id)"""
+    x25 = disc_file('S2', 'X025.BIN')
+    if (struct.unpack_from('>I', x25, 0x148)[0], struct.unpack_from('>H', x25, 0x13E)[0]) != (S2_BOOK_TABLE, S2_BOOK_ROWS - 1) \
+            or S2_BOOK_FACES[0] not in [struct.unpack_from('>I', x25, o)[0] for o in range(0xA00, 0xC00, 4)]:
+        sys.exit('FIX_S2_BOOKCASE: the S2 disc\'s X025.BIN is not the one this step reads (its table 0x06078BFC, 137 rows, '
+                 'FACE_OFFS2 0x0607A2BC)')
+    cmap, n2, n3 = s2_book_charmap()
+    rows, moved = [], set()
+    at = S2_BOOK_TABLE - 0x06078000
+    for k in range(S2_BOOK_ROWS):
+        r = list(struct.unpack_from('>8h', x25, at + 16 * k))
+        if r[0] != 0x7FFF:
+            chars = ([0] if not r[0] & 0x1000 else []) + ([4] if r[4] != -1 and r[4] & 0x1000 else [])
+            for f in chars:
+                c = r[f] & 0xFFF
+                d = cmap.get(c, c)
+                if c >= 60 or n2[c] != n3[d]:
+                    sys.exit(f'FIX_S2_BOOKCASE: row {k}\'s character {c:#x} is not one of the unified roster')
+                if d != c: r[f] = (r[f] & 0x1000) | d; moved.add(f'{c:#x}->{d:#x}')
+        rows.append(struct.pack('>8h', *r))
+    tab = b''.join(rows) + b'\xFF' * 16 * (S3_BOOK_ROWS - S2_BOOK_ROWS)
+    m = bytearray(open(module_of('X025.BIN'), 'rb').read())
+    s3x25 = open(os.path.join(WORK, 'S3', 'X025.BIN'), 'rb').read()
+    fo, fn = S3_BOOK_FACES[0] - 0x06078000, S3_BOOK_FACES[1]
+    if m[fo:fo + 4 * fn] != s3x25[fo:fo + 4 * fn]: sys.exit('FIX_S2_BOOKCASE: X025\'s build has no FACE_OFFS2 at 0x0607A5C4')
+    if S3_BOOK_TABLE + 16 * S3_BOOK_ROWS > 0x06079884: sys.exit('FIX_S2_BOOKCASE: the table passes X025\'s TOP')
+    t3 = S3_BOOK_TABLE - 0x06078000
+    m[t3:t3 + len(tab)] = tab
+    f64 = disc_file('S2', 'FACE64J.DAT')
+    faces = [struct.unpack_from('>I', x25, S2_BOOK_FACES[0] - 0x06078000 + 4 * k)[0] for k in range(S2_BOOK_FACES[1])]
+    used = sorted({struct.unpack_from('>H', r)[0] & 0xFFF for r in rows if struct.unpack_from('>H', r)[0] & 0x1000}
+                  - {0xFFF})                         # (the NPC portraits the rows name: S2's own 0x7A-0xFA)
+    bad = [k for k in used if k >= len(faces) or faces[k] == 0xFFFFFFFF or faces[k] + 0x2000 > len(f64)]
+    if bad: sys.exit(f'FIX_S2_BOOKCASE: S2\'s NPC portraits {bad[:6]} are not in its FACE64J.DAT ({len(f64)} bytes)')
+    faces += [0xFFFFFFFF] * (fn - len(faces))
+    m[fo:fo + 4 * fn] = b''.join(struct.pack('>I', o) for o in faces)
+    open(os.path.join(OUT_BANKS, S2_BOOK_X025), 'wb').write(m)
+    open(os.path.join(OUT_BANKS, S2_BOOK_FACE), 'wb').write(f64)
+    shown = sum(1 for r in rows if struct.unpack_from('>h', r)[0] != 0x7FFF)
+    rep.append(f'FIX_S2_BOOKCASE: {S2_BOOK_X025} (file {ids[S2_BOOK_X025]}): the engine\'s X025 with S2\'s {S2_BOOK_ROWS} rows '
+               f'({shown} records, {S2_BOOK_ROWS - shown} section rows; characters {", ".join(sorted(moved)) or "as they are"}) '
+               f'and {S3_BOOK_ROWS - S2_BOOK_ROWS} -1 rows at {S3_BOOK_TABLE:08X}, S2\'s {S2_BOOK_FACES[1]} NPC portrait offsets at '
+               f'{S3_BOOK_FACES[0]:08X}; {S2_BOOK_FACE} (file {ids[S2_BOOK_FACE]}): S2\'s FACE64J.DAT ({len(f64)} bytes)')
+
+
+def s2_book_map(fm, ids, names, s3, rep):
+    """the bank's file map (S2's ids -> the port's numbering, `banks`' map_runs) with S2's 0x2EA and 0x176 naming the bookcase's
+    text bank and X025 (map_runs takes a name as its id on the disc)"""
+    fm = list(fm)
+    want = (names.get(fm[S2_BOOK_SRC_TEXT]), fm[S2_BOOK_SRC_X025])
+    if not (want[0] or '').startswith('_2T') or want[1] != s3['X025.BIN']:
+        sys.exit(f'FIX_S2_BOOKCASE: the port maps S2\'s 0x2EA to {want[0]} and 0x176 to {want[1]}: not its text bank and the '
+                 f'engine\'s X025 ({s3["X025.BIN"]})')
+    fm[S2_BOOK_SRC_TEXT], fm[S2_BOOK_SRC_X025] = S2_BOOK_TEXT, S2_BOOK_X025
+    rep.append(f'FIX_S2_BOOKCASE: the map: S2\'s 0x2EA -> {S2_BOOK_TEXT} (file {ids[S2_BOOK_TEXT]}; the rows keep {want[0]}), '
+               f'0x176 -> {S2_BOOK_X025} (file {ids[S2_BOOK_X025]})')
+    return fm
+
+
+def s2_book_text(files, rep):
+    """the bookcase's text bank (above) from the port's bank among FILES as the text steps leave it -> {S2_BOOK_TEXT: path};
+    within the directory table's place as those steps keep it (item_text.place_limit): past it, 0x3A6-0x424 (the items'
+    descriptions 0-126, which S3's own HQ bank has blank too) are blanked as well; still past it, the build stops"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'port')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib, x5port, charmap, item_text
+    j, names, _, _ = port()
+    src = names[j['file_maps']['S2'][S2_BOOK_SRC_TEXT]]
+    base = open(files[src], 'rb').read()
+    t = x5lib.X5(base, src)
+    s2 = x5lib.X5(disc_file('S2', 'X5JINMEI.BIN'), 'X5JINMEI.BIN')
+    cmap, n2, n3 = s2_book_charmap()
+    if len(t.strings) < S3_BOOK_MSGS[1] or len(s2.strings) <= 0x640:
+        sys.exit(f'FIX_S2_BOOKCASE: {src} ({len(t.strings)} strings) or S2\'s X5JINMEI.BIN ({len(s2.strings)}) is short')
+    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT)
+    st = [list(x) for x in t.strings]
+    org = [t] * len(st)
+    for k in range(*S3_BOOK_MSGS): st[k], org[k] = [0], None
+    names_ = 0
+    for a, d, n in S2_BOOK_MSGS:
+        for i in range(n if n is not None else len(s2.strings) - a):
+            if d + i >= S3_BOOK_MSGS[1]: sys.exit(f'FIX_S2_BOOKCASE: S2\'s message {a + i:#x} past the engine\'s X025 messages')
+            st[d + i], c = charmap.name_codes(list(s2.strings[a + i]), n2, n3, cmap)
+            org[d + i] = s2
+            names_ += c
+    if 'BOOKCASE_SECTIONS' in on_switches():        # (x025_section_labels: a line a tab; S2's own sections, its own digits)
+        tabs = [c for c in st[0x426] if c]
+        st[0x426] = [x for c in tabs for x in (c, 3)][:-1] + [0]
+    blank = ''
+    for left in (False, True):
+        if left:
+            for k in range(0x3A6, S3_BOOK_MSGS[0]): st[k], org[k] = [0], None
+            blank = '; 0x3A6-0x424 blanked too (the bank passed 0x%X bytes)' % limit
+        s_, kanji = x5port.merge_kanji(st, org)
+        out, _ = x5lib.compact(x5lib.encode(s_, t.font_base, kanji, check=False), S2_BOOK_TEXT)
+        if len(out) <= limit: break
+    if len(out) > limit: sys.exit(f'FIX_S2_BOOKCASE: {S2_BOOK_TEXT} is {len(out)} bytes, past the text bank\'s place (0x{limit:X})')
+    strip = lambda s: list(s[:s.index(0)] if 0 in s else s)
+    if [strip(s) for s in x5lib.X5(out, S2_BOOK_TEXT).strings] != [strip(s) for s in s_]:
+        sys.exit(f'FIX_S2_BOOKCASE: {S2_BOOK_TEXT} does not decode as written')
+    d_ = os.path.join(BANKS, 's2book')
+    os.makedirs(d_, exist_ok=True)
+    p = os.path.join(d_, S2_BOOK_TEXT)
+    open(p, 'wb').write(out)
+    rep.append(f'FIX_S2_BOOKCASE: {S2_BOOK_TEXT}: {src} as the text steps leave it ({len(base):,} bytes) with S2\'s records\' '
+               f'{sum(n or len(s2.strings) - a for a, _, n in S2_BOOK_MSGS)} messages at the engine\'s X025 ids ({names_} name '
+               f'codes for the unified roster' + ('; the tabs a line each (BOOKCASE_SECTIONS)' if 'BOOKCASE_SECTIONS' in
+                                                   on_switches() else '') + f'): {len(out):,} bytes (within 0x{limit:X}){blank}')
+    return {S2_BOOK_TEXT: p}
 
 
 def spbk_file(ids, rep):
@@ -2106,7 +2266,8 @@ def banks(a):
     for r in bank['rows']:
         rowsb += struct.pack('>8H', int(r['location'], 16), img(r['x1']), int(r['chp'], 16), img(r['x5']),
                              int(r['music'], 16), img(r['mpd']), int(r['unknown'], 16), img(r['chr']))
-    mapb = map_runs(j['file_maps'][SCEN], img)
+    fmap = s2_book_map(j['file_maps'][SCEN], ids, names, s3, rep) if s2_book_on() else j['file_maps'][SCEN]
+    mapb = map_runs(fmap, lambda v: ids[v] if isinstance(v, str) else img(v))   # (a name: a file the bank step adds)
     pre = SC['pre']
     sw = [(s3['X033.BIN'], ids[pre + 'X033.BIN']), (s3['X022.BIN'], ids[pre + 'X022.BIN'])]
     if x08 is not None: sw.append((s3['X008.BIN'], ids['_S1X008.BIN']))
@@ -2128,6 +2289,9 @@ def banks(a):
         rep.append(f'HQ_BESTIARY: nothing for {SCEN} (no HQ: the user\'s design call, docs/BESTIARY.md)')
     if hq_bookcase_on():
         port_files = hq_bookcase_files(j, names, rep)
+    if s2_book_on():                                 # Scenario 2's HQ bookcase (FIX_S2_BOOKCASE)
+        s2_book_files(ids, rep)
+        sw.append((s3['FACE64J.DAT'], ids[S2_BOOK_FACE]))
     if len(sw) > 16: sys.exit(f'{SCEN}: {len(sw)} swaps, more than the layer keeps (banks.h BANK_SWAPS_MAX 16)')
     swaps = b''.join(struct.pack('>HH', a, b) for a, b in sw)
     fr = bank['fronts']
@@ -2810,6 +2974,8 @@ def image(a):
     for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
     if SCEN in BESTIARY_FILE and BESTIARY_FILE[SCEN] in ids:    # the HQ Bestiary (`banks` with the switch)
         add[BESTIARY_FILE[SCEN]] = os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN])
+    for n in (S2_BOOK_X025, S2_BOOK_FACE):                      # Scenario 2's HQ bookcase (`banks` with FIX_S2_BOOKCASE)
+        if n in ids: add[n] = os.path.join(OUT_BANKS, n)
     if SPBK in ids:                                             # the specials block (`banks` with EXTENDED_SPECIALS)
         add[SPBK] = os.path.join(OUT_BANKS, SPBK)
         rep.append(f'{SPBK}: the specials block at file {ids[SPBK]} (x002_main loads it: -DSPEC_BLOCK_FILE={SPBK_ID})')
@@ -2848,7 +3014,7 @@ def image(a):
     if SCEN == 'S1': end_table_link(scenes, ids, rep)
     if SCEN == 'S2': end_table_cut_s2(scenes, rep)
     for n in ids:
-        if n in add: continue
+        if n in add or n == S2_BOOK_TEXT: continue                # (the bookcase's text bank: after the text steps)
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
     art = pl.get('art_files', {})                          # (the art pass, 27 Nov 2026: the kept looks' models, S3's sprite
     lack = sorted(n for n in art if n not in ids)          # entries; as the all-in-one's all_dirs)
@@ -2867,6 +3033,7 @@ def image(a):
     add.update(mb_); rep += mrep
     nb, nrep = art_names(add, SCEN, os.path.join(BANKS, 'artnames_' + SCEN.lower()))   # (the art pass's names, within the
     add.update(nb); rep += nrep                                                        # table's place as the steps above)
+    if S2_BOOK_TEXT in ids: add.update(s2_book_text(add, rep))   # (Scenario 2's HQ bookcase: from the bank the steps leave)
     # GFS's directory table (banks.h): work RAM-L from DIR_RAML when every text bank ends before it; else, the port's
     # long banks laid out tight (17 Nov 2026), from DIR_HIGH when every bank then ends by it and the disc's files fit its
     # entries (Definitive S2 from the translation); else the cartridge, the banks as they are
@@ -2946,6 +3113,8 @@ def all_dirs(rep, base='original'):
         for n in NEW_FILES[1:]: files[n] = os.path.join(OUT_BANKS, n)
         if SCEN in BESTIARY_FILE and BESTIARY_FILE[SCEN] in ids:
             files[BESTIARY_FILE[SCEN]] = os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN])
+        for n in (S2_BOOK_X025, S2_BOOK_FACE):         # (Scenario 2's HQ bookcase: FIX_S2_BOOKCASE)
+            if n in ids: files[n] = os.path.join(OUT_BANKS, n)
         if SPBK in ids: files[SPBK] = os.path.join(OUT_BANKS, SPBK)
         if BPREP in ids: files[BPREP] = os.path.join(OUT_BANKS, BPREP)     # (each directory its own scenario's picture)
         if BSKIP in ids: files[BSKIP] = os.path.join(OUT_BANKS, BSKIP)     # (each directory its own build of the overlay)
@@ -2961,7 +3130,7 @@ def all_dirs(rep, base='original'):
         if SCEN == 'S1': end_table_link(scenes, ids, rep)
         if SCEN == 'S2': end_table_cut_s2(scenes, rep)
         for n in ids:
-            if n not in files: files[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
+            if n not in files and n != S2_BOOK_TEXT: files[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
         art = pl.get('art_files', {})                  # (the art pass: the kept looks' models, S3's sprite entries)
         lack = sorted(n for n in art if n not in ids)
         if lack: sys.exit(f'{SCEN}: the art pass\'s files {lack} have no id in the plan')
@@ -2978,6 +3147,7 @@ def all_dirs(rep, base='original'):
         files.update(mb_); rep += mrep
         nb, nrep = art_names(files, SCEN, os.path.join(BANKS, 'artnames_' + SCEN.lower()))
         files.update(nb); rep += nrep
+        if S2_BOOK_TEXT in ids: files.update(s2_book_text(files, rep))   # (the bookcase's text bank, after the text steps)
         rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
                    f'relinked), not built: {missing or "none"}')
         out[scen] = dict(ids=ids, reuse=set(pl['reuse']), new_game=pl['new_game'], files=files, built=built)

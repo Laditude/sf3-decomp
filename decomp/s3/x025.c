@@ -309,10 +309,11 @@ ORIG(0x06078058) NO_TABLES void x025_bookcase(void)
  * 28 pixels (x 28 k + 10, the cursor's 22 around it) in the font's own widths (as x003_char advances). Export 29
  * expands the message into the code buffer (0-ended); each line's new-line code (3) is made its end, and export 15
  * prints it. A HELPER in the dead tail of x025_bookcase's slot (0x06078058, 1,416 bytes; its C 1,280 with
- * BOOKCASE_ORDERED): x025_page_draw's slot (788 bytes, its C 700) can't hold the loop as well */
-HELPER(0x06078558)
+ * BOOKCASE_ORDERED, 1,288 with FIX_S2_BOOKCASE too: the helper's 128 bytes from 0x06078560 end at the slot's end, so
+ * the two fill it exactly): x025_page_draw's slot (788 bytes, its C 700) can't hold the loop as well */
+HELPER(0x06078560)
 __attribute__((noinline, noclone))
-ORIG(0x06078558) void x025_section_labels(u32 win)
+ORIG(0x06078560) void x025_section_labels(u32 win)
 {
     s16 *bt = TEXT_CODES, *bs;
     s32 x = 10, w, c;
