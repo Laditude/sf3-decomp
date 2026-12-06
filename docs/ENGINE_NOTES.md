@@ -7793,3 +7793,60 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   standalone pd/x026.c and pd/x032.c (no Temper there). The shops', HQ's and smith's slot pickers keep their "E" on a worn usable item, so a
   tempered worn weapon shows the sparkle over the E's top-left corner there (the status screens dropped the E in round 92). Text: the name is
   drawn in the screen's usual colour (no X003 colour 4).
+
+## Spell looks: `OPT_SPELL_LOOKS` (6 Dec 2026, branch effect-variants, fx1; catalog mods/spell-looks.json, planned, cart_only)
+- *Where a block's colours, size and place come from (blocks 1, 27, 46):* colours are palettes the block fills in its own RAM and queues
+  with `s1st_cram_queue(src, index, n)`: the textures use colour bank 0x4100 (CRAM word 0x100 + texel), the glow bank 0x4200 (0x200);
+  block 46: the glow `E46_GLOW_PAL` -> 0x200 (`e46_glow_init`), the ribbons' blue ramp `E46_PAL` -> 0x180 (`e46_pal(0)`); block 1: the
+  glow `E01_GLOW_PAL` (0x0604DE08) -> 0x200 (`e01_glow_init`), the second ramp `E01_PAL2` (0x0604E028) -> 0x180 (`e01_pal2_step(0)`);
+  block 27: the fire colours `E27_PAL` (0x0604EA7C) -> 0x180 (`e27_pal(0)`). The units' Gouraud colour ramps: `ef_ramps_fn(fn)` points
+  X014's ramps 32-38 at the library's `ef_ramp_fn[32]` (by address: `x014_ramp_set` keeps the pointer) and fills it from `fn(k)`
+  (e46_ramp, e27_ramp); block 27's variant 1 points ramps 16-31 at `E27_RAMP` (0x0604EA3C, `e27_fire_ramp`). The stage's light:
+  `ef_light_set(r, g, b)` / `ef_light_rgb` (16.16 factors; block 46 0.3, 0.3, 0.6; block 27 by variant). Size and place: each draw
+  sets the matrix with `ef_view(kind, mul)` and then `sgl_matrix_scale` / `sgl_translate` (16.16) before `sgl_cmd_queue_obj`.
+  A palette index map (block 1's `E01_CYCLE2_MAP`, block 27's `E27_MAP`, block 46's `E46_IX`) cycles the indices, not the colours.
+- *The selection:* `x013_fx_code` makes the effect code `spell | level << 8` (or a row of its table, 0x06087A58), X013 keeps it at
+  0x06087E7E and copies it to X014's word 0x0609D36C a frame later; `x014_effect_slot` takes `(u8)code % 74`, the block's `ef_begin`
+  `((code >> 8) & 15) + 1`; a special has bit 15. Bits 12-14 are read by nothing: they carry the look, `FXL_NUM()` =
+  `(EF_CODE & 0x8000) ? 0 : (EF_CODE >> 12) & 7`. A block without the switch plays the base look for any look number.
+- *The mechanism* (`decomp/s3/effect/fx_look.h`; the rows `fx_looks.h`): `FXL_ROW(block, look, sites, mode, flags, scale, bright,
+  stop0..stop3, dx, dy, dz)`, packed by `fxl_get` into four words (sites | mode << 8 | flags << 16 | scale << 24; stops 0-1; stops 2-3;
+  bright | dx << 8 | dy << 16 | dz << 24), only the block's own rows compiled (EFFECT_BLOCK), so the table travels with the block in
+  EFFECT.BIN. `fxl_col(row, colour, k)`: black / 0 kept (the maps' zero tests hold), luminance (77 r + 150 g + 29 b) / 32;
+  FXL_GRAD maps it onto four stops (0, 1/3, 2/3, 1), FXL_SWAP takes each channel from red, green, blue or the largest, FXL_RAINBOW
+  a hue by the colour's place in its palette at its own brightness; then FXL_INVERT and a brightness x / 16; bit 15 set.
+  `fxl_pal(p, n, site)` runs a palette or ramp through it when the row takes that site; `fxl_light(v)` the light's three factors
+  (as a 5-bit colour); `fxl_geom()` after `ef_view` scales (x / 16), mirrors (FXL_MIRROR_X/Y/Z: a negative scale) and moves (s8 x
+  4.0) the block's own objects. The hooks are `FXL_PAL(...)` / `FXL_GEOM()` (`if (OPT_SPELL_LOOKS)`), plain C so the PC's switch
+  rewrite keeps every declaration (a per-arm macro with the include inside `#if` broke the PC compile: FXL_RAMPS undeclared).
+  Each block compiles only the parts its rows use (`FXL_MODES_`, `FXL_SITES_`, `FXL_FLAGS_`, `FXL_BRIGHT_`, `FXL_GEOMS_`, enums ORed
+  over its rows): block 1's colour code is 252 bytes (FXL_GRAD), block 46's 304 (GRAD + SWAP), all parts 444.
+- *SH-2 pitfalls met:* a shift by a variable is a libgcc call (`__ashrsi3`, `__lshrsi3_r0`, `__ashlsi3_r0`) the blocks do not link,
+  and a signed shift right by more than one is `__ashiftrt_r4_n` at -Os: the code shifts unsigned values by fixed steps in loops.
+- *Placement* (no RAM, no cartridge room): the engine replaces library copies a block has but never calls (no word or branch names
+  them, never in a capture): E46 and E01 `ef_near_point` 0x06048D70 (fxl_get), `ef_far_point` 0x06048E78 (fxl_col),
+  `ef_keep_side0` 0x06048FC8 (fxl_geom), `ef_keep_preload` 0x06049024 (fxl_light; moved by the packer where it is too big),
+  `ef_keep_restore` 0x06049068 (fxl_pal); E27 in its dead soft-float range (DEAD, effects.py): pack_d 0x0604C6B8 (get), unpack_d
+  0x0604C830 (pal), _fpadd_parts 0x0604C91C (col), 0x0604CFE8 (light), __subdf3 0x0604CB58 (geom). `effects.py`: `opt_text()` reads
+  switch-only `#if` branches as the build's HYBRID_EXTRA_CFLAGS take them (own_addresses, the audit's new functions), and E27's DEAD
+  zeroing spares code the build placed in the range. Sizes (C bytes): E46 get 164, col 304, pal 112, light 140, geom 4; E01 152, 252,
+  112, 4, 4; E27 152, 252, 112, 140, 4.
+- *Rows (the owner's Book2 "Animation Description", one reading each):* block 46 look 1 Miasma / Bubonic Rot (SWAP: the glow's blue
+  made green, the light too), 2 Doom (GRAD black to dark green), 3 Raise / Resurrection (GRAD to blue, gold, white; the ribbons
+  too), 4 Reanimate (greys); block 1 look 1 Berserk (red, yellow, black), 2 Endure! (pink, gold, white), 3 Barrier (brown, purple,
+  green), 4 Meditation (green, gold, white), on Attack's or Resist's code; block 27 look 1 Sand Blast, 2 Storm Breath, 3 Evil Breath,
+  4 Bright Breath on Fire Breath's level 1 code (the breath, the ramps and the light). Not EFFECT.BIN: Miasma's cloud on the map,
+  the reversed death fade of Raise / Reanimate (combat-scene unit code).
+- *Proof* (`emu/spell_looks_play.py`, Beetle with the 4 MB cartridge, the image built with the switch, the owner's save SFORCE33_05
+  (S3, scene 19), the party AI-led): a party unit's own spell forced at level 1, the state kept the frame `x013_cast` resolves it;
+  from it X013's effect code 0x06087E7E and its copy in X014's word (through X014's pointer 0x06088588) written SYNTHETIC: base
+  then look (0x0005 / 0x2005 Doom on block 46, 0x000B / 0x100B Berserk on block 1, 0x001E / 0x101E Sand Blast on block 27). The
+  copy has to be written too: with COMBAT_FAST_LOAD `ACT_WAIT(1)` is left out and X013 copies the code the same frame (a first run
+  that wrote only 0x06087E7E played the cast spell's own effect, 0x14, in all six runs). Result (the self-target cast, unit 42's
+  spell 0x14 on itself): X014 ran each code given, the block in RAM equal to the image's; 61 checkpoints (every 15 frames over 900)
+  each: the VDP1 command lists of base and look the same (count, kinds, sizes, colour banks, places) at every checkpoint; CRAM
+  differs only in the look's sites and in colours the stage takes from the light / ramps while they are set (blocks 46 and 27,
+  whose rows take LIGHT; block 1's do not): block 46 0x200-0x27F (121 words: the glow) and 0x500-0x5FF, block 1 0x180-0x1FF +
+  0x200-0x27F (256 words), block 27 0x180-0x1FF (42: the breath's non-black colours), 0x400-0x47F (105) and 0x500-0x5FF; every site colour = `fxl_col(row, base colour, k)` (128 of
+  128, 256 of 256, 128 of 128) while the effect runs. Off (look 0): the hooked functions run as the original (effect_test funcdiff
+  E01 4, E27 3, E46 5 functions, 0 differ) and EFFECT.BIN is byte-identical.
