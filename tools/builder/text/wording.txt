@@ -595,6 +595,10 @@ item.extended-specials.step.512.label	About 512: 514 named specials (needs the 4
 item.extended-specials.step.basic.cost	Work RAM 3,584 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 3,584 bytes (2 sectors). Fits the Definitive Standalones.
 item.extended-specials.step.basic.label	Basic: 75 named specials past 255
 item.extended-specials.summary	Special attacks past the original 256, for the specials the scenarios and your mods add.
+item.extended-spells.changes	The game can hold spells numbered past the original 74, up to 127 (4MB only)\nThe new spells' rows are kept on the 4 MB RAM cartridge
+item.extended-spells.description	A capacity extension. The game numbers its spells 0-73 (the Premium Disc adds three more, 74-76). This lets the game hold up to 127, so that mods can add new spells that look and behave like the game's own: each new spell has its own power, range, area and cost, plays the look of one of the game's spells and follows the rules of one of them (healing, status, drain and so on).\n\nThe new spells' rows are too large for the console's own memory, so this needs the 4 MB RAM cartridge: the build refuses it without one. Not tested on a real Saturn. This first step only makes room; the spells themselves, their names and their menu icons come with the later steps.
+item.extended-spells.name	Extended spells
+item.extended-spells.summary	Room for about 120 spells instead of the original 74, for the spells your mods add (4MB only).
 item.faster-auto-cursor.description	When a turn ends, the cursor flies to the next unit faster, and the enemy's target cursor hops between its choices with shorter pauses.
 item.faster-auto-cursor.name	Faster automatic cursor
 item.faster-auto-cursor.summary	The cursor moves faster when the game moves it for you.

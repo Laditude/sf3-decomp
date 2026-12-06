@@ -1480,6 +1480,17 @@
 #define OPT_CART_CODE 1               /* switch alone has it) */
 #endif
 
+/* Extended spells (the Extension, docs/EXTENDED_SPELLS.md; phase 2, 6 Dec 2026, xs3): spell ids past the game's 74 (the PD's
+ * 74-76, new ones 77-127). The rows of ids 74-127 are one block on the 4 MB RAM cartridge, the cartridge map's SPELL_ROWS range
+ * (0x22420000, decomp/include/registry_spells.h; a builder file loaded at boot from phase 3); X002 x002_spell_row (0x0602C3C0,
+ * export 39) answers those ids from it, and the accessors SPELL_ROW, SPELL_EXTRA, SPELL_BEH, SPELL_ANIM, SPELL_ANIM_LV,
+ * SPELL_SPLIT, SPELL_AFTER, SPELL_NAME_MSG and SPELL_DESC_MSG are the layer the later phases' sites read. Cartridge-only (the
+ * owner, round 93): the catalog item extended-spells is "4MB only". Off byte-identical (every accessor is the original's
+ * expression). Phase 2 has no data: with no block every id past 73 does nothing. In no preset */
+#ifndef OPT_EXTENDED_SPELLS
+#define OPT_EXTENDED_SPELLS 0
+#endif
+
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
  * 0x06058CE8), and X013 0x06086470 (x013_band_6_13): Coloured Friendships. The support markers the battle map puts on a turn
  * unit's partners keep their icon (the sword for support types 1-6, the shield for 7-13, the heart at level 4); at friendship

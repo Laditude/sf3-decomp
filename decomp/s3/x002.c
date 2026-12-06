@@ -27,6 +27,7 @@
 #include "blacksmith.h"         /* OPT_BLACKSMITH: the Temper mark (x002_recompute) */
 #include "spell_slots.h"        /* OPT_SPELL_SLOTS: the accessory spell (slot 5) of x002_recompute */
 #include "cart_map.h"           /* OPT_CART_CODE: the cartridge code block loaded (x002_main) */
+#include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: the rows of the ids past 73 (x002_spell_row) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -1111,7 +1112,7 @@ ORIG(0x0602C38C) s32 x002_depot_take(s32 kind)
 
 /* ---- spells and stats ------------------------------------------------------------------------------------------ */
 
-/* export 39: a spell's 20-byte row (0x0602F16C + 20 x spell; ids past 255 read spell 0). BANK_PD_COMBAT (PD_STANDALONE.md 9.7,
+/* export 39: a spell's 20-byte row (0x0602F16C + 20 x spell; ids past 255 read spell 0; OPT_EXTENDED_SPELLS: ids 74-127 from the cartridge). BANK_PD_COMBAT (PD_STANDALONE.md 9.7,
  * difference 38): the PD has 77 spells, S3's table 74 (the weapon spells follow it): rows 74-76 (the PD's boss spells, Demon
  * Breath, Iom Beam, Poison Blow) are at 0x0602FF00, in the file's data S3's scene rows had (the PD bank's own come from its
  * bank file, so those 2,704 bytes are unused: pd_base.py CHOICES moves the PD's three rows there) */
@@ -1124,6 +1125,9 @@ ORIG(0x0602C3C0) u8 *x002_spell_row(s16 sp)
     /* OPT_WIDE_SPELLS: the ids from the original's count up are rows of the PC's table (PC_SZ_SPELL_ROWS, docs/PC_SIZES.md P16) */
     if (OPT(WIDE_SPELLS) && (u16)sp >= PC_SPELL_ORIG_N) return (u8 *)PC_SZ_SPELL_ROWS + (u16)sp * 20;
 #endif
+    /* OPT_EXTENDED_SPELLS (EXTENDED_SPELLS.md 3.2, phase 2): the ids 74-127 are rows of the cartridge's spell block
+     * (registry_spells.h), spell 0's row when the block has none */
+    if (OPT(EXTENDED_SPELLS) && SPELL_IS_EXT(sp)) return spell_row_ext(sp);
     if ((u16)sp > 255) sp = 0;
     return (u8 *)0x0602F16C + sp * 20;
 }
