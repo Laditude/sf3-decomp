@@ -48,8 +48,8 @@
  * scale, mirror and offset. Only the spells' path has the hooks (a special's code carries no look). The engine sits in the
  * dead soft-float range (DEAD, tools/decomp/effects.py: zeros in the C build), at the slots of pack_d, unpack_d,
  * _fpadd_parts, __subdf3 and the routine after __muldf3 (0x0604CFE8; none has a caller in the C build) */
-#if OPT_SPELL_LOOKS
 #include "fx_look.h"
+#if OPT_SPELL_LOOKS
 ORIG(0x0604C6B8) s32 fxl_get(u32 *w)
 {
     return fxl_get_body(w);
@@ -75,18 +75,10 @@ ORIG(0x0604CB58) void fxl_geom(void)
 {
     FXL_GEOM_BODY(fxl_get);
 }
-#define E27_LOOK_PAL(p, n, site)    fxl_pal(p, n, site)
-#define E27_LOOK_GEOM()             fxl_geom()
-/* the variant's light (e27_start's switch) kept, then through the look and set after the switch: the stage's and the
- * units' alike */
-#define E27_LIGHT(r, g, b)          (lt[0] = (r), lt[1] = (g), lt[2] = (b))
-#define E27_LIGHT_SET()             (fxl_light(lt), ef_light_set(lt[0], lt[1], lt[2]), ef_light_rgb(lt[0], lt[1], lt[2]))
-#else
-#define E27_LOOK_PAL(p, n, site)
-#define E27_LOOK_GEOM()
-#define E27_LIGHT(r, g, b)          (ef_light_set(r, g, b), ef_light_rgb(r, g, b))
-#define E27_LIGHT_SET()
 #endif
+/* the variant's light (e27_start's switch): kept, then through the look and set after the switch (the stage's and the units'
+ * alike) */
+#define E27_LIGHT(r, g, b)  do { if (OPT_SPELL_LOOKS) { lt[0] = (r); lt[1] = (g); lt[2] = (b); } else { ef_light_set(r, g, b); ef_light_rgb(r, g, b); } } while (0)
 
 #define NO_BIT_TESTS    __attribute__((optimize("no-bit-tests")))   /* a chain of == lowered to a bit mask needs
                                                                  * libgcc's variable shift */
@@ -260,7 +252,7 @@ ORIG(0x0604B3CC) NO_BIT_TESTS void e27_pal(s32 map)
             else
                 E27_PAL[i] = c;
         }
-        E27_LOOK_PAL(E27_PAL, 128, FXL_PAL_A);
+        FXL_PAL(E27_PAL, 128, FXL_PAL_A);
         s1st_cram_queue((u32)E27_PAL, 0x180, 0x80);
         return;
     }
@@ -285,9 +277,7 @@ ORIG(0x0604B698) s32 e27_start(void)
 {
     E27Vars *v = E27V;
     s32 i, j, a, b, m, w;
-#if OPT_SPELL_LOOKS
     s32 lt[3];
-#endif
     EfPoly *q;
     EfAttr *at;
     EfObj *o;
@@ -363,9 +353,9 @@ ORIG(0x0604B698) s32 e27_start(void)
     if (!v->special)
         e27_fire_ramp();
     if (!v->special) {
-        E27_LOOK_PAL(ef_ramp_fn, 32, FXL_RAMPS);
+        FXL_PAL(ef_ramp_fn, 32, FXL_RAMPS);
         if (ef_variant == 1)
-            E27_LOOK_PAL(E27_RAMP, 32, FXL_RAMPS);
+            FXL_PAL(E27_RAMP, 32, FXL_RAMPS);
     }
     s1st_task_add(E27_NOP, 0x102);
     switch (ef_variant) {
@@ -385,7 +375,11 @@ ORIG(0x0604B698) s32 e27_start(void)
     default:
         return 0;
     }
-    E27_LIGHT_SET();
+    if (OPT_SPELL_LOOKS) {
+        fxl_light(lt);
+        ef_light_set(lt[0], lt[1], lt[2]);
+        ef_light_rgb(lt[0], lt[1], lt[2]);
+    }
     if (!v->special)
         ef_sound_once(i, 2);
     return 0;
@@ -553,7 +547,7 @@ ORIG(0x0604BB80) void e27_main_task(void)
         k = sgl_mulfx(k, v->k);
     }
     view = ef_view(2, 0);
-    E27_LOOK_GEOM();
+    FXL_GEOM();
     if (v->geyser) {
         x014_model_pt(EF_SIDE0, 1, p1);
         x014_model_pt(EF_SIDE0, 32, p2);
