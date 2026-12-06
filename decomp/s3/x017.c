@@ -1722,7 +1722,8 @@ ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
 #if OPT_POISON_ELEMENT
     /* OPT_POISON_ELEMENT (options.h): the eighth column is Poison, ICON_POISON over record +0x94 (0x92 + 7 - 5). An icon the
      * bank's block does not hold (ICON_HAS: past its count, or its row 0xFF, as the Earth icon without the owner's tile when the
-     * Poison icon follows it) prints its word: "Erth", "Psn" */
+     * Poison icon follows it) prints its word: "Erth", "Psn". Each arm the whole loop (balanced statements: the PC's switch rewrite
+     * makes the #if a runtime choice; an arm ending inside the loop did not rewrite, 6 Dec 2026 pc_compile) */
     for (k = 0, x = 4; k < 8; k++, x += 27) {
         c[0] = k < 4 ? ICON_FIRE + k : k == 4 ? ICON_EARTH : k == 7 ? ICON_POISON : ICON_LIGHT + k - 5;
         c[1] = 0;
@@ -1732,6 +1733,10 @@ ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
             x003_string((u32)s, win, x + 1, 0x80);
         } else
             x003_print_codes(c, win, x + 5, 0x80);
+        v = (s8)r[k < 4 ? 0x8E + k : k == 4 ? 0x8D : 0x92 + k - 5];
+        n = (v < 0) + (v > 99 || v < -99 ? 3 : v > 9 || v < -9 ? 2 : 1);
+        x003_number(v, 0, win, x + 13 - 4 * n, 0x90);
+    }
 #else
     for (k = 0, x = 4; k < 7; k++, x += 27) {
         c[0] = k < 4 ? ICON_FIRE + k : k == 4 ? ICON_EARTH : ICON_LIGHT + k - 5;
@@ -1742,12 +1747,12 @@ ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
             x003_string((u32)s, win, x + 1, 0x80);
         } else
             x003_print_codes(c, win, x + 5, 0x80);
-#endif
         v = (s8)r[k < 4 ? 0x8E + k : k == 4 ? 0x8D : 0x92 + k - 5];
         n = (v < 0) + (v > 99 || v < -99 ? 3 : v > 9 || v < -9 ? 2 : 1);
         x003_number(v, 0, win, x + 13 - 4 * n, 0x90);       /* centred under the icon (the page's style: the font's
                                                                own widths, 8 a digit) */
     }
+#endif
 }
 #define RI_ROWS(win, r)     x017_ri_rows(win, r)
 #endif

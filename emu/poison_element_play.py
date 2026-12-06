@@ -33,6 +33,7 @@ ACT_AMOUNT, ACT_ATTACKER, ACT_SPELL, ACT_TARGET = 0x06087E78, 0x06087E84, 0x0608
 SPELLS, BONUS = 0x0602F16C, 0x06086A40
 POISON = {0x0F: 'Charm', 0x14: 'Antidote', 0x24: 'Acid Breath', 0x3F: 'Demon King'}
 DAMAGE = (0x24, 0x3F)
+WATCH = (0x68, 0x6F, 0x83)                              # the S3 monsters whose spells hold Acid Breath: Queen Worm, Kudan, Earth Dragon
 ELEM = ('Earth', 'Fire', 'Ice', 'Spark', 'Wind', 'Light', 'Dark', 'Poison')
 ICON_NAMES = ('Fire', 'Ice', 'Spark', 'Wind', 'Light', 'Dark', 'Curse', 'Earth', 'Poison')
 SEED_FIX = b'\x12\x34\x56\x78'
@@ -229,10 +230,18 @@ def play(R, h, a, frames, T, lockstep, handlers, casts):
     def snap(u):
         b = h.read(rec(u), 0xB0)
         return dict(mid=b[0x78], side=b[0x97], hp=struct.unpack_from('>h', b, 0x82)[0], row=b[0x50],
-                    res=[s8(x) for x in b[0x8D:0x95]])
+                    res=[s8(x) for x in b[0x8D:0x95]], cell=(b[0x7C], b[0x7E]))
 
     def close(t):
-        if not t.get('cast') or t.get('closed'): return
+        if t.get('closed'): return
+        if not t.get('cast'):
+            if t['unit'] >= 0x80 and t['before']['mid'] in WATCH:        # a Poison caster's other turns: what it did instead
+                act = t.get('act')
+                k_, sp_, lv_, n_ = struct.unpack('>hhhh', act[:8]) if act else (None, None, None, None)
+                R.say(f'  turn f{t["frame"]}: monster {t["unit"]:#x} (id {t["before"]["mid"]:#x}) at {t["before"]["cell"]} -> {snap(t["unit"])["cell"]}: '
+                      f'action kind {k_} spell {sp_} level {lv_}, {n_} target(s)')
+            t['closed'] = True
+            return
         t['closed'] = True
         c = t['cast']
         u, sid = t['unit'], c['spell']
@@ -275,7 +284,8 @@ def play(R, h, a, frames, T, lockstep, handlers, casts):
             ra = h.read(ACTION, 24)
             k = struct.unpack('>h', ra[:2])[0]
             if k in (99, -32768): t0['reset'] = True
-            elif t0.get('reset') and 'cast' not in t0:
+            elif t0.get('reset'): t0['act'] = ra
+            if t0.get('reset') and k not in (99, -32768) and 'cast' not in t0:
                 kind, sp, lv, n = struct.unpack('>hhhh', ra[:8])
                 if kind == 1 and sp in POISON:
                     tg = [x for x in struct.unpack('>8h', ra[8:24]) if x >= 0][:max(n, 0)]
