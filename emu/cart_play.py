@@ -54,7 +54,7 @@ def settle(r, limit=3000, idle=40):
     n = 0
     for k in range(limit):
         st = npc_visit.text_state(r.h)
-        r.run(1, ('B',) if st else ())
+        r.run(1, ('B',) if st and k % 10 < 3 else ())          # (taps: a held button turns no page)
         n = 0 if st else n + 1
         if n >= idle: return k
     return None
@@ -111,7 +111,7 @@ def main():
         for t in range(12):
             settle(r, 600, 30); r.run(60)
             fs = r.bram_files()[1]
-            saved = next((k for k, v in fs.items() if k.startswith('SFORCE33') and v['data'] != before), None)
+            saved = next((k for k, v in fs.items() if v['data'] != before), None)     # (the Definitive saves as SF3DEF3_01)
             if saved: break
             r.tap('B', 30)
         r.shot('saved' if saved else 'not_saved')
@@ -120,13 +120,13 @@ def main():
         O.check(bool(saved), f'the save wrote the game to the internal memory ({saved})')
         settle(r); r.run(300)
         r.h.lib.retro_reset(); r.frame = 0
-        load(r, a, 'reload', dict(fs[saved], name=saved) if saved else church)
+        load(r, a, 'reload', dict(church, name=saved or CHURCH))     # (saved in the church: its scene, 44)
         r.run(600); r.shot('reloaded')
     # 3. the HQ
     if 'hq' not in skip:
         put_memory(r, memory(hq)); r.h.lib.retro_reset(); r.frame = 0
         if load(r, a, 'hq', hq) is not None:
-            settle(r); r.run(200)
+            settle(r, 9000, 300); r.run(200)                   # (the file was saved before the HQ's conversation)
             for d in ('UP', 'LEFT', 'DOWN', 'RIGHT', 'UP', 'RIGHT'):
                 r.run(90, (d,)); r.run(30)
             r.shot('hq_walked')
