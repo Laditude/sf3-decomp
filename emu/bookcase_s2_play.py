@@ -68,6 +68,26 @@ class Orig(RP.Run):
         self.run(frames)
 
 
+class Def(BSP.BS):
+    """the Definitive: blacksmith_play's boot (Gabriel's room, the menu's Load, the file), with the menu's cursor moved to Load first:
+    it starts on Begin when the memory holds no Scenario 3 save (one_room_play's load2)"""
+    def boot(self, at_load=None):
+        p = self.p
+        if p.boot_to_room() is None: self.say('NOT LOADED: no Gabriel room'); return False
+        BSP.OR.to_menu(p); p.run(60)
+        p.run(2, ('LEFT',)); p.run(40)
+        p.r.shot('menu_load')
+        p.tap('B', 60)
+        p.r.shot('files')
+        for t in range(self.a.frames_):
+            p.step(('B',) if t % 40 in range(20, 24) else ())
+            w = p.where()
+            if w and w[1] == self.scene and not p.in_room() and t > 200:
+                self.say(f'frame {t}: the file\'s scene {self.scene} (entry {w[2]})'); p.run(300); return True
+        self.say(f'NOT LOADED: scene {self.scene} not reached'); self.shot('not_loaded')
+        return False
+
+
 def image_bank(cue, ram):
     """(name, bytes) of the image's text bank whose first 4 KB are RAM's"""
     from iso import Iso
@@ -90,7 +110,7 @@ def main():
     a = ap.parse_args()
     a.image, a.out = os.path.abspath(a.image), os.path.abspath(a.out)
     L = LAYOUT['original' if a.original else 'engine']
-    R = Orig(a) if a.original else BSP.BS(a)
+    R = Orig(a) if a.original else Def(a)
     h, tag = R.h, a.tag
 
     def done(rc=None):
