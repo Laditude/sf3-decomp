@@ -19,6 +19,7 @@
 #include "hp_display.h"   /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the status windows */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGETI, SPELL_ICON_OFS) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV); the menu's four boxes are slots 0-3 until phase 2 */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -773,6 +774,9 @@ ORIG(0x06069544) void x011_broken_mark(u8 *buf, s32 item)
 {
     u8 *src = (u8 *)0x0606EC58, *d;
     s32 y, x;
+#if OPT_BLACKSMITH
+    BS_SPARKLE(buf, item, BS_ITEM_CG);          /* a tempered weapon's sparkle top left (blacksmith.h; round 93 BS16) */
+#endif
     if (!((u32)item >> 8 << 2 >> 8 & 1)) return;
     s1st_decompress(*(u32 *)0x06068024, (u32)src);
     d = buf + 0x190;

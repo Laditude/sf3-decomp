@@ -662,6 +662,9 @@ ORIG(0x06078C40) void x026_broken_mark(u32 dst, u32 item)
             d += 16;
         }
     }
+#if OPT_BLACKSMITH
+    BS_SPARKLE(dst, item, BS_ITEM_CG);          /* a tempered weapon's sparkle top left (blacksmith.h; round 93 BS16) */
+#endif
 }
 
 /* the three windows: the party's, the reserve's, the member's */
@@ -2150,6 +2153,9 @@ ORIG(0x0607C5F0) s32 x026_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
                 for (col = 0; col <= 7; col++, d++, s++)
                     if (*s) *d = *s;
         }
+#if OPT_BLACKSMITH
+        BS_SPARKLE(icon, item, BS_ITEM_CG);     /* a tempered weapon's sparkle top left, over the marks (blacksmith.h; round 93 BS16) */
+#endif
         if (rec[1] == -1)
             x026_icon_make(win, rec, (u32)icon, 0, 0x10000);
         else
