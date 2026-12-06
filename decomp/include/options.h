@@ -1243,6 +1243,26 @@
 #define OPT_FIX_ACID_BREATH_ELEMENT 0
 #endif
 
+/* The Poison element, element 7 (the spell pack; the owner, 24 Nov 2026: "leaving room for the 8th which I think would be a Poison
+ * element as part of the spell pack mod"; Book2, 6 Dec 2026). The data already has it and nothing read it: a spell row's element
+ * byte 7, the class rows' and monster records' eighth resistance (record +0x23 -> current +0x94, x002_recompute's eight), the
+ * element table's eighth column (X013 0x06086A40 + 8 x row + 7, x013_element_mod). X013's damage path takes 7 as it is
+ * (x013_power_0 / 1 / 2, x013_power_heal: element_mod's column 7, U_RESIST's +0x94; no clamp to 0-6). The switch adds:
+ *  - X002 data (decomp/include/poison_element.h, generated from data/spells/poison_element.csv): the element byte of the owner's
+ *    Poison spells among the game's ids (Charm 0x0F, Antidote 0x14, Acid Breath 0x24, Demon King 0x3F); Acid Breath's is
+ *    FIX_ACID_BREATH_ELEMENT's byte, which the switch takes over;
+ *  - X017 x017_ri_rows (with RESISTANCE_ICONS): the eighth column, the Poison icon over record +0x94 ("Psn" when the bank's icon
+ *    block has no Poison icon);
+ *  - X003 x003_char: a ninth icon code, ICON_POISON (text_icons.h), its LUT row in the icon block's +7;
+ *  - the text step (tools/text/item_text.py): the Poison icon in the icon block (tools/text/poison_icon.py: a placeholder drawn
+ *    by the project until the owner picks one).
+ * Poison resistance changes Poison damage only, as each element's does (SPL10 A, the recommended reading; a status roll's place is
+ * named in ENGINE_NOTES "The Poison element"). The values are the class rows' and monster records' res_poison (SPL9 C; 0 on every
+ * disc until the owner's). Cartridge-only (round 93: the spell expansion needs the RAM cartridge). Catalog poison-element */
+#ifndef OPT_POISON_ELEMENT
+#define OPT_POISON_ELEMENT 0
+#endif
+
 /* X006 0x06046F44 (x006_shade_tiles, the map block's tile shading), X002 0x0602A9AC (x002_members, a force's unit list scan), X012
  * 0x060747EC (x012_side_units, the units of a side) and 0x06070AD8 (x012_cost_fill, the move-range flood fill): the same results
  * (the same bytes written, the same values returned) by cheaper code: fewer and wider stores, the shading's tile classes and
