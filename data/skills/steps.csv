@@ -1,16 +1,16 @@
 slot,tree,tree_name,step,tier,column,header,icon_still,kind,kind_source,rates
-0,1,Friendship,1,1,C,friendship 1,Transfer,by_options,proposal,2/4/6/8
-1,1,Friendship,2,2,D,friendship 2,Transfer,choice,proposal,
-2,1,Friendship,3,3,E,friendship 3,Transfer,levelled,proposal,"For % - 2/4/6/8, For flat numbers 1/2/3/5"
-3,2,Magic,1,1,F,magic 1,Cast Magic,levelled,proposal,"Damage 1/2/3/4 & Res 2/4/6/8%, personal bonus"
-4,2,Magic,2,2,G,magic 2,Cast Magic,levelled,proposal,
-5,2,Magic,3,3,H,magic 3,Cast Magic,levelled,proposal,
-6,3,Physical,1,1,L,physical 1,Attack,choice,proposal,"HP/Atk/Def/Agi for chars with 0 Max MP, HP/MP/Atk/Def for characters who have base MP above 0."
-7,3,Physical,2,2,M,physical 2,Attack,levelled,proposal,
-8,3,Physical,3,3,N,physical 3,Attack,levelled,proposal,
-9,4,Personal/Class,1,1,O,personal/class 1,"The 'Yes' icon face, closed eyes",levelled,proposal,
-10,4,Personal/Class,2,2,P,personal/class 2,"The 'Yes' icon face, closed eyes",levelled,proposal,
-11,4,Personal/Class,3,3,Q,personal/class 3,"The 'Yes' icon face, closed eyes",levelled,proposal,
-12,5,Effects,1,1,I,hq effect,Status,levelled,proposal,
-13,5,Effects,2,2,J,kill effect,Promotion,levelled,proposal,
-14,5,Effects,3,3,K,innovator effect,Use Weapon,levelled,proposal,
+0,1,Friendship,1,1,C,friendship 1,,by_options,proposal,2/4/6/8
+1,1,Friendship,2,2,D,friendship 2,,choice,proposal,
+2,1,Friendship,3,3,E,friendship 3,,levelled,proposal,"For % - 2/4/6/8, For flat numbers 1/2/3/5"
+3,2,Magic,1,1,F,magic 1,,levelled,proposal,"Damage 1/2/3/4 & Res 3/6/8/12, personal bonus"
+4,2,Magic,2,2,G,magic 2,,levelled,proposal,
+5,2,Magic,3,3,H,magic 3,,levelled,proposal,
+6,3,Physical,1,1,L,physical 1,,choice,proposal,
+7,3,Physical,2,2,M,physical 2,,levelled,proposal,
+8,3,Physical,3,3,N,physical 3,,levelled,proposal,
+9,4,Personal/Class,1,1,O,personal/class 1,,levelled,proposal,
+10,4,Personal/Class,2,2,P,personal/class 2,,levelled,proposal,
+11,4,Personal/Class,3,3,Q,personal/class 3,,levelled,proposal,
+12,5,Effects,1,1,I,camp ability/movement,,levelled,proposal,
+13,5,Effects,2,2,J,movement/camp,,levelled,proposal,
+14,5,Effects,3,3,K,kill effect/camp,,levelled,proposal,
