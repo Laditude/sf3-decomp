@@ -155,6 +155,10 @@ _Static_assert(SPEC_CART_ADDR == CART_SPECIALS_ADDR && SPEC_BLOCK_BYTES <= CART_
 SPEC_INL void spec_block_load(void)
 {
     const u32 *b = (const u32 *)SPEC_BLOCK_ADDR;
+#if OPT_SPECIALS_CART && !defined(PLATFORM_PC)
+    if (!CART_PRESENT())                           /* the block lives on the cartridge (1ST's shared set-up made it ready): none, no load, no write to the empty A-bus (the builder refuses this build without one) */
+        return;
+#endif
     if (SPEC_BLOCK_FILE)
         ((s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510))(SPEC_BLOCK_FILE, SPEC_BLOCK_ADDR, 0, SPEC_BLOCK_BYTES);
     if (!SPEC_BLOCK_FILE || b[0] != SPEC_BLOCK_MAGIC || *(const u16 *)((const u8 *)b + SPB_VERSION) != SPEC_BLOCK_VERSION)

@@ -5078,10 +5078,15 @@ as it is.
     call from the cached mirror, the cache-through mirror and a copy in work RAM; it has no bus timing. Beetle's cycles (`CART_CODE_TEST`, `emu/cart_code_test.py`:
     the free-running timer around 16 calls per place at each turn end, interrupts masked, and the core's cycle profile) are in cart1's handover. Real hardware:
     unproven (the A-bus wait states on an instruction fetch, the cached mirror's 16-byte line fills).
-  - *Without the cartridge*: `CART_CODE` and `RAMCART_CACHE` read the ID byte and do nothing else; `SPECIALS_CART` and `BANK_DIR_ON_CART` have no check and no
-    set-up of their own, so an image with them needs the cartridge; the builder warns on the no-cartridge target (it does not refuse). The Technical Bulletin 47
-    set-up (A-bus registers, the cartridge's enable write) runs only in `RAMCART_CACHE`'s part of `s1st_cd_init`: `CART_CODE`, `SPECIALS_CART` and
-    `BANK_DIR_ON_CART` on real hardware rely on it (Beetle needs none).
+  - *Without the cartridge* (cart2, 6 Dec 2026, round 93): ONE shared set-up. `cart_setup()` (`cart_map.h`; called by `s1st_cd_init` before GFS whenever any of `RAMCART_CACHE`,
+    `SPECIALS_CART`, `BANK_DIR_ON_CART`, `CART_CODE` is on; with all of them off nothing is emitted: byte-identical) reads the ID byte, and only on 0x5C does the Technical Bulletin 47
+    sequence (the 1 written to 0x257EFFFE, A-bus set 0x25FE00B0 = 0x23301FF0, refresh 0x25FE00B8 = 0x13) and a write / read-back at both ends of the map's free top (0x227F0000, 0x227FFFFC);
+    it returns 1 when the cartridge is ready, 0 for no cartridge (nothing written to the empty A-bus). `RAMCART_CACHE` then empties its cache (`rc_init`). Each user checks before its own use:
+    `CART_CODE_LOAD` and `spec_block_load` (`SPECIALS_CART`) test `CART_PRESENT()` and do nothing without it; `BANK_DIR_ON_CART` (GFS's directory table is there) goes back to the system
+    menu when the set-up fails, as GFS's own failure does. The builder REFUSES (a 'bad' plan issue, with the cartridge-target fix) every item that breaks without the cartridge on the
+    no-cartridge target: a catalog mod with `cart_only` (unless `cart_safe_without`: the read cache, which only does nothing, keeps its warning), any item whose switches include one
+    of `CART_USERS` (catalog.py `CART_USER_SWITCHES`), and an Extension step with `cartridge` (the specials list's 120 / 300 / 512). `emu/cart_setup_sh2test.py` runs the set-up and
+    the specials block's check in the SH-2 interpreter with and without the ID byte. Still unproven on real hardware (the A-bus registers, the address check).
 - **Re-reads at scene starts and combat exits (O85, 26 Nov 2026 p13d, CD-log read logs)**: ITEM_CG.DAT (to 0x002D0000) is
   read again at every combat exit on retail S3 too (battle 301: 14 reads, one a combat exit, `l_s3ret`): the original's
   own. The leader's sheet after the map at each scene start is the original's pattern too (retail S3: CBW07.CHP after

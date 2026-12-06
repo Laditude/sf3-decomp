@@ -30,7 +30,7 @@
 #ifndef CART_MAP_H
 #define CART_MAP_H
 
-#define CART_ID_BYTE            MEM8(0x24FFFFFF)        /* 0x5C: the 4 MB cartridge (0x5A 1 MB; anything else: none) */
+#define CART_ID_BYTE            (*(volatile u8 *)0x24FFFFFF)      /* 0x5C: the 4 MB cartridge (0x5A 1 MB; anything else: none) */
 #define CART_ID_4MB             0x5C
 #define CART_PRESENT()          (CART_ID_BYTE == CART_ID_4MB)
 #define CART_CACHED(a)          ((u32)(a) & 0x0FFFFFFF)  /* a cache-through cartridge address's cached mirror */
@@ -137,6 +137,31 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
  * cached mirror before the first load, and a later load (the debug new game's second x002_main) writes the same bytes */
 #define CART_CODE_LOAD()        do { if (CART_CODE_FILE && CART_PRESENT())                                         \
                                          ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); } while (0)
+#endif
+
+#ifndef PLATFORM_PC
+/* THE CARTRIDGE'S SET-UP (cart2, 6 Dec 2026; run once at the boot by 1ST's s1st_cd_init when any cartridge user is on, before
+ * GFS): Sega's Saturn Technical Bulletin 47, "Extended RAM cartridge": the ID byte reads 0x5C for the 4 MB one (0x5A the 1 MB,
+ * anything else none: then NOTHING more is read or written, the empty A-bus is left alone), 1 written as a word to the
+ * initialisation address 0x257EFFFE, the A-bus set register 0x25FE00B0 = 0x23301FF0 (CS0 and CS1 only), the refresh register
+ * 0x25FE00B8 = 0x13, then a write and read-back at both ends of the map's free top (0x227F0000, 0x227FFFFC). Returns 1 when the
+ * cartridge is ready. UNVERIFIED ON REAL HARDWARE (Beetle needs none of it) */
+/* (the pointer casts spelled out: this header can come in before sf3.h's MEM macros) */
+#define CART_INIT_WORD          (*(volatile u16 *)0x257EFFFE)   /* the cartridge's initialisation address: 1 written as a word */
+#define CART_ASR0               (*(volatile u32 *)0x25FE00B0)   /* SCU's A-bus set register */
+#define CART_AREF               (*(volatile u32 *)0x25FE00B8)   /* SCU's A-bus refresh register */
+static inline __attribute__((always_inline, unused)) s32 cart_setup(void)
+{
+    volatile u32 *lo = (volatile u32 *)0x227F0000, *hi = (volatile u32 *)0x227FFFFC;
+    if (*(volatile u8 *)0x24FFFFFF != CART_ID_4MB)
+        return 0;
+    CART_INIT_WORD = 1;
+    CART_ASR0 = 0x23301FF0;
+    CART_AREF = 0x13;
+    *lo = 0x12345678;
+    *hi = 0x9ABCDEF0;
+    return *lo == 0x12345678 && *hi == 0x9ABCDEF0;
+}
 #endif
 
 #endif
