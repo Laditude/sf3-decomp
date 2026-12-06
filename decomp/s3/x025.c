@@ -159,6 +159,9 @@ ORIG(0x06078058) NO_TABLES void x025_bookcase(void)
     for (k = 0; k <= 15; k++) SECTIONS[k] = -1;
     COUNT = 0;
     for (k = 0; k <= 0xC5; k++, src += 8) {
+#if OPT_FIX_S2_BOOKCASE
+        if (E_ID(src) == -1) break;         /* (S2's bank) the table's end: Scenario 2's 137 rows, then -1 rows (S3's has none) */
+#endif
         if (E_ID(src) == 0x7FFF) {
             SECTIONS[SECTION++] = COUNT;
             continue;
