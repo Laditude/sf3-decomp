@@ -21,7 +21,11 @@ given the AI flag +0x96, lockstep's auto input), the seed left to run. Every Poi
 --branch (SYNTHETIC, labelled): at the first Poison damage spell's decision (the action record 0x0605DC00 holds it, X013 has not run) the
 state is kept and the turn played twice from it: as it is, and with every target's Poison resistance (+0x94) set to 50; the hits'
 amounts side by side (the same state: the same seed; the rolls are 15 % of a different power, so the halving is within them).
-The run ends after --casts Poison casts, when the battle is over, at a fault or after --frames. OUT/report.txt."""
+The run ends after --casts Poison casts, when the battle is over, at a fault or after --frames. OUT/report.txt.
+--fill on|off: the load's Poison fill (x002_load, POISON_ELEMENT; the owner's SPL9), right after the save is loaded: each of the 60
+character records' base Ice, Wind and Dark (+0x1E, +0x20, +0x22) give the formula's value (tools/data/poison_res.py); with the switch
+('on') base Poison +0x23 must equal it for every character, and the current +0x94 must carry the same modifier as Dark's (+0x94 - +0x23
+= +0x93 - +0x22); without it ('off') +0x23 is the save's own, 0 for every character (a save made before the mod)."""
 import os, sys, struct, argparse, hashlib
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,6 +58,7 @@ def main():
     ap.add_argument('--row', type=int); ap.add_argument('--status', action='store_true'); ap.add_argument('--branch', action='store_true')
     ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--casts', type=int, default=3)
     ap.add_argument('--cart', default='4mb', choices=sorted(CARTS))
+    ap.add_argument('--fill', choices=('on', 'off'), help="the load's Poison fill expected (switch on) or not (off)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     import libretro_host
@@ -77,6 +82,8 @@ def main():
     open(os.path.join(a.out, 'loaded.state'), 'wb').write(blob)
     R.shot('loaded')
     R.say(f'the field: scene {R.p.where()}; random seed set to {SEED_FIX.hex()}')
+    if a.fill:
+        savefill(R, a)
     if a.status:
         status(R, a)
         h.load_state(blob); R.run(5)
@@ -89,6 +96,31 @@ def done(R, a):
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(R.lines) + '\n')
     R.h.close()
     return 1 if R.fails else 0
+
+
+# ---- the load's Poison fill ------------------------------------------------------------------------------------------
+def savefill(R, a):
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools', 'data'))
+    import poison_res
+    h = R.h
+    R.say(f"--- the load's Poison fill (switch {a.fill}): the 60 character records after the save {a.file} loaded")
+    bad, nz, rows = 0, 0, []
+    for c in range(60):
+        r = h.read(CHARS + 0xB0 * c, 0xB0)
+        ice, wind, dark, base = s8(r[0x1E]), s8(r[0x20]), s8(r[0x22]), s8(r[0x23])
+        v = poison_res.value(dark, wind, ice)
+        cur, cur_dark = s8(r[0x94]), s8(r[0x93])
+        nz += v != 0
+        want = v if a.fill == 'on' else 0
+        ok = base == want and cur - base == cur_dark - dark
+        bad += not ok
+        if v or not ok: rows.append(f'  character {c:2d}: base Ice {ice}, Wind {wind}, Dark {dark} -> formula {v}; base Poison +0x23 {base}, '
+                                    f'current +0x94 {cur} (Dark +0x22 {dark} / +0x93 {cur_dark}){"" if ok else "  WRONG"}')
+    for ln in rows[:24]: R.say(ln)
+    if len(rows) > 24: R.say(f'  ... {len(rows) - 24} more')
+    R.check(not bad, f'fill {a.fill}: {60 - bad} of 60 characters as expected ({nz} with a non-zero formula value; '
+            + ('base Poison = the average of Dark, Wind and Ice, current +0x94 following it' if a.fill == 'on'
+               else "base Poison 0, the save's own") + ')')
 
 
 # ---- the status page ------------------------------------------------------------------------------------------------

@@ -1704,7 +1704,7 @@ msg.plan.built_for_the_4_mb_ram	Built for the 4 MB RAM cartridge.
 msg.plan.cart_needed	needed
 msg.plan.cart_not_needed	not needed
 msg.plan.cart_not_needed_advised	not needed, though advised (see the warning)
-msg.plan.cart_only_needs_the_cartridge	{names} works only with the 4 MB RAM cartridge, which this target does not have, so it would do nothing.
+msg.plan.cart_only_needs_the_cartridge	{names} is made for builds with the 4 MB RAM cartridge, which this target does not have.
 msg.plan.cast_effect	{total} characters (the original {original_chars} and {added} added): about {extra_ram} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is {save_bytes} bytes, {fit}. The 4 MB RAM cartridge is {cart}. The engine holds up to {char_max} characters.
 msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
 msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.
