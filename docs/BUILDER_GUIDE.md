@@ -701,8 +701,10 @@ crafting material, pick the character, he makes a weapon; **Reforge** (Take, lef
 stands for the material it was made from (price: the usual crafting price for the type of weapon the character wears, plus a quarter of the material's
 purchase price); **Request** (Special Deal, down): pick a character and the blacksmith lists every craftable item that character can equip, each at the item's price
 plus half the material's, bought at once with no material used; **Temper** (Repair, right; for now the owner's shortcut): a weapon the shops sell is
-tempered for three quarters of its purchase price and is one weapon rank higher (C to B, B to A, A to S); on the status screens its name is
-green and its icon has a sparkle at the top left (the worn items' "E" mark is gone with the mod). Rank S, which no weapon had, adds 6, 12 or 21 attack at weapon levels 1, 2 and 3 (it was 8, 15, 30). A tempered
+tempered for three quarters of its purchase price and is one weapon rank higher (C to B, B to A, A to S). Its icon has a sparkle at the top
+left wherever it is shown (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the
+blacksmith, battle preparation) and its name keeps the usual colour (the owner's round 93); on the status screens the worn items' "E" mark is
+gone with the mod, while the shops', headquarters' and blacksmith's lists keep theirs, under the sparkle. Rank S, which no weapon had, adds 6, 12 or 21 attack at weapon levels 1, 2 and 3 (it was 8, 15, 30). A tempered
 weapon sells for 1.5 times the standard sale price (the Items retain value share included). Given to another member it keeps its temper. At headquarters the storage asks "It will lose some edge in storage, is that okay?":
 yes stores it as an ordinary weapon, no keeps it. A quick version with no balancing yet. A finished order waiting from before is handed over first, then the menu. Not built yet: the
 upgraded weapons list, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the Premium Disc (they keep their own, old forge). The labels
