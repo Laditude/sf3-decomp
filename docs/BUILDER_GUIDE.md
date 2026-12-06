@@ -825,7 +825,7 @@ smaller, because the read takes as long as before. The fades of scripted scenes,
 **Tweaks > Ease of Use > Sell from HQ storage** (6 Dec 2026; off unless you tick it, in no template until you pick where it goes: open question SKL41). Your
 Skills sheet's "HQ can sell items if selecting with X". At the headquarters, choose the storage's Take: in the item list, press X on an item to sell it there. The HQ asks
 "Sell the (item) for (price) gold?" (draft words); Yes sells one of them, No keeps it, and the list comes back (or the HQ menu, once the storage is empty). The price is a
-shop's: 3/4 of the item's price, or Items retain value's share when that Tweak is on; the item goes into the shops' deals as a shop sale does, and the gold rises with the
+shop's: 3/4 of the item's price, or Items retain value's share when that Tweak is on; a rare item goes into the shops' deals as in a shop sale, and the gold rises with the
 shop's coin sound. Items worth nothing (the key items, the Unicorn Horns, the Dragon Talons and the like) are refused ("The (item) can't be sold."). Only the storage's
 own list takes X: putting items in (a member's hands and bag) is unchanged. Scenarios 1, 2 and 3 (the Premium Disc has no storage).
 

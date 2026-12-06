@@ -1806,8 +1806,8 @@
  * recommended reading: its own item, independent of the Skill Tree). In the depot's item list (the withdraw's: the HQ menu's
  * Take) the X button (raw pad bit 0x40, tested after confirm and cancel) offers the item under the cursor for sale: the
  * shared line hq_sell asks with the item's name and the price a shop pays (3/4 of item row +0, or SELL_RETURN's share; capped
- * at 999,999); Yes takes one copy out of the depot (X002 export 75), counts it into the deals as a shop sale does (export 50)
- * and adds the price to the gold (0-999,999) with the shop's sale sound 0x276; No changes nothing. An item worth nothing (a
+ * at 999,999); Yes takes one copy out of the depot (X002 export 75), puts a rare item (row +3 bit 4) into the deals as a shop sale does
+ * (export 50) and adds the price to the gold (0-999,999) with the shop's sale sound 0x276; No changes nothing. An item worth nothing (a
  * price of 0: key items, the Unicorn Horns ...) is refused with the shared line hq_no_sale. The deposit's lists (a member's
  * hands and bag) don't take X. Catalog tweaks/ease-of-use/hq-sell */
 #ifndef OPT_HQ_SELL

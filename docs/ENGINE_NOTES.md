@@ -3280,7 +3280,7 @@ share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn'
   of the member list: a price of 0 says the shared line hq_no_sale (0x880 = weapon-type name 0x81B + 101); otherwise
   the shop's price (3/4 of row +0 rounded down, or `SELL_RETURN`'s share) is asked with the shared line hq_sell (0x87F
   = 0x81B + 100: {0014} the name, x003_msg_arg_set kind 2; {0016} the price, kind 5) through `x026_question(msg, 0x73)`;
-  Yes: X002 export 75 (one copy out), export 50 (the deals' count, as `x023_sell`), the gold (GS +12) up to at most
+  Yes: X002 export 75 (one copy out), export 50 (the deals' count, as `x023_sell`; it counts rare items only, row +3 bit 4), the gold (GS +12) up to at most
   999,999, the shop's sale sound 0x276 (effect 0x76 of SEQ bank 0); then the depot's line +0 and the list again, from the
   same place (the picker's own walk back to a held item covers a sold-out kind), or out to the HQ menu when the depot is
   empty. The placeholders 0x81B + 100 / + 101 read "?" in the 71 S3 banks that hold 0x81B + 6 and + 119 (the four

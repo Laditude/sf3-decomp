@@ -1261,8 +1261,8 @@ ORIG(0x0607A6C4) void x026_gold_add(s32 n)
 
 /* OPT_HQ_SELL: the depot's item sold as a shop buys it (x023_sell's rule, X023 0x060795A4: 3/4 of item row +0, rounded down,
  * or SELL_RETURN's share; a price of 0 refused, the shop's "never put a price on that"). The question with the item's name
- * (argument kind 2, {0014}) and the price (kind 5, {0016}); Yes: one copy out of the depot (X002 export 75), the item counted
- * into the deals as X023's sale does (export 50), the gold up (kept at 999,999, as x023_gold_add) with the shop's sale sound
+ * (argument kind 2, {0014}) and the price (kind 5, {0016}); Yes: one copy out of the depot (X002 export 75), a rare item (row
+ * +3 bit 4) into the deals as X023's sale does (export 50), the gold up (kept at 999,999, as x023_gold_add) with the shop's sale sound
  * 0x276 (an effect of SEQ bank 0, loaded everywhere); No: nothing. The depot stores kinds, so no word here is tempered
  * (BLACKSMITH's 1.5 x sale price never applies) */
 static inline __attribute__((always_inline)) void hq_sell(s32 item)
