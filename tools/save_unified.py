@@ -58,7 +58,8 @@ X033_ROWS, ROW = 0x1030, 123
 
 # the blocks a build may write (SAVE_FORMAT.md 11.1), with their 4-byte head: the builder's save bar adds them
 BLOCKS = {'campaign': 2636 + 4, 'campaign_n1': 2300 + 4, 'campaign_n2': 2684 + 4, 'gaiden_n1': 408, 'gaiden_n2': 536,
-          'continuation': 1600 + 4, 'storage_all': 4 + 3435}    # (storage_all: the Storage Extension's every group, stage h)
+          'continuation': 1600 + 4, 'storage_all': 4 + 3435,
+          'skill_tree': 4 + 540}    # (storage_all: the Storage Extension's every group, stage h)
 
 
 def size(blocks=()):

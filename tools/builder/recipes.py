@@ -37,6 +37,7 @@ import friend_rates
 import weapon_colours
 import renames
 import restored_friends
+import skill_tree
 import discs as discs_mod
 from jobs import Failed
 
@@ -1596,6 +1597,24 @@ def with_restored_friends(run):
     return go
 
 
+def with_skill_tree(run):
+    """a recipe's run with the Skill Tree's steps (SKILL_TREE, 6 Dec 2026): the kinds and tiers of data/skills/steps.csv and the owner's
+    cost rows as skill_tree_gen.h in the build's header folder (skill_tree.py; the committed decomp/include/skill_tree.h is the same
+    text for the default data). The switch off: nothing written"""
+    def go(job, plan, ctx):
+        if 'SKILL_TREE' in (plan.get('switches') or ()):
+            try:
+                d = _gen_dir(job, ctx)
+                skill_tree.write(os.path.join(d, skill_tree.GEN), skill_tree.header(skill_tree.read_steps()))
+            except (OSError, ValueError, KeyError) as e:
+                raise Failed(wording.t('msg.build.skill_tree_failed', why=str(e)))
+            if not hasattr(job, 'env'): job.env = {}
+            job.env['CPATH'] = d
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
 def with_translation_values(run):
     """a recipe's run with the translation's engine values (27 Nov 2026, docs/TRANSLATION_CHANGES.md; transl_values.py): the
     player's translated discs' modules are read at the sites data/translation/sites.json lists and written as
@@ -1647,6 +1666,7 @@ def with_renames(run):
 for _r in RECIPES.values(): _r['run'] = with_renames(with_translation_values(_r['run']))
 for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_weapon_colours(_r['run'])
+for _r in RECIPES.values(): _r['run'] = with_skill_tree(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_restored_friends(_r['run'])      # (outermost: it makes the header folder first)
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)
