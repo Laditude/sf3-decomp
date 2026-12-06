@@ -7845,3 +7845,23 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   (`_2T02EA.BIN`, from S2's X5JINMEI, whose bookcase text starts at 0x47D: on S2's disc its 0x426 and 0x42B are empty
   strings and its digits '01234567890' are at 0x47D), so S3's ids there are likely other text or none (not checked in
   play here; the port's bank was not read). The shared line `bc_sections` is put only where a bank has '01234567890' at 0x426.
+- **X003's element pool runs out on the bookcase's pages (bkx2, real play, 6 Dec 2026).** Every glyph is one element of
+  X003's pool (256 elements of 48 bytes, each with its own 128-byte VDP1 texture slot: 0x25C00000 + slot x 8, slot = index
+  x 16 + *0x0603C60C); `x003_elem_alloc` (export 10) returns 0 when the free list (head 0x0603C1C0) is empty and no
+  element is taken-but-unattached, and `x003_char` then draws nothing (returns -1). A bookcase page holds 5 windows'
+  frames, the tab row, the list (4 names), the details (4 lines) and the record's text, so a long text uses the pool up and
+  the last glyphs drawn are lost (the list's last names, the text's end, the details' values). Measured with the owner's
+  S3 chapter 4 save SFORCE33_03 (`emu/bookcase_play.py`, each page visited with Down, the free list counted): main's
+  Definitive (the digits, BOOKCASE_ORDERED) 5 of 103 pages with no element free, 2 of them with list glyphs lost, 62 with
+  fewer than 22 free; with BOOKCASE_SECTIONS's 3-letter labels (33 glyphs where the digits are 11) 43 of 102 pages with
+  none free, 34 with list glyphs lost (Benetram's list without Synbios, Cyclops's text cut, Elbesem Statue's list and
+  details cut). One glyph per character in the tab row costs one element each, so a label row fits the pool only as the
+  original's 11 elements (or by drawing each tab's label as one element: a type-2 element takes its size from its CMDSIZE,
+  +26, so one 24 x 14 picture per tab would do if 168 bytes of VDP1 memory per tab can be found outside the 128-byte slots).
+- **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
+  writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
+  pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel
+  (`bookcase_play.glyph_of`). With the shadow option (GS +0xF8) on, as in that save: 1 the fill, 2 its outline, 3 and 4 the shadow's.
+- **Names of characters who have not joined** come from their records (`x003_name_cat`: the record's first bytes); in the
+  owner's chapter 4 save some of those records still hold the Japanese names (half-width kana), so the bookcase shows
+  them in kana and BOOKCASE_ORDERED sorts them after the Latin names (bytes 0xA6-0xDF). Not BOOKCASE_SECTIONS's doing.
