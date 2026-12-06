@@ -72,6 +72,7 @@ def main():
     ap.add_argument('--enable', action='append', default=[])
     ap.add_argument('--disable', action='append', default=[])
     ap.add_argument('--setting', action='append', default=[], metavar='ITEM.SETTING=VALUE', help='a setting of an item (22 Nov 2026; e.g. battle-numbering.step=1)')
+    ap.add_argument('--target', choices=('none', 'cart', 'emulator'), help="the page's Target box (6 Dec 2026): the 4 MB cartridge items are refused on 'none', the template's default")
     ap.add_argument('--replace', action='store_true', help='write over an image of the same name')
     ap.add_argument('--force', action='store_true', help='build although the plan lists problems (development)')
     ap.add_argument('--developer', action='store_true', help="as the page's Developer Template box: the build may include planned items (listed as a warning)")
@@ -98,6 +99,7 @@ def main():
     unknown = [i for i in a.enable + a.disable if i not in server.get_catalog().items]
     if unknown: ap.error('no such item id: ' + ', '.join(unknown))
     sel = {'template': a.template, 'enabled': list(dict.fromkeys(enabled)), 'disabled': a.disable}
+    if a.target: sel['target'] = a.target
     for st in a.setting:
         k, _, v = st.partition('=')
         item, _, sid = k.partition('.')
