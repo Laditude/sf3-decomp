@@ -1,0 +1,23 @@
+id,name,level,element,range_max,range_min,area,mp,power,anim_level,note
+0x07,Support,,3,,,,,,,element Lightning (sheet row 74)
+0x0A,Resist,,0,,,,,,,element Earth (sheet row 27)
+0x0B,Attack,,1,,,,,,,element Fire (sheet row 28)
+0x0C,Dispel,,5,,,,,,,element Light (sheet row 52)
+0x0E,Sleep,,2,,,,,,,element Ice (sheet row 30)
+0x2A,Berserk,,1,,,,,,,element Fire (sheet row 22)
+0x0D,Confuse,3,,3,1,3,12,,2,new level 3 (sheet row 31: distance 31; animation: level 2's)
+0x05,Soul Steal,1,,1,1,,,8,,sheet row 48: distance 11; damage 8
+0x05,Soul Steal,2,,,,1,,10,,sheet row 48: targets 1; damage 10
+0x05,Soul Steal,3,,2,1,2,17,12,2,new level 3 (sheet row 48; animation: level 2's)
+0x05,Soul Steal,4,,3,1,2,19,16,2,new level 4 (sheet row 48; animation: level 2's)
+0x47,Chaos Gate,3,,3,1,3,40,50,2,new level 3 (sheet row 50; animation: level 2's)
+0x47,Chaos Gate,4,,3,1,3,50,65,2,new level 4 (sheet row 50; animation: level 2's)
+0x06,Inferno,3,,3,1,3,35,50,2,new level 3 (sheet row 51; animation: level 2's)
+0x06,Inferno,4,,3,1,3,40,60,2,new level 4 (sheet row 51; animation: level 2's)
+0x1E,Fire Breath,4,,1,1,,,48,,new level 4 (sheet row 55; the game animates level 4 already)
+0x20,Thunder Breath,3,,1,1,,,50,2,new level 3 (sheet row 56; animation: level 2's)
+0x20,Thunder Breath,4,,1,1,,,60,2,new level 4 (sheet row 56; animation: level 2's)
+0x1F,Blizzard Breath,4,,1,1,,,50,,new level 4 (sheet row 58; the game animates level 4 already)
+0x24,Acid Breath,3,,1,1,,,35,2,new level 3 (sheet row 59; animation: level 2's; its element is POISON_ELEMENT's)
+0x24,Acid Breath,4,,1,1,,,40,2,new level 4 (sheet row 59; animation: level 2's; its element is POISON_ELEMENT's)
+0x12,Aura,4,,,,,25,,,sheet row 71: level 4 cost 25
