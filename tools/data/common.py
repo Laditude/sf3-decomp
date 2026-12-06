@@ -62,6 +62,8 @@ ELEMENTS = ('earth', 'fire', 'ice', 'spark', 'wind', 'light', 'dark', 'poison') 
 # (6 Dec 2026) the eighth, 'unused' before, is the Poison element's (OPT_POISON_ELEMENT; nothing reads it without the switch):
 # res_unused -> res_poison, element_bonus's unused -> poison. A table extracted before keeps the old names: read_csv takes them
 POISON_NOTE = ' (read with the Poison element, POISON_ELEMENT; nothing reads it without)'
+RES_POISON_NOTE = (' (read with the Poison element, POISON_ELEMENT, whose build sets a 0 to the average of Dark, Wind and Ice:'
+                   ' tools/data/poison_res.py; nothing reads it without)')     # (the owner's SPL9, 6 Dec 2026)
 OLD_ELEMENT_COLUMNS = {'res_unused': 'res_poison'}               # and 'unused' right after 'dark' (element_bonus): 'poison'
 MOVEMENT = {0: 'Unknown', 1: 'Normal', 2: 'Centaur', 3: 'Beast', 4: 'Tank', 5: 'Flying', 6: 'Floating', 7: 'Aquatic',
             8: 'Archer', 9: 'Bowknight', 10: 'Elf', 11: 'Mage', 12: 'Healer'}     # tools/classes/dump_classes.py
