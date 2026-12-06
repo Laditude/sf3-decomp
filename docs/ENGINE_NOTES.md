@@ -4395,6 +4395,17 @@ past the name buffer, in the original too.
 - Tables that are formulas: 0x42AA is i * i for all 256 words; 0x3BA6 is ((i / 12 + 8) & 15) << 4 | i % 12 for
   0..0xBF (the octave and semitone of key + 0x60; past that the index runs into the pitch step table at 0x3C66, 0x600
   bytes); 0x5EFE, 0x5FA8, 0x6052, 0x60FC are triangles over 128 (127 at 0, 0x20, 0x40, 0x60, 4 a step).
+- **SEQ prefix bytes 0x88-0x8F (6 Dec 2026; found by the Shining Wisdom bench, read from the code).** The reader
+  (`seq_step`, decomp/drv68k/lv0_b.c, the original's jump table at 0x539C) adds a constant from a word table to one of two
+  sums and reads the next byte: SF3's 2.2.0 table is at 0x5542, Shining Wisdom's 1.28 at 0x502E (indexed by status - 0x80,
+  the same values in both): **0x88-0x8B add 0x200 / 0x800 / 0x1000 / 0x2000 to D6, the next note's gate** (a note's own
+  gate byte and the status's bit 6, +0x100, are added to the same sum, which goes out as the gate), **0x8C-0x8F add 0x100 /
+  0x200 / 0x800 / 0x1000 to D1, the delay before the event after the one they precede** (any event: a note, a control, a
+  0x82 marker; the event's own step byte is added to the same sum). Both sums start at 0 each call, so they apply once.
+  The tools had read all eight as gate extensions of 0x200 << 2n (tools/music/soundlib.py GATE_EXT, which also had
+  0x8A-0x8F wrong; tools/music/seq.py timing ignored the time prefixes), so songs using 0x8C-0x8F read far too long or
+  short (Shining Wisdom's, one at 4,697 s for 469 s). In SF3's own discs only the sound-effect banks use 0x8A-0x8F (S1 SE.SEQ,
+  S2 / S3 / PD SOUND.DAT's bank 0 at 0x61E40): no music or jingle song does.
 - The main loop counts its passes in +0x185C (+2) and +0x1844 (+1); the original makes about 90 passes a frame with
   music playing (scene state sc4_end).
 
@@ -7833,6 +7844,26 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
 - **Scenario 2's Definitive HQ** ran the engine's X025 (S3's code and table) over the port's `_2T02EA.BIN`, which is not
   S2's bookcase text: see the next section (bks2, FIX_S2_BOOKCASE). The shared line `bc_sections` is put only where a bank
   has '01234567890' at 0x426 (the port's banks never; S2's bookcase bank is made after the text steps).
+- **X003's element pool runs out on the bookcase's pages (bkx2, real play, 6 Dec 2026).** Every glyph is one element of
+  X003's pool (256 elements of 48 bytes, each with its own 128-byte VDP1 texture slot: 0x25C00000 + slot x 8, slot = index
+  x 16 + *0x0603C60C); `x003_elem_alloc` (export 10) returns 0 when the free list (head 0x0603C1C0) is empty and no
+  element is taken-but-unattached, and `x003_char` then draws nothing (returns -1). A bookcase page holds 5 windows'
+  frames, the tab row, the list (4 names), the details (4 lines) and the record's text, so a long text uses the pool up and
+  the last glyphs drawn are lost (the list's last names, the text's end, the details' values). Measured with the owner's
+  S3 chapter 4 save SFORCE33_03 (`emu/bookcase_play.py`, each page visited with Down, the free list counted): main's
+  Definitive (the digits, BOOKCASE_ORDERED) 5 of 103 pages with no element free, 2 of them with list glyphs lost, 62 with
+  fewer than 22 free; with BOOKCASE_SECTIONS's 3-letter labels (33 glyphs where the digits are 11) 43 of 102 pages with
+  none free, 34 with list glyphs lost (Benetram's list without Synbios, Cyclops's text cut, Elbesem Statue's list and
+  details cut). One glyph per character in the tab row costs one element each, so a label row fits the pool only as the
+  original's 11 elements (or by drawing each tab's label as one element: a type-2 element takes its size from its CMDSIZE,
+  +26, so one 24 x 14 picture per tab would do if 168 bytes of VDP1 memory per tab can be found outside the 128-byte slots).
+- **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
+  writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
+  pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel
+  (`bookcase_play.glyph_of`). With the shadow option (GS +0xF8) on, as in that save: 1 the fill, 2 its outline, 3 and 4 the shadow's.
+- **Names of characters who have not joined** come from their records (`x003_name_cat`: the record's first bytes); in the
+  owner's chapter 4 save some of those records still hold the Japanese names (half-width kana), so the bookcase shows
+  them in kana and BOOKCASE_ORDERED sorts them after the Latin names (bytes 0xA6-0xDF). Not BOOKCASE_SECTIONS's doing.
 
 ## Scenario 2's HQ bookcase in the Definitive: `OPT_FIX_S2_BOOKCASE` (6 Dec 2026, branch bookcase-s2; X025, banks_build; catalog core/port-fixes/s2-bookcase-fix.json)
 
