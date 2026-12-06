@@ -7,7 +7,7 @@
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
-#include "blacksmith.h"    /* OPT_BLACKSMITH: the Temper mark (names in green, the sparkle) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: the Temper mark (the sparkle on the icons) */
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a unit without a portrait shown with its sprite */
@@ -536,16 +536,9 @@ ORIG(0x0608A9E0) void x017_item_marks(u8 *buf, s32 item, s32 extra)
             for (c = 0; c <= 7; c++) *p++ = DOTS[64 + r * 8 + c];
     }
 #if OPT_BLACKSMITH
-    /* a tempered item (blacksmith.h): the sparkle, the Confuse spell icon's top-left 8 x 8 (ITEM_CG.DAT, the item icons' palette),
-     * unpacked after the icon's buffer and its drawn pixels laid over the icon's top left (the "E" mark is not drawn with the mod) */
-    if (BS_TEMPERED(item)) {
-        u8 *s = (u8 *)0x060BE6C0;
-        s1st_decompress(SPELL_ICON_OFS(SPELL_ICONS, BS_SPARKLE_SPELL) + 0x12A48 + 0x002D0000, (u32)s);
-        p = buf;
-        for (r = 0; r <= 7; r++, p += 16, s += 16)
-            for (c = 0; c <= 7; c++, p++, s++)
-                if (*s) *p = *s;
-    }
+    /* a tempered item (blacksmith.h): the sparkle over the icon's top left (1ST's s1st_bs_sparkle, as every screen draws it; the
+     * "E" mark is not drawn with the mod) */
+    BS_SPARKLE(buf, item, BS_ITEM_CG);
 #endif
 }
 
@@ -1117,13 +1110,7 @@ ORIG(0x06089A94) s32 x017_worn_view(u32 win, s32 unit, s32 mode, s32 flag)
     for (k = 0; k <= 1; k++) {
         if (it[k]) {
             x017_icon(win, (s32 *)(SPR_EQ + 28 * k), it[k], x, y + 24 * k, (s8)mode, on);
-#if OPT_BLACKSMITH
-            if (BS_TEMPERED(it[k])) x003_colour(BS_TEMPER_TEXT);   /* a tempered weapon's name in green */
-#endif
             x003_text_at(BANK_ITEM_NAME_MSG + (it[k] & 0x1FF), win, x + 6, y + 23 * k - 9);
-#if OPT_BLACKSMITH
-            x003_style_reset();
-#endif
         } else
             x017_icon(win, (s32 *)(SPR_EQ + 28 * k), 0, x, y + 23 * k, mode == 0 ? 6 : 7, on);
     }
@@ -1195,13 +1182,7 @@ ORIG(0x06089FDC) s32 x017_items_view(u32 win, s32 unit, s32 mode, s32 flag)
             if (!flag) x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), it, x + 28 * k, y + 12, (s8)mode, 0);
             if (flag == 1) {
                 x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), it, x, y + 23 * k, (s8)mode, 0);
-#if OPT_BLACKSMITH
-                if (BS_TEMPERED(it)) x003_colour(BS_TEMPER_TEXT);   /* a tempered weapon's name in green */
-#endif
                 x003_text_at(BANK_ITEM_NAME_MSG + (it & 0x1FF), win, x + 8, y + 23 * k - 9);
-#if OPT_BLACKSMITH
-                x003_style_reset();
-#endif
             }
         } else {
             if (!flag) x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), 0, x + 28 * k, y + 12, mode == 0 ? 6 : 7, 0);
