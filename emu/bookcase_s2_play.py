@@ -107,6 +107,8 @@ def main():
     ap.add_argument('--row', type=int, default=182, help='the S2 HQ scene row asked for (S2\'s numbering: 182 X1STJI)')
     ap.add_argument('--tag', default='s2bc'); ap.add_argument('--original', action='store_true')
     ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--cart', default='none', choices=('none', '4mb'))
+    ap.add_argument('--expect-table', help='FILE[@ADDR:ROWS]: an X025 module file (base 0x06078000) whose table the RAM table must '
+                    'equal (default the layout\'s address and rows): e.g. Scenario 3\'s own X025 for its bookcase unchanged')
     a = ap.parse_args()
     a.image, a.out = os.path.abspath(a.image), os.path.abspath(a.out)
     L = LAYOUT['original' if a.original else 'engine']
@@ -150,6 +152,13 @@ def main():
     marks = [i for i, r in enumerate(rows[:end]) if r[0] == 0x7FFF]
     R.say(f'the table in RAM: {end} rows before the first -1 row ({len(rows) - end} -1 rows), section rows at {marks}; '
           f'{n} entries shown, sections {secs}')
+    if a.expect_table:
+        f_, _, spec = a.expect_table.partition('@')
+        at_, nr_ = (int(spec.split(':')[0], 16), int(spec.split(':')[1])) if spec else (L['table'], L['rows'])
+        d_ = open(f_, 'rb').read()
+        want = [struct.unpack_from('>8h', d_, at_ - 0x06078000 + 16 * i) for i in range(nr_)]
+        bad = [i for i in range(nr_) if rows[i] != want[i]]
+        R.check(not bad, f'the table in RAM is {os.path.basename(f_)}\'s ({nr_} rows at {at_:08X}; rows differing: {bad[:10]})')
     ram = h.read(0x00200000, 0x10000)
     bname, bdata = image_bank(a.image, ram)
     R.check(bdata is not None, f'the text bank in RAM is the image\'s {bname}')
