@@ -473,6 +473,8 @@ Reads go through the cache-through address. An id with no row (no cartridge, no 
 `SPELL_AFTER`, `SPELL_NAME_MSG`, `SPELL_DESC_MSG` (the message formulas of 4.1). `x002_spell_row` branches to the block for ids 74-127 (after the PC's wide branch and the PD
 Standalone's own rows 74-76). The call sites of 2.2 are phase 4, the name and description sites phase 5; `bank_spell_msg` is unchanged.
 
+**The catalog item** `extended-spells` (`catalog/mods/`, planned, `cart_only`, in no preset) is a mod for now: an Extension (Core, `auto`) is on by default whenever the content needs it, and with no content yet it must stay off (an Extension item with no `auto` rule was on in every Definitive plan). Phase 3 turns it into the Extension with an `adds: spells` rule.
+
 **What is not in phase 2** (kept to the brief): no spell data (the owner's values come with phase 3's writer), no loader of the block (phase 3: one builder file, loaded in `x002_main`
 next to the specials block), no behaviour, text or icon. A phase-2 image therefore has no block and every id past 73 does nothing.
 
