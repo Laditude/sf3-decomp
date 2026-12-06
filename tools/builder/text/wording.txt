@@ -1079,6 +1079,14 @@ item.single-weapon.name	Single Weapon
 item.single-weapon.setting.seed.help	The same seed gives every character the same weapon type again. Press New seed for a different draw.
 item.single-weapon.setting.seed.label	Seed
 item.single-weapon.summary	Each character can only use one randomly chosen weapon type.
+item.skill-tree.changes	Every level gained gives a skill point (4MB only)\nSkill points are saved and carried over
+item.skill-tree.description	Each character has five skill trees of three steps, one step for each promotion tier. Every level gained through experience gives one skill point, saved with the game and carried from one scenario to the next.\n\nPlanned: the first part is built, the points and their saving. The status screen's skill tab, where the points are spent, and the skills themselves come later.\n\nA character who joins above level 1, or a game saved before the skill tree, starts with the points of the levels the character would have gained: the level minus one, plus 9 after the first promotion and 19 after the second.\n\nNeeds the 4 MB RAM cartridge. Not tested on a real Saturn.
+item.skill-tree.name	Skill Tree
+item.skill-tree.setting.join.choice.random	Random
+item.skill-tree.setting.join.choice.unassigned	Unassigned
+item.skill-tree.setting.join.help	A character who joins above level 1, or a game saved before the skill tree, starts with the points of the levels already gained. Random spends them at random (one skill with levels filled first, then the rest over the open skills); Unassigned keeps them for you to spend. Until the skill tab exists both keep the points unspent.
+item.skill-tree.setting.join.label	Points of characters who join late
+item.skill-tree.summary	Every character earns a skill point for each level gained, and spends the points in five skill trees. (4MB only; the first part: points are earned and saved.)
 item.snd-33rd-layer-fix.changes	A 33rd layer on one key is refused before it is stored
 item.snd-33rd-layer-fix.description	A key matched by 33 layers wrote the 33rd entry past the layer list before the overflow check. The fix checks first. No tone has more than 5 layers on a key.
 item.snd-33rd-layer-fix.name	Sound driver: 33rd layer
@@ -1557,6 +1565,7 @@ msg.build.renames	Writing {count} character names into the game's text.
 msg.build.restored_friends_failed	Couldn't read the Restored Friendships data ({why}). Check the data/restored_friendships files and that your Scenario 3 disc is linked, or turn off Restored Friendships.
 msg.build.revised_soundtrack_done	Revised Soundtrack: {count} battle music entries placed in Scenario 3's tables.
 msg.build.revised_soundtrack_refused	Revised Soundtrack stopped: {why}
+msg.build.skill_tree_failed	The Skill Tree's steps could not be read: {why}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
 msg.build.the_battle_preparation_screen_could_not	The battle preparation screen could not be made. Turn that change off, or tell the developer.
