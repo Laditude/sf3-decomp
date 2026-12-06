@@ -1,0 +1,47 @@
+/* Polygon Defeat (OPT_POLYGON_DEFEAT, a graphics tweak, 6 Dec 2026; the owner's GT1; catalog tweaks/graphics/polygon-defeat.json).
+ * A defeated enemy's model (a monster, unit 0x80-0xBB) in a combat scene breaks into its parts the way Jubei's Instant Kill breaks its
+ * target (EFFECT.BIN block 17, decomp/s3/effect/e17.c), in place of the vanishing (X014 x014_vanish_start: a band sweeping down the
+ * model, hiding what it has passed); the player's units vanish as before. X014 x014_fall_step starts it at the step that started
+ * the vanishing (x014_pd_start); x014_pd_step draws and flies the parts each frame (a status effect of the model, 0x0609A550's
+ * records).
+ *
+ * The parts' records live in the combat scene's work RAM at PD_AT (docs/RAM_SLACK.md, "Combat scenes only"): 0x060B2000-0x060B3AFF
+ * is the battle map's height map (X006 decompresses map chunk 40 to 0x060B2000), which no combat scene reads or writes and which
+ * the battle map writes again before it reads it after every scene (emu/polygon_defeat_watch.py); the combat scene's own status
+ * effect records begin at 0x060B3B00. So only one model breaks at a time, and only one of up to PD_MAX parts (the largest combat
+ * model on the four discs has 58: X014's part records, one a 0xFD bone of the model's part stream, plus the root); any other
+ * defeat vanishes as before. */
+#ifndef POLYGON_DEFEAT_H
+#define POLYGON_DEFEAT_H
+
+typedef struct {
+    s32 mtx[12];                    /* +0: the part's matrix in the model (measured in the frozen pose) */
+    s32 pos[3];                     /* +48: its offset (flown) */
+    s32 mid[3];                     /* +60: the centre of its objects' box (the part's own space) */
+    s32 v[3];                       /* +72: its speed */
+    s32 wy;                         /* +84: the centre's height in the model (the floor is 0) */
+    s32 scale;                      /* +88: its scale (shrinks); 0 for a part the model did not show (a zero scale on its way) */
+    s16 ang[3];                     /* +92: its turn (x, y, z) */
+    s16 spin[3];                    /* +98: its turn a frame */
+} PdPart;                           /* 104 bytes */
+
+typedef struct {
+    s32 n;                          /* the parts walked (x014_pd_measure: records used; x014_pd_draw: the next record) */
+    u8 *model;                      /* the model breaking (x014_pd_step) */
+    s32 light_s[3];                 /* the light through the camera over the model's scale (polygon lists but light table 2) */
+    s32 light[3];                   /* the light itself (light table 2) */
+    s32 lo[3], hi[3];               /* a part's objects' points: the least and greatest on each axis */
+} PdVars;                           /* 64 bytes */
+
+#define PD_AT           0x060B2000                          /* the records (up to the scene's status effect records 0x060B3B00) */
+#define PD_MAX          64
+#define PD_PARTS        ((PdPart *)PD_AT)
+#define PD_V            ((PdVars *)(PD_AT + PD_MAX * 104))  /* 0x060B3A00-0x060B3A3F */
+#define PD_END          0x060B3B00
+#define PD_DONE         36              /* the effect record's byte set once no part moves (or after PD_SETTLE frames): the fall ends */
+#define PD_SETTLE       34              /* frames at most before the fall ends: the vanishing's own length (33-35 frames measured), so the
+                                           scene is no longer; the parts keep moving and showing after it, until the scene ends */
+
+typedef char pd_fits[(PD_AT + PD_MAX * 104 + (s32)sizeof(PdVars) <= PD_END && sizeof(PdPart) == 104) ? 1 : -1];
+
+#endif

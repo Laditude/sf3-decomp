@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "polygon-defeat",
+  "kind": "mod",
+  "status": "available",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "POLYGON_DEFEAT"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "POLYGON_DEFEAT"
+  },
+  "x-type": "Graphics",
+  "x-decided": "6 Dec 2026 (the owner's note GT1): \"Graphics tweak idea - in Jubei's Instant Kill special, enemies fall apart into their polygons. The tweak makes that the default behaviour for all defeated enemies (replacing the fade out).\" Off by default, in no preset; the open choices (when the break starts, how long the scene waits, the sound, the player's units) are on the handover 2026-12-06_gt1_handover.md.",
+  "x-built": "6 Dec 2026 (branch polygon-defeat, agent gt1): engine switch POLYGON_DEFEAT (decomp/include/options.h, polygon_defeat.h). X014 x014_fall_step's step 5 starts x014_pd_start in place of x014_vanish_start for a monster's model (unit 0x80-0xBB): the model measured in its pose (x014_pd_measure, x014_pd_rec: each part's matrix, box centre, a speed of 4.0 out from the model's origin and a random spin, as EFFECT.BIN block 17's e17_fly_init), hidden, and given the status effect step x014_pd_step, which draws the parts each frame under the model's light (x014_pd_draw) and flies them as block 17 does (x014_pd_move); the fall ends after the vanishing's own length (PD_SETTLE 34 frames), the parts keep moving until the scene ends. The records (64 parts at most) at 0x060B2000-0x060B3A3F, the battle map's height map, unused during a combat scene (docs/RAM_SLACK.md). One break at a time; a second defeat in the same scene, a player's unit or a model of more than 64 parts vanishes as before. No cartridge needed; the same polygons as the model (no polygon budget change)."
+}
