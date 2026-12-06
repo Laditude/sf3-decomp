@@ -13,6 +13,7 @@
  * record's +23..+35 defaults; +103.. its +78..+97. */
 #include "sf3.h"
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
+#include "skill_state.h"   /* OPT_SKILL_TREE: sk_gained (+1 point a level through EXP), sk_clear (a new game) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
@@ -77,6 +78,9 @@ ORIG(0x0604C840) void x031_new_game(void)
     u16 buf[16];
     u8 *r, *e;
     s32 i, k;
+#if OPT_SKILL_TREE
+    if (CART_PRESENT()) sk_clear();         /* a new game starts with no skills (the cartridge's state, skill_state.h) */
+#endif
     for (i = 0; i <= 59; i++) {
         r = x002_record(i);
         x003_decode(i + 0x13A, buf);
@@ -439,9 +443,12 @@ ORIG(0x0604D4F0) s16 *x031_exp_check(s32 c)
     s16 *u = 0;
     if (*e > 99) {
         u = x031_level_up(c);
-        if (u)
+        if (u) {
             *e = (u8)(*e - 100) * 7 / 10;
-        else
+#if OPT_SKILL_TREE
+            sk_gained(c, e - 0x95);                 /* 1 skill point (skill_state.h) */
+#endif
+        } else
             *e = 99;
     }
     return u;

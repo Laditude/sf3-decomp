@@ -1,0 +1,55 @@
+{
+  "format": 2,
+  "id": "skill-tree",
+  "kind": "mod",
+  "status": "planned",
+  "order": 30,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "SKILL_TREE"
+  ],
+  "cart_only": true,
+  "requires": [
+    "unified-save"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "SKILL_TREE"
+  },
+  "settings": [
+    {
+      "id": "join",
+      "type": "choice",
+      "default": "random",
+      "choices": [
+        {
+          "value": "random"
+        },
+        {
+          "value": "unassigned"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "join": {
+      "switch": "SKILL_JOIN_RANDOM",
+      "values": {
+        "random": 1,
+        "unassigned": 0
+      }
+    }
+  },
+  "x-type": "Battle",
+  "x-decided": "4-6 Dec 2026 (the owner, rounds 85-93, docs/DECISIONS.md SS7-SS9, ST1-ST8, SK1-SK9): five trees of three steps a character, a point for each level gained (ST4), one pool spent on any open step at any time (SK1, SK2), no reset at promotion (ST5), spent in the status window's SKILL tab, not in battle (ST8, SK4). SK3: a character who joins above level 1, or a game saved before the skill tree, gets the points of the levels they would have gained (level - 1 in the class, +9 after the first promotion, +19 after the second), and a setting says whether they wait unassigned or are spent at random (default Random, round 91). SK9: a mod of its own in the Mods section, off by default, in no preset. Round 93: it requires the 4 MB RAM cartridge (\"trying to make them fit otherwise will be excruciating\").",
+  "x-built": "6 Dec 2026 (phase 2, branch skill-tree-2): engine switch SKILL_TREE (decomp/include/options.h, skill_state.h; in no preset; brings CART_CODE for the cartridge's set-up). The state: 15 step nibbles and the points a character, 9 bytes each, in the cartridge map's SKILL_STATE range (0x22421000) behind a 4-byte head. +1 point in x031_exp_check and x033_exp_check; cleared in a new game. The unified save carries it as block 4 (544 bytes with its head; mark content bit 1), carried over from one scenario to the next, cleared by a file without it; the force's points are set at a load by the SK3 rule. The tab to spend the points, the effects and the Random join assignment are later phases: the points can be earned and saved, nothing can be bought yet.",
+  "x-open": "Real hardware with the cartridge is unproven. A game saved with skills loads in a build without the skill tree as a plain game (the block is ignored; the build's own save has none): refusing it needs a content-bit check in every build."
+}
