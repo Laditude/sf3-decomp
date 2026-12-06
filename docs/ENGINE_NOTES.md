@@ -7774,3 +7774,43 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
 - *Proofs:* `tools/decomp/spell_slots_test.py` (sh2emu; since the accessor moved to 1ST its switch-on side writes the two helpers' bytes, SS_SLOT_AT to SS_LIST_AT + 128, from a relinked 1ST.BIN: a packed 1ST doesn't build without the relink; seven real states: on vs off equal for every character's eight slots, the list, the recompute, counts and page_desc; then a labelled SYNTHETIC plant on Synbios: an accessory modifier, a Merchant and a Skill pair, a test class row: each reaches ss_slot, ss_list, x017_counts and x017_page_desc); fitcheck S1 S2 ALL `--off --ident --with SPELL_SLOTS` FIT (35 switch-off modules equal the baseline, PC compile ok); `emu/spell_slots_play.py` (the Definitive built the owner's way with and without the switch, the owner's saves continued, the seed set equal after the load, 6,000 frames of lockstep's auto + monkey input): Sc3-Ch4 SFORCE33_05 (scene 19, a battle with combats) identical apart from timing (172 / 175 logic states, frames 117 and 4964 a frame apart), Sc3-Ch1 SFORCE33_02 (scene 44, field menus, the item menu) identical (46 states). `emu/range_watch.py 0x06020B04 0x06020C6C` over the second run: writes only by the BIOS at power-on (pcs below 0x3000, from frame 9: RAM clear and 1ST's load) and by `x002_recompute` (pc 0x0602AB4A, 1,125 writes: slot 5 cleared per recompute); no slave or DMA read. *Pitfall found:* the image's 1ST is not `relink`'s but `high1st`'s (banks_build's DIR_1ST step: its own relink_modules process with BANK_DIR_HIGH), which had no hole: the first image held 1ST's nop fill there, free by chance; `relink_modules.py build --hole MODULE:ADDR:BYTES:zero` now carries the reservation into it, and the data-only builds refuse the switch.
 
 - **Blacksmith Temper, round 92 (5 Dec 2026, bst2)**: (BS11) selling: `x023_sell` keeps the item word (`word`, kind = word & 0x1FF) and `x023_sell_old` / `x023_item_info` (mode 1, called with the whole word from the list's redraw) apply `BS_SALE(w, p)` = 3/2 of the standard price p (3/4, or `SELL_PAID`'s share with Items retain value, rounded down first; capped at 999,999) for a word with bit 12. (BS13 B) `x026_deposit`: after the depot-full check a tempered word asks `x026_question(BS_STORE_MSG 0x821, 0x73)` (shared line `bs_store`, weapon-type name 0x81B + 6); yes clears the slot as before (kind stored, mark lost), no ends the pick like a refusal. Give / trade copy the whole word (x002 give path), so the mark stays. (BS14) `x017_item_marks`: with BLACKSMITH the "E" block is not drawn and the sparkle is always the top left 8 x 8.
+
+## The HQ bookcase's sections and tab labels: `OPT_BOOKCASE_SECTIONS` (code + the discs, 6 Dec 2026, branch bookcase-sections; X025; catalog core/quality-of-life/bookcase-sections.json)
+
+- **A record is a run of rows with one portrait.** S3's X025 table (0x06078C24, 198 rows of 16 bytes) holds 11 section
+  rows (0x7FFF, the first at row 0) and 187 entry rows in 115 runs; every portrait has exactly one run. `x025_bookcase`
+  copies a row unless its portrait equals the last *copied* one's (`last` is not reset by a section row), so a record
+  shows its first row whose condition holds. Moving whole runs keeps every record's shown version for any flags and
+  force; no two runs share a portrait, so no new neighbours can hide one another.
+- **The Premium Disc's X025 table is byte-identical to S3's** (its module uses message bases 0x311 on: label 0x312,
+  text 0x317 + n). **S2's X025** is another table (137 rows, 87 records) with bases 0x47D (sections), 0x47E-0x481
+  (details), 0x482 + n (text), 0x500 + n (list), 0x53A (title), 0x5B8 / 0x5FF / 0x640 (values). Seven of S2's records
+  ([Gracia], [Edmund], [Produn], [Rogan], [Spiriel], [Honesty], [Jane]) use an NPC portrait of their own and name the
+  character through the name code `{0011}{NNNN}`, which is character NNNN - 1 (as X003's code 17 reads it). In S3 each of
+  those people has a record of its own (the character's portrait). S3 has Domaric (row 108) and Domino (row 109, the
+  Flagship's captain) as two records; Yasha (rows 179-181) is S3's only record on no column of the owner's sheet.
+- **Section rows past the last section are harmless.** `SECTIONS` (0x0607B6F4) has 16 words; each 0x7FFF row writes the
+  count so far into the next word. Rows the switch leaves out become extra 0x7FFF rows after the 11th section (the table
+  keeps 198 rows, which the copy loop runs over): their words hold COUNT, so Right / R stops at them (`start >= COUNT`
+  ends the search), Left / L skips them (equal starts), and `x025_section` never picks them (no entry index reaches COUNT).
+  With BOOKCASE_ORDERED, `BOOKCASE_MARK` writes the section count *after* the section row (the section's index + 1).
+- **The tab labels.** The original draws message 0x426 (the translation's '01234567890') once with
+  `x003_number_style(28)`: 0x0603C608 is a fixed advance, so `x003_char` puts each character 28 px after the last (its
+  own advance is the font's first halfword: glyph c at `MEM32(0x00200000) + (c - 32) * 26`, +1 with style bit 0; a space
+  takes no element; codes 0xDE / 0xDF draw over the previous character). The tab cursor is `x003_export32(WIN_TITLE, 0,
+  16, 16, 0)` placed at SECTION x 28 (a box 6 px wider than w), WIN_TITLE `x003_export2(0xA0, 30, 0x12C, 16, 0)` (300
+  px). The translated font's advances (S2's and S3's town banks agree): A-Z 8 8 8 8 7 7 8 8 4 6 8 7 9 9 7 7 8 8 7 7 8
+  7 10 9 7 7, a-z 8 8 7 8 7 6 7 7 4 5 7 3 9 7 7 8 7 7 7 4 7 7 10 8 8 7, '?' 7, space 5. With the switch:
+  `x025_section_labels` (0x06078558, a HELPER in the dead tail of x025_bookcase's slot) has export 29
+  (`x003_msg_width`, 0x0603695C) expand 0x426 into the code buffer (0x0603C660 from index 0; `x003_expand` puts the
+  end code 0), sums each line's advances, ends the line at its new-line code 3 and prints it with export 15
+  (`x003_print_codes`, 0x060368B4) at x = 28 k + 10 - w / 2; the cursor is 22 wide at SECTION x 28 - 1 (its box
+  centred on 28 k + 10). Three letters fit: the drafts are 16-24 px.
+- **Room.** x025_page_draw's slot is 788 bytes (C 700 off, 684 with the switch); the label loop inline made it 888.
+  As a helper it is 128 bytes, in x025_bookcase's tail (slot 1,416, C 1,252, 1,280 with BOOKCASE_ORDERED). That tail is
+  where the packed layout had put x025_close (C 120, slot 104), so with the switch x025_close reads the five window
+  words through one base register (an empty asm keeps GCC from folding it into five literals: 84 bytes; the same calls
+  in the same order). Packed: no function moved, 256 bytes free (228 with BOOKCASE_ORDERED); off: byte-identical.
+- **Scenario 2's Definitive HQ** runs the engine's X025 (S3's code and table) with S2's own town bank
+  (`_2T02EA.BIN`, from S2's X5JINMEI, whose bookcase text starts at 0x47D), so S3's ids there are likely other text
+  (not checked in play here). The shared line `bc_sections` is put only where a bank has '01234567890' at 0x426.
