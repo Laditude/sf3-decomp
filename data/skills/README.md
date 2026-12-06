@@ -18,4 +18,4 @@ Import and check:
 
 Plain `python`, not `python -I` (openpyxl lives in the user's site-packages). The check's report
 (`Work/data/skill_tree_check_report.txt`) lists the counts, the errors, what the workbook still has to fill and, per
-character, the steps left blank. No engine code reads these files yet (phase 2 generates `skill_tree_gen.h` from them).
+character, the steps left blank. The engine reads `steps.csv` only so far: `tools/builder/skill_tree.py` makes `decomp/include/skill_tree.h` (the steps' kinds and tiers, the cost rows) and the builder `skill_tree_gen.h` (Skill Tree phase 2); the effects, characters and text CSVs are for the tab and the effects (phases 3 and later). The 6 Dec 2026 workbook (`Work/incoming/spells_skills_2026-12-06/Book2.xlsx`, Skills sheet) is read as it is: tree 5's columns I, J, K are Camp Ability / Movement, Movement / Camp Ability and Kill Effect / Camp Ability, the cells "Per Header" (L, N, E) follow the header's rule, and `Reset Skill Points` marks the Reset holders; its steps' kinds are still the proposal (it has no Kind row).

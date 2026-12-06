@@ -1490,6 +1490,31 @@
 #ifndef OPT_EXTENDED_SPELLS
 #define OPT_EXTENDED_SPELLS 0
 #endif
+#if OPT_EXTENDED_SPELLS && !OPT_CART_CODE      /* (cart-all, 6 Dec 2026) the cartridge's set-up and ID check, as SKILL_TREE */
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+/* SKILL_TREE (Skill Tree phase 2, st2, 6 Dec 2026; the owner's rounds 85-93, docs/DECISIONS.md; skill tree spec v2 section 10,
+ * Work/runs/agents/2026-12-04_skill_tree_spec_v2.md): the characters' skill points and the state of their skill trees: 15 steps
+ * a character (nibbles: a levelled step's level 0-4, a choice step's bit a option), the unspent points, kept in the 4 MB RAM
+ * cartridge's SKILL_STATE range (cart_map.h 0x22421000, skill_state.h) and in the unified save as block 4 (+ content bit 1).
+ * One point for each level a character gains through EXP (x031_exp_check, x033_exp_check); a character who joins above level 1,
+ * or a game saved before the skill tree, gets level - 1 in the class + 9 at the first promotion + 19 at the second (SK3). The
+ * tab that spends them and the effects are later phases. Cartridge-only (round 93): the builder offers it with the cartridge
+ * target only. Brings OPT_CART_CODE (the cartridge's set-up and ID check). Off byte-identical. NOT VERIFIED ON REAL HARDWARE. */
+#ifndef OPT_SKILL_TREE
+#define OPT_SKILL_TREE 0
+#endif
+#if OPT_SKILL_TREE && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+/* SKILL_JOIN_RANDOM (SK3, round 91: the join setting, Random by default): with it, the points a late joiner or an old save starts
+ * with are spent at random (one levelled step filled to level 4 first, then the rest over the open steps); without, they wait
+ * unassigned. Phase 2 only keeps the setting (no steps can be bought before the tab, phase 4): both read as Unassigned. */
+#ifndef OPT_SKILL_JOIN_RANDOM
+#define OPT_SKILL_JOIN_RANDOM 1
+#endif
 
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
  * 0x06058CE8), and X013 0x06086470 (x013_band_6_13): Coloured Friendships. The support markers the battle map puts on a turn
