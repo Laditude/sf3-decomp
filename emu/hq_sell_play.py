@@ -50,16 +50,17 @@ class H(BP2.B2):
         c = load(f); c = c[0] if isinstance(c, tuple) else c
         return {k: (c.call(0x0602A378, k, 0), c.call(0x0602A264, k, 0)) for k in kinds}
 
-    def effects_during(self, frames, cond):
-        """frames run (nothing held) until cond(); the effects queued meanwhile, as 1ST writes them"""
+    def effects_during(self, frames, cond, hold=None, held=0):
+        """frames run until cond() (hold pressed for the first held frames, as tap() does: Yes is taken on the press, so the
+        sale and its sound fall inside the tap); the effects queued meanwhile, frame by frame as 1ST writes them"""
         h, got = self.h, []
         w = h.r32(EFFECT_W)
-        for _ in range(frames):
-            self.run(1)
+        for t in range(frames):
+            self.run(1, (hold,) if hold and t < held else ())
             w1 = h.r32(EFFECT_W)
             while w != w1:
                 got.append(h.r32(EFFECT_Q + 4 * w)); w = (w + 1) & 7
-            if cond(): break
+            if t >= held and cond(): break
         return got
 
     def to_picker(self, tag):
@@ -186,8 +187,7 @@ class H(BP2.B2):
         q = self.pump(self.question_up, 900, 'the question (2)')
         self.check(q is not None, 'X again: the question')
         self.run(20); self.shot('yes_question')
-        self.tap(self.talk, 8)
-        fx = self.effects_during(900, lambda: self.gold() != g0)
+        fx = self.effects_during(900, lambda: self.gold() != g0, self.talk, 3)     # Yes: the tap (3 frames held), until paid
         fx += self.effects_during(60, lambda: False)
         back = self.pump(self.picker_up, 900, 'the list after Yes')
         self.run(30); self.shot('yes_after')
