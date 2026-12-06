@@ -1007,6 +1007,21 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
     s1st_09D0C(3, 5);
 }
 
+/* THE CARTRIDGE'S SET-UP, shared (6 Dec 2026, cart2): every cartridge user (RAMCART_CACHE, SPECIALS_CART, BANK_DIR_ON_CART,
+ * CART_CODE) is made ready by one routine, once at the boot (s1st_cd_init, before GFS: the directory table may sit there too).
+ * Sega's Saturn Technical Bulletin 47, "Extended RAM cartridge": the ID byte at 0x24FFFFFF reads 0x5C for the 4 MB one (0x5A
+ * the 1 MB, anything else none: then NOTHING more is read or written, the empty A-bus is left alone), 1 written as a word to
+ * the initialisation address 0x257EFFFE, the A-bus set register 0x25FE00B0 = 0x23301FF0 (CS0 and CS1 only), the refresh
+ * register 0x25FE00B8 = 0x13, then a write and read-back at both ends of the map's free top (0x227F0000, 0x227FFFFC: the map
+ * of cart_map.h ends there). Returns 1 when the cartridge is ready. The users that cannot work without it check the ID before
+ * their own use (BANK_DIR_ON_CART below: the system menu; spec_block_load: no load; CART_CODE_LOAD: no load) and the builder
+ * refuses them on the no-cartridge target. UNVERIFIED ON REAL HARDWARE (Beetle needs none of it) */
+#define CART_USERS      (OPT_RAMCART_CACHE || OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE)
+#if CART_USERS
+#include "cart_map.h"
+/* cart_setup(): cart_map.h */
+#endif
+
 #if OPT_RAMCART_CACHE
 /* RAMCART_CACHE (options.h; "4MB only"): the CD reads of the load queue served from the 4 MB RAM cartridge after the first
  * time. The cartridge is at A-bus CS0, cache-through 0x22400000-0x227FFFFF; 0x22400000-0x2243FFFF stay the other cartridge
@@ -1022,9 +1037,6 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
  * gives other files other extents, so a switch needs no flush) with the read's byte offset and bytes asked. Only reads into
  * work RAM, 4-byte aligned. Not on the cartridge (the ID byte is not 0x5C) or not set up: nothing here runs */
 #define RC_ID           MEM8(0x24FFFFFF)           /* the cartridge's ID byte: 0x5A 1 MB, 0x5C 4 MB, else none (Sega ST-TECH 47) */
-#define RC_INIT         MEM16(0x257EFFFE)          /* the cartridge's initialisation address: 1 written as a word */
-#define RC_ASR0         MEM32(0x25FE00B0)          /* SCU's A-bus set register */
-#define RC_AREF         MEM32(0x25FE00B8)          /* SCU's A-bus refresh register */
 #define RC_HDR          0x22440000
 #define RC_MAGIC        0x52434331                 /* 'RCC1' */
 #define RC_W(o)         MEM32(RC_HDR + (o))
@@ -1042,31 +1054,28 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 #include "cart_map.h"
 _Static_assert(RC_HDR == CART_RC_ADDR && RC_END == CART_RC_END, "the read cache left its range in cart_map.h");
 
-/* the cartridge made ready, once at the boot (s1st_cd_init, before GFS: the directory table may sit there too): the ID
- * read, the initialisation word, the A-bus registers (Sega's Saturn Technical Bulletin 47, "Extended RAM cartridge":
- * ID check at 0x24FFFFFF, write 1 as a word to 0x257EFFFE, A-bus set register 0x25FE00B0 = 0x23301FF0 (CS0 and CS1
- * only), refresh 0x25FE00B8 = 0x13), then a write and read-back at both ends of the cache's room; the cache emptied.
- * Without a 4 MB cartridge it reads one byte and stops. UNVERIFIED ON REAL HARDWARE (Beetle needs none of it) */
+/* the cache emptied, once at the boot after the shared cartridge set-up (cart_setup above) has made the cartridge ready */
 static inline __attribute__((always_inline)) void rc_init(void)
 {
     u32 i;
-    if (RC_ID != 0x5C)
-        return;
-    RC_INIT = 1;
-    RC_ASR0 = 0x23301FF0;
-    RC_AREF = 0x13;
-    MEM32(RC_HDR + 0x80) = 0x12345678;
-    MEM32(RC_END - 4) = 0x9ABCDEF0;
-    if (MEM32(RC_HDR + 0x80) != 0x12345678 || MEM32(RC_END - 4) != 0x9ABCDEF0)
-        return;
     for (i = 0; i < 0x1300; i += 4)
         RC_W(i) = 0;
     RC_W(4) = RC_DATA;
     RC_W(0) = RC_MAGIC;
 }
-#define RC_INIT_CALL    rc_init()
+#endif
+
+/* the cartridge made ready (cart_setup), then each user's own start: the read cache emptied. BANK_DIR_ON_CART (GFS's directory
+ * table is on the cartridge) cannot go on without it: back to the system menu, as GFS's own failure does */
+#if CART_USERS
+#define CART_BOOT_CALL  do { if (cart_setup()) { CART_RC_INIT(); } else if (BANK_DIR_ON_CART) BIOS_RESET(); } while (0)
+#if OPT_RAMCART_CACHE
+#define CART_RC_INIT()  rc_init()
 #else
-#define RC_INIT_CALL
+#define CART_RC_INIT()  ((void)0)
+#endif
+#else
+#define CART_BOOT_CALL  ((void)0)
 #endif
 
 /* the loader set up: its queues and the 16 read records cleared, the 8 load slots emptied, GFS set up (9 open files,
@@ -1077,7 +1086,7 @@ static inline __attribute__((always_inline)) void rc_init(void)
 ORIG(0x06011B54) s32 s1st_cd_init(void)
 {
     s32 i;
-    RC_INIT_CALL;
+    CART_BOOT_CALL;
     MEM32(0x06021548) = 1;
     MEM32(0x060237DC) = 0;
     MEM32(0x060237D8) = 0;

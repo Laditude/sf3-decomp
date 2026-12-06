@@ -1707,6 +1707,7 @@ msg.plan.cart_needed	needed
 msg.plan.cart_not_needed	not needed
 msg.plan.cart_not_needed_advised	not needed, though advised (see the warning)
 msg.plan.cart_only_needs_the_cartridge	{names} works only with the 4 MB RAM cartridge, which this target does not have, so it would do nothing.
+msg.plan.cart_only_refused	{names} needs the 4 MB RAM cartridge, which this target does not have, so it would break the game. This build is refused: choose the cartridge target, or turn it off.
 msg.plan.cast_effect	{total} characters (the original {original_chars} and {added} added): about {extra_ram} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is {save_bytes} bytes, {fit}. The 4 MB RAM cartridge is {cart}. The engine holds up to {char_max} characters.
 msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
 msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.
@@ -1795,7 +1796,7 @@ msg.plan.step_flag_gaidens	{names} adds a Gaiden, which needs a bank of its own
 msg.plan.step_flag_items	{names} adds items, which need the extended item list
 msg.plan.step_flag_rounds	{names} needs the rounds record kept per scenario
 msg.plan.step_items	{names} add {n} items past the 318 of the four discs
-msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have.
+msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have. This build is refused: choose the cartridge target or a smaller step.
 msg.plan.step_over_the_largest	{name}: the content adds {n}, more than its largest step holds ({fits}).
 msg.plan.step_picked	you picked step {step}
 msg.plan.step_specials	{names} add {n} special attacks past 255
