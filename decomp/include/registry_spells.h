@@ -130,8 +130,14 @@ SPELL_INL s32 spell_beh(s32 id)       { return (u32)id < (u32)SPELL_EXT_FIRST ? 
 SPELL_INL s32 spell_anim(s32 id)      { return (u32)id < (u32)SPELL_EXT_FIRST ? id : spell_extra_byte(id, SPL_X_ANIM); }
 SPELL_INL s32 spell_anim_lv(s32 id, s32 lv)
 {
+    u32 w;
     if ((u32)id < (u32)SPELL_EXT_FIRST) return lv;
-    return (spell_extra_byte(id, SPL_X_ANIM_LV) >> (2 * (lv & 3))) & 3;
+    w = (u32)spell_extra_byte(id, SPL_X_ANIM_LV);        /* constant shifts only: a variable one is a libgcc call */
+    lv &= 3;
+    if (lv == 0) return w & 3;
+    if (lv == 1) return (w >> 2) & 3;
+    if (lv == 2) return (w >> 4) & 3;
+    return w >> 6;
 }
 SPELL_INL s32 spell_split(s32 id)     { return spell_extra_byte(id, SPL_X_FLAGS) & SPL_F_SPLIT; }
 SPELL_INL s32 spell_after(s32 id)     { return (spell_extra_byte(id, SPL_X_FLAGS) >> SPL_F_AFTER_SHIFT) & SPL_F_AFTER_MASK; }
