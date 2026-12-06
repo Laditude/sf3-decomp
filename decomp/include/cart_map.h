@@ -1,0 +1,142 @@
+/* The 4 MB RAM cartridge's map (cart1, 6 Dec 2026; docs/ENGINE_NOTES.md "The cartridge map"; the spells / skills plan
+ * Work/runs/agents/2026-12-06_sspl_plan.md 4.0, phase P1). One owner per range; every user of the cartridge takes its
+ * place from here, and its own header asserts that it stays inside it.
+ *
+ * The cartridge (Sega's 4 MB Extended RAM cartridge, ID byte 0x5C at 0x24FFFFFF) is A-bus CS0: 0x22400000-0x227FFFFF
+ * cache-through, the same RAM cached at 0x02400000-0x027FFFFF. Data is read and written through the cache-through
+ * addresses (a load by the CD's copy or by DMA never updates the SH-2's cache); code runs from the cached mirror. A range
+ * a file is loaded into starts on a 2,048-byte boundary and is whole sectors long: 1ST's loads write whole sectors.
+ *
+ *   0x22400000  64 KB   CART_GFS_DIR      GFS's directory table when the text banks leave work RAM-L no room
+ *                                         (BANK_DIR_ON_CART, banks.h BANK_DIR_CART; 1,621 entries x 12 = 19,452 B)
+ *   0x22410000  64 KB   CART_SPECIALS     the Extended specials block, steps 1-3 (OPT_SPECIALS_CART; registry_specials.h
+ *                                         SPEC_CART_ADDR: 6 / 14 / 22 KB used)
+ *   0x22420000   4 KB   CART_SPELL_ROWS   Extended Spells phase 2: the spell records and extra rows (EXTENDED_SPELLS.md
+ *                                         3.2: 1,296-1,528 B), a builder file loaded at boot
+ *   0x22421000   2 KB   CART_SKILL_STATE  the Skill Tree: the working copy of the tree's state (skill tree spec v2 9.2: 544 B,
+ *                                         save block 4) and the HQ abilities' once-per-battle flags (about 60 B)
+ *   0x22421800   4 KB   CART_SKILL_TABLE  the Skill Tree: the static per-character effect table (60 x 15 steps, about
+ *                                         1.4 KB), a builder file loaded at boot
+ *   0x22422800   6 KB   CART_BATTLE       battle scope (plan 4.0, families F5 / K5 / F10): the timed effects, 64 units x
+ *                                         CART_BATTLE_UNIT_BYTES, then the dead units' cells; cleared at a battle's start
+ *   0x22424000 112 KB   CART_CODE         the code block (below): code that has no room in its module, from _CART.BIN
+ *   0x22440000 3.5 MB   CART_RC           RAMCART_CACHE's read cache: header, entries, the ring (1st.c RC_HDR to RC_END)
+ *   0x227F0000  64 KB   (free)            no user
+ *
+ * 0x22420000-0x2243FFFF was proven unused before this map gave it out (cart1: the cart-watch tracing core's read, write and
+ * execute marks over real play on the Definitive with every cartridge switch; docs/ENGINE_NOTES.md "The cartridge map").
+ * NOT VERIFIED ON REAL HARDWARE: the cartridge's set-up is RAMCART_CACHE's rc_init (1st.c, Sega's Technical Bulletin 47);
+ * a build with a cartridge user but without RAMCART_CACHE does no set-up (Beetle needs none). */
+#ifndef CART_MAP_H
+#define CART_MAP_H
+
+#define CART_ID_BYTE            MEM8(0x24FFFFFF)        /* 0x5C: the 4 MB cartridge (0x5A 1 MB; anything else: none) */
+#define CART_ID_4MB             0x5C
+#define CART_PRESENT()          (CART_ID_BYTE == CART_ID_4MB)
+#define CART_CACHED(a)          ((u32)(a) & 0x0FFFFFFF)  /* a cache-through cartridge address's cached mirror */
+
+#define CART_GFS_DIR_ADDR       0x22400000
+#define CART_GFS_DIR_BYTES      0x10000
+#define CART_SPECIALS_ADDR      0x22410000
+#define CART_SPECIALS_BYTES     0x10000
+#define CART_SPELL_ROWS_ADDR    0x22420000
+#define CART_SPELL_ROWS_BYTES   0x1000
+#define CART_SKILL_STATE_ADDR   0x22421000
+#define CART_SKILL_STATE_BYTES  0x0800
+#define CART_SKILL_TABLE_ADDR   0x22421800
+#define CART_SKILL_TABLE_BYTES  0x1000
+#define CART_BATTLE_ADDR        0x22422800
+#define CART_BATTLE_BYTES       0x1800
+#define CART_BATTLE_UNITS       64
+#define CART_BATTLE_UNIT_BYTES  64                      /* a unit's timed effects (P7 sets the layout); 4 KB of the 6 */
+#define CART_CODE_ADDR          0x22424000
+#define CART_CODE_BYTES         0x1C000
+#define CART_RC_ADDR            0x22440000              /* 1st.c RC_HDR */
+#define CART_RC_END             0x227F0000              /* 1st.c RC_END */
+#define CART_END                0x22800000
+
+/* every range follows the one before, whole sectors, inside the cartridge */
+_Static_assert(CART_GFS_DIR_ADDR + CART_GFS_DIR_BYTES == CART_SPECIALS_ADDR, "cart map: GFS directory / specials");
+_Static_assert(CART_SPECIALS_ADDR + CART_SPECIALS_BYTES == CART_SPELL_ROWS_ADDR, "cart map: specials / spell rows");
+_Static_assert(CART_SPELL_ROWS_ADDR + CART_SPELL_ROWS_BYTES == CART_SKILL_STATE_ADDR, "cart map: spell rows / skill state");
+_Static_assert(CART_SKILL_STATE_ADDR + CART_SKILL_STATE_BYTES == CART_SKILL_TABLE_ADDR, "cart map: skill state / skill table");
+_Static_assert(CART_SKILL_TABLE_ADDR + CART_SKILL_TABLE_BYTES == CART_BATTLE_ADDR, "cart map: skill table / battle store");
+_Static_assert(CART_BATTLE_ADDR + CART_BATTLE_BYTES == CART_CODE_ADDR, "cart map: battle store / code block");
+_Static_assert(CART_CODE_ADDR + CART_CODE_BYTES == CART_RC_ADDR, "cart map: code block / read cache");
+_Static_assert(CART_RC_END <= CART_END, "cart map: the read cache past the cartridge");
+_Static_assert(((CART_SPELL_ROWS_ADDR | CART_SPELL_ROWS_BYTES | CART_SKILL_STATE_ADDR | CART_SKILL_STATE_BYTES
+                 | CART_SKILL_TABLE_ADDR | CART_SKILL_TABLE_BYTES | CART_BATTLE_ADDR | CART_BATTLE_BYTES
+                 | CART_CODE_ADDR | CART_CODE_BYTES) & 0x7FF) == 0, "cart map: a range not on whole sectors");
+_Static_assert(CART_BATTLE_UNITS * CART_BATTLE_UNIT_BYTES <= CART_BATTLE_BYTES, "cart map: the battle store's units");
+/* the sizes the plan needs, with room (EXTENDED_SPELLS 3.2's largest, spec v2 9.2's 544 + 60, about 1.4 KB) */
+_Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYTES && 1440 <= CART_SKILL_TABLE_BYTES,
+               "cart map: a range smaller than its user's plan");
+
+/* ---- the code block (CART_CODE) ------------------------------------------------------------------------------------
+ * Code that has no room in its module (X013, X007 are nearly full) is built into one file, _CART.BIN (decomp/s3/
+ * cart_code.c, linked at the cached mirror CART_CODE_RUN by tools/decomp/cart_build.py with the build's switches), which
+ * x002_main loads at each start into CART_CODE_ADDR (OPT_CART_CODE; the file id -DCART_CODE_FILE, as the specials block's),
+ * and modules call its functions through the jump table at its start:
+ *   +0    u32 CART_CODE_MAGIC 'CRTC'
+ *   +4    u16 CART_CODE_VERSION, u16 the table's entries
+ *   +8    u32 the bytes the block uses (header, table, code, read-only data; cart_build.py writes it)
+ *   +12   u32 0
+ *   +16   48 bytes of run-time log, 0 in the file (the test switch OPT_CART_CODE_TEST writes CART_LOG; else unused)
+ *   +64   u32 the table: function n's address (in the cached mirror), n = its CART_FUNCS position
+ * The block has no state of its own (no .data, no .bss: the builder refuses them): its state goes in the map's data ranges
+ * through their cache-through addresses. Its code may call 1ST by FN1ST, X002 / X003 by their export tables, and a module
+ * only while that module is loaded (the block stays resident; the modules come and go). A scenario bank switch does not
+ * reload it: the block is the same file in every directory of an image.
+ * The PC (PLATFORM_PC) has no SH-2 code on the cartridge: CART_CALL is a plain call of the function, whose body the caller
+ * includes (the CART_FN headers: static inline there), and CART_CODE_READY() is 1. */
+#define CART_CODE_RUN           CART_CACHED(CART_CODE_ADDR)     /* 0x02424000: the block's link address */
+#define CART_CODE_MAGIC         0x43525443u                     /* 'CRTC' */
+#define CART_CODE_VERSION       1
+#define CART_CODE_HDR           64                              /* the table's offset */
+#define CART_LOG(i)             MEM32(CART_CODE_ADDR + 16 + 4 * (i))   /* the test log's words 0-11 */
+#ifndef CART_CODE_FILE
+#define CART_CODE_FILE          1208                            /* the file's id on the image (the builder names it:
+                                                                   -DCART_CODE_FILE=N; this default is only so that the
+                                                                   switch's code is compiled and measured without a build) */
+#endif
+
+/* the block's functions, in table order (append only: a module built with an older list must find its entries) */
+#define CART_FUNCS(X) \
+    X(cart_test_sum)            /* 0: the test function (cart_test.h; OPT_CART_CODE_TEST) */
+
+#define CART_ID_(name)          CART_ID_##name,
+enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };
+#undef CART_ID_
+_Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code block's table");
+
+#ifdef CART_CODE_BUILD
+/* cart_code.c: the block's own functions are ordinary (linked into the block) */
+#define CART_FN                 __attribute__((noinline, used))
+#elif defined(PLATFORM_PC)
+/* the PC: the caller includes the body and calls it */
+#define CART_FN                 static inline __attribute__((unused))
+#else
+/* a Saturn module: the body is not compiled in (the call goes through the table) */
+#define CART_FN                 static inline __attribute__((unused))
+#endif
+
+#ifdef PLATFORM_PC
+#define CART_CODE_READY()       1
+#define CART_CALL(name, ret, args)      name
+#define CART_CODE_LOAD()        ((void)0)
+#else
+/* the block is there: the 4 MB cartridge and the block's magic (no cartridge: the ID byte reads otherwise, nothing else is
+ * read). A call site tests it before CART_CALL */
+#define CART_CODE_READY()       (CART_PRESENT() && MEM32(CART_CODE_ADDR) == CART_CODE_MAGIC)
+/* function `name`'s address (the table read through the cached mirror) and the call: CART_CALL(name, ret, (types))(args) */
+#define CART_FN_ADDR(name)      (((const volatile u32 *)(CART_CODE_RUN + CART_CODE_HDR))[CART_ID_##name])
+#define CART_CALL(name, ret, args)      ((ret (*) args)CART_FN_ADDR(name))
+/* the block loaded (x002_main, with OPT_CART_CODE, after the specials block): 1ST's whole-file load (0x060124F4: id,
+ * address; waited for) into CART_CODE_ADDR when the 4 MB cartridge is there. cart_build.py pads the file to whole sectors
+ * and keeps it within CART_CODE_BYTES. Nothing in the SH-2's cache can be stale: nothing runs from or reads the block's
+ * cached mirror before the first load, and a later load (the debug new game's second x002_main) writes the same bytes */
+#define CART_CODE_LOAD()        do { if (CART_CODE_FILE && CART_PRESENT())                                         \
+                                         ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); } while (0)
+#endif
+
+#endif

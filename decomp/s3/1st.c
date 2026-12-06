@@ -1038,6 +1038,8 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 #define RC_REC(i)       (0x06024400 + (i) * 32)    /* 1ST's read records (the loader's, below) */
 #define RC_SLOT0        0x060237E4
 #define RC_READY()      (RC_ID == 0x5C && RC_W(0) == RC_MAGIC)
+#include "cart_map.h"
+_Static_assert(RC_HDR == CART_RC_ADDR && RC_END == CART_RC_END, "the read cache left its range in cart_map.h");
 
 /* the cartridge made ready, once at the boot (s1st_cd_init, before GFS: the directory table may sit there too): the ID
  * read, the initialisation word, the A-bus registers (Sega's Saturn Technical Bulletin 47, "Extended RAM cartridge":

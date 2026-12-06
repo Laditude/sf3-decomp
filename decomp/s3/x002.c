@@ -26,6 +26,7 @@
 #include "first_person.h"       /* fp_kind: the project's indoor battles (x002_weather) */
 #include "blacksmith.h"         /* OPT_BLACKSMITH: the Temper mark (x002_recompute) */
 #include "spell_slots.h"        /* OPT_SPELL_SLOTS: the accessory spell (slot 5) of x002_recompute */
+#include "cart_map.h"           /* OPT_CART_CODE: the cartridge code block loaded (x002_main) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -1842,6 +1843,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         if (BANK_LAYER_READY) bank_reset();
     }
     if (OPT_EXTENDED_SPECIALS) SPEC_BLOCK_LOAD();   /* the specials block, resident from here (registry_specials.h) */
+    if (OPT(CART_CODE)) CART_CODE_LOAD();           /* the cartridge code block, resident from here (cart_map.h) */
     *(u32 *)0x060214C8 = 0;
     PREFETCHED = -1;
     LOADED_X1 = -1;

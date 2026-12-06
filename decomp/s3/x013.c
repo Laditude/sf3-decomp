@@ -11,6 +11,7 @@
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), its resistances */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
+#include "cart_test.h"      /* OPT_CART_CODE_TEST: the cartridge code block's test function (x013_turn_end) */
 
 /* OPT_PD_FRIENDSHIP_RATES (options.h): the friendship rate table, the higher of S3's and the Premium Disc's for each pair; the 1,770
  * bytes come from friendship_gen.h (tools/builder/friend_rates.py, from the player's discs: game data, not in the repository).
@@ -3107,6 +3108,57 @@ ORIG(0x060860EC) void x013_friend_gain(s32 *out)
     *out = -1;
 }
 
+/* CART_CODE_TEST (options.h; cart_map.h "the code block", cart_test.h): the cartridge code block's proof at each turn's end.
+ * The block's test function (table entry 0: the sum of n bytes) is called on the turn unit's first CART_TEST_BYTES record
+ * bytes from three places, CART_TEST_LOOPS calls each, timed by the free-running timer (FRC 0xFFFFFE12, phi / 128 as SGL sets
+ * it) with the interrupts masked: the cartridge's cached mirror (0x0242xxxx, the table's address), its cache-through mirror
+ * (0x2242xxxx: every fetch over the A-bus) and a copy of the function's first CART_TEST_COPY bytes on the stack (work RAM-H).
+ * The log (CART_LOG, the block's header +16): 0 turn ends tested, 1-3 the three sums of the last, 4 turn ends where they
+ * differed, 5-7 the ticks summed per place, 8 the stack copy's address, 9 the function's address, 10 turn ends without the
+ * block, 11 the last unit. The sums are only logged: no game change. The PC: one plain call, its sum logged */
+#define CT_FRC()            ((MEM8(0xFFFFFE12) << 8) | MEM8(0xFFFFFE13))
+static inline __attribute__((always_inline)) void x013_cart_test(s32 unit, const u8 *r)
+{
+#ifndef PLATFORM_PC
+    typedef s32 (*ct_fn)(const u8 *, s32);
+    u32 buf[CART_TEST_COPY / 4], fn, sr, t0, t1, t2, t3;
+    s32 i, a = 0, b = 0, c = 0;
+    if (!CART_CODE_READY()) {
+        CART_LOG(10) = CART_LOG(10) + 1;
+        return;
+    }
+    fn = CART_FN_ADDR(cart_test_sum);
+    for (i = 0; i < CART_TEST_COPY / 4; i++)
+        buf[i] = ((const volatile u32 *)fn)[i];
+    __asm__ volatile ("stc sr,%0" : "=r"(sr) : : "memory");
+    __asm__ volatile ("ldc %0,sr" : : "r"(sr | 0xF0) : "memory");
+    t0 = CT_FRC();
+    for (i = 0; i < CART_TEST_LOOPS; i++) a += ((ct_fn)fn)(r, CART_TEST_BYTES);
+    t1 = CT_FRC();
+    for (i = 0; i < CART_TEST_LOOPS; i++) b += ((ct_fn)(fn | 0x20000000))(r, CART_TEST_BYTES);
+    t2 = CT_FRC();
+    for (i = 0; i < CART_TEST_LOOPS; i++) c += ((ct_fn)(u32)buf)(r, CART_TEST_BYTES);
+    t3 = CT_FRC();
+    __asm__ volatile ("ldc %0,sr" : : "r"(sr) : "memory");
+    CART_LOG(0) = CART_LOG(0) + 1;
+    CART_LOG(1) = a;
+    CART_LOG(2) = b;
+    CART_LOG(3) = c;
+    if (a != b || a != c) CART_LOG(4) = CART_LOG(4) + 1;
+    CART_LOG(5) = CART_LOG(5) + ((t1 - t0) & 0xFFFF);
+    CART_LOG(6) = CART_LOG(6) + ((t2 - t1) & 0xFFFF);
+    CART_LOG(7) = CART_LOG(7) + ((t3 - t2) & 0xFFFF);
+    CART_LOG(8) = (u32)buf;
+    CART_LOG(9) = fn;
+    CART_LOG(11) = unit;
+#else
+    if (CART_CODE_READY()) {
+        CART_LOG(1) = CART_CALL(cart_test_sum, s32, (const u8 *, s32))(r, CART_TEST_BYTES);
+        CART_LOG(11) = unit;
+    }
+#endif
+}
+
 /* export 4: a unit's turn ends (X007 calls it after the unit's action): HP and MP regeneration, poison; its statuses
  * counted toward 0 (0x06080EAC, each with its wear-off message and recovery row): +0x9B, +0x9C (messages 0x906, 0x907,
  * row 0), +0x9D either way (0x908 down from above, row 0; 0x909 up from below, row 1), +0x9E (0x90A; message 0x91A
@@ -3136,6 +3188,7 @@ ORIG(0x06080F20) void x013_turn_end(s32 unit)
     r[0xA8] = x013_status_tick(unit, (s8)r[0xA8], 63, 0x914, 1);
     r[0xA9] = x013_status_tick(unit, (s8)r[0xA9], 64, 0x915, 1);
     x002_recompute(unit);
+    if (OPT(CART_CODE_TEST)) x013_cart_test(unit, r);     /* the cartridge code block's test call (cart_test.h) */
 }
 
 /* the handler of a spell's kind (spell row byte 1 & 15: 0 attack, 1 status, 2 heal, else other) */

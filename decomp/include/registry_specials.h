@@ -116,6 +116,9 @@ _Static_assert(SPEC_BLOCK_ADDR >= 0x060FC740 && SPEC_BLOCK_ADDR + SPEC_BLOCK_BYT
 #define SPEC_BLOCK_BYTES        (OPT_SPECIALS_CART == 1 ? 0x1800 : OPT_SPECIALS_CART == 2 ? 0x3800 : 0x5800)
 _Static_assert(OPT_SPECIALS_CART >= 1 && OPT_SPECIALS_CART <= 3, "OPT_SPECIALS_CART is 0 (RAM) or the steps 1-3");
 _Static_assert(SPEC_BLOCK_ADDR + SPEC_BLOCK_BYTES <= 0x22420000, "the cartridge block left its 64 KB");
+#include "cart_map.h"
+_Static_assert(SPEC_CART_ADDR == CART_SPECIALS_ADDR && SPEC_BLOCK_BYTES <= CART_SPECIALS_BYTES,
+               "the cartridge block left its range in cart_map.h");
 #endif
 #define SPEC_BLOCK_MAGIC        0x5350424Bu            /* 'SPBK' */
 #define SPEC_BLOCK_VERSION      1
