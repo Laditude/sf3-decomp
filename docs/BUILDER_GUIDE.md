@@ -708,6 +708,19 @@ yes stores it as an ordinary weapon, no keeps it. A quick version with no balanc
 upgraded weapons list, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the Premium Disc (they keep their own, old forge). The labels
 are four lines the build puts into the text banks.
 
+## Spell pack: the game's own spells (6 Dec 2026; Mods, planned, 4MB only)
+
+The first part of the spell pack: your Spells sheet's values for spells the game already has. Confuse gets a level 3; Soul Steal,
+Chaos Gate, Inferno, Thunder Breath and Acid Breath get levels 3 and 4; Fire Breath and Blizzard Breath get a level 4. A new level
+shows the animation of the spell's level 2 (the two breaths' level 4 already has a look of its own). Soul Steal level 1 reaches only
+the next square and does 8 damage, level 2 hits one target for 10; Aura level 4 costs 25 MP. Berserk and Attack become Fire, Resist
+Earth, Sleep Ice, Dispel Light and Support Lightning: these spells work by luck, so the element changes nothing in play today. The
+monsters cast the same spells, so the Skull Mage, the Necromancer and Marky cast the new Soul Steal levels 1 and 2. Nobody learns the
+new levels 3 and 4 yet: a later part of the spell pack gives them out. Not in it yet: the starred rows of the sheet (question SPL1),
+Drain's levels 3 and 4 (SPL8), and the Poison element changes (the Poison element item). 4MB only: the builder warns when the
+cartridge isn't chosen, like the other cartridge items. The values live in data/spells/spell_pack_changes.csv (only the ones that
+differ from the game); tools/data/spell_pack.py makes the engine's files from it and `--sheet` compares the result with your sheet.
+
 ## First-person view (4 Dec 2026; Core > Quality of life, available, off by default, in no preset)
 
 Outside battle, in towns and outdoor places, hold **B** and press **Y** to look through the leader's eyes; do it again for the
