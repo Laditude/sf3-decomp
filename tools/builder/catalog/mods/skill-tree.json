@@ -14,6 +14,7 @@
     "S3"
   ],
   "switches": [
+    "CART_CODE",
     "SKILL_TREE"
   ],
   "cart_only": true,
