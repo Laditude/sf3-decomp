@@ -1456,6 +1456,17 @@
 #define OPT_SPECIALS_CART 0
 #endif
 
+/* Spell looks (plan F8 / P13, 6 Dec 2026; a component of the planned Extended Spells item, cartridge-only by round 93): an
+ * EFFECT.BIN block draws other looks of its own effect, recoloured (a gradient by brightness, swapped channels, a rainbow,
+ * inverted, brighter), rescaled, mirrored or moved, picked by bits 12-14 of the effect code (0: the block's own look; a
+ * build without the switch ignores them). The engine and the rows: decomp/s3/effect/fx_look.h and fx_looks.h; the hooks in
+ * the blocks that have looks (e01.c, e27.c, e46.c so far). Lives only in effect blocks (tools/decomp/effects.py builds them with
+ * HYBRID_EXTRA_CFLAGS=-DOPT_SPELL_LOOKS=1): off, EFFECT.BIN is the disc's. Nothing sets the bits yet (Extended Spells phase 4's
+ * fx pair map will); docs/ENGINE_NOTES.md "Spell looks" */
+#ifndef OPT_SPELL_LOOKS
+#define OPT_SPELL_LOOKS 0
+#endif
+
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
  * 0x06058CE8), and X013 0x06086470 (x013_band_6_13): Coloured Friendships. The support markers the battle map puts on a turn
  * unit's partners keep their icon (the sword for support types 1-6, the shield for 7-13, the heart at level 4); at friendship
