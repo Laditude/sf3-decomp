@@ -16,8 +16,8 @@
  * colours for 0, which a look keeps); its own objects (the trails, the rings) take the look's scale, mirror and offset. The
  * engine sits at the slots of five library copies this block never calls (nothing in the block names them; no captured
  * call): ef_near_point, ef_far_point, ef_keep_side0, ef_keep_preload, ef_keep_restore */
-#if OPT_SPELL_LOOKS
 #include "fx_look.h"
+#if OPT_SPELL_LOOKS
 ORIG(0x06048D70) s32 fxl_get(u32 *w)
 {
     return fxl_get_body(w);
@@ -43,11 +43,6 @@ ORIG(0x06048FC8) void fxl_geom(void)
 {
     FXL_GEOM_BODY(fxl_get);
 }
-#define E01_LOOK_PAL(p, n, site)    fxl_pal(p, n, site)
-#define E01_LOOK_GEOM()             fxl_geom()
-#else
-#define E01_LOOK_PAL(p, n, site)
-#define E01_LOOK_GEOM()
 #endif
 
 #define E01_JOB_GRID    0x0604CE14                  /* DSP job records: the glow's grid (17; fx_dsp_grid16c) */
@@ -171,7 +166,7 @@ ORIG(0x0604B1D4) void e01_glow_init(void)
         }
         E01_GLOW_PAL[i] = (b * 3 / 4 & 31) << 10 | (g * 3 / 4 & 31) << 5 | (r * 3 / 4 & 31) | 0x8000;
     }
-    E01_LOOK_PAL(E01_GLOW_PAL, 128, FXL_PAL_A);
+    FXL_PAL(E01_GLOW_PAL, 128, FXL_PAL_A);
     s1st_cram_queue((u32)E01_GLOW_PAL, 0x200, 0x80);
 }
 
@@ -227,7 +222,7 @@ ORIG(0x0604B84C) void e01_quads_frame(void)
     s1st_15676();
     sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
     ef_view(1, 1);
-    E01_LOOK_GEOM();
+    FXL_GEOM();
     for (n = 0; n <= 2; n++) {
         idx = E01_Q_NEXT;
         E01_Q_NEXT = (idx + 1) % 64;
@@ -358,7 +353,7 @@ ORIG(0x0604C0D8) void e01_pal2_step(s32 cycle)
         c = (b & 31) << 10 | (g & 31) << 5 | (r & 31) | 0x8000;
         E01_PAL2[i] = c == 0x8000 ? 0 : c;
     }
-    E01_LOOK_PAL(E01_PAL2, 128, FXL_PAL_B);
+    FXL_PAL(E01_PAL2, 128, FXL_PAL_B);
     s1st_cram_queue((u32)E01_PAL2, 0x180, 0x80);
 }
 
@@ -524,7 +519,7 @@ ORIG(0x0604C898) void e01_main_task(void)
     s1st_15676();
     sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
     ef_view(1, 1);
-    E01_LOOK_GEOM();
+    FXL_GEOM();
     s = (F32(EF_FAR, 0x80) + 0xA0000) / 80;
     sgl_matrix_scale(s, s, s);
     sgl_cmd_queue_obj((u32)&E01_RING_OBJ[0]);

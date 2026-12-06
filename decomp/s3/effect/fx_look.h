@@ -18,13 +18,15 @@
  * own rows (EFFECT_BLOCK), packed into four words each, into its own code: the table travels with the block on the disc
  * (EFFECT.BIN), so a look costs no RAM. A new look of a block that already has the hooks is a row, not code.
  *
- * The hooks, in each block that has looks (its own C, under #if OPT_SPELL_LOOKS): fxl_pal(colours, n, site) on each palette
- * the block makes, before it is queued to CRAM (s1st_cram_queue) or after a colour ramp is filled (ef_ramps_fn); fxl_light()
- * where the block sets the stage's light; fxl_geom() after ef_view() where the block draws its own objects (scale, mirror,
- * offset about the view's origin). The engine (fxl_get, fxl_col, fxl_pal, fxl_light, fxl_geom) is each block's own copy,
- * written once here as inline bodies and placed by the block at the addresses of library copies it never calls (their slots
- * free: tools/decomp/effects.py takes a block's own ORIG under a switch in place of the library copy only when the switch is
- * on). With the look number 0 every hook returns at once: the block draws as without the switch.
+ * The hooks, in each block that has looks (its own C): FXL_PAL(colours, n, site) on each palette the block makes, before it
+ * is queued to CRAM (s1st_cram_queue) or after a colour ramp is filled (ef_ramps_fn); fxl_light() where the block sets the
+ * stage's light; FXL_GEOM() after ef_view() where the block draws its own objects (scale, mirror, offset about the view's
+ * origin). The hooks are plain C on the switch's value (`if (OPT_SPELL_LOOKS)`: nothing when it is 0 on the Saturn, a runtime
+ * flag on the PC, whose switch rewrite needs every declaration outside an `#if OPT_` block). The engine (fxl_get, fxl_col,
+ * fxl_pal, fxl_light, fxl_geom; declared below) is each block's own copy, defined under `#if OPT_SPELL_LOOKS` from the
+ * inline bodies here and placed by the block at the addresses of library copies it never calls (their slots free:
+ * tools/decomp/effects.py takes a block's own ORIG under a switch in place of the library copy only when the switch is on;
+ * on the PC a gated ORIG). With the look number 0 every hook returns at once: the block draws as without the switch.
  *
  * Colours are the Saturn's 15-bit RGB (red bits 0-4, green 5-9, blue 10-14; bit 15 the MSB the palettes set). 0 stays 0
  * (transparent in the effects' palettes) and every other colour keeps bit 15, so a palette's zero test (block 1's cycle map,
@@ -33,6 +35,16 @@
 #define FX_LOOK_H
 
 #define FXL_NUM()       ((EF_CODE & 0x8000) ? 0 : (EF_CODE >> 12) & 7)  /* the code's look (0: the block's own) */
+
+/* the engine, each block's own (defined by the block under #if OPT_SPELL_LOOKS) */
+s32 fxl_get(u32 *w);
+u32 fxl_col(const u32 *w, u32 c, s32 k);
+void fxl_pal(u16 *p, s32 n, s32 site);
+s32 fxl_light(s32 *v);
+void fxl_geom(void);
+/* the hooks */
+#define FXL_PAL(p, n, site)     do { if (OPT_SPELL_LOOKS) fxl_pal(p, n, site); } while (0)
+#define FXL_GEOM()              do { if (OPT_SPELL_LOOKS) fxl_geom(); } while (0)
 
 /* a block's colour sites (what each means is the block's: its file's header) */
 #define FXL_PAL_A       1

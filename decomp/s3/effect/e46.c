@@ -18,8 +18,8 @@
  * (0.3, 0.3, 0.6); its own objects (the sparks, the ribbon rings) take the look's scale, mirror and offset. The engine sits at
  * the slots of five library copies this block never calls (nothing in the block names them; no captured call):
  * ef_near_point, ef_far_point, ef_keep_side0, ef_keep_preload, ef_keep_restore */
-#if OPT_SPELL_LOOKS
 #include "fx_look.h"
+#if OPT_SPELL_LOOKS
 ORIG(0x06048D70) s32 fxl_get(u32 *w)
 {
     return fxl_get_body(w);
@@ -45,11 +45,6 @@ ORIG(0x06048FC8) void fxl_geom(void)
 {
     FXL_GEOM_BODY(fxl_get);
 }
-#define E46_LOOK_PAL(p, n, site)    fxl_pal(p, n, site)
-#define E46_LOOK_GEOM()             fxl_geom()
-#else
-#define E46_LOOK_PAL(p, n, site)
-#define E46_LOOK_GEOM()
 #endif
 
 typedef struct {
@@ -133,7 +128,7 @@ ORIG(0x0604B1BC) void e46_glow_init(void)
             r = 31;
         E46_GLOW_PAL[i] = (r * 3 / 4 & 31) << 10 | (g * 3 / 4 & 31) | 0x8000;
     }
-    E46_LOOK_PAL(E46_GLOW_PAL, 128, FXL_PAL_A);
+    FXL_PAL(E46_GLOW_PAL, 128, FXL_PAL_A);
     s1st_cram_queue((u32)E46_GLOW_PAL, 0x200, 0x80);
 }
 
@@ -190,7 +185,7 @@ ORIG(0x0604B660) void e46_sparks(void)
     s1st_15676();
     sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
     ef_view(1, 1);
-    E46_LOOK_GEOM();
+    FXL_GEOM();
     for (k = 0; k <= 2; k++) {
         i = E46_SPARK->slot;
         E46_SPARK->slot = (i + 1) % 64;
@@ -274,7 +269,7 @@ ORIG(0x0604BF14) void e46_pal(s32 cycle)
                 c = 0;
             E46_PAL[i] = c;
         }
-        E46_LOOK_PAL(E46_PAL, 128, FXL_PAL_B);
+        FXL_PAL(E46_PAL, 128, FXL_PAL_B);
         s1st_cram_queue((u32)E46_PAL, 0x180, 0x80);
     } else {
         for (i = 0; i <= 127; i++) {
@@ -287,7 +282,7 @@ ORIG(0x0604BF14) void e46_pal(s32 cycle)
 /* the start */
 ORIG(0x0604C1AC) s32 e46_start(void)
 {
-    s32 j, k, m;
+    s32 j, k, m, l[3];
     EfPoly *pl;
     EfAttr *at;
     EfObj *o;
@@ -359,21 +354,17 @@ ORIG(0x0604C1AC) s32 e46_start(void)
     }
     e46_pal(0);
     ef_ramps_fn(e46_ramp);
-    E46_LOOK_PAL(ef_ramp_fn, 32, FXL_RAMPS);
+    FXL_PAL(ef_ramp_fn, 32, FXL_RAMPS);
     e46_sparks_init();
     ef_zoom_to(50);                 /* (the original passes a second argument, 2, that ef_zoom_to doesn't read) */
-#if OPT_SPELL_LOOKS
-    {
-        s32 l[3];
+    if (OPT_SPELL_LOOKS) {          /* the light through the look */
         l[0] = 0x4CCC;
         l[1] = 0x4CCC;
         l[2] = 0x9999;
         fxl_light(l);
         ef_light_set(l[0], l[1], l[2]);
-    }
-#else
-    ef_light_set(0x4CCC, 0x4CCC, 0x9999);
-#endif
+    } else
+        ef_light_set(0x4CCC, 0x4CCC, 0x9999);
     return 0;
 }
 
@@ -425,7 +416,7 @@ ORIG(0x0604C5CC) void e46_main_task(void)
         s1st_15676();
         sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
         ef_view(1, 1);
-        E46_LOOK_GEOM();
+        FXL_GEOM();
         sgl_cmd_queue_obj((u32)&E46_RIB_OBJ[0]);
         sgl_cmd_queue_obj((u32)&E46_RIB_OBJ[1]);
         sgl_cmd_queue_obj((u32)&E46_RIB_OBJ[2]);
