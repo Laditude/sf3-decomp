@@ -1,6 +1,7 @@
 # Extended spells on the Saturn: the plan for about 120 spells (`EXTENDED_SPELLS`)
 
-**Status (5 Dec 2026, branch `extended-spells-plan`): plan, measurements and phase 1's proofs (section 11). No engine change.**
+**Status (6 Dec 2026): plan, phase 1's proofs (section 11) and phase 2 (section 12: the header, the accessors, `x002_spell_row`'s branch, the switch and its catalog item; branch `extended-spells-2`). No data and no behaviour change yet.**
+**Round 93 (6 Dec 2026) changed the place:** "I think the skill tree + spell expansion should require RAM cart": the rows are one block in the cartridge map's `SPELL_ROWS` range (0x22420000, 4 KB; `decomp/include/cart_map.h`), not in 1ST's gaps, and the Extended Spells are cartridge-only (the catalog item `extended-spells` is "4MB only"). Section 3.2's search for a resident place, and the `x002_spell_row` comments in 2.1 and 3.1 that name 1ST's gaps, are superseded by section 12.
 **Phase 1 changed the plan:** the rows can't go in the text banks (3.2: the GFS directory in work RAM-L caps the banks at
 47,104 B in the Definitive all-in-one and the S1 / S2 Standalones, and 24 banks would be short). They go in a resident place
 chosen in phase 2 (3.2). The names and descriptions stay in the banks, on all 169 debug scene labels (4.1).
@@ -321,7 +322,7 @@ opening changes, unlike the specials' mark range: these are real message ids.
 | Phase | Work | Done when |
 |---|---|---|
 | 1. Proof and site map | `tools/decomp/spell_id_sites.py` (from `special_id_sites.py`): every id site in all C and the original binaries, written to `docs/extended_spells_sites.csv`. `range_readers.py` over the 4 icon tables, the records, 0x060871EC, 0x06087A58, X5 hdr[10]/hdr[11]. Write watch of 0x00200000-0x0020FFFF in combat, field menus, the File screen and a movie (real-play states) | every hit explained; the X5 part's place proven or another place chosen. **Done 5 Dec 2026 (11):** the X5 place disproved for the rows; 1ST's gaps first, measured in phase 2 |
-| 2. Header and accessors | the rows' resident place (3.2: 1ST's gaps, else X039 / X003; the free-space read check); `decomp/include/registry_spells.h`: `SPELL_ROW`, `SPELL_EXTRA`, `SPELL_BEH`, `SPELL_ANIM`, `SPELL_SPLIT`, `SPELL_AFTER`, `SPELL_NAME_MSG`, `SPELL_DESC_MSG`; `x002_spell_row`'s branch; `options.h` switch and catalog item; size per module | switch off: `fitcheck S1 S2 ALL --off --ident` equal to the nightly baseline; switch on: fits |
+| 2. Header and accessors (**done 6 Dec 2026, section 12**) | the rows' place (round 93: the cartridge map's `SPELL_ROWS`; no free-space read check needed: the range was proven unused by cart1); `decomp/include/registry_spells.h`: `SPELL_ROW`, `SPELL_EXTRA`, `SPELL_BEH`, `SPELL_ANIM`, `SPELL_SPLIT`, `SPELL_AFTER`, `SPELL_NAME_MSG`, `SPELL_DESC_MSG`; `x002_spell_row`'s branch; `options.h` switch and catalog item; size per module | switch off: `fitcheck S1 S2 ALL --off --ident` equal to the nightly baseline; switch on: fits |
 | 3. Data and text | `spells_block.py` (the rows into the resident place; no bank part, so `x5lib` is unchanged), the bank pass with all 169 labels emptied (every X5 of S3, S1, S2, PD, X5SAMPLE, outliers reported), CSV checks, the Builder's limits | a test bank round-trips; the Builder shows the limits |
 | 4. Behaviour | 2.2's sites with `SPELL_BEH`, the split flag, after-hit statuses, the fx pair map (X013, X012, X008, X045) | sh2emu test: every behaviour class on planted ids (SYNTHETIC) equals its game spell's result with the same record |
 | 5. Menus, icons, names | icon tables of 128 in X011 / X021 / X026 / X032 (and `decomp/pd`), ITEM_CG.DAT's new icons, the name and description sites, bestiary, X018's labels | magic menu, status page, File screen, Bestiary show a new spell's icon, name and description |
@@ -458,3 +459,23 @@ leaves (outlier, reported).
 Nothing to decide now: the place of the rows is engineering, and the cost of the labels falls only on the retail-debug scene
 list. If phase 2 finds no resident place for 1,296-1,528 B, the fallback is a cart-only variant of the switch, and that would be
 a question (which builds carry the new spells).
+
+## 12. Phase 2 (6 Dec 2026, agent xs3): the header, the accessors, the cartridge branch
+
+Branch `extended-spells-2` (from cart1's `cart-map`: the map). Round 93 made the Extended Spells cartridge-only, so the rows' place is the map's `SPELL_ROWS`
+(0x22420000, 4,096 bytes), not 1ST's gaps (3.2): the 1,528-byte block of 3.1 fits with room.
+
+**The block** (registry_spells.h; ENGINE_NOTES "The cartridge map", "Extended spells: the rows"): +0 u32 magic 'SPL1', +6 u16 N (rows present), +16 the 54 records (20 B, X002's
+layout), +1096 the 54 extra rows (8 B: behaves as, animation spell, animation levels as 4 x 2 bits, flags = bit 0 split damage and bits 1-3 the after-hit status, 4 spare bytes).
+Reads go through the cache-through address. An id with no row (no cartridge, no magic, id past N) answers spell 0's row and "behaves as 0, looks as 0, no flags".
+
+**The accessors** (every one is the original's expression with the switch off): `SPELL_IS_EXT`, `SPELL_ROW`, `SPELL_EXTRA`, `SPELL_BEH`, `SPELL_ANIM`, `SPELL_ANIM_LV`, `SPELL_SPLIT`,
+`SPELL_AFTER`, `SPELL_NAME_MSG`, `SPELL_DESC_MSG` (the message formulas of 4.1). `x002_spell_row` branches to the block for ids 74-127 (after the PC's wide branch and the PD
+Standalone's own rows 74-76). The call sites of 2.2 are phase 4, the name and description sites phase 5; `bank_spell_msg` is unchanged.
+
+**The catalog item** `extended-spells` (`catalog/mods/`, planned, `cart_only`, in no preset) is a mod for now: an Extension (Core, `auto`) is on by default whenever the content needs it, and with no content yet it must stay off (an Extension item with no `auto` rule was on in every Definitive plan). Phase 3 turns it into the Extension with an `adds: spells` rule.
+
+**What is not in phase 2** (kept to the brief): no spell data (the owner's values come with phase 3's writer), no loader of the block (phase 3: one builder file, loaded in `x002_main`
+next to the specials block), no behaviour, text or icon. A phase-2 image therefore has no block and every id past 73 does nothing.
+
+**Size per module** (fitcheck, switch on; X002 is the only module that changes): see the handover `Work/runs/agents/2026-12-06_xs3_handover.md`.
