@@ -2070,6 +2070,25 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   or at which status its level gives: `x012_ai_status` skips a target with Confuse (+0x9F) already, not Illusion (+0xA0), so a
   level-1 caster may Illusion the same unit again; and against a luck-9 target the tables give Sleep, Charm and level-2 Confuse chance 0
   (*0x06087264 row 9: 0, 0), a cast that can't land. Both are S1's rule as it was; neither is changed here (the owner's call).
+- (code, 6 Dec 2026, branch status-caster-targets) **Status casters skip a primary target the status can't land on** (the owner's round 94 XS7: "It should skip
+  targets who A) already have the status, B) are immune to the status, but only primary target - if the secondary targets are immune it should still cast on
+  main"). In `x012_ai_status` (S1's rule, under FIX_STATUS_CASTERS, so FIX_STATUS_CASTERS_ALL's monsters too; no new switch, off byte-identical) the candidate
+  `list[j]` is the primary target: the spell's area round it (`x012_list_spell_targets`) is never looked at, as before. After the old "already has it" test
+  the new inline `x012_status_can_land(r, id, lv)` (always_inline, in the rule's slot, ~190 bytes) skips the candidate when: (1) its record +0x45 bit 1 (can't be
+  hit; X013's effect loop 0x06085A18 skips such a unit) is set; (2) the spell can't land by the game's own tables, read from the luck level of the record's
+  current luck +0x89 (0-9; the friendship luck bonus X013's `x013_luck_level` adds for a character is NOT added here, so a unit it misjudges is only cast on, as
+  before): Sleep (14, X013 status 54) and Charm (15, status 60) take the row {chance, amount} of *0x06087264, Sleep also needing amount > 0 (X013 returns on
+  amount 0), Dispel (12, status 57) the row of *0x06087260 with chance and amount > 0 and max MP (+0x12) not 0, Confuse (13, `x013_confuse`) the row of
+  *0x06087264 at level 2 (OPT_PD_CONFUSE_LEVELS: levels above 0) else of *0x0608725C; a roll of 1-100 above the chance resists, so chance 0 never lands, but a
+  level-2 cast that fails still lands as Illusion when its row's amount isn't 0 and the roll is under level 0's chance, so level 2 counts as landable when level
+  0's chance is above 1 and the amount isn't 0; Slow (8, status 53) has no roll. On the disc's tables (Sleep / Charm / L2 Confuse chance 100, 80, 74, 68, 62,
+  56, 50, 45, 40, then 0 at luck 9; level 0 Confuse 100, 95 ... 70, 60 at luck 9 with amount 1) the one hard case is **luck 9: Sleep, Charm and level-2
+  Confuse are skipped, level-1 Confuse (Illusion) is not**, and Dispel against a unit without MP. (3) **Illusion counts as Confuse's level 1 effect**: a level-1
+  Confuse (Illusion, +0xA0) skips a target that has Illusion; a level-2 cast (full Confuse +0x9F) still goes on a target that has only Illusion (the stronger
+  effect isn't on it), and any Confuse skips a target that has +0x9F as before. When no primary is left the rule returns 0, the next action slot or (for
+  FIX_STATUS_CASTERS_ALL's slot) the damage spell, as before. *The "most difficult AI" majority rule* (cast only when most units in the area can take it) is not
+  built: it belongs to a later difficulty option; it would hook in at the same line, as a count over `x012_list_spell_targets`' targets (act + 4, count
+  act[3]) before `act[0] = 1` is written, with the primary check kept first.
 - (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
   (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
   entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
