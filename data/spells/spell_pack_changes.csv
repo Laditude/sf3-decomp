@@ -21,3 +21,5 @@ id,name,level,element,range_max,range_min,area,mp,power,anim_level,note
 0x24,Acid Breath,3,,1,1,,,35,2,new level 3 (sheet row 59; animation: level 2's; its element is POISON_ELEMENT's)
 0x24,Acid Breath,4,,1,1,,,40,2,new level 4 (sheet row 59; animation: level 2's; its element is POISON_ELEMENT's)
 0x12,Aura,4,,,,,25,,,sheet row 71: level 4 cost 25
+0x10,Drain,3,,2,1,,8,22,1,"new level 3 (sheet row 7; takes HP as level 1 does: SPL8 A, 6 Dec 2026; animation: level 1's)"
+0x10,Drain,4,,2,1,,8,22,2,"new level 4 (sheet row 7; takes MP as level 2 does: SPL8 A; animation: level 2's)"
