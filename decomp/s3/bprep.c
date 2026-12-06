@@ -78,6 +78,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items (ids to BANK_ITEM_LAST) in the depot */
 #include "battle_prep.h"
 #include "wide_classes.h"   /* CLS_REC: the member panel's class name (the PC's 16-bit classes; wfix 2 Dec 2026) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE, 1ST's HELPER) */
 
 /* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
 #if OPT_FIX_LEVEL_LABEL
@@ -1048,9 +1049,10 @@ static void icon_show(s32 k, s32 on)
     else cell_pic(S.icon[k], S.vblank, 0x108, 0xA0, 0x2000);
 }
 
-/* icon k's picture from src (word-LZSS in ITEM_CG; 0 none), with the broken mark (data word 3's second 8 x 8 at row 16,
- * column 16, as x026_broken_mark) */
-static void icon_set(s32 k, u32 src, s32 broken)
+/* icon k's picture from src (word-LZSS in ITEM_CG; 0 none), with the broken mark for an item word with bit 14 (data word 3's
+ * second 8 x 8 at row 16, column 16, as x026_broken_mark) and (OPT_BLACKSMITH) a tempered one's sparkle top left; word 0 for
+ * a spell or a depot kind */
+static void icon_set(s32 k, u32 src, s32 word)
 {
     s32 j;
     u8 *d;
@@ -1058,10 +1060,13 @@ static void icon_set(s32 k, u32 src, s32 broken)
     S.hicon[k] = -1;
     if (src) {
         s1st_decompress(src, BUF);
-        if (broken) {
+        if (word & 0x4000) {
             s1st_decompress(MENU_DOTS, BUF + 0x800);
             for (d = (u8 *)(BUF + 0x190), j = 0; j < 64; j++) d[(j >> 3) * 24 + (j & 7)] = MEM8(BUF + 0x800 + 64 + j);
         }
+#if OPT_BLACKSMITH
+        BS_SPARKLE(BUF, word, ITEM_CG);         /* a tempered weapon's sparkle top left (blacksmith.h; round 93 BS16) */
+#endif
         S.hicon[k] = s1st_handle_alloc();
         S.vicon[k] = s1st_tex_set(S.hicon[k], 24, 24, 2, BUF, 64);
         if (!S.vicon[k]) {
@@ -1089,7 +1094,7 @@ static void icons_draw(u8 *r)
             icon_set(k, v && S.icons_ok ? SPELL_CG + ((const u32 *)MENU_SPELL_ICONS)[v] : 0, 0);
         } else {
             v = MEMS16(r + R_WORN + 2 * (k - ICON_WORN));
-            icon_set(k, item_src(v), v & 0x4000);
+            icon_set(k, item_src(v), v);
         }
 }
 
