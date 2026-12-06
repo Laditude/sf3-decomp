@@ -87,7 +87,7 @@ class Job:
     def __repr__(self): return f'{self.kind} spell {self.sp:#04x} L{self.lv}' + (f' unit {self.unit}' if self.unit is not None else '')
 
 
-def battle(r, a, say, jobs, changed, x014_head, out):
+def battle(r, a, say, jobs, changed, x014_head, out, plant=True):
     import lockstep, crash_handlers
     import banks_s1test as T
     import pd_combat_test as P
@@ -108,11 +108,12 @@ def battle(r, a, say, jobs, changed, x014_head, out):
                 for lv in range(1, min(L, 2) + 1):
                     if (sp, lv) not in have:
                         jobs.append(Job(sp, lv, 'knower', u)); have.add((sp, lv))
-    for sp, lv in EXTRA:                            # a changed level no unit here knows: planted (once over all the files)
+    for sp, lv in EXTRA if plant else ():           # a changed level no unit here knows: planted (once over all the files)
         if (sp, lv) not in have and not any((j.sp, j.lv) == (sp, lv) for j in jobs): jobs.append(Job(sp, lv, 'planted'))
     jobs.sort(key=lambda j: (j.kind != 'knower', j.done))
     handlers = crash_handlers.fault_ranges(h.read)
     t0, cur, still, lastpic, stop, fault = None, h.r32(CUR_UNIT), 0, None, f'--frames {a.frames} reached', None
+    last_turn = 0
     in_c, idle, starts, k = False, 0, [], 0
     def shot(n):
         try: h.screenshot(os.path.join(out, n + '.png'))
@@ -150,7 +151,7 @@ def battle(r, a, say, jobs, changed, x014_head, out):
         u = h.r32(CUR_UNIT)
         if u != cur and (u < 60 or 0x80 <= u < 0xC0):
             if t0: close(t0)
-            cur = u
+            cur = u; last_turn = f
             t0 = dict(unit=u, frame=f, mp0=h.read(rec(u) + 0x84, 1)[0], reset=False, job=None) if u < 60 else None
         if t0:
             j = t0['job']
@@ -208,7 +209,11 @@ def battle(r, a, say, jobs, changed, x014_head, out):
             if any(lo <= pc <= hi for lo, hi in handlers) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000):
                 fault = stop = f'FAULT: PC {pc:08X} at frame {f}'; break
         if still >= 3600: stop = f'STOPPED: the same picture for 3,600 frames at frame {f}'; break
-        if all(x.done for x in jobs) and not (t0 and t0['job']): stop = f'every cast done at frame {f}'; break
+        if f - last_turn >= 6000:                   # 6 Dec 2026: the first ON run sat on "CD READ ERROR!" (a changing picture)
+            shot('stalled'); fault = stop = f'STALLED: no unit\'s turn for 6,000 frames at frame {f} (stalled.png)'; break
+        if plant and all(x.done for x in jobs) and not (t0 and t0['job']): stop = f'every cast done at frame {f}'; break
+        if not plant and len(starts) >= 4 and f - starts[-1] > 900 and all(x.done for x in jobs):
+            stop = f'control: 4 combat scenes played, frame {f}'; break
         if f % 5000 == 4999: shot(f'f{f + 1}')
     if t0: close(t0)
     shot('end')
@@ -223,6 +228,8 @@ def main():
     ap.add_argument('--off'); ap.add_argument('--frames', type=int, default=30000)
     ap.add_argument('--cart', default='4mb', choices=('none', '4mb'))
     ap.add_argument('--keep-states', action='store_true')
+    ap.add_argument('--off-battle', action='store_true', help='the OFF image\'s battle played too (knower casts only, no planting): '
+                    'a control for a stall or fault seen on ON')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     import spell_pack, transl_values
@@ -245,9 +252,10 @@ def main():
         say(f'{label} {image}: the image\'s X002 file: {len(df)} bytes differ from the ' + ('owner\'s sheet (the game + the CSV)' if label == 'ON' else 'game'))
         for d in df: say('   ' + explain(d))
     jobs = [Job(sp, lv, 'planted') for sp, lv in EXPECT_FX]           # every new level, SYNTHETIC
-    head = transl_values.read_modules(a.on, ('X014',))['X014'][:16]
+    off_jobs = []
     for label, image, want in (('ON', a.on, want_on), ('OFF', a.off, game)):
         if not image: continue
+        head = transl_values.read_modules(image, ('X014',))['X014'][:16]
         for i, name in enumerate(a.file):
             if label == 'OFF' and i: break
             out = os.path.join(a.out, f'{label.lower()}_{name}')
@@ -262,6 +270,9 @@ def main():
             if [d for d in df if d[0] not in FIX_NAMES]: bad += 1
             if label == 'ON':
                 if battle(r, a, say, jobs, changed, head, out): bad += 1
+            elif a.off_battle:
+                say('OFF battle (control): knower casts only')
+                battle(r, a, say, off_jobs, changed, head, out, plant=False)
             r.h.close()
     # a planted level whose knower cast it is not planted again
     say('== summary')
@@ -271,6 +282,7 @@ def main():
         say(f'{"PASS" if getattr(j, "ok", False) else ("FAIL" if j.done else "NOT CAST")} {j!r}' + (' (cast by its knower)' if j.res.get('by') else ''))
         if j.kind == 'planted' and not getattr(j, 'ok', False): bad += 1
         if j.kind == 'knower' and j.done and not j.ok: bad += 1
+    for j in off_jobs: say(f'OFF control: {"cast" if j.done else "not cast"} {j!r}')
     say('verdict: ' + ('PASS' if not bad else f'FAIL ({bad})'))
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
     return 1 if bad else 0
