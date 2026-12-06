@@ -464,7 +464,7 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   **Continues in towns (HQ/Blacksmith/Pub/Church)** (its Volume adjustment row was Quiet Walcuray's: round 39, below), and Scenario 1 HQ
   bookcase added (planned). **Bestiary Trackers** is a component of the HQ Bestiary (`component_of`; the CSV lists it beneath).
 - **Tweaks** now hold **Ease of Use** (Blacksmith Selection, Turn order strip, the character controls, Haggle Adjustment, Retail
-  debug mode, Show high HP, Items retain value; Haggled items become deals removed 26 Nov 2026: the game does it already), **Immersion** (Consistent Equipment, Enemy Levelling,
+  debug mode, Show high HP, Items retain value, Sell from HQ storage (6 Dec 2026); Haggled items become deals removed 26 Nov 2026: the game does it already), **Immersion** (Consistent Equipment, Enemy Levelling,
   Snow freeze), **Difficulty** (Chapter death, Difficulty config, Enemy friendship, Hidden HP / MP / stats, Permadeath, Single weapon,
   Starting weapon, Turn-based combat), **Graphics** (with Changing weather) and Debug.
 - **Packages** hold Randomizers, Enemy Upgrades (Enemy criticals, specials, variants), Expanded Blacksmith, Headquarters (the HQ
@@ -821,6 +821,13 @@ combat (the map fading out, the scene fading in, and the same on the way back) t
 black screen and its end up to a third of a second less. Songs are queued at the same points as before. When a combat's files still have to come from the disc the saving is
 smaller, because the read takes as long as before. The fades of scripted scenes, towns and the mode-49 fades keep their length. The changed timing can make random outcomes
 (an enemy's choice, a hit roll) differ from the same moves before.
+
+**Tweaks > Ease of Use > Sell from HQ storage** (6 Dec 2026; off unless you tick it, in no template until you pick where it goes: open question SKL41). Your
+Skills sheet's "HQ can sell items if selecting with X". At the headquarters, choose the storage's Take: in the item list, press X on an item to sell it there. The HQ asks
+"Sell the (item) for (price) gold?" (draft words); Yes sells one of them, No keeps it, and the list comes back (or the HQ menu, once the storage is empty). The price is a
+shop's: 3/4 of the item's price, or Items retain value's share when that Tweak is on; the item goes into the shops' deals as a shop sale does, and the gold rises with the
+shop's coin sound. Items worth nothing (the key items, the Unicorn Horns, the Dragon Talons and the like) are refused ("The (item) can't be sold."). Only the storage's
+own list takes X: putting items in (a member's hands and bag) is unchanged. Scenarios 1, 2 and 3 (the Premium Disc has no storage).
 
 **Core > Framework** (off unless a chosen item needs them; you can tick them by hand):
 - **New Attack Targetting** (first part). Artillery ranges 4 and 5: the reach of a weapon or spell whose range byte has 4 or 5 in its high digit is the plain diamond of that

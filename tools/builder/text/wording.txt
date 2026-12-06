@@ -784,13 +784,16 @@ item.hq-item-shop.summary	Adds an item kiosk to the HQ.
 item.hq-record.description	Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished.
 item.hq-record.name	HQ Record
 item.hq-record.summary	Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished.
+item.hq-sell.description	In the headquarters' storage, when you take an item out, press X on an item to sell it there instead of carrying it to a shop. You are asked first, with the item's name and the price; Yes sells one of them, No keeps it.\n\nYou get what a shop pays: 3/4 of the item's price, or the share set by Items retain value when that Tweak is on. The item goes into the shops' deals, as an item sold in a shop does. Items worth nothing (key items and the like) can't be sold. Scenarios 1, 2 and 3 alike (the Premium Disc has no storage).
+item.hq-sell.name	Sell from HQ storage
+item.hq-sell.summary	Press X on an item in the HQ's storage to sell it.
 item.hq-weapon-shop.description	Adds a weapon kiosk to the HQ.
 item.hq-weapon-shop.name	HQ Weapon Shop
 item.hq-weapon-shop.summary	Adds a weapon kiosk to the HQ.
 item.item-randomizer.description	Randomizes items within various pools and tiers.
 item.item-randomizer.name	Item Randomizer
 item.item-randomizer.summary	Randomizes items within various pools and tiers.
-item.items-retain-value.description	Choose how much of an item's price you lose when you sell it to a shop: 25 % as in the original game (you get 3/4 of the price back), down to 0 % (you get the full price back), in 5 % steps.\n\nEvery sale follows the setting: selling from the shop's menu, the old piece a shop offers to buy when a new one goes on, and the price shown in the sell list. Buying prices, the deals and the rare items offered on leaving are unchanged. Scenario 1's and 2's shops work the same way.
+item.items-retain-value.description	Choose how much of an item's price you lose when you sell it to a shop: 25 % as in the original game (you get 3/4 of the price back), down to 0 % (you get the full price back), in 5 % steps.\n\nEvery sale follows the setting: selling from the shop's menu, the old piece a shop offers to buy when a new one goes on, the price shown in the sell list, and an item sold from HQ storage (Sell from HQ storage). Buying prices, the deals and the rare items offered on leaving are unchanged. Scenario 1's and 2's shops work the same way.
 item.items-retain-value.name	Items retain value
 item.items-retain-value.setting.loss.choice.0	0 % (full price back)
 item.items-retain-value.setting.loss.choice.10	10 %
