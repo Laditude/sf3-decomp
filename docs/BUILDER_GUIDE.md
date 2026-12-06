@@ -772,7 +772,8 @@ points; the changed timing can make random events differ. The first read of ever
 - **Not tested on real hardware.** The cartridge's set-up (its ID check, its start word and the SCU's A-bus registers, from Sega's
   Saturn Technical Bulletin 47) is written but has only run in an emulator, which needs none of it. The copy speed is unmeasured; if the
   cartridge is slow the saving is smaller.
-- **Room.** It uses 0x22440000-0x227EFFFF; the Extended specials' cartridge steps keep their own 0x22400000-0x2243FFFF.
+- **Room.** It uses 0x22440000-0x227EFFFF; the cartridge's first 256 KB (0x22400000-0x2243FFFF) hold the directory table, the Extended
+  specials' cartridge steps and the room kept for the spell pack, the skill tree and code (the cartridge map: `ENGINE_NOTES.md` "The cartridge map").
 
 ## Faster scene changes (2 Dec 2026)
 

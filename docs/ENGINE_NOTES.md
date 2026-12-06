@@ -5032,6 +5032,45 @@ as it is.
   - *Expected effect* (study numbers, `Work/runs/agents/2026-11-30_combat1.md`): the exit's map (159-192 sectors, 1.6-1.8 s with seek on the all-in-one) and the entry's stage,
     pack and X045.BIN (about 1.2 s) from the second combat of a battle; copying 390 KB at 2-8 MB/s is 0.05-0.2 s. The first fill of the map is a synchronous copy of the
     same size in the load job (0.05-0.2 s without frames).
+- **The cartridge map** (cart1, 6 Dec 2026, branch cart-map; `decomp/include/cart_map.h`, the one place every cartridge address comes from; nothing of it measured on
+  real hardware). The 4 MB RAM cartridge: A-bus CS0, cache-through 0x22400000-0x227FFFFF, the cached mirror 0x02400000-0x027FFFFF; present when the ID byte 0x24FFFFFF
+  reads 0x5C (`CART_PRESENT()`).
+
+  | Range (cache-through) | Size | Name (`CART_*_ADDR`) | User |
+  |---|---|---|---|
+  | 0x22400000-0x2240FFFF | 64 KB | `GFS_DIR` | `BANK_DIR_ON_CART` (banks.h `BANK_DIR_CART`: GFS's directory table, when the builder finds the text banks too long for work RAM) |
+  | 0x22410000-0x2241FFFF | 64 KB | `SPECIALS` | `OPT_SPECIALS_CART` (registry_specials.h `SPEC_CART_ADDR`: the Extended specials' cartridge steps 120 / 300 / 512) |
+  | 0x22420000-0x22420FFF | 4 KB | `SPELL_ROWS` | the spell pack's spell rows (planned) |
+  | 0x22421000-0x224217FF | 2 KB | `SKILL_STATE` | the skill tree's state (planned) |
+  | 0x22421800-0x224227FF | 4 KB | `SKILL_TABLE` | the skill tree's table (planned) |
+  | 0x22422800-0x22423FFF | 6 KB | `BATTLE` | per-battle state: 64 units x 64 bytes, then the dead units' cells (planned) |
+  | 0x22424000-0x2243FFFF | 112 KB | `CODE` | the code block (`OPT_CART_CODE`) |
+  | 0x22440000-0x227EFFFF | 3.75 MB | `RC` | the read cache (`OPT_RAMCART_CACHE`: 1st.c `RC_HDR` / `RC_END`) |
+  | 0x227F0000-0x227FFFFF | 64 KB | (free) | |
+
+  Static asserts keep the ranges back to back, on 2,048-byte sectors and at the plan's sizes; the older users' own constants (`SPEC_CART_ADDR`, `BANK_DIR_CART`,
+  `RC_HDR` / `RC_END`) are asserted equal to the map's where they are defined (no byte changes).
+  - *0x22420000-0x2243FFFF was unused* before cart1: no C or tool names it (every spelling of the cached and cache-through addresses in the modules' C, LIB / LIBSYM, the
+    per-scene C of S1 / S2 / S3 / PD, EFFECT.BIN's and 1ST's C, tools/: only comments, docs and the SF3X research copies); in a Definitive image's 313 code files the
+    4-aligned words in the range are instruction pairs (0x22427204 = `mov.l r4,@r2; add #4,r2`), data, a jump thunk's literal half or 16.16 coordinates (X1LEMON's
+    0x02430000 = 579.0 for `x022_obj_move_frames`), none an address. In Beetle (`emu/cart_watch.py`: the cart-watch core's read bitmaps for the master, the slave and
+    DMA, a write bitmap and the execution coverage over the whole cartridge) a read-cache image read 299,180 and wrote 1,458,608 bytes of `RC` while booting and
+    loading the owner's save, and nothing touched 0x22420000-0x2243FFFF; the full real-play runs are cart1's handover jobs.
+  - *The code block* (`CART_CODE`): `_CART.BIN` (`tools/decomp/cart_build.py`; file 1208 = `CART_ID`, after Battle Skip's, the PD Standalone's the next free id),
+    linked to run at 0x02424000 (the cached mirror), loaded by `x002_main` right after the specials block (`CART_CODE_LOAD()`: 1ST's `s1st_load_file` 0x060124F4
+    (id, 0x22424000), only when `CART_PRESENT()`). Layout: +0 magic 'CRTC' 0x43525443, +4 version 1 (u16) and the table's count (u16), +8 the bytes used, +16-+63 a
+    run-time log (`CART_LOG(0..11)`), +64 the jump table (one cached-mirror address per `CART_FUNCS` entry, in that order), then the code and its read-only data; no
+    .data / .bss (cart_build refuses them, and undefined symbols). A call: `CART_CALL(name, ret, (args))(...)`, an indirect `jsr` through table entry
+    `CART_ID_name`, after `CART_CODE_READY()` (the ID byte and the magic). On the PC (`PLATFORM_PC`) the same source is the function itself (`CART_FN` = static
+    inline from its header), `CART_CODE_READY()` 1 and the load a no-op: SF3PC never runs SH-2 code from a cartridge.
+  - *Cost*: sh2emu (`emu/cart_code_sh2test.py`: the block loaded once, byte-identical, a 64-byte sum 8,224 from all three places) counts the same 650 instructions a
+    call from the cached mirror, the cache-through mirror and a copy in work RAM; it has no bus timing. Beetle's cycles (`CART_CODE_TEST`, `emu/cart_code_test.py`:
+    the free-running timer around 16 calls per place at each turn end, interrupts masked, and the core's cycle profile) are in cart1's handover. Real hardware:
+    unproven (the A-bus wait states on an instruction fetch, the cached mirror's 16-byte line fills).
+  - *Without the cartridge*: `CART_CODE` and `RAMCART_CACHE` read the ID byte and do nothing else; `SPECIALS_CART` and `BANK_DIR_ON_CART` have no check and no
+    set-up of their own, so an image with them needs the cartridge; the builder warns on the no-cartridge target (it does not refuse). The Technical Bulletin 47
+    set-up (A-bus registers, the cartridge's enable write) runs only in `RAMCART_CACHE`'s part of `s1st_cd_init`: `CART_CODE`, `SPECIALS_CART` and
+    `BANK_DIR_ON_CART` on real hardware rely on it (Beetle needs none).
 - **Re-reads at scene starts and combat exits (O85, 26 Nov 2026 p13d, CD-log read logs)**: ITEM_CG.DAT (to 0x002D0000) is
   read again at every combat exit on retail S3 too (battle 301: 14 reads, one a combat exit, `l_s3ret`): the original's
   own. The leader's sheet after the map at each scene start is the original's pattern too (retail S3: CBW07.CHP after
