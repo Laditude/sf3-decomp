@@ -708,6 +708,18 @@ yes stores it as an ordinary weapon, no keeps it. A quick version with no balanc
 upgraded weapons list, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the Premium Disc (they keep their own, old forge). The labels
 are four lines the build puts into the text banks.
 
+## Poison element (6 Dec 2026; Mods, planned: Developer Template only; 4MB only)
+
+A part of the spell pack. The game has room for an eighth element that nothing used; this mod makes it **Poison**. Charm, Demon King,
+Antidote and Acid Breath become Poison spells, for your characters and for monsters alike. A unit's Poison resistance lowers Poison
+damage the way the other resistances lower theirs; it does not change the chance of being poisoned. For now every class and monster
+has Poison resistance 0, so Demon King (Dark before) and Acid Breath (Fire before, Dark with the Acid Breath fix) hit units that resist
+Dark or Fire harder than they did. With **Resistance icons** on, the status page's MAGIC tab has an eighth column for Poison; its icon
+is a stand-in drawn by the project (a green drop with a skull) until the final one is chosen. The new Poison spells (Transference,
+Miasma, Bubonic Rot, Toxic Spray) come with the spell expansion later. Like the whole spell pack it is for builds with the 4 MB RAM
+cartridge: without the cartridge target the builder warns and offers it. Not built yet: your Poison resistances for the classes and
+monsters, and the Bestiary's Poison column.
+
 ## First-person view (4 Dec 2026; Core > Quality of life, available, off by default, in no preset)
 
 Outside battle, in towns and outdoor places, hold **B** and press **Y** to look through the leader's eyes; do it again for the
