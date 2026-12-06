@@ -29,6 +29,9 @@ LEVEL_FIELDS = ('range_max', 'range_min', 'area', 'mp', 'power')
 LEFT_OUT = {'Rockfall*': 'question SPL1 (the * rows)', 'Blizzard*': 'question SPL1 (the * rows)'}
 LEFT_OUT_LEVELS = {}
 SHEET_IDS = {'Blessing': 0x46, 'Rockfall*': 0x32}  # sheet names the game repeats (Blessing 0x46 / 0x49) or marks
+# the element byte (+2) of these rows is POISON_ELEMENT's (psn1, branch poison-element: Charm, Antidote, Acid Breath, Demon King): the
+# pack never writes it, so the two switches compose; the pack writes only the cells the CSV fills, never whole rows
+POISON_OWNED = {0x0F: 'Charm', 0x14: 'Antidote', 0x24: 'Acid Breath', 0x3F: 'Demon King'}
 
 
 def _int(v, what):
@@ -57,6 +60,8 @@ def read_changes(path=CSV):
                 if any(c[k] is not None for k in LEVEL_FIELDS + ('anim_level',)):
                     raise ValueError(f'{w}: a row without a level holds the element only')
                 if c['element'] is None: raise ValueError(f'{w}: nothing changed')
+                if c['id'] in POISON_OWNED:
+                    raise ValueError(f'{w}: {POISON_OWNED[c["id"]]}\'s element byte is POISON_ELEMENT\'s, not the spell pack\'s')
                 if not 0 <= c['element'] < len(ELEMENTS): raise ValueError(f'{w}: element {c["element"]} (0-{len(ELEMENTS) - 1})')
             else:
                 if not 1 <= c['level'] <= 4: raise ValueError(f'{w}: level {c["level"]} (1-4)')
