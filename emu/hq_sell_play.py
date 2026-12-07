@@ -193,7 +193,9 @@ class H(BP2.B2):
         self.run(30); self.shot('yes_after')
         c2 = self.counts([k])[k]
         g2 = self.gold()
-        self.check(g2 - g0 == expect, f'Yes: gold {g0} -> {g2} (paid {g2 - g0}, expected {expect})')
+        self.check(g2 == g0, f'Yes: the gold is not paid in the HQ ({g0} -> {g2})')
+        self.check(self.pending() == expect, f'Yes: the pending total (flag bytes 0x3D / 0x3F) is {self.pending()}, expected {expect}')
+        self.sold = expect
         self.check(c2[0] == c0[0] - 1, f'Yes: the depot holds {c2[0]} of {k:#x} (was {c0[0]})')
         self.check(c2[1] == c0[1] + (1 if rare[k] else 0), f'Yes: the deals hold {c2[1]} (was {c0[1]}; rare {rare[k]})')
         self.check(SALE_SOUND in fx, f'Yes: the effects queued {[hex(x) for x in fx]} include the sale sound {SALE_SOUND:#x}')
@@ -224,6 +226,48 @@ class H(BP2.B2):
         self.run(30); self.shot('zero_after')
         z1 = self.counts([z])[z]
         self.check(back is not None and z1 == z0 and self.gold() == g3, f'refused: the list back, depot {z1[0]} (was {z0[0]}), gold {self.gold()} (was {g3})')
+        self.leave(a, k, ks2, g0)
+
+    def pending(self):
+        return self.h.read(0x06030FA0 + 0x3D, 1)[0] | self.h.read(0x06030FA0 + 0x3F, 1)[0] << 8
+
+    def save_test(self, tag):
+        """x002_save (export 30) run in sh2emu on a copy of the state: the pending bytes are in the save's flag block (+0x1AC)"""
+        from beetle import load
+        f = os.path.join(self.a.out, 'save.state')
+        open(f, 'wb').write(self.h.state_bytes())
+        c = load(f); c = c[0] if isinstance(c, tuple) else c
+        buf = 0x00240000
+        c.call(0x0602B304, buf)
+        raw = c.read(buf + 0x1AC + 0x3D, 1)[0] | c.read(buf + 0x1AC + 0x3F, 1)[0] << 8
+        self.check(raw == self.pending(), f'{tag}: a save made now holds the pending total {raw} (the game's {self.pending()})')
+
+    def leave(self, a, k, ks2, g0):
+        """a second sale, then the HQ left (SYNTHETIC: the scene asked for again by a request, the loop's scene change is the same as the
+        exit's): the gold unchanged on the black screen's window, a button, the gold raised by both prices, the total 0"""
+        h = self.h
+        ks3 = self.kinds()
+        j = next((i for i, x in enumerate(ks3) if struct.unpack_from('>H', self.row(x), 0)[0] and x != k), None)
+        if j is None: j = next((i for i, x in enumerate(ks3) if struct.unpack_from('>H', self.row(x), 0)[0]), None)
+        if j is None: return self.check(False, 'no second item worth something to sell')
+        k2 = ks3[j]
+        e2 = struct.unpack_from('>H', self.row(k2), 0)[0] * 3 // 4
+        cur = min(max(ks2.index(k) if k in ks2 else 0, 0), len(ks3) - 1)
+        g1 = self.gold()
+        self.x_on(j - cur, 'yes2')
+        self.pump(self.question_up, 900, 'the question (3)')
+        self.tap(self.talk, 3); self.run(200)
+        self.check(self.gold() == g1 and self.pending() == self.sold + e2, f'second sale: gold {self.gold()} (was {g1}), pending {self.pending()} (expected {self.sold + e2})')
+        self.save_test('in the HQ with the total pending')
+        total = self.sold + e2
+        self.back_to_menu('before leaving'); self.tap(self.back, 10); self.run(60)
+        at = self.request(self.scene_back, 0)
+        self.say(f'SYNTHETIC: the HQ left by a scene request to row {self.scene_back} (now {at})')
+        self.run(240); self.shot('leave_window'); self.run(120); self.shot('leave_window_late')
+        self.check(self.gold() == g1 and self.pending() == total, f'on the leave window the gold is still {self.gold()} (was {g1}), pending {self.pending()}')
+        self.tap(self.talk, 6); self.run(300); self.shot('leave_after')
+        self.check(self.gold() == min(999999, g1 + total) and self.pending() == 0,
+                   f'after the button: gold {self.gold()} (expected {min(999999, g1 + total)}), pending {self.pending()}')
 
 
 def main():
