@@ -21,6 +21,9 @@
 #include "hp_display.h"    /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the summary and the page */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: the unit's eight slots (SS_ID, SS_LV): the magic page lists the first four filled */
+#if OPT_SKILL_TREE
+#include "skill_tab.h"     /* OPT_SKILL_TREE: the SKILL tab (its code is in the cartridge block; this file only calls it) */
+#endif
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -166,7 +169,7 @@
  * switch (HIDDEN_STATS is not built yet; HIDDEN_HP is hp_display.h's: STAT_HPMP and x017_unit_stats) */
 #if OPT_ENEMY_STATUS
 #define ES_FLAG             (*(u8 *)0x0608D899)
-#define ES_LAST             (ES_FLAG ? 2 : 3)
+#define ES_LAST_BASE        (ES_FLAG ? 2 : 3)
 #define ES_MON(u)           ((u) > 59)
 #define ES_ENEMY(u)         ((u) > 59 || x002_record(u)[0x97])
 #if defined(OPT_HIDDEN_STATS) && OPT_HIDDEN_STATS
@@ -175,7 +178,21 @@
 #define ES_PAGES_OFF        0
 #endif
 #else
-#define ES_LAST             3
+#define ES_LAST_BASE        3
+#endif
+#if OPT_SKILL_TREE
+/* OPT_SKILL_TREE (Skill Tree phase 3): the status window's fifth tab, SKILL (tab 4), the pages' last when the build has the cartridge
+ * block loaded and no battle runs (flag 0x103: SK4 A, no spending in battle), and not for an enemy's three pages (ES_LAST 2). Its
+ * code and data are in the cartridge block (skill_tab.h: skill_tab(win, unit, mode, arg)); X017 holds this hook, the tab bar's
+ * name, the page case and the freeing of the sprites it draws (SK_TAB_SHOWN: the tab's own flag in the cartridge, 1 while shown,
+ * reset when the status page opens). */
+#define SK_TAB_ON()         (ES_LAST_BASE == 3 && CART_CODE_READY() && x002_flag(0x103) != 1)
+#define ES_LAST             (SK_TAB_ON() ? 4 : ES_LAST_BASE)
+#define SK_TAB(win, unit, mode, arg)    CART_CALL(skill_tab, s32, (u32, s32, s32, s32))(win, unit, mode, arg)
+#define SK_TAB_SHOWN()      (CART_PRESENT() && SKT_MEM(0) == 1)
+#define SK_TAB_RESET()      do { if (CART_PRESENT()) SKT_MEM(0) = 0; } while (0)
+#else
+#define ES_LAST             ES_LAST_BASE
 #endif
 
 /* text inside the code range (strings the text calls take): data, so KEEP() ends the slot before each and its
@@ -1300,6 +1317,9 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
 #if OPT_ENEMY_STATUS
     u8 fl = ES_FLAG;                            /* 1 an enemy, 2 an enemy with no portrait (x017_unit_pages) */
 #endif
+#if OPT_SKILL_TREE
+    SK_TAB_RESET();
+#endif
     SHOWN_ST = 0;
     SHOWN_MG = 0;
     SHOWN_IT = 0;
@@ -1370,6 +1390,9 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
     r = 1;
     for (;;) {
         if (r == 1 || r == 3) {
+#if OPT_SKILL_TREE
+            if (PAGE_MODE != 4 && SK_TAB_SHOWN()) SK_TAB(wp, unit, 1, 0);      /* leaving the SKILL tab: its sprites freed */
+#endif
             x017_page_part(wt, unit, 4);
             switch (PAGE_MODE) {
             case 0:
@@ -1470,6 +1493,28 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
                 x017_page_friends(wd, unit, 4);
                 x017_page_cursor(wp, 72, 12, 0x87, 33, 4);
                 break;
+#if OPT_SKILL_TREE
+            case 4:
+                x017_page_desc(wd, unit, 4);            /* (clears the description) */
+                if (open_f == 1) {
+                    x003_window_close_se(wff);
+                    x003_window_close_se(wfn);
+                    s1st_frame_wait(1);
+                    s1st_text_free(FACE2_REC[1]);
+                    open_f = 0;
+                }
+                if (open_a == 1) x003_window_close_se(wa);
+                if (open_b == 1) x003_window_close_se(wb);
+                if (open_a == 1 || open_b == 1) s1st_frame_wait(2);
+                open_a = 0;
+                open_b = 0;
+                if (PCUR) x003_export34(PCUR);
+                PCUR = 0;
+                x017_page_clear(wp, 0);
+                x017_page_head(wp, unit);
+                SK_TAB(wp, unit, 0, 0);
+                break;
+#endif
             }
             r = 0;
         }
@@ -1529,6 +1574,9 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
         }
     }
     if (PCUR) x003_export34(PCUR);
+#if OPT_SKILL_TREE
+    if (SK_TAB_SHOWN()) SK_TAB(wp, unit, 1, 0);
+#endif
     x003_window_close_se(wp);
     if (open_a == 1) x003_window_close_se(wa);
     if (open_b == 1) x003_window_close_se(wb);
@@ -1671,6 +1719,12 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
             x003_colour(5);
             x += TRV(X017_TAB_ADV) + w;         /* the translation's: x += 13 + w, at (x - 11, -3) */
             if (PAGE_MODE == k) x003_style_reset();
+#if OPT_SKILL_TREE
+            if (k == 4) {                       /* the SKILL tab's name (drawn by the cartridge block) */
+                w = SK_TAB(win, x + TRV(X017_TAB_XOFS), 2, TRV(X017_TAB_Y));
+                continue;
+            }
+#endif
             x003_text_at(0x99 + k, win, x + TRV(X017_TAB_XOFS), TRV(X017_TAB_Y));
             w = x003_msg_width(0x99 + k);
         }

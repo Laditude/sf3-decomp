@@ -1086,6 +1086,10 @@ item.skill-tree.setting.join.choice.random	Random
 item.skill-tree.setting.join.choice.unassigned	Unassigned
 item.skill-tree.setting.join.help	A character who joins above level 1, or a game saved before the skill tree, starts with the points of the levels already gained. Random spends them at random (one skill with levels filled first, then the rest over the open skills); Unassigned keeps them for you to spend. Until the skill tab exists both keep the points unspent.
 item.skill-tree.setting.join.label	Points of characters who join late
+item.skill-tree.setting.view.choice.all	Skill Tree item, View choice
+item.skill-tree.setting.view.choice.open	Skill Tree item, View choice
+item.skill-tree.setting.view.help	Skill Tree item, the View setting
+item.skill-tree.setting.view.label	Skill Tree item, the View setting
 item.skill-tree.summary	Every character earns a skill point for each level gained, and spends the points in five skill trees. (4MB only; the first part: points are earned and saved.)
 item.snd-33rd-layer-fix.changes	A 33rd layer on one key is refused before it is stored
 item.snd-33rd-layer-fix.description	A key matched by 33 layers wrote the 33rd entry past the layer list before the overflow check. The fix checks first. No tone has more than 5 layers on a key.
