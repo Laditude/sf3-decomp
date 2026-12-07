@@ -40,16 +40,18 @@
 _Static_assert(SKT_STATE >= SK_BYTES + 60 && SKT_STATE + 16 <= CART_SKILL_STATE_BYTES, "skill tab: its state's place");
 
 /* the page window's drawing: where (window pixels; the head above y 54 is X017's) */
-#define SKT_ROW_Y       58                              /* the first tree row */
-#define SKT_ROW_H       22                              /* the rows' pitch: five rows end at 58 + 4 * 22 + 16 = 162 of the window's 168 */
+#define SKT_ROW_Y       72                              /* the first tree row (play: the head's "L" line ends at about 56 on a sprite's scale, so the rows start under it) */
+#define SKT_ROW_H       20                              /* the rows' pitch: five rows end at 72 + 4 * 20 + 16 = 168 of the window's 168 */
 #define SKT_LABEL_X     2
-#define SKT_COL_X       56                              /* the first tier's frame; the next 54 on */
-#define SKT_COL_W       54
+#define SKT_LABEL_DY    (-9)                            /* a text's y is 13 below a sprite's of the same y (play, 7 Dec: the window's text origin lies lower): the label's offset to the frame's centre */
+#define SKT_COL_X       64                              /* the first tier's frame; the next 56 on (the 6-letter names end at about 56) */
+#define SKT_COL_W       56
 #define SKT_FRAME       16                              /* a frame's size on the page: the game's 24 x 24 at 2/3 */
 #define SKT_FRAME_SCALE 0xAAAA
-#define SKT_GEM_X       18                              /* a gem stack's x beside its frame; each gem 8 x 4, 4 px apart */
+#define SKT_GEM_X       14                              /* a gem stack's x beside its frame; each gem 8 x 4, 4 px apart */
 #define SKT_GEM_SCALE   0x8000
 #define SKT_GEM_PITCH   4
+#define SKT_GEM_DY      (-6)                            /* a scaled sprite is placed by its centre: the stack drawn 6 px low beside its frame (play), moved up */
 #define SKT_LOCK_SCALE  0x8000                          /* the locked look (all visible, not open): the frame at half size, no gems */
 /* the buffers the game decompresses its menu images to (X017 x017_unit_view / x017_page_magic): the level marks (16 x 8 each, three) and
  * the icon frame (24 x 24) */
@@ -141,7 +143,7 @@ CART_FN s32 skill_tab(u32 win, s32 unit, s32 mode, s32 arg)
     SKT_MEM(0) = 1;
     for (tree = 0; tree < 5; tree++) {
         y = SKT_ROW_Y + SKT_ROW_H * tree;
-        SKT_STRING((u32)skt_tree_names[tree], win, SKT_LABEL_X, y + 4);
+        SKT_STRING((u32)skt_tree_names[tree], win, SKT_LABEL_X, y + SKT_LABEL_DY);
         prev_ok = 1;
         for (step = 0; step < 3; step++) {
             slot = 3 * tree + step;
@@ -162,11 +164,11 @@ CART_FN s32 skill_tab(u32 win, s32 unit, s32 mode, s32 arg)
             if (skt_sprite(win, x, y, lay[2], 24, 24, SKT_FRAME_SCALE)) { rc = -1; break; }
             if (kind == 1) {                            /* four places, the lowest level at the bottom */
                 for (i = 0; i < 4; i++)
-                    if (skt_sprite(win, x + SKT_GEM_X, y + SKT_GEM_PITCH * (3 - i), i < nib ? lay[0] : lay[1], 16, 8, SKT_GEM_SCALE)) { rc = -1; break; }
+                    if (skt_sprite(win, x + SKT_GEM_X, y + SKT_GEM_DY + SKT_GEM_PITCH * (3 - i), i < nib ? lay[0] : lay[1], 16, 8, SKT_GEM_SCALE)) { rc = -1; break; }
             } else {                                    /* a choice: the picked options, one gem each */
                 for (i = n = 0, m = 1; i < 4; i++, m <<= 1)
                     if (nib & m) {
-                        if (skt_sprite(win, x + SKT_GEM_X, y + SKT_GEM_PITCH * (3 - n), lay[0], 16, 8, SKT_GEM_SCALE)) { rc = -1; break; }
+                        if (skt_sprite(win, x + SKT_GEM_X, y + SKT_GEM_DY + SKT_GEM_PITCH * (3 - n), lay[0], 16, 8, SKT_GEM_SCALE)) { rc = -1; break; }
                         n++;
                     }
             }
