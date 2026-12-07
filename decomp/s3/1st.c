@@ -1346,11 +1346,17 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
         } else if (rcok && (MEM32(rec + 28) == 1 || MEM32(rec + 28) == 2) && bytes >= (s32)MEM32(rec + 12)) \
             rc_store(rec)                    /* a first read: kept before its callback may change it */
 #define RC_UNLESS_CACHED  if (!rcdone)
+/* THE COPY'S DESTINATION IS WRITTEN AT ITS CACHED ADDRESS (rcx1, 7 Dec 2026), not through the cache-through mirror (0x20000000 +) that the
+ * cartridge side and rc_store's reads use. The SH-2's 4 KB cache is write-through and does not allocate on a write miss: a store at the
+ * cached address updates a line the CPU holds and goes on to memory, so the CPU sees what was copied, as it does after GFS's own CPU
+ * copy. A store through the mirror leaves any line the CPU still holds for the destination stale: X014's model header (file 880
+ * at 0x060A0000, whose first 16-byte line the CPU held from an earlier read of that buffer) was parsed as 0x14, 3, 0x2400 instead of
+ * 0x800, 0x30C, 0x800, the first part was asked 0x2400 bytes and the stream fell out of step ("CD READ ERROR" 300 frames later). */
 #define RC_JOB_HIT        if (rcok && MEM32(rec + 28) >= RC_ENT) {  /* a file in the cache: copied from the cartridge, no disc read */ \
             u32 e = MEM32(rec + 28); \
             RC_W(12) = rec; \
             RC_W(16) = MEM32(e + 20); \
-            RC_W(20) = (MEM32(rec + 4) & 0x0FFFFFFF) | 0x20000000; \
+            RC_W(20) = MEM32(rec + 4) & 0x0FFFFFFF; \
             RC_W(24) = MEM32(e + 16); \
             RC_W(28) = MEM32(e + 16); \
             rchit = 1; \
