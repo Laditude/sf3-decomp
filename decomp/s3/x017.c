@@ -190,11 +190,17 @@
 #define ES_LAST             (SK_TAB_ON() ? 4 : ES_LAST_BASE)
 #define SK_TAB(win, unit, mode, arg)    CART_CALL(skill_tab, s32, (u32, s32, s32, s32))(win, unit, mode, arg)
 #define SK_TAB_SHOWN()      (CART_PRESENT() && SKT_MEM(0) == 1)
-#define SK_TAB_TIGHT()      (ES_LAST == 4 ? 8 : 0)   /* five names do not fit the 232-wide bar at the game's gaps (play, 7 Dec) */
+/* the SKILL tab's head is ONE line (mockup M5-3: name, class, LV across the top): X017 draws the name at y 18 (a glyph's top is the window y
+ * + 17), the cartridge block draws the class (message id passed) and the LV after it. The tab bar's five words are drawn by the block too
+ * (mode 4: the translation's gap and offsets packed in the argument; FRIEND for FRIENDSHIP and SKILL, gaps of 9: mockup M1-5) */
+#define HD_ON               (PAGE_MODE == 4)
+#define HD_Y1               (SKT_HEAD_Y - SKT_TXT_OY)
+#define SK_TAB_BAR_ARG      ((TRV(X017_TAB_ADV) & 0xFF) | (TRV(X017_TAB_XOFS) & 0xFF) << 8 | (TRV(X017_TAB_Y) & 0xFF) << 16)
 #define SK_TAB_RESET()      do { if (CART_PRESENT()) SKT_MEM(0) = 0; } while (0)
 #else
 #define ES_LAST             ES_LAST_BASE
-#define SK_TAB_TIGHT()      0
+#define HD_ON               0
+#define HD_Y1               0
 #endif
 
 /* text inside the code range (strings the text calls take): data, so KEEP() ends the slot before each and its
@@ -1514,7 +1520,7 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
                 PCUR = 0;
                 x017_page_clear(wp, 0);
                 x017_page_head(wp, unit);
-                SK_TAB(wp, unit, 0, 0);
+                SK_TAB(wp, unit, 0, CLS_NAME(x002_record(unit)) + 0x19F);
                 break;
 #endif
             }
@@ -1717,16 +1723,17 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
     case 4:
         x003_export8(win, 0, 0, 0x12C, 12);
         x003_style_reset();
-        for (k = 0; k <= ES_LAST; k++) {
-            x003_colour(5);
-            x += TRV(X017_TAB_ADV) - SK_TAB_TIGHT() + w;    /* the translation's: x += 13 + w, at (x - 11, -3) */
-            if (PAGE_MODE == k) x003_style_reset();
+        y = ES_LAST;
 #if OPT_SKILL_TREE
-            if (k == 4) {                       /* the SKILL tab's name (drawn by the cartridge block) */
-                w = SK_TAB(win, x + TRV(X017_TAB_XOFS), 2, TRV(X017_TAB_Y));
-                continue;
-            }
+        if (y == 4) {                           /* five tabs: the cartridge block draws the bar's words (FRIEND, SKILL; gaps of 9) */
+            SK_TAB(win, PAGE_MODE, 4, SK_TAB_BAR_ARG);
+            break;
+        }
 #endif
+        for (k = 0; k <= y; k++) {
+            x003_colour(5);
+            x += TRV(X017_TAB_ADV) + w;    /* the translation's: x += 13 + w, at (x - 11, -3) */
+            if (PAGE_MODE == k) x003_style_reset();
             x003_text_at(0x99 + k, win, x + TRV(X017_TAB_XOFS), TRV(X017_TAB_Y));
             w = x003_msg_width(0x99 + k);
         }
@@ -2501,7 +2508,7 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
 {
     s8 st[4];
     u8 *r = x002_record(unit);
-    s32 c;
+    s32 c, h = HD_ON;                           /* (OPT_SKILL_TREE: the SKILL tab's head is one line: the name only here) */
     x003_style_reset();
 #if OPT_ENEMY_STATUS
     if (*(s16 *)(r + 0x82) > 0) {               /* (the record kept: this function has no room for a second call) */
@@ -2512,7 +2519,7 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
     } else
         x003_colour(3);
     x017_name_arg(unit, 0);
-    x003_text_at(0x137, win, 4, 20);
+    x003_text_at(0x137, win, 4, h ? HD_Y1 : 20);
     x003_style_reset();
 #if OPT_ENEMY_STATUS
     c = CLS_NAME(r);
@@ -2522,13 +2529,15 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
     if (PAGE_MODE == 2)
         x017_page_range(win, unit);
     else {
+        if (!h) {
 #if OPT_ENEMY_STATUS
-        if (!ES_MON(unit))                      /* (a monster has no class: the line stays blank) */
+            if (!ES_MON(unit))                  /* (a monster has no class: the line stays blank) */
 #endif
-        x003_text_at(c + 0x19F, win, 4, 33);
-        x003_string(S_LV, win, 4, 46);
-        x003_number_style(8);
-        x003_number(r[0x13], 2, win, 46, 46);
+            x003_text_at(c + 0x19F, win, 4, 33);
+            x003_string(S_LV, win, 4, 46);
+            x003_number_style(8);
+            x003_number(r[0x13], 2, win, 46, 46);
+        }
     }
 }
 
