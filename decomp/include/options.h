@@ -1259,8 +1259,12 @@
  *  - X017 x017_ri_rows (with RESISTANCE_ICONS): the eighth column, the Poison icon over record +0x94 ("Psn" when the bank's icon
  *    block has no Poison icon);
  *  - X003 x003_char: a ninth icon code, ICON_POISON (text_icons.h), its LUT row in the icon block's +7;
- *  - the text step (tools/text/item_text.py): the Poison icon in the icon block (tools/text/poison_icon.py: a placeholder drawn
- *    by the project until the owner picks one).
+ *  - the text step (tools/text/item_text.py): the Poison icon in the icon block (tools/text/poison_icon.py; the owner's round 95,
+ *    1A: the game's Poison status skull, S3's status icon 6, recoloured to greens and centred in the element icons' 16 x 16
+ *    square, made at build time from the player's S3 disc);
+ *  - the HQ Bestiary (decomp/s3/bestiary.c, with HQ_BESTIARY; round 95, 2A): the main screen's resistance row has eight columns
+ *    of 38 from x 8, Poison last (X019 row +0x13) under its icon (psn_head: "Psn" without it); the record's MAGIC tab an eighth
+ *    word "Psn" after "Drk" (the gaps shrink from 5 only if the eight would pass the page);
  *  - the build's data pass (tools/data/poison_res.py; hybrid.py poison_pass, banks_build.py poison_modules / battle_builds / the
  *    monster bank's rows): every class row and monster record whose Poison resistance is 0 (all, on the four discs) gets the
  *    average of its own Dark, Wind and Ice, rounded to the nearest percent (the owner's SPL9, 6 Dec 2026), from the player's disc;

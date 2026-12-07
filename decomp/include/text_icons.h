@@ -70,7 +70,8 @@
 #define ICON_CURSE          (ICON_CODE0 + 6)
 #define ICON_EARTH          (ICON_CODE0 + 7)        /* the Earth icon, made at build time from S1's Ice crystal and the user's Negate tile
                                                        (tools/text/earth_icon.py); without the tile the count stops at 7 */
-#define ICON_POISON         (ICON_CODE0 + 8)        /* OPT_POISON_ELEMENT: the Poison element's icon (tools/text/poison_icon.py, a
-                                                       placeholder drawn by the project); its row at the block's +7 */
+#define ICON_POISON         (ICON_CODE0 + 8)        /* OPT_POISON_ELEMENT: the Poison element's icon (tools/text/poison_icon.py: S3's
+                                                       Poison status skull recoloured, made at build time); its row at the
+                                                       block's +7 */
 
 #endif
