@@ -190,9 +190,11 @@
 #define ES_LAST             (SK_TAB_ON() ? 4 : ES_LAST_BASE)
 #define SK_TAB(win, unit, mode, arg)    CART_CALL(skill_tab, s32, (u32, s32, s32, s32))(win, unit, mode, arg)
 #define SK_TAB_SHOWN()      (CART_PRESENT() && SKT_MEM(0) == 1)
+#define SK_TAB_TIGHT()      (ES_LAST == 4 ? 8 : 0)   /* five names do not fit the 232-wide bar at the game's gaps (play, 7 Dec) */
 #define SK_TAB_RESET()      do { if (CART_PRESENT()) SKT_MEM(0) = 0; } while (0)
 #else
 #define ES_LAST             ES_LAST_BASE
+#define SK_TAB_TIGHT()      0
 #endif
 
 /* text inside the code range (strings the text calls take): data, so KEEP() ends the slot before each and its
@@ -1717,7 +1719,7 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
         x003_style_reset();
         for (k = 0; k <= ES_LAST; k++) {
             x003_colour(5);
-            x += TRV(X017_TAB_ADV) + w;         /* the translation's: x += 13 + w, at (x - 11, -3) */
+            x += TRV(X017_TAB_ADV) - SK_TAB_TIGHT() + w;    /* the translation's: x += 13 + w, at (x - 11, -3) */
             if (PAGE_MODE == k) x003_style_reset();
 #if OPT_SKILL_TREE
             if (k == 4) {                       /* the SKILL tab's name (drawn by the cartridge block) */
