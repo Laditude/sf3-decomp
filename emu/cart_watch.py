@@ -3,13 +3,16 @@ core with the 4 MB RAM cartridge in, and at the end report what touched each ran
 the slave and DMA (both SH-2 DMACs and the SCU's A-bus reads) read as data, the bytes anyone wrote (CPUs, DMA, the SCU DSP), and the
 instructions either CPU executed there. A free-space claim must hold for readers as well as writers (memory rule "free-space evidence").
 
-    python -I emu/cart_watch.py OUT_DIR [--range LO-HI] [--prof] SCRIPT.py ARGS...
+    python -I emu/cart_watch.py OUT_DIR [--range LO-HI | --image X.cue] [--prof] SCRIPT.py ARGS...
 
 The core: D:/SF3Sync/toolchain/beetle-saturn-cartwatch (tools/tracecore/README.md "Cart watch"; SF3_CART_CORE overrides): the
 profile core plus a read bitmap per reader and a write bitmap over the whole cartridge (bus 0x02400000-0x027FFFFF: the cached and
 cache-through areas are one RAM, both counted). Every Host the script makes gets the core and the option 'Extended RAM (4MB)'.
-The marks accumulate from power-on over every Host (a retro_reset keeps them); writes into --range (default the proven range
-0x22420000-0x2243FFFF) are also logged with the writing instruction. --prof: the cycle profile (flag 128) summed by address for the
+The marks accumulate from power-on over every Host (a retro_reset keeps them). THE RULE (ca3, 7 Dec 2026): a range of the map may be used
+when a switch that is on in the image owns it (decomp/include/cart_map.h CART_OWNERS_*; the switches from the builder's sidecar
+X.sf3sync.json next to the image, found from --image or the script's own arguments); every other range must stay untouched, and writes
+into those are logged with the writing instruction. --range LO-HI: the old fixed rule (that range alone, owners ignored), also the
+rule when no sidecar is found (22420000-2243FFFF). --prof: the cycle profile (flag 128) summed by address for the
 cartridge and work RAM-H (OUT_DIR/prof.json), for emu/cart_code_test.py.
 Writes OUT_DIR/cart_watch.txt (a line per map range: bytes read by each reader, written, executed; then the range's writers) and
 OUT_DIR/cart_watch.json. Exit status: the script's, or 3 when anything read, wrote or ran in --range."""
@@ -32,6 +35,35 @@ def cart_ranges():
         out.append((n, v[f'CART_{n}_ADDR'], v[f'CART_{n}_ADDR'] + v[f'CART_{n}_BYTES']))
     out += [('RC', v['CART_RC_ADDR'], v['CART_RC_END']), ('free tail', v['CART_RC_END'], v['CART_END'])]
     return out
+
+
+def cart_owners():
+    """{range name: [switches]} of cart_map.h's CART_OWNERS_* lines (the free tail is 'free tail'): the switches that own a range"""
+    t = open(os.path.join(ROOT, 'decomp', 'include', 'cart_map.h'), encoding='utf-8').read()
+    return {('free tail' if n == 'FREE' else n): x.split() for n, x in re.findall(r'#define\s+CART_OWNERS_(\w+)\s+"([^"]*)"', t)}
+
+
+def image_switches(args, explicit=None):
+    """the build's switches that are on, by the builder's sidecar next to the image (SF3Sync X.sf3sync.json): the --image argument, else
+    the first argument of the script's that names an image (X.cue, or X whose sidecar exists). None when no sidecar is found."""
+    cands = [explicit] if explicit else list(args)
+    for a in cands:
+        for base in (a[:-4] if a.lower().endswith('.cue') else a,):
+            f = base + '.sf3sync.json'
+            if os.path.isfile(f):
+                sw = json.load(open(f, encoding='utf-8')).get('switches', [])
+                on = set()
+                for x in sw:
+                    n, _, val = x.partition('=')
+                    if val in ('', '1') or (val.lstrip('-').isdigit() and int(val) != 0): on.add(n)
+                return on, f
+    return None, None
+
+
+def forbidden(on):
+    """[(name, lo, hi)] the map's ranges no switch that is on owns (all of them when the switches are unknown)"""
+    own = cart_owners()
+    return [(n, a0, a1) for n, a0, a1 in cart_ranges() if not (on and any(w in on for w in own.get(n, [])))]
 
 
 def runs(bits, lo, hi):
@@ -57,11 +89,15 @@ def main():
     import libretro_host as LH
     outd = sys.argv[1]
     args = sys.argv[2:]
-    lo, hi, prof = 0x22420000, 0x22440000, False
+    lo, hi, prof, image, explicit = 0x22420000, 0x22440000, False, None, None
     while args and args[0].startswith('--'):
-        if args[0] == '--range': lo, hi = (int(x, 16) for x in args[1].split('-')); args = args[2:]
+        if args[0] == '--range': lo, hi = (int(x, 16) for x in args[1].split('-')); explicit = [('--range', lo, hi)]; args = args[2:]
+        elif args[0] == '--image': image = args[1]; args = args[2:]
         elif args[0] == '--prof': prof = True; args = args[1:]
         else: break
+    on, sidecar = image_switches(args[1:], image)
+    forbid = explicit or (forbidden(on) if on is not None else [('proven range', lo, hi)])               # the rule: every range no switch of the build owns stays untouched (or --range's)
+    if forbid: lo, hi = min(f[1] for f in forbid), max(f[2] for f in forbid)      # (the write log's window: the hull)
     os.makedirs(outd, exist_ok=True)
     script = os.path.abspath(args[0]); sys.argv = [script] + args[1:]
     st = dict(armed=False, writes=[], f=0, host=None, prof={})
@@ -144,21 +180,28 @@ def main():
                 c = [count(rd[0], o0, o1), count(rd[1], o0, o1), count(rd[2], o0, o1), count(wr, o0, o1), count(ex, o0, o1)]
                 res[name] = dict(lo=a0, hi=a1, master=c[0], slave=c[1], dma=c[2], written=c[3], executed=c[4])
                 lines.append(f'{name:12} {a0:08X}-{a1 - 1:08X} {c[0]:11,} {c[1]:11,} {c[2]:9,} {c[3]:11,} {c[4]:9,}')
-            o0, o1 = (lo & 0x0FFFFFFF) - CART_BASE, (hi & 0x0FFFFFFF) - CART_BASE
             touched = {}
+            lines.append('the rule: ' + (f'{explicit[0][1]:08X}-{explicit[0][2] - 1:08X} (--range)' if explicit else
+                         (f'every range no switch of the build owns (switches from {os.path.basename(sidecar)}: on = '
+                          + ', '.join(sorted(on & {w for v in cart_owners().values() for w in v})) + ')') if on is not None else
+                         'no sidecar found: the old fixed range 22420000-2243FFFF') + '; held: ' + (', '.join(f[0] for f in forbid) or 'none'))
             for k, bm in (('master reads', rd[0]), ('slave reads', rd[1]), ('DMA reads', rd[2]), ('writes', wr), ('executed', ex)):
-                rr = runs(bm, o0, o1)
+                rr = []
+                for fn, f0, f1 in forbid:
+                    rr += runs(bm, (f0 & 0x0FFFFFFF) - CART_BASE, (f1 & 0x0FFFFFFF) - CART_BASE)
                 touched[k] = [[CART_BASE + 0x20000000 + x, CART_BASE + 0x20000000 + y] for x, y in rr]
-                lines.append(f'{lo:08X}-{hi - 1:08X} {k}: ' + (', '.join(f'{CART_BASE + 0x20000000 + x:08X}-{CART_BASE + 0x20000000 + y:08X}'
-                                                                         for x, y in rr[:24]) + (' ...' if len(rr) > 24 else '') or 'none'))
+                lines.append(f'held ranges {k}: ' + (', '.join(f'{CART_BASE + 0x20000000 + x:08X}-{CART_BASE + 0x20000000 + y:08X}'
+                                                              for x, y in rr[:24]) + (' ...' if len(rr) > 24 else '') or 'none'))
+            inf = lambda a: any((f0 & 0x0FFFFFFF) <= a < (f1 & 0x0FFFFFFF) for _, f0, f1 in forbid)
+            st['writes'] = [x for x in st['writes'] if inf(x[3] & 0x0FFFFFFF)]
             pcs = {}
             for x in st['writes']: pcs[x[2]] = pcs.get(x[2], 0) + 1
-            lines.append(f'writes logged in {lo:08X}-{hi - 1:08X}: {len(st["writes"])}' + (' by pc ' + ', '.join(
+            lines.append(f'writes logged in the held ranges: {len(st["writes"])}' + (' by pc ' + ', '.join(
                 f'{a:08X} x{n}' for a, n in sorted(pcs.items(), key=lambda t: -t[1])[:20]) if pcs else ''))
             lines += ['  f%d who %d size %d pc %08X addr %08X value %08X pr %08X' % (x[0], x[1] & 0xFF, x[1] >> 8, x[2], x[3], x[4], x[5])
                       for x in st['writes'][:20]]
             open(os.path.join(outd, 'cart_watch.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
-            json.dump(dict(frames=st['f'], ranges=res, range=[lo, hi], touched=touched, writes=st['writes'][:2000]),
+            json.dump(dict(frames=st['f'], ranges=res, range=[lo, hi], held=[f[0] for f in forbid], switches=sorted(on) if on is not None else None, touched=touched, writes=st['writes'][:2000]),
                       open(os.path.join(outd, 'cart_watch.json'), 'w', encoding='utf-8'), indent=1)
             if prof:
                 json.dump({f'{w}:{a:08X}': v for (w, a), v in sorted(st['prof'].items())},
