@@ -1344,6 +1344,51 @@ def specials_limit(extra=0, fits=None):
     return lim
 
 
+_SPLB = {}
+
+
+def spells_block_tool():
+    """tools/data/spells_block.py, imported once; None without the repo"""
+    if 'm' not in _SPLB:
+        saved = list(sys.path)
+        try:
+            d = app_paths.repo_path('tools', 'data')
+            if not d: raise ImportError('no repo')
+            sys.path.insert(0, d)
+            import spells_block
+            _SPLB['m'] = spells_block
+        except Exception:
+            _SPLB['m'] = None
+        finally:
+            sys.path[:] = saved
+    return _SPLB['m']
+
+
+def spells_limit():
+    """the limits row of the Extended Spells (docs/EXTENDED_SPELLS.md 7, 9 phase 3): {id, label, value: the new ids built, max: 51 (ids 77-127),
+    note: the ids kept for the owner's values, the block's bytes, the file's problems}. Read from data/spells/extended_spells.csv, the
+    block's own checks (tools/data/spells_block.py; the names' widths are measured against the font when the image is built)"""
+    sb = spells_block_tool()
+    lim = {'id': 'spells', 'label': wording.t('msg.plan.spells_new_ids')}
+    if not sb:
+        lim['value'] = None
+        lim['note'] = wording.t('msg.plan.spells_unknown')
+        return lim
+    lim['max'] = sb.LAST - sb.NEW_FIRST + 1
+    try:
+        _, _, bad, _, s = sb.build(sb.read_csv(), None)
+    except Exception as e:
+        lim['value'] = None
+        lim['note'] = wording.t('msg.plan.spells_unreadable', why=str(e))
+        return lim
+    lim['value'] = s['built']
+    lim['note'] = wording.t('msg.plan.spells_note', built=s['built'], waiting=', '.join(s['waiting']) or wording.t('msg.plan.spells_none_waiting'),
+                            bytes=format(s['bytes'], ','), room=format(sb.SECTOR, ','))
+    if bad: lim['note'] += ' ' + wording.t('msg.plan.spells_problems', count=len(bad), first=bad[0])
+    lim['problems'] = bad
+    return lim
+
+
 # the disc's files (17 Nov 2026): a Definitive Standalone S1 / S2 image's GFS directory table holds a fixed number of
 # entries (Scenario 2 without the cartridge 1,536, after its tight text bank; Scenario 1 1,621), and switches add files
 # (the HQ Bestiary's, the specials block). The limits show "Files on the disc: N of M" with what the choices add
@@ -1601,6 +1646,9 @@ def plan(cat, sel, env):
         fits = next((t['fits'] for t in sx.get('steps', []) if t['id'] == (sx.get('effective') or sx['steps'][0]['id'])), None) if sx.get('steps') else None
         limits['specials'] = dict(specials_limit(sum(cat.items[i]['adds_specials'] for i in on), fits), by=[cat.items['extended-specials']['name']])
         if 'specials' not in order: order.append('specials')
+    if 'extended-spells' in onset:                         # the spells' block: the new ids built, the ones kept for the owner's values
+        limits['spells'] = dict(spells_limit(), by=[cat.items['extended-spells']['name']])
+        if 'spells' not in order: order.append('spells')
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
         campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive', 'enhanced') else 0

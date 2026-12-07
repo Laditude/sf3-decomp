@@ -80,7 +80,9 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
  *   +0    u32 CART_CODE_MAGIC 'CRTC'
  *   +4    u16 CART_CODE_VERSION, u16 the table's entries
  *   +8    u32 the bytes the block uses (header, table, code, read-only data; cart_build.py writes it)
- *   +12   u32 0
+ *   +12   u32 the file offset of the Extended Spells' rows (whole sectors, 2,048 bytes: tools/data/spells_block.py's block, which
+ *         tools/decomp/cart_build.py appends after the code; x002_main copies it into CART_SPELL_ROWS_ADDR: registry_spells.h
+ *         SPELL_ROWS_INSTALL); 0: none
  *   +16   48 bytes of run-time log, 0 in the file (the test switch OPT_CART_CODE_TEST writes CART_LOG; else unused)
  *   +64   u32 the table: function n's address (in the cached mirror), n = its CART_FUNCS position
  * The block has no state of its own (no .data, no .bss: the builder refuses them): its state goes in the map's data ranges
