@@ -776,6 +776,56 @@ ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
 }
 #endif
 
+#include "hq_sell.h"
+#if OPT_HQ_SELL
+/* Sell from HQ storage (hq_sell.h; 7 Dec 2026, round 94 HQS1): the pending sales and the leave window, six pins in the dead tails of
+ * X039's slots (each one's free part is under 200 bytes in both layouts; X039 is resident from x002_main's first load, so wherever
+ * X026 sells and X002 leaves): x039_hq_add (X026's hq_sell: the price onto the total), x039_hq_leave (X002's x002_main, at the top of its
+ * scene loop: the total and the list of lines), x039_hq_open (the black screen and the window), x039_hq_loop (the lines read, scrolled
+ * and closed by a button), x039_hq_draw (the lines in the window) and x039_hq_close (the window closed, the gold paid) */
+HELPER(0x060C282C)
+__attribute__((noinline, noclone))
+ORIG(0x060C282C) void x039_hq_add(u8 *gs, u32 price)
+{
+    hqs_add_body(gs, price);
+}
+
+HELPER(0x060C3BCC)
+__attribute__((noinline, noclone))
+ORIG(0x060C3BCC) void x039_hq_leave(void)
+{
+    hqs_leave_body();
+}
+
+HELPER(0x060C3FD0)
+__attribute__((noinline, noclone))
+ORIG(0x060C3FD0) void x039_hq_loop(u32 win, const struct hqs_line *l, s32 n)
+{
+    hqs_loop_body(win, l, n);
+}
+
+HELPER(0x060C4810)
+__attribute__((noinline, noclone))
+ORIG(0x060C4810) void x039_hq_draw(u32 win, const struct hqs_line *l, s32 n, s32 first)
+{
+    hqs_draw_body(win, l, n, first);
+}
+
+HELPER(0x060C51A0)
+__attribute__((noinline, noclone))
+ORIG(0x060C51A0) u32 x039_hq_open(s32 n)
+{
+    return hqs_open_body(n);
+}
+
+HELPER(0x060C1E5C)
+__attribute__((noinline, noclone))
+ORIG(0x060C1E5C) void x039_hq_close(u32 win, u16 bgon, u32 sold)
+{
+    hqs_close_body(win, bgon, sold);
+}
+#endif
+
 #include "town_song.h"
 #if CFG_HAS_TOWNS
 /* Unbroken Music, Continues in towns (town_song.h; 4 Dec 2026, x2s): the song an arrival at a scene requests, called by

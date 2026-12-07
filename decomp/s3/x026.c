@@ -1262,16 +1262,16 @@ ORIG(0x0607A6C4) void x026_gold_add(s32 n)
 #define HQ_SELL_MSG         0x87F                   /* shared line hq_sell (weapon-type name 0x81B + 100): "Sell the {item} for {price} gold?" */
 #define HQ_NO_SALE_MSG      0x880                   /* shared line hq_no_sale (0x81B + 101): "The {item} can't be sold." */
 
+#include "hq_sell.h"        /* OPT_HQ_SELL: the pending total (hqs_add) */
 /* OPT_HQ_SELL: the depot's item sold as a shop buys it (x023_sell's rule, X023 0x060795A4: 3/4 of item row +0, rounded down,
  * or SELL_RETURN's share; a price of 0 refused, the shop's "never put a price on that"). The question with the item's name
  * (argument kind 2, {0014}) and the price (kind 5, {0016}); Yes: one copy out of the depot (X002 export 75), a rare item (row
- * +3 bit 4) into the deals as X023's sale does (export 50), the gold up (kept at 999,999, as x023_gold_add) with the shop's sale sound
- * 0x276 (an effect of SEQ bank 0, loaded everywhere); No: nothing. The depot stores kinds, so no word here is tempered
+ * +3 bit 4) into the deals as X023's sale does (export 50), the price onto the pending total (hq_sell.h: paid into the gold, capped at 999,999 as x023_gold_add, at the next
+ * scene change, X002 / X039's leave window) with the shop's sale sound 0x276 (an effect of SEQ bank 0, loaded everywhere); No: nothing. The depot stores kinds, so no word here is tempered
  * (BLACKSMITH's 1.5 x sale price never applies) */
 static inline __attribute__((always_inline)) void hq_sell(s32 item)
 {
     u32 price = *(u16 *)x002_item(item);
-    s32 g;
 
     x003_msg_arg_set(item, 2);
     if (!price) {
@@ -1283,8 +1283,7 @@ static inline __attribute__((always_inline)) void hq_sell(s32 item)
     if (x026_question(HQ_SELL_MSG, 0x73)) return;
     x002_depot_remove(item);
     x002_deal_add(item);
-    g = *(s32 *)(GS + 12) + (s32)price;
-    *(s32 *)(GS + 12) = g > 999999 ? 999999 : g;
+    hqs_add(GS, price);                 /* (round 94 HQS1: the gold waits; X002 pays it at the next scene change) */
     s1st_sound(0x276);
 }
 

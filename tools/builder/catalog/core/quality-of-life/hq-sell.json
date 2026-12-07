@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "hq-sell",
+  "kind": "mod",
+  "status": "available",
+  "order": 51,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "HQ_SELL"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "HQ_SELL"
+  },
+  "x-type": "Headquarters",
+  "x-decided": "6 Dec 2026 (the owner's Skills sheet, Work/incoming/spells_skills_2026-12-06/Book2.xlsx): \"New QoL feature - HQ can sell items if selecting with X.\"  7 Dec 2026 (the owner, round 94, HQS1): \"I said this should be a Quality of Life item, no? It doesn't affect gameplay balance or decision making at all, just allows a player to not have to travel to the shop to sell an item. The gold shouldn't be added until leaving HQ, changes to gold should be shown when leaving the HQ alongside the training stat updates.\" HQS2-HQS4: A (as built). So: Core > Quality of life, on by default like that folder's items (not cartridge-only), the gold paid at the next scene change with a window of what changed.",
+  "x-built": "6 Dec 2026 (branch hq-sell-x, hqx1): engine switch HQ_SELL (decomp/include/options.h), X026 only. x026_depot_pick (0x0607CE58, the withdraw's item list: the HQ menu's Take) returns the item | 0x10000 when X (the pad's raw bit 0x40) is pressed, tested after confirm and cancel; x026_withdraw (0x0607A70C, export 2) then runs hq_sell (always_inline): the shared line hq_sell (0x87F) asks with the item's name and the price a shop pays (3/4 of item row +0, or Items retain value's share), Yes takes one copy out of the depot (X002 export 75), puts a rare item (row +3 bit 4) into the deals as a shop sale does (export 50) and adds the price to a PENDING total (round 94: hq_sell.h, event flag bytes 0x3D and 0x3F, 16 bits, saved with the game) with the shop's sale sound 0x276; No changes nothing; then the list again (or the HQ menu when the depot is empty). An item with a price of 0 is refused with the shared line hq_no_sale (0x880). The deposit's lists (a member's hands and bag) don't take X. Sizes: x026_depot_pick 1,408 -> 1,468 bytes, x026_withdraw 1,080 -> 1,260 (X026 2,220 bytes free in the relinked layout). Off: X026 byte-identical. The Premium Disc has no depot (its X026 is Battle Mode's member selection). 7 Dec 2026 (hqx2): X002's x002_main calls the leave routine (hq_sell.h hqs_leave, X039's pin x039_hq_leave 0x060C5710) at the top of its scene loop, while the screen fades to black: the pending total is paid into the gold (capped at 999,999) and a window of up to 3 lines (scrolling, a general list of lines) shows \"Items sold: (n) gold.\" (shared line hq_sold, 0x881) until a button; nothing pending, nothing shown.",
+  "x-open": "The words of the three lines are drafts (data/text/shared_lines.csv hq_sell, hq_no_sale, hq_sold). A sale that would take one HQ visit's total past 65,535 pays the total waiting at once (the 16-bit store)."
+}
