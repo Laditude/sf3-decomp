@@ -56,11 +56,19 @@ s32 p_name_ref(s32 id)               { return bank_spell_msg(id); }
 s32 p_desc(s32 id)                   { return SPELL_DESC_MSG(id); }
 s32 p_desc_ref(s32 id)               { return 0x35C + id; }
 s32 p_is_ext(s32 id)                 { return SPELL_IS_EXT(id); }
+s32 p_x(s32 id, s32 f)               { return spell_x(id, f); }
+s32 p_spx_beh(s32 id)                { return SPX_BEH(id); }
+s32 p_spx_anim(s32 id)               { return SPX_ANIM(id); }
+s32 p_spx_animlv(s32 id, s32 lv)     { return SPX_ANIM_LV(id, lv); }
+s32 p_spx_split(s32 id)              { return SPX_SPLIT(id); }
+s32 p_spx_after(s32 id, s32 lv)      { return SPX_AFTER(id, lv); }
+s32 p_zero2_ref(s32 id, s32 lv)      { return 0; }
 void p_install(void)                 { SPELL_ROWS_INSTALL(); }
 '''
 PAIRS = (('p_row', 'p_row_ref'), ('p_extra', 'p_extra_ref'), ('p_beh', 'p_beh_ref'), ('p_anim', 'p_anim_ref'),
          ('p_animlv', 'p_animlv_ref'), ('p_split', 'p_zero_ref'), ('p_after', 'p_zero_ref'), ('p_name', 'p_name_ref'),
-         ('p_desc', 'p_desc_ref'))
+         ('p_desc', 'p_desc_ref'), ('p_spx_beh', 'p_beh_ref'), ('p_spx_anim', 'p_anim_ref'), ('p_spx_animlv', 'p_animlv_ref'),
+         ('p_spx_split', 'p_zero_ref'), ('p_spx_after', 'p_zero2_ref'))
 
 
 def build(opt, work):
@@ -101,7 +109,9 @@ def planted(n=6):
         rec = bytes((0xA0 + i + k * 3) & 0xFF for k in range(20))
         b[16 + 20 * i:36 + 20 * i] = rec
         # behaves as, animation spell, animation levels (0, 1, 2, 3), flags (split, after-hit status i % 8)
-        b[1096 + 8 * i:1104 + 8 * i] = bytes([(17 + i) & 0x7F, (5 + i) & 0x3F, 0b11100100, ((i % 8) << 1) | (i & 1), 0xEE, 0xEE, 0xEE, 0xEE])
+        # (phase 4) the per-level after-hit bytes: odd ids a status each level (1 + (i + level) % 6), even ids 0 (the flags' status serves)
+        per = bytes([1 + (i + k) % 6 for k in range(4)]) if i & 1 else bytes(4)
+        b[1096 + 8 * i:1104 + 8 * i] = bytes([(17 + i) & 0x7F, (5 + i) & 0x3F, 0b11100100, ((i % 8) << 1) | (i & 1)]) + per
     return bytes(b)
 
 
@@ -146,6 +156,18 @@ def run_on(obj, work):
             if call('p_animlv', id_, lv) != lv: bad.append(f'id {id_}: anim level {lv} -> {call("p_animlv", id_, lv)}')
         if call('p_split', id_) != (i & 1): bad.append(f'id {id_}: split {call("p_split", id_)}')
         if call('p_after', id_) != (i % 8): bad.append(f'id {id_}: after {call("p_after", id_)}')
+        # (phase 4) spell_x, X003's x003_spell_x body: every f code against the planted bytes
+        per = [1 + (i + k) % 6 for k in range(4)] if i & 1 else [0] * 4
+        want = [(17 + i) & 0x7F, (5 + i) & 0x3F, 0b11100100, ((i % 8) << 1) | (i & 1)] + per + [0, 1, 2, 3] + [p or (i % 8) for p in per]
+        got = [call('p_x', id_, f) for f in range(16)]
+        if got != want: bad.append(f'id {id_}: spell_x {got} wanted {want}')
+    for i in (6, 20, 53):                                   # past N: no row, 0 for every f
+        if any(call('p_x', 74 + i, f) for f in range(16)): bad.append(f'id {74 + i} past N: spell_x not 0')
+    for i in (-1, 0, 5, 73, 128, 255, 300):                 # outside 74-127: the id as its behaviour and look, the level as it is, no flags
+        iw = i & 0xFFFFFFFF
+        want = [i, i] + [0] * 6 + [0, 1, 2, 3] + [0] * 4
+        got = [sgn(call('p_x', iw, f)) for f in range(16)]
+        if got != want: bad.append(f'id {i}: spell_x {got} wanted {want}')
     # id 77 explicitly (the brief's planted row): the 20 bytes read back through the accessor
     r77 = call('p_row', 77)
     if cpu.read_bytes(r77, 20) != bytes((0xA0 + 3 + k * 3) & 0xFF for k in range(20)): bad.append('id 77 row bytes')
@@ -171,7 +193,7 @@ def run_on(obj, work):
         reads = []
         cpu.read_hook = lambda ad, n, v: reads.append(ad) if 0x02400000 <= ad < 0x02800000 else None
         for i in (74, 77, 127):
-            if call('p_row', i) != ROWS0 or call('p_beh', i) != 0 or call('p_extra', i) != 0 or call('p_split', i) != 0:
+            if call('p_row', i) != ROWS0 or call('p_beh', i) != 0 or call('p_extra', i) != 0 or call('p_split', i) != 0                     or any(call('p_x', i, f) for f in range(16)):
                 bad.append(f'{tag}: id {i} not neutral')
         if idb != 0x5C and reads: bad.append(f'{tag}: {len(reads)} reads of the cartridge')
         if idb != 0x5C and call('p_row', 5) != ROWS0 + 100: bad.append(f'{tag}: game id 5')
@@ -202,6 +224,11 @@ def run_x002(dir_on, dir_off):
     # the module image is the whole X002 file at its base: 0x0602A000; machine() maps 0x06000000 + 1 MB
     for k, cpu in cpus.items():
         cpu.write_bytes(X002_BASE, mods[k])
+        for d in (dir_on, dir_off) if k in ('on', 'off') else ():     # (phase 4) a build with an overflow area (X002 no longer packs): its code over the cartridge
+            p = os.path.join(d, 'X002.BIN.ovl')
+            if d == (dir_on if k == 'on' else dir_off) and os.path.exists(p):
+                o = open(p, 'rb').read(); assert o[:4] == b'OVL1'
+                cpu.write_bytes(int.from_bytes(o[4:8], 'big'), o[8:])
 
     def row(k, i): return cpus[k].call(SPELL_ROW_ADDR, i & 0xFFFF, sp=0x060FFFF0) & 0xFFFFFFFF
     n = 0
@@ -220,6 +247,9 @@ def run_x002(dir_on, dir_off):
     out.append(f'ids 74-127: the switch-off module reads the original table; the switch-on module answers the planted block (id 77 at {r:#x}, '
                f'20 bytes equal), spell 0\'s row past N')
     cpu = machine(mods['on'], 0xFF, blk, X002_BASE); cpu.write_bytes(X002_BASE, mods['on'])
+    po = os.path.join(dir_on, 'X002.BIN.ovl')
+    if os.path.exists(po):
+        o = open(po, 'rb').read(); cpu.write_bytes(int.from_bytes(o[4:8], 'big'), o[8:])
     if cpu.call(SPELL_ROW_ADDR, 77, sp=0x060FFFF0) & 0xFFFFFFFF != ROWS0: bad.append('switch on, no cartridge: id 77 not spell 0\'s row')
     out.append('no cartridge (ID byte 0xFF): id 77 answers spell 0\'s row')
     return bad, out
@@ -237,7 +267,7 @@ def main():
         for x, y in PAIRS:
             if f0[x] != f0[y]: bad.append(f'switch off: {x} differs from {y}:\n  {f0[x]}\n  {f0[y]}')
         print('switch off: the accessors compile to the original expressions\' instructions:', 'yes' if not bad else 'NO')
-        calls = [n for n, ins in f1.items() if n != 'p_install' and any(i.startswith(('jsr', 'bsr')) for i in ins)]   # (p_install: the literal pool after its rts reads as a bsr; the loop is a dt / bf.s)
+        calls = [n for n, ins in f1.items() if n != 'p_install' and not n.startswith('p_spx_') and any(i.startswith(('jsr', 'bsr')) for i in ins)]   # (p_install: the literal pool after its rts reads as a bsr; the loop is a dt / bf.s)
         if calls: bad.append(f'switch on: a call (libgcc is not linked) in {calls}')
         b1 = run_on(on, work)
         print('switch on, planted block (SYNTHETIC), every accessor:', 'all as expected' if not b1 else f'{len(b1)} wrong')
