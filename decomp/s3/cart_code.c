@@ -7,6 +7,11 @@
 #include "sf3.h"
 #include "cart_map.h"
 #include "cart_test.h"          /* entry 0: cart_test_sum */
+#if OPT_SKILL_TREE
+#include "skill_tab.h"           /* entry 1: skill_tab (the SKILL tab) */
+#else
+CART_FN s32 skill_tab(u32 win, s32 unit, s32 mode, s32 arg) { (void)win; (void)unit; (void)mode; (void)arg; return 0; }   /* (a build without the Skill Tree has no caller) */
+#endif
 
 #define CART_ENTRY_(name)       (u32)name,
 

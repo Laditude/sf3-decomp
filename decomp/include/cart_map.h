@@ -102,7 +102,8 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
 
 /* the block's functions, in table order (append only: a module built with an older list must find its entries) */
 #define CART_FUNCS(X) \
-    X(cart_test_sum)            /* 0: the test function (cart_test.h; OPT_CART_CODE_TEST) */
+    X(cart_test_sum)            /* 0: the test function (cart_test.h; OPT_CART_CODE_TEST) */ \
+    X(skill_tab)                /* 1: the status window's SKILL tab (skill_tab.h; OPT_SKILL_TREE; a stub without it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };

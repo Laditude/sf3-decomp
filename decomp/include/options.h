@@ -1515,6 +1515,13 @@
 #ifndef OPT_SKILL_JOIN_RANDOM
 #define OPT_SKILL_JOIN_RANDOM 1
 #endif
+/* SKILL_TREE_ALL_VISIBLE (Skill Tree phase 3, st3, 7 Dec 2026; ST2, SK7 B): the SKILL tab's "all visible" option, off by default.
+ * Off, a step is drawn only once it is open (spec v2 section 4); on, every step the character can still reach is drawn from the
+ * start, a step not open yet in the locked look (its frame small and no gems; the final look is phase 5's art). Read only by the
+ * tab's code in the cartridge block (skill_tab.h): no module changes, only _CART.BIN. A view option: no save content. */
+#ifndef OPT_SKILL_TREE_ALL_VISIBLE
+#define OPT_SKILL_TREE_ALL_VISIBLE 0
+#endif
 
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
  * 0x06058CE8), and X013 0x06086470 (x013_band_6_13): Coloured Friendships. The support markers the battle map puts on a turn
