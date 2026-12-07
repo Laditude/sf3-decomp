@@ -76,6 +76,7 @@ section,sheet_name,s3_row,rows,record,note
 5,Bernard,115,2,Bernard,
 5,Kate,60,2,Kate,
 5,Honesty,39,2,Honesty,the sheet's [Honesty] is Scenario 2's record
+5,,179,3,Yasha,"not on the sheet; the owner (BK2 A, round 95): Imperial Army, placed at the end of the tab"
 6,Brigit,137,1,Brigit,
 6,Cyclops,62,2,Cyclops,
 6,Leon,186,2,Leon,
@@ -113,4 +114,3 @@ section,sheet_name,s3_row,rows,record,note
 10,Titan,51,1,Titan,
 10,Walcuray,197,1,Walcuray,
 10,Rainbloods,184,2,Rainbloods,
--,,179,3,Yasha,"not on the sheet: left out of the bookcase until the owner places it (a question)"

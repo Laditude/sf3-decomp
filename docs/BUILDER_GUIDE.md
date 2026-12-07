@@ -734,9 +734,12 @@ The HQ bookcase (the Biographical Encyclopedia) sorts its records into the 11 ta
 of the original's: Heroes, Nobility, Synbios Army, Republican Army, Medion Army, Imperial Army, Julian Army, Others, Beasts,
 Vandals and Unknown. Each tab has a one-letter label, the first letter of its name (H, N, S, R, M, I, J, O, B, V, ?), and the tab cursor is wider to frame it. With Universal Bookcase on (the Definitive preset), each
 tab is in alphabetical order; without it, the records keep your sheet's order. The records are the ones on your Scenario 3 disc
-(read when the build runs), and who appears still follows the story. Every scenario's HQ shows Scenario 3's records, as before.
-Not placed yet: Yasha (on no column of the sheet: left out until you give the record a tab); the sheet's Black Knight, Wolf Baron, Bulzome,
-Elise and Abdark have no record on any disc (new entries for you to write). The list is data/bookcase_sections.csv.
+(read when the build runs), and who appears still follows the story. Yasha (on no column of the sheet) is at the end of Imperial
+Army (your answer BK2, 7 Dec 2026). Scenario 2's HQ shows Scenario 2's own records (Core > Port fixes > Scenario 2 HQ bookcase)
+in the same tabs, each where the same person is in your sheet (BK10; all 87 of Scenario 2's records have a person there; the
+list is data/bookcase_sections_s2.csv); the other scenarios' HQs show Scenario 3's records, as before. The sheet's Black Knight,
+Wolf Baron, Bulzome, Elise and Abdark have no record on any disc (new entries for you to write). The list is
+data/bookcase_sections.csv.
 
 ## Compact films and No FMV (26 Nov 2026)
 

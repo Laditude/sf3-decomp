@@ -1463,7 +1463,8 @@ def s2_book_files(ids, rep):
                     sys.exit(f'FIX_S2_BOOKCASE: row {k}\'s character {c:#x} is not one of the unified roster')
                 if d != c: r[f] = (r[f] & 0x1000) | d; moved.add(f'{c:#x}->{d:#x}')
         rows.append(struct.pack('>8h', *r))
-    tab = b''.join(rows) + b'\xFF' * 16 * (S3_BOOK_ROWS - S2_BOOK_ROWS)
+    if 'BOOKCASE_SECTIONS' in on_switches(): rows = s2_book_sections(rows, rep)
+    tab = b''.join(rows) + b'\xFF' * 16 * (S3_BOOK_ROWS - len(rows))
     m = bytearray(open(module_of('X025.BIN'), 'rb').read())
     s3x25 = open(os.path.join(WORK, 'S3', 'X025.BIN'), 'rb').read()
     fo, fn = S3_BOOK_FACES[0] - 0x06078000, S3_BOOK_FACES[1]
@@ -1484,8 +1485,59 @@ def s2_book_files(ids, rep):
     shown = sum(1 for r in rows if struct.unpack_from('>h', r)[0] != 0x7FFF)
     rep.append(f'FIX_S2_BOOKCASE: {S2_BOOK_X025} (file {ids[S2_BOOK_X025]}): the engine\'s X025 with S2\'s {S2_BOOK_ROWS} rows '
                f'({shown} records, {S2_BOOK_ROWS - shown} section rows; characters {", ".join(sorted(moved)) or "as they are"}) '
-               f'and {S3_BOOK_ROWS - S2_BOOK_ROWS} -1 rows at {S3_BOOK_TABLE:08X}, S2\'s {S2_BOOK_FACES[1]} NPC portrait offsets at '
+               f'and {S3_BOOK_ROWS - len(rows)} -1 rows at {S3_BOOK_TABLE:08X}, S2\'s {S2_BOOK_FACES[1]} NPC portrait offsets at '
                f'{S3_BOOK_FACES[0]:08X}; {S2_BOOK_FACE} (file {ids[S2_BOOK_FACE]}): S2\'s FACE64J.DAT ({len(f64)} bytes)')
+
+
+# With BOOKCASE_SECTIONS (the owner's BK10 1B, round 95): S2's records in the owner's 11 sections, each at the place of the same
+# person's S3 record in data/bookcase_sections.csv; data/bookcase_sections_s2.csv names each S2 record (its first row in S2's
+# table, its rows) and that S3 record (its first row; '-' none). A record with no S3 match, or whose match is left out, goes to
+# the end of Others (the owner's 8th section).
+S2_BOOK_SECTIONS_CSV = os.path.join(ROOT, 'data', 'bookcase_sections_s2.csv')
+S2_BOOK_OTHERS = 7
+
+
+def s2_book_sections(rows, rep):
+    """S2's table rows (packed, the roster's ids already) -> the same rows in the owner's sections (above)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+    import bookcase_sections
+    place = {}
+    for pos, (sec, first, n, name) in enumerate(bookcase_sections.order()):
+        place[first] = (sec, pos, name)
+    nsec = 1 + max(s for s, _, _ in place.values() if s is not None)
+    por = [struct.unpack_from('>h', r)[0] for r in rows]
+    marks = [k for k, p in enumerate(por) if p == 0x7FFF]
+    if not marks or marks[0] != 0: sys.exit(f'FIX_S2_BOOKCASE: S2\'s table does not start with a section row ({marks[:3]})')
+    with open(S2_BOOK_SECTIONS_CSV, encoding='utf-8', newline='') as f:
+        recs = [(int(r['s2_row']), int(r['rows']), r['record'], r['s3_row'].strip()) for r in csv.DictReader(f)]
+    seen, keyed, others = set(), [], []
+    for first, n, name, m in recs:
+        rs = range(first, first + n)
+        if first + n > len(rows) or any(por[i] != por[first] or por[i] == 0x7FFF for i in rs) \
+                or (first > 0 and por[first - 1] == por[first]) or (first + n < len(rows) and por[first + n] == por[first]):
+            sys.exit(f'FIX_S2_BOOKCASE: {S2_BOOK_SECTIONS_CSV}: {name}\'s rows {first}-{first + n - 1} are not one record of S2\'s table')
+        if seen & set(rs): sys.exit(f'FIX_S2_BOOKCASE: {S2_BOOK_SECTIONS_CSV}: {name}\'s rows placed twice')
+        seen |= set(rs)
+        if m != '-' and int(m) not in place:
+            sys.exit(f'FIX_S2_BOOKCASE: {S2_BOOK_SECTIONS_CSV}: {name}\'s S3 row {m} starts no record of data/bookcase_sections.csv')
+        sec, pos, _ = place[int(m)] if m != '-' else (None, None, None)
+        if sec is None:
+            sec, pos = S2_BOOK_OTHERS, len(place) + first; others.append(name)
+        keyed.append(((sec, pos, first), rs))
+    missing = [k for k, p in enumerate(por) if p != 0x7FFF and k not in seen]
+    if missing: sys.exit(f'FIX_S2_BOOKCASE: {S2_BOOK_SECTIONS_CSV} places no record at S2\'s rows {missing[:8]}')
+    keyed.sort()
+    out, count = [], []
+    for s in range(nsec):
+        out.append(rows[marks[0]])
+        here = [rs for (sec, _, _), rs in keyed if sec == s]
+        out += [rows[i] for rs in here for i in rs]
+        count.append(len(here))
+    if len(out) > S3_BOOK_ROWS: sys.exit(f'FIX_S2_BOOKCASE: {len(out)} rows in the sections, past the engine\'s {S3_BOOK_ROWS}')
+    rep.append(f'FIX_S2_BOOKCASE with BOOKCASE_SECTIONS: S2\'s {len(recs)} records in the owner\'s {nsec} sections '
+               f'({", ".join(map(str, count))} records), each at its S3 match\'s place; with no place (Others\' end): '
+               f'{", ".join(others) or "none"}')
+    return out
 
 
 def s2_book_map(fm, ids, names, s3, rep):
@@ -1527,9 +1579,11 @@ def s2_book_text(files, rep):
             st[d + i], c = charmap.name_codes(list(s2.strings[a + i]), n2, n3, cmap)
             org[d + i] = s2
             names_ += c
-    if 'BOOKCASE_SECTIONS' in on_switches():        # (x025_section_labels: a line a tab; S2's own sections, its own digits)
-        tabs = [c for c in st[0x426] if c]
-        st[0x426] = [x for c in tabs for x in (c, 3)][:-1] + [0]
+    if 'BOOKCASE_SECTIONS' in on_switches():        # (BK10 1B: the owner's sections, so their tab labels: shared_lines' bc_sections,
+        import shared_lines                         #  put where the bank has the original's digits, as in S3's banks)
+        st, put, _ = shared_lines.put(st, ['bc_sections'])
+        if put != ['bc_sections']: sys.exit(f'FIX_S2_BOOKCASE: the tab labels (bc_sections) not put at 0x426 (S2\'s 0x47D)')
+        org[0x426] = None
     blank = ''
     for left in (False, True):
         if left:

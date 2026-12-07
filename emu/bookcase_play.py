@@ -315,7 +315,9 @@ def main():
         lists.setdefault(k_, []).append(f'{disp(name(e))} [{rec}]')
         if sec_of_rec.get(rec) != k_: wrong.append((i, rec, k_, sec_of_rec.get(rec)))
     R.check(not wrong, f'every shown entry in its record\'s section of data/bookcase_sections.csv ({len(wrong)} not: {wrong[:6]})')
-    R.check(len(starts) == 11 + 3 and starts[11:] == [n] * 3, f'11 sections, then the 3 rows left out (Yasha) as empty sections at the count ({starts})')
+    left = sum(k for s_, _, k, _ in BC.order() if s_ is None)     # (rows left out: a section row each, after the 11th; none since BK2)
+    R.check(len(starts) == 11 + left and starts[11:] == [n] * left,
+            f'11 sections, then the {left} rows left out as empty sections at the count ({starts})')
     by = {}
     for i, e in enumerate(ent): by.setdefault(game_sec(i), []).append(name(e))
     if ordered:

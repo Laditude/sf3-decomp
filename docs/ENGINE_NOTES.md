@@ -7819,7 +7819,8 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   character through the name code `{0011}{NNNN}`, which is character NNNN - 1 (as X003's code 17 reads it). In S3 each of
   those people has a record of its own (the character's portrait). S3 has Domaric (row 108) and Domino (row 109, the
   Flagship's captain) as two records (the owner's BK3, round 94: Domaric in Nobility, Domino in Others below Toby and
-  Duncan); Yasha (rows 179-181) is S3's only record on no column of the owner's sheet.
+  Duncan); Yasha (rows 179-181) is S3's only record on no column of the owner's sheet (BK2 A, round 95: Imperial Army,
+  placed at the end of the tab; no record is left out since, so the table is 11 section rows and 187 record rows).
 - **Section rows past the last section are harmless.** `SECTIONS` (0x0607B6F4) has 16 words; each 0x7FFF row writes the
   count so far into the next word. Rows the switch leaves out become extra 0x7FFF rows after the 11th section (the table
   keeps 198 rows, which the copy loop runs over): their words hold COUNT, so Right / R stops at them (`start >= COUNT`
@@ -7902,5 +7903,16 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
 - **Room.** x025_bookcase's C is 1,288 bytes with BOOKCASE_ORDERED and the switch (1,280 without the switch), its slot ends
   at the helper; `x025_section_labels` (128 bytes) moved from 0x06078558 to 0x06078560, so the two fill
   0x06078058-0x060785E0 (1,416 bytes) exactly.
-- **With BOOKCASE_SECTIONS.** S2 keeps its own 11 sections (its records have no place in the owner's sheet yet): the
-  bank's 0x426 is S2's digits one a line (code 3 between), so `x025_section_labels` draws one digit centred on each tab.
+- **With BOOKCASE_SECTIONS** (the owner's BK10 1B, 7 Dec 2026): S2's records go in the owner's 11 sections, each at the place
+  of the same person's S3 record. S2's 87 records (rows with one portrait between section rows) each have one:
+  `data/bookcase_sections_s2.csv` names each by its first row in S2's table and its rows, and the S3 record (its first row
+  in `data/bookcase_sections.csv`) of the same person: a character record (E_ID < 0x1000) by its roster id (Julian 0x1F ->
+  7), the seven name-coded NPC records ([Gracia] [Edmund] [Produn] [Rogan] [Spiriel] [Honesty] [Jane]) by the character
+  `{0011}{P}` names, the other NPC records by their list name (S2's 0x500 + E_LIST = S3's 0x4E6 + E_LIST, e.g. Ilia, the
+  sheet's Iria). `s2_book_sections` (banks_build) checks each run is one whole record of S2's table and every record is
+  placed once, then writes a section row and the section's records in the S3 places' order, 137 rows again (11 section
+  rows, 126 record rows), then -1 rows. A record with no match (or matched to a left-out S3 record) would go to the end of
+  Others (section 7). S2's sections: 5, 13, 11, 19, 11, 12, 0, 2, 3, 7, 4 records; Julian Army has none, an empty
+  section that right / left skip (`start == next start`), as the original skips a section with no shown entries. The
+  bank's 0x426 is shared_lines' `bc_sections` (put where the bank holds the digits '01234567890', S2's 0x47D), so S2's
+  tabs read as S3's.
