@@ -55,6 +55,20 @@
 #define CART_RC_END             0x227F0000              /* 1st.c RC_END */
 #define CART_END                0x22800000
 
+/* who may use a range (ca3, 7 Dec 2026): the build switches that own it, space-separated. emu/cart_watch.py reads these lines as text
+ * (with the range names above) and holds every range whose owners are all off in the build untouched: no read, write or run. The
+ * free tail's owners are the users of the shared cart_setup() (its write and read-back at 0x227F0000 and 0x227FFFFC). The battle
+ * store has no owner until its first user (plan 4.0, P7) names its switch here. Only these defines; nothing else uses them. */
+#define CART_OWNERS_GFS_DIR     "BANK_DIR_ON_CART"
+#define CART_OWNERS_SPECIALS    "SPECIALS_CART"
+#define CART_OWNERS_SPELL_ROWS  "EXTENDED_SPELLS"
+#define CART_OWNERS_SKILL_STATE "SKILL_TREE"
+#define CART_OWNERS_SKILL_TABLE "SKILL_TREE"
+#define CART_OWNERS_BATTLE      ""
+#define CART_OWNERS_CODE        "CART_CODE"
+#define CART_OWNERS_RC          "RAMCART_CACHE"
+#define CART_OWNERS_FREE        "RAMCART_CACHE SPECIALS_CART BANK_DIR_ON_CART CART_CODE"
+
 /* every range follows the one before, whole sectors, inside the cartridge */
 _Static_assert(CART_GFS_DIR_ADDR + CART_GFS_DIR_BYTES == CART_SPECIALS_ADDR, "cart map: GFS directory / specials");
 _Static_assert(CART_SPECIALS_ADDR + CART_SPECIALS_BYTES == CART_SPELL_ROWS_ADDR, "cart map: specials / spell rows");
