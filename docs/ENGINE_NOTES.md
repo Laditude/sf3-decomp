@@ -7818,7 +7818,8 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   ([Gracia], [Edmund], [Produn], [Rogan], [Spiriel], [Honesty], [Jane]) use an NPC portrait of their own and name the
   character through the name code `{0011}{NNNN}`, which is character NNNN - 1 (as X003's code 17 reads it). In S3 each of
   those people has a record of its own (the character's portrait). S3 has Domaric (row 108) and Domino (row 109, the
-  Flagship's captain) as two records; Yasha (rows 179-181) is S3's only record on no column of the owner's sheet.
+  Flagship's captain) as two records (the owner's BK3, round 94: Domaric in Nobility, Domino in Others below Toby and
+  Duncan); Yasha (rows 179-181) is S3's only record on no column of the owner's sheet.
 - **Section rows past the last section are harmless.** `SECTIONS` (0x0607B6F4) has 16 words; each 0x7FFF row writes the
   count so far into the next word. Rows the switch leaves out become extra 0x7FFF rows after the 11th section (the table
   keeps 198 rows, which the copy loop runs over): their words hold COUNT, so Right / R stops at them (`start >= COUNT`
