@@ -261,7 +261,7 @@ class B2(B.BS):
         if icons:
             self.run(40)
             T, O, cols = self.screen(f'{tag}_slot_picker', w)
-            self.verdict(f'{tag}: X026\'s deposit slot picker', T, O, w, True)
+            self.verdict(f'{tag}: X026\'s deposit slot picker', T, O, w, True, no_e=True)
         self.pick_slot(who, 0)
         q = self.pump(self.question_up, 900, 'the question', yes=False)
         self.run(20); self.shot(f'{tag}_question')
