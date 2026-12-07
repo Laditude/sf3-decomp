@@ -5,7 +5,7 @@
  * Ids: 0-73 the game's, 74-76 the PD's (Demon Breath, Iom Beam, Poison Blow: the same numbers in every scenario, XS2),
  * 77-127 new (51); a spell id is one byte everywhere below 128 (EXTENDED_SPELLS.md 1). The game's own per-id tables stay where
  * they are; the 54 ids from SPELL_EXT_FIRST (74) up have their rows in ONE block on the 4 MB RAM cartridge, the cartridge map's
- * SPELL_ROWS range (cart_map.h CART_SPELL_ROWS_ADDR, 4,096 bytes), a builder file loaded at boot (phase 3). Round 93 of the
+ * SPELL_ROWS range (cart_map.h CART_SPELL_ROWS_ADDR, 4,096 bytes), a builder block that rides in _CART.BIN (phase 3: spells_block.py; x002_main copies it, SPELL_ROWS_INSTALL). Round 93 of the
  * owner's decisions: the Extended Spells need the cartridge (no work RAM room for the rows: EXTENDED_SPELLS.md 3.2, 11.3). The
  * block is read through the cache-through address (a CD load or DMA never updates the SH-2's cache):
  *   +0     u32 'SPL1' (the layout's version is in the magic)
@@ -20,7 +20,7 @@
  *            +2 animation level: 2 bits a level, level k (0-3) at bits 2k: which level (0-3, i.e. 1-4) of the animation spell
  *            +3 flags: bit 0 split damage among the targets; bits 1-3 the after-hit status (0 none, 1-7: X013's own status
  *               routines, numbered by phase 4)
- *            +4 4 bytes spare
+ *            +4 the after-hit status of level 1-4 (4 bytes) when it differs by level (0: the flags' status; phase 3, spells_block.py)
  *   +1528  to the range's end: free
  * An id with no row (switch on, but no block: no cartridge, a block without this magic, or an id at or past N)
  * answers with the game's spell 0's row and "behaves as 0 / looks as 0 / no flags": the spell does nothing.
@@ -141,6 +141,31 @@ SPELL_INL s32 spell_anim_lv(s32 id, s32 lv)
 }
 SPELL_INL s32 spell_split(s32 id)     { return spell_extra_byte(id, SPL_X_FLAGS) & SPL_F_SPLIT; }
 SPELL_INL s32 spell_after(s32 id)     { return (spell_extra_byte(id, SPL_X_FLAGS) >> SPL_F_AFTER_SHIFT) & SPL_F_AFTER_MASK; }
+
+#define SPL_X_AFTER_LV          4                       /* the extra row's per-level after-hit bytes (0: the flags' status) */
+#define SPL_FILE_BYTES          2048                    /* the block's part of _CART.BIN: one sector */
+_Static_assert(SPL_BLOCK_USED <= SPL_FILE_BYTES, "registry_spells.h: the block is more than the one sector _CART.BIN carries");
+
+#ifdef PLATFORM_PC
+#define SPELL_ROWS_INSTALL()    ((void)0)
+#else
+/* the rows put in place (x002_main, after CART_CODE_LOAD: the cartridge code block's file carries the block after its code, the header's
+ * word +12 says where; copied, cache-through, into the SPELL_ROWS range). Nothing happens without the cartridge, the code block or an
+ * offset: the accessors then answer "no row" */
+SPELL_INL void spell_rows_install(void)
+{
+    const volatile u32 *h = (const volatile u32 *)CART_CODE_ADDR;
+    volatile u32 *d = (volatile u32 *)SPL_BLOCK_ADDR;
+    const volatile u32 *s;
+    u32 off, i;
+    if (!CART_CODE_READY()) return;
+    off = h[3];
+    if (!off || off > CART_CODE_BYTES - SPL_FILE_BYTES) return;
+    s = (const volatile u32 *)(CART_CODE_ADDR + off);
+    for (i = 0; i < SPL_FILE_BYTES / 4; i++) d[i] = s[i];
+}
+#define SPELL_ROWS_INSTALL()    spell_rows_install()
+#endif
 
 /* the whole row of any id 0-127 (below 74: X002's table; past 127: spell 0's row, as the original reads ids past 255) */
 SPELL_INL u8 *spell_row(s32 id)

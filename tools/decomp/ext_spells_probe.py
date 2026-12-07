@@ -15,6 +15,8 @@ X002's x002_spell_row.
 3. The real X002: the disc's x002_spell_row (0x0602C3C0) against the packed switch-on module (build_modules.py --pack --opt
    EXTENDED_SPELLS --out DIR): the same row address for every id 0-73 and 128-300, ids 74-127 (the planted block) the block's row; the
    switch-off packed module equals the disc's for every id (ids 74-127 too: the original's table read).
+4. (phase 3) SPELL_ROWS_INSTALL on a planted code block (SYNTHETIC): the block after the code, found by the header word +12, is copied into
+   the SPELL_ROWS range; nothing is written with no offset, no code magic, no cartridge, or an offset past the range.
 Exits 1 on any difference."""
 import os, re, sys, tempfile, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,6 +56,7 @@ s32 p_name_ref(s32 id)               { return bank_spell_msg(id); }
 s32 p_desc(s32 id)                   { return SPELL_DESC_MSG(id); }
 s32 p_desc_ref(s32 id)               { return 0x35C + id; }
 s32 p_is_ext(s32 id)                 { return SPELL_IS_EXT(id); }
+void p_install(void)                 { SPELL_ROWS_INSTALL(); }
 '''
 PAIRS = (('p_row', 'p_row_ref'), ('p_extra', 'p_extra_ref'), ('p_beh', 'p_beh_ref'), ('p_anim', 'p_anim_ref'),
          ('p_animlv', 'p_animlv_ref'), ('p_split', 'p_zero_ref'), ('p_after', 'p_zero_ref'), ('p_name', 'p_name_ref'),
@@ -172,6 +175,21 @@ def run_on(obj, work):
                 bad.append(f'{tag}: id {i} not neutral')
         if idb != 0x5C and reads: bad.append(f'{tag}: {len(reads)} reads of the cartridge')
         if idb != 0x5C and call('p_row', 5) != ROWS0 + 100: bad.append(f'{tag}: game id 5')
+    # phase 3: SPELL_ROWS_INSTALL copies the block that rides after the code block (cart_map.h header word +12) into the SPELL_ROWS range
+    code, tail = 0x22424000, bytes((0x30 + k * 7) & 0xFF for k in range(2048))
+    def codeblock(off, magic=0x43525443):
+        c = bytearray(0x4000); c[0:4] = magic.to_bytes(4, 'big'); c[12:16] = off.to_bytes(4, 'big')
+        c[off:off + 2048] = tail
+        return bytes(c)
+    for tag, idb, c, ok in (('installed', 0x5C, codeblock(0x2000), True), ('no offset', 0x5C, codeblock(0), False),
+                            ('no code magic', 0x5C, codeblock(0x2000, 0x12345678), False), ('no cartridge', 0xFF, codeblock(0x2000), False),
+                            ('offset past the range', 0x5C, codeblock(0x1C000), False)):
+        cpu = machine(img, idb, bytes(0x1000))
+        cpu.write_bytes(code, c)
+        cpu.call(0x06000000 + syms['p_install'], sp=0x060FFFF0)
+        got = cpu.read_bytes(BLOCK, 2048) if idb == 0x5C else None
+        if ok and got != tail: bad.append(f'install ({tag}): the block was not copied')
+        if not ok and got is not None and got != bytes(2048): bad.append(f'install ({tag}): wrote the block')
     return bad
 
 
@@ -219,7 +237,7 @@ def main():
         for x, y in PAIRS:
             if f0[x] != f0[y]: bad.append(f'switch off: {x} differs from {y}:\n  {f0[x]}\n  {f0[y]}')
         print('switch off: the accessors compile to the original expressions\' instructions:', 'yes' if not bad else 'NO')
-        calls = [n for n, ins in f1.items() if any(i.startswith(('jsr', 'bsr')) for i in ins)]
+        calls = [n for n, ins in f1.items() if n != 'p_install' and any(i.startswith(('jsr', 'bsr')) for i in ins)]   # (p_install: the literal pool after its rts reads as a bsr; the loop is a dt / bf.s)
         if calls: bad.append(f'switch on: a call (libgcc is not linked) in {calls}')
         b1 = run_on(on, work)
         print('switch on, planted block (SYNTHETIC), every accessor:', 'all as expected' if not b1 else f'{len(b1)} wrong')

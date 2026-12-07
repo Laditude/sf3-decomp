@@ -1587,6 +1587,7 @@ msg.build.the_scene_file_n_wasn_t	The scene file {n} wasn't built.
 msg.build.the_scene_files_files_can_t	The scene files {files} can't be rebuilt with {switches} on: some of its code no longer fits where the original's was, so it would stay as the original. Turn that change off, or tell the developer.
 msg.build.the_specials_block_could_not_be_made	The specials block could not be made: a special's name may come from a disc that isn't found. Tell the developer.
 msg.build.the_specials_block_s_file_id	The specials block went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
+msg.build.the_spell_block_could_not_be_made	The spell block could not be made (see the log above).
 msg.build.the_switch_o_changes_no_engine	The switch {o} changes no engine part or scene file this builder knows how to rebuild.
 msg.build.the_switch_o_changes_nothing_no	The switch {o} changes nothing: no part of the game's code tests it.
 msg.build.the_switch_o_is_tested_by	The switch {o} is tested by the scene library ({library}), which this builder doesn't rebuild for switches.
@@ -1806,6 +1807,12 @@ msg.plan.specials_past_255	Specials past 255
 msg.plan.specials_past_255_names	{names}
 msg.plan.specials_past_255_none	None: the specials block goes on the disc empty.
 msg.plan.specials_past_255_unknown	Shown once the data tables have been made from your discs.
+msg.plan.spells_new_ids	Extended spells (new ids)
+msg.plan.spells_none_waiting	none
+msg.plan.spells_note	{built} spells are built (ids 77 to 127). Kept empty until their values come: {waiting}. The spell block takes {bytes} of {room} bytes.
+msg.plan.spells_problems	{count} problems in the spell file, the build stops: {first}
+msg.plan.spells_unknown	The spell table is not available here.
+msg.plan.spells_unreadable	The spell file could not be read: {why}
 msg.plan.step_at	step {step}: {why}
 msg.plan.step_battles	{names} add {n} new battles (the numbering holds {free} without this step)
 msg.plan.step_characters	{names} add {n} characters to the original 60
