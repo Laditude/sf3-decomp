@@ -7837,3 +7837,36 @@ For the owner's Miasma, Snowstorm, Thunderstrike and Nightfall (SPL11, SPL12, SP
 - **Draw budget.** SGL refuses a model or sprite once the frame's count passes 1,500 (1ST 0x06009964 sprites, 0x06016F76 models; the count is checked before each, so it can end above 1,500). A battle map shows up to 8 x 8 blocks x 16 = 1,024 cell polygons; units, shadows and the cursor come on top: about 400 are left in the worst frame (NOT measured; the busiest battle map's count per frame is the first measurement in the plan). Free VDP1 texture space in battles: 23-189 KB (earlier note "Free VDP1 texture space").
 - **A battle suspended and resumed.** The save holds the game state (0x1A0 bytes), the event flags (0x200), the 60 monster records verbatim, and the characters' battle bytes (SAVE_FORMAT 3.1: statuses +0x9B-+0xA5, +0xA7-+0xA9, +0xAC, +0xAF, the cell, the facing); a lasting-area table is in none of them, and the free event-flag bytes (0x1C0-0x1FF) are down to two (0x3D, 0x3F; 0x38-0x3A options, 0x3B-0x3C Difficulty Config, 0x3E Changing Weather). The unified save has a block list (`save_unified.h`: ids 1 storage, 2 campaign, 3 continuation; the Skill Tree plan takes 4): a new block is the clean home.
 - **Mock picture (SYNTHETIC)**: `Work/reports/lasting_areas_tint_mock_2026-12-07.png`, the Magic Range Display's real battle-map pictures (`Work/analysis/magic_range_build_2026-11-15/priest_orange_*`, which show in the real engine that a coloured corner shade reads as a tinted cell) with the ring's tiles recoloured by adding the proposed offsets x 8 per channel. It is a recolour, not a render of the areas.
+
+## Movement and height, measured from the code and data (mov1, 7 Dec 2026; the owner's SKL9-SKL12)
+
+Full guide for the owner: `Work/reports/movement_rules_2026-12-07.md` and `movement_tables_2026-12-07.xlsx`. The code is in X012 (the same in S1,
+S2, S3 and the PD: the factor literals 0x1CCC / 327 / 0x16A and the reach tables are byte-identical; S1's factor literal sits at 0x060707BA, S2's at 0x06070876, the
+PD's at S3's 0x0607090E). New or corrected here:
+
+- **The player is steered, not walked along a path.** X012 builds the cost map once (`x012_cost_fill` 0x06070AD8) and the range map from it (export 4
+  0x06070EAC, 0x060B9000: 1 = reachable); `x007_unit_steer` (0x06054650) only tests three points ahead of the unit against the range map. The budget is never
+  "spent". The AI and scripted walks use `x012_path_search` (0x0607134C) over the same cost map.
+- **Budget and step costs.** Budget = current Move (+0x88) << 6 (`x012_unit_move_range` 0x060736A0). A flat step on cost 64 costs 57 (0x1CCC x 64 >> 13), a
+  diagonal 81 (cost x 0x16A >> 8 first): Move m takes floor(64 m / 57) flat steps (Move 9 takes 10, Move 15 takes 16). The cost nibble x 32 is the terrain cost: 2 = 57,
+  3 = 86, 4 = 115, 5 = 143 per step, 1 would be 28. Equal to the budget is allowed. Hostile units' cells, 0x80, are blocked by `x012_block_hostiles` (0x06074468);
+  allies are not blocked (they cannot be stopped on); flyers are blocked by enemy units too.
+- **The 0x40 climb flag is a CELL attribute, not a movement-type property** (`a & mv & 0x40`, destination and current cell, `x012_step_cost` 0x060709C4). The sheet's
+  SKL12 text "allowed only for movement types marked for it" was wrong; no class or type has such a mark. Ground limit: up 9, down 17 (`x012_cost_table_build`
+  0x06070844); flyers and Floating (+0x51 5 and 6, mode 1): up 65, down unlimited. Factors: ground up 16 d^2 + 327 d + 7372, down 8 d^2 + 114 |d| + 7372, flyers up
+  2 d^2 + 352 d + 7372, down 2 d^2 + 41 |d| + 7372; the table is rebuilt at every fill (a per-unit version is cheap). Height units: 16 = one cell.
+- **Real maps** (S1 33, S2 31, S3 30 main battle maps, PD 1; about 890,000 neighbour pairs): 31 % / 23 % / 42 % of steps change height, 1.6-2.7 % are blocked by the limits,
+  an average step costs 1.037 / 1.028 / 1.055 x flat. The commonest wall is 16 units (S1 1,693, S2 1,382, S3 770 steps up), then 24 and 32. Cliffs: grey mountain 10 % of
+  the steps onto it, brown mountain almost none. Cells with the flag: S1 61, S2 25, S3 64, PD 0.
+- **Battle tables.** Rows of battle_terrain: S2, S3, PD battles all carry the same table; S1 differs only in sand (kind 11 impassable); S3 X1BTL320 gives kinds
+  1-13 cost 2 / 15 % to every type, X1BTL325 opens kind 15 (cost 2, 30 %) to every type; slot 37 (`sc_terrain_costs` 0x06062264) refuses kind 12 to units with +0x97 = 0
+  and kind 13 to the others. Kind 7 (the community's "desert") is S1 Storich South Desert but also S3 caves and ruins; kind 11 is S2 Elbesem Road only (443 cells);
+  kinds 14 / 15 appear in S1 Train Roof (402), S3 Dormant Volcano (253), S2 Elbesem Road (39).
+- **Land effect.** Only `x013_attack_damage` (0x06081E0C) uses it: damage = max(attack - defence, 0) x (10 - LE / 15) / 10 in integer maths, so 15 % is x 9/10 and 30 %
+  x 8/10; spells and special damage are not reduced. The hook only knows classes 1 and 2 (15, 30).
+- **Height in combat.** Reach: `x012_collect` (0x06071AEC) needs |height difference| within the square's limit (radius 1: 18; radius 2: 38 straight / 44 diagonal / 47
+  neighbours; radius 3: up to 56). Dodge (`x013_hit_roll` 0x06082F64 by `x013_height_class` 0x060819D4): 1 in 16 / 8 / 6 for a defender 11-30 / 31-50 / over 50 above the attacker, and
+  **a defender more than 30 below also counts as class 1** (1 in 16). `x013_height_hit` (0x06081928) is calculated and never used.
+- **For the terrain skills.** The hook to change is after `scene_hook37(unit, COST_TABLE)` in `x012_move_range_from` (0x06073560; call 0x06073628): one place per disc's X012, used by
+  every fill (range, AI, display). The path trace (`x012_cost_follows` 0x06071770) re-reads the global cost and factor tables of the LAST fill: a per-unit table makes the
+  fill-then-trace pairing a rule that must hold (not audited for every caller).
