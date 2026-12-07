@@ -2794,7 +2794,7 @@ ORIG(0x0608443C) void x013_spell_hit(void)
 
 /* the attack spells (0x06083D7C's dispatch for spell row byte 1 == 0; SF3X hooks it): the spell's critical roll;
  * for each target: one that can't be hit (record +0x45 bit 1) gets command 23 (0x8BE, 0); else its damage, none
- * (0x06087EA2) for Drain at level 1 (MP) on a target without MP, else halved where that applies, marked when 0
+ * (0x06087EA2) for Drain at level 1 (MP) on a target without MP (a target with MP: no halving, mark or HP change at all), else halved where that applies, marked when 0
  * (unless barrier 7), 0 for barrier 7, taken off the snapshot HP; then message 0x8D1 when it had no effect, else the
  * hit, the hit list and the target down (0x060845AC) or not (0x0608009C, the after-hit call); EXP and points for the
  * damage each time, the EXP jitter and the points in hundreds once anyone was hit. The barrier is also read once
@@ -2814,9 +2814,14 @@ ORIG(0x06084650) void x013_spell_attack(void)
             continue;
         }
         x013_spell_damage();
-        if (ACT_SPELL == 16 && ACT_LEVEL == 1 && !U_MP(r)) {
-            ACT_EA2 = 1;
-            ACT_AMOUNT = 0;
+        if (ACT_SPELL == 16 && ACT_LEVEL == 1) {
+            /* Drain's MP level: a target with MP skips the rest (the disc's 0x060846CC branches over the halving, the
+             * mark and the snapshot HP change: nothing is taken off its HP); one without has no effect (7 Dec 2026: the
+             * else used to bind to the whole test, so the MP drain halved, marked and took HP off the snapshot) */
+            if (!U_MP(r)) {
+                ACT_EA2 = 1;
+                ACT_AMOUNT = 0;
+            }
         } else {
             x013_halve_damage();
             b = x013_barrier(ACT_TARGET);
