@@ -1065,10 +1065,15 @@ static inline __attribute__((always_inline)) void rc_init(void)
 }
 #endif
 
-/* the cartridge made ready (cart_setup), then each user's own start: the read cache emptied. BANK_DIR_ON_CART (GFS's directory
- * table is on the cartridge) cannot go on without it: back to the system menu, as GFS's own failure does */
+/* the cartridge made ready (cart_setup), then each user's own start: the read cache emptied. A user that cannot work without
+ * the cartridge (CART_ONLY_USERS) cannot go on without it: back to the system menu, as GFS's own failure does (BANK_DIR_ON_CART:
+ * GFS's directory table is on the cartridge; the others: their readers would read the empty A-bus, ca4 / skn1: an address error
+ * at a special's name mark). CART_ONLY_USERS = the builder's CART_USER_SWITCHES (catalog.py: CART_CODE, CART_CODE_TEST,
+ * SPECIALS_CART, BANK_DIR_ON_CART; the Skill Tree, Extended Spells and the test bring CART_CODE in options.h). The read cache
+ * alone is NOT one: it checks the ID byte and works without the cartridge */
+#define CART_ONLY_USERS (OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE)
 #if CART_USERS
-#define CART_BOOT_CALL  do { if (cart_setup()) { CART_RC_INIT(); } else if (BANK_DIR_ON_CART) BIOS_RESET(); } while (0)
+#define CART_BOOT_CALL  do { if (cart_setup()) { CART_RC_INIT(); } else if (CART_ONLY_USERS) BIOS_RESET(); } while (0)
 #if OPT_RAMCART_CACHE
 #define CART_RC_INIT()  rc_init()
 #else
