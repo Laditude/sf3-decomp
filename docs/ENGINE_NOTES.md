@@ -7875,6 +7875,6 @@ PD's at S3's 0x0607090E). New or corrected here:
   slot pickers no longer draw the worn items' "E" (the 8 x 8 mark copied over the icon's top left for list entries 0 and 1 when usable, mode <= 8),
   as the status screens do since round 92 (BS14). The same one-line change in the three copies of the list function: `x023_item_list` 0x0607C724,
   `x024_item_list` 0x0028D330, `x026_item_list` 0x0607C5F0: the first mark loop's condition gains `&& !OPT_BLACKSMITH` (a constant, so with the
-  switch off the code is the same bytes). The broken mark (bit 14, bottom right) and the sparkle are unchanged. Not changed: X027's Blacksmith
-  picker (`x027_item_list` 0x0607ADF0; it keeps its E: the smith's own lists, and the Temper picker shows a tempered weapon as unusable, without
-  an E anyway), and the HQ party screen's `x026_broken_mark` (it draws the worn weapon's corner, never an E).
+  switch off the code is the same bytes). The broken mark (bit 14, bottom right) and the sparkle are unchanged. Round 96 BS19 A: X027's
+  Blacksmith pickers (`x027_item_list` 0x0607ADF0: Craft, Reforge, Temper) take the same change. Not changed: the HQ party screen's
+  `x026_broken_mark` (it draws the worn weapon's corner, never an E).
