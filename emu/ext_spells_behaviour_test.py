@@ -226,9 +226,9 @@ def cast_case(rig):
                     rig.setup(rows, rnd, [action(p, lv + 1, t)] + pl)
                     rh = rig.run('X013', 'on', X013_ACTION, (3, CA))
                     ok, why = compare(ro, rh, p, g)
-                    if not ok and not (g == 16 and lv == 1): bad.append(f'targets {t} level {lv + 1} random {rnd}: {why}')
+                    if not ok: bad.append(f'targets {t} level {lv + 1} random {rnd}: {why}')
                     ok2, why2 = compare(ro, rg)
-                    if not ok2 and not (g == 16 and lv == 1): same_on.append(f'targets {t} level {lv + 1} random {rnd}: {why2}')
+                    if not ok2: same_on.append(f'targets {t} level {lv + 1} random {rnd}: {why2}')
                     nn += 1
         check(f'{label} (spell {g}, planted id {p}, behaves as {g})', not bad, '; '.join(bad[:2]) or 'equal to the game spell in every level, target set and random value')
         check(f'{label}: the game spell {g} with the switch on equals the original', not same_on, '; '.join(same_on[:2]))
