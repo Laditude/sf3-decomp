@@ -18,9 +18,10 @@ when GFS's directory table is in work RAM-L); an image without that field (older
 never use the cartridge) keeps the cartridge in, as before.
 
 --menu (ca4, 7 Dec 2026; docs/DECISIONS.md CRT1 B): pass when the game has gone BACK TO THE SATURN'S SYSTEM MENU, the way a
-cartridge disc started without the cartridge must: the title is never reached, and the master SH-2's PC is inside the BIOS ROM
-(0x00000000-0x0007FFFF, or its cache-through mirror 0x20000000-0x2007FFFF) at three checks 120 frames apart. Read from the
-saved state's CPU registers (emu/beetle.py), not from a picture. Use with --cart none.
+cartridge disc started without the cartridge must: the title is never reached, and at three checks 120 frames apart the state
+shows the BIOS' menu: its own text ("Start Application", "Manage Memory") is in work RAM-H (the menu runs from RAM, so the PC
+says nothing) and the game's state pointer 0x0602A054 is no longer an address in work RAM-H. A crash (address-error handler)
+or a hang in the game's code has neither. Read from the emulator's memory, not from a picture. Use with --cart none.
 """
 import os, sys, json, argparse, tempfile, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -53,31 +54,52 @@ def in_bios(pc):
     return (pc & 0x0FFFFFFF) < BIOS_ROM and (pc >> 28) in (0, 2)
 
 
-def check_menu(cue, frames=3600, cart='none'):
-    """-> {passed, message, ...}: the game went back to the system menu (see --menu): the title was never reached, and the master
-    PC is in the BIOS ROM at three checks 120 frames apart (the last ones)"""
+# The Saturn BIOS' own menu text, which the BIOS copies into work RAM-H when it shows its menu (ca5, 7 Dec 2026: seen at
+# 0x060550BC in the state of the cartnc image without the cartridge, in none of the title / crash states measured). The menu's
+# code runs from RAM too (master PC 0x06029xxx-0x0604xxxx, never in the ROM), so the PC alone says nothing.
+MENU_TEXT = (b'Start Application\x00', b'Set CD+G Channel\x00Manage Memory\x00')
+RAM_H, RAM_H_SIZE = 0x06000000, 0x00100000
+
+
+def menu_state(h):
+    """-> (on_menu, why): the state shows the BIOS' menu up: its own text is in work RAM-H (positive sign; the game never
+    contains it), and the game's state pointer MEM32(0x0602A054) no longer points into work RAM-H (a running or crashed game
+    keeps its state pointer: the title sets it to 0x06030Cxx; the menu leaves a non-address in it)"""
+    gs = h.r32(GS_PTR)
+    if RAM_H <= gs < RAM_H + RAM_H_SIZE: return False, f'the game state pointer is still valid ({gs:#x})'
+    ram = bytes(h.read(RAM_H, RAM_H_SIZE))
+    for t in MENU_TEXT:
+        if t not in ram: return False, f"the BIOS menu's text {t[:12]!r} is not in work RAM-H"
+    return True, f'the BIOS menu text is in work RAM-H, the game state pointer is {gs:#x}'
+
+
+def check_menu(cue, frames=3600, cart='none', hook=None):
+    """-> {passed, message, ...}: the game went back to the system menu (see --menu): the title was never reached, and at three
+    checks 120 frames apart the state shows the menu (menu_state). hook(h, frame): optional, called every frame (tests only)"""
     from libretro_host import Host
     d = tempfile.mkdtemp(prefix='sf3menu')
     h = Host(saves=d, options={'beetle_saturn_cart': CARTS[cart]})
     try:
         h.load_game(cue)
-        in_rom, title, first, pcs = 0, False, None, []
+        seen, title, first, pcs, why = 0, False, None, [], ''
         for f in range(frames):
+            if hook: hook(h, f)
             h.run(1)
             if f > 300 and f % 30 == 0:
                 gs = h.r32(GS_PTR)
                 if 0x06000000 <= gs < 0x06100000 and (h.r16(gs + 0x10), h.r16(gs + 0x12)) == (0, 1): title = True
             if f > 300 and f % 120 == 0:
-                pc = master_pc(h, d)
-                pcs.append(pc)
-                in_rom = in_rom + 1 if in_bios(pc) else 0
-                if in_rom == 1: first = f
+                pcs.append(master_pc(h, d))
                 if title:
                     return {'passed': False, 'frames': f, 'message': 'the title screen was reached (the game did not go back to the system menu)'}
-                if in_rom >= 3:
-                    return {'passed': True, 'frames': first, 'pc': pc,
-                            'message': f'went back to the system menu (master PC {pc:#x} in the BIOS ROM from frame {first}, the title never reached)'}
-        return {'passed': False, 'frames': frames, 'message': f'did not go back to the system menu in {frames} frames (master PCs {[hex(x) for x in pcs[-4:]]}, title reached: {title})'}
+                on, why = menu_state(h)
+                seen = seen + 1 if on else 0
+                if seen == 1: first = f
+                if seen >= 3:
+                    return {'passed': True, 'frames': first, 'pc': pcs[-1],
+                            'message': f'went back to the system menu (from frame {first}: {why}; master PC {pcs[-1]:#x}; the title never reached)'}
+        return {'passed': False, 'frames': frames, 'message': f'did not go back to the system menu in {frames} frames ({why}; master PCs '
+                f'{[hex(x) for x in pcs[-3:]]}, title reached: {title})'}
     finally:
         try: h.close()
         except Exception: pass
@@ -136,7 +158,7 @@ def main():
     ap.add_argument('--scene', type=int, help='pass at this scene (held 60 frames, no input) instead of the title: '
                     '27 for the PD Standalone\'s Mode Select')
     ap.add_argument('--menu', action='store_true', help='pass when the game went BACK TO THE SYSTEM MENU (the cartridge disc '
-                    'without the cartridge: the master PC is in the BIOS ROM, the title never reached); use with --cart none')
+                    'without the cartridge: the BIOS menu text is in RAM, the title never reached); use with --cart none')
     ap.add_argument('--cart', choices=sorted(CARTS), help='the 4 MB RAM cartridge in (4mb) or not (none); default: '
                     'what the image\'s build record says (needs_cart), else in')
     a = ap.parse_args()
