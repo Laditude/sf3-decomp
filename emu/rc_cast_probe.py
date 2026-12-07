@@ -136,4 +136,5 @@ def main():
     print('done; log lines', len(log))
 
 
-main()
+if __name__ == '__main__':
+    main()
