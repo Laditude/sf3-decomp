@@ -15,6 +15,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "battle_prep.h"   /* OPT_BATTLE_PREP: the screen's pick list (BP22, x012_deploy_members) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGET, SPELL_ITEM) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 4): SPX_BEH, SPX_SPLIT (EXTENDED_SPELLS.md 2.2) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: a monster record's class plane cleared with it (x012_monster_init) */
 #include "config_page.h"   /* OPT_MENU_SMART_TARGET: the S1 / S3 targeting row (x012_spell_mark) */
 /* the heal strategy's plan record (x012_ai_heal, x012_compact_lists): {s16 flag, spell, level, s16}; spell_t is u8 on the Saturn (6 bytes) */
@@ -2078,12 +2079,12 @@ ORIG(0x0607792C) s32 x012_unit_spells(s16 unit, s16 kind, spell_t *out)
     for (i = 0; i <= 2; i++, p += 2) {
         if (!SPELL_UGET(p)) continue;
         e = x002_spell_row_stub(SPELL_UGET(p));
-        if (!(e[1] == kind || kind == 4 || (SPELL_UGET(p) == 5 && !kind))) continue;
+        if (!(e[1] == kind || kind == 4 || (SPX_BEH(SPELL_UGET(p)) == 5 && !kind))) continue;
         if (e[3]) continue;
 #if OPT_SCENARIO_BANKS
         /* S2's battle 69: S1's characters (0-19) leave out spell 5 and take a level-4 spell as level 3 (S2 X012
          * 0x060779D4, 0x060779FE; S2_BATTLE_RULES.md case I) */
-        if (S2_BATTLE69() && unit <= 19 && SPELL_UGET(p) == 5) continue;
+        if (S2_BATTLE69() && unit <= 19 && SPX_BEH(SPELL_UGET(p)) == 5) continue;
 #endif
         out[n * 2] = SPELL_UGET(p);
         out[n * 2 + 1] = p[1];
@@ -3346,17 +3347,20 @@ ORIG(0x060770EC) s32 x012_ai_spell_score(s16 caster, s16 sp, s16 level, s16 arg,
     s32 (*fn)(s32, s32, s32, s32);
     s16 total = 0, i, pw, hp;
     u8 *e;
+    s32 bs_ __attribute__((unused)) = OPT(EXTENDED_SPELLS) ? SPX_BEH(sp) : 0;       /* the id whose rules the spell follows (phase 4) */
+#define BSP (OPT(EXTENDED_SPELLS) ? bs_ : sp)
     fn = AI_SCORES[x012_field_u8(caster, 23) ? (s16)x012_field_u8(caster, -60) : 2];
     for (i = 0; i < n; i++) {
         e = x002_spell_row_stub(sp);
         pw = e[7 + (level - 1) * 4];
-        if ((u16)(sp - 38) <= 3 || sp == 45 || sp == 33 || sp == 43 || (u16)(sp - 52) <= 3 || (u16)(sp - 62) <= 3)
+        if ((u16)(BSP - 38) <= 3 || BSP == 45 || BSP == 33 || BSP == 43 || (u16)(BSP - 52) <= 3 || (u16)(BSP - 62) <= 3 || (OPT(EXTENDED_SPELLS) && SPX_SPLIT(sp)))
             pw = s1st_div(pw, n);
         hp = x012_hp_after(ids[i], pw);
         total += fn(ids[i], hp, caster, arg);
     }
     return total;
 }
+#undef BSP
 
 /* an action's score for the AI: sp -1 a weapon attack on target (0x06077048); else the spell's area around target
  * (export 18) scored by 0x060770EC; 0 when it catches nobody */
@@ -4117,7 +4121,7 @@ ORIG(0x06077B30) s32 x012_usable_items(s16 unit, s16 kind, s16 *out)
             if (!SPELL_ITEM(e, v) || (e[3] & 0x40) || (it[i] & 0x4000)) continue;
             tier = e[4] >> 5;
             if (tier && x002_nibble_stub(0xE6) >= tier) continue;
-            if (x002_spell_row_stub(SPELL_ITEM(e, v))[1] != kind && SPELL_ITEM(e, v) != 5) continue;
+            if (x002_spell_row_stub(SPELL_ITEM(e, v))[1] != kind && SPX_BEH(SPELL_ITEM(e, v)) != 5) continue;
             out[n++] = it[i];
         }
         return n;

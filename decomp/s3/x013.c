@@ -12,6 +12,7 @@
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), its resistances */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
 #include "cart_test.h"      /* OPT_CART_CODE_TEST: the cartridge code block's test function (x013_turn_end) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 4): SPX_*, a spell's behaviour id, look, split flag and after-hit status */
 
 /* OPT_PD_FRIENDSHIP_RATES (options.h): the friendship rate table, the higher of S3's and the Premium Disc's for each pair; the 1,770
  * bytes come from friendship_gen.h (tools/builder/friend_rates.py, from the player's discs: game data, not in the repository).
@@ -179,6 +180,12 @@ s32 x013_support_bonus(s32 unit, s32 type);
 #define ACT_EXP      VAR16S(0x06087E80)   /* EXP the attacker gets (ENGINE_NOTES, EXP_PROMOTION.md) */
 #define ACT_ATTACKER VAR32(0x06087E84)    /* the acting unit */
 #define ACT_SPELL    VAR16S(0x06087E8A)   /* the spell being resolved */
+/* OPT_EXTENDED_SPELLS (phase 4, docs/EXTENDED_SPELLS.md 2.2): the id the spell's id-keyed rules follow (itself below 74; a new spell's "behaves as"). A
+ * function with several tests reads it once (BEH_DECL, X003's helper) and tests BEH; with the switch off BEH is ACT_SPELL's own read and
+ * the declaration is empty, so the code is the original's. The spell's own id still picks its record (x002_spell(ACT_SPELL)) */
+#define BEH_DECL     s32 bs_ __attribute__((unused)) = OPT(EXTENDED_SPELLS) ? SPX_BEH(ACT_SPELL) : 0;
+#define BEH_NOW      (OPT(EXTENDED_SPELLS) ? SPX_BEH(ACT_SPELL) : ACT_SPELL)   /* a function with one test reads it where it tests */
+#define BEH          (OPT(EXTENDED_SPELLS) ? bs_ : ACT_SPELL)
 #define ACT_LEVEL    VAR16S(0x06087E94)   /* its level, 0-based */
 #define ACT_TARGET   VAR32(0x06087E98)    /* the target */
 #define ACT_CRIT     VAR8(0x06087EA0)     /* critical: x1.25 spell damage (ENGINE_NOTES); for attacks too (?) */
@@ -600,6 +607,14 @@ ORIG(0x06086978) u32 x013_fx_code(const spell_t *pair)
     const u8 *t = (const u8 *)0x06087A58;
     u32 code = 0;
     s32 i;
+    spell_t mapped[2];
+    if (OPT(EXTENDED_SPELLS) && pair[0] >= SPELL_NEW_FIRST) {
+        /* OPT_EXTENDED_SPELLS (phase 4, EXTENDED_SPELLS.md 6): a new spell plays the look of its animation spell at the animation level its own
+         * level names, so the effect word is one the game already makes (X014's slot lookup reads its low byte) */
+        mapped[0] = SPX_ANIM(pair[0]);
+        mapped[1] = SPX_ANIM_LV(pair[0], pair[1]);
+        pair = mapped;
+    }
 #ifdef PLATFORM_PC
     /* OPT_WIDE_SPELLS: the word keeps the low byte; the full id goes where X014 and X044's slot lookup reads it (wide_spells.h) */
     if (OPT(WIDE_SPELLS)) PC_SPELL_FXID = pair[0];
@@ -635,9 +650,11 @@ ORIG(0x06083D14) u32 x013_spell_fx(void)
 ORIG(0x06083D44) s32 x013_split_spell(s32 spell)
 {
     const s8 *p;
+    s32 b = OPT(EXTENDED_SPELLS) ? SPX_BEH(spell) : spell;
     for (p = (const s8 *)0x060871EC; *p; p++)
-        if (*p == spell) return 1;
-    return 0;
+        if (*p == b) return 1;
+    /* OPT_EXTENDED_SPELLS (phase 4): a spell past 73 that behaves as one of the list splits as it does; its row's split flag adds the others */
+    return OPT(EXTENDED_SPELLS) && SPX_SPLIT(spell);
 }
 
 /* whether character `unit` gives a support type of band `band` (0x06086470: types 1-6 band 1, 7-13 band 2) */
@@ -1269,7 +1286,7 @@ ORIG(0x060821C8) void x013_spell_exp(void)
     s32 n, e;
     if (!x013_is_character(ACT_ATTACKER)) return;
     if (NO_BONUS && ACT_EA2) return;
-    if (ACT_SPELL == 5) {
+    if (BEH_NOW == 5) {
         x013_damage_exp();
         x013_exp_jitter();
         return;
@@ -1333,7 +1350,7 @@ ORIG(0x060845AC) void x013_target_down(void)
         x013_ko(ACT_TARGET);
         return;
     }
-    if (ACT_SPELL == 44 && MON_LEGACY(r) == 70) return;
+    if (BEH_NOW == 44 && MON_LEGACY(r) == 70) return;
     if (!VAR8(0x06087EA5)) x013_cmd31(0x8BD);
     x013_ko(ACT_TARGET);
 }
@@ -1383,7 +1400,7 @@ ORIG(0x06081928) s32 x013_height_hit(s32 a, s32 b)
  * 0x8C8 by command 30); 17, 18, 22, 51, 70 (40 (target, amount), 36, message 0x8C7) */
 ORIG(0x0608495C) void x013_hp_message(void)
 {
-    s32 sp = ACT_SPELL;
+    s32 sp = BEH_NOW;
     if (sp == 23) {
         x013_cmd2(2, 0x20F);
         x013_cmd3(41, ACT_TARGET, ACT_AMOUNT);
@@ -1738,7 +1755,7 @@ ORIG(0x0608687C) void x013_spell_other(void)
     for (i = 0; i < *(s16 *)(ACT_F4C + 6); i = (s16)(i + 1)) {
         x013_next_target(i);
         if (s3_unit_record(ACT_TARGET)[0x45] & 2) continue;
-        sp = ACT_SPELL;
+        sp = BEH_NOW;
         if (sp == 26) x013_stat_up();
         else if (sp == 27) x013_move_luck_up();
         else if (sp == 28) x013_max_up();
@@ -1999,14 +2016,15 @@ ORIG(0x06084804) void x013_heal_amount(void)
 {
     u8 *r = s3_unit_record(ACT_TARGET);
     s32 p = x013_spell_power(ACT_SPELL, ACT_LEVEL, ACT_ATTACKER, ACT_TARGET), cap = 0, sp, a;
+    BEH_DECL
     if (p == 0xFF) {
-        if (ACT_SPELL == 23) ACT_AMOUNT = U_MAXMP(r);
+        if (BEH == 23) ACT_AMOUNT = U_MAXMP(r);
         else ACT_AMOUNT = U_MAXHP(r);
     } else {
         a = s1st_random(p * 15);
         ACT_AMOUNT = p + a / 100 - s1st_random(p * 15) / 100;
     }
-    sp = ACT_SPELL;
+    sp = BEH;
     if (sp == 23) cap = U_MAXMP(r) - U_MP(r);
     else if (sp == 22 || (u16)(sp - 17) <= 1 || sp == 70 || sp == 43 || sp == 51) cap = U_MAXHP(r) - U_HP(r);
     if (ACT_AMOUNT > cap) ACT_AMOUNT = cap;
@@ -2059,7 +2077,7 @@ ORIG(0x06085A18) void x013_spell_status(void)
     for (i = 0; i < *(s16 *)(ACT_F4C + 6); i = (s16)(i + 1)) {
         x013_next_target(i);
         if (s3_unit_record(ACT_TARGET)[0x45] & 2) continue;
-        sp = ACT_SPELL;
+        sp = BEH_NOW;
         if (sp == 5) x013_spell5_fx();
         else if (sp == 7) x013_status_53_up();
         else if (sp == 8) x013_status_53();
@@ -2396,7 +2414,7 @@ ORIG(0x06084C5C) void x013_snow_freeze(s32 sid)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
     if (sid < 0) {
-        if (ACT_SPELL == 68 || x002_spell(ACT_SPELL)[2] != 2 || ACT_AMOUNT <= 0) return;
+        if (BEH_NOW == 68 || x002_spell(ACT_SPELL)[2] != 2 || ACT_AMOUNT <= 0) return;
 #if OPT_EXTENDED_SPECIALS
     } else {
         const s8 *t = SPEC_ROW(sid);                /* past 255: the specials block's row */
@@ -2701,13 +2719,14 @@ ORIG(0x0608418C) void x013_spell_damage(void)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
     s32 n = *(s16 *)(ACT_F4C + 6), p, r, a, b, hp;
+    BEH_DECL
     p = x013_spell_power(ACT_SPELL, ACT_LEVEL, ACT_ATTACKER, ACT_TARGET);
     if (ACT_CRIT) p = p * 125 / 100;
     r = p * 15 / 100;
     a = s1st_random(r);
     ACT_AMOUNT = p + a - s1st_random(r);
     if (x013_split_spell(ACT_SPELL)) ACT_AMOUNT = s1st_div(ACT_AMOUNT, n);
-    if (ACT_SPELL == 44) {
+    if (BEH == 44) {
         if (MON_LEGACY(rt) == 70) {
             ACT_AMOUNT = U_HP(rt);
             U_BARRIER(rt) = 1;
@@ -2719,7 +2738,7 @@ ORIG(0x0608418C) void x013_spell_damage(void)
             x013_cmd31(0x8E3);
         }
     }
-    if (ACT_SPELL == 9) ACT_AMOUNT += U_MP(s3_unit_record(ACT_ATTACKER));
+    if (BEH == 9) ACT_AMOUNT += U_MP(s3_unit_record(ACT_ATTACKER));
     b = x013_barrier(ACT_TARGET);
     if (b == 2) ACT_AMOUNT = ACT_AMOUNT / 2;
     else if (b == 6) ACT_AMOUNT = 1;
@@ -2738,12 +2757,13 @@ __attribute__((optimize("no-bit-tests")))
 ORIG(0x0608443C) void x013_spell_hit(void)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
+    BEH_DECL
     x013_cmd1(33);
-    if (ACT_SPELL == 44 && MON_LEGACY(s3_unit_record(ACT_TARGET)) == 70) {
+    if (BEH == 44 && MON_LEGACY(s3_unit_record(ACT_TARGET)) == 70) {
         x013_cmd3(23, 0x8C6, 0);
         return;
     }
-    if (ACT_SPELL == 16) {
+    if (BEH == 16) {
         if (ACT_LEVEL == 0) {
             if (ACT_AMOUNT > U_HP(rt)) ACT_AMOUNT = U_HP(rt);
             x013_cmd3(23, 0x8D8, ACT_AMOUNT);
@@ -2759,7 +2779,7 @@ ORIG(0x0608443C) void x013_spell_hit(void)
         }
     }
     x013_cmd3(23, 0x8BE, ACT_AMOUNT);
-    if (ACT_SPELL == 68) {
+    if (BEH == 68) {
         if (OPT_PD_SPELL68_CHECK)
             x013_status_64(1);
         else {
@@ -2768,16 +2788,28 @@ ORIG(0x0608443C) void x013_spell_hit(void)
             x013_cmd3(64, ACT_TARGET, 1);
         }
     }
-    if (ACT_SPELL == 36) x013_status_53();
-    if (ACT_SPELL == 48) { ACT_LEVEL = 1; x013_confuse(0); }
-    if (ACT_SPELL == 57) { ACT_LEVEL = 0; x013_confuse(0); }
+    if (BEH == 36) x013_status_53();
+    if (BEH == 48) { ACT_LEVEL = 1; x013_confuse(0); }
+    if (BEH == 57) { ACT_LEVEL = 0; x013_confuse(0); }
 #if BANK_PD_COMBAT
-    if (ACT_SPELL == 76) x013_status_59(1);             /* the PD's Poison Blow: strong poison after each hit (PD 0x06084560) */
+    if (!OPT(EXTENDED_SPELLS) && ACT_SPELL == 76) x013_status_59(1);   /* the PD's Poison Blow: strong poison after each hit (PD 0x06084560) */
 #endif
+    if (OPT(EXTENDED_SPELLS)) {
+        /* OPT_EXTENDED_SPELLS (phase 4, EXTENDED_SPELLS.md 5): the spell's after-hit status, its level's else its row's, through X013's own
+         * status routines: 1 weak and 2 strong poison (status 59), 3 paralysis (58), 4 slow (53), 5 confusion (as Black Breath: level 0),
+         * 6 frozen feet (64). The PD's Poison Blow is the row "76: strong poison" */
+        s32 af = SPX_AFTER(ACT_SPELL, ACT_LEVEL);
+        if (af == 1) x013_status_59(0);
+        else if (af == 2) x013_status_59(1);
+        else if (af == 3) x013_status_58();
+        else if (af == 4) x013_status_53();
+        else if (af == 5) { ACT_LEVEL = 0; x013_confuse(0); }
+        else if (af == 6) x013_status_64(1);
+    }
     /* option FIX_BLAZE_THAW: S1's (0x06084644) and S2's (0x06084808) Blaze (1) thaws frozen feet: a target with +0xA9 set
      * has it cleared (record, at once, no command) and message 0x904 shown (S1's 0x7D7, S2's 0x86B; S3's text bank
      * still has it, "'s frozen feet thaw!", unused). Every level, whatever the damage, a living target or one going down */
-    if (OPT_FIX_BLAZE_THAW && ACT_SPELL == 1 && rt[0xA9]) {
+    if (OPT_FIX_BLAZE_THAW && BEH == 1 && rt[0xA9]) {
         rt[0xA9] = 0;
         x013_cmd31(0x904);
     }
@@ -2803,6 +2835,7 @@ ORIG(0x06084650) void x013_spell_attack(void)
 {
     s32 i, b, n;
     u8 *r;
+    BEH_DECL
     ACT_CRIT = 0;
     x013_roll_crit_spell();
     for (i = 0; i < *(s16 *)(ACT_F4C + 6); i = (s16)(i + 1)) {
@@ -2814,7 +2847,7 @@ ORIG(0x06084650) void x013_spell_attack(void)
             continue;
         }
         x013_spell_damage();
-        if (ACT_SPELL == 16 && ACT_LEVEL == 1 && !U_MP(r)) {
+        if (BEH == 16 && ACT_LEVEL == 1 && !U_MP(r)) {
             ACT_EA2 = 1;
             ACT_AMOUNT = 0;
         } else {
@@ -3212,12 +3245,12 @@ ORIG(0x06083D7C) void x013_cast(s32 unit)
     ACT_TARGET = *(s16 *)(ACT_F4C + 8);
     ACT_SPELL = *(s16 *)(ACT_F4C + 2);
     ACT_LEVEL = *(s16 *)(ACT_F4C + 4) - 1;
-    if (ACT_SPELL == 59) ACT_SPELL = x013_random_summon();
-    if (ACT_SPELL == 70 && U_SIDE(s3_unit_record(ACT_TARGET)) && U_SIDE(s3_unit_record(ACT_TARGET)) != 8)
+    if (BEH_NOW == 59) ACT_SPELL = x013_random_summon();
+    if (BEH_NOW == 70 && U_SIDE(s3_unit_record(ACT_TARGET)) && U_SIDE(s3_unit_record(ACT_TARGET)) != 8)
         ACT_SPELL = 73;
     VAR16S(0x06087E7E) = x013_spell_fx();
     VAR16S(0x06087E88) = x002_spell(ACT_SPELL)[ACT_LEVEL * 4 + 6];
-    if (ACT_SPELL == 9) VAR16S(0x06087E88) = U_MP(s3_unit_record(ACT_ATTACKER));
+    if (BEH_NOW == 9) VAR16S(0x06087E88) = U_MP(s3_unit_record(ACT_ATTACKER));
     ACT_WAIT(1);
     if (!DEBUG_ONLY(VAR8(0x06087F40))) {
         if (U_MP(s3_unit_record(ACT_ATTACKER)) < VAR16S(0x06087E88)) {
@@ -3259,7 +3292,7 @@ ORIG(0x06083F64) void x013_use_item(s32 unit)
     row = x002_item(NO_BONUS);
     ACT_SPELL = SPELL_XGET(SPELL_PL_ITEM, NO_BONUS & 0x1FF, &row[22]);
     ACT_LEVEL = row[23] - 1;
-    if (ACT_SPELL == 59) {
+    if (BEH_NOW == 59) {
         ACT_SPELL = x013_random_summon();
         ACT_LEVEL = 1;
     }
@@ -3567,13 +3600,13 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
         } else if (k == 1) {
             VAR16S(0x06087F50) = 64;
             x013_cast(unit);
-            *(s16 *)MEM32(0x060885C4) = ACT_SPELL;
-            *(s16 *)MEM32(0x060885D0) = ACT_LEVEL;
+            *(s16 *)MEM32(0x060885C4) = SPX_ANIM(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
+            *(s16 *)MEM32(0x060885D0) = SPX_ANIM_LV(ACT_SPELL, ACT_LEVEL);
         } else if (k == 2 || k == 3) {
             VAR16S(0x06087F50) = 80;
             x013_use_item(unit);
-            *(s16 *)MEM32(0x060885C4) = ACT_SPELL;
-            *(s16 *)MEM32(0x060885D0) = ACT_LEVEL;
+            *(s16 *)MEM32(0x060885C4) = SPX_ANIM(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
+            *(s16 *)MEM32(0x060885D0) = SPX_ANIM_LV(ACT_SPELL, ACT_LEVEL);
             *(s16 *)MEM32(0x060885DC) = NO_BONUS;
         } else if (k == 4) {
             x013_say_use();
