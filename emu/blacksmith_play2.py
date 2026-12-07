@@ -179,7 +179,7 @@ class B2(B.BS):
                  f'{dict(sorted(cols.items()))}')
         return T, O, cols
 
-    def verdict(self, what, T, O, w, tempered, optional=False):
+    def verdict(self, what, T, O, w, tempered, optional=False, no_e=False):
         """the screen's checks: w's icon drawn, with the sparkle when tempered (bit 12) and without it as the control; no other icon with a sparkle"""
         if not T and optional:
             self.say(f'NOT REACHED {what}: no icon of {w & 0x1FF:#x} was drawn at any step (no check made)'); return
@@ -190,6 +190,7 @@ class B2(B.BS):
             self.check(bool(T) and not any(d['S'] for d in T), f'{what}: control, the untempered {w:#x}: its icon drawn plain, no sparkle '
                        f'({", ".join(sorted(set(map(self.desc, T)))) or "not drawn"})')
         self.check(not any(d['S'] for d in O), f'{what}: the other item icons drawn ({len(O)}, untempered) carry no sparkle')
+        if no_e: self.check(not any(d['E'] for d in T + O), f'{what}: no "E" on any icon drawn (round 95 BS18 A: the Blacksmith drops it on the slot pickers too)')
         e = [d for d in T if d['E']]
         if e: self.say(f'  {what}: the "E" mark is drawn on {w:#x}\'s icon too ({len(e)} of {len(T)}){" under the sparkle" if tempered else ""}')
 
@@ -224,7 +225,7 @@ class B2(B.BS):
         if not self.pump(self.pick_up, 900, 'the slot picker'): return self.check(False, f'{tag}: no slot picker')
         self.run(40)
         T, O, cols = self.screen(f'{shot_tag}_slot_price', w)
-        self.verdict(f'{tag}: X023\'s sell slot picker', T, O, w, bool(w & MARK))
+        self.verdict(f'{tag}: X023\'s sell slot picker', T, O, w, bool(w & MARK), no_e=True)
         self.sell_cols[bool(w & MARK)] = cols
         self.pick_slot(who, 0)
         self.pump(self.question_up, 1500, 'the price question', yes=False)
