@@ -3,7 +3,7 @@
 without it (the same save, the same request), so the damage can be set side by side.
 
     python -I emu/poison_element_play.py IMAGE.cue OUT --bram SAVES.bin --file NAME [--row N] [--status] [--branch] [--frames N]
-                                         [--cart 4mb|none] [--casts N]
+                                         [--cart 4mb|none] [--casts N] [--fill on|off] [--bestiary ROW]
 
 The boot is emu/blacksmith_play.py's (the file the only one in the internal backup RAM: the title, S3's Gabriel's room, Load, the file),
 the field settled; the random seed set to SEED_FIX (both images reach the field in different frame counts); OUT/loaded.state.
@@ -25,7 +25,11 @@ The run ends after --casts Poison casts, when the battle is over, at a fault or 
 --fill on|off: the load's Poison fill (x002_load, POISON_ELEMENT; the owner's SPL9), right after the save is loaded: each of the 60
 character records' base Ice, Wind and Dark (+0x1E, +0x20, +0x22) give the formula's value (tools/data/poison_res.py); with the switch
 ('on') base Poison +0x23 must equal it for every character, and the current +0x94 must carry the same modifier as Dark's (+0x94 - +0x23
-= +0x93 - +0x22); without it ('off') +0x23 is the save's own, 0 for every character (a save made before the mod)."""
+= +0x93 - +0x22); without it ('off') +0x23 is the save's own, 0 for every character (a save made before the mod).
+--bestiary ROW (an image with HQ_BESTIARY; 7 Dec 2026, the owner's round 95, 2A): the HQ scene row asked for from the field (SYNTHETIC,
+labelled; S3 53 X1DST_J), the leader placed behind the bookcase facing it and C pressed (emu/bestiary_test.py's way in): the main
+screen's resistance row (the Poison icon in VDP1, as --status checks it; OUT/bestiary_main.png) and the first entry's record, MAGIC tab
+(the element row's eighth word "Psn"; OUT/bestiary_record_magic.png)."""
 import os, sys, struct, argparse, hashlib
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,6 +63,7 @@ def main():
     ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--casts', type=int, default=3)
     ap.add_argument('--cart', default='4mb', choices=sorted(CARTS))
     ap.add_argument('--fill', choices=('on', 'off'), help="the load's Poison fill expected (switch on) or not (off)")
+    ap.add_argument('--bestiary', type=int, help='an HQ scene row with the bookcase (S3: 53 X1DST_J): the Bestiary opened there (HQ_BESTIARY)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     import libretro_host
@@ -86,6 +91,9 @@ def main():
         savefill(R, a)
     if a.status:
         status(R, a)
+        h.load_state(blob); R.run(5)
+    if a.bestiary is not None:
+        bestiary(R, a)
         h.load_state(blob); R.run(5)
     if a.row is not None:
         battle(R, a, frames)
@@ -207,6 +215,43 @@ def status(R, a):
     want = {i for i in (0, 1, 2, 3, 4, 5)}
     R.check(want <= set(found), f'status: the seven element icons beside it (Earth only with the owner\'s tile): {sorted(set(found) & want)}')
     open(os.path.join(a.out, 'status.state'), 'wb').write(h.state_bytes())
+
+
+# ---- the Bestiary (HQ_BESTIARY) -----------------------------------------------------------------------------------------
+def bestiary(R, a):
+    """the HQ scene row a.bestiary asked for from the field (SYNTHETIC, labelled), the leader placed behind the bookcase facing it
+    and C pressed (emu/bestiary_test.py's way in); the main screen (its resistance row: the Poison icon in VDP1, as the status
+    page's check) and the first entry's record, MAGIC tab (its element row: "Psn" eighth)"""
+    h = R.h
+    at = R.request(a.bestiary, 0)
+    R.say(f'--- Bestiary: SYNTHETIC entry: scene row {a.bestiary} (an HQ with the bookcase) asked for from the owner\'s field (now {at}); '
+          f'the leader placed behind the bookcase facing it and C pressed (emu/bestiary_test.py\'s way in); the force and flags the save\'s own')
+    gs = h.r32(0x0602A054)
+    lead = h.r32(0x0605C5B0 + 4 * h.read(gs + 0x100, 1)[0])
+    h.write(lead + 12, struct.pack('>i', 944 << 16))
+    h.write(lead + 20, struct.pack('>i', 975 << 16))
+    h.write(lead + 8, struct.pack('>H', 0x8000))
+    R.run(10)
+    R.shot('bestiary_bookcase')
+    h.hold('R', 4, 4)                                   # Saturn C: examine
+    R.run(300)
+    found, facts, cols = vdp1(R, 'bestiary_main')
+    R.shot('bestiary_main')
+    if found is None:
+        R.check(False, f'Bestiary: {facts}'); return
+    R.say(f'  {facts}; icons drawn by VDP1: {[ICON_NAMES[i] for i in sorted(found)] or "none"}')
+    R.check(8 in found and all(ok for _, ok in found[8]), f'Bestiary main screen: the Poison icon (code 0x108) drawn at VDP1 command(s) '
+            f'{[hex(x) for x, _ in found.get(8, [])]} with the block\'s LUT row')
+    h.hold('R', 4, 4)                                   # the record (A or C on the entry)
+    R.run(200)
+    h.hold('RIGHT', 4, 4)                               # the MAGIC tab
+    R.run(120)
+    R.shot('bestiary_record_magic')
+    h.hold('LEFT', 4, 4)
+    R.run(60)
+    for _ in range(3):
+        h.hold('B', 4, 4)
+        R.run(60)
 
 
 # ---- the battle ----------------------------------------------------------------------------------------------------------

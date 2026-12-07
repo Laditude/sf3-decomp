@@ -208,12 +208,13 @@ def disc_file(tag_or_path, name):
 def block_for(s3, s1=None, earth=None, poison=False):
     """the icon block from the S3 disc S3 (its X021, X017: the Curse icon; its X003: the colour table) and the S1 disc S1
     (default the player's S1, x5lib.DISCS['S1'], when given: its X017's element icons) and, when the user's Negate tile is
-    there (earth_icon.tile_path(EARTH)), the Earth icon; POISON (OPT_POISON_ELEMENT): the Poison icon ninth (poison_icon.py),
-    with an empty eighth when there is no Earth icon -> (block or None, report line)"""
+    there (earth_icon.tile_path(EARTH)), the Earth icon; POISON (OPT_POISON_ELEMENT): the Poison icon ninth (poison_icon.py:
+    S3's Poison status skull recoloured), with an empty eighth when there is no Earth icon -> (block or None, report line)"""
     x017 = disc_file(s1 or 'S1', 'X017.BIN') if (s1 or 'S1' in x5lib.DISCS) else None
     els = s1_element_icons(x017) if x017 else None
     if not els: return None, 'element icons: none (no Scenario 1 disc with its status window icons)'
-    curse = s3_curse_icon(disc_file(s3, 'X021.BIN'), disc_file(s3, 'X017.BIN'))
+    x021, x017s3 = disc_file(s3, 'X021.BIN'), disc_file(s3, 'X017.BIN')
+    curse = s3_curse_icon(x021, x017s3)
     import earth_icon
     x003 = disc_file(s3, 'X003.BIN')
     e, extra = earth_icon.make(els[1], x003, earth_icon.tile_path(earth))
@@ -221,7 +222,7 @@ def block_for(s3, s1=None, earth=None, poison=False):
     else: icons, why = els + [curse, e], 'Earth from the S1 Ice crystal and the Negate tile (%s)' % earth_icon.tile_path(earth)
     if poison:
         import poison_icon
-        p, pwhy = poison_icon.make(x003)
+        p, pwhy = poison_icon.make(x003, x021, x017s3)     # the S3 Poison status skull recoloured (round 95, 1A)
         if p is None: why += f'; Poison keeps the word "Psn": {pwhy}'
         else: icons, why = icons + ([None] if e is None else []) + [p], why + f'; Poison: {pwhy}'
     b = icon_block(icons, extra)

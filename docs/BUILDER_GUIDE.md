@@ -719,9 +719,10 @@ Poison resistance worked out from its own: the average of its Dark, Wind and Ice
 build reads them from your discs). Most values are small, from -27 to 27; a unit that resisted Dark (for Demon King) or Fire (for
 Acid Breath) but not Poison takes more from those two spells than it did. A game saved before the mod gets it too: when the save
 loads, each character's Poison resistance is worked out the same way. With **Resistance icons** on, the status page's MAGIC tab has an eighth column for Poison; its icon
-is a stand-in drawn by the project (a green drop with a skull) until the final one is chosen. The new Poison spells (Transference,
-Miasma, Bubonic Rot, Toxic Spray) come with the spell expansion later. Like the whole spell pack it is for builds with the 4 MB RAM
-cartridge: without the cartridge target the builder warns and offers it. Not built yet: the Bestiary's Poison column.
+is the game's own Poison status skull in green, sized like the other element icons (the build makes it from your Scenario 3 disc).
+With the **HQ Bestiary** on, its resistance row has a Poison column too (the same icon), and a monster's record shows "Psn" beside the
+other elements. The new Poison spells (Transference, Miasma, Bubonic Rot, Toxic Spray) come with the spell expansion later. Like the
+whole spell pack it is for builds with the 4 MB RAM cartridge: without the cartridge target the builder warns and offers it.
 
 ## First-person view (4 Dec 2026; Core > Quality of life, available, off by default, in no preset)
 

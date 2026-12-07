@@ -10,6 +10,7 @@
  * coordinates here. Its memory (bestiary.h) is the overlay slot up to X013 (0x06080000); nothing stays resident. */
 #include "sf3.h"
 #include "bestiary.h"
+#include "text_icons.h"                                 /* OPT_POISON_ELEMENT: the bank's Poison icon (ICON_POISON) */
 
 /* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
 #if OPT_FIX_LEVEL_LABEL
@@ -46,6 +47,7 @@
 #define x003_clear_rect     CALLF(0x06036860, void, (u32, s32, s32, s32, s32))  /* export 8: the elements inside removed */
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: an element (0: none free) */
 #define x003_cmd_link       CALLF(0x06036884, void, (u32, u8 *, s32))   /* export 11: added to a window as type */
+#define x003_print_codes    CALLF(0x060368B4, void, (s16 *, u32, s32, s32))   /* export 15: codes at (x, y), 0 ended */
 #define x003_string         CALLF(0x060368C0, s32, (const char *, u32, s32, s32))   /* export 16: ASCII at (x, y) */
 #define x003_text_at        CALLF(0x060368D8, s32, (s32, u32, s32, s32))   /* export 18: a message at (x, y) */
 #define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24: colour 7, size 16 ... */
@@ -588,6 +590,21 @@ static void list_draw(void)
                      ROW_Y - w->oy - 1 + ROW_STEP * (G.sel - G.top), 6);
 }
 
+/* (OPT_POISON_ELEMENT; the owner's round 95, 2A) the Poison column's head centred on screen (cx, cy): the bank's Poison
+ * element icon (text_icons.h ICON_POISON, 16 x 16, drawn by X003 as a character, as the status page's resistance row
+ * draws it) when X003 draws icon codes and the bank's icon block holds it, else the word "Psn" (the status page's) */
+static void psn_head(Win *w, s32 cx, s32 cy)
+{
+    s16 c[2];
+    if (!w->h) return;
+    if (TI_ICONS && ICON_BANK_HAS() && ICON_HAS(ICON_POISON)) {
+        c[0] = ICON_POISON;
+        c[1] = 0;
+        x003_print_codes(c, w->h, cx - 8 - w->ox - 1, cy - 8 - w->oy - 3);
+    } else
+        text(w, "Psn", cx - width("Psn") / 2, cy - 5, COL_WHITE);
+}
+
 /* the selected monster's page: text and icons at once, its pictures (sheets read from the CD) when the cursor has
  * rested (G.pend) */
 static void page_draw(void)
@@ -636,12 +653,24 @@ static void page_draw(void)
         if (it[k]) icon(&w[W_EQU], G.rec[R_EQU + k], it[k], EQU_X[k], 135, 0, 0);
     if (drop) glyph(&w[W_EQU], D_ROWS, 5, EQU_X[drop == it[0] ? 0 : drop == it[1] ? 1 : 2] + 20, 135 + 19, COL_WHITE);
     /* the resistances */
+#if OPT_POISON_ELEMENT
+    /* OPT_POISON_ELEMENT (options.h; the owner's round 95, 2A): eight columns of 38 from x 8, Poison last (the row's +0x13):
+     * its element icon centred where the spell icons are, else "Psn" (psn_head) */
+    for (k = 0, x = 8; k < 8; k++, x += 38) {
+        if (k < 7) icon(&w[W_RES], G.rec[R_RES + k], ELEM_SPELL[k], x + 7, 177, 1, 0);
+        else psn_head(&w[W_RES], x + 19, 189);
+        v = (s8)r[k < 7 ? ELEM_OFF[k] : 0x13];
+        num(v, b);
+        text_c(&w[W_RES], b, x, 38, 203, v < 0 ? COL_ORANGE : COL_WHITE);
+    }
+#else
     for (k = 0, x = 9; k < 7; k++, x += 43) {
         icon(&w[W_RES], G.rec[R_RES + k], ELEM_SPELL[k], x + 9, 177, 1, 0);
         v = (s8)r[ELEM_OFF[k]];
         num(v, b);
         text_c(&w[W_RES], b, x, 43, 203, v < 0 ? COL_ORANGE : COL_WHITE);
     }
+#endif
 }
 
 /* the pictures: the walk, the portrait (or the sprite portrait) */
@@ -825,6 +854,34 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
         x = x003_msg_width(0xA8);
         n = x003_msg_width(0x9E);
         x = 90 + (x > n ? x : n) + 3;
+#if OPT_POISON_ELEMENT
+        {   /* OPT_POISON_ELEMENT (the owner's round 95, 2A): an eighth column, "Psn" over the row's +0x13 (the status page's
+             * word); the gaps are 5 as before unless the eight columns would pass the page's inside (x 309): then as much
+             * as fits */
+            s32 g, cw;
+            for (k = n = 0; k < 8; k++) {
+                v = (s8)r[k < 7 ? ELEM_OFF[k] : 0x13];
+                y = width(num(v, b));
+                cw = k == 4 ? width("Erth") : k == 7 ? width("Psn") : x003_msg_width(0xA9 + k - (k > 4));
+                n += y > cw ? y : cw;
+            }
+            g = (309 - x - n) / 7;
+            if (g > 5) g = 5;
+            if (g < 1) g = 1;
+            for (k = 0; k < 8; k++) {
+                v = (s8)r[k < 7 ? ELEM_OFF[k] : 0x13];
+                num(v, b);
+                n = k == 4 ? width("Erth") : k == 7 ? width("Psn") : x003_msg_width(0xA9 + k - (k > 4));
+                y = width(b) - n;
+                if (y > 0) x += y / 2;
+                if (k == 4) text(w, "Erth", x, 145, COL_ORANGE);
+                else if (k == 7) text(w, "Psn", x, 145, COL_WHITE);
+                else msg(w, 0xA9 + k - (k > 4), x, 145, COL_WHITE);
+                text_c(w, b, x, n, 161, COL_WHITE);
+                x += n + g + (y > 0 ? y - y / 2 : 0);
+            }
+        }
+#else
         for (k = 0; k < 7; k++) {                       /* the game's six element names, Erth between Wnd and Lght; a */
             v = (s8)r[ELEM_OFF[k]];                     /* column as wide as its name or its value, 5 apart */
             num(v, b);
@@ -836,6 +893,7 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
             text_c(w, b, x, n, 161, COL_WHITE);
             x += n + 5 + (y > 0 ? y - y / 2 : 0);
         }
+#endif
         return;
     }
     /* ITEM: the weapon's type, range and the monster's specials; the weapon, the accessory and the drop (again) */
