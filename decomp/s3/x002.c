@@ -1852,6 +1852,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     }
     if (OPT_EXTENDED_SPECIALS) SPEC_BLOCK_LOAD();   /* the specials block, resident from here (registry_specials.h) */
     if (OPT(CART_CODE)) CART_CODE_LOAD();           /* the cartridge code block, resident from here (cart_map.h) */
+    if (OPT(EXTENDED_SPELLS)) SPELL_ROWS_INSTALL(); /* the Extended Spells' rows, from the block's tail (registry_spells.h) */
     *(u32 *)0x060214C8 = 0;
     PREFETCHED = -1;
     LOADED_X1 = -1;
