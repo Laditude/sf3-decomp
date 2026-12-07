@@ -148,6 +148,8 @@ def main():
             open(os.path.join(a.out, nm + '.vdp1.txt'), 'w').write(chr(10).join(
                 f'{k:3d} kind {q[0]} src {q[1]:#07x} {q[2]}x{q[3]} at ({q[4]},{q[5]}) {q[6]}' for k, q in enumerate(sp)) + chr(10))
             os.remove(st) if not a.keep else None
+        elif tok == 'cartbin':                          # a newer _CART.BIN (env CARTBIN) written over the cartridge's code block in the state (a quick look at a changed block without a new image; the image's own is replaced only by a build)
+            patch_cart(h, 0x22424000, open(os.environ['CARTBIN'], 'rb').read()); r.run(2)
         elif tok.startswith('p'):                       # pC:S:V: SYNTHETIC: a bought step written into the state (p<char>:<slot>:<nibble>)
             c, s_, v = (int(x) for x in tok[1:].split(':'))
             o = SK + 4 + 9 * c + (s_ >> 1)
