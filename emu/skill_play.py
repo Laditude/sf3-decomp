@@ -8,7 +8,13 @@ EXP. Checks, read from Beetle's save states (emu/beetle.py: the 4 MB cartridge's
     members outside the force have none;
  2. a level gained through EXP (x031_exp_check / x033_exp_check, the game's own code) gives exactly 1 point: for every character, the
     points after minus the points before equals the levels gained, in every state saved after a level-up;
- 3. --cart none (no cartridge): the same battle plays, nothing is written to a cartridge (there is none), no crash.
+ 3. the game is not stopped in its CPU exception handler at the end (the end state's master PC; skn1, 7 Dec 2026), and the battle's scene was left.
+ --cart none is NOT a check of this image (skn1): a cartridge image is not a product without the cartridge (the builder refuses it on the
+    no-cartridge target, round 93), and its Extended specials block reads as the empty A-bus (0xFF): a special's name mark (0x6800 + 0x339, the
+    class special's high bits read as 3) becomes the message address 0x2241FFFF + 34 x 0x239 = 0x22424B91, odd: an ADDRESS ERROR in X003's
+    word reader (vector 9, the handler loops at 0x06014224), a stall at scene 5 (ca3_skill_nc / _nc2). The run is refused unless --unsupported
+    is given (then it may stop that way). The Skill Tree's own no-cartridge guard (skill_state.h CART_PRESENT) is proven in
+    emu/skill_state_sh2test.py.
 SYNTHETIC aids (labelled in the report): the force's AI flag (record +0x96) so both sides act without a player (as cart_play.py), and
 every 30 frames the force's EXP (record +0x95) raised to 99 so that the next EXP gained is a level (the game's own level-up then runs).
 The file, the battle, the EXP gained from the attacks and the level-ups are the game's.
@@ -16,7 +22,7 @@ The file, the battle, the EXP gained from the attacks and the level-ups are the 
     python -I emu/skill_play.py IMAGE.cue OUT [--cart 4mb|none] [--battle 9000]
 
 Writes OUT/report.txt, OUT/before.state, OUT/after_<n>.state, OUT/end.state. Exit 0 when every check passed."""
-import os, sys, argparse
+import os, sys, argparse, struct
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
@@ -58,7 +64,10 @@ def main():
     ap.add_argument('--cart', default='4mb', choices=('4mb', 'none'))
     ap.add_argument('--battle', type=int, default=9000)
     ap.add_argument('--frames', type=int, default=30000)
+    ap.add_argument('--unsupported', action='store_true', help='run --cart none anyway (a cartridge image without the cartridge: see 3 above)')
     a = ap.parse_args()
+    if a.cart == 'none' and not a.unsupported:
+        sys.exit('skill_play: --cart none is refused: a cartridge image is not a product without the cartridge (see the file\'s item 3; --unsupported runs it anyway)')
     a.image, a.out = os.path.abspath(a.image), os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
     if a.cart == '4mb':
@@ -120,6 +129,9 @@ def main():
     O.say(f'levels gained through EXP in {a.battle} frames (SYNTHETIC EXP aid): {gained}')
     O.check(len(gained) > 0, 'at least one character gained a level through the game\'s own EXP check')
     h.save_state(os.path.join(a.out, 'end.state'))
+    pc = struct.unpack('<I', beetle.sections(os.path.join(a.out, 'end.state'))['SH2-M']['PC'][:4])[0]
+    O.check(not 0x06014200 <= pc < 0x06014230, f'the game is not stopped in its CPU exception handler (master PC {pc:#x}; 0x06014200-0x0601422F is vector 9)')
+    O.check(r.where() is not None and r.where()[1] != 5, f'the battle ended: the game left the battle\'s scene (where {r.where()})')
     if a.cart == '4mb':
         _, st0 = cart_state(os.path.join(a.out, 'before.state'))
         _, st1 = cart_state(os.path.join(a.out, 'end.state'))

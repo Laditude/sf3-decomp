@@ -8,9 +8,9 @@ AI on both sides, a SYNTHETIC aid), then:
   a turn end -> cycles a call from the cartridge's cached mirror, its cache-through mirror and the copy in work RAM-H;
 - the cycle profile (the core's own clock: waits, cache misses and bus stalls included): the cycles and instructions charged to the
   test function's addresses on the cartridge (both mirrors, which the profile folds together) and to the copy on the stack;
-- the cart watch: nothing outside the code block's own range was read, written or run in 0x22420000-0x2243FFFF.
+- the cart watch (emu/cart_watch.py's rule, ca3: the switches of the image's sidecar own their map ranges): nothing in the other ranges was read, written or run.
 
-    python -I emu/cart_code_test.py IMAGE.cue OUT [--block _CART.BIN] [--battle 12000]
+    python -I emu/cart_code_test.py IMAGE.cue OUT [--block _CART.BIN] [--battle 12000] [--hp-scale 8]
 
 Writes OUT/result.txt; exit 0 when every check passes. Beetle's timing is a model: real hardware is unproven."""
 import os, sys, json, struct, argparse, subprocess
@@ -44,12 +44,14 @@ def main():
     ap.add_argument('image'); ap.add_argument('out')
     ap.add_argument('--block', help='the block file (default: _CART.BIN read from the image\'s first track)')
     ap.add_argument('--battle', type=int, default=12000)
+    ap.add_argument('--hp-scale', type=int, default=8, help="emu/cart_play.py --hp-scale: the owner's battle save ends after two combats, so the test battle is lengthened")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     play = os.path.join(a.out, 'play')
-    rc = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'cart_watch.py'), play, '--range', '22420000-22424000', '--prof',
-                         os.path.join(HERE, 'cart_play.py'), a.image, play, '--idle', '600', '--skip', 'save,hq', '--battle', str(a.battle)]).returncode
-    say(f'cart_play (battle only) under cart_watch: exit {rc} (0 all good, 3 the range before the code block touched)')
+    rc = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'cart_watch.py'), play, '--image', a.image, '--prof',
+                         os.path.join(HERE, 'cart_play.py'), a.image, play, '--idle', '600', '--skip', 'save,hq', '--battle', str(a.battle),
+                         '--hp-scale', str(a.hp_scale)]).returncode
+    say(f'cart_play (battle only) under cart_watch: exit {rc} (0 all good, 3 a range no switch owns was touched)')
     import beetle
     block = open(a.block, 'rb').read() if a.block else image_file(a.image, '_CART.BIN')
     c, _ = beetle.load(os.path.join(play, 'end.state'))
@@ -89,7 +91,7 @@ def main():
                                        f'{ca[1] / max(1, sa[1]):.2f}, 2.00 when every turn end\'s stack copy sat at the last one\'s address)')
     w = json.load(open(os.path.join(play, 'cart_watch.json')))
     t = w['touched']
-    check(not any(t.values()) and not w['writes'], 'nothing read, wrote or ran in 0x22420000-0x22423FFF (the data ranges before the code block)')
+    check(not any(t.values()) and not w['writes'], 'nothing read, wrote or ran in the ranges no switch of the build owns (' + ', '.join(w.get('held', [])) + ')')
     say('the map ranges: ' + '; '.join(f'{k} r{v["master"]}/{v["slave"]}/{v["dma"]} w{v["written"]} x{v["executed"]}' for k, v in w['ranges'].items()))
     ok = all(checks)
     say('PASS' if ok else 'FAIL')
