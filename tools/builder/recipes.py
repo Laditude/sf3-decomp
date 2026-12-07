@@ -1611,6 +1611,7 @@ def with_skill_tree(run):
             try:
                 d = _gen_dir(job, ctx)
                 skill_tree.write(os.path.join(d, skill_tree.GEN), skill_tree.header(skill_tree.read_steps()))
+                skill_tree.write(os.path.join(d, skill_tree.GEN_TAB), skill_tree.tab_header(skill_tree.read_characters()))
             except (OSError, ValueError, KeyError) as e:
                 raise Failed(wording.t('msg.build.skill_tree_failed', why=str(e)))
             if not hasattr(job, 'env'): job.env = {}
