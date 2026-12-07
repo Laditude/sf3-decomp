@@ -167,6 +167,47 @@ SPELL_INL void spell_rows_install(void)
 #define SPELL_ROWS_INSTALL()    spell_rows_install()
 #endif
 
+/* phase 4 (7 Dec 2026, xs5): the extra row read by field. spell_x(id, f): f 0-7 the extra row's byte f (0: behaves as, 1: animation spell, 2: the
+ * animation levels, 3: flags, 4-7: the per-level after-hit bytes); 8 + lv the animation level of the spell's own level lv (0-3: 0-3); 12 + lv the
+ * after-hit status of level lv (the level's byte, else the flags'). A game spell (id outside 74-127) is its own behaviour and look (f 0, 1:
+ * the id), plays its own level (f 8-11: lv) and has no flags or status (0); an id of 74-127 without a row (no block) answers 0 for every f.
+ * Constant shifts only (a variable one is libgcc's) */
+SPELL_INL s32 spell_x(s32 id, s32 f)
+{
+    const u8 *x;
+    u32 v;                                  /* (unsigned: a signed shift by 6 is libgcc's call) */
+    if (!SPELL_IS_EXT(id)) return f <= SPL_X_ANIM ? id : (u32)(f - 8) < 4u ? f - 8 : 0;
+    x = spell_extra_ext(id);
+    if (!x) return 0;
+    if (f < 8) return x[f];
+    if (f < 12) {
+        v = x[SPL_X_ANIM_LV];
+        f -= 8;
+        if (f > 0) v >>= 2;                 /* (a chain of compares lets GCC build a jump table; shifts by a variable are libgcc's) */
+        if (f > 1) v >>= 2;
+        if (f > 2) v >>= 2;
+        return v & 3;
+    }
+    v = x[SPL_X_AFTER_LV + (f - 12)];
+    return v ? v : (x[SPL_X_FLAGS] >> SPL_F_AFTER_SHIFT) & SPL_F_AFTER_MASK;
+}
+
+/* The engine's sites (docs/EXTENDED_SPELLS.md 2.2, phase 4) read the extra row through SPX_*: on the Saturn one call of X003's helper
+ * x003_spell_x (SPELL_X_AT: a HELPER in the dead tail of x003_task's slot; X003 is resident wherever X013, X012 and X008 run, and no
+ * module has room for the body at every site), on the PC the inline body. With the switch off each is the original's expression (the id
+ * itself; no split; no status), so a file that uses them compiles to the same bytes. */
+#define SPELL_X_AT              0x06038850
+#ifdef PLATFORM_PC
+#define SPELL_X(id, f)          spell_x((s32)(id), (f))
+#else
+#define SPELL_X(id, f)          CALLF(SPELL_X_AT, s32, (s32, s32))((s32)(id), (f))
+#endif
+#define SPX_BEH(id)             (OPT(EXTENDED_SPELLS) ? SPELL_X(id, SPL_X_BEH) : (s32)(id))
+#define SPX_ANIM(id)            (OPT(EXTENDED_SPELLS) ? SPELL_X(id, SPL_X_ANIM) : (s32)(id))
+#define SPX_ANIM_LV(id, lv)     (OPT(EXTENDED_SPELLS) ? SPELL_X(id, 8 + ((lv) & 3)) : (s32)(lv))
+#define SPX_SPLIT(id)           (OPT(EXTENDED_SPELLS) ? SPELL_X(id, SPL_X_FLAGS) & SPL_F_SPLIT : 0)
+#define SPX_AFTER(id, lv)       (OPT(EXTENDED_SPELLS) ? SPELL_X(id, 12 + ((lv) & 3)) : 0)
+
 /* the whole row of any id 0-127 (below 74: X002's table; past 127: spell 0's row, as the original reads ids past 255) */
 SPELL_INL u8 *spell_row(s32 id)
 {
