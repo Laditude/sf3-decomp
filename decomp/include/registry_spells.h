@@ -175,7 +175,7 @@ SPELL_INL void spell_rows_install(void)
 SPELL_INL s32 spell_x(s32 id, s32 f)
 {
     const u8 *x;
-    s32 v;
+    u32 v;                                  /* (unsigned: a signed shift by 6 is libgcc's call) */
     if (!SPELL_IS_EXT(id)) return f <= SPL_X_ANIM ? id : (u32)(f - 8) < 4u ? f - 8 : 0;
     x = spell_extra_ext(id);
     if (!x) return 0;
@@ -183,7 +183,10 @@ SPELL_INL s32 spell_x(s32 id, s32 f)
     if (f < 12) {
         v = x[SPL_X_ANIM_LV];
         f -= 8;
-        return f == 0 ? (v & 3) : f == 1 ? ((v >> 2) & 3) : f == 2 ? ((v >> 4) & 3) : ((v >> 6) & 3);
+        if (f > 0) v >>= 2;                 /* (a chain of compares lets GCC build a jump table; shifts by a variable are libgcc's) */
+        if (f > 1) v >>= 2;
+        if (f > 2) v >>= 2;
+        return v & 3;
     }
     v = x[SPL_X_AFTER_LV + (f - 12)];
     return v ? v : (x[SPL_X_FLAGS] >> SPL_F_AFTER_SHIFT) & SPL_F_AFTER_MASK;
