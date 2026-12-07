@@ -7870,3 +7870,13 @@ PD's at S3's 0x0607090E). New or corrected here:
 - **For the terrain skills.** The hook to change is after `scene_hook37(unit, COST_TABLE)` in `x012_move_range_from` (0x06073560; call 0x06073628): one place per disc's X012, used by
   every fill (range, AI, display). The path trace (`x012_cost_follows` 0x06071770) re-reads the global cost and factor tables of the LAST fill: a per-unit table makes the
   fill-then-trace pairing a rule that must hold (not audited for every caller).
+
+## Spell list, shared ids and the Bulzome golem's boulder (7 Dec 2026, branch notes-spl31, research only)
+
+Report: Work/reports/spell_list_2026-12-07.xlsx and .md; generator tools/data/spell_list_report.py (reads the data CSVs and the owner's Book2 at run time).
+
+- Per id: spell row +0..+3 (target, kind, element, formula; X002 0x0602F16C, 20 bytes, `x002_spell_row`), effect slot (`x014_effect_slot` 0x06098F28, `table[(u8)code % 74]`), icon, name/description text, learn data, AI kind classification, and about 58 id-keyed spots in X013/X012 (divide-damage list 0x060871EC, Soul Steal, Blessing 0x46 -> 0x49 on an enemy, summon voices in X045).
+- Per level: range nibbles, area (1-4), MP, power; Drain, `x013_cure`, `x013_confuse`, `x013_stat_up`, `x013_move_luck_up`, `x013_max_up` read the level; `x013_fx_code` 0x06086978 maps {id, level} to an effect code through 45 rows at 0x06087A58 (PD 49), so each level of a stacked id can have its own effect block.
+- Stacking is safe only for item uses (row +22/+23 name spell and level) and scene-scripted casts. `x012_castable` 0x0607349C casts every level 1..n a monster holds, so a monster cannot hold a stacked id.
+- Merge candidates (M1-M9) are in the report; data-only: Egress/*Egress, Antidote/*Cure, unused Bubble Breath 0x23.
+- Bulzome Golem (monster 0x77, Tremor L2 + Rockfall L1) in S3 X1BTL309: the "boulder" is Rockfall 0x32 L1 with a scene-built 1-wide rectangle target list (`btl309_ai` 0x06060604, `btl309_targets` 0x06060D44, `btl309_area` 0x06060EF0; range byte 0x88 is the hook marker) and effect block 66 (e66.c: camera, shake, orbit, target squash, multi-hit loop). No boulder object is drawn.
