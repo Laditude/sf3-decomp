@@ -4,8 +4,7 @@ section,sheet_name,s3_row,rows,record,note
 0,Julian,1,1,Julian,
 0,Benetram,151,3,Benetram,
 0,Gracia,54,2,Gracia,"the sheet's [Gracia] is Scenario 2's record (its own portrait, named by the name code), which Scenario 3's table has not"
-1,Domaric/Domino,108,1,Domaric,"the sheet's two names: Domaric and Domino are two records (Domino: the Flagship's captain), both placed here, Domaric first (a question)"
-1,Domaric/Domino,109,1,Domino,
+1,Domaric/Domino,108,1,Domaric,"the sheet's two names: Domaric (the emperor) stays here; Domino, the Flagship's captain, is a record of its own, placed in Others below Toby and Duncan (the owner, BK3, round 94)"
 1,Melinda,175,3,Melinda,
 1,Mageron,169,2,Mageron,
 1,Arrawant/Arrawnt,12,1,Arrawnt,the translation's spelling; one record
@@ -89,6 +88,7 @@ section,sheet_name,s3_row,rows,record,note
 7,Gabriel,17,1,Gabriel,
 7,Duncan,102,1,Duncan,
 7,Toby,107,1,Toby,
+7,Domino,109,1,Domino,"the owner (BK3, round 94): Domino below Toby and Duncan in their column (the ship's captain, not the emperor)"
 7,Oneanera,38,1,Oneanera,
 7,Etsuko,36,1,Etsuko,
 7,Yogi,182,1,Yogi,
