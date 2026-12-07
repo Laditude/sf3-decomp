@@ -137,8 +137,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--modules', help='the image\'s relinked engine (1ST.BIN.map: the pins)')
+    ap.add_argument('--spells', help='the Extended Spells\' block (tools/data/spells_block.py), appended after the code')
     a = ap.parse_args()
-    build(a.out, a.modules)
+    build(a.out, a.modules, a.spells)
 
 
 if __name__ == '__main__':
