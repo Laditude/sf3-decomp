@@ -267,7 +267,9 @@
  * cartridge"); without a 4 MB cartridge (any other ID byte) the build reads that byte and plays as without the option. NOT
  * VERIFIED ON REAL HARDWARE: the set-up and the copy speed (Beetle needs no set-up and gives the cartridge no wait states).
  * Key: the file's directory entry (disc address and size), byte offset and bytes asked, so a scenario bank's directory
- * switch needs no flush. docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
+ * switch needs no flush. A hit's copy writes the destination at its CACHED address (7 Dec 2026, rcx1): through the cache-through mirror it left the
+ * SH-2's data-cache lines of the destination stale (a combat's model header parsed from an older read of the buffer: "CD READ ERROR").
+ * docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
  * Off, 1ST is byte-identical */
 #ifndef OPT_RAMCART_CACHE
 #define OPT_RAMCART_CACHE 0
