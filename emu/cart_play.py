@@ -31,6 +31,7 @@ import npc_visit
 SAVES = 'incoming/saves_2026-11-02/ExternalBackupRAM-Sc3-Ch1.bin'
 CHURCH, HQ, BATTLE = 'SFORCE33_02', 'SFORCE33_14', 'SFORCE33_03'
 CHARS, SCRIPT = 0x06033BE0, 0x060C8000
+MONS = 0x0602BAA0 + 0xB0 * 0x80                # monster 0x80's record (emu/autobattle.py): 0x80..0xBB
 
 
 def owner_file(name):
@@ -76,11 +77,23 @@ def ai_force(h):
             h.write(rec + 0x96, b'\x01')
 
 
+def hp_scale(h, k):
+    """SYNTHETIC aid (as emu/autobattle.py --hp-scale): the monsters' maximum and current HP times k (cap 999), once"""
+    n = 0
+    for i in range(0x3C):
+        r = MONS + 0xB0 * i
+        if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] != 0:
+            mx = min(999, struct.unpack('>H', h.read(r + 0x10, 2))[0] * k)
+            h.write(r + 0x10, struct.pack('>H', mx)); h.write(r + 0x82, struct.pack('>H', mx)); n += 1
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('out')
     ap.add_argument('--idle', type=int, default=2400)
     ap.add_argument('--battle', type=int, default=15000)
+    ap.add_argument('--hp-scale', type=int, default=1, help="the monsters' HP times this at the battle's start (SYNTHETIC: the owner's save is near its end, so the battle ends after two combats and no turn ends follow)")
     ap.add_argument('--frames', type=int, default=30000, help='(boot_continue\'s limit)')
     ap.add_argument('--skip', default='')
     a = ap.parse_args()
@@ -136,6 +149,7 @@ def main():
         put_memory(r, memory(battle)); r.h.lib.retro_reset(); r.frame = 0
         if load(r, a, 'battle', battle) is not None:
             last, combats, shots = None, 0, 0
+            if a.hp_scale > 1: O.say(f"battle: {hp_scale(r.h, a.hp_scale)} monsters' HP x{a.hp_scale} (SYNTHETIC aid)")
             for f in range(a.battle):
                 if f % 30 == 0: ai_force(r.h)
                 r.run(1, ('B',) if f % 20 in range(10, 13) else ())

@@ -1162,8 +1162,11 @@ static inline __attribute__((always_inline)) void rc_copy_in(u32 d, u32 s, u32 n
     }
 }
 
-/* the entry (address) of the file's read in the cache, else 0 */
-static inline __attribute__((always_inline)) u32 rc_find(u32 id, u32 off, u32 req)
+/* the entry (address) of the file's read in the cache, else 0. A HELPER, not inlined at its three calls (ca2, 7 Dec 2026: with every
+ * cartridge switch on 1ST had no free part for one 10-byte function; the inlined copies of rc_find and rc_vs cost the bytes). It sits in
+ * the dead tail of the slot of the function at 0x06018000 (the spell slots' helpers 0x06018090 and 0x06018108 are in it too) */
+HELPER(0x06018120)
+ORIG(0x06018120) u32 rc_find(u32 id, u32 off, u32 req)
 {
     u32 d = MEM32(0x06024618) + id * 12, k0 = MEM32(d), k1 = MEM32(d + 4), e, i;
     for (i = 0; i < RC_NENT; i++) {
@@ -1175,7 +1178,8 @@ static inline __attribute__((always_inline)) u32 rc_find(u32 id, u32 off, u32 re
 }
 
 /* a file's virtual read-ahead (its address in the table), else 0 (see rc_lookup) */
-static inline __attribute__((always_inline)) u32 rc_vs(u32 id)
+HELPER(0x06018130)
+ORIG(0x06018130) u32 rc_vs(u32 id)
 {
     u32 i, v, dw = id + 1 ? MEM32(MEM32(0x06024618) + id * 12) : 0;
     for (i = 0; i < 16; i++) {
