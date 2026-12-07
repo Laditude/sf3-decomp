@@ -1508,7 +1508,7 @@ def cart_build(scen, out, rep):
         spl = os.path.join(out, 'spells.bin')
         if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'spells_block.py'), spl], os.path.join(out, 'spells.log'), None, cwd=ROOT):
             sys.exit(f"the Extended Spells' block: {os.path.join(out, 'spells.log')}")
-        sp = ['--spells', spl]
+        sp = ['--spells', spl] + (['--spell-icons', os.path.join(out, 'spells.pics')] if os.path.isfile(os.path.join(out, 'spells.pics')) else [])
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'cart_build.py'), '--out', out,
             '--modules', os.path.dirname(module_of('1ST.BIN')) if 'standalone' in SC else os.path.join(BANKS, OPT_OUT, 'relinked')] + sp,
            os.path.join(out, 'cart.log'), ex, cwd=ROOT):

@@ -21,6 +21,7 @@
 #include "hp_display.h"    /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the summary and the page */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: the unit's eight slots (SS_ID, SS_LV): the magic page lists the first four filled */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 #if OPT_SKILL_TREE
 #include "skill_tab.h"     /* OPT_SKILL_TREE: the SKILL tab (its code is in the cartridge block; this file only calls it) */
 #endif
@@ -110,7 +111,7 @@
 #define MARKS_IMG           MEM32(0x0606800C)       /* slot 1: the level marks */
 #define ST_ICONS_IMG        MEM32(0x06068018)       /* slot 2: the status icons */
 #define DOTS_IMG            MEM32(0x06068024)       /* slot 3: 8 x 8 marks (the broken mark) */
-#define SPELL_ICONS         ((u32 *)MEM32(0x06068030))   /* slot 4: the spells' icons in 0x002D0000 + 0x12A48 */
+#define SPELL_ICONS         ((u32 *)SPELL_ICON_TAB(MEM32(0x06068030)))   /* slot 4: the spells' icons in 0x002D0000 + 0x12A48 */
 #define ITEM_ICONS          ((u32 *)MEM32(0x0606803C))   /* slot 5: the items' icons in 0x002D0000 */
 
 /* X017's own data (module variables through plain pointers: decomp/README.md) */
@@ -1098,7 +1099,7 @@ ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
         if (ids[k]) {
             x017_icon(win, (s32 *)(SPR_MG + 28 * k), ids[k], x, y + 24 * k, (s8)mode, 0);
             x017_marks(win, (s32 *)(SPR_ML + 112 * k), lvs[k], mx, my + 24 * k, mode != 1);
-            x003_text_at(0x4D2 + ids[k], win, x + 8, y + 24 * k - 12);
+            x003_text_at(SPELL_MENU_NAME_MSG(ids[k]), win, x + 8, y + 24 * k - 12);
         } else {
             x017_icon(win, (s32 *)(SPR_MG + 28 * k), 0, x, y + 24 * k, mode == 1 ? 6 : 7, 0);
             x017_marks(win, (s32 *)(SPR_ML + 112 * k), 0, mx, my + 24 * k, mode != 1);
@@ -2215,7 +2216,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
         }
 #endif
         v = ids[PART_SEL[1]];
-        if (v > 0) x003_text_at(v + 0x35C, win, 0, TRV(X017_DESC_Y));
+        if (v > 0) x003_text_at(SPELL_DESC_MSG(v), win, 0, TRV(X017_DESC_Y));
         break;
     case 2:
         if (PART_SEL[2] >= PAGE_N[2])
