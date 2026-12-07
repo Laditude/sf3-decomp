@@ -54,6 +54,9 @@
 #define BANK_DIR_CART       0x22400000              /* the table on the RAM cartridge (A-bus CS0, cache-through) */
 #define BANK_DIR_TABLE      (BANK_DIR_ON_CART ? BANK_DIR_CART : BANK_DIR_RAML)
 #define BANK_DIR_ENTRIES    ((0x00210000 - BANK_DIR_RAML) / 12)     /* 1,621; 1,536 with BANK_DIR_HIGH (the cartridge: as RAM-L) */
+#include "cart_map.h"       /* (the cartridge's place of the table: CART_GFS_DIR) */
+_Static_assert(BANK_DIR_CART == CART_GFS_DIR_ADDR && BANK_DIR_ENTRIES * 12 <= CART_GFS_DIR_BYTES,
+               "GFS's directory table left its range in cart_map.h");
 #define BANK_DIR_NOW        MEM32(0x06024618)       /* GFS's descriptor {0, entries, table} at 0x06024610: its table */
 #define BANK_DIR_COUNT      MEM32(0x06024614)       /* ... and its entries (1ST's BANK_DIR_ENTRIES; GFS leaves it) */
 #define BANK_LAYER_READY    (MEM32(BANK_LAYER_ADDR) == BANK_LAYER_MAGIC)

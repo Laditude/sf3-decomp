@@ -1,0 +1,78 @@
+diff -ru a/mednafen/ss/scu.inc b/mednafen/ss/scu.inc
+--- a/mednafen/ss/scu.inc	2026-12-06 20:39:08.797631800 +0000
++++ b/mednafen/ss/scu.inc	2026-12-06 20:39:08.871151100 +0000
+@@ -1215,6 +1215,7 @@
+ //
+ static uint32_t DMA_ReadABus(uint32_t offset)
+ {
++ if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, offset & 0x07FFFFFC, 4);   // sf3trace (6 Dec 2026, cart watch): the SCU's A-bus DMA read
+  return ABus_Read(offset, NULL, &SCU_DMA_ReadOverhead);
+ }
+ 
+diff -ru a/mednafen/ss/sf3trace.cpp b/mednafen/ss/sf3trace.cpp
+--- a/mednafen/ss/sf3trace.cpp	2026-12-06 20:39:08.947097700 +0000
++++ b/mednafen/ss/sf3trace.cpp	2026-12-06 20:39:09.059702500 +0000
+@@ -71,6 +71,19 @@
+  memset(sf3trace_cov, 0, sizeof(sf3trace_cov));
+  memset(sf3trace_scov, 0, sizeof(sf3trace_scov));
+  memset(sf3trace_rd, 0, sizeof(sf3trace_rd));
++ memset(sf3trace_crd, 0, sizeof(sf3trace_crd));
++ memset(sf3trace_cwr, 0, sizeof(sf3trace_cwr));
++}
++
++// (6 Dec 2026, cart watch) the 4 MB cartridge (bus 0x02400000-0x027FFFFF, both CPU areas folded): who 0-2 the bytes the master
++// (flags bit 3), the slave (bit 4) and DMA (bit 5: SH-2 DMACs and the SCU's A-bus reads) read as data; who 3 the bytes written by
++// anyone (bit 6: CPUs, DMA, DSP). 0x80000-byte bitmaps, bit = a & 7 of byte a >> 3. Cleared by reset.
++uint8_t sf3trace_crd[3][0x80000];
++uint8_t sf3trace_cwr[0x80000];
++
++SF3TRACE_API const uint8_t* retro_sf3trace_cart_marks(unsigned who)
++{
++ return who < 3 ? sf3trace_crd[who] : who == 3 ? sf3trace_cwr : NULL;
+ }
+ 
+ // 10 Nov 2026: the bytes read as data (bit per byte; H-WRAM 0x06000000 then L-WRAM 0x00200000, 0x20000 bytes each):
+diff -ru a/mednafen/ss/sf3trace.h b/mednafen/ss/sf3trace.h
+--- a/mednafen/ss/sf3trace.h	2026-12-06 20:39:09.165682200 +0000
++++ b/mednafen/ss/sf3trace.h	2026-12-06 20:39:09.245910100 +0000
+@@ -54,6 +54,19 @@
+  sf3trace_pc_in(sf3trace_cov, pc);
+ }
+ 
++// (6 Dec 2026, cart watch) the 4 MB cartridge's bytes read as data, one bitmap per reader (0 the master SH-2, its block
++// copies included; 1 the slave; 2 DMA: both SH-2 DMACs and the SCU's A-bus reads), and written (any writer); bit = a & 7
++// of byte a >> 3, a = the bus address - 0x02400000. Cleared by reset.
++extern uint8_t sf3trace_crd[3][0x80000];
++extern uint8_t sf3trace_cwr[0x80000];
++
++static inline void sf3trace_cart_mark(uint8_t* bm, uint32_t a, unsigned n)
++{
++ for(unsigned i = 0; i < n; i++, a++)
++  if(a < 0x400000u)
++   bm[a >> 3] |= 1 << (a & 7);
++}
++
+ // n bytes read as data at A (a CPU address: only the cached and cache-through areas count, H-WRAM's mirrors folded)
+ static inline void sf3trace_read(unsigned who, uint32_t A, unsigned n)
+ {
+@@ -62,6 +75,11 @@
+  if((A >> 29) > 1)
+   return;
+  a = A & 0x1FFFFFFF;
++ if(a - 0x02400000u < 0x400000u)
++ {
++  sf3trace_cart_mark(sf3trace_crd[who == 3 ? 0 : (who > 2 ? 2 : who)], a - 0x02400000u, n);
++  return;
++ }
+  if(a - 0x06000000u < 0x2000000u)
+   base = 0, a &= 0xFFFFF;
+  else if(a - 0x00200000u < 0x100000u)
+@@ -107,6 +125,8 @@
+  if((A >> 29) > 1 && who < 2)                // a CPU's on-chip or cache areas: not memory
+   return;
+  const uint32_t a = sf3trace_busaddr(A);
++ if(a - 0x02400000u < 0x400000u)
++  sf3trace_cart_mark(sf3trace_cwr, a - 0x02400000u, size);
+  if(a + size > sf3trace_wlo && a < sf3trace_whi)
+   sf3trace_logwrite(who, size, pc, a, V, pr);
+ }
