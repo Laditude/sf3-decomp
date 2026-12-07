@@ -52,8 +52,9 @@ def pic_problems(code):
     return bad
 
 
-def build(out, mods=None):
-    """the file into OUT -> its path"""
+def build(out, mods=None, spells=None):
+    """the file into OUT -> its path. SPELLS: the Extended Spells' block (tools/data/spells_block.py, whole sectors), appended after the code,
+    its offset in the header word +12 (cart_map.h)"""
     if os.environ.get('SF3_DATA_ONLY') == '1': sys.exit('data-only: the cartridge code block (CART_CODE) has no stand-in yet')
     os.makedirs(out, exist_ok=True)
     calls = sorted({int(a, 16) for f in (SRC, os.path.join(INC, 'cart_test.h'))
@@ -113,6 +114,11 @@ def build(out, mods=None):
         sys.exit(f'the code block is {used} bytes: past CART_CODE_BYTES {H["CART_CODE_BYTES"]} (cart_map.h)')
     struct.pack_into('>I', data, 8, used)
     data += bytes(-len(data) % SECTOR)
+    if spells:
+        rows = open(spells, 'rb').read()
+        if len(rows) != SECTOR or rows[:4] != b'SPL1': sys.exit(f'{spells}: not the spell block, one sector')
+        struct.pack_into('>I', data, 12, len(data))
+        data += rows
     if len(data) > H['CART_CODE_BYTES']: sys.exit('the padded block is past CART_CODE_BYTES')
     open(os.path.join(out, NAME), 'wb').write(data)
     line = (f'{NAME}: {used} of {H["CART_CODE_BYTES"]} bytes at {H["CART_CODE_ADDR"]:08X} (run at {base:08X}; '

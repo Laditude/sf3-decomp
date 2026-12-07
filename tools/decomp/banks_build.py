@@ -1503,8 +1503,14 @@ def cart_build(scen, out, rep):
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
     ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    sp = []
+    if 'EXTENDED_SPELLS' in on_switches():           # the Extended Spells' rows ride in the file after the code (docs/EXTENDED_SPELLS.md phase 3)
+        spl = os.path.join(out, 'spells.bin')
+        if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'spells_block.py'), spl], os.path.join(out, 'spells.log'), None, cwd=ROOT):
+            sys.exit(f'the Extended Spells' block: {os.path.join(out, "spells.log")}')
+        sp = ['--spells', spl]
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'cart_build.py'), '--out', out,
-            '--modules', os.path.dirname(module_of('1ST.BIN')) if 'standalone' in SC else os.path.join(BANKS, OPT_OUT, 'relinked')],
+            '--modules', os.path.dirname(module_of('1ST.BIN')) if 'standalone' in SC else os.path.join(BANKS, OPT_OUT, 'relinked')] + sp,
            os.path.join(out, 'cart.log'), ex, cwd=ROOT):
         sys.exit(f'the cartridge code block: {os.path.join(out, "cart.log")}')
     rep.append(f'CART_CODE ({scen}): {CART} at file {cart_id(scen)} (-DCART_CODE_FILE): '
