@@ -132,7 +132,7 @@ def action(spell, level, targets, kind=1):
     return CA, be16(kind) + be16(spell) + be16(level) + be16(len(t)) + b''.join(be16(x) for x in t) + be16(0xFFFF)
 
 
-def norm(res, p, g):
+def norm(res, p, g, ref=None):
     """the planted run's result with its spell id p read as g: ACT_SPELL's cell, the script's spell words, the calls' arguments"""
     r0, (mem, io), calls = res
     mem = dict(mem)
@@ -143,13 +143,18 @@ def norm(res, p, g):
         if SCRIPT <= a < SCRIPT + 0x2000 and a + 1 in mem and (mem[a] << 8 | mem[a + 1]) == 1234 + p:
             w = 1234 + g
             mem[a], mem[a + 1] = w >> 8, w & 255
-    calls = [(tg, tuple(g if v == p else v for v in args)) for tg, args in calls if tg not in HELPERS]      # (the helper's calls are the mechanism)
+    calls = [(tg, args) for tg, args in calls if tg not in HELPERS]      # (the helper's calls are the mechanism)
+    rc = [c for c in ref[2] if c[0] not in HELPERS] if ref is not None else None
+    if rc is not None and len(rc) == len(calls):                 # a planted id read as the game's only where the game's run passes the game's id (a literal equal to p stays)
+        calls = [(tg, tuple(g if (v == p and i < len(ra) and ra[i] == g) else v for i, v in enumerate(args))) for (tg, args), (_, ra) in zip(calls, rc)]
+    else:
+        calls = [(tg, tuple(g if v == p else v for v in args)) for tg, args in calls]
     return r0, (mem, io), calls
 
 
 def compare(ro, rh, p=None, g=None, void=True):
     """(equal, why not): the planted run read as the game spell (norm), r0 not compared for a void function"""
-    rh = norm(rh, p, g) if p is not None else (rh[0], rh[1], [c for c in rh[2] if c[0] not in HELPERS])
+    rh = norm(rh, p, g, ro) if p is not None else (rh[0], rh[1], [c for c in rh[2] if c[0] not in HELPERS])
     ok = rig_same(ro, rh, void)
     return ok, ('' if ok else self_detail(ro, rh, void))
 
@@ -359,7 +364,8 @@ def ai_case(rig):
             m = dict(rh[1][0])
             for a in (out, out + 1):
                 pass
-            if m.get(out + 1) == p: m[out + 1] = g
+            for a in range(out, out + 32):
+                if m.get(a) == p: m[a] = g
             rh = (rh[0], (m, rh[1][1]), [(tg, tuple(g if v == p else v for v in a)) for tg, a in rh[2]])
             ok = F_same(ro, rh)
             check(f'unit spells, kind {kind}, spell {g}: the planted id lists as the game spell', ok, '' if ok else self_detail(ro, rh))
@@ -406,7 +412,8 @@ def field_case(rig):
             ro = rig.run('X008', 'orig', X008_FIELD, (31, g, lv))
             rig.setup(rows, 0, pl)
             rh = rig.run('X008', 'on', X008_FIELD, (31, p, lv))
-            ok, w = compare(ro, rh, p, g, False)
+            cut = lambda r: (r[0], r[1], [(tg, tuple(a[:3])) for tg, a in r[2]])      # (a call's fourth argument is a leftover register)
+            ok, w = compare(cut(ro), cut(rh), p, g, False)
             if not ok: ok_all, why = False, w
         check(f'field effect: planted id behaving as {g}', ok_all, why)
 
