@@ -33,7 +33,7 @@ void f_060621AC(void);
 void f_060622E0(void);
 void f_060623F8(void);
 void f_06062428(void);
-undefined4 f_06062938(void);
+undefined4 f_06062938(int param_1);
 undefined4 f_06062980(int param_1);
 void f_06064340(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6);
 
@@ -2056,13 +2056,13 @@ ORIG(0x06062428) void f_06062428(void)
   return;
 }
 
-ORIG(0x06062938) undefined4 f_06062938(void)
+ORIG(0x06062938) undefined4 f_06062938(int param_1)   /* 2026-12-08 (wc1): r4 goes untouched to 0x06070150 in the original (nothing is set before the jsr at 0x0606293C); the draft had no parameter and passed nothing, although all callers pass one value (7, 0x3f, ...) */
 {
   undefined *puVar1;
   int iVar2;
   undefined4 uVar3;
   
-  iVar2 = (*(code *)((u32)0x06070150))();
+  iVar2 = (*(code *)((u32)0x06070150))(param_1);
   uVar3 = 0;
   if (iVar2 != 0) {
     *(undefined **)(iVar2 + 0x70) = ((u32)FN(0x06062A38));

@@ -5439,8 +5439,8 @@ extern int s2_btl227_06060B74(int param_1);
 extern int s2_btl227_06060B94(int param_1);
 extern int s2_btl227_06060C10(void);
 extern void s2_btl227_06060C68(void);
-extern int s2_btl227_06060CDC(void);
-extern int s2_btl227_06060D48(void);
+extern int s2_btl227_06060CDC(int param_1);
+extern int s2_btl227_06060D48(int param_1);
 extern int s2_btl227_06060E20(short *param_1);
 extern int s2_btl227_06060E78(int param_1,gh_undefined4 param_2,int param_3,int param_4);
 /* X1BTL227 0x0605EE58: LIB, 2 files */
@@ -5772,14 +5772,14 @@ LIB(X1BTL227, 0x06060C68) void s2_btl227_06060C68(void)
 }
 
 /* X1BTL227 0x06060CDC: LIB, 11 files */
-LIB(X1BTL227, 0x06060CDC) int s2_btl227_06060CDC(void)
+LIB(X1BTL227, 0x06060CDC) int s2_btl227_06060CDC(int param_1)   /* 2026-12-08 (wc1): the original hands its own r4 on to 0x06060B74 untouched (0x06060CEA...: no register is set before the call); the draft had no parameter, so B74 looked up whatever r4 held (on the PC, an uninitialised value) */
 {
   int a1;
   int iVar1;
   int iVar2;
   int iVar3;
   
-  a1 = ((s32 (*)())s2_btl227_06060B74)();
+  a1 = ((s32 (*)())s2_btl227_06060B74)(param_1);
   iVar2 = 0;
   if (a1 - 1U < 0xff) {
     iVar3 = 0;
@@ -5797,14 +5797,14 @@ LIB(X1BTL227, 0x06060CDC) int s2_btl227_06060CDC(void)
 }
 
 /* X1BTL227 0x06060D48: LIB, 11 files */
-LIB(X1BTL227, 0x06060D48) int s2_btl227_06060D48(void)
+LIB(X1BTL227, 0x06060D48) int s2_btl227_06060D48(int param_1)   /* 2026-12-08 (wc1): as 0x06060CDC: r4 passed on to 0x06060B74 untouched */
 {
   int iVar1;
   int iVar2;
   int iVar3;
   int iVar4;
   
-  iVar1 = ((s32 (*)())s2_btl227_06060B74)();
+  iVar1 = ((s32 (*)())s2_btl227_06060B74)(param_1);
   iVar3 = 0;
   if (iVar1 - 1U < 0xff) {
     iVar4 = 0;
