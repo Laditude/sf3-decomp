@@ -344,7 +344,7 @@ SPEC_INL s32 spec_fx(u32 id)
  * X014's x014_attack_anim picks a weapon special's own animation from its table (0x0609ACC4: 122 rows {s16 unit (-1 any), u8
  * special, u8 animation}); a special past 255 has no row there (the byte compare never matches) and plays the default. The
  * block's part at +SPB_ANIMS (offset) / +SPB_ANIMS_N (count) holds rows of 6 bytes {s16 unit, u16 special, u8 animation,
- * u8 0}: x003_spec_anim (an X003 leaf helper, X014 has little room) answers the animation of the first row that names the
+ * u8 0}: spec_anim (inline in X014's x014_attack_anim; was an X003 helper at 0x06038830 until 8 Dec 2026) answers the animation of the first row that names the
  * special and the unit (or any), else the default x014_attack_anim passes (0x60 when the model has it, else 0x30; xs2, 3 Dec
  * 2026: it was computed in the helper by a call of x014_anim_find, 120 bytes, and X003 with retail-debug-mode and the switch
  * had 80 bytes of room) */
@@ -358,8 +358,6 @@ SPEC_INL s32 spec_anim(const u8 *m, s32 k, s32 dflt)
         if ((*(const s16 *)e == -1 || *(const s16 *)e == *(const s16 *)(m + 68)) && *(const u16 *)(e + 2) == (u32)k) return e[4];
     return dflt;
 }
-#define SPEC_ANIM_AT            0x06038830             /* X003's helper (x003.c), after FIRST_PERSON's x003_fp_kind */
-#define SPEC_ANIM(m, k, d)              CALLF(SPEC_ANIM_AT, s32, (const u8 *, s32, s32))((const u8 *)(m), (s32)(k), (s32)(d))
 
 /* A monster's four specials' high bits come with its stats: the bank row's column MON_ROW_SPEC_HI (u8, the record's
  * +0x7F as SPEC_SET leaves it; registry_monsters.h's bank, OPT_WIDE_MONSTER_IDS), which x012_monster_init copies after the
