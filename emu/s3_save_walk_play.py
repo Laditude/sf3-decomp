@@ -24,8 +24,9 @@ FILE = 'SFORCE33_03'
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('out')
-    ap.add_argument('--route', default='DOWN:200,LEFT:60,DOWN:200,RIGHT:60,UP:60,DOWN:200',
+    ap.add_argument('--route', default='DOWN:240,RIGHT:240,DOWN:240,LEFT:240,UP:240',
                     help='the directions held in turn (NAME:frames), repeated until the church is left')
+    ap.add_argument('--talk', action='store_true', help='tap confirm while walking (talks to whoever is in reach)')
     ap.add_argument('--walk', type=int, default=6000, help='frames to walk before giving up on a battle')
     ap.add_argument('--battle', type=int, default=9000)
     ap.add_argument('--frames', type=int, default=30000)
@@ -50,8 +51,9 @@ def main():
     while n < a.walk:
         d, k = route[i % len(route)]; i += 1
         for t in range(k):
-            r.run(1, (d,) if t % 40 < 36 else ('B',))
+            r.run(1, (d,) if t % 60 < 56 or not a.talk else ('B',))
             watch(); n += 1
+        if i <= 40: r.shot(f'walk_{i:02d}_{d}')
         if left_at is None and r.where() and r.where()[1] != want:
             left_at = r.frame; O.say(f'the church left at frame {left_at}: scene {r.where()[1]}'); r.run(200); r.shot('outside'); break
     O.check(left_at is not None, f'walked out of the church (scene {want}) after {n} frames')
