@@ -1,73 +1,55 @@
-# SF3Sync
+# SF3 Decomp
 
-Shining Force III Scenarios 1, 2 and 3 as one continuous Saturn campaign. It runs on the
-Scenario 3 / Premium Disc engine, and the perspective moves between Synbios, Medion and Julian's
-forces every few battles, with some battles fought by more than one force (see `docs/CAMPAIGN.md`).
+A functional C decompilation of Shining Force III for the Sega Saturn: Scenarios 1, 2 and 3 and the Premium Disc. Also the
+Builder, which turns a player's own discs into playable disc images: the Definitive all-in-one campaign, the standalone
+scenarios, and optional mods.
 
-**No game data in this repository.** Players supply their own discs. The build reads them and the
-patches carry only this project's code and data. `.gitignore` keeps disc images, extracted files,
-save files and test fixtures out.
+"Functional" means the C rebuilds the game's behaviour. The compiled code does not have to match the original byte for
+byte. Every change is proven against the original game: function-by-function comparisons, lockstep runs and real play.
+See `decomp/README.md`.
 
-**Apply SF3Sync on its own.** No other patches can be applied together with this patch unless
-this README names them. Fixes from other patch sets that the campaign needs are built into SF3Sync
-itself (`docs/BUGS_AND_FIXES.md`). Named exceptions: the SF3Translation English translation the
-Scenario 3 base disc carries, and the patch wizard's "Enable Debug Mode" (testing only). The build
-(`tools/fixes/build_fixes.py`) makes its fixes from the player's own discs, and takes one wizard patch
-as it is from the player's wizard install (Edmund Redemption Scene; `--wizard`).
+This repository holds the game's C for both platforms. The Saturn builds and the PC version (SF3PC) compile
+the same source. PC-only code sits in its own files behind `PLATFORM_PC` and never goes into a Saturn image. SF3PC builds
+from a pinned commit of this repository.
 
-**Shining the Holy Ark's music (optional).** With the player's Shining the Holy Ark disc, the build
-adds its 48 songs as new music ids 0x48-0x77 (sound test and future scenes; `tools/music/stha.py`,
-`docs/MUSIC_AUDIT.md` 4.4). Without that disc the step is skipped and nothing else changes.
-`docs/MUSIC_IDS.csv` lists every music id (source, length, where the scenes and battles use it);
-`emu/render_music.py` renders them from a built image to WAV files for listening.
+## No game data
 
-**Building and plans:** `docs/BUILDING.md` (how the disc is built, and the standalone builder
-SF3Sync should become), `docs/ROADMAP.md` (the five phases and where the work stands).
+Nothing from the discs is in this repository: no disc images, extracted files, graphics, music, text or saves. Every
+build reads the player's own discs. `.gitignore` keeps disc images, extracted files, saves and test fixtures out.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `docs/` | Campaign order, disc budget, S3 vs PD engine comparison, bugs and fixes register |
-| `patches/sf3x/` | SF3X, the Scenario 3 engine extension (builds 1–10). Start with its `README.md`, `ROSTER.md` |
-| `tools/disc/` | `iso.py` (ISO9660 reader), `survey.py` (file list, duplicates, budget), `build_disc.py` (disc builder: replace/add files, shared sectors, file ids kept) |
-| `tools/sh2/` | `disasm.py` (SH-2 disassembler, module bases, functions), `moddiff.py`, `engine_diff.py` |
-| `tools/` | Dialogue decoder (`x5decode.py`), save and RAM tools, recolouring, scene survey, `sh2emu.py` |
-| `emu/` | Test harness: SF3X checks in `sh2emu.py` and Mednafen drivers (`emu/med/`) |
-| `roster/` | Roster survey scripts |
+| `decomp/` | The C. `s1/`, `s2/`, `s3/`, `pd/`: each disc's engine modules and scene files. `include/`: `sf3.h` and `options.h`, the build switches. `drv68k/`: the 68000 sound driver. `presets/`: which switches a build turns on. |
+| `tools/builder/` | The Builder: a local web page (`builder.bat`) with the mod catalog and templates, and `build.py` for the command line. |
+| `tools/decomp/` | From C to disc files: `hybrid.py`, `relink.py`, `relink_modules.py`, `banks_build.py`, `fitcheck.py`. |
+| `tools/` | Everything else. `disc` (ISO, layout, disc builder), `sh2` (disassembler), `port` (S1, S2 and Premium Disc content on the Scenario 3 engine), `music`, `text`, save tools, `editor`, `randomizer`, `jobq.py` (the job queue). |
+| `emu/` | The test harness: emulator drivers, comparisons with the original, real-play checks. |
+| `docs/` | Design, decisions and engine notes (below). |
+| `data/`, `scenes/`, `roster/`, `assets/` | The project's own tables, scene sources, roster survey, and art made for the project. |
 
-## Quick start
+## Start here
 
-```
-python tools/disc/survey.py survey.json S1=<S1>.bin S2=<S2>.bin S3=<S3>.bin PD=<PD>.bin
-python tools/sh2/engine_diff.py <S3 Track 1>.bin <PD Track 1>.bin --detail diff.txt
-python tools/sh2/disasm.py X026.BIN 06078000 06078000 06078200
-```
+- `decomp/README.md`: how a function is decompiled and proven, and how far each part of the disc is in C.
+- `docs/BUILDER_GUIDE.md`: using the Builder.
+- `docs/BUILDING.md`: how a disc image is made.
+- `docs/ENGINE_NOTES.md`: what the engine does, finding by finding.
+- `docs/DECISIONS.md`: the owner's decisions, dated.
+- `docs/ROADMAP.md`, `docs/OPEN_ISSUES.md`: where the work stands.
+- `docs/PC_NATIVE.md`: the PC side.
 
-Python 3.10+. The SF3X build (`patches/sf3x/build.bat`) uses the precompiled code in
-`patches/sf3x/bin/`. To rebuild that code (from PowerShell; the toolchain lives in
-`P:\Projects\Modding - SF3 Project\Toolchain`, see below):
+## Building
 
-```
-powershell -ExecutionPolicy Bypass -File patches/sf3x/make_code.ps1            # into bin/
-powershell -ExecutionPolicy Bypass -File patches/sf3x/make_code.ps1 -Out <dir>  # elsewhere
-```
+- **The Builder:** run `builder.bat` (Python 3), open http://localhost:8730, link your discs, and pick a template.
+- **Command line:** `python -I tools/builder/build.py definitive --out FOLDER [--enable ITEM ...]`.
+- **Room check before a merge:** `python -I tools/builder/build.py fitcheck ALL S1 S2 --off --ident`. It checks that every
+  module and scene file fits, compares the output with the accepted baseline, and compiles the C for the PC.
+- **Toolchain:** SH-2 GCC 14.2 (`sh2eb-elf`), m68k GCC 14.2 (the sound driver), and Ghidra 12 for drafts. They are looked
+  for in the project's `Toolchain` folder beside the repository.
 
-## Toolchain (installed 11 Oct 2026, portable, no system changes)
+## Related repositories
 
-| Tool | Folder under `Toolchain\` | Source |
-|---|---|---|
-| SH-2 GCC 14.2.0 (`sh2eb-elf-*`) + make 4.4.1 | `sh-gcc-14.2.0` | github.com/willll/Saturn-SDK-GCC-SH2, release gcc_14.2.0_2 |
-| Temurin JDK 21.0.12.1 | `jdk-21.0.12.1+1` | github.com/adoptium/temurin21-binaries |
-| Ghidra 12.1.4 | `ghidra_12.1.4_PUBLIC` | github.com/NationalSecurityAgency/ghidra |
-
-`bin/` was compiled with an earlier GCC. GCC 14.2 builds the same sources: assembly and the X002
-in-place functions come out byte-identical, the compiled C differs slightly, so new builds need
-testing in the game.
-
-## Status
-
-- SF3X build 51 is the latest source (`docs/PROGRESS.md`); test images are built with
-  `tools/build_unified.py`. The patch wizard's `Custom Mods` hold build 23 (four variants).
-- Started 11 Oct 2026 as a copy of the claude.ai work folder `sf3x_project_2026-10-11`. That
-  folder stays as it was.
+- **SF3-Tools** (private for now; to become public): the Builder and the decomp tool, exported from here only after leak
+  checks and a code review.
+- **sf3pc:** the PC engine and installer.
