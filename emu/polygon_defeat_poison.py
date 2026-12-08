@@ -8,7 +8,7 @@ and of low work RAM, and a picture at the end. Equal outside the range at every 
 written it after each scene: what a scene leaves there is never read. A SYNTHETIC poison on a real-play state.
 
     python -I emu/polygon_defeat_poison.py IMAGE.cue STATE OUTDIR [--lo 0x060B2000] [--hi 0x060B3B00] [--frames 12000] [--scenes 8]
-                                           [--request ROW]
+                                           [--request ROW] [--cart none|4mb]
 
 STATE: a battle of an original disc (the user's own states), or with --request a field state of any image (the owner's save on the
 Definitive, emu/status_casters_save.py) and the battle asked for from it (a SYNTHETIC entry). Use an image without the switch: with
@@ -25,7 +25,10 @@ STEP = 30
 def one(a, poison):
     from libretro_host import Host, POKE_CORE
     name = 'poison' if poison else 'clean'
-    h = Host(POKE_CORE, saves=os.path.join(a.out, 'bram_' + name))
+    # (8 Dec 2026: gt1_poison2's "unserialize failed": the state came from status_casters_save.py --cart none, the core here had
+    # its default cartridge; the state's cartridge and the core's must match, as in polygon_defeat_play.py)
+    options = {} if a.cart is None else {'beetle_saturn_cart': {'none': 'None', '4mb': 'Extended RAM (4MB)'}[a.cart]}
+    h = Host(POKE_CORE, options=options, saves=os.path.join(a.out, 'bram_' + name))
     h.load_game(a.cue); h.load_state(a.state)
     if a.request is None:                               # a state in a battle of an original disc: X013's own bytes from the disc
         from smoke_run import track1, RECORDS, BATTLE
@@ -76,6 +79,7 @@ def main():
     ap.add_argument('--hi', type=lambda s: int(s, 0), default=0x060B3B00)
     ap.add_argument('--frames', type=int, default=12000); ap.add_argument('--scenes', type=int, default=8)
     ap.add_argument('--request', type=int, help='STATE is a field: this scene row asked for (a SYNTHETIC entry), as emu/polygon_defeat_play.py')
+    ap.add_argument('--cart', choices=['none', '4mb'], help="the state's cartridge (default: the core's own, as the original-disc states)")
     ap.add_argument('--run', choices=['clean', 'poison'])
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
