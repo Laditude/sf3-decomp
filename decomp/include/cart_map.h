@@ -51,7 +51,10 @@
 #define CART_BATTLE_UNIT_BYTES  64                      /* a unit's timed effects (P7 sets the layout); 4 KB of the 6 */
 #define CART_CODE_ADDR          0x22424000
 #define CART_CODE_BYTES         0x1C000
-#define CART_RC_ADDR            0x22440000              /* 1st.c RC_HDR */
+#define CART_SS_EXT_BYTES       0x800                   /* the code range's LAST 2 KB are not the block's (_CART.BIN stays under CART_CODE_USABLE): Spell Slots' record */
+#define CART_CODE_USABLE        (CART_CODE_BYTES - CART_SS_EXT_BYTES)  /* extension when the build has the cartridge code block (spell_slots.h SS_EXT_ADDR, 360 B of them; ssr2, 8 Dec 2026) */
+#define CART_SS_EXT_ADDR        (CART_CODE_ADDR + CART_CODE_USABLE)    /* 0x2243F800, cache-through; cleared once at the boot (1st.c s1st_cd_init) */
+#define CART_RC_ADDR           0x22440000              /* 1st.c RC_HDR */
 #define CART_RC_END             0x227F0000              /* 1st.c RC_END */
 #define CART_END                0x22800000
 
@@ -119,7 +122,12 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
 /* the block's functions, in table order (append only: a module built with an older list must find its entries) */
 #define CART_FUNCS(X) \
     X(cart_test_sum)            /* 0: the test function (cart_test.h; OPT_CART_CODE_TEST) */ \
-    X(skill_tab)                /* 1: the status window's SKILL tab (skill_tab.h; OPT_SKILL_TREE; a stub without it) */
+    X(skill_tab)                /* 1: the status window's SKILL tab (skill_tab.h; OPT_SKILL_TREE; a stub without it) */ \
+    X(cart_spell_row_ext)       /* 2: the 20-byte row of a spell id 74-127 (registry_spells.h spell_row_ext; OPT_EXTENDED_SPELLS; a stub without it) */ \
+    X(cart_spell_rows_install)  /* 3: the Extended Spells' rows copied in from the block's tail (registry_spells.h; a stub without it) */ \
+    X(cart_sk_clear)            /* 4: the skill state on the cartridge cleared (skill_state.h sk_clear; OPT_SKILL_TREE; a stub without it) */ \
+    X(cart_ss_slot)             /* 5: a unit's spell slot k, id | level << 16 (spell_slots.h ss_slot; OPT_SPELL_SLOTS; a stub without it) */ \
+    X(cart_ss_list)             /* 6: a unit's 8-entry slot list (spell_slots.h ss_list; OPT_SPELL_SLOTS; a stub without it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };

@@ -777,7 +777,7 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
 #if OPT_SKILL_TREE
-    if (CART_PRESENT()) sk_clear();             /* (the skill state on the cartridge, skill_state.h: no skills, no points; a carried-in game's block is read after) */
+    SK_CLEAR_CALL();                               /* (with the cartridge present: the skill state on the cartridge, skill_state.h: no skills, no points; a carried-in game's block is read after) */
 #endif
     if (OPT(SPLIT_BATTLE)) {                        /* (the Synchronology's split battles) no battle waits in a new game */
         SPLIT_REC[0] = 0;
@@ -1131,7 +1131,7 @@ ORIG(0x0602C3C0) u8 *x002_spell_row(s16 sp)
 #endif
     /* OPT_EXTENDED_SPELLS (EXTENDED_SPELLS.md 3.2, phase 2): the ids 74-127 are rows of the cartridge's spell block
      * (registry_spells.h), spell 0's row when the block has none */
-    if (OPT(EXTENDED_SPELLS) && SPELL_IS_EXT(sp)) return spell_row_ext(sp);
+    if (OPT(EXTENDED_SPELLS) && SPELL_IS_EXT(sp)) return SPELL_ROW_EXT_CALL(sp);
     if ((u16)sp > 255) sp = 0;
     return (u8 *)0x0602F16C + sp * 20;
 }
@@ -1852,7 +1852,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     }
     if (OPT_EXTENDED_SPECIALS) SPEC_BLOCK_LOAD();   /* the specials block, resident from here (registry_specials.h) */
     if (OPT(CART_CODE)) CART_CODE_LOAD();           /* the cartridge code block, resident from here (cart_map.h) */
-    if (OPT(EXTENDED_SPELLS)) SPELL_ROWS_INSTALL(); /* the Extended Spells' rows, from the block's tail (registry_spells.h) */
+    if (OPT(EXTENDED_SPELLS)) SPELL_ROWS_INSTALL_CALL(); /* the Extended Spells' rows, from the block's tail (registry_spells.h) */
     *(u32 *)0x060214C8 = 0;
     PREFETCHED = -1;
     LOADED_X1 = -1;
