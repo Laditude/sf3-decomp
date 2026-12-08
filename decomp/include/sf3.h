@@ -144,6 +144,11 @@ static inline int sf3_pc_wait_tick(s32 *c, const char *site)
  * only where the helper is defined (under its option; with the option off the mark is ignored). Expands to nothing. */
 #define HELPER(addr)
 
+/* NOT_CODE(addr), beside the ENTRY the build adds for an address the finder took for a function start but that is data (S2 X1BTL205
+ * 0x060608CA, inside the scene's warp table): a packed build leaves its bytes (no slot), tools/decomp/relink.py keeps them
+ * as data instead of refusing the file for "functions not in C". Expands to nothing. */
+#define NOT_CODE(addr)
+
 /* an address the disassembler takes for a function start (a run of register pushes inside a function, X014
  * 0x06090B0C) that isn't one: hybrid.py and funcdiff.py read MIDDLE(0x...) and drop it from the starts, so the
  * function holding it gets its whole slot. Expands to nothing. */
