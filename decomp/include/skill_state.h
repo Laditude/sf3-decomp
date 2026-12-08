@@ -73,6 +73,15 @@ static inline __attribute__((always_inline)) void sk_clear(void)
     MEM32(SK_ADDR) = SK_HEAD_WORD;
 }
 
+/* x002_new_game's clear as a call of 1ST's HELPER s1st_sk_clear (X002 had no room for the loop inline with the cartridge switches and
+ * Spell Slots together, 8 Dec 2026, ssr1); the PC has it inline */
+#ifdef PLATFORM_PC
+#define SK_CLEAR_CALL()     sk_clear()
+#else
+#define SK_CLEAR_AT         0x06017E18
+#define SK_CLEAR_CALL()     CALLF(SK_CLEAR_AT, void, (void))()
+#endif
+
 /* the state valid before it is read: a cartridge never written (or written by another program) is cleared */
 static inline __attribute__((always_inline)) void sk_valid(void)
 {
