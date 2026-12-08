@@ -704,6 +704,10 @@ item.friendship-counter.summary	Shows the friendship points between pairs of cha
 item.friendship-randomizer.description	Two parts, each on its own: the support types and the friendship growth rates.\n\nTypes: each character gets 1 or 2 types at random (nobody 0), drawn evenly from the types that work; the restored types only when Restored Friendships is installed.\n\nGrowth rates: each pair gets a new random rate between today's lowest and highest (not a shuffle of the existing ones).
 item.friendship-randomizer.name	Friendship Randomizer
 item.friendship-randomizer.summary	Randomizes the friendship types.
+item.fx-shared-hook.changes	Nothing in the game changes\nEffect blocks stay exactly as on the disc
+item.fx-shared-hook.description	For developers, 4 MB cartridge only. A spell look picks a colour label for an effect (bits 12 to 14 of its effect code). Without this, each effect block needs its own recolour code; with it, one function on the cartridge changes the colours the effect block sends to colour RAM, whichever block it is. It cannot recolour polygons drawn with their own colours, the colour ramps on the models, the stage light or the screen flash. Nothing sets a look in the game yet, so the game plays the same.
+item.fx-shared-hook.name	Shared effect colour hook (developer, 4MB only)
+item.fx-shared-hook.summary	A developer test: one piece of code on the 4 MB cartridge recolours the palettes of every spell and special effect, in place of a recolour hook in each effect. Nothing in the game changes until a spell is given a colour label.
 item.gaiden-aspia.changes	Adds a side story\nWhich chapters are played\nWhich battles are played
 item.gaiden-aspia.description	One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.\n\nWhen it is ready you will choose which chapters to play, and can leave out individual battles.
 item.gaiden-aspia.name	Gaiden: Aspia

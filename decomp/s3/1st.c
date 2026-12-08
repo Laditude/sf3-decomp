@@ -3712,9 +3712,15 @@ ORIG(0x06014594) void s1st_debug_int(s32 v, u32 cell)
         s1st_print_number(v << 16, cell);
 }
 
-/* colours (n) queued for colour RAM entry i */
+/* colours (n) queued for colour RAM entry i. OPT_FX_SHARED_HOOK (effect/fx_hook.h): while an effect with a look runs (X014
+ * sets the cartridge block's state word, FXH_STATE) the colours go through the cartridge block's fxh_cram first (it recolours
+ * them in place when the look names this bank) */
 ORIG(0x060145B4) s32 s1st_cram_queue(u32 src, s32 i, s32 n)
 {
+#if OPT_FX_SHARED_HOOK
+    if (CART_CODE_READY() && MEM32(CART_CODE_ADDR + 16 + 4 * 11))
+        src = CART_CALL(fxh_cram, u32, (u32, s32, s32))(src, i, n);
+#endif
     return s1st_vdp_queue(src, 0x25F00000 + (s16)i * 2, (u16)((s16)n * 2));
 }
 
