@@ -4,6 +4,7 @@
  * are LIBSYMs (s1s_<file>_<address>, or the name a lib file already gives the address). Ghidra's types carry a gh_
  * prefix here (ghidra.h's own names would reach every file compiled after this one). */
 #include "scene.h"
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB_ADDR */
 #include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 #pragma GCC diagnostic push
@@ -7500,7 +7501,7 @@ LIB(X1RINOIN, 0x06062238) gh_undefined4 s1_rinoin_06062238(gh_undefined4 param_1
       iVar5 = *(int *)((*(volatile u32 *)0x0606803C) + *puVar2 * 4);
     }
     if ((param_5 == 2) || (param_5 == 4)) {
-      iVar5 = *(int *)((*(volatile u32 *)0x06068030) + *puVar2 * 4) + 0xff8e;
+      iVar5 = *(int *)(SPELL_ICON_TAB_ADDR(*(volatile u32 *)0x06068030) + *puVar2 * 4) + 0xff8e;
     }
     ((s32 (*)())FN1ST(0x06012FF8))(iVar5 + 0x2d0000,0x60be480);
     (*(gh_code *)0x60680b4)(0x60be180,0x60be480,*puVar2 == 0);
