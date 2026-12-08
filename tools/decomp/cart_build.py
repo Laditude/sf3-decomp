@@ -53,9 +53,10 @@ def pic_problems(code):
     return bad
 
 
-def build(out, mods=None, spells=None):
+def build(out, mods=None, spells=None, spell_pics=None):
     """the file into OUT -> its path. SPELLS: the Extended Spells' block (tools/data/spells_block.py, whole sectors), appended after the code,
-    its offset in the header word +12 (cart_map.h)"""
+    its offset in the header word +12 (cart_map.h). SPELL_PICS (phase 5): the new menu icons' pictures (spells_block.py's .pics), whole words,
+    appended after the block; the block's icon table points at them (spells_block.relocate: the table's address is the file's offset + 0x22424000)"""
     if os.environ.get('SF3_DATA_ONLY') == '1': sys.exit('data-only: the cartridge code block (CART_CODE) has no stand-in yet')
     os.makedirs(out, exist_ok=True)
     calls = sorted({int(a, 16) for f in (SRC, os.path.join(INC, 'cart_test.h'), os.path.join(INC, 'skill_tab.h'), os.path.join(INC, 'skill_state.h'))
@@ -118,8 +119,14 @@ def build(out, mods=None, spells=None):
     if spells:
         rows = open(spells, 'rb').read()
         if len(rows) != SECTOR or rows[:4] != b'SPL1': sys.exit(f'{spells}: not the spell block, one sector')
+        pics = open(spell_pics, 'rb').read() if spell_pics else b''
+        if len(pics) % 4: sys.exit(f'{spell_pics}: not whole words')
         struct.pack_into('>I', data, 12, len(data))
-        data += rows
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+        import spells_block
+        data += spells_block.relocate(rows, H['CART_CODE_ADDR'] + len(data) + SECTOR)
+        data += pics
+        data += bytes(-len(data) % SECTOR)
     if len(data) > H['CART_CODE_USABLE']: sys.exit('the padded block is past CART_CODE_USABLE')
     open(os.path.join(out, NAME), 'wb').write(data)
     line = (f'{NAME}: {used} of {H["CART_CODE_USABLE"]} bytes at {H["CART_CODE_ADDR"]:08X} (run at {base:08X}; '
@@ -138,9 +145,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--modules', help='the image\'s relinked engine (1ST.BIN.map: the pins)')
+    ap.add_argument('--spell-icons', help='the new menu icons pictures (spells_block.py output .pics), appended after the block')
     ap.add_argument('--spells', help='the Extended Spells\' block (tools/data/spells_block.py), appended after the code')
     a = ap.parse_args()
-    build(a.out, a.modules, a.spells)
+    build(a.out, a.modules, a.spells, a.spell_icons)
 
 
 if __name__ == '__main__':

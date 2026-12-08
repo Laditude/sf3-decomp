@@ -68,11 +68,16 @@ s32 p_spx_split(s32 id)              { return SPX_SPLIT(id); }
 s32 p_spx_after(s32 id, s32 lv)      { return SPX_AFTER(id, lv); }
 s32 p_zero2_ref(s32 id, s32 lv)      { return 0; }
 void p_install(void)                 { SPELL_ROWS_INSTALL(); }
+s32 p_icon(const u32 *g)             { return (s32)SPELL_ICON_TAB(g); }
+s32 p_icon_ref(const u32 *g)         { return (s32)g; }
+s32 p_icon_blk(const u32 *g)         { return (s32)spell_icon_table(g); }
+s32 p_menu_name(s32 id)              { return SPELL_MENU_NAME_MSG(id); }
+s32 p_menu_name_ref(s32 id)          { return id + 0x4D2; }
 '''
 PAIRS = (('p_row', 'p_row_ref'), ('p_extra', 'p_extra_ref'), ('p_beh', 'p_beh_ref'), ('p_anim', 'p_anim_ref'),
          ('p_animlv', 'p_animlv_ref'), ('p_split', 'p_zero_ref'), ('p_after', 'p_zero_ref'), ('p_name', 'p_name_ref'),
          ('p_desc', 'p_desc_ref'), ('p_spx_beh', 'p_beh_ref'), ('p_spx_anim', 'p_anim_ref'), ('p_spx_animlv', 'p_animlv_ref'),
-         ('p_spx_split', 'p_zero_ref'), ('p_spx_after', 'p_zero2_ref'))
+         ('p_spx_split', 'p_zero_ref'), ('p_spx_after', 'p_zero2_ref'), ('p_icon', 'p_icon_ref'), ('p_menu_name', 'p_menu_name_ref'))
 
 
 def build(opt, work):
@@ -201,6 +206,20 @@ def run_on(obj, work):
                 bad.append(f'{tag}: id {i} not neutral')
         if idb != 0x5C and reads: bad.append(f'{tag}: {len(reads)} reads of the cartridge')
         if idb != 0x5C and call('p_row', 5) != ROWS0 + 100: bad.append(f'{tag}: game id 5')
+    # phase 5: the menu icon table: the block's (flag 1 at +4, 128 entries at +1536) when the cartridge, the magic and the flag are there, else the game's
+    g = 0x0606B980
+    withicons = bytearray(blk); withicons[4:6] = (1).to_bytes(2, 'big')
+    flag2 = bytearray(blk); flag2[4:6] = (2).to_bytes(2, 'big')
+    nomagic2 = bytearray(withicons); nomagic2[0] ^= 0xFF
+    for tag, idb, b, want in (('flag 1', 0x5C, bytes(withicons), BLOCK + 1536), ('flag 0', 0x5C, blk, g), ('flag 2', 0x5C, bytes(flag2), g),
+                              ('no magic', 0x5C, bytes(nomagic2), g), ('1 MB cartridge', 0x5A, bytes(withicons), g), ('no cartridge', 0xFF, bytes(withicons), g)):
+        cpu, call = mk(idb, b)
+        reads = []
+        cpu.read_hook = lambda ad, n, v: reads.append(ad) if 0x02400000 <= ad < 0x02800000 else None
+        if call('p_icon_blk', g) != want: bad.append(f'icon table ({tag}): {call("p_icon_blk", g):#x}, wanted {want:#x}')
+        if idb != 0x5C and reads: bad.append(f'icon table ({tag}): {len(reads)} reads of the cartridge')
+    for i in (0, 74, 77, 127):
+        if sgn(call('p_menu_name', i)) != (0x4D2 + i if i < 74 else 0x2D1 + i - 74): bad.append(f'SPELL_MENU_NAME_MSG({i})')
     # phase 3: SPELL_ROWS_INSTALL copies the block that rides after the code block (cart_map.h header word +12) into the SPELL_ROWS range
     code, tail = 0x22424000, bytes((0x30 + k * 7) & 0xFF for k in range(2048))
     def codeblock(off, magic=0x43525443):
@@ -302,7 +321,7 @@ def main():
         for x, y in PAIRS:
             if f0[x] != f0[y]: bad.append(f'switch off: {x} differs from {y}:\n  {f0[x]}\n  {f0[y]}')
         print('switch off: the accessors compile to the original expressions\' instructions:', 'yes' if not bad else 'NO')
-        calls = [n for n, ins in f1.items() if n != 'p_install' and not n.startswith('p_spx_') and any(i.startswith(('jsr', 'bsr')) for i in ins)]   # (p_install: the literal pool after its rts reads as a bsr; the loop is a dt / bf.s)
+        calls = [n for n, ins in f1.items() if n not in ('p_install', 'p_icon') and not n.startswith('p_spx_') and any(i.startswith(('jsr', 'bsr')) for i in ins)]   # (p_install: the literal pool after its rts reads as a bsr; the loop is a dt / bf.s)
         if calls: bad.append(f'switch on: a call (libgcc is not linked) in {calls}')
         b1 = run_on(on, work)
         print('switch on, planted block (SYNTHETIC), every accessor:', 'all as expected' if not b1 else f'{len(b1)} wrong')

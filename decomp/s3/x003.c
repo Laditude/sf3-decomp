@@ -2079,6 +2079,14 @@ ORIG(0x06038850) s32 x003_spell_x(s32 id, s32 f)
 {
     return spell_x(id, f);
 }
+
+/* phase 5: the menu icon table (registry_spells.h SPELL_ICON_TAB): the block's 128 entries, or the module's own table the caller passes */
+HELPER(0x06038898)
+__attribute__((noinline, noclone))
+ORIG(0x06038898) const u32 *x003_spell_icons(const u32 *game)
+{
+    return spell_icon_table(game);
+}
 #endif
 
 /* export 31: a message decoded (the second decoder) into a buffer of codes, 0-ended; codes 8-12 and 15 keep their

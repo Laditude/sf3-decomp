@@ -8,6 +8,7 @@
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: the icon table past 75 */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 #include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
 #include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
 #include "save_text.h"    /* OPT_SAVE_UNIFIED: the offer to replace an original save (US3 B) */
@@ -159,7 +160,7 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define ENTRIES             ((u32 *)0x0609F710)     /* the item menus' entries (X021's; unused here) */
 #define BLINK_T             (*(s32 *)0x06090750)
 #define BLINK_LIM           (*(s32 *)0x06090754)
-#define SPELL_ICONS         ((u32 *)0x06090488)
+#define SPELL_ICONS         ((u32 *)SPELL_ICON_TAB(0x06090488))
 #define ITEM_ICONS          ((u32 *)0x060905B4)
 #define s1st_memset         CALLF(0x06020EB4, void *, (void *, s32, u32))
 #define s1st_load_file      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, address) */
@@ -3410,7 +3411,7 @@ ORIG(0x0608D214) void x032_spell_mp(u32 w, s32 unused, s32 idx, s32 lvl)
     if (!lvl) lvl = SPELL_LVL(idx);
     mp = x002_spell_row((s16)spell)[(lvl - 1) * 4 + 6];
     x = mp > 9 ? 72 : 76;
-    x003_text_at(spell + 0x4D2, w, 4, 0);
+    x003_text_at(SPELL_MENU_NAME_MSG(spell), w, 4, 0);
     x003_string(0x0608D210, w, 74, 0);
     x003_number(mp, 0, w, x, 14);
 }
@@ -3569,7 +3570,7 @@ ORIG(0x0608D6AC) s32 x032_desc(u8 *m, s32 sel)
     switch (MSG_STATE) {
     case 1:
         for (k = 0; k <= 3; k++) {
-            if (M_W(m, 0xDC) == 1) w = (s16)x003_msg_width(SPELL_ID(k) + 0x35C);
+            if (M_W(m, 0xDC) == 1) w = (s16)x003_msg_width(SPELL_DESC_MSG(SPELL_ID(k)));
             if (M_W(m, 0xDC) == 2) w = (s16)x003_msg_width(ENTRIES[k] + BANK_ITEM_DESC_MSG);
             max = (s16)((s16)w >= max ? w : max);
         }
@@ -3580,7 +3581,7 @@ ORIG(0x0608D6AC) s32 x032_desc(u8 *m, s32 sel)
     case 2:
         x003_export6(DESC_WIN);
         x003_style_reset();
-        if (M_W(m, 0xDC) == 1) x003_text_at(SPELL_ID(sel) + 0x35C, DESC_WIN, 2, 0);
+        if (M_W(m, 0xDC) == 1) x003_text_at(SPELL_DESC_MSG(SPELL_ID(sel)), DESC_WIN, 2, 0);
         if (M_W(m, 0xDC) == 2) x003_text_at(ENTRIES[sel] + BANK_ITEM_DESC_MSG, DESC_WIN, 2, 0);
         return 0;
     case 4:

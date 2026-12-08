@@ -1,6 +1,7 @@
 /* X1SHOP_T.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB_ADDR */
 #define f_06061390 sc_shop_t_06061390   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 #define f_06061478 sc_shop_t_06061478   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 #define f_0606165C sc_shop_t_0606165C   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
@@ -420,7 +421,7 @@ ORIG(0x060614D8) undefined4 f_060614D8(undefined4 param_1,uint *param_2,int para
       iVar5 = *(int *)((*(volatile u32 *)0x0606803C) + *puVar2 * 4);
     }
     if ((param_5 == 2) || (param_5 == 4)) {
-      iVar5 = *(int *)((*(volatile u32 *)0x06068030) + *puVar2 * 4) + 0x12a48;
+      iVar5 = *(int *)(SPELL_ICON_TAB_ADDR(*(volatile u32 *)0x06068030) + *puVar2 * 4) + 0x12a48;
     }
     s1st_decompress(iVar5 + 0x2d0000,0x60be480);
     (*(code *)0x60680b4)(0x60be180,0x60be480,*puVar2 == 0);
