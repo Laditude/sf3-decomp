@@ -1,7 +1,7 @@
 """The accessor check of OPT_EXTENDED_SPELLS (docs/EXTENDED_SPELLS.md section 9, phase 2; xs3, 6 Dec 2026): registry_spells.h and
 X002's x002_spell_row.
 
-    python -I tools/decomp/ext_spells_probe.py [--x002-on DIR] [--x002-off DIR] [--out DIR]
+    python -I tools/decomp/ext_spells_probe.py [--x002-on DIR] [--x002-off DIR] [--first 1ST.BIN] [--out DIR]
 
 1. Probe functions compiled with the decomp's own flags (hybrid.py), once with the switch off and once on. Switch off: SPELL_ROW,
    SPELL_BEH, SPELL_ANIM, SPELL_ANIM_LV, SPELL_NAME_MSG, SPELL_DESC_MSG, SPELL_SPLIT, SPELL_AFTER and SPELL_EXTRA compile to the
@@ -13,7 +13,7 @@ X002's x002_spell_row.
    (0-73) answer as before; ids past N, past 127 and negative, a block without the magic and no cartridge (ID byte 0xFF: nothing of
    the cartridge is read) answer with spell 0's row and "behaves as 0, looks as 0, no flags".
 3. The real X002: the disc's x002_spell_row (0x0602C3C0) against the packed switch-on module (build_modules.py --pack --opt
-   EXTENDED_SPELLS --out DIR): the same row address for every id 0-73 and 128-300, ids 74-127 (the planted block) the block's row; the
+   EXTENDED_SPELLS --out DIR; --first: a relinked 1ST.BIN, whose s1st_spell_row_ext the module calls since 8 Dec 2026): the same row address for every id 0-73 and 128-300, ids 74-127 (the planted block) the block's row; the
    switch-off packed module equals the disc's for every id (ids 74-127 too: the original's table read).
 4. (phase 3) SPELL_ROWS_INSTALL on a planted code block (SYNTHETIC): the block after the code, found by the header word +12, is copied into
    the SPELL_ROWS range; nothing is written with no offset, no code magic, no cartridge, or an offset past the range.
@@ -34,6 +34,8 @@ MAGIC = 0x53504C31
 ROWS0 = 0x0602F16C
 SPELL_ROW_ADDR = 0x0602C3C0
 X002_BASE = 0x0602A000
+ROW_EXT_AT = int(re.search(r'#define\s+SPELL_ROW_EXT_AT\s+(0x[0-9A-Fa-f]+)', open(os.path.join(INC, 'registry_spells.h'), encoding='utf-8').read()).group(1), 16)
+ROW_EXT_BYTES = 84      # s1st_spell_row_ext (1st.c, 8 Dec 2026: x002_spell_row calls it; a relinked 1ST holds it pinned at ROW_EXT_AT)
 
 PROBE = r'''
 #include "sf3.h"
@@ -215,12 +217,18 @@ def run_on(obj, work):
     return bad
 
 
-def run_x002(dir_on, dir_off):
+def run_x002(dir_on, dir_off, first=None):
     bad, out = [], []
+    helper = None
+    if first:
+        d = open(first, 'rb').read(); o = ROW_EXT_AT - 0x06004000
+        helper = d[o:o + ROW_EXT_BYTES]
     orig = disc('S3').read('X002.BIN')
     blk = planted()
     mods = {'disc': orig, 'on': open(os.path.join(dir_on, 'X002.BIN'), 'rb').read(), 'off': open(os.path.join(dir_off, 'X002.BIN'), 'rb').read()}
     cpus = {k: machine(v, 0x5C, blk, X002_BASE) for k, v in mods.items()}
+    if helper:
+        cpus['on'].write_bytes(ROW_EXT_AT, helper)
     # the module image is the whole X002 file at its base: 0x0602A000; machine() maps 0x06000000 + 1 MB
     for k, cpu in cpus.items():
         cpu.write_bytes(X002_BASE, mods[k])
@@ -247,6 +255,7 @@ def run_x002(dir_on, dir_off):
     out.append(f'ids 74-127: the switch-off module reads the original table; the switch-on module answers the planted block (id 77 at {r:#x}, '
                f'20 bytes equal), spell 0\'s row past N')
     cpu = machine(mods['on'], 0xFF, blk, X002_BASE); cpu.write_bytes(X002_BASE, mods['on'])
+    if helper: cpu.write_bytes(ROW_EXT_AT, helper)
     po = os.path.join(dir_on, 'X002.BIN.ovl')
     if os.path.exists(po):
         o = open(po, 'rb').read(); cpu.write_bytes(int.from_bytes(o[4:8], 'big'), o[8:])
@@ -259,6 +268,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--x002-on', default='D:/SF3Sync/tmp/xs3/on')
     ap.add_argument('--x002-off', default='D:/SF3Sync/tmp/xs3/off')
+    ap.add_argument('--first', help='a relinked 1ST.BIN (a fitcheck banks/new_opt/relinked) holding s1st_spell_row_ext, which the switch-on x002_spell_row calls')
     a = ap.parse_args()
     bad = []
     with tempfile.TemporaryDirectory(dir=os.environ.get('TMP')) as work:
@@ -272,7 +282,7 @@ def main():
         b1 = run_on(on, work)
         print('switch on, planted block (SYNTHETIC), every accessor:', 'all as expected' if not b1 else f'{len(b1)} wrong')
         bad += b1
-    b2, out = run_x002(a.x002_on, a.x002_off)
+    b2, out = run_x002(a.x002_on, a.x002_off, a.first)
     for o in out: print('x002_spell_row:', o)
     bad += b2
     print('RESULT: ' + ('PASS' if not bad else f'FAIL, {len(bad)} wrong'))
