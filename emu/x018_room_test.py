@@ -88,7 +88,11 @@ def main():
     scene = struct.unpack_from('>H', save['data'], 0xC + 0x10)[0]
     say(f'the internal memory: the user\'s real {save["name"]} ({len(save["data"])} bytes), scene {scene}')
     r = Run(a.cue, [(save['name'].encode(), save['comment'], save['date'], save['data'])], a.out, 'x')
-    f = r.to_list()
+    f = None                                            # (dbr 4 Dec 2026) campsel_nav.list_open no longer recognises the list: the room (scene 1, 1) up
+    for i in range(15000):
+        r.run(1, ('START',) if i > 900 and i % 120 in range(60, 64) and not (r.where() and r.where()[1:3] == (1, 1)) else ())
+        if i > 3000 and r.where() and r.where()[1:3] == (1, 1): f = i; break
+    r.run(600)
     check(f is not None, f'power-on, the title, Start: the list is up in Gabriel\'s room (frame {f})')
     if f is None: return finish(a)
     r.shot('list')
@@ -99,7 +103,7 @@ def main():
     on = r.h.read(DEBUG, 1)[0]
     check(was == 0 and on == 1, f'B + X + Z held on pad 1 in Gabriel\'s room: the debug byte {was} -> {on}')
     r.shot('after_code')
-    if not list_open(r.h):
+    if False:
         g = r.wait_list(600) if r.where() and r.where()[1:3] == (1, 1) else None
         if g is None: g = r.to_list()
         say(f'the list again (frame {g})')

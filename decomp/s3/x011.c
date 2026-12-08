@@ -16,7 +16,11 @@
 #include "sf3.h"
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "hp_display.h"   /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the status windows */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGETI, SPELL_ICON_OFS) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV); the menu's four boxes are slots 0-3 until phase 2 */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -86,7 +90,7 @@
  * its own literal words (+0x1108, +0x111C), which the C's code covers; SF3X's patch (not the translation's) re-aims
  * word 5 and that literal at its own table (0x060F8CC0: docs/MODULES.md), so a build that moves a table changes the
  * data word alone */
-#define SPELL_ICONS         ((u32 *)MEM32(0x06068030))   /* the spells' icons in 0x002D0000 + 0x12A48 */
+#define SPELL_ICONS         ((u32 *)SPELL_ICON_TAB(MEM32(0x06068030)))   /* the spells' icons in 0x002D0000 + 0x12A48 */
 #define ITEM_ICONS          ((u32 *)MEM32(0x0606803C))   /* the items' icons in 0x002D0000 */
 
 /* the menu record */
@@ -554,7 +558,7 @@ ORIG(0x06068E9C) void x011_spell_mp(u32 w, s32 unused, s32 idx, s32 lvl)
     if (!lvl) lvl = SPELL_LVL(idx);
     mp = x002_spell_row((s16)spell)[(lvl - 1) * 4 + 6];
     x = mp > 9 ? 72 : 76;
-    x003_text_at(spell + 0x4D2, w, 0, 0);
+    x003_text_at(SPELL_MENU_NAME_MSG(spell), w, 0, 0);
     x003_string(0x06068E98, w, 74, 0);
     x003_number(mp, 0, w, x, 14);
 }
@@ -729,7 +733,7 @@ ORIG(0x06069360) s32 x011_desc(u8 *m, s32 sel)
     switch (MSG_STATE) {
     case 1:
         for (k = 0; k <= 3; k++) {
-            if (M_W(m, 0xDC) == 1) w = (s16)x003_msg_width(SPELL_ID(k) + 0x35C);
+            if (M_W(m, 0xDC) == 1) w = (s16)x003_msg_width(SPELL_DESC_MSG(SPELL_ID(k)));
             if (M_W(m, 0xDC) == 2) w = (s16)x003_msg_width((ENTRIES[k] & 0x1FF) + BANK_ITEM_DESC_MSG);
             max = (s16)((s16)w >= max ? w : max);
         }
@@ -740,7 +744,7 @@ ORIG(0x06069360) s32 x011_desc(u8 *m, s32 sel)
     case 2:
         x003_export6(DESC_WIN);
         x003_style_reset();
-        if (M_W(m, 0xDC) == 1) x003_text_at(SPELL_ID(sel) + 0x35C, DESC_WIN, 2, 0);
+        if (M_W(m, 0xDC) == 1) x003_text_at(SPELL_DESC_MSG(SPELL_ID(sel)), DESC_WIN, 2, 0);
         if (M_W(m, 0xDC) == 2) x003_text_at((ENTRIES[sel] & 0x1FF) + BANK_ITEM_DESC_MSG, DESC_WIN, 2, 0);
         return 0;
     case 4:
@@ -771,6 +775,9 @@ ORIG(0x06069544) void x011_broken_mark(u8 *buf, s32 item)
 {
     u8 *src = (u8 *)0x0606EC58, *d;
     s32 y, x;
+#if OPT_BLACKSMITH
+    BS_SPARKLE(buf, item, BS_ITEM_CG);          /* a tempered weapon's sparkle top left (blacksmith.h; round 93 BS16) */
+#endif
     if (!((u32)item >> 8 << 2 >> 8 & 1)) return;
     s1st_decompress(*(u32 *)0x06068024, (u32)src);
     d = buf + 0x190;
@@ -848,11 +855,11 @@ ORIG(0x06069790) s32 x011_spell_pick(s32 unit, s32 *lvl, u32 cb)
         SPELL_ID(i) = 0;
         SPELL_LVL(i) = 0;
     }
-    for (i = 0; i <= 3; i++) {
-        spell = SPELL_UGETI(x002_record(unit), 0x24 + 2 * i);
+    for (i = 0; i < SS_SHOWN; i++) {
+        spell = SS_ID(unit, x002_record(unit), i);
         if (!x002_spell_row((s16)spell)[3]) {
             SPELL_ID(n) = spell;
-            SPELL_LVL(n) = x002_record(unit)[0x25 + 2 * i];
+            SPELL_LVL(n) = SS_LV(unit, x002_record(unit), i);
             n++;
         }
     }
@@ -1002,6 +1009,8 @@ ORIG(0x06069B60) s32 x011_status(s32 unit, s32 side)
     x011_bar_label(*(u32 *)S, (s32 *)(S + 0x3C), 0);
     x011_bar_label(*(u32 *)S, (s32 *)(S + 0x58), 1);
     s1st_decompress(0x0606EBD0, 0x060BE480);
+    HPD_CRAM();
+    HPD_X011_TABLE((u8 *)0x060BE480);
     x011_name_plate(*(u32 *)S, (s32 *)(S + 0x74), (u8 *)0x060BE480, sd);
     if (*(s16 *)(S + 0xEC) > 0) {
         x011_gauge_colors((s32 *)0x0606F8C0, (s32 *)0x0606FBE0, (s8)S[0x101]);
@@ -1053,6 +1062,7 @@ ORIG(0x06069F80) void x011_snapshot(s32 unit, s32 side)
     S[0x100] = x002_record(unit)[19];
     *(s16 *)(S + 0xF0) = *hp;
     *(s16 *)(S + 0xF4) = *hpmax;
+    if (HPD_ENEMY(x002_record(unit))) *(s16 *)(S + 0xF0) = *(s16 *)(S + 0xF4) = 0x7FFF;   /* Hidden HP: x011_readout prints them as ??? */
     S[0xF2] = *mp;
     S[0xF6] = *mpmax;
     if ((s16)(*hp / 100) >= 0) S[0x101] = 0;
@@ -1067,9 +1077,13 @@ ORIG(0x06069F80) void x011_snapshot(s32 unit, s32 side)
     if ((u8)(*mp / 100) > 2) S[0x102] = 3;
     if ((u8)(*mp / 100) > 3) S[0x102] = 4;
     if ((u8)(*mp / 100) > 4) S[0x102] = 5;
+#if OPT_SHOW_HIGH_HP
+    /* the bands 6-9 (600-999) and the over band above 999 (hp_display.h) */
+    if (*hp > 599) S[0x101] = HPD_TIER(*hp, (s16)(*hp / 100));
+#endif
     if (*hp < 0) *hp = 0;
-    if ((u16)(*hp - 100) <= 0x1F3) *hp = *hp - *hp / 100 * 100;
-    if (*hp > 599) *hp = 99;
+    if ((u16)(*hp - 100) <= HPD_CAP - 100) *hp = *hp - *hp / 100 * 100;
+    if (*hp > HPD_CAP) *hp = 99;
     if (*hpmax > 99) *hpmax = 99;
     if (*hp > *hpmax) *hp = *hpmax;
     if (*mp > 99) *mp = *mp - *mp / 100 * 100;
@@ -1079,7 +1093,7 @@ ORIG(0x06069F80) void x011_snapshot(s32 unit, s32 side)
 
 /* a side's window text: the name (message 0x137 with the unit as argument) at x 1, for characters (+0x103 0) also the
  * class (0x19F + class), "L" and the level (2 digits); "/" between HP and MP and their maximums at the right (+0xE4;
- * "???" for values above 599) */
+ * "???" for values above 599, Show High HP 9,999) */
 ORIG(0x0606A29C) void x011_readout(s32 side)
 {
     s32 sd = (s8)side, w = 0, cw = 0, x, k;
@@ -1089,8 +1103,24 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
     S = SIDE(sd);
     x003_export6(*(u32 *)S);
     x003_style_reset();
+#if OPT_HIDDEN_HP
+    if (S[0x103] <= 1) {                    /* the two kinds' shared name call (the first kind's discarded x002_record call is gone; its class text follows for kind 0): Hidden HP's bytes for the Bestiary's room */
+        x011_name_arg(*(s32 *)(S + 0xFC), 0);
+        w = x003_msg_width(0x137);
+        x011_name_arg(*(s32 *)(S + 0xFC), 0);
+        x003_text_at(0x137, *(u32 *)S, 1, 0);
+        if (S[0x103] == 0) {
+            k = MON_CLASS_MSG(MON_ID(x002_record(*(s32 *)(S + 0xFC))));
+            cw = x003_msg_width(k);
+            x003_text_at(k, *(u32 *)S, w + 9, 0);
+            x = (s16)(cw + w + 12);
+            x003_string(0x0606A290, *(u32 *)S, x + 6, 0);
+            x003_number((s8)S[0x100], TRV(X011_LEVEL_DIGITS), *(u32 *)S, (s8)S[0x100] > 9 ? x + 10 : x, 0);   /* 3 digits in the translation */
+        }
+    }
+#else
     if (S[0x103] == 1) {
-        x002_record(*(s32 *)(S + 0xFC));
+        x002_record(*(s32 *)(S + 0xFC));      /* (a call whose result the original ignores) */
         x011_name_arg(*(s32 *)(S + 0xFC), 0);
         w = x003_msg_width(0x137);
         x011_name_arg(*(s32 *)(S + 0xFC), 0);
@@ -1110,17 +1140,25 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
         x003_string(0x0606A290, *(u32 *)S, x + 6, 0);
         x003_number((s8)S[0x100], TRV(X011_LEVEL_DIGITS), *(u32 *)S, (s8)S[0x100] > 9 ? x + 10 : x, 0);   /* 3 digits in the translation */
     }
+#endif
     S = SIDE(sd);
     x003_string2(0x0606A294, *(u32 *)S, *(s16 *)(S + 0xE4) - 37, 16);
     x003_string2(0x0606A294, *(u32 *)S, *(s16 *)(S + 0xE4) - 37, 24);
-    if (*(s16 *)(S + 0xF0) > 599)
+    if (*(s16 *)(S + 0xF0) > HPD_MAX)
         x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 62, 15);
     else
         x003_number2(*(s16 *)(S + 0xF0), 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 70, 15);
-    if (*(s16 *)(S + 0xF4) > 599)
+    if (*(s16 *)(S + 0xF4) > HPD_MAX)
         x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 27, 15);
     else
         x003_number2(*(s16 *)(S + 0xF4), 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 35, 15);
+#if OPT_HIDDEN_HP
+    if (S[0x104] == 1) {                    /* Hidden HP: an enemy (the plate colour 1 = sides 1-5; x011_status_open): its MP pair as ???; its HP pair was made 32,767 */
+        x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 62, 24);
+        x003_string2(0x0606A298, *(u32 *)S, *(s16 *)(S + 0xE4) - 27, 24);
+        return;
+    }
+#endif
     x003_number2(S[0xF2], 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 70, 24);
     x003_number2(S[0xF6], 3, *(u32 *)S, *(s16 *)(S + 0xE4) - 35, 24);
 }
@@ -1424,6 +1462,23 @@ ORIG(0x0606AE7C) s32 x011_gauge_colors(s32 *a, s32 *b, s32 k)
         b[1] = 0x37;
         b[2] = 0x38;
         break;
+#if OPT_SHOW_HIGH_HP
+    case 5:
+    case 6:
+    case 7:
+    case 8:                             /* bands 5-8 (orange, purple, teal, white): indices 0x40 + 3 (k - 5), the band below's as the empty part (hp_display.h) */
+        for (i = 0; i <= 2; i++) {
+            a[i] = 0x40 + 3 * (k - 5) + i;
+            b[i] = (k == 5 ? 0x39 : 0x40 + 3 * (k - 6)) + i;
+        }
+        break;
+    case 9:                             /* band 9 = grey, the original band 5's indices; the empty part is band 8's */
+        for (i = 0; i <= 2; i++) {
+            a[i] = 0x3C + i;
+            b[i] = 0x49 + i;
+        }
+        break;
+#else
     case 5:
         a[0] = 0x3C;
         a[1] = 0x3D;
@@ -1432,6 +1487,7 @@ ORIG(0x0606AE7C) s32 x011_gauge_colors(s32 *a, s32 *b, s32 k)
         b[1] = 0x3A;
         b[2] = 0x3B;
         break;
+#endif
     }
     return 0;
 }

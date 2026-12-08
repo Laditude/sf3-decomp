@@ -4,6 +4,7 @@
  * helpers and an older item menu, unused, then X035's own), the icon images and BSS from 0x0608BA90. 11 functions, all
  * in C. */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
@@ -235,6 +236,7 @@ ORIG(0x06088558) s32 x035_panel(s32 slot)
     s32 who = STATE[1], k = STATE[2], item, r, lo, msg;
     s32 old[5];
     s16 saved;
+    LVL_L_DECL;                                 /* outside the #if: the PC turns option blocks into if blocks */
     u8 *rec = x002_record(who), *row, *w;
 
     item = slot == -1 ? 0 : *(s16 *)(rec + 48 + 2 * slot);
@@ -246,8 +248,13 @@ ORIG(0x06088558) s32 x035_panel(s32 slot)
     x003_msg_arg_set(who, 1);
     x003_text_at(0x137, win, 8, -2);
     if (who <= 127) {
-        x003_text_at(rec[120] + 0x19F, win, 86, -2);
+        x003_text_at(CLS_REC(rec) + 0x19F, win, 86, -2);
+#if OPT_FIX_LEVEL_LABEL                         /* "LV" on the disc: an "L" built here (FIX_LEVEL_LABEL) */
+        LVL_L_SET();
+        x003_string(LVL_L_STR, win, 0xAE, -2);
+#else
         x003_string(S_LV, win, 0xAE, -2);
+#endif
         x003_number(rec[19], 2, win, 0xBF, -2);
     }
     x003_style_reset();

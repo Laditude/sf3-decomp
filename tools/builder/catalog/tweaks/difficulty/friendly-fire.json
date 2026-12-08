@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "friendly-fire",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Combat",
+  "x-requested": "2 Dec 2026 (the user, sheet NA4, round 82): \"'Friendly Fire' will be a Difficulty Tweak that can be added to the mod list, which will include allies in range and optionally allow allies to be targeted with attacks (no XP is provided for attacks reducing HP of units on the same team, unless they have a Berserk or Charm condition - not from friendly targeting).\"",
+  "x-open": "Not built. Needs: the area weapons' side filter (decomp/s3/x012.c, the weapon-area branch of x012_list_spell_targets) widened to the allies in the area; a way to aim at an ally (the target list, X007's cursor), and the EXP rule in X013 (no EXP for HP taken from the attacker's own team unless the unit is Berserk or Charmed; none when the ally was aimed on purpose). The 'optionally allow allies to be targeted' part wants its own setting (questions in Work/runs/agents/2026-12-02_cleave_handover.md)."
+}

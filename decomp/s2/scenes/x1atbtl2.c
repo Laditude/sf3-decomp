@@ -1,6 +1,7 @@
 /* X1ATBTL2.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -248,7 +249,7 @@ ORIG(0x0605E414) void f_0605E414(void)
   *puVar12 = 0x13;
   x022_actors_add(0x6061814);
   iVar10 = x002_get_unit_record(0x14);
-  if (*(byte *)(iVar10 + 0x78) < 0x20) {
+  if (CLS_LE31(CLS_REC((u8 *)iVar10))) {
     x022_actor_set_pos(7,0x10000000,0x10000000);
     iVar10 = 7;
   }

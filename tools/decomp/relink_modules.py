@@ -35,7 +35,7 @@ their slot): its relink is the whole-system link.
 Tests: emu/system_lockstep.py --modules DIR [--image IMAGE.cue] (whole-file installs, emu/relink_norm.py), the
 power-on runs (emu/bootstep.py on an image with the modules), emu/relink_funcdiff.py (funcdiff on a relinked module).
 """
-import os, re, sys, json, struct, bisect, hashlib, argparse, collections, subprocess, tempfile, shutil
+import os, re, sys, json, random, struct, bisect, hashlib, argparse, collections, subprocess, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 for p in (os.path.join(ROOT, 'tools', 'sh2'), HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'text')):
@@ -632,7 +632,8 @@ ROOM = {}                                            # module -> bytes of its re
 # module -> (address, bytes) of a hole inside the region that another build step fills (banks_build.py: X003's items' text at
 # BANK_ITEM_TEXT_AT), kept out of the layout like an island but written as nops. Before 25 Nov 2026 that text's start ended
 # X003's code (ROOM: everything from there to the region's end, 2,296 bytes, 692 of them free after the island at
-# 0x0603ACA4); with a hole the code goes on after it (O73)
+# 0x0603ACA4); with a hole the code goes on after it (O73). A third element (5 Dec 2026, spell slots: 1ST's SS_EXT_AT) makes it a
+# reservation of RAM instead: written as zeros, not nops, and nothing fills it at build time (the game's own data at run time)
 HOLE = {}
 # module -> (start, end) of an extension of its code region past its file and BSS (x018room, 25 Nov 2026, OPEN_ISSUES O83),
 # used only when the module's code fits no layout of its own region (so every module that relinked before is laid out and
@@ -709,7 +710,11 @@ def decide_jumps(x, secs, pins, hi, islands, lab):
         sz, al = secs[n]
         slot = x.c[a]['slot'] - a
         nxt = at[i + 1] if i + 1 < len(at) else hi
-        if not a % al and (sz <= slot or (pin_grows(x, a, sz, hi, islands, lab) and a + sz <= nxt)): continue
+        # (5 Dec 2026) the room up to the next pin too: two HELPERs in one host's slot (X003's x003_spec_in_list 0x06038710,
+        # 120 bytes, and FIRST_PERSON's x003_fp_sky 0x06038740) share the host's slot end, so `slot` alone let the first keep
+        # its 120 bytes over the second (check_pins then stopped the relink: Definitive + FIRST_PERSON never built). A pin
+        # whose C reaches the next pin becomes a jump; a layout that relinked before is unchanged (its pins never overlapped)
+        if not a % al and (sz <= min(slot, nxt - a) or (pin_grows(x, a, sz, hi, islands, lab) and a + sz <= nxt)): continue
         if a % al == 0 and sz > slot and a in SOFT_PINS: continue          # (a fall-through pin: not pinned, layout() says so)
         stop = min([nxt, hi] + [s for s, e in isl if s >= x.c[a]['slot']])
         long_ = len(hybrid.stub(a, 0, a in x.marks['KEEPR0']))
@@ -835,15 +840,30 @@ def layout_backfill(x, secs, pins, lo, hi, islands, by_size=False):
 def layout_fit(x, secs, pins, lo, hi, islands, near=None):
     """layout_fit_(), and when a function finds no free part, again with each function put first into the parts only
     the files that overwrite it also overwrite (retail debug mode, 30 Nov 2026, O178: X003's functions an overlay
-    overwrites took the best-fitting free parts, among them the resident ones that the head's functions need)"""
+    overwrites took the best-fitting free parts, among them the resident ones that the head's functions need), and
+    when that fails too, with the most constrained functions (the fewest files overwriting their slot) placed first
+    into the lowest part they fit, then the same with the functions of one constraint in a seeded random order
+    (x3p, 4 Dec 2026: X003 with the debug mode and WIDE_MONSTER_IDS: at 15,368 bytes to place in 15,400 the best-fit
+    orders left pieces of 8 bytes that no function fits, and the class order places it; each try is deterministic,
+    the first that places is used. Where it still fails the message gives the bytes to place against the free bytes)"""
     try:
         return layout_fit_(x, secs, pins, lo, hi, islands, near)
     except RelinkError as e:
         if 'finds no free part' not in str(e): raise
-        try:
-            return layout_fit_(x, secs, pins, lo, hi, islands, near, specific=True)
-        except RelinkError:
-            raise e
+        need, room = FIT_STATS[0]
+        for mode in [True, 'class'] + [('shuffle', i) for i in range(1, SHUFFLE_TRIES + 1)]:
+            try:
+                return layout_fit_(x, secs, pins, lo, hi, islands, near, specific=mode)
+            except RelinkError:
+                pass
+        raise RelinkError(f'{e}; {SHUFFLE_TRIES + 2} other orders tried too (the functions an overlay '
+                          f'overwrites first, the most constrained first, seeded shuffles): the functions still to place need '
+                          f'{need} bytes and the free parts hold {room} (the relaxed sizes grow when '
+                          f'they move apart (bsr to jsr))')
+
+
+SHUFFLE_TRIES = 40
+FIT_STATS = [(0, 0)]                                # layout_fit_'s last (bytes still to place, bytes in the free parts)
 
 
 def layout_fit_(x, secs, pins, lo, hi, islands, near=None, specific=False):
@@ -880,7 +900,17 @@ def layout_fit_(x, secs, pins, lo, hi, islands, near=None, specific=False):
                 a0, a1 = max(cur, c0), min(s, c1)
                 if a0 < a1: free.append([a0, a1])
         cur = max(cur, e)
-    for n, (sz, al) in sorted(secs.items(), key=lambda kv: (kv[0] not in near, -kv[1][0], int(kv[0].split('.')[2], 16))):
+    FIT_STATS[0] = (sum(v[0] for k, v in secs.items() if k not in place), sum(g[1] - g[0] for g in free))
+    if isinstance(specific, tuple) and FIT_STATS[0][0] > FIT_STATS[0][1]:
+        raise RelinkError('finds no free part: the functions need more than the free parts hold')   # (no shuffle helps)
+    if isinstance(specific, tuple) or specific == 'class':   # (the functions with the fewest overwriting files first)
+        rnd = random.Random(specific[1]) if isinstance(specific, tuple) else None
+        cls = {n: len(lab(int(n.split('.')[2], 16), x.c[int(n.split('.')[2], 16)]['slot'])) for n in secs}
+        order = sorted(secs.items(), key=lambda kv: (kv[0] not in near, cls[kv[0]], rnd.random() if rnd else -kv[1][0],
+                                                     int(kv[0].split('.')[2], 16)))
+    else:
+        order = sorted(secs.items(), key=lambda kv: (kv[0] not in near, -kv[1][0], int(kv[0].split('.')[2], 16)))
+    for n, (sz, al) in order:
         if n in place: continue
         a = int(n.split('.')[2], 16)
         own = lab(a, x.c[a]['slot'])
@@ -891,7 +921,8 @@ def layout_fit_(x, secs, pins, lo, hi, islands, near=None, specific=False):
                 p = max(p, (near[n] + 4 - 4096 + al - 1) // al * al)
                 if not hybrid.near(near[n], p): continue
             if p + sz > g[1] or not lab(g[0], g[1]) <= own: continue
-            k = (-len(lab(g[0], g[1])) if specific else 0, g[1] - p - sz, p)
+            if isinstance(specific, tuple) or specific == 'class': k = (p,)          # the lowest part it fits
+            else: k = (-len(lab(g[0], g[1])) if specific else 0, g[1] - p - sz, p)
             if best is None or k < best[0]: best = (k, g, p)
         if best is None:
             raise RelinkError(f'{a:08X} ({sz} bytes) finds no free part' + (f' within a bra of its pin' if n in near else '')
@@ -920,7 +951,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         if not (lo <= hole[0] and hole[0] + hole[1] <= hi): raise RelinkError(f'the hole {hole[0]:08X}+{hole[1]} is outside the region')
         if any(s < hole[0] + hole[1] and hole[0] < e for s, e, _ in islands):
             raise RelinkError(f'an island lies in the hole {hole[0]:08X}-{hole[0] + hole[1]:08X}')
-        islands.append((hole[0], hole[0] + hole[1], 'hole (filled by the banks step)'))
+        islands.append((hole[0], hole[0] + hole[1], 'hole (reserved, zeros)' if len(hole) > 2 else 'hole (filled by the banks step)'))
         islands.sort()
     # the C functions the module's own original code (hand-written, kept under option C) branches to: a bsr or bra
     # can't be relocated, so they keep their addresses (1ST: SGL's 0x0600FEB2 bsr 0x0600FF3E)
@@ -1085,6 +1116,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
             res = dict(secs)
             for it in range(RELAX_TRIES):
                 sz = section_sizes(elf)
+                for _ in range(3):                     # (8 Dec 2026, dcp7) objdump -h of the same file sometimes lists fewer sections (st5's
+                    if all(n in sz for n in res): break    # X025, dcp7's S1 switches-off X017: KeyError '.orig.0x0608875C'): read again
+                    sz = section_sizes(elf)
                 if it == 0:                            # (each no bigger than unrelaxed: the first layout holds them)
                     res = {n: (sz[n], al) for n, (s, al) in res.items()}
                 else:
@@ -1095,7 +1129,14 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 new = link(place)
             else:
                 raise RelinkError(f'relaxation: the sections\' sizes did not settle in {RELAX_TRIES} layouts')
-            sz = section_sizes(elf)
+            # (7 Dec 2026, st6) `sz` is the settled link's sizes already (the loop broke on them). st5's S2 switches-off fitcheck
+            # died here with KeyError '.orig.0x0607800C' (X025) from a second objdump of that same file; the same relink then
+            # passed four times. Read again only if a section is missing, and name it instead of a KeyError
+            lost = [n for n in secs if n not in sz]
+            if lost:
+                sz = section_sizes(elf)
+                lost = [n for n in secs if n not in sz]
+                if lost: raise RelinkError(f'the relaxed link {elf} lacks {len(lost)} of the module\'s sections ({lost[:3]}): objdump lists {len(sz)}')
             secs = {n: (sz[n], al) for n, (s, al) in secs.items()}
             relaxed = (unrelaxed, sum(v[0] for v in secs.values()), it)
         img = os.path.join(work, 'c.bin')
@@ -1110,6 +1151,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         isl_at = lambda a: any(s <= a < e for s, e, _ in islands)
         for a in list(range(lo, hi, 2)) + (list(range(ext[0], ext[1], 2)) if ext else []):   # the code region: nop, but the
             if not isl_at(a) or (hole and hole[0] <= a < hole[0] + hole[1]): data[a - x.base:a - x.base + 2] = b'\x00\x09'   # islands keep their bytes
+        if hole and len(hole) > 2: data[hole[0] - x.base:hole[0] - x.base + hole[1]] = bytes(hole[1])    # (a reservation: zeros)
         used = bytearray(top - lo)
         for n, a in place.items():
             sz = secs[n][0]
@@ -1158,7 +1200,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 for o in range((a + 3) & ~3, a + secs[n][0] - 3, 4):
                     v = struct.unpack_from('>I', data, o - x.base)[0]
                     if v in moved1 and v not in news and v not in new: first_left.append((o, v))
-        if hole and bytes(data[hole[0] - x.base:hole[0] - x.base + hole[1]]) != b'\x00\x09' * (hole[1] // 2):
+        if hole and bytes(data[hole[0] - x.base:hole[0] - x.base + hole[1]]) != (bytes(hole[1]) if len(hole) > 2 else b'\x00\x09' * (hole[1] // 2)):
             raise RelinkError(f'the hole {hole[0]:08X}+{hole[1]} is not all nops (the banks step writes there)')
         # the original code that stays: a branch of its into a C function (it can't be rewritten)
         br = [(pc, mn, t) for pc, mn, t, (wh, f) in orig_branches(x) if (new.get(f, f) != f and f not in jpins and not (mn == 'falls into' and f in SOFT_PINS)) or wh == 'inside']
@@ -1297,8 +1339,13 @@ def main():
     ap.add_argument('--packed', default=PACKED)
     ap.add_argument('-v', '--verbose', action='store_true')
     ap.add_argument('--relax', action='store_true', help='linker relaxation (-mrelax, --relax): RELAX')
+    ap.add_argument('--hole', action='append', default=[], metavar='MODULE:ADDR:BYTES[:zero]',
+                    help='a hole kept out of the module layout (HOLE); :zero makes it a reservation, zero-filled (5 Dec 2026)')
     a = ap.parse_args()
     PACKED = a.packed
+    for h in a.hole:
+        m, at, n, *z = h.split(':')
+        HOLE[m.upper()] = (int(at, 0), int(n, 0), 0) if z == ['zero'] else (int(at, 0), int(n, 0))
     global RELAX
     RELAX = a.relax
     if a.cmd == 'scan':

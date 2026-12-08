@@ -192,6 +192,61 @@ def pool_keep(data, base, sl, c_starts, must=None, room=12):
     return hits
 
 
+def _used_defines(body):
+    """dcp3 (8 Dec 2026): a `#define NAME ...` counts only if NAME is used while it is defined (a use in the code, or in
+    the body of a macro that is used; an #undef ends it): the ending player's generated library kept
+    `#define mvp_cb_frame 0x06049300` (and two more) that nothing uses, and each ended a slot inside original code.
+    Only ever drops numbers."""
+    lines = body.split('\n')
+    live, used, text, i = {}, [], [], 0           # live: name -> index in defs; used: indexes
+    defs = []
+    ident = re.compile(r'[A-Za-z_]\w*')
+
+    ever = set()                # names defined so far
+    loose = set()               # words used while no definition was live (the define may come later: the marks are the
+                                # file plus its includes, appended)
+
+    def use(words, seen):
+        for w in words:
+            k = live.get(w)
+            if k is None:
+                if w not in ever: loose.add(w)       # (after an #undef it is the C's own name)
+            elif k not in seen:
+                seen.add(k)
+                use(ident.findall(defs[k][1]), seen)
+    seen = set()
+    while i < len(lines):
+        ln = lines[i]
+        m = re.match(r'\s*#\s*undef\s+([A-Za-z_]\w*)', ln)
+        if m:
+            live.pop(m.group(1), None)
+            i += 1
+            continue
+        m = re.match(r'\s*#\s*define\s+([A-Za-z_]\w*)(.*)', ln)
+        if not m:
+            text.append(ln)
+            use(ident.findall(ln), seen)
+            i += 1
+            continue
+        t = m.group(2)
+        while t.rstrip().endswith('\\') and i + 1 < len(lines):    # a continued line
+            i += 1
+            t = t.rstrip()[:-1] + ' ' + lines[i]
+        defs.append((m.group(1), t))
+        ever.add(m.group(1))
+        live[m.group(1)] = len(defs) - 1
+        i += 1
+    again = True
+    while again:                # a use before any define counts for every define of the name
+        again = False
+        for k, (n, t) in enumerate(defs):
+            if n in loose and k not in seen:
+                seen.add(k)
+                loose.update(ident.findall(t))
+                again = True
+    return '\n'.join(text) + '\n' + '\n'.join(defs[k][1] for k in sorted(seen))
+
+
 def c_keep(text, data, base, sl, c_starts, must=None, room=12):
     """CKEEP (10 Nov 2026): an address the C names as a number inside a replaced slot (past its start) is data the
     C reads there (a table after a hand-written routine, SGL's DMA end bits 0x0600F09C in 0x0600F02C's slot): --pack
@@ -200,7 +255,8 @@ def c_keep(text, data, base, sl, c_starts, must=None, room=12):
     Marker lines (ORIG, ENTRY, KEEP and the like) and comments aside. Shrinks sl in place; returns [(addr, start)]."""
     body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     body = re.sub(r'//[^\n]*', '', body)
-    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL|FN)\s*\([^)]*\)', '', body)
+    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL|FN|NUMBER)\s*\([^)]*\)', '', body)
+    body = _used_defines(body)
     hits = []
     for v in sorted({int(x, 16) for x in re.findall(r'\b0x0*([0-9A-Fa-f]{7,8})\b', body)}):
         if not base < v < base + len(data): continue
@@ -218,6 +274,18 @@ class PackError(Exception):
     """why a module can't be packed; fn: the function that found no place"""
     def __init__(self, msg, fn=None):
         super().__init__(msg); self.fn = fn
+
+
+def pack_overlap(sizes, moved):
+    """the plan's own check before ld (8 Dec 2026, xs6c: one whole-disc S1 build had X1S_RM23's ld sections overlap, once, never
+    again): the C of every function packed, each at its place (moved: {start: address}, else its own start), must be disjoint.
+    Returns None, or (message, the function to keep: the later of two overlapping ones, a moved one first)"""
+    rng = sorted((moved.get(a, a), moved.get(a, a) + sz, a) for a, sz in sizes.items() if sz)
+    for (lo1, hi1, a1), (lo2, hi2, a2) in zip(rng, rng[1:]):
+        if lo2 < hi1:
+            fn = a2 if (a2 in moved or a1 not in moved) else a1
+            return (f'{a1:08X} [{lo1:08X}-{hi1:08X}) and {a2:08X} [{lo2:08X}-{hi2:08X}) overlap in the plan', fn)
+    return None
 
 
 def pack_needs(sl, sizes, keep_r0=(), parts=()):
@@ -497,6 +565,55 @@ def _cache_key(bc, original, base, c_file, ovl_base, opts, syms, includes, pack,
 
 def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
           pack_keep=False):
+    """the module of build_core, then the post-build data passes (written after the build cache's copy): (SINGLE_WEAPON=seed)
+    the start rows' weapons, start_kit; (GROWTH_RANDOMIZER=seed) the class rows' growth, growth_pass. They write different rows"""
+    build_core(original, base, c_file, out, report, ovl_base, opts, syms, includes, pack, pack_keep)
+    start_kit(original, out, opts)
+    growth_pass(original, out, opts)
+
+
+def start_kit(original, out, opts):
+    """(3 Dec 2026, Single Weapon: OPT_SINGLE_WEAPON=seed) X033's and X031's start rows hold the cheapest weapon of the drawn type where
+    a start weapon is of another type (tools/builder/single_weapon.py). The module is S3-layout (S3's own, or the PD-made base):
+    the item rows come from the X002 beside the ORIGINAL. Written after the build cache's copy, so the cache holds the plain build"""
+    seed = next((int(m.group(1)) for o in opts for m in [re.match(r'-DOPT_SINGLE_WEAPON=(\d+)$', o)] if m), 0)
+    name = os.path.basename(original).upper()
+    if not seed or os.environ.get('SF3_DATA_ONLY') == '1' or name not in ('X033.BIN', 'X031.BIN'): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+    import single_weapon
+    x002 = os.path.join(os.path.dirname(os.path.abspath(original)), 'X002.BIN')
+    if not os.path.isfile(x002): sys.exit(f'SINGLE_WEAPON: no X002.BIN beside {original} (the item rows the start kit reads)')
+    data = bytearray(open(out, 'rb').read())
+    ch = single_weapon.apply_to_module(name, data, seed, open(x002, 'rb').read())
+    open(out, 'wb').write(data)
+    print(f'{name}: Single Weapon start kit, seed {seed}: {len(ch)} start weapon(s) replaced')
+
+
+def growth_args(opts):
+    """(seed, method, level cap, promo cap, shuffle scope) of the -DOPT_GROWTH_* flags; seed 0 = off, the others 0 = the defaults (1, 7, 15, 1)"""
+    v = {k: next((int(m.group(1)) for o in opts for m in [re.match(r'-DOPT_GROWTH_' + k + r'=(\d+)$', o)] if m), 0)
+         for k in ('RANDOMIZER', 'METHOD', 'LEVEL_CAP', 'PROMO_CAP', 'SCOPE')}
+    return v['RANDOMIZER'], v['METHOD'] or 1, v['LEVEL_CAP'] or 7, v['PROMO_CAP'] or 15, v['SCOPE'] or 1
+
+
+def growth_pass(original, out, opts):
+    """(3 Dec 2026, Growth Randomizer: OPT_GROWTH_RANDOMIZER=seed) the class rows of X033, X031 and X046 get the randomized growth curves
+    and promotion bonuses (tools/builder/growth_randomizer.py; S3-layout modules: S3's own, the PD-made bases). Written after the build
+    cache's copy, so the cache holds the plain build; the data-only build is left alone"""
+    seed, method, lcap, pcap, scope = growth_args(opts)
+    name = os.path.basename(original).upper()
+    if not seed or os.environ.get('SF3_DATA_ONLY') == '1' or name not in ('X033.BIN', 'X031.BIN', 'X046.BIN'): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+    import growth_randomizer
+    data = bytearray(open(out, 'rb').read())
+    rep = growth_randomizer.apply_to_module(name, data, seed, method, lcap, pcap, scope=scope)
+    if rep is None: print(f'{name}: Growth Randomizer: no class rows at the S3-layout place, left as built'); return
+    open(out, 'wb').write(data)
+    print(f"{name}: Growth Randomizer, seed {seed}, {'shuffle by ' + ('tier' if scope == 2 else 'bracket') if method == 2 else 'budget'}, caps {lcap} / {pcap}: {rep['curves']} curves, {rep['promos']} promotion rows")
+
+
+def build_core(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
+               pack_keep=False):
     """syms: {name: address} for symbols the C declares extern (tools/decomp/scenes.py: a scene file's variables,
     which sit at other addresses in each file); includes: more header folders; pack: --pack (no overflow area);
     pack_keep: a function --pack finds no place for stays the original's code instead of failing the build (KEPT).
@@ -737,6 +854,8 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
             c_sizes = {a: s for a, s in sizes.items() if a not in now}
             try:
                 moved, free, extra = pack_slots(sl, c_sizes, keep_r0, parts)
+                bad = pack_overlap(c_sizes, moved)
+                if bad: raise PackError(bad[0], bad[1])
                 break
             except PackError as e:
                 if pack_keep and e.fn in c_sizes:
