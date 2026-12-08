@@ -1074,7 +1074,7 @@ static inline __attribute__((always_inline)) void rc_init(void)
 #define CART_ONLY_USERS (OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE)
 #if CART_USERS
 #define CART_BOOT_CALL  do { if (cart_setup()) { CART_RC_INIT(); CART_SS_INIT(); } else if (CART_ONLY_USERS) BIOS_RESET(); } while (0)
-#if OPT_SPELL_SLOTS && OPT_CART_CODE
+#if OPT_SPELL_SLOTS && OPT_CART_CODE && !defined(PLATFORM_PC)   /* (the PC has no cartridge: its extension is the sidecar plane) */
 /* Spell Slots' record extension is on the cartridge in a build with the code block (spell_slots.h SS_EXT_ADDR): zero at every boot, as 1ST's
  * reservation is zero in the file (the cartridge keeps what was in it over a reset, and powers up with anything) */
 #define CART_SS_INIT()  do { s32 ss_k; for (ss_k = 0; ss_k < SS_EXT_BYTES; ss_k += 4) MEM32(SS_EXT_ADDR + ss_k) = 0; } while (0)
