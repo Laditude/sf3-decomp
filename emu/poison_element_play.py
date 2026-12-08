@@ -120,7 +120,9 @@ def savefill(R, a):
         cur, cur_dark = s8(r[0x94]), s8(r[0x93])
         nz += v != 0
         want = v if a.fill == 'on' else 0
-        ok = base == want and cur - base == cur_dark - dark
+        # on: the recompute carries Dark's modifier to Poison (cur - base == cur_dark - dark); off: the save's own bytes, which predate the
+        # mod: base 0 and current 0 (a Dark modifier from equipment does not reach +0x94 there: mrg8 8 Dec, character 0's +20 Dark)
+        ok = (base == want and cur - base == cur_dark - dark) if a.fill == 'on' else (base == 0 and cur == 0)
         bad += not ok
         if v or not ok: rows.append(f'  character {c:2d}: base Ice {ice}, Wind {wind}, Dark {dark} -> formula {v}; base Poison +0x23 {base}, '
                                     f'current +0x94 {cur} (Dark +0x22 {dark} / +0x93 {cur_dark}){"" if ok else "  WRONG"}')
