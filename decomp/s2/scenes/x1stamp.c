@@ -1,6 +1,7 @@
 /* X1STAMP.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -367,7 +368,7 @@ ORIG(0x0605EBE0) void f_0605EBE0(void)
   (*(undefined2 *)((u8 *)pipe_frame + 0x2)) = 1;
   (*(undefined2 *)((u8 *)pipe_frame + 0x4)) = 0xffff;
   iVar3 = x002_get_unit_record(0x16);
-  if (*(char *)(iVar3 + 0x78) == '$') {
+  if (CLS_REC((u8 *)iVar3) == '$') {
     (*(volatile u16 *)0x06062184) = 0x9d;
     (*(volatile u16 *)0x0606219C) = 0x9e;
   }

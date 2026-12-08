@@ -56,6 +56,12 @@ DATA_AT(0x060A3F9E) const u8 x019_kraken_slow_a4[2] = { 20, 20 };     /* 0x060A0
 DATA_AT(0x060A4AE6) const u8 x019_kraken_slow_ca[2] = { 20, 20 };     /* 0x060A0EB0 + 76 x 0xCA + 0x3E */
 #endif
 
+/* OPT_ENEMY_CRITICALS (options.h): the records with four blank specials get Critical Hit; the lines are made from the disc
+ * (tools/decomp/enemy_criticals_gen.py). With the Extension the rows are the battle's bank, which has it (monsters.bank_rows) */
+#if OPT_ENEMY_CRITICALS && !OPT_WIDE_MONSTER_IDS
+#include "x019_crit.h"
+#endif
+
 ORIG(0x060A05B8) s32 x019_first_table(void);
 ORIG(0x060A05E8) s32 x019_table_pick(s16 k);
 ORIG(0x060A0618) u8 *x019_table(s16 k);

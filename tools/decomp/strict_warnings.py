@@ -88,7 +88,7 @@ def compile_one(job):
     o = os.path.join(out, 'obj', os.path.relpath(f, DEC).replace(os.sep, '_') + '.o')
     os.makedirs(os.path.dirname(o), exist_ok=True)
     if group == 'drv68k':
-        cmd = [M68K, '-m68000', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fno-tree-loop-distribute-patterns',
+        cmd = [M68K, '-m68000', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fno-tree-loop-distribute-patterns', '-fno-fold-mem-offsets',
                *STRICT, '-I', os.path.dirname(f), '-c', f, '-o', o]
         path = os.pathsep.join([MINGW, os.environ.get('PATH', '')])
     else:

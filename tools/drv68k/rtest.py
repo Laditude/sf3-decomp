@@ -88,7 +88,7 @@ def build(srcs=None, code_at=CODE_AT, cflags='-O2'):
     for f in files:
         o = os.path.join(out, os.path.basename(f).replace('.', '_') + '.o')
         r = subprocess.run([gcc, '-m68000'] + opt + ['-ffreestanding', '-fno-builtin', '-nostdlib', '-Wall']
-                           + build_driver.NO_LIBCALLS + ['-c', f,
+                           + build_driver.NO_LIBCALLS + build_driver.NO_FOLD + ['-c', f,
                             '-o', o], env=env, capture_output=True, text=True)
         if r.returncode: sys.exit(f'compile {f}:\n{r.stderr}')
         if r.stderr.strip(): print(r.stderr.strip())

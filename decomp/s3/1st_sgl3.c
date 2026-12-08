@@ -906,6 +906,62 @@ ORIG(0x0600DFB0) s32 sgl_work_record_init(u32 *rec, u32 r2, u32 r3)
 
 /* the reciprocal table at t: 16386 words of 0xFF000000, then 16382 words of 2^32 / (0x200 * (i + 2)) (the divider's
  * quotient) in the low 23 bits and a falling exponent byte in the high ones */
+#if OPT_COMBAT_FAST_LOAD
+/* OPT_COMBAT_FAST_LOAD: the same 32,768 words without 13,483 of the divisions. The word for k = i + 2 is q = floor(2^23 / k) (the divider's 2^32 / (0x200 k)),
+ * and 2^23 = q k + r with 0 <= r < k carries from k to k + 1 with one subtraction: r - q >= 0 keeps q, a negative one takes q - 1 and adds k + 1 (a
+ * loop, which is one pass from k = 2,896 up, where q <= k + 1). The first 2,899 words still come from the divider (q is large there), the rest from
+ * the carry; the exponent bytes and the 0xFF000000 words are stored as before, the latter 8 to a pass. */
+ORIG(0x0600DFEC) void sgl_recip_table(u32 *t)
+{
+    u32 *p = t;
+    u32 e = 0x7F000000, v, q = 0, r;
+    s32 i, k, c;
+    SGL_G32(536) = (u32)t;
+    for (i = 0x800; i != 0; i--) {
+        p[0] = 0xFF000000;
+        p[1] = 0xFF000000;
+        p[2] = 0xFF000000;
+        p[3] = 0xFF000000;
+        p[4] = 0xFF000000;
+        p[5] = 0xFF000000;
+        p[6] = 0xFF000000;
+        p[7] = 0xFF000000;
+        p += 8;
+    }
+    p[0] = 0xFF000000;
+    p[1] = 0xFF000000;
+    p += 2;
+    for (k = 2; k <= 2900; k++) {
+        SGL_DVSR = (u32)k << 9;
+        SGL_DVDNTH = 1;
+        SGL_DVDNTL = 0;
+        q = SGL_DVQ;
+        v = q & 0x7FFFFF;
+        if (!(0x200000 > (s32)e)) {
+            e -= 0x200000;
+            v |= e & 0x7F000000;
+        }
+        *p++ = v;
+    }
+    r = 0x800000 - q * 2900;
+    for (k = 2901; k <= 0x3FFF; k++) {
+        c = (s32)(r - q);
+        if (c < 0) {
+            do {
+                q--;
+                c += k;
+            } while (c < 0);
+        }
+        r = (u32)c;
+        v = q;
+        if (!(0x200000 > (s32)e)) {
+            e -= 0x200000;
+            v |= e & 0x7F000000;
+        }
+        *p++ = v;
+    }
+}
+#else
 ORIG(0x0600DFEC) void sgl_recip_table(u32 *t)
 {
     u32 *p = t;
@@ -927,6 +983,7 @@ ORIG(0x0600DFEC) void sgl_recip_table(u32 *t)
         *p++ = v;
     }
 }
+#endif
 
 /* bits 2-3 of the byte at +250 */
 ORIG(0x0600E06C) void sgl_set_250_mid(u32 a)

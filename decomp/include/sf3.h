@@ -119,6 +119,10 @@ static inline int sf3_pc_wait_tick(s32 *c, const char *site)
 #endif
 
 #include "options.h"     /* named build switches, all off unless a preset turns them on */
+/* the weapon areas Cleave and Pierce are built (options.h ATTACK_AREA, with NEW_ATTACK_TARGETING) */
+#define ATTACK_AREA_ON (OPT_NEW_ATTACK_TARGETING && OPT_ATTACK_AREA)
+#define ATTACK_AREA_A  (ATTACK_AREA_ON && OPT_ATTACK_AREA == 1)     /* mode A: one scene, the other units as lines */
+#define ATTACK_AREA_B  (ATTACK_AREA_ON && OPT_ATTACK_AREA == 2)     /* mode B: one scene per unit hit */
 #include "registry_monsters.h"   /* the monster id's accessors (MON_ID ...): r[0x78] with OPT_WIDE_MONSTER_IDS off */
 #include "registry_specials.h"   /* the special id's accessors (SPEC_OF ...): r[0x38 + k] with OPT_EXTENDED_SPECIALS off */
 
@@ -140,6 +144,11 @@ static inline int sf3_pc_wait_tick(s32 *c, const char *site)
  * only where the helper is defined (under its option; with the option off the mark is ignored). Expands to nothing. */
 #define HELPER(addr)
 
+/* NOT_CODE(addr), beside the ENTRY the build adds for an address the finder took for a function start but that is data (S2 X1BTL205
+ * 0x060608CA, inside the scene's warp table): a packed build leaves its bytes (no slot), tools/decomp/relink.py keeps them
+ * as data instead of refusing the file for "functions not in C". Expands to nothing. */
+#define NOT_CODE(addr)
+
 /* an address the disassembler takes for a function start (a run of register pushes inside a function, X014
  * 0x06090B0C) that isn't one: hybrid.py and funcdiff.py read MIDDLE(0x...) and drop it from the starts, so the
  * function holding it gets its whole slot. Expands to nothing. */
@@ -155,6 +164,11 @@ static inline int sf3_pc_wait_tick(s32 *c, const char *site)
  * dispatcher that saves nothing): when hybrid.py moves it to the overflow area, its slot's jump keeps r0 (pushed,
  * then popped in the jump's delay slot). Expands to nothing. */
 #define KEEPR0(addr)
+
+/* a number that looks like an address inside a function the C replaces but is only a value (a returned constant, the
+ * base of an array that is never read at that address): hybrid.py's CKEEP skips it, so the original code there isn't
+ * kept as an island. NUMBER(0x0603A9A2) is the number itself. */
+#define NUMBER(x) (x)
 
 /* a function whose caller expects MACH and MACL as they were (SGL's vertical-blank handlers 0x0600407E and
  * 0x060041D4, called through a dispatcher that saves r0-r7, PR and GBR only): hybrid.py starts its section with a

@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "spell-looks",
+  "kind": "mod",
+  "status": "planned",
+  "order": 25,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "SPELL_LOOKS"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "SPELL_LOOKS"
+  ],
+  "cart_only": true,
+  "x-type": "Battle",
+  "x-decided": "6 Dec 2026 (the owner's Spells sheet, Book2, column \"Animation Description\"): \"the palettes and effects should all exist in spells and specials already, we want to recombine, recolour, rescale, and move existing animations, backgrounds, and effects around.\" XS5 (round 90): \"A) - though can they be recoloured/invertered and reorientated etc?\" Round 93: \"I think the skill tree + spell expansion should require RAM cart\": a component of the planned Extended Spells item (cartridge-only), kept as its own planned item until that item exists (fx1 handover).",
+  "x-built": "6 Dec 2026 (fx1, branch effect-variants): engine switch SPELL_LOOKS (decomp/include/options.h). Bits 12-14 of a spell's effect code (EF_CODE, X014 0x0609D36C) pick a look: a row of the block's table (decomp/s3/effect/fx_looks.h, the mechanism fx_look.h) with a colour transform on the block's palettes, colour ramps and light, and a scale, mirror and offset on its own objects. Rows for blocks 1 (Berserk, Endure!, Barrier, Meditation), 27 (Sand Blast, Storm, Evil, Bright Breath) and 46 (Miasma / Bubonic Rot, Doom, Raise / Resurrection, Reanimate); the hooks in e01.c, e27.c, e46.c, the engine in dead library or soft-float slots of each block (no RAM, no cartridge room). Off: EFFECT.BIN byte-identical. Nothing sets a look yet but a test: Extended Spells phase 4 sets the bits from the spell's extra row (docs/EXTENDED_SPELLS.md 6)."
+}

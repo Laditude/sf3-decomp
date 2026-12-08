@@ -32,7 +32,7 @@ def raw_refs(text, end):
     body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     body = re.sub(r'//[^\n]*', '', body)
     body = re.sub(r'^#line.*$', '', body, flags=re.M)
-    body = re.sub(r'\b(ORIG|LIB|LIBSYM|LIBTAIL|ENTRY|TAIL|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN)\s*\([^)]*\)', '', body)
+    body = re.sub(r'\b(ORIG|LIB|LIBSYM|LIBTAIL|ENTRY|TAIL|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN|HELPER|NOT_CODE)\s*\([^)]*\)', '', body)
     return [int(x, 16) for x in re.findall(r'\b0x0*(6[0-9a-fA-F]{6})\b', body) if BASE <= int(x, 16) < end]
 
 
@@ -49,7 +49,7 @@ def shift_numbers(text, lo, hi, d):
     the C's own numbers for the file's variables when GROW moves them"""
     blank = re.sub(r'/\*.*?\*/|//[^\n]*', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text, flags=re.S)
     blank = re.sub(r'^#line.*$', lambda m: ' ' * len(m.group(0)), blank, flags=re.M)
-    blank = re.sub(r'\b(ORIG|LIB|LIBSYM|LIBTAIL|ENTRY|TAIL|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN)\s*\([^)]*\)',
+    blank = re.sub(r'\b(ORIG|LIB|LIBSYM|LIBTAIL|ENTRY|TAIL|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN|HELPER|NOT_CODE)\s*\([^)]*\)',
                    lambda m: ' ' * len(m.group(0)), blank)
     out, last, old = [], 0, []
     for m in NUM_TOKEN_RE.finditer(blank):
@@ -191,7 +191,9 @@ def _relink(file, disc='S3', out=None):
     text = open(src, encoding='utf-8').read()
     entries = {int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', text, re.M)}
     dropped = {int(x, 16) for x in re.findall(r'^\s*TAIL\((0x[0-9A-Fa-f]+)\)', text, re.M)}   # sf3.h TAIL
-    if entries - dropped: sys.exit(f'{file}: functions not in C (ENTRY)')
+    # NOT_CODE (sf3.h): the finder took data for a function start (ENTRY); the bytes stay as the file's data
+    not_code = {int(x, 16) for x in re.findall(r'^\s*NOT_CODE\((0x[0-9A-Fa-f]+)\)', text, re.M)}
+    if entries - dropped - not_code: sys.exit(f'{file}: functions not in C (ENTRY)')
     orig = bytearray(open(os.path.join(scenes.ORIGINALS, file), 'rb').read())
     slots = sorted((int(m.group(1), 16), int(m.group(2))) for m in re.finditer(r'^([0-9A-F]{8})\s+slot\s+(\d+)', rep, re.M))
     inslot = lambda x: any(a <= x < a + n for a, n in slots)

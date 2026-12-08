@@ -421,11 +421,11 @@ STEP_PAIRS = {
     ('S1', 'Ending', 'S2', 'B28'): dict(key='(S1\'s ending, then S2)', out='S1', move=(122, 4),
         why='S1\'s ending: Aspia Castle Moat (122) -> the ending film (5) -> Aspia Roof (125) -> 122, then exit 6 to the '
             'room after the ending (4.3, X1DREAM: the COMPLETE save and "Will you continue?", which the switch skips)',
-        q='the decision "only S3\'s ending film in the Synchronology": S1\'s ending scene 5 still plays its film in phase 1'),
+        q='the decision "only S3\'s ending film in the Synchronology": S1\'s ending scene 5 plays no film (its clip table is cut, as built)'),
     ('S2', 'Ending', 'S3', 'Aspia'): dict(key='(S2\'s ending, then S3)', out='S2', move=(194, 4),
         why='S2\'s ending: battle B29 (row 35) won -> 191 -> 192 -> 193 -> the ending film (6) -> the Epilogue (194), then the '
             'room after the ending (4.9, X1DREAM), which the switch skips',
-        q='as S1\'s: S2\'s ending film (scene 6) plays in phase 1; S2\'s "B30" of the chrono (battle 36, the Ruins) is not on '
+        q='as S1\'s: S2\'s ending (scene 6) plays no film (clip table cut, banks_build.end_table_cut_s2, 4 Dec); S2\'s "B30" of the chrono (battle 36, the Ruins) is not on '
           'the story\'s way and is not played'),
 }
 OFF_WAY = {('S1', 35), ('S2', 36)}                   # the chrono's S1 and S2 "B30" (NOT_PLAYED): no stretch's battle
@@ -695,11 +695,18 @@ def write_json(t, path):
                              'decomp/include/sync_fall.h)',
              start=dict(bank=BANK[t['start']], scenario=t['start'], scene=FIRST[t['start']][0], entry=FIRST[t['start']][1]),
              first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
-             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry)
+             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, merges=MERGES)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(j, f, indent=1)
         f.write('\n')
+
+
+# (4 Dec 2026, SY4) the forces' gold and storage merge: not a switch but a detour that keeps its scene and entry (banks.h
+# BANK_STORE_MERGE_ALL, BANK_TR_KEEP): S3's move 30 -> 150, Remotest Gate (X1BTL327, Medion's fall) to X1LEMON (Remotest, whichever
+# entry the battle's flag picks: 5 with 0x311, else 6), once the chain's last switch has fired (`after` 55); every force's store
+# joins Julian's (force 3, S3's own: the live one at that point), forces 1 and 2 in that order. `seq` is its done bit.
+MERGES = [dict(seq=56, out='S3', bank_out=0, **{'from': 30}, to=150, entry='keep', action='merge_all', force=3, after=55)]
 
 
 def write_md(t, path):
