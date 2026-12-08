@@ -57,9 +57,13 @@ def main():
     h = R.h
     start = T.where(h)
     R.say(f'loaded: scene {start}')
-    scenes, errs, exit_at, f_exit = [start], [], None, None
+    scenes, errs, exit_at, f_exit, fought = [start], [], None, None, None
     for f in range(1, a.frames + 1):
         if f % 30 == 1:
+            for u in range(60):
+                if fought is None and h.read(CHARS + 0xB0 * u + 0x99, 1)[0]:
+                    fought = f; R.say(f'frame {f}: units deployed (a combat: record +0x99 of unit {u})')
+                    break
             for u in range(60):
                 if h.read(CHARS + 0xB0 * u + 0x99, 1)[0] and h.read(CHARS + 0xB0 * u + 0x97, 1)[0] == 0 and h.r16(CHARS + 0xB0 * u + 0x82):
                     h.write(CHARS + 0xB0 * u + 0x96, b'\x01')
@@ -88,6 +92,7 @@ def main():
     except LookupError:
         R.say('cache: not set up in this image')
     R.check(not errs, f'no CD error screen ({len(errs)} frames showed it)')
+    R.check(fought is not None, 'a combat was entered (units deployed)')
     if a.need_exit:
         R.check(exit_at is not None, f'the scene went on past the save\'s scene {start[1]} (exit at frame {exit_at})')
     return finish(a, R, R.fails)

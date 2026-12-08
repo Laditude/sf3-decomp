@@ -5043,6 +5043,24 @@ as it is.
   - *Expected effect* (study numbers, `Work/runs/agents/2026-11-30_combat1.md`): the exit's map (159-192 sectors, 1.6-1.8 s with seek on the all-in-one) and the entry's stage,
     pack and X045.BIN (about 1.2 s) from the second combat of a battle; copying 390 KB at 2-8 MB/s is 0.05-0.2 s. The first fill of the map is a synchronous copy of the
     same size in the load job (0.05-0.2 s without frames).
+  - *The copy's destination at its cached address* (rcx1, 7 Dec 2026, branch ramcart-cache-fix; the "CD READ ERROR" of a real-play combat with the cache on).
+    **Plain words:** the cache's copy from the cartridge wrote the bytes to work RAM by the back door (the cache-through mirror, 0x20000000 +), which the SH-2's
+    own 4 KB cache does not see. If the CPU still held a line of that place from an earlier use, it kept reading the OLD bytes there. In the owner's combat the
+    model header of file 880 (the 0x800 bytes at 0x060A0000) was served from the cartridge, but the first 16 bytes the CPU used were file 700's older ones: the first
+    part's size read 0x2400 instead of 0x800, the part reads fell out of step with the file's stream, one read never ended and after 300 frames `s1st_cd_error`
+    (0x06011AF0) showed the screen. Same bug on every image with the switch (`fx1`, `fx1b`, `cdp_spv1`), none without it.
+    **Detail:** `x014_model_step` case 2 (0x06094A10) parses the header at `*0x0609A528` (0x060A0000) into the parts table 0x0609D2C0 (16 bytes a part: offset,
+    -, size) once `s1st_121B8(rec)` shows the header record done. Measured in the failing run (`emu/rc_cast_probe.py`, `emu/rc_stale_proof.py`: RAM against what X014
+    parsed): RAM at 0x060A0000 `00000800 0000030C 00000800 00000000` (right, the cache entry's bytes), the table's part 0 `00000014 00000003 00002400` (not in the
+    header). Part 0 was then asked as `s1st_load_part(file, 0x060AE000, 0x14, 0x2400)` (record 15, off/len 0x800/0x2400 once the cache rewrote the offset), against the
+    cached 0x800; parts 1-3 (words 4-15 of the header) were right, so one 16-byte cache line (the first) was stale. The passing no-cache image reads
+    `800/30C/800` there. The cause is `RC_JOB_HIT`'s `RC_W(20)`: the destination was `(to & 0x0FFFFFFF) | 0x20000000`. SH-2 cache: write-through, no allocation on a
+    write miss, so a store at the CACHED address (`to`, as GFS's own CPU copy writes it) updates a line the CPU holds and goes to memory; a store through the mirror
+    updates memory only. The sources (the cartridge, 0x22xxxxxx) and `rc_store`'s reads of a finished read's bytes stay cache-through (those must see memory).
+    **Fix:** `RC_W(20) = MEM32(rec + 4) & 0x0FFFFFFF` (the cached address). 1ST's room is unchanged (6,468 bytes free, fitcheck S1 S2 ALL with every cartridge switch,
+    35 switch-off modules identical to the baseline). Cost: none measurable (a store at a cached address on a miss is the same bus write). The CD-read path
+    (SCU DMA / GFS copy) is the original's and untouched. Also true for code the cache serves into RAM (EFFECT.BIN blocks at 0x06048D00): the unified cache is the
+    instruction cache too.
 - **The cartridge map** (cart1, 6 Dec 2026, branch cart-map; `decomp/include/cart_map.h`, the one place every cartridge address comes from; nothing of it measured on
   real hardware). The 4 MB RAM cartridge: A-bus CS0, cache-through 0x22400000-0x227FFFFF, the cached mirror 0x02400000-0x027FFFFF; present when the ID byte 0x24FFFFFF
   reads 0x5C (`CART_PRESENT()`).
