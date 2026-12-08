@@ -8,7 +8,7 @@ tools it ran (and how far main is ahead).
     python -I tools/jobq.py add NAME [--slots N] [--weight CORES] [--after NAME[,NAME]] [--after-pid PID[,PID]] [--if-ok]
             [--idle-timeout MIN] [--max-time MIN] [--tools DIR] [--boot-check IMAGE.cue [--boot-frames N] [--boot-args "..."]]
             [--priority N] [--io heavy|light] -- COMMAND ARG...
-    python -I tools/jobq.py run [--budget 13] [--target 80] [--min-free-gb 6] [--io-max 2]     until nothing is queued or running
+    python -I tools/jobq.py run [--budget 13] [--target 80] [--min-free-gb 4] [--io-max 2]     until nothing is queued or running
     python -I tools/jobq.py status
     python -I tools/jobq.py prio N NAME...                      set queued jobs' priority
 
@@ -84,7 +84,9 @@ RESERVE_AFTER = float(os.environ.get('JOBQ_RESERVE_AFTER', 15 * 60))   # seconds
 # PC Native's measure and its gate's numbers) every job, the first included, starts only with physical memory >= PHYS_FLOOR and
 # commit headroom >= --min-free-gb (at least COMMIT_FLOOR) after it and the jobs this pass started, each job counted at least JOB_MEM_MIN
 PHYS_FLOOR = float(os.environ.get('JOBQ_PHYS_FLOOR', 4))
-COMMIT_FLOOR = float(os.environ.get('JOBQ_COMMIT_FLOOR', 8))
+# (8 Dec 2026, the owner: "We can also reduce the commit headroom limiter from 8GB to 4GB": every start waited for commit with
+# ~10 GB of physical memory free; the pagefile is on D: (SSD), system-managed, barely used; PHYS_FLOOR stays the guard)
+COMMIT_FLOOR = float(os.environ.get('JOBQ_COMMIT_FLOOR', 4))
 JOB_MEM_MIN = 1.5
 # a disk-heavy job starts only while every physical disk was idle at least DISK_IDLE_MIN % over the last sample (the queue's own
 # io-max counts only its own jobs; the other sessions' runs and paging load the same disks)
@@ -849,7 +851,7 @@ def main():
     p.add_argument('--priority', type=int, default=0, help='higher starts first among ready jobs (default 0; the nightly run -1)')
     p = sub.add_parser('prio'); p.add_argument('n', type=int); p.add_argument('names', nargs='+')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
-    p.add_argument('--min-free-gb', type=float, default=6.0, help='physical memory and commit kept free (GB)')
+    p.add_argument('--min-free-gb', type=float, default=4.0, help='commit kept free (GB; physical: PHYS_FLOOR)')
     p.add_argument('--io-max', type=int, default=2, help='most disk-heavy jobs (image builds, fitchecks) running at once; others are not held back')
     sub.add_parser('status')
     p = sub.add_parser('gate', help='block until a heavy start is allowed machine-wide (memory, disks, 60 s after any heavy '
