@@ -5,8 +5,9 @@ samples, and edited songs (recipes, music/*.json) built into a one-song SEQ bank
 and the edits.
 
 Song events (all measured on the game's driver, emu/quick_render.py, 2 Nov 2026): a note is 5 bytes {status: bit 6
-gate + 0x100, low nibble channel; key; velocity; gate; step}; 0x88 / 0x89 before a note add 0x200 / 0x800 to its
-gate (and repeat: two 0x88 add 0x400); 0x81 {u16 offset from the data start, u8 count} replays count earlier
+gate + 0x100, low nibble channel; key; velocity; gate; step}; 0x88-0x8B before a note add 0x200 / 0x800 / 0x1000 /
+0x2000 to its gate (and repeat: two 0x88 add 0x400), 0x8C-0x8F add 0x100 / 0x200 / 0x800 / 0x1000 to the step of the
+event after them (any event); 0x81 {u16 offset from the data start, u8 count} replays count earlier
 events; 0x82 {step} marks the loop: the music between the first and the second marker repeats; 0x83 ends;
 Bx {control, value, step}, Ax {a, b, step}, Cx {program, step}, Dx {value, step}, Ex {pitch bend, step}. Steps are
 ticks at the header's resolution (48 a beat in music), the tempo from its events {u32 ticks, u32 us a beat}; the
@@ -26,7 +27,10 @@ MDT_BANK = 0xA80                       # a Holy Ark MDT: a DSP program (0xA80 by
 SEQ_MAX, TON_MAX = 0x6000, 0xB800      # S3's sound RAM areas for a loaded group: SEQ bank 3, tone bank 2
 SOUND_DAT_AT = 0x4E040                 # where SOUND.DAT lands in sound RAM (SOUND.ENV's area map)
 RECIPES = os.path.join(ROOT, 'music')
-GATE_EXT = {0x88 + n: 0x200 << (2 * n) for n in range(8)}   # 0x88, 0x89 measured; the rest by the pattern
+# the prefix bytes' table, read from the 68000 drivers (SF3's 2.2.0 at 0x5542, Shining Wisdom's 1.28 at 0x502E; decomp/drv68k
+# lv0_b.c seq_step): 0x88-0x8B add to the next note's gate, 0x8C-0x8F to the delay (time) before the event after them
+GATE_EXT = {0x88: 0x200, 0x89: 0x800, 0x8A: 0x1000, 0x8B: 0x2000}
+TIME_EXT = {0x8C: 0x100, 0x8D: 0x200, 0x8E: 0x800, 0x8F: 0x1000}
 S1ST_GROUPS, S1ST_TONS = 0x06021558, 0x06021650   # 1ST (S3): per group {SEQ file id, TON index (99: none)}; TON ids
 B1ST = 0x06004000
 
@@ -172,10 +176,10 @@ def tempo_at(tm, tick):
 
 def flat_events(d, so):
     """the song's events in play order with references expanded: [(tick, bytes, gate extension)] up to and with
-    0x83 (gate extension: the 0x88-0x8F prefixes' sum, on the note they precede; the prefixes themselves are
-    dropped)"""
+    0x83 (gate extension: the 0x88-0x8B prefixes' sum, on the note they precede; the 0x8C-0x8F prefixes' sum goes
+    into the step after the event that follows them; the prefixes themselves are dropped)"""
     base = so + S.be16(d, so + 4)
-    out, t, ext = [], 0, [0]
+    out, t, ext, text = [], 0, [0], [0]
     def step(b):
         s = b[0]
         if s < 0x80: return b[4]
@@ -187,9 +191,10 @@ def flat_events(d, so):
         nonlocal t
         b = d[p:p + S._len(d, p)]
         if b[0] in GATE_EXT: ext[0] += GATE_EXT[b[0]]; return
+        if b[0] in TIME_EXT: text[0] += TIME_EXT[b[0]]; return
         out.append((t, bytes(b), ext[0] if b[0] < 0x80 else 0))
         if b[0] < 0x80: ext[0] = 0
-        t += step(b)
+        t += step(b) + text[0]; text[0] = 0
     p = base
     while True:
         s = d[p]
@@ -432,6 +437,7 @@ def edit_stream(d, so, newp, loop):
         n = S._len(d, p); items.append([p, bytearray(d[p:p + n])])
         if d[p] == 0x83: break
         p += n
+    if any(b[0] in TIME_EXT for _, b in items): return None   # a time prefix moves the ticks the markers count in
     idx = {it[0]: k for k, it in enumerate(items)}
     covered, refs = set(), {}
     for k, (p, b) in enumerate(items):

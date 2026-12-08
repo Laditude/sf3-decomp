@@ -11,7 +11,8 @@ with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's an
 lists, X002's rows ...). One line a
 module that is over: unit, bytes over, the limit address; then the tightest modules' spare bytes (always X003's). Exit
 code 1 when a module doesn't fit. The builds are the image build's own (the builder's analysis cache, SF3_BUILD_JOBS
-workers), in DIR/<target>/ (default Work/tmp/fitcheck); the banks step and the image are not part of it.
+workers), in DIR/<target>/ (default SF3_FITCHECK_OUT, else D:/SF3Sync/tmp/fitcheck when D:/SF3Sync exists, else
+Work/tmp/fitcheck); the banks step and the image are not part of it.
 Scene files (26 Nov 2026, wide352p1b): with --with / --enable, the scene files whose C tests one of the switches the run
 adds (option_index; S1 / S2: the target's disc's, ALL: S1's, S2's and S3's) are built as the image builds them
 (banks_build.py `new <disc> --opt --files`: packed, then relinked) and get a line each: FIT when the packed build keeps
@@ -285,7 +286,10 @@ def main(argv=None):
     ap.add_argument('targets', nargs='*', default=[], help='S1 S2 ALL (default S1 S2 ALL)')
     ap.add_argument('--off', action='store_true')
     ap.add_argument('--ident', action='store_true')
-    ap.add_argument('--out', default=os.path.join(app_paths.WORK, 'tmp', 'fitcheck'))
+    # (7 Dec 2026) the default left P: (the owner: the HDD was loud): a fitcheck writes a full copy and its builds there
+    out_default = os.environ.get('SF3_FITCHECK_OUT') or (r'D:\SF3Sync\tmp\fitcheck' if os.path.isdir(r'D:\SF3Sync')
+                                                         else os.path.join(app_paths.WORK, 'tmp', 'fitcheck'))
+    ap.add_argument('--out', default=out_default)
     ap.add_argument('--parallel', type=int, default=2)
     ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')
     ap.add_argument('--enable', default='', help='ITEM[,ITEM]: catalog items on beside the defaults (retail-debug-mode)')
