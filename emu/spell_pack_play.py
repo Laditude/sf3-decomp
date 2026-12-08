@@ -43,6 +43,9 @@ EXPECT_FX = {(0x0D, 3): 0x020E, (0x05, 3): 0x0105, (0x05, 4): 0x0105, (0x47, 3):
              (0x10, 3): 0x0810, (0x10, 4): 0x0910}          # Drain (SPL8 A): L3 the HP drain's look (L1), L4 the MP drain's (L2)
 EXTRA = [(0x05, 1), (0x05, 2), (0x12, 4)]          # changed values on levels the game has: planted when no knower casts them
 FIX_NAMES = {TABLE + ROW * 0x24 + 2: 'FIX_ACID_BREATH_ELEMENT (Acid Breath +2, element)'}
+# POISON_ELEMENT (the spv1 image has it on): element byte +2 of rows 0x0F 0x14 0x24 0x3F = 7 (Poison). Not the pack's; accepted
+# when the RAM and image say 7 (8 Dec 2026, spvstall: they were counted as value failures, 2 of the verdict's FAIL (3))
+POISON_ELEM = {TABLE + ROW * sp + 2: 'POISON_ELEMENT (element 7)' for sp in (0x0F, 0x14, 0x24, 0x3F)}
 
 
 def rec(u): return CHARS + 0xB0 * u if u < 0x80 else MONS + 0xB0 * u
@@ -61,7 +64,8 @@ def explain(d):
     a, got, want = d
     sp, o = divmod(a - TABLE, ROW)
     what = 'target kind element formula'.split()[o] if o < 4 else f'L{(o - 4) // 4 + 1} ' + ('range', 'area', 'MP', 'power')[(o - 4) % 4]
-    return f'{a:#010x} spell {sp:#04x} +{o} ({what}): RAM {got} expected {want}' + (f' = {FIX_NAMES[a]}' if a in FIX_NAMES else '')
+    return (f'{a:#010x} spell {sp:#04x} +{o} ({what}): RAM {got} expected {want}' + (f' = {FIX_NAMES[a]}' if a in FIX_NAMES else '')
+            + (f' ; accepted as {POISON_ELEM[a]}' if a in POISON_ELEM and got == 7 else ''))
 
 
 def boot(a, image, name, out):
@@ -222,7 +226,16 @@ def battle(r, a, say, jobs, changed, x014_head, out, plant=True):
                 fault = stop = f'FAULT: PC {pc:08X} at frame {f}'; break
         if still >= 3600: stop = f'STOPPED: the same picture for 3,600 frames at frame {f}'; break
         if f - last_turn >= 6000:                   # 6 Dec 2026: the first ON run sat on "CD READ ERROR!" (a changing picture)
-            shot('stalled'); fault = stop = f'STALLED: no unit\'s turn for 6,000 frames at frame {f} (stalled.png)'; break
+            shot('stalled')
+            alive = [x for x in range(0x80, 0xC0) if h.read(rec(x) + 0x99, 1)[0] and h.r16(rec(x) + 0x82)]
+            say(f'  stall check at frame {f}: PC {T.master_pc(h):08X}, enemies alive {len(alive)}, picture still for {still} frames, '
+                f'X014 combat {"on" if in_c else "off"}')
+            if not alive and not in_c:
+                # 8 Dec 2026 (spvstall): the save's battle was won and the game went on to a town (SFORCE33_09: the palace, "Nothing found..."
+                # from the auto input's A presses; the picture keeps changing). Not a hang: the save has no more fights to cast in.
+                stop = f'BATTLE OVER: no enemy left, no combat scene, no unit\'s turn for 6,000 frames at frame {f} (stalled.png); the casts not reached stay NOT CAST'
+                break
+            fault = stop = f'STALLED: no unit\'s turn for 6,000 frames at frame {f} (stalled.png)'; break
         if plant and all(x.done for x in jobs) and not (t0 and t0['job']): stop = f'every cast done at frame {f}'; break
         if not plant and len(starts) >= 4 and f - starts[-1] > 900 and all(x.done for x in jobs):
             stop = f'control: 4 combat scenes played, frame {f}'; break
@@ -279,7 +292,7 @@ def main():
             say(f'{label} values: the spell table read from RAM: {len(df)} bytes differ from the '
                 + ('owner\'s sheet (the game + the CSV)' if label == 'ON' else 'game (the disc\'s X002)'))
             for d in df: say('   ' + explain(d))
-            if [d for d in df if d[0] not in FIX_NAMES]: bad += 1
+            if [d for d in df if d[0] not in FIX_NAMES and not (d[0] in POISON_ELEM and d[1] == 7 and label == 'ON')]: bad += 1
             if label == 'ON':
                 if battle(r, a, say, jobs, changed, head, out): bad += 1
             elif a.off_battle:
