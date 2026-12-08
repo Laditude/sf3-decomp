@@ -103,8 +103,8 @@ ORIG(0x0605E388) undefined4 f_0605E388(undefined4 param_1,undefined4 param_2,int
       (*(volatile u32 *)0x06023B04) = 0x98c;
       x012_e19(0x13,0x80,param_3,param_4);
       a1 = 0x6061f8c;
-      x012_path_dirs(0x13,0x6061f8c,param_3,param_4,in_pr,unaff_r10);
-      x012_ai_return_home(0x13,a1,param_3,param_4,in_pr);
+      x012_path_dirs(0x13,0x6061f8c,param_3,param_4);
+      x012_ai_return_home(0x13,a1,param_3,param_4);
       x007_unit_obj_replace(0x13,a1);
       iVar1 = x002_get_unit_record(0x13);
       *(undefined1 *)(iVar1 + 0x99) = 0;

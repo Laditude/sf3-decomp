@@ -228,7 +228,7 @@ ORIG(0x0605F0E4) void f_0605F0E4(undefined4 param_1,int param_2,int param_3,int 
   s1st_sound_cmd(0x259);
   (*(volatile u16 *)0x06066168) = 0x7fff;
   (*(volatile u16 *)0x0606616C) = 0x7fff;
-  x012_cost_fill(2,param_2,param_3,param_4,in_pr,unaff_r9);
+  x012_cost_fill(2,param_2,param_3,param_4);
   (*(volatile u16 *)0x06066168) = 0x4210;
   (*(volatile u16 *)0x0606616C) = 0x4210;
   return;
