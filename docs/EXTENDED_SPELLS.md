@@ -279,6 +279,13 @@ opening changes, unlike the specials' mark range: these are real message ids.
   *Pitfall (found during the SF3X builds):* a level that the game's table lists only up to level 2 must take level 2's code, not invent
   a level-3 code the block doesn't handle. The Builder offers only levels the animation spell has (its code exists in 0x06087A58 or
   its record's level has data).
+- **Looks (switch `SPELL_LOOKS`, built 6 Dec 2026, fx1; docs/ENGINE_NOTES.md "Spell looks"):** bits 12-14 of the effect code pick a
+  row of the block's look table (`decomp/s3/effect/fx_looks.h`): the block's own effect recoloured (a four-stop gradient by
+  brightness, a channel swap, a rainbow by palette place; invert, brightness), and scaled, mirrored or moved. Phase 4 feeds it:
+  `x013_fx_code` ORs `look << 12` (the spare byte of `SPELL_EXTRA`, per level) into the code it builds from {animation spell,
+  animation level}. A block without the switch, or a special (bit 15), plays the base look. Rows exist for blocks 1, 27 and 46
+  (14 spells); the table of the 24 planned variants (block, change, room, fits) is in the fx1 handover
+  (`Work/runs/agents/2026-12-06_fx1_handover.md`).
 - **A truly new animation:** an effect is code. EFFECT.BIN is 69 blocks of 32 KB, loaded one at a time to 0x06048D00 by
   `x014_effect_load` (`s1st_load_part(0xBF, ..., slot * 0x8000, 0x8000)`). A block's free room today is 1,160-3,016 B (codespace's
   E units), enough for a variant (other colours or timings of the block's own effect, drawn by its own code with other parameters),
