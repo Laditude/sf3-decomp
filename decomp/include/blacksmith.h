@@ -11,6 +11,19 @@
 #define BS_TEMPER_MARK      0x1000
 #define BS_TEMPERED(w)      (OPT_BLACKSMITH && ((w) & BS_TEMPER_MARK))
 #define BS_STORE_MSG        0x821                   /* shared line bs_store (weapon-type name 0x81B + 6): "It will lose some edge in storage, is that okay?" */
+#define BS_GAMBLE_MSG       0x822                   /* shared lines bs_gamble_offer 0x822 (the owner's quote) and bs_gamble_ask 0x823 (the question) */
+#define BS_GAMBLE_PRICE     9500                    /* the owner's 9.5k */
+#define BS_VISIT_FLAG       0x2D8                   /* story flag, cleared by a scene change: the Gamble was offered this visit */
+#define BS_CH6_FLAG         0x4C2                   /* 0x380 + 322: S3's battle 322 won (chapter 5's end), chapter 6 on */
+#define BS_ARG_BACK         0x10000                 /* x027_blacksmith's msg: the smith was spoken to from behind the counter */
+#define BS_ARG_SCEN_SHIFT   18                      /* ... and bits 18-19 the scenario (0 S3, 1 S1, 2 S2) */
+/* from behind the counter (the owner's Gamble): the smith's placed angle (the scene's actor table) and the leader's facing agree within 0x17FF
+ * (X008's test of a talk key's facing, as hq_bestiary.h's HQB_NEAR): the leader looks the way the smith does, so stands at his back. A talk entry
+ * of type 3 fires from any side, so the scene's handler decides; it asks BEFORE anything turns the actors. The leader's object is X008's unit object
+ * of the force's leader (GS +0x100), +8 its angle */
+#define BS_LEADER_ANGLE     MEMS16((*(u8 **)(0x0605C5B0 + 4 * ((u8 *)MEM32(0x0602A054))[0x100])) + 8)
+#define BS_NEAR(c, a)       ((u32)((s16)((c) - (a)) + 0x17FF) <= 0x2FFE)
+#define BS_BACK_OF(angle)   ((OPT_BLACKSMITH && BS_NEAR((angle), BS_LEADER_ANGLE)) ? BS_ARG_BACK : 0)
 #define BS_SPARKLE_SPELL    0x0D                    /* S3's Confuse: its spell icon's top-left 8 x 8 is the sparkle */
 
 /* the sparkle over a 24 x 24 item icon at buf (24 bytes a row) when the word w is tempered, nothing otherwise; cg is where

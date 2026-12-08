@@ -212,6 +212,7 @@ s32 x027_bs_menu(void);
 s32 x027_bs_pick(s32 n);
 s32 x027_bs_request(void);
 s32 x027_bs_talk(void);
+s32 x027_bs_gamble(s32 back, s32 scen);
 s32 x027_bs_temperable(s32 w);
 s32 x027_bs_temper(void);
 s32 x027_bs_temper_pay(s32 id, s16 *pw, s32 w);
@@ -1541,6 +1542,9 @@ ORIG(0x0607B0E8) s32 x027_next_class(s32 id)
  * HP, max MP, attack, defence, agility (labels "MAXHP", "MAXMP", 0x9D-0x9F) now and with the gains, the arrows */
 ORIG(0x0607B148) s32 x027_promo_panel(s32 m)
 {
+#if OPT_BLACKSMITH
+    return 0;   /* the slot's tail holds x027_bs_gamble */
+#endif
     s16 *pid = &MEMBERS[m];
     u8 *rec = x002_record(*pid), *cls;
     u8 *g = x033_gains(*pid, rec[0x78] + 32);
@@ -1668,6 +1672,11 @@ ORIG(0x0607B5DC) void x027_gold_add(s32 n)
  * order (x027_new_order): any answer but 0 sets flags 0x310 and 0x210, a forge cancelled (-1) too */
 ORIG(0x0607B608) s32 x027_blacksmith(s32 msg)
 {
+#if OPT_BLACKSMITH
+    s32 back = msg & BS_ARG_BACK, scen = (msg >> BS_ARG_SCEN_SHIFT) & 3;
+
+    msg &= 0xFFFF;
+#endif
     s1st_debug_mark();
     s1st_frame_wait(2);
     FOUND_K = 0;
@@ -1678,7 +1687,8 @@ ORIG(0x0607B608) s32 x027_blacksmith(s32 msg)
     x027_windows_init(1);
     x027_order_load();
 #if OPT_BLACKSMITH
-    /* the Blacksmith mod: an order waiting is delivered (or not ready) as before; then the menu (x027_bs_talk) */
+    /* the Blacksmith mod: an order waiting is delivered (or not ready) as before; then the menu (x027_bs_talk), or from behind the counter the
+     * greeting and the Gamble's offer (once a visit: x027_bs_gamble); from the front the Gamble may follow the menu at the Haggle's rate */
     BS_REFORGE = 0;
     BS_IN = 0;
     if (ORDER) {
@@ -1688,10 +1698,16 @@ ORIG(0x0607B608) s32 x027_blacksmith(s32 msg)
         }
         if (!x027_deliver()) return 0;
     }
+    if (back && !x002_flag(BS_VISIT_FLAG)) {
+        SAY2(0);
+        x027_bs_gamble(1, scen);
+        return 0;
+    }
     if (x027_bs_talk()) {
         x002_flag_set(0x310);
         x002_flag_set(0x210);
-    }
+    } else
+        x027_bs_gamble(0, scen);
     return 0;
 #endif
     if (ORDER) {
@@ -2427,5 +2443,56 @@ ORIG(0x060792A8) s32 x027_bs_temper(void)
         }
         if (!x027_bs_temper_pay(id, pw, *pw)) return 0;
     }
+}
+
+/* Gamble (the owner's BS8, 27 Nov 2026: "Hey, I found this rough piece of ore ..." for 9,500; from behind the counter every visit, from the front at
+ * the Haggle's rate, once a visit: flag BS_VISIT_FLAG, which a scene change clears; declining means re-entering the room). The block's two mithrils
+ * by scenario and chapter (the owner: S1 and S2 large and small mithril, S3 large and small mithril up to chapter 5, orichalcum and dark matter
+ * from chapter 6, i.e. once battle 322 is won; "I'll define what's given" per block: edit the two constants below); a material at random, then one
+ * of the weapons its rows list at random. Paid, kept as the order and handed over at once (x027_deliver, as the Request). back: 1 the offer is
+ * certain; 0 the Haggle's roll first. scen: 0 S3, 1 S1, 2 S2. 1 when the offer was made */
+HELPER(0x0607B14C)
+ORIG(0x0607B14C) s32 x027_bs_gamble(s32 back, s32 scen)
+{
+    s16 *p;
+    s32 a = 101, b = 102, mat, n = 0, k, r, w = 0;
+
+    if (x002_flag(BS_VISIT_FLAG)) return 0;
+    if (!back && s1st_random(16) >= (OPT_HAGGLE_SIXTEENTHS ? OPT_HAGGLE_SIXTEENTHS : 2)) return 0;
+    x002_flag_set(BS_VISIT_FLAG);
+    if (!scen && x002_flag(BS_CH6_FLAG)) {
+        a = 286;
+        b = 103;
+    }
+    x027_gold_draw(0, 1);
+    x003_close_all();
+    x003_say(BS_GAMBLE_MSG, 87, 20, 0x81);
+    x003_msg_arg_set(BS_GAMBLE_PRICE, 5);
+    if (x027_question(BS_GAMBLE_MSG + 1, 80)) {
+        x027_windows3_close();
+        SAY2(2);
+        return 1;
+    }
+    if (GOLD < BS_GAMBLE_PRICE) {
+        SAY2(9);
+        x027_windows3_close();
+        return 1;
+    }
+    mat = s1st_random(2) ? a : b;
+    for (p = MATERIALS; *p != -1; p += 20)
+        if (MAT_KEY(p) == mat)
+            for (k = 0; k < 8 && MAT_WEAPON(p, k); k++) n++;
+    r = s1st_random(n);
+    for (p = MATERIALS; *p != -1; p += 20)
+        if (MAT_KEY(p) == mat)
+            for (k = 0; k < 8 && MAT_WEAPON(p, k); k++)
+                if (!r--) w = MAT_WEAPON(p, k);
+    x027_gold_add(-BS_GAMBLE_PRICE);
+    x027_gold_draw(0, 1);
+    x027_order_save(w);
+    ORDER = w;
+    x002_flag_set(0x310);
+    x027_deliver();
+    return 1;
 }
 #endif
