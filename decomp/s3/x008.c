@@ -20,6 +20,7 @@
 #include "config_page.h"   /* (options2a) Instant's wait (x008_lv_message), Auto Orientate (x008_map_enter) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGET, SPELL_ITEM) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 4): SPX_BEH: the id a spell's field rules follow */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
 
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
@@ -1620,18 +1621,23 @@ ORIG(0x06056F20) s32 x008_talk_target(s32 u)
  * 0x06057210, 27 0x060572C8, 28 0x060573D4, 29 0x0605748C, each with (unit, k, lv); 22, 23 and the rest: 1 */
 ORIG(0x06057034) NO_TABLES s32 x008_field_effect(s32 unit, u32 k, s32 lv)
 {
-    if (k == 20 || k == 24)
+    /* OPT_EXTENDED_SPELLS (phase 4): the effect follows the spell's behaviour id (EXTENDED_SPELLS.md 2.2); the handlers still get the spell's own id,
+     * whose row gives the amount (x008_effect_amount) */
+    u32 b __attribute__((unused)) = OPT(EXTENDED_SPELLS) ? (u32)SPX_BEH(k) : 0;
+#define FEK (OPT(EXTENDED_SPELLS) ? b : k)
+    if (FEK == 20 || FEK == 24)
         return x008_cure(unit, k, lv);
-    if (k == 21 || k == 25)
+    if (FEK == 21 || FEK == 25)
         return x008_return(unit, k, lv);
-    if (k == 26)
+    if (FEK == 26)
         return x008_power_up(unit, k, lv);
-    if (k == 27)
+    if (FEK == 27)
         return x008_move_up(unit, k, lv);
-    if (k == 28)
+    if (FEK == 28)
         return x008_max_up(unit, k, lv);
-    if (k == 29)
+    if (FEK == 29)
         return x008_level_up(unit, k, lv);
+#undef FEK
     return 1;
 }
 
@@ -2067,7 +2073,7 @@ caster:
     x003_msg_arg_set(sp, 4);
     x003_say(0x8C2, 0xA0, 0x98, 1);
     x008_field_effect(target, sp, lv);
-    if (sp == 21 || sp == 25) {
+    if (SPX_BEH(sp) == 21 || SPX_BEH(sp) == 25) {
         GS[0xFC] = speed;
         return 0;
     }
@@ -2652,7 +2658,7 @@ ORIG(0x0605907C) s32 x008_info_panel(s32 u, s32 mode)
         lv = SS_LV(u, x002_record_stub(u), i);
         if (sp) {
             x017_level_marks(MW(5), 0x0605C9F0 + 112 * i, lv, 44, 17 + 24 * i, 0);
-            x003_text_at(sp + 0x4D2, MW(5), 6, -2 + 24 * i);
+            x003_text_at(SPELL_MENU_NAME_MSG(sp), MW(5), 6, -2 + 24 * i);
         }
     }
     return 0;
@@ -3099,7 +3105,7 @@ ORIG(0x0605A06C) NO_TABLES s32 x008_list_draw(u32 win, s32 *list, s32 x, s32 y, 
         if (mode == 1 || mode == 3)
             src = ((u32 *)MEM32(0x0606803C))[*it];
         if (mode == 2 || mode == 4)
-            src = ((u32 *)MEM32(0x06068030))[*it] + 0x12A48;
+            src = ((u32 *)SPELL_ICON_TAB(MEM32(0x06068030)))[*it] + 0x12A48;
         s1st_decompress(src + 0x002D0000, 0x060BE480);
         x021_icon_compose(0x060BE180, 0x060BE480, *it == 0);
         if (mode == 1 || mode == 3)

@@ -40,6 +40,7 @@ TARGETS = {
     'cart': wording.Record('target.cart.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal',)}),
     'emulator': wording.Record('target.emulator.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal', 'external')}),
 }
+CART_USER_SWITCHES = {'CART_CODE', 'CART_CODE_TEST', 'SPECIALS_CART', 'BANK_DIR_ON_CART'}     # engine switches that read or run from the cartridge: no use without it (the read cache is safe: it checks the ID)
 SAVE_TARGETS = {
     # where a save goes: the file size it has to fit (bytes). The words (name, text) are save_target.<id>.* in wording.xlsx
     'internal': wording.Record('save_target.internal.', ('name', 'text'), {'bytes': 29548, 'estimate': False}),
@@ -58,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -85,6 +86,7 @@ GUEST_CHAR_IDS = range(0, 127)  # engine character ids (registry_chars.h: 0-126;
 STORAGE_HEAD = 4                # the storage block's head in the save
 SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.h SU_BLOCKS_AT; 24 Nov 2026: + the place's name)
 CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
+SKILL_BLOCK = 544               # the Skill Tree's block (save_unified.h SU_SKILL_BLOCK: 4 + 540; tools/save_unified.py BLOCKS 'skill_tree')
 X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
@@ -198,7 +200,7 @@ class Catalog:
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
-                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
+                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
                                              # the answer's line, 26 Nov 2026, round 39)
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
@@ -498,6 +500,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('multi_campaign: true or false, on a mod')
     if 'cart_only' in m and (not is_mod or not isinstance(m['cart_only'], bool)):
         e.append('cart_only: true or false, on a mod ("4MB only": it works only with the 4 MB RAM cartridge, and does nothing without one)')
+    if 'cart_safe_without' in m and (not is_mod or not isinstance(m['cart_safe_without'], bool) or not m.get('cart_only')):
+        e.append('cart_safe_without: true or false, on a cart_only mod (6 Dec 2026: it only does nothing without the cartridge, so the plan warns; without this a cart_only mod is refused on the no-cartridge target)')
     if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
         e.append('default: true or false, on a template')
     if 'standalone_of' in m and (not is_template(m) or not isinstance(m['standalone_of'], str) or len(m.get('scenarios') or ()) != 1):
@@ -579,7 +583,7 @@ def normalise(m, fpath, user=False):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
-    m.setdefault('multi_campaign', False); m.setdefault('cart_only', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
+    m.setdefault('multi_campaign', False); m.setdefault('cart_only', False); m.setdefault('cart_safe_without', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
     if m['kind'] == 'mod':
         m.setdefault('adds_characters', 0)
@@ -1340,6 +1344,51 @@ def specials_limit(extra=0, fits=None):
     return lim
 
 
+_SPLB = {}
+
+
+def spells_block_tool():
+    """tools/data/spells_block.py, imported once; None without the repo"""
+    if 'm' not in _SPLB:
+        saved = list(sys.path)
+        try:
+            d = app_paths.repo_path('tools', 'data')
+            if not d: raise ImportError('no repo')
+            sys.path.insert(0, d)
+            import spells_block
+            _SPLB['m'] = spells_block
+        except Exception:
+            _SPLB['m'] = None
+        finally:
+            sys.path[:] = saved
+    return _SPLB['m']
+
+
+def spells_limit():
+    """the limits row of the Extended Spells (docs/EXTENDED_SPELLS.md 7, 9 phase 3): {id, label, value: the new ids built, max: 51 (ids 77-127),
+    note: the ids kept for the owner's values, the block's bytes, the file's problems}. Read from data/spells/extended_spells.csv, the
+    block's own checks (tools/data/spells_block.py; the names' widths are measured against the font when the image is built)"""
+    sb = spells_block_tool()
+    lim = {'id': 'spells', 'label': wording.t('msg.plan.spells_new_ids')}
+    if not sb:
+        lim['value'] = None
+        lim['note'] = wording.t('msg.plan.spells_unknown')
+        return lim
+    lim['max'] = sb.LAST - sb.NEW_FIRST + 1
+    try:
+        _, _, bad, _, s = sb.build(sb.read_csv(), None)
+    except Exception as e:
+        lim['value'] = None
+        lim['note'] = wording.t('msg.plan.spells_unreadable', why=str(e))
+        return lim
+    lim['value'] = s['built']
+    lim['note'] = wording.t('msg.plan.spells_note', built=s['built'], waiting=', '.join(s['waiting']) or wording.t('msg.plan.spells_none_waiting'),
+                            bytes=format(s['bytes'], ','), room=format(sb.SECTOR, ','))
+    if bad: lim['note'] += ' ' + wording.t('msg.plan.spells_problems', count=len(bad), first=bad[0])
+    lim['problems'] = bad
+    return lim
+
+
 # the disc's files (17 Nov 2026): a Definitive Standalone S1 / S2 image's GFS directory table holds a fixed number of
 # entries (Scenario 2 without the cartridge 1,536, after its tight text bank; Scenario 1 1,621), and switches add files
 # (the HQ Bestiary's, the specials block). The limits show "Files on the disc: N of M" with what the choices add
@@ -1561,10 +1610,19 @@ def plan(cat, sel, env):
                                                                          fits=max(t['fits'] for t in info['steps']))})
     step_cart = [cat.items[x]['name'] for x, info in ext_steps.items() if info['cartridge']]     # a cartridge-only step is built (the specials list's 120 / 300 / 512)
     only_cart = [cat.items[x]['name'] for x in on if cat.items[x].get('cart_only')]          # "4MB only" mods: they work only with the cartridge
-    if only_cart and target == 'none':
+    # (6 Dec 2026, round 93) a cart-only item refused on the no-cartridge target ('bad': it would break, or leave the engine reading a
+    # cartridge that is not there), except the ones that only do nothing without it (cart_safe_without: the read cache, a warning)
+    cart_break = [cat.items[x]['name'] for x in on if cat.items[x].get('cart_only') and not cat.items[x].get('cart_safe_without')
+                  or (set(cat.items[x].get('switches') or []) & CART_USER_SWITCHES and not cat.items[x].get('cart_safe_without'))]
+    cart_warn = [n for n in only_cart if n not in cart_break]
+    if cart_break and target == 'none':
+        issues.append({'level': 'bad', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
+                       'tech': 'a cartridge-only mod + target none: refused',
+                       'text': wording.t('msg.plan.cart_only_refused', names=_and().join(cart_break))})
+    if cart_warn and target == 'none':
         issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
                        'tech': 'a 4MB-only mod + target none',
-                       'text': wording.t('msg.plan.cart_only_needs_the_cartridge', names=_and().join(only_cart))})
+                       'text': wording.t('msg.plan.cart_only_needs_the_cartridge', names=_and().join(cart_warn))})
     player_settings = {i: dict(v) for i, v in settings.items()}
     for xid, info in ext_steps.items():
         settings[xid] = dict(settings.get(xid) or {}, step=info['effective'] or 'auto')
@@ -1588,10 +1646,13 @@ def plan(cat, sel, env):
         fits = next((t['fits'] for t in sx.get('steps', []) if t['id'] == (sx.get('effective') or sx['steps'][0]['id'])), None) if sx.get('steps') else None
         limits['specials'] = dict(specials_limit(sum(cat.items[i]['adds_specials'] for i in on), fits), by=[cat.items['extended-specials']['name']])
         if 'specials' not in order: order.append('specials')
+    if 'extended-spells' in onset:                         # the spells' block: the new ids built, the ones kept for the owner's values
+        limits['spells'] = dict(spells_limit(), by=[cat.items['extended-spells']['name']])
+        if 'spells' not in order: order.append('spells')
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
         campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive', 'enhanced') else 0
-        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept)
+        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))
         if kept:
@@ -1666,7 +1727,7 @@ def plan(cat, sel, env):
     needs_cart = ram_used > TARGETS['none']['ram']
     wants_cart = needs_cart or japanese_multi or files_cart or bool(step_cart) or bool(only_cart)      # (files_cart: the directory table goes on the cartridge; step_cart: an Extension's cartridge-only step)
     if step_cart and target == 'none':
-        issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
+        issues.append({'level': 'bad', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
                        'tech': 'an Extension step that needs the 4 MB cartridge + target none',
                        'text': wording.t('msg.plan.step_needs_the_cartridge', names=_and().join(step_cart))})
     cart_text = {'none': wording.t('msg.plan.not_used') if not wants_cart else wording.t('msg.plan.needed_and_this_target_has_none'),

@@ -1,0 +1,40 @@
+id,name,source,value,fallback,owner_icon,note
+74,Demon Breath,pd,74,34,the Premium Disc's own,the PD's picture; without the PD files the game's Demon Breath (34)
+75,Iom Beam,pd,75,61,the Premium Disc's own,the PD's picture; without the PD files the game's Negative Bolt (61)
+76,Poison Blow,pd,76,57,the Premium Disc's own,the PD's picture; without the PD files the game's Black Breath (57)
+77,Rockfall*,,,,,waiting for the owner's values (no icon yet)
+78,Spider Thread,game,8,,StHA 'Spider Thread' icon,stand-in: Slow (the look it plays); StHA is not a disc the build takes
+79,Quicksand,game,50,,StHA 'Negate' icon flipped and sandy yellow with a Tornado icon's top quarter,stand-in: Rockfall (earth)
+80,Blizzard*,game,68,,Yasha's ice spell icon,the game's own picture (Keppyoudo's ice crystals: the owner's mockup took it): no new bytes
+81,Doom,recipe,doom,,Aura icon with black hair and a red dress,recipe: Aura recoloured
+82,Endure!,recipe,endure,,Aura icon with silver hair and gold wings,recipe: Aura recoloured
+83,Transference,,,,,waiting for the owner's values (no icon yet)
+84,Raise,game,26,,StHA 'Raise' icon,stand-in: *Raise 1 (the family)
+85,Stop,,,,,waiting for the owner's values (no icon yet)
+86,Second Wind,game,20,,StHA 'God's Wind' icon,stand-in: Antidote (the look it plays)
+87,Teleport,recipe,teleport,,Return icon with a gold curve and a silver doorway,recipe: Egress recoloured
+88,Burrow,,,,,waiting for the owner's values (no icon yet)
+89,Flash,game,64,,StHA 'Suppress' icon in silver,stand-in: Penko (the look it plays)
+90,Snowstorm,game,31,,Tornado icon over the Hell Blast icon with swapped colours,stand-in: Blizzard Breath (ice wind; its source includes StHA)
+91,Thunderstrike,game,3,,StHA 'Lightning' icon,stand-in: Spark
+92,Miasma,game,57,,StHA 'Hell Blast' icon with purple and dark green sparkles,stand-in: Black Breath (poison cloud)
+93,Bubonic Rot,game,5,,StHA 'Madness' icon with blood red eyeballs and a yellow mist,stand-in: Soul Steal (the look it plays)
+94,Toxic Spray,game,16,,StHA 'Antidote' icon with purple grass and a grey bowl,stand-in: Drain (the look it plays)
+95,Reanimate,game,27,,StHA 'Raise' icon with a grey heart,stand-in: *Raise 2 (the family)
+96,Resurrection,game,28,,StHA 'Raise' icon with the Restore halo,stand-in: *Raise 3 (the family)
+97,Gravity,recipe,gravity,,Chaos Gate icon with a Yin / Yang design,recipe: Chaos Gate recoloured (the mockup's rough black and white)
+98,Barrier,game,10,,StHA 'Shield' icon with a green middle,stand-in: Resist (the look it plays)
+99,Storm Breath,recipe,storm_breath,,Hell Dragon icon with a pale dragon,recipe: Hell Dragon recoloured
+100,Evil Breath,game,34,,StHA 'Ferocity' icon with a purple face,stand-in: Demon Breath
+101,Bright Breath,game,30,,StHA 'Suppress' icon,stand-in: Fire Breath (the look it plays)
+102,Sand Blast,game,4,,StHA 'Swift Wind' icon in desert shading,stand-in: Tornado (wind)
+103,Megadrain,recipe,megadrain,,Drain icon with a red pink and gold ghost face,recipe: Drain recoloured
+104,Ultraviolent Light,game,6,,StHA 'Inferno' icon with gold and silver fire,stand-in: Inferno (the look it plays)
+105,Hell Blast,game,67,,StHA 'God's Wind' icon with a grey and red tornado,stand-in: Wind Storm
+106,Wind Slash,game,4,,StHA 'Weasel Slash' icon,stand-in: Tornado (the look it plays)
+107,Detection,,,,,waiting for the owner's values (no icon yet)
+108,Bolt,recipe,bolt,,Spark icon with only the central bolt,recipe: Spark cut to the bolt
+109,Brutal Fire,game,1,,StHA 'Brutal Fire' icon,stand-in: Blaze (the look it plays)
+110,Meditation,game,10,,StHA 'Revival' icon,stand-in: Resist (the look it plays)
+111,Restore,game,23,,StHA 'Restore' icon,stand-in: *Restore (its game name)
+112,Dash,game,19,,Unused Chant icon (the winged clock),the game's Chant picture (319 is the winged clock): no new bytes

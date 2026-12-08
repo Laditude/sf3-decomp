@@ -334,14 +334,72 @@ def own_source(block):
     return None
 
 
-def own_addresses(block):
+def opt_flags():
+    """{OPT_NAME: value} of the switches this build compiles with (HYBRID_EXTRA_CFLAGS' -DOPT_NAME[=V]); every other is 0"""
+    out = {}
+    for f in os.environ.get('HYBRID_EXTRA_CFLAGS', '').split():
+        m = re.fullmatch(r'-D(OPT_\w+)(?:=(\S+))?', f)
+        if m:
+            try: out[m.group(1)] = int(m.group(2) or '1', 0)
+            except ValueError: out[m.group(1)] = 1
+    return out
+
+
+def _opt_eval(cond, flags):
+    """the value of an #if condition made only of OPT_ names (options.h defines every one), else None (not decided here)"""
+    c = re.sub(r'/\*.*?\*/|//.*', '', cond).strip()
+    names = set(re.findall(r'[A-Za-z_]\w*', c)) - {'defined'}
+    if not names or any(not n.startswith('OPT_') for n in names): return None
+    e = re.sub(r'defined\s*\(?\s*OPT_\w+\s*\)?', '1', c).replace('&&', ' and ').replace('||', ' or ')
+    e = re.sub(r'!(?!=)', ' not ', e)
+    e = re.sub(r'OPT_\w+', lambda m: str(flags.get(m.group(0), 0)), e)
+    try: return bool(eval(e, {'__builtins__': {}}))
+    except Exception: return None
+
+
+def opt_text(text, flags=None):
+    """text with the branches of #if blocks that test switches only and are not taken in this build (opt_flags) blanked; other
+    conditions keep every branch, as before. (6 Dec 2026, spell looks) A block's own ORIG under `#if OPT_X` at the address of a
+    library copy takes that copy's place only when X is on: with X off the copy is built as it always was"""
+    flags = opt_flags() if flags is None else flags
+    out, stack = [], []                         # per #if: [state (True kept, False dropped, None undecided), a branch taken]
+    for ln in text.split('\n'):
+        m = re.match(r'\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)', ln)
+        if m:
+            k, rest = m.group(1), m.group(2)
+            if k in ('if', 'ifdef', 'ifndef'):
+                v = _opt_eval(rest if k == 'if' else ('' if k == 'ifdef' else '!') + f'defined({rest.strip()})', flags)
+                stack.append([v, v is True])
+            elif k == 'elif' and stack and stack[-1][0] is not None:
+                s = stack[-1]
+                v = _opt_eval(rest, flags)
+                s[0] = False if s[1] else v
+                s[1] = s[1] or v is True
+            elif k == 'else' and stack and stack[-1][0] is not None:
+                s = stack[-1]
+                s[0], s[1] = not s[1], True
+            elif k == 'endif' and stack:
+                stack.pop()
+            out.append(ln)
+            continue
+        out.append('' if any(s[0] is False for s in stack) else ln)
+    return '\n'.join(out)
+
+
+def own_addresses(block, flags=None):
     p = own_source(block)
     if not p: return set()
-    t = open(p, encoding='utf-8').read()
+    t = opt_text(open(p, encoding='utf-8').read(), flags)
     grp = re.match(r'/\*\s*EFFECT:', t)
     if grp:                                     # a group file: only the block's own section (#if EFFECT_BLOCK == n)
         t = group_text(t, block)
     return {int(x, 16) for x in ORIG_RE.findall(t)}
+
+
+def switch_new(block):
+    """the block's own functions that only a switch of this build defines (new code at the address of a library copy the
+    block never calls: the spell looks' engine): not the original's function, so the audit leaves them out"""
+    return own_addresses(block) - own_addresses(block, {})
 
 
 def group_text(text, block):
@@ -518,7 +576,9 @@ def build(blocks, report=True):
             lo, hi = DEAD[block]
             pth = os.path.join(OUT, block + '.BIN')
             data = bytearray(open(pth, 'rb').read())
-            data[lo - BASE:hi - BASE] = bytes(hi - lo)
+            keep = [(at, at + len(c)) for c, at in built_copies(block).values() if lo <= at < hi]   # (6 Dec 2026) but C the
+            for x in range(lo, hi):                                # build placed there (a switch's new code: spell looks)
+                if not any(a <= x < b for a, b in keep): data[x - BASE] = 0
             open(pth, 'wb').write(data)
     print(f'{n} blocks built, {done} functions in C, {moved} moved within their block, {len(held)} kept original'
           + (':' if held else ''))
@@ -636,14 +696,16 @@ def audit(blocks, data=False):
         mo = disasm.Module(bl.data[block][:used(bl.data[block])], BASE)
         nb += 1
         entries = set(bl.funcs[block]) | {BASE, BASE + 12, BASE + 24}
+        new = switch_new(block)                     # (6 Dec 2026) a switch's new functions: not compared, nor named by others
         for a, (c, at) in sorted(built.items()):
+            if a in new: continue
             kind = linked.get(a)
             if a not in bl.funcs[block] and a + 2 in bl.funcs[block]: continue          # (ORIG two bytes before the finder start, a push word: E13 main task; not compared)
             if a not in bl.funcs[block]: miss.append(f'{block}:{a:08X}: not a function of the original'); continue
             nc, nown = nc + bool(kind), nown + (not kind)
             wo = span_words(mo, a, min(min((x for x in bl.funcs[block] if x > a), default=AREA_END), bl.funcs[block][a]['end'] + 0x40)) + [v for _, v in lit_words(mo, set(bl.funcs[block][a]['code']) | mo.walk(a)[0])]
             wh = span_words(mh, at, at + len(c)) + [v for _, v in lit_words(mh, mh.walk(at)[0])]
-            so, sh = {v for v in wo if v in entries}, {v for v in wh if v in entries}
+            so, sh = {v for v in wo if v in entries}, {v for v in wh if v in entries} - new
             ncall += len(so)
             who = f'{block}:{a:08X} {kind or "own"}'
             if so != sh:
