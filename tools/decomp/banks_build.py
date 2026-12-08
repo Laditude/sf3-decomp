@@ -308,8 +308,29 @@ def item_rows():
         src = reg['sources'][it['from']]['rows']
         x = open(os.path.join(WORK, it['from'], src['file']), 'rb').read()
         o = int(src['addr'], 16) - int(src['base'], 16) + 24 * int(it['record'], 16)
-        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = x[o:o + 24]
+        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = wide_weapon_special(x[o:o + 24], it['from'])
     return bytes(out)
+
+
+def wide_weapon_special(row, disc):
+    """(8 Dec 2026, xs5) the row's weapon special (modifier kind 18) in the unified numbering. The row is the source disc's own, so
+    its value is that disc's special id: S1's Dark Rapier holds 0x26 (S1's Demon Call), which in the unified table (the engine's
+    numbering in every bank) is Das Ende; the unified Demon Call is 0x101, past a byte. With the Extension on a special past 255
+    is item modifier kind 22 with its row of the specials block's weapon table (EXTENDED_SPECIALS.md 3.3, specials_block.item_modifier);
+    a renumbered special below 256 is written as its unified id. With the Extension off the row is the disc's own (no id for 0x101)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import specials_block as sb
+    row = bytearray(row)
+    umap = sb.disc_special_map(disc)
+    for k in range(4):
+        if row[14 + 2 * k] != sb.KIND_WEAPON: continue
+        u = umap.get(row[15 + 2 * k], row[15 + 2 * k])
+        if u >= sb.FIRST_WIDE:
+            if 'EXTENDED_SPECIALS' not in on_switches(): continue
+            row[14 + 2 * k], row[15 + 2 * k] = sb.item_modifier(sb.KIND_WEAPON, u, sb.weapon_specials())
+        else:
+            row[15 + 2 * k] = u
+    return bytes(row)
 
 
 # their text and icons (12 Nov 2026; banks.h BANK_ITEM_TEXT_AT, BANK_X026_*): each from its source disc (the registry's

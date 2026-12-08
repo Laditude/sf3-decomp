@@ -340,6 +340,25 @@ SPEC_INL s32 spec_fx(u32 id)
 #define SPEC_IN_LIST(id, list)          CALLF(SPEC_IN_LIST_AT, s32, (s32, const u8 *))((s32)(id), (const u8 *)(list))
 #define SPEC_FX(id)                     CALLF(SPEC_FX_AT, s32, (u32))((u32)(id))
 
+/* ---- the attack animations past 255 (XS1, 2 Dec 2026) ---------------------------------------------------------------------
+ * X014's x014_attack_anim picks a weapon special's own animation from its table (0x0609ACC4: 122 rows {s16 unit (-1 any), u8
+ * special, u8 animation}); a special past 255 has no row there (the byte compare never matches) and plays the default. The
+ * block's part at +SPB_ANIMS (offset) / +SPB_ANIMS_N (count) holds rows of 6 bytes {s16 unit, u16 special, u8 animation,
+ * u8 0}: spec_anim (inline in X014's x014_attack_anim; was an X003 helper at 0x06038830 until 8 Dec 2026) answers the animation of the first row that names the
+ * special and the unit (or any), else the default x014_attack_anim passes (0x60 when the model has it, else 0x30; xs2, 3 Dec
+ * 2026: it was computed in the helper by a call of x014_anim_find, 120 bytes, and X003 with retail-debug-mode and the switch
+ * had 80 bytes of room) */
+#define SPB_ANIM_ROW            6
+SPEC_INL s32 spec_anim(const u8 *m, s32 k, s32 dflt)
+{
+    u32 off = *(const u16 *)(SPEC_BLOCK + SPB_ANIMS), n = *(const u16 *)(SPEC_BLOCK + SPB_ANIMS_N);
+    const u8 *e;
+    if (!off) return dflt;
+    for (e = SPEC_BLOCK + off; n; n--, e += SPB_ANIM_ROW)
+        if ((*(const s16 *)e == -1 || *(const s16 *)e == *(const s16 *)(m + 68)) && *(const u16 *)(e + 2) == (u32)k) return e[4];
+    return dflt;
+}
+
 /* A monster's four specials' high bits come with its stats: the bank row's column MON_ROW_SPEC_HI (u8, the record's
  * +0x7F as SPEC_SET leaves it; registry_monsters.h's bank, OPT_WIDE_MONSTER_IDS), which x012_monster_init copies after the
  * stats. Without the bank (X019's own rows: every id below 256) +0x7F stays 0 */
