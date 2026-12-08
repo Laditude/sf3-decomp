@@ -204,11 +204,14 @@ def watch(args):
                     k.update(lo=lo, hi=hi, size=size)
                     k['frames'] += f - t0; k['intervals'] += 1
                     if tag not in k['states']: k['states'].append(tag)
+                    others = [(b2, b2 + res.size[n2]) for b2, n2 in cur.items() if b2 != b]    # co-resident modules' own files: theirs, not this tail's
+                    inside = lambda a: any(x <= a < y for x, y in others)
+                    k.setdefault('masked', set()).update(others)
                     for kind, s in core.marks(lo, hi).items():
-                        m = k['marks'].setdefault(kind, set()); m |= s
+                        m = k['marks'].setdefault(kind, set()); m |= {a for a in s if not inside(a)}
                     for who, pc, a, v, _ in ws:
                         a |= 0x06000000
-                        if not (lo <= a < hi): continue
+                        if not (lo <= a < hi) or inside(a): continue
                         if LOAD_PC[0] <= pc < LOAD_PC[1]:
                             k['load_writes'] += 1; k['load_pcs'][pc] = k['load_pcs'].get(pc, 0) + 1
                         else:
@@ -226,7 +229,7 @@ def watch(args):
             say(f'{tag}: {f} frames; overlays seen: ' + ', '.join(sorted(k for k in agg if tag in agg[k]['states'])))
     out = {}
     for key, k in agg.items():
-        out[key] = dict(k, marks={kind: sorted(s) for kind, s in k['marks'].items()},
+        out[key] = dict(k, masked=sorted(k.get('masked', ())), marks={kind: sorted(s) for kind, s in k['marks'].items()},
                         writes={'%08X' % a: v for a, v in sorted(k['writes'].items())},
                         load_pcs={'%08X' % a: v for a, v in k['load_pcs'].items()})
     json.dump(dict(mode='watch', frames=args.frames, seeds=args.seeds, bias=args.bias, overlays=out),
@@ -306,6 +309,7 @@ def merge(args):
                 for ad, v in k['writes'].items():
                     w = a['writes'].setdefault(ad, [v[0], 0]); w[1] += v[1]
                 a['load_writes'] += k['load_writes']
+                a['masked'] = sorted({tuple(m) for m in a.get('masked', [])} | {tuple(m) for m in k.get('masked', [])})
     json.dump(acc, open(args.out, 'w', encoding='utf-8', newline='\n'))
     say('merged', len(args.ins), '->', args.out)
 
@@ -317,8 +321,9 @@ def report(args):
             lo, hi = k['lo'], k['hi']
             marked = set()
             for s in k['marks'].values(): marked |= set(s)
-            marked |= {int(a, 16) + i for a in k['writes'] for i in range(1)}
+            marked |= {int(a, 16) for a in k['writes']}
             first = min(marked) if marked else None
+            for x, y in k.get('masked', []): marked |= set(range(max(x, lo), min(y, hi)))      # co-resident modules' files: occupied
             print(f'{key}: file {k["size"]} B, loaded {k["frames"]} frames in {k["intervals"]} intervals ({len(k["states"])} runs); range {lo:08X}-{hi:08X}')
             print(f'   load writes (GFS copy) {k["load_writes"]}; first marked byte ' + (f'{first:08X} (+{first - lo} past the file)' if first else 'none: the whole range is clear'))
             for kind, s in k['marks'].items():
