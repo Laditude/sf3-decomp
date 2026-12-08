@@ -600,9 +600,9 @@ static inline __attribute__((always_inline)) void x002_poison_fill(void)
         r = (s8 *)x002_record(c);
         if (r[0x23]) continue;
         s = r[0x22] + r[0x20] + r[0x1E];
-        q = ((s < 0 ? -s : s) + 1) / 3;
+        q = (s + ((s >> 31) | 1)) / 3;          /* sign(s) x ((|s| + 1) / 3): C division truncates toward zero */
         if (!q) continue;
-        r[0x23] = s < 0 ? -q : q;
+        r[0x23] = q;
         x002_recompute(c);
     }
 }
