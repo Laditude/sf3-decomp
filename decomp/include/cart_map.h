@@ -119,7 +119,10 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
 /* the block's functions, in table order (append only: a module built with an older list must find its entries) */
 #define CART_FUNCS(X) \
     X(cart_test_sum)            /* 0: the test function (cart_test.h; OPT_CART_CODE_TEST) */ \
-    X(skill_tab)                /* 1: the status window's SKILL tab (skill_tab.h; OPT_SKILL_TREE; a stub without it) */
+    X(skill_tab)                /* 1: the status window's SKILL tab (skill_tab.h; OPT_SKILL_TREE; a stub without it) */ \
+    X(cart_spell_row_ext)       /* 2: the 20-byte row of a spell id 74-127 (registry_spells.h spell_row_ext; OPT_EXTENDED_SPELLS; a stub without it) */ \
+    X(cart_spell_rows_install)  /* 3: the Extended Spells' rows copied in from the block's tail (registry_spells.h; a stub without it) */ \
+    X(cart_sk_clear)            /* 4: the skill state on the cartridge cleared (skill_state.h sk_clear; OPT_SKILL_TREE; a stub without it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };

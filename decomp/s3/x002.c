@@ -777,7 +777,7 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
 #if OPT_SKILL_TREE
-    if (CART_PRESENT()) SK_CLEAR_CALL();           /* (the skill state on the cartridge, skill_state.h: no skills, no points; a carried-in game's block is read after) */
+    SK_CLEAR_CALL();                               /* (with the cartridge present: the skill state on the cartridge, skill_state.h: no skills, no points; a carried-in game's block is read after) */
 #endif
     if (OPT(SPLIT_BATTLE)) {                        /* (the Synchronology's split battles) no battle waits in a new game */
         SPLIT_REC[0] = 0;
@@ -1529,7 +1529,7 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
     SPELL_UPUT(&r[0x2A], 0);
     r[0x2B] = 0;
 #if OPT_SPELL_SLOTS
-    SS_ACC_SET(id, r, 0, 0);                    /* the accessory spell (slot 5), rebuilt below (characters only: ss_ext) */
+    SS_EXT_SET(id, SS_K_ACCESSORY, 0, 0);       /* the accessory spell (slot 5), rebuilt below (characters only: ss_ext) */
 #endif
     for (i = 0; i < 8; i++) st[i] = r[0x14 + i];
     st[5] &= 15;
@@ -1558,9 +1558,12 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
                  * (ws[1..4], the row's levels for weapon skill level 0-3; an accessory has no weapon skill) by the wearer's
                  * level (record +0x13) and tier: breakpoint 1 below level 10 unpromoted, 2 from level 10 unpromoted, 3 from
                  * level 10 promoted once (P1), 4 from level 20 P1 and always in the second promotion (SS_ACC_P2_BP). A 0 at
-                 * the breakpoint: the highest non-zero below it (spell_slots.h ss_acc_set). The weapon keeps the original's slot 3 */
+                 * the breakpoint: the highest non-zero below it. The weapon keeps the original's slot 3 */
                 if (k == 1) {
-                    SS_ACC_SET(id, r, ws, v);   /* (1ST's s1st_ss_acc: the breakpoint, the walk down, the store) */
+                    lv = CLS_REC(r);
+                    i = CLS_GT71(lv) ? SS_ACC_P2_BP : CLS_GT31(lv) ? (r[0x13] >= 20 ? 4 : r[0x13] >= 10 ? 3 : 2) : (r[0x13] >= 10 ? 2 : 1);
+                    for (; i > 1 && !ws[i]; i--) ;
+                    if (ws[i]) SS_EXT_SET(id, SS_K_ACCESSORY, SPELL_XGET(SPELL_PL_WSPELL, v, &ws[0]), ws[i]);
                     continue;
                 }
 #endif
