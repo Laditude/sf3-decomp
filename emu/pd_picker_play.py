@@ -127,7 +127,9 @@ def deploy(R, a, team, lead0, done):
         # fade in over: the screen is up (VDP2 checked in a state, a screenshot), then Start (3 frames) leaves it
         regs = h.read(BP.VREGS, 0x120)
         bgon, coar = struct.unpack_from('>H', regs, 0x20)[0], struct.unpack_from('>H', regs, 0x114)[0]
-        if bgon == 0x0101 and coar == 0 and not shown and h.read(BP.TABLE, 4) == BP.MAGIC:
+        # BP11 (8 Dec 2026): the PD has the screen with the grid as the scenarios (NBG0 on beside NBG1: BGON 0x0303), the overlay resident
+        resident = fb is not None and h.read(BP.H['BPREP_BASE'], 16) == fb[0][:16]
+        if resident and bgon & ~0x0202 == 0x0101 and bgon & 0x0101 == 0x0101 and coar == 0 and not shown                 and any(h.r32(BP.WINDOWS + 56 * k + 4) for k in range(12)):
             shown = True
             h.buttons = set(); h.run(2)
             st = h.state_bytes()
@@ -139,8 +141,8 @@ def deploy(R, a, team, lead0, done):
             reg = lambda o: words[o // 2]
             R.say('  VDP2: ' + ' '.join(f'{n} {reg(o):04X}' for n, o in (('TVMD', 0), ('RAMCTL', 0x0E), ('CYCB1L', 0x1C), ('BGON', 0x20),
                   ('CHCTLA', 0x28), ('BMPNA', 0x2C), ('MPOFN', 0x3C), ('SCRCTL', 0x9A), ('PRINA', 0xF8), ('COAR', 0x114))))
-            # the PD shows the picture alone (bprep.c grid = bank != 3): NBG0 only, no NBG1 (the grid's window bodies)
-            R.check(reg(0x20) == 0x0101 and reg(0x28) & 0x7F == 0x12 and reg(0x3C) & 7 == 3 and reg(0x2C) & 7 == 5 and reg(0xF8) & 7 == 2
+            # BP11: the grid's window bodies (NBG1) beside the picture (NBG0)
+            R.check(reg(0x20) & ~0x0202 == 0x0101 and reg(0x20) & 2 and reg(0x28) & 0x7F == 0x12 and reg(0x3C) & 7 == 3 and reg(0x2C) & 7 == 5 and reg(0xF8) & 7 == 2
                     and not reg(0x0E) & 0xC0 and reg(0x1C) == 0x44FF and not reg(0x9A) & 0x3F and reg(0x114) == 0,
                     'VDP2 registers: NBG0 alone on (BGON 0101), a 512 x 256 bitmap of 256 colours at 0x60000 (bank B1), palette 5, priority 2, '
                     'no line scroll, B1 read by NBG0 and not RBG0, the colour offset 0')
@@ -149,7 +151,9 @@ def deploy(R, a, team, lead0, done):
                 R.check(cram[BP.CRAM_PAL:BP.CRAM_PAL + 0x200] == pic[0], 'CRAM 0x25F00A00-0x25F00BFF = the 256 colours')
                 got_rows = b''.join(vram[BP.VRAM_B1 + y * 512:BP.VRAM_B1 + y * 512 + 320] for y in range(240))
                 R.check(got_rows == pic[1], 'VDP2 bank B1: 240 rows of 320 = the rows (HAJUNOMA.SPR, 512 bytes apart)')
-            R.fails += 0
+            R.say(f'  the grid: game state +0x102 {h.read(R.gs() + 0x102, 1)[0]}, the force nibbles {[R.nib(i) for i in range(60)]}')
+            R.run(3, ('START',)); R.run(40)              # (Start: "Are you ready for battle?", opened over the grid; Start again takes Yes)
+            R.shot('bprep_prompt')
             R.run(3, ('START',))
             continue
         R.run(1, ('B',) if f % 40 in range(20, 24) and not (bgon == 0x0101 and not shown) else ())
@@ -163,7 +167,9 @@ def deploy(R, a, team, lead0, done):
         return done()
     R.say(f'frame {f}: scene {R.scene()}, deployed {", ".join(R.name(i) for i in on)}')
     R.check(sorted(on) == sorted(team), 'the deployed characters are the team')
-    if a.bprep: R.check(shown, 'the battle preparation screen was shown before the battle')
+    if a.bprep:      # (BP11 with round 54's rule: the screen opens only when the force has more members than the table's slots)
+        R.say('the battle preparation screen was ' + ('shown before the battle' if shown else 'NOT shown (the force members not above the slots, or a fault)'))
+        if a.expect_screen: R.check(shown, 'the battle preparation screen was shown before the battle (--expect-screen)')
     # the intro: the message variable (FADE + 20, 0x06023B04) each frame; a line said moves it on by one
     for k in range(900):
         R.run(1)
@@ -304,6 +310,7 @@ def main():
     ap.add_argument('--bprep', help='--final: the build battle preparation folder (_BPREP.BIN, bprep.map): the screen VDP2 '
                     'registers, CRAM and bitmap checked against its picture (BATTLE_PREP on)')
     ap.add_argument('--frames', type=int, default=6000)
+    ap.add_argument('--expect-screen', action='store_true', help='BP11: the screen must open before the battle (the force has more members than slots)')
     ap.add_argument('--install', nargs=2, metavar=('NEW', 'OLD'), help='SYNTHETIC: once the image has loaded the X026 file '
                     'OLD at 0x06078000 (the hub, before its member selection), NEW written over it in RAM (a switch-on build '
                     'of the PD X026 tried on an image built without the switch)')

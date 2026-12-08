@@ -69,7 +69,7 @@ def run(a):
     a.image, a.grid, a.old_boot = a.image, 3, False
     R = RP.Run(a)
     h = R.h
-    fb = BP.bprep_file(a.bprep) if a.bprep else None
+    fb = BP.bprep_for_bank(a.bprep, R.bank, BP.bprep_file(a.bprep)) if a.bprep else None     # (the bank's own file: S1 / S2 / S3 / PD)
     ev = {'screens': [], 'left': [], 'deploys': [], 'sets': [], 'codes': [], 'battles': []}
 
     class Loaded(Exception): pass
