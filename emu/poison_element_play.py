@@ -252,10 +252,11 @@ def bestiary(R, a):
             ov0, tr = h.read(0x06078000, 8).hex(), []
             for f in range(160):                        # (what the tap sets: X008's regions [3] (the examine key), [6] (the event), [2] (the menu), the leader's angle, the overlay slot's head)
                 rg = h.r32(0x0602A06C)
-                cur = (h.r32(rg + 12), h.r32(rg + 24), h.r32(rg + 8), h.r16(lead + 8), h.read(0x06078000, 8).hex())
+                cur = (h.r32(rg + 12), h.r32(rg + 24), h.r32(rg + 8), h.r16(lead + 8), h.read(0x06078000, 8).hex(), NV.is_idle(h), h.read(NV.FLAGS + (0x104 >> 3), 1)[0] >> (0x104 & 7) & 1)
                 if not tr or cur != tr[-1][1]: tr.append((f, cur))
                 R.run(1, (R.talk,) if f < 3 else ())
-            R.say(f'    trace after C (frame, [3], [6], [2], angle, slot head; first {ov0}): {[(f, c[0], c[1], c[2], hex(c[3]), c[4]) for f, c in tr[:12]]}')
+                if f in (20, 45, 90): R.shot(f'bestiary_{row}_{name}_f{f}')
+            R.say(f'    trace after C (frame, [3], [6], [2], angle, slot head; first {ov0}): {[(f, c[0], c[1], c[2], hex(c[3]), c[4][:8], c[5], c[6]) for f, c in tr[:40]]} (idle, flag 0x104)')
             R.run(60)
             found, facts, cols = vdp1(R, 'bestiary_main')
             R.say(f'  SYNTHETIC row {row} (now {at}) {name} at (944, {z}) facing {ang:#x}: idle before C {idle}; leader ({h.r32(lead + 12) / 65536:.1f}, '
