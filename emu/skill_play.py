@@ -16,7 +16,7 @@ EXP. Checks, read from Beetle's save states (emu/beetle.py: the 4 MB cartridge's
     is given (then it may stop that way). The Skill Tree's own no-cartridge guard (skill_state.h CART_PRESENT) is proven in
     emu/skill_state_sh2test.py.
 SYNTHETIC aids (labelled in the report): the force's AI flag (record +0x96) so both sides act without a player (as cart_play.py), and
-every 30 frames the force's EXP (record +0x95) raised to 99 so that the next EXP gained is a level (the game's own level-up then runs).
+every 30 frames the force's EXP (record +0x95) raised to 99 (never lowered) so that the next EXP gained is a level (the game's own level-up then runs).
 The file, the battle, the EXP gained from the attacks and the level-ups are the game's.
 
     python -I emu/skill_play.py IMAGE.cue OUT [--cart 4mb|none] [--battle 9000]
@@ -66,6 +66,8 @@ def main():
     ap.add_argument('--battle', type=int, default=9000)
     ap.add_argument('--ss-ext', action='store_true', help='the image has Spell Slots with the code block: its record extension is on the cartridge (SS_EXT_ADDR 0x2243F800): 360 zero bytes at the load and after the battle (cleared at the boot, written only by x002_recompute for a spell that is there)')
     ap.add_argument('--frames', type=int, default=30000)
+    ap.add_argument('--trace', action='store_true', help='log the acting unit, its EXP gain and EXP byte whenever they change (diagnosis, exp1)')
+    ap.add_argument('--aid-until', type=int, default=None, help='stop the EXP aid after this battle frame (diagnosis, exp1)')
     ap.add_argument('--unsupported', action='store_true', help='run --cart none anyway (a cartridge image without the cartridge: see 3 above)')
     a = ap.parse_args()
     if a.cart == 'none' and not a.unsupported:
@@ -107,17 +109,36 @@ def main():
             e0 = c0.read_bytes(SS_EXT, 360)
             O.check(not any(e0), f'the Spell Slots extension on the cartridge ({SS_EXT:#x}, 360 bytes) at the load: {"zeros" if not any(e0) else e0.hex()}')
     # the battle: SYNTHETIC aids (the AI flag, EXP at 99)
-    seen, combats, last = {}, 0, None
+    seen, combats, last, tr_last, tr_st, tr_one = {}, 0, None, None, None, None
     import hashlib
     for f in range(a.battle):
         if f % 30 == 0:
             CP.ai_force(h)
-            for c in force: h.write(CHARS + 0xB0 * c + 0x95, bytes([99]))
+            if a.aid_until is None or f <= a.aid_until:
+                for c in force:
+                    # raised to 99, never lowered: an EXP over 99 is a gain waiting for the game's level-up check (exp1, 8 Dec: the aid wrote 99 over
+                    # 126 eight frames before the check ran, so a level was lost or kept by where the 30-frame beat fell)
+                    if h.read(CHARS + 0xB0 * c + 0x95, 1)[0] < 99: h.write(CHARS + 0xB0 * c + 0x95, bytes([99]))
         r.run(1, ('B',) if f % 20 in range(10, 13) else ())
+        if a.trace:
+            _t = [(h.read(CHARS + 0xB0 * c + 19, 1)[0], h.read(CHARS + 0xB0 * c + 0x95, 1)[0]) for c in (32,)]
+            if _t != tr_one: O.say(f'trace1 f{f}: char 32 (level, EXP) {_t}, where {r.where()}'); tr_one = _t
         if f % 10 == 0:
             hsh = hashlib.sha1(h.read(CP.SCRIPT, 64)).hexdigest()
             if last is not None and hsh != last and any(h.read(CP.SCRIPT, 64)): combats += 1
             last = hsh
+            if a.trace:
+                att = struct.unpack('>I', h.read(0x06087E84, 4))[0]
+                key = (att, struct.unpack('>h', h.read(0x06087E80, 2))[0], struct.unpack('>h', h.read(0x06087E8A, 2))[0])
+                if key != tr_last:
+                    tr_last = key
+                    ex = h.read(CHARS + 0xB0 * att + 0x95, 1)[0] if att < 60 else None
+                    O.say(f'trace f{f}: attacker {att} ACT_EXP {key[1]} spell {key[2]} (its EXP byte {ex}), where {r.where()}')
+            if a.trace:
+                st = [(h.read(CHARS + 0xB0 * c + 19, 1)[0], h.read(CHARS + 0xB0 * c + 0x95, 1)[0]) for c in force]
+                if st != tr_st:
+                    O.say(f'trace f{f}: (level, EXP) changed: ' + ', '.join(f'{c}:{x}' for c, x, y in zip(force, st, tr_st or st) if x != y or tr_st is None and c == 32))
+                    tr_st = st
             lv, cl = levels(h)
             up = [c for c in range(60) if lv[c] > lv0[c] and c not in seen]
             for c in up:
