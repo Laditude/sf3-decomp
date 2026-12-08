@@ -7,5 +7,6 @@
   "requires": [
     "chronological-cut"
   ],
+  "x-built": "Status check 8 Dec 2026 (followups-1): stays planned. Built: the mechanism (split battles, the continuation record, SYNC_BATTLES.md phases 1-3: the switching point and the waterfall, sync battles 1 and 2). Not built: sync battle 3 (S3 B30 with the new BX battles for Synbios and Medion, then B31) and the BX battles themselves.",
   "x-decided": "15 Nov 2026 (the user, evening): the default is every 1 round when Sync battles are on."
 }
