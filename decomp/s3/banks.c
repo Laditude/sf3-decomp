@@ -799,6 +799,14 @@ static s32 bank_transition(u32 from, u32 to)
 #endif
         if (b == cur && !(t->bank & BANK_TR_RESUME)) {      /* a detour in the bank */
             c->done[t->done >> 3] |= BIT8(t->done & 7);
+#if BANK_SYNC
+            if (t->entry == BANK_TR_KEEP) {                  /* (SY4) a store action on a move that keeps its scene and entry */
+                if (t->store_action == BANK_STORE_MERGE_ALL)
+                    for (f = 1; f <= BANK_FORCES; f++)
+                        if (f != t->store_a) bank_store_merge(t->store_a, f);
+                return 1;
+            }
+#endif
             GS_SCENE = t->scene;
             GS_ENTRY = t->entry;
             return 1;

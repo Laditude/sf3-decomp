@@ -10,6 +10,16 @@
  * coordinates here. Its memory (bestiary.h) is the overlay slot up to X013 (0x06080000); nothing stays resident. */
 #include "sf3.h"
 #include "bestiary.h"
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
+
+/* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
+#if OPT_FIX_LEVEL_LABEL
+#define LV_LOW "L"
+#define LV_UP "L"
+#else
+#define LV_LOW "Lv"
+#define LV_UP "LV"
+#endif
 
 /* ---- the engine ------------------------------------------------------------------------------------------------ */
 /* 1ST */
@@ -598,7 +608,7 @@ static void page_draw(void)
     msg(&w[W_NAME], MSG_MONSTER + G.ent[G.cstart[G.chapter] + G.sel][0], 130, 8, COL_WHITE);
     num(r[3], b);
     text_r(&w[W_NAME], b, 312, 8, COL_WHITE);
-    text_r(&w[W_NAME], "Lv", 312 - width(b) - 3, 8, COL_YELLOW);
+    text_r(&w[W_NAME], LV_LOW, 312 - width(b) - 3, 8, COL_YELLOW);
     /* the stats */
     for (k = 0; k < 6; k++) {
         text(&w[W_STAT], STAT_LABEL[k], 259, 33 + 12 * k, COL_YELLOW);
@@ -744,7 +754,7 @@ static void record_head(Win *w, s32 id, const u8 *r, s32 lv)
     char b[12];
     msg(w, MSG_MONSTER + id, 90, 37, COL_WHITE);
     if (!lv) return;
-    text(w, "LV", 90, 63, COL_WHITE);
+    text(w, LV_UP, 90, 63, COL_WHITE);
     text_r(w, num(r[3], b), 156, 63, COL_WHITE);
 }
 
@@ -788,13 +798,13 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
                 sp[n] = r[0x14 + 2 * k];
                 lv[n++] = r[0x15 + 2 * k];
             }
-        text(w, "LV", 90, 78, COL_WHITE);
+        text(w, LV_UP, 90, 78, COL_WHITE);
         text(w, "MP", 114, 78, COL_WHITE);
         msg(w, 0xBA, 138, 78, COL_WHITE);
         s1st_decompress(MARKS_IMG, 0x060BE000);
         for (k = 0; k < n; k++) {
             icon(w, G.rec[R_SPELL + k], sp[k], 183, 34 + 24 * k, 1, 0);
-            msg(w, MSG_SPELL + sp[k], 204, 37 + 24 * k, COL_WHITE);
+            msg(w, SPELL_MENU_NAME_MSG(sp[k]), 204, 37 + 24 * k, COL_WHITE);
             if (w->h) x017_marks(w->h, G.rec[R_MARKS + 4 * k], lv[k], 205 - w->ox + 8, 49 + 24 * k - w->oy + 4, 0);
         }
         if (n) {
@@ -807,7 +817,7 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
                 else if (v > 0xFE) text_r(w, "MAX", 168, y, COL_WHITE);
                 else number_r(w, v, 168, y, COL_WHITE);
             }
-            msg(&V[V_DESC], MSG_SPELL_TEXT + sp[sel], 9, 197, COL_WHITE);
+            msg(&V[V_DESC], SPELL_DESC_MSG(sp[sel]), 9, 197, COL_WHITE);
             G.cursor = x003_cursor_new(w->h, 0, 24, 24, 0);
             x003_cursor_move(G.cursor, 183 - w->ox - 2 + 2, 34 + 24 * sel - w->oy, 6);
         }

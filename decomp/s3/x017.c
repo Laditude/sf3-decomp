@@ -7,10 +7,24 @@
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: the Temper mark (the sparkle on the icons) */
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a unit without a portrait shown with its sprite */
+#if OPT_RESTORED_FRIENDSHIPS
+#if defined(__has_include) && __has_include("restored_friends_gen.h")
+#include "restored_friends_gen.h"      /* OPT_RESTORED_FRIENDSHIPS: rf_name, the names of the friendship types 15-24 (the build's types.csv) */
+#else
+#include "restored_friends.h"
+#endif
+#endif
+#include "hp_display.h"    /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the summary and the page */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGETI, SPELL_ICON_OFS) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: the unit's eight slots (SS_ID, SS_LV): the magic page lists the first four filled */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
+#if OPT_SKILL_TREE
+#include "skill_tab.h"     /* OPT_SKILL_TREE: the SKILL tab (its code is in the cartridge block; this file only calls it) */
+#endif
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -97,7 +111,7 @@
 #define MARKS_IMG           MEM32(0x0606800C)       /* slot 1: the level marks */
 #define ST_ICONS_IMG        MEM32(0x06068018)       /* slot 2: the status icons */
 #define DOTS_IMG            MEM32(0x06068024)       /* slot 3: 8 x 8 marks (the broken mark) */
-#define SPELL_ICONS         ((u32 *)MEM32(0x06068030))   /* slot 4: the spells' icons in 0x002D0000 + 0x12A48 */
+#define SPELL_ICONS         ((u32 *)SPELL_ICON_TAB(MEM32(0x06068030)))   /* slot 4: the spells' icons in 0x002D0000 + 0x12A48 */
 #define ITEM_ICONS          ((u32 *)MEM32(0x0606803C))   /* slot 5: the items' icons in 0x002D0000 */
 
 /* X017's own data (module variables through plain pointers: decomp/README.md) */
@@ -153,10 +167,10 @@
 /* OPT_ENEMY_STATUS (options.h): an enemy's in-depth pages. ES_FLAG (an unused zero byte of the module's data, 0x0608D899) is set by
  * x017_unit_pages around x017_status_page: 1 for a monster or a unit of another side, 2 when it has no portrait, else 0. Set: three tabs
  * (ES_LAST is the last), no member before / after, no portrait window for 2. The other items' hooks are one #if each on their future
- * switch (not built yet: HIDDEN_STATS, HIDDEN_HP) */
+ * switch (HIDDEN_STATS is not built yet; HIDDEN_HP is hp_display.h's: STAT_HPMP and x017_unit_stats) */
 #if OPT_ENEMY_STATUS
 #define ES_FLAG             (*(u8 *)0x0608D899)
-#define ES_LAST             (ES_FLAG ? 2 : 3)
+#define ES_LAST_BASE        (ES_FLAG ? 2 : 3)
 #define ES_MON(u)           ((u) > 59)
 #define ES_ENEMY(u)         ((u) > 59 || x002_record(u)[0x97])
 #if defined(OPT_HIDDEN_STATS) && OPT_HIDDEN_STATS
@@ -164,13 +178,30 @@
 #else
 #define ES_PAGES_OFF        0
 #endif
-#if defined(OPT_HIDDEN_HP) && OPT_HIDDEN_HP
-#define ES_HIDE_HP()        (ES_FLAG)   /* Hidden HP: an enemy's HP and MP as ??? / ??? */
 #else
-#define ES_HIDE_HP()        0
+#define ES_LAST_BASE        3
 #endif
+#if OPT_SKILL_TREE
+/* OPT_SKILL_TREE (Skill Tree phase 3): the status window's fifth tab, SKILL (tab 4), the pages' last when the build has the cartridge
+ * block loaded and no battle runs (flag 0x103: SK4 A, no spending in battle), and not for an enemy's three pages (ES_LAST 2). Its
+ * code and data are in the cartridge block (skill_tab.h: skill_tab(win, unit, mode, arg)); X017 holds this hook, the tab bar's
+ * name, the page case and the freeing of the sprites it draws (SK_TAB_SHOWN: the tab's own flag in the cartridge, 1 while shown,
+ * reset when the status page opens). */
+#define SK_TAB_ON()         (ES_LAST_BASE == 3 && CART_CODE_READY() && x002_flag(0x103) != 1)
+#define ES_LAST             (SK_TAB_ON() ? 4 : ES_LAST_BASE)
+#define SK_TAB(win, unit, mode, arg)    CART_CALL(skill_tab, s32, (u32, s32, s32, s32))(win, unit, mode, arg)
+#define SK_TAB_SHOWN()      (CART_PRESENT() && SKT_MEM(0) == 1)
+/* the SKILL tab's head is ONE line (mockup M5-3: name, class, LV across the top): X017 draws the name at y 18 (a glyph's top is the window y
+ * + 17), the cartridge block draws the class (message id passed) and the LV after it. The tab bar's five words are drawn by the block too
+ * (mode 4: the translation's gap and offsets packed in the argument; FRIEND for FRIENDSHIP and SKILL, gaps of 9: mockup M1-5) */
+#define HD_ON               (PAGE_MODE == 4)
+#define HD_Y1               (SKT_HEAD_Y - SKT_TXT_OY)
+#define SK_TAB_BAR_ARG      ((TRV(X017_TAB_ADV) & 0xFF) | (TRV(X017_TAB_XOFS) & 0xFF) << 8 | (TRV(X017_TAB_Y) & 0xFF) << 16)
+#define SK_TAB_RESET()      do { if (CART_PRESENT()) SKT_MEM(0) = 0; } while (0)
 #else
-#define ES_LAST             3
+#define ES_LAST             ES_LAST_BASE
+#define HD_ON               0
+#define HD_Y1               0
 #endif
 
 /* text inside the code range (strings the text calls take): data, so KEEP() ends the slot before each and its
@@ -182,7 +213,11 @@ KEEP(0x0608B560)
 KEEP(0x0608B9C0)
 KEEP(0x0608BED4)
 KEEP(0x0608D064)
+#if OPT_FIX_LEVEL_LABEL
+#define S_LV                S_L                     /* "LV" on the disc: this module's own "L" (FIX_LEVEL_LABEL) */
+#else
 #define S_LV                0x0608B560              /* "LV" */
+#endif
 #define S_HP2               0x0608B564              /* "HP" */
 #define S_MP2               0x0608B568              /* "MP" */
 #define S_SLASH2            0x0608B56C              /* "/" */
@@ -190,7 +225,11 @@ KEEP(0x0608D064)
 #define S_MAX               0x0608B9C8              /* "MAX" */
 #define S_PLUS              0x0608BED4              /* "+" */
 #define S_TRUST             0x0608D064              /* "TrustArw_Num_Check" */
+#if OPT_FIX_LEVEL_LABEL
+#define S_LV2               S_L                     /* "LV" on the disc (FIX_LEVEL_LABEL) */
+#else
 #define S_LV2               0x06088C9C              /* "LV" */
+#endif
 #define S_HPMAX             0x06088CA0              /* "HP/MAX" */
 #define S_MPMAX             0x06088CA8              /* "MP/MAX" */
 #define S_SLASH             0x06088CB0              /* "/" */
@@ -358,8 +397,14 @@ ORIG(0x0608CB40) s32 x017_counts(s32 unit)
         if (k <= 1 && *(s16 *)(x002_record(unit) + 44 + 2 * k)) nworn++;
         if (k <= 2 && st[k]) nst++;
         if (*(s16 *)(x002_record(unit) + 48 + 2 * k)) nit++;
+#if !OPT_SPELL_SLOTS
         if (SPELL_UGETI(x002_record(unit), 36 + 2 * k)) nsp++;
+#endif
     }
+#if OPT_SPELL_SLOTS
+    for (k = 0; k < SS_SLOTS && nsp < SS_SHOWN; k++)      /* the filled slots of the eight, as many as the page shows */
+        if (SS_ID(unit, x002_record(unit), k)) nsp++;
+#endif
     if (nst == 2) PART_TWO[0] = 1;
     if (nsp == 2) PART_TWO[1] = 1;
     if (nst > 1) nst--;
@@ -508,7 +553,7 @@ ORIG(0x0608A9E0) void x017_item_marks(u8 *buf, s32 item, s32 extra)
     u8 *p = buf;
     s32 r, c;
     s1st_decompress(DOTS_IMG, (u32)DOTS);
-    if ((s8)extra == 1)
+    if ((s8)extra == 1 && !OPT_BLACKSMITH)   /* the Blacksmith mod drops the worn items' "E" (round 92 BS14) */
         for (r = 0; r <= 7; r++, p += 16)
             for (c = 0; c <= 7; c++) *p++ = DOTS[r * 8 + c];
     if (item & 0x4000) {
@@ -516,6 +561,11 @@ ORIG(0x0608A9E0) void x017_item_marks(u8 *buf, s32 item, s32 extra)
         for (r = 0; r <= 7; r++, p += 16)
             for (c = 0; c <= 7; c++) *p++ = DOTS[64 + r * 8 + c];
     }
+#if OPT_BLACKSMITH
+    /* a tempered item (blacksmith.h): the sparkle over the icon's top left (1ST's s1st_bs_sparkle, as every screen draws it; the
+     * "E" mark is not drawn with the mod) */
+    BS_SPARKLE(buf, item, BS_ITEM_CG);
+#endif
 }
 
 /* ---- the member list ------------------------------------------------------------------------------------------ */
@@ -955,16 +1005,27 @@ ORIG(0x060894E8) s32 x017_unit_stats(u32 win, s32 unit, s32 mode)
     x003_text_at(0x9F, win, 0x8C, 43);
     x003_text_at(0xA2, win, 0x8C, 56);
     x003_number_style(8);
-    if (*(s16 *)(r + 0x82) > 599)
+#if OPT_HIDDEN_HP
+    if (HPD_ENEMY(r)) {                     /* Hidden HP: an enemy's four numbers as ??? */
+        x003_string(S_QQQ, win, 56, 18);
+        x003_string(S_QQQ, win, 56, 30);
+        x003_string(S_QQQ, win, 89, 18);
+        x003_string(S_QQQ, win, 89, 30);
+    } else {
+#endif
+    if (*(s16 *)(r + 0x82) > HPD_MAX)
         x003_string(S_QQQ, win, 56, 18);
     else
         x003_number(*(s16 *)(r + 0x82), 3, win, 48, 18);
     x003_number(r[0x84], 3, win, 48, 30);
-    if (*(s16 *)(r + 16) > 599)
-        x003_string(S_QQQ, win, 89, 18);
+    if (*(s16 *)(r + 16) > HPD_MAX)
+        x003_string(S_QQQ, win, 89 + HPD_SUM_DX, 18);
     else
-        x003_number(*(s16 *)(r + 16), 3, win, 81, 18);
-    x003_number(r[18], 3, win, 81, 30);
+        x003_number(*(s16 *)(r + 16), 3, win, 81 + HPD_SUM_DX, 18);
+    x003_number(r[18], 3, win, 81 + HPD_SUM_DX, 30);
+#if OPT_HIDDEN_HP
+    }
+#endif
     x003_number(r[0x88], 3, win, 81, 43);
     x003_number(r[0x95], 6, win, 57, 56);
     x003_number(r[0x85], 2, win, 0xB4, 18);
@@ -1015,6 +1076,16 @@ ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
         ids[k] = 0;
         lvs[k] = 0;
     }
+#if OPT_SPELL_SLOTS
+    for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {  /* the first four filled of the eight (phase 2: all eight) */
+        id = SS_ID(unit, x002_record(unit), k);
+        if (id && !x002_spell_row((s16)id)[3]) {
+            ids[n] = id;
+            lvs[n] = SS_LV(unit, x002_record(unit), k);
+            n++;
+        }
+    }
+#else
     for (k = n = 0; k <= 3; k++) {
         id = SPELL_UGETI(x002_record(unit), 36 + 2 * k);
         if (id && !x002_spell_row((s16)id)[3]) {
@@ -1023,11 +1094,12 @@ ORIG(0x06089884) s32 x017_spells_view(u32 win, s32 unit, s32 mode, s32 flag)
             n++;
         }
     }
+#endif
     for (k = 0; k <= 3; k++) {
         if (ids[k]) {
             x017_icon(win, (s32 *)(SPR_MG + 28 * k), ids[k], x, y + 24 * k, (s8)mode, 0);
             x017_marks(win, (s32 *)(SPR_ML + 112 * k), lvs[k], mx, my + 24 * k, mode != 1);
-            x003_text_at(0x4D2 + ids[k], win, x + 8, y + 24 * k - 12);
+            x003_text_at(SPELL_MENU_NAME_MSG(ids[k]), win, x + 8, y + 24 * k - 12);
         } else {
             x017_icon(win, (s32 *)(SPR_MG + 28 * k), 0, x, y + 24 * k, mode == 1 ? 6 : 7, 0);
             x017_marks(win, (s32 *)(SPR_ML + 112 * k), 0, mx, my + 24 * k, mode != 1);
@@ -1254,6 +1326,9 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
 #if OPT_ENEMY_STATUS
     u8 fl = ES_FLAG;                            /* 1 an enemy, 2 an enemy with no portrait (x017_unit_pages) */
 #endif
+#if OPT_SKILL_TREE
+    SK_TAB_RESET();
+#endif
     SHOWN_ST = 0;
     SHOWN_MG = 0;
     SHOWN_IT = 0;
@@ -1324,6 +1399,9 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
     r = 1;
     for (;;) {
         if (r == 1 || r == 3) {
+#if OPT_SKILL_TREE
+            if (PAGE_MODE != 4 && SK_TAB_SHOWN()) SK_TAB(wp, unit, 1, 0);      /* leaving the SKILL tab: its sprites freed */
+#endif
             x017_page_part(wt, unit, 4);
             switch (PAGE_MODE) {
             case 0:
@@ -1424,6 +1502,28 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
                 x017_page_friends(wd, unit, 4);
                 x017_page_cursor(wp, 72, 12, 0x87, 33, 4);
                 break;
+#if OPT_SKILL_TREE
+            case 4:
+                x017_page_desc(wd, unit, 4);            /* (clears the description) */
+                if (open_f == 1) {
+                    x003_window_close_se(wff);
+                    x003_window_close_se(wfn);
+                    s1st_frame_wait(1);
+                    s1st_text_free(FACE2_REC[1]);
+                    open_f = 0;
+                }
+                if (open_a == 1) x003_window_close_se(wa);
+                if (open_b == 1) x003_window_close_se(wb);
+                if (open_a == 1 || open_b == 1) s1st_frame_wait(2);
+                open_a = 0;
+                open_b = 0;
+                if (PCUR) x003_export34(PCUR);
+                PCUR = 0;
+                x017_page_clear(wp, 0);
+                x017_page_head(wp, unit);
+                SK_TAB(wp, unit, 0, CLS_NAME(x002_record(unit)) + 0x19F);
+                break;
+#endif
             }
             r = 0;
         }
@@ -1483,6 +1583,9 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
         }
     }
     if (PCUR) x003_export34(PCUR);
+#if OPT_SKILL_TREE
+    if (SK_TAB_SHOWN()) SK_TAB(wp, unit, 1, 0);
+#endif
     x003_window_close_se(wp);
     if (open_a == 1) x003_window_close_se(wa);
     if (open_b == 1) x003_window_close_se(wb);
@@ -1525,14 +1628,14 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
 #if OPT_ENEMY_STATUS
 #define STAT_HPMP(win, r)                                                                                             \
     do {                                                                                                              \
-        if (ES_HIDE_HP()) {                                                                                           \
+        if (HPD_ENEMY(r)) {                                                                                           \
             x003_string(S_QQQ, win, 36, 59);                                                                          \
             x003_string(S_QQQ, win, 68, 59);                                                                          \
             x003_string(S_QQQ, win, 36, 72);                                                                          \
             x003_string(S_QQQ, win, 68, 72);                                                                          \
         } else {                                                                                                      \
-            x003_number(*(s16 *)((r) + 0x82), 2, win, 36, 59);                                                        \
-            x003_number(*(s16 *)((r) + 16), 2, win, 68, 59);                                                          \
+            x003_number(*(s16 *)((r) + 0x82), HPD_PAGE_DIG, win, HPD_PAGE_CX, 59);                                                        \
+            x003_number(*(s16 *)((r) + 16), HPD_PAGE_DIG, win, 68, 59);                                                          \
             x003_number((r)[0x84], 2, win, 36, 72);                                                                   \
             x003_number((r)[18], 2, win, 68, 72);                                                                     \
         }                                                                                                             \
@@ -1540,8 +1643,8 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
 #else
 #define STAT_HPMP(win, r)                                                                                             \
     do {                                                                                                              \
-        x003_number(*(s16 *)((r) + 0x82), 2, win, 36, 59);                                                            \
-        x003_number(*(s16 *)((r) + 16), 2, win, 68, 59);                                                              \
+        x003_number(*(s16 *)((r) + 0x82), HPD_PAGE_DIG, win, HPD_PAGE_CX, 59);                                                            \
+        x003_number(*(s16 *)((r) + 16), HPD_PAGE_DIG, win, 68, 59);                                                              \
         x003_number((r)[0x84], 2, win, 36, 72);                                                                       \
         x003_number((r)[18], 2, win, 68, 72);                                                                         \
     } while (0)
@@ -1621,9 +1724,16 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
     case 4:
         x003_export8(win, 0, 0, 0x12C, 12);
         x003_style_reset();
-        for (k = 0; k <= ES_LAST; k++) {
+        y = ES_LAST;
+#if OPT_SKILL_TREE
+        if (y == 4) {                           /* five tabs: the cartridge block draws the bar's words (FRIEND, SKILL; gaps of 9) */
+            SK_TAB(win, PAGE_MODE, 4, SK_TAB_BAR_ARG);
+            break;
+        }
+#endif
+        for (k = 0; k <= y; k++) {
             x003_colour(5);
-            x += TRV(X017_TAB_ADV) + w;         /* the translation's: x += 13 + w, at (x - 11, -3) */
+            x += TRV(X017_TAB_ADV) + w;    /* the translation's: x += 13 + w, at (x - 11, -3) */
             if (PAGE_MODE == k) x003_style_reset();
             x003_text_at(0x99 + k, win, x + TRV(X017_TAB_XOFS), TRV(X017_TAB_Y));
             w = x003_msg_width(0x99 + k);
@@ -1708,6 +1818,20 @@ ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
         break;
     case 2:
         x003_export8(win, 0, 75, 100, 0x82);
+#if OPT_SPELL_SLOTS
+        for (k = 0; k <= 3; k++) {
+            ids[k] = 0;
+            lvs[k] = 0;
+        }
+        for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {      /* as the magic page lists them */
+            v = SS_ID(unit, r, k);
+            if (v && !x002_spell_row((s16)v)[3]) {
+                ids[n] = v;
+                lvs[n] = SS_LV(unit, r, k);
+                n++;
+            }
+        }
+#else
         for (k = n = 0; k <= 3; k++) {
             ids[k] = 0;
             lvs[k] = 0;
@@ -1718,6 +1842,7 @@ ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
                 n++;
             }
         }
+#endif
         lv = lvs[PART_SEL[PAGE_MODE]];
         row = x002_spell_row(ids[PART_SEL[PAGE_MODE]]);
         if (row[7] && (!row[1] || row[1] == 2)) {
@@ -1865,6 +1990,26 @@ ORIG(0x0608C720) void x017_fc_level(u32 win, s32 unit, s32 v, u32 mode)
 #define FC_POINTS(win, unit, other, y) do { } while (0)
 #endif
 
+#if OPT_RESTORED_FRIENDSHIPS
+/* OPT_RESTORED_FRIENDSHIPS: the friendship tab's words for the restored support types (15-24; message 0x18A + type reads other texts there). Each
+ * type of the pair (sp: X013 export 6's {type, value} words) of 15 or more is a line: "+" and its value at the pair's level, then its name
+ * (types.csv, drawn as text from rf_name's four words), 13 down for the second; the originals' words are not drawn for such a pair */
+static inline __attribute__((always_inline)) void x017_rf_words(u32 win, const s32 *sp)
+{
+    u32 nm[5];
+    s32 k, y = TRV(X017_FRIEND_TEXT_Y);
+    for (k = 0; k <= 2; k += 2) {
+        if (sp[k] < 13) continue;           /* 13 (Guard) too: 14 does not occur */
+        nm[0] = nm[1] = nm[2] = nm[3] = nm[4] = 0;
+        rf_name(sp[k], nm);
+        x003_string(S_PLUS, win, 0, y);
+        x003_number(sp[k + 1], 2, win, 4, y);
+        x003_string((u32)nm, win, 24, y);
+        y += 13;
+    }
+}
+#endif
+
 /* the friendship page: part 0 its head, the members (the unit left out, ten from FR_TOP) and the stats; 1 the members
  * redrawn; 2 the supports FRIEND gives (X013 export 6: "+" and the value at the type's row); 3 the friendship level
  * (0x185 + level), 4 its words (0x18A, or 0x18A + the first type, with pairs of types 14-18). Parts 1-4 need two
@@ -1949,6 +2094,10 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
         x003_style_reset();
         if (x013_pair_support(unit, LIST[FRIEND], sp) <= 0)
             x003_text_at(0x18A, win, 0, TRV(X017_FRIEND_TEXT_Y));
+#if OPT_RESTORED_FRIENDSHIPS
+        else if (sp[0] >= 15 || sp[2] >= 15)
+            x017_rf_words(win, sp);
+#endif
         else {
             m = sp[0];
             if (m == 11 && sp[2] == 12)
@@ -2055,12 +2204,19 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
         if (v > 0) x003_text_at(v + 0xD8, win, 0, TRV(X017_DESC_Y));            /* y -1 in the translation, as below */
         break;
     case 1:
+#if OPT_SPELL_SLOTS
+        for (k = n = 0; k < SS_SLOTS && n < SS_SHOWN; k++) {
+            v = SS_ID(unit, x002_record(unit), k);
+            if (v) ids[n++] = v;
+        }
+#else
         for (k = n = 0; k <= 3; k++) {
             v = SPELL_UGETI(x002_record(unit), 36 + 2 * k);
             if (v) ids[n++] = v;
         }
+#endif
         v = ids[PART_SEL[1]];
-        if (v > 0) x003_text_at(v + 0x35C, win, 0, TRV(X017_DESC_Y));
+        if (v > 0) x003_text_at(SPELL_DESC_MSG(v), win, 0, TRV(X017_DESC_Y));
         break;
     case 2:
         if (PART_SEL[2] >= PAGE_N[2])
@@ -2353,7 +2509,7 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
 {
     s8 st[4];
     u8 *r = x002_record(unit);
-    s32 c;
+    s32 c, h = HD_ON;                           /* (OPT_SKILL_TREE: the SKILL tab's head is one line: the name only here) */
     x003_style_reset();
 #if OPT_ENEMY_STATUS
     if (*(s16 *)(r + 0x82) > 0) {               /* (the record kept: this function has no room for a second call) */
@@ -2364,7 +2520,7 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
     } else
         x003_colour(3);
     x017_name_arg(unit, 0);
-    x003_text_at(0x137, win, 4, 20);
+    x003_text_at(0x137, win, 4, h ? HD_Y1 : 20);
     x003_style_reset();
 #if OPT_ENEMY_STATUS
     c = CLS_NAME(r);
@@ -2374,13 +2530,15 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
     if (PAGE_MODE == 2)
         x017_page_range(win, unit);
     else {
+        if (!h) {
 #if OPT_ENEMY_STATUS
-        if (!ES_MON(unit))                      /* (a monster has no class: the line stays blank) */
+            if (!ES_MON(unit))                  /* (a monster has no class: the line stays blank) */
 #endif
-        x003_text_at(c + 0x19F, win, 4, 33);
-        x003_string(S_LV, win, 4, 46);
-        x003_number_style(8);
-        x003_number(r[0x13], 2, win, 46, 46);
+            x003_text_at(c + 0x19F, win, 4, 33);
+            x003_string(S_LV, win, 4, 46);
+            x003_number_style(8);
+            x003_number(r[0x13], 2, win, 46, 46);
+        }
     }
 }
 

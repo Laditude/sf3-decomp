@@ -36,8 +36,9 @@ typedef u16 spell_t;
 #define SPELL_PL_ITEM       2   /* item row +0x16 (use spell): item kind (the 9-bit word; wide items later) */
 #define SPELL_PL_MON        3   /* monster row spell slots: monster type id * 4 + slot (slot 3 the weapon spell); 32,768 types */
 #define SPELL_PL_WSPELL     4   /* weapon-spell rows (X002 0x0602F734, 5 B): the row number v */
+#define SPELL_PL_SLOTS      5   /* not u8 hi bytes: the spell slots' record extension (spell_slots.h SS_EXT_ADDR, OPT_SPELL_SLOTS): 4 bytes a pair */
 #define SPELL_PL_STATE      7   /* not a plane: the state words below, in the first bytes of the sub-block */
-/* 5-6: free */
+/* 6: free */
 
 /* The effect word (X013's x013_fx_code builds it, X014/X044's x014_effect_slot reads it) is spell | level << 8, with 0x8000 for a
  * special: 16 bits, so a wide id's high bits can't ride in it. X013 notes the full id here each time it builds a spell's word, and the

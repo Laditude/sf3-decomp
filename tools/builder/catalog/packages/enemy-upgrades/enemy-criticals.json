@@ -2,7 +2,7 @@
   "format": 2,
   "id": "enemy-criticals",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -11,8 +11,16 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "ENEMY_CRITICALS"
   },
   "x-type": "Specials",
-  "x-decided": "12 Nov 2026 (the user, item sheet + chat): a separate component from Enemy Specials; enemies (bosses too) whose special columns are blank get Critical Hit; the chance stays the engine default by number of specials; monsters on the player's side too. With both on: blank columns get Critical Hit first, then Enemy Specials remixes it like any other special (13 Nov, option a)."
+  "x-decided": "12 Nov 2026 (the user, item sheet + chat): a separate component from Enemy Specials; enemies (bosses too) whose special columns are blank get Critical Hit; the chance stays the engine default by number of specials; monsters on the player's side too. With both on: blank columns get Critical Hit first, then Enemy Specials remixes it like any other special (13 Nov, option a).",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "ENEMY_CRITICALS"
+  ],
+  "x-built": "3 Dec 2026: engine switch ENEMY_CRITICALS (decomp/include/options.h), data only, no code space: every monster record whose four specials (+0x28..+0x2B) are all blank gets Critical Hit (special 1) in the first, so X013's chance by the number of specials applies. S3: decomp/s3/x019.c includes x019_crit.h (97 of 212 records, DATA_AT lines made from the disc by tools/decomp/enemy_criticals_gen.py, ids only); S1 (101 of 142), S2 (119 of 191) and the PD (89 of 212): tools/decomp/banks_build.py over each scenario's records; the monster bank's rows (WIDE_MONSTER_IDS): tools/data/monsters.py bank_rows(criticals=True). Map objects (record +0x36 = 1: barrels, gates; 9 in S3) stay blank: they never attack. With Enemy Specials too, the remix runs on the Critical Hit like any other special (the ordered pass: this switch first). Tweak: in no preset. Off: X019 byte-identical."
 }

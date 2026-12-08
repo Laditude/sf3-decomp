@@ -143,6 +143,7 @@ class Src:
                 if s[0] in '/' : self.comments.append((m.start(), s))
                 return re.sub(r'[^\n]', ' ', s)
             self.code = MASK.sub(blank, text)
+        self.scope_starts = []
         self.scopes = []                                     # (start_line, end_line, name, orig) 1-based lines
         self.defs = {}
         self.scope_starts = []
