@@ -32,6 +32,7 @@ import cart_play as CP
 import beetle
 
 SK = 0x22421000
+SS_EXT = 0x2243F800                                     # cart_map.h CART_SS_EXT_ADDR
 FLAGS = 0x06030FA0
 CHARS = CP.CHARS
 
@@ -63,6 +64,7 @@ def main():
     ap.add_argument('image'); ap.add_argument('out')
     ap.add_argument('--cart', default='4mb', choices=('4mb', 'none'))
     ap.add_argument('--battle', type=int, default=9000)
+    ap.add_argument('--ss-ext', action='store_true', help='the image has Spell Slots with the code block: its record extension is on the cartridge (SS_EXT_ADDR 0x2243F800): 360 zero bytes at the load and after the battle (cleared at the boot, written only by x002_recompute for a spell that is there)')
     ap.add_argument('--frames', type=int, default=30000)
     ap.add_argument('--unsupported', action='store_true', help='run --cart none anyway (a cartridge image without the cartridge: see 3 above)')
     a = ap.parse_args()
@@ -100,6 +102,10 @@ def main():
         O.check(not bad, 'SK3\'s rule at the load: each force member\'s points are level - 1 (+9 / +19 after a promotion), the others none'
                          + (f' (wrong: {bad[:6]})' if bad else f' ({sum(st[c][2] for c in force)} points in all, {len(force)} members)'))
         O.say('points at the load: ' + ', '.join(f'{c}:{st[c][2]}' for c in force))
+        if a.ss_ext:
+            c0, _ = beetle.load(before)
+            e0 = c0.read_bytes(SS_EXT, 360)
+            O.check(not any(e0), f'the Spell Slots extension on the cartridge ({SS_EXT:#x}, 360 bytes) at the load: {"zeros" if not any(e0) else e0.hex()}')
     # the battle: SYNTHETIC aids (the AI flag, EXP at 99)
     seen, combats, last = {}, 0, None
     import hashlib
@@ -138,6 +144,10 @@ def main():
         bad = [(c, gained.get(c, 0), st1[c][2] - st0[c][2]) for c in range(60) if st1[c][2] - st0[c][2] != gained.get(c, 0)]
         O.check(not bad, 'every level gained gave exactly 1 point: points after - before == levels gained for all 60 characters'
                          + (f' (wrong {bad[:6]}: character, levels, points)' if bad else f' ({sum(gained.values())} levels, {sum(st1[c][2] - st0[c][2] for c in range(60))} points)'))
+        if a.ss_ext:
+            c1, _ = beetle.load(os.path.join(a.out, 'end.state'))
+            e1 = c1.read_bytes(SS_EXT, 360)
+            O.check(not any(e1), f'the Spell Slots extension on the cartridge after the battle: {"zeros (no accessory spell exists in the data of S3)" if not any(e1) else e1.hex()}')
         steps = [st1[c][0] for c in range(60)]
         O.check(all(not any(s) for s in steps), 'no step bought (nothing can be bought before the tab)')
     return CP.finish(a)
