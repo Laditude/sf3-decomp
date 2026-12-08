@@ -26,14 +26,12 @@ def main():
     ap.add_argument('--frames', type=int, default=30000); ap.add_argument('--cart', default='4mb')
     ap.add_argument('--need-exit', type=int, default=1); ap.add_argument('--after', type=int, default=1200, help='frames played after the exit scene shows')
     a = ap.parse_args()
-    a.grid = 3
-    RP.layout(3)
-    a.frames_boot = 40000
-    boot_a = types.SimpleNamespace(**{**vars(a), 'frames': 40000})
-    R = RP.Run(boot_a)
+    os.makedirs(a.out, exist_ok=True)
+    boot_a = types.SimpleNamespace(image=a.image, out=a.out, bram=a.bram, file=a.file, cart=a.cart, frames=20000, enemy=True)
+    R = P.S.boot(boot_a, os.path.join(a.out, 'boot'))         # blacksmith_play's boot: the one Gabriel's room, Load, the file
+    if not R:
+        print('FAIL not loaded'); return 1
     h = R.h
-    if not R.boot():
-        R.say('FAIL not loaded'); return finish(a, R, 1)
     start = T.where(h)
     R.say(f'loaded: scene {start}')
     scenes, errs, exit_at, f_exit = [start], [], None, None
