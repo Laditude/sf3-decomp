@@ -308,8 +308,29 @@ def item_rows():
         src = reg['sources'][it['from']]['rows']
         x = open(os.path.join(WORK, it['from'], src['file']), 'rb').read()
         o = int(src['addr'], 16) - int(src['base'], 16) + 24 * int(it['record'], 16)
-        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = x[o:o + 24]
+        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = wide_weapon_special(x[o:o + 24], it['from'])
     return bytes(out)
+
+
+def wide_weapon_special(row, disc):
+    """(8 Dec 2026, xs5) the row's weapon special (modifier kind 18) in the unified numbering. The row is the source disc's own, so
+    its value is that disc's special id: S1's Dark Rapier holds 0x26 (S1's Demon Call), which in the unified table (the engine's
+    numbering in every bank) is Das Ende; the unified Demon Call is 0x101, past a byte. With the Extension on a special past 255
+    is item modifier kind 22 with its row of the specials block's weapon table (EXTENDED_SPECIALS.md 3.3, specials_block.item_modifier);
+    a renumbered special below 256 is written as its unified id. With the Extension off the row is the disc's own (no id for 0x101)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import specials_block as sb
+    row = bytearray(row)
+    umap = sb.disc_special_map(disc)
+    for k in range(4):
+        if row[14 + 2 * k] != sb.KIND_WEAPON: continue
+        u = umap.get(row[15 + 2 * k], row[15 + 2 * k])
+        if u >= sb.FIRST_WIDE:
+            if 'EXTENDED_SPECIALS' not in on_switches(): continue
+            row[14 + 2 * k], row[15 + 2 * k] = sb.item_modifier(sb.KIND_WEAPON, u, sb.weapon_specials())
+        else:
+            row[15 + 2 * k] = u
+    return bytes(row)
 
 
 # their text and icons (12 Nov 2026; banks.h BANK_ITEM_TEXT_AT, BANK_X026_*): each from its source disc (the registry's
@@ -373,9 +394,13 @@ def item_text_hole():
 
 
 def spell_slots_ext(flags=None):
-    """(5 Dec 2026) OPT_SPELL_SLOTS on (flags, else HYBRID_EXTRA_CFLAGS): (SS_EXT_AT, SS_EXT_BYTES, 0) from the source's
-    spell_slots.h, the RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
-    if '-DOPT_SPELL_SLOTS=1' not in (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split(): return None
+    """(5 Dec 2026) OPT_SPELL_SLOTS on (flags, else HYBRID_EXTRA_CFLAGS) without the cartridge code block: (SS_EXT_AT, SS_EXT_BYTES, 0) from
+    the source's spell_slots.h, the RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
+    fl = (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split()
+    if '-DOPT_SPELL_SLOTS=1' not in fl: return None
+    # (8 Dec 2026, ssr2) with the cartridge code block in the build the extension is on the cartridge (spell_slots.h SS_EXT_ON_CART: OPT_CART_CODE,
+    # which options.h also sets for the Extended Spells, the Skill Tree and the code block's test): no reservation in 1ST
+    if any(f'-DOPT_{n}=1' in fl for n in ('CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE')): return None
     h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
     at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
     n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
