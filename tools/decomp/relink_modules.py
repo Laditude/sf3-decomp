@@ -856,6 +856,10 @@ def layout_fit(x, secs, pins, lo, hi, islands, near=None):
                 return layout_fit_(x, secs, pins, lo, hi, islands, near, specific=mode)
             except RelinkError:
                 pass
+        try:
+            layout_fit_(x, secs, pins, lo, hi, islands, near, specific='dump')     # (the failed layout's inputs to $TMP/layout_fail_<base>.json)
+        except RelinkError:
+            pass
         raise RelinkError(f'{e}; {SHUFFLE_TRIES + 2} other orders tried too (the functions an overlay '
                           f'overwrites first, the most constrained first, seeded shuffles): the functions still to place need '
                           f'{need} bytes and the free parts hold {room} (the relaxed sizes grow when '
@@ -901,6 +905,12 @@ def layout_fit_(x, secs, pins, lo, hi, islands, near=None, specific=False):
                 if a0 < a1: free.append([a0, a1])
         cur = max(cur, e)
     FIT_STATS[0] = (sum(v[0] for k, v in secs.items() if k not in place), sum(g[1] - g[0] for g in free))
+    if specific == 'dump':                             # the inputs of a layout no order places, for an offline search (ssr2, 8 Dec 2026)
+        items = [[n, sz, al, sorted(map(str, lab(int(n.split('.')[2], 16), x.c[int(n.split('.')[2], 16)]['slot']))),
+                  near.get(n)] for n, (sz, al) in secs.items() if n not in place]
+        json.dump({'base': x.base, 'lo': lo, 'hi': hi, 'free': [[g[0], g[1], sorted(map(str, lab(g[0], g[1])))] for g in free],
+                   'items': items}, open(os.path.join(os.environ.get('TMP') or tempfile.gettempdir(), f'layout_fail_{x.base:08X}.json'), 'w'))
+        raise RelinkError('finds no free part: dumped')
     if isinstance(specific, tuple) and FIT_STATS[0][0] > FIT_STATS[0][1]:
         raise RelinkError('finds no free part: the functions need more than the free parts hold')   # (no shuffle helps)
     if isinstance(specific, tuple) or specific == 'class':   # (the functions with the fewest overwriting files first)
