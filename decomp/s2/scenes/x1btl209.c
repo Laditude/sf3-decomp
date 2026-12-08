@@ -719,7 +719,7 @@ ORIG(0x0605E6F0) void f_0605E6F0(void)
   iVar2 = 3;
   x012_unit_has_held_triggers(0x44, 0x3);
   x012_cost_fill(0x14,iVar2,dVar3,iVar6,a4,a5);
-  x012_ai_move_and_act(0x44,iVar2,dVar3,iVar6,a4,a5,a6,in_pr,unaff_r14,unaff_r13,unaff_r12);
+  x012_ai_move_and_act(0x44,iVar2,dVar3,iVar6);
   iVar2 = x012_unit_path_to(0x3e,iVar2,dVar3,iVar6,a4,a5);
   *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
   x012_e36(0x3e,2);
@@ -803,7 +803,7 @@ ORIG(0x0605E6F0) void f_0605E6F0(void)
   x012_unit_is_boss(iVar2);
   x012_occ_clear();
   iVar2 = 0x15;
-  x012_monster(0x14,0x15,iVar4,iVar6,a4,a5,a6,in_pr);
+  x012_monster(0x14,0x15,iVar4,iVar6);
   x012_cost_fill(0x18,iVar2,iVar4,iVar6,a4,a5);
   x012_e19(0x14,0x80,iVar4,iVar6);
   iVar2 = 4;
@@ -815,7 +815,7 @@ ORIG(0x0605E6F0) void f_0605E6F0(void)
   x012_unit_set_ai_mode(0x3d,iVar2);
   x012_e19(0x3d,0x80,iVar4,iVar6);
   iVar2 = 0x3d;
-  x012_monster(0x15,0x3d,iVar4,iVar6,a4,a5,a6,in_pr);
+  x012_monster(0x15,0x3d,iVar4,iVar6);
   x012_cost_fill(0x18,iVar2,iVar4,iVar6,a4,a5);
   iVar2 = 4;
   x012_e36(0x15,4);
@@ -829,7 +829,7 @@ ORIG(0x0605E6F0) void f_0605E6F0(void)
   x012_unit_has_held_triggers(0x14, 0x1);
   x012_cost_fill(0x18,iVar2,iVar4,iVar6,a4,a5);
   iVar2 = 0x15;
-  x012_monster(0x14,0x15,iVar4,iVar6,a4,a5,a6,in_pr);
+  x012_monster(0x14,0x15,iVar4,iVar6);
   x012_cost_fill(0x10,iVar2,iVar4,iVar6,a4,a5);
   x012_e19(0x14,0x80,iVar4,iVar6);
   iVar2 = 4;
@@ -837,11 +837,11 @@ ORIG(0x0605E6F0) void f_0605E6F0(void)
   x012_unit_set_ai_mode(0x3d,iVar2);
   x012_e19(0x3d,0x80,iVar4,iVar6);
   iVar2 = 0x15;
-  x012_monster(0x14,0x15,iVar4,iVar6,a4,a5,a6,in_pr);
+  x012_monster(0x14,0x15,iVar4,iVar6);
   x012_cost_fill(0x10,iVar2,iVar4,iVar6,a4,a5);
-  x012_monster(0x14,0x3d,iVar4,iVar6,a4,a5,a6,in_pr);
+  x012_monster(0x14,0x3d,iVar4,iVar6);
   iVar2 = 0x3d;
-  x012_monster(0x15,0x3d,iVar4,iVar6,a4,a5,a6,in_pr);
+  x012_monster(0x15,0x3d,iVar4,iVar6);
   x012_cost_fill(0x10,iVar2,iVar4,iVar6,a4,a5);
   iVar2 = 1;
   x012_unit_has_held_triggers(0x3d, 0x1);
@@ -894,7 +894,7 @@ ORIG(0x0605FCB8) void f_0605FCB8(void)
   
   iVar1 = x002_flag_test(0x852);
   if (iVar1 != 0) {
-    x012_ai_return_home_ex(0x3100000,-1,0x4200000,1,in_pr,unaff_r9);
+    x012_ai_return_home_ex(0x3100000,-1,0x4200000,1);
     *(undefined2 *)((*(volatile u32 *)0x0603CA80) + 2) = 0;
     x012_occ_clear();
     a3 = 0x300000;
