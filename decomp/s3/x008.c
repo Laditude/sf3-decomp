@@ -2658,7 +2658,7 @@ ORIG(0x0605907C) s32 x008_info_panel(s32 u, s32 mode)
         lv = SS_LV(u, x002_record_stub(u), i);
         if (sp) {
             x017_level_marks(MW(5), 0x0605C9F0 + 112 * i, lv, 44, 17 + 24 * i, 0);
-            x003_text_at(sp + 0x4D2, MW(5), 6, -2 + 24 * i);
+            x003_text_at(SPELL_MENU_NAME_MSG(sp), MW(5), 6, -2 + 24 * i);
         }
     }
     return 0;
@@ -3105,7 +3105,7 @@ ORIG(0x0605A06C) NO_TABLES s32 x008_list_draw(u32 win, s32 *list, s32 x, s32 y, 
         if (mode == 1 || mode == 3)
             src = ((u32 *)MEM32(0x0606803C))[*it];
         if (mode == 2 || mode == 4)
-            src = ((u32 *)MEM32(0x06068030))[*it] + 0x12A48;
+            src = ((u32 *)SPELL_ICON_TAB(MEM32(0x06068030)))[*it] + 0x12A48;
         s1st_decompress(src + 0x002D0000, 0x060BE480);
         x021_icon_compose(0x060BE180, 0x060BE480, *it == 0);
         if (mode == 1 || mode == 3)

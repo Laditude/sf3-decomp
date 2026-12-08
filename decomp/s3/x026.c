@@ -8,6 +8,7 @@
 #include "config_page.h"   /* OPT_SORT_HQ_BY_LEVEL's order (CFG_SORT) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon asks before the depot takes it (round 92 BS13 B) */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: the face's four spells through the accessor (SS_ID, SS_LV) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 
 /* 1ST */
 #define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
@@ -128,7 +129,7 @@
 #define S_MAXMP             0x0607C8F0              /* "MAXMP" */
 
 /* the module's tables (after the code) */
-#define SPELL_ICONS         ((u32 *)(OPT_SCENARIO_BANKS ? BANK_X026_SPELL_ICONS : 0x0607D62C))     /* the spells' icons: offsets into 0x002E2A48 */
+#define SPELL_ICONS         ((u32 *)SPELL_ICON_TAB(OPT_SCENARIO_BANKS ? BANK_X026_SPELL_ICONS : 0x0607D62C))     /* the spells' icons: offsets into 0x002E2A48 */
 #define ITEM_ICONS          ((u32 *)(OPT_SCENARIO_BANKS ? BANK_X026_ITEM_ICONS : 0x0607D758))     /* the items' icons: offsets into 0x002D0000 */
 #define DOT_IMG             0x0607DC08              /* an 8 x 8 image */
 /* the depot's windows (in the module's data) */

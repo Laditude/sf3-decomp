@@ -21,7 +21,12 @@
  *            +3 flags: bit 0 split damage among the targets; bits 1-3 the after-hit status (0 none, 1-7: X013's own status
  *               routines, numbered by phase 4)
  *            +4 the after-hit status of level 1-4 (4 bytes) when it differs by level (0: the flags' status; phase 3, spells_block.py)
- *   +1528  to the range's end: free
+ *   +1528  free
+ *   +1536  (phase 5, 7 Dec 2026) the menu icon table, 128 x u32, when the u16 at +4 is 1: the spell id's ITEM_CG.DAT offset, relative to
+ *          0x002E2A48 (the base the game's own table uses: a picture at address A is entry A - 0x002E2A48, mod 2^32, so a picture on the
+ *          cartridge is as reachable as one in ITEM_CG.DAT); ids 0-73 hold the game's own offsets, 74-76 the PD's pictures, 77-127 a
+ *          game picture or a recipe's picture appended to _CART.BIN (tools/data/spell_icons.py)
+ *   +2048  the range's rest: free (the file's part ends here)
  * An id with no row (switch on, but no block: no cartridge, a block without this magic, or an id at or past N)
  * answers with the game's spell 0's row and "behaves as 0 / looks as 0 / no flags": the spell does nothing.
  *
@@ -62,6 +67,10 @@
 #define SPL_BLOCK_ADDR          CART_SPELL_ROWS_ADDR
 #define SPL_MAGIC               0x53504C31u             /* 'SPL1': the version is in the magic (a new layout, a new magic) */
 #define SPL_OFS_COUNT           6
+#define SPL_OFS_ICON_FLAG       4                       /* u16: 1 when the block carries the icon table (phase 5) */
+#define SPL_OFS_ICONS           1536                    /* the icon table: 128 x u32 to the end of the file's sector */
+#define SPL_ICON_N              128
+#define SPL_ICON_BASE           0x002E2A48u             /* the table's entries are offsets from here (X011's 0x2D0000 + 0x12A48) */
 #define SPL_OFS_RECS            16
 #define SPL_OFS_EXTRA           (SPL_OFS_RECS + SPELL_EXT_N * SPELL_REC_BYTES)      /* 1096 */
 #define SPL_EXTRA_BYTES         8
@@ -78,6 +87,7 @@ _Static_assert(SPL_BLOCK_ADDR == 0x22420000, "registry_spells.h: the spell rows 
 _Static_assert(SPL_BLOCK_USED == 1528, "registry_spells.h: the block's layout is no longer EXTENDED_SPELLS.md 3.1's 1,528 bytes");
 _Static_assert(SPL_BLOCK_USED <= CART_SPELL_ROWS_BYTES, "registry_spells.h: the block is larger than its range in cart_map.h");
 _Static_assert(SPELL_EXT_FIRST + SPELL_EXT_N - 1 == SPELL_ID_MAX, "registry_spells.h: ids 74-127");
+_Static_assert(SPL_BLOCK_USED <= SPL_OFS_ICONS && SPL_OFS_ICONS + 4 * SPL_ICON_N == 2048, "registry_spells.h: the icon table fills the file's sector after the rows");
 
 #define SPELL_INL static inline __attribute__((always_inline))
 
@@ -222,6 +232,28 @@ SPELL_INL s32 spell_x(s32 id, s32 f)
 #define SPX_SPLIT(id)           (OPT(EXTENDED_SPELLS) ? SPELL_X(id, SPL_X_FLAGS) & SPL_F_SPLIT : 0)
 #define SPX_AFTER(id, lv)       (OPT(EXTENDED_SPELLS) ? SPELL_X(id, 12 + ((lv) & 3)) : 0)
 
+/* phase 5 (7 Dec 2026, xs6): the menu icon table. The game's tables (X011's and X021's through the data word 0x06068030, X026's, X032's and
+ * the PD's) hold 74 entries (the PD's 77); the block's holds 128, so with the switch on every reader takes its table from here: SPELL_ICON_TAB(game)
+ * is the block's table (SPL_OFS_ICONS) when the cartridge, the block's magic and its icon flag are there, else the module's own (a build that
+ * runs without the cartridge keeps the game's icons for ids 0-73). On the Saturn one call of X003's helper x003_spell_icons (the readers are
+ * in a dozen modules and scenes, none with room for the test), on the PC the inline body. With the switch off it is the module's table. An
+ * entry is an offset from SPL_ICON_BASE: the readers add 0x2D0000 + 0x12A48 and decompress from there, and a picture on the cartridge is
+ * entry = address - SPL_ICON_BASE (mod 2^32) */
+SPELL_INL const u32 *spell_icon_table(const u32 *game)
+{
+    const u8 *b = spell_cart_block();
+    if (!b || *(const volatile u16 *)(b + SPL_OFS_ICON_FLAG) != 1) return game;
+    return (const u32 *)(b + SPL_OFS_ICONS);
+}
+#define SPELL_ICONS_AT          0x06038898                  /* x003_spell_icons: a HELPER in the dead tail of x003_task's slot, after x003_spell_x (0x06038850) */
+#ifdef PLATFORM_PC
+#define SPELL_ICON_TAB(game)    (OPT(EXTENDED_SPELLS) ? spell_icon_table((const u32 *)(game)) : (const u32 *)(game))
+#else
+#define SPELL_ICON_TAB(game)    (OPT(EXTENDED_SPELLS) ? CALLF(SPELL_ICONS_AT, const u32 *, (const u32 *))((const u32 *)(game)) : (const u32 *)(game))
+#endif
+/* the same as an address word, for the scenes that add the index to the module's data word */
+#define SPELL_ICON_TAB_ADDR(game)   ((u32)(__UINTPTR_TYPE__)SPELL_ICON_TAB(game))
+
 /* the whole row of any id 0-127 (below 74: X002's table; past 127: spell 0's row, as the original reads ids past 255) */
 SPELL_INL u8 *spell_row(s32 id)
 {
@@ -244,6 +276,8 @@ SPELL_INL u8 *spell_row(s32 id)
 #define SPELL_AFTER(id)         (OPT(EXTENDED_SPELLS) ? spell_after(id) : 0)
 #define SPELL_NAME_MSG(id)      (OPT(EXTENDED_SPELLS) ? ((s32)(id) < SPELL_EXT_FIRST ? SPELL_MSG_NAME_GAME + (s32)(id) \
                                                           : SPELL_MSG_NAME_EXT + (s32)(id) - SPELL_EXT_FIRST) : bank_spell_msg(id))
+/* the menus' own readers (phase 5): the original wrote 0x4D2 + spell there (not bank_spell_msg), so the switch-off form is that, byte for byte */
+#define SPELL_MENU_NAME_MSG(id) (OPT(EXTENDED_SPELLS) ? SPELL_NAME_MSG(id) : (s32)(id) + SPELL_MSG_NAME_GAME)
 #define SPELL_DESC_MSG(id)      (OPT(EXTENDED_SPELLS) ? ((s32)(id) < SPELL_EXT_FIRST ? SPELL_MSG_DESC_GAME + (s32)(id) \
                                                           : SPELL_MSG_DESC_EXT + (s32)(id) - SPELL_EXT_FIRST) : SPELL_MSG_DESC_GAME + (id))
 

@@ -282,7 +282,7 @@ def build_cart(job, switches, work, modules):
         spl = os.path.join(out, 'spells.bin')
         if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'spells_block.py'), spl], cwd=app_paths.REPO) or not os.path.isfile(spl):
             raise Failed(wording.t('msg.build.the_spell_block_could_not_be_made'))
-        cmd += ['--spells', spl]
+        cmd += ['--spells', spl] + (['--spell-icons', os.path.join(out, 'spells.pics')] if os.path.isfile(os.path.join(out, 'spells.pics')) else [])
     if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, CART)):
         raise Failed(wording.t('msg.build.the_cartridge_code_block_could_not'))
     return os.path.join(out, CART)

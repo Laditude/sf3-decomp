@@ -83,7 +83,7 @@ void x002_rare_init(void);
 
 /* unit records (0xB0 bytes; ENGINE_NOTES "Unit records") */
 #define CHAR_REC(id)  (0x06033BE0 + (id) * 0xB0)    /* characters 0-59 */
-#define MON_REC(id)   (0x0602BAA0 + (id) * 0xB0)    /* monsters 0x80-0xBB (0x060312A0 on) */
+#define MON_REC(id)   (NUMBER(0x0602BAA0) + (id) * 0xB0)    /* monsters 0x80-0xBB (0x060312A0 on) */
 #define SCRATCH_REC   ((u32 *)0x06030EF0)           /* unit 127: a record copy (exports 34, 35) */
 
 /* event flags: 512 bytes, flag f in byte (f & 0xFFF) >> 3, bit f & 7 */

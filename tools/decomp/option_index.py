@@ -173,6 +173,37 @@ def index(cache=None, root=DECOMP):
     return {k: out[k] for k in sorted(out)}
 
 
+LIB_RE = re.compile(r'^LIB\(\s*(\w+)\s*,\s*(0x[0-9A-Fa-f]+)\s*\)\s*(.*)$')
+
+
+def lib_funcs(root=DECOMP, names=None):
+    """(8 Dec 2026, xs6c) the library functions that test a switch: {switch: {disc: [function name, ...]}}. A LIB block of a scene
+    library (decomp/<d>/scenes/lib*.c; a block runs to the next line that is "}") is linked into every scene file that carries a
+    copy of it, so a switch tested inside one changes those files although none of their own C names it (index() lists only
+    the library file). `scenes.py where NAME` says which files carry a block (fitcheck.scene_files asks). The name is the
+    function's own, as scenes.py's Library reads it (the word before the first parenthesis of the signature, attributes skipped)."""
+    names = header_names(root) if names is None else names
+    out = {}
+    for path, rel in _files(root):
+        kind, disc, fn = _kind(rel)
+        if kind != 'lib': continue
+        lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
+        i = 0
+        while i < len(lines):
+            m = LIB_RE.match(lines[i])
+            if not m:
+                i += 1; continue
+            j = i
+            while j < len(lines) and lines[j].rstrip() != '}': j += 1
+            sig = re.sub(r'__attribute__\s*\(\(.*?\)\)', ' ', m.group(3) or lines[i + 1])
+            nm = re.search(r'(\w+)\s*\(', sig)
+            if nm:
+                for o in file_options('\n'.join(lines[i:j + 1]), names):
+                    out.setdefault(o, {}).setdefault(disc, []).append(nm.group(1))
+            i = j + 1
+    return out
+
+
 def tested(idx, name):
     """True when some C tests the switch NAME"""
     r = idx.get(name)

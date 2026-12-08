@@ -160,6 +160,11 @@ static inline int sf3_pc_wait_tick(s32 *c, const char *site)
  * then popped in the jump's delay slot). Expands to nothing. */
 #define KEEPR0(addr)
 
+/* a number that looks like an address inside a function the C replaces but is only a value (a returned constant, the
+ * base of an array that is never read at that address): hybrid.py's CKEEP skips it, so the original code there isn't
+ * kept as an island. NUMBER(0x0603A9A2) is the number itself. */
+#define NUMBER(x) (x)
+
 /* a function whose caller expects MACH and MACL as they were (SGL's vertical-blank handlers 0x0600407E and
  * 0x060041D4, called through a dispatcher that saves r0-r7, PR and GBR only): hybrid.py starts its section with a
  * wrapper that pushes MACH, MACL and PR, calls the C and pops them (no stack arguments then). Expands to nothing. */
