@@ -1250,6 +1250,34 @@
 #define OPT_FIX_ACID_BREATH_ELEMENT 0
 #endif
 
+/* The Poison element, element 7 (the spell pack; the owner, 24 Nov 2026: "leaving room for the 8th which I think would be a Poison
+ * element as part of the spell pack mod"; Book2, 6 Dec 2026). The data already has it and nothing read it: a spell row's element
+ * byte 7, the class rows' and monster records' eighth resistance (record +0x23 -> current +0x94, x002_recompute's eight), the
+ * element table's eighth column (X013 0x06086A40 + 8 x row + 7, x013_element_mod). X013's damage path takes 7 as it is
+ * (x013_power_0 / 1 / 2, x013_power_heal: element_mod's column 7, U_RESIST's +0x94; no clamp to 0-6). The switch adds:
+ *  - X002 data (decomp/include/poison_element.h, generated from data/spells/poison_element.csv): the element byte of the owner's
+ *    Poison spells among the game's ids (Charm 0x0F, Antidote 0x14, Acid Breath 0x24, Demon King 0x3F); Acid Breath's is
+ *    FIX_ACID_BREATH_ELEMENT's byte, which the switch takes over;
+ *  - X017 x017_ri_rows (with RESISTANCE_ICONS): the eighth column, the Poison icon over record +0x94 ("Psn" when the bank's icon
+ *    block has no Poison icon);
+ *  - X003 x003_char: a ninth icon code, ICON_POISON (text_icons.h), its LUT row in the icon block's +7;
+ *  - the text step (tools/text/item_text.py): the Poison icon in the icon block (tools/text/poison_icon.py; the owner's round 95,
+ *    1A: the game's Poison status skull, S3's status icon 6, recoloured to greens and centred in the element icons' 16 x 16
+ *    square, made at build time from the player's S3 disc);
+ *  - the HQ Bestiary (decomp/s3/bestiary.c, with HQ_BESTIARY; round 95, 2A): the main screen's resistance row has eight columns
+ *    of 38 from x 8, Poison last (X019 row +0x13) under its icon (psn_head: "Psn" without it); the record's MAGIC tab an eighth
+ *    word "Psn" after "Drk" (the gaps shrink from 5 only if the eight would pass the page);
+ *  - the build's data pass (tools/data/poison_res.py; hybrid.py poison_pass, banks_build.py poison_modules / battle_builds / the
+ *    monster bank's rows): every class row and monster record whose Poison resistance is 0 (all, on the four discs) gets the
+ *    average of its own Dark, Wind and Ice, rounded to the nearest percent (the owner's SPL9, 6 Dec 2026), from the player's disc;
+ *  - X002 x002_load / x002_carry_over (x002_poison_fill): a loaded or carried game's characters whose base Poison (+0x23) is 0
+ *    get the same average of their base Dark, Wind and Ice, then their stats recomputed (a game saved before the switch).
+ * Poison resistance changes Poison damage only, as each element's does (the owner's SPL10 A; it does not lower the chance of the
+ * poison status). Cartridge-only (round 93: the spell expansion needs the RAM cartridge). Catalog poison-element */
+#ifndef OPT_POISON_ELEMENT
+#define OPT_POISON_ELEMENT 0
+#endif
+
 /* X006 0x06046F44 (x006_shade_tiles, the map block's tile shading), X002 0x0602A9AC (x002_members, a force's unit list scan), X012
  * 0x060747EC (x012_side_units, the units of a side) and 0x06070AD8 (x012_cost_fill, the move-range flood fill): the same results
  * (the same bytes written, the same values returned) by cheaper code: fewer and wider stores, the shading's tile classes and

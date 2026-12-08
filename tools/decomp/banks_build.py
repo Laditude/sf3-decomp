@@ -611,6 +611,33 @@ def criticals_on():
     return '-DOPT_ENEMY_CRITICALS=1' in OPT_FLAGS.split()
 
 
+def poison_on():
+    """OPT_POISON_ELEMENT (options.h; the owner's SPL9): Poison resistance 0 -> the average of Dark, Wind and Ice (tools/data/poison_res.py)"""
+    return '-DOPT_POISON_ELEMENT=1' in OPT_FLAGS.split()
+
+
+def poison_res():
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import poison_res as pr
+    return pr
+
+
+def poison_modules(folder, rep=None):
+    """(OPT_POISON_ELEMENT) the formula on FOLDER's class and monster modules (X033, X031, X046, X044, X019; S3's layout: the relinked
+    modules, the PD's own) in place; the lines said (and added to REP). The relink starts from the originals, so hybrid.poison_pass
+    (on the packed build) does not reach them"""
+    if not poison_on(): return
+    pr = poison_res()
+    for n in sorted(set(pr.CLASS_PLACES) | set(pr.MONSTER_PLACE)):
+        p = os.path.join(folder, n)
+        if not os.path.isfile(p): continue
+        data = bytearray(open(p, 'rb').read())
+        line = pr.module(n, data)
+        open(p, 'wb').write(data)
+        print(line, flush=True)
+        if rep is not None: rep.append(line)
+
+
 def flag_set():
     return sorted(OPT_FLAGS.split())
 
@@ -727,6 +754,9 @@ def fresh_new():
     # copy without it stopped every scene and module build); sh_noalign.py: relink_modules imports it (23 Nov 2026)
     for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py', 'classify_check.py', 'option_index.py', 'sh_noalign.py', 'parjobs.py'):
         shutil.copy2(os.path.join(ROOT, 'tools', 'decomp', f), os.path.join(NEW, 'tools', 'decomp', f))
+    # (6 Dec 2026) hybrid.py's poison_pass loads tools/data/poison_res.py (OPT_POISON_ELEMENT's Poison resistance)
+    os.makedirs(os.path.join(NEW, 'tools', 'data'), exist_ok=True)
+    shutil.copy2(os.path.join(ROOT, 'tools', 'data', 'poison_res.py'), os.path.join(NEW, 'tools', 'data', 'poison_res.py'))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(os.path.join(ROOT, 'decomp'), dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
@@ -1058,6 +1088,7 @@ def relink(a):
         out = os.path.join(BANKS, OPT_OUT, 'relinked')
         clear_stamp(out)
         n = dataonly_modules(os.path.join(BANKS, NEWOUT, 'modules'), out)
+        poison_modules(out)
         stamp(out)
         write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())
         print(f'{n} relinked, 0 not: [] (data-only stand-ins)')
@@ -1103,6 +1134,7 @@ def relink(a):
     if ss_ext and '1ST' in bad:
         sys.exit(f'OPT_SPELL_SLOTS: 1ST did not relink, so the spell slots\' RAM at {ss_ext[0]:08X} is code in the packed 1ST')
     json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
+    poison_modules(out)                              # (OPT_POISON_ELEMENT: the class rows' and monster records' Poison resistance)
     stamp(out)
     write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())     # (with the start scenes: the build record)
     print(f'{len(man)} relinked, {len(bad)} not: {sorted(bad)}')
@@ -1111,6 +1143,7 @@ def relink(a):
         import pd_base                               # takes in place of S3's relinked ones: their screens and saves
         pd_base.own(list(pd_base.OWN), os.path.join(BANKS, OPT_OUT, 'pd_own'),   # are the PD's
                     includes=[os.path.join(NEW, 'decomp', 'include')], c_dir=os.path.join(NEW, 'decomp', 'pd'))
+        poison_modules(os.path.join(BANKS, OPT_OUT, 'pd_own'))      # (the PD's own X044 holds class rows: 0x2AC8)
         write_cflags(os.path.join(BANKS, OPT_OUT, 'pd_own'), os.environ['HYBRID_EXTRA_CFLAGS'].split())
 
 
@@ -1602,7 +1635,7 @@ def mbank_file(ids, j, rep):
         if bad: sys.exit(f'{SCEN} battle {bid}: monster ids {[hex(p) for p in bad]} are no type of the master table')
         rows = []
         for p in ps:
-            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on(), criticals=criticals_on())[0]
+            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on(), criticals=criticals_on(), poison=poison_on())[0]
             row.update(type_id=p, legacy_id=p)                  # the battle file's own id (its placement) as the key
             if own:
                 lk = {k: v for k, v in row.get('look', {}).items() if k not in ('miss_kind', 'scale')}
@@ -1723,6 +1756,8 @@ def battle_builds(bd, img, rep, ids=None, names=None):
     s3recs = s3x19[at19:at19 + 76 * 212]
     if kraken_slow_on() and not wide_on():      # the relinked X019 with the option (x019.c DATA_AT; with WIDE_MONSTER_IDS
         s3recs = kraken_slow(s3recs, 'S3')      # the fix is in the monster bank's rows instead, and x019.c leaves it out)
+    if poison_on():                             # (the relink step's pass: poison_modules)
+        s3recs = poison_res().monster_table(s3recs)[0]
     if struct.unpack_from('>I', x19, 0)[0] != 0x060A0EB0 or nmon > 212 or (not dataonly.on() and x19[at19:at19 + 76 * 212] != s3recs):   # (data-only: the stand-in's records are the original's)
         sys.exit('X019\'s build has no stats table of 212 records at 0x060A0EB0 (as S3\'s, with the build\'s options)')
     recs = bd[so:so + 76 * nmon]                    # the port's bank data: the scenario disc's records as they are
@@ -1735,6 +1770,9 @@ def battle_builds(bd, img, rep, ids=None, names=None):
         was = recs
         recs = monsters.enemy_criticals_table(recs)
         rep.append(f'X019: OPT_ENEMY_CRITICALS: {sum(was[o:o + 76] != recs[o:o + 76] for o in range(0, len(recs), 76))} of {nmon} records get Critical Hit')
+    if poison_on():                                  # (OPT_POISON_ELEMENT, the owner's SPL9: tools/data/poison_res.py)
+        recs, n = poison_res().monster_table(recs)
+        rep.append(f'X019: OPT_POISON_ELEMENT: {n} of {nmon} of {SCEN}\'s records get Poison resistance = the average of Dark, Wind and Ice')
     x19[at19:at19 + 76 * nmon] = recs
     nit = 0                                          # S1's own items in the records (weapon, accessory, items, drop)
     for m in range(nmon):

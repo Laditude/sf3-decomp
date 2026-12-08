@@ -610,16 +610,16 @@ Record: X002 item row (x002_item_row 0x0602BC48: 0x0602D54C + 24 x id). The Engi
 | `eff2` | u8 | effectiveness type 2: 1 Sword, 2 Lance, 3 Axe/Mace, 4 Bow, 5 Magic, 6 Holy, 7 Demon, 8 Vandal (the weapon triangle and creature lists) | +12; X013 0x06081754 |
 | `eff2_name` | info |  |  |
 | `eff2_power` | u8 | damage added when effectiveness 2 applies | +13 |
-| `mod1_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +14; X002 recompute 0x0602AB00 |
+| `mod1_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. poison), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +14; X002 recompute 0x0602AB00 |
 | `mod1_name` | info |  |  |
 | `mod1_value` | s8 | its value: signed for the stat kinds; for kind 17 the weapon_spells row and for kind 18 the special id (written unsigned) | +15 |
-| `mod2_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +16; X002 recompute 0x0602AB00 |
+| `mod2_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. poison), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +16; X002 recompute 0x0602AB00 |
 | `mod2_name` | info |  |  |
 | `mod2_value` | s8 | its value: signed for the stat kinds; for kind 17 the weapon_spells row and for kind 18 the special id (written unsigned) | +17 |
-| `mod3_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +18; X002 recompute 0x0602AB00 |
+| `mod3_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. poison), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +18; X002 recompute 0x0602AB00 |
 | `mod3_name` | info |  |  |
 | `mod3_value` | s8 | its value: signed for the stat kinds; for kind 17 the weapon_spells row and for kind 18 the special id (written unsigned) | +19 |
-| `mod4_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +20; X002 recompute 0x0602AB00 |
+| `mod4_kind` | u8 | stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, 7 HP regen, 8 MP regen, 9-16 resistances (earth .. poison), 17 weapon spell (value = weapon_spells row), 18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3) | +20; X002 recompute 0x0602AB00 |
 | `mod4_name` | info |  |  |
 | `mod4_value` | s8 | its value: signed for the stat kinds; for kind 17 the weapon_spells row and for kind 18 the special id (written unsigned) | +21 |
 | `use_spell` | id/hex 8 | the spell it casts when used (0 none) (refers to spells) | +22 |
@@ -955,7 +955,7 @@ Record: X033 class row (x033_class_row 0x06078594: 0x06079030 + 123 x n, -1 ends
 | `res_wind` | s8 | wind resistance, percent (record +0x20) | +0x63 |
 | `res_light` | s8 | light resistance, percent (record +0x21) | +0x64 |
 | `res_dark` | s8 | dark resistance, percent (record +0x22) | +0x65 |
-| `res_unused` | s8 | unused resistance, percent (record +0x23) | +0x66 |
+| `res_poison` | s8 | poison resistance, percent (record +0x23) (read with the Poison element, POISON_ELEMENT, whose build sets a 0 to the average of Dark, Wind and Ice: tools/data/poison_res.py; nothing reads it without) | +0x66 |
 | `slow_pct` | u8 | Slow: defence and agility lowered by this % of the base (record +0x4E) | +0x67 |
 | `boost_pct` | u8 | Boost (Support): raised by this % (record +0x4F) | +0x68 |
 | `element_row` | u8 | row of element_bonus (magic bonus per element) (record +0x50) (refers to element_bonus) | +0x69; X013 0x06086A40 |
@@ -1039,7 +1039,7 @@ Record: X019 monster record (0x060A0EB0 + 0x4C x id; X012 0x0607534C copies +0..
 | `res_wind` | s8 | wind resistance, percent | +0x10 |
 | `res_light` | s8 | light resistance, percent | +0x11 |
 | `res_dark` | s8 | dark resistance, percent | +0x12 |
-| `res_unused` | s8 | unused resistance, percent (not read: no eighth element) | +0x13 |
+| `res_poison` | s8 | poison resistance, percent (read with the Poison element, POISON_ELEMENT, whose build sets a 0 to the average of Dark, Wind and Ice: tools/data/poison_res.py; nothing reads it without) | +0x13 |
 | `spell1` | id/hex 8 | spell slot 1 (refers to spells) | +0x14 |
 | `spell1_name` | info |  |  |
 | `spell1_level` | u8 | its level (1-4) | +0x15 (unit +0x25) |
@@ -1169,7 +1169,7 @@ Key: id.
 | `wind` | s8 | magic bonus for wind spells | X013 0x06086A40 + 8 x row (S1 0x06086E70 + 32 x row); X013 0x06081A54 |
 | `light` | s8 | magic bonus for light spells | X013 0x06086A40 + 8 x row (S1 0x06086E70 + 32 x row); X013 0x06081A54 |
 | `dark` | s8 | magic bonus for dark spells | X013 0x06086A40 + 8 x row (S1 0x06086E70 + 32 x row); X013 0x06081A54 |
-| `unused` | s8 | magic bonus for unused spells (not read: no eighth element) | X013 0x06086A40 + 8 x row (S1 0x06086E70 + 32 x row); X013 0x06081A54 |
+| `poison` | s8 | magic bonus for poison spells (read with the Poison element, POISON_ELEMENT; nothing reads it without) | X013 0x06086A40 + 8 x row (S1 0x06086E70 + 32 x row); X013 0x06081A54 |
 
 ### weapon_ranks
 
