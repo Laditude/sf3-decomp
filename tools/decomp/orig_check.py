@@ -481,10 +481,10 @@ def load_allow(path):
     return j['entries'] if isinstance(j, dict) else j
 
 
-def apply_allow(pieces, entries):
+def apply_allow(pieces, entries, template=None):
     """sets Piece.allow; returns (pieces no entry allows, entries that matched nothing and are not declared, declared entries
     that matched nothing). An entry: file (a regular expression, whole name or its last part), kind ('A|B' or empty), lo, hi
-    (hex; a piece inside), size (optional list of exact piece sizes), reason, waits; 'optional': true for an entry only some templates need (not reported stale), 'declared': true with 'bytes' for code the
+    (hex; a piece inside), size (optional list of exact piece sizes), reason, waits; 'optional': true for an entry only some builds need (never reported stale), 'in': the templates whose images must match it (stale is reported only there; default every template), 'declared': true with 'bytes' for code the
     tool cannot see (the register calls it data) but that is known to stay"""
     hit = [0] * len(entries)
     bad = []
@@ -498,7 +498,7 @@ def apply_allow(pieces, entries):
                 p.allow = e; hit[i] += 1
                 break
         if p.allow is None: bad.append(p)
-    stale = [e for i, e in enumerate(entries) if not hit[i] and not e.get('declared') and not e.get('optional')]
+    stale = [e for i, e in enumerate(entries) if not hit[i] and not e.get('declared') and not e.get('optional') and (not e.get('in') or template in e['in'])]
     declared = [e for i, e in enumerate(entries) if e.get('declared')]
     return bad, stale, declared
 
@@ -527,7 +527,7 @@ def main(argv=None):
     os.makedirs(a.tmp, exist_ok=True)
     pieces, notes, nfiles, rec = check(os.path.abspath(a.cue), a.tmp, a.cover)
     entries = load_allow(a.allow)
-    bad, stale, declared = apply_allow(pieces, entries)
+    bad, stale, declared = apply_allow(pieces, entries, rec.get('template'))
     area = collections.defaultdict(lambda: collections.Counter())
     for p in pieces: area[p.area][p.kind] += p.size
     print(f'{os.path.basename(a.cue)}: template {rec.get("template")}, built {rec.get("built")}, {nfiles} code files checked')
