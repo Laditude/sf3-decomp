@@ -904,7 +904,7 @@ ORIG(0x0603A958) u32 mv_pos_time(u32 *a, s32 *out1, s32 *out2)
     if (st == -1 || st == 0) {
         *out2 = -1;
         *out1 = -1;
-        return 0x0603A9A2;
+        return NUMBER(0x0603A9A2);
     }
     if (st == 2 || st == 3) {
         *out2 = 0;
@@ -991,7 +991,7 @@ ORIG(0x0603B09C) u32 mv_pos_time_rate(u32 *a, s32 *out1, s32 *out2)
         if (mv3_w(B, 48) != 0) {
             *out2 = -1;
             *out1 = -1;
-            return 0x0603B0F2;
+            return NUMBER(0x0603B0F2);
         }
         xa = mv3_w(B, 0xA0) + mv_pos_scaled_c(a);
     }
