@@ -1036,6 +1036,23 @@ The aim: every byte the Saturn build ships that is code comes from C, with the o
 - **Phases to finish**: (1) make the shipped base use the C everywhere it exists (EFFECT.BIN blocks, the driver, the packed scenes, the false-CKEEP leftovers), (2) C for what has none (the dead-code leftovers named above, the SGL assembly the Saturn build keeps), (3) drop the original code from the shipped image so only data comes from the disc.
 - **Owner questions**: asked, DC1-DC7 on the sheet; not answered here.
 
+### The "all from C" check (`tools/decomp/orig_check.py`, 8 Dec 2026)
+
+`python -I tools/decomp/orig_check.py "D:/SF3Sync/img/NAME/SF3Sync Definitive.cue" [--list] [--csv OUT.csv]` reports the ORIGINAL CODE a built image still carries, per shipped file: range, bytes, kind, why. It reads the image, the build record beside it (`NAME.sf3sync.json`, `build.files`: each built file's stage, layout, build output and map) and the build's work folder (`build_work/.../banks`), plus the register of code and data (`Work/decomp_build/<disc>/.../classify`) and the player's discs at run time; nothing from a disc is stored in the repository. Images the builder or a nightly step wrote with per-file records qualify (the Definitive all-in-one, the Standalone S1 / S2); the single-scenario S3 recipe records only the commit.
+
+How a file is read:
+
+| Shipped as | Original code counted |
+|---|---|
+| relinked (`relink_modules.py` / `relink.py` map) | the header before the first function, the data islands, the tail; an island the map calls "original code" is `CODE-RECORDED`; register code in the others is `CODE-IN-DATA` (the register could not tell code from data), `CODE-HIDDEN` (kept as data but shaped like a function), `CODE-SUSPECT` (a data island over 64 bytes or more of code the traces ran: the false-CKEEP signature) |
+| packed (hybrid report `FILE.txt`) | slots the report says "kept original" (`CODE-KEPT`), register code no slot covers (`CODE-NOT-IN-C`: the 68-byte block-copy tail the packed S3 scene files keep) |
+| not built (EFFECT.BIN blocks, SOUND.ENV, X004, IP.BIN) | `CODE-NOT-REBUILT`: the file's code as the disc has it (EFFECT.BIN: per block from `effects.py cover`; a block that differs from the disc counts only its soft-float and no-C functions) |
+| linked / driver (layer, bestiary, campaign select, the 68K driver) | none |
+
+Every piece must lie inside an entry of the allow list `tools/decomp/orig_check_allow.json` (file as a regular expression, kind, address range, optional exact sizes, reason, what it waits on: the owner question DC1-DC7 or the phase P1-P9). Addresses are memory addresses for the engine and scene files, file offsets for EFFECT.BIN, SOUND.ENV and IP.BIN. A piece outside the list is `NOT ALLOWED` and the exit status is 1; an entry that matches nothing is `STALE` (the thing it waited on is done: delete it; `--fail-stale` makes it an error). `"declared": true` entries name original code the register calls data (so the tool cannot see it) with its size; they are counted separately in the summary. The last line is the one for a run summary: `original code: N bytes in M files, all allowed`. The nightly step `orig_check` (after `img_s1` and `img_s2`) runs it on both images and fails on a piece outside the list.
+
+Limits: code the register calls data and nothing shows as a function (a table-like dead block) is invisible, hence the declared entries; identical-to-the-disc runs are looked for in register code only (`CODE-SAME-AS-DISC`, 256 bytes or more, since a small function can compile to the disc's instructions).
+
 ## Status
 
 | Module | Functions in C | Checked |
