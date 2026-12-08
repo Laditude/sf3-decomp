@@ -1228,7 +1228,8 @@ def main():
     elif a.cmd == 'build': build(names, parallel=True)
     elif a.cmd == 'links': sys.exit(1 if links(names) else 0)
     elif a.cmd == 'cover': cover(names)
-    else: where(a.args[0])
+    else:
+        for x in a.args: where(x)           # (8 Dec 2026) several at once: fitcheck's scene list asks for every LIB function a switch is in
 
 
 if os.environ.get('SCENES_DISC'): set_disc(os.environ['SCENES_DISC'])

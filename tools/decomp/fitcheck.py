@@ -154,14 +154,33 @@ def check_one(target, a, out, results):
 SCENE_DISCS = {'S1': ('S1',), 'S2': ('S2',), 'ALL': ('S1', 'S2', 'S3')}
 
 
-def scene_files(target, given):
-    """{disc: [NAME.BIN]} of the target's scene files whose C tests one of GIVEN (the switches --with / --enable add)"""
+def scene_files(target, given, env=None, errs=None):
+    """{disc: [NAME.BIN]} of the target's scene files that a switch GIVEN (the switches --with / --enable add) changes: those whose
+    own C tests one (option_index scenes) and (8 Dec 2026, xs6c) those that carry a library function that tests one (option_index
+    lib_funcs: a LIB block is linked into every file with a copy of it, `scenes.py where` lists them; Extended Spells phase 5's
+    spell icon read in s1_rinoin_06062238 reached X1S_RM23 and the fitcheck never built it). ENV: the environment the scene
+    builds run in (the analysis cache, the work folder); None: the carriers are not asked (only the files with their own C).
+    A failed `where` is added to ERRS (a list) and the run fails: a file we can't rule out is not skipped"""
     import option_index
     idx, out = option_index.index(), {}
     for o in given:
         for disc, names in ((idx.get(o.split('=')[0]) or {}).get('scenes') or {}).items():
             if disc in SCENE_DISCS[target]:
                 out.setdefault(disc, set()).update(n + '.BIN' for n in names)
+    if env is not None:
+        libs = option_index.lib_funcs()
+        for disc in SCENE_DISCS[target]:
+            fns = sorted({f for o in given for d, L in (libs.get(o.split('=')[0]) or {}).items() if d in ('S3', disc) for f in L})
+            if not fns: continue
+            r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'scenes.py'), '--disc', disc, 'where', *fns],
+                               cwd=ROOT, env=dict(env, SCENES_CACHE=env.get('BANKS_CACHE', env.get('SCENES_CACHE', ''))),
+                               capture_output=True, text=True)
+            if r.returncode:
+                if errs is not None: errs.append(f'{disc}: scenes.py where {" ".join(fns)} failed: {(r.stdout + r.stderr).strip()[-300:]}')
+                continue
+            for ln in r.stdout.splitlines():
+                m = re.match(r'^\s+(X1\w+\.BIN)\s+[0-9A-F]{8}\s*$', ln)
+                if m: out.setdefault(disc, set()).add(m.group(1))
     return {k: sorted(v) for k, v in sorted(out.items())}
 
 
@@ -171,7 +190,9 @@ def scene_check(target, sw, given, banks, env, eall, log):
     each file, S3 the files the packing keeps functions of original, as all_s3_scenes): (ok, lines), one line a file.
     A file fits when its packed build keeps every function in C, or its relink was made (the image then takes that).
     Scene files no given switch changes are not built (the plain fitcheck builds none)"""
-    files = scene_files(target, given)
+    errs = []
+    files = scene_files(target, given, eall if target == 'ALL' else env, errs)
+    if errs: return False, [f'scene files: NOT LISTED: {e}' for e in errs]
     if not files: return True, [f'scene files: none of {TEMPLATES[target][1] if target != "ALL" else "S1, S2, S3"} tests {", ".join(given)}']
     open(log, 'wb').close()
     tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
