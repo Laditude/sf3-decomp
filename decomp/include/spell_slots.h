@@ -92,7 +92,20 @@ typedef struct { spell_t id; u8 lv; } ss_entry_t;
 #else
 #define SS_EXT_AT           0x06020B04     /* 1ST's relinked room: the 360 bytes before its island at 0x06020C6C (no pin or island there in the builds checked, 5 Dec) */
 #define SS_EXT_BYTES        360            /* 60 characters x 3 pairs x 2 bytes */
+/* With the cartridge code block in the build (OPT_CART_CODE, which the Extended Spells, the Skill Tree and the test bring: cartridge-only builds, the
+ * cartridge is there or the boot resets) the 360 bytes are the code range's last 2 KB on the cartridge instead (cart_map.h CART_SS_EXT_ADDR,
+ * cache-through; cleared once at the boot by 1st.c s1st_cd_init, as 1ST's reservation is zero in the file), and 1ST keeps its room for code (8 Dec
+ * 2026, ssr2: with every cartridge switch and the retail debug mode on, the 360 bytes left its relink 300 short). Without it: 1ST's reservation
+ * (banks_build.spell_slots_ext). Same bytes, same layout, same lifetime (the boot to the next reset) either way */
+#include "cart_map.h"
+#if OPT_CART_CODE
+#define SS_EXT_ON_CART      1
+#define SS_EXT_ADDR         CART_SS_EXT_ADDR
+_Static_assert(SS_EXT_BYTES <= CART_SS_EXT_BYTES, "spell slots: the extension past the cartridge range reserved for it");
+#else
+#define SS_EXT_ON_CART      0
 #define SS_EXT_ADDR         SS_EXT_AT
+#endif
 #define SS_EXT_PAIR         2              /* u8 id, u8 level */
 #define SS_EXT_UNITS        SS_CHARS
 #endif

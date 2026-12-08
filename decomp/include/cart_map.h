@@ -51,7 +51,10 @@
 #define CART_BATTLE_UNIT_BYTES  64                      /* a unit's timed effects (P7 sets the layout); 4 KB of the 6 */
 #define CART_CODE_ADDR          0x22424000
 #define CART_CODE_BYTES         0x1C000
-#define CART_RC_ADDR            0x22440000              /* 1st.c RC_HDR */
+#define CART_SS_EXT_BYTES       0x800                   /* the code range's LAST 2 KB are not the block's (_CART.BIN stays under CART_CODE_USABLE): Spell Slots' record */
+#define CART_CODE_USABLE        (CART_CODE_BYTES - CART_SS_EXT_BYTES)  /* extension when the build has the cartridge code block (spell_slots.h SS_EXT_ADDR, 360 B of them; ssr2, 8 Dec 2026) */
+#define CART_SS_EXT_ADDR        (CART_CODE_ADDR + CART_CODE_USABLE)    /* 0x2243F800, cache-through; cleared once at the boot (1st.c s1st_cd_init) */
+#define CART_RC_ADDR           0x22440000              /* 1st.c RC_HDR */
 #define CART_RC_END             0x227F0000              /* 1st.c RC_END */
 #define CART_END                0x22800000
 
