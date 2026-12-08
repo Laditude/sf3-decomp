@@ -24,7 +24,7 @@ undefined4 f_0605E628(void);
 undefined4 f_0605E65C(void);
 undefined4 f_0605E674(void);
 undefined4 f_0605E68C(void);
-void f_0605E6A4(undefined4 param_1);
+void f_0605E6A4(undefined4 param_1,undefined4 param_2);
 void f_0605EBD4(void);
 void f_0605ED24(void);
 void f_0605EE88(void);
@@ -205,11 +205,12 @@ ORIG(0x0605E68C) undefined4 f_0605E68C(void)
   return uVar1;
 }
 
-ORIG(0x0605E6A4) void f_0605E6A4(undefined4 param_1)
+ORIG(0x0605E6A4) void f_0605E6A4(undefined4 param_1,undefined4 param_2)
 {
   int iVar1;
   
-  f_0605FF0C();
+  /* 2026-12-08 (wc1): the original hands its r4 and r5 straight on to f_0605FF0C (0x0605E6A8: mov r4,r8 in the delay slot, r5 untouched; FF0C does mov r5,r8). The draft took one parameter and called it with none, so r5 reached FF0C only while GCC happened to leave it in place (on the PC: garbage). All 14 callers already pass two. */
+  f_0605FF0C(param_1,param_2);
   f_0605FF84(param_1);
   iVar1 = f_0605FE74(param_1);
   *(undefined1 *)(iVar1 + 0x5c) = 0;

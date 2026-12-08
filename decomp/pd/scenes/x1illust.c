@@ -446,7 +446,8 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),4);
   s1st_fade_wait();
   if ((*(volatile s32 *)0x060670E4) != (*(volatile u32 *)0x060670F8)) {
-    ((s32 (*)())f_0605F260)(param_1);
+    /* 2026-12-08 (wc1): the original's call (0x0605EA2C) holds r5 = the word it just compared, [0x060670E4]; f_0605F260 reads two parameters and the draft passed one */
+    ((s32 (*)())f_0605F260)(param_1,(*(volatile s32 *)0x060670E4));
   }
   s1st_set_sys_byte(-5,2);
   (*(volatile u32 *)0x060670E8) = 0xffc00000;
