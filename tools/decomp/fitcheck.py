@@ -141,7 +141,7 @@ def check_one(target, a, out, results):
         rep = report(target, mode, banks, log, bad, secs)
         if mode == 'on' and given and (bad is None or not bad.startswith(('copy', 'layer'))):
             t1 = time.time()
-            ok, lines = scene_check(target, sw, given, banks, env, eall, os.path.join(d, 'scenes_log.txt'))
+            ok, lines = scene_check(target, sw, given, banks, env, eall, os.path.join(d, 'scenes_log.txt'), a.scene)
             if lines:
                 rep = (rep[0] and ok, rep[1][:-1] + lines + [f'{secs / 60:.1f} min, the scene files {(time.time() - t1) / 60:.1f} min'])
         with lock:
@@ -154,30 +154,65 @@ def check_one(target, a, out, results):
 SCENE_DISCS = {'S1': ('S1',), 'S2': ('S2',), 'ALL': ('S1', 'S2', 'S3')}
 
 
-def scene_files(target, given):
-    """{disc: [NAME.BIN]} of the target's scene files whose C tests one of GIVEN (the switches --with / --enable add)"""
+def scene_files(target, given, env=None, errs=None):
+    """{disc: [NAME.BIN]} of the target's scene files that a switch GIVEN (the switches --with / --enable add) changes: those whose
+    own C tests one (option_index scenes) and (8 Dec 2026, xs6c) those that carry a library function that tests one (option_index
+    lib_funcs: a LIB block is linked into every file with a copy of it, `scenes.py where` lists them; Extended Spells phase 5's
+    spell icon read in s1_rinoin_06062238 reached X1S_RM23 and the fitcheck never built it). ENV: the environment the scene
+    builds run in (the analysis cache, the work folder); None: the carriers are not asked (only the files with their own C).
+    A failed `where` is added to ERRS (a list) and the run fails: a file we can't rule out is not skipped"""
     import option_index
     idx, out = option_index.index(), {}
     for o in given:
         for disc, names in ((idx.get(o.split('=')[0]) or {}).get('scenes') or {}).items():
             if disc in SCENE_DISCS[target]:
                 out.setdefault(disc, set()).update(n + '.BIN' for n in names)
+    if env is not None:
+        libs = option_index.lib_funcs()
+        for disc in SCENE_DISCS[target]:
+            fns = sorted({f for o in given for d, L in (libs.get(o.split('=')[0]) or {}).items() if d in ('S3', disc) for f in L})
+            if not fns: continue
+            # one `where` a function (scenes.py takes one name; it is a port-stamp file: an edit of it makes every port stale, 8 Dec 2026)
+            for fn in fns:
+                r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'scenes.py'), '--disc', disc, 'where', fn],
+                                   cwd=ROOT, env=dict(env, SCENES_CACHE=env.get('BANKS_CACHE', env.get('SCENES_CACHE', ''))),
+                                   capture_output=True, text=True)
+                if r.returncode:
+                    if errs is not None: errs.append(f'{disc}: scenes.py where {fn} failed: {(r.stdout + r.stderr).strip()[-300:]}')
+                    continue
+                for ln in r.stdout.splitlines():
+                    m = re.match(r'^\s+(X1\w+\.BIN)\s+[0-9A-F]{8}\s*$', ln)
+                    if m: out.setdefault(disc, set()).add(m.group(1))
     return {k: sorted(v) for k, v in sorted(out.items())}
 
 
-def scene_check(target, sw, given, banks, env, eall, log):
+def scene_check(target, sw, given, banks, env, eall, log, extra=()):
     """(26 Nov 2026, wide352p1b) the scene files whose C tests a switch --with / --enable adds, built as the target's
     image builds them (banks_build.py `new <disc> --opt --files`: packed with the run's flags, then relinked: S1 / S2
     each file, S3 the files the packing keeps functions of original, as all_s3_scenes): (ok, lines), one line a file.
     A file fits when its packed build keeps every function in C, or its relink was made (the image then takes that).
     Scene files no given switch changes are not built (the plain fitcheck builds none)"""
-    files = scene_files(target, given)
+    errs = []
+    files = scene_files(target, given, eall if target == 'ALL' else env, errs)
+    if errs: return False, [f'scene files: NOT LISTED: {e}' for e in errs]
+    for x in extra:                                  # --scene DISC:NAME: built as well
+        disc, _, n = x.partition(':')
+        if disc in SCENE_DISCS[target] and n == '*': files[disc] = ['*']       # the whole disc, as the image builds it
+        elif disc in SCENE_DISCS[target] and n:
+            files[disc] = sorted(set(files.get(disc, [])) | {n if n.endswith('.BIN') else n + '.BIN'})
     if not files: return True, [f'scene files: none of {TEMPLATES[target][1] if target != "ALL" else "S1, S2, S3"} tests {", ".join(given)}']
     open(log, 'wb').close()
     tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
     ok, lines = True, []
     for disc, names in files.items():
         scen = TEMPLATES[target][1] if disc == 'S3' else disc
+        if names == ['*']:       # (8 Dec 2026, xs6c) every file at once, in the build's worker pool: a file can fail there and not alone
+            rc = run(tool + ['new', disc, '--opt', '--scenario', scen, '--switches', ','.join(sw)], eall if target == 'ALL' else env, log)
+            bl = os.path.join(banks, 'new_opt', disc, 'build.log')
+            tail = open(bl, encoding='utf-8', errors='replace').read().strip().splitlines()[-1:] if os.path.isfile(bl) else ['no build.log']
+            ok &= rc == 0
+            lines.append(f'scene {disc} (the whole disc): {"FIT" if rc == 0 else "FAILED (" + str(tail[0])[:120] + "; see " + bl + ")"}')
+            continue
         run(tool + ['new', disc, '--opt', '--files', ','.join(names), '--scenario', scen, '--switches', ','.join(sw)],
             eall if target == 'ALL' else env, log)
         out = os.path.join(banks, 'new_opt', disc + '_files')
@@ -293,6 +328,8 @@ def main(argv=None):
     ap.add_argument('--parallel', type=int, default=2)
     ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')
     ap.add_argument('--enable', default='', help='ITEM[,ITEM]: catalog items on beside the defaults (retail-debug-mode)')
+    ap.add_argument('--scene', default='', help='DISC:NAME[,DISC:NAME]: scene files (X1S_RM23) built as well as the listed ones, with the --with / --enable '
+                    'switches on (a file the list should have named: the proof the list is wrong; 8 Dec 2026)')
     ap.add_argument('--sync', action='store_true', help='ALL with the Synchronology (banks_build.py BANKS_SYNC=1: the catalog item '
                     'chronological-cut, on by default in the builder): its switch tables, cuts and split battles (the '
                     'continuation record in X007) laid out too')
@@ -300,6 +337,7 @@ def main(argv=None):
     a.enable = [i.strip() for i in a.enable.split(',') if i.strip()]
     a.targets = [t.upper() for t in a.targets] or ['S1', 'S2', 'ALL']
     a.with_ = [w.strip().upper() for w in a.with_.split(',') if w.strip()]
+    a.scene = [x.strip().upper() for x in a.scene.split(',') if x.strip()]
     for t in a.targets:
         if t not in TEMPLATES: ap.error(f'{t}: one of {" ".join(TEMPLATES)}')
     if a.sync:                                       # (30 Nov 2026) the bank build's table rules, at once (b3_img stopped on one)

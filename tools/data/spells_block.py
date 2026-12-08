@@ -2,7 +2,8 @@
 the spell ids 74-127 as the one block x002_spell_row reads from the 4 MB cartridge's SPELL_ROWS range, and the texts (names and
 descriptions) the bank pass puts in every text bank.
 
-    python -I tools/data/spells_block.py OUT.BIN [--csv FILE] [--merged DIR] [--text OUT.json]   the block (whole sectors)
+    python -I tools/data/spells_block.py OUT.BIN [--csv FILE] [--merged DIR] [--text OUT.json] [--no-icons]   the block (whole sectors) and, with
+                                                                           the discs' files, OUT.pics: the pictures of the new icons (phase 5)
     python -I tools/data/spells_block.py --check [--csv FILE] [--merged DIR] [--font S3|BANKFILE]   the CSV's problems and warnings
     python -I tools/data/spells_block.py --show FILE                                              what a block holds
     python -I tools/data/spells_block.py --limits [--csv FILE]                                    the Builder's limits line
@@ -18,6 +19,10 @@ their rows come from the merged spells table (sf3sync ids 0x4A-0x4C: the records
 Block (registry_spells.h): +0 'SPL1', +6 u16 N (ids 74 .. 73 + N have a row), +16 the records (20 B), +1096 the extra rows (8 B: behaves
 as, animation spell, animation levels 4 x 2 bits, flags bit 0 split / bits 1-3 the after-hit status, then +4..+7 the after-hit status
 of level 1-4 when it differs by level (0: the flags'). The file is padded to whole sectors (one, 2,048 B) and is at most 4,096 B.
+Phase 5 (7 Dec 2026): +4 u16 1 and +1536 the menu icon table, 128 x u32 (tools/data/spell_icons.py: the game's offsets for 0-73, the plan's for
+74-127; a new picture's entry is a marker that cart_build.py turns into its address once it has placed the pictures: `relocate`), and
+OUT.pics beside the block, the pictures those entries name. Without the S3 files (or with --no-icons) the flag stays 0: the menus keep
+the game's table.
 After-hit numbering (AFTER, phase 4 confirms it against X013's status routines): 1 weak poison, 2 strong poison, 3 paralysis,
 4 slow, 5 confuse, 6 frozen feet.
 
@@ -33,6 +38,7 @@ from common import WORK_DATA
 
 CSV = os.path.join(HERE, '..', '..', 'data', 'spells', 'extended_spells.csv')
 MAGIC, SECTOR = b'SPL1', 2048
+OFS_ICON_FLAG, OFS_ICONS, N_ICONS = 4, 1536, 128           # registry_spells.h SPL_OFS_ICON_FLAG, SPL_OFS_ICONS, SPL_ICON_N
 FIRST, LAST, NEW_FIRST, N_MAX = 74, 127, 77, 54            # registry_spells.h SPELL_EXT_FIRST, SPELL_ID_MAX, SPELL_NEW_FIRST, SPELL_EXT_N
 OFS_COUNT, OFS_RECS, OFS_EXTRA, REC, XTRA = 6, 16, 16 + 54 * 20, 20, 8
 BLOCK_USED, BLOCK_MAX = OFS_EXTRA + N_MAX * XTRA, 0x1000   # 1528, CART_SPELL_ROWS_BYTES
@@ -130,8 +136,9 @@ def width_fn(font):
     return lambda s: item_text.text_width(x5lib.text_to_codes(s), w)
 
 
-def build(rows, merged=None, width=None, game_levels=None):
-    """the CSV's rows -> (block bytes padded to sectors, texts {id: (name, description)}, problems, warnings, summary)"""
+def build(rows, merged=None, width=None, game_levels=None, icons=None):
+    """the CSV's rows -> (block bytes padded to sectors, texts {id: (name, description)}, problems, warnings, summary). ICONS: the 128-entry
+    menu icon table (spell_icons.build) or None"""
     bad, warn = [], []
     ids = {}
     for r in rows:
@@ -174,10 +181,25 @@ def build(rows, merged=None, width=None, game_levels=None):
         if OFS_RECS + (k + 1) * REC <= len(out): out[OFS_RECS + k * REC:OFS_RECS + (k + 1) * REC] = recs[i]
         out[OFS_EXTRA + k * XTRA:OFS_EXTRA + (k + 1) * XTRA] = xtra[i]
     out += bytes(-len(out) % SECTOR)
+    if icons is not None:
+        if len(icons) != N_ICONS: bad.append(f'the icon table has {len(icons)} entries, not {N_ICONS}')
+        else:
+            struct.pack_into('>H', out, OFS_ICON_FLAG, 1)
+            struct.pack_into(f'>{N_ICONS}I', out, OFS_ICONS, *icons)
     if len(out) > SECTOR: bad.append(f'the block is {len(out)} bytes: _CART.BIN carries one sector ({SECTOR}), the range holds {BLOCK_MAX}')
     summary = dict(built=len(built), ids_used=len(ids), waiting=waiting, top=top, rows=n, bytes=len(out), new_ids=LAST - NEW_FIRST + 1,
                    pd_rows=len(pd))
     return bytes(out), texts, bad, warn, summary
+
+
+def relocate(block, pics_addr):
+    """the block with the icon table's appended-picture markers resolved: the pictures file sits at PICS_ADDR (a cartridge address)"""
+    if len(block) < OFS_ICONS + 4 * N_ICONS or struct.unpack_from('>H', block, OFS_ICON_FLAG)[0] != 1: return bytes(block)
+    import spell_icons
+    t = spell_icons.relocate(list(struct.unpack_from(f'>{N_ICONS}I', block, OFS_ICONS)), pics_addr)
+    out = bytearray(block)
+    struct.pack_into(f'>{N_ICONS}I', out, OFS_ICONS, *t)
+    return bytes(out)
 
 
 def limits_line(s):
@@ -191,7 +213,7 @@ def show(path):
     d = open(path, 'rb').read()
     if d[:4] != MAGIC: print('not a spell block'); return 1
     n = struct.unpack_from('>H', d, OFS_COUNT)[0]
-    print(f'{MAGIC.decode()} N {n} ({len(d)} bytes)')
+    print(f'{MAGIC.decode()} N {n} ({len(d)} bytes)' + (f', icon table: {struct.unpack_from(">H", d, OFS_ICON_FLAG)[0]}' if len(d) >= OFS_ICONS + 4 * N_ICONS else ''))
     for k in range(n):
         r, x = d[OFS_RECS + k * REC:OFS_RECS + (k + 1) * REC], d[OFS_EXTRA + k * XTRA:OFS_EXTRA + (k + 1) * XTRA]
         print(f'{FIRST + k}: {r.hex()} | {x.hex()}')
@@ -208,6 +230,8 @@ def main():
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--limits', action='store_true')
     ap.add_argument('--show')
+    ap.add_argument('--no-icons', action='store_true', help='no menu icon table (the flag stays 0)')
+    ap.add_argument('--work', help='the folder holding S3/ITEM_CG.DAT, X011.BIN, X003.BIN (and PD/ for the Premium Disc icons)')
     a = ap.parse_args()
     if a.show: return show(a.show)
     gl = None
@@ -216,14 +240,32 @@ def main():
         try:
             gl = {num(r['sf3sync_id']): num(r['levels']) for r in csv.DictReader(open(os.path.join(mg, 'spells.csv'), encoding='utf-8-sig', newline='')) if num(r['sf3sync_id']) < 74}
         except OSError: gl = None
-    data, texts, bad, warn, s = build(read_csv(a.csv), mg, width_fn(a.font) if a.font else None, gl)
+    table, pics, irep = None, b'', []
+    if not a.no_icons:
+        import spell_icons
+        try:
+            s3, pd, src = spell_icons.sources(a.work)
+            table, pics, irep, ibad = spell_icons.build(spell_icons.read_plan(), s3, pd, src)
+        except OSError as e:
+            print(f'note: no menu icon table ({e})')
+            ibad = []
+        for b in ibad: print('PROBLEM:', b)
+        if ibad: return 1
+    data, texts, bad, warn, s = build(read_csv(a.csv), mg, width_fn(a.font) if a.font else None, gl, table)
     for w in warn: print('warning:', w)
+    if table is not None: print(f'menu icons: the table of {N_ICONS} entries, {sum(1 for e in table if e & 0x80000000)} new pictures ({len(pics)} bytes)')
     for b in bad: print('PROBLEM:', b)
     print(limits_line(s))
     if a.limits or a.check: return 1 if bad else 0
     if bad: return 1
     if a.text: json.dump({str(k): list(v) for k, v in texts.items()}, open(a.text, 'w', encoding='utf-8'), indent=1)
-    if a.out: open(a.out, 'wb').write(data)
+    if a.out:
+        open(a.out, 'wb').write(data)
+        pp = os.path.splitext(a.out)[0] + '.pics'
+        if os.path.exists(pp): os.remove(pp)
+        if table is not None and pics: open(pp, 'wb').write(pics)
+        if irep:
+            with open(os.path.splitext(a.out)[0] + '.icons.txt', 'w', encoding='utf-8', newline='\n') as f: f.write('\n'.join(irep) + '\n')
     return 0
 
 
