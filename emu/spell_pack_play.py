@@ -119,6 +119,7 @@ def battle(r, a, say, jobs, changed, x014_head, out, plant=True):
     handlers = crash_handlers.fault_ranges(h.read)
     t0, cur, still, lastpic, stop, fault = None, h.r32(CUR_UNIT), 0, None, f'--frames {a.frames} reached', None
     last_turn = 0
+    brow = None                                 # the battle's scene row, read at the first unit turn (T.where)
     in_c, idle, starts, k = False, 0, [], 0
     def shot(n):
         try: h.screenshot(os.path.join(out, n + '.png'))
@@ -166,6 +167,8 @@ def battle(r, a, say, jobs, changed, x014_head, out, plant=True):
         if u != cur and (u < 60 or 0x80 <= u < 0xC0):
             if t0: close(t0)
             cur = u; last_turn = f
+            if brow is None:
+                w0 = T.where(h); brow = w0[1] if w0 else None
             t0 = dict(unit=u, frame=f, mp0=h.read(rec(u) + 0x84, 1)[0], reset=False, job=None) if u < 60 else None
         if t0:
             j = t0['job']
@@ -227,13 +230,16 @@ def battle(r, a, say, jobs, changed, x014_head, out, plant=True):
         if still >= 3600: stop = f'STOPPED: the same picture for 3,600 frames at frame {f}'; break
         if f - last_turn >= 6000:                   # 6 Dec 2026: the first ON run sat on "CD READ ERROR!" (a changing picture)
             shot('stalled')
-            alive = [x for x in range(0x80, 0xC0) if h.read(rec(x) + 0x99, 1)[0] and h.r16(rec(x) + 0x82)]
-            say(f'  stall check at frame {f}: PC {T.master_pc(h):08X}, enemies alive {len(alive)}, picture still for {still} frames, '
-                f'X014 combat {"on" if in_c else "off"}')
-            if not alive and not in_c:
+            # (8 Dec 2026, coordinator: spvstall's rerun said "enemies alive 6/7" in the palace town: the monster records keep their
+            # HP after the battle, so the battle's end is read from the scene row instead, as poison_element_play.py does)
+            w = T.where(h)
+            say(f'  stall check at frame {f}: PC {T.master_pc(h):08X}, scene row {w[1] if w else None} (the battle\'s {brow}), '
+                f'picture still for {still} frames, X014 combat {"on" if in_c else "off"}')
+            if brow is not None and w and w[1] != brow and not in_c:
                 # 8 Dec 2026 (spvstall): the save's battle was won and the game went on to a town (SFORCE33_09: the palace, "Nothing found..."
                 # from the auto input's A presses; the picture keeps changing). Not a hang: the save has no more fights to cast in.
-                stop = f'BATTLE OVER: no enemy left, no combat scene, no unit\'s turn for 6,000 frames at frame {f} (stalled.png); the casts not reached stay NOT CAST'
+                stop = (f'BATTLE OVER: the game left the battle (scene row {brow} -> {w[1]}), no combat scene, no unit\'s turn for 6,000 frames '
+                        f'at frame {f} (stalled.png); the casts not reached stay NOT CAST')
                 break
             fault = stop = f'STALLED: no unit\'s turn for 6,000 frames at frame {f} (stalled.png)'; break
         if plant and all(x.done for x in jobs) and not (t0 and t0['job']): stop = f'every cast done at frame {f}'; break
