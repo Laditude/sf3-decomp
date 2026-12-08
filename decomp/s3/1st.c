@@ -13,6 +13,8 @@
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the wish FPV_STATE off at a soft reset */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: s1st_ss_slot, s1st_ss_list (the accessor's HELPERs) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: s1st_bs_sparkle (the Temper sparkle's HELPER) */
+#include "registry_spells.h"   /* OPT_EXTENDED_SPELLS: s1st_spell_row_ext, s1st_spell_rows_install (X002's inline bodies, as HELPERs) */
+#include "skill_state.h"       /* OPT_SKILL_TREE: s1st_sk_clear (x002_new_game's clear, as a HELPER) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -2916,6 +2918,45 @@ __attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump
 ORIG(0x06018108) s32 s1st_ss_list(s32 unit, ss_entry_t *list)
 {
     return ss_list(unit, s1st_x002_record(unit), list);
+}
+
+/* the accessory spell (slot 5) of x002_recompute (spell_slots.h ss_acc_set; ws 0 clears the slot). With every cartridge switch on, X002 was 124 bytes
+ * over its region (8 Dec 2026, ssr1: 1ST had 1,396 spare), so the code is here, once. In sl_cmd85's dead tail (the sound library's
+ * command 0x85, 0x06018270: slot 436 bytes, its C 184; no switch changes it), 144 bytes from 0x0601832C, then s1st_spell_row_ext (84) */
+HELPER(0x0601832C)
+ORIG(0x0601832C) void s1st_ss_acc(s32 unit, const u8 *r, const u8 *ws, s32 v)
+{
+    ss_acc_set(unit, r, ws, v);
+}
+#endif
+
+/* X002's three inline bodies of the cartridge switches, here as HELPERs (8 Dec 2026, ssr1: with Spell Slots on top X002 was 124 bytes over
+ * its region, 1ST had 1,396 spare; the same code, called). s1st_spell_row_ext follows s1st_ss_acc in sl_cmd85's tail (0x060183C0, 84 bytes of the 100 left),
+ * s1st_spell_rows_install is in sl_cmd0E's (0x06018158: slot 216, C 100; 0x060181C0, 84 bytes of 116) and s1st_sk_clear in sl_seq_release's
+ * (0x06017DC0: slot 140, C 84; 0x06017E18, 40 bytes of 52). No switch changes those three hosts. All four sit whole in their tails, as the
+ * accessor's two (spell_slots_test.py splices their bytes from a relinked 1ST) */
+#if OPT_EXTENDED_SPELLS
+/* the 20-byte row of an id 74-127 (registry_spells.h spell_row_ext): the cartridge block's, or the game's spell 0 row */
+HELPER(0x060183C0)
+ORIG(0x060183C0) u8 *s1st_spell_row_ext(s32 id)
+{
+    return spell_row_ext(id);
+}
+
+/* the Extended Spells' rows copied in from the code block's tail (spell_rows_install; x002_main, after the block is loaded) */
+HELPER(0x060181C0)
+ORIG(0x060181C0) void s1st_spell_rows_install(void)
+{
+    spell_rows_install();
+}
+#endif
+
+#if OPT_SKILL_TREE
+/* the skill state on the cartridge cleared (skill_state.h sk_clear; x002_new_game, with the cartridge present) */
+HELPER(0x06017E18)
+ORIG(0x06017E18) void s1st_sk_clear(void)
+{
+    sk_clear();
 }
 #endif
 

@@ -41,6 +41,7 @@
  *   SS_GET(unit, k)          (on) id | level << 16 in one call
  *   SS_LIST(unit, list)      (on) the 8-entry list into ss_entry_t list[8]; returns the filled count
  *   SS_EXT_SET(unit, k, id, lv)  (on) store a kept slot (5-7) of a character: the recompute (5), the merchant (6), skills (7)
+ *   SS_ACC_SET(unit, r, ws, v)   (on) the recompute's accessory spell (slot 5): 1ST's HELPER s1st_ss_acc (ws 0: clear the slot)
  *
  * Where the slots beyond the record live (the "storage choice", SS10 B: the record grows into the 201-block save's room):
  * the record's extension, 3 pairs {id, level} a character (slots 5, 6, 7), 6 bytes x 60 characters = 360 bytes, in a
@@ -165,6 +166,32 @@ SS_INL s32 ss_list(s32 unit, const u8 *r, ss_entry_t *list)
 #define SS_ID(unit, r, k)           ((spell_t)SS_GET(unit, k))
 #define SS_LV(unit, r, k)           ((u8)(SS_GET(unit, k) >> 16))
 #define SS_EXT_SET(unit, k, id, lv) ss_ext_set((s32)(unit), (s32)(k), (u32)(id), (u32)(lv))
+
+/* the accessory spell (slot 5) of a character's record r (x002_recompute: its code moved out of X002, which the cartridge switches
+ * had left 124 bytes short with this switch, 8 Dec 2026, ssr1): ws = the weapon-spell row of the accessory's modifier 17 (its four
+ * breakpoint spells ws[1..4], the levels for weapon skill 0-3; an accessory has no weapon skill) and v the modifier's value, or
+ * ws 0: the slot cleared (the recompute's first step). The breakpoint by the wearer's level (record +0x13) and tier: 1 below level 10
+ * unpromoted, 2 from level 10 unpromoted, 3 from level 10 promoted once (P1), 4 from level 20 P1 and always in the second promotion
+ * (SS_ACC_P2_BP). A 0 at the breakpoint: the highest non-zero below it; none: the slot stays as it was */
+SS_INL void ss_acc_set(s32 unit, const u8 *r, const u8 *ws, s32 v)
+{
+    s32 i, lv;
+    if (!ws) {
+        ss_ext_set(unit, SS_K_ACCESSORY, 0, 0);
+        return;
+    }
+    lv = CLS_REC(r);
+    i = CLS_GT71(lv) ? SS_ACC_P2_BP : CLS_GT31(lv) ? (r[0x13] >= 20 ? 4 : r[0x13] >= 10 ? 3 : 2) : (r[0x13] >= 10 ? 2 : 1);
+    for (; i > 1 && !ws[i]; i--) ;
+    if (ws[i]) ss_ext_set(unit, SS_K_ACCESSORY, SPELL_XGET(SPELL_PL_WSPELL, v, &ws[0]), ws[i]);
+}
+/* on the Saturn 1ST's HELPER s1st_ss_acc (the one copy of this code: X002 calls it); the PC has the code inline */
+#ifdef PLATFORM_PC
+#define SS_ACC_SET(unit, r, ws, v)  ss_acc_set((s32)(unit), (r), (ws), (s32)(v))
+#else
+#define SS_ACC_AT           0x0601832C
+#define SS_ACC_SET(unit, r, ws, v)  CALLF(SS_ACC_AT, void, (s32, const u8 *, const u8 *, s32))((s32)(unit), (r), (ws), (s32)(v))
+#endif
 
 #endif  /* OPT_SPELL_SLOTS */
 

@@ -167,6 +167,18 @@ SPELL_INL void spell_rows_install(void)
 #define SPELL_ROWS_INSTALL()    spell_rows_install()
 #endif
 
+/* The two as calls of 1ST's HELPERs (1st.c s1st_spell_row_ext, s1st_spell_rows_install; 1ST is resident whenever X002 runs): X002 had no room
+ * for their inline bodies with the cartridge switches and Spell Slots together (8 Dec 2026, ssr1). The PC has the bodies inline */
+#ifdef PLATFORM_PC
+#define SPELL_ROW_EXT_CALL(id)      spell_row_ext(id)
+#define SPELL_ROWS_INSTALL_CALL()   SPELL_ROWS_INSTALL()
+#else
+#define SPELL_ROW_EXT_AT            0x060183C0
+#define SPELL_ROWS_INSTALL_AT       0x060181C0
+#define SPELL_ROW_EXT_CALL(id)      CALLF(SPELL_ROW_EXT_AT, u8 *, (s32))((s32)(id))
+#define SPELL_ROWS_INSTALL_CALL()   CALLF(SPELL_ROWS_INSTALL_AT, void, (void))()
+#endif
+
 /* phase 4 (7 Dec 2026, xs5): the extra row read by field. spell_x(id, f): f 0-7 the extra row's byte f (0: behaves as, 1: animation spell, 2: the
  * animation levels, 3: flags, 4-7: the per-level after-hit bytes); 8 + lv the animation level of the spell's own level lv (0-3: 0-3); 12 + lv the
  * after-hit status of level lv (the level's byte, else the flags'). A game spell (id outside 74-127) is its own behaviour and look (f 0, 1:

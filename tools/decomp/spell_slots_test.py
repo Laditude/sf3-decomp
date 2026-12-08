@@ -1,5 +1,5 @@
 """Spell slots phase 1 (OPT_SPELL_SLOTS, decomp/include/spell_slots.h): the accessor, the 8-entry list, the accessory recompute
-and X017's readers in sh2emu, on the user's real S3 states with built modules written in (X002, X003, X017, and the accessor's two helpers of 1ST).
+and X017's readers in sh2emu, on the user's real S3 states with built modules written in (X002, X003, X017, and the accessor's helpers of 1ST: the slot, the list and, since 8 Dec 2026, the accessory spell's).
 
     python -I tools/decomp/spell_slots_test.py DIR_ON DIR_OFF [--class-dir DIR --class-spell S --class-level L]
                                                [--real STATE ...] [--plant STATE]
@@ -41,6 +41,8 @@ SS_EXT_AT = int(re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', H).group(1)
 SS_EXT_BYTES = int(re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', H).group(1))
 SS_SLOT = int(re.search(r'#define\s+SS_SLOT_AT\s+(0x[0-9A-Fa-f]+)', H).group(1), 16)
 SS_LIST = int(re.search(r'#define\s+SS_LIST_AT\s+(0x[0-9A-Fa-f]+)', H).group(1), 16)
+SS_ACC = int(re.search(r'#define\s+SS_ACC_AT\s+(0x[0-9A-Fa-f]+)', H).group(1), 16)   # the accessory spell's helper (8 Dec 2026: out of X002)
+SS_ACC_BYTES = 160                                           # s1st_ss_acc is 144 bytes (the bytes after it are another helper's, unused here)
 RECOMPUTE = 0x0602AB00                                       # X002 export 36
 ITEM_ROWS = 0x0602D54C                                       # x002_item_row: + 24 x (id & 0x1FF)
 WSPELL = 0x0602F734                                          # weapon-spell rows, 5 bytes: spell, level by skill level 0-3
@@ -205,6 +207,8 @@ def main():
         # are taken (SS_LIST_AT + 128 is the list helper's longest), since the rest of a relinked 1ST pairs with relinked modules
         d = open(first, 'rb').read(); o = SS_SLOT - 0x06004000
         PATCH.append((SS_SLOT, d[o:o + SS_LIST + 128 - SS_SLOT]))
+        o = SS_ACC - 0x06004000
+        PATCH.append((SS_ACC, d[o:o + SS_ACC_BYTES]))              # x002_recompute calls it for the accessory's slot 5 (also to clear it)
     cls_on = modules(a.class_dir, ('X003',)) if a.class_dir else None
     bad, out = [], []
     print('1. REAL states (nothing planted): switch on against switch off')
