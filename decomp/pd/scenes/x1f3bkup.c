@@ -11,8 +11,8 @@
 #define x022_portraits_close_all ((s32 (*)())0x060704E0)
 #define x022_portraits_reset ((s32 (*)())0x0607048C)
 #define f_0605E3FC ((s32 (*)())FN(0x0605E3FC))
-#define f_0605E47C ((s32 (*)())0x0605E47C)
-#define f_060617C0 ((s32 (*)())0x060617C0)
+#define f_0605E47C ((s32 (*)())FN(0x0605E47C))
+#define f_060617C0 ((s32 (*)())FN(0x060617C0))
 void f_0605E53C(void);
 void f_0605E6A4(void);
 void f_0605E6D4(void);
@@ -976,7 +976,7 @@ undefined4 f_0605F1BC(void)
   s1st_09D0C(-6,2);
   s1st_A234(0,0);
   iVar4 = 0;
-  s1st_task_add(0x605e420,0x100);
+  s1st_task_add(FN(0x0605E420),0x100);
   dVar7 = 0x280000;
   do {
     iVar2 = s1st_vdp1_slot_find_free();
@@ -991,14 +991,14 @@ undefined4 f_0605F1BC(void)
     dVar7 = dVar7 + 0x40000;
     iVar4 = iVar4 + 1;
   } while (iVar4 < 3);
-  s1st_task_add(0x605e290,0x100);
+  s1st_task_add(FN(0x0605E290),0x100);
   /* the pad 2 code B + X + Z (lib_xdisc.c sc_dream_0605E3D8, debug mode on): its task only with the debug code (OPT_STRIP_DEBUG) */
   if (OPT_DEBUG_PAD1 || DEBUG_ONLY((*(volatile s8 *)0x06023A10) != '\0')) {
-    s1st_task_add(0x605e3b0,0x100);
+    s1st_task_add(FN(0x0605E3B0),0x100);
   }
   s1st_load_wait();
   x002_cutscene_begin();
-  s1st_task_add(0x605e110,0x178);
+  s1st_task_add(FN(0x0605E110),0x178);
   x002_flag_clear(0x10f);
   iVar4 = x022_actor_get((uint)*(byte *)((*(volatile u32 *)0x0602A054) + 0x100));
   *(undefined1 *)(iVar4 + 0x5c) = 0;
@@ -1043,7 +1043,7 @@ ORIG(0x0605FF10) void f_0605FF10(void)
   s1st_dma_copy(0x25c60000,0x60b0000,0x1c20);
   iVar1 = s1st_vdp1_slot_find_free();
   s1st_vdp1_slot_alloc(iVar1,0x78,0x3c,2,0x60b0000,0x40);
-  s1st_task_add(0x605e06c,0x100);
+  s1st_task_add(FN(0x0605E06C),0x100);
   s1st_set_sys_byte(-5,0x1f);
   s1st_wait_frames(1);
   do {

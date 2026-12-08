@@ -142,4 +142,5 @@ switchD_0605f6c8_default:
  * warp (export 2) found no section for scene 11 and returned 999, so every end of battle B5 (won, lost, Egress) reloaded
  * 11.1 and the battle started again (OPEN_ISSUES, the all-in-one's Synchronology stopped at switch 16). Not to be written
  * again: the bytes stay the original's (the build's ENTRY keeps them). */
+NOT_CODE(0x060608CA)
 

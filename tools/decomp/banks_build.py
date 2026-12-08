@@ -220,6 +220,11 @@ BPREP_ID = FILM_ID + len(films.EXTRA) * (len(films.ORDER) - 1)                  
 # the battle preparation screen's, which X007 is built with (-DBSKIP_FILE)
 BSKIP = '_BSKIP.BIN'
 BSKIP_ID = BPREP_ID + 1                                                              # 1207
+# The cartridge code block (OPT_CART_CODE, 6 Dec 2026; decomp/include/cart_map.h "the code block"): tools/decomp/cart_build.py's
+# _CART.BIN (the code x002_main loads into the 4 MB cartridge at each start; the same code in every directory but for each build's
+# flags) at the id after Battle Skip's, which X002 is built with (-DCART_CODE_FILE)
+CART = '_CART.BIN'
+CART_ID = BSKIP_ID + 1                                                               # 1208
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -471,6 +476,9 @@ def set_opt_flags(options, scenario):
     # Battle Skip's file id (bskip_id: BSKIP_ID, the PD Standalone's the next free after the bank file's and the screen's)
     if bskip_on(scenario) and '-DBSKIP_FILE=' not in OPT_FLAGS:
         OPT_FLAGS += f' -DBSKIP_FILE={bskip_id(scenario)}'
+    # the cartridge code block's file id (cart_id: CART_ID, the PD Standalone's the next free after the others)
+    if cart_on(scenario) and '-DCART_CODE_FILE=' not in OPT_FLAGS:
+        OPT_FLAGS += f' -DCART_CODE_FILE={cart_id(scenario)}'
     # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
     # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
@@ -558,11 +566,24 @@ def bskip_id(scenario=None):
     return FIRST_NEW + len(sc['new_files']) + (1 if bprep_on() else 0) if sc and 'standalone' in sc else BSKIP_ID
 
 
+def cart_on(scenario=None):
+    """the cartridge code block's file goes on the disc: OPT_CART_CODE is on (its users bring it: CART_CODE_TEST, options.h)"""
+    return bool({'CART_CODE', 'CART_CODE_TEST'} & set(on_switches()))
+
+
+def cart_id(scenario=None):
+    """its file's id: CART_ID, or in the PD Standalone the next free one after the bank file, the screen's and Battle Skip's"""
+    sc = SCENARIOS.get(scenario or SCEN)
+    return FIRST_NEW + len(sc['new_files']) + (1 if bprep_on() else 0) + (1 if bskip_on() else 0) \
+        if sc and 'standalone' in sc else CART_ID
+
+
 def added_files():
     """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
-    films past the first opening and logo, the battle preparation screen's)"""
+    films past the first opening and logo, the battle preparation screen's, Battle Skip's, the cartridge code block)"""
     return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
-        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else [])
+        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else []) \
+        + ([CART] if cart_on() else [])
 
 
 def end_files():
@@ -1306,7 +1327,7 @@ def plan():
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
-    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on())) if on}
+    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on()), (CART, CART_ID, cart_on())) if on}
     fixed.update({n: FILM_ID + k for k, (n, _, _) in enumerate(film_extras())})     # the films past the first (films.py)
     if len(set(fixed.values())) != len(fixed): sys.exit(f'{SCEN}: two added files at one id: {fixed}')
     for n, i in fixed.items():
@@ -1475,6 +1496,40 @@ def bskip_file(ids, rep):
         sys.exit(f'Battle Skip: file {ids.get(BSKIP)}, the flags '
                  f'{[f for f in OPT_FLAGS.split() if "BSKIP" in f]}: not {bskip_id()}')
     shutil.copyfile(bskip_build(SCEN, os.path.join(OUT_BANKS, 'bskip'), rep), out)
+
+
+def cart_build(scen, out, rep):
+    """tools/decomp/cart_build.py into OUT (the build's switches, the relinked engine's 1ST for its pins) -> the file's path"""
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    sp = []
+    if 'EXTENDED_SPELLS' in on_switches():           # the Extended Spells' rows ride in the file after the code (docs/EXTENDED_SPELLS.md phase 3)
+        spl = os.path.join(out, 'spells.bin')
+        if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'spells_block.py'), spl], os.path.join(out, 'spells.log'), None, cwd=ROOT):
+            sys.exit(f"the Extended Spells' block: {os.path.join(out, 'spells.log')}")
+        sp = ['--spells', spl] + (['--spell-icons', os.path.join(out, 'spells.pics')] if os.path.isfile(os.path.join(out, 'spells.pics')) else [])
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'cart_build.py'), '--out', out,
+            '--modules', os.path.dirname(module_of('1ST.BIN')) if 'standalone' in SC else os.path.join(BANKS, OPT_OUT, 'relinked')] + sp,
+           os.path.join(out, 'cart.log'), ex, cwd=ROOT):
+        sys.exit(f'the cartridge code block: {os.path.join(out, "cart.log")}')
+    rep.append(f'CART_CODE ({scen}): {CART} at file {cart_id(scen)} (-DCART_CODE_FILE): '
+               + '; '.join(open(os.path.join(out, 'cart.txt'), encoding='utf-8').read().split('\n')).strip('; ')
+               + ': x002_main loads it into the RAM CARTRIDGE (0x22424000): the image needs it')
+    return os.path.join(out, CART)
+
+
+def cart_file(ids, rep):
+    """the cartridge code block (OPT_CART_CODE: decomp/include/cart_map.h) -> OUT_BANKS/_CART.BIN; the image puts it at CART_ID,
+    which the switch-on builds load (-DCART_CODE_FILE). Without the switch an older one is removed"""
+    out = os.path.join(OUT_BANKS, CART)
+    if not cart_on():
+        if os.path.exists(out): os.remove(out)
+        return
+    if ids.get(CART) != cart_id() or f'-DCART_CODE_FILE={cart_id()}' not in OPT_FLAGS.split():
+        sys.exit(f'the cartridge code block: file {ids.get(CART)}, the flags '
+                 f'{[f for f in OPT_FLAGS.split() if "CART_CODE_FILE" in f]}: not {cart_id()}')
+    shutil.copyfile(cart_build(SCEN, os.path.join(OUT_BANKS, 'cart'), rep), out)
 
 
 def mbank_file(ids, j, rep):
@@ -2120,6 +2175,7 @@ def banks(a):
     mbank_file(ids, j, rep)                          # the monster bank (WIDE_MONSTER_IDS)
     bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP)
     bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
+    cart_file(ids, rep)                              # the cartridge code block (CART_CODE)
     port_files = {}                                  # port files the image takes from elsewhere (the HQ map: the Bestiary's or the bookcase's)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
@@ -2291,6 +2347,9 @@ def standalone_plan(which):
     if bskip_on():                                   # Battle Skip's overlay after it
         ids[BSKIP] = nxt
         nxt += 1
+    if cart_on():                                    # the cartridge code block after that
+        ids[CART] = nxt
+        nxt += 1
     return ids, reuse, holes, s3, pd, nxt
 
 
@@ -2340,6 +2399,7 @@ def banks_pd(a):
     open(os.path.join(OUT_BANKS, SC['standalone']['placeholder']), 'wb').write(bytes(2048))
     bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP), its picture the PD's (BPS3)
     bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
+    cart_file(ids, rep)                              # the cartridge code block (CART_CODE)
     rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, '
                + ', '.join(f'{n} {len(b)}' for n, b in blocks) + f'); the layer boots into it (BANK_BOOT {SC["bank"]}); '
                f'new game (unused): scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file {x33}; '
@@ -2423,6 +2483,7 @@ def image_pd(a):
         add[n] = p; src[n] = 'the PD disc (' + f['name'] + ')'
     if BPREP in ids: add[BPREP] = os.path.join(OUT_BANKS, BPREP)
     if BSKIP in ids: add[BSKIP] = os.path.join(OUT_BANKS, BSKIP)
+    if CART in ids: add[CART] = os.path.join(OUT_BANKS, CART)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
@@ -2430,6 +2491,7 @@ def image_pd(a):
         if n in stage: continue
         if n == BPREP: src[n] = 'our build (the battle preparation screen, HAJUNOMA.SPR of the PD disc as its picture)'; continue
         if n == BSKIP: src[n] = 'our build (Battle Skip\'s overlay)'; continue
+        if n == CART: src[n] = 'our build (the cartridge code block)'; continue
         src[n] = ('our build (' + _relw(p) + ')' if n in scenes or n in NEW_FILES else
                   'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
     big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())
@@ -2823,6 +2885,9 @@ def image(a):
     if BSKIP in ids:                                            # Battle Skip (`banks` with MENU_BATTLE_SKIP)
         add[BSKIP] = os.path.join(OUT_BANKS, BSKIP)
         rep.append(f'{BSKIP}: Battle Skip\'s overlay at file {ids[BSKIP]} (x007_battle reads it: -DBSKIP_FILE={BSKIP_ID})')
+    if CART in ids:                                             # the cartridge code block (`banks` with CART_CODE)
+        add[CART] = os.path.join(OUT_BANKS, CART)
+        rep.append(f'{CART}: the cartridge code block at file {ids[CART]} (x002_main loads it: -DCART_CODE_FILE={CART_ID})')
     add.update(pl.get('port_files', {}))
     # the own title (BANKS_OWN_TITLE, 20 Nov 2026): the scenario's own LOGO.SPR in S3's place (its title code draws it); the films
     # chosen (films.py: the first opening and logo in S3's places, the others at their ids, plan's `fixed`), all from
@@ -2949,6 +3014,7 @@ def all_dirs(rep, base='original'):
         if SPBK in ids: files[SPBK] = os.path.join(OUT_BANKS, SPBK)
         if BPREP in ids: files[BPREP] = os.path.join(OUT_BANKS, BPREP)     # (each directory its own scenario's picture)
         if BSKIP in ids: files[BSKIP] = os.path.join(OUT_BANKS, BSKIP)     # (each directory its own build of the overlay)
+        if CART in ids: files[CART] = os.path.join(OUT_BANKS, CART)        # (replaced by the root's below: one block resident)
         if MBANK in ids: sys.exit('WIDE_MONSTER_IDS: the all-in-one carries no monster bank files yet (one per directory)')
         files.update(pl.get('port_files', {}))
         fdir = os.path.join(BANKS, 'films_all')
@@ -3394,8 +3460,10 @@ def image_all(a):
         fixed[BPREP_ID] = BPREP; root_files[BPREP] = bprep_build('S3', os.path.join(BANKS, 'bprep_s3'), rep)
     if bskip_on():                                   # (the same for Battle Skip's overlay)
         fixed[BSKIP_ID] = BSKIP; root_files[BSKIP] = bskip_build('S3', os.path.join(BANKS, 'bskip_s3'), rep)
+    if cart_on():                                    # the cartridge code block: the root's, in every directory too (the boot
+        fixed[CART_ID] = CART; root_files[CART] = cart_build('S3', os.path.join(BANKS, 'cart_s3'), rep)   # loads it there)
     for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
-        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK) + tuple(f_add):
+        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK, CART) + tuple(f_add):
             if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])
     # the directory table's place: every text bank of the disc (S3's X5 files, both scenarios' banks) ends before
     # DIR_RAML; else the long ones laid out tight and DIR_HIGH; else the cartridge
@@ -3549,7 +3617,8 @@ def extra_files(a, replace, rep):
     sys.path.insert(0, HERE)
     import option_index
     idx = option_index.index()
-    blocks = sorted({b for n in sw for b in (idx.get(n) or {}).get('effects', [])})
+    import effects_all
+    blocks = effects_all.blocks(list(sw), idx)         # (8 Dec 2026) every block with EFFECTS_FROM_C
     if blocks:
         out = os.path.join(BANKS, 'effect_' + SCEN.lower())
         if os.path.isdir(out): shutil.rmtree(out)
@@ -3566,7 +3635,7 @@ def extra_files(a, replace, rep):
         write_cflags(out, flags.split())
         open(os.path.join(out, 'blocks.txt'), 'w', encoding='utf-8', newline='\n').write(' '.join(blocks) + '\n')
         rep.append('EFFECT.BIN: blocks ' + ', '.join(blocks) + ' rebuilt with '
-                   + ', '.join(sorted(n for n in sw if (idx.get(n) or {}).get('effects'))))
+                   + ', '.join(sorted(n for n in sw if (idx.get(n) or {}).get('effects') or n == effects_all.SWITCH)))
     snd = sorted(n for n in sw if n.startswith('FIX_SND_'))
     if snd:
         sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))

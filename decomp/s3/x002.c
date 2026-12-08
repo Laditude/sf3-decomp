@@ -22,10 +22,13 @@
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
+#include "skill_state.h"        /* OPT_SKILL_TREE: no skills in a new game (x002_new_game) */
 #include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (x002_weather) */
 #include "first_person.h"       /* fp_kind: the project's indoor battles (x002_weather) */
 #include "blacksmith.h"         /* OPT_BLACKSMITH: the Temper mark (x002_recompute) */
 #include "spell_slots.h"        /* OPT_SPELL_SLOTS: the accessory spell (slot 5) of x002_recompute */
+#include "cart_map.h"           /* OPT_CART_CODE: the cartridge code block loaded (x002_main) */
+#include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: the rows of the ids past 73 (x002_spell_row) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -87,7 +90,7 @@ void x002_rare_init(void);
 
 /* unit records (0xB0 bytes; ENGINE_NOTES "Unit records") */
 #define CHAR_REC(id)  (0x06033BE0 + (id) * 0xB0)    /* characters 0-59 */
-#define MON_REC(id)   (0x0602BAA0 + (id) * 0xB0)    /* monsters 0x80-0xBB (0x060312A0 on) */
+#define MON_REC(id)   (NUMBER(0x0602BAA0) + (id) * 0xB0)    /* monsters 0x80-0xBB (0x060312A0 on) */
 #define SCRATCH_REC   ((u32 *)0x06030EF0)           /* unit 127: a record copy (exports 34, 35) */
 
 /* event flags: 512 bytes, flag f in byte (f & 0xFFF) >> 3, bit f & 7 */
@@ -780,6 +783,9 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     WIDE_UNITS_CLEAR(PC_WU_MON0, 120);          /* (the PC) the planes of the 120 records cleared above: a loaded game's wide ids must not read on */
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
+#if OPT_SKILL_TREE
+    if (CART_PRESENT()) sk_clear();             /* (the skill state on the cartridge, skill_state.h: no skills, no points; a carried-in game's block is read after) */
+#endif
     if (OPT(SPLIT_BATTLE)) {                        /* (the Synchronology's split battles) no battle waits in a new game */
         SPLIT_REC[0] = 0;
         SPLIT_TMP[0] = 0;
@@ -1117,7 +1123,7 @@ ORIG(0x0602C38C) s32 x002_depot_take(s32 kind)
 
 /* ---- spells and stats ------------------------------------------------------------------------------------------ */
 
-/* export 39: a spell's 20-byte row (0x0602F16C + 20 x spell; ids past 255 read spell 0). BANK_PD_COMBAT (PD_STANDALONE.md 9.7,
+/* export 39: a spell's 20-byte row (0x0602F16C + 20 x spell; ids past 255 read spell 0; OPT_EXTENDED_SPELLS: ids 74-127 from the cartridge). BANK_PD_COMBAT (PD_STANDALONE.md 9.7,
  * difference 38): the PD has 77 spells, S3's table 74 (the weapon spells follow it): rows 74-76 (the PD's boss spells, Demon
  * Breath, Iom Beam, Poison Blow) are at 0x0602FF00, in the file's data S3's scene rows had (the PD bank's own come from its
  * bank file, so those 2,704 bytes are unused: pd_base.py CHOICES moves the PD's three rows there) */
@@ -1130,6 +1136,9 @@ ORIG(0x0602C3C0) u8 *x002_spell_row(s16 sp)
     /* OPT_WIDE_SPELLS: the ids from the original's count up are rows of the PC's table (PC_SZ_SPELL_ROWS, docs/PC_SIZES.md P16) */
     if (OPT(WIDE_SPELLS) && (u16)sp >= PC_SPELL_ORIG_N) return (u8 *)PC_SZ_SPELL_ROWS + (u16)sp * 20;
 #endif
+    /* OPT_EXTENDED_SPELLS (EXTENDED_SPELLS.md 3.2, phase 2): the ids 74-127 are rows of the cartridge's spell block
+     * (registry_spells.h), spell 0's row when the block has none */
+    if (OPT(EXTENDED_SPELLS) && SPELL_IS_EXT(sp)) return spell_row_ext(sp);
     if ((u16)sp > 255) sp = 0;
     return (u8 *)0x0602F16C + sp * 20;
 }
@@ -1849,6 +1858,8 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         if (BANK_LAYER_READY) bank_reset();
     }
     if (OPT_EXTENDED_SPECIALS) SPEC_BLOCK_LOAD();   /* the specials block, resident from here (registry_specials.h) */
+    if (OPT(CART_CODE)) CART_CODE_LOAD();           /* the cartridge code block, resident from here (cart_map.h) */
+    if (OPT(EXTENDED_SPELLS)) SPELL_ROWS_INSTALL(); /* the Extended Spells' rows, from the block's tail (registry_spells.h) */
     *(u32 *)0x060214C8 = 0;
     PREFETCHED = -1;
     LOADED_X1 = -1;
