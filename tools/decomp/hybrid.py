@@ -220,6 +220,18 @@ class PackError(Exception):
         super().__init__(msg); self.fn = fn
 
 
+def pack_overlap(sizes, moved):
+    """the plan's own check before ld (8 Dec 2026, xs6c: one whole-disc S1 build had X1S_RM23's ld sections overlap, once, never
+    again): the C of every function packed, each at its place (moved: {start: address}, else its own start), must be disjoint.
+    Returns None, or (message, the function to keep: the later of two overlapping ones, a moved one first)"""
+    rng = sorted((moved.get(a, a), moved.get(a, a) + sz, a) for a, sz in sizes.items() if sz)
+    for (lo1, hi1, a1), (lo2, hi2, a2) in zip(rng, rng[1:]):
+        if lo2 < hi1:
+            fn = a2 if (a2 in moved or a1 not in moved) else a1
+            return (f'{a1:08X} [{lo1:08X}-{hi1:08X}) and {a2:08X} [{lo2:08X}-{hi2:08X}) overlap in the plan', fn)
+    return None
+
+
 def pack_needs(sl, sizes, keep_r0=(), parts=()):
     """what --pack would need where pack_slots() fails: [(start, bytes)] functions whose C would have to fit their own
     slots, that many bytes shorter (each the one that found no place, assumed fitted, and packed again); [] if it
@@ -786,6 +798,8 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
             c_sizes = {a: s for a, s in sizes.items() if a not in now}
             try:
                 moved, free, extra = pack_slots(sl, c_sizes, keep_r0, parts)
+                bad = pack_overlap(c_sizes, moved)
+                if bad: raise PackError(bad[0], bad[1])
                 break
             except PackError as e:
                 if pack_keep and e.fn in c_sizes:
