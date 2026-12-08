@@ -228,11 +228,14 @@ def save(jobs):
     tmp = f'{QF}.{os.getpid()}.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(jobs, f, indent=1); f.flush(); os.fsync(f.fileno())
-    for k in range(100):                              # a reader holding the file open (Windows): retry (12 Nov 2026:
-        try:                                          # the runner died twice on it and left the lock)
+    # a reader holding the file open (Windows): retry (12 Nov 2026: the runner died twice on it and left the lock). (8 Dec 2026:
+    # the runner died again at 21:52 after 10 s of "Access is denied" on P: (the busy HDD), the queue stopped for 10 minutes: a
+    # minute now)
+    for k in range(600):
+        try:
             os.replace(tmp, QF); return
         except PermissionError:
-            if k == 99: raise
+            if k == 599: raise
             time.sleep(0.1)
 
 
