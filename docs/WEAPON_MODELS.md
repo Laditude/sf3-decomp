@@ -403,6 +403,8 @@ the pose only. So every sword a character holds draws one model. Wanted: a per-i
   only where it fits; (2) textured weapons: tint at load, or leave them; (3) items without a spec keep the model's own
   colours; (4) the Rapier's fuller (+2: its diamond blade becomes six-faced) baked into every rapier model or not.
 
+**Status (4 Dec 2026, branch weapon-colours):** built as the Weapon Colours Quality-of-life item (ENGINE_NOTES "Weapon colours"): the colour words of every weapon part's flat polygons, the weapon's own textures tinted by role in VRAM (decision 2: tint at load), Turk's anchor by its body records, S1's own items by their registry ids. Not in the hook (the owner's choices, per-item models): the jewel split, the rapier's fuller, shapes, gems, mirrored blades, painted textures, runes (decisions 1 and 4 stay open: the hook does not add polygons); items without a spec keep the model's own colours (decision 3).
+
 ## Not yet
 
 - Packs of characters from outside S3 (their models are in packs, not on the disc): the survey reads disc models only.

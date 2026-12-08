@@ -371,9 +371,15 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
 1. **Where the Synchronology starts**: the chrono sheet's first step, S2's intro and battle B1 at the docks, then S1's
    opening. *Recommended:* as the sheet has it.
 2. **Gold and storage**: each force its own store, as the layer's cut binds them (the user, 11 Nov: per force, merging as
-   a scene event); so S3's late chapters that control Synbios's or Medion's force use that force's own gold, where S3
-   has one purse. Which store a shared HQ or a joint chapter uses needs a merge point. *Recommended:* per force until the
-   user places merges (for example S3's Remotest, or the final battle).
+   a scene event), merged at S3's Remotest (the user, round 87, SY4: "the same merge point as with the original games ...
+   after defeating Medion and before gaining control in Remotest", 4 Dec). *Built* (sy34): the layer's move 30 -> 150 in S3's bank
+   (X1BTL327 Remotest Gate, its exit 1, to X1LEMON, entry 5 or 6 as the game picks) is a detour that keeps its scene and entry and
+   merges the stores once (`BANK_STORE_MERGE_ALL`, `BANK_TR_KEEP`; table key `merges`, done bit 56, armed after the last switch):
+   force 3's (Julian's, the live one) first, then force 1's, then force 2's, gold to 999,999 and each item to X002's 9 (99 for a
+   flagged row); what does not fit stays in the joined force's own store, which no later scene reads (no split is built).
+   The original S3 has no merge code at all (one gold value and one storage from its new game; its carry-over replaces them
+   with the older save's): the point is the owner's reading of the story, see `ENGINE_NOTES.md` "Where S3's forces first share
+   a purse".
 3. **Start records of characters several scenarios have**: a first entry gives start rows only to characters in no
    force, so S1's characters 0-19 get S1's rows at S1's first entry (S2's new game had given them S2's), Medion keeps
    S2's; at S3's first entry S3's rows go to every character in no force (one in Synbios's or Medion's force then keeps
@@ -395,8 +401,9 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
 7. **"Medion leaves Seagate" (switch 25)**: phase 1 switches when the Seagate sails (134 -> 136), before battle B19 on
    the ship, as the chrono's step order has it. **"Synbios found the Statue Gem" (switch 36)**: the workbook does not show
    where the gem is found; phase 1 switches when it opens the Catacombs (121 -> 150). *Recommended:* as built.
-8. **The endings**: S1's and S2's ending scenes play their ending films in phase 1 (the decision of 20 Nov: only S3's in
-   the Synchronology), and the switch skips their after-ending room (X1DREAM's COMPLETE save, "Will you continue?").
+8. **The endings**: S1's and S2's ending scenes play no film (the decision of 20 Nov: only S3's in the Synchronology;
+   built 4 Dec, s2end: S1's clip table is cut unless film-ending-s1 is on, S2's always, `banks_build.end_table_cut_s2`:
+   S2's EDCPK.DAT is on no build and its file id 0x78 was a battle chip file on the all-in-one), and the switch skips their after-ending room (X1DREAM's COMPLETE save, "Will you continue?").
    *Recommended:* the films cut with phase 2's cuts.
 9. **Saving**: the Synchronology's file (SF3DEFS_nn with the campaign block, `SAVE_FORMAT.md` 11) is not built, so a save
    made in the cut reloads as one scenario (its version word, S2's). *Recommended:* the save stage next. The user, round 31 (24 Nov):

@@ -46,6 +46,31 @@
 #define OPT_FIX_PD_YASHA_RULE 0
 #endif
 
+/* X012 0x06077EB4 (x012_ai_action_slots) and a helper at 0x06075218 (x012_ai_status): a monster's action slot of kind 5
+ * (status spells) calls the battle scene's stub 34, which no S2 or S3 battle supplies (the default answers 0), so S3's
+ * kind-5 monsters (Chimera, Zai Ninja, Rainblood Bishop, High Shinobi; battles 313-333) never cast Sleep or Confuse.
+ * With the switch, where the stub is that default, S1's rule runs instead (the PD's P02 copy the reference: the highest
+ * level the MP pays for, Slow / Dispel / Confuse / Sleep / Charm in spell order, the first hostile unit in reach not
+ * already under it); a scene that supplies its own (the PD's P02 / P03) keeps it. The owner, round 90 XS6 (5 Dec 2026):
+ * a bug fix. Definitive */
+#ifndef OPT_FIX_STATUS_CASTERS
+#define OPT_FIX_STATUS_CASTERS 0
+#endif
+
+/* The same rule for the monsters that know a status spell (Slow 8, Dispel 0xC, Confuse 0xD, Sleep 0xE, Charm 0xF) but were
+ * given no status-spell action (kind 5): Masked Mage 0x9F / 0xA1, Master Mage 0x38, Skull Mage 0x39, Produn 0xA7, S1's
+ * Aspinia Mage 0x79, the PD's 0x7F. The monster's LAST damage-magic slot (kind 1) tries the rule first, and when it finds
+ * no target in reach goes on as damage magic as before, so no damage cast is lost. Needs FIX_STATUS_CASTERS (the rule).
+ * The owner, round 92 XS6b (5 Dec 2026): "yes, all enemies that have status magic have it for a reason and should be able
+ * to cast it. This will affect balancing but that's acceptable". Definitive */
+#ifndef OPT_FIX_STATUS_CASTERS_ALL
+#define OPT_FIX_STATUS_CASTERS_ALL 0
+#endif
+#if OPT_FIX_STATUS_CASTERS_ALL && !OPT_FIX_STATUS_CASTERS
+#undef OPT_FIX_STATUS_CASTERS            /* the rule it runs comes with FIX_STATUS_CASTERS (so a build, or the codespace */
+#define OPT_FIX_STATUS_CASTERS 1         /* measurement, with this switch alone compiles) */
+#endif
+
 /* X033 0x0607C965 and X031 0x06051129 (data, the two copies of the class rows the level-up reads): Garosh's second-promotion
  * (class 0x4C) HP curve entry 6, the level-30 value, 0x0C (12) on the disc (the curve is 61 71 81 91 101 12 161: he lost
  * HP from level 20 to 29), becomes 0x79 (121). A data byte, no function. BUGS_AND_FIXES "Garosh"; Work/analysis/
@@ -75,6 +100,23 @@
 #ifndef OPT_GROWTH_SCOPE
 #define OPT_GROWTH_SCOPE 0
 #endif
+
+/* The level label (round 92 BS14, the owner: "some incongruity between the usage of Lv and L to denote level ... unified to be L
+ * everywhere as a bugfix"): the engine's own ASCII strings read "L" (X007 / X008 item info, X011 unit window, X017 summary),
+ * "LV" (X008 member list, X015, X017 pages and lists, X035) or "Lv" (X026 HQ, X032 file menu) or "Level" (X018 member table);
+ * with the option the nine places that drew "LV" / "Lv" / "Level" draw "L": X017 and X008 point at their own existing "L"
+ * string (no new bytes), X015 / X018 / X026 / X032 / X035 build a two-byte "L" on the stack (LVL_L_DECL, LVL_L_SET, as
+ * x032_scen_label builds "Sync."; the strings sit inside each module's code region, which DATA_AT refuses to patch), and the
+ * Bestiary's and the battle preparation's own text say "L". The translation's text (message 0xB0 "LV", "Level" in level-up and
+ * spell lines) is not touched. Definitive */
+#ifndef OPT_FIX_LEVEL_LABEL
+#define OPT_FIX_LEVEL_LABEL 0
+#endif
+/* declared in every build (unused and dropped by the compiler when the fix is off): on the PC the switch is a runtime value
+ * and the #if OPT_FIX_LEVEL_LABEL blocks become if blocks, so the buffer can't be declared inside one */
+#define LVL_L_DECL  u8 lvl_l_[4] __attribute__((unused))
+#define LVL_L_SET() (lvl_l_[0] = 'L', lvl_l_[1] = 0)
+#define LVL_L_STR   ((u32)lvl_l_)
 
 /* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
  * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
@@ -225,7 +267,9 @@
  * cartridge"); without a 4 MB cartridge (any other ID byte) the build reads that byte and plays as without the option. NOT
  * VERIFIED ON REAL HARDWARE: the set-up and the copy speed (Beetle needs no set-up and gives the cartridge no wait states).
  * Key: the file's directory entry (disc address and size), byte offset and bytes asked, so a scenario bank's directory
- * switch needs no flush. docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
+ * switch needs no flush. A hit's copy writes the destination at its CACHED address (7 Dec 2026, rcx1): through the cache-through mirror it left the
+ * SH-2's data-cache lines of the destination stale (a combat's model header parsed from an older read of the buffer: "CD READ ERROR").
+ * docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
  * Off, 1ST is byte-identical */
 #ifndef OPT_RAMCART_CACHE
 #define OPT_RAMCART_CACHE 0
@@ -273,6 +317,20 @@
 /* COMBAT_FADE_ON and COMBAT_FADE(n, m): combat_fade.h (a header of their own so tools/decomp/option_index.py counts their uses
  * in x007.c and x014.c as uses of the switch; it skips options.h's own macros) */
 
+/* ENEMY_LEVELLING (catalog tweaks/immersion/enemy-levelling.json; the user, 13 Nov and 4 Dec 2026, basic form): a monster gains a level whenever
+ * it starts a combat action (X013 x013_action -> the helper x013_enemy_level), a boss on ELV_BOSS_PCT in 100 of its actions; its base attack, defence and agility
+ * rise by ELV_PCT % each level (at least 1); level 99 and the stat caps (250) are the engine's. Off, X013 is byte-identical. docs/ENGINE_NOTES.md
+ * "Enemy Levelling" */
+#ifndef OPT_ENEMY_LEVELLING
+#define OPT_ENEMY_LEVELLING 0
+#endif
+#ifndef ELV_PCT
+#define ELV_PCT 10
+#endif
+#ifndef ELV_BOSS_PCT
+#define ELV_BOSS_PCT 15
+#endif
+
 /* ENEMY_STATUS (catalog core/quality-of-life/enemy-status.json; the user, 13 Nov 2026): an enemy's or boss's summary from the free-look cursor
  * (X007 x007_map_look 0x06058EB8 -> X017 x017_unit_pages 0x06088C4C) gets the in-depth pages a force member has, opened by confirm (A or C):
  * the statuses and stats (current values), the spells and resistances, the class page. x017_unit_pages no longer refuses a monster or a unit
@@ -297,6 +355,18 @@
  * 24-31) and the full gauge above 999 in an old band (HPD_OVER_999_GREY in hp_display.h). Code is in hp_display.h. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Show High HP" */
 #ifndef OPT_SHOW_HIGH_HP
 #define OPT_SHOW_HIGH_HP 0
+#endif
+
+/* WEAPON_COLOURS (catalog tweaks/ease-of-use/weapon-colours; the owner, 4 Dec 2026: "bring in the coloured weapon models as a QoL mod"; phase 1,
+ * colours only: no polygon and no shape changes): each weapon part in combat is drawn in the colours of the item the unit wears (blade, guard,
+ * grip, and where the item has them tip, fuller, jewel, pommel, bevel tone), by X014's model step (x014_model_step state 8, weapon_colours.h
+ * wc_apply): the weapon part's polygon colour words rewritten in RAM after the model is loaded, by each polygon's role (a role table per
+ * weapon model, found by a hash of the part's own data). No disc read, no load time. Flat polygons only (textured weapons and body weapons:
+ * phase 2); an item with no spec, a model the table does not know, a monster keep their own colours. The item and role data are
+ * generated from item_colours.json and the player's discs at build time (tools/builder/weapon_colours.py: weapon_colours_gen.h, not in the
+ * repository); without that file the switch changes nothing. Off, every module is byte-identical. docs/ENGINE_NOTES.md "Weapon colours" */
+#ifndef OPT_WEAPON_COLOURS
+#define OPT_WEAPON_COLOURS 0
 #endif
 
 /* HIDDEN_HP (catalog tweaks/difficulty/hidden-hp; the user, 12 Nov 2026: keep the bar, hide only the numbers; bosses and ordinary enemies; the
@@ -337,6 +407,24 @@
  * squares' height tolerances extend the table's own rule (38 + 9 (R - distance)). Off, X012 is byte-identical. Catalog core/framework */
 #ifndef OPT_NEW_ATTACK_TARGETING
 #define OPT_NEW_ATTACK_TARGETING 0
+#endif
+
+/* ATTACK_AREA (with NEW_ATTACK_TARGETING; the user's round-82 answers NA1-NA8, 2 Dec 2026; Work/runs/agents/2026-12-02_cleave_plan.md):
+ * the weapon areas Cleave 3x1 and Pierce 1x2 / 1x3, and the setting's value: 0 off (no area: a weapon hits its one target), 1 mode A
+ * (one combat scene with the aimed unit alone; round 84 CP7, 3 Dec 2026: back on the battle map each other unit hit gets a notice "{unit}
+ * took {damage} {Cleave / Pierce} damage from {attacker}!", one after another, its block / dodge line for a miss (CP4 B), no notice at all
+ * when the aimed unit counters; x013_area_hits's side script at the action's +0x20, x012_area_notes; X003 reads the sentence given as an
+ * address, area_text.h from the wording), 2 mode B (one combat scene per unit hit, the aimed
+ * unit's first: X007 runs x007_battle's scene part again for each other unit, X013 works each out as a plain hit; 3 Dec 2026, phase 2). A weapon has an area when one of its four item-row modifiers {kind, value} (row +14..+21) is kind 23:
+ * value 1 Cleave (the aimed unit and the two beside it across the line), 2 Pierce 1x2, 3 Pierce 1x3 (the aimed unit and the one / two
+ * behind it). Cleave aims at an orthogonally adjacent unit, Pierce along the four straight lines (also the AI's); only the attacker's
+ * enemies are hit; only the aimed unit counters; each unit hit gives its EXP, added, within the action's 49. Off: X007, X012 and X013
+ * are byte-identical to NEW_ATTACK_TARGETING alone */
+#ifndef OPT_ATTACK_AREA
+#define OPT_ATTACK_AREA 0
+#endif
+#if OPT_ATTACK_AREA > 2
+#error "ATTACK_AREA: 0 off, 1 mode A, 2 mode B"
 #endif
 
 /* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
@@ -478,6 +566,16 @@
  * The user's decision, 13 Nov 2026; catalog tweaks/snow-freeze.json. A tweak: in no preset */
 #ifndef OPT_SNOW_FREEZE
 #define OPT_SNOW_FREEZE 0
+#endif
+
+/* Changing Weather (a world item, 4 Dec 2026; weather.h, catalog tweaks/graphics/changing-weather.json): the weather (clear, rain,
+ * storm, snow: 70 / 10 / 10 / 10 %) is rolled when a battle is over and the next scene is no battle (X002 x002_main), kept in
+ * event flag byte 0x3E, and in an outdoor battle (not on the first-person camera's indoor list) tints the combat scenes' lighting (X014 x014_tint),
+ * changes every unit's resistances (storm: fire and ice -15; rain: fire +15, spark and ice -10; X013 x013_wx_resist, the spell
+ * and special power formulas), lets snow weather turn on Snow Freeze's check (cells with snow textures only) and starts the
+ * combat snowfall on any map in snow. In no preset */
+#ifndef OPT_CHANGING_WEATHER
+#define OPT_CHANGING_WEATHER 0
 #endif
 
 /* Extended monster list (the Extension, docs/WIDE_MONSTER_IDS.md): monster ids past 255 (the user's size: 1024). The unit
@@ -750,6 +848,20 @@
  * save data (the user, 12 Nov 2026). The draw is decomp/include/single_weapon.h's; the Saturn build runs it in X039 (x039_single_refuses, 0x060C0510), X002 has no room (4 Dec 2026). Catalog single-weapon */
 #ifndef OPT_SINGLE_WEAPON
 #define OPT_SINGLE_WEAPON 0
+#endif
+
+/* X027 0x0607B608 (x027_blacksmith, the one export the blacksmith rooms call) with the dead picker's slots (x027_icons4_*, x027_pick, x027_icons_row,
+ * x027_price_digits, x027_deals_list, x027_list: stubs) holding the new x027_bs_* helpers: the Blacksmith mod (the user's spec, 27 Nov 2026; built
+ * 4 Dec 2026, phase 1). The talk opens an icon menu (the shop's X021 menu and images) of Craft (the old order flow), Reforge (a crafted weapon is
+ * the material: the crafting price + 1/4 of the material's purchase price), Request (a craftable item the member can equip, bought at once for its
+ * purchase price + 1/2 of its material's) and Temper (the owner's round 88 BS5 shortcut, 4 Dec 2026: a weapon S3's shops sell, attack rank 1-3,
+ * for 3/4 of its purchase price: blacksmith.h's mark, item word bit 12, makes X002's recompute take it one attack rank up;
+ * X002's unused rank-S row of the attack bonus becomes {0, 6, 12, 21}; every screen that draws an item icon from its word lays the Confuse spell
+ * icon's sparkle over a tempered one's (1ST's HELPER s1st_bs_sparkle 0x06018DB0, round 93 BS16; names in the default colour); X023's repair keeps
+ * the mark; X014's and X044's metal tests mask the kind). The labels are the shared lines
+ * data/text/shared_lines.csv puts at ids 0x81D-0x820 of every text bank. S3's blacksmith scenes only; S1 and S2 keep their own forge code. Catalog blacksmith */
+#ifndef OPT_BLACKSMITH
+#define OPT_BLACKSMITH 0
 #endif
 
 /* 1ST 0x060146C4 (s1st_debug_mark, called by X013, X014, X027, X044, X046 and X048): the debug text layer's clear (a
@@ -1203,6 +1315,33 @@
 #define OPT_FIRST_PERSON 0
 #endif
 
+/* First-person view in the field (a Quality of life switch, phase 1 prototype, 4 Dec 2026; catalog first-person-view, status
+ * planned, in no preset). X005 0x0603E2C8 (x005_vm_task) with FIRST_PERSON's two HELPERs (x005_fp_input before the camera's
+ * frame, x005_fp_view after it) and X006 0x0604775C (x006_view_window). Outside a battle the cancel button held (GS +0x106, B)
+ * and the view-reset button pressed (GS +0x10C, Y; its yaw reset is held off while B is down) toggle it: the wish kept in RAM
+ * (FPV_STATE 0x060FC442, docs/RAM_SLACK.md; not in the save, overwritten by the boot's logo copy), in force (FPV_ACTIVE
+ * 0x060FC443) only while the camera follows an object and no battle (flag 0x103), story cutscene (0x116) or scripted camera
+ * (0x10C, 0x10D) has it. Then: the eye at the followed object (the leader), FPV_EYE units up and 8 behind it (phase 2), the
+ * leader not drawn (x005_draw_task), looking along the camera's yaw 256 ahead and 16 down; a soft reset clears the wish (1ST
+ * s1st_frame_irq); the leader's facing = the yaw (so stepping sideways doesn't turn it from what is talked to); the zoom
+ * button doesn't step the camera mode; the drawn 8 x 8 blocks 448 units ahead (as FIRST_PERSON's mode 3). The walk and L / R
+ * are the game's own (camera-relative). */
+#ifndef OPT_FIRST_PERSON_VIEW
+#define OPT_FIRST_PERSON_VIEW 0
+#endif
+
+/* Spell slots, phase 1 (SS13, 5 Dec 2026; decomp/include/spell_slots.h; catalog spell-slots, status planned, in no preset): eight
+ * spell slots a unit, read through one accessor. Slots 0-2 the personal spells and 3 the weapon spell (record +0x24-+0x2B, as
+ * today), 4 the class spell (a table by class: data/spell_slots_class.csv), 5 the accessory spell (x002_recompute: an
+ * accessory's item modifier 17), 6 the Merchant slot and 7 the Skill slot (kept). Slots 5-7 of a character live in the
+ * record's extension, 6 bytes a character in a reservation of 1ST's relinked room (SS_EXT_AT, docs/RAM_SLACK.md). 1ST's two
+ * HELPERs s1st_ss_slot (0x06018090) and s1st_ss_list (0x06018108, the 8-entry list) answer every reader: X007, X008, X011,
+ * X014, X017, X021, X026, the battle skip's overlay and the PD's X026. With only today's four slots filled the game plays as
+ * without it; the menus show the eight boxes in phase 2 */
+#ifndef OPT_SPELL_SLOTS
+#define OPT_SPELL_SLOTS 0
+#endif
+
 /* 1ST 0x06009BF8 (sgl_look_at), 0x06009CC8 (sgl_cmd_origin, SGL's light) and 0x06013374 (sgl_gour_draw, the real-time
  * gouraud's light); X014 0x06095C40 (x014_model_render), X044 (its copy) and EFFECT.BIN block 17 (the light of light
  * table 2): widescreen B (the user, 26 Nov 2026: "The Widescreen, B is acceptable but if C can be done this would
@@ -1318,6 +1457,83 @@
  * 3, 7 and 11 sectors), the same layout and the same readers. Those builds need the cartridge. Off byte-identical */
 #ifndef OPT_SPECIALS_CART
 #define OPT_SPECIALS_CART 0
+#endif
+
+/* Spell looks (plan F8 / P13, 6 Dec 2026; a component of the planned Extended Spells item, cartridge-only by round 93): an
+ * EFFECT.BIN block draws other looks of its own effect, recoloured (a gradient by brightness, swapped channels, a rainbow,
+ * inverted, brighter), rescaled, mirrored or moved, picked by bits 12-14 of the effect code (0: the block's own look; a
+ * build without the switch ignores them). The engine and the rows: decomp/s3/effect/fx_look.h and fx_looks.h; the hooks in
+ * the blocks that have looks (e01.c, e27.c, e46.c so far). Lives only in effect blocks (tools/decomp/effects.py builds them with
+ * HYBRID_EXTRA_CFLAGS=-DOPT_SPELL_LOOKS=1): off, EFFECT.BIN is the disc's. Nothing sets the bits yet (Extended Spells phase 4's
+ * fx pair map will); docs/ENGINE_NOTES.md "Spell looks" */
+#ifndef OPT_SPELL_LOOKS
+#define OPT_SPELL_LOOKS 0
+#endif
+
+/* The cartridge code block (cart1, 6 Dec 2026; decomp/include/cart_map.h "the code block", docs/ENGINE_NOTES.md "The cartridge
+ * map"): code with no room in its module, built into one file, _CART.BIN (decomp/s3/cart_code.c, tools/decomp/cart_build.py),
+ * which x002_main (X002 0x0602C7E4) loads at each start into the 4 MB RAM cartridge at 0x22424000 (CART_CODE_LOAD: the
+ * cartridge's ID byte read first; no cartridge, nothing loaded and CART_CODE_READY() false); modules call its functions through
+ * its jump table (CART_CALL). The framework only: on with any user (CART_CODE_TEST below; the Extended Spells and the Skill
+ * Tree from their phase 2). Cartridge-only. NOT VERIFIED ON REAL HARDWARE. Off byte-identical */
+#ifndef OPT_CART_CODE
+#define OPT_CART_CODE 0
+#endif
+
+/* CART_CODE_TEST (test only, cart1): the code block's proof. X013's x013_turn_end (0x06080F20) calls the block's test function
+ * (cart_test.h: a sum of the turn unit's first 64 record bytes) at each turn's end from the cartridge's cached mirror, its
+ * cache-through mirror and a copy on the stack (work RAM-H), CART_TEST_LOOPS calls each, timed by the free-running timer, and
+ * logs the sums and the ticks in the block's header (CART_LOG; emu/cart_code_test.py reads them). No game change (the sums are
+ * only logged); the turn end takes longer. Brings OPT_CART_CODE. In no preset: the catalog's developer item cart-code-test */
+#ifndef OPT_CART_CODE_TEST
+#define OPT_CART_CODE_TEST 0
+#endif
+#if OPT_CART_CODE_TEST && !OPT_CART_CODE
+#undef OPT_CART_CODE                  /* the block the test calls (so a build, or the codespace measurement, with this */
+#define OPT_CART_CODE 1               /* switch alone has it) */
+#endif
+
+/* Extended spells (the Extension, docs/EXTENDED_SPELLS.md; phase 2, 6 Dec 2026, xs3): spell ids past the game's 74 (the PD's
+ * 74-76, new ones 77-127). The rows of ids 74-127 are one block on the 4 MB RAM cartridge, the cartridge map's SPELL_ROWS range
+ * (0x22420000, decomp/include/registry_spells.h; a builder file loaded at boot from phase 3); X002 x002_spell_row (0x0602C3C0,
+ * export 39) answers those ids from it, and the accessors SPELL_ROW, SPELL_EXTRA, SPELL_BEH, SPELL_ANIM, SPELL_ANIM_LV,
+ * SPELL_SPLIT, SPELL_AFTER, SPELL_NAME_MSG and SPELL_DESC_MSG are the layer the later phases' sites read. Cartridge-only (the
+ * owner, round 93): the catalog item extended-spells is "4MB only". Off byte-identical (every accessor is the original's
+ * expression). Phase 2 has no data: with no block every id past 73 does nothing. In no preset */
+#ifndef OPT_EXTENDED_SPELLS
+#define OPT_EXTENDED_SPELLS 0
+#endif
+#if OPT_EXTENDED_SPELLS && !OPT_CART_CODE      /* (cart-all, 6 Dec 2026) the cartridge's set-up and ID check, as SKILL_TREE */
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+/* SKILL_TREE (Skill Tree phase 2, st2, 6 Dec 2026; the owner's rounds 85-93, docs/DECISIONS.md; skill tree spec v2 section 10,
+ * Work/runs/agents/2026-12-04_skill_tree_spec_v2.md): the characters' skill points and the state of their skill trees: 15 steps
+ * a character (nibbles: a levelled step's level 0-4, a choice step's bit a option), the unspent points, kept in the 4 MB RAM
+ * cartridge's SKILL_STATE range (cart_map.h 0x22421000, skill_state.h) and in the unified save as block 4 (+ content bit 1).
+ * One point for each level a character gains through EXP (x031_exp_check, x033_exp_check); a character who joins above level 1,
+ * or a game saved before the skill tree, gets level - 1 in the class + 9 at the first promotion + 19 at the second (SK3). The
+ * tab that spends them and the effects are later phases. Cartridge-only (round 93): the builder offers it with the cartridge
+ * target only. Brings OPT_CART_CODE (the cartridge's set-up and ID check). Off byte-identical. NOT VERIFIED ON REAL HARDWARE. */
+#ifndef OPT_SKILL_TREE
+#define OPT_SKILL_TREE 0
+#endif
+#if OPT_SKILL_TREE && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+/* SKILL_JOIN_RANDOM (SK3, round 91: the join setting, Random by default): with it, the points a late joiner or an old save starts
+ * with are spent at random (one levelled step filled to level 4 first, then the rest over the open steps); without, they wait
+ * unassigned. Phase 2 only keeps the setting (no steps can be bought before the tab, phase 4): both read as Unassigned. */
+#ifndef OPT_SKILL_JOIN_RANDOM
+#define OPT_SKILL_JOIN_RANDOM 1
+#endif
+/* SKILL_TREE_ALL_VISIBLE (Skill Tree phase 3, st3, 7 Dec 2026; ST2, SK7 B): the SKILL tab's "all visible" option, off by default.
+ * Off, a step is drawn only once it is open (spec v2 section 4); on, every step the character can still reach is drawn from the
+ * start, a step not open yet in the locked look (its frame small and no gems; the final look is phase 5's art). Read only by the
+ * tab's code in the cartridge block (skill_tab.h): no module changes, only _CART.BIN. A view option: no save content. */
+#ifndef OPT_SKILL_TREE_ALL_VISIBLE
+#define OPT_SKILL_TREE_ALL_VISIBLE 0
 #endif
 
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
@@ -1690,8 +1906,25 @@
 #ifndef OPT_CONTROL_MELINDA
 #define OPT_CONTROL_MELINDA 0
 #endif
+/* (3 Dec 2026, the user, round 84, DK1: "There should be an individual tweak for all of the mentioned characters. If the
+ * player also installs the relevant character mod, that mod would need to prevent its related Tweak switch from turning
+ * on.") Two Tweaks more, for guests that are CHARACTERS of the game (not monsters): Donhort (character 32), the AI ally
+ * of S2's battles 54-60 (X1BTL214-220: a guest slot, code 0x5B, side 0, which X012 x012_deploy_monsters gives the AI flag
+ * +0x96) and Kahn (character 10), the guest of S1's battle 11 (X1BTL111, the graveyard: the same slot kind). The control
+ * test gives the unit to the player as for the monsters above; as a character he earns EXP, levels and uses items as the
+ * game lets a guest of his kind (X013 x013_is_character, ids 0-59, takes no note of the AI flag), so nothing else is
+ * touched. A mod that adds one of these characters for the guest (manifest "guest_characters") makes that character a full
+ * member for the stint (OPT_GUEST_CHAR_* below, round 37) and prevents the Tweak: the builder refuses the pair (catalog.py
+ * guest_blocks, round 84 DK1).
+ * Catalog tweaks/ease-of-use/donhort-control-in-sc2, kahn-control-in-graveyard */
+#ifndef OPT_CONTROL_DONHORT
+#define OPT_CONTROL_DONHORT 0
+#endif
+#ifndef OPT_CONTROL_KAHN
+#define OPT_CONTROL_KAHN 0
+#endif
 /* ... and the mod exception: 1 + the engine id of the character a mod adds for that guest (its manifest's
- * "guest_characters", docs/BUILDER_MODS.md; the builder sets it when the guest's control item is on), 0 none. That
+ * "guest_characters", docs/BUILDER_MODS.md; the builder sets it whenever such a mod is on, its Tweak then being blocked), 0 none. That
  * character is a full member of the force when the game deploys it as a computer-controlled guest (a side-0 guest slot,
  * code 0x5B, gives it the AI flag +0x96, X012 x012_deploy_monsters): the control test gives it to the player, and its own
  * record earns EXP, levels up and trades items as any member's (X013, x007_player_turn), all kept. Putting the
@@ -1704,6 +1937,12 @@
 #endif
 #ifndef OPT_GUEST_CHAR_MELINDA
 #define OPT_GUEST_CHAR_MELINDA 0
+#endif
+#ifndef OPT_GUEST_CHAR_DONHORT
+#define OPT_GUEST_CHAR_DONHORT 0
+#endif
+#ifndef OPT_GUEST_CHAR_KAHN
+#define OPT_GUEST_CHAR_KAHN 0
 #endif
 
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
@@ -1793,6 +2032,13 @@
 #endif
 #ifndef FILM_END_OFS7
 #define FILM_END_OFS7 0x12912
+#endif
+
+/* EFFECTS_FROM_C (8 Dec 2026, dcp1; a build-step switch, no C tests it): EFFECT.BIN's 69 blocks are all built from C (tools/decomp/effects.py
+ * build + image, the build's switches applied to the blocks) instead of only the blocks whose C tests a switch that is on; the developer item
+ * effects-from-c. tools/decomp/effects_all.py reads it (and holds the default flip). */
+#ifndef OPT_EFFECTS_FROM_C
+#define OPT_EFFECTS_FROM_C 0
 #endif
 
 #endif

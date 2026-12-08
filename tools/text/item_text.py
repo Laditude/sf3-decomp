@@ -162,6 +162,18 @@ def transform(strings, mode, icons=True):
     return out, changed
 
 
+def put_lines(strings, keys):
+    """shared_lines.put plus the token 'spells' (Extended Spells, docs/EXTENDED_SPELLS.md 4: tools/text/spell_text.py, the labels emptied and
+    the spells 74-127's names and descriptions in): -> (strings, [keys put], [keys left])"""
+    keys = list(keys)
+    out, done, left = shared_lines.put(strings, [k for k in keys if k != 'spells'])
+    if 'spells' in keys:
+        import spell_text
+        out, ok = spell_text.put(out)
+        (done if ok else left).append('spells')
+    return out, done, left
+
+
 def bank(data, mode, block, name='', lines=()):
     """a bank's bytes -> (the new bank's bytes, {item: (old, new)}); a bank with kanji of its own (the original Japanese
     text) or not in layout S2 comes back as it is. LINES: keys of tools/text/shared_lines.py's rows put at their ids; with MODE 0 and
@@ -171,7 +183,7 @@ def bank(data, mode, block, name='', lines=()):
     if mode or block is not None: strings, changed = transform(x.strings, mode, icons=block is not None)
     else: strings, changed = [list(s) for s in x.strings], {}
     if lines:
-        strings, done, _ = shared_lines.put(strings, lines)
+        strings, done, _ = put_lines(strings, lines)
         if not mode and block is None and not done: return bytes(data), {}      # (the lines alone, none of them in this bank)
     out = x5lib.encode(strings, x.font_base, block or b'')
     out, _ = x5lib.compact(out, name)          # the context table to its last used context (the room the block takes)
@@ -223,7 +235,8 @@ def switch_spec(switches):
         n, _, v = str(o).partition('=')
         if n == 'WEAPON_TEXT' and v != '0': base = v or '1'; break
     if not base and any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()): base = 'icons'
-    return '+'.join([base] + shared_lines.keys_for(switches)) if shared_lines.keys_for(switches) else base
+    extra = shared_lines.keys_for(switches) + (['spells'] if any(str(o).partition('=')[0] == 'EXTENDED_SPELLS' for o in switches or ()) else [])
+    return '+'.join([base] + extra) if extra else base
 
 
 def split_spec(spec):
@@ -252,7 +265,7 @@ def add_block(data, block, name='', lines=()):
     out tight)"""
     x = x5lib.X5(data, name)
     if x.layout != 'S2' or x.kanji_count: return bytes(data)
-    strings = shared_lines.put(x.strings, lines)[0] if lines else x.strings
+    strings = put_lines(x.strings, lines)[0] if lines else x.strings
     out, _ = x5lib.compact(x5lib.encode(strings, x.font_base, block), name)
     return out
 

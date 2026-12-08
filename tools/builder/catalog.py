@@ -40,6 +40,7 @@ TARGETS = {
     'cart': wording.Record('target.cart.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal',)}),
     'emulator': wording.Record('target.emulator.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal', 'external')}),
 }
+CART_USER_SWITCHES = {'CART_CODE', 'CART_CODE_TEST', 'SPECIALS_CART', 'BANK_DIR_ON_CART'}     # engine switches that read or run from the cartridge: no use without it (the read cache is safe: it checks the ID)
 SAVE_TARGETS = {
     # where a save goes: the file size it has to fit (bytes). The words (name, text) are save_target.<id>.* in wording.xlsx
     'internal': wording.Record('save_target.internal.', ('name', 'text'), {'bytes': 29548, 'estimate': False}),
@@ -58,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -70,17 +71,22 @@ KEEP_FIELDS = {'names': ('SAVE_KEEP_NAMES', 57 * 15), 'specials': ('SAVE_KEEP_SP
                'turns_regen': ('SAVE_KEEP_TURNS_REGEN', 60 * 3), 'resistances': ('SAVE_KEEP_RESISTANCES', 60 * 8),
                'element': ('SAVE_KEEP_ELEMENT', 60 * 1), 'weapon_types': ('SAVE_KEEP_WEAPON_TYPES', 60 * 4),
                'accessory_types': ('SAVE_KEEP_ACCESSORY_TYPES', 60 * 4), 'class_rest': ('SAVE_KEEP_CLASS_REST', 60 * 11)}
-# (26 Nov 2026, the user, round 37: "A), unless the character (Domaric/Melinda/Rogan) has been added by a mod, in which case
-# they're treated as a full party member for their temporary stint") the guests a mod can add as a character of its own, in
-# its manifest's "guest_characters": {guest: the character's engine id}. With the guest's control item on, the build's
-# switch GUEST_CHAR_<GUEST> = id + 1 makes that character a full member while the game deploys it as a computer-controlled
-# guest (decomp/include/options.h). The Royal Guards are no character, so not here
+# (26 Nov 2026, round 37: "A), unless the character (Domaric/Melinda/Rogan) has been added by a mod, in which case they're
+# treated as a full party member for their temporary stint"; 3 Dec 2026, round 84, DK1 ADDS: "There should be an individual
+# tweak for all of the mentioned characters. If the player also installs the relevant character mod, that mod would need to
+# prevent its related Tweak switch from turning on.") the guests a mod can add as a character of its own, in its manifest's
+# "guest_characters": {guest: the character's engine id}, each with its control Tweak and the engine switch: a mod ON naming
+# the guest sets GUEST_CHAR_<GUEST> = id + 1 (that character is a full member while the game deploys it as a computer-controlled
+# guest, decomp/include/options.h), and that mod with the guest's Tweak is a conflict (guest_blocks(): a "bad" plan issue on the
+# Tweak with a Turn off). The Royal Guards are no character, so not here
 GUEST_CHARACTERS = {'domaric': ('control-domaric', 'GUEST_CHAR_DOMARIC'), 'rogan': ('control-rogan', 'GUEST_CHAR_ROGAN'),
-                    'melinda': ('control-melinda', 'GUEST_CHAR_MELINDA')}
+                    'melinda': ('control-melinda', 'GUEST_CHAR_MELINDA'), 'donhort': ('control-donhort', 'GUEST_CHAR_DONHORT'),
+                    'kahn': ('control-kahn', 'GUEST_CHAR_KAHN')}
 GUEST_CHAR_IDS = range(0, 127)  # engine character ids (registry_chars.h: 0-126; 60 the leader alias, 127 the scratch record)
 STORAGE_HEAD = 4                # the storage block's head in the save
 SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.h SU_BLOCKS_AT; 24 Nov 2026: + the place's name)
 CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
+SKILL_BLOCK = 544               # the Skill Tree's block (save_unified.h SU_SKILL_BLOCK: 4 + 540; tools/save_unified.py BLOCKS 'skill_tree')
 X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
@@ -194,7 +200,7 @@ class Catalog:
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
-                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
+                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
                                              # the answer's line, 26 Nov 2026, round 39)
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
@@ -494,6 +500,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('multi_campaign: true or false, on a mod')
     if 'cart_only' in m and (not is_mod or not isinstance(m['cart_only'], bool)):
         e.append('cart_only: true or false, on a mod ("4MB only": it works only with the 4 MB RAM cartridge, and does nothing without one)')
+    if 'cart_safe_without' in m and (not is_mod or not isinstance(m['cart_safe_without'], bool) or not m.get('cart_only')):
+        e.append('cart_safe_without: true or false, on a cart_only mod (6 Dec 2026: it only does nothing without the cartridge, so the plan warns; without this a cart_only mod is refused on the no-cartridge target)')
     if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
         e.append('default: true or false, on a template')
     if 'standalone_of' in m and (not is_template(m) or not isinstance(m['standalone_of'], str) or len(m.get('scenarios') or ()) != 1):
@@ -575,7 +583,7 @@ def normalise(m, fpath, user=False):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
-    m.setdefault('multi_campaign', False); m.setdefault('cart_only', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
+    m.setdefault('multi_campaign', False); m.setdefault('cart_only', False); m.setdefault('cart_safe_without', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
     if m['kind'] == 'mod':
         m.setdefault('adds_characters', 0)
@@ -640,12 +648,13 @@ def off_switches(cat, template, on):
 
 
 def guest_switches(cat, on):
-    """(26 Nov 2026) GUEST_CHAR_<GUEST>=id+1 for each guest whose control item is ON and that an item ON names in its
-    "guest_characters" (the first such item, in the order given; guest_clashes() reports a second)"""
-    onset, out = set(on), []
+    """(26 Nov 2026, restored 3 Dec 2026) GUEST_CHAR_<GUEST>=id+1 for each guest an item ON names in its "guest_characters"
+    (the first such item, in the order given; guest_clashes() reports a second); no Tweak is needed: the character the mod adds
+    is a full member for its stint whether or not the Tweak is wanted (the Tweak is then blocked, guest_blocks())"""
+    out = []
     for g, (ctl, sw) in GUEST_CHARACTERS.items():
         ids = [cat.items[i]['guest_characters'][g] for i in on if g in (cat.items[i].get('guest_characters') or {})]
-        if ctl in onset and ids: out.append(f'{sw}={ids[0] + 1}')
+        if ids: out.append(f'{sw}={ids[0] + 1}')
     return out
 
 
@@ -655,6 +664,16 @@ def guest_clashes(cat, on):
     for g in GUEST_CHARACTERS:
         who = [cat.items[i]['name'] for i in on if g in (cat.items[i].get('guest_characters') or {})]
         if len(who) > 1: out.append((g, who))
+    return out
+
+
+def guest_blocks(cat, on):
+    """(3 Dec 2026, round 84, DK1) [(guest, its control Tweak's id, [the names of the items ON that add the guest as a character
+    of their own])] for each guest whose Tweak is ON while such an item is: a mod for the same character prevents its Tweak"""
+    onset, out = set(on), []
+    for g, (ctl, sw) in GUEST_CHARACTERS.items():
+        who = [cat.items[i]['name'] for i in on if g in (cat.items[i].get('guest_characters') or {})]
+        if ctl in onset and who: out.append((g, ctl, who))
     return out
 
 
@@ -673,7 +692,7 @@ def soundtrack_switches(on):
 
 
 def build_switches(cat, template, on, settings=None):
-    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches() and off_switches()"""
+    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches(), soundtrack_switches() and off_switches()"""
     return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(guest_switches(cat, on)) | set(soundtrack_switches(on))
                   | set(off_switches(cat, template, on)))
 
@@ -1183,13 +1202,13 @@ def space_groups(cat, on, locked, settings):
     return fixed, optional
 
 
-def space_advice(cat, unit, on, locked, settings, real=False, layout=None):
+def space_advice(cat, unit, on, locked, settings, real=False, layout=None, strict=False):
     """(kind, [item ids]) for an over-full UNIT (codespace.advise). REAL: the build itself refused, so when the estimate
     thinks it fits, the chosen items that add code to the unit are named instead ('any', largest first). LAYOUT
-    'relinked': the Definitive S1 / S2 builds' layout (codespace.relinked_estimate)"""
+    'relinked': the Definitive S1 / S2 builds' layout (codespace.relinked_estimate); STRICT: a tight unit counts as over"""
     import codespace
     fixed, optional = space_groups(cat, on, locked, settings)
-    kind, ids = codespace.advise(unit, fixed, optional, layout=layout)
+    kind, ids = codespace.advise(unit, fixed, optional, layout=layout, strict=strict)
     if kind == 'fits' and real:
         rec = (codespace.data().get('units') or {}).get(unit) or {}
         rel = [(i, codespace.keys_for(rec, sw)[0]) for i, sw in optional]
@@ -1243,6 +1262,23 @@ def code_space(cat, on, locked, settings, switches, layout=None, discs=None):
                                       'text': wording.t('msg.codespace.over_one' if kind == 'one' and len(ids) > 1 else
                                                         'msg.codespace.over_this' if len(ids) == 1 else 'msg.codespace.over_all',
                                                         unit=u, name=row['name'], items=names)})
+        elif r.get('tight'):
+            # (x13r, 4 Dec 2026) the estimate fits only on the measured layout's relaxation (codespace.relinked_result)
+            row['tight'] = True
+            kind, ids = space_advice(cat, u, on, locked, settings, layout=layout, strict=True)
+            row['advice'] = {'kind': kind, 'items': ids}
+            names = ', '.join(cat.items[i]['name'] for i in ids)
+            tech = (f'code space: {u} relinked estimate (data/codespace_relinked.json, {rd.get("made")}): {r["free"]:,} bytes '
+                    f'free, under the {r["margin"]:,} the layout may lose to relaxation (its code does not fit unrelaxed); '
+                    f'switches {", ".join(r["switches"])}')
+            if ids and kind != 'core':
+                out['issues'].append({'level': 'warn', 'codespace': u, 'item': ids[0], 'fix': {'disable': ids[0]}, 'tech': tech,
+                                      'text': wording.t('msg.codespace.tight_one' if len(ids) > 1 and kind == 'one' else
+                                                        'msg.codespace.tight_this' if len(ids) == 1 else 'msg.codespace.tight_all',
+                                                        unit=u, name=row['name'], items=names)})
+            else:
+                out['issues'].append({'level': 'warn', 'codespace': u, 'tech': tech,
+                                      'text': wording.t('msg.codespace.tight_core', unit=u, name=row['name'])})
         out['units'].append(row)
     out['units'].sort(key=lambda x: (not x['touched'], -x['fill'], x['id']))
     return out
@@ -1305,6 +1341,51 @@ def specials_limit(extra=0, fits=None):
     lim['value'] = len(w) + extra
     lim['note'] = wording.t('msg.plan.specials_past_255_names', names=', '.join(f'{n or "?"} ({i:#x})' for i, n in w)) if w \
         else wording.t('msg.plan.specials_past_255_none')
+    return lim
+
+
+_SPLB = {}
+
+
+def spells_block_tool():
+    """tools/data/spells_block.py, imported once; None without the repo"""
+    if 'm' not in _SPLB:
+        saved = list(sys.path)
+        try:
+            d = app_paths.repo_path('tools', 'data')
+            if not d: raise ImportError('no repo')
+            sys.path.insert(0, d)
+            import spells_block
+            _SPLB['m'] = spells_block
+        except Exception:
+            _SPLB['m'] = None
+        finally:
+            sys.path[:] = saved
+    return _SPLB['m']
+
+
+def spells_limit():
+    """the limits row of the Extended Spells (docs/EXTENDED_SPELLS.md 7, 9 phase 3): {id, label, value: the new ids built, max: 51 (ids 77-127),
+    note: the ids kept for the owner's values, the block's bytes, the file's problems}. Read from data/spells/extended_spells.csv, the
+    block's own checks (tools/data/spells_block.py; the names' widths are measured against the font when the image is built)"""
+    sb = spells_block_tool()
+    lim = {'id': 'spells', 'label': wording.t('msg.plan.spells_new_ids')}
+    if not sb:
+        lim['value'] = None
+        lim['note'] = wording.t('msg.plan.spells_unknown')
+        return lim
+    lim['max'] = sb.LAST - sb.NEW_FIRST + 1
+    try:
+        _, _, bad, _, s = sb.build(sb.read_csv(), None)
+    except Exception as e:
+        lim['value'] = None
+        lim['note'] = wording.t('msg.plan.spells_unreadable', why=str(e))
+        return lim
+    lim['value'] = s['built']
+    lim['note'] = wording.t('msg.plan.spells_note', built=s['built'], waiting=', '.join(s['waiting']) or wording.t('msg.plan.spells_none_waiting'),
+                            bytes=format(s['bytes'], ','), room=format(sb.SECTOR, ','))
+    if bad: lim['note'] += ' ' + wording.t('msg.plan.spells_problems', count=len(bad), first=bad[0])
+    lim['problems'] = bad
     return lim
 
 
@@ -1529,10 +1610,19 @@ def plan(cat, sel, env):
                                                                          fits=max(t['fits'] for t in info['steps']))})
     step_cart = [cat.items[x]['name'] for x, info in ext_steps.items() if info['cartridge']]     # a cartridge-only step is built (the specials list's 120 / 300 / 512)
     only_cart = [cat.items[x]['name'] for x in on if cat.items[x].get('cart_only')]          # "4MB only" mods: they work only with the cartridge
-    if only_cart and target == 'none':
+    # (6 Dec 2026, round 93) a cart-only item refused on the no-cartridge target ('bad': it would break, or leave the engine reading a
+    # cartridge that is not there), except the ones that only do nothing without it (cart_safe_without: the read cache, a warning)
+    cart_break = [cat.items[x]['name'] for x in on if cat.items[x].get('cart_only') and not cat.items[x].get('cart_safe_without')
+                  or (set(cat.items[x].get('switches') or []) & CART_USER_SWITCHES and not cat.items[x].get('cart_safe_without'))]
+    cart_warn = [n for n in only_cart if n not in cart_break]
+    if cart_break and target == 'none':
+        issues.append({'level': 'bad', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
+                       'tech': 'a cartridge-only mod + target none: refused',
+                       'text': wording.t('msg.plan.cart_only_refused', names=_and().join(cart_break))})
+    if cart_warn and target == 'none':
         issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
                        'tech': 'a 4MB-only mod + target none',
-                       'text': wording.t('msg.plan.cart_only_needs_the_cartridge', names=_and().join(only_cart))})
+                       'text': wording.t('msg.plan.cart_only_needs_the_cartridge', names=_and().join(cart_warn))})
     player_settings = {i: dict(v) for i, v in settings.items()}
     for xid, info in ext_steps.items():
         settings[xid] = dict(settings.get(xid) or {}, step=info['effective'] or 'auto')
@@ -1556,10 +1646,13 @@ def plan(cat, sel, env):
         fits = next((t['fits'] for t in sx.get('steps', []) if t['id'] == (sx.get('effective') or sx['steps'][0]['id'])), None) if sx.get('steps') else None
         limits['specials'] = dict(specials_limit(sum(cat.items[i]['adds_specials'] for i in on), fits), by=[cat.items['extended-specials']['name']])
         if 'specials' not in order: order.append('specials')
+    if 'extended-spells' in onset:                         # the spells' block: the new ids built, the ones kept for the owner's values
+        limits['spells'] = dict(spells_limit(), by=[cat.items['extended-spells']['name']])
+        if 'spells' not in order: order.append('spells')
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
         campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive', 'enhanced') else 0
-        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept)
+        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))
         if kept:
@@ -1576,6 +1669,9 @@ def plan(cat, sel, env):
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
                        'text': wording.t('msg.plan.guest_character_clash', name=cat.items[GUEST_CHARACTERS[g][0]]['name'], mods=_and().join(who))})
+    for g, ctl, who in guest_blocks(cat, on):              # (3 Dec 2026, round 84 DK1) a mod adding the guest as a character blocks its Tweak
+        issues.append({'level': 'bad', 'item': ctl, 'fix': {'disable': ctl}, 'tech': f'guest_characters {g}: {who} <-> {ctl} (both on)',
+                       'text': wording.t('msg.plan.guest_character_block', name=cat.items[ctl]['name'], mods=_and().join(who))})
     fsel = dict(sel, disc_minutes=int((settings.get('film-space') or {}).get('disc') or 80) if 'film-space' in on else 80,
                 film_forms={m['switches'][0]: (settings.get(i) or {}).get('form') for i, m in cat.items.items()
                             if i in on and m['switches'] and m['switches'][0] in _films_mod().SWITCHES
@@ -1631,7 +1727,7 @@ def plan(cat, sel, env):
     needs_cart = ram_used > TARGETS['none']['ram']
     wants_cart = needs_cart or japanese_multi or files_cart or bool(step_cart) or bool(only_cart)      # (files_cart: the directory table goes on the cartridge; step_cart: an Extension's cartridge-only step)
     if step_cart and target == 'none':
-        issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
+        issues.append({'level': 'bad', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
                        'tech': 'an Extension step that needs the 4 MB cartridge + target none',
                        'text': wording.t('msg.plan.step_needs_the_cartridge', names=_and().join(step_cart))})
     cart_text = {'none': wording.t('msg.plan.not_used') if not wants_cart else wording.t('msg.plan.needed_and_this_target_has_none'),
@@ -1707,7 +1803,13 @@ def plan(cat, sel, env):
              'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}
     # can it build?
     if template['status'] != 'available': reasons.append(wording.t('msg.plan.name_is_planned_it_can_t', name=template["name"]))
-    if planned:
+    # (4 Dec 2026) Developer on (the page's checkbox, settings show_developer): a build may include items still marked planned,
+    # as build.py --force does for them; they stay listed, as a warning, so the build is known for a test build
+    if planned and env.get('include_planned'):
+        issues.append({'level': 'warn', 'text': wording.t('msg.plan.developer_includes_planned', count=len(planned),
+                                                          list=', '.join(cat.items[i]['name'] for i in planned)),
+                       'tech': 'include_planned: Developer on, planned items: ' + ', '.join(planned)})
+    elif planned:
         reasons.append(wording.t('msg.plan.name_is_planned_not_ready_yet', name=cat.items[planned[0]]["name"]) if len(planned) == 1 else
                        wording.t('msg.plan.count_of_the_chosen_changes_are', count=len(planned)))
     recipe = template.get('recipe')
@@ -1723,6 +1825,7 @@ def plan(cat, sel, env):
     if not env.get('output_dir'): reasons.append(wording.t('msg.plan.choose_a_folder_for_the_finished'))
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
     result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
+              'planned_included': bool(planned and env.get('include_planned')),
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
               'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on], 'auto_off': auto_off,
               'not_linked': not_linked, 'load_order': {i: cat.load_order(cat.items[i]) for i in on},

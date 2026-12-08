@@ -220,6 +220,11 @@ BPREP_ID = FILM_ID + len(films.EXTRA) * (len(films.ORDER) - 1)                  
 # the battle preparation screen's, which X007 is built with (-DBSKIP_FILE)
 BSKIP = '_BSKIP.BIN'
 BSKIP_ID = BPREP_ID + 1                                                              # 1207
+# The cartridge code block (OPT_CART_CODE, 6 Dec 2026; decomp/include/cart_map.h "the code block"): tools/decomp/cart_build.py's
+# _CART.BIN (the code x002_main loads into the 4 MB cartridge at each start; the same code in every directory but for each build's
+# flags) at the id after Battle Skip's, which X002 is built with (-DCART_CODE_FILE)
+CART = '_CART.BIN'
+CART_ID = BSKIP_ID + 1                                                               # 1208
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -246,6 +251,10 @@ S1_X007_ROOM = 2168                                  # before BATTLE_ADDR (S1's 
                                                      # transplant.build; it was 2,176, 8 bytes spare, until Retail debug mode in the Synchronology
                                                      # build was 6 over; `banks` put_in_region still checks the real size)
 S1_X013_ROOM = 1920                                  # before the region's end
+# (4 Dec 2026, x14t) X014: Scenario 2's stage lists (10 lists of 64 bytes: 41 maps; Scenario 1's fit S3's scenery table) go after
+# X014's code in its region (battle_builds), so the relink leaves them the region's end. Without it layout_fit filled the region
+# to its end (CHANGING_WEATHER's helper tipped it) and the all-in-one's `banks` step stopped, which no fit check could see
+S2_X014_ROOM = 640                                   # `banks` put_in_region still checks the real size (64 bytes a list)
 BT_S1_RULES, BT_NO_SETS, BT_S2_RULES, BT_SLOTS_40 = 1, 2, 4, 8   # banks.h BANK_BT_*
 STUB = bytes.fromhex('d001402b00090009')           # a scene file's slot: mov.l @(pc),r0; jmp @r0; nop; nop; .long target
 # S1's engine functions its battles use that S3 lacks (tools/port/transplant.py, the port's choice of them): S1's own
@@ -363,6 +372,17 @@ def item_text_hole():
         return ITEM_TEXT_ROOM
 
 
+def spell_slots_ext(flags=None):
+    """(5 Dec 2026) OPT_SPELL_SLOTS on (flags, else HYBRID_EXTRA_CFLAGS): (SS_EXT_AT, SS_EXT_BYTES, 0) from the source's
+    spell_slots.h, the RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
+    if '-DOPT_SPELL_SLOTS=1' not in (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split(): return None
+    h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
+    at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
+    n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
+    if not (at and n): sys.exit('spell_slots.h: SS_EXT_AT / SS_EXT_BYTES not found')
+    return (int(at.group(1), 16), int(n.group(1)), 0)
+
+
 def item_icons():
     """(the image's ITEM_CG.DAT, [ITEM_CG offset of ids 300-317]): each appended item's icon from its source disc's
     ITEM_CG.DAT (the bytes from its offset to the next one in that disc's X011 table); where S3's ITEM_CG.DAT holds
@@ -456,6 +476,9 @@ def set_opt_flags(options, scenario):
     # Battle Skip's file id (bskip_id: BSKIP_ID, the PD Standalone's the next free after the bank file's and the screen's)
     if bskip_on(scenario) and '-DBSKIP_FILE=' not in OPT_FLAGS:
         OPT_FLAGS += f' -DBSKIP_FILE={bskip_id(scenario)}'
+    # the cartridge code block's file id (cart_id: CART_ID, the PD Standalone's the next free after the others)
+    if cart_on(scenario) and '-DCART_CODE_FILE=' not in OPT_FLAGS:
+        OPT_FLAGS += f' -DCART_CODE_FILE={cart_id(scenario)}'
     # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
     # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
@@ -543,11 +566,24 @@ def bskip_id(scenario=None):
     return FIRST_NEW + len(sc['new_files']) + (1 if bprep_on() else 0) if sc and 'standalone' in sc else BSKIP_ID
 
 
+def cart_on(scenario=None):
+    """the cartridge code block's file goes on the disc: OPT_CART_CODE is on (its users bring it: CART_CODE_TEST, options.h)"""
+    return bool({'CART_CODE', 'CART_CODE_TEST'} & set(on_switches()))
+
+
+def cart_id(scenario=None):
+    """its file's id: CART_ID, or in the PD Standalone the next free one after the bank file, the screen's and Battle Skip's"""
+    sc = SCENARIOS.get(scenario or SCEN)
+    return FIRST_NEW + len(sc['new_files']) + (1 if bprep_on() else 0) + (1 if bskip_on() else 0) \
+        if sc and 'standalone' in sc else CART_ID
+
+
 def added_files():
     """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
-    films past the first opening and logo, the battle preparation screen's)"""
+    films past the first opening and logo, the battle preparation screen's, Battle Skip's, the cartridge code block)"""
     return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
-        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else [])
+        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else []) \
+        + ([CART] if cart_on() else [])
 
 
 def end_files():
@@ -699,6 +735,10 @@ def fresh_new():
     sys.path.insert(0, HERE)
     import gen_config_page
     gen_config_page.write(os.path.join(dst, 'include', 'config_page_text.h'))
+    import gen_save_text                                       # (2 Dec 2026) the save menu's offer to replace an original save
+    gen_save_text.write(os.path.join(dst, 'include', 'save_text.h'))
+    import gen_area_text      # (3 Dec 2026, CP7) the Cleave / Pierce notice's sentence, the same way
+    gen_area_text.write(os.path.join(dst, 'include', 'area_text.h'))
     main_map = os.path.join(BANKS, 'layer', 'banks_map.h')    # (every layer's stubs are where it says: `layer`)
     own_map = os.path.join(LAYER, 'banks_map.h')              # the scenario's own (23 Nov 2026: the PD's layer has the
     if os.path.exists(own_map) and stubs_match(main_map, own_map):    # campaign block 44 bytes later: BANK_ACTIVE)
@@ -1014,6 +1054,7 @@ def relink(a):
         print(f'{SCEN} X002 boot scene: {t}')
     sync_map(NEW)
     if dataonly.on():                                # (data-only) the packed stand-ins as the relinked modules, the record's maps
+        if spell_slots_ext(): sys.exit('data-only: OPT_SPELL_SLOTS needs 1ST relinked (its reservation is code in the packed 1ST)')
         out = os.path.join(BANKS, OPT_OUT, 'relinked')
         clear_stamp(out)
         n = dataonly_modules(os.path.join(BANKS, NEWOUT, 'modules'), out)
@@ -1043,9 +1084,14 @@ def relink(a):
     # X026's layout_fit filled its region to 0x0607D5E4 and `banks` stopped; the fit check, which runs no `banks`, passed)
     x3 = ms['X003']
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
-                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
+                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM, 'X014': S2_X014_ROOM,   # no items' text)
                             'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
     relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, item_text_hole())}
+    # OPT_SPELL_SLOTS (5 Dec 2026, decomp/include/spell_slots.h): the record's extension (the spell slots 5-7 of the 60
+    # characters) is RAM reserved in 1ST's relinked room, SS_EXT_AT for SS_EXT_BYTES: kept out of 1ST's layout and zero-filled
+    # (a third element). The packed 1ST has code there, so 1ST must relink (checked below)
+    ss_ext = spell_slots_ext()
+    if ss_ext: relink_modules.HOLE['1ST'] = ss_ext
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
     # the PINs from a scan of this copy's C over this packed build (its own, beside the relinked modules: S3's
@@ -1054,6 +1100,8 @@ def relink(a):
     for f in glob.glob(os.path.join(out, '*.BIN*')): os.remove(f)      # (a module that fails below keeps no older build)
     # (1ST too since 24 Nov 2026: its pins keep their addresses, a jump where its C doesn't fit there; OPEN_ISSUES O17)
     man, bad = relink_modules.relink_all(sorted(build_modules.MODULES), out, pins)
+    if ss_ext and '1ST' in bad:
+        sys.exit(f'OPT_SPELL_SLOTS: 1ST did not relink, so the spell slots\' RAM at {ss_ext[0]:08X} is code in the packed 1ST')
     json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     stamp(out)
     write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())     # (with the start scenes: the build record)
@@ -1279,7 +1327,7 @@ def plan():
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
-    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on())) if on}
+    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on()), (CART, CART_ID, cart_on())) if on}
     fixed.update({n: FILM_ID + k for k, (n, _, _) in enumerate(film_extras())})     # the films past the first (films.py)
     if len(set(fixed.values())) != len(fixed): sys.exit(f'{SCEN}: two added files at one id: {fixed}')
     for n, i in fixed.items():
@@ -1448,6 +1496,40 @@ def bskip_file(ids, rep):
         sys.exit(f'Battle Skip: file {ids.get(BSKIP)}, the flags '
                  f'{[f for f in OPT_FLAGS.split() if "BSKIP" in f]}: not {bskip_id()}')
     shutil.copyfile(bskip_build(SCEN, os.path.join(OUT_BANKS, 'bskip'), rep), out)
+
+
+def cart_build(scen, out, rep):
+    """tools/decomp/cart_build.py into OUT (the build's switches, the relinked engine's 1ST for its pins) -> the file's path"""
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    sp = []
+    if 'EXTENDED_SPELLS' in on_switches():           # the Extended Spells' rows ride in the file after the code (docs/EXTENDED_SPELLS.md phase 3)
+        spl = os.path.join(out, 'spells.bin')
+        if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'spells_block.py'), spl], os.path.join(out, 'spells.log'), None, cwd=ROOT):
+            sys.exit(f"the Extended Spells' block: {os.path.join(out, 'spells.log')}")
+        sp = ['--spells', spl] + (['--spell-icons', os.path.join(out, 'spells.pics')] if os.path.isfile(os.path.join(out, 'spells.pics')) else [])
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'cart_build.py'), '--out', out,
+            '--modules', os.path.dirname(module_of('1ST.BIN')) if 'standalone' in SC else os.path.join(BANKS, OPT_OUT, 'relinked')] + sp,
+           os.path.join(out, 'cart.log'), ex, cwd=ROOT):
+        sys.exit(f'the cartridge code block: {os.path.join(out, "cart.log")}')
+    rep.append(f'CART_CODE ({scen}): {CART} at file {cart_id(scen)} (-DCART_CODE_FILE): '
+               + '; '.join(open(os.path.join(out, 'cart.txt'), encoding='utf-8').read().split('\n')).strip('; ')
+               + ': x002_main loads it into the RAM CARTRIDGE (0x22424000): the image needs it')
+    return os.path.join(out, CART)
+
+
+def cart_file(ids, rep):
+    """the cartridge code block (OPT_CART_CODE: decomp/include/cart_map.h) -> OUT_BANKS/_CART.BIN; the image puts it at CART_ID,
+    which the switch-on builds load (-DCART_CODE_FILE). Without the switch an older one is removed"""
+    out = os.path.join(OUT_BANKS, CART)
+    if not cart_on():
+        if os.path.exists(out): os.remove(out)
+        return
+    if ids.get(CART) != cart_id() or f'-DCART_CODE_FILE={cart_id()}' not in OPT_FLAGS.split():
+        sys.exit(f'the cartridge code block: file {ids.get(CART)}, the flags '
+                 f'{[f for f in OPT_FLAGS.split() if "CART_CODE_FILE" in f]}: not {cart_id()}')
+    shutil.copyfile(cart_build(SCEN, os.path.join(OUT_BANKS, 'cart'), rep), out)
 
 
 def mbank_file(ids, j, rep):
@@ -2093,6 +2175,7 @@ def banks(a):
     mbank_file(ids, j, rep)                          # the monster bank (WIDE_MONSTER_IDS)
     bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP)
     bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
+    cart_file(ids, rep)                              # the cartridge code block (CART_CODE)
     port_files = {}                                  # port files the image takes from elsewhere (the HQ map: the Bestiary's or the bookcase's)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
@@ -2264,6 +2347,9 @@ def standalone_plan(which):
     if bskip_on():                                   # Battle Skip's overlay after it
         ids[BSKIP] = nxt
         nxt += 1
+    if cart_on():                                    # the cartridge code block after that
+        ids[CART] = nxt
+        nxt += 1
     return ids, reuse, holes, s3, pd, nxt
 
 
@@ -2313,6 +2399,7 @@ def banks_pd(a):
     open(os.path.join(OUT_BANKS, SC['standalone']['placeholder']), 'wb').write(bytes(2048))
     bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP), its picture the PD's (BPS3)
     bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
+    cart_file(ids, rep)                              # the cartridge code block (CART_CODE)
     rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, '
                + ', '.join(f'{n} {len(b)}' for n, b in blocks) + f'); the layer boots into it (BANK_BOOT {SC["bank"]}); '
                f'new game (unused): scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file {x33}; '
@@ -2396,6 +2483,7 @@ def image_pd(a):
         add[n] = p; src[n] = 'the PD disc (' + f['name'] + ')'
     if BPREP in ids: add[BPREP] = os.path.join(OUT_BANKS, BPREP)
     if BSKIP in ids: add[BSKIP] = os.path.join(OUT_BANKS, BSKIP)
+    if CART in ids: add[CART] = os.path.join(OUT_BANKS, CART)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
@@ -2403,6 +2491,7 @@ def image_pd(a):
         if n in stage: continue
         if n == BPREP: src[n] = 'our build (the battle preparation screen, HAJUNOMA.SPR of the PD disc as its picture)'; continue
         if n == BSKIP: src[n] = 'our build (Battle Skip\'s overlay)'; continue
+        if n == CART: src[n] = 'our build (the cartridge code block)'; continue
         src[n] = ('our build (' + _relw(p) + ')' if n in scenes or n in NEW_FILES else
                   'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
     big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())
@@ -2530,6 +2619,31 @@ def end_table_link(scenes, ids, rep):
     rep.append(f"S1 X1ENDING: the clip table at {0x0605E000 + got[0]:08X} " +
                (f"names the clips' files on this image ({ids[films.END_AT % 1]}-{ids[films.END_AT % 33]})" if on else
                 "has its first pair -1: no clip plays (FILM_END_S1 off)"))
+
+
+def end_table_cut_s2(scenes, rep):
+    """S2's X1ENDING clip table cut (4 Dec 2026, s2end): the scene's calls to the movie player (X049, S2's code at 0x0605F0xx)
+    name file id 0x78 itself (S2's EDCPK.DAT) and take a (start sector, end mark) pair per clip from the table at 0x06061498
+    until a start of -1. No build carries EDCPK.DAT (no plan names it), so on the all-in-one 0x78 is S1/S2's CBP16.CHP (a
+    battle chip file: garbage blocks beside the credits, syn2) and on S2's Standalone it is an S3 file. The first pair takes -1:
+    the loop plays nothing and the ending goes on to its credits (the owner, 20 Nov: only S3's ending film plays in the
+    Synchronology). SCENES gets a copy (Work/banks/s2link) of the file"""
+    idx = json.load(open(os.path.join(WORK, 'decomp_build', SCEN, 'originals', 'index.json')))
+    n = next((os.path.basename(v['file']) for x, v in idx.items() if x == 'X1ENDING.BIN'), None)
+    if n not in scenes: sys.exit('S2 X1ENDING.BIN is not among the scene files')
+    d = bytearray(open(scenes[n], 'rb').read())
+    at = 0x06061498 - 0x0605E000
+    pairs = [struct.unpack_from('>II', d, at + 8 * k) for k in range(40)]
+    ends = [k for k, (a, _) in enumerate(pairs) if a == 0xFFFFFFFF]
+    if not ends or pairs[0][0] != 0x42C or pairs[0][1] != 0x82:
+        sys.exit(f'S2 X1ENDING: the clip table at 06061498 is not as expected (first pair {pairs[0][0]:#x}/{pairs[0][1]:#x}, ends {ends})')
+    struct.pack_into('>I', d, at, 0xFFFFFFFF)
+    d_out = os.path.join(BANKS, SCEN.lower() + 'link')
+    os.makedirs(d_out, exist_ok=True)
+    scenes[n] = os.path.join(d_out, n)
+    open(scenes[n], 'wb').write(d)
+    rep.append(f"S2 X1ENDING: the clip table at 06061498 has its first pair -1 (its {ends[0]} clips of EDCPK.DAT, file 0x78, "
+               "which no build carries): no clip plays")
 
 
 def link_scenes(scenes, rep):
@@ -2771,6 +2885,9 @@ def image(a):
     if BSKIP in ids:                                            # Battle Skip (`banks` with MENU_BATTLE_SKIP)
         add[BSKIP] = os.path.join(OUT_BANKS, BSKIP)
         rep.append(f'{BSKIP}: Battle Skip\'s overlay at file {ids[BSKIP]} (x007_battle reads it: -DBSKIP_FILE={BSKIP_ID})')
+    if CART in ids:                                             # the cartridge code block (`banks` with CART_CODE)
+        add[CART] = os.path.join(OUT_BANKS, CART)
+        rep.append(f'{CART}: the cartridge code block at file {ids[CART]} (x002_main loads it: -DCART_CODE_FILE={CART_ID})')
     add.update(pl.get('port_files', {}))
     # the own title (BANKS_OWN_TITLE, 20 Nov 2026): the scenario's own LOGO.SPR in S3's place (its title code draws it); the films
     # chosen (films.py: the first opening and logo in S3's places, the others at their ids, plan's `fixed`), all from
@@ -2794,6 +2911,7 @@ def image(a):
     built = dict(scenes)                                   # (each scene file's build, before the link step: image_files)
     scenes.update(link_scenes(scenes, rep))
     if SCEN == 'S1': end_table_link(scenes, ids, rep)
+    if SCEN == 'S2': end_table_cut_s2(scenes, rep)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
@@ -2896,6 +3014,7 @@ def all_dirs(rep, base='original'):
         if SPBK in ids: files[SPBK] = os.path.join(OUT_BANKS, SPBK)
         if BPREP in ids: files[BPREP] = os.path.join(OUT_BANKS, BPREP)     # (each directory its own scenario's picture)
         if BSKIP in ids: files[BSKIP] = os.path.join(OUT_BANKS, BSKIP)     # (each directory its own build of the overlay)
+        if CART in ids: files[CART] = os.path.join(OUT_BANKS, CART)        # (replaced by the root's below: one block resident)
         if MBANK in ids: sys.exit('WIDE_MONSTER_IDS: the all-in-one carries no monster bank files yet (one per directory)')
         files.update(pl.get('port_files', {}))
         fdir = os.path.join(BANKS, 'films_all')
@@ -2906,6 +3025,7 @@ def all_dirs(rep, base='original'):
         built = dict(scenes)                               # (each scene file's build, before the link step: image_files)
         scenes.update(link_scenes(scenes, rep))
         if SCEN == 'S1': end_table_link(scenes, ids, rep)
+        if SCEN == 'S2': end_table_cut_s2(scenes, rep)
         for n in ids:
             if n not in files: files[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
         art = pl.get('art_files', {})                  # (the art pass: the kept looks' models, S3's sprite entries)
@@ -3081,6 +3201,12 @@ def sync_blocks(bank):
             how |= TR_HOLD
         tr += struct.pack('>HHHHHBBBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en, 0,
                           s['bank_into'] | how, s['seq'], 0, 0, 0, s['after'])
+    # (4 Dec 2026, SY4) the stores' merge: a detour in the bank (its own bank, no RESUME) that keeps the move's scene and
+    # entry (entry 0xFFFF, banks.h BANK_TR_KEEP) and merges every other force's store into force `force`'s (BANK_STORE_MERGE_ALL)
+    for m in j.get('merges', []):
+        if m['bank_out'] != bank: continue
+        if m['entry'] != 'keep' or m['action'] != 'merge_all': sys.exit(f'{SYNC_TABLE}: merge {m["seq"]}: only keep / merge_all')
+        tr += struct.pack('>HHHHHBBBBBB', m['from'], m['to'], 0, 0xFFFF, 0, bank, m['seq'], 3, m['force'], 0, m['after'])
     sh = b''.join(struct.pack('>H', int(f, 16)) for f in j['shared_flags'])
     return tr, len(tr) // 16, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
 
@@ -3334,8 +3460,10 @@ def image_all(a):
         fixed[BPREP_ID] = BPREP; root_files[BPREP] = bprep_build('S3', os.path.join(BANKS, 'bprep_s3'), rep)
     if bskip_on():                                   # (the same for Battle Skip's overlay)
         fixed[BSKIP_ID] = BSKIP; root_files[BSKIP] = bskip_build('S3', os.path.join(BANKS, 'bskip_s3'), rep)
+    if cart_on():                                    # the cartridge code block: the root's, in every directory too (the boot
+        fixed[CART_ID] = CART; root_files[CART] = cart_build('S3', os.path.join(BANKS, 'cart_s3'), rep)   # loads it there)
     for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
-        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK) + tuple(f_add):
+        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK, CART) + tuple(f_add):
             if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])
     # the directory table's place: every text bank of the disc (S3's X5 files, both scenarios' banks) ends before
     # DIR_RAML; else the long ones laid out tight and DIR_HIGH; else the cartridge
@@ -3489,7 +3617,8 @@ def extra_files(a, replace, rep):
     sys.path.insert(0, HERE)
     import option_index
     idx = option_index.index()
-    blocks = sorted({b for n in sw for b in (idx.get(n) or {}).get('effects', [])})
+    import effects_all
+    blocks = effects_all.blocks(list(sw), idx)         # (8 Dec 2026) every block with EFFECTS_FROM_C
     if blocks:
         out = os.path.join(BANKS, 'effect_' + SCEN.lower())
         if os.path.isdir(out): shutil.rmtree(out)
@@ -3506,7 +3635,7 @@ def extra_files(a, replace, rep):
         write_cflags(out, flags.split())
         open(os.path.join(out, 'blocks.txt'), 'w', encoding='utf-8', newline='\n').write(' '.join(blocks) + '\n')
         rep.append('EFFECT.BIN: blocks ' + ', '.join(blocks) + ' rebuilt with '
-                   + ', '.join(sorted(n for n in sw if (idx.get(n) or {}).get('effects'))))
+                   + ', '.join(sorted(n for n in sw if (idx.get(n) or {}).get('effects') or n == effects_all.SWITCH)))
     snd = sorted(n for n in sw if n.startswith('FIX_SND_'))
     if snd:
         sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
@@ -3636,8 +3765,11 @@ def main():
         # unless BANKS_RELAX=0), not packed: no function kept as the original's code (OPEN_ISSUES O17)
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink_modules.py'), 'build', '1ST',
                '--packed', os.path.join(BANKS, NEWOUT, 'modules'), '--out', out] + (['--relax'] if relax_on() else [])
+        ss_ext = spell_slots_ext(OPT_FLAGS)       # (5 Dec 2026) the spell slots' reservation, as `relink` keeps it
+        if ss_ext: cmd += ['--hole', f'1ST:{ss_ext[0]:#x}:{ss_ext[1]}:zero']
         clear_stamp(out)                          # (16 Nov 2026: stamped as the other stages; `image` checks it when it
         if dataonly.on():                         # (data-only) the packed 1ST as the relinked one, the record's map and manifest
+            if ss_ext: sys.exit('data-only: OPT_SPELL_SLOTS needs 1ST relinked (its reservation is code in the packed 1ST)')
             os.makedirs(out, exist_ok=True)
             shutil.copyfile(os.path.join(BANKS, NEWOUT, 'modules', '1ST.BIN'), os.path.join(out, '1ST.BIN'))
             if not os.path.isfile(os.path.join(out, '1ST.BIN.map')): sys.exit(f'data-only: the layout record has no {out}/1ST.BIN.map')

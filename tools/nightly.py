@@ -185,6 +185,7 @@ STEPS = {
     'fast': (1, [], True), 'ext': (1, [], True), 'wide': (1, [], True), 'prison': (1, [], True), 'fixbatch': (1, [], True), 'mods': (1, [], False), 'fit_opt': (2, [], False), 'pc_compile': (2, [], False),
     'ident': (1, [], False), 'lockstep': (3, [], False),
     'img_s1': (3, [], False), 'img_s2': (3, [], False), 'img_s3': (3, [], False), 'img_pd': (3, [], False),
+    'orig_check': (1, ['img_s1', 'img_s2'], False),
     'play_s1': (1, ['img_s1'], False), 'play_s2': (1, ['img_s2'], False), 'story_s3': (1, ['img_s3'], False),
     'bank_battles': (1, ['img_s2'], False),
     'story_s1': (1, ['img_s1'], False), 'story_s2': (1, ['img_s2'], False),
@@ -212,7 +213,7 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off', 'aio') for k in
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
           'lockstep': ['ident'], 'img_aio': ['img_pd']}
 AIO_STEPS = list(AIO) + [f'story_{i[4:]}_{s}' for i in AIO for s in ('s3', 's1', 's2')] + ['sync_aio', 'load_aio', 'room_aio', 'all_build_aio']
-ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch', 'mods', 'fit_opt', 'pc_compile',
+ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd', 'orig_check'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch', 'mods', 'fit_opt', 'pc_compile',
          'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + AIO_STEPS[len(AIO):] + \
         [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off', 'aio')] + ['all_report', 'pc']
 # steps a default `queue` leaves out (`queue --only pc` runs them): the PC check needs the SF3PC project; the all-in-one's
@@ -619,6 +620,21 @@ def step_ident(s):
               + ' (if intended: python -I tools/nightly.py accept)')
     else:
         s.add('switch-off identity', 'PASS', f'{len(h)} packed switch-off files equal the baseline')
+
+
+def step_orig_check(s):
+    """(8 Dec 2026, dcp9) the "all from C" check (tools/decomp/orig_check.py) on the night's Standalone images (their build records name
+    every built file; the S3 image of the night is made without per-file records): the original code the shipped files still
+    carry, all of it in the allow list tools/decomp/orig_check_allow.json. The summary line goes into the run summary"""
+    ran = 0
+    for step in ('img_s1', 'img_s2'):
+        cue = image_of(s.date, step)
+        if not cue:
+            s.skip('orig_check ' + step, 'no image from that step'); continue
+        ran += 1
+        s.run('orig_check ' + step, py('tools/decomp/orig_check.py', cue, '--tmp', os.path.join(s.tmp, step), '--csv', os.path.join(s.dir, step + '.csv')),
+              ok=lambda o: (' NOT allowed' not in o.strip().splitlines()[-1] and 'all allowed' in o.strip().splitlines()[-1], last_line(o)))
+    if not ran: s.add('orig_check', 'FAIL', 'no image to check')
 
 
 def find_cue(d):
@@ -1046,6 +1062,7 @@ def run_step(date, name, ref=None):
         elif name == 'lockstep': step_lockstep(s)
         elif name in ('img_s1', 'img_s2', 'img_s3'): step_image(s, 'definitive-' + name[-2:])
         elif name == 'img_pd': step_pd(s)
+        elif name == 'orig_check': step_orig_check(s)
         elif name in ('play_s1', 'play_s2'): step_play(s, name[-2:].upper(), 'img_' + name[-2:])
         elif name == 'bank_battles': step_bank_battles(s)
         elif name in ('story_s1', 'story_s2', 'story_s3'): step_story(s, name[-2:])

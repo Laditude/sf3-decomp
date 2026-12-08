@@ -117,6 +117,7 @@ class Host:
         self._opt_bufs = {}
         self._system = C.c_char_p(system.encode()); self._saves = C.c_char_p(saves.encode())
         self.pixfmt = 0; self._frame = None; self._pend = None; self._mem = None; self.size = (0, 0); self.buttons = set(); self.buttons2 = set(); self.verbose = verbose
+        self.stick = [0, 0]; self.triggers = {}; self.pad = 'digital'   # port 0's analogue state (set_pad('3d'))
         if audio: a1, ab = AUDIO(self._sample), AUDIO_BATCH(self._batch)
         else: a1, ab = AUDIO(lambda l, r: None), AUDIO_BATCH(lambda p, n: n)
         self._cbs = [ENV(self._env), VIDEO(self._video), a1, ab, POLL(lambda: None), INPUT(self._input), LOG(self._log)]
@@ -202,6 +203,10 @@ class Host:
         return frames
 
     def _input(self, port, device, index, id_):
+        if port == 0 and device == 5:     # RETRO_DEVICE_ANALOG (asked only once port 0 is a 3D Control Pad: set_pad('3d'))
+            if index == 0: return self.stick[id_ & 1]                        # INDEX_ANALOG_LEFT: X (0), Y (1)
+            if index == 2: return self.triggers.get(id_, 0)                  # INDEX_ANALOG_BUTTON: L2 (12), R2 (13)
+            return 0
         if port == 0 and device == 1:     # RETRO_DEVICE_JOYPAD
             if id_ == 256: return self._mask(self.buttons)      # RETRO_DEVICE_ID_JOYPAD_MASK (the core asked for bitmasks)
             return 1 if id_ in self.buttons else 0
@@ -227,6 +232,22 @@ class Host:
         if not self.lib.retro_load_game(C.byref(self._game)): raise RuntimeError('core refused the game')
         av = AVInfo(); self.lib.retro_get_system_av_info(C.byref(av)); self.fps = av.timing.fps
         self.sample_rate = av.timing.sample_rate
+
+    def set_pad(self, kind='3d'):
+        """(4 Dec 2026, fpv2) port 0's controller: 'digital' (the Control Pad, the default: nothing is called, so every script
+        that never calls this runs as before) or '3d' (the 3D Control Pad: retro_set_controller_port_device(0,
+        RETRO_DEVICE_SS_3D_PAD = SUBCLASS(ANALOG, 0) = 0x105), Beetle's input.cpp; it starts in analogue mode, bit 12 of its
+        data; its MODE switch is RetroPad SELECT). Call after load_game. In 3D mode the buttons map as Beetle's
+        input_map_3d_pad (RetroPad A -> Saturn B, B -> A, R -> C, L -> Z, X -> Y, Y -> X, START); Saturn L / R are the analogue
+        triggers (Host.triggers {12: L2, 13: R2}, 0..0x7FFF; a RetroPad L2 / R2 bit still reads as a full press when the
+        trigger's value is 0), the stick Host.stick [x, y] (-0x8000..0x7FFF, y down positive), cleared by analog()"""
+        self.lib.retro_set_controller_port_device.argtypes = [C.c_uint, C.c_uint]
+        self.lib.retro_set_controller_port_device(0, 0x105 if kind == '3d' else 1)
+        self.pad = kind
+
+    def analog(self, x=0, y=0, l2=0, r2=0):
+        """port 0's stick (x, y: -0x8000..0x7FFF) and triggers (0..0x7FFF) from now on (a 3D Control Pad: set_pad('3d'))"""
+        self.stick = [int(x), int(y)]; self.triggers = {12: int(l2), 13: int(r2)}
 
     def run(self, frames=1):
         run = self.lib.retro_run

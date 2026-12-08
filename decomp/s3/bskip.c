@@ -17,6 +17,7 @@
  * file's slot 73 by its table (0x06088000 + 12 k), X031's two exports. Nothing of X013 is used: its place is this overlay. */
 #include "sf3.h"
 #include "wide_spells.h"    /* SPELL_UGETI (the Saturn: the byte) */
+#include "spell_slots.h"    /* OPT_SPELL_SLOTS: a unit's spell slot k (the level-up message) */
 #include "config_page.h"    /* CFG_ON(INSTANT_TEXT) */
 #include "battle_skip.h"
 
@@ -155,6 +156,18 @@ static void bsk_levelup(BskipLines *S, s32 c)
     bsk_arg(S, g[0], 5);
     bsk_msg(S, 0x91F, 0);
     if (g[1] != -1) {
+#if OPT_SPELL_SLOTS
+        /* the gains word's slot (X031 / X033: a personal one), through the accessor (X003 is resident in a battle) */
+        if (SS_LV(c, r, g[1]) > 1) {
+            bsk_arg(S, SS_ID(c, r, g[1]), 4);
+            bsk_arg(S, SS_LV(c, r, g[1]), 5);
+            bsk_msg(S, 0x921, 0);
+        } else if (SS_ID(c, r, g[1])) {
+            bsk_arg(S, SS_ID(c, r, g[1]), 4);
+            bsk_msg(S, 0x920, 0);
+        }
+        (void)s;
+#else
         s = r + g[1] * 2;
         if (s[0x25] > 1) {
             bsk_arg(S, SPELL_UGETI(r, g[1] * 2 + 0x24), 4);
@@ -164,6 +177,7 @@ static void bsk_levelup(BskipLines *S, s32 c)
             bsk_arg(S, SPELL_UGETI(r, g[1] * 2 + 0x24), 4);
             bsk_msg(S, 0x920, 0);
         }
+#endif
     }
     for (i = 2; i <= 6; i++)
         if (g[i]) {

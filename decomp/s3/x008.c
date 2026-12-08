@@ -19,6 +19,9 @@
 #include "hq_bestiary.h"
 #include "config_page.h"   /* (options2a) Instant's wait (x008_lv_message), Auto Orientate (x008_map_enter) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (SPELL_UGET, SPELL_ITEM) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 4): SPX_BEH: the id a spell's field rules follow */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
 
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
@@ -1618,18 +1621,23 @@ ORIG(0x06056F20) s32 x008_talk_target(s32 u)
  * 0x06057210, 27 0x060572C8, 28 0x060573D4, 29 0x0605748C, each with (unit, k, lv); 22, 23 and the rest: 1 */
 ORIG(0x06057034) NO_TABLES s32 x008_field_effect(s32 unit, u32 k, s32 lv)
 {
-    if (k == 20 || k == 24)
+    /* OPT_EXTENDED_SPELLS (phase 4): the effect follows the spell's behaviour id (EXTENDED_SPELLS.md 2.2); the handlers still get the spell's own id,
+     * whose row gives the amount (x008_effect_amount) */
+    u32 b __attribute__((unused)) = OPT(EXTENDED_SPELLS) ? (u32)SPX_BEH(k) : 0;
+#define FEK (OPT(EXTENDED_SPELLS) ? b : k)
+    if (FEK == 20 || FEK == 24)
         return x008_cure(unit, k, lv);
-    if (k == 21 || k == 25)
+    if (FEK == 21 || FEK == 25)
         return x008_return(unit, k, lv);
-    if (k == 26)
+    if (FEK == 26)
         return x008_power_up(unit, k, lv);
-    if (k == 27)
+    if (FEK == 27)
         return x008_move_up(unit, k, lv);
-    if (k == 28)
+    if (FEK == 28)
         return x008_max_up(unit, k, lv);
-    if (k == 29)
+    if (FEK == 29)
         return x008_level_up(unit, k, lv);
+#undef FEK
     return 1;
 }
 
@@ -1816,7 +1824,11 @@ ORIG(0x06057674) s32 x008_field_levelup(s32 unit)
 {
     s32 speed = GS[0xFC], k, r = 0;
     s16 *g;
+#if OPT_SPELL_SLOTS
+    u8 *rec;
+#else
     u8 *rec, *s;
+#endif
     GS[0xFC] = 3;
     s1st_load_wait();
     g = x033_apply_exp(unit);
@@ -1833,6 +1845,17 @@ ORIG(0x06057674) s32 x008_field_levelup(s32 unit)
     LV_WIN = 0;
     k = g[1];
     if (k != -1) {
+#if OPT_SPELL_SLOTS
+        /* the gains word's slot (X031 / X033: a personal one), through the accessor */
+        if (SS_LV(unit, rec, k) > 1) {
+            x003_msg_arg_set(SS_ID(unit, rec, k), 4);
+            x003_msg_arg_set(SS_LV(unit, rec, k), 5);
+            x008_lv_message(0x8D0);
+        } else if (SS_ID(unit, rec, k)) {
+            x003_msg_arg_set(SS_ID(unit, rec, k), 4);
+            x008_lv_message(0x8CF);
+        }
+#else
         s = rec + k * 2;
         if (s[37] > 1) {
             x003_msg_arg_set(SPELL_UGET(&s[36]), 4);
@@ -1842,6 +1865,7 @@ ORIG(0x06057674) s32 x008_field_levelup(s32 unit)
             x003_msg_arg_set(SPELL_UGET(&s[36]), 4);
             x008_lv_message(0x8CF);
         }
+#endif
     }
     if (g[2]) {
         x003_msg_arg_set(unit, 1);
@@ -2008,7 +2032,7 @@ caster:
             return -1;
         }
         who = r;
-        if (SPELL_UGETI(x002_record_stub(who), 36))
+        if (SS_ID(who, x002_record_stub(who), 0))     /* (the first slot, as the original: X021's pick refuses a unit without it) */
             break;
     }
     for (;;) {
@@ -2020,7 +2044,7 @@ caster:
             x008_menu_redraw(who, 1);
             goto caster;
         }
-        sp = SPELL_UGETI(x002_record_stub(who), 36 + s * 2);
+        sp = SS_ID(who, x002_record_stub(who), s);     /* (X021's entry s is slot s) */
         if (!(x002_spell_row_stub((s16)sp)[1] & 0x80)) {
             x008_prompt(0x959);
             x008_wait_abc();
@@ -2049,7 +2073,7 @@ caster:
     x003_msg_arg_set(sp, 4);
     x003_say(0x8C2, 0xA0, 0x98, 1);
     x008_field_effect(target, sp, lv);
-    if (sp == 21 || sp == 25) {
+    if (SPX_BEH(sp) == 21 || SPX_BEH(sp) == 25) {
         GS[0xFC] = speed;
         return 0;
     }
@@ -2515,7 +2539,11 @@ ORIG(0x06058BB0) NO_TABLES s32 x008_list_page(s32 top, u32 page)
         x003_style_reset();
         x003_text_at(0x8B, MW(0), 10, -4);
         x003_text_at(0x8C, MW(0), 0x60, -4);
+#if OPT_FIX_LEVEL_LABEL
+        x003_string(0x0605A6E0, MW(0), 0xBA, -4);       /* "LV" on the disc (0x06058B98): the item info's own "L" (FIX_LEVEL_LABEL) */
+#else
         x003_string(0x06058B98, MW(0), 0xBA, -4);
+#endif
         for (i = 0, y = 14; i < rows; y += 15) {
             who = m[start + i];
             LIST_NAME(who, y);
@@ -2625,12 +2653,12 @@ ORIG(0x0605907C) s32 x008_info_panel(s32 u, s32 mode)
                 ICONS(i, k) = -1;
             }
     }
-    for (i = 0; i <= 3; i++) {
-        sp = SPELL_UGETI(x002_record_stub(u), 36 + i * 2);
-        lv = x002_record_stub(u)[37 + i * 2];
+    for (i = 0; i < SS_SHOWN; i++) {
+        sp = SS_ID(u, x002_record_stub(u), i);
+        lv = SS_LV(u, x002_record_stub(u), i);
         if (sp) {
             x017_level_marks(MW(5), 0x0605C9F0 + 112 * i, lv, 44, 17 + 24 * i, 0);
-            x003_text_at(sp + 0x4D2, MW(5), 6, -2 + 24 * i);
+            x003_text_at(SPELL_MENU_NAME_MSG(sp), MW(5), 6, -2 + 24 * i);
         }
     }
     return 0;
@@ -2655,8 +2683,8 @@ ORIG(0x06059258) s32 x008_list_panel(s32 u, s32 kind)
         for (i = 0; i <= 3; i++)
             l[i] = MEMS16(x002_record_stub(u) + 48 + i * 2);
     else
-        for (i = 0; i <= 3; i++)
-            l[i] = SPELL_UGETI(x002_record_stub(u), 36 + i * 2);
+        for (i = 0; i < SS_SHOWN; i++)
+            l[i] = SS_ID(u, x002_record_stub(u), i);
     x008_list_draw(MW(2), l, 41, 44, mode);
     return 0;
 }
@@ -3077,7 +3105,7 @@ ORIG(0x0605A06C) NO_TABLES s32 x008_list_draw(u32 win, s32 *list, s32 x, s32 y, 
         if (mode == 1 || mode == 3)
             src = ((u32 *)MEM32(0x0606803C))[*it];
         if (mode == 2 || mode == 4)
-            src = ((u32 *)MEM32(0x06068030))[*it] + 0x12A48;
+            src = ((u32 *)SPELL_ICON_TAB(MEM32(0x06068030)))[*it] + 0x12A48;
         s1st_decompress(src + 0x002D0000, 0x060BE480);
         x021_icon_compose(0x060BE180, 0x060BE480, *it == 0);
         if (mode == 1 || mode == 3)
@@ -3184,6 +3212,9 @@ ORIG(0x0605A3EC) void x008_icon_mark(u8 *dst, u32 v)
 {
     s32 r, c;
     u8 *src = (u8 *)0x0605C524;
+#if OPT_BLACKSMITH
+    BS_SPARKLE(dst, v, BS_ITEM_CG);             /* a tempered weapon's sparkle top left (blacksmith.h; round 93 BS16) */
+#endif
     if (!((v >> 14) & 1))
         return;
     s1st_decompress(MEM32(0x06068024), (u32)src);
