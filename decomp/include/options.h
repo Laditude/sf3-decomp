@@ -1459,6 +1459,17 @@
 #define OPT_SPECIALS_CART 0
 #endif
 
+/* Spell looks (plan F8 / P13, 6 Dec 2026; a component of the planned Extended Spells item, cartridge-only by round 93): an
+ * EFFECT.BIN block draws other looks of its own effect, recoloured (a gradient by brightness, swapped channels, a rainbow,
+ * inverted, brighter), rescaled, mirrored or moved, picked by bits 12-14 of the effect code (0: the block's own look; a
+ * build without the switch ignores them). The engine and the rows: decomp/s3/effect/fx_look.h and fx_looks.h; the hooks in
+ * the blocks that have looks (e01.c, e27.c, e46.c so far). Lives only in effect blocks (tools/decomp/effects.py builds them with
+ * HYBRID_EXTRA_CFLAGS=-DOPT_SPELL_LOOKS=1): off, EFFECT.BIN is the disc's. Nothing sets the bits yet (Extended Spells phase 4's
+ * fx pair map will); docs/ENGINE_NOTES.md "Spell looks" */
+#ifndef OPT_SPELL_LOOKS
+#define OPT_SPELL_LOOKS 0
+#endif
+
 /* The cartridge code block (cart1, 6 Dec 2026; decomp/include/cart_map.h "the code block", docs/ENGINE_NOTES.md "The cartridge
  * map"): code with no room in its module, built into one file, _CART.BIN (decomp/s3/cart_code.c, tools/decomp/cart_build.py),
  * which x002_main (X002 0x0602C7E4) loads at each start into the 4 MB RAM cartridge at 0x22424000 (CART_CODE_LOAD: the

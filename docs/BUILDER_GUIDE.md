@@ -711,6 +711,16 @@ yes stores it as an ordinary weapon, no keeps it. A quick version with no balanc
 upgraded weapons list, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the Premium Disc (they keep their own, old forge). The labels
 are four lines the build puts into the text banks.
 
+## Spell looks (6 Dec 2026; Mods, planned, 4MB only)
+
+**Spell looks (4MB only)** lets a spell show another spell's effect in other colours, sizes or places, the way your Spells sheet
+describes the new spells ("recombine, recolour, rescale, and move existing animations"): Doom and Miasma as Soul Steal's effect in dark
+green or green, Raise in white and gold, Berserk as Attack's effect in red, yellow and black, Sand Blast as Fire Breath's in sand and
+brown, and so on. Each look is one row of a small table that travels with the effect on the disc, so a look costs no memory. Built
+so far: the looks of fourteen spells (Berserk, Endure!, Barrier, Meditation; Miasma, Bubonic Rot, Doom, Raise, Resurrection,
+Reanimate; Sand Blast, Storm Breath, Evil Breath, Bright Breath). It is planned: it belongs to the Extended spells (4 MB RAM
+cartridge), which bring the new spells that use the looks; on its own it changes nothing you can see.
+
 ## First-person view (4 Dec 2026; Core > Quality of life, available, off by default, in no preset)
 
 Outside battle, in towns and outdoor places, hold **B** and press **Y** to look through the leader's eyes; do it again for the
