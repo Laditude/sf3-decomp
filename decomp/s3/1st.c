@@ -2899,7 +2899,7 @@ ORIG(0x06017EB8) s32 s1st_wq_level(s32 id)
 }
 #endif
 
-#if OPT_SPELL_SLOTS
+#if OPT_SPELL_SLOTS && !OPT_CART_CODE
 /* OPT_SPELL_SLOTS (spell_slots.h): the accessor every reader of a unit's spells calls. In 1ST (5 Dec 2026; X003 until then, +248
  * bytes that left FIRST_PERSON no room there): 1ST is loaded once at boot and resident for the whole game, wherever a reader runs
  * (battle, field, HQ, the battle skip's overlay, the PD's X026). Slot k (0-7) of a unit: id | level << 16, 0 empty: the record's
