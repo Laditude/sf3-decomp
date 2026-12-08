@@ -253,6 +253,18 @@ def attack_anims(rows):
     return [(u, sp, an) for sp, lst in sorted(DISC_ANIMS.items()) if sp in rows for u, an in lst]
 
 
+def disc_special_map(tag, merged=None):
+    """{the disc TAG's special id: the unified id} from the merged specials.csv (its <tag>_id column; a row with no id on that
+    disc is not in it). Only the numbers the unified table renumbered differ: S1's 0x26 is 0x101 (Demon Call; unified 0x26 is
+    Das Ende), S2's 0xC4 is 0x100 and its 0xC5 is 0xE5"""
+    merged = merged or os.path.join(WORK_DATA, 'merged')
+    out = {}
+    for r in csv.DictReader(open(os.path.join(merged, 'specials.csv'), encoding='utf-8-sig', newline='')):
+        d = (r.get(tag + '_id') or '').strip()
+        if d: out.setdefault(num(d), num(r['sf3sync_id']))
+    return out
+
+
 def item_modifier(kind, value, weapons):
     """an item modifier as the item row holds it: kind 18 with a special past 255 becomes kind 22 with its row of the
     block's weapon table WEAPONS (weapon_specials); any other is itself"""
