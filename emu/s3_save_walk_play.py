@@ -29,6 +29,7 @@ def main():
     ap.add_argument('--talk', action='store_true', help='tap confirm while walking (talks to whoever is in reach)')
     ap.add_argument('--walk', type=int, default=6000, help='frames to walk before giving up on a battle')
     ap.add_argument('--battle', type=int, default=9000)
+    ap.add_argument('--row', type=int, default=17, help='the battle scene row requested (S3 17: battle 14)')
     ap.add_argument('--frames', type=int, default=30000)
     a = ap.parse_args()
     a.image, a.out = os.path.abspath(a.image), os.path.abspath(a.out)
@@ -58,13 +59,20 @@ def main():
             left_at = r.frame; O.say(f'the church left at frame {left_at}: scene {r.where()[1]}'); r.run(200); r.shot('outside'); break
     O.check(left_at is not None, f'walked out of the church (scene {want}) after {n} frames')
     if left_at is None: return finish(a, r)
-    # on: confirm taps, then the route again, until a battle (combat script written) or the budget ends
+    # on: the story's next battle is hours of play away (Ch4's list: Aspia church, then North Expedition, battle 14), so the battle
+    # is asked for from the field outside the church: SYNTHETIC entry, labelled so (banks_s1test.request: the game's own scene
+    # request, the way emu/battle_cont.py --request does); the save of Battle 14 itself is SFORCE33_14: scene row 17, battle word 94
+    import banks_s1test as T
+    for _ in range(3): r.tap('A', 30)                 # (cancel: no menu open)
+    r.run(120); r.shot('field')
+    T.request(r.h, a.row); r.h.buttons = set(); r.run(3)
+    taken = T.taken(r.h)
+    O.say(f'SYNTHETIC: scene row {a.row} asked for from the field outside the church (the game takes it: {taken})')
+    O.check(taken, 'the request for the battle row was taken')
     last, combats, shots = None, 0, 0
     for k in range(a.battle):
         if k % 30 == 0: CP.ai_force(r.h)
-        d = route[(k // 120) % len(route)][0] if k < a.walk else None
-        b = ('B',) if k % 20 in range(10, 13) else ((d,) if d and k % 120 < 100 else ())
-        r.run(1, b)
+        r.run(1, ('B',) if k % 20 in range(10, 13) else ())
         watch()
         if k % 10 == 0:
             hsh = hashlib.sha1(r.h.read(CP.SCRIPT, 64)).hexdigest()
