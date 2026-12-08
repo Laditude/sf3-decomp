@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "id": "effects-from-c",
+  "kind": "mod",
+  "status": "planned",
+  "order": 96,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "EFFECTS_FROM_C"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "EFFECTS_FROM_C"
+  },
+  "x-built": "8 Dec 2026 (dcp1, the whole-disc-in-C plan's phase P1): EFFECT.BIN's 69 blocks all rebuilt from our C (tools/decomp/effects.py build + image: 5,663 of 5,710 functions in C; block 27's 47 soft-float functions, dead code, are left out as zeros, tools/decomp/effects.py DEAD) instead of the disc's blocks. Build-step switch (no C tests it): tools/decomp/effects_all.py, read by recipes.build_effects and banks_build.extra_files. Off by default; the default flip (owner question DC6) is EFFECTS_FROM_C_DEFAULT in tools/decomp/effects_all.py. The PD Standalone keeps its own blocks (pd_effects.py)."
+}
