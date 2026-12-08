@@ -172,15 +172,17 @@ def scene_files(target, given, env=None, errs=None):
         for disc in SCENE_DISCS[target]:
             fns = sorted({f for o in given for d, L in (libs.get(o.split('=')[0]) or {}).items() if d in ('S3', disc) for f in L})
             if not fns: continue
-            r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'scenes.py'), '--disc', disc, 'where', *fns],
-                               cwd=ROOT, env=dict(env, SCENES_CACHE=env.get('BANKS_CACHE', env.get('SCENES_CACHE', ''))),
-                               capture_output=True, text=True)
-            if r.returncode:
-                if errs is not None: errs.append(f'{disc}: scenes.py where {" ".join(fns)} failed: {(r.stdout + r.stderr).strip()[-300:]}')
-                continue
-            for ln in r.stdout.splitlines():
-                m = re.match(r'^\s+(X1\w+\.BIN)\s+[0-9A-F]{8}\s*$', ln)
-                if m: out.setdefault(disc, set()).add(m.group(1))
+            # one `where` a function (scenes.py takes one name; it is a port-stamp file: an edit of it makes every port stale, 8 Dec 2026)
+            for fn in fns:
+                r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'scenes.py'), '--disc', disc, 'where', fn],
+                                   cwd=ROOT, env=dict(env, SCENES_CACHE=env.get('BANKS_CACHE', env.get('SCENES_CACHE', ''))),
+                                   capture_output=True, text=True)
+                if r.returncode:
+                    if errs is not None: errs.append(f'{disc}: scenes.py where {fn} failed: {(r.stdout + r.stderr).strip()[-300:]}')
+                    continue
+                for ln in r.stdout.splitlines():
+                    m = re.match(r'^\s+(X1\w+\.BIN)\s+[0-9A-F]{8}\s*$', ln)
+                    if m: out.setdefault(disc, set()).add(m.group(1))
     return {k: sorted(v) for k, v in sorted(out.items())}
 
 
