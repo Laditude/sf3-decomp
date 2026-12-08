@@ -9124,6 +9124,14 @@ ORIG(0x06098D50) s32 x014_attack_anim(u8 *m, s32 k)
     if (!m)
         return -1;
     r = x014_anim_find(m, 0x60) ? 0x60 : 0x30;
+#if OPT_EXTENDED_SPECIALS
+    /* XS1: a special past 255 has no row in this table (a byte compare): the specials block's animation rows (spec_anim inline here, the
+     * default r when none names the special and the unit). xs8 (8 Dec 2026): it was a helper in X003 (0x06038830, xs2: X003 with
+     * retail-debug-mode had 80 bytes of room), and that pinned helper left X003 40 bytes over with the switch (the fit check of
+     * xs5); X014 has 3,688 bytes spare, so the code is inline here and X003 has no helper */
+    if (k > 255)
+        return spec_anim(m, k, r);
+#endif
     for (i = 0, e = (u8 *)0x0609ACC4; i <= 121; i++, e += 4)
         if ((MEMS16(e) == -1 || MEMS16(e) == MEMS16(m + 68)) && e[2] == (u32)k)
             return e[3];
