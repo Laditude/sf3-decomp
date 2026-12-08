@@ -1192,3 +1192,11 @@ lets them stand, so 1 is built, +0x19-+0x23 left out, and 2 waits for stage g's 
    from the S1 file only characters 0-19 and their nibbles (the S2 file's flags, gold and depot kept), or also S1's flags
    that the original S1 import takes (0x000-0x04F, 0x380-0x7FF; these would overwrite the S2 file's)? *Recommended:
    characters only* (not built until answered).
+
+## Block 5: the Bestiary Trackers (9 Dec 2026, fu3)
+After the mark, `{id 5, version 1, u16 size}` and the 4,746 bytes of the counters (14 bytes a listed monster id: S3 112, S1 106, S2 121
+ids, bestiary_ids.h), content byte bit 2 for "has the block" (as skill block 4). A file without it loads as zero counters; SU_FORMAT stays 2
+(a reader that does not know a block id skips it by its size). The file with the block is 4,750 bytes longer: the all-in-one's longest file
+then needs 26,266 bytes where X032's buffer is 25,368 (24,344 + 1,024 dead), so the builder refuses the Trackers on it. The internal memory's
+longest file is 29,548 bytes, so the buffer is the limit, not the memory.
+
