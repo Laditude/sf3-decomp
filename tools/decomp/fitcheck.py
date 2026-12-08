@@ -197,7 +197,8 @@ def scene_check(target, sw, given, banks, env, eall, log, extra=()):
     if errs: return False, [f'scene files: NOT LISTED: {e}' for e in errs]
     for x in extra:                                  # --scene DISC:NAME: built as well
         disc, _, n = x.partition(':')
-        if disc in SCENE_DISCS[target] and n:
+        if disc in SCENE_DISCS[target] and n == '*': files[disc] = ['*']       # the whole disc, as the image builds it
+        elif disc in SCENE_DISCS[target] and n:
             files[disc] = sorted(set(files.get(disc, [])) | {n if n.endswith('.BIN') else n + '.BIN'})
     if not files: return True, [f'scene files: none of {TEMPLATES[target][1] if target != "ALL" else "S1, S2, S3"} tests {", ".join(given)}']
     open(log, 'wb').close()
@@ -205,6 +206,13 @@ def scene_check(target, sw, given, banks, env, eall, log, extra=()):
     ok, lines = True, []
     for disc, names in files.items():
         scen = TEMPLATES[target][1] if disc == 'S3' else disc
+        if names == ['*']:       # (8 Dec 2026, xs6c) every file at once, in the build's worker pool: a file can fail there and not alone
+            rc = run(tool + ['new', disc, '--opt', '--scenario', scen, '--switches', ','.join(sw)], eall if target == 'ALL' else env, log)
+            bl = os.path.join(banks, 'new_opt', disc, 'build.log')
+            tail = open(bl, encoding='utf-8', errors='replace').read().strip().splitlines()[-1:] if os.path.isfile(bl) else ['no build.log']
+            ok &= rc == 0
+            lines.append(f'scene {disc} (the whole disc): {"FIT" if rc == 0 else "FAILED (" + str(tail[0])[:120] + "; see " + bl + ")"}')
+            continue
         run(tool + ['new', disc, '--opt', '--files', ','.join(names), '--scenario', scen, '--switches', ','.join(sw)],
             eall if target == 'ALL' else env, log)
         out = os.path.join(banks, 'new_opt', disc + '_files')
