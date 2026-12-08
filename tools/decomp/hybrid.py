@@ -192,6 +192,61 @@ def pool_keep(data, base, sl, c_starts, must=None, room=12):
     return hits
 
 
+def _used_defines(body):
+    """dcp3 (8 Dec 2026): a `#define NAME ...` counts only if NAME is used while it is defined (a use in the code, or in
+    the body of a macro that is used; an #undef ends it): the ending player's generated library kept
+    `#define mvp_cb_frame 0x06049300` (and two more) that nothing uses, and each ended a slot inside original code.
+    Only ever drops numbers."""
+    lines = body.split('\n')
+    live, used, text, i = {}, [], [], 0           # live: name -> index in defs; used: indexes
+    defs = []
+    ident = re.compile(r'[A-Za-z_]\w*')
+
+    ever = set()                # names defined so far
+    loose = set()               # words used while no definition was live (the define may come later: the marks are the
+                                # file plus its includes, appended)
+
+    def use(words, seen):
+        for w in words:
+            k = live.get(w)
+            if k is None:
+                if w not in ever: loose.add(w)       # (after an #undef it is the C's own name)
+            elif k not in seen:
+                seen.add(k)
+                use(ident.findall(defs[k][1]), seen)
+    seen = set()
+    while i < len(lines):
+        ln = lines[i]
+        m = re.match(r'\s*#\s*undef\s+([A-Za-z_]\w*)', ln)
+        if m:
+            live.pop(m.group(1), None)
+            i += 1
+            continue
+        m = re.match(r'\s*#\s*define\s+([A-Za-z_]\w*)(.*)', ln)
+        if not m:
+            text.append(ln)
+            use(ident.findall(ln), seen)
+            i += 1
+            continue
+        t = m.group(2)
+        while t.rstrip().endswith('\\') and i + 1 < len(lines):    # a continued line
+            i += 1
+            t = t.rstrip()[:-1] + ' ' + lines[i]
+        defs.append((m.group(1), t))
+        ever.add(m.group(1))
+        live[m.group(1)] = len(defs) - 1
+        i += 1
+    again = True
+    while again:                # a use before any define counts for every define of the name
+        again = False
+        for k, (n, t) in enumerate(defs):
+            if n in loose and k not in seen:
+                seen.add(k)
+                loose.update(ident.findall(t))
+                again = True
+    return '\n'.join(text) + '\n' + '\n'.join(defs[k][1] for k in sorted(seen))
+
+
 def c_keep(text, data, base, sl, c_starts, must=None, room=12):
     """CKEEP (10 Nov 2026): an address the C names as a number inside a replaced slot (past its start) is data the
     C reads there (a table after a hand-written routine, SGL's DMA end bits 0x0600F09C in 0x0600F02C's slot): --pack
@@ -200,7 +255,8 @@ def c_keep(text, data, base, sl, c_starts, must=None, room=12):
     Marker lines (ORIG, ENTRY, KEEP and the like) and comments aside. Shrinks sl in place; returns [(addr, start)]."""
     body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     body = re.sub(r'//[^\n]*', '', body)
-    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL|FN)\s*\([^)]*\)', '', body)
+    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL|FN|NUMBER)\s*\([^)]*\)', '', body)
+    body = _used_defines(body)
     hits = []
     for v in sorted({int(x, 16) for x in re.findall(r'\b0x0*([0-9A-Fa-f]{7,8})\b', body)}):
         if not base < v < base + len(data): continue
