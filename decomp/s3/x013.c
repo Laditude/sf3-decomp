@@ -12,6 +12,9 @@
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), its resistances */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
 #include "cart_test.h"      /* OPT_CART_CODE_TEST: the cartridge code block's test function (x013_turn_end) */
+#if OPT_BESTIARY_TRACKERS
+#include "bestiary_trackers.h" /* the cartridge block's bt_hit (x013_snap_hp_add) */
+#endif
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 4): SPX_*, a spell's behaviour id, look, split flag and after-hit status */
 
 /* OPT_PD_FRIENDSHIP_RATES (options.h): the friendship rate table, the higher of S3's and the Premium Disc's for each pair; the 1,770
@@ -262,15 +265,42 @@ ORIG(0x060813DC) s32 x013_snap_find(s32 unit)
     return i;
 }
 
+#if OPT_BESTIARY_TRACKERS
+s32 x013_team(s32 unit);
+/* BESTIARY_TRACKERS (bestiary_trackers.h): one hit noted: `unit` took `amount` (the whole blow, overkill too: the owner's BT2) from the action's
+ * attacker; `died` when its snapshot HP went from above 0 to 0. A force member (a character with a force nibble, on the player's side) hitting an
+ * enemy monster (kind 1), or an enemy monster hitting a force member (kind 2): nothing else counts (a guest, monster on monster, a charmed
+ * unit's blows), as the owner's "Only attacks by force members who are part of the roster count". The code block's bt_hit does the rest */
+static inline __attribute__((always_inline)) void x013_bt_note(s32 unit, s32 amount, s32 died)
+{
+    s32 a = ACT_ATTACKER, mon, chr, kind;
+    u8 *rm;
+    if (!CART_CODE_READY()) return;
+    if (a <= 59 && unit > 127) { kind = 1; chr = a; mon = unit; }
+    else if (a > 127 && unit <= 59) { kind = 2; chr = unit; mon = a; }
+    else return;
+    if (x013_team(chr) != 0 || x013_team(mon) != 1) return;
+    if (!(((u8 *)0x06030FA0)[chr >> 1] >> (chr & 1 ? 4 : 0) & 15)) return;       /* the save's flags: the force nibble */
+    rm = s3_unit_record(mon);
+    CART_CALL(bt_hit, s32, (s32, s32, s32, s32, s32, s32))(BANK_ACTIVE, kind, U_CLASS(rm) & 0xFF, chr, amount, died);
+}
+#endif
+
 /* a unit's HP in the snapshot changed by delta, kept within 0 .. its max HP */
 ORIG(0x06081498) void x013_snap_hp_add(s32 unit, s32 delta)
 {
     s32 i = x013_snap_find(unit);
     s32 max;
+#if OPT_BESTIARY_TRACKERS
+    s32 before = SNAP_HP(i);
+#endif
     SNAP_HP(i) += delta;
     max = U_MAXHP(s3_unit_record(unit));
     if (SNAP_HP(i) < 0) SNAP_HP(i) = 0;
     if (SNAP_HP(i) > max) SNAP_HP(i) = max;
+#if OPT_BESTIARY_TRACKERS
+    if (delta < 0) x013_bt_note(unit, -delta, before > 0 && SNAP_HP(i) <= 0);
+#endif
 }
 
 /* OPT_RESTORED_FRIENDSHIPS: the regeneration a unit's partners add (support types 15, HP, and 16, MP; at its turn end, in the rate's place

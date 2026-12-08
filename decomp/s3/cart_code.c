@@ -13,6 +13,13 @@
 CART_FN s32 skill_tab(u32 win, s32 unit, s32 mode, s32 arg) { (void)win; (void)unit; (void)mode; (void)arg; return 0; }   /* (a build without the Skill Tree has no caller) */
 #endif
 
+#if OPT_BESTIARY_TRACKERS
+#include "bestiary_trackers.h"    /* entries 2 and 3: bt_hit, bt_rec (the Bestiary Trackers' counters) */
+#else
+CART_FN s32 bt_hit(s32 scen, s32 kind, s32 mon, s32 chr, s32 amount, s32 died) { (void)scen; (void)kind; (void)mon; (void)chr; (void)amount; (void)died; return 0; }   /* (a build without the Trackers has no caller) */
+CART_FN u8 *bt_rec(s32 scen, s32 id) { (void)scen; (void)id; return 0; }
+#endif
+
 #define CART_ENTRY_(name)       (u32)name,
 
 /* the header (cart_build.py writes +8, the bytes used) and the table */

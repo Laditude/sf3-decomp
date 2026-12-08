@@ -285,9 +285,10 @@ item.battle-tint-list.changes	Battle colour tints from a list (Scenario 3's gree
 item.battle-tint-list.description	The combat lighting can be tinted per battle from a list kept by scenario and battle. Scenario 3's own tint, the green of the Ruins of the Wise (red and blue halved), is the first entry, so every battle looks as before. Mods and Gaidens add entries; the Premium Disc's ten are the separate Tweak "Premium Disc battle tints".
 item.battle-tint-list.name	Battle tint list
 item.battle-tint-list.summary	Colour tints per battle from a list, with the Ruins of the Wise green as its first entry.
-item.bestiary-trackers.description	Adds to the Bestiary's status record: the damage the monster type has dealt and taken, how many you have defeated, and the names of your units it has killed. Needs the HQ Bestiary.
+item.bestiary-trackers.changes	Four counters for each monster type on its Bestiary record (4MB only)\nSaved with the game: 4,750 bytes more for each save
+item.bestiary-trackers.description	Adds four counters to the right half of the Bestiary's status record for each monster type: the damage your force has dealt to it, the damage it has taken from it (what the type has done to your force), how many of it your force has defeated, and the names of your units it has defeated (the ones that fit, then how many more).\n\nKept for each save and each scenario, so a type met in two scenarios has two records. Only blows by members of your force count; the damage includes overkill; damage stops at 9,999 and defeats at 999.\n\nNeeds the HQ Bestiary and the 4 MB RAM cartridge. The counters make a save 4,750 bytes larger: a build whose save would pass the file menu's room (the all-in-one) refuses the item. Not tested on a real Saturn.
 item.bestiary-trackers.name	Bestiary Trackers
-item.bestiary-trackers.summary	The Bestiary keeps a record of each monster type's battles with your force.
+item.bestiary-trackers.summary	The Bestiary keeps each monster type's damage dealt and taken, defeats and losses, saved with the game. (4MB only.)
 item.blacksmith-selection.description	Pick a material from a character's inventory as usual, then choose from a shop menu of every weapon that material can make for that character. The cost is set below: 1x is the standard crafting cost.
 item.blacksmith-selection.name	Blacksmith Selection
 item.blacksmith-selection.setting.cost.choice.x0_5	0.5x
@@ -1867,6 +1868,7 @@ msg.plan.this_build_needs_the_original_of	This build needs the original of {slot
 msg.plan.this_builder_can_t_make_name	This builder can't make {name} yet.
 msg.plan.this_is_game	This is {game}.
 msg.plan.this_is_game_not_slot	This is {game}, not {slot}.
+msg.plan.trackers_buffer	The Bestiary Trackers make the save {bytes} bytes; the file menu has room for {room}. Choose a build with a smaller save, or leave the Bestiary Trackers out (the file menu's memory moving to the cartridge is not built yet).
 msg.plan.turn_the_emulator_s_on	Turn the emulator's on
 msg.rename.cannot_type	{char} can't be typed here: use the keyboard's letters, digits and punctuation, or the half-width katakana.
 msg.rename.empty	Type a name.

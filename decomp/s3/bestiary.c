@@ -11,6 +11,9 @@
 #include "sf3.h"
 #include "bestiary.h"
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
+#if OPT_BESTIARY_TRACKERS
+#include "bestiary_trackers.h" /* OPT_BESTIARY_TRACKERS: the counters the record's STATUS page shows (the code block's bt_rec) */
+#endif
 
 /* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
 #if OPT_FIX_LEVEL_LABEL
@@ -40,6 +43,7 @@
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
 #define x002_spell_row      CALLF(0x0602A1D4, u8 *, (s32))         /* export 39: a spell's row */
 #define x002_item_row       CALLF(0x0602A1EC, u8 *, (s32))         /* export 41: an item's 24-byte row */
+#define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a character's record (its name from +0) */
 /* X003 (text and windows, resident) */
 #define x003_window         CALLF(0x06036818, u32, (s32, s32, s32, s32, s32))   /* export 2: (centre x, y, w, h, kind),
                                                                       the window sound */
@@ -758,6 +762,74 @@ static void record_head(Win *w, s32 id, const u8 *r, s32 lv)
     text_r(w, num(r[3], b), 156, 63, COL_WHITE);
 }
 
+#if OPT_BESTIARY_TRACKERS
+/* ---- the Bestiary Trackers (bestiary_trackers.h): the right half of the STATUS page ----------------------------------- */
+/* the scenario whose counters the entries are: the block's entry count is each scenario's own (bestiary_ids.h's, held against the data by
+ * `bestiary.py ids --check`); -1: none (the Premium Disc's) */
+#define TRK_X       188                                 /* the right half: the left column's stats end at 178 */
+#define TRK_XR      312
+static void tracker_page(Win *w, s32 id)
+{
+    s32 scen = G.entries == BT_N_S3 ? BT_SCEN_S3 : G.entries == BT_N_S1 ? BT_SCEN_S1 : G.entries == BT_N_S2 ? BT_SCEN_S2 : -1;
+    s32 k, c, tot, m, x, y, wd[BT_CHARS], n, ok, fit;
+    s16 px[BT_CHARS], py[BT_CHARS], mx = 0, my = 0;
+    const u8 *r = 0;
+    char nm[BT_CHARS][14], more[16];
+    if (scen >= 0 && CART_CODE_READY()) r = CART_CALL(bt_rec, u8 *, (s32, s32))(scen, id);
+    if (!r) return;                                      /* no cartridge (the builder refuses that): nothing to show */
+    text(w, "Damage Dealt", TRK_X, 76, COL_YELLOW);
+    number_r(w, MEM16(r), TRK_XR, 76, COL_WHITE);
+    text(w, "Damage Taken", TRK_X, 89, COL_YELLOW);
+    number_r(w, MEM16(r + 2), TRK_XR, 89, COL_WHITE);
+    text(w, "Defeated", TRK_X, 102, COL_YELLOW);
+    number_r(w, MEM16(r + 4), TRK_XR, 102, COL_WHITE);
+    text(w, "Losses", TRK_X, 128, COL_YELLOW);
+    for (c = tot = 0; c < BT_CHARS; c++)
+        if (r[6 + (c >> 3)] >> (c & 7) & 1) {            /* the names as the records hold them (printable ASCII; the others '?') */
+            const u8 *q = x002_record(c);
+            for (k = 0; k < 12 && q[k]; k++) nm[tot][k] = q[k] >= 32 && q[k] < 127 ? q[k] : '?';
+            nm[tot][k] = 0;
+            wd[tot] = width(nm[tot]) + 9;
+            tot++;
+        }
+    if (!tot) {
+        text(w, "-", TRK_X, 141, COL_WHITE);
+        return;
+    }
+    /* the names in order on up to three lines; when they don't all fit, as many as leave room for "+n more" (BT3 A) */
+    for (m = tot; m >= 0; m--) {
+        num(tot - m, more + 1);
+        more[0] = '+';
+        k = 0;
+        while (more[k]) k++;
+        for (n = 0; "more"[n]; n++) more[k + 1 + n] = "more"[n];
+        more[k] = ' ';
+        more[k + 1 + n] = 0;
+        ok = 1;
+        for (c = 0, x = TRK_X, y = 141; c <= m && ok; c++) {
+            fit = c < m ? wd[c] : tot > m ? width(more) : 0;
+            if (c == m && !fit) break;
+            if (x + fit > TRK_XR + 8) {
+                x = TRK_X;
+                y += 13;
+            }
+            if (y > 167) ok = 0;
+            else if (c < m) {
+                px[c] = x;
+                py[c] = y;
+            } else {
+                mx = x;
+                my = y;
+            }
+            x += fit;
+        }
+        if (ok) break;
+    }
+    for (c = 0; c < m; c++) text(w, nm[c], px[c], py[c], COL_WHITE);
+    if (tot > m) text(w, more, mx, my, COL_WHITE);
+}
+#endif
+
 /* a page of the record (tab 0 STATUS, 1 MAGIC, 2 ITEM) with the choice sel on it (MAGIC: the spell, ITEM: the item) */
 static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
 {
@@ -790,6 +862,9 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
             else text(w, "GOLD", 90, 102 + 13 * k, COL_YELLOW);
             number_r(w, k == 5 ? r[0x38] << 8 | r[0x39] : r[REC_STAT_OFF[k]], 178, 102 + 13 * k, COL_WHITE);
         }
+#if OPT_BESTIARY_TRACKERS
+        tracker_page(w, id);                            /* the right half: the four counters */
+#endif
         return;
     }
     if (tab == 1) {
