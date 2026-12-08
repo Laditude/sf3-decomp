@@ -20,6 +20,27 @@ import rc_cast_probe as P
 CHARS, ERR, LF = 0x06033BE0, 0x06021550, 0x06021554
 
 
+def boot_any(self, at_load=None):
+    """blacksmith_play.BS.boot for any scenario's file: the room's menu starts on Load only when S3's own files exist (x032_load_menu), so for
+    an S1 / S2 original (word 0xF31x / 0xF32x) the cursor is moved LEFT to Load first (emu/usave_real.py boot_continue); Load lists every scenario's files"""
+    import one_room_play as OR
+    p = self.p
+    if p.boot_to_room() is None: self.say('NOT LOADED: no Gabriel room'); return False
+    OR.to_menu(p); p.run(60); p.run(40)
+    if (struct.unpack_from('>I', self.save, 8)[0] >> 4) & 15 != 3:
+        p.run(2, ('LEFT',)); p.run(40)
+    p.r.shot('menu_load')
+    p.tap('B', 60)
+    p.r.shot('files')
+    for t in range(self.a.frames_):
+        p.step(('B',) if t % 40 in range(20, 24) else ())
+        w = p.where()
+        if w and w[1] == self.scene and not p.in_room() and t > 200:
+            self.say(f'frame {t}: the file scene {self.scene} (entry {w[2]})'); p.run(300); return True
+    self.say(f'NOT LOADED: scene {self.scene} not reached'); self.shot('not_loaded')
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('out'); ap.add_argument('--bram', required=True); ap.add_argument('--file', required=True)
@@ -27,6 +48,8 @@ def main():
     ap.add_argument('--need-exit', type=int, default=1); ap.add_argument('--after', type=int, default=1200, help='frames played after the exit scene shows')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    import blacksmith_play as B
+    B.BS.boot = boot_any
     boot_a = types.SimpleNamespace(image=a.image, out=a.out, bram=a.bram, file=a.file, cart=a.cart, frames=20000, enemy=True)
     R = P.S.boot(boot_a, os.path.join(a.out, 'boot'))         # blacksmith_play's boot: the one Gabriel's room, Load, the file
     if not R:
