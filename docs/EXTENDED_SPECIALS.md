@@ -199,6 +199,7 @@ record backups and loads, the save's verbatim copies. +0xAD is not free (two wri
   of X002 is that big, so the recompute may not grow past 992 bytes; with the switch on its eight stat clamps are one loop
   (the same limits, compares not a table: `no-tree-switch-conversion`, `no-jump-tables`), 968 bytes (980 with
   FIX_ITEM_COUNTER) against the original's 984.
+- **The bank's own row (xs5, 8 Dec 2026):** the Definitive's appended items (ids 300-317) are copied from their source discs, so S1's Dark Rapier row held S1's number ({18, 0x26}, Das Ende in the unified table). `banks_build.wide_weapon_special` writes {22, 0} (the block's weapon row of 0x101) with the switch on; see ENGINEERING_LOG 8 Dec.
 - **Saves:** original layout: the character record is saved verbatim (+0x7F rides along); compact layout: +0xAE is
   derived (the recompute), so +0x7F is too. 0 bytes.
 
