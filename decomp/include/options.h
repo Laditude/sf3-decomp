@@ -1637,6 +1637,16 @@
 #define OPT_DEBUG_ROOM 0
 #endif
 
+/* The debug hotkeys' page (9 Dec 2026, fu3; the user, round 37: "a debug menu window in the config covering all the hotkeys ... turned on/off
+ * individually ... a single override in the main config menu"; round 40 H1 a: the three-button press (X + Y + Z, the pause today, the first-person
+ * camera later) belongs to that press alone and the single-button hotkeys (Z, Y, X) fire only when exactly one of the three is held, with a
+ * forgiving window; H2 a: no master code, debug is modded in or not, the override is in the config). With the retail debug code (STRIP_DEBUG off)
+ * and OPT_CONFIG_PAGE: page 4 "Debug Hotkeys:" one row per hotkey (debug_hotkeys.h), page 2's master row. The builder sets it with the item
+ * debug-menu (catalog tweaks/debug/debug-menu.json). Off: the retail debug code as it is, token for token */
+#ifndef OPT_DEBUG_HOTKEYS
+#define OPT_DEBUG_HOTKEYS 0
+#endif
+
 /* 1ST 0x0601293C (s1st_sound_pump, the effect branch): Quiet Walcuray. Walcuray's hum is sound effect 0x284 (song 0x84 of
  * the effect bank on song player 2: SND_EFSLOT), which S3's X1BTL304 (battle 4), X1BTL328 (battle 28) and the cutscenes
  * X1DESUTO and X1DESU02 start and nothing else plays. A valued switch, 0 off (the original's 100 %); otherwise 1 + the

@@ -13,13 +13,16 @@ ITEMS = (('speed', 'SPEED', 4), ('text_pause', 'TEXTPAUSE', 3), ('shadow', 'SHAD
          ('smart', 'SMART', 2),
          ('sky_tint', 'SKY', 0), ('strength', 'STRENGTH', 0), ('sound', 'SOUND', 2), ('battle_sounds', 'BSOUNDS', 2),
          ('menu_sounds', 'MSOUNDS', 2), ('map_sounds', 'MAPSOUNDS', 2), ('voices', 'VOICES', 2), ('zoom', 'ZOOM', 3),
-         ('camera', 'CAMERA', 2), ('orientate', 'ORIENTATE', 2), ('difficulty', 'DIFFICULTY', 4),
+         ('camera', 'CAMERA', 2), ('orientate', 'ORIENTATE', 2), ('dk_master', 'DKM', 2), ('difficulty', 'DIFFICULTY', 4),
          ('cursor', 'CURSOR', 2), ('palette', 'PALETTE', 4), ('walcuray', 'WALCURAY', 5),
          ('tints', 'TINTS', 2), ('friend', 'FRIEND', 3), ('sort', 'SORT', 2),
-         ('town_hq', 'TOWN_HQ', 2), ('town_smith', 'TOWN_SMITH', 2), ('town_pub', 'TOWN_PUB', 2), ('town_church', 'TOWN_CHURCH', 2))
+         ('town_hq', 'TOWN_HQ', 2), ('town_smith', 'TOWN_SMITH', 2), ('town_pub', 'TOWN_PUB', 2), ('town_church', 'TOWN_CHURCH', 2),
+         ('dk_win', 'DK_WIN', 2), ('dk_defeat', 'DK_DEFEAT', 2), ('dk_target', 'DK_TARGET', 2), ('dk_active', 'DK_ACTIVE', 2),
+         ('dk_walk', 'DK_WALK', 2), ('dk_control', 'DK_CONTROL', 2), ('dk_menu', 'DK_MENU', 2), ('dk_pause', 'DK_PAUSE', 2))
 # a value a separate item adds at the end of a row's names: (row key, the C's name, the value's number)
 EXTRA = (('speed', 'SPEED_INSTANT', 4), ('sound', 'SOUND_MUTE', 2))
 PAGES = 3
+TITLE4 = 'game.options.title.4'                       # (fu3) the debug hotkeys' page: built with the item (OPT_DEBUG_HOTKEYS)
 
 
 def title(page):

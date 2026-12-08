@@ -1118,6 +1118,45 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_ORIENTATE
 #define OPX_ORIENTATE
 #endif
+#if CFG_HAS_DK                                      /* (fu3) page 2's master row (before the difficulty, the last row) and page 4's eight */
+#define OPR_DKM             OP_FIELD(CFG_F_DK_MASTER, 1, CFG_DEF_DK, 0)
+#define OPX_DKM             CFGT_DKM
+#define OPR_DK_WIN          OP_FIELD(CFG_F_DK_WIN, 1, CFG_DEF_DK, 0)
+#define OPX_DK_WIN          CFGT_DK_WIN
+#define OPR_DK_DEFEAT       OP_FIELD(CFG_F_DK_DEFEAT, 1, CFG_DEF_DK, 0)
+#define OPX_DK_DEFEAT       CFGT_DK_DEFEAT
+#define OPR_DK_TARGET       OP_FIELD(CFG_F_DK_TARGET, 1, CFG_DEF_DK, 0)
+#define OPX_DK_TARGET       CFGT_DK_TARGET
+#define OPR_DK_ACTIVE       OP_FIELD(CFG_F_DK_ACTIVE, 1, CFG_DEF_DK, 0)
+#define OPX_DK_ACTIVE       CFGT_DK_ACTIVE
+#define OPR_DK_WALK         OP_FIELD(CFG_F_DK_WALK, 1, CFG_DEF_DK, 0)
+#define OPX_DK_WALK         CFGT_DK_WALK
+#define OPR_DK_CONTROL      OP_FIELD(CFG_F_DK_CONTROL, 1, CFG_DEF_DK, 0)
+#define OPX_DK_CONTROL      CFGT_DK_CONTROL
+#define OPR_DK_MENU         OP_FIELD(CFG_F_DK_MENU, 1, CFG_DEF_DK, 0)
+#define OPX_DK_MENU         CFGT_DK_MENU
+#define OPR_DK_PAUSE        OP_FIELD(CFG_F_DK_PAUSE, 1, CFG_DEF_DK, 0)
+#define OPX_DK_PAUSE        CFGT_DK_PAUSE
+#else
+#define OPR_DKM
+#define OPX_DKM
+#define OPR_DK_WIN
+#define OPX_DK_WIN
+#define OPR_DK_DEFEAT
+#define OPX_DK_DEFEAT
+#define OPR_DK_TARGET
+#define OPX_DK_TARGET
+#define OPR_DK_ACTIVE
+#define OPX_DK_ACTIVE
+#define OPR_DK_WALK
+#define OPX_DK_WALK
+#define OPR_DK_CONTROL
+#define OPX_DK_CONTROL
+#define OPR_DK_MENU
+#define OPX_DK_MENU
+#define OPR_DK_PAUSE
+#define OPX_DK_PAUSE
+#endif
 #if CFG_HAS_DIFFICULTY                              /* (page 2's last row: x018_options leaves it out while 0x060214D1 is clear) */
 #define OPR_DIFFICULTY      OP_ROW(OP_DIFF_AT, 3, 0, 0, 4, 2)
 #define OPX_DIFFICULTY      CFGT_DIFFICULTY
@@ -1200,27 +1239,34 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_TOWN_CHURCH
 #define OPX_TOWN_CHURCH
 #endif
-#define OP_TEXT             CFGT_TITLES                                                                               \
+#if CFG_HAS_DK
+#define OP_TITLES           CFGT_TITLES CFGT_TITLE4
+#else
+#define OP_TITLES           CFGT_TITLES
+#endif
+#define OP_TEXT             OP_TITLES                                                                                 \
                             OPX_SPEED OPX_TEXTPAUSE OPX_SHADOW OPX_COLOUR OPX_BRIGHT OPX_TRANS OPX_GUIDE OPX_MESSAGE OPX_SKIP OPX_SMART \
                             OPX_SKY OPX_STRENGTH OPX_SOUND OPX_BSOUNDS OPX_MSOUNDS OPX_MAPSOUNDS OPX_VOICES OPX_ZOOM       \
-                            OPX_CAMERA OPX_ORIENTATE OPX_DIFFICULTY                                                       \
+                            OPX_CAMERA OPX_ORIENTATE OPX_DKM OPX_DIFFICULTY                                                       \
                             OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT                                    \
-                            OPX_TOWN_HQ OPX_TOWN_SMITH OPX_TOWN_PUB OPX_TOWN_CHURCH
+                            OPX_TOWN_HQ OPX_TOWN_SMITH OPX_TOWN_PUB OPX_TOWN_CHURCH                                    \
+                            OPX_DK_WIN OPX_DK_DEFEAT OPX_DK_TARGET OPX_DK_ACTIVE OPX_DK_WALK OPX_DK_CONTROL OPX_DK_MENU OPX_DK_PAUSE
 
 typedef struct {
-    u8 n[3];                                /* each page's rows */
+    u8 n[CFG_PAGE_N];                       /* each page's rows */
     u8 levels[CFG_LAST_WALCURAY + 1];       /* Walcuray's driver level for each value (CFG_LEVELS) */
     u8 row[CFG_ROWS][4];
     char text[sizeof(OP_TEXT)];
 } CfgPage;
 
 HELPER(0x06089D50)
-ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3 }, CFG_LEVELS,
+ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3 CFG_ROWS_4_INIT }, CFG_LEVELS,
     { OPR_SPEED OPR_TEXTPAUSE OPR_SHADOW OPR_COLOUR OPR_BRIGHT OPR_TRANS OPR_GUIDE OPR_MESSAGE OPR_SKIP OPR_SMART
       OPR_SKY OPR_STRENGTH OPR_SOUND OPR_BSOUNDS OPR_MSOUNDS OPR_MAPSOUNDS OPR_VOICES OPR_ZOOM OPR_CAMERA OPR_ORIENTATE
-      OPR_DIFFICULTY
+      OPR_DKM OPR_DIFFICULTY
       OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT
-      OPR_TOWN_HQ OPR_TOWN_SMITH OPR_TOWN_PUB OPR_TOWN_CHURCH }, OP_TEXT };
+      OPR_TOWN_HQ OPR_TOWN_SMITH OPR_TOWN_PUB OPR_TOWN_CHURCH
+      OPR_DK_WIN OPR_DK_DEFEAT OPR_DK_TARGET OPR_DK_ACTIVE OPR_DK_WALK OPR_DK_CONTROL OPR_DK_MENU OPR_DK_PAUSE }, OP_TEXT };
 
 #define OP_PAGE_MAX         12                  /* a page's rows at most (page 2: 11; BARS holds 16) */
 struct OpCtx {                                  /* the page on screen (x018_options' stack) */
@@ -1283,7 +1329,7 @@ ORIG(0x06088934) void x018_cfg_open(u32 win, s32 page, OpCtx *c)
     s32 k, j;
 
     c->title = cfg_skip(t, page);
-    t = cfg_skip(t, 3);
+    t = cfg_skip(t, CFG_PAGE_N);
     for (k = 0; k < c->first + c->n; k++) {
         w = pg->row[k];
         if (k >= c->first) {
@@ -1360,11 +1406,14 @@ ORIG(0x060895C8) s32 x018_options(void)
     const CfgPage *pg = &x018_cfg;
     const u8 *w;
     OpCtx c;
-    u8 keep[3];
+    u8 keep[CFG_PAGE_N];
     u32 win, cursor;
     s32 page = 0, dir = 1, tries = 0, item, flags, test, k;
 
     keep[0] = keep[1] = keep[2] = 0;
+#if CFG_HAS_DK
+    keep[3] = 0;
+#endif
     for (;;) {
         c.first = 0;
         for (k = 0; k < page; k++)
@@ -1376,8 +1425,8 @@ ORIG(0x060895C8) s32 x018_options(void)
             if (++tries > 3)
                 return 0;
             page += dir;
-            if (page > 2) page = 0;
-            if (page < 0) page = 2;
+            if (page > CFG_PAGE_N - 1) page = 0;
+            if (page < 0) page = CFG_PAGE_N - 1;
             continue;
         }
         tries = 0;
@@ -1482,8 +1531,8 @@ ORIG(0x060895C8) s32 x018_options(void)
         if (!test) return 0;
         if (test == 2) {                            /* the other page, its cursor where it was */
             page += dir;
-            if (page > 2) page = 0;
-            if (page < 0) page = 2;
+            if (page > CFG_PAGE_N - 1) page = 0;
+            if (page < 0) page = CFG_PAGE_N - 1;
             continue;
         }
         /* (options2a; round 40 Mu1: Mute "Doesn't include ... sound test") the sound test heard: with Mute, Sound Channel

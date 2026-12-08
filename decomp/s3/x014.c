@@ -1465,7 +1465,7 @@ ORIG(0x0608AC48) void x014_scene_task(void)
     x014_fade_step();
     x014_fade_back_step();
     x014_particles_draw();
-    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD2_EDGE & 0x800)) {
+    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD2_EDGE & 0x800) && DK_ON(CFG_F_DK_CONTROL)) {
         u16 *cell;
         u32 txt;
         if (!x002_flag(0x12E)) {

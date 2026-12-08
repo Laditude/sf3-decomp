@@ -78,6 +78,10 @@
 #define CFG_FB_A            0x38                        /* flags 0x1C0-0x1C7 */
 #define CFG_FB_B            0x39                        /* flags 0x1C8-0x1CF */
 #define CFG_FB_C            0x3A                        /* flags 0x1D0-0x1D7 */
+#define CFG_FB_D            0x3B                        /* flags 0x1D8-0x1DF: the debug hotkeys' master row (bits 0-1) */
+#define CFG_FB_E            0x3C                        /* flags 0x1E0-0x1E7: the debug hotkeys' rows 1-4 (two bits each) */
+#define CFG_FB_F            0x3D                        /* flags 0x1E8-0x1EF: the debug hotkeys' rows 5-8 */
+#define CFG_FB_G            0x3E                        /* flags 0x1F0-0x1F7: the hotkeys' window counter (debug_hotkeys.h; not a setting) */
 #define CFG_F_SKY_TINT      (CFG_FB_A << 8 | 4 << 4 | 0)  /* Sky Tint: 0 each battle's own, 1-10 one of the PD's ten on every battle */
 #define CFG_F_AUTO_ZOOM     (CFG_FB_A << 8 | 2 << 4 | 4)  /* Auto Zoom: 0 Close, 1 Normal, 2 Far */
 #define CFG_F_ORIENTATE     (CFG_FB_A << 8 | 2 << 4 | 6)  /* Auto Orientate Angle: 0 Off (camera memory), 1 On */
@@ -87,6 +91,18 @@
 #define CFG_F_BATTLE_SOUNDS (CFG_FB_C << 8 | 2 << 4 | 2)  /* Battle Sounds: 0 Off, 1 On */
 #define CFG_F_MENU_SOUNDS   (CFG_FB_C << 8 | 2 << 4 | 4)  /* Menu Sounds: 0 Off, 1 On */
 #define CFG_F_MAP_SOUNDS    (CFG_FB_C << 8 | 2 << 4 | 6)  /* Battle Map Sounds: 0 Off, 1 On */
+/* the debug hotkeys (debug_hotkeys.h, tweaks/debug/debug-menu.json; 9 Dec 2026, round 37 / round 40 H1 H2): 0 the build's default (On), 1 Off, 2 On,
+ * as the other rows (CFG_DEF_DK 1 = On); per save (round 39) */
+#define CFG_F_DK_MASTER     (CFG_FB_D << 8 | 2 << 4 | 0)  /* Debug Hotkeys (page 2): every hotkey below on or off */
+#define CFG_F_DK_WIN        (CFG_FB_E << 8 | 2 << 4 | 0)  /* Instant Win (Z) */
+#define CFG_F_DK_DEFEAT     (CFG_FB_E << 8 | 2 << 4 | 2)  /* Instant Defeat (Y) */
+#define CFG_F_DK_TARGET     (CFG_FB_E << 8 | 2 << 4 | 4)  /* Kill Target (X) */
+#define CFG_F_DK_ACTIVE     (CFG_FB_E << 8 | 2 << 4 | 6)  /* Kill Active Unit (Start) */
+#define CFG_F_DK_WALK       (CFG_FB_F << 8 | 2 << 4 | 0)  /* Walk Through Walls (Z) */
+#define CFG_F_DK_CONTROL    (CFG_FB_F << 8 | 2 << 4 | 2)  /* Control Enemies (pad 2 Start in a combat scene) */
+#define CFG_F_DK_MENU       (CFG_FB_F << 8 | 2 << 4 | 4)  /* the debug menu's button */
+#define CFG_F_DK_PAUSE      (CFG_FB_F << 8 | 2 << 4 | 6)  /* Pause / Frame Step (X + Y + Z) */
+#define CFG_DEF_DK          1
 #define CFG_F_FIELD(k)      (CFG_FLAGS[(k) >> 8] >> ((k) & 15) & ((1 << ((k) >> 4 & 15)) - 1))
 /* the value of field K: its field less 1 when that is at most LAST, else DEF */
 #define CFG_F_GET(k, def, last) ({ u32 _b = (u32)CFG_F_FIELD(k) - 1; _b <= (u32)(last) ? _b : (u32)(def); })
@@ -141,11 +157,21 @@
 #define CFG_HAS_CAMERA      (OPT_CONFIG_PAGE && OPT_MENU_AUTO_CAMERA)
 #define CFG_HAS_ORIENTATE   (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ORIENTATE)
 #define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY)
+/* the debug hotkeys: the item built with the retail debug code (Retail debug mode: STRIP_DEBUG off) and the pages. Page 2's master row
+ * (before the difficulty, which stays the last row), page 4 the eight rows */
+#define CFG_HAS_DK          (OPT_CONFIG_PAGE && OPT_DEBUG_HOTKEYS && !OPT_STRIP_DEBUG)
+#define CFG_ROWS_4          (8 * CFG_HAS_DK)
+#define CFG_PAGE_N          (3 + CFG_HAS_DK)            /* the pages built (page 4 only with the hotkeys) */
+#if CFG_HAS_DK
+#define CFG_ROWS_4_INIT     , CFG_ROWS_4
+#else
+#define CFG_ROWS_4_INIT
+#endif
 #define CFG_ROWS_1          (CFG_HAS_SPEED + CFG_HAS_TEXT_PAUSE + CFG_HAS_SHADOW + CFG_HAS_COLOUR + CFG_HAS_BRIGHT + CFG_HAS_TRANS + CFG_HAS_GUIDE +    \
                              CFG_HAS_MESSAGE + CFG_HAS_SKIP + CFG_HAS_SMART)
 #define CFG_ROWS_2          (CFG_HAS_SKY + CFG_HAS_STRENGTH + CFG_HAS_SOUND + CFG_HAS_BSOUNDS + CFG_HAS_MSOUNDS +              \
                              CFG_HAS_MAPSOUNDS + CFG_HAS_VOICES + CFG_HAS_ZOOM + CFG_HAS_CAMERA + CFG_HAS_ORIENTATE +         \
-                             CFG_HAS_DIFFICULTY)
+                             CFG_HAS_DIFFICULTY + CFG_HAS_DK)
 
 /* page 3 (today's second page): the page built and the item built */
 #define CFG_HAS_CURSOR      (OPT_CONFIG_PAGE && OPT_FAST_AUTO_CURSOR)
@@ -161,7 +187,7 @@
 #define CFG_TOWN_ROWS       (CFG_HAS_TOWN_HQ + CFG_HAS_TOWN_SMITH + CFG_HAS_TOWN_PUB + CFG_HAS_TOWN_CHURCH)
 #define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND +                              CFG_HAS_SORT) + CFG_TOWN_ROWS
 #define CFG_ROWS_3          CFG_ITEMS
-#define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3)
+#define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3 + CFG_ROWS_4)
 
 /* each item's last value and its default, the builder's setting (the valued switch: 1 + the setting's index) */
 #define CFG_LAST_CURSOR     1
@@ -182,6 +208,17 @@
  * / 0.375 steps; 0 % mute: 0): 0 %, 25 %, 50 %, 75 % and 100 % (round 39; 1ST's WQ_STEPS the same), 0, 95, 111, 120, 127 */
 #define CFG_WQ_LEVEL(v)     ((v) == 0 ? 0 : 127 - ((v) == 1 ? 32 : (v) == 2 ? 16 : (v) == 3 ? 7 : 0))
 #define CFG_LEVELS          { CFG_WQ_LEVEL(0), CFG_WQ_LEVEL(1), CFG_WQ_LEVEL(2), CFG_WQ_LEVEL(3), CFG_WQ_LEVEL(4) }
+
+/* The debug hotkeys (CFG_HAS_DK; the retail debug code's button functions each tested the debug byte 0x06023A1E, now also this): DK_ON(F)
+ * a hotkey's row F (CFG_F_DK_*) and the master row (page 2) both On. DK_KEY(F, held, m) the single-button hotkeys of X, Y and Z (round 40 H1 a:
+ * the three-button press belongs to that press alone): M of the held word, and exactly one of X / Y / Z held (0x70), for the forgiving window of
+ * DK_WINDOW frames (1ST's s1st_frame_wait counts them in flag byte 0x3E while debug mode is on: the one button alone, else 0), so a three-button
+ * press never fires one of them on the way. Without CFG_HAS_DK each is the original's test, the same code */
+#define DK_WINDOW           8
+#define DK_COUNT            CFG_FLAGS[CFG_FB_G]
+#define DK_OFF(F)           (((CFG_FLAGS[(F) >> 8] >> ((F) & 15)) & 3) == 1)      /* the row's field is 1 (Off); 0 and 2 read On (CFG_DEF_DK) */
+#define DK_ON(F)            (!CFG_HAS_DK || !(DK_OFF(CFG_F_DK_MASTER) || DK_OFF(F)))
+#define DK_KEY(F, held, m)  (!CFG_HAS_DK ? ((held) & (m)) : (DK_ON(F) && ((held) & 0x70) == (m) && DK_COUNT >= DK_WINDOW))
 
 #define CFG_STATE           ((u8 *)MEM32(0x0602A054))   /* the game state (X002's data word 7) */
 /* the stored field of K (CFG_<item>): its nibble or byte */

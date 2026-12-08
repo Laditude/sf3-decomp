@@ -1637,31 +1637,44 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
 {
     s32 id;
     s16 *hp;
+#if CFG_HAS_DK                                    /* (fu3) the hotkeys' rows: Z, Y, X alone for the window (DK_KEY), Start by its row */
+    u32 kp = PAD & 0x870, sole = kp & 0x70;       /* Z, Y or X only alone for the window (DK_WINDOW), not at all with their row or the master Off */
+    if (DK_COUNT < DK_WINDOW || (sole & (sole - 1))) kp &= 0x800;
+    if (DK_OFF(CFG_F_DK_MASTER)) kp = 0;
+    if (DK_OFF(CFG_F_DK_WIN)) kp &= ~16;
+    if (DK_OFF(CFG_F_DK_DEFEAT)) kp &= ~32;
+    if (DK_OFF(CFG_F_DK_TARGET)) kp &= ~64;
+    if (DK_OFF(CFG_F_DK_ACTIVE)) kp &= ~0x800;
+#define KP kp
+#else
+#define KP PAD
+#endif
     if (!DEBUG_MODE) return 0;
 #if X007_TIGHT || (OPT_DEBUG_ROOM && !OPT_STRIP_DEBUG)   /* (dbr 4 Dec 2026) also with DEBUG_ROOM (Retail debug mode): the one loop, ~16 bytes of X007's room */
     for (ALL_UNITS(id))                             /* characters 0-59 with 0x20, monsters 0x80-0xBB with 0x10 (one loop: smaller) */
-        if (PAD & (id < 60 ? 32 : 16)) {
+        if (KP & (id < 60 ? 32 : 16)) {
             hp = (s16 *)(x002_record_stub(id) + 0x82);
             if (*hp > 0) *hp = 0;
         }
 #else
-    if (PAD & 32)
+    if (KP & 32)
         for (id = 0; id <= 59; id++) {
             hp = (s16 *)(x002_record_stub(id) + 0x82);
             if (*hp > 0) *hp = 0;
         }
-    if (PAD & 16)
+    if (KP & 16)
         for (id = 0x80; id <= 0xBB; id++) {
             hp = (s16 *)(x002_record_stub(id) + 0x82);
             if (*hp > 0) *hp = 0;
         }
 #endif
-    if ((PAD & 64) && !ACTION[0])
+    if ((KP & 64) && !ACTION[0])
         *(s16 *)(x002_record_stub(ACTION[4]) + 0x82) = 0;
-    if (PAD & 0x800)
+    if (KP & 0x800)
         *(s16 *)(x002_record_stub(*(s16 *)(GS + 44 + 2 * *(s16 *)(GS + 42))) + 0x82) = 0;
     return 1;
 }
+#undef KP
 
 #if X007_TIGHT
 /* The first eight steps x007_map_reset and x007_map_return both do (the frame callbacks cleared only by the first), as a HELPER (not an
@@ -3209,7 +3222,7 @@ steer:
         s1st_09BCC(0xC0000, 0, -0x100000, v + 3);
         s1st_09BCC(-0xC0000, 0, -0x100000, v + 6);
         s1st_15650();
-        if (DEBUG_MODE && (PAD & 16)) break;
+        if (DEBUG_MODE && DK_KEY(CFG_F_DK_WALK, PAD, 16)) break;
         cx = CELL_OF(v[0]);
         cz = CELL_OF(v[2]);
         if (RANGE_MAP[cz * 64 + cx] != 1) blocked = 1;
@@ -3702,7 +3715,7 @@ step:
         x039_ts_select(&ts, 3, 0);                  /* the strip closed for the menu */
 #endif
         s1st_load_file(0x1D4, 0x06088000);
-        if (DEBUG_MODE) {
+        if (DEBUG_MODE && DK_ON(CFG_F_DK_MENU)) {
             x003_export40();
             s1st_load_file(0x1CE, 0x06070000);
         } else

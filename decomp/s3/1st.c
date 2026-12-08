@@ -668,8 +668,17 @@ ORIG(0x060111C0) void s1st_frame_wait(s32 n)
                     LOAD_SHOW = 0;
                     s1st_09D0C(3, 0);
                 }
-            } else if ((PAD_RAW & 0x70) == 0x70)
+            } else if ((PAD_RAW & 0x70) == 0x70 && DK_ON(CFG_F_DK_PAUSE))
                 PAUSED = 1;
+#if CFG_HAS_DK                                      /* (fu3) the forgiving window's count: one of X, Y, Z alone, the frames so far */
+            {
+                u32 q = PAD_HOLD & 0x70;
+                if (q && !(q & (q - 1))) {
+                    if (DK_COUNT < 255) DK_COUNT++;
+                } else if (DK_COUNT)
+                    DK_COUNT = 0;
+            }
+#endif
         }
         MEM8(0x06021970) = 0;
         if (!DEBUG_ON && PAD_HOLD == 0x88)

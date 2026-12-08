@@ -6,6 +6,7 @@
 #define CONFIG_PAGE_TEXT_H
 
 #define CFGT_TITLES "Options:\0" "More Options:\0" "Other Options:\0"
+#define CFGT_TITLE4 "Debug Hotkeys:\0"
 #define CFGT_SPEED "Message Speed\0" "Adjust message speed.\0" "Slow\0" "Normal\0" "Fast\0" "Fastest\0"
 #define CFGT_TEXTPAUSE "Text Pause\0" "Text box remains longer.\0" "Off\0" "Story\0" "On\0"
 #define CFGT_SHADOW "Message Shadow\0" "Text shadow on/off.\0" "Off\0" "On\0"
@@ -26,6 +27,7 @@
 #define CFGT_ZOOM "Auto Zoom\0" "Auto-zoom level.\0" "Close\0" "Normal\0" "Far\0"
 #define CFGT_CAMERA "Auto Camera Angle\0" "Auto-camera adjustment.\0" "Off\0" "On\0"
 #define CFGT_ORIENTATE "Auto Orientate Angle\0" "Auto-orientates camera.\0" "Off\0" "On\0"
+#define CFGT_DKM "Debug Hotkeys\0" "All debug hotkeys on or off.\0" "Off\0" "On\0"
 #define CFGT_DIFFICULTY "Difficulty\0" "Adjust battle difficulty.\0" "Standard\0" "Hard\0" "Hardest\0" "Insane\0"
 #define CFGT_CURSOR "Auto Cursor\0" "Automatic Cursor Speed\0" "Normal\0" "Fast\0"
 #define CFGT_PALETTE "Colour-blind\0" "Picked Unit Range Colours\0" "Blue/Orng\0" "White/Red\0" "White/Drk\0" "Off\0"
@@ -37,6 +39,14 @@
 #define CFGT_TOWN_SMITH "Town Music: Smithy\0" "Town music goes on in the blacksmith.\0" "Off\0" "On\0"
 #define CFGT_TOWN_PUB "Town Music: Pub\0" "Town music goes on in the pub.\0" "Off\0" "On\0"
 #define CFGT_TOWN_CHURCH "Town Music: Church\0" "Town music goes on in the church.\0" "Off\0" "On\0"
+#define CFGT_DK_WIN "Instant Win\0" "Z held: every enemy falls.\0" "Off\0" "On\0"
+#define CFGT_DK_DEFEAT "Instant Defeat\0" "Y held: every character falls.\0" "Off\0" "On\0"
+#define CFGT_DK_TARGET "Kill Target\0" "X held: the attack target falls.\0" "Off\0" "On\0"
+#define CFGT_DK_ACTIVE "Kill Active Unit\0" "Start held: the acting unit falls.\0" "Off\0" "On\0"
+#define CFGT_DK_WALK "Walk Through Walls\0" "Z held: walls do not stop you.\0" "Off\0" "On\0"
+#define CFGT_DK_CONTROL "Control Enemies\0" "Pad 2 Start in a fight: toggles.\0" "Off\0" "On\0"
+#define CFGT_DK_MENU "Debug Menu Button\0" "The options button opens the menu.\0" "Off\0" "On\0"
+#define CFGT_DK_PAUSE "Pause / Frame Step\0" "X, Y and Z together pause.\0" "Off\0" "On\0"
 #define CFGT_SPEED_INSTANT "Instant\0"
 #define CFGT_SOUND_MUTE "Mute\0"
 
