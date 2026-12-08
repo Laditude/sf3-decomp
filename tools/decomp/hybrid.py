@@ -193,35 +193,58 @@ def pool_keep(data, base, sl, c_starts, must=None, room=12):
 
 
 def _used_defines(body):
-    """dcp3 (8 Dec 2026): a `#define NAME ...` line counts only if NAME is used (outside #define/#undef lines, or in the
-    body of a macro that is used): the ending player's generated library kept `#define mvp_cb_frame 0x06049300` (and
-    two more) that nothing uses, and each ended a slot inside original code. Only ever drops numbers."""
+    """dcp3 (8 Dec 2026): a `#define NAME ...` counts only if NAME is used while it is defined (a use in the code, or in
+    the body of a macro that is used; an #undef ends it): the ending player's generated library kept
+    `#define mvp_cb_frame 0x06049300` (and two more) that nothing uses, and each ended a slot inside original code.
+    Only ever drops numbers."""
     lines = body.split('\n')
-    defs, keep, i = {}, [], 0
+    live, used, text, i = {}, [], [], 0           # live: name -> index in defs; used: indexes
+    defs = []
+    ident = re.compile(r'[A-Za-z_]\w*')
+
+    ever = set()                # names defined so far
+    loose = set()               # words used while no definition was live (the define may come later: the marks are the
+                                # file plus its includes, appended)
+
+    def use(words, seen):
+        for w in words:
+            k = live.get(w)
+            if k is None:
+                if w not in ever: loose.add(w)       # (after an #undef it is the C's own name)
+            elif k not in seen:
+                seen.add(k)
+                use(ident.findall(defs[k][1]), seen)
+    seen = set()
     while i < len(lines):
         ln = lines[i]
-        if re.match(r'\s*#\s*undef\b', ln):
+        m = re.match(r'\s*#\s*undef\s+([A-Za-z_]\w*)', ln)
+        if m:
+            live.pop(m.group(1), None)
             i += 1
             continue
         m = re.match(r'\s*#\s*define\s+([A-Za-z_]\w*)(.*)', ln)
         if not m:
-            keep.append(ln)
+            text.append(ln)
+            use(ident.findall(ln), seen)
             i += 1
             continue
-        text = m.group(2)
-        while text.rstrip().endswith('\\') and i + 1 < len(lines):    # a continued line
+        t = m.group(2)
+        while t.rstrip().endswith('\\') and i + 1 < len(lines):    # a continued line
             i += 1
-            text = text.rstrip()[:-1] + ' ' + lines[i]
-        defs[m.group(1)] = defs.get(m.group(1), '') + ' ' + text
+            t = t.rstrip()[:-1] + ' ' + lines[i]
+        defs.append((m.group(1), t))
+        ever.add(m.group(1))
+        live[m.group(1)] = len(defs) - 1
         i += 1
-    ident = re.compile(r'[A-Za-z_]\w*')
-    used, todo = set(), [w for ln in keep for w in ident.findall(ln)]
-    while todo:
-        w = todo.pop()
-        if w in used: continue
-        used.add(w)
-        if w in defs: todo.extend(ident.findall(defs[w]))
-    return '\n'.join(keep) + '\n' + '\n'.join(t for n, t in defs.items() if n in used)
+    again = True
+    while again:                # a use before any define counts for every define of the name
+        again = False
+        for k, (n, t) in enumerate(defs):
+            if n in loose and k not in seen:
+                seen.add(k)
+                loose.update(ident.findall(t))
+                again = True
+    return '\n'.join(text) + '\n' + '\n'.join(defs[k][1] for k in sorted(seen))
 
 
 def c_keep(text, data, base, sl, c_starts, must=None, room=12):
