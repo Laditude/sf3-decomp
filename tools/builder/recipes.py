@@ -34,8 +34,10 @@ import wording
 import workdisc
 import transl_values
 import friend_rates
+import weapon_colours
 import renames
 import restored_friends
+import skill_tree
 import discs as discs_mod
 from jobs import Failed
 
@@ -116,6 +118,8 @@ def switch_modules(switches, discs=None):
     STRIP_DEBUG's S2/lib_scnpipe_s2.c for an S3 image, doesn't stop it)"""
     idx, out = option_index(), {}
     for o in switches:
+        if sw_name(o) == effects_all().SWITCH:     # (8 Dec 2026) EFFECTS_FROM_C: build_effects() rebuilds the whole EFFECT.BIN; no C tests it
+            continue
         if sw_name(o).startswith('FILM_'):         # (24 Nov 2026) the films: placed by the image step (tools/disc/films.py),
             continue                                # tested by no C, as catalog.load() allows (the S3 recipe stopped here)
         r = idx.get(sw_name(o))
@@ -150,11 +154,13 @@ def switch_scenes(switches, discs):
 
 def build_effects(job, switches, work, plan=None, cat=None):
     """EFFECT.BIN with the blocks whose C tests a switch that is on rebuilt with the switches (tools/decomp/effects.py
-    build, then image: the other blocks stay the original's bytes); returns its path, or None when no block is touched.
+    build, then image: the other blocks stay the original's bytes), or ALL 69 blocks from C when the switch EFFECTS_FROM_C is on
+    (the developer item effects-from-c; tools/decomp/effects_all.py holds the default flip); returns its path, or None when no
+    block is touched.
     A block with no room for the chosen code stops the build naming what to turn off (no_room; PLAN, CAT as
     build_with_switches)"""
     idx = option_index()
-    blocks = sorted({b for o in switches for b in (idx.get(sw_name(o)) or {}).get('effects', [])})
+    blocks = effects_all().blocks([sw_name(o) for o in switches], idx)     # every block with EFFECTS_FROM_C (or its default flip)
     if not blocks: return None
     out = os.path.join(work, 'effect')
     if os.path.isdir(out): shutil.rmtree(out)
@@ -220,13 +226,15 @@ def specials_block_id(switches, cue):
 
 BPREP = '_BPREP.BIN'            # the battle preparation screen's file (BATTLE_PREP: decomp/include/battle_prep.h)
 BSKIP = '_BSKIP.BIN'            # Battle Skip's overlay (MENU_BATTLE_SKIP: decomp/include/battle_skip.h)
+CART = '_CART.BIN'              # the cartridge code block (CART_CODE: decomp/include/cart_map.h)
 
 
 def added_file_ids(switches, cue):
     """{name: file id} of every file the switches add after the disc's own (the specials block, the battle preparation
     screen's file): build_disc.added_ids over all of them, as the image gives them (in ISO order)"""
     names = {sw_name(o) for o in switches}
-    add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else []) + ([BSKIP] if 'MENU_BATTLE_SKIP' in names else [])
+    add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else []) + ([BSKIP] if 'MENU_BATTLE_SKIP' in names else []) \
+        + ([CART] if names & {'CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS'} else [])
     if not add: return {}
     sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
     import build_disc
@@ -261,6 +269,23 @@ def build_bskip(job, switches, work, modules, scen='S3'):
     if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, BSKIP)):
         raise Failed("Battle Skip's overlay could not be made (see the log above)")
     return os.path.join(out, BSKIP)
+
+
+def build_cart(job, switches, work, modules):
+    """the cartridge code block (switch CART_CODE; tools/decomp/cart_build.py): built with the build's switches, the 1ST pins checked
+    against MODULES (the image's engine). Its path, for decomp_image.py --add"""
+    out = os.path.join(work, 'cart')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'cart_build.py'), '--out', out, '--modules', modules]
+    if 'EXTENDED_SPELLS' in {sw_name(o) for o in switches}:     # the Extended Spells' rows ride in the file after the code
+        spl = os.path.join(out, 'spells.bin')
+        if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'spells_block.py'), spl], cwd=app_paths.REPO) or not os.path.isfile(spl):
+            raise Failed(wording.t('msg.build.the_spell_block_could_not_be_made'))
+        cmd += ['--spells', spl] + (['--spell-icons', os.path.join(out, 'spells.pics')] if os.path.isfile(os.path.join(out, 'spells.pics')) else [])
+    if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, CART)):
+        raise Failed(wording.t('msg.build.the_cartridge_code_block_could_not'))
+    return os.path.join(out, CART)
 
 
 def linked_discs(discs):
@@ -583,21 +608,24 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.building_output_name_from_game', output_name=plan["output_name"], game=d.get("game")))
     job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
-    extra, spbk, bprep, bskip = ['--layout'], None, None, None     # (P13) the files placed where their reads happen
+    extra, spbk, bprep, bskip, cart = ['--layout'], None, None, None, None     # (P13) the files placed where their reads happen
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
         bprep = added_file_ids(plan['switches'], cue).get(BPREP)  # (BATTLE_PREP) X002 loads the screen's file by this id
         bskip = added_file_ids(plan['switches'], cue).get(BSKIP)  # (MENU_BATTLE_SKIP) X007 reads Battle Skip's overlay by this id
+        cart = added_file_ids(plan['switches'], cue).get(CART)    # (CART_CODE) X002 loads the cartridge code block by this id
         end_fl = films_mod().end_flags(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))   # X1ENDING's offsets
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
                                                                 cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else [])
-                                                                                + ([f'-DBPREP_FILE={bprep}'] if bprep else []) + ([f'-DBSKIP_FILE={bskip}'] if bskip else []) + end_fl),
+                                                                                + ([f'-DBPREP_FILE={bprep}'] if bprep else []) + ([f'-DBSKIP_FILE={bskip}'] if bskip else [])
+                                                                                + ([f'-DCART_CODE_FILE={cart}'] if cart else []) + end_fl),
                                                                 scene_cflags=' '.join(end_fl))
         if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
         if bprep: extra += ['--add', f'{BPREP}={build_bprep(job, plan["switches"], work, merged, ctx.get("discs"))}']
         extra += pd_art_step(job, plan['switches'], work, merged, ctx)       # (core-pd: before --modules is used: it patches X022 in it)
         if bskip: extra += ['--add', f'{BSKIP}={build_bskip(job, plan["switches"], work, merged)}']
+        if cart: extra += ['--add', f'{CART}={build_cart(job, plan["switches"], work, merged)}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
@@ -623,7 +651,10 @@ def s3_base_run(job, plan, ctx):
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))
             extra += ['--sound-switches', ','.join(snd)]
     else:                                   # (24 Nov 2026) no switch: the engine laid out from scratch all the same
-        extra += ['--modules', relink_engine(job, [], os.path.join(out_dir, 'build_work', os.path.basename(prefix)))]
+        work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
+        extra += ['--modules', relink_engine(job, [], work)]
+        eff = build_effects(job, [], work, plan, ctx.get('catalog'))      # (8 Dec 2026) None unless effects_all's default flip is on
+        if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
 
     added = {}
 
@@ -644,6 +675,8 @@ def s3_base_run(job, plan, ctx):
         raise Failed(wording.t('msg.build.the_battle_preparation_screen_s_file_id', got=added.get(BPREP), want=bprep))
     if bskip and added.get(BSKIP) != bskip:  # (and Battle Skip's overlay)
         raise Failed(f"Battle Skip's overlay file id {added.get(BSKIP)} is not the one X007 was built with ({bskip})")
+    if cart and added.get(CART) != cart:    # (and the cartridge code block)
+        raise Failed(wording.t('msg.build.the_cartridge_code_block_s_file_id', got=added.get(CART), want=cart))
     if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
     write_record(prefix, plan, ctx)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t)}
@@ -651,12 +684,25 @@ def s3_base_run(job, plan, ctx):
 
 
 def switchless_mods(plan):
-    """the chosen mods this builder can't build in (no switches: the builder only applies the engine switches)"""
+    """the chosen mods this builder can't build in (no switches: the builder only applies the engine switches).
+    (4 Dec 2026) Not refused: the template's core items (its recipe builds them: the campaigns, Synchronology, the opening menu),
+    items with settings (their valued switch comes from the setting, or the recipe reads it: Colour-blind colours, Quiet
+    Walcuray, Friendship Counter, Film disc space, Rename characters) and, with Developer on, the planned items (the plan lists
+    them as a warning)."""
     import catalog
     cat = catalog.load()
+    passed = set(plan.get('planned') or []) if plan.get('planned_included') else set()
     return [wording.t('msg.build.name_can_t_be_built_into', name=m['name']) for m in (cat.items.get(i) for i in plan.get('on', []))
             if m and m['kind'] == 'mod' and not m['switches'] and not m['off_switches']
-            and not any(s.get('type') == 'names' for s in m.get('settings') or [])]       # (Rename characters: the build writes the names itself)
+            and not m.get('core') and not m.get('settings') and m['id'] not in passed]
+
+
+def effects_all():
+    """tools/decomp/effects_all.py (which EFFECT.BIN blocks a build takes from C: the switch EFFECTS_FROM_C, the default flip)"""
+    d = app_paths.repo_path('tools', 'decomp')
+    if d and d not in sys.path: sys.path.insert(0, d)
+    import effects_all as m
+    return m
 
 
 def films_mod():
@@ -906,7 +952,7 @@ def _trv_text(job):
     """the generated transl_values_gen.h of this job (with_translation_values), '' when the build has none"""
     d = getattr(job, 'env', {}).get('CPATH') if job else None
     out = ''
-    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES):   # (the friendship rates and the restored types are in the key too)
+    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES, weapon_colours.GEN_NAME):   # (the friendship rates and the restored types are in the key too)
         p = os.path.join(d, n) if d else None
         if p and os.path.isfile(p): out += open(p, encoding='utf-8').read()
     return out
@@ -1512,6 +1558,33 @@ def with_friend_rates(run):
     return go
 
 
+def with_weapon_colours(run):
+    """a recipe's run with the weapon colours' data (WEAPON_COLOURS, 4 Dec 2026): each item's colours (data/weapon_models/item_colours.json) and
+    the role of every polygon of each weapon model of the linked Scenario 3 and Premium Disc images (weapon_colours.py: Weapon.roles(), the
+    discs' models: game data), written as weapon_colours_gen.h into the build's header folder; X014's C includes it. The switch off, or no
+    Scenario 3 disc: no file (the build refuses: the data needs the disc's models)"""
+    def go(job, plan, ctx):
+        if 'WEAPON_COLOURS' in (plan.get('switches') or ()):
+            discs = ctx.get('discs') or {}
+            imgs = [(discs.get(t) or {}).get('track1') for t in ('S3', 'PD')]
+            imgs = [i for i in imgs if i]
+            if not (discs.get('S3') or {}).get('track1'):
+                raise Failed(wording.t('msg.build.weapon_colours_failed', why='the Scenario 3 disc is not linked'))
+            try:
+                pal, rows = weapon_colours.item_tables()
+                names, tabs, body = {}, [], {}
+                for i in imgs: tabs.append(weapon_colours.models_of(i, names, body))
+                models = weapon_colours.merge(*tabs)
+            except (OSError, ValueError, KeyError, SystemExit) as e:
+                raise Failed(wording.t('msg.build.weapon_colours_failed', why=str(e)))
+            weapon_colours.write_header(pal, rows, models, os.path.join(_gen_dir(job, ctx), weapon_colours.GEN_NAME), body)
+            if not hasattr(job, 'env'): job.env = {}
+            job.env['CPATH'] = _gen_dir(job, ctx)
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
 def with_restored_friends(run):
     """a recipe's run with the Restored Friendships data (RESTORED_FRIENDSHIPS, 2 Dec 2026): the friendship types' values (types.csv) as
     restored_friends_gen.h, and, when a character has a restored column (characters.csv), X013's support types with those in their
@@ -1537,6 +1610,25 @@ def with_restored_friends(run):
                                            restored_friends.types_header(restored_friends.merged_types(restored_friends.original_types(x013), chars)))
             except (OSError, ValueError, transl_values.Mismatch) as e:
                 raise Failed(wording.t('msg.build.restored_friends_failed', why=str(e)))
+            if not hasattr(job, 'env'): job.env = {}
+            job.env['CPATH'] = d
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
+def with_skill_tree(run):
+    """a recipe's run with the Skill Tree's steps (SKILL_TREE, 6 Dec 2026): the kinds and tiers of data/skills/steps.csv and the owner's
+    cost rows as skill_tree_gen.h in the build's header folder (skill_tree.py; the committed decomp/include/skill_tree.h is the same
+    text for the default data). The switch off: nothing written"""
+    def go(job, plan, ctx):
+        if 'SKILL_TREE' in (plan.get('switches') or ()):
+            try:
+                d = _gen_dir(job, ctx)
+                skill_tree.write(os.path.join(d, skill_tree.GEN), skill_tree.header(skill_tree.read_steps()))
+                skill_tree.write(os.path.join(d, skill_tree.GEN_TAB), skill_tree.tab_header(skill_tree.read_characters()))
+            except (OSError, ValueError, KeyError) as e:
+                raise Failed(wording.t('msg.build.skill_tree_failed', why=str(e)))
             if not hasattr(job, 'env'): job.env = {}
             job.env['CPATH'] = d
         return run(job, plan, ctx)
@@ -1594,6 +1686,8 @@ def with_renames(run):
 
 for _r in RECIPES.values(): _r['run'] = with_renames(with_translation_values(_r['run']))
 for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])
+for _r in RECIPES.values(): _r['run'] = with_weapon_colours(_r['run'])
+for _r in RECIPES.values(): _r['run'] = with_skill_tree(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_restored_friends(_r['run'])      # (outermost: it makes the header folder first)
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)

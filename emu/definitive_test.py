@@ -5,11 +5,11 @@ and its first battle played to its end (no cartridge unless --cart).
     python -I emu/definitive_test.py IMAGE.cue S1|S2|S3 OUT_DIR [--cart none|4mb] [--frames N] [--cap 40000]
 
 1. power-on, Start at the title (scene 0 entry 1, the title waiting for Start: X1OPMOV's state word 0x0605FEA8 = 10),
-   S3's Gabriel's room (scene 1 entry 1), where the list opens (the user's flow, 23 Nov 2026; campsel_nav.list_open: the
-   overlay at 0x06078000, its three windows); the cursor moved to the scenario (campsel_nav: 0, 1 or 2 DOWN from
-   Scenario 1) and chosen; the choice byte (0x060FC440: 0x10 + the bank) and the game state's version word read; the
-   scenario's own Gabriel scene (S3: the room goes on, 1.1; S1, S2: their X1DREAM 4.1 in their bank):
-   OUT/gabriel.state;
+   S3's Gabriel's room (scene 1 entry 1): S1's wake-up lines and the Begin / Load / Erase / Copy menu confirmed (every 45
+   frames) until Begin opens the list (the one room since 29 Nov 2026; campsel_nav.list_open: the overlay at 0x06078000,
+   its three windows); the cursor moved to the scenario (campsel_nav: 0, 1 or 2 DOWN from Scenario 1) and chosen; the
+   choice byte (0x060FC440: 0x10 + the bank) and the game state's version word read; the room goes on (1.1, every
+   scenario's own lines play there): OUT/gabriel.state;
 2. S1, S2: emu/banks_s1test.py boot --start gabriel.state (its title input through Gabriel's lines, Begin, the name
    entry) to the bank's new game, the scene table X002 reads (0x06030260) the bank's, its opening scenes; then the first
    battle as emu/standalone_battle.py plays it (S2: battle 201 from the boot's end; S1: banks_s1test base and battle 1's
@@ -20,16 +20,13 @@ Writes OUT_DIR/result.txt (PASS / FAIL and the lines) and the logs of each part.
 import os, sys, json, struct, argparse, subprocess, tempfile, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from campsel_nav import CampselNav, SlowNav, list_open, CHOICE
+from campsel_nav import CampselNav, list_open, CHOICE
 
 GSP, TABLE, S3_TABLE = 0x0602A054, 0x06030260, 0x0602F7D0
 BANK = {'S1': 1, 'S2': 2, 'S3': 0}
 DOWNS = {'S1': 0, 'S2': 1, 'S3': 2}
 FRAMES = {'S1': 30000, 'S2': 17500, 'S3': 30000}
 CARTS = {'none': 'None', '4mb': 'Extended RAM (4MB)'}
-# (4 Dec 2026, xs4: measured on the all-in-one, xs4_prep) after the Campaign select's Scenario 1 the game state holds scene 497 entry 4 (S3's
-# table still read; the screen is Gabriel's room, Fey's line 'are you sure this is the one'), choice byte 0x11, word 0xF310
-AIO_GAB = (497, 4)
 WORDS = {0: 0xF331, 1: 0xF310, 2: 0xF321}
 
 
@@ -43,14 +40,16 @@ def to_gabriel(a, lines):
     from libretro_host import Host, PAD, POKE_CORE
     h = Host(core=POKE_CORE, options={'beetle_saturn_cart': CARTS[a.cart]}, saves=tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP')))
     h.load_game(a.cue)
-    nav = SlowNav(DOWNS[a.scenario])
+    nav = CampselNav(DOWNS[a.scenario])
     seen_list, last = None, None
     for f in range(12000):
         w = where(h)
         b = set()
         if w and (w[1], w[2]) != (1, 1) and f > 900 and f % 120 in range(60, 64) and not seen_list: b = {PAD['START']}
-        # (4 Dec 2026, as fe94c234) Gabriel's greeting waits for a button before the list opens: B every 150 frames until it is up
-        if w and (w[1], w[2]) == (1, 1) and nav.chosen is None and seen_list is None and f % 150 in range(100, 103): b = {PAD['B']}
+        # (4 Dec 2026, sy34fix) the one Gabriel's room (29 Nov 2026, sync8, as emu/sync_run.py one_room_boot): S1's wake-up
+        # lines, then the Begin / Load / Erase / Copy menu (the cursor on Begin with an empty memory); the list opens from
+        # Begin. Confirm every 45 frames until it is up
+        if w and w[1:3] == (1, 1) and w[0] == S3_TABLE and not seen_list and f % 45 in range(0, 4): b = {PAD['B']}
         h.buttons = nav.buttons(h, b)
         h.run(1)
         if seen_list is None and list_open(h):
@@ -62,10 +61,11 @@ def to_gabriel(a, lines):
         w = where(h)
         if w and w[1:3] != (last or (None, None, None))[1:3]:
             lines.append(f'frame {f}: table {w[0]:08X} scene {w[1]} entry {w[2]}'); last = w
-        # (23 Nov 2026, the user's flow) the list opens in S3's Gabriel's room: Scenario 3 stays there, Scenario 1 or 2
-        # goes on to its own Gabriel scene, its X1DREAM (scene 4 entry 1) in its bank (the scene table not S3's)
-        if nav.chosen is not None and w and (w[1:3] == (1, 1) if a.scenario == 'S3' else
-                                             (w[1:3] == (4, 1) and w[0] != S3_TABLE or w[1:3] == AIO_GAB)):
+        # (4 Dec 2026, sy34fix) since the one room (29 Nov 2026) every scenario's own lines, names and farewell play in the
+        # same room (S3's table, 1.1) after the choice; the old S1 / S2 X1DREAM 4.1 in the bank is gone. The state is kept
+        # once the choice byte is written (campsel_nav: up to 300 frames after the confirm); the next part (s3_opening,
+        # banks_s1test boot) confirms through the lines and the name entries
+        if nav.chosen is not None and nav.choice is not None and w and w[1:3] == (1, 1):
             h.run(120)
             break
     choice = h.read(CHOICE, 1)[0]
@@ -75,8 +75,11 @@ def to_gabriel(a, lines):
     h.save_state(st)
     try: h.screenshot(os.path.join(a.out, 'gabriel.png'))
     except Exception: pass
-    ok = (seen_list is not None and nav.chosen is not None and choice == 0x10 + BANK[a.scenario]
-          and where(h)[1:3] in (((1, 1),) if a.scenario == 'S3' else ((4, 1), AIO_GAB)))
+    # (5 Dec 2026, coordinator) no scene-row check here: after the choice the chosen bank is loaded, so the row the room runs
+    # from reads as that bank's row (S3 43.4, S2 498.4 on sy34_img) while the screen is Gabriel's room playing the
+    # scenario's lines (def_s3 gabriel.png). The next step (the new game reaching the bank's scenes / S3's opening, then a
+    # battle) is the proof that the room handed over
+    ok = seen_list is not None and nav.chosen is not None and choice == 0x10 + BANK[a.scenario]
     lines.append(f'the list chosen at frame {nav.chosen}: choice byte {choice:#x} (want {0x10 + BANK[a.scenario]:#x}), the game '
                  f'state\'s word {word:#x}; Gabriel\'s room: {where(h)[1:3] if where(h) else None}')
     return ok, st

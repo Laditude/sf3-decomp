@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "level-label-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 61,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_LEVEL_LABEL"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_LEVEL_LABEL"
+  ],
+  "x-decided": "5 Dec 2026 (the owner, round 92 BS14): \"there's some incongruity between the usage of Lv and L to denote level. Can this be checked, and if safe unified to be L everywhere as a bugfix?\"",
+  "x-built": "5 Dec 2026 (branch level-label): engine switch FIX_LEVEL_LABEL (decomp/include/options.h), in the Definitive preset. The engine's own level labels (ASCII strings inside X008, X015, X017, X026, X032, X035's code regions, which DATA_AT refuses to patch) are drawn as L instead: X017 and X008 point at their own existing L string, X015, X026, X032 and X035 build a two-byte L on the stack; the Bestiary's and the battle preparation's own text say L. X007, X008's item info, X011 and X017's summary already read L. The debug menu's Level column heading (X018) and X046's debug Lv are left. The translation's text (the class page's LV heading, Level in level-up and spell lines) is not touched. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four."
+}

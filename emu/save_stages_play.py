@@ -87,14 +87,18 @@ def place_name(port, row):
 
 
 def sg_file():
-    """SF3GLOBAL as x032_global's SG_WRITE makes it (save_global.h), the options above (the Sound set)"""
-    f = bytearray(40)
+    """SF3GLOBAL as x032_global's SG_WRITE makes it (save_global.h, format 2 since 24 Nov 2026: 48 bytes, the 20-byte options block
+    at +28: the set byte, the ten options, the second page's five bytes 0 (the build's defaults), the difficulty at +16, the three
+    new-row bytes 0), the options above (the Sound set)"""
+    f = bytearray(48)
     struct.pack_into('>I', f, 8, 0xF3A0)
     f[12:21] = b'SF3GLOBAL'
-    f[24], f[25] = 1, 1
-    f[28:40] = bytes([3]) + bytes(SG_VALS) + bytes([SG_DIFF])
-    struct.pack_into('>I', f, 0, 32)
-    struct.pack_into('>I', f, 4, sum(f[8:]))
+    f[24], f[25] = 2, 1
+    f[28] = 3
+    f[29:39] = bytes(SG_VALS)
+    f[28 + 16] = SG_DIFF
+    struct.pack_into('>I', f, 0, len(f) - 8)
+    struct.pack_into('>I', f, 4, sum(f[8:]) & 0xFFFFFFFF)
     return bytes(f)
 
 
@@ -139,7 +143,7 @@ def main():
         for _ in range(n): h.buttons = {PAD[x] for x in b}; h.run(1)
     gs = lambda: h.r32(GS_PTR)
     # 1. boot to the first S2 field (the title input), watching the resident copy and the import
-    seen_sg, base, last = None, None, None
+    seen_sg, base, last, ng = None, None, None, None
     for f in range(a.frames):
         g = h.game_frames if hasattr(h, 'game_frames') else f
         b = ('B',) if f % 20 in range(0, 3) else ()
@@ -147,6 +151,10 @@ def main():
         run(1, b)
         if seen_sg is None and h.read(SG_RAM, 4) == b'SG01':
             seen_sg = f; say(f'boot: SF3GLOBAL\'s resident copy read at frame {f}: {h.read(SG_RAM, 20).hex()}')
+        if seen_sg is not None and ng is None and 0x06000000 < gs() < 0x06100000 and h.r32(gs()) == 0xF331:
+            # (2 Dec 2026) the new game's first moment (scene 43, word 0xF331 from X033's new game, SF3GLOBAL read already): the options as
+            # X033's sg_apply left them, before the carry-over import (X002) puts the imported file's over them (DECISIONS 24 Nov, O55)
+            ng = ([h.read(gs() + o, 1)[0] for o in OPT], h.read(0x06030FA0 + 0x23, 2)); say(f'frame {f}: the new game (0xF331) holds options {ng[0]}')
         w = T.where(h)
         if w and w != last:
             last = w; say(f'frame {f}: table {w[0]:08X} scene {w[1]} entry {w[2]}'); shot(f'scene_{w[1]}_{w[2]}')
@@ -164,7 +172,13 @@ def main():
     opts = [h.read(g + o, 1)[0] for o in OPT]
     fl = h.read(0x06030FA0 + 0x23, 2)
     slot = h.read(SYS, 13)
-    ok_i = opts[:5] == SG_VALS[:5] and opts[5] == SG_VALS[5] and opts[6:] == SG_VALS[6:] and fl[0] & 0x30 == SG_DIFF and fl[1] & 0x20
+    # stage i: at the new game's first moment the options are the file's (sg_apply); at the base (after the import) they are the imported
+    # S1 file's, which win by decision (24 Nov, O55: "Global options only apply to entirely new games")
+    ok_i = ng is not None and ng[0] == SG_VALS and ng[1][0] & 0x30 == SG_DIFF and bool(ng[1][1] & 0x20)
+    imp = [u1[12 + o] for o in OPT]
+    ok_imp = opts == imp
+    say(f'the imported S1 files options {imp}: the base holds them: {ok_imp}')
+    ok_i = ok_i and ok_imp
     ok_e1 = slot[:10] == b'SF3DEF1_01' and slot[12] == 0
     if a.s2save: ok_i = ok_e1 = True               # (not checked: the file is loaded, not a new game's)
     say(f'new game: word {h.r32(g):#x}, options {opts} (the file\'s {SG_VALS}), difficulty bits {fl[0] & 0x30:#x}, auto camera '
@@ -174,7 +188,16 @@ def main():
     # 2. the church save, "save here?" yes
     h.load_state(base); h.run(1)
     T.request(h, a.church, 0); run(600); shot('church')
-    say(f'the church (row {a.church}): {T.where(h)}')
+    w = T.where(h)
+    say(f'the church (row {a.church}): {w}')
+    if not w or w[1] != a.church:
+        # (2 Dec 2026) S2's opening is cutscenes 46 / 47 and a battle at 7: a scene request there is ignored (the s2save mode's note), so the
+        # new game's base is a cutscene and no church is reached. What a base can show is checked above (stage i, the import keeping the slot);
+        # the replaced file (stage e) and the place names are covered by sh2emu's slot and places steps and, in real play, by
+        # emu/usave_real.py --scenario 2 (the user's real S2 save at Saraband Church saved as a unified file)
+        say(f'the church part NOT REACHED (scene {w and w[1]}, not {a.church}): stage e (file replaced) and the place names are not checked here')
+        open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
+        return 0 if ok_i and ok_e1 else 1
     lead = h.read(gs() + 0x100, 1)[0]
     lo, po = h.r32(T.UNIT_OBJ + 4 * lead), h.r32(T.UNIT_OBJ + 4 * a.priest)
     px, pz = (struct.unpack('>i', h.read(po + o, 4))[0] >> 16 for o in (12, 20))

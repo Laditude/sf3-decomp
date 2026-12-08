@@ -80,6 +80,9 @@ folder.tweaks.graphics.name	Graphics
 folder.tweaks.immersion.description	Changes that make the games feel more consistent and alive. All off unless you tick them.
 folder.tweaks.immersion.name	Immersion
 folder.tweaks.name	Tweaks
+game.area.cleave	Cleave
+game.area.pierce	Pierce
+game.area.took	{unit} took {damage} {kind} damage from {attacker}!
 game.campaign.challenge.info	Premium Disc battles...
 game.campaign.challenge.info_off	Challenge Battles aren't built yet.
 game.campaign.challenge.name	Challenge Battles
@@ -235,6 +238,9 @@ game.options.zoom.label	Auto Zoom
 game.options.zoom.value.0	Close
 game.options.zoom.value.1	Normal
 game.options.zoom.value.2	Far
+game.save.replace.ask	Which save do you want to overwrite?
+game.save.replace.full	Not enough room in storage.
+game.save.replace.lost	This save will be permanently lost
 item.acid-breath-element-fix.description	The game's data gives Acid Breath the fire element. With this fix it is Dark, so fire resistance no longer applies to it and it doesn't thaw frozen feet.
 item.acid-breath-element-fix.name	Acid Breath's element
 item.acid-breath-element-fix.summary	Acid Breath counts as Dark, not Fire.
@@ -242,6 +248,9 @@ item.actor-tint-fix.changes	A 33rd tinted cutscene actor is refused instead of w
 item.actor-tint-fix.description	A 33rd actor added to the cutscene tints writes past the 32-entry table (X022 0x06071B80). The fix prints the "full" message and returns. No scene adds more than 3.
 item.actor-tint-fix.name	Tinted cutscene actors
 item.actor-tint-fix.summary	A 33rd tinted cutscene actor is refused instead of written past the tint table.
+item.ai-enhancements.description	Planned. First: enemy units aim area attacks (Cleave, Pierce) so that they catch the most of your units, where today they aim at one unit and the area hits whatever it covers. Other AI enhancements to be agreed one at a time.
+item.ai-enhancements.name	AI Enhancements
+item.ai-enhancements.summary	Planned: enemies aim area attacks to catch the most of your units, and other AI improvements.
 item.base.changes	Nothing: the rebuilt game with no changes from the original
 item.base.description	The original Scenario 3, rebuilt from the project's source code with nothing changed: no fixes, no extras. It plays like the original disc, and it is what the builder starts on. Choose another template to add fixes and changes.\n\nFor now it is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today; the project is moving to building from the raw original discs.
 item.base.limit.characters.label	Characters a save holds
@@ -290,8 +299,8 @@ item.blacksmith-selection.setting.cost.choice.x3	3x
 item.blacksmith-selection.setting.cost.help	1x is the standard crafting cost, with no premium.
 item.blacksmith-selection.setting.cost.label	Select Result cost
 item.blacksmith-selection.summary	Choose what the blacksmith makes instead of a random result.
-item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Temper\nThe blacksmith's gamble, from the front and from behind the counter\nNew upgraded versions of weapons (they turn on the Extended item list)
-item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used.\n\nTemper (the Repair icon) replaces the weapon you pick with an upgraded version for half its purchase price. The two look almost the same, apart from a sparkle on the icon, and the upgraded one has better stats, a resistance, a new special, a spell on use or on equip, or another trait.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does.
+item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Temper (a shop weapon one weapon rank up, sold for 1.5 times the standard price; rank S's attack bonus 6 / 12 / 21; a quick version with no balancing yet)\nThe blacksmith's gamble, from the front and from behind the counter\nNew upgraded versions of weapons (they turn on the Extended item list)
+item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used.\n\nTemper (the Repair icon): any weapon the shops sell can be tempered for three quarters of its purchase price. A tempered weapon is one weapon rank higher (C becomes B, B becomes A, A becomes S). Its icon has a sparkle at the top left on every screen that shows it (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the blacksmith and battle preparation), and its name keeps the usual colour. On the status screens the worn items' "E" mark is gone. Rank S, which no weapon had, now adds 6, 12 or 21 attack at weapon levels 1, 2 and 3. A tempered weapon sells for one and a half times the standard sale price. It can be given to another member of the force and keeps its temper; put into storage at headquarters it asks "It will lose some edge in storage, is that okay?" and, if you agree, goes in as an ordinary weapon. This is a quick version with no balancing yet: it needs fine-tuning later.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does.
 item.blacksmith.name	Blacksmith
 item.blacksmith.summary	A four-choice blacksmith (Craft, Reforge, Request, Temper) and a gamble behind his counter.
 item.campaign-s1.changes	Adds Scenario 1's story
@@ -310,9 +319,13 @@ item.carry-item-shift-fix.changes	Carried item counts follow their own item when
 item.carry-item-shift-fix.description	When a new game starts from a finished save, the game turns the items you carried into the new game's items. It reads each count one item too early, so every carried count lands on the next item (20 Large Mithril become Small Mithril, the carry list's items get the wrong flags, and the rest are sold at the wrong item's price). The fix reads each item's own count.
 item.carry-item-shift-fix.name	Carried item counts
 item.carry-item-shift-fix.summary	Items carried over from a finished game arrive as the right items.
-item.changing-weather.description	The weather changes every time the player completes a battle or leaves a settlement.\n\nWhat weather the engine can show, and where, is being researched; the details come to the item sheet.
+item.cart-code-test.changes	A test function runs from the 4 MB RAM cartridge at the end of every battle turn (4MB only; developers)
+item.cart-code-test.description	For developers. The build puts a small block of new code on the disc; the game loads it into the 4 MB RAM cartridge when it starts, and at the end of every turn in battle it runs a test function from the cartridge and from the console's own memory, times both and notes the results where a test can read them. The game plays exactly as without it, only the end of a turn takes a little longer.\n\nNeeds the 4 MB RAM cartridge: without it the test does nothing. Not tested on a real Saturn.
+item.cart-code-test.name	Cartridge code test (developer)
+item.cart-code-test.summary	A developer test: new code is loaded into the 4 MB RAM cartridge and called at the end of every turn in battle. Nothing in the game changes.
+item.changing-weather.description	After every battle you finish, the weather is rolled again: clear 70 %, rain 10 %, storm 10 %, snow 10 %. It stays the same until the next battle ends, and it is kept in your save.\n\nWhat it does in a battle (indoor battles are left out: the caves, ruins, shrines, prison, train hold and so on of the first-person camera's list):\n- The battle map and the combat scenes are tinted: rain a dim grey-blue, a storm darker still, snow a cold bright white. In snow the combat snowfall also runs on every map (the original has it on four).\n- Rain: every unit resists Fire 15 % more and Spark and Ice 10 % less. Storm: every unit resists Fire and Ice 15 % less. Both sides, spells and specials alike.\n- Snow: Snow Freeze's check is on, as if that Tweak were chosen, on cells with snow textures only.\n\nNot in yet: leaving a settlement does not roll the weather, towns and the world map show nothing, and rooms are not tinted. The engine has no rain or storm particle effect; the tint stands in for it.\n\nA Tweak: off by default.
 item.changing-weather.name	Changing Weather
-item.changing-weather.summary	The weather changes each time you finish a battle or leave a settlement.
+item.changing-weather.summary	The weather changes after each battle: tints combat scenes and shifts fire, ice and spark resistances.
 item.chapter-death.description	A recruited member who falls stays in the force but can't be deployed (greyed-out portrait) until their force's next chapter starts; churches find no dead members to raise.\n\nA chapter starts at the game's chapter title scene and its save prompt; the fallen of that force come back at full HP. In Synchronology only the force whose chapter it is gets its members back.\n\nGuests don't count, only recruited members.\n\nWhen a key character falls (the battle is lost), a game over screen replaces the original's church restart and takes you to load your last save.\n\nNeeds one bit per character in the save; the builder shows the save and RAM change.
 item.chapter-death.name	Chapter Death
 item.chapter-death.summary	Death lasts until the end of the current chapter.
@@ -366,16 +379,22 @@ item.combat-fast-load.summary	The black screen before a combat is a little short
 item.config-page.description	Pressing L or R in the options menu opens a second page with the settings of the items in this build that can safely change during play: the automatic cursor's speed, enemy movement speed, the colour-blind palette, Walcuray's volume, the Premium Disc's battle tints and where the Friendship Counter shows its points. Each item's setting in the builder is the starting value; the main menu's Options keeps the defaults for new games, and each save keeps its own. An item not in the build is not on the page. It turns on by itself when an item that uses it is on.
 item.config-page.name	Options, second page
 item.config-page.summary	A second page in the options menu (L or R) for the settings that can change during play.
-item.control-domaric.description	Control Domaric when he deploys alongside your force (Scenario 2's battles 23-26).\n\nYou choose his moves, attacks and spells on his turns. He earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. If a mod in your build adds him to your force as a character, he is a full member instead while he fights beside you: EXP, levels and items as anyone in your force.\n\nIf he falls, the battle is still lost, as in the original game.
+item.control-domaric.description	Control Domaric when he deploys alongside your force (Scenario 2's battles 23-26).\n\nYou choose his moves, attacks and spells on his turns. He earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. A mod that adds him to your force as a character of its own can't be used with this Tweak: the mod's character is a full member while he fights beside you, with EXP, levels and items as anyone in your force. A monster he defeats drops its item as for a member of your force: it goes to him.\n\nIf he falls, the battle is still lost, as in the original game.
 item.control-domaric.name	Control Domaric
 item.control-domaric.summary	Control Domaric when he deploys alongside your force.
-item.control-domarics-guards.description	Control Domaric's Guards when they deploy alongside your force (Scenario 2's battles 22-26, the Royal Guards).\n\nYou choose their moves, attacks and spells on their turns. They earn no EXP, don't level up and can't trade items with your force, and nothing carries over after the battle.\n\nIf one falls, the battle goes on.
+item.control-domarics-guards.description	Control Domaric's Guards when they deploy alongside your force (Scenario 2's battles 22-26, the Royal Guards).\n\nYou choose their moves, attacks and spells on their turns. They earn no EXP, don't level up and can't trade items with your force, and nothing carries over after the battle. A monster they defeats drops its item as for a member of your force: it goes to the guard who defeated it.\n\nIf one falls, the battle goes on.
 item.control-domarics-guards.name	Control Domaric's Guards
 item.control-domarics-guards.summary	Control Domaric's Guards when they deploy alongside your force.
-item.control-melinda.description	Control Melinda when she deploys alongside your force (Scenario 3's battles 9-13).\n\nYou choose her moves, attacks and spells on her turns. She earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. If a mod in your build adds her to your force as a character, she is a full member instead while she fights beside you: EXP, levels and items as anyone in your force.\n\nIf she falls, your force still has to withdraw, as in the original game.
+item.control-donhort.description	Control Donhort when he fights beside your force (Scenario 2's battles 14-20).\n\nYou choose his moves, attacks, spells and items on his turns. Nothing else about him changes. A monster he defeats drops its item as for a member of your force: it goes to him.\n\nA mod that adds him to your force as a character of its own can't be used with this Tweak: the mod's character is a full member while he fights beside you, with EXP, levels and items as anyone in your force.
+item.control-donhort.name	Control Donhort
+item.control-donhort.summary	Control Donhort when he fights beside your force.
+item.control-kahn.description	Control Kahn when he fights beside your force (Scenario 1's battle 11, the graveyard).\n\nYou choose his moves, attacks, spells and items on his turns. Nothing else about him changes. A monster he defeats drops its item as for a member of your force: it goes to him.\n\nA mod that adds him to your force as a character of its own can't be used with this Tweak: the mod's character is a full member while he fights beside you, with EXP, levels and items as anyone in your force.
+item.control-kahn.name	Control Kahn
+item.control-kahn.summary	Control Kahn when he fights beside your force.
+item.control-melinda.description	Control Melinda when she deploys alongside your force (Scenario 3's battles 9-13).\n\nYou choose her moves, attacks and spells on her turns. She earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. A mod that adds her to your force as a character of its own can't be used with this Tweak: the mod's character is a full member while she fights beside you, with EXP, levels and items as anyone in your force. A monster she defeats drops its item as for a member of your force: it goes to her.\n\nIf she falls, your force still has to withdraw, as in the original game.
 item.control-melinda.name	Control Melinda
 item.control-melinda.summary	Control Melinda when she deploys alongside your force.
-item.control-rogan.description	Control Rogan when he deploys alongside your force (Scenario 2's battles 23-26, beside Domaric and his guards).\n\nYou choose his moves, attacks and spells on his turns. He earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. If a mod in your build adds him to your force as a character, he is a full member instead while he fights beside you: EXP, levels and items as anyone in your force.\n\nIf he falls, the battle goes on.
+item.control-rogan.description	Control Rogan when he deploys alongside your force (Scenario 2's battles 23-26, beside Domaric and his guards).\n\nYou choose his moves, attacks and spells on his turns. He earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. A mod that adds him to your force as a character of its own can't be used with this Tweak: the mod's character is a full member while he fights beside you, with EXP, levels and items as anyone in your force. A monster he defeats drops its item as for a member of your force: it goes to him.\n\nIf he falls, the battle goes on.
 item.control-rogan.name	Control Rogan
 item.control-rogan.summary	Control Rogan when he deploys alongside your force.
 item.debug-menu.changes	Opens the debug menu with the options button\nScn, Flg, Prm, Itm, Sav, Lod, Snd, 12P, Cfg
@@ -451,6 +470,10 @@ item.definitive.summary	Scenarios 1, 2 and 3 and the Premium Disc on one disc, f
 item.difficulty-config.description	Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself.
 item.difficulty-config.name	Difficulty Config
 item.difficulty-config.summary	Replaces the difficulty setting with a menu where you set the difficulty yourself.
+item.effects-from-c.changes	All 69 spell and special effect blocks are built from C instead of copied from the disc\nNothing in the game changes; a few frames can shift\nThe breath effect block's unused floating point routines are left out
+item.effects-from-c.description	For developers. Without this, the build copies the spell and special effect code from your Scenario 3 disc and rebuilds only the blocks a chosen item changes. With it, all 69 effect blocks are compiled from the project's C code, with the build's other choices applied. The effects look and behave the same as the disc's; a frame can shift by a moment because the new code is not byte-identical. The one piece left out is dead code in the breath effect block (a copy of the compiler's floating point routines that nothing calls).
+item.effects-from-c.name	Spell effects built from C (developer)
+item.effects-from-c.summary	A developer test: every spell and special effect (EFFECT.BIN, all 69 blocks) is built from the project's own C code instead of being copied from your disc. The game plays the same.
 item.elbesems-light.changes	The Elbesem Orb's flash peaks at a fifth of its original screen colour offset, same timing
 item.elbesems-light.description	The Elbesem Orb and its animation no longer trigger photosensitivity. Every use of the Orb's flash, in every scenario, has a much softer peak: the screen's colour offset on the lit frames is cut by about 80 % (to a fifth of the original). Which frames are lit, and everything else in the animation, is unchanged. Other flashing effects are left alone for now.\n\nA bug fix: off in the Base template, on in every other edition. The strength is one constant (ELBESEMS_LIGHT_PERCENT in decomp/include/options.h, 20) to tune later.
 item.elbesems-light.name	Elbesem's Light
@@ -576,6 +599,10 @@ item.extended-specials.step.512.label	About 512: 514 named specials (needs the 4
 item.extended-specials.step.basic.cost	Work RAM 3,584 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 3,584 bytes (2 sectors). Fits the Definitive Standalones.
 item.extended-specials.step.basic.label	Basic: 75 named specials past 255
 item.extended-specials.summary	Special attacks past the original 256, for the specials the scenarios and your mods add.
+item.extended-spells.changes	The game can hold spells numbered past the original 74, up to 127 (4MB only)\nThe new spells' rows are kept on the 4 MB RAM cartridge
+item.extended-spells.description	A capacity extension. The game numbers its spells 0-73 (the Premium Disc adds three more, 74-76). This lets the game hold up to 127, so that mods can add new spells that look and behave like the game's own: each new spell has its own power, range, area and cost, plays the look of one of the game's spells and follows the rules of one of them (healing, status, drain and so on).\n\nThe new spells' rows are too large for the console's own memory, so this needs the 4 MB RAM cartridge: the build refuses it without one. Not tested on a real Saturn. This first step only makes room; the spells themselves, their names and their menu icons come with the later steps.
+item.extended-spells.name	Extended spells
+item.extended-spells.summary	Room for about 120 spells instead of the original 74, for the spells your mods add (4MB only).
 item.faster-auto-cursor.description	When a turn ends, the cursor flies to the next unit faster, and the enemy's target cursor hops between its choices with shorter pauses.
 item.faster-auto-cursor.name	Faster automatic cursor
 item.faster-auto-cursor.summary	The cursor moves faster when the game moves it for you.
@@ -632,6 +659,10 @@ item.first-person-camera.changes	X, Y and Z together switch a first-person battl
 item.first-person-camera.description	In a battle, pressing X, Y and Z at the same time switches the camera to a first-person view, at eye height from the unit whose turn it is (or from the cursor, when you look around the map), and pressing them again switches it back. L and R turn the view as they turn the camera, the pad moves the unit or the cursor as usual, and the zoom button (X) does nothing while the view is on. The unit and land-effect windows are hidden while it is on; the menus stay.\n\nAbove the horizon: battles fought outdoors get a blue sky, or a night sky for the night battles; battles fought indoors (castles, caves, ruins, a prison, a ship's hold) get a dim vault under a ceiling made from their own floor. The lists are data/first_person_indoor.csv and data/first_person_night.csv. Story scenes keep their own camera, and the camera is back to normal after the battle.\n\nWith the game's debug mode on, X, Y and Z together is also the developers' pause (Start goes on).\n\nA tweak: off by default.
 item.first-person-camera.name	First-person camera
 item.first-person-camera.summary	Press X, Y and Z together in a battle to see the battle map through the eyes of the unit or the cursor.
+item.first-person-view.changes	Hold B and press Y outside battle, in towns and outdoor places: the camera moves to the leader's eyes\nThe leader faces the way the view looks while it is on\nIndoors the normal camera shows; outdoors a blue sky above the horizon, a night sky in the story's night scenes\nTalking to someone and examining something keep the view
+item.first-person-view.description	Outside battle, in towns and outdoor places, hold B and press Y to look through the leader's eyes; do it again to go back to the normal camera. Y on its own still turns the camera back to its starting angle. Indoors (houses, halls, the headquarters, churches, caves, castles) B and Y do nothing: if the view is on when you walk indoors, the normal camera shows there and the view comes back when you step outside.\n\nThe controls are the game's own, seen from the eyes: up walks forward the way you look, down walks back, left and right step sideways, and L and R turn the view. The 3D Control Pad's stick and triggers do the same. The leader always faces the way you look, so talking and examining pick what is in front of you.\n\nAbove the horizon is a blue sky, as in the first-person camera's outdoor battles; where the story is set at night (Quonus in Scenario 1 until the Vandal is beaten, Stump in Scenario 2 until you sleep in the headquarters, the Scenario 3 flagship and port battle until Destonia harbour, and Maya village until its battle is won) it is the night sky instead. The view stays on while you talk to someone or examine something: the windows and faces show as usual and the person turns to you. Story scenes and scripted camera moves show the normal camera; the view comes back when you have control again. It stays on through doors and room changes, is off in battle, and is not saved: after a reset it starts off.\n\nPrototype: open places end in black beyond the part of the map that is drawn.\n\nA quality-of-life item: off by default.
+item.first-person-view.name	First-person view
+item.first-person-view.summary	Hold B and press Y in a town or outdoors to see through the leader's eyes.
 item.fix-blaze-thaw.changes	A Blaze hit clears the target's frozen feet (record +0xA9) and shows the thaw message
 item.fix-blaze-thaw.description	In Scenarios 1 and 2 a Blaze that hit a unit with frozen feet (move 0) thawed them and showed "'s frozen feet thaw!". Scenario 3's engine dropped that and gave Keppyoudo (Ice Prison) the freezing instead, so nothing but the chance at the end of a turn thaws them. This restores the thaw: a unit hit by Blaze at any level, whether the hit leaves it standing or not, has its frozen feet cleared and the message shown. No chance roll; no other spell or fire attack thaws.\n\nScenario 1's engine does it in X013 0x06084644 (message 0x7D7), Scenario 2's in X013 0x06084808 (message 0x86B); Scenario 3's version is in x013_spell_hit (0x0608443C) and uses the message 0x904 that Scenario 3's text banks still carry, unused.\n\nThe Definitive S1, S2 and Premium Disc builds run on Scenario 3's rebuilt engine, so they lose the thaw too; the Premium Disc's own X013 (spell hit at 0x0608445C) has no thaw either (checked 12 Nov 2026: no Blaze case, no record +0xA9 write). A bug fix: off in the Base template (the builder's default, nothing on); on in every other edition.
 item.fix-blaze-thaw.name	Blaze thaws frozen feet
@@ -660,6 +691,9 @@ item.four-icon-cursor-fix.changes	The four-icon cursor resets the other three ic
 item.four-icon-cursor-fix.description	The four-icon cursor resets the icon records by the cursor's index instead of the loop's, so the icon under the cursor is reset three times and the others never (X008 0x0605A1F0 and its copies in X023, X024 and X027). Nothing on the discs calls it; a mod using it would get the icons it expects.
 item.four-icon-cursor-fix.name	Four-icon cursor
 item.four-icon-cursor-fix.summary	The four-icon cursor resets the other three icons, not the one under it three times.
+item.friendly-fire.description	Will include allies in range and optionally allow allies to be targeted with attacks. No XP is provided for attacks reducing HP of units on the same team, unless they have a Berserk or Charm condition - not from friendly targeting.
+item.friendly-fire.name	Friendly Fire
+item.friendly-fire.summary	Allies in range are hit by attacks, and allies can optionally be targeted.
 item.friendship-counter.description	On the Friendship page of the status screen, shows friendship points: beside every member in the list (the points they have with the character whose page it is), or only for the selected pair, beside the friendship level (the Place option). The level's name takes its level's colour: white, teal, blue, hot pink, and Soulmate's cycling colours. The place can also be changed in the game's second options page.
 item.friendship-counter.name	Friendship Counter
 item.friendship-counter.setting.place.choice.level	Beside the level
@@ -798,6 +832,10 @@ item.leader-always-active-fix.summary	The force's leader can't be put in reserve
 item.leaders-speak.description	In a conversation two heroes share, the scenario you play shows its own hero's lines as ". . . . . . .", while the other scenario's version of the same scene gives him his words. With this on, each such silent line takes the hero's line from the other version (Scenario 3's first, then Scenario 2's, then Scenario 1's): Synbios and Medion both speak at the Imperial district meeting, the Railway Switching Point, Garzel's trap and the meeting at Aspia's moat.\n\nThe lines are read from your discs, so the other scenario's disc must be linked; without it those lines stay silent. Three of Synbios's lines in Scenario 1 stay silent: there Scenario 1 asks you a question and Scenario 2 shows a different line for each answer.
 item.leaders-speak.name	Leaders Speak
 item.leaders-speak.summary	Your hero speaks in the conversations the heroes share: his lines from the other scenario's version replace the silent ". . .".
+item.level-label-fix.changes	The status pages, lists, combat window, HQ, file menu, member tables, Bestiary and battle preparation label a level L\nThe translation's own level text is left as it is
+item.level-label-fix.description	The game labels a character's level in four ways: L (unit windows, item info), LV (the status pages, member lists, combat window), Lv (the HQ, the file menu) and Level (a member table). This unifies the labels the engine draws to L, including the Bestiary and the battle preparation. The translation's own text (for example the class page heading and the level-up lines) is not changed.
+item.level-label-fix.name	Level label
+item.level-label-fix.summary	Every level in the game is labelled L, instead of a mix of L, Lv, LV and Level.
 item.magic-randomizer.description	Randomizes the magic that characters learn.
 item.magic-randomizer.name	Magic Randomizer
 item.magic-randomizer.summary	Randomizes the magic that characters learn.
@@ -882,6 +920,11 @@ item.model-texture-copy-fix.name	Big combat model textures
 item.model-texture-copy-fix.summary	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place.
 item.new-attack-targetting.description	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
 item.new-attack-targetting.name	New Attack Targetting
+item.new-attack-targetting.setting.area.choice.a	A: the combat scene shows only the unit aimed at; each other unit hit takes its damage on the battle map afterwards, one notice after another
+item.new-attack-targetting.setting.area.choice.b	B: one combat scene per unit hit, one after another
+item.new-attack-targetting.setting.area.choice.off	Off (a weapon hits only the unit aimed at)
+item.new-attack-targetting.setting.area.help	What the combat scene shows when a Cleave or Pierce weapon hits several units. Fixed when the disc is built.
+item.new-attack-targetting.setting.area.label	Cleave and Pierce: combat scene
 item.new-attack-targetting.summary	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
 item.new-opening-menu.changes	The menu after Start game on the opening menu
 item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nGaiden Chapters: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. The single-scenario Definitive Editions don't have this list: each boots to its own scenario's title.
@@ -1040,6 +1083,18 @@ item.single-weapon.name	Single Weapon
 item.single-weapon.setting.seed.help	The same seed gives every character the same weapon type again. Press New seed for a different draw.
 item.single-weapon.setting.seed.label	Seed
 item.single-weapon.summary	Each character can only use one randomly chosen weapon type.
+item.skill-tree.changes	Every level gained gives a skill point (4MB only)\nSkill points are saved and carried over
+item.skill-tree.description	Each character has five skill trees of three steps, one step for each promotion tier. Every level gained through experience gives one skill point, saved with the game and carried from one scenario to the next.\n\nPlanned: the first part is built, the points and their saving. The status screen's skill tab, where the points are spent, and the skills themselves come later.\n\nA character who joins above level 1, or a game saved before the skill tree, starts with the points of the levels the character would have gained: the level minus one, plus 9 after the first promotion and 19 after the second.\n\nNeeds the 4 MB RAM cartridge. Not tested on a real Saturn.
+item.skill-tree.name	Skill Tree
+item.skill-tree.setting.join.choice.random	Random
+item.skill-tree.setting.join.choice.unassigned	Unassigned
+item.skill-tree.setting.join.help	A character who joins above level 1, or a game saved before the skill tree, starts with the points of the levels already gained. Random spends them at random (one skill with levels filled first, then the rest over the open skills); Unassigned keeps them for you to spend. Until the skill tab exists both keep the points unspent.
+item.skill-tree.setting.join.label	Points of characters who join late
+item.skill-tree.setting.view.choice.all	Skill Tree item, View choice
+item.skill-tree.setting.view.choice.open	Skill Tree item, View choice
+item.skill-tree.setting.view.help	Skill Tree item, the View setting
+item.skill-tree.setting.view.label	Skill Tree item, the View setting
+item.skill-tree.summary	Every character earns a skill point for each level gained, and spends the points in five skill trees. (4MB only; the first part: points are earned and saved.)
 item.snd-33rd-layer-fix.changes	A 33rd layer on one key is refused before it is stored
 item.snd-33rd-layer-fix.description	A key matched by 33 layers wrote the 33rd entry past the layer list before the overflow check. The fix checks first. No tone has more than 5 layers on a key.
 item.snd-33rd-layer-fix.name	Sound driver: 33rd layer
@@ -1085,6 +1140,14 @@ item.special-randomizer.setting.version.choice.limited	Limited
 item.special-randomizer.setting.version.choice.unlimited	Unlimited (has some visual bugs)
 item.special-randomizer.setting.version.label	Version
 item.special-randomizer.summary	Randomizes the allocation of special attacks.
+item.spell-looks.changes	New spells can show an existing spell's effect in other colours, sizes or places\nLooks for fourteen spells so far: Berserk, Endure!, Barrier, Meditation, Miasma, Bubonic Rot, Doom, Raise, Resurrection, Reanimate, Sand Blast, Storm Breath, Evil Breath and Bright Breath
+item.spell-looks.description	Lets a spell show another spell's effect recoloured (its glow, sparks, rings and the stage's light), resized, mirrored or moved, so new spells get their own look without new effects: for example Doom and Miasma as Soul Steal's effect in dark green, Berserk as Attack's in red, yellow and black, Sand Blast as Fire Breath's in sand and brown. Each look is one row of a small table carried with the effect itself, so it costs no memory.\n\nPlanned: part of the Extended spells, which need the 4 MB RAM cartridge. The looks are built for Soul Steal's, Attack's and Fire Breath's effects; the new spells that use them come with the Extended spells. On its own it changes nothing you can see.
+item.spell-looks.name	Spell looks (4MB only)
+item.spell-looks.summary	New spells shown with the game's own spell effects in other colours, sizes or places.
+item.spell-slots.changes	Every character has eight spell slots instead of four\nA class and an accessory can each give a spell
+item.spell-slots.description	Each character gets eight spell boxes: the three personal spells learnt by levelling at the top; the class spell, the weapon spell and the accessory spell at the bottom; and two hidden boxes for a spell bought from the Spell merchant and a spell a skill grants, shown only when they hold one. Every box is a spell you can cast.\n\nPlanned: the first part is built, the eight slots behind the menus, with no visible change. The menus with eight boxes, the merchant and the skills come later.
+item.spell-slots.name	Spell slots
+item.spell-slots.summary	Eight spell boxes for each character: three personal spells, a class, weapon and accessory spell, and hidden Merchant and Skill spells.
 item.sprite-portraits.description	New portraits made from sprites, used on the status screens, in dialogue and so on.
 item.sprite-portraits.name	Sprite Portraits
 item.sprite-portraits.summary	New portraits made from sprites, used on the status screens, in dialogue and so on.
@@ -1099,6 +1162,12 @@ item.stat-cap-fix.changes	An unpromoted class's level-up gain that would pass a 
 item.stat-cap-fix.description	When a level-up gain would take an unpromoted character's stat past its cap (HP 999, others 250), the game adds only the excess (current + gain - cap) instead of what is left to the cap (cap - current), as the promoted rule does. So the stat lands short of the cap (245 + 8 gives 248, not 250) or, from closer in, above it (248 + 8 gives 254). X031 0x0604D038 and X033 0x06078874; BUGS_AND_FIXES section 1.\n\nNo character gets that close before promotion in the original, so it never shows there; mods that raise growth (Growth Randomizer, Class Randomizer) would hit it. This fix stops the stat at its cap.
 item.stat-cap-fix.name	Stat cap on level-up
 item.stat-cap-fix.summary	A level-up that would take a stat past its cap stops at the cap.
+item.status-casters-all-fix.description	Some monsters know a status spell and were never given an action that casts it: the Masked Mages (Confuse), the Master and Skull Mages (Sleep), Produn (Slow), Scenario 1's Aspinia Mage (Confuse) and the Premium Disc's Darksol (Confuse). With this fix each of them tries the status rule of the Status casters fix (the strongest level their MP pays for, on the first of your units in reach that isn't already affected) whenever its last damage-spell action comes up, and casts its damage spell as before when no unit is in reach, so none of them loses an attack. It changes the balance of those battles in all four games. Needs the Status casters fix.
+item.status-casters-all-fix.name	Status casters, all monsters
+item.status-casters-all-fix.summary	Monsters that know a status spell but were given no status action cast it too.
+item.status-casters-fix.description	Scenario 1 had a rule for monsters' status spells (Slow, Dispel, Confuse, Sleep, Charm). Scenarios 2 and 3 moved it into each battle's own files, and none of their battles supplies it, so Scenario 3's Chimeras (Sleep), Zai Ninjas, Rainblood Bishops and High Shinobi (Confuse) never cast them. With this fix they do, with Scenario 1's rule: the strongest level their MP pays for, on the first of your units in reach that isn't already affected. The Premium Disc's battles that have their own rule keep it.
+item.status-casters-fix.name	Status casters
+item.status-casters-fix.summary	Monsters given a status-spell action cast their Sleep and Confuse.
 item.stha-music.description	Adds the music from Shining the Holy Ark to the music library. Required by Revised Soundtrack.
 item.stha-music.name	StHA Music
 item.stha-music.notes	Needs a Shining the Holy Ark (USA) disc as an optional input. The builder's disc list is a fixed set (the four Shining Force III discs), so that optional disc is not wired in yet; it is recorded here until the disc list can take it.
@@ -1182,9 +1251,6 @@ item.tp-difficulty-fix.summary	The difficulty menu's Hard and Harder play the di
 item.tp-difficulty-options-and-sound-test.description	The game's difficulty options (Standard, Hard, Harder, Insane) can be chosen without first finishing the game. The difficulty mechanics are otherwise the original's.
 item.tp-difficulty-options-and-sound-test.name	Difficulty Always Available
 item.tp-difficulty-options-and-sound-test.summary	The difficulty options are open without a finished save in storage.
-item.tp-donhort-control-in-sc2.description	You control Donhort in every battle where he fights as part of your force.\n\nHe keeps the EXP, levels, weapon skill and friendship he earns, and can use, give and receive items like any member of your force. If he falls, the battle goes on: revive him at a church as usual. He still appears in cutscenes and as part of the party.\n\nIn the translation patcher this is "Donhort Control in Sc2": You control Donhort yourself in Scenario 2's battles.
-item.tp-donhort-control-in-sc2.name	Control Donhort
-item.tp-donhort-control-in-sc2.summary	You control Donhort in every battle where he fights as part of your force.
 item.tp-elbesem-orb-fix.changes	When no bag in the hand-over's list has room, Kahn's last bag item goes to storage and he gets the Orb as with a free slot (S1)
 item.tp-elbesem-orb-fix.description	When the Elbesem Orb comes back and Kahn's bag is full, S1 puts the bound Orb (the one meant to stay in his hands) into storage, where it doesn't work (S1 X1RINJIN 0x0605E274).\n\nThis fix moves one of Kahn's items to storage instead and gives him the bound Orb as with a free slot, so the story goes on as it would have.\n\nIn the translation patcher a similar item is "Elbesem Orb Fix" (it puts a working Orb in storage instead); nothing is taken from it.
 item.tp-elbesem-orb-fix.name	Duplicate Orb
@@ -1202,9 +1268,6 @@ item.tp-haggle-75-chance.setting.chance.choice.75	75 %
 item.tp-haggle-75-chance.setting.chance.help	The chance, each time you leave a shop, that it offers the town's next rare item. The original is 2 in 16 (12.5 %).
 item.tp-haggle-75-chance.setting.chance.label	Offer chance
 item.tp-haggle-75-chance.summary	Change how often a shop offers its next rare item when you leave.
-item.tp-kahn-control-in-graveyard.description	You control Kahn during battle 11, the one battle where he fights as a guest.\n\nHe keeps the EXP, levels, weapon skill and friendship he earns there, and can use, give and receive items like any member of your force. If he falls, the battle goes on.\n\nIn the translation patcher this is "Kahn Control in Graveyard": You control Kahn yourself in Scenario 1's graveyard battle.
-item.tp-kahn-control-in-graveyard.name	Control Kahn
-item.tp-kahn-control-in-graveyard.summary	You control Kahn in battle 11.
 item.tp-kraken-support-and-slow-fix.changes	The Slow and Support values of those six monster records (0 % -> 20 %); no other monster
 item.tp-kraken-support-and-slow-fix.description	Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.\n\nRecords: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken and 0xCA Tentacle Arm (no S3 battle places them; a new battle that does gets the fix too). Monster list: Work/analysis/slow_boost.md.\n\nA bug fix: off in the Base template (the builder's default, nothing on); in the Definitive Standalone, Definitive and Enhanced templates.
 item.tp-kraken-support-and-slow-fix.name	Kraken Slow
@@ -1358,6 +1421,9 @@ item.voice-timing-fix.changes	The Dark Priest's combat voice lines hold the scen
 item.voice-timing-fix.description	A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible.
 item.voice-timing-fix.name	Voice lines move on on time
 item.voice-timing-fix.summary	The Dark Priest's combat voice lines hold the scene for their own length.
+item.weapon-colours.description	In combat scenes the weapon a unit holds is drawn in the colours of its item: the metal of the blade, the handle, the guard and, where the item has them, the tip, the jewel and the pommel, as the item's icon shows them. Two swords on the same character look different.\n\nColours only: no weapon changes shape. Bows, bolts and shells, claws, gloves and other weapons with textures keep their own look for now.
+item.weapon-colours.name	Weapon Colours
+item.weapon-colours.summary	Shows each weapon in combat in its item's colours.
 item.weapon-rank.description	A weapon's description shows its attack rank and magic rank as letters after the weapon type, for example "Rod (A/C) - Dispel L1": C, B and A (and S, which no weapon has yet), with "-" for no rank. Accessories and other items are unchanged.\n\nThe Descriptions option shortens every item description so the ranks fit: Crit, Cntr, Atk, Def and Agi for Critical, Counter, Attack, Defense and Agility, and the elements of a resistance as Scenario 1's element icons; a cursed item shows the curse icon in its description, or its name in purple.
 item.weapon-rank.name	Weapon Rank
 item.weapon-rank.setting.descriptions.choice.as_is	As translated
@@ -1390,6 +1456,13 @@ item.widescreen.summary	A wider picture for 16:9 screens.
 item.x014-poly-limit-fix.description	The combat engine numbers a model's shaded polygons up to 512 but let the 513th and later still write a colour record, which for the defending side lands on the start of the model's part list. The fix stops the numbering at the same point as the twin module, so a model over 512 polygons opens; its polygons past 512 may shade wrongly. The discs' own models are all under 512; it matters for new or modded models.
 item.x014-poly-limit-fix.name	Combat model over 512 polygons
 item.x014-poly-limit-fix.summary	A combat model with more than 512 shaded polygons no longer crashes the battle as it opens.
+item.xp-cap-removed.description	Removes the cap for the XP gains. One mode removes it for all forms of XP gain; the other limits spellcasting and healing to the standard defaults.
+item.xp-cap-removed.name	XP Cap Removed
+item.xp-cap-removed.setting.mode.choice.all	All forms of XP gain
+item.xp-cap-removed.setting.mode.choice.spells-standard	All except spellcasting and healing (standard defaults)
+item.xp-cap-removed.setting.mode.help	Fixed when the disc is built.
+item.xp-cap-removed.setting.mode.label	Mode
+item.xp-cap-removed.summary	Removes the cap on the XP gained in one action.
 msg.build.a_spell_effect_could_not_be	A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.
 msg.build.all.building	Building {output_name} from {s3}, {s1} and {s2}.
 msg.build.all.how	This compiles the game's code with your choices, lays the engine out afresh, and puts Scenario 1's and Scenario 2's files beside your Scenario 3 disc's, each scenario in a folder of its own on the disc. The first build takes an hour or more.
@@ -1504,6 +1577,7 @@ msg.build.renames	Writing {count} character names into the game's text.
 msg.build.restored_friends_failed	Couldn't read the Restored Friendships data ({why}). Check the data/restored_friendships files and that your Scenario 3 disc is linked, or turn off Restored Friendships.
 msg.build.revised_soundtrack_done	Revised Soundtrack: {count} battle music entries placed in Scenario 3's tables.
 msg.build.revised_soundtrack_refused	Revised Soundtrack stopped: {why}
+msg.build.skill_tree_failed	The Skill Tree's steps could not be read: {why}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
 msg.build.the_battle_preparation_screen_could_not	The battle preparation screen could not be made. Turn that change off, or tell the developer.
@@ -1511,6 +1585,8 @@ msg.build.the_battle_preparation_screen_s_file_id	The battle preparation screen'
 msg.build.the_bestiary_could_not_be_made	The HQ Bestiary could not be made. Turn that change off, or tell the developer.
 msg.build.the_build_ended_but_no_image	The build ended but no image was written.
 msg.build.the_build_stopped_with_an_error	The build stopped with an error. The lines above say where.
+msg.build.the_cartridge_code_block_could_not	The cartridge code block could not be made. Turn the change that needs it off, or tell the developer.
+msg.build.the_cartridge_code_block_s_file_id	The cartridge code block went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
 msg.build.the_image_tool	The image tool
 msg.build.the_rebuilt_engine	The rebuilt engine
 msg.build.the_rebuilt_scenes	The rebuilt scenes
@@ -1519,6 +1595,7 @@ msg.build.the_scene_file_n_wasn_t	The scene file {n} wasn't built.
 msg.build.the_scene_files_files_can_t	The scene files {files} can't be rebuilt with {switches} on: some of its code no longer fits where the original's was, so it would stay as the original. Turn that change off, or tell the developer.
 msg.build.the_specials_block_could_not_be_made	The specials block could not be made: a special's name may come from a disc that isn't found. Tell the developer.
 msg.build.the_specials_block_s_file_id	The specials block went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
+msg.build.the_spell_block_could_not_be_made	The spell block could not be made (see the log above).
 msg.build.the_switch_o_changes_no_engine	The switch {o} changes no engine part or scene file this builder knows how to rebuild.
 msg.build.the_switch_o_changes_nothing_no	The switch {o} changes nothing: no part of the game's code tests it.
 msg.build.the_switch_o_is_tested_by	The switch {o} is tested by the scene library ({library}), which this builder doesn't rebuild for switches.
@@ -1528,6 +1605,7 @@ msg.build.translation_values	Taking {count} engine values (text positions and wi
 msg.build.translation_values_from_disc	your translated disc {disc}
 msg.build.translation_values_from_patch	the translation's patch folder (this builder's own English layout values)
 msg.build.translation_values_mismatch	Your translated disc isn't the translation version this builder knows ({why}). Use the disc as the translation project's patcher makes it, or build from the original disc.
+msg.build.weapon_colours_failed	Couldn't read the weapon models for Weapon Colours from your discs ({why}). Check your Scenario 3 disc is the original, or turn off Weapon Colours.
 msg.build.writing_the_rebuilt_spell_effects_stopped	Writing the rebuilt spell effects stopped with an error.
 msg.build.your_scenario_3_image_has_no	Your Scenario 3 image has no .cue file beside it; the build needs one.
 msg.check.cart_4mb	(With the 4 MB RAM cartridge in.)
@@ -1556,6 +1634,10 @@ msg.codespace.over_core	{unit} ({name}) has no room even for Core's own changes.
 msg.codespace.over_one	{unit} ({name}) has no room for all the code your choices add. Turning off one of these makes room: {items}.
 msg.codespace.over_this	{unit} ({name}) has no room for all the code your choices add. Turning off {items} makes room.
 msg.codespace.scene_file	{disc} scene
+msg.codespace.tight_all	{unit} ({name}) is nearly full with your choices: the build may not find room for its code. Turning off these together leaves enough room: {items}.
+msg.codespace.tight_core	{unit} ({name}) is nearly full with your choices: the build may not find room for its code. The build will say for sure.
+msg.codespace.tight_one	{unit} ({name}) is nearly full with your choices: the build may not find room for its code. Turning off one of these leaves enough room: {items}.
+msg.codespace.tight_this	{unit} ({name}) is nearly full with your choices: the build may not find room for its code. Turning off {items} leaves enough room.
 msg.codespace.unit.1ST	Main program
 msg.codespace.unit.X001	Boot
 msg.codespace.unit.X002	Game state
@@ -1651,10 +1733,12 @@ msg.plan.cart_needed	needed
 msg.plan.cart_not_needed	not needed
 msg.plan.cart_not_needed_advised	not needed, though advised (see the warning)
 msg.plan.cart_only_needs_the_cartridge	{names} works only with the 4 MB RAM cartridge, which this target does not have, so it would do nothing.
+msg.plan.cart_only_refused	{names} needs the 4 MB RAM cartridge, which this target does not have, so it would break the game. This build is refused: choose the cartridge target, or turn it off.
 msg.plan.cast_effect	{total} characters (the original {original_chars} and {added} added): about {extra_ram} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is {save_bytes} bytes, {fit}. The 4 MB RAM cartridge is {cart}. The engine holds up to {char_max} characters.
 msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
 msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.
 msg.plan.count_of_the_chosen_changes_are	{count} of the chosen changes are planned, not ready yet (marked in the list).
+msg.plan.developer_includes_planned	Developer: this build includes {count} changes still planned, not finished: {list}.
 msg.plan.disc	Disc
 msg.plan.disc_files	Files on the disc
 msg.plan.disc_files_added	Your choices add {count} files: {items}.
@@ -1675,6 +1759,7 @@ msg.plan.films_compacted	To fit the {minutes}-minute disc ({cap} MiB) the builde
 msg.plan.films_none	No FMV: no film plays and none is put on the disc.
 msg.plan.films_still_over	Even with every film compact the image is about {mib} MiB, over the {minutes}-minute disc ({cap} MiB). Tick No FMV, or choose the larger disc.
 msg.plan.fits_blocks_of_510_blocks	fits, {blocks} of 510 blocks
+msg.plan.guest_character_block	{name} can't be used with {mods}: the mod adds this character to your force itself.
 msg.plan.guest_character_clash	{name}: {mods} each add this guest as a character of their own. Choose one of them.
 msg.plan.internal_memory_saves	internal memory saves
 msg.plan.it_changes_discs_which_name_doesn	It changes {discs}, which {name} doesn't include.
@@ -1730,6 +1815,12 @@ msg.plan.specials_past_255	Specials past 255
 msg.plan.specials_past_255_names	{names}
 msg.plan.specials_past_255_none	None: the specials block goes on the disc empty.
 msg.plan.specials_past_255_unknown	Shown once the data tables have been made from your discs.
+msg.plan.spells_new_ids	Extended spells (new ids)
+msg.plan.spells_none_waiting	none
+msg.plan.spells_note	{built} spells are built (ids 77 to 127). Kept empty until their values come: {waiting}. The spell block takes {bytes} of {room} bytes.
+msg.plan.spells_problems	{count} problems in the spell file, the build stops: {first}
+msg.plan.spells_unknown	The spell table is not available here.
+msg.plan.spells_unreadable	The spell file could not be read: {why}
 msg.plan.step_at	step {step}: {why}
 msg.plan.step_battles	{names} add {n} new battles (the numbering holds {free} without this step)
 msg.plan.step_characters	{names} add {n} characters to the original 60
@@ -1737,7 +1828,7 @@ msg.plan.step_flag_gaidens	{names} adds a Gaiden, which needs a bank of its own
 msg.plan.step_flag_items	{names} adds items, which need the extended item list
 msg.plan.step_flag_rounds	{names} needs the rounds record kept per scenario
 msg.plan.step_items	{names} add {n} items past the 318 of the four discs
-msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have.
+msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have. This build is refused: choose the cartridge target or a smaller step.
 msg.plan.step_over_the_largest	{name}: the content adds {n}, more than its largest step holds ({fits}).
 msg.plan.step_picked	you picked step {step}
 msg.plan.step_specials	{names} add {n} special attacks past 255
@@ -2400,7 +2491,7 @@ ui.steps.next	Next →
 ui.steps.previous	← Previous
 ui.steps.review	Review
 ui.steps.review_your_build	Review Your Build
-ui.steps.show_the_base_template_and_the	Show the Base template (and the Debug mods): for development
+ui.steps.show_the_base_template_and_the	Show the Base template (and the Debug mods), and let a build include changes still planned: for development and test builds
 ui.steps.step_step_of_steps	Step {step} of {steps}
 ui.steps.step_step_of_steps_label	Step {step} of {steps}: {label}
 ui.steps.steps	Steps

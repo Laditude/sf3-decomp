@@ -8,6 +8,8 @@
  * (0x0028C000 + 12 k); the code is 0x0028C060-0x0028DA9C, data after it. 37 functions, all in C. */
 #include "sf3.h"
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -221,7 +223,7 @@ ORIG(0x0028C1A8) NO_TABLES s32 x024_icons4_draw(u32 win, s32 *list, s32 x, s32 y
         if (mode == 1 || mode == 3)
             src = ITEM_ICONS21[*it];
         if (mode == 2 || mode == 4)
-            src = ((u32 *)MEM32(0x06068030))[*it] + 0x12A48;
+            src = ((u32 *)SPELL_ICON_TAB(MEM32(0x06068030)))[*it] + 0x12A48;
         s1st_decompress(src + 0x002D0000, BUF_ICON);
         x021_icon_compose(BUF_FRAME, BUF_ICON, *it == 0);
         if (mode == 1 || mode == 3)
@@ -851,6 +853,9 @@ ORIG(0x0028D330) s32 x024_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
                 for (col = 0; col <= 7; col++, d++, s++)
                     if (*s) *d = *s;
         }
+#if OPT_BLACKSMITH
+        BS_SPARKLE(icon, item, BS_ITEM_CG);     /* a tempered weapon's sparkle top left, over the marks (blacksmith.h; round 93 BS16) */
+#endif
         if (rec[1] == (u32)-1)
             x024_icon_make(win, rec, (u32)icon, 0, 0x10000);
         else

@@ -13,6 +13,40 @@
  * from the fourth the ramp cycles (a position 5 x the frames). The end (stub 2) is the library's. */
 #include "effect.h"
 
+/* Spell looks (OPT_SPELL_LOOKS, fx_look.h; the rows in fx_looks.h): this block's colour sites are A the glow (E46_GLOW_PAL, CRAM
+ * 0x200), B the ribbon colours (E46_PAL, CRAM 0x180), RAMPS the far side's colour ramps (e46_ramp's), LIGHT the stage's tint
+ * (0.3, 0.3, 0.6); its own objects (the sparks, the ribbon rings) take the look's scale, mirror and offset. The engine sits at
+ * the slots of five library copies this block never calls (nothing in the block names them; no captured call):
+ * ef_near_point, ef_far_point, ef_keep_side0, ef_keep_preload, ef_keep_restore */
+#include "fx_look.h"
+#if OPT_SPELL_LOOKS
+ORIG(0x06048D70) s32 fxl_get(u32 *w)
+{
+    return fxl_get_body(w);
+}
+
+ORIG(0x06048E78) u32 fxl_col(const u32 *w, u32 c, s32 k)
+{
+    return fxl_col_body(w, c, k);
+}
+
+ORIG(0x06049068) void fxl_pal(u16 *p, s32 n, s32 site)
+{
+    FXL_PAL_BODY(fxl_get, fxl_col, p, n, site);
+}
+
+ORIG(0x06049024) s32 fxl_light(s32 *v)
+{
+    FXL_LIGHT_BODY(fxl_get, fxl_col, v);
+    return 0;
+}
+
+ORIG(0x06048FC8) void fxl_geom(void)
+{
+    FXL_GEOM_BODY(fxl_get);
+}
+#endif
+
 typedef struct {
     s32 slot;                       /* 0x0604CAA4: the next spark quad (0-63) */
     s32 t;                          /* 0x0604CAA8: the sparks' frames */
@@ -94,6 +128,7 @@ ORIG(0x0604B1BC) void e46_glow_init(void)
             r = 31;
         E46_GLOW_PAL[i] = (r * 3 / 4 & 31) << 10 | (g * 3 / 4 & 31) | 0x8000;
     }
+    FXL_PAL(E46_GLOW_PAL, 128, FXL_PAL_A);
     s1st_cram_queue((u32)E46_GLOW_PAL, 0x200, 0x80);
 }
 
@@ -150,6 +185,7 @@ ORIG(0x0604B660) void e46_sparks(void)
     s1st_15676();
     sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
     ef_view(1, 1);
+    FXL_GEOM();
     for (k = 0; k <= 2; k++) {
         i = E46_SPARK->slot;
         E46_SPARK->slot = (i + 1) % 64;
@@ -233,6 +269,7 @@ ORIG(0x0604BF14) void e46_pal(s32 cycle)
                 c = 0;
             E46_PAL[i] = c;
         }
+        FXL_PAL(E46_PAL, 128, FXL_PAL_B);
         s1st_cram_queue((u32)E46_PAL, 0x180, 0x80);
     } else {
         for (i = 0; i <= 127; i++) {
@@ -245,7 +282,7 @@ ORIG(0x0604BF14) void e46_pal(s32 cycle)
 /* the start */
 ORIG(0x0604C1AC) s32 e46_start(void)
 {
-    s32 j, k, m;
+    s32 j, k, m, l[3];
     EfPoly *pl;
     EfAttr *at;
     EfObj *o;
@@ -317,9 +354,17 @@ ORIG(0x0604C1AC) s32 e46_start(void)
     }
     e46_pal(0);
     ef_ramps_fn(e46_ramp);
+    FXL_PAL(ef_ramp_fn, 32, FXL_RAMPS);
     e46_sparks_init();
     ef_zoom_to(50);                 /* (the original passes a second argument, 2, that ef_zoom_to doesn't read) */
-    ef_light_set(0x4CCC, 0x4CCC, 0x9999);
+    if (OPT_SPELL_LOOKS) {          /* the light through the look */
+        l[0] = 0x4CCC;
+        l[1] = 0x4CCC;
+        l[2] = 0x9999;
+        fxl_light(l);
+        ef_light_set(l[0], l[1], l[2]);
+    } else
+        ef_light_set(0x4CCC, 0x4CCC, 0x9999);
     return 0;
 }
 
@@ -371,6 +416,7 @@ ORIG(0x0604C5CC) void e46_main_task(void)
         s1st_15676();
         sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
         ef_view(1, 1);
+        FXL_GEOM();
         sgl_cmd_queue_obj((u32)&E46_RIB_OBJ[0]);
         sgl_cmd_queue_obj((u32)&E46_RIB_OBJ[1]);
         sgl_cmd_queue_obj((u32)&E46_RIB_OBJ[2]);

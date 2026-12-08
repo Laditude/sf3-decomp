@@ -6,9 +6,15 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_3D: the view window further ahead (x006_view_window) */
+#include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), the battle map light ramp's offsets (x006_wx) */
+#include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the view window nearer in the field's first person (FPV_ACTIVE) */
 #if OPT_FIRST_PERSON
 #define x003_fp_kind CALLF(0x0603882C, s32, (s32))   /* the battle's kind: 0 day, 1 indoor, 2 night (X003 HELPER) */
+#endif
+#if OPT_FIRST_PERSON
 #define x003_fp_sky  CALLF(0x06038740, void, (void))  /* first person's sky and ceiling (X003 HELPER) */
+#elif OPT_FIRST_PERSON_VIEW
+#define x003_fpv_sky CALLF(0x06038788, void, (void))  /* FP2: the field first person's sky (X003 HELPER, FIRST_PERSON_VIEW alone) */
 #endif
 #if OPT_MAGIC_RANGE_DISPLAY
 /* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (decomp/include/magic_range.h): while it is shown its masks are set, and a tile
@@ -376,6 +382,10 @@ ORIG(0x06043FF0) s32 x006_model_kind(s32 id)
  * (grid, points, heights; 0x0604847C, 0x06047448, 0x06047D38, 0x06046E84, 0x06047EF8); the walls (the three words
  * before the scenery, none for 0xDEADADD0); the light table sent; X005's camera and player bounds (the header's +92);
  * 1ST 0x0600C7D4 (20); the border of the 64 x 64 word map at 0x060B6000 cleared to its high bytes; flag 0x13C off */
+#if OPT_CHANGING_WEATHER
+s32 x006_wx(s32 ch);                    /* a helper under OPT_CHANGING_WEATHER (below) */
+#endif
+
 ORIG(0x06044040) void x006_map_init(void)
 {
     s32 k, pass, cnt, j, h = 0, kind, mode, x, z;
@@ -399,7 +409,11 @@ ORIG(0x06044040) void x006_map_init(void)
     MEM16(LIGHT + 34) = MEM16(MEM32(HDR + 8) + 2);
     for (k = 0; k <= 31; k++) {
         o = (s16 *)MEM32(HDR + 12);
+#if OPT_CHANGING_WEATHER        /* option CHANGING_WEATHER: the weather's offsets (a battle map only) added to the header's tint */
+        x006_tint(o[0] + x006_wx(0), o[1] + x006_wx(1), o[2] + x006_wx(2), (u16 *)MEM32(HDR + 4) + k);
+#else
         x006_tint(o[0], o[1], o[2], (u16 *)MEM32(HDR + 4) + k);
+#endif
     }
     x006_light_init();
     /* OPT_SCENARIO_BANKS: S1's battle maps lack the header's bit 0x08 (the combat backdrop's bitmap screen, which X007
@@ -890,6 +904,8 @@ ORIG(0x06044E44) void x006_frame(void)
         MEM8(SLAVE_BUSY) = 0;
 #if OPT_FIRST_PERSON
     x003_fp_sky();
+#elif OPT_FIRST_PERSON_VIEW
+    x003_fpv_sky();
 #endif
     s1st_slave_func(0x06044E38, 0);
     if (HDR[0] & 1) {
@@ -2162,9 +2178,14 @@ ORIG(0x060476DC) void x006_cell_textures(u32 a)
 #define VIEW_AHEAD          (WIDE_3D_ON ? 0x300 : 0x2C0)
 ORIG(0x0604775C) void x006_view_window(s32 x, s32 z)
 {
-#if OPT_FIRST_PERSON
-    /* OPT_FIRST_PERSON: in first person (camera mode 3) the window 448 units ahead, so the ground at the eye's feet is in it */
+#if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
+    /* OPT_FIRST_PERSON: in first person (camera mode 3) the window 448 units ahead, so the ground at the eye's feet is in it;
+     * OPT_FIRST_PERSON_VIEW: the same while the field's first person is in force (FPV_ACTIVE) */
+#if OPT_FIRST_PERSON_VIEW
+    s32 k = ((u8 *)MEM32(0x0602A054))[0x11E] == 3 || MEM8(FPV_ACTIVE) ? 0x1C0 : VIEW_AHEAD;
+#else
     s32 k = ((u8 *)MEM32(0x0602A054))[0x11E] == 3 ? 0x1C0 : VIEW_AHEAD;
+#endif
     MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * k)) / 128 - X006_HALF;
     MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * k)) / 128 - X006_HALF;
 #else
@@ -2347,6 +2368,29 @@ ORIG(0x06047C5C) void x006_blocks_draw(void)
         x006_model_draw((u32)(BLOCK_MODELS + i * 20), pos, scale, rot);
     }
 }
+
+#if OPT_CHANGING_WEATHER
+/* option CHANGING_WEATHER (weather.h), a helper (not an original function: HELPER, 0x06047B60 in the dead tail of the slot of
+ * 0x0604796C, whose C ends at 0x06047B54), called by x006_map_init for each of the three channels (0 red, 1 green, 2 blue): what the
+ * weather adds to the 32 light-ramp colours of a BATTLE map (game state +0x18, the battle id, is 0 in a room), on top of the
+ * header's own tint (the Gouraud ramp the map's polygons are shaded by: 16 neutral, less darker): rain -3 -2 -1, storm -6 -5 -3, snow +2 +2 +3;
+ * 0 in clear weather and on an indoor battle (WX_NOW 4-7) */
+HELPER(0x06047B60)
+__attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))
+ORIG(0x06047B60) s32 x006_wx(s32 ch)
+{
+    s32 w = WX_NOW;
+    if (!MEM16(MEM32(0x0602A054) + 0x18))
+        return 0;
+    if (w == WX_RAIN)
+        return ch == 0 ? -3 : ch == 1 ? -2 : -1;
+    if (w == WX_STORM)
+        return ch == 0 ? -6 : ch == 1 ? -5 : -3;
+    if (w == WX_SNOW)
+        return ch == 2 ? 3 : 2;
+    return 0;
+}
+#endif
 
 #if OPT_FIRST_PERSON
 /* OPT_FIRST_PERSON, each frame from x003_fp_sky: out of first person (camera mode GS +0x11E not 3) -1; else the battle's kind (x003_fp_kind, by battle id GS +0x18), and for an indoor battle (1) the floor's blocks drawn

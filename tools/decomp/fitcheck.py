@@ -7,10 +7,12 @@ before merging any C or text change, instead of finding out 20 minutes into an i
 For each target (S1 S2 and ALL, the all-in-one; the PD Standalone's engine has no room reservations: not covered) with its template's default switches (the Definitive preset:
 `definitive-s1`, `definitive-s2`, `definitive`, as build.py chooses them): banks_build.py's copy, layer,
 `new modules` (the packed engine, no switch), `new modules --opt` (the switches on) and `relink` (every module laid out
-with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X002's rows ...). One line a
+with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X014's tail for S2's stage
+lists, X002's rows ...). One line a
 module that is over: unit, bytes over, the limit address; then the tightest modules' spare bytes (always X003's). Exit
 code 1 when a module doesn't fit. The builds are the image build's own (the builder's analysis cache, SF3_BUILD_JOBS
-workers), in DIR/<target>/ (default Work/tmp/fitcheck); the banks step and the image are not part of it.
+workers), in DIR/<target>/ (default SF3_FITCHECK_OUT, else D:/SF3Sync/tmp/fitcheck when D:/SF3Sync exists, else
+Work/tmp/fitcheck); the banks step and the image are not part of it.
 Scene files (26 Nov 2026, wide352p1b): with --with / --enable, the scene files whose C tests one of the switches the run
 adds (option_index; S1 / S2: the target's disc's, ALL: S1's, S2's and S3's) are built as the image builds them
 (banks_build.py `new <disc> --opt --files`: packed, then relinked) and get a line each: FIT when the packed build keeps
@@ -75,6 +77,25 @@ def over_line(unit, why):
     return f'{unit}: NOT LAID OUT: {why[:240]}'
 
 
+def gen_headers(sw, d):
+    """the generated data headers a real build writes before it compiles (4 Dec 2026, x14t): the builder's own steps
+    recipes.with_friend_rates / with_weapon_colours / with_restored_friends, run with the linked discs and the switches, into
+    DIR/gen, which the compiler finds through CPATH. Without them the C's switch-on code compiles with no data (the weapon
+    colours' header is about 6 KB of X014: fitcheck saw 6,512 bytes spare where the image build had 323). -> (the folder or None, an error or None): a failure fails the target, as the build would"""
+    import server, recipes
+    class Job:
+        env = None
+        def say(self, *x): pass
+    job = Job(); job.env = {}
+    ctx = {'discs': server.disc_report(), 'output_dir': d, 'prefix': 'gen'}
+    try:
+        for wrap in (recipes.with_friend_rates, recipes.with_weapon_colours, recipes.with_restored_friends):
+            wrap(lambda job, plan, ctx: 0)(job, {'switches': list(sw)}, ctx)
+    except Exception as ex:
+        return None, f'the generated headers: {type(ex).__name__}: {ex}'
+    return job.env.get('CPATH'), None
+
+
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
     on = set(plan_switches(template, a.enable))
@@ -98,6 +119,8 @@ def check_one(target, a, out, results):
         open(log, 'wb').close()
         env = dict(os.environ, SF3_WORK=app_paths.WORK, BANKS_DIR=banks, BANKS_NEW=copy, BANKS_REF=ROOT, BANKS_COPY_DIRS='tools,emu',
                    BANKS_TMP=tmp, TMP=tmp, TEMP=tmp, TMPDIR=tmp, BANKS_CACHE=os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'))
+        cpath, gen_err = gen_headers(sw, d) if sw else (None, None)
+        if cpath: env['CPATH'] = cpath
         tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
         every = ['--scenario', scen, '--switches', ','.join(sw)]
         eall = dict(env, BANKS_ALL='1') if target == 'ALL' else env
@@ -107,8 +130,8 @@ def check_one(target, a, out, results):
         steps += [(['layer', '--scenario', s, '--switches', ','.join(sw)], env) for s in (['S1'] if scen == 'S1' else ['S1', scen])]
         if target == 'ALL': steps += [(['layer'] + every, eall)]
         steps += [(['new', 'modules'] + every, eall), (['new', 'modules', '--opt'] + every, eall), (['relink'] + every, eall)]
-        bad = None
-        for args, e in steps:
+        bad = gen_err
+        for args, e in ([] if gen_err else steps):
             if run(tool + args, e, log):
                 bad = ' '.join(args[:3])
                 break
@@ -118,7 +141,7 @@ def check_one(target, a, out, results):
         rep = report(target, mode, banks, log, bad, secs)
         if mode == 'on' and given and (bad is None or not bad.startswith(('copy', 'layer'))):
             t1 = time.time()
-            ok, lines = scene_check(target, sw, given, banks, env, eall, os.path.join(d, 'scenes_log.txt'))
+            ok, lines = scene_check(target, sw, given, banks, env, eall, os.path.join(d, 'scenes_log.txt'), a.scene)
             if lines:
                 rep = (rep[0] and ok, rep[1][:-1] + lines + [f'{secs / 60:.1f} min, the scene files {(time.time() - t1) / 60:.1f} min'])
         with lock:
@@ -131,30 +154,65 @@ def check_one(target, a, out, results):
 SCENE_DISCS = {'S1': ('S1',), 'S2': ('S2',), 'ALL': ('S1', 'S2', 'S3')}
 
 
-def scene_files(target, given):
-    """{disc: [NAME.BIN]} of the target's scene files whose C tests one of GIVEN (the switches --with / --enable add)"""
+def scene_files(target, given, env=None, errs=None):
+    """{disc: [NAME.BIN]} of the target's scene files that a switch GIVEN (the switches --with / --enable add) changes: those whose
+    own C tests one (option_index scenes) and (8 Dec 2026, xs6c) those that carry a library function that tests one (option_index
+    lib_funcs: a LIB block is linked into every file with a copy of it, `scenes.py where` lists them; Extended Spells phase 5's
+    spell icon read in s1_rinoin_06062238 reached X1S_RM23 and the fitcheck never built it). ENV: the environment the scene
+    builds run in (the analysis cache, the work folder); None: the carriers are not asked (only the files with their own C).
+    A failed `where` is added to ERRS (a list) and the run fails: a file we can't rule out is not skipped"""
     import option_index
     idx, out = option_index.index(), {}
     for o in given:
         for disc, names in ((idx.get(o.split('=')[0]) or {}).get('scenes') or {}).items():
             if disc in SCENE_DISCS[target]:
                 out.setdefault(disc, set()).update(n + '.BIN' for n in names)
+    if env is not None:
+        libs = option_index.lib_funcs()
+        for disc in SCENE_DISCS[target]:
+            fns = sorted({f for o in given for d, L in (libs.get(o.split('=')[0]) or {}).items() if d in ('S3', disc) for f in L})
+            if not fns: continue
+            # one `where` a function (scenes.py takes one name; it is a port-stamp file: an edit of it makes every port stale, 8 Dec 2026)
+            for fn in fns:
+                r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'scenes.py'), '--disc', disc, 'where', fn],
+                                   cwd=ROOT, env=dict(env, SCENES_CACHE=env.get('BANKS_CACHE', env.get('SCENES_CACHE', ''))),
+                                   capture_output=True, text=True)
+                if r.returncode:
+                    if errs is not None: errs.append(f'{disc}: scenes.py where {fn} failed: {(r.stdout + r.stderr).strip()[-300:]}')
+                    continue
+                for ln in r.stdout.splitlines():
+                    m = re.match(r'^\s+(X1\w+\.BIN)\s+[0-9A-F]{8}\s*$', ln)
+                    if m: out.setdefault(disc, set()).add(m.group(1))
     return {k: sorted(v) for k, v in sorted(out.items())}
 
 
-def scene_check(target, sw, given, banks, env, eall, log):
+def scene_check(target, sw, given, banks, env, eall, log, extra=()):
     """(26 Nov 2026, wide352p1b) the scene files whose C tests a switch --with / --enable adds, built as the target's
     image builds them (banks_build.py `new <disc> --opt --files`: packed with the run's flags, then relinked: S1 / S2
     each file, S3 the files the packing keeps functions of original, as all_s3_scenes): (ok, lines), one line a file.
     A file fits when its packed build keeps every function in C, or its relink was made (the image then takes that).
     Scene files no given switch changes are not built (the plain fitcheck builds none)"""
-    files = scene_files(target, given)
+    errs = []
+    files = scene_files(target, given, eall if target == 'ALL' else env, errs)
+    if errs: return False, [f'scene files: NOT LISTED: {e}' for e in errs]
+    for x in extra:                                  # --scene DISC:NAME: built as well
+        disc, _, n = x.partition(':')
+        if disc in SCENE_DISCS[target] and n == '*': files[disc] = ['*']       # the whole disc, as the image builds it
+        elif disc in SCENE_DISCS[target] and n:
+            files[disc] = sorted(set(files.get(disc, [])) | {n if n.endswith('.BIN') else n + '.BIN'})
     if not files: return True, [f'scene files: none of {TEMPLATES[target][1] if target != "ALL" else "S1, S2, S3"} tests {", ".join(given)}']
     open(log, 'wb').close()
     tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
     ok, lines = True, []
     for disc, names in files.items():
         scen = TEMPLATES[target][1] if disc == 'S3' else disc
+        if names == ['*']:       # (8 Dec 2026, xs6c) every file at once, in the build's worker pool: a file can fail there and not alone
+            rc = run(tool + ['new', disc, '--opt', '--scenario', scen, '--switches', ','.join(sw)], eall if target == 'ALL' else env, log)
+            bl = os.path.join(banks, 'new_opt', disc, 'build.log')
+            tail = open(bl, encoding='utf-8', errors='replace').read().strip().splitlines()[-1:] if os.path.isfile(bl) else ['no build.log']
+            ok &= rc == 0
+            lines.append(f'scene {disc} (the whole disc): {"FIT" if rc == 0 else "FAILED (" + str(tail[0])[:120] + "; see " + bl + ")"}')
+            continue
         run(tool + ['new', disc, '--opt', '--files', ','.join(names), '--scenario', scen, '--switches', ','.join(sw)],
             eall if target == 'ALL' else env, log)
         out = os.path.join(banks, 'new_opt', disc + '_files')
@@ -219,8 +277,9 @@ def report(target, mode, banks, log, bad, secs):
         # room: `free` counts it (X007 showed 3,038 bytes spare where its code had 342)
         spare = lambda m: m['free'] - m.get('room', 0) + (0 if m.get('ext') or m['module'] not in exts else exts[m['module']][1] - exts[m['module']][0])
         for m in sorted(man, key=spare):
-            if m['module'] in ('X003', 'X018') or spare(m) < NEAR:
-                hole = f', items\' text hole {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
+            if m['module'] in ('X003', 'X014', 'X018') or spare(m) < NEAR or len(m.get('hole') or ()) > 2:   # (X014 always: its tail for S2's stage lists)
+                what = "items' text hole" if len(m.get('hole') or ()) < 3 else 'reserved (zeros; spell slots)'
+                hole = f', {what} {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
                 ext = exts.get(m['module'])
                 if m.get('ext'):
                     hole += (f'; with its extension {m["ext"][0]:08X}-{m["ext"][1]:08X} (EXT: {m["ext_code"]} bytes of code there, '
@@ -228,6 +287,7 @@ def report(target, mode, banks, log, bad, secs):
                 elif ext:
                     hole += f'; {spare(m) - m["free"]} of them its extension {ext[0]:08X}-{ext[1]:08X} (EXT), unused'
                 if m.get('room'): hole += f'; its last {m["room"]} bytes another file\'s or reserved'
+                if m['module'] == 'X014' and m.get('room'): hole += " (Scenario 2's stage lists: banks_build.S2_X014_ROOM)"
                 lines.append(f'{m["module"]}: {spare(m)} bytes spare (region {m["lo"]:08X}-{m["hi"]:08X}, code ends {m["end"]:08X}{hole})')
     lines.append(f'{secs / 60:.1f} min')
     return ok, lines
@@ -261,10 +321,15 @@ def main(argv=None):
     ap.add_argument('targets', nargs='*', default=[], help='S1 S2 ALL (default S1 S2 ALL)')
     ap.add_argument('--off', action='store_true')
     ap.add_argument('--ident', action='store_true')
-    ap.add_argument('--out', default=os.path.join(app_paths.WORK, 'tmp', 'fitcheck'))
+    # (7 Dec 2026) the default left P: (the owner: the HDD was loud): a fitcheck writes a full copy and its builds there
+    out_default = os.environ.get('SF3_FITCHECK_OUT') or (r'D:\SF3Sync\tmp\fitcheck' if os.path.isdir(r'D:\SF3Sync')
+                                                         else os.path.join(app_paths.WORK, 'tmp', 'fitcheck'))
+    ap.add_argument('--out', default=out_default)
     ap.add_argument('--parallel', type=int, default=2)
     ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')
     ap.add_argument('--enable', default='', help='ITEM[,ITEM]: catalog items on beside the defaults (retail-debug-mode)')
+    ap.add_argument('--scene', default='', help='DISC:NAME[,DISC:NAME]: scene files (X1S_RM23) built as well as the listed ones, with the --with / --enable '
+                    'switches on (a file the list should have named: the proof the list is wrong; 8 Dec 2026)')
     ap.add_argument('--sync', action='store_true', help='ALL with the Synchronology (banks_build.py BANKS_SYNC=1: the catalog item '
                     'chronological-cut, on by default in the builder): its switch tables, cuts and split battles (the '
                     'continuation record in X007) laid out too')
@@ -272,6 +337,7 @@ def main(argv=None):
     a.enable = [i.strip() for i in a.enable.split(',') if i.strip()]
     a.targets = [t.upper() for t in a.targets] or ['S1', 'S2', 'ALL']
     a.with_ = [w.strip().upper() for w in a.with_.split(',') if w.strip()]
+    a.scene = [x.strip().upper() for x in a.scene.split(',') if x.strip()]
     for t in a.targets:
         if t not in TEMPLATES: ap.error(f'{t}: one of {" ".join(TEMPLATES)}')
     if a.sync:                                       # (30 Nov 2026) the bank build's table rules, at once (b3_img stopped on one)

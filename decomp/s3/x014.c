@@ -11,7 +11,9 @@
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the tint list's added rows on or off (CFG_TINTS) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (x014_model_render) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the level-up message, the effect slots) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (the level-up message) */
 #include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the entry fade-in's length (COMBAT_FADE) */
+#include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW) and its tints */
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
@@ -286,6 +288,7 @@ ORIG(0x0608FFD4) void x014_particles_draw(void);
 ORIG(0x060900D8) u8 x014_stage_kind(s32 file);
 ORIG(0x060901BC) void x014_scenery_init(s32 map);
 ORIG(0x06090468) u8 *x014_stage_of(s32 map);
+void x014_weather(s32 mode);               /* a helper under OPT_CHANGING_WEATHER (below); a call with the option off is never compiled */
 ORIG(0x06090630) void x014_horizon(void);
 ORIG(0x06090824) s32 x014_range_class(u8 *m);
 ORIG(0x06090990) void x014_hit_sparks(u8 *m);
@@ -2719,6 +2722,19 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
     x014_msg_wait();
     s1st_frame_wait(20);
     if (*p != -1) {
+#if OPT_SPELL_SLOTS
+        /* the gains word's slot (X031 / X033: a personal one), through the accessor */
+        if (SS_LV(unit, r, *p) > 1) {
+            s1st_sound(0x257);
+            x003_msg_arg_set(SS_ID(unit, r, *p), 4);
+            x003_msg_arg_set(SS_LV(unit, r, *p), 5);
+            x014_message(msg + 2, 0);                      /* 0x921: a spell's level */
+        } else if (SS_ID(unit, r, *p)) {
+            s1st_sound(0x257);
+            x003_msg_arg_set(SS_ID(unit, r, *p), 4);
+            x014_message(msg + 1, 0);                      /* 0x920: a new spell */
+        }
+#else
         u8 *s = r + *p * 2;
         if (s[0x25] > 1) {
             s1st_sound(0x257);
@@ -2730,6 +2746,7 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
             x003_msg_arg_set(SPELL_UGETI(r, *p * 2 + 0x24), 4);
             x014_message(msg + 1, 0);                      /* 0x920: a new spell */
         }
+#endif
         x014_msg_wait();
     }
     if (g[2]) {
@@ -4028,6 +4045,10 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
     }
 }
 
+/* OPT_WEAPON_COLOURS (options.h): the per-item weapon colours' hook (weapon_colours.h); x014_model_step's state 8 calls wc_apply. The data
+ * is X039's (x039.c, x039_wc_head: X014's room went to it, 4 Dec 2026); it does not depend on the tint rows or any other switch */
+#include "weapon_colours.h"
+
 #if OPT_BATTLE_TINTS
 /* (22 Nov 2026, PD difference 31, the user: "If we can retain all S3 visuals then build the tint list as described. Have tints
  * as an option for PD.") The per-battle colour tint list. A row is 8 bytes: a key (bits 14-15 the scenario's bank, bit 13 the
@@ -4075,6 +4096,7 @@ static const u16 x014_sky_rows[10][3] __attribute__((section(".orig.0x" "06096DC
 #else
 extern const u16 x014_sky_rows[10][3];                         /* (not built: its uses are dropped with the switch off) */
 #endif
+
 
 #if defined(PLATFORM_PC) || CFG_HAS_SKY || CFG_HAS_STRENGTH
 /* (options2a; OPT_MENU_TINT_STRENGTH) a factor at Tint Strength t: f' = 0x8000 + (f - 0x8000) x t / 10 (t 10: f itself), at
@@ -4144,6 +4166,39 @@ ORIG(0x06096004) void x014_tint(u16 *ramp)
 }
 #endif
 
+#if OPT_CHANGING_WEATHER
+/* option CHANGING_WEATHER (weather.h), a helper (not an original function: HELPER, 0x06091398 in the dead tail of x014_hit_step (0x06090F5C)
+ * slot, whose C ends at 0x06091398), called by x014_scenery_init. mode 0: the weather's colour factors (rain, storm, snow: factors in the body,
+ * 1.15 on the red, green and blue of each colour, held to 31) on the lighting's ramps 1 and 15, after the tint list's and Sky
+ * Tint's; nothing in clear weather or on a map the weather skips (WX_NOW 4-7). mode 1: in snow the combat snowfall's switch
+ * byte 0x0609D11A set, for any map (the original sets it on four maps only), before x014_particles_init starts the 64 flakes */
+HELPER(0x06091398)
+__attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* (the three factor sets as compares, not a table in .rodata) */
+ORIG(0x06091398) void x014_weather(s32 mode)
+{
+    s32 w = WX_NOW, fr, fg, fb, k, i;
+    if (mode) {
+        if (w == WX_SNOW) MEM8(0x0609D11A) = 1;
+        return;
+    }
+    if (w == WX_RAIN) {
+        fr = 0x6000; fg = 0x6A00; fb = 0x7800;
+    } else if (w == WX_STORM) {
+        fr = 0x4000; fg = 0x4800; fb = 0x5800;
+    } else if (w == WX_SNOW) {
+        fr = 0x8800; fg = 0x8C00; fb = 0x9400;
+    } else
+        return;
+    for (k = 1; k < 16; k += 14) {
+        u16 *ramp = x014_ramp_of(k);
+        for (i = 0; i < 32; i++) {
+            u32 c = ramp[i], r = (c & 31) * fr >> 15, g = ((c >> 5) & 31) * fg >> 15, b = ((c >> 10) & 31) * fb >> 15;
+            ramp[i] = (c & 0x8000) | (b > 31 ? 31 : b) << 10 | (g > 31 ? 31 : g) << 5 | (r > 31 ? 31 : r);
+        }
+    }
+}
+#endif
+
 /* ---- the scenery: a battle map's record (16 bytes at 0x06099EDC: {map, stage or stage table, sky, +8 BTLENKEI
  * entry, +10 flags (1 night, 2 light from the side), +12 the sky's gradient kind}) ------------------------------ */
 
@@ -4169,6 +4224,7 @@ ORIG(0x060901BC) TINT_ORDER void x014_scenery_init(s32 map)
     x014_tint(x014_ramp_of(1));
     x014_tint(x014_ramp_of(15));
 #endif
+    if (OPT_CHANGING_WEATHER) x014_weather(0);
     if (MEM16(sc + 10) & 2) {
         MEM32(0x0609D350) = 0xB504;
         MEM32(0x0609D354) = 0xB504;
@@ -4228,6 +4284,7 @@ ORIG(0x060901BC) TINT_ORDER void x014_scenery_init(s32 map)
         MEM8(0x0609D11A) = 1;
     if (map == 0x7CF)
         MEM8(0x0609D11A) = 1;
+    if (OPT_CHANGING_WEATHER) x014_weather(1);
     x014_particles_init();
 }
 
@@ -6402,9 +6459,17 @@ ORIG(0x06094574) void x014_metal(u8 *m)
 {
     if (!m)
         return;
+#if OPT_BLACKSMITH
+    if ((MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) & 0x1FF) == 0xFC)   /* the kind: a tempered Silver Beak (blacksmith.h) too */
+#else
     if (MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) == 0xFC)
+#endif
         MEM8(0x0609CF80) = 2;
+#if OPT_BLACKSMITH
+    else if ((MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) & 0x1FF) == 0xFD)
+#else
     else if (MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) == 0xFD)
+#endif
         MEM8(0x0609CF80) = 1;
     else
         MEM8(0x0609CF80) = 0;
@@ -6762,6 +6827,9 @@ ORIG(0x06094A10) void x014_model_step(void)
             s1st_load_drop(MEM32(0x0609A548));
         break;
     case 8:
+#ifdef WC_ON
+        wc_apply(m);
+#endif
         MEM32(0x0609D4BC) = 0;
         MEM16(0x0609CF82) = 0;
         MEM16(0x0609CF84) = 0;

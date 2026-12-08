@@ -9,6 +9,7 @@
 #include "sf3.h"
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: SPELL_UGET(I), SPELL_ITEM (the PC's 16-bit spell ids) */
+#include "spell_slots.h"    /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway (X039's code) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
@@ -1454,14 +1455,23 @@ ORIG(0x0605B1A0) s32 x007_icons_load(void)
     return 0;
 }
 
-/* a command's targets for unit u into out (-1 ended; when given): kinds 0, 4 and 96 the unit alone (1); 1 a spell's
+/* a command's targets for unit u into out (-1 ended; when given): kinds 0, 4 and 96 the unit alone (1; ATTACK_AREA: kind 0 the area
+ * of the acting unit's weapon around u, X012's export 18 with spell -1 and the actor as the level; the first argument, unused by the
+ * original, is the actor: both callers pass it); 1 a spell's
  * (X012 export 18; cmd[1] the spell, cmd[2] its level); 2 and 3 an item's (X012 export 19; cmd[2]); any other none
  * (0). The first argument is unused. Returns the count */
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion", "no-bit-tests")))
 ORIG(0x06059704) s32 x007_command_targets(s32 unused, s32 u, const s16 *cmd, s16 *out)
 {
     switch (*cmd) {
+#if ATTACK_AREA_ON
+    case 0: {
+        s16 tmp[8];
+        return (s16)x012_spell_targets((s16)u, -1, (s16)unused, out ? out : tmp, 0x060B6000);
+    }
+#else
     case 0:
+#endif
     case 4:
     case 96:
         if (out) {
@@ -1738,6 +1748,63 @@ ORIG(0x060561D4) s32 x007_units_warp_out(s16 *list)
     s1st_frame_wait(22);
     return 0;
 }
+
+#if ATTACK_AREA_ON
+/* ATTACK_AREA: a weapon attack's units worked out where the actor stands when it swings (the player's pick and the AI's plan only hold the
+ * aimed unit): the aimed unit and then the others its weapon's area covers (X012 export 18, spell -1, the actor as the level) into the
+ * action's +8.., the count into +6; the aimed unit alone should the list come back empty */
+static inline __attribute__((always_inline)) void x007_area_list(s32 sub)
+{
+    s16 t = ACTION[4], n;
+#if ATTACK_AREA_A
+    s32 j;
+#endif
+    if (ACTION[0]) return;
+#if ATTACK_AREA_A
+    for (j = 16; j < 68; j++) ACTION[j] = -1;           /* (CP7) the last weapon action's notices gone, -1 ends what x013_area_hits writes here (0x0605DC20-0x0605DC87) */
+#endif
+    if (t == -1) return;
+    n = x012_spell_targets(t, -1, sub, ACTION + 4, 0x060B6000);
+    if (n < 1) {
+        ACTION[4] = t;
+        ACTION[5] = -1;
+        n = 1;
+    }
+    ACTION[3] = n;
+}
+#endif
+
+#if ATTACK_AREA_A
+/* (ATTACK_AREA mode A, the owner's CP7 of 3 Dec 2026) on the battle map, after the scene (x007_battle's after:): a notice for each other unit a
+ * Cleave or Pierce weapon hit, by X012 (export 18 with spell -2: x012_area_notes plays the script X013's x013_area_hits wrote at the action's
+ * +0x20 + 4, 0x0605DC24, and x013_area_apply has already taken the damage off), then the gold of the monsters those hits defeated (CP10: one line on
+ * the map; the other units' hits earn no EXP, CP9); only for a weapon action that hit more than one unit. When the battle file's hook 7 ends the
+ * battle before the map (x007_battle's `if (res)`) no window is shown, X007_AREA_GOLD adds that gold to the force's without one */
+#define X007_AREA_SHOW(s) do { if (!ACTION[0] && ACTION[3] > 1) x012_spell_targets(s, -2, 0, ACTION + 16, 0x060B6000); } while (0)
+#define X007_AREA_GOLD() do { s32 gv_; if (!ACTION[0] && ACTION[3] > 1 && ACTION[16] == 97 && ACTION[17] > 0) {           gv_ = *(s32 *)(GS + 12) + ACTION[17]; *(s32 *)(GS + 12) = gv_ > 999999 ? 999999 : gv_; } } while (0)
+#else
+#define X007_AREA_SHOW(s) do { } while (0)
+#define X007_AREA_GOLD() do { } while (0)
+#endif
+
+#if ATTACK_AREA_B
+/* ATTACK_AREA mode B (one combat scene per unit hit): the area's units worked out once before the first scene (x007_area_list), kept in
+ * list, and the action handed to X013 with the aimed unit alone (count 1, +8 the aimed unit, +10 -1: X013 reads -2 there as "a follow-up
+ * scene" and keeps what the scenes before gave in +12). Returns the number of units (1 at least). x007_battle then runs its scene part
+ * again for each other unit (X007_AREA_NEXT) with +10 set to -2 and +8 the next unit */
+static inline __attribute__((always_inline)) s32 x007_area_split(s32 sub, s16 *list)
+{
+    s32 i, n;
+    x007_area_list(sub);
+    n = ACTION[3];
+    if (n < 1) n = 1;
+    for (i = 0; i < n; i++) list[i] = ACTION[4 + i];
+    ACTION[3] = 1;
+    ACTION[5] = -1;
+    ACTION[6] = 0;
+    return n;
+}
+#endif
 
 /* a command's reach for unit u marked (X012 into the map 0x060B9000, attributes 0x060B6000) and its targets put in
  * out: kind 0 a weapon's (export 13), 1 a spell's (export 14; cmd[1], cmd[2]), 2 and 3 an item's (export 15; cmd[2]),
@@ -2133,10 +2200,14 @@ ORIG(0x060570E4) void x007_entry_reach(s32 k)
         return;
     }
     lvl = s1st_asr8(k);
+#if OPT_SPELL_SLOTS
+    slot = k & 7;                   /* (the eight slots; today's menus pass entries 0-3) */
+#else
     slot = k & 3;
+#endif
     if (MENU_KIND == 1) {
-        if (!lvl) lvl = r[0x25 + slot * 2];
-        x012_spell_range((s16)MENU_UNIT, SPELL_UGETI(r, 0x24 + slot * 2), (s16)lvl, 0, 0x060B9000, 0x060B6000);
+        if (!lvl) lvl = SS_LV(MENU_UNIT, r, slot);
+        x012_spell_range((s16)MENU_UNIT, SS_ID(MENU_UNIT, r, slot), (s16)lvl, 0, 0x060B9000, 0x060B6000);
         shown = 1;
     } else if (MENU_KIND == 2) {
         it = *(s16 *)(r + 48 + slot * 2);
@@ -3940,8 +4011,8 @@ turn:
         goto chosen;
     }
     if (k == 1) {
-        for (n = 0, i = 0; i <= 3; i++)
-            if (SPELL_UGETI(r, 0x24 + i * 2)) n++;
+        for (n = 0, i = 0; i < SS_SHOWN; i++)          /* (the slots the spell menu shows: X011's four until phase 2) */
+            if (SS_ID(unit, r, i)) n++;
         if (!n) {
             x003_say(0x951, 0xA0, 120, 1);
             goto turn;
@@ -3953,12 +4024,20 @@ turn:
             x007_entry_reach(-1);
             goto turn;
         }
+#if OPT_SPELL_SLOTS
+        if (r[0x84] < x002_spell_row_stub(SS_ID(unit, r, k))[(lvl - 1) * 4 + 6]) {     /* (the menu's entry k is slot k) */
+            x003_say(0x952, 0xA0, 120, 1);
+            goto turn;
+        }
+        act[1] = SS_ID(unit, r, k);
+#else
         q = r + 0x24 + k * 2;
         if (r[0x84] < x002_spell_row_stub(SPELL_UGET(q))[(lvl - 1) * 4 + 6]) {
             x003_say(0x952, 0xA0, 120, 1);
             goto turn;
         }
         act[1] = SPELL_UGET(q);
+#endif
         act[2] = lvl;
         goto chosen;
     }
@@ -4170,24 +4249,7 @@ out:
 #define X007_PD_LEADER_CODE 0
 #endif
 
-/* (26 Nov 2026, the user, round 37) OPT_CONTROL_DOMARIC, _GUARDS, _ROGAN, _MELINDA and OPT_GUEST_CHAR_* (options.h): 1 when
- * unit u (record q) is a guest the build gives to the player. Monster units by side (+0x97) and legacy monster id (+0x78,
- * MON_LEGACY): S2's side-6 allies in an S2 battle (Domaric 0x59 / 0x73, Rogan 0xB2 / 0xB9, the Royal Guards 0x0B / 0x83),
- * S3's Melinda (0x76, side 0) anywhere but an S1 or S2 battle; a character a mod adds for one of them, by its id */
-#define GUEST_CONTROL_ANY (OPT(CONTROL_DOMARIC) || OPT(CONTROL_GUARDS) || OPT(CONTROL_ROGAN) || OPT(CONTROL_MELINDA) \
-                           || OPT(GUEST_CHAR_DOMARIC) || OPT(GUEST_CHAR_ROGAN) || OPT(GUEST_CHAR_MELINDA))
-static inline __attribute__((always_inline)) s32 x007_guest_control(s32 u, const u8 *q)
-{
-    s32 m;
-    if (u < 0x80)
-        return (OPT(GUEST_CHAR_DOMARIC) && u == OPT(GUEST_CHAR_DOMARIC) - 1) || (OPT(GUEST_CHAR_ROGAN) && u == OPT(GUEST_CHAR_ROGAN) - 1)
-               || (OPT(GUEST_CHAR_MELINDA) && u == OPT(GUEST_CHAR_MELINDA) - 1);
-    m = MON_LEGACY(q);
-    if ((OPT(CONTROL_DOMARIC) || OPT(CONTROL_GUARDS) || OPT(CONTROL_ROGAN)) && q[0x97] == 6 && BANK_BATTLE_S2)
-        return (OPT(CONTROL_DOMARIC) && (m == 0x59 || m == 0x73)) || (OPT(CONTROL_ROGAN) && (m == 0xB2 || m == 0xB9))
-               || (OPT(CONTROL_GUARDS) && (m == 0x0B || m == 0x83));
-    return OPT(CONTROL_MELINDA) && !q[0x97] && m == 0x76 && !BANK_BATTLE_S1S2;
-}
+#include "guest_control.h"   /* GUEST_CONTROL_ANY, x007_guest_control (r85: shared with X013) */
 
 /* Battle Skip (the Options row Battle Skip On; battle_skip.h, decomp/s3/bskip.c): the action applied with no combat scene. The set-up
  * the other actions do (the panels and range marks closed), x013_combat (the command script at 0x060C8000), then the overlay read
@@ -4206,6 +4268,9 @@ static inline __attribute__((always_inline)) s32 x007_skip(s32 u, s32 sub, s32 t
     x012_range_clear(0x060B9000);
     x006_export6(0);
     s1st_load_wait();
+#if ATTACK_AREA_A
+    x007_area_list(sub);
+#endif
     x013_combat(sub, ACTION);
     S.x031 = 0;
     s1st_load_at(BSKIP_FILE, BSKIP_BASE, 0, BSKIP_CODE_BYTES);
@@ -4257,6 +4322,12 @@ ORIG(0x060583E0) void x007_rf_guard_sprites(s32 a, s32 b)
     rf_guard_sprites(a, b);
 }
 #endif
+#if ATTACK_AREA_B
+/* (mode B) another unit of the area waits (the action's turn not lost, the actor standing); the next scene's target and its follow-up mark */
+#define X007_AREA_MORE() (++id < n && !ACTION[0] && *(s16 *)(x002_record_stub(sub) + 0x82) > 0)
+#define X007_AREA_PEEK() (id + 1 < n && !ACTION[0] && *(s16 *)(x002_record_stub(sub) + 0x82) > 0)   /* as MORE, without stepping */
+#define X007_AREA_NEXT() do { ACTION[5] = -2; ACTION[4] = list[id]; goto scene_next; } while (0)
+#endif
 
 ORIG(0x0605A1D0) s32 x007_battle(void)
 {
@@ -4269,6 +4340,9 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
 #if OPT_RESTORED_FRIENDSHIPS
     s32 gt;                                             /* the target a Guard partner took the place of */
+#endif
+#if ATTACK_AREA_B
+    s32 more;
 #endif
     u8 *sr = 0;
     /* (OPT_SPLIT_BATTLE, the Synchronology's phase 3: split.h, X039's code) a battle coming back with a waiting record: its
@@ -4490,6 +4564,12 @@ again:
 #if OPT_RESTORED_FRIENDSHIPS
     gt = x007_rf_guard(sub);                            /* (each action: the loop comes back here) the attacked unit when a friend steps in, else -1 */
 #endif
+#if ATTACK_AREA_B
+    n = 1;
+    id = 0;
+    if (!ACTION[0] && ACTION[4] != -1) n = x007_area_split(sub, list);
+scene_next:                                             /* (mode B) the next unit of the area: its own scene */
+#endif
     t0 = ACTION[4];
     sa = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(sub), 0);
     sb = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(t0), 1);
@@ -4499,6 +4579,9 @@ again:
     if (CFG_F_GET(CFG_F_BATTLE_SKIP, CFG_DEF_BATTLE_SKIP, CFG_LAST_ONOFF)) {
         res = x007_skip(u, sub, t0);                    /* (Battle Skip On) no scene: the action applied, its lines shown */
         if (res) goto done;
+#if ATTACK_AREA_B
+        if (X007_AREA_MORE()) X007_AREA_NEXT();
+#endif
         goto after;
     }
 #endif
@@ -4508,7 +4591,7 @@ again:
     else
         s1st_fade_black(115, COMBAT_FADE(30, 1));
     *(s16 *)(GS + 0x116) = *(s16 *)(X005_CAMERA + 2) - 0x800;
-    if (UM_ANY) s1st_sound(UM_BEGIN);           /* (Unbroken Music, options.h) 1ST keeps the map's song for after the scene */
+    if (UM_ANY && (!ATTACK_AREA_B || !id)) s1st_sound(UM_BEGIN);   /* (Unbroken Music, options.h) 1ST keeps the map's song for after the scene; once for a chain of scenes */
     s1st_128C8();
     s1st_sound(0xF2);
     s1st_frame_wait(2);
@@ -4519,6 +4602,9 @@ again:
 #endif
     s1st_task_off();
     s1st_callbacks_reset();
+#if ATTACK_AREA_A
+    x007_area_list(sub);
+#endif
     x013_combat(sub, ACTION);
     s1st_150F0();
     x007_unit_sound(u);
@@ -4537,13 +4623,21 @@ again:
     s1st_sound(0xFD);
     s1st_frame_wait(2);
     s1st_fade_wait();
+#if ATTACK_AREA_B
+    more = X007_AREA_PEEK();                            /* (mode B) the battle file's after-action hook 7 runs once, after the last scene of the chain */
+    res = more ? 0 : CALLF(SCENE_HOOK(7), s32, (s32))(sub);
+#else
     res = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
+#endif
     s1st_10708();
     s1st_task_off();
     s1st_callbacks_reset();
     *(u32 *)0x0601621C = 0;
     x002_flag_clear_stub(0x10A);
     h2 = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 1);
+#if ATTACK_AREA_B
+    if (!more)                                          /* (mode B) the map is read back only for the last scene: the next scene's backdrop writes over it (0x00290000) and MAP_RETURN's X006 set-up is the only reader */
+#endif
     x002_scene_files(2);
     s1st_150F0();
     if (h || h2) {
@@ -4556,8 +4650,12 @@ again:
     }
     if (res) {
         if (UM_ANY) s1st_sound(UM_OVER);        /* (Unbroken Music) the battle ends here: the map's song is dropped */
+        X007_AREA_GOLD();                       /* (mode A) the gold of the other units' kills, no window: there is no map */
         goto done;
     }
+#if ATTACK_AREA_B
+    if (more) { ++id; X007_AREA_NEXT(); }       /* (mode B) the area's next unit: a scene of its own, straight from this one's black */
+#endif
     if (UM_ANY) s1st_sound(UM_END);             /* (Unbroken Music) the map's song goes on where it was (0xF9 is then nothing) */
     s1st_sound(0xF9);
     x002_flag_set_stub(0x137);
@@ -4566,6 +4664,7 @@ again:
     s1st_fade_wait();
     s1st_sound(0xFE);
 after:
+    X007_AREA_SHOW(sub);                                /* (mode A) on the map: a notice for each other unit the weapon's area hit */
     x007_debug_kills();
     if (*(s16 *)(q + 0x82) > 0 && x007_bosses_down() != 1 && ACTION[0] != 97) x013_export4(u);
     x007_rest_fall();

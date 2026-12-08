@@ -15,6 +15,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "battle_prep.h"   /* OPT_BATTLE_PREP: the screen's pick list (BP22, x012_deploy_members) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (spell_t, SPELL_UGET, SPELL_ITEM) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 4): SPX_BEH, SPX_SPLIT (EXTENDED_SPELLS.md 2.2) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: a monster record's class plane cleared with it (x012_monster_init) */
 #include "config_page.h"   /* OPT_MENU_SMART_TARGET: the S1 / S3 targeting row (x012_spell_mark) */
 /* the heal strategy's plan record (x012_ai_heal, x012_compact_lists): {s16 flag, spell, level, s16}; spell_t is u8 on the Saturn (6 bytes) */
@@ -1224,12 +1225,108 @@ ORIG(0x06071FA8) s32 x012_mark_weapon_range(s16 unit, s16 *list, u8 *range, cons
     return (s16)x012_mark_weapon_from(unit, x, y, (s16)x012_map_height(attr, x, y), list, range, attr);
 }
 
+#if ATTACK_AREA_ON
+/* (ATTACK_AREA) a unit's weapon area: the first worn item of weapon type (2-119, the one x012_weapon_range reads) with a modifier of
+ * kind 23 among its four {kind, value} (row +14..+21): value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3; 0 none. Kind 23 is read by no
+ * other code (x002_recompute leaves kinds it doesn't know alone; 22 is the extended specials'); row +4's top bits are not free (the
+ * spell items' tier, x012_usable_items). A helper (HELPER, in a dead tail): the list, the reach filter and the AI's cell all ask */
+HELPER(0x0607A7D4)
+ORIG(0x0607A7D4) s32 x012_weapon_area(s16 unit)
+{
+    const s16 *w = (const s16 *)x012_field(unit, -84);
+    const u8 *e;
+    s32 j, k;
+    for (k = 0; k <= 1; k++) {
+        if (!w[k]) continue;
+        e = x002_item_row_stub(w[k] & 0x1FF);
+        if ((u8)(e[2] - 2) > 117) continue;
+        for (j = 0; j < 4; j++)
+            if (e[14 + j * 2] == 23) return (u8)e[15 + j * 2] > 3 ? 0 : e[15 + j * 2];
+        return 0;
+    }
+    return 0;
+}
+
+/* the offset (dx, dy) of a unit from the attacker is one its area weapon may aim at: Cleave (1) the four orthogonally adjacent cells,
+ * Pierce (2, 3) any cell on the four orthogonal lines (the NA3 answer: no diagonals) */
+static inline __attribute__((always_inline)) s32 x012_area_aims(s32 area, s32 dx, s32 dy)
+{
+    return (dx == 0) != (dy == 0) && (area > 1 || dx + dy == 1 || dx + dy == -1);
+}
+
+s32 x012_occ_build(s16 unit, s16 mode);
+#endif
+
+#if ATTACK_AREA_ON
+/* (ATTACK_AREA) a Cleave or Pierce weapon aims only along the straight lines from its cell (x, y): the units off them leave the list (a
+ * large unit counts by its own cell), the cells off them the overlay (range, when given: a 5-cell reach at most, 0xFF again). Returns the
+ * count; a helper (HELPER) */
+HELPER(0x0607A870)
+ORIG(0x0607A870) s32 x012_area_filter(s16 unit, s16 x, s16 y, s16 *list, u8 *range, s16 n)
+{
+    s32 a = x012_weapon_area(unit), dx, dy, j, k, v;
+    u8 *c;
+    if (range)
+        for (dy = -5; dy <= 5; dy++)
+            for (dx = -5; dx <= 5; dx++)
+                if (dx && dy && (u32)(x + dx) < 64 && (u32)(y + dy) < 64 && *(c = range + (y + dy) * 64 + x + dx) == 2) *c = 0xFF;
+    if (list && n > 0) {
+        for (j = k = 0; k < n; k++) {
+            v = list[k];
+            c = x012_field(v, -4);
+            if (x012_area_aims(a, c[0] - x, c[2] - y)) list[j++] = v;
+        }
+        list[j] = -1;
+        n = j;
+    }
+    return n;
+}
+#endif
+
+#if ATTACK_AREA_ON
+/* (ATTACK_AREA) the cells of a weapon's area as an area spell's table {dx, dy, the largest height difference} around the aimed unit tgt,
+ * for the attacker att: (0, 0) first, then Cleave's two cells beside it across the line from the attacker, or Pierce's one / two behind
+ * it (the plus's height limit 18; the second Pierce cell's 38, the radius-2 area's); only (0, 0) when the weapon has no area or tgt is
+ * not on a line it may aim along. Returns the count; a helper (HELPER) */
+HELPER(0x0607A97C)
+ORIG(0x0607A97C) s32 x012_weapon_cells(s16 att, s16 tgt, s8 *w)
+{
+    const u8 *p = x012_field(att, -4), *q = x012_field(tgt, -4);       /* the cell: +0x7C x, +0x7E y */
+    s32 a = x012_weapon_area(att), dx = q[0] - p[0], dy = q[2] - p[2];
+    w[0] = w[1] = w[2] = 0;
+    if (!a || !x012_area_aims(a, dx, dy)) return 1;
+    dx = (dx > 0) - (dx < 0);
+    dy = (dy > 0) - (dy < 0);
+    w[5] = 18;
+    if (a == 1) {                                    /* Cleave: the two cells beside it, across the line */
+        w[3] = dy * dy;
+        w[4] = dx * dx;
+        w[6] = -w[3];
+        w[7] = -w[4];
+        w[8] = 18;
+        return 3;
+    }
+    w[3] = dx;                                       /* Pierce: the one, and for 1x3 the second, behind it */
+    w[4] = dy;
+    if (a == 2) return 2;
+    w[6] = dx * 2;
+    w[7] = dy * 2;
+    w[8] = 38;
+    return 3;
+}
+#endif
+
 /* a weapon's reach from a cell at a height: the range collector with the unit's reach, the unit's enemies */
 ORIG(0x06072010) s32 x012_mark_weapon_from(s16 unit, s16 x, s16 y, s16 h, s16 *list, u8 *range, const u16 *attr)
 {
     s16 r[2];
     x012_weapon_range(unit, &r[0], &r[1]);
+#if ATTACK_AREA_ON
+    r[0] = x012_collect(unit, x, y, h, r[0], r[1], list, range, 1, attr);
+    return x012_weapon_area(unit) ? x012_area_filter(unit, x, y, list, range, r[0]) : r[0];
+#else
     return (s16)x012_collect(unit, x, y, h, r[0], r[1], list, range, 1, attr);
+#endif
 }
 
 /* export 14: a spell's reach from the unit's cell marked (0x06072100) */
@@ -1293,8 +1390,8 @@ ORIG(0x06071E5C) s32 x012_dia_n(s32 r)
     return (s8)DIAMONDS[r * 8 + 4];
 }
 
-HELPER(0x06072640)
-ORIG(0x06072640) const s8 *x012_dia5_tab(void)
+HELPER(0x06076CC8)
+ORIG(0x06076CC8) const s8 *x012_dia5_tab(void)
 {
 #ifdef PLATFORM_PC
     static const s8 t[183] = {
@@ -1982,12 +2079,12 @@ ORIG(0x0607792C) s32 x012_unit_spells(s16 unit, s16 kind, spell_t *out)
     for (i = 0; i <= 2; i++, p += 2) {
         if (!SPELL_UGET(p)) continue;
         e = x002_spell_row_stub(SPELL_UGET(p));
-        if (!(e[1] == kind || kind == 4 || (SPELL_UGET(p) == 5 && !kind))) continue;
+        if (!(e[1] == kind || kind == 4 || (SPX_BEH(SPELL_UGET(p)) == 5 && !kind))) continue;
         if (e[3]) continue;
 #if OPT_SCENARIO_BANKS
         /* S2's battle 69: S1's characters (0-19) leave out spell 5 and take a level-4 spell as level 3 (S2 X012
          * 0x060779D4, 0x060779FE; S2_BATTLE_RULES.md case I) */
-        if (S2_BATTLE69() && unit <= 19 && SPELL_UGET(p) == 5) continue;
+        if (S2_BATTLE69() && unit <= 19 && SPX_BEH(SPELL_UGET(p)) == 5) continue;
 #endif
         out[n * 2] = SPELL_UGET(p);
         out[n * 2 + 1] = p[1];
@@ -2837,6 +2934,156 @@ ORIG(0x06075D0C) s32 x012_unit_move_to_group(s16 unit, u8 g, s16 sel)
  * the plus (5), the radius-2 diamond (13); 4 has no cells (everyone, in code) */
 #define AREAS     ((const u8 *)0x0607B9D8)
 
+#if ATTACK_AREA_A
+#include "area_text.h"      /* the notice's sentence (tools/decomp/gen_area_text.py from the wording) */
+#define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* X003 export 23: a message argument (value, kind: 1 a unit, 2 an item, 5 a number) */
+#define x003_msg_size       CALLF(0x06036968, void, (s32, s32 *, s32 *))   /* export 30: a message's size (w, h), its arguments kept */
+#define x003_say            CALLF(0x060368A8, void, (s32, s32, s32, s32))   /* export 14: a message (id, x, y, flags) */
+#define x014_miss_kind      CALLF(0x060883C0, s32, (s32))          /* the battle file's export 80: the kind of a unit's miss message (0 blocks, 1 dodges, 2 as 0) */
+/* (ATTACK_AREA mode A, the owner's CP7 of 3 Dec 2026) the battle map's notices for the other units a Cleave or Pierce weapon hit: the script
+ * X013's x013_area_hits wrote at the action's +0x20 (p; words, -1 ends: {10, unit} the unit now, {99, damage} a hit, {98} a miss, {36, unit} /
+ * {38, item} a message's arguments, {31, message} a message, x013_next_target's {32} {0, 20} {11} {0, 10} left alone; the damage was taken
+ * off by x013_area_apply) shown one after another, as the poison lines of x013_poison_tick are (x003_say at (0xA0, 0x98), the wait flag, a
+ * button or 60 frames): for a hit the owner's "{unit} took {damage} {Cleave / Pierce} damage from {attacker}!" (the codes of area_text.h
+ * at an address, which X003's x003_open takes for a message; a unit's name is the first argument of kind 1 set, the attacker's the
+ * second; two lines, the break marked by the generator, when it would be wider than the message window), for a miss the unit's own line
+ * 0x8CF / 0x8D0 (CP4 B), then the unit down's and the drops' lines. Reached by export 18 with spell -2 (unit the attacker, out the script).
+ * A helper (HELPER, in the dead tail of x012_list_spell_targets' neighbour) */
+#ifndef PLATFORM_PC
+#define AA_WIN_NEW      CALLF(0x06036824, u32, (s32, s32, s32, s32, s32))   /* X003 export 3: (centre x, y, inner w, h, kind) */
+#define AA_WIN_CLOSE    CALLF(0x0603683C, void, (u32))                   /* export 5 */
+#define AA_TEXT_AT      CALLF(0x060368D8, s32, (s32, u32, s32, s32))     /* export 18: a message at (x, y) of a window */
+#define AA_PARAMS_RESET CALLF(0x06036908, void, (void))                  /* export 22 */
+#define AA_STYLE_RESET  CALLF(0x06036920, void, (void))                  /* export 24 */
+#define AA_PAD_EDGE     (*(volatile u16 *)0x060214B0)                    /* pressed this frame */
+
+/* (CP8 B, CP10) lines {message, argument count, (value, kind) per argument} (n words) in one window on the battle map, the way Battle Skip's lines
+ * are (X003's own window, text and measure: bsk_show), each line where the scene's message window puts one (a line's height from its measure: the
+ * notice may be broken in two); adr, when not 0, is the one line's message as the address of its codes. The owner's CP10 "A)": the window closes
+ * as Battle Skip's (SK2) after the scene's Message Speed wait (X014 0x06099E74: {45, 30, 20, 10} frames for Slow..Fastest; Instant is Fastest's),
+ * a button sooner (10 frames at least, so a button held from the scene does not close it). A helper (HELPER, cut from the tail of x012_area_notes' slot) */
+HELPER(0x0607AB20)
+__attribute__((noinline, noclone))
+ORIG(0x0607AB20) void x012_area_lines(const s16 *l, s32 n, u32 adr)
+{
+    s32 j, k, w = 0, h = 0, m = 0, y = 0, sw, sh, hs[9];
+    const s16 *e = l;
+    u32 win;
+    for (; m < 9 && e < l + n; m++, e += 2 + 2 * e[1]) {
+        for (k = 0; k < e[1]; k++) x003_msg_arg_set(e[2 + 2 * k], e[3 + 2 * k]);
+        x003_msg_size(adr ? adr : e[0], &sw, &sh);
+        AA_PARAMS_RESET();
+        hs[m] = sh;
+        h += sh;
+        if (sw > w) w = sw;
+    }
+    win = AA_WIN_NEW(160, 204 - (h - 16) / 2, w + 8, h, 0);
+    AA_STYLE_RESET();
+    for (j = 0, e = l; j < m; j++, e += 2 + 2 * e[1]) {
+        for (k = 0; k < e[1]; k++) x003_msg_arg_set(e[2 + 2 * k], e[3 + 2 * k]);
+        AA_TEXT_AT(adr ? adr : e[0], win, 0, y);
+        y += hs[j];
+        AA_PARAMS_RESET();
+    }
+    for (k = 0; k < 10; k++) s1st_frame_wait(1);
+    k = GS[0xFC];
+    h = k < 1 ? 45 : k < 2 ? 30 : k < 3 ? 20 : 10;
+    for (k = 0; !(AA_PAD_EDGE & 0x0F00) && k < h; k++) s1st_frame_wait(1);
+    AA_WIN_CLOSE(win);
+    s1st_frame_wait(2);
+}
+#endif
+
+/* (CP8 B, CP9, CP10) after the last notice the gold of the monsters the other units' hits defeated, the script's head {97, gold}: the scene's own
+ * line 0x91D with the number in one window (x012_area_lines), the gold added to the force's (GS +12, at most 999,999). The other units' hits earn
+ * no EXP (CP9): no EXP line and no level-up window here. A helper (HELPER) */
+HELPER(0x0607AB40)
+__attribute__((noinline, noclone))
+ORIG(0x0607AB40) void x012_area_gold(s32 g)
+{
+    s16 l[4];
+    s32 v = *(s32 *)(GS + 12) + g;
+#ifdef PLATFORM_PC
+    x003_msg_arg_set(g, 5);
+    x003_say(0x91D, 0xA0, 0x98, 1);
+    (void)l;
+#else
+    l[0] = 0x91D; l[1] = 1; l[2] = g; l[3] = 5;
+    x012_area_lines(l, 4, 0);
+#endif
+    *(s32 *)(GS + 12) = v > 999999 ? 999999 : v;
+}
+
+HELPER(0x0607AB00)
+__attribute__((noinline, noclone))
+ORIG(0x0607AB00) s32 x012_area_notes(s32 sub, const s16 *p)
+{
+    u32 t[ART_MAX_WORDS];
+    u16 w[ART_MAX_WORDS * 4];
+    s16 g = 0, l[12];
+    s32 c, v, j, un = -1, kind = x012_weapon_area((s16)sub), ww, hh, na = 0;
+    while ((c = *p++) != -1) {
+        if (c == 97) {
+            g = p[0];
+            p++;
+        } else if (c == 10) {
+            un = *p++;
+        } else if (c == 99) {
+            v = *p++;
+#ifdef PLATFORM_PC
+            x003_msg_arg_set(un, 1);                    /* (SF3PC: X003 takes no address as a message: the game's own line until SF3PC chooses its words) */
+            x003_msg_arg_set(v, 5);
+            x003_say(0x8BE, 0xA0, 0x98, 1);
+            (void)ww; (void)hh; (void)t; (void)w; (void)j; (void)kind; (void)l; (void)na;
+#else
+            if (kind == 1) { ART_SET_CLEAVE((u8 *)t); } else { ART_SET_PIERCE((u8 *)t); }
+            for (j = 0; (w[j] = ((u8 *)t)[j]) != 0; j++) ;
+            x003_msg_arg_set(un, 1);
+            x003_msg_arg_set(v, 5);
+            x003_msg_arg_set(sub, 1);
+            x003_msg_size((s32)w, &ww, &hh);
+            AA_PARAMS_RESET();
+            if (ww > 300) w[kind == 1 ? ART_BREAK_CLEAVE : ART_BREAK_PIERCE] = 3;
+            l[0] = 0; l[1] = 3; l[2] = un; l[3] = 1; l[4] = v; l[5] = 5; l[6] = sub; l[7] = 1;
+            x012_area_lines(l, 8, (u32)w);
+#endif
+        } else if (c == 98) {                   /* a miss: the unit's own line, blocks or dodges (X014's kind of miss line, 2 as 0) */
+            v = x014_miss_kind(un);
+#ifdef PLATFORM_PC
+            x003_msg_arg_set(un, 1);
+            x003_say(0x8CF + (v == 2 ? 0 : v), 0xA0, 0x98, 1);
+#else
+            l[0] = 0x8CF + (v == 2 ? 0 : v); l[1] = 1; l[2] = un; l[3] = 1;
+            x012_area_lines(l, 4, 0);
+#endif
+        } else if (c == 36 || c == 38) {
+            v = *p++;
+#ifdef PLATFORM_PC
+            x003_msg_arg_set(v, c == 36 ? 1 : 2);
+#else
+            l[2 + na] = v;                      /* the line's arguments wait for its message (x012_area_lines sets them) */
+            l[3 + na] = c == 36 ? 1 : 2;
+            na += 2;
+#endif
+        } else if (c == 31) {
+            v = *p++;
+#ifdef PLATFORM_PC
+            x003_say(v, 0xA0, 0x98, 1);
+#else
+            l[0] = v; l[1] = na / 2;
+            x012_area_lines(l, 2 + na, 0);
+            na = 0;
+#endif
+        } else if (c == 0) {
+            p++;                                /* x013_next_target's waits for the scene ({32} {11} have no word) */
+        }
+    }
+    if (sub > 59) g = 0;                                        /* (a monster attacker's kills pay no gold: x013_results writes no EXP and gold command for it) */
+    if (g > 0) x012_area_gold(g);                               /* CP9 / CP10: the gold line of the map */
+    return 0;
+}
+#endif
+
 /* export 18: the units a spell's area (the level's area byte, row +5 + 4 (level - 1)) catches around the unit it is
  * aimed at. Area 4: every unit of that unit's own and allied sides (export 69 mode 1; spell type 3, row +0, also mode
  * 2). Areas 1-3: the area's cells on the map within each square's height difference of the unit's cell, through the
@@ -2846,16 +3093,54 @@ ORIG(0x06075D0C) s32 x012_unit_move_to_group(s16 unit, u8 g, s16 sel)
 ORIG(0x06072438) s32 x012_list_spell_targets(s16 unit, s16 sp, s16 level, s16 *out, const u16 *attr)
 {
     s16 buf[82], n = 0, k, i, x, y, h, nx, ny, d, v;
+#if ATTACK_AREA_A
+    if (sp == -2) return x012_area_notes(unit, out);   /* (CP7) the battle map's notices for the weapon's other units: out is the side script */
+#endif
+#if ATTACK_AREA_ON
+    u8 *e;
+    u32 area, type;
+    s8 wc[12];
+    s32 cnt;
+#else
     u8 *e = x002_spell_row_stub(sp);
     u32 area = e[5 + (level - 1) * 4], type = e[0];
+#endif
     const s8 *p, *q;
+#if ATTACK_AREA_ON
+    /* ATTACK_AREA: sp -1 is a weapon attack (level: the attacker's id, unit: the aimed unit). Its area is built as the cells of an
+     * area spell, around the aimed unit, and goes through the same loop below (x012_weapon_cells: the aimed unit's own cell, then
+     * Cleave's two cells beside it across the line from the attacker, or Pierce's one / two behind it; the aimed unit alone when it
+     * is not on a line the weapon may aim along or the weapon has no area). Only the attacker's enemies are listed (the
+     * collector's type-1 occupancy) */
+    if (sp < 0) {
+        area = 2;
+        type = 1;
+        cnt = x012_weapon_cells(level, unit, wc);
+        v = -1;
+    } else {
+        e = x002_spell_row_stub(sp);
+        area = e[5 + (level - 1) * 4];
+        type = e[0];
+        v = scene_hook30(unit, area, out, type, attr);
+    }
+#else
     v = scene_hook30(unit, area, out, type, attr);
+#endif
     if (v != -1) return v;
     if (area > 4) {
         *out = -1;
         return 0;
     }
     x012_occ_clear();
+#if ATTACK_AREA_ON
+    if (sp < 0) {
+        if (x012_field_s8(level, 31) || x012_field_s8(level, 40)) {
+            x012_occ_build(level, 2);
+            x012_occ_build(level, 1);
+        } else
+            x012_occ_build(level, x012_field_s8(level, 36) ? 1 : 2);
+    } else
+#endif
     if (type <= 2) x012_occ_build(unit, 1);
     else if (type == 3) x012_occ_build(unit, 3);
     if (area == 4 && type >= 1 && type <= 3) {
@@ -2866,8 +3151,17 @@ ORIG(0x06072438) s32 x012_list_spell_targets(s16 unit, s16 sp, s16 level, s16 *o
         x = x012_field_u8(unit, -4);
         y = x012_field_u8(unit, -2);
         h = x012_map_height(attr, x, y);
+#if ATTACK_AREA_ON
+        if (sp < 0) p = wc;
+        else {
+            p = *(const s8 **)(AREAS + (area - 1) * 8);
+            cnt = (s8)AREAS[(area - 1) * 8 + 4];
+        }
+        for (k = 0; k < cnt; k++) {
+#else
         p = *(const s8 **)(AREAS + (area - 1) * 8);
         for (k = 0; k < (s8)AREAS[(area - 1) * 8 + 4]; k++) {
+#endif
             q = p + k * 3;
             nx = q[0] + x;
             ny = q[1] + y;
@@ -2904,6 +3198,13 @@ ORIG(0x0607277C) s32 x012_best_attack_cell(s16 unit, s16 x, s16 y, s16 far, s16 
     s32 bx = -1, by = -1;
     s16 k, j, nx, ny, d, h, in;
     const s8 *fp, *np, *p, *q;
+#if ATTACK_AREA_ON
+    s32 wa = 0;
+    if (far & 0x100) {                           /* the weapon callers' mark: far | 0x100; a Cleave / Pierce weapon attacks from a line only */
+        far &= 0xFF;
+        wa = x012_weapon_area(unit);
+    }
+#endif
     near--;
     if (near < 0) near = 0;
     h = x012_map_height(attr, x, y);
@@ -2918,6 +3219,9 @@ ORIG(0x0607277C) s32 x012_best_attack_cell(s16 unit, s16 x, s16 y, s16 far, s16 
         if (d < 0) d = -d;
         if ((s16)x012_map_terrain(attr, nx, ny) == 10) continue;
         if (d > p[2]) continue;
+#if ATTACK_AREA_ON
+        if (wa && !x012_area_aims(wa, p[0], p[1])) continue;
+#endif
         in = 0;
         if (near > 0)
             for (j = 0; j < DIAMOND_N(near); j++) {
@@ -3043,17 +3347,20 @@ ORIG(0x060770EC) s32 x012_ai_spell_score(s16 caster, s16 sp, s16 level, s16 arg,
     s32 (*fn)(s32, s32, s32, s32);
     s16 total = 0, i, pw, hp;
     u8 *e;
+    s32 bs_ __attribute__((unused)) = OPT(EXTENDED_SPELLS) ? SPX_BEH(sp) : 0;       /* the id whose rules the spell follows (phase 4) */
+#define BSP (OPT(EXTENDED_SPELLS) ? bs_ : sp)
     fn = AI_SCORES[x012_field_u8(caster, 23) ? (s16)x012_field_u8(caster, -60) : 2];
     for (i = 0; i < n; i++) {
         e = x002_spell_row_stub(sp);
         pw = e[7 + (level - 1) * 4];
-        if ((u16)(sp - 38) <= 3 || sp == 45 || sp == 33 || sp == 43 || (u16)(sp - 52) <= 3 || (u16)(sp - 62) <= 3)
+        if ((u16)(BSP - 38) <= 3 || BSP == 45 || BSP == 33 || BSP == 43 || (u16)(BSP - 52) <= 3 || (u16)(BSP - 62) <= 3 || (OPT(EXTENDED_SPELLS) && SPX_SPLIT(sp)))
             pw = s1st_div(pw, n);
         hp = x012_hp_after(ids[i], pw);
         total += fn(ids[i], hp, caster, arg);
     }
     return total;
 }
+#undef BSP
 
 /* an action's score for the AI: sp -1 a weapon attack on target (0x06077048); else the spell's area around target
  * (export 18) scored by 0x060770EC; 0 when it catches nobody */
@@ -3525,7 +3832,12 @@ ORIG(0x06078B20) s32 x012_ai_move_to_attack(s16 unit, u16 *cost, u16 *attr, s16 
     s16 r[4], tgt, tx, ty;
     if (*(s16 *)0x0607BAE0 != 2) x012_unit_move_range(unit, cost, attr);
     switch ((u16)act[0]) {
-    case 0: x012_weapon_range(unit, &r[0], &r[1]); break;
+    case 0:
+        x012_weapon_range(unit, &r[0], &r[1]);
+#if ATTACK_AREA_ON
+        r[0] |= 0x100;
+#endif
+        break;
     case 1: x012_spell_reach(act[1], act[2], &r[0], &r[1]); break;
     case 2: x012_item_reach(((s16 *)x012_field(unit, -80))[act[1]], &r[0], &r[1]); break;
     case 3: x012_item_reach(((s16 *)x012_field(unit, -84))[act[1]], &r[0], &r[1]); break;
@@ -3597,6 +3909,9 @@ ORIG(0x06078D48) s32 x012_ai_strategy_weapon2(s16 unit, u16 *cost, u16 *attr, s1
     act[5] = -1;
     act[3] = 1;
     x012_weapon_range(unit, &r[0], &r[1]);
+#if ATTACK_AREA_ON
+    r[0] |= 0x100;
+#endif
     ty = x012_field_u8(best, -2);
     tx = x012_field_u8(best, -4);
     x012_best_attack_cell(unit, tx, ty, r[0], r[1], &r[2], &r[3], cost, attr);
@@ -3624,8 +3939,13 @@ ORIG(0x06074078) s32 x012_list_targets_for(s16 unit, s16 sp, s16 level, u16 *cos
         mode = t == 2 ? 1 : t == 3 ? 3 : 2;
     }
     n = x012_list_candidates(unit, buf, mode);
-    if (sp == -1) x012_weapon_range(unit, &r[0], &r[1]);
-    else x012_spell_reach(sp, level, &r[0], &r[1]);
+    if (sp == -1) {
+        x012_weapon_range(unit, &r[0], &r[1]);
+#if ATTACK_AREA_ON
+        r[0] |= 0x100;
+#endif
+    } else
+        x012_spell_reach(sp, level, &r[0], &r[1]);
     for (i = 0; i < n; i++) {
         if (mode != 1 && buf[i] == unit) continue;
         ty = x012_field_u8(buf[i], -2);
@@ -3801,7 +4121,7 @@ ORIG(0x06077B30) s32 x012_usable_items(s16 unit, s16 kind, s16 *out)
             if (!SPELL_ITEM(e, v) || (e[3] & 0x40) || (it[i] & 0x4000)) continue;
             tier = e[4] >> 5;
             if (tier && x002_nibble_stub(0xE6) >= tier) continue;
-            if (x002_spell_row_stub(SPELL_ITEM(e, v))[1] != kind && SPELL_ITEM(e, v) != 5) continue;
+            if (x002_spell_row_stub(SPELL_ITEM(e, v))[1] != kind && SPX_BEH(SPELL_ITEM(e, v)) != 5) continue;
             out[n++] = it[i];
         }
         return n;
@@ -3839,6 +4159,105 @@ ORIG(0x0607B840) void x012_vote_low_hp_pct(const s16 *ids, s16 n, s16 *votes)
 /* the last scores of the weapon and magic strategies (0x0607BAF8 + 2 k; k 2 never set here) */
 #define AI_STRATEGY_SCORE ((const s16 *)0x0607BAF8)
 
+#if OPT_FIX_STATUS_CASTERS
+/* ---- OPT_FIX_STATUS_CASTERS: S1's status-spell rule for an action slot of kind 5 (5 Dec 2026) ------------------------
+ * S1's X012 has the rule inline (0x0607B098); S2 and S3 call the battle scene's stub 34 for it instead (scene_hook34),
+ * and only the Premium Disc's X1BTLP02 / P03 supply one (a copy of S1's rule, P02 0x06060C64): every S2 / S3 battle's
+ * stub is the default that answers 0, so S3's kind-5 monsters (Chimera Sleep, Zai Ninja, Rainblood Bishop and High
+ * Shinobi Confuse; battles 313-333) never cast them. With the switch, a scene whose stub 34 is that default gets the rule
+ * here; one that supplies its own keeps it (called as before). */
+
+/* 1 when the battle scene's stub 34 (0x0605E198) is the default: its code, or its jump's (D001 402B 0009: mov.l
+ * @(4,pc),r0; jmp @r0; nop, the target word at +8), is rts; mov #0,r0 (000B E000). So in every S2 and S3 battle, the PD's
+ * but P02 and P03, and the S1 battles the port converts (tools/port/s1layout.py's default); anything else is the scene's */
+static inline __attribute__((always_inline)) s32 x012_hook34_empty(void)
+{
+    const u16 *s = (const u16 *)0x0605E198;
+    if (s[0] == 0xD001 && s[1] == 0x402B && s[2] == 0x0009)
+        s = *(const u16 *const *)0x0605E1A0;
+    return s[0] == 0x000B && s[1] == 0xE000;
+}
+
+/* S1's rule (the PD's P02 copy, 0x06060C64, the reference): the unit's status spells (x012_castable kind 1), each at the
+ * highest level its MP pays for, in its spell order; for Slow (8), Dispel (0xC), Confuse (0xD), Sleep (0xE) and Charm
+ * (0xF) the hostile units (x012_list_candidates mode 2; the unit itself skipped) in their order, the first one whose
+ * cell the spell's reach (x012_spell_reach) touches from a cell of the move range (x012_best_attack_cell) and that
+ * isn't already under it: Slow its agility change (+0x9D) not below 0; Dispel not silenced (+0xA1) and with MP (+0x84);
+ * Confuse (+0x9F), Sleep (+0x9E), Charm (+0xA4) clear. Then the action {1, spell, level, x012_list_spell_targets round
+ * that unit} and the path to the cell (x012_path_to), 1. None: 0 (the next action slot is tried). As in S1 and the PD,
+ * no check of the targets' resistance. In the dead tail of x012_deploy_monsters' slot (its C 852 bytes of 1,164; free
+ * since MAGIC_RANGE_DISPLAY's x012_ring_shade moved from 0x06075218 to x012_ai_magic's tail) */
+#if OPT_FIX_STATUS_CASTERS_ALL
+HELPER(0x06075278)                                  /* x012_status_slot's 0x60 bytes come first (below) */
+ORIG(0x06075278)
+#else
+HELPER(0x06075218)
+ORIG(0x06075218)
+#endif
+s32 x012_ai_status(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
+{
+    spell_t sp[8];
+    s16 list[74], far, near, cx, cy;
+    s32 n, m, i, j, id, lv, u;
+    const s8 *r;                                    /* the target's record + 0x80 */
+    n = (s16)x012_castable(unit, 1, sp, 1);
+    if (!n) return 0;
+    x012_unit_move_range(unit, cost, attr);
+    m = (s16)x012_list_candidates(unit, list, 2);
+    for (i = 0; m && i < n; i++) {
+        id = sp[i * 2];
+        lv = sp[i * 2 + 1];
+        if (id != 8 && (id < 0xC || id > 0xF)) continue;
+        x012_spell_reach(id, lv, &far, &near);
+        for (j = 0; j < m; j++) {
+            u = list[j];
+            if (u == unit) continue;
+            r = (const s8 *)x012_field(u, 0);
+            x012_best_attack_cell(unit, (u8)r[-4], (u8)r[-2], far, near, &cx, &cy, cost, attr);
+            if (cx < 0) continue;
+            if (id == 8 ? r[29] < 0                                     /* Slow */
+                : id == 0xC ? r[33] || !r[4]                            /* Dispel */
+                : r[id == 0xD ? 31 : id == 0xE ? 30 : 36])              /* Confuse, Sleep, Charm */
+                continue;
+            act[0] = 1;
+            act[1] = id;
+            act[2] = lv;
+            act[3] = x012_list_spell_targets(u, id, lv, act + 4, attr);
+            x012_path_to(unit, cx, cy, ctx, cost, attr);
+            return 1;
+        }
+    }
+    return 0;
+}
+#endif
+
+#if OPT_FIX_STATUS_CASTERS_ALL
+/* ---- OPT_FIX_STATUS_CASTERS_ALL: the monsters that know a status spell but have no status action (round 92 XS6b) -------
+ * Slot k of the unit's action slots (+0x54..+0x59) is the status slot when it is the LAST damage-magic slot (kind 1), the
+ * unit has no kind-5 slot (those run the rule as OPT_FIX_STATUS_CASTERS has it) and one of its three spells (+0x24) is
+ * Slow 8, Dispel 0xC, Confuse 0xD, Sleep 0xE or Charm 0xF. By rule, not by a list of ids: every monster of all four
+ * discs' X019 tables that qualifies (Masked Mage, Master and Skull Mage, Produn, S1's Aspinia Mage, the PD's 0x7F) does.
+ * x012_ai_action_slots tries the rule when that slot is picked and, when it finds nothing, goes on with the damage spell
+ * as before. A helper (HELPER, the start of x012_deploy_monsters' dead tail; x012_ai_status follows it) */
+HELPER(0x06075218)
+__attribute__((noinline, noclone))
+ORIG(0x06075218) s32 x012_status_slot(s16 unit, s16 k)
+{
+    const u8 *s = x012_field(unit, -44), *p = x012_field(unit, -92);
+    s32 i, last = -1, id;
+    for (i = 0; i < 6; i++) {
+        if (s[i] == 5) return 0;
+        if (s[i] == 1) last = i;
+    }
+    if (last != k) return 0;
+    for (i = 0; i < 3; i++, p += 2) {
+        id = SPELL_UGET(p);
+        if (id == 8 || (id >= 0xC && id <= 0xF)) return 1;
+    }
+    return 0;
+}
+#endif
+
 /* the monsters' action-slot strategy (third in every class list): a berserk unit (+0xA8) the weapon (export 61, 1 or
  * 0); a force member 0x060788A4; a monster up to 6 picks (0x060787B8 with its weights row +0x53; -1: 0) of an action
  * slot (+0x54..+0x59) whose kind is 0 the weapon, 1 magic (export 49 mode 0), 2 breath (mode 1), 3 scene hook 20, 4 an
@@ -3871,9 +4290,31 @@ ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *a
             continue;
         }
         if (c > 5) continue;
+#if OPT_FIX_STATUS_CASTERS_ALL
+        /* OPT_FIX_STATUS_CASTERS_ALL: the monster's status slot (x012_status_slot above) first tries the status rule as a kind 5
+         * (st bit 1: once a turn), and when it finds nothing the damage spell follows as before (below) */
+        if (c == 1 && !(st & 1) && x012_hook34_empty() && x012_status_slot(unit, k)) {
+            st |= 1;
+            c = 5;
+        }
+#endif
         k = c == 1 ? 2 : c == 2 ? 4 : c == 3 ? 0x20 : c == 4 ? 8 : 0x10;   /* the kind's bit */
         if (st & k) continue;
         st |= k;
+#if OPT_FIX_STATUS_CASTERS
+        if (c == 5 && x012_hook34_empty()) {       /* the scene supplies no status rule: S1's (above), at the same depth */
+            if (CALL5_PUSHED(x012_ai_status, unit, cost, attr, act, ctx) == 1) return 1;
+#if OPT_FIX_STATUS_CASTERS_ALL
+            if (!(st & 1)) continue;                /* a real kind-5 slot: the next pick */
+            c = 1;                                  /* the status slot found no one: its damage spell, as before */
+            k = 2;
+            if (st & k) continue;
+            st |= k;
+#else
+            continue;
+#endif
+        }
+#endif
         if (c <= 2) r = CALL6_PUSHED(x012_ai_magic, unit, cost, attr, act, ctx, c - 1);   /* magic, mode 0; 2: mode 1 (breath) */
         else r = CALL5_PUSHED(c == 3 ? (void *)scene_hook20 : c == 4 ? (void *)x012_ai_item : (void *)scene_hook34,
                               unit, cost, attr, act, ctx);

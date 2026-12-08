@@ -1261,5 +1261,18 @@
    ],
    "won": 28
   }
+ ],
+ "merges": [
+  {
+   "seq": 56,
+   "out": "S3",
+   "bank_out": 0,
+   "from": 30,
+   "to": 150,
+   "entry": "keep",
+   "action": "merge_all",
+   "force": 3,
+   "after": 55
+  }
  ]
 }

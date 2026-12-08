@@ -437,6 +437,19 @@ ORIG(0x060C15A8) void su_camp(u8 *buf, s32 op)
 }
 #endif
 
+#if OPT_SKILL_TREE && OPT_SAVE_UNIFIED
+/* (Skill Tree phase 2, 6 Dec 2026) the skill state's block: the cartridge's state into the file's block (a save), the block
+ * into the state or the state cleared (a Continue, a carry-over), the force's points set after a load (save_unified.h su_skill).
+ * Relinked layouts only (the Skill Tree is a 4 MB mod of the all-in-one and the single-scenario Definitives); its mark in the
+ * free tail of the relinked layout (x039_map.json "helpers") */
+HELPER(0x060C5A68)
+__attribute__((noinline, noclone))
+ORIG(0x060C5A68) void su_skill(u8 *buf, s32 op)
+{
+    su_skill_body(buf, op);
+}
+#endif
+
 /* (stage h) in pcm_cd_send_pos's dead tail (0x060C600C: its C 244 of 500 bytes) */
 HELPER(0x060C6104)
 __attribute__((noinline, noclone))
@@ -788,4 +801,27 @@ ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
 {
     return cfg_town_song(row);
 }
+#endif
+
+/* OPT_WEAPON_COLOURS (4 Dec 2026, wcr): the weapon colours' data (weapon_colours.h; 4,217 bytes from the build's own weapon_colours_gen.h) lives here, not in
+ * X014 (whose room it took: a real build stopped at S2's stage lists). X039 is resident from x002_main's first load to the ending, so every
+ * combat has it. Three HELPER sections the relinked layout places in X039's free parts (the marks follow the pin below inside the dead tail of
+ * pcm_obj_create's slot, which x039_single_refuses starts: 0x060C0584-0x060C05D4, 80 bytes), and x039_wc_head, a pin X014's wc_apply calls
+ * (WC_AT_HEAD) for the head that holds the tables' addresses. No file: the header does not exist and nothing is compiled */
+/* (4 Dec 2026, SF3PC) the define and the include stay outside the switch's arm, as in x014.c: a header included inside an arm may not
+ * name .orig. sections as literals (the PC's switch rewrite refuses it); with the switch off the header defines nothing */
+#define WC_DEFINE_DATA 1
+#include "weapon_colours.h"
+#if OPT_WEAPON_COLOURS
+#ifdef WC_ON
+HELPER(0x060C0584)
+HELPER(0x060C0590)
+HELPER(0x060C0594)
+HELPER(0x060C0598)
+__attribute__((noinline, noclone))
+ORIG(0x060C0584) const struct wc_head *x039_wc_head(void)
+{
+    return &wc_head;
+}
+#endif
 #endif
