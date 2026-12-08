@@ -228,23 +228,33 @@ def bestiary(R, a):
     and C pressed (emu/bestiary_test.py's way in); the main screen (its resistance row: the Poison icon in VDP1, as the status
     page's check) and the first entry's record, MAGIC tab (its element row: "Psn" eighth)"""
     h = R.h
-    at = R.request(a.bestiary, 0)
-    R.say(f'--- Bestiary: SYNTHETIC entry: scene row {a.bestiary} (an HQ with the bookcase) asked for from the owner\'s field (now {at}); '
-          f'the leader placed behind the bookcase facing it and C pressed (emu/bestiary_test.py\'s way in); the force and flags the save\'s own')
-    R.run(300)                                          # (9 Dec: the scene's entry walk and fade-in ran 600 frames here; bestiary_test.py waits 900)
-    gs = h.r32(0x0602A054)
-    lead = h.r32(0x0605C5B0 + 4 * h.read(gs + 0x100, 1)[0])
-    R.say(f'  leader object {lead:#x} at ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x} before the placement')
-    for _ in range(12):                                 # (written every frame for 12: a walk or a camera follow that moves the leader back is held off)
-        h.write(lead + 12, struct.pack('>i', 944 << 16))
-        h.write(lead + 20, struct.pack('>i', 975 << 16))
-        h.write(lead + 8, struct.pack('>H', 0x8000))
-        R.run(1)
-    R.say(f'  after the placement and 10 frames: ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x}')
-    R.shot('bestiary_bookcase')
-    h.hold('R', 4, 4)                                   # Saturn C: examine
-    R.run(300)
-    R.say(f'  after C and 300 frames: ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x}')
+    R.buttons_known()
+    st0 = h.state_bytes()
+    found = None
+    for row in dict.fromkeys([a.bestiary, 59, 69]):      # (9 Dec: S3 53 X1DST_J, then 59 X1FUTT_J and 69 X1BEERJI, the HQ rows the bookcase, blacksmith and HQ-menu proofs used on the Definitive image)
+        h.load_state(st0)
+        at = R.request(row, 0)
+        R.say(f'--- Bestiary: SYNTHETIC entry: scene row {row} (an HQ with the bookcase) asked for from the owner field (now {at}); '
+              f'the leader placed behind the bookcase facing it and C (the game own talk button) pressed; the force and flags the save own')
+        R.settle()                                      # (9 Dec: bookcase_play.py's way: the field loop idle 30 frames, not a fixed wait: an arrival event holds the leader)
+        gs = h.r32(0x0602A054)
+        lead = h.r32(0x0605C5B0 + 4 * h.read(gs + 0x100, 1)[0])
+        R.say(f'  leader object {lead:#x} at ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x} before the placement')
+        for _ in range(12):                             # (written every frame for 12: a walk or a camera follow that moves the leader back is held off)
+            h.write(lead + 12, struct.pack('>i', 944 << 16))
+            h.write(lead + 20, struct.pack('>i', 975 << 16))
+            h.write(lead + 8, struct.pack('>H', 0x8000))
+            R.run(1)
+        R.run(60)                                       # the camera catches up
+        R.say(f'  after the placement and 70 frames: ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x}')
+        R.shot(f'bestiary_bookcase_{row}')
+        for k in range(4):
+            R.tap(R.talk, 100); R.run(200)
+            found, facts, cols = vdp1(R, 'bestiary_main')
+            R.say(f'  C {k + 1}: leader ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}); icons drawn by VDP1: '
+                  f'{[ICON_NAMES[i] for i in sorted(found)] if found else "none"}')
+            if found: break
+        if found: break
     found, facts, cols = vdp1(R, 'bestiary_main')
     R.shot('bestiary_main')
     if found is None:
@@ -287,11 +297,27 @@ def battle(R, a, frames):
                     for t in first['targets']: h.write(rec(t) + 0x94, bytes([plant]))
                 got = turn_hits(h, first['unit'], first['spell'], 4000, R)
                 res[lab] = got
+                if plant is None: r0 = {t: s8(h.read(rec(t) + 0x94, 1)[0]) for t in first['targets']}
                 R.say(f'    {lab}: hits {[(hex(t), amt) for t, amt in got]}; targets\' +0x94 {[s8(h.read(rec(t) + 0x94, 1)[0]) for t in first["targets"]]}')
             x, y = dict(res['as it is']), dict(res['+0x94 = 50'])
             for t in x:
-                if t in y: R.say(f'    target {t:#x}: {x[t]} -> {y[t]} ({y[t] / x[t]:.2f} of it; half is 0.50, the rolls +-15 % of the power)'
-                                 if x[t] else f'    target {t:#x}: {x[t]} -> {y[t]}')
+                if t in y: R.say(f'    target {t:#x}: {x[t]} -> {y[t]} ({y[t] / x[t]:.2f} of it)' if x[t] else f'    target {t:#x}: {x[t]} -> {y[t]}')
+                if t in y and x[t] and t in r0:
+                    # X013 (x013_spell5_fx / RESISTED): power v scaled to (100 - resistance) * v / 100, then the amount is p + a/100 - b/100 with
+                    # a, b = random(p * 15) each: p +- up to 15 %. The second turn's random() arguments differ (p differs), so its rolls
+                    # differ even from the same seed: the ratio is (100-50)/(100-r0) = 0.5/0.95 = 0.53 only on average; the band is wider.
+                    # (a resistance from the weather option, restored friendships or a support of type 11 is not read here: 0 in this state)
+                    def band(v, r):
+                        p = (100 - max(-100, min(100, r))) * v // 100
+                        d = (p * 15 - 1) // 100
+                        return p - d, p + d
+                    fits = [v for v in range(1, 600) if band(v, r0[t])[0] <= x[t] <= band(v, r0[t])[1] and band(v, 50)[0] <= y[t] <= band(v, 50)[1]]
+                    ok = bool(fits)
+                    lo, hi = (min(band(v, 50)[0] for v in fits), max(band(v, 50)[1] for v in fits)) if fits else (0, 0)
+                    R.say(f'    X013: amount = (100 - resistance) * v / 100 +- 15 %: as it is (resistance {r0[t]}) {x[t]} and with 50 {y[t]} '
+                          f'{"fit one base power v in " + str((min(fits), max(fits))) + f"; at 50 that power deals {lo}..{hi}" if ok else "fit no base power v"}; '
+                          f'mean ratio {(100 - 50) / (100 - r0[t]):.2f}, widest band {0.5 * 0.85 / (0.95 * 1.15):.2f}..{0.5 * 1.15 / (0.95 * 0.85):.2f}')
+                    R.check(ok, f'SYNTHETIC branch: Poison resistance 50 deals {y[t]} (as it is {x[t]} at {r0[t]}): inside the 15 % rolls of X013 formula for one base power')
 
 
 def turn_hits(h, unit, spell, frames, R):
