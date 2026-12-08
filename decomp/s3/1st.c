@@ -10,6 +10,9 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the directory table's place (s1st_cd_init) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: Walcuray's level in the game state (CFG_WALCURAY) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_352: the TV mode, the window, VDP2 W0, the frame-buffer store */
+#include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the wish FPV_STATE off at a soft reset */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: s1st_ss_slot, s1st_ss_list (the accessor's HELPERs) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: s1st_bs_sparkle (the Temper sparkle's HELPER) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -229,6 +232,9 @@ ORIG(0x06010EDC) void s1st_frame_irq(void)
     if (MEM32(0x0602152C) && MEM8(0x06021525)) {
         if (PAD_HOLD == 0x0F00) {
             if (MEM8(0x06024600) != 1) {
+#if OPT_FIRST_PERSON_VIEW
+                MEM8(FPV_STATE) = 0;        /* the field's first person off: a soft reset skips the logo copy that clears it */
+#endif
                 for (i = 0; i <= 7; i++)
                     s1st_17CA8((u8)i);
                 s1st_14FE8();
@@ -1001,6 +1007,21 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
     s1st_09D0C(3, 5);
 }
 
+/* THE CARTRIDGE'S SET-UP, shared (6 Dec 2026, cart2): every cartridge user (RAMCART_CACHE, SPECIALS_CART, BANK_DIR_ON_CART,
+ * CART_CODE) is made ready by one routine, once at the boot (s1st_cd_init, before GFS: the directory table may sit there too).
+ * Sega's Saturn Technical Bulletin 47, "Extended RAM cartridge": the ID byte at 0x24FFFFFF reads 0x5C for the 4 MB one (0x5A
+ * the 1 MB, anything else none: then NOTHING more is read or written, the empty A-bus is left alone), 1 written as a word to
+ * the initialisation address 0x257EFFFE, the A-bus set register 0x25FE00B0 = 0x23301FF0 (CS0 and CS1 only), the refresh
+ * register 0x25FE00B8 = 0x13, then a write and read-back at both ends of the map's free top (0x227F0000, 0x227FFFFC: the map
+ * of cart_map.h ends there). Returns 1 when the cartridge is ready. The users that cannot work without it check the ID before
+ * their own use (BANK_DIR_ON_CART below: the system menu; spec_block_load: no load; CART_CODE_LOAD: no load) and the builder
+ * refuses them on the no-cartridge target. UNVERIFIED ON REAL HARDWARE (Beetle needs none of it) */
+#define CART_USERS      (OPT_RAMCART_CACHE || OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE)
+#if CART_USERS
+#include "cart_map.h"
+/* cart_setup(): cart_map.h */
+#endif
+
 #if OPT_RAMCART_CACHE
 /* RAMCART_CACHE (options.h; "4MB only"): the CD reads of the load queue served from the 4 MB RAM cartridge after the first
  * time. The cartridge is at A-bus CS0, cache-through 0x22400000-0x227FFFFF; 0x22400000-0x2243FFFF stay the other cartridge
@@ -1016,9 +1037,6 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
  * gives other files other extents, so a switch needs no flush) with the read's byte offset and bytes asked. Only reads into
  * work RAM, 4-byte aligned. Not on the cartridge (the ID byte is not 0x5C) or not set up: nothing here runs */
 #define RC_ID           MEM8(0x24FFFFFF)           /* the cartridge's ID byte: 0x5A 1 MB, 0x5C 4 MB, else none (Sega ST-TECH 47) */
-#define RC_INIT         MEM16(0x257EFFFE)          /* the cartridge's initialisation address: 1 written as a word */
-#define RC_ASR0         MEM32(0x25FE00B0)          /* SCU's A-bus set register */
-#define RC_AREF         MEM32(0x25FE00B8)          /* SCU's A-bus refresh register */
 #define RC_HDR          0x22440000
 #define RC_MAGIC        0x52434331                 /* 'RCC1' */
 #define RC_W(o)         MEM32(RC_HDR + (o))
@@ -1033,32 +1051,36 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 #define RC_REC(i)       (0x06024400 + (i) * 32)    /* 1ST's read records (the loader's, below) */
 #define RC_SLOT0        0x060237E4
 #define RC_READY()      (RC_ID == 0x5C && RC_W(0) == RC_MAGIC)
+#include "cart_map.h"
+_Static_assert(RC_HDR == CART_RC_ADDR && RC_END == CART_RC_END, "the read cache left its range in cart_map.h");
 
-/* the cartridge made ready, once at the boot (s1st_cd_init, before GFS: the directory table may sit there too): the ID
- * read, the initialisation word, the A-bus registers (Sega's Saturn Technical Bulletin 47, "Extended RAM cartridge":
- * ID check at 0x24FFFFFF, write 1 as a word to 0x257EFFFE, A-bus set register 0x25FE00B0 = 0x23301FF0 (CS0 and CS1
- * only), refresh 0x25FE00B8 = 0x13), then a write and read-back at both ends of the cache's room; the cache emptied.
- * Without a 4 MB cartridge it reads one byte and stops. UNVERIFIED ON REAL HARDWARE (Beetle needs none of it) */
+/* the cache emptied, once at the boot after the shared cartridge set-up (cart_setup above) has made the cartridge ready */
 static inline __attribute__((always_inline)) void rc_init(void)
 {
     u32 i;
-    if (RC_ID != 0x5C)
-        return;
-    RC_INIT = 1;
-    RC_ASR0 = 0x23301FF0;
-    RC_AREF = 0x13;
-    MEM32(RC_HDR + 0x80) = 0x12345678;
-    MEM32(RC_END - 4) = 0x9ABCDEF0;
-    if (MEM32(RC_HDR + 0x80) != 0x12345678 || MEM32(RC_END - 4) != 0x9ABCDEF0)
-        return;
     for (i = 0; i < 0x1300; i += 4)
         RC_W(i) = 0;
     RC_W(4) = RC_DATA;
     RC_W(0) = RC_MAGIC;
 }
-#define RC_INIT_CALL    rc_init()
+#endif
+
+/* the cartridge made ready (cart_setup), then each user's own start: the read cache emptied. A user that cannot work without
+ * the cartridge (CART_ONLY_USERS) cannot go on without it: back to the system menu, as GFS's own failure does (BANK_DIR_ON_CART:
+ * GFS's directory table is on the cartridge; the others: their readers would read the empty A-bus, ca4 / skn1: an address error
+ * at a special's name mark). CART_ONLY_USERS = the builder's CART_USER_SWITCHES (catalog.py: CART_CODE, CART_CODE_TEST,
+ * SPECIALS_CART, BANK_DIR_ON_CART; the Skill Tree, Extended Spells and the test bring CART_CODE in options.h). The read cache
+ * alone is NOT one: it checks the ID byte and works without the cartridge */
+#define CART_ONLY_USERS (OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE)
+#if CART_USERS
+#define CART_BOOT_CALL  do { if (cart_setup()) { CART_RC_INIT(); } else if (CART_ONLY_USERS) BIOS_RESET(); } while (0)
+#if OPT_RAMCART_CACHE
+#define CART_RC_INIT()  rc_init()
 #else
-#define RC_INIT_CALL
+#define CART_RC_INIT()  ((void)0)
+#endif
+#else
+#define CART_BOOT_CALL  ((void)0)
 #endif
 
 /* the loader set up: its queues and the 16 read records cleared, the 8 load slots emptied, GFS set up (9 open files,
@@ -1069,7 +1091,7 @@ static inline __attribute__((always_inline)) void rc_init(void)
 ORIG(0x06011B54) s32 s1st_cd_init(void)
 {
     s32 i;
-    RC_INIT_CALL;
+    CART_BOOT_CALL;
     MEM32(0x06021548) = 1;
     MEM32(0x060237DC) = 0;
     MEM32(0x060237D8) = 0;
@@ -1132,8 +1154,9 @@ ORIG(0x06011C28) void s1st_cd_close(void)
 #define RC_DEST_OK(to)      (!((to) & 3) && ((((u32)(to)) >> 20) == 0x002 || (((u32)(to)) >> 20) == 0x060))
 
 /* n bytes (a multiple of 4 on the cartridge side; the destination's last 1-3 bytes are written singly) between the
- * cartridge and work RAM through cache-through addresses, by long words (the cartridge is read and written whole
- * words only) */
+ * cartridge and work RAM by long words (the cartridge is read and written whole words only). The callers pass the
+ * cartridge and a finished read's RAM as cache-through addresses; a cache hit's work-RAM destination is passed at its
+ * CACHED address (RC_JOB_HIT, rcx1) */
 static inline __attribute__((always_inline)) void rc_copy_in(u32 d, u32 s, u32 n)
 {
     for (; n >= 4; n -= 4, d += 4, s += 4)
@@ -1145,8 +1168,11 @@ static inline __attribute__((always_inline)) void rc_copy_in(u32 d, u32 s, u32 n
     }
 }
 
-/* the entry (address) of the file's read in the cache, else 0 */
-static inline __attribute__((always_inline)) u32 rc_find(u32 id, u32 off, u32 req)
+/* the entry (address) of the file's read in the cache, else 0. A HELPER, not inlined at its three calls (ca2, 7 Dec 2026: with every
+ * cartridge switch on 1ST had no free part for one 10-byte function; the inlined copies of rc_find and rc_vs cost the bytes). It sits in
+ * the dead tail of the slot of the function at 0x06018000 (the spell slots' helpers 0x06018090 and 0x06018108 are in it too) */
+HELPER(0x06018120)
+ORIG(0x06018120) u32 rc_find(u32 id, u32 off, u32 req)
 {
     u32 d = MEM32(0x06024618) + id * 12, k0 = MEM32(d), k1 = MEM32(d + 4), e, i;
     for (i = 0; i < RC_NENT; i++) {
@@ -1158,7 +1184,8 @@ static inline __attribute__((always_inline)) u32 rc_find(u32 id, u32 off, u32 re
 }
 
 /* a file's virtual read-ahead (its address in the table), else 0 (see rc_lookup) */
-static inline __attribute__((always_inline)) u32 rc_vs(u32 id)
+HELPER(0x06018130)
+ORIG(0x06018130) u32 rc_vs(u32 id)
 {
     u32 i, v, dw = id + 1 ? MEM32(MEM32(0x06024618) + id * 12) : 0;
     for (i = 0; i < 16; i++) {
@@ -1320,11 +1347,17 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
         } else if (rcok && (MEM32(rec + 28) == 1 || MEM32(rec + 28) == 2) && bytes >= (s32)MEM32(rec + 12)) \
             rc_store(rec)                    /* a first read: kept before its callback may change it */
 #define RC_UNLESS_CACHED  if (!rcdone)
+/* THE COPY'S DESTINATION IS WRITTEN AT ITS CACHED ADDRESS (rcx1, 7 Dec 2026), not through the cache-through mirror (0x20000000 +) that the
+ * cartridge side and rc_store's reads use. The SH-2's 4 KB cache is write-through and does not allocate on a write miss: a store at the
+ * cached address updates a line the CPU holds and goes on to memory, so the CPU sees what was copied, as it does after GFS's own CPU
+ * copy. A store through the mirror leaves any line the CPU still holds for the destination stale: X014's model header (file 880
+ * at 0x060A0000, whose first 16-byte line the CPU held from an earlier read of that buffer) was parsed as 0x14, 3, 0x2400 instead of
+ * 0x800, 0x30C, 0x800, the first part was asked 0x2400 bytes and the stream fell out of step ("CD READ ERROR" 300 frames later). */
 #define RC_JOB_HIT        if (rcok && MEM32(rec + 28) >= RC_ENT) {  /* a file in the cache: copied from the cartridge, no disc read */ \
             u32 e = MEM32(rec + 28); \
             RC_W(12) = rec; \
             RC_W(16) = MEM32(e + 20); \
-            RC_W(20) = (MEM32(rec + 4) & 0x0FFFFFFF) | 0x20000000; \
+            RC_W(20) = MEM32(rec + 4) & 0x0FFFFFFF; \
             RC_W(24) = MEM32(e + 16); \
             RC_W(28) = MEM32(e + 16); \
             rchit = 1; \
@@ -2293,6 +2326,16 @@ static s32 s1st_sound_off(s32 id) __attribute__((section(".orig.0x060128E8"), no
 s32 s1st_sound_off(s32 id);                            /* (not built: the call is dropped with the switches off) */
 #define SOUND_ORDER
 #endif
+#if CFG_HAS_TOWNS && !(defined(PLATFORM_PC) || CFG_HAS_BSOUNDS || CFG_HAS_MSOUNDS || CFG_HAS_MAPSOUNDS)
+ORIG(0x060128E8) __attribute__((no_reorder)) void s1st_sound(s32 id);      /* (declared before s1st_town_keep: it stays the section's start) */
+#undef SOUND_ORDER
+#define SOUND_ORDER         __attribute__((no_reorder))
+#endif
+#if CFG_HAS_TOWNS
+static s32 s1st_town_keep(s32 id) __attribute__((section(".orig.0x060128E8"), noinline, used, no_reorder));
+#else
+s32 s1st_town_keep(s32 id);                            /* (not built: the call is dropped with the places off) */
+#endif
 
 /* a sound command queued: up to 0xFF on the music queue (dropped when it is the current music), the rest (jingles
  * 0x100-0x1FF, effects 0x200 up) on the effect queue; the queues locked meanwhile. (options2a) With a sound row's item, a
@@ -2309,6 +2352,8 @@ ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
     } else {
         if ((u32)id == SND_CUR(0))
             goto out;
+        if (CFG_HAS_TOWNS && s1st_town_keep(id))
+            goto out;
         w = 0x06023874;
         q = 0x06023880;
     }
@@ -2318,6 +2363,36 @@ ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
 out:
     SND_LOCK = 0;
 }
+
+#if CFG_HAS_TOWNS
+/* (Unbroken Music, Continues in towns; the owner, 3 Dec 2026, round 84 TM1 "anywhere that plays them": one rule for the rows
+ * and the scripts) a request for a place's song (0x1C HQ, 0x1D Blacksmith, 0x1E Pub, 0x13 Church) is dropped when that place
+ * is on (its bit of the options nibble, GS +0x118 high, differs from the build's default), another song plays on slot 0 and
+ * no battle runs (flag 0x103: a battle's cutscene keeps its own request); so a script's start of the song (a scene's
+ * s1st_sound_cmd, S1 X1MY_RM / X1RINOIN / X1RINO / X1YAKA3, S2 X1B_ROYA, ...) keeps the town's song like the arrival's
+ * row (X002 x002_town_song). Nothing playing (SND_CUR -1) plays it */
+static s32 s1st_town_keep(s32 id)
+{
+    s32 p = 0, x1;
+    u8 *g = (u8 *)MEM32(0x0602A054);
+    if (id == 0x1D)
+        p = 2;
+    else if (id == 0x1E)
+        p = 4;
+    else if (id == 0x1C)
+        p = 1;
+    else if (id == 0x13)
+        p = 8;
+    if (!(p & CFG_TOWNS_PRESENT) || SND_CUR(0) == (u32)-1)
+        return 0;
+    if (!((g[CFG_B_D] >> 4 ^ CFG_TOWNS_DEF) & p))
+        return 0;
+    if (CFG_FLAGS[0x103 >> 3] & 1 << (0x103 & 7))
+        return 0;
+    x1 = *(s16 *)(MEM32(0x06030260) + 16 * *(s16 *)(g + 16) + 2);
+    return !CFG_TOWN_EXEMPT_SCRIPT(x1);       /* (r85 TM5: a scene that is no building within a town keeps its own song) */
+}
+#endif
 
 #if defined(PLATFORM_PC) || CFG_HAS_BSOUNDS || CFG_HAS_MSOUNDS || CFG_HAS_MAPSOUNDS
 static s32 s1st_sound_off(s32 id)
@@ -2826,6 +2901,33 @@ ORIG(0x06017EB8) s32 s1st_wq_level(s32 id)
 }
 #endif
 
+#if OPT_SPELL_SLOTS
+/* OPT_SPELL_SLOTS (spell_slots.h): the accessor every reader of a unit's spells calls. In 1ST (5 Dec 2026; X003 until then, +248
+ * bytes that left FIRST_PERSON no room there): 1ST is loaded once at boot and resident for the whole game, wherever a reader runs
+ * (battle, field, HQ, the battle skip's overlay, the PD's X026). Slot k (0-7) of a unit: id | level << 16, 0 empty: the record's
+ * four (+0x24-+0x2B) for any unit, the class table's (4) and the record's extension (5 accessory, 6 Merchant, 7 Skill) for a
+ * character. In sl_cmd09's dead tail (the sound library's command 0x09, 0x06018000: slot 344 bytes, its C 144; the original is one
+ * function with no entry inside it, slot_refs finds no pointer into the slot): x002_record is X002's export 11, resident with
+ * every reader as with X003. A helper longer than its room goes to a free part with a jump here (hybrid.py --pack, the relink) */
+#define s1st_x002_record    CALLF(0x0602A084, u8 *, (s32))             /* X002 export 11: a unit's record */
+
+HELPER(0x06018090)
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
+ORIG(0x06018090) u32 s1st_ss_slot(s32 unit, s32 k)
+{
+    return ss_slot(unit, s1st_x002_record(unit), k);
+}
+
+/* the 8-entry list (spell_slots.h ss_list): list[k] = slot k {id, level} of a unit, 0 when empty; the number filled. The
+ * phase-2 menus draw their 2 x 4 boxes from it. Next to s1st_ss_slot in the same tail */
+HELPER(0x06018108)
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
+ORIG(0x06018108) s32 s1st_ss_list(s32 unit, ss_entry_t *list)
+{
+    return ss_list(unit, s1st_x002_record(unit), list);
+}
+#endif
+
 /* the word LZ decompressor (hand-written assembly in the original): flag words give 16 flags from the top (0: a
  * literal word, 1: a command word: offset in words << 5 | count - 2, copied from the output behind; 0 ends). A flag
  * word of 0 means 16 literal words, which the original copies by longs where both pointers allow it (the same
@@ -2850,6 +2952,36 @@ ORIG(0x06012FF8) s32 s1st_decompress(u32 src, u32 dst)
                 return 0;
             off = w >> 5;
             n = (w & 31) + 2;
+#if OPT_COMBAT_FAST_LOAD
+            /* the same words, with the reads of the output (about 9 cycles a halfword, the stores 1) cut: an offset of 1 repeats the word before, read once; else
+             * pairs read as one long from a 4-aligned source (a first single word when it is not: the source is then a word behind the output, so a pair
+             * read is only ever of words already stored) */
+            if (off == 1) {
+                u16 v = d[-1];
+                do {
+                    *d++ = v;
+                } while (--n);
+                continue;
+            }
+            if (off > 1) {
+                const volatile u16 *sp = d - off;
+                if ((u32)sp & 2) {
+                    *d++ = *sp++;
+                    n--;
+                }
+                while (n >= 2) {
+                    u32 x = *(const volatile u32 *)sp;
+                    d[0] = (u16)(x >> 16);
+                    d[1] = (u16)x;
+                    sp += 2;
+                    d += 2;
+                    n -= 2;
+                }
+                if (n)
+                    *d++ = *sp;
+                continue;
+            }
+#endif
             do {
                 *d = d[-off];
                 d++;
@@ -2875,6 +3007,30 @@ ORIG(0x06012FF8) s32 s1st_decompress(u32 src, u32 dst)
         flags = (u32)w << 16 | 0x8000;
     }
 }
+
+#if OPT_BLACKSMITH
+/* OPT_BLACKSMITH (blacksmith.h BS_SPARKLE; the owner's round 93 BS16, 6 Dec 2026: "the sparkle everywhere ... drawn over the icon"):
+ * a tempered item word's sparkle over its 24 x 24 icon at buf (24 bytes a row), on every screen that draws an item's icon from its
+ * word (X008, X011, X017, X021, X023, X024, X026, X027, the battle preparation). S3's Confuse spell icon (BS_SPARKLE_SPELL; the item
+ * icons' palette) unpacked from ITEM_CG.DAT at cg through the menus module's spell table (X021 / X011 data word 4, loaded wherever
+ * an item icon is drawn) into a buffer on the stack, its top-left 8 x 8's drawn pixels laid over the icon's top left, after the
+ * icon's own marks. An untempered word: nothing. In the dead tail of the sound library's sl_cmd10 (command 0x10, never called on
+ * S3; 0x06018D78: slot 360 bytes, its C 52; the original is one function with one rts, no word of any S3 module or scene file or
+ * of the S1, S2 and PD originals points inside the slot) */
+HELPER(0x06018DB0)
+__attribute__((noinline, noclone, optimize("no-tree-loop-distribute-patterns")))
+ORIG(0x06018DB0) void s1st_bs_sparkle(u8 *buf, s32 item, u32 cg)
+{
+    u8 spk[576];
+    u8 *s = spk;
+    s32 r, c;
+    if (!BS_TEMPERED(item)) return;
+    s1st_decompress(((const u32 *)MEM32(0x06068030))[BS_SPARKLE_SPELL] + 0x12A48 + cg, (u32)spk);
+    for (r = 0; r <= 7; r++, buf += 16, s += 16)
+        for (c = 0; c <= 7; c++, buf++, s++)
+            if (*s) *buf = *s;
+}
+#endif
 
 /* the next bit of s1st_decompress2's bit stream (16-bit words, a 0x8000 marker under the bits left) */
 static inline __attribute__((always_inline)) u32 dc2_bit(u32 *bits, const u16 **bp)
@@ -3049,8 +3205,13 @@ ORIG(0x06013814) void s1st_tex_reset(s32 kind)
  * is too long for its slot (280 bytes in 228) and stays the original's code in a packed build unless the shorter search lets it be placed:
  * with the switch off it is the original's code as before; the guard against option code in a kept function (hybrid.py --pack-keep) would
  * refuse the off build for an option that only makes a function quicker */
+/* OPT_COMBAT_FAST_LOAD: the search's walk along an occupied run, four entries a test (the same first free entry or the table's end: the loop leaves a group at the
+ * first entry of -1 and the single steps after it settle the exact place; entries past the end are read as the single walk would read them, never used). The
+ * texture map's first 1,500 entries are usually the walk, about 12 cycles an entry as single steps (87,000 steps and 2.1 V at a combat's start) */
+/* (3 Dec) one definition, the switch as a constant if: the PC build turns an #if around statements into an expression (?:) and failed */
+#define TEX_SKIP_OCCUPIED   { if (OPT_COMBAT_FAST_LOAD) while (p + 4 <= e && p[0] != -1 && p[1] != -1 && p[2] != -1 && p[3] != -1) p += 4; while (p < e && *p != -1) p++; }
 #if OPT_FIX_SLOWDOWN
-#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         while (p < e && *p != -1)                                                                                          p++;                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
+#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         TEX_SKIP_OCCUPIED                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
 #else
 #define TEX_ALLOC_FIRST_FIT
 #endif

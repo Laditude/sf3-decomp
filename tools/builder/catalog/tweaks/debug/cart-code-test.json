@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "cart-code-test",
+  "kind": "mod",
+  "status": "planned",
+  "order": 95,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "CART_CODE",
+    "CART_CODE_TEST"
+  ],
+  "cart_only": true,
+  "source": {
+    "type": "decomp-option",
+    "item": "CART_CODE_TEST"
+  },
+  "x-built": "6 Dec 2026 (cart1, the spells / skills plan's phase P1): the cartridge code block's proof. CART_CODE loads _CART.BIN (decomp/s3/cart_code.c, tools/decomp/cart_build.py) into the 4 MB RAM cartridge at 0x22424000 in x002_main; CART_CODE_TEST calls its test function at each turn's end in X013's x013_turn_end from the cartridge (cached and cache-through) and from a copy in work RAM-H, timed, and logs the results in the block's header (emu/cart_code_test.py reads them). No game change. decomp/include/cart_map.h.",
+  "x-open": "Real hardware is unproven: the cartridge's set-up runs only with ramcart-cache (RAMCART_CACHE's rc_init), and code fetched over the A-bus has not been timed on a Saturn."
+}

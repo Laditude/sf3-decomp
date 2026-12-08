@@ -1,6 +1,8 @@
 /* X1SHOP_T.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB_ADDR */
+#include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -175,7 +177,7 @@ ORIG(0x0606265C) undefined4 f_0606265C(undefined4 param_1,uint *param_2,int para
       iVar5 = *(int *)((*(volatile u32 *)0x0606803C) + *puVar2 * 4);
     }
     if ((param_5 == 2) || (param_5 == 4)) {
-      iVar5 = *(int *)((*(volatile u32 *)0x06068030) + *puVar2 * 4) + 0xfc86;
+      iVar5 = *(int *)(SPELL_ICON_TAB_ADDR(*(volatile u32 *)0x06068030) + *puVar2 * 4) + 0xfc86;
     }
     s1st_decompress(iVar5 + 0x2d0000,0x60be480);
     (*(code *)0x60680b4)(0x60be180,0x60be480,*puVar2 == 0);
@@ -293,10 +295,10 @@ LAB_06063328:
           return;
         }
         iVar5 = x002_get_unit_record(iVar2);
-        *(char *)(iVar5 + 0x78) = *(char *)(iVar5 + 0x78) + ' ';
+        CLS_TRY((u8 *)iVar5);
         iVar5 = x002_can_equip(iVar2,(u8)((uint)*(byte *)((*(volatile u32 *)0x0602A054) + 0x11c)));
         iVar3 = x002_get_unit_record(iVar2);
-        *(char *)(iVar3 + 0x78) = *(char *)(iVar3 + 0x78) + -0x20;
+        CLS_UNDO((u8 *)iVar3);
         if (iVar5 == 0) goto LAB_06063328;
         x003_msg_arg_set(iVar2,1);
         iVar5 = f_060618FC(0x979,0x5c);

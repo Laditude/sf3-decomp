@@ -830,6 +830,17 @@ Demon Breath, Iom Beam or Poison Blow showed an item's name. Now:
 - In the Definitive (PD content as a bank): the PD's stage records, pairs and effect blocks need a place in the bank file
   (they are in X014's data and EFFECT.BIN here); `BANK_PD_COMBAT` becomes a test of the active bank.
 
+**The Special Battles' combat stage (3 Dec 2026, branch pd-special-stage; PC Native's report: "the wrong combat background").** Two
+numbers in `x014_stage_of`'s lookup did not match the Standalone's: (1) the test `map == 0x16A` is the PD's file id of PD_MAP.MPD,
+but the Standalone's scene rows X1BTLP01-10 name the port's copy `_PM016A.MPD`, a file in an S3-only place (id 0x227 on the
+3 Dec build; game state +0x1A), so the pairs were never read: the build now gives the image's id in the flags (`BANK_PD_STAGE_MAP`,
+banks.h, default 0x16A; banks_build.py `pd_stage_map` from `standalone_plan`); (2) the PD's pairs {battle number, map} name its
+battles 0x79-0x7F and 0x23-0x25, but the port moves the PD's 0x79-0x7B to 0x26-0x28 (port_scenes.py SOURCES['PD'] `battle_ids`:
+they are S1's second visits too, and the ids key the won flags), so the scene rows give game state +0x18 = 0x26 for Special Battle 1:
+`pd_base.PD_BATTLE_MOVES` converts the pairs when the PD-made X014 is made. Without either, every Special Battle took record 0 (the
+default: stage file S3's 0x298, BTLENKEI entry 8). `tools/decomp/test_pd_stage.py` checks both against the port;
+`emu/pd_stage_test.py` measures the record chosen and the combat scene's VDP2 on any image or the original PD disc.
+
 ### 9.8 `PD_START_PROMOTED`: the new game at the second promotion (22 Nov 2026, round 20)
 
 The user (difference 43 follow-up): "Use the default promotion path / Jane level 10 also / As a switch". `OPT_PD_START_PROMOTED`

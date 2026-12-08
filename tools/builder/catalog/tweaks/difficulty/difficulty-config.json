@@ -14,6 +14,5 @@
     "type": "sf3sync"
   },
   "x-type": "Difficulty",
-  "x-decided": "13 Nov 2026 (the user, item sheet, Difficulty Order): a difficulty mod; the original's difficulty mechanics stay in the base game.",
-  "x-open": "What the menu sets (enemy attack and defence bonuses, AI, EXP, ...): to ask when the bug fixes and QoL questions are done."
+  "x-decided": "13 Nov 2026 (the user, item sheet, Difficulty Order): a difficulty mod; the original's difficulty mechanics stay in the base game. 26 Nov 2026 (the user, round 36/37, DECISIONS \"Difficulty Config\"): enemies only; HP/MP/Atk/Def/Agi as per cent of each enemy's value, HP/MP regen in flat points per turn; the AI row: Standard, Hard, Hardest, Insane (the engine's own levels) and Custom = Standard's AI with the page's modifier rows (four presets, Custom as the fifth); C1 \"a), only custom\", C2 \"A)\", C3 \"A) is correct\". The modifier rows (verbatim): All Stats -10/+10 buttons; HP/MP/Attack/Defence/Agility -50 to +100 in steps of 10; Luck and Move -5 to +5; HP Regen and MP Regen 0 to +5."
 }

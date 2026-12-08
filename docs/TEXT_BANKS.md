@@ -380,6 +380,17 @@ banks without an image. The text is English (the JP banks' base font draws ASCII
 |---|---|---|---|---|---|
 | `prison_hq` | S2 X5BTL211 (the port's `_2T02CA`; battles 211, 212, 221, 226) | 0x9B0 | `FIX_PRISON_GLITCH` | final (the user's wording, 20 Nov 2026) | It has been stored in headquarters (the game's term: S2 X52BALJI 0x9B0 "It shall be stored at headquarters"); was a draft until 20 Nov |
 
+### Lines at a shared id (`data/text/shared_lines.csv`, 2 Dec 2026)
+
+A line the engine's C shows in the banks of every scenario cannot be appended (the next id differs in every bank). `tools/text/shared_lines.py`
+puts it in place of a placeholder string every bank has at the same id: the weapon-type names 0x81B + type, where the translation leaves "?" for a type
+no item has (all 75 S3 banks except the four outliers with other layouts, every S1, S2 and PD port bank). A row: key, id, `was` (the placeholder's
+text; a bank holding any other text there keeps it), the switch whose code shows it, a status and the text. `tools/text/item_text.py` applies the rows
+of the switches that are on in its pass over every bank (spec token `+<key>` after the item text's own token: `item_text.switch_spec`, also what
+`recipes.item_text_spec` returns), encodes the bank again with its own fonts and lays it out tight. Rows: `rf_guard` 0x892 (RESTORED_FRIENDSHIPS, draft):
+"{0012} is guarding {0012}!{0006}", the Guard's message; the guard's and the defender's names are the two {0012} arguments set with
+`x003_msg_arg_set(unit, 1)` (decomp/s3/x007.c `x007_rf_guard`).
+
 ## 8. Open points
 
 - The scanner works on literals. Computed ids, the Arrow tables and any data-table ids need a

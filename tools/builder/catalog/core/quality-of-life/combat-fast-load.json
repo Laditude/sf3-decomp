@@ -22,6 +22,6 @@
   ],
   "x-type": "Battle",
   "x-decided": "1 Dec 2026 (the user's load-time priority, 30 Nov DECISIONS rounds 59-60: load times first, combat scenes first; different random outcomes from the changed timing are fine, no song starts at another time; the fade lengths are a separate question, LT1).",
-  "x-built": "1 Dec 2026 (branch combat-fast): engine switch COMBAT_FAST_LOAD (decomp/include/options.h; Definitive preset). X013 x013_action / x013_cast: three s1st_frame_wait(1) in the dark before X014's first command left out. Off: X013 byte-identical. The reciprocal-table skip and the exit reorder tried first were dropped (no measurable gain / glitch risk). docs/ENGINE_NOTES.md 'Combat entry: COMBAT_FAST_LOAD'.",
+  "x-built": "1 Dec 2026 (branch combat-fast): engine switch COMBAT_FAST_LOAD (decomp/include/options.h; Definitive preset). X013 x013_action / x013_cast: three s1st_frame_wait(1) in the dark before X014's first command left out. Off: X013 byte-identical. The reciprocal-table skip and the exit reorder tried first were dropped (no measurable gain / glitch risk). docs/ENGINE_NOTES.md 'Combat entry: COMBAT_FAST_LOAD'. 2 Dec 2026 (branch combat-entry-cpu): second part under the same switch, four 1ST routines of the scene set-up faster with the same output bytes (sgl_recip_table, fs_cpu_copy, s1st_tex_alloc walk, s1st_decompress back references); needs the relinked 1ST.",
   "x-open": "Measured on Beetle only (Work/runs/agents/2026-12-01_combatfast_handover.md has the runs)."
 }

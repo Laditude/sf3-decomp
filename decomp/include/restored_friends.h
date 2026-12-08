@@ -8,10 +8,27 @@
 
 static inline __attribute__((always_inline)) u32 rf_levels(s32 t)
 {
-    if (t >= 15 && t <= 16) return 0x08050301u;   /* Regen HP, Regen MP */
+    if (t >= 15 && t <= 16) return 0x06040201u;   /* Regen HP, Regen MP */
     if (t >= 17 && t <= 22) return 0x28190f08u;   /* Fire Resist, Ice Resist, Spark Resist, Wind Resist, Light Resist, Dark Resist */
-    if (t >= 23 && t <= 24) return 0x140c0804u;   /* Fire/Spark/Light Resist, Ice/Wind/Dark Resist */
+    if (t >= 23 && t <= 24) return 0x140c0804u;   /* F/S/L Resist, I/W/D Resist */
     return 0;
+}
+
+/* a type's name (types.csv, up to 16 ASCII characters) as the friendship tab draws it: the nonzero words of its text (the first character
+ * in the top byte) stored into nm[0..3], which the caller has cleared; nothing for a type above 24. Stores, not a table: no data sections */
+static inline __attribute__((always_inline)) void rf_name(s32 t, u32 *nm)
+{
+    if (t == 15) { nm[0] = 0x52656765u; nm[1] = 0x6e204850u; return; }   /* Regen HP */
+    if (t == 16) { nm[0] = 0x52656765u; nm[1] = 0x6e204d50u; return; }   /* Regen MP */
+    if (t == 17) { nm[0] = 0x46697265u; nm[1] = 0x20526573u; nm[2] = 0x69737400u; return; }   /* Fire Resist */
+    if (t == 18) { nm[0] = 0x49636520u; nm[1] = 0x52657369u; nm[2] = 0x73740000u; return; }   /* Ice Resist */
+    if (t == 19) { nm[0] = 0x53706172u; nm[1] = 0x6b205265u; nm[2] = 0x73697374u; return; }   /* Spark Resist */
+    if (t == 20) { nm[0] = 0x57696e64u; nm[1] = 0x20526573u; nm[2] = 0x69737400u; return; }   /* Wind Resist */
+    if (t == 21) { nm[0] = 0x4c696768u; nm[1] = 0x74205265u; nm[2] = 0x73697374u; return; }   /* Light Resist */
+    if (t == 22) { nm[0] = 0x4461726bu; nm[1] = 0x20526573u; nm[2] = 0x69737400u; return; }   /* Dark Resist */
+    if (t == 23) { nm[0] = 0x462f532fu; nm[1] = 0x4c205265u; nm[2] = 0x73697374u; return; }   /* F/S/L Resist */
+    if (t == 24) { nm[0] = 0x492f572fu; nm[1] = 0x44205265u; nm[2] = 0x73697374u; return; }   /* I/W/D Resist */
+    if (t == 13) { nm[0] = 0x47756172u; nm[1] = 0x64000000u; return; }   /* Guard */
 }
 
 #endif

@@ -3,8 +3,12 @@
  * "The party screen, X026"). Slots 0-3 are exports (0x06078000 + 12 k). The code is 0x06078030-0x0607D5E4, data after
  * it. Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
+#include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "config_page.h"   /* OPT_SORT_HQ_BY_LEVEL's order (CFG_SORT) */
+#include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon asks before the depot takes it (round 92 BS13 B) */
+#include "spell_slots.h"   /* OPT_SPELL_SLOTS: the face's four spells through the accessor (SS_ID, SS_LV) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 
 /* 1ST */
 #define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
@@ -125,7 +129,7 @@
 #define S_MAXMP             0x0607C8F0              /* "MAXMP" */
 
 /* the module's tables (after the code) */
-#define SPELL_ICONS         ((u32 *)(OPT_SCENARIO_BANKS ? BANK_X026_SPELL_ICONS : 0x0607D62C))     /* the spells' icons: offsets into 0x002E2A48 */
+#define SPELL_ICONS         ((u32 *)SPELL_ICON_TAB(OPT_SCENARIO_BANKS ? BANK_X026_SPELL_ICONS : 0x0607D62C))     /* the spells' icons: offsets into 0x002E2A48 */
 #define ITEM_ICONS          ((u32 *)(OPT_SCENARIO_BANKS ? BANK_X026_ITEM_ICONS : 0x0607D758))     /* the items' icons: offsets into 0x002D0000 */
 #define DOT_IMG             0x0607DC08              /* an 8 x 8 image */
 /* the depot's windows (in the module's data) */
@@ -491,10 +495,10 @@ ORIG(0x06078348) void x026_lists(void)
             for (i = 1; i < n; i++) {
                 id = a[i];
                 u8 *r = x002_record(id);
-                lv = r[0x13] + (r[0x78] > 31 ? 10 : 0) + (r[0x78] > 71 ? 20 : 0);
+                lv = r[0x13] + (CLS_GT31(CLS_REC(r)) ? 10 : 0) + (CLS_GT71(CLS_REC(r)) ? 20 : 0);
                 for (j = i - 1; j >= 0; j--) {
                     r = x002_record(a[j]);
-                    lj = r[0x13] + (r[0x78] > 31 ? 10 : 0) + (r[0x78] > 71 ? 20 : 0);
+                    lj = r[0x13] + (CLS_GT31(CLS_REC(r)) ? 10 : 0) + (CLS_GT71(CLS_REC(r)) ? 20 : 0);
                     if (low ? lj <= lv : lj >= lv) break;
                     a[j + 1] = a[j];
                 }
@@ -582,6 +586,26 @@ ORIG(0x06078554) void x026_grid_build(void)
         }
 }
 
+/* the face's four spells {id, level} from the record (+0x24..+0x2B); OPT_SPELL_SLOTS: slots 0-3 through the accessor (the HQ
+ * face shows four until phase 2) */
+#if OPT_SPELL_SLOTS
+#define FACE_SPELLS_FILL(f, id)                                                                                      \
+    do {                                                                                                             \
+        s32 k_;                                                                                                      \
+        for (k_ = 0; k_ < SS_SHOWN; k_++) {                                                                          \
+            (f)[36 + 2 * k_] = (u8)SS_ID(id, (u8 *)0, k_);                                                                 \
+            (f)[37 + 2 * k_] = SS_LV(id, (u8 *)0, k_);                                                                     \
+        }                                                                                                            \
+        (void)p;                                                                                                     \
+    } while (0)
+#else
+#define FACE_SPELLS_FILL(f, id)                                                                                      \
+        p = x026_rec_field(id, -92); f[36] = p[0]; f[37] = p[1];                                                     \
+        p = x026_rec_field(id, -92); f[38] = p[2]; f[39] = p[3];                                                     \
+        p = x026_rec_field(id, -92); f[40] = p[4]; f[41] = p[5];                                                     \
+        p = x026_rec_field(id, -92); f[42] = p[6]; f[43] = p[7]
+#endif
+
 /* a face record's icons: its two items (record +0x2C, +0x2E; X026's item icons, the broken mark on bit 14) and its
  * four spells (+0x24..+0x2B: the ids at +0x24, +0x26, +0x28, +0x2A) */
 #define ICONS_OF(list, n, err)                                                                                       \
@@ -596,10 +620,7 @@ ORIG(0x06078554) void x026_grid_build(void)
         f = FACES + k * 76;                                                                                          \
         *(s32 *)(f + 12) = *(s16 *)x026_rec_field(id, -84);                                                          \
         *(s32 *)(f + 16) = *(s16 *)(x026_rec_field(id, -84) + 2);                                                    \
-        p = x026_rec_field(id, -92); f[36] = p[0]; f[37] = p[1];                                                     \
-        p = x026_rec_field(id, -92); f[38] = p[2]; f[39] = p[3];                                                     \
-        p = x026_rec_field(id, -92); f[40] = p[4]; f[41] = p[5];                                                     \
-        p = x026_rec_field(id, -92); f[42] = p[6]; f[43] = p[7];                                                     \
+        FACE_SPELLS_FILL(f, id);                                                                                     \
         s1st_decompress(ITEM_ICONS[*(s32 *)(f + 12) & 0x1FF] + 0x002D0000, BUF);                                     \
         if (*(s32 *)(f + 12) & 0x1FF) x026_broken_mark(BUF, *(s32 *)(f + 12));                                     \
         *(s32 *)(f + 20) = s1st_handle_alloc();                                                                      \
@@ -642,6 +663,9 @@ ORIG(0x06078C40) void x026_broken_mark(u32 dst, u32 item)
             d += 16;
         }
     }
+#if OPT_BLACKSMITH
+    BS_SPARKLE(dst, item, BS_ITEM_CG);          /* a tempered weapon's sparkle top left (blacksmith.h; round 93 BS16) */
+#endif
 }
 
 /* the three windows: the party's, the reserve's, the member's */
@@ -908,6 +932,7 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
 ORIG(0x06079880) void x026_info_draw(s32 id)
 {
     s16 k;
+    LVL_L_DECL;                                 /* outside the #if: the PC turns option blocks into if blocks */
 
     id = (s16)id;
     x003_export6(WIN_INFO);
@@ -918,7 +943,12 @@ ORIG(0x06079880) void x026_info_draw(s32 id)
     x003_colour(4);
     x003_text_at(x026_rec_u8(id, -8) + 0x19F, WIN_INFO, 106, 0);
     x003_colour(6);
+#if OPT_FIX_LEVEL_LABEL                         /* "Lv" on the disc: an "L" built here (FIX_LEVEL_LABEL) */
+    LVL_L_SET();
+    x003_string(LVL_L_STR, WIN_INFO, 0xD2, 0);
+#else
     x003_string(S_LV, WIN_INFO, 0xD2, 0);
+#endif
     x003_number(x026_rec_u8(id, -109), 0, WIN_INFO, 0xE6, 0);
     x003_colour(14);
     x003_string(S_HP, WIN_INFO, 12, 20);
@@ -1398,6 +1428,15 @@ ORIG(0x0607ABC4) s32 x026_deposit(s32 msg, s32 arg)
                 x026_windows3_close();
                 break;
             }
+#if OPT_BLACKSMITH
+            /* a tempered weapon (blacksmith.h): the depot stores kinds, so it asks first (shared line 0x821, where the broken refusal
+             * would play); yes stores it untempered (the word's bit 12 goes with the cleared slot), no keeps it in the hands / bag */
+            if (BS_TEMPERED(w12) && x026_question(BS_STORE_MSG, 0x73)) {
+                x003_say_at(1);
+                x026_windows3_close();
+                break;
+            }
+#endif
             if (k <= 1) {
                 *(s16 *)(x002_record(who) + 44 + 2 * k) = 0;
                 x002_recompute(who);
@@ -1674,13 +1713,13 @@ ORIG(0x0607B7F4) s32 x026_panel_class(u32 win, s32 m, s32 item, s32 flag, s32 mo
     u8 *rec = x002_record(MEMBER_IDS[m]);
 
     WIN_CLEAR(win);
-    x003_text_at(rec[0x78] + 0x19F, win, 8, 9);
+    x003_text_at(CLS_REC(rec) + 0x19F, win, 8, 9);
     if (rec[0x13] <= 9) {
         x003_text_at(0xA7F, win, 8, 54);
         return 0;
     }
     x008_export10(win, 3, 32, 32, 5);
-    x003_text_at(rec[0x78] + 0x19F + 32, win, 8, 58);
+    x003_text_at(CLS_PROMO1(CLS_REC(rec)) + 0x19F, win, 8, 58);
     return 0;
 }
 
@@ -2115,6 +2154,9 @@ ORIG(0x0607C5F0) s32 x026_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
                 for (col = 0; col <= 7; col++, d++, s++)
                     if (*s) *d = *s;
         }
+#if OPT_BLACKSMITH
+        BS_SPARKLE(icon, item, BS_ITEM_CG);     /* a tempered weapon's sparkle top left, over the marks (blacksmith.h; round 93 BS16) */
+#endif
         if (rec[1] == -1)
             x026_icon_make(win, rec, (u32)icon, 0, 0x10000);
         else
@@ -2138,7 +2180,7 @@ ORIG(0x0607C8D0) s32 x026_sign(s32 v)
 ORIG(0x0607C8F8) s32 x026_promo_panel(s32 m)
 {
     s16 *pid = &MEMBER_IDS[m];
-    u8 *rec = x002_record(*pid), *cls;
+    u8 *rec = x002_record(*pid);
     u8 *g = x033_gains(*pid);
 
     if (!g) return 0;
@@ -2155,11 +2197,10 @@ ORIG(0x0607C8F8) s32 x026_promo_panel(s32 m)
     x003_msg_arg_set(MEMBER_IDS[m], 1);
     x003_text_at(0x137, WIN_P, 4, 0);
     x003_style_reset();
-    cls = rec + 120;
-    x003_text_at(*cls + 0x19F, WIN_P, 8, 20);
+    x003_text_at(CLS_REC(rec) + 0x19F, WIN_P, 8, 20);
     x008_export10(WIN_P, 3, 30, 48, 5);
-    x003_text_at(*cls + 0x19F + 32, WIN_P, 8, 58);
-    x003_text_at(*cls + 0x19F + 32, WIN_P, 8, 58);
+    x003_text_at(CLS_PROMO1(CLS_REC(rec)) + 0x19F, WIN_P, 8, 58);
+    x003_text_at(CLS_PROMO1(CLS_REC(rec)) + 0x19F, WIN_P, 8, 58);
     x003_style_reset();
     x003_string(S_MAXHP, WIN_P, 95, 0);
     x003_string(S_MAXMP, WIN_P, 95, 15);
