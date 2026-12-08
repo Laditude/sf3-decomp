@@ -226,7 +226,9 @@ def scene_check(target, sw, given, banks, env, eall, log, extra=()):
 def scene_line(disc, name, out):
     """(the report line of scene file NAME of DISC built into OUT, fits)"""
     p, r = os.path.join(out, name), os.path.join(out, 'relink', name)
-    if not os.path.isfile(p):
+    # (8 Dec 2026, O173) a file whose packed build refuses ("a function with switch code finds no place") writes no packed .BIN, only its
+    # report, while its relink is made (the image takes the relinked file): that is built, not "NOT BUILT"
+    if not os.path.isfile(p) and not os.path.isfile(r):
         return f'scene {disc} {name[:-4]}: NOT BUILT (see {os.path.join(out, "build.log")})', False
     rep = open(p + '.txt', encoding='utf-8', errors='replace').read() if os.path.isfile(p + '.txt') else ''
     head = rep.split('\n', 1)[0]
