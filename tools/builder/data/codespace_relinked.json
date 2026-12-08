@@ -1,11 +1,12 @@
 {
-"codespace_made": "2026-12-05T07:06:13",
+"codespace_made": "2026-12-07T22:26:09",
 "format": 1,
-"made": "2026-12-05T07:17:58",
+"made": "2026-12-07T22:26:25",
 "switches": [
 "BATTLE_TINTS",
 "BOOKCASE_ORDERED",
 "CAMERA_MEMORY",
+"CART_CODE",
 "COLOURED_FRIENDSHIPS",
 "COLOUR_BLIND_PALETTE=1",
 "COMBAT_FAST_LOAD",
@@ -13,6 +14,7 @@
 "DIFFICULTY_ALWAYS",
 "ENEMY_STATUS",
 "EXTENDED_SPECIALS",
+"EXTENDED_SPELLS",
 "FAST_AUTO_CURSOR",
 "FILM_END_S3=2",
 "FILM_LOGO_S3",
@@ -46,6 +48,7 @@
 "FIX_ITEM_COUNTER",
 "FIX_JULIAN_ITEMS",
 "FIX_KRAKEN_SLOW",
+"FIX_LEVEL_LABEL",
 "FIX_MAP_ANIMS",
 "FIX_MODEL_TEXTURE_COPY",
 "FIX_PARTS_POOL",
@@ -68,6 +71,8 @@
 "FIX_SND_SLOT_LRU",
 "FIX_SPRITES",
 "FIX_SPRITE_UNLOAD_SLOT",
+"FIX_STATUS_CASTERS",
+"FIX_STATUS_CASTERS_ALL",
 "FIX_STAT_CAP",
 "FIX_STORICH_CHICKEN",
 "FIX_SYNTESIS_KEY",
@@ -122,6 +127,8 @@
 "SAVE_UNIFIED",
 "SCENARIO_BANKS",
 "SCENE_REREAD_SKIP",
+"SKILL_JOIN_RANDOM=1",
+"SKILL_TREE",
 "SPRITE_PORTRAITS",
 "STRIP_DEBUG",
 "UNBROKEN_MUSIC",
@@ -136,8 +143,9 @@
 ],
 "units": {
 "1ST": {
-"c": 72404,
+"c": 72496,
 "keys": [
+"CART_CODE",
 "COMBAT_FAST_LOAD",
 "CONFIG_PAGE",
 "FIX_CD_STALL",
@@ -161,7 +169,7 @@
 "relax": 0,
 "reserved": 0,
 "room": 119676,
-"used": 115596
+"used": 115702
 },
 "X001": {
 "c": 1440,
@@ -172,31 +180,35 @@
 "used": 1432
 },
 "X002": {
-"c": 11460,
+"c": 11764,
 "keys": [
+"CART_CODE",
 "EXTENDED_SPECIALS",
+"EXTENDED_SPELLS",
 "FIX_ACID_BREATH_ELEMENT",
 "FIX_DEAD_GUESTS_LIST",
 "FIX_ITEM_COUNTER",
 "FIX_SLOWDOWN",
 "SAVE_UNIFIED",
 "SCENARIO_BANKS",
+"SKILL_TREE",
 "SPRITE_PORTRAITS",
 "UNBROKEN_MUSIC_BLACKSMITH=1",
 "UNBROKEN_MUSIC_CHURCH=1",
 "UNBROKEN_MUSIC_HQ=1",
 "UNBROKEN_MUSIC_PUB=1"
 ],
-"relax": 340,
+"relax": 332,
 "reserved": 432,
 "room": 11748,
-"used": 11412
+"used": 11620
 },
 "X003": {
-"c": 15512,
+"c": 15676,
 "keys": [
 "CONFIG_PAGE",
 "EXTENDED_SPECIALS",
+"EXTENDED_SPELLS",
 "FIX_GLYPH_OUTLINE",
 "FIX_TEXT_CODE_14",
 "FIX_TEXT_STREAMS_WAIT",
@@ -210,10 +222,10 @@
 "WEAPON_RANK",
 "WEAPON_TEXT=2"
 ],
-"relax": 244,
+"relax": 188,
 "reserved": 1544,
 "room": 16240,
-"used": 15476
+"used": 15696
 },
 "X005": {
 "c": 16698,
@@ -269,12 +281,14 @@
 "used": 29338
 },
 "X008": {
-"c": 24736,
+"c": 24804,
 "keys": [
 "CONFIG_PAGE",
+"EXTENDED_SPELLS",
 "FIX_EQUIP_USE_ITEM",
 "FIX_EQUIP_USE_SPEED",
 "FIX_FOUR_ICON_CURSOR",
+"FIX_LEVEL_LABEL",
 "HQ_BESTIARY",
 "S1_HQ_BOOKCASE",
 "SCENARIO_BANKS",
@@ -284,7 +298,7 @@
 "relax": 624,
 "reserved": 0,
 "room": 27284,
-"used": 24376
+"used": 24444
 },
 "X009": {
 "c": 20248,
@@ -306,27 +320,31 @@
 "used": 12152
 },
 "X012": {
-"c": 39754,
+"c": 40654,
 "keys": [
 "COLOUR_BLIND_PALETTE=1",
 "CONFIG_PAGE",
 "EXTENDED_SPECIALS",
+"EXTENDED_SPELLS",
 "FIX_SLOWDOWN",
+"FIX_STATUS_CASTERS",
+"FIX_STATUS_CASTERS_ALL",
 "MAGIC_RANGE_DISPLAY",
 "SCENARIO_BANKS",
 "WEAPON_COLOURS"
 ],
-"relax": 988,
+"relax": 964,
 "reserved": 0,
 "room": 46436,
-"used": 38830
+"used": 39754
 },
 "X013": {
-"c": 24170,
+"c": 24534,
 "keys": [
 "COLOURED_FRIENDSHIPS",
 "COMBAT_FAST_LOAD",
 "EXTENDED_SPECIALS",
+"EXTENDED_SPELLS",
 "FIRE_THAW",
 "FIX_BLAZE_THAW",
 "FIX_BOSS_RULES",
@@ -345,10 +363,10 @@
 "STRIP_DEBUG",
 "WEAPON_COLOURS"
 ],
-"relax": 692,
+"relax": 684,
 "reserved": 1920,
 "room": 25072,
-"used": 23526
+"used": 23918
 },
 "X014": {
 "c": 64960,
@@ -374,12 +392,14 @@
 "used": 66236
 },
 "X015": {
-"c": 7420,
-"keys": [],
+"c": 7408,
+"keys": [
+"FIX_LEVEL_LABEL"
+],
 "relax": 84,
 "reserved": 0,
 "room": 9104,
-"used": 7348
+"used": 7336
 },
 "X016": {
 "c": 3156,
@@ -392,22 +412,25 @@
 "used": 3096
 },
 "X017": {
-"c": 21172,
+"c": 21660,
 "keys": [
 "ENEMY_STATUS",
 "EXTENDED_SPECIALS",
+"FIX_LEVEL_LABEL",
 "FRIENDSHIP_COUNTER=1",
 "RESERVES_IN_TOWN",
 "RESISTANCE_ICONS",
 "SCENARIO_BANKS",
+"SKILL_JOIN_RANDOM=1",
+"SKILL_TREE",
 "SPRITE_PORTRAITS",
 "WEAPON_RANK",
 "WEAPON_XP"
 ],
-"relax": 212,
+"relax": 160,
 "reserved": 0,
 "room": 22404,
-"used": 21200
+"used": 21736
 },
 "X018": {
 "c": 3321,
@@ -528,13 +551,14 @@
 "X026": {
 "c": 19242,
 "keys": [
+"FIX_LEVEL_LABEL",
 "SCENARIO_BANKS",
 "WEAPON_RANK"
 ],
-"relax": 380,
+"relax": 384,
 "reserved": 0,
 "room": 21932,
-"used": 19238
+"used": 19234
 },
 "X027": {
 "c": 14042,
@@ -549,55 +573,62 @@
 "used": 13942
 },
 "X031": {
-"c": 3424,
+"c": 3632,
 "keys": [
 "EXTENDED_SPECIALS",
 "FIX_GAROSH_GROWTH",
-"FIX_STAT_CAP"
+"FIX_STAT_CAP",
+"SKILL_JOIN_RANDOM=1",
+"SKILL_TREE"
 ],
-"relax": 76,
+"relax": 80,
 "reserved": 0,
 "room": 4044,
-"used": 3348
+"used": 3552
 },
 "X032": {
-"c": 23470,
+"c": 23478,
 "keys": [
+"FIX_LEVEL_LABEL",
 "FIX_SAVE_DIR_ROOM",
 "FIX_SAVE_LIST_FACES",
 "SAVE_UNIFIED",
 "SCENARIO_BANKS",
+"SKILL_TREE",
 "WEAPON_RANK"
 ],
-"relax": 336,
+"relax": 348,
 "reserved": 0,
 "room": 24980,
-"used": 24198
+"used": 24194
 },
 "X033": {
-"c": 3456,
+"c": 3664,
 "keys": [
 "EXTENDED_SPECIALS",
 "FIX_GAROSH_GROWTH",
 "FIX_STAT_CAP",
 "PD_START_PROMOTED",
 "SAVE_UNIFIED",
-"SCENARIO_BANKS"
+"SCENARIO_BANKS",
+"SKILL_JOIN_RANDOM=1",
+"SKILL_TREE"
 ],
-"relax": 76,
+"relax": 80,
 "reserved": 0,
 "room": 4044,
-"used": 3428
+"used": 3632
 },
 "X035": {
-"c": 2528,
+"c": 2540,
 "keys": [
+"FIX_LEVEL_LABEL",
 "SCENARIO_BANKS"
 ],
-"relax": 20,
+"relax": 24,
 "reserved": 0,
 "room": 2840,
-"used": 2552
+"used": 2560
 },
 "X039": {
 "c": 19112,
@@ -608,16 +639,18 @@
 "FIX_PCM_RETURN",
 "SAVE_UNIFIED",
 "SCENARIO_BANKS",
+"SKILL_JOIN_RANDOM=1",
+"SKILL_TREE",
 "UNBROKEN_MUSIC_BLACKSMITH=1",
 "UNBROKEN_MUSIC_CHURCH=1",
 "UNBROKEN_MUSIC_HQ=1",
 "UNBROKEN_MUSIC_PUB=1",
 "WEAPON_COLOURS"
 ],
-"relax": 576,
+"relax": 624,
 "reserved": 0,
 "room": 29264,
-"used": 26030
+"used": 26510
 },
 "X044": {
 "c": 20744,

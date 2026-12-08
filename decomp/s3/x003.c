@@ -13,6 +13,7 @@
 #include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
 #include "config_page.h"   /* (options2a) Text Pause (x003_expand) and Instant, Message Speed 4 (x003_task) */
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the sky outdoors in the field's first person (FPV_ACTIVE, FP2) */
+#include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: x003_spell_x, the extra row's reader for X013, X012 and X008 (phase 4) */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
@@ -2068,6 +2069,27 @@ __attribute__((noinline, noclone))
 ORIG(0x06038710) s32 x003_spec_in_list(s32 id, const u8 *list)
 {
     return spec_in_list(id, list);
+}
+#endif
+
+#if OPT_EXTENDED_SPELLS
+/* OPT_EXTENDED_SPELLS (docs/EXTENDED_SPELLS.md, phase 4): the extra row of a spell past 73, read for X013's, X012's and X008's id-keyed sites
+ * (registry_spells.h SPX_*: behaves as, animation spell and level, split flag, after-hit status; spell_x's f codes). Here, in the dead tail
+ * of x003_task's slot after FIRST_PERSON's helpers, as X013's tails have no room for a body at every site and X003 is resident wherever the
+ * three modules run */
+HELPER(0x06038850)
+__attribute__((noinline, noclone))
+ORIG(0x06038850) s32 x003_spell_x(s32 id, s32 f)
+{
+    return spell_x(id, f);
+}
+
+/* phase 5: the menu icon table (registry_spells.h SPELL_ICON_TAB): the block's 128 entries, or the module's own table the caller passes */
+HELPER(0x06038898)
+__attribute__((noinline, noclone))
+ORIG(0x06038898) const u32 *x003_spell_icons(const u32 *game)
+{
+    return spell_icon_table(game);
 }
 #endif
 

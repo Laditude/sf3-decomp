@@ -4,7 +4,7 @@
 SEQ bank: u16 song count, u32 offsets. Song: u16 resolution, u16 tempo-event count, u16 data offset,
 u16 tempo-loop offset, tempo events {u32 step, u32 us per beat}, then events from the data offset:
 notes (status < 0x80, 5 bytes), 0x81 reference {u16 offset from the data start, u8 count}, 0x82 loop,
-0x83 end, 0x88-0x8F step extensions, Bx/Ax 4 bytes, Cx/Dx/Ex 3 bytes. Tone bank select is control
+0x83 end, 0x88-0x8B gate extensions and 0x8C-0x8F time (step) extensions, Bx/Ax 4 bytes, Cx/Dx/Ex 3 bytes. Tone bank select is control
 change 0x20; program change Cx.
 
 TON: u16 offsets {mixer, velocity, PEG, PLFO tables, voice 0, voice 1, ...} (the first offset / 2 is
@@ -79,8 +79,17 @@ def timing(d, so):
         # starts where the loop does, CASTTEI, ENDING, PIANOL; soundlib.tempo_map)
         dt, us = struct.unpack_from('>II', d, so + 8 + 8 * i); tm.append((a, us)); a += dt
     base = so + be16(d, so + 4)
-    marks, t = [], 0
+    marks, t, text = [], 0, 0
+    TIME_EXT = {0x8C: 0x100, 0x8D: 0x200, 0x8E: 0x800, 0x8F: 0x1000}   # the drivers' table (SF3 2.2.0 0x5542, SW 1.28 0x502E)
     def step(p):
+        # the 0x8C-0x8F prefixes' sum goes into the step of the event after them (gate prefixes 0x88-0x8B: none)
+        nonlocal text
+        s = d[p]
+        if s in TIME_EXT: text += TIME_EXT[s]; return 0
+        if 0x88 <= s <= 0x8B: return 0
+        r, text = step0(p) + text, 0
+        return r
+    def step0(p):
         s = d[p]
         if s < 0x80: return d[p + 4]
         if s == 0x82: return d[p + 1]

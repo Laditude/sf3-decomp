@@ -463,7 +463,7 @@ Built (stage b, `OPT_SAVE_UNIFIED`, `decomp/include/save_unified.h`; the model a
 | +0x496C | 14 | the leader's name (the file menu's row, the directory comment; Ch7 saves have Synbios as leader) |
 | +0x497A | 3 x 14 | the heroes' names (characters 0, 7, 20: the only names a player gives, `x032_names_new_game`) |
 | +0x49A4 | 24 | the place's name (24 Nov 2026, format 2; round 19, 3): the save's scene in its own scenario's names, ASCII, 0-ended (`su_place`: the active bank's from its bank file, else the text's message `BANK_PLACE_MSG` + scene) |
-| +0x49BC | | the build's blocks, each {id, version, u16 size} + data: the storage block (stage h), the continuation record (§11.1.2, stage g; id 3), the campaign block (the Synchronology: id 2, built 25 Nov 2026, §11.1.4), a content mod's block |
+| +0x49BC | | the build's blocks, each {id, version, u16 size} + data: the storage block (stage h), the continuation record (§11.1.2, stage g; id 3), the campaign block (the Synchronology: id 2, built 25 Nov 2026, §11.1.4), the Skill Tree's block (id 4, version 1, u16 540: the 60 characters' 9 bytes, the last block, content byte +16 bit 0; Skill Tree phase 2, 6 Dec 2026; ENGINE_NOTES "The Skill Tree's state"), a content mod's block |
 
 **18,876 bytes, 326 internal-memory blocks** (S3's original 24,344, 421; 18,852 before the place name). The first 0x35D8 bytes are S3's layout as it
 is, so X002 still writes and reads them verbatim and the list reads the game state where it always did.
