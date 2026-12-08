@@ -35,6 +35,7 @@ CHARS, MONS = 0x06033BE0, 0x0602BAA0
 ACT_ATTACKER, ACT_SPELL, ACT_LEVEL, FX_CODE = 0x06087E84, 0x06087E8A, 0x06087E94, 0x06087E7E
 X014_BASE, X014_STATE, EF_CODE, X014_FXPTR = 0x06088000, 0x0609A524, 0x0609D36C, 0x06088588
 BLOCK_AT, BLOCK_CODE = 0x06048D00, 0x3000           # the block's first 12 KB: code in every block of the three
+BLOCK_READ = 90                                      # frames from the combat's start when the block's code is read: it has landed by +40 in both flows
 SLOT = {0x05: 46, 0x0B: 1, 0x1E: 27}                 # the base spells' blocks (x014_effect_slot)
 # the rows (fx_looks.h) of the looks the default pairs use: (block, look) -> (sites, mode, stops); sites: (CRAM word, count) each
 SITES = {46: {1: (0x200, 128), 2: (0x180, 128)}, 1: {1: (0x200, 128), 2: (0x180, 128)}, 27: {1: (0x180, 128)}}
@@ -192,7 +193,7 @@ def play_code(h, blob, code, frames, every, span, out, tag, head):
         if start is None: continue
         d = f - start
         if ran is None and x014 and h.r16(EF_CODE) != 0xFFFF: ran = h.r16(EF_CODE)
-        if d == 30: blk = h.read(BLOCK_AT, BLOCK_CODE)
+        if d == BLOCK_READ: blk = h.read(BLOCK_AT, BLOCK_CODE)   # not at 30: the enemy cast's block lands in RAM between +30 and +35 (fx1e)
         if d % every == 0 and d <= span:
             h.save_state(tmp)
             s = beetle.sections(tmp)
