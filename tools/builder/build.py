@@ -107,6 +107,15 @@ def main():
         sel.setdefault('settings', {}).setdefault(item, {})[sid] = v
     plan = server.make_plan(sel, s)
     if plan.get('template') != a.template: sys.exit(f'{a.template}: no such template')
+    # (8 Dec 2026, O150) --disable only removes an item from the template's defaults: a locked item (Core, the template's own
+    # includes, an Extension or Framework item a chosen item needs) is put back by the plan, so it used to build the same image
+    # with no message. Now an error that names the item and the reason.
+    kept = [i for i in a.disable if i in (plan.get('locked') or [])]
+    if kept:
+        cat = server.get_catalog()
+        sys.exit('--disable ' + ', '.join(kept) + f': locked on in the {a.template} template (Core items, the template\'s own items and the '
+                 'Extensions or Framework items a chosen item needs cannot be switched off). To build without ' + ', '.join(f'{cat.items[i]["name"]} ({i})' for i in kept)
+                 + ' use a template that does not include it, or leave out the item that needs it.')
     print(f'template {plan["template"]} (recipe {plan.get("recipe")}), {len(plan["switches"])} switches: {",".join(plan["switches"])}')
     for d in plan['discs']:
         print(f'  disc {d["slot"]}: {d.get("path")} ({d.get("have")}){"" if d["ok"] else " - " + d["why"]}')
