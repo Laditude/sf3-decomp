@@ -3617,7 +3617,8 @@ def extra_files(a, replace, rep):
     sys.path.insert(0, HERE)
     import option_index
     idx = option_index.index()
-    blocks = sorted({b for n in sw for b in (idx.get(n) or {}).get('effects', [])})
+    import effects_all
+    blocks = effects_all.blocks(list(sw), idx)         # (8 Dec 2026) every block with EFFECTS_FROM_C
     if blocks:
         out = os.path.join(BANKS, 'effect_' + SCEN.lower())
         if os.path.isdir(out): shutil.rmtree(out)
@@ -3634,7 +3635,7 @@ def extra_files(a, replace, rep):
         write_cflags(out, flags.split())
         open(os.path.join(out, 'blocks.txt'), 'w', encoding='utf-8', newline='\n').write(' '.join(blocks) + '\n')
         rep.append('EFFECT.BIN: blocks ' + ', '.join(blocks) + ' rebuilt with '
-                   + ', '.join(sorted(n for n in sw if (idx.get(n) or {}).get('effects'))))
+                   + ', '.join(sorted(n for n in sw if (idx.get(n) or {}).get('effects') or n == effects_all.SWITCH)))
     snd = sorted(n for n in sw if n.startswith('FIX_SND_'))
     if snd:
         sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
