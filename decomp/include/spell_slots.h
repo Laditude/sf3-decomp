@@ -173,8 +173,15 @@ SS_INL s32 ss_list(s32 unit, const u8 *r, ss_entry_t *list)
 /* 1ST's HELPERs (1st.c s1st_ss_slot / s1st_ss_list: in the dead tail of the sound library's sl_cmd09, whose C no switch changes) */
 #define SS_SLOT_AT          0x06018090
 #define SS_LIST_AT          0x06018108
+#if OPT_CART_CODE && !defined(PLATFORM_PC)
+/* with the cartridge code block in the build the accessor is the block's (cart_code.c entries 5-6; the cartridge is there or the boot resets) and 1ST
+ * has no HELPERs: their 248 bytes stay free parts for 1ST's relink (8 Dec 2026, ssr2) */
+#define SS_GET(unit, k)             CART_CALL(cart_ss_slot, u32, (s32, s32))((s32)(unit), (s32)(k))
+#define SS_LIST(unit, list)         CART_CALL(cart_ss_list, s32, (s32, ss_entry_t *))((s32)(unit), (list))
+#else
 #define SS_GET(unit, k)             CALLF(SS_SLOT_AT, u32, (s32, s32))((s32)(unit), (s32)(k))
 #define SS_LIST(unit, list)         CALLF(SS_LIST_AT, s32, (s32, ss_entry_t *))((s32)(unit), (list))
+#endif
 #define SS_ID(unit, r, k)           ((spell_t)SS_GET(unit, k))
 #define SS_LV(unit, r, k)           ((u8)(SS_GET(unit, k) >> 16))
 #define SS_EXT_SET(unit, k, id, lv) ss_ext_set((s32)(unit), (s32)(k), (u32)(id), (u32)(lv))

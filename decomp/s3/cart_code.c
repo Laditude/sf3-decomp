@@ -28,6 +28,28 @@ CART_FN void cart_sk_clear(void) { sk_clear(); }                              /*
 CART_FN void cart_sk_clear(void) { }
 #endif
 
+/* entries 5-6 (ssr2, 8 Dec 2026): Spell Slots' accessor with the cartridge in the build: 1ST's two HELPERs (248 bytes of the sound library's
+ * dead tail, which its relink needs as free parts) are not compiled then, and SS_GET / SS_LIST (spell_slots.h) call these. Same bodies */
+#if OPT_SPELL_SLOTS
+#include "spell_slots.h"
+CART_FN u32 cart_ss_slot(s32 unit, s32 k) { return ss_slot(unit, CALLF(0x0602A084, u8 *, (s32))(unit), k); }
+CART_FN s32 cart_ss_list(s32 unit, ss_entry_t *list)
+{
+    s32 k, n = 0;
+    u32 v;
+    for (k = 0; k < 8; k++) {
+        v = cart_ss_slot(unit, k);
+        list[k].id = (spell_t)v;
+        list[k].lv = (u8)(v >> 16);
+        if ((spell_t)v) n++;
+    }
+    return n;
+}
+#else
+CART_FN u32 cart_ss_slot(s32 unit, s32 k) { (void)unit; (void)k; return 0; }
+CART_FN s32 cart_ss_list(s32 unit, void *list) { (void)unit; (void)list; return 0; }
+#endif
+
 #define CART_ENTRY_(name)       (u32)name,
 
 /* the header (cart_build.py writes +8, the bytes used) and the table */

@@ -125,7 +125,9 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(skill_tab)                /* 1: the status window's SKILL tab (skill_tab.h; OPT_SKILL_TREE; a stub without it) */ \
     X(cart_spell_row_ext)       /* 2: the 20-byte row of a spell id 74-127 (registry_spells.h spell_row_ext; OPT_EXTENDED_SPELLS; a stub without it) */ \
     X(cart_spell_rows_install)  /* 3: the Extended Spells' rows copied in from the block's tail (registry_spells.h; a stub without it) */ \
-    X(cart_sk_clear)            /* 4: the skill state on the cartridge cleared (skill_state.h sk_clear; OPT_SKILL_TREE; a stub without it) */
+    X(cart_sk_clear)            /* 4: the skill state on the cartridge cleared (skill_state.h sk_clear; OPT_SKILL_TREE; a stub without it) */ \
+    X(cart_ss_slot)             /* 5: a unit's spell slot k, id | level << 16 (spell_slots.h ss_slot; OPT_SPELL_SLOTS; a stub without it) */ \
+    X(cart_ss_list)             /* 6: a unit's 8-entry slot list (spell_slots.h ss_list; OPT_SPELL_SLOTS; a stub without it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };
