@@ -1336,7 +1336,10 @@
  * accessory's item modifier 17), 6 the Merchant slot and 7 the Skill slot (kept). Slots 5-7 of a character live in the
  * record's extension, 6 bytes a character in a reservation of 1ST's relinked room (SS_EXT_AT, docs/RAM_SLACK.md). 1ST's two
  * HELPERs s1st_ss_slot (0x06018090) and s1st_ss_list (0x06018108, the 8-entry list) answer every reader: X007, X008, X011,
- * X014, X017, X021, X026, the battle skip's overlay and the PD's X026. With only today's four slots filled the game plays as
+ * X014, X017, X021, X026, the battle skip's overlay and the PD's X026. A third HELPER, s1st_ss_acc (0x0601832C, sl_cmd85's dead tail),
+ * holds x002_recompute's accessory-spell code (8 Dec 2026, ssr1: with every cartridge switch on, X002 was 124 bytes over its region;
+ * 1ST had 1,396 spare; the Extended Spells' spell row and rows install and the Skill Tree's clear moved there too, spell_slots.h,
+ * registry_spells.h, skill_state.h). With only today's four slots filled the game plays as
  * without it; the menus show the eight boxes in phase 2 */
 #ifndef OPT_SPELL_SLOTS
 #define OPT_SPELL_SLOTS 0
