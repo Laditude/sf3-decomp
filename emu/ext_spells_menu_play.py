@@ -99,10 +99,8 @@ def main():
             st = os.path.join(a.out, nm + '.state'); h.save_state(st)
             tx = textures(st)
             r.say(f'{nm}: {len(tx)} sprites of 24 x 24')
-            for src, px, x, y in tx:
-                ids = pic.get(px)
-                what = ', '.join(f'{i} {names.get(i, "game")}' for i in ids) if ids else 'unknown (no spell picture)'
-                r.say(f'     texture {src:#07x} at ({x},{y}): {what}')
+            # 8 Dec 2026 (xs6d): the 24x24 sprites' VRAM words are 0x00XX colours (16 bits a pixel, 1152 bytes), not the plan's 576 index bytes, so
+            # they equal no plan picture whatever is drawn: the picture itself is the check here; the stream check is the sh2emu test's
             if not a.keep: os.remove(st)
         else:
             r.tap({'MENU': 'B', 'OK': 'R', 'BACK': 'A'}.get(tok, tok), 10)
