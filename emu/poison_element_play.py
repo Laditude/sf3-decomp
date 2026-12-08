@@ -24,8 +24,7 @@ amounts side by side (the same state: the same seed; the rolls are 15 % of a dif
 The run ends after --casts Poison casts, when the battle is over, at a fault or after --frames. OUT/report.txt.
 --fill on|off: the load's Poison fill (x002_load, POISON_ELEMENT; the owner's SPL9), right after the save is loaded: each of the 60
 character records' base Ice, Wind and Dark (+0x1E, +0x20, +0x22) give the formula's value (tools/data/poison_res.py); with the switch
-('on') base Poison +0x23 must equal it for every character, and the current +0x94 must carry the same modifier as Dark's (+0x94 - +0x23
-= +0x93 - +0x22); without it ('off') +0x23 is the save's own, 0 for every character (a save made before the mod).
+('on') base Poison +0x23 must equal it for every character, and the current +0x94 must be +0x23 (x002_recompute: only a Poison item modifier or status +0x9B add to it, not Dark's equipment); without it ('off') +0x23 is the save's own, 0 for every character (a save made before the mod).
 --bestiary ROW (an image with HQ_BESTIARY; 7 Dec 2026, the owner's round 95, 2A): the HQ scene row asked for from the field (SYNTHETIC,
 labelled; S3 53 X1DST_J), the leader placed behind the bookcase facing it and C pressed (emu/bestiary_test.py's way in): the main
 screen's resistance row (the Poison icon in VDP1, as --status checks it; OUT/bestiary_main.png) and the first entry's record, MAGIC tab
@@ -122,14 +121,18 @@ def savefill(R, a):
         want = v if a.fill == 'on' else 0
         # on: the recompute carries Dark's modifier to Poison (cur - base == cur_dark - dark); off: the save's own bytes, which predate the
         # mod: base 0 and current 0 (a Dark modifier from equipment does not reach +0x94 there: mrg8 8 Dec, character 0's +20 Dark)
-        ok = (base == want and cur - base == cur_dark - dark) if a.fill == 'on' else (base == 0 and cur == 0)
+        # 9 Dec (psnfix): not Dark's modifier. x002_recompute adds an item's modifier of the SAME stat (kind 16 for Poison, +0x94) and the
+        # status +0x9B (+30); an item's Dark modifier (kind 15) goes to +0x93 only (characters 0, 3, 10 ... wear Dark gear). So +0x94 = base
+        # (+30 under +0x9B, clamped), as the code writes it
+        exp_cur = max(-100, min(100, base + (30 if r[0x9B] else 0)))
+        ok = (base == want and cur == exp_cur) if a.fill == 'on' else (base == 0 and cur == 0)
         bad += not ok
         if v or not ok: rows.append(f'  character {c:2d}: base Ice {ice}, Wind {wind}, Dark {dark} -> formula {v}; base Poison +0x23 {base}, '
                                     f'current +0x94 {cur} (Dark +0x22 {dark} / +0x93 {cur_dark}){"" if ok else "  WRONG"}')
     for ln in rows[:24]: R.say(ln)
     if len(rows) > 24: R.say(f'  ... {len(rows) - 24} more')
     R.check(not bad, f'fill {a.fill}: {60 - bad} of 60 characters as expected ({nz} with a non-zero formula value; '
-            + ('base Poison = the average of Dark, Wind and Ice, current +0x94 following it' if a.fill == 'on'
+            + ('base Poison = the average of Dark, Wind and Ice, current +0x94 = base (no Poison equipment or status)' if a.fill == 'on'
                else "base Poison 0, the save's own") + ')')
 
 
@@ -228,15 +231,20 @@ def bestiary(R, a):
     at = R.request(a.bestiary, 0)
     R.say(f'--- Bestiary: SYNTHETIC entry: scene row {a.bestiary} (an HQ with the bookcase) asked for from the owner\'s field (now {at}); '
           f'the leader placed behind the bookcase facing it and C pressed (emu/bestiary_test.py\'s way in); the force and flags the save\'s own')
+    R.run(300)                                          # (9 Dec: the scene's entry walk and fade-in ran 600 frames here; bestiary_test.py waits 900)
     gs = h.r32(0x0602A054)
     lead = h.r32(0x0605C5B0 + 4 * h.read(gs + 0x100, 1)[0])
-    h.write(lead + 12, struct.pack('>i', 944 << 16))
-    h.write(lead + 20, struct.pack('>i', 975 << 16))
-    h.write(lead + 8, struct.pack('>H', 0x8000))
-    R.run(10)
+    R.say(f'  leader object {lead:#x} at ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x} before the placement')
+    for _ in range(12):                                 # (written every frame for 12: a walk or a camera follow that moves the leader back is held off)
+        h.write(lead + 12, struct.pack('>i', 944 << 16))
+        h.write(lead + 20, struct.pack('>i', 975 << 16))
+        h.write(lead + 8, struct.pack('>H', 0x8000))
+        R.run(1)
+    R.say(f'  after the placement and 10 frames: ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x}')
     R.shot('bestiary_bookcase')
     h.hold('R', 4, 4)                                   # Saturn C: examine
     R.run(300)
+    R.say(f'  after C and 300 frames: ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x}')
     found, facts, cols = vdp1(R, 'bestiary_main')
     R.shot('bestiary_main')
     if found is None:
