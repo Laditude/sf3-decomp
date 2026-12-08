@@ -54,7 +54,7 @@ def main():
     open(os.path.join(out, f'switches_{mode}.txt'), 'w').write('\n'.join(sw) + '\n')
     os.makedirs(work, exist_ok=True)
     job = Job()
-    extra = []
+    extra = ['--layout']        # (8 Dec 2026, O118) the files placed where their reads happen, as recipes.s3_base_run since P13 (25 Nov)
     if sw:
         fm = recipes.films_mod()           # (26 Nov 2026) the Films section's switches (ALLTEST_EXTRA=FILM_NONE, FILM_END_S3=2 ...)
         fdiscs = {'S3': CUE}
