@@ -9,6 +9,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon sells for 1.5 x (BS_SALE) */
 #include "wide_ids.h"      /* OPT_WIDE_SHOPS: the shop id's sidecar (docs/WIDE_IDS.md) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -307,7 +308,7 @@ ORIG(0x0607892C) NO_TABLES s32 x023_icons4_draw(u32 win, s32 *list, s32 x, s32 y
         if (mode == 1 || mode == 3)
             src = ITEM_ICONS21[*it];
         if (mode == 2 || mode == 4)
-            src = ((u32 *)MEM32(0x06068030))[*it] + 0x12A48;
+            src = ((u32 *)SPELL_ICON_TAB(MEM32(0x06068030)))[*it] + 0x12A48;
         s1st_decompress(src + 0x002D0000, BUF_ICON);
         x021_icon_compose(BUF_FRAME, BUF_ICON, *it == 0);
         if (mode == 1 || mode == 3)

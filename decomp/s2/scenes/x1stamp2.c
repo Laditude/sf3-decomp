@@ -471,7 +471,7 @@ ORIG(0x0605F030) undefined4 f_0605F030(void)
   s1st_task_add(FN(0x0606061C),0x100);
   s1st_task_add(FN(0x0605E4F8),0x100);
   s1st_task_add(FN(0x0605E5C0),0x100);
-  s1st_task_add(0x605ea98,0x100);
+  s1st_task_add(FN(0x0605EA98),0x100);
   f_0605EE2C();
   s1st_task_add(FN(0x0605EFD8),0x100);
   return 0;

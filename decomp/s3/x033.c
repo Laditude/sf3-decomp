@@ -12,6 +12,7 @@
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "save_global.h"   /* OPT_SAVE_UNIFIED: SF3GLOBAL's options for a new campaign (stage i) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
+#include "skill_state.h"   /* OPT_SKILL_TREE: sk_gained (+1 point a level through EXP) */
 
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
@@ -466,9 +467,12 @@ ORIG(0x06078D2C) s16 *x033_exp_check(s32 c)
     s16 *u = 0;
     if (*e > 99) {
         u = x033_level_up(c);
-        if (u)
+        if (u) {
             *e = (u8)(*e - 100) * 7 / 10;
-        else
+#if OPT_SKILL_TREE
+            sk_gained(c, e - 0x95);                 /* 1 skill point (skill_state.h) */
+#endif
+        } else
             *e = 99;
     }
     return u;

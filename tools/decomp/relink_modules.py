@@ -1116,6 +1116,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
             res = dict(secs)
             for it in range(RELAX_TRIES):
                 sz = section_sizes(elf)
+                for _ in range(3):                     # (8 Dec 2026, dcp7) objdump -h of the same file sometimes lists fewer sections (st5's
+                    if all(n in sz for n in res): break    # X025, dcp7's S1 switches-off X017: KeyError '.orig.0x0608875C'): read again
+                    sz = section_sizes(elf)
                 if it == 0:                            # (each no bigger than unrelaxed: the first layout holds them)
                     res = {n: (sz[n], al) for n, (s, al) in res.items()}
                 else:
@@ -1126,7 +1129,14 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 new = link(place)
             else:
                 raise RelinkError(f'relaxation: the sections\' sizes did not settle in {RELAX_TRIES} layouts')
-            sz = section_sizes(elf)
+            # (7 Dec 2026, st6) `sz` is the settled link's sizes already (the loop broke on them). st5's S2 switches-off fitcheck
+            # died here with KeyError '.orig.0x0607800C' (X025) from a second objdump of that same file; the same relink then
+            # passed four times. Read again only if a section is missing, and name it instead of a KeyError
+            lost = [n for n in secs if n not in sz]
+            if lost:
+                sz = section_sizes(elf)
+                lost = [n for n in secs if n not in sz]
+                if lost: raise RelinkError(f'the relaxed link {elf} lacks {len(lost)} of the module\'s sections ({lost[:3]}): objdump lists {len(sz)}')
             secs = {n: (sz[n], al) for n, (s, al) in secs.items()}
             relaxed = (unrelaxed, sum(v[0] for v in secs.values()), it)
         img = os.path.join(work, 'c.bin')

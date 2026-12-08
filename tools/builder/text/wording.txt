@@ -319,6 +319,10 @@ item.carry-item-shift-fix.changes	Carried item counts follow their own item when
 item.carry-item-shift-fix.description	When a new game starts from a finished save, the game turns the items you carried into the new game's items. It reads each count one item too early, so every carried count lands on the next item (20 Large Mithril become Small Mithril, the carry list's items get the wrong flags, and the rest are sold at the wrong item's price). The fix reads each item's own count.
 item.carry-item-shift-fix.name	Carried item counts
 item.carry-item-shift-fix.summary	Items carried over from a finished game arrive as the right items.
+item.cart-code-test.changes	A test function runs from the 4 MB RAM cartridge at the end of every battle turn (4MB only; developers)
+item.cart-code-test.description	For developers. The build puts a small block of new code on the disc; the game loads it into the 4 MB RAM cartridge when it starts, and at the end of every turn in battle it runs a test function from the cartridge and from the console's own memory, times both and notes the results where a test can read them. The game plays exactly as without it, only the end of a turn takes a little longer.\n\nNeeds the 4 MB RAM cartridge: without it the test does nothing. Not tested on a real Saturn.
+item.cart-code-test.name	Cartridge code test (developer)
+item.cart-code-test.summary	A developer test: new code is loaded into the 4 MB RAM cartridge and called at the end of every turn in battle. Nothing in the game changes.
 item.changing-weather.description	After every battle you finish, the weather is rolled again: clear 70 %, rain 10 %, storm 10 %, snow 10 %. It stays the same until the next battle ends, and it is kept in your save.\n\nWhat it does in a battle (indoor battles are left out: the caves, ruins, shrines, prison, train hold and so on of the first-person camera's list):\n- The battle map and the combat scenes are tinted: rain a dim grey-blue, a storm darker still, snow a cold bright white. In snow the combat snowfall also runs on every map (the original has it on four).\n- Rain: every unit resists Fire 15 % more and Spark and Ice 10 % less. Storm: every unit resists Fire and Ice 15 % less. Both sides, spells and specials alike.\n- Snow: Snow Freeze's check is on, as if that Tweak were chosen, on cells with snow textures only.\n\nNot in yet: leaving a settlement does not roll the weather, towns and the world map show nothing, and rooms are not tinted. The engine has no rain or storm particle effect; the tint stands in for it.\n\nA Tweak: off by default.
 item.changing-weather.name	Changing Weather
 item.changing-weather.summary	The weather changes after each battle: tints combat scenes and shifts fire, ice and spark resistances.
@@ -466,6 +470,10 @@ item.definitive.summary	Scenarios 1, 2 and 3 and the Premium Disc on one disc, f
 item.difficulty-config.description	Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself.
 item.difficulty-config.name	Difficulty Config
 item.difficulty-config.summary	Replaces the difficulty setting with a menu where you set the difficulty yourself.
+item.effects-from-c.changes	All 69 spell and special effect blocks are built from C instead of copied from the disc\nNothing in the game changes; a few frames can shift\nThe breath effect block's unused floating point routines are left out
+item.effects-from-c.description	For developers. Without this, the build copies the spell and special effect code from your Scenario 3 disc and rebuilds only the blocks a chosen item changes. With it, all 69 effect blocks are compiled from the project's C code, with the build's other choices applied. The effects look and behave the same as the disc's; a frame can shift by a moment because the new code is not byte-identical. The one piece left out is dead code in the breath effect block (a copy of the compiler's floating point routines that nothing calls).
+item.effects-from-c.name	Spell effects built from C (developer)
+item.effects-from-c.summary	A developer test: every spell and special effect (EFFECT.BIN, all 69 blocks) is built from the project's own C code instead of being copied from your disc. The game plays the same.
 item.elbesems-light.changes	The Elbesem Orb's flash peaks at a fifth of its original screen colour offset, same timing
 item.elbesems-light.description	The Elbesem Orb and its animation no longer trigger photosensitivity. Every use of the Orb's flash, in every scenario, has a much softer peak: the screen's colour offset on the lit frames is cut by about 80 % (to a fifth of the original). Which frames are lit, and everything else in the animation, is unchanged. Other flashing effects are left alone for now.\n\nA bug fix: off in the Base template, on in every other edition. The strength is one constant (ELBESEMS_LIGHT_PERCENT in decomp/include/options.h, 20) to tune later.
 item.elbesems-light.name	Elbesem's Light
@@ -591,6 +599,10 @@ item.extended-specials.step.512.label	About 512: 514 named specials (needs the 4
 item.extended-specials.step.basic.cost	Work RAM 3,584 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 3,584 bytes (2 sectors). Fits the Definitive Standalones.
 item.extended-specials.step.basic.label	Basic: 75 named specials past 255
 item.extended-specials.summary	Special attacks past the original 256, for the specials the scenarios and your mods add.
+item.extended-spells.changes	The game can hold spells numbered past the original 74, up to 127 (4MB only)\nThe new spells' rows are kept on the 4 MB RAM cartridge
+item.extended-spells.description	A capacity extension. The game numbers its spells 0-73 (the Premium Disc adds three more, 74-76). This lets the game hold up to 127, so that mods can add new spells that look and behave like the game's own: each new spell has its own power, range, area and cost, plays the look of one of the game's spells and follows the rules of one of them (healing, status, drain and so on).\n\nThe new spells' rows are too large for the console's own memory, so this needs the 4 MB RAM cartridge: the build refuses it without one. Not tested on a real Saturn. This first step only makes room; the spells themselves, their names and their menu icons come with the later steps.
+item.extended-spells.name	Extended spells
+item.extended-spells.summary	Room for about 120 spells instead of the original 74, for the spells your mods add (4MB only).
 item.faster-auto-cursor.description	When a turn ends, the cursor flies to the next unit faster, and the enemy's target cursor hops between its choices with shorter pauses.
 item.faster-auto-cursor.name	Faster automatic cursor
 item.faster-auto-cursor.summary	The cursor moves faster when the game moves it for you.
@@ -1071,6 +1083,18 @@ item.single-weapon.name	Single Weapon
 item.single-weapon.setting.seed.help	The same seed gives every character the same weapon type again. Press New seed for a different draw.
 item.single-weapon.setting.seed.label	Seed
 item.single-weapon.summary	Each character can only use one randomly chosen weapon type.
+item.skill-tree.changes	Every level gained gives a skill point (4MB only)\nSkill points are saved and carried over
+item.skill-tree.description	Each character has five skill trees of three steps, one step for each promotion tier. Every level gained through experience gives one skill point, saved with the game and carried from one scenario to the next.\n\nPlanned: the first part is built, the points and their saving. The status screen's skill tab, where the points are spent, and the skills themselves come later.\n\nA character who joins above level 1, or a game saved before the skill tree, starts with the points of the levels the character would have gained: the level minus one, plus 9 after the first promotion and 19 after the second.\n\nNeeds the 4 MB RAM cartridge. Not tested on a real Saturn.
+item.skill-tree.name	Skill Tree
+item.skill-tree.setting.join.choice.random	Random
+item.skill-tree.setting.join.choice.unassigned	Unassigned
+item.skill-tree.setting.join.help	A character who joins above level 1, or a game saved before the skill tree, starts with the points of the levels already gained. Random spends them at random (one skill with levels filled first, then the rest over the open skills); Unassigned keeps them for you to spend. Until the skill tab exists both keep the points unspent.
+item.skill-tree.setting.join.label	Points of characters who join late
+item.skill-tree.setting.view.choice.all	Skill Tree item, View choice
+item.skill-tree.setting.view.choice.open	Skill Tree item, View choice
+item.skill-tree.setting.view.help	Skill Tree item, the View setting
+item.skill-tree.setting.view.label	Skill Tree item, the View setting
+item.skill-tree.summary	Every character earns a skill point for each level gained, and spends the points in five skill trees. (4MB only; the first part: points are earned and saved.)
 item.snd-33rd-layer-fix.changes	A 33rd layer on one key is refused before it is stored
 item.snd-33rd-layer-fix.description	A key matched by 33 layers wrote the 33rd entry past the layer list before the overflow check. The fix checks first. No tone has more than 5 layers on a key.
 item.snd-33rd-layer-fix.name	Sound driver: 33rd layer
@@ -1116,6 +1140,10 @@ item.special-randomizer.setting.version.choice.limited	Limited
 item.special-randomizer.setting.version.choice.unlimited	Unlimited (has some visual bugs)
 item.special-randomizer.setting.version.label	Version
 item.special-randomizer.summary	Randomizes the allocation of special attacks.
+item.spell-looks.changes	New spells can show an existing spell's effect in other colours, sizes or places\nLooks for fourteen spells so far: Berserk, Endure!, Barrier, Meditation, Miasma, Bubonic Rot, Doom, Raise, Resurrection, Reanimate, Sand Blast, Storm Breath, Evil Breath and Bright Breath
+item.spell-looks.description	Lets a spell show another spell's effect recoloured (its glow, sparks, rings and the stage's light), resized, mirrored or moved, so new spells get their own look without new effects: for example Doom and Miasma as Soul Steal's effect in dark green, Berserk as Attack's in red, yellow and black, Sand Blast as Fire Breath's in sand and brown. Each look is one row of a small table carried with the effect itself, so it costs no memory.\n\nPlanned: part of the Extended spells, which need the 4 MB RAM cartridge. The looks are built for Soul Steal's, Attack's and Fire Breath's effects; the new spells that use them come with the Extended spells. On its own it changes nothing you can see.
+item.spell-looks.name	Spell looks (4MB only)
+item.spell-looks.summary	New spells shown with the game's own spell effects in other colours, sizes or places.
 item.spell-pack.changes	New levels 3 and 4 for Soul Steal, Chaos Gate, Inferno, Thunder Breath, Acid Breath and Drain, level 3 for Confuse, level 4 for Fire Breath and Blizzard Breath\nDrain level 3 takes HP, level 4 takes MP\nSoul Steal levels 1 and 2 weaker, Aura level 4 costs 25 MP\nBerserk, Resist, Attack, Sleep, Dispel and Support change element\nThe monsters' casts of these spells change too\n4MB only
 item.spell-pack.description	The spell pack's changes to spells the game already has, with the values from your Spells sheet. Confuse gets a level 3; Soul Steal, Chaos Gate, Inferno, Thunder Breath and Acid Breath get levels 3 and 4; Fire Breath and Blizzard Breath get a level 4. A new level shows the animation of the spell's level 2 (Fire Breath and Blizzard Breath already have a level-4 look of their own). Drain gets levels 3 and 4: level 3 takes HP as level 1 does, level 4 takes MP as level 2 does, each with that level's look. Soul Steal level 1 reaches only the next square and does 8 damage (it was 1 to 2 squares and 10), and level 2 hits one target for 10 (it was a plus-shaped area for 12). Aura level 4 costs 25 MP (it was 18).\n\nSix spells change element: Berserk and Attack become Fire, Resist Earth, Sleep Ice, Dispel Light and Support Lightning. These spells succeed by luck, not by resistance, so the new element changes nothing in how they work today.\n\nThe monsters' spells are the same spells, so they change too: the monsters that cast Soul Steal (the Skull Mage, the Necromancer and Marky) cast the new levels 1 and 2. Who learns the new levels 3 and 4 is not part of this item yet: your characters cast them once a later part of the spell pack gives them out. Charm, Demon King, Antidote and Acid Breath become Poison with the Poison element item; the starred rows of your sheet wait for your answers.\n\n4MB only: it needs the 4 MB RAM cartridge, like the rest of the spell pack.
 item.spell-pack.name	Spell pack: the game's own spells (4MB only)
@@ -1553,6 +1581,7 @@ msg.build.renames	Writing {count} character names into the game's text.
 msg.build.restored_friends_failed	Couldn't read the Restored Friendships data ({why}). Check the data/restored_friendships files and that your Scenario 3 disc is linked, or turn off Restored Friendships.
 msg.build.revised_soundtrack_done	Revised Soundtrack: {count} battle music entries placed in Scenario 3's tables.
 msg.build.revised_soundtrack_refused	Revised Soundtrack stopped: {why}
+msg.build.skill_tree_failed	The Skill Tree's steps could not be read: {why}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
 msg.build.the_battle_preparation_screen_could_not	The battle preparation screen could not be made. Turn that change off, or tell the developer.
@@ -1560,6 +1589,8 @@ msg.build.the_battle_preparation_screen_s_file_id	The battle preparation screen'
 msg.build.the_bestiary_could_not_be_made	The HQ Bestiary could not be made. Turn that change off, or tell the developer.
 msg.build.the_build_ended_but_no_image	The build ended but no image was written.
 msg.build.the_build_stopped_with_an_error	The build stopped with an error. The lines above say where.
+msg.build.the_cartridge_code_block_could_not	The cartridge code block could not be made. Turn the change that needs it off, or tell the developer.
+msg.build.the_cartridge_code_block_s_file_id	The cartridge code block went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
 msg.build.the_image_tool	The image tool
 msg.build.the_rebuilt_engine	The rebuilt engine
 msg.build.the_rebuilt_scenes	The rebuilt scenes
@@ -1568,6 +1599,7 @@ msg.build.the_scene_file_n_wasn_t	The scene file {n} wasn't built.
 msg.build.the_scene_files_files_can_t	The scene files {files} can't be rebuilt with {switches} on: some of its code no longer fits where the original's was, so it would stay as the original. Turn that change off, or tell the developer.
 msg.build.the_specials_block_could_not_be_made	The specials block could not be made: a special's name may come from a disc that isn't found. Tell the developer.
 msg.build.the_specials_block_s_file_id	The specials block went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
+msg.build.the_spell_block_could_not_be_made	The spell block could not be made (see the log above).
 msg.build.the_switch_o_changes_no_engine	The switch {o} changes no engine part or scene file this builder knows how to rebuild.
 msg.build.the_switch_o_changes_nothing_no	The switch {o} changes nothing: no part of the game's code tests it.
 msg.build.the_switch_o_is_tested_by	The switch {o} is tested by the scene library ({library}), which this builder doesn't rebuild for switches.
@@ -1705,6 +1737,7 @@ msg.plan.cart_needed	needed
 msg.plan.cart_not_needed	not needed
 msg.plan.cart_not_needed_advised	not needed, though advised (see the warning)
 msg.plan.cart_only_needs_the_cartridge	{names} works only with the 4 MB RAM cartridge, which this target does not have, so it would do nothing.
+msg.plan.cart_only_refused	{names} needs the 4 MB RAM cartridge, which this target does not have, so it would break the game. This build is refused: choose the cartridge target, or turn it off.
 msg.plan.cast_effect	{total} characters (the original {original_chars} and {added} added): about {extra_ram} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is {save_bytes} bytes, {fit}. The 4 MB RAM cartridge is {cart}. The engine holds up to {char_max} characters.
 msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
 msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.
@@ -1786,6 +1819,12 @@ msg.plan.specials_past_255	Specials past 255
 msg.plan.specials_past_255_names	{names}
 msg.plan.specials_past_255_none	None: the specials block goes on the disc empty.
 msg.plan.specials_past_255_unknown	Shown once the data tables have been made from your discs.
+msg.plan.spells_new_ids	Extended spells (new ids)
+msg.plan.spells_none_waiting	none
+msg.plan.spells_note	{built} spells are built (ids 77 to 127). Kept empty until their values come: {waiting}. The spell block takes {bytes} of {room} bytes.
+msg.plan.spells_problems	{count} problems in the spell file, the build stops: {first}
+msg.plan.spells_unknown	The spell table is not available here.
+msg.plan.spells_unreadable	The spell file could not be read: {why}
 msg.plan.step_at	step {step}: {why}
 msg.plan.step_battles	{names} add {n} new battles (the numbering holds {free} without this step)
 msg.plan.step_characters	{names} add {n} characters to the original 60
@@ -1793,7 +1832,7 @@ msg.plan.step_flag_gaidens	{names} adds a Gaiden, which needs a bank of its own
 msg.plan.step_flag_items	{names} adds items, which need the extended item list
 msg.plan.step_flag_rounds	{names} needs the rounds record kept per scenario
 msg.plan.step_items	{names} add {n} items past the 318 of the four discs
-msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have.
+msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have. This build is refused: choose the cartridge target or a smaller step.
 msg.plan.step_over_the_largest	{name}: the content adds {n}, more than its largest step holds ({fits}).
 msg.plan.step_picked	you picked step {step}
 msg.plan.step_specials	{names} add {n} special attacks past 255

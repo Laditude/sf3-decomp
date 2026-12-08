@@ -46,7 +46,7 @@ def set_disc(disc, test=False):
     test corpus was made on (x5lib.TEST_DISC: the translated S3 image until the corpus is remade), whose layout the
     states' cached file directory needs (the scene files are the same on both)"""
     global SCENES, ORIGINALS
-    SCENES = os.path.join(WORK, 'decomp_build', disc, 'scenes')
+    SCENES = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', disc, 'scenes')     # (SCENES_OUT: a build kept elsewhere)
     if disc == 'S3':
         ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
         return x5lib.cue(x5lib.TEST_DISC if test else x5lib.original('S3')), {}

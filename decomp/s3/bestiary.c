@@ -10,6 +10,7 @@
  * coordinates here. Its memory (bestiary.h) is the overlay slot up to X013 (0x06080000); nothing stays resident. */
 #include "sf3.h"
 #include "bestiary.h"
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 
 /* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
 #if OPT_FIX_LEVEL_LABEL
@@ -803,7 +804,7 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
         s1st_decompress(MARKS_IMG, 0x060BE000);
         for (k = 0; k < n; k++) {
             icon(w, G.rec[R_SPELL + k], sp[k], 183, 34 + 24 * k, 1, 0);
-            msg(w, MSG_SPELL + sp[k], 204, 37 + 24 * k, COL_WHITE);
+            msg(w, SPELL_MENU_NAME_MSG(sp[k]), 204, 37 + 24 * k, COL_WHITE);
             if (w->h) x017_marks(w->h, G.rec[R_MARKS + 4 * k], lv[k], 205 - w->ox + 8, 49 + 24 * k - w->oy + 4, 0);
         }
         if (n) {
@@ -816,7 +817,7 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
                 else if (v > 0xFE) text_r(w, "MAX", 168, y, COL_WHITE);
                 else number_r(w, v, 168, y, COL_WHITE);
             }
-            msg(&V[V_DESC], MSG_SPELL_TEXT + sp[sel], 9, 197, COL_WHITE);
+            msg(&V[V_DESC], SPELL_DESC_MSG(sp[sel]), 9, 197, COL_WHITE);
             G.cursor = x003_cursor_new(w->h, 0, 24, 24, 0);
             x003_cursor_move(G.cursor, 183 - w->ox - 2 + 2, 34 + 24 * sel - w->oy, 6);
         }

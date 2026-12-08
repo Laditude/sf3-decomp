@@ -76,7 +76,9 @@ def _add(deps, uses, name, stack, body):
 # (23 Nov 2026) an attribute group right after `inline` (`static inline __attribute__((always_inline)) u32 f(...)`,
 # save_unified.h) is skipped: it was read as a function named __attribute__, so a switch tested in one such function's
 # body reached every C that writes __attribute__ (--pack-keep's option check then failed kept functions everywhere)
-FUNC_RE = re.compile(r'(?:static\s+)?(?:inline|MON_INL|SPEC_INL)\b(?:\s*__attribute__\s*\(\(.*?\)\))?[^;{(]*?\b(\w+)\s*\(')
+# (7 Dec 2026) CART_FN too: a cartridge function's body sits in its own header (cart_map.h; skill_tab.h's skill_tab tests
+# SKILL_TREE_ALL_VISIBLE), and cart_code.c names it, so the switch counts for cart_code.c
+FUNC_RE = re.compile(r'(?:static\s+)?(?:inline|MON_INL|SPEC_INL|CART_FN)\b(?:\s*__attribute__\s*\(\(.*?\)\))?[^;{(]*?\b(\w+)\s*\(')
 
 
 def header_names(root=DECOMP):
@@ -150,7 +152,7 @@ def index(cache=None, root=DECOMP):
     new, out = {}, {}
     names = header_names(root)
     # the reading's rules count too (26 Nov 2026: OPT(NAME) read; an entry kept under the older rules is read again)
-    sig = hashlib.sha1((json.dumps({n: sorted(d) for n, d in names.items()}, sort_keys=True) + ' rules 2').encode()).hexdigest()
+    sig = hashlib.sha1((json.dumps({n: sorted(d) for n, d in names.items()}, sort_keys=True) + ' rules 3').encode()).hexdigest()
     for path, rel in _files(root):
         h = file_hash(path)
         e = old.get(rel)
@@ -169,6 +171,37 @@ def index(cache=None, root=DECOMP):
         os.makedirs(os.path.dirname(os.path.abspath(cache)), exist_ok=True)
         json.dump(new, open(cache, 'w', encoding='utf-8', newline='\n'), indent=0, sort_keys=True)
     return {k: out[k] for k in sorted(out)}
+
+
+LIB_RE = re.compile(r'^LIB\(\s*(\w+)\s*,\s*(0x[0-9A-Fa-f]+)\s*\)\s*(.*)$')
+
+
+def lib_funcs(root=DECOMP, names=None):
+    """(8 Dec 2026, xs6c) the library functions that test a switch: {switch: {disc: [function name, ...]}}. A LIB block of a scene
+    library (decomp/<d>/scenes/lib*.c; a block runs to the next line that is "}") is linked into every scene file that carries a
+    copy of it, so a switch tested inside one changes those files although none of their own C names it (index() lists only
+    the library file). `scenes.py where NAME` says which files carry a block (fitcheck.scene_files asks). The name is the
+    function's own, as scenes.py's Library reads it (the word before the first parenthesis of the signature, attributes skipped)."""
+    names = header_names(root) if names is None else names
+    out = {}
+    for path, rel in _files(root):
+        kind, disc, fn = _kind(rel)
+        if kind != 'lib': continue
+        lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
+        i = 0
+        while i < len(lines):
+            m = LIB_RE.match(lines[i])
+            if not m:
+                i += 1; continue
+            j = i
+            while j < len(lines) and lines[j].rstrip() != '}': j += 1
+            sig = re.sub(r'__attribute__\s*\(\(.*?\)\)', ' ', m.group(3) or lines[i + 1])
+            nm = re.search(r'(\w+)\s*\(', sig)
+            if nm:
+                for o in file_options('\n'.join(lines[i:j + 1]), names):
+                    out.setdefault(o, {}).setdefault(disc, []).append(nm.group(1))
+            i = j + 1
+    return out
 
 
 def tested(idx, name):
