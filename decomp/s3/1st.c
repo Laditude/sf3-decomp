@@ -1154,8 +1154,9 @@ ORIG(0x06011C28) void s1st_cd_close(void)
 #define RC_DEST_OK(to)      (!((to) & 3) && ((((u32)(to)) >> 20) == 0x002 || (((u32)(to)) >> 20) == 0x060))
 
 /* n bytes (a multiple of 4 on the cartridge side; the destination's last 1-3 bytes are written singly) between the
- * cartridge and work RAM through cache-through addresses, by long words (the cartridge is read and written whole
- * words only) */
+ * cartridge and work RAM by long words (the cartridge is read and written whole words only). The callers pass the
+ * cartridge and a finished read's RAM as cache-through addresses; a cache hit's work-RAM destination is passed at its
+ * CACHED address (RC_JOB_HIT, rcx1) */
 static inline __attribute__((always_inline)) void rc_copy_in(u32 d, u32 s, u32 n)
 {
     for (; n >= 4; n -= 4, d += 4, s += 4)
