@@ -2922,7 +2922,16 @@ HELPER(0x06018108)
 __attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
 ORIG(0x06018108) s32 s1st_ss_list(s32 unit, ss_entry_t *list)
 {
-    return ss_list(unit, s1st_x002_record(unit), list);
+    s32 k, n = 0;
+    u32 v;
+    for (k = 0; k < 8; k++) {
+        v = s1st_ss_slot(unit, k);          /* the slot helper next to it: ss_list's eight inlined slots were 128 bytes */
+        list[k].id = (spell_t)v;
+        list[k].lv = (u8)(v >> 16);
+        if ((spell_t)v)
+            n++;
+    }
+    return n;
 }
 #endif
 
