@@ -5043,6 +5043,25 @@ as it is.
   - *Expected effect* (study numbers, `Work/runs/agents/2026-11-30_combat1.md`): the exit's map (159-192 sectors, 1.6-1.8 s with seek on the all-in-one) and the entry's stage,
     pack and X045.BIN (about 1.2 s) from the second combat of a battle; copying 390 KB at 2-8 MB/s is 0.05-0.2 s. The first fill of the map is a synchronous copy of the
     same size in the load job (0.05-0.2 s without frames).
+  - *The copy's destination at its cached address* (rcx1, 7 Dec 2026, branch ramcart-cache-fix; the "CD READ ERROR" of a real-play combat with the cache on).
+    **Plain words:** the cache's copy from the cartridge wrote the bytes to work RAM by the back door (the cache-through mirror, 0x20000000 +), which the SH-2's
+    own 4 KB cache does not see. If the CPU still held a line of that place from an earlier use, it kept reading the OLD bytes there. In the owner's combat the
+    model header of file 880 (the 0x800 bytes at 0x060A0000) was served from the cartridge, but the first 16 bytes the CPU used were file 700's older ones: the first
+    part's size read 0x2400 instead of 0x800, the part reads fell out of step with the file's stream, one read never ended and after 300 frames `s1st_cd_error`
+    (0x06011AF0) showed the screen. Same bug on every image with the switch (`fx1`, `fx1b`, `cdp_spv1`), none without it.
+    **Detail:** `x014_model_step` case 2 (0x06094A10) parses the header at `*0x0609A528` (0x060A0000) into the parts table 0x0609D2C0 (16 bytes a part: offset,
+    -, size) once `s1st_121B8(rec)` shows the header record done. Measured in the failing run (`emu/rc_cast_probe.py`, `emu/rc_stale_proof.py`: RAM against what X014
+    parsed): RAM at 0x060A0000 `00000800 0000030C 00000800 00000000` (right, the cache entry's bytes), the table's part 0 `00000014 00000003 00002400` (not in the
+    header). Part 0 was then asked as `s1st_load_part(file, 0x060AE000, 0x14, 0x2400)` (record 15, off/len 0x800/0x2400 once the cache rewrote the offset), against the
+    cached 0x800; parts 1-3 (words 4-15 of the header) were right, so one 16-byte cache line (the first) was stale. The passing no-cache image reads
+    `800/30C/800` there. The cause is `RC_JOB_HIT`'s `RC_W(20)`: the destination was `(to & 0x0FFFFFFF) | 0x20000000`. SH-2 cache: write-through, no allocation on a
+    write miss, so a store at the CACHED address (`to`, as GFS's own CPU copy writes it) updates a line the CPU holds and goes to memory; a store through the mirror
+    updates memory only. The sources (the cartridge, 0x22xxxxxx) and `rc_store`'s reads of a finished read's bytes stay cache-through (those must see memory).
+    (The stale line itself cannot be read through the libretro core; it is inferred from RAM correct, the parse wrong, and the fix curing it.)
+    **Fix:** `RC_W(20) = MEM32(rec + 4) & 0x0FFFFFFF` (the cached address). 1ST's room is unchanged (6,468 bytes free, fitcheck S1 S2 ALL with every cartridge switch,
+    35 switch-off modules identical to the baseline). Proof (fixed image): the cast plays (`probe_cd.py`, EF code 0x203, combat goes on) where main's own `--developer --enable ramcart-cache --target cart` image stops at the error; real-play entry and exit with the cache on (`emu/rc_play.py`, no error frames): S1 scene 6 (hits 278), S2 scene 7 (41), S3 scene 4 (353); S3 scene 13 no exit in 30,000 frames (a long battle, no error, 557 hits). Cost: none measurable (a store at a cached address on a miss is the same bus write). The CD-read path
+    (SCU DMA / GFS copy) is the original's and untouched. Also true for code the cache serves into RAM (EFFECT.BIN blocks at 0x06048D00): the unified cache is the
+    instruction cache too.
 - **The cartridge map** (cart1, 6 Dec 2026, branch cart-map; `decomp/include/cart_map.h`, the one place every cartridge address comes from; nothing of it measured on
   real hardware). The 4 MB RAM cartridge: A-bus CS0, cache-through 0x22400000-0x227FFFFF, the cached mirror 0x02400000-0x027FFFFF; present when the ID byte 0x24FFFFFF
   reads 0x5C (`CART_PRESENT()`).
@@ -7872,6 +7891,63 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   tempered worn weapon shows the sparkle over the E's top-left corner there (the status screens dropped the E in round 92). Text: the name is
   drawn in the screen's usual colour (no X003 colour 4).
 
+## Spell looks: `OPT_SPELL_LOOKS` (6 Dec 2026, branch effect-variants, fx1; catalog mods/spell-looks.json, planned, cart_only)
+- *Where a block's colours, size and place come from (blocks 1, 27, 46):* colours are palettes the block fills in its own RAM and queues
+  with `s1st_cram_queue(src, index, n)`: the textures use colour bank 0x4100 (CRAM word 0x100 + texel), the glow bank 0x4200 (0x200);
+  block 46: the glow `E46_GLOW_PAL` -> 0x200 (`e46_glow_init`), the ribbons' blue ramp `E46_PAL` -> 0x180 (`e46_pal(0)`); block 1: the
+  glow `E01_GLOW_PAL` (0x0604DE08) -> 0x200 (`e01_glow_init`), the second ramp `E01_PAL2` (0x0604E028) -> 0x180 (`e01_pal2_step(0)`);
+  block 27: the fire colours `E27_PAL` (0x0604EA7C) -> 0x180 (`e27_pal(0)`). The units' Gouraud colour ramps: `ef_ramps_fn(fn)` points
+  X014's ramps 32-38 at the library's `ef_ramp_fn[32]` (by address: `x014_ramp_set` keeps the pointer) and fills it from `fn(k)`
+  (e46_ramp, e27_ramp); block 27's variant 1 points ramps 16-31 at `E27_RAMP` (0x0604EA3C, `e27_fire_ramp`). The stage's light:
+  `ef_light_set(r, g, b)` / `ef_light_rgb` (16.16 factors; block 46 0.3, 0.3, 0.6; block 27 by variant). Size and place: each draw
+  sets the matrix with `ef_view(kind, mul)` and then `sgl_matrix_scale` / `sgl_translate` (16.16) before `sgl_cmd_queue_obj`.
+  A palette index map (block 1's `E01_CYCLE2_MAP`, block 27's `E27_MAP`, block 46's `E46_IX`) cycles the indices, not the colours.
+- *The selection:* `x013_fx_code` makes the effect code `spell | level << 8` (or a row of its table, 0x06087A58), X013 keeps it at
+  0x06087E7E and copies it to X014's word 0x0609D36C a frame later; `x014_effect_slot` takes `(u8)code % 74`, the block's `ef_begin`
+  `((code >> 8) & 15) + 1`; a special has bit 15. Bits 12-14 are read by nothing: they carry the look, `FXL_NUM()` =
+  `(EF_CODE & 0x8000) ? 0 : (EF_CODE >> 12) & 7`. A block without the switch plays the base look for any look number.
+- *The mechanism* (`decomp/s3/effect/fx_look.h`; the rows `fx_looks.h`): `FXL_ROW(block, look, sites, mode, flags, scale, bright,
+  stop0..stop3, dx, dy, dz)`, packed by `fxl_get` into four words (sites | mode << 8 | flags << 16 | scale << 24; stops 0-1; stops 2-3;
+  bright | dx << 8 | dy << 16 | dz << 24), only the block's own rows compiled (EFFECT_BLOCK), so the table travels with the block in
+  EFFECT.BIN. `fxl_col(row, colour, k)`: black / 0 kept (the maps' zero tests hold), luminance (77 r + 150 g + 29 b) / 32;
+  FXL_GRAD maps it onto four stops (0, 1/3, 2/3, 1), FXL_SWAP takes each channel from red, green, blue or the largest, FXL_RAINBOW
+  a hue by the colour's place in its palette at its own brightness; then FXL_INVERT and a brightness x / 16; bit 15 set.
+  `fxl_pal(p, n, site)` runs a palette or ramp through it when the row takes that site; `fxl_light(v)` the light's three factors
+  (as a 5-bit colour); `fxl_geom()` after `ef_view` scales (x / 16), mirrors (FXL_MIRROR_X/Y/Z: a negative scale) and moves (s8 x
+  4.0) the block's own objects. The hooks are `FXL_PAL(...)` / `FXL_GEOM()` (`if (OPT_SPELL_LOOKS)`), plain C so the PC's switch
+  rewrite keeps every declaration (a per-arm macro with the include inside `#if` broke the PC compile: FXL_RAMPS undeclared).
+  Each block compiles only the parts its rows use (`FXL_MODES_`, `FXL_SITES_`, `FXL_FLAGS_`, `FXL_BRIGHT_`, `FXL_GEOMS_`, enums ORed
+  over its rows): block 1's colour code is 252 bytes (FXL_GRAD), block 46's 304 (GRAD + SWAP), all parts 444.
+- *SH-2 pitfalls met:* a shift by a variable is a libgcc call (`__ashrsi3`, `__lshrsi3_r0`, `__ashlsi3_r0`) the blocks do not link,
+  and a signed shift right by more than one is `__ashiftrt_r4_n` at -Os: the code shifts unsigned values by fixed steps in loops.
+- *Placement* (no RAM, no cartridge room): the engine replaces library copies a block has but never calls (no word or branch names
+  them, never in a capture): E46 and E01 `ef_near_point` 0x06048D70 (fxl_get), `ef_far_point` 0x06048E78 (fxl_col),
+  `ef_keep_side0` 0x06048FC8 (fxl_geom), `ef_keep_preload` 0x06049024 (fxl_light; moved by the packer where it is too big),
+  `ef_keep_restore` 0x06049068 (fxl_pal); E27 in its dead soft-float range (DEAD, effects.py): pack_d 0x0604C6B8 (get), unpack_d
+  0x0604C830 (pal), _fpadd_parts 0x0604C91C (col), 0x0604CFE8 (light), __subdf3 0x0604CB58 (geom). `effects.py`: `opt_text()` reads
+  switch-only `#if` branches as the build's HYBRID_EXTRA_CFLAGS take them (own_addresses, the audit's new functions), and E27's DEAD
+  zeroing spares code the build placed in the range. Sizes (C bytes): E46 get 164, col 304, pal 112, light 140, geom 4; E01 152, 252,
+  112, 4, 4; E27 152, 252, 112, 140, 4.
+- *Rows (the owner's Book2 "Animation Description", one reading each):* block 46 look 1 Miasma / Bubonic Rot (SWAP: the glow's blue
+  made green, the light too), 2 Doom (GRAD black to dark green), 3 Raise / Resurrection (GRAD to blue, gold, white; the ribbons
+  too), 4 Reanimate (greys); block 1 look 1 Berserk (red, yellow, black), 2 Endure! (pink, gold, white), 3 Barrier (brown, purple,
+  green), 4 Meditation (green, gold, white), on Attack's or Resist's code; block 27 look 1 Sand Blast, 2 Storm Breath, 3 Evil Breath,
+  4 Bright Breath on Fire Breath's level 1 code (the breath, the ramps and the light). Not EFFECT.BIN: Miasma's cloud on the map,
+  the reversed death fade of Raise / Reanimate (combat-scene unit code).
+- *Proof* (`emu/spell_looks_play.py`, Beetle with the 4 MB cartridge, the image built with the switch, the owner's save SFORCE33_05
+  (S3, scene 19), the party AI-led): a party unit's own spell forced at level 1, the state kept the frame `x013_cast` resolves it;
+  from it X013's effect code 0x06087E7E and its copy in X014's word (through X014's pointer 0x06088588) written SYNTHETIC: base
+  then look (0x0005 / 0x2005 Doom on block 46, 0x000B / 0x100B Berserk on block 1, 0x001E / 0x101E Sand Blast on block 27). The
+  copy has to be written too: with COMBAT_FAST_LOAD `ACT_WAIT(1)` is left out and X013 copies the code the same frame (a first run
+  that wrote only 0x06087E7E played the cast spell's own effect, 0x14, in all six runs). Result (the self-target cast, unit 42's
+  spell 0x14 on itself): X014 ran each code given, the block in RAM equal to the image's; 61 checkpoints (every 15 frames over 900)
+  each: the VDP1 command lists of base and look the same (count, kinds, sizes, colour banks, places) at every checkpoint; CRAM
+  differs only in the look's sites and in colours the stage takes from the light / ramps while they are set (blocks 46 and 27,
+  whose rows take LIGHT; block 1's do not): block 46 0x200-0x27F (121 words: the glow) and 0x500-0x5FF, block 1 0x180-0x1FF +
+  0x200-0x27F (256 words), block 27 0x180-0x1FF (42: the breath's non-black colours), 0x400-0x47F (105) and 0x500-0x5FF; every site colour = `fxl_col(row, base colour, k)` (128 of
+  128, 256 of 256, 128 of 128) while the effect runs. Off (look 0): the hooked functions run as the original (effect_test funcdiff
+  E01 4, E27 3, E46 5 functions, 0 differ) and EFFECT.BIN is byte-identical.
+
 ## One unit per cell: where the battle engine assumes it (code read, 7 Dec 2026, shc1; plan Work/runs/agents/2026-12-07_shc1_plan.md; S3 addresses, the same functions in S1 / S2 / PD)
 - **The occupancy map** is a 64 x 64 byte map (`OCC`, the pointer at 0x0607B9F0; index y * 64 + x): a unit id (characters 0-59, monsters 0x80-0xBB) or 0xFF. `x012_occ_clear` 0x06072FBC fills 0xFF; `x012_occ_add_side` 0x060730FC writes each live unit of a side (record +0x7C x, +0x7E y; `x012_side_units` 0x060747EC: HP above 0, front +0x98, on the field +0x99, side +0x97) with a plain store, so a second unit on a cell **overwrites** the first (a large unit, +0x45 bit 2 or 5, writes its other cells too: `x012_occ_mark_big` 0x06073218, `x012_occ_mark_diamond` 0x060732E0). `x012_occ_build` 0x06072FF8 calls it per side by mode (3 every side but 3; 2 hostile; else own + allied). The readers: `x012_occ_get` 0x060731D4, `x012_collect` 0x06071AEC (the range collector behind exports 13-16: weapon, spell, item, adjacent) and `x012_list_spell_targets` 0x06072438 (areas); each reads ONE id a cell. Battle scripts reach it through exports 54-56 (about ten S3 scene files call `occ_get` / `occ_build`).
 - **Movement does not use the map.** Allies never block a mover: only hostile units' cells get the blocked bit (attribute map 0x060B6000, bit 0x80 of the low byte) from `x012_block_hostiles` 0x06074468 (via `x012_block_units` 0x060743DC and `x012_block_big_monsters` 0x0607459C) around the flood fill in `x012_unit_move_range` 0x060736A0 / `_free` 0x06073740 / `x012_move_range_at` 0x060737E0; `x012_unit_path_costs` 0x06073868 blocks side 9 only. So a unit can already walk THROUGH allies; what stops two units sharing a cell is the check at the END of the move: the player's `x007_player_turn` 0x06057418 counts the other live units of its side whose record word at +0x7C, masked 0xFF00FF00, equals its own (x and y; the height byte and +0x7F are masked out) and refuses (sound 0x202) when any; the AI's cells come from `x012_cell_taken` 0x06072C30 (-> `x012_unit_at` 0x06072B48, any side) in `x012_best_attack_cell` 0x0607277C, `x012_best_ring_cell` 0x06072CCC, `x012_unit_move_to_group` 0x06075D0C, the wander / approach code (x012.c 3236, 3264, 5333-5341) and `x012_tile_is_free` 0x060753FC (deployment: `x012_place_unit` 0x060755A0, `x012_random_place` 0x06076058, reinforcements 0x06076968; X019's rows).
@@ -8001,3 +8077,12 @@ For the owner's XS8 (a Difficulty Tweak so enemies read post-friendship values).
 - **X032's spell mode is statically unreachable**: the four writers of `m + 0xDC` in x032.c all store 0 (the file menu's kind), so the copied icon-menu library never runs the spell branch from the File screen.
 - **sh2emu note**: `1ST 0x06012FF8` is stubbed by funcdiff (COMMON_STUBS) and recorded as (source, destination); a test decodes the source stream itself (`lzss.decode`) and compares it with the expected 576 bytes. `x003_text_at` calls from a module are recorded at the body's address (0x060390B0 in the switch-on build), not the export slot.
 - **Scene-file build facts (8 Dec 2026, xs6c)**: (1) A switch tested inside a scene-library LIB block changes every scene file that carries a copy of the block, not the lib file's own list: `option_index.lib_funcs()` + `scenes.py where NAME`; S1's `s1_rinoin_06062238` is in X1RINOIN, X1SHOP_T and X1DREAM only. (2) A lib file's non-block text (includes, macros) goes into every scene file of the disc; the preprocessed text of X1S_RM23 with the new `registry_spells.h` include differs only by unused inline functions. (3) `tools/decomp/scenes.py` is in the port cache stamp (`cachestamp.KINDS['port']`): editing it makes every `Work/port/*bank` stale. (4) `ld` messages "section .orig.A LMA [x,y] overlaps section .orig.B" print load addresses: in the 8 Dec failure the overlapping sections had contiguous LMAs (each starting where the previous ended) from the first section after source line ~6692, which no hybrid.py plan produced when the same file was built alone. (5) The `jobq` runner starts no heavy job while a disk is under DISK_IDLE_MIN percent idle: P: stayed at 1-3 % idle for hours with no queue job running (outside load), so a heavy job waits indefinitely.
+- **Save-load check, and the field menu's layout (8 Dec 2026, xs6d)**: the owner's `mednafen_SFORCE33_01` is a COMPLETE Scenario 3 record, so Continue leads to the sorcerer's scene, not the file's scene word 2: `blacksmith_play.BS.boot()` reports "NOT LOADED" on it on every image (main-built `fx1c`, `dcp1` too), so it is the harness, not unified-save or Extended Spells. A field save loads: `ExternalBackupRAM-Sc3-Ch4.bin` SFORCE33_03 (scene 87, church), frame 233, on the Extended Spells + Skill Tree image. In the field menu Magic is LEFT of the cursor's start (Inspect up, Items right, Status down); Magic: OK, member list, OK, spell list as a cross of four icons (UP/LEFT/RIGHT/DOWN); Status: DOWN, OK, member, OK, RIGHT = the MAGIC tab. The 24x24 menu sprites' VRAM words are 0x00XX colours (1152 bytes), not 576 index bytes. `hybrid.pack_overlap` checks the packed plan's C ranges before `ld` (the X1S_RM23 failure of xs6b).
+
+## EFFECT.BIN built from our C in a build: the developer item effects-from-c (8 Dec 2026, dcp1; whole-disc-in-C plan P1)
+
+- **What it is.** Before this, `recipes.build_effects` rebuilt only the EFFECT.BIN blocks whose C tests a switch that is on (E17 `WIDESCREEN_3D`, E34 `FIX_ELBESEMS_LIGHT`) and every other block was the disc's bytes. The build switch `EFFECTS_FROM_C` (catalog item `effects-from-c`, Tweaks > Debug, developer, off by default; declared in `decomp/include/options.h`, tested by no C) makes the build rebuild ALL 69 blocks: `effects.py build` (5,664 functions in C, 0 kept original, 510 moved within their block) then `effects.py image`, with the build's own switches on the blocks (`HYBRID_EXTRA_CFLAGS`: STRIP_DEBUG's `ef_fatal` and the rest). `tools/decomp/effects_all.py` holds the choice (`blocks(names, idx)`) for both callers: `recipes.build_effects` (the single-scenario recipes; the base branch asks too) and `banks_build.extra_files` (the Definitive, one EFFECT.BIN for all scenarios; `catalog` lists the switch in `BUILD_STEP_SWITCHES`, `recipes.switch_modules` skips it).
+- **The default flip** (owner question DC6) is the single line `EFFECTS_FROM_C_DEFAULT = True` in `tools/decomp/effects_all.py`: every build then takes the 69 blocks from C without the item. The PD Standalone keeps its own blocks (`pd_effects.py`, docs/PD_STANDALONE.md phase 3), untouched.
+- **Block 27's dead soft float** (47 functions, 6,706 bytes of GCC's software floating point, owner question DC3) stays out of C: the C block 27 has zeros over 0x0604C6B8-0x0604E380 (`effects.py` `DEAD`; not the disc's bytes), and nothing calls it (its only caller was the Geyser's throw 0x0604BB80, now C with the constant result written as one number, `E27_FLY_V` in e27.c; no other 4-aligned word of the block's used area points into the range, checked 22 Nov 2026; effects.py's `DEAD` comment). `effects.py cover`: 5,663 of 5,710 functions in C (99.2% of the code bytes), 47 dead, 0 left original.
+- **Real play** `emu/effects_play.py IMAGE OUT --bram SAVE --file NAME`: an owner save loaded on the image, the battle played on with the AI flag set (as `cart_play.py`: SYNTHETIC aid), the effect blocks the game loads into 0x06048D00 named by the first 0x200 bytes of the code against the image's own EFFECT.BIN slots.
+- **Frozen-seed sound artifact (state 4, 5, 8, 15 of the lockstep)**: E48's crackle sound 0x248 is rolled by `s1st_random(100) <= 39` then `<= 59` every frame of its frame task (e48.c `ef_sound_every(0x248, 15)`), so with `--freeze-rng` (the seed reset every frame) a draw gets the number of its place among the frame's random calls and the C run's other timing moves which frame rolls: the same sounds in another order (0x248 against 0x218 at frames 3030/3034, state 4) or one more or fewer 0x248 at an effect's last frame (state 8: one at 4654, the effect ends 4655). The multiset of sound commands is equal in states 4 and 15 (`diag_sound` plays both runs and lists them in order).

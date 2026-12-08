@@ -118,6 +118,8 @@ def switch_modules(switches, discs=None):
     STRIP_DEBUG's S2/lib_scnpipe_s2.c for an S3 image, doesn't stop it)"""
     idx, out = option_index(), {}
     for o in switches:
+        if sw_name(o) == effects_all().SWITCH:     # (8 Dec 2026) EFFECTS_FROM_C: build_effects() rebuilds the whole EFFECT.BIN; no C tests it
+            continue
         if sw_name(o).startswith('FILM_'):         # (24 Nov 2026) the films: placed by the image step (tools/disc/films.py),
             continue                                # tested by no C, as catalog.load() allows (the S3 recipe stopped here)
         r = idx.get(sw_name(o))
@@ -152,11 +154,13 @@ def switch_scenes(switches, discs):
 
 def build_effects(job, switches, work, plan=None, cat=None):
     """EFFECT.BIN with the blocks whose C tests a switch that is on rebuilt with the switches (tools/decomp/effects.py
-    build, then image: the other blocks stay the original's bytes); returns its path, or None when no block is touched.
+    build, then image: the other blocks stay the original's bytes), or ALL 69 blocks from C when the switch EFFECTS_FROM_C is on
+    (the developer item effects-from-c; tools/decomp/effects_all.py holds the default flip); returns its path, or None when no
+    block is touched.
     A block with no room for the chosen code stops the build naming what to turn off (no_room; PLAN, CAT as
     build_with_switches)"""
     idx = option_index()
-    blocks = sorted({b for o in switches for b in (idx.get(sw_name(o)) or {}).get('effects', [])})
+    blocks = effects_all().blocks([sw_name(o) for o in switches], idx)     # every block with EFFECTS_FROM_C (or its default flip)
     if not blocks: return None
     out = os.path.join(work, 'effect')
     if os.path.isdir(out): shutil.rmtree(out)
@@ -647,7 +651,10 @@ def s3_base_run(job, plan, ctx):
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))
             extra += ['--sound-switches', ','.join(snd)]
     else:                                   # (24 Nov 2026) no switch: the engine laid out from scratch all the same
-        extra += ['--modules', relink_engine(job, [], os.path.join(out_dir, 'build_work', os.path.basename(prefix)))]
+        work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
+        extra += ['--modules', relink_engine(job, [], work)]
+        eff = build_effects(job, [], work, plan, ctx.get('catalog'))      # (8 Dec 2026) None unless effects_all's default flip is on
+        if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
 
     added = {}
 
@@ -688,6 +695,14 @@ def switchless_mods(plan):
     return [wording.t('msg.build.name_can_t_be_built_into', name=m['name']) for m in (cat.items.get(i) for i in plan.get('on', []))
             if m and m['kind'] == 'mod' and not m['switches'] and not m['off_switches']
             and not m.get('core') and not m.get('settings') and m['id'] not in passed]
+
+
+def effects_all():
+    """tools/decomp/effects_all.py (which EFFECT.BIN blocks a build takes from C: the switch EFFECTS_FROM_C, the default flip)"""
+    d = app_paths.repo_path('tools', 'decomp')
+    if d and d not in sys.path: sys.path.insert(0, d)
+    import effects_all as m
+    return m
 
 
 def films_mod():
