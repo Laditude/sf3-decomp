@@ -104,19 +104,41 @@ typedef struct {
 /* BP22 (the user, round 42: the order members are picked in decides their starting cells): the screen's pick list, resident
  * from the screen to X012's deployment of the same battle (docs/RAM_SLACK.md; 32 bytes of the free run above X005's object
  * pool). +0 u16 BPREP_PICKS_MAGIC, +2 s16 the battle id (game state +0x18), +4 u8 the force (its table), +5 u8 n, +6 n ids
- * (at most BPREP_PICKS_MAX). X002 clears the magic at every battle's load (before the screen), the overlay writes it only
+ * (at most BPREP_PICKS_MAX; since 8 Dec 2026 the first of one or more records, see BPREP_PICKS_AREA). X002 clears the magic at every battle's load (before the screen), the overlay writes it only
  * when the choice or its order differs from the force the game would deploy, and x012_deploy_members (0x06074CD0) puts
  * those members first, in that order, in the list it fills the table's slots from */
 #define BPREP_PICKS         0x060FC460
 #define BPREP_PICKS_MAGIC   0x4250          /* 'BP' */
-#define BPREP_PICKS_MAX     26
+#define BPREP_PICKS_AREA    28              /* the records from +4 */
+#define BPREP_PICKS_MAX     25              /* (BP8 / BP9, 8 Dec 2026: +4 u8 table, u8 n, n ids; the next record follows, a table byte 0 ends them: one
+                                               record for each placement table whose screen wrote one, X012's x012_deploy_members(table) takes its own) */
 
 /* The battles that have an entry in a scenario's lock table (tools/decomp/bprep_build.py _locks; the builder stops when one is
  * missing here): X002 reads the overlay for these whatever the counts, as the locks can add a member who fights or lower the
  * limit. Bank 1 is S1, 2 is S2, 0 is S3 (none). The two ranges cover the locked battles (S1 25, 28; S2 47, 51, 54-58, 61, 63, 68) and a few without
- * locks, which the overlay then sorts out by the count: plain range compares, as a list of single ids makes GCC test a bit mask,
+ * locks, which the overlay then sorts out by the count: plain range compares, and S3's two several-force battles (108, 109: BP9, the
+ * overlay's screens for each force in turn; only with the build's setting "none skipped", BPREP_FINAL), as a list of single ids makes GCC test a bit mask,
  * which needs a variable shift (libgcc, not linked) */
-#define BPREP_LOCKED(bank, b) (((bank) == 1 && (b) >= 25 && (b) <= 28) || ((bank) == 2 && (b) >= 47 && (b) <= 68))
+#define BPREP_LOCKED(bank, b) (((bank) == 1 && (b) >= 25 && (b) <= 28) || ((bank) == 2 && (b) >= 47 && (b) <= 68) \
+                               || ((bank) == 0 && (b) >= 108 && (b) <= 109))
+
+/* BP6 (the user, round 42: "Before every battle except the final battle of S1 and S2, and before the tri-force battle of S3
+ * (So Julian's force wouldn't get the prompt entering their penultimate battle, or their final battle)") and BP7 ("Have one
+ * version that skips the two part battles you've listed, another that skips none, and the default that skips just the final
+ * battle ones"; the user's own words for round 42's BP8: "I think some of those are already mentioned to be skipped (128
+ * and 228)"): the final battles, in the scenario's own numbering (the scene table's battle id, game state +0x18): S1 28 and 29
+ * (X1BTL128 and 129, The Titan of Aspia, two parts), S2 68 and 69 (X1BTL228 Anafect West Plains with its second front, and
+ * 229 Edmund's camp, S2's final battle in docs/S2_BATTLE_RULES.md), S3 108 and 109 (X1BTL328, the three-force battle, and
+ * 329, Julian's penultimate and final). They have no screen unless the build's setting is "none skipped"
+ * (OPT_BATTLE_PREP_PARTS 2). Range compares only (see BPREP_LOCKED) */
+#define BPREP_FINAL(bank, b) (((bank) == 1 && (b) >= 28 && (b) <= 29) || ((bank) == 2 && (b) >= 68 && (b) <= 69) \
+                              || ((bank) == 0 && (b) >= 108 && (b) <= 109))
+
+/* BP7: "Skip the ruins/trials dungeons, they only have it at the start": the floors after a dungeon's first never have the
+ * screen (whatever the setting): S2's Ruins (X1BTL230 and 237: battle ids 70-79, the first floor 70) and S3's Ruins of the
+ * Wise (X1BTL330-339: 110-119, the first 110). Each floor is entered from the one before with no scene between, which a
+ * battle's end leading straight into a battle shows (x002_main's `set`) */
+#define BPREP_DUNGEON(bank, b) (((bank) == 2 && (b) >= 71 && (b) <= 79) || ((bank) == 0 && (b) >= 111 && (b) <= 119))
 
 /* The rule for when the screen opens (round 54, the user: "the battle screen should only load when there are more members in
  * the force than there are deployment slots"): the members who could be deployed (the force's, active or in the reserve, with

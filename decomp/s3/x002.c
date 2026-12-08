@@ -1787,6 +1787,9 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 static inline s32 x002_bprep_wanted(u32 bank)
 {
     s32 g = GS[0x102], b = *(s16 *)(GS + 0x18);
+    /* BP6 / BP7 (battle_prep.h): the dungeons' floors after the first, and the final battles unless the build's setting
+     * skips none, have no screen */
+    if (BPREP_DUNGEON(bank & 3, b) || (BPREP_FINAL(bank & 3, b) && OPT(BATTLE_PREP_PARTS) != 2)) return 0;
     if ((bank & 3) == 3 || BPREP_LOCKED(bank & 3, b)) return 1;
     if (g < 1 || g > 4) return 0;
     s32 slots = bprep_slots_for(g, b, g);
@@ -1985,10 +1988,14 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
              * clear here (the cut leaves it clear), but X039's record of this battle (x039_split_begin: the battle id is
              * in the game state already; it clears 0x109, clear already) makes it no fresh battle */
             if (OPT(BATTLE_PREP) && BPREP_FILE) *(u16 *)BPREP_PICKS = 0;
-            if (OPT(BATTLE_PREP) && BPREP_FILE && set != 1 && !x002_flag_stub(0x109) && !(*(u16 *)0x060214AC & 0x800)
+            if (OPT(BATTLE_PREP) && BPREP_FILE && (set != 1 || OPT(BATTLE_PREP_PARTS) != 1) && !x002_flag_stub(0x109)
+                && !(*(u16 *)0x060214AC & 0x800)
                 && !(OPT(SPLIT_BATTLE) && x039_split_begin()) && x002_bprep_wanted(BANK_ACTIVE)) {
                 s1st_load_now(BPREP_FILE, BPREP_BASE, 0, BPREP_CODE_BYTES);
                 BPREP_ENTRY(BANK_PD_COMBAT ? 3 : BANK_ACTIVE, BPREP_FILE);      /* (the PD Standalone's active-bank byte reads 0: it is bank 3) */
+                /* (BP7: a battle a battle's end led into, the battle set in: the overlay took X012's place, so the set is read
+                 * again, as after a field scene) */
+                set = 0;
             }
             if (set != 1) {
                 set = 1;

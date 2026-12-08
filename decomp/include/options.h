@@ -1734,6 +1734,17 @@
 #define OPT_BATTLE_PREP 0
 #endif
 
+/* X002 x002_main (battle_prep.h BPREP_FINAL / BPREP_DUNGEON, x002_bprep_wanted), Battle preparation's setting for the two-part
+ * battles (the user, 27 Nov 2026, round 42, BP7: "Skip the ruins/trials dungeons, they only have it at the start. Have one
+ * version that skips the two part battles you've listed, another that skips none, and the default that skips just the final
+ * battle ones."), a VALUED switch used with BATTLE_PREP: 0 the default (the screen also opens before the second part of the
+ * two-part battles, which a battle's end leads into with no scene between, except in the final battles, BP6: S1 28-29, S2
+ * 68-69, S3 108-109), 1 the second parts have none (the screen opens only after a scene), 2 none skipped (the final battles
+ * too). The dungeons' floors after the first never have it (all three). Catalog battle-preparation's setting "parts" */
+#ifndef OPT_BATTLE_PREP_PARTS
+#define OPT_BATTLE_PREP_PARTS 0
+#endif
+
 /* X017 0x0608BED8 (x017_page_friends, parts 0, 1 and 3): Friendship Counter, a VALUED switch: 0 off, else the mode the
  * build gives by default, 1 the points beside every name, 2 the selected pair's beside the level name. The mode in effect
  * is read at run time (qol_runtime.h: game state +0xF7 bits 0-1, the in-game config page's; 0 there is this default).
