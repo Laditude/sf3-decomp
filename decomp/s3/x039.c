@@ -437,6 +437,19 @@ ORIG(0x060C15A8) void su_camp(u8 *buf, s32 op)
 }
 #endif
 
+#if OPT_SKILL_TREE && OPT_SAVE_UNIFIED
+/* (Skill Tree phase 2, 6 Dec 2026) the skill state's block: the cartridge's state into the file's block (a save), the block
+ * into the state or the state cleared (a Continue, a carry-over), the force's points set after a load (save_unified.h su_skill).
+ * Relinked layouts only (the Skill Tree is a 4 MB mod of the all-in-one and the single-scenario Definitives); its mark in the
+ * free tail of the relinked layout (x039_map.json "helpers") */
+HELPER(0x060C5A68)
+__attribute__((noinline, noclone))
+ORIG(0x060C5A68) void su_skill(u8 *buf, s32 op)
+{
+    su_skill_body(buf, op);
+}
+#endif
+
 /* (stage h) in pcm_cd_send_pos's dead tail (0x060C600C: its C 244 of 500 bytes) */
 HELPER(0x060C6104)
 __attribute__((noinline, noclone))
