@@ -2034,4 +2034,11 @@
 #define FILM_END_OFS7 0x12912
 #endif
 
+/* EFFECTS_FROM_C (8 Dec 2026, dcp1; a build-step switch, no C tests it): EFFECT.BIN's 69 blocks are all built from C (tools/decomp/effects.py
+ * build + image, the build's switches applied to the blocks) instead of only the blocks whose C tests a switch that is on; the developer item
+ * effects-from-c. tools/decomp/effects_all.py reads it (and holds the default flip). */
+#ifndef OPT_EFFECTS_FROM_C
+#define OPT_EFFECTS_FROM_C 0
+#endif
+
 #endif
