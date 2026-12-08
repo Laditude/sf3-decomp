@@ -73,6 +73,16 @@ static inline __attribute__((always_inline)) void sk_clear(void)
     MEM32(SK_ADDR) = SK_HEAD_WORD;
 }
 
+/* x002_new_game's clear (with the cartridge present: nothing is written to the empty A-bus) as a call of the cartridge code block's
+ * cart_sk_clear (cart_map.h CART_FUNCS; cart_code.c compiles sk_clear into it): X002 had no room for the loop inline with the cartridge
+ * switches and Spell Slots together (8 Dec 2026, ssr1, ssr2). The Skill Tree brings CART_CODE (options.h): the block is loaded by x002_main
+ * before any new game. The PC has it inline */
+#ifdef PLATFORM_PC
+#define SK_CLEAR_CALL()     do { if (CART_PRESENT()) sk_clear(); } while (0)
+#else
+#define SK_CLEAR_CALL()     do { if (CART_CODE_READY()) CART_CALL(cart_sk_clear, void, (void))(); } while (0)
+#endif
+
 /* the state valid before it is read: a cartridge never written (or written by another program) is cleared */
 static inline __attribute__((always_inline)) void sk_valid(void)
 {

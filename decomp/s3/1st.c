@@ -1076,7 +1076,14 @@ static inline __attribute__((always_inline)) void rc_init(void)
  * cart_setup (cart_map.h defines it for the Saturn only): its cartridge users run from ordinary memory (CART_CALL, a plain
  * call), so nothing is set up at the boot and nothing resets */
 #if CART_USERS && !defined(PLATFORM_PC)
-#define CART_BOOT_CALL  do { if (cart_setup()) { CART_RC_INIT(); } else if (CART_ONLY_USERS) BIOS_RESET(); } while (0)
+#define CART_BOOT_CALL  do { if (cart_setup()) { CART_RC_INIT(); CART_SS_INIT(); } else if (CART_ONLY_USERS) BIOS_RESET(); } while (0)
+#if OPT_SPELL_SLOTS && OPT_CART_CODE && !defined(PLATFORM_PC)   /* (the PC has no cartridge: its extension is the sidecar plane) */
+/* Spell Slots' record extension is on the cartridge in a build with the code block (spell_slots.h SS_EXT_ADDR): zero at every boot, as 1ST's
+ * reservation is zero in the file (the cartridge keeps what was in it over a reset, and powers up with anything) */
+#define CART_SS_INIT()  do { s32 ss_k; for (ss_k = 0; ss_k < SS_EXT_BYTES; ss_k += 4) MEM32(SS_EXT_ADDR + ss_k) = 0; } while (0)
+#else
+#define CART_SS_INIT()  ((void)0)
+#endif
 #if OPT_RAMCART_CACHE
 #define CART_RC_INIT()  rc_init()
 #else
@@ -2895,7 +2902,7 @@ ORIG(0x06017EB8) s32 s1st_wq_level(s32 id)
 }
 #endif
 
-#if OPT_SPELL_SLOTS
+#if OPT_SPELL_SLOTS && !OPT_CART_CODE
 /* OPT_SPELL_SLOTS (spell_slots.h): the accessor every reader of a unit's spells calls. In 1ST (5 Dec 2026; X003 until then, +248
  * bytes that left FIRST_PERSON no room there): 1ST is loaded once at boot and resident for the whole game, wherever a reader runs
  * (battle, field, HQ, the battle skip's overlay, the PD's X026). Slot k (0-7) of a unit: id | level << 16, 0 empty: the record's
@@ -2918,7 +2925,16 @@ HELPER(0x06018108)
 __attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
 ORIG(0x06018108) s32 s1st_ss_list(s32 unit, ss_entry_t *list)
 {
-    return ss_list(unit, s1st_x002_record(unit), list);
+    s32 k, n = 0;
+    u32 v;
+    for (k = 0; k < 8; k++) {
+        v = s1st_ss_slot(unit, k);          /* the slot helper next to it: ss_list's eight inlined slots were 128 bytes */
+        list[k].id = (spell_t)v;
+        list[k].lv = (u8)(v >> 16);
+        if ((spell_t)v)
+            n++;
+    }
+    return n;
 }
 #endif
 

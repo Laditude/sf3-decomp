@@ -12,6 +12,43 @@
 #else
 CART_FN s32 skill_tab(u32 win, s32 unit, s32 mode, s32 arg) { (void)win; (void)unit; (void)mode; (void)arg; return 0; }   /* (a build without the Skill Tree has no caller) */
 #endif
+/* entries 2-4 (ssr2, 8 Dec 2026): the bodies X002 and 1ST had no room for with every cartridge switch and Spell Slots on; the callers
+ * (x002_spell_row, x002_main, x002_new_game) test CART_CODE_READY() first */
+#if OPT_EXTENDED_SPELLS
+#include "registry_spells.h"
+CART_FN u8 *cart_spell_row_ext(s32 id) { return spell_row_ext(id); }          /* entry 2 */
+CART_FN void cart_spell_rows_install(void) { spell_rows_install(); }          /* entry 3 */
+#else
+CART_FN u8 *cart_spell_row_ext(s32 id) { (void)id; return 0; }                /* (a build without the Extended Spells has no caller) */
+CART_FN void cart_spell_rows_install(void) { }
+#endif
+#if OPT_SKILL_TREE
+CART_FN void cart_sk_clear(void) { sk_clear(); }                              /* entry 4 (skill_state.h comes in with skill_tab.h) */
+#else
+CART_FN void cart_sk_clear(void) { }
+#endif
+
+/* entries 5-6 (ssr2, 8 Dec 2026): Spell Slots' accessor with the cartridge in the build: 1ST's two HELPERs (248 bytes of the sound library's
+ * dead tail, which its relink needs as free parts) are not compiled then, and SS_GET / SS_LIST (spell_slots.h) call these. Same bodies */
+#if OPT_SPELL_SLOTS
+#include "spell_slots.h"
+CART_FN u32 cart_ss_slot(s32 unit, s32 k) { return ss_slot(unit, CALLF(0x0602A084, u8 *, (s32))(unit), k); }
+CART_FN s32 cart_ss_list(s32 unit, ss_entry_t *list)
+{
+    s32 k, n = 0;
+    u32 v;
+    for (k = 0; k < 8; k++) {
+        v = cart_ss_slot(unit, k);
+        list[k].id = (spell_t)v;
+        list[k].lv = (u8)(v >> 16);
+        if ((spell_t)v) n++;
+    }
+    return n;
+}
+#else
+CART_FN u32 cart_ss_slot(s32 unit, s32 k) { (void)unit; (void)k; return 0; }
+CART_FN s32 cart_ss_list(s32 unit, void *list) { (void)unit; (void)list; return 0; }
+#endif
 
 #define CART_ENTRY_(name)       (u32)name,
 
