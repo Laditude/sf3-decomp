@@ -231,28 +231,30 @@ def bestiary(R, a):
     R.buttons_known()
     st0 = h.state_bytes()
     found = None
-    for row in dict.fromkeys([a.bestiary, 59, 69]):      # (9 Dec: S3 53 X1DST_J, then 59 X1FUTT_J and 69 X1BEERJI, the HQ rows the bookcase, blacksmith and HQ-menu proofs used on the Definitive image)
-        h.load_state(st0)
-        at = R.request(row, 0)
-        R.say(f'--- Bestiary: SYNTHETIC entry: scene row {row} (an HQ with the bookcase) asked for from the owner field (now {at}); '
-              f'the leader placed behind the bookcase facing it and C (the game own talk button) pressed; the force and flags the save own')
-        R.settle()                                      # (9 Dec: bookcase_play.py's way: the field loop idle 30 frames, not a fixed wait: an arrival event holds the leader)
-        gs = h.r32(0x0602A054)
-        lead = h.r32(0x0605C5B0 + 4 * h.read(gs + 0x100, 1)[0])
-        R.say(f'  leader object {lead:#x} at ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x} before the placement')
-        for _ in range(12):                             # (written every frame for 12: a walk or a camera follow that moves the leader back is held off)
-            h.write(lead + 12, struct.pack('>i', 944 << 16))
-            h.write(lead + 20, struct.pack('>i', 975 << 16))
-            h.write(lead + 8, struct.pack('>H', 0x8000))
-            R.run(1)
-        R.run(60)                                       # the camera catches up
-        R.say(f'  after the placement and 70 frames: ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x}')
-        R.shot(f'bestiary_bookcase_{row}')
-        for k in range(4):
-            R.tap(R.talk, 100); R.run(200)
+    import npc_visit as NV
+    # (9 Dec, round 2: no row opened it with the back at z 975; so each row also tries the FRONT first (bookcase_play.py's proven placement: 944, 910,
+    # facing 0: the records question, a talk text), to tell a broken talk path from the back's placement, then the back at several z)
+    variants = [('front', 910, 0x0000), ('back', 975, 0x8000), ('back', 965, 0x8000), ('back', 985, 0x8000), ('back', 975, 0x8001)]
+    for row in dict.fromkeys([a.bestiary, 59, 69]):
+        for name, z, ang in variants:
+            h.load_state(st0)
+            at = R.request(row, 0)
+            R.settle()                                  # (the field loop idle 30 frames, as bookcase_play.py: an arrival event holds the leader)
+            gs = h.r32(0x0602A054)
+            lead = h.r32(0x0605C5B0 + 4 * h.read(gs + 0x100, 1)[0])
+            for _ in range(12):                         # (written every frame for 12: a walk or a camera follow that moves the leader back is held off)
+                h.write(lead + 12, struct.pack('>i', 944 << 16))
+                h.write(lead + 20, struct.pack('>i', z << 16))
+                h.write(lead + 8, struct.pack('>H', ang))
+                R.run(1)
+            R.run(30)
+            idle = NV.is_idle(h)
+            R.tap(R.talk, 60); R.run(120)
             found, facts, cols = vdp1(R, 'bestiary_main')
-            R.say(f'  C {k + 1}: leader ({h.r32(lead + 12) / 65536:.1f}, {h.r32(lead + 20) / 65536:.1f}); icons drawn by VDP1: '
-                  f'{[ICON_NAMES[i] for i in sorted(found)] if found else "none"}')
+            R.say(f'  SYNTHETIC row {row} (now {at}) {name} at (944, {z}) facing {ang:#x}: idle before C {idle}; leader ({h.r32(lead + 12) / 65536:.1f}, '
+                  f'{h.r32(lead + 20) / 65536:.1f}) facing {h.r16(lead + 8):#x}; talk text {NV.text_state(h)}; region words {h.read(h.r32(0x0602A06C), 12).hex()}; '
+                  f'icons by VDP1: {[ICON_NAMES[i] for i in sorted(found)] if found else "none"}')
+            R.shot(f'bestiary_{row}_{name}_{z}_{ang:x}')
             if found: break
         if found: break
     found, facts, cols = vdp1(R, 'bestiary_main')
