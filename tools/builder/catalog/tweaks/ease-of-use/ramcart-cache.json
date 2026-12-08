@@ -17,6 +17,7 @@
     "RAMCART_CACHE"
   ],
   "cart_only": true,
+  "cart_safe_without": true,
   "source": {
     "type": "decomp-option",
     "item": "RAMCART_CACHE"

@@ -76,7 +76,9 @@ def _add(deps, uses, name, stack, body):
 # (23 Nov 2026) an attribute group right after `inline` (`static inline __attribute__((always_inline)) u32 f(...)`,
 # save_unified.h) is skipped: it was read as a function named __attribute__, so a switch tested in one such function's
 # body reached every C that writes __attribute__ (--pack-keep's option check then failed kept functions everywhere)
-FUNC_RE = re.compile(r'(?:static\s+)?(?:inline|MON_INL|SPEC_INL)\b(?:\s*__attribute__\s*\(\(.*?\)\))?[^;{(]*?\b(\w+)\s*\(')
+# (7 Dec 2026) CART_FN too: a cartridge function's body sits in its own header (cart_map.h; skill_tab.h's skill_tab tests
+# SKILL_TREE_ALL_VISIBLE), and cart_code.c names it, so the switch counts for cart_code.c
+FUNC_RE = re.compile(r'(?:static\s+)?(?:inline|MON_INL|SPEC_INL|CART_FN)\b(?:\s*__attribute__\s*\(\(.*?\)\))?[^;{(]*?\b(\w+)\s*\(')
 
 
 def header_names(root=DECOMP):
@@ -150,7 +152,7 @@ def index(cache=None, root=DECOMP):
     new, out = {}, {}
     names = header_names(root)
     # the reading's rules count too (26 Nov 2026: OPT(NAME) read; an entry kept under the older rules is read again)
-    sig = hashlib.sha1((json.dumps({n: sorted(d) for n, d in names.items()}, sort_keys=True) + ' rules 2').encode()).hexdigest()
+    sig = hashlib.sha1((json.dumps({n: sorted(d) for n, d in names.items()}, sort_keys=True) + ' rules 3').encode()).hexdigest()
     for path, rel in _files(root):
         h = file_hash(path)
         e = old.get(rel)

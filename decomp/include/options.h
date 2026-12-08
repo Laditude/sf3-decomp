@@ -267,7 +267,9 @@
  * cartridge"); without a 4 MB cartridge (any other ID byte) the build reads that byte and plays as without the option. NOT
  * VERIFIED ON REAL HARDWARE: the set-up and the copy speed (Beetle needs no set-up and gives the cartridge no wait states).
  * Key: the file's directory entry (disc address and size), byte offset and bytes asked, so a scenario bank's directory
- * switch needs no flush. docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
+ * switch needs no flush. A hit's copy writes the destination at its CACHED address (7 Dec 2026, rcx1): through the cache-through mirror it left the
+ * SH-2's data-cache lines of the destination stale (a combat's model header parsed from an older read of the buffer: "CD READ ERROR").
+ * docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
  * Off, 1ST is byte-identical */
 #ifndef OPT_RAMCART_CACHE
 #define OPT_RAMCART_CACHE 0
@@ -1466,6 +1468,72 @@
  * fx pair map will); docs/ENGINE_NOTES.md "Spell looks" */
 #ifndef OPT_SPELL_LOOKS
 #define OPT_SPELL_LOOKS 0
+#endif
+
+/* The cartridge code block (cart1, 6 Dec 2026; decomp/include/cart_map.h "the code block", docs/ENGINE_NOTES.md "The cartridge
+ * map"): code with no room in its module, built into one file, _CART.BIN (decomp/s3/cart_code.c, tools/decomp/cart_build.py),
+ * which x002_main (X002 0x0602C7E4) loads at each start into the 4 MB RAM cartridge at 0x22424000 (CART_CODE_LOAD: the
+ * cartridge's ID byte read first; no cartridge, nothing loaded and CART_CODE_READY() false); modules call its functions through
+ * its jump table (CART_CALL). The framework only: on with any user (CART_CODE_TEST below; the Extended Spells and the Skill
+ * Tree from their phase 2). Cartridge-only. NOT VERIFIED ON REAL HARDWARE. Off byte-identical */
+#ifndef OPT_CART_CODE
+#define OPT_CART_CODE 0
+#endif
+
+/* CART_CODE_TEST (test only, cart1): the code block's proof. X013's x013_turn_end (0x06080F20) calls the block's test function
+ * (cart_test.h: a sum of the turn unit's first 64 record bytes) at each turn's end from the cartridge's cached mirror, its
+ * cache-through mirror and a copy on the stack (work RAM-H), CART_TEST_LOOPS calls each, timed by the free-running timer, and
+ * logs the sums and the ticks in the block's header (CART_LOG; emu/cart_code_test.py reads them). No game change (the sums are
+ * only logged); the turn end takes longer. Brings OPT_CART_CODE. In no preset: the catalog's developer item cart-code-test */
+#ifndef OPT_CART_CODE_TEST
+#define OPT_CART_CODE_TEST 0
+#endif
+#if OPT_CART_CODE_TEST && !OPT_CART_CODE
+#undef OPT_CART_CODE                  /* the block the test calls (so a build, or the codespace measurement, with this */
+#define OPT_CART_CODE 1               /* switch alone has it) */
+#endif
+
+/* Extended spells (the Extension, docs/EXTENDED_SPELLS.md; phase 2, 6 Dec 2026, xs3): spell ids past the game's 74 (the PD's
+ * 74-76, new ones 77-127). The rows of ids 74-127 are one block on the 4 MB RAM cartridge, the cartridge map's SPELL_ROWS range
+ * (0x22420000, decomp/include/registry_spells.h; a builder file loaded at boot from phase 3); X002 x002_spell_row (0x0602C3C0,
+ * export 39) answers those ids from it, and the accessors SPELL_ROW, SPELL_EXTRA, SPELL_BEH, SPELL_ANIM, SPELL_ANIM_LV,
+ * SPELL_SPLIT, SPELL_AFTER, SPELL_NAME_MSG and SPELL_DESC_MSG are the layer the later phases' sites read. Cartridge-only (the
+ * owner, round 93): the catalog item extended-spells is "4MB only". Off byte-identical (every accessor is the original's
+ * expression). Phase 2 has no data: with no block every id past 73 does nothing. In no preset */
+#ifndef OPT_EXTENDED_SPELLS
+#define OPT_EXTENDED_SPELLS 0
+#endif
+#if OPT_EXTENDED_SPELLS && !OPT_CART_CODE      /* (cart-all, 6 Dec 2026) the cartridge's set-up and ID check, as SKILL_TREE */
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+/* SKILL_TREE (Skill Tree phase 2, st2, 6 Dec 2026; the owner's rounds 85-93, docs/DECISIONS.md; skill tree spec v2 section 10,
+ * Work/runs/agents/2026-12-04_skill_tree_spec_v2.md): the characters' skill points and the state of their skill trees: 15 steps
+ * a character (nibbles: a levelled step's level 0-4, a choice step's bit a option), the unspent points, kept in the 4 MB RAM
+ * cartridge's SKILL_STATE range (cart_map.h 0x22421000, skill_state.h) and in the unified save as block 4 (+ content bit 1).
+ * One point for each level a character gains through EXP (x031_exp_check, x033_exp_check); a character who joins above level 1,
+ * or a game saved before the skill tree, gets level - 1 in the class + 9 at the first promotion + 19 at the second (SK3). The
+ * tab that spends them and the effects are later phases. Cartridge-only (round 93): the builder offers it with the cartridge
+ * target only. Brings OPT_CART_CODE (the cartridge's set-up and ID check). Off byte-identical. NOT VERIFIED ON REAL HARDWARE. */
+#ifndef OPT_SKILL_TREE
+#define OPT_SKILL_TREE 0
+#endif
+#if OPT_SKILL_TREE && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+/* SKILL_JOIN_RANDOM (SK3, round 91: the join setting, Random by default): with it, the points a late joiner or an old save starts
+ * with are spent at random (one levelled step filled to level 4 first, then the rest over the open steps); without, they wait
+ * unassigned. Phase 2 only keeps the setting (no steps can be bought before the tab, phase 4): both read as Unassigned. */
+#ifndef OPT_SKILL_JOIN_RANDOM
+#define OPT_SKILL_JOIN_RANDOM 1
+#endif
+/* SKILL_TREE_ALL_VISIBLE (Skill Tree phase 3, st3, 7 Dec 2026; ST2, SK7 B): the SKILL tab's "all visible" option, off by default.
+ * Off, a step is drawn only once it is open (spec v2 section 4); on, every step the character can still reach is drawn from the
+ * start, a step not open yet in the locked look (its frame small and no gems; the final look is phase 5's art). Read only by the
+ * tab's code in the cartridge block (skill_tab.h): no module changes, only _CART.BIN. A view option: no save content. */
+#ifndef OPT_SKILL_TREE_ALL_VISIBLE
+#define OPT_SKILL_TREE_ALL_VISIBLE 0
 #endif
 
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
