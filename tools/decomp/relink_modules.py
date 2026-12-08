@@ -1126,6 +1126,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
             res = dict(secs)
             for it in range(RELAX_TRIES):
                 sz = section_sizes(elf)
+                for _ in range(3):                     # (8 Dec 2026, dcp7) objdump -h of the same file sometimes lists fewer sections (st5's
+                    if all(n in sz for n in res): break    # X025, dcp7's S1 switches-off X017: KeyError '.orig.0x0608875C'): read again
+                    sz = section_sizes(elf)
                 if it == 0:                            # (each no bigger than unrelaxed: the first layout holds them)
                     res = {n: (sz[n], al) for n, (s, al) in res.items()}
                 else:

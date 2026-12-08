@@ -28,11 +28,11 @@ s32 f_0605E714(void);
 #define DM_FILE_LOAD bank_pd_file_load     /* the port's thunks to 1ST's loaders: file_load, */
 #define DM_FILE_WAIT bank_pd_file_load_wait     /* file_load_wait, */
 #define DM_LOAD_AT   bank_pd_s3_file_load_part_wait     /* load_at (id, address, offset, size) */
-#define DM_YESNO    ((s32 (*)())0x0605E480)       /* the file's functions, at their addresses */
-#define DM_AT_BED   ((s32 (*)())0x0605E510)
-#define DM_E5D0     ((s32 (*)())0x0605E5D0)
-#define DM_E584     ((s32 (*)())0x06060584)
-#define DM_NAMECMP  ((s32 (*)())0x06061AF4)
+#define DM_YESNO    ((s32 (*)())FN(0x0605E480))       /* the file's functions, at their addresses */
+#define DM_AT_BED   ((s32 (*)())FN(0x0605E510))
+#define DM_E5D0     ((s32 (*)())FN(0x0605E5D0))
+#define DM_E584     ((s32 (*)())FN(0x06060584))
+#define DM_NAMECMP  ((s32 (*)())FN(0x06061AF4))
 #define DM_FACE_PREFETCH ((s32 (*)())0x060704A4)  /* X022 export 99 */
 #define DM_PORTRAITS_CLOSE_ALL ((s32 (*)())0x060704E0)  /* X022 export 104 */
 #define DM_PORTRAITS_RESET ((s32 (*)())0x0607048C)  /* X022 export 97 */
@@ -92,7 +92,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   ((s32 (*)())FN1ST(0x06009D0C))(-5, 1);
   ((s32 (*)())FN1ST(0x06009D0C))(-6, 2);
   ((s32 (*)())0x0600A234)(0, 0);
-  s1st_task_add(0x0605E4A8, 0x100);
+  s1st_task_add(FN(0x0605E4A8), 0x100);
   for (i = 0; i <= 2; i++) {
     r = s1st_vdp1_slot_find_free();
     ((volatile s32 *)0x06063A5C)[i] = r;
@@ -102,12 +102,12 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     ((volatile s16 *)0x06063A78)[i] = (s16)0xf800;
     ((volatile s32 *)0x06063A84)[i] = 0x280000 + i * 0x40000;
   }
-  s1st_task_add(0x0605E2B8, 0x100);
+  s1st_task_add(FN(0x0605E2B8), 0x100);
   /* the pad 2 code B + X + Z (lib_xdisc.c sc_dream_0605E3D8, debug mode on): its task only with the debug code (OPT_STRIP_DEBUG) */
-  if (OPT_DEBUG_PAD1 || DEBUG_ONLY((*(volatile s8 *)0x06023A10) != 0)) s1st_task_add(0x0605E3D8, 0x100);
+  if (OPT_DEBUG_PAD1 || DEBUG_ONLY((*(volatile s8 *)0x06023A10) != 0)) s1st_task_add(FN(0x0605E3D8), 0x100);
   s1st_load_wait();
   x002_cutscene_begin();
-  s1st_task_add(0x0605E138, 0x178);
+  s1st_task_add(FN(0x0605E138), 0x178);
   x002_flag_clear(0x10f);
   a = DM_ACT(DM_GS[0x100]);
   a[0x5c] = 0;
@@ -165,7 +165,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     s1st_dma_copy(0x25C60000, 0x060B0000, 0x1c20);
     r = s1st_vdp1_slot_find_free();
     s1st_vdp1_slot_alloc(r, 0x78, 0x3c, 2, 0x060B0000, 0x40);
-    s1st_task_add(0x0605E06C, 0x100);
+    s1st_task_add(FN(0x0605E06C), 0x100);
     s1st_set_sys_byte(-5, 0x1f);
     s1st_wait_frames(1);
     for (i = 0; i <= 0x1f; i++) {
@@ -309,7 +309,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     x002_flag_set(0x113);
     ((s32 (*)())FN1ST(0x06010BA8))();
     DM_FILE_WAIT(DM_F_C2, 0x25C30000);
-    s1st_task_add(0x0605E094, 0x100);
+    s1st_task_add(FN(0x0605E094), 0x100);
     s1st_sound_cmd(0x46);
     x022_wait(1);
     s1st_fade_in(DM_FADE_A, DM_FADE_B);
@@ -326,7 +326,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
       s1st_set_sys_byte(-7, (u16)i);
       s1st_wait_frames(2);
     }
-    s1st_task_remove(0x0605E094);
+    s1st_task_remove(FN(0x0605E094));
     r = 0;
     for (i = 0; i <= 0x707; i++) {
       if (DM_PAD != 0) { r = 1; break; }
@@ -497,9 +497,9 @@ menu:                                           /* 0x0605EEF0 */
   do {
     DM_SCENARIO();
     r = DM_FILES_COUNT(1, (*(volatile u32 *)DM_GS & 0xf0) >> 4);
-    s1st_task_add(0x0605E424, 0x100);
+    s1st_task_add(FN(0x0605E424), 0x100);
     sel = DM_MENU_FILE(r > 0);
-    s1st_task_remove(0x0605E424);
+    s1st_task_remove(FN(0x0605E424));
     s1st_wait_frames(3);
   } while (sel == -1);
   if (sel == 1) {                               /* 0x0605F9E0: a save continued */
