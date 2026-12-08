@@ -5057,8 +5057,9 @@ as it is.
     `800/30C/800` there. The cause is `RC_JOB_HIT`'s `RC_W(20)`: the destination was `(to & 0x0FFFFFFF) | 0x20000000`. SH-2 cache: write-through, no allocation on a
     write miss, so a store at the CACHED address (`to`, as GFS's own CPU copy writes it) updates a line the CPU holds and goes to memory; a store through the mirror
     updates memory only. The sources (the cartridge, 0x22xxxxxx) and `rc_store`'s reads of a finished read's bytes stay cache-through (those must see memory).
+    (The stale line itself cannot be read through the libretro core; it is inferred from RAM correct, the parse wrong, and the fix curing it.)
     **Fix:** `RC_W(20) = MEM32(rec + 4) & 0x0FFFFFFF` (the cached address). 1ST's room is unchanged (6,468 bytes free, fitcheck S1 S2 ALL with every cartridge switch,
-    35 switch-off modules identical to the baseline). Cost: none measurable (a store at a cached address on a miss is the same bus write). The CD-read path
+    35 switch-off modules identical to the baseline). Proof (fixed image): the cast plays (`probe_cd.py`, EF code 0x203, combat goes on) where main's own `--developer --enable ramcart-cache --target cart` image stops at the error; real-play entry and exit with the cache on (`emu/rc_play.py`, no error frames): S1 scene 6 (hits 278), S2 scene 7 (41), S3 scene 4 (353); S3 scene 13 no exit in 30,000 frames (a long battle, no error, 557 hits). Cost: none measurable (a store at a cached address on a miss is the same bus write). The CD-read path
     (SCU DMA / GFS copy) is the original's and untouched. Also true for code the cache serves into RAM (EFFECT.BIN blocks at 0x06048D00): the unified cache is the
     instruction cache too.
 - **The cartridge map** (cart1, 6 Dec 2026, branch cart-map; `decomp/include/cart_map.h`, the one place every cartridge address comes from; nothing of it measured on
