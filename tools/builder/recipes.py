@@ -972,7 +972,7 @@ def _banks_keys(copy, scen, banks, switches, fw=None, trv=None):
     flags = ','.join(sorted(switches))
     trv = _trv_text(trv)                             # (the translation's engine values: the C reads them in four modules)
     return {'modules': _sha('modules', tools, inc, mods, trv, _tree_sig(root, ['S3'], bool(fw), skip=('S3/scenes', 'S3/X1', 'S3/X5') if fw else ('S3/scenes',))),
-            'S3': _sha('S3', tools, inc, s3c, work('S3', 'scenes')),
+            'S3': _sha('S3', tools, inc, s3c, work('S3', 'scenes'), 'relink-all'),   # (8 Dec 2026: banks_build relinks every S3 file that relinks; a build kept before was packed)
             scen: _sha(scen, tools, inc, s3c, own, lmap, flags, work('port', scen + 'bank', 'mod'),
                        work('port', scen + 'bank', 'scenes.json'), work('port', scen + 'bank', 'report.txt'))}
 
