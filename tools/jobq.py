@@ -685,7 +685,7 @@ def run(a):
                      if all(byname.get(x, {}).get('state') in ('done', 'failed', 'dropped') or x not in byname for x in j['after'])
                      and not any(alive(pid) for pid in j.get('after_pid', []))]
             ready.sort(key=lambda j: -j.get('priority', 0))     # stable: the order queued within a priority
-            reserve = 0
+            reserve = reserve_frees = 0
             heavy_run = sum(1 for j in running if is_heavy(j))      # (the disk: --io-max of them at a time)
             pc_run = sum(1 for j in running if is_pc_peak(j))       # (5 Dec 2026: SF3PC's ~3 GB build, one at a time)
             pending_mem = 0.0                          # GB of the jobs started in this pass (not yet allocated)
@@ -696,11 +696,17 @@ def run(a):
                 # But not for ever (26 Nov 2026: four 7-slot proofs waited 3.5 hours while small jobs kept refilling the
                 # slots): once the first blocked job has waited RESERVE_AFTER, its slots are kept free for it, so the
                 # jobs behind it start only in what's left beside it
-                if used + j['slots'] + reserve > a.budget:
+                # (8 Dec 2026: a 4-slot fitcheck kept its 4 slots while it waited for the disk, i.e. for the running 4-slot
+                # image build to end, so with 7 slots no 1-slot emulator test could start beside that build. A kept job
+                # that also waits for the disk can only start once a running disk-heavy job ends and frees its slots:
+                # jobs behind it may use those slots meanwhile (reserve_frees), never more than the budget)
+                if used + j['slots'] > a.budget or used + j['slots'] + reserve - reserve_frees > a.budget:
                     if not reserve:
                         t = blocked.setdefault(j['name'], now)
                         if now - t >= RESERVE_AFTER:
                             reserve = j['slots']
+                            if is_heavy(j) and heavy_run and heavy_run >= a.io_max:
+                                reserve_frees = min(r['slots'] for r in running if is_heavy(r))
                             if j['name'] not in reserved_said:
                                 reserved_said.add(j['name']); say(f'{j["name"]} has waited {int((now - t) / 60)} min: its {j["slots"]} slots are kept for it')
                     continue
