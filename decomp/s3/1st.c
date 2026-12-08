@@ -1072,7 +1072,10 @@ static inline __attribute__((always_inline)) void rc_init(void)
  * SPECIALS_CART, BANK_DIR_ON_CART; the Skill Tree, Extended Spells and the test bring CART_CODE in options.h). The read cache
  * alone is NOT one: it checks the ID byte and works without the cartridge */
 #define CART_ONLY_USERS (OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE)
-#if CART_USERS
+/* (8 Dec 2026, PC Native's report from the PC build of 6697646e) the PC (PLATFORM_PC) has no cartridge hardware and no
+ * cart_setup (cart_map.h defines it for the Saturn only): its cartridge users run from ordinary memory (CART_CALL, a plain
+ * call), so nothing is set up at the boot and nothing resets */
+#if CART_USERS && !defined(PLATFORM_PC)
 #define CART_BOOT_CALL  do { if (cart_setup()) { CART_RC_INIT(); } else if (CART_ONLY_USERS) BIOS_RESET(); } while (0)
 #if OPT_RAMCART_CACHE
 #define CART_RC_INIT()  rc_init()
