@@ -116,6 +116,9 @@ _Static_assert(SPEC_BLOCK_ADDR >= 0x060FC740 && SPEC_BLOCK_ADDR + SPEC_BLOCK_BYT
 #define SPEC_BLOCK_BYTES        (OPT_SPECIALS_CART == 1 ? 0x1800 : OPT_SPECIALS_CART == 2 ? 0x3800 : 0x5800)
 _Static_assert(OPT_SPECIALS_CART >= 1 && OPT_SPECIALS_CART <= 3, "OPT_SPECIALS_CART is 0 (RAM) or the steps 1-3");
 _Static_assert(SPEC_BLOCK_ADDR + SPEC_BLOCK_BYTES <= 0x22420000, "the cartridge block left its 64 KB");
+#include "cart_map.h"
+_Static_assert(SPEC_CART_ADDR == CART_SPECIALS_ADDR && SPEC_BLOCK_BYTES <= CART_SPECIALS_BYTES,
+               "the cartridge block left its range in cart_map.h");
 #endif
 #define SPEC_BLOCK_MAGIC        0x5350424Bu            /* 'SPBK' */
 #define SPEC_BLOCK_VERSION      1
@@ -152,6 +155,10 @@ _Static_assert(SPEC_BLOCK_ADDR + SPEC_BLOCK_BYTES <= 0x22420000, "the cartridge 
 SPEC_INL void spec_block_load(void)
 {
     const u32 *b = (const u32 *)SPEC_BLOCK_ADDR;
+#if OPT_SPECIALS_CART && !defined(PLATFORM_PC)
+    if (!CART_PRESENT())                           /* the block lives on the cartridge (1ST's shared set-up made it ready): none, no load, no write to the empty A-bus (the builder refuses this build without one) */
+        return;
+#endif
     if (SPEC_BLOCK_FILE)
         ((s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510))(SPEC_BLOCK_FILE, SPEC_BLOCK_ADDR, 0, SPEC_BLOCK_BYTES);
     if (!SPEC_BLOCK_FILE || b[0] != SPEC_BLOCK_MAGIC || *(const u16 *)((const u8 *)b + SPB_VERSION) != SPEC_BLOCK_VERSION)

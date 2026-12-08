@@ -85,3 +85,18 @@ compile, then the LTO link); `emu/classify_trace.py` (READS_CORE) loads it. The 
 | `int64_t retro_sf3prof_clock(void)` | the same running time now |
 
 `emu/slowdown_probe.py` drives it (frame times, CPU or drawing, hot functions); `emu/slowdown_drive.py` and `emu/slowdown_places.py` reach and measure the battles; results in `Work/analysis/slowdown_measure_2026-11-15.md`.
+
+## Cart watch core (6 Dec 2026, cart1: the cartridge map's free-space proof)
+
+`sf3cartwatch.patch` is a delta on the profile tree (`P:/sf3-toolchain/beetle-saturn-prof`; files `mednafen/ss/sf3trace.h`, `sf3trace.cpp`, `scu.inc`):
+`cp -a beetle-saturn-prof beetle-saturn-cartwatch`, `patch -p1 < sf3cartwatch.patch`, `make -j4 platform=win TARGET_NAME=mednafen_saturn_cartwatch` with TMP on a
+path without spaces. The build used: `D:/SF3Sync/toolchain/beetle-saturn-cartwatch/mednafen_saturn_cartwatch_libretro.dll` (`build_cartwatch.sh` beside it).
+Emulation is unchanged (only bitmaps are written). The 4 MB cartridge (bus 0x02400000-0x027FFFFF; the cached and cache-through areas are one RAM, both counted):
+
+| Function | |
+|---|---|
+| `const uint8_t *retro_sf3trace_cart_marks(unsigned who)` | 0x80000-byte bitmaps, bit = a & 7 of byte a >> 3 (a = bus address - 0x02400000): who 0 bytes the master read as data (flags bit 3, its block copies included), 1 the slave (bit 4), 2 DMA (bit 5: both SH-2 DMACs and the SCU's A-bus DMA reads), 3 bytes written by anyone (bit 6: CPUs, DMA, the SCU DSP). Cleared by `retro_sf3trace_reset` |
+
+The executed instructions there are the coverage bitmaps' cartridge part (`retro_sf3trace_coverage`, `retro_sf3trace_slave_coverage`: offset 0x20000). The write log
+(`retro_sf3trace_writelog_window`) names the writing instruction. `emu/cart_watch.py` runs any of the project's emulator scripts on it with the cartridge in and
+reports each range of `decomp/include/cart_map.h`; `emu/cart_code_test.py` adds the profile (flags bit 7) for the code block's call cost.

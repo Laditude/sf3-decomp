@@ -38,7 +38,10 @@ STEPS = [('C', 'friendship 1', 1, 1), ('D', 'friendship 2', 1, 2), ('E', 'friend
          ('F', 'magic 1', 2, 1), ('G', 'magic 2', 2, 2), ('H', 'magic 3', 2, 3),
          ('L', 'physical 1', 3, 1), ('M', 'physical 2', 3, 2), ('N', 'physical 3', 3, 3),
          ('O', 'personal/class 1', 4, 1), ('P', 'personal/class 2', 4, 2), ('Q', 'personal/class 3', 4, 3),
-         ('I', 'hq effect', 5, 1), ('J', 'kill effect', 5, 2), ('K', 'innovator effect', 5, 3)]
+         ('I', 'camp ability/movement', 5, 1), ('J', 'movement/camp', 5, 2), ('K', 'kill effect/camp', 5, 3)]
+# (the 6 Dec 2026 workbook, Book2: tree 5's columns are Camp Ability/Movement (I), Movement/Camp Ability (J), Kill Effect/Camp
+# Ability (K); the 4 Dec WIP file's were HQ effect, Kill effect, Innovator effect: the keys below also match those headers)
+OLD_HEADS = {'I': 'hq effect', 'J': 'kill effect', 'K': 'innovator effect'}
 LETTERS = [s[0] for s in STEPS]
 TREES = {1: 'Friendship', 2: 'Magic', 3: 'Physical', 4: 'Personal/Class', 5: 'Effects'}
 # spec v1 Q7 / v2 section 7: levelled C with one element, E, F, G (and H), M, N, tree 4, I, J (and K, tree 5's third);
@@ -50,7 +53,7 @@ KINDS = ('levelled', 'choice', 'by_options')
 # the hook kind each column reaches (spec v2 9.4); some effects override it (HOOK_BY_EFFECT)
 HOOK = dict(C='recompute_resist', D='friendship_type', E='friendship_amount', F='recompute_element', G='spell',
             H='spell', L='growth', M='weapon_type', N='special', O='undefined', P='undefined', Q='undefined', I='hq',
-            J='battle_trigger', K='undefined')
+            J='movement', K='battle_trigger')
 HOOK_BY_EFFECT = {'overwatch': 'turn', 'intercept': 'turn', 'double_turn': 'turn', 'charge': 'battle_trigger',
                   'knock': 'battle_trigger', 'retaliation': 'battle_trigger', 'channel': 'battle_trigger',
                   'carry_person': 'command', 'toss': 'command', 'teleport': 'command'}
@@ -127,7 +130,14 @@ def read_sheet(path):
     import openpyxl
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
-        ws = wb.worksheets[0]
+        # the sheet that holds the tree's header row: the one named Skills (the 6 Dec workbook has Spells first), else the first
+        # sheet with a cell starting "Friendship 1"
+        ws = next((w for w in wb.worksheets if w.title.strip().lower() == 'skills'), None)
+        if ws is None:
+            for w in wb.worksheets:
+                if any(clean(c).lower().startswith('friendship 1') for row in w.iter_rows(values_only=True) for c in row):
+                    ws = w; break
+        ws = ws or wb.worksheets[0]
         grid = [[clean(v) for v in row] for row in ws.iter_rows(values_only=True)]
         return ws.title, grid
     finally:
@@ -146,12 +156,15 @@ def parse(grid, notes):
     icons, rates, kinds, glossary, extra_rows)"""
     head_i = None
     for i, row in enumerate(grid):
-        if any(norm(c).startswith('friendship 1') for c in row): head_i = i; break
+        # the header row: the one with most of the steps' headers (the 6 Dec workbook lists them in column A too, further up)
+        if sum(1 for l, key, _t, _s in STEPS for c in row if norm(c).startswith(key) or norm(c).startswith(OLD_HEADS.get(l, '#'))) >= 8:
+            head_i = i; break
     if head_i is None: sys.exit('no header row (a cell starting "Friendship 1") in the workbook')
     head = grid[head_i]
     cols = {}
     for letter, key, _, _ in STEPS:
         hit = [j for j, c in enumerate(head) if norm(c).startswith(key)]
+        if not hit and letter in OLD_HEADS: hit = [j for j, c in enumerate(head) if norm(c).startswith(OLD_HEADS[letter])]
         if not hit: notes.append(('column', 'header', key, f'no column headed "{key}": step {letter} has no data'))
         else: cols[letter] = hit[0]
         if hit and col_letter(hit[0]) != letter:
@@ -292,7 +305,7 @@ def build(sheet, rost, notes):
             elif v in NONE_MARKS:
                 eid = 'none'
             else:
-                if 'reset skills' in norm(v):
+                if 'reset skill' in norm(v):     # (Reset Skills / Reset Skill Points)
                     c['reset_skills'] = l
                 k = kinds[l][0]
                 if l == 'C':
@@ -331,7 +344,7 @@ def build(sheet, rost, notes):
                     kind = k
                     eid = effect('friendship_amount', l, rates.get(l, v), rq[l][0] if rq[l] else '',
                                  rq[l][1] if len(rq[l]) > 1 else '', 'pct|flat', 'rates' if rq[l] else '')
-                    if norm(v) != "per 'rates'": notes.append(('check', who, v, 'E is not "Per \'Rates\'"'))
+                    if norm(v) not in ("per 'rates'", 'per header'): notes.append(('check', who, v, 'E is not "Per \'Rates\'"'))
                     arg = E_UNIT.get(dtype, '')
                 elif l in ('G', 'H'):
                     kind = k
@@ -341,20 +354,27 @@ def build(sheet, rost, notes):
                     eid = effect('new_spell' if l == 'G' else 'class_spell', l, 'a new spell, or levels of it', '',
                                  '', 'spell_level', 'spell_levels')
                     arg = slug(sp2)
-                elif l == 'M':
+                elif l == 'M':               # (6 Dec workbook: the alternative weapon personal special, to be determined)
+                    kind = k
+                    eid = effect('alt_special', l, v, '', '', '', '')
+                    arg = slug(v) if norm(v) != 'per header' else 'per_header'
+                elif l == 'P':               # (6 Dec workbook: a new weapon type, or the heroes' personal spell)
                     kind = k
                     eid = effect('weapon_type', l, 'a new weapon type', '', '', '', '')
                     arg = slug(v)
                 elif l == 'L':
                     kind = k
                     eid = effect('growth_boost', l, rates.get(l, v), '', '', '', '')
-                    stats = [STAT_ALIASES.get(norm(p), norm(p)) for p in re.split(r'[/,+&]', v) if p.strip()]
-                    if kind == 'choice': opts = ';'.join(f'{s.rstrip("_")}:{STAT_GEM.get(s, "")}' for s in stats)
+                    if norm(v) == 'per header': stats = []           # (6 Dec workbook: the header's rule by Max MP: HP/Atk/Def/Agi, or HP/MP/Atk/Def)
+                    else: stats = [STAT_ALIASES.get(norm(p), norm(p)) for p in re.split(r'[/,+&]', v) if p.strip()]
+                    if not stats: arg = 'per_header'
+                    elif kind == 'choice': opts = ';'.join(f'{s.rstrip("_")}:{STAT_GEM.get(s, "")}' for s in stats)
                     else: arg = '/'.join(s.rstrip('_') for s in stats)
                 elif l == 'N':
                     kind = k
                     base = v.split('(')[0].strip()
-                    eid = effect('alt_special', l, v, '', '', '', '')
+                    eid = effect('elemental_attack' if norm(v) == 'per header' else 'alt_special', l, v, '', '', '', '')
+                    if norm(v) == 'per header': arg = 'per_header'      # (6 Dec workbook: the element by the header's rule, from the class data at build time)
                     q = quads(v)
                     if 'levelups specific' in norm(v) or 'level-ups specific' in norm(v):
                         arg = 'character_levels'
@@ -368,7 +388,7 @@ def build(sheet, rost, notes):
                     t = norm(base)
                     t = EFFECT_ALIASES.get(t, t)
                     eid = slug(re.sub(r'[\d/%.]+', ' ', t), 5 if l == 'J' else 6)
-                    if l in ('I', 'J', 'K'): eid = {'I': 'hq_', 'J': 'kill_', 'K': 'innov_'}[l] + eid
+                    if l in ('I', 'J', 'K'): eid = {'I': 'hq_', 'J': 'mv_', 'K': 'kill_'}[l] + eid
                     base_id, n = eid, 2
                     while eid in effects and norm(texts[eid][0]) != norm(text):
                         eid = f'{base_id}_{n}'; n += 1       # the same opening words, other values: its own effect

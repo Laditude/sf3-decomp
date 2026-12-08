@@ -727,10 +727,11 @@ ORIG(0x06088FE0) void x018_scenes(void)
         if (k) {
             x003_export6(win);
             x003_style_reset();
-            if (banks && bank) {
-                dbg_label(label, bank, 0);
+            if ((banks && bank) || OPT_EXTENDED_SPELLS) {      /* (EXTENDED_SPELLS: S3's labels 0x2B3-0x35B are emptied, the names of the new spells take 0x2D1-0x33C: the row number, as the other banks') */
+                dbg_label(label, bank ? bank : 3, 0);
                 x003_string((u32)label, win, 8, 2);
                 x003_number(scene, 3, win, 64, 2);
+                if (!bank) x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
             } else {
                 x003_text_at(scene + 0x2B3, win, 8, 2);
                 x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);

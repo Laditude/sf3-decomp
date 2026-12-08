@@ -207,7 +207,12 @@ def load():
     """the queue; safe without the lock (the file is replaced atomically), but a change must go through edit()"""
     for k in range(20):
         try:
-            return json.load(open(QF, encoding='utf-8')) if os.path.exists(QF) else []
+            jobs = json.load(open(QF, encoding='utf-8')) if os.path.exists(QF) else []
+            for j in jobs:                  # (8 Dec 2026) a job written by hand without these fields stopped the runner
+                if j.get('after') is None:  # (KeyError 'if_ok'): the defaults jobq.py add gives
+                    j['after'] = []
+                j.setdefault('if_ok', False)
+            return jobs
         except (ValueError, PermissionError, FileNotFoundError):
             if k == 19: raise
             time.sleep(0.1)

@@ -79,6 +79,7 @@
 #include "battle_prep.h"
 #include "wide_classes.h"   /* CLS_REC: the member panel's class name (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE, 1ST's HELPER) */
+#include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 
 /* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
 #if OPT_FIX_LEVEL_LABEL
@@ -1091,7 +1092,7 @@ static void icons_draw(u8 *r)
     for (k = 0; k < ICON_BAR; k++)
         if (k < ICON_WORN) {
             v = r[R_SPELLS + 2 * k];
-            icon_set(k, v && S.icons_ok ? SPELL_CG + ((const u32 *)MENU_SPELL_ICONS)[v] : 0, 0);
+            icon_set(k, v && S.icons_ok ? SPELL_CG + SPELL_ICON_TAB(MENU_SPELL_ICONS)[v] : 0, 0);
         } else {
             v = MEMS16(r + R_WORN + 2 * (k - ICON_WORN));
             icon_set(k, item_src(v), v);
