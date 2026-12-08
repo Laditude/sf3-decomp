@@ -280,9 +280,12 @@ static inline __attribute__((always_inline)) void x013_bt_note(s32 unit, s32 amo
     else if (a > 127 && unit <= 59) { kind = 2; chr = unit; mon = a; }
     else return;
     if (x013_team(chr) != 0 || x013_team(mon) != 1) return;
-    if (!(((u8 *)0x06030FA0)[chr >> 1] >> (chr & 1 ? 4 : 0) & 15)) return;       /* the save's flags: the force nibble */
+    {   /* the save's flags: the force nibble (a conditional shift: the SH-2 has no variable shift and the link has no libgcc) */
+        u32 fb = ((u8 *)0x06030FA0)[chr >> 1];
+        if (!((chr & 1 ? fb >> 4 : fb) & 15)) return;
+    }
     rm = s3_unit_record(mon);
-    CART_CALL(bt_hit, s32, (s32, s32, s32, s32, s32, s32))(BANK_ACTIVE, kind, U_CLASS(rm) & 0xFF, chr, amount, died);
+    CART_CALL(bt_hit, s32, (s32, s32, s32, s32, s32, s32))(BANK_ACTIVE, kind, CLS_REC(rm), chr, amount, died);
 }
 #endif
 
