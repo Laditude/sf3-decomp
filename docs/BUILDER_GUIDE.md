@@ -275,8 +275,8 @@ it yet: the Campaign select shows them greyed out ("isn't built yet"). **The Syn
 first phase when the plan has it on, which it is in the Definitive (Core, locked): the builder passes `banks_build.py
 --sync` and every stage is compiled with `-DBANK_SYNC=1`; the story then switches between the scenarios where a scene or a
 battle ends (each switch like a Continue of that save), and the Campaign select's top entry starts it. Line cuts inside
-scenes are phase 2 and not built. A build without it (`--disable chronological-cut` in a development build) gets
-`--no-sync` and no `BANK_SYNC`. From the command line:
+scenes are phase 2 and not built. A build without it gets
+`--no-sync` and no `BANK_SYNC` (a template that does not include it; `--disable chronological-cut` on the Definitive is refused, 8 Dec 2026: a locked Core item can't be switched off). From the command line:
 
     python -I tools/builder/build.py definitive [--disc S3=IMAGE.cue ...] [--out FOLDER] [--force]
 
@@ -608,7 +608,7 @@ makers" section of its page.
 
 Features asked for, kept here until they're planned or built:
 
-- **Naming the force in the builder or installer** (30 Nov 2026, round 61, RM1): "The 'name everyone' should have been dropped as it's now both no longer needed due to the Save changes, and also should be a builder/installer element itself". The game's own "name everyone?" prompt is gone from the one Gabriel's room; the names of the force members would be set when the image is built (or by the PC installer). Not planned yet.
+- **Naming the force in the builder or installer** (30 Nov 2026, round 61, RM1): "The 'name everyone' should have been dropped as it's now both no longer needed due to the Save changes, and also should be a builder/installer element itself". The game's own "name everyone?" prompt is gone from the one Gabriel's room; the names of the force members would be set when the image is built (or by the PC installer). Built for the builder (checked 8 Dec 2026): the **Rename characters** item above (1 Dec) sets the names of the force when the image is built, and the name entry starts from them; the PC installer's own naming step is not built.
 
 - **Time-of-day tints** (26 Nov 2026, in chat, not now): "time tints, so normal/night/dusk/dawk, as there's a dusk tint on
   S2B7 outside Anafect and night scenes, but I don't know how this is actually done. I don't want to waste resources on
