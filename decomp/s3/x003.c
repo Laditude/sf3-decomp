@@ -2066,15 +2066,6 @@ ORIG(0x06038710) s32 x003_spec_in_list(s32 id, const u8 *list)
 {
     return spec_in_list(id, list);
 }
-
-/* XS1: the attack animation of a special past 255 (x014_attack_anim tail-calls it for those, with a model and its default
- * dflt, 0x60 / 0x30): the block's row for the unit (its s16 at +68) and special, else dflt. A leaf (xs2: X003's room) */
-HELPER(0x06038830)
-__attribute__((noinline, noclone))
-ORIG(0x06038830) s32 x003_spec_anim(const u8 *m, s32 k, s32 dflt)
-{
-    return spec_anim(m, k, dflt);
-}
 #endif
 
 #if OPT_EXTENDED_SPELLS
