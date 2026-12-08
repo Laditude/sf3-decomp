@@ -177,6 +177,20 @@ SPELL_INL void spell_rows_install(void)
 #define SPELL_ROWS_INSTALL()    spell_rows_install()
 #endif
 
+/* The two as functions of the cartridge code block (cart_map.h CART_FUNCS cart_spell_row_ext, cart_spell_rows_install; cart_code.c compiles the
+ * bodies above into the block): X002 had no room for their inline bodies with the cartridge switches and Spell Slots together, and 1ST none
+ * for helpers (8 Dec 2026, ssr1, ssr2). The Extended Spells bring CART_CODE (options.h) and the rows only exist on the cartridge, so the code
+ * sits where it is reachable: the block is loaded by x002_main just before the rows are installed. Without the block (CART_CODE_READY false:
+ * no cartridge, or the block not loaded) the rows are never installed, so "no row" is the answer, as spell_cart_block gives. The PC has the
+ * bodies inline (CART_CALL is the plain call, CART_CODE_READY 1) */
+#ifdef PLATFORM_PC
+#define SPELL_ROW_EXT_CALL(id)      spell_row_ext(id)
+#define SPELL_ROWS_INSTALL_CALL()   SPELL_ROWS_INSTALL()
+#else
+#define SPELL_ROW_EXT_CALL(id)      (CART_CODE_READY() ? CART_CALL(cart_spell_row_ext, u8 *, (s32))((s32)(id)) : (u8 *)SPELL_GAME_ROWS_ADDR)
+#define SPELL_ROWS_INSTALL_CALL()   do { if (CART_CODE_READY()) CART_CALL(cart_spell_rows_install, void, (void))(); } while (0)
+#endif
+
 /* phase 4 (7 Dec 2026, xs5): the extra row read by field. spell_x(id, f): f 0-7 the extra row's byte f (0: behaves as, 1: animation spell, 2: the
  * animation levels, 3: flags, 4-7: the per-level after-hit bytes); 8 + lv the animation level of the spell's own level lv (0-3: 0-3); 12 + lv the
  * after-hit status of level lv (the level's byte, else the flags'). A game spell (id outside 74-127) is its own behaviour and look (f 0, 1:
