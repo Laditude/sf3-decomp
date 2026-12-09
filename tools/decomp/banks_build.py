@@ -1194,9 +1194,28 @@ def base_cue(which):
 
 
 def base_bin(which):
+    """the S3 base's data track (what its files' sizes and bytes are read from). (9 Dec 2026) With the translation's Patches folder
+    linked and an original S3 disc, x5lib.DISCS['S3'] is the folder of the disc's English files (tools/disc/patch_view.py): the base
+    for text is that folder, the disc itself stays the base image (base_cue: its audio tracks, its layout)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import x5lib
+    if which != 'translated' and x5lib.is_folder(x5lib.DISCS['S3']) and not x5lib.is_folder(x5lib.DISCS[x5lib.original('S3')]):
+        return x5lib.DISCS['S3']
     return x5lib.DISCS['S3'] if which == 'translated' else x5lib.DISCS[x5lib.original('S3')]
+
+
+def english_base(replace, tag='S3', rep=None):
+    """(9 Dec 2026) the base image is the original disc; when the translation's Patches folder is linked, x5lib.DISCS[tag] is the folder of
+    the disc's English files: the files the translation changes (patch_view.patched_files) join REPLACE (the build's own files stay),
+    so the image holds the English text banks and modules the translated image would have given"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    import x5lib, patch_view
+    v = x5lib.DISCS.get(tag)
+    if not (v and x5lib.is_folder(v) and not x5lib.is_folder(x5lib.DISCS[x5lib.original(tag)])): return 0
+    ov = {n: p for n, p in patch_view.patched_files(v).items() if n not in replace}
+    replace.update(ov)
+    if rep is not None: rep.append(f"{tag}: {len(ov)} English files from the translation's Patches folder added to the original base ({v})")
+    return len(ov)
 
 
 def item_text_banks(files, base):
@@ -2570,6 +2589,7 @@ def image_pd(a):
     os.makedirs(out_dir, exist_ok=True)
     tmp = a.out or os.path.join(out_dir, 'SF3 Definitive Standalone PD')      # (--out: the builder's PREFIX, as the S1 / S2 images)
     os.makedirs(os.path.dirname(os.path.abspath(tmp)), exist_ok=True)
+    english_base(replace, 'PD', rep)
     build_disc.build(cue, tmp, replace, add, repack=False)
     rep.append(f'base: {cue}')
     order_root_pd(tmp + ' (Track 1).bin', tmp + ' (Track 2).bin', ids, holes, s3, SC['standalone']['placeholder'])
@@ -3040,6 +3060,7 @@ def image(a):
     out_dir = os.path.join(IMAGES, a.name or SCEN.lower())
     os.makedirs(out_dir, exist_ok=True)
     tmp = a.out or os.path.join(out_dir, f'SF3 Complete {SCEN}')      # (--out: the builder's image, 16 Nov 2026)
+    english_base(replace, 'S3', rep)
     build_disc.build(base_cue(a.base), tmp, replace, add, repack=False, layout=True)     # (P13) files where their reads happen
     rep.append(f'base: {base_cue(a.base)}')
     order_root(tmp + ' (Track 1).bin', ids, reuse, s3)
@@ -3602,6 +3623,7 @@ def image_all(a):
     # (2 Dec 2026, loadlay) S2's battle scenes' files beside the modules (layout.ORDER_ALL_NEAR; BANKS_NEAR=0: the 30 Nov order)
     near_on = zones_on and os.environ.get('BANKS_NEAR', '1') != '0'
     LY.S2_NEAR = s2_near_names(dirs, rename, root_files['_BANK2.BIN'], rep) if near_on else set()
+    english_base(replace, 'S3', rep)
     try:
         build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True,
                          layout=(LY.ORDER_ALL_NEAR if near_on else LY.ORDER_ALL_ZONES) if zones_on else True, hold=True)
