@@ -2,6 +2,9 @@
 the owner's words of 9 Dec 2026: "use Spiriel's growth curves for Rogan P1/P2 and use Rock's UP curves for UP". The rows are
 data/rogan_curves.csv (tier, target character and class, source character and class); nothing is hard-coded here.
 
+(rgn5, 9 Dec 2026) a row may carry target_l5 (HP MP attack defence agility, the base stats the owner wants at level 5): the copied curves are
+then shifted per stat (shift_to_target) so that the game's own four level-ups from level 1 average that target.
+
 A class row (123 bytes, 0xFF ends the table; X033 0x1030, X031 0xFF4, X046 0x34D0 in S3's layout) is {character, class, then 5 stats
 (hp, mp, attack, defence, agility) of 8 bytes: the promotion bonus and 7 curve values}. The level-up reads the curve of the row of
 (character, class) (decomp/s3/x033.c x033_class_row, x033_growth*), so the 40 bytes at +2 are what is copied: the target row's other
@@ -24,8 +27,40 @@ def on(flags):
 def rows_of(path=SRC):
     out = []
     for r in csv.DictReader(open(path, encoding='utf-8')):
+        tg = [int(x) for x in r.get('target_l5', '').split()] if r.get('target_l5', '').strip() else None
+        if tg is not None and len(tg) != 5: raise SystemExit(f'{path}: {r["tier"]}: target_l5 is five numbers (HP MP attack defence agility)')
         out.append(dict(tier=r['tier'], tc=int(r['target_char'], 0), tcls=int(r['target_class'], 0) if r['target_class'] else None,
-                        sc=int(r['source_char'], 0), scls=int(r['source_class'], 0)))
+                        sc=int(r['source_char'], 0), scls=int(r['source_class'], 0), target=tg))
+    return out
+
+
+def gain_mean(c1, c2, levels=4):
+    """the exact mean of what x033_growth_promoted adds over levels 1 .. LEVELS (the first LEVELS level-ups after level 1, all in the first
+    curve segment): each is trunc((((c2 - c1) << 6) + a + b) / 256) with a, b each 0 .. 127 (s1st_random(0x80)); decomp/s3/x033.c"""
+    d, tot = (c2 - c1) << 6, 0
+    for a in range(128):
+        for b in range(128):
+            v = d + a + b
+            tot += -((-v) // 256) if v < 0 else v // 256         # C's division truncates toward zero
+    return levels * tot / (128 * 128)
+
+
+def shift_to_target(data, a, target, levels=4):
+    """(owner, 9 Dec 2026: "regress his stats ... to find his P1L1 stats ... so that his stats when you meet him reflect his average P1L5
+    stats") the five stats' curves of the row at A (already Spiriel's) shifted so that the first value (curve point 1, what level 1 gets)
+    plus the mean of the four level-ups to level 5 is the target: new point 1 = round(target - mean), every curve point moved by the same
+    amount (the growth shape stays, the promotion bonus stays). -> report items [(stat, shift, point 1, mean level-5 value)]"""
+    out = []
+    for i, t in enumerate(target):
+        o = a + STATS_AT + 8 * i
+        c = list(data[o + 1:o + 8])
+        m = gain_mean(c[0], c[1], levels)
+        n1 = int(t - m + 0.5)
+        sh = n1 - c[0]
+        new = [x + sh for x in c]
+        if min(new) < 0 or max(new) > 255: raise SystemExit(f'Rogan curves: stat {i}: shifted curve {new} leaves 0-255')
+        data[o + 1:o + 8] = bytes(new)
+        out.append((('HP', 'MP', 'attack', 'defence', 'agility')[i], sh, n1, round(n1 + m, 2)))
     return out
 
 
@@ -49,6 +84,7 @@ def copy_curves(data, at, spec):
         if a is None or b is None: skipped.append(f"{s['tier']} (row {'target' if a is None else 'source'} missing)"); continue
         data[a + STATS_AT:a + STATS_AT + STATS_LEN] = data[b + STATS_AT:b + STATS_AT + STATS_LEN]
         done.append(s['tier'])
+        if s.get('target'): done.append(f"{s['tier']} shifted to the level-5 target {s['target']}: {shift_to_target(data, a, s['target'])}")
     return done, skipped
 
 
