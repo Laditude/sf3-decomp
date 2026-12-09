@@ -544,6 +544,9 @@ item.equip-use-speed-fix.summary	A worn item used from the equip screen runs its
 item.example-extra-character.description	A stand-in for a character mod: it adds one character to the force. It is here so you can see what a character costs.
 item.example-extra-character.name	Example: one extra character
 item.example-extra-character.summary	Adds one character. A stand-in that shows what a character costs.
+item.extended-characters-test.description	A development proof of the Extended characters' first phase: the records of the characters with ids from 61 are kept on the 4 MB RAM cartridge (the last 80 KB of the read cache's room) and cleared by a new game. No character uses them yet, so the game plays as it does without this item. Needs the 4 MB cartridge.
+item.extended-characters-test.name	Extended characters (storage test)
+item.extended-characters-test.summary	The records of the characters past 60 on the 4 MB cartridge, for testing. Nothing in the game changes.
 item.extended-characters.auto_when	a mod adds characters (more than the original 60 in the force)
 item.extended-characters.changes	The character list, the friendship table and the save, past 60 characters
 item.extended-characters.description	A placeholder for the capacity extension that lets the force hold more than the original 60 characters, up to the 126 the engine allows. It turns itself on when a mod adds characters (a mod's adds_characters); you do not switch it.\n\nWhat it costs (memory, save size) is already shown in Your build, from the figures in docs/SAVE_FORMAT.md. The extension itself is not built yet.

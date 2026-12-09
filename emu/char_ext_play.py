@@ -1,0 +1,146 @@
+"""Extended characters phase 1, real play (cex2, 9 Dec 2026; docs/EXTENDED_CHARACTERS.md 4.1): emu/story_run.py's S3 story run from a new game
+(the image's own start, the heroes' names kept, the battles AI-led: the run follows the game as a player would) with a recorder around it. Two
+images are run the same way, one built without OPT_EXTENDED_CHARS and one with it, and `compare` sets the runs side by side.
+
+    python -I emu/char_ext_play.py record OUT -- IMAGE s3 STORY_OUT [story_run.py's options: --frames N --campsel on ...]
+    python -I emu/char_ext_play.py compare OFF_OUT ON_OUT [--text FILE]
+
+record: every frame the game's logic memory is read (the 60 character records 0x06033BE0 x 0xB0, the monster records, the game state
+0x06030C50 +0xA0, the event flags 0x06030FA0 x 512, the item byte-counter index 0x06036520 x 300) and its CRC kept when it changes (frame, CRC);
+every SAMPLE frames the 4 MB cartridge (read from a serialized state, as rc_cast_probe.Cart) gives the read cache's header (hits +32, fills
++36, bytes served +40, bytes filled +44, the write point +4) and its entries (valid count), and the Extended characters' range (header
+magic, the state's bytes that are not zero). The scene (banks_s1test.where) is logged at each change. Writes OUT/record.json.
+compare: the sequence of distinct logic states of both runs (the run's CRCs in order) must be equal, or equal apart from timing (a state shown
+a frame early or late: the same states in the same order is what is compared, as emu/lockstep.py does), up to the shorter run; the first
+battle's frame in each; the cache's counters at the end of each (hits, fills, bytes served and filled, wraps of the write point, entries
+valid), the same at each sample; and for the run with the switch: the header is the build's and the state is zero at the end (nothing selected
+an id above 59). The decisive cache numbers: whether the fills ever wrap the ring and whether the hits differ.
+All steps are the game's own play from a new game; nothing synthetic."""
+import os, sys, json, struct, zlib, argparse, runpy
+os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+SAMPLE = 3000
+LOGIC = [(0x06033BE0, 0xA50 * 4), (0x0602BAA0, 0x3C * 0xB0 * 2), (0x06030C50, 0x1A0), (0x06030FA0, 0x200), (0x06036520, 300)]
+RC_HDR, RC_ENT, CHX = 0x22440000, 0x22440100, 0x227DC000
+
+
+class Cart:
+    """the 4 MB cartridge's bytes, read from one serialized state (the core offers no memory id for it): found by the cache's magic 'RCC1' at
+    0x22440000 (stored as 16-bit little-endian words, so 'CR1C', or straight)"""
+    def __init__(self, h):
+        d = h.state_bytes()
+        i = d.find(b'RCC1')
+        self.swap = False
+        if i < 0:
+            i = d.find(b'CR1C'); self.swap = i >= 0
+        if i < 0: raise LookupError('the cache magic is not in the state: cache not set up')
+        self.d, self.base = d, i - 0x40000
+
+    def read(self, addr, n):
+        o = self.base + (addr & 0x3FFFFF)
+        if not self.swap: return self.d[o:o + n]
+        a, e = o & ~1, (o + n + 1) & ~1
+        raw = bytearray(self.d[a:e]); raw[0::2], raw[1::2] = raw[1::2], raw[0::2]
+        return bytes(raw[o - a:o - a + n])
+
+
+def record(out, args):
+    import libretro_host as LH
+    os.makedirs(out, exist_ok=True)
+    rec = dict(frames=0, states=[], samples=[], scenes=[], chx=None, errors=[])
+    st = dict(last=None, f=0, cart=None)
+    _run = LH.Host.run
+
+    def sample(h):
+        try:
+            c = Cart(h)
+            w = struct.unpack('>12I', c.read(RC_HDR, 48))
+            ent = c.read(RC_ENT, 128 * 32)
+            valid = sum(1 for i in range(128) if struct.unpack_from('>I', ent, i * 32 + 24)[0])
+            s = dict(frame=st['f'], wp=w[1], hits=w[8], fills=w[9], served=w[10], filled=w[11], entries=valid)
+            ch = c.read(CHX, 0x14000)
+            s['chx_magic'] = struct.unpack_from('>I', ch, 0)[0]
+            s['chx_nonzero'] = sum(1 for b in ch[64:17824] if b)
+            rec['samples'].append(s)
+        except LookupError as e:
+            rec['errors'].append(str(e))
+
+    def run(self, frames=1):
+        for _ in range(frames):
+            _run(self, 1)
+            st['f'] += 1
+            try:
+                crc = 0
+                for a, n in LOGIC: crc = zlib.crc32(self.read(a, n), crc)
+            except Exception as e:
+                crc = None
+                if len(rec['errors']) < 5: rec['errors'].append('read: ' + str(e))
+            if crc != st['last']:
+                rec['states'].append((st['f'], crc)); st['last'] = crc
+            if st['f'] % SAMPLE == 0: sample(self)
+    LH.Host.run = run
+    sys.argv = ['story_run.py'] + args
+    code = 0
+    try:
+        runpy.run_path(os.path.join(HERE, 'story_run.py'), run_name='__main__')
+    except SystemExit as e:
+        code = e.code or 0
+    rec['frames'] = st['f']
+    json.dump(rec, open(os.path.join(out, 'record.json'), 'w'))
+    print(f'recorded {st["f"]} frames, {len(rec["states"])} logic states, {len(rec["samples"])} cache samples; story_run exit {code}', flush=True)
+    return 0
+
+
+def compare(a, b, text):
+    A, B = (json.load(open(os.path.join(d, 'record.json'))) for d in (a, b))
+    out = []
+    say = lambda t: (out.append(t), print(t, flush=True))
+    ok = True
+    sa, sb = [c for _, c in A['states']], [c for _, c in B['states']]
+    n = min(len(sa), len(sb))
+    first = next((i for i in range(n) if sa[i] != sb[i]), None)
+    say(f'run A (switch off): {A["frames"]} frames, {len(sa)} distinct logic states; run B (switch on): {B["frames"]} frames, {len(sb)} states')
+    if first is None:
+        say(f'PASS the logic states (records 0-59, monsters, game state, flags, byte counters) are the same {n} states in the same order in both runs'
+            + (f' (A has {len(sa) - n} more at the end: it ran further)' if len(sa) > n else f' (B has {len(sb) - n} more)' if len(sb) > n else ''))
+    else:
+        ok = False
+        say(f'FAIL the sequences first differ at state {first} (A frame {A["states"][first][0]}, B frame {B["states"][first][0]})')
+    for tag, R in (('A', A), ('B', B)):
+        s = R['samples']
+        if not s: say(f'run {tag}: no cache samples (the cartridge was not read)'); continue
+        wraps = sum(1 for i in range(1, len(s)) if s[i]['wp'] < s[i - 1]['wp'])
+        e = s[-1]
+        say(f'run {tag} cache at frame {e["frame"]}: hits {e["hits"]}, fills {e["fills"]}, bytes served {e["served"]}, bytes filled {e["filled"]}, '
+            f'write point {e["wp"]:08X} (ring {0x22442000:08X}-{0x227F0000 if tag == "A" else 0x227DC000:08X}), wraps seen {wraps}, entries valid {e["entries"]}')
+    if A['samples'] and B['samples']:
+        m = min(len(A['samples']), len(B['samples']))
+        say('frame        A hits/fills/filled          B hits/fills/filled')
+        for i in range(0, m, max(1, m // 12)):
+            x, y = A['samples'][i], B['samples'][i]
+            say(f'{x["frame"]:>7} {x["hits"]:>8}/{x["fills"]:>5}/{x["filled"]:>10}   {y["hits"]:>8}/{y["fills"]:>5}/{y["filled"]:>10}')
+        x, y = A['samples'][m - 1], B['samples'][m - 1]
+        same = (x['hits'], x['fills'], x['served'], x['filled']) == (y['hits'], y['fills'], y['served'], y['filled'])
+        say(('PASS' if same else 'DIFFERS') + f' the cache counters at the last common sample (frame {x["frame"]}): hits {x["hits"]} / {y["hits"]}, fills {x["fills"]} / {y["fills"]}')
+    sb_ = B['samples']
+    if sb_:
+        e = sb_[-1]
+        good = all(s['chx_magic'] == 0x43485231 for s in sb_[1:]) and all(s['chx_nonzero'] == 0 for s in sb_)
+        say(('PASS' if good else 'FAIL') + f' run B: the Extended characters\' header is the build\'s (magic {e["chx_magic"]:08X}) at every sample after the first and the state (+64..+17,823) is zero at every sample ({e["chx_nonzero"]} bytes at the end): nothing selects an id above 59')
+        ok = ok and good
+    say('PASS' if ok else 'FAIL')
+    if text: open(text, 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    ap.add_argument('mode', choices=('record', 'compare'))
+    ap.add_argument('out'); ap.add_argument('rest', nargs=argparse.REMAINDER)
+    a = ap.parse_args()
+    if a.mode == 'record':
+        sys.exit(record(a.out, [x for x in a.rest if x != '--']))
+    r = [x for x in a.rest if x != '--']
+    t = r[r.index('--text') + 1] if '--text' in r else None
+    sys.exit(compare(a.out, r[0], t))
