@@ -2,6 +2,7 @@
 
     python -I emu/ext_specials_whole_test.py play TAG --scenario S1|S2 (--row N | --battle ID) [--rapier] [--free-rng] [--cap 20000] [--tybalt-check]
     python -I emu/ext_specials_whole_test.py cart IMAGE.cue|DIR [--frames 3600]
+    python -I emu/ext_specials_whole_test.py ram IMAGE.cue|DIR [--frames 3600]                     (the RAM steps: 16, 16t, 63t, 75)
     python -I emu/ext_specials_whole_test.py bootcheck DIR            (boot_check.py --cart 4mb on the folder's .cue)
     python -I emu/ext_specials_whole_test.py prep IMAGE.cue|DIR --tag TAG [--scenario S2]  (boot_check, then banks_s1test boot and base (S2: after its first battle, after_battle) into Work/banks/test/TAG)
 
@@ -23,6 +24,11 @@ Report: OUT/TAG/whole/<scenario>_row<N>[_rapier].txt (and .json), screenshots be
 aio: (xs3, 3 Dec 2026) the ALL-IN-ONE (template definitive, EXTENDED_SPECIALS on through campaign-s1): power-on, Start, the Campaign select's
 Scenario 1 (definitive_test.to_gabriel), banks_s1test boot --start from Gabriel's room (the new game into S1's bank) and base -> TAG; then
 `play TAG --scenario S1 --row 6 --rapier --unified`: --unified wants the unified number 0x101 only (S1's own 0x26 is a PROBLEM).
+
+ram: (spx1, 8 Dec 2026) the RAM steps (no cartridge: the 16-named blocks of 1,088 / 1,600 B and the 3,584 B ones): the image's own boot to the
+title, then work RAM-H at 0x060FC740 against the image's file _SPBK.BIN (the whole file, its size the step's), the block's magic, version
+and row count W, and the bytes after the block up to the next block's start (0x060FD540) not holding the block's (the loader writes no
+further). Exit 1 on any difference.
 
 cart: the image's own boot (the 4 MB cartridge in) from power-on to the title, then the cartridge at 0x22410000 against the image's
 file _SPBK.BIN (the whole file, by the directory), the block's magic, version and row count W against the step's cap, and work
@@ -209,7 +215,7 @@ def cart(a):
     from libretro_host import Host
     from bootstep import CORE
     import x5lib
-    iso, files = x5lib.disc_files(a.cue)
+    iso, files = x5lib.disc_files(x5lib.track1(a.cue))   # (9 Dec 2026: the .cue itself gave "no PVD")
     e = next((x for x in files if x['name'].upper().startswith('_SPBK')), None)
     if e is None:
         print('FAIL: the image has no _SPBK file'); sys.exit(1)
@@ -228,6 +234,33 @@ def cart(a):
     ok = got == want and magic == b'SPBK' and ram == b'\0' * 8
     print(('PASS' if ok else 'FAIL') + f': file {e["name"]} {len(want)} bytes; cartridge 0x22410000: ' + ('identical' if not n else f'{n} bytes differ')
           + f'; magic {magic!r} version {ver} rows {w}; work RAM-H {RAM_BLOCK:#x}: {ram.hex()}')
+    sys.exit(0 if ok else 1)
+
+
+def ram(a):
+    import beetle
+    from libretro_host import Host
+    from bootstep import CORE
+    import x5lib
+    iso, files = x5lib.disc_files(x5lib.track1(a.cue))   # (9 Dec 2026: the .cue itself gave "no PVD")
+    e = next((x for x in files if x['name'].upper().startswith('_SPBK')), None)
+    if e is None:
+        print('FAIL: the image has no _SPBK file'); sys.exit(1)
+    want = iso.read(e['lba'], e['size'])
+    h = Host(core=CORE, options={}, saves=tempfile.mkdtemp())
+    h.load_game(a.cue)
+    h.buttons = set()
+    h.run(a.frames)
+    st = os.path.join(tempfile.mkdtemp(), 'boot.state')
+    h.save_state(st)
+    c, _ = beetle.load(st)
+    got = c.read_bytes(RAM_BLOCK, len(want))
+    magic, ver, w = got[:4], struct.unpack('>H', got[4:6])[0], struct.unpack('>H', got[6:8])[0]
+    n = sum(1 for x, y in zip(got, want) if x != y)
+    tail = c.read_bytes(RAM_BLOCK + len(want), 0x060FD540 - RAM_BLOCK - len(want))     # up to the Extended monster list's look block
+    ok = got == want and magic == b'SPBK' and len(want) in (0x440, 0x640, 0xE00)
+    print(('PASS' if ok else 'FAIL') + f': file {e["name"]} {len(want)} bytes; work RAM-H {RAM_BLOCK:#x}: ' + ('identical' if not n else f'{n} bytes differ')
+          + f'; magic {magic!r} version {ver} rows {w}; the {len(tail)} bytes after the block hold {sum(1 for x in tail if x)} non-zero ones')
     sys.exit(0 if ok else 1)
 
 
@@ -318,7 +351,7 @@ def aio(a):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=['play', 'cart', 'prep', 'bootcheck', 'aio'])
+    ap.add_argument('mode', choices=['play', 'cart', 'ram', 'prep', 'bootcheck', 'aio'])
     ap.add_argument('--tag')
     ap.add_argument('arg')
     ap.add_argument('--scenario', default='S1', choices=('S1', 'S2'))
@@ -341,6 +374,8 @@ def main():
         sys.exit(subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'builder', 'boot_check.py'), cue_of(a.arg), '--cart', '4mb']).returncode)
     elif a.mode == 'prep':
         a.frames = a.frames or 40000; prep(a)
+    elif a.mode == 'ram':
+        a.frames = a.frames or 3600; a.cue = cue_of(a.arg); ram(a)
     else:
         a.frames = a.frames or 3600; a.cue = cue_of(a.arg); cart(a)
 

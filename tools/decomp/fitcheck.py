@@ -56,6 +56,19 @@ def plan_switches(template, enable=()):
     return list(plan['switches'])
 
 
+def switch_families():
+    """the switch names each catalog setting sets together (an item's setting_switches: the setting's switch and its "also"
+    switches), as sets"""
+    import server
+    fams = []
+    for it in server.get_catalog().items.values():
+        for spec in (it.get('setting_switches') or {}).values():
+            fam = {spec.get('switch')} | {x.get('switch') for x in spec.get('also') or []}
+            fam.discard(None)
+            if len(fam) > 1: fams.append(fam)
+    return fams
+
+
 def run(cmd, env, log):
     with open(log, 'ab') as f:
         return subprocess.run(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT).returncode
@@ -99,6 +112,17 @@ def gen_headers(sw, d):
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
     on = set(plan_switches(template, a.enable))
+    # (9 Dec 2026, coordinator) a --with switch replaces the template's switch of the same name (NAME or NAME=value): the
+    # Definitive plan's SPECIALS_RAM=1 (its auto step 16) stayed beside --with SPECIALS_CART=1,SPECIALS_RAM=0 and the
+    # cartridge fits stopped on registry_specials.h's assertion
+    given_names = {w.split('=')[0] for w in a.with_}
+    # ... and the switches one catalog setting sets together (setting_switches: the switch and its "also" ones, e.g. the
+    # Specials step's SPECIALS_CART, SPECIALS_RAM, SPECIALS_TABLE) are one family: naming one in --with drops the template's
+    # others of that family, so the merges' usual --with SPECIALS_CART=1 still means "the 136 cartridge step"
+    drop = set(given_names)
+    for fam in switch_families():
+        if fam & given_names: drop |= fam
+    on = {s for s in on if s.split('=')[0] not in drop}
     names = [('on', sorted(on | set(a.with_)))] + ([('off', [])] if a.off else [])
     # the switches this run adds to the template's defaults (--with, and what --enable's items turn on): the scene files
     # whose C tests one are built too (scene_check)

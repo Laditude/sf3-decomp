@@ -100,8 +100,11 @@
  *           Every class row of a character carries the same 12 specials (SAVE_FORMAT.md 9), so they are the
  *           character's, as these bits are */
 #define SPEC_BLOCK_ADDR         0x060FC740             /* magic_range.h MR_END: the Magic Range Display's block below */
-#define SPEC_BLOCK_BYTES        0x0E00                 /* to 0x060FD540 (the Extended monster list's look block from there,
-                                                          registry_monsters.h MON_LOOK_ADDR) */
+#define SPEC_BLOCK_BYTES        (OPT_SPECIALS_RAM == 1 ? 0x0440 : OPT_SPECIALS_RAM == 2 ? 0x0640 : 0x0E00)
+                                                       /* 0x0E00 to 0x060FD540 (the Extended monster list's look block from there,
+                                                          registry_monsters.h MON_LOOK_ADDR); the 16-named steps 1,088 B (no weapon
+                                                          reserve) and 1,600 B (the full weapon table reserved): EXTENDED_SPECIALS.md 3.9 */
+_Static_assert(OPT_SPECIALS_RAM >= 0 && OPT_SPECIALS_RAM <= 2, "OPT_SPECIALS_RAM is 0 (the 3,584 B block) or the small steps 1-2");
 /* the register's range (RAM_SLACK.md): above the Magic Range Display's block, below the monster look block */
 _Static_assert(SPEC_BLOCK_ADDR >= 0x060FC740 && SPEC_BLOCK_ADDR + SPEC_BLOCK_BYTES <= 0x060FD540,
                "the specials block left its range in docs/RAM_SLACK.md");
@@ -111,6 +114,7 @@ _Static_assert(SPEC_BLOCK_ADDR >= 0x060FC740 && SPEC_BLOCK_ADDR + SPEC_BLOCK_BYT
  * 3, 7 or 11 sectors; the characters' bits stay its last 384 bytes. The 3,584 bytes of work RAM-H stay free. */
 #undef SPEC_BLOCK_ADDR
 #undef SPEC_BLOCK_BYTES
+_Static_assert(OPT_SPECIALS_RAM == 0, "OPT_SPECIALS_RAM is the work RAM-H block's size: with a cartridge step it stays 0");
 #define SPEC_CART_ADDR          0x22410000
 #define SPEC_BLOCK_ADDR         SPEC_CART_ADDR
 #define SPEC_BLOCK_BYTES        (OPT_SPECIALS_CART == 1 ? 0x1800 : OPT_SPECIALS_CART == 2 ? 0x3800 : 0x5800)
