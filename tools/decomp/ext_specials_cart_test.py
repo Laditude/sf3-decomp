@@ -125,6 +125,8 @@ def loader(step, bad, out):
         cpu = SH2()
         cpu.map(0x06000000, 0x2000, img); cpu.map(0x060FF000, 0x1000); cpu.map(CART & ~0xFFF if not cart else CART, 0x10000 if cart else 0x1000)
         cpu.write_bytes(CART, b'Z' * nbytes)
+        if cart:                                      # CART_PRESENT() (cart_map.h, 6 Dec 2026: the loader leaves a build with no cartridge alone): the ID byte reads 0x5C
+            cpu.map(0x24FF0000, 0x10000); cpu.wb(0x24FFFFFF, 0x5C)
         loads = []
 
         def part(c, head=head):
