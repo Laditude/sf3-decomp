@@ -26,9 +26,12 @@ ENV, LAYOUT = 'SF3_DATA_ONLY', 'SF3_LAYOUT'
 FORMAT = 1
 # the text files of a build's folder (BANKS) the stand-ins read: maps, manifests, the layer's headers (relative paths)
 KEEP = re.compile(r'^(?:new_opt/relinked/[^/]+\.map|new_opt/relinked/manifest\.json|new_opt/modules_high/[^/]+\.map|'
-                  r'new_opt/modules_high/manifest\.json|layer/(?:ALL/)?(?:banks_map\.h|layer\.map|layer\.txt)|'
+                  r'new_opt/modules_high/manifest\.json|new_opt/modules_cart/[^/]+\.map|new_opt/modules_cart/manifest\.json|'
+                  r'layer/(?:ALL/)?(?:banks_map\.h|layer\.map|layer\.txt)|'
                   r'campsel/campsel\.map|campsel/campsel\.txt|[^/]+/bestiary/bestiary\.map|[^/]+/bestiary/bestiary\.txt|'
-                  r'bankfiles[^/]*/bestiary/bestiary\.map)$')
+                  r'bankfiles[^/]*/bestiary/bestiary\.map|bestiary_s3/bestiary\.map|bestiary_s3/bestiary\.txt)$')
+# (9 Dec 2026, SF3PC's pin check: banks_build's bestiary_s3 (825aeae5) wasn't kept, so every data-only Definitive stopped at
+#  bestiary_build's record_text; modules_cart for the cart target's 1ST, which code_build counts as relinked as modules_high)
 
 
 def on():
