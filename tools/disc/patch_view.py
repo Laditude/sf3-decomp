@@ -21,7 +21,7 @@ The result is an installed disc folder (tools/disc/iso.py FolderIso: the files b
 reads like the translated image's data track: x5lib.py hands it to the pipeline where it would take the translated image. The
 directory in system.bin is the original's with the patched files' sizes. A file that grew past its extent moves to the end of the data
 track (LBAs are not the patcher's: it repacks the disc; every tool finds files by name). Audio tracks are not part of a folder;
-CDDA2 (the audio track's directory entry, past the data track) is kept as the original has it.
+CDDA2 (the audio track's directory entry, past the data track) is made an empty file at the end, as the patcher's images have it.
 
 Nothing of the Patches folder or of the discs is written to the repository: OUT is a work folder.
 
@@ -188,6 +188,11 @@ def make(source, patches, out, log=print):
         system[o + 2:o + 6] = struct.pack('<I', lba); system[o + 6:o + 10] = struct.pack('>I', lba)
         system[o + 10:o + 14] = struct.pack('<I', len(b)); system[o + 14:o + 18] = struct.pack('>I', len(b))
     total = cursor
+    for f in files:                       # the audio track's entry (CDDA2): empty at the end of the data track, as the patcher's images have it
+        if f['lba'] >= nsect and f['size']:
+            o = ents[f['name']]
+            system[o + 2:o + 6] = struct.pack('<I', total); system[o + 6:o + 10] = struct.pack('>I', total)
+            system[o + 10:o + 18] = bytes(8)
     vs = 16 * 2048 + 80
     system[vs:vs + 4] = struct.pack('<I', total); system[vs + 4:vs + 8] = struct.pack('>I', total)
     os.makedirs(os.path.join(out, '_disc'), exist_ok=True)
@@ -210,7 +215,7 @@ def make(source, patches, out, log=print):
 
 
 TRANSLATION_CODE = 'SF3TRANS'            # the product code the patcher stamps into a disc it made (not an original)
-VERSION = 1                              # of this tool's output: a view made by another is made again
+VERSION = 2                              # of this tool's output: a view made by another is made again
 
 
 def patch_sig(patches, product, version):
