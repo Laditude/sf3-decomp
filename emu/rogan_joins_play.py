@@ -1,18 +1,27 @@
-"""Rogan joins Medion's force (OPT_ROGAN_JOINS, docs/DECISIONS.md "Rogan joins") in real play on the all-in-one Definitive (Beetle), from the
-user's real Scenario 2 chapter-5 saves (Work/saves/ExternalBackupRAM-Sc2-Ch5.bin), put in the internal backup RAM as they are and continued through
-the room's Load (emu/usave_real.py's road).
+"""Rogan joins Medion's force (OPT_ROGAN_JOINS, docs/DECISIONS.md "Rogan joins") in play on the all-in-one Definitive (Beetle), from the
+user's real Scenario 2 chapter-5 save (Work/saves/ExternalBackupRAM-Sc2-Ch5.bin, slot SFORCE32_26, scene 161), put in the internal backup RAM
+as it is and continued through the room's Load (emu/usave_real.py's road).
 
-    python -I emu/rogan_joins_play.py IMAGE.cue OUT --mode departure|notsaved|hide:ROW [--slot SFORCE32_26] [--clear-joined] [--frames N]
+    python -I emu/rogan_joins_play.py IMAGE.cue OUT --mode departure|notsaved|hide:ROW|original [--clear-joined] [--clear-saved] [--state S]
 
-departure  slot 26 (scene 161, 0x900 clear, 0x518 set, field save): the departure, scene 160 entry 5, is requested (SYNTHETIC: the scene entry
-           by a request, labelled; the save sits at the next scene and the Saraband exit's door cannot be walked blind), then played on
-           with confirm taps. Logged: the message counter 0x06023B04 at every change (the lines' ids: Domaric 0x9B9, Rogan 0x9BA on an image
-           with the switch), flag 0xFBD, force nibble 41, record 41 (class +0x78 (0x35 Commander), level +0x13, HP +0x10, attack..luck, weapons +0x62..), the
-           scene after the exit (battle 223) and, there, record 41's +0x99 (on the field) and the guest's 0x94.
-notsaved   as departure with flag 0x518 cleared in the loaded game (SYNTHETIC): the original scene plays, nothing joins.
-hide:ROW   SYNTHETIC: the scene row (Airo pub 164, Swampland throne room 172, Storich office 178) requested with 0xFBD set (and 0x518 set):
-           Rogan's actor is moved off the map (actor 75 / 63 / 79); with --clear-joined 0xFBD is clear: he stays (the original).
-Writes OUT/report.txt and OUT/*.png; PASS lines per check, exit 0 when all pass."""
+How the departure is reached (rgn3, 9 Dec 2026). The save sits in scene 161. The game's own exits take it on, each by the region word the
+leader's walk onto the exit's cell sets (X008 "regions", word 1 = the exit id; sync_run.py --event exit:N does the same): the walk onto the
+cell is the one SYNTHETIC step, the exit's table row, its guard flags, the arrival (scene, entry) and every scene's own start-up are the
+game's. The route is the one the scene tables give (Work/data/S2 warps.csv): 161 exit 15 -> 141/140 -> exit 1 -> 142 -> exit 10 -> 156 (the
+bridge) -> exit 2 (guard: flag 0x900 clear) -> 160 entry 5, X1BTL63's departure from Saraband. An earlier driver (rgn2) wrote a scene REQUEST
+(banks_s1test.request) straight after the load: the field loop did not take it, the scene never ran.
+
+departure  flag 0x518 set (the save's), the switch on: the scene plays by itself with confirm taps; logged: the message counter 0x06023B04
+           at every change (the id of the line shown: it is the line's own id while it is up and the next after it closes), the text window's state
+           (X003's streams: typing / waiting for a button), the codes of each page waiting (decoded), a picture of every page, flag 0xFBD, the force
+           nibble and record 41 at the join, Rogan's facing against the bearing to Medion; then the battle after (scene 29, battle 223): record 41
+           and the guest's slot 0x94.
+notsaved   as departure with flag 0x518 cleared before the last exit (SYNTHETIC: the state of a game that never took the ship key).
+original   the same walk on an image without the switch (reference for the lines the disc's own scene shows).
+hide:ROW   SYNTHETIC: from the loaded save, 0xFBD set (and 0x518 set), the room ROW (Airo pub 164, Swampland throne room 172, Storich office
+           178) requested; Rogan's unit object's position is read (x022_actor_set_pos(actor, 0x10000000, 0x10000000) leaves 0x10000000 in
+           +12 and +20); --clear-joined: 0xFBD clear (he is there); --clear-saved: 0x518 clear too (the original's hiding: shows the code path ran).
+Writes OUT/report.txt and OUT/*.png; PASS/FAIL line per check, exit 0 when all pass."""
 import os, sys, struct, argparse
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,10 +33,15 @@ import options_play as O
 import save_stages_play as P
 import usave_real as UR
 import banks_s1test as T
+import npc_visit as N
+import x5lib
 
-GSP, FLAGS, CHARS, COUNTER = 0x0602A054, 0x06030FA0, 0x06033BE0, 0x06023B04
+GSP, FLAGS, CHARS, COUNTER, FIELD = 0x0602A054, 0x06030FA0, 0x06033BE0, 0x06023B04, 0x0602A06C
 MONS = 0x0602BAA0
-ACTORS = {164: 75, 172: 63, 178: 79}
+ACTORS = {164: 75, 172: 63, 178: 79}              # Rogan's actor (unit) in the three rooms: 0x4B, 0x3F, 0x4F
+ROUTE = [15, 1, 10, 2]                            # exits: 161 -> 141/140, 140 -> 142, 142 -> 156, 156 -> 160 entry 5
+MEDION, ROGAN_U = 0x14, 0x40                      # the units of X1BTL63's cutscene (x022_actor_turn_toward(0x40, 0x14))
+HIDDEN = 0x10000000
 bad = []
 
 
@@ -36,97 +50,248 @@ def check(ok, what):
     if not ok: bad.append(what)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('image'); ap.add_argument('out')
-    ap.add_argument('--mode', default='departure')
-    ap.add_argument('--slot', default='SFORCE32_26')
-    ap.add_argument('--clear-joined', action='store_true')
-    ap.add_argument('--frames', type=int, default=30000)
-    ap.add_argument('--play', type=int, default=9000)
-    a = ap.parse_args()
-    a.image, a.out = os.path.abspath(a.image), os.path.abspath(a.out)
-    os.makedirs(a.out, exist_ok=True)
+def tap(k): return ('B',) if k % 30 in range(0, 3) else ()
+
+
+class G:
+    """the loaded game's views"""
+    def __init__(self, r):
+        self.r, self.h = r, r.h
+
+    def flag(self, n): return (self.h.read(FLAGS + (n >> 3), 1)[0] >> (n & 7)) & 1
+
+    def set_flag(self, n, v):
+        b = self.h.read(FLAGS + (n >> 3), 1)[0]
+        self.h.write(FLAGS + (n >> 3), bytes([(b | (1 << (n & 7))) if v else (b & ~(1 << (n & 7)))]))
+
+    def nib(self, c): return (self.h.read(FLAGS + (c * 4 >> 3), 1)[0] >> ((c * 4) & 4)) & 15
+
+    def rec(self, c): return self.h.read(CHARS + 0xB0 * c, 0xB0)
+
+    def unit(self, u):
+        """(x, y, z, facing) of unit u's object (16.16; +8 the SGL angle), or None"""
+        o = self.h.r32(N.UNIT_OBJ + 4 * u)
+        if not N.POOL <= o < N.POOL + N.POOL_N * N.OBJ: return None
+        b = self.h.read(o, N.OBJ)
+        return N._s32(N._w(b, 12)), N._s32(N._w(b, 16)), N._s32(N._w(b, 20)), N._h(b, 8)
+
+    def bearing_ok(self, a, b, tol=0x1000):
+        """unit a faces unit b: (facing, bearing, ok)"""
+        pa, pb = self.unit(a), self.unit(b)
+        if not pa or not pb: return None
+        want = N.angle_to((pb[0] - pa[0]) / 65536, (pb[2] - pa[2]) / 65536)
+        d = (pa[3] - want + 0x8000) % 0x10000 - 0x8000
+        return pa[3], want, abs(d) <= tol
+
+
+def desc(b):
+    return (f'class {b[0x78]:#x} level {b[0x13]} HP {struct.unpack_from(">H", b, 0x10)[0]} MP {b[0x12]} atk {b[0x14]} def {b[0x15]} agi {b[0x16]} '
+            f'move {b[0x17]} luck {b[0x18]} weapon {struct.unpack_from(">H", b, 44)[0]:#x} skills ' + ' '.join(
+                f'({b[98 + 4 * k]:#x} L{b[99 + 4 * k]} {struct.unpack_from(">H", b, 100 + 4 * k)[0]}pt)' for k in range(4)) + f' specials {b[56:68].hex()}')
+
+
+def text_of(h):
+    """the page the X003 stream is showing, from its code buffer (codes up to the end code 2 or a page code 1)"""
+    codes = []
+    for i in range(0, 200):
+        c = h.r16(N.TEXT_BUF + 2 * i)
+        codes.append(c)
+        if c in (1, 2): break
+    try: return x5lib.codes_to_text(codes).replace('\n', ' | ')
+    except Exception: return ' '.join(f'{c:04x}' for c in codes)
+
+
+def load(a):
+    """the real save loaded to its scene, or restored from a state of an earlier run of this script"""
     f = [x for x in U.bram_files(open(os.path.join(WORK, 'saves', 'ExternalBackupRAM-Sc2-Ch5.bin'), 'rb').read()) if x['name'] == a.slot][0]
     want = struct.unpack_from('>h', f['data'], 12 + 0x10)[0]
     O.say(f'the user\'s real {a.slot} (scene {want}), mode {a.mode}')
     r = O.Run(a.image, [], a.out, 'r', P.bram_image([(f['name'].encode(), f['comment'], f['date'], f['data'])]))
+    if a.state:
+        r.h.load_state(open(a.state, 'rb').read()); r.h.run(2)
+        O.say(f'restored the state {a.state}: scene {r.where()}')
+        return r, want
     fr, rows = UR.boot_continue(r, a, 'load', 2)
     check(fr is not None, 'Continue\'s list reached')
-    if fr is None: return finish(a)
+    if fr is None: return None, want
     sc = UR.after_load(r, 'load', want, a)
     check(sc == want, f'the save loaded (scene {sc})')
+    open(os.path.join(a.out, 'loaded.state'), 'wb').write(r.h.state_bytes())
+    return r, want
+
+
+def exit_through(r, exit_id, why=''):
+    """the leader steps onto exit cell exit_id (SYNTHETIC: region word 1 written; everything after it is the game's): confirm taps for the
+    room's start-up, the word written every 100 frames until the scene changes"""
     h = r.h
-    flag = lambda n: (h.read(FLAGS + (n >> 3), 1)[0] >> (n & 7)) & 1
-    nib = lambda c: (h.read(FLAGS + (c * 4 >> 3), 1)[0] >> ((c * 4) & 4)) & 15
-    rec = lambda c: h.read(CHARS + 0xB0 * c, 0xB0)
-    def desc(b):
-        return (f'class {b[0x78]:#x} level {b[0x13]} HP {struct.unpack_from(">H", b, 0x10)[0]} MP {b[0x12]} atk {b[0x14]} def {b[0x15]} agi {b[0x16]} '
-                f'move {b[0x17]} luck {b[0x18]} weapon {struct.unpack_from(">H", b, 44)[0]:#x} skills ' + ' '.join(
-                    f'({b[98 + 4 * k]:#x} L{b[99 + 4 * k]} {struct.unpack_from(">H", b, 100 + 4 * k)[0]}pt)' for k in range(4)) + f' specials {b[56:68].hex()}')
-    O.say(f'before: flags 0x518 {flag(0x518)} 0xFBD {flag(0xFBD)} 0x900 {flag(0x900)}; Rogan force nibble {nib(41)}; record 41: {desc(rec(41))}')
-    if a.mode == 'notsaved':
-        h.write(FLAGS + (0x518 >> 3), bytes([h.read(FLAGS + (0x518 >> 3), 1)[0] & ~(1 << (0x518 & 7))]))
-        O.say(f'SYNTHETIC: flag 0x518 cleared -> {flag(0x518)}')
-    if a.mode.startswith('hide:'):
-        row = int(a.mode[5:])
-        if not a.clear_joined: h.write(FLAGS + (0xFBD >> 3), bytes([h.read(FLAGS + (0xFBD >> 3), 1)[0] | (1 << (0xFBD & 7))]))
-        O.say(f'SYNTHETIC: flag 0xFBD {flag(0xFBD)}, 0x518 {flag(0x518)}; scene row {row} requested')
-        T.request(h, row, 3)
-    else:
-        T.request(h, 160, 5)
-        O.say('SYNTHETIC: scene 160 entry 5 (the departure) requested')
-    last, lastc, seen, shots = None, None, [], 0
-    for k in range(a.play):
-        r.run(1, ('B',) if k % 30 in range(0, 3) else ())
+    w0 = r.where()
+    for k in range(6000):
+        r.run(1, tap(k))
+        if k >= 300 and k % 100 == 0: h.write(h.r32(FIELD) + 4, struct.pack('>I', exit_id))
         w = r.where()
-        if w != last:
-            last = w; O.say(f'frame {k}: scene {w}')
-            r.shot(f'scene{w[1] if w else 0}')
-        c = h.r32(COUNTER)
-        if c != lastc:
-            lastc = c
-            if 0x960 <= c <= 0x9C0:
-                seen.append(c); O.say(f'frame {k}: message counter {c:#x}');
-                if c in (0x9B9, 0x9BA, 0x978, 0x979): r.run(40); r.shot(f'msg{c:x}')
-        if a.mode == 'hide:' and k > 600: break
-        if a.mode.startswith('hide:') and k == 600:
-            break
-    if a.mode.startswith('hide:'):
-        row = int(a.mode[5:])
-        r.run(60); r.shot('room')
-        # Rogan's actor off the map = the position's top bits (0x10000000 = off): read through the object pool is not attempted; the picture and
-        # the actor's record are examined by hand in the screenshot (labelled)
-        O.say(f'actor {ACTORS[row]} for row {row}: see room.png (joined flag {flag(0xFBD)}); the check is the picture')
-        return finish(a)
-    O.say(f'after: flags 0xFBD {flag(0xFBD)}; Rogan force nibble {nib(41)}; record 41: {desc(rec(41))}')
-    if a.mode == 'departure':
-        check(0x9B9 in seen and 0x9BA in seen, 'the project\'s two lines were the counter (0x9B9, 0x9BA)')
-        check(flag(0xFBD) == 1, 'joined flag 0xFBD set')
-        check(nib(41) != 0, f'Rogan in a force (nibble {nib(41)})')
-        b = rec(41)
-        check(b[0x78] == 0x35 and b[0x13] == 5, 'record 41: class 0x35 Commander, level 5')
-        check(struct.unpack_from('>H', b, 0x10)[0] == 42 and b[0x14] == 60 and b[0x15] == 26 and b[0x16] == 14, 'record 41: the guest\'s HP 42 / attack 60 / defence 26 / agility 14')
-        pts = {b[98 + 4 * k]: (b[99 + 4 * k], struct.unpack_from('>H', b, 100 + 4 * k)[0]) for k in range(4)}
-        check(pts.get(0x0D, (0, 0))[1] == 250 and pts.get(0x0B, (0, 0))[1] == 70 and pts.get(0x20, (0, 0))[1] == 40, f'weapon experience Blade 250 / Sword 70 / Mace 40 ({pts})')
-        h.save_state(os.path.join(a.out, 'after_departure.state'))
-        # the battle 223 that follows
-        for k in range(a.play):
-            r.run(1, ('B',) if k % 30 in range(0, 3) else ())
-            w = r.where()
-            if w and w[1] == 29 and k > 300: break
-        r.run(300); r.shot('battle223')
-        O.say(f'battle scene {r.where()}; record 41 +0x99 on field {rec(41)[0x99]}, guest 0x94 +0x99 {h.read(MONS + 0xB0 * 0x94 + 0x99, 1)[0]} HP {struct.unpack_from(">H", h.read(MONS + 0xB0 * 0x94, 0xB0), 0x82)[0]}')
-    if a.mode == 'notsaved':
-        check(flag(0xFBD) == 0 and nib(41) == 0, 'nothing joined: flag 0xFBD clear, Rogan in no force')
-        check(0x9B9 not in seen, 'the project\'s lines were not shown')
-    return finish(a)
+        if w and w0 and w[1:3] != w0[1:3] and k >= 300:
+            O.say(f'  exit {exit_id} (SYNTHETIC step onto its cell){why}: scene {w0[1:3]} -> {w[1:3]} after {k} frames')
+            return w
+    O.say(f'  exit {exit_id}: no scene change from {w0}')
+    return None
+
+
+def walk_to_departure(r, g, a):
+    for i, e in enumerate(ROUTE):
+        if i == len(ROUTE) - 1:
+            r.run(300, ())
+            if a.mode == 'notsaved':
+                g.set_flag(0x518, 0)
+                O.say(f'SYNTHETIC: flag 0x518 cleared before the last exit -> {g.flag(0x518)} (the game never took the ship key)')
+            O.say(f'at the bridge {r.where()[1:3]}: flags 0x518 {g.flag(0x518)} 0x900 {g.flag(0x900)} 0xFBD {g.flag(0xFBD)}')
+            r.shot('bridge')
+        w = exit_through(r, e)
+        if not w: return False
+    return r.where()[1:3] == (160, 5)
+
+
+def play_departure(r, g, a):
+    h = r.h
+    last_c = last_t = None
+    seen, pages, joined_at = [], [], None
+    before = desc(g.rec(41))
+    O.say(f'before the scene: flags 0x518 {g.flag(0x518)} 0xFBD {g.flag(0xFBD)}; nibble 41 {g.nib(41)}; record 41: {before}')
+    end = None
+    for k in range(a.play):
+        r.run(1, tap(k) if k > 100 else ())
+        c, t = h.r32(COUNTER), N.text_state(h)
+        if c != last_c:
+            last_c = c
+            if 0x960 <= c <= 0x9C0: seen.append(c); O.say(f'frame {k}: message counter {c:#x}')
+        if t != last_t:
+            if t == 'wait' and 0x960 <= c <= 0x9C0:
+                pages.append((c, text_of(h)))
+                O.say(f'frame {k}: a page waits, counter {c:#x}: {pages[-1][1]}')
+                r.shot(f'page_{c:x}')
+            last_t = t
+        if joined_at is None and g.flag(0xFBD):
+            joined_at = k
+            O.say(f'frame {k}: flag 0xFBD set; nibble 41 {g.nib(41)}; record 41: {desc(g.rec(41))}')
+            O.say(f'   Rogan {g.unit(ROGAN_U)} Medion {g.unit(MEDION)}; Rogan faces Medion: {g.bearing_ok(ROGAN_U, MEDION)}')
+            r.run(20); r.shot('join_stance')
+        if joined_at is not None and k in range(joined_at + 60, joined_at + 2000, 150):
+            O.say(f'frame {k}: Rogan faces Medion: {g.bearing_ok(ROGAN_U, MEDION)}')
+            r.shot(f'after_join_{k - joined_at}')
+        w = r.where()
+        if w and w[1] != 160:
+            end = k; O.say(f'frame {k}: the scene is over, next scene {w[1:3]}'); break
+        if k % 1000 == 0: r.shot(f'progress{k}')
+    return seen, pages, joined_at, end
+
+
+def battle_223(r, g, a):
+    h = r.h
+    for k in range(3000):
+        r.run(1, tap(k))
+        w = r.where()
+        if w and w[1] == 29 and k > 600: break
+    r.run(300); r.shot('battle223')
+    w = r.where()
+    O.say(f'battle: scene {w[1:3] if w else None}')
+    b = g.rec(41)
+    guest = h.read(MONS + 0xB0 * 0x94, 0xB0)
+    O.say(f'  record 41 (Rogan, the force): {desc(b)}; +0x82 HP now {struct.unpack_from(">H", b, 0x82)[0]}, +0x98 {b[0x98]}, +0x99 {b[0x99]}')
+    O.say(f'  guest slot 0x94 (X1BTL223 Rogan\'s guest copy): HP now {struct.unpack_from(">H", guest, 0x82)[0]}, +0x98 {guest[0x98]}, +0x99 {guest[0x99]}')
+    on = [c for c in range(60) if g.rec(c)[0x99] and struct.unpack_from('>H', g.rec(c), 0x82)[0]]
+    mons = [m for m in range(0x80, 0xBC) if h.read(MONS + 0xB0 * m + 0x99, 1)[0] and struct.unpack_from('>H', h.read(MONS + 0xB0 * m, 0xB0), 0x82)[0]]
+    O.say(f'  the unit table: characters with a place and HP {on}; monsters (guests, foes) {[hex(m) for m in mons]}')
+    return b, guest, on, mons
 
 
 def finish(a):
     O.say(('PASS' if not bad else 'FAIL') + f' rogan_joins_play {a.mode}: {len(bad)} failed')
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(O.lines) + '\n')
     return 1 if bad else 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('image'); ap.add_argument('out')
+    ap.add_argument('--mode', default='departure')
+    ap.add_argument('--slot', default='SFORCE32_26')
+    ap.add_argument('--clear-joined', action='store_true')
+    ap.add_argument('--clear-saved', action='store_true')
+    ap.add_argument('--state', default='', help='a loaded.state of an earlier run of this script on the same image')
+    ap.add_argument('--frames', type=int, default=30000)
+    ap.add_argument('--play', type=int, default=12000)
+    a = ap.parse_args()
+    a.image, a.out = os.path.abspath(a.image), os.path.abspath(a.out)
+    os.makedirs(a.out, exist_ok=True)
+    r, want = load(a)
+    if r is None: return finish(a)
+    g = G(r)
+    if a.mode.startswith('hide:'):
+        return hide(r, g, a)
+    ok = walk_to_departure(r, g, a)
+    check(ok, 'the real exits reached the departure (scene 160 entry 5)')
+    if not ok: return finish(a)
+    seen, pages, joined_at, end = play_departure(r, g, a)
+    check(end is not None, 'the departure scene ran to its end (the next scene started)')
+    O.say(f'after: flags 0x518 {g.flag(0x518)} 0xFBD {g.flag(0xFBD)}; nibble 41 {g.nib(41)}; record 41: {desc(g.rec(41))}')
+    if a.mode == 'departure':
+        check(0x9B9 in seen and 0x9BA in seen and seen.index(0x9B9) < seen.index(0x9BA), 'the counter showed 0x9B9 then 0x9BA')
+        texts = ' '.join(t for _, t in pages)
+        check(any(c == 0x9B9 for c, _ in pages) and any(c == 0x9BA for c, _ in pages), f'both lines were on screen (pages waited at counter 0x9B9 and 0x9BA)')
+        check(g.flag(0xFBD) == 1, 'joined flag 0xFBD set')
+        check(g.nib(41) != 0, f'Rogan in a force (nibble {g.nib(41)})')
+        b = g.rec(41)
+        check(b[0x78] == 0x35 and b[0x13] == 5, 'record 41: class 0x35 Commander, level 5')
+        check(struct.unpack_from('>H', b, 0x10)[0] == 42 and b[0x14] == 60 and b[0x15] == 26 and b[0x16] == 14, 'record 41: HP 42 / attack 60 / defence 26 / agility 14')
+        pts = {b[98 + 4 * k]: (b[99 + 4 * k], struct.unpack_from('>H', b, 100 + 4 * k)[0]) for k in range(4)}
+        check(pts.get(0x0D, (0, 0))[1] == 250 and pts.get(0x0B, (0, 0))[1] == 70 and pts.get(0x20, (0, 0))[1] == 40, f'weapon experience Blade 250 / Sword 70 / Mace 40 ({pts})')
+        h = r.h
+        fin = g.bearing_ok(ROGAN_U, MEDION)
+        O.say(f'at the end Rogan faces Medion: {fin}')
+        h.save_state(os.path.join(a.out, 'after_departure.state'))
+        b, guest, on, mons = battle_223(r, g, a)
+        check(0x94 not in mons and guest[0x99] == 0 and struct.unpack_from('>H', guest, 0x82)[0] == 0, 'battle 223: no guest copy of Rogan (slot 0x94 empty)')
+        check(41 in on or b[0x99] != 0 or g.nib(41) != 0, 'battle 223: Rogan is in the force\'s unit table (deployable)')
+    elif a.mode == 'notsaved':
+        check(0x9B9 not in seen and 0x9BA not in seen, f'the project\'s lines were not shown (counters {[hex(x) for x in seen]})')
+        check(g.flag(0xFBD) == 0 and g.nib(41) == 0, 'nothing joined: flag 0xFBD clear, Rogan in no force')
+    else:
+        O.say(f'original: counters {[hex(x) for x in seen]}')
+    return finish(a)
+
+
+def hide(r, g, a):
+    """SYNTHETIC: room ROW requested from the loaded save (the field loop takes the request after its start-up, as an exit would)"""
+    h = r.h
+    row = int(a.mode[5:])
+    actor = ACTORS[row]
+    if not a.clear_joined: g.set_flag(0xFBD, 1)
+    if a.clear_saved: g.set_flag(0x518, 0)
+    O.say(f'SYNTHETIC: flags 0xFBD {g.flag(0xFBD)} 0x518 {g.flag(0x518)}; room {row} entry 3 requested (a request taken by the field loop)')
+    r.run(300, ())
+    T.request(h, row, 3)
+    w0 = r.where()
+    got = False
+    for k in range(6000):
+        r.run(1, tap(k))
+        if k % 100 == 0 and k: T.request(h, row, 3)
+        if T.taken(h) and k > 5:
+            pass
+        u = g.unit(actor)
+        w = r.where()
+        if k > 400 and w and w[1] == row and h.r32(h.r32(FIELD) + 4) != 999:
+            got = True; break
+    r.run(300); r.shot('room')
+    pos = g.unit(actor)
+    O.say(f'room {row}: scene {r.where()[1:3]}; unit {actor} (Rogan) {None if not pos else [hex(v & 0xFFFFFFFF) for v in pos[:3]]}')
+    check(r.where()[1] == row, f'room {row} loaded')
+    hidden = bool(pos) and (pos[0] & 0xFFFFFFFF) == HIDDEN and (pos[2] & 0xFFFFFFFF) == HIDDEN
+    if a.clear_joined and not a.clear_saved:
+        check(pos is not None and not hidden, 'control (0xFBD clear, 0x518 set): Rogan is in the room, not at 0x10000000')
+    elif a.clear_saved:
+        check(hidden, 'control (0x518 clear, as the original): Rogan\'s position is 0x10000000 (the hide code ran)')
+    else:
+        check(hidden, 'Rogan\'s position is 0x10000000 (hidden) with 0xFBD set')
+    return finish(a)
 
 
 if __name__ == '__main__':
