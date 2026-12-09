@@ -178,6 +178,9 @@ def play_departure(r, g, a):
                 O.say(f'frame {k}: a page waits, counter {c:#x}: {pages[-1][1]}')
                 r.shot(f'page_{c:x}')
             elif 0x960 <= c <= 0x9C0: O.say(f'frame {k}: text {last_t} -> {t}, counter {c:#x}')
+            elif joined_at is None and k > 100:          # (9 Dec 2026) a box outside the scene's lines: the join's own message
+                O.say(f'frame {k}: text {last_t} -> {t} outside the scene lines (counter {c:#x}): {text_of(h)}')
+                r.shot(f'text_{k}')
             last_t = t
         if joined_at is None and g.flag(0xFBD):
             joined_at = k
