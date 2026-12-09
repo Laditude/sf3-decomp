@@ -174,6 +174,7 @@ def play_departure(r, g, a):
                 pages.append((c, text_of(h)))
                 O.say(f'frame {k}: a page waits, counter {c:#x}: {pages[-1][1]}')
                 r.shot(f'page_{c:x}')
+            elif 0x960 <= c <= 0x9C0: O.say(f'frame {k}: text {last_t} -> {t}, counter {c:#x}')
             last_t = t
         if joined_at is None and g.flag(0xFBD):
             joined_at = k
