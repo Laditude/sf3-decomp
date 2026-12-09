@@ -215,7 +215,7 @@ def cart(a):
     from libretro_host import Host
     from bootstep import CORE
     import x5lib
-    iso, files = x5lib.disc_files(a.cue)
+    iso, files = x5lib.disc_files(x5lib.track1(a.cue))   # (9 Dec 2026: the .cue itself gave "no PVD")
     e = next((x for x in files if x['name'].upper().startswith('_SPBK')), None)
     if e is None:
         print('FAIL: the image has no _SPBK file'); sys.exit(1)
@@ -242,7 +242,7 @@ def ram(a):
     from libretro_host import Host
     from bootstep import CORE
     import x5lib
-    iso, files = x5lib.disc_files(a.cue)
+    iso, files = x5lib.disc_files(x5lib.track1(a.cue))   # (9 Dec 2026: the .cue itself gave "no PVD")
     e = next((x for x in files if x['name'].upper().startswith('_SPBK')), None)
     if e is None:
         print('FAIL: the image has no _SPBK file'); sys.exit(1)
