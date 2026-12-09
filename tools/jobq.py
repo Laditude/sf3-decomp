@@ -552,6 +552,22 @@ def say(msg):
 EXEC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jobq_exec.py')   # every job runs through it (26 Nov)
 
 
+def others_idle(locks):
+    """(9 Dec 2026, the owner: "Borrow when idle") the Shining Wisdom / Holy Ark sessions run nothing: no emulator lock
+    (emu.N: "pid label time") in their locks folder belongs to a live process. A missing folder counts as busy."""
+    try:
+        names = [n for n in os.listdir(locks) if n.startswith('emu.')]
+    except OSError:
+        return False
+    for n in names:
+        try:
+            pid = int(open(os.path.join(locks, n), encoding='utf-8', errors='replace').read().split()[0])
+        except (OSError, ValueError, IndexError):
+            continue
+        if alive(pid): return False
+    return True
+
+
 def read_rc(name):
     """the exit code jobq_exec.py left for a job, or None"""
     try:
@@ -599,6 +615,7 @@ def run(a):
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
     limits_seen = None
+    eff_seen = None
     while True:
         # (3 Dec 2026, the owner: less load on the P: drive) Work/jobq/limits.json, if present, overrides --budget,
         # --io-max and --target while the runner runs: {"budget": 4, "io_max": 1, "target": 70}; no restart needed
@@ -613,6 +630,14 @@ def run(a):
                 if isinstance(lim, dict) and k in lim:
                     setattr(a, k, type(getattr(a, k))(lim[k]))
             say(f'limits: budget {a.budget}, io-max {a.io_max}, target {a.target:.0f}' + (' (limits.json)' if lim else ''))
+        # (9 Dec 2026, the owner: "Borrow when idle") limits.json "borrow": N cores more while the Shining Wisdom / Holy Ark
+        # sessions run nothing ("borrow_locks": their emulator locks folder); new starts drop back to the budget as soon as
+        # one of their jobs holds a lock (running jobs finish)
+        borrow = int(lim.get('borrow', 0)) if isinstance(lim, dict) else 0
+        eff = a.budget + (borrow if borrow and others_idle(lim.get('borrow_locks', 'D:/ShiningWisdom/locks')) else 0)
+        if eff != eff_seen:
+            say(f'budget now {eff}' + (f' (borrowing {eff - a.budget}: Shining Wisdom / Holy Ark idle)' if eff > a.budget else ''))
+            eff_seen = eff
         cpu = cpu_percent()                            # measured outside the lock (3 s)
         with edit() as jobs:
             byname = {}
@@ -709,7 +734,7 @@ def run(a):
                 # image build to end, so with 7 slots no 1-slot emulator test could start beside that build. A kept job
                 # that also waits for the disk can only start once a running disk-heavy job ends and frees its slots:
                 # jobs behind it may use those slots meanwhile (reserve_frees), never more than the budget)
-                if used + j['slots'] > a.budget or used + j['slots'] + reserve - reserve_frees > a.budget:
+                if used + j['slots'] > eff or used + j['slots'] + reserve - reserve_frees > eff:
                     if not reserve:
                         t = blocked.setdefault(j['name'], now)
                         if now - t >= RESERVE_AFTER:
@@ -804,7 +829,7 @@ def run(a):
                 running.append(j); used += j['slots']; cpu += est
                 if is_heavy(j): heavy_run += 1; shared_mark_start(j['name'])
                 if is_pc_peak(j): pc_run += 1
-                say(f'start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%, tools {commit}'
+                say(f'start {j["name"]} ({j["slots"]} slots, {used}/{eff} used, cpu ~{cpu:.0f}%, tools {commit}'
                     + (f', {behind} behind main' if behind else '') + ')')
                 last_start = now
                 break                                          # one start per pass (START_GAP)
