@@ -391,6 +391,9 @@ same layout and the same readers**, put on the 4 MB RAM cartridge instead of wor
 | about 300 (`300`) | 2 | 14,336 B | 7 | **319** | 14,336 B | 0 |
 | about 512 (`512`) | 3 | 22,528 B | 11 | **514** | 22,528 B | 0 |
 
+*(8 Dec 2026: the builder ids are now the real caps, 124t / 136, 319t / 331, 514t / 526 (t = the full weapon table reserved), with the RAM steps
+16, 16t, 63t and 75 beside them: 3.9. The sizes and `OPT_SPECIALS_CART` values above are unchanged.)*
+
 *Why these sizes.* A named special is 42 B (an 8 B row and a 34 B name); the file also holds a 32 B header, the characters' bits (384 B)
 and the weapon table (2 B a row, at most 256 rows, reserved in full): 928 B beside the specials. The file is read in whole sectors of
 2,048 B, so each step is the sector count that holds its target and the cap is what that last sector then holds: 120 asks 5,968 B (2.9
@@ -424,6 +427,51 @@ X003's names (the first, 0x14A, the first past the RAM step 0x14B, the last, the
 status flag of the step equal the block's; on a real battle state a dummy special past the RAM step, given to Synbios, is listed, picked as the
 critical's, deals what the RAM step's same row deals over 50 seeds, and the banner prints its name; on a real field state X017's class page
 prints it. `emu/specials_cart_boot.py` boots an image built with the step and compares the cartridge with the file.
+
+
+### 3.9 The steps as decided: 16, 63 / 75, 124 / 136, 319 / 331, 514 / 526 (8 Dec 2026, spx1)
+
+The user, 24 Nov 2026, round 34: "Basic step of 16 sounds good, use sensible steps up to a maximum anywhere around 500"; "Can do 63 and 75?
+Offer whatever increments are safe and might be useful, if there's no harm in offering extra increments and all the mods are measured for impact
+so it can autocalculate". Built 8 Dec 2026 (`specials-steps`). Every cap is a **named** special past 255 in a block with no weapon row and no
+animation row besides; the owner's numbers (`Work/runs/agents/2026-11-24_specials_weapon_measure.md`) come out of the layout, not typed: a 32 B
+header, 384 B of characters' bits, 8 + 34 B a named special, and the weapon table of 256 rows = 512 B reserved in full ("t").
+
+| Step id | Cap (named) | Block | Where | Weapon table | `SPECIALS_CART` | `SPECIALS_RAM` | `SPECIALS_TABLE` |
+|---|---|---|---|---|---|---|---|
+| `16` | 16 | 1,088 B (1 sector) | work RAM-H 0x060FC740 | sized to your items (2 B a weapon special) | 0 | 1 | 0 |
+| `16t` | 16 | 1,600 B (1 sector) | work RAM-H | full: 256 rows reserved | 0 | 2 | 1 |
+| `63t` | 63 | 3,584 B (2 sectors) | work RAM-H | full | 0 | 0 | 1 |
+| `75` | 75 | 3,584 B | work RAM-H | sized to your items | 0 | 0 | 0 |
+| `124t` / `136` | 124 / 136 | 6,144 B (3) | cartridge 0x22410000 | full / sized | 1 | 0 | 1 / 0 |
+| `319t` / `331` | 319 / 331 | 14,336 B (7) | cartridge | full / sized | 2 | 0 | 1 / 0 |
+| `514t` / `526` | 514 / 526 | 22,528 B (11) | cartridge | full / sized | 3 | 0 | 1 / 0 |
+
+*What changed in the engine.* Only the block's size: `OPT_SPECIALS_RAM` 1 / 2 make `SPEC_BLOCK_BYTES` 0x440 / 0x640 (`registry_specials.h`; the
+characters' bits stay its last 384 B, so `SPB_CHAR_HI` moves to 0x2C0 / 0x4C0; every reader takes the offset from the macro). The 63 / 75
+block is the old 3,584 B one, so a build at 75 is byte-identical to the one before (`spx1_fit_def` with `--ident`). The bytes of work RAM-H after a
+16-named block (0x060FCB80 / 0x060FCD80 to 0x060FD540) are free again. `OPT_SPECIALS_TABLE` is the writer's flag only
+(`specials_block.py --table`: the weapon part takes the full 512 B whatever the rows, the attack animations follow it, and the room is checked with it);
+no C tests it (`BUILD_STEP_SWITCHES`).
+
+*Caps are for a block with nothing else in it.* A weapon special takes 2 B and an attack animation row 6 B out of the step's spare room, so the 16
+step holds 16 named only when no item names a weapon special past 255 and no animation row is set: the Definitive (Flame Prison, Demon Call: 2 named,
+one weapon row, one animation row) fits `16` with 580 B to spare, and `16` holds at most 15 named beside Demon Call's two rows (`most()` in
+`test_specials_steps.py`). The 75 step has 18 B spare at 75 named (room for 9 weapon rows beside none; 8 B beside Demon Call: it holds 75);
+136 / 331 / 526 have 16 / 18 / 20 B.
+
+*The builder* (`catalog.specials_step_need`, `specials_content`): it counts the build's own specials past 255, the weapon rows and the animation rows
+of the merged tables (`specials_block.weapon_specials`, `DISC_ANIMS`) plus the mods' `adds_specials`, and builds the smallest step whose room holds
+them in exact bytes (`specials_block.step_fits`). A **full-table** step (`t`) is never chosen by itself: the build knows its weapon rows, so a
+sized step of the same size holds whatever the full-table one does; it is the player's pick (Options > Step), kept if it holds the content.
+Without the merged tables (a machine that has not made them) it assumes the Definitive's own 2 named, 1 weapon row, 1 animation row.
+Behaviour change: with the Extension on, the build is now at `16` (1,088 B) where it was always at the 3,584 B block, since the content fits; the
+Standalones (`banks_build.py`, which read the flags themselves) pass `SPECIALS_RAM` / `SPECIALS_TABLE` to the writer too.
+
+*Tests.* `tools/builder/test_specials_steps.py` (the caps and sizes, each step's switches, the pick, the over-the-largest case),
+`tools/decomp/ext_specials_cart_test.py DIR_C1 DIR_C2 DIR_C3 --ram DIR_RAM --small DIR_R1 DIR_R2` (the loader, the names, every row and
+the battle and class-page reads for the two 16-named blocks at 0x060FC740), `emu/ext_specials_whole_test.py ram IMAGE` (an image's block in work
+RAM-H against its `_SPBK.BIN`), and a play with Demon Call from the Dark Rapier on the 16 and 63t images.
 
 ---
 

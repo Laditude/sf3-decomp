@@ -8098,3 +8098,16 @@ For the owner's XS8 (a Difficulty Tweak so enemies read post-friendship values).
 - **Frozen-seed sound artifact (state 4, 5, 8, 15 of the lockstep)**: E48's crackle sound 0x248 is rolled by `s1st_random(100) <= 39` then `<= 59` every frame of its frame task (e48.c `ef_sound_every(0x248, 15)`), so with `--freeze-rng` (the seed reset every frame) a draw gets the number of its place among the frame's random calls and the C run's other timing moves which frame rolls: the same sounds in another order (0x248 against 0x218 at frames 3030/3034, state 4) or one more or fewer 0x248 at an effect's last frame (state 8: one at 4654, the effect ends 4655). The multiset of sound commands is equal in states 4 and 15 (`diag_sound` plays both runs and lists them in order).
 
 XS5 (8 Dec 2026): the all-in-one's Dark Rapier row. The bank's appended item rows (ids 300-317, X002 BANK_ITEM_ROWS, 24 bytes at 0x0602D38C - 24 * 18) are the source discs' own rows, and an item's modifier of kind 18 holds that disc's special id. Unified ids differ from the disc's only for S1's 0x26 (Demon Call = unified 0x101; unified 0x26 is Das Ende), S2's 0xC4 (0x100 Flame Prison) and 0xC5 (0xE5 Frost Blade); of the 18 appended items only the Dark Rapier (S1 record 0x7D, {18, 0x26}) and the Pulsar Shot ({18, 0x85}, same in both) carry kind 18. Measured on the Definitive image spv1 (main, 8 Dec): the row's bytes 14-21 are `0f 1e 03 05 13 05 12 26` = {15,30},{3,5},{19,5},{18,0x26}: the unit's +0xAE read 0x26 (Das Ende in the unified table), never 0x101. x002_recompute reads kind 22 only with the switch on, and only a row the build wrote carries it.
+
+## The specials block's steps: 16 / 63 / 75 / 136 / 331 / 526 (code + sh2emu, 8 Dec 2026; branch specials-steps)
+
+The owner's round 34 (24 Nov) asked for a RAM-only 16-named step and 63 / 75, 124 / 136, 319 / 331, 514 / 526 with and without the full weapon table.
+Measured from the block's own layout (`specials_block.py` `STEPS`, not typed): with a 32 B header and the 384 B of characters' bits, a named special
+is 42 B and the weapon table of 256 rows 512 B, so 16 named = 1,088 B (1,600 B with the table), 3,200 B of room in the 3,584 B block = 75 named (63 with
+the table), and the cartridge's 3 / 7 / 11 sectors = 136 / 331 / 526 (124 / 319 / 514). Engine: `OPT_SPECIALS_RAM` 1 / 2 set `SPEC_BLOCK_BYTES` to 0x440 / 0x640
+and nothing else; `SPB_CHAR_HI` follows; every reader already took offsets from the block's header or `SPB_CHAR_HI`. The weapon-table "reservation" is
+the writer's (`--table`: 512 B for the weapon part, animations after it), checked against the room; the engine reads the part by its offset either way.
+What the exact caps do not say: the weapon rows (2 B) and animation rows (6 B) come out of the spare room, so a build with Demon Call (one of each, 8 B)
+holds 15 named in the 16 step. Learned while writing the builder side: the old rule compared a mod count with a fixed `fits` number and left the game's own
+specials out of the count (the Definitive's 2); the picks are now exact bytes (`catalog.specials_step_need`), and a full-table step is the player's pick
+only (the lean step of the same size always holds what the table one does).
