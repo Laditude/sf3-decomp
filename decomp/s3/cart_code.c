@@ -50,6 +50,17 @@ CART_FN u32 cart_ss_slot(s32 unit, s32 k) { (void)unit; (void)k; return 0; }
 CART_FN s32 cart_ss_list(s32 unit, void *list) { (void)unit; (void)list; return 0; }
 #endif
 
+/* entries 7-8 (cex2, 9 Dec 2026): the Extended characters' header and clear (char_ext.h); X002's x002_main, x002_new_game and banks.c's
+ * bank_enter call them (CHX_INIT_CALL, CHX_CLEAR_CALL) once the block is loaded */
+#if OPT_EXTENDED_CHARS
+#include "char_ext.h"
+CART_FN void cart_chx_init(void) { chx_init(); }
+CART_FN void cart_chx_clear(void) { chx_clear(); }
+#else
+CART_FN void cart_chx_init(void) { }
+CART_FN void cart_chx_clear(void) { }
+#endif
+
 #define CART_ENTRY_(name)       (u32)name,
 
 /* the header (cart_build.py writes +8, the bytes used) and the table */

@@ -6,8 +6,8 @@
     python -I gen_headers.py [--check]     (--check: report headers that differ from what would be written; exit 1)
 
 The headers hold named constants and layouts only. Every constant keeps the original's value unless the registry's
-option is on (OPT_REGISTRY_ITEMS, OPT_REGISTRY_CHARS: not build options yet, options.h doesn't name them, so a build
-always gets the original's sizes). Nothing includes these headers yet: docs/REGISTRY_SITES.md lists the C that will.
+option is on (OPT_REGISTRY_ITEMS: not a build option yet; OPT_EXTENDED_CHARS is, options.h: the characters' step). Of these headers
+only registry_chars.h is included yet (char_ext.h, phase 1 of the Extended characters); docs/REGISTRY_SITES.md lists the C that will.
 No disc is read: the counts come from the registry's ranges, not from game data."""
 import os, sys, json, argparse
 
@@ -127,22 +127,27 @@ REC = [('NAME', 0x00, '12 characters, 0-ended (+0x0E always 0)'), ('SEX', 0x0F, 
 def chars_header(reg):
     ids = reg['ids']; ref = h(reg['reference_count']); cap = h(reg['capacity'])
     last = h(ids['last']); reserved = {h(k): v for k, v in ids['reserved'].items()}
+    steps = [h(x) for x in reg['steps']]
+    assert steps[-1] == cap and steps == sorted(steps) and steps[0] > ref, 'characters.json: steps end at the capacity'
     L, g = head('registry_chars.h', 'data/registry/characters.json', [
-        'Character ids, the friendship triangle and the record\'s fields (docs/REGISTRY.md, docs/SAVE_FORMAT.md; the C',
-        'that depends on the count: docs/REGISTRY_SITES.md). With OPT_REGISTRY_CHARS off (always, for now) every value',
-        'is S3 V1.001\'s: 60 characters, ids 0-59, the original save.'])
-    L += ['/* The roster size is a build-time choice: S3\'s 60 with the original save (Reference, Complete and the base',
-          ' * Definitive), or the option Extra characters: CHAR_COUNT_EXTRA characters (61 to CHAR_COUNT_MAX) with the',
-          ' * compact save (docs/SAVE_FORMAT.md). OPT_REGISTRY_CHARS stands for that option until options.h names it */',
-          '#ifndef OPT_REGISTRY_CHARS', '#define OPT_REGISTRY_CHARS 0', '#endif',
+        "Character ids, the friendship triangle and the record's fields (docs/REGISTRY.md, docs/SAVE_FORMAT.md; the C",
+        'that depends on the count: docs/REGISTRY_SITES.md). With OPT_EXTENDED_CHARS off (options.h) every value',
+        "is S3 V1.001's: 60 characters, ids 0-59, the original save."])
+    L[L.index('#include "sf3.h"')] = '#include "sf3.h"\n#include "options.h"'
+    L += ["/* The roster size is a build-time choice: S3's 60 with the original save (the base Definitive and the scenarios), or the",
+          ' * Extension Extended characters (docs/EXTENDED_CHARACTERS.md): OPT_EXTENDED_CHARS = 1-4 the step, CHAR_COUNT_EXTRA',
+          ' * characters (ids 0-59 and 61 to CHAR_COUNT_EXTRA) with the compact save (docs/SAVE_FORMAT.md) */',
           define('CHAR_COUNT_REFERENCE', ref),
           define('CHAR_COUNT_MAX', cap, f'plan {ids["plan"]}: ids 0-59 and 61-{last}'),
-          '#ifndef CHAR_COUNT_EXTRA', define('CHAR_COUNT_EXTRA', 'CHAR_COUNT_MAX', 'the builder may choose fewer'),
-          '#endif', '#if CHAR_COUNT_EXTRA <= CHAR_COUNT_REFERENCE || CHAR_COUNT_EXTRA > CHAR_COUNT_MAX',
-          '#error "CHAR_COUNT_EXTRA must be from 61 to CHAR_COUNT_MAX"', '#endif',
-          define('CHAR_COUNT', '(OPT_REGISTRY_CHARS ? CHAR_COUNT_EXTRA : CHAR_COUNT_REFERENCE)'),
+          define('CHAR_COUNT_STEPS', '{ ' + ', '.join(str(s) for s in steps) + ' }', "the owner's steps, by OPT_EXTENDED_CHARS 1-4"),
+          '#if OPT_EXTENDED_CHARS < 0 || OPT_EXTENDED_CHARS > %d' % len(steps),
+          '#error "OPT_EXTENDED_CHARS is the step: 0 off, 1 to %d"' % len(steps), '#endif',
+          define('CHAR_COUNT_EXTRA', '(' + ' : '.join(f'OPT_EXTENDED_CHARS == {i + 1} ? {s}' for i, s in enumerate(steps[:-1])) + f' : {steps[-1]})',
+                 'the count of the step chosen (meaningful with the switch on)'),
+          define('CHAR_COUNT', '(OPT_EXTENDED_CHARS ? CHAR_COUNT_EXTRA : CHAR_COUNT_REFERENCE)'),
+          define('CHAR_EXT_COUNT', '(CHAR_COUNT - CHAR_COUNT_REFERENCE)', 'the characters of ids 61 up (the records on the cartridge)'),
           define('CHAR_ID_LAST_REFERENCE', ref - 1),
-          define('CHAR_ID_LAST', '(OPT_REGISTRY_CHARS ? CHAR_COUNT_EXTRA : CHAR_ID_LAST_REFERENCE)',
+          define('CHAR_ID_LAST', '(OPT_EXTENDED_CHARS ? CHAR_COUNT_EXTRA : CHAR_ID_LAST_REFERENCE)',
                  'the code\'s "id <= 59"; with 60 reserved the last id equals the count'), '']
     for k, v in sorted(reserved.items()):
         nm = {60: 'UNIT_LEADER', 127: 'UNIT_SCRATCH'}.get(k, f'UNIT_RESERVED_{k}')
