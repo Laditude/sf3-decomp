@@ -1989,6 +1989,20 @@
 #define OPT_GUEST_CHAR_KAHN 0
 #endif
 
+/* Rogan joins Medion's force (the user, 9 Dec 2026, docs/DECISIONS.md "Rogan joins"; catalog characters/rogan-joins-medion).
+ * Scenario 2, chapter 5, the departure from Saraband (X1BTL63, scene 160, entry 5), saved branch only (event flag 0x518,
+ * set by S1's ship key): Domaric and Rogan speak the project's two lines (data/text/added_lines.csv rogan_domaric,
+ * rogan_reply), Rogan nods, joins ("{Rogan} the {General} joins the force!", X022 11), Domaric nods; Domaric and Fiderit
+ * move as before and Rogan stays where he is, turned to Medion. His record is made first (rogan_joins.h: id 41, class
+ * 0x5E, level 5, the guest's numbers, support Attack, weapon experience from one data row) and the joined flag
+ * ROGAN_JOINED_FLAG (0xFBD) set: it hides him as flag 0x518 clear does in the Airo pub (X1AIROIN), the Swampland throne
+ * room (X1SUWAN) and the Storich office (X1ST2IN2), and clears his guest slot in battles 23-26 (X1BTL223-226: he deploys
+ * from the force). Off: every scene builds byte-identical. Builder: the mod names guest_characters {"rogan": 41}, so
+ * Control Rogan is refused with it */
+#ifndef OPT_ROGAN_JOINS
+#define OPT_ROGAN_JOINS 0
+#endif
+
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
  * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
  * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during

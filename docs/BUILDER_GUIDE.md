@@ -899,3 +899,7 @@ record (`image_has`), the image step's report (`build_work/.../banks/images/*/im
 and the scenarios' directories) and the build's `flags.txt` files (`-DBANK_SYNC=1`) say what the image has, and a line
 `WARNING: ... the plan had it on, the image lacks it` (or the other way round) opens the file when the plan and the image
 disagree.
+
+## Rogan joins Medion's force (9 Dec 2026; Characters, developer item, off by default)
+
+`rogan-joins-medion` (Scenario 2; build switch ROGAN_JOINS; `guest_characters: {"rogan": 41}`, so Control Rogan is refused with it). Shown only with Developer items on until the owner settles his stats. In the chapter-5 departure from Saraband, when the ship key was taken in Scenario 1 (flag 0x518), Domaric and Rogan speak two new lines, Rogan nods, joins the force (level 5, General, Attack friendship, weapon experience Blade 250 / Sword 70 / Mace 40) and stays where he is, turned toward Medion; he is then left out of the Airo pub, the Swampland throne room and the Storich office, and is a normal member in battles 23-26 (no guest copy). The values are one row, `data/rogan_joins.csv` (edit it, then `python -I tools/decomp/gen_rogan_joins.py`); the lines are `rogan_domaric` and `rogan_reply` in `data/text/added_lines.csv` (draft). A game already past the departure does not get him. Build the owner's way: `build.py definitive --developer --enable rogan-joins-medion`.
