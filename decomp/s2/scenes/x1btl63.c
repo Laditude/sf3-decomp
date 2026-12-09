@@ -453,7 +453,7 @@ ORIG(0x0605E54C) void f_0605E54C(undefined4 param_1,undefined4 param_2,int param
   x012_unit_slot_param((*(volatile u32 *)0x06063624), -0x8000);
   x012_unit_slot_param(0x3d, -0x8000);
 #if OPT_ROGAN_JOINS
-  /* Rogan stays where he is, turned to Medion: he nods, joins the force ("{Rogan} the {General} joins the force!"), the joined
+  /* Rogan stays where he is, turned to Medion: he nods, joins the force ("{Rogan} the {Commander} joins the force!"), the joined
    * flag is set and he is out of the bench as every other join in S2 (X1SAR_C5), then Domaric nods as before; no walk to Domaric's
    * mark and none back */
   x012_unit_set_trigger_mask(0x40,0x14);

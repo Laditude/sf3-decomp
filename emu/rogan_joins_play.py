@@ -7,7 +7,7 @@ the room's Load (emu/usave_real.py's road).
 departure  slot 26 (scene 161, 0x900 clear, 0x518 set, field save): the departure, scene 160 entry 5, is requested (SYNTHETIC: the scene entry
            by a request, labelled; the save sits at the next scene and the Saraband exit's door cannot be walked blind), then played on
            with confirm taps. Logged: the message counter 0x06023B04 at every change (the lines' ids: Domaric 0x9B9, Rogan 0x9BA on an image
-           with the switch), flag 0xFBD, force nibble 41, record 41 (class +0x78, level +0x13, HP +0x10, attack..luck, weapons +0x62..), the
+           with the switch), flag 0xFBD, force nibble 41, record 41 (class +0x78 (0x35 Commander), level +0x13, HP +0x10, attack..luck, weapons +0x62..), the
            scene after the exit (battle 223) and, there, record 41's +0x99 (on the field) and the guest's 0x94.
 notsaved   as departure with flag 0x518 cleared in the loaded game (SYNTHETIC): the original scene plays, nothing joins.
 hide:ROW   SYNTHETIC: the scene row (Airo pub 164, Swampland throne room 172, Storich office 178) requested with 0xFBD set (and 0x518 set):
@@ -105,7 +105,7 @@ def main():
         check(flag(0xFBD) == 1, 'joined flag 0xFBD set')
         check(nib(41) != 0, f'Rogan in a force (nibble {nib(41)})')
         b = rec(41)
-        check(b[0x78] == 0x5E and b[0x13] == 5, 'record 41: class 0x5E General, level 5')
+        check(b[0x78] == 0x35 and b[0x13] == 5, 'record 41: class 0x35 Commander, level 5')
         check(struct.unpack_from('>H', b, 0x10)[0] == 42 and b[0x14] == 60 and b[0x15] == 26 and b[0x16] == 14, 'record 41: the guest\'s HP 42 / attack 60 / defence 26 / agility 14')
         pts = {b[98 + 4 * k]: (b[99 + 4 * k], struct.unpack_from('>H', b, 100 + 4 * k)[0]) for k in range(4)}
         check(pts.get(0x0D, (0, 0))[1] == 250 and pts.get(0x0B, (0, 0))[1] == 70 and pts.get(0x20, (0, 0))[1] == 40, f'weapon experience Blade 250 / Sword 70 / Mace 40 ({pts})')
