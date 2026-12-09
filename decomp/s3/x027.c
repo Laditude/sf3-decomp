@@ -2281,7 +2281,7 @@ ORIG(0x06078D00) s32 x027_bs_pick(s32 n)
 
 /* Request: a member (+13), the list of every craftable item (MATERIALS' weapons) the member can equip now (x002_can_equip 0), each at its
  * purchase price + 1/2 of its material's (no material used; the owner's BS3, "Orichalcum only in Scn3 chapter 5 onwards": the Orichalcum rows only
- * once battle 317 is won, flag BS_CH5_FLAG); the one chosen asked for as a forge's price (+7), paid at once (+9 short of gold),
+ * once battle 317 is won, flag BS_CH5_FLAG 0x3E1); the one chosen asked for as a forge's price (+7), paid at once (+9 short of gold),
  * kept as the order (x027_order_save) and handed over by x027_deliver; 1 when ordered, -1 when refused for want of gold, -2 back to the menu */
 HELPER(0x0607900C)
 ORIG(0x0607900C) s32 x027_bs_request(void)

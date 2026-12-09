@@ -14,9 +14,9 @@
 #define BS_GAMBLE_MSG       0x822                   /* shared lines bs_gamble_offer 0x822 (the owner's quote) and bs_gamble_ask 0x823 (the question) */
 #define BS_GAMBLE_PRICE     9500                    /* the owner's 9.5k */
 #define BS_VISIT_FLAG       0x2D8                   /* story flag, cleared by a scene change: the Gamble was offered this visit */
-#define BS_WON(battle)      (0x380 + ((battle) & 127))  /* X007's battle-won flag (x007.c: 0x380 + (battle & 127)), not 0x380 + the id */
-#define BS_CH5_FLAG         BS_WON(317)             /* 0x3BD: S3's battle 317 won (chapter 4's end): chapter 5 on (docs/BESTIARY.md's chapter ends) */
-#define BS_CH6_FLAG         BS_WON(322)             /* 0x3C2: S3's battle 322 won (chapter 5's end): chapter 6 on */
+#define BS_WON(battle)      (0x380 + (battle) - 220)    /* X007's battle-won flag is 0x380 + the battle id (x007.c: + (id & 127)); S3's id is the battle's number - 220 (0x51 = battle 301) */
+#define BS_CH5_FLAG         BS_WON(317)             /* 0x3E1: S3's battle 317 won (chapter 4's end): chapter 5 on (docs/BESTIARY.md's chapter ends) */
+#define BS_CH6_FLAG         BS_WON(322)             /* 0x3E6: S3's battle 322 won (chapter 5's end): chapter 6 on */
 #define BS_ORICHALCUM       286                     /* the material item of the Orichalcum rows of MATERIALS (103 Dark Matter, 101 / 102 the mithrils) */
 #define BS_ARG_BACK         0x10000                 /* x027_blacksmith's msg: the smith was spoken to from behind the counter */
 #define BS_ARG_SCEN_SHIFT   18                      /* ... and bits 18-19 the scenario (0 S3, 1 S1, 2 S2) */

@@ -7,12 +7,12 @@ Request's Orichalcum gate (the owner's BS3: "Orichalcum only in Scn3 chapter 5 o
 The Gamble is x027_bs_gamble 0x0607B14C called from behind (back 1) over and over: the UI calls (gold window, message, question answered Yes,
 the hand-over x027_deliver) are stubbed, everything else is the built code, the game's own s1st_random 0x060137BC and its flags and gold. After each call
 the order kept (x027_order_save's flag bytes 0x600 / 0x610 read back; the stub of x027_deliver reads ORDER) is tallied. The pools:
-  S3 before battle 322 won (flag 0x3C2 clear; the real file's flags otherwise): the weapons of the Large / Small Mithril rows
-  S3 after (flag 0x3C2 set, SYNTHETIC: set by hand): the weapons of the Orichalcum / Dark Matter rows
+  S3 before battle 322 won (flag 0x3E6 clear; the real file's flags otherwise): the weapons of the Large / Small Mithril rows
+  S3 after (flag 0x3E6 set, SYNTHETIC: set by hand): the weapons of the Orichalcum / Dark Matter rows
   S1 (scen 1): Large / Small Mithril whatever the flags
 Each item's share is compared with 1 / pool size (a chi-square with the pool's size - 1 degrees of freedom; PASS under its 99.9 % bound, and no pool
 item missing, none outside the pool). The Request (x027_bs_request 0x0607900C, the member picker answering a member then "back", the item picker x027_bs_pick 0x06078D00 stubbed
-to read the list the code built, BS_LIST / BS_N, and refuse it): for each of the first 30 characters, the list with flag 0x3BD (battle 317 won,
+to read the list the code built, BS_LIST / BS_N, and refuse it): for each of the first 30 characters, the list with flag 0x3E1 (battle 317 won,
 chapter 5 on) clear holds no Orichalcum-row weapon, and with it set (SYNTHETIC) holds those the member can equip: the lists differ by exactly
 the Orichalcum rows' weapons, for at least one member.
 Writes OUT/report.txt; exit 1 when a check fails."""
@@ -97,7 +97,7 @@ def draws(c, rows, n, scen, mats, tag):
 
 
 def request_list(c, who, ch5):
-    flag(c, 0x3BD, ch5)
+    flag(c, 0x3E1, ch5)
     calls = [0]
     seen = []
 
@@ -129,8 +129,8 @@ def request(c, rows, reset):
         extra = set(b) - set(a)
         if set(a) & ori or extra - ori or set(a) - set(b): bad.append((who, sorted(set(a) & ori), sorted(extra - ori)))
         if extra: differs += 1
-    say(f'Request: {len(ori)} Orichalcum weapons in the table; {differs} of the first 30 characters get some only with flag 0x3BD set')
-    check(not bad, f'Request: with flag 0x3BD clear no Orichalcum weapon is listed and the set list adds only Orichalcum ones ({bad})')
+    say(f'Request: {len(ori)} Orichalcum weapons in the table; {differs} of the first 30 characters get some only with flag 0x3E1 set')
+    check(not bad, f'Request: with flag 0x3E1 clear no Orichalcum weapon is listed and the set list adds only Orichalcum ones ({bad})')
     check(differs > 0, 'Request: at least one member shows the gate (an Orichalcum weapon it can equip)')
 
 
@@ -149,20 +149,20 @@ def main():
     for ad, data in F.overflow(p): c.write_bytes(ad, data)
     rows = table(c)
     say(f'MATERIALS: {len(rows)} rows, materials {sorted({m for m, _ in rows})}')
-    say('the state\'s flag 0x3C2 (battle 322 won): ' + str(bool(c.rb(FLAGS + (0x3C2 >> 3)) >> (0x3C2 & 7) & 1)))
+    say('the state\'s flag 0x3E6 (battle 322 won): ' + str(bool(c.rb(FLAGS + (0x3E6 >> 3)) >> (0x3E6 & 7) & 1)))
     snap = [bytes(r.b) for r in c.regions]
     sparse, regs = dict(c.sparse), list(c.r)
 
     def reset():
         for r, b in zip(c.regions, snap): r.b[:] = b
         c.sparse, c.r[:] = dict(sparse), list(regs)
-    reset(); flag(c, 0x3C2, False)
-    draws(c, rows, a.draws, 0, {101, 102}, 'S3 chapters 1-5 (flag 0x3C2 clear)')
-    reset(); flag(c, 0x3C2, True)
-    say('SYNTHETIC: flag 0x3C2 set by hand (battle 322 won)')
-    draws(c, rows, a.draws, 0, {286, 103}, 'S3 chapter 6 on (flag 0x3C2 set, SYNTHETIC)')
-    reset(); flag(c, 0x3C2, True)
-    draws(c, rows, a.draws, 1, {101, 102}, 'S1 (scen 1; flag 0x3C2 set by hand: no effect)')
+    reset(); flag(c, 0x3E6, False)
+    draws(c, rows, a.draws, 0, {101, 102}, 'S3 chapters 1-5 (flag 0x3E6 clear)')
+    reset(); flag(c, 0x3E6, True)
+    say('SYNTHETIC: flag 0x3E6 set by hand (battle 322 won)')
+    draws(c, rows, a.draws, 0, {286, 103}, 'S3 chapter 6 on (flag 0x3E6 set, SYNTHETIC)')
+    reset(); flag(c, 0x3E6, True)
+    draws(c, rows, a.draws, 1, {101, 102}, 'S1 (scen 1; flag 0x3E6 set by hand: no effect)')
     reset(); request(c, rows, reset)
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
     say('FAILED' if not all(checks) else 'PASS: every check')

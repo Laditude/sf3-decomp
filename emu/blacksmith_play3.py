@@ -8,10 +8,10 @@ The smith is found as in blacksmith_play (the talk target whose talk opens the m
 spots     for each of the four facings, npc_visit.spot for the smith's event cell: can the leader STAND there (X008's walk test, the room's own terrain)
           and talk to the cell from that facing: the measurement behind "can the player walk round the back" (the owner's BS1)
 back_yes  the leader placed behind the smith (the facing the smith's placed angle 0): the greeting, the offer (shared lines 0x822, 0x823), Yes: the gold
-          taken 9,500, an item of the block's pool (rows of Large / Small Mithril on this save: flag 0x3C2 clear) handed to a member, flag 0x2D8 set
+          taken 9,500, an item of the block's pool (rows of Large / Small Mithril on this save: flag 0x3E6 clear) handed to a member, flag 0x2D8 set
 back_no   the same, No: the gold unchanged, nothing ordered, flag 0x2D8 set
 again     after back_yes' offer, the smith talked to again from behind: no second offer (once a visit): the menu opens as from the front
-ch6       SYNTHETIC: flag 0x3C2 (battle 322 won: X007's 0x380 + (battle & 127)) set by hand: the pool is Orichalcum / Dark Matter
+ch6       SYNTHETIC: flag 0x3E6 (battle 322 won: X007's 0x380 + the battle id, 322 - 220 = 102) set by hand: the pool is Orichalcum / Dark Matter
 Exit 1 when a check fails."""
 import os, sys, struct, argparse, json
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,7 +20,7 @@ import blacksmith_play as B                                # noqa: E402
 import blacksmith_play2 as B2m                             # noqa: E402
 import npc_visit as NV                                     # noqa: E402
 
-VISIT, CH6 = 0x2D8, 0x3C2
+VISIT, CH6 = 0x2D8, 0x3E6
 PRICE = 9500
 
 
