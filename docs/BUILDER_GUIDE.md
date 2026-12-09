@@ -771,10 +771,10 @@ the built looks (blocks 1, 27 and 46); a label goes on gradient looks only (Mias
 and the backdrop recolour are SYNTHETIC (no spell makes a look code until Extended Spells phase 4; the stage site is not built).
 
 Setup, once (an image built with Spell Looks and a saved cast on it; both made by the developer's route, no --force):
-    python -I tools/builder/build.py definitive --developer --enable spell-looks,ramcart-cache --out D:/SF3Sync/img/fxv2
+    python -I tools/builder/build.py definitive --developer --target cart --enable spell-looks,ramcart-cache --out D:/SF3Sync/img/fxv2
     python -I emu/looks_worker.py cast "D:/SF3Sync/img/fxv2/SF3Sync Definitive.cue" "<Work>/editor_cache/looks"
-The second command (about 20 minutes) plays your save SFORCE33_05 (Work/saves/ExternalBackupRAM-Sc3-Ch4.bin; `--bram` and `--file` choose
-another) to a party spell, twice (on the caster, on an enemy), and writes config.json next to the two states. Then
+The second command (about a minute and a half) plays your save SFORCE33_05 (Work/incoming/saves_2026-11-02/ExternalBackupRAM-Sc3-Ch4.bin;
+`--bram` and `--file` choose another) to a party spell, twice (on the caster, on an enemy), and writes config.json next to the two states. Then
     python -I tools/editor/server.py
 and open http://localhost:8723/looks (the editor's top bar has a "Spell looks" link). A state only fits the image it was made on: build a
 new image, make the casts again.
