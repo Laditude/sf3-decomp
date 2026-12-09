@@ -199,6 +199,7 @@ def make(source, patches, out, log=print):
     with open(os.path.join(out, '_disc', 'system.bin'), 'wb') as fh: fh.write(system)
     with open(os.path.join(out, 'layout.txt'), 'w', encoding='ascii', newline='\n') as fh:
         fh.write(f'SF3PC-DISC 1\nDATA 1 MODE1/2352 0 {total}\nSYSTEM {len(system) // 2048} _disc/system.bin\nLEADOUT {total}\n')
+    with open(os.path.join(out, 'patched.txt'), 'w', encoding='ascii', newline='\n') as fh: fh.write(''.join(n + '\n' for n in sorted(data)))
     n = 0
     for f in sorted(files, key=lambda f: f['lba']):                 # in disc order: one pass over the source
         if f['lba'] >= nsect: continue                              # CDDA2: the audio track's entry, no data here
@@ -215,7 +216,7 @@ def make(source, patches, out, log=print):
 
 
 TRANSLATION_CODE = 'SF3TRANS'            # the product code the patcher stamps into a disc it made (not an original)
-VERSION = 2                              # of this tool's output: a view made by another is made again
+VERSION = 3                              # of this tool's output: a view made by another is made again
 
 
 def patch_sig(patches, product, version):
@@ -300,6 +301,14 @@ def make_folder(original, patches, tag, out, log=print):
     if os.path.isdir(out): shutil.rmtree(out)
     make(original, patches, out, log=log)
     return out
+
+
+def patched_files(folder):
+    """{name: path} of the files a made folder holds that differ from the original disc's (patched.txt): what a build whose base is
+    the original disc must add to it to have the English files (tools/decomp/decomp_image.py). Empty for a folder of another kind"""
+    try: names = open(os.path.join(folder, 'patched.txt'), encoding='ascii').read().split()
+    except OSError: return {}
+    return {n: os.path.join(folder, n) for n in names}
 
 
 def _link(src, dst):
