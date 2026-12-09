@@ -159,7 +159,7 @@ def walk_to_departure(r, g, a):
 def play_departure(r, g, a):
     h = r.h
     last_c = last_t = None
-    seen, pages, joined_at = [], [], None
+    seen, pages, joined_at, curves = [], [], None, {}
     before = desc(g.rec(41))
     O.say(f'before the scene: flags 0x518 {g.flag(0x518)} 0xFBD {g.flag(0xFBD)}; nibble 41 {g.nib(41)}; record 41: {before}')
     end = None
@@ -180,6 +180,8 @@ def play_departure(r, g, a):
             O.say(f'frame {k}: flag 0xFBD set; nibble 41 {g.nib(41)}; record 41: {desc(g.rec(41))}')
             O.say(f'   Rogan {g.unit(ROGAN_U)} Medion {g.unit(MEDION)}; Rogan faces Medion: {g.bearing_ok(ROGAN_U, MEDION)}')
             r.run(20); r.shot('join_stance')
+            curves.update(read_curves(h))
+            O.say(f'   class rows read from the loaded X033 (0x06079030): {{ {", ".join(f"{k}: {v[:16]}.." for k, v in curves.items())} }}')
         if joined_at is not None and k in range(joined_at + 60, joined_at + 2000, 150):
             O.say(f'frame {k}: Rogan faces Medion: {g.bearing_ok(ROGAN_U, MEDION)}')
             r.shot(f'after_join_{k - joined_at}')
@@ -187,7 +189,19 @@ def play_departure(r, g, a):
         if w and w[1] != 160:
             end = k; O.say(f'frame {k}: the scene is over, next scene {w[1:3]}'); break
         if k % 1000 == 0: r.shot(f'progress{k}')
-    return seen, pages, joined_at, end
+    return seen, pages, joined_at, end, curves
+
+
+def read_curves(h):
+    """the 40 growth bytes (+2: promotion bonus and 7 curve values of 5 stats) of the class rows X033 holds in RAM (CLASS_ROWS 0x06079030,
+    123-byte rows {character, class, ...}): rows (41, 0x35), (41, 0x5E) and the sources (Spiriel 0x35 = 53, Rock 0x19 = 25: the same class ids)"""
+    out, p = {}, 0x06079030
+    for _ in range(200):
+        b = h.read(p, 123)
+        if b[0] == 0xFF: break
+        out[(b[0], b[1])] = bytes(b[2:42]).hex()
+        p += 123
+    return {f'{c}/{k:#x}': out.get((c, k), 'missing') for c, k in ((41, 0x35), (53, 0x35), (41, 0x5E), (53, 0x5E), (25, 0x02))}
 
 
 def battle_223(r, g, a):
@@ -236,7 +250,7 @@ def main():
     ok = walk_to_departure(r, g, a)
     check(ok, 'the real exits reached the departure (scene 160 entry 5)')
     if not ok: return finish(a)
-    seen, pages, joined_at, end = play_departure(r, g, a)
+    seen, pages, joined_at, end, curves = play_departure(r, g, a)
     check(end is not None, 'the departure scene ran to its end (the next scene started)')
     O.say(f'after: flags 0x518 {g.flag(0x518)} 0xFBD {g.flag(0xFBD)}; nibble 41 {g.nib(41)}; record 41: {desc(g.rec(41))}')
     if a.mode == 'departure':
@@ -244,6 +258,9 @@ def main():
         texts = ' '.join(t for _, t in pages)
         check(any(c == 0x9B9 for c, _ in pages) and any(c == 0x9BA for c, _ in pages), f'both lines were on screen (pages waited at counter 0x9B9 and 0x9BA)')
         check(g.flag(0xFBD) == 1, 'joined flag 0xFBD set')
+        check(curves.get('41/0x35') not in (None, 'missing') and curves['41/0x35'] == curves['53/0x35'], 'growth curves: Rogan P1 (Commander) row = Spiriel (character 53) in the loaded X033')
+        check(curves.get('41/0x5e') not in (None, 'missing') and curves['41/0x5e'] == curves['53/0x5e'], 'growth curves: Rogan P2 (General) row = Spiriel (character 53) in the loaded X033')
+        O.say('UP tier: Rock (character 25, Warrior 0x02) is the data/rogan_curves.csv source; Rogan has no unpromoted class row, nothing reads it')
         check(g.nib(41) != 0, f'Rogan in a force (nibble {g.nib(41)})')
         b = g.rec(41)
         check(b[0x78] == 0x35 and b[0x13] == 5, 'record 41: class 0x35 Commander, level 5')
