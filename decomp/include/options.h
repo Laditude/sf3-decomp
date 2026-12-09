@@ -1250,6 +1250,34 @@
 #define OPT_FIX_ACID_BREATH_ELEMENT 0
 #endif
 
+/* The Poison element, element 7 (the spell pack; the owner, 24 Nov 2026: "leaving room for the 8th which I think would be a Poison
+ * element as part of the spell pack mod"; Book2, 6 Dec 2026). The data already has it and nothing read it: a spell row's element
+ * byte 7, the class rows' and monster records' eighth resistance (record +0x23 -> current +0x94, x002_recompute's eight), the
+ * element table's eighth column (X013 0x06086A40 + 8 x row + 7, x013_element_mod). X013's damage path takes 7 as it is
+ * (x013_power_0 / 1 / 2, x013_power_heal: element_mod's column 7, U_RESIST's +0x94; no clamp to 0-6). The switch adds:
+ *  - X002 data (decomp/include/poison_element.h, generated from data/spells/poison_element.csv): the element byte of the owner's
+ *    Poison spells among the game's ids (Charm 0x0F, Antidote 0x14, Acid Breath 0x24, Demon King 0x3F); Acid Breath's is
+ *    FIX_ACID_BREATH_ELEMENT's byte, which the switch takes over;
+ *  - X017 x017_ri_rows (with RESISTANCE_ICONS): the eighth column, the Poison icon over record +0x94 ("Psn" when the bank's icon
+ *    block has no Poison icon);
+ *  - X003 x003_char: a ninth icon code, ICON_POISON (text_icons.h), its LUT row in the icon block's +7;
+ *  - the text step (tools/text/item_text.py): the Poison icon in the icon block (tools/text/poison_icon.py; the owner's round 95,
+ *    1A: the game's Poison status skull, S3's status icon 6, recoloured to greens and centred in the element icons' 16 x 16
+ *    square, made at build time from the player's S3 disc);
+ *  - the HQ Bestiary (decomp/s3/bestiary.c, with HQ_BESTIARY; round 95, 2A): the main screen's resistance row has eight columns
+ *    of 38 from x 8, Poison last (X019 row +0x13) under its icon (psn_head: "Psn" without it); the record's MAGIC tab an eighth
+ *    word "Psn" after "Drk" (the gaps shrink from 5 only if the eight would pass the page);
+ *  - the build's data pass (tools/data/poison_res.py; hybrid.py poison_pass, banks_build.py poison_modules / battle_builds / the
+ *    monster bank's rows): every class row and monster record whose Poison resistance is 0 (all, on the four discs) gets the
+ *    average of its own Dark, Wind and Ice, rounded to the nearest percent (the owner's SPL9, 6 Dec 2026), from the player's disc;
+ *  - X002 x002_load / x002_carry_over (x002_poison_fill): a loaded or carried game's characters whose base Poison (+0x23) is 0
+ *    get the same average of their base Dark, Wind and Ice, then their stats recomputed (a game saved before the switch).
+ * Poison resistance changes Poison damage only, as each element's does (the owner's SPL10 A; it does not lower the chance of the
+ * poison status). Cartridge-only (round 93: the spell expansion needs the RAM cartridge). Catalog poison-element */
+#ifndef OPT_POISON_ELEMENT
+#define OPT_POISON_ELEMENT 0
+#endif
+
 /* X006 0x06046F44 (x006_shade_tiles, the map block's tile shading), X002 0x0602A9AC (x002_members, a force's unit list scan), X012
  * 0x060747EC (x012_side_units, the units of a side) and 0x06070AD8 (x012_cost_fill, the move-range flood fill): the same results
  * (the same bytes written, the same values returned) by cheaper code: fewer and wider stores, the shading's tile classes and
@@ -1340,6 +1368,22 @@
  * without it; the menus show the eight boxes in phase 2 */
 #ifndef OPT_SPELL_SLOTS
 #define OPT_SPELL_SLOTS 0
+#endif
+
+/* The spell pack's changes to the game's own spells (6 Dec 2026, the owner's Spells sheet Book2; plan phase P2; catalog spell-pack,
+ * 4MB only, in no preset; a component of the planned Extended Spells). Data and one small hook, no new rule:
+ * (1) X002's spell table (0x0602F16C + 20 x id, read through x002_spell_row 0x0602C3C0) takes the owner's values where the sheet
+ * differs from the game: new levels 3-4 (Confuse L3; Soul Steal, Chaos Gate, Inferno, Thunder Breath, Acid Breath L3-4; Fire
+ * Breath and Blizzard Breath L4; Drain L3-4), Soul Steal's levels 1-2, Aura's level-4 MP, and six elements (Berserk Fire, Resist Earth,
+ * Attack Fire, Sleep Ice, Dispel Light, Support Lightning). x002.c DATA_AT from decomp/s3/x002_spell_pack.h, made by
+ * tools/data/spell_pack.py from data/spells/spell_pack_changes.csv (the owner's values only). One row serves the party and the
+ * monsters, so a monster's cast of these spells changes too. (2) X013 0x06086978 (x013_fx_code): a new level shows an existing
+ * level's animation (decomp/include/spell_pack.h spell_pack_fx_level, the CSV's anim_level: the spell's highest level the game
+ * animates; Drain's L3 L1's, L4 L2's), so the effect block never sees a level code it was not written for. (3) X013
+ * x013_spell_hit / x013_spell_attack: Drain's level 3 takes HP as level 1, level 4 MP as level 2 (the owner's SPL8 A, 6 Dec 2026).
+ * The Poison element changes (Charm, Demon King, Antidote, Acid Breath) are POISON_ELEMENT's. Off byte-identical */
+#ifndef OPT_SPELL_PACK
+#define OPT_SPELL_PACK 0
 #endif
 
 /* 1ST 0x06009BF8 (sgl_look_at), 0x06009CC8 (sgl_cmd_origin, SGL's light) and 0x06013374 (sgl_gour_draw, the real-time
@@ -1457,6 +1501,23 @@
  * 3, 7 and 11 sectors), the same layout and the same readers. Those builds need the cartridge. Off byte-identical */
 #ifndef OPT_SPECIALS_CART
 #define OPT_SPECIALS_CART 0
+#endif
+
+/* The Extended specials list's small RAM steps (docs/EXTENDED_SPECIALS.md 3.9; 8 Dec 2026, the user's round 34: "Basic step of 16
+ * sounds good"): with OPT_EXTENDED_SPECIALS and no cartridge step (OPT_SPECIALS_CART 0), 0 keeps the 3,584 B block (the 63 / 75
+ * named steps); 1 is the block of 1,088 B (16 named, no reserve for the weapon table), 2 the block of 1,600 B (16 named, the full
+ * weapon table of 256 rows reserved). The same layout and readers, in work RAM-H at the same address; the bytes after the block
+ * stay free. Off byte-identical */
+#ifndef OPT_SPECIALS_RAM
+#define OPT_SPECIALS_RAM 0
+#endif
+
+/* The Extended specials list's full weapon table (docs/EXTENDED_SPECIALS.md 3.9): 1 when the step reserves the item modifier's 256
+ * weapon rows (512 B) in its block, which tools/data/specials_block.py writes (--table: the weapon part takes the full room, the
+ * attack animations follow it, the rows are checked with it). The engine reads the block through its offsets either way, so no C
+ * tests it: a build step's own switch (BUILD_STEP_SWITCHES in tools/builder/catalog.py) */
+#ifndef OPT_SPECIALS_TABLE
+#define OPT_SPECIALS_TABLE 0
 #endif
 
 /* Spell looks (plan F8 / P13, 6 Dec 2026; a component of the planned Extended Spells item, cartridge-only by round 93): an
