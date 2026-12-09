@@ -468,7 +468,10 @@ def _entry(a, name, cmd, slots, after, if_ok, weight=None):
     if getattr(a, 'mem', None) is not None: j['mem'] = a.mem
     if a.idle_timeout is not None: j['idle_timeout'] = a.idle_timeout
     if a.max_time is not None: j['max_time'] = a.max_time
-    if a.tools: j['tools'] = os.path.abspath(a.tools)
+    if a.tools:
+        j['tools'] = os.path.abspath(a.tools)
+        if not os.path.isdir(j['tools']):           # (9 Dec 2026) refused at add, not found by the runner
+            sys.exit(f'--tools {a.tools}: no such folder ({j["tools"]}); in Bash quote Windows paths or use D:/... forms')
     if getattr(a, 'priority', 0): j['priority'] = a.priority
     if getattr(a, 'io', None): j['io'] = a.io
     return j
@@ -783,8 +786,16 @@ def run(a):
                 # itself, being one of the port and data tools the cache stamps hash (b2026a26 tried, reverted)
                 if jenv is not env and not env.get('SF3_DISC'):
                     jenv['SF3_DISC'] = os.path.join(os.path.dirname(os.path.normpath(WORK)), 'SF3Sync', 'GS-9203_V1.001.bin')
-                p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=jenv, stdout=lf,
-                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                try:
+                    p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=jenv, stdout=lf,
+                                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                except OSError as e:
+                    # (9 Dec 2026) a job that can't start fails alone: a --tools path mangled by a shell ('D:\SF3Sync\wt\x'
+                    # in Bash -> 'SF3Syncwtx' under the current folder) stopped the whole runner with NotADirectoryError
+                    lf.write(f'# jobq: could not start: {e}\n'.encode()); lf.close()
+                    pending_mem -= need
+                    finish(j, 'failed', f'could not start: {e}', -1)
+                    break
                 procs[j['name']] = p; logs[j['name']] = lf
                 j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = p.pid
                 j['pid_ctime'] = proc_ctime(p.pid)
