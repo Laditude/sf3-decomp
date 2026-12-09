@@ -634,7 +634,8 @@ def run(a):
         # sessions run nothing ("borrow_locks": their emulator locks folder); new starts drop back to the budget as soon as
         # one of their jobs holds a lock (running jobs finish)
         borrow = int(lim.get('borrow', 0)) if isinstance(lim, dict) else 0
-        eff = a.budget + (borrow if borrow and others_idle(lim.get('borrow_locks', 'D:/ShiningWisdom/locks')) else 0)
+        # (9 Dec 2026) budget 0 is a drain (jobq_restart.sh): no borrowing then, or the drain never ends
+        eff = a.budget + (borrow if a.budget > 0 and borrow and others_idle(lim.get('borrow_locks', 'D:/ShiningWisdom/locks')) else 0)
         # (9 Dec 2026, the owner: "allow two heavy builds while borrowing", once Defender's memory is sorted) limits.json
         # "io_max_borrow": the disk-heavy jobs at a time while borrowing (never below io_max); "io_stagger_min": a heavy job
         # starts beside another only when every running heavy job started that many minutes ago (two builds never read the
