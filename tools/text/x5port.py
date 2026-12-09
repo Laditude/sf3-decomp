@@ -88,12 +88,22 @@ def merge_kanji(strings, origins):
             if c >= 0x100:
                 g = o.kanji_glyph(c - 0x100) if o is not None else b''
                 if len(g) != x5lib.KANJI_GLYPH_SIZE:
-                    raise ValueError(f'string {k:#x}: kanji code {c:#x} past its file\'s table')
+                    raise ValueError(f'string {k:#x}: kanji code {c:#x} past its file\'s table ({getattr(o, "name", None)}): {s[:16]}')
                 if g not in index: index[g] = len(table); table.append(g)
                 s[i] = 0x100 + index[g]
             i += 1
         out.append(s)
     return out, b''.join(table)
+
+
+def has_kanji(s):
+    """whether a string holds a kanji code (0x100 and up; a control code's parameter words are not codes)"""
+    i = 0
+    while i < len(s):
+        if s[i] in x5lib.CTRL_PARAMS: i += 1 + x5lib.CTRL_PARAMS[s[i]]; continue
+        if s[i] >= 0x100: return True
+        i += 1
+    return False
 
 
 def glyphs(s, x5):
