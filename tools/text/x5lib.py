@@ -130,6 +130,13 @@ def _translation_view(track):
     return patch_view.view_for(track, os.path.expanduser(pf), root)
 
 
+def english(path):
+    """a disc path a tool was given by name (a --disc TAG=IMAGE of the builder) as the tool should read its TEXT: the folder of the
+    disc's English files when SF3_PATCH_FOLDER makes one for this original disc (_translation_view), else PATH itself"""
+    if not os.environ.get('SF3_PATCH_FOLDER', '').strip() or is_folder(path): return path
+    return _translation_view(path) or path
+
+
 _player_discs()
 
 
