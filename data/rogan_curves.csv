@@ -1,0 +1,4 @@
+tier,target_char,target_class,source_char,source_class,note
+P1,41,0x35,53,0x35,"OPT_ROGAN_JOINS: Rogan's first-promotion (Commander) growth = Spiriel's (character 0x35 = 53, her Commander row). The owner, 9 Dec 2026: use Spiriel's growth curves for Rogan P1/P2 and Rock's UP curves for UP. What is copied: the class row's five stats' promotion bonus and 7 curve values (row bytes +2..+41, 8 a stat; tools/data/rogan_curves.py)."
+P2,41,0x5E,53,0x5E,"Second promotion (General, the Innovator): Spiriel's General row."
+UP,41,,25,0x02,"Unpromoted tier: Rock (character 0x19 = 25, his Warrior row 0x02). Rogan has no unpromoted class row in the game (he is Commander from his start), so nothing reads these curves yet; with a blank target class the pass copies nothing and says so (a future Unpromoted Classes row gives the class here)."
