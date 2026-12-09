@@ -169,7 +169,7 @@ def disc_bank(tag):
     the original (common.Disc's rule)"""
     if tag not in _BANKS:
         import x5lib
-        if GIVEN: path = x5lib.track1(GIVEN[tag])
+        if GIVEN: path = x5lib.english(x5lib.track1(GIVEN[tag]))      # (9 Dec 2026: an original disc and the Patches folder: its English files)
         else: path = x5lib.DISCS[tag] if os.path.exists(x5lib.DISCS[tag]) else x5lib.DISCS[x5lib.original(tag)]
         iso, files = x5lib.disc_files(path)
         e = next(f for f in files if f['name'] == 'X5SAMPLE.BIN')
