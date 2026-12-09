@@ -5,13 +5,6 @@
 #define ROGAN_ROW_ID             41
 #define ROGAN_ROW_LEVEL          5
 #define ROGAN_ROW_SEX            1
-#define ROGAN_ROW_HP             42
-#define ROGAN_ROW_MP             0
-#define ROGAN_ROW_ATTACK         60
-#define ROGAN_ROW_DEFENCE        26
-#define ROGAN_ROW_AGILITY        14
-#define ROGAN_ROW_MOVE           6
-#define ROGAN_ROW_LUCK           5
 #define ROGAN_ROW_WEAPON         0x5
 #define ROGAN_ROW_ACCESSORY      0x0
 #define ROGAN_ROW_ITEM1          0x55

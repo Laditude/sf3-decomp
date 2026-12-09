@@ -3,17 +3,16 @@ character 41 gets when he joins Medion's force, the user's 9 Dec 2026 request, d
 
     python -I tools/decomp/gen_rogan_joins.py [--check]     (--check: exit 1 when the header differs from what would be written)
 
-One row, so an answer to the owner's open questions (his stats, the weapon experience) is a data edit: the columns are the
-record's values (class, level, sex, hp, mp, attack, defence, agility, move, luck, weapon, accessory, four items, three weapon
-skills {type, points}). The header holds only numbers as macros: the hybrid linker has no data sections."""
+One row, so an answer to the owner's open questions (his gear, the weapon experience) is a data edit: the columns are the
+record's values (class, level, sex, weapon, accessory, four items, three weapon skills {type, points}). No stat columns (rgn5): the
+game makes his stats, from the class row's first values and its own level-ups (rogan_joins.h; the row's curves: data/rogan_curves.csv). The header holds only numbers as macros: the hybrid linker has no data sections."""
 import os, sys, csv, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 SRC = os.path.join(REPO, 'data', 'rogan_joins.csv')
 OUT = os.path.join(REPO, 'decomp', 'include', 'rogan_joins_row.h')
-RANGE = dict(id=(0, 59), level=(1, 99), sex=(0, 1), hp=(1, 999), mp=(0, 250), attack=(0, 250), defence=(0, 250), agility=(0, 250), move=(0, 9),
-             luck=(0, 9), weapon=(0, 0x1FF), accessory=(0, 0x1FF), item1=(0, 0x1FF), item2=(0, 0x1FF), item3=(0, 0x1FF), item4=(0, 0x1FF),
+RANGE = dict(id=(0, 59), level=(1, 99), sex=(0, 1), weapon=(0, 0x1FF), accessory=(0, 0x1FF), item1=(0, 0x1FF), item2=(0, 0x1FF), item3=(0, 0x1FF), item4=(0, 0x1FF),
              skill1_type=(0, 255), skill1_points=(0, 9999), skill2_type=(0, 255), skill2_points=(0, 9999),
              skill3_type=(0, 255), skill3_points=(0, 9999))
 CLASS = (0, 255)
@@ -28,8 +27,8 @@ def row():
         v[k] = int(r[k], 0)
         if not lo <= v[k] <= hi: raise SystemExit(f'{k} {r[k]}: {lo}-{hi}')
     if v['id'] != 41: raise SystemExit('id: the mod is Rogan, character 41')
-    for k in ('skill1_type', 'skill2_type', 'skill3_type'):         # rogan_joins.h RJ_SLOT_OF, RJ_SPECIAL_OF: the specials of the three types
-        if v[k] not in (0, 0x0B, 0x0D, 0x20): raise SystemExit(f'{k} {r[k]}: 0 (none), 0x0B Sword, 0x0D Blade or 0x20 Mace (rogan_joins.h RJ_SLOT_OF, RJ_SPECIAL_OF)')
+    for k in ('skill1_type', 'skill2_type', 'skill3_type'):         # rogan_joins.h RJ_ITEM_OF: the specials of the three types
+        if v[k] not in (0, 0x0B, 0x0D, 0x20): raise SystemExit(f'{k} {r[k]}: 0 (none), 0x0B Sword, 0x0D Blade or 0x20 Mace (rogan_joins.h RJ_ITEM_OF)')
     return v
 
 
