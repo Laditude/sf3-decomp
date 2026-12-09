@@ -8,7 +8,7 @@ scenarios, and optional mods.
 byte. Every change is proven against the original game: function-by-function comparisons, lockstep runs and real play.
 See `decomp/README.md`.
 
-This repository is private. It holds the game's C for both platforms. The Saturn builds and the PC version (SF3PC) compile
+This repository holds the game's C for both platforms. The Saturn builds and the PC version (SF3PC) compile
 the same source. PC-only code sits in its own files behind `PLATFORM_PC` and never goes into a Saturn image. SF3PC builds
 from a pinned commit of this repository.
 
@@ -52,4 +52,4 @@ build reads the player's own discs. `.gitignore` keeps disc images, extracted fi
 
 - **SF3-Tools** (private for now; to become public): the Builder and the decomp tool, exported from here only after leak
   checks and a code review.
-- **SF3PC:** the PC engine and installer.
+- **sf3pc:** the PC engine and installer.
