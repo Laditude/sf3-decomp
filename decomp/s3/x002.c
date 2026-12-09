@@ -57,8 +57,20 @@ void x002_weather(s32 mode);               /* a helper under OPT_CHANGING_WEATHE
 DATA_AT(0x0602D3AC) const s8 x002_rank_s_bonus[4] = { 0, 6, 12, 21 };     /* 0x0602D39C + 4 x 4 */
 #endif
 
-#if OPT_FIX_ACID_BREATH_ELEMENT
+/* OPT_POISON_ELEMENT (options.h): the owner's Poison spells' element bytes (7), generated from data/spells/poison_element.csv (the
+ * switch inside the header). Acid Breath's byte is the Poison element's with the switch (the header writes the fix's Dark itself
+ * when the CSV leaves Acid Breath out), so FIX_ACID_BREATH_ELEMENT's DATA_AT is only without it. Data, no function's text */
+#include "poison_element.h"
+
+#if OPT_FIX_ACID_BREATH_ELEMENT && !OPT_POISON_ELEMENT
 DATA_AT(0x0602F43E) const u8 x002_acid_breath_element[1] = { 6 };     /* 0x0602F16C + 20 x 36 + 2 */
+#endif
+
+/* OPT_SPELL_PACK (options.h): the owner's values over the spell table where the Spells sheet differs from the game (new levels,
+ * Soul Steal's levels 1-2, Aura's level-4 MP, six elements); the lines are made from data/spells/spell_pack_changes.csv by
+ * tools/data/spell_pack.py. Data, no function's text */
+#if OPT_SPELL_PACK
+#include "x002_spell_pack.h"
 #endif
 
 /* X002's own functions not decompiled yet */
@@ -580,6 +592,36 @@ ORIG(0x0602B304) s32 x002_save(u8 *buf)
 /* 1ST: n words cleared */
 #define s1st_clear_words CALLF(FN1ST(0x0601706C), void, (u32, s32))
 
+/* POISON_ELEMENT (the owner's SPL9, 6 Dec 2026: "apply to player characters and enemy units alike"): after a save's
+ * characters are in the game (export 31, a load; export 32, a carry-over), each character whose base Poison resistance
+ * (record +0x23) is 0 gets the average of its base Dark, Wind and Ice (+0x22, +0x20, +0x1E), rounded to the nearest
+ * percent as the build's pass rounds the class rows (tools/data/poison_res.py: a third toward zero, two thirds away), and
+ * its current stats are recomputed (+0x94 from +0x23). The base resistances are the class row's (x031_set_class copies
+ * them), so this is the class row's value: a game saved before the switch gets what a new game has. A byte that is not 0
+ * stays; a 0 result writes nothing.
+ * A HELPER (8 Dec 2026, x002fit): one copy in the dead tail of x002_recompute's slot (whose C ends at 0x0602AED8; the Changing
+ * Weather helper is at 0x0602AEE0, the first 128 bytes of the tail, and this one at 0x0602AF60 up to the slot's end 0x0602B044),
+ * called from x002_load and x002_carry_over. It was inlined into both (always_inline: x002_load 96 -> 176 bytes, x002_carry_over
+ * +8), and in the all-in-one layout with the cartridge switches X002's functions needed 68 bytes more than its code region has
+ * (relink: "finds no free part"; the S1 and S2 layouts fit) */
+#if OPT_POISON_ELEMENT
+HELPER(0x0602AF60)
+ORIG(0x0602AF60) void x002_poison_fill(void)
+{
+    s32 c, s, q;
+    s8 *r;
+    for (c = 0; c < 60; c++) {
+        r = (s8 *)x002_record(c);
+        if (r[0x23]) continue;
+        s = r[0x22] + r[0x20] + r[0x1E];
+        q = (s + ((s >> 31) | 1)) / 3;          /* sign(s) x ((|s| + 1) / 3): C division truncates toward zero */
+        if (!q) continue;
+        r[0x23] = q;
+        x002_recompute(c);
+    }
+}
+#endif
+
 /* export 31: a save loaded from buf: the monster records cleared (0xA50 words: 60 records), the data (out of buf),
  * and game state +0xFD from the Saturn's sound setting (BIOS area word +0x10 bit 0x200, mono: 0; else 1; SF3X build
  * 85 makes it always 1, Battle Scenes On); returns the data's result */
@@ -600,6 +642,9 @@ ORIG(0x0602B374) s32 x002_load(u8 *buf)
     if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_after_load((const BankCampaign *)BANKSYM_bank_campaign, *(u32 *)GS);
 #else
     if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_after_load(0, *(u32 *)GS);   /* the bank by the version word */
+#endif
+#if OPT_POISON_ELEMENT
+    x002_poison_fill();                         /* (a game saved before the switch: the characters' Poison resistance) */
 #endif
     return r;
 }
@@ -1765,6 +1810,9 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         *(s16 *)(r + 0x82) = *(s16 *)(r + 0x10);
         r[0x97] = 0;
     }
+#if OPT_POISON_ELEMENT
+    x002_poison_fill();                         /* (the carried characters' Poison resistance: x002_load's) */
+#endif
     return ret;
 }
 

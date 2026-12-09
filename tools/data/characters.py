@@ -8,7 +8,7 @@ docs/DATA_TABLES.md.
 import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from common import (Col, Field, Layout, Table, ListTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS,
+from common import (Col, Field, Layout, Table, ListTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS, RES_POISON_NOTE,
                     MOVEMENT)
 
 # file offsets (tools/randomizer/cast.py TABLES): the first is the one the tables are read from, the others are copies
@@ -86,7 +86,8 @@ def _class_layout():
           Field(c('hp_regen', desc='HP regained each turn (record +0x1A)', where=CW + ' +0x5D'), 0x5D),
           Field(c('mp_regen', desc='MP regained each turn (record +0x1B)', where=CW + ' +0x5E'), 0x5E)]
     for k, e in enumerate(ELEMENTS):
-        f.append(Field(c(f'res_{e}', 's', desc=f'{e} resistance, percent (record +{0x1C + k:#x})', where=CW + f' +{0x5F + k:#x}'), 0x5F + k))
+        f.append(Field(c(f'res_{e}', 's', desc=f'{e} resistance, percent (record +{0x1C + k:#x})' + (RES_POISON_NOTE if e == 'poison' else ''),
+                         where=CW + f' +{0x5F + k:#x}'), 0x5F + k))
     f += [Field(c('slow_pct', desc='Slow: defence and agility lowered by this % of the base (record +0x4E)', where=CW + ' +0x67'), 0x67),
           Field(c('boost_pct', desc='Boost (Support): raised by this % (record +0x4F)', where=CW + ' +0x68'), 0x68),
           Field(c('element_row', desc='row of element_bonus (magic bonus per element) (record +0x50)', where=CW + ' +0x69; '
