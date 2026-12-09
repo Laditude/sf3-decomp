@@ -7,7 +7,7 @@ weapon_ranks: the attack and magic bonus by weapon rank and skill level (X002, X
 import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from common import Col, Field, Layout, Table, ArrayTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS
+from common import Col, Field, Layout, Table, ArrayTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS, POISON_NOTE
 
 PAIRS = dict(S1=0x06087530, S2=0x06087484, S3=0x0608736C, PD=0x06087248)      # 1,770 bytes: 60 ids
 N = 60
@@ -127,7 +127,7 @@ class ElementBonus(ArrayTable):
     def layout(self, d):
         size = ELEMENT_ROWS[d.tag][2]
         return Layout(8 * size, [Field(Col(e, 's', size, desc=f'magic bonus for {e} spells' +
-                                           (' (not read: no eighth element)' if e == 'unused' else '') +
+                                           (POISON_NOTE if e == 'poison' else '') +
                                            (' (S1 keeps each as a 32-bit word)' if size == 4 else ''),
                                            where='X013 0x06086A40 + 8 x row (S1 0x06086E70 + 32 x row); X013 0x06081A54'),
                                        size * k) for k, e in enumerate(ELEMENTS)]).check()

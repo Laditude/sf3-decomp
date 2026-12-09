@@ -17,7 +17,9 @@ Checks:
  4. the force's points: op 2 sets them for every character with a force nibble and none for the others, leaves a started character
     alone, and a level gained afterwards gives exactly 1;
  5. without the cartridge (ID byte 0xFF): no read or write of the cartridge in any call, op 1 writes a zero block, op 0 / 2 and
-    sk_gained do nothing.
+    sk_gained do nothing;
+ 6. (ssr2, 8 Dec 2026) x002_new_game's clear is the REAL code block's cart_sk_clear (table entry 4 of a _CART.BIN built here
+    with the switch on): it leaves the same 544 bytes as sk_clear on state that held other bytes.
 Exit 0 when every check passes. Writes DIR/result.txt (default D:/SF3Sync/tmp/st2_sh2test)."""
 import os, sys, shutil, argparse, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -223,6 +225,27 @@ def main():
     out2 = cpu.read_bytes(BUF_AT, len(base))
     check(out2[at:at + 4] == bytes([4, 1, 540 >> 8, 540 & 255]) and out2[at + 4:at + 544] == bytes(540) and not W2.cart_touch,
           'no cartridge: op 1 writes the block with 540 zero bytes (the file keeps its size) and touches no cartridge')
+    # 6. the code block's clear (x002_new_game calls it through the table since 8 Dec 2026)
+    import subprocess
+    tmp6 = tempfile.mkdtemp(prefix='skt6_', dir=a.out)
+    try:
+        out6 = os.path.join(tmp6, 'cart')
+        src = f'import sys; sys.path.insert(0, {os.path.join(ROOT, "tools", "decomp")!r}); import cart_build; cart_build.build({out6!r})'
+        r6 = subprocess.run([sys.executable, '-I', '-c', src], env=dict(os.environ, HYBRID_EXTRA_CFLAGS='-DOPT_SKILL_TREE=1'),
+                            capture_output=True, text=True)
+        check(r6.returncode == 0, 'the real _CART.BIN builds with the Skill Tree on' + ('' if r6.returncode == 0 else ': ' + (r6.stdout + r6.stderr)[-300:]))
+        if r6.returncode == 0:
+            cart = open(os.path.join(out6, '_CART.BIN'), 'rb').read()
+            ent = int.from_bytes(cart[64 + 4 * 4:68 + 4 * 4], 'big')                     # CART_FUNCS entry 4: cart_sk_clear
+            Wa, Wb = World(code), World(code)
+            for w_ in (Wa, Wb):
+                w_.cpu.write_bytes(SK, bytes((0xA5 ^ k) & 0xFF for k in range(544)))
+            Wa.cpu.call(f('t_clear'))
+            Wb.cpu.write_bytes(0x22424000, cart)
+            Wb.cpu.call(ent)
+            check(Wb.state() == Wa.state() and Wb.state()[4:] == bytes(540), 'the code block\'s cart_sk_clear leaves the state sk_clear does (head word, 540 zero bytes)')
+    finally:
+        shutil.rmtree(tmp6, ignore_errors=True)
     ok = all(checks)
     say('PASS' if ok else 'FAIL')
     open(os.path.join(a.out, 'result.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')

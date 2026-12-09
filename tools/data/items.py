@@ -91,7 +91,7 @@ def _layout():
     for k in range(4):
         o = 14 + 2 * k
         f += [Field(c(f'mod{k + 1}_kind', desc='stat modifier kind: 1 attack, 2 defence, 3 agility, 4 move, 5 luck, 6 turns, '
-                      '7 HP regen, 8 MP regen, 9-16 resistances (earth .. unused), 17 weapon spell (value = weapon_spells row), '
+                      '7 HP regen, 8 MP regen, 9-16 resistances (earth .. poison), 17 weapon spell (value = weapon_spells row), '
                       '18 weapon special (value = special id), 19 critical, 20 counter (S1 engine only), 21 effect 21, 23 weapon area (needs the '
                       'Framework item New Attack Targeting and its Cleave/Pierce setting: value 1 Cleave 3x1, 2 Pierce 1x2, 3 Pierce 1x3)',
                       where=W + f' +{o}; X002 recompute 0x0602AB00'), o),

@@ -26,7 +26,7 @@ every run, as the relinked image's zero-filled reservation leaves it.
      first four filled of the eight: the readers reach slots 5-8).
 Exits 1 on any difference.
 """
-import os, sys, argparse
+import struct, os, sys, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path[:0] = [HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'sh2'),
@@ -49,6 +49,7 @@ PAGE_N, PART_TWO, PART_SEL = 0x0608F1C0, 0x0608F1B8, 0x0608F254
 TEXT_AT = 0x060368D8                                         # X003 export 18: a message at (x, y)
 LIST_AT = 0x060FE000
 NAMES = ('X002', 'X003', 'X017')
+CART = False                                                 # --cart: the build has the cartridge code block, the extension is on the cartridge (spell_slots.h SS_EXT_ON_CART)
 PATCH = []                                                   # [(address, bytes)]: the helpers' code, only in the switch-on runs
 
 
@@ -59,7 +60,8 @@ def modules(d, names=NAMES):
 class M(Machine):
     def __init__(self, state, mods):
         super().__init__(state, mods)
-        self.c.write_bytes(SS_EXT_AT, bytes(SS_EXT_BYTES))          # the reservation as the relinked image leaves it
+        if CART: self.c.map(0x02400000, 0x400000)                   # (--cart) the 4 MB cartridge, whose cache-through mirror the interpreter folds onto it
+        self.c.write_bytes(SS_EXT_AT, bytes(SS_EXT_BYTES))          # the reservation as the relinked image leaves it (1ST's, or the cartridge's boot clear)
         for at, blob in PATCH:                                      # the switch-on accessor's code in 1ST (see main)
             self.c.write_bytes(at, blob)
         self.msgs = []
@@ -195,12 +197,27 @@ def main():
     ap.add_argument('dir_on'); ap.add_argument('dir_off')
     ap.add_argument('--class-dir'); ap.add_argument('--class-spell', type=lambda v: int(v, 0), default=0)
     ap.add_argument('--class-level', type=int, default=0)
+    ap.add_argument('--cart', action='store_true', help='the switch-on modules and 1ST were built with the cartridge code block (--opt SPELL_SLOTS,EXTENDED_SPELLS ...): the extension is at CART_SS_EXT_ADDR on the cartridge')
+    ap.add_argument('--cart-bin', help='with --cart: the real _CART.BIN of that build (cart_build.py): the accessor is its entries 5-6, planted on the cartridge')
     ap.add_argument('--plant', default=STATES + '11')
     ap.add_argument('--real', nargs='*', default=[STATES + s for s in ('4', '9', '15', '11', '12', '13', '14')])
     a = ap.parse_args()
+    if a.cart:
+        global CART, SS_EXT_AT
+        CART = True
+        cm = open(os.path.join(ROOT, 'decomp', 'include', 'cart_map.h'), encoding='utf-8').read()
+        num = lambda k: int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+)', cm).group(1), 16)
+        SS_EXT_AT = num('CART_CODE_ADDR') + num('CART_CODE_BYTES') - num('CART_SS_EXT_BYTES')     # CART_SS_EXT_ADDR
+        global SS_SLOT, SS_LIST
+        if not a.cart_bin: ap.error('--cart needs --cart-bin (the accessor is in the code block)')
+        blob = open(a.cart_bin, 'rb').read()
+        hdr = int(re.search(r'#define\s+CART_CODE_HDR\s+(\d+)', cm).group(1))
+        SS_SLOT, SS_LIST = struct.unpack_from('>II', blob, hdr + 4 * 5)       # CART_FUNCS entries 5 (cart_ss_slot) and 6 (cart_ss_list), run addresses
+        PATCH.append((num('CART_CODE_ADDR'), blob))
+        PATCH.append((0x24FFFFFF, bytes([num('CART_ID_4MB')])))     # CART_ID_BYTE
     on, off = modules(a.dir_on), modules(a.dir_off)
     first = os.path.join(a.dir_on, '1ST.BIN')
-    if os.path.exists(first):
+    if os.path.exists(first) and not a.cart:
         # the helpers sit at fixed addresses in 1ST (pinned in the relinked build, SS_SLOT_AT / SS_LIST_AT); only their bytes
         # are taken (SS_LIST_AT + 128 is the list helper's longest), since the rest of a relinked 1ST pairs with relinked modules
         d = open(first, 'rb').read(); o = SS_SLOT - 0x06004000
