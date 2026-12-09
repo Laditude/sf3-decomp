@@ -645,7 +645,10 @@ def run(a):
                 progress = (set(pids) != w['pids'] or cpu_s < w['cpu'] or (cpu_s - w['cpu']) > 0.02 * dt or abs(io - w['io']) > 65536)
                 w.update(t=now, cpu=cpu_s, io=io, pids=set(pids))
                 if progress: w['idle'] = now
-                j['cores'] = round(w['acc'] / max(1.0, now - w['t0']), 2)
+                # (9 Dec 2026: this value changed every loop, so the 1.7 MB queue.json was rewritten and fsynced on P: every
+                # ~13 s, the noise the owner heard at night; stored every 5 minutes now, a job's start and end save it anyway)
+                if 'cores' not in j or now - w.get('cw', 0) >= 300:
+                    j['cores'] = round(w['acc'] / max(1.0, now - w['t0']), 2); w['cw'] = now
                 limit = j.get('idle_timeout'); limit = DEFAULT_IDLE if limit is None else limit
                 why = None
                 if limit and now - w['idle'] > limit * 60:
