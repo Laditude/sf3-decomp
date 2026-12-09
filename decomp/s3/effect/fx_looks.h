@@ -19,7 +19,7 @@ FXL_ROW(46,   4,   FXL_PAL_A | FXL_LIGHT,            FXL_GRAD,    0,    0,    0,
 FXL_ROW(1,    1,   FXL_PAL_A | FXL_PAL_B,            FXL_GRAD,    0,    0,    0,      FXL_RGB(0, 0, 0),    FXL_RGB(22, 2, 0),   FXL_RGB(31, 20, 0),  FXL_RGB(31, 31, 8),   0, 0, 0)  /* Berserk (on Attack's code): "Red, Yellow, and Black" */
 FXL_ROW(1,    2,   FXL_PAL_A | FXL_PAL_B,            FXL_GRAD,    0,    0,    0,      FXL_RGB(0, 0, 0),    FXL_RGB(24, 10, 16), FXL_RGB(31, 24, 6),  FXL_RGB(31, 31, 31),  0, 0, 0)  /* Endure! (on Attack's code): "Gold, White, and Pink" */
 FXL_ROW(1,    3,   FXL_PAL_A | FXL_PAL_B,            FXL_GRAD,    0,    0,    0,      FXL_RGB(0, 0, 0),    FXL_RGB(12, 6, 2),   FXL_RGB(16, 6, 20),  FXL_RGB(12, 28, 8),   0, 0, 0)  /* Barrier (on Resist's code): "Brown, Green, and Purple" */
-FXL_ROW(1,    4,   FXL_PAL_A | FXL_PAL_B,            FXL_GRAD,    0,    0,    0,      FXL_RGB(0, 0, 0),    FXL_RGB(4, 18, 6),   FXL_RGB(28, 22, 6),  FXL_RGB(31, 31, 31),  0, 0, 0)  /* Meditation (on Resist's code): "White, Green, and Gold" */
+FXL_ROW(1,    4,   FXL_PAL_A | FXL_PAL_B,            FXL_GRAD,    0,    0,    0,      FXL_RGB(0, 0, 0),    FXL_RGB(26, 28, 26), FXL_RGB(4, 18, 6),   FXL_RGB(31, 26, 6),   0, 0, 0)  /* Meditation (on Resist's code): "White, Green, and Gold": the stops in the owner's order, dark to bright (9 Dec 2026; was green, gold, white) */
 
 /* block 27 (the breaths: Fire Breath 0x001E variant 1). Sites: A the breath's colours (CRAM 0x180), RAMPS the far side's
  * colour ramps (and the near side's with variant 1), LIGHT the stage's tint. "Default Breath animation with colour
