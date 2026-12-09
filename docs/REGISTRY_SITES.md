@@ -139,6 +139,9 @@ SF3X redirected S1's X1RINJIN storage fallback from S1's bound Orb to 0xEF (`too
 
 ## 2. Characters (60 today)
 
+*(9 Dec 2026)* The Extension's plan, `EXTENDED_CHARACTERS.md`, checks this section against today's C (`extended_characters_sites.csv`,
+`tools/decomp/char_id_sites.py`) and corrects it in 1.4; the line numbers below are 11 Nov's.
+
 ### 2.1 Two kinds of 60
 
 Ids 0-59 are characters. The monster records 0x80-0xBB are also 60 slots: `id - 128 <= 59`, `0x80 + k, k <= 59`,
