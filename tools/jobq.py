@@ -823,7 +823,8 @@ def prio(a):
     """set the priority of the named jobs that are still queued (the latest of each name)"""
     with edit() as jobs:
         byname = {}
-        for j in jobs: byname[j['name']] = j
+        for j in jobs:   # (9 Dec 2026) the latest QUEUED job of a name wins over a later ended one of the same name
+            if j['state'] == 'queued' or byname.get(j['name'], {}).get('state') != 'queued': byname[j['name']] = j
         for n in a.names:
             j = byname.get(n)
             if not j or j['state'] != 'queued':
@@ -838,7 +839,8 @@ def drop(a):
     runner never starts a dropped job, and jobs chained to it with --if-ok are dropped by the runner in turn"""
     with edit() as jobs:
         byname = {}
-        for j in jobs: byname[j['name']] = j
+        for j in jobs:   # (9 Dec 2026) the latest QUEUED job of a name wins over a later ended one of the same name
+            if j['state'] == 'queued' or byname.get(j['name'], {}).get('state') != 'queued': byname[j['name']] = j
         for n in a.names:
             j = byname.get(n)
             if not j or j['state'] != 'queued':
