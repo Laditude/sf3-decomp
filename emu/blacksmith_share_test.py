@@ -52,10 +52,16 @@ def build(out, opts):
 
 
 def table(c):
-    """MATERIALS' rows: [(material, [weapons])]"""
+    """MATERIALS' rows: [(material, [weapons])]; a 40-byte row is the key, the type, then 8 (weapon, weight) halfword pairs (MAT_WEAPON(m, k) =
+    m[2 + 2k]: byte 4 + 4k; bsg2 read the weights too, stride 2, and so counted them as items), a 0 weapon ending the list"""
     rows, a = [], MATERIALS
     while c.rw(a) != 0xFFFF:
-        rows.append((c.rw(a), [w for w in (c.rw(a + 4 + 2 * k) for k in range(8)) if w]))
+        ws = []
+        for k in range(8):
+            w = c.rw(a + 4 + 4 * k)
+            if not w: break
+            ws.append(w)
+        rows.append((c.rw(a), ws))
         a += 40
     return rows
 
