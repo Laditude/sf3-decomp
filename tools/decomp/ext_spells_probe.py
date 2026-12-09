@@ -13,10 +13,12 @@ X002's x002_spell_row.
    (0-73) answer as before; ids past N, past 127 and negative, a block without the magic and no cartridge (ID byte 0xFF: nothing of
    the cartridge is read) answer with spell 0's row and "behaves as 0, looks as 0, no flags".
 3. The real X002: the disc's x002_spell_row (0x0602C3C0) against the packed switch-on module (build_modules.py --pack --opt
-   EXTENDED_SPELLS --out DIR): the same row address for every id 0-73 and 128-300, ids 74-127 (the planted block) the block's row; the
+   EXTENDED_SPELLS --out DIR; since 8 Dec 2026 it answers ids 74-127 by a call of the cartridge code block's cart_spell_row_ext, so a REAL
+   _CART.BIN built here with the switch on (cart_build.py, the spell block appended) is planted at the block's address): the same row address for every id 0-73 and 128-300, ids 74-127 (the planted block) the block's row; the
    switch-off packed module equals the disc's for every id (ids 74-127 too: the original's table read).
 4. (phase 3) SPELL_ROWS_INSTALL on a planted code block (SYNTHETIC): the block after the code, found by the header word +12, is copied into
-   the SPELL_ROWS range; nothing is written with no offset, no code magic, no cartridge, or an offset past the range.
+   the SPELL_ROWS range; nothing is written with no offset, no code magic, no cartridge, or an offset past the range. Also through the
+   real block's cart_spell_rows_install entry (table entry 3), on the real _CART.BIN with the planted spell block appended.
 Exits 1 on any difference."""
 import os, re, sys, tempfile, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +36,8 @@ MAGIC = 0x53504C31
 ROWS0 = 0x0602F16C
 SPELL_ROW_ADDR = 0x0602C3C0
 X002_BASE = 0x0602A000
+CODE = 0x22424000                                   # CART_CODE_ADDR
+ENTRY_INSTALL = 3                                   # cart_map.h CART_FUNCS position of cart_spell_rows_install (2: cart_spell_row_ext)
 
 PROBE = r'''
 #include "sf3.h"
@@ -234,12 +238,43 @@ def run_on(obj, work):
     return bad
 
 
-def run_x002(dir_on, dir_off):
+def run_cart_install(cart, obj, work):
+    """the real block's install entry on a planted block with the spell rows appended; nothing without a cartridge or the code magic"""
+    img, syms = load(obj, work)
+    bad, want = [], planted()[:2048]
+    for tag, idb, magic_ok, ok in (('installed', 0x5C, True, True), ('no code magic', 0x5C, False, False), ('no cartridge', 0xFF, True, False)):
+        cpu = machine(img, idb, bytes(0x1000))
+        c = bytearray(cart)
+        if not magic_ok: c[0] ^= 0xFF
+        cpu.write_bytes(CODE, bytes(c))
+        a = int.from_bytes(c[64 + 4 * ENTRY_INSTALL:68 + 4 * ENTRY_INSTALL], 'big')
+        cpu.call(a, sp=0x060FFFF0)
+        got = cpu.read_bytes(BLOCK, 2048) if idb == 0x5C else None
+        if ok and got != want: bad.append(f'cart_spell_rows_install ({tag}): the block was not copied')
+        if not ok and got is not None and got != bytes(2048): bad.append(f'cart_spell_rows_install ({tag}): wrote the block')
+    return bad
+
+
+def real_cart(work):
+    """the real code block with the Extended Spells on (cart_build.py in its own process: hybrid reads the flags at import), the planted
+    spell block (one sector) appended -> its bytes"""
+    import subprocess
+    rows = os.path.join(work, 'rows.bin'); open(rows, 'wb').write(planted()[:2048])
+    out = os.path.join(work, 'cart')
+    code = f'import sys; sys.path.insert(0, {HERE!r}); import cart_build; cart_build.build({out!r}, spells={rows!r})'
+    env = dict(os.environ, HYBRID_EXTRA_CFLAGS='-DOPT_EXTENDED_SPELLS=1')
+    r = subprocess.run([sys.executable, '-I', '-c', code], env=env, capture_output=True, text=True)
+    if r.returncode: sys.exit('cart_build failed:\n' + r.stdout + r.stderr)
+    return open(os.path.join(out, '_CART.BIN'), 'rb').read()
+
+
+def run_x002(dir_on, dir_off, cart):
     bad, out = [], []
     orig = disc('S3').read('X002.BIN')
     blk = planted()
     mods = {'disc': orig, 'on': open(os.path.join(dir_on, 'X002.BIN'), 'rb').read(), 'off': open(os.path.join(dir_off, 'X002.BIN'), 'rb').read()}
     cpus = {k: machine(v, 0x5C, blk, X002_BASE) for k, v in mods.items()}
+    cpus['on'].write_bytes(CODE, cart)                              # (the block x002_main loads: x002_spell_row calls its cart_spell_row_ext)
     # the module image is the whole X002 file at its base: 0x0602A000; machine() maps 0x06000000 + 1 MB
     for k, cpu in cpus.items():
         cpu.write_bytes(X002_BASE, mods[k])
@@ -265,7 +300,7 @@ def run_x002(dir_on, dir_off):
     if cpus['on'].read_bytes(r, 20) != bytes((0xA0 + 3 + k * 3) & 0xFF for k in range(20)): bad.append('switch on: id 77 row bytes')
     out.append(f'ids 74-127: the switch-off module reads the original table; the switch-on module answers the planted block (id 77 at {r:#x}, '
                f'20 bytes equal), spell 0\'s row past N')
-    cpu = machine(mods['on'], 0xFF, blk, X002_BASE); cpu.write_bytes(X002_BASE, mods['on'])
+    cpu = machine(mods['on'], 0xFF, blk, X002_BASE); cpu.write_bytes(X002_BASE, mods['on']); cpu.write_bytes(CODE, cart)
     po = os.path.join(dir_on, 'X002.BIN.ovl')
     if os.path.exists(po):
         o = open(po, 'rb').read(); cpu.write_bytes(int.from_bytes(o[4:8], 'big'), o[8:])
@@ -291,7 +326,11 @@ def main():
         b1 = run_on(on, work)
         print('switch on, planted block (SYNTHETIC), every accessor:', 'all as expected' if not b1 else f'{len(b1)} wrong')
         bad += b1
-    b2, out = run_x002(a.x002_on, a.x002_off)
+        cart = real_cart(work)
+        b3 = run_cart_install(cart, on, work)
+        print('the real code block (SYNTHETIC rows): cart_spell_rows_install:', 'as expected' if not b3 else f'{len(b3)} wrong')
+        bad += b3
+    b2, out = run_x002(a.x002_on, a.x002_off, cart)
     for o in out: print('x002_spell_row:', o)
     bad += b2
     print('RESULT: ' + ('PASS' if not bad else f'FAIL, {len(bad)} wrong'))

@@ -35,7 +35,7 @@ import shared_lines                             # noqa: E402
 
 ICON_MAGIC = b'ELIC'
 ICON_CODE0 = 0x100
-ICONS = ('fire', 'ice', 'spark', 'wind', 'light', 'dark', 'curse', 'earth')
+ICONS = ('fire', 'ice', 'spark', 'wind', 'light', 'dark', 'curse', 'earth', 'poison')     # poison: OPT_POISON_ELEMENT's ninth
 ICON = {n: ICON_CODE0 + k for k, n in enumerate(ICONS)}
 S1_STREAM = 0x66E8                              # S1's X017.BIN: the element icons (S1 US and its translation)
 ST_ICONS_WORD = 0x18                            # X021's data word 2 (base 0x06068000): the status icons image
@@ -75,11 +75,16 @@ def s3_curse_icon(x021, x017):
 def icon_block(icons, extra=()):
     """the bank's icon block (a multiple of 24 bytes: the kanji table's glyph size) from 8-bit icons. EXTRA: [(CRAM index,
     15-bit colour word)] the draw writes to colour RAM first (the Earth icon's added colours): the count at +6, the pairs
-    (u16 index, u16 word) after the last icon"""
-    cols = [sorted(set(i) - {0}) for i in icons]
-    if any(len(c) > 14 for c in cols): raise ValueError('an icon of more than 14 colours')
+    (u16 index, u16 word) after the last icon. (6 Dec 2026, the Poison element, OPT_POISON_ELEMENT) a ninth icon (the Poison
+    icon) keeps its row at +7 (0 in a block of eight, as before); an icon given as None is one the block leaves out (row 0xFF,
+    128 zero bytes: X003 draws nothing for it, X017 prints its word): the Earth icon without the owner's tile when the Poison
+    icon follows it"""
+    if len(icons) > 9: raise ValueError(f'{len(icons)} icons: the block holds nine at most')
+    cols = [sorted(set(i) - {0}) if i is not None else None for i in icons]
+    if any(c is not None and len(c) > 14 for c in cols): raise ValueError('an icon of more than 14 colours')
     rows, row_of = [], []
     for c in cols:                              # greedy: the first row whose colours with this icon's stay within 14
+        if c is None: row_of.append(0xFF); continue
         for r, s in enumerate(rows):            # (entry 15 is VDP1's end code: X003's sprites keep end codes on)
             if len(s | set(c)) <= 14:
                 s |= set(c); row_of.append(r); break
@@ -87,11 +92,13 @@ def icon_block(icons, extra=()):
             rows.append(set(c)); row_of.append(len(rows) - 1)
     if len(rows) > LUT_ROWS: raise ValueError(f'the icons need {len(rows)} LUT rows, {LUT_ROWS} are free')
     luts = [[0] + sorted(s) for s in rows]
-    out = bytearray(ICON_MAGIC + bytes([len(icons), len(rows), len(extra), 0]))
-    out += bytes(row_of + [0xFF] * (8 - len(row_of)))
+    out = bytearray(ICON_MAGIC + bytes([len(icons), len(rows), len(extra), row_of[8] if len(icons) > 8 else 0]))
+    out += bytes(row_of[:8] + [0xFF] * (8 - len(row_of[:8])))
     for l in luts:
         out += struct.pack('>16H', *([0x2000 | i for i in l] + [0] * (16 - len(l))))
     for k, i in enumerate(icons):
+        if i is None:
+            out += bytes(128); continue
         idx = {c: n for n, c in enumerate(luts[row_of[k]])}
         px = [idx[v] for v in i]
         out += bytes((px[p] << 4) | px[p + 1] for p in range(0, 256, 2))
@@ -210,18 +217,26 @@ def disc_file(tag_or_path, name):
     return iso.read(e['lba'], e['size']) if e else None
 
 
-def block_for(s3, s1=None, earth=None):
+def block_for(s3, s1=None, earth=None, poison=False):
     """the icon block from the S3 disc S3 (its X021, X017: the Curse icon; its X003: the colour table) and the S1 disc S1
     (default the player's S1, x5lib.DISCS['S1'], when given: its X017's element icons) and, when the user's Negate tile is
-    there (earth_icon.tile_path(EARTH)), the Earth icon -> (block or None, report line)"""
+    there (earth_icon.tile_path(EARTH)), the Earth icon; POISON (OPT_POISON_ELEMENT): the Poison icon ninth (poison_icon.py:
+    S3's Poison status skull recoloured), with an empty eighth when there is no Earth icon -> (block or None, report line)"""
     x017 = disc_file(s1 or 'S1', 'X017.BIN') if (s1 or 'S1' in x5lib.DISCS) else None
     els = s1_element_icons(x017) if x017 else None
     if not els: return None, 'element icons: none (no Scenario 1 disc with its status window icons)'
-    curse = s3_curse_icon(disc_file(s3, 'X021.BIN'), disc_file(s3, 'X017.BIN'))
+    x021, x017s3 = disc_file(s3, 'X021.BIN'), disc_file(s3, 'X017.BIN')
+    curse = s3_curse_icon(x021, x017s3)
     import earth_icon
-    e, extra = earth_icon.make(els[1], disc_file(s3, 'X003.BIN'), earth_icon.tile_path(earth))
+    x003 = disc_file(s3, 'X003.BIN')
+    e, extra = earth_icon.make(els[1], x003, earth_icon.tile_path(earth))
     if e is None: icons, extra, why = els + [curse], (), f'Earth keeps the word "Erth": {extra}'
     else: icons, why = els + [curse, e], 'Earth from the S1 Ice crystal and the Negate tile (%s)' % earth_icon.tile_path(earth)
+    if poison:
+        import poison_icon
+        p, pwhy = poison_icon.make(x003, x021, x017s3)     # the S3 Poison status skull recoloured (round 95, 1A)
+        if p is None: why += f'; Poison keeps the word "Psn": {pwhy}'
+        else: icons, why = icons + ([None] if e is None else []) + [p], why + f'; Poison: {pwhy}'
     b = icon_block(icons, extra)
     return b, f'element icons: the S1 six (its X017.BIN at 0x{S1_STREAM:X}) and the S3 Curse icon; {why}; {len(b)} bytes a bank'
 
@@ -235,7 +250,10 @@ def switch_spec(switches):
         n, _, v = str(o).partition('=')
         if n == 'WEAPON_TEXT' and v != '0': base = v or '1'; break
     if not base and any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()): base = 'icons'
-    extra = shared_lines.keys_for(switches) + (['spells'] if any(str(o).partition('=')[0] == 'EXTENDED_SPELLS' for o in switches or ()) else [])
+    # (6 Dec 2026) the Poison element's icon in the block (OPT_POISON_ELEMENT), when the step makes a block
+    poison = ['poison'] if base and any(str(o).partition('=')[0] == 'POISON_ELEMENT' and str(o).partition('=')[2] != '0'
+                                        for o in switches or ()) else []
+    extra = poison + shared_lines.keys_for(switches) + (['spells'] if any(str(o).partition('=')[0] == 'EXTENDED_SPELLS' for o in switches or ()) else [])
     return '+'.join([base] + extra) if extra else base
 
 
@@ -257,7 +275,12 @@ def parse_spec(spec):
 
 def spec_lines(spec):
     """the shared_lines keys of a spec"""
-    return split_spec(spec)[1]
+    return [k for k in split_spec(spec)[1] if k != 'poison']
+
+
+def spec_poison(spec):
+    """the spec's '+poison' (OPT_POISON_ELEMENT): the block holds the Poison icon"""
+    return 'poison' in split_spec(spec)[1]
 
 
 def add_block(data, block, name='', lines=()):
@@ -295,7 +318,7 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
     mode, icons = parse_spec(spec)
     lines = spec_lines(spec)
     if not mode and not icons and not lines: return {}, []
-    block, line = block_for(s3, s1) if icons else (None, '')
+    block, line = block_for(s3, s1, poison=spec_poison(spec)) if icons else (None, '')
     rep = [line] if line else []
     os.makedirs(out, exist_ok=True)
     res, n, grow, plain, no_lines, lines_only = {}, 0, 0, [], [], []

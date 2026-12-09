@@ -14,7 +14,8 @@
  * text bank's icon block when the bank has one: its kanji table (*0x0020000C; the translated banks have no kanji)
  * starting with ICON_MAGIC, written by the build's text step (tools/text/item_text.py icon_block: Scenario 1's six
  * status-window element icons from the player's S1 disc, S3's Curse status icon). The block: +0 ICON_MAGIC, +4 the
- * icon count, +5 the LUT rows (at most ICON_ROWS), +6 the added colours (ICON_EXTRA: pairs written to colour RAM when an icon is drawn), +8 each icon's row (8 bytes), +16 the rows (16 entries of 0x2000 |
+ * icon count, +5 the LUT rows (at most ICON_ROWS), +6 the added colours (ICON_EXTRA: pairs written to colour RAM when an icon is drawn),
+ * +7 the ninth icon's row (OPT_POISON_ELEMENT's Poison icon; 0 in a block of eight), +8 each icon's row (8 bytes), +16 the rows (16 entries of 0x2000 |
  * CRAM index each), then each icon (128 bytes). The rows go to X003's table rows ICON_ROW0.. and to VDP1 with each icon
  * drawn. A bank without the block (the Japanese text, a build without the step) never holds the codes; X017's
  * resistance row (OPT_RESISTANCE_ICONS) keeps the original's words then. The set is meant to be shared: the item
@@ -40,7 +41,11 @@
 #define TI_COLOUR_TABLE     0x0603AF80              /* X003's 224 colours, copied to CRAM 0 by x003_graphics_load */
 
 #define ICON_CODE0          0x100
+#if OPT_POISON_ELEMENT
+#define ICON_N              9                       /* the ninth: the Poison element's icon (ICON_POISON) */
+#else
 #define ICON_N              8
+#endif
 #define ICON_MAGIC          0x454C4943              /* 'ELIC' */
 #define ICON_ROW0           19                      /* the icons' LUT rows: 19-22 */
 #define ICON_ROWS           4
@@ -49,6 +54,11 @@
 #define ICON_BANK_HAS()     (MEM32(MEM32(0x0020000C)) == ICON_MAGIC)
 #define ICON_EXTRA(b)       ((b) + 16 + (b)[5] * 32 + (b)[4] * 128)    /* the added colours: +6 of them, (u16 CRAM index, u16 word) */
 #define ICON_IS(c)          ((u32)((c) - ICON_CODE0) < ICON_N)
+/* (OPT_POISON_ELEMENT, 6 Dec 2026) icon k's LUT row: +8 + k for the first eight, the header's +7 (0 in a block of eight or fewer)
+ * for the ninth; a row of 0xFF is an icon the block leaves out (the Earth icon without the owner's tile, when the Poison icon
+ * follows it); ICON_HAS(c): the bank's block holds icon code c */
+#define ICON_ROW_OF(b, k)   ((k) < 8 ? (b)[8 + (k)] : (b)[7])
+#define ICON_HAS(c)         ((u32)((c) - ICON_CODE0) < ICON_BLOCK[4] && ICON_ROW_OF(ICON_BLOCK, (u32)((c) - ICON_CODE0)) < ICON_BLOCK[5])
 
 /* the icons (the order of tools/text/item_text.py ICONS) */
 #define ICON_FIRE           (ICON_CODE0 + 0)
@@ -60,5 +70,8 @@
 #define ICON_CURSE          (ICON_CODE0 + 6)
 #define ICON_EARTH          (ICON_CODE0 + 7)        /* the Earth icon, made at build time from S1's Ice crystal and the user's Negate tile
                                                        (tools/text/earth_icon.py); without the tile the count stops at 7 */
+#define ICON_POISON         (ICON_CODE0 + 8)        /* OPT_POISON_ELEMENT: the Poison element's icon (tools/text/poison_icon.py: S3's
+                                                       Poison status skull recoloured, made at build time); its row at the
+                                                       block's +7 */
 
 #endif
