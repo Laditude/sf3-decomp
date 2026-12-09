@@ -245,27 +245,79 @@ def unused_groups(SRC, iremap, kind):
         the ported scenario's, and the select is a developer's menu.
     Measured on the original discs (US S1, JP S2 Rev A, JP S3): X5BAKAIN, X5MAROIN, X5MARO_1 and X5SEGAL are 108-572
     bytes over after the kanji table is cut to the glyphs used, and 0.7-1.2 KB under with this group blank. Not needed on
-    those discs, so not taken: the items 256-299 (S3 only) and the monsters 142-210 names"""
-    return [('the debug scene select names', list(range(S3_DEBUG_SCENES, S3_DEBUG_SCENES + S3_ROWS)))]
+    those discs, so not taken: the items 256-299 (S3 only) and the monsters 142-210 names
+      - (9 Dec 2026, jpk2) the names and descriptions of S3's items 256-299 (0x51C + id, 0x3A6 + id; 88 strings), when the
+        scenario's items can't be those ids: its table has 256 rows (ids below 256, every id the port writes into
+        treasure rows, monster records, shop lists and code literals is a source id or a value of IREMAP) and no value
+        of IREMAP is in 256-299 (S1/S2's new items start at 0x1D0/0x1E0). On the Japanese S2 disc X5SARA24 and X5STOIN
+        are 412 and 940 bytes over with the debug names blank, and 976 and 992 bytes under with these 88 strings blank
+        (the 20 monster names past S2's 191 would add 96-112 more: not taken). Not scanned: S3 engine code that names
+        an item by a literal id of its own (an item the scenario never owns, as the S3-only blacksmith's)"""
+    groups = [('the debug scene select names', list(range(S3_DEBUG_SCENES, S3_DEBUG_SCENES + S3_ROWS)))]
+    itm = SRC.get('items')
+    if itm and itm['n'] <= 256 and not any(256 <= v <= 299 for v in iremap.values()):
+        groups.append(('the S3-only items 256-299 names and descriptions',
+                       list(range(0x3A6 + 256, 0x4D2)) + list(range(0x51C + 256, 0x648))))
+    return groups
 
 
-def shrink_shared(strings, t, fam_start, m, groups, name):
-    """STRINGS (an S3-layout bank over the 64 KB area) with the groups' ids, one group at a time, emptied until it fits
-    (an id a scene file uses, the values of M, is kept); the kanji table made again from what is left.
-    -> (strings, kanji, data, [what was blanked])"""
+def shrink_shared(strings, origin, t, fam_start, m, groups, name):
+    """STRINGS (an S3-layout bank over the 64 KB area, not yet merged: string k's kanji codes index origin[k]'s table)
+    with the groups' ids, one group at a time, emptied until it fits (an id a scene file uses, the values of M, is kept);
+    the kanji table made again from what is left. -> (strings, kanji, data, [what was blanked])
+    (9 Dec 2026: it was given the merged strings and merged them again as S3's, so a kanji code of the merged table was
+    read as S3's own: the wrong glyph wherever the two differ)"""
     keep = {v for v in m.values() if v < fam_start}
-    gone, s2, kanji = [], strings, t.font_kanji
+    tables = any(o is not None and o.font_kanji for o in origin)
+    gone = []
+    s2, kanji = x5port.merge_kanji(strings, origin) if tables else (strings, t.font_kanji)
     data = x5lib.encode(s2, t.font_base, kanji, check=False)
     for label, ids in groups:
         ids = [i for i in ids if i < fam_start and i not in keep and strings[i][:1] not in ([], [0])]
         if not ids: continue
         for i in ids: strings[i] = [0]
         gone.append(f'{label} ({len(ids)})')
-        s2, kanji = x5port.merge_kanji(strings, [t] * len(strings)) if t.font_kanji else (strings, t.font_kanji)
+        s2, kanji = x5port.merge_kanji(strings, origin) if tables else (strings, t.font_kanji)
         data = x5lib.encode(s2, t.font_base, kanji, check=False)
         if os.environ.get('DBGBANK'): print('  shrink', name, label, len(ids), len(data), flush=True)
         if len(data) <= x5lib.X5_RAM_LIMIT: break
     return s2, kanji, data, gone
+
+
+def size_report(raw, origin, t, fam_start, m, name, SRC):
+    """DBGBANK only (9 Dec 2026, jpk2): what an over-size bank is made of and what each option would save, in bytes of
+    the encoded bank: the glyphs (count, bytes), the shared ids below the family start that the scene files do not name
+    (blanked all at once, then per 0x100 ids), the debug names, the same for the strings of S3's family start up"""
+    def size(strs):
+        s2, k2 = x5port.merge_kanji(strs, origin)
+        return len(x5lib.encode(s2, t.font_base, k2, check=False)), len(k2) // 24
+    keep = {v for v in m.values() if v < fam_start}
+    base, nk = size(raw)
+    print(f'  REPORT {name}: {base} bytes ({base - x5lib.X5_RAM_LIMIT:+d} vs 64 KB), {nk} glyphs ({nk * 24} bytes), '
+          f'{len(keep)} shared ids named by the scenes', flush=True)
+    dbg = set(range(S3_DEBUG_SCENES, S3_DEBUG_SCENES + S3_ROWS))
+    def blank(ids):
+        r = [list(x) for x in raw]
+        for i in ids:
+            if i < fam_start and i not in keep: r[i] = [0]
+        return size(r)
+    nz = lambda ids: sum(1 for i in ids if i < fam_start and i not in keep and raw[i][:1] not in ([], [0]))
+    allids = range(1, fam_start)
+    rest = [i for i in allids if i not in dbg]
+    sz, g = blank(list(dbg)); print(f'  REPORT   debug names ({nz(dbg)} text): {sz} ({sz - base:+d}), {g} glyphs', flush=True)
+    sz, g = blank(allids); print(f'  REPORT   EVERY shared id the scenes do not name ({nz(allids)} text): {sz} ({sz - base:+d}), {g} glyphs',
+                                 flush=True)
+    cand = {'S3-only items 256-299 (names + descriptions)': list(range(0x3A6 + 256, 0x4D2)) + list(range(0x51C + 256, 0x648)),
+            f'monster names {SRC["monsters"]}-210': list(range(0x648 + SRC['monsters'], 0x71B))}
+    for lab, ids in cand.items():
+        sz, g = blank(ids); print(f'  REPORT   CANDIDATE {lab} ({nz(ids)} text): {sz - base:+d} bytes, {g - nk:+d} glyphs', flush=True)
+    sz, g = blank(sum(cand.values(), [])); print(f'  REPORT   CANDIDATES together: {sz - base:+d} bytes, {g - nk:+d} glyphs', flush=True)
+    for lo in range(0, fam_start, 0x80):
+        ids = [i for i in range(lo, min(lo + 0x80, fam_start)) if i not in dbg]
+        n = nz(ids)
+        if not n: continue
+        sz, g = blank(ids)
+        print(f'  REPORT   ids {lo:#x}-{lo + 0x7F:#x} ({n} text): {sz - base:+d} bytes, {g - nk:+d} glyphs', flush=True)
 
 
 def rows_arg(s):
@@ -798,19 +850,20 @@ def main():
         else:
             t = x5lib.X5(s3x5[tname], tname)
             strings = [list(x) for x in t.strings[:fam_start]]
+            origin = [t] * len(strings)
         strings += [list(x) for x in src.strings[fstart:blk_hi[x5n][0] if block else None]]
-        if SA: origin += [src] * (len(strings) - len(origin))
+        origin += [src] * (len(strings) - len(origin))
         for k in range(1, SRC['monsters'] if not block else 1):   # monster names: the source's, as its bank's battles use
             strings[S3_MONSTER_NAMES + k] = list(src.strings[SRC['names'] + k])   # its monster ids and stats
-            if SA: origin[S3_MONSTER_NAMES + k] = src
+            origin[S3_MONSTER_NAMES + k] = src
         if len(src.strings) > JOIN_TWO and not block:   # X022 12's two-character join: S3 never shows it, and S3's
             strings[JOIN_TWO] = list(src.strings[JOIN_TWO])   # 0x3A names one; S1/S2's names both (Masqurin and Grace)
-            if SA: origin[JOIN_TWO] = src
+            origin[JOIN_TWO] = src
         if SRC.get('spell_names') and not block:        # (22 Nov 2026) the source's spells past S3's 74: their names at
             first_, n_, to_ = SRC['spell_names']        # ids of their own (banks.h BANK_PD_SPELL_MSG, bank_spell_msg)
             for k in range(n_):
                 strings[to_ + k] = list(src.strings[first_ + k])
-                if SA: origin[to_ + k] = src
+                origin[to_ + k] = src
         shift = fam_start - fstart
         m, extra = {}, 0
         if SA:                                          # the source's shared ids -> S3's by the id map itself
@@ -821,12 +874,14 @@ def main():
                 if k in inv: m[k] = inv[k]
                 else: m[k] = len(strings); strings.append(list(src.strings[k])); origin.append(src); extra += 1
         else:
+            # (9 Dec 2026, SF3PC: the Japanese S2 disc) matched by glyphs: a kanji code indexes the table of its own file,
+            # so the same codes in S3's and the source's banks can be different characters
             by_text = {}
-            for k in range(fam_start - 1, 0, -1): by_text[tuple(t.strings[k])] = k
+            for k in range(fam_start - 1, 0, -1): by_text[tuple(x5port.glyphs(t.strings[k], t))] = k
             for k in sorted(need[x5n]):
-                key = tuple(src.strings[k])
+                key = tuple(x5port.glyphs(src.strings[k], src))
                 if key in by_text: m[k] = by_text[key]
-                else: m[k] = len(strings); strings.append(list(src.strings[k])); extra += 1
+                else: m[k] = len(strings); strings.append(list(src.strings[k])); origin.append(src); extra += 1
         nn = npos = 0
         for k in range(fam_start, len(strings) if nm_src else 0):
             if SRC.get('possessive'):               # S1's code 28 (charmap.possessive) before name_codes reads codes S3's way
@@ -838,23 +893,38 @@ def main():
             data = x5lib.encode(strings, src.font_base, kanji, check=False)
         else:
             kanji = t.font_kanji
-            if kanji:
+            raw, legacy_k = [list(x) for x in strings], []
+            if kanji or src.font_kanji:
                 # S3's own (Japanese) bank carries its whole kanji table (781 glyphs in X5ASPI_2); the strings of S3's
                 # family that the source's dialogue replaces leave glyphs nothing uses, and with the source's English
                 # dialogue longer than the Japanese it replaces the bank passed 64 KB (X5ASPI_2: 65,960) on the
                 # original discs alone. Only the glyphs the bank's strings use are kept (28 Nov 2026, SF3PC request
                 # 40). A translated S3 has no table: this branch does not run and its output is the same as before
-                strings, kanji = x5port.merge_kanji(strings, [t] * len(strings))
+                # (9 Dec 2026, SF3PC: the Japanese S2 disc stopped here, "kanji code 0x40d past its file's table") each
+                # string's codes index the table of the file it comes from (origin: S3's bank or the source's), not
+                # always S3's: the translated S2 has no kanji, so only the Japanese S2 showed it
+                if not src.font_kanji:
+                    # a source with no kanji table (the US S1: one 224-glyph table) whose string still holds codes of
+                    # 0x100 and up: X5DREAM's Japanese debug text (S1 0x831, 'DREAM' of the debug scene select), which
+                    # the original reads past its own font. No glyph to carry over; as before (main's port) the codes
+                    # index S3's table, so the string keeps being S3's glyphs, not a stop
+                    for k_ in range(fam_start, len(strings)):
+                        if origin[k_] is src and x5port.has_kanji(strings[k_]): origin[k_] = t; legacy_k.append(k_)
+                    if legacy_k: rep.append(f'{x5n}: {len(legacy_k)} strings of {tag} hold kanji codes with no table in its '
+                                            f'file (read as S3\'s table, as before): ' + ', '.join(f'{k_:#x}' for k_ in legacy_k[:6]))
+                strings, kanji = x5port.merge_kanji(strings, origin)
             data = x5lib.encode(strings, t.font_base, kanji, check=False)
             if len(data) > x5lib.X5_RAM_LIMIT:
                 # still over the area (the original S3 is Japanese, its shared part and S1's longer English dialogue: SF3PC
                 # request 40, O171): blank the shared strings the scenario's data can't name, a group at a time, as far as
                 # it takes (a translated S3's bank never gets here)
-                strings, kanji, data, gone = shrink_shared(strings, t, fam_start, m, unused_groups(SRC, iremap, kind),
-                                                           x5n)
+                strings, kanji, data, gone = shrink_shared(raw, origin, t, fam_start, m,
+                                                           unused_groups(SRC, iremap, kind), x5n)
                 if gone: rep.append(f'{x5n}: shared strings {tag} never names blanked to fit 64 KB: ' + ', '.join(gone))
         if len(data) > x5lib.X5_RAM_LIMIT:
-            if os.environ.get('DBGBANK'): print('OVER', x5n, len(data), flush=True)
+            if os.environ.get('DBGBANK'):
+                print('OVER', x5n, len(data), flush=True)
+                if not SA: size_report(raw, origin, t, fam_start, m, x5n, SRC)
             else: raise SystemExit(f'{x5n}: ported bank too big ({len(data)})')
         if nn: rep.append(f'{x5n}: {nn} character names in dialogue for the unified roster')
         idmap[x5n] = (lambda k, m=m, fstart=fstart, shift=shift: m[k] if k < fstart else k + shift)
