@@ -2280,7 +2280,8 @@ ORIG(0x06078D00) s32 x027_bs_pick(s32 n)
 }
 
 /* Request: a member (+13), the list of every craftable item (MATERIALS' weapons) the member can equip now (x002_can_equip 0), each at its
- * purchase price + 1/2 of its material's (no material used); the one chosen asked for as a forge's price (+7), paid at once (+9 short of gold),
+ * purchase price + 1/2 of its material's (no material used; the owner's BS3, "Orichalcum only in Scn3 chapter 5 onwards": the Orichalcum rows only
+ * once battle 317 is won, flag BS_CH5_FLAG); the one chosen asked for as a forge's price (+7), paid at once (+9 short of gold),
  * kept as the order (x027_order_save) and handed over by x027_deliver; 1 when ordered, -1 when refused for want of gold, -2 back to the menu */
 HELPER(0x0607900C)
 ORIG(0x0607900C) s32 x027_bs_request(void)
@@ -2300,7 +2301,7 @@ ORIG(0x0607900C) s32 x027_bs_request(void)
         n = 0;
         for (p = MATERIALS; *p != -1; p += 20)
             for (k = 0; k < 8 && (w = MAT_WEAPON(p, k)); k++)
-                if (!x002_can_equip(who, w)) {
+                if (!x002_can_equip(who, w) && (MAT_KEY(p) != BS_ORICHALCUM || x002_flag(BS_CH5_FLAG))) {
                     BS_LIST[n] = w;
                     BS_PRICE[n++] = PRICE(w) + PRICE(MAT_KEY(p)) / 2;
                 }
@@ -2446,16 +2447,17 @@ ORIG(0x060792A8) s32 x027_bs_temper(void)
 }
 
 /* Gamble (the owner's BS8, 27 Nov 2026: "Hey, I found this rough piece of ore ..." for 9,500; from behind the counter every visit, from the front at
- * the Haggle's rate, once a visit: flag BS_VISIT_FLAG, which a scene change clears; declining means re-entering the room). The block's two mithrils
- * by scenario and chapter (the owner: S1 and S2 large and small mithril, S3 large and small mithril up to chapter 5, orichalcum and dark matter
- * from chapter 6, i.e. once battle 322 is won; "I'll define what's given" per block: edit the two constants below); a material at random, then one
- * of the weapons its rows list at random. Paid, kept as the order and handed over at once (x027_deliver, as the Request). back: 1 the offer is
- * certain; 0 the Haggle's roll first. scen: 0 S3, 1 S1, 2 S2. 1 when the offer was made */
+ * the Haggle's rate, once a visit: flag BS_VISIT_FLAG, which a scene change clears; declining means re-entering the room). The chapter block's two
+ * materials by scenario and chapter (the owner: S1 and S2 large and small mithril, S3 large and small mithril up to chapter 5, orichalcum and dark
+ * matter from chapter 6, i.e. once battle 322 is won; "I'll define what's given" per block: edit the two constants below). The owner's round 99 BS21 B:
+ * "every craftable item equally as likely": one of all the weapons the two materials' rows list, each with the same chance (no material step first).
+ * Paid, kept as the order and handed over at once (x027_deliver, as the Request). back: 1 the offer is certain; 0 the Haggle's roll first.
+ * scen: 0 S3, 1 S1, 2 S2. 1 when the offer was made */
 HELPER(0x0607B14C)
 ORIG(0x0607B14C) s32 x027_bs_gamble(s32 back, s32 scen)
 {
     s16 *p;
-    s32 a = 101, b = 102, mat, n = 0, k, r, w = 0;
+    s32 a = 101, b = 102, n = 0, k, r, w = 0;
 
     if (x002_flag(BS_VISIT_FLAG)) return 0;
     if (!back && s1st_random(16) >= (OPT_HAGGLE_SIXTEENTHS ? OPT_HAGGLE_SIXTEENTHS : 2)) return 0;
@@ -2478,13 +2480,12 @@ ORIG(0x0607B14C) s32 x027_bs_gamble(s32 back, s32 scen)
         x027_windows3_close();
         return 1;
     }
-    mat = s1st_random(2) ? a : b;
     for (p = MATERIALS; *p != -1; p += 20)
-        if (MAT_KEY(p) == mat)
+        if (MAT_KEY(p) == a || MAT_KEY(p) == b)
             for (k = 0; k < 8 && MAT_WEAPON(p, k); k++) n++;
     r = s1st_random(n);
     for (p = MATERIALS; *p != -1; p += 20)
-        if (MAT_KEY(p) == mat)
+        if (MAT_KEY(p) == a || MAT_KEY(p) == b)
             for (k = 0; k < 8 && MAT_WEAPON(p, k); k++)
                 if (!r--) w = MAT_WEAPON(p, k);
     x027_gold_add(-BS_GAMBLE_PRICE);

@@ -710,7 +710,7 @@ weapon sells for 1.5 times the standard sale price (the Items retain value share
 yes stores it as an ordinary weapon, no keeps it. A quick version with no balancing yet. A finished order waiting from before is handed over first, then the menu. **Gamble** (Scenario 3's blacksmiths; the owner's spec): speak to the blacksmith from behind his counter, where the room lets you stand, and after
 his greeting he offers a random mithril item for 9,500 gold ("Hey, I found this rough piece of ore ..."); from the front the same offer follows the menu at the Haggle's rate
 (2 in 16, or the Haggle Adjustment's); once for each visit to the room (say no and you must leave and come back). Up to chapter 5 it is a Large or a Small Mithril item, from chapter 6
-an Orichalcum or a Dark Matter item. X1FUTTIN's blacksmith and the debug store scene have the front only. Not built yet: the
+an Orichalcum or a Dark Matter item; every craftable item of that block is equally likely. The Request lists Orichalcum weapons only from Scenario 3's chapter 5 on. X1FUTTIN's blacksmith and the debug store scene have the front only. Not built yet: the
 upgraded weapons list (the full Temper), and the blacksmiths of Scenarios 1 and 2 (they keep their own, old forge; the Premium Disc has no towns, so none). The labels
 and the Gamble's two lines are lines the build puts into the text banks.
 
