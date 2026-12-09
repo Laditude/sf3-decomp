@@ -663,6 +663,24 @@ def poison_modules(folder, rep=None):
         if rep is not None: rep.append(line)
 
 
+def relink_data_passes(folder, src, growth=True):
+    """(9 Dec 2026, swg1) hybrid.build's post-build data passes on FOLDER's relinked X033, X031, X046, in its order (Single Weapon's start
+    kit, the Growth Randomizer's class rows; OPT_POISON_ELEMENT follows in poison_modules): the same functions (hybrid.start_kit,
+    hybrid.growth_pass), so the packed build and the relinked one can't drift. The relink starts from the originals, so the passes on
+    the packed build never reached these modules (the Definitive's S3 had neither the start kit nor the growth rows). SRC: the folder
+    of the originals (X002.BIN beside them holds the item rows the kit reads). GROWTH False = the data-only build: no growth rows
+    there (SF3PC's installer applies them itself, tools/installer/profdata.py -> growth_randomizer.apply_to_module on the install's
+    X033, X031, X046, and expects the data-only output without them)"""
+    opts = OPT_FLAGS.split()
+    if not any(re.match(r'-DOPT_(SINGLE_WEAPON|GROWTH_RANDOMIZER)=[1-9]\d*$', o) for o in opts): return
+    import hybrid
+    for n in ('X033.BIN', 'X031.BIN', 'X046.BIN'):
+        out, orig = os.path.join(folder, n), os.path.join(src, n)
+        if not os.path.isfile(out): continue
+        hybrid.start_kit(orig, out, opts, data_only_too=True)
+        if growth: hybrid.growth_pass(orig, out, opts)
+
+
 def flag_set():
     return sorted(OPT_FLAGS.split())
 
@@ -782,6 +800,10 @@ def fresh_new():
     # (6 Dec 2026) hybrid.py's poison_pass loads tools/data/poison_res.py (OPT_POISON_ELEMENT's Poison resistance)
     os.makedirs(os.path.join(NEW, 'tools', 'data'), exist_ok=True)
     shutil.copy2(os.path.join(ROOT, 'tools', 'data', 'poison_res.py'), os.path.join(NEW, 'tools', 'data', 'poison_res.py'))
+    # (9 Dec 2026) hybrid.py's start_kit and growth_pass load tools/builder/single_weapon.py and growth_randomizer.py (relink_data_passes)
+    os.makedirs(os.path.join(NEW, 'tools', 'builder'), exist_ok=True)
+    for f in ('single_weapon.py', 'growth_randomizer.py'):
+        shutil.copy2(os.path.join(ROOT, 'tools', 'builder', f), os.path.join(NEW, 'tools', 'builder', f))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(os.path.join(ROOT, 'decomp'), dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
@@ -1113,6 +1135,11 @@ def relink(a):
         out = os.path.join(BANKS, OPT_OUT, 'relinked')
         clear_stamp(out)
         n = dataonly_modules(os.path.join(BANKS, NEWOUT, 'modules'), out)
+        # the start kit yes, growth NO (SF3PC's request, 9 Dec 2026): the PC installer applies the Growth Randomizer's rows itself
+        # (tools/installer/profdata.py calls growth_randomizer.apply_to_module on the install's X033/X031/X046), so this output must
+        # come without them (a second pass would draw the curves from curves already drawn); the packed stand-ins are the originals
+        sys.path.insert(0, os.path.join(NEW, 'tools', 'decomp'))
+        relink_data_passes(out, os.path.join(BANKS, NEWOUT, 'modules'), growth=False)
         poison_modules(out)
         stamp(out)
         write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())
@@ -1159,6 +1186,7 @@ def relink(a):
     if ss_ext and '1ST' in bad:
         sys.exit(f'OPT_SPELL_SLOTS: 1ST did not relink, so the spell slots\' RAM at {ss_ext[0]:08X} is code in the packed 1ST')
     json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
+    relink_data_passes(out, build_modules.originals())    # (Single Weapon's start kit, Growth Randomizer: hybrid.build's passes, in its order)
     poison_modules(out)                              # (OPT_POISON_ELEMENT: the class rows' and monster records' Poison resistance)
     stamp(out)
     write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())     # (with the start scenes: the build record)
