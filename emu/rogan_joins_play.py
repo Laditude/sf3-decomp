@@ -259,8 +259,7 @@ def main():
         texts = ' '.join(t for _, t in pages)
         check(any(c == 0x9B9 for c, _ in pages) and any(c == 0x9BA for c, _ in pages), f'both lines were on screen (pages waited at counter 0x9B9 and 0x9BA)')
         check(g.flag(0xFBD) == 1, 'joined flag 0xFBD set')
-        check(curves.get('41/0x35') not in (None, 'missing') and curves['41/0x35'] == curves['53/0x35'], 'growth curves: Rogan P1 (Commander) row = Spiriel (character 53) in the loaded X033')
-        check(curves.get('41/0x5e') not in (None, 'missing') and curves['41/0x5e'] == curves['53/0x5e'], 'growth curves: Rogan P2 (General) row = Spiriel (character 53) in the loaded X033')
+        O.say('growth curves: NOT checked here (rgn4: the scene loads no X033 any more, the S2 file 0x174 is the promotion screen; the rows are checked offline, tools/data/rogan_curves.py; open: whether the S2 own class rows are the ones the curves pass edits)')
         O.say('UP tier: Rock (character 25, Warrior 0x02) is the data/rogan_curves.csv source; Rogan has no unpromoted class row, nothing reads it')
         check(g.nib(41) != 0, f'Rogan in a force (nibble {g.nib(41)})')
         b = g.rec(41)
@@ -268,6 +267,9 @@ def main():
         check(struct.unpack_from('>H', b, 0x10)[0] == 42 and b[0x14] == 60 and b[0x15] == 26 and b[0x16] == 14, 'record 41: HP 42 / attack 60 / defence 26 / agility 14')
         pts = {b[98 + 4 * k]: (b[99 + 4 * k], struct.unpack_from('>H', b, 100 + 4 * k)[0]) for k in range(4)}
         check(pts.get(0x0D, (0, 0))[1] == 250 and pts.get(0x0B, (0, 0))[1] == 70 and pts.get(0x20, (0, 0))[1] == 40, f'weapon experience Blade 250 / Sword 70 / Mace 40 ({pts})')
+        lv = {b[98 + 4 * k]: b[99 + 4 * k] for k in range(4)}
+        check(lv.get(0x0B) == 1 and lv.get(0x0D) == 3 and lv.get(0x20) == 0, f'weapon skill levels Sword 1 / Blade 3 / Mace 0 ({lv})')
+        check(b[56:68] == bytes([0x19, 0, 0, 0x27, 0x28, 0x29, 0, 0, 0, 0, 0, 0]), f'specials unlocked: Sword 0x19, Blade 0x27-0x29 ({b[56:68].hex()})')
         h = r.h
         fin = g.bearing_ok(ROGAN_U, MEDION)
         O.say(f'at the end Rogan faces Medion: {fin}')

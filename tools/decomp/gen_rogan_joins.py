@@ -28,8 +28,8 @@ def row():
         v[k] = int(r[k], 0)
         if not lo <= v[k] <= hi: raise SystemExit(f'{k} {r[k]}: {lo}-{hi}')
     if v['id'] != 41: raise SystemExit('id: the mod is Rogan, character 41')
-    for k in ('skill1_type', 'skill2_type', 'skill3_type'):         # rogan_joins.h RJ_ITEM_OF: a weapon of the type raises its skill
-        if v[k] not in (0, 0x0B, 0x0D, 0x20): raise SystemExit(f'{k} {r[k]}: 0 (none), 0x0B Sword, 0x0D Blade or 0x20 Mace (rogan_joins.h RJ_ITEM_OF)')
+    for k in ('skill1_type', 'skill2_type', 'skill3_type'):         # rogan_joins.h RJ_SLOT_OF, RJ_SPECIAL_OF: the specials of the three types
+        if v[k] not in (0, 0x0B, 0x0D, 0x20): raise SystemExit(f'{k} {r[k]}: 0 (none), 0x0B Sword, 0x0D Blade or 0x20 Mace (rogan_joins.h RJ_SLOT_OF, RJ_SPECIAL_OF)')
     return v
 
 
