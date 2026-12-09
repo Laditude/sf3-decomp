@@ -11,6 +11,7 @@
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), its resistances */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
+#include "spell_pack.h"     /* OPT_SPELL_PACK: spell_pack_fx_level, the level a new level's animation shows (x013_fx_code) */
 #include "cart_test.h"      /* OPT_CART_CODE_TEST: the cartridge code block's test function (x013_turn_end) */
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 4): SPX_*, a spell's behaviour id, look, split flag and after-hit status */
 
@@ -601,13 +602,16 @@ ORIG(0x0608288C) s32 x013_defence_pierce(s32 unit)
     return U_DEFENSE(s3_unit_record(ACT_TARGET)) * 30 / 100;
 }
 
-/* a spell's effect code: table 0x06087A58 of 45 {u8 spell, u8 level, u16 code}, else spell | level << 8 */
+/* a spell's effect code: table 0x06087A58 of 45 {u8 spell, u8 level, u16 code}, else spell | level << 8.
+ * OPT_SPELL_PACK: a level the spell pack added is looked up as the level whose animation it shows (spell_pack.h, the CSV's
+ * anim_level), so a new level 3 or 4 gets an existing level's code, never a variant its EFFECT.BIN block was not written for */
 ORIG(0x06086978) u32 x013_fx_code(const spell_t *pair)
 {
     const u8 *t = (const u8 *)0x06087A58;
     u32 code = 0;
     s32 i;
     spell_t mapped[2];
+    spell_t shown[2] __attribute__((unused));   /* outside the #if: the PC turns option blocks into if blocks */
     if (OPT(EXTENDED_SPELLS) && pair[0] >= SPELL_NEW_FIRST) {
         /* OPT_EXTENDED_SPELLS (phase 4, EXTENDED_SPELLS.md 6): a new spell plays the look of its animation spell at the animation level its own
          * level names, so the effect word is one the game already makes (X014's slot lookup reads its low byte) */
@@ -615,6 +619,11 @@ ORIG(0x06086978) u32 x013_fx_code(const spell_t *pair)
         mapped[1] = SPX_ANIM_LV(pair[0], pair[1]);
         pair = mapped;
     }
+#if OPT_SPELL_PACK
+    shown[0] = pair[0];
+    shown[1] = (spell_t)spell_pack_fx_level(pair[0], pair[1]);
+    pair = shown;
+#endif
 #ifdef PLATFORM_PC
     /* OPT_WIDE_SPELLS: the word keeps the low byte; the full id goes where X014 and X044's slot lookup reads it (wide_spells.h) */
     if (OPT(WIDE_SPELLS)) PC_SPELL_FXID = pair[0];
@@ -2752,7 +2761,9 @@ ORIG(0x0608418C) void x013_spell_damage(void)
  * it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message 0x8F3,
  * command 64; option PD_SPELL68_CHECK: through 0x06085D00 with no terrain test), Acid Breath (36) status 53 down, Panic
  * (48) Confuse at level 1, Black Breath (57) at level 0; option FIX_BLAZE_THAW: Blaze (1) clears the target's frozen feet;
- * option FIRE_THAW: any fire spell (element 1) does too; option SNOW_FREEZE: an ice spell freezes a non-flier on snow */
+ * option FIRE_THAW: any fire spell (element 1) does too; option SNOW_FREEZE: an ice spell freezes a non-flier on snow;
+ * option SPELL_PACK (the owner's SPL8 A, 6 Dec 2026): Drain's new level 2 takes HP as level 0, level 3 MP as level 1
+ * (OPT_ as an expression: the off build folds to the original compares) */
 __attribute__((optimize("no-bit-tests")))
 ORIG(0x0608443C) void x013_spell_hit(void)
 {
@@ -2764,13 +2775,13 @@ ORIG(0x0608443C) void x013_spell_hit(void)
         return;
     }
     if (BEH == 16) {
-        if (ACT_LEVEL == 0) {
+        if (ACT_LEVEL == 0 || (OPT_SPELL_PACK && ACT_LEVEL == 2)) {
             if (ACT_AMOUNT > U_HP(rt)) ACT_AMOUNT = U_HP(rt);
             x013_cmd3(23, 0x8D8, ACT_AMOUNT);
             x013_cmd3(40, ACT_ATTACKER, ACT_AMOUNT);
             return;
         }
-        if (ACT_LEVEL == 1) {
+        if (ACT_LEVEL == 1 || (OPT_SPELL_PACK && ACT_LEVEL == 3)) {
             if (ACT_AMOUNT > U_MP(rt)) ACT_AMOUNT = U_MP(rt);
             x013_cmd3(28, 0x8DA, ACT_AMOUNT);
             x013_cmd2(2, 0x20F);
@@ -2847,7 +2858,7 @@ ORIG(0x06084650) void x013_spell_attack(void)
             continue;
         }
         x013_spell_damage();
-        if (BEH == 16 && ACT_LEVEL == 1) {
+        if (BEH == 16 && (ACT_LEVEL == 1 || (OPT_SPELL_PACK && ACT_LEVEL == 3))) {
             /* Drain's MP level: a target with MP skips the rest (the disc's 0x060846CC branches over the halving, the
              * mark and the snapshot HP change: nothing is taken off its HP); one without has no effect (7 Dec 2026: the
              * else used to bind to the whole test, so the MP drain halved, marked and took HP off the snapshot) */

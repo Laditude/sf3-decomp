@@ -712,6 +712,34 @@ yes stores it as an ordinary weapon, no keeps it. A quick version with no balanc
 upgraded weapons list, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the Premium Disc (they keep their own, old forge). The labels
 are four lines the build puts into the text banks.
 
+## Spell pack: the game's own spells (6 Dec 2026; Mods, planned, 4MB only)
+
+The first part of the spell pack: your Spells sheet's values for spells the game already has. Confuse gets a level 3; Soul Steal,
+Chaos Gate, Inferno, Thunder Breath and Acid Breath get levels 3 and 4; Fire Breath and Blizzard Breath get a level 4. A new level
+shows the animation of the spell's level 2 (the two breaths' level 4 already has a look of its own). Drain gets levels 3 and 4 (your
+answer to SPL8): level 3 takes HP as level 1 does, level 4 takes MP as level 2 does, each with that level's look. Soul Steal level 1 reaches only
+the next square and does 8 damage, level 2 hits one target for 10; Aura level 4 costs 25 MP. Berserk and Attack become Fire, Resist
+Earth, Sleep Ice, Dispel Light and Support Lightning: these spells work by luck, so the element changes nothing in play today. The
+monsters cast the same spells, so the Skull Mage, the Necromancer and Marky cast the new Soul Steal levels 1 and 2. Nobody learns the
+new levels 3 and 4 yet: a later part of the spell pack gives them out. Not in it yet: the starred rows of the sheet (question SPL1)
+and the Poison element changes (the Poison element item). 4MB only: the builder warns when the
+cartridge isn't chosen, like the other cartridge items. The values live in data/spells/spell_pack_changes.csv (only the ones that
+differ from the game); tools/data/spell_pack.py makes the engine's files from it and `--sheet` compares the result with your sheet.
+
+## Poison element (6 Dec 2026; Mods, planned: Developer Template only; 4MB only)
+
+A part of the spell pack. The game has room for an eighth element that nothing used; this mod makes it **Poison**. Charm, Demon King,
+Antidote and Acid Breath become Poison spells, for your characters and for monsters alike. A unit's Poison resistance lowers Poison
+damage the way the other resistances lower theirs; it does not change the chance of being poisoned. Every class and monster gets a
+Poison resistance worked out from its own: the average of its Dark, Wind and Ice resistances, rounded to the nearest percent (the
+build reads them from your discs). Most values are small, from -27 to 27; a unit that resisted Dark (for Demon King) or Fire (for
+Acid Breath) but not Poison takes more from those two spells than it did. A game saved before the mod gets it too: when the save
+loads, each character's Poison resistance is worked out the same way. With **Resistance icons** on, the status page's MAGIC tab has an eighth column for Poison; its icon
+is the game's own Poison status skull in green, sized like the other element icons (the build makes it from your Scenario 3 disc).
+With the **HQ Bestiary** on, its resistance row has a Poison column too (the same icon), and a monster's record shows "Psn" beside the
+other elements. The new Poison spells (Transference, Miasma, Bubonic Rot, Toxic Spray) come with the spell expansion later. Like the
+whole spell pack it is for builds with the 4 MB RAM cartridge: without the cartridge target the builder warns and offers it.
+
 ## Spell looks (6 Dec 2026; Mods, planned, 4MB only)
 
 **Spell looks (4MB only)** lets a spell show another spell's effect in other colours, sizes or places, the way your Spells sheet
@@ -779,7 +807,7 @@ cartridge, which is estimated at one to two seconds shorter for each combat afte
 points; the changed timing can make random events differ. The first read of every file is as slow as before.
 
 - **It needs the cartridge.** The plan marks the build as needing the 4 MB RAM cartridge; with the no-cartridge target it warns that the tweak
-  would do nothing and offers the cartridge target. A build with the tweak on a console without the cartridge (or with the 1 MB one) plays exactly as
+  is made for builds with the cartridge and offers the cartridge target. A build with the tweak on a console without the cartridge (or with the 1 MB one) plays exactly as
   without it, boot included. In an emulator, turn the 4 MB RAM cartridge option on; save states made with it need it on to load.
 - **Items that need the cartridge are refused without it (6 Dec 2026).** On the no-cartridge target the plan refuses (a red message with a one-click "cartridge target" fix, and Build stays off) any item that would break without the cartridge: the cartridge test block, an Extended specials list of 120 or more, and later the spell pack and the skill tree. This cache is the exception: it only does nothing without the cartridge, so it keeps its warning. One shared start-up sets the cartridge up at the boot whenever any such item is on. If such a disc is started on a Saturn (or emulator) without the cartridge anyway, it goes back to the Saturn's system menu at once, before the title, instead of crashing later in play (7 Dec 2026); the read cache alone still starts without the cartridge.
 - **Not tested on real hardware.** The cartridge's set-up (its ID check, its start word and the SCU's A-bus registers, from Sega's

@@ -134,7 +134,9 @@ frames in one texture, its frames' times), the stats, Magic (spells 30 apart, ce
 icon's bottom right; a spell the disc leaves without a picture, 2 colours at most, gets the placeholder: a dark tile,
 a grey edge, a ?), Equipment (slots 236 / 261 / 286: the weapon, the accessory, the drop when it isn't worn; the d on
 the drop), the resistances (the element spells' icons: Blaze, Freeze, Spark, Tornado, Golem's, Shining, Soul Steal:
-Earth between Wind and Light as on the record's MAGIC row, the user, 16 Nov).
+Earth between Wind and Light as on the record's MAGIC row, the user, 16 Nov). With POISON_ELEMENT (7 Dec 2026, the owner's
+round 95, 2A) an eighth column, Poison (the row's +0x13), under the Poison element icon (the text bank's icon block: the
+status page's; the word "Psn" without it): eight columns of 38 from x 8; and the record's MAGIC row an eighth word "Psn".
 The record (A or C): portrait, movement type, WEAK TO (up to 3), the page, the tabs, the description line; left /
 right the tabs, up / down the spell or item, B back. X003's shading darkens RGB sprites on a whole line between shaded
 windows, so the windows on the pictures' lines are kind 2 with the body drawn as two half-transparent polygons.
