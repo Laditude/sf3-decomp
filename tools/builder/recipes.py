@@ -1522,7 +1522,7 @@ RECIPES = {
 def server_patch_state():
     """the translation's patch folder is linked (the settings' folder, else the default one: discs.patch_folder 'ok')"""
     s = app_paths.load_settings()
-    return discs_mod.patch_folder(s.get('patch_folder') or app_paths.default_patch_folder()).get('state') == 'ok'
+    return discs_mod.patch_folder(app_paths.effective_patch_folder(s)).get('state') == 'ok'
 
 
 def _gen_dir(job, ctx):
