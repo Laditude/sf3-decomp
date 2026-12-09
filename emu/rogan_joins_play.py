@@ -160,11 +160,14 @@ def play_departure(r, g, a):
     h = r.h
     last_c = last_t = None
     seen, pages, joined_at, curves = [], [], None, {}
+    f518 = g.flag(0x518)
     before = desc(g.rec(41))
     O.say(f'before the scene: flags 0x518 {g.flag(0x518)} 0xFBD {g.flag(0xFBD)}; nibble 41 {g.nib(41)}; record 41: {before}')
     end = None
+    pre = (h.read(0x06078000, X033_LEN), 0)                       # the module region as the scene starts (rgn5: what the load will replace)
     for k in range(a.play):
         r.run(1, tap(k) if k > 100 else ())
+        if joined_at is None and k % 4 == 0: pre = (h.read(0x06078000, X033_LEN), k)
         c, t = h.r32(COUNTER), N.text_state(h)
         if c != last_c:
             last_c = c
@@ -180,9 +183,14 @@ def play_departure(r, g, a):
             joined_at = k
             O.say(f'frame {k}: flag 0xFBD set; nibble 41 {g.nib(41)}; record 41: {desc(g.rec(41))}')
             O.say(f'   Rogan {g.unit(ROGAN_U)} Medion {g.unit(MEDION)}; Rogan faces Medion: {g.bearing_ok(ROGAN_U, MEDION)}')
+            h.save_state(os.path.join(a.out, 'joined.state'))
+            now = h.read(0x06078000, X033_LEN)
+            dif = [i for i in range(X033_LEN) if now[i] != pre[0][i]]
+            O.say(f'   REGION 0x06078000..+{X033_LEN:#x}: the last look before the join (frame {pre[1]}) against now: {len(dif)} bytes differ' + (f', first {[hex(0x06078000 + i) for i in dif[:8]]}' if dif else ' (the module there was X033 already; the load replaced it by itself)'))
+            a.region_diff = len(dif)
             r.run(20); r.shot('join_stance')
-            curves.update(read_curves(h))
-            O.say(f'   class rows read from the loaded X033 (0x06079030): {{ {", ".join(f"{k}: {v[:16]}.." for k, v in curves.items())} }}')
+            curves.update(read_curves(h)); curves['spread'] = spread(h)
+            O.say(f'   class rows read from the loaded X033 (0x06079030): {{ {", ".join(f"{k}: {v[:16]}.." for k, v in curves.items() if isinstance(v, str))} }}')
         if joined_at is not None and k in range(joined_at + 60, joined_at + 2000, 150):
             O.say(f'frame {k}: Rogan faces Medion: {g.bearing_ok(ROGAN_U, MEDION)}')
             r.shot(f'after_join_{k - joined_at}')
@@ -190,6 +198,7 @@ def play_departure(r, g, a):
         if w and w[1] != 160:
             end = k; O.say(f'frame {k}: the scene is over, next scene {w[1:3]}'); break
         if k % 1000 == 0: r.shot(f'progress{k}')
+    a.f518 = f518
     return seen, pages, joined_at, end, curves
 
 
@@ -203,6 +212,32 @@ def read_curves(h):
         out[(b[0], b[1])] = bytes(b[2:42]).hex()
         p += 123
     return {f'{c}/{k:#x}': out.get((c, k), 'missing') for c, k in ((41, 0x35), (53, 0x35), (41, 0x5E), (53, 0x5E), (25, 0x02))}
+
+
+TARGET = (42, 0, 46, 26, 14)                      # data/rogan_curves.csv target_l5: HP MP attack defence agility at level 5 (base stats)
+X033_LEN = 0x5C00                                 # the part of X033 at 0x06078000 compared before and after the scene's load (code, class rows, start rows)
+
+
+def spread(h, levels=4):
+    """(rgn5) from Rogan's Commander row (41, 0x35) in the loaded X033 (0x06079030): per stat the first value (curve point 1), and the lowest and
+    highest sum of the game's `levels` level-ups (x033_growth_promoted over levels 1-4: trunc((((c2 - c1) << 6) + a + b) / 256), a and b
+    0 .. 127), and the exact mean -> [(point 1, lowest end value, highest end value, mean end value)] for HP MP attack defence agility"""
+    p, row = 0x06079030, None
+    for _ in range(200):
+        b = h.read(p, 123)
+        if b[0] == 0xFF: break
+        if (b[0], b[1]) == (41, 0x35): row = bytes(b)
+        p += 123
+    if row is None: return None
+    out = []
+    for i in range(5):
+        c = row[2 + 8 * i:10 + 8 * i]
+        d = (c[2] - c[1]) << 6
+        tr = lambda v: -((-v) // 256) if v < 0 else v // 256
+        lo, hi = tr(d), tr(d + 254)
+        tot = sum(tr(d + x + y) for x in range(128) for y in range(128)) / 16384
+        out.append((c[1], c[1] + levels * lo, c[1] + levels * hi, c[1] + levels * tot))
+    return out
 
 
 def battle_223(r, g, a):
@@ -235,6 +270,7 @@ def main():
     ap.add_argument('image'); ap.add_argument('out')
     ap.add_argument('--mode', default='departure')
     ap.add_argument('--slot', default='SFORCE32_26')
+    ap.add_argument('--name-only', action='store_true', help='SYNTHETIC: record 41 left with only its name before the scene (a fresh S2 game)')
     ap.add_argument('--clear-joined', action='store_true')
     ap.add_argument('--clear-saved', action='store_true')
     ap.add_argument('--state', default='', help='a loaded.state of an earlier run of this script on the same image')
@@ -251,25 +287,36 @@ def main():
     ok = walk_to_departure(r, g, a)
     check(ok, 'the real exits reached the departure (scene 160 entry 5)')
     if not ok: return finish(a)
+    if a.name_only:
+        r.h.write(CHARS + 0xB0 * 41 + 14, bytes(0xB0 - 14))
+        O.say(f'SYNTHETIC: record 41 cleared but for its name (a fresh S2 game: rgn2 pitfall 4): {desc(g.rec(41))}')
+    a.region_diff = None
     seen, pages, joined_at, end, curves = play_departure(r, g, a)
     check(end is not None, 'the departure scene ran to its end (the next scene started)')
     O.say(f'after: flags 0x518 {g.flag(0x518)} 0xFBD {g.flag(0xFBD)}; nibble 41 {g.nib(41)}; record 41: {desc(g.rec(41))}')
-    if a.mode == 'departure':
+    if a.mode in ('departure', 'fresh'):
         check(0x9B9 in seen and 0x9BA in seen and seen.index(0x9B9) < seen.index(0x9BA), 'the counter showed 0x9B9 then 0x9BA')
         texts = ' '.join(t for _, t in pages)
         check(any(c == 0x9B9 for c, _ in pages) and any(c == 0x9BA for c, _ in pages), f'both lines were on screen (pages waited at counter 0x9B9 and 0x9BA)')
         check(g.flag(0xFBD) == 1, 'joined flag 0xFBD set')
-        O.say('growth curves: NOT checked here (rgn4: the scene loads no X033 any more, the S2 file 0x174 is the promotion screen; the rows are checked offline, tools/data/rogan_curves.py; open: whether the S2 own class rows are the ones the curves pass edits)')
-        O.say('UP tier: Rock (character 25, Warrior 0x02) is the data/rogan_curves.csv source; Rogan has no unpromoted class row, nothing reads it')
         check(g.nib(41) != 0, f'Rogan in a force (nibble {g.nib(41)})')
+        check(g.flag(0x518) == a.f518 == 1, f'flag 0x518 unchanged ({a.f518} before the scene, {g.flag(0x518)} after)')
+        check(a.region_diff == 0, f'X033 region 0x06078000..+{X033_LEN:#x}: the scene load changed {a.region_diff} bytes (0 = the same module was there)')
         b = g.rec(41)
         check(b[0x78] == 0x35 and b[0x13] == 5, 'record 41: class 0x35 Commander, level 5')
-        check(struct.unpack_from('>H', b, 0x10)[0] == 42 and b[0x14] == 60 and b[0x15] == 26 and b[0x16] == 14, 'record 41: HP 42 / attack 60 / defence 26 / agility 14')
+        check(b[0x95] == 0, f'record 41: EXP 0 ({b[0x95]})')
+        sp = curves.get('spread')
+        vals = [struct.unpack_from('>H', b, 0x10)[0], b[0x12], b[0x14], b[0x15], b[0x16]]
+        O.say(f'LEVEL-5 STATS (base, after four level-ups of the game): HP {vals[0]} MP {vals[1]} attack {vals[2]} defence {vals[3]} agility {vals[4]}; target {list(TARGET)}; mean of the shifted row {[round(x[3], 2) for x in sp] if sp else None}; possible range {[(x[1], x[2]) for x in sp] if sp else None}')
+        check(sp is not None and all(sp[i][1] <= vals[i] <= sp[i][2] for i in range(5)), 'record 41: each base stat within the random spread of the shifted row (level 1 point + four level-ups)')
+        check(b[0x17] == 6 and b[0x18] == 5 and b[0x0F] == 1, f'record 41: move {b[0x17]} luck {b[0x18]} sex {b[0x0F]} from the class row (6 / 5) and the CSV (1)')
+        check(struct.unpack_from('>HHH', b, 44)[0] == 5 and struct.unpack_from('>H', b, 48)[0] == 0x55, 'record 41: gear Broad Sword 0x05, Healing Drop 0x55 (the CSV)')
         pts = {b[98 + 4 * k]: (b[99 + 4 * k], struct.unpack_from('>H', b, 100 + 4 * k)[0]) for k in range(4)}
         check(pts.get(0x0D, (0, 0))[1] == 250 and pts.get(0x0B, (0, 0))[1] == 70 and pts.get(0x20, (0, 0))[1] == 40, f'weapon experience Blade 250 / Sword 70 / Mace 40 ({pts})')
         lv = {b[98 + 4 * k]: b[99 + 4 * k] for k in range(4)}
         check(lv.get(0x0B) == 1 and lv.get(0x0D) == 3 and lv.get(0x20) == 0, f'weapon skill levels Sword 1 / Blade 3 / Mace 0 ({lv})')
         check(b[56:68] == bytes([0x19, 0, 0, 0x27, 0x28, 0x29, 0, 0, 0, 0, 0, 0]), f'specials unlocked: Sword 0x19, Blade 0x27-0x29 ({b[56:68].hex()})')
+        O.say('UP tier: Rock (character 25, Warrior 0x02) is the data/rogan_curves.csv source; Rogan has no unpromoted row, nothing reads it')
         h = r.h
         fin = g.bearing_ok(ROGAN_U, MEDION)
         O.say(f'at the end Rogan faces Medion: {fin}')
