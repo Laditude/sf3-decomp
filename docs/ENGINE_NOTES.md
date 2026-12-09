@@ -2070,6 +2070,25 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   or at which status its level gives: `x012_ai_status` skips a target with Confuse (+0x9F) already, not Illusion (+0xA0), so a
   level-1 caster may Illusion the same unit again; and against a luck-9 target the tables give Sleep, Charm and level-2 Confuse chance 0
   (*0x06087264 row 9: 0, 0), a cast that can't land. Both are S1's rule as it was; neither is changed here (the owner's call).
+- (code, 6 Dec 2026, branch status-caster-targets) **Status casters skip a primary target the status can't land on** (the owner's round 94 XS7: "It should skip
+  targets who A) already have the status, B) are immune to the status, but only primary target - if the secondary targets are immune it should still cast on
+  main"). In `x012_ai_status` (S1's rule, under FIX_STATUS_CASTERS, so FIX_STATUS_CASTERS_ALL's monsters too; no new switch, off byte-identical) the candidate
+  `list[j]` is the primary target: the spell's area round it (`x012_list_spell_targets`) is never looked at, as before. After the old "already has it" test
+  the new inline `x012_status_can_land(r, id, lv)` (always_inline, in the rule's slot, ~190 bytes) skips the candidate when: (1) its record +0x45 bit 1 (can't be
+  hit; X013's effect loop 0x06085A18 skips such a unit) is set; (2) the spell can't land by the game's own tables, read from the luck level of the record's
+  current luck +0x89 (0-9; the friendship luck bonus X013's `x013_luck_level` adds for a character is NOT added here, so a unit it misjudges is only cast on, as
+  before): Sleep (14, X013 status 54) and Charm (15, status 60) take the row {chance, amount} of *0x06087264, Sleep also needing amount > 0 (X013 returns on
+  amount 0), Dispel (12, status 57) the row of *0x06087260 with chance and amount > 0 and max MP (+0x12) not 0, Confuse (13, `x013_confuse`) the row of
+  *0x06087264 at level 2 (OPT_PD_CONFUSE_LEVELS: levels above 0) else of *0x0608725C; a roll of 1-100 above the chance resists, so chance 0 never lands, but a
+  level-2 cast that fails still lands as Illusion when its row's amount isn't 0 and the roll is under level 0's chance, so level 2 counts as landable when level
+  0's chance is above 1 and the amount isn't 0; Slow (8, status 53) has no roll. On the disc's tables (Sleep / Charm / L2 Confuse chance 100, 80, 74, 68, 62,
+  56, 50, 45, 40, then 0 at luck 9; level 0 Confuse 100, 95 ... 70, 60 at luck 9 with amount 1) the one hard case is **luck 9: Sleep, Charm and level-2
+  Confuse are skipped, level-1 Confuse (Illusion) is not**, and Dispel against a unit without MP. (3) **Illusion counts as Confuse's level 1 effect**: a level-1
+  Confuse (Illusion, +0xA0) skips a target that has Illusion; a level-2 cast (full Confuse +0x9F) still goes on a target that has only Illusion (the stronger
+  effect isn't on it), and any Confuse skips a target that has +0x9F as before. When no primary is left the rule returns 0, the next action slot or (for
+  FIX_STATUS_CASTERS_ALL's slot) the damage spell, as before. *The "most difficult AI" majority rule* (cast only when most units in the area can take it) is not
+  built: it belongs to a later difficulty option; it would hook in at the same line, as a count over `x012_list_spell_targets`' targets (act + 4, count
+  act[3]) before `act[0] = 1` is written, with the primary check kept first.
 - (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
   (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
   entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
@@ -8116,3 +8135,16 @@ For the owner's XS8 (a Difficulty Tweak so enemies read post-friendship values).
 - **Frozen-seed sound artifact (state 4, 5, 8, 15 of the lockstep)**: E48's crackle sound 0x248 is rolled by `s1st_random(100) <= 39` then `<= 59` every frame of its frame task (e48.c `ef_sound_every(0x248, 15)`), so with `--freeze-rng` (the seed reset every frame) a draw gets the number of its place among the frame's random calls and the C run's other timing moves which frame rolls: the same sounds in another order (0x248 against 0x218 at frames 3030/3034, state 4) or one more or fewer 0x248 at an effect's last frame (state 8: one at 4654, the effect ends 4655). The multiset of sound commands is equal in states 4 and 15 (`diag_sound` plays both runs and lists them in order).
 
 XS5 (8 Dec 2026): the all-in-one's Dark Rapier row. The bank's appended item rows (ids 300-317, X002 BANK_ITEM_ROWS, 24 bytes at 0x0602D38C - 24 * 18) are the source discs' own rows, and an item's modifier of kind 18 holds that disc's special id. Unified ids differ from the disc's only for S1's 0x26 (Demon Call = unified 0x101; unified 0x26 is Das Ende), S2's 0xC4 (0x100 Flame Prison) and 0xC5 (0xE5 Frost Blade); of the 18 appended items only the Dark Rapier (S1 record 0x7D, {18, 0x26}) and the Pulsar Shot ({18, 0x85}, same in both) carry kind 18. Measured on the Definitive image spv1 (main, 8 Dec): the row's bytes 14-21 are `0f 1e 03 05 13 05 12 26` = {15,30},{3,5},{19,5},{18,0x26}: the unit's +0xAE read 0x26 (Das Ende in the unified table), never 0x101. x002_recompute reads kind 22 only with the switch on, and only a row the build wrote carries it.
+
+## The specials block's steps: 16 / 63 / 75 / 136 / 331 / 526 (code + sh2emu, 8 Dec 2026; branch specials-steps)
+
+The owner's round 34 (24 Nov) asked for a RAM-only 16-named step and 63 / 75, 124 / 136, 319 / 331, 514 / 526 with and without the full weapon table.
+Measured from the block's own layout (`specials_block.py` `STEPS`, not typed): with a 32 B header and the 384 B of characters' bits, a named special
+is 42 B and the weapon table of 256 rows 512 B, so 16 named = 1,088 B (1,600 B with the table), 3,200 B of room in the 3,584 B block = 75 named (63 with
+the table), and the cartridge's 3 / 7 / 11 sectors = 136 / 331 / 526 (124 / 319 / 514). Engine: `OPT_SPECIALS_RAM` 1 / 2 set `SPEC_BLOCK_BYTES` to 0x440 / 0x640
+and nothing else; `SPB_CHAR_HI` follows; every reader already took offsets from the block's header or `SPB_CHAR_HI`. The weapon-table "reservation" is
+the writer's (`--table`: 512 B for the weapon part, animations after it), checked against the room; the engine reads the part by its offset either way.
+What the exact caps do not say: the weapon rows (2 B) and animation rows (6 B) come out of the spare room, so a build with Demon Call (one of each, 8 B)
+holds 15 named in the 16 step. Learned while writing the builder side: the old rule compared a mod count with a fixed `fits` number and left the game's own
+specials out of the count (the Definitive's 2); the picks are now exact bytes (`catalog.specials_step_need`), and a full-table step is the player's pick
+only (the lean step of the same size always holds what the table one does).

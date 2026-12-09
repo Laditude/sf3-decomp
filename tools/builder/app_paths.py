@@ -82,14 +82,28 @@ def default_discs():
         sys.path.pop(0)
 
 
+def env_patch_folder():
+    """SF3_PATCH_FOLDER (9 Dec 2026, a run without the page, SF3PC's installer): the translation's Patches folder, or the folder
+    above it (discs.patch_folder takes either), that is used before the settings' patch_folder; '' when not set"""
+    return os.path.expanduser(os.environ.get('SF3_PATCH_FOLDER', '').strip().strip('"'))
+
+
 def default_patch_folder():
-    """the SF3 Translation Project's Patches folder (emu/paths.py WIZARD), when the app runs from the repo; none with
-    SF3_NO_DEV_DISCS=1 (SF3PC, 28 Nov 2026: an install uses only the Patches folder the player gives, none when none)"""
+    """the SF3 Translation Project's Patches folder: SF3_PATCH_FOLDER when set, else (emu/paths.py WIZARD) the developer's, when
+    the app runs from the repo; none with SF3_NO_DEV_DISCS=1 and no variable (SF3PC, 28 Nov 2026: an install uses only the
+    Patches folder the player gives, none when none)"""
+    if env_patch_folder(): return env_patch_folder()
     if not REPO or _no_dev_defaults(): return ''
     w = os.environ.get('SF3_WIZARD') or os.path.normpath(os.path.join(REPO, '..', '..', 'Translator', 'SF3Translation',
                                                                        'SF3PatchWizardV25.1'))
     p = os.path.join(w, 'Patches')
     return p if os.path.isdir(p) else ''
+
+
+def effective_patch_folder(settings=None):
+    """the translation's patch folder a build uses: SF3_PATCH_FOLDER, else the settings' patch_folder, else default_patch_folder()"""
+    s = settings if settings is not None else load_settings()
+    return env_patch_folder() or s.get('patch_folder') or default_patch_folder()
 
 
 # ---------------------------------------------------------------------------------------------------------------

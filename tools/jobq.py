@@ -468,7 +468,10 @@ def _entry(a, name, cmd, slots, after, if_ok, weight=None):
     if getattr(a, 'mem', None) is not None: j['mem'] = a.mem
     if a.idle_timeout is not None: j['idle_timeout'] = a.idle_timeout
     if a.max_time is not None: j['max_time'] = a.max_time
-    if a.tools: j['tools'] = os.path.abspath(a.tools)
+    if a.tools:
+        j['tools'] = os.path.abspath(a.tools)
+        if not os.path.isdir(j['tools']):           # (9 Dec 2026) refused at add, not found by the runner
+            sys.exit(f'--tools {a.tools}: no such folder ({j["tools"]}); in Bash quote Windows paths or use D:/... forms')
     if getattr(a, 'priority', 0): j['priority'] = a.priority
     if getattr(a, 'io', None): j['io'] = a.io
     return j
@@ -549,6 +552,22 @@ def say(msg):
 EXEC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jobq_exec.py')   # every job runs through it (26 Nov)
 
 
+def others_idle(locks):
+    """(9 Dec 2026, the owner: "Borrow when idle") the Shining Wisdom / Holy Ark sessions run nothing: no emulator lock
+    (emu.N: "pid label time") in their locks folder belongs to a live process. A missing folder counts as busy."""
+    try:
+        names = [n for n in os.listdir(locks) if n.startswith('emu.')]
+    except OSError:
+        return False
+    for n in names:
+        try:
+            pid = int(open(os.path.join(locks, n), encoding='utf-8', errors='replace').read().split()[0])
+        except (OSError, ValueError, IndexError):
+            continue
+        if alive(pid): return False
+    return True
+
+
 def read_rc(name):
     """the exit code jobq_exec.py left for a job, or None"""
     try:
@@ -596,6 +615,7 @@ def run(a):
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
     limits_seen = None
+    eff_seen = None
     while True:
         # (3 Dec 2026, the owner: less load on the P: drive) Work/jobq/limits.json, if present, overrides --budget,
         # --io-max and --target while the runner runs: {"budget": 4, "io_max": 1, "target": 70}; no restart needed
@@ -610,6 +630,14 @@ def run(a):
                 if isinstance(lim, dict) and k in lim:
                     setattr(a, k, type(getattr(a, k))(lim[k]))
             say(f'limits: budget {a.budget}, io-max {a.io_max}, target {a.target:.0f}' + (' (limits.json)' if lim else ''))
+        # (9 Dec 2026, the owner: "Borrow when idle") limits.json "borrow": N cores more while the Shining Wisdom / Holy Ark
+        # sessions run nothing ("borrow_locks": their emulator locks folder); new starts drop back to the budget as soon as
+        # one of their jobs holds a lock (running jobs finish)
+        borrow = int(lim.get('borrow', 0)) if isinstance(lim, dict) else 0
+        eff = a.budget + (borrow if borrow and others_idle(lim.get('borrow_locks', 'D:/ShiningWisdom/locks')) else 0)
+        if eff != eff_seen:
+            say(f'budget now {eff}' + (f' (borrowing {eff - a.budget}: Shining Wisdom / Holy Ark idle)' if eff > a.budget else ''))
+            eff_seen = eff
         cpu = cpu_percent()                            # measured outside the lock (3 s)
         with edit() as jobs:
             byname = {}
@@ -706,7 +734,7 @@ def run(a):
                 # image build to end, so with 7 slots no 1-slot emulator test could start beside that build. A kept job
                 # that also waits for the disk can only start once a running disk-heavy job ends and frees its slots:
                 # jobs behind it may use those slots meanwhile (reserve_frees), never more than the budget)
-                if used + j['slots'] > a.budget or used + j['slots'] + reserve - reserve_frees > a.budget:
+                if used + j['slots'] > eff or used + j['slots'] + reserve - reserve_frees > eff:
                     if not reserve:
                         t = blocked.setdefault(j['name'], now)
                         if now - t >= RESERVE_AFTER:
@@ -783,8 +811,16 @@ def run(a):
                 # itself, being one of the port and data tools the cache stamps hash (b2026a26 tried, reverted)
                 if jenv is not env and not env.get('SF3_DISC'):
                     jenv['SF3_DISC'] = os.path.join(os.path.dirname(os.path.normpath(WORK)), 'SF3Sync', 'GS-9203_V1.001.bin')
-                p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=jenv, stdout=lf,
-                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                try:
+                    p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=jenv, stdout=lf,
+                                         stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                except OSError as e:
+                    # (9 Dec 2026) a job that can't start fails alone: a --tools path mangled by a shell ('D:\SF3Sync\wt\x'
+                    # in Bash -> 'SF3Syncwtx' under the current folder) stopped the whole runner with NotADirectoryError
+                    lf.write(f'# jobq: could not start: {e}\n'.encode()); lf.close()
+                    pending_mem -= need
+                    finish(j, 'failed', f'could not start: {e}', -1)
+                    break
                 procs[j['name']] = p; logs[j['name']] = lf
                 j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = p.pid
                 j['pid_ctime'] = proc_ctime(p.pid)
@@ -793,7 +829,7 @@ def run(a):
                 running.append(j); used += j['slots']; cpu += est
                 if is_heavy(j): heavy_run += 1; shared_mark_start(j['name'])
                 if is_pc_peak(j): pc_run += 1
-                say(f'start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%, tools {commit}'
+                say(f'start {j["name"]} ({j["slots"]} slots, {used}/{eff} used, cpu ~{cpu:.0f}%, tools {commit}'
                     + (f', {behind} behind main' if behind else '') + ')')
                 last_start = now
                 break                                          # one start per pass (START_GAP)
@@ -812,7 +848,8 @@ def prio(a):
     """set the priority of the named jobs that are still queued (the latest of each name)"""
     with edit() as jobs:
         byname = {}
-        for j in jobs: byname[j['name']] = j
+        for j in jobs:   # (9 Dec 2026) the latest QUEUED job of a name wins over a later ended one of the same name
+            if j['state'] == 'queued' or byname.get(j['name'], {}).get('state') != 'queued': byname[j['name']] = j
         for n in a.names:
             j = byname.get(n)
             if not j or j['state'] != 'queued':
@@ -820,6 +857,21 @@ def prio(a):
             if a.n: j['priority'] = a.n
             else: j.pop('priority', None)
             print(f'{n}: priority {a.n}')
+
+
+def drop(a):
+    """(9 Dec 2026) mark the named jobs that are still queued as dropped, with a reason (a job a newer one supersedes); the
+    runner never starts a dropped job, and jobs chained to it with --if-ok are dropped by the runner in turn"""
+    with edit() as jobs:
+        byname = {}
+        for j in jobs:   # (9 Dec 2026) the latest QUEUED job of a name wins over a later ended one of the same name
+            if j['state'] == 'queued' or byname.get(j['name'], {}).get('state') != 'queued': byname[j['name']] = j
+        for n in a.names:
+            j = byname.get(n)
+            if not j or j['state'] != 'queued':
+                print(f'{n}: ' + ('unknown' if not j else j['state'] + ', not queued')); continue
+            j['state'] = 'dropped'; j['ended'] = time.strftime('%H:%M:%S'); j['note'] = 'dropped: ' + (a.why or 'by hand')
+            print(f'{n}: dropped')
 
 
 def wait(a):
@@ -862,6 +914,7 @@ def main():
     p.add_argument('--io', choices=('heavy', 'light'), help='disk use: heavy jobs run at most --io-max at a time (default: by the command: image builds, fitchecks)')
     p.add_argument('--priority', type=int, default=0, help='higher starts first among ready jobs (default 0; the nightly run -1)')
     p = sub.add_parser('prio'); p.add_argument('n', type=int); p.add_argument('names', nargs='+')
+    p = sub.add_parser('drop'); p.add_argument('names', nargs='+'); p.add_argument('--why', default='')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
     p.add_argument('--min-free-gb', type=float, default=4.0, help='commit kept free (GB; physical: PHYS_FLOOR)')
     p.add_argument('--io-max', type=int, default=2, help='most disk-heavy jobs (image builds, fitchecks) running at once; others are not held back')
@@ -891,6 +944,7 @@ def main():
         add(a, [sys.executable if cmd[0] == 'python' else cmd[0]] + cmd[1:])
     elif a.op == 'run': run(a)
     elif a.op == 'prio': prio(a)
+    elif a.op == 'drop': drop(a)
     else: status()
 
 

@@ -73,6 +73,9 @@ WORK = PROJECT + 'Work/text/'
 # is read from it), so every tool a build runs reads the player's discs. A scenario not given, and the reference-only
 # entries, get a path that doesn't exist: a tool that would read the project's disc of it stops, naming SF3_DISCS,
 # instead of falling back to the developer's discs. Unset: DISCS as above.
+# SF3_PATCH_FOLDER (9 Dec 2026): the translation's Patches folder. A given disc that is an original the translation has patches
+# for then gets its English files made (tools/disc/patch_view.py, _translation_view below) as DISCS[tag], the translated entry;
+# DISCS[original] stays the disc itself. Not set: the original is read as it is (Japanese stays Japanese).
 CUES = {}                       # {normcase(first track): its .cue} of the given images (cue())
 
 
@@ -106,6 +109,32 @@ def _player_discs():
         t = os.path.abspath(track1(p))
         if p.lower().endswith('.cue'): CUES[os.path.normcase(t)] = os.path.abspath(p)
         DISCS[tag] = DISCS[orig] = t
+        v = _translation_view(t)
+        if v: DISCS[tag] = v
+
+
+def _translation_view(track):
+    """9 Dec 2026 (tools/disc/patch_view.py): SF3_PATCH_FOLDER names the translation's Patches folder (or the folder above it) and
+    the given disc is an original it has patches for: the folder of that disc's English files (the original with the translation's
+    own patches applied: byte-identical to the patcher's image, docs/TRANSLATION_CHANGES.md section 6), made on first use in
+    SF3_VIEW_DIR (else SF3_WORK/views, else the temp folder's sf3_views). It stands for the scenario's translated image: DISCS[tag]
+    (the text, the artwork) while DISCS[original] stays the original (code, values, the audio tracks). None: no variable, a disc the
+    patcher made, or an original the translation has nothing for (a Japanese S1 stays Japanese). A broken patch stops the run."""
+    pf = os.environ.get('SF3_PATCH_FOLDER', '').strip().strip('"')
+    if not pf: return None
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, os.path.join(here, '..', 'disc'))
+    import patch_view
+    root = os.environ.get('SF3_VIEW_DIR') or (os.path.join(os.environ['SF3_WORK'], 'views') if os.environ.get('SF3_WORK')
+                                              else os.path.join(__import__('tempfile').gettempdir(), 'sf3_views'))
+    return patch_view.view_for(track, os.path.expanduser(pf), root)
+
+
+def english(path):
+    """a disc path a tool was given by name (a --disc TAG=IMAGE of the builder) as the tool should read its TEXT: the folder of the
+    disc's English files when SF3_PATCH_FOLDER makes one for this original disc (_translation_view), else PATH itself"""
+    if not os.environ.get('SF3_PATCH_FOLDER', '').strip() or is_folder(path): return path
+    return _translation_view(path) or path
 
 
 _player_discs()

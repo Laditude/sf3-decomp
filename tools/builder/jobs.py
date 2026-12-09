@@ -15,6 +15,18 @@ class Failed(Exception):
     """a build step failed; the message is for the player"""
 
 
+def patch_env(base):
+    """the translation's patch folder for the tools a job runs (9 Dec 2026): SF3_PATCH_FOLDER = the linked folder (the variable, else
+    the settings', else the default one: app_paths.effective_patch_folder) and SF3_VIEW_DIR = where tools/disc/patch_view.py keeps
+    the English files it makes of an original disc (tools/text/x5lib.py reads both). Not linked: the variable is removed, so no
+    tool makes English of an original Japanese disc (the build stays Japanese)"""
+    import app_paths, discs
+    r = discs.patch_folder(app_paths.effective_patch_folder())
+    if r['state'] != 'ok':
+        return {'SF3_PATCH_FOLDER': ''}
+    return {'SF3_PATCH_FOLDER': r['path'], 'SF3_VIEW_DIR': base.get('SF3_VIEW_DIR') or os.path.join(app_paths.DATA_DIR, 'from_disc', 'views')}
+
+
 class Job:
     def __init__(self, title):
         self.id = int(time.time() * 1000)
@@ -40,6 +52,7 @@ class Job:
         plain words); returns its exit code"""
         if self.cancel_req: raise Cancelled()
         e = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
+        e.update(patch_env(e))
         e.update(self.env)
         if env: e.update(env)
         flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0

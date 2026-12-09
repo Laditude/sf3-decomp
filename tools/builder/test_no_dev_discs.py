@@ -23,6 +23,13 @@ if app_paths.REPO:
     for v in ('', '0'):
         os.environ['SF3_NO_DEV_DISCS'] = v
         assert app_paths.default_discs()
+    # SF3_PATCH_FOLDER (9 Dec 2026): read when asked, before the settings' folder, also with SF3_NO_DEV_DISCS=1
+    os.environ['SF3_NO_DEV_DISCS'] = '1'
+    assert app_paths.effective_patch_folder({'patch_folder': 'S'}) == 'S'
+    os.environ['SF3_PATCH_FOLDER'] = 'V'
+    assert app_paths.effective_patch_folder({'patch_folder': 'S'}) == 'V' and app_paths.default_patch_folder() == 'V'
+    del os.environ['SF3_PATCH_FOLDER']
+    os.environ['SF3_NO_DEV_DISCS'] = ''
 else:
     print('no repo here: nothing to switch off')
 print('ok')

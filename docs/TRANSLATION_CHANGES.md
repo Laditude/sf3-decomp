@@ -134,3 +134,22 @@ these values at run time from a small table (variables or an array the PC fills 
 the original's value the default when no translation is linked). One format for both: a list of (site id, value) that is
 a generated header for the Saturn builder and a data file for the PC installer. The §5 overlaps (enemy-status,
 show-high-hp, the X017 description page) are runtime switches on PC. Send SF3PC the format before building.
+
+## 6. English files from an original disc and the Patches folder (9 Dec 2026)
+
+`tools/disc/patch_view.py` replays what the patcher does to a disc, for the two items that are the translation's text and code
+(English Translation Sc1; English Translation Sc2-PD), on the player's own original: per file a whole-file replacement or a
+`.DFR` (`OFFSET,OLD,NEW` hex lines, `;` comments), the folders of the disc's product code (sector 0 of the disc, 0x20) and of its version
+(V1.003 / V2.000 / V1.005), every edit's old bytes checked (a mismatch stops, naming the file). The result is an installed disc
+folder (`tools/disc/iso.py` FolderIso). `x5lib.py` makes it the translated entry (`DISCS['S2']`) of an original given in `SF3_DISCS`
+when `SF3_PATCH_FOLDER` is set (the builder's jobs set it from the linked folder), `DISCS['S2JP']` staying the disc itself.
+Callable as `make_folder(original, patches, tag, out)` / `view_for(source, patches, root)` (no side effect on import).
+
+**The proof** (`python -I tools/disc/patch_view.py prove`; job tpf1_prove*): the folder made from S1US, S2JP, S3JP and PDJP has every
+file byte-identical to the project's translated images S1, S2, S3, PD: 1191, 1277, 1183, 817 files compared, 0 differ. What differs
+is the disc header (data track sectors 0 and 1: the patcher stamps SF3TRANS V25.1, the region and the title; the made folder keeps the
+original's product code and title, and no tool of the pipeline reads either) and the directory's LBAs (the patcher repacks the disc; files
+are found by name). The images' artwork is the originals' (LOGO, NOWLOAD, STTL1.SPR, the PD's menu pictures and ILLUST.ILD): with
+the two English Artwork items applied the 17 files they replace differ from the images, so the artwork items are not applied
+(ART_ITEMS, `art=True`; the 13 Nov decision takes no artwork from the patcher either).
+
