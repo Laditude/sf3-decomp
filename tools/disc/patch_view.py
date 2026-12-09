@@ -222,6 +222,20 @@ def patch_sig(patches, product, version):
     return h.hexdigest()
 
 
+def sig_for(source, patches):
+    """'' when SOURCE gets no English view from PATCHES (a disc the patcher made, a disc or version of no patches, no patches
+    folder), else the fingerprint of the patch files that apply to it: for a cache key that must change with them (tools/builder/workdisc.py)"""
+    iso = open_source(source)
+    try: product, version = header(iso)
+    finally:
+        if hasattr(iso.f, 'close'): iso.f.close()
+    if product == TRANSLATION_CODE: return ''
+    try:
+        if not plan(patches_folder(patches), product, version): return ''
+        return patch_sig(patches, product, version)
+    except PatchError: return ''
+
+
 def view_for(source, patches, root, log=None):
     """the folder of the English files of the original disc SOURCE (.cue, track 1 or installed folder) made with the translation's
     PATCHES folder, kept in ROOT by what it is made from (made when it is not there; two processes asking at once make it once).
