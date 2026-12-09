@@ -833,6 +833,20 @@ def prio(a):
             print(f'{n}: priority {a.n}')
 
 
+def drop(a):
+    """(9 Dec 2026) mark the named jobs that are still queued as dropped, with a reason (a job a newer one supersedes); the
+    runner never starts a dropped job, and jobs chained to it with --if-ok are dropped by the runner in turn"""
+    with edit() as jobs:
+        byname = {}
+        for j in jobs: byname[j['name']] = j
+        for n in a.names:
+            j = byname.get(n)
+            if not j or j['state'] != 'queued':
+                print(f'{n}: ' + ('unknown' if not j else j['state'] + ', not queued')); continue
+            j['state'] = 'dropped'; j['ended'] = time.strftime('%H:%M:%S'); j['note'] = 'dropped: ' + (a.why or 'by hand')
+            print(f'{n}: dropped')
+
+
 def wait(a):
     """0 when every named job ended done, 1 when one failed or was dropped, 2 when --max ran out (still waiting), 3 unknown name"""
     t0 = time.time()
@@ -873,6 +887,7 @@ def main():
     p.add_argument('--io', choices=('heavy', 'light'), help='disk use: heavy jobs run at most --io-max at a time (default: by the command: image builds, fitchecks)')
     p.add_argument('--priority', type=int, default=0, help='higher starts first among ready jobs (default 0; the nightly run -1)')
     p = sub.add_parser('prio'); p.add_argument('n', type=int); p.add_argument('names', nargs='+')
+    p = sub.add_parser('drop'); p.add_argument('names', nargs='+'); p.add_argument('--why', default='')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
     p.add_argument('--min-free-gb', type=float, default=4.0, help='commit kept free (GB; physical: PHYS_FLOOR)')
     p.add_argument('--io-max', type=int, default=2, help='most disk-heavy jobs (image builds, fitchecks) running at once; others are not held back')
@@ -902,6 +917,7 @@ def main():
         add(a, [sys.executable if cmd[0] == 'python' else cmd[0]] + cmd[1:])
     elif a.op == 'run': run(a)
     elif a.op == 'prio': prio(a)
+    elif a.op == 'drop': drop(a)
     else: status()
 
 
