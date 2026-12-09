@@ -246,7 +246,11 @@ def battle_223(r, g, a):
         r.run(1, tap(k))
         w = r.where()
         if w and w[1] == 29 and k > 600: break
-    r.run(300); r.shot('battle223')
+    r.run(300); r.shot('battle223'); h.save_state(os.path.join(a.out, 'battle223_300.state'))
+    for q in range(1, 7):
+        for k in range(300): r.run(1, tap(k))
+        r.shot(f'battle223_{300 + q * 300}')
+        if q in (2, 6): h.save_state(os.path.join(a.out, f'battle223_{300 + q * 300}.state'))
     w = r.where()
     O.say(f'battle: scene {w[1:3] if w else None}')
     b = g.rec(41)
