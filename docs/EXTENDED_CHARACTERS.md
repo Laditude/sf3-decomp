@@ -304,10 +304,10 @@ debug menu or `x022_join_force` from a test scene: chosen in phase 2) and reusin
   init and clear helpers (a `CART_CALL` into the code block if X002's room is short).
 - `decomp/s3/x002.c`: `x002_record`'s branch (2.2), `x002_new_game` clears the state ranges, `x002_main` writes the header after
   the code block's load.
-- `decomp/s3/banks.c`: `bank_enter` clears the extension range with the records.
+- `decomp/s3/banks.c`: `bank_new_game` clears the extension range with the records (it was written `bank_enter`: see the as-built note).
 
 **Functions that change:** `x002_record` (0x0602A3F8, export 11), `x002_new_game` (0x0602BBB4), `x002_main` (0x0602C7E4),
-`bank_enter`. Nothing else in phase 1: ids above 59 still fail every other check, so the record of id 91 exists but no code
+`bank_new_game`. Nothing else in phase 1: ids above 59 still fail every other check, so the record of id 91 exists but no code
 selects it.
 
 **Tests**
@@ -329,6 +329,31 @@ selects it.
 
 Waits on: Q1 only (the cartridge placement). Phases 2-4 wait on nothing else; phase 8's real characters, their stand-in
 art and their friendship wait on Q2-Q4.
+
+**As built (cex2, 9 Dec 2026; branch `extended-characters`).** Phase 1 follows the spec above, with these differences and facts:
+- **The clear in `banks.c` is `bank_new_game`, not `bank_enter`.** `bank_enter` (a switch between banks) clears nothing: the clear of
+  the 60 records with the names kept is `bank_new_game`'s `if (ng->x033 && other)` loop (the portal's new game when another bank's X033
+  runs). The extension's clear is the call right before it (`CHX_CLEAR_CALL()`, not when `keep`, the Synchronology's kept forces).
+  The two other places in the doc that say `bank_enter` (1.2, 2.3, 6) mean `bank_new_game`.
+- **The loops are in the code block, not in X002.** `char_ext.h` has the three bodies (`chx_head`, `chx_clear`, `chx_init`); the block's
+  entries 7 and 8 (`cart_chx_init`, `cart_chx_clear`, appended to `CART_FUNCS`) call them, and X002 (`x002_main`, `x002_new_game`) and
+  `banks.c` call the entries once the block is loaded (`CHX_INIT_CALL`, `CHX_CLEAR_CALL`; they test `CART_CODE_READY()` first, so no
+  cartridge writes nothing). The only inline code in X002 is `x002_record`'s branch: with the switch on `x002_record` is 144 bytes, 36 more than the 108 of the
+  switch off (the original's slot is 116: the packed build moves it into free room, the fit check says X002 keeps 176 of 276 spare bytes at step 1 with all
+  the cartridge switches on).
+- **The cartridge layout** is `char_ext.h`'s, fixed for 126 characters whatever the step: header 64, records 11,616 (+64), nibbles 36 (+11,680),
+  points 6,108 (+11,716), the data part from +17,824 (to 80 KB). `x002_main` runs `cart_chx_init` at each start (header written; the state
+  cleared when the cartridge holds another header: a power-on cartridge or another step), a new game and `bank_new_game` run `cart_chx_clear`.
+- **The read cache ends at `CART_RC_END`** (0x227DC000 with the switch, 0x227F0000 without): `1st.c`'s `RC_END` is that constant, the
+  `_Static_assert` of cart_map.h keeps the ranges whole sectors, and `emu/cart_watch.py` takes the ranges from the build's switches (the
+  RC runs to the free tail without the switch, so the off build's watch is as before).
+- **The registry** (`characters.json`): `capacity` 126, `steps` [80, 100, 120, 126]; `registry_chars.h` takes the count from `OPT_EXTENDED_CHARS`
+  (1-4), and `CHAR_EXT_COUNT` is the characters of ids 61 up. The PC build keeps the switch off in this phase (`CHX_ON` is 0 there).
+- **The play proofs use a debug item**, `tweaks/debug/extended-characters-test` (CART_CODE + EXTENDED_CHARS, step 1, cartridge-only), because the
+  Extension's own item is not wired to the steps until phase 9.
+- **Tests** are `emu/char_ext_sh2test.py` (x002.c's three record functions and the real `_CART.BIN`, all four steps, in sh2emu),
+  `emu/char_ext_play.py` (a story run's logic memory and the read cache's counters, off against on), `emu/cart_watch.py`,
+  `emu/cart_code_test.py` (the record-read timing) and the fit checks.
 
 ### 4.2 Phase 4: the object ids, and why this is not SF3X's route
 
