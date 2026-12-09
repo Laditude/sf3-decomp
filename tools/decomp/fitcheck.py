@@ -99,6 +99,11 @@ def gen_headers(sw, d):
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
     on = set(plan_switches(template, a.enable))
+    # (9 Dec 2026, coordinator) a --with switch replaces the template's switch of the same name (NAME or NAME=value): the
+    # Definitive plan's SPECIALS_RAM=1 (its auto step 16) stayed beside --with SPECIALS_CART=1,SPECIALS_RAM=0 and the
+    # cartridge fits stopped on registry_specials.h's assertion
+    given_names = {w.split('=')[0] for w in a.with_}
+    on = {s for s in on if s.split('=')[0] not in given_names}
     names = [('on', sorted(on | set(a.with_)))] + ([('off', [])] if a.off else [])
     # the switches this run adds to the template's defaults (--with, and what --enable's items turn on): the scene files
     # whose C tests one are built too (scene_check)
