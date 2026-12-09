@@ -58,3 +58,24 @@ class CampselNav:
             if r < 4: return {B}
             self.chosen = self.frames
         return set()
+
+
+class SlowNav(CampselNav):
+    """CampselNav with the cursor taps later and slower (4 Dec 2026, from sync-agreed fe94c234's driver): the list's cursor ignores
+    input for its first ~100 frames, so taps from frame 40 were lost; taps from 100, one every 20, walk one row a tap."""
+    TAP0, STEP = 100, 20
+
+    def buttons(self, h, want):
+        if self.chosen is not None:
+            return CampselNav.buttons(self, h, want)
+        if not getattr(self, 'started', False):
+            if not list_open(h): return want
+            self.started = True
+        self.frames += 1; self.t += 1
+        if self.t < self.TAP0: return set()
+        k, r = divmod(self.t - self.TAP0, self.STEP)
+        if k < self.downs: return {DOWN} if r < 4 else set()
+        if k == self.downs:
+            if r < 4: return {B}
+            self.chosen = self.frames
+        return set()
