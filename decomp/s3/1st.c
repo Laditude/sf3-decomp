@@ -1043,7 +1043,7 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 #define RC_ENT          (RC_HDR + 0x100)
 #define RC_NENT         128
 #define RC_DATA         0x22442000
-#define RC_END          0x227F0000
+#define RC_END          CART_RC_END                /* 0x227F0000; 0x227DC000 with OPT_EXTENDED_CHARS (cart_map.h: its 80 KB are the characters') */
 #define RC_MAXLEN       0x80000
 #define RC_CHUNK        0x10000                    /* bytes copied from the cartridge a frame */
 #define RC_PF(slot)     (RC_HDR + 0x60 + (slot) - RC_SLOT0)   /* a load slot's pending read-ahead, at the slot's own offset (12 bytes each: no division) */

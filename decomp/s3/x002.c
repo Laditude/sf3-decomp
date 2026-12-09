@@ -29,6 +29,7 @@
 #include "spell_slots.h"        /* OPT_SPELL_SLOTS: the accessory spell (slot 5) of x002_recompute */
 #include "cart_map.h"           /* OPT_CART_CODE: the cartridge code block loaded (x002_main) */
 #include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: the rows of the ids past 73 (x002_spell_row) */
+#include "char_ext.h"          /* OPT_EXTENDED_CHARS: the records of the ids past 60 on the cartridge (x002_record, x002_new_game, x002_main) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -105,7 +106,8 @@ void x002_rare_init(void);
 /* ---- unit records ------------------------------------------------------------------------------------------ */
 
 /* export 11: a unit's record: characters 0-59, monsters 0x80-0xBB, 127 the copy at 0x06030EF0; any other id debug
- * prints and gives 0x06030400 (the byte after this module), never 0 */
+ * prints and gives 0x06030400 (the byte after this module), never 0. OPT_EXTENDED_CHARS: ids 61 to CHAR_COUNT are records on the
+ * cartridge (char_ext.h CHAR_EXT_REC), as the others in size; with no cartridge, or past the step, the fall-through as before */
 ORIG(0x0602A3F8) u8 *x002_record(u32 id)
 {
     u8 *r = (u8 *)0x06030400;
@@ -115,6 +117,10 @@ ORIG(0x0602A3F8) u8 *x002_record(u32 id)
         r = (u8 *)MON_REC(id);
     } else if (id == 127) {
         r = (u8 *)SCRATCH_REC;
+#if CHX_ON
+    } else if (CHAR_EXT_ID(id) && CART_PRESENT()) {      /* (Extended characters: ids 61 to CHAR_COUNT, the cartridge's records; none without it) */
+        r = CHAR_EXT_REC(id);
+#endif
     } else {
         s1st_debug_value(id, 10, 10);
         s1st_debug_print(0x0602A3F0, 1, 10);
@@ -818,6 +824,9 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x06030DF0, 64);
     s1st_clear_words(0x060312A0, 0xA50);
     s1st_clear_words(0x06033BE0, 0xA50);
+#if CHX_ON
+    CHX_CLEAR_CALL();                              /* (Extended characters: the records of ids 61 up, their nibbles and points, on the cartridge) */
+#endif
     WIDE_UNITS_CLEAR(PC_WU_MON0, 120);          /* (the PC) the planes of the 120 records cleared above: a loaded game's wide ids must not read on */
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
@@ -1900,6 +1909,9 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     }
     if (OPT_EXTENDED_SPECIALS) SPEC_BLOCK_LOAD();   /* the specials block, resident from here (registry_specials.h) */
     if (OPT(CART_CODE)) CART_CODE_LOAD();           /* the cartridge code block, resident from here (cart_map.h) */
+#if CHX_ON
+    CHX_INIT_CALL();                                /* the Extended characters' header on the cartridge (char_ext.h) */
+#endif
     if (OPT(EXTENDED_SPELLS)) SPELL_ROWS_INSTALL_CALL(); /* the Extended Spells' rows, from the block's tail (registry_spells.h) */
     *(u32 *)0x060214C8 = 0;
     PREFETCHED = -1;
