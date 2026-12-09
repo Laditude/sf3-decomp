@@ -300,6 +300,21 @@ def specials_step(switches):
     return next((int(o.split('=')[1]) for o in switches if sw_name(o) == 'SPECIALS_CART' and '=' in o), 0)
 
 
+def specials_ram(switches):
+    """the small RAM step in a plan's switches ('SPECIALS_RAM=N'): 0 (the 3,584 B block) to 2 (the 16-named blocks)"""
+    return next((int(o.split('=')[1]) for o in switches if sw_name(o) == 'SPECIALS_RAM' and '=' in o), 0)
+
+
+def specials_table(switches):
+    """whether the plan's step keeps the full weapon table ('SPECIALS_TABLE=1': the writer's --table)"""
+    return any(sw_name(o) == 'SPECIALS_TABLE' and o.partition('=')[2] not in ('', '0') for o in switches)
+
+
+def specials_args(switches):
+    """specials_block.py's step arguments for a plan's switches: --step (the cartridge size), --ram (the 16-named RAM blocks), --table"""
+    return ['--step', str(specials_step(switches)), '--ram', str(specials_ram(switches))] + (['--table'] if specials_table(switches) else [])
+
+
 def build_specials_block(job, work, discs=None, switches=()):
     """_SPBK.BIN: the build's specials past 255 (the merged tables) with their names from the player's discs
     (tools/data/specials_block.py --names discs, given the linked discs DISCS as --disc: 16 Nov 2026, it read the
@@ -310,7 +325,7 @@ def build_specials_block(job, work, discs=None, switches=()):
     path = os.path.join(out, SPBK)
     job.say(wording.t('msg.build.making_the_specials_block'))
     given = [f'--disc={s}={p}' for s, p in sorted(linked_discs(discs).items())]
-    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'specials_block.py'), path, '--names', 'discs', '--step', str(specials_step(switches))] + given,
+    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'specials_block.py'), path, '--names', 'discs'] + specials_args(switches) + given,
                cwd=app_paths.REPO) or not os.path.isfile(path):
         raise Failed(wording.t('msg.build.the_specials_block_could_not_be_made'))
     return path

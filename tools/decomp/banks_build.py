@@ -1455,7 +1455,10 @@ def spbk_file(ids, rep):
     given = json.loads(os.environ.get('SF3_DISCS') or '{}')
     discs = [f'--disc={t}={p}' for t, p in sorted(given.items()) if p]
     step = on_switches().get('SPECIALS_CART', '0')         # the cartridge steps (OPT_SPECIALS_CART 1-3): a larger block
-    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'specials_block.py'), out, '--names', 'discs', '--step', step] + discs,
+    ram = on_switches().get('SPECIALS_RAM', '0')            # the 16-named RAM blocks (OPT_SPECIALS_RAM 1-2)
+    table = ['--table'] if on_switches().get('SPECIALS_TABLE', '0') != '0' else []     # the full weapon table reserved
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'specials_block.py'), out, '--names', 'discs', '--step', step,
+            '--ram', ram] + table + discs,
            log, cwd=ROOT) or not os.path.isfile(out):
         sys.exit(f'the specials block was not written: {log}')
     shown = [ln.strip() for ln in open(log, encoding='utf-8').read().splitlines()

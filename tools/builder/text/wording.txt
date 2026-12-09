@@ -583,21 +583,39 @@ item.extended-specials.auto_when	a mod adds special attacks (more than the origi
 item.extended-specials.changes	The special attacks past 255: their numbers, power, effects and names
 item.extended-specials.description	A capacity extension. The game numbers its special attacks 0-255, and Scenario 3 and the Premium Disc already use every number. This lets the game hold up to 1,024, so that Scenario 2's Flame Prison (Tybalt) and Scenario 1's Demon Call (the Dark Rapier) keep specials of their own, and mods can add new ones. It turns itself on when something needs it, at the smallest step that holds the new specials the content adds: the basic step holds 75 named specials and needs no cartridge; the steps of about 120, 300 and 512 keep the list on the 4 MB RAM cartridge and say so. You may pick a larger step; the list shows each step's cost.
 item.extended-specials.name	Extended specials list
-item.extended-specials.setting.step.choice.120	About 120: 124 named specials (needs the 4 MB cartridge)
-item.extended-specials.setting.step.choice.300	About 300: 319 named specials (needs the 4 MB cartridge)
-item.extended-specials.setting.step.choice.512	About 512: 514 named specials (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.124t	124 named specials, full weapon table reserved (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.136	136 named specials (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.16	16 named specials (1,088 bytes)
+item.extended-specials.setting.step.choice.16t	16 named specials, full weapon table reserved (1,600 bytes)
+item.extended-specials.setting.step.choice.319t	319 named specials, full weapon table reserved (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.331	331 named specials (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.514t	514 named specials, full weapon table reserved (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.526	526 named specials (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.63t	63 named specials, full weapon table reserved (3,584 bytes)
+item.extended-specials.setting.step.choice.75	75 named specials (3,584 bytes)
 item.extended-specials.setting.step.choice.auto	Automatic: the smallest step your content needs
-item.extended-specials.setting.step.choice.basic	Basic: 75 named specials past 255 (no cartridge)
-item.extended-specials.setting.step.help	Chosen from your content; pick a larger step only if a mod of your own needs it. The steps past the basic one need the 4 MB cartridge.
+item.extended-specials.setting.step.help	Chosen from your content: the smallest step that holds the specials, weapon specials and attack animations your build has. Pick a larger step only if a mod of your own needs it, or one with the full weapon table kept (the size of each is shown). The steps from 124 named specials up need the 4 MB cartridge.
 item.extended-specials.setting.step.label	Step
-item.extended-specials.step.120.cost	Work RAM 0 bytes; the 4 MB cartridge 6,144 bytes; the save 0 bytes more; the disc one file of 6,144 bytes (3 sectors). Needs the 4 MB cartridge, so not the Standalones.
-item.extended-specials.step.120.label	About 120: 124 named specials (needs the 4 MB cartridge)
-item.extended-specials.step.300.cost	Work RAM 0 bytes; the 4 MB cartridge 14,336 bytes; the save 0 bytes more; the disc one file of 14,336 bytes (7 sectors). Needs the 4 MB cartridge, so not the Standalones.
-item.extended-specials.step.300.label	About 300: 319 named specials (needs the 4 MB cartridge)
-item.extended-specials.step.512.cost	Work RAM 0 bytes; the 4 MB cartridge 22,528 bytes; the save 0 bytes more; the disc one file of 22,528 bytes (11 sectors). Needs the 4 MB cartridge, so not the Standalones.
-item.extended-specials.step.512.label	About 512: 514 named specials (needs the 4 MB cartridge)
-item.extended-specials.step.basic.cost	Work RAM 3,584 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 3,584 bytes (2 sectors). Fits the Definitive Standalones.
-item.extended-specials.step.basic.label	Basic: 75 named specials past 255
+item.extended-specials.step.124t.cost	Work RAM 0 bytes; the 4 MB cartridge 6,144 bytes; the save 0 bytes more; the disc one file of 6,144 bytes (3 sectors). Holds 124 named specials with the full weapon table (256 rows, 512 bytes) kept in it, so any items fit; an attack animation row takes 6 bytes of the room. Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.124t.label	124 named specials, full weapon table reserved (needs the 4 MB cartridge)
+item.extended-specials.step.136.cost	Work RAM 0 bytes; the 4 MB cartridge 6,144 bytes; the save 0 bytes more; the disc one file of 6,144 bytes (3 sectors). Holds 136 named specials with the weapon table only as large as your items need (2 bytes a weapon special); an attack animation row takes 6 bytes of the room. Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.136.label	136 named specials (needs the 4 MB cartridge)
+item.extended-specials.step.16.cost	Work RAM 1,088 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 1,088 bytes (1 sector). Holds 16 named specials with the weapon table only as large as your items need (2 bytes a weapon special); an attack animation row takes 6 bytes of the room. Fits the Definitive Standalones.
+item.extended-specials.step.16.label	16 named specials (1,088 bytes)
+item.extended-specials.step.16t.cost	Work RAM 1,600 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 1,600 bytes (1 sector). Holds 16 named specials with the full weapon table (256 rows, 512 bytes) kept in it, so any items fit; an attack animation row takes 6 bytes of the room. Fits the Definitive Standalones.
+item.extended-specials.step.16t.label	16 named specials, full weapon table reserved (1,600 bytes)
+item.extended-specials.step.319t.cost	Work RAM 0 bytes; the 4 MB cartridge 14,336 bytes; the save 0 bytes more; the disc one file of 14,336 bytes (7 sectors). Holds 319 named specials with the full weapon table (256 rows, 512 bytes) kept in it, so any items fit; an attack animation row takes 6 bytes of the room. Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.319t.label	319 named specials, full weapon table reserved (needs the 4 MB cartridge)
+item.extended-specials.step.331.cost	Work RAM 0 bytes; the 4 MB cartridge 14,336 bytes; the save 0 bytes more; the disc one file of 14,336 bytes (7 sectors). Holds 331 named specials with the weapon table only as large as your items need (2 bytes a weapon special); an attack animation row takes 6 bytes of the room. Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.331.label	331 named specials (needs the 4 MB cartridge)
+item.extended-specials.step.514t.cost	Work RAM 0 bytes; the 4 MB cartridge 22,528 bytes; the save 0 bytes more; the disc one file of 22,528 bytes (11 sectors). Holds 514 named specials with the full weapon table (256 rows, 512 bytes) kept in it, so any items fit; an attack animation row takes 6 bytes of the room. Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.514t.label	514 named specials, full weapon table reserved (needs the 4 MB cartridge)
+item.extended-specials.step.526.cost	Work RAM 0 bytes; the 4 MB cartridge 22,528 bytes; the save 0 bytes more; the disc one file of 22,528 bytes (11 sectors). Holds 526 named specials with the weapon table only as large as your items need (2 bytes a weapon special); an attack animation row takes 6 bytes of the room. Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.526.label	526 named specials (needs the 4 MB cartridge)
+item.extended-specials.step.63t.cost	Work RAM 3,584 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 3,584 bytes (2 sectors). Holds 63 named specials with the full weapon table (256 rows, 512 bytes) kept in it, so any items fit; an attack animation row takes 6 bytes of the room. Fits the Definitive Standalones.
+item.extended-specials.step.63t.label	63 named specials, full weapon table reserved (3,584 bytes)
+item.extended-specials.step.75.cost	Work RAM 3,584 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 3,584 bytes (2 sectors). Holds 75 named specials with the weapon table only as large as your items need (2 bytes a weapon special); an attack animation row takes 6 bytes of the room. Fits the Definitive Standalones.
+item.extended-specials.step.75.label	75 named specials (3,584 bytes)
 item.extended-specials.summary	Special attacks past the original 256, for the specials the scenarios and your mods add.
 item.extended-spells.changes	The game can hold spells numbered past the original 74, up to 127 (4MB only)\nThe new spells' rows are kept on the 4 MB RAM cartridge
 item.extended-spells.description	A capacity extension. The game numbers its spells 0-73 (the Premium Disc adds three more, 74-76). This lets the game hold up to 127, so that mods can add new spells that look and behave like the game's own: each new spell has its own power, range, area and cost, plays the look of one of the game's spells and follows the rules of one of them (healing, status, drain and so on).\n\nThe new spells' rows are too large for the console's own memory, so this needs the 4 MB RAM cartridge: the build refuses it without one. Not tested on a real Saturn. This first step only makes room; the spells themselves, their names and their menu icons come with the later steps.
