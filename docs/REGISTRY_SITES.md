@@ -2,7 +2,8 @@
 
 Step B1 of the Definitive milestone (11 Nov 2026; `STRUCTURE.md` §3a, §9). The registries (`REGISTRY.md`) give every
 item and character an id, and `tools/registry/gen_headers.py` writes the named constants to
-`decomp/include/registry_items.h` and `registry_chars.h`. Nothing includes those headers yet. This file lists the C
+`decomp/include/registry_items.h` and `registry_chars.h`. `registry_chars.h` is included since 9 Dec 2026 (by `char_ext.h`, phase 1 of
+the Extended characters); `registry_items.h` not yet. This file lists the C
 that will include them: every place that encodes the item count or id width, or the character count. With the
 registry options off, every constant keeps the original's value, so wiring a site in changes no build.
 
@@ -140,7 +141,10 @@ SF3X redirected S1's X1RINJIN storage fallback from S1's bound Orb to 0xEF (`too
 ## 2. Characters (60 today)
 
 *(9 Dec 2026)* The Extension's plan, `EXTENDED_CHARACTERS.md`, checks this section against today's C (`extended_characters_sites.csv`,
-`tools/decomp/char_id_sites.py`) and corrects it in 1.4; the line numbers below are 11 Nov's.
+`tools/decomp/char_id_sites.py`) and corrects it in 1.4; the line numbers below are 11 Nov's. Corrections made in cex2 (phase 1): the registry's
+capacity is 126 (not 100: the nibble count and the friendship counts below read 126, `CHAR_NIBBLE_BYTES` 63, `FRIEND_BYTES` 7,875), the stand-in
+`OPT_REGISTRY_CHARS` is `OPT_EXTENDED_CHARS` (options.h, the step 1-4), and the record storage is one branch in `x002_record` (the 28 sites the C
+scan finds are all X002's, X032's list, `banks.c`, `splitbtl.c` and `save_unified.h`).
 
 ### 2.1 Two kinds of 60
 
