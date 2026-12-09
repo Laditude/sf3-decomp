@@ -267,6 +267,15 @@ def main():
         n, _, p = x.partition('=')
         if not n or not os.path.isfile(p): sys.exit(f'--add {x}: NAME=PATH of an existing file')
         add[n.strip().upper()] = os.path.abspath(p)
+    # (9 Dec 2026) the base is the original disc; when the translation's Patches folder is linked and the disc is an original it has patches
+    # for, x5lib.DISCS[disc] is the folder of its English files (tools/disc/patch_view.py): the files the translation changes (the text
+    # banks, the modules' and scenes' text) go in as the base's, unless this build sets the file itself (the lines above)
+    view = x5lib.DISCS.get(disc)
+    if view and x5lib.is_folder(view) and not x5lib.is_folder(build_disc.parse_cue(cue)[0]['file']):
+        import patch_view
+        ov = {n: p for n, p in patch_view.patched_files(view).items() if n not in files}
+        files.update(ov)
+        print(f'{disc}: {len(ov)} files of the English files made from the Patches folder added to the original base ({view})')
     for n, i in (build_disc.added_ids(cue, list(add)) if add else {}).items():
         print(f'{n}: added as file {i}')
     if a.stage_only: return
