@@ -200,7 +200,7 @@ class Catalog:
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
-                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
+                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C', 'SPECIALS_TABLE'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
                                              # the answer's line, 26 Nov 2026, round 39)
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
@@ -356,7 +356,7 @@ def load():
     if opts is not None:                    # a switch no C tests changes nothing
         idx = option_tests()
         for m in items.values():
-            for o in m['switches'] + m['off_switches'] + [v['switch'] for v in (m.get('setting_switches') or {}).values() if isinstance(v, dict)]:
+            for o in m['switches'] + m['off_switches'] + [v['switch'] for v in (m.get('setting_switches') or {}).values() if isinstance(v, dict)] + [ex['switch'] for v in (m.get('setting_switches') or {}).values() if isinstance(v, dict) for ex in v.get('also') or []]:
                 # (the films' FILM_* switches: the image step places the files, tools/disc/films.py; no C tests them;
                 # BUILD_STEP_SWITCHES: a build step's own, as S1_HQ_BOOKCASE's map, tools/decomp/banks_build.py)
                 if o in opts and idx is not None and not option_index.tested(idx, o) and not o.startswith('FILM_') \
@@ -421,6 +421,12 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         have = {c['value'] for c in st.get('choices', []) if isinstance(c, dict)}
         if set(v['values']) != have or not all(isinstance(n, int) and n >= 0 for n in v['values'].values()):
             e.append(f'setting_switches: {sid}: values must give each choice ({", ".join(sorted(have))}) a whole number')
+        for ex in v.get('also') or []:        # (8 Dec 2026) more switches the same choice sets: {"switch": NAME, "values": {choice: number}}
+            if not isinstance(ex, dict) or not isinstance(ex.get('switch'), str) or not isinstance(ex.get('values'), dict):
+                e.append(f'setting_switches: {sid}: "also" is a list of {{"switch": NAME, "values": {{choice: number}}}}'); continue
+            if opts is not None and ex['switch'] not in opts: e.append(f'setting_switches: {ex["switch"]} is not in decomp/include/options.h')
+            if set(ex['values']) != have or not all(isinstance(n, int) and n >= 0 for n in ex['values'].values()):
+                e.append(f'setting_switches: {sid}: "also" {ex["switch"]} must give each choice a whole number')
     for s in m.get('settings', []):
         if not isinstance(s, dict) or not s.get('id') or s.get('type') not in SETTING_TYPES:
             e.append(f'settings: each needs an id and a type ({", ".join(SETTING_TYPES)})'); continue
@@ -630,8 +636,9 @@ def item_switches(m, values=None):
             except (TypeError, ValueError): n = int(st.get('default') or 0)
             if n >= 1: out.append(f'{v["switch"]}={n}')
             continue
-        n = v['values'].get(val, v['values'].get(st.get('default'), 0))
-        if n: out.append(f'{v["switch"]}={n}')
+        for sw in [v] + list(v.get('also') or []):          # the setting's switch, then the ones it sets besides (8 Dec 2026)
+            n = sw['values'].get(val, sw['values'].get(st.get('default'), 0))
+            if n: out.append(f'{sw["switch"]}={n}')
     return out
 
 
@@ -1044,6 +1051,8 @@ def extension_step(x, mods):
         elif count == 'adds_characters': why.append(wording.t('msg.plan.step_characters', names=_names(who), n=total))
         else: why.append(wording.t('msg.plan.step_battles', names=_names(who), n=total, free=a.get('free', 0)))
     if not why: return None, []
+    if count == 'adds_specials':                           # (8 Dec 2026) the specials' steps hold exact bytes, not a count: see specials_step_need
+        return specials_step_need(steps, total) or (steps[-1] if steps else None), why
     for st in steps:
         if total <= st.get('fits', 0) and flags <= set(st.get('provides', [])): return st, why
     return (steps[-1] if steps else None), why
@@ -1087,7 +1096,15 @@ def extension_steps(cat, on, picks=None):
         eff = max(need, ids.index(pick) if pick != 'auto' else -1)
         count = STEP_COUNT.get((x.get('auto') or {}).get('adds'), 'adds_battles')
         total = sum(m[count] for m in mods if m['id'] != x['id'])
-        out[x['id']] = {'count': total, 'over': total > max(t.get('fits', 0) for t in x['steps']), 'needed': ids[need] if need >= 0 else None, 'picked': pick, 'effective': ids[eff] if eff >= 0 else None,
+        over = total > max(t.get('fits', 0) for t in x['steps'])
+        if count == 'adds_specials':                 # (8 Dec 2026) the block is always there with the Extension on: the smallest step that holds the
+            # build's own specials, weapon and animation rows and the mods' (exact bytes); a pick is kept when it holds them too (a full-table one too)
+            fit = specials_step_need(x['steps'], total)
+            need = ids.index(fit['id']) if fit else len(ids) - 1
+            over = fit is None
+            eff = ids.index(pick) if pick != 'auto' and specials_step_holds(x['steps'][ids.index(pick)], total) else need
+            total += specials_content()[0]
+        out[x['id']] = {'count': total, 'over': over, 'needed': ids[need] if need >= 0 else None, 'picked': pick, 'effective': ids[eff] if eff >= 0 else None,
                         'why': _and().join(why), 'cartridge': bool(eff >= 0 and x['steps'][eff].get('cartridge')),
                         'steps': [{'id': t['id'], 'cartridge': bool(t.get('cartridge')), 'fits': t.get('fits', 0), 'label': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.label', t['id']),
                                                             'cost': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.cost', '')} for t in x['steps']]}
@@ -1324,6 +1341,43 @@ def wide_specials():
     except (OSError, ValueError, KeyError):
         return None
     return [(i, rows.get(i, '')) for i in range(sb.FIRST_WIDE, max(rows) + 1)] if rows else []
+
+
+_SPC = {}
+
+
+def specials_content():
+    """(named, weapon rows, animation rows) of the specials block the merged tables write (8 Dec 2026): the specials past 255 the build
+    has before any mod's `adds_specials`, the weapon specials past 255 of the items (kind 22's rows) and the attack animation rows
+    (Demon Call's). The Definitive's own (2, 1, 1) when the tables aren't made yet. Cached by the files' times"""
+    sb = specials_block_tool()
+    root = os.path.join(app_paths.WORK, 'data', 'merged') if app_paths.WORK else None
+    files = [os.path.join(root, n) for n in ('specials.csv', 'items.csv')] if root else []
+    if not sb or not files or not all(os.path.isfile(f) for f in files): return (2, 1, 1)
+    key = tuple((os.path.getmtime(f), os.path.getsize(f)) for f in files)
+    if _SPC.get('key') != key:
+        w = wide_specials()
+        try: weapons = len(sb.weapon_specials(root))
+        except (OSError, ValueError, KeyError): weapons = 1
+        ids = {i for i, _ in w or []}
+        _SPC.update(key=key, val=(len(w or []), weapons, sum(len(lst) for sp, lst in sb.DISC_ANIMS.items() if sp in ids)))
+    return _SPC['val']
+
+
+def specials_step_holds(t, added=0):
+    """whether the specials step T (a manifest's step) holds the build's specials block with ADDED more named specials, by exact bytes
+    (specials_block.step_fits: the header, 42 B a named special, the weapon rows or the 512 B of a full table, 6 B an animation, the
+    characters' 384 B)"""
+    sb, (named, weapons, anims) = specials_block_tool(), specials_content()
+    if not sb: return named + added <= t.get('fits', 0)
+    return sb.step_fits(sb.step_by_id(t['id']), named + added, weapons, anims)
+
+
+def specials_step_need(steps, added=0):
+    """the smallest step (the list's order, by block size) that holds the specials block with ADDED more named specials, a full-table step
+    only when picked (the build knows its weapon rows, so the lean step of the same size holds what the full-table one does): None when
+    no step does"""
+    return next((t for t in steps if not t.get('table') and specials_step_holds(t, added)), None)
 
 
 def specials_limit(extra=0, fits=None):

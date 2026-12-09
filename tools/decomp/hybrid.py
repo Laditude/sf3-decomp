@@ -566,10 +566,30 @@ def _cache_key(bc, original, base, c_file, ovl_base, opts, syms, includes, pack,
 def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
           pack_keep=False):
     """the module of build_core, then the post-build data passes (written after the build cache's copy): (SINGLE_WEAPON=seed)
-    the start rows' weapons, start_kit; (GROWTH_RANDOMIZER=seed) the class rows' growth, growth_pass. They write different rows"""
+    the start rows' weapons, start_kit; (GROWTH_RANDOMIZER=seed) the class rows' growth, growth_pass; (POISON_ELEMENT) the class
+    rows' and monster records' Poison resistance, poison_pass. They write different bytes"""
     build_core(original, base, c_file, out, report, ovl_base, opts, syms, includes, pack, pack_keep)
     start_kit(original, out, opts)
     growth_pass(original, out, opts)
+    poison_pass(original, out, opts)
+
+
+def poison_pass(original, out, opts):
+    """(6 Dec 2026, OPT_POISON_ELEMENT; the owner's SPL9) the class rows of X033, X031, X046 (and the PD's own X044) and X019's monster
+    records get Poison resistance = the average of their Dark, Wind and Ice where it is 0 (tools/data/poison_res.py). The switch from
+    OPTS or HYBRID_EXTRA_CFLAGS (the banks steps pass theirs there: pd_base.own's X044). Written after the build cache's copy; the
+    data-only build is left alone (banks_build.relink applies it to the relinked modules, the image's, either way). A copy of the tools
+    that builds with the switch needs tools/data/poison_res.py (banks_build.fresh_new refreshes the banks copy's)"""
+    name = os.path.basename(original).upper()
+    flag = '-DOPT_POISON_ELEMENT=1'
+    if (os.environ.get('SF3_DATA_ONLY') == '1' or name not in ('X033.BIN', 'X031.BIN', 'X046.BIN', 'X044.BIN', 'X019.BIN')
+            or not (flag in opts or flag in os.environ.get('HYBRID_EXTRA_CFLAGS', '').split())): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import poison_res
+    data = bytearray(open(out, 'rb').read())
+    line = poison_res.module(name, data)
+    open(out, 'wb').write(data)
+    print(line)
 
 
 def start_kit(original, out, opts):
