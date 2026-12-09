@@ -1121,12 +1121,6 @@ and QoL are in).
      `S2_BATTLE_RULES.md` and `tools/README.md`, decisions here).
   7. "yes": the credits to Synival, SF3Tools and SF3Lib stay.
 
-## Rogan joins Medion's force (9 Dec 2026; Characters, developer item `rogan-joins-medion`, switch ROGAN_JOINS)
-
-The user's request, verbatim: "... Rogan. For him to join Medion's force after they leave Saraband in chapter 5 with Domaric provided he's saved by acquiring the ship key in S1. Speech should change slightly from this point: "Domaric: ""{Medion}, your army will lead. My forces will cover the rear. General {Rogan}, keep an eye on young {Medion}."" Rogan: ""As you command, Emperor {Domaric}... Prince, let's remain prudent during battle."" Rogan stands where he is and nods, ""Rogan joins the force"" triggers, then Domaric nods and he and Fiderit move as normal while Rogan (instead of moving to Domaric and then following him back to the field) remains stood where he is, turned towards Medion until the scene is over. If he's saved, then by default his sprite loads and has conversation in Airo pub, Swampland throne room, and Storich imperial office - this doesn't happen if he's not been saved, so if he joins the force then presumably we can have an additional flag for his character join that results in replicate of his omission from those scenes (as he'd be in Medion's force). He should join with the stats he has at that point in Saraband, at level 5 promoted, with the same allocation of weapon experience across his equippable weapons (Blade, Sword, Mace, not sure which order) as Garosh has across his arrow/quarrel/shell (blade should be highest for Rogan as Arrow is for Garosh). ... Friendship type should be Attack."
-
-Answers of 9 Dec 2026 (via the coordinator): weapon experience the game's values, Blade 250, Sword 70, Mace 40; he stays in the force when the save carries into Scenario 3 (survey in the rgn2 handover, not built); in battles 23-26 he is a normal member, deployable or left out like anyone (no forced deployment; the guest copy goes when the joined flag is set); his specials: "His specials would be the default Mace/Blade/Sword specials for humans." (his class rows already hold them: Sword 0x19-0x1B, Blade 0x27-0x29, Mace 0x4A-0x4C). Open: his stats (the guest's monster-scale numbers, as built, or a level-5 General from the class curves).
-
 ## Reports (observations, not decisions)
 
 - **3 Nov 2026, debug mode's text skip.** With debug mode on, R skips all conversation text and L turns that off again;
