@@ -1118,7 +1118,7 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_ORIENTATE
 #define OPX_ORIENTATE
 #endif
-#if CFG_HAS_DK                                      /* (fu3) page 2's master row (before the difficulty, the last row) and page 4's eight */
+#if CFG_HAS_DK                                      /* (fu3) page 2's master row (before the difficulty, the last row) and page 4's ten */
 #define OPR_DKM             OP_FIELD(CFG_F_DK_MASTER, 1, CFG_DEF_DK, 0)
 #define OPX_DKM             CFGT_DKM
 #define OPR_DK_WIN          OP_FIELD(CFG_F_DK_WIN, 1, CFG_DEF_DK, 0)
@@ -1137,6 +1137,10 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPX_DK_MENU         CFGT_DK_MENU
 #define OPR_DK_PAUSE        OP_FIELD(CFG_F_DK_PAUSE, 1, CFG_DEF_DK, 0)
 #define OPX_DK_PAUSE        CFGT_DK_PAUSE
+#define OPR_DK_CUT          OP_FIELD(CFG_F_DK_CUT, 1, CFG_DEF_DK, 0)
+#define OPX_DK_CUT          CFGT_DK_CUT
+#define OPR_DK_SKIP         OP_FIELD(CFG_F_DK_SKIP, 1, CFG_DEF_DK, 0)
+#define OPX_DK_SKIP         CFGT_DK_SKIP
 #else
 #define OPR_DKM
 #define OPX_DKM
@@ -1156,6 +1160,10 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPX_DK_MENU
 #define OPR_DK_PAUSE
 #define OPX_DK_PAUSE
+#define OPR_DK_CUT
+#define OPX_DK_CUT
+#define OPR_DK_SKIP
+#define OPX_DK_SKIP
 #endif
 #if CFG_HAS_DIFFICULTY                              /* (page 2's last row: x018_options leaves it out while 0x060214D1 is clear) */
 #define OPR_DIFFICULTY      OP_ROW(OP_DIFF_AT, 3, 0, 0, 4, 2)
@@ -1250,7 +1258,7 @@ ORIG(0x060894F8) void x018_labels(u32 win)
                             OPX_CAMERA OPX_ORIENTATE OPX_DKM OPX_DIFFICULTY                                                       \
                             OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT                                    \
                             OPX_TOWN_HQ OPX_TOWN_SMITH OPX_TOWN_PUB OPX_TOWN_CHURCH                                    \
-                            OPX_DK_WIN OPX_DK_DEFEAT OPX_DK_TARGET OPX_DK_ACTIVE OPX_DK_WALK OPX_DK_CONTROL OPX_DK_MENU OPX_DK_PAUSE
+                            OPX_DK_WIN OPX_DK_DEFEAT OPX_DK_TARGET OPX_DK_ACTIVE OPX_DK_WALK OPX_DK_CONTROL OPX_DK_MENU OPX_DK_PAUSE OPX_DK_CUT OPX_DK_SKIP
 
 typedef struct {
     u8 n[CFG_PAGE_N];                       /* each page's rows */
@@ -1266,7 +1274,7 @@ ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3
       OPR_DKM OPR_DIFFICULTY
       OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT
       OPR_TOWN_HQ OPR_TOWN_SMITH OPR_TOWN_PUB OPR_TOWN_CHURCH
-      OPR_DK_WIN OPR_DK_DEFEAT OPR_DK_TARGET OPR_DK_ACTIVE OPR_DK_WALK OPR_DK_CONTROL OPR_DK_MENU OPR_DK_PAUSE }, OP_TEXT };
+      OPR_DK_WIN OPR_DK_DEFEAT OPR_DK_TARGET OPR_DK_ACTIVE OPR_DK_WALK OPR_DK_CONTROL OPR_DK_MENU OPR_DK_PAUSE OPR_DK_CUT OPR_DK_SKIP }, OP_TEXT };
 
 #define OP_PAGE_MAX         12                  /* a page's rows at most (page 2: 11; BARS holds 16) */
 struct OpCtx {                                  /* the page on screen (x018_options' stack) */

@@ -18,7 +18,8 @@ ITEMS = (('speed', 'SPEED', 4), ('text_pause', 'TEXTPAUSE', 3), ('shadow', 'SHAD
          ('tints', 'TINTS', 2), ('friend', 'FRIEND', 3), ('sort', 'SORT', 2),
          ('town_hq', 'TOWN_HQ', 2), ('town_smith', 'TOWN_SMITH', 2), ('town_pub', 'TOWN_PUB', 2), ('town_church', 'TOWN_CHURCH', 2),
          ('dk_win', 'DK_WIN', 2), ('dk_defeat', 'DK_DEFEAT', 2), ('dk_target', 'DK_TARGET', 2), ('dk_active', 'DK_ACTIVE', 2),
-         ('dk_walk', 'DK_WALK', 2), ('dk_control', 'DK_CONTROL', 2), ('dk_menu', 'DK_MENU', 2), ('dk_pause', 'DK_PAUSE', 2))
+         ('dk_walk', 'DK_WALK', 2), ('dk_control', 'DK_CONTROL', 2), ('dk_menu', 'DK_MENU', 2), ('dk_pause', 'DK_PAUSE', 2),
+         ('dk_cut', 'DK_CUT', 2), ('dk_skip', 'DK_SKIP', 2))
 # a value a separate item adds at the end of a row's names: (row key, the C's name, the value's number)
 EXTRA = (('speed', 'SPEED_INSTANT', 4), ('sound', 'SOUND_MUTE', 2))
 PAGES = 3

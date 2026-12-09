@@ -47,6 +47,8 @@
 #define CFGT_DK_CONTROL "Control Enemies\0" "Pad 2 Start in a fight: toggles.\0" "Off\0" "On\0"
 #define CFGT_DK_MENU "Debug Menu Button\0" "The options button opens the menu.\0" "Off\0" "On\0"
 #define CFGT_DK_PAUSE "Pause / Frame Step\0" "X, Y and Z together pause.\0" "Off\0" "On\0"
+#define CFGT_DK_CUT "Animation Cut\0" "R held in a fight: cuts the move.\0" "Off\0" "On\0"
+#define CFGT_DK_SKIP "Cutscene Skip\0" "R skips cutscene text, L stops.\0" "Off\0" "On\0"
 #define CFGT_SPEED_INSTANT "Instant\0"
 #define CFGT_SOUND_MUTE "Mute\0"
 

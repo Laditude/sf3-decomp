@@ -82,6 +82,7 @@
 #define CFG_FB_E            0x3C                        /* flags 0x1E0-0x1E7: the debug hotkeys' rows 1-4 (two bits each) */
 #define CFG_FB_F            0x3D                        /* flags 0x1E8-0x1EF: the debug hotkeys' rows 5-8 */
 #define CFG_FB_G            0x3E                        /* flags 0x1F0-0x1F7: the hotkeys' window counter (debug_hotkeys.h; not a setting) */
+#define CFG_FB_H            0x3F                        /* flags 0x1F8-0x1FF: the debug hotkeys' rows 9-10 (r99 DH1 B) */
 #define CFG_F_SKY_TINT      (CFG_FB_A << 8 | 4 << 4 | 0)  /* Sky Tint: 0 each battle's own, 1-10 one of the PD's ten on every battle */
 #define CFG_F_AUTO_ZOOM     (CFG_FB_A << 8 | 2 << 4 | 4)  /* Auto Zoom: 0 Close, 1 Normal, 2 Far */
 #define CFG_F_ORIENTATE     (CFG_FB_A << 8 | 2 << 4 | 6)  /* Auto Orientate Angle: 0 Off (camera memory), 1 On */
@@ -102,6 +103,8 @@
 #define CFG_F_DK_CONTROL    (CFG_FB_F << 8 | 2 << 4 | 2)  /* Control Enemies (pad 2 Start in a combat scene) */
 #define CFG_F_DK_MENU       (CFG_FB_F << 8 | 2 << 4 | 4)  /* the debug menu's button */
 #define CFG_F_DK_PAUSE      (CFG_FB_F << 8 | 2 << 4 | 6)  /* Pause / Frame Step (X + Y + Z) */
+#define CFG_F_DK_CUT        (CFG_FB_H << 8 | 2 << 4 | 0)  /* Animation Cut (R held in a combat scene; r99 DH1 B) */
+#define CFG_F_DK_SKIP       (CFG_FB_H << 8 | 2 << 4 | 2)  /* Cutscene Skip (R on, L off, in a cutscene; r99 DH1 B) */
 #define CFG_DEF_DK          1
 #define CFG_F_FIELD(k)      (CFG_FLAGS[(k) >> 8] >> ((k) & 15) & ((1 << ((k) >> 4 & 15)) - 1))
 /* the value of field K: its field less 1 when that is at most LAST, else DEF */
@@ -158,9 +161,9 @@
 #define CFG_HAS_ORIENTATE   (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ORIENTATE)
 #define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY)
 /* the debug hotkeys: the item built with the retail debug code (Retail debug mode: STRIP_DEBUG off) and the pages. Page 2's master row
- * (before the difficulty, which stays the last row), page 4 the eight rows */
+ * (before the difficulty, which stays the last row), page 4 the ten rows */
 #define CFG_HAS_DK          (OPT_CONFIG_PAGE && OPT_DEBUG_HOTKEYS && !OPT_STRIP_DEBUG)
-#define CFG_ROWS_4          (8 * CFG_HAS_DK)
+#define CFG_ROWS_4          (10 * CFG_HAS_DK)
 #define CFG_PAGE_N          (3 + CFG_HAS_DK)            /* the pages built (page 4 only with the hotkeys) */
 #if CFG_HAS_DK
 #define CFG_ROWS_4_INIT     , CFG_ROWS_4

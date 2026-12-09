@@ -4763,7 +4763,7 @@ ORIG(0x06090F5C) s32 x014_hit_step(void)
 end:
     if (MEM8(0x0609D106) != 2)
         MEM16(0x0609D368) = MEM16(0x0609D368) + 1;
-    if (DEBUG_ONLY(MEM8(0x06023A1E) && (PAD_HELD & 0x80)))
+    if (DEBUG_ONLY(MEM8(0x06023A1E) && (PAD_HELD & 0x80) && DK_ON(CFG_F_DK_CUT)))
         return 0;
     if (MEMS16(0x0609D368) > 400)
         return 0;
