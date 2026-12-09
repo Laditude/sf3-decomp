@@ -30,13 +30,14 @@ from config_page_play import Run, say, check
 
 FLAGS, DEBUG, PAUSED, PAD_HOLD = 0x06030FA0, 0x06023A1E, 0x06023B15, 0x060214AC
 CHAR, MON = 0x06033BE0, 0x060312A0
-ROWS4 = ['win', 'defeat', 'target', 'active', 'walk', 'control', 'menu', 'pause']     # config_page.h CFG_F_DK_*: 0x3C bits 0-7, 0x3D bits 0-7
+ROWS4 = ['win', 'defeat', 'target', 'active', 'walk', 'control', 'menu', 'pause', 'cut', 'skip']     # config_page.h CFG_F_DK_*: 0x3C bits 0-7, 0x3D bits 0-7, 0x3F bits 0-3
+RB = [1, 1, 1, 1, 2, 2, 2, 2, 4, 4]                      # each row's byte in dkb()
 BUT = {}                                                    # Saturn button name -> libretro name (calibrated)
 
 
 def dkb(r):
-    """flag bytes 0x3B (the master), 0x3C, 0x3D (the eight rows), 0x3E (the window's count)"""
-    return list(r.h.read(FLAGS + 0x3B, 4))
+    """flag bytes 0x3B (the master), 0x3C, 0x3D (rows 1-8), 0x3E (the window's count), 0x3F (rows 9-10)"""
+    return list(r.h.read(FLAGS + 0x3B, 5))
 
 
 def calibrate(r):
@@ -113,7 +114,7 @@ def page_phase(a, x018, files, scene):
     if m is None: return None
     base = a.out + '/move.state'
     r.h.save_state(base); r.shot('move')
-    check(dkb(r) == [0, 0, 0, 0], f'the flag bytes 0x3B-0x3E are 0 on the real save (every hotkey On, the build\'s default): {dkb(r)}')
+    check(dkb(r) == [0, 0, 0, 0, 0], f'the flag bytes 0x3B-0x3F are 0 on the real save (every hotkey On, the build\'s default): {dkb(r)}')
     up = open_options(r, x018)
     check(up is not None, f'Start on the free cursor opens X018\'s options ({up} frames)')
     if up is None: return None
@@ -125,9 +126,9 @@ def page_phase(a, x018, files, scene):
         r.tap('LEFT', 14); r.run(10)
         want = 0x55 & ((1 << (2 * (i % 4) + 2)) - 1)
         now = dkb(r)
-        check(now[1 + i // 4] & 3 << 2 * (i % 4) == 1 << 2 * (i % 4), f'page 4 row {i + 1} ({nm}) LEFT: Off: flag byte {0x3C + i // 4:#x} = {now[1 + i // 4]:#04x} (its two bits 01)')
+        check(now[RB[i]] & 3 << 2 * (i % 4) == 1 << 2 * (i % 4), f'page 4 row {i + 1} ({nm}) LEFT: Off: flag byte {0x3B + RB[i]:#x} = {now[RB[i]]:#04x} (its two bits 01)')
         r.shot(f'page4_{nm}')
-    check(dkb(r)[1:3] == [0x55, 0x55] and dkb(r)[0] == 0, f'all eight rows Off: 0x3C-0x3D {dkb(r)[1:3]} (0x55 0x55); the master byte 0x3B {dkb(r)[0]} untouched')
+    check(dkb(r)[1:3] == [0x55, 0x55] and dkb(r)[4] == 0x05 and dkb(r)[0] == 0, f'all ten rows Off: 0x3C-0x3D {dkb(r)[1:3]} (0x55 0x55), 0x3F {dkb(r)[4]:#04x} (0x05); the master byte 0x3B {dkb(r)[0]} untouched')
     r.tap('R', 60) if False else r.tap(BUT['R'], 60); r.run(60); r.shot('page1_again')
     r.tap('A', 4); r.run(120)
     r.h.save_state(a.out + '/rows_off.state'); rows_off = dkb(r)
@@ -142,7 +143,7 @@ def page_phase(a, x018, files, scene):
     for _ in range(14): r.tap('DOWN', 6)
     r.run(10); r.shot('page2_last')
     r.tap('LEFT', 14); r.run(20); r.shot('page2_master_off')
-    check(dkb(r) == [1, 0, 0, 0], f'page 2\'s last row (the master) LEFT: flag byte 0x3B = {dkb(r)[0]:#04x} (bits 0-1: 01 Off), the eight rows untouched: {dkb(r)}')
+    check(dkb(r) == [1, 0, 0, 0, 0], f'page 2\'s last row (the master) LEFT: flag byte 0x3B = {dkb(r)[0]:#04x} (bits 0-1: 01 Off), the ten rows untouched: {dkb(r)}')
     r.tap('A', 4); r.run(120)
     r.h.save_state(a.out + '/master_off.state')
     r.close()
