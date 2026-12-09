@@ -28,7 +28,7 @@ for p in (HERE, os.path.join(REPO, 'tools'), os.path.join(REPO, 'tools', 'data')
 import spell_looks_play as S
 
 POKE_FROM, POKE_TO = 0, 120          # combat frames from the scene's start in which the label's words are written (a stale block in RAM is overwritten at its load)
-DEFAULT_SAVE = ('P:/Projects/Modding - SF3 Project/Work/saves/ExternalBackupRAM-Sc3-Ch4.bin', 'SFORCE33_05')
+DEFAULT_SAVE = ('P:/Projects/Modding - SF3 Project/Work/incoming/saves_2026-11-02/ExternalBackupRAM-Sc3-Ch4.bin', 'SFORCE33_05')
 BACKDROP = (0x500, 0x5FF)
 
 
