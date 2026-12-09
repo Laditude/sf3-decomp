@@ -40,7 +40,7 @@ KNOWN = {'voice': "S1's VOICE.DAT whole (4.6 MiB): a normal build trims it to th
 
 
 def stand_in_kind(stage, layout):
-    if stage == 'campsel' or stage.endswith('/bestiary'): return 'overlay'
+    if stage in ('campsel', 'bestiary_s3') or stage.endswith('/bestiary'): return 'overlay'
     if stage.startswith('layer'): return 'layer'
     return 'original'
 
