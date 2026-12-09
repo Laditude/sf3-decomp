@@ -1,6 +1,7 @@
 /* X1AIROIN.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "rogan_joins.h"    /* OPT_ROGAN_JOINS: ROGAN_ABSENT (the joined flag hides him as flag 0x518 clear does) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -662,6 +663,7 @@ ORIG(0x0605F330) void f_0605F330(char param_1)
         iVar2 = (int)(short)((short)iVar2 + 1);
       } while (iVar2 < 0xf);
       iVar1 = x002_flag_test(0x518);
+      ROGAN_ABSENT(iVar1);
       if (iVar1 == 0) {
         pipe_r0 = ((s32 (*)())x022_actor_set_pos)(0x4b,0x10000000,0x10000000);
         return;

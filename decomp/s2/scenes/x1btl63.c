@@ -1,6 +1,7 @@
 /* X1BTL63.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "rogan_joins.h"    /* OPT_ROGAN_JOINS: Rogan joins Medion's force in the saved departure (ROGAN_MAKE_MEMBER, the joined flag, his two lines) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -428,10 +429,12 @@ ORIG(0x0605E54C) void f_0605E54C(undefined4 param_1,undefined4 param_2,int param
   iVar3 = x012_unit_path_to(0x16);
   *(byte *)(iVar3 + 0x62) = *(byte *)(iVar3 + 0x62) & 0xfe;
   x012_AI(0x16,0x3500000,0x2800000);
+#if !OPT_ROGAN_JOINS
   x012_e36(0x40,2);
   dVar5 = 0x2400000;
   dVar6 = 0x3300000;
   x012_AI(0x40,0x3300000,0x2400000);
+#endif
   iVar3 = x012_unit_path_to(0x3d);
   dVar6 = 0x3500000;
   *(byte *)(iVar3 + 0x62) = *(byte *)(iVar3 + 0x62) & 0xfe;
@@ -449,6 +452,21 @@ ORIG(0x0605E54C) void f_0605E54C(undefined4 param_1,undefined4 param_2,int param
   x012_unit_slot_param(0x17, -0x8000);
   x012_unit_slot_param((*(volatile u32 *)0x06063624), -0x8000);
   x012_unit_slot_param(0x3d, -0x8000);
+#if OPT_ROGAN_JOINS
+  /* Rogan stays where he is, turned to Medion: he nods, joins the force ("{Rogan} the {General} joins the force!"), the joined
+   * flag is set and he is out of the bench as every other join in S2 (X1SAR_C5), then Domaric nods as before; no walk to Domaric's
+   * mark and none back */
+  x012_unit_set_trigger_mask(0x40,0x14);
+  x012_e36(0x40,3);
+  x012_unit_set_ai_mode(0x40);
+  ROGAN_MAKE_MEMBER();
+  x022_join_force(ROGAN_ID,1);
+  x002_flag_set(ROGAN_JOINED_FLAG);
+  x002_force_unbench(ROGAN_ID);
+  x012_unit_set_trigger_mask(0x40,0x14);
+  x012_e36(0x3e,3);
+  x012_unit_set_ai_mode(0x3e);
+#else
   x012_unit_slot_flags(0x40);
   iVar3 = 3;
   x012_e36(0x40,3);
@@ -458,6 +476,7 @@ ORIG(0x0605E54C) void f_0605E54C(undefined4 param_1,undefined4 param_2,int param
   x012_unit_set_ai_mode(0x3e);
   x012_e36(0x40,2);
   x012_AI(0x40,0x2a00000,0x2800000);
+#endif
   return;
 }
 
@@ -546,6 +565,10 @@ ORIG(0x0605EFFC) void f_0605EFFC(undefined4 param_1,undefined4 param_2,int param
   iVar1 = 3;
   x012_e36(0x3e,3);
   x012_unit_set_ai_mode(0x3e);
+#if OPT_ROGAN_JOINS
+  if (x002_flag_test(0x518))
+    (*(volatile u32 *)0x06023B04) = ROGAN_LINE_DOMARIC;      /* the project's two lines (data/text/added_lines.csv): Domaric's, then Rogan's at the next id */
+#endif
   x012_e19(0x3e,0x80);
   iVar1 = 1;
   x012_unit_has_held_triggers(0x14, 0x1);
@@ -1102,6 +1125,10 @@ ORIG(0x0605E3AC) void f_0605E3AC(void)
     x022_actor_set_anim(0x14, 3);
     x022_actor_wait_anim(0x14);
     x022_wait(10);
+#if OPT_ROGAN_JOINS
+    if (x002_flag_test(ROGAN_JOINED_FLAG))
+      x022_actor_turn_toward(0x40, 0x14);          /* Rogan still faces Medion at the end of the scene */
+#endif
     x022_actor_turn_to(0x14, 0);
     *(u32 *)((*(volatile u32 *)0x0602A06C) + 4) = 3;
   }
