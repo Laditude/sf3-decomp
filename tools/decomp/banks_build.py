@@ -317,7 +317,7 @@ def wide_weapon_special(row, disc):
     its value is that disc's special id: S1's Dark Rapier holds 0x26 (S1's Demon Call), which in the unified table (the engine's
     numbering in every bank) is Das Ende; the unified Demon Call is 0x101, past a byte. With the Extension on a special past 255
     is item modifier kind 22 with its row of the specials block's weapon table (EXTENDED_SPECIALS.md 3.3, specials_block.item_modifier);
-    a renumbered special below 256 is written as its unified id. With the Extension off the row is the disc's own (no id for 0x101)"""
+    a renumbered special below 256 is written as its unified id. With the Extension off the row is the disc's own (no id for 0x101): refused in an S1 build, noted elsewhere (drp1)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
     import specials_block as sb
     row = bytearray(row)
@@ -326,7 +326,15 @@ def wide_weapon_special(row, disc):
         if row[14 + 2 * k] != sb.KIND_WEAPON: continue
         u = umap.get(row[15 + 2 * k], row[15 + 2 * k])
         if u >= sb.FIRST_WIDE:
-            if 'EXTENDED_SPECIALS' not in on_switches(): continue
+            if 'EXTENDED_SPECIALS' not in on_switches():
+                # (9 Dec 2026, drp1, XS10) never leave the disc's number silently: unified 0x26 is Das Ende, and Demon Call has no id
+                # below 256, so S1's Dark Rapier needs the Extension wherever S1's content is in the build (the catalog's campaign-s1
+                # needs it, so every builder build of S1 has it on); other scenarios' builds carry the row, unreachable
+                msg = (f'the item row with {disc} weapon special {row[15 + 2 * k]:#x} (unified {u:#x}, past a byte) is built with '
+                       f'EXTENDED_SPECIALS off: it would give unified {row[15 + 2 * k]:#x}, another special')
+                if SCEN == 'S1': sys.exit(msg + '. Turn EXTENDED_SPECIALS on (the Extended specials list; campaign-s1 needs it)')
+                print('note: ' + msg + ' (unreachable: no S1 content in this build)', file=sys.stderr)
+                continue
             row[14 + 2 * k], row[15 + 2 * k] = sb.item_modifier(sb.KIND_WEAPON, u, sb.weapon_specials())
         else:
             row[15 + 2 * k] = u
