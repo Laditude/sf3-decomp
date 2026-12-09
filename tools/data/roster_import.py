@@ -188,7 +188,7 @@ def build(sheet, lk, originals=False):
                 o[c] = str(int(roster.number(r.get(col)) or 0))
             for e in SHEET_ELEMENTS:
                 o[f'res_{e.lower()}'] = str(int(roster.number(r.get(f'{e} Resistance ({label})')) or 0))
-            o['res_unused'] = '0'
+            o['res_poison'] = '0'
             bon = tuple(int(roster.number(r.get(f'{e} Bonus ({label})')) or 0) for e in SHEET_ELEMENTS) + (0,)
             if bon not in lk.elements:
                 lk.elements[bon] = lk.element_next

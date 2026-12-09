@@ -483,6 +483,13 @@ def save(a):
     lines, k = [], [0]
     def say(t):
         lines.append(t); print(t, flush=True)
+    if getattr(a, 'rapier', False):
+        # (2 Dec 2026, Extended specials phase 8) SYNTHETIC: the leader carries the Dark Rapier (item 0x12D) with Demon Call as
+        # the recompute leaves it (+0xAE 0x01, +0x7F bits 0-1 = 1): the save round trip must keep the bits (listed after the load)
+        lr = CHARS + 0xB0 * h.read(h.r32(GS) + 0x100, 1)[0]
+        h.write(lr + 0x2C, struct.pack('>H', 0x12D)); h.write(lr + 0xAE, bytes([1]))
+        h.write(lr + 0x7F, bytes([(h.read(lr + 0x7F, 1)[0] & ~3) | 1]))
+        say(f'SYNTHETIC: the leader record {lr:08X} given the Dark Rapier: +0x2C 0x012D, +0xAE 0x01, +0x7F bits 0-1 = 1')
     def shot(name):
         try: h.screenshot(os.path.join(out, f'{k[0]:02d}_{name}.png'))
         except Exception: pass
@@ -591,6 +598,9 @@ def save(a):
             loaded = f; break
     state(f'after Continue ({loaded} frames)'); shot('continued')
     gs = h.r32(GS)
+    if getattr(a, 'rapier', False):
+        lr = CHARS + 0xB0 * h.read(h.r32(GS) + 0x100, 1)[0]
+        say(f'after the load: leader +0x2C {h.r16(lr + 0x2C):#06x}, +0xAE {h.read(lr + 0xAE, 1)[0]:#04x}, +0x7F {h.read(lr + 0x7F, 1)[0]:#04x} (want 0x012D, 0x01, bits 0-1 = 1)')
     ver = struct.unpack('>I', h.read(gs, 4))[0]
     now = [h.read(x, n) for x, n in lockstep.LOGIC]           # the logic as the load left it
     # the record is read at once (game state +0x10 is the church's), Gabriel's lines follow, then the church: B on his
@@ -688,6 +698,7 @@ def main():
     ap.add_argument('--ref-only', action='store_true', help='battles: only the reference\'s runs (kept for the rounds)')
     ap.add_argument('--roster', action='store_true', help='battles: the 21 characters of S1 in force 1 (both sides)')
     ap.add_argument('--scenario', default='S1', choices=('S1', 'S2'), help='battles, summary: the bank\'s rows (S1, S2)')
+    ap.add_argument('--rapier', action='store_true', help='save: SYNTHETIC, the leader given the Dark Rapier and its Demon Call bits first (Extended specials phase 8)')
     ap.add_argument('--campsel', type=int, help='save: the all-in-one Definitive\'s Campaign select at the title, the cursor '
                     'moved this many entries down from Scenario 1 before the choice (emu/campsel_nav.py)')
     a = ap.parse_args()

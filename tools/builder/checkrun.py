@@ -97,8 +97,7 @@ def run(job, plan, ctx, with_port=False):
         out = os.path.join(scratch, 'spbk.bin')
         seen = []
         wkdir = os.path.dirname(data)
-        cmd = py + [app_paths.repo_path('tools', 'data', 'specials_block.py'), out, '--names', 'discs', '--step',
-                    str(recipes.specials_step(switches))] + [f'--disc={s}={p}' for s, p in sorted(given.items())]
+        cmd = py + [app_paths.repo_path('tools', 'data', 'specials_block.py'), out, '--names', 'discs'] + recipes.specials_args(switches) + [f'--disc={s}={p}' for s, p in sorted(given.items())]
         rc = job.run(cmd, cwd=app_paths.REPO, env=_env(given, wkdir), on_line=seen.append)
         probs = [ln[len('problem:'):].strip() for ln in seen if ln.startswith('problem:')]
         problems += [wording.t('msg.check.specials_problem', why=p) for p in probs]
