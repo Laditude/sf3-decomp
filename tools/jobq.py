@@ -635,9 +635,18 @@ def run(a):
         # one of their jobs holds a lock (running jobs finish)
         borrow = int(lim.get('borrow', 0)) if isinstance(lim, dict) else 0
         eff = a.budget + (borrow if borrow and others_idle(lim.get('borrow_locks', 'D:/ShiningWisdom/locks')) else 0)
-        if eff != eff_seen:
-            say(f'budget now {eff}' + (f' (borrowing {eff - a.budget}: Shining Wisdom / Holy Ark idle)' if eff > a.budget else ''))
-            eff_seen = eff
+        # (9 Dec 2026, the owner: "allow two heavy builds while borrowing", once Defender's memory is sorted) limits.json
+        # "io_max_borrow": the disk-heavy jobs at a time while borrowing (never below io_max); "io_stagger_min": a heavy job
+        # starts beside another only when every running heavy job started that many minutes ago (two builds never read the
+        # original discs at once)
+        io_eff = a.io_max
+        if eff > a.budget and isinstance(lim, dict):
+            io_eff = max(a.io_max, int(lim.get('io_max_borrow', a.io_max)))
+        stagger = float(lim.get('io_stagger_min', 0)) * 60 if isinstance(lim, dict) else 0.0
+        if (eff, io_eff) != eff_seen:
+            say(f'budget now {eff}' + (f' (borrowing {eff - a.budget}: Shining Wisdom / Holy Ark idle)' if eff > a.budget else '')
+                + (f', {io_eff} disk-heavy jobs at a time' if io_eff != a.io_max else ''))
+            eff_seen = (eff, io_eff)
         cpu = cpu_percent()                            # measured outside the lock (3 s)
         with edit() as jobs:
             byname = {}
@@ -739,7 +748,7 @@ def run(a):
                         t = blocked.setdefault(j['name'], now)
                         if now - t >= RESERVE_AFTER:
                             reserve = j['slots']
-                            if is_heavy(j) and heavy_run and heavy_run >= a.io_max:
+                            if is_heavy(j) and heavy_run and heavy_run >= io_eff:
                                 reserve_frees = min(r['slots'] for r in running if is_heavy(r))
                             if j['name'] not in reserved_said:
                                 reserved_said.add(j['name']); say(f'{j["name"]} has waited {int((now - t) / 60)} min: its {j["slots"]} slots are kept for it')
@@ -747,6 +756,8 @@ def run(a):
                 blocked.pop(j['name'], None)
                 if is_heavy(j) and heavy_run >= a.io_max:      # a CPU-only job behind it may still start
                     continue
+                if is_heavy(j) and heavy_run and stagger and                         any(now - r.get('started_ts', 0) < stagger for r in running if is_heavy(r)):
+                    continue                                   # another heavy job is still in its first minutes
                 if is_pc_peak(j) and pc_run >= 1:              # another job's pc_check build is running
                     continue
                 # the load target: the job's own expected share (its weight in cores of this machine's), not a share
@@ -822,7 +833,7 @@ def run(a):
                     finish(j, 'failed', f'could not start: {e}', -1)
                     break
                 procs[j['name']] = p; logs[j['name']] = lf
-                j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = p.pid
+                j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['started_ts'] = time.time(); j['pid'] = p.pid
                 j['pid_ctime'] = proc_ctime(p.pid)
                 j['tool_commit'], j['main_commit'], j['tool_behind'] = commit, main, behind
                 j.pop('note', None); j.pop('ended', None); j.pop('rc', None)
