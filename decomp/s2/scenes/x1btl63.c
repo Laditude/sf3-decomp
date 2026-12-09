@@ -456,6 +456,8 @@ ORIG(0x0605E54C) void f_0605E54C(undefined4 param_1,undefined4 param_2,int param
   /* Rogan stays where he is, turned to Medion: he nods, joins the force ("{Rogan} the {Commander} joins the force!"), the joined
    * flag is set and he is out of the bench as every other join in S2 (X1SAR_C5), then Domaric nods as before; no walk to Domaric's
    * mark and none back */
+  (*(volatile u32 *)0x06023B04) = 0x97a;           /* the message counter as the disc's own two lines leave it (rgn3: it read 0x9BB, past the bank's last string) */
+  x022_actor_turn_toward(0x40,0x14);                /* export 41: the turn; x012_unit_set_trigger_mask (export 42) only waits for it */
   x012_unit_set_trigger_mask(0x40,0x14);
   x012_e36(0x40,3);
   x012_unit_set_ai_mode(0x40);
@@ -463,6 +465,7 @@ ORIG(0x0605E54C) void f_0605E54C(undefined4 param_1,undefined4 param_2,int param
   x022_join_force(ROGAN_ID,1);
   x002_flag_set(ROGAN_JOINED_FLAG);
   x002_force_unbench(ROGAN_ID);
+  x022_actor_turn_toward(0x40,0x14);
   x012_unit_set_trigger_mask(0x40,0x14);
   x012_e36(0x3e,3);
   x012_unit_set_ai_mode(0x3e);
