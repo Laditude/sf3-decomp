@@ -17,11 +17,14 @@ tmp = tempfile.mkdtemp(prefix='dotest_', dir=os.environ.get('TMP'))
 b = os.path.join(tmp, 'banks')
 for rel, text in {'new_opt/relinked/X002.BIN.map': 'X002: 1 functions ... (the region 0602A3F8-0602D38C; the code ends at 0602D17C)\n',
                   'new_opt/relinked/manifest.json': '[]', 'layer/ALL/banks_map.h': '#define BANKSYM_x 1\n',
-                  'new_opt/S1/relink/X1AAA.BIN.map': 'a scene map: not kept\n', 'new/modules/X002.BIN': 'not text, not kept'}.items():
+                  'new_opt/S1/relink/X1AAA.BIN.map': 'a scene map: not kept\n', 'new/modules/X002.BIN': 'not text, not kept',
+                  'bestiary_s3/bestiary.map': '06078000 T _bst_entry\n', 'bestiary_s3/X004.BIN': 'not text, not kept',
+                  'new_opt/modules_cart/1ST.BIN.map': '1ST: 1 functions\n'}.items():
     p = os.path.join(b, *rel.split('/')); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', newline='').write(text)
 rec = dataonly.capture(b, os.path.join(tmp, 'lay.json.gz'), ['B', 'A=1'], 'abc')
-check(sorted(rec['files']) == ['layer/ALL/banks_map.h', 'new_opt/relinked/X002.BIN.map', 'new_opt/relinked/manifest.json'],
-      'the record keeps the maps, the manifest and the layer header, not the scene maps or the files')
+check(sorted(rec['files']) == ['bestiary_s3/bestiary.map', 'layer/ALL/banks_map.h', 'new_opt/modules_cart/1ST.BIN.map',
+                               'new_opt/relinked/X002.BIN.map', 'new_opt/relinked/manifest.json'],
+      'the record keeps the maps (S3\'s Bestiary and the cart 1ST\'s too), the manifest and the layer header, not the scene maps or the files')
 rec2 = dataonly.load(os.path.join(tmp, 'lay.json.gz'))
 out = os.path.join(tmp, 'again'); dataonly.unpack(out, rec2)
 check(open(os.path.join(out, 'layer', 'ALL', 'banks_map.h')).read() == '#define BANKSYM_x 1\n', 'unpack writes the files back')
