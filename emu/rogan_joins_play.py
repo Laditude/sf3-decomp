@@ -125,7 +125,7 @@ def main():
 
 def finish(a):
     O.say(('PASS' if not bad else 'FAIL') + f' rogan_joins_play {a.mode}: {len(bad)} failed')
-    open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(O.LINES) + '\n' if hasattr(O, 'LINES') else '')
+    open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(O.lines) + '\n')
     return 1 if bad else 0
 
 
