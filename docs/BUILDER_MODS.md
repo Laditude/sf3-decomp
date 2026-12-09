@@ -387,7 +387,7 @@ checks the CSV: every switch exists in `options.h`, every anchor finds its regis
 item has a row, and every bug-fix item is named by a row (`catalog: <id>` in the notes).
 
 Discs: each scenario slot takes either the translation's image or the original disc. A mod's `disc_forms` can demand
-one; otherwise either does. With an original Japanese disc, the English text comes from the translation's patch folder when it is linked. Today the builder only identifies original discs; building from them comes later.
+one; otherwise either does. With an original Japanese disc, the English text comes from the translation's patch folder when it is linked: `tools/disc/patch_view.py` makes the English files of the disc (the original with the translation's own patches applied) and the pipeline reads them where it would read the translated image (`x5lib.py`, `SF3_PATCH_FOLDER`; `docs/TRANSLATION_CHANGES.md` section 6).
 
 Original (untranslated) Japanese discs are accepted in the slots. The English translation is not a mod (the user, 13 Nov
 2026): it is linked or not, like a disc. Linked (the patch folder set on the Discs tab), a build takes the English text

@@ -58,6 +58,16 @@ used, and an empty slot stays empty. The same switch drops the developer's defau
 the Patches folder you give is used, and none when you give none. A player's installed builder has no such list, so it
 is unaffected.
 
+For a run without the page (a script, SF3PC's installer) the environment variable `SF3_PATCH_FOLDER` names the
+translation's Patches folder (or the folder above it, as the Discs tab accepts). It is used before the settings' folder,
+and with `SF3_NO_DEV_DISCS=1` and no variable there is none. With an original disc in a scenario's slot and the folder
+linked (by the page's setting or the variable), the build makes that disc's English files itself: the original with the
+translation's own patches applied (the four items English Translation Sc1, English Translation Sc2-PD, English Artwork
+Sc1-Sc3 and English Artwork PD, the folders of that disc's product code and version; nothing else of the patcher) into the
+folder named by `SF3_VIEW_DIR` (the builder's data folder, `from_disc/views`, by default), found again on the next build. Every
+edit's old bytes are checked: a Patches folder made for another disc version stops the build naming the file. Not linked, an
+original Japanese disc builds in Japanese as before. `docs/TRANSLATION_CHANGES.md` section 6 has the proof.
+
 The builder checks each disc by what it is, not by its file name: the game and scenario, the product code and
 version written on the disc, and whether it's the English translation's image. Today the Discs tab only identifies
 original discs; building from them comes later. The Base build reads the English translation's Scenario 3 image
