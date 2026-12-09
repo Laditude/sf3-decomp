@@ -121,6 +121,20 @@ def _tools_sig():
     return _TOOLS['full']
 
 
+def patch_sig(disc):
+    """(9 Dec 2026) the fingerprint of the translation's patch files an original disc gets its English files from (the linked
+    folder: SF3_PATCH_FOLDER, the settings', the default one), '' when it gets none: the folder holds what they make"""
+    if not disc: return ''
+    import discs as discs_mod
+    r = discs_mod.patch_folder(app_paths.effective_patch_folder())
+    if r['state'] != 'ok': return ''
+    sys.path.insert(0, os.path.join(app_paths.REPO, 'tools', 'disc'))
+    import patch_view
+    sys.path.insert(0, os.path.join(app_paths.REPO, 'tools', 'text'))
+    import x5lib
+    return patch_view.sig_for(x5lib.track1(disc), r['path'])
+
+
 def key(scen, given, hash_discs=True):
     """the folder's key (see the module's text): {slot: image} of the linked discs. HASH_DISCS false: None when an image
     isn't hashed yet (the plan's look, which never reads a whole image)"""
@@ -131,6 +145,8 @@ def key(scen, given, hash_discs=True):
             sha = disc_sha1(given[s]) if hash_discs else _cached_sha1(given[s])
             if sha is None: return None
         h.update((s + ':' + sha + '\n').encode())
+        ps = patch_sig(given.get(s))
+        if ps: h.update((s + ' English from the patch folder:' + ps + '\n').encode())
     h.update(_tools_sig().encode())
     return h.hexdigest()[:24]
 
