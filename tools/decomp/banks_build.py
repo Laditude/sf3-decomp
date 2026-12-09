@@ -2768,6 +2768,7 @@ def code_build(name, path):
     if r == 'layer/_BANKL.BIN' or (len(parts) == 3 and parts[0] == 'layer' and base == '_BANKL.BIN'):
         return os.path.dirname(r), 'linked', os.path.dirname(r) + '/layer.map'
     if parts[0] == 'campsel' and base == '_CAMPSEL.BIN': return 'campsel', 'linked', 'campsel/campsel.map'
+    if parts[0] == 'bestiary_s3' and base == 'X004.BIN': return 'bestiary_s3', 'linked', 'bestiary_s3/bestiary.map'   # (S3's own overlay: bestiary_s3)
     if parts[0] == 'effect_pd' and base == 'EFFECT.BIN': return parts[0], 'disc', None   # (the PD's own blocks re-pointed:
     if parts[0].startswith('effect_') and base == 'EFFECT.BIN': return parts[0], 'packed', None   # pd_effects.py, no C)
     if parts[0].startswith('sound_') and base == 'SOUND.ENV': return parts[0], 'driver', None
@@ -3534,6 +3535,7 @@ def image_all(a):
     replace.update(all_s3_scenes(rep))               # (after the 1ST check: `image` runs again after high1st)
     root_files['_CAMPSEL.BIN'] = all_campsel(rep)
     extra_files(a, replace, rep)
+    bestiary_s3(a, replace, rep)                     # (9 Dec 2026: S3's own Bestiary overlay and map; S1's and S2's are swapped in by their banks)
     pd_art_files(replace, rep)                       # (core-pd: the Premium Disc's faces, the sprite fixes, from the player's discs)
     art_names_root(a, replace, rep, None if at == DIR_CART else at - TEXT_AT)                  # (the art pass: S3's renamed monsters in its own text banks)
     room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
@@ -3632,6 +3634,33 @@ def pd_art_files(replace, rep, scen='S3'):
         pd_art.patch_module(plan, mod, replace[mod], dst)
         replace[mod] = dst
     rep += [f'art ({scen}): {line}' for line in plan['report']]
+
+
+def bestiary_s3(a, replace, rep):
+    """(9 Dec 2026, bsty1) the all-in-one's S3 root carries S3's own Bestiary: with HQ_BESTIARY the overlay (S3's chapters) in
+    X004.BIN's place and S3HONJ.MPD with the bookcase's back showing books, as the S3 builder does (recipes.build_bestiary;
+    docs/BESTIARY.md). S1's and S2's banks swap file 0x1C7 for their own overlays (BESTIARY_FILE), but S3 has no bank file
+    swap: until now the root kept the original X004.BIN, whose entry the S3 HQ scenes' HQB_OPEN called at 0x06078000 (its
+    literal 0x060481B0 is not code): an undefined-instruction halt, the room blank. The overlay is built for the relinked
+    modules' places (bestiary_build.py --modules) as S1's and S2's are"""
+    if 'HQ_BESTIARY' not in on_switches(): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    import build_disc
+    out = os.path.join(BANKS, 'bestiary_s3')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    data = os.path.join(ROOT, 'tools', 'data', 'bestiary.py')
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    img = build_disc.parse_cue(base_cue(a.base))[0]['file']
+    for cmd, log in (([data, '--scenario', 'S3', '--out', out], 'data.log'),
+                     ([data, 'mpd', '--scenario', 'S3', '--image', img, '--out', out], 'mpd.log'),
+                     ([os.path.join(ROOT, 'tools', 'decomp', 'bestiary_build.py'), '--data', os.path.join(out, 'bestiary_data.bin'),
+                       '--out', out, '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], 'overlay.log')):
+        if run([sys.executable, '-I'] + cmd, os.path.join(out, log), ex, cwd=ROOT): sys.exit(f'the S3 Bestiary: {os.path.join(out, log)}')
+    replace['X004.BIN'] = os.path.join(out, 'X004.BIN')
+    replace['S3HONJ.MPD'] = os.path.join(out, 'S3HONJ.MPD')
+    rep.append('HQ_BESTIARY (S3): X004.BIN is the overlay (' + open(os.path.join(out, 'bestiary.txt'), encoding='utf-8').read().strip()
+               + '), S3HONJ.MPD with the bookcase back showing books')
 
 
 def extra_files(a, replace, rep):
