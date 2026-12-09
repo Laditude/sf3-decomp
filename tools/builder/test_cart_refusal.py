@@ -39,11 +39,11 @@ p = plan(['ramcart-cache'], 'none')
 w = issues(p, TECH_WARN)
 assert len(w) == 1 and w[0]['level'] == 'warn' and not issues(p, TECH_BAD) and w[0]['text'] not in p['reasons']
 
-# an Extension step that needs the cartridge (the specials list's 120): refused
-p = plan(['extended-specials'], 'none', {'extended-specials': {'step': '120'}})
+# an Extension step that needs the cartridge (the specials list's 124t): refused
+p = plan(['extended-specials'], 'none', {'extended-specials': {'step': '124t'}})
 s = issues(p, TECH_STEP)
 assert len(s) == 1 and s[0]['level'] == 'bad' and s[0]['text'] in p['reasons'], p['issues']
-p = plan(['extended-specials'], 'none', {'extended-specials': {'step': 'basic'}})
+p = plan(['extended-specials'], 'none', {'extended-specials': {'step': '75'}})
 assert not issues(p, TECH_STEP)
 
 # nothing cartridge-only on: nothing about the cartridge

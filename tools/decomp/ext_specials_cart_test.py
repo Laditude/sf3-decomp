@@ -1,6 +1,9 @@
-"""Check of the Extended specials list's cartridge steps (OPT_SPECIALS_CART 1-3; docs/EXTENDED_SPECIALS.md 3.8), in sh2emu.
+"""Check of the Extended specials list's cartridge steps (OPT_SPECIALS_CART 1-3; docs/EXTENDED_SPECIALS.md 3.8) and the small RAM steps
+(OPT_SPECIALS_RAM 1-2, 3.9; 8 Dec 2026), in sh2emu.
 
-    python -I tools/decomp/ext_specials_cart_test.py DIR_C1 DIR_C2 DIR_C3 [--battle STATE] [--field STATE]
+    python -I tools/decomp/ext_specials_cart_test.py DIR_C1 DIR_C2 DIR_C3 --ram DIR_RAM [--small DIR_R1 DIR_R2] [--battle STATE] [--field STATE]
+    python -I tools/decomp/ext_specials_cart_test.py --ram DIR_RAM --small DIR_R1 DIR_R2        only the 16-named steps
+(DIR_R1 / DIR_R2: the modules built with --opt EXTENDED_SPECIALS,SPECIALS_RAM=1 / 2; the block is at 0x060FC740, 16 dummy specials)
 
 DIRn: build_modules.py --pack --pack-keep output of X003, X013, X017 built with --opt EXTENDED_SPECIALS,SPECIALS_CART=n (n = 1-3).
 SYNTHETIC (labelled): the specials block is tools/data/specials_block.py's dummy one (--dummy W: W specials 0x100 up named
@@ -33,6 +36,23 @@ from common import disc
 CART = 0x22410000                                       # registry_specials.h SPEC_CART_ADDR
 RAM = 0x060FC740                                        # SPEC_BLOCK_ADDR of the RAM step
 SIZES = {1: 124, 2: 319, 3: 514}
+# (8 Dec 2026, spx1) the small RAM steps (OPT_SPECIALS_RAM 1-2, EXTENDED_SPECIALS.md 3.9) take the same checks with the block at the RAM
+# address: 'r1' the 1,088 B block (16 named), 'r2' the 1,600 B block (16 named, the full weapon table reserved). Per step: the
+# switch's flag, the block's writer arguments (cartridge step, RAM step, table), the dummy specials W, the address, the block's size
+INFO = {1: ('-DOPT_SPECIALS_CART=1', 1, 0, False, 124, CART), 2: ('-DOPT_SPECIALS_CART=2', 2, 0, False, 319, CART),
+        3: ('-DOPT_SPECIALS_CART=3', 3, 0, False, 514, CART),
+        'r1': ('-DOPT_SPECIALS_RAM=1', 0, 1, False, 16, RAM), 'r2': ('-DOPT_SPECIALS_RAM=2', 0, 2, True, 16, RAM)}
+
+
+def geom(step):
+    """(compile flag, the writer's cartridge step, RAM step, table, W, the block's address, its size, on the cartridge)"""
+    f, c, r, t, w, at = INFO[step]
+    return f, c, r, t, w, at, sb.geometry(c, r)[0], at >= 0x20000000
+
+
+def block(step, rows, chars, names):
+    f, c, r, t, w, at, n, cart = geom(step)
+    return sb.block_bytes(rows, chars, names, None, c, None, r, t)
 SPEC_ROW_AT, SPEC_FX_AT, SPEC_IN_LIST_AT = 0x06038690, 0x060386D0, 0x06038710
 LISTS = 0x0608711C                                      # SPEC_LISTS_FIRST (X013's lists; only their addresses are read)
 
@@ -46,7 +66,7 @@ class X3(nt.X3):
         c.map(0x00200000, 0x20000, text)
         c.map(0x060F0000, 0x10000)
         c.map(nt.BUF & ~0xFFFF, 0x10000)
-        c.map(at & ~0xFFFF, (len(block) + 0xFFFF) & ~0xFFFF)
+        if at >= 0x20000000: c.map(at & ~0xFFFF, (len(block) + 0xFFFF) & ~0xFFFF)
         c.write_bytes(at, block)
         c.stubs[0x0602A084] = lambda cpu: cpu.r.__setitem__(0, nt.BUF + 0x800)
 
@@ -55,17 +75,17 @@ def text(codes): return x5lib.codes_to_text(list(codes) + [0])
 
 
 def part1(step, d, bad, out):
-    w = SIZES[step]
+    _, _, _, _, w, AT, _, _ = geom(step)
     rows, chars, names = sb.dummy_content(w)
-    blk, prob = sb.block_bytes(rows, chars, names, None, step)
+    blk, prob = block(step, rows, chars, names)
     bad += prob
-    out.append(f'  block {len(blk)} bytes ({w} rows) at {CART:#x}')
+    out.append(f'  block {len(blk)} bytes ({w} rows) at {AT:#x}')
     d3 = disc('S3')
     iso, files = x5lib.disc_files(x5lib.DISCS['S3'])
     e = next(f for f in files if f['name'] == 'X5BTL304.BIN')
-    x = X3(open(os.path.join(d, 'X003.BIN'), 'rb').read(), iso.read(e['lba'], e['size']), d3.read('1ST.BIN'), blk, CART)
+    x = X3(open(os.path.join(d, 'X003.BIN'), 'rb').read(), iso.read(e['lba'], e['size']), d3.read('1ST.BIN'), blk, AT)
     want = lambda i: x5lib.text_to_codes(names[i]) if isinstance(names[i], str) else names[i]
-    for i in sorted({0x100, 0x14A, 0x14B, 0x100 + w - 1}):
+    for i in sorted(j for j in {0x100, 0x14A, 0x14B, 0x100 + w - 1} if j < 0x100 + w):
         g, wnt = x.msg(nt.MARK + i), [c for c in want(i) if c]
         out.append(f'  {"ok " if g == wnt else "BAD"} name of {i:#x} (mark {nt.MARK + i:#x}): {text(g)!r}'
                    + (' (past the RAM step)' if i > 0x14A else ''))
@@ -96,14 +116,17 @@ def loader(step, bad, out):
     """spec_block_load (the loader x002_main runs) compiled for the step with 1ST's two calls stubbed: it loads the whole file to the
     cartridge address, keeps a block of this magic and version, clears the whole cartridge block otherwise, writes nowhere else"""
     import ext_specials_probe as pr, tempfile
-    n, nbytes, fid = step, sb.STEP_BYTES[step], 1186
+    flag, _, _, _, _, CART, nbytes, cart = geom(step)      # CART: the block's address (the cartridge's or work RAM-H's)
+    fid = 1186
     work = tempfile.mkdtemp()
-    obj = pr.build(1, work, (f'-DOPT_SPECIALS_CART={n}', f'-DSPEC_BLOCK_FILE={fid}'))
+    obj = pr.build(1, work, (flag, f'-DSPEC_BLOCK_FILE={fid}'))
     img, syms = pr.load(obj, work)
     for name, head in (('a block', (0x5350424B, 1)), ('another version', (0x5350424B, 2)), ('no magic', (0x19670704, 1))):
         cpu = SH2()
-        cpu.map(0x06000000, 0x2000, img); cpu.map(0x060FF000, 0x1000); cpu.map(CART, 0x10000)
+        cpu.map(0x06000000, 0x2000, img); cpu.map(0x060FF000, 0x1000); cpu.map(CART & ~0xFFF if not cart else CART, 0x10000 if cart else 0x1000)
         cpu.write_bytes(CART, b'Z' * nbytes)
+        if cart:                                      # CART_PRESENT() (cart_map.h, 6 Dec 2026: the loader leaves a build with no cartridge alone): the ID byte reads 0x5C
+            cpu.map(0x24FF0000, 0x10000); cpu.wb(0x24FFFFFF, 0x5C)
         loads = []
 
         def part(c, head=head):
@@ -122,7 +145,7 @@ def loader(step, bad, out):
 
 
 def part2(step, d, battle, field, bad, out):
-    w = SIZES[step]
+    _, _, _, _, w, AT, _, ON_CART = geom(step)
     rows, _, names = sb.dummy_content(w)
     d3 = disc('S3')
     mods = lambda dd: {n: open(os.path.join(dd, n + '.BIN'), 'rb').read() for n in ('X002', 'X003', 'X013')}
@@ -147,9 +170,9 @@ def part2(step, d, battle, field, bad, out):
     m0 = ect.Machine(battle, {})
     k = 3 * m0.call(ect.WEAPON_SLOT, 0)
     ids[k] = P
-    blk, prob = sb.block_bytes(rows, {0: ids}, names, None, step)
+    blk, prob = block(step, rows, {0: ids}, names)
     bad += prob
-    m = machine(battle, d, CART, blk, True)
+    m = machine(battle, d, AT, blk, ON_CART)
     r, k = give(m, P)
     got = m.specials(0, 3)
     out.append(f'  {"ok " if got == [P] else "BAD"} x013_specials(Synbios, 3) with the block on the cartridge: {[hex(x) for x in got]}')
@@ -197,7 +220,7 @@ def part2(step, d, battle, field, bad, out):
     out.append(f'  {"ok " if ok else "BAD"} the battle banner with the argument {P:#x}: {text(b[0]) if b else None!r}')
     if not ok: bad.append(f'step {step}: banner {b}')
     # the class page (field, X017)
-    mf = machine(field, d, CART, blk, True)
+    mf = machine(field, d, AT, blk, ON_CART)
     mf.c.write_bytes(nt.X017_BASE, open(os.path.join(d, 'X017.BIN'), 'rb').read())
     give(mf, P)
     for a in (ect.PAGE_CLEAR, ect.PAGE_HEAD, ect.NUMBER, ect.STYLE_RESET): mf.c.stubs[a] = lambda cpu: cpu.r.__setitem__(0, 0)
@@ -214,16 +237,19 @@ d_ram = []
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('d1'); ap.add_argument('d2'); ap.add_argument('d3')
+    ap.add_argument('d1', nargs='?'); ap.add_argument('d2', nargs='?'); ap.add_argument('d3', nargs='?')
+    ap.add_argument('--small', nargs=2, metavar=('R1', 'R2'), help='the small RAM steps modules (OPT_SPECIALS_RAM=1, 2): their 16-named blocks, 1,088 B and 1,600 B')
     ap.add_argument('--ram', required=True, help='the RAM step\'s modules (X002 X003 X013): build_modules --opt EXTENDED_SPECIALS')
     ap.add_argument('--battle', default=ect.STATES + '4')
     ap.add_argument('--field', default=ect.STATES + '11')
     a = ap.parse_args()
     d_ram.append(a.ram)
     bad = []
-    for step, d in ((1, a.d1), (2, a.d2), (3, a.d3)):
+    todo = ([(1, a.d1), (2, a.d2), (3, a.d3)] if a.d1 else []) + ([('r1', a.small[0]), ('r2', a.small[1])] if a.small else [])
+    for step, d in todo:
         out = []
-        print(f'step {step} ({SIZES[step]} named specials, {sb.STEP_BYTES[step]} bytes on the cartridge):')
+        f_, _, _, _, w_, at_, n_, c_ = geom(step)
+        print(f'step {step} ({w_} named specials, {n_} bytes {"on the cartridge" if c_ else "in work RAM-H"}):')
         loader(step, bad, out)
         part1(step, d, bad, out)
         part2(step, d, a.battle, a.field, bad, out)

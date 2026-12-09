@@ -49,15 +49,19 @@ MAGIC, VERSION, BYTES = b'SPBK', 1, 0x0E00            # registry_specials.h SPEC
 # the cartridge steps (OPT_SPECIALS_CART 1-3, EXTENDED_SPECIALS.md 3.8): the file's size by step (0 the RAM block above); the
 # readers' SPEC_BLOCK_BYTES. 3, 7 and 11 sectors
 STEP_BYTES = {0: BYTES, 1: 0x1800, 2: 0x3800, 3: 0x5800}
+# the small RAM steps (OPT_SPECIALS_RAM 1-2, EXTENDED_SPECIALS.md 3.9; with the cartridge step 0): the block of 16 named specials, 1,088 B with
+# no reserve for the weapon table, 1,600 B with its 256 rows reserved (0 the 3,584 B block above: the 63 / 75 steps)
+RAM_BYTES = {0: BYTES, 1: 0x0440, 2: 0x0640}
 NO_ROW, ROWS, ROW_BYTES = 24, 32, 8                     # SPB_NO_ROW, SPB_ROWS, SPEC_ROW_BYTES
 CHARS = 0x80                                            # SPEC_CHAR_UNITS
 CHAR_HI = BYTES - 3 * CHARS                             # SPB_CHAR_HI = 0xC80
 ROWS_MAX = (CHAR_HI - ROWS) // ROW_BYTES                # SPEC_ROWS_MAX = 396
 
 
-def geometry(step=0):
-    """(file bytes, the characters' part's offset, most rows without names, most rows with names) of a step"""
-    b = STEP_BYTES[step]
+def geometry(step=0, ram=0):
+    """(file bytes, the characters' part's offset, most rows without names, most rows with names) of a step (STEP the cartridge
+    step 0-3; RAM the small RAM step 0-2, with STEP 0)"""
+    b = STEP_BYTES[step] if step else RAM_BYTES[ram]
     ch = b - 3 * CHARS
     return b, ch, (ch - ROWS) // ROW_BYTES, (ch - ROWS) // (ROW_BYTES + 2 * 17)
 FIRST_WIDE, LAST = 0x100, 0x3FF                         # SPEC_FIRST_WIDE, SPEC_COUNT_WIDE - 1
@@ -71,8 +75,49 @@ WEAPONS_AT, WEAPONS_N_AT = 14, 16                       # SPB_WEAPONS, SPB_WEAPO
 ANIMS_AT, ANIMS_N_AT = 10, 12                           # SPB_ANIMS, SPB_ANIMS_N: the attack animations' offset, count
 ANIM_BYTES = 6                                          # SPB_ANIM_ROW: {s16 unit, u16 special, u8 animation, u8 0}
 WEAPONS_MAX = 256                                       # an item modifier's value is a byte
-ROWS_FIT = {s: (geometry(s)[1] - ROWS - 2 * WEAPONS_MAX) // (ROW_BYTES + NAME_BYTES) for s in STEP_BYTES}   # SPEC_ROWS_FIT: 75, 124, 319, 514
+ROWS_FIT = {s: (geometry(s)[1] - ROWS - 2 * WEAPONS_MAX) // (ROW_BYTES + NAME_BYTES) for s in STEP_BYTES}   # SPEC_ROWS_FIT: 63, 124, 319, 514
 ROWS_FIT[0] = ROWS_MAX_NAMED                            # the RAM block's cap is the rows' room alone (SPEC_ROWS_MAX_NAMED)
+
+
+def _steps():
+    """the Extension's steps (the owner's, 24 Nov 2026, round 34: 16; 63 / 75; 124 / 136; 319 / 331; 514 / 526), smallest first, each with
+    and without the full weapon table: [{id, named (the most named specials past 255 it holds with no weapon row and no animation
+    row besides: the label's cap), bytes (the block's size), table (the 256 weapon rows reserved), cart (OPT_SPECIALS_CART 0-3),
+    ram (OPT_SPECIALS_RAM 0-2)}]. The caps are computed from the layout (a 32 B header, 384 B of the characters' bits, 8 + 34 B a named
+    special, 512 B for the weapon table), not typed"""
+    out = []
+    for cart, ram in ((0, 1), (0, 2), (0, 0), (1, 0), (2, 0), (3, 0)):
+        b, ch = geometry(cart, ram)[:2]
+        room = ch - ROWS
+        small = cart == 0 and ram != 0
+        for table in ((ram == 2,) if small else (True, False)):
+            named = (room - (2 * WEAPONS_MAX if table else 0)) // (ROW_BYTES + NAME_BYTES)
+            out.append({'id': f'{named}{"t" if table else ""}', 'named': named, 'bytes': b, 'table': table, 'cart': cart, 'ram': ram})
+    return out
+
+
+STEPS = _steps()           # 16 (1,088 B), 16t (1,600 B), 63t and 75 (3,584 B), 124t / 136 (6,144 B), 319t / 331 (14,336 B), 514t / 526 (22,528 B)
+
+
+def step_by_id(sid):
+    return next(t for t in STEPS if t['id'] == sid)
+
+
+def content_bytes(w, weapons, anims, table=False, names=True):
+    """the bytes of the block's parts but the characters' bits: the header (32), W rows (8 B) with their names (34 B), the weapon
+    rows (2 B: all 256 when TABLE reserves the table), the attack animation rows (6 B, after the weapon part)"""
+    return ROWS + w * (ROW_BYTES + (NAME_BYTES if names else 0)) + (2 * WEAPONS_MAX if table else 2 * weapons) + ANIM_BYTES * anims
+
+
+def step_fits(t, w, weapons, anims):
+    """whether step T holds W named specials past 255 with WEAPONS weapon-special rows and ANIMS attack-animation rows (exact bytes)"""
+    return content_bytes(w, weapons, anims, t['table']) <= geometry(t['cart'], t['ram'])[1]
+
+
+def smallest_step(w, weapons=0, anims=0, tables=False):
+    """the smallest step (STEPS' order) that holds the content, by its exact bytes; the full-table steps only when TABLES (the build
+    knows its weapon rows, so a lean step holds what a full-table step of the same size holds); None when none does"""
+    return next((t for t in STEPS if (tables or not t['table']) and step_fits(t, w, weapons, anims)), None)
 KIND_WEAPON, KIND_WIDE = 18, 22                         # item modifier kinds: the weapon's special, past 255 (SPEC_ITEM_KIND_WIDE)
 SOURCES = ('S1', 'S2', 'S3', 'PD')                      # specials.csv's <tag>_id columns: the disc a row comes from
 
@@ -91,14 +136,15 @@ def name_codes(name):
     return codes[:codes.index(0)] if 0 in codes else codes
 
 
-def block_bytes(rows, char_specials, names=None, weapons=None, step=0, anims=None):
+def block_bytes(rows, char_specials, names=None, weapons=None, step=0, anims=None, ram=0, table=False):
     """rows {id: (kinds, power1, power2, power3, flags, descriptor)} for ids 0x100 and up; char_specials {character id:
     [12 ids]}; names {id: text or codes} of ids 0x100 and up (None or empty: no names part); weapons [special ids past
     255], row k = item modifier kind 22's value k (weapon_specials; None or empty: no part); STEP 0-3 the block's step
     (OPT_SPECIALS_CART: 0 the RAM block, 1-3 the cartridge's three sizes); anims [(unit or -1 for any, special id past 255,
-    animation 0-255)] the attack animations (XS1; None or empty: no part, every such special plays the default) -> (the block,
-    [problems])"""
-    BYTES, CHAR_HI, ROWS_MAX, ROWS_MAX_NAMED = geometry(step)
+    animation 0-255)] the attack animations (XS1; None or empty: no part, every such special plays the default); RAM the small RAM
+    step 0-2 (OPT_SPECIALS_RAM, with STEP 0); TABLE the step reserves the weapon table in full (256 rows, 512 B: the weapon part
+    always takes that room and the attack animations start after it; the rows' room is checked with it) -> (the block, [problems])"""
+    BYTES, CHAR_HI, ROWS_MAX, ROWS_MAX_NAMED = geometry(step, ram)
     out, bad = bytearray(BYTES), []
     wide = sorted(i for i in rows if i >= FIRST_WIDE)
     w = wide[-1] - FIRST_WIDE + 1 if wide else 0
@@ -130,6 +176,8 @@ def block_bytes(rows, char_specials, names=None, weapons=None, step=0, anims=Non
                 bad.append(f'special {i:#x}: its name has {len(codes)} characters, the block holds {NAME_CODES - 1}'); continue
             if at + (i - FIRST_WIDE + 1) * NAME_BYTES > CHAR_HI: continue
             struct.pack_into('>%dH' % len(codes), out, at + (i - FIRST_WIDE) * NAME_BYTES, *codes)
+    if table and ROWS + w * (ROW_BYTES + (NAME_BYTES if names else 0)) + 2 * WEAPONS_MAX > CHAR_HI:
+        bad.append(f'{w} rows with their names and the full weapon table (512 B): the block holds fewer ({(CHAR_HI - ROWS - 2 * WEAPONS_MAX) // (ROW_BYTES + NAME_BYTES)})')
     if weapons:                                         # phase 3: the weapon specials (kind 22's rows), after the names
         at = ROWS + w * ROW_BYTES + (w * NAME_BYTES if names and w else 0)
         if len(weapons) > WEAPONS_MAX: bad.append(f'{len(weapons)} weapon specials: a modifier\'s value holds {WEAPONS_MAX}')
@@ -143,7 +191,7 @@ def block_bytes(rows, char_specials, names=None, weapons=None, step=0, anims=Non
                 elif i not in rows: bad.append(f'weapon special row {k}: {i:#x} has no row')
                 struct.pack_into('>H', out, at + 2 * k, i & 0xFFFF)
     if anims:                                           # XS1: the attack animations, after the weapon specials (or the names / rows)
-        at = ROWS + w * ROW_BYTES + (w * NAME_BYTES if names and w else 0) + 2 * len(weapons or ())
+        at = ROWS + w * ROW_BYTES + (w * NAME_BYTES if names and w else 0) + (2 * WEAPONS_MAX if table else 2 * len(weapons or ()))
         if at & 1: at += 1
         if at + ANIM_BYTES * len(anims) > CHAR_HI:
             bad.append(f"{len(anims)} attack animations: no room before the characters bits ({CHAR_HI - at} bytes left)")
@@ -289,7 +337,7 @@ def dummy_content(w):
 
 def show(data):
     global BYTES, CHAR_HI
-    for b in STEP_BYTES.values():                      # a block of any step: the size says
+    for b in list(STEP_BYTES.values()) + list(RAM_BYTES.values()):    # a block of any step: the size says
         if len(data) == b: BYTES = b; CHAR_HI = b - 3 * CHARS
     if data[:4] != MAGIC: return f'not a specials block (magic {data[:4]!r})'
     ver, w = struct.unpack_from('>HH', data, 4)
@@ -327,6 +375,10 @@ def main():
     ap.add_argument('--show')
     ap.add_argument('--step', type=int, default=0, choices=sorted(STEP_BYTES),
                     help='the cartridge step (OPT_SPECIALS_CART): 0 the RAM block (75 named), 1 / 2 / 3 the cartridge steps (124 / 319 / 514)')
+    ap.add_argument('--ram', type=int, default=0, choices=sorted(RAM_BYTES),
+                    help='the small RAM step (OPT_SPECIALS_RAM, with --step 0): 0 the 3,584 B block (63 / 75 named), 1 the 1,088 B block (16 named), 2 the 1,600 B block (16 named, the full weapon table reserved)')
+    ap.add_argument('--table', action='store_true',
+                    help='the step reserves the weapon table in full (256 rows): the weapon part takes 512 B whatever the rows, and the room is checked with it (the steps 16t, 63t, 124t, 319t, 514t)')
     ap.add_argument('--dummy', type=int, default=0, metavar='W',
                     help='a test block: W dummy specials (names "Dummy 100" ..., power from the id) in place of the merged tables')
     a = ap.parse_args()
@@ -342,7 +394,7 @@ def main():
     names = {}
     if a.dummy:
         rows, chars, names = dummy_content(a.dummy)
-        data, bad2 = block_bytes(rows, chars, names, None, a.step)
+        data, bad2 = block_bytes(rows, chars, names, None, a.step, None, a.ram, a.table)
         for b in bad2: print('problem:', b)
         if bad2: sys.exit(1)
         open(a.out, 'wb').write(data)
@@ -353,7 +405,7 @@ def main():
         bad += b
     elif a.names != 'none':
         names = csv_names(a.names)
-    data, bad2 = block_bytes(rows, chars, names, weapon_specials(a.merged), a.step, attack_anims(rows))
+    data, bad2 = block_bytes(rows, chars, names, weapon_specials(a.merged), a.step, attack_anims(rows), a.ram, a.table)
     for b in bad + bad2: print('problem:', b)
     if bad + bad2: sys.exit(1)
     open(a.out, 'wb').write(data)
