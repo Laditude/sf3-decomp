@@ -17,22 +17,64 @@
   "x-decided": "16 Nov 2026 (the user): \"We'll need extended specials regardless so start working on it, 512 should be fine but higher is good.\" The plan is docs/EXTENDED_SPECIALS.md (phase 1 done: the header behind OPT_EXTENDED_SPECIALS, in no preset). Open (the plan's section 8): the size (1024 proposed), and whether the Definitive turns it on through campaign-s1 / campaign-s2 (Tybalt's Flame Prison 0x100, the Dark Rapier's Demon Call 0x101: section 7). 16 Nov 2026 (the user): size 1024 (same code cost as 512); option A: switched on automatically (Core) when the S1/S2 campaigns or a mod need a special past 255. 16 Nov 2026 (the user, question 3: characters learning specials past 255): \"Build now as part of the Specials Extension\" (phase 6 built with phase 2 and the specials block: docs/EXTENDED_SPECIALS.md 3.4, 3.5). 20 Nov 2026 (the user): \"RAM only versions are fine, 75 is enough for the basic extension. 120, 300 and 512 (or closest too) would be roughly the goal, but stray from those if it's more efficient..\" 20 Nov, round 18: the larger lists are steps of this Extension, not a Tweak; cartridge-only steps say so; every step shows its cost. 22 Nov, round 20: every Extension switches itself on, at the smallest step the chosen content needs.",
   "steps": [
     {
-      "id": "basic",
-      "fits": 75
+      "id": "16",
+      "fits": 16,
+      "bytes": 1088
     },
     {
-      "id": "120",
+      "id": "16t",
+      "fits": 16,
+      "bytes": 1600,
+      "table": true
+    },
+    {
+      "id": "63t",
+      "fits": 63,
+      "bytes": 3584,
+      "table": true
+    },
+    {
+      "id": "75",
+      "fits": 75,
+      "bytes": 3584
+    },
+    {
+      "id": "124t",
       "fits": 124,
+      "bytes": 6144,
+      "table": true,
       "cartridge": true
     },
     {
-      "id": "300",
+      "id": "136",
+      "fits": 136,
+      "bytes": 6144,
+      "cartridge": true
+    },
+    {
+      "id": "319t",
       "fits": 319,
+      "bytes": 14336,
+      "table": true,
       "cartridge": true
     },
     {
-      "id": "512",
+      "id": "331",
+      "fits": 331,
+      "bytes": 14336,
+      "cartridge": true
+    },
+    {
+      "id": "514t",
       "fits": 514,
+      "bytes": 22528,
+      "table": true,
+      "cartridge": true
+    },
+    {
+      "id": "526",
+      "fits": 526,
+      "bytes": 22528,
       "cartridge": true
     }
   ],
@@ -46,16 +88,34 @@
           "value": "auto"
         },
         {
-          "value": "basic"
+          "value": "16"
         },
         {
-          "value": "120"
+          "value": "16t"
         },
         {
-          "value": "300"
+          "value": "63t"
         },
         {
-          "value": "512"
+          "value": "75"
+        },
+        {
+          "value": "124t"
+        },
+        {
+          "value": "136"
+        },
+        {
+          "value": "319t"
+        },
+        {
+          "value": "331"
+        },
+        {
+          "value": "514t"
+        },
+        {
+          "value": "526"
         }
       ]
     }
@@ -65,12 +125,52 @@
       "switch": "SPECIALS_CART",
       "values": {
         "auto": 0,
-        "basic": 0,
-        "120": 1,
-        "300": 2,
-        "512": 3
-      }
+        "16": 0,
+        "16t": 0,
+        "63t": 0,
+        "75": 0,
+        "124t": 1,
+        "136": 1,
+        "319t": 2,
+        "331": 2,
+        "514t": 3,
+        "526": 3
+      },
+      "also": [
+        {
+          "switch": "SPECIALS_RAM",
+          "values": {
+            "auto": 0,
+            "16": 1,
+            "16t": 2,
+            "63t": 0,
+            "75": 0,
+            "124t": 0,
+            "136": 0,
+            "319t": 0,
+            "331": 0,
+            "514t": 0,
+            "526": 0
+          }
+        },
+        {
+          "switch": "SPECIALS_TABLE",
+          "values": {
+            "auto": 0,
+            "16": 0,
+            "16t": 1,
+            "63t": 1,
+            "75": 0,
+            "124t": 1,
+            "136": 0,
+            "319t": 1,
+            "331": 0,
+            "514t": 1,
+            "526": 0
+          }
+        }
+      ]
     }
   },
-  "x-built": "2 Dec 2026 (XS1): the attack animation of a special past 255: the block's animation rows (+10 / +12), Demon Call {any, 0x90} from S1's own table, Flame Prison the default as in S2 (docs/EXTENDED_SPECIALS.md 8, question 4 B). 22 Nov 2026: the cartridge steps (docs/EXTENDED_SPECIALS.md 3.8): the engine switch SPECIALS_CART 1-3 puts the block on the 4 MB RAM cartridge (0x22410000) at 124 / 319 / 514 named specials (3, 7, 11 sectors); the catalog's steps: basic (75, no cartridge), 120, 300, 512 (the sizes the sectors pack to), each mod's `adds_specials` counted, the smallest step that holds them built, the player may pick a larger one."
+  "x-built": "2 Dec 2026 (XS1): the attack animation of a special past 255: the block's animation rows (+10 / +12), Demon Call {any, 0x90} from S1's own table, Flame Prison the default as in S2 (docs/EXTENDED_SPECIALS.md 8, question 4 B). 22 Nov 2026: the cartridge steps (docs/EXTENDED_SPECIALS.md 3.8): the engine switch SPECIALS_CART 1-3 puts the block on the 4 MB RAM cartridge (0x22410000) at 124 / 319 / 514 named specials (3, 7, 11 sectors); the catalog's steps: basic (75, no cartridge), 120, 300, 512 (the sizes the sectors pack to), each mod's `adds_specials` counted, the smallest step that holds them built, the player may pick a larger one. 8 Dec 2026 (spx1, the user's round 34, 24 Nov: \"Basic step of 16 sounds good\"; \"Can do 63 and 75?\"): the steps are now 16 (1,088 B), 16t (1,600 B with the full weapon table), 63t / 75 (3,584 B), 124t / 136, 319t / 331, 514t / 526 (the cartridge's 3, 7, 11 sectors; \"t\" = the 256-row weapon table reserved in full): ids are the real caps, computed from the block's layout by tools/data/specials_block.py STEPS; the engine switches SPECIALS_CART (cartridge size), SPECIALS_RAM (the 16-named RAM blocks) and SPECIALS_TABLE (the writer's full-table flag); the builder picks the smallest step that holds the content by its exact bytes (the build's own specials past 255, its weapon and animation rows, and the mods' adds_specials); a full-table step only when picked. docs/EXTENDED_SPECIALS.md 3.9."
 }

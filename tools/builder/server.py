@@ -57,7 +57,7 @@ def disc_report(settings=None):
 
 def patch_report(settings=None):
     s = settings or app_paths.load_settings()
-    r = discs.patch_folder(s.get('patch_folder') or app_paths.default_patch_folder())
+    r = discs.patch_folder(app_paths.effective_patch_folder(s))
     r['default'] = app_paths.default_patch_folder()
     return r
 
