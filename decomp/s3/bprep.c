@@ -443,8 +443,8 @@ static s32 battle_limit(s32 g)
  * front), each as a screen of its own. The front in hand: g the group whose members it shows (game state +0x102 is set to
  * it while the screen is up), tbl its table (the limit), face the force whose FACE32 file shows them, main the battle's
  * first table (the story's locks are of that one), bench the second front of the battles where X012 takes table 4 from
- * the controlled force's benched members (front mode 2: S1's, S2 68's: the members shown are those of the group in the
- * reserve and the choice goes to the pick list only) */
+ * the controlled force's benched members (front mode 2: S1's, S2 68's: the group's members are shown, those the first front took
+ * faded and refused, the rest to choose from; the choice goes to the pick list only) */
 static struct { s32 g, tbl, face, main, bench; } FR;
 
 static s32 hp(s32 id)
@@ -505,14 +505,17 @@ static s32 force_read(void)
     if (g < 1 || g > 4) return 0;
     nl = FR.main && t->magic == BPREP_MAGIC && t->version >= 2 ? t->nlocks : 0;
     S.limit = tl = battle_limit(FR.tbl);            /* (tl: the table's, for the game's own choice below) */
-    n = x002_members(FR.bench ? 2 : 0, ids);
+    /* (round 99, BPR4: the second front lists the whole group; those the first front took are shown faded and refused, S.out, so only the
+     * members left over can be chosen, and there is no screen when they fit the second front's limit: nf below, they are deployed on their own) */
+    n = x002_members(0, ids);
     if (S.limit <= 0 || n <= 0) return 0;
     if (n > MEMBERS_MAX) n = MEMBERS_MAX;
     for (act = 0, i = 0; i < n; i++) {
         S.id[i] = ids[i];
-        on[i] = FR.bench || active(ids[i]);
+        on[i] = FR.bench ? !active(ids[i]) : active(ids[i]);
         act += on[i];
-        S.out[i] = S.forced[i] = 0;
+        S.out[i] = FR.bench && !on[i];
+        S.forced[i] = 0;
     }
     for (j = 0; j < nl; j++) {
         if (!lock_holds(t, j, b)) continue;
@@ -620,16 +623,15 @@ static void force_write(void)
     if (!FR.bench)
         for (i = 0; i < S.n; i++)                   /* (a member the story adds joins force g) */
             x002_nibble_set(S.id[i] * 4, S.chosen[i] ? g : g | 8);
-    /* the pick list: a record {table, n, n ids} for each screen that wrote one (BPREP_PICKS_AREA bytes from +4, the next
-     * record's table byte 0 ends them; the picks that don't fit are left out: the id order then) */
+    /* the pick list: a record {table, n, n ids} for each screen that wrote one (BPREP_PICKS_AREA bytes from +2, the next
+     * record's table byte 0 or the area's end ends them; the picks that don't fit are left out: the id order then) */
     if (MEM16(pk) != BPREP_PICKS_MAGIC) {
-        MEM16(pk + 2) = MEM16(gs + 0x18);
-        pk[4] = 0;
+        pk[2] = 0;
         MEM16(pk) = BPREP_PICKS_MAGIC;
     }
-    for (q = pk + 4; q < pk + 4 + BPREP_PICKS_AREA - 3 && *q; q += 2 + q[1]);
-    room = pk + 4 + BPREP_PICKS_AREA - 1 - (q + 2);          /* (the ids' room: the record's two bytes and the end byte kept) */
-    if (q >= pk + 4 + BPREP_PICKS_AREA - 3 || room < 1) return;
+    for (q = pk + 2; q < pk + 2 + BPREP_PICKS_AREA - 1 && *q; q += 2 + q[1]);
+    room = pk + 2 + BPREP_PICKS_AREA - (q + 2);              /* (the ids' room: what is left after the record's two bytes) */
+    if (q >= pk + 2 + BPREP_PICKS_AREA - 1 || room < 1) return;
     for (k = 1; k <= S.picks; k++)                  /* the picks in their order, the story's guests after them */
         for (i = 0; i < S.n; i++)
             if (S.chosen[i] == k && S.forced[i] != BPREP_LOCK_GUEST && n < room) q[2 + n++] = S.id[i];
@@ -637,7 +639,7 @@ static void force_write(void)
         if (S.chosen[i] && S.forced[i] == BPREP_LOCK_GUEST && n < room) q[2 + n++] = S.id[i];
     q[0] = FR.tbl;
     q[1] = n;
-    q[2 + n] = 0;
+    if (q + 2 + n < pk + 2 + BPREP_PICKS_AREA) q[2 + n] = 0;
 }
 
 /* ---- the faces and the grid ------------------------------------------------------------------------------------ */

@@ -3558,12 +3558,12 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
      * function's switches-off code; SF3PC splits the function per switch) */
 #if OPT_BATTLE_PREP
     if (BPREP_FILE) {
-        u8 *pk = (u8 *)BPREP_PICKS, *q = pk + 4;
+        u8 *pk = (u8 *)BPREP_PICKS, *q = pk + 2;
         s32 at = 0, j, w, p;
         /* (BP8 / BP9: the records {table, n, ids} of the screens that wrote one: this table's) */
         if (*(u16 *)pk == BPREP_PICKS_MAGIC) {
-            while (q < pk + 4 + BPREP_PICKS_AREA - 3 && *q && *q != g) q += 2 + q[1];
-            if (q < pk + 4 + BPREP_PICKS_AREA - 3 && *q == g)
+            while (q < pk + 2 + BPREP_PICKS_AREA - 1 && *q && *q != g) q += 2 + q[1];
+            if (q < pk + 2 + BPREP_PICKS_AREA - 1 && *q == g)
                 for (p = 0; p < q[1]; p++)
                     for (j = at; j < m; j++)
                         if (mem[j] == q[2 + p]) {

@@ -106,10 +106,10 @@ def run(a):
             R.shot(f'screen{n + 1}')
             script = list(scripts[min(n, len(scripts) - 1)]); si = 0
         if not isup and up:
-            pk = h.read(PICKS, 32)
+            pk = h.read(PICKS, 44)
             ev['left'].append({'frame': f, 'front_after': h.read(gs + 0x102, 1)[0], 'picks': pk.hex(), 'nibbles': nibbles(h)})
-            R.say(f'frame {f}: screen left: +0x102 {h.read(gs + 0x102, 1)[0]}, pick list {pk[:2].hex()} battle {int.from_bytes(pk[2:4], "big")} '
-                  f'records {pk[4:].hex()}')
+            R.say(f'frame {f}: screen left: +0x102 {h.read(gs + 0x102, 1)[0]}, pick list {pk[:2].hex()} '
+                  f'records {pk[2:].hex()}')
             script = None
         up = isup
         if up and script is not None and si < len(script):

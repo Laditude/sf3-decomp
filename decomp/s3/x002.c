@@ -1787,9 +1787,9 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 static inline s32 x002_bprep_wanted(u32 bank)
 {
     s32 g = GS[0x102], b = *(s16 *)(GS + 0x18);
-    /* BP6 / BP7 (battle_prep.h): the dungeons' floors after the first, and the final battles unless the build's setting
-     * skips none, have no screen */
-    if (BPREP_DUNGEON(bank & 3, b) || (BPREP_FINAL(bank & 3, b) && OPT(BATTLE_PREP_PARTS) != 2)) return 0;
+    /* BP6 / BP7 (battle_prep.h): the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the
+     * setting "none" no longer opens it before finals) */
+    if (BPREP_DUNGEON(bank & 3, b) || BPREP_FINAL(bank & 3, b)) return 0;
     if ((bank & 3) == 3 || BPREP_LOCKED(bank & 3, b)) return 1;
     if (g < 1 || g > 4) return 0;
     s32 slots = bprep_slots_for(g, b, g);
