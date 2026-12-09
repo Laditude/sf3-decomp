@@ -14,7 +14,8 @@ Each item's share is compared with 1 / pool size (a chi-square with the pool's s
 item missing, none outside the pool). The Request (x027_bs_request 0x0607900C, the member picker answering a member then "back", the item picker x027_bs_pick 0x06078D00 stubbed
 to read the list the code built, BS_LIST / BS_N, and refuse it): for each of the first 30 characters, the list with flag 0x3E1 (battle 317 won,
 chapter 5 on) clear holds no Orichalcum-row weapon, and with it set (SYNTHETIC) holds those the member can equip: the lists differ by exactly
-the Orichalcum rows' weapons, for at least one member.
+the Orichalcum rows' weapons, for at least one member. The Ch4 state's members cannot equip any (promotion tiers, weapon types), so that last check runs on
+SYNTHETIC classes (record +0x78 of characters 0-29 set to 100 by hand); the real state's run only reports its x002_can_equip answers.
 Writes OUT/report.txt; exit 1 when a check fails."""
 import os, sys, subprocess, argparse, math, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +30,7 @@ FIELD = W + '/states/GS-9203_V1.001 b10.state3'
 BASE, MATERIALS = 0x06078000, 0x0607D830
 FLAGS, GSP = 0x06030FA0, 0x0602A054
 GAMBLE, REQUEST, DELIVER, QUESTION = 0x0607B14C, 0x0607900C, 0x0607B80C, 0x0607AD08
+CAN_EQUIP, RECORD = 0x0602BC84, 0x0602A3F8
 UI = (0x0607A66C, 0x0607A298, 0x060368A8, 0x06036914, 0x060369D4)    # gold_draw, windows3_close, x003_say, msg_arg_set, close_all
 ORDER = 0x0607F070
 MEMBER_PICK, BS_PICK, BS_N, BS_LIST, MEMBERS = 0x06079714, 0x06078D00, 0x0607E4D8, 0x0607E880, 0x0607EFC0
@@ -126,18 +128,36 @@ def request_list(c, who, ch5):
 
 
 def request(c, rows, reset):
+    """The gate on the real-play state (Ch4 save: no member there can equip an Orichalcum weapon, which needs a promoted / twice promoted class and a
+    matching weapon type, so the gate cannot show: x002_can_equip's answers are counted below) and then SYNTHETIC: the class byte (record +0x78)
+    of characters 0-29 set to 100, above 71 (twice promoted), by hand; nothing else changes (weapon types, sex, the item-use list stay the state's)."""
     ori = {w for m, ws in rows if m == 286 for w in ws}
-    differs = 0
-    bad = []
-    for who in range(30):
-        reset(); a = request_list(c, who, False)
-        reset(); b = request_list(c, who, True)
-        extra = set(b) - set(a)
-        if set(a) & ori or extra - ori or set(a) - set(b): bad.append((who, sorted(set(a) & ori), sorted(extra - ori)))
-        if extra: differs += 1
-    say(f'Request: {len(ori)} Orichalcum weapons in the table; {differs} of the first 30 characters get some only with flag 0x3E1 set')
-    check(not bad, f'Request: with flag 0x3E1 clear no Orichalcum weapon is listed and the set list adds only Orichalcum ones ({bad})')
-    check(differs > 0, 'Request: at least one member shows the gate (an Orichalcum weapon it can equip)')
+
+    def promote(on):
+        reset()
+        if on:
+            for who in range(30):
+                r = c.call(RECORD, who, sp=0x060FF400)
+                if r: c.wb(r + 0x78, 100)
+
+    for on in (False, True):
+        promote(on)
+        codes = collections.Counter(c.call(CAN_EQUIP, who, w, sp=0x060FF400) & 0xFFFFFFFF for who in range(30) for w in sorted(ori))
+        names = {0: 'yes', 0xFFFFFFFE: 'weapon type', 0xFFFFFFFD: 'not listed', 0xFFFFFFFC: 'sex', 0xFFFFFFFB: 'not promoted', 0xFFFFFFFA: 'not twice promoted'}
+        say(('SYNTHETIC (classes of characters 0-29 set to 100 by hand)' if on else 'the real state') + ': x002_can_equip(character 0-29, Orichalcum weapon): '
+            + ', '.join(f'{names.get(k, hex(k))} {v}' for k, v in sorted(codes.items())))
+        differs, bad, able = 0, [], []
+        for who in range(30):
+            promote(on); a = request_list(c, who, False)
+            promote(on); b = request_list(c, who, True)
+            extra = set(b) - set(a)
+            if set(a) & ori or extra - ori or set(a) - set(b): bad.append((who, sorted(set(a) & ori), sorted(extra - ori)))
+            if extra: differs += 1; able.append(who)
+        say(f'Request ({"SYNTHETIC classes" if on else "real state"}): {len(ori)} Orichalcum weapons in the table; {differs} of the first 30 characters get some only '
+            f'with flag 0x3E1 set {able}')
+        check(not bad, f'Request ({"SYNTHETIC classes" if on else "real state"}): with flag 0x3E1 clear no Orichalcum weapon is listed and the set list adds only Orichalcum ones ({bad})')
+        if on: check(differs > 0, 'Request (SYNTHETIC classes): at least one member shows the gate (an Orichalcum weapon it can equip appears only with 0x3E1)')
+        else: say('   (real state: no member can equip one, so the gate has nothing to show here; not a check)')
 
 
 def main():
@@ -169,7 +189,7 @@ def main():
     draws(c, rows, a.draws, 0, {286, 103}, 'S3 chapter 6 on (flag 0x3E6 set, SYNTHETIC)')
     reset(); flag(c, 0x3E6, True)
     draws(c, rows, a.draws, 1, {101, 102}, 'S1 (scen 1; flag 0x3E6 set by hand: no effect)')
-    reset(); request(c, rows, reset)
+    request(c, rows, reset)
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
     say('FAILED' if not all(checks) else 'PASS: every check')
     return 0 if all(checks) else 1
