@@ -31,10 +31,11 @@ def header():
     """the constants of cart_map.h / cart_test.h this tool shares with the C, and the CART_FUNCS order"""
     t = open(os.path.join(INC, 'cart_map.h'), encoding='utf-8').read() + open(os.path.join(INC, 'cart_test.h'), encoding='utf-8').read()
     h = {k: int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1), 0)
-         for k in ('CART_CODE_ADDR', 'CART_CODE_BYTES', 'CART_CODE_MAGIC', 'CART_CODE_VERSION', 'CART_CODE_HDR', 'CART_TEST_COPY')}
+         for k in ('CART_CODE_ADDR', 'CART_CODE_BYTES', 'CART_SS_EXT_BYTES', 'CART_CODE_MAGIC', 'CART_CODE_VERSION', 'CART_CODE_HDR', 'CART_TEST_COPY')}
     body = re.search(r'#define\s+CART_FUNCS\(X\)((?:[^\n]*\\\n)*[^\n]*)', t).group(1)
     h['funcs'] = re.findall(r'\bX\((\w+)\)', body)
     h['CART_CODE_RUN'] = h['CART_CODE_ADDR'] & 0x0FFFFFFF
+    h['CART_CODE_USABLE'] = h['CART_CODE_BYTES'] - h['CART_SS_EXT_BYTES']      # (the range's last bytes are Spell Slots' extension: cart_map.h)
     return h
 
 
@@ -111,8 +112,8 @@ def build(out, mods=None, spells=None, spell_pics=None):
     if not tsz or tsz > H['CART_TEST_COPY']: sys.exit(f'cart_test_sum is {tsz} bytes: the test copies {H["CART_TEST_COPY"]}')
     bad = pic_problems(bytes(data[t:t + tsz]))
     if bad: sys.exit('cart_test_sum is not position-independent: ' + ' '.join(f'+{o}: {w:04X}' for o, w in bad))
-    if used > H['CART_CODE_BYTES']:
-        sys.exit(f'the code block is {used} bytes: past CART_CODE_BYTES {H["CART_CODE_BYTES"]} (cart_map.h)')
+    if used > H['CART_CODE_USABLE']:
+        sys.exit(f'the code block is {used} bytes: past CART_CODE_USABLE {H["CART_CODE_USABLE"]} (cart_map.h: the last {H["CART_SS_EXT_BYTES"]} bytes of the range are the Spell Slots extension)')
     struct.pack_into('>I', data, 8, used)
     data += bytes(-len(data) % SECTOR)
     if spells:
@@ -126,10 +127,10 @@ def build(out, mods=None, spells=None, spell_pics=None):
         data += spells_block.relocate(rows, H['CART_CODE_ADDR'] + len(data) + SECTOR)
         data += pics
         data += bytes(-len(data) % SECTOR)
-    if len(data) > H['CART_CODE_BYTES']: sys.exit('the padded block is past CART_CODE_BYTES')
+    if len(data) > H['CART_CODE_USABLE']: sys.exit('the padded block is past CART_CODE_USABLE')
     open(os.path.join(out, NAME), 'wb').write(data)
-    line = (f'{NAME}: {used} of {H["CART_CODE_BYTES"]} bytes at {H["CART_CODE_ADDR"]:08X} (run at {base:08X}; '
-            f'{H["CART_CODE_BYTES"] - used} free), {len(data) // SECTOR} sectors; {cnt} entries: '
+    line = (f'{NAME}: {used} of {H["CART_CODE_USABLE"]} bytes at {H["CART_CODE_ADDR"]:08X} (run at {base:08X}; '
+            f'{H["CART_CODE_USABLE"] - used} free), {len(data) // SECTOR} sectors; {cnt} entries: '
             + ', '.join(f'{n} {a:08X} ({sizes.get("_" + n, 0)} bytes)' for n, a in zip(H['funcs'], table))
             + ('; 1ST calls ' + ' '.join(f'{a:08X}' for a in calls) if calls else '; no 1ST calls')
             + ('' if pins is None else ' (pinned in the image\'s 1ST)'))
