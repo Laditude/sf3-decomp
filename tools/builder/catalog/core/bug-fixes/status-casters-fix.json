@@ -5,7 +5,10 @@
   "status": "available",
   "order": 60,
   "applies_to": [
-    "S3"
+    "S1",
+    "S2",
+    "S3",
+    "PD"
   ],
   "discs": [
     "S3"
@@ -19,5 +22,6 @@
   },
   "x-type": "Battle",
   "x-decided": "5 Dec 2026 (the owner, round 90 XS6): monsters should use the status spells they have; a bug fix (Core). The PD's P02 copy of S1's rule is the reference; battles that supply their own rule keep it.",
-  "x-built": "5 Dec 2026 (branch status-casters): engine switch FIX_STATUS_CASTERS (decomp/include/options.h; Definitive preset), X012 x012_ai_action_slots 0x06077EB4 and the helper x012_ai_status at 0x06075218 (decomp/s3/x012.c): an action slot of kind 5 runs S1's rule when the battle scene's stub 34 is the default (every S2 and S3 battle; the PD's but P02 and P03, which keep their own). Monsters that cast with it: S3's Chimera (Sleep), Zai Ninja, Rainblood Bishop and High Shinobi (Confuse) in battles 313, 316, 317, 319, 320, 324 and 333. The Masked Mages, Master and Skull Mages, Produn and S1's Aspinia Mage know status spells but have no kind-5 slot, so they still don't cast them (a question for the owner)."
+  "x-built": "5 Dec 2026 (branch status-casters): engine switch FIX_STATUS_CASTERS (decomp/include/options.h; Definitive preset), X012 x012_ai_action_slots 0x06077EB4 and the helper x012_ai_status at 0x06075218 (decomp/s3/x012.c): an action slot of kind 5 runs S1's rule when the battle scene's stub 34 is the default (every S2 and S3 battle; the PD's but P02 and P03, which keep their own). Monsters that cast with it: S3's Chimera (Sleep), Zai Ninja, Rainblood Bishop and High Shinobi (Confuse) in battles 313, 316, 317, 319, 320, 324 and 333. The Masked Mages, Master and Skull Mages, Produn and S1's Aspinia Mage know status spells but have no kind-5 slot, so they still don't cast them (a question for the owner).",
+  "x-scope": "9 Dec 2026: applies_to S1, S2, S3, PD (was S3). status-casters-all-fix (all four) requires this item, and options.h already turns OPT_FIX_STATUS_CASTERS on with OPT_FIX_STATUS_CASTERS_ALL, so the standalone Definitive S1, S2 and PD templates compiled the rule anyway but their plan reported \"needs\" and could not build (test_codespace: definitive-pd). No built code changes."
 }
