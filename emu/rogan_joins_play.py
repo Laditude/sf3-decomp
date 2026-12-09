@@ -39,7 +39,6 @@ import x5lib
 GSP, FLAGS, CHARS, COUNTER, FIELD = 0x0602A054, 0x06030FA0, 0x06033BE0, 0x06023B04, 0x0602A06C
 MONS = 0x0602BAA0
 ACTORS = {164: 75, 172: 63, 178: 79}              # Rogan's actor (unit) in the three rooms: 0x4B, 0x3F, 0x4F
-ROUTE = [15, 1, 10, 2]                            # exits: 161 -> 141/140, 140 -> 142, 142 -> 156, 156 -> 160 entry 5
 MEDION, ROGAN_U = 0x14, 0x40                      # the units of X1BTL63's cutscene (x022_actor_turn_toward(0x40, 0x14))
 HIDDEN = 0x10000000
 bad = []
@@ -120,34 +119,41 @@ def load(a):
     return r, want
 
 
-def exit_through(r, exit_id, why=''):
+def exit_through(r, exit_id):
     """the leader steps onto exit cell exit_id (SYNTHETIC: region word 1 written; everything after it is the game's): confirm taps for the
-    room's start-up, the word written every 100 frames until the scene changes"""
+    room's start-up, the word written every 60 frames until the scene changes (the game takes it when the field loop runs)"""
     h = r.h
     w0 = r.where()
-    for k in range(6000):
+    for k in range(9000):
         r.run(1, tap(k))
-        if k >= 300 and k % 100 == 0: h.write(h.r32(FIELD) + 4, struct.pack('>I', exit_id))
+        if k >= 60 and k % 60 == 0: h.write(h.r32(FIELD) + 4, struct.pack('>I', exit_id))
         w = r.where()
-        if w and w0 and w[1:3] != w0[1:3] and k >= 300:
-            O.say(f'  exit {exit_id} (SYNTHETIC step onto its cell){why}: scene {w0[1:3]} -> {w[1:3]} after {k} frames')
+        if w and w0 and w[1:3] != w0[1:3] and k >= 5:
+            O.say(f'  exit {exit_id} written in scene {w0[1:3]} (SYNTHETIC step onto its cell): now scene {w[1:3]} after {k} frames')
             return w
     O.say(f'  exit {exit_id}: no scene change from {w0}')
     return None
 
 
+POLICY = {161: 15, 140: 1, 141: 1, 142: 10, 156: 2}       # the exit taken in each scene (140 and 141 hand over to each other by the game's
+                                                          # own start-up: 140 entry 17 -> 141, 141 exit 1 -> 140 entry 13)
+
+
 def walk_to_departure(r, g, a):
-    for i, e in enumerate(ROUTE):
-        if i == len(ROUTE) - 1:
+    for hop in range(16):
+        sc = r.where()[1:3]
+        if sc == (160, 5): return True
+        if sc[0] not in POLICY:
+            O.say(f'scene {sc}: not on the route'); return False
+        if sc[0] == 156:
             r.run(300, ())
             if a.mode == 'notsaved':
                 g.set_flag(0x518, 0)
                 O.say(f'SYNTHETIC: flag 0x518 cleared before the last exit -> {g.flag(0x518)} (the game never took the ship key)')
-            O.say(f'at the bridge {r.where()[1:3]}: flags 0x518 {g.flag(0x518)} 0x900 {g.flag(0x900)} 0xFBD {g.flag(0xFBD)}')
+            O.say(f'at the bridge {sc}: flags 0x518 {g.flag(0x518)} 0x900 {g.flag(0x900)} 0xFBD {g.flag(0xFBD)}')
             r.shot('bridge')
-        w = exit_through(r, e)
-        if not w: return False
-    return r.where()[1:3] == (160, 5)
+        if not exit_through(r, POLICY[sc[0]]): return False
+    return False
 
 
 def play_departure(r, g, a):
