@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF3Sync Spell looks</title>
+<link rel="stylesheet" href="/static/editor.css">
+<style>
+  body.looks main { display: flex; gap: 18px; padding: 14px; align-items: flex-start; flex-wrap: wrap; }
+  #ctl { width: 330px; }
+  #ctl label { display: block; margin: 10px 0 2px; font-weight: 600; }
+  #ctl select, #ctl button { width: 100%; }
+  #stage { flex: 1; min-width: 660px; }
+  #screen { width: 660px; image-rendering: pixelated; background: #000; border: 1px solid #555; display: block; }
+  #stops span { display: inline-block; width: 36px; height: 20px; border: 1px solid #555; margin-right: 4px; vertical-align: middle; }
+  .row { display: flex; gap: 8px; margin: 8px 0; align-items: center; }
+  .row button { width: auto !important; }
+  .dim { opacity: .7; }
+  .syn { color: #e0a030; }
+  #msg { margin: 8px 0; min-height: 1.4em; }
+  #setup { display: none; border: 1px solid #a55; padding: 10px; margin: 14px; }
+  code { background: #0003; padding: 1px 4px; }
+</style>
+</head>
+<body class="looks">
+<header id="top">
+  <div class="brand">SF3Sync <span>Spell looks</span></div>
+  <span class="spacer"></span>
+  <a class="btnlink" href="/">Scene editor</a><a class="btnlink" href="/audio">Audio</a><a class="btnlink" href="/maps">Maps</a>
+  <span id="status" class="status"></span>
+</header>
+<div id="setup"></div>
+<main>
+  <section id="ctl">
+    <label for="spell">Spell</label>
+    <select id="spell"></select>
+    <div class="dim" id="spellInfo"></div>
+    <label for="target">Cast on</label>
+    <select id="target"><option value="self">the caster itself (a self spell)</option><option value="enemy">an enemy</option></select>
+    <label for="label">Colour label (the Presets tab)</label>
+    <select id="label"></select>
+    <div id="stops" class="dim"></div>
+    <label><input type="checkbox" id="backdrop"> recolour the battle backdrop <span class="syn">(SYNTHETIC)</span></label>
+    <div class="dim">The backdrop colours (the haze behind the effect) put through the look's colours. Not built in the game yet.</div>
+    <label for="len">Length</label>
+    <select id="len"><option value="300">5 s</option><option value="480" selected>8 s</option><option value="720">12 s</option></select>
+    <div class="row"><button id="go" class="accent">Show it</button></div>
+    <div class="dim" id="note"></div>
+  </section>
+  <section id="stage">
+    <div class="row">
+      <button id="showLook" class="accent">The look</button><button id="showBase">The original effect</button>
+      <button id="pause">Pause</button><span id="frameNo" class="dim"></span>
+    </div>
+    <canvas id="screen" width="352" height="224"></canvas>
+    <div id="msg"></div>
+    <div id="clipInfo" class="dim"></div>
+  </section>
+</main>
+<script src="/static/looks.js"></script>
+</body>
+</html>
