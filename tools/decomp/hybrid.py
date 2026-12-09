@@ -572,6 +572,23 @@ def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms
     start_kit(original, out, opts)
     growth_pass(original, out, opts)
     poison_pass(original, out, opts)
+    rogan_pass(original, out, opts)
+
+
+def rogan_pass(original, out, opts):
+    """(9 Dec 2026, OPT_ROGAN_JOINS; the owner: Spiriel's growth curves for Rogan's P1/P2, Rock's for UP) character 41's class rows' curves
+    in X033, X031 and X046 copied from the rows data/rogan_curves.csv names (tools/data/rogan_curves.py). Written after the build cache's
+    copy; banks_build.rogan_modules does the relinked modules"""
+    name = os.path.basename(original).upper()
+    flag = '-DOPT_ROGAN_JOINS=1'
+    if (os.environ.get('SF3_DATA_ONLY') == '1' or name not in ('X033.BIN', 'X031.BIN', 'X046.BIN')
+            or not (flag in opts or flag in os.environ.get('HYBRID_EXTRA_CFLAGS', '').split())): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import rogan_curves
+    data = bytearray(open(out, 'rb').read())
+    line = rogan_curves.module(name, data)
+    open(out, 'wb').write(data)
+    print(line)
 
 
 def poison_pass(original, out, opts):

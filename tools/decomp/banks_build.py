@@ -663,6 +663,26 @@ def poison_modules(folder, rep=None):
         if rep is not None: rep.append(line)
 
 
+def rogan_on():
+    """OPT_ROGAN_JOINS: Rogan's growth curves from other characters' class rows (tools/data/rogan_curves.py, data/rogan_curves.csv)"""
+    return '-DOPT_ROGAN_JOINS=1' in OPT_FLAGS.split()
+
+
+def rogan_modules(folder, rep=None):
+    """(OPT_ROGAN_JOINS) the curve copy on FOLDER's X033, X031, X046 in place (the relink starts from the originals, as for poison_modules)"""
+    if not rogan_on(): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import rogan_curves
+    for n in sorted(rogan_curves.PLACES):
+        p = os.path.join(folder, n)
+        if not os.path.isfile(p): continue
+        data = bytearray(open(p, 'rb').read())
+        line = rogan_curves.module(n, data)
+        open(p, 'wb').write(data)
+        print(line, flush=True)
+        if rep is not None: rep.append(line)
+
+
 def flag_set():
     return sorted(OPT_FLAGS.split())
 
@@ -782,6 +802,9 @@ def fresh_new():
     # (6 Dec 2026) hybrid.py's poison_pass loads tools/data/poison_res.py (OPT_POISON_ELEMENT's Poison resistance)
     os.makedirs(os.path.join(NEW, 'tools', 'data'), exist_ok=True)
     shutil.copy2(os.path.join(ROOT, 'tools', 'data', 'poison_res.py'), os.path.join(NEW, 'tools', 'data', 'poison_res.py'))
+    shutil.copy2(os.path.join(ROOT, 'tools', 'data', 'rogan_curves.py'), os.path.join(NEW, 'tools', 'data', 'rogan_curves.py'))   # (rogan_pass)
+    os.makedirs(os.path.join(NEW, 'data'), exist_ok=True)
+    shutil.copy2(os.path.join(ROOT, 'data', 'rogan_curves.csv'), os.path.join(NEW, 'data', 'rogan_curves.csv'))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(os.path.join(ROOT, 'decomp'), dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
@@ -1114,6 +1137,7 @@ def relink(a):
         clear_stamp(out)
         n = dataonly_modules(os.path.join(BANKS, NEWOUT, 'modules'), out)
         poison_modules(out)
+        rogan_modules(out)
         stamp(out)
         write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())
         print(f'{n} relinked, 0 not: [] (data-only stand-ins)')
@@ -1160,6 +1184,7 @@ def relink(a):
         sys.exit(f'OPT_SPELL_SLOTS: 1ST did not relink, so the spell slots\' RAM at {ss_ext[0]:08X} is code in the packed 1ST')
     json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     poison_modules(out)                              # (OPT_POISON_ELEMENT: the class rows' and monster records' Poison resistance)
+    rogan_modules(out)                               # (OPT_ROGAN_JOINS: Rogan's growth curves)
     stamp(out)
     write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())     # (with the start scenes: the build record)
     print(f'{len(man)} relinked, {len(bad)} not: {sorted(bad)}')

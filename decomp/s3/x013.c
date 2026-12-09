@@ -53,6 +53,14 @@ DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
 #endif
 #endif
 
+#if OPT_ROGAN_JOINS && !(OPT_RESTORED_FRIENDSHIPS && defined(__has_include) && __has_include("restored_types_gen.h"))
+/* OPT_ROGAN_JOINS (options.h): Rogan (character 41) gives the friendship type Attack, 1 (the user, 9 Dec 2026: "Friendship type should
+ * be Attack"): the first of his two support bytes, 0x06087278 + 2 x 41 (S3's row has 0). One byte of data, no function's text. When the
+ * restored-types table above is in the build it holds all 60 rows and its generator has to carry the value (not done: that table is
+ * written only when a character has a restored column) */
+DATA_AT(0x060872CA) const u8 x013_rogan_support[1] = { 1 };
+#endif
+
 /* entry points the disassembler doesn't find (reached through registers, no prologue; from the traces' call edges
  * and the code no found function covers), not decompiled yet: slots end there (sf3.h ENTRY). Data among the code:
  * 0x06080090 (12 bytes X048 reads), 0x060813CC (0x060813DC's debug text). */
