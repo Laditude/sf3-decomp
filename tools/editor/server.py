@@ -1868,6 +1868,7 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=u
 # the audio editor (/audio, tools/editor/audio_api.py): made on first use, with the --work folder
 sys.path.insert(0, HERE)
 import audio_api
+import looks_api
 # original discs (/?orig=S3, tools/editor/original.py): each disc's files read once
 import original
 _ORIG = {}
@@ -1930,6 +1931,15 @@ _AUDIO = []
 def audio():
     if not _AUDIO: _AUDIO.append(audio_api.Audio(WORK))
     return _AUDIO[0]
+
+
+# the spell look viewer (/looks, tools/editor/looks_api.py): made on first use; its emulator process starts with the first clip
+_LOOKS = []
+
+
+def looks():
+    if not _LOOKS: _LOOKS.append(looks_api.Looks(WORK))
+    return _LOOKS[0]
 
 
 # the weapon models page (/weapons, tools/editor/weapons_api.py): made on first use
@@ -2069,6 +2079,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not PREVIEW.frame: return self.send(204, b'', 'image/jpeg')
                 return self.send(200, PREVIEW.frame, 'image/jpeg')
             if (p == '/audio' or p.startswith('/api/audio/')) and audio_api.routes_get(self, p, q, audio()): return
+            if (p == '/looks' or p.startswith('/api/looks/')) and looks_api.routes_get(self, p, q, looks()): return
             if (p == '/weapons' or p.startswith('/api/weapons/')) and weapons_api.routes_get(self, p, q, weapons()): return
             return self.send(404, {'error': 'not found'})
         except Exception as ex:
@@ -2081,6 +2092,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = self.body()
             if p.startswith('/api/audio/') and audio_api.routes_post(self, p, b, audio()): return
+            if p.startswith('/api/looks/') and looks_api.routes_post(self, p, b, looks()): return
             if p.startswith('/api/weapons/') and weapons_api.routes_post(self, p, b, weapons()): return
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
             if p == '/api/castgroups':               # scenes/cast_groups.json from the cast's right-click menu
