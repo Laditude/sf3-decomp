@@ -160,6 +160,7 @@ def play_departure(r, g, a):
     h = r.h
     last_c = last_t = None
     seen, pages, joined_at, curves = [], [], None, {}
+    timed_shots = set()
     f518 = g.flag(0x518)
     before = desc(g.rec(41))
     O.say(f'before the scene: flags 0x518 {g.flag(0x518)} 0xFBD {g.flag(0xFBD)}; nibble 41 {g.nib(41)}; record 41: {before}')
@@ -169,6 +170,12 @@ def play_departure(r, g, a):
         r.run(1, tap(k) if k > 100 else ())
         if joined_at is None and k % 4 == 0: pre = (h.read(0x06078000, X033_LEN), k)
         c, t = h.r32(COUNTER), N.text_state(h)
+        if k in timed_shots: r.shot(f'timed_{k}')
+        if t != last_t and last_t == 'typing' and t is None and joined_at is None and k > 100:
+            # (9 Dec 2026, rgn5_joinmsg: frames 3684-3699, counter 0x97a) a box that typed and closed with no button wait: a timed
+            # message, the join's own (x022_join_force's x003_say, 120 frames); its text, a picture now and two while it stays up
+            O.say(f'frame {k}: a timed box (typed, no button wait), counter {c:#x}: {text_of(h)}')
+            r.shot(f'timed_{k}'); timed_shots.update((k + 30, k + 60))
         if c != last_c:
             last_c = c
             if 0x960 <= c <= 0x9C0: seen.append(c); O.say(f'frame {k}: message counter {c:#x}')
