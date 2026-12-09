@@ -759,6 +759,26 @@ so far: the looks of fourteen spells (Berserk, Endure!, Barrier, Meditation; Mia
 Reanimate; Sand Blast, Storm Breath, Evil Breath, Bright Breath). It is planned: it belongs to the Extended spells (4 MB RAM
 cartridge), which bring the new spells that use the looks; on its own it changes nothing you can see.
 
+### The spell look viewer (9 Dec 2026, developers and you: the editor server's page /looks)
+
+A page that shows the game itself drawing a look: pick a spell (the 14 built looks), who it is cast on (the caster itself or an enemy), a
+colour label (the Presets tab's gradient labels; "as built" leaves the row alone) and, if you want, the battle backdrop recoloured, and press
+Show it. The page returns the real Beetle Saturn core's own pictures of the effect, looped, with the original effect one button away to flip
+to ("The look" / "The original effect"; space pauses). Nothing is a mock-up: the emulator plays a real battle of your Scenario 3 save, the
+effect block runs as the disc has it, the look comes from the row in the block's own code, and a label is written into that row in the running
+game. Not live: the emulator makes the clip first (about 5-30 seconds the first time, kept afterwards) and the page loops it. Limits: only
+the built looks (blocks 1, 27 and 46); a label goes on gradient looks only (Miasma and Bubonic Rot swap colour channels); the effect codes
+and the backdrop recolour are SYNTHETIC (no spell makes a look code until Extended Spells phase 4; the stage site is not built).
+
+Setup, once (an image built with Spell Looks and a saved cast on it; both made by the developer's route, no --force):
+    python -I tools/builder/build.py definitive --developer --enable spell-looks,ramcart-cache --out D:/SF3Sync/img/fxv2
+    python -I emu/looks_worker.py cast "D:/SF3Sync/img/fxv2/SF3Sync Definitive.cue" "<Work>/editor_cache/looks"
+The second command (about 20 minutes) plays your save SFORCE33_05 (Work/saves/ExternalBackupRAM-Sc3-Ch4.bin; `--bram` and `--file` choose
+another) to a party spell, twice (on the caster, on an enemy), and writes config.json next to the two states. Then
+    python -I tools/editor/server.py
+and open http://localhost:8723/looks (the editor's top bar has a "Spell looks" link). A state only fits the image it was made on: build a
+new image, make the casts again.
+
 ## First-person view (4 Dec 2026; Core > Quality of life, available, off by default, in no preset)
 
 Outside battle, in towns and outdoor places, hold **B** and press **Y** to look through the leader's eyes; do it again for the

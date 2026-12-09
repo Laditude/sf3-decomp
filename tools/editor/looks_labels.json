@@ -1,0 +1,332 @@
+[
+ {
+  "label": "Flame",
+  "family": "Fire",
+  "reads": "red-orange-yellow, hot",
+  "stops": [
+   0,
+   86,
+   671,
+   9215
+  ]
+ },
+ {
+  "label": "Ember red",
+  "family": "Fire",
+  "reads": "dark glowing red",
+  "stops": [
+   0,
+   44,
+   1208,
+   4575
+  ]
+ },
+ {
+  "label": "Sun gold",
+  "family": "Light",
+  "reads": "warm gold to pale yellow",
+  "stops": [
+   0,
+   302,
+   2780,
+   17407
+  ]
+ },
+ {
+  "label": "Radiance",
+  "family": "Light",
+  "reads": "gold to white",
+  "stops": [
+   0,
+   4562,
+   15263,
+   32767
+  ]
+ },
+ {
+  "label": "Rose gold",
+  "family": "Light",
+  "reads": "pink, gold, white",
+  "stops": [
+   0,
+   16728,
+   6943,
+   32767
+  ]
+ },
+ {
+  "label": "Grove",
+  "family": "Nature",
+  "reads": "green, gold, white",
+  "stops": [
+   0,
+   6724,
+   6876,
+   32767
+  ]
+ },
+ {
+  "label": "Moss",
+  "family": "Nature",
+  "reads": "forest green to lime",
+  "stops": [
+   0,
+   2306,
+   5704,
+   15316
+  ]
+ },
+ {
+  "label": "Venom",
+  "family": "Poison",
+  "reads": "dark green to toxic lime",
+  "stops": [
+   0,
+   2307,
+   4746,
+   11254
+  ]
+ },
+ {
+  "label": "Murk green",
+  "family": "Poison",
+  "reads": "very dark green",
+  "stops": [
+   0,
+   1152,
+   3394,
+   6661
+  ]
+ },
+ {
+  "label": "Sand",
+  "family": "Earth",
+  "reads": "brown to pale sand",
+  "stops": [
+   0,
+   2284,
+   9882,
+   21439
+  ]
+ },
+ {
+  "label": "Clay",
+  "family": "Earth",
+  "reads": "red-brown clay",
+  "stops": [
+   0,
+   2218,
+   4434,
+   10842
+  ]
+ },
+ {
+  "label": "Barrier",
+  "family": "Earth",
+  "reads": "brown, purple, green (three hues)",
+  "stops": [
+   0,
+   2252,
+   20688,
+   9100
+  ]
+ },
+ {
+  "label": "Gale",
+  "family": "Wind",
+  "reads": "green to pale green-white",
+  "stops": [
+   0,
+   6563,
+   15182,
+   29692
+  ]
+ },
+ {
+  "label": "Storm grey",
+  "family": "Wind",
+  "reads": "slate to cloud",
+  "stops": [
+   0,
+   11560,
+   22096,
+   32699
+  ]
+ },
+ {
+  "label": "Frost",
+  "family": "Ice",
+  "reads": "deep blue to icy white",
+  "stops": [
+   0,
+   20804,
+   32458,
+   32762
+  ]
+ },
+ {
+  "label": "Glacier",
+  "family": "Ice",
+  "reads": "teal to cyan-white",
+  "stops": [
+   0,
+   14656,
+   29448,
+   32760
+  ]
+ },
+ {
+  "label": "Snow",
+  "family": "Ice",
+  "reads": "grey-blue to white",
+  "stops": [
+   0,
+   18892,
+   30518,
+   32767
+  ]
+ },
+ {
+  "label": "Bolt",
+  "family": "Lightning",
+  "reads": "blue to white-hot",
+  "stops": [
+   0,
+   26950,
+   32594,
+   32767
+  ]
+ },
+ {
+  "label": "Spark yellow",
+  "family": "Lightning",
+  "reads": "amber to pale yellow",
+  "stops": [
+   0,
+   400,
+   4956,
+   21503
+  ]
+ },
+ {
+  "label": "Shadow violet",
+  "family": "Dark",
+  "reads": "deep to light violet",
+  "stops": [
+   0,
+   8198,
+   18541,
+   31256
+  ]
+ },
+ {
+  "label": "Nightfall",
+  "family": "Dark",
+  "reads": "almost black with a cold tint",
+  "stops": [
+   0,
+   2081,
+   6243,
+   14633
+  ]
+ },
+ {
+  "label": "Void",
+  "family": "Dark",
+  "reads": "black to dark purple",
+  "stops": [
+   0,
+   3074,
+   8229,
+   16556
+  ]
+ },
+ {
+  "label": "Crimson",
+  "family": "Blood",
+  "reads": "dark red to bright",
+  "stops": [
+   0,
+   2060,
+   4182,
+   10591
+  ]
+ },
+ {
+  "label": "Dawn",
+  "family": "Spirit",
+  "reads": "blue, gold, white",
+  "stops": [
+   0,
+   25034,
+   8991,
+   32767
+  ]
+ },
+ {
+  "label": "Ash",
+  "family": "Spirit",
+  "reads": "grey ramp",
+  "stops": [
+   0,
+   6342,
+   14798,
+   23254
+  ]
+ },
+ {
+  "label": "Pearl",
+  "family": "Light",
+  "reads": "rose to pearl white",
+  "stops": [
+   0,
+   14674,
+   25244,
+   31679
+  ]
+ },
+ {
+  "label": "Charm pink",
+  "family": "Spirit",
+  "reads": "magenta to pink",
+  "stops": [
+   0,
+   12300,
+   22680,
+   32415
+  ]
+ },
+ {
+  "label": "Steel",
+  "family": "Metal",
+  "reads": "blue-grey metal",
+  "stops": [
+   0,
+   14664,
+   25200,
+   32699
+  ]
+ },
+ {
+  "label": "Copper",
+  "family": "Metal",
+  "reads": "brown to bright copper",
+  "stops": [
+   0,
+   1194,
+   4536,
+   13087
+  ]
+ },
+ {
+  "label": "Meditation (white, green, gold)",
+  "family": "Nature",
+  "reads": "the owner's order: white, green, gold (9 Dec 2026)",
+  "stops": [
+   0,
+   27546,
+   6724,
+   7007
+  ]
+ }
+]
