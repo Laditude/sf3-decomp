@@ -8,7 +8,7 @@ tools it ran (and how far main is ahead).
     python -I tools/jobq.py add NAME [--slots N] [--weight CORES] [--after NAME[,NAME]] [--after-pid PID[,PID]] [--if-ok]
             [--idle-timeout MIN] [--max-time MIN] [--tools DIR] [--boot-check IMAGE.cue [--boot-frames N] [--boot-args "..."]]
             [--priority N] [--io heavy|light] -- COMMAND ARG...
-    python -I tools/jobq.py run [--budget 13] [--target 80] [--min-free-gb 6] [--io-max 2]     until nothing is queued or running
+    python -I tools/jobq.py run [--budget 13] [--target 80] [--min-free-gb 4] [--io-max 2]     until nothing is queued or running
     python -I tools/jobq.py status
     python -I tools/jobq.py prio N NAME...                      set queued jobs' priority
 
@@ -84,7 +84,9 @@ RESERVE_AFTER = float(os.environ.get('JOBQ_RESERVE_AFTER', 15 * 60))   # seconds
 # PC Native's measure and its gate's numbers) every job, the first included, starts only with physical memory >= PHYS_FLOOR and
 # commit headroom >= --min-free-gb (at least COMMIT_FLOOR) after it and the jobs this pass started, each job counted at least JOB_MEM_MIN
 PHYS_FLOOR = float(os.environ.get('JOBQ_PHYS_FLOOR', 4))
-COMMIT_FLOOR = float(os.environ.get('JOBQ_COMMIT_FLOOR', 8))
+# (8 Dec 2026, the owner: "We can also reduce the commit headroom limiter from 8GB to 4GB": every start waited for commit with
+# ~10 GB of physical memory free; the pagefile is on D: (SSD), system-managed, barely used; PHYS_FLOOR stays the guard)
+COMMIT_FLOOR = float(os.environ.get('JOBQ_COMMIT_FLOOR', 4))
 JOB_MEM_MIN = 1.5
 # a disk-heavy job starts only while every physical disk was idle at least DISK_IDLE_MIN % over the last sample (the queue's own
 # io-max counts only its own jobs; the other sessions' runs and paging load the same disks)
@@ -226,11 +228,14 @@ def save(jobs):
     tmp = f'{QF}.{os.getpid()}.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(jobs, f, indent=1); f.flush(); os.fsync(f.fileno())
-    for k in range(100):                              # a reader holding the file open (Windows): retry (12 Nov 2026:
-        try:                                          # the runner died twice on it and left the lock)
+    # a reader holding the file open (Windows): retry (12 Nov 2026: the runner died twice on it and left the lock). (8 Dec 2026:
+    # the runner died again at 21:52 after 10 s of "Access is denied" on P: (the busy HDD), the queue stopped for 10 minutes: a
+    # minute now)
+    for k in range(600):
+        try:
             os.replace(tmp, QF); return
         except PermissionError:
-            if k == 99: raise
+            if k == 599: raise
             time.sleep(0.1)
 
 
@@ -640,7 +645,10 @@ def run(a):
                 progress = (set(pids) != w['pids'] or cpu_s < w['cpu'] or (cpu_s - w['cpu']) > 0.02 * dt or abs(io - w['io']) > 65536)
                 w.update(t=now, cpu=cpu_s, io=io, pids=set(pids))
                 if progress: w['idle'] = now
-                j['cores'] = round(w['acc'] / max(1.0, now - w['t0']), 2)
+                # (9 Dec 2026: this value changed every loop, so the 1.7 MB queue.json was rewritten and fsynced on P: every
+                # ~13 s, the noise the owner heard at night; stored every 5 minutes now, a job's start and end save it anyway)
+                if 'cores' not in j or now - w.get('cw', 0) >= 300:
+                    j['cores'] = round(w['acc'] / max(1.0, now - w['t0']), 2); w['cw'] = now
                 limit = j.get('idle_timeout'); limit = DEFAULT_IDLE if limit is None else limit
                 why = None
                 if limit and now - w['idle'] > limit * 60:
@@ -683,7 +691,7 @@ def run(a):
                      if all(byname.get(x, {}).get('state') in ('done', 'failed', 'dropped') or x not in byname for x in j['after'])
                      and not any(alive(pid) for pid in j.get('after_pid', []))]
             ready.sort(key=lambda j: -j.get('priority', 0))     # stable: the order queued within a priority
-            reserve = 0
+            reserve = reserve_frees = 0
             heavy_run = sum(1 for j in running if is_heavy(j))      # (the disk: --io-max of them at a time)
             pc_run = sum(1 for j in running if is_pc_peak(j))       # (5 Dec 2026: SF3PC's ~3 GB build, one at a time)
             pending_mem = 0.0                          # GB of the jobs started in this pass (not yet allocated)
@@ -694,11 +702,17 @@ def run(a):
                 # But not for ever (26 Nov 2026: four 7-slot proofs waited 3.5 hours while small jobs kept refilling the
                 # slots): once the first blocked job has waited RESERVE_AFTER, its slots are kept free for it, so the
                 # jobs behind it start only in what's left beside it
-                if used + j['slots'] + reserve > a.budget:
+                # (8 Dec 2026: a 4-slot fitcheck kept its 4 slots while it waited for the disk, i.e. for the running 4-slot
+                # image build to end, so with 7 slots no 1-slot emulator test could start beside that build. A kept job
+                # that also waits for the disk can only start once a running disk-heavy job ends and frees its slots:
+                # jobs behind it may use those slots meanwhile (reserve_frees), never more than the budget)
+                if used + j['slots'] > a.budget or used + j['slots'] + reserve - reserve_frees > a.budget:
                     if not reserve:
                         t = blocked.setdefault(j['name'], now)
                         if now - t >= RESERVE_AFTER:
                             reserve = j['slots']
+                            if is_heavy(j) and heavy_run and heavy_run >= a.io_max:
+                                reserve_frees = min(r['slots'] for r in running if is_heavy(r))
                             if j['name'] not in reserved_said:
                                 reserved_said.add(j['name']); say(f'{j["name"]} has waited {int((now - t) / 60)} min: its {j["slots"]} slots are kept for it')
                     continue
@@ -849,7 +863,7 @@ def main():
     p.add_argument('--priority', type=int, default=0, help='higher starts first among ready jobs (default 0; the nightly run -1)')
     p = sub.add_parser('prio'); p.add_argument('n', type=int); p.add_argument('names', nargs='+')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
-    p.add_argument('--min-free-gb', type=float, default=6.0, help='physical memory and commit kept free (GB)')
+    p.add_argument('--min-free-gb', type=float, default=4.0, help='commit kept free (GB; physical: PHYS_FLOOR)')
     p.add_argument('--io-max', type=int, default=2, help='most disk-heavy jobs (image builds, fitchecks) running at once; others are not held back')
     sub.add_parser('status')
     p = sub.add_parser('gate', help='block until a heavy start is allowed machine-wide (memory, disks, 60 s after any heavy '

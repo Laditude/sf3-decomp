@@ -1294,7 +1294,7 @@ def keep_after_build(work, final):
     src = os.path.join(work, 'banks')
     # (1 Dec 2026) bankfiles/bprep too: emu/battle_prep_play.py --bprep reads the screen's built overlay map from there
     # (every scenario's own: bankfiles_S2/bprep, bankfiles_PD/bprep, bprep_s3 hold their own pictures)
-    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3')) + glob.glob(os.path.join(src, 'bankfiles*', 'bskip')) + glob.glob(os.path.join(src, 'bskip_s3'))]
+    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3')) + glob.glob(os.path.join(src, 'bestiary_s3')) + glob.glob(os.path.join(src, 'bankfiles*', 'bskip')) + glob.glob(os.path.join(src, 'bskip_s3'))]
     for sub in subs:
         if os.path.isdir(os.path.join(src, sub)): shutil.copytree(os.path.join(src, sub), os.path.join(final, 'banks', sub), dirs_exist_ok=True)
     for root, _, files in os.walk(src):

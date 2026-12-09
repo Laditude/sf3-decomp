@@ -308,8 +308,29 @@ def item_rows():
         src = reg['sources'][it['from']]['rows']
         x = open(os.path.join(WORK, it['from'], src['file']), 'rb').read()
         o = int(src['addr'], 16) - int(src['base'], 16) + 24 * int(it['record'], 16)
-        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = x[o:o + 24]
+        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = wide_weapon_special(x[o:o + 24], it['from'])
     return bytes(out)
+
+
+def wide_weapon_special(row, disc):
+    """(8 Dec 2026, xs5) the row's weapon special (modifier kind 18) in the unified numbering. The row is the source disc's own, so
+    its value is that disc's special id: S1's Dark Rapier holds 0x26 (S1's Demon Call), which in the unified table (the engine's
+    numbering in every bank) is Das Ende; the unified Demon Call is 0x101, past a byte. With the Extension on a special past 255
+    is item modifier kind 22 with its row of the specials block's weapon table (EXTENDED_SPECIALS.md 3.3, specials_block.item_modifier);
+    a renumbered special below 256 is written as its unified id. With the Extension off the row is the disc's own (no id for 0x101)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import specials_block as sb
+    row = bytearray(row)
+    umap = sb.disc_special_map(disc)
+    for k in range(4):
+        if row[14 + 2 * k] != sb.KIND_WEAPON: continue
+        u = umap.get(row[15 + 2 * k], row[15 + 2 * k])
+        if u >= sb.FIRST_WIDE:
+            if 'EXTENDED_SPECIALS' not in on_switches(): continue
+            row[14 + 2 * k], row[15 + 2 * k] = sb.item_modifier(sb.KIND_WEAPON, u, sb.weapon_specials())
+        else:
+            row[15 + 2 * k] = u
+    return bytes(row)
 
 
 # their text and icons (12 Nov 2026; banks.h BANK_ITEM_TEXT_AT, BANK_X026_*): each from its source disc (the registry's
@@ -373,9 +394,13 @@ def item_text_hole():
 
 
 def spell_slots_ext(flags=None):
-    """(5 Dec 2026) OPT_SPELL_SLOTS on (flags, else HYBRID_EXTRA_CFLAGS): (SS_EXT_AT, SS_EXT_BYTES, 0) from the source's
-    spell_slots.h, the RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
-    if '-DOPT_SPELL_SLOTS=1' not in (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split(): return None
+    """(5 Dec 2026) OPT_SPELL_SLOTS on (flags, else HYBRID_EXTRA_CFLAGS) without the cartridge code block: (SS_EXT_AT, SS_EXT_BYTES, 0) from
+    the source's spell_slots.h, the RAM 1ST's relinked layout reserves (relink_modules.HOLE, zero-filled); else None"""
+    fl = (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split()
+    if '-DOPT_SPELL_SLOTS=1' not in fl: return None
+    # (8 Dec 2026, ssr2) with the cartridge code block in the build the extension is on the cartridge (spell_slots.h SS_EXT_ON_CART: OPT_CART_CODE,
+    # which options.h also sets for the Extended Spells, the Skill Tree and the code block's test): no reservation in 1ST
+    if any(f'-DOPT_{n}=1' in fl for n in ('CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE')): return None
     h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
     at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
     n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
@@ -2781,6 +2806,7 @@ def code_build(name, path):
     if r == 'layer/_BANKL.BIN' or (len(parts) == 3 and parts[0] == 'layer' and base == '_BANKL.BIN'):
         return os.path.dirname(r), 'linked', os.path.dirname(r) + '/layer.map'
     if parts[0] == 'campsel' and base == '_CAMPSEL.BIN': return 'campsel', 'linked', 'campsel/campsel.map'
+    if parts[0] == 'bestiary_s3' and base == 'X004.BIN': return 'bestiary_s3', 'linked', 'bestiary_s3/bestiary.map'   # (S3's own overlay: bestiary_s3)
     if parts[0] == 'effect_pd' and base == 'EFFECT.BIN': return parts[0], 'disc', None   # (the PD's own blocks re-pointed:
     if parts[0].startswith('effect_') and base == 'EFFECT.BIN': return parts[0], 'packed', None   # pd_effects.py, no C)
     if parts[0].startswith('sound_') and base == 'SOUND.ENV': return parts[0], 'driver', None
@@ -3547,6 +3573,7 @@ def image_all(a):
     replace.update(all_s3_scenes(rep))               # (after the 1ST check: `image` runs again after high1st)
     root_files['_CAMPSEL.BIN'] = all_campsel(rep)
     extra_files(a, replace, rep)
+    bestiary_s3(a, replace, rep)                     # (9 Dec 2026: S3's own Bestiary overlay and map; S1's and S2's are swapped in by their banks)
     pd_art_files(replace, rep)                       # (core-pd: the Premium Disc's faces, the sprite fixes, from the player's discs)
     art_names_root(a, replace, rep, None if at == DIR_CART else at - TEXT_AT)                  # (the art pass: S3's renamed monsters in its own text banks)
     room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
@@ -3645,6 +3672,33 @@ def pd_art_files(replace, rep, scen='S3'):
         pd_art.patch_module(plan, mod, replace[mod], dst)
         replace[mod] = dst
     rep += [f'art ({scen}): {line}' for line in plan['report']]
+
+
+def bestiary_s3(a, replace, rep):
+    """(9 Dec 2026, bsty1) the all-in-one's S3 root carries S3's own Bestiary: with HQ_BESTIARY the overlay (S3's chapters) in
+    X004.BIN's place and S3HONJ.MPD with the bookcase's back showing books, as the S3 builder does (recipes.build_bestiary;
+    docs/BESTIARY.md). S1's and S2's banks swap file 0x1C7 for their own overlays (BESTIARY_FILE), but S3 has no bank file
+    swap: until now the root kept the original X004.BIN, whose entry the S3 HQ scenes' HQB_OPEN called at 0x06078000 (its
+    literal 0x060481B0 is not code): an undefined-instruction halt, the room blank. The overlay is built for the relinked
+    modules' places (bestiary_build.py --modules) as S1's and S2's are"""
+    if 'HQ_BESTIARY' not in on_switches(): return
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    import build_disc
+    out = os.path.join(BANKS, 'bestiary_s3')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    data = os.path.join(ROOT, 'tools', 'data', 'bestiary.py')
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    img = build_disc.parse_cue(base_cue(a.base))[0]['file']
+    for cmd, log in (([data, '--scenario', 'S3', '--out', out], 'data.log'),
+                     ([data, 'mpd', '--scenario', 'S3', '--image', img, '--out', out], 'mpd.log'),
+                     ([os.path.join(ROOT, 'tools', 'decomp', 'bestiary_build.py'), '--data', os.path.join(out, 'bestiary_data.bin'),
+                       '--out', out, '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], 'overlay.log')):
+        if run([sys.executable, '-I'] + cmd, os.path.join(out, log), ex, cwd=ROOT): sys.exit(f'the S3 Bestiary: {os.path.join(out, log)}')
+    replace['X004.BIN'] = os.path.join(out, 'X004.BIN')
+    replace['S3HONJ.MPD'] = os.path.join(out, 'S3HONJ.MPD')
+    rep.append('HQ_BESTIARY (S3): X004.BIN is the overlay (' + open(os.path.join(out, 'bestiary.txt'), encoding='utf-8').read().strip()
+               + '), S3HONJ.MPD with the bookcase back showing books')
 
 
 def extra_files(a, replace, rep):
