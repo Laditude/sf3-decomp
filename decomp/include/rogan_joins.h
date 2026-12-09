@@ -1,6 +1,6 @@
 /* Rogan joins Medion's force (OPT_ROGAN_JOINS, options.h; the user, 9 Dec 2026, docs/DECISIONS.md "Rogan joins"): what the
  * Scenario 2 scenes share. Rogan is character id 41 (0x29) of the 60-slot table (S3's row: class 0x35 Commander, promotes to
- * 0x5E General; CBP41/CBF41, KAO041; the S2 bank's X033 holds his class rows, X007/X022/X014 his art rows); S2's own scenes
+ * 0x5E General, which is not his class here; CBP41/CBF41, KAO041; the S2 bank's X033 holds his class rows, X007/X022/X014 his art rows); S2's own scenes
  * know him only as an NPC (sprite 0x17A) and as Domaric's guest (monsters 0xB2, 0xB9, battles 23-26), both shown only while
  * event flag 0x518 (S1's ship key) is set. */
 #ifndef ROGAN_JOINS_H
@@ -34,7 +34,7 @@
                                  if (T) { RJ_REC16(44) = RJ_ITEM_OF(T); x033_weapon_exp(ROGAN_ID); x033_weapon_exp(ROGAN_ID); x033_weapon_exp(ROGAN_ID); } } while (0)
 
 /* Rogan's record, made as X033's new game makes a character (x033_new_game's row body, decomp/s3/x033.c) from the one data row:
- * the record cleared but for his name, class 0x5E set from its class row (X033 export 1: level 1, the class's resistances, the
+ * the record cleared but for his name, class 0x35 Commander set from its class row (X033 export 1: level 1, the class's resistances, the
  * first values), then the row's level, stats, equipment and weapon experience put in. The hybrid linker takes no data section:
  * every number is a macro of the row. Call it in a cutscene, before x022_join_force (the message shows his class) */
 #define ROGAN_MAKE_MEMBER() do { \

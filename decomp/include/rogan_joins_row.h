@@ -24,5 +24,5 @@
 #define ROGAN_ROW_SKILL2_POINTS  250
 #define ROGAN_ROW_SKILL3_TYPE    0x20
 #define ROGAN_ROW_SKILL3_POINTS  40
-#define ROGAN_ROW_CLASS          0x5e
+#define ROGAN_ROW_CLASS          0x35
 #endif
