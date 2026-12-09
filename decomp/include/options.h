@@ -1459,6 +1459,23 @@
 #define OPT_SPECIALS_CART 0
 #endif
 
+/* The Extended specials list's small RAM steps (docs/EXTENDED_SPECIALS.md 3.9; 8 Dec 2026, the user's round 34: "Basic step of 16
+ * sounds good"): with OPT_EXTENDED_SPECIALS and no cartridge step (OPT_SPECIALS_CART 0), 0 keeps the 3,584 B block (the 63 / 75
+ * named steps); 1 is the block of 1,088 B (16 named, no reserve for the weapon table), 2 the block of 1,600 B (16 named, the full
+ * weapon table of 256 rows reserved). The same layout and readers, in work RAM-H at the same address; the bytes after the block
+ * stay free. Off byte-identical */
+#ifndef OPT_SPECIALS_RAM
+#define OPT_SPECIALS_RAM 0
+#endif
+
+/* The Extended specials list's full weapon table (docs/EXTENDED_SPECIALS.md 3.9): 1 when the step reserves the item modifier's 256
+ * weapon rows (512 B) in its block, which tools/data/specials_block.py writes (--table: the weapon part takes the full room, the
+ * attack animations follow it, the rows are checked with it). The engine reads the block through its offsets either way, so no C
+ * tests it: a build step's own switch (BUILD_STEP_SWITCHES in tools/builder/catalog.py) */
+#ifndef OPT_SPECIALS_TABLE
+#define OPT_SPECIALS_TABLE 0
+#endif
+
 /* Spell looks (plan F8 / P13, 6 Dec 2026; a component of the planned Extended Spells item, cartridge-only by round 93): an
  * EFFECT.BIN block draws other looks of its own effect, recoloured (a gradient by brightness, swapped channels, a rainbow,
  * inverted, brighter), rescaled, mirrored or moved, picked by bits 12-14 of the effect code (0: the block's own look; a
