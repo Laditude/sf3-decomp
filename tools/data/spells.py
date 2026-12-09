@@ -67,7 +67,7 @@ class Spells(ArrayTable):
 
     def info(self, d, i, rec):
         out = dict(name=d.name('spells', i), levels=str(levels(rec)),
-                   element_name=ELEMENTS[rec[2]] if rec[2] < 7 else str(rec[2]))
+                   element_name=ELEMENTS[rec[2]] if rec[2] < len(ELEMENTS) else str(rec[2]))
         if d.tag in EFFECT_SLOTS:
             out['effect_slot'] = str(int.from_bytes(d.ram('X014', EFFECT_SLOTS[d.tag] + 2 * i, 2), 'big', signed=True))
         return out

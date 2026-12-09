@@ -105,7 +105,7 @@ The Build tab is a wizard. A header shows the step's title, "Step N of 5", the f
 
 **Extensions and their steps (22 Nov 2026).** All Extensions sit in Core's Extensions section and adjust themselves to the mods you chose: nothing is on unless the content needs it. Two of them have steps:
 - **Battle numbering** (`BANK_BATTLES`, `SCENARIO_BANKS.md` section 15). The four discs use 124 of the 128 battle numbers, so while the chosen content adds at most 4 battles (a mod says how many with `adds_battles`) and no Gaiden, the build keeps one numbering and the Extension is off. **Step 1** (the won-battle flags kept per scenario) switches on when any Gaiden is chosen (a Gaiden says `adds: gaidens`) or the mods add more than 4 battles; **step 2** (the rounds record per scenario too) only when a mod says `adds: rounds`. The plan names the reason ("on because step 1: Gaiden: Aspia adds a Gaiden, which needs a bank of its own") and each step shows its cost (layer memory, the save's campaign block, what a further scenario adds; step 1 is 340 bytes of layer memory smaller than the original numbering, step 2 60 bytes larger, and does not fit the Premium Disc Standalone's layer). In Options you may pick a larger step than the content needs; a smaller one is not honoured. S3's own battle-number rules (battles 90-101, above 109, 98, 108 and the won flags of battles 95 and 107) apply only in Scenario 3's bank once it is on (`SCENARIO_BANKS.md` 15.7).
-- **Extended specials list** (`SPECIALS_CART`, `EXTENDED_SPECIALS.md` 3.8): the steps are by how many special attacks past 255 the content adds (a mod says so with `adds_specials`). **Basic** holds 75 named specials in work RAM and needs no cartridge (a campaign that needs Flame Prison or Demon Call is here); **about 120** (124 named), **about 300** (319) and **about 512** (514) keep the list on the 4 MB RAM cartridge and say "needs the 4 MB cartridge" in their name; the plan marks the build as needing the cartridge (a warning on a no-cartridge target; the Definitive Standalones stay at basic). Each step's cost line gives the work RAM, the cartridge, the save (0 bytes) and the disc file. More than 514 is a problem the plan reports. `test_specials_steps.py` shows the rule on dummy content.
+- **Extended specials list** (`SPECIALS_CART`, `SPECIALS_RAM`, `SPECIALS_TABLE`, `EXTENDED_SPECIALS.md` 3.8, 3.9): the steps are labelled with their real caps: **16** (1,088 bytes) and **16, full weapon table reserved** (1,600), **63 / 75** (3,584) and **124 / 136**, **319 / 331**, **514 / 526** (the cartridge steps, 3, 7 and 11 sectors: they say "needs the 4 MB cartridge" in their name and the plan marks the build as needing it, a warning on a no-cartridge target). The first number of a pair keeps the item weapon-special table in full (256 rows, 512 bytes); the second sizes it to your items. The build picks the smallest step that holds what it has: the specials past 255 of the game's tables (Flame Prison and Demon Call in the Definitive), their weapon specials and attack animations, and the specials mods add (`adds_specials`), counted in exact bytes. A step with the full weapon table is built only when you pick it in Options (kept when it holds the content). Each step's cost line gives the work RAM, the cartridge, the save (0 bytes) and the disc file. More than 526 is a problem the plan reports. `test_specials_steps.py` shows the rule on dummy content.
 - **Extended spells** (`EXTENDED_SPELLS`, `EXTENDED_SPELLS.md`; planned, 6 Dec 2026, **4MB only**; for now a mod you tick yourself, off by default, until phase 3 gives it content and it becomes an Extension that switches itself on): room for spell numbers past the original 74 (up to 127, the Premium Disc's three at 74-76), for the spells your mods add. The new spells' rows live on the 4 MB RAM cartridge, so the item needs it. Phase 3 puts the rows in: the 31 spells of your Spells sheet that are complete (ids 78-112; five ids are kept empty until their values come), with their names and a draft description; the Limits row "Extended spells (new ids)" shows how many are built of 51 and the block's size. They cannot be cast yet (their behaviour, menus and icons come with the later steps).
 - **Gaiden bank** (planned: no Gaiden exists yet): one bank for all the Gaidens, on automatically only when a Gaiden is chosen, together with battle numbering step 1.
 - **Save storage** (`storage-extension`, planned with the unified save; 23 Nov 2026): the unified save keeps only what play changes for each character and rebuilds the rest from the discs (names, special attacks, turns and regeneration, resistances, the elemental damage bonus, weapon types, accessory types, the other class data). A mod that changes one of these says so in its manifest (`"keeps_fields": ["resistances", ...]`) and the Extension keeps just those groups in the save, each with its bytes on the save bar ("Save storage keeps Resistances (480 bytes, for Mod X) ..."); you can also set a group to Always kept in its Options. A save that keeps a group loads only in a build that keeps it too. With every group on the Synchronology's save can pass what the file menu holds: the plan warns (`SAVE_FORMAT.md` §11.7 h). `tools/builder/test_storage_extension.py` shows the rule on dummy manifests.
@@ -369,8 +369,9 @@ and offers to switch the target to the 4 MB cartridge. The single-scenario Defin
 number, so Scenario 2's Flame Prison (Tybalt) and Scenario 1's Demon Call (the Dark Rapier) get numbers from 256 on. When
 your build needs them (the Scenario 1 and 2 campaigns, or a mod that adds specials), the **Extended specials list** turns
 on by itself and the image carries a small file with those specials: their power, effects and names, the names read from
-your discs. The limits show **Specials past 255: W of 75** with their names (Definitive: 2 of 75, Flame Prison and Demon
-Call). 75 is what the file holds with every special's name; a build that needs more stops with the limit shown in red.
+your discs. The limits show **Specials past 255: W of N** with their names (Definitive: 2 of 16, Flame Prison and Demon
+Call), N being the cap of the step the build is at (16, then 75, 136, 331, 526 as the content grows); a build that needs more stops with the
+limit shown in red.
 
 **Files on the disc** (the Definitive Standalone of Scenario 1 or 2). The game finds its files through a directory of
 fixed size in main memory, and some choices add a file to the disc (the HQ Bestiary, the Extended specials list). The
@@ -711,6 +712,34 @@ yes stores it as an ordinary weapon, no keeps it. A quick version with no balanc
 upgraded weapons list, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the Premium Disc (they keep their own, old forge). The labels
 are four lines the build puts into the text banks.
 
+## Spell pack: the game's own spells (6 Dec 2026; Mods, planned, 4MB only)
+
+The first part of the spell pack: your Spells sheet's values for spells the game already has. Confuse gets a level 3; Soul Steal,
+Chaos Gate, Inferno, Thunder Breath and Acid Breath get levels 3 and 4; Fire Breath and Blizzard Breath get a level 4. A new level
+shows the animation of the spell's level 2 (the two breaths' level 4 already has a look of its own). Drain gets levels 3 and 4 (your
+answer to SPL8): level 3 takes HP as level 1 does, level 4 takes MP as level 2 does, each with that level's look. Soul Steal level 1 reaches only
+the next square and does 8 damage, level 2 hits one target for 10; Aura level 4 costs 25 MP. Berserk and Attack become Fire, Resist
+Earth, Sleep Ice, Dispel Light and Support Lightning: these spells work by luck, so the element changes nothing in play today. The
+monsters cast the same spells, so the Skull Mage, the Necromancer and Marky cast the new Soul Steal levels 1 and 2. Nobody learns the
+new levels 3 and 4 yet: a later part of the spell pack gives them out. Not in it yet: the starred rows of the sheet (question SPL1)
+and the Poison element changes (the Poison element item). 4MB only: the builder warns when the
+cartridge isn't chosen, like the other cartridge items. The values live in data/spells/spell_pack_changes.csv (only the ones that
+differ from the game); tools/data/spell_pack.py makes the engine's files from it and `--sheet` compares the result with your sheet.
+
+## Poison element (6 Dec 2026; Mods, planned: Developer Template only; 4MB only)
+
+A part of the spell pack. The game has room for an eighth element that nothing used; this mod makes it **Poison**. Charm, Demon King,
+Antidote and Acid Breath become Poison spells, for your characters and for monsters alike. A unit's Poison resistance lowers Poison
+damage the way the other resistances lower theirs; it does not change the chance of being poisoned. Every class and monster gets a
+Poison resistance worked out from its own: the average of its Dark, Wind and Ice resistances, rounded to the nearest percent (the
+build reads them from your discs). Most values are small, from -27 to 27; a unit that resisted Dark (for Demon King) or Fire (for
+Acid Breath) but not Poison takes more from those two spells than it did. A game saved before the mod gets it too: when the save
+loads, each character's Poison resistance is worked out the same way. With **Resistance icons** on, the status page's MAGIC tab has an eighth column for Poison; its icon
+is the game's own Poison status skull in green, sized like the other element icons (the build makes it from your Scenario 3 disc).
+With the **HQ Bestiary** on, its resistance row has a Poison column too (the same icon), and a monster's record shows "Psn" beside the
+other elements. The new Poison spells (Transference, Miasma, Bubonic Rot, Toxic Spray) come with the spell expansion later. Like the
+whole spell pack it is for builds with the 4 MB RAM cartridge: without the cartridge target the builder warns and offers it.
+
 ## Spell looks (6 Dec 2026; Mods, planned, 4MB only)
 
 **Spell looks (4MB only)** lets a spell show another spell's effect in other colours, sizes or places, the way your Spells sheet
@@ -778,7 +807,7 @@ cartridge, which is estimated at one to two seconds shorter for each combat afte
 points; the changed timing can make random events differ. The first read of every file is as slow as before.
 
 - **It needs the cartridge.** The plan marks the build as needing the 4 MB RAM cartridge; with the no-cartridge target it warns that the tweak
-  would do nothing and offers the cartridge target. A build with the tweak on a console without the cartridge (or with the 1 MB one) plays exactly as
+  is made for builds with the cartridge and offers the cartridge target. A build with the tweak on a console without the cartridge (or with the 1 MB one) plays exactly as
   without it, boot included. In an emulator, turn the 4 MB RAM cartridge option on; save states made with it need it on to load.
 - **Items that need the cartridge are refused without it (6 Dec 2026).** On the no-cartridge target the plan refuses (a red message with a one-click "cartridge target" fix, and Build stays off) any item that would break without the cartridge: the cartridge test block, an Extended specials list of 120 or more, and later the spell pack and the skill tree. This cache is the exception: it only does nothing without the cartridge, so it keeps its warning. One shared start-up sets the cartridge up at the boot whenever any such item is on. If such a disc is started on a Saturn (or emulator) without the cartridge anyway, it goes back to the Saturn's system menu at once, before the title, instead of crashing later in play (7 Dec 2026); the read cache alone still starts without the cartridge.
 - **Not tested on real hardware.** The cartridge's set-up (its ID check, its start word and the SCU's A-bus registers, from Sega's
