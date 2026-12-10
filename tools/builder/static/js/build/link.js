@@ -101,7 +101,7 @@ export function mountLink(page) {
     const choose = (m, platform) => { store.setTemplate(m.id, platform); render(); };
     const section = (platform, tiles, title) => {
       const lit = store.platform === platform;
-      const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': title }, tiles.map(m => {
+      const grid = h('div', { class: 'tiles' + (platform === 'saturn' ? ' tiles-sat' : ''), role: 'radiogroup', 'aria-label': title }, tiles.map(m => {
         const big = BIG.has(m.id);
         const on = m.id === store.template && lit;
         const file = ART[m.id] ? ART[m.id] + (big ? '.webp' : '_card.webp') : null;
