@@ -635,6 +635,9 @@ ORIG(0x06086978) u32 x013_fx_code(const spell_t *pair)
          * level names, so the effect word is one the game already makes (X014's slot lookup reads its low byte) */
         mapped[0] = SPX_ANIM(pair[0]);
         mapped[1] = SPX_ANIM_LV(pair[0], pair[1]);
+        /* FX4 A (round 100): an animation from 0x80 is a special's effect type: the word a special has (0x8000 | type) with the variant 1 + the
+         * animation level, so the block knows a spell played it (E36 starts its shards from the cast) */
+        if (mapped[0] >= SPX_ANIM_SPECIAL) return 0x8000 | (mapped[0] & 0x7F) | ((mapped[1] + 1) << 8);
         pair = mapped;
     }
 #if OPT_SPELL_PACK
@@ -3608,12 +3611,12 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
         } else if (k == 1) {
             VAR16S(0x06087F50) = 64;
             x013_cast(unit);
-            *(s16 *)MEM32(0x060885C4) = SPX_ANIM(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
+            *(s16 *)MEM32(0x060885C4) = SPX_LOOK_SPELL(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
             *(s16 *)MEM32(0x060885D0) = SPX_ANIM_LV(ACT_SPELL, ACT_LEVEL);
         } else if (k == 2 || k == 3) {
             VAR16S(0x06087F50) = 80;
             x013_use_item(unit);
-            *(s16 *)MEM32(0x060885C4) = SPX_ANIM(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
+            *(s16 *)MEM32(0x060885C4) = SPX_LOOK_SPELL(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
             *(s16 *)MEM32(0x060885D0) = SPX_ANIM_LV(ACT_SPELL, ACT_LEVEL);
             *(s16 *)MEM32(0x060885DC) = NO_BONUS;
         } else if (k == 4) {
