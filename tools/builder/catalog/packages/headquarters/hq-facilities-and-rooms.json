@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "hq-facilities-and-rooms",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Headquarters",
+  "x-decided": "10 Dec 2026 (the owner, the play notes' questions sheet, D9): \"A)\" - the five planned Headquarters kiosk items (accessory, church, item shop, record, weapon shop; nothing built) become ONE planned mod, HQ facilities and rooms.",
+  "x-open": "Nothing built. The five items' notes, kept here: HQ Accessory (an accessory kiosk in the HQ), HQ Church (a chapel in the HQ), HQ Item Shop (an item kiosk in the HQ), HQ Weapon Shop (a weapon kiosk in the HQ; the shops' design is docs/SHOPS_DESIGN.md 3.8: the HQ talk tables have no room for another entry, so the way in is an existing HQ NPC's handler or an entry of the HQ menu, not designed yet), HQ Record (Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished)."
+}

@@ -68,7 +68,7 @@ folder.templates.description	Templates: starting points made by the project, eac
 folder.templates.name	Templates
 folder.tweaks.debug.description	The old debug buttons and the debug menu: testing tools, not for playing. Shown when "Show developer items" is on.
 folder.tweaks.debug.name	Debug
-folder.tweaks.description	Changes to how the game plays, rather than fixes or conveniences: ease of use, difficulty, immersion, weather and graphics, and the old debug buttons. All off unless you tick them.
+folder.tweaks.description	Changes to how the game plays, rather than fixes or conveniences: ease of use, speed, difficulty, immersion, weather and graphics, and the old debug buttons. All off unless you tick them.
 folder.tweaks.difficulty.description	Ways to make the games harder. All off unless you tick them.
 folder.tweaks.difficulty.name	Difficulty
 folder.tweaks.ease-of-use.description	Changes that make the game easier to play, or let you play parts of it differently. All off unless you tick them.
@@ -78,6 +78,8 @@ folder.tweaks.graphics.name	Graphics
 folder.tweaks.immersion.description	Changes that make the games feel more consistent and alive. All off unless you tick them.
 folder.tweaks.immersion.name	Immersion
 folder.tweaks.name	Tweaks
+folder.tweaks.speed.description	How fast things move. Fixed when the disc is built. All off unless you tick them.
+folder.tweaks.speed.name	Speed
 game.area.cleave	Cleave
 game.area.pierce	Pierce
 game.area.took	{unit} took {damage} {kind} damage from {attacker}!
@@ -769,24 +771,12 @@ item.horizon-scroll-fix.changes	The horizon's line scroll on a battle scene's fi
 item.horizon-scroll-fix.description	On a battle scene's first frame the camera is not yet set, the horizon point is behind the near plane and is never written, so the line-scroll table is built from whatever the stack held (X014 0x06090630). The fix starts the point at 0, 0: that one frame is deterministic instead of arbitrary.
 item.horizon-scroll-fix.name	Horizon scroll on a scene's first frame
 item.horizon-scroll-fix.summary	The horizon's line scroll on a battle scene's first frame takes a defined value instead of stack leftovers.
-item.hq-accessory.description	Adds an accessory kiosk to the HQ.
-item.hq-accessory.name	HQ Accessory
-item.hq-accessory.summary	Adds an accessory kiosk to the HQ.
 item.hq-bestiary.description	The back of the HQ bookcase shows a shelf of books, and examining it opens the Bestiary: the monsters met, chapter by chapter (left and right change the chapter), each chapter's in alphabetical order; one not met yet shows as ?????. In Scenario 1 the bookcase's front opens it too. The chosen monster's page shows its portrait, its walk, its stats, magic, equipment and drop, and its resistances; A or C opens its full record (STATUS, MAGIC, ITEM). A monster counts as met once a battle it is placed in has been won: nothing new is saved.
 item.hq-bestiary.name	HQ Bestiary
 item.hq-bestiary.summary	A monster book at HQ, read from a bookshelf.
-item.hq-church.description	Adds a chapel to the HQ.
-item.hq-church.name	HQ Church
-item.hq-church.summary	Adds a chapel to the HQ.
-item.hq-item-shop.description	Adds an item kiosk to the HQ.
-item.hq-item-shop.name	HQ Item Shop
-item.hq-item-shop.summary	Adds an item kiosk to the HQ.
-item.hq-record.description	Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished.
-item.hq-record.name	HQ Record
-item.hq-record.summary	Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished.
-item.hq-weapon-shop.description	Adds a weapon kiosk to the HQ.
-item.hq-weapon-shop.name	HQ Weapon Shop
-item.hq-weapon-shop.summary	Adds a weapon kiosk to the HQ.
+item.hq-facilities-and-rooms.description	Planned, not built yet. Adds facilities and rooms to the headquarters (HQ): an accessory kiosk, a chapel, an item kiosk and a weapon kiosk, and a way to save there (Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished).
+item.hq-facilities-and-rooms.name	HQ facilities and rooms
+item.hq-facilities-and-rooms.summary	New kiosks, a chapel and a way to save at the HQ.
 item.item-randomizer.description	Randomizes items within various pools and tiers.
 item.item-randomizer.name	Item Randomizer
 item.item-randomizer.summary	Randomizes items within various pools and tiers.
@@ -806,7 +796,7 @@ item.jane-pd-data.description	Jane's Premium Disc data comes with her into the b
 item.jane-pd-data.name	Jane: Premium Disc data
 item.jane-pd-data.summary	Jane keeps her Premium Disc support type, element row and sprites and models.
 item.janes-integration.changes	Jane: Staff, Rod, Wand and Ankh at every promotion stage
-item.janes-integration.description	Jane can equip a Staff, a Rod, a Wand and an Ankh at every promotion stage. More may come (the user decided this on 13 Nov 2026).
+item.janes-integration.description	Planned, not built yet. Jane can equip a Staff, a Rod, a Wand and an Ankh at every promotion stage. More may come. It is part of Unification: on whenever the Premium Disc is in the build, as Jane's Premium Disc data is.
 item.janes-integration.name	Jane's integration
 item.janes-integration.summary	Jane can equip Staff, Rod, Wand and Ankh at every promotion stage.
 item.julian-items-duplicated-fix.changes	Julian's bag and worn items are emptied from his record as they go to storage (S1 battle 14); no other item or value changes
@@ -1730,6 +1720,8 @@ msg.plan.adds_n_characters_to_the_force	Adds {n} characters to the force
 msg.plan.an_80_minute_cd_r	an 80-minute CD-R
 msg.plan.an_estimate_from_the_disc_budget	An estimate from the disc budget.
 msg.plan.and	and
+msg.plan.belongs_to_many	it belongs to {names}, which are on
+msg.plan.belongs_to_one	it belongs to {names}, which is on
 msg.plan.built_for_the_4_mb_ram	Built for the 4 MB RAM cartridge.
 msg.plan.cart_needed	needed
 msg.plan.cart_not_needed	not needed

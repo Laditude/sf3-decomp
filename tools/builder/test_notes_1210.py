@@ -52,4 +52,17 @@ assert 'rename-characters' not in p['on']
 # row 6: Framework items the defaults need are in the plan with their reason (the page shows them as on, as the Extensions are)
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
 assert {'config-page', 'battle-tint-list'} <= set(p['on']) and set(p['auto']) >= {'config-page', 'battle-tint-list'}, p['auto']
+
+# the owner's D answers (10 Dec 2026, cat2)
+assert it['enemy-movement-speed']['category'] == ['Tweaks', 'Speed'] and not it['enemy-movement-speed']['optional_core']      # D6
+assert [i for i in it if i.startswith('hq-') and i not in ('hq-bestiary', 'hq-facilities-and-rooms')] == [] and it['hq-facilities-and-rooms']['status'] == 'planned'   # D9
+assert it['janes-integration']['category'] == ['System', 'Unification'] and it['janes-integration']['applies_to'] == ['PD'] and it['janes-integration']['status'] == 'planned'   # D12
+assert it['chronological-cut']['_sort'] < it['campaign-s1']['_sort'], 'Synchronology is the top entry of Campaigns'
+# D8: a Menu row that belongs to a mod is on and fixed with it (a reason names the mod); alone it is an ordinary Menu row
+assert it['menu-sky-tint']['with_mods'] == ['pd-battle-tints'] == it['menu-tint-strength']['with_mods']
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['pd-battle-tints']}, dict(env, include_planned=True))
+for i in ('menu-sky-tint', 'menu-tint-strength'):
+    assert i in p['on'] and i in p['locked'] and 'Premium Disc battle tints' in p['auto'][i], (i, p['auto'])
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, dict(env, include_planned=True))
+assert 'menu-sky-tint' not in p['auto'] and 'menu-sky-tint' not in p['locked']
 print('OK')

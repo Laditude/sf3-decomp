@@ -2,7 +2,7 @@
   "format": 2,
   "id": "chronological-cut",
   "status": "available",
-  "order": 50,
+  "order": 5,
   "requires": [
     "campaign-s1",
     "campaign-s2"
