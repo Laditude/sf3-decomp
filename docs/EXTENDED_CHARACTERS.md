@@ -191,11 +191,18 @@ The cartridge is the same in every state; the question is what else is at the ad
 | Save and load | X032, X039 (`su_*`) | cartridge to the buffer | X039's `SU_SCRATCH` (0x060312A0) holds the storage block while the records unpack; the buffer size is the 29,548 B limit (5.3) |
 | New game, bank switch | `x002_new_game`, `bank_enter` | cleared | `bank_enter` keeps names and clears records for 60 ids: it clears the cartridge range too |
 
-**Speed:** record reads from the cartridge are on the A-bus and slower than work RAM. `OPT_CART_CODE_TEST` times the cached
-mirror, the cache-through mirror and a stack copy (`emu/cart_code_test.py`); I did not find a recorded result, so the cost on
-the SH-2 is **unmeasured here**. Phase 1's test measures a battle turn's record reads before and after; if too slow, the hot
-fields of the units in battle are copied into work RAM for the battle (a unit table of 12 + extras), which is a local change
-in X012's deploy.
+**Speed (measured in Beetle, cex2/cex3, `emu/cart_code_test.py`, 17 turn ends of a battle):** a 64-byte sum costs 854 cycles from the cached mirror,
+858 from the cache-through mirror and 864 from a copy in work RAM-H (ratio 0.99): Beetle does not model the A-bus's wait states, so the three
+are equal and this number says only that the loop costs about 13 cycles a byte. A record (176 B) is 2.75 of those sums, about 2,360 cycles
+in this model, whatever the place. **The real cartridge's cost is NOT measured** (no hardware): phase 3 must count the record reads
+of a turn and, if the A-bus proves slow, copy the hot fields of the units in battle into work RAM at the deploy (a local change in X012).
+
+**Read cache (the owner's load-time priority; cex3, 10 Dec 2026):** with the switch the ring is 80 KB shorter (3,637,248 B against
+3,719,168 B, 2.2 %). The 150,000-frame story run (S3 from a new game, 29 battles planned, the first four fought) fills 24 MB, so the ring
+wraps in both builds and the smaller one evicts earlier. The control-against-on numbers (hits, fills, bytes filled, the extra fills
+the smaller ring causes) are in `D:/SF3Sync/runs/cex3/compare.txt` and in the handover `2026-12-10_cex3_handover.md`; they are to be copied here
+when the control run has finished (the recorder's first numbers, cex2, read the cartridge at the wrong base for the first 27,000 frames
+and are void; the ones that remain valid are the later samples).
 
 ### 2.4 The force nibbles, the friendship triangle and the save
 
@@ -351,6 +358,7 @@ art and their friendship wait on Q2-Q4.
   (1-4), and `CHAR_EXT_COUNT` is the characters of ids 61 up. The PC build keeps the switch off in this phase (`CHX_ON` is 0 there).
 - **The play proofs use a debug item**, `tweaks/debug/extended-characters-test` (CART_CODE + EXTENDED_CHARS, step 1, cartridge-only), because the
   Extension's own item is not wired to the steps until phase 9.
+- **The serialized state's cartridge is 7 bytes later from 0x22700000 up** (cex3): `emu/char_ext_play.py` finds the low part by the cache magic and the high part by cart_setup's test words (0x227F0000 / 0x227FFFFC); cex2's single base read the characters' header as zero and the cache as power-on garbage until frame 27,000 (the magic's literal in work RAM was the first hit). The game was right; the recorder was wrong.
 - **Tests** are `emu/char_ext_sh2test.py` (x002.c's three record functions and the real `_CART.BIN`, all four steps, in sh2emu),
   `emu/char_ext_play.py` (a story run's logic memory and the read cache's counters, off against on), `emu/cart_watch.py`,
   `emu/cart_code_test.py` (the record-read timing) and the fit checks.
@@ -391,6 +399,8 @@ of 3 class rows (the worst case: 123 B each) and 150 B of other rows.
 | 100 | 40 | 7,040 | 20 | 3,180 | **10,240** | 3,180 | 14,760 | 6,000 | 23,940 | 34,180 | 17 |
 | 120 | 60 | 10,560 | 30 | 5,370 | **15,960** | 5,370 | 22,140 | 9,000 | 36,510 | 52,470 | 26 |
 | 126 | 66 | 11,616 | 33 | 6,105 | **17,754** | 6,105 | 24,354 | 9,900 | 40,359 | 58,113 | 29 |
+
+**Measured, phase 1 (cex3):** the header (`CHR1`, version 1, the step, the offsets) is on the cartridge at every sample of the 150,000-frame story run from the first one (frame 3,000) to the end, and the state (+64..+17,823) stays zero (nothing selects an id above 59). The read cache's 80 KB cost: see 2.3.
 
 The 80 KB range has 22 KB spare at 126 (for the Skill Tree's and Spell Slots' extension, phase 10). The state totals for 80 and 100
 equal `SAVE_FORMAT.md` 0's RAM column (4,920 and 10,240), which counted them in work RAM; they are in the cartridge now.
