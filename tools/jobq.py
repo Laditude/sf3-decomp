@@ -791,10 +791,16 @@ def run(a):
                         say(f'{j["name"]} waits for memory: {phys:.1f} GB physical and {commit_free:.1f} GB commit free, '
                             f'it needs about {need:.1f} GB; {PHYS_FLOOR:g} GB physical and {cfloor:g} GB commit stay free')
                     continue
-                if is_heavy(j) and disk_free_gb() < DISK_FREE_MIN_GB:
+                # (10 Dec 2026, PC Native: D: fell to 13.6 GB with two heavy jobs running; the floor was checked only at the
+                # start, and each image build grows by 1-3 GB after it) limits.json "disk_free_min_gb" (live; default
+                # DISK_FREE_MIN_GB) + "disk_per_heavy_gb" for every heavy job already running, so the second start leaves
+                # room for the first one's growth
+                dmin = float(lim.get('disk_free_min_gb', DISK_FREE_MIN_GB)) if isinstance(lim, dict) else DISK_FREE_MIN_GB
+                dmin += (float(lim.get('disk_per_heavy_gb', 0)) if isinstance(lim, dict) else 0.0) * heavy_run
+                if is_heavy(j) and disk_free_gb() < dmin:
                     if j['name'] not in mem_said:
                         mem_said.add(j['name'])
-                        say(f'{j["name"]} waits for disk space: {disk_free_gb():.1f} GB free (needs {DISK_FREE_MIN_GB:g} GB)')
+                        say(f'{j["name"]} waits for disk space: {disk_free_gb():.1f} GB free (needs {dmin:g} GB)')
                     continue
                 if is_heavy(j) and now - shared_last_start() < START_GAP:
                     continue                                   # another session's heavy start just now
