@@ -301,9 +301,11 @@ export function mountConfig(page) {
         let owned = false;
         if (pcRows.length) {
           const mp = point('config.pc', { group: { id: g, name: groupName(g) }, rows: pcRows.map(r => ({ key: r.key, label: label(r), help: help(r), t: r.t, d: r.d, range: r.range, n: r.n })),
-            values: store.configValues, setValue: (k, v) => store.setConfigValue(k, v) });
+            values: store.configValues, setValue: (k, v) => store.setConfigValue(k, v),
+            selected: selKey, select: k => { selKey = k; render(); } });         // (the row the page's cursor is on, and a way to move it: the module marks it in its own markup)
           if (mp.childElementCount) { out.push(mp); owned = true; }
         }
+        if (owned) { any = true; shownRows.push(...pcRows); }   // the rows a module draws are shown rows too (keyboard navigation, the details window), in the order they are drawn: first
         for (const r of gr) {
           if (owned && r.pc_only) continue;
           any = true; shownRows.push(r);

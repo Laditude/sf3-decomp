@@ -22,7 +22,7 @@ const STEPS = [
   { id: 'mods', label: t('ui.common.mods'), title: t('ui.steps.mod_and_component_selection'), icon: 'box', mount: mountMods },
   { id: 'config', label: t('ui.steps.config'), title: t('ui.steps.config_title'), icon: 'sliders', mount: mountConfig },
   { id: 'review', label: t('ui.steps.review'), title: t('ui.steps.review_your_build'), icon: 'checkCircle', mount: mountReview },
-  { id: 'build', label: t('ui.common.build'), title: t('ui.steps.build_the_image'), icon: 'play', mount: mountBuildStep },
+  { id: 'build', label: t('ui.common.build'), get title() { return t(isPC() ? 'ui.steps.launch_the_game' : 'ui.steps.build_the_image'); }, icon: 'play', mount: mountBuildStep },
   { id: 'play', label: t('ui.common.test_play'), title: t('ui.common.test_play'), icon: 'route', mount: mountPlay },
 ];
 

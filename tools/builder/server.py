@@ -354,6 +354,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/settings':
                 changes = {k: v for k, v in b.items() if k in app_paths.DEFAULTS}
                 kept = None
+                if 'platform' in changes: changes['platform'] = 'pc' if changes['platform'] == 'pc' else 'saturn'     # kept either way: the page reopens on it
                 if pc and 'selection' in changes:        # the PC keeps its selection in the current profile
                     kept = pc_hook('save_selection')(changes.pop('selection'))
                 s = app_paths.save_settings(changes)
