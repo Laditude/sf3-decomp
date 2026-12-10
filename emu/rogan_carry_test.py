@@ -9,8 +9,8 @@ S2 departure's real play state, any real state serves: the routine reads flags a
 hand) and cases 3 and 4 (the flag changed by hand). The cases:
   1 the save shows he was saved (flag 0x518) and has no Rogan (nibble 41 = flags 0xA4-0xA7 clear, 0xFBD clear): he is made: class 0x35, level 5, the
     weapon skills, the gear of data/rogan_joins.csv (the Bastard Sword), HP full, force nibble 2 (Medion's group), flag 0xFBD set;
-  2 the same call again on that game = a save made with the mod (nibble set, carried as it is): the record is not made again (bytes equal but HP/MP
-    full, which the test sets low first);
+  2 the same call again on that game = a save made with the mod (nibble set, carried as it is): the record is kept as it is (every byte equal, HP/MP
+    included: the carry heals 0-39 only);
   3 SYNTHETIC: flag 0x518 cleared (a save where he was NOT saved): no Rogan (record untouched, nibble 0, flag 0xFBD clear);
   4 SYNTHETIC: flag 0x161 cleared (a new Scenario 3 with no earlier game): no Rogan.
 PASS / FAIL lines; exit 0 when all pass."""
@@ -95,11 +95,10 @@ def main():
     check(flag(c, 0xFBD) == 1, 'case 1: the joined flag 0xFBD is set')
     # case 2
     c.ww(REC + 0x82, 1); c.wb(REC + 0x84, 0)
-    keep = bytes(c.read_bytes(REC, 0x82)) + bytes(c.read_bytes(REC + 0x85, 0xB0 - 0x85))
+    keep = bytes(c.read_bytes(REC, 0xB0))
     c.call(EXPORT6)
     b2 = c.read_bytes(REC, 0xB0)
-    check(bytes(b2[:0x82]) + bytes(b2[0x85:]) == keep, 'case 2: a record already in his force is not made again (every byte but HP/MP equal)')
-    check(struct.unpack_from('>H', b2, 0x82)[0] == st and b2[0x84] == b2[18] and nibble41(c) in (2, 10), 'case 2: healed to full, still in force 2')
+    check(bytes(b2) == keep and nibble41(c) in (2, 10), 'case 2: a record already in his force is kept as it is (all 176 bytes equal, HP not healed), still in force 2')
     # case 3
     c = prepared(clear518=True)
     c.call(EXPORT6)

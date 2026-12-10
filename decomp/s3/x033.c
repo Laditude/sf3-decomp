@@ -259,24 +259,20 @@ ORIG(0x06078354) void x033_earlier_force(void)
         x002_flag_set(0x951);
     }
 #if OPT_ROGAN_JOINS
-    /* RG2 B (the owner, 10 Dec 2026): Scenario 3 started from a carried Scenario 2 game. Rogan already in his force (the nibble of
-     * character 41 = flags 0xA4-0xA7: a record made with the mod, carried as it is by su_carry): healed with the others
-     * (x002_carry_over heals characters 0-39). Otherwise, when that game shows he was saved (event flag 0x518, S1's ship key,
-     * which the S2 departure scene tests) and he has not joined (flag 0xFBD clear): his record is made as in the departure
-     * (ROGAN_BUILD_RECORD: a level-5 Commander by the game's own level-ups, the weapon skills, the gear of data/rogan_joins.csv)
-     * and he joins Medion's force (group 2, as x002_force_join puts Scenario 2's members above) */
-    if (sc == 3 && !(OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD)) {         /* (the Premium Disc has him of its own) */
+    /* RG2 B (the owner, 10 Dec 2026): Scenario 3 started from a carried Scenario 2 game. A save made with the mod already holds
+     * Rogan in his force (the nibble of character 41 = flags 0xA4-0xA7, set by su_carry): his record is kept as it is (the carry heals
+     * characters 0-39 only, x002_carry_over's loop, and nothing here changes that). Otherwise, when that game shows he was saved
+     * (event flag 0x518, S1's ship key, which the S2 departure scene tests) and he has not joined (flag 0xFBD clear): his record is
+     * made as in the departure (ROGAN_BUILD_RECORD: a level-5 Commander by the game's own level-ups, the weapon skills, the gear of
+     * data/rogan_joins.csv) and he joins Medion's force (group 2, as x002_force_join puts Scenario 2's members above) */
+    if (sc == 3 && !(OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD) && carried && x002_flag(0x518) && !x002_flag(ROGAN_JOINED_FLAG)
+        && !(x002_flag(0xA4) || x002_flag(0xA5) || x002_flag(0xA6) || x002_flag(0xA7))) {    /* (the Premium Disc has him of its own) */
         u8 *rr = x002_record(ROGAN_ID);
-        if (x002_flag(0xA4) || x002_flag(0xA5) || x002_flag(0xA6) || x002_flag(0xA7)) {
-            MEM16(rr + 0x82) = MEM16(rr + 0x10);
-            rr[0x84] = rr[18];
-            rr[0x97] = 0;
-        } else if (carried && x002_flag(0x518) && !x002_flag(ROGAN_JOINED_FLAG)) {
-            ROGAN_BUILD_RECORD();
-            GS[0x102] = 2;
-            x002_force_join(ROGAN_ID);
-            x002_flag_set(ROGAN_JOINED_FLAG);
-        }
+        (void)rr;
+        ROGAN_BUILD_RECORD();
+        GS[0x102] = 2;
+        x002_force_join(ROGAN_ID);
+        x002_flag_set(ROGAN_JOINED_FLAG);
     }
 #endif
     GS[0x102] = sc;
