@@ -1108,7 +1108,7 @@
 
 /* X007 0x0605A1D0 (x007_battle, the turn-start flight of the cursor to the next unit: twice the speed, faster ramps, the camera
  * rig with it) and 0x06058804 (x007_target_pick, the AI's target cursor: the marker at twice the speed, 5 frames' pause at
- * each candidate, not 10). With CONFIG_PAGE, normal or fast is the game state's (config_page.h CFG_CURSOR; fast the default).
+ * each candidate, not 10). With CONFIG_PAGE, normal or fast is the game state's (config_page.h CFG_CURSOR; normal the default since 10 Dec 2026).
  * Catalog faster-auto-cursor */
 #ifndef OPT_FAST_AUTO_CURSOR
 #define OPT_FAST_AUTO_CURSOR 0
@@ -1458,18 +1458,11 @@
 #define OPT_SORT_HQ_BY_LEVEL 0
 #endif
 
-/* X039 x039_ts_marks / x039_ts_anim, X007 x007_map_look: Turn strip animations. The turn order strip's selection box is
- * pulsed as X003's box cursor (the transfer select icon of the HQ's party screen, x003_cursors: an 11-frame cycle through
- * the table 0x0603B5D8) and the corner arrows on the turn unit's cell flash at the rate of the arrows round a unit's
- * tile on the map. Needs TURN_ORDER_STRIP. The user, 26 Nov 2026 (round 41, R11). Catalog turn-strip-animations
- * (Quality of life) */
-#ifndef OPT_TURN_STRIP_ANIM
-#define OPT_TURN_STRIP_ANIM 0
-#endif
-#if OPT_TURN_STRIP_ANIM && !OPT_TURN_ORDER_STRIP
-#undef OPT_TURN_STRIP_ANIM       /* nothing to animate without the strip */
-#define OPT_TURN_STRIP_ANIM 0
-#endif
+/* X039 x039_ts_marks, X007 x007_map_look: the turn order strip's animation. The strip's selection box is pulsed as X003's box
+ * cursor (the transfer select icon of the HQ's party screen, x003_cursors: an 11-frame cycle through the table 0x0603B5D8) and
+ * the corner arrows on the turn unit's cell flash at the rate of the arrows round a unit's tile on the map. The user, 26 Nov
+ * 2026 (round 41, R11); 10 Dec 2026 (play notes, row 24): "This shouldn't be a separate mod, it should just be part of the Turn
+ * Strip item. Not even an option of it": it is part of TURN_ORDER_STRIP (there was a switch TURN_STRIP_ANIM until then) */
 
 /* X007 0x06058EB8 (x007_map_look), X006 0x060463B8 (x006_request_refresh), 0x06046E84 (x006_stream_init), 0x06046920
  * (x006_map_colours), 0x0604796C (x006_view_attrs), and five HELPERs in dead tails of X012's slots (x012_spell_ring 0x06077790,
@@ -2107,6 +2100,17 @@
 #endif
 #ifndef FILM_END_OFS7
 #define FILM_END_OFS7 0x12912
+#endif
+
+/* Soft Reset Reload (the user, 10 Dec 2026: "if you hold down Start after resetting on S2/3/PD, it reloads the last save you made
+ * ..., but in S1 this shortcut is absent."). X002 0x0602C7E4 (x002_main): after a soft reset (A+B+C+Start, 1ST 0x06010EDC) with Start
+ * still held, the newest save is loaded (X032 export 17, then export 25) and the game goes on at its scene; with no save, or one that
+ * does not read, the reset goes on to the title. The original S2, S3 and PD have this; the original S1 has not (its X002 has no such
+ * branch). On: every scenario of the build reloads (the engine is S3's). Off: S1 keeps its original behaviour: the S1 Standalone's
+ * reset goes on to the title, and in the Definitive a newest save that is S1's (version word 0xF31x) is not loaded; S2, S3 and the
+ * PD reload either way. Catalog soft-reset-reload (Unification) */
+#ifndef OPT_SOFT_RESET_RELOAD
+#define OPT_SOFT_RESET_RELOAD 0
 #endif
 
 /* EFFECTS_FROM_C (8 Dec 2026, dcp1; a build-step switch, no C tests it): EFFECT.BIN's 69 blocks are all built from C (tools/decomp/effects.py

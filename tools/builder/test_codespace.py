@@ -41,11 +41,11 @@ assert advise('T6', d, ['QOL'], [('a', ['A']), ('other', ['ELSEWHERE'])]) == ('o
 # the catalog's groups: Core's quality of life (on by default, and Ease of use, off by default) is fixed with Core; a
 # Tweak is optional
 cat = catalog.load()
-core = cat.sections()[0][0]
+core = {n for n, _ in cat.sections()[:2]}       # (10 Dec 2026) System and Features: the sections that keep their place
 qol = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['optional_core'] and m['switches']]
-ease = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['section'] == core and not m['core']
+ease = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['section'] in core and not m['core']
         and not m['optional_core'] and m['switches']]
-tweak = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['section'] != core and m['switches'] and i != 'retail-debug-mode']      # (it has DEBUG_PAD1 and STRIP_DEBUG's off switch: tested below)
+tweak = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['section'] not in core and m['switches'] and i != 'retail-debug-mode']      # (it has DEBUG_PAD1 and STRIP_DEBUG's off switch: tested below)
 assert qol and tweak, (qol, tweak)
 on = qol[:2] + ease[:1] + tweak[:2]
 fixed, optional = catalog.space_groups(cat, on, [], {})

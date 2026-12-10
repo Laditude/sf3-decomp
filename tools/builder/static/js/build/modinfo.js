@@ -104,11 +104,11 @@ function chips(list, title) {
 
 function modView(m) {
   const st = statusOf(m.id);
-  const locked = store.isLocked(m.id), accepts = store.accepts(), away = store.why(m.id), ext = store.isExtension(m.id);
+  const locked = store.isLocked(m.id), accepts = store.accepts(), away = store.why(m.id), ext = store.isExtension(m.id) || store.isAutoFramework(m.id);   // (10 Dec 2026) a Framework item the plan switched on reads as an Extension does
   const core = store.isCore(m.id) && !m.built_in, auto = store.autoReason(m.id), p = store.templateItem();
-  const on = store.isOn(m.id);
+  const on = store.isOn(m.id), blocked = store.isPlannedBlocked(m.id);
   const toggle = h('label', { class: 'switch' },
-    h('input', { type: 'checkbox', checked: on, disabled: locked || !accepts || !!away, onchange: e => store.toggle(m.id, e.target.checked) }),
+    h('input', { type: 'checkbox', checked: on, disabled: locked || !accepts || !!away || blocked, onchange: e => store.toggle(m.id, e.target.checked) }),
     h('span', { class: 'track' }), m.built_in ? t('ui.common.built_in') : ext ? (on ? t('ui.modinfo.on_automatically') : t('ui.modinfo.off_nothing_needs_it')) : on ? t('ui.modinfo.on_in_your_build') : t('ui.common.off'));
   const note = m.built_in ? t('ui.modinfo.locked_on_nothing_to_turn_on') :
     ext ? (auto ? auto.replace(/^on because/, t('ui.modinfo.switched_on_by_the_build_because')) + '.' : t('ui.modinfo.the_build_switches_it_on_by')) :
@@ -117,7 +117,7 @@ function modView(m) {
     locked ? t('ui.modinfo.part_of_name_it_can_t', { name: p.name }) :
     away ? t('ui.modinfo.not_part_of_this_template') :
     !accepts ? t('ui.modinfo.name_keeps_the_original_game_mods', { name: p.name }) :
-    m.status === 'planned' ? t('ui.modinfo.planned_you_can_plan_with_it') : '';
+    blocked ? t('ui.modinfo.in_development_note') : m.status === 'planned' ? t('ui.modinfo.planned_you_can_plan_with_it') : '';
   const pkg = m.category;
   return [
     h('div', { class: 'md-head' }, h('h2', null, m.name),
@@ -125,6 +125,9 @@ function modView(m) {
     h('div', { class: 'badges' }, m.built_in ? h('span', { class: 'badge' }, icon('lock', 'lock'), t('ui.common.built_in')) : badgeFor(m.status), sourcePill(m),
       m._user ? h('span', { class: 'badge accent' }, t('ui.modinfo.your_mod')) : null),
     h('div', { class: 'toggle-bar' }, toggle, note ? h('span', { class: 'note' }, note) : null),
+    m.status === 'planned' && !m.built_in ? h('div', { class: 'callout planned' }, icon('info'), h('div', null, t(blocked ? 'ui.modinfo.in_development_text' : 'ui.modinfo.in_development_developer_text'))) : null,
+    // (10 Dec 2026, notes row 8) the Options come first, at the top of the box
+    (m.settings || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.options')), settingsForm(m)] : null,
     h('h4', { class: 'gold' }, t('ui.modinfo.description')),
     m.summary ? h('p', { class: 'lead' }, m.summary) : null,
     paragraphs(m.description),
@@ -134,7 +137,6 @@ function modView(m) {
     h('h4', { class: 'gold' }, t('ui.modinfo.section_and_package')), chips(pkg),
     h('h4', { class: 'gold' }, t('ui.modinfo.applies_to')),
     (m.applies_to || []).length ? chips(m.applies_to, s => store.catalog.slots[s]) : h('p', { class: 'small muted' }, t('ui.modinfo.whatever_the_build_includes')),
-    (m.settings || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.options')), settingsForm(m)] : null,
     h('h4', { class: 'gold dep-h' }, t('ui.modinfo.conflicts_and_dependencies')),
     depTable(m),
     makerInfo(m),

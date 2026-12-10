@@ -7,6 +7,8 @@ import { mountLog } from './log.js';
 import { clearToBuild } from './pause.js';
 import { confirmBuild } from './confirm.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
+import { point } from '../pcpoints.js';
 
 export function mountBuildStep(page) {
   const left = h('section', { class: 'panel wiz-left', 'aria-labelledby': 'bd-h1' });
@@ -25,14 +27,21 @@ export function mountBuildStep(page) {
         h('div', { class: 'pname' }, icon('layers'), p.name, h('span', { style: { marginLeft: 'auto' } }, badgeFor(p.status))),
         h('div', { class: 'muted small' }, t('ui.build.count_changes_on_built_for_target', { count: plan.on.length, target: cat.targets[plan.target].name.toLowerCase() }))),
       output(plan),
+      // (10 Dec 2026, the owner, OS1) Characters and Randomizer are tabs, linked here as options before the build
+      h('div', { class: 'sum-block build-options' },
+        h('h4', null, t('ui.build.options_head')),
+        h('p', { class: 'muted small', style: { margin: '0 0 6px' } }, t('ui.build.options_lead')),
+        h('div', { class: 'build-option-links' },
+          h('a', { class: 'btn btn-sm', href: '#characters', 'data-opt': 'characters' }, icon('user'), t('ui.nav.characters')),
+          h('a', { class: 'btn btn-sm', href: '#randomizer', 'data-opt': 'randomizer' }, icon('shuffle'), t('ui.nav.randomizer')))),
       h('div', { class: 'build-box' },
-        h('button', { class: 'btn btn-primary btn-big', type: 'button', disabled: !plan.can_build || running, onclick: async () => { if (await clearToBuild() && await confirmBuild(store.currentPlan() || plan)) build(store.currentPlan() || plan); } },
+        isPC() ? point('build.launch', { plan, clearToBuild, confirmBuild, running }) : h('button', { class: 'btn btn-primary btn-big', type: 'button', disabled: !plan.can_build || running, onclick: async () => { if (await clearToBuild() && await confirmBuild(store.currentPlan() || plan)) build(store.currentPlan() || plan); } },
           running ? [h('span', { class: 'spinner' }), t('ui.build.building')] : [icon('play'), p.status === 'planned' ? t('ui.build.name_is_planned', { name: p.name }) : t('ui.common.build')]),
         plan.reasons.length ? h('ul', { class: 'reasons' }, plan.reasons.slice(0, 3).map(r => h('li', null, r)),
           plan.reasons.length > 3 ? h('li', { class: 'muted' }, t('ui.build.and_more_more', { more: plan.reasons.length - 3 })) : null) :
-          h('p', { class: 'muted small', style: { margin: 0 } }, t('ui.build.writes_a_cue_and_its_bin'))));
+          isPC() ? null : h('p', { class: 'muted small', style: { margin: 0 } }, t('ui.build.writes_a_cue_and_its_bin'))));
   }
-  ['plan', 'job'].forEach(ev => store.on(ev, render));
+  ['plan', 'job', 'platform'].forEach(ev => store.on(ev, render));
   render();
   return { onShow: render };
 }

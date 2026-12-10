@@ -52,7 +52,7 @@ export function mountReview(page) {
     return h('div', { class: 'small muted', style: { marginTop: '8px' } }, h('div', null, t('ui.review.switched_on_as_needed')),
       h('ul', { class: 'reasons' }, ids.map(id => h('li', null, `${(store.item(id) || {}).name || id}: ${plan.auto[id]}`))));
   }
-  ['catalog', 'plan', 'discs'].forEach(ev => store.on(ev, render));
+  ['catalog', 'plan', 'discs', 'platform'].forEach(ev => store.on(ev, render));
   render();
   return { onShow: render };
 }

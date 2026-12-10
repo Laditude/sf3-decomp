@@ -563,9 +563,8 @@ HELPER(0x060C6320)
 ORIG(0x060C6320) void x039_ts_marks(TS *t, s32 f)
 {
     s32 k, x, y, d = 0, on = 1;
-#if OPT_TURN_STRIP_ANIM
     {
-        /* TURN_STRIP_ANIM: the two phases step by the frames since the last call (1ST's frame count, no division: the SH-2 has none).
+        /* (part of the strip since 10 Dec 2026, notes row 24) the two phases step by the frames since the last call (1ST's frame count, no division: the SH-2 has none).
          * The box pulses as X003's cursor does (x003_cursors, the transfer select icon of the party screen: 11 steps of 2 frames, a 22-frame
          * cycle as measured, its size d = the table 0x0603B5D8's entry - 9 over the steps: -1, 0, 1, 2, 2, 1, 1, 0, 0, 0, 0 pixels); the corner arrows are
          * drawn 16 frames and left out 4 (the arrows round a unit's tile on the map: a 20-frame cycle, measured) */
@@ -581,7 +580,6 @@ ORIG(0x060C6320) void x039_ts_marks(TS *t, s32 f)
         d = k < 4 ? k - 1 : k < 7 ? (k == 4 ? 2 : 1) : 0;
         on = t->pb < 16;
     }
-#endif
     x = (307 - 23 * t->n) / 2 + 9 - 23 * f;        /* the screen column of place 0's cell */
     y = on && (u32)(t->cur - f) < (u32)t->n ? TS_TOP : TS_HIDE;
     ts_quad(t->el[TS_ARROWS], x + 23 * t->cur - 4, y - 4, x + 23 * t->cur + 21, y + 20);

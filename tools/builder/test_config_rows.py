@@ -1,0 +1,116 @@
+"""The Config page's row table (10 Dec 2026, OS3 "A)"; cfg1): every row maps to a real catalog item or is one of the PC's own rows, every
+Features and Menu item has a row, the texts are in the wording file, the group counts are the agreed mockup's (screenshot 9), and the Menu
+rows' D8 mapping (with_mods). python -I tools/builder/test_config_rows.py (prints OK)"""
+import os, sys, collections
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import catalog, wording
+
+cat = catalog.load()
+assert not cat.problems, cat.problems
+it, cfg, W = cat.items, cat.config, wording.load()
+rows = cfg['rows']
+cats = [c['id'] for c in cfg['cats']]
+assert cats == ['text', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
+assert len(rows) == 89 and len({r['key'] for r in rows}) == 89
+
+# every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
+for r in rows:
+    k = r['key']
+    assert r['cat'] in cats, k
+    if r['kind'] in ('menu', 'feature'):
+        m = it.get(r['item'])
+        assert m and m['kind'] == 'mod', (k, r['item'])
+        assert not r.get('pc_only'), k
+        assert m['category'][0] in ('Features', 'Tweaks') or r['item'] == 'translation', (k, m['category'])
+    else:
+        assert r['kind'] in ('pc', 'preset') and 'item' not in r, k
+        assert bool(r.get('pc_only')) == (r['kind'] == 'pc'), k
+    # its texts: a label (the item's name, or its own key), a help line, the choices of a list, its group and cat
+    assert bool(r['kind'] in ('pc', 'preset') or r.get('own_label')) == (f'ui.config.row.{k}.label' in W), k
+    assert f'ui.config.row.{k}.help' in W, k
+    for i in range(r.get('n', 0)): assert f'ui.config.row.{k}.choice.{i}' in W, (k, i)
+    assert f'ui.config.group.{r["group"]}' in W and f'ui.config.cat.{r["cat"]}' in W, k
+    if r['t'] if 't' in r else False:
+        assert r['t'] in ('toggle', 'list', 'slider', 'action', 'info')
+# no orphan the other way: every Features item (and every Menu row) has a row; the rows' Options are the item's own settings
+have = {r['item'] for r in rows if r.get('item')}
+for i, m in it.items():
+    if m['category'][:1] == ['Features']: assert i in have, f'{i} (Features) has no Config row'
+    if i.startswith('menu-'): assert i in have, i
+assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two rows'
+
+# the agreed mockup: the Saturn page has 67 rows (the PC's 19 are hidden), by group as screenshot 9 shows
+sat = [r for r in rows if not r.get('pc_only')]
+assert len(sat) == 67 and len(rows) - len(sat) == 22
+by = collections.Counter(r['cat'] for r in sat)
+assert [by[c] for c in cats] == [6, 16, 9, 18, 10, 1, 2, 5], by   # the Saturn's rows; the 3 rows added 10 Dec are PC-only
+sound = [r for r in sat if r['cat'] == 'sound']
+assert collections.Counter(r['group'] for r in sound) == {'channels': 6, 'map_music': 4}
+# Enhanced is dropped (OS2): no row or text names it
+for k, v in W.items():
+    if k.startswith('ui.config.'): assert 'Enhanced' not in v, k   # the preset is dropped; fps's help says the enhanced 3D drawing
+
+# the Saturn's "In game" check: a Menu row is on the options pages 1 and 2; of the others only the items on page 3 are (decomp/include/config_page.h
+# CFG_HAS_CURSOR .. CFG_HAS_TOWN_*), whatever the 25 Nov table said (Enemy Movement Speed is build-time only)
+PAGE3 = {'faster-auto-cursor', 'colour-blind-colours', 'tp-walcuray-be-quiet', 'pd-battle-tints', 'friendship-counter', 'sort-hq-by-level', 'unbroken-music'}
+for r in sat:
+    if r['kind'] == 'menu': assert r['game'][0] == 1, r['key']
+    elif r['kind'] == 'feature': assert bool(r['game'][0]) == (r['item'] in PAGE3), (r['key'], r['game'])
+    else: assert r['game'][0] == 0, r['key']
+# D7: a Speed group holds Faster Automatic Cursor and the other in-game speed rows
+speed = [r.get('item') for r in rows if r['group'] == 'speed']
+assert speed == ['faster-auto-cursor', 'enemy-movement-speed'], speed
+# U1: a planned item's row is In development; the rows of an item that is not planned are not
+assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['btl_skip', 'bestiary-trackers'], 'the planned rows'
+# the voice language is the translation's own Option (shared with the first step's header)
+v = next(r for r in rows if r['key'] == 'voice_lang')
+assert v['item'] == 'translation' and [s['id'] for s in it['translation']['settings']] == ['voice_language']
+
+# D8 (the owner, 10 Dec): which Menu row belongs to which mod. A row serves a mod only where the C proves it (see the cfg1 handover's table);
+# the others are the original game's own options or the item's own switch, so they stay ordinary rows
+BELONGS = {'menu-sky-tint': ['pd-battle-tints'], 'menu-tint-strength': ['pd-battle-tints'], 'menu-difficulty': ['tp-difficulty-options-and-sound-test']}
+for i, m in it.items():
+    if i.startswith('menu-'):
+        assert m.get('with_mods', []) == BELONGS.get(i, []), (i, m.get('with_mods'))
+env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}, 'include_planned': True}
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
+assert 'menu-difficulty' in p['on'] and 'menu-difficulty' in p['locked'] and 'Difficulty Always Available' in p['auto']['menu-difficulty'], p['auto']
+off = catalog.default_on(cat, it['definitive'])
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': [], 'disabled': ['tp-difficulty-options-and-sound-test']}, env)
+assert 'tp-difficulty-options-and-sound-test' not in p['on'] and 'menu-difficulty' not in p['locked'], 'alone it is an ordinary row'
+print('OK')
+
+# 10 Dec 2026, PC Native's corrections: the PC's own rows follow sf3pc.ini (key, default, values), no placeholder defaults
+pcr = {r['key']: r for r in rows if r['kind'] == 'pc'}
+assert len(pcr) == 22 and not any(r.get('placeholder_default') for r in pcr.values())
+KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
+        'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
+        'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate'}
+assert {k: r['pc_key'] for k, r in pcr.items() if r.get('pc_key')} == KEYS
+assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts', 'text_font') if pcr[k].get('pc_key')], 'no ini key yet'
+assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'prompts', 'sound_test'], 'In development on PC'
+assert [r['key'] for r in rows if r.get('pc_later')] == ['widescreen'], 'fps is available now; Widescreen stays in development on PC'
+def dflt(k): r = pcr[k]; return r['pc_values'][int(r['d'])] if r.get('pc_values') else r['d']
+assert [dflt(k) for k in ('vol_master', 'vol_films', 'win_mode', 'out_scale', 'out_filter', 'fast_forward', 'tex_filter', 'fps', 'mesh')] == [100, 100, 'windowed', 'fit', 'sharp-bilinear', 'music', '0', '30', 'dots']
+assert pcr['int_res']['n'] == 8 and pcr['int_res']['d'] == 1 and pcr['crt']['t'] == 'toggle' and pcr['crt']['d'] is False and pcr['crt_str']['d'] == 60
+assert pcr['out_scale']['pc_values'] == ['integer', 'fit', 'stretch'] and pcr['win_mode']['pc_values'] == ['windowed', 'borderless', 'fullscreen']
+assert (pcr['vol_films']['group'], pcr['fast_forward']['group'], pcr['text_font']['group']) == ('mixer', 'mixer', 'messages')
+assert pcr['text_font']['n'] == 3 and pcr['text_font']['d'] == 1
+# 10 Dec 2026, PC Native's second notes: every list or toggle with a pc_key names its ini values; "@key" is the value of that other key (CRT's on value is the strength)
+assert not [k for k, r in pcr.items() if r.get('pc_key') and r['t'] in ('list', 'toggle') and not r.get('pc_values')], 'pc_values missing'
+assert pcr['crt']['pc_values'] == ['0', '@video.crt_level'] and pcr['vsync']['pc_values'] == ['0', '1'] and pcr['int_res']['pc_values'] == [str(i) for i in range(1, 9)]
+# the validator refuses a missing pc_values and an "@key" that names no row
+import json, tempfile
+d = json.load(open(catalog.CONFIG_FILE, encoding='utf-8'))
+for r in d['rows']:
+    if r['key'] == 'vsync': del r['pc_values']
+    if r['key'] == 'crt': r['pc_values'] = ['0', '@video.nothing']
+tmp = os.path.join(tempfile.gettempdir(), 'cfg_rows_bad.json'); json.dump(d, open(tmp, 'w', encoding='utf-8'))
+keep, catalog.CONFIG_FILE = catalog.CONFIG_FILE, tmp
+probs = []; catalog.load_config(it, probs); catalog.CONFIG_FILE = keep; os.remove(tmp)
+assert len(probs) == 2 and 'needs pc_values' in probs[0] and '@video.nothing' in probs[1], probs
+# the game's own window defaults (PC Native's measurements): colour 12, brightness 8, transparency 8, no placeholders
+assert [(r['d'], r.get('placeholder_default')) for r in rows if r['key'] in ('win_colour', 'win_bright', 'win_trans')] == [(12, None), (8, None), (8, None)]
+print('PC rows OK')

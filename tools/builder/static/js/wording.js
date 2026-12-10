@@ -4,6 +4,7 @@
 //
 //   t('ui.mods.deselect_all')                         the text of a key
 //   t('ui.build.name_is_planned', { name: 'Base' })   {name} in the text is filled in
+// While the platform is pc, t() looks for the key in the `over` map first, then in the plain words.
 // A key missing from the file shows as the key itself (and is logged once).
 
 async function load() {
@@ -14,11 +15,19 @@ async function load() {
   return {};
 }
 
-const MAP = await load();
+// /api/wording may carry `over`: PC words that replace a key's text while the platform is pc (10 Dec 2026). It is kept apart from
+// the plain words, so a Saturn choice never sees one.
+const RAW = await load();
+const OVER = (RAW.over && typeof RAW.over === 'object') ? RAW.over : {};
+const MAP = Object.fromEntries(Object.entries(RAW).filter(([k, v]) => k !== 'over' && typeof v === 'string'));
 const missing = new Set();
+let platform = 'saturn';
+
+// called by platform.js when the choice's platform changes
+export function setWordingPlatform(p) { platform = p; }
 
 export function t(key, params) {
-  const s = MAP[key];
+  const s = platform === 'pc' && OVER[key] !== undefined ? OVER[key] : MAP[key];
   if (s === undefined) {
     if (!missing.has(key)) { missing.add(key); console.warn('wording: missing key ' + key); }
     return key;
