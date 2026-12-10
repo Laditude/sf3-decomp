@@ -131,7 +131,7 @@ typedef struct {
  * and 228)"): the final battles, in the scenario's own numbering (the scene table's battle id, game state +0x18): S1 28 and 29
  * (X1BTL128 and 129, The Titan of Aspia, two parts), S2 68 and 69 (X1BTL228 Anafect West Plains with its second front, and
  * 229 Edmund's camp, S2's final battle in docs/S2_BATTLE_RULES.md), S3 108 and 109 (X1BTL328, the three-force battle, and
- * 329, Julian's penultimate and final). They never have a screen (round 99, BPR2 B: not with OPT_BATTLE_PREP_PARTS 2 either). Range compares only (see BPREP_LOCKED) */
+ * 329, Julian's penultimate and final). They never have a screen (round 99, BPR2 B, whatever OPT_BATTLE_PREP_PARTS says). Range compares only (see BPREP_LOCKED) */
 #define BPREP_FINAL(bank, b) (((bank) == 1 && (b) >= 28 && (b) <= 29) || ((bank) == 2 && (b) >= 68 && (b) <= 69) \
                               || ((bank) == 0 && (b) >= 108 && (b) <= 109))
 
