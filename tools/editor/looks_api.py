@@ -16,7 +16,7 @@ LOOKS = [
     ('Berserk', 'Fire', 0x100B, 0x000B, 'Flame'),
     ('Endure!', 'Fire', 0x200B, 0x000B, 'Rose gold'),
     ('Barrier', 'Earth', 0x330B, 0x030B, 'Barrier'),
-    ('Meditation', 'Ice', 0x430B, 0x030B, 'Meditation (white, green, gold)'),
+    ('Meditation', 'Ice', 0x430B, 0x030B, 'Grove'),
     ('Doom', 'Dark', 0x2005, 0x0005, 'Murk green'),
     ('Miasma', 'Poison', 0x1005, 0x0005, 'Blue to green (hue swap)'),
     ('Bubonic Rot', 'Poison', 0x1005, 0x0005, 'Blue to green (hue swap)'),

@@ -7988,6 +7988,16 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   green), 4 Meditation (green, gold, white), on Attack's or Resist's code; block 27 look 1 Sand Blast, 2 Storm Breath, 3 Evil Breath,
   4 Bright Breath on Fire Breath's level 1 code (the breath, the ramps and the light). Not EFFECT.BIN: Miasma's cloud on the map,
   the reversed death fade of Raise / Reanimate (combat-scene unit code).
+- *Colour-list order (FX5, 10 Dec 2026; the owner has no preference, asked whether the engine has a convention):* yes, a ramp
+  runs dark to bright by palette index, index 0 being transparent black. `fx_pal_grey` / `fx_pal_grey2` (lib_fx.c): black, then
+  i in all three channels, 1-31 (0x8421 ... 0xFFFF); `fx_pal_fire` 0-127: blue from 97, green 2i - 192, red (3i - 225) / 2 = black,
+  red, yellow, white (index 96 = 0x801F, 127 = 0xFFFF); `fx_pal_yellow`: black, then red 31, green i. Two kinds do not rise:
+  the middle-out ramps (`fx_pal_glow`, `fx_pal_cyan`, `fx_pal_ice`, `e01_pal2_step` variant 4: k = |i - 64|, dark in the middle,
+  bright at both ends) and the hue wheels (block 1 variants 1-3: sine / cosine of the index, no brightness order). A look's four
+  stops (`FXL_GRAD`, fx_look.h `fxl_col_body`: the colour's brightness 0-767 picks the stop pair, stop 0 the darkest) go dark first.
+  All 29 labels of looks_labels.json and every GRAD row but one did; the one was Meditation's "White, Green, Gold" as written
+  (fxv2: white 217 of 248 as the darkest stop, then green 99, then gold 201, so a bright part would turn darker than a dim one),
+  set back to green, gold, white.
 - *Proof* (`emu/spell_looks_play.py`, Beetle with the 4 MB cartridge, the image built with the switch, the owner's save SFORCE33_05
   (S3, scene 19), the party AI-led): a party unit's own spell forced at level 1, the state kept the frame `x013_cast` resolves it;
   from it X013's effect code 0x06087E7E and its copy in X014's word (through X014's pointer 0x06088588) written SYNTHETIC: base
