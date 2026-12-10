@@ -15,5 +15,5 @@
     "translation_patcher_item": "Silver Beak in Sc1",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12-13 Nov 2026 (the user, item sheet): S3's blacksmith table in S1 and S2 too; normal Mithril for the Silver Beak; 400 gold (S3's value, for consistency); more Mithril-tier beaks are the user's data additions. Also requested: CSVs for the blacksmith's weapon availability and chances. 10 Dec 2026 (the user's play notes, row 27): \"Silver Beak can go to Unification defaults\": moved to Core > Unification (the Expanded Blacksmith group is gone, with blacksmith-selection and hq-blacksmith)."
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): S3's blacksmith table in S1 and S2 too; normal Mithril for the Silver Beak; 400 gold (S3's value, for consistency); more Mithril-tier beaks are the user's data additions. Also requested: CSVs for the blacksmith's weapon availability and chances. 10 Dec 2026 (the user's play notes, row 27): \"Silver Beak can go to Unification defaults\": moved to Core > Unification (the Expanded Blacksmith group is gone, with blacksmith-selection and hq-blacksmith). 10 Dec 2026 (the owner, the coordinator's sheet, UN1): \"B) - these should be ticked and locked by default, they don't really come at any cost as far as I'm aware\". Ticked and locked wherever it applies."
 }
