@@ -16,7 +16,6 @@
   "discs": [],
   "x-decided": "10 Dec 2026 (the user, verbatim): \"Also, can we add one more Unification mod, 'Soft Reset Reload'? if you hold down Start after resetting on S2/3/PD, it reloads the last save you made (not sure what happens if a player makes a save, creates a new game, and then reloads via soft reset. This can just land them back at the starting menu as a fallback), but in S1 this shortcut is absent.\"",
   "x-built": "10 Dec 2026 (srr1): build switch SOFT_RESET_RELOAD (decomp/include/options.h), tested by X002's x002_main (0x0602C7E4, decomp/s3/x002.c, the branch for Start held after a soft reset). The original S2 (X002 0x0602C20A-0x0602C234), S3 (0x0602C882-0x0602C8CE) and Premium Disc (0x0602C83A-0x0602C88C) hold this branch (X032 export 27, export 17 listing the saves newest first, export 25 loading the first); the original S1's X002 (0x0602A71C) has none, its reset goes on to the title. Our builds run every scenario on S3's engine, so with the switch on every scenario reloads; off, the S1 Standalone's reset goes on to the title and, in the Definitive, a newest save whose version word is S1's (0xF31x) is not loaded (S2, S3 and the Premium Disc reload either way). The call of export 25 passes the file entry as the name (r5), as the original does.",
-  "x-open": "The default is the user's call: the item is off until ticked and in no template or preset. A reset right after a new game with no save made, or with an unreadable newest save, lands on the title.",
-  "unlocked": true,
-  "default_off": true
+  "x-open": "10 Dec 2026 (the user, verbatim): \"The soft reset reload should be default on, all Unification mods should be on by default in Definitive builds.\" So it is on by default and the player can switch it off (unlocked, as Leaders Speak). A reset right after a new game with no save made, or with an unreadable newest save, lands on the title.",
+  "unlocked": true
 }
