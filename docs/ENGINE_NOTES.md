@@ -8190,3 +8190,5 @@ section, so that is .text plus the data hybrid.py allows). `book` adds the spare
 manifest.json` (fitcheck.report's spare), the tier from the catalog folder (TIERS: named / assumed / guess), the cartridge need and the per-frame
 mark (FRAME_MODULES: "likely"; CHECKED holds hand-read ones). `cart_build.py` with the set's flags (HYBRID_EXTRA_CFLAGS, CPATH for banks_map.h)
 gives the code block's use.
+
+`ram_ledger.py extend --measure FILE` (after `measure`, same --work) adds the higher-tier sharing (the same switch, or switches one `#if` joins with `||`: the item's bytes on top of those items count) and, for the items that already need the cartridge, the changed-function count (a stub of about 40 bytes each, an estimate: it overstates items whose many functions change by a few bytes, e.g. Spell pack). `book` grades the highlight "1st: already needs the cartridge" / "2nd: other tier 3". 10 Dec: RP1 answered (Framework, Port fixes, Bug fixes = tier 1).
