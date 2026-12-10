@@ -9,6 +9,7 @@
 //     link.disc-detail             a line under each disc field of the Link step (ctx.slot: S1, S2, S3 or PD)
 //     build.launch                 replaces the Build button on the Build step
 //     confirm.rows                 replaces the Saturn rows of the confirm pop-up
+//     step.launch                  a small Launch button beside Previous / Next on every wizard step (shown only while PC is chosen and installed; empty with no pcapp)
 //     config.pc                    the Config page's PC-only rows, one mount per group that has some (ctx.group {id, name}, ctx.rows [{key, label, help, t, d, range, n}],
 //                                  ctx.values (store.configValues), ctx.setValue(key, value)); what the module draws replaces the page's own rows of that group
 // A point shows only while PC is chosen and the module is loaded; an empty point shows nothing (.mp:empty is hidden).

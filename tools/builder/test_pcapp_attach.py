@@ -78,6 +78,23 @@ st, r = req('POST', '/api/settings', {'selection': {'template': 'definitive', 'p
 assert pcapp.CALLS == [('save_selection', {'template': 'definitive', 'platform': 'pc'})], pcapp.CALLS
 assert r['output_dir'] == 'X:/out' and r['selection']['platform'] == 'saturn', 'the PC selection is not in the builder\'s settings'
 assert r['pc'] == {'profile': 'stub', 'selection': {'template': 'definitive', 'platform': 'pc'}}
+# (10 Dec 2026) `platform` is the builder's own setting either way, so a reload opens on it; with the PC chosen it is 'pc' while the selection stays the Saturn's
+assert r['platform'] == 'pc' and req('GET', '/api/state')[1]['settings']['platform'] == 'pc'
+assert r['selection']['template'] == 'definitive' and not r['selection'].get('enabled_by_template'), 'the PC selection reached the builder'
+st, r = req('POST', '/api/settings', {'platform': 'saturn'})
+assert st == 200 and r['platform'] == 'saturn' and req('GET', '/api/state')[1]['settings']['platform'] == 'saturn'
+st, r = req('POST', '/api/settings', {'platform': 'bogus'})
+assert r['platform'] == 'saturn'                                  # only saturn or pc
+del pcapp.CALLS[:]
+# the page owns the platform switch (IA3): /api/pc/state carries the profile in use and its selection, which the page loads on entering PC
+pcapp.STATE['installed'] = True
+pcapp.PROFILE['selection'] = {'template': 'definitive', 'platform': 'pc', 'config_values': {'crt': 1}}
+a = req('GET', '/api/pc/state')[1]
+assert a['profile']['id'] == 'stub' and a['profile']['selection']['config_values'] == {'crt': 1} and a['selection'] == a['profile']['selection'], a
+pcapp.STATE['installed'] = False
+a = req('GET', '/api/pc/state')[1]
+assert a['profile'] is None and a['selection']['config_values'] == {'crt': 1}, a      # before an install: the selection pcapp keeps (pcapp.json's)
+del pcapp.CALLS[:]
 
 # the overlay stays apart: own keys merged, over keys under `over`, the builder's own words untouched
 st, w = req('GET', '/api/wording')
@@ -112,13 +129,19 @@ assert st == 200
 
 # pcapp's state: GET /api/pc/state and POST /api/pc/open-install carry `installed`; /api/state's platforms.pc follows it (Next on a PC card:
 # false goes to Install, true to Mods, in static/js/build/view.js)
-assert req('GET', '/api/pc/state') == (200, {'installed': False, 'install': None})
+st, a = req('GET', '/api/pc/state')
+assert st == 200 and a['installed'] is False and a['install'] is None
 assert req('POST', '/api/pc/open-install', {'installed': True}) == (200, {'installed': True, 'install': None})
 assert req('GET', '/api/pc/state')[1]['installed'] is True and req('GET', '/api/state')[1]['platforms']['pc']['installed'] is True
 assert req('POST', '/api/pc/open-install', {'installed': True}, token=False)[0] == 403
 assert req('POST', '/api/pc/open-install', {'installed': False})[1]['installed'] is False
 _v = open(os.path.join(server.app_paths.STATIC, 'js', 'build', 'view.js'), encoding='utf-8').read()
 assert "!store.pcInstalled()) { location.hash = '#install'" in _v and 'store.refreshPc()' in _v
+# (c) the rows pcapp draws at config.pc are shown rows (keyboard, details window), and the mount gets the cursor row and a way to move it
+_c = open(os.path.join(server.app_paths.STATIC, 'js', 'build', 'config.js'), encoding='utf-8').read()
+assert "shownRows.push(...pcRows)" in _c and "selected: selKey, select:" in _c
+# (f) the Build step's own title on PC
+assert "isPC() ? 'ui.steps.launch_the_game'" in _v and server.wording.t('ui.steps.launch_the_game') == 'Launch the Game'
 
 # the pick falls back to the hook when tkinter is missing; no hook: the clear message as before
 real_tk = sys.modules.get('tkinter', 0)

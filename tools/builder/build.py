@@ -72,6 +72,7 @@ def main():
     ap.add_argument('--enable', action='append', default=[])
     ap.add_argument('--disable', action='append', default=[])
     ap.add_argument('--setting', action='append', default=[], metavar='ITEM.SETTING=VALUE', help='a setting of an item (22 Nov 2026; e.g. battle-numbering.step=1)')
+    ap.add_argument('--config', action='append', default=[], metavar='ROW=VALUE', help="a Config page row's value (CF1, 10 Dec 2026; e.g. msg_speed=4, btl_msg=false): the menu rows' starting values, which the plan turns into CFG_START_* switches")
     ap.add_argument('--target', choices=('none', 'cart', 'emulator'), help="the page's Target box (6 Dec 2026): the 4 MB cartridge items are refused on 'none', the template's default")
     ap.add_argument('--replace', action='store_true', help='write over an image of the same name')
     ap.add_argument('--force', action='store_true', help='build although the plan lists problems (development)')
@@ -100,6 +101,10 @@ def main():
     if unknown: ap.error('no such item id: ' + ', '.join(unknown))
     sel = {'template': a.template, 'enabled': list(dict.fromkeys(enabled)), 'disabled': a.disable}
     if a.target: sel['target'] = a.target
+    for c in a.config:
+        k, _, v = c.partition('=')
+        if not k or not v: ap.error(f'--config {c}: ROW=VALUE')
+        sel.setdefault('config_values', {})[k] = True if v == 'true' else False if v == 'false' else int(v)
     for st in a.setting:
         k, _, v = st.partition('=')
         item, _, sid = k.partition('.')

@@ -251,6 +251,20 @@ item.actor-tint-fix.summary	A 33rd tinted cutscene actor is refused instead of w
 item.ai-enhancements.description	Planned. First: enemy units aim area attacks (Cleave, Pierce) so that they catch the most of your units, where today they aim at one unit and the area hits whatever it covers. Other AI enhancements to be agreed one at a time.
 item.ai-enhancements.name	AI Enhancements
 item.ai-enhancements.summary	Planned: enemies aim area attacks to catch the most of your units, and other AI improvements.
+item.base-edition.changes	The four discs' content on one disc\nOnly the fixes for crashes, hangs and lost saves\nThe expanded Config menu
+item.base-edition.description	For players who want the games as they were. The Scenario 1, 2 and 3 campaigns and the Premium Disc on one disc, with what the combined disc needs to run, only the bug fixes that stop crashes, hangs, softlocks and lost or damaged saves, and the expanded Config menu (the Options, second page and the Menu rows) so you can still set the game up. No quality-of-life changes and no mods are switched on.\n\nThis list is a proposal and waits for your confirmation; see the Base edition sheet. It needs no cartridge and starts at the original 60 characters.
+item.base-edition.limit.characters.label	Characters in the force
+item.base-edition.limit.characters.note	The original 60. Each character mod adds its own; the engine holds up to 126.
+item.base-edition.limit.disc.label	Disc space
+item.base-edition.limit.disc.note	Game data of the discs you include, with repeats and the videos left out (an upper bound, measured on the four discs). An 80-minute disc holds about 703 MiB.
+item.base-edition.limit.items.label	Items
+item.base-edition.limit.items.text	Every item of all four discs
+item.base-edition.limit.ram.label	Spare memory used
+item.base-edition.limit.ram.note	The other campaigns' flags and extra storage take about 2 KB.
+item.base-edition.limit.save.label	Save size
+item.base-edition.limit.save.note	The original layout plus room for the other campaigns' flags, resume points and gold: 457 of the internal memory's 510 blocks.
+item.base-edition.name	Base Edition
+item.base-edition.summary	For purists: the four scenarios on one disc with the least changed, and the expanded Config menu.
 item.base.changes	Nothing: the rebuilt game with no changes from the original
 item.base.description	The original Scenario 3, rebuilt from the project's source code with nothing changed: no fixes, no extras. It plays like the original disc, and it is what the builder starts on. Choose another template to add fixes and changes.\n\nFor now it is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today; the project is moving to building from the raw original discs.
 item.base.limit.characters.label	Characters a save holds
@@ -261,7 +275,7 @@ item.base.limit.ram.label	Spare memory used
 item.base.limit.ram.note	As the original.
 item.base.limit.save.label	Save size
 item.base.limit.save.note	One save takes 421 of the internal memory's 510 blocks, as the original.
-item.base.name	Base
+item.base.name	Reference (Scenario 3)
 item.base.summary	The original Scenario 3, rebuilt from the project's source code with nothing changed. The builder's default.
 item.battle-numbering.auto_when	a Gaiden is chosen, or mods add more than four battles; step 2 when a mod needs rounds per scenario
 item.battle-numbering.changes	Won battles kept per scenario
@@ -511,6 +525,10 @@ item.enemy-status.summary	Lets you see additional stats for enemies by pressing 
 item.enemy-variants.description	Tougher versions of existing monsters (stats, spells, items), picked per difficulty, using the monster variant design. A placeholder: the design comes later.
 item.enemy-variants.name	Enemy variants
 item.enemy-variants.summary	Tougher versions of existing monsters, by difficulty. Placeholder.
+item.enhanced.changes	Everything in Definitive\nA set of Mods and Config choices already picked
+item.enhanced.description	A mods preset on top of the Definitive: a saved set of Mods and Config choices, picked as a card. It is the Definitive underneath (the same discs, the same build) with those choices already made; you can change any of them. It means the same in the Saturn and PC sections.\n\nNo mods are chosen for it yet.
+item.enhanced.name	Enhanced Edition
+item.enhanced.summary	Definitive with a saved set of Mods and Config choices already picked.
 item.equip-use-item-fix.changes	Using a worn item from the equip screen looks for the use event of that item
 item.equip-use-item-fix.description	Using a worn item from the equip screen looks up its use event with the last carried-item slot picked (-1 when none), which reads an unrelated record as the item number (X008 0x060586B0). The fix looks up the worn item itself.
 item.equip-use-item-fix.name	Using a worn item: the right item
@@ -1930,7 +1948,18 @@ target.emulator.text	An emulator with its 4 MB cartridge option on. For play on 
 target.none.name	No cartridge
 target.none.ram_note	About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.
 target.none.text	A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.
+template.base.pc_description	The four scenarios in one PC install with only the stability fixes and no Mods step. A Definitive install cannot launch it.
 template.definitive.pc_description	Scenarios 1, 2 and 3 and the Premium Disc in one PC install, made from your own discs.
+template.edition_short.base-edition	Base
+template.edition_short.enhanced	Enhanced
+template.enhanced.pc_description	The same four scenarios in one PC install, made from your own discs, with a set of Mods and Config choices already picked.
+template.scenario.pd	Premium Disc
+template.scenario.s1	Scenario One
+template.scenario.s2	Scenario Two
+template.scenario.s3	Scenario Three
+template.standalone_name	{edition} Standalone: {scenario}
+template.standalone_output	SF3Sync {edition} Standalone ({scenario})
+template.standalone_summary	{scenario} alone on the rebuilt Scenario 3 engine, as the {edition} edition has it. Runs without the 4 MB cartridge.
 tool.audio.name	Audio editor
 tool.campaign.name	Campaign map
 tool.importer.name	Character importer
@@ -2090,11 +2119,13 @@ ui.common.working_out_your_build	Working out your build...
 ui.config.always_on	Always on
 ui.config.b_base	Base
 ui.config.b_base_tip	The original game's behaviour: the features off and the game's own values in its menus. Your Custom choice is kept.
-ui.config.b_choice	Base, Definitive or Custom
+ui.config.b_choice	Base, Definitive, Enhanced or Custom
 ui.config.b_custom	Custom
-ui.config.b_custom_tip	Your own choice, kept while Base or Definitive is shown. Changing any row makes the rows you see your Custom.
+ui.config.b_custom_tip	Your own choice, kept while Base, Definitive or Enhanced is shown. Changing any row makes the rows you see your Custom.
 ui.config.b_definitive	Definitive
 ui.config.b_definitive_tip	What {name} starts with. Your Custom choice is kept.
+ui.config.b_enhanced	Enhanced
+ui.config.b_enhanced_tip	What Enhanced Edition starts with: the Definitive's choices and its own saved set. Your Custom choice is kept.
 ui.config.b_hint_cat	Category
 ui.config.b_hint_change	Change
 ui.config.b_hint_move	Move
@@ -2112,8 +2143,9 @@ ui.config.b_title	Settings
 ui.config.badge_pc	PC
 ui.config.cat.battle	Battle
 ui.config.cat.camera	Camera & Sky
+ui.config.cat.colours	Colours
 ui.config.cat.display	Display
-ui.config.cat.input	Controls & Access
+ui.config.cat.input	Controls/Access
 ui.config.cat.preset	Preset
 ui.config.cat.sound	Sound
 ui.config.cat.text	Text & Windows
@@ -2124,14 +2156,17 @@ ui.config.during_before_pc	Not checked yet for changing during play: it is set b
 ui.config.during_fixed_saturn	Fixed in the image when it is built.
 ui.config.during_game_pc	A PC row: the host changes it at once.
 ui.config.during_game_saturn	On the game's options pages (the builder sets the starting value where it has one).
+ui.config.during_own	Not in the game yet: this setting is still in development.
 ui.config.during_preset	Not a game setting.
 ui.config.export_import	Export / Import
+ui.config.from_own	The Colours window (in development)
 ui.config.from_pc	The PC's own setting (SF3PC), not a catalog item.
 ui.config.from_preset	The preset and the selection file.
 ui.config.group.access	Access
 ui.config.group.auto_camera	Auto camera
 ui.config.group.battle_map	Battle map
 ui.config.group.channels	Channels
+ui.config.group.colours	Window colours
 ui.config.group.controls	Controls
 ui.config.group.flow	Flow
 ui.config.group.hq	Headquarters & towns
@@ -2190,6 +2225,14 @@ ui.config.row.btl_skip.help	Skips battle scenes.
 ui.config.row.bugfix.help	Always on (System > Bug fixes): not options, so not listed here.
 ui.config.row.bugfix.label	Bug fixes
 ui.config.row.colour_blind.help	Easier-to-tell range colours.
+ui.config.row.colour_pd.help	The window colour Premium Disc starts with.
+ui.config.row.colour_pd.label	Premium Disc
+ui.config.row.colour_s1.help	The window colour Scenario 1 starts with.
+ui.config.row.colour_s1.label	Scenario 1
+ui.config.row.colour_s2.help	The window colour Scenario 2 starts with.
+ui.config.row.colour_s2.label	Scenario 2
+ui.config.row.colour_s3.help	The window colour Scenario 3 starts with.
+ui.config.row.colour_s3.label	Scenario 3
 ui.config.row.combat-fade-length.help	The fades into and out of a combat take less time: 50% to 100% of the original length.
 ui.config.row.combat-fast-load.help	The black screen before a combat is a little shorter: a few waits that did nothing are gone.
 ui.config.row.crt.help	Old-television look.
@@ -2341,6 +2384,7 @@ ui.config.show_in_development	Show in development
 ui.config.show_in_mods	Show in Mods
 ui.config.tab_count	PC · {name}
 ui.config.value_help_saturn	On the Saturn the builder decides only whether the row is on the game's menu; the value is the game's own (a new game's default, then each save's).
+ui.config.value_help_start	A new game starts with this value. You can still change it in the game's options as always.
 ui.discs.a_folder_with_your_disc_images	A folder with your disc images
 ui.discs.an_original_japanese_disc_unless_the	An original Japanese disc: unless the English translation is linked (below), it builds in Japanese. Identified only for now.
 ui.discs.and_more_more	and {more} more
@@ -2395,6 +2439,8 @@ ui.discs.which_form	Which form
 ui.discs.your_discs	Your discs
 ui.discs.your_own_download_the_builder_never	Your own download: the builder never supplies the translation's text or art. The English translation items (Text and art) need it. Get it from the SF3 Translation Project's own download page.
 ui.link.an_original_japanese_disc_builds_in	An original Japanese disc builds in Japanese. Link the translation patch folder to build in English.
+ui.link.back_to_editions	Click again to go back to the three editions
+ui.link.back_to_editions_hint	Click the chosen edition again to go back to the three editions.
 ui.link.browse_for_label	Browse for {label}
 ui.link.check_this	Check this
 ui.link.checking	Checking
@@ -2739,6 +2785,7 @@ ui.steps.build_the_image	Build the Image
 ui.steps.config	Config
 ui.steps.config_title	Config
 ui.steps.developer_template	Developer Template
+ui.steps.launch_the_game	Launch the Game
 ui.steps.link	Link
 ui.steps.mod_and_component_selection	Mod and Component Selection
 ui.steps.next	Next →

@@ -129,6 +129,7 @@ DEFAULTS = {
     'output_dir': '',            # where builds go ('' -> WORK/builder/output from the repo)
     'scan_dir': '',              # the folder "Find discs" looked in last
     'selection': {},             # {template, enabled: [ids], settings: {id: {key: value}}}  (older: preset or edition for template)
+    'platform': 'saturn',         # 'saturn' or 'pc': what the page opened on last (10 Dec 2026; the PC's own selection is its profile's, the selection above is the Saturn's)
     'theme': 'auto',
     'show_developer': False,     # show the Developer folder of the Build tab's tree
     'emulator': {'kind': '', 'path': '', 'core': ''},   # test-play: retroarch | mednafen | kronos | ssf, its program, RetroArch's core
