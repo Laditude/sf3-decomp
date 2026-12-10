@@ -24,6 +24,8 @@ export const store = {
   saveTargetBy: {},       // template id -> where it saves (internal, external)
   modSettings: {},        // mod id -> {setting: value}
   configValues: {},       // Config page row key -> value, for the rows that are no catalog Option: a menu row's starting value and the PC's own rows (not part of the plan)
+  configPreset: 'definitive',   // (10 Dec 2026, the owner) the Config page's top choice: 'base', 'definitive' or 'custom'
+  configCustom: null,     // the player's own Config selection (a snapshot, see configSnapshot), kept while Base or Definitive is shown
   plan: null,
   selected: null,         // {type: 'item', id} or {type: 'folder', path: [...]}
   discs: null,            // {discs: {slot: identity}, patch}
@@ -74,6 +76,10 @@ export const store = {
     this.saveTargetBy = renamed(sel.save_target_by_template || sel.save_target_by_edition || sel.save_target_by_preset);
     this.modSettings = sel.settings || {};
     this.configValues = sel.config_values || {};
+    this.configCustom = sel.config_custom && typeof sel.config_custom === 'object' ? sel.config_custom : null;
+    this.configPreset = ['base', 'definitive', 'custom'].includes(sel.config_preset) ? sel.config_preset : null;
+    if (!this.configPreset) this.configPreset = this.sameConfig(this.configSnapshot(), this.configTarget('definitive')) ? 'definitive' : 'custom';
+    if (this.configPreset === 'custom' && !this.configCustom) this.configCustom = this.configSnapshot();
     if (!this.selected) this.selected = this.template ? { type: 'item', id: this.template } : null;
     this.job = state.job;
     this.emit('catalog');
@@ -160,7 +166,9 @@ export const store = {
     this.platform = platform === 'pc' ? 'pc' : 'saturn';
     setPlatform(this.platform);
     this.emit('platform', this.platform);
-    this.changed();
+    this._quiet = true;            // a template change is not a change to a Config row: Base / Definitive / Custom stay as chosen
+    try { this.changed(); } finally { this._quiet = false; }
+    if (this.configPreset === 'custom') this.configCustom = this.configSnapshot();
   },
   toggle(id, on) {
     if (this.isLocked(id) || (on && this.isPlannedBlocked(id))) return;
@@ -202,6 +210,8 @@ export const store = {
   // (10 Dec 2026, OS3) a Config page row's own value (menu rows and the PC's rows have no catalog Option): kept with the choice, not in the plan
   setConfigValue(key, value) {
     this.configValues[key] = value;
+    const row = ((this.catalog && this.catalog.config && this.catalog.config.rows) || []).find(r => r.key === key);
+    if (!row || !row.pc_only) this.touchConfigPreset();        // the PC's own rows are machine settings: Base, Definitive and Custom leave them alone
     this.emit('config');
     this.persist();
   },
@@ -221,6 +231,70 @@ export const store = {
     for (const k of keys) delete this.configValues[k];
     this.emit('config');
     this.changed();
+  },
+  // ---- (10 Dec 2026, the owner) Base / Definitive / Custom: the Config page's rows as three whole choices. A change to any row (here or in Mods)
+  // while Base or Definitive is on makes it Custom: the shown values plus that change, which replaces the old Custom. The PC's own rows (sf3pc.ini
+  // machine settings) are not part of any of them.
+  configRowItems() { return [...new Set(((this.catalog && this.catalog.config && this.catalog.config.rows) || []).filter(r => r.item).map(r => r.item))]; },
+  configValueKeys() { return ((this.catalog && this.catalog.config && this.catalog.config.rows) || []).filter(r => r.t && !r.pc_only && r.kind !== 'preset').map(r => r.key); },
+  // what the Config rows hold now: the ticks (the mods on, and Quality of life items switched off), each item's Options, the menu rows' values
+  configSnapshot() {
+    const on = this.enabled(), off = this.disabled(), ids = this.configRowItems().filter(id => this.item(id) && !this.isLocked(id));
+    const settings = {};
+    for (const id of this.configRowItems()) if (this.modSettings[id] && Object.keys(this.modSettings[id]).length) settings[id] = Object.assign({}, this.modSettings[id]);
+    const values = {};
+    for (const k of this.configValueKeys()) if (k in this.configValues) values[k] = this.configValues[k];
+    return { on: ids.filter(id => !this.isOptionalCore(id) && on.includes(id)).sort(), off: ids.filter(id => this.isOptionalCore(id) && off.includes(id)).sort(), settings, values };
+  },
+  // the snapshot Base or Definitive stands for: Base = the Base template's ticks (all off in the catalog), Quality of life off, the game's own values;
+  // Definitive = what the chosen template starts with (the Definitive template's, when the chosen one is Base)
+  configTarget(which) {
+    const base = this.item('base'), p = this.templateItem(), d = this.item('definitive');
+    const defs = which === 'base' ? (base ? base.defaults || [] : []) : ((p && p.id !== 'base' ? p : d) || {}).defaults || [];
+    const ids = this.configRowItems().filter(id => this.item(id) && !this.isLocked(id));
+    return { on: ids.filter(id => !this.isOptionalCore(id) && defs.includes(id)).sort(), off: which === 'base' ? ids.filter(id => this.isOptionalCore(id)).sort() : [], settings: {}, values: {} };
+  },
+  sameConfig(a, b) { return !!a && !!b && JSON.stringify([a.on, a.off, a.settings, a.values]) === JSON.stringify([b.on, b.off, b.settings, b.values]); },
+  // puts a snapshot's ticks, Options and values on the Config rows (locked items stay as their rules say), without turning the choice into Custom
+  applyConfigSnapshot(snap) {
+    const list = this.enabled();
+    for (const id of this.configRowItems()) {
+      if (!this.item(id)) continue;
+      if (snap.settings[id]) this.modSettings[id] = Object.assign({}, snap.settings[id]); else delete this.modSettings[id];
+      if (this.isLocked(id)) continue;
+      if (this.isOptionalCore(id)) { this.setOptional(id, !snap.off.includes(id)); continue; }
+      const i = list.indexOf(id), want = snap.on.includes(id);
+      if (want && i < 0) list.push(id);
+      if (!want && i >= 0) list.splice(i, 1);
+    }
+    for (const k of this.configValueKeys()) delete this.configValues[k];
+    Object.assign(this.configValues, snap.values || {});
+    this._quiet = true;
+    try { this.emit('config'); this.changed(); } finally { this._quiet = false; }
+  },
+  // the top choice: Base and Definitive keep the player's Custom as it is; Custom brings it back (ticks and values) or, with none yet, keeps what is shown
+  setConfigPreset(which) {
+    if (this.configPreset === which) return;
+    if (this.configPreset === 'custom') this.configCustom = this.configSnapshot();
+    if (which === 'custom') { if (this.configCustom) this.applyConfigSnapshot(this.configCustom); else this.configCustom = this.configSnapshot(); }
+    else this.applyConfigSnapshot(this.configTarget(which));
+    this.configPreset = which;
+    this.emit('config');
+    this.persist();
+  },
+  // any change while Base or Definitive is on makes the shown values Custom; while Custom, the snapshot follows
+  touchConfigPreset() {
+    if (this._quiet || !this.catalog) return;
+    if (this.configPreset !== 'custom') { this.configPreset = 'custom'; }
+    this.configCustom = this.configSnapshot();
+  },
+  // the Config page's "Reset all to the preset": the template's own choice, shown as Definitive; Custom is kept
+  resetTemplateQuiet() {
+    this._quiet = true;
+    try { this.resetTemplate(); this.applyConfigSnapshot(this.configTarget('definitive')); } finally { this._quiet = false; }
+    this.configPreset = 'definitive';
+    this.emit('config');
+    this.persist();
   },
   resetTemplate() {
     const p = this.templateItem();
@@ -250,15 +324,20 @@ export const store = {
     this.disabledBy[this.template] = Array.isArray(obj.disabled) ? obj.disabled.filter(id => this.isOptionalCore(id)) : [];
     for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
     if (obj.config_values && typeof obj.config_values === 'object') this.configValues = Object.assign({}, obj.config_values);
+    this.configCustom = obj.config_custom && typeof obj.config_custom === 'object' ? obj.config_custom : null;
+    this.configPreset = ['base', 'definitive', 'custom'].includes(obj.config_preset) ? obj.config_preset : null;
     const p = this.templateItem();
     if (p && p.targets.includes(obj.target)) this.targetBy[p.id] = obj.target;
     if (obj.save_target) this.saveTargetBy[this.template] = obj.save_target;
-    this.changed();
+    this._quiet = true;
+    try { this.changed(); } finally { this._quiet = false; }
+    if (!this.configPreset) this.configPreset = this.sameConfig(this.configSnapshot(), this.configTarget('definitive')) ? 'definitive' : 'custom';
+    if (this.configPreset === 'custom' && !this.configCustom) this.configCustom = this.configSnapshot();
     return { template: this.template, kept: ids.length, dropped: obj.enabled.length - ids.length };
   },
   exportSelection() {
     return { format: 'sf3sync-selection', version: 1, template: this.template, enabled: [...this.enabled()], disabled: [...this.disabled()],
-             settings: this.modSettings, config_values: this.configValues, target: this.target(), save_target: this.saveTarget() };
+             settings: this.modSettings, config_values: this.configValues, config_preset: this.configPreset, config_custom: this.configCustom, target: this.target(), save_target: this.saveTarget() };
   },
   // the discs and the translation's patch folder (saved, then identified again)
   async setDisc(slot, path) {
@@ -290,6 +369,7 @@ export const store = {
     }
   },
   changed() {
+    this.touchConfigPreset();
     this.drawSeeds();
     this.emit('selection');
     this.refreshPlan();
@@ -298,7 +378,7 @@ export const store = {
 
   persist: debounce(function () {
     store.settings.selection = { template: store.template, platform: store.platform, enabled_by_template: store.enabledBy, defaults_seen_by_template: store.seenBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
-                                 target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy, config_values: store.configValues };
+                                 target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy, config_values: store.configValues, config_preset: store.configPreset, config_custom: store.configCustom };
     post('/api/settings', { selection: store.settings.selection, platform: store.platform }).catch(() => {});
   }, 400),
 

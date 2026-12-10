@@ -2083,6 +2083,25 @@ ui.common.where_should_the_builder_save_the	Where should the builder save the di
 ui.common.working_out_your_build	Working out your build...
 ui.config.all	All
 ui.config.always_on	Always on
+ui.config.b_base	Base
+ui.config.b_base_tip	The original game's behaviour: the features off and the game's own values in its menus. Your Custom choice is kept.
+ui.config.b_choice	Base, Definitive or Custom
+ui.config.b_custom	Custom
+ui.config.b_custom_tip	Your own choice, kept while Base or Definitive is shown. Changing any row makes the rows you see your Custom.
+ui.config.b_definitive	Definitive
+ui.config.b_definitive_tip	What {name} starts with. Your Custom choice is kept.
+ui.config.b_hint_cat	Category
+ui.config.b_hint_change	Change
+ui.config.b_hint_move	Move
+ui.config.b_hint_reset	Reset row
+ui.config.b_hint_search	Search
+ui.config.b_pos	{group} - row {n}/{total}
+ui.config.b_preview	A preview only: the game keeps its own setting. It changes how this page's windows look.
+ui.config.b_reset_row	Reset {name} to the preset
+ui.config.b_results	{n} results for "{q}"
+ui.config.b_search	Search all settings (/)
+ui.config.b_tag_game	In the game's menu
+ui.config.b_title	Settings
 ui.config.badge_before_play	Set before play
 ui.config.badge_in_game	Also in the game's menu
 ui.config.badge_pc	PC

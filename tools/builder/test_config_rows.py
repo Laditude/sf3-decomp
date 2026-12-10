@@ -98,4 +98,19 @@ assert pcr['int_res']['n'] == 8 and pcr['int_res']['d'] == 1 and pcr['crt']['t']
 assert pcr['out_scale']['pc_values'] == ['integer', 'fit', 'stretch'] and pcr['win_mode']['pc_values'] == ['windowed', 'borderless', 'fullscreen']
 assert (pcr['vol_films']['group'], pcr['fast_forward']['group'], pcr['text_font']['group']) == ('mixer', 'mixer', 'messages')
 assert pcr['text_font']['n'] == 3 and pcr['text_font']['d'] == 1
+# 10 Dec 2026, PC Native's second notes: every list or toggle with a pc_key names its ini values; "@key" is the value of that other key (CRT's on value is the strength)
+assert not [k for k, r in pcr.items() if r.get('pc_key') and r['t'] in ('list', 'toggle') and not r.get('pc_values')], 'pc_values missing'
+assert pcr['crt']['pc_values'] == ['0', '@video.crt_level'] and pcr['vsync']['pc_values'] == ['0', '1'] and pcr['int_res']['pc_values'] == [str(i) for i in range(1, 9)]
+# the validator refuses a missing pc_values and an "@key" that names no row
+import json, tempfile
+d = json.load(open(catalog.CONFIG_FILE, encoding='utf-8'))
+for r in d['rows']:
+    if r['key'] == 'vsync': del r['pc_values']
+    if r['key'] == 'crt': r['pc_values'] = ['0', '@video.nothing']
+tmp = os.path.join(tempfile.gettempdir(), 'cfg_rows_bad.json'); json.dump(d, open(tmp, 'w', encoding='utf-8'))
+keep, catalog.CONFIG_FILE = catalog.CONFIG_FILE, tmp
+probs = []; catalog.load_config(it, probs); catalog.CONFIG_FILE = keep; os.remove(tmp)
+assert len(probs) == 2 and 'needs pc_values' in probs[0] and '@video.nothing' in probs[1], probs
+# the game's own window defaults (PC Native's measurements): colour 12, brightness 8, transparency 8, no placeholders
+assert [(r['d'], r.get('placeholder_default')) for r in rows if r['key'] in ('win_colour', 'win_bright', 'win_trans')] == [(12, None), (8, None), (8, None)]
 print('PC rows OK')
