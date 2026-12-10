@@ -1810,6 +1810,14 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         *(s16 *)(r + 0x82) = *(s16 *)(r + 0x10);
         r[0x97] = 0;
     }
+#if OPT_ROGAN_JOINS
+    if (!BANK_PD_IMPORT && x002_nibble(41 * 4)) {   /* RG2 B: Rogan (41), when a carried game holds him in a force, gets the same treatment as 0-39 above */
+        r = x002_record(41);
+        if (*(s16 *)(r + 0x82) <= 0) x002_flag_set_stub(0xE00 + 41);
+        *(s16 *)(r + 0x82) = *(s16 *)(r + 0x10);
+        r[0x97] = 0;
+    }
+#endif
 #if OPT_POISON_ELEMENT
     x002_poison_fill();                         /* (the carried characters' Poison resistance: x002_load's) */
 #endif

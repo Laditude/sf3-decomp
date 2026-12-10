@@ -9,8 +9,9 @@ S2 departure's real play state, any real state serves: the routine reads flags a
 hand) and cases 3 and 4 (the flag changed by hand). The cases:
   1 the save shows he was saved (flag 0x518) and has no Rogan (nibble 41 = flags 0xA4-0xA7 clear, 0xFBD clear): he is made: class 0x35, level 5, the
     weapon skills, the gear of data/rogan_joins.csv (the Bastard Sword), HP full, force nibble 2 (Medion's group), flag 0xFBD set;
-  2 the same call again on that game = a save made with the mod (nibble set, carried as it is): the record is kept as it is (every byte equal, HP/MP
-    included: the carry heals 0-39 only);
+  2 the same call again on that game = a save made with the mod (nibble set, carried as it is): x033_earlier_force leaves the record alone (every byte equal);
+  5 x002_carry_over (export 32, the image's X002, the real save as the buffer, SYNTHETIC record and nibble) on a record held in his force: exactly the fields the
+    carry changes for characters 0-39 change: current HP +0x82-0x83 = max HP (+0x10), byte +0x97 cleared, flag 0xE00 + 41 set if he was down; nibble 0: nothing;
   3 SYNTHETIC: flag 0x518 cleared (a save where he was NOT saved): no Rogan (record untouched, nibble 0, flag 0xFBD clear);
   4 SYNTHETIC: flag 0x161 cleared (a new Scenario 3 with no earlier game): no Rogan.
 PASS / FAIL lines; exit 0 when all pass."""
@@ -98,7 +99,32 @@ def main():
     keep = bytes(c.read_bytes(REC, 0xB0))
     c.call(EXPORT6)
     b2 = c.read_bytes(REC, 0xB0)
-    check(bytes(b2) == keep and nibble41(c) in (2, 10), 'case 2: a record already in his force is kept as it is (all 176 bytes equal, HP not healed), still in force 2')
+    check(bytes(b2) == keep and nibble41(c) in (2, 10), 'case 2: x033_earlier_force keeps a record already in his force (all 176 bytes equal), still in force 2; the carry own treatment is case 5')
+    # case 5: x002_carry_over (X002 export 32, the game's carry) for a record held in his force (RG2 B: the same per-member treatment as characters 0-39)
+    x2 = None
+    for f in iso.walk():
+        if f['name'].upper() == 'X002.BIN':
+            x2 = iso.read(f['lba'], f['size']); break
+    check(x2 is not None, 'the image holds X002.BIN')
+    for held in (True, False):
+        c = prepared()
+        c.write_bytes(0x0602A000, x2)                                                    # the image's X002 (SYNTHETIC: over the state's)
+        buf = int.from_bytes(bytes(c.rb(0x06097C54 + i) for i in range(4)), 'big')
+        c.write_bytes(buf, data)                                                         # the real save, as x032_load leaves it
+        c.write_bytes(REC + 16, bytes(range(1, 0xB0 - 16 + 1)))                          # a record with distinct bytes
+        c.ww(REC + 0x10, 90); c.ww(REC + 0x82, 0 if held else 0)                         # max HP 90, current HP 0 (down)
+        c.wb(REC + 0x97, 5)
+        c.wb(FLAGS + 20, (c.rb(FLAGS + 20) & 0x0F) | ((2 << 4) if held else 0))
+        setflag(c, 0xE29, 0)
+        pre = bytes(c.read_bytes(REC, 0xB0))
+        r = c.call(0x0602A180, buf)
+        post = bytes(c.read_bytes(REC, 0xB0))
+        dif = [i for i in range(0xB0) if pre[i] != post[i]]
+        if held:
+            check(dif == [0x82, 0x83, 0x97] and struct.unpack_from('>H', post, 0x82)[0] == 90 and post[0x97] == 0 and flag(c, 0xE29) == 1,
+                  f'case 5: x002_carry_over on a record held in his force changes exactly +0x82-0x83 (current HP = max HP 90), +0x97 (cleared) and sets flag 0xE29 (down mark); differing bytes {[hex(i) for i in dif]}')
+        else:
+            check(not dif and flag(c, 0xE29) == 0, 'case 5: not in a force (nibble 0): x002_carry_over leaves record 41 and flag 0xE29 alone')
     # case 3
     c = prepared(clear518=True)
     c.call(EXPORT6)
