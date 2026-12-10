@@ -37,15 +37,15 @@ const catName = id => t('ui.config.cat.' + id);
 const groupName = id => t('ui.config.group.' + id);
 const settingsOf = r => (itemOf(r) && itemOf(r).settings) || [];
 // (10 Dec 2026, the owner's PC rule of 25 Nov: the PC's in-game menu holds every option the program can change safely during play) `game` is the Saturn flag only
-// (1: the row has an in-game options row on the Saturn when its item is in the build). The PC's flag is never stored: it is derived from the plan's switch classes
-// (plan.switch_classes {switch: 'live' | 'on_load' | ...}, supplied by pcapp): a row is in the PC's in-game menu when any switch of its item (or its start switch) is Live or On load;
-// the PC's own machine-setting rows (kind 'pc') are changed during play by their nature
-const LIVE = new Set(['live', 'on_load', 'on load', 'onload']);
+// (1: the row has an in-game options row on the Saturn when its item is in the build). The PC's flag is derived, never stored, from pcapp's plan (CONTRACT "plan", IA2):
+// plan.classes = { switches: {SWITCH: 'Live' | 'On load' | 'New game'}, items: {item: class of its strictest switch}, free: ['On load', 'Live'] | null }.
+// In the PC's in-game menu: the original game's option rows (`orig`, the original options menu's rows: X018's OP_BYTE rows), the PC's own rows (kind 'pc'), and a mod row
+// only when its item's strictest class is in `free` (every switch it sets must change during play). start_switch never decides it (CFG_START_* are New game by nature).
+// With classes null (the program can't list its switches) or absent, a mod row has no chip
 const pcGameFlag = r => {
-  if (r.kind === 'pc') return true;
-  const m = itemOf(r), classes = (store.plan && store.plan.switch_classes) || {};
-  const names = [...((m && m.switches) || []), ...Object.values((m && m.setting_switches) || {}).map(v => v && v.switch).filter(Boolean), ...(r.start_switch ? [r.start_switch] : [])].map(x => String(x).split('=')[0]);
-  return names.some(n => LIVE.has(String(classes[n] || '').toLowerCase()));
+  if (r.kind === 'pc' || r.orig) return true;
+  const c = store.plan && store.plan.classes;
+  return !!(r.item && c && Array.isArray(c.free) && c.items && c.free.includes(c.items[r.item]));
 };
 const gameFlag = r => (isPC() ? pcGameFlag(r) : !!r.game);
 // the rows of this platform: the PC's own rows only on PC

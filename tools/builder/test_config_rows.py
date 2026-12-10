@@ -60,6 +60,11 @@ for r in sat:
     elif r['kind'] == 'feature': assert bool(r['game']) == (r['item'] in PAGE3), (r['key'], r['game'])
     else: assert r['game'] == 0, r['key']
     assert r['game'] in (0, 1) and isinstance(r['game'], int), (r['key'], 'game is the Saturn flag only (a number)')
+ORIG = {'msg_speed', 'msg_shadow', 'win_colour', 'win_bright', 'win_trans', 'btl_guide', 'btl_msg', 'auto_angle', 'snd_channel', 'snd_voice', 'difficulty'}
+assert {r['key'] for r in rows if r.get('orig')} == ORIG, 'orig marks the original options menu rows'
+assert all(r['kind'] == 'menu' and r['game'] == 1 for r in rows if r.get('orig'))
+_cj = open(os.path.join(HERE, 'static', 'js', 'build', 'config.js'), encoding='utf-8').read()
+assert 'plan.classes' in _cj and 'c.free.includes(c.items[r.item])' in _cj and 'switch_classes' not in _cj, 'PC flag from plan.classes'
 # D7: a Speed group holds Faster Automatic Cursor and the other in-game speed rows
 speed = [r.get('item') for r in rows if r['group'] == 'speed']
 assert speed == ['faster-auto-cursor', 'enemy-movement-speed'], speed
