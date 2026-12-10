@@ -464,11 +464,12 @@ def cmd_book(a):
     for ln in [
         'Work RAM ledger for the mod priority review (' + d['made'] + ').',
         'Your order: 1 System, Unification and Sync; 2 Core quality of life; 3 Tweaks, Packages and Mods, which go cartridge-only when a module runs out of room.',
-        'Until sheet row RP1 is answered: Bug fixes, Port fixes and Framework count as 1, Core Menu as 2. The "basis" column says where each tier comes from (named = your words, assumed = that assumption, guess = nobody named it).',
+        'RP1 is answered: Framework ranks with System (1), Port fixes go into Unification (1), Bug fixes rank 1; Core Menu stays 2 (assumed). The "basis" column says where each tier comes from (named = your words, assumed = an assumption, guess = nobody named it).',
         'Modules sheet: the spare room in each game module, in bytes, with the Definitive defaults and with the Definitive defaults plus the developer cartridge set.',
         'Items sheet: what turning each item on costs each module, in bytes of its code, measured by compiling the module with and without the item (nothing linked or packed, so it is an estimate; the check against the packer is in the hand-over). Items already on in the Definitive are measured as what removing them saves.',
-        'Highlighted rows: tier 3 items that use room in a module with under ' + str(LIMIT) + ' bytes spare. Those are the first to move to the cartridge.',
-        'Cartridge sheet: how much of the cartridge code block is used today and what moving the highlighted items would add (an upper bound: the same bytes, no jump stubs).',
+        'Highlighted rows: tier 3 items that use room in a module with under ' + str(LIMIT) + ' bytes spare, in two grades. 1st: the item already needs the cartridge, so moving its code to the cartridge code block costs no player anything (a player without the cartridge never gets it). 2nd: other tier 3 items. Moving frees the item\'s bytes in the module less the call stub left behind.',
+        'A switch set by a tier 1 or 2 item as well (the same switch, or switches one #if joins with ||) keeps that code resident: only what the tier 3 item adds on top of those items counts (the Shared with column names them).',
+        'Cartridge sheet: how much of the cartridge code block is used today and what moving the highlighted items would add (an upper bound). Stub cost is an estimate of about ' + str(STUB_BYTES) + ' bytes for each function that changes (the cartridge test, the table read and the call), given where the functions are counted.',
         'An item that needs other items off by default is measured together with them (named in its notes), so their cost is counted in its row too.',
         'Spare bytes come from the fit checks: Definitive defaults ' + str(a.fit_plain) + ', developer cartridge set ' + str(a.fit_dev) + '.',
         'Scene files and effect blocks load into other memory than the module room; they are named in the notes, not counted.',
@@ -486,12 +487,18 @@ def cmd_book(a):
     # ---- Items
     rows = [r for r in d['items'] if r['bytes'] or r['other'] or r['units']]
     cols = sorted({u for r in rows for u in r['bytes']})
+    def eff(r):
+        """the bytes moving the item frees per module: what it adds on top of the higher-tier items it shares code with (extend), else all"""
+        hi_shared = [x for x in r.get('shared') or [] if x['tier'] <= 2]
+        return {u: (r['bytes_incr'].get(u, v) if hi_shared else v) for u, v in r['bytes'].items()}
     for r in rows:
         r['total'] = sum(v for v in r['bytes'].values())
     rows.sort(key=lambda r: (r['tier'], -r['total'], r['name']))
+    G1, G2 = '1st: already needs the cartridge', '2nd: other tier 3'
     ws = wb.create_sheet('Items')
     head(ws, ['Tier', 'Tier basis', 'Section', 'Item', 'On by default in the Definitive', 'Needs the cartridge already']
-             + [f'{c} bytes' for c in cols] + ['Total bytes', 'Runs every frame', 'Why / notes', 'First to move'])
+             + [f'{c} bytes' for c in cols] + ['Total bytes', 'Runs every frame', 'Shared with', 'Stub cost if moved (estimate)', 'Net freed in tight modules',
+                                                'First to move', 'Why / notes'])
     first = {}
     for r in rows:
         sec = (r['section'] or '') + ' > ' + r['folder'].split('/')[-1].replace('-', ' ')
@@ -504,14 +511,26 @@ def cmd_book(a):
         elif r['other']: notes.append('also in scene files / other: ' + ', '.join(r['other'][:4]) + (' ...' if len(r['other']) > 4 else ''))
         if r['errors']: notes.append('did not measure in: ' + ', '.join(r['errors']))
         if r['on_in_base']: notes.append('on in the Definitive: bytes are what removing it saves')
-        tightmods = [u for u, v in r['bytes'].items() if v > 0 and tp.get(u) is not None and tp[u] < LIMIT]
-        move = 'yes' if r['tier'] == 3 and tightmods else ''
-        if move: first[r['id']] = (r, tightmods)
+        e = eff(r)
+        sh = r.get('shared') or []
+        shared = '; '.join(f"{x['name']} (tier {x['tier']})" for x in sh)
+        if any(x['tier'] <= 2 for x in sh):
+            notes.append('code shared with a tier 1 or 2 item stays: only what this item adds on top (' + ', '.join(f'{u} {v}' for u, v in e.items() if v) + ') counts')
+        tightmods = [u for u, v in e.items() if v > 0 and tp.get(u) is not None and tp[u] < LIMIT]
+        grade = ''
+        stub = net = None
+        if r['tier'] == 3 and tightmods:
+            grade = G1 if cart else G2
+            fn = r.get('funcs') or {}
+            if all(u in fn for u in tightmods):
+                stub = sum(STUB_BYTES * fn[u] for u in tightmods)
+                net = sum(e[u] for u in tightmods) - stub
+            first[r['id']] = (r, tightmods, grade, e, stub)
         ws.append([r['tier'], r['basis'], sec, r['name'], 'yes' if r['on_in_base'] else 'no', 'yes' if cart else 'no']
-                  + [r['bytes'].get(c) for c in cols] + [r['total'], fm + ': ' + why, '; '.join(notes), move])
-        if move:
-            for c in ws[ws.max_row]: c.fill = hi
-    for i, w in enumerate([6, 9, 28, 38, 12, 12] + [9] * len(cols) + [10, 40, 60, 10], 1): ws.column_dimensions[get_column_letter(i)].width = w
+                  + [r['bytes'].get(c) for c in cols] + [r['total'], fm + ': ' + why, shared, stub, net, grade, '; '.join(notes)])
+        if grade:
+            for c in ws[ws.max_row]: c.fill = hi if grade == G1 else PatternFill('solid', fgColor='FFF2CC')
+    for i, w in enumerate([6, 9, 28, 38, 12, 12] + [9] * len(cols) + [10, 40, 40, 14, 14, 30, 60], 1): ws.column_dimensions[get_column_letter(i)].width = w
     # ---- Cartridge
     ws = wb.create_sheet('Cartridge')
     head(ws, ['What', 'Bytes', 'Note'])
@@ -522,20 +541,27 @@ def cmd_book(a):
         used, room = int(m.group(1)), int(m.group(2))
     ws.append(['Code block room (the cartridge range less the Spell Slots record)', room, 'cart_map.h CART_CODE_BYTES less CART_SS_EXT_BYTES'])
     ws.append(['Code block used today (developer cartridge set)', used, 'cart_build.py on the set; the spell block for Extended Spells sits after it, not counted'])
-    add = {}
-    for r, ms in first.values():
-        for u in ms: add[u] = add.get(u, 0) + r['bytes'][u]
-    tot = sum(add.values())
-    ws.append(['Moving every highlighted item would add (upper bound)', tot, 'their bytes in the tight modules; the cartridge code also needs a call stub for each, and every moved function must be position independent'])
-    ws.append(['Block used after the move (upper bound)', (used or 0) + tot, 'of the room above'])
+    for g in (G1, G2):
+        add = {}
+        for r, ms, gr, e, stub in first.values():
+            if gr != g: continue
+            for u in ms: add[u] = add.get(u, 0) + e[u]
+        ws.append([f'Moving every highlighted "{g}" item adds to the block (upper bound)', sum(add.values()),
+                   'their bytes in the tight modules (what they add on top of shared higher-tier code); each needs call stubs in the module, estimated per item in the Items sheet'
+                   + ('' if g == G1 else ' (not estimated for these: no function count)')])
+    allb = sum(e[u] for r, ms, gr, e, stub in first.values() for u in ms)
+    ws.append(['Block used after moving all highlighted items (upper bound)', (used or 0) + allb, 'of the room above'])
     ws.append([])
     ws.append(['Per tight module', 'Bytes moved', 'Spare today'])
-    for u, v in sorted(add.items(), key=lambda x: -x[1]): ws.append([u, v, tp.get(u)])
+    mt = {}
+    for r, ms, gr, e, stub in first.values():
+        for u in ms: mt[u] = mt.get(u, 0) + e[u]
+    for u, v in sorted(mt.items(), key=lambda x: -x[1]): ws.append([u, v, tp.get(u)])
     ws.append([])
-    ws.append(['Per highlighted item', 'Bytes', 'Where'])
-    for r, ms in sorted(first.values(), key=lambda x: -sum(x[0]['bytes'][u] for u in x[1])):
-        ws.append([r['name'], sum(r['bytes'][u] for u in ms), ', '.join(f"{u} {r['bytes'][u]}" for u in ms)])
-    for i, w in enumerate((60, 14, 90), 1): ws.column_dimensions[get_column_letter(i)].width = w
+    ws.append(['Per highlighted item', 'Bytes freed', 'Grade / where / stub estimate'])
+    for r, ms, gr, e, stub in sorted(first.values(), key=lambda x: (x[2], -sum(x[3][u] for u in x[1]))):
+        ws.append([r['name'], sum(e[u] for u in ms), f"{gr}; " + ', '.join(f"{u} {e[u]}" for u in ms) + (f'; stubs about {stub}' if stub is not None else '')])
+    for i, w in enumerate((70, 14, 110), 1): ws.column_dimensions[get_column_letter(i)].width = w
     os.makedirs(os.path.dirname(a.xlsx), exist_ok=True)
     wb.save(a.xlsx)
     print(f'{a.xlsx}: {len(rows)} items, {len(first)} highlighted, {len(mods)} modules')
