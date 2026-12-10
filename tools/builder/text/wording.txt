@@ -20,7 +20,7 @@ file_category.sounds	Sound effects and voices
 file_category.sprites	Field and battle sprites
 file_category.tables	Stat, price and item tables
 file_category.text	Script text and menu text
-folder.characters.description	Each added character is its own mod, and each one adds one character (or the number it says). The cast is the original 60 plus what your chosen mods add, and the list grows to fit (the Extended character list, in Core, switches itself on). The engine holds up to 126 characters (unit ids are one byte; more would need two-byte ids, a later Enhanced or PC change). Your build shows what they cost: memory, save size, where the save fits (internal memory or an external backup cartridge) and whether the 4 MB RAM cartridge is needed.
+folder.characters.description	Each added character is its own mod, and each one adds one character (or the number it says). The cast is the original 60 plus what your chosen mods add, and the list grows to fit (the Extended character list, in Core, switches itself on). The engine holds up to 126 characters (unit ids are one byte; more would need two-byte ids, a later PC change). Your build shows what they cost: memory, save size, where the save fits (internal memory or an external backup cartridge) and whether the 4 MB RAM cartridge is needed.
 folder.characters.name	Characters
 folder.core.bug-fixes.description	Mistakes fixed: in the original games, and in the port of Scenarios 1 and 2 onto Scenario 3's engine (things that worked on the original discs and stopped when they moved). Each item says whose fix it is. Part of System, so always on where it applies.
 folder.core.bug-fixes.name	Bug fixes
@@ -330,9 +330,9 @@ item.character-randomizer.setting.seed.help	The same seed and choices give the s
 item.character-randomizer.setting.seed.label	Seed
 item.character-randomizer.summary	Randomizes characters based on a variety of presets and customisable settings.
 item.chronological-cut.changes	The order of the campaign
-item.chronological-cut.description	Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.\n\nIt is always on in Definitive and Enhanced (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or Synchronology.\n\nBuilt so far (phase 1): the story switches between the scenarios where a scene or a battle ends, each switch like a Continue of that save. Line-by-line cuts inside scenes are phase 2 and not built yet.
+item.chronological-cut.description	Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.\n\nIt is always on in Definitive (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or Synchronology.\n\nBuilt so far (phase 1): the story switches between the scenarios where a scene or a battle ends, each switch like a Continue of that save. Line-by-line cuts inside scenes are phase 2 and not built yet.
 item.chronological-cut.name	Synchronology
-item.chronological-cut.summary	The heroes' stories in the order they happen, switching between them. Always included in Definitive and Enhanced.
+item.chronological-cut.summary	The heroes' stories in the order they happen, switching between them. Always included in Definitive.
 item.class-randomizer.description	Randomizes character classes.
 item.class-randomizer.name	Class Randomizer
 item.class-randomizer.summary	Randomizes character classes.
@@ -506,20 +506,6 @@ item.enemy-status.summary	Lets you see additional stats for enemies by pressing 
 item.enemy-variants.description	Tougher versions of existing monsters (stats, spells, items), picked per difficulty, using the monster variant design. A placeholder: the design comes later.
 item.enemy-variants.name	Enemy variants
 item.enemy-variants.summary	Tougher versions of existing monsters, by difficulty. Placeholder.
-item.enhanced.changes	Everything in Definitive\nWidescreen to start with, and room for up to 126 characters
-item.enhanced.description	Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with widescreen on, and has room for up to 126 characters through character mods.\n\nSynchronology is always part of it, as in Definitive: the campaign select offers Scenario 1, 2, 3 or Synchronology.\n\nSaves go to the emulator's internal memory by default; choose an external backup cartridge (512 KB) for the largest rosters. Original (untranslated) Japanese discs are accepted; without the English translation items the build is in Japanese.\n\nThe long-term plan is for the same build to become the PC version.
-item.enhanced.limit.characters.label	Characters in the force
-item.enhanced.limit.characters.note	The original 60. Each character mod adds its own; the engine holds up to 126.
-item.enhanced.limit.disc.label	Disc space
-item.enhanced.limit.disc.note	Game data of the discs you include, with repeats and the videos left out (an upper bound, measured on the four discs). An 80-minute disc holds about 703 MiB.
-item.enhanced.limit.items.label	Items
-item.enhanced.limit.items.text	Every item of all four discs
-item.enhanced.limit.ram.label	Spare memory used
-item.enhanced.limit.ram.note	The other campaigns' flags and extra storage take about 2 KB.
-item.enhanced.limit.save.label	Save size
-item.enhanced.limit.save.note	The original layout plus room for the other campaigns' flags, resume points and gold: 457 of the internal memory's 510 blocks.
-item.enhanced.name	Enhanced Edition
-item.enhanced.summary	For emulators: Definitive with the limits pushed.
 item.equip-use-item-fix.changes	Using a worn item from the equip screen looks for the use event of that item
 item.equip-use-item-fix.description	Using a worn item from the equip screen looks up its use event with the last carried-item slot picked (-1 when none), which reads an unrelated record as the item number (X008 0x060586B0). The fix looks up the worn item itself.
 item.equip-use-item-fix.name	Using a worn item: the right item
@@ -929,7 +915,7 @@ item.new-attack-targetting.setting.area.help	What the combat scene shows when a 
 item.new-attack-targetting.setting.area.label	Cleave and Pierce: combat scene
 item.new-attack-targetting.summary	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
 item.new-opening-menu.changes	The menu after Start game on the opening menu
-item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nGaiden Chapters: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. The single-scenario Definitive Editions don't have this list: each boots to its own scenario's title.
+item.new-opening-menu.description	Start game (Definitive) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nGaiden Chapters: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. The single-scenario Definitive Editions don't have this list: each boots to its own scenario's title.
 item.new-opening-menu.name	Campaign select
 item.new-opening-menu.summary	Start game opens a list of what the disc offers: the scenarios, the Gaidens, the challenge battles, options and extras.
 item.pcm-error-return-fix.description	X039's pcm_service (0x060C35CC) returns an unset value on its two error exits (0x702 and 0x703). The fix returns the error code. Not reached in normal play.
@@ -960,7 +946,7 @@ item.pd-flyers-status.description	The Premium Disc's fix: the original spared on
 item.pd-flyers-status.name	Flyers and status effects
 item.pd-flyers-status.summary	Both kinds of flying unit are immune to the effect Blizzard can cause.
 item.pd-friendship-rates.changes	The soulmate (friendship) rate of 196 character pairs
-item.pd-friendship-rates.description	The Premium Disc changed the rate at which some pairs grow closer. With this on, every pair of characters uses the higher of Scenario 3's rate and the Premium Disc's, so no pair is slowed down (196 pairs rise to the Premium Disc's rate).\n\nOn by default in Definitive and Enhanced.
+item.pd-friendship-rates.description	The Premium Disc changed the rate at which some pairs grow closer. With this on, every pair of characters uses the higher of Scenario 3's rate and the Premium Disc's, so no pair is slowed down (196 pairs rise to the Premium Disc's rate).\n\nOn by default in Definitive.
 item.pd-friendship-rates.name	Premium Disc friendship rates
 item.pd-friendship-rates.summary	For each character pair, the higher of Scenario 3's and the Premium Disc's soulmate rate.
 item.pd-hud-face-cursor.changes	The battle HUD's face is restored after the map cursor
@@ -983,7 +969,7 @@ item.pd-poison-below-zero.description	The original subtracts the poison damage f
 item.pd-poison-below-zero.name	Poison stops at 0 HP
 item.pd-poison-below-zero.summary	Poison stops at 0 HP instead of pushing HP below 0.
 item.pd-specials.changes	Cursed Siren and Dazzle Curse: the Premium Disc's triggers\nCursed Siren and Dazzle Curse: antimagic and slow
-item.pd-specials.description	The Premium Disc gave two of its monster specials, Cursed Siren and Dazzle Curse, a working trigger and a status effect that Scenario 3's data leaves out. With this on, Cursed Siren can be picked as an attack special and puts antimagic on its target, and Dazzle Curse can be picked and slows its target, as on the Premium Disc. Only the Premium Disc's Iom of Special Battle 8 use them.\n\nOn in every Definitive and Enhanced build.
+item.pd-specials.description	The Premium Disc gave two of its monster specials, Cursed Siren and Dazzle Curse, a working trigger and a status effect that Scenario 3's data leaves out. With this on, Cursed Siren can be picked as an attack special and puts antimagic on its target, and Dazzle Curse can be picked and slows its target, as on the Premium Disc. Only the Premium Disc's Iom of Special Battle 8 use them.\n\nOn in every Definitive build.
 item.pd-specials.name	Premium Disc specials
 item.pd-specials.summary	Cursed Siren and Dazzle Curse gain the Premium Disc's triggers and status effects.
 item.pd-spell68-check.changes	One spell's status effect
@@ -1288,7 +1274,7 @@ item.tp-haggle-75-chance.setting.chance.help	The chance, each time you leave a s
 item.tp-haggle-75-chance.setting.chance.label	Offer chance
 item.tp-haggle-75-chance.summary	Change how often a shop offers its next rare item when you leave.
 item.tp-kraken-support-and-slow-fix.changes	The Slow and Support values of those six monster records (0 % -> 20 %); no other monster
-item.tp-kraken-support-and-slow-fix.description	Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.\n\nRecords: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken and 0xCA Tentacle Arm (no S3 battle places them; a new battle that does gets the fix too). Monster list: Work/analysis/slow_boost.md.\n\nA bug fix: off in the Base template (the builder's default, nothing on); in the Definitive Standalone, Definitive and Enhanced templates.
+item.tp-kraken-support-and-slow-fix.description	Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.\n\nRecords: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken and 0xCA Tentacle Arm (no S3 battle places them; a new battle that does gets the fix too). Monster list: Work/analysis/slow_boost.md.\n\nA bug fix: off in the Base template (the builder's default, nothing on); in the Definitive Standalone, Definitive templates.
 item.tp-kraken-support-and-slow-fix.name	Kraken Slow
 item.tp-kraken-support-and-slow-fix.summary	The Kraken's head and limbs that ignore Slow and Support take them (20 %).
 item.tp-pcs-with-enemy-weaknesses-fix.description	Rock and others share types with various monsters, which made Rock weak to Demon attacks. This is fixed.\n\nIn the translation patcher this is "PCs with Enemy Weaknesses Fix v1.1": Party members no longer suffer weaknesses meant for enemies (such as extra damage against undead).
@@ -1947,7 +1933,6 @@ target.none.name	No cartridge
 target.none.ram_note	About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.
 target.none.text	A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.
 template.definitive.pc_description	Scenarios 1, 2 and 3 and the Premium Disc in one PC install, made from your own discs.
-template.enhanced.pc_description	The same four scenarios in one PC install, made from your own discs, with extra mods already ticked.
 tool.audio.name	Audio editor
 tool.campaign.name	Campaign map
 tool.importer.name	Character importer
@@ -2017,6 +2002,8 @@ ui.build.confirm.title	Build this image?
 ui.build.confirm.used_of_spare	{used} of {spare}
 ui.build.count_changes_on_built_for_target	{count} changes on; built for {target}.
 ui.build.name_is_planned	{name} is planned
+ui.build.options_head	Options before you build
+ui.build.options_lead	These are tabs of their own. Open one, set it up, and come back here to build.
 ui.build.writes_a_cue_and_its_bin	Writes a .cue and its .bin tracks you can open in an emulator.
 ui.characters.footnote_hidden	Saves you have already made keep the names they were made with. A few lines of dialogue spell a name out in words; they are not changed, only the name the game prints through its name codes is.
 ui.characters.hidden	Hidden
@@ -2356,7 +2343,9 @@ ui.nav.brand_sub	Builder
 ui.nav.build	Build
 ui.nav.characters	Characters
 ui.nav.discs	Discs
+ui.nav.install	Install
 ui.nav.patch	Patch an image
+ui.nav.profiles	Profiles
 ui.nav.randomizer	Randomizer [In development]
 ui.nav.sections	Sections
 ui.nav.settings	Settings

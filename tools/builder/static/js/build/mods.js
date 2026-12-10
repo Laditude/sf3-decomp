@@ -9,6 +9,7 @@ import { mountBars, mountCodeBars } from './bars.js';
 import { mountModInfo, sourcePill } from './modinfo.js';
 import { statusOf, withTip, hideTip } from './common.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
 
 const key = path => path.join('/');
 const CAT_ICON = { System: 'lock', Features: 'wand', Gaiden: 'map', Sync: 'route', Characters: 'user', Packages: 'box', Mods: 'patch', Tweaks: 'sliders' };
@@ -47,7 +48,8 @@ export function mountMods(page) {
   const hiddenAway = m => m.kind === 'mod' && !!store.why(m.id) && !showAway();
   // (20 Nov 2026) a mod with shown_unlinked (the Films) stays in the tree when its disc isn't linked: greyed, not selectable
   const hiddenUnlinked = m => m.kind === 'mod' && store.notLinked(m.id) && !m.shown_unlinked;
-  const usable = m => m.kind === 'mod' && !m.hidden && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
+  const hiddenFilm = m => isPC() && m.id.startsWith('film-');        // PC takes the films as they are (no Films folder)
+  const usable = m => m.kind === 'mod' && !m.hidden && !hiddenFilm(m) && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
 
   function sectionNode(name) { return store.catalog.tree.find(n => n.type === 'folder' && n.name === name); }
   function modsIn(children) {
@@ -228,7 +230,7 @@ export function mountMods(page) {
   // ---- "Built for" and "Saves to": what the bars are measured against
   function renderStrip() {
     const plan = store.currentPlan(), cat = store.catalog, p = store.templateItem();
-    if (!plan || !p) return clear(strip);
+    if (!plan || !p || isPC()) return clear(strip);          // PC: no Saturn target or save place
     const tsel = h('select', { class: 'input sel-sm', 'aria-label': t('ui.mods.what_the_build_is_for'), onchange: e => store.setTarget(e.target.value) },
       Object.keys(cat.targets).map(t => h('option', { value: t, selected: plan.target === t, disabled: !p.targets.includes(t) || undefined }, cat.targets[t].name)));
     const allowed = plan.save_targets || ['internal'];
@@ -265,7 +267,7 @@ export function mountMods(page) {
   body.addEventListener('scroll', hideTip);
   search.addEventListener('input', render);
   showPlanned.addEventListener('change', () => { pref.set('showPlanned', showPlanned.checked); render(); });
-  ['catalog', 'selection', 'selected', 'plan', 'developer', 'discs'].forEach(ev => store.on(ev, render));
+  ['catalog', 'selection', 'selected', 'plan', 'developer', 'discs', 'platform'].forEach(ev => store.on(ev, render));
   // an item chosen elsewhere (a link in the details): its section and folders open so the row is there to see
   store.on('selected', node => {
     if (!node || node.type !== 'item' || !store.item(node.id) || !open) return;

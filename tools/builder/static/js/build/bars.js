@@ -7,6 +7,7 @@ import { h, clear, fmtNum, pref } from '../dom.js';
 import { store } from '../store.js';
 import { withTip } from './common.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
 
 const AMBER = 0.85;
 const CD74 = 650, CD80 = 703;                 // MiB: what a 74 and an 80 minute CD-R hold (docs/DISC_BUDGET.md)
@@ -51,7 +52,11 @@ export function mountBars(root) {
   function render() {
     const plan = store.currentPlan();
     if (!plan) return clear(root, h('div', { class: 'tcell' }, h('div', { class: 'tcell-title' }, t('ui.common.working_out_your_build'))));
-    const L = Object.fromEntries(plan.limits.map(l => [l.id, l]));
+    // PC (10 Dec 2026): the Saturn's memory, cartridge, save and disc bars go; the PC plan's own limits (characters, items, specials, spells:
+    // the engine's) are drawn, each as one cell, from whatever limits the plan returns
+    const pc = isPC();
+    const SATURN = ['ram', 'cart', 'save', 'disc'];
+    const L = Object.fromEntries(plan.limits.filter(l => !pc || !SATURN.includes(l.id)).map(l => [l.id, l]));
     const est = l => (l && l.estimate ? (t('ui.common.about') + ' ') : '');
     const cells = [];
 
@@ -97,9 +102,16 @@ export function mountBars(root) {
       ], [t('ui.bars.the_image_is_estimate_size_verdict', { estimate: est(disc), size: fmtMiB(v), verdict: v > CD80 ? t('ui.bars.too_big_for_a_cd_r') : v > CD74 ? t('ui.bars.fits_an_80_minute_cd_r') : t('ui.bars.fits_either_cd_r') }),
         `limits.disc: ${v} MiB of ${CD74} / ${CD80}${disc.estimate ? ' (estimate from docs/DISC_BUDGET.md)' : ''}`], worst(v / CD80)));
     }
+    if (pc) for (const l of plan.limits) if (!SATURN.includes(l.id)) {
+      const known = typeof l.value === 'number' && typeof l.max === 'number';
+      const text = known ? (l.unit === 'bytes' ? ratio(l.value, l.max, l.estimate) : `${l.estimate ? '~' : ''}${fmtNum(l.value)} / ${fmtNum(l.max)}${l.unit ? ' ' + l.unit : ''}`) : (l.text || t('ui.summary.not_known_yet'));
+      cells.push(cell(l.label || l.id, [{ cap: l.unit || '', val: text, bar: known ? bar(l.value, l.max, l.label || l.id) : null }],
+        [l.note || '', `limits.${l.id}`], known ? worst(l.value / l.max) : 'fine'));
+    }
     clear(root, cells);
+    root.hidden = !cells.length;
   }
-  ['plan', 'catalog'].forEach(ev => store.on(ev, render));
+  ['plan', 'catalog', 'platform'].forEach(ev => store.on(ev, render));
   render();
 }
 
@@ -141,7 +153,7 @@ export function mountCodeBars(root) {
   function render() {
     const plan = store.currentPlan();
     const cs = plan && plan.code_space;
-    if (!cs) return clear(root);
+    if (!cs || isPC()) return clear(root);                  // PC: no Saturn code space
     // a template whose engine is laid out afresh (Definitive Standalone S1 / S2: the relink; 16 Nov 2026): the bars are
     // the relinked layout's estimate (data/codespace_relinked.json); without that measurement, no bars: the build checks
     // each part's room and names what to turn off
@@ -191,6 +203,6 @@ export function mountCodeBars(root) {
             t('ui.codespace.scene_files_tip'), `the plan's code_space units of kind 'scene' (touched only; data/codespace.json, tools/decomp/codespace.py DISC/NAME)`)) : null,
         scenes.length ? h('div', { class: 'tbars tcode-cells' }, scenes.map(u => codeCell(u, plan))) : null) : null);
   }
-  ['plan', 'catalog'].forEach(ev => store.on(ev, render));
+  ['plan', 'catalog', 'platform'].forEach(ev => store.on(ev, render));
   render();
 }

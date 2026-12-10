@@ -2,7 +2,8 @@
 // the plan the server works out for that choice, what's selected in the tree, and the build job.
 // Views listen for events: 'catalog', 'selection', 'plan', 'selected', 'discs', 'job'.
 
-import { api } from './api.js';
+import { api, post } from './api.js';
+import { setPlatform, setAvailable } from './platform.js';
 import { debounce } from './dom.js';
 import { t } from './wording.js';
 
@@ -14,6 +15,7 @@ export const store = {
   defaults: null,         // {discs, patch_folder}
   info: {},               // version, from_repo, data_dir, user_mods
   template: null,         // the chosen template's id
+  platforms: {},          // /api/state's platforms block: {pc: {available, version, ...}}
   platform: 'saturn',     // 'saturn' or 'pc': which section of the template panel the choice was made in (a saved choice with none is saturn)
   disabledBy: {},         // template id -> [Core's unlocked mod ids switched off]
   enabledBy: {},          // template id -> [mod ids on]
@@ -30,6 +32,7 @@ export const store = {
   emit(evt, data) { (listeners[evt] || []).forEach(fn => fn(data)); },
 
   item(id) { return this.catalog && this.catalog.items[id]; },
+  pcAvailable() { return !!(this.platforms.pc && this.platforms.pc.available); },
   templates() {
     return Object.values(this.catalog.items).filter(m => m.kind === 'template')
       .sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.name.localeCompare(b.name));
@@ -43,6 +46,8 @@ export const store = {
     this.settings = state.settings;
     this.defaults = state.defaults;
     this.info = { version: state.version, from_repo: state.from_repo, data_dir: state.data_dir, user_mods: state.user_mods, art: state.art || [] };
+    this.platforms = state.platforms || {};      // {pc: {available, version, error?, ...}}: what the server attached (SF3PC's pcapp)
+    setAvailable(!!(this.platforms.pc && this.platforms.pc.available));
     const sel = state.settings.selection || {};
     const templates = this.templates();
     // the default template is the one marked "default" (Definitive); a developer template (Base) is the player's choice only with developer items on
@@ -59,7 +64,8 @@ export const store = {
     const saved = OLD_IDS[saved0] || saved0;
     const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
     this.template = this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
-    this.platform = sel.platform === 'pc' && ['definitive', 'enhanced'].includes(this.template) ? 'pc' : 'saturn';
+    this.platform = sel.platform === 'pc' && this.template === 'definitive' ? 'pc' : 'saturn';
+    setPlatform(this.platform);
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);
     this.seenBy = renamed(sel.defaults_seen_by_template);
     this.disabledBy = renamed(sel.disabled_by_template);
@@ -150,6 +156,8 @@ export const store = {
     if (!this.item(id) || (this.template === id && this.platform === platform)) return;
     this.template = id;
     this.platform = platform === 'pc' ? 'pc' : 'saturn';
+    setPlatform(this.platform);
+    this.emit('platform', this.platform);
     this.changed();
   },
   toggle(id, on) {
@@ -265,7 +273,7 @@ export const store = {
   persist: debounce(function () {
     store.settings.selection = { template: store.template, platform: store.platform, enabled_by_template: store.enabledBy, defaults_seen_by_template: store.seenBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
                                  target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy };
-    api.saveSettings({ selection: store.settings.selection }).catch(() => {});
+    post('/api/settings', { selection: store.settings.selection, platform: store.platform }).catch(() => {});
   }, 400),
 
   _planSeq: 0,
@@ -273,7 +281,7 @@ export const store = {
     const go = async () => {
       const seq = ++this._planSeq;
       try {
-        const plan = await api.plan(this.selection());
+        const plan = await post('/api/plan', { selection: this.selection(), platform: this.platform });
         if (seq !== this._planSeq) return;
         this.plan = plan;
         this.emit('plan', plan);
@@ -285,13 +293,13 @@ export const store = {
   // the plan for the choice as it stands now (waits for it; the pause dialog needs the answer before it goes on)
   async planNow() {
     const seq = ++this._planSeq;
-    const plan = await api.plan(this.selection());
+    const plan = await post('/api/plan', { selection: this.selection(), platform: this.platform });
     if (seq === this._planSeq) { this.plan = plan; this.emit('plan', plan); }
     return this.currentPlan() || plan;
   },
 
   async saveSettings(changes) {
-    this.settings = await api.saveSettings(changes);
+    this.settings = await post('/api/settings', Object.assign({ platform: this.platform }, changes));
     this.refreshPlan(true);
     return this.settings;
   },

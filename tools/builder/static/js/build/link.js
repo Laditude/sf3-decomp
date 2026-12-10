@@ -7,20 +7,22 @@ import { store } from '../store.js';
 import { api, pick } from '../api.js';
 import { textLanguage } from './common.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
+import { point } from '../pcpoints.js';
 
-const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'definitive-s1': 'disc', 'definitive-s2': 'disc', 'definitive-s3': 'disc', 'definitive-pd': 'disc' };
+const TILE_ICON = { definitive: 'layers', base: 'box', 'definitive-s1': 'disc', 'definitive-s2': 'disc', 'definitive-s3': 'disc', 'definitive-pd': 'disc' };
 
 // the template art, read from <data folder>/art when it is there (the server lists what exists in info.art); none = plain cards
 // template -> its art file (14 Nov 2026, the user: Definitive and Enhanced swapped: Definitive shows the World Book cover,
 // Enhanced the Bulzome Palace painting); the big cards' vertical position per painting
-// (10 Dec 2026, the owner: swapped back: Definitive shows Synbios, Medion and Julian, Enhanced the cast collage; the positions follow the file)
+// (10 Dec 2026, the owner: swapped back: Definitive shows Synbios, Medion and Julian; the Enhanced template was dropped the same day, OS2)
 // (15 Nov 2026: the Complete templates became Definitive Edition: Scenario One ... Premium Disc, and their art files were
 // renamed with them: definitive-s1.webp ... definitive-pd.webp; the old complete-*.webp names still work when they are what's there)
 // the text under the cards for a PC card: its own wording, by template (the Saturn text is the catalog's summary)
-const pcText = id => id === 'definitive' ? t('template.definitive.pc_description') : id === 'enhanced' ? t('template.enhanced.pc_description') : '';
-const ART = { definitive: 'definitive', enhanced: 'enhanced', 'definitive-pd': 'definitive-pd', 'definitive-s3': 'definitive-s3', 'definitive-s2': 'definitive-s2', 'definitive-s1': 'definitive-s1' };
+const pcText = id => id === 'definitive' ? t('template.definitive.pc_description') : '';
+const ART = { definitive: 'definitive', 'definitive-pd': 'definitive-pd', 'definitive-s3': 'definitive-s3', 'definitive-s2': 'definitive-s2', 'definitive-s1': 'definitive-s1' };
 const OLD_ART = f => f.replace(/^definitive-(s1|s2|s3|pd)/, 'complete-$1');
-const BIG_POS = { definitive: 'center 57%', enhanced: 'center 45%' };   // keyed by art file: Bulzome Palace, World Book
+const BIG_POS = { definitive: 'center 57%' };   // keyed by art file
 const hasArt = f => !!(store.info && (store.info.art || []).includes(f));
 const findArt = f => hasArt(f) ? f : (hasArt(OLD_ART(f)) ? OLD_ART(f) : null);   // the file named, else its old complete-* name
 const artUrl = f => `url("/art/${f}")`;
@@ -90,9 +92,9 @@ export function mountLink(page) {
 
   // ---- left: the templates
   function templatePanel() {
-    // two headed sections (10 Dec 2026): Saturn holds every template, PC only Definitive and Enhanced; both faded, lit while the mouse is
-    // over one or it holds the choice. Definitive and Enhanced: the top row, two columns wide each; the single-scenario ones below (14 Nov 2026)
-    const BIG = new Set(['definitive', 'enhanced']);
+    // two headed sections (10 Dec 2026): Saturn holds every template, PC only the Definitive; both faded, lit while the mouse is
+    // over one or it holds the choice. The Definitive: the top row, two columns wide; the single-scenario ones below (14 Nov 2026)
+    const BIG = new Set(['definitive']);
     const all = store.templates().filter(m => !m.developer || store.showDeveloper());
     const sorted = all.filter(m => BIG.has(m.id)).concat(all.filter(m => !BIG.has(m.id)));
     const cur = store.templateItem();
@@ -135,7 +137,7 @@ export function mountLink(page) {
   }
 
   // ---- right: the folders
-  function field({ key, label, tag, value, placeholder, mark, detail, onSet, browse, readonly, button, inlineDetail }) {
+  function field({ key, label, tag, value, placeholder, mark, detail, onSet, browse, readonly, button, inlineDetail, pcDetail }) {
     const inp = h('input', { class: 'input mono', value: value || '', placeholder, readonly: readonly || undefined, dataset: { k: key },
       'aria-label': label, onchange: e => onSet && onSet(e.target.value.trim()) });
     const m = { ok: ['checkCircle', t('ui.link.right')], bad: ['xCircle', t('ui.common.problem')], warn: ['alert', t('ui.link.check_this')], none: ['dots', t('ui.link.not_set')] }[mark || 'none'];
@@ -146,7 +148,8 @@ export function mountLink(page) {
         button || h('button', { class: 'btn', type: 'button', dataset: { k: key + ':b' }, 'aria-label': t('ui.link.browse_for_label', { label }), onclick: async () => {
           try { const p = await pick(browse.kind, inp.value, browse.title); if (p) onSet(p); } catch (e) { toast(e.message); }
         } }, t('ui.common.browse'))),
-      detail && !inlineDetail ? h('div', { class: 'lf-detail ' + (mark === 'bad' ? 'bad' : mark === 'warn' ? 'warn' : '') }, detail) : null);
+      detail && !inlineDetail ? h('div', { class: 'lf-detail ' + (mark === 'bad' ? 'bad' : mark === 'warn' ? 'warn' : '') }, detail) : null,
+      pcDetail ? point('link.disc-detail', { slot: pcDetail }) : null);
   }
 
   function discField(slot) {
@@ -164,6 +167,7 @@ export function mountLink(page) {
       else { mark = 'bad'; detail = d.message || d.summary || t('ui.link.not_found'); }
     }
     return field({
+      pcDetail: slot,
       key: 'disc:' + slot, label: store.catalog.slots[slot], placeholder: t('ui.common.path_to_the_cue_bin_or'),
       inlineDetail: true,
       tag: needed ? h('span', { class: 'badge accent' }, t('ui.link.needed_by_name', { name: tpl.name })) : h('span', { class: 'badge' }, t('ui.link.not_used_by_name', { name: tpl ? tpl.name : t('ui.link.this_template') })),
@@ -245,11 +249,11 @@ export function mountLink(page) {
       h('hr', { class: 'wiz-rule' }),
       h('h3', { class: 'gold' }, t('ui.link.folders')),
       outputField(),
-      workField(),
+      isPC() ? null : workField(),            // PC: the data folder is the app's (PC_PARTS D4)
     ];
   }
 
-  ['catalog', 'discs', 'plan', 'selection'].forEach(ev => store.on(ev, render));
+  ['catalog', 'discs', 'plan', 'selection', 'platform'].forEach(ev => store.on(ev, render));
   ['catalog', 'discs', 'selection'].forEach(ev => store.on(ev, renderHead));
   // turning developer items off while a developer template is chosen moves to the first ordinary template
   store.on('developer', () => {

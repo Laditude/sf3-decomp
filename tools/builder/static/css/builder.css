@@ -724,3 +724,12 @@ table.rn-table tr.bad .rn-input { border-color: var(--bad); }
 table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .rn-sc .tag { margin-right: 4px; }
 .tag.hero { margin-left: 8px; background: var(--gold-soft); border-color: var(--gold-line); color: var(--gold); }
+
+/* PC page modules' mount points (10 Dec 2026): an empty point takes no room; the app bar's chip sits beside the job chip */
+.mp:empty { display: none; }
+#pt-header-profile { display: flex; align-items: center; }
+#pt-header-profile:empty { display: none; }
+.platform-pc .wiz-step[data-step="play"] { display: none; }
+/* the options linked above the Build button (OS1): Characters and Randomizer are tabs */
+.build-options .build-option-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.build-options .build-option-links .btn { text-decoration: none; }
