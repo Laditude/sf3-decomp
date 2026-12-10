@@ -2198,8 +2198,10 @@ ui.link.not_linked	Not linked
 ui.link.not_set	Not set
 ui.link.not_used_by_name	Not used by {name}
 ui.link.output_folder	Output folder
+ui.link.pc	PC
 ui.link.planned_you_can_plan_with_it	Planned: you can plan with it, but it can't be built yet.
 ui.link.right	Right
+ui.link.saturn	Saturn
 ui.link.select_a_template	Select a template
 ui.link.show_the_work_folder	Show the work folder
 ui.link.text_language	Text language
@@ -2211,6 +2213,7 @@ ui.link.the_finished_cue_and_bin_tracks	The finished .cue and .bin tracks go her
 ui.link.the_image_is_named_output_name	The image is named "{output_name}" (a .cue and its .bin tracks).
 ui.link.this_is_found_not_slot	This is {found}, not {slot}.
 ui.link.this_template	this template
+ui.link.voice_needs_the_translation_folder	Link the translation patch folder to choose a voice language.
 ui.link.where_the_finished_disc_image_goes	Where the finished disc image goes
 ui.link.work_folder	Work folder
 ui.log.copy	Copy
@@ -2519,6 +2522,7 @@ ui.steps.steps	Steps
 ui.steps.templates_and_discs	Templates and Discs
 ui.steps.text_label	Text: {label}
 ui.steps.the_language_the_build_s_text	The language the build's text will be
+ui.steps.the_pc_setup_continues_in_the_sf3pc	The PC setup continues in the SF3PC app. Open it to carry on.
 ui.summary.as_output_name_cue	As "{output_name}.cue"
 ui.summary.changes_on_n	Changes on: {n}
 ui.summary.count_from_mods	, {count} from mods

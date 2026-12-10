@@ -14,6 +14,7 @@ export const store = {
   defaults: null,         // {discs, patch_folder}
   info: {},               // version, from_repo, data_dir, user_mods
   template: null,         // the chosen template's id
+  platform: 'saturn',     // 'saturn' or 'pc': which section of the template panel the choice was made in (a saved choice with none is saturn)
   disabledBy: {},         // template id -> [Core's unlocked mod ids switched off]
   enabledBy: {},          // template id -> [mod ids on]
   seenBy: {},             // template id -> [its defaults this choice has taken in] (20 Nov 2026)
@@ -58,6 +59,7 @@ export const store = {
     const saved = OLD_IDS[saved0] || saved0;
     const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
     this.template = this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
+    this.platform = sel.platform === 'pc' && ['definitive', 'enhanced'].includes(this.template) ? 'pc' : 'saturn';
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);
     this.seenBy = renamed(sel.defaults_seen_by_template);
     this.disabledBy = renamed(sel.disabled_by_template);
@@ -133,9 +135,15 @@ export const store = {
     return { template: this.template, enabled: [...this.enabled()], disabled: [...this.disabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
   },
 
-  setTemplate(id) {
-    if (!this.item(id) || this.template === id) return;
+  // the translation's Option "Voice language priority": the chosen value, else its default ('' when there is no such Option)
+  voiceLanguage() {
+    const tr = this.item('translation'), vs = tr && (tr.settings || []).find(x => x.id === 'voice_language');
+    return ((this.modSettings.translation || {}).voice_language) || (vs && vs.default) || '';
+  },
+  setTemplate(id, platform = 'saturn') {
+    if (!this.item(id) || (this.template === id && this.platform === platform)) return;
     this.template = id;
+    this.platform = platform === 'pc' ? 'pc' : 'saturn';
     this.changed();
   },
   toggle(id, on) {
@@ -249,7 +257,7 @@ export const store = {
   },
 
   persist: debounce(function () {
-    store.settings.selection = { template: store.template, enabled_by_template: store.enabledBy, defaults_seen_by_template: store.seenBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
+    store.settings.selection = { template: store.template, platform: store.platform, enabled_by_template: store.enabledBy, defaults_seen_by_template: store.seenBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
                                  target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy };
     api.saveSettings({ selection: store.settings.selection }).catch(() => {});
   }, 400),

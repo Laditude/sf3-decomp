@@ -4,7 +4,7 @@
 // The address names the step: #build/link, #build/mods, #build/review, #build/build, #build/play; #build/mods/<id> shows
 // that mod; #build/<id> is the old address of a template or a mod and opens the Mods step on it.
 
-import { h, icon, pref } from '../dom.js';
+import { h, icon, pref, toast } from '../dom.js';
 import { store } from '../store.js';
 import { whenShown, current } from '../router.js';
 import { mountLink } from './link.js';
@@ -51,7 +51,14 @@ export function mountBuild(view) {
 
   let step = null, started = false;
   function goStep(id) { if (location.hash !== '#build/' + id) location.hash = '#build/' + id; else sync(); }
-  function move(d) { const i = STEPS.findIndex(s => s.id === step); const n = STEPS[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
+  // Next with a PC template chosen: the page hands over to the PC flow (docs/BUILDER_GUIDE.md, "The sf3:pc-next event"); with no handler, a note
+  function pcNext() {
+    const discs = {};
+    for (const [slot, d] of Object.entries((store.discs && store.discs.discs) || {})) discs[slot] = { slot: d.slot || slot, region: d.region || null, path: d.path && d.path !== '.' ? d.path : '', state: d.state };
+    const ev = new CustomEvent('sf3:pc-next', { cancelable: true, detail: { template: store.template, platform: 'pc', discs, text_language: textLanguage().code, voice_language: store.voiceLanguage() } });
+    if (window.dispatchEvent(ev)) toast(t('ui.steps.the_pc_setup_continues_in_the_sf3pc'));
+  }
+  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc') return pcNext(); const i = STEPS.findIndex(s => s.id === step); const n = STEPS[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
 
   // the step the address names (or the last one used, or the first)
   function fromAddress() {
