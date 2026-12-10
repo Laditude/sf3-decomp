@@ -2835,3 +2835,12 @@ Sizes (resident part, of the 6,144-byte buffer): S2's 5,584 + 19 switches (304) 
   other record kept, the version word, options, play time and names kept; S3's X033 on S3's first entry), then Scenario
   2's own new game after the cut: one scenario, the cut's first switch a move. **322 checks PASS** (on main of 24 Nov).
 - The image: `emu/sync_run.py` (`SYNC_BATTLES.md` "Phase 1").
+
+## Window colours per scenario: `OPT_SCENARIO_COLOURS` (10 Dec 2026, pwc1; the owner's WC1 A, WC2 A)
+
+Each scenario keeps its own Window Colour for good (the game state's +0xF5, 0-23; the originals are colour 12 on every disc). The in-game row writes +0xF5 as ever, so it changes only the scenario in play; the builder's Colours rows set where each scenario's new game starts; in the Synchronology the colour follows the scenario at each bank switch.
+- `BankCampaign.colour[BANK_COUNT]` (banks.h, the last field; `BANK_COLOURS`: the Saturn with the switch, always on the PC): the INACTIVE banks' colours, the active bank's is the live byte. `bank_enter` stores the live byte into `colour[cur]` and loads the entering bank's (its `colour[b]` when it has been entered, else `BANK_START_COLOUR(b)`), then sets `bank_colour_due`.
+- `BANK_START_COLOUR(b)` = `OPT(CFG_START_WIN_COLOUR_S1 / _S2 / _S3 / _PD)` (default 12). X033 `x033_new_game` writes `BANK_START_COLOUR(BANK_ACTIVE)` to +0xF5 in place of `OPT(CFG_START_WIN_COLOUR)`; X002 `x002_carry_over` (an import) does the same, so the new scenario's own colour wins (WC3 A, open on the sheet) rather than the old file's.
+- The windows' palette is made again at the scene request after a switch or a new game (`bank_scene_request`: the chapter file's first 0x800 bytes to X032's own buffer 0x06097040, then X003 export 41 (0x060369EC), as X032 does after a file is read); the text graphics are loaded only at boot.
+- Save: the campaign block grows by 4. A block of the size before is read (`su_camp` fills the missing bytes 0xFF) and `bank_after_load` gives every scenario the file's own colour (also for a file with no block).
+- To widen it to the other window settings (WC4: brightness +0xF6, shadow +0xF8, transparency +0xF9, or every option): make `colour[]` an array of `BankWindow {colour, bright, shadow, trans}` (or the 0xF4-0x11F options span) and copy that struct in `bank_enter` instead of one byte; the new-game start values need a valued switch each. The save block grows by BANK_COUNT x the new bytes; the sentinel and the older-size read in `su_camp` work the same.

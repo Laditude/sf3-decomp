@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "scenario-window-colours",
+  "kind": "mod",
+  "status": "available",
+  "order": 65,
+  "discs": [
+    "S3"
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "switches": [
+    "SCENARIO_COLOURS"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "SCENARIO_COLOURS"
+  },
+  "x-type": "Interface",
+  "x-decided": "10 Dec 2026 (the owner, WC1 and WC2 \"A\"): \"A) - for good unless changed in the standard config - each config for each scenario perspective will need to be specific to that scenario.\" Each scenario keeps its own Window Colour; the in-game row changes only the scenario it is used in; the Colours rows of the Config page set where each scenario starts; in the Synchronology the colour follows the scenario at each move. WC3 (an imported save): the new scenario's own colour wins (built as A, open on the sheet). WC4 (more window settings per scenario) is open: only the colour is kept.",
+  "x-built": "10 Dec 2026 (pwc1): engine switch SCENARIO_COLOURS (decomp/include/options.h; banks.c bank_enter / bank_scene_request / bank_after_load, BankCampaign.colour[4]; X033 x033_new_game and X002 x002_carry_over take OPT_CFG_START_WIN_COLOUR_S1/S2/S3/PD). Needs the scenario layer."
+}

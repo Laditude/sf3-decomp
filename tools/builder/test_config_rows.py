@@ -124,7 +124,7 @@ print('PC rows OK')
 # ---- (CF1, 10 Dec 2026) the Saturn menu rows' starting values: CFG_START_<ROW> switches through the plan
 import re
 optsrc = open(os.path.join(HERE, '..', '..', 'decomp', 'include', 'options.h'), encoding='utf-8').read()
-start_rows = [r for r in rows if r.get('start_switch')]
+start_rows = [r for r in rows if r.get('start_switch') and r['kind'] == 'menu']
 assert len(start_rows) == 20 and not [r for r in rows if r['kind'] == 'menu' and not r.get('start_switch') and r['key'] != 'difficulty'], 'every menu row but Difficulty'
 for r in start_rows:
     m = re.search(r'#ifndef OPT_%s\b[^\n]*\n#define OPT_%s (\d+)' % ((r['start_switch'],) * 2), optsrc)
@@ -146,3 +146,16 @@ assert not [x for x in got if 'WIN_BRIGHT' in x or 'WIN_TRANS' in x], 'a value t
 assert sw(custom, ids=['menu-message-speed']) == ['CFG_START_MSG_SPEED=4'], 'only a row whose item is on'
 assert sw({'snd_channel': 2}) == ['CFG_START_SND_CHANNEL=3']
 print('CF1 start switches OK')
+
+# ---- (PWC1, 10 Dec 2026) the Colours rows: the four scenarios' start colours, behind the item scenario-window-colours
+crow = [r for r in rows if r['cat'] == 'colours']
+assert len(crow) == 4 and all(r['gate'] == 'scenario-window-colours' for r in crow)
+for r in crow:
+    m = re.search(r'#ifndef OPT_%s\b[^\n]*\n#define OPT_%s (\d+)' % ((r['start_switch'],) * 2), optsrc)
+    assert m and int(m.group(1)) == r['o'] == 12, r['key']
+cs = lambda cv, ids: sorted(catalog.config_start_switches(cat, ids, cv))
+assert cs({'colour_s1': 3, 'colour_s2': 12, 'colour_s3': 20, 'colour_pd': 23}, ['scenario-window-colours']) == ['CFG_START_WIN_COLOUR_PD=23', 'CFG_START_WIN_COLOUR_S1=3', 'CFG_START_WIN_COLOUR_S3=20']
+assert cs({'colour_s1': 3}, ['menu-window-colour']) == [], 'the item off: no start colours'
+assert cs(None, ['scenario-window-colours']) == [], 'the default is the original 12'
+assert it['scenario-window-colours']['switches'] == ['SCENARIO_COLOURS'] and 'scenario-window-colours' in it['base-edition']['excludes']
+print('PWC1 colour rows OK')

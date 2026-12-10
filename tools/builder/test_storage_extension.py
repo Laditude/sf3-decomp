@@ -79,10 +79,10 @@ allg = ['d-' + g for g in catalog.KEEP_FIELDS]
 p = plan(*allg)
 assert save(p)['value'] == 22315 and not any('file menu' in (x.get('text') or '') for x in p['issues']), save(p)
 p = plan(*allg, template='definitive')
-assert save(p)['value'] == 22315 + 2640, save(p)
+assert save(p)['value'] == 22315 + 2644, save(p)
 p = plan(*allg, 'd-plain', template='definitive')
 assert save(p)['value'] <= catalog.X032_BUFFER or any('file menu' in (x.get('text') or '') for x in p['issues'])
 big = dummy('d-big', keeps_fields=list(catalog.KEEP_FIELDS))
-sv = 18876 + 2640 + 4 + 3435
+sv = 18876 + 2644 + 4 + 3435
 assert (sv > catalog.X032_BUFFER) == any('file menu' in (x.get('text') or '') for x in plan('d-big', template='definitive')['issues'])
 print('OK')

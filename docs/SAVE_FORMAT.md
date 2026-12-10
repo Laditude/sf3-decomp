@@ -515,7 +515,7 @@ user's rule: every save of one build is one size), listed for the save bar in `t
 
 | Addition | Bytes | Note |
 |---|---|---|
-| the campaign block (the Synchronology) | 2,640 / 2,304 / 2,688 by battle numbering off / 1 / 2 | as built (`BankCampaign` + 4) |
+| the campaign block (the Synchronology) | 2,640 / 2,304 / 2,688 by battle numbering off / 1 / 2; +4 with `OPT_SCENARIO_COLOURS` (2,644 / 2,308 / 2,692) | as built (`BankCampaign` + 4). PWC1 (10 Dec 2026): `BankCampaign.colour[4]`, the last field, each INACTIVE bank's Window Colour (+0xF5; the active bank's is the live byte); the block's size grows by 4 and its version byte stays. A block of the size before is still read (`su_camp`: the bytes it lacks 0xFF) and `bank_after_load` gives every scenario the file's own colour, so an old save loads with its colour for all scenarios; a save of a build without the switch is read the same way |
 | a Gaiden bank in it | +408 (numbering 1) / +536 (2) | *(computed)* |
 | the continuation record | 1,604 | the worst case of the waterfall battles (§11.1.2) |
 | the weapon-type trainer | 8 + 4 at 60 characters | *(assumption)* |

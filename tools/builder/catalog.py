@@ -85,7 +85,7 @@ GUEST_CHARACTERS = {'domaric': ('control-domaric', 'GUEST_CHAR_DOMARIC'), 'rogan
 GUEST_CHAR_IDS = range(0, 127)  # engine character ids (registry_chars.h: 0-126; 60 the leader alias, 127 the scratch record)
 STORAGE_HEAD = 4                # the storage block's head in the save
 SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.h SU_BLOCKS_AT; 24 Nov 2026: + the place's name)
-CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
+CAMPAIGN_BLOCK = 2644           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
 SKILL_BLOCK = 544               # the Skill Tree's block (save_unified.h SU_SKILL_BLOCK: 4 + 540; tools/save_unified.py BLOCKS 'skill_tree')
 X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
 RENAME_ITEM = 'rename-characters'   # the hidden item behind the Characters tab (renames.py, static/js/pages/characters.js)
@@ -483,6 +483,8 @@ def load_config(items, problems):
             m = items.get(r.get('item'))
             if not m or m['kind'] != 'mod': problems.append(f'{where}: item {r.get("item")} is not a mod in the catalog')
         elif r.get('item'): problems.append(f'{where}: only a menu or feature row has an item')
+        if r.get('gate') is not None and not (r.get('kind') == 'own' and r['gate'] in items):
+            problems.append(f'{where}: gate is the item an own row\'s start switch needs (kind own), a catalog item')
         if r.get('pc_only') and r.get('kind') != 'pc': problems.append(f'{where}: pc_only is for the PC\'s own rows (kind pc)')
         if r.get('kind') == 'pc' and not r.get('pc_only'): problems.append(f'{where}: a kind pc row is pc_only')
         if r.get('t') is not None and r['t'] not in CONFIG_TYPES: problems.append(f'{where}: t is one of {", ".join(CONFIG_TYPES)}')
@@ -501,8 +503,8 @@ def load_config(items, problems):
         if r.get('t') == 'slider' and not (isinstance(r.get('range'), list) and len(r['range']) >= 3):
             problems.append(f'{where}: a slider row needs range [low, high, step]')
         if r.get('start_switch') is not None:
-            if not (r.get('kind') == 'menu' and r.get('t') in ('toggle', 'list', 'slider') and re.fullmatch(r'CFG_START_[A-Z_]+', str(r['start_switch']))):
-                problems.append(f'{where}: start_switch (CFG_START_NAME) is for a menu row with a value')
+            if not (r.get('kind') in ('menu', 'own') and r.get('t') in ('toggle', 'list', 'slider') and re.fullmatch(r'CFG_START_[A-Z0-9_]+', str(r['start_switch']))):
+                problems.append(f'{where}: start_switch (CFG_START_NAME) is for a menu row (or an own row with a `gate` item) with a value')
             elif config_value_of(r, r.get('o')) is None or config_value_of(r, r.get('d')) is None:
                 problems.append(f'{where}: a row with a start_switch needs its original value o and its default d, both values of the row')
     return d
@@ -848,7 +850,7 @@ def config_start_switches(cat, on, config_values=None):
     out, on = [], set(on)
     for r in ((getattr(cat, 'config', None) or {}).get('rows') or []):
         sw = r.get('start_switch')
-        if not sw or r.get('item') not in on: continue
+        if not sw or (r.get('gate') or r.get('item')) not in on: continue      # (an own row's `gate`: PWC1's Colours rows need scenario-window-colours)
         n = config_value_of(r, vals.get(r['key'], r['d']))
         if n is None: n = config_value_of(r, r['d'])
         if n == config_value_of(r, r['o']): continue

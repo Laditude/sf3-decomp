@@ -69,7 +69,8 @@ cfg = cat.config
 assert [c['id'] for c in cfg['cats']].index('colours') == 1
 rows = [x for x in cfg['rows'] if x['cat'] == 'colours']
 assert [x['key'] for x in rows] == ['colour_s1', 'colour_s2', 'colour_s3', 'colour_pd']
-assert all(x['kind'] == 'own' and x['status'] == 'planned' and x['t'] == 'slider' and not x.get('item') and not x.get('start_switch') and x['group'] == 'colours' for x in rows)
+assert all(x['kind'] == 'own' and 'status' not in x and x['t'] == 'slider' and not x.get('item') and x['gate'] == 'scenario-window-colours' and x['group'] == 'colours' for x in rows)   # (PWC1, 10 Dec: built, behind the item)
+assert [x['start_switch'] for x in rows] == ['CFG_START_WIN_COLOUR_S1', 'CFG_START_WIN_COLOUR_S2', 'CFG_START_WIN_COLOUR_S3', 'CFG_START_WIN_COLOUR_PD'] and all(x['o'] == 12 and x['d'] == 12 for x in rows)
 assert [x for x in cfg['rows'] if x['cat'] != 'colours' and x['kind'] == 'own'] == []
 
 # ---- the page: cards, flow, icon, font per scale (read as text: there is no browser here)
