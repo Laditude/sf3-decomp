@@ -255,7 +255,8 @@ export function mountConfig(page) {
     }
     if (tick) out.push(toggleEl({ on: tick.on, disabled: tick.disabled, name: label(r), tip: tick.tip, onSet: v => store.toggle(r.item, v), fk: r.key + ':t' }));
     const vc = r.kind === 'pc' || (r.kind === 'menu' && (isPC() || isLook(r))) ? valueControl(r, tick ? !tick.on : dev && !store.showDeveloper()) : null;
-    if (vc) out.push(vc);
+    // two controls: the item's switch, then the value it starts with (labelled)
+    if (vc) out.push(tick ? h('span', { class: 'vgrp' }, T(t(previewOnly(r) ? 'ui.config.b_preview_label' : 'ui.config.b_starts'), 'c-d'), vc) : vc);
     else if (r.kind === 'menu' && !isPC() && !tick) out.push(T(t('ui.config.set_in_game'), 'c-d'));
     else if (r.kind === 'feature' && !tick) out.push(store.why(r.item) && !itemOf(r).core ? T(t('ui.config.not_here'), 'c-d') : T(t('ui.config.always_on'), 'c-d'));
     return out;
@@ -270,7 +271,8 @@ export function mountConfig(page) {
     if (r.kind !== 'preset' && gameFlag(r)) chips.push(h('span', { class: 'tagw', title: t('ui.config.in_game_tip') }, T(t('ui.config.b_tag_game'), 'c-g')));
     if (dev) chips.push(h('span', { class: 'tagw', title: t('ui.mods.in_development_tip') }, T(t('ui.mods.in_development'), 'c-o')));
     const mod = modified(r);
-    const el = h('div', { class: 'br' + (sel ? ' sel' : '') + (dim ? ' dim' : ''), role: 'listitem', dataset: { key: r.key }, 'aria-current': sel ? 'true' : undefined,
+    const two = !!tick && (r.kind === 'pc' || (r.kind === 'menu' && (isPC() || isLook(r)))) && !!r.t;      // the item's switch and the row's own value: the controls go under the text
+    const el = h('div', { class: 'br' + (sel ? ' sel' : '') + (dim ? ' dim' : '') + (two ? ' two' : ''), role: 'listitem', dataset: { key: r.key }, 'aria-current': sel ? 'true' : undefined,
       onclick: () => { selKey = r.key; render(); } },
       sel ? cursor() : null,
       h('div', { class: 'bl' }, T(label(r), dim ? 'c-d' : 'c-w'), chips.length ? h('span', { class: 'chips' }, chips) : null),
@@ -311,6 +313,7 @@ export function mountConfig(page) {
     }
     if (q) out.unshift(h('div', { class: 'bq' }, T(t('ui.config.b_results', { n: shownRows.length, q: search.value.trim() }), 'c-h')));
     if (!any) out.push(h('div', { class: 'bq' }, T(t('ui.common.nothing_matches'), 'c-d')));
+    if (shownRows.length && !shownRows.some(r => r.key === selKey)) { selKey = shownRows[0].key; return renderRows(q); }      // the cursor is on a row from the start
     clear(rowsEl, out);
     rowsEl.scrollTop = top;
   }
@@ -364,6 +367,7 @@ export function mountConfig(page) {
     const q = search.value.trim().toLowerCase();
     if (!cfg().cats.some(c => c.id === group)) group = 'text';
     root.classList.toggle('sf3', sf3.ready);
+    root.classList.toggle('pending', !sf3.settled);
     root.classList.toggle('noshadow', !shadowOn());
     if (sf3.ready) sf3.setLook(lookNow());
     renderTop(); renderRail(q); renderRows(q); renderDetails(); renderHints(); layout();

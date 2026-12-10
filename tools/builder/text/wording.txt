@@ -2081,7 +2081,6 @@ ui.common.translation_patch_folder	Translation patch folder
 ui.common.warning	Warning
 ui.common.where_should_the_builder_save_the	Where should the builder save the disc image?
 ui.common.working_out_your_build	Working out your build...
-ui.config.all	All
 ui.config.always_on	Always on
 ui.config.b_base	Base
 ui.config.b_base_tip	The original game's behaviour: the features off and the game's own values in its menus. Your Custom choice is kept.
@@ -2097,16 +2096,14 @@ ui.config.b_hint_reset	Reset row
 ui.config.b_hint_search	Search
 ui.config.b_pos	{group} - row {n}/{total}
 ui.config.b_preview	A preview only: the game keeps its own setting. It changes how this page's windows look.
+ui.config.b_preview_label	Preview
 ui.config.b_reset_row	Reset {name} to the preset
 ui.config.b_results	{n} results for "{q}"
 ui.config.b_search	Search all settings (/)
+ui.config.b_starts	Starts as
 ui.config.b_tag_game	In the game's menu
 ui.config.b_title	Settings
-ui.config.badge_before_play	Set before play
-ui.config.badge_in_game	Also in the game's menu
 ui.config.badge_pc	PC
-ui.config.badge_pc_tip	The PC's own setting: not a catalog item
-ui.config.before_play_tip	Set before play
 ui.config.cat.battle	Battle
 ui.config.cat.camera	Camera & Sky
 ui.config.cat.display	Display
@@ -2116,10 +2113,6 @@ ui.config.cat.sound	Sound
 ui.config.cat.text	Text & Windows
 ui.config.cat.ui	Interface
 ui.config.change	Change
-ui.config.col_in_game	In game
-ui.config.col_option	Option
-ui.config.col_value	Value
-ui.config.col_value_image	Value in the image
 ui.config.default_in	Default in {name}: {value}
 ui.config.during_before_pc	Not checked yet for changing during play: it is set before the game starts.
 ui.config.during_fixed_saturn	Fixed in the image when it is built.
@@ -2129,9 +2122,6 @@ ui.config.during_preset	Not a game setting.
 ui.config.export_import	Export / Import
 ui.config.from_pc	The PC's own setting (SF3PC), not a catalog item.
 ui.config.from_preset	The preset and the selection file.
-ui.config.game_note	The game has its own version of this menu, drawn in the game's art: the rows ticked in the last column are on it.
-ui.config.game_note_pc	On PC they can change during play.
-ui.config.game_note_saturn	On the Saturn the game's options pages hold the menu rows and the second page's settings.
 ui.config.group.access	Access
 ui.config.group.auto_camera	Auto camera
 ui.config.group.battle_map	Battle map
@@ -2158,16 +2148,11 @@ ui.config.group.windows	Windows
 ui.config.groups	Groups
 ui.config.h_during	During play
 ui.config.h_from	Comes from
-ui.config.h_value	Value
 ui.config.h_what	What it does
 ui.config.in_game_tip	Can also be changed in the game's own menu
-ui.config.include_name	Include {name}
-ui.config.n_options	{n} options
-ui.config.n_options_see	{n} options: see the details
 ui.config.not_here	Not in this build
 ui.config.on	On
 ui.config.on_menu_tip	On the game's options menu
-ui.config.one_option	1 option
 ui.config.open	Open
 ui.config.open_tip	The PC app opens this window.
 ui.config.reset	Reset
@@ -2345,8 +2330,6 @@ ui.config.row.win_mode.choice.2	Fullscreen
 ui.config.row.win_mode.help	Window or full screen.
 ui.config.row.win_mode.label	Window Mode
 ui.config.row.win_trans.help	Adjust window transparency.
-ui.config.search	Search the options
-ui.config.select_a_group	Select a group
 ui.config.set_in_game	Set in the game's Options
 ui.config.show_in_development	Show in development
 ui.config.show_in_mods	Show in Mods
