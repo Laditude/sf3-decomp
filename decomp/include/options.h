@@ -2102,6 +2102,17 @@
 #define FILM_END_OFS7 0x12912
 #endif
 
+/* Soft Reset Reload (the user, 10 Dec 2026: "if you hold down Start after resetting on S2/3/PD, it reloads the last save you made
+ * ..., but in S1 this shortcut is absent."). X002 0x0602C7E4 (x002_main): after a soft reset (A+B+C+Start, 1ST 0x06010EDC) with Start
+ * still held, the newest save is loaded (X032 export 17, then export 25) and the game goes on at its scene; with no save, or one that
+ * does not read, the reset goes on to the title. The original S2, S3 and PD have this; the original S1 has not (its X002 has no such
+ * branch). On: every scenario of the build reloads (the engine is S3's). Off: S1 keeps its original behaviour: the S1 Standalone's
+ * reset goes on to the title, and in the Definitive a newest save that is S1's (version word 0xF31x) is not loaded; S2, S3 and the
+ * PD reload either way. Catalog soft-reset-reload (Unification) */
+#ifndef OPT_SOFT_RESET_RELOAD
+#define OPT_SOFT_RESET_RELOAD 0
+#endif
+
 /* EFFECTS_FROM_C (8 Dec 2026, dcp1; a build-step switch, no C tests it): EFFECT.BIN's 69 blocks are all built from C (tools/decomp/effects.py
  * build + image, the build's switches applied to the blocks) instead of only the blocks whose C tests a switch that is on; the developer item
  * effects-from-c. tools/decomp/effects_all.py reads it (and holds the default flip). */

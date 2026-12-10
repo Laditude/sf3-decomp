@@ -1920,12 +1920,18 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     /* (OPT_SAVE_UNIFIED, stage i) SF3GLOBAL read into its resident copy and the game state (X032 export 2,
      * save_global.h); the PD Standalone's own X032 has no such export yet */
     if (OPT_SAVE_UNIFIED && !BANK_PD_IMPORT) SG_CALL(SG_READ);
-    if ((*(u16 *)0x060214AC & 0x800) && *(u8 *)0x060214D0) {
+    /* (the Start held after a soft reset: S2's 0x0602C20A-0x0602C234, S3's 0x0602C882-0x0602C8CE and the PD's 0x0602C83A-0x0602C88C
+     * have this branch, S1's X002 (0x0602A71C, from 0x0602A7C0) has none: its reset goes on to the title.) Export 25 is given the
+     * file entry p as its name (r5, as the original passes it: 0x0602C8C0 mov.l @r0,r5, kept to the jsr at 0x0602C8CE); it was
+     * called with one argument, and x032_load_game read whatever r5 held as the name. SOFT_RESET_RELOAD off: S1 (the S1 Standalone's
+     * bank, or a newest file whose version word 0xF31x is S1's, the Definitive's) takes no reload, as the original S1 */
+    if ((*(u16 *)0x060214AC & 0x800) && *(u8 *)0x060214D0 && (OPT(SOFT_RESET_RELOAD) || BANK_ACTIVE != BANK_S1)) {
         s1st_fade_in(115, 1);
         CALLF(X032(27), void, (u32))((*(u32 *)GS & 0xF0) >> 4);
         s1st_fade_black(115, 1);
         p = *CALLF(X032(17), u8 **, (u32))(GS[0x102]);
-        if (*p && !CALLF(X032(25), s32, (s32))((s8)p[27])) {
+        if (*p && (OPT(SOFT_RESET_RELOAD) || (*(u16 *)(p + 74) & 0xFFF0) != 0xF310)
+            && !CALLF(X032(25), s32, (s32, u8 *))((s8)p[27], p)) {
             *(u32 *)0x060214C8 = FN1ST(0x06011684);
             CALLF(X003(41), void, (u32))(0x002E0000);
             s1st_sound(GS[0xFD] ? 0xF4 : 0xF5);
