@@ -205,6 +205,29 @@ of a turn and, if the A-bus proves slow, copy the hot fields of the units in bat
   The first mismatch the old strict compare reported (state 9, frame 994) is a recorder fault, not logic: during the boot's start-row loop
   (frames 992-1003, about six records a frame) a frame ends a few cycles earlier in the build with one more test in `x002_record`, so the record cut
   by the frame boundary holds other partial values (record 8's byte +0x16: 15 against 14); the next frame both are the same. Timing.
+- **Where the 79 frames come from (cex4, the drift B minus A over the 341 aligned states; `drift.py`, then a probe of work RAM-H every 20 frames, `pr3_ctl` / `pr3_on`):**
+
+| Aligned state | A frame | B frame | B - A | Change | What happens between the two states |
+|---|---|---|---|---|---|
+| 0 to 181 | 1 to 30,897 | same | 0 | | boot, new game, the first battle's start: no drift |
+| 182 | 30,900 | 30,901 | +1 | +1 | one frame, gone at the next state (A and B both 30,903): an AI turn inside battle 301, a frame boundary; no load |
+| 183 to 276 | 30,903 to 38,875 | same | 0 | -1 | the battle's end, the scene change to X1HNSNOP (frame 34,071), then 4,655 frames idle with the story run's confirm taps |
+| 277 | 41,351 | 41,271 | **-80** | -80 | the stretch 38,875 to 41,351: **a dialogue**, message ids 2497 to 2508 (word 0x06023B04) advanced by the run's confirm tap, which falls in 20-23 of every 40 frames |
+| 351 | 52,391 | 52,312 | -79 | +1 | the second battle's start (a scene load of X1BTL302): one frame, load timing |
+
+  The -80 is made in the dialogue, message by message (A frame / B frame at which the id changes, 20-frame samples): 2497 38,820 / 38,820; 2498 39,040 / 39,040;
+  2499 39,280 / 39,280; **2500 39,640 / 39,600 (-40)**; 2503 39,740 / 39,700; 2504 39,800 / 39,760; 2505 40,040 / 40,000; **2506 40,360 / 40,280 (-80)**; 2507 40,560 / 40,480;
+  2508 40,960 / 40,880. The two runs show the same messages in the same order (same ids, same flags: 0x06030FC0 is set 80 frames apart, at 41,360 and 41,280).
+  A message waits for a confirm tap; the tap is a pulse once in 40 frames, so a message whose text is ready a few frames earlier in one build is
+  taken by the tap before, and the whole stretch moves by 40 frames; it happened twice (2500, 2506). **That is the run's own input quantisation.**
+  What is not it: no load (the read cache's fills are 121 and its hits 179 at frame 39,000 and 183 at 42,000 in both runs, and 1ST's disc work is idle), no scene
+  change, no logic word apart from time: the first words that differ between the runs at the same frame are the slave SH-2's idle poll counter
+  (0x0601583C and its copy 0x06021530, 6,453 apart at frame 38,820: the slave idles at another rate, ENGINE_NOTES, 1ST's slave dispatcher), then
+  the master stack's garbage, then the message window's drawing state after the tap shift. The frame counters (0x060214CC +1 a frame, 0x0603B370 +1 every 2) are equal at every sample.
+  So the shift is a few frames of ready time in a message window (the game frame costs a few cycles more or less in one build, as the compare of
+  `x002_record` predicts), which the 40-frame tap turns into 40. A logic difference would show as another message, flag or record; there is none before frame 52,6xx.
+  The cause of the few frames inside the window (which function costs them) was not isolated; it is timing, within the parity rule, and the shift measured is 2 taps in
+  2,476 frames (3 %).
 - **From frame 52,636 (B) / 52,715 (A) the runs part, and it is RNG.** At the second battle's start the first difference is 8 bytes of the game state
   (0x06030C81 step 2): the same eight values (132, 32, 131, 7, 40, 133, 134, 31) in another order, a random shuffle. The seeds (0x060FFF3C) differ at
   the same frame because B reaches the battle 79 frames earlier (the field walk, 42,058 against 42,138, is the timing shift, which is the memory rule's
