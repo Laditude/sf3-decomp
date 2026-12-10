@@ -4,7 +4,7 @@ A local web app like the scene editor: this standard-library server and the plai
     python tools/builder/server.py [--port 8730] [--no-browser]        (builder.bat at the repo root)
 
 then open http://localhost:8730. Tabs: Build (templates and mods from catalog/, docs/BUILDER_MODS.md; the summary of
-discs and limits; the Build button and its log), Randomizer, Editors, Discs, Patch an image.
+discs and limits; the Build button and its log), Randomizer, Discs, Patch an image.
 
 The page talks to the server through /api/... only (static/js/api.js), so a desktop window (pywebview) can later
 show the same page: start serve() in a thread and point the window at its URL. Settings live in app_paths.DATA_DIR.

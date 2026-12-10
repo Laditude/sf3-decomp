@@ -1986,6 +1986,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local(): return self.send(403, {'error': 'the editor answers its own pages only (open it as http://localhost)'})
         try:
             if p == '/': return self.file(os.path.join(STATIC, 'index.html'))
+            if p in ('/editors', '/editors/'): return self.file(os.path.join(STATIC, 'editors.html'))
             if p == '/campaign': return self.file(os.path.join(STATIC, 'campaign.html'))
             if p == '/maps': return self.file(os.path.join(STATIC, 'maps.html'))
             if p == '/api/maps': return self.send(200, MAPS.listing())
@@ -2171,6 +2172,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8723); ap.add_argument('--work', default=WORK)
     ap.add_argument('--no-browser', action='store_true', help="don't open the page in the browser")
+    ap.add_argument('--index', action='store_true', help='open the editors page (the list of every editor) instead of the scene editor: the standalone editors program')
     a = ap.parse_args()
     WORK = a.work
     url = f'http://localhost:{a.port}'
@@ -2181,7 +2183,7 @@ def main():
         try:                                     # already running (another window): just open it
             urllib.request.urlopen(url + '/api/scenes', timeout=3).read()
             print(f'The scene editor is already running: {url}')
-            if not a.no_browser: webbrowser.open(url)
+            if not a.no_browser: webbrowser.open(url + ('/editors' if a.index else ''))
             return
         except Exception:
             raise SystemExit(f'Port {a.port} is taken by another program: try --port {a.port + 1}')
@@ -2192,7 +2194,7 @@ def main():
     except OSError:
         pass
     print(f'SF3Sync scene editor: {url}  (keep this window open; Ctrl+C or closing it stops the editor)')
-    if not a.no_browser: threading.Timer(0.8, webbrowser.open, (f'http://127.0.0.1:{a.port}',)).start()
+    if not a.no_browser: threading.Timer(0.8, webbrowser.open, (f'http://127.0.0.1:{a.port}' + ('/editors' if a.index else ''),)).start()
     srv.serve_forever()
 
 
