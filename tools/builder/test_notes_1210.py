@@ -22,7 +22,7 @@ assert it['hq-bestiary']['optional_core'] and it['config-page']['category'][:2] 
 # row 1: the title screen art, Campaign select and Leaders Speak are Unification; Leaders Speak stays optional and on by default
 for i in ('title-screen-art', 'new-opening-menu', 'leaders-speak'):
     assert it[i]['category'] == ['System', 'Unification'], (i, it[i]['category'])
-assert it['leaders-speak']['optional_core'] and not it['leaders-speak']['core']
+assert it['leaders-speak']['core'] and not it['leaders-speak']['optional_core']      # UN1 (10 Dec): locked
 assert it['title-screen-art']['core'] and it['new-opening-menu']['core']
 # row 2: the port fix is a bug fix; no Port fixes folder
 assert it['map-animations-fix']['category'] == ['System', 'Bug fixes'] and ('System', 'Port fixes') not in fold
@@ -65,4 +65,9 @@ for i in ('menu-sky-tint', 'menu-tint-strength'):
     assert i in p['on'] and i in p['locked'] and 'Premium Disc battle tints' in p['auto'][i], (i, p['auto'])
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, dict(env, include_planned=True))
 assert 'menu-sky-tint' not in p['auto'] and 'menu-sky-tint' not in p['locked']
+# UN1: every Unification item is locked; N4: First-person view on by default, the off-by-default rest at the bottom of Quality of life
+assert all(m['core'] for m in it.values() if m['category'] == ['System', 'Unification'])
+assert not it['first-person-view'].get('default_off') and it['first-person-view']['optional_core']
+qol = sorted((m for m in it.values() if m['category'][:2] == ['Features', 'Quality of life']), key=lambda m: m['_sort'])
+assert {m['id'] for m in qol[-4:]} == {'unbroken-music-battle', 'revised-soundtrack', 'sort-hq-by-level', 'combat-fade-length'}, [m['id'] for m in qol[-5:]]
 print('OK')
