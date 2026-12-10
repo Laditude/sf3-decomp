@@ -959,8 +959,8 @@ def step_bankplace(env, cases):
     block the bank's X033 build carries at 0x6000 (tools/decomp/banks_build.py place_block from the S1 / S2 ports' data;
     1ST's part load stubbed to serve that X033): S1 row 44 "Saraband Church", row 6 "Central Saraband", S2 row 54
     "Saraband Church", 46 "Opening Title"; in the S3 bank (0) the text's message 0x20A + scene"""
-    if not env.banks_dir:
-        print('  (needs --banks)'); return 1
+    if not env.banks_dir or not env.camp:
+        print('  (needs --banks and --layer: the layer map that X039 was built with)'); return 1
     import re
     bad = 0
     src = open(os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py'), encoding='utf-8').read()
@@ -984,7 +984,9 @@ def step_bankplace(env, cases):
         f = bytearray(U.pack(d)); struct.pack_into('>h', f, 12 + 0x10, row)
         R.loads.append((BUF, bytes(f)))
         R.loads.append((0x06024620, struct.pack('>I', 0x424E4B4C)))          # the layer's magic
-        R.loads.append((0x06025F05, bytes([bank])))                          # bank_campaign.bank
+        R.loads.append((env.camp + 1, bytes([bank])))                        # bank_campaign.bank (the layer map's address: a
+                                                                             # fixed 0x06025F05 here missed it since the map moved it
+                                                                             # to 0x06025C28 and the state's byte there made bank 0 a bank)
         x = blocks.get(bank, env.x033)
         def load_at(cpu, x=x):
             to, off, n = cpu.r[5], cpu.r[6], cpu.r[7]
@@ -1141,11 +1143,16 @@ def main():
     ap.add_argument('--storage', help='storage: the folder of the Storage Extension builds (w_h0, w_hall, w_hk_<GROUP>)')
     ap.add_argument('--all', help='continue: the folder of the switch-on X032 built with BANK_ALL (the all-in-one)')
     ap.add_argument('--cont', help='cont: the folder of X002, X032, X039 built with SAVE_UNIFIED,SPLIT_BATTLE')
+    ap.add_argument('--layer', help='bankplace: banks_map.h the --banks X039 was built with (BANKSYM_bank_campaign: where the active bank is planted)')
     ap.add_argument('--banks', help='bankplace: the folder of X039 built with SAVE_UNIFIED,SCENARIO_BANKS (the layer map in decomp/include)')
     a = ap.parse_args()
     env = Env(a.on, a.off)
     env.widen_on, env.widen_x002, env.n_orig, env.storage = a.widen_on, a.widen_x002, a.originals, a.storage
     env.all_dir, env.cont_dir, env.banks_dir = a.all, a.cont, a.banks
+    env.camp = None
+    if a.layer:
+        import re
+        env.camp = int(re.search(r'#define BANKSYM_bank_campaign\s+(0x[0-9A-Fa-f]+)', open(a.layer, encoding='utf-8').read()).group(1), 16)
     env.addrs = [A3]
     if a.pd:
         env.pd = {'on': open(a.pd[0], 'rb').read(), 'off': open(a.pd[1], 'rb').read()}
