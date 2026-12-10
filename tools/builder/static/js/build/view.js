@@ -1,7 +1,7 @@
 // The Build tab as a wizard: a header ("Step N of 5", the step's title, the steps as a row of buttons, the text language),
 // the step's page, and a footer (the step's own buttons on the left, Previous and Next on the right). The steps:
-// 1 Link (the template and the discs, translation and folders), 2 Mods and components, 3 Review, 4 Build, 5 Test-play.
-// The address names the step: #build/link, #build/mods, #build/review, #build/build, #build/play; #build/mods/<id> shows
+// 1 Link (the template and the discs, translation and folders), 2 Mods and components, 3 Config (Saturn only: on PC it is a tab), 4 Review, 5 Build, 6 Test-play.
+// The address names the step: #build/link, #build/mods, #build/config, #build/review, #build/build, #build/play; #build/mods/<id> shows
 // that mod; #build/<id> is the old address of a template or a mod and opens the Mods step on it.
 
 import { h, icon, pref, toast } from '../dom.js';
@@ -9,6 +9,7 @@ import { store } from '../store.js';
 import { whenShown, current } from '../router.js';
 import { mountLink } from './link.js';
 import { mountMods } from './mods.js';
+import { mountConfig } from './config.js';
 import { mountReview } from './review.js';
 import { mountBuildStep } from './buildstep.js';
 import { mountPlay } from './playstep.js';
@@ -19,13 +20,14 @@ import { isPC } from '../platform.js';
 const STEPS = [
   { id: 'link', label: t('ui.steps.link'), title: t('ui.steps.templates_and_discs'), icon: 'disc', mount: mountLink },
   { id: 'mods', label: t('ui.common.mods'), title: t('ui.steps.mod_and_component_selection'), icon: 'box', mount: mountMods },
+  { id: 'config', label: t('ui.steps.config'), title: t('ui.steps.config_title'), icon: 'sliders', mount: mountConfig },
   { id: 'review', label: t('ui.steps.review'), title: t('ui.steps.review_your_build'), icon: 'checkCircle', mount: mountReview },
   { id: 'build', label: t('ui.common.build'), title: t('ui.steps.build_the_image'), icon: 'play', mount: mountBuildStep },
   { id: 'play', label: t('ui.common.test_play'), title: t('ui.common.test_play'), icon: 'route', mount: mountPlay },
 ];
 
-// the steps the platform has: a PC choice has no Test-play step (the game is launched from the Build step)
-const steps = () => (isPC() ? STEPS.filter(s => s.id !== 'play') : STEPS);
+// the steps the platform has: a PC choice has no Test-play step (the game is launched from the Build step) and no Config step (Config is a tab)
+const steps = () => (isPC() ? STEPS.filter(s => s.id !== 'play' && s.id !== 'config') : STEPS);
 
 export function mountBuild(view) {
   const title = h('h2', { class: 'wiz-title', id: 'wiz-title' });

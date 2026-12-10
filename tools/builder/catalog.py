@@ -138,6 +138,7 @@ class Catalog:
         self.items = items              # id -> manifest (+ _file, _root, _user)
         self.folders = folders          # tuple(category path) -> {name, order, description}
         self.problems = problems        # [str]
+        self.config = {'cats': [], 'rows': []}      # the Config page's rows (data/config_rows.json, see load_config)
 
     def templates(self):
         return sorted((m for m in self.items.values() if m['kind'] == 'template'), key=lambda m: (m.get('order', 50), m['name']))
@@ -200,7 +201,7 @@ class Catalog:
                 'sections': [n for n, _ in self.sections()],
                 'targets': {k: {'name': t['name'], 'text': t['text'], 'saves': list(t['saves'])} for k, t in TARGETS.items()},
                 'save_targets': {k: {'name': t['name'], 'text': t['text'], 'bytes': t['bytes']} for k, t in SAVE_TARGETS.items()},
-                'file_categories': FILE_CATEGORIES.asdict()}
+                'file_categories': FILE_CATEGORIES.asdict(), 'config': self.config}
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
@@ -384,7 +385,47 @@ def load():
         if so and (so not in items or items[so]['kind'] != 'template'):
             problems.append(f'{m["_file"]}: standalone_of names {so}, which is not a template in the catalog')
     problems += standalone_problems(cat)
+    cat.config = load_config(items, problems)
     return cat
+
+
+CONFIG_FILE = os.path.join(app_paths.APP_DIR, 'data', 'config_rows.json')
+CONFIG_KINDS = ('menu', 'feature', 'pc', 'preset')
+CONFIG_TYPES = ('toggle', 'list', 'slider', 'action', 'info')
+
+
+def load_config(items, problems):
+    """(10 Dec 2026, OS3) the Config page's rows, as data: data/config_rows.json. A row is one line of the page: a Features or Menu item
+    (`item`: the same switch and the same Options as in the Mods tree), one of the PC's own settings (kind pc: no item, shown only on PC) or
+    a Preset row. Its texts are in wording.xlsx (ui.config.row.<key>.label / .help / .choice.<n>; ui.config.cat.<id>, ui.config.group.<id>).
+    Returns {cats: [{id, icon}], rows: [...]}; what is wrong with the file goes to PROBLEMS"""
+    try:
+        d = json.load(open(CONFIG_FILE, encoding='utf-8'))
+    except (OSError, ValueError) as ex:
+        problems.append(f'data/config_rows.json: {ex}')
+        return {'cats': [], 'rows': []}
+    cats = {c.get('id') for c in d.get('cats', [])}
+    seen = set()
+    for r in d.get('rows', []):
+        k = r.get('key')
+        where = f'data/config_rows.json row {k}'
+        if not isinstance(k, str) or k in seen: problems.append(f'{where}: the key is missing or used twice')
+        seen.add(k)
+        if r.get('cat') not in cats: problems.append(f'{where}: cat {r.get("cat")} is not one of the cats')
+        if r.get('kind') not in CONFIG_KINDS: problems.append(f'{where}: kind is one of {", ".join(CONFIG_KINDS)}')
+        if not isinstance(r.get('group'), str): problems.append(f'{where}: no group')
+        if r.get('kind') in ('menu', 'feature'):
+            m = items.get(r.get('item'))
+            if not m or m['kind'] != 'mod': problems.append(f'{where}: item {r.get("item")} is not a mod in the catalog')
+        elif r.get('item'): problems.append(f'{where}: only a menu or feature row has an item')
+        if r.get('pc_only') and r.get('kind') != 'pc': problems.append(f'{where}: pc_only is for the PC\'s own rows (kind pc)')
+        if r.get('kind') == 'pc' and not r.get('pc_only'): problems.append(f'{where}: a kind pc row is pc_only')
+        if r.get('t') is not None and r['t'] not in CONFIG_TYPES: problems.append(f'{where}: t is one of {", ".join(CONFIG_TYPES)}')
+        if r.get('t') == 'list' and not (isinstance(r.get('n'), int) and isinstance(r.get('d'), int) and 0 <= r['d'] < r['n']):
+            problems.append(f'{where}: a list row needs n and a default d inside it')
+        if r.get('t') == 'slider' and not (isinstance(r.get('range'), list) and len(r['range']) >= 3):
+            problems.append(f'{where}: a slider row needs range [low, high, step]')
+    return d
 
 
 def check_manifest(m, opts=None, base=None, mod_dir=False):

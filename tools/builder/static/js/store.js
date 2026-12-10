@@ -23,6 +23,7 @@ export const store = {
   targetBy: {},           // template id -> the target chosen (none, cart, emulator)
   saveTargetBy: {},       // template id -> where it saves (internal, external)
   modSettings: {},        // mod id -> {setting: value}
+  configValues: {},       // Config page row key -> value, for the rows that are no catalog Option: a menu row's starting value and the PC's own rows (not part of the plan)
   plan: null,
   selected: null,         // {type: 'item', id} or {type: 'folder', path: [...]}
   discs: null,            // {discs: {slot: identity}, patch}
@@ -72,6 +73,7 @@ export const store = {
     this.targetBy = renamed(sel.target_by_template || sel.target_by_edition || sel.target_by_preset);
     this.saveTargetBy = renamed(sel.save_target_by_template || sel.save_target_by_edition || sel.save_target_by_preset);
     this.modSettings = sel.settings || {};
+    this.configValues = sel.config_values || {};
     if (!this.selected) this.selected = this.template ? { type: 'item', id: this.template } : null;
     this.job = state.job;
     this.emit('catalog');
@@ -197,6 +199,29 @@ export const store = {
     (this.modSettings[id] = this.modSettings[id] || {})[key] = value;
     this.changed();
   },
+  // (10 Dec 2026, OS3) a Config page row's own value (menu rows and the PC's rows have no catalog Option): kept with the choice, not in the plan
+  setConfigValue(key, value) {
+    this.configValues[key] = value;
+    this.emit('config');
+    this.persist();
+  },
+  // the Config page's "Reset this group": the items' ticks and Options go back to the template's own, the row values are dropped
+  resetRows(ids, keys) {
+    const p = this.templateItem();
+    if (!p) return;
+    const list = this.enabled();
+    for (const id of ids) {
+      delete this.modSettings[id];
+      if (this.isLocked(id)) continue;
+      if (this.isOptionalCore(id)) { this.setOptional(id, true); continue; }
+      const want = (p.defaults || []).includes(id), i = list.indexOf(id);
+      if (want && i < 0) list.push(id);
+      if (!want && i >= 0) list.splice(i, 1);
+    }
+    for (const k of keys) delete this.configValues[k];
+    this.emit('config');
+    this.changed();
+  },
   resetTemplate() {
     const p = this.templateItem();
     if (!p) return;
@@ -224,6 +249,7 @@ export const store = {
     this.enabledBy[this.template] = ids;
     this.disabledBy[this.template] = Array.isArray(obj.disabled) ? obj.disabled.filter(id => this.isOptionalCore(id)) : [];
     for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
+    if (obj.config_values && typeof obj.config_values === 'object') this.configValues = Object.assign({}, obj.config_values);
     const p = this.templateItem();
     if (p && p.targets.includes(obj.target)) this.targetBy[p.id] = obj.target;
     if (obj.save_target) this.saveTargetBy[this.template] = obj.save_target;
@@ -232,7 +258,7 @@ export const store = {
   },
   exportSelection() {
     return { format: 'sf3sync-selection', version: 1, template: this.template, enabled: [...this.enabled()], disabled: [...this.disabled()],
-             settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
+             settings: this.modSettings, config_values: this.configValues, target: this.target(), save_target: this.saveTarget() };
   },
   // the discs and the translation's patch folder (saved, then identified again)
   async setDisc(slot, path) {
@@ -272,7 +298,7 @@ export const store = {
 
   persist: debounce(function () {
     store.settings.selection = { template: store.template, platform: store.platform, enabled_by_template: store.enabledBy, defaults_seen_by_template: store.seenBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
-                                 target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy };
+                                 target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy, config_values: store.configValues };
     post('/api/settings', { selection: store.settings.selection, platform: store.platform }).catch(() => {});
   }, 400),
 

@@ -21,7 +21,7 @@ export const onPlatform = fn => { listeners.push(fn); };
 
 // the tabs a PC choice hides (PC_PARTS Q6 (a)), and the ones only a PC choice with pcapp shows
 export const PC_HIDDEN_TABS = ['settings', 'patch'];
-export const PC_ONLY_TABS = ['install', 'profiles'];
+export const PC_ONLY_TABS = ['install', 'config', 'profiles'];
 
 export function setAvailable(a) {
   available = !!a;

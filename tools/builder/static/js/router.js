@@ -1,9 +1,9 @@
-// Tabs: the address's #hash names the tab (#build, #install, #profiles, #characters, #randomizer, #discs, #patch, #settings).
-// Install and Profiles show only while PC is chosen and pcapp is attached; Patch and Settings (the emulator) not while PC is chosen.
+// Tabs: the address's #hash names the tab (#build, #install, #config, #profiles, #characters, #randomizer, #discs, #patch, #settings).
+// Install, Config and Profiles show only while PC is chosen and pcapp is attached; Patch and Settings (the emulator) not while PC is chosen.
 
 import { tabShown } from './platform.js';
 
-const TABS = ['build', 'install', 'profiles', 'characters', 'randomizer', 'discs', 'patch', 'settings'];
+const TABS = ['build', 'install', 'config', 'profiles', 'characters', 'randomizer', 'discs', 'patch', 'settings'];
 const shown = new Set();
 const onShow = {};
 
