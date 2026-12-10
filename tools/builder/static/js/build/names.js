@@ -10,6 +10,8 @@ import { api } from '../api.js';
 import { t } from '../wording.js';
 
 const ITEM = 'rename-characters';
+// (10 Dec 2026, the owner) the Characters tab hides the characters' own names until Reveal Spoilers is pressed; kept for the visit only (not saved)
+let revealed = false;
 
 // the characters of a typed name with their widths, or the reason it can't be used (the server checks the same again)
 export function check(text, lim, current) {
@@ -78,6 +80,7 @@ export async function renderNames(body, m, s, tab) {
   const save = () => store.setSetting(m.id, s.id, Object.assign({}, names));
   const on = () => !!tab || !!(store.plan && (store.plan.on || []).includes(m.id));
   const rows = [], cells = new Map();
+  const hidden = () => !!tab && !revealed;                 // the tab hides the names the game gives the characters; the player's own names stay shown
   const count = h('span', { class: 'muted small' });
   const offNote = h('div', { class: 'callout warn' }, icon('alert'), h('div', null, t('ui.rename.item_off')));
   const refresh = () => {
@@ -90,31 +93,37 @@ export async function renderNames(body, m, s, tab) {
     const cur = r.name;
     const msg = h('span', { class: 'rn-msg small' });
     const meter = h('span', { class: 'rn-meter small muted' });
-    const input = h('input', { class: 'input rn-input', type: 'text', value: names[r.id] || '', placeholder: cur, spellcheck: 'false', autocomplete: 'off',
-      'aria-label': t('ui.rename.new_name_for', { name: cur }), maxlength: 40 });
+    const input = h('input', { class: 'input rn-input', type: 'text', value: names[r.id] || '', spellcheck: 'false', autocomplete: 'off', maxlength: 40 });
+    const curTd = h('td', { class: 'rn-cur' });
+    const paint = () => {                                   // the name the game gives it: shown, or hidden behind the Reveal Spoilers button
+      const hid = hidden();
+      curTd.replaceChildren(hid ? t('ui.characters.hidden') : cur, ...(r.hero ? [h('span', { class: 'tag hero' }, t('ui.rename.hero'))] : []));
+      input.placeholder = hid ? t('ui.characters.hidden') : cur;
+      input.setAttribute('aria-label', hid ? t('ui.characters.new_name_hidden', { id: r.id }) : t('ui.rename.new_name_for', { name: cur }));
+    };
     const tr = h('tr', { dataset: { id: r.id } },
       h('td', { class: 'rn-id mono' }, String(r.id)),
-      h('td', { class: 'rn-cur' }, cur, r.hero ? h('span', { class: 'tag hero' }, t('ui.rename.hero')) : null),
+      curTd,
       h('td', { class: 'rn-new' }, input, h('div', { class: 'rn-line' }, meter, msg)),
       h('td', { class: 'rn-sc' }, r.scenarios.map(x => h('span', { class: 'tag' }, x))));
     const show = () => {
       const v = check(input.value, lim, cur);
       tr.classList.remove('bad', 'changed');
       msg.textContent = ''; msg.className = 'rn-msg small';
-      if (v.empty) { delete names[r.id]; meter.textContent = t('ui.rename.meter_now', { chars: [...cur].length, px: r.px, pxmax: lim.max_px }); }
+      if (v.empty) { delete names[r.id]; meter.textContent = hidden() ? '' : t('ui.rename.meter_now', { chars: [...cur].length, px: r.px, pxmax: lim.max_px }); }
       else if (v.error) {
         tr.classList.add('bad'); delete names[r.id];
         meter.textContent = v.chars === undefined ? '' : t('ui.rename.meter', { chars: v.chars, max: lim.record_max, px: v.px, pxmax: lim.max_px });
         msg.textContent = v.error + ' ' + t('ui.rename.not_kept'); msg.classList.add('bad');
       } else {
         meter.textContent = t('ui.rename.meter', { chars: v.chars, max: lim.record_max, px: v.px, pxmax: lim.max_px });
-        if (v.same) { delete names[r.id]; msg.textContent = t('ui.rename.same'); }
+        if (v.same) { delete names[r.id]; msg.textContent = hidden() ? '' : t('ui.rename.same'); }
         else { names[r.id] = input.value.replace(/^ +| +$/g, ''); tr.classList.add('changed'); msg.textContent = t('ui.rename.will_be_named'); msg.classList.add('ok'); }
       }
     };
     input.addEventListener('input', () => { show(); save(); refresh(); });
-    show();
-    cells.set(r.id, { input, show });
+    paint(); show();
+    cells.set(r.id, { input, show, paint });
     rows.push({ r, tr });
     return tr;
   }
@@ -123,7 +132,7 @@ export async function renderNames(body, m, s, tab) {
   const tbody = h('tbody', null, data.rows.map(row));
   q.addEventListener('input', () => {
     const f = q.value.trim().toLowerCase();
-    for (const { r, tr } of rows) tr.hidden = !!f && !(r.name.toLowerCase().includes(f) || String(r.id) === f || (names[r.id] || '').toLowerCase().includes(f));
+    for (const { r, tr } of rows) tr.hidden = !!f && !((!hidden() && r.name.toLowerCase().includes(f)) || String(r.id) === f || (names[r.id] || '').toLowerCase().includes(f));
   });
   const reset = h('button', { class: 'btn', type: 'button', onclick: () => {
     for (const k of Object.keys(names)) delete names[k];
@@ -131,24 +140,38 @@ export async function renderNames(body, m, s, tab) {
     save(); refresh();
   } }, icon('refresh'), t('ui.rename.reset'));
 
+  // Reveal Spoilers (the Characters tab only): shows the names, or hides them again
+  const spoil = !tab ? null : h('button', { class: 'btn', type: 'button', 'aria-pressed': String(revealed), onclick: () => {
+    revealed = !revealed;
+    spoil.setAttribute('aria-pressed', String(revealed)); spoil.replaceChildren(icon(revealed ? 'eye-off' : 'eye'), t(revealed ? 'ui.characters.hide_spoilers' : 'ui.characters.reveal_spoilers'));
+    for (const { paint, show } of cells.values()) { paint(); show(); }
+    paintLimits(); paintLimits2();
+    q.dispatchEvent(new Event('input'));
+  } }, icon(revealed ? 'eye-off' : 'eye'), t(revealed ? 'ui.characters.hide_spoilers' : 'ui.characters.reveal_spoilers'));
+  // the widest names the game draws are names of characters: hidden with the rest on the Characters tab
+  const windowsDd = h('dd'), entryH = h('dt'), foot = h('p', { class: 'small muted' });
+  const paintLimits = () => { windowsDd.textContent = hidden() ? t('ui.characters.limit_windows_hidden', { px: lim.max_px }) : t('ui.rename.limit_windows', { px: lim.max_px, widest: lim.widest.join(', ') }); };
+  const paintLimits2 = () => { entryH.textContent = t(hidden() ? 'ui.characters.limit_entry_h_hidden' : 'ui.rename.limit_entry_h'); foot.textContent = t(hidden() ? 'ui.characters.footnote_hidden' : 'ui.rename.footnote'); };
+  paintLimits(); paintLimits2();
   const limitRows = [
     [t('ui.rename.limit_record_h'), t('ui.rename.limit_record', { max: lim.record_max })],
-    [t('ui.rename.limit_windows_h'), t('ui.rename.limit_windows', { px: lim.max_px, widest: lim.widest.join(', ') })],
-    [t('ui.rename.limit_entry_h'), t('ui.rename.limit_entry', { typed: lim.entry_typed })],
+    [t('ui.rename.limit_windows_h'), windowsDd],
+    [entryH, t('ui.rename.limit_entry', { typed: lim.entry_typed })],
     [t('ui.rename.limit_font_h'), t('ui.rename.limit_font')],
   ];
   const chars = h('div', { class: 'rn-chars mono' }, Object.keys(lim.widths).filter(c => c !== ' ').join(' '));
   clear(body,
+    spoil ? h('div', { class: 'row' }, spoil, h('span', { class: 'muted small' }, t('ui.characters.spoiler_note'))) : null,
     h('h3', null, t('ui.rename.title')),
     h('p', { class: 'lead' }, t('ui.rename.intro', { scenarios: data.scenarios.join(', ') })),
     offNote,
     h('div', { class: 'rn-limits' }, h('h4', { class: 'gold' }, t('ui.rename.limits')),
-      h('dl', { class: 'kv' }, limitRows.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+      h('dl', { class: 'kv' }, limitRows.map(([k, v]) => [k instanceof Node ? k : h('dt', null, k), v instanceof Node ? v : h('dd', null, v)])),
       h('details', { class: 'rn-font' }, h('summary', null, t('ui.rename.show_characters')), chars)),
     h('div', { class: 'rn-tools row' }, h('div', { class: 'search grow' }, q), count, reset),
     h('div', { class: 'rn-wrap' }, h('table', { class: 'list rn-table' },
       h('thead', null, h('tr', null, h('th', null, t('ui.rename.col_id')), h('th', null, t('ui.rename.col_now')), h('th', null, t('ui.rename.col_new')), h('th', null, t('ui.rename.col_in')))),
       tbody)),
-    h('p', { class: 'small muted' }, t('ui.rename.footnote')));
+    foot);
   refresh();
 }
