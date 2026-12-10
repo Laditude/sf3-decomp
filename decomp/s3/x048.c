@@ -169,6 +169,14 @@ NO_TABLES ORIG(0x06048F94) void x048_edit(s16 *act, s32 unit)
     at = s1st_text_cell(10, 5);
     s1st_print_str((u32)x048_num(unit, 3), at);
     s1st_print_str(S_HEADER, s1st_text_cell(0, 7));
+#if OPT_FIX_LEVEL_LABEL
+    {                                                   /* (10 Dec 2026, aud2; D16) the header's "LV" (column 9) reads "L": a blank over the V */
+        u8 blank[4];
+        blank[0] = ' ';
+        blank[1] = 0;
+        s1st_print_str((u32)blank, s1st_text_cell(10, 7));
+    }
+#endif
     for (;;) {
         switch (row) {
         case 0: kind = (s16)x048_step(kind, 0, 4); break;

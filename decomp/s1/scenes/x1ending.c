@@ -277,6 +277,12 @@ ORIG(0x0605F1C0) undefined4 f_0605F1C0(void)
 #endif
   s1st_wait_frames(300);
   iVar4 = *(int *)((*(volatile u32 *)0x060610DC) * 8 + 0x60610e4);
+#if OPT_SCENARIO_BANKS
+  /* (10 Dec 2026, aud2; the owner, D15: "A)") S1's ending film plays at the end of the S1 campaign, not in the
+   * Synchronology, where only S3's ending film plays (20 Nov): the clip table is left unread there, as when it starts
+   * with -1 (the item off), and the scene goes on to its credits. No code at all without BANK_SYNC (bank_sync_on() is 0) */
+  if (bank_sync_on()) iVar4 = -1;
+#endif
   while (iVar4 != -1) {
     iVar4 = s1st_vdp1_slot_find_free();
     iVar1 = s1st_rand_n(0xa0);

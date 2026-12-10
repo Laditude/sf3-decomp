@@ -129,7 +129,11 @@ static const char skt_points_name[] = "PTS";
  * X017_TAB_ADV, X017_TAB_XOFS and X017_TAB_Y as three signed bytes */
 static const char skt_tab_name[] = "SKILL";
 static const char skt_tab_friend[] = "FRIEND";
+#if OPT_FIX_LEVEL_LABEL
+static const char skt_lv[] = "L";                       /* (D16, 10 Dec 2026) every level label reads "L" */
+#else
 static const char skt_lv[] = "LV";
+#endif
 #define SKT_TAB_GAP     9
 #define SKT_TAB_NAME_W  33
 #define SKT_TAB_FRIEND_W 43

@@ -1938,7 +1938,11 @@ ORIG(0x0608BDA0) s32 x017_page_class(u32 win, s32 unit, u32 part)
         if (!ES_MON(unit)) {                    /* (no weapon skill for a monster: its headings stay out) */
 #endif
         x003_text_at(0xAF, win, 4, 37);
+#if OPT_FIX_LEVEL_LABEL
+        x003_string(S_L, win, 58, 68);          /* the weapon skill's "LV" (message 0xB0, advance 7: unchanged in the text bank) read "L" (D16, 10 Dec 2026) */
+#else
         x003_text_at(0xB0, win, 58, 68);
+#endif
 #if OPT_ENEMY_STATUS
         }
 #endif

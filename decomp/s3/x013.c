@@ -1465,6 +1465,44 @@ ORIG(0x06086768) void x013_max_up(void)
     }
 }
 
+#if OPT_FIX_COUNTER_ITEMS
+/* (10 Dec 2026, aud2; the owner, D17 "A)") a monster that falls to poison at its own turn's end gives up its items as a kill does
+ * (x013_ko), but no character killed it: the drop list's entry is the force leader's tag (0x7F00 + id), so X007's
+ * x007_items_receive (which runs after this turn end, x007 0x0605BF1C) hands the items to the leader, a full bag's to the
+ * deals (HQ), as for the Ruins gift. Same roll as x013_ko's for an ordinary monster (the drop rate of its +0x4C, no
+ * killer's support bonus), all of a container's items (+0x4C 14). The list (X002's *0x0602A360, s16, 0-ended; its first
+ * word -1 when this action made none) is appended to. Characters are not changed */
+#define GS_LEADER (*(u8 *)(MEM32(0x0602A054) + 0x100))      /* the game state: the force leader's id */
+static void x013_poison_drop(s32 unit)
+{
+    u8 *r = s3_unit_record(unit);
+    s16 *l = *(s16 **)0x0602A360;
+    s32 n = 0, k, item;
+    if (x013_is_character(unit)) return;
+    if (*l != -1)
+        while (*l) l++;
+    if (U_4C(r) == 14) {
+        for (k = 0; k <= 3; k++) {
+            item = *(s16 *)(r + 0x30) & 0x1FF;
+            if (!item) continue;
+            if (!n) *l++ = 0x7F00 + GS_LEADER;
+            *l++ = item;
+            n++;
+            x002_item_remove(unit, 0);
+        }
+    } else {
+        item = *(s16 *)(r + 0x4A);
+        if (item == -1 || item == 0) return;
+        if (s1st_random(((s16 *)0x06086A12)[U_4C(r)])) return;
+        *l++ = 0x7F00 + GS_LEADER;
+        *l++ = item;
+        n++;
+        x002_item_remove(unit, 0);
+    }
+    if (n) *l = 0;
+}
+#endif
+
 /* poison at the turn's end (record +0xA3 above 0): 15 or 30 % of max HP (0x0608168C), message 0x919; at 0 HP message
  * 0x918 and a KO's friendship loss (outside a combat scene) */
 ORIG(0x060810B8) void x013_poison_tick(s32 unit)
@@ -1487,6 +1525,9 @@ ORIG(0x060810B8) void x013_poison_tick(s32 unit)
     x003_text_param(d, 5);
     x003_say(0x918, 0xA0, 0x98, 1);
     x013_ko_friendship(unit, 0);
+#if OPT_FIX_COUNTER_ITEMS
+    x013_poison_drop(unit);
+#endif
 }
 
 /* ---- batch 17 ---------------------------------------------------------------------------------------------- */
