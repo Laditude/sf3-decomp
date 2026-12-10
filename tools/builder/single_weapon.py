@@ -165,10 +165,14 @@ def native_items(tag, x002):
     return x002[at:at + 24 * n], n
 
 
-def apply_to_rows(rows, seed, tag, x002, x033, class_base):
+def apply_to_rows(rows, seed, tag, x002, x033, class_base, extra_items=b'', extra_first=300):
     """the kit on start ROWS (a bytearray of 32-byte rows, native words, no end mark) of scenario TAG, X033 giving the class rows at
     CLASS_BASE; -> the changes (start_kit's tuples), the rows changed in place"""
     items, n = native_items(tag, x002)
+    # (10 Dec 2026, swg2) a bank build's start rows already hold the registry's ids of the scenario's own added items (S1's 0x12C-0x137,
+    # S2's 0x138-0x13D: banks_build.item_word), which are past the native table (256 rows): their rows are EXTRA_ITEMS (24 bytes each,
+    # from id EXTRA_FIRST on, banks_build.item_rows). Only the native kinds are candidates for a replacement (kind_count stays N)
+    if extra_items: items = items + bytes(24 * (extra_first - n)) + extra_items
     ch = start_kit(seed, bytes(rows), items, n, x033, class_base)
     write_kit(rows, 0, ch, items)
     return ch
