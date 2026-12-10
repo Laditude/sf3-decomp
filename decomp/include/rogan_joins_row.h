@@ -5,7 +5,7 @@
 #define ROGAN_ROW_ID             41
 #define ROGAN_ROW_LEVEL          5
 #define ROGAN_ROW_SEX            1
-#define ROGAN_ROW_WEAPON         0x5
+#define ROGAN_ROW_WEAPON         0x6
 #define ROGAN_ROW_ACCESSORY      0x0
 #define ROGAN_ROW_ITEM1          0x55
 #define ROGAN_ROW_ITEM2          0x0

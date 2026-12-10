@@ -13,6 +13,11 @@
 #include "save_global.h"   /* OPT_SAVE_UNIFIED: SF3GLOBAL's options for a new campaign (stage i) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
 #include "skill_state.h"   /* OPT_SKILL_TREE: sk_gained (+1 point a level through EXP) */
+#include "rogan_joins.h"   /* OPT_ROGAN_JOINS: his record made for a Scenario 3 that carries a Scenario 2 save without him (RG2 B) */
+#if OPT_ROGAN_JOINS
+#define x002_get_unit_record x002_record   /* (the names rogan_joins.h's macro uses in the scenes) */
+#define x033_level_to        x033_set_level
+#endif
 
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
@@ -180,6 +185,9 @@ ORIG(0x0607807C) void x033_new_game(void)
 ORIG(0x06078354) void x033_earlier_force(void)
 {
     u8 sc = GS[0x102];
+#if OPT_ROGAN_JOINS
+    u8 carried = x002_flag(0x161);              /* (before the branches below: a Scenario 2 game was carried in) */
+#endif
     if (!x002_flag(0x160)) {
         GS[0x102] = 1;
         x002_force_join(0);
@@ -250,6 +258,27 @@ ORIG(0x06078354) void x033_earlier_force(void)
         x002_flag_clear(0x947);
         x002_flag_set(0x951);
     }
+#if OPT_ROGAN_JOINS
+    /* RG2 B (the owner, 10 Dec 2026): Scenario 3 started from a carried Scenario 2 game. Rogan already in his force (the nibble of
+     * character 41 = flags 0xA4-0xA7: a record made with the mod, carried as it is by su_carry): healed with the others
+     * (x002_carry_over heals characters 0-39). Otherwise, when that game shows he was saved (event flag 0x518, S1's ship key,
+     * which the S2 departure scene tests) and he has not joined (flag 0xFBD clear): his record is made as in the departure
+     * (ROGAN_BUILD_RECORD: a level-5 Commander by the game's own level-ups, the weapon skills, the gear of data/rogan_joins.csv)
+     * and he joins Medion's force (group 2, as x002_force_join puts Scenario 2's members above) */
+    if (sc == 3 && !(OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD)) {         /* (the Premium Disc has him of its own) */
+        u8 *rr = x002_record(ROGAN_ID);
+        if (x002_flag(0xA4) || x002_flag(0xA5) || x002_flag(0xA6) || x002_flag(0xA7)) {
+            MEM16(rr + 0x82) = MEM16(rr + 0x10);
+            rr[0x84] = rr[18];
+            rr[0x97] = 0;
+        } else if (carried && x002_flag(0x518) && !x002_flag(ROGAN_JOINED_FLAG)) {
+            ROGAN_BUILD_RECORD();
+            GS[0x102] = 2;
+            x002_force_join(ROGAN_ID);
+            x002_flag_set(ROGAN_JOINED_FLAG);
+        }
+    }
+#endif
     GS[0x102] = sc;
 }
 
