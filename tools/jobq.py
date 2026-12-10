@@ -755,7 +755,10 @@ def run(a):
                                 reserved_said.add(j['name']); say(f'{j["name"]} has waited {int((now - t) / 60)} min: its {j["slots"]} slots are kept for it')
                     continue
                 blocked.pop(j['name'], None)
-                if is_heavy(j) and heavy_run >= a.io_max:      # a CPU-only job behind it may still start
+                # io_eff, not a.io_max: while borrowing, io_max_borrow heavy jobs may run at once (10 Dec review rev3T: the
+                # start check used a.io_max, so the owner's "two heavy builds" while borrowing never happened). A night hold
+                # must set BOTH io_max and io_max_borrow to 0 (io_eff is the larger of the two).
+                if is_heavy(j) and heavy_run >= io_eff:        # a CPU-only job behind it may still start
                     continue
                 if is_heavy(j) and heavy_run and stagger and                         any(now - r.get('started_ts', 0) < stagger for r in running if is_heavy(r)):
                     continue                                   # another heavy job is still in its first minutes
