@@ -17,6 +17,7 @@ const LOOK0 = { colour: 12, brightness: 8, transparency: 8 };
 
 export const sf3 = {
   get ready() { return state.ready; },
+  get settled() { return state.tried; },     // the manifest has been asked for: the page draws (themed or plain) without a flash of the other
   get manifest() { return state.m; },
   onChange(fn) { state.listeners.add(fn); return () => state.listeners.delete(fn); },
   // (re)reads the manifest; resolves to ready. Called when the page is first shown and when the linked discs change.
@@ -28,14 +29,17 @@ export const sf3 = {
         const r = await fetch('/theme/manifest.json', { cache: 'no-store' });
         if (r.ok) m = await r.json();
       } catch (e) { m = null; }
-      state.tried = true;
       if (!m || m.version !== 1 || !m.ready || !m.frame || !m.body || !m.track || !m.knob) { setReady(false, null); return false; }
       try {
         const [frame, body, track, knob] = await Promise.all([m.frame.url, m.body.url, m.track.url, m.knob.url].map(loadImg));
         if (m.font && m.font.url) {
           try { const ff = new FontFace(m.font.family || 'SF3 Text', `url(${m.font.url})`); await ff.load(); document.fonts.add(ff); } catch (e) { /* the system font stands in */ }
         }
-        state.base = { frame: pixels(frame), body: pixels(body), track, knob };
+        let idx = null;
+        if (m.frame.index_url && m.body.index_url && m.window && m.window.hue_table && m.window.frame_words && m.window.body_words) {
+          try { const [fi, bi] = await Promise.all([m.frame.index_url, m.body.index_url].map(loadImg)); idx = { frame: indexOf(fi), body: indexOf(bi), w: fi.width, h: fi.height, bw: bi.width, bh: bi.height }; } catch (e) { idx = null; }
+        }
+        state.base = { frame: pixels(frame), body: pixels(body), track, knob, idx };
         state.key = '';
         setReady(true, m);
         return true;
@@ -51,13 +55,15 @@ export const sf3 = {
 };
 
 function setReady(r, m) {
-  state.ready = r; state.m = m;
+  state.ready = r; state.m = m; state.tried = true;
   const root = document.documentElement;
   if (r) { applyStatic(); applyLook(); }
   else for (const k of [...root.style]) if (k.startsWith('--sf3-')) root.style.removeProperty(k);
   for (const fn of state.listeners) fn(r);
 }
 
+// the grey index pictures hold one palette number a pixel in the red channel (0 = transparent in the frame)
+function indexOf(img) { const d = pixels(img).data.data, o = new Uint8Array(img.width * img.height); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; return o; }
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function pixels(img) { const c = canvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); return { w: img.width, h: img.height, data: x.getImageData(0, 0, img.width, img.height) }; }
@@ -72,8 +78,10 @@ function applyStatic() {
   css('--sf3-knob', url(m.knob.url));
   css('--sf3-track-cap', String((m.track.cap && m.track.cap[0]) || 4));
   css('--sf3-text', tx.fill || '#fff'); css('--sf3-text-outline', tx.outline || 'rgba(0,0,0,.35)'); css('--sf3-text-shadow', tx.shadow || '#000');
-  css('--sf3-heading', tx.heading || '#6cf'); css('--sf3-tag', tx.tag || '#4c4'); css('--sf3-dim', tx.dim || '#999');
-  css('--sf3-dev', tx.dev || '#f06400'); css('--sf3-pc', tx.heading || '#6cf');
+  // the manifest's names: heading = the yellow of the keys and the cursor, tag = the cyan of the sub-headings and the PC tag (the 25 Nov
+  // mockup's colours 6 and 5); it has no green ("Your pages") or orange (In development): the mockup's own (colours 4 and 9) stand in
+  css('--sf3-keys', tx.heading || cu.line || '#f0e807'); css('--sf3-heading', tx.tag || '#00a2e0'); css('--sf3-dim', tx.dim || '#7c7c7c');
+  css('--sf3-tag', tx.green || '#1faa17'); css('--sf3-dev', tx.dev || '#f06400'); css('--sf3-pc', tx.tag || '#00a2e0');
   css('--sf3-cur-fill', cu.fill || 'rgba(224,224,224,.5)'); css('--sf3-cur-line', cu.line || '#f0e807');
   css('--sf3-cur-gap', String(cu.gap == null ? 1 : cu.gap));
   const s = (m.frame.slice || [8, 8, 8, 8]);
@@ -90,7 +98,7 @@ function turn(table, hue, ad, r, g, b) {
 function swatch(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 
 function recolour(base, look, sprite) {
-  const w = state.m.window || {}, table = w.table, out = new ImageData(base.w, base.h), src = base.data.data, dst = out.data, ad = look.brightness - 8;
+  const w = state.m.window || {}, table = w.table || w.hue_table, out = new ImageData(base.w, base.h), src = base.data.data, dst = out.data, ad = look.brightness - 8;
   const hues = w.hues || [], a = hues[look.colour] && /^#/.test(hues[look.colour]) ? swatch(hues[look.colour]) : null, b = hues[LOOK0.colour] && /^#/.test(hues[LOOK0.colour]) ? swatch(hues[LOOK0.colour]) : null;
   for (let i = 0; i < src.length; i += 4) {
     dst[i + 3] = src[i + 3];
@@ -110,13 +118,32 @@ function recolour(base, look, sprite) {
   return out;
 }
 
+// the mockup's own way: the index pictures with the window palette words, turned by X003's table (Window Colour) and lightened (Brightness - 8)
+function indexed(look, frame) {
+  const w = state.m.window, ix = state.base.idx;
+  if (!ix || !w.hue_table || w.hue_table.length < 96) return null;
+  const words = frame ? w.frame_words : w.body_words, ad = look.brightness - 8;
+  const pal = words.map(x => {
+    const c = turn(w.hue_table, look.colour, ad, x & 31, x >> 5 & 31, x >> 10 & 31);
+    return frame ? c.map(v => (v << 3) * 31 >> 5) : c.map(v => v << 3);
+  });
+  const W = frame ? ix.w : ix.bw, H = frame ? ix.h : ix.bh, src = frame ? ix.frame : ix.body, out = new ImageData(W, H);
+  for (let i = 0; i < src.length; i++) {
+    const p = src[i];
+    if (frame && !p) continue;
+    const c = pal[p] || [0, 0, 0];
+    out.data[i * 4] = c[0]; out.data[i * 4 + 1] = c[1]; out.data[i * 4 + 2] = c[2]; out.data[i * 4 + 3] = 255;
+  }
+  return out;
+}
+
 function applyLook() {
   const look = state.look || (state.look = Object.assign({}, LOOK0, (state.m.window || {}).default || {}));
   const key = [look.colour, look.brightness, look.transparency].join(',');
   if (key === state.key) return;
   state.key = key;
   const def = look.colour === LOOK0.colour && look.brightness === LOOK0.brightness;
-  const fr = def ? state.base.frame.data : recolour(state.base.frame, look, true), bd = def ? state.base.body.data : recolour(state.base.body, look, false);
+  const fr = indexed(look, true) || (def ? state.base.frame.data : recolour(state.base.frame, look, true)), bd = indexed(look, false) || (def ? state.base.body.data : recolour(state.base.body, look, false));
   const fc = canvas(state.base.frame.w, state.base.frame.h); fc.getContext('2d').putImageData(fr, 0, 0);
   const bc = canvas(state.base.body.w, state.base.body.h); bc.getContext('2d').putImageData(bd, 0, 0);
   // the body is a 320 x 240 gradient: the game fixes it to the screen; each window here tiles it mirrored, as the 25 Nov mockup does
