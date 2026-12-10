@@ -1021,6 +1021,7 @@ For PC Native (pcapp's m3): a menu row's value reaches the image through the pla
 | snd_channel | CFG_START_SND_CHANNEL | 0 (the Saturn's own setting) | the row's choice + 1: 1 Mono, 2 Stereo, 3 Mute (the row's Stereo, the default, adds no switch) |
 | snd_battle, snd_menu, snd_map | CFG_START_SND_BATTLE / _MENU / _MAP | 1 | 0 / 1 |
 | snd_voice | CFG_START_SND_VOICE | 1 | 0 / 1 |
+| colour_s1, colour_s2, colour_s3, colour_pd (Colours group; PWC1) | CFG_START_WIN_COLOUR_S1 / _S2 / _S3 / _PD | 12 | 0-23; used only with the item scenario-window-colours (switch SCENARIO_COLOURS=1, on in every build but the Base edition): each scenario's new game starts with its own colour and keeps it |
 
   Difficulty has no switch (its flags are tied to the cleared-save rule and the order fix; it starts Standard).
 - **Where the C writes them.** X033 `x033_new_game` (0x0607807C), where the original writes its constants (game state +0xFC, +0x11D, +0xFB, +0xFA, +0x11B, +0xF5, +0xF6, +0xF8, +0xF9, +0xFD): with `OPT(CFG_START_*)`, so on PC they are the runtime flags of the same names. The new rows (their value + 1 in a flag-byte field or +0x118, 0 the build's default) are written only when the start differs from the row's default. A main menu's saved SF3GLOBAL options (SAVE_UNIFIED, `sg_apply`) still replace them in a new campaign.
