@@ -15,14 +15,14 @@ from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import app_paths, catalog, discs, recipes, launch, pickers, testplay, renames
+import app_paths, catalog, discs, recipes, launch, pickers, testplay, renames, theme
 import wording
 from jobs import Runner
 
 DEFAULT_PORT = 8730
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
          '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
-         '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}
+         '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}
 ART_TYPES = ('.webp', '.png', '.jpg', '.jpeg')   # what /art/<name> serves, from <data folder>/art only (game art is never in the repo)
 RUNNER = Runner()
 _cat = {'sig': None, 'cat': None}
@@ -128,6 +128,15 @@ def boot_check(cue):
     return {'ok': True, 'passed': r.returncode == 0, 'message': re.sub(r'^(PASS|FAIL): ', '', line)}
 
 
+def theme_manifest():
+    """the game-look theme made from the linked S3 disc (theme.py): the manifest, {"version": 1, "ready": false} when there is no
+    S3 disc or the cut failed"""
+    return theme.current(app_paths.disc_paths().get('S3', ''), app_paths.THEME_ROOT)
+
+
+THEME_FILES = ('sf3text.ttf', 'frame9.png', 'frame9_index.png', 'body.png', 'body_index.png', 'track.png', 'knob.png')
+
+
 def art_names():
     """the image files in <data folder>/art (none on a fresh checkout: the page then shows plain cards)"""
     d = os.path.join(app_paths.DATA_DIR, 'art')
@@ -190,6 +199,12 @@ class Handler(BaseHTTPRequestHandler):
                 n = p[len('/art/'):]
                 if n not in art_names(): return self.send(404, {'error': 'not found'})
                 return self.file(os.path.join(app_paths.DATA_DIR, 'art', n))
+            if p == '/theme/manifest.json': return self.send(200, theme_manifest())
+            if p.startswith('/theme/'):
+                n = p[len('/theme/'):]
+                m = theme_manifest()
+                if not m.get('ready') or n not in THEME_FILES: return self.send(404, {'error': 'not found'})
+                return self.file(os.path.join(m['dir'], n))
             if p == '/api/state': return self.send(200, state())
             if p == '/api/wording': return self.send(200, wording.load())        # every word of the page (text/wording.xlsx)
             if p == '/api/discs': return self.send(200, {'discs': disc_report(), 'patch': patch_report()})

@@ -54,6 +54,12 @@ def _data_dir():
 DATA_DIR = _data_dir()
 SETTINGS_FILE = os.path.join(DATA_DIR, 'settings.json')
 USER_MODS = os.path.join(DATA_DIR, 'mods')
+THEME_ROOT = os.path.join(DATA_DIR, 'theme')       # the theme generator's cache (theme.py): <THEME_ROOT>/<disc hash>/, made from the player's own S3 disc
+
+
+def theme_dir(disc_hash=None):
+    """the theme folder of a disc (THEME_ROOT/<hash>), or THEME_ROOT itself without a hash"""
+    return os.path.join(THEME_ROOT, disc_hash) if disc_hash else THEME_ROOT
 
 
 def repo_path(*p):
