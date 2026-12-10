@@ -1243,6 +1243,26 @@ def english_base(replace, tag='S3', rep=None):
     return len(ov)
 
 
+def jp_font_banks(rep, tag, base, *maps):
+    """(10 Dec 2026, jf1; tools/builder/jpfont.py) the Japanese English text font (the item text-font, setting japanese_english: the builder
+    makes the player's JP block as a file named by SF3_JP_FONT): every English text bank among the MAPS ({disc file name: path}, changed in
+    place) gets its base font block replaced, the same size (the shapes and, in the block's first u16 of each glyph, the widths the engine
+    reads from the bank at *0x00200000), written to this scenario's own folder. The first map also gets the text banks of BASE (the build's base
+    image: a track or a folder; None: not read) it doesn't replace, so a base that already holds the English banks is covered like one the
+    Patches folder fills. Nothing without SF3_JP_FONT: the image is as without the item"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+    import jpfont
+    block = jpfont.load_block()
+    if block is None: return 0
+    out = os.path.join(BANKS, 'jpfont_' + tag.lower())
+    total = 0
+    for i, m in enumerate(maps):
+        n, lines = jpfont.apply_to_files(m, os.path.join(out, 'm%d' % i), block, base if i == 0 else None)
+        total += n
+        rep += lines
+    return total
+
+
 def item_text_banks(files, base):
     """the text step (tools/text/item_text.py, 24 Nov 2026: WEAPON_TEXT's descriptions, the element icon block with it
     or RESISTANCE_ICONS) on the image's port banks among FILES -> ({name: path}, [report lines]); nothing without the
@@ -2618,6 +2638,7 @@ def image_pd(a):
     tmp = a.out or os.path.join(out_dir, 'SF3 Definitive Standalone PD')      # (--out: the builder's PREFIX, as the S1 / S2 images)
     os.makedirs(os.path.dirname(os.path.abspath(tmp)), exist_ok=True)
     english_base(replace, 'PD', rep)
+    jp_font_banks(rep, 'pd', x5lib.DISCS[pd_disc(a.base)], replace, add)       # (Japanese English text font)
     build_disc.build(cue, tmp, replace, add, repack=False)
     rep.append(f'base: {cue}')
     order_root_pd(tmp + ' (Track 1).bin', tmp + ' (Track 2).bin', ids, holes, s3, SC['standalone']['placeholder'])
@@ -3101,6 +3122,7 @@ def image(a):
     os.makedirs(out_dir, exist_ok=True)
     tmp = a.out or os.path.join(out_dir, f'SF3 Complete {SCEN}')      # (--out: the builder's image, 16 Nov 2026)
     english_base(replace, 'S3', rep)
+    jp_font_banks(rep, SCEN, base_bin(a.base), replace, add)       # (Japanese English text font)
     build_disc.build(base_cue(a.base), tmp, replace, add, repack=False, layout=True)     # (P13) files where their reads happen
     rep.append(f'base: {base_cue(a.base)}')
     order_root(tmp + ' (Track 1).bin', ids, reuse, s3)
@@ -3639,6 +3661,7 @@ def image_all(a):
     art_names_root(a, replace, rep, None if at == DIR_CART else at - TEXT_AT)                  # (the art pass: S3's renamed monsters in its own text banks)
     room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
     rename_root(a, replace, rep, None if at == DIR_CART else at, 'all')  # (Rename characters: the names a build gives the cast)
+    jp_font_banks(rep, 'all', None, root_files, *[dirs[s]['files'] for s in ALL_SCENARIOS])     # (Japanese English text font: before the files are hashed once each)
     # every file once on the disc: the root's added files and each directory's own under one name each (a name two
     # directories hold with other bytes gets a disc name of its own, its records the directory's name)
     disc, by_hash, rename = dict(root_files), {}, {}
@@ -3664,6 +3687,7 @@ def image_all(a):
     near_on = zones_on and os.environ.get('BANKS_NEAR', '1') != '0'
     LY.S2_NEAR = s2_near_names(dirs, rename, root_files['_BANK2.BIN'], rep) if near_on else set()
     english_base(replace, 'S3', rep)
+    jp_font_banks(rep, 'all_s3', base_bin(a.base), replace)       # (Japanese English text font: S3's own banks)
     try:
         build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True,
                          layout=(LY.ORDER_ALL_NEAR if near_on else LY.ORDER_ALL_ZONES) if zones_on else True, hold=True)

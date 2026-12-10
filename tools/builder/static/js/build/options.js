@@ -21,7 +21,10 @@ export function settingsForm(m) {
     if (s.type === 'choice') {
       // (10 Dec 2026, notes row 8) every choice is a drop-down of the choices' own labels, whatever their number
       control = h('select', { id, class: 'input', onchange: e => set(s, e.target.value) },
-        s.choices.map(c => h('option', { value: c.value, selected: v(s) === c.value }, c.label || String(c.value))));
+        s.choices.map(c => h('option', { value: c.value, selected: v(s) === c.value, disabled: store.choiceAway(c) ? true : undefined }, c.label || String(c.value))));
+      const away = s.choices.filter(c => store.choiceAway(c));        // (10 Dec 2026, jf1) a choice that needs a disc: greyed out, and the page says why
+      if (away.length) return h('div', { class: 'field' }, h('label', { for: id }, s.label), control, s.help ? h('span', { class: 'help' }, s.help) : null,
+        away.map(c => h('span', { class: 'help warn' }, t('ui.options.choice_needs_linked', { choice: c.label || String(c.value), link: t('ui.options.link_jp_original') }))));
     } else if (s.type === 'int' || s.type === 'seed') {
       const rg = ((store.plan && store.plan.setting_ranges || {})[m.id] || {})[s.id] || {};   // the template's narrower range
       const lo = rg.min !== undefined ? Math.max(rg.min, s.min ?? rg.min) : s.min, hi = rg.max !== undefined ? Math.min(rg.max, s.max ?? rg.max) : s.max;
