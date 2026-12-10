@@ -21,7 +21,7 @@ CART_FN s32 cart_test_sum(const u8 *p, s32 n)
     return s;
 }
 
-/* The turn-end test (x13r2, 10 Dec 2026; table entry 7; it was X013's x013_cart_test, inlined into x013_turn_end: 350 bytes of a module with
+/* The turn-end test (x13r2, 10 Dec 2026; table entry 10, after x03r's 7-9; it was X013's x013_cart_test, inlined into x013_turn_end: 350 bytes of a module with
  * no room): the block's test function (entry 0) is called on the unit's first CART_TEST_BYTES record bytes from three places,
  * CART_TEST_LOOPS calls each, timed by the free-running timer (FRC 0xFFFFFE12, phi / 128 as SGL sets it) with the interrupts masked: the
  * cartridge's cached mirror (0x0242xxxx, the table's address), its cache-through mirror (0x2242xxxx: every fetch over the A-bus) and a copy

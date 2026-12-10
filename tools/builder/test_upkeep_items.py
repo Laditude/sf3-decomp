@@ -32,7 +32,7 @@ ITEMS = {
     'restored-friendships': ('planned', ['RESTORED_FRIENDSHIPS']),
     'combat-fast-load': ('available', ['COMBAT_FAST_LOAD']),
     'rename-characters': ('available', []),
-    'first-person-view': ('available', ['FIRST_PERSON_VIEW']),   # FP4 (round 89): available, off in every template
+    'first-person-view': ('available', ['FIRST_PERSON_VIEW']),   # FP4 (round 89): available; on by default in the Definitive templates since 10 Dec 2026 (N4)
 }
 for iid, (status, switches) in ITEMS.items():
     m = cat.items[iid]
@@ -49,13 +49,13 @@ env = {'discs': {s: {'state': 'ok', 'slot': s} for s in ('S1', 'S2', 'S3', 'PD')
 WATCH = {sw for _, (_, s) in ITEMS.items() for sw in s}
 EXPECT = {                                    # what the templates plan (2 Dec 2026, main 0de5cf4d)
     'base': set(),
-    'definitive': {'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'FIX_GAROSH_GROWTH', 'FIX_PD_YASHA_RULE', 'FIX_SPRITES',
+    'definitive': {'FIRST_PERSON_VIEW', 'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'FIX_GAROSH_GROWTH', 'FIX_PD_YASHA_RULE', 'FIX_SPRITES',
                    'JANE_PD_DATA', 'PD_FRIENDSHIP_RATES', 'RESERVES_IN_SHOPS', 'SCENE_REREAD_SKIP'},
-    'definitive-s1': {'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'FIX_GAROSH_GROWTH', 'RESERVES_IN_SHOPS', 'SCENE_REREAD_SKIP'},
-    'definitive-s2': {'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'SCENE_REREAD_SKIP'},
-    'definitive-s3': {'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'FIX_GAROSH_GROWTH', 'FIX_SPRITES', 'PD_FRIENDSHIP_RATES',
+    'definitive-s1': {'FIRST_PERSON_VIEW', 'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'FIX_GAROSH_GROWTH', 'RESERVES_IN_SHOPS', 'SCENE_REREAD_SKIP'},
+    'definitive-s2': {'FIRST_PERSON_VIEW', 'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'SCENE_REREAD_SKIP'},
+    'definitive-s3': {'FIRST_PERSON_VIEW', 'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'FIX_GAROSH_GROWTH', 'FIX_SPRITES', 'PD_FRIENDSHIP_RATES',
                       'SCENE_REREAD_SKIP'},
-    'definitive-pd': {'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'FIX_GAROSH_GROWTH', 'FIX_PD_YASHA_RULE', 'FIX_SPRITES',
+    'definitive-pd': {'FIRST_PERSON_VIEW', 'COMBAT_FAST_LOAD', 'DIFFICULTY_ALWAYS', 'ENEMY_STATUS', 'FIX_GAROSH_GROWTH', 'FIX_PD_YASHA_RULE', 'FIX_SPRITES',
                       'JANE_PD_DATA', 'PD_FRIENDSHIP_RATES', 'SCENE_REREAD_SKIP'},
 }
 for t, want in EXPECT.items():

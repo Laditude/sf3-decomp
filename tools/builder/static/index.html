@@ -24,21 +24,28 @@
   </a>
   <nav class="tabs" role="tablist" data-t-aria-label="ui.nav.sections">
     <a role="tab" href="#build" data-tab="build" data-t="ui.nav.build"></a>
+    <a role="tab" href="#install" data-tab="install" data-t="ui.nav.install" hidden></a>
+    <a role="tab" href="#config" data-tab="config" data-t="ui.nav.config" hidden></a>
+    <a role="tab" href="#profiles" data-tab="profiles" data-t="ui.nav.profiles" hidden></a>
+    <a role="tab" href="#characters" data-tab="characters" data-t="ui.nav.characters"></a>
     <a role="tab" href="#randomizer" data-tab="randomizer" data-t="ui.nav.randomizer"></a>
-    <a role="tab" href="#editors" data-tab="editors" data-t="ui.nav.editors"></a>
     <a role="tab" href="#discs" data-tab="discs"><span data-t="ui.nav.discs"></span> <span class="tab-dot" id="discs-dot" hidden></span></a>
     <a role="tab" href="#patch" data-tab="patch" data-t="ui.nav.patch"></a>
     <a role="tab" href="#settings" data-tab="settings" data-t="ui.nav.settings"></a>
   </nav>
   <div class="appbar-end">
+    <div id="pt-header-profile"></div>
     <span class="job-chip" id="job-chip" hidden></span>
     <button class="icon-btn" id="theme-btn" type="button" data-t-title="ui.nav.theme"></button>
   </div>
 </header>
 <main id="views">
   <section class="view view-build" id="view-build" data-tab="build" hidden></section>
+  <section class="view view-page" id="view-install" data-tab="install" hidden><div class="page"><div id="pt-tab-install"></div></div></section>
+  <section class="view view-build view-config" id="view-config" data-tab="config" hidden></section>
+  <section class="view view-page" id="view-profiles" data-tab="profiles" hidden><div class="page"><div id="pt-tab-profiles"></div></div></section>
+  <section class="view view-page" id="view-characters" data-tab="characters" hidden></section>
   <section class="view view-page" id="view-randomizer" data-tab="randomizer" hidden></section>
-  <section class="view view-editors" id="view-editors" data-tab="editors" hidden></section>
   <section class="view view-page" id="view-discs" data-tab="discs" hidden></section>
   <section class="view view-page" id="view-patch" data-tab="patch" hidden></section>
   <section class="view view-page" id="view-settings" data-tab="settings" hidden></section>

@@ -2,14 +2,20 @@
 // in a desktop window (pywebview, later) the native file dialogs come from the window's own API when it offers them.
 
 import { t } from './wording.js';
+// the server makes one token per run and puts it in index.html; every POST carries it (a POST without it is refused)
+const token = () => { const m = document.querySelector('meta[name="sf3-token"]'); return m ? m.content : ''; };
+// the store's hook: any /api/pc/ answer that carries pcapp's state ({installed: bool, ...}) updates platforms.pc (Next on a PC card follows it)
+let pcStateHook = null;
+export const setPcStateHook = fn => { pcStateHook = fn; };
 async function call(method, path, body) {
   const r = await fetch(path, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: method === 'POST' ? { 'Content-Type': 'application/json', 'X-SF3-Token': token() } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
   let data = null;
   try { data = await r.json(); } catch (e) { /* empty */ }
+  if (data && typeof data.installed === 'boolean' && path.startsWith('/api/pc/') && pcStateHook) pcStateHook(data);       // pcapp answered with its state
   if (!r.ok) throw new Error((data && data.error) || t('ui.app.the_builder_answered_status', { status: r.status }));
   return data;
 }
@@ -29,8 +35,8 @@ export async function pick(kind, start = '', title = '') {
 
 export const api = {
   state: () => get('/api/state'),
-  plan: selection => post('/api/plan', { selection }),
-  saveSettings: changes => post('/api/settings', changes),
+  plan: (selection, platform) => post('/api/plan', platform ? { selection, platform } : { selection }),
+  saveSettings: (changes, platform) => post('/api/settings', platform ? { ...changes, platform } : changes),
   discs: () => get('/api/discs'),
   disc: path => post('/api/disc', { path }),
   scan: folder => post('/api/scan', { folder }),
@@ -46,6 +52,6 @@ export const api = {
   detectEmulator: () => post('/api/emulator/detect'),
   play: (image, jump) => post('/api/play', { image, jump: !!jump }),
   scenes: discs => get('/api/scenes?discs=' + encodeURIComponent((discs || []).join(','))),
-  rename: selection => post('/api/rename', { selection }),
+  rename: (selection, platform) => post('/api/rename', platform ? { selection, platform } : { selection }),
   bootCheck: image => post('/api/bootcheck', { image }),
 };

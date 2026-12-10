@@ -3189,7 +3189,7 @@ ORIG(0x060860EC) void x013_friend_gain(s32 *out)
  * The log (CART_LOG, the block's header +16): 0 turn ends tested, 1-3 the three sums of the last, 4 turn ends where they
  * differed, 5-7 the ticks summed per place, 8 the stack copy's address, 9 the function's address, 10 turn ends without the
  * block, 11 the last unit. The sums are only logged: no game change. The PC: one plain call, its sum logged */
-/* (x13r2, 10 Dec 2026) The body is the code block's own function (cart_test.h cart_turn_test, table entry 7): X013 had no room for its
+/* (x13r2, 10 Dec 2026) The body is the code block's own function (cart_test.h cart_turn_test, table entry 10): X013 had no room for its
  * 350 bytes with the Extended Spells, Restored Friendships and Enemy Levelling beside it. What is left here: the call, and the count of
  * the turn ends that found no block */
 static inline __attribute__((always_inline)) void x013_cart_test(s32 unit, const u8 *r)
