@@ -52,6 +52,13 @@ assert collections.Counter(r['group'] for r in sound) == {'channels': 6, 'map_mu
 for k, v in W.items():
     if k.startswith('ui.config.'): assert 'nhanced' not in v, k
 
+# the Saturn's "In game" check: a Menu row is on the options pages 1 and 2; of the others only the items on page 3 are (decomp/include/config_page.h
+# CFG_HAS_CURSOR .. CFG_HAS_TOWN_*), whatever the 25 Nov table said (Enemy Movement Speed is build-time only)
+PAGE3 = {'faster-auto-cursor', 'colour-blind-colours', 'tp-walcuray-be-quiet', 'pd-battle-tints', 'friendship-counter', 'sort-hq-by-level', 'unbroken-music'}
+for r in sat:
+    if r['kind'] == 'menu': assert r['game'][0] == 1, r['key']
+    elif r['kind'] == 'feature': assert bool(r['game'][0]) == (r['item'] in PAGE3), (r['key'], r['game'])
+    else: assert r['game'][0] == 0, r['key']
 # D7: a Speed group holds Faster Automatic Cursor and the other in-game speed rows
 speed = [r.get('item') for r in rows if r['group'] == 'speed']
 assert speed == ['faster-auto-cursor', 'enemy-movement-speed'], speed
