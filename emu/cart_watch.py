@@ -26,14 +26,19 @@ FLAGS = 2 | 8 | 16 | 32 | 64          # coverage, master reads, slave coverage a
 CART_BASE, CART_SIZE = 0x02400000, 0x400000
 
 
-def cart_ranges():
-    """[(name, lo, hi)] of cart_map.h (cache-through addresses), the free tail included"""
+def cart_ranges(on=None):
+    """[(name, lo, hi)] of cart_map.h (cache-through addresses), the free tail included. ON: the build's switches (None: unknown). The
+    read cache's last 80 KB are the Extended characters' CHARS range with OPT_EXTENDED_CHARS (cex2) and the cache's own without it"""
     t = open(os.path.join(ROOT, 'decomp', 'include', 'cart_map.h'), encoding='utf-8').read()
     v = {k: int(x, 0) for k, x in re.findall(r'#define\s+(CART_\w+?)\s+(0x[0-9A-Fa-f]+)\b', t)}
     out = []
     for n in ('GFS_DIR', 'SPECIALS', 'SPELL_ROWS', 'SKILL_STATE', 'SKILL_TABLE', 'BATTLE', 'CODE'):
         out.append((n, v[f'CART_{n}_ADDR'], v[f'CART_{n}_ADDR'] + v[f'CART_{n}_BYTES']))
-    out += [('RC', v['CART_RC_ADDR'], v['CART_RC_END']), ('free tail', v['CART_RC_END'], v['CART_END'])]
+    if on is None or 'EXTENDED_CHARS' in on:
+        out += [('RC', v['CART_RC_ADDR'], v['CART_CHARS_ADDR']), ('CHARS', v['CART_CHARS_ADDR'], v['CART_CHARS_ADDR'] + v['CART_CHARS_BYTES'])]
+    else:
+        out += [('RC', v['CART_RC_ADDR'], v['CART_FREE_ADDR'])]
+    out += [('free tail', v['CART_FREE_ADDR'], v['CART_END'])]
     return out
 
 
@@ -63,7 +68,7 @@ def image_switches(args, explicit=None):
 def forbidden(on):
     """[(name, lo, hi)] the map's ranges no switch that is on owns (all of them when the switches are unknown)"""
     own = cart_owners()
-    return [(n, a0, a1) for n, a0, a1 in cart_ranges() if not (on and any(w in on for w in own.get(n, [])))]
+    return [(n, a0, a1) for n, a0, a1 in cart_ranges(on) if not (on and any(w in on for w in own.get(n, [])))]
 
 
 def runs(bits, lo, hi):
@@ -175,7 +180,7 @@ def main():
             lines = [f'cart watch: {st["f"]} frames, script {os.path.basename(script)} {" ".join(sys.argv[1:])}, exit {rc}',
                      'range                         master-read  slave-read  DMA-read     written  executed']
             res = {}
-            for name, a0, a1 in cart_ranges():
+            for name, a0, a1 in cart_ranges(on):
                 o0, o1 = (a0 & 0x0FFFFFFF) - CART_BASE, (a1 & 0x0FFFFFFF) - CART_BASE
                 c = [count(rd[0], o0, o1), count(rd[1], o0, o1), count(rd[2], o0, o1), count(wr, o0, o1), count(ex, o0, o1)]
                 res[name] = dict(lo=a0, hi=a1, master=c[0], slave=c[1], dma=c[2], written=c[3], executed=c[4])
