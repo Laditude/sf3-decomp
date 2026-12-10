@@ -7,6 +7,7 @@ KNOWN_VERSIONS = (1,)
 HERE = os.path.dirname(os.path.abspath(__file__))
 CALLS = []                     # (hook name, arguments): read by the test
 CTX = {}
+STATE = {'installed': False, 'install': None}     # pcapp's state: installed is false until the PC install exists
 
 
 class Refused(RuntimeError):
@@ -35,7 +36,17 @@ def attach(ctx):
 
     def state(st):
         CALLS.append(('state',))
-        return {'installed': False, 'install': None}
+        return dict(STATE)
+
+    def get_state(method, body, query, headers):
+        CALLS.append(('get_state', method))
+        return 200, dict(STATE)
+
+    def open_install(method, body, query, headers):          # the real one opens the installer; the stub sets the flag from the body
+        CALLS.append(('open_install', method, body))
+        if method == 'POST' and token and headers.get('X-SF3-Token') != token: return 403, {'error': 'no token'}
+        if isinstance(body, dict) and 'installed' in body: STATE['installed'] = bool(body['installed'])
+        return 200, dict(STATE)
 
     def names(selection):
         CALLS.append(('names', selection))
@@ -53,5 +64,5 @@ def attach(ctx):
     def words():
         return {'file': None, 'over': {'stub.over_key': 'PC text'}, 'own': {'launcher.stub': 'own text'}}
 
-    return {'routes': {'/api/pc/ping': ping, '/api/pc/boom': boom}, 'plan': plan, 'state': state, 'wording': words, 'names': names,
+    return {'routes': {'/api/pc/ping': ping, '/api/pc/boom': boom, '/api/pc/state': get_state, '/api/pc/open-install': open_install}, 'plan': plan, 'state': state, 'wording': words, 'names': names,
             'save_selection': save_selection, 'pick': pick, 'static': os.path.join(HERE, 'static')}
