@@ -832,6 +832,15 @@ def run(a):
                 # itself, being one of the port and data tools the cache stamps hash (b2026a26 tried, reverted)
                 if jenv is not env and not env.get('SF3_DISC'):
                     jenv['SF3_DISC'] = os.path.join(os.path.dirname(os.path.normpath(WORK)), 'SF3Sync', 'GS-9203_V1.001.bin')
+                # (10 Dec 2026: C: filled to 0 MB; build.py's space check read C:'s free space and openpyxl saves truncated)
+                # every job's TEMP/TMP is a folder of its own beside the queue's temp folder (D: here), never C:'s %TEMP%
+                if os.environ.get('SF3_JOBQ_TMP'):
+                    jt = os.path.join(os.environ['SF3_JOBQ_TMP'], 'jobtmp', j['name'])
+                    try:
+                        os.makedirs(jt, exist_ok=True)
+                        jenv = dict(jenv, TEMP=jt, TMP=jt)
+                    except OSError:
+                        pass
                 try:
                     p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=jenv, stdout=lf,
                                          stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)

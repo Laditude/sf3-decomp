@@ -208,6 +208,14 @@ BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_
                       'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C', 'SPECIALS_TABLE'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
                                              # the answer's line, 26 Nov 2026, round 39)
+# switches whose DATA a build step makes beyond the C (a build made with the switch on differs in data from one made with it off, though the C
+# is a run-time test or the same): a launcher or installer that turns one of these on for an install made without it has to say so (SF3PC's
+# launcher warns from this list; review rev3 P3, 10 Dec 2026). A sibling of BUILD_STEP_SWITCHES, which only exempts switches no C tests from
+# the check above; these may be C-tested too. POISON_ELEMENT: the ninth (Poison) icon, the monster rows' and X019 records' Poison
+# resistance, the relink-time poison pass (tools/builder/banks_build.py poison_modules); ROGAN_JOINS: S2 X5BTL63's lines 0x9B9 / 0x9BA
+# (tools/text/added_lines.py), his class rows and the relink-time rogan pass (rogan_modules); SPECIALS_RAM / SPECIALS_CART: the specials block's
+# layout (tools/data/specials_block.py), baked at setup from the switches
+BUILD_DATA_SWITCHES = {'POISON_ELEMENT', 'ROGAN_JOINS', 'SPECIALS_RAM', 'SPECIALS_CART'}
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
 WORDING_LINES = ('changes', 'known_issues')                  # a list: one line per entry
 STRAY_FIELDS = ('name', 'summary', 'description', 'changes', 'notes', 'known_issues', 'target_notes')
