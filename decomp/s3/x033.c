@@ -11,6 +11,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: BANK_ACTIVE (PD_START_PROMOTED) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "save_global.h"   /* OPT_SAVE_UNIFIED: SF3GLOBAL's options for a new campaign (stage i) */
+#include "config_page.h"   /* OPT_CFG_START_*: the options a new game starts with (x033_new_game, x033_cfg_start) */
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
 #include "skill_state.h"   /* OPT_SKILL_TREE: sk_gained (+1 point a level through EXP) */
 
@@ -63,6 +64,15 @@ ORIG(0x06078054) u8 *x033_exp_check_(s32 c)
 ORIG(0x06078068) s16 *x033_weapon_exp_(s32 c)
 {
     return x033_weapon_exp(c);
+}
+
+/* (CF1, 10 Dec 2026) a start value V into the event-flag field K of the options pages' new rows (config_page.h CFG_F_*: byte,
+ * width, shift; the field holds V + 1, 0 the build's default) */
+static inline __attribute__((always_inline)) void x033_cfg_start(u32 k, s32 v)
+{
+    u8 *b = CFG_FLAGS + (k >> 8);
+    u32 w = k >> 4 & 15, sh = k & 15;
+    *b = (u8)((*b & ~(((1u << w) - 1) << sh)) | ((u32)(v + 1) << sh));
 }
 
 /* export 0, a new game: the 60 characters' names (message 0x13A + c, 14 characters at most); the starting force
@@ -143,21 +153,47 @@ ORIG(0x0607807C) void x033_new_game(void)
     MEM16(GS + 0x10C) = 32;
     MEM16(GS + 0x10E) = 16;
     MEM16(GS + 0x110) = 0x800;
-    GS[0xFC] = 2;
+    GS[0xFC] = OPT(CFG_START_MSG_SPEED);            /* (options.h CFG_START_*: the Config page's starting values; the defaults are the original's constants) */
     GS[0x11E] = 0;
-    GS[0x11D] = 1;
-    GS[0xFB] = 1;
-    GS[0xFA] = 1;
-    GS[0x11B] = 1;
-    GS[0xF5] = 12;
-    GS[0xF6] = 8;
-    GS[0xF8] = 1;
-    GS[0xF9] = 8;
+    GS[0x11D] = OPT(CFG_START_BTL_GUIDE);
+    GS[0xFB] = OPT(CFG_START_BTL_MSG);
+    GS[0xFA] = OPT(CFG_START_SND_VOICE);
+    GS[0x11B] = OPT(CFG_START_AUTO_ANGLE);
+    if (!OPT(CFG_START_AUTO_ANGLE))
+        x002_flag_set(0x125);                       /* (X018's rule: Auto Camera off sets flag 0x125; the original's 1 leaves it) */
+    GS[0xF5] = OPT(CFG_START_WIN_COLOUR);
+    GS[0xF6] = OPT(CFG_START_WIN_BRIGHT);
+    GS[0xF8] = OPT(CFG_START_MSG_SHADOW);
+    GS[0xF9] = OPT(CFG_START_WIN_TRANS);
     GS[0x119] = -1;
     if (MEM32(MEM32(0x06004F10) + 16) & 0x200)
         GS[0xFD] = 0;
     else
         GS[0xFD] = 1;
+    if (OPT(CFG_START_SND_CHANNEL))
+        GS[0xFD] = OPT(CFG_START_SND_CHANNEL) - 1;  /* (0 the Saturn's own setting, else Mono 1, Stereo 2, Mute 3) */
+    /* the pages' new rows hold value + 1 in their field, 0 the build's default (config_page.h): only a start other than the
+     * default is written (a build with no choice keeps the cleared field, so this code is gone from it) */
+    if (OPT(CFG_START_TEXT_PAUSE) != CFG_DEF_TEXT_PAUSE)
+        GS[CFG_B_D] = (GS[CFG_B_D] & 0xF0) | (OPT(CFG_START_TEXT_PAUSE) + 1);
+    if (OPT(CFG_START_BTL_SKIP) != CFG_DEF_BATTLE_SKIP)
+        x033_cfg_start(CFG_F_BATTLE_SKIP, OPT(CFG_START_BTL_SKIP));
+    if (OPT(CFG_START_SMART_TARGET) != CFG_DEF_SMART_TARGET)
+        x033_cfg_start(CFG_F_SMART_TARGET, OPT(CFG_START_SMART_TARGET));
+    if (OPT(CFG_START_AUTO_ZOOM) != CFG_DEF_AUTO_ZOOM)
+        x033_cfg_start(CFG_F_AUTO_ZOOM, OPT(CFG_START_AUTO_ZOOM));
+    if (OPT(CFG_START_AUTO_ORIENT) != CFG_DEF_ORIENTATE)
+        x033_cfg_start(CFG_F_ORIENTATE, OPT(CFG_START_AUTO_ORIENT));
+    if (OPT(CFG_START_SKY_TINT) != CFG_DEF_SKY_TINT)
+        x033_cfg_start(CFG_F_SKY_TINT, OPT(CFG_START_SKY_TINT));
+    if (OPT(CFG_START_TINT_STR) != CFG_DEF_STRENGTH)
+        x033_cfg_start(CFG_F_STRENGTH, OPT(CFG_START_TINT_STR));
+    if (OPT(CFG_START_SND_BATTLE) != CFG_DEF_SOUNDS)
+        x033_cfg_start(CFG_F_BATTLE_SOUNDS, OPT(CFG_START_SND_BATTLE));
+    if (OPT(CFG_START_SND_MENU) != CFG_DEF_SOUNDS)
+        x033_cfg_start(CFG_F_MENU_SOUNDS, OPT(CFG_START_SND_MENU));
+    if (OPT(CFG_START_SND_MAP) != CFG_DEF_SOUNDS)
+        x033_cfg_start(CFG_F_MAP_SOUNDS, OPT(CFG_START_SND_MAP));
 #if OPT_SAVE_UNIFIED
     if (MEM32(0x060C0100) == SG_X039_STUB)
         sg_apply();                     /* (stage i) SF3GLOBAL's options (X039), once x002_main has read the file (the

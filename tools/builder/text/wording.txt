@@ -2335,6 +2335,7 @@ ui.config.show_in_development	Show in development
 ui.config.show_in_mods	Show in Mods
 ui.config.tab_count	PC · {name}
 ui.config.value_help_saturn	On the Saturn the builder decides only whether the row is on the game's menu; the value is the game's own (a new game's default, then each save's).
+ui.config.value_help_start	A new game starts with this value. You can still change it in the game's options as always.
 ui.discs.a_folder_with_your_disc_images	A folder with your disc images
 ui.discs.an_original_japanese_disc_unless_the	An original Japanese disc: unless the English translation is linked (below), it builds in Japanese. Identified only for now.
 ui.discs.and_more_more	and {more} more
