@@ -495,6 +495,12 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .tpl-sec.lit .tpl-sec-h { color: var(--gold); }
 .link-head { display: flex; gap: 20px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
 .link-head-l { flex: 1 1 220px; min-width: 0; }
+.wiz-langslot { flex: 1 1 auto; min-width: 0; }
+.wiz-langhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; }
+.wiz-lh-text { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.wiz-lh-voice { flex-wrap: wrap; gap: 4px 12px; }
+.wiz-lh-voice .lf-voice-c { gap: 12px; }
+.wiz-langhead[hidden], .wiz-langslot[hidden], .wiz-lang[hidden] { display: none; }
 .lang-block { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 36px; margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .lang-block h4.gold { margin: 0 8px 0 0; }
 .lang-block .lang-row { display: flex; align-items: center; gap: 10px; }

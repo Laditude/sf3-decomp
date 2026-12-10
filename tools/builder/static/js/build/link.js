@@ -207,25 +207,29 @@ export function mountLink(page) {
     });
   }
 
-  // the text and voice languages, in one row under the panel's heading (10 Dec 2026, the owner: spread across the header, not packed at the right). The voice choice is the translation's Option "Voice language
-  // priority", saved like any mod Option; greyed with its reason while the patch folder is not linked
-  function languageBlock() {
+  // the text and voice languages, in one compact line in the page header (10 Dec 2026, the owner: spread across the header so the disc fields
+  // are not pushed down). view.js places `head` in the wiz-head and shows it on this step only. The voice choice is the translation's Option
+  // "Voice language priority", saved like any mod Option; greyed with its reason while the patch folder is not linked
+  const head = h('div', { class: 'wiz-langhead', hidden: true });
+  function renderHead() {
+    if (!store.catalog) return;
     const lang = textLanguage();
     const p = store.discs && store.discs.patch;
     const linked = !!(p && p.state === 'ok');
     const tr = store.item('translation');
     const vs = tr && (tr.settings || []).find(x => x.id === 'voice_language');
     const cur = store.voiceLanguage();
-    return h('div', { class: 'lang-block' },
-      h('h4', { class: 'gold' }, t('ui.link.text_language')),
-      h('div', { class: 'lang-row' },
-        h('span', { class: 'lang-flag ' + lang.code.toLowerCase(), 'aria-hidden': 'true' }, lang.code),
-        h('div', null, h('b', null, lang.label), h('div', { class: 'small muted' }, lang.note))),
-      vs ? h('div', { class: 'lf-voice' + (linked ? '' : ' off'), role: 'radiogroup', 'aria-label': vs.label },
-        h('div', { class: 'lf-voice-h' }, vs.label + ':'),
-        h('div', { class: 'lf-voice-c' }, vs.choices.map(c => h('label', { class: 'check' },
+    const needs = t('ui.link.voice_needs_the_translation_folder');
+    const focus = document.activeElement && head.contains(document.activeElement) && document.activeElement.dataset && document.activeElement.dataset.k;
+    clear(head,
+      h('span', { class: 'wiz-lh-text', title: lang.note },
+        h('span', { class: 'lang-flag ' + lang.code.toLowerCase(), 'aria-hidden': 'true' }, lang.code), h('b', null, lang.label)),
+      vs ? h('div', { class: 'lf-voice wiz-lh-voice' + (linked ? '' : ' off'), role: 'radiogroup', 'aria-label': vs.label, title: linked ? t('ui.link.the_chosen_language_is_used_a') : needs },
+        h('span', { class: 'lf-voice-h' }, t('ui.link.voice_priority_head')),
+        h('span', { class: 'lf-voice-c' }, vs.choices.map(c => h('label', { class: 'check' },
           h('input', { type: 'radio', name: 'voice-language', checked: cur === c.value, disabled: !linked || undefined, dataset: { k: 'voice:' + c.value }, onchange: () => store.setSetting('translation', 'voice_language', c.value) }), c.label))),
-        h('div', { class: 'lf-detail' }, linked ? t('ui.link.the_chosen_language_is_used_a') : t('ui.link.voice_needs_the_translation_folder'))) : null);
+        linked ? null : h('span', { class: 'small muted' }, needs)) : null);
+    if (focus) { const f = head.querySelector(`[data-k="${CSS.escape(focus)}"]`); if (f) f.focus(); }
   }
 
   function folderPanel() {
@@ -236,7 +240,6 @@ export function mountLink(page) {
           h('p', { class: 'small muted lead-s' }, (t('ui.link.the_builder_reads_the_game_from') + ' '),
             h('a', { href: '#discs' }, t('ui.link.look_for_discs_in_a_folder')))),
         ),
-      languageBlock(),
       ['S1', 'S2', 'S3', 'PD'].map(discField),
       patchField(),
       h('hr', { class: 'wiz-rule' }),
@@ -247,6 +250,7 @@ export function mountLink(page) {
   }
 
   ['catalog', 'discs', 'plan', 'selection'].forEach(ev => store.on(ev, render));
+  ['catalog', 'discs', 'selection'].forEach(ev => store.on(ev, renderHead));
   // turning developer items off while a developer template is chosen moves to the first ordinary template
   store.on('developer', () => {
     const p = store.templateItem();
@@ -254,5 +258,6 @@ export function mountLink(page) {
     render();
   });
   render();
-  return { onShow: render };
+  renderHead();
+  return { onShow: render, head };
 }
