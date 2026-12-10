@@ -197,12 +197,27 @@ are equal and this number says only that the loop costs about 13 cycles a byte. 
 in this model, whatever the place. **The real cartridge's cost is NOT measured** (no hardware): phase 3 must count the record reads
 of a turn and, if the A-bus proves slow, copy the hot fields of the units in battle into work RAM at the deploy (a local change in X012).
 
-**Read cache (the owner's load-time priority; cex3, 10 Dec 2026):** with the switch the ring is 80 KB shorter (3,637,248 B against
-3,719,168 B, 2.2 %). The 150,000-frame story run (S3 from a new game, 29 battles planned, the first four fought) fills 24 MB, so the ring
-wraps in both builds and the smaller one evicts earlier. The control-against-on numbers (hits, fills, bytes filled, the extra fills
-the smaller ring causes) are in `D:/SF3Sync/runs/cex3/compare.txt` and in the handover `2026-12-10_cex3_handover.md`; they are to be copied here
-when the control run has finished (the recorder's first numbers, cex2, read the cartridge at the wrong base for the first 27,000 frames
-and are void; the ones that remain valid are the later samples).
+**Read cache (the owner's load-time priority; cex3, cex4, 10 Dec 2026):** with the switch the ring is 80 KB shorter (3,637,248 B against
+3,719,168 B, 2.2 %; 96 entries against 61 at the end of the run, which counts valid entries, not capacity). Two 150,000-frame story runs
+(S3 from a new game on the Definitive image, control = `RAMCART_CACHE` + `CART_CODE`, `cart-code-control`, against the same with
+`EXTENDED_CHARS`), logic compared as aligned state sequences (`emu/char_ext_play.py compare`):
+- **Frames 0 to about 52,600 (the first 341 settled states, up to the second battle's start): the logic is the same states in the same order.**
+  The first mismatch the old strict compare reported (state 9, frame 994) is a recorder fault, not logic: during the boot's start-row loop
+  (frames 992-1003, about six records a frame) a frame ends a few cycles earlier in the build with one more test in `x002_record`, so the record cut
+  by the frame boundary holds other partial values (record 8's byte +0x16: 15 against 14); the next frame both are the same. Timing.
+- **From frame 52,636 (B) / 52,715 (A) the runs part, and it is RNG.** At the second battle's start the first difference is 8 bytes of the game state
+  (0x06030C81 step 2): the same eight values (132, 32, 131, 7, 40, 133, 134, 31) in another order, a random shuffle. The seeds (0x060FFF3C) differ at
+  the same frame because B reaches the battle 79 frames earlier (the field walk, 42,058 against 42,138, is the timing shift, which is the memory rule's
+  timing: fine). Later battles, their length and the story's route then differ, so nothing after is a like-for-like count.
+  A run with SGL's random replaced by a call counter from frame 1,100 (`--counter-rng`) parts earlier, at the first battle (frame about 28,000):
+  the field's idle code also draws a number per frame, so the nth call is not the same call in both. It does not isolate the seed here; kept as a
+  recorder option only.
+- **The read cache, on the stretch where both runs are the same path (to frame 51,000):** hits 192 / 192, fills 147 / 147, bytes filled 6,714,036 /
+  6,714,036: **no extra fill from the 80 KB smaller ring**, although the ring had wrapped once (the write points differ by exactly 81,920 B).
+  After frame 52,600 (different battles) fills B minus A run from -45 to +23 a sample and end at 528 / 510 (first pair of runs: negative) and 491 / 496
+  (counter-RNG pair: positive): path noise of different fights, not a cost of the ring. The ring would have to be measured on one fixed battle sequence
+  (a save state and the same random seed) to give a number for a long run; not done.
+- Files: `compare_final.txt` and the `record.json` files are at `P:\Projects\Modding - SF3 Project\WorkingFiles\decomp\cex4\`.
 
 ### 2.4 The force nibbles, the friendship triangle and the save
 
