@@ -2168,15 +2168,16 @@ def banks(a):
     rows33 = b''
     while bd[p] != 0xFF: rows33 += bd[p:p + 32]; p += 32
     rows33 = bytearray(rows33)
-    if 'SINGLE_WEAPON' in on_switches():             # (3 Dec 2026, Single Weapon) start weapons of another type than the drawn one, in the disc's own ids
-        sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
-        import single_weapon
-        kit = single_weapon.apply_to_rows(rows33, int(on_switches()['SINGLE_WEAPON']), SCEN, open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read(), bytes(x33), 0x1030)
-        rep.append(f"Single Weapon: {len(kit)} of {SCEN}'s start weapons replaced by the cheapest of the character's drawn type (class rows of S3's X033)")
     # their item words (+4-+0xB) with the registry's ids
     for k in range(0, len(rows33), 32):
         for f in range(4, 12, 2):
             struct.pack_into('>H', rows33, k + f, item_word(struct.unpack_from('>H', rows33, k + f)[0]))
+    if 'SINGLE_WEAPON' in on_switches():             # (3 Dec 2026, Single Weapon; 10 Dec swg2: after the item words' ids, the port's rows hold SF3X's 0x1D0+ that the native table lacks) start weapons of another type than the drawn one, in the disc's own ids
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+        import single_weapon
+        kit = single_weapon.apply_to_rows(rows33, int(on_switches()['SINGLE_WEAPON']), SCEN, open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read(), bytes(x33), 0x1030,
+                                         extra_items=item_rows(), extra_first=ITEM_FIRST)
+        rep.append(f"Single Weapon: {len(kit)} of {SCEN}'s start weapons replaced by the cheapest of the character's drawn type (class rows of S3's X033)")
     rows33 = bytes(rows33)
     old = s3x33[at:]
     room = next(k for k in range(0, 60 * 32 + 1, 32) if old[k] == 0xFF)
