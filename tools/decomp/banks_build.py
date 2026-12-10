@@ -969,6 +969,8 @@ def layer(a):
             ids += [f for f in OPT_FLAGS.split() if f == '-DBANK_SYNC=1']      # (the Synchronology's switches: SYNC)
         # the switches the layer itself reads (19 Nov 2026: per-bank battle numbering, OPT_BANK_BATTLES); none else
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_BATTLES=')]
+        # (PWC1, 10 Dec 2026) per-scenario window colours: the switch and the four scenarios' start colours (banks.h BANK_START_COLOUR)
+        ids += [f for f in OPT_FLAGS.split() if f.startswith(('-DOPT_SCENARIO_COLOURS=', '-DOPT_CFG_START_WIN_COLOUR_'))]
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version
         # word (banks.c bank_reset), which X032's file menus take the scenario digit from (S3's X033 ran the boot's new game)
         if own_title() and 'standalone' not in SC and 'SAVE_UNIFIED' in on_switches():
