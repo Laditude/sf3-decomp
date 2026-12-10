@@ -75,13 +75,15 @@ def record(out, args):
     # cex4: --counter-rng F (SGL's random replaced by a call counter from frame F, emu/lockstep.py counter_rng: the nth call of a run draws the
     # same number whatever frame it falls in), --seed-every N (1ST's random seed 0x060FFF3C kept every N frames), --window A:B (the logic
     # bytes, zlib'd, kept at every change in frames A..B, with the seed): what the divergence of two runs is made of
-    cr = wa = wb = se = None
+    cr = wa = wb = se = pr = None
+    rec['probe'] = []
     args = list(args)
-    for opt in ('--counter-rng', '--seed-every', '--window'):
+    for opt in ('--counter-rng', '--seed-every', '--window', '--probe'):
         if opt in args:
             i = args.index(opt); v = args[i + 1]; del args[i:i + 2]
             if opt == '--counter-rng': cr = int(v)
             elif opt == '--seed-every': se = int(v)
+            elif opt == '--probe': pr = tuple(int(x) for x in v.split(':'))
             else: wa, wb = (int(x) for x in v.split(':'))
     _run = LH.Host.run
 
@@ -106,6 +108,19 @@ def record(out, args):
             if cr is not None and st['f'] == cr:
                 import lockstep
                 lockstep.counter_rng(self)
+            if pr and pr[0] <= st['f'] <= pr[1]:     # --probe A:B:STEP (cex4): the field menu byte every frame; work RAM-H 0x06000000-0x06100000 every STEP frames, kept as the words that changed since the sample before
+                rec['probe'].append((st['f'], self.read(0x060304BB, 1)[0], None))
+                if st['f'] % pr[2] == 0:
+                    cur = self.read(0x06000000, 0x100000)
+                    prev = st.get('prev')
+                    if prev is not None:
+                        ch = []
+                        for o in range(0, 0x100000, 1024):
+                            if cur[o:o + 1024] != prev[o:o + 1024]:
+                                for w in range(o, o + 1024, 4):
+                                    if cur[w:w + 4] != prev[w:w + 4]: ch.append((0x06000000 + w, int.from_bytes(cur[w:w + 4], 'big')))
+                        rec.setdefault('pchg', []).append((st['f'], ch[:6000], len(ch)))
+                    st['prev'] = cur
             if se and st['f'] % se == 0: rec['seeds'].append((st['f'], self.read(0x060FFF3C, 4).hex(), self.read(0x06029A18, 4).hex()))
             try:
                 crc = 0
