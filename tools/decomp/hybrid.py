@@ -19,6 +19,9 @@ doesn't define is refused. With none on, the build is the Base one (30 Oct 2026;
 (PACK below; pack_slots()). The report marks those functions "-> moved ADDR".
 """
 import os, re, sys, struct, shutil, argparse, subprocess, tempfile, collections
+if os.environ.get('SF3_HANG_DUMP'):          # (stacks of a stuck process: hangdump.py; no effect otherwise)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import hangdump
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
