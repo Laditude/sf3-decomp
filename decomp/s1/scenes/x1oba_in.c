@@ -1,6 +1,7 @@
 /* X1OBA_IN.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "map_header.h"   /* MAPHDR_S12: the header offsets the original code names, on the converted maps (wtr1) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -550,8 +551,8 @@ ORIG(0x0605EC90) void f_0605EC90(void)
   iVar1 = x002_flag_test(0x38c);
   if (iVar1 == 0) {
     x006_light_set_vector
-              ((int)*(short *)((*(byte *volatile *)0x060613E4) + 0x44) << 0x10,
-               (int)*(short *)((*(byte *volatile *)0x060613E4) + 0x46) << 0x10,0x8000000);
+              ((int)*(short *)((*(byte *volatile *)0x060613E4) + MAPHDR_S12(0x44)) << 0x10,
+               (int)*(short *)((*(byte *volatile *)0x060613E4) + MAPHDR_S12(0x46)) << 0x10,0x8000000);
     iVar1 = pipe_r0;
   }
   (*(volatile u16 *)0x060613E8) = 0xe000;

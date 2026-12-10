@@ -2791,8 +2791,12 @@ def link_scenes(scenes, rep):
         has = [d[12 * k:12 * k + 8] == STUB for k in (40, 41, 42, 43, 44)]
         if p and (not has[0] or any(has[1:]) != (not short) or len(set(has[1:])) != 1):
             sys.exit(f'{x1}: battle file slots 40-44 {has}, the battle block says ' + ('40 the last' if short else 'all'))
+    sys.path.insert(0, HERE)
+    import hdrfix
+    hdr_n, hdr_files, hdr_left = 0, 0, []
     for n, p in scenes.items():
-        kept = S1_KEPT_ITEM_SITES.get(x1_of.get(n), ()) if SCEN == 'S1' and os.sep + 'relink' + os.sep not in p else ()
+        relinked = os.sep + 'relink' + os.sep in p
+        kept = S1_KEPT_ITEM_SITES.get(x1_of.get(n), ()) if SCEN == 'S1' and not relinked else ()
         if kept:                                   # S1 item ids in original code a packed file keeps (its C's
             d = bytearray(open(p, 'rb').read())    # BANK_ITEM_S1 isn't compiled there): the pool word, checked
             for at in kept:
@@ -2807,6 +2811,11 @@ def link_scenes(scenes, rep):
             open(p, 'wb').write(d)
             out[n] = p
         d = bytearray(open(p, 'rb').read())
+        fixed = ()
+        if not relinked and SCEN in ('S1', 'S2'):    # (wtr1, 10 Dec 2026) the light vector's reads in original code a packed file keeps
+            d2, fixed, left = hdrfix.patch(bytes(d))   # (the S2-layout +0x44/46/48; the C names the converted maps' +8: map_header.h)
+            if fixed: d, hdr_n, hdr_files = bytearray(d2), hdr_n + len(fixed), hdr_files + 1
+            hdr_left += [f'{x1_of.get(n, n)} {a:08X}' for a in left]
         w = cart_words(p)
         for o, v in w:
             if v in to:
@@ -2814,10 +2823,13 @@ def link_scenes(scenes, rep):
         # the treasure rows' S1 items (the event table, header +0x0C) with the registry's ids
         k = port_items.remap_treasure(d, 0x0605E000, {a: b for a, b in ITEM_REMAP.items()})
         if k: treasure[n] = k
-        if not any(v in to for o, v in w) and not k and not kept: continue
+        if not any(v in to for o, v in w) and not k and not kept and not fixed: continue
         q = os.path.join(d_out, n)
         open(q, 'wb').write(d)
         out[n] = q
+    if hdr_n or hdr_left:
+        rep.append(f'{SCEN} scene files: {hdr_n} map-header light reads in original code moved to the converted maps offsets, '
+                   f'{hdr_files} files (hdrfix.py)' + (f'; reads of the old offsets in a form it does not patch: {hdr_left}' if hdr_left else ''))
     rep.append(f'{SCEN} scene files linked: {len(out)} files, ' + ', '.join(f'{v:08X} -> {to[v]:08X} x{c}'
                                                                       for v, c in sorted(count.items()))
                + f'; treasure rows with {SCEN}\'s own items to the registry\'s ids: {treasure}')
