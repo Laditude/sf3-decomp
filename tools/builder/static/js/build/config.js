@@ -36,7 +36,18 @@ const help = r => rowT(r, 'help');
 const catName = id => t('ui.config.cat.' + id);
 const groupName = id => t('ui.config.group.' + id);
 const settingsOf = r => (itemOf(r) && itemOf(r).settings) || [];
-const gameFlag = r => !!(r.game || [])[isPC() ? 1 : 0];
+// (10 Dec 2026, the owner's PC rule of 25 Nov: the PC's in-game menu holds every option the program can change safely during play) `game` is the Saturn flag only
+// (1: the row has an in-game options row on the Saturn when its item is in the build). The PC's flag is never stored: it is derived from the plan's switch classes
+// (plan.switch_classes {switch: 'live' | 'on_load' | ...}, supplied by pcapp): a row is in the PC's in-game menu when any switch of its item (or its start switch) is Live or On load;
+// the PC's own machine-setting rows (kind 'pc') are changed during play by their nature
+const LIVE = new Set(['live', 'on_load', 'on load', 'onload']);
+const pcGameFlag = r => {
+  if (r.kind === 'pc') return true;
+  const m = itemOf(r), classes = (store.plan && store.plan.switch_classes) || {};
+  const names = [...((m && m.switches) || []), ...Object.values((m && m.setting_switches) || {}).map(v => v && v.switch).filter(Boolean), ...(r.start_switch ? [r.start_switch] : [])].map(x => String(x).split('=')[0]);
+  return names.some(n => LIVE.has(String(classes[n] || '').toLowerCase()));
+};
+const gameFlag = r => (isPC() ? pcGameFlag(r) : !!r.game);
 // the rows of this platform: the PC's own rows only on PC
 const rowsHere = () => cfg().rows.filter(r => isPC() || !r.pc_only);
 // "In development": a planned item (built-in ones are not), a PC row that is planned, or a row the PC doesn't have yet
@@ -223,7 +234,7 @@ export function mountConfig(page) {
   // Base | Definitive | Custom: the highlighted box marks the active choice
   function renderTop() {
     const name = (store.templateItem() || {}).name || '';
-    clear(topBox, [['base', 'ui.config.b_base', 'ui.config.b_base_tip'], ['definitive', 'ui.config.b_definitive', 'ui.config.b_definitive_tip'], ['custom', 'ui.config.b_custom', 'ui.config.b_custom_tip']].map(([id, w, tip]) => {
+    clear(topBox, [['base', 'ui.config.b_base', 'ui.config.b_base_tip'], ['definitive', 'ui.config.b_definitive', 'ui.config.b_definitive_tip'], ['enhanced', 'ui.config.b_enhanced', 'ui.config.b_enhanced_tip'], ['custom', 'ui.config.b_custom', 'ui.config.b_custom_tip']].map(([id, w, tip]) => {
       const on = store.configPreset === id;
       return h('button', { class: 'sb' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), title: t(tip, { name }), dataset: { preset: id, fk: 'preset:' + id },
         onclick: () => { store.setConfigPreset(id); } }, on ? cursor(true) : null, T(t(w), on ? 'c-w' : 'c-d'));

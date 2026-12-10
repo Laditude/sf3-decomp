@@ -50,6 +50,20 @@ assert p['template'] == 'base-edition' and 'weapon-xp' not in p['on'] and 'fix-c
 r = it['base']
 assert r['name'] == 'Reference (Scenario 3)' and r['developer'] and r['recipe'] == 's3-base' and r['accepts'] == 'none'
 
+# ---- BE1: Base skips the Mods step (and so do its standalones); BE2: the Config bar has Enhanced
+assert b['skip_steps'] == ['mods'] and not d.get('skip_steps') and not e.get('skip_steps')
+assert all(it[f'base-edition-{sc}']['skip_steps'] == ['mods'] and not it[f'enhanced-{sc}']['skip_steps'] for sc in ('s1', 's2', 's3', 'pd'))
+assert "skipsStep(step)" in open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read() and 'skipsStep' in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
+assert "['enhanced', 'ui.config.b_enhanced'" in open(os.path.join(HERE, 'static', 'js', 'build', 'config.js'), encoding='utf-8').read()
+
+# ---- ED1: Base on PC; OS1R: the step.launch point; CFG game flag is the Saturn flag only
+st=open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read()
+assert "pcOffered(id) { return ['definitive', 'base-edition']" in st and "this.pcOffered(this.template) ? 'pc'" in st
+assert "store.pcOffered(m.id)" in open(os.path.join(HERE, 'static', 'js', 'build', 'link.js'), encoding='utf-8').read()
+assert "staticPoint(launchBox, 'step.launch')" in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
+assert 'step.launch' in open(os.path.join(HERE, '..', '..', 'docs', 'BUILDER_GUIDE.md'), encoding='utf-8').read()
+assert all(isinstance(r['game'], int) for r in cat.config['rows'])
+
 # ---- the Colours group of the Config page
 cfg = cat.config
 assert [c['id'] for c in cfg['cats']].index('colours') == 1
@@ -63,7 +77,7 @@ read = lambda *a: open(os.path.join(HERE, 'static', *a), encoding='utf-8').read(
 link, store, main, css = read('js', 'build', 'link.js'), read('js', 'store.js'), read('js', 'main.js'), read('css', 'builder.css')
 assert "const EDITIONS = ['base-edition', 'definitive', 'enhanced'];" in link and 'standaloneOf' in link and 'back_to_editions' in link
 assert "base-edition': 'base'" in link and 'enhanced' in link and "_card.webp" in link
-assert "templateBase(id)" in store and "this.templateBase(this.template) === 'definitive'" in store and "this.template === 'definitive' ? 'pc'" not in store
+assert "templateBase(id)" in store and "this.pcOffered(this.template) ? 'pc'" in store and "this.template === 'definitive' ? 'pc'" not in store
 assert 'app-icon-52.png' in main and 'app-icon-32.png' in main and 'static/img/icon.svg' in read('index.html'), 'the generic icon stays as the fallback'
 assert '.tiles-ed.open' in css and '.tile.chosen' in css
 assert 'width: max-content' not in css[css.index('.cfgb.sf3 .b-rail'):css.index('.cfgb.sf3 .b-rail') + 200], 'the group list does not grow'

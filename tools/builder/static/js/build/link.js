@@ -20,7 +20,7 @@ const TILE_ICON = { 'base-edition': 'box', definitive: 'layers', enhanced: 'slid
 // (15 Nov 2026: the Complete templates became Definitive Edition: Scenario One ... Premium Disc, and their art files were
 // renamed with them: definitive-s1.webp ... definitive-pd.webp; the old complete-*.webp names still work when they are what's there)
 // the text under the cards for a PC card: its own wording, by template (the Saturn text is the catalog's summary)
-const pcText = id => id === 'definitive' || id === 'enhanced' ? t('template.' + id + '.pc_description') : '';
+const pcText = id => ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] ? t('template.' + ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] + '.pc_description') : '';
 const EDITION_ART = { 'base-edition': 'base', definitive: 'definitive', enhanced: 'enhanced' };
 const artKey = id => EDITION_ART[id] || id.replace(/^(base-edition|enhanced)-/, 'definitive-');
 const OLD_ART = f => f.replace(/^definitive-(s1|s2|s3|pd)/, 'complete-$1');
@@ -144,7 +144,7 @@ export function mountLink(page) {
     }
     const devs = all.filter(m => m.developer);
     const satDev = devs.length ? h('div', { class: 'tiles tiles-dev', role: 'radiogroup', 'aria-label': t('ui.link.developer') }, devs.map(m => tile(m, 'saturn', { big: false }))) : null;
-    const pcTiles = editions.filter(m => store.templateBase(m.id) === 'definitive');
+    const pcTiles = editions.filter(m => store.pcOffered(m.id));
     const need = cur ? (cur.discs || []).map(s => store.catalog.slots[s]) : [];
     return [
       h('h3', { class: 'gold', id: 'link-h-tpl' }, t('ui.link.select_a_template')),

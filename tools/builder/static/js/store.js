@@ -24,7 +24,7 @@ export const store = {
   saveTargetBy: {},       // template id -> where it saves (internal, external)
   modSettings: {},        // mod id -> {setting: value}
   configValues: {},       // Config page row key -> value, for the rows that are no catalog Option: a menu row's starting value and the PC's own rows (not part of the plan)
-  configPreset: 'definitive',   // (10 Dec 2026, the owner) the Config page's top choice: 'base', 'definitive' or 'custom'
+  configPreset: 'definitive',   // (10 Dec 2026, the owner) the Config page's top choice: 'base', 'definitive', 'enhanced' or 'custom'
   configCustom: null,     // the player's own Config selection (a snapshot, see configSnapshot), kept while Base or Definitive is shown
   plan: null,
   selected: null,         // {type: 'item', id} or {type: 'folder', path: [...]}
@@ -55,7 +55,11 @@ export const store = {
   showDeveloper() { return !!(this.settings && this.settings.show_developer); },
   setShowDeveloper(on) { return this.saveSettings({ show_developer: !!on }).then(() => { this.emit('developer'); this.refreshPlan(true); }); },
   templateItem() { return this.item(this.template); },
+  // (10 Dec 2026, the owner: Base "skips the modding stage") a template's `skip_steps` ('mods') are left out of the Saturn wizard
+  skipsStep(step) { const m = this.templateItem && this.templateItem(); return !!(m && (m.skip_steps || []).includes(step)); },
   // (10 Dec 2026) the template whose build ID is: its `preset_of` (Enhanced -> definitive), else itself. Every rule about the edition's BUILD (PC, the Definitive's platform rules) tests this
+  // (ED1 A, 10 Dec) the templates the PC section offers: the Definitive's build (Definitive, Enhanced) and Base, a template of its own (pcapp refuses it on a Definitive install)
+  pcOffered(id) { return ['definitive', 'base-edition'].includes(this.templateBase(id)); },
   templateBase(id) { const m = this.item(id); return (m && m.preset_of) || id; },
 
   // SEL (a saved selection's form) becomes the page's choice for PLATFORM (a template to keep: FORCETEMPLATE)
@@ -75,7 +79,7 @@ export const store = {
     const saved = OLD_IDS[saved0] || saved0;
     const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
     this.template = forceTemplate && this.item(forceTemplate) ? forceTemplate : this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
-    this.platform = platform === 'pc' && this.templateBase(this.template) === 'definitive' ? 'pc' : 'saturn';
+    this.platform = platform === 'pc' && this.pcOffered(this.template) ? 'pc' : 'saturn';
     setPlatform(this.platform);
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);
     this.seenBy = renamed(sel.defaults_seen_by_template);
@@ -85,7 +89,7 @@ export const store = {
     this.modSettings = sel.settings || {};
     this.configValues = sel.config_values || {};
     this.configCustom = sel.config_custom && typeof sel.config_custom === 'object' ? sel.config_custom : null;
-    this.configPreset = ['base', 'definitive', 'custom'].includes(sel.config_preset) ? sel.config_preset : null;
+    this.configPreset = ['base', 'definitive', 'enhanced', 'custom'].includes(sel.config_preset) ? sel.config_preset : null;
     if (!this.configPreset) this.configPreset = this.sameConfig(this.configSnapshot(), this.configTarget('definitive')) ? 'definitive' : 'custom';
     if (this.configPreset === 'custom' && !this.configCustom) this.configCustom = this.configSnapshot();
   },
@@ -325,7 +329,9 @@ export const store = {
   // Definitive = what the chosen template starts with (the Definitive template's, when the chosen one is Base)
   configTarget(which) {
     const base = this.item('base'), p = this.templateItem(), d = this.item('definitive');
-    const defs = which === 'base' ? (base ? base.defaults || [] : []) : ((p && p.id !== 'base' ? p : d) || {}).defaults || [];
+    // Enhanced = the Enhanced template's ticks (the Definitive's and its own; 10 Dec 2026, BE2), whatever template is chosen
+    const e = this.item('enhanced');
+    const defs = which === 'base' ? (base ? base.defaults || [] : []) : which === 'enhanced' ? ((e || d) || {}).defaults || [] : ((p && p.id !== 'base' && p.id !== 'base-edition' && !p.preset_of ? p : d) || {}).defaults || [];
     const ids = this.configRowItems().filter(id => this.item(id) && !this.isLocked(id));
     // (CF1) Base's values are the original game's (each menu row's `o`); Definitive's are the rows' own defaults (no entry: `d`)
     const values = {};
@@ -403,7 +409,7 @@ export const store = {
     for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
     if (obj.config_values && typeof obj.config_values === 'object') this.configValues = Object.assign({}, obj.config_values);
     this.configCustom = obj.config_custom && typeof obj.config_custom === 'object' ? obj.config_custom : null;
-    this.configPreset = ['base', 'definitive', 'custom'].includes(obj.config_preset) ? obj.config_preset : null;
+    this.configPreset = ['base', 'definitive', 'enhanced', 'custom'].includes(obj.config_preset) ? obj.config_preset : null;
     const p = this.templateItem();
     if (p && p.targets.includes(obj.target)) this.targetBy[p.id] = obj.target;
     if (obj.save_target) this.saveTargetBy[this.template] = obj.save_target;
