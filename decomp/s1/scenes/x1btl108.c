@@ -364,7 +364,7 @@ ORIG(0x0605EA30) void f_0605EA30(void)
     }
     iVar12 = (int)(short)((uint)iVar11 >> 0x10) << 0x10;
     iVar11 = -1;
-    x012_ai_return_home_ex(iVar9 << 0x10,-1,iVar12,0,in_stack_ffffffdc,in_pr);
+    x012_ai_return_home_ex(iVar9 << 0x10,-1,iVar12,0);
     if (iVar9 < 0xe0) {
       wVar1 = 0x5000;
     }
@@ -377,17 +377,17 @@ ORIG(0x0605EA30) void f_0605EA30(void)
     *(*(s16 *volatile *)0x0603CA80) = sVar2 + 0x888U;
     *(*(u16 *volatile *)0x0603CA20) = sVar2 + 0x888U;
     (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
-    x012_cost_fill(0x10,iVar11,iVar12,0x603ca80,in_stack_ffffffdc,in_pr);
+    x012_cost_fill(0x10,iVar11,iVar12,0x603ca80);
     iVar3 = 0;
     s1st_sound_cmd(0x23b);
-    x012_cost_fill(0x1c,iVar11,iVar12,dVar10,in_stack_ffffffdc,in_pr);
+    x012_cost_fill(0x1c,iVar11,iVar12,dVar10);
     do {
       a1 = 0x6060f80;
       f_060608C0(iVar3 + 0x4005, 0x6060f80);
-      x012_cost_fill(4,a1,iVar12,dVar10,in_stack_ffffffdc,in_pr);
+      x012_cost_fill(4,a1,iVar12,dVar10);
       iVar3 = iVar3 + 1;
     } while (iVar3 < 5);
-    x012_cost_fill(0x28,a1,iVar12,dVar10,in_stack_ffffffdc,in_pr);
+    x012_cost_fill(0x28,a1,iVar12,dVar10);
     iVar3 = 0x80;
     dVar10 = 0xffd30000;
     iVar9 = 0;
@@ -427,20 +427,20 @@ ORIG(0x0605EA30) void f_0605EA30(void)
           iVar11 = 0x70;
         }
         uVar13 = uVar13 - 1;
-        x012_cost_fill(iVar11,dVar10,iVar3,iVar9,in_stack_ffffffdc,in_pr);
+        x012_cost_fill(iVar11,dVar10,iVar3,iVar9);
       } while (0 < (int)uVar13);
     }
     iVar11 = 0;
     s1st_sound_cmd(0xfb);
     s1st_sound_cmd(0x23a);
-    x012_cost_fill(2,dVar10,iVar3,iVar9,in_stack_ffffffdc,in_pr);
+    x012_cost_fill(2,dVar10,iVar3,iVar9);
     do {
       dVar10 = 0x6060f80;
       f_060608C0(iVar11 + 0x4005, 0x6060f80);
-      x012_cost_fill(2,dVar10,iVar3,iVar9,in_stack_ffffffdc,in_pr);
+      x012_cost_fill(2,dVar10,iVar3,iVar9);
       iVar11 = iVar11 + 1;
     } while (iVar11 < 5);
-    x012_cost_fill(0x30,dVar10,iVar3,iVar9,in_stack_ffffffdc,in_pr);
+    x012_cost_fill(0x30,dVar10,iVar3,iVar9);
     (**(code **)(iVar14 * 4 + 0x6061d1c))();
     iVar3 = x002_flag_set(0x2a2);
   }

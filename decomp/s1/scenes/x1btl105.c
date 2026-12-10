@@ -379,7 +379,7 @@ ORIG(0x0605F62C) void f_0605F62C(void)
   
   iVar1 = x002_flag_test(0x40c);
   if (iVar1 == 0) {
-    x012_ai_return_home_ex(0x3100000,-1,0x4300000,1,in_pr,unaff_r9);
+    x012_ai_return_home_ex(0x3100000,-1,0x4300000,1);
     x012_occ_clear();
     x002_flag_set(0x40c);
     a3 = 0x300000;

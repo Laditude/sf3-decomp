@@ -206,7 +206,8 @@ ORIG(0x0605E630) undefined4 f_0605E630(int param_1,int param_2)
       x012_unit_clear_status(0, 0x0, 0x0);
       s1st_fade_wait();
       a2_00 = &(*(u8 *)((u8 *)pipe_frame + 0x4));
-      iVar1 = ((s32 (*)())f_0605FE9C)(0xf3,&(*(u8 *)((u8 *)pipe_frame + 0x0)));
+      /* 2026-12-08 (wc1): the original's call sets r6 = r15 + 4 as well (f_0605FE9C writes its third parameter, *param_3 = the slot); the draft dropped it, so the third parameter was whatever the register held (on the PC, stack garbage) */
+      iVar1 = ((s32 (*)())f_0605FE9C)(0xf3,&(*(u8 *)((u8 *)pipe_frame + 0x0)),(int *)a2_00);
       a1 = (uint)(iVar1 == 0);
       if (iVar1 == 0) {
         x012_e36(0x3d,1);
