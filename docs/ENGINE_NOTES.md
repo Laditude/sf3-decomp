@@ -8197,3 +8197,17 @@ mark (FRAME_MODULES: "likely"; CHECKED holds hand-read ones). `cart_build.py` wi
 gives the code block's use.
 
 `ram_ledger.py extend --measure FILE` (after `measure`, same --work) adds the higher-tier sharing (the same switch, or switches one `#if` joins with `||`: the item's bytes on top of those items count) and, for the items that already need the cartridge, the changed-function count (a stub of about 40 bytes each, an estimate: it overstates items whose many functions change by a few bytes, e.g. Spell pack). `book` grades the highlight "1st: already needs the cartridge" / "2nd: other tier 3". 10 Dec: RP1 answered (Framework, Port fixes, Bug fixes = tier 1).
+## What a battle changes in a monster's record, and what the set-up leaves (2 Dec 2026; `emu/usmon_proof.py`, SAVE_FORMAT.md 11.9)
+
+- `x012_battle_deploy` (X012 export 8) returns after one frame in S1 and S2's battles, 280 frames after its entry in S3
+  battle 108 (the hooks and three tables), and S1 battle 15 (X1BTL115) runs its intro for 5,640 frames before calling it. The
+  game itself sets flag 0x103 at a battle's start; 0x109 is the resume mark.
+- The records of the user's real battle saves equal a fresh set-up of the same battle with the save's flags in every byte
+  but the ones play writes: the 41 fields of `splitbtl.c`, the item words +0x2C-+0x37 (a kill drops the carried item, +0x30 /
+  +0x31; an item used), +0x00 and +0x05 (6 -> 1 on some units of S3 battle 88; +0x05 changes in the PD's played row 4), and
+  the AI's action slots +0x54-+0x59 (+0x59 5 -> 0: a used slot is zeroed).
+- Slots past a battle's last unit keep an earlier battle's records (maximum HP set, +0x98 = +0x99 = 0, +0x82 = 0): the
+  deployment clears only +0x98, +0x99, +0x82, +0xAF there. S1 battle 10's save holds 6, S3 battle 105's 17.
+- After the set-up the deployment's member pass has rewritten the characters' cell, facing, AI word, +0x97-+0x99, +0xA5 and
+  +0xAF; a load that runs the set-up must lay the saved values back (S3 battle 88's save: only +0x7C-+0x7E, +0x80, +0x81, +0xAF
+  differ).
