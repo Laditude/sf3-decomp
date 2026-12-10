@@ -319,6 +319,9 @@ item.carry-item-shift-fix.changes	Carried item counts follow their own item when
 item.carry-item-shift-fix.description	When a new game starts from a finished save, the game turns the items you carried into the new game's items. It reads each count one item too early, so every carried count lands on the next item (20 Large Mithril become Small Mithril, the carry list's items get the wrong flags, and the rest are sold at the wrong item's price). The fix reads each item's own count.
 item.carry-item-shift-fix.name	Carried item counts
 item.carry-item-shift-fix.summary	Items carried over from a finished game arrive as the right items.
+item.cart-code-control.description	A development control for the Extended characters storage test: the cartridge code block alone, so a run with it and a run with the storage test share the same start-up. The game plays as it does without this item. Needs the 4 MB RAM cartridge.
+item.cart-code-control.name	Cartridge code block (control)
+item.cart-code-control.summary	Only the 4 MB cartridge code block, for comparing test runs. Nothing in the game changes.
 item.cart-code-test.changes	A test function runs from the 4 MB RAM cartridge at the end of every battle turn (4MB only; developers)
 item.cart-code-test.description	For developers. The build puts a small block of new code on the disc; the game loads it into the 4 MB RAM cartridge when it starts, and at the end of every turn in battle it runs a test function from the cartridge and from the console's own memory, times both and notes the results where a test can read them. The game plays exactly as without it, only the end of a turn takes a little longer.\n\nNeeds the 4 MB RAM cartridge: without it the test does nothing. Not tested on a real Saturn.
 item.cart-code-test.name	Cartridge code test (developer)
