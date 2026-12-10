@@ -1,6 +1,7 @@
 /* X1BTL128.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "map_header.h"   /* MAPHDR_S12: the header offsets the original code names, on the converted maps (wtr1) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -505,8 +506,8 @@ LAB_06060056:
     (*(volatile s32 *)0x06064E44) = (*(volatile s32 *)0x06064E44) + -0x4000;
   }
   x006_light_set_vector
-            ((*(volatile s32 *)0x06064E44),((int)*(short *)((*(volatile u32 *)0x06066910) + 0x46) - (*(volatile u32 *)0x06064E48)) * 0x10000,
-             (int)*(short *)((*(volatile u32 *)0x06066910) + 0x48) << 0x10);
+            ((*(volatile s32 *)0x06064E44),((int)*(short *)((*(volatile u32 *)0x06066910) + MAPHDR_S12(0x46)) - (*(volatile u32 *)0x06064E48)) * 0x10000,
+             (int)*(short *)((*(volatile u32 *)0x06066910) + MAPHDR_S12(0x48)) << 0x10);
   return;
 }
 

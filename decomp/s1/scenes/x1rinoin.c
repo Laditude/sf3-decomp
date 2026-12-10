@@ -1,6 +1,7 @@
 /* X1RINOIN.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "map_header.h"   /* MAPHDR_S12: the header offsets the original code names, on the converted maps (wtr1) */
 #include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
@@ -265,8 +266,8 @@ ORIG(0x0605E4C0) void f_0605E4C0(void)
   case 0xc:
   case 0xd:
     x006_light_set_vector
-              ((int)*(short *)((*(volatile u32 *)0x06064A98) + 0x44) << 0x10,0xffc00000,
-               (int)*(short *)((*(volatile u32 *)0x06064A98) + 0x48) << 0x10);
+              ((int)*(short *)((*(volatile u32 *)0x06064A98) + MAPHDR_S12(0x44)) << 0x10,0xffc00000,
+               (int)*(short *)((*(volatile u32 *)0x06064A98) + MAPHDR_S12(0x48)) << 0x10);
     (*(volatile u8 *)0x06064980) = 1;
     (*(volatile u8 *)0x06064981) = 1;
     goto LAB_0605e5a6;
