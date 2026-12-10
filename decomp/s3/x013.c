@@ -56,8 +56,8 @@ DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
 #if OPT_ROGAN_JOINS && !(OPT_RESTORED_FRIENDSHIPS && defined(__has_include) && __has_include("restored_types_gen.h"))
 /* OPT_ROGAN_JOINS (options.h): Rogan (character 41) gives the friendship type Attack, 1 (the user, 9 Dec 2026: "Friendship type should
  * be Attack"): the first of his two support bytes, 0x06087278 + 2 x 41 (S3's row has 0). One byte of data, no function's text. When the
- * restored-types table above is in the build it holds all 60 rows and its generator has to carry the value (not done: that table is
- * written only when a character has a restored column) */
+ * restored-types table above is in the build it holds all 60 rows and its generator carries the value (restored_friends.py merged_types
+ * with the build's switches, review rev3 P11); that table is written only when a character has a restored column */
 DATA_AT(0x060872CA) const u8 x013_rogan_support[1] = { 1 };
 #endif
 
@@ -628,9 +628,15 @@ ORIG(0x06086978) u32 x013_fx_code(const spell_t *pair)
         pair = mapped;
     }
 #if OPT_SPELL_PACK
+#if BANK_PD_COMBAT
+    /* the PD keeps its own Confuse level 3 (0x0D, 2 -> 0x020E below): only levels that never had a look are remapped (spell_pack.h; review rev3 decompC 2) */
+    if (!(pair[0] == 0x0D && pair[1] == 2))
+#endif
+    {
     shown[0] = pair[0];
     shown[1] = (spell_t)spell_pack_fx_level(pair[0], pair[1]);
     pair = shown;
+    }
 #endif
 #ifdef PLATFORM_PC
     /* OPT_WIDE_SPELLS: the word keeps the low byte; the full id goes where X014 and X044's slot lookup reads it (wide_spells.h) */
