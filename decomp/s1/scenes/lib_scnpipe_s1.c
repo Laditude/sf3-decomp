@@ -4,6 +4,7 @@
  * are LIBSYMs (s1s_<file>_<address>, or the name a lib file already gives the address). Ghidra's types carry a gh_
  * prefix here (ghidra.h's own names would reach every file compiled after this one). */
 #include "scene.h"
+#include "map_header.h"   /* MAPHDR_S12: the header offsets the original code names, on the converted maps (wtr1) */
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB_ADDR */
 #include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
@@ -1563,7 +1564,7 @@ LIBSYM(X1BOCHI, 0x060609C0) extern u8 s1s_bochi_060609C0[];
 LIBSYM(X1BOCHI, 0x06061290) extern u8 s1s_bochi_06061290[];
 LIB(X1BOCHI, 0x0605EC38) void s1_bochi_0605EC38(void)
 {
-  ((s32 (*)())0x06043E44)((*(volatile s32 *)((u32)((u32)&s1s_bochi_060609C0))),(int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_bochi_06061290))) + 0x46) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_bochi_060609C0))));
+  ((s32 (*)())0x06043E44)((*(volatile s32 *)((u32)((u32)&s1s_bochi_060609C0))),(int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_bochi_06061290))) + MAPHDR_S12(0x46)) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_bochi_060609C0))));
   (*(volatile s32 *)((u32)((u32)&s1s_bochi_060609C0))) = (*(volatile s32 *)((u32)((u32)&s1s_bochi_060609C0))) + 0xccc;
   if ((int)0x75300000 < (*(volatile s32 *)((u32)((u32)&s1s_bochi_060609C0)))) {
     (*(volatile s32 *)((u32)((u32)&s1s_bochi_060609C0))) = 0;
@@ -1725,7 +1726,7 @@ LIB(X1BTL02, 0x0605F214) void s1_btl02_0605F214(void)
   (*(volatile u32 *)((u32)((u32)&s1s_btl02_060614DC))) = s1st_slMulFX(0x10000,iVar1 + 0x10000);
   ((s32 (*)())0x06043E44)
             ((*(volatile s32 *)((u32)((u32)&s1s_btl02_06060CB0))),
-             (*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl02_06061564))) + 0x46) + 6) * 0x10000 -
+             (*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl02_06061564))) + MAPHDR_S12(0x46)) + 6) * 0x10000 -
              ((int)((((*(volatile u32 *)((u32)((u32)&s1s_btl02_060614DC))) & 0x80000000) != 0) + (*(volatile u32 *)((u32)((u32)&s1s_btl02_060614DC)))) >> 1),
              (*(volatile s32 *)((u32)((u32)&s1s_btl02_06060CAC))) + (*(volatile u32 *)((u32)((u32)&s1s_btl02_060614DC))));
   (*(volatile s32 *)((u32)((u32)&s1s_btl02_06060CAC))) = (*(volatile s32 *)((u32)((u32)&s1s_btl02_06060CAC))) + 0xccc;
@@ -1872,8 +1873,8 @@ LIBSYM(X1BTL06, 0x060601E0) extern u8 s1s_btl06_060601E0[];
 LIB(X1BTL06, 0x0605E3E0) void s1_btl06_0605E3E0(void)
 {
   ((s32 (*)())0x06043E44)
-            ((int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl06_060601E0))) + 0x44) << 0x10,
-             (int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl06_060601E0))) + 0x46) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_btl06_0605F930))));
+            ((int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl06_060601E0))) + MAPHDR_S12(0x44)) << 0x10,
+             (int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl06_060601E0))) + MAPHDR_S12(0x46)) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_btl06_0605F930))));
   (*(volatile s32 *)((u32)((u32)&s1s_btl06_0605F930))) = (*(volatile s32 *)((u32)((u32)&s1s_btl06_0605F930))) + -0x1999;
   if ((int)0x75300000 < (*(volatile s32 *)((u32)((u32)&s1s_btl06_0605F930)))) {
     (*(volatile s32 *)((u32)((u32)&s1s_btl06_0605F930))) = 0;
@@ -2296,7 +2297,7 @@ LIBSYM(X1BTL102, 0x06065790) extern u8 s1s_btl102_06065790[];
 LIB(X1BTL102, 0x060609B0) void s1_btl102_060609B0(void)
 {
   (*(volatile s16 *)((u32)((u32)&s1s_btl102_06063F70))) = (*(volatile s16 *)((u32)((u32)&s1s_btl102_06063F70))) + 1;
-  ((s32 (*)())0x06043E44)((*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F78))),(int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl102_06065790))) + 0x46) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F74))));
+  ((s32 (*)())0x06043E44)((*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F78))),(int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl102_06065790))) + MAPHDR_S12(0x46)) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F74))));
   (*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F74))) = (*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F74))) + 0x2666;
   (*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F78))) = (*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F78))) + -0x4ccc;
   if ((int)0x75300000 < (*(volatile s32 *)((u32)((u32)&s1s_btl102_06063F74)))) {
@@ -2867,15 +2868,15 @@ LIB(X1BTL109, 0x060603A0) void s1_btl109_060603A0(void)
   gh_dword dVar2;
   
   if ((*(volatile u8 *)((u32)((u32)&s1s_btl109_0606362C))) == 0) {
-    sVar1 = *(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl109_06063EDC))) + 0x46);
+    sVar1 = *(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl109_06063EDC))) + MAPHDR_S12(0x46));
     dVar2 = 0xffff8000;
   }
   else {
     dVar2 = 0x8000;
-    sVar1 = *(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl109_06063EDC))) + 0x46);
+    sVar1 = *(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl109_06063EDC))) + MAPHDR_S12(0x46));
   }
   ((s32 (*)())0x06043E44)
-            ((*(volatile s32 *)((u32)((u32)&s1s_btl109_06063628))),sVar1 * 0x10000 + dVar2,(int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl109_06063EDC))) + 0x48) << 0x10);
+            ((*(volatile s32 *)((u32)((u32)&s1s_btl109_06063628))),sVar1 * 0x10000 + dVar2,(int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl109_06063EDC))) + MAPHDR_S12(0x48)) << 0x10);
   (*(volatile s32 *)((u32)((u32)&s1s_btl109_06063628))) = (*(volatile s32 *)((u32)((u32)&s1s_btl109_06063628))) + (*(volatile s32 *)((u32)((u32)&s1s_btl109_060645E4)));
   (*(volatile u8 *)((u32)((u32)&s1s_btl109_0606362C))) = (*(volatile u8 *)((u32)((u32)&s1s_btl109_0606362C))) ^ 1;
   if ((*(volatile s32 *)((u32)((u32)&s1s_btl109_060645E4))) * 0x2aa < (*(volatile s32 *)((u32)((u32)&s1s_btl109_06063628)))) {
@@ -2917,8 +2918,8 @@ LIBSYM(X1BTL114, 0x060669C0) extern u8 s1s_btl114_060669C0[];
 LIB(X1BTL114, 0x06060880) void s1_btl114_06060880(void)
 {
   ((s32 (*)())0x06043E44)
-            ((int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl114_060669C0))) + 0x44) << 0x10,
-             (int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl114_060669C0))) + 0x46) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_btl114_06065368))));
+            ((int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl114_060669C0))) + MAPHDR_S12(0x44)) << 0x10,
+             (int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl114_060669C0))) + MAPHDR_S12(0x46)) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_btl114_06065368))));
   (*(volatile s32 *)((u32)((u32)&s1s_btl114_06065368))) = (*(volatile s32 *)((u32)((u32)&s1s_btl114_06065368))) + -0x1999;
   if ((int)0x75300000 < (*(volatile s32 *)((u32)((u32)&s1s_btl114_06065368)))) {
     (*(volatile s32 *)((u32)((u32)&s1s_btl114_06065368))) = 0;
@@ -3710,7 +3711,7 @@ LIBSYM(X1BTL122, 0x0606546C) extern u8 s1s_btl122_0606546C[];
 LIB(X1BTL122, 0x0605FE94) void s1_btl122_0605FE94(void)
 {
   (*(volatile s16 *)((u32)((u32)&s1s_btl122_06064630))) = (*(volatile s16 *)((u32)((u32)&s1s_btl122_06064630))) + 1;
-  ((s32 (*)())0x06043E44)((*(volatile s32 *)((u32)((u32)&s1s_btl122_06064638))),(int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl122_0606546C))) + 0x46) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_btl122_06064634))));
+  ((s32 (*)())0x06043E44)((*(volatile s32 *)((u32)((u32)&s1s_btl122_06064638))),(int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl122_0606546C))) + MAPHDR_S12(0x46)) << 0x10,(*(volatile s32 *)((u32)((u32)&s1s_btl122_06064634))));
   (*(volatile s32 *)((u32)((u32)&s1s_btl122_06064634))) = (*(volatile s32 *)((u32)((u32)&s1s_btl122_06064634))) + 0x2666;
   (*(volatile s32 *)((u32)((u32)&s1s_btl122_06064638))) = (*(volatile s32 *)((u32)((u32)&s1s_btl122_06064638))) + 0x6666;
   if ((int)0x75300000 < (*(volatile s32 *)((u32)((u32)&s1s_btl122_06064634)))) {
@@ -4655,8 +4656,8 @@ LIB(X1BTL129, 0x0605E818) void s1_btl129_0605E818(void)
   iVar1 = x002_flag_test(0x581);
   if (iVar1 == 0) {
     ((s32 (*)())0x06043E44)
-              ((*(volatile s32 *)((u32)((u32)&s1s_btl129_06061884))),(*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl129_060621FC))) + 0x46) - (*(volatile u32 *)((u32)((u32)&s1s_btl129_06061888)))) * 0x10000,
-               (int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl129_060621FC))) + 0x48) << 0x10);
+              ((*(volatile s32 *)((u32)((u32)&s1s_btl129_06061884))),(*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl129_060621FC))) + MAPHDR_S12(0x46)) - (*(volatile u32 *)((u32)((u32)&s1s_btl129_06061888)))) * 0x10000,
+               (int)*(short *)((*(volatile u32 *)((u32)((u32)&s1s_btl129_060621FC))) + MAPHDR_S12(0x48)) << 0x10);
     (*(volatile s32 *)((u32)((u32)&s1s_btl129_06061884))) = (*(volatile s32 *)((u32)((u32)&s1s_btl129_06061884))) - (*(volatile s32 *)((u32)((u32)&s1s_btl129_06061880)));
     if ((int)0x40000000 < (*(volatile s32 *)((u32)((u32)&s1s_btl129_06061884)))) {
       (*(volatile s32 *)((u32)((u32)&s1s_btl129_06061884))) = (*(volatile s32 *)((u32)((u32)&s1s_btl129_06061884))) + -0x4000;
