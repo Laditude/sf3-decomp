@@ -1091,7 +1091,7 @@ void bank_new_game(u32 b, u32 mode, u32 other)
     GS_ENTRY = ng->entry;
     bank_last = 0xFFFFFFFF;
 #if BANK_COLOURS
-    bank_colour_due = 1;                                     /* (PWC1) X033 set the scenario's start colour: its palette is made at the scene request */
+    if (OPT(SCENARIO_COLOURS)) bank_colour_due = 1;          /* (PWC1) X033 set the scenario's start colour: its palette is made at the scene request */
 #endif
 }
 
