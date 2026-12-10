@@ -33,7 +33,8 @@ export function mountBuild(view) {
   const stepper = h('ol', { class: 'wiz-steps', 'aria-label': t('ui.steps.steps') }, STEPS.map((s, i) => h('li', null, h('button', {
     class: 'wiz-step', type: 'button', dataset: { step: s.id }, onclick: () => goStep(s.id), 'aria-label': t('ui.steps.step_step_of_steps_label', { step: i + 1, steps: STEPS.length, label: s.label }),
   }, h('span', { class: 'n' }, String(i + 1)), h('span', { class: 'l' }, s.label)))));
-  const head = h('header', { class: 'wiz-head' }, mark, h('div', { class: 'wiz-titles' }, title, count), stepper, h('div', { class: 'wiz-headright' }, dev, lang));
+  const langHead = h('div', { class: 'wiz-langslot' });
+  const head = h('header', { class: 'wiz-head' }, mark, h('div', { class: 'wiz-titles' }, title, count), langHead, stepper, h('div', { class: 'wiz-headright' }, dev, lang));
   const pages = h('div', { class: 'wiz-pages' });
   const prev = h('button', { class: 'btn', type: 'button', onclick: () => move(-1) }, t('ui.steps.previous'));
   const next = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => move(1) }, t('ui.steps.next'));
@@ -46,6 +47,7 @@ export function mountBuild(view) {
     const page = h('div', { class: 'wiz-page', hidden: true, dataset: { step: s.id }, 'aria-labelledby': 'wiz-title' });
     pages.append(page);
     parts[s.id] = Object.assign({ page, left: null, onShow: null }, s.mount(page) || {});
+    if (parts[s.id].head) { parts[s.id].head.hidden = true; langHead.append(parts[s.id].head); }
     if (parts[s.id].left) { parts[s.id].left.hidden = true; footLeft.append(parts[s.id].left); }
   }
 
@@ -90,8 +92,11 @@ export function mountBuild(view) {
       const p = parts[x.id];
       p.page.hidden = x.id !== step;
       if (p.left) p.left.hidden = x.id !== step;
+      if (p.head) p.head.hidden = x.id !== step;
     }
     dev.hidden = step !== 'link';
+    lang.hidden = step === 'link';
+    langHead.hidden = step !== 'link';
     dev.querySelector('input').checked = store.showDeveloper();
     prev.hidden = i === 0;
     next.hidden = i === STEPS.length - 1;
