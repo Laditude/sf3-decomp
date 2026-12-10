@@ -24,7 +24,7 @@ export const store = {
   saveTargetBy: {},       // template id -> where it saves (internal, external)
   modSettings: {},        // mod id -> {setting: value}
   configValues: {},       // Config page row key -> value, for the rows that are no catalog Option: a menu row's starting value and the PC's own rows (not part of the plan)
-  configPreset: 'definitive',   // (10 Dec 2026, the owner) the Config page's top choice: 'base', 'definitive' or 'custom'
+  configPreset: 'definitive',   // (10 Dec 2026, the owner) the Config page's top choice: 'base', 'definitive', 'enhanced' or 'custom'
   configCustom: null,     // the player's own Config selection (a snapshot, see configSnapshot), kept while Base or Definitive is shown
   plan: null,
   selected: null,         // {type: 'item', id} or {type: 'folder', path: [...]}
@@ -55,15 +55,15 @@ export const store = {
   showDeveloper() { return !!(this.settings && this.settings.show_developer); },
   setShowDeveloper(on) { return this.saveSettings({ show_developer: !!on }).then(() => { this.emit('developer'); this.refreshPlan(true); }); },
   templateItem() { return this.item(this.template); },
+  // (10 Dec 2026, the owner: Base "skips the modding stage") a template's `skip_steps` ('mods') are left out of the Saturn wizard
+  skipsStep(step) { const m = this.templateItem && this.templateItem(); return !!(m && (m.skip_steps || []).includes(step)); },
+  // (10 Dec 2026) the template whose build ID is: its `preset_of` (Enhanced -> definitive), else itself. Every rule about the edition's BUILD (PC, the Definitive's platform rules) tests this
+  // (ED1 A, 10 Dec) the templates the PC section offers: the Definitive's build (Definitive, Enhanced) and Base, a template of its own (pcapp refuses it on a Definitive install)
+  pcOffered(id) { return ['definitive', 'base-edition'].includes(this.templateBase(id)); },
+  templateBase(id) { const m = this.item(id); return (m && m.preset_of) || id; },
 
-  load(state) {
-    this.catalog = state.catalog;
-    this.settings = state.settings;
-    this.defaults = state.defaults;
-    this.info = { version: state.version, from_repo: state.from_repo, data_dir: state.data_dir, user_mods: state.user_mods, art: state.art || [] };
-    this.platforms = state.platforms || {};      // {pc: {available, version, error?, ...}}: what the server attached (SF3PC's pcapp)
-    setAvailable(!!(this.platforms.pc && this.platforms.pc.available));
-    const sel = state.settings.selection || {};
+  // SEL (a saved selection's form) becomes the page's choice for PLATFORM (a template to keep: FORCETEMPLATE)
+  _adopt(sel, platform, forceTemplate) {
     const templates = this.templates();
     // the default template is the one marked "default" (Definitive); a developer template (Base) is the player's choice only with developer items on
     const first = templates.find(p => p.default && !p.developer) || templates.find(p => !p.developer) || templates.find(p => p.status === 'available') || templates[0];
@@ -78,8 +78,8 @@ export const store = {
     const saved0 = sel.template || sel.edition || sel.preset;
     const saved = OLD_IDS[saved0] || saved0;
     const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
-    this.template = this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
-    this.platform = sel.platform === 'pc' && this.template === 'definitive' ? 'pc' : 'saturn';
+    this.template = forceTemplate && this.item(forceTemplate) ? forceTemplate : this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
+    this.platform = platform === 'pc' && this.pcOffered(this.template) ? 'pc' : 'saturn';
     setPlatform(this.platform);
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);
     this.seenBy = renamed(sel.defaults_seen_by_template);
@@ -89,9 +89,24 @@ export const store = {
     this.modSettings = sel.settings || {};
     this.configValues = sel.config_values || {};
     this.configCustom = sel.config_custom && typeof sel.config_custom === 'object' ? sel.config_custom : null;
-    this.configPreset = ['base', 'definitive', 'custom'].includes(sel.config_preset) ? sel.config_preset : null;
+    this.configPreset = ['base', 'definitive', 'enhanced', 'custom'].includes(sel.config_preset) ? sel.config_preset : null;
     if (!this.configPreset) this.configPreset = this.sameConfig(this.configSnapshot(), this.configTarget('definitive')) ? 'definitive' : 'custom';
     if (this.configPreset === 'custom' && !this.configCustom) this.configCustom = this.configSnapshot();
+  },
+
+  load(state) {
+    this.catalog = state.catalog;
+    this.settings = state.settings;
+    this.defaults = state.defaults;
+    this.info = { version: state.version, from_repo: state.from_repo, data_dir: state.data_dir, user_mods: state.user_mods, art: state.art || [] };
+    this.platforms = state.platforms || {};      // {pc: {available, version, error?, ...}}: what the server attached (SF3PC's pcapp)
+    setAvailable(!!(this.platforms.pc && this.platforms.pc.available));
+    // (10 Dec 2026) the builder's own settings hold the Saturn's selection and `platform` (kept over a reload); the PC's selection is its profile's
+    this._adopt(state.settings.selection || {}, state.settings.platform === 'pc' && this.pcAvailable() ? 'pc' : 'saturn');
+    if (!this.saturnSel) this.saturnSel = this.snapshot('saturn');     // (the builder's own settings always hold the Saturn's choice)
+    const first = !this._loaded;
+    this._loaded = true;
+    if (first && this.platform === 'pc') this.enterPc();               // the page opened on PC: the profile's selection
     if (!this.selected) this.selected = this.template ? { type: 'item', id: this.template } : null;
     this.job = state.job;
     this.emit('catalog');
@@ -164,7 +179,8 @@ export const store = {
   accepts() { const p = this.templateItem(); return !p || p.accepts !== 'none'; },
 
   selection() {
-    return { template: this.template, enabled: this.enabled().filter(id => !this.isPlannedBlocked(id)), disabled: [...this.disabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
+    return { template: this.template, enabled: this.enabled().filter(id => !this.isPlannedBlocked(id)), disabled: [...this.disabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget(),
+             config_values: this.configValues };      // (CF1) the Saturn menu rows' starting values: the plan turns them into CFG_START_* switches
   },
 
   // the translation's Option "Voice language priority": the chosen value, else its default ('' when there is no such Option)
@@ -172,15 +188,66 @@ export const store = {
     const tr = this.item('translation'), vs = tr && (tr.settings || []).find(x => x.id === 'voice_language');
     return ((this.modSettings.translation || {}).voice_language) || (vs && vs.default) || '';
   },
+  // the selection in its saved form, for PLATFORM
+  snapshot(platform) {
+    return JSON.parse(JSON.stringify({ template: this.template, platform, enabled_by_template: this.enabledBy, defaults_seen_by_template: this.seenBy, disabled_by_template: this.disabledBy,
+      settings: this.modSettings, target_by_template: this.targetBy, save_target_by_template: this.saveTargetBy, config_values: this.configValues, config_preset: this.configPreset, config_custom: this.configCustom }));
+  },
   setTemplate(id, platform = 'saturn') {
+    platform = platform === 'pc' ? 'pc' : 'saturn';
     if (!this.item(id) || (this.template === id && this.platform === platform)) return;
+    if (platform !== this.platform) return this._switchPlatform(id, platform);
     this.template = id;
-    this.platform = platform === 'pc' ? 'pc' : 'saturn';
-    setPlatform(this.platform);
-    this.emit('platform', this.platform);
     this._quiet = true;            // a template change is not a change to a Config row: Base / Definitive / Custom stay as chosen
     try { this.changed(); } finally { this._quiet = false; }
     if (this.configPreset === 'custom') this.configCustom = this.configSnapshot();
+  },
+  // (10 Dec 2026, IA3) the page owns the switch between the Saturn and the PC. The Saturn's selection is the builder's own settings; a PC profile's is
+  // pcapp's. Entering PC puts the profile's selection in the page; leaving puts the Saturn's back. Neither is ever written into the other.
+  _switchPlatform(id, platform) {
+    this.flushPersist();                                   // a save waiting is made for the platform it was made on
+    if (platform === 'pc') {
+      this.saturnSel = this.snapshot('saturn');
+      this.template = id;
+      this.platform = 'pc';
+      this._noteSettings();
+      setPlatform('pc');
+      this.emit('platform', 'pc');
+      post('/api/settings', { platform: 'pc' }).catch(() => {});      // `platform` alone: the profile's selection is not touched
+      this.enterPc();
+    } else {
+      this._adopt(this.saturnSel || this.snapshot('saturn'), 'saturn', id);
+      this.saturnSel = null;
+      this._pcSeq++;                                       // a profile still being read is dropped
+      this._noteSettings();
+      this._announce();
+      this.persist();                                      // (the builder keeps `platform`; the Saturn's selection is the one it already holds)
+    }
+  },
+  _pcSeq: 0,
+  // the PC's selection (the profile in use's; before an install pcapp.json's) is put in the page; none yet: the template's defaults
+  async enterPc() {
+    const seq = ++this._pcSeq;
+    this._pcLoading = true;
+    let st = null;
+    try { st = await get('/api/pc/state'); } catch (e) { /* no state: the defaults */ }
+    if (seq !== this._pcSeq || this.platform !== 'pc') return;
+    this._pcLoading = false;
+    const sel = st && st.installed && st.profile && st.profile.selection ? st.profile.selection : st && st.selection && typeof st.selection === 'object' ? st.selection : {};
+    this.setPcSelection(sel);
+  },
+  // another PC profile's selection (Profiles, Launch) is put in the page: the page's choice for PC, nothing saved
+  setPcSelection(sel) {
+    this._adopt(sel || {}, 'pc', this.template);
+    this._noteSettings();
+    this._announce();
+  },
+  _noteSettings() { if (this.settings) this.settings.platform = this.platform; },
+  _announce() {
+    setPlatform(this.platform);
+    this.emit('platform', this.platform);
+    this.emit('catalog');
+    this.refreshPlan(true);
   },
   toggle(id, on) {
     if (this.isLocked(id) || (on && this.isPlannedBlocked(id))) return;
@@ -262,9 +329,14 @@ export const store = {
   // Definitive = what the chosen template starts with (the Definitive template's, when the chosen one is Base)
   configTarget(which) {
     const base = this.item('base'), p = this.templateItem(), d = this.item('definitive');
-    const defs = which === 'base' ? (base ? base.defaults || [] : []) : ((p && p.id !== 'base' ? p : d) || {}).defaults || [];
+    // Enhanced = the Enhanced template's ticks (the Definitive's and its own; 10 Dec 2026, BE2), whatever template is chosen
+    const e = this.item('enhanced');
+    const defs = which === 'base' ? (base ? base.defaults || [] : []) : which === 'enhanced' ? ((e || d) || {}).defaults || [] : ((p && p.id !== 'base' && p.id !== 'base-edition' && !p.preset_of ? p : d) || {}).defaults || [];
     const ids = this.configRowItems().filter(id => this.item(id) && !this.isLocked(id));
-    return { on: ids.filter(id => !this.isOptionalCore(id) && defs.includes(id)).sort(), off: which === 'base' ? ids.filter(id => this.isOptionalCore(id)).sort() : [], settings: {}, values: {} };
+    // (CF1) Base's values are the original game's (each menu row's `o`); Definitive's are the rows' own defaults (no entry: `d`)
+    const values = {};
+    if (which === 'base') for (const r of ((this.catalog && this.catalog.config && this.catalog.config.rows) || [])) if (r.start_switch && r.o !== undefined) values[r.key] = r.o;
+    return { on: ids.filter(id => !this.isOptionalCore(id) && defs.includes(id)).sort(), off: which === 'base' ? ids.filter(id => this.isOptionalCore(id)).sort() : [], settings: {}, values };
   },
   sameConfig(a, b) { return !!a && !!b && JSON.stringify([a.on, a.off, a.settings, a.values]) === JSON.stringify([b.on, b.off, b.settings, b.values]); },
   // puts a snapshot's ticks, Options and values on the Config rows (locked items stay as their rules say), without turning the choice into Custom
@@ -337,7 +409,7 @@ export const store = {
     for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
     if (obj.config_values && typeof obj.config_values === 'object') this.configValues = Object.assign({}, obj.config_values);
     this.configCustom = obj.config_custom && typeof obj.config_custom === 'object' ? obj.config_custom : null;
-    this.configPreset = ['base', 'definitive', 'custom'].includes(obj.config_preset) ? obj.config_preset : null;
+    this.configPreset = ['base', 'definitive', 'enhanced', 'custom'].includes(obj.config_preset) ? obj.config_preset : null;
     const p = this.templateItem();
     if (p && p.targets.includes(obj.target)) this.targetBy[p.id] = obj.target;
     if (obj.save_target) this.saveTargetBy[this.template] = obj.save_target;
@@ -388,11 +460,18 @@ export const store = {
     this.persist();
   },
 
-  persist: debounce(function () {
-    store.settings.selection = { template: store.template, platform: store.platform, enabled_by_template: store.enabledBy, defaults_seen_by_template: store.seenBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
-                                 target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy, config_values: store.configValues, config_preset: store.configPreset, config_custom: store.configCustom };
-    post('/api/settings', { selection: store.settings.selection, platform: store.platform }).catch(() => {});
-  }, 400),
+  // the debounced save. On the Saturn it is the builder's own selection; on PC the builder passes the selection to pcapp (the profile in use).
+  // `platform` is saved in the builder's settings either way. Nothing is saved while a PC profile's selection is still being read.
+  persist() { clearTimeout(this._persistTimer); this._persistTimer = setTimeout(() => this.flushPersist(), 400); },
+  flushPersist() {
+    if (this._persistTimer == null) return;
+    clearTimeout(this._persistTimer); this._persistTimer = null;
+    if (this._pcLoading && this.platform === 'pc') return;
+    const sel = this.snapshot(this.platform);
+    if (this.platform !== 'pc') this.settings.selection = sel;
+    this._noteSettings();
+    post('/api/settings', { selection: sel, platform: this.platform }).catch(() => {});
+  },
 
   _planSeq: 0,
   refreshPlan(now) {

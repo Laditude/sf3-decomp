@@ -12,7 +12,7 @@
 // table entries, each channel is a mix of the three, and the brightness adds (Brightness - 8) to every channel (5-bit values, clamped).
 // The frame and body pictures are the default look (colour 12, brightness 8: no turn), so the turn is applied to their colours.
 
-const state = { ready: false, m: null, tried: false, loading: null, base: null, listeners: new Set(), look: null, key: '' };
+const state = { fonts: null, frameData: null, scaledKey: '', scaledVal: null, ready: false, m: null, tried: false, loading: null, base: null, listeners: new Set(), look: null, key: '' };
 const LOOK0 = { colour: 12, brightness: 8, transparency: 8 };
 
 export const sf3 = {
@@ -34,6 +34,11 @@ export const sf3 = {
         const [frame, body, track, knob] = await Promise.all([m.frame.url, m.body.url, m.track.url, m.knob.url].map(loadImg));
         if (m.font && m.font.url) {
           try { const ff = new FontFace(m.font.family || 'SF3 Text', `url(${m.font.url})`); await ff.load(); document.fonts.add(ff); } catch (e) { /* the system font stands in */ }
+          // (10 Dec 2026) one font per device scale: the page draws a game pixel as k whole device pixels and the outlines are grid-snapped to those lines
+          state.fonts = {};
+          await Promise.all(Object.entries(m.font.scales || {}).map(async ([k, u]) => {
+            try { const fk = new FontFace(`${m.font.family || 'SF3 Text'} k${k}`, `url(${u})`); await fk.load(); document.fonts.add(fk); state.fonts[k] = `${m.font.family || 'SF3 Text'} k${k}`; } catch (e) { /* the default scale's font stands in */ }
+          }));
         }
         let idx = null;
         if (m.frame.index_url && m.body.index_url && m.window && m.window.hue_table && m.window.frame_words && m.window.body_words) {
@@ -46,6 +51,21 @@ export const sf3 = {
       } catch (e) { setReady(false, null); return false; }
     })();
     return state.loading;
+  },
+  // (10 Dec 2026) the pictures and the font for K device pixels a game pixel: the frame and the slider's track scaled by whole pixels with no
+  // smoothing (a border-image on the page is drawn smoothed whatever image-rendering says: its 8 pixel slices were stretched 2x and blended
+  // with the transparent centre, which is the grey rim inside the windows), so the browser maps image pixels to device pixels one to one.
+  // -> {font, frame, slice, track, trackSlice}: values for the CSS variables of one .cfgb
+  scaled(k) {
+    k = Math.max(1, Math.round(k) || 1);
+    const key = state.key + '|' + k;
+    if (state.scaledKey === key && state.scaledVal) return state.scaledVal;
+    const m = state.m, sl = (m.frame.slice || [8, 8, 8, 8]), cap = (m.track.cap && m.track.cap[0]) || 4;
+    const fc = canvas(state.frameData.width, state.frameData.height); fc.getContext('2d').putImageData(state.frameData, 0, 0);
+    const font = (state.fonts && (state.fonts[String(k)] || state.fonts['2'])) ? `"${state.fonts[String(k)] || state.fonts['2']}"` : `"${(m.font && m.font.family) || 'SF3 Text'}"`;
+    state.scaledVal = { font, frame: url(nearest(fc, k).toDataURL()), slice: sl.map(n => n * k).join(' '), track: url(nearest(state.base.track, k).toDataURL()), trackSlice: String(cap * k) };
+    state.scaledKey = key;
+    return state.scaledVal;
   },
   // window look: {colour 0-23, brightness 0-15, transparency 0-15}; sets the CSS variables of the page
   setLook(look) {
@@ -65,6 +85,12 @@ function setReady(r, m) {
 // the grey index pictures hold one palette number a pixel in the red channel (0 = transparent in the frame)
 function indexOf(img) { const d = pixels(img).data.data, o = new Uint8Array(img.width * img.height); for (let i = 0; i < o.length; i++) o[i] = d[i * 4]; return o; }
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+// SRC (a canvas or an image) enlarged K times, each pixel a K x K block
+function nearest(src, k) {
+  const w = src.width, h = src.height, c = canvas(w * k, h * k), g = c.getContext('2d');
+  g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, w * k, h * k);
+  return c;
+}
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function pixels(img) { const c = canvas(img.width, img.height), x = c.getContext('2d'); x.drawImage(img, 0, 0); return { w: img.width, h: img.height, data: x.getImageData(0, 0, img.width, img.height) }; }
 const css = (k, v) => document.documentElement.style.setProperty(k, v);
@@ -144,6 +170,7 @@ function applyLook() {
   state.key = key;
   const def = look.colour === LOOK0.colour && look.brightness === LOOK0.brightness;
   const fr = indexed(look, true) || (def ? state.base.frame.data : recolour(state.base.frame, look, true)), bd = indexed(look, false) || (def ? state.base.body.data : recolour(state.base.body, look, false));
+  state.frameData = fr;
   const fc = canvas(state.base.frame.w, state.base.frame.h); fc.getContext('2d').putImageData(fr, 0, 0);
   const bc = canvas(state.base.body.w, state.base.body.h); bc.getContext('2d').putImageData(bd, 0, 0);
   // the body is a 320 x 240 gradient: the game fixes it to the screen; each window here tiles it mirrored, as the 25 Nov mockup does

@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CALLS = []                     # (hook name, arguments): read by the test
 CTX = {}
 STATE = {'installed': False, 'install': None}     # pcapp's state: installed is false until the PC install exists
+PROFILE = {'id': 'stub', 'name': 'Stub profile', 'selection': {}}     # the profile in use: save_selection keeps the page's PC selection here (IA3)
 
 
 class Refused(RuntimeError):
@@ -40,7 +41,8 @@ def attach(ctx):
 
     def get_state(method, body, query, headers):
         CALLS.append(('get_state', method))
-        return 200, dict(STATE)
+        a = dict(STATE, profile=dict(PROFILE) if STATE['installed'] else None, selection=dict(PROFILE['selection']))
+        return 200, a
 
     def open_install(method, body, query, headers):          # the real one opens the installer; the stub sets the flag from the body
         CALLS.append(('open_install', method, body))
@@ -54,6 +56,7 @@ def attach(ctx):
 
     def save_selection(sel):
         CALLS.append(('save_selection', sel))
+        PROFILE['selection'] = sel
         return {'profile': 'stub', 'selection': sel}
 
     def pick(kind='folder', start='', title=''):

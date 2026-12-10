@@ -258,8 +258,11 @@ replaces each piece.
     mods compatible with that scenario. Must run on a Saturn without the 4 MB cartridge.
   - **Definitive:** S1-S3 and the PD on one disc, for hardware too. Extra characters, battles and content are
     options; the builder warns when the choices need the 4 MB cartridge or exceed it.
-  - **Enhanced:** dropped on 10 Dec 2026 (the owner, onescreen OS2): there is no Enhanced template, preset or build. The
-    PC section of the builder holds the Definitive only; the native PC version is the Definitive with the PC limits.
+  - **Enhanced:** restored on 10 Dec 2026 (the owner: "The enhanced edition card has disappeared, I don't recall asking for this"; the
+    drop on OS2 came from reading "A)" of a row whose options were out of letter order). A mods preset only (the 20 Nov rule): the
+    Definitive plus a saved set of Mods and Config choices (`preset_of: definitive`), a card in both the Saturn and the PC section.
+  - **Base:** added on 10 Dec 2026 (the owner), for purists: the four scenarios on one disc with only what the disc needs, the
+    stability bug fixes and the expanded Config menu; it skips the Mods step (BE1). A template of its own (`base-edition`), on Saturn and PC (ED1). The list is a proposal.
   - Definitive gets a new opening menu, designed later.
   - Chronological cut (`Work/incoming/chrono_2026-11-11/chrono cut.xlsx`): the three campaigns interleaved, with
     some events seen from both sides. One scene is removed: Medion's view of the talk with Synbios before the

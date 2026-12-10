@@ -27,8 +27,8 @@ for name in ('configSnapshot', 'configTarget', 'applyConfigSnapshot', 'setConfig
     assert re.search(r'\n  ' + name + r'\(', store), name
 # kept in the saved selection, the exported file, the import and the load
 assert store.count('config_preset') >= 4 and store.count('config_custom') >= 4, 'saved, exported, imported and loaded'
-persist = store[store.index('persist: debounce'):]
-assert 'config_preset: store.configPreset' in persist and 'config_custom: store.configCustom' in persist
+persist = store[store.index('  snapshot(platform) {'):]       # (the saved selection is store.snapshot since 10 Dec 2026: persist saves it)
+assert 'config_preset: this.configPreset' in persist and 'config_custom: this.configCustom' in persist and 'this.snapshot(this.platform)' in store[store.index('flushPersist() {'):]
 assert 'config_preset: this.configPreset, config_custom: this.configCustom' in store[store.index('exportSelection()'):]
 imp = store[store.index('importSelection(obj)'):store.index('exportSelection()')]
 assert 'obj.config_preset' in imp and 'obj.config_custom' in imp

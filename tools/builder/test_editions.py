@@ -1,0 +1,107 @@
+"""The editions (10 Dec 2026, the owner): Base | Definitive | Enhanced cards, the generated single-scenario discs of Base and Enhanced, Enhanced as a
+preset of the Definitive (`preset_of`), the Base edition's Core list, the Colours group of the Config page, the app icon and the font per scale.
+python -I tools/builder/test_editions.py   (prints OK)"""
+import os, re, sys, json
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import catalog
+
+cat = catalog.load()
+it = cat.items
+assert not cat.problems, cat.problems
+
+# ---- Enhanced: a preset of the Definitive
+e, d = it['enhanced'], it['definitive']
+assert e['kind'] == 'template' and e['preset_of'] == 'definitive'
+for k in ('discs', 'scenarios', 'accepts', 'includes', 'excludes', 'targets', 'target', 'recipe', 'limits', 'status', 'save_target'):
+    assert e[k] == d[k], k
+assert set(d['defaults']) <= set(e['defaults']) and e['recipe'] == 'definitive' and e['name'] == 'Enhanced Edition'
+assert catalog.base_template(e) == 'definitive' and catalog.base_template(d) == 'definitive' and catalog.base_template(it['base-edition']) == 'base-edition'
+assert not e.get('default'), 'Definitive stays the default template'
+assert catalog.template_switches(cat, 'enhanced') == catalog.template_switches(cat, 'definitive'), 'a preset with no choices of its own builds the Definitive'
+
+# ---- the standalones of Base and Enhanced are generated from the Definitive's
+for ed, label in (('base-edition', 'Base'), ('enhanced', 'Enhanced')):
+    for sc, name in (('s1', 'Scenario One'), ('s2', 'Scenario Two'), ('s3', 'Scenario Three'), ('pd', 'Premium Disc')):
+        g, src = it[f'{ed}-{sc}'], it[f'definitive-{sc}']
+        assert g['standalone_of'] == ed and g['name'] == f'{label} Standalone: {name}', g['name']
+        assert g['recipe'] == src['recipe'] and g['scenarios'] == src['scenarios'] and g['discs'] == src['discs']
+        assert set(src['excludes']) <= set(g['excludes']) and set(it[ed]['excludes']) <= set(g['excludes'])
+        assert g['_file'].startswith('generated:')
+assert it['enhanced-s1']['preset_of'] == 'definitive-s1'
+assert not any(m['standalone_of'] == 'definitive' and m['id'].startswith(('base-', 'enhanced')) for m in it.values() if m['kind'] == 'template' and m.get('standalone_of'))
+assert not catalog.standalone_problems(cat), catalog.standalone_problems(cat)
+
+# ---- Base edition: stability fixes, the Menu rows and the Framework in; the rest of Core out
+b = it['base-edition']
+assert b['kind'] == 'template' and b['recipe'] == 'definitive' and b['discs'] == ['S1', 'S2', 'S3', 'PD'] and b['targets'] == d['targets'] and not b.get('preset_of') and not b.get('default')
+on = set(catalog.default_on(cat, b))
+for need in ('fix-cd-stall', 'x014-poly-limit-fix', 'save-dir-room-fix', 'model-parts-pool-fix', 'pd-turn-list-overflow', 'unified-save', 'new-opening-menu', 'config-page',
+             'menu-message-speed', 'menu-difficulty', 'menu-sky-tint', 'battle-tint-list', 'translation', 'campaign-s1', 'pd-content'):
+    assert need in on, need
+for out in ('weapon-xp', 'first-person-view', 'fix-exp-tiers', 'remove-slowdown', 'level-label-fix', 'tp-silver-beak-in-sc1', 'tp-bookcase-ordered'):
+    assert out not in on and out in b['excludes'], out
+assert len(on) < len(catalog.default_on(cat, d)) // 2, (len(on), len(catalog.default_on(cat, d)))
+env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}, 'include_planned': True}
+p = catalog.plan(cat, {'template': 'base-edition', 'enabled': []}, env)
+assert p['template'] == 'base-edition' and 'weapon-xp' not in p['on'] and 'fix-cd-stall' in p['on'], 'the plan follows the template'
+# the old Base (Reference S3) is a different, developer-only template, renamed
+r = it['base']
+assert r['name'] == 'Reference (Scenario 3)' and r['developer'] and r['recipe'] == 's3-base' and r['accepts'] == 'none'
+
+# ---- BE1: Base skips the Mods step (and so do its standalones); BE2: the Config bar has Enhanced
+assert b['skip_steps'] == ['mods'] and not d.get('skip_steps') and not e.get('skip_steps')
+assert all(it[f'base-edition-{sc}']['skip_steps'] == ['mods'] and not it[f'enhanced-{sc}']['skip_steps'] for sc in ('s1', 's2', 's3', 'pd'))
+assert "skipsStep(step)" in open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read() and 'skipsStep' in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
+assert "['enhanced', 'ui.config.b_enhanced'" in open(os.path.join(HERE, 'static', 'js', 'build', 'config.js'), encoding='utf-8').read()
+
+# ---- ED1: Base on PC; OS1R: the step.launch point; CFG game flag is the Saturn flag only
+st=open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read()
+assert "pcOffered(id) { return ['definitive', 'base-edition']" in st and "this.pcOffered(this.template) ? 'pc'" in st
+assert "store.pcOffered(m.id)" in open(os.path.join(HERE, 'static', 'js', 'build', 'link.js'), encoding='utf-8').read()
+assert "staticPoint(launchBox, 'step.launch')" in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
+assert 'step.launch' in open(os.path.join(HERE, '..', '..', 'docs', 'BUILDER_GUIDE.md'), encoding='utf-8').read()
+assert all(isinstance(r['game'], int) for r in cat.config['rows'])
+
+# ---- the Colours group of the Config page
+cfg = cat.config
+assert [c['id'] for c in cfg['cats']].index('colours') == 1
+rows = [x for x in cfg['rows'] if x['cat'] == 'colours']
+assert [x['key'] for x in rows] == ['colour_s1', 'colour_s2', 'colour_s3', 'colour_pd']
+assert all(x['kind'] == 'own' and x['status'] == 'planned' and x['t'] == 'slider' and not x.get('item') and not x.get('start_switch') and x['group'] == 'colours' for x in rows)
+assert [x for x in cfg['rows'] if x['cat'] != 'colours' and x['kind'] == 'own'] == []
+
+# ---- the page: cards, flow, icon, font per scale (read as text: there is no browser here)
+read = lambda *a: open(os.path.join(HERE, 'static', *a), encoding='utf-8').read()
+link, store, main, css = read('js', 'build', 'link.js'), read('js', 'store.js'), read('js', 'main.js'), read('css', 'builder.css')
+assert "const EDITIONS = ['base-edition', 'definitive', 'enhanced'];" in link and 'standaloneOf' in link and 'back_to_editions' in link
+assert "base-edition': 'base'" in link and 'enhanced' in link and "_card.webp" in link
+assert "templateBase(id)" in store and "this.pcOffered(this.template) ? 'pc'" in store and "this.template === 'definitive' ? 'pc'" not in store
+assert 'app-icon-52.png' in main and 'app-icon-32.png' in main and 'static/img/icon.svg' in read('index.html'), 'the generic icon stays as the fallback'
+assert '.tiles-ed.open' in css and '.tile.chosen' in css
+assert 'width: max-content' not in css[css.index('.cfgb.sf3 .b-rail'):css.index('.cfgb.sf3 .b-rail') + 200], 'the group list does not grow'
+sh = css[css.index('.cfgb.sf3 .t {'):css.index('.cfgb.sf3 .c-w {')]
+assert 'text-shadow: 1px 1px 0' in sh and '-1px 0' not in sh, 'no faint ring round the letters'
+cfgjs, theme_js = read('js', 'build', 'config.js'), read('js', 'build', 'sf3theme.js')
+assert 'sf3.scaled(' in cfgjs and 'scaled(k)' in theme_js and 'imageSmoothingEnabled = false' in theme_js and '--sf3-track-slice' in css
+# no art in git
+tracked = os.popen('git -C "%s" ls-files' % HERE).read().split('\n')
+assert not [f for f in tracked if re.search(r'app-icon|base_card|base_src|_card\.webp|\.ico$', f)], 'art is never in git'
+
+# ---- the theme: a font for each device scale
+import theme, fontttf
+assert theme.FONT_SCALES == (1, 2, 3, 4, 5, 6) and theme.font_file(2) == 'sf3text.ttf' and theme.font_file(3) == 'sf3text_k3.ttf'
+import server
+assert all(theme.font_file(k) in server.THEME_FILES for k in theme.FONT_SCALES) and '.ico' in server.ART_TYPES
+font = bytearray()
+import struct
+for c in range(32, 256):
+    rows_ = [0] * 12
+    if c == 0x41:
+        for r_ in range(3, 7): rows_[r_] = 0b0011110000000000
+    font += struct.pack('>H12H', 8, *rows_)
+ttfs = fontttf.make_ttfs(bytes(font), (1, 2, 3))
+assert sorted(ttfs) == [1, 2, 3] and all(fontttf.read_tables(v) for v in ttfs.values()), 'a font for each scale'
+assert ttfs[2] == fontttf.make_ttf(bytes(font)), 'sf3text.ttf stays the scale-2 font'
+print('OK')
