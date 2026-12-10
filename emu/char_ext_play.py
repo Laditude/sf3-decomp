@@ -5,7 +5,7 @@ images are run the same way, one built without OPT_EXTENDED_CHARS and one with i
     python -I emu/char_ext_play.py record OUT -- IMAGE s3 STORY_OUT [story_run.py's options: --frames N --campsel on ...]
     python -I emu/char_ext_play.py compare OFF_OUT ON_OUT [--text FILE]
 
-record: every frame the game's logic memory is read (the 60 character records 0x06033BE0 x 0xB0, the monster records, the game state
+record: every frame the game's logic memory is read (the 60 character records 0x06033BE0 x 0xB0, the monster records 0x060312A0 (0x0602BAA0 + 0xB0 x 0x80: cex2 started at 0x0602BAA0 and so recorded X002's own code, which differs between builds), the game state
 0x06030C50 +0xA0, the event flags 0x06030FA0 x 512, the item byte-counter index 0x06036520 x 300) and its CRC kept when it changes (frame, CRC);
 every SAMPLE frames the 4 MB cartridge (read from a serialized state, as rc_cast_probe.Cart) gives the read cache's header (hits +32, fills
 +36, bytes served +40, bytes filled +44, the write point +4) and its entries (valid count), and the Extended characters' range (header
@@ -21,7 +21,7 @@ os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 SAMPLE = 3000
-LOGIC = [(0x06033BE0, 0xA50 * 4), (0x0602BAA0, 0x3C * 0xB0 * 2), (0x06030C50, 0x1A0), (0x06030FA0, 0x200), (0x06036520, 300)]
+LOGIC = [(0x06033BE0, 0xA50 * 4), (0x060312A0, 0x3C * 0xB0), (0x06030C50, 0x1A0), (0x06030FA0, 0x200), (0x06036520, 300)]
 RC_HDR, RC_ENT, CHX = 0x22440000, 0x22440100, 0x227DC000
 
 
