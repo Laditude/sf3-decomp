@@ -393,3 +393,12 @@ Original (untranslated) Japanese discs are accepted in the slots. The English tr
 2026): it is linked or not, like a disc. Linked (the patch folder set on the Discs tab), a build takes the English text
 and the engine changes the text needs, and nothing else from the patcher (none of its packaged mods, fixes or artwork);
 not linked, an original Japanese disc builds in Japanese (an `info` note in the plan).
+
+## Switches that make data in a build step (10 Dec 2026, review rev3 P3)
+
+`catalog.BUILD_DATA_SWITCHES` (a set of switch names) lists the switches whose data a build step makes beyond the C: `POISON_ELEMENT` (the ninth
+icon, the monster and X019 Poison resistance, the relink-time poison pass), `ROGAN_JOINS` (S2 X5BTL63's lines 0x9B9 / 0x9BA, his class rows, the
+relink-time rogan pass), `SPECIALS_RAM` and `SPECIALS_CART` (the specials block's layout, baked at setup). It is a sibling of
+`BUILD_STEP_SWITCHES` (which only exempts switches no C tests from the "tested by no C" check), and a switch may be in both. A launcher or
+installer that turns one of these on for an install made without it must warn: the data is not there. The name is stable (SF3PC's launcher
+reads it).
