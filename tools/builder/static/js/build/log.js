@@ -5,6 +5,7 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { playButtons } from '../pages/testplay.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
 
 let lines = [], jobId = null, timer = null;
 
@@ -44,8 +45,8 @@ export function mountLog(pane) {
     stop.hidden = !(j && j.status === 'running');
     open.hidden = !(j && j.status === 'done' && j.result && (j.result.image || j.result.folder));
     const img = j && j.status === 'done' && j.result && j.result.image;
-    if (img && playBox.dataset.image !== img) { playBox.dataset.image = img; clear(playBox, playButtons(img)); }
-    playBox.hidden = !img;
+    if (img && !isPC() && playBox.dataset.image !== img) { playBox.dataset.image = img; clear(playBox, playButtons(img)); }
+    playBox.hidden = !img || isPC();                 // PC: no emulator play buttons
     if (!img) delete playBox.dataset.image;
     if (!j) {
       status.textContent = '';
@@ -67,6 +68,7 @@ export function mountLog(pane) {
   }
 
   store.on('job', job => render(job));
+  store.on('platform', () => render());
   store.on('joblines', append);
   store.on('jobreset', () => clear(body));
   render();

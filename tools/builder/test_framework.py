@@ -15,8 +15,8 @@ assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-at
               'reserves-always-accessible'}, fw
 for i in fw:
     m = cat.items[i]
-    assert m['category'][:2] == ['Core', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
-env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}}
+    assert m['category'][:2] == ['System', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
+env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}, 'include_planned': True}     # Developer on: the test mods are still planned, and U1 leaves planned items out otherwise
 rs = cat.items['revised-soundtrack']
 # (28 Nov 2026) built without Shining the Holy Ark's music: every revised song is one of Scenario 3's own 0x01-0x47
 assert not rs['requires'] and rs['default_off'] and not rs['optional_core'] and rs['status'] == 'available', 'off by default, needs nothing'

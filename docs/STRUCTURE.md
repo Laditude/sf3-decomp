@@ -258,10 +258,9 @@ replaces each piece.
     mods compatible with that scenario. Must run on a Saturn without the 4 MB cartridge.
   - **Definitive:** S1-S3 and the PD on one disc, for hardware too. Extra characters, battles and content are
     options; the builder warns when the choices need the 4 MB cartridge or exceed it.
-  - **Enhanced:** for emulators, pushing the limits. The native PC version is Enhanced fully realised.
-    *20 Nov 2026 (`DECISIONS.md`, "Campaigns, titles and films"): Enhanced is a preset, a preselection of mods on the
-    Definitive, not a build of its own; it needs an emulator only if the mods it selects do.*
-  - Definitive and Enhanced get a new opening menu, designed later.
+  - **Enhanced:** dropped on 10 Dec 2026 (the owner, onescreen OS2): there is no Enhanced template, preset or build. The
+    PC section of the builder holds the Definitive only; the native PC version is the Definitive with the PC limits.
+  - Definitive gets a new opening menu, designed later.
   - Chronological cut (`Work/incoming/chrono_2026-11-11/chrono cut.xlsx`): the three campaigns interleaved, with
     some events seen from both sides. One scene is removed: Medion's view of the talk with Synbios before the
     train. Additions: a new intro with Gabriel, and Remotest changed so the PD battles open from the Ruins of the
@@ -300,7 +299,7 @@ replaces each piece.
 - 12 Nov 2026 (the user): **PC route.** First a faithful native PC version: the decomp's C compiled for PC with
   the Saturn's memory modelled as arrays behind the existing access macros, our own thin platform layer (SDL: window,
   input, audio) and an OpenGL renderer that draws what the game sends VDP1/VDP2. It is tested against the emulator
-  with the same lockstep comparison. Later, Enhanced on PC uses Godot as the presentation layer, with the C as a native
+  with the same lockstep comparison. Later, the PC version uses Godot as the presentation layer, with the C as a native
   module and the decoded glTF models and assets. The game logic is never rewritten.
 - 12 Nov 2026 (the user): **the base is the raw original discs** (S1 US, S2/S3/PD Japanese images; x5lib.DISCS 'S1US',
   'S2JP', 'S3JP', 'PDJP'), for the decomp's C and for the data tables. The translation's images differ from them in
@@ -308,7 +307,7 @@ replaces each piece.
   some C and tables until 12 Nov and are being redone (`Work/runs/originals_notes.md`, `TRANSLATION_CHANGES.md`).
   The translation is signposted, not required. Its engine changes come from the player's own translation patch at
   build time (the changes are designed around that one translation; an own translation may come later). Bug fixes,
-  QoL, mod packages and character patches are tagged on; the single-scenario Definitive, Definitive and Enhanced are presets the player
+  QoL, mod packages and character patches are tagged on; the single-scenario Definitive and the Definitive are presets the player
   alters, seeing the RAM/memory impact and whether the build suits hardware. Nothing from SF3X (the earlier patch
   builds) ships either: no code, fixes, patches or data; its images are test references only.
 - 23 Nov 2026 (built): **the all-in-one Definitive's first image**, S1, S2 and S3 on one disc on S3's decompiled

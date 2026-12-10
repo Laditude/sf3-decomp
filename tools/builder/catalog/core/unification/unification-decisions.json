@@ -7,5 +7,6 @@
   "source": {
     "type": "project"
   },
-  "x-placeholder": true
+  "x-placeholder": true,
+  "x-decided": "10 Dec 2026 (the owner, the coordinator's sheet, UN1): \"B) - these should be ticked and locked by default, they don't really come at any cost as far as I'm aware\". Ticked and locked wherever it applies."
 }

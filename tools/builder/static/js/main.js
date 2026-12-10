@@ -6,11 +6,14 @@ import { api } from './api.js';
 import { show, whenShown, go } from './router.js';
 import { mountBuild } from './build/view.js';
 import { mountDiscs } from './pages/discs.js';
-import { mountEditors } from './pages/editors.js';
 import { mountRandomizer } from './pages/randomizer.js';
+import { mountCharacters } from './pages/characters.js';
+import { mountConfigTab } from './pages/config.js';
 import { mountPatch } from './pages/patch.js';
 import { mountSettings } from './pages/settings.js';
 import { t, applyStatic } from './wording.js';
+import { onPlatform } from './platform.js';
+import { loadPcModules, staticPoint } from './pcpoints.js';
 
 const $ = id => document.getElementById(id);
 
@@ -53,16 +56,24 @@ async function boot() {
     return;
   }
   store.load(state);
+  await loadPcModules();                       // /pc/js/main.js, once, when the server has pcapp attached
+  staticPoint($('pt-header-profile'), 'header.profile')();
+  const tabRoots = [['install', 'pt-tab-install', 'tab.install'], ['profiles', 'pt-tab-profiles', 'tab.profiles']];
+  for (const [tab, id, name] of tabRoots) whenShown(tab, staticPoint($(id), name));
+  let booted = false;
+  onPlatform(() => { if (booted) { applyStatic(); show(); } });      // the words and the tabs follow the platform
+  applyStatic();                                                      // again: a saved PC choice has its `over` words from the start
   mountBuild($('view-build'));
   mountDiscs($('view-discs'));
   mountRandomizer($('view-randomizer'));
+  whenShown('config', mountConfigTab($('view-config')));
+  whenShown('characters', mountCharacters($('view-characters')));
   const refreshSettings = mountSettings($('view-settings'));
   whenShown('settings', refreshSettings);
-  const refreshEditors = mountEditors($('view-editors'));
   const refreshPatch = mountPatch($('view-patch'));
-  whenShown('editors', refreshEditors);
   whenShown('patch', refreshPatch);
   jobChip();
+  booted = true;
   show();
   store.refreshDiscs().catch(e => toast(e.message));
   if (state.catalog.problems.length) console.warn('Catalog problems:\n' + state.catalog.problems.join('\n'));
