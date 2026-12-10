@@ -320,6 +320,7 @@ def encode(events, res, tm, tempo_loop, loop):
 #    "source": {"disc": "S3" | "StHA", "file": "COMMON1.SEQ" | "MUSIC00.MDT" | "SOUND.DAT:seq2", "song": 0},
 #    "instruments": [{"bank": 0, "program": 5, "voice": {"disc", "file", "voice"}}],      instruments swapped
 #    "loop": "keep" | null | [start tick, end tick],
+#    "spacing": 1.3 (optional: the events' ticks times this, the notes' gates unchanged: the song written flat),
 #    "sample_loops": [{"voice": {"disc", "file", "voice"}, "layer": 0, "start": s, "end": e, "mode": 0-3}]}
 # The song's own tone banks (Library.tone_banks) give each (bank, program) its voice; voices of S3's SOUND.TON stay
 # on tone bank 0 (resident) unless a sample loop of theirs changes; every other voice goes into the song's own TON,
@@ -540,6 +541,11 @@ def build_song(lib, recipe):
     so = S.bank_offsets(d)[song]
     res, tm = tempo_map(d, so)
     ev = flat_events(d, so)
+    sp = float(recipe.get('spacing', 1) or 1)          # the gaps between events stretched (the notes' own gates stay)
+    if sp != 1:
+        if sp < 0.25 or sp > 4: raise ValueError('spacing: between 0.25 and 4')
+        ev = [(round(t * sp), b, g) for t, b, g in ev]
+        tm = [(round(a * sp), us, round(dt * sp)) for a, us, dt in tm]
     banks = lib.tone_banks(tag, name)
     swaps = {(int(x['bank']), int(x['program'])): voice_ref(x['voice']) for x in recipe.get('instruments', [])}
     loops = {(voice_ref(x['voice']), int(x['layer'])): (x['start'], x['end'], x.get('mode', 1))
@@ -595,7 +601,7 @@ def build_song(lib, recipe):
     lp = recipe.get('loop', 'keep')
     lt = (S.be16(d, so + 6) - 8) // 8
     if lp not in ('keep', None): lt = tempo_at(tm, int(lp[0]))
-    body = edit_stream(d, so, newp, lp)                # in place, references kept, if it can be
+    body = edit_stream(d, so, newp, lp) if sp == 1 else None   # in place, references kept, if it can be (a stretched song is written flat)
     if body is not None:
         body = body[:6] + struct.pack('>H', 8 + 8 * max(0, min(lt, len(tm) - 1))) + body[8:]
         seqb = struct.pack('>HI', 1, 6) + body

@@ -76,7 +76,7 @@ class Audio:
             recipe['id'] = hex(next(i for i in range(FIRST_ID, LAST_ID + 1) if i not in ids))
         elif int(str(recipe['id']), 0) in ids: raise ValueError(f'id {recipe["id"]} is taken')
         os.makedirs(SL.RECIPES, exist_ok=True)
-        keep = {k: recipe[k] for k in ('name', 'id', 'volume', 'source', 'instruments', 'loop', 'sample_loops') if k in recipe}
+        keep = {k: recipe[k] for k in ('name', 'id', 'volume', 'source', 'instruments', 'loop', 'sample_loops', 'spacing') if k in recipe}
         keep['name'] = name
         json.dump(keep, open(os.path.join(SL.RECIPES, name + '.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
         return dict(ok=True, recipe=keep, report=rep)

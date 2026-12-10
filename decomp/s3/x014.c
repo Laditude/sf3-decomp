@@ -2674,7 +2674,12 @@ ORIG(0x0608D2A0) void x014_cmd_exp(void)
  * force member's is shown, with the model's level-up animation, a flash and sparkles */
 ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
 {
+#if OPT_ENEMY_LEVELLING
     s16 *g, *p;
+    s32 snd = 0x106;
+#else
+    s16 *g = x031_level_up(unit), *p;
+#endif
     u8 *r, *m;
     s32 anim, w, msg;
     u32 fx;
@@ -2685,16 +2690,23 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
         g = (s16 *)MEM32(0x0609D370);
         if (!x014_side_of(unit))
             return 0;
-    } else
-#endif
-    {
+        r = s3_unit_record(unit);
+        snd = r[0x97] ? 0x104 : 0x101;                     /* an enemy: Jingle 05; a story guest (side 0): Jingle 02 */
+    } else {
         g = x031_level_up(unit);
         if (!g)
             return 0;
+        r = s3_unit_record(unit);
         if (!x002_nibble(unit << 2))
             return 0;
     }
+#else
+    if (!g)
+        return 0;
     r = s3_unit_record(unit);
+    if (!x002_nibble(unit << 2))
+        return 0;
+#endif
     m = x014_side_of(unit);
     MEM32(0x06099E78) = (u32)m;
     while (MEM16(0x0609D264))
@@ -2723,7 +2735,11 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
     s1st_frame_wait(10);
     s1st_sound(0);
     s1st_frame_wait(1);
+#if OPT_ENEMY_LEVELLING
+    s1st_sound(snd);
+#else
     s1st_sound(0x106);
+#endif
     x014_hud_swap(x014_side_of(unit));
     x003_msg_arg_set(unit, 1);
     p = g;
