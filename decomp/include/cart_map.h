@@ -20,7 +20,10 @@
  *   0x22422800   6 KB   CART_BATTLE       battle scope (plan 4.0, families F5 / K5 / F10): the timed effects, 64 units x
  *                                         CART_BATTLE_UNIT_BYTES, then the dead units' cells; cleared at a battle's start
  *   0x22424000 112 KB   CART_CODE         the code block (below): code that has no room in its module, from _CART.BIN
- *   0x22440000 3.5 MB   CART_RC           RAMCART_CACHE's read cache: header, entries, the ring (1st.c RC_HDR to RC_END)
+ *   0x22440000 3.5 MB   CART_RC           RAMCART_CACHE's read cache: header, entries, the ring (1st.c RC_HDR to RC_END); with
+ *                                         OPT_EXTENDED_CHARS it ends 80 KB lower, at 0x227DC000 (CART_RC_END)
+ *   0x227DC000  80 KB   CART_CHARS        Extended characters (OPT_EXTENDED_CHARS, char_ext.h): the records of ids 61 up, their
+ *                                         force nibbles and friendship points, then the character data part (the build's _CHARS.BIN)
  *   0x227F0000  64 KB   (free)            no user
  *
  * 0x22420000-0x2243FFFF was proven unused before this map gave it out (cart1: the cart-watch tracing core's read, write and
@@ -55,7 +58,14 @@
 #define CART_CODE_USABLE        (CART_CODE_BYTES - CART_SS_EXT_BYTES)  /* extension when the build has the cartridge code block (spell_slots.h SS_EXT_ADDR, 360 B of them; ssr2, 8 Dec 2026) */
 #define CART_SS_EXT_ADDR        (CART_CODE_ADDR + CART_CODE_USABLE)    /* 0x2243F800, cache-through; cleared once at the boot (1st.c s1st_cd_init) */
 #define CART_RC_ADDR           0x22440000              /* 1st.c RC_HDR */
-#define CART_RC_END             0x227F0000              /* 1st.c RC_END */
+#define CART_CHARS_ADDR         0x227DC000              /* the top 80 KB of the read cache's room (cex2, 9 Dec 2026) */
+#define CART_CHARS_BYTES        0x14000
+#define CART_FREE_ADDR          0x227F0000              /* the free tail; with the switch off the read cache runs up to here */
+#if OPT_EXTENDED_CHARS
+#define CART_RC_END             CART_CHARS_ADDR         /* 1st.c RC_END */
+#else
+#define CART_RC_END             CART_FREE_ADDR
+#endif
 #define CART_END                0x22800000
 
 /* who may use a range (ca3, 7 Dec 2026): the build switches that own it, space-separated. emu/cart_watch.py reads these lines as text
@@ -70,6 +80,7 @@
 #define CART_OWNERS_BATTLE      ""
 #define CART_OWNERS_CODE        "CART_CODE"
 #define CART_OWNERS_RC          "RAMCART_CACHE"
+#define CART_OWNERS_CHARS       "EXTENDED_CHARS"        /* (the read cache's, not this range's, with the switch off: emu/cart_watch.py joins them) */
 #define CART_OWNERS_FREE        "RAMCART_CACHE SPECIALS_CART BANK_DIR_ON_CART CART_CODE"
 
 /* every range follows the one before, whole sectors, inside the cartridge */
@@ -81,6 +92,8 @@ _Static_assert(CART_SKILL_TABLE_ADDR + CART_SKILL_TABLE_BYTES == CART_BATTLE_ADD
 _Static_assert(CART_BATTLE_ADDR + CART_BATTLE_BYTES == CART_CODE_ADDR, "cart map: battle store / code block");
 _Static_assert(CART_CODE_ADDR + CART_CODE_BYTES == CART_RC_ADDR, "cart map: code block / read cache");
 _Static_assert(CART_RC_END <= CART_END, "cart map: the read cache past the cartridge");
+_Static_assert(CART_CHARS_ADDR + CART_CHARS_BYTES == CART_FREE_ADDR, "cart map: Extended characters / free tail");
+_Static_assert(CART_RC_ADDR < CART_CHARS_ADDR && ((CART_CHARS_ADDR | CART_CHARS_BYTES) & 0x7FF) == 0, "cart map: the characters' range off whole sectors");
 _Static_assert(((CART_SPELL_ROWS_ADDR | CART_SPELL_ROWS_BYTES | CART_SKILL_STATE_ADDR | CART_SKILL_STATE_BYTES
                  | CART_SKILL_TABLE_ADDR | CART_SKILL_TABLE_BYTES | CART_BATTLE_ADDR | CART_BATTLE_BYTES
                  | CART_CODE_ADDR | CART_CODE_BYTES) & 0x7FF) == 0, "cart map: a range not on whole sectors");
@@ -127,7 +140,7 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(cart_spell_rows_install)  /* 3: the Extended Spells' rows copied in from the block's tail (registry_spells.h; a stub without it) */ \
     X(cart_sk_clear)            /* 4: the skill state on the cartridge cleared (skill_state.h sk_clear; OPT_SKILL_TREE; a stub without it) */ \
     X(cart_ss_slot)             /* 5: a unit's spell slot k, id | level << 16 (spell_slots.h ss_slot; OPT_SPELL_SLOTS; a stub without it) */ \
-    X(cart_ss_list)             /* 6: a unit's 8-entry slot list (spell_slots.h ss_list; OPT_SPELL_SLOTS; a stub without it) */
+    X(cart_ss_list)             /* 6: a unit's 8-entry slot list (spell_slots.h ss_list; OPT_SPELL_SLOTS; a stub without it) */     X(cart_chx_init)            /* 7: the Extended characters' header written, the state cleared if it is not this build's (char_ext.h; OPT_EXTENDED_CHARS; a stub without it) */     X(cart_chx_clear)           /* 8: the Extended characters' state cleared and the header written (char_ext.h; a stub without it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };

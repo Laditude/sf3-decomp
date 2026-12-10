@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "id": "extended-characters-test",
+  "kind": "mod",
+  "status": "planned",
+  "order": 96,
+  "applies_to": [
+    "S3"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "CART_CODE",
+    "EXTENDED_CHARS"
+  ],
+  "cart_only": true,
+  "source": {
+    "type": "decomp-option",
+    "item": "EXTENDED_CHARS"
+  },
+  "x-built": "9 Dec 2026 (cex2, phase 1 of docs/EXTENDED_CHARACTERS.md): the Extended characters' storage alone, at step 1 (80 characters): the records of ids 61 up on the 4 MB cartridge (decomp/include/char_ext.h, cart_map.h CART_CHARS: the read cache's last 80 KB) and x002_record's branch, cleared by a new game. No game change: nothing selects an id above 59 yet. For the play proofs (emu/char_ext_play.py); the Extension itself (core/extensions/extended-characters) is wired to the steps in phase 9.",
+  "x-open": "Real hardware is unproven: the cartridge's record reads are on the A-bus and their speed is measured only in the interpreter (emu/char_ext_sh2test.py counts instructions, not cycles)."
+}
