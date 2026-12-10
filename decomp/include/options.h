@@ -1108,7 +1108,7 @@
 
 /* X007 0x0605A1D0 (x007_battle, the turn-start flight of the cursor to the next unit: twice the speed, faster ramps, the camera
  * rig with it) and 0x06058804 (x007_target_pick, the AI's target cursor: the marker at twice the speed, 5 frames' pause at
- * each candidate, not 10). With CONFIG_PAGE, normal or fast is the game state's (config_page.h CFG_CURSOR; fast the default).
+ * each candidate, not 10). With CONFIG_PAGE, normal or fast is the game state's (config_page.h CFG_CURSOR; normal the default since 10 Dec 2026).
  * Catalog faster-auto-cursor */
 #ifndef OPT_FAST_AUTO_CURSOR
 #define OPT_FAST_AUTO_CURSOR 0

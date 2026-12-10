@@ -33,7 +33,7 @@
 #define CFG_B_D             0x118           /* Text Pause (low; options2a, 27 Nov 2026), (reserved, high) Unbroken Music: continues
                                                in towns (a 2-bit value) */
 #define CFG_B_E             0xF7            /* the Friendship Counter's mode (low: qol_runtime.h's bits 0-1, qol-3), (high) Sort HQ by Level's order */
-#define CFG_CURSOR          (CFG_B_A << 8 | 0)    /* Faster automatic cursor: 0 normal, 1 fast (FAST_AUTO_CURSOR's speeds) */
+#define CFG_CURSOR          (CFG_B_A << 8 | 0)    /* Faster automatic cursor: 0 normal (the default), 1 fast (FAST_AUTO_CURSOR's speeds) */
 #define CFG_TINTS           (CFG_B_A << 8 | 4)    /* the battle tint list's added rows (the PD's): 0 off, 1 on */
 /* (CFG_B_B's low nibble, 0: Faster enemy movement, removed 30 Nov 2026 at the user's request; reserved so that saves and SF3GLOBAL keep their layout) */
 #define CFG_PALETTE         (CFG_B_B << 8 | 4)    /* Colour-blind colours: 0 blue / orange, 1 white / red, 2 white / dark, 3 off */
@@ -165,7 +165,7 @@
 
 /* each item's last value and its default, the builder's setting (the valued switch: 1 + the setting's index) */
 #define CFG_LAST_CURSOR     1
-#define CFG_DEF_CURSOR      1               /* the item on: fast */
+#define CFG_DEF_CURSOR      0               /* normal (10 Dec 2026, the owner, D7: the default is Normal, not Fast) */
 #define CFG_LAST_PALETTE    3               /* 3 Off (round 32, 24 Nov 2026: "need to be able to turn on/off"): the original colours */
 #define CFG_DEF_PALETTE     (OPT_COLOUR_BLIND_PALETTE ? OPT_COLOUR_BLIND_PALETTE - 1 : 0)
 #define CFG_LAST_WALCURAY   4               /* the page's values: 0 %, 25 %, 50 %, 75 %, 100 % (round 39; the level of each:
@@ -188,8 +188,8 @@
 #define CFG_RAW(k)          ((k) & 8 ? CFG_STATE[(k) >> 8] : ((k) & 4 ? CFG_STATE[(k) >> 8] >> 4 : CFG_STATE[(k) >> 8] & 15))
 /* the value of K: its field less 1 when that is at most LAST, else DEF (a field of 0, the build's default) */
 #define CFG_GET(k, def, last)   ({ u32 _b = (u32)CFG_RAW(k) - 1; _b <= (u32)(last) ? _b : (u32)(def); })
-/* the cursor fast: anything but "normal" (1) in its nibble, as its default is fast (CFG_DEF_CURSOR) */
-#define CFG_FAST_CURSOR()   ((CFG_STATE[CFG_B_A] & 15) != 1)
+/* the cursor fast: only "fast" (2) in its nibble; 0 (never set) and 1 are normal, as its default is normal (CFG_DEF_CURSOR; 10 Dec 2026, D7) */
+#define CFG_FAST_CURSOR()   ((CFG_STATE[CFG_B_A] & 15) == 2)
 /* (27 Nov 2026, sync4b) X039's x039_fac_pick (decomp/s3/x039.c; tools/decomp/x039_map.json pin), which X007's
  * x007_target_pick calls by address: the marker's speed and the pause by the game state's cursor (x007_fac_pick in
  * X007 until then, moved for X007's room with the Synchronology's split battles) */
