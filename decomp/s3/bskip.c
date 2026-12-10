@@ -7,7 +7,8 @@
  * 28 (damage, drains), 40-43 (HP, MP, maxima), 51-60 and 62-64 (statuses), and the two sides' stats recomputed at the end
  * (docs/ENGINE_NOTES.md "Battle Skip"). The messages the scene would show (commands 30, 31, 39; a routine one only with Battle
  * Message On) are collected as lines (message id, arguments) and shown in ONE window on the map (X003's text at (0, 16 k), the scene's
- * own message ids), the level-up's among them; the scene's own Message Speed wait follows each line (SK2). No sound, no fade, the map stays.
+ * own message ids), the level-up's among them; the scene's own Message Speed wait follows each line (SK2). No fade, the map stays. No sound
+ * but the level-up's: Jingle 02 (0x101, BSK_LEVELUP_SOUND) as its first line (0x91F) shows, for a force member and (command 65) a monster alike.
  * A level-up or a weapon skill rise needs X031 (file 0x1DD) at its link address 0x0604C800, over the map's data (X006's tables): it is
  * read into X013's place behind this overlay (X013 is done, read again by the host afterwards), and with the interrupts masked the two
  * blocks are exchanged word by word, X031's exports run, and the blocks exchanged back: no frame passes with X031 at its address, the
@@ -24,6 +25,9 @@
 #define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
 #define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
 #define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))    /* a file queued (id, address) */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define BSK_LEVELUP_MSG     0x91F                                         /* the level-up's first line: its sound plays as the line shows */
+#define BSK_LEVELUP_SOUND   0x101                                         /* Jingle 02 (the user, 10 Dec 2026: every level-up here, in place of the scene's own) */
 
 #define GS                  ((u8 *)MEM32(0x0602A054))                    /* the game state */
 #define OVL88(k)            (0x06088000 + 12 * (k))                       /* the battle file's slots */
@@ -220,6 +224,21 @@ static void bsk_run(BskipLines *S, s32 sub, s32 t0)
         else if (c == 48 || c == 49) bsk_arg(S, *p++, c - 41);
         else if (c == 0 || c == 2 || c == 4 || c == 25 || c == 26) p++;     /* a wait, a sound, a skipped word, the sides' waits */
         else if (c == 1) ctr = 0;
+#if OPT_ENEMY_LEVELLING
+        else if (c == 65) {                             /* ENEMY_LEVELLING: a monster's level-up {unit, level, slot -1, HP, MP, ATK, DEF, AGI}: X013 has applied it */
+            c = *p++;
+            S->an = 0;
+            bsk_arg(S, c, 1);
+            bsk_arg(S, p[0], 5);
+            bsk_msg(S, 0x91F, 0);
+            for (v = 2; v <= 6; v++)
+                if (p[v]) {
+                    bsk_arg(S, p[v], 5);
+                    bsk_msg(S, 0x922 + v, 0);
+                }
+            p += 7;
+        }
+#endif
         else if (c == 33) S->an = 0;
         else if (c == 10) nxt = *p++;
         else if (c == 11) {
@@ -358,6 +377,7 @@ static void bsk_show3(const s16 *l, s32 n)
         } else
             row = i;
         for (k = 0; k < e[1]; k++) x003_msg_arg_set(e[2 + 2 * k], e[3 + 2 * k]);
+        if (e[0] == BSK_LEVELUP_MSG) s1st_sound(BSK_LEVELUP_SOUND);   /* as the window advances to the level-up line */
         x003_text_at(e[0], win, 0, 16 * row);
         x003_text_params_reset();
         bsk_hold(bsk_line_wait());
@@ -386,6 +406,8 @@ static void bsk_show(const s16 *l, s32 n)
         h = 16 * m;
         win = x003_window_new(160, 204 - (h - 16) / 2, w + 8, h, 0);
         x003_style_reset();
+        for (j = 0, e = l; j < m; j++, e += 2 + 2 * e[1])
+            if (e[0] == BSK_LEVELUP_MSG) { s1st_sound(BSK_LEVELUP_SOUND); break; }   /* the window shows the level-up line */
         for (j = 0, e = l; j < m; j++, e += 2 + 2 * e[1]) {
             for (k = 0; k < e[1]; k++) x003_msg_arg_set(e[2 + 2 * k], e[3 + 2 * k]);
             x003_text_at(e[0], win, 0, 16 * j);
