@@ -1538,16 +1538,15 @@ def plan(cat, sel, env):
         import renames
         if renames.clean(rn): asked.append(RENAME_ITEM)
     on = locked + optional_on + [i for i in asked if i not in locked]
-    # (10 Dec 2026, the owner's U1, applied to Core and locked items too) An item still "In development" isn't part of a build: with the
-    # Developer Template off (env include_planned false) every planned item is left out, Core and template-included ones as well; with it on
-    # they stay in, listed as a warning. Left out here, they never reach the recipe or the refusal below; what needs one still says so.
+    # (10 Dec 2026, the owner's U1) An item still "In development" can't be chosen: with the Developer Template off (env include_planned false) a
+    # planned mod the player ticked by hand is left out of the plan (listed in planned_held). Core, locked and template-included planned items
+    # stay in: the template is made of them, and the planned refusal below stays the answer for them, as with --developer off on main.
     planned_held = []
     if not env.get('include_planned'):
-        planned_held = [i for i in on if cat.items[i]['status'] == 'planned']
+        planned_held = [i for i in on if cat.items[i]['status'] == 'planned' and not cat.items[i]['core'] and i not in locked]
         if planned_held:
             held = set(planned_held)
             on = [i for i in on if i not in held]
-            locked = [i for i in locked if i not in held]
             optional_on = [i for i in optional_on if i not in held]
     auto = {}
     # Framework items (Core > Framework): on automatically when a chosen item requires one, as the Extensions are
