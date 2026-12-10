@@ -21,8 +21,8 @@ behind a switch.
 ## 0. The short version
 
 - **Where records 61+ live: the 4 MB RAM cartridge** (a new range `CART_CHARS`, 2.2). Work RAM has no room: the records are packed
-  against the item index (`0x06036520`), X009 loads at `0x06037000`, work RAM-H's free bytes are spoken for (`RAM_SLACK.md`: 192 B
-  free), and the only region free in every scene state exists only with the translation's text (`SAVES_AND_CAPACITY.md` 6).
+  against the item index (`0x06036520`), X003 loads at `0x06036800` (X009 only during movies), work RAM-H's free bytes are spoken for (`RAM_SLACK.md`: 192 B
+  free before the `16` specials step of 8 Dec, which leaves 2,496 B: 2.5), and the only region free in every scene state exists only with the translation's text (`SAVES_AND_CAPACITY.md` 6).
   The decision this needs from the owner is Q1 (8); it follows the owner's round 93 rule for the Extended spells and the Skill Tree.
 - **Every module reaches a record through `x002_record` (export 11).** Proven twice: the C scan finds a literal record address only in
   X002, X032's list and our own newer files (2.1), and a binary scan of every file of the S3 disc finds the pool constant `0x06033BE0`
@@ -150,8 +150,8 @@ searches, the member buffers, the 64-wide tables, the save and every scene).
 
 | Place | Verdict |
 |---|---|
-| In place after the records (`0x06036520`) | No: the item byte-counter index (300 B) follows, then X009's load at `0x06037000`. The gap between them (2,484 B, 14 records) is the most it could be, and whether it is free was not read (SF3X put state words there); it is not enough for any step. |
-| Work RAM-H (`0x060FC440` up) | No: 192 B free; the specials block, the monster blocks and the Magic Range block are in the register (`RAM_SLACK.md`). |
+| In place after the records (`0x06036520`) | No: the item byte-counter index (300 B) follows, then X002's loaded-file words (`0x0603664C-0x0603665F`) and 416 B (`0x06036660-0x060367FF`) of unread use, then X003's load at `0x06036800` (X009 loads only during movies; cexs, 10 Dec corrected the 2,484 B "gap to X009" of the first draft). Too small for any step. |
+| Work RAM-H (`0x060FC440` up) | Not for the cartridge plan (192 B free until 8 Dec; since the `16` specials step the tail 0x060FCB80-0x060FD53F, 2,496 B, is free, and no-cartridge builds use it up to 80 characters: 2.5). The Magic Range block and the monster blocks are in the register (`RAM_SLACK.md`). |
 | Work RAM-L's 19 KB at `0x0020B400` | No: free only with the translation's text, and the scenario banks use it for GFS's directory (`SCENARIO_BANKS.md` 13.11). |
 | **The 4 MB cartridge** | **Yes.** The ranges 0x22420000-0x2243FFFF were proven unused (cart1), the read cache (`RC`) is 3.5 MB of which the extension needs 80 KB, and the builder's file loading (`_SPBK.BIN`, the spell block) is the existing pattern. |
 
@@ -222,6 +222,86 @@ and are void; the ones that remain valid are the later samples).
   An extended build's file carries its roster in the header ("the build's own cast", the owner's decision of 14-15 Nov), so a
   build refuses a file with more characters than it has and loads a smaller one (the missing slots empty), as the content mark does
   for other Extensions.
+
+### 2.5 Without the cartridge: 71-80 characters in work RAM-H (EC1b A and EC1c A, the owner, 10 Dec 2026)
+
+The owner (EC1b A): "character extensions up to 80 are one of the higher priorty things to have on non-4MB cart builds. Above that
+can be cart exclusive." And (EC1c, 10 Dec, in chat): "I agree with you on A), your recommendation there." The studies are
+`2026-12-10_cexs_study.md` (the 70 step) and `2026-12-10_cexs2_handover.md` (80); nothing here is built. The plan is **a no-cartridge
+step of 80 characters (`OPT_EXTENDED_CHARS` 5, a new value beside 1-4) whose state lives in work RAM-H**; the cartridge steps (80 / 100 /
+120 / 126 above) are unchanged and stay the place for everything past 80.
+
+**Place.** One run, `0x060FCB80-0x060FE207` (5,768 B), made of two parts that no build with the switch needs for anything else:
+- the tail the basic `16` specials step leaves free above X005's pool (`0x060FCB80-0x060FD53F`, 2,496 B; `EXTENDED_SPECIALS.md` 3.9: the
+  builder's pick for the Definitive today is `16`, 2 named specials);
+- the monster list's two battle-only blocks, which exist only with `OPT_WIDE_MONSTER_IDS` on: look `0x060FD540-0x060FDB3F` and name
+  `0x060FDB40-0x060FE207` (3,272 B). The stack margin at `0x060FE208` does not move.
+
+So in a no-cartridge build with more than 70 characters, **the state of ids 71-80 (and, in this one place, of all the 20 extras) lives
+where the Extended monster list's blocks would be.** Hence the rule the owner agreed:
+- **A no-cartridge build with more than 70 characters pins `OPT_WIDE_MONSTER_IDS` off, and takes the specials at the `16` or `16t` steps
+  only** (the `63t` and `75` steps reach no further than 73 characters there). A `_Static_assert` on the layout and a builder rule enforce it.
+- **The Extended monster list with more than 70 characters needs the cartridge.** The builder offers the cartridge target when both are
+  wanted (the same refusal as the other cartridge-only items). Up to 70 characters the monster blocks are not touched.
+- Rejected (cexs2): WIDE and 80 together by a 2,428 B reservation in 1ST (a relink HOLE), which leaves 1ST 1,186-1,546 B for load-time
+  work (the owner's first priority; not recommended before a battle-only home for the monster blocks is studied); compaction (3,064 B
+  even with 83-byte records); the slave stack or the master stack's margin (silent corruption).
+
+**The 80 state: 4,924 B padded** (SAVE_FORMAT 0 and 5.1's table say 4,920: the nibbles pad to a word):
+
+| Part | Formula | Bytes |
+|---|---|---|
+| Records, ids 61-80 | 20 x 0xB0 | 3,520 |
+| Force nibbles | (20 + 1) / 2 = 11, padded to a word | 12 |
+| Friendship points | FRIEND_PAIRS(80) - FRIEND_PAIRS(60) = 3,160 - 1,770 = 1,390, padded | 1,392 |
+| **State** | | **4,924** (2,508 B more than the 70 step's 2,416) |
+
+**Layout** (the three parts, word aligned) and what is left:
+
+| Specials step | Run starts | Records | Nibbles | Points | Spare to 0x060FE207 |
+|---|---|---|---|---|---|
+| `16` | 0x060FCB80 | 0x060FCB80-0x060FD93F | 0x060FD940-0x060FD94B | 0x060FD94C-0x060FDEBB | **844 B** |
+| `16t` (SPEC_BLOCK 0x640) | 0x060FCD80 | 0x060FCD80-0x060FDB3F | 0x060FDB40-0x060FDB4B | 0x060FDB4C-0x060FE0BB | **332 B** |
+| `63t` / `75` (the tail is 0) | 0x060FD540 | | | | 73 characters at most (3,272 B: 13 extras need 3,156) |
+
+The 70 step's state (2,416 B: records 1,760, nibbles 8, points 648) fits the tail alone at `16` (80 B spare) and not at `16t` (68 at most).
+
+**Save at 80** (one internal-memory file; the limit is 29,548 B): the compact field save is about 13.2 KB (the built 83-byte record; 14,036 B
+at 93 B, 5.3), the worst battle save about 23.8 KB, and +1,160 B with all the Storage Extension groups. The same step writes the same
+format with and without the cartridge, so a save is portable between the two builds. Changes (phase 7): `SU_LAYOUT` gets a new number;
+`su_runs`' 60-loops and `SU_MARK_AT` widen; `x002_carry_over` and `bank_new_game` carry and clear 71-80 (the clear covers the run).
+
+**Phase 4** (4.2) frees ids 61-90 in one step, so it covers 71-80. X026's hang above 63, the 64-wide face tables and X013's level
+buffers are sized by `CHAR_COUNT` (phase 5).
+
+**Data part** (estimate): 20 extras' class rows 7,380 B in X033 and X031 (each has about 1 KB left); load cost X033 about +27 ms; X031
++14 ms more than at 70 (a combat load: the owner's protected kind, so phase 9 measures it before the step is released).
+
+**Corrections** (cexs, cexs2) to earlier text, made above: the "2,484 B gap to X009" (2.2: X003 loads at 0x06036800); "192 B free" in
+work RAM-H (2.2, 0: the `16` step leaves 2,496 B); 5.1's 80 state is 4,924 B padded; and a "tail + 1ST hole" route needs a 2,428 B
+reservation, not 2,416. Still to correct elsewhere: the snapshot's address (0x060B2000, 4.3) is also X006's height map (x006.c:468): phase 3
+reads the pointer `*0x06086A0C` in a battle first; `RAM_SLACK.md`'s "Free:" line (152) does not list the `16` step's tail.
+
+**To do before building the no-cartridge step** (cexs2 "Owed before building"; the first is done):
+1. ~~A literal scan of 0x060FD540-0x060FE207 in the original modules and 1ST~~ **Done (cex4, 10 Dec).** Every file of the S1, S2, S3 and PD
+   folders of the Work tree (the engine modules, 1ST, EFFECT.BIN, the scene files X1/X5, the translated and ported scene sets: 2,138
+   `.BIN`/`.DAT` files, 51 MB): a 32-bit big-endian value 0x060xxxxx / 0x260xxxxx in the range at any even offset, a `mov.l @(disp,PC)` pool load of one, and a
+   base literal in 0x060F0000-0x06100000 plus an `add #imm` or `mov.w` offset within 10 instructions that lands in it.
+   **No hit in S3's or PD's engine modules, in 1ST of S3 or PD, in EFFECT.BIN or in any scene file as code.** The hits are all outside
+   the S3 engine: S1's and S2's `X001.BIN` (their boot module is based at 0x060FD000, so the four pool loads, 0x060FD5F8-0x060FD62C,
+   are its own bytes; S3's and PD's X001 is at 0x060F6000); S1's `1ST.BIN` +0x1BC40 (the value 0x060FDC00 inside a table of work-area
+   pointers: data, no load; S3's 1ST has none); two compressed-art files of the town scenes (`S1/X5/X5TWN114.BIN` +0x343C, `S3/X5/X5BARRIE.BIN`
+   +0x6D12/+0x6D1C/+0x6D26: bytes of a compressed stream, no pool load); and S1's `X1BTL118.BIN` +0xBBE, which loads 0x060FD400 (below the
+   range, inside the 70 step's tail: a word read of an S1-engine variable; S1's engine is not the S3 engine this layout is for). The method is
+   `D:\SF3Sync\runs\cex4\litscan.py`, the full list `litscan.txt` (kept at `P:\Projects\Modding - SF3 Project\WorkingFiles\decomp\cex4\`). Not covered by
+   a literal scan, as always: an address computed from a base in a way the window rule cannot see; the watch below covers it.
+2. A write AND read watch of 0x060FCB80-0x060FE207 (and 0x060FD540-0x060FE207 for the monster blocks' own readers, which the no-WIDE build
+   never runs) over a boot, a story run, an ending with its clear save and a Synchronology bank switch, on an image with the `16` step
+   (the 17 Nov watches predate the tail and had no ending).
+3. `fitcheck --with EXTENDED_CHARS=5,SPECIALS_RAM=1` (X002 and the layer with the branch and the clear; the step adds no `CART_CODE` call).
+4. The real data sizes and sector counts (the builder's data-part writer, phase 9) per module file.
+5. The plan-doc corrections above, and the snapshot pointer (read in a battle state).
+6. The builder rule and the `_Static_assert` (state end <= 0x060FE207; SPEC block end <= the run start; WIDE off above 70).
 
 ## 3. The character file
 
