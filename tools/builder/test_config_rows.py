@@ -12,8 +12,8 @@ assert not cat.problems, cat.problems
 it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
-assert cats == ['text', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 89 and len({r['key'] for r in rows}) == 89
+assert cats == ['text', 'colours', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
+assert len(rows) == 93 and len({r["key"] for r in rows}) == 93
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -25,10 +25,10 @@ for r in rows:
         assert not r.get('pc_only'), k
         assert m['category'][0] in ('Features', 'Tweaks') or r['item'] == 'translation', (k, m['category'])
     else:
-        assert r['kind'] in ('pc', 'preset') and 'item' not in r, k
+        assert r['kind'] in ('pc', 'preset', 'own') and 'item' not in r, k
         assert bool(r.get('pc_only')) == (r['kind'] == 'pc'), k
     # its texts: a label (the item's name, or its own key), a help line, the choices of a list, its group and cat
-    assert bool(r['kind'] in ('pc', 'preset') or r.get('own_label')) == (f'ui.config.row.{k}.label' in W), k
+    assert bool(r['kind'] in ('pc', 'preset', 'own') or r.get('own_label')) == (f'ui.config.row.{k}.label' in W), k
     assert f'ui.config.row.{k}.help' in W, k
     for i in range(r.get('n', 0)): assert f'ui.config.row.{k}.choice.{i}' in W, (k, i)
     assert f'ui.config.group.{r["group"]}' in W and f'ui.config.cat.{r["cat"]}' in W, k
@@ -41,11 +41,11 @@ for i, m in it.items():
     if i.startswith('menu-'): assert i in have, i
 assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two rows'
 
-# the agreed mockup: the Saturn page has 67 rows (the PC's 19 are hidden), by group as screenshot 9 shows
+# the agreed mockup: the Saturn page has 67 rows (+4 Colours rows, 10 Dec) (the PC's 19 are hidden), by group as screenshot 9 shows
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 67 and len(rows) - len(sat) == 22
+assert len(sat) == 71 and len(rows) - len(sat) == 22
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [6, 16, 9, 18, 10, 1, 2, 5], by   # the Saturn's rows; the 3 rows added 10 Dec are PC-only
+assert [by[c] for c in cats] == [6, 4, 16, 9, 18, 10, 1, 2, 5], by   # the Saturn's rows; the 3 rows added 10 Dec are PC-only
 sound = [r for r in sat if r['cat'] == 'sound']
 assert collections.Counter(r['group'] for r in sound) == {'channels': 6, 'map_music': 4}
 # Enhanced is dropped (OS2): no row or text names it
