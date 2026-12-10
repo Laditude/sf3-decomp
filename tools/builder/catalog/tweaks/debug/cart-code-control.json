@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "cart-code-control",
+  "kind": "mod",
+  "status": "planned",
+  "order": 97,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "CART_CODE"
+  ],
+  "cart_only": true,
+  "source": {
+    "type": "decomp-option",
+    "item": "CART_CODE"
+  },
+  "x-built": "10 Dec 2026 (cex3): the cartridge code block alone (CART_CODE, no test calls, no characters): the control build of emu/char_ext_play.py's comparison, so its start-up equals the Extended characters test's apart from the characters' storage."
+}

@@ -26,23 +26,45 @@ RC_HDR, RC_ENT, CHX = 0x22440000, 0x22440100, 0x227DC000
 
 
 class Cart:
-    """the 4 MB cartridge's bytes, read from one serialized state (the core offers no memory id for it): found by the cache's magic 'RCC1' at
-    0x22440000 (stored as 16-bit little-endian words, so 'CR1C', or straight)"""
+    """the 4 MB cartridge's bytes, read from one serialized state (the core offers no memory id for it). The state's copy is NOT one linear
+    run: the high part (0x22700000 up: the characters' range, the free tail) lies 7 bytes later than the low part (cex3, 10 Dec 2026: the
+    header of 'CHR1' was found 7 bytes in, from 3,000 frames on; cex2's single base read it as zero). Each part's base is found by an anchor
+    the game itself wrote: the low part by the read cache's magic 'RCC1' at 0x22440000 (a candidate must have a write point inside the
+    ring: the literal sits in work RAM too, which is where the first hit of cex2's search was, all the way to frame 27,000), the high part by
+    the set-up's test words 0x12345678 at 0x227F0000 and 0x9ABCDEF0 at 0x227FFFFC (cart_map.h cart_setup). The words are stored as 16-bit
+    little-endian words (the pair of bytes swapped), the pairs counted from each part's own base"""
     def __init__(self, h):
         d = h.state_bytes()
-        i = d.find(b'RCC1')
-        self.swap = False
-        if i < 0:
-            i = d.find(b'CR1C'); self.swap = i >= 0
-        if i < 0: raise LookupError('the cache magic is not in the state: cache not set up')
-        self.d, self.base = d, i - 0x40000
+        self.d = d
+        lo = hi = None
+        for pat, swap in ((b'RCC1', False), (b'CR1C', True)):
+            i = d.find(pat)
+            while i >= 0 and lo is None:
+                self.swap, self.lo, self.hi = swap, i - 0x40000, i - 0x40000
+                if self.lo >= 0 and self.lo + 0x400000 <= len(d):
+                    w = struct.unpack('>I', self.read(RC_HDR + 4, 4))[0]
+                    if 0x22442000 <= w <= 0x227F0000: lo = self.lo
+                i = d.find(pat, i + 1)
+            if lo is not None:
+                self.swap = swap; break
+        if lo is None: raise LookupError('the cache magic is not in the state: cache not set up')
+        self.lo = self.hi = lo
+        a, b = ((bytes.fromhex('34127856'), bytes.fromhex('bc9af0de')) if self.swap
+                 else (bytes.fromhex('12345678'), bytes.fromhex('9abcdef0')))
+        i = d.find(a, lo + 0x3F0000 - 64, lo + 0x3F0000 + 64)
+        while i >= 0:
+            if d[i + 0xFFFC:i + 0x10000] == b:
+                self.hi = i - 0x3F0000; break
+            i = d.find(a, i + 1, lo + 0x3F0000 + 64)
+        self.base = lo
 
     def read(self, addr, n):
-        o = self.base + (addr & 0x3FFFFF)
-        if not self.swap: return self.d[o:o + n]
-        a, e = o & ~1, (o + n + 1) & ~1
-        raw = bytearray(self.d[a:e]); raw[0::2], raw[1::2] = raw[1::2], raw[0::2]
-        return bytes(raw[o - a:o - a + n])
+        rel = addr & 0x3FFFFF
+        b = self.hi if rel >= 0x300000 else self.lo
+        if not self.swap: return self.d[b + rel:b + rel + n]
+        a, e = rel & ~1, (rel + n + 1) & ~1
+        raw = bytearray(self.d[b + a:b + e]); raw[0::2], raw[1::2] = raw[1::2], raw[0::2]
+        return bytes(raw[rel - a:rel - a + n])
 
 
 def record(out, args):
