@@ -331,7 +331,7 @@ def module_roles():
     for ln in open(os.path.join(ROOT, 'docs', 'MODULES.md'), encoding='utf-8'):
         m = re.match(r'^\|\s*((?:X\d+|1ST)(?:,\s*(?:X\d+|1ST))*)\s*\|\s*(.*?)\s*\|', ln)
         if not m: continue
-        role = re.split(r'[.;(:]', m.group(2).replace('**', ''), 1)[0].strip()
+        role = re.split(r'[.;(:]', m.group(2).replace('**', ''), maxsplit=1)[0].strip()
         for k in re.split(r',\s*', m.group(1)): out[k] = role[:90]
     return out
 
@@ -376,6 +376,7 @@ def cmd_book(a):
         'Highlighted rows: tier 3 items that use room in a module with under ' + str(LIMIT) + ' bytes spare. Those are the first to move to the cartridge.',
         'Cartridge sheet: how much of the cartridge code block is used today and what moving the highlighted items would add (an upper bound: the same bytes, no jump stubs).',
         'An item that needs other items off by default is measured together with them (named in its notes), so their cost is counted in its row too.',
+        'Spare bytes come from the fit checks: Definitive defaults ' + str(a.fit_plain) + ', developer cartridge set ' + str(a.fit_dev) + '.',
         'Scene files and effect blocks load into other memory than the module room; they are named in the notes, not counted.',
     ]: ws.append([ln])
     ws.column_dimensions['A'].width = 160
