@@ -51,7 +51,7 @@ def attach(ctx):
         return 'C:/stub/' + kind
 
     def words():
-        return {'file': None, 'over': {'ui.stub.key': 'PC text'}, 'own': {'launcher.stub': 'own text'}}
+        return {'file': None, 'over': {'stub.over_key': 'PC text'}, 'own': {'launcher.stub': 'own text'}}
 
     return {'routes': {'/api/pc/ping': ping, '/api/pc/boom': boom}, 'plan': plan, 'state': state, 'wording': words, 'names': names,
             'save_selection': save_selection, 'pick': pick, 'static': os.path.join(HERE, 'static')}

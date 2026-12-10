@@ -334,8 +334,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
-        if not self.local(post=True): return self.send(403, {'error': wording.t('msg.server.the_builder_takes_requests_from_its')})
-        if not self.token_ok(): return self.send(403, {'error': wording.t('msg.server.the_builder_takes_requests_from_its')})
+        if not self.local(post=True) or not self.token_ok():
+            try: self.rfile.read(int(self.headers.get('Content-Length') or 0))     # HTTP/1.1 keep-alive: an unread body would be taken for the next request
+            except (ValueError, OSError): pass
+            return self.send(403, {'error': wording.t('msg.server.the_builder_takes_requests_from_its')})
         try:
             b = self.body()
             pc = b.get('platform') == 'pc'               # the PC hooks run only for a body that says so; the builder's own code runs first
