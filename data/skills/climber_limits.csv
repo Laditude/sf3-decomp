@@ -1,0 +1,6 @@
+tier,climb_up_limit,drop_limit,slope_extra_cost_reduction_pct,source
+0,9,17,0,the game's own limits (movement guide Work/reports/movement_rules_2026-12-07.md)
+1,13,25,20,"SKL12 round 99 (climb, slope) + round 100 A (drop): base + 50% of base per tier, rounded down"
+2,18,34,40,same
+3,22,42,60,same
+4,27,51,80,same
