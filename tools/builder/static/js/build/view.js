@@ -59,7 +59,7 @@ export function mountBuild(view) {
 
   let step = null, started = false;
   function goStep(id) { if (location.hash !== '#build/' + id) location.hash = '#build/' + id; else sync(); }
-  // Next with a PC template chosen: the page hands over to the PC flow (docs/BUILDER_GUIDE.md, "The sf3:pc-next event"); with no handler, a note
+  // Next with a PC template chosen: with no pcapp attached (store.pcAvailable() false) the page fires the sf3:pc-next event for an outside handler (docs/BUILDER_GUIDE.md, "The PC page modules"), and with no handler shows a note; with pcapp attached Next goes on to Mods
   function pcNext() {
     const discs = {};
     for (const [slot, d] of Object.entries((store.discs && store.discs.discs) || {})) discs[slot] = { slot: d.slot || slot, region: d.region || null, path: d.path && d.path !== '.' ? d.path : '', state: d.state };

@@ -9,9 +9,9 @@ discs and limits; the Build button and its log), Randomizer, Discs, Patch an ima
 The page talks to the server through /api/... only (static/js/api.js), so a desktop window (pywebview) can later
 show the same page: start serve() in a thread and point the window at its URL. Settings live in app_paths.DATA_DIR.
 """
-import os, sys, json, re, threading, traceback, argparse, webbrowser, urllib.request
+import os, sys, json, re, threading, traceback, argparse, webbrowser, urllib.request, secrets, hmac, types
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -25,6 +25,10 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}
 ART_TYPES = ('.webp', '.png', '.jpg', '.jpeg')   # what /art/<name> serves, from <data folder>/art only (game art is never in the repo)
 RUNNER = Runner()
+ATTACH_VERSION = 1                 # the SF3PC attach contract's version (docs/BUILDER_GUIDE.md "The SF3PC attach contract"); raised only for a change SF3PC must follow
+TOKEN = secrets.token_urlsafe(24)  # one per run: index.html carries it (<meta name="sf3-token">), api.js sends it as X-SF3-Token on every POST
+TOKEN_HEADER = 'X-SF3-Token'
+PC = {'hooks': None, 'error': '', 'version': None}   # hooks: pcapp's out dict once attached; error: why it is not ('' = SF3PC_INSTALLER not set)
 _cat = {'sig': None, 'cat': None}
 _cat_lock = threading.Lock()
 
@@ -153,6 +157,91 @@ def state():
             'art': art_names(), 'job': RUNNER.snapshot()}
 
 
+def state_with_pc():
+    st = state()
+    st['platforms'] = {'pc': pc_state(st)}
+    return st
+
+
+PC_HOOKS = ('routes', 'plan', 'state', 'wording', 'names', 'save_selection', 'pick', 'static')
+
+
+def attach_pc(shutdown=None):
+    """SF3PC_INSTALLER names a folder holding pcapp: import it and call pcapp.attach(ctx) once. Any failure (no folder, no
+    import, a version pcapp refuses, no routes) leaves the builder as it is, with PC['error'] saying why. Returns PC."""
+    PC.update(hooks=None, error='', version=None)
+    folder = os.environ.get('SF3PC_INSTALLER')
+    if not folder: return PC
+    try:
+        if folder not in sys.path: sys.path.insert(0, folder)
+        import pcapp
+        ctx = types.SimpleNamespace(version=ATTACH_VERSION, catalog=catalog, get_catalog=get_catalog, make_plan=make_plan, RUNNER=RUNNER,
+                                    wording=wording, renames=renames, app_paths=app_paths, token=TOKEN, shutdown=shutdown)
+        out = pcapp.attach(ctx)
+        hooks = {k: (out.get(k) if isinstance(out, dict) else getattr(out, k, None)) for k in PC_HOOKS}
+        if not isinstance(hooks['routes'], dict): raise RuntimeError('pcapp.attach gave no routes')
+        PC.update(hooks=hooks, version=ATTACH_VERSION)
+        pickers.set_hook(hooks['pick'])
+    except BaseException as ex:                  # pcapp.Refused is a RuntimeError; an import error or a bug in pcapp must not stop the builder
+        if isinstance(ex, (KeyboardInterrupt, SystemExit)): raise
+        PC['error'] = str(ex) or type(ex).__name__
+        pickers.set_hook(None)
+    return PC
+
+
+def pc_hook(name):
+    h = PC['hooks']
+    return h.get(name) if h else None
+
+
+def pc_state(st):
+    """what /api/state says of the PC side: platforms.pc"""
+    if not PC['hooks']: return {'available': False, 'error': PC['error']}
+    out = {'available': True, 'version': PC['version']}
+    try:
+        f = pc_hook('state')
+        if f: out.update(f(st) or {})
+    except Exception as ex:
+        traceback.print_exc()
+        return {'available': False, 'error': str(ex)}
+    return out
+
+
+def pc_wording():
+    """/api/wording: the builder's map with pcapp's own keys merged in, and `over` (builder key: PC text) apart, which the page
+    applies only while platform is pc"""
+    w = dict(wording.load())
+    f = pc_hook('wording')
+    if not f: return w
+    try:
+        r = f() or {}
+        w.update(r.get('own') or {})
+        w['over'] = dict(r.get('over') or {})
+    except Exception:
+        traceback.print_exc()
+    return w
+
+
+def index_html():
+    """index.html with this run's token in a meta tag"""
+    html = open(os.path.join(app_paths.STATIC, 'index.html'), 'rb').read().decode('utf-8')
+    tag = f'<meta name="sf3-token" content="{TOKEN}">'
+    return (html.replace('</head>', tag + '\n</head>', 1) if '</head>' in html else tag + html).encode('utf-8')
+
+
+def pc_file(rel):
+    """(path or None) of REL inside pcapp's static folder: a file only, never one outside the folder"""
+    root = pc_hook('static')
+    if not root or not rel or '\0' in rel: return None
+    root = os.path.realpath(root)
+    f = os.path.realpath(os.path.join(root, *[x for x in unquote(rel).replace('\\', '/').split('/') if x]))
+    try:
+        if os.path.commonpath([root, f]) != root: return None
+    except ValueError:
+        return None
+    return f if os.path.isfile(f) else None
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -186,11 +275,29 @@ class Handler(BaseHTTPRequestHandler):
         if o is not None and o not in {f'http://{h}' for h in hosts}: return False
         return (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() == 'application/json'
 
+    def token_ok(self):
+        return hmac.compare_digest((self.headers.get(TOKEN_HEADER) or '').encode('utf-8'), TOKEN.encode('utf-8'))
+
+    def pc_route(self, method, path, body, query):
+        """a request under /api/pc/ goes to pcapp's handler: (method, body, query, headers) -> (status, answer)"""
+        h = (pc_hook('routes') or {}).get(path)
+        if h is None: return self.send(404, {'error': 'not found'})
+        try:
+            status, answer = h(method, body, query, self.headers)
+        except Exception as ex:
+            traceback.print_exc()
+            return self.send(500, {'error': str(ex)})
+        return self.send(status, answer)
+
     def do_GET(self):
         u = urlparse(self.path); p = u.path; q = parse_qs(u.query)
         if not self.local(): return self.send(403, {'error': wording.t('msg.server.the_builder_answers_its_own_pages')})
         try:
-            if p == '/' or p == '/index.html': return self.file(os.path.join(app_paths.STATIC, 'index.html'))
+            if p == '/' or p == '/index.html': return self.send(200, index_html(), TYPES['.html'])
+            if p.startswith('/pc/'):                      # pcapp's page modules, read only
+                f = pc_file(p[len('/pc/'):])
+                return self.file(f) if f else self.send(404, {'error': 'not found'})
+            if p.startswith('/api/pc/'): return self.pc_route('GET', p, None, q)
             if p.startswith('/static/'):
                 f = os.path.normpath(os.path.join(app_paths.STATIC, p[len('/static/'):]))
                 if not f.startswith(os.path.normpath(app_paths.STATIC) + os.sep): return self.send(403, {})
@@ -205,8 +312,8 @@ class Handler(BaseHTTPRequestHandler):
                 m = theme_manifest()
                 if not m.get('ready') or n not in THEME_FILES: return self.send(404, {'error': 'not found'})
                 return self.file(os.path.join(m['dir'], n))
-            if p == '/api/state': return self.send(200, state())
-            if p == '/api/wording': return self.send(200, wording.load())        # every word of the page (text/wording.xlsx)
+            if p == '/api/state': return self.send(200, state_with_pc())
+            if p == '/api/wording': return self.send(200, pc_wording())        # every word of the page (text/wording.xlsx), the PC's added
             if p == '/api/discs': return self.send(200, {'discs': disc_report(), 'patch': patch_report()})
             if p == '/api/job':
                 return self.send(200, RUNNER.snapshot(int(q.get('since', ['0'])[0])) or {'status': 'none'})
@@ -228,15 +335,27 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         p = urlparse(self.path).path
         if not self.local(post=True): return self.send(403, {'error': wording.t('msg.server.the_builder_takes_requests_from_its')})
+        if not self.token_ok(): return self.send(403, {'error': wording.t('msg.server.the_builder_takes_requests_from_its')})
         try:
             b = self.body()
-            if p == '/api/plan': return self.send(200, make_plan(b.get('selection') or {}))
+            pc = b.get('platform') == 'pc'               # the PC hooks run only for a body that says so; the builder's own code runs first
+            if p.startswith('/api/pc/'): return self.pc_route('POST', p, b, {})
+            if pc and p in ('/api/plan', '/api/rename', '/api/settings') and not PC['hooks']:
+                return self.send(409, {'error': PC['error'] or 'the PC side (SF3PC_INSTALLER) is not attached'})
+            if p == '/api/plan':
+                if pc: return self.send(200, pc_hook('plan')(None, get_catalog(), b.get('selection') or {}))   # pcapp plans the selection itself
+                return self.send(200, make_plan(b.get('selection') or {}))
             if p == '/api/rename':                       # the Rename characters window: the limits and the characters of the choice's scenarios
+                if pc: return self.send(200, pc_hook('names')(b.get('selection') or {}))
                 st = app_paths.load_settings()
                 return self.send(200, renames.table(make_plan(b.get('selection') or {}, st), disc_report(st)))
             if p == '/api/settings':
                 changes = {k: v for k, v in b.items() if k in app_paths.DEFAULTS}
-                return self.send(200, app_paths.save_settings(changes))
+                kept = None
+                if pc and 'selection' in changes:        # the PC keeps its selection in the current profile
+                    kept = pc_hook('save_selection')(changes.pop('selection'))
+                s = app_paths.save_settings(changes)
+                return self.send(200, dict(s, pc=kept) if kept is not None else s)
             if p == '/api/disc':                         # one image: what it is
                 r = discs.identify(b.get('path', ''))
                 r['summary'] = discs.summary(r)
@@ -279,6 +398,7 @@ class Server(ThreadingHTTPServer):
 def serve(port=DEFAULT_PORT):
     """the running server (call serve_forever in a thread for a desktop window); IPv6 loopback too"""
     srv = Server(('127.0.0.1', port), Handler)
+    attach_pc(shutdown=lambda: threading.Thread(target=srv.shutdown, daemon=True).start())
     try:
         import socket
         class Server6(Server): address_family = socket.AF_INET6
