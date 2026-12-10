@@ -934,6 +934,14 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+  - (data, 9-10 Dec 2026, the modelling session's art packs for Rogan and Tybalt) **The two packed byte pairs** (header
+    words 15 and 16) place the eye frame and the mouth frame: each word is two SIGNED bytes (x, y), the frame's CENTRE as an
+    offset from the face's centre (32, 32); top-left = (32 + x - w / 2, 32 + y - h / 2) for a w x h frame. Tybalt (S2
+    KAO093 block 0): eyes 0xFDFE = (-3, -2), 32 x 10 -> top-left (13, 25); mouth 0xFC0F = (-4, 15), 16 x 10 -> (20, 42).
+    Rogan's face gave the same rule with other frame sizes. Checked by compositing every frame onto the face (the blink
+    and the three mouth frames sit right). Eye frame 0 is all index 0: the open eyes are the face's own drawing, frame 0
+    draws nothing. A rebuilt block (tools/data/portraits.kao_write) is 6,144 bytes as the disc's, and kao_read reads it
+    back exactly.
 - (Beetle, 19 Oct 2026) **Sprite modes (X022 41).** Modes 1 and 2 drew the veteran visibly lighter and mode 0 put
   him back. The call rewrites the sprite's draw word +4 to 0x428 / 0x42C / 0x42A,
   which as VDP1 colour-calculation bits reads replace / gouraud / half-luminance (+28: -1 / 0x1798, likely the
