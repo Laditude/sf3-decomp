@@ -15,5 +15,6 @@
     "item": "PD_SPELL68_CHECK",
     "badge": "Premium Disc"
   },
+  "x-built": "30 Oct 2026: engine switch PD_SPELL68_CHECK (decomp/include/options.h): x013_spell_hit (decomp/s3/x013.c, 0x0608443C) sends spell 68 through x013_status_64 (0x06085D00, terrain test off) instead of queuing command 64 itself. What that check does, as the Premium Disc's does (docs/ENGINE_NOTES.md, How Ice Prison freezes feet): spares movement type 6, and type 5 too with PD_FLYERS_STATUS40 (on in every Definitive). It has NO test for a unit already frozen (record +0xA9) and none for barrier 7: those two belong to x013_special_status (0x06083590: snapshot HP, barrier 7, snapshot byte 10), which the spell does not pass through. 10 Dec 2026 audit: the x-decided line's 'already frozen and full barrier' goes beyond what the PD's fix does and what is built; open question to the owner.",
   "x-decided": "14 Nov 2026 (the user, bug sheet): define in more detail; likely the PD's fix (open). 14 Nov 2026 (the user): use the PD's fix: Ice Prison (Keppyoudo, spell 68, cast only by Yasha) goes through the freezing specials' check, so it spares fliers (both kinds), units already frozen and units with the full barrier."
 }

@@ -996,6 +996,15 @@
 #define OPT_PD_SPECIALS 0
 #endif
 
+/* X013 data, special 0xC1 (Penguin Flash, Scenario 2's weapon special) on the Illusion list 0x0608719C (status: confuse level 0, the
+ * Illusion): S2's engine made Penguin Flash cause Illusion; Scenario 3's list has 0xC3 (Plasma Shell) and not 0xC1 (docs/BUGS_AND_FIXES.md,
+ * "Illusion on Penguin Flash"). The user, 11 Nov 2026 (docs/UNIFICATION.md): "Both cause Illusion, same chance and duration" (S3's: the
+ * list's own chance and Illusion duration). 16 bytes of data over the list (14 ids, then its two zero bytes: 0xC1 takes the first, the
+ * second stays the terminator, the next list, antimagic, starts at 0x060871AC), no code. Catalog tp-sc2-special-illusion-fix. Definitive */
+#ifndef OPT_FIX_PENGUIN_ILLUSION
+#define OPT_FIX_PENGUIN_ILLUSION 0
+#endif
+
 /* X013 (support types 15-24 and their effects; Restored Friendships, phase 1): the friendship types the original never gave anyone, as the
  * user asked (12-13 Nov 2026): HP and MP regeneration (types 15, 16: 1 / 2 / 4 / 6 at friendship level 1-4, at the unit's turn end, within
  * what is missing), a resistance to one element (17-22: fire, ice, spark, wind, light, dark; 8 / 15 / 25 / 40) and to the groups fire +
