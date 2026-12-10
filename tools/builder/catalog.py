@@ -59,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'skip_steps', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -347,6 +347,7 @@ def derive_templates(items, problems):
             g['description'] = g['summary']
             g['changes'] = []
             g['output_name'] = wording.t('template.standalone_output', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
+            g['skip_steps'] = list(e.get('skip_steps', []))
             if ed == 'enhanced': g['preset_of'] = src['id']
             g['default'] = False
             items[g['id']] = g

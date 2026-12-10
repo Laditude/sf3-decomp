@@ -50,15 +50,16 @@ sound = [r for r in sat if r['cat'] == 'sound']
 assert collections.Counter(r['group'] for r in sound) == {'channels': 6, 'map_music': 4}
 # Enhanced is dropped (OS2): no row or text names it
 for k, v in W.items():
-    if k.startswith('ui.config.'): assert 'Enhanced' not in v, k   # the preset is dropped; fps's help says the enhanced 3D drawing
+    if k.startswith('ui.config.') and not k.startswith('ui.config.' + 'b_'): assert 'Enhanced' not in v, k   # (BE2, 10 Dec: Enhanced is back in the preset bar, keys ui.config.b_*) fps's help says the enhanced 3D drawing
 
 # the Saturn's "In game" check: a Menu row is on the options pages 1 and 2; of the others only the items on page 3 are (decomp/include/config_page.h
 # CFG_HAS_CURSOR .. CFG_HAS_TOWN_*), whatever the 25 Nov table said (Enemy Movement Speed is build-time only)
 PAGE3 = {'faster-auto-cursor', 'colour-blind-colours', 'tp-walcuray-be-quiet', 'pd-battle-tints', 'friendship-counter', 'sort-hq-by-level', 'unbroken-music'}
 for r in sat:
-    if r['kind'] == 'menu': assert r['game'][0] == 1, r['key']
-    elif r['kind'] == 'feature': assert bool(r['game'][0]) == (r['item'] in PAGE3), (r['key'], r['game'])
-    else: assert r['game'][0] == 0, r['key']
+    if r['kind'] == 'menu': assert r['game'] == 1, r['key']
+    elif r['kind'] == 'feature': assert bool(r['game']) == (r['item'] in PAGE3), (r['key'], r['game'])
+    else: assert r['game'] == 0, r['key']
+    assert r['game'] in (0, 1) and isinstance(r['game'], int), (r['key'], 'game is the Saturn flag only (a number)')
 # D7: a Speed group holds Faster Automatic Cursor and the other in-game speed rows
 speed = [r.get('item') for r in rows if r['group'] == 'speed']
 assert speed == ['faster-auto-cursor', 'enemy-movement-speed'], speed
@@ -130,12 +131,13 @@ on = catalog.default_on(cat, dfn)
 assert set(r['item'] for r in start_rows) <= set(on) or True
 sw = lambda cv=None, ids=None: sorted(x for x in catalog.config_start_switches(cat, ids if ids is not None else [r['item'] for r in start_rows], cv) if x.startswith('CFG_START_'))
 assert sw({r['key']: r['o'] for r in start_rows}) == [], 'the original values: no switch'
-assert sw() == ['CFG_START_AUTO_ANGLE=0', 'CFG_START_BTL_GUIDE=0', 'CFG_START_BTL_MSG=0', 'CFG_START_MSG_SPEED=1'], sw()       # the rows' own defaults (Definitive)
+assert sw() == [], sw()       # CF1b 1A (10 Dec): the Definitive's starting values are the original game's: no switch
+assert all(catalog.config_value_of(r, r['d']) == catalog.config_value_of(r, r['o']) for r in start_rows if r['key'] in ('msg_speed', 'btl_guide', 'btl_msg', 'auto_angle'))
 custom = {'msg_speed': 4, 'win_colour': 20, 'snd_channel': 0, 'tint_str': 7, 'smart_target': False, 'btl_skip': True, 'bogus': 1, 'win_bright': 99, 'win_trans': 'x'}
 got = sw(custom)
 assert 'CFG_START_MSG_SPEED=4' in got and 'CFG_START_WIN_COLOUR=20' in got and 'CFG_START_SND_CHANNEL=1' in got and 'CFG_START_TINT_STR=7' in got, got
 assert 'CFG_START_SMART_TARGET=0' in got and 'CFG_START_BTL_SKIP=1' in got, got
 assert not [x for x in got if 'WIN_BRIGHT' in x or 'WIN_TRANS' in x], 'a value that is no value of the row is the default'
 assert sw(custom, ids=['menu-message-speed']) == ['CFG_START_MSG_SPEED=4'], 'only a row whose item is on'
-assert sw({'snd_channel': 2}) == ['CFG_START_AUTO_ANGLE=0', 'CFG_START_BTL_GUIDE=0', 'CFG_START_BTL_MSG=0', 'CFG_START_MSG_SPEED=1', 'CFG_START_SND_CHANNEL=3']
+assert sw({'snd_channel': 2}) == ['CFG_START_SND_CHANNEL=3']
 print('CF1 start switches OK')

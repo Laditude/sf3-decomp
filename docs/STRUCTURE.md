@@ -262,7 +262,7 @@ replaces each piece.
     drop on OS2 came from reading "A)" of a row whose options were out of letter order). A mods preset only (the 20 Nov rule): the
     Definitive plus a saved set of Mods and Config choices (`preset_of: definitive`), a card in both the Saturn and the PC section.
   - **Base:** added on 10 Dec 2026 (the owner), for purists: the four scenarios on one disc with only what the disc needs, the
-    stability bug fixes and the expanded Config menu. A template of its own (`base-edition`); Saturn only. The list is a proposal.
+    stability bug fixes and the expanded Config menu; it skips the Mods step (BE1). A template of its own (`base-edition`), on Saturn and PC (ED1). The list is a proposal.
   - Definitive gets a new opening menu, designed later.
   - Chronological cut (`Work/incoming/chrono_2026-11-11/chrono cut.xlsx`): the three campaigns interleaved, with
     some events seen from both sides. One scene is removed: Medion's view of the talk with Synbios before the
