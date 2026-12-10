@@ -318,7 +318,7 @@
  * in x007.c and x014.c as uses of the switch; it skips options.h's own macros) */
 
 /* ENEMY_LEVELLING (catalog tweaks/immersion/enemy-levelling.json; the user, 13 Nov and 4 Dec 2026, basic form): a monster gains a level whenever
- * it starts a combat action (X013 x013_action -> the helper x013_enemy_level), a boss on ELV_BOSS_PCT in 100 of its actions; its base attack, defence and agility
+ * it has taken a combat action (X013 x013_action -> the helper x013_enemy_level, after the results; the scene is X014 command 65), on ELV_STD_PCT in 100 of its actions, a boss on ELV_BOSS_PCT; its base attack, defence and agility
  * rise by ELV_PCT % each level (at least 1); level 99 and the stat caps (250) are the engine's. Off, X013 is byte-identical. docs/ENGINE_NOTES.md
  * "Enemy Levelling" */
 #ifndef OPT_ENEMY_LEVELLING
@@ -326,6 +326,9 @@
 #endif
 #ifndef ELV_PCT
 #define ELV_PCT 10
+#endif
+#ifndef ELV_STD_PCT
+#define ELV_STD_PCT 5
 #endif
 #ifndef ELV_BOSS_PCT
 #define ELV_BOSS_PCT 15

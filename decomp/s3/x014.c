@@ -2674,16 +2674,27 @@ ORIG(0x0608D2A0) void x014_cmd_exp(void)
  * force member's is shown, with the model's level-up animation, a flash and sparkles */
 ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
 {
-    s16 *g = x031_level_up(unit), *p;
+    s16 *g, *p;
     u8 *r, *m;
     s32 anim, w, msg;
     u32 fx;
     s16 rgb[3];
-    if (!g)
-        return 0;
+#if OPT_ENEMY_LEVELLING
+    if (unit >= 0x100) {                                   /* ENEMY_LEVELLING (command 65): a monster, its gains the script's next words, X031's layout */
+        unit -= 0x100;
+        g = (s16 *)MEM32(0x0609D370);
+        if (!x014_side_of(unit))
+            return 0;
+    } else
+#endif
+    {
+        g = x031_level_up(unit);
+        if (!g)
+            return 0;
+        if (!x002_nibble(unit << 2))
+            return 0;
+    }
     r = s3_unit_record(unit);
-    if (!x002_nibble(unit << 2))
-        return 0;
     m = x014_side_of(unit);
     MEM32(0x06099E78) = (u32)m;
     while (MEM16(0x0609D264))
@@ -4783,6 +4794,13 @@ ORIG(0x0609142C) void x014_runner(void)
         c = *p;
         if (c <= 64)
             ((void (*)(void))((u32 *)0x0609A254)[(s16)c])();
+#if OPT_ENEMY_LEVELLING
+        else if (c == 65) {                                /* ENEMY_LEVELLING: a monster's level-up scene, {unit, then X031's seven gain words} */
+            s32 u = cmd_word();
+            x014_levelup(u + 0x100);
+            MEM32(0x0609D370) += 14;
+        }
+#endif
     }
     if (SIDE0)
         x002_recompute(MEMS16(SIDE0 + 0x44));
