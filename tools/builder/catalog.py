@@ -59,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -346,10 +346,10 @@ def load():
     for m in items.values():                # references between items
         if m.get('component_of') and m['component_of'] not in items:
             problems.append(f'{m["_file"]}: component_of names {m["component_of"]}, which is not in the catalog')
-        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions'):
+        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods'):
             for x in m.get(key, []):
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
-                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions') and items[x]['kind'] != 'mod':
+                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods') and items[x]['kind'] != 'mod':
                     problems.append(f'{m["_file"]}: {key} names {x}, a template')
                 elif key == 'needs_extensions' and not items[x]['extension']:
                     problems.append(f'{m["_file"]}: needs_extensions names {x}, which is not an Extension (it has no "auto")')
@@ -472,6 +472,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     is_mod = m.get('kind', 'mod') == 'mod'
     if 'needs_extensions' in m and (not is_mod or not isinstance(m['needs_extensions'], list)):
         e.append('needs_extensions: the list of Extension ids it needs')
+    if 'with_mods' in m and (not is_mod or not isinstance(m['with_mods'], list) or not m['with_mods'] or any(not isinstance(x, str) for x in m['with_mods'])):
+        e.append('with_mods: the list of ids of the mods this Menu row belongs to (it is on whenever one of them is)')
     if 'with_extension' in m and (not is_mod or not isinstance(m['with_extension'], str)):
         e.append('with_extension: the id of the Extension whose content turns this Framework item on')
     if 'steps' in m:
@@ -590,7 +592,7 @@ def normalise(m, fpath, user=False):
     m.setdefault('description', '')
     m.setdefault('setting_switches', {})
     for k in ('changes', 'discs', 'applies_to', 'switches', 'off_switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
-              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps'):
+              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps', 'with_mods'):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
@@ -1194,6 +1196,22 @@ def auto_frameworks(cat, on, unavailable):
         if not new: return got, blocked
 
 
+def auto_belongs(cat, on, unavailable):
+    """(10 Dec 2026, the owner, D8: "a Menu row is ticked automatically when the mod it belongs to is on, as Framework items are,
+    and it can't be ticked alone") the Menu rows (items with `with_mods`) that belong to a mod in ON: on, and fixed, while one of
+    those mods is on. Returns ([(id, why)] the rows to switch on or lock, [(id, why)] the template can't take); WHY as
+    auto_frameworks gives it: (a sentence, the reason)"""
+    got, blocked = [], []
+    for x in sorted((m for m in cat.items.values() if m.get('with_mods')), key=lambda m: m['_sort']):
+        owners = [cat.items[i] for i in x['with_mods'] if i in on and i != x['id']]
+        if not owners: continue
+        reason = wording.t('msg.plan.belongs_to_one' if len(owners) == 1 else 'msg.plan.belongs_to_many', names=_names(owners))
+        why = (wording.t('msg.plan.name_is_needed_reason', name=x['name'], reason=reason), reason)
+        if x['id'] in unavailable: blocked.append((x['id'], why))
+        else: got.append((x['id'], why))
+    return got, blocked
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # code space (16 Nov 2026; the user: "show each module's code space like the RAM/Storage bars" and "when space runs out,
 # Core and Extensions always get theirs and the builder names the optional item that doesn't fit"): each engine module's
@@ -1549,6 +1567,14 @@ def plan(cat, sel, env):
             on = [i for i in on if i not in held]
             optional_on = [i for i in optional_on if i not in held]
     auto = {}
+    # (10 Dec 2026, D8) the Menu rows that belong to a mod on: on and fixed with it, as Framework items are
+    for xid, why in auto_belongs(cat, on, unavailable)[1]:
+        issues.append({'level': 'bad', 'item': xid,
+                       'text': wording.t('msg.plan.name_is_needed_why_but_name', name=cat.items[xid]['name'], why=why[1], template=template['name'])})
+    for xid, why in auto_belongs(cat, on, unavailable)[0]:
+        if xid not in on: on.append(xid)
+        if xid not in locked: locked.append(xid)
+        auto[xid] = wording.t('msg.plan.on_because_why', why=why[1])
     # Framework items (Core > Framework): on automatically when a chosen item requires one, as the Extensions are
     fw_got, fw_blocked = auto_frameworks(cat, on, unavailable)
     for xid, why in fw_blocked:
@@ -1930,6 +1956,7 @@ def default_on(cat, template):
     optional = core_for(cat, template, un, links, optional=True)
     core = core_for(cat, template, un, links) + optional
     on = list(dict.fromkeys(i for i in list(template['includes']) + list(template['defaults']) + core if i in cat.items))
+    on += [x for x, _ in auto_belongs(cat, on, un)[0] if x not in on]       # (10 Dec 2026, D8) the Menu rows that belong to an item on
     on += [x for x, _ in auto_frameworks(cat, on, un)[0]]       # (23 Nov 2026) the Framework items the items on require
     unmet = unmet_optional(cat, on, optional)                    # (17 Nov 2026: as plan(): off by themselves)
     on = [i for i in on if i not in unmet]

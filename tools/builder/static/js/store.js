@@ -110,7 +110,7 @@ export const store = {
   notLinked(id) { const p = this.currentPlan(); return !!(p && (p.not_linked || []).includes(id)); },
   // (10 Dec 2026, notes row 6) a Framework item the plan switched on because a chosen item needs it (plan.auto names why): on and
   // fixed while it is needed, as an Extension is; ticked by hand (the asset library case) it is an ordinary choice
-  isAutoFramework(id) { const m = this.item(id); return !!(m && m.framework && this.autoReason(id) && !this.isBuiltIn(id)); },
+  isAutoFramework(id) { const m = this.item(id); return !!(m && (m.framework || (m.with_mods || []).length) && this.autoReason(id) && !this.isBuiltIn(id)); },   // (10 Dec 2026, D8) a Menu row that belongs to a mod on (with_mods) is fixed the same way
   // (10 Dec 2026, the owner's U1) an item still "In development" can't be ticked; only the Developer Template box (settings show_developer,
   // the plan's include_planned) lets one in, to test it. Core, Extension, built-in and template-included items are never held back here (the plan refuses them instead).
   isPlannedBlocked(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.status === 'planned' && !m.built_in && !m.core && !m.extension && !this.showDeveloper() && !this.isLocked(id)); },

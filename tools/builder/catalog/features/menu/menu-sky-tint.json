@@ -25,6 +25,9 @@
     "item": "MENU_SKY_TINT"
   },
   "x-type": "Interface",
-  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Sky Tint (0-10, \"Adjust screen tint.\"). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too).",
-  "x-built": "26 Nov 2026 (options1, phase 1): engine switch MENU_SKY_TINT: the row on page 2 and its stored value (event flag byte 0x38 bits 0-3, config_page.h CFG_F_SKY_TINT); nothing in play reads it yet. 27 Nov 2026 (options2a, phase 2a): X014 x014_tint at each combat scene's start (the lighting's two colour ramps): Sky Tint 1-10 one of the PD's ten factor rows (x014_sky_rows, present without pd-battle-tints) on every battle, the Ruins of the Wise's too (round 40 K1: Sky Tint wins); 0 the battle's own row of the list (none: no tint; 26 Nov chat: \"battle tint is fine\"). Needs the tint list (battle-tint-list). Default 0. emu/options2a_test.py."
+  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Sky Tint (0-10, \"Adjust screen tint.\"). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too). 10 Dec 2026 (the owner, the play notes' questions sheet, D8): \"A)\" - a Menu row is ticked automatically when the mod it belongs to is on, as Framework items are (with_mods); this row belongs to PD Battle Tints.",
+  "x-built": "26 Nov 2026 (options1, phase 1): engine switch MENU_SKY_TINT: the row on page 2 and its stored value (event flag byte 0x38 bits 0-3, config_page.h CFG_F_SKY_TINT); nothing in play reads it yet. 27 Nov 2026 (options2a, phase 2a): X014 x014_tint at each combat scene's start (the lighting's two colour ramps): Sky Tint 1-10 one of the PD's ten factor rows (x014_sky_rows, present without pd-battle-tints) on every battle, the Ruins of the Wise's too (round 40 K1: Sky Tint wins); 0 the battle's own row of the list (none: no tint; 26 Nov chat: \"battle tint is fine\"). Needs the tint list (battle-tint-list). Default 0. emu/options2a_test.py.",
+  "with_mods": [
+    "pd-battle-tints"
+  ]
 }
