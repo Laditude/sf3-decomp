@@ -81,7 +81,7 @@ assert r['pc'] == {'profile': 'stub', 'selection': {'template': 'definitive', 'p
 
 # the overlay stays apart: own keys merged, over keys under `over`, the builder's own words untouched
 st, w = req('GET', '/api/wording')
-assert w['launcher.stub'] == 'own text' and w['over'] == {'ui.stub.key': 'PC text'} and 'ui.stub.key' not in w
+assert w['launcher.stub'] == 'own text' and w['over'] == {'stub.over_key': 'PC text'} and 'stub.over_key' not in w
 assert w['slot.S1'] == server.wording.load()['slot.S1'] and 'over' not in server.wording.load()
 
 # the token: index.html carries it; a POST without it (or a wrong one) is 403, nothing runs; a GET needs none
@@ -95,6 +95,17 @@ for path in ('/api/plan', '/api/settings', '/api/pc/ping', '/api/job/cancel', '/
     st, a = req('POST', path, {'selection': {}, 'platform': 'pc'}, token=False, headers={server.TOKEN_HEADER: 'wrong'})
     assert st == 403, path
 assert not pcapp.CALLS
+# a refused POST on a kept-alive connection (HTTP/1.1) leaves the next request intact: its body was read (pgm1, 10 Dec 2026)
+c = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+c.request('POST', '/api/pc/ping', '{"x": 1}', {'Host': f'127.0.0.1:{port}', 'Content-Type': 'application/json'})
+r = c.getresponse(); r.read(); assert r.status == 403
+c.request('POST', '/api/pc/ping', '{}', {'Host': f'127.0.0.1:{port}', 'Content-Type': 'application/json', server.TOKEN_HEADER: server.TOKEN})
+r = c.getresponse(); r.read(); assert r.status == 200, r.status
+c.close()
+# ctx.app_paths.theme_dir(): the game-look theme's folder (the manifest's dir), None with no theme
+m = server.theme_manifest()
+assert hasattr(ctx.app_paths, 'theme_dir') and ctx.app_paths.theme_dir() == (m.get('dir') if m.get('ready') else None)
+assert ctx.app_paths.theme_dir('abc').endswith('abc')
 assert req('GET', '/api/job')[0] == 200
 st, a = req('POST', '/api/job/cancel', {})
 assert st == 200
