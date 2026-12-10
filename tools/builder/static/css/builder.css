@@ -868,6 +868,8 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 @keyframes cfgpz { 0% { inset: 1px; } 9.09% { inset: 0; } 18.18% { inset: -1px; } 27.27% { inset: -2px; } 45.45% { inset: -1px; } 63.63% { inset: 0; } 100% { inset: 0; } }
 @media (prefers-reduced-motion: reduce) { .cfgb.sf3 .hl > b, .cfgb.sf3 .cur > b { animation: none; } }
 .view-config .wiz-page { padding-top: 16px; }
+/* the Config step is far taller than the window: its page scrolls at every width, not only under 1180 px (pgm1, 10 Dec 2026: it spilled over the footer) */
+.wiz-page[data-step="config"], .view-config .wiz-page { overflow: auto; }
 /* the Saturn's templates: the Definitive over two rows on the left, the four single scenarios 2 x 2 beside it (the PC's section keeps its one row) */
 .tiles-sat .tile.big { grid-row: span 2; aspect-ratio: auto; background-size: cover; }
 
