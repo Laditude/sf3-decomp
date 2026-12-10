@@ -3547,31 +3547,34 @@ ORIG(0x060808A4) void x013_friend_end(void)
 #define x014_model_file    CALLF(0x06088378, s32, (s32))        /* export 74: a model's file */
 
 #if OPT_ENEMY_LEVELLING
-/* option ENEMY_LEVELLING (the Enemy Levelling tweak, basic form; the user, 13 Nov and 4 Dec 2026): a monster (unit id above 59: enemies, allied
- * monsters and dragons) gains a level whenever it starts a combat action of any kind (x013_action, after the script's start, before the lost-turn
- * roll), a boss (X012 export 57: a side-1 unit whose placement slot has flag 0x10) on 15 in 100 of its actions. Level +1 up to 99 (record +0x13);
- * base attack, defence and agility (+0x14, +0x15, +0x16) each + ELV_PCT % of themselves, at least 1, up to 250; x002_recompute (export 36) puts
- * them into the current values (+0x85..) the damage rolls read. HP and MP stay. The level-up line (message 0x91F, the one X014's x014_levelup
- * shows for a member) goes into the script as {36 unit}{34 level}{31 message}. The EXP a unit gets for hurting or downing it follows the level
- * by the game's own rule (x013_damage_exp reads the target's record +0x13). A helper (HELPER, in a dead tail of X013's slots) */
+/* option ENEMY_LEVELLING (the Enemy Levelling tweak; the user's spec, answers_2 / answers_8, and 10 Dec 2026): a monster (unit id above 59: enemies, allied
+ * monsters and dragons) that initiated a combat action of any kind (x013_action, called after the action's results, the friendship and the area's damage)
+ * and is still standing levels up on ELV_STD_PCT in 100, a boss (X012 export 57: a side-1 unit whose placement slot has flag 0x10) on ELV_BOSS_PCT.
+ * Level +1 up to 99 (record +0x13); base attack, defence and agility (+0x14, +0x15, +0x16) each + ELV_PCT % of themselves, at least 1, up to 250 (the stand-in
+ * growth of 4 Dec, until a per-monster growth column exists); x002_recompute (export 36) puts them into the current values the next damage rolls read.
+ * HP, MP and spell levels stay. The scene is X014's own level-up scene (the camera on the monster, its animation, the sound, "<name> is now Level n" 0x91F
+ * and a line per gain 0x926-0x928): command 65 {unit, level, -1, 0, 0, attack gain, defence gain, agility gain}, run by X014's runner (the words are
+ * X031's gains layout). The EXP a unit gets for hurting or downing it follows the level by the game's own rule (x013_damage_exp reads the target's
+ * record +0x13). A helper (HELPER, in a dead tail of X013's slots) */
 HELPER(0x06081078)
 __attribute__((noinline, noclone))
 ORIG(0x06081078) void x013_enemy_level(s32 unit)
 {
     u8 *r = s3_unit_record(unit);
-    s32 i, g;
-    if (unit <= 59 || !r || r[0x13] > 98) return;
-    if ((s16)x012_is_boss((s16)unit) == 1 && s1st_random(100) >= ELV_BOSS_PCT) return;
+    s32 i, g, d[3];
+    if (unit <= 59 || !r || r[0x13] > 98 || !U_HP(r)) return;
+    if (s1st_random(100) >= ((s16)x012_is_boss((s16)unit) == 1 ? ELV_BOSS_PCT : ELV_STD_PCT)) return;
     r[0x13]++;
     for (i = 0x14; i <= 0x16; i++) {
         g = r[i] * ELV_PCT / 100;
         if (g < 1) g = 1;
         g += r[i];
-        r[i] = g > 250 ? 250 : g;
+        if (g > 250) g = 250;
+        d[i - 0x14] = g - r[i];
+        r[i] = g;
     }
     x002_recompute(unit);
-    x013_cmd4(36, unit, 34, r[0x13]);
-    x013_cmd31(0x91F);
+    PUT(65); PUT(unit); PUT(r[0x13]); PUT(-1); PUT(0); PUT(0); PUT(d[0]); PUT(d[1]); PUT(d[2]);
 }
 #endif
 
@@ -3603,9 +3606,6 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     if (*(s16 *)ACT_F4C != -1) {
         ACT_TARGET = *(s16 *)(ACT_F4C + 8);
         PUT(1);
-#if OPT_ENEMY_LEVELLING
-        x013_enemy_level(unit);                                  /* ENEMY_LEVELLING: a monster levels as it starts the action */
-#endif
 #if ATTACK_AREA_B
         if (*(s16 *)act || *(s16 *)(act + 10) != -2)             /* not a weapon's follow-up scene (ATTACK_AREA mode B: no new lost-turn roll) */
 #endif
@@ -3645,6 +3645,9 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
 #endif
 #if ATTACK_AREA_A
     x013_area_apply();                                           /* (CP7) the other units' damage taken, after the results read the records */
+#endif
+#if OPT_ENEMY_LEVELLING
+    if (*(s16 *)ACT_F4C != -1) x013_enemy_level(unit);           /* ENEMY_LEVELLING: the monster that acted rolls its level-up, its scene after the results */
 #endif
     *(s16 *)DROP_PTR = 0;
     x013_cmd2(32, -1);
