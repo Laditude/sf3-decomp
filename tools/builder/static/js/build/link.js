@@ -10,19 +10,20 @@ import { t } from '../wording.js';
 import { isPC } from '../platform.js';
 import { point } from '../pcpoints.js';
 
-const TILE_ICON = { definitive: 'layers', base: 'box', 'definitive-s1': 'disc', 'definitive-s2': 'disc', 'definitive-s3': 'disc', 'definitive-pd': 'disc' };
+const TILE_ICON = { 'base-edition': 'box', definitive: 'layers', enhanced: 'sliders', base: 'box' };
 
 // the template art, read from <data folder>/art when it is there (the server lists what exists in info.art); none = plain cards
-// template -> its art file (14 Nov 2026, the user: Definitive and Enhanced swapped: Definitive shows the World Book cover,
-// Enhanced the Bulzome Palace painting); the big cards' vertical position per painting
-// (10 Dec 2026, the owner: swapped back: Definitive shows Synbios, Medion and Julian; the Enhanced template was dropped the same day, OS2)
+// (10 Dec 2026, the owner) Base: a crop of its own painting (base_card.webp, weighted to the right: the flying ship and the waterfall),
+// Definitive: Synbios, Medion and Julian (definitive_card.webp), Enhanced: the cast collage that is also the Synchronology banner
+// (enhanced_card.webp). A standalone shows its scenario's art (definitive-s1_card.webp ...) whichever edition it belongs to. The cards are
+// the portrait crops (make_crops.py, in the art folder: art is never in git).
 // (15 Nov 2026: the Complete templates became Definitive Edition: Scenario One ... Premium Disc, and their art files were
 // renamed with them: definitive-s1.webp ... definitive-pd.webp; the old complete-*.webp names still work when they are what's there)
 // the text under the cards for a PC card: its own wording, by template (the Saturn text is the catalog's summary)
-const pcText = id => id === 'definitive' ? t('template.definitive.pc_description') : '';
-const ART = { definitive: 'definitive', 'definitive-pd': 'definitive-pd', 'definitive-s3': 'definitive-s3', 'definitive-s2': 'definitive-s2', 'definitive-s1': 'definitive-s1' };
+const pcText = id => id === 'definitive' || id === 'enhanced' ? t('template.' + id + '.pc_description') : '';
+const EDITION_ART = { 'base-edition': 'base', definitive: 'definitive', enhanced: 'enhanced' };
+const artKey = id => EDITION_ART[id] || id.replace(/^(base-edition|enhanced)-/, 'definitive-');
 const OLD_ART = f => f.replace(/^definitive-(s1|s2|s3|pd)/, 'complete-$1');
-const BIG_POS = { definitive: 'center 57%' };   // keyed by art file
 const hasArt = f => !!(store.info && (store.info.art || []).includes(f));
 const findArt = f => hasArt(f) ? f : (hasArt(OLD_ART(f)) ? OLD_ART(f) : null);   // the file named, else its old complete-* name
 const artUrl = f => `url("/art/${f}")`;
@@ -91,44 +92,64 @@ export function mountLink(page) {
   }
 
   // ---- left: the templates
+  // (10 Dec 2026, the owner) Saturn: three edition cards, Base | Definitive | Enhanced. Clicking one keeps it where it is and fills the room of the
+  // two others with that edition's four single-scenario discs (S1, S2, S3, PD), labelled with the edition; clicking the chosen edition again goes
+  // back to the three cards. PC: Definitive and Enhanced only. `opened` = the edition whose standalones show (a page choice, not saved: a saved
+  // standalone opens its edition when the page loads)
+  let opened = null;
+  const EDITIONS = ['base-edition', 'definitive', 'enhanced'];
+  const standaloneOf = m => m.standalone_of || null;
   function templatePanel() {
-    // two headed sections (10 Dec 2026): Saturn holds every template, PC only the Definitive; both faded, lit while the mouse is
-    // over one or it holds the choice. The Definitive: the top row, two columns wide; the single-scenario ones below (14 Nov 2026)
-    const BIG = new Set(['definitive']);
     const all = store.templates().filter(m => !m.developer || store.showDeveloper());
-    const sorted = all.filter(m => BIG.has(m.id)).concat(all.filter(m => !BIG.has(m.id)));
     const cur = store.templateItem();
+    if (cur && standaloneOf(cur) && store.platform === 'saturn' && opened === null) opened = standaloneOf(cur);
+    const editions = EDITIONS.map(id => all.find(m => m.id === id)).filter(Boolean);
     const choose = (m, platform) => { store.setTemplate(m.id, platform); render(); };
-    const section = (platform, tiles, title) => {
-      const lit = store.platform === platform;
-      const grid = h('div', { class: 'tiles' + (platform === 'saturn' ? ' tiles-sat' : ''), role: 'radiogroup', 'aria-label': title }, tiles.map(m => {
-        const big = BIG.has(m.id);
-        const on = m.id === store.template && lit;
-        const file = ART[m.id] ? ART[m.id] + (big ? '.webp' : '_card.webp') : null;
-        const art = file && findArt(file) ? findArt(file) : (ART[m.id] ? findArt(ART[m.id] + '_card.webp') : null);
-        return h('button', {
-          class: 'tile' + (big ? ' big' : '') + (on ? ' on' : '') + (art ? ' has-art' : ''), style: art ? Object.assign({ backgroundImage: artUrl(art) }, big && BIG_POS[ART[m.id]] ? { backgroundPosition: BIG_POS[ART[m.id]] } : {}) : null, type: 'button', role: 'radio', 'aria-checked': String(on),
-          tabindex: on || (!lit && m === tiles[0] && store.platform !== platform) ? '0' : '-1', dataset: { k: 't:' + platform + ':' + m.id }, title: m.summary || '',
-          onclick: () => choose(m, platform),
-          onkeydown: e => {
-            const i = tiles.indexOf(m);
-            const step = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: -1, ArrowUp: -2 }[e.key];
-            if (!step) return;
-            const n = tiles[i + step];
-            if (n) { e.preventDefault(); choose(n, platform); requestAnimationFrame(() => { const x = page.querySelector(`[data-k="t:${platform}:${CSS.escape(n.id)}"]`); if (x) x.focus(); }); }
-          },
-        }, art ? null : icon(TILE_ICON[m.id] || 'layers', 'tile-icon'), h('span', { class: 'tile-name' }, m.name),
-          m.status === 'planned' ? h('span', { class: 'tile-tag' }, t('ui.common.planned')) : null,
-          m.developer ? h('span', { class: 'tile-tag dev' }, t('ui.link.developer')) : null);
-      }));
-      return h('div', { class: 'tpl-sec' + (lit ? ' lit' : ''), dataset: { platform } },
-        h('h4', { class: 'tpl-sec-h' }, title), grid);
+    const tileArt = m => { const f = findArt(artKey(m.id) + '_card.webp'); return f; };
+    const tile = (m, platform, o) => {
+      const on = m.id === store.template && store.platform === platform;
+      const art = tileArt(m);
+      const style = Object.assign(art ? { backgroundImage: artUrl(art) } : {}, o.style || {});
+      return h('button', {
+        class: 'tile' + (o.big ? ' big' : ' sc') + (on ? ' on' : '') + (o.chosen && !on ? ' chosen' : '') + (art ? ' has-art' : ''), style, type: 'button', role: 'radio', 'aria-checked': String(on),
+        tabindex: on || o.chosen || (o.first && store.platform !== platform) ? '0' : '-1', dataset: { k: 't:' + platform + ':' + m.id }, title: o.title || m.summary || '',
+        onclick: o.onclick || (() => choose(m, platform)),
+        onkeydown: e => {
+          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!step) return;
+          const row = [...e.currentTarget.parentElement.querySelectorAll('.tile')], i = row.indexOf(e.currentTarget), n = row[i + step];
+          if (n) { e.preventDefault(); n.focus(); }
+        },
+      }, art ? null : icon(TILE_ICON[m.id] || (m.standalone_of ? 'disc' : 'layers'), 'tile-icon'), h('span', { class: 'tile-name' }, m.name),
+        m.status === 'planned' && !o.big ? h('span', { class: 'tile-tag' }, t('ui.common.planned')) : null,
+        m.developer ? h('span', { class: 'tile-tag dev' }, t('ui.link.developer')) : null);
     };
+    const section = (platform, title, body, hint) => {
+      const lit = store.platform === platform;
+      return h('div', { class: 'tpl-sec' + (lit ? ' lit' : ''), dataset: { platform } }, h('h4', { class: 'tpl-sec-h' }, title), body, hint ? h('p', { class: 'small muted tpl-hint' }, hint) : null);
+    };
+    // Saturn
+    let satBody;
+    const open = opened && store.platform === 'saturn' ? editions.find(m => m.id === opened) : null;
+    if (!open) {
+      satBody = h('div', { class: 'tiles tiles-ed', role: 'radiogroup', 'aria-label': t('ui.link.saturn') },
+        editions.map((m, i) => tile(m, 'saturn', { big: true, first: i === 0, onclick: () => { opened = m.id; choose(m, 'saturn'); } })));
+    } else {
+      const col = editions.indexOf(open) + 1, others = [1, 2, 3].filter(c => c !== col), side = col === 2;      // in the middle: one column each side (S1 over S2, S3 over PD); at an end: two by two, S1 S2 over S3 PD
+      const subs = all.filter(m => standaloneOf(m) === open.id);
+      satBody = h('div', { class: 'tiles tiles-ed open', role: 'radiogroup', 'aria-label': open.name },
+        tile(open, 'saturn', { big: true, chosen: true, title: t('ui.link.back_to_editions'), style: { gridColumn: String(col), gridRow: '1 / span 2' },
+          onclick: () => { opened = null; choose(open, 'saturn'); } }),
+        subs.map((m, i) => tile(m, 'saturn', { style: { gridColumn: String(side ? others[Math.floor(i / 2)] : others[i % 2]), gridRow: String(side ? i % 2 + 1 : Math.floor(i / 2) + 1) } })));
+    }
+    const devs = all.filter(m => m.developer);
+    const satDev = devs.length ? h('div', { class: 'tiles tiles-dev', role: 'radiogroup', 'aria-label': t('ui.link.developer') }, devs.map(m => tile(m, 'saturn', { big: false }))) : null;
+    const pcTiles = editions.filter(m => store.templateBase(m.id) === 'definitive');
     const need = cur ? (cur.discs || []).map(s => store.catalog.slots[s]) : [];
     return [
       h('h3', { class: 'gold', id: 'link-h-tpl' }, t('ui.link.select_a_template')),
-      section('saturn', sorted, t('ui.link.saturn')),
-      section('pc', sorted.filter(m => BIG.has(m.id)), t('ui.link.pc')),
+      section('saturn', t('ui.link.saturn'), [satBody, satDev], open ? t('ui.link.back_to_editions_hint') : null),
+      section('pc', t('ui.link.pc'), h('div', { class: 'tiles tiles-pc', role: 'radiogroup', 'aria-label': t('ui.link.pc') }, pcTiles.map((m, i) => tile(m, 'pc', { big: true, first: i === 0 })))),
       cur ? h('div', { class: 'tpl-note' },
         h('p', null, store.platform === 'pc' && pcText(cur.id) ? pcText(cur.id) : cur.summary),
         need.length ? h('p', { class: 'small muted' }, (t('ui.link.needs') + ' '), need.join(', '), '.') : null,

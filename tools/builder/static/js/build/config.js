@@ -48,7 +48,7 @@ const LOOK_FIELD = { win_colour: 'colour', win_bright: 'brightness', win_trans: 
 const isLook = r => LOOK_KEYS.includes(r.key);
 const previewOnly = r => isLook(r) && r.kind === 'menu' && !isPC() && !r.start_switch;      // (a look row with a start value is a real value on the Saturn too since CF1)
 // (CF1, 10 Dec 2026) a menu row has a value of its own: on PC always, on the Saturn when it has a start switch (the value a new game starts with)
-const ownValue = r => r.kind === 'pc' || (r.kind === 'menu' && (isPC() || !!r.start_switch || isLook(r)));
+const ownValue = r => r.kind === 'pc' || r.kind === 'own' || (r.kind === 'menu' && (isPC() || !!r.start_switch || isLook(r)));
 const preview = () => pref.get('cfgLook', {});
 const valueOf = r => (previewOnly(r) ? (r.key in preview() ? preview()[r.key] : r.d) : r.key in store.configValues ? store.configValues[r.key] : r.d);
 const rowByKey = k => cfg().rows.find(r => r.key === k);
@@ -329,8 +329,8 @@ export function mountConfig(page) {
     const m = itemOf(r), dev = isDev(r), flag = gameFlag(r);
     const desc = m && m.description ? m.description.split('\n')[0] : '';
     const during = flag ? (isPC() ? t('ui.config.during_game_pc') : t('ui.config.during_game_saturn'))
-      : r.kind === 'preset' ? t('ui.config.during_preset') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');
-    const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc' || r.start_switch) && r.kind !== 'preset'
+      : r.kind === 'preset' ? t('ui.config.during_preset') : r.kind === 'own' ? t('ui.config.during_own') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');
+    const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc' || r.kind === 'own' || r.start_switch) && r.kind !== 'preset'
       ? t('ui.config.default_in', { name: (store.templateItem() || {}).name, value: r.t === 'list' ? choiceLabel(r, r.d) : r.t === 'toggle' ? (r.d ? t('ui.config.on') : t('ui.common.off')) : String(r.d) + ((r.range && r.range[3]) || '') }) : '';
     const idx = shownRows.indexOf(r) + 1;
     clear(details,
@@ -343,7 +343,7 @@ export function mountConfig(page) {
       def ? h('div', { class: 'dp' }, T(def, 'c-d')) : null,
       h('div', { class: 'dh' }, T(t('ui.config.h_from'), 'c-h')),
       m ? h('div', { class: 'dp' }, T(m.name, 'c-w'), ' ', h('a', { class: 'txb', href: '#build/mods/' + m.id, onclick: () => store.select({ type: 'item', id: m.id }) }, T(t('ui.config.show_in_mods'), 'c-y')))
-        : h('div', { class: 'dp' }, T(r.kind === 'pc' ? t('ui.config.from_pc') : t('ui.config.from_preset'), 'c-w')),
+        : h('div', { class: 'dp' }, T(r.kind === 'pc' ? t('ui.config.from_pc') : r.kind === 'own' ? t('ui.config.from_own') : t('ui.config.from_preset'), 'c-w')),
       h('div', { class: 'dp pos' }, T(t('ui.config.b_pos', { group: groupName(r.group), n: idx, total: shownRows.length }), 'c-d')));
   }
   function renderHints() {
@@ -359,6 +359,11 @@ export function mountConfig(page) {
     const themed = root.classList.contains('sf3');
     const bw = Math.min(w, 1180), s = themed ? pick(Math.min(2, bw / 300), 2) : 1, gb = Math.floor(bw / s);
     app.style.zoom = s === 1 ? '' : String(s);
+    // (10 Dec 2026) k = device pixels a game pixel: the font's outlines and the frame and slider pictures are made for exactly that scale (sf3.scaled)
+    if (themed) {
+      const sc = sf3.scaled(Math.round(s * (window.devicePixelRatio || 1)));
+      for (const [v, x] of [['--sf3-font', sc.font], ['--sf3-frame', sc.frame], ['--sf3-slice', sc.slice], ['--sf3-track', sc.track], ['--sf3-track-slice', sc.trackSlice]]) root.style.setProperty(v, x);
+    }
     app.style.width = themed ? gb + 'px' : '';
     app.style.marginLeft = themed ? Math.max(0, Math.floor((w / s - gb) / 2)) + 'px' : '';
     app.classList.toggle('narrow', bw < (themed ? 760 : 700));
