@@ -64,6 +64,26 @@ def write(prefix, layout_path, say=print):
     for e in ents:
         if e['name'] not in code and e['lba'] in ext:
             code[e['name']] = dict(code[ext[e['lba']]], alias_of=ext[e['lba']])
+    # (10 Dec 2026, swg3) Copies of a code file that sit in extents of their own are code too: the bank step writes the S1 directory's
+    # copies of the engine modules it edits (S1/X011 ... S1/X045: the same bytes as X011 ... in this image) and a copy of the relinked
+    # X022 with the table words written (X022.BIN; its twins _S1X022 / _S2X022 are in the record, a size-equal file). By lba alone they
+    # were taken for data files, and a normal build's relinked code then made the compare list them as differences.
+    by_base = {}
+    for n in code: by_base.setdefault(n.rsplit('/', 1)[-1], n)
+    for e in ents:
+        n = e['name']
+        if n in code or n.endswith('/'): continue
+        base = n.rsplit('/', 1)[-1]
+        twin = by_base.get(base)
+        if twin is not None and code[twin].get('stand_in') == 'original':
+            tl = next((x for x in ents if x['name'] == twin), None)
+            if tl and tl['size'] == e['size'] and img.read(tl['lba'], tl['size']) == img.read(e['lba'], e['size']):
+                code[n] = dict(code[twin], alias_of=twin); continue
+        for pre in ('_S1', '_S2'):
+            twin = by_base.get(pre + base)
+            if twin is not None and re.match(r'X\d{3}\.BIN$', base):
+                tl = next((x for x in ents if x['name'] == twin), None)
+                if tl and tl['size'] == e['size']: code[n] = dict(code[twin], alias_of=twin); break
     code = dict(sorted(code.items()))
     data = {}
     for e in ents:
