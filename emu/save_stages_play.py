@@ -107,6 +107,7 @@ def main():
     ap.add_argument('image'); ap.add_argument('out')
     ap.add_argument('--frames', type=int, default=40000)
     ap.add_argument('--church', type=int, default=54); ap.add_argument('--priest', type=int, default=0x3D)
+    ap.add_argument('--word', type=lambda x: int(x, 0), default=0xF321, help='the scenario version word after the import (S2: 0xF321)')
     ap.add_argument('--priest-dx', type=int, default=60)
     ap.add_argument('--s2save', action='store_true', help='(24 Nov 2026) the memory holds the user real S2 save SFORCE32_01 (Work/saves) and SF3GLOBAL '
                     'instead of the synthetic SF3DEF1_01: the Continue of the file menu loads it (an original file, no save slot), the church request '
@@ -143,7 +144,7 @@ def main():
         for _ in range(n): h.buttons = {PAD[x] for x in b}; h.run(1)
     gs = lambda: h.r32(GS_PTR)
     # 1. boot to the first S2 field (the title input), watching the resident copy and the import
-    seen_sg, base, last, ng = None, None, None, None
+    seen_sg, base, last, ng, post = None, None, None, None, None
     for f in range(a.frames):
         g = h.game_frames if hasattr(h, 'game_frames') else f
         b = ('B',) if f % 20 in range(0, 3) else ()
@@ -155,6 +156,13 @@ def main():
             # (2 Dec 2026) the new game's first moment (scene 43, word 0xF331 from X033's new game, SF3GLOBAL read already): the options as
             # X033's sg_apply left them, before the carry-over import (X002) puts the imported file's over them (DECISIONS 24 Nov, O55)
             ng = ([h.read(gs() + o, 1)[0] for o in OPT], h.read(0x06030FA0 + 0x23, 2)); say(f'frame {f}: the new game (0xF331) holds options {ng[0]}')
+        if ng is not None and post is None and 0x06000000 < gs() < 0x06100000 and h.r32(gs()) == a.word:
+            # (3 Dec 2026) the scenario's own game state after the carry-over import (S2's 0xF321): where the S2 Standalone's opening
+            # (cutscenes 46, 47, a battle at 7: a scene request is ignored there) never gives a base, the stages are read here
+            post = (f, [h.read(gs() + o, 1)[0] for o in OPT], h.read(0x06030FA0 + 0x23, 2), h.read(SYS, 13))
+            say(f'frame {f}: the scenario game state ({a.word:#x}) after the import holds options {post[1]}')
+        if post is not None and f > post[0] + 1500:
+            break
         w = T.where(h)
         if w and w != last:
             last = w; say(f'frame {f}: table {w[0]:08X} scene {w[1]} entry {w[2]}'); shot(f'scene_{w[1]}_{w[2]}')
@@ -166,6 +174,19 @@ def main():
             ok = T.taken(h)
             h.load_state(cand)
             if ok: base = cand; say(f'the base at frame {f} (scene {w[1]}): a request is taken'); break
+    if base is None and post is not None:
+        imp = [u1[12 + o] for o in OPT]
+        ok_i = ng is not None and ng[0] == SG_VALS and ng[1][0] & 0x30 == SG_DIFF and bool(ng[1][1] & 0x20)
+        ok_e1 = post[3][:10] == b'SF3DEF1_01' and post[3][12] == 0
+        # (the Sound, +0xFD, is the Saturn's own setting after a load: x002_load, x002.c 'game state +0xFD from the Saturn's sound
+        # setting', the original game's: not compared)
+        diff = [hex(OPT[i]) for i in range(len(OPT)) if imp[i] != post[1][i] and OPT[i] != 0xFD]
+        ok_i = ok_i and not diff
+        say(f'no base (the opening ignores a request); at frame {post[0]}: the imported S1 files options {imp}, the state has {post[1]} '
+            f'(differing bytes but the Sound: {diff}); the save slot {post[3][:11].split(bytes(1))[0]!r} '
+            f'device {post[3][12]}: stage i first moment {"OK" if ok_i else "DIFFERENT"}, stage e (the import keeps the slot) {"OK" if ok_e1 else "DIFFERENT"}')
+        open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
+        return 0 if ok_i and ok_e1 else 1
     if base is None:
         say('NO base reached'); open(os.path.join(a.out, 'report.txt'), 'w').write('\n'.join(lines) + '\n'); return 1
     g = gs()
@@ -176,7 +197,7 @@ def main():
     # S1 file's, which win by decision (24 Nov, O55: "Global options only apply to entirely new games")
     ok_i = ng is not None and ng[0] == SG_VALS and ng[1][0] & 0x30 == SG_DIFF and bool(ng[1][1] & 0x20)
     imp = [u1[12 + o] for o in OPT]
-    ok_imp = opts == imp
+    ok_imp = [x for x, o in zip(opts, OPT) if o != 0xFD] == [x for x, o in zip(imp, OPT) if o != 0xFD]   # (the Sound: the Saturn's, x002_load)
     say(f'the imported S1 files options {imp}: the base holds them: {ok_imp}')
     ok_i = ok_i and ok_imp
     ok_e1 = slot[:10] == b'SF3DEF1_01' and slot[12] == 0

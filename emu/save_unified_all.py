@@ -73,7 +73,7 @@ def main():
     if not ok:
         print('a build failed: the steps are not run'); return 1
     cmd = [sys.executable, '-I', os.path.join(HERE, 'save_unified_test.py'), P('on'), P('off'), '--widen-on', P('banks'), '--widen-x002', x2,
-           '--storage', P('storage'), '--all', P('all'), '--banks', P('banks')] + a.steps
+           '--storage', P('storage'), '--all', P('all'), '--banks', P('banks'), '--layer', a.layer] + a.steps
     print('run:', ' '.join(cmd), flush=True)
     return subprocess.call(cmd)
 
