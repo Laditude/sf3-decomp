@@ -105,8 +105,14 @@ export const store = {
   // (10 Dec 2026, notes row 6) a Framework item the plan switched on because a chosen item needs it (plan.auto names why): on and
   // fixed while it is needed, as an Extension is; ticked by hand (the asset library case) it is an ordinary choice
   isAutoFramework(id) { const m = this.item(id); return !!(m && m.framework && this.autoReason(id) && !this.isBuiltIn(id)); },
+  // (10 Dec 2026, the owner's U1) an item still "In development" can't be ticked; only the Developer Template box (settings show_developer,
+  // the plan's include_planned) lets one in, to test it. Core, Extension, built-in and template-included items are never held back here.
+  isPlannedBlocked(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.status === 'planned' && !m.built_in && !m.core && !m.extension && !this.showDeveloper() && !this.isLocked(id)); },
+  // ticked ids in the saved choice that are In development now and so left out of the plan (kept in the file: Developer on brings them back)
+  plannedDropped() { return this.enabled().filter(id => this.isPlannedBlocked(id)); },
   isOn(id) {
     const p = this.templateItem();
+    if (this.isPlannedBlocked(id)) return false;
     if (this.isAutoFramework(id)) return true;
     if (this.isOptionalCore(id)) return !!p && p.accepts !== 'none' && !this.why(id) && !this.notLinked(id) && !this.autoOff(id) && !this.disabled().includes(id);
     if (this.isCore(id) && !this.isBuiltIn(id)) { const pl = this.currentPlan(); return !!(pl && pl.on.includes(id)); }
@@ -132,7 +138,7 @@ export const store = {
   accepts() { const p = this.templateItem(); return !p || p.accepts !== 'none'; },
 
   selection() {
-    return { template: this.template, enabled: [...this.enabled()], disabled: [...this.disabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
+    return { template: this.template, enabled: this.enabled().filter(id => !this.isPlannedBlocked(id)), disabled: [...this.disabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
   },
 
   // the translation's Option "Voice language priority": the chosen value, else its default ('' when there is no such Option)
@@ -147,7 +153,7 @@ export const store = {
     this.changed();
   },
   toggle(id, on) {
-    if (this.isLocked(id)) return;
+    if (this.isLocked(id) || (on && this.isPlannedBlocked(id))) return;
     if (this.isOptionalCore(id)) { this.setOptional(id, on); return this.changed(); }
     const list = this.enabled();
     const i = list.indexOf(id);
@@ -158,7 +164,7 @@ export const store = {
   setMany(ids, on) {
     const list = this.enabled();
     for (const id of ids) {
-      if (this.isLocked(id) || this.why(id)) continue;
+      if (this.isLocked(id) || this.why(id) || (on && this.isPlannedBlocked(id))) continue;
       if (this.isOptionalCore(id)) { this.setOptional(id, on); continue; }
       const i = list.indexOf(id);
       if (on && i < 0) list.push(id);
@@ -206,7 +212,7 @@ export const store = {
     if (!obj || obj.format !== 'sf3sync-selection' || !Array.isArray(obj.enabled)) throw new Error(t('ui.app.that_file_is_not_a_selection'));
     const tpl = this.item(obj.template);
     if (tpl && tpl.kind === 'template' && !(tpl.developer && !this.showDeveloper())) this.template = tpl.id;
-    const ids = obj.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()); });
+    const ids = obj.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()) && !(m.status === 'planned' && !m.built_in && !m.core && !m.extension && !this.showDeveloper()); });
     this.enabledBy[this.template] = ids;
     this.disabledBy[this.template] = Array.isArray(obj.disabled) ? obj.disabled.filter(id => this.isOptionalCore(id)) : [];
     for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
