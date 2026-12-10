@@ -46,7 +46,9 @@ const rowOn = r => (r.item ? store.isOn(r.item) : true);
 const LOOK_KEYS = ['win_colour', 'win_bright', 'win_trans', 'msg_shadow'];
 const LOOK_FIELD = { win_colour: 'colour', win_bright: 'brightness', win_trans: 'transparency' };
 const isLook = r => LOOK_KEYS.includes(r.key);
-const previewOnly = r => isLook(r) && r.kind === 'menu' && !isPC();
+const previewOnly = r => isLook(r) && r.kind === 'menu' && !isPC() && !r.start_switch;      // (a look row with a start value is a real value on the Saturn too since CF1)
+// (CF1, 10 Dec 2026) a menu row has a value of its own: on PC always, on the Saturn when it has a start switch (the value a new game starts with)
+const ownValue = r => r.kind === 'pc' || (r.kind === 'menu' && (isPC() || !!r.start_switch || isLook(r)));
 const preview = () => pref.get('cfgLook', {});
 const valueOf = r => (previewOnly(r) ? (r.key in preview() ? preview()[r.key] : r.d) : r.key in store.configValues ? store.configValues[r.key] : r.d);
 const rowByKey = k => cfg().rows.find(r => r.key === k);
@@ -254,10 +256,10 @@ export function mountConfig(page) {
       return out;
     }
     if (tick) out.push(toggleEl({ on: tick.on, disabled: tick.disabled, name: label(r), tip: tick.tip, onSet: v => store.toggle(r.item, v), fk: r.key + ':t' }));
-    const vc = r.kind === 'pc' || (r.kind === 'menu' && (isPC() || isLook(r))) ? valueControl(r, tick ? !tick.on : dev && !store.showDeveloper()) : null;
+    const vc = ownValue(r) ? valueControl(r, tick ? !tick.on : dev && !store.showDeveloper()) : null;
     // two controls: the item's switch, then the value it starts with (labelled)
     if (vc) out.push(tick ? h('span', { class: 'vgrp' }, T(t(previewOnly(r) ? 'ui.config.b_preview_label' : 'ui.config.b_starts'), 'c-d'), vc) : vc);
-    else if (r.kind === 'menu' && !isPC() && !tick) out.push(T(t('ui.config.set_in_game'), 'c-d'));
+    else if (r.kind === 'menu' && !ownValue(r) && !tick) out.push(T(t('ui.config.set_in_game'), 'c-d'));
     else if (r.kind === 'feature' && !tick) out.push(store.why(r.item) && !itemOf(r).core ? T(t('ui.config.not_here'), 'c-d') : T(t('ui.config.always_on'), 'c-d'));
     return out;
   }
@@ -271,7 +273,7 @@ export function mountConfig(page) {
     if (r.kind !== 'preset' && gameFlag(r)) chips.push(h('span', { class: 'tagw', title: t('ui.config.in_game_tip') }, T(t('ui.config.b_tag_game'), 'c-g')));
     if (dev) chips.push(h('span', { class: 'tagw', title: t('ui.mods.in_development_tip') }, T(t('ui.mods.in_development'), 'c-o')));
     const mod = modified(r);
-    const two = !!tick && (r.kind === 'pc' || (r.kind === 'menu' && (isPC() || isLook(r)))) && !!r.t;      // the item's switch and the row's own value: the controls go under the text
+    const two = !!tick && ownValue(r) && !!r.t;      // the item's switch and the row's own value: the controls go under the text
     const el = h('div', { class: 'br' + (sel ? ' sel' : '') + (dim ? ' dim' : '') + (two ? ' two' : ''), role: 'listitem', dataset: { key: r.key }, 'aria-current': sel ? 'true' : undefined,
       onclick: () => { selKey = r.key; render(); } },
       sel ? cursor() : null,
@@ -328,7 +330,7 @@ export function mountConfig(page) {
     const desc = m && m.description ? m.description.split('\n')[0] : '';
     const during = flag ? (isPC() ? t('ui.config.during_game_pc') : t('ui.config.during_game_saturn'))
       : r.kind === 'preset' ? t('ui.config.during_preset') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');
-    const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc') && r.kind !== 'preset'
+    const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc' || r.start_switch) && r.kind !== 'preset'
       ? t('ui.config.default_in', { name: (store.templateItem() || {}).name, value: r.t === 'list' ? choiceLabel(r, r.d) : r.t === 'toggle' ? (r.d ? t('ui.config.on') : t('ui.common.off')) : String(r.d) + ((r.range && r.range[3]) || '') }) : '';
     const idx = shownRows.indexOf(r) + 1;
     clear(details,
@@ -336,7 +338,7 @@ export function mountConfig(page) {
       dev ? h('div', { class: 'dp' }, T(t('ui.modinfo.in_development_text'), 'c-o')) : null,
       h('div', { class: 'dh' }, T(t('ui.config.h_what'), 'c-h')), h('div', { class: 'dp' }, T(help(r), 'c-w'), desc ? [' ', T(desc, 'c-d')] : null),
       r.kind === 'preset' ? null : [h('div', { class: 'dh' }, T(t('ui.config.h_during'), 'c-h')), h('div', { class: 'dp' }, T(during, 'c-w'))],
-      r.kind === 'menu' && !isPC() && !previewOnly(r) ? h('div', { class: 'dp' }, T(t('ui.config.value_help_saturn'), 'c-d')) : null,
+      r.kind === 'menu' && !isPC() && !previewOnly(r) ? h('div', { class: 'dp' }, T(t(r.start_switch ? 'ui.config.value_help_start' : 'ui.config.value_help_saturn'), 'c-d')) : null,
       previewOnly(r) ? h('div', { class: 'dp' }, T(t('ui.config.b_preview'), 'c-d')) : null,
       def ? h('div', { class: 'dp' }, T(def, 'c-d')) : null,
       h('div', { class: 'dh' }, T(t('ui.config.h_from'), 'c-h')),
@@ -380,7 +382,7 @@ export function mountConfig(page) {
   function bump(r, d) {
     const tick = tickState(r), dev = isDev(r);
     if (tick) { if (!tick.disabled) store.toggle(r.item, d > 0); return; }
-    if (!r.t || r.kind === 'preset' || (dev && !store.showDeveloper()) || !(r.kind === 'pc' || isPC() || isLook(r))) return;
+    if (!r.t || r.kind === 'preset' || (dev && !store.showDeveloper()) || !ownValue(r)) return;
     const cur = valueOf(r);
     if (r.t === 'toggle') setValue(r, d > 0);
     else if (r.t === 'list') setValue(r, Math.max(0, Math.min(r.n - 1, Number(cur) + d)));

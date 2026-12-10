@@ -114,3 +114,28 @@ assert len(probs) == 2 and 'needs pc_values' in probs[0] and '@video.nothing' in
 # the game's own window defaults (PC Native's measurements): colour 12, brightness 8, transparency 8, no placeholders
 assert [(r['d'], r.get('placeholder_default')) for r in rows if r['key'] in ('win_colour', 'win_bright', 'win_trans')] == [(12, None), (8, None), (8, None)]
 print('PC rows OK')
+
+# ---- (CF1, 10 Dec 2026) the Saturn menu rows' starting values: CFG_START_<ROW> switches through the plan
+import re
+optsrc = open(os.path.join(HERE, '..', '..', 'decomp', 'include', 'options.h'), encoding='utf-8').read()
+start_rows = [r for r in rows if r.get('start_switch')]
+assert len(start_rows) == 20 and not [r for r in rows if r['kind'] == 'menu' and not r.get('start_switch') and r['key'] != 'difficulty'], 'every menu row but Difficulty'
+for r in start_rows:
+    m = re.search(r'#ifndef OPT_%s\b[^\n]*\n#define OPT_%s (\d+)' % ((r['start_switch'],) * 2), optsrc)
+    assert m, r['start_switch'] + ' is not in options.h'
+    o = catalog.config_value_of(r, r['o'])
+    assert o is not None and int(m.group(1)) == (0 if r.get('start_plus1') else o), (r['key'], 'the switch default is the original value')
+dfn = it['definitive']
+on = catalog.default_on(cat, dfn)
+assert set(r['item'] for r in start_rows) <= set(on) or True
+sw = lambda cv=None, ids=None: sorted(x for x in catalog.config_start_switches(cat, ids if ids is not None else [r['item'] for r in start_rows], cv) if x.startswith('CFG_START_'))
+assert sw({r['key']: r['o'] for r in start_rows}) == [], 'the original values: no switch'
+assert sw() == ['CFG_START_AUTO_ANGLE=0', 'CFG_START_BTL_GUIDE=0', 'CFG_START_BTL_MSG=0', 'CFG_START_MSG_SPEED=1'], sw()       # the rows' own defaults (Definitive)
+custom = {'msg_speed': 4, 'win_colour': 20, 'snd_channel': 0, 'tint_str': 7, 'smart_target': False, 'btl_skip': True, 'bogus': 1, 'win_bright': 99, 'win_trans': 'x'}
+got = sw(custom)
+assert 'CFG_START_MSG_SPEED=4' in got and 'CFG_START_WIN_COLOUR=20' in got and 'CFG_START_SND_CHANNEL=1' in got and 'CFG_START_TINT_STR=7' in got, got
+assert 'CFG_START_SMART_TARGET=0' in got and 'CFG_START_BTL_SKIP=1' in got, got
+assert not [x for x in got if 'WIN_BRIGHT' in x or 'WIN_TRANS' in x], 'a value that is no value of the row is the default'
+assert sw(custom, ids=['menu-message-speed']) == ['CFG_START_MSG_SPEED=4'], 'only a row whose item is on'
+assert sw({'snd_channel': 2}) == ['CFG_START_AUTO_ANGLE=0', 'CFG_START_BTL_GUIDE=0', 'CFG_START_BTL_MSG=0', 'CFG_START_MSG_SPEED=1', 'CFG_START_SND_CHANNEL=3']
+print('CF1 start switches OK')

@@ -443,6 +443,11 @@ def load_config(items, problems):
                 problems.append(f'{where}: pc_values {v} names no row\'s pc_key ("@key" is the value of that key)')
         if r.get('t') == 'slider' and not (isinstance(r.get('range'), list) and len(r['range']) >= 3):
             problems.append(f'{where}: a slider row needs range [low, high, step]')
+        if r.get('start_switch') is not None:
+            if not (r.get('kind') == 'menu' and r.get('t') in ('toggle', 'list', 'slider') and re.fullmatch(r'CFG_START_[A-Z_]+', str(r['start_switch']))):
+                problems.append(f'{where}: start_switch (CFG_START_NAME) is for a menu row with a value')
+            elif config_value_of(r, r.get('o')) is None or config_value_of(r, r.get('d')) is None:
+                problems.append(f'{where}: a row with a start_switch needs its original value o and its default d, both values of the row')
     return d
 
 
@@ -764,10 +769,41 @@ def soundtrack_switches(on):
     return [g] if g else []
 
 
-def build_switches(cat, template, on, settings=None):
-    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches(), soundtrack_switches() and off_switches()"""
+def config_value_of(r, v):
+    """(CF1, 10 Dec 2026) the Config row R's value V as the whole number its start switch takes (a toggle 0 / 1, a list's choice, a slider's
+    number), or None when V is no value of the row"""
+    t = r.get('t')
+    if t == 'toggle': return int(v) if isinstance(v, bool) else None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v): return None
+    v = int(v)
+    if t == 'list': return v if 0 <= v < r.get('n', 0) else None
+    if t == 'slider': return v if r['range'][0] <= v <= r['range'][1] else None
+    return None
+
+
+def config_start_switches(cat, on, config_values=None):
+    """(CF1, 10 Dec 2026, the owner: the Config page's values become the image's starting values) CFG_START_<ROW>=v for each Saturn menu row
+    (config_rows.json, `start_switch`) whose item is ON and whose value (CONFIG_VALUES {row key: value}, the selection's `config_values`; a row
+    with none, or a value that is no value of the row, has the row's `d`, the Definitive's) differs from the original's (`o`). The switch's default
+    in decomp/include/options.h is the original's, so the rest stay out and a build with no choice is the same as before. `start_plus1`: the
+    switch is the value + 1, 0 being "the game's own" (Sound Channel: the Saturn's setting)"""
+    vals = config_values if isinstance(config_values, dict) else {}
+    out, on = [], set(on)
+    for r in ((getattr(cat, 'config', None) or {}).get('rows') or []):
+        sw = r.get('start_switch')
+        if not sw or r.get('item') not in on: continue
+        n = config_value_of(r, vals.get(r['key'], r['d']))
+        if n is None: n = config_value_of(r, r['d'])
+        if n == config_value_of(r, r['o']): continue
+        out.append(f'{sw}={n + (1 if r.get("start_plus1") else 0)}')
+    return out
+
+
+def build_switches(cat, template, on, settings=None, config_values=None):
+    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches(), soundtrack_switches(), off_switches(), and
+    the Config rows' starting values (config_start_switches; CONFIG_VALUES the selection's `config_values`)"""
     return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(guest_switches(cat, on)) | set(soundtrack_switches(on))
-                  | set(off_switches(cat, template, on)))
+                  | set(off_switches(cat, template, on)) | set(config_start_switches(cat, on, config_values)))
 
 
 def setting_values(m, given, ranges=None):
@@ -1827,7 +1863,7 @@ def plan(cat, sel, env):
             issues.append({'level': 'warn', 'item': 'storage-extension' if kept else 'unified-save',
                            'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
                            'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
-    opts_on = build_switches(cat, template, on, settings)
+    opts_on = build_switches(cat, template, on, settings, sel.get('config_values'))
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
                        'text': wording.t('msg.plan.guest_character_clash', name=cat.items[GUEST_CHARACTERS[g][0]]['name'], mods=_and().join(who))})

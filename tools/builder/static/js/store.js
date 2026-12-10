@@ -173,7 +173,8 @@ export const store = {
   accepts() { const p = this.templateItem(); return !p || p.accepts !== 'none'; },
 
   selection() {
-    return { template: this.template, enabled: this.enabled().filter(id => !this.isPlannedBlocked(id)), disabled: [...this.disabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
+    return { template: this.template, enabled: this.enabled().filter(id => !this.isPlannedBlocked(id)), disabled: [...this.disabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget(),
+             config_values: this.configValues };      // (CF1) the Saturn menu rows' starting values: the plan turns them into CFG_START_* switches
   },
 
   // the translation's Option "Voice language priority": the chosen value, else its default ('' when there is no such Option)
@@ -324,7 +325,10 @@ export const store = {
     const base = this.item('base'), p = this.templateItem(), d = this.item('definitive');
     const defs = which === 'base' ? (base ? base.defaults || [] : []) : ((p && p.id !== 'base' ? p : d) || {}).defaults || [];
     const ids = this.configRowItems().filter(id => this.item(id) && !this.isLocked(id));
-    return { on: ids.filter(id => !this.isOptionalCore(id) && defs.includes(id)).sort(), off: which === 'base' ? ids.filter(id => this.isOptionalCore(id)).sort() : [], settings: {}, values: {} };
+    // (CF1) Base's values are the original game's (each menu row's `o`); Definitive's are the rows' own defaults (no entry: `d`)
+    const values = {};
+    if (which === 'base') for (const r of ((this.catalog && this.catalog.config && this.catalog.config.rows) || [])) if (r.start_switch && r.o !== undefined) values[r.key] = r.o;
+    return { on: ids.filter(id => !this.isOptionalCore(id) && defs.includes(id)).sort(), off: which === 'base' ? ids.filter(id => this.isOptionalCore(id)).sort() : [], settings: {}, values };
   },
   sameConfig(a, b) { return !!a && !!b && JSON.stringify([a.on, a.off, a.settings, a.values]) === JSON.stringify([b.on, b.off, b.settings, b.values]); },
   // puts a snapshot's ticks, Options and values on the Config rows (locked items stay as their rules say), without turning the choice into Custom
