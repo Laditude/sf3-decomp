@@ -155,8 +155,9 @@ def find_japanese_disc(discs):
 
 
 # ---- making the block ---------------------------------------------------------------------------------------------------
-def make_block(jp_block, english_font):
-    """-> (block, widths): the build's font for a bank whose own base font is ENGLISH_FONT (see the module's text)"""
+def make_block(jp_block, english_font, widen=True):
+    """-> (block, widths): the build's font for a bank whose own base font is ENGLISH_FONT (see the module's text).
+    WIDEN False = variant (e): the English advances exactly, no widening where ink touches the next glyph"""
     if len(jp_block) != BASE or len(english_font) < BASE:
         raise FontError('both fonts are 224 x 26 bytes')
     out = bytearray(BASE)
@@ -168,18 +169,18 @@ def make_block(jp_block, english_font):
             out[o:o + REC] = en
         else:
             ew = struct.unpack('>H', en[:2])[0]
-            w = max(ew, _ink(jp) + 1) if c in LATIN and c not in NO_WIDEN else ew
+            w = max(ew, _ink(jp) + 1) if widen and c in LATIN and c not in NO_WIDEN else ew
             out[o:o + REC] = struct.pack('>H', w) + jp[2:]
         widths.append(struct.unpack('>H', out[o:o + 2])[0])
     return bytes(out), widths
 
 
-def apply_to_bank(bank, jp_block):
+def apply_to_bank(bank, jp_block, widen=True):
     """the bank with its base font made by make_block (from the bank's own font): the same length, the 5,824 bytes at hdr[0] changed"""
     lay, off, _ = _header(bank)
     if lay != 'S2':
         raise FontError('only layout "S2" banks take the font (the ported and the translated banks); this one is Scenario 1\'s original layout')
-    block, _ = make_block(jp_block, bank_font(bank))
+    block, _ = make_block(jp_block, bank_font(bank), widen)
     out = bytearray(bank)
     out[off:off + BASE] = block
     return bytes(out)
@@ -229,7 +230,7 @@ def is_english_font(font):
     return not any(_is_block(_rec(font, c)) for c in (0x24, 0x40))
 
 
-def apply_to_files(files, out_dir, jp_block, base_image=None):
+def apply_to_files(files, out_dir, jp_block, base_image=None, widen=True):
     """Puts the font in every English text bank a build writes. FILES: {disc file name: path} (changed in place: the swapped copies replace
     the paths). BASE_IMAGE: the build's base disc (a track-1 image or folder): its root's text banks that FILES doesn't replace are made too, so
     a base that already holds the English banks (a translated image) is covered like one the Patches folder fills. Original Japanese banks are
@@ -244,7 +245,7 @@ def apply_to_files(files, out_dir, jp_block, base_image=None):
         if not is_english_font(bank_font(data)):
             skipped += 1
             return None
-        new = apply_to_bank(data, jp_block)
+        new = apply_to_bank(data, jp_block, widen)
         n += 1
         path = os.path.join(out_dir, name.replace('/', '_'))
         with open(path, 'wb') as f:

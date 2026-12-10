@@ -147,7 +147,7 @@ def layout(codes, w, tag, strings, args, digits):
     return parts
 
 
-def run(text, jpbank, tags, out):
+def run(text, jpbank, tags, out, widen=True):
     jp = jpfont.jp_block_from_x5(open(jpbank, 'rb').read())
     res = {}
     for tag in tags:
@@ -161,7 +161,7 @@ def run(text, jpbank, tags, out):
             except Exception as ex:                      # (an outlier layout)
                 print('skipped', f, ex)
         en_font = banks[0].font
-        new_font, _ = jpfont.make_block(jp, en_font)
+        new_font, _ = jpfont.make_block(jp, en_font, widen)
         wo, wn = adv(en_font), adv(new_font)
         rows, seen = [], set()
         outliers = set(rd.get('outliers') or [])          # (their own older layout: shifted tables, so no class: left out)
@@ -242,8 +242,9 @@ def main():
     ap.add_argument('--jp-bank', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--scenarios', nargs='*', default=['S1', 'S2', 'S3', 'PD'])
+    ap.add_argument('--no-widen', action='store_true', help='variant (e): the English advances exactly')
     a = ap.parse_args()
-    res = run(a.text, a.jp_bank, a.scenarios, a.out)
+    res = run(a.text, a.jp_bank, a.scenarios, a.out, not a.no_widen)
     lines, worst = report(res)
     for tag, out, nl, ng, ratio in lines:
         print('%s: widest line per string grows by %.1f%% on average' % (tag, (ratio - 1) * 100))
