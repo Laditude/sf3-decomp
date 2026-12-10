@@ -38,11 +38,12 @@ SRC = os.path.join(ROOT, 'decomp', 's3')
 INC = os.path.join(ROOT, 'decomp', 'include')
 
 # the owner's priority (10 Dec 2026): 1 System, Unification and Sync; 2 Core QoL; 3 Tweaks, Packages and Mods (cartridge-only when a
-# module runs out of room). Bug fixes, Port fixes and Framework rank 1 and Core Menu rank 2 until sheet row RP1 is answered.
+# module runs out of room). Bug fixes, Port fixes and Framework rank 1 (RP1 answered 10 Dec); Core Menu ranks 2 (still the assumption).
 # folder -> (tier, basis): "named" = the owner's own words, "assumed" = the brief's assumption (RP1), "guess" = not named by anyone
 TIERS = {
     'core/unification': (1, 'named'), 'sync': (1, 'named'),
-    'core/bug-fixes': (1, 'assumed'), 'core/port-fixes': (1, 'assumed'), 'core/framework': (1, 'assumed'),
+    # RP1 (answered 10 Dec): Framework ranks with System (1), Port fixes go into Unification (1), Bug fixes rank 1
+    'core/bug-fixes': (1, 'named'), 'core/port-fixes': (1, 'named'), 'core/framework': (1, 'named'),
     'core/extensions': (1, 'guess'),
     'core/quality-of-life': (2, 'named'), 'core/menu': (2, 'assumed'),
     'core/films': (2, 'guess'), 'core/campaigns': (2, 'guess'), 'core/translation': (2, 'guess'),
@@ -236,7 +237,8 @@ class Compiler:
             res = {'error': (r.stderr or r.stdout).strip()[-400:]}
         else:
             h = subprocess.run([hybrid.tool('objdump'), '-h', obj], capture_output=True, text=True, env=e).stdout
-            res = {'bytes': sum(sections(h).values()), 'sections': len(sections(h))}
+            sec = sections(h)
+            res = {'bytes': sum(sec.values()), 'sections': len(sec), 'secs': sec}
             os.remove(obj)
         with self.lock: self.cache[key] = res
         return res
@@ -306,6 +308,98 @@ def cmd_measure(a):
     json.dump(out, open(a.out, 'w', encoding='utf-8'), indent=1)
     bad = sum(len(r['errors']) for r in rows)
     print(f'{comp.n} compiles in {time.time() - t0:.0f} s, {bad} item/unit builds failed -> {a.out}')
+
+
+# ---------------------------------------------------------------- shared code and cartridge stubs (extend)
+
+STUB_BYTES = 40      # estimate: a CART_CALL site = the CART_CODE_READY() test (cartridge ID byte and magic), the table read and the call
+
+
+def cooccur():
+    """{frozenset({A, B})} of switches that one #if / #elif condition joins with || (code that either one needs: it stays while either is
+    on); decomp/s3/*.c and decomp/include/*.h, comments stripped"""
+    pairs = set()
+    files = [os.path.join(SRC, f) for f in os.listdir(SRC) if f.endswith(('.c', '.h'))] + \
+            [os.path.join(INC, f) for f in os.listdir(INC) if f.endswith('.h')]
+    for f in files:
+        txt = option_index.COMMENT_RE.sub(' ', open(f, encoding='utf-8', errors='replace').read())
+        txt = re.sub(r'\\\n', ' ', txt)
+        for ln in txt.split('\n'):
+            m = re.match(r'\s*#\s*(?:el)?if\b(.*)', ln)
+            if not m or '||' not in m.group(1): continue
+            ops = [set(option_index.OPT_RE.findall(re.sub(r'OPT\(\s*([A-Z0-9_]+)\s*\)', r'OPT_\1', o))) for o in m.group(1).split('||')]
+            for i, x in enumerate(ops):
+                for y in ops[i + 1:]:
+                    for a_ in x:
+                        for b_ in y:
+                            if a_ != b_: pairs.add(frozenset((a_, b_)))
+    return pairs
+
+
+def changed_funcs(b, r):
+    """how many functions (ORIG sections) differ in size, or are new / gone, between two builds"""
+    sb, sr = b.get('secs') or {}, r.get('secs') or {}
+    return sum(1 for k in set(sb) | set(sr) if sb.get(k) != sr.get(k))
+
+
+def cmd_extend(a):
+    """adds to measure.json, for the tier 3 items: the higher-tier items whose code they share (the same switch, or switches joined by || in
+    one condition) with the bytes the item adds on top of them, and, for the items that need the cartridge already, the functions it
+    changes (a stub each, STUB_BYTES)"""
+    d = json.load(open(a.measure, encoding='utf-8'))
+    server, catalog, wording, cat, settings = env()
+    meta = {}
+    for iid, m in cat.items.items():
+        f = folder_of(m) if m['kind'] == 'mod' and not m.get('_user') else None
+        if f: meta[iid] = (tier_of(f)[0], wording.t(f'item.{iid}.name'))
+    items = {r['id']: r for r in d['items']}
+    names = {i: set(r['changed']) | set(r['declared']) for i, r in items.items()}
+    co = cooccur()
+    base_sw = next(iter(items.values()))['base_sw']
+    base_flags = d['base_flags']
+    gen = os.path.join(a.work, 'gen'); os.makedirs(gen, exist_ok=True)
+    import fitcheck
+    cp, err = fitcheck.gen_headers(list(base_sw) + ['PD_FRIENDSHIP_RATES', 'WEAPON_COLOURS', 'RESTORED_FRIENDSHIPS'], a.work)
+    if err: sys.exit(err)
+    comp = Compiler(os.pathsep.join([d['cpath'].split(os.pathsep)[0], gen] + ([cp] if cp else [])), a.work)
+    todo = []                                         # (item, unit, flags before, flags after, key)
+    for r in d['items']:
+        r['shared'], r['bytes_incr'], r['funcs'] = [], {}, {}
+        if r['tier'] != 3 or not r['bytes'] or r['on_in_base']: continue
+        mine = names[r['id']]
+        hi = {}
+        for b, nb in names.items():
+            if b == r['id'] or meta.get(b, (9,))[0] >= 3: continue
+            if mine & nb or any(frozenset((x, y)) in co for x in mine for y in nb): hi[b] = (meta[b][0], meta[b][1])
+        r['shared'] = [dict(id=b, tier=t, name=n) for b, (t, n) in sorted(hi.items())]
+        cart = r['cart_only'] or r['cart_by_switch'] or r['cart_plan']
+        if not hi and not cart: continue
+        sw0 = dict(base_sw)                           # the base with the higher-tier items on (those not on in it already)
+        for b in hi:
+            if items[b]['on_in_base']: continue
+            for k in items[b]['changed']:
+                if k in items[b]['sw2']: sw0[k] = items[b]['sw2'][k]
+                else: sw0.pop(k, None)
+        sw1 = dict(sw0)
+        for k in r['changed']:
+            if k in r['sw2']: sw1[k] = r['sw2'][k]
+            else: sw1.pop(k, None)
+        for k in r['declared']: sw1.setdefault(k, r['sw2'].get(k, '1'))
+        for u in r['bytes']:
+            todo.append((r['id'], u, flags_with(base_flags, base_sw, sw0), flags_with(base_flags, base_sw, sw1)))
+    print(f'{len(todo)} extra build pairs', flush=True)
+    t0 = time.time()
+    with ThreadPoolExecutor(a.jobs) as ex:
+        res = list(ex.map(lambda t: (comp.run(t[1], t[2]), comp.run(t[1], t[3])), todo))
+    byid = {r['id']: r for r in d['items']}
+    for (iid, u, _, _), (b, x) in zip(todo, res):
+        r = byid[iid]
+        if 'bytes' not in b or 'bytes' not in x: r['errors'][u] = 'extend build failed'; continue
+        r['bytes_incr'][u] = x['bytes'] - b['bytes']
+        r['funcs'][u] = changed_funcs(b, x)
+    d['extended'] = time.strftime('%Y-%m-%d %H:%M')
+    json.dump(d, open(a.measure, 'w', encoding='utf-8'), indent=1)
+    print(f'{comp.n} compiles in {time.time() - t0:.0f} s -> {a.measure}')
 
 
 # ---------------------------------------------------------------- the book
@@ -480,6 +574,9 @@ def main(argv=None):
     m.add_argument('--gen-from', help='a folder of generated headers to reuse (else fitcheck.gen_headers makes them)')
     m.add_argument('--out', default='D:/SF3Sync/runs/ledg1/measure.json')
     m.add_argument('items', nargs='*', help='only these item ids')
+    e = sub.add_parser('extend')
+    e.add_argument('--measure', required=True); e.add_argument('--jobs', type=int, default=2)
+    e.add_argument('--work', default='D:/SF3Sync/tmp/ledg1/objs')
     c = sub.add_parser('check')
     c.add_argument('--measure', required=True); c.add_argument('--fit-rdm', required=True); c.add_argument('--fit-dev', required=True)
     c.add_argument('--jobs', type=int, default=2); c.add_argument('--work', default='D:/SF3Sync/tmp/ledg1/objs')
@@ -491,6 +588,8 @@ def main(argv=None):
     if a.cmd == 'measure':
         os.makedirs(a.work, exist_ok=True); os.makedirs(os.path.dirname(a.out), exist_ok=True)
         cmd_measure(a)
+    elif a.cmd == 'extend':
+        os.makedirs(a.work, exist_ok=True); cmd_extend(a)
     elif a.cmd == 'check':
         cmd_check(a)
     else:
