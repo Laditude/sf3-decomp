@@ -102,11 +102,17 @@ def values_header(types):
     return '\n'.join(L)
 
 
-def merged_types(original, chars):
-    """X013's 120 bytes (2 a character): a restored column that is set takes its slot, else the original's; None when no restored column is set"""
+ROGAN_ID, ROGAN_TYPE = 41, 1            # ROGAN_JOINS: Rogan's first support byte is Attack (x013.c x013_rogan_support, the owner 9 Dec 2026)
+
+
+def merged_types(original, chars, switches=()):
+    """X013's 120 bytes (2 a character): a restored column that is set takes its slot, else the original's; None when no restored column is set.
+    `switches` are the build's: with ROGAN_JOINS, Rogan's first byte is Attack (1) unless a restored column sets it (x013.c's own byte is
+    left out of the build when this table is in it; review rev3 P11)"""
     if not chars: return None
     if len(original) < 2 * N_CHARS: raise ValueError('the original support types: 120 bytes')
     out = bytearray(original[:2 * N_CHARS])
+    if 'ROGAN_JOINS' in switches: out[2 * ROGAN_ID] = ROGAN_TYPE
     for c, s in chars.items():
         for k in (0, 1):
             if s[k]: out[2 * c + k] = s[k]
