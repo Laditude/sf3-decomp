@@ -104,7 +104,7 @@ function chips(list, title) {
 
 function modView(m) {
   const st = statusOf(m.id);
-  const locked = store.isLocked(m.id), accepts = store.accepts(), away = store.why(m.id), ext = store.isExtension(m.id);
+  const locked = store.isLocked(m.id), accepts = store.accepts(), away = store.why(m.id), ext = store.isExtension(m.id) || store.isAutoFramework(m.id);   // (10 Dec 2026) a Framework item the plan switched on reads as an Extension does
   const core = store.isCore(m.id) && !m.built_in, auto = store.autoReason(m.id), p = store.templateItem();
   const on = store.isOn(m.id);
   const toggle = h('label', { class: 'switch' },
@@ -125,6 +125,9 @@ function modView(m) {
     h('div', { class: 'badges' }, m.built_in ? h('span', { class: 'badge' }, icon('lock', 'lock'), t('ui.common.built_in')) : badgeFor(m.status), sourcePill(m),
       m._user ? h('span', { class: 'badge accent' }, t('ui.modinfo.your_mod')) : null),
     h('div', { class: 'toggle-bar' }, toggle, note ? h('span', { class: 'note' }, note) : null),
+    m.status === 'planned' && !m.built_in ? h('div', { class: 'callout planned' }, icon('info'), h('div', null, t('ui.modinfo.in_development_text'))) : null,
+    // (10 Dec 2026, notes row 8) the Options come first, at the top of the box
+    (m.settings || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.options')), settingsForm(m)] : null,
     h('h4', { class: 'gold' }, t('ui.modinfo.description')),
     m.summary ? h('p', { class: 'lead' }, m.summary) : null,
     paragraphs(m.description),
@@ -134,7 +137,6 @@ function modView(m) {
     h('h4', { class: 'gold' }, t('ui.modinfo.section_and_package')), chips(pkg),
     h('h4', { class: 'gold' }, t('ui.modinfo.applies_to')),
     (m.applies_to || []).length ? chips(m.applies_to, s => store.catalog.slots[s]) : h('p', { class: 'small muted' }, t('ui.modinfo.whatever_the_build_includes')),
-    (m.settings || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.options')), settingsForm(m)] : null,
     h('h4', { class: 'gold dep-h' }, t('ui.modinfo.conflicts_and_dependencies')),
     depTable(m),
     makerInfo(m),

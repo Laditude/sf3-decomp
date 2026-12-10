@@ -318,6 +318,7 @@ details.maker .kv { margin-top: 8px; }
 .src.built::before { display: none; }
 .src.auto { --src-dot: #2a9d8f; }
 .src .lock { width: 10px; height: 10px; }
+.pbadge { flex: none; font-size: 10.5px; line-height: 15px; padding: 0 6px; }
 .pdot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--planned); opacity: .85; }
 .item-link.static { cursor: default; }
 .item-link.static:hover { border-color: var(--border); background: var(--surface); }

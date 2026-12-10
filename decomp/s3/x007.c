@@ -3636,11 +3636,9 @@ ORIG(0x06058EB8) s32 x007_map_look(s32 u)
     ts.ref = -1;
     ts.xmask = 0;
     ts.g = g;
-#if OPT_TURN_STRIP_ANIM
-    ts.at = MEM32(0x060214CC);
+    ts.at = MEM32(0x060214CC);                      /* the strip's animation is part of the strip (10 Dec 2026, notes row 24) */
     ts.pa = 0;
     ts.pb = 0;
-#endif
 #endif
 top:
 #if OPT_TURN_ORDER_STRIP
@@ -3651,10 +3649,8 @@ wait:
     s1st_frame_wait(1);
     s1st_11560();
 #if OPT_TURN_ORDER_STRIP
-#if OPT_TURN_STRIP_ANIM
     if (ts.win)
-        x039_ts_marks(&ts, ts.first);               /* the box pulsed and the arrows flashed (TURN_STRIP_ANIM) */
-#endif
+        x039_ts_marks(&ts, ts.first);               /* the box pulsed and the arrows flashed */
 #endif
     if (*(s16 *)0x060214AC & *(s16 *)(GS + 0x10E)) {
 #if OPT_TURN_ORDER_STRIP
@@ -3778,10 +3774,8 @@ chosen:
         while (!(*(s16 *)0x060214B0 & (*(s16 *)(GS + 0x104) | *(s16 *)(GS + 0x106) | *(s16 *)(GS + 0x10E)
                                        | (s16)0xF000 | ts.xmask))) {
             s1st_frame_wait(1);
-#if OPT_TURN_STRIP_ANIM
             if (ts.win)
                 x039_ts_marks(&ts, ts.first);
-#endif
         }
         pad = *(s16 *)0x060214B0;
         dir = pad & *(s16 *)(GS + 0x10E) ? 1 : pad & ts.xmask ? -1 : 0;

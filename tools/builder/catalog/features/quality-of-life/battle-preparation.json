@@ -3,7 +3,7 @@
   "id": "battle-preparation",
   "kind": "mod",
   "status": "available",
-  "order": 490,
+  "order": 1,
   "default_off": true,
   "applies_to": [
     "S1",

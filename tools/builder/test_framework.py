@@ -15,7 +15,7 @@ assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-at
               'reserves-always-accessible'}, fw
 for i in fw:
     m = cat.items[i]
-    assert m['category'][:2] == ['Core', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
+    assert m['category'][:2] == ['System', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
 env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}}
 rs = cat.items['revised-soundtrack']
 # (28 Nov 2026) built without Shining the Holy Ark's music: every revised song is one of Scenario 3's own 0x01-0x47

@@ -11,7 +11,7 @@ import { statusOf, withTip, hideTip } from './common.js';
 import { t } from '../wording.js';
 
 const key = path => path.join('/');
-const CAT_ICON = { Core: 'lock', Gaiden: 'map', Sync: 'route', Characters: 'user', Packages: 'box', Mods: 'patch', Tweaks: 'sliders' };
+const CAT_ICON = { System: 'lock', Features: 'wand', Gaiden: 'map', Sync: 'route', Characters: 'user', Packages: 'box', Mods: 'patch', Tweaks: 'sliders' };
 
 export function mountMods(page) {
   const cats = h('ul', { class: 'cats', role: 'listbox', 'aria-label': t('ui.mods.category') });
@@ -46,7 +46,7 @@ export function mountMods(page) {
   const hiddenAway = m => m.kind === 'mod' && !!store.why(m.id) && !showAway();
   // (20 Nov 2026) a mod with shown_unlinked (the Films) stays in the tree when its disc isn't linked: greyed, not selectable
   const hiddenUnlinked = m => m.kind === 'mod' && store.notLinked(m.id) && !m.shown_unlinked;
-  const usable = m => m.kind === 'mod' && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
+  const usable = m => m.kind === 'mod' && !m.hidden && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
 
   function sectionNode(name) { return store.catalog.tree.find(n => n.type === 'folder' && n.name === name); }
   function modsIn(children) {
@@ -83,7 +83,8 @@ export function mountMods(page) {
     const s = (m.name + ' ' + (m.summary || '') + ' ' + (m.badge || '') + ' ' + (m.source && m.source.item || '') + ' ' + (m.switches || []).join(' ') + ' ' + (m.files || []).map(f => f.path).join(' ')).toLowerCase();
     return s.includes(q.toLowerCase());
   }
-  const components = m => [
+  // (10 Dec 2026, notes row 8) the engine switch names and files under a mod mean nothing to a player: only with "Show developer items"
+  const components = m => !store.showDeveloper() ? [] : [
     ...(m.switches || []).map(s => ({ name: s, kind: t('ui.mods.engine_switch'), what: t('ui.mods.a_compile_time_switch_the_rebuilt') })),
     ...(m.off_switches || []).map(s => ({ name: s, kind: t('ui.mods.engine_switch'), what: t('ui.mods.a_switch_the_build_turns_on_while_off') })),
     ...(m.files || []).map(f => ({ name: f.path, kind: (store.catalog.file_categories || {})[f.category] || f.category, what: `${f.action === 'adds' ? t('ui.mods.adds') : t('ui.mods.replaces')}: ${f.what}` })),
@@ -128,6 +129,7 @@ export function mountMods(page) {
     const m = r.m;
     if (m.built_in) return [t('ui.common.built_in'), 'locked'];
     if (store.isExtension(m.id)) return [store.isOn(m.id) ? 'auto: on' : 'auto: off', 'auto'];
+    if (store.isAutoFramework(m.id)) return ['auto: on', 'auto'];      // (10 Dec 2026, notes row 6) a Framework item a chosen mod needs: on, as an Extension is
     if (store.isCore(m.id)) return ['locked', 'locked'];
     if (store.autoOff(m.id)) return [t('ui.mods.auto_off'), 'auto'];
     if (store.why(m.id) || store.notLinked(m.id)) return ['n/a', 'off'];
@@ -162,10 +164,10 @@ export function mountMods(page) {
     const m = r.m, isOn = store.isOn(m.id), locked = store.isLocked(m.id) || m.built_in;
     const dim = !store.accepts() || !!store.why(m.id) || m.built_in || store.notLinked(m.id);
     const [txt, tone] = selText(r), st = statusOf(m.id);
-    const auto = store.isExtension(m.id) ? store.autoReason(m.id) : store.autoOff(m.id);
+    const auto = store.isExtension(m.id) || store.isAutoFramework(m.id) ? store.autoReason(m.id) : store.autoOff(m.id);
     const input = h('input', { type: 'checkbox', checked: isOn, disabled: locked || dim || !!store.autoOff(m.id), tabindex: '-1',
       'aria-label': t('ui.mods.turn_on_name', { name: m.name }), onclick: e => e.stopPropagation(), onchange: e => store.toggle(m.id, e.target.checked) });
-    const lockTip = m.built_in ? t('ui.mods.built_in_notes', { notes: m.notes || '' }) : store.isCore(m.id) ? (store.isExtension(m.id) ? (auto ? t('ui.mods.automatic_auto', { auto }) : t('ui.mods.automatic_it_turns_on_when_a')) : t('ui.mods.core_always_on_it_can_t')) : t('ui.mods.part_of_name', { name: store.templateItem().name });
+    const lockTip = m.built_in ? t('ui.mods.built_in_notes', { notes: m.notes || '' }) : store.isAutoFramework(m.id) ? t('ui.mods.automatic_auto', { auto }) : store.isCore(m.id) ? (store.isExtension(m.id) ? (auto ? t('ui.mods.automatic_auto', { auto }) : t('ui.mods.automatic_it_turns_on_when_a')) : t('ui.mods.core_always_on_it_can_t')) : t('ui.mods.part_of_name', { name: store.templateItem().name });
     const row = h('div', Object.assign(base, {
       class: `wt-row mod${sel ? ' selected' : ''}${dim ? ' dim' : ''}${m.status === 'planned' ? ' planned' : ''}`, 'aria-selected': String(!!sel),
       'aria-expanded': r.comps ? String(r.open) : undefined, title: m.summary || undefined,
@@ -177,7 +179,7 @@ export function mountMods(page) {
         input, h('span', { class: 'tname' }, highlight(m.name, q)),
         locked && !m.built_in ? withTip(h('span', { class: 'lockwrap', tabindex: '-1' }, icon('lock', 'lock')), lockTip) : null,
         m._user ? h('span', { class: 'badge accent' }, t('ui.mods.yours')) : null,
-        m.status === 'planned' && !m.built_in ? h('span', { class: 'pdot', title: t('ui.mods.planned_it_can_be_ticked_to') }) : null,
+        m.status === 'planned' && !m.built_in ? h('span', { class: 'badge planned pbadge', title: t('ui.mods.in_development_tip') }, t('ui.mods.in_development')) : null,
         m.built_in ? h('span', { class: 'src built' }, icon('lock', 'lock'), t('ui.common.built_in')) : sourcePill(m)),
       h('div', { class: 'wt-c wt-sel ' + tone, role: 'gridcell', title: auto || undefined }, tone === 'locked' ? icon('lock', 'lock') : null, txt),
       h('div', { class: 'wt-c wt-st', role: 'gridcell' }, st === 'bad' ? icon('x', 'st st-bad') : st === 'warn' ? icon('alert', 'st st-warn') : st === 'ok' ? icon('check', 'st st-ok') : null,
@@ -193,6 +195,10 @@ export function mountMods(page) {
       const starts = [];
       (function walk(ch) { for (const n of ch) if (n.type === 'folder') { if (!n.collapsed) starts.push('f:' + key(n.path)); walk(n.children); } })(cat.tree);
       open = new Set(saved || starts);
+      // (10 Dec 2026, notes row 5) a folder the saved choice has never seen (Features) starts as its folder.json says
+      const seen = new Set(pref.get('wseen', null) || starts.filter(k => !saved || !k.startsWith('f:Features')));   // (a choice saved before Features existed: only Features is new)
+      for (const k of starts) if (!seen.has(k) && saved) open.add(k);
+      pref.set('wseen', [...new Set([...seen, ...starts])]);
     }
     renderCats();
     const q = search.value.trim();

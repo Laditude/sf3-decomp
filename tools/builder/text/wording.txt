@@ -22,40 +22,38 @@ file_category.tables	Stat, price and item tables
 file_category.text	Script text and menu text
 folder.characters.description	Each added character is its own mod, and each one adds one character (or the number it says). The cast is the original 60 plus what your chosen mods add, and the list grows to fit (the Extended character list, in Core, switches itself on). The engine holds up to 126 characters (unit ids are one byte; more would need two-byte ids, a later Enhanced or PC change). Your build shows what they cost: memory, save size, where the save fits (internal memory or an external backup cartridge) and whether the 4 MB RAM cartridge is needed.
 folder.characters.name	Characters
-folder.core.bug-fixes.description	Mistakes in the original games, fixed. Each item says whose fix it is. Part of Core, so always on where it applies.
+folder.core.bug-fixes.description	Mistakes fixed: in the original games, and in the port of Scenarios 1 and 2 onto Scenario 3's engine (things that worked on the original discs and stopped when they moved). Each item says whose fix it is. Part of System, so always on where it applies.
 folder.core.bug-fixes.name	Bug fixes
-folder.core.campaigns.description	Each linked disc appears here as its campaign. A disc that is not linked on the Discs tab does not appear. Synchronology comes last: it applies only in templates with more than one campaign.
+folder.core.campaigns.description	Each linked disc appears here as its campaign. A disc that is not linked on the Discs tab does not appear. Synchronology is its own entry, at the top: it applies only in templates with more than one campaign.
 folder.core.campaigns.name	Campaigns
-folder.core.description	What every build has. Core is on by default and locked: you can open it and read about every item, and change the Options of an item that has some, but you cannot switch anything in it off. The one exception is Quality of life: on by default, but each item can be switched off.
+folder.core.description	What every build has, the machinery under the game. System is on by default and locked: you can open it and read about every item, and change the Options of an item that has some, but you cannot switch anything in it off. What you choose to play with is under Features.
 folder.core.extensions.description	Capacity extensions (a bigger item list, a longer character list). Hidden in the builder: the build turns on exactly the ones your chosen mods need, and the mod that needs one says why.
 folder.core.extensions.name	Extensions
 folder.core.films.description	The games' films: each disc's opening film, its Sega logo film and its ending film. All are optional, and a film whose disc isn't linked is shown greyed out. The films are read from your own discs when the build runs.\n\nThe title plays one of the openings you ticked, picked at random each time, and the same for the Sega logos; with none ticked, none plays. In the Synchronology only Scenario 3's ending film plays.
 folder.core.films.name	Films
 folder.core.framework.description	What other mods are built on. A Framework item switches itself on when a chosen item needs it (as the Extensions do), and you can also tick it yourself, for the editors and the asset library. Off unless needed or ticked.
 folder.core.framework.name	Framework
-folder.core.menu.description	The rows of the in-game options menu, one item each (three pages: R and L turn them). A row whose item is off is not on the menu. Part of Core, but not locked: each available row is on by default.
-folder.core.menu.name	Menu
-folder.core.name	Core
-folder.core.port-fixes.description	Mistakes of the port itself, not of the original games: things that worked on the original discs and stopped when Scenarios 1 and 2 were moved onto Scenario 3's engine. Part of Core, so always on in every template that has ported maps.
-folder.core.port-fixes.name	Port fixes
-folder.core.quality-of-life.description	Small changes that make the games nicer to play. Part of Core, but not locked: each is on by default and you can switch any of them off.
-folder.core.quality-of-life.name	Quality of life
+folder.core.name	System
 folder.core.translation.description	The English text and the engine changes it needs. Appears only when the translation patch folder is linked on the Discs tab. It is not a mod and has no mods of its own.
 folder.core.translation.name	Translation
-folder.core.unification.description	What brings the discs together on one engine: Premium Disc data kept where a character or system differs between the discs. The decisions still to take are in docs/UNIFICATION.md.
+folder.core.unification.description	What brings the discs together on one engine: Premium Disc data kept where a character or system differs between the discs. The decisions still to take are in docs/UNIFICATION.md. The title screen art, the Campaign select menu and Leaders Speak are here too.
 folder.core.unification.name	Unification
-folder.gaiden.description	Four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. They are close to campaigns of their own, so they load straight after Core. Chapters are chosen per Gaiden; individual battles can be left out.
+folder.features.description	What you can switch on or off: quality of life and the in-game menu. Each item is on by default (except the ones that say otherwise) and you can switch any of them off.
+folder.features.menu.description	The rows of the in-game options menu, one item each (three pages: R and L turn them). A row whose item is off is not on the menu. Each available row is on by default and can be switched off.
+folder.features.menu.name	Menu
+folder.features.name	Features
+folder.features.quality-of-life.description	Small changes that make the games nicer to play. Each is on by default unless it says otherwise, and you can switch any of them off.
+folder.features.quality-of-life.name	Quality of life
+folder.gaiden.description	Four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. They are close to campaigns of their own, so they load straight after System. Chapters are chosen per Gaiden; individual battles can be left out.
 folder.gaiden.name	Gaiden
 folder.mods.description	Mods of your own, and mods that fit no package, such as the Blacksmith.
 folder.mods.name	Mods
 folder.packages.description	Groups of mods that belong together.
 folder.packages.enemy-upgrades.description	Ways to make the enemies stronger: critical hits, special attacks and variants. All off unless you tick them.
 folder.packages.enemy-upgrades.name	Enemy Upgrades
-folder.packages.expanded-blacksmith.description	Blacksmith items that stand apart from the Blacksmith mod: the Silver Beak in Scenario 1 and the blacksmith at headquarters.
-folder.packages.expanded-blacksmith.name	Expanded Blacksmith
 folder.packages.headquarters.description	Services added to the headquarters (HQ).
 folder.packages.headquarters.name	Headquarters
-folder.packages.item-additions.description	Items added to the games, such as weapons that could only be had with cheat codes. A mod here that adds items makes the Extended item list (Core) switch itself on.
+folder.packages.item-additions.description	Items added to the games, such as weapons that could only be had with cheat codes. A mod here that adds items makes the Extended item list (System) switch itself on.
 folder.packages.item-additions.name	Item Additions
 folder.packages.name	Packages
 folder.packages.randomizers.description	Shuffle the cast, items, magic and more. Each randomizer is its own item.
@@ -288,17 +286,6 @@ item.battle-tint-list.summary	Colour tints per battle from a list, with the Ruin
 item.bestiary-trackers.description	Adds to the Bestiary's status record: the damage the monster type has dealt and taken, how many you have defeated, and the names of your units it has killed. Needs the HQ Bestiary.
 item.bestiary-trackers.name	Bestiary Trackers
 item.bestiary-trackers.summary	The Bestiary keeps a record of each monster type's battles with your force.
-item.blacksmith-selection.description	Pick a material from a character's inventory as usual, then choose from a shop menu of every weapon that material can make for that character. The cost is set below: 1x is the standard crafting cost.
-item.blacksmith-selection.name	Blacksmith Selection
-item.blacksmith-selection.setting.cost.choice.x0_5	0.5x
-item.blacksmith-selection.setting.cost.choice.x1	1x
-item.blacksmith-selection.setting.cost.choice.x1_5	1.5x
-item.blacksmith-selection.setting.cost.choice.x2	2x
-item.blacksmith-selection.setting.cost.choice.x2_5	2.5x
-item.blacksmith-selection.setting.cost.choice.x3	3x
-item.blacksmith-selection.setting.cost.help	1x is the standard crafting cost, with no premium.
-item.blacksmith-selection.setting.cost.label	Select Result cost
-item.blacksmith-selection.summary	Choose what the blacksmith makes instead of a random result.
 item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Temper (a shop weapon one weapon rank up, sold for 1.5 times the standard price; rank S's attack bonus 6 / 12 / 21; a quick version with no balancing yet)\nThe blacksmith's gamble, from the front and from behind the counter\nNew upgraded versions of weapons (they turn on the Extended item list)
 item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used.\n\nTemper (the Repair icon): any weapon the shops sell can be tempered for three quarters of its purchase price. A tempered weapon is one weapon rank higher (C becomes B, B becomes A, A becomes S). Its icon has a sparkle at the top left on every screen that shows it (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the blacksmith and battle preparation), and its name keeps the usual colour. On the status screens the worn items' "E" mark is gone. Rank S, which no weapon had, now adds 6, 12 or 21 attack at weapon levels 1, 2 and 3. A tempered weapon sells for one and a half times the standard sale price. It can be given to another member of the force and keeps its temper; put into storage at headquarters it asks "It will lose some edge in storage, is that okay?" and, if you agree, goes in as an ordinary weapon. This is a quick version with no balancing yet: it needs fine-tuning later.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does.
 item.blacksmith.name	Blacksmith
@@ -361,7 +348,7 @@ item.coloured-friendships.description	The friendship icon backgrounds change col
 item.coloured-friendships.name	Coloured Friendships
 item.coloured-friendships.summary	The friendship icon backgrounds change colour to show the level of friendship.
 item.combat-fade-length.changes	The fades into and out of each combat are shorter (50% to 100% of the original)
-item.combat-fade-length.description	Every combat starts with the battle map fading to black and the combat scene fading in, and ends with the reverse. This tweak shortens those four fades to the share you choose: 100% is the original length; at 50% each combat start has about a quarter of a second less black screen and each combat end up to a third of a second less. The fades look quicker. Every song is queued at the same point as before; the map's song comes back sooner after a combat. When a combat's files still have to come from the disc, part of the saving is lost, because the read takes as long as before. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before.
+item.combat-fade-length.description	Every combat starts with the battle map fading to black and the combat scene fading in, and ends with the reverse. This shortens those four fades to the share you choose: 100% is the original length; at 50% each combat start has about a quarter of a second less black screen and each combat end up to a third of a second less. The fades look quicker. Every song is queued at the same point as before; the map's song comes back sooner after a combat. When a combat's files still have to come from the disc, part of the saving is lost, because the read takes as long as before. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before.
 item.combat-fade-length.name	Combat fade length
 item.combat-fade-length.setting.length.choice.p100	100% (original)
 item.combat-fade-length.setting.length.choice.p50	50%
@@ -802,9 +789,6 @@ item.hq-accessory.summary	Adds an accessory kiosk to the HQ.
 item.hq-bestiary.description	The back of the HQ bookcase shows a shelf of books, and examining it opens the Bestiary: the monsters met, chapter by chapter (left and right change the chapter), each chapter's in alphabetical order; one not met yet shows as ?????. In Scenario 1 the bookcase's front opens it too. The chosen monster's page shows its portrait, its walk, its stats, magic, equipment and drop, and its resistances; A or C opens its full record (STATUS, MAGIC, ITEM). A monster counts as met once a battle it is placed in has been won: nothing new is saved.
 item.hq-bestiary.name	HQ Bestiary
 item.hq-bestiary.summary	A monster book at HQ, read from a bookshelf.
-item.hq-blacksmith.description	Adds a blacksmith kiosk to the HQ.
-item.hq-blacksmith.name	HQ Blacksmith
-item.hq-blacksmith.summary	Adds a blacksmith kiosk to the HQ.
 item.hq-church.description	Adds a chapel to the HQ.
 item.hq-church.name	HQ Church
 item.hq-church.summary	Adds a chapel to the HQ.
@@ -1057,11 +1041,11 @@ item.remove-slowdown.summary	Removes slowdown from the game, keeping it at 30 FP
 item.remove-slowdown.target_notes.cart	On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.
 item.remove-slowdown.target_notes.none	On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.
 item.rename-characters.changes	Scenario 3's room text bank (X5DREAM) holds each character's name, which a new game copies into the character's record: the builder writes your names there\nNo line of dialogue is edited: the game prints names from the records\nLeaving a name as it is changes nothing in the build
-item.rename-characters.description	Opens a window in the builder with a list of the characters of the scenarios in your build, each with its current name and a field for a new one. The window shows what fits before you type (the longest name each place allows, the characters the font has) and refuses a name that does not. The builder writes the names into the game's text when it builds, so this works in every template, and leaving every name as it is gives the same disc as a build without the item.\n\nThe new name is the one the menus, status pages, shops and dialogue print. For the three heroes (Synbios, Medion and Julian) it is also the name a new game's name entry starts from.
+item.rename-characters.description	The Characters tab of the builder has a list of the characters of the scenarios in your build, each with its current name and a field for a new one. It shows what fits before you type (the longest name each place allows, the characters the font has) and refuses a name that does not. The builder writes the names into the game's text when it builds, so this works in every template, and leaving every name as it is gives the same disc as a build without any.\n\nThe new name is the one the menus, status pages, shops and dialogue print. For the three heroes (Synbios, Medion and Julian) it is also the name a new game's name entry starts from.
 item.rename-characters.name	Rename characters
-item.rename-characters.setting.names.help	Opens the window with the list of characters. The names are saved with your choice.
+item.rename-characters.setting.names.help	The names are set in the Characters tab and saved with your choice.
 item.rename-characters.setting.names.label	Names
-item.rename-characters.summary	Rename the characters in a window of the builder.
+item.rename-characters.summary	Rename the characters in the Characters tab of the builder.
 item.reserves-always-accessible.changes	The active force follows the next battle's deployment limit; the HQ's reserve turns pages with L and R; any team in Battle Mode
 item.reserves-always-accessible.description	The active force is kept to the deployment limit of the next battle the story leads to (12 when no battle is known). When the force is larger, the highest levels stay and the rest wait in the reserve; the leader is never moved. When it is smaller, the highest levels in the reserve fill the empty places, as the HQ does. The leaders and Gracia stay in the force. A new member joins the force if there is room, otherwise the reserve. In a battle with several forces, each force is kept to its own limit the same way.\n\nThe Reserves screen opens at the HQ as before. Its reserve turns pages of nine with L and R, as the Premium Disc's Battle Mode does, so any number of recruits fits. Each force (Synbios's, Medion's, Julian's) has its own reserve. The Premium Disc's Battle Mode opens with the force chosen the same way; any team can go into its battles, Synbios too can stay behind, and the member with the highest character number leads.\n\nIt turns itself on when a mod adds characters, since only then can you have more recruits than a battle takes. You can also tick it by hand.
 item.reserves-always-accessible.name	Reserves always accessible
@@ -1376,12 +1360,9 @@ item.translation.setting.voice_language.choice.random	Random
 item.translation.setting.voice_language.help	Japanese or English: that language first, a clip missing in it falls back to the other. Japanese Only: a unit with no Japanese clip is silent. Random: each character gets one of the two at random, kept for the build.
 item.translation.setting.voice_language.label	Voice language priority
 item.translation.summary	English text and the engine changes it needs.
-item.turn-order-strip.description	In battle, pressing B (free-cursor mode) shows a strip along the bottom of the screen: the head and shoulders of every unit in this round's turn order, from start to finish. It scrolls along with whose turn it is.
+item.turn-order-strip.description	In battle, pressing B (free-cursor mode) shows a strip along the bottom of the screen: the head and shoulders of every unit in this round's turn order, from start to finish. It scrolls along with whose turn it is. The box round a selected unit pulses and the corners on the unit whose turn it is flash, as they do on the map. Off by default: it shows information the original does not, which makes some battles easier.
 item.turn-order-strip.name	Turn order strip
 item.turn-order-strip.summary	Shows who acts next in battle.
-item.turn-strip-animations.description	In the turn order strip, the square round a selected unit pulses as the select icon on the HQ's party screen does, and the four corners on the unit whose turn it is flash at the same rate as the corners round its tile on the map. A part of the Turn order strip: on whenever the strip is on.
-item.turn-strip-animations.name	Turn strip animations
-item.turn-strip-animations.summary	Animates the turn order strip's selection box and the active unit's corners.
 item.turnbased-combat.description	The allied force, the opponent force and the neutral forces each take their turn in one block.
 item.turnbased-combat.name	Turnbased Combat
 item.turnbased-combat.summary	The allied force, the opponent force and the neutral forces each take their turn in one block.
@@ -1585,8 +1566,8 @@ msg.build.name_can_t_be_built_into	{name} can't be built into this template yet:
 msg.build.no_room	{parts} has no room for all the code your choices add, so the build stopped.
 msg.build.no_room_all	Turn off these together and build again: {items}.
 msg.build.no_room_any	These chosen items add code there: {items}. Turn one off and build again.
-msg.build.no_room_core	{parts} has no room even for Core's own changes, so the build stopped. That is a problem in the project, not in your choices.
-msg.build.no_room_core_many	{parts} have no room even for Core's own changes, so the build stopped. That is a problem in the project, not in your choices.
+msg.build.no_room_core	{parts} has no room even for System's own changes, so the build stopped. That is a problem in the project, not in your choices.
+msg.build.no_room_core_many	{parts} have no room even for System's own changes, so the build stopped. That is a problem in the project, not in your choices.
 msg.build.no_room_many	{parts} have no room for all the code your choices add, so the build stopped.
 msg.build.no_room_one	Turn off one of these and build again: {items}.
 msg.build.no_room_this	Turn off {items} and build again.
@@ -1661,7 +1642,7 @@ msg.check.the_check_could_not_run_e	The check could not run: {e}
 msg.check.tool_failed	A check could not run to its end ({tool}); see the lines above.
 msg.codespace.effect_block	Spell effects, block {block}
 msg.codespace.over_all	{unit} ({name}) has no room for all the code your choices add. Turning off these together makes room: {items}.
-msg.codespace.over_core	{unit} ({name}) has no room even for Core's own changes. That is a problem in the project, not in your choices; the build will say for sure.
+msg.codespace.over_core	{unit} ({name}) has no room even for System's own changes. That is a problem in the project, not in your choices; the build will say for sure.
 msg.codespace.over_one	{unit} ({name}) has no room for all the code your choices add. Turning off one of these makes room: {items}.
 msg.codespace.over_this	{unit} ({name}) has no room for all the code your choices add. Turning off {items} makes room.
 msg.codespace.scene_file	{disc} scene
@@ -2031,6 +2012,8 @@ ui.build.confirm.used_of_spare	{used} of {spare}
 ui.build.count_changes_on_built_for_target	{count} changes on; built for {target}.
 ui.build.name_is_planned	{name} is planned
 ui.build.writes_a_cue_and_its_bin	Writes a .cue and its .bin tracks you can open in an emulator.
+ui.characters.lead	Give a playable character another name. The names are saved with your choice and go into the build; there is nothing to tick.
+ui.characters.title	Characters
 ui.codespace.cell_tip	{unit} ({name}): your choices take about {taken} of the {spare} its own code leaves free (its room for code is {room}); the largest free piece left is {largest}. Adding code to it: {by}.
 ui.codespace.cell_tip_untouched	{unit} ({name}): your choices change nothing in it. {spare} of its {room} room for code is free.
 ui.codespace.code_space	Code space
@@ -2255,6 +2238,7 @@ ui.modinfo.extension	Extension
 ui.modinfo.for_mod_makers	For mod makers
 ui.modinfo.format	Format
 ui.modinfo.id	Id
+ui.modinfo.in_development_text	In development: it is not built yet. You can tick it to plan with it, but a build does not include it.
 ui.modinfo.it_is_on_so_this_one	It is on, so this one has to be.
 ui.modinfo.linked	linked
 ui.modinfo.load_order_order_of_sections_section	Load order: {order} of {sections} ({section}).
@@ -2288,8 +2272,8 @@ ui.modinfo.on_in_your_build	On in your build
 ui.modinfo.on_of_count_on	{on} of {count} on
 ui.modinfo.options	Options
 ui.modinfo.package	Package
-ui.modinfo.part_of_core_and_on_by	Part of Core and on by default, but you can turn it off.
-ui.modinfo.part_of_core_it_can_t	Part of Core: it can't be turned off. Its Options, if it has any, can be changed.
+ui.modinfo.part_of_core_and_on_by	On by default, but you can turn it off.
+ui.modinfo.part_of_core_it_can_t	Part of System: it can't be turned off. Its Options, if it has any, can be changed.
 ui.modinfo.part_of_name_it_can_t	Part of {name}: it can't be turned off.
 ui.modinfo.patch_folder_linked	Patch folder: linked
 ui.modinfo.patch_folder_not_linked	Patch folder: not linked
@@ -2325,7 +2309,7 @@ ui.mods.away_items_that_don_t_suit	{away} items that don't suit {name} are hidde
 ui.mods.built_for	Built for
 ui.mods.built_in_notes	Built in. {notes}
 ui.mods.category	Category
-ui.mods.core_always_on_it_can_t	Core: always on, it can't be switched off
+ui.mods.core_always_on_it_can_t	System: always on, it can't be switched off
 ui.mods.deselect_all	Deselect all?
 ui.mods.deselect_all_2	Deselect all
 ui.mods.deselect_all_3	Deselect All
@@ -2335,21 +2319,22 @@ ui.mods.export_selection	Export Selection
 ui.mods.hide	Hide
 ui.mods.hide_them	Hide them
 ui.mods.import_selection	Import Selection
+ui.mods.in_development	In development
+ui.mods.in_development_tip	Still being built: you can plan with it, but a build does not include it yet.
 ui.mods.load_order_load_order_of_sections	Load order {load_order} of {sections}
 ui.mods.loaded_kept_mods_for_name_dropped	Loaded {kept} mods for {name}{dropped_note}
 ui.mods.locked_nothing_in_it_can_be	Locked: nothing in it can be switched off
 ui.mods.memory_and_storage	Memory and storage
 ui.mods.mod_component	Mod / Component
 ui.mods.mods_and_components	Mods and components
-ui.mods.n_mods_turned_off_core_s	{n} mods turned off. Core's locked parts stay on.
+ui.mods.n_mods_turned_off_core_s	{n} mods turned off. System's locked parts stay on.
 ui.mods.name_keeps_the_original_game_mods	{name} keeps the original game: mods can't be added to it.
 ui.mods.nothing_here	Nothing here.
-ui.mods.nothing_to_turn_off_only_the	Nothing to turn off: only the locked part of Core is on.
+ui.mods.nothing_to_turn_off_only_the	Nothing to turn off: only the locked part of System is on.
 ui.mods.on	On
 ui.mods.open_that_folder	Open that folder
 ui.mods.part_of_it	part of it
 ui.mods.part_of_name	Part of {name}
-ui.mods.planned_it_can_be_ticked_to	Planned: it can be ticked to plan with, but not built yet
 ui.mods.put_your_mod_s_folder_a	Put your mod's folder (a mod.json and its data files) in:\n{dir}\nIt shows in the table with a "Yours" badge. The format is in docs/BUILDER_MODS.md. A guided form for making a mod here is coming.
 ui.mods.replaces	Replaces
 ui.mods.saves_to	Saves to
@@ -2367,18 +2352,19 @@ ui.mods.that_file_could_not_be_read	That file could not be read.
 ui.mods.that_folder_is_not_there_yet	That folder is not there yet: make it, then put the mod in it.
 ui.mods.the_components_of_name	the components of {name}
 ui.mods.turn_on_name	Turn on {name}
-ui.mods.turns_off_n_mods_core_s	Turns off {n} mods. Core's locked parts stay on: they can't be switched off.
-ui.mods.turns_off_n_mods_core_s_one	Turns off {n} mod. Core's locked parts stay on: they can't be switched off.
+ui.mods.turns_off_n_mods_core_s	Turns off {n} mods. System's locked parts stay on: they can't be switched off.
+ui.mods.turns_off_n_mods_core_s_one	Turns off {n} mod. System's locked parts stay on: they can't be switched off.
 ui.mods.what_the_build_is_for	What the build is for
 ui.mods.where_the_game_saves	Where the game saves
 ui.mods.yours	Yours
 ui.nav.brand	SF3Sync
 ui.nav.brand_sub	Builder
 ui.nav.build	Build
+ui.nav.characters	Characters
 ui.nav.discs	Discs
 ui.nav.editors	Editors
 ui.nav.patch	Patch an image
-ui.nav.randomizer	Randomizer
+ui.nav.randomizer	Randomizer [In development]
 ui.nav.sections	Sections
 ui.nav.settings	Settings
 ui.nav.theme	Theme
@@ -2407,7 +2393,7 @@ ui.pause.build_without_name	Build without {name}
 ui.pause.change_target_target	Change target: {target}
 ui.pause.from_the_build_s_target_or	From the build's target or template
 ui.pause.it_comes_from_the_build_s	It comes from the build's target or template, not from a mod, and nothing here switches it off.
-ui.pause.name_is_part_of_core_which	{name} is part of Core, which is locked: it can't be switched off.
+ui.pause.name_is_part_of_core_which	{name} is part of System, which is locked: it can't be switched off.
 ui.pause.name_is_part_of_the_chosen	{name} is part of the chosen template or switched on by the build: it can't be switched off.
 ui.pause.no_package	, no package
 ui.pause.none_of_these_can_be_switched	None of these can be switched off from here, so the build goes ahead.
@@ -2436,7 +2422,7 @@ ui.randomizer.open_the_importer	Open the importer
 ui.randomizer.opens_in_its_own_window	Opens in its own window.
 ui.randomizer.planned_here	Planned here
 ui.randomizer.random	Random
-ui.randomizer.randomizer	Randomizer
+ui.randomizer.randomizer	Randomizer [In development]
 ui.randomizer.seed	Seed
 ui.randomizer.show_it_in_build	Show it in Build
 ui.randomizer.shuffle_the_cast_each_character_s	Shuffle the cast: each character's place in the story goes to someone drawn from pools you choose, and items and enemies can be shuffled too. Newcomers play the replaced character's part everywhere, with their own name, sprites and combat models.
