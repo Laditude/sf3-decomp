@@ -1538,6 +1538,17 @@ def plan(cat, sel, env):
         import renames
         if renames.clean(rn): asked.append(RENAME_ITEM)
     on = locked + optional_on + [i for i in asked if i not in locked]
+    # (10 Dec 2026, the owner's U1, applied to Core and locked items too) An item still "In development" isn't part of a build: with the
+    # Developer Template off (env include_planned false) every planned item is left out, Core and template-included ones as well; with it on
+    # they stay in, listed as a warning. Left out here, they never reach the recipe or the refusal below; what needs one still says so.
+    planned_held = []
+    if not env.get('include_planned'):
+        planned_held = [i for i in on if cat.items[i]['status'] == 'planned']
+        if planned_held:
+            held = set(planned_held)
+            on = [i for i in on if i not in held]
+            locked = [i for i in locked if i not in held]
+            optional_on = [i for i in optional_on if i not in held]
     auto = {}
     # Framework items (Core > Framework): on automatically when a chosen item requires one, as the Extensions are
     fw_got, fw_blocked = auto_frameworks(cat, on, unavailable)
@@ -1891,7 +1902,7 @@ def plan(cat, sel, env):
     reasons += [x['text'] for x in issues if x['level'] == 'bad']
     if not env.get('output_dir'): reasons.append(wording.t('msg.plan.choose_a_folder_for_the_finished'))
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
-    result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
+    result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned, 'planned_held': planned_held,
               'planned_included': bool(planned and env.get('include_planned')),
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
               'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on], 'auto_off': auto_off,
