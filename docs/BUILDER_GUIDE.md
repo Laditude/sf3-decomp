@@ -1125,6 +1125,23 @@ The builder's server and page are the one app. SF3PC supplies `pcapp` (the insta
 
 **The token.** The server makes one random token per run and puts it in `index.html` as it serves it: `<meta name="sf3-token" content="...">`. `static/js/api.js` sends it as the header `X-SF3-Token` on every POST. The server refuses a POST without it (403) before anything runs, its own routes and `/api/pc/*` alike, and passes it as `ctx.token` so pcapp checks it again. GETs need none. Anything else that POSTs to the builder server must send the header (the page's only POSTs are in api.js; the editor server is separate and has none of this).
 
+**The environment a host sets (11 Dec 2026, fp1).** The Saturn build path has no fixed machine path: every folder below comes from an environment variable, or from a default that is used only when it exists on the machine. A host (SF3PC's installer, a script) that ships the build chain sets these before starting the builder or `build.py`; the child processes inherit them.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `SF3_DISCS` | JSON `{scenario tag: image's .cue or first track}`: the player's discs; nothing else is read | the builder's Discs tab, else the developer's discs |
+| `SF3_PATCH_FOLDER` | the translation's `Patches` folder (English files made from an original disc) | none |
+| `SF3_NO_DEV_DISCS` | `1`: none of the developer's default discs or Patches folder | unset |
+| `SF3_WORK` | the Work folder (extracted data, caches, state) | the main checkout's `../../Work` |
+| `SF3_PROJECT` | the project folder that holds `SF3Sync`, `Work`, `Discs` (only the developer's default disc paths use it) | the main checkout's `../..` |
+| `SF3SYNC_BUILDER_DATA` | the builder's settings and user mods folder | `Work\builder`, else `%APPDATA%\SF3Sync Builder` |
+| `SF3_SH2_TOOLCHAIN` | the `sh2eb-elf\bin` folder of the SH-2 compiler | `Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin` beside the repository |
+| `SF3_M68K_TOOLCHAIN` | the `bin` folder of the m68k compiler (the sound driver) | `P:\sf3-toolchain\m68k-elf-14.2.0\bin` |
+| `SF3_MINGW_BIN` | the MSYS2 `mingw64\bin` folder the m68k programs need on the PATH | `P:\sf3-toolchain\msys64\mingw64\bin` |
+| `SF3_BUILD_WORK_FAST` | a folder on a fast disk for the build's temporary work folder (empty: off) | `D:\SF3Sync\build_work` only when `D:\SF3Sync` exists, else the build works in its output folder |
+| `SF3_CODESPACE_TMP` | scratch for the code-room measurements | `D:/SF3Sync/tmp/codespace` only when `D:/SF3Sync` exists, else `<Work>/tmp/codespace` |
+| `SF3_BUILD_CACHE`, `SF3_BUILD_CACHE_MAX_MB`, `SF3_BUILD_JOBS`, `SF3_BUILD_FRESH` | the compile cache's folder (or `off`), its size limit in MB, the worker count, `1` = no cache | `<Work>/cache/build`, 1536, 6, unset |
+
 **The version rule.** `ctx.version` is 1. A change one side must follow (a ctx field's meaning or call shape, an out key's signature, a route's method or body) raises it; an optional ctx field, a new out key or route, or a new field in an answer does not. The SF3PC pin moves only to a decomp commit whose `ATTACH_VERSION` this pcapp knows.
 
 ### The Japanese English text font (10 Dec 2026, jf1; the owner's JF1 A and JF2 A)

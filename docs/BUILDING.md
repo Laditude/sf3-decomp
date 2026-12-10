@@ -1,63 +1,53 @@
 # Building SF3Sync
 
-How the disc is made today, and how it should be distributed (14 Oct 2026).
+How a disc image is made today (rewritten 11 Dec 2026: the SF3X-era `tools/build_unified.py` flow is gone from this page).
 
-## Why a standalone builder, not a patch-wizard patch
+## Why a builder, not a patch-wizard patch
 
-The SF3Translation patch wizard applies a patch to **one** disc: per file, DFR byte edits (offset,
-old bytes, new bytes) and whole-file replacements. SF3Sync doesn't fit that model:
-
-- **It takes data from four or five discs.** S1, S2 and the Premium Disc are ported (scene files,
-  dialogue, monsters, models, items), S3 is the base, and Shining the Holy Ark gives music. A
-  wizard patch for the S3 disc would have to carry the other discs' data, which we don't distribute.
-- **It adds about 1,600 files and repacks the disc.** The movies' space is reused and track 1 is
-  rebuilt (`tools/disc/build_disc.py`). New files need fixed positions, because the game finds
-  files by their directory index.
-- **It has a build pipeline.** Ports, the scene compiler, SF3X (data file, cartridge code, module
-  edits), the fixes and the music conversion run in order, and later steps depend on earlier ones
-  (file ids, item numbers, scene numbers).
-
-A byte-level patch of the finished image (xdelta/BPS) has the same problem: it would contain the
-ported S1/S2/PD data.
-
-So SF3Sync is a **builder**. The player supplies their discs, and the builder writes a new disc
-image. The wizard is still used for one thing: the translated base discs, which SF3Sync requires.
+The SF3Translation patch wizard applies a patch to **one** disc, file by file. SF3Sync does not fit that model: it takes
+data from several discs (S1, S2 and the Premium Disc are ported into the S3 engine), it recompiles the game's code from
+the decomp's C, and it repacks the disc. A byte-level patch of the finished image would carry the other discs' data, which
+is not distributed. So SF3Sync is a **builder**: the player supplies their own discs and the builder writes a new image.
+Nothing of the translation patcher goes into a build (docs/BUGS_AND_FIXES.md section 3).
 
 ## What you need
 
 | | Notes |
 |---|---|
-| The four translated discs | Made with the SF3Translation wizard (V25.1): S1 `MK-81383 V1.001`, S2 `GS-9188 V2.000`, S3 `GS-9203 V1.001`, PD `6106979 V1.000`, each a single-track `.bin`. Paths: `tools/text/x5lib.py` `DISCS` (for now). |
-| The wizard install | Read only by the SF3X-era `tools/build_unified.py` (its `fixes` step, `tools/fixes/build_fixes.py`: the Edmund Redemption Scene as is). Nothing of the patcher goes into SF3Sync's builds (12 Nov 2026: the port's wizard scene fixes and `tools/fixes/wizard.py` removed; docs/BUGS_AND_FIXES.md §3). |
-| Shining the Holy Ark (optional) | The USA disc image, for its music (`--stha`, default `SF3Sync\Shining the Holy Ark (USA).bin`). Skipped when absent. |
-| Python 3.10+ | No packages needed for the build (numpy only for some analysis scripts). |
-| A work folder outside the repository | Receives everything extracted from the discs. |
+| Python 3.10 or later | The builder and every build tool run on it. **openpyxl** is needed (the builder's wording and the sheets are `.xlsx`). **numpy** and **Pillow** are needed only when a build includes compact films (`tools/video/cinepak.py`). Nothing else is installed with pip. |
+| The player's discs | Scenario 1, 2, 3 and the Premium Disc, each a `.cue` with its tracks or a single-track `.bin`; which ones a build reads depends on the template (a standalone reads one). The English text comes from the translation's `Patches` folder (`SF3_PATCH_FOLDER`) or from discs that are already translated; an original Japanese disc without it builds Japanese. |
+| The SH-2 compiler | A prebuilt download (`sh-gcc-14.2.0`). Put it in `Toolchain\sh-gcc-14.2.0` beside the repository, or point `SF3_SH2_TOOLCHAIN` at its `sh2eb-elf\bin` folder. Compiles the engine and scenes. |
+| The m68k compiler | Built from source by `tools/drv68k/build_toolchain.sh` (MSYS2 mingw64 shell). Point `SF3_M68K_TOOLCHAIN` at its `bin` folder and `SF3_MINGW_BIN` at MSYS2's `mingw64\bin`. Compiles the sound driver (SOUND.ENV), which every image build makes. |
+| A work folder | `SF3_WORK`, else `Work` beside the main checkout's parent folders. Receives what is extracted from the discs and the build cache (`<Work>/cache/build`, 1.5 GB at most). |
+| An output folder | The finished image and its record. |
 
-The SH-2 toolchain is only needed to change SF3X's cartridge code: `patches/sf3x/bin/` holds
-the compiled code.
+Neither compiler is needed for `--data-only` builds (SF3PC's: no code is compiled; see `tools/builder/build.py`).
+The full list of environment variables a host sets is in docs/BUILDER_GUIDE.md ("The SF3PC attach contract", "The
+environment a host sets"). No fixed drive letter is needed: the optional fast scratch disk (`SF3_BUILD_WORK_FAST`, default
+`D:\SF3Sync\build_work`, and the code-room scratch `D:/SF3Sync/tmp/codespace`) is used only when `D:\SF3Sync` exists, and a
+machine without it builds in the output folder and `<Work>/tmp`.
 
 ## Building
 
-Test disc (what the TEST_*.csv sheets use): test roster, test portals, debug mode.
+**The builder page.** Run `builder.bat` (or `python tools/builder/server.py`), open http://localhost:8730, link your discs
+on step 1, pick a template and the mods on the following steps, and press Build. The page and the command line run the same
+plan and recipe.
+
+**The command line.**
 
 ```
-python -I tools/build_unified.py "P:\Projects\Modding - SF3 Project\Work" "P:\Projects\Modding - SF3 Project\Work\images\unified45" --test-roster --debug-patch "P:\Projects\Modding - SF3 Project\Translator\SF3Translation\SF3PatchWizardV25.1\Patches\Enable Debug Mode\GS-9203"
+python -I tools/builder/build.py TEMPLATE --disc S3=PATH_TO_S3.cue [--disc S1=... --disc S2=... --disc PD=...] --out FOLDER [--enable ITEM ...] [--disable ITEM ...]
 ```
 
-Play disc: the same without `--test-roster` and `--debug-patch`.
+`TEMPLATE` is `definitive` (the all-in-one, S1-S3 + Premium Disc), `base` (Scenario 3 on the decomp engine) or, as the
+standalone cards become available, `definitive-s1`, `definitive-s2`, `definitive-s3`, `definitive-pd`. `--developer` (the
+page's Developer Template box) lets a build include planned templates and items; `--force` passes over a plan's problems and
+is for development only. `build.py TEMPLATE --check` runs the cheap checks (discs, room, tables) without building.
+`build.py fitcheck ALL S1 S2 --off --ident` is the room check before a merge (see below). Run `python -I tools/builder/build.py -h`
+for the rest.
 
-Gaiden disc (build 78): `--gaiden PORTAL` makes New Game start that new-game portal's story at once
-(campaign.json, e.g. a mixed bank's new game), without Gabriel's scenario question. The disc holds the
-same files as the unified one (a Gaiden bank draws on the ported scenarios' models, stages and
-battle code), so it is built from the same discs. New Game offers Scenario 1, 2, 3
-or the Premium Disc (build 53, `docs/NEW_GAME.md`).
-
-Steps run only when their output is missing; `--steps a,b,...` forces some again (`extract, xlate,
-retarget, port, scenes, music, sf3x, fixes, video, image`). After changing the cartridge code,
-run `patches/sf3x/make_code.ps1` first: the build uses `bin/cart.bin` as it is.
-
-The result is `OUT.cue` with its tracks. In Beetle Saturn set Cartridge = Extended RAM (4MB). A
-real Saturn needs the 4 MB RAM cart too.
+The result is `NAME.cue` with its tracks in the output folder, with a `.build.json` record beside it. In Beetle Saturn set
+Cartridge = Extended RAM (4 MB); a real Saturn needs the 4 MB RAM cart for the larger builds.
 
 ## Parallel compiles in an image build (24 Nov 2026)
 

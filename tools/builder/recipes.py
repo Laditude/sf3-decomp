@@ -1302,7 +1302,7 @@ def _banks_run(job, plan, ctx, work, final):
 # the temporary work folder on the fast disk (1 Dec 2026, sheet IO1): a build's work folder (banks, copy, tmp: its compile
 # and link results, the copies of the caches, the work-disc copy) is read and written during the build only; the output
 # folder's disk (a hard disk) was its bottleneck. SF3_BUILD_WORK_FAST names a folder on another (fast) disk (default
-# D:\SF3Syncuild_work; empty: off; no such disk: off): the build runs in <it>/<name>.<pid>, and when it ends (done or
+# D:\SF3Sync\build_work, used only when D:\SF3Sync exists; empty: off; no such disk: off): the build runs in <it>/<name>.<pid>, and when it ends (done or
 # not) the few files other tools read afterwards (layer/, images/, every flags.txt of banks/) are copied to
 # <output folder>/build_work/<name>/banks as before, and the fast folder is deleted. Folders of a build that died (older
 # than FAST_STALE_HOURS) are swept at the next build. A plain copy, no link: nothing can follow a link into the other disk.

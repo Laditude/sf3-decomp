@@ -27,7 +27,21 @@ ROOT = os.path.join(HERE, '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
 from disasm import Module, decode
 
-TC = os.environ.get('SF3_SH2_TOOLCHAIN') or r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
+def _default_tc():
+    """the project's Toolchain\\sh-gcc-14.2.0 (beside Work, two folders above the main checkout; a git worktree counts as its main
+    checkout: emu/paths.py main_checkout); a host that keeps the compiler elsewhere sets SF3_SH2_TOOLCHAIN"""
+    root = os.path.normpath(ROOT)
+    try:
+        with open(os.path.join(root, '.git'), encoding='utf-8') as f: line = f.read().strip()
+        if line.startswith('gitdir:'):
+            gd = os.path.normpath(os.path.join(root, line[7:].strip()))
+            main = os.path.dirname(os.path.dirname(os.path.dirname(gd)))
+            if os.path.basename(os.path.dirname(gd)) == 'worktrees' and os.path.isdir(main): root = main
+    except OSError: pass
+    return os.path.normpath(os.path.join(root, '..', '..', 'Toolchain', 'sh-gcc-14.2.0', 'sh2eb-elf', 'bin'))
+
+
+TC = os.environ.get('SF3_SH2_TOOLCHAIN') or _default_tc()
 # (SF3_SH2_TOOLCHAIN, 27 Nov 2026: another folder of the sh2eb-elf-* programs; a data-only build, dataonly.py, is tested with one that does not exist)
 CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fomit-frame-pointer', '-fno-pic',
           '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function', '-fno-strict-aliasing', '-fwrapv',
