@@ -8169,3 +8169,24 @@ Rogan's level-5 stats (rgn5, 9 Dec 2026, the owner: "set Rogan's base P1 level 1
 - **The reads.** The scenes keep the header pointer in a scene variable (the init function stores `**(u32 **)0x00290000`, the map file's word 0 -> pointer to the header pointer -> header; no copy, so the layout is the file's) and read three halfwords from it: the ground plane / light vector {x, y, z} at the original's +0x44 / +0x46 / +0x48, which the scene's frame hook passes to X006's `x006_light_set_vector` (0x06043E44, export 27; X006 places the VDP2 RBG0 plane by it: S2's opening sea, the Saraband flyover). On an S3-layout map +0x46 is the low half of palette 3's pointer (1454 on _2M0019.MPD), the plane sat about 1,800 units below the camera instead of 130 and the sea showed 13 times smaller and nearly still. 27 functions (13 S1, 14 S2; 43 reads in 11 C files) read it, 83 scene files run them (the library functions are one C function laid at each scene's address). No other read of header words 17-21 exists in S1 / S2 scene C or original code (an SH-2 scan of every original scene file for loads at the header-pointer variable plus 0x44..0x57 finds only these; no scene code reads words 19-21). Nothing writes them.
 - **The fix.** `decomp/include/map_header.h` `MAPHDR_S12(off)` = off + 8 (two inserted words); every site names it (`+ MAPHDR_S12(0x46)`). Offsets below 0x44 are the same in both layouts. Unconditional: every build that compiles S1 / S2 scene C pairs it with converted maps (the all-in-one Definitive and the Synchronology, the Definitive Standalones S1 and S2, the Campaign select's S1 / S2; the data-only build writes no code, the PC compiles this C).
 - **Original code a packed build keeps.** A packed scene file keeps the original bytes of a function whose C does not fit its slot ("kept original (no place)"); the relinked files every recipe ships link every function from C. `tools/decomp/hdrfix.py` (called by `banks_build.link_scenes` for each non-relinked S1 / S2 file) patches the `add #70,r1` forms of the original (`add #imm` on a register holding the header pointer, imm 0x44 / 0x46 / 0x48 -> +8), reports a read of those offsets in another form, and leaves compiled code (+8 already) alone.
+
+
+## The work RAM ledger: what each item costs each module (code, ledg1, 10 Dec 2026; tools/decomp/ram_ledger.py)
+
+The owner's priority for the modules' work RAM is 1 System, Unification and Sync, 2 Core quality of life, 3 Tweaks, Packages and Mods (which
+go cartridge-only, `_CART.BIN` / `CART_FUNCS`, when a module runs out of room). `ram_ledger.py` gives the numbers for the review:
+
+    python -I tools/decomp/ram_ledger.py measure --fit D:/SF3Sync/runs/<run>/fit/ALL/on [--jobs 2]     (jobq job: ~800 compiles)
+    python -I tools/decomp/ram_ledger.py check --measure measure.json --fit-rdm FIT --fit-dev FIT       the sum against the packer
+    python tools/decomp/ram_ledger.py book --measure measure.json --fit-plain FIT --fit-rdm FIT --fit-dev FIT --cart DIR   (the xlsx; needs openpyxl: no -I)
+
+`measure`: the base is `fitcheck.plan_switches('definitive', ['retail-debug-mode'])` (as -DOPT_ flags, plus the derived defines and the layer's
+banks_map.h taken from any fit check's `ALL/on` folder: its cflags.txt, `banks/layer`). Per catalog item with switches (user items out) the
+builder's make_plan is run with the item toggled (on: with the off-by-default items it requires; an item that is on in the Definitive: its own
+switches removed); the switches whose value changes, plus the item's declared ones at their top value, are the item's. The units are
+option_index's (modules only; scene files / effect blocks are listed, not counted). Each unit is compiled twice with hybrid.CFLAGS and gcc
+14.2 (`-c`, nothing linked or packed) and the item's cost is the change in the allocated sections (every function sits in an `.orig.*`
+section, so that is .text plus the data hybrid.py allows). `book` adds the spare bytes per module from the fit checks' `new_opt/relinked/
+manifest.json` (fitcheck.report's spare), the tier from the catalog folder (TIERS: named / assumed / guess), the cartridge need and the per-frame
+mark (FRAME_MODULES: "likely"; CHECKED holds hand-read ones). `cart_build.py` with the set's flags (HYBRID_EXTRA_CFLAGS, CPATH for banks_map.h)
+gives the code block's use.
