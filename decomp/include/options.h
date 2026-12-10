@@ -1568,6 +1568,20 @@
 #undef OPT_CART_CODE
 #define OPT_CART_CODE 1
 #endif
+/* Extended characters (the Extension, docs/EXTENDED_CHARACTERS.md; phase 1, cex2, 9 Dec 2026): characters past S3's 60 (ids 61 up; 60
+ * stays the leader alias and the battle turn list's end mark). The value is the step: 1 80, 2 100, 3 120, 4 126 characters (the owner's
+ * steps, the catalog item extended-characters; registry_chars.h CHAR_COUNT). Phase 1 is the storage: the records of ids 61 to CHAR_COUNT
+ * live on the 4 MB cartridge in cart_map.h's CART_CHARS range (char_ext.h; the last 80 KB of the read cache's room), and X002 x002_record
+ * (0x0602A3F8, export 11) answers those ids from it; a new game and a bank switch clear them. Nothing selects an id above 59 yet (the
+ * later phases), so a build with the switch plays as the one without. Cartridge-only (EC1, the coordinator's assumption until the
+ * owner answers: the same rule as the Extended spells and the Skill Tree, round 93). Brings OPT_CART_CODE. Off byte-identical. In no preset */
+#ifndef OPT_EXTENDED_CHARS
+#define OPT_EXTENDED_CHARS 0
+#endif
+#if OPT_EXTENDED_CHARS && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
 /* SKILL_TREE (Skill Tree phase 2, st2, 6 Dec 2026; the owner's rounds 85-93, docs/DECISIONS.md; skill tree spec v2 section 10,
  * Work/runs/agents/2026-12-04_skill_tree_spec_v2.md): the characters' skill points and the state of their skill trees: 15 steps
  * a character (nibbles: a levelled step's level 0-4, a choice step's bit a option), the unspent points, kept in the 4 MB RAM
