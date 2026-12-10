@@ -18,9 +18,19 @@ CART_FN s32 skill_tab(u32 win, s32 unit, s32 mode, s32 arg) { (void)win; (void)u
 #include "registry_spells.h"
 CART_FN u8 *cart_spell_row_ext(s32 id) { return spell_row_ext(id); }          /* entry 2 */
 CART_FN void cart_spell_rows_install(void) { spell_rows_install(); }          /* entry 3 */
+CART_FN s32 cart_spell_x(s32 id, s32 f) { return spell_x(id, f); }            /* entry 7 (x03r, 10 Dec 2026: X003's x003_spell_x, 164 bytes, is a hook) */
+CART_FN const u32 *cart_spell_icons(const u32 *game) { return spell_icon_table(game); }   /* entry 8 (x003_spell_icons) */
 #else
 CART_FN u8 *cart_spell_row_ext(s32 id) { (void)id; return 0; }                /* (a build without the Extended Spells has no caller) */
 CART_FN void cart_spell_rows_install(void) { }
+CART_FN s32 cart_spell_x(s32 id, s32 f) { (void)id; (void)f; return 0; }
+CART_FN const u32 *cart_spell_icons(const u32 *game) { return game; }
+#endif
+/* entry 9 (x03r): the retail debug menu's body, X003's x003_debug_menu a hook */
+#if OPT_DEBUG_ROOM && !OPT_STRIP_DEBUG
+#include "debug_room.h"
+#else
+CART_FN void cart_debug_menu(void) { }
 #endif
 #if OPT_SKILL_TREE
 CART_FN void cart_sk_clear(void) { sk_clear(); }                              /* entry 4 (skill_state.h comes in with skill_tab.h) */

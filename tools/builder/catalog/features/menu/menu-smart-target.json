@@ -1,0 +1,29 @@
+{
+  "format": 2,
+  "id": "menu-smart-target",
+  "kind": "mod",
+  "status": "available",
+  "order": 190,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "MENU_SMART_TARGET"
+  ],
+  "requires": [
+    "config-page"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "MENU_SMART_TARGET"
+  },
+  "x-type": "Interface",
+  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 1: Smart Target (On/Off, \"Targets weakest unit.\"). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too). 10 Dec 2026 (the user's play notes, row 40; answers ST2 / ST4 \"On (S3) the default in every build\"): on by default, no longer default_off.",
+  "x-built": "2 Dec 2026 (branch s1-targeting): the row as S1 / S3 targeting (the round 81 answers: no new targeting rule). X012 x012_spell_mark (0x06072100): On (default, CFG_DEF_SMART_TARGET 1) keeps x012_hurt_first (the original S2/S3/PD rule: a heal list with more than one unit puts the wounded first, lowest HP first); Off skips it = S1's rule (S1's X012 has no such function). Nothing else differs in what the cursor starts on. +16 bytes of X012 with the switch, none without. Name and help line kept as they were (\"Smart Target\", Off / On, \"Targets weakest unit.\"; round 82 ST4: no rename; ST4 B: On, S3 targeting, in every build). Status available since 8 Dec 2026 (followups-1: merged on main as s1-targeting, nothing open, test emu/s1_targeting_test.py PASS on a real S3 state; it was left planned by mistake). Test emu/s1_targeting_test.py. docs/ENGINE_NOTES.md \"S1 targeting vs S3 targeting\"."
+}

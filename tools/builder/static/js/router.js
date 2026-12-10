@@ -1,12 +1,15 @@
-// Tabs: the address's #hash names the tab (#build, #randomizer, #editors, #discs, #patch, #settings).
+// Tabs: the address's #hash names the tab (#build, #install, #config, #profiles, #characters, #randomizer, #discs, #patch, #settings).
+// Install, Config and Profiles show only while PC is chosen and pcapp is attached; Patch and Settings (the emulator) not while PC is chosen.
 
-const TABS = ['build', 'randomizer', 'editors', 'discs', 'patch', 'settings'];
+import { tabShown } from './platform.js';
+
+const TABS = ['build', 'install', 'config', 'profiles', 'characters', 'randomizer', 'discs', 'patch', 'settings'];
 const shown = new Set();
 const onShow = {};
 
 export function current() {
   const t = location.hash.replace('#', '').split('/')[0];
-  return TABS.includes(t) ? t : 'build';
+  return TABS.includes(t) && tabShown(t) ? t : 'build';          // a tab the platform hides opens the Build tab
 }
 
 export function go(tab) {
@@ -18,7 +21,7 @@ export function whenShown(tab, fn) { (onShow[tab] = onShow[tab] || []).push(fn);
 
 export function show() {
   const t = current();
-  document.querySelectorAll('.tabs [data-tab]').forEach(a => a.setAttribute('aria-selected', String(a.dataset.tab === t)));
+  document.querySelectorAll('.tabs [data-tab]').forEach(a => { a.setAttribute('aria-selected', String(a.dataset.tab === t)); a.hidden = !tabShown(a.dataset.tab); });
   document.querySelectorAll('#views > .view').forEach(v => { v.hidden = v.dataset.tab !== t; });
   const first = !shown.has(t);
   shown.add(t);

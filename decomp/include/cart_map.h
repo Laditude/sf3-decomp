@@ -127,7 +127,10 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(cart_spell_rows_install)  /* 3: the Extended Spells' rows copied in from the block's tail (registry_spells.h; a stub without it) */ \
     X(cart_sk_clear)            /* 4: the skill state on the cartridge cleared (skill_state.h sk_clear; OPT_SKILL_TREE; a stub without it) */ \
     X(cart_ss_slot)             /* 5: a unit's spell slot k, id | level << 16 (spell_slots.h ss_slot; OPT_SPELL_SLOTS; a stub without it) */ \
-    X(cart_ss_list)             /* 6: a unit's 8-entry slot list (spell_slots.h ss_list; OPT_SPELL_SLOTS; a stub without it) */
+    X(cart_ss_list)             /* 6: a unit's 8-entry slot list (spell_slots.h ss_list; OPT_SPELL_SLOTS; a stub without it) */ \
+    X(cart_spell_x)             /* 7: the extra row's byte f of a spell id (registry_spells.h spell_x; OPT_EXTENDED_SPELLS; X003's x003_spell_x is the hook; a stub without it) */ \
+    X(cart_spell_icons)         /* 8: the menu icon table (registry_spells.h spell_icon_table; X003's x003_spell_icons is the hook; a stub without OPT_EXTENDED_SPELLS) */ \
+    X(cart_debug_menu)          /* 9: the retail debug menu (debug_room.h; OPT_DEBUG_ROOM; X003's x003_debug_menu is the hook; a stub without it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };

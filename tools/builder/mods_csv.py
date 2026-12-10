@@ -30,7 +30,7 @@ def tags_of(it, path):
     return ', '.join(tags) or 'gameplay'
 
 
-ORDER = {'Core': 0, 'Tweaks': 1, 'Packages': 2, 'Sync': 3, 'Gaiden': 4, 'Characters': 5}   # the sections' order
+ORDER = {'System': 0, 'Features': 1, 'Tweaks': 2, 'Packages': 3, 'Sync': 4, 'Gaiden': 5, 'Characters': 6}   # the sections' order
 
 
 def item_rows():

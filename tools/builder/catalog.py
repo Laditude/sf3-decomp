@@ -58,8 +58,8 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
-          'keeps_fields', 'component_of', 'default_off', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without'}
+          'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -88,6 +88,7 @@ SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.
 CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
 SKILL_BLOCK = 544               # the Skill Tree's block (save_unified.h SU_SKILL_BLOCK: 4 + 540; tools/save_unified.py BLOCKS 'skill_tree')
 X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
+RENAME_ITEM = 'rename-characters'   # the hidden item behind the Characters tab (renames.py, static/js/pages/characters.js)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -103,7 +104,10 @@ def lock_state(folders, path):
     # its items are ordinary choices, though they sit under Core
     if not locked and any(folders.get(tuple(path[:i + 1]), {}).get('default_off') for i in range(len(path))):
         return False, False
-    return locked, bool(any(marks) and not locked)
+    # (10 Dec 2026, notes row 4) a section with "optional_core": true (Features) is Core's scope without Core's lock: its
+    # items are on by default and the player can switch each off, as Quality of life was under Core
+    scoped = any(marks) or any(folders.get(tuple(path[:i + 1]), {}).get('optional_core') for i in range(len(path)))
+    return locked, bool(scoped and not locked)
 
 
 def option_names():
@@ -134,6 +138,7 @@ class Catalog:
         self.items = items              # id -> manifest (+ _file, _root, _user)
         self.folders = folders          # tuple(category path) -> {name, order, description}
         self.problems = problems        # [str]
+        self.config = {'cats': [], 'rows': []}      # the Config page's rows (data/config_rows.json, see load_config)
 
     def templates(self):
         return sorted((m for m in self.items.values() if m['kind'] == 'template'), key=lambda m: (m.get('order', 50), m['name']))
@@ -196,7 +201,7 @@ class Catalog:
                 'sections': [n for n, _ in self.sections()],
                 'targets': {k: {'name': t['name'], 'text': t['text'], 'saves': list(t['saves'])} for k, t in TARGETS.items()},
                 'save_targets': {k: {'name': t['name'], 'text': t['text'], 'bytes': t['bytes']} for k, t in SAVE_TARGETS.items()},
-                'file_categories': FILE_CATEGORIES.asdict()}
+                'file_categories': FILE_CATEGORIES.asdict(), 'config': self.config}
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
@@ -341,6 +346,7 @@ def load():
             m['category'] = ['Mods'] + m['category']
     for m in items.values():                # Core: in a locked folder (always on; the player can't switch it off)
         m['core'], m['optional_core'] = lock_state(folders, m['category'])
+        if m.get('unlocked'): m['core'], m['optional_core'] = False, True           # (10 Dec 2026, notes row 1) in a locked folder, but optional and on by default (Leaders Speak in Unification)
         if m.get('default_off'): m['core'], m['optional_core'] = False, False       # an ordinary choice, off until ticked
         m['framework'] = any(folders.get(tuple(m['category'][:i + 1]), {}).get('framework') for i in range(len(m['category'])))
         m['extension'] = bool(m.get('auto'))
@@ -349,10 +355,10 @@ def load():
     for m in items.values():                # references between items
         if m.get('component_of') and m['component_of'] not in items:
             problems.append(f'{m["_file"]}: component_of names {m["component_of"]}, which is not in the catalog')
-        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions'):
+        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods'):
             for x in m.get(key, []):
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
-                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions') and items[x]['kind'] != 'mod':
+                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods') and items[x]['kind'] != 'mod':
                     problems.append(f'{m["_file"]}: {key} names {x}, a template')
                 elif key == 'needs_extensions' and not items[x]['extension']:
                     problems.append(f'{m["_file"]}: needs_extensions names {x}, which is not an Extension (it has no "auto")')
@@ -378,7 +384,7 @@ def load():
             problems.append(f'{m["_file"]}: its top folder {top[0]} is not a section (folder.json "section": true)')
         if m['extension'] and not m['core']:
             problems.append(f'{m["_file"]}: an Extension (it has "auto") belongs in Core')
-        if m['framework'] and (m['category'][0] != 'Core' or m['extension'] or m['core']):
+        if m['framework'] and (m['category'][0] != 'System' or m['extension'] or m['core']):
             problems.append(f'{m["_file"]}: a Framework item belongs in the Framework folder (unlocked, no "auto")')
     for m in items.values():
         for x in (m.get('setting_ranges') or {}):
@@ -387,7 +393,57 @@ def load():
         if so and (so not in items or items[so]['kind'] != 'template'):
             problems.append(f'{m["_file"]}: standalone_of names {so}, which is not a template in the catalog')
     problems += standalone_problems(cat)
+    cat.config = load_config(items, problems)
     return cat
+
+
+CONFIG_FILE = os.path.join(app_paths.APP_DIR, 'data', 'config_rows.json')
+CONFIG_KINDS = ('menu', 'feature', 'pc', 'preset')
+CONFIG_TYPES = ('toggle', 'list', 'slider', 'action', 'info')
+
+
+def load_config(items, problems):
+    """(10 Dec 2026, OS3) the Config page's rows, as data: data/config_rows.json. A row is one line of the page: a Features or Menu item
+    (`item`: the same switch and the same Options as in the Mods tree), one of the PC's own settings (kind pc: no item, shown only on PC) or
+    a Preset row. Its texts are in wording.xlsx (ui.config.row.<key>.label / .help / .choice.<n>; ui.config.cat.<id>, ui.config.group.<id>).
+    Returns {cats: [{id, icon}], rows: [...]}; what is wrong with the file goes to PROBLEMS"""
+    try:
+        d = json.load(open(CONFIG_FILE, encoding='utf-8'))
+    except (OSError, ValueError) as ex:
+        problems.append(f'data/config_rows.json: {ex}')
+        return {'cats': [], 'rows': []}
+    cats = {c.get('id') for c in d.get('cats', [])}
+    seen = set()
+    for r in d.get('rows', []):
+        k = r.get('key')
+        where = f'data/config_rows.json row {k}'
+        if not isinstance(k, str) or k in seen: problems.append(f'{where}: the key is missing or used twice')
+        seen.add(k)
+        if r.get('cat') not in cats: problems.append(f'{where}: cat {r.get("cat")} is not one of the cats')
+        if r.get('kind') not in CONFIG_KINDS: problems.append(f'{where}: kind is one of {", ".join(CONFIG_KINDS)}')
+        if not isinstance(r.get('group'), str): problems.append(f'{where}: no group')
+        if r.get('kind') in ('menu', 'feature'):
+            m = items.get(r.get('item'))
+            if not m or m['kind'] != 'mod': problems.append(f'{where}: item {r.get("item")} is not a mod in the catalog')
+        elif r.get('item'): problems.append(f'{where}: only a menu or feature row has an item')
+        if r.get('pc_only') and r.get('kind') != 'pc': problems.append(f'{where}: pc_only is for the PC\'s own rows (kind pc)')
+        if r.get('kind') == 'pc' and not r.get('pc_only'): problems.append(f'{where}: a kind pc row is pc_only')
+        if r.get('t') is not None and r['t'] not in CONFIG_TYPES: problems.append(f'{where}: t is one of {", ".join(CONFIG_TYPES)}')
+        if r.get('t') == 'list' and not (isinstance(r.get('n'), int) and isinstance(r.get('d'), int) and 0 <= r['d'] < r['n']):
+            problems.append(f'{where}: a list row needs n and a default d inside it')
+        if r.get('pc_key') is not None and not (r.get('kind') == 'pc' and isinstance(r['pc_key'], str) and re.fullmatch(r'[a-z_]+\.[a-z_]+', r['pc_key'])):
+            problems.append(f'{where}: pc_key is the sf3pc.ini section.key of a PC row')
+        if r.get('pc_values') is not None and not (r.get('t') in ('list', 'toggle') and isinstance(r['pc_values'], list) and len(r['pc_values']) == (r.get('n') if r['t'] == 'list' else 2)):
+            problems.append(f'{where}: pc_values holds one ini value per choice of a list row (off, on for a toggle)')
+        if r.get('pc_key') is not None and r.get('t') in ('list', 'toggle') and r.get('pc_values') is None:
+            problems.append(f'{where}: a list or toggle row with a pc_key needs pc_values (the ini value of each choice; off, on for a toggle)')
+        for v in r.get('pc_values') or []:
+            if not isinstance(v, str): problems.append(f'{where}: a pc_values entry is a string')
+            elif v.startswith('@') and not any(o.get('pc_key') == v[1:] for o in d.get('rows', [])):
+                problems.append(f'{where}: pc_values {v} names no row\'s pc_key ("@key" is the value of that key)')
+        if r.get('t') == 'slider' and not (isinstance(r.get('range'), list) and len(r['range']) >= 3):
+            problems.append(f'{where}: a slider row needs range [low, high, step]')
+    return d
 
 
 def check_manifest(m, opts=None, base=None, mod_dir=False):
@@ -475,6 +531,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     is_mod = m.get('kind', 'mod') == 'mod'
     if 'needs_extensions' in m and (not is_mod or not isinstance(m['needs_extensions'], list)):
         e.append('needs_extensions: the list of Extension ids it needs')
+    if 'with_mods' in m and (not is_mod or not isinstance(m['with_mods'], list) or not m['with_mods'] or any(not isinstance(x, str) for x in m['with_mods'])):
+        e.append('with_mods: the list of ids of the mods this Menu row belongs to (it is on whenever one of them is)')
     if 'with_extension' in m and (not is_mod or not isinstance(m['with_extension'], str)):
         e.append('with_extension: the id of the Extension whose content turns this Framework item on')
     if 'steps' in m:
@@ -593,7 +651,7 @@ def normalise(m, fpath, user=False):
     m.setdefault('description', '')
     m.setdefault('setting_switches', {})
     for k in ('changes', 'discs', 'applies_to', 'switches', 'off_switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
-              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps'):
+              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps', 'with_mods'):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
@@ -744,7 +802,7 @@ def setting_values(m, given, ranges=None):
 # compact save and the extra characters are designed, not built yet, so these figures are estimates.
 
 ORIGINAL_CHARS = 60             # the original game's characters
-CHAR_MAX = 126                  # the engine's character limit: unit ids are one byte (more needs two-byte ids, a later Enhanced/PC change)
+CHAR_MAX = 126                  # the engine's character limit: unit ids are one byte (more needs two-byte ids, a later PC change)
 RECORD_BYTES = 93               # the compact save's fixed record per character (SAVE_FORMAT.md section 3.1)
 ENEMY_RECORDS = 60 * 176        # a battle save always carries 60 enemy slots
 
@@ -1197,6 +1255,22 @@ def auto_frameworks(cat, on, unavailable):
         if not new: return got, blocked
 
 
+def auto_belongs(cat, on, unavailable):
+    """(10 Dec 2026, the owner, D8: "a Menu row is ticked automatically when the mod it belongs to is on, as Framework items are,
+    and it can't be ticked alone") the Menu rows (items with `with_mods`) that belong to a mod in ON: on, and fixed, while one of
+    those mods is on. Returns ([(id, why)] the rows to switch on or lock, [(id, why)] the template can't take); WHY as
+    auto_frameworks gives it: (a sentence, the reason)"""
+    got, blocked = [], []
+    for x in sorted((m for m in cat.items.values() if m.get('with_mods')), key=lambda m: m['_sort']):
+        owners = [cat.items[i] for i in x['with_mods'] if i in on and i != x['id']]
+        if not owners: continue
+        reason = wording.t('msg.plan.belongs_to_one' if len(owners) == 1 else 'msg.plan.belongs_to_many', names=_names(owners))
+        why = (wording.t('msg.plan.name_is_needed_reason', name=x['name'], reason=reason), reason)
+        if x['id'] in unavailable: blocked.append((x['id'], why))
+        else: got.append((x['id'], why))
+    return got, blocked
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # code space (16 Nov 2026; the user: "show each module's code space like the RAM/Storage bars" and "when space runs out,
 # Core and Extensions always get theirs and the builder names the optional item that doesn't fit"): each engine module's
@@ -1216,8 +1290,9 @@ def space_groups(cat, on, locked, settings):
     priority"; Ease of use, off by default, is part of it), the Extensions, the template's own items; [(item id,
     [switches])] of the optional sections' items that are on (Gaiden, Sync, Characters, Packages, Mods, Tweaks): the only
     items the code space advice names)"""
-    core = (cat.sections() or [('', 0)])[0][0]
-    keeps = lambda i: i in locked or cat.items[i]['section'] == core
+    # (10 Dec 2026, notes row 4) the sections that keep their place: System (Core's old name: locked) and Features (optional, on by default)
+    kept = {p[0] for p, meta in cat.folders.items() if len(p) == 1 and meta.get('section') and (meta.get('locked') or meta.get('optional_core'))}
+    keeps = lambda i: i in locked or cat.items[i]['section'] in kept
     sw = lambda i: item_switches(cat.items[i], (settings or {}).get(i))
     # (23 Nov 2026) and the off switches of the items not on (off_switches(): every template with code space takes mods);
     # an item on with off switches (the retail debug mode) is not named for turning off: its cost is a switch it removes
@@ -1532,8 +1607,33 @@ def plan(cat, sel, env):
         if ignored:
             issues.append({'level': 'info', 'text': wording.t('msg.plan.name_keeps_the_original_game_so', name=template["name"], ignored_note=wording.t('msg.plan.the_mod_you_ticked_isn_t') if len(ignored) == 1 else
                                                        wording.t('msg.plan.the_count_mods_you_ticked_aren', count=len(ignored)))})
+    # (10 Dec 2026, notes row 6) Rename characters is the Characters tab, not a row of the Mods tree: the hidden item that holds
+    # its names switches itself on as soon as a name is set
+    rn = ((sel.get('settings') or {}).get(RENAME_ITEM) or {}).get('names')
+    if rn and RENAME_ITEM in cat.items and RENAME_ITEM not in unavailable and RENAME_ITEM not in asked and RENAME_ITEM not in locked \
+            and template['accepts'] != 'none':
+        import renames
+        if renames.clean(rn): asked.append(RENAME_ITEM)
     on = locked + optional_on + [i for i in asked if i not in locked]
+    # (10 Dec 2026, the owner's U1) An item still "In development" can't be chosen: with the Developer Template off (env include_planned false) a
+    # planned mod the player ticked by hand is left out of the plan (listed in planned_held). Core, locked and template-included planned items
+    # stay in: the template is made of them, and the planned refusal below stays the answer for them, as with --developer off on main.
+    planned_held = []
+    if not env.get('include_planned'):
+        planned_held = [i for i in on if cat.items[i]['status'] == 'planned' and not cat.items[i]['core'] and i not in locked]
+        if planned_held:
+            held = set(planned_held)
+            on = [i for i in on if i not in held]
+            optional_on = [i for i in optional_on if i not in held]
     auto = {}
+    # (10 Dec 2026, D8) the Menu rows that belong to a mod on: on and fixed with it, as Framework items are
+    for xid, why in auto_belongs(cat, on, unavailable)[1]:
+        issues.append({'level': 'bad', 'item': xid,
+                       'text': wording.t('msg.plan.name_is_needed_why_but_name', name=cat.items[xid]['name'], why=why[1], template=template['name'])})
+    for xid, why in auto_belongs(cat, on, unavailable)[0]:
+        if xid not in on: on.append(xid)
+        if xid not in locked: locked.append(xid)
+        auto[xid] = wording.t('msg.plan.on_because_why', why=why[1])
     # Framework items (Core > Framework): on automatically when a chosen item requires one, as the Extensions are
     fw_got, fw_blocked = auto_frameworks(cat, on, unavailable)
     for xid, why in fw_blocked:
@@ -1660,7 +1760,7 @@ def plan(cat, sel, env):
         limits[lim['id']] = dict(lim); order.append(lim['id'])
     settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), template['setting_ranges'].get(i))
                 for i in on}
-    if 'rename-characters' in on:          # (1 Dec 2026) the names the player chose: each must fit the font and the windows (renames.py)
+    if RENAME_ITEM in on:          # (1 Dec 2026) the names the player chose: each must fit the font and the windows (renames.py)
         import renames
         for who, why in renames.problems(settings['rename-characters'].get('names'), env.get('discs')):
             issues.append({'level': 'bad', 'item': 'rename-characters',
@@ -1713,7 +1813,7 @@ def plan(cat, sel, env):
         if 'spells' not in order: order.append('spells')
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
-        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive', 'enhanced') else 0
+        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive',) else 0
         sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))
@@ -1886,7 +1986,7 @@ def plan(cat, sel, env):
     reasons += [x['text'] for x in issues if x['level'] == 'bad']
     if not env.get('output_dir'): reasons.append(wording.t('msg.plan.choose_a_folder_for_the_finished'))
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
-    result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
+    result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned, 'planned_held': planned_held,
               'planned_included': bool(planned and env.get('include_planned')),
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
               'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on], 'auto_off': auto_off,
@@ -1915,6 +2015,7 @@ def default_on(cat, template):
     optional = core_for(cat, template, un, links, optional=True)
     core = core_for(cat, template, un, links) + optional
     on = list(dict.fromkeys(i for i in list(template['includes']) + list(template['defaults']) + core if i in cat.items))
+    on += [x for x, _ in auto_belongs(cat, on, un)[0] if x not in on]       # (10 Dec 2026, D8) the Menu rows that belong to an item on
     on += [x for x, _ in auto_frameworks(cat, on, un)[0]]       # (23 Nov 2026) the Framework items the items on require
     unmet = unmet_optional(cat, on, optional)                    # (17 Nov 2026: as plan(): off by themselves)
     on = [i for i in on if i not in unmet]

@@ -1,0 +1,16 @@
+{
+  "format": 2,
+  "id": "janes-integration",
+  "kind": "mod",
+  "status": "planned",
+  "order": 52,
+  "source": {
+    "type": "sf3sync",
+    "badge": "Premium Disc"
+  },
+  "applies_to": [
+    "PD"
+  ],
+  "discs": [],
+  "x-decided": "13 Nov 2026 (the owner): Jane may equip Staff, Rod, Wand and Ankh at every promotion stage. 10 Dec 2026 (the owner, the play notes' questions sheet, D12): \"A)\" - Jane's Integration becomes part of Unification: on whenever the Premium Disc is in the build, like Jane's PD data (jane-pd-data). It stays planned: nothing is built. 10 Dec 2026 (the owner, the coordinator's sheet, UN1): \"B) - these should be ticked and locked by default, they don't really come at any cost as far as I'm aware\". Ticked and locked wherever it applies."
+}

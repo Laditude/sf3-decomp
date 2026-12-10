@@ -6,6 +6,7 @@ import { store } from '../store.js';
 import { api, pick } from '../api.js';
 import { watchJob } from './log.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
 
 // the fold state survives the page redrawing on every choice
 const folds = {};
@@ -17,7 +18,7 @@ function fold(key, summary, ...kids) {
 // "Runs on a Saturn with: ..." or "Emulator only, because: ...", one line, and the reasons in a fold
 export function hardware(plan) {
   const hw = plan.hardware;
-  if (!hw) return null;
+  if (!hw || isPC()) return null;                     // PC: no real-Saturn verdict
   return h('div', { class: 'sum-block hw' },
     h('h4', null, t('ui.summary.on_a_real_saturn')),
     h('div', { class: 'issue ' + (hw.runs ? 'info' : 'warn'), 'data-hw': hw.runs ? 'runs' : 'emulator' },
@@ -105,7 +106,7 @@ export function output(plan) {
 
 export async function build(plan) {
   let r = await api.build(store.selection(), false);
-  if (r.exists) {
+  if (r.exists && !isPC()) {
     if (!await confirmBox(t('ui.summary.replace_the_image'), t('ui.summary.output_name_is_already_in_that', { output_name: plan.output_name }), t('ui.summary.replace'))) return;
     r = await api.build(store.selection(), true);
   }
