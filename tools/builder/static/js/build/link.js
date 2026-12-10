@@ -207,7 +207,7 @@ export function mountLink(page) {
     });
   }
 
-  // the text and voice languages, top right of the panel (10 Dec 2026). The voice choice is the translation's Option "Voice language
+  // the text and voice languages, in one row under the panel's heading (10 Dec 2026, the owner: spread across the header, not packed at the right). The voice choice is the translation's Option "Voice language
   // priority", saved like any mod Option; greyed with its reason while the patch folder is not linked
   function languageBlock() {
     const lang = textLanguage();
@@ -235,7 +235,8 @@ export function mountLink(page) {
           h('h3', { class: 'gold', id: 'link-h-disc' }, t('ui.link.link_your_discs')),
           h('p', { class: 'small muted lead-s' }, (t('ui.link.the_builder_reads_the_game_from') + ' '),
             h('a', { href: '#discs' }, t('ui.link.look_for_discs_in_a_folder')))),
-        languageBlock()),
+        ),
+      languageBlock(),
       ['S1', 'S2', 'S3', 'PD'].map(discField),
       patchField(),
       h('hr', { class: 'wiz-rule' }),
