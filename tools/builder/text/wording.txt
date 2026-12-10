@@ -2147,33 +2147,6 @@ ui.discs.what_it_is	What it is
 ui.discs.which_form	Which form
 ui.discs.your_discs	Your discs
 ui.discs.your_own_download_the_builder_never	Your own download: the builder never supplies the translation's text or art. The English translation items (Text and art) need it. Get it from the SF3 Translation Project's own download page.
-ui.editors.a_console_window_opens_for_them	A console window opens for them. Keep it open while you use the editors.
-ui.editors.audio	Audio
-ui.editors.campaign_map	Campaign map
-ui.editors.characters	Characters
-ui.editors.check	Check
-ui.editors.editor	Editor
-ui.editors.editors	Editors
-ui.editors.editors_not_running	Editors not running
-ui.editors.editors_running	Editors running
-ui.editors.every_map_of_the_four_discs	Every map of the four discs, the scenes that use it, and new scenes on any of them.
-ui.editors.every_monster_of_the_four_discs	Every monster of the four discs, and the monster sets battles pick from.
-ui.editors.every_scene_of_a_scenario_and	Every scene of a scenario and the ways between them.
-ui.editors.listen_to_the_game_s_music	Listen to the game's music and voices, loop songs and samples, and make new songs from them.
-ui.editors.maps	Maps
-ui.editors.models_and_sprites	Models and sprites
-ui.editors.monsters	Monsters
-ui.editors.open_in_its_own_window	Open in its own window
-ui.editors.scenes	Scenes
-ui.editors.spells_and_specials	Spells and specials
-ui.editors.start_editors	Start editors
-ui.editors.starting	Starting...
-ui.editors.starting_the_editors_this_takes_a	Starting the editors. This takes a few seconds; the page appears here when they are ready.
-ui.editors.the_editors_are_separate_programs_that	The editors are separate programs that run on your computer. Start them and they appear here, as tabs of the builder.
-ui.editors.the_editors_could_not_start	The editors could not start.
-ui.editors.they_open_here_the_packaged_builder	They open here. The packaged builder will include them, with no separate window to start.
-ui.editors.this_editor_isn_t_part_of	This editor isn't part of this copy of the builder.
-ui.editors.towns_battles_and_cutscenes_the_scenes	Towns, battles and cutscenes: the scenes the build compiles. Try a scene in the built-in emulator.
 ui.link.an_original_japanese_disc_builds_in	An original Japanese disc builds in Japanese. Link the translation patch folder to build in English.
 ui.link.browse_for_label	Browse for {label}
 ui.link.check_this	Check this
@@ -2375,7 +2348,6 @@ ui.nav.brand_sub	Builder
 ui.nav.build	Build
 ui.nav.characters	Characters
 ui.nav.discs	Discs
-ui.nav.editors	Editors
 ui.nav.patch	Patch an image
 ui.nav.randomizer	Randomizer [In development]
 ui.nav.sections	Sections

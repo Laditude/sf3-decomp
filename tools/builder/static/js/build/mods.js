@@ -279,7 +279,7 @@ export function mountMods(page) {
   });
   render();
   // (10 Dec 2026) a saved choice that holds an item now In development: left out of the plan, said once per visit
-  if (!plannedNoticed) { const d = store.plannedDropped(); if (d.length) { plannedNoticed = true; toast(t('ui.mods.in_development_left_out', { count: d.length, list: d.map(id => store.item(id).name).join(', ') })); } }
+  if (!plannedNoticed) { const d = store.plannedDropped(); if (d.length) { plannedNoticed = true; toast(t('ui.mods.in_development_left_out', { list: d.map(id => store.item(id).name).join(', ') })); } }
 
   // ---- the footer's buttons
   const fileInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => {

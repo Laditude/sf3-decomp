@@ -85,7 +85,7 @@ The builder has six tabs:
 |---|---|
 | **Build** | A five-step wizard (see below): Link, Mods and components, Review, Build, Test-play |
 | **Randomizer** | Opens the randomizer's character importer. The form for making a randomized disc from here is planned |
-| **Editors** | The project's editors as tabs inside the builder: scenes, audio, campaign map, maps, monsters and weapon models (give a character weapons it has no animations for: see below). They run on the scene editor's local server: press **Start editors** if they aren't running (a console window opens; keep it open). More editors are planned |
+| **Editors** | Not in the builder since 10 Dec 2026: the editors are their own program (scenes, audio, campaign map, maps, monsters, spell looks, weapon models). Start it as `python tools/editor/server.py --index`; it opens a page listing every editor. See `docs/EDITORS.md` |
 | **Discs** | Where your four discs and the translation's patch folder are, and what each one is: the translation's image or the original disc. "Find discs" looks through a folder and tells you which images are which. Below them, **Images the builder made**, each with the test-play buttons (below) |
 | **Patch an image** | Planned: change the mods on an image the builder already made. Lists the images it has made |
 | **Settings** | The emulator for test-play (below) |
@@ -97,7 +97,7 @@ in), keep the Key column as it is, and run `python tools/builder/wording.py dump
 
 ### The Build wizard
 
-The Build tab is a wizard. A header shows the step's title, "Step N of 5", the five steps as buttons you can jump between, and the language the build's text will be (**Text: English** or **Japanese**). A footer has **Previous** and **Next**. The address names the step (`#build/link`, `#build/mods`, `#build/review`, `#build/build`, `#build/play`), so a reload stays where you were. The other tabs (Randomizer, Editors, Discs, Patch an image, Settings) stay in the bar above. The template choice is part of step 1 rather than a step of its own.
+The Build tab is a wizard. A header shows the step's title, "Step N of 5", the five steps as buttons you can jump between, and the language the build's text will be (**Text: English** or **Japanese**). A footer has **Previous** and **Next**. The address names the step (`#build/link`, `#build/mods`, `#build/review`, `#build/build`, `#build/play`), so a reload stays where you were. The other tabs (Randomizer, Discs, Patch an image, Settings) stay in the bar above. The template choice is part of step 1 rather than a step of its own.
 
 | Step | What it has |
 |---|---|
