@@ -70,8 +70,19 @@ class Cart:
 def record(out, args):
     import libretro_host as LH
     os.makedirs(out, exist_ok=True)
-    rec = dict(frames=0, states=[], samples=[], scenes=[], chx=None, errors=[])
+    rec = dict(frames=0, states=[], samples=[], scenes=[], chx=None, errors=[], seeds=[], window=[])
     st = dict(last=None, f=0, cart=None)
+    # cex4: --counter-rng F (SGL's random replaced by a call counter from frame F, emu/lockstep.py counter_rng: the nth call of a run draws the
+    # same number whatever frame it falls in), --seed-every N (1ST's random seed 0x060FFF3C kept every N frames), --window A:B (the logic
+    # bytes, zlib'd, kept at every change in frames A..B, with the seed): what the divergence of two runs is made of
+    cr = wa = wb = se = None
+    args = list(args)
+    for opt in ('--counter-rng', '--seed-every', '--window'):
+        if opt in args:
+            i = args.index(opt); v = args[i + 1]; del args[i:i + 2]
+            if opt == '--counter-rng': cr = int(v)
+            elif opt == '--seed-every': se = int(v)
+            else: wa, wb = (int(x) for x in v.split(':'))
     _run = LH.Host.run
 
     def sample(h):
@@ -92,6 +103,10 @@ def record(out, args):
         for _ in range(frames):
             _run(self, 1)
             st['f'] += 1
+            if cr is not None and st['f'] == cr:
+                import lockstep
+                lockstep.counter_rng(self)
+            if se and st['f'] % se == 0: rec['seeds'].append((st['f'], self.read(0x060FFF3C, 4).hex(), self.read(0x06029A18, 4).hex()))
             try:
                 crc = 0
                 for a, n in LOGIC: crc = zlib.crc32(self.read(a, n), crc)
@@ -100,6 +115,9 @@ def record(out, args):
                 if len(rec['errors']) < 5: rec['errors'].append('read: ' + str(e))
             if crc != st['last']:
                 rec['states'].append((st['f'], crc)); st['last'] = crc
+                if wa is not None and wa <= st['f'] <= wb:
+                    rec['window'].append((st['f'], self.read(0x060FFF3C, 4).hex(), self.read(0x06029A18, 4).hex(),
+                                          [zlib.compress(self.read(a, n)).hex() for a, n in LOGIC]))
             if st['f'] % SAMPLE == 0: sample(self)
     LH.Host.run = run
     sys.argv = ['story_run.py'] + args
@@ -114,7 +132,31 @@ def record(out, args):
     return 0
 
 
-def compare(a, b, text):
+TRANSIENT = 3
+
+
+def align(A, B, k):
+    """the two runs' state sequences laid side by side (difflib's longest matching blocks). A state that exists in one run only and stays at most
+    k frames is a snapshot in the middle of a multi-frame computation: the boot's 60-record start-row loop runs frames 992-1003, a few records a
+    frame, and a build with one more compare in x002_record ends a frame a few cycles earlier, so the record the frame boundary cuts through holds
+    other partial values (cex4: record 8's stat at +0x16 is 15 in one build and 14 in the other at frame 994; the next frame both are the same).
+    That is timing. A state that stays more than k frames in one run and has no partner in the other is a difference of values.
+    Returns (matched, transient, lasting): lasting = [(A states, B states)] of every unmatched block that has a long state"""
+    import difflib
+    dur = lambda R: [(f, c, (R['states'][i + 1][0] if i + 1 < len(R['states']) else R['frames']) - f) for i, (f, c) in enumerate(R['states'])]
+    da, db = dur(A), dur(B)
+    sm = difflib.SequenceMatcher(None, [c for _, c, _ in da], [c for _, c, _ in db], autojunk=False)
+    matched = sum(m.size for m in sm.get_matching_blocks())
+    transient, lasting = 0, []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == 'equal': continue
+        x, y = da[i1:i2], db[j1:j2]
+        if max([d for _, _, d in x + y]) > k: lasting.append((x, y))
+        else: transient += len(x) + len(y)
+    return matched, transient, lasting, da, db
+
+
+def compare(a, b, text, settle=TRANSIENT):
     A, B = (json.load(open(os.path.join(d, 'record.json'))) for d in (a, b))
     out = []
     say = lambda t: (out.append(t), print(t, flush=True))
@@ -122,13 +164,21 @@ def compare(a, b, text):
     sa, sb = [c for _, c in A['states']], [c for _, c in B['states']]
     n = min(len(sa), len(sb))
     first = next((i for i in range(n) if sa[i] != sb[i]), None)
+    matched, transient, lasting, da, db = align(A, B, settle)
     say(f'run A (switch off): {A["frames"]} frames, {len(sa)} distinct logic states; run B (switch on): {B["frames"]} frames, {len(sb)} states')
     if first is None:
         say(f'PASS the logic states (records 0-59, monsters, game state, flags, byte counters) are the same {n} states in the same order in both runs'
             + (f' (A has {len(sa) - n} more at the end: it ran further)' if len(sa) > n else f' (B has {len(sb) - n} more)' if len(sb) > n else ''))
     else:
-        ok = False
-        say(f'FAIL the sequences first differ at state {first} (A frame {A["states"][first][0]}, B frame {B["states"][first][0]})')
+        say(f'the sequences first differ at state {first} (A frame {A["states"][first][0]}, B frame {B["states"][first][0]}): compared as aligned sequences below')
+        if not lasting:
+            say(f'PASS aligned: {matched} states match in order; {transient} states in one run only, none lasting more than {settle} frames (snapshots in the middle of a '
+                f'multi-frame computation: timing)')
+        else:
+            ok = False
+            x, y = lasting[0]
+            say(f'FAIL aligned: {matched} states match in order, {transient} transient ones are in one run only, and {len(lasting)} stretches have a state that lasts more than {settle} frames in one run only; '
+                f'the first: A frames {[(f, d) for f, _, d in x[:4]]} (frame, frames it lasts), B frames {[(f, d) for f, _, d in y[:4]]}')
     for tag, R in (('A', A), ('B', B)):
         s = R['samples']
         if not s: say(f'run {tag}: no cache samples (the cartridge was not read)'); continue
@@ -179,4 +229,5 @@ if __name__ == '__main__':
         sys.exit(record(a.out, [x for x in a.rest if x != '--']))
     r = [x for x in a.rest if x != '--']
     t = r[r.index('--text') + 1] if '--text' in r else None
-    sys.exit(compare(a.out, r[0], t))
+    k = int(r[r.index('--settle') + 1]) if '--settle' in r else TRANSIENT
+    sys.exit(compare(a.out, r[0], t, k))
