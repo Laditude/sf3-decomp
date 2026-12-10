@@ -1622,7 +1622,7 @@ def with_restored_friends(run):
                         x013 = transl_values.read_modules(s3, ('X013',)).get('X013')
                     if not x013: raise ValueError('no X013 on the disc')
                     restored_friends.write(os.path.join(d, restored_friends.GEN_TYPES),
-                                           restored_friends.types_header(restored_friends.merged_types(restored_friends.original_types(x013), chars)))
+                                           restored_friends.types_header(restored_friends.merged_types(restored_friends.original_types(x013), chars, plan.get('switches') or ())))
             except (OSError, ValueError, transl_values.Mismatch) as e:
                 raise Failed(wording.t('msg.build.restored_friends_failed', why=str(e)))
             if not hasattr(job, 'env'): job.env = {}
