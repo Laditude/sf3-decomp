@@ -145,6 +145,20 @@ def compare(a, b, text):
         x, y = A['samples'][m - 1], B['samples'][m - 1]
         same = (x['hits'], x['fills'], x['served'], x['filled']) == (y['hits'], y['fills'], y['served'], y['filled'])
         say(('PASS' if same else 'DIFFERS') + f' the cache counters at the last common sample (frame {x["frame"]}): hits {x["hits"]} / {y["hits"]}, fills {x["fills"]} / {y["fills"]}')
+    if A['samples'] and B['samples']:
+        m = min(len(A['samples']), len(B['samples']))
+        x, y = A['samples'][m - 1], B['samples'][m - 1]
+        say(f'read cache at the last common sample (frame {x["frame"]}), B minus A: hits {y["hits"] - x["hits"]:+d}, fills {y["fills"] - x["fills"]:+d} '
+            f'(the loads the smaller ring adds when positive), bytes filled {y["filled"] - x["filled"]:+d}, bytes served {y["served"] - x["served"]:+d}')
+        say(f'  A: the ring has {x["entries"]} entries, B {y["entries"]}; the ring is {0x227F0000 - 0x22442000} bytes in A, {0x227DC000 - 0x22442000} in B (-{0x227F0000 - 0x227DC000})')
+        if first is not None:
+            f0 = min(A['states'][first][0], B['states'][first][0])
+            k = max([i for i in range(m) if A['samples'][i]['frame'] <= f0] or [0])
+            u, v = A['samples'][k], B['samples'][k]
+            say(f'  before the first logic difference (frame {f0}), at the sample of frame {u["frame"]}: hits {u["hits"]} / {v["hits"]}, fills {u["fills"]} / {v["fills"]}, '
+                f'bytes filled {u["filled"]} / {v["filled"]}')
+        d = [(A['samples'][i]['frame'], B['samples'][i]['fills'] - A['samples'][i]['fills']) for i in range(m)]
+        say('  fills B minus A by sample: ' + ' '.join(f'{f // 1000}k:{n:+d}' for f, n in d[::max(1, m // 16)]))
     sb_ = B['samples']
     if sb_:
         e = sb_[-1]
