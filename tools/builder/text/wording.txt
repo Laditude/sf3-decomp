@@ -2238,7 +2238,7 @@ ui.modinfo.extension	Extension
 ui.modinfo.for_mod_makers	For mod makers
 ui.modinfo.format	Format
 ui.modinfo.id	Id
-ui.modinfo.in_development_text	In development: it is not built yet. You can tick it to plan with it, but a build does not include it.
+ui.modinfo.in_development_text	In development: it is not built yet, so a build does not include it. Where it can be ticked, ticking it only plans with it.
 ui.modinfo.it_is_on_so_this_one	It is on, so this one has to be.
 ui.modinfo.linked	linked
 ui.modinfo.load_order_order_of_sections_section	Load order: {order} of {sections} ({section}).
