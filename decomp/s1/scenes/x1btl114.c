@@ -290,7 +290,7 @@ ORIG(0x0605EF34) void f_0605EF34(void)
     x002_flag_set(0x551);
     x002_flag_clear(0x301);
     a2 = 0x4700000;
-    x012_ai_return_home_ex(0x3d00000,-1,0x4700000,1,in_pr,unaff_r10);
+    x012_ai_return_home_ex(0x3d00000,-1,0x4700000,1);
     x012_occ_clear();
     a3 = 0x300000;
     f_06061FE4(0x3d00000,0xff380000,0x4700000,0x300000,0x6666,0x3c);

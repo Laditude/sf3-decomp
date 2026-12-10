@@ -671,7 +671,7 @@ ORIG(0x0605F624) void f_0605F624(void)
     }
   }
   else {
-    ((s32 (*)())f_0605F6AC)(0x21);
+    ((s32 (*)())f_0605F6AC)(0x21,0x22);   /* 2026-12-08 (wc1): the original sets r5 = 0x22 for this call too (bt/s delay slot) */
     f_0605F6AC(0x21,0x22);
   }
   return;
@@ -697,7 +697,7 @@ ORIG(0x0605F6E8) void f_0605F6E8(void)
   if (iVar1 == 0) {
     x002_flag_set(0x453);
     x002_flag_clear(0x301);
-    x012_ai_return_home_ex(0x4300000,-1,0x4300000,1,in_pr,unaff_r9);
+    x012_ai_return_home_ex(0x4300000,-1,0x4300000,1);
     x012_occ_clear();
     a3 = 0x300000;
     a2 = 0x4500000;

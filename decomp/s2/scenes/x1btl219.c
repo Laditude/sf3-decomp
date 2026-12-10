@@ -493,7 +493,7 @@ ORIG(0x0605F198) bool f_0605F198(undefined4 param_1)
 {
   int iVar1;
   
-  ((s32 (*)())f_0605EDD4)();
+  ((s32 (*)())f_0605EDD4)(param_1);   /* 2026-12-08 (wc1): the original passes its own r4 on (mov r4,r8 sits in the delay slot, r4 untouched); f_0605EDD4 reads it */
   iVar1 = f_0605EDB4(param_1);
   return iVar1 == 0;
 }
