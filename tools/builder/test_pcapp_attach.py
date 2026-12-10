@@ -110,6 +110,16 @@ assert req('GET', '/api/job')[0] == 200
 st, a = req('POST', '/api/job/cancel', {})
 assert st == 200
 
+# pcapp's state: GET /api/pc/state and POST /api/pc/open-install carry `installed`; /api/state's platforms.pc follows it (Next on a PC card:
+# false goes to Install, true to Mods, in static/js/build/view.js)
+assert req('GET', '/api/pc/state') == (200, {'installed': False, 'install': None})
+assert req('POST', '/api/pc/open-install', {'installed': True}) == (200, {'installed': True, 'install': None})
+assert req('GET', '/api/pc/state')[1]['installed'] is True and req('GET', '/api/state')[1]['platforms']['pc']['installed'] is True
+assert req('POST', '/api/pc/open-install', {'installed': True}, token=False)[0] == 403
+assert req('POST', '/api/pc/open-install', {'installed': False})[1]['installed'] is False
+_v = open(os.path.join(server.app_paths.STATIC, 'js', 'build', 'view.js'), encoding='utf-8').read()
+assert "!store.pcInstalled()) { location.hash = '#install'" in _v and 'store.refreshPc()' in _v
+
 # the pick falls back to the hook when tkinter is missing; no hook: the clear message as before
 real_tk = sys.modules.get('tkinter', 0)
 sys.modules['tkinter'] = None                      # import tkinter raises ImportError

@@ -2,7 +2,7 @@
 // the plan the server works out for that choice, what's selected in the tree, and the build job.
 // Views listen for events: 'catalog', 'selection', 'plan', 'selected', 'discs', 'job'.
 
-import { api, post } from './api.js';
+import { api, post, get, setPcStateHook } from './api.js';
 import { setPlatform, setAvailable } from './platform.js';
 import { debounce } from './dom.js';
 import { t } from './wording.js';
@@ -35,6 +35,18 @@ export const store = {
   emit(evt, data) { (listeners[evt] || []).forEach(fn => fn(data)); },
 
   item(id) { return this.catalog && this.catalog.items[id]; },
+  // pcapp's own state (docs/BUILDER_GUIDE.md "The SF3PC attach contract"): installed is false until the PC install exists
+  pcInstalled() { return !!(this.platforms.pc && this.platforms.pc.installed); },
+  notePcState(s) {
+    if (!s || typeof s.installed !== 'boolean' || !this.platforms.pc) return;
+    const was = this.pcInstalled();
+    this.platforms.pc = Object.assign({}, this.platforms.pc, s);
+    if (was !== s.installed) this.emit('platforms');
+  },
+  async refreshPc() {                          // re-read GET /api/pc/state; a pcapp without that route leaves the state as it was
+    if (!this.pcAvailable()) return;
+    try { this.notePcState(await get('/api/pc/state')); } catch (e) { /* keep what /api/state said */ }
+  },
   pcAvailable() { return !!(this.platforms.pc && this.platforms.pc.available); },
   templates() {
     return Object.values(this.catalog.items).filter(m => m.kind === 'template')
@@ -416,3 +428,5 @@ export const store = {
     return this.discs;
   },
 };
+
+setPcStateHook(s => store.notePcState(s));

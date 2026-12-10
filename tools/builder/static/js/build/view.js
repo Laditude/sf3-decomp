@@ -66,7 +66,8 @@ export function mountBuild(view) {
     const ev = new CustomEvent('sf3:pc-next', { cancelable: true, detail: { template: store.template, platform: 'pc', discs, text_language: textLanguage().code, voice_language: store.voiceLanguage() } });
     if (window.dispatchEvent(ev)) toast(t('ui.steps.the_pc_setup_continues_in_the_sf3pc'));
   }
-  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcAvailable()) return pcNext(); const list = steps(), i = list.findIndex(s => s.id === step); const n = list[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
+  // IA5 "A)": with pcapp attached, Next on a PC card goes to the Install tab while nothing is installed, to Mods once there is an install
+  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcAvailable()) return pcNext(); if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcInstalled()) { location.hash = '#install'; return; } const list = steps(), i = list.findIndex(s => s.id === step); const n = list[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
 
   // the step the address names (or the last one used, or the first)
   function fromAddress() {
@@ -111,6 +112,7 @@ export function mountBuild(view) {
     prev.hidden = i === 0;
     next.hidden = i === list.length - 1;
     if (changed && parts[step].onShow) parts[step].onShow();
+    if (changed && step === 'link') store.refreshPc();          // Next on a PC card follows pcapp's installed flag: read it again on coming back
     // one tab stop to start with: the page's heading
     if (changed && started) title.focus({ preventScroll: true });
     started = true;

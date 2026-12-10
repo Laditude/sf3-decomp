@@ -4,6 +4,9 @@
 import { t } from './wording.js';
 // the server makes one token per run and puts it in index.html; every POST carries it (a POST without it is refused)
 const token = () => { const m = document.querySelector('meta[name="sf3-token"]'); return m ? m.content : ''; };
+// the store's hook: any /api/pc/ answer that carries pcapp's state ({installed: bool, ...}) updates platforms.pc (Next on a PC card follows it)
+let pcStateHook = null;
+export const setPcStateHook = fn => { pcStateHook = fn; };
 async function call(method, path, body) {
   const r = await fetch(path, {
     method,
@@ -12,6 +15,7 @@ async function call(method, path, body) {
   });
   let data = null;
   try { data = await r.json(); } catch (e) { /* empty */ }
+  if (data && typeof data.installed === 'boolean' && path.startsWith('/api/pc/') && pcStateHook) pcStateHook(data);       // pcapp answered with its state
   if (!r.ok) throw new Error((data && data.error) || t('ui.app.the_builder_answered_status', { status: r.status }));
   return data;
 }
