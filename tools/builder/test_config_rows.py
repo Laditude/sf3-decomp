@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 86 and len({r['key'] for r in rows}) == 86
+assert len(rows) == 89 and len({r['key'] for r in rows}) == 89
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -43,14 +43,14 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 
 # the agreed mockup: the Saturn page has 67 rows (the PC's 19 are hidden), by group as screenshot 9 shows
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 67 and len(rows) - len(sat) == 19
+assert len(sat) == 67 and len(rows) - len(sat) == 22
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [6, 16, 9, 18, 10, 1, 2, 5], by
+assert [by[c] for c in cats] == [6, 16, 9, 18, 10, 1, 2, 5], by   # the Saturn's rows; the 3 rows added 10 Dec are PC-only
 sound = [r for r in sat if r['cat'] == 'sound']
 assert collections.Counter(r['group'] for r in sound) == {'channels': 6, 'map_music': 4}
 # Enhanced is dropped (OS2): no row or text names it
 for k, v in W.items():
-    if k.startswith('ui.config.'): assert 'nhanced' not in v, k
+    if k.startswith('ui.config.'): assert 'Enhanced' not in v, k   # the preset is dropped; fps's help says the enhanced 3D drawing
 
 # the Saturn's "In game" check: a Menu row is on the options pages 1 and 2; of the others only the items on page 3 are (decomp/include/config_page.h
 # CFG_HAS_CURSOR .. CFG_HAS_TOWN_*), whatever the 25 Nov table said (Enemy Movement Speed is build-time only)
@@ -81,3 +81,21 @@ off = catalog.default_on(cat, it['definitive'])
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': [], 'disabled': ['tp-difficulty-options-and-sound-test']}, env)
 assert 'tp-difficulty-options-and-sound-test' not in p['on'] and 'menu-difficulty' not in p['locked'], 'alone it is an ordinary row'
 print('OK')
+
+# 10 Dec 2026, PC Native's corrections: the PC's own rows follow sf3pc.ini (key, default, values), no placeholder defaults
+pcr = {r['key']: r for r in rows if r['kind'] == 'pc'}
+assert len(pcr) == 22 and not any(r.get('placeholder_default') for r in pcr.values())
+KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
+        'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
+        'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate'}
+assert {k: r['pc_key'] for k, r in pcr.items() if r.get('pc_key')} == KEYS
+assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts', 'text_font') if pcr[k].get('pc_key')], 'no ini key yet'
+assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'prompts', 'sound_test'], 'In development on PC'
+assert [r['key'] for r in rows if r.get('pc_later')] == ['widescreen'], 'fps is available now; Widescreen stays in development on PC'
+def dflt(k): r = pcr[k]; return r['pc_values'][int(r['d'])] if r.get('pc_values') else r['d']
+assert [dflt(k) for k in ('vol_master', 'vol_films', 'win_mode', 'out_scale', 'out_filter', 'fast_forward', 'tex_filter', 'fps', 'mesh')] == [100, 100, 'windowed', 'fit', 'sharp-bilinear', 'music', '0', '30', 'dots']
+assert pcr['int_res']['n'] == 8 and pcr['int_res']['d'] == 1 and pcr['crt']['t'] == 'toggle' and pcr['crt']['d'] is False and pcr['crt_str']['d'] == 60
+assert pcr['out_scale']['pc_values'] == ['integer', 'fit', 'stretch'] and pcr['win_mode']['pc_values'] == ['windowed', 'borderless', 'fullscreen']
+assert (pcr['vol_films']['group'], pcr['fast_forward']['group'], pcr['text_font']['group']) == ('mixer', 'mixer', 'messages')
+assert pcr['text_font']['n'] == 3 and pcr['text_font']['d'] == 1
+print('PC rows OK')
