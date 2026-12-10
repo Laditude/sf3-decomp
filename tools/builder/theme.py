@@ -22,7 +22,11 @@ import os, sys, struct, zlib, hashlib, json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERSION = 1
-GENERATOR = 1                    # bump when the cut or the font changes: the cache is keyed by it too
+GENERATOR = 2                    # bump when the cut or the font changes: the cache is keyed by it too (2: a font for each device scale, see FONT_SCALES)
+# (10 Dec 2026) the page draws one game pixel as k whole device pixels (k = 1 ... 6: build/config.js layout()). The font's outlines are grid-snapped to
+# the lines of THAT scale (fontttf.make_ttfs), one file each: sf3text.ttf is k = 2, the others sf3text_k<k>.ttf
+FONT_SCALES = (1, 2, 3, 4, 5, 6)
+font_file = lambda k: 'sf3text.ttf' if k == 2 else 'sf3text_k%d.ttf' % k
 HUES = 24
 
 
@@ -215,7 +219,8 @@ def make(disc_path, out_dir, src=None):
                 for y in range(h)]
         files[name + '.png'] = png(w, h, rows, 'RGBA')
     import fontttf
-    files['sf3text.ttf'] = fontttf.make_ttf(base_font(src['X5']))
+    for k, data in fontttf.make_ttfs(base_font(src['X5']), FONT_SCALES).items():
+        files[font_file(k)] = data
     for n, d in files.items():
         tmp = os.path.join(out_dir, n + '.tmp')
         with open(tmp, 'wb') as f:
@@ -226,7 +231,7 @@ def make(disc_path, out_dir, src=None):
     fill = sprite_rgb(tp[7])
     man = {
         'version': VERSION, 'ready': True, 'disc': source_hash(src), 'dir': os.path.abspath(out_dir),
-        'font': {'family': 'SF3 Text', 'url': '/theme/sf3text.ttf'},
+        'font': {'family': 'SF3 Text', 'url': '/theme/sf3text.ttf', 'scales': {str(k): '/theme/' + font_file(k) for k in FONT_SCALES}},
         'frame': {'url': '/theme/frame9.png', 'slice': [8, 8, 8, 8], 'index_url': '/theme/frame9_index.png'},
         'body': {'url': '/theme/body.png', 'index_url': '/theme/body_index.png'},
         'track': {'url': '/theme/track.png', 'cap': [4, 4]},

@@ -59,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -298,6 +298,61 @@ def roots():
     return r
 
 
+# ---- editions (10 Dec 2026, the owner: Base | Definitive | Enhanced, then each edition's four single-scenario discs)
+# `preset_of` (Enhanced): a template that is another template's build with its own defaults. It takes the base's discs, scenarios, accepts,
+# includes, excludes, targets, recipe, limits, status, save target and the like (what the file leaves out), and its `defaults` are the base's
+# plus its own, so everything that tests "is this the Definitive" tests `base_template(t)`. Its name, summary, description, order and
+# output_name stay its own (wording.xlsx item.<id>.*). The Base edition (`base-edition`) is a template of its own, not a preset: it leaves out
+# Core items the Definitive locks, through its own `excludes` (unavailable_for: an excluded Core item is not on and cannot be ticked).
+# The edition standalones are generated, not written twice: <edition>-s1 ... -pd copy the Definitive's single-scenario template and take
+# `standalone_of` = the edition (excludes of both, defaults of both), so the catalog check compares them as for the Definitive's own.
+PRESET_TAKES = ('discs', 'disc_forms', 'accepts', 'includes', 'excludes', 'targets', 'target', 'recipe', 'limits', 'status', 'save_target',
+                'scenarios', 'fixed_cast', 'multi_campaign', 'setting_ranges', 'target_notes', 'cart_only', 'cart_safe_without', 'developer', 'default_off')
+EDITIONS = ('base-edition', 'enhanced')                      # the editions with single-scenario discs besides the Definitive's own
+STANDALONE_SCENARIOS = ('s1', 's2', 's3', 'pd')
+
+
+def base_template(t):
+    """the id of the template whose build T is: its `preset_of` (Enhanced -> definitive), else its own id"""
+    return t.get('preset_of') or t['id']
+
+
+def derive_templates(items, problems):
+    import copy
+    for m in list(items.values()):
+        b = m.get('preset_of')
+        if m['kind'] != 'template' or not b: continue
+        if b not in items or items[b]['kind'] != 'template':
+            problems.append(f'{m["_file"]}: preset_of names {b}, which is not a template in the catalog'); continue
+        src = items[b]
+        for k in PRESET_TAKES:
+            if k in src: m[k] = copy.deepcopy(src[k])
+        m['defaults'] = list(dict.fromkeys(list(src['defaults']) + list(m['defaults'])))
+        m['targets'] = list(src['targets'])
+    for ed in EDITIONS:
+        e = items.get(ed)
+        if not e: continue
+        for sc in STANDALONE_SCENARIOS:
+            src = items.get(f'definitive-{sc}')
+            if not src: continue
+            g = copy.deepcopy(src)
+            g['id'] = f'{ed}-{sc}'
+            g['standalone_of'] = ed
+            g['_file'] = f'generated:{g["id"]}'
+            g['order'] = e['order'] + 1 + STANDALONE_SCENARIOS.index(sc) / 10
+            g['excludes'] = list(dict.fromkeys(list(src['excludes']) + list(e['excludes'])))
+            g['defaults'] = list(dict.fromkeys(list(src['defaults']) + list(e['defaults'])))
+            g['name'] = wording.t('template.standalone_name', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
+            g['summary'] = wording.t('template.standalone_summary', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
+            g['description'] = g['summary']
+            g['changes'] = []
+            g['output_name'] = wording.t('template.standalone_output', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
+            if ed == 'enhanced': g['preset_of'] = src['id']
+            g['default'] = False
+            items[g['id']] = g
+
+
+
 def load():
     items, folders, problems = {}, {}, []
     opts = option_names()
@@ -337,6 +392,7 @@ def load():
                 m['_user'] = user
                 m['_dir'] = d
                 items[m['id']] = m
+    derive_templates(items, problems)
     for m in items.values():                # developer items: in a developer folder, or marked
         m['developer'] = bool(m.get('developer')) or any(
             folders.get(tuple(m['category'][:i + 1]), {}).get('developer') for i in range(len(m['category'])))
@@ -398,7 +454,7 @@ def load():
 
 
 CONFIG_FILE = os.path.join(app_paths.APP_DIR, 'data', 'config_rows.json')
-CONFIG_KINDS = ('menu', 'feature', 'pc', 'preset')
+CONFIG_KINDS = ('menu', 'feature', 'pc', 'preset', 'own')      # own (10 Dec 2026): a row of the page's own on both platforms, no item (the Colours window's, In development)
 CONFIG_TYPES = ('toggle', 'list', 'slider', 'action', 'info')
 
 
@@ -1849,7 +1905,7 @@ def plan(cat, sel, env):
         if 'spells' not in order: order.append('spells')
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
-        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive',) else 0
+        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or base_template(template) in ('definitive', 'base-edition') else 0
         sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))

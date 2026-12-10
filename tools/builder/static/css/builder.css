@@ -508,7 +508,7 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .lf-voice-h { font-size: 12.5px; color: var(--text-2); }
 .lf-voice-c { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 .lf-voice .lf-detail { flex: 1 1 100%; }
-.lf-voice.off { opacity: .55; }
+.lf-voice.off { opacity: .85; }    /* (10 Dec 2026) legible while greyed: .55 made the voice options all but vanish in the light theme */
 .lf-tight { margin-bottom: 10px; }
 .lf-label .lf-inline { margin: 0; flex: 1 1 200px; min-width: 0; }
 .tpl-note { margin-top: 14px; color: var(--text-2); }
@@ -809,9 +809,11 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 /* ---- the game's look: the theme generator's frame, body, slider, cursor, text colours and font (all CSS variables set by sf3theme.js) ---- */
 .cfgb.sf3 { text-rendering: geometricPrecision; /* the game font's advances at every zoom (at 1.5x or 2.5x the browser rounded them wider: labels and the search hint overran their boxes) */ --cur: var(--sf3-cur-line); font: 16px/14px var(--sf3-font), system-ui, sans-serif; color: var(--sf3-text); image-rendering: pixelated; }
 .cfgb.sf3 .cfgb-app { gap: 2px; font-size: 16px; line-height: 14px; }
-.cfgb.sf3 .t { font-family: var(--sf3-font), system-ui, sans-serif; font-size: 16px; line-height: 14px; font-weight: 400; letter-spacing: 0; text-decoration: none;
-  text-shadow: -1px 0 var(--sf3-text-outline), 1px 0 var(--sf3-text-outline), 0 -1px var(--sf3-text-outline), 0 1px var(--sf3-text-outline), 1px 1px 0 var(--sf3-text-shadow); }
-.cfgb.sf3.noshadow .t { text-shadow: -1px 0 var(--sf3-text-outline), 1px 0 var(--sf3-text-outline), 0 -1px var(--sf3-text-outline), 0 1px var(--sf3-text-outline); }
+.cfgb.sf3 .t { font-family: var(--sf3-font), system-ui, sans-serif; font-size: 16px; line-height: 14px; font-weight: 400; letter-spacing: 0; text-decoration: none; font-kerning: none; font-synthesis: none; font-variant-ligatures: none;
+  /* (10 Dec 2026) the Text Font (d), "traced, grid-snapped": its diagonals already carry the game's faint edge dots as real coverage, so the page adds NO faint ring round
+     the letters (the four 1 px copies at 22 % made every letter soft); the Message Shadow is the glyph's own shape one game pixel down and right */
+  text-shadow: 1px 1px 0 var(--sf3-text-shadow); }
+.cfgb.sf3.noshadow .t { text-shadow: none; }
 .cfgb.sf3 .c-w { color: var(--sf3-text); font-weight: 400; } .cfgb.sf3 .c-l { color: color-mix(in srgb, var(--sf3-text) 78%, transparent); }
 .cfgb.sf3 .c-d { color: var(--sf3-dim); } .cfgb.sf3 .c-h { color: var(--sf3-heading); font-weight: 400; } .cfgb.sf3 .c-g { color: var(--sf3-tag); }
 .cfgb.sf3 .c-y { color: var(--sf3-keys); font-weight: 400; } .cfgb.sf3 .c-o { color: var(--sf3-dev); } .cfgb.sf3 .c-pc { color: var(--sf3-pc); }
@@ -827,9 +829,9 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .cfgb.sf3 .seg { gap: 6px; }
 .cfgb.sf3 .sb { padding: 1px 4px; height: 16px; border: 0; border-radius: 0; background: none; }
 .cfgb.sf3 .sb:hover, .cfgb.sf3 .sb.on { background: none; }
-.cfgb.sf3 .b-rail { width: max-content; min-width: 158px; padding: 2px; }       /* the mockup's 158 px; wider only when a label and its count need it (the count stays in the window) */
-.cfgb.sf3 .rb > .t, .cfgb.sf3 .rb .rc { flex: none; }
-.cfgb.sf3 .rb .rc { min-width: 0; }
+.cfgb.sf3 .b-rail { width: 158px; min-width: 0; padding: 2px; }       /* the mockup's 158 px, fixed (10 Dec 2026): the counts sit in a column of their own, right-aligned inside the window, never pushed out by a long label */
+.cfgb.sf3 .rb > .t { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.cfgb.sf3 .rb .rc { flex: none; width: 16px; min-width: 0; text-align: right; }       /* room for two digits (the game's digits are 8 px wide) */
 .cfgb.sf3 .cfgb-app.narrow .b-rail { width: auto; min-width: 0; }      /* (the mockup: a narrow window's rail is the full width) */
 .cfgb.sf3 .rb { height: 16px; padding: 1px 4px; margin: 4px 0; border: 0; border-radius: 0; background: none !important; }
 .cfgb.sf3 .b-main { padding: 0 6px 6px; }
@@ -846,7 +848,7 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .cfgb.sf3 .bc { gap: 6px; }
 .cfgb.sf3 .bc .t { margin-top: 0; }
 .cfgb.sf3 .tg { gap: 4px; height: 16px; }
-.cfgb.sf3 .sl > .tr { top: 4px; height: 8px; border-radius: 0; background: none; border-style: solid; border-width: 0 calc(var(--sf3-track-cap) * 1px); border-image: var(--sf3-track) 0 var(--sf3-track-cap) fill / 0 calc(var(--sf3-track-cap) * 1px) / 0 stretch; image-rendering: pixelated; left: 0; right: 0; }
+.cfgb.sf3 .sl > .tr { top: 4px; height: 8px; border-radius: 0; background: none; border-style: solid; border-width: 0 calc(var(--sf3-track-cap) * 1px); border-image: var(--sf3-track) 0 var(--sf3-track-slice, var(--sf3-track-cap)) fill / 0 calc(var(--sf3-track-cap) * 1px) / 0 stretch; image-rendering: pixelated; left: 0; right: 0; }
 .cfgb.sf3 .sl > .kn { border-radius: 0; box-shadow: none; background: var(--sf3-knob) no-repeat 0 0; image-rendering: pixelated; }
 .cfgb.sf3 .val { min-width: 30px; }
 .cfgb.sf3 .dd, .cfgb.sf3 .box { gap: 4px; padding: 1px 4px; border: 1px solid var(--sf3-edge); border-radius: 0; box-shadow: 0 0 0 1px #000; background: rgba(0,0,0,.35); }
@@ -873,8 +875,15 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .view-config .wiz-page { padding-top: 16px; }
 /* the Config step is far taller than the window: its page scrolls at every width, not only under 1180 px (pgm1, 10 Dec 2026: it spilled over the footer) */
 .wiz-page[data-step="config"], .view-config .wiz-page { overflow: auto; }
-/* the Saturn's templates: the Definitive over two rows on the left, the four single scenarios 2 x 2 beside it (the PC's section keeps its one row) */
-.tiles-sat .tile.big { grid-row: span 2; aspect-ratio: auto; background-size: cover; }
+/* the editions (10 Dec 2026): three portrait cards in a row (Saturn: Base | Definitive | Enhanced; PC: Definitive | Enhanced). Once one is
+   chosen on the Saturn it spans two rows and the four single-scenario cards take the two columns the others left, two rows each */
+.tiles-ed, .tiles-pc { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles-ed .tile.big, .tiles-pc .tile.big { grid-column: auto; aspect-ratio: 2 / 3; background-size: cover; background-position: center; }
+.tiles-ed.open .tile.big { aspect-ratio: auto; }
+.tiles-ed .tile.sc { aspect-ratio: 4 / 3; background-size: cover; }
+.tile.chosen { border-color: var(--gold-line); box-shadow: 0 0 0 1px var(--gold-line); }
+.tiles-dev { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; }
+.tpl-hint { margin: 8px 0 0; }
 
 /* PC page modules' mount points (10 Dec 2026): an empty point takes no room; the app bar's chip sits beside the job chip */
 .mp:empty { display: none; }

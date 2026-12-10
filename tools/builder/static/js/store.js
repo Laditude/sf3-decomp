@@ -55,6 +55,8 @@ export const store = {
   showDeveloper() { return !!(this.settings && this.settings.show_developer); },
   setShowDeveloper(on) { return this.saveSettings({ show_developer: !!on }).then(() => { this.emit('developer'); this.refreshPlan(true); }); },
   templateItem() { return this.item(this.template); },
+  // (10 Dec 2026) the template whose build ID is: its `preset_of` (Enhanced -> definitive), else itself. Every rule about the edition's BUILD (PC, the Definitive's platform rules) tests this
+  templateBase(id) { const m = this.item(id); return (m && m.preset_of) || id; },
 
   // SEL (a saved selection's form) becomes the page's choice for PLATFORM (a template to keep: FORCETEMPLATE)
   _adopt(sel, platform, forceTemplate) {
@@ -73,7 +75,7 @@ export const store = {
     const saved = OLD_IDS[saved0] || saved0;
     const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
     this.template = forceTemplate && this.item(forceTemplate) ? forceTemplate : this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
-    this.platform = platform === 'pc' && this.template === 'definitive' ? 'pc' : 'saturn';
+    this.platform = platform === 'pc' && this.templateBase(this.template) === 'definitive' ? 'pc' : 'saturn';
     setPlatform(this.platform);
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);
     this.seenBy = renamed(sel.defaults_seen_by_template);

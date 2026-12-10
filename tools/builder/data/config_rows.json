@@ -1,6 +1,6 @@
 {
  "format": 1,
- "cats": [{"id": "text", "icon": "edit"}, {"id": "battle", "icon": "skull"}, {"id": "camera", "icon": "map"}, {"id": "ui", "icon": "layers"}, {"id": "sound", "icon": "music"}, {"id": "display", "icon": "sliders"}, {"id": "input", "icon": "user"}, {"id": "preset", "icon": "box"}],
+ "cats": [{"id": "text", "icon": "edit"}, {"id": "colours", "icon": "sliders"}, {"id": "battle", "icon": "skull"}, {"id": "camera", "icon": "map"}, {"id": "ui", "icon": "layers"}, {"id": "sound", "icon": "music"}, {"id": "display", "icon": "sliders"}, {"id": "input", "icon": "user"}, {"id": "preset", "icon": "box"}],
  "rows": [
   {"key": "msg_speed", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-message-speed", "game": [1, 1], "t": "list", "n": 5, "d": 1, "start_switch": "CFG_START_MSG_SPEED", "o": 2},
   {"key": "msg_shadow", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-message-shadow", "game": [1, 1], "t": "toggle", "d": true, "start_switch": "CFG_START_MSG_SHADOW", "o": true},
@@ -86,6 +86,10 @@
   {"key": "prompts", "cat": "input", "group": "controls", "kind": "pc", "pc_only": true, "status": "planned", "game": [0, 1], "t": "list", "n": 4, "d": 0},
   {"key": "colour_blind", "cat": "input", "group": "access", "kind": "feature", "item": "colour-blind-colours", "game": [1, 1]},
   {"key": "reduced_flash", "cat": "input", "group": "access", "kind": "feature", "item": "elbesems-light", "game": [0, 1]},
+  {"key": "colour_s1", "cat": "colours", "group": "colours", "kind": "own", "status": "planned", "game": [0, 0], "t": "slider", "range": [0, 23, 1], "d": 12},
+  {"key": "colour_s2", "cat": "colours", "group": "colours", "kind": "own", "status": "planned", "game": [0, 0], "t": "slider", "range": [0, 23, 1], "d": 12},
+  {"key": "colour_s3", "cat": "colours", "group": "colours", "kind": "own", "status": "planned", "game": [0, 0], "t": "slider", "range": [0, 23, 1], "d": 12},
+  {"key": "colour_pd", "cat": "colours", "group": "colours", "kind": "own", "status": "planned", "game": [0, 0], "t": "slider", "range": [0, 23, 1], "d": 12},
   {"key": "preset", "cat": "preset", "group": "preset", "kind": "preset", "game": [0, 0]},
   {"key": "bugfix", "cat": "preset", "group": "preset", "kind": "preset", "game": [0, 0]},
   {"key": "reset_page", "cat": "preset", "group": "reset", "kind": "preset", "game": [0, 0]},
