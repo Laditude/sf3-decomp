@@ -881,11 +881,15 @@ def build(copy, what, out, opt=False, files=None):
     cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'scenes.py'), 'build'] + \
           ([] if what == 'S3' else ['--disc', what]) + list(files or [])
     rc = run(cmd, os.path.join(out, 'build.log'), extra)
-    if opt and what != 'S3' and files:               # the given files relinked one by one (a failure as --all's: listed
+    # (8 Dec 2026, dcp10) S3 relinks like the other discs: every file that relinks, whatever the packing kept (before: only
+    # the files whose packed build kept functions original, so the Definitive's S3 files carried the 68-byte block-move TAIL
+    # and X1DREAM's 268 bytes of dead original code). A file the relink refuses stays the packed build. S1, S2 and PD only
+    # with the switches (`--opt`: the option-off builds are the nightly's packed ones)
+    if (opt or what == 'S3') and files:              # the given files relinked one by one (a failure as --all's: listed
         for f in files:                              # in its log, the packed build stays)
             run([sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), f, '--disc', what],
                 os.path.join(out, 'relink_' + f + '.log'), extra)
-    elif opt and what != 'S3':                       # and the relinked files (relink.py --all), as the images take
+    elif opt or what == 'S3':                        # and the relinked files (relink.py --all), as the images take
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), '--all', '--disc', what]
         rr = run(cmd, os.path.join(out, 'relink.log'), extra)
         # (sync4b, 27 Nov 2026) files whose packed build refused because a function carrying switch code found no place
@@ -904,10 +908,8 @@ def build(copy, what, out, opt=False, files=None):
                 rc = 0
         rc = rr or rc
     if what == 'S3' and not rc:                      # (24 Nov 2026, O17) S3's files whose packed build keeps functions
-        for n in kept_files(out):                    # original: relinked (s3_scene())
-            cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), n, '--out',
-                   os.path.join(out, 'relink', n)]
-            if run(cmd, os.path.join(out, 'relink_' + n + '.log'), extra): print(f'{n}: kept functions original, not relinked')
+        for n in kept_files(out):                    # original must be relinked (s3_scene()); the --all above did it
+            if not os.path.isfile(os.path.join(out, 'relink', n)): print(f'{n}: kept functions original, not relinked')
     if opt and not rc and not files: stamp(out)
     return rc
 
@@ -3464,12 +3466,19 @@ def all_s3_scenes(rep):
     # (26 Nov 2026) a file the packing keeps functions of original (S3 X1HNEND2's 0x0605E32C, with every switch off too):
     # relinked from the same build, as `new S3` and the switch-off images take such files (O17); one that can't be stops
     got = {n + '.BIN': os.path.join(out, n + '.BIN') for n in names}
-    for f in kept_files(out):
+    # (8 Dec 2026, dcp10) every file relinked as `new S3` does (the packed build keeps the block-move TAIL and X1DREAM's dead 268
+    # bytes); the packed build stays only where the relink refuses and the packing kept no function original
+    keep = set(kept_files(out))
+    for f in sorted(got):
         r = os.path.join(out, 'relink', f)
-        if run([sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink.py'), f, '--out', r],
-               os.path.join(out, 'relink_' + f + '.log'), {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE,
-                                                           'HYBRID_EXTRA_CFLAGS': flags}) or not os.path.isfile(r):
-            sys.exit(f'S3\'s scene file {f} with the switches keeps original code (no room) and was not relinked: {out}')
+        rc = run([sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink.py'), f, '--out', r],
+                 os.path.join(out, 'relink_' + f + '.log'), {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE,
+                                                             'HYBRID_EXTRA_CFLAGS': flags})
+        if rc or not os.path.isfile(r):
+            if f in keep:
+                sys.exit(f"S3's scene file {f} with the switches keeps original code (no room) and was not relinked: {out}")
+            print(f'{f}: with the switches not relinked, the packed build ships', flush=True)
+            continue
         got[f] = r
     lack = [n for n, p in got.items() if not os.path.isfile(p)]
     if lack: sys.exit(f'S3\'s scene files not built: {lack} ({log})')
