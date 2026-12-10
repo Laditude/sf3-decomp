@@ -1726,7 +1726,7 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
     if (!buf) return -1;
     *(u32 *)(GS + 12) = *(u32 *)(buf + 24);
     GS[0xF4] = g[0xF4];
-    GS[0xF5] = g[0xF5];
+    GS[0xF5] = OPT(SCENARIO_COLOURS) ? BANK_START_COLOUR(BANK_ACTIVE) : g[0xF5];   /* (PWC1, WC3 A: an import takes the new scenario's own colour) */
     GS[0xF6] = g[0xF6];
     GS[0xF7] = g[0xF7];
     GS[0xF8] = g[0xF8];

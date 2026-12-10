@@ -495,6 +495,17 @@ typedef struct {
     u8 depot[256];          /* X002's counts: a nibble per item, a byte from 150 on for row flag 0x80 */
 } BankStore;
 
+/* (PWC1) the colour[] field is in the block: with OPT_SCENARIO_COLOURS on the Saturn, always on the PC (OPT(SCENARIO_COLOURS) chooses at
+ * run time, as OPT(BANK_BATTLES) chooses the fields of its layouts) */
+#ifdef PLATFORM_PC
+#define BANK_COLOURS        1
+#else
+#define BANK_COLOURS        OPT_SCENARIO_COLOURS
+#endif
+/* a scenario's own start colour (OPT_CFG_START_WIN_COLOUR_<scenario>, the builder's Colours rows; 12 on every original disc) */
+#define BANK_START_COLOUR(b) ((b) == BANK_S1 ? OPT(CFG_START_WIN_COLOUR_S1) : (b) == BANK_S2 ? OPT(CFG_START_WIN_COLOUR_S2) \
+                              : (b) == BANK_PD ? OPT(CFG_START_WIN_COLOUR_PD) : OPT(CFG_START_WIN_COLOUR_S3))
+
 /* what the layer keeps between scenes, saved with the game (the save's campaign block, docs/SAVE_FORMAT.md 3.3) */
 typedef struct {
     u8 version;                             /* BANK_CAMPAIGN_VERSION */
@@ -521,7 +532,15 @@ typedef struct {
     u8 story[BANK_COUNT][BANK_STORY_BYTES]; /* each bank's flags 0x400-0xFFF while inactive */
 #endif
     BankStore store[BANK_STORES];
+#if BANK_COLOURS
+    u8 colour[BANK_COUNT];                  /* (PWC1, OPT_SCENARIO_COLOURS) each INACTIVE bank's Window Colour (game state +0xF5); the active
+                                             * bank's is the live byte. Last, so a block of the layout before is a prefix: su_camp reads it
+                                             * with these bytes 0xFF, which bank_after_load fills with the file's own colour. To widen it to
+                                             * more window settings (+0xF6 brightness, +0xF8 shadow, +0xF9 transparency) make this a
+                                             * struct BankWindow {u8 colour, bright, shadow, trans} and swap it in colour_switch */
+#endif
 } BankCampaign;
+#define BANK_COLOUR_BYTES   (BANK_COLOURS ? BANK_COUNT : 0)
 
 #ifdef PLATFORM_PC
 #define BANK_CAMPAIGN_VERSION   (1 + OPT(BANK_BATTLES))   /* PC: one layout, so the version names the mode: 1 off, 2 and 3 the levels */
