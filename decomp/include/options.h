@@ -1458,18 +1458,11 @@
 #define OPT_SORT_HQ_BY_LEVEL 0
 #endif
 
-/* X039 x039_ts_marks / x039_ts_anim, X007 x007_map_look: Turn strip animations. The turn order strip's selection box is
- * pulsed as X003's box cursor (the transfer select icon of the HQ's party screen, x003_cursors: an 11-frame cycle through
- * the table 0x0603B5D8) and the corner arrows on the turn unit's cell flash at the rate of the arrows round a unit's
- * tile on the map. Needs TURN_ORDER_STRIP. The user, 26 Nov 2026 (round 41, R11). Catalog turn-strip-animations
- * (Quality of life) */
-#ifndef OPT_TURN_STRIP_ANIM
-#define OPT_TURN_STRIP_ANIM 0
-#endif
-#if OPT_TURN_STRIP_ANIM && !OPT_TURN_ORDER_STRIP
-#undef OPT_TURN_STRIP_ANIM       /* nothing to animate without the strip */
-#define OPT_TURN_STRIP_ANIM 0
-#endif
+/* X039 x039_ts_marks, X007 x007_map_look: the turn order strip's animation. The strip's selection box is pulsed as X003's box
+ * cursor (the transfer select icon of the HQ's party screen, x003_cursors: an 11-frame cycle through the table 0x0603B5D8) and
+ * the corner arrows on the turn unit's cell flash at the rate of the arrows round a unit's tile on the map. The user, 26 Nov
+ * 2026 (round 41, R11); 10 Dec 2026 (play notes, row 24): "This shouldn't be a separate mod, it should just be part of the Turn
+ * Strip item. Not even an option of it": it is part of TURN_ORDER_STRIP (there was a switch TURN_STRIP_ANIM until then) */
 
 /* X007 0x06058EB8 (x007_map_look), X006 0x060463B8 (x006_request_refresh), 0x06046E84 (x006_stream_init), 0x06046920
  * (x006_map_colours), 0x0604796C (x006_view_attrs), and five HELPERs in dead tails of X012's slots (x012_spell_ring 0x06077790,

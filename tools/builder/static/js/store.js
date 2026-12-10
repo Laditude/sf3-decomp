@@ -81,7 +81,7 @@ export const store = {
     for (const d of p.defaults || []) if (!seen.includes(d)) { seen.push(d); if (!this.enabledBy[p.id].includes(d)) this.enabledBy[p.id].push(d); }
     return this.enabledBy[p.id];
   },
-  // Core's unlocked items (Quality of life): on by default, the player can switch each off; the ones switched off are kept per template
+  // Core's unlocked items (Quality of life, and under Features since 10 Dec 2026): on by default, the player can switch each off; the ones switched off are kept per template
   disabled() { const p = this.templateItem(); if (!p) return []; return this.disabledBy[p.id] || (this.disabledBy[p.id] = []); },
   isOptionalCore(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.optional_core && !m.built_in); },
   setOptional(id, on) {
@@ -100,13 +100,17 @@ export const store = {
   autoOff(id) { const p = this.currentPlan(); return (p && p.auto_off && p.auto_off[id]) || ''; },
   // a Core entry for a disc or the translation patch folder that isn't linked (the tree leaves it out)
   notLinked(id) { const p = this.currentPlan(); return !!(p && (p.not_linked || []).includes(id)); },
+  // (10 Dec 2026, notes row 6) a Framework item the plan switched on because a chosen item needs it (plan.auto names why): on and
+  // fixed while it is needed, as an Extension is; ticked by hand (the asset library case) it is an ordinary choice
+  isAutoFramework(id) { const m = this.item(id); return !!(m && m.framework && this.autoReason(id) && !this.isBuiltIn(id)); },
   isOn(id) {
     const p = this.templateItem();
+    if (this.isAutoFramework(id)) return true;
     if (this.isOptionalCore(id)) return !!p && p.accepts !== 'none' && !this.why(id) && !this.notLinked(id) && !this.autoOff(id) && !this.disabled().includes(id);
     if (this.isCore(id) && !this.isBuiltIn(id)) { const pl = this.currentPlan(); return !!(pl && pl.on.includes(id)); }
     return this.isBuiltIn(id) || (!!p && ((p.includes || []).includes(id) || (p.accepts !== 'none' && this.enabled().includes(id) && !this.why(id) && !this.notLinked(id))));
   },
-  isLocked(id) { const p = this.templateItem(); return this.isBuiltIn(id) || this.isCore(id) || (!!p && (p.includes || []).includes(id)); },
+  isLocked(id) { const p = this.templateItem(); return this.isBuiltIn(id) || this.isCore(id) || this.isAutoFramework(id) || (!!p && (p.includes || []).includes(id)); },
   // why the chosen template can't take this mod (from the plan), or ''
   why(id) { return (this.plan && this.plan.template === this.template && this.plan.unavailable && this.plan.unavailable[id]) || ''; },
   // the target chosen for the template: one of its targets

@@ -1,0 +1,65 @@
+{
+  "format": 2,
+  "id": "combat-fade-length",
+  "kind": "mod",
+  "status": "available",
+  "order": 58,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "COMBAT_FADE_PCT"
+  },
+  "settings": [
+    {
+      "id": "length",
+      "type": "choice",
+      "default": "p100",
+      "choices": [
+        {
+          "value": "p50"
+        },
+        {
+          "value": "p60"
+        },
+        {
+          "value": "p70"
+        },
+        {
+          "value": "p80"
+        },
+        {
+          "value": "p90"
+        },
+        {
+          "value": "p100"
+        }
+      ]
+    }
+  ],
+  "discs": [
+    "S3"
+  ],
+  "setting_switches": {
+    "length": {
+      "switch": "COMBAT_FADE_PCT",
+      "values": {
+        "p50": 50,
+        "p60": 60,
+        "p70": 70,
+        "p80": 80,
+        "p90": 90,
+        "p100": 100
+      }
+    }
+  },
+  "x-type": "Battle",
+  "x-decided": "2 Dec 2026 (the user, sheet LT1): \"B) as a builder option - but allow the user to choose between 50/60/70/80/90/100%\"; in chat: \"Small gains are good, with granular fade options I think everyone can be satisfied. This would be a Tweak mod though\". So a Tweak (not Core, not in the Definitive preset); 100% is the original length. 2 Dec 2026 (sheet LT2 \"A)\"): no preset sets it; 100% unless the player picks another. 10 Dec 2026 (the user's play notes, row 26): moved to Quality of life (it was a Tweak under Ease of use); off by default, the settings as they were.",
+  "x-open": "Combat only: the fades of the scripted scenes (battle-change path in x007_front_change, X008 town, X044, X046) and X014's mode-49 fades keep their length. The exit's fade-out is never under 8 steps (its four sound commands need 8 frames); at the lengths offered it is 10 to 20. Gain measured on 2 Dec 2026 at 50 %: entry about -16 dark V-blanks (S2 -15.4, S3 -16.6, S1 -3.3 in a noisy read-bound sample), exit S3 -22, S1 -2.3 and S2 -0.7 where the map read (item sheet or map file) ends right at the lit frame and so bounds the exit.",
+  "x-built": "1 Dec 2026: valued engine switch COMBAT_FADE_PCT (decomp/include/options.h: 0 or 100 = off, 50-100; the macro COMBAT_FADE(n, min) = round(n * pct / 100), at least min; the builder maps the setting length to it, setting_switches). Four fades, each step one V-blank (1ST s1st_fade_job 0x06013EB0; the last step is exactly the target colour at any length): X007 x007_battle 0x0605A1D0 entry fade-out s1st_fade_black / s1st_fade_white (115, 30), steps 15/18/21/24/27 at 50/60/70/80/90 %; X014 x014_scene entry fade-in (115, 20), 10/12/14/16/18; X007 x007_battle exit fade-out (115, 20) with a floor of 8, 10/12/14/16/18; X007 x007_map_return 0x060568B0 exit fade-in (115, 20), 10/12/14/16/18 (the function takes a second parameter only with the switch on, so a battle's start and a resumed battle keep 20). No sound call or read moves or is added. Off or 100: X007 and X014 byte-identical to main (fitcheck --ident). Tweak: in no preset, default p100. Proof: Work/runs/agents/2026-12-01_combatfade_handover.md.",
+  "default_off": true
+}

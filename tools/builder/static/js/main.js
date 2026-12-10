@@ -8,6 +8,7 @@ import { mountBuild } from './build/view.js';
 import { mountDiscs } from './pages/discs.js';
 import { mountEditors } from './pages/editors.js';
 import { mountRandomizer } from './pages/randomizer.js';
+import { mountCharacters } from './pages/characters.js';
 import { mountPatch } from './pages/patch.js';
 import { mountSettings } from './pages/settings.js';
 import { t, applyStatic } from './wording.js';
@@ -56,6 +57,7 @@ async function boot() {
   mountBuild($('view-build'));
   mountDiscs($('view-discs'));
   mountRandomizer($('view-randomizer'));
+  whenShown('characters', mountCharacters($('view-characters')));
   const refreshSettings = mountSettings($('view-settings'));
   whenShown('settings', refreshSettings);
   const refreshEditors = mountEditors($('view-editors'));

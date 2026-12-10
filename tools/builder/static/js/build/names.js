@@ -1,4 +1,4 @@
-// The Rename characters window (Core > Framework, 1 Dec 2026): a list of the playable characters of the scenarios the build holds, each with
+// The Rename characters window (Core > Framework, 1 Dec 2026; since 10 Dec 2026 also the Characters tab, pages/characters.js): a list of the playable characters of the scenarios the build holds, each with
 // its current name and a field for a new one. What fits is shown first (the limits come from the player's linked Scenario 3 image: its
 // font and its own names), the count and the width live while typing, and a name that breaks a limit is refused with the reason beside the
 // field (it is not kept). The names go into the item's setting "names" ({character id: name}), so they are saved with the choice, shown
@@ -61,6 +61,12 @@ export async function openNames(m, s) {
   d.addEventListener('cancel', () => d.close());
   document.body.append(d);
   d.showModal();
+  await renderNames(body, m, s);
+}
+
+// (10 Dec 2026, notes row 6) the editor itself, drawn into BODY: the window above uses it, and so does the Characters tab
+// (pages/characters.js; TAB: true: the item is switched on by the plan once a name is set, so no "item is off" note)
+export async function renderNames(body, m, s, tab) {
   let data;
   try { data = await api.rename(store.selection()); } catch (e) { data = { ok: false, why: e.message }; }
   if (!data.ok) {
@@ -70,7 +76,7 @@ export async function openNames(m, s) {
   const lim = data.limits;
   const names = Object.assign({}, ((store.modSettings[m.id] || {}).names) || {});
   const save = () => store.setSetting(m.id, s.id, Object.assign({}, names));
-  const on = () => !!(store.plan && (store.plan.on || []).includes(m.id));
+  const on = () => !!tab || !!(store.plan && (store.plan.on || []).includes(m.id));
   const rows = [], cells = new Map();
   const count = h('span', { class: 'muted small' });
   const offNote = h('div', { class: 'callout warn' }, icon('alert'), h('div', null, t('ui.rename.item_off')));

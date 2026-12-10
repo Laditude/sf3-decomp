@@ -58,7 +58,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
-          'keeps_fields', 'component_of', 'default_off', 'guest_characters',
+          'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
@@ -88,6 +88,7 @@ SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.
 CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
 SKILL_BLOCK = 544               # the Skill Tree's block (save_unified.h SU_SKILL_BLOCK: 4 + 540; tools/save_unified.py BLOCKS 'skill_tree')
 X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
+RENAME_ITEM = 'rename-characters'   # the hidden item behind the Characters tab (renames.py, static/js/pages/characters.js)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -103,7 +104,10 @@ def lock_state(folders, path):
     # its items are ordinary choices, though they sit under Core
     if not locked and any(folders.get(tuple(path[:i + 1]), {}).get('default_off') for i in range(len(path))):
         return False, False
-    return locked, bool(any(marks) and not locked)
+    # (10 Dec 2026, notes row 4) a section with "optional_core": true (Features) is Core's scope without Core's lock: its
+    # items are on by default and the player can switch each off, as Quality of life was under Core
+    scoped = any(marks) or any(folders.get(tuple(path[:i + 1]), {}).get('optional_core') for i in range(len(path)))
+    return locked, bool(scoped and not locked)
 
 
 def option_names():
@@ -333,6 +337,7 @@ def load():
             m['category'] = ['Mods'] + m['category']
     for m in items.values():                # Core: in a locked folder (always on; the player can't switch it off)
         m['core'], m['optional_core'] = lock_state(folders, m['category'])
+        if m.get('unlocked'): m['core'], m['optional_core'] = False, True           # (10 Dec 2026, notes row 1) in a locked folder, but optional and on by default (Leaders Speak in Unification)
         if m.get('default_off'): m['core'], m['optional_core'] = False, False       # an ordinary choice, off until ticked
         m['framework'] = any(folders.get(tuple(m['category'][:i + 1]), {}).get('framework') for i in range(len(m['category'])))
         m['extension'] = bool(m.get('auto'))
@@ -370,7 +375,7 @@ def load():
             problems.append(f'{m["_file"]}: its top folder {top[0]} is not a section (folder.json "section": true)')
         if m['extension'] and not m['core']:
             problems.append(f'{m["_file"]}: an Extension (it has "auto") belongs in Core')
-        if m['framework'] and (m['category'][0] != 'Core' or m['extension'] or m['core']):
+        if m['framework'] and (m['category'][0] != 'System' or m['extension'] or m['core']):
             problems.append(f'{m["_file"]}: a Framework item belongs in the Framework folder (unlocked, no "auto")')
     for m in items.values():
         for x in (m.get('setting_ranges') or {}):
@@ -1208,8 +1213,9 @@ def space_groups(cat, on, locked, settings):
     priority"; Ease of use, off by default, is part of it), the Extensions, the template's own items; [(item id,
     [switches])] of the optional sections' items that are on (Gaiden, Sync, Characters, Packages, Mods, Tweaks): the only
     items the code space advice names)"""
-    core = (cat.sections() or [('', 0)])[0][0]
-    keeps = lambda i: i in locked or cat.items[i]['section'] == core
+    # (10 Dec 2026, notes row 4) the sections that keep their place: System (Core's old name: locked) and Features (optional, on by default)
+    kept = {p[0] for p, meta in cat.folders.items() if len(p) == 1 and meta.get('section') and (meta.get('locked') or meta.get('optional_core'))}
+    keeps = lambda i: i in locked or cat.items[i]['section'] in kept
     sw = lambda i: item_switches(cat.items[i], (settings or {}).get(i))
     # (23 Nov 2026) and the off switches of the items not on (off_switches(): every template with code space takes mods);
     # an item on with off switches (the retail debug mode) is not named for turning off: its cost is a switch it removes
@@ -1524,6 +1530,13 @@ def plan(cat, sel, env):
         if ignored:
             issues.append({'level': 'info', 'text': wording.t('msg.plan.name_keeps_the_original_game_so', name=template["name"], ignored_note=wording.t('msg.plan.the_mod_you_ticked_isn_t') if len(ignored) == 1 else
                                                        wording.t('msg.plan.the_count_mods_you_ticked_aren', count=len(ignored)))})
+    # (10 Dec 2026, notes row 6) Rename characters is the Characters tab, not a row of the Mods tree: the hidden item that holds
+    # its names switches itself on as soon as a name is set
+    rn = ((sel.get('settings') or {}).get(RENAME_ITEM) or {}).get('names')
+    if rn and RENAME_ITEM in cat.items and RENAME_ITEM not in unavailable and RENAME_ITEM not in asked and RENAME_ITEM not in locked \
+            and template['accepts'] != 'none':
+        import renames
+        if renames.clean(rn): asked.append(RENAME_ITEM)
     on = locked + optional_on + [i for i in asked if i not in locked]
     auto = {}
     # Framework items (Core > Framework): on automatically when a chosen item requires one, as the Extensions are
@@ -1652,7 +1665,7 @@ def plan(cat, sel, env):
         limits[lim['id']] = dict(lim); order.append(lim['id'])
     settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), template['setting_ranges'].get(i))
                 for i in on}
-    if 'rename-characters' in on:          # (1 Dec 2026) the names the player chose: each must fit the font and the windows (renames.py)
+    if RENAME_ITEM in on:          # (1 Dec 2026) the names the player chose: each must fit the font and the windows (renames.py)
         import renames
         for who, why in renames.problems(settings['rename-characters'].get('names'), env.get('discs')):
             issues.append({'level': 'bad', 'item': 'rename-characters',
