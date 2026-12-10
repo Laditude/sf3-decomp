@@ -1937,7 +1937,7 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
 #define EMS_LEVEL           (OPT_ENEMY_MOVE_SPEED - 1)
 #define EMS_WALK            (OPT_ENEMY_MOVE_SPEED >= 2 && OPT_ENEMY_MOVE_SPEED <= 4)
 #define EMS_INSTANT         (OPT_ENEMY_MOVE_SPEED == 5)
-/* OPT_FAST_AUTO_CURSOR: the fast cursor, or with OPT_CONFIG_PAGE the game state's CFG_CURSOR (fast the default) */
+/* OPT_FAST_AUTO_CURSOR: the fast cursor, or with OPT_CONFIG_PAGE the game state's CFG_CURSOR (normal the default, 10 Dec 2026) */
 #if CFG_HAS_CURSOR
 #define FAC_FAST            CFG_FAST_CURSOR()
 #else
