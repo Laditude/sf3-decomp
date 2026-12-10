@@ -1867,6 +1867,17 @@ ORIG(0x0602AEE0) void x002_weather(s32 mode)
  * x039_town_song on the Saturn since 4 Dec 2026, x2s, which was a HELPER of this file at 0x0602AF60 in the dead tail of
  * x002_recompute's slot until X002's code region had no room for it with the Synchronology) */
 
+/* (the Start held after a soft reset, 10 Dec 2026) which files the reload lists. After a reset GS+0x102 is 0, so X032's list was asked
+ * for n 0 (SF3DEF and SFORCE3 files) and a Synchronology game (SF3SYNC_nn) was never found. The all-in-one's Continue asks the list for
+ * n 4 (x032.c SU_N, x032_list's third pass, SU_SYNC): the same guard here, so the newest save of any kind loads, and its file's campaign
+ * block (su_camp, inside su_load, which export 25 runs as the Continue's x032_fm_do does) puts the game back in the Synchronology's
+ * bank. Builds without the Synchronology ask GS+0x102 as before */
+#if BANK_SYNC && OPT_SAVE_UNIFIED && OPT_SCENARIO_BANKS && BANK_ALL
+#define X002_RELOAD_LIST    4
+#else
+#define X002_RELOAD_LIST    GS[0x102]
+#endif
+
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).
  *  - set-up: the scene file caches forgotten, the play-time task off (0x060214C8), 99 at the system bytes +12
  *    (export 8's data), X032 (0x1DE) to 0x06088000 and file 0x1E1 to 0x060C0100 queued, the chapter's file loaded to
@@ -1929,7 +1940,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_fade_in(115, 1);
         CALLF(X032(27), void, (u32))((*(u32 *)GS & 0xF0) >> 4);
         s1st_fade_black(115, 1);
-        p = *CALLF(X032(17), u8 **, (u32))(GS[0x102]);
+        p = *CALLF(X032(17), u8 **, (u32))(X002_RELOAD_LIST);
         if (*p && (OPT(SOFT_RESET_RELOAD) || (*(u16 *)(p + 74) & 0xFFF0) != 0xF310)
             && !CALLF(X032(25), s32, (s32, u8 *))((s8)p[27], p)) {
             *(u32 *)0x060214C8 = FN1ST(0x06011684);
