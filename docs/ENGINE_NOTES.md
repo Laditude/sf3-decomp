@@ -8211,3 +8211,10 @@ gives the code block's use.
 - After the set-up the deployment's member pass has rewritten the characters' cell, facing, AI word, +0x97-+0x99, +0xA5 and
   +0xAF; a load that runs the set-up must lay the saved values back (S3 battle 88's save: only +0x7C-+0x7E, +0x80, +0x81, +0xAF
   differ).
+
+
+## The text font is data, and the Japanese English font (measure + real play, 10 Dec 2026; branch jp-font-1)
+
+- Everything that draws or measures text reads the bank's own base font through `*0x00200000` (hdr[0], 224 x 26 bytes, the advance in the first u16): `x003_char` 0x06038970 (the glyph and its advance), `x003_measure` 0x06039608 (a part's width), and the width sums of bestiary.c, bprep.c, campsel.c, x032.c (`MEM16(FONT + (c - 32) * 26)`). No width table is in code, so swapping the 5,824 bytes in a bank changes shapes, advances, line breaks and window sizes with no code change (tools/builder/jpfont.py).
+- `x003_msg_window` (export 14) sizes a message window to its text: width = the widest line of a part + 1 (parts end at codes 1, 2 and 30, lines at code 3), then keeps it on screen: `cx + hw > 312` pulls it left, `cx - hw <= 7` pushes it to `hw + 8`. A window wider than 304 px therefore runs off the right edge. The translators fit the item and spell descriptions to 296-302 px against this.
+- The Japanese discs' Latin font is upright (capitals 11 rows against 10) and 5.5 to 6.3% wider on the translation's own text: with the English advances kept, widened where the ink would touch the next glyph, the overflow check (tools/text/jpfont_overflow.py) finds 32-43 lines per scenario over 304 px in the new font (27-39 of them within it in the translation's) and 10-17 name-table entries wider than the widest original name. Fixed-layout screens do not grow their boxes: on the record card (the dream room's Continue) the class name "Champion" meets "Lv 20", both drawn at fixed places.
