@@ -641,6 +641,8 @@ were built for chunk 1's place (their pointers 0x0029214C...); chunk 20's instan
 **Header models** (sf3tools WriteHeaderModels): per instance its tables and PDATA, the instance table {PDATA, s16
 position, angles, 16.16 scale} (2 chests, 2 locked chests, 1 barrel), then 0x1B zero bytes.
 
+**S1 / S2 scene code and the header (10 Dec 2026):** the S1 and S2 scene C (the drafts from the original files) names S2-layout offsets; on the converted maps the ground plane / light vector the scenes read is at +0x4C / +0x4E / +0x50, and the C names it `MAPHDR_S12(0x44 / 0x46 / 0x48)` (`decomp/include/map_header.h`, ENGINE_NOTES "Map header words 17-21 in S1/S2 scene C").
+
 ### 6e.2 The editable form (`Work/data/<disc>/maps/`)
 
 | File | What |
