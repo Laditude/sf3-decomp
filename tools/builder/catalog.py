@@ -741,7 +741,7 @@ def setting_values(m, given, ranges=None):
 # compact save and the extra characters are designed, not built yet, so these figures are estimates.
 
 ORIGINAL_CHARS = 60             # the original game's characters
-CHAR_MAX = 126                  # the engine's character limit: unit ids are one byte (more needs two-byte ids, a later Enhanced/PC change)
+CHAR_MAX = 126                  # the engine's character limit: unit ids are one byte (more needs two-byte ids, a later PC change)
 RECORD_BYTES = 93               # the compact save's fixed record per character (SAVE_FORMAT.md section 3.1)
 ENEMY_RECORDS = 60 * 176        # a battle save always carries 60 enemy slots
 
@@ -1728,7 +1728,7 @@ def plan(cat, sel, env):
         if 'spells' not in order: order.append('spells')
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
-        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive', 'enhanced') else 0
+        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive',) else 0
         sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))

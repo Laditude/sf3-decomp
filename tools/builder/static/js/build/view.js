@@ -14,6 +14,7 @@ import { mountBuildStep } from './buildstep.js';
 import { mountPlay } from './playstep.js';
 import { textLanguage } from './common.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
 
 const STEPS = [
   { id: 'link', label: t('ui.steps.link'), title: t('ui.steps.templates_and_discs'), icon: 'disc', mount: mountLink },
@@ -23,6 +24,9 @@ const STEPS = [
   { id: 'play', label: t('ui.common.test_play'), title: t('ui.common.test_play'), icon: 'route', mount: mountPlay },
 ];
 
+// the steps the platform has: a PC choice has no Test-play step (the game is launched from the Build step)
+const steps = () => (isPC() ? STEPS.filter(s => s.id !== 'play') : STEPS);
+
 export function mountBuild(view) {
   const title = h('h2', { class: 'wiz-title', id: 'wiz-title' });
   const count = h('div', { class: 'wiz-count' });
@@ -30,7 +34,7 @@ export function mountBuild(view) {
   const lang = h('div', { class: 'wiz-lang', title: t('ui.steps.the_language_the_build_s_text') });
   const dev = h('label', { class: 'check wiz-dev', title: t('ui.steps.show_the_base_template_and_the') },
     h('input', { type: 'checkbox', onchange: e => store.setShowDeveloper(e.target.checked) }), t('ui.steps.developer_template'));
-  const stepper = h('ol', { class: 'wiz-steps', 'aria-label': t('ui.steps.steps') }, STEPS.map((s, i) => h('li', null, h('button', {
+  const stepper = h('ol', { class: 'wiz-steps', 'aria-label': t('ui.steps.steps') }, STEPS.map((s, i) => h('li', { dataset: { step: s.id } }, h('button', {
     class: 'wiz-step', type: 'button', dataset: { step: s.id }, onclick: () => goStep(s.id), 'aria-label': t('ui.steps.step_step_of_steps_label', { step: i + 1, steps: STEPS.length, label: s.label }),
   }, h('span', { class: 'n' }, String(i + 1)), h('span', { class: 'l' }, s.label)))));
   const langHead = h('div', { class: 'wiz-langslot' });
@@ -60,33 +64,37 @@ export function mountBuild(view) {
     const ev = new CustomEvent('sf3:pc-next', { cancelable: true, detail: { template: store.template, platform: 'pc', discs, text_language: textLanguage().code, voice_language: store.voiceLanguage() } });
     if (window.dispatchEvent(ev)) toast(t('ui.steps.the_pc_setup_continues_in_the_sf3pc'));
   }
-  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc') return pcNext(); const i = STEPS.findIndex(s => s.id === step); const n = STEPS[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
+  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcAvailable()) return pcNext(); const list = steps(), i = list.findIndex(s => s.id === step); const n = list[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
 
   // the step the address names (or the last one used, or the first)
   function fromAddress() {
     const [, a, b] = location.hash.replace('#', '').split('/');
-    if (a && STEPS.some(s => s.id === a)) return { id: a, item: a === 'mods' ? b : null };
+    if (a && steps().some(s => s.id === a)) return { id: a, item: a === 'mods' ? b : null };
+    if (a === 'play') return { id: 'build', item: null };        // a PC choice has no Test-play step
     if (a && store.item(a)) return { id: 'mods', item: a === 'reference' ? 'base' : a };
     const saved = pref.get('step', 'link');
-    return { id: STEPS.some(s => s.id === saved) ? saved : 'link', item: null };
+    return { id: steps().some(s => s.id === saved) ? saved : 'link', item: null };
   }
 
   function sync() {
     if (current() !== 'build' || !store.catalog) return;
     const want = fromAddress();
     if (want.item && store.item(want.item) && store.item(want.item).kind === 'mod') store.select({ type: 'item', id: want.item });
-    const i = STEPS.findIndex(s => s.id === want.id), s = STEPS[i];
+    const list = steps();
+    const i = list.findIndex(s => s.id === want.id), s = list[i];
     const changed = step !== s.id;
     step = s.id;
     pref.set('step', step);
     if (location.hash === '#build' || location.hash === '') history.replaceState(null, '', '#build/' + step);
     title.textContent = s.title;
-    count.textContent = t('ui.steps.step_step_of_steps', { step: i + 1, steps: STEPS.length });
+    count.textContent = t('ui.steps.step_step_of_steps', { step: i + 1, steps: list.length });
     mark.replaceChildren(icon(s.icon));
+    stepper.querySelectorAll('li').forEach(li => { li.hidden = !list.some(x => x.id === li.dataset.step); });
     stepper.querySelectorAll('.wiz-step').forEach(b => {
-      const j = STEPS.findIndex(x => x.id === b.dataset.step);
+      const j = list.findIndex(x => x.id === b.dataset.step);
+      if (j >= 0) b.setAttribute('aria-label', t('ui.steps.step_step_of_steps_label', { step: j + 1, steps: list.length, label: list[j].label }));
       b.setAttribute('aria-current', j === i ? 'step' : 'false');
-      b.classList.toggle('done', j < i);
+      b.classList.toggle('done', j >= 0 && j < i);
     });
     for (const x of STEPS) {
       const p = parts[x.id];
@@ -99,7 +107,7 @@ export function mountBuild(view) {
     langHead.hidden = step !== 'link';
     dev.querySelector('input').checked = store.showDeveloper();
     prev.hidden = i === 0;
-    next.hidden = i === STEPS.length - 1;
+    next.hidden = i === list.length - 1;
     if (changed && parts[step].onShow) parts[step].onShow();
     // one tab stop to start with: the page's heading
     if (changed && started) title.focus({ preventScroll: true });
@@ -114,6 +122,7 @@ export function mountBuild(view) {
   store.on('discs', language);
   store.on('developer', () => { dev.querySelector('input').checked = store.showDeveloper(); });
   store.on('catalog', () => { language(); sync(); });
+  store.on('platform', sync);
   whenShown('build', sync);
   language();
   sync();

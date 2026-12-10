@@ -6,7 +6,7 @@
 
 import { h, clear, icon } from '../dom.js';
 import { store } from '../store.js';
-import { api } from '../api.js';
+import { post } from '../api.js';
 import { t } from '../wording.js';
 
 const ITEM = 'rename-characters';
@@ -70,7 +70,7 @@ export async function openNames(m, s) {
 // (pages/characters.js; TAB: true: the item is switched on by the plan once a name is set, so no "item is off" note)
 export async function renderNames(body, m, s, tab) {
   let data;
-  try { data = await api.rename(store.selection()); } catch (e) { data = { ok: false, why: e.message }; }
+  try { data = await post('/api/rename', { selection: store.selection(), platform: store.platform }); } catch (e) { data = { ok: false, why: e.message }; }
   if (!data.ok) {
     clear(body, h('h3', null, t('ui.rename.title')), h('div', { class: 'callout bad' }, icon('alert'), h('div', null, data.why || t('ui.rename.unavailable'))));
     return;

@@ -11,7 +11,7 @@ These words mean the same thing in the builder, the catalog, the docs and the so
 
 | Term | What it is |
 |---|---|
-| **Template** | A preselection of mods: a starting point you pick on step 1 of the Build tab (Base, Definitive, Enhanced, Definitive Standalone: Scenario One ...). A template's display name, such as "Definitive Edition", can still say edition; the concept is a template. (Older names: edition, preset.) |
+| **Template** | A preselection of mods: a starting point you pick on step 1 of the Build tab (Base, Definitive, Definitive Standalone: Scenario One ...). A template's display name, such as "Definitive Edition", can still say edition; the concept is a template. (Older names: edition, preset.) |
 | **Base** | The untouched original game, rebuilt from source with nothing changed. A developer item: shown only with "Show developer items" on. (Older name: the Reference template.) |
 | **Reference tables** | The comprehensive set of ids and tables every mod is keyed to (the unified tables of `UNIFICATION.md`). "Reference" is kept for this meaning only. |
 | **Section** | One of the tree's top-level groups, in load order: System, Features, Gaiden, Sync, Characters, Packages, Mods, Tweaks (the templates sit above them). Each has a load-order number, shown as a small number beside it |
@@ -101,7 +101,7 @@ The Build tab is a wizard. A header shows the step's title, "Step N of 5", the f
 
 | Step | What it has |
 |---|---|
-| **1. Link** | Left: the templates as portrait cards (Definitive Edition, the default; Enhanced Edition; Definitive Standalone: Scenario One, Two, Three and Premium Disc; Base only with the **Developer Template** box ticked, a small box above "Text: English" at the top right of this step, the same setting as "Show developer items"), the chosen one outlined in gold, with a line saying what it needs. Since 10 Dec 2026 the cards sit in two headed sections, **Saturn** (all of them) and **PC** (Definitive Edition and Enhanced Edition only); both are faded, a section lights up under the mouse and while it holds the chosen card, and the card also chooses the platform (saved as `platform`, `saturn` or `pc`; a saved choice without one is `saturn`). **Next** on a Saturn choice goes on to Mods as before; on a PC choice it hands over to the PC setup (see "The sf3:pc-next event"). Each disc's identifier sits on its label row, beside the coloured tag. The cards carry cover art and the panels a faded painting behind them; this art is read from `<data folder>/art/` if present (the data folder is the Work folder shown under Folders; `/art/<name>` serves only images from it) and is never part of the repo or a build: without it the cards are plain and the panels have no background. Right, **Link your discs**: a path field for Scenario 1, 2, 3 and the Premium Disc (a green check when it is the right disc, a red cross when not, **Browse** beside each; the same identification as the Discs tab), the translation's patch folder (linked or not), then **Folders**: where the finished image goes, and the builder's work folder (shown, with **Show**: where it lives depends on how the builder was started). Last, **Text language**: English when the patch folder is linked or the discs are English; Japanese for original Japanese discs without it |
+| **1. Link** | Left: the templates as portrait cards (Definitive Edition, the default; Definitive Standalone: Scenario One, Two, Three and Premium Disc; Base only with the **Developer Template** box ticked, a small box above "Text: English" at the top right of this step, the same setting as "Show developer items"), the chosen one outlined in gold, with a line saying what it needs. Since 10 Dec 2026 the cards sit in two headed sections, **Saturn** (all of them) and **PC** (Definitive Edition only; Enhanced Edition was dropped on 10 Dec 2026, the owner); both are faded, a section lights up under the mouse and while it holds the chosen card, and the card also chooses the platform (saved as `platform`, `saturn` or `pc`; a saved choice without one is `saturn`). **Next** on a Saturn choice goes on to Mods as before; on a PC choice it goes on to Mods too when the server has the SF3PC page modules attached (`platforms.pc.available`, see "The PC page modules"), and without them it hands over to the PC setup (see "The sf3:pc-next event"). Each disc's identifier sits on its label row, beside the coloured tag. The cards carry cover art and the panels a faded painting behind them; this art is read from `<data folder>/art/` if present (the data folder is the Work folder shown under Folders; `/art/<name>` serves only images from it) and is never part of the repo or a build: without it the cards are plain and the panels have no background. Right, **Link your discs**: a path field for Scenario 1, 2, 3 and the Premium Disc (a green check when it is the right disc, a red cross when not, **Browse** beside each; the same identification as the Discs tab), the translation's patch folder (linked or not), then **Folders**: where the finished image goes, and the builder's work folder (shown, with **Show**: where it lives depends on how the builder was started). Last, **Text language**: English when the patch folder is linked or the discs are English; Japanese for original Japanese discs without it |
 | **2. Mods and components** | Left, **Select a category**: All, System, Features, Gaiden, Sync, Characters, Packages, Mods, Tweaks, each with its number of mods (developer-only items are left out unless the setting is on). Centre: a search box; four **bars** for the build's memory and storage (below); then the table **Mod / Component, Selection, Status**: sections and packages open and close, each mod has a tick box. Its components (the engine switches and data files it uses) show only with "Show developer items" on (10 Dec 2026, row 8). An item still being built carries a visible **In development** label (tree and details box). A folder's Selection is how many of its mods are on (n/m); System rows show *locked* (the Extensions are hidden: see System below); a Framework item that a chosen mod needs shows *auto: on* with the reason, as an Extension does (row 6); Status is a green tick, an amber triangle for a warning or a red cross for a problem the plan found. Right, **Mod details**: name and status, whether it is on, its **Options** (editable; 10 Dec 2026: at the top of the box, before the description), description, what it changes, authors (if it has any), section and package, the scenarios it applies to and **Conflicts and dependencies**: a table of type and description (needs, can't be used with, needed by, automatic, discs, problems), each with the plain line on the row and the technical line on hover or keyboard focus. Footer: **Deselect All** (never the locked parts of System: it does turn off the Features items), **Import Selection**, **Export Selection** (a small file with the template, mods, Options and target), **Add Custom Mod** (shows where to put your mod's folder: a guided form for making one is coming) |
 | **3. Review** | The template, the changes that are on (by section), the discs, the checks with their fixes, why it can't be built yet, the limits, the hardware verdict ("Runs on a Saturn with ..." or "Emulator only, because ...") and the known issues. The detailed "what changed" report is planned (it will be written beside the image) and the step says so |
 | **4. Build** | Where the image goes, the **Build** button with the reasons it can't run yet, and the build log |
@@ -155,7 +155,7 @@ template, target, mods and options, and the discs it came from.
 
 ## Templates
 
-A template is a starting point, shown at the top of the tree. **The builder opens on Definitive.** Base, the original Scenario 3 rebuilt with nothing on (a plain build changes nothing), is a developer item: it shows only with "Show developer items" on. In every other template (the four single-scenario Definitive Editions, Definitive, Enhanced) **Core is on**: the campaigns, fixes and quality-of-life changes that suit the template, which you can't switch off (a template lists no Core item itself; it only says which it leaves out). Beyond Core, a template turns on whatever else it names, and you can switch those off. Everything except Base
+A template is a starting point, shown at the top of the tree. **The builder opens on Definitive.** Base, the original Scenario 3 rebuilt with nothing on (a plain build changes nothing), is a developer item: it shows only with "Show developer items" on. In every other template (the four single-scenario Definitive Editions, Definitive) **Core is on**: the campaigns, fixes and quality-of-life changes that suit the template, which you can't switch off (a template lists no Core item itself; it only says which it leaves out). Beyond Core, a template turns on whatever else it names, and you can switch those off. Everything except Base
 is **planned** for now: you can choose it, plan with it and see its limits, but it can't be built yet.
 
 **Building Definitive (4 Dec 2026).** Tick the **Developer Template** box (the same setting as "Show developer items"). Ten of Definitive's parts are still marked planned: the Scenario 1, 2 and Premium Disc campaigns, the title screen art, the unified save, the extended monster list, Unpromoted Classes, the extended item and specials lists, and Bestiary Trackers. Without the box the plan refuses the build for them. With it the build includes them: the plan lists them as a warning ("Developer: this build includes 10 changes still planned, not finished") and the Build button works. Every Definitive image so far was made this way (from the command line: `build.py definitive --force`). Every other choice is yours: tick or untick any mod or tweak, such as Enemy Levelling, Changing Weather and the Blacksmith. **Weapon Colours** is on by default (its data moved from X014 to X039 the same evening, so it has room).
@@ -164,7 +164,6 @@ is **planned** for now: you can choose it, plan with it and see its limits, but 
 |---|---|---|
 | **Definitive Standalone**: Definitive Standalone: Scenario One, Two, Three and Premium Disc (formerly the Complete editions) | that scenario alone, as a standalone disc on the rebuilt Scenario 3 engine: **the same experience as that scenario's campaign on the Definitive disc** (the user, 16 Nov 2026), with the same fixes and quality-of-life changes on by default (you can change them), the same Extensions (Scenario One and Two: the Extended specials list, with the Definitive's numbers for Flame Prison and Demon Call, and the extended item list) and only the items that suit that scenario. The builder derives this from the Definitive (see "What a standalone has" below), so the two can't drift apart. It boots to the scenario's own title (not yet in the builds: Scenario One and Two still start from Scenario 3's title, Gabriel's room and file menu, with the opening film you chose; their own title is built for testing (`BANKS_OWN_TITLE=1`): Scenario 1's file menu after it stopped on a module loaded at the wrong address, fixed 22 Nov (proved in the emulator, not yet on a rebuilt image), and Scenario 2's dialogue windows are still drawn wrong, so the default stays: `SCENARIO_BANKS.md` 13.3), plays start to finish, ends with the COMPLETE save and the closing lines, and goes back to its own title (Definitive Standalone: Scenario Two ends there: Scenario 3 isn't on the disc). It uses Scenario 3's save layout and the 60 characters of the unified table, so it runs on a Saturn **without** the 4 MB cartridge | planned (Scenario One and Two: the builder's recipe runs from the command line for now, see "How a Definitive Standalone S1 or S2 build works" below) |
 | **Definitive**: Definitive Edition | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. Play goes 1 > 2 > 3 > Premium Disc (start at 1, 2 or 3), or **Synchronology** (formerly the chronological cut), which is always included (locked on). Start game on the opening menu opens the **campaign select**: Scenario 1, 2, 3, Gaiden Scenarios, Challenge Battles (the Premium Disc's battles), Options and Extras (22 Nov 2026, first version built, `OPT_CAMPAIGN_SELECT`, `docs/SCENARIO_BANKS.md` 13.13: the title loads the list from a small file of its own; the entries whose content isn't built yet, and the scenarios not on the disc, are shown in grey and say so in the info window; Scenario 3 starts S3's Gabriel's room and new game; since 23 Nov 2026 Scenario 1 and 2 start theirs on the all-in-one image, below). After the COMPLETE save at the end of Scenario 1 or 2, Gabriel asks "You must be weary... but the journey is not over. Will you continue?": Yes goes straight into the next scenario, No to the next scenario's title. At the end of Scenario 3 he asks "Will you return to the Holy Land? There is still much to see." (back to Remotest for the bonus battles). Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | **can be built** (23 Nov 2026) with Scenarios 1, 2 and 3: see **How the Definitive (all-in-one) build works**; the Premium Disc's content, Challenge Battles and the Gaidens are not on it yet; the Synchronology is built in its first phase (25 Nov 2026, below) |
-| **Enhanced** | for emulators: Definitive with the limits pushed (it starts with widescreen on; character mods may take the cast up to the engine's 126). Synchronology is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
 | **Base** (Scenario 3), developer only | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another template for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
 
@@ -192,7 +191,7 @@ Core item, **Premium Disc text** (under Translation), with one Option: **English
 the translated Premium Disc image, or the original disc with the translation's patch folder linked) or **Original
 Japanese** (it needs the original Japanese Premium Disc; its text files are larger, so the disc's file table goes on
 the 4 MB RAM cartridge, and the plan says the cartridge is needed and offers the cartridge target). Only this template
-has the item: the Definitive and Enhanced Editions' text follows the translation's link as before. The template is
+has the item: the Definitive Edition's text follows the translation's link as before. The template is
 still planned (its build is phase 6 of `docs/PD_STANDALONE.md`), so the choice is shown and checked, not yet built.
 
 ### How a Definitive Standalone S1 or S2 build works
@@ -356,7 +355,7 @@ because the cartridge fills the Saturn's one slot and keeps no saves. The limits
 save, in a battle with 60 enemies) against the one you chose, and a **Saves to** row says whether it fits the internal
 memory or needs the external cartridge. If it doesn't fit the one you chose, the builder says so and offers to switch.
 
-The single-scenario Definitive Editions are built for No cartridge only, and Enhanced for Emulator only; Definitive (all four on
+The single-scenario Definitive Editions are built for No cartridge only; Definitive (all four on
 one disc) lets you pick, starting on No cartridge. Figures marked "about" are estimates: the designs they come from aren't built yet. (Open, 12 Nov 2026: a
 Definitive build (one scenario or all four) that keeps the original Japanese text has no room in the main memory for the list of disc
 files it needs, so for now it is built for the 4 MB RAM cartridge; with the English translation's text it runs without.)
@@ -365,7 +364,7 @@ files it needs, so for now it is built for the 4 MB RAM cartridge; with the Engl
 add: each character mod adds one character (or the number it says), and the list grows to fit. **Your build** shows
 what the cast costs: main memory, the size of the biggest save, whether that fits the internal memory or needs the
 external backup cartridge, and whether the 4 MB RAM cartridge is needed. The engine holds up to **126** characters
-(unit ids are one byte; more would need two-byte ids, a later Enhanced or PC change); the builder blocks a build that
+(unit ids are one byte; more would need two-byte ids, a later PC change); the builder blocks a build that
 goes past it. The Characters folder (Game content) holds an example mod that adds one character, so you can see the
 effect. Each character has one fixed record in the save, so a save is always the same size whatever you have done; a
 battle save always carries 60 enemy slots. Save sizes (a field save, then the battle save): 61 characters 10,930 and
@@ -642,7 +641,7 @@ Features asked for, kept here until they're planned or built:
   the Discs tab identifies original discs; building from them comes later.*
 - Design in a few passes with the user (5-6 expected). *Pass 1 and pass 2 done 11 Nov 2026.*
 - **Pass 3** (the user, 11 Nov 2026), *done in the catalog and the Build tab (all still planned items)*:
-  - Synchronology is always included in Definitive and Enhanced (locked on). It takes little disc space,
+  - Synchronology is always included in Definitive (locked on). It takes little disc space,
     and the game's new main menu offers starting from Scenario 1, 2 or 3, or Synchronology. Sync battles
     stays optional.
   - A **Tweaks** folder for gameplay-altering content. The original debug mode's button-triggered functions are
@@ -650,7 +649,7 @@ Features asked for, kept here until they're planned or built:
   - **Save size is treated like RAM:** the builder shows the save file size the build's choices produce, and
     whether it fits the Saturn's internal memory or needs an external backup cartridge, on every target. On
     hardware both are real limits. The save target (internal memory or external cartridge) is your choice.
-  - Scenario 1 weapons in Scenario 2 moved to Quality of life. (Extra characters up to 126 in Enhanced and 100 in
+  - Scenario 1 weapons in Scenario 2 moved to Quality of life. (Extra characters up to 126 on PC and 100 in
     Definitive was replaced the same day: see Characters.)
   - More on the builder's UI and the Gaidens to come from the user.
 - **The item list and the capacity decision** (the user, 11 Nov 2026), *done in the catalog (all planned)*: the user's list of
@@ -673,7 +672,7 @@ Features asked for, kept here until they're planned or built:
 - **Share code** (15 Nov 2026): a short text code for a build's choices (template, items, options) to paste into a
   forum post or chat; the builder turns it back into the same selection. Holds no disc data.
 - **Output formats** (15 Nov 2026): BIN/CUE (as now), ISO and CHD. For optical drive emulators, short file and
-  folder names (the user: SF3Definitive, SF3Definitive1, SF3Definitive2, SF3Definitive3, SF3DefinitivePD, SF3Enhanced;
+  folder names (the user: SF3Definitive, SF3Definitive1, SF3Definitive2, SF3Definitive3, SF3DefinitivePD;
   lower case if needed). Not built yet: the builder writes the long names ("SF3Sync Definitive Standalone (Scenario 1)").
 - **New Game+** (15 Nov 2026, the user: can be added later): start a campaign again from a COMPLETE save, keeping
   levels and items.
@@ -693,7 +692,7 @@ Limits shown on the page: four weapons a character; a model at most 512 polygons
 character is attacked) and about 112 KB of textures. Humans go on humans and centaurs on centaurs; flying, round
 and robot characters aren't offered yet.
 
-## Weapon Colours (4 Dec 2026; Core > Quality of life, on in the Definitive and Enhanced presets)
+## Weapon Colours (4 Dec 2026; Core > Quality of life, on in the Definitive preset)
 
 In combat scenes each weapon is drawn in the colours of the item its unit holds, as the item's icon shows them (the metal, the handle, the guard and, where the
 item has them, the tip, the jewel and the pommel): two swords on the same character look different. Colours only; no weapon changes shape. The flat
@@ -914,6 +913,37 @@ and 20 shorter at its end, Scenario 3's windows unchanged. There is nothing to c
 
 **Synchronology**: the switch from Scenario 2 to Scenario 1 could hang the game in two images built in the middle of 1 Dec (the table read of the bank file); it is fixed and the
 night's Synchronology run plays those switches.
+
+## The PC platform in the page, and the PC page modules (10 Dec 2026)
+
+The builder is the one app for Saturn and PC. `store.platform` (`'saturn'` or `'pc'`, set by which section of step 1 the card was chosen in, saved with the choice) decides what the page shows. Nothing in the page branches on a template's name.
+
+**What PC hides.** While PC is chosen, `<body>` carries the class `platform-pc` (`platform-saturn` otherwise; `pc-available` when pcapp is attached), and the page leaves out: the Saturn memory, cartridge, save and disc bars (the plan's other limits, such as characters, are drawn in their place) and the code space bars; the "Built for / Saves to" strip; the film items of the Mods tree; the hardware verdict; the "Replace the image?" question; the play buttons of the log; the Test-play step (the strip has four steps); the Work folder field; and the tabs Settings (the emulator) and Patch an image. Install and Profiles are tabs only while PC is chosen and pcapp is attached. With Saturn chosen nothing is hidden. The helpers are in `static/js/platform.js` (`isPC()`, `pcShown()`, `onPlatform()`); a module that branches imports them, and the store emits `platform` after each change so views redraw.
+
+**Relabels.** `/api/wording` may carry `over`, an object of PC words. While the platform is `pc`, `t(key)` takes `over[key]` before the plain word; on Saturn the `over` map is never read. The page's own words are not duplicated.
+
+**The calls.** The page sends `platform` in the body of `/api/plan`, `/api/rename` and `/api/settings` (through `post`, not the `api.*` wrappers, which don't carry it).
+
+**Options before building.** Characters and Randomizer are tabs, and the Build step lists both as links above the Build button (above `build.launch` on PC), with the tabs' own names and the In development tag (keys `ui.build.options_head`, `ui.build.options_lead`). On PC, Launch is only on that step.
+
+**The PC page modules.** When `/api/state` says `platforms.pc.available`, the page imports `/pc/js/main.js` once (served from SF3PC's pcapp `static` folder). The module exports:
+
+- `version`: the module contract's number (1);
+- `mount(point, element, ctx)`: draws the named point into `element`; it may be called again for the same element (the page calls it each time the point is shown: when a step or tab opens, and when PC becomes the choice) and must then refresh it; the page empties a static point when PC is left.
+
+`ctx` is `{ store, api, t, h, toast, icon }` (the page's own store, API calls, wording function, element builder, toast and icons), plus `point` (the name) and what the point adds. A point that holds nothing shows nothing (`.mp:empty` is hidden). The points:
+
+| point | where | shown | extra in ctx |
+|---|---|---|---|
+| `tab.install` | the page of the Install tab (inside a `.page`) | PC chosen and pcapp attached | |
+| `tab.profiles` | the page of the Profiles tab | the same | |
+| `header.profile` | the app bar, left of the job chip | the same | |
+| `link.disc-detail` | under each disc field of step 1 | the same | `slot` (`S1`, `S2`, `S3`, `PD`) |
+| `build.launch` | in place of the Build button, Build step | PC chosen | `plan`, `running`, `clearToBuild()` (the warnings pause), `confirmBuild(plan)` (the pop-up; resolves true to go on) |
+| `confirm.rows` | in place of the Saturn rows of the confirm pop-up | PC chosen | `plan` |
+| `config.pc` | reserved for the Config page (the owner's OS3, not built: no page hosts it yet) | | |
+
+If the import fails the points stay empty and the console says why. With no pcapp (`platforms.pc.available` false) a PC card's **Next** keeps the old behaviour (the `sf3:pc-next` event, else a toast); with it, **Next** goes to Mods like the Saturn flow.
 
 ## Known limits
 
