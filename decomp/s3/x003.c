@@ -13,6 +13,10 @@
 #include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
 #include "config_page.h"   /* (options2a) Text Pause (x003_expand) and Instant, Message Speed 4 (x003_task) */
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the sky outdoors in the field's first person (FPV_ACTIVE, FP2) */
+#include "cart_map.h"          /* CART_CALL: the cartridge code block (the spell and debug hooks, x03r) */
+#if OPT_DEBUG_ROOM && OPT_CART_CODE && !OPT_STRIP_DEBUG && defined(PLATFORM_PC)
+#include "debug_room.h"
+#endif
 #include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: x003_spell_x, the extra row's reader for X013, X012 and X008 (phase 4) */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
@@ -2081,7 +2085,12 @@ HELPER(0x06038850)
 __attribute__((noinline, noclone))
 ORIG(0x06038850) s32 x003_spell_x(s32 id, s32 f)
 {
+#if OPT_CART_CODE && !defined(PLATFORM_PC)
+    /* (x03r, 10 Dec 2026) the body is the cartridge code block's cart_spell_x (the Extended Spells need the cartridge): this is a hook, 164 bytes less */
+    return CART_CALL(cart_spell_x, s32, (s32, s32))(id, f);
+#else
     return spell_x(id, f);
+#endif
 }
 
 /* phase 5: the menu icon table (registry_spells.h SPELL_ICON_TAB): the block's 128 entries, or the module's own table the caller passes */
@@ -2089,7 +2098,11 @@ HELPER(0x06038898)
 __attribute__((noinline, noclone))
 ORIG(0x06038898) const u32 *x003_spell_icons(const u32 *game)
 {
+#if OPT_CART_CODE && !defined(PLATFORM_PC)
+    return CART_CALL(cart_spell_icons, const u32 *, (const u32 *))(game);       /* (x03r: the cartridge code block's cart_spell_icons) */
+#else
     return spell_icon_table(game);
+#endif
 }
 #endif
 
@@ -2663,7 +2676,16 @@ ORIG(0x0603AC64) void x003_undim(void)
 ORIG(0x0603ACC8) void x003_debug_menu(void)
 {
 #if !OPT_STRIP_DEBUG
-#if OPT_DEBUG_ROOM
+#if OPT_DEBUG_ROOM && OPT_CART_CODE
+    /* (x03r, 10 Dec 2026) the body is the cartridge code block's cart_debug_menu (debug_room.h, the same code): X003 keeps the hook. Without the
+     * cartridge the menu does nothing */
+#ifdef PLATFORM_PC
+    cart_debug_menu();
+#else
+    if (CART_CODE_READY())
+        CART_CALL(cart_debug_menu, void, (void))();
+#endif
+#elif OPT_DEBUG_ROOM
     s32 sel = 0;
     for (;;) {
         s1st_load_wait();                                   /* X018's file is only queued by the caller (x008_field) */
