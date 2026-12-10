@@ -2018,7 +2018,15 @@ ui.build.confirm.used_of_spare	{used} of {spare}
 ui.build.count_changes_on_built_for_target	{count} changes on; built for {target}.
 ui.build.name_is_planned	{name} is planned
 ui.build.writes_a_cue_and_its_bin	Writes a .cue and its .bin tracks you can open in an emulator.
+ui.characters.footnote_hidden	Saves you have already made keep the names they were made with. A few lines of dialogue spell a name out in words; they are not changed, only the name the game prints through its name codes is.
+ui.characters.hidden	Hidden
+ui.characters.hide_spoilers	Hide Spoilers
 ui.characters.lead	Give a playable character another name. The names are saved with your choice and go into the build; there is nothing to tick.
+ui.characters.limit_entry_h_hidden	Name entry (the three heroes)
+ui.characters.limit_windows_hidden	No wider than {px} pixels, the width of the widest name the game already draws in them. Narrow letters leave room for more of them, wide ones for fewer.
+ui.characters.new_name_hidden	New name for character {id}
+ui.characters.reveal_spoilers	Reveal Spoilers
+ui.characters.spoiler_note	The characters' names are hidden until you reveal them. This lasts for this visit only.
 ui.characters.title	Characters
 ui.codespace.cell_tip	{unit} ({name}): your choices take about {taken} of the {spare} its own code leaves free (its room for code is {room}); the largest free piece left is {largest}. Adding code to it: {by}.
 ui.codespace.cell_tip_untouched	{unit} ({name}): your choices change nothing in it. {spare} of its {room} room for code is free.
