@@ -1946,6 +1946,8 @@ target.emulator.text	An emulator with its 4 MB cartridge option on. For play on 
 target.none.name	No cartridge
 target.none.ram_note	About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.
 target.none.text	A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.
+template.definitive.pc_description	Scenarios 1, 2 and 3 and the Premium Disc in one PC install, made from your own discs.
+template.enhanced.pc_description	The same four scenarios in one PC install, made from your own discs, with extra mods already ticked.
 tool.audio.name	Audio editor
 tool.campaign.name	Campaign map
 tool.importer.name	Character importer
@@ -2245,7 +2247,9 @@ ui.modinfo.extension	Extension
 ui.modinfo.for_mod_makers	For mod makers
 ui.modinfo.format	Format
 ui.modinfo.id	Id
-ui.modinfo.in_development_text	In development: it is not built yet, so a build does not include it. Where it can be ticked, ticking it only plans with it.
+ui.modinfo.in_development_developer_text	In development: not built yet. Developer Template is on, so it can be chosen and a build includes it as it stands, with a warning.
+ui.modinfo.in_development_note	Not built yet, so it can't be chosen.
+ui.modinfo.in_development_text	In development: not built yet, so it can't be chosen.
 ui.modinfo.it_is_on_so_this_one	It is on, so this one has to be.
 ui.modinfo.linked	linked
 ui.modinfo.load_order_order_of_sections_section	Load order: {order} of {sections} ({section}).
@@ -2327,7 +2331,9 @@ ui.mods.hide	Hide
 ui.mods.hide_them	Hide them
 ui.mods.import_selection	Import Selection
 ui.mods.in_development	In development
-ui.mods.in_development_tip	Still being built: you can plan with it, but a build does not include it yet.
+ui.mods.in_development_developer_tip	Still being built: Developer Template lets a build include it, as it stands.
+ui.mods.in_development_left_out	Left out of the plan, because they are still being built: {list}.
+ui.mods.in_development_tip	Still being built: it can't be chosen yet.
 ui.mods.load_order_load_order_of_sections	Load order {load_order} of {sections}
 ui.mods.loaded_kept_mods_for_name_dropped	Loaded {kept} mods for {name}{dropped_note}
 ui.mods.locked_nothing_in_it_can_be	Locked: nothing in it can be switched off

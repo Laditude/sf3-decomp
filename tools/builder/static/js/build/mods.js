@@ -13,6 +13,7 @@ import { t } from '../wording.js';
 const key = path => path.join('/');
 const CAT_ICON = { System: 'lock', Features: 'wand', Gaiden: 'map', Sync: 'route', Characters: 'user', Packages: 'box', Mods: 'patch', Tweaks: 'sliders' };
 
+let plannedNoticed = false;
 export function mountMods(page) {
   const cats = h('ul', { class: 'cats', role: 'listbox', 'aria-label': t('ui.mods.category') });
   const search = h('input', { class: 'input', type: 'search', placeholder: t('ui.mods.search_mods_and_components'), 'aria-label': t('ui.mods.search_mods_and_components') });
@@ -132,7 +133,7 @@ export function mountMods(page) {
     if (store.isAutoFramework(m.id)) return ['auto: on', 'auto'];      // (10 Dec 2026, notes row 6) a Framework item a chosen mod needs: on, as an Extension is
     if (store.isCore(m.id)) return ['locked', 'locked'];
     if (store.autoOff(m.id)) return [t('ui.mods.auto_off'), 'auto'];
-    if (store.why(m.id) || store.notLinked(m.id)) return ['n/a', 'off'];
+    if (store.why(m.id) || store.notLinked(m.id) || store.isPlannedBlocked(m.id)) return ['n/a', 'off'];
     if (store.isLocked(m.id)) return ['locked', 'locked'];
     return store.isOn(m.id) ? [t('ui.mods.on'), 'on'] : [t('ui.common.off'), 'off'];
   };
@@ -162,10 +163,10 @@ export function mountMods(page) {
         h('div', { class: 'wt-c wt-st', role: 'gridcell' }, on ? icon('check', 'st st-ok') : null)), r.comp.what, r.comp.name);
     }
     const m = r.m, isOn = store.isOn(m.id), locked = store.isLocked(m.id) || m.built_in;
-    const dim = !store.accepts() || !!store.why(m.id) || m.built_in || store.notLinked(m.id);
+    const dim = !store.accepts() || !!store.why(m.id) || m.built_in || store.notLinked(m.id) || store.isPlannedBlocked(m.id);
     const [txt, tone] = selText(r), st = statusOf(m.id);
     const auto = store.isExtension(m.id) || store.isAutoFramework(m.id) ? store.autoReason(m.id) : store.autoOff(m.id);
-    const input = h('input', { type: 'checkbox', checked: isOn, disabled: locked || dim || !!store.autoOff(m.id), tabindex: '-1',
+    const input = h('input', { type: 'checkbox', checked: isOn, disabled: locked || dim || !!store.autoOff(m.id) || store.isPlannedBlocked(m.id), tabindex: '-1',
       'aria-label': t('ui.mods.turn_on_name', { name: m.name }), onclick: e => e.stopPropagation(), onchange: e => store.toggle(m.id, e.target.checked) });
     const lockTip = m.built_in ? t('ui.mods.built_in_notes', { notes: m.notes || '' }) : store.isAutoFramework(m.id) ? t('ui.mods.automatic_auto', { auto }) : store.isCore(m.id) ? (store.isExtension(m.id) ? (auto ? t('ui.mods.automatic_auto', { auto }) : t('ui.mods.automatic_it_turns_on_when_a')) : t('ui.mods.core_always_on_it_can_t')) : t('ui.mods.part_of_name', { name: store.templateItem().name });
     const row = h('div', Object.assign(base, {
@@ -179,7 +180,7 @@ export function mountMods(page) {
         input, h('span', { class: 'tname' }, highlight(m.name, q)),
         locked && !m.built_in ? withTip(h('span', { class: 'lockwrap', tabindex: '-1' }, icon('lock', 'lock')), lockTip) : null,
         m._user ? h('span', { class: 'badge accent' }, t('ui.mods.yours')) : null,
-        m.status === 'planned' && !m.built_in ? h('span', { class: 'badge planned pbadge', title: t('ui.mods.in_development_tip') }, t('ui.mods.in_development')) : null,
+        m.status === 'planned' && !m.built_in ? h('span', { class: 'badge planned pbadge', title: store.showDeveloper() ? t('ui.mods.in_development_developer_tip') : t('ui.mods.in_development_tip') }, t('ui.mods.in_development')) : null,
         m.built_in ? h('span', { class: 'src built' }, icon('lock', 'lock'), t('ui.common.built_in')) : sourcePill(m)),
       h('div', { class: 'wt-c wt-sel ' + tone, role: 'gridcell', title: auto || undefined }, tone === 'locked' ? icon('lock', 'lock') : null, txt),
       h('div', { class: 'wt-c wt-st', role: 'gridcell' }, st === 'bad' ? icon('x', 'st st-bad') : st === 'warn' ? icon('alert', 'st st-warn') : st === 'ok' ? icon('check', 'st st-ok') : null,
@@ -277,6 +278,8 @@ export function mountMods(page) {
     if (r) r.scrollIntoView({ block: 'nearest' });
   });
   render();
+  // (10 Dec 2026) a saved choice that holds an item now In development: left out of the plan, said once per visit
+  if (!plannedNoticed) { const d = store.plannedDropped(); if (d.length) { plannedNoticed = true; toast(t('ui.mods.in_development_left_out', { count: d.length, list: d.map(id => store.item(id).name).join(', ') })); } }
 
   // ---- the footer's buttons
   const fileInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => {
@@ -289,7 +292,7 @@ export function mountMods(page) {
   } });
   const left = h('div', { class: 'foot-group' },
     h('button', { class: 'btn', type: 'button', onclick: async () => {
-      const n = store.enabled().filter(id => !store.isLocked(id) && !store.isOptionalCore(id)).length
+      const n = store.enabled().filter(id => !store.isLocked(id) && !store.isOptionalCore(id) && !store.isPlannedBlocked(id)).length
         + Object.keys(store.catalog.items).filter(id => store.isOptionalCore(id) && store.isOn(id)).length;
       if (!n) return toast(t('ui.mods.nothing_to_turn_off_only_the'));
       if (await confirmBox(t('ui.mods.deselect_all'), t(n === 1 ? 'ui.mods.turns_off_n_mods_core_s_one' : 'ui.mods.turns_off_n_mods_core_s', { n }), t('ui.mods.deselect_all_2'))) { store.deselectAll(); toast(t('ui.mods.n_mods_turned_off_core_s', { n })); }

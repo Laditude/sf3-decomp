@@ -16,6 +16,8 @@ const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'def
 // (10 Dec 2026, the owner: swapped back: Definitive shows Synbios, Medion and Julian, Enhanced the cast collage; the positions follow the file)
 // (15 Nov 2026: the Complete templates became Definitive Edition: Scenario One ... Premium Disc, and their art files were
 // renamed with them: definitive-s1.webp ... definitive-pd.webp; the old complete-*.webp names still work when they are what's there)
+// the text under the cards for a PC card: its own wording, by template (the Saturn text is the catalog's summary)
+const pcText = id => id === 'definitive' ? t('template.definitive.pc_description') : id === 'enhanced' ? t('template.enhanced.pc_description') : '';
 const ART = { definitive: 'definitive', enhanced: 'enhanced', 'definitive-pd': 'definitive-pd', 'definitive-s3': 'definitive-s3', 'definitive-s2': 'definitive-s2', 'definitive-s1': 'definitive-s1' };
 const OLD_ART = f => f.replace(/^definitive-(s1|s2|s3|pd)/, 'complete-$1');
 const BIG_POS = { definitive: 'center 57%', enhanced: 'center 45%' };   // keyed by art file: Bulzome Palace, World Book
@@ -126,7 +128,7 @@ export function mountLink(page) {
       section('saturn', sorted, t('ui.link.saturn')),
       section('pc', sorted.filter(m => BIG.has(m.id)), t('ui.link.pc')),
       cur ? h('div', { class: 'tpl-note' },
-        h('p', null, cur.summary),
+        h('p', null, store.platform === 'pc' && pcText(cur.id) ? pcText(cur.id) : cur.summary),
         need.length ? h('p', { class: 'small muted' }, (t('ui.link.needs') + ' '), need.join(', '), '.') : null,
         cur.status === 'planned' ? h('p', { class: 'small planned-note' }, icon('info'), (' ' + t('ui.link.planned_you_can_plan_with_it'))) : null) : null,
     ];
