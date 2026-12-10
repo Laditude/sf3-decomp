@@ -821,6 +821,7 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .cfgb.sf3 .b-top .ttl { font-size: 16px; font-weight: 400; }
 .cfgb.sf3 .sf { position: relative; min-width: 150px; height: 18px; padding: 1px 4px; border: 1px solid var(--sf3-edge); box-shadow: 0 0 0 1px #000, inset 1px 1px 0 #000; background: rgba(0,0,0,.35); cursor: text; }
 .cfgb.sf3 .sf input { height: 16px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--sf3-text); font: 16px/14px var(--sf3-font), system-ui, sans-serif; caret-color: var(--sf3-cur-line); outline: none; text-shadow: 1px 1px 0 #000; }
+.cfgb.sf3 .sf input::-webkit-search-cancel-button { display: none; }
 .cfgb.sf3 .sf input::placeholder { color: var(--sf3-dim); opacity: 1; }
 .cfgb.sf3 .sf:focus-within { outline: 1px dashed var(--sf3-cur-line); outline-offset: 1px; }
 .cfgb.sf3 .seg { gap: 6px; }
