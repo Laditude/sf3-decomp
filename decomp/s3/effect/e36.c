@@ -23,6 +23,11 @@
  *   35.0 a frame on once falling (wrapping at 4 x the distance), turned (x -90 degrees, y and z turning by 7.7 and 4.2
  *   degrees a frame, i x 0.1 apart), 5 x 20 x 5 (x and y times the shrink).
  * ef_variant other than 1 (no special) skips the hits: the shards never fall nor shrink.
+ * (OPT_EXTENDED_SPELLS, FX4 A, round 100) A spell that plays this block (anim_spell 0x80 | 18, x013_fx_code: the word
+ * 0x8012 with the variant 1 + the animation level, so ef_variant 2-5) has no attack animation: its cast animation has no
+ * cast moment (+0xEA, event 4) and no hit counting (the hit task sets +0xEA before the frame task could read it), so the
+ * hit and the cast come from the block (e36_spell_step: the shards drawn from the first frame, 30 frames on the fall and
+ * shrink start, 14 frames later the hits land: x014_effect_done, which x014_hit waits for). The spell's own hit follows.
  * Stub 1 is the library's ef_stub1, stub 2 (the end) lib_fx.c's fx_end_wait15. */
 #include "effect.h"
 
@@ -233,6 +238,10 @@ ORIG(0x0604BA20) s32 e36_start(void)
  * A's job once -> 2: the floor freezes from the far corner -> 3; till 3 the ice colours cycle), the camera choice, the
  * floor, the near side's hits, the shards, in stages 2 and 3 the frost line over the far side's model (the file's
  * header) */
+#if OPT_EXTENDED_SPELLS
+void e36_spell_step(E36Vars *e);
+#endif
+
 ORIG(0x0604BBF8) void e36_main_task(void)
 {
     E36Vars *e = E36V;
@@ -317,6 +326,10 @@ ORIG(0x0604BBF8) void e36_main_task(void)
                 e->shrink--;
         }
     }
+#if OPT_EXTENDED_SPELLS
+    if (ef_variant > 1)
+        e36_spell_step(e);
+#endif
     if (!e->shard_t)
         e->grow = 0;
     if (F8(EF_SIDE0, 0xEA)) {
@@ -427,6 +440,32 @@ ORIG(0x0604C4A4) void e36_cam_mid(void)
     E36_PITCH = ef_angle_y(E36_FAR, E36_NEAR);
 }
 
+#if OPT_EXTENDED_SPELLS
+/* (OPT_EXTENDED_SPELLS, FX4 A) a spell's cast of this block, once a frame from the main task: the first frame the shards are
+ * drawn and the sound plays (a special's cast moment, +0xEA), 30 frames on the near side's point becomes the centre and the
+ * shards start to fall and shrink (a special's first hit event, +0xEE), and when the shrink is down 14 frames later the hits
+ * land (x014_effect_done: x014_hit waits for it up to 449 frames, then takes the HP). The frame count is E36Vars.unused. In the
+ * slot of e36_cam_view (never called: the camera is X014's own), which the build without the switch keeps */
+ORIG(0x0604C528) void e36_spell_step(E36Vars *e)
+{
+    s32 t = e->unused++;
+    if (t == 0) {
+        e->cast = 1;
+        ef_sound_once(0x21B, 2);
+    }
+    if (t == 30) {
+        e->hits = 1;
+        e->shrink = 15;
+        e->falling = 1;
+        ef_near_point(ef_centre);
+    }
+    if (e->shrink > 0) {
+        e->shrink--;
+        if (e->shrink == 0)
+            x014_effect_done();
+    }
+}
+#else
 /* (not called in block 36) the camera by the frame task's choice: both sides fitted (the far side only with 2 and
  * 3), at their heading and pitch from the far side to the near with 0 the heading 30 degrees on and the pitch made
  * steeper (atan2(1 / cos 30, sin pitch)), 1 the heading 30 degrees back, 3 the pitch 15 degrees, 4 the heading 70
@@ -494,3 +533,4 @@ ORIG(0x0604C528) void e36_cam_view(void)
     x014_cam_fit(0);
     ef_cam_ease(0x2666, zoom / 4, 0x1C0000);
 }
+#endif

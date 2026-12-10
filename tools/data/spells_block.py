@@ -92,7 +92,9 @@ def extra(r, bad, who, game_levels=None):
     levels = [num(x) for x in (r['anim_levels'] or '1/1/1/1').split('/')]
     if len(levels) != 4 or not all(1 <= x <= 4 for x in levels): bad.append(f'{who}: anim_levels "{r["anim_levels"]}" is four levels 1-4 joined by /'); levels = [1] * 4
     if not 0 <= beh <= 73: bad.append(f'{who}: behaves as {beh} is not a game spell 0-73')
-    if not 0 <= anim <= 76: bad.append(f'{who}: animation spell {anim} is not 0-76')
+    special = 128 <= anim <= 128 + 36       # 0x80 | a special's effect type (0-36): the spell plays that special's block (FX4 A, registry_spells.h SPX_ANIM_SPECIAL)
+    if not 0 <= anim <= 76 and not special: bad.append(f'{who}: animation spell {anim} is not 0-76 (or 128 + a special type 0-36)')
+    elif special: pass
     elif game_levels and anim in game_levels and max(levels) > game_levels[anim]:
         bad.append(f'{who}: animation level {max(levels)} but spell {anim} has {game_levels[anim]} (a level the effect block may not handle)')
     k = num(r['kind'])
