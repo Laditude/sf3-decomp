@@ -8175,3 +8175,39 @@ Rogan's level-5 stats (rgn5, 9 Dec 2026, the owner: "set Rogan's base P1 level 1
 - **The reload** is X002's main loop, after the reset restarted the game with Start still down: S2 0x0602C20A-0x0602C234, S3 0x0602C882-0x0602C8CE, PD 0x0602C83A-0x0602C88C (pad word & 0x800 and the after-reset byte; X032 export 27, export 17, export 25). S1's X002 (0x0602A71C) has none: its boot path goes from the device check (0x060880A8) to the list call (export 17 with 9) and the title; the after-reset byte (S1 0x0601FC6C, read at 0x0602B07C and cleared at 0x0602B0D6) only skips the Sega logo and the opening film.
 - **Which saves.** The list is asked with n = game state +0x102, which is 0 after a reset (X002 export 10 cleared the game state, 0x06030C50 for 416 bytes; bank_reset sets no +0x102): every SFORCE3 file of any scenario (the original's rule), and in the Definitive's saves (OPT_SAVE_UNIFIED) the SF3DEF files first, then SFORCE3 (x032_list passes 0 and 1; the Synchronology's SF3SYNC is listed only for n 4, so a cut's save is not found by this list). The records come out newest first (the 5-byte dates); the first is loaded: export 25 = x032_load (read, the device p[27], the name p) then x002_load. No file: the record after the last has an empty name (*p == 0), the branch is skipped and the boot goes on to the title. An unreadable newest file: the read fails, the same.
 - **The bug.** The C called export 25 with one argument; the original passes the file entry (r5 = p, kept from the list's result to the jsr). Compiled, r5 at the call was what export 17 left in it (a pointer into the record table's date fields, or the empty sentinel after the last record), so the name read was no file name and the reload fell through to the title.
+
+## The work RAM ledger: what each item costs each module (code, ledg1, 10 Dec 2026; tools/decomp/ram_ledger.py)
+
+The owner's priority for the modules' work RAM is 1 System, Unification and Sync, 2 Core quality of life, 3 Tweaks, Packages and Mods (which
+go cartridge-only, `_CART.BIN` / `CART_FUNCS`, when a module runs out of room). `ram_ledger.py` gives the numbers for the review:
+
+    python -I tools/decomp/ram_ledger.py measure --fit D:/SF3Sync/runs/<run>/fit/ALL/on [--jobs 2]     (jobq job: ~800 compiles)
+    python -I tools/decomp/ram_ledger.py check --measure measure.json --fit-rdm FIT --fit-dev FIT       the sum against the packer
+    python tools/decomp/ram_ledger.py book --measure measure.json --fit-plain FIT --fit-rdm FIT --fit-dev FIT --cart DIR   (the xlsx; needs openpyxl: no -I)
+
+`measure`: the base is `fitcheck.plan_switches('definitive', ['retail-debug-mode'])` (as -DOPT_ flags, plus the derived defines and the layer's
+banks_map.h taken from any fit check's `ALL/on` folder: its cflags.txt, `banks/layer`). Per catalog item with switches (user items out) the
+builder's make_plan is run with the item toggled (on: with the off-by-default items it requires; an item that is on in the Definitive: its own
+switches removed); the switches whose value changes, plus the item's declared ones at their top value, are the item's. The units are
+option_index's (modules only; scene files / effect blocks are listed, not counted). Each unit is compiled twice with hybrid.CFLAGS and gcc
+14.2 (`-c`, nothing linked or packed) and the item's cost is the change in the allocated sections (every function sits in an `.orig.*`
+section, so that is .text plus the data hybrid.py allows). `book` adds the spare bytes per module from the fit checks' `new_opt/relinked/
+manifest.json` (fitcheck.report's spare), the tier from the catalog folder (TIERS: named / assumed / guess), the cartridge need and the per-frame
+mark (FRAME_MODULES: "likely"; CHECKED holds hand-read ones). `cart_build.py` with the set's flags (HYBRID_EXTRA_CFLAGS, CPATH for banks_map.h)
+gives the code block's use.
+
+`ram_ledger.py extend --measure FILE` (after `measure`, same --work) adds the higher-tier sharing (the same switch, or switches one `#if` joins with `||`: the item's bytes on top of those items count) and, for the items that already need the cartridge, the changed-function count (a stub of about 40 bytes each, an estimate: it overstates items whose many functions change by a few bytes, e.g. Spell pack). `book` grades the highlight "1st: already needs the cartridge" / "2nd: other tier 3". 10 Dec: RP1 answered (Framework, Port fixes, Bug fixes = tier 1).
+## What a battle changes in a monster's record, and what the set-up leaves (2 Dec 2026; `emu/usmon_proof.py`, SAVE_FORMAT.md 11.9)
+
+- `x012_battle_deploy` (X012 export 8) returns after one frame in S1 and S2's battles, 280 frames after its entry in S3
+  battle 108 (the hooks and three tables), and S1 battle 15 (X1BTL115) runs its intro for 5,640 frames before calling it. The
+  game itself sets flag 0x103 at a battle's start; 0x109 is the resume mark.
+- The records of the user's real battle saves equal a fresh set-up of the same battle with the save's flags in every byte
+  but the ones play writes: the 41 fields of `splitbtl.c`, the item words +0x2C-+0x37 (a kill drops the carried item, +0x30 /
+  +0x31; an item used), +0x00 and +0x05 (6 -> 1 on some units of S3 battle 88; +0x05 changes in the PD's played row 4), and
+  the AI's action slots +0x54-+0x59 (+0x59 5 -> 0: a used slot is zeroed).
+- Slots past a battle's last unit keep an earlier battle's records (maximum HP set, +0x98 = +0x99 = 0, +0x82 = 0): the
+  deployment clears only +0x98, +0x99, +0x82, +0xAF there. S1 battle 10's save holds 6, S3 battle 105's 17.
+- After the set-up the deployment's member pass has rewritten the characters' cell, facing, AI word, +0x97-+0x99, +0xA5 and
+  +0xAF; a load that runs the set-up must lay the saved values back (S3 battle 88's save: only +0x7C-+0x7E, +0x80, +0x81, +0xAF
+  differ).
