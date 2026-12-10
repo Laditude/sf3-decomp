@@ -423,6 +423,10 @@ def load_config(items, problems):
         if r.get('t') is not None and r['t'] not in CONFIG_TYPES: problems.append(f'{where}: t is one of {", ".join(CONFIG_TYPES)}')
         if r.get('t') == 'list' and not (isinstance(r.get('n'), int) and isinstance(r.get('d'), int) and 0 <= r['d'] < r['n']):
             problems.append(f'{where}: a list row needs n and a default d inside it')
+        if r.get('pc_key') is not None and not (r.get('kind') == 'pc' and isinstance(r['pc_key'], str) and re.fullmatch(r'[a-z_]+\.[a-z_]+', r['pc_key'])):
+            problems.append(f'{where}: pc_key is the sf3pc.ini section.key of a PC row')
+        if r.get('pc_values') is not None and not (r.get('t') in ('list', 'toggle') and isinstance(r['pc_values'], list) and len(r['pc_values']) == (r.get('n') if r['t'] == 'list' else 2)):
+            problems.append(f'{where}: pc_values holds one ini value per choice of a list row (off, on for a toggle)')
         if r.get('t') == 'slider' and not (isinstance(r.get('range'), list) and len(r['range']) >= 3):
             problems.append(f'{where}: a slider row needs range [low, high, step]')
     return d

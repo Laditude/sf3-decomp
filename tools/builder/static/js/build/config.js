@@ -118,7 +118,7 @@ export function mountConfig(page) {
       return optionControl(r, false) || h('span', { class: 'muted' }, dev ? '' : rowOn(r) ? t('ui.config.on') : t('ui.common.off'));
     }
     if (r.kind === 'menu' && !isPC()) return h('span', { class: 'muted' }, t('ui.config.set_in_game'));
-    return valueControl(r, r.item ? !rowOn(r) : dev);
+    return valueControl(r, r.item ? !rowOn(r) : dev && !store.showDeveloper());
   }
 
   // ---- the footer's actions
@@ -245,7 +245,7 @@ export function mountConfig(page) {
       const ctl = r.kind === 'menu' && !isPC() ? null : valueCell(r);
       const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc') && r.kind !== 'preset'
         ? t('ui.config.default_in', { name: (store.templateItem() || {}).name, value: r.t === 'list' ? choiceLabel(r, r.d) : r.t === 'toggle' ? (r.d ? t('ui.config.on') : t('ui.common.off')) : String(r.d) + ((r.range && r.range[3]) || '') }) : '';
-      valueBox = h('div', { class: 'settings-box cfg-ctl-box' + (dev ? ' disabled' : '') }, h('div', { class: 'field' },
+      valueBox = h('div', { class: 'settings-box cfg-ctl-box' + (dev && !store.showDeveloper() ? ' disabled' : '') }, h('div', { class: 'field' },
         ctl ? h('div', { class: 'cfg-val cfg-val-big' }, ctl) : null,
         r.kind === 'menu' && !isPC() ? h('span', { class: 'help' }, t('ui.config.set_in_game'), '. ', t('ui.config.value_help_saturn')) : null,
         def ? h('span', { class: 'help' }, def) : null));

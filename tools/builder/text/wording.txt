@@ -2182,10 +2182,6 @@ ui.config.row.bugfix.label	Bug fixes
 ui.config.row.colour_blind.help	Easier-to-tell range colours.
 ui.config.row.combat-fade-length.help	The fades into and out of a combat take less time: 50% to 100% of the original length.
 ui.config.row.combat-fast-load.help	The black screen before a combat is a little shorter: a few waits that did nothing are gone.
-ui.config.row.crt.choice.0	Off
-ui.config.row.crt.choice.1	Scanlines
-ui.config.row.crt.choice.2	Aperture grille
-ui.config.row.crt.choice.3	Full CRT
 ui.config.row.crt.help	Old-television look.
 ui.config.row.crt.label	CRT Shader
 ui.config.row.crt_str.help	Strength of the CRT effect.
@@ -2198,13 +2194,17 @@ ui.config.row.difficulty.choice.3	Insane
 ui.config.row.difficulty.help	Standard is the original game.
 ui.config.row.enemy_move.help	Speed of enemy units on the map.
 ui.config.row.enemy_status.help	Extra enemy stats with A or C.
+ui.config.row.fast_forward.choice.0	Music
+ui.config.row.fast_forward.choice.1	Drop
+ui.config.row.fast_forward.help	While the game runs fast: keep the music playing, or drop the sound.
+ui.config.row.fast_forward.label	Fast Forward Sound
 ui.config.row.fire_thaw.help	Fire attacks thaw frozen feet.
 ui.config.row.first-person-view.help	Hold B and press Y in a town or outdoors to see through the leader's eyes.
 ui.config.row.first_person.help	Enables the first-person view button.
 ui.config.row.fps.choice.0	30
 ui.config.row.fps.choice.1	60
 ui.config.row.fps.choice.2	120
-ui.config.row.fps.help	Smoother motion.
+ui.config.row.fps.help	Smoother motion. Needs the enhanced 3D drawing, and 120 needs a 120 Hz display.
 ui.config.row.fps.label	Frame Rate
 ui.config.row.friend_colours.help	Friendship icons show their level.
 ui.config.row.friend_counter.help	Shows friendship points per pair.
@@ -2217,8 +2217,9 @@ ui.config.row.int_res.choice.2	3x
 ui.config.row.int_res.choice.3	4x
 ui.config.row.int_res.choice.4	5x
 ui.config.row.int_res.choice.5	6x
-ui.config.row.int_res.choice.6	8x
-ui.config.row.int_res.help	Render size, 1x = 352x240.
+ui.config.row.int_res.choice.6	7x
+ui.config.row.int_res.choice.7	8x
+ui.config.row.int_res.help	Render size, 1x = 320x224.
 ui.config.row.int_res.label	Internal Resolution
 ui.config.row.magic_range.help	Shows a caster's spell reach.
 ui.config.row.menu-text-pause.choice.0	Off
@@ -2244,7 +2245,7 @@ ui.config.row.out_filter.choice.2	Smooth
 ui.config.row.out_filter.help	Smoothing of the final picture.
 ui.config.row.out_filter.label	Output Filter
 ui.config.row.out_scale.choice.0	Integer
-ui.config.row.out_scale.choice.1	Fit
+ui.config.row.out_scale.choice.1	Fit (4:3)
 ui.config.row.out_scale.choice.2	Stretch
 ui.config.row.out_scale.help	How the picture fills the window.
 ui.config.row.out_scale.label	Output Scaling
@@ -2287,6 +2288,11 @@ ui.config.row.tex_filter.choice.0	Off
 ui.config.row.tex_filter.choice.1	Bilinear
 ui.config.row.tex_filter.help	Smooths model and sprite textures.
 ui.config.row.tex_filter.label	Texture Filtering
+ui.config.row.text_font.choice.0	Original
+ui.config.row.text_font.choice.1	Smooth
+ui.config.row.text_font.choice.2	Smooth pixel
+ui.config.row.text_font.help	The look of the letters: the original, smoothed, or smoothed with a pixel edge.
+ui.config.row.text_font.label	Text Font
 ui.config.row.tint_str.help	Adjust screen tint.
 ui.config.row.tp-bookcase-ordered.help	A bookcase in every scenario, in alphabetical order.
 ui.config.row.tp-difficulty-options-and-sound-test.help	The difficulty options are open without a finished save in storage.
@@ -2295,6 +2301,8 @@ ui.config.row.tp-reserves-available-in-town.help	The Reserves list can be opened
 ui.config.row.turn_strip.help	Shows who acts next.
 ui.config.row.voice_lang.help	Which voice clips play first. The same choice as on the first step.
 ui.config.row.voice_lang.label	Voice language priority
+ui.config.row.vol_films.help	Volume of the movies.
+ui.config.row.vol_films.label	Film Volume
 ui.config.row.vol_master.help	Overall volume.
 ui.config.row.vol_master.label	Master Volume
 ui.config.row.vol_music.help	Music volume.
