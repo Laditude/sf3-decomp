@@ -30,9 +30,9 @@ CART_FN s32 cart_test_sum(const u8 *p, s32 n)
  * function's address, 10 turn ends without the block (X013 counts them), 11 the last unit. The sums are only logged: no game change. The
  * PC: one plain call, its sum logged. X013 calls it only when the block is there (CART_CODE_READY) */
 #define CT_FRC()            ((MEM8(0xFFFFFE12) << 8) | MEM8(0xFFFFFE13))
-#if OPT_CART_CODE_TEST
 CART_FN void cart_turn_test(s32 unit, const u8 *r)
 {
+    if (!OPT(CART_CODE_TEST)) return;                  /* (a build without the test has no caller: the stub, no body) */
 #ifndef PLATFORM_PC
     typedef s32 (*ct_fn)(const u8 *, s32);
     u32 buf[CART_TEST_COPY / 4], fn, sr, t0, t1, t2, t3;
@@ -66,8 +66,5 @@ CART_FN void cart_turn_test(s32 unit, const u8 *r)
     CART_LOG(11) = unit;
 #endif
 }
-#else
-CART_FN void cart_turn_test(s32 unit, const u8 *r) { (void)unit; (void)r; }      /* (a build without the test has no caller) */
-#endif
 
 #endif
