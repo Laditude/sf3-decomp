@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "damage-estimate",
+  "kind": "mod",
+  "status": "planned",
+  "order": 947,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "discs": [
+    "S3"
+  ],
+  "default_off": true,
+  "x-decided": "12 Dec 2026 (the owner, chat): when a unit picks a target in battle and the target's name / HP / MP window shows, its HP bar shows the expected damage of a plain (non-special) attack with no variance, after land effect, friendship, magic resistance and the rest, as a red bar (the HP bar's own damage red) laid over the yellow gradient, matching the gradient, pulsing in and out at about 88 ticks. Mock-up first: Work/tmp/damage_estimate_mockup.png."
+}

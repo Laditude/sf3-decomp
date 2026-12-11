@@ -1705,7 +1705,8 @@ ORIG(0x060379D8) void x003_task(void)
                 rec[4] = rec[4] + 1;
                 if ((s32)rec[4] <= 19)
                     goto next;
-                s1st_sound(0x201);
+                if (!OPT(QUIET_TEXT_CLICK))         /* (options.h) the message window's click left out */
+                    s1st_sound(0x201);
                 rec[4] = 0;
                 act = 1;
                 go = 0;

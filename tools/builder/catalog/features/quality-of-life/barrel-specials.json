@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "barrel-specials",
+  "kind": "mod",
+  "status": "available",
+  "order": 946,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "BARREL_SPECIALS"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "BARREL_SPECIALS"
+  ],
+  "x-decided": "12 Dec 2026 (the owner, chat): \"Another mod for allow specials to be performed on barrels as a QoL mod\".",
+  "x-built": "12 Dec 2026: engine switch BARREL_SPECIALS (decomp/include/options.h, OPT()): X013 x013_crit_roll (0x06082CE4) rolls a special on a barrel (monster 0x5F; record +0x46 1, the objects) as on any other target; statues and other objects as before. On in the Definitive."
+}

@@ -1619,6 +1619,14 @@
 #define OPT_COLOURED_FRIENDSHIPS 0
 #endif
 
+/* X013 0x06082CE4 (x013_crit_roll): the original never rolls a special on a target whose record +0x46 is 1 (the objects:
+ * barrels, statues); with the switch a barrel (monster 0x5F) takes the roll as any other target, so a special (Jubei's
+ * Lethal Strike and the rest) can be performed on it. Statues and other objects as before. The owner, 12 Dec 2026: "allow
+ * specials to be performed on barrels". Catalog barrel-specials (Quality of life). OPT(): a runtime flag on the PC */
+#ifndef OPT_BARREL_SPECIALS
+#define OPT_BARREL_SPECIALS 0
+#endif
+
 /* The HQ Bestiary (docs/BESTIARY.md): the 13 HQ scenes on S3HONJ.MPD (X1ASPI_H, X1BEERJI, X1DLMA2J, X1DLMA_J, X1DST_J,
  * X1FUTT_J, X1GL_J, X1HOW_J, X1LEMO1J, X1LEMO2J, X1LEMO3J, X1MAYA_J, X1OHRA_J) take the bookcase's talk entry without
  * its facing check (DATA_AT on each talk table's first entry) and sort the facing in its handler (hq_bestiary.h
@@ -1723,6 +1731,14 @@
  * tp-walcuray-be-quiet (Quality of life: on by default) */
 #ifndef OPT_QUIET_WALCURAY
 #define OPT_QUIET_WALCURAY 0
+#endif
+
+/* X003 0x060379D8 (x003_task, the writer: a message's wait for the button, codes 1 and 2): the click (effect 0x201) when the
+ * button moves a message on to its next window is left out; every other 0x201 (choosing in a menu) plays as before. The
+ * owner, 12 Dec 2026: "A mod for silencing the dialogue window progression sound specifically (the click on changing
+ * windows, not anything else)". Catalog quiet-text-click (Quality of life, Menu / Audio). OPT(): a runtime flag on the PC */
+#ifndef OPT_QUIET_TEXT_CLICK
+#define OPT_QUIET_TEXT_CLICK 0
 #endif
 #if OPT_QUIET_WALCURAY < 0 || OPT_QUIET_WALCURAY > 5
 #error "OPT_QUIET_WALCURAY is 0 (off) or 1 + the volume in quarters: 1 0 %, 2 25 %, 3 50 %, 4 75 %, 5 100 %"

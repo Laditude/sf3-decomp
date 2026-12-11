@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 94 and len({r["key"] for r in rows}) == 94
+assert len(rows) == 99 and len({r["key"] for r in rows}) == 99
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -43,11 +43,11 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 
 # the agreed mockup: the Saturn page has 67 rows (+4 Colours rows, 10 Dec) (the PC's 19 are hidden), by group as screenshot 9 shows
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 72 and len(rows) - len(sat) == 22
+assert len(sat) == 75 and len(rows) - len(sat) == 24
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [6, 4, 17, 9, 18, 10, 1, 2, 5], by   # (11 Dec 2026: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
+assert [by[c] for c in cats] == [6, 4, 19, 9, 18, 11, 1, 2, 5], by   # (12 Dec 2026: + Specials on Barrels, Damage Estimate (planned), Quiet Message Click; 11 Dec: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
 sound = [r for r in sat if r['cat'] == 'sound']
-assert collections.Counter(r['group'] for r in sound) == {'channels': 6, 'map_music': 4}
+assert collections.Counter(r['group'] for r in sound) == {'channels': 7, 'map_music': 4}
 # Enhanced is dropped (OS2): no row or text names it
 for k, v in W.items():
     if k.startswith('ui.config.') and not k.startswith('ui.config.' + 'b_'): assert 'Enhanced' not in v, k   # (BE2, 10 Dec: Enhanced is back in the preset bar, keys ui.config.b_*) fps's help says the enhanced 3D drawing
@@ -69,7 +69,7 @@ assert 'plan.classes' in _cj and 'c.free.includes(c.items[r.item])' in _cj and '
 speed = [r.get('item') for r in rows if r['group'] == 'speed']
 assert speed == ['faster-auto-cursor', 'enemy-movement-speed'], speed
 # U1: a planned item's row is In development; the rows of an item that is not planned are not
-assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['btl_skip', 'death_fade', 'bestiary-trackers'], 'the planned rows'
+assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['btl_skip', 'death_fade', 'damage_estimate', 'bestiary-trackers'], 'the planned rows'
 # the voice language is the translation's own Option (shared with the first step's header)
 v = next(r for r in rows if r['key'] == 'voice_lang')
 assert v['item'] == 'translation' and [s['id'] for s in it['translation']['settings']] == ['voice_language']
@@ -90,8 +90,8 @@ print('OK')
 
 # 10 Dec 2026, PC Native's corrections: the PC's own rows follow sf3pc.ini (key, default, values), no placeholder defaults
 pcr = {r['key']: r for r in rows if r['kind'] == 'pc'}
-assert len(pcr) == 22 and not any(r.get('placeholder_default') for r in pcr.values())
-KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
+assert len(pcr) == 24 and not any(r.get('placeholder_default') for r in pcr.values())
+KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_menu': 'audio.vol_menu', 'vol_battle': 'audio.vol_battle', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
         'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
         'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate',
         'text_font': 'text.font'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel)

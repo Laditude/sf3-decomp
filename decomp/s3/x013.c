@@ -1973,7 +1973,8 @@ ORIG(0x06082CE4) void x013_crit_roll(void)
 {
     s32 t[16], n, c;
     if (!s3_unit_record(ACT_ATTACKER)[0xA8]) {
-        if (s3_unit_record(ACT_TARGET)[0x46] == 1) return;
+        if (s3_unit_record(ACT_TARGET)[0x46] == 1 && !(OPT(BARREL_SPECIALS) && MON_ID(s3_unit_record(ACT_TARGET)) == 0x5F))
+            return;                                 /* (options.h BARREL_SPECIALS: a barrel, 0x5F, may take one) */
         n = (s16)x013_specials(ACT_ATTACKER, 1, t);
         if (x013_team(ACT_ATTACKER) == 1 && n == 0) return;
         if (n > 4) n = 4;

@@ -251,6 +251,10 @@ item.actor-tint-fix.summary	A 33rd tinted cutscene actor is refused instead of w
 item.ai-enhancements.description	Planned. First: enemy units aim area attacks (Cleave, Pierce) so that they catch the most of your units, where today they aim at one unit and the area hits whatever it covers. Other AI enhancements to be agreed one at a time.
 item.ai-enhancements.name	AI Enhancements
 item.ai-enhancements.summary	Planned: enemies aim area attacks to catch the most of your units, and other AI improvements.
+item.barrel-specials.changes	An attack on a barrel can trigger a special, as on any other target
+item.barrel-specials.description	In the original game an attack on a barrel never triggers a special. With this mod a barrel can take a special as any other target can, so Jubei's Lethal Strike and the rest can break one. Other objects, such as statues, are unchanged.\n
+item.barrel-specials.name	Specials on Barrels
+item.barrel-specials.summary	Specials can be performed on barrels.
 item.base-edition.changes	The four discs' content on one disc\nOnly the fixes for crashes, hangs and lost saves\nThe expanded Config menu
 item.base-edition.description	For players who want the games as they were. The Scenario 1, 2 and 3 campaigns and the Premium Disc on one disc, with what the combined disc needs to run, only the bug fixes that stop crashes, hangs, softlocks and lost or damaged saves, and the expanded Config menu (the Options, second page and the Menu rows) so you can still set the game up. No quality-of-life changes and no mods are switched on.\n\nThis list is a proposal and waits for your confirmation; see the Base edition sheet. It needs no cartridge and starts at the original 60 characters.
 item.base-edition.limit.characters.label	Characters in the force
@@ -403,6 +407,10 @@ item.control-melinda.summary	Control Melinda when she deploys alongside your for
 item.control-rogan.description	Control Rogan when he deploys alongside your force (Scenario 2's battles 23-26, beside Domaric and his guards).\n\nYou choose his moves, attacks and spells on his turns. He earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. A mod that adds him to your force as a character of its own can't be used with this Tweak: the mod's character is a full member while he fights beside you, with EXP, levels and items as anyone in your force. A monster he defeats drops its item as for a member of your force: it goes to him.\n\nIf he falls, the battle goes on.
 item.control-rogan.name	Control Rogan
 item.control-rogan.summary	Control Rogan when he deploys alongside your force.
+item.damage-estimate.changes	The target's HP bar shows the expected damage of a normal attack as a pulsing red section
+item.damage-estimate.description	When a unit picks a target in battle, the target's HP bar shows the damage a normal attack (not a special) would do with no random variation, after land effect, friendship, magic resistance and the rest. It shows as a red section over the yellow bar that fades in and out.\n
+item.damage-estimate.name	Damage Estimate
+item.damage-estimate.summary	When you pick a target, its HP bar shows how much a normal attack would take off.
 item.death-fade.changes	A defeated enemy fades away (Fade, the original) or bursts into chunks, as Jubei's Lethal Strike does (Gibs)
 item.death-fade.description	In the original game a defeated enemy fades away. With Gibs it bursts into chunks instead, using the effect of Jubei's special Lethal Strike. Fade keeps the original.\n\nPlanned: the setting is here, the effect is not built yet.
 item.death-fade.name	Death Fade
@@ -1034,6 +1042,10 @@ item.poison-element.summary	An eighth element, Poison: Charm, Demon King, Antido
 item.prison-glitch-fix.description	In Scenario 2's prison battle, Egress or a defeat put the prisoners' confiscated things back from a copy the game made when they were locked up. A stat booster used in the prison came back while its stat boost stayed, and whatever the prisoners had found there was lost.\n\nWith this fix a used booster stays used, and things found in the prison are kept. A prisoner who never got their things back gets them back as well as what they found. Found things go into free bag slots, and what doesn't fit goes to HQ; so does anything that didn't fit when a prisoner got their things back in the prison. If HQ already holds as many of a found item as it can, that item keeps a free bag slot if there is one and is left behind otherwise: a prisoner's own things come first. A prisoner holding the Saraband Key keeps it in their bag; if their own things fill the bag, one of them goes to HQ instead. A message says when things were sent to HQ.
 item.prison-glitch-fix.name	Prison glitch
 item.prison-glitch-fix.summary	Stat boosters used in the Saraband Prison stay used after Egress, and things found there are kept.
+item.quiet-text-click.changes	No click when the button moves a message on to its next window; menu sounds as before
+item.quiet-text-click.description	In the original game a click sounds each time you press the button to move a message on to its next window. This mod leaves that click out. Every other sound, including choosing in menus, plays as before.\n
+item.quiet-text-click.name	Quiet Message Click
+item.quiet-text-click.summary	Silences the click when a message moves on to its next window.
 item.raised-tile-flips-fix.changes	Raised tiles with a flip bit are drawn flipped (S3's LEMON and BARRIE maps)
 item.raised-tile-flips-fix.description	A raised tile on the polygon map with a flip bit writes its flags far past the quad table and is drawn unflipped (X006 0x06047EF8; S3's LEMON has 15 such tiles, BARRIE one; S2's S_SOTO 30 and TANK00 2). The fix writes them in the quad's own attributes, so those tiles are drawn flipped.
 item.raised-tile-flips-fix.name	Raised tiles drawn flipped
@@ -2229,6 +2241,7 @@ ui.config.row.auto_zoom.choice.2	Far
 ui.config.row.auto_zoom.help	Auto-zoom level.
 ui.config.row.backup.help	Export or import your choices (the builder's Export / Import Selection).
 ui.config.row.backup.label	Settings file
+ui.config.row.barrel_specials.help	Attacks on barrels can trigger specials, as on any other target.
 ui.config.row.battle-preparation.help	A screen before each battle, over a view from the Lookover tower, where you choose who fights and change their equipment.
 ui.config.row.bestiary-trackers.help	The Bestiary keeps a record of each monster type's battles with your force.
 ui.config.row.bind_kb.help	Remap the keyboard.
@@ -2256,6 +2269,7 @@ ui.config.row.crt.label	CRT Shader
 ui.config.row.crt_str.help	Strength of the CRT effect.
 ui.config.row.crt_str.label	CRT Strength
 ui.config.row.cursor_speed.help	Speed of the automatic cursor.
+ui.config.row.damage_estimate.help	Shows the expected damage of a normal attack on the target's HP bar.
 ui.config.row.death_fade.help	How a defeated enemy leaves: the original fade, or bursting into chunks (Gibs).
 ui.config.row.difficulty.choice.0	Standard
 ui.config.row.difficulty.choice.1	Hard
@@ -2330,6 +2344,7 @@ ui.config.row.prompts.choice.2	Xbox
 ui.config.row.prompts.choice.3	PlayStation
 ui.config.row.prompts.help	Which button icons are shown.
 ui.config.row.prompts.label	Button Prompts
+ui.config.row.quiet_click.help	Silences the click when a message moves on to its next window. Menu sounds are not affected.
 ui.config.row.quiet_walc.help	Halves Walcuray's sound. Scenario 3.
 ui.config.row.reduced_flash.help	Softens Elbesem's Light.
 ui.config.row.reset_all.help	Every row here and every tick on the Mods tab.
@@ -2371,14 +2386,18 @@ ui.config.row.tp-reserves-available-in-town.help	The Reserves list can be opened
 ui.config.row.turn_strip.help	Shows who acts next.
 ui.config.row.voice_lang.help	Which voice clips play first. The same choice as on the first step.
 ui.config.row.voice_lang.label	Voice language priority
+ui.config.row.vol_battle.help	Volume of the battle sounds: the battle map's and the combat scenes' effects.
+ui.config.row.vol_battle.label	Battle Sounds Volume
 ui.config.row.vol_films.help	Volume of the movies.
 ui.config.row.vol_films.label	Film Volume
 ui.config.row.vol_master.help	Overall volume.
 ui.config.row.vol_master.label	Master Volume
+ui.config.row.vol_menu.help	Volume of the menu sounds: the cursor, choosing, refusals, windows and the message click.
+ui.config.row.vol_menu.label	Menu Sounds Volume
 ui.config.row.vol_music.help	Music volume.
 ui.config.row.vol_music.label	Music Volume
-ui.config.row.vol_sfx.help	Sound-effect volume.
-ui.config.row.vol_sfx.label	Effects Volume
+ui.config.row.vol_sfx.help	Volume of the other sound effects: towns and the field.
+ui.config.row.vol_sfx.label	Other Sounds Volume
 ui.config.row.vol_voice.help	Voice volume.
 ui.config.row.vol_voice.label	Voice Volume
 ui.config.row.vsync.help	Waits for the screen refresh.
