@@ -1814,6 +1814,8 @@ msg.plan.no_disc_chosen	No disc chosen.
 msg.plan.no_fix_is_built_yet	no fix is built yet
 msg.plan.no_ram_cartridge	no RAM cartridge
 msg.plan.no_ram_cartridge_needed	No RAM cartridge needed.
+msg.plan.no_saturn_tools_m68k	This PC doesn't have the Saturn build tools yet (the 68000 compiler for the sound driver).
+msg.plan.no_saturn_tools_sh2	This PC doesn't have the Saturn build tools yet (the SH-2 compiler).
 msg.plan.not_needed	Not needed
 msg.plan.not_used	Not used
 msg.plan.note_shown_once_your_slot_disc	{note} Shown once your {slot} disc is found.
@@ -1898,9 +1900,11 @@ msg.rename.plan_name	{name}: character {who}: {why}
 msg.rename.too_long	{chars} characters is more than the {max} a character's record holds.
 msg.rename.too_wide	{px} px is wider than the {max} px the game's menus and windows are laid out for ({chars} letters).
 msg.server.a_build_is_already_running	A build is already running.
+msg.server.a_build_is_running_so_the_builder_stays	A build is running, so the builder stays open.
 msg.server.building_output_name	Building {output_name}
 msg.server.folder_not_found	Folder not found.
 msg.server.no_answer_from_the_check	No answer from the check.
+msg.server.no_page_for_minutes_the_builder_ends	No page has been in touch for {minutes} minutes: the builder ends.
 msg.server.port_port_is_taken_by_another	Port {port} is taken by another program: try --port {port_2}
 msg.server.sf3sync_builder_url_keep_this_window	SF3Sync builder: {url}  (keep this window open; closing it stops the builder)
 msg.server.started_a_test_copy_with_the	Started a test copy with the Debug menu on. {message}
@@ -2030,7 +2034,9 @@ ui.build.confirm.used_of_spare	{used} of {spare}
 ui.build.count_changes_on_built_for_target	{count} changes on; built for {target}.
 ui.build.name_is_planned	{name} is planned
 ui.build.options_head	Options before you build
+ui.build.options_head_pc	Options before you launch
 ui.build.options_lead	These are tabs of their own. Open one, set it up, and come back here to build.
+ui.build.options_lead_pc	These are tabs of their own. Open one, set it up, and come back here to launch.
 ui.build.writes_a_cue_and_its_bin	Writes a .cue and its .bin tracks you can open in an emulator.
 ui.characters.footnote_hidden	Saves you have already made keep the names they were made with. A few lines of dialogue spell a name out in words; they are not changed, only the name the game prints through its name codes is.
 ui.characters.hidden	Hidden

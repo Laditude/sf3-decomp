@@ -88,6 +88,17 @@ Server options: `--port N` (default 8730), `--no-browser`, `--open ADDRESS` (ope
 `#build/build`). Environment: `SF3PC_INSTALLER` (the folder holding pcapp), `SF3SYNC_BUILDER_DATA` (the builder's data
 folder; default `Work\builder` beside a checkout, else `%APPDATA%\SF3Sync Builder`).
 
+`--platform pc|saturn` preselects the platform for this start only: the page reads it as `start_platform` in /api/state and opens on it, whatever
+the saved platform and the Saturn's saved template (a standalone) say; once the page saves a platform of its own, that one is the saved choice.
+`--idle-exit MINUTES` (default off, so builder.bat behaves as before) ends the server when no page has asked for anything for that long; the page
+sends a heartbeat (GET /api/ping) every 30 s, so use 2 or more (a hidden window's timers can slow to once a minute). It never ends while a build or
+install job is running. To end it on purpose: `POST /api/quit` (the same token rules as every POST; answers `{ok: true}`, or `{ok: false, busy: true}`
+while a job runs), or in-process `ctx.request_quit()` from pcapp (`server.request_quit(force=False)`: True when the server is ending).
+
+The Saturn builds compile, so the plan checks the compilers first (`recipes.build_tool_dirs()`, the one place that says where they are): the SH-2
+compiler always, the 68000 one when the sound driver is built. A missing one is a reason the build can't run, shown on the Build step. The PC's
+launch compiles nothing, so the PC Build step shows no such reason, no output folder, and says launch.
+
 The builder has six tabs:
 
 | Tab | What it does today |

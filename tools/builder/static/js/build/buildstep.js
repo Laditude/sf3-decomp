@@ -26,11 +26,11 @@ export function mountBuildStep(page) {
       h('div', { class: 'template-card' },
         h('div', { class: 'pname' }, icon('layers'), p.name, h('span', { style: { marginLeft: 'auto' } }, badgeFor(p.status))),
         h('div', { class: 'muted small' }, t('ui.build.count_changes_on_built_for_target', { count: plan.on.length, target: cat.targets[plan.target].name.toLowerCase() }))),
-      output(plan),
+      isPC() ? null : output(plan),                 // (11 Dec 2026, PC Native F4) the PC has no output folder: pcapp's panel shows the profile and its saves folder
       // (10 Dec 2026, the owner, OS1) Characters and Randomizer are tabs, linked here as options before the build
       h('div', { class: 'sum-block build-options' },
-        h('h4', null, t('ui.build.options_head')),
-        h('p', { class: 'muted small', style: { margin: '0 0 6px' } }, t('ui.build.options_lead')),
+        h('h4', null, t(isPC() ? 'ui.build.options_head_pc' : 'ui.build.options_head')),
+        h('p', { class: 'muted small', style: { margin: '0 0 6px' } }, t(isPC() ? 'ui.build.options_lead_pc' : 'ui.build.options_lead')),
         h('div', { class: 'build-option-links' },
           h('a', { class: 'btn btn-sm', href: '#characters', 'data-opt': 'characters' }, icon('user'), t('ui.nav.characters')),
           h('a', { class: 'btn btn-sm', href: '#randomizer', 'data-opt': 'randomizer' }, icon('shuffle'), t('ui.nav.randomizer')))),
