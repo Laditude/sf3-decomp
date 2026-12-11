@@ -93,9 +93,10 @@ pcr = {r['key']: r for r in rows if r['kind'] == 'pc'}
 assert len(pcr) == 22 and not any(r.get('placeholder_default') for r in pcr.values())
 KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
         'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
-        'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate'}
+        'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate',
+        'text_font': 'text.font'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel)
 assert {k: r['pc_key'] for k, r in pcr.items() if r.get('pc_key')} == KEYS
-assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts', 'text_font') if pcr[k].get('pc_key')], 'no ini key yet'
+assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts') if pcr[k].get('pc_key')], 'no ini key yet'
 assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'prompts', 'sound_test'], 'In development on PC'
 assert [r['key'] for r in rows if r.get('pc_later')] == ['widescreen'], 'fps is available now; Widescreen stays in development on PC'
 def dflt(k): r = pcr[k]; return r['pc_values'][int(r['d'])] if r.get('pc_values') else r['d']

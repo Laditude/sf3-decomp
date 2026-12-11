@@ -5,7 +5,7 @@
   {"key": "msg_speed", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-message-speed", "game": 1, "orig": 1, "t": "list", "n": 5, "d": 2, "start_switch": "CFG_START_MSG_SPEED", "o": 2},
   {"key": "msg_shadow", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-message-shadow", "game": 1, "orig": 1, "t": "toggle", "d": true, "start_switch": "CFG_START_MSG_SHADOW", "o": true},
   {"key": "menu-text-pause", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-text-pause", "game": 1, "t": "list", "n": 3, "d": 2, "start_switch": "CFG_START_TEXT_PAUSE", "o": 2},
-  {"key": "text_font", "cat": "text", "group": "messages", "kind": "pc", "pc_only": true, "game": 0, "t": "list", "n": 3, "d": 1},
+  {"key": "text_font", "cat": "text", "group": "messages", "kind": "pc", "pc_only": true, "pc_key": "text.font", "pc_values": ["0", "1", "2"], "game": 0, "t": "list", "n": 3, "d": 1},
   {"key": "win_colour", "cat": "text", "group": "windows", "kind": "menu", "item": "menu-window-colour", "game": 1, "orig": 1, "t": "slider", "range": [0, 23, 1], "d": 12, "start_switch": "CFG_START_WIN_COLOUR", "o": 12},
   {"key": "win_bright", "cat": "text", "group": "windows", "kind": "menu", "item": "menu-window-brightness", "game": 1, "orig": 1, "t": "slider", "range": [0, 15, 1], "d": 8, "start_switch": "CFG_START_WIN_BRIGHT", "o": 8},
   {"key": "win_trans", "cat": "text", "group": "windows", "kind": "menu", "item": "menu-window-transparency", "game": 1, "orig": 1, "t": "slider", "range": [0, 15, 1], "d": 8, "start_switch": "CFG_START_WIN_TRANS", "o": 8},
