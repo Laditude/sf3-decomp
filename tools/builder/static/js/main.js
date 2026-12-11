@@ -40,6 +40,18 @@ function jobChip() {
     j.status === 'done' ? [icon('check'), t('ui.app.build_finished')] : [icon('alert'), j.status === 'cancelled' ? t('ui.app.build_stopped') : t('ui.app.build_failed')]);
 }
 
+// (10 Dec 2026, the owner) the application icon: <data folder>/art/app-icon-32.png as the page's icon and app-icon-52.png (26 px at 2x) in the app bar in place of the
+// generic target icon. Art is never in the repo: without the files (a fresh checkout) the page keeps static/img/icon.svg
+// (made by Work/builder/art/make_icon.py from the owner's app-icon_src.png, with app-icon.png and app-icon.ico beside them)
+function appIcon(art) {
+  if (!art.includes('app-icon-52.png') && !art.includes('app-icon.png')) return;
+  const small = art.includes('app-icon-32.png') ? 'app-icon-32.png' : 'app-icon.png', header = art.includes('app-icon-52.png') ? 'app-icon-52.png' : 'app-icon.png';
+  const link = document.querySelector('link[rel="icon"]');
+  if (link) { link.type = 'image/png'; link.href = '/art/' + small; }
+  const img = document.querySelector('.brand img');
+  if (img) img.src = '/art/' + header;
+}
+
 async function boot() {
   applyStatic();
   setTheme(new URLSearchParams(location.search).get('theme') || getTheme());
@@ -56,6 +68,7 @@ async function boot() {
     return;
   }
   store.load(state);
+  appIcon(state.art || []);
   await loadPcModules();                       // /pc/js/main.js, once, when the server has pcapp attached
   staticPoint($('pt-header-profile'), 'header.profile')();
   const tabRoots = [['install', 'pt-tab-install', 'tab.install'], ['profiles', 'pt-tab-profiles', 'tab.profiles']];

@@ -1561,6 +1561,20 @@
 #undef OPT_CART_CODE
 #define OPT_CART_CODE 1
 #endif
+/* Extended characters (the Extension, docs/EXTENDED_CHARACTERS.md; phase 1, cex2, 9 Dec 2026): characters past S3's 60 (ids 61 up; 60
+ * stays the leader alias and the battle turn list's end mark). The value is the step: 1 80, 2 100, 3 120, 4 126 characters (the owner's
+ * steps, the catalog item extended-characters; registry_chars.h CHAR_COUNT). Phase 1 is the storage: the records of ids 61 to CHAR_COUNT
+ * live on the 4 MB cartridge in cart_map.h's CART_CHARS range (char_ext.h; the last 80 KB of the read cache's room), and X002 x002_record
+ * (0x0602A3F8, export 11) answers those ids from it; a new game and a bank switch clear them. Nothing selects an id above 59 yet (the
+ * later phases), so a build with the switch plays as the one without. Cartridge-only (EC1, the coordinator's assumption until the
+ * owner answers: the same rule as the Extended spells and the Skill Tree, round 93). Brings OPT_CART_CODE. Off byte-identical. In no preset */
+#ifndef OPT_EXTENDED_CHARS
+#define OPT_EXTENDED_CHARS 0
+#endif
+#if OPT_EXTENDED_CHARS && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
 /* SKILL_TREE (Skill Tree phase 2, st2, 6 Dec 2026; the owner's rounds 85-93, docs/DECISIONS.md; skill tree spec v2 section 10,
  * Work/runs/agents/2026-12-04_skill_tree_spec_v2.md): the characters' skill points and the state of their skill trees: 15 steps
  * a character (nibbles: a levelled step's level 0-4, a choice step's bit a option), the unspent points, kept in the 4 MB RAM
@@ -2118,6 +2132,76 @@
  * effects-from-c. tools/decomp/effects_all.py reads it (and holds the default flip). */
 #ifndef OPT_EFFECTS_FROM_C
 #define OPT_EFFECTS_FROM_C 0
+#endif
+
+/* (CF1, 10 Dec 2026, the owner: "the values you choose on the Config page become the image's starting values") the options a NEW GAME
+ * starts with, one valued switch for each Saturn row of the Config page that is a game option (config_rows.json kind menu; the
+ * builder's plan carries CFG_START_<ROW>=v for a value other than the default, from the selection's config_values; Base = the
+ * original's, Definitive = the rows' agreed defaults, Custom = the player's). The default of each is the original's value, so a
+ * build with no choice is byte-identical. X033 x033_new_game writes them where the original writes its constants (the game state's
+ * bytes +0xF5-+0xFD, +0x11B, +0x11D) and, for the options pages' new rows, into their fields (config_page.h CFG_F_*, +0x118) only
+ * when the start differs from the row's default. The player still changes every one in play; a main menu's saved SF3GLOBAL
+ * options (SAVE_UNIFIED, sg_apply) still replace them in a new campaign. The value is the row's own: a list's choice number, a
+ * toggle's 0 / 1, a slider's number. Written only when the row's item (Core > Menu) is on. */
+#ifndef OPT_CFG_START_MSG_SPEED          /* Message Speed, GS +0xFC: 0 Slow, 1 Normal, 2 Fast (the original), 3 Fastest, 4 Instant (with MENU_INSTANT_TEXT) */
+#define OPT_CFG_START_MSG_SPEED 2
+#endif
+#ifndef OPT_CFG_START_MSG_SHADOW         /* Message Shadow, +0xF8: 0 off, 1 on */
+#define OPT_CFG_START_MSG_SHADOW 1
+#endif
+#ifndef OPT_CFG_START_WIN_COLOUR         /* Window Colour, +0xF5, 0-23 */
+#define OPT_CFG_START_WIN_COLOUR 12
+#endif
+#ifndef OPT_CFG_START_WIN_BRIGHT         /* Window Brightness, +0xF6, 0-15 */
+#define OPT_CFG_START_WIN_BRIGHT 8
+#endif
+#ifndef OPT_CFG_START_WIN_TRANS          /* Window Transparency, +0xF9, 0-15 */
+#define OPT_CFG_START_WIN_TRANS 8
+#endif
+#ifndef OPT_CFG_START_BTL_GUIDE          /* Battle Guide, +0x11D: 0 off, 1 on */
+#define OPT_CFG_START_BTL_GUIDE 1
+#endif
+#ifndef OPT_CFG_START_BTL_MSG            /* Battle Message, +0xFB: 0 off (routine lines left out), 1 on */
+#define OPT_CFG_START_BTL_MSG 1
+#endif
+#ifndef OPT_CFG_START_SND_VOICE          /* Battle Voices, +0xFA: 0 off, 1 on */
+#define OPT_CFG_START_SND_VOICE 1
+#endif
+#ifndef OPT_CFG_START_AUTO_ANGLE         /* Auto Camera Angle, +0x11B: 0 off (also sets flag 0x125, X018's rule), 1 on */
+#define OPT_CFG_START_AUTO_ANGLE 1
+#endif
+#ifndef OPT_CFG_START_SND_CHANNEL        /* Sound Channel, +0xFD: 0 the Saturn's own setting (the original), else 1 Mono, 2 Stereo, 3 Mute (the row's choice + 1) */
+#define OPT_CFG_START_SND_CHANNEL 0
+#endif
+#ifndef OPT_CFG_START_TEXT_PAUSE         /* Text Pause (+0x118 low nibble): 0 Off, 1 Story, 2 On (the original) */
+#define OPT_CFG_START_TEXT_PAUSE 2
+#endif
+#ifndef OPT_CFG_START_BTL_SKIP           /* Battle Skip (flag field CFG_F_BATTLE_SKIP): 0 off (the original), 1 on */
+#define OPT_CFG_START_BTL_SKIP 0
+#endif
+#ifndef OPT_CFG_START_SMART_TARGET       /* Smart Target (CFG_F_SMART_TARGET): 0 S1's targeting, 1 S3's (the original) */
+#define OPT_CFG_START_SMART_TARGET 1
+#endif
+#ifndef OPT_CFG_START_AUTO_ZOOM          /* Auto Zoom (CFG_F_AUTO_ZOOM): 0 Close, 1 Normal (the original), 2 Far */
+#define OPT_CFG_START_AUTO_ZOOM 1
+#endif
+#ifndef OPT_CFG_START_AUTO_ORIENT        /* Auto Orientate Angle (CFG_F_ORIENTATE): 0 off (the original), 1 on */
+#define OPT_CFG_START_AUTO_ORIENT 0
+#endif
+#ifndef OPT_CFG_START_SKY_TINT           /* Sky Tint (CFG_F_SKY_TINT), 0-10: 0 each battle's own (the original) */
+#define OPT_CFG_START_SKY_TINT 0
+#endif
+#ifndef OPT_CFG_START_TINT_STR           /* Tint Strength (CFG_F_STRENGTH), 0-15: 10 the disc's (the original) */
+#define OPT_CFG_START_TINT_STR 10
+#endif
+#ifndef OPT_CFG_START_SND_BATTLE         /* Battle Sounds (CFG_F_BATTLE_SOUNDS): 0 off, 1 on (the original) */
+#define OPT_CFG_START_SND_BATTLE 1
+#endif
+#ifndef OPT_CFG_START_SND_MENU           /* Menu Sounds (CFG_F_MENU_SOUNDS): 0 off, 1 on (the original) */
+#define OPT_CFG_START_SND_MENU 1
+#endif
+#ifndef OPT_CFG_START_SND_MAP            /* Battle Map Sounds (CFG_F_MAP_SOUNDS): 0 off, 1 on (the original) */
+#define OPT_CFG_START_SND_MAP 1
 #endif
 
 #endif
