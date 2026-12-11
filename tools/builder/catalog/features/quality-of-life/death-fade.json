@@ -1,0 +1,36 @@
+{
+ "format": 2,
+ "id": "death-fade",
+ "kind": "mod",
+ "status": "planned",
+ "order": 935,
+ "applies_to": [
+  "S1",
+  "S2",
+  "S3",
+  "PD"
+ ],
+ "source": {
+  "type": "sf3sync"
+ },
+ "x-decided": "11 Dec 2026 (the owner, chat): a QoL Config mod 'Death Fade' for a planned mod that uses Jubei's Lethal Strike special kill effect (the enemy bursts into chunks); its setting slides between Fade (normal, the original) and Gibs (bursts into bits).",
+ "settings": [
+  {
+   "id": "style",
+   "type": "choice",
+   "default": "fade",
+   "choices": [
+    {
+     "value": "fade"
+    },
+    {
+     "value": "gibs"
+    }
+   ]
+  }
+ ],
+ "discs": [
+  "S3"
+ ],
+ "default_off": true
+}

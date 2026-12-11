@@ -25,6 +25,7 @@
   {"key": "snow_freeze", "cat": "battle", "group": "rules", "kind": "feature", "item": "snow-freeze", "game": 0},
   {"key": "haggle_chance", "cat": "battle", "group": "rules", "kind": "feature", "item": "tp-haggle-75-chance", "game": 0},
   {"key": "pd-start-promoted", "cat": "battle", "group": "rules", "kind": "feature", "item": "pd-start-promoted", "game": 0},
+  {"key": "death_fade", "cat": "battle", "group": "effects", "kind": "feature", "item": "death-fade", "game": 0},
   {"key": "auto_zoom", "cat": "camera", "group": "auto_camera", "kind": "menu", "item": "menu-auto-zoom", "game": 1, "t": "list", "n": 3, "d": 1, "start_switch": "CFG_START_AUTO_ZOOM", "o": 1},
   {"key": "auto_angle", "cat": "camera", "group": "auto_camera", "kind": "menu", "item": "menu-auto-camera", "game": 1, "orig": 1, "t": "toggle", "d": true, "start_switch": "CFG_START_AUTO_ANGLE", "o": true},
   {"key": "auto_orient", "cat": "camera", "group": "auto_camera", "kind": "menu", "item": "menu-auto-orientate", "game": 1, "t": "toggle", "d": false, "start_switch": "CFG_START_AUTO_ORIENT", "o": false},

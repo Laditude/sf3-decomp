@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 93 and len({r["key"] for r in rows}) == 93
+assert len(rows) == 94 and len({r["key"] for r in rows}) == 94
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -43,9 +43,9 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 
 # the agreed mockup: the Saturn page has 67 rows (+4 Colours rows, 10 Dec) (the PC's 19 are hidden), by group as screenshot 9 shows
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 71 and len(rows) - len(sat) == 22
+assert len(sat) == 72 and len(rows) - len(sat) == 22
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [6, 4, 16, 9, 18, 10, 1, 2, 5], by   # the Saturn's rows; the 3 rows added 10 Dec are PC-only
+assert [by[c] for c in cats] == [6, 4, 17, 9, 18, 10, 1, 2, 5], by   # (11 Dec 2026: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
 sound = [r for r in sat if r['cat'] == 'sound']
 assert collections.Counter(r['group'] for r in sound) == {'channels': 6, 'map_music': 4}
 # Enhanced is dropped (OS2): no row or text names it
@@ -69,7 +69,7 @@ assert 'plan.classes' in _cj and 'c.free.includes(c.items[r.item])' in _cj and '
 speed = [r.get('item') for r in rows if r['group'] == 'speed']
 assert speed == ['faster-auto-cursor', 'enemy-movement-speed'], speed
 # U1: a planned item's row is In development; the rows of an item that is not planned are not
-assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['btl_skip', 'bestiary-trackers'], 'the planned rows'
+assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['btl_skip', 'death_fade', 'bestiary-trackers'], 'the planned rows'
 # the voice language is the translation's own Option (shared with the first step's header)
 v = next(r for r in rows if r['key'] == 'voice_lang')
 assert v['item'] == 'translation' and [s['id'] for s in it['translation']['settings']] == ['voice_language']
