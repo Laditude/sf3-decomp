@@ -340,6 +340,8 @@ details.maker .kv { margin-top: 8px; }
 .log-line.k-bad { color: var(--bad); font-weight: 600; font-family: var(--font); font-size: 13px; }
 .log-line.k-out { color: var(--text-2); }
 .log-body.hide-out .log-line.k-out { display: none; }
+/* (11 Dec 2026) a failed job shows the tools' last lines even with Tool output off: its red line points at "the log above" */
+.log-body.hide-out.failed .log-line.k-out:nth-last-child(-n+8) { display: block; }
 .log-head .check { color: var(--text-2); margin-right: 6px; }
 .log-line .t { color: var(--text-3); display: inline-block; min-width: 4.5em; user-select: none; }
 .log-empty { color: var(--text-3); font-family: var(--font); }
@@ -881,6 +883,9 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .tiles-ed .tile.big, .tiles-pc .tile.big { grid-column: auto; aspect-ratio: 2 / 3; background-size: cover; background-position: center; }
 .tiles-ed.open .tile.big { aspect-ratio: auto; }
 .tiles-ed .tile.sc { aspect-ratio: 4 / 3; background-size: cover; }
+/* (11 Dec 2026, the owner) an opened edition's single-scenario discs are faded, not full colour, until chosen or pointed at */
+.tiles-ed.open .tile.sc:not(.on) { filter: saturate(.3) brightness(.72); opacity: .8; transition: filter .15s, opacity .15s; }
+.tiles-ed.open .tile.sc:not(.on):hover, .tiles-ed.open .tile.sc:not(.on):focus-visible { filter: none; opacity: 1; }
 .tile.chosen { border-color: var(--gold-line); box-shadow: 0 0 0 1px var(--gold-line); }
 .tiles-dev { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; }
 .tpl-hint { margin: 8px 0 0; }

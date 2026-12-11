@@ -92,9 +92,9 @@ export function mountLink(page) {
   }
 
   // ---- left: the templates
-  // (10 Dec 2026, the owner) Saturn: three edition cards, Base | Definitive | Enhanced. Clicking one keeps it where it is and fills the room of the
-  // two others with that edition's four single-scenario discs (S1, S2, S3, PD), labelled with the edition; clicking the chosen edition again goes
-  // back to the three cards. PC: Definitive and Enhanced only. `opened` = the edition whose standalones show (a page choice, not saved: a saved
+  // (10 Dec 2026, the owner) Saturn: three edition cards, Base | Definitive | Enhanced. (11 Dec 2026, the owner) Clicking one moves it to the left
+  // and fills the two columns on its right with that edition's four single-scenario discs (S1 S2 over S3 PD), faded until one is chosen or
+  // pointed at (builder.css .tiles-ed.open .tile.sc); clicking the chosen edition again goes back to the three cards. PC: Definitive and Enhanced only. `opened` = the edition whose standalones show (a page choice, not saved: a saved
   // standalone opens its edition when the page loads)
   let opened = null;
   const EDITIONS = ['base-edition', 'definitive', 'enhanced'];
@@ -135,12 +135,12 @@ export function mountLink(page) {
       satBody = h('div', { class: 'tiles tiles-ed', role: 'radiogroup', 'aria-label': t('ui.link.saturn') },
         editions.map((m, i) => tile(m, 'saturn', { big: true, first: i === 0, onclick: () => { opened = m.id; choose(m, 'saturn'); } })));
     } else {
-      const col = editions.indexOf(open) + 1, others = [1, 2, 3].filter(c => c !== col), side = col === 2;      // in the middle: one column each side (S1 over S2, S3 over PD); at an end: two by two, S1 S2 over S3 PD
+      const col = 1, others = [2, 3];                                    // the chosen edition on the left; its discs two by two on its right
       const subs = all.filter(m => standaloneOf(m) === open.id);
       satBody = h('div', { class: 'tiles tiles-ed open', role: 'radiogroup', 'aria-label': open.name },
         tile(open, 'saturn', { big: true, chosen: true, title: t('ui.link.back_to_editions'), style: { gridColumn: String(col), gridRow: '1 / span 2' },
           onclick: () => { opened = null; choose(open, 'saturn'); } }),
-        subs.map((m, i) => tile(m, 'saturn', { style: { gridColumn: String(side ? others[Math.floor(i / 2)] : others[i % 2]), gridRow: String(side ? i % 2 + 1 : Math.floor(i / 2) + 1) } })));
+        subs.map((m, i) => tile(m, 'saturn', { style: { gridColumn: String(others[i % 2]), gridRow: String(Math.floor(i / 2) + 1) } })));
     }
     const devs = all.filter(m => m.developer);
     const satDev = devs.length ? h('div', { class: 'tiles tiles-dev', role: 'radiogroup', 'aria-label': t('ui.link.developer') }, devs.map(m => tile(m, 'saturn', { big: false }))) : null;
