@@ -112,7 +112,7 @@ export function mountLink(page) {
       const style = Object.assign(art ? { backgroundImage: artUrl(art) } : {}, o.style || {});
       return h('button', {
         class: 'tile' + (o.big ? ' big' : ' sc') + (on ? ' on' : '') + (o.chosen && !on ? ' chosen' : '') + (art ? ' has-art' : ''), style, type: 'button', role: 'radio', 'aria-checked': String(on),
-        tabindex: on || o.chosen || (o.first && store.platform !== platform) ? '0' : '-1', dataset: { k: 't:' + platform + ':' + m.id }, title: o.title || m.summary || '',
+        tabindex: on || o.chosen || (o.first && store.platform !== platform) ? '0' : '-1', dataset: { k: 't:' + platform + ':' + m.id }, title: o.title || (platform === 'pc' && pcText(m.id)) || m.summary || '',
         onclick: o.onclick || (() => choose(m, platform)),
         onkeydown: e => {
           const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -145,7 +145,8 @@ export function mountLink(page) {
     const devs = all.filter(m => m.developer);
     const satDev = devs.length ? h('div', { class: 'tiles tiles-dev', role: 'radiogroup', 'aria-label': t('ui.link.developer') }, devs.map(m => tile(m, 'saturn', { big: false }))) : null;
     const pcTiles = editions.filter(m => store.pcOffered(m.id));
-    const need = cur ? (cur.discs || []).map(s => store.catalog.slots[s]) : [];
+    const pcPd = !!cur && store.platform === 'pc' && (cur.discs || []).includes('PD');   // on PC the Premium Disc is optional: the install adds its scenario when it is linked (PC Native, 11 Dec)
+    const need = cur ? (cur.discs || []).filter(s => !(pcPd && s === 'PD')).map(s => store.catalog.slots[s]) : [];
     return [
       h('h3', { class: 'gold', id: 'link-h-tpl' }, t('ui.link.select_a_template')),
       section('saturn', t('ui.link.saturn'), [satBody, satDev], open ? t('ui.link.back_to_editions_hint') : null),
@@ -153,6 +154,7 @@ export function mountLink(page) {
       cur ? h('div', { class: 'tpl-note' },
         h('p', null, store.platform === 'pc' && pcText(cur.id) ? pcText(cur.id) : cur.summary),
         need.length ? h('p', { class: 'small muted' }, (t('ui.link.needs') + ' '), need.join(', '), '.') : null,
+        pcPd ? h('p', { class: 'small muted' }, t('ui.link.pd_optional_pc')) : null,
         cur.status === 'planned' ? h('p', { class: 'small planned-note' }, icon('info'), (' ' + t('ui.link.planned_you_can_plan_with_it'))) : null) : null,
     ];
   }

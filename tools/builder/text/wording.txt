@@ -2474,6 +2474,7 @@ ui.link.not_set	Not set
 ui.link.not_used_by_name	Not used by {name}
 ui.link.output_folder	Output folder
 ui.link.pc	PC
+ui.link.pd_optional_pc	The Premium Disc is optional on PC: linked, it adds its scenario to the install.
 ui.link.planned_you_can_plan_with_it	Planned: you can plan with it, but it can't be built yet.
 ui.link.right	Right
 ui.link.saturn	Saturn
