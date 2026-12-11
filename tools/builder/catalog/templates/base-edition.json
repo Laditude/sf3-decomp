@@ -13,7 +13,9 @@
   "accepts": "all",
   "excludes": [
     "pd-text",
-    "film-ending-s1",
+    "film-ending-s1"
+  ],
+  "starts_off": [
     "title-screen-art",
     "tp-silver-beak-in-sc1",
     "unification-decisions",
@@ -78,7 +80,6 @@
     "tp-bookcase-ordered",
     "coloured-friendships",
     "tp-difficulty-options-and-sound-test",
-    "elbesems-light",
     "enemy-status",
     "fire-thaw",
     "hq-bestiary",
@@ -97,7 +98,11 @@
     "weapon-colours",
     "bestiary-trackers",
     "tp-walcuray-be-quiet",
-    "friendship-counter"
+    "friendship-counter",
+    "leaders-speak",
+    "pd-friendship-rates",
+    "soft-reset-reload",
+    "janes-integration"
   ],
   "includes": [],
   "defaults": [
@@ -144,5 +149,5 @@
       "id": "items"
     }
   ],
-  "x-decided": "10 Dec 2026 (the owner, chat): \"a Base edition for purists, which skips the modding, stage and non-stability related bugfixes and just has as basic a loadout as reasonable, with the expanded config menu as a concession for flexibility.\" The same discs and targets as the Definitive. What it keeps is Work/incoming/base_edition_2026-12-10/base_edition.xlsx (a PROPOSAL until the owner confirms): the combined disc's own plumbing (Unification, Framework, Extensions that turn on by need), the stability bug fixes (crash, hang, softlock, save corruption, data loss) and the Menu rows. Every other Core item is in `excludes` (unavailable: Core's locked items can't be left out any other way). Not a preset of the Definitive, so the Definitive's locked items don't apply to it. The developer-only template `base` is a different thing (Reference S3, nothing changed)."
+  "x-decided": "10 Dec 2026 (the owner, chat): \"a Base edition for purists, which skips the modding, stage and non-stability related bugfixes and just has as basic a loadout as reasonable, with the expanded config menu as a concession for flexibility.\" The same discs and targets as the Definitive. DECIDED 11 Dec 2026 (the owner, sheet BE3 \"2+3+4\" and BE4 \"1A, 2A\"; the list in Work/incoming/base_edition_2026-12-10/base_edition.xlsx is no longer a proposal): the Synchronology is in (it is a campaign, not a mod); Unification's features are out except what the Premium Disc needs to run (read: Leaders Speak, Premium Disc friendship rates, Soft Reset Reload and Jane's integration need nothing of it, so all four are out; Unified save, Jane's Premium Disc data, Premium Disc specials and the Campaign select are what the combined disc needs and stay in); Elbesem's Light is in, as a safety fix. What it keeps: the combined disc's own plumbing (Unification, Framework, Extensions that turn on by need), the stability bug fixes (crash, hang, softlock, save corruption, data loss), and the in-game options rows, which come with the Config page since the Menu section was retired (11 Dec, sheet RP1b). Every other Core item is in `starts_off`: it starts off and the player may turn any of them on (BE4: \"'Mods' shouldn't disappear if Base is chosen ... The point of the presets is to preselect for people and signpost them, not obligate or force them.\"); the page marks each \"Not in Base\", and the build record names the ones added. `excludes` keeps only what the combined disc cannot build (the Premium Disc's own standalone text, and the Definitive's other exclusion). The developer-only template `base` is a different thing (Reference S3, nothing changed)."
 }

@@ -26,6 +26,8 @@ folder.core.bug-fixes.description	Mistakes fixed: in the original games, and in 
 folder.core.bug-fixes.name	Bug fixes
 folder.core.campaigns.description	Each linked disc appears here as its campaign. A disc that is not linked on the Discs tab does not appear. Synchronology is its own entry, at the top: it applies only in templates with more than one campaign.
 folder.core.campaigns.name	Campaigns
+folder.core.config-menu.description	The rows of the in-game options menu. They are not choices: each one comes with the Config page, and the Config page sets its starting value. A row that only means something with a mod (Sky Tint and Tint Strength) comes with that mod.
+folder.core.config-menu.name	Config menu
 folder.core.description	What every build has, the machinery under the game. System is on by default and locked: you can open it and read about every item, and change the Options of an item that has some, but you cannot switch anything in it off. What you choose to play with is under Features.
 folder.core.extensions.description	Capacity extensions (a bigger item list, a longer character list). Hidden in the builder: the build turns on exactly the ones your chosen mods need, and the mod that needs one says why.
 folder.core.extensions.name	Extensions
@@ -39,8 +41,6 @@ folder.core.translation.name	Translation
 folder.core.unification.description	What brings the discs together on one engine: Premium Disc data kept where a character or system differs between the discs. The decisions still to take are in docs/UNIFICATION.md. The title screen art, the Campaign select menu and Leaders Speak are here too.
 folder.core.unification.name	Unification
 folder.features.description	What you can switch on or off: quality of life and the in-game menu. Each item is on by default (except the ones that say otherwise) and you can switch any of them off.
-folder.features.menu.description	The rows of the in-game options menu, one item each (three pages: R and L turn them). A row whose item is off is not on the menu. Each available row is on by default and can be switched off.
-folder.features.menu.name	Menu
 folder.features.name	Features
 folder.features.quality-of-life.description	Small changes that make the games nicer to play. Each is on by default unless it says otherwise, and you can switch any of them off.
 folder.features.quality-of-life.name	Quality of life
@@ -2608,6 +2608,8 @@ ui.mods.mod_component	Mod / Component
 ui.mods.mods_and_components	Mods and components
 ui.mods.n_mods_turned_off_core_s	{n} mods turned off. System's locked parts stay on.
 ui.mods.name_keeps_the_original_game_mods	{name} keeps the original game: mods can't be added to it.
+ui.mods.not_in_base	Not in Base
+ui.mods.not_in_base_tip	The Base edition leaves this out to start with. Tick it if you want it: the build record lists what you added.
 ui.mods.nothing_here	Nothing here.
 ui.mods.nothing_to_turn_off_only_the	Nothing to turn off: only the locked part of System is on.
 ui.mods.on	On
@@ -2690,6 +2692,7 @@ ui.play.nothing_built_in_this_session_yet	Nothing built in this session yet. Bui
 ui.play.tab	tab.
 ui.play.the_emulator_these_buttons_start_is	The emulator these buttons start is set on the
 ui.play.the_image_you_just_built	The image you just built
+ui.profile.template_not_offered	This profile is for {template}, which the PC section does not offer, so it was not loaded. Pick a profile made for Base, Definitive or Enhanced.
 ui.randomizer.also_shuffle	Also shuffle
 ui.randomizer.anyone	Anyone
 ui.randomizer.bring_in_characters_from_outside_the	Bring in characters from outside the disc (Shining the Holy Ark, Shining Force 1 and 2, your own) as character packs: point it at their portraits, sprites and models, and it checks every file.

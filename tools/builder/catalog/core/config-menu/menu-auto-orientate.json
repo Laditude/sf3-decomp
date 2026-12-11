@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "id": "menu-auto-orientate",
+  "kind": "mod",
+  "status": "available",
+  "order": 300,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "MENU_AUTO_ORIENTATE",
+    "CAMERA_MEMORY"
+  ],
+  "requires": [
+    "config-page"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "MENU_AUTO_ORIENTATE"
+  },
+  "x-type": "Interface",
+  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Auto Orientate Angle (On/Off, \"Auto-orientates camera.\"). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too). 11 Dec 2026 (the owner, sheet RP1b, \"A), it's redundant right?\"): the Menu section is retired; this row comes in by itself with the Config page (hidden, locked: it is not a choice) and the Config page still sets its starting value.",
+  "x-built": "26 Nov 2026 (options1, phase 1): engine switch MENU_AUTO_ORIENTATE: the row on page 2 and its stored value (event flag byte 0x38 bits 6-7, config_page.h CFG_F_ORIENTATE); nothing in play reads it yet. 27 Nov 2026 (options2a, phase 2a): X007 x007_map_return (after a combat scene, at a battle's start), X008 x008_map_enter (a town's map load) and X022 x022_end (a cutscene's end): On, the view turns to the Y button's angle (GS +0x114); Off, the player's angle: camera memory's yaw after a combat scene and, at a cutscene's end, the yaw from before it (x022_begin keeps it in GS +0x116); a town's load as the original. Camera memory folds into this item (round 37 Q13 \"A)\": \"Camera memory becomes this row's Off\"; engine switch CAMERA_MEMORY with it, the zoom kept at a battle cutscene's end; camera-memory removed). Default Off (round 37). emu/options2a_test.py.",
+  "hidden": true
+}

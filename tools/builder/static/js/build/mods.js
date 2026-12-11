@@ -182,6 +182,7 @@ export function mountMods(page) {
         input, h('span', { class: 'tname' }, highlight(m.name, q)),
         locked && !m.built_in ? withTip(h('span', { class: 'lockwrap', tabindex: '-1' }, icon('lock', 'lock')), lockTip) : null,
         m._user ? h('span', { class: 'badge accent' }, t('ui.mods.yours')) : null,
+        store.startsOff(m.id) ? h('span', { class: 'badge', title: t('ui.mods.not_in_base_tip') }, t('ui.mods.not_in_base')) : null,
         m.status === 'planned' && !m.built_in ? h('span', { class: 'badge planned pbadge', title: store.showDeveloper() ? t('ui.mods.in_development_developer_tip') : t('ui.mods.in_development_tip') }, t('ui.mods.in_development')) : null,
         m.built_in ? h('span', { class: 'src built' }, icon('lock', 'lock'), t('ui.common.built_in')) : sourcePill(m)),
       h('div', { class: 'wt-c wt-sel ' + tone, role: 'gridcell', title: auto || undefined }, tone === 'locked' ? icon('lock', 'lock') : null, txt),
@@ -202,6 +203,9 @@ export function mountMods(page) {
       const seen = new Set(pref.get('wseen', null) || starts.filter(k => !saved || !k.startsWith('f:Features')));   // (a choice saved before Features existed: only Features is new)
       for (const k of starts) if (!seen.has(k) && saved) open.add(k);
       pref.set('wseen', [...new Set([...seen, ...starts])]);
+      // (11 Dec 2026, the owner, RP3b: "Core QoL should be expanded by default") the Quality of life folder is open the first time this version shows it, whatever
+      // an older saved state says (both platforms: one page); after that it is the player's, and a folder they close stays closed
+      if (!pref.get('qolOpen1', false)) { open.add('f:Features/Quality of life'); pref.set('qolOpen1', true); saveOpen(); }
     }
     renderCats();
     const q = search.value.trim();
