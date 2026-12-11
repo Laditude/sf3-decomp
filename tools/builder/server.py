@@ -23,7 +23,7 @@ DEFAULT_PORT = 8730
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
          '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
          '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}
-ART_TYPES = ('.webp', '.png', '.jpg', '.jpeg')   # what /art/<name> serves, from <data folder>/art only (game art is never in the repo)
+ART_TYPES = ('.webp', '.png', '.jpg', '.jpeg', '.ico')   # what /art/<name> serves, from <data folder>/art only (game art is never in the repo)
 RUNNER = Runner()
 ATTACH_VERSION = 1                 # the SF3PC attach contract's version (docs/BUILDER_GUIDE.md "The SF3PC attach contract"); raised only for a change SF3PC must follow
 TOKEN = secrets.token_urlsafe(24)  # one per run: index.html carries it (<meta name="sf3-token">), api.js sends it as X-SF3-Token on every POST
@@ -138,7 +138,7 @@ def theme_manifest():
     return theme.current(app_paths.disc_paths().get('S3', ''), app_paths.THEME_ROOT)
 
 
-THEME_FILES = ('sf3text.ttf', 'frame9.png', 'frame9_index.png', 'body.png', 'body_index.png', 'track.png', 'knob.png')
+THEME_FILES = tuple(theme.font_file(k) for k in theme.FONT_SCALES) + ('frame9.png', 'frame9_index.png', 'body.png', 'body_index.png', 'track.png', 'knob.png')
 
 
 def art_names():
@@ -354,6 +354,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/settings':
                 changes = {k: v for k, v in b.items() if k in app_paths.DEFAULTS}
                 kept = None
+                if 'platform' in changes: changes['platform'] = 'pc' if changes['platform'] == 'pc' else 'saturn'     # kept either way: the page reopens on it
                 if pc and 'selection' in changes:        # the PC keeps its selection in the current profile
                     kept = pc_hook('save_selection')(changes.pop('selection'))
                 s = app_paths.save_settings(changes)
@@ -415,20 +416,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=DEFAULT_PORT)
     ap.add_argument('--no-browser', action='store_true', help="don't open the page in the browser")
+    # (11 Dec 2026, the one front door) the page address to open, e.g. "#build/build" or "#install"; the PC setup opens the app at Launch
+    ap.add_argument('--open', default='', metavar='ADDRESS', help='open the page at this address (e.g. "#build/build")')
     a = ap.parse_args()
     url = f'http://localhost:{a.port}'
+    page = url + ('/' + a.open.lstrip('/') if a.open and not a.open.startswith('#') else a.open)
     try:
         srv = serve(a.port)
     except OSError:
         try:
             urllib.request.urlopen(url + '/api/tools', timeout=3).read()
             print(wording.t('msg.server.the_builder_is_already_running_url', url=url))
-            if not a.no_browser: webbrowser.open(url)
+            if not a.no_browser: webbrowser.open(page)
             return
         except Exception:
             raise SystemExit(wording.t('msg.server.port_port_is_taken_by_another', port=a.port, port_2=a.port + 1))
     print(wording.t('msg.server.sf3sync_builder_url_keep_this_window', url=url))
-    if not a.no_browser: threading.Timer(0.8, webbrowser.open, (url,)).start()
+    if not a.no_browser: threading.Timer(0.8, webbrowser.open, (page,)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

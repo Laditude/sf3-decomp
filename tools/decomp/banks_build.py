@@ -401,6 +401,7 @@ def spell_slots_ext(flags=None):
     # (8 Dec 2026, ssr2) with the cartridge code block in the build the extension is on the cartridge (spell_slots.h SS_EXT_ON_CART: OPT_CART_CODE,
     # which options.h also sets for the Extended Spells, the Skill Tree and the code block's test): no reservation in 1ST
     if any(f'-DOPT_{n}=1' in fl for n in ('CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE')): return None
+    if any(f.startswith('-DOPT_EXTENDED_CHARS=') and f != '-DOPT_EXTENDED_CHARS=0' for f in fl): return None      # (cex2: the step 1-4 brings the code block)
     h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
     at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
     n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)

@@ -36,7 +36,18 @@ const help = r => rowT(r, 'help');
 const catName = id => t('ui.config.cat.' + id);
 const groupName = id => t('ui.config.group.' + id);
 const settingsOf = r => (itemOf(r) && itemOf(r).settings) || [];
-const gameFlag = r => !!(r.game || [])[isPC() ? 1 : 0];
+// (10 Dec 2026, the owner's PC rule of 25 Nov: the PC's in-game menu holds every option the program can change safely during play) `game` is the Saturn flag only
+// (1: the row has an in-game options row on the Saturn when its item is in the build). The PC's flag is derived, never stored, from pcapp's plan (CONTRACT "plan", IA2):
+// plan.classes = { switches: {SWITCH: 'Live' | 'On load' | 'New game'}, items: {item: class of its strictest switch}, free: ['On load', 'Live'] | null }.
+// In the PC's in-game menu: the original game's option rows (`orig`, the original options menu's rows: X018's OP_BYTE rows), the PC's own rows (kind 'pc'), and a mod row
+// only when its item's strictest class is in `free` (every switch it sets must change during play). start_switch never decides it (CFG_START_* are New game by nature).
+// With classes null (the program can't list its switches) or absent, a mod row has no chip
+const pcGameFlag = r => {
+  if (r.kind === 'pc' || r.orig) return true;
+  const c = store.plan && store.plan.classes;
+  return !!(r.item && c && Array.isArray(c.free) && c.items && c.free.includes(c.items[r.item]));
+};
+const gameFlag = r => (isPC() ? pcGameFlag(r) : !!r.game);
 // the rows of this platform: the PC's own rows only on PC
 const rowsHere = () => cfg().rows.filter(r => isPC() || !r.pc_only);
 // "In development": a planned item (built-in ones are not), a PC row that is planned, or a row the PC doesn't have yet
@@ -46,7 +57,9 @@ const rowOn = r => (r.item ? store.isOn(r.item) : true);
 const LOOK_KEYS = ['win_colour', 'win_bright', 'win_trans', 'msg_shadow'];
 const LOOK_FIELD = { win_colour: 'colour', win_bright: 'brightness', win_trans: 'transparency' };
 const isLook = r => LOOK_KEYS.includes(r.key);
-const previewOnly = r => isLook(r) && r.kind === 'menu' && !isPC();
+const previewOnly = r => isLook(r) && r.kind === 'menu' && !isPC() && !r.start_switch;      // (a look row with a start value is a real value on the Saturn too since CF1)
+// (CF1, 10 Dec 2026) a menu row has a value of its own: on PC always, on the Saturn when it has a start switch (the value a new game starts with)
+const ownValue = r => r.kind === 'pc' || r.kind === 'own' || (r.kind === 'menu' && (isPC() || !!r.start_switch || isLook(r)));
 const preview = () => pref.get('cfgLook', {});
 const valueOf = r => (previewOnly(r) ? (r.key in preview() ? preview()[r.key] : r.d) : r.key in store.configValues ? store.configValues[r.key] : r.d);
 const rowByKey = k => cfg().rows.find(r => r.key === k);
@@ -221,7 +234,7 @@ export function mountConfig(page) {
   // Base | Definitive | Custom: the highlighted box marks the active choice
   function renderTop() {
     const name = (store.templateItem() || {}).name || '';
-    clear(topBox, [['base', 'ui.config.b_base', 'ui.config.b_base_tip'], ['definitive', 'ui.config.b_definitive', 'ui.config.b_definitive_tip'], ['custom', 'ui.config.b_custom', 'ui.config.b_custom_tip']].map(([id, w, tip]) => {
+    clear(topBox, [['base', 'ui.config.b_base', 'ui.config.b_base_tip'], ['definitive', 'ui.config.b_definitive', 'ui.config.b_definitive_tip'], ['enhanced', 'ui.config.b_enhanced', 'ui.config.b_enhanced_tip'], ['custom', 'ui.config.b_custom', 'ui.config.b_custom_tip']].map(([id, w, tip]) => {
       const on = store.configPreset === id;
       return h('button', { class: 'sb' + (on ? ' on' : ''), type: 'button', 'aria-pressed': String(on), title: t(tip, { name }), dataset: { preset: id, fk: 'preset:' + id },
         onclick: () => { store.setConfigPreset(id); } }, on ? cursor(true) : null, T(t(w), on ? 'c-w' : 'c-d'));
@@ -254,10 +267,10 @@ export function mountConfig(page) {
       return out;
     }
     if (tick) out.push(toggleEl({ on: tick.on, disabled: tick.disabled, name: label(r), tip: tick.tip, onSet: v => store.toggle(r.item, v), fk: r.key + ':t' }));
-    const vc = r.kind === 'pc' || (r.kind === 'menu' && (isPC() || isLook(r))) ? valueControl(r, tick ? !tick.on : dev && !store.showDeveloper()) : null;
+    const vc = ownValue(r) ? valueControl(r, tick ? !tick.on : dev && !store.showDeveloper()) : null;
     // two controls: the item's switch, then the value it starts with (labelled)
     if (vc) out.push(tick ? h('span', { class: 'vgrp' }, T(t(previewOnly(r) ? 'ui.config.b_preview_label' : 'ui.config.b_starts'), 'c-d'), vc) : vc);
-    else if (r.kind === 'menu' && !isPC() && !tick) out.push(T(t('ui.config.set_in_game'), 'c-d'));
+    else if (r.kind === 'menu' && !ownValue(r) && !tick) out.push(T(t('ui.config.set_in_game'), 'c-d'));
     else if (r.kind === 'feature' && !tick) out.push(store.why(r.item) && !itemOf(r).core ? T(t('ui.config.not_here'), 'c-d') : T(t('ui.config.always_on'), 'c-d'));
     return out;
   }
@@ -271,7 +284,7 @@ export function mountConfig(page) {
     if (r.kind !== 'preset' && gameFlag(r)) chips.push(h('span', { class: 'tagw', title: t('ui.config.in_game_tip') }, T(t('ui.config.b_tag_game'), 'c-g')));
     if (dev) chips.push(h('span', { class: 'tagw', title: t('ui.mods.in_development_tip') }, T(t('ui.mods.in_development'), 'c-o')));
     const mod = modified(r);
-    const two = !!tick && (r.kind === 'pc' || (r.kind === 'menu' && (isPC() || isLook(r)))) && !!r.t;      // the item's switch and the row's own value: the controls go under the text
+    const two = !!tick && ownValue(r) && !!r.t;      // the item's switch and the row's own value: the controls go under the text
     const el = h('div', { class: 'br' + (sel ? ' sel' : '') + (dim ? ' dim' : '') + (two ? ' two' : ''), role: 'listitem', dataset: { key: r.key }, 'aria-current': sel ? 'true' : undefined,
       onclick: () => { selKey = r.key; render(); } },
       sel ? cursor() : null,
@@ -301,9 +314,11 @@ export function mountConfig(page) {
         let owned = false;
         if (pcRows.length) {
           const mp = point('config.pc', { group: { id: g, name: groupName(g) }, rows: pcRows.map(r => ({ key: r.key, label: label(r), help: help(r), t: r.t, d: r.d, range: r.range, n: r.n })),
-            values: store.configValues, setValue: (k, v) => store.setConfigValue(k, v) });
+            values: store.configValues, setValue: (k, v) => store.setConfigValue(k, v),
+            selected: selKey, select: k => { selKey = k; render(); } });         // (the row the page's cursor is on, and a way to move it: the module marks it in its own markup)
           if (mp.childElementCount) { out.push(mp); owned = true; }
         }
+        if (owned) { any = true; shownRows.push(...pcRows); }   // the rows a module draws are shown rows too (keyboard navigation, the details window), in the order they are drawn: first
         for (const r of gr) {
           if (owned && r.pc_only) continue;
           any = true; shownRows.push(r);
@@ -325,8 +340,8 @@ export function mountConfig(page) {
     const m = itemOf(r), dev = isDev(r), flag = gameFlag(r);
     const desc = m && m.description ? m.description.split('\n')[0] : '';
     const during = flag ? (isPC() ? t('ui.config.during_game_pc') : t('ui.config.during_game_saturn'))
-      : r.kind === 'preset' ? t('ui.config.during_preset') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');
-    const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc') && r.kind !== 'preset'
+      : r.kind === 'preset' ? t('ui.config.during_preset') : r.kind === 'own' ? t('ui.config.during_own') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');
+    const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc' || r.kind === 'own' || r.start_switch) && r.kind !== 'preset'
       ? t('ui.config.default_in', { name: (store.templateItem() || {}).name, value: r.t === 'list' ? choiceLabel(r, r.d) : r.t === 'toggle' ? (r.d ? t('ui.config.on') : t('ui.common.off')) : String(r.d) + ((r.range && r.range[3]) || '') }) : '';
     const idx = shownRows.indexOf(r) + 1;
     clear(details,
@@ -334,12 +349,12 @@ export function mountConfig(page) {
       dev ? h('div', { class: 'dp' }, T(t('ui.modinfo.in_development_text'), 'c-o')) : null,
       h('div', { class: 'dh' }, T(t('ui.config.h_what'), 'c-h')), h('div', { class: 'dp' }, T(help(r), 'c-w'), desc ? [' ', T(desc, 'c-d')] : null),
       r.kind === 'preset' ? null : [h('div', { class: 'dh' }, T(t('ui.config.h_during'), 'c-h')), h('div', { class: 'dp' }, T(during, 'c-w'))],
-      r.kind === 'menu' && !isPC() && !previewOnly(r) ? h('div', { class: 'dp' }, T(t('ui.config.value_help_saturn'), 'c-d')) : null,
+      r.kind === 'menu' && !isPC() && !previewOnly(r) ? h('div', { class: 'dp' }, T(t(r.start_switch ? 'ui.config.value_help_start' : 'ui.config.value_help_saturn'), 'c-d')) : null,
       previewOnly(r) ? h('div', { class: 'dp' }, T(t('ui.config.b_preview'), 'c-d')) : null,
       def ? h('div', { class: 'dp' }, T(def, 'c-d')) : null,
       h('div', { class: 'dh' }, T(t('ui.config.h_from'), 'c-h')),
       m ? h('div', { class: 'dp' }, T(m.name, 'c-w'), ' ', h('a', { class: 'txb', href: '#build/mods/' + m.id, onclick: () => store.select({ type: 'item', id: m.id }) }, T(t('ui.config.show_in_mods'), 'c-y')))
-        : h('div', { class: 'dp' }, T(r.kind === 'pc' ? t('ui.config.from_pc') : t('ui.config.from_preset'), 'c-w')),
+        : h('div', { class: 'dp' }, T(r.kind === 'pc' ? t('ui.config.from_pc') : r.kind === 'own' ? t('ui.config.from_own') : t('ui.config.from_preset'), 'c-w')),
       h('div', { class: 'dp pos' }, T(t('ui.config.b_pos', { group: groupName(r.group), n: idx, total: shownRows.length }), 'c-d')));
   }
   function renderHints() {
@@ -355,6 +370,11 @@ export function mountConfig(page) {
     const themed = root.classList.contains('sf3');
     const bw = Math.min(w, 1180), s = themed ? pick(Math.min(2, bw / 300), 2) : 1, gb = Math.floor(bw / s);
     app.style.zoom = s === 1 ? '' : String(s);
+    // (10 Dec 2026) k = device pixels a game pixel: the font's outlines and the frame and slider pictures are made for exactly that scale (sf3.scaled)
+    if (themed) {
+      const sc = sf3.scaled(Math.round(s * (window.devicePixelRatio || 1)));
+      for (const [v, x] of [['--sf3-font', sc.font], ['--sf3-frame', sc.frame], ['--sf3-slice', sc.slice], ['--sf3-track', sc.track], ['--sf3-track-slice', sc.trackSlice]]) root.style.setProperty(v, x);
+    }
     app.style.width = themed ? gb + 'px' : '';
     app.style.marginLeft = themed ? Math.max(0, Math.floor((w / s - gb) / 2)) + 'px' : '';
     app.classList.toggle('narrow', bw < (themed ? 760 : 700));
@@ -378,7 +398,7 @@ export function mountConfig(page) {
   function bump(r, d) {
     const tick = tickState(r), dev = isDev(r);
     if (tick) { if (!tick.disabled) store.toggle(r.item, d > 0); return; }
-    if (!r.t || r.kind === 'preset' || (dev && !store.showDeveloper()) || !(r.kind === 'pc' || isPC() || isLook(r))) return;
+    if (!r.t || r.kind === 'preset' || (dev && !store.showDeveloper()) || !ownValue(r)) return;
     const cur = valueOf(r);
     if (r.t === 'toggle') setValue(r, d > 0);
     else if (r.t === 'list') setValue(r, Math.max(0, Math.min(r.n - 1, Number(cur) + d)));
