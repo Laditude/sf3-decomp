@@ -100,8 +100,14 @@ export const store = {
     this.platforms = state.platforms || {};      // {pc: {available, version, error?, ...}}: what the server attached (SF3PC's pcapp)
     setAvailable(!!(this.platforms.pc && this.platforms.pc.available));
     // (10 Dec 2026) the builder's own settings hold the Saturn's selection and `platform` (kept over a reload); the PC's selection is its profile's
-    this._adopt(state.settings.selection || {}, state.settings.platform === 'pc' && this.pcAvailable() ? 'pc' : 'saturn');
-    if (!this.saturnSel) this.saturnSel = this.snapshot('saturn');     // (the builder's own settings always hold the Saturn's choice)
+    // (11 Dec 2026, PC Native F1 / F2) the platform that wins is the start's (--platform, state.start_platform) else the saved one, and the Saturn's saved template
+    // (a standalone, which the PC doesn't offer) never turns it round: the PC opens on the Definitive until the profile's own template is read (enterPc)
+    const sel0 = state.settings.selection || {};
+    const wantPc = (state.start_platform || state.settings.platform) === 'pc' && this.pcAvailable();
+    const saved0 = this.profileTemplate(sel0);
+    const keep = wantPc && !(saved0 && this.item(saved0) && this.pcOffered(saved0)) && this.item('definitive') ? 'definitive' : undefined;
+    this._adopt(sel0, wantPc ? 'pc' : 'saturn', keep);
+    if (!this.saturnSel) this.saturnSel = wantPc ? JSON.parse(JSON.stringify(Object.assign({}, sel0, { platform: 'saturn' }))) : this.snapshot('saturn');     // (the builder's own settings always hold the Saturn's choice: the saved one, whatever platform opened)
     const first = !this._loaded;
     this._loaded = true;
     if (first && this.platform === 'pc') this.enterPc();               // the page opened on PC: the profile's selection

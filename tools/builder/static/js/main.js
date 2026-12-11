@@ -92,4 +92,7 @@ async function boot() {
   if (state.catalog.problems.length) console.warn('Catalog problems:\n' + state.catalog.problems.join('\n'));
 }
 
+// (11 Dec 2026, PC Native F3) a light heartbeat: the server's --idle-exit ends it when no page has been in touch for the time given
+setInterval(() => { fetch('/api/ping', { cache: 'no-store' }).catch(() => { /* the server is gone: nothing to do */ }); }, 30000);
+
 boot();

@@ -1,7 +1,7 @@
 """SF3Sync builder: the app players use to make their own Shining Force III disc images (docs/BUILDER_GUIDE.md).
 A local web app like the scene editor: this standard-library server and the plain HTML/CSS/JS in static/.
 
-    python tools/builder/server.py [--port 8730] [--no-browser]        (builder.bat at the repo root)
+    python tools/builder/server.py [--port 8730] [--no-browser] [--open ADDRESS] [--platform pc|saturn] [--idle-exit MINUTES]     (builder.bat at the repo root)
 
 then open http://localhost:8730. Tabs: Build (templates and mods from catalog/, docs/BUILDER_MODS.md; the summary of
 discs and limits; the Build button and its log), Randomizer, Discs, Patch an image.
@@ -9,7 +9,7 @@ discs and limits; the Build button and its log), Randomizer, Discs, Patch an ima
 The page talks to the server through /api/... only (static/js/api.js), so a desktop window (pywebview) can later
 show the same page: start serve() in a thread and point the window at its URL. Settings live in app_paths.DATA_DIR.
 """
-import os, sys, json, re, threading, traceback, argparse, webbrowser, urllib.request, secrets, hmac, types
+import os, sys, json, re, time, threading, traceback, argparse, webbrowser, urllib.request, secrets, hmac, types
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -29,6 +29,9 @@ ATTACH_VERSION = 1                 # the SF3PC attach contract's version (docs/B
 TOKEN = secrets.token_urlsafe(24)  # one per run: index.html carries it (<meta name="sf3-token">), api.js sends it as X-SF3-Token on every POST
 TOKEN_HEADER = 'X-SF3-Token'
 PC = {'hooks': None, 'error': '', 'version': None}   # hooks: pcapp's out dict once attached; error: why it is not ('' = SF3PC_INSTALLER not set)
+START = {'platform': None}          # (11 Dec 2026, PC Native F2) --platform: the platform this start preselects, until the page saves a platform of its own
+SEEN = {'t': time.monotonic()}    # (F3) when a page last asked for anything: --idle-exit counts from here
+SRV = {'srv': None}               # the running server (serve() sets it), for request_quit
 _cat = {'sig': None, 'cat': None}
 _cat_lock = threading.Lock()
 
@@ -73,6 +76,9 @@ def make_plan(selection, settings=None):
                                       'recipes': recipes.checks(), 'layouts': recipes.layouts(),
                                       'recipe_discs': recipes.recipe_discs(), 'disc_room': recipes.disc_room,
                                       'include_planned': bool(s.get('show_developer'))})
+    if p.get('recipe') in recipes.RECIPES:         # (11 Dec 2026) the Saturn builds compile: a missing compiler is a reason whatever else is open (recipes.toolchain_problems)
+        miss = recipes.toolchain_problems(p)
+        if miss: p['reasons'] = list(dict.fromkeys(miss + p['reasons'])); p['can_build'] = False
     p['info'] = recipes.info(p.get('recipe'))
     if p.get('output_dir') and p.get('output_name'):
         prefix = os.path.join(p['output_dir'], p['output_name'])
@@ -154,13 +160,39 @@ def state():
     return {'version': app_paths.VERSION, 'from_repo': bool(app_paths.REPO), 'catalog': cat.public(), 'settings': s,
             'defaults': {'discs': app_paths.default_discs(), 'patch_folder': app_paths.default_patch_folder()},
             'data_dir': app_paths.DATA_DIR, 'user_mods': app_paths.USER_MODS, 'recipes': sorted(recipes.RECIPES),
-            'art': art_names(), 'job': RUNNER.snapshot()}
+            'art': art_names(), 'job': RUNNER.snapshot(), 'start_platform': START['platform']}
 
 
 def state_with_pc():
     st = state()
     st['platforms'] = {'pc': pc_state(st)}
     return st
+
+
+def request_quit(force=False):
+    """(11 Dec 2026, PC Native F3) ends the server (serve_forever returns, the process then ends as `python server.py` does): True; False, and nothing
+    done, while a build or install job is running (FORCE ends it anyway). pcapp calls it in-process: ctx.request_quit (the same function the
+    server module run as a script holds; `import server` from a script-run builder would be another copy); POST /api/quit is the page's way."""
+    if RUNNER.busy() and not force: return False
+    srv = SRV['srv']
+    if srv is None: return False
+    threading.Thread(target=srv.shutdown, daemon=True).start()
+    return True
+
+
+def idle_watch(minutes, poll=5.0):
+    """(F3) --idle-exit: a thread that ends the server when no page has asked for anything for MINUTES minutes. A running job counts as
+    contact (a build or install is never cut off). Returns the thread."""
+    def loop():
+        while True:
+            time.sleep(poll)
+            if RUNNER.busy(): SEEN['t'] = time.monotonic()
+            elif time.monotonic() - SEEN['t'] > minutes * 60:
+                print(wording.t('msg.server.no_page_for_minutes_the_builder_ends', minutes=minutes))
+                if request_quit(): return
+    t = threading.Thread(target=loop, daemon=True)
+    t.start()
+    return t
 
 
 PC_HOOKS = ('routes', 'plan', 'state', 'wording', 'names', 'save_selection', 'pick', 'static')
@@ -176,7 +208,7 @@ def attach_pc(shutdown=None):
         if folder not in sys.path: sys.path.insert(0, folder)
         import pcapp
         ctx = types.SimpleNamespace(version=ATTACH_VERSION, catalog=catalog, get_catalog=get_catalog, make_plan=make_plan, RUNNER=RUNNER,
-                                    wording=wording, renames=renames, app_paths=app_paths, token=TOKEN, shutdown=shutdown)
+                                    wording=wording, renames=renames, app_paths=app_paths, token=TOKEN, shutdown=shutdown, request_quit=request_quit)
         out = pcapp.attach(ctx)
         hooks = {k: (out.get(k) if isinstance(out, dict) else getattr(out, k, None)) for k in PC_HOOKS}
         if not isinstance(hooks['routes'], dict): raise RuntimeError('pcapp.attach gave no routes')
@@ -291,6 +323,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path); p = u.path; q = parse_qs(u.query)
+        SEEN['t'] = time.monotonic()
         if not self.local(): return self.send(403, {'error': wording.t('msg.server.the_builder_answers_its_own_pages')})
         try:
             if p == '/' or p == '/index.html': return self.send(200, index_html(), TYPES['.html'])
@@ -313,6 +346,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not m.get('ready') or n not in THEME_FILES: return self.send(404, {'error': 'not found'})
                 return self.file(os.path.join(m['dir'], n))
             if p == '/api/state': return self.send(200, state_with_pc())
+            if p == '/api/ping': return self.send(200, {'ok': True})          # (F3) the page's heartbeat: SEEN is already set above
             if p == '/api/wording': return self.send(200, pc_wording())        # every word of the page (text/wording.xlsx), the PC's added
             if p == '/api/discs': return self.send(200, {'discs': disc_report(), 'patch': patch_report()})
             if p == '/api/job':
@@ -334,6 +368,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
+        SEEN['t'] = time.monotonic()
         if not self.local(post=True) or not self.token_ok():
             try: self.rfile.read(int(self.headers.get('Content-Length') or 0))     # HTTP/1.1 keep-alive: an unread body would be taken for the next request
             except (ValueError, OSError): pass
@@ -354,7 +389,9 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/settings':
                 changes = {k: v for k, v in b.items() if k in app_paths.DEFAULTS}
                 kept = None
-                if 'platform' in changes: changes['platform'] = 'pc' if changes['platform'] == 'pc' else 'saturn'     # kept either way: the page reopens on it
+                if 'platform' in changes:
+                    changes['platform'] = 'pc' if changes['platform'] == 'pc' else 'saturn'     # kept either way: the page reopens on it
+                    START['platform'] = None                  # (F2) the page made a platform choice of its own: it, not --platform, is the saved one now
                 if pc and 'selection' in changes:        # the PC keeps its selection in the current profile
                     kept = pc_hook('save_selection')(changes.pop('selection'))
                 s = app_paths.save_settings(changes)
@@ -377,6 +414,9 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/play': return self.send(200, play_image(b.get('image', ''), bool(b.get('jump'))))
             if p == '/api/bootcheck': return self.send(200, boot_check(b.get('image', '')))
             if p == '/api/build': return self.send(200, start_build(b))
+            if p == '/api/quit':                         # (F3) same token rules as every POST; refused while a job runs
+                if not request_quit(): return self.send(200, {'ok': False, 'busy': RUNNER.busy(), 'message': wording.t('msg.server.a_build_is_running_so_the_builder_stays')})
+                return self.send(200, {'ok': True})
             if p == '/api/job/cancel':
                 if RUNNER.job: RUNNER.job.cancel()
                 return self.send(200, {'ok': True})
@@ -401,6 +441,7 @@ class Server(ThreadingHTTPServer):
 def serve(port=DEFAULT_PORT):
     """the running server (call serve_forever in a thread for a desktop window); IPv6 loopback too"""
     srv = Server(('127.0.0.1', port), Handler)
+    SRV['srv'] = srv
     attach_pc(shutdown=lambda: threading.Thread(target=srv.shutdown, daemon=True).start())
     try:
         import socket
@@ -418,7 +459,12 @@ def main():
     ap.add_argument('--no-browser', action='store_true', help="don't open the page in the browser")
     # (11 Dec 2026, the one front door) the page address to open, e.g. "#build/build" or "#install"; the PC setup opens the app at Launch
     ap.add_argument('--open', default='', metavar='ADDRESS', help='open the page at this address (e.g. "#build/build")')
+    # (11 Dec 2026, PC Native F2) preselect the platform for this start only (the page reads state.start_platform; a platform the page then saves is saved as usual)
+    ap.add_argument('--platform', choices=('pc', 'saturn'), default=None, help='open on this platform for this start (the saved one is kept until the page saves its own)')
+    # (F3) end the server when no page has been in touch for MINUTES minutes (the page's heartbeat is GET /api/ping every 30 s); off by default
+    ap.add_argument('--idle-exit', type=float, default=0, metavar='MINUTES', help='end the server when no page has been in touch for this many minutes (default: never)')
     a = ap.parse_args()
+    START['platform'] = a.platform
     url = f'http://localhost:{a.port}'
     page = url + ('/' + a.open.lstrip('/') if a.open and not a.open.startswith('#') else a.open)
     try:
@@ -432,6 +478,8 @@ def main():
         except Exception:
             raise SystemExit(wording.t('msg.server.port_port_is_taken_by_another', port=a.port, port_2=a.port + 1))
     print(wording.t('msg.server.sf3sync_builder_url_keep_this_window', url=url))
+    SEEN['t'] = time.monotonic()
+    if a.idle_exit > 0: idle_watch(a.idle_exit)
     if not a.no_browser: threading.Timer(0.8, webbrowser.open, (page,)).start()
     try:
         srv.serve_forever()
