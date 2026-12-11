@@ -11,6 +11,7 @@
 #include "banks.h"
 #include "campsel.h"        /* CAMPSEL_IMPORT (bank_new_game) */
 #include "wide_units.h"     /* WIDE_UNITS_CLEAR: the wide ids' unit planes with the records cleared (bank_new_game) */
+#include "char_ext.h"       /* CHX_CLEAR_CALL: the Extended characters' records cleared with the 60 (bank_new_game) */
 
 #if OPT_SCENARIO_BANKS
 
@@ -1012,6 +1013,12 @@ void bank_new_game(u32 b, u32 mode, u32 other)
                 r[j] = 0;
             }
         }
+#if CHX_ON
+#if BANK_SYNC
+        if (!keep)
+#endif
+            CHX_CLEAR_CALL();                                /* (Extended characters: the records of ids 61 up, cleared with the 60; none to keep names of) */
+#endif
         s1st_load_file(ng->x033, X033_BASE);
 #if BANK_SYNC
         if (keep) {

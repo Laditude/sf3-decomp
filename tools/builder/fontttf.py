@@ -74,12 +74,12 @@ def _simplify(p, tol=1.0):
     return q
 
 
-def contours(code):
+def contours(code, snap=None):
     """a glyph's loops in font units (y up), outer loops clockwise (TrueType's non-zero fill), holes the other way"""
     polys = fontlib.outline(code)
     loops = []
     for P in polys:
-        S = fontlib.snap_grid(P, SNAP_SCALE)
+        S = fontlib.snap_grid(P, snap or SNAP_SCALE)
         loops.append([(round(x * UNIT), round((BASE - y) * UNIT)) for x, y in S])      # source pixels (y down) to font units (y up)
     loops = [_simplify(p) for p in loops]
     loops = [p for p in loops if len(p) >= 3 and abs(_area(p)) > 0]
@@ -161,10 +161,20 @@ def _name(strings):
     return struct.pack('>HHH', 0, len(recs), 6 + 12 * len(recs)) + b''.join(rows) + data
 
 
-def make_ttf(font_bytes):
-    """the font file's bytes"""
+def make_ttfs(font_bytes, snaps):
+    """{snap: the font file's bytes} for each output scale in SNAPS: the traced outlines are made once, then grid-snapped to each scale's
+    pixel lines (10 Dec 2026: the page draws the game's pixel at k device pixels, k = 1 ... 6, and the outlines have to be snapped to
+    THOSE lines or every horizontal and vertical edge falls between two device pixels and looks blurred)"""
     fontlib.load_font(font_bytes)
     fontlib._HI.clear()
+    return {k: make_ttf(font_bytes, k, keep=True) for k in snaps}
+
+
+def make_ttf(font_bytes, snap=None, keep=False):
+    """the font file's bytes, its outlines snapped to the grid of SNAP output pixels a source pixel (default SNAP_SCALE)"""
+    if not keep:
+        fontlib.load_font(font_bytes)
+        fontlib._HI.clear()
     order = [None] + codes()                                   # glyph 0 is .notdef
     glyphs, adv, bbox, allloops = [], [], [], []
     for c in order:
@@ -176,7 +186,7 @@ def make_ttf(font_bytes):
             loops = [loops[0][::-1], loops[1]]
             adv.append(a)
         else:
-            loops = contours(c)
+            loops = contours(c, snap)
             adv.append(fontlib.width(c) * UNIT)
         glyphs.append(glyph_bytes(loops))
         allloops.append(loops)

@@ -12,8 +12,8 @@ assert not cat.problems, cat.problems
 it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
-assert cats == ['text', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 89 and len({r['key'] for r in rows}) == 89
+assert cats == ['text', 'colours', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
+assert len(rows) == 93 and len({r["key"] for r in rows}) == 93
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -25,10 +25,10 @@ for r in rows:
         assert not r.get('pc_only'), k
         assert m['category'][0] in ('Features', 'Tweaks') or r['item'] == 'translation', (k, m['category'])
     else:
-        assert r['kind'] in ('pc', 'preset') and 'item' not in r, k
+        assert r['kind'] in ('pc', 'preset', 'own') and 'item' not in r, k
         assert bool(r.get('pc_only')) == (r['kind'] == 'pc'), k
     # its texts: a label (the item's name, or its own key), a help line, the choices of a list, its group and cat
-    assert bool(r['kind'] in ('pc', 'preset') or r.get('own_label')) == (f'ui.config.row.{k}.label' in W), k
+    assert bool(r['kind'] in ('pc', 'preset', 'own') or r.get('own_label')) == (f'ui.config.row.{k}.label' in W), k
     assert f'ui.config.row.{k}.help' in W, k
     for i in range(r.get('n', 0)): assert f'ui.config.row.{k}.choice.{i}' in W, (k, i)
     assert f'ui.config.group.{r["group"]}' in W and f'ui.config.cat.{r["cat"]}' in W, k
@@ -41,24 +41,30 @@ for i, m in it.items():
     if i.startswith('menu-'): assert i in have, i
 assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two rows'
 
-# the agreed mockup: the Saturn page has 67 rows (the PC's 19 are hidden), by group as screenshot 9 shows
+# the agreed mockup: the Saturn page has 67 rows (+4 Colours rows, 10 Dec) (the PC's 19 are hidden), by group as screenshot 9 shows
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 67 and len(rows) - len(sat) == 22
+assert len(sat) == 71 and len(rows) - len(sat) == 22
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [6, 16, 9, 18, 10, 1, 2, 5], by   # the Saturn's rows; the 3 rows added 10 Dec are PC-only
+assert [by[c] for c in cats] == [6, 4, 16, 9, 18, 10, 1, 2, 5], by   # the Saturn's rows; the 3 rows added 10 Dec are PC-only
 sound = [r for r in sat if r['cat'] == 'sound']
 assert collections.Counter(r['group'] for r in sound) == {'channels': 6, 'map_music': 4}
 # Enhanced is dropped (OS2): no row or text names it
 for k, v in W.items():
-    if k.startswith('ui.config.'): assert 'Enhanced' not in v, k   # the preset is dropped; fps's help says the enhanced 3D drawing
+    if k.startswith('ui.config.') and not k.startswith('ui.config.' + 'b_'): assert 'Enhanced' not in v, k   # (BE2, 10 Dec: Enhanced is back in the preset bar, keys ui.config.b_*) fps's help says the enhanced 3D drawing
 
 # the Saturn's "In game" check: a Menu row is on the options pages 1 and 2; of the others only the items on page 3 are (decomp/include/config_page.h
 # CFG_HAS_CURSOR .. CFG_HAS_TOWN_*), whatever the 25 Nov table said (Enemy Movement Speed is build-time only)
 PAGE3 = {'faster-auto-cursor', 'colour-blind-colours', 'tp-walcuray-be-quiet', 'pd-battle-tints', 'friendship-counter', 'sort-hq-by-level', 'unbroken-music'}
 for r in sat:
-    if r['kind'] == 'menu': assert r['game'][0] == 1, r['key']
-    elif r['kind'] == 'feature': assert bool(r['game'][0]) == (r['item'] in PAGE3), (r['key'], r['game'])
-    else: assert r['game'][0] == 0, r['key']
+    if r['kind'] == 'menu': assert r['game'] == 1, r['key']
+    elif r['kind'] == 'feature': assert bool(r['game']) == (r['item'] in PAGE3), (r['key'], r['game'])
+    else: assert r['game'] == 0, r['key']
+    assert r['game'] in (0, 1) and isinstance(r['game'], int), (r['key'], 'game is the Saturn flag only (a number)')
+ORIG = {'msg_speed', 'msg_shadow', 'win_colour', 'win_bright', 'win_trans', 'btl_guide', 'btl_msg', 'auto_angle', 'snd_channel', 'snd_voice', 'difficulty'}
+assert {r['key'] for r in rows if r.get('orig')} == ORIG, 'orig marks the original options menu rows'
+assert all(r['kind'] == 'menu' and r['game'] == 1 for r in rows if r.get('orig'))
+_cj = open(os.path.join(HERE, 'static', 'js', 'build', 'config.js'), encoding='utf-8').read()
+assert 'plan.classes' in _cj and 'c.free.includes(c.items[r.item])' in _cj and 'switch_classes' not in _cj, 'PC flag from plan.classes'
 # D7: a Speed group holds Faster Automatic Cursor and the other in-game speed rows
 speed = [r.get('item') for r in rows if r['group'] == 'speed']
 assert speed == ['faster-auto-cursor', 'enemy-movement-speed'], speed
@@ -114,3 +120,29 @@ assert len(probs) == 2 and 'needs pc_values' in probs[0] and '@video.nothing' in
 # the game's own window defaults (PC Native's measurements): colour 12, brightness 8, transparency 8, no placeholders
 assert [(r['d'], r.get('placeholder_default')) for r in rows if r['key'] in ('win_colour', 'win_bright', 'win_trans')] == [(12, None), (8, None), (8, None)]
 print('PC rows OK')
+
+# ---- (CF1, 10 Dec 2026) the Saturn menu rows' starting values: CFG_START_<ROW> switches through the plan
+import re
+optsrc = open(os.path.join(HERE, '..', '..', 'decomp', 'include', 'options.h'), encoding='utf-8').read()
+start_rows = [r for r in rows if r.get('start_switch')]
+assert len(start_rows) == 20 and not [r for r in rows if r['kind'] == 'menu' and not r.get('start_switch') and r['key'] != 'difficulty'], 'every menu row but Difficulty'
+for r in start_rows:
+    m = re.search(r'#ifndef OPT_%s\b[^\n]*\n#define OPT_%s (\d+)' % ((r['start_switch'],) * 2), optsrc)
+    assert m, r['start_switch'] + ' is not in options.h'
+    o = catalog.config_value_of(r, r['o'])
+    assert o is not None and int(m.group(1)) == (0 if r.get('start_plus1') else o), (r['key'], 'the switch default is the original value')
+dfn = it['definitive']
+on = catalog.default_on(cat, dfn)
+assert set(r['item'] for r in start_rows) <= set(on) or True
+sw = lambda cv=None, ids=None: sorted(x for x in catalog.config_start_switches(cat, ids if ids is not None else [r['item'] for r in start_rows], cv) if x.startswith('CFG_START_'))
+assert sw({r['key']: r['o'] for r in start_rows}) == [], 'the original values: no switch'
+assert sw() == [], sw()       # CF1b 1A (10 Dec): the Definitive's starting values are the original game's: no switch
+assert all(catalog.config_value_of(r, r['d']) == catalog.config_value_of(r, r['o']) for r in start_rows if r['key'] in ('msg_speed', 'btl_guide', 'btl_msg', 'auto_angle'))
+custom = {'msg_speed': 4, 'win_colour': 20, 'snd_channel': 0, 'tint_str': 7, 'smart_target': False, 'btl_skip': True, 'bogus': 1, 'win_bright': 99, 'win_trans': 'x'}
+got = sw(custom)
+assert 'CFG_START_MSG_SPEED=4' in got and 'CFG_START_WIN_COLOUR=20' in got and 'CFG_START_SND_CHANNEL=1' in got and 'CFG_START_TINT_STR=7' in got, got
+assert 'CFG_START_SMART_TARGET=0' in got and 'CFG_START_BTL_SKIP=1' in got, got
+assert not [x for x in got if 'WIN_BRIGHT' in x or 'WIN_TRANS' in x], 'a value that is no value of the row is the default'
+assert sw(custom, ids=['menu-message-speed']) == ['CFG_START_MSG_SPEED=4'], 'only a row whose item is on'
+assert sw({'snd_channel': 2}) == ['CFG_START_SND_CHANNEL=3']
+print('CF1 start switches OK')

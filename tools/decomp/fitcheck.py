@@ -111,6 +111,7 @@ def gen_headers(sw, d):
 
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
+    if a.template: template = a.template                # (10 Dec 2026, mrg9) another edition's plan (base-edition, enhanced) on the same target
     on = set(plan_switches(template, a.enable))
     # (9 Dec 2026, coordinator) a --with switch replaces the template's switch of the same name (NAME or NAME=value): the
     # Definitive plan's SPECIALS_RAM=1 (its auto step 16) stayed beside --with SPECIALS_CART=1,SPECIALS_RAM=0 and the
@@ -346,6 +347,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('targets', nargs='*', default=[], help='S1 S2 ALL (default S1 S2 ALL)')
     ap.add_argument('--off', action='store_true')
+    ap.add_argument('--template', default='', help='a catalog template for the targets instead of the Definitive family (base-edition, enhanced, ...)')
     ap.add_argument('--ident', action='store_true')
     # (7 Dec 2026) the default left P: (the owner: the HDD was loud): a fitcheck writes a full copy and its builds there
     out_default = os.environ.get('SF3_FITCHECK_OUT') or (r'D:\SF3Sync\tmp\fitcheck' if os.path.isdir(r'D:\SF3Sync')
@@ -391,7 +393,7 @@ def main(argv=None):
         try: pcres.append(pc_compile())
         except Exception as ex: pcres.append((False, [f'pc_compile itself failed: {ex!r}']))
     pcth = None
-    if not a.enable and not a.sync: pcth = threading.Thread(target=pcwork); pcth.start()
+    if not a.enable and not a.sync and not a.template: pcth = threading.Thread(target=pcwork); pcth.start()
     ths = [threading.Thread(target=work) for _ in range(max(1, min(a.parallel, len(a.targets))))]
     for th in ths: th.start()
     for th in ths: th.join()

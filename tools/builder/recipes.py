@@ -234,7 +234,7 @@ def added_file_ids(switches, cue):
     screen's file): build_disc.added_ids over all of them, as the image gives them (in ISO order)"""
     names = {sw_name(o) for o in switches}
     add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else []) + ([BSKIP] if 'MENU_BATTLE_SKIP' in names else []) \
-        + ([CART] if names & {'CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS'} else [])
+        + ([CART] if names & {'CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'EXTENDED_CHARS'} else [])
     if not add: return {}
     sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
     import build_disc

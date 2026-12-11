@@ -4,6 +4,7 @@
 // The address names the step: #build/link, #build/mods, #build/config, #build/review, #build/build, #build/play; #build/mods/<id> shows
 // that mod; #build/<id> is the old address of a template or a mod and opens the Mods step on it.
 
+import { staticPoint } from '../pcpoints.js';
 import { h, icon, pref, toast } from '../dom.js';
 import { store } from '../store.js';
 import { whenShown, current } from '../router.js';
@@ -16,13 +17,15 @@ import { mountPlay } from './playstep.js';
 import { textLanguage } from './common.js';
 import { t } from '../wording.js';
 import { isPC } from '../platform.js';
+import { clearToBuild } from './pause.js';
+import { confirmBuild } from './confirm.js';
 
 const STEPS = [
   { id: 'link', label: t('ui.steps.link'), title: t('ui.steps.templates_and_discs'), icon: 'disc', mount: mountLink },
   { id: 'mods', label: t('ui.common.mods'), title: t('ui.steps.mod_and_component_selection'), icon: 'box', mount: mountMods },
   { id: 'config', label: t('ui.steps.config'), title: t('ui.steps.config_title'), icon: 'sliders', mount: mountConfig },
   { id: 'review', label: t('ui.steps.review'), title: t('ui.steps.review_your_build'), icon: 'checkCircle', mount: mountReview },
-  { id: 'build', label: t('ui.common.build'), title: t('ui.steps.build_the_image'), icon: 'play', mount: mountBuildStep },
+  { id: 'build', label: t('ui.common.build'), get title() { return t(isPC() ? 'ui.steps.launch_the_game' : 'ui.steps.build_the_image'); }, icon: 'play', mount: mountBuildStep },
   { id: 'play', label: t('ui.common.test_play'), title: t('ui.common.test_play'), icon: 'route', mount: mountPlay },
 ];
 
@@ -45,7 +48,12 @@ export function mountBuild(view) {
   const prev = h('button', { class: 'btn', type: 'button', onclick: () => move(-1) }, t('ui.steps.previous'));
   const next = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => move(1) }, t('ui.steps.next'));
   const footLeft = h('div', { class: 'wiz-foot-left' });
-  const foot = h('footer', { class: 'wiz-foot' }, footLeft, h('div', { class: 'wiz-foot-right' }, prev, next));
+  // (OS1R A, 10 Dec) step.launch: a small Launch button beside Previous / Next on every step, for pcapp to fill; shown only while PC is chosen and installed
+  const launchBox = h('div', { class: 'wiz-launch' });
+  // (PC Native R2, 11 Dec) the same pause and confirm functions the Build step's build.launch gets
+  const refreshLaunch = staticPoint(launchBox, 'step.launch', { clearToBuild, confirmBuild });
+  const showLaunch = () => { const on = isPC() && store.pcInstalled(); launchBox.hidden = !on; if (on) refreshLaunch(); else launchBox.replaceChildren(); };
+  const foot = h('footer', { class: 'wiz-foot' }, footLeft, h('div', { class: 'wiz-foot-right' }, launchBox, prev, next));
   view.append(head, pages, foot);
 
   const parts = {};
@@ -95,6 +103,7 @@ export function mountBuild(view) {
     stepper.querySelectorAll('li').forEach(li => { li.hidden = !list.some(x => x.id === li.dataset.step); });
     stepper.querySelectorAll('.wiz-step').forEach(b => {
       const j = list.findIndex(x => x.id === b.dataset.step);
+      const nn = b.querySelector('.n'); if (nn && j >= 0) nn.textContent = String(j + 1);          // numbered by the steps this template has (Base has no Mods step)
       if (j >= 0) b.setAttribute('aria-label', t('ui.steps.step_step_of_steps_label', { step: j + 1, steps: list.length, label: list[j].label }));
       b.setAttribute('aria-current', j === i ? 'step' : 'false');
       b.classList.toggle('done', j >= 0 && j < i);
@@ -126,7 +135,10 @@ export function mountBuild(view) {
   store.on('discs', language);
   store.on('developer', () => { dev.querySelector('input').checked = store.showDeveloper(); });
   store.on('catalog', () => { language(); sync(); });
-  store.on('platform', sync);
+  store.on('platform', () => { sync(); showLaunch(); });
+  store.on('platforms', showLaunch);
+  showLaunch();
+  store.on('selection', sync);
   whenShown('build', sync);
   language();
   sync();
