@@ -350,8 +350,8 @@ static inline __attribute__((always_inline)) void su_camp_body(u8 *buf, s32 op)
     }
     for (; !op && p + 4 <= end; p += 4 + n) {
         n = p[2] << 8 | p[3];
-        /* (PWC1) a block of the layout before the per-scenario colours (BANK_COLOUR_BYTES fewer: colour[] is the last field) is read too, its
-         * colours 0xFF: bank_after_load gives every scenario the file's own colour */
+        /* (PWC1) a block of the layout before the per-scenario window settings (BANK_COLOUR_BYTES fewer: win[] is the last field) is read too, its
+         * bytes 0xFF: bank_after_load gives every scenario the file's own settings */
         if (p[0] == SU_BLK_CAMP && (n == SU_CAMP_BYTES || (BANK_COLOUR_BYTES && n == SU_CAMP_BYTES - BANK_COLOUR_BYTES))
             && p[4] == BANK_CAMPAIGN_VERSION && p[6] == BANK_MODE_CUT) {
             if (p[5] != SU_CAMP[1])

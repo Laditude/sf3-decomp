@@ -776,8 +776,13 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
         }
 #if BANK_COLOURS
         if (OPT(SCENARIO_COLOURS)) {                         /* (PWC1) each scenario keeps its own Window Colour for good */
-            c->colour[cur] = gs[0xF5];                       /* (the active bank's is the live byte: only the inactive banks' are stored) */
-            gs[0xF5] = c->entered & BIT8(b) ? c->colour[b] : BANK_START_COLOUR(b);   /* (its first entry: its start colour, the Config's) */
+            /* (PWC2, WC4 B: colour, brightness and transparency; the active bank's are the live bytes, only the inactive banks' are stored) */
+            c->win[cur].colour = gs[0xF5]; c->win[cur].bright = gs[0xF6]; c->win[cur].trans = gs[0xF9];
+            if (c->entered & BIT8(b)) {
+                gs[0xF5] = c->win[b].colour; gs[0xF6] = c->win[b].bright; gs[0xF9] = c->win[b].trans;
+            } else {                                         /* its first entry: its start colour (the Colours rows); brightness and transparency the generic starts */
+                gs[0xF5] = BANK_START_COLOUR(b); gs[0xF6] = OPT(CFG_START_WIN_BRIGHT); gs[0xF9] = OPT(CFG_START_WIN_TRANS);
+            }
             bank_colour_due = 1;
         }
 #endif
@@ -1125,15 +1130,17 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
         bank_campaign.entered = BIT8(bank_campaign.bank);
         bank_campaign.live = store_of(GS[BANK_GS_FORCE]);
 #if BANK_COLOURS
-        for (k = 0; k < BANK_COUNT; k++) bank_campaign.colour[k] = 0xFF;   /* (PWC1: filled below with the file's colour) */
+        for (k = 0; k < BANK_COUNT; k++) bank_campaign.win[k].colour = 0xFF;   /* (PWC1: filled below with the file's settings) */
 #endif
     }
 #if BANK_COLOURS
     if (OPT(SCENARIO_COLOURS)) {
-        /* (PWC1) a block without the colours (an older save: su_camp read it with these bytes 0xFF), or none: the file's own colour (the
-         * live +0xF5) for every scenario. The active bank's colour is the live byte whichever the block says */
+        /* (PWC1/PWC2) a block without the window settings (an older save: su_camp read it with these bytes 0xFF), or none: the file's own
+         * settings (the live +0xF5 / +0xF6 / +0xF9) for every scenario. The active bank's are the live bytes whichever the block says */
         for (k = 0; k < BANK_COUNT; k++)
-            if (bank_campaign.colour[k] == 0xFF || k == bank_campaign.bank) bank_campaign.colour[k] = GS[0xF5];
+            if (bank_campaign.win[k].colour == 0xFF || k == bank_campaign.bank) {
+                bank_campaign.win[k].colour = GS[0xF5]; bank_campaign.win[k].bright = GS[0xF6]; bank_campaign.win[k].trans = GS[0xF9];
+            }
     }
 #endif
     if (bank_campaign.bank == was && (bank_block || was == BANK_S3)) return 0;

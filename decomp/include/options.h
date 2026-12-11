@@ -2207,7 +2207,7 @@
 /* (PWC1, 10 Dec 2026, the owner: WC1 "A) - for good unless changed in the standard config - each config for each scenario perspective will
  * need to be specific to that scenario", WC2 "A": in the Synchronology the colour follows the scenario) per-scenario window colours (with
  * OPT_SCENARIO_BANKS, decomp/s3/banks.c). Each scenario keeps its own Window Colour (the game state's +0xF5, 0-23): the layer stores the
- * leaving scenario's at a bank switch (BankCampaign.colour[]) and puts the entering one's in (its start colour on its first entry), and
+ * leaving scenario's at a bank switch (BankCampaign.win[]: colour, brightness and transparency) and puts the entering one's in (its start colour on its first entry), and
  * the windows' palette is made again. The in-game Window Colour row writes +0xF5 as ever, so it changes only the scenario it is used in.
  * Off (the default) the code is gone and every scenario shares the one colour, as in the original. */
 #ifndef OPT_SCENARIO_COLOURS

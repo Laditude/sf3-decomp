@@ -253,7 +253,7 @@ def main():
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--colours', metavar='B:C,..', help='(pwc1, 10 Dec 2026) the build\'s start window colours by bank (0 S3, 1 S1, 2 S2, 3 PD): at every switch the entering bank\'s '
                     'colour (game state +0xF5) must be its start colour on a first entry, else the one it had when left; the cut\'s start too')
-    ap.add_argument('--poke-colour', metavar='BANK:N', help='(pwc1) SYNTHETIC: once the cut is in that bank, 1,500 frames on, +0xF5 written N, as the options menu\'s Window Colour row writes it (that bank\'s colour is then N when it is left)')
+    ap.add_argument('--poke-colour', metavar='BANK:N', help='(pwc1/pwc2) SYNTHETIC: once the cut is in that bank, 1,500 frames on, +0xF5 written N (and +0xF6 brightness, +0xF9 transparency written 3 and 5 more / less than they were: PWC2), as the options menu writes them (that bank\'s settings are then those when it is left)')
     ap.add_argument('--old-boot', action='store_true', help='the boot before the one Gabriel room (images built before 28 Nov 2026)')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
@@ -371,8 +371,10 @@ def main():
         if poke[0] and not poke[0][2] and h.read(camp + C_BANK, 1)[0] == poke[0][0] and col_start and f > 1500 and 0x06000000 <= gs() < 0x06100000:
             if poke[0][3:4] == []: poke[0].append(f)
             if f - poke[0][3] >= 1500:
-                h.write(gs() + 0xF5, bytes([poke[0][1]])); poke[0][2] = f
-                say(f'# frame {f}: SYNTHETIC: +0xF5 written {poke[0][1]} in bank {poke[0][0]} (what the Window Colour row writes)')
+                g0 = gs(); h.write(g0 + 0xF5, bytes([poke[0][1]])); poke[0][2] = f
+                b0, t0 = h.read(g0 + 0xF6, 1)[0], h.read(g0 + 0xF9, 1)[0]
+                h.write(g0 + 0xF6, bytes([(b0 + 3) & 0xFF])); h.write(g0 + 0xF9, bytes([(t0 + 5) & 0xFF]))
+                say(f'# frame {f}: SYNTHETIC: +0xF5 written {poke[0][1]} in bank {poke[0][0]} (what the Window Colour row writes), +0xF6 {b0}->{(b0 + 3) & 0xFF}, +0xF9 {t0}->{(t0 + 5) & 0xFF}')
         if f in a.save_at: h.save_state(os.path.join(a.out, f'at_{f}.state'))
         if a.cards: card_check()
         if a.prep_watch: prep_check()
@@ -619,10 +621,13 @@ def main():
         c('the entering force\'s gold', after.gold, NG_GOLD if new else before.store(FORCE[into] - 1))
         c('the leaving force\'s gold saved in its store', after.store(FORCE[frm] - 1), before.gold)
         if col_start:                                       # (pwc1) each scenario keeps its own window colour
-            col_left[frm] = before.gs[0xF5]
+            col_left[frm] = (before.gs[0xF5], before.gs[0xF6], before.gs[0xF9])
             col_entered.add(frm)
             c('the entering scenario\'s window colour (+0xF5: ' + ('its start colour' if into not in col_entered else 'the colour it had when left') + ')',
-              after.gs[0xF5], col_left[into] if into in col_entered else col_start[into])
+              after.gs[0xF5], col_left[into][0] if into in col_entered else col_start[into])
+            if into in col_entered:                          # (PWC2, WC4 B) brightness +0xF6 and transparency +0xF9 come back too
+                c('the entering scenario\'s brightness (+0xF6) it had when left', after.gs[0xF6], col_left[into][1])
+                c('the entering scenario\'s transparency (+0xF9) it had when left', after.gs[0xF9], col_left[into][2])
             col_entered.add(into)
         sh = lambda bs, m: bytes(x & y for x, y in zip(bs, m))
         nsh = bytes(~x & 0xFF for x in shared)

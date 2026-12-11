@@ -506,6 +506,9 @@ typedef struct {
 #define BANK_START_COLOUR(b) ((b) == BANK_S1 ? OPT(CFG_START_WIN_COLOUR_S1) : (b) == BANK_S2 ? OPT(CFG_START_WIN_COLOUR_S2) \
                               : (b) == BANK_PD ? OPT(CFG_START_WIN_COLOUR_PD) : OPT(CFG_START_WIN_COLOUR_S3))
 
+/* (PWC2, the owner WC4 B) one scenario's window settings: the game state's Window Colour +0xF5, Brightness +0xF6, Transparency +0xF9 */
+typedef struct { u8 colour, bright, trans; } BankWindow;
+
 /* what the layer keeps between scenes, saved with the game (the save's campaign block, docs/SAVE_FORMAT.md 3.3) */
 typedef struct {
     u8 version;                             /* BANK_CAMPAIGN_VERSION */
@@ -533,14 +536,13 @@ typedef struct {
 #endif
     BankStore store[BANK_STORES];
 #if BANK_COLOURS
-    u8 colour[BANK_COUNT];                  /* (PWC1, OPT_SCENARIO_COLOURS) each INACTIVE bank's Window Colour (game state +0xF5); the active
-                                             * bank's is the live byte. Last, so a block of the layout before is a prefix: su_camp reads it
-                                             * with these bytes 0xFF, which bank_after_load fills with the file's own colour. To widen it to
-                                             * more window settings (+0xF6 brightness, +0xF8 shadow, +0xF9 transparency) make this a
-                                             * struct BankWindow {u8 colour, bright, shadow, trans} and swap it in colour_switch */
+    BankWindow win[BANK_COUNT];             /* (PWC1/PWC2, OPT_SCENARIO_COLOURS) each INACTIVE bank's window settings (game state +0xF5 colour,
+                                             * +0xF6 brightness, +0xF9 transparency); the active bank's are the live bytes. Last, so a block of
+                                             * the layout before is a prefix: su_camp reads it with these bytes 0xFF, which bank_after_load
+                                             * fills with the file's own settings */
 #endif
 } BankCampaign;
-#define BANK_COLOUR_BYTES   (BANK_COLOURS ? BANK_COUNT : 0)
+#define BANK_COLOUR_BYTES   (BANK_COLOURS ? BANK_COUNT * 3 : 0)
 
 #ifdef PLATFORM_PC
 #define BANK_CAMPAIGN_VERSION   (1 + OPT(BANK_BATTLES))   /* PC: one layout, so the version names the mode: 1 off, 2 and 3 the levels */
