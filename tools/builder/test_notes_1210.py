@@ -13,9 +13,9 @@ assert not [i for i, m in it.items() if m['category'][:1] == ['Core']], 'no item
 fold = cat.folders
 assert not fold[('System',)].get('collapsed') is False and fold[('System',)].get('collapsed'), 'System starts collapsed'
 assert not fold[('Features',)].get('collapsed'), 'Features starts open'
-# rows 4: Quality of life and Menu keep what they had: unlocked and on by default (except the items marked default_off)
+# rows 4: Quality of life keeps what it had (11 Dec 2026: the Menu section is retired, its rows are hidden Core under System > Config menu): unlocked and on by default (except the items marked default_off)
 for i, m in it.items():
-    if m['category'][:2] in (['Features', 'Quality of life'], ['Features', 'Menu']):
+    if m['category'][:2] == ['Features', 'Quality of life']:
         assert not m['core'], i
         assert m['optional_core'] == (not m.get('default_off')), i
 assert it['hq-bestiary']['optional_core'] and it['config-page']['category'][:2] == ['System', 'Framework']
@@ -35,7 +35,7 @@ assert it['combat-fade-length']['category'][:2] == ['Features', 'Quality of life
 for i in ('blacksmith-selection', 'hq-blacksmith'): assert i not in it, i
 assert it['tp-silver-beak-in-sc1']['category'] == ['System', 'Unification'] and ('Packages', 'Expanded Blacksmith') not in fold
 # row 40: Smart Target is on by default
-assert it['menu-smart-target']['optional_core'] and not it['menu-smart-target'].get('default_off')
+assert it['menu-smart-target']['core'] and it['menu-smart-target']['hidden'] and not it['menu-smart-target'].get('default_off')      # (11 Dec: comes with the Config page)
 on = catalog.default_on(cat, it['definitive'])
 assert 'menu-smart-target' in on and 'leaders-speak' in on and 'turn-order-strip' not in on and 'battle-preparation' not in on, on
 
@@ -51,20 +51,20 @@ p = catalog.plan(cat, {'template': 'definitive', 'enabled': [], 'settings': {'re
 assert 'rename-characters' not in p['on']
 # row 6: Framework items the defaults need are in the plan with their reason (the page shows them as on, as the Extensions are)
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
-assert {'config-page', 'battle-tint-list'} <= set(p['on']) and set(p['auto']) >= {'config-page', 'battle-tint-list'}, p['auto']
+assert 'config-page' in p['on'] and 'config-page' in p['auto'] and 'battle-tint-list' not in p['on'], p['auto']      # (11 Dec: the tint list comes only with PD battle tints)
 
 # the owner's D answers (10 Dec 2026, cat2)
 assert it['enemy-movement-speed']['category'] == ['Tweaks', 'Speed'] and not it['enemy-movement-speed']['optional_core']      # D6
 assert [i for i in it if i.startswith('hq-') and i not in ('hq-bestiary', 'hq-facilities-and-rooms')] == [] and it['hq-facilities-and-rooms']['status'] == 'planned'   # D9
 assert it['janes-integration']['category'] == ['System', 'Unification'] and it['janes-integration']['applies_to'] == ['PD'] and it['janes-integration']['status'] == 'planned'   # D12
 assert it['chronological-cut']['_sort'] < it['campaign-s1']['_sort'], 'Synchronology is the top entry of Campaigns'
-# D8: a Menu row that belongs to a mod is on and fixed with it (a reason names the mod); alone it is an ordinary Menu row
+# D8: a Menu row that belongs to a mod is on and fixed with it (a reason names the mod); alone it is off (11 Dec: it comes only with that mod)
 assert it['menu-sky-tint']['with_mods'] == ['pd-battle-tints'] == it['menu-tint-strength']['with_mods']
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['pd-battle-tints']}, dict(env, include_planned=True))
 for i in ('menu-sky-tint', 'menu-tint-strength'):
     assert i in p['on'] and i in p['locked'] and 'Premium Disc battle tints' in p['auto'][i], (i, p['auto'])
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, dict(env, include_planned=True))
-assert 'menu-sky-tint' not in p['auto'] and 'menu-sky-tint' not in p['locked']
+assert 'menu-sky-tint' not in p['auto'] and 'menu-sky-tint' not in p['locked'] and 'menu-sky-tint' not in p['on']
 # UN1: every Unification item is locked; N4: First-person view on by default, the off-by-default rest at the bottom of Quality of life
 assert all(m['core'] for m in it.values() if m['category'] == ['System', 'Unification'])
 assert not it['first-person-view'].get('default_off') and it['first-person-view']['optional_core']

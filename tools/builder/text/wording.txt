@@ -26,6 +26,8 @@ folder.core.bug-fixes.description	Mistakes fixed: in the original games, and in 
 folder.core.bug-fixes.name	Bug fixes
 folder.core.campaigns.description	Each linked disc appears here as its campaign. A disc that is not linked on the Discs tab does not appear. Synchronology is its own entry, at the top: it applies only in templates with more than one campaign.
 folder.core.campaigns.name	Campaigns
+folder.core.config-menu.description	The rows of the in-game options menu. They are not choices: each one comes with the Config page, and the Config page sets its starting value. A row that only means something with a mod (Sky Tint and Tint Strength) comes with that mod.
+folder.core.config-menu.name	Config menu
 folder.core.description	What every build has, the machinery under the game. System is on by default and locked: you can open it and read about every item, and change the Options of an item that has some, but you cannot switch anything in it off. What you choose to play with is under Features.
 folder.core.extensions.description	Capacity extensions (a bigger item list, a longer character list). Hidden in the builder: the build turns on exactly the ones your chosen mods need, and the mod that needs one says why.
 folder.core.extensions.name	Extensions
@@ -39,8 +41,6 @@ folder.core.translation.name	Translation
 folder.core.unification.description	What brings the discs together on one engine: Premium Disc data kept where a character or system differs between the discs. The decisions still to take are in docs/UNIFICATION.md. The title screen art, the Campaign select menu and Leaders Speak are here too.
 folder.core.unification.name	Unification
 folder.features.description	What you can switch on or off: quality of life and the in-game menu. Each item is on by default (except the ones that say otherwise) and you can switch any of them off.
-folder.features.menu.description	The rows of the in-game options menu, one item each (three pages: R and L turn them). A row whose item is off is not on the menu. Each available row is on by default and can be switched off.
-folder.features.menu.name	Menu
 folder.features.name	Features
 folder.features.quality-of-life.description	Small changes that make the games nicer to play. Each is on by default unless it says otherwise, and you can switch any of them off.
 folder.features.quality-of-life.name	Quality of life
@@ -1814,6 +1814,9 @@ msg.plan.no_disc_chosen	No disc chosen.
 msg.plan.no_fix_is_built_yet	no fix is built yet
 msg.plan.no_ram_cartridge	no RAM cartridge
 msg.plan.no_ram_cartridge_needed	No RAM cartridge needed.
+msg.plan.no_saturn_tools_download	The Saturn build tools aren't in this download yet, so Saturn discs can't be built here.
+msg.plan.no_saturn_tools_m68k	This PC doesn't have the Saturn build tools yet (the 68000 compiler for the sound driver).
+msg.plan.no_saturn_tools_sh2	This PC doesn't have the Saturn build tools yet (the SH-2 compiler).
 msg.plan.not_needed	Not needed
 msg.plan.not_used	Not used
 msg.plan.note_shown_once_your_slot_disc	{note} Shown once your {slot} disc is found.
@@ -1898,9 +1901,11 @@ msg.rename.plan_name	{name}: character {who}: {why}
 msg.rename.too_long	{chars} characters is more than the {max} a character's record holds.
 msg.rename.too_wide	{px} px is wider than the {max} px the game's menus and windows are laid out for ({chars} letters).
 msg.server.a_build_is_already_running	A build is already running.
+msg.server.a_build_is_running_so_the_builder_stays	A build is running, so the builder stays open.
 msg.server.building_output_name	Building {output_name}
 msg.server.folder_not_found	Folder not found.
 msg.server.no_answer_from_the_check	No answer from the check.
+msg.server.no_page_for_minutes_the_builder_ends	No page has been in touch for {minutes} minutes: the builder ends.
 msg.server.port_port_is_taken_by_another	Port {port} is taken by another program: try --port {port_2}
 msg.server.sf3sync_builder_url_keep_this_window	SF3Sync builder: {url}  (keep this window open; closing it stops the builder)
 msg.server.started_a_test_copy_with_the	Started a test copy with the Debug menu on. {message}
@@ -1948,7 +1953,7 @@ target.emulator.text	An emulator with its 4 MB cartridge option on. For play on 
 target.none.name	No cartridge
 target.none.ram_note	About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.
 target.none.text	A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.
-template.base.pc_description	The four scenarios in one PC install with only the stability fixes and no Mods step. A Definitive install cannot launch it.
+template.base.pc_description	For purists: the four scenarios in one PC install with the least changed, and the expanded Config menu. A Definitive install cannot launch it.
 template.definitive.pc_description	Scenarios 1, 2 and 3 and the Premium Disc in one PC install, made from your own discs.
 template.edition_short.base-edition	Base
 template.edition_short.enhanced	Enhanced
@@ -2030,7 +2035,9 @@ ui.build.confirm.used_of_spare	{used} of {spare}
 ui.build.count_changes_on_built_for_target	{count} changes on; built for {target}.
 ui.build.name_is_planned	{name} is planned
 ui.build.options_head	Options before you build
+ui.build.options_head_pc	Options before you launch
 ui.build.options_lead	These are tabs of their own. Open one, set it up, and come back here to build.
+ui.build.options_lead_pc	These are tabs of their own. Open one, set it up, and come back here to launch.
 ui.build.writes_a_cue_and_its_bin	Writes a .cue and its .bin tracks you can open in an emulator.
 ui.characters.footnote_hidden	Saves you have already made keep the names they were made with. A few lines of dialogue spell a name out in words; they are not changed, only the name the game prints through its name codes is.
 ui.characters.hidden	Hidden
@@ -2467,6 +2474,7 @@ ui.link.not_set	Not set
 ui.link.not_used_by_name	Not used by {name}
 ui.link.output_folder	Output folder
 ui.link.pc	PC
+ui.link.pd_optional_pc	The Premium Disc is optional on PC: linked, it adds its scenario to the install.
 ui.link.planned_you_can_plan_with_it	Planned: you can plan with it, but it can't be built yet.
 ui.link.right	Right
 ui.link.saturn	Saturn
@@ -2608,6 +2616,8 @@ ui.mods.mod_component	Mod / Component
 ui.mods.mods_and_components	Mods and components
 ui.mods.n_mods_turned_off_core_s	{n} mods turned off. System's locked parts stay on.
 ui.mods.name_keeps_the_original_game_mods	{name} keeps the original game: mods can't be added to it.
+ui.mods.not_in_base	Not in Base
+ui.mods.not_in_base_tip	The Base edition leaves this out to start with. Tick it if you want it: the build record lists what you added.
 ui.mods.nothing_here	Nothing here.
 ui.mods.nothing_to_turn_off_only_the	Nothing to turn off: only the locked part of System is on.
 ui.mods.on	On
@@ -2690,6 +2700,7 @@ ui.play.nothing_built_in_this_session_yet	Nothing built in this session yet. Bui
 ui.play.tab	tab.
 ui.play.the_emulator_these_buttons_start_is	The emulator these buttons start is set on the
 ui.play.the_image_you_just_built	The image you just built
+ui.profile.template_not_offered	This profile is for {template}, which the PC section does not offer, so it was not loaded. Pick a profile made for Base, Definitive or Enhanced.
 ui.randomizer.also_shuffle	Also shuffle
 ui.randomizer.anyone	Anyone
 ui.randomizer.bring_in_characters_from_outside_the	Bring in characters from outside the disc (Shining the Holy Ark, Shining Force 1 and 2, your own) as character packs: point it at their portraits, sprites and models, and it checks every file.
