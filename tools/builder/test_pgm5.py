@@ -42,7 +42,12 @@ try:
     recipes.build_tool_dirs = lambda: {'sh2': os.path.join(tmp, 'sh2'), 'm68k': fake, 'mingw': fake}
     assert recipes.toolchain_problems(plain) == [] and recipes.toolchain_problems(snd) == [wording.t('msg.plan.no_saturn_tools_m68k')]
     recipes.build_tool_dirs = lambda: {}
-    assert recipes.toolchain_problems(snd) == [], 'no checkout: the recipe says why'
+    old_tc = os.environ.pop('SF3_SH2_TOOLCHAIN', None)
+    assert recipes.toolchain_problems(snd) == [wording.t('msg.plan.no_saturn_tools_download')], 'no checkout (a download): it says the tools are not in it'
+    os.environ['SF3_SH2_TOOLCHAIN'] = os.path.join(tmp, 'sh2')
+    assert recipes.toolchain_problems(snd) == [], 'no checkout, but the environment names a toolchain with the compiler'
+    if old_tc is None: os.environ.pop('SF3_SH2_TOOLCHAIN', None)
+    else: os.environ['SF3_SH2_TOOLCHAIN'] = old_tc
 finally:
     recipes.build_tool_dirs = real
 # the plan reports it (a Saturn plan whose only trouble is the compiler)

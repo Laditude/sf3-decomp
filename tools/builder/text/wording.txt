@@ -1814,6 +1814,7 @@ msg.plan.no_disc_chosen	No disc chosen.
 msg.plan.no_fix_is_built_yet	no fix is built yet
 msg.plan.no_ram_cartridge	no RAM cartridge
 msg.plan.no_ram_cartridge_needed	No RAM cartridge needed.
+msg.plan.no_saturn_tools_download	The Saturn build tools aren't in this download yet, so Saturn discs can't be built here.
 msg.plan.no_saturn_tools_m68k	This PC doesn't have the Saturn build tools yet (the 68000 compiler for the sound driver).
 msg.plan.no_saturn_tools_sh2	This PC doesn't have the Saturn build tools yet (the SH-2 compiler).
 msg.plan.not_needed	Not needed
