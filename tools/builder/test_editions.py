@@ -50,10 +50,9 @@ assert p['template'] == 'base-edition' and 'weapon-xp' not in p['on'] and 'fix-c
 r = it['base']
 assert r['name'] == 'Reference (Scenario 3)' and r['developer'] and r['recipe'] == 's3-base' and r['accepts'] == 'none'
 
-# ---- BE1: Base skips the Mods step (and so do its standalones); BE2: the Config bar has Enhanced
-assert b['skip_steps'] == ['mods'] and not d.get('skip_steps') and not e.get('skip_steps')
-assert all(it[f'base-edition-{sc}']['skip_steps'] == ['mods'] and not it[f'enhanced-{sc}']['skip_steps'] for sc in ('s1', 's2', 's3', 'pd'))
-assert "skipsStep(step)" in open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read() and 'skipsStep' in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
+# ---- (11 Dec, the owner) presets never hide a step: no template skips one; BE2: the Config bar has Enhanced
+assert not any(x.get('skip_steps') for x in it.values())
+assert 'skipsStep' not in open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read() and 'skipsStep' not in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
 assert "['enhanced', 'ui.config.b_enhanced'" in open(os.path.join(HERE, 'static', 'js', 'build', 'config.js'), encoding='utf-8').read()
 
 # ---- ED1: Base on PC; OS1R: the step.launch point; CFG game flag is the Saturn flag only

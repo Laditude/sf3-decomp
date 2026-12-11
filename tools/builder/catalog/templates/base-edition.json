@@ -4,7 +4,6 @@
   "kind": "template",
   "status": "available",
   "order": 8,
-  "skip_steps": ["mods"],
   "discs": [
     "S1",
     "S2",

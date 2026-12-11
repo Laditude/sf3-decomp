@@ -28,7 +28,7 @@ const STEPS = [
 ];
 
 // the steps the platform has: a PC choice has no Test-play step (the game is launched from the Build step) and no Config step (Config is a tab)
-const steps = () => (isPC() ? STEPS.filter(s => s.id !== 'play' && s.id !== 'config') : STEPS).filter(s => !store.skipsStep(s.id));
+const steps = () => (isPC() ? STEPS.filter(s => s.id !== 'play' && s.id !== 'config') : STEPS);
 
 export function mountBuild(view) {
   const title = h('h2', { class: 'wiz-title', id: 'wiz-title' });
@@ -79,7 +79,7 @@ export function mountBuild(view) {
     const [, a, b] = location.hash.replace('#', '').split('/');
     if (a && steps().some(s => s.id === a)) return { id: a, item: a === 'mods' ? b : null };
     if (a === 'play') return { id: 'build', item: null };        // a PC choice has no Test-play step
-    if (a && store.item(a) && !store.skipsStep('mods')) return { id: 'mods', item: a === 'reference' ? 'base' : a };
+    if (a && store.item(a)) return { id: 'mods', item: a === 'reference' ? 'base' : a };
     const saved = pref.get('step', 'link');
     return { id: steps().some(s => s.id === saved) ? saved : 'link', item: null };
   }
