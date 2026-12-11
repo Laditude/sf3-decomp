@@ -25,6 +25,9 @@ def main():
                     'the options at the first S2 field must be those of the file (stage i)')
     ap.add_argument('--unified', action='store_true', help='SYNTHETIC: the S1 save as SF3DEF1_01 in the unified layout instead of the original '
                     'file (as the S1 Standalone writes it): the save slot at the first S2 field must be SF3DEF1_01 (stage e), no character compare')
+    ap.add_argument('--win', metavar='C,B,T', help='(PWC2, 11 Dec 2026) WC3 B check: the imported file\'s window colour +0xF5, brightness +0xF6 and transparency +0xF9 are '
+                    'those of the file at the first S2 field (not the S2 start values of the build). With this option the S1 file\'s three bytes are SYNTHETIC values C,B,T '
+                    '(the real save has the usual 12 / 8 ...); without it they are the real save\'s own')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     from libretro_host import Host, PAD, POKE_CORE
@@ -38,6 +41,14 @@ def main():
     d = orig['data']
     say(f'backup RAM: the user\'s real {a.save} as it is (files {[f["name"] for f in fs]}); SFORCE31 {orig["name"]}: {len(d)} bytes, '
         f'COMPLETE byte {d[12 + 0x10B]}')
+    if a.win:
+        import save_stages_play as P0
+        wv = [int(x) for x in a.win.split(',')]
+        d = bytearray(d)
+        for o, v in zip((0xF5, 0xF6, 0xF9), wv): d[12 + o] = v
+        d = bytes(d)
+        say(f'SYNTHETIC: the S1 file\'s +0xF5 / +0xF6 / +0xF9 written {wv} (the real save: {[orig["data"][12 + o] for o in (0xF5, 0xF6, 0xF9)]})')
+        raw = P0.bram_image([(orig['name'].encode(), orig['comment'], orig['date'], d)])
     if a.sg or a.unified:
         import save_stages_play as P
         files = [(orig['name'].encode(), orig['comment'], orig['date'], d)]
@@ -86,6 +97,10 @@ def main():
         say(f'options at the first S2 field {opts}; SF3GLOBAL {P.SG_VALS}, the own of the S1 save {mine}: ' +
             ('SF3GLOBAL' if ok else 'the import (X002 0x0602B28C copies the settings of the S1 file after the new game took SF3GLOBAL: OPEN_ISSUES O55)' if carried else 'NEITHER'))
         bad += not (ok or carried)
+    win = [h.read(g + o, 1)[0] for o in (0xF5, 0xF6, 0xF9)]
+    want = [d[12 + o] for o in (0xF5, 0xF6, 0xF9)]
+    say(f'window colour / brightness / transparency (+0xF5 / +0xF6 / +0xF9) at the first S2 field {win}; the S1 file\'s own {want}: ' + ('KEPT (WC3 B)' if win == want else 'NOT the file\'s'))
+    bad += win != want
     slot = h.read(0x0602D38C, 13)
     say(f'the save slot {slot[:11].split(bytes(1))[0]!r} device {slot[12]}')
     if a.unified:
