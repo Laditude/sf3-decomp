@@ -1953,7 +1953,7 @@ target.emulator.text	An emulator with its 4 MB cartridge option on. For play on 
 target.none.name	No cartridge
 target.none.ram_note	About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.
 target.none.text	A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.
-template.base.pc_description	The four scenarios in one PC install with only the stability fixes and no Mods step. A Definitive install cannot launch it.
+template.base.pc_description	For purists: the four scenarios in one PC install with the least changed, and the expanded Config menu. A Definitive install cannot launch it.
 template.definitive.pc_description	Scenarios 1, 2 and 3 and the Premium Disc in one PC install, made from your own discs.
 template.edition_short.base-edition	Base
 template.edition_short.enhanced	Enhanced
