@@ -59,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods', 'starts_off'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -306,7 +306,7 @@ def roots():
 # Core items the Definitive locks, through its own `excludes` (unavailable_for: an excluded Core item is not on and cannot be ticked).
 # The edition standalones are generated, not written twice: <edition>-s1 ... -pd copy the Definitive's single-scenario template and take
 # `standalone_of` = the edition (excludes of both, defaults of both), so the catalog check compares them as for the Definitive's own.
-PRESET_TAKES = ('discs', 'disc_forms', 'accepts', 'includes', 'excludes', 'targets', 'target', 'recipe', 'limits', 'status', 'save_target',
+PRESET_TAKES = ('discs', 'disc_forms', 'accepts', 'includes', 'excludes', 'starts_off', 'targets', 'target', 'recipe', 'limits', 'status', 'save_target',
                 'scenarios', 'fixed_cast', 'multi_campaign', 'setting_ranges', 'target_notes', 'cart_only', 'cart_safe_without', 'developer', 'default_off')
 EDITIONS = ('base-edition', 'enhanced')                      # the editions with single-scenario discs besides the Definitive's own
 STANDALONE_SCENARIOS = ('s1', 's2', 's3', 'pd')
@@ -341,6 +341,7 @@ def derive_templates(items, problems):
             g['_file'] = f'generated:{g["id"]}'
             g['order'] = e['order'] + 1 + STANDALONE_SCENARIOS.index(sc) / 10
             g['excludes'] = list(dict.fromkeys(list(src['excludes']) + list(e['excludes'])))
+            g['starts_off'] = list(dict.fromkeys(list(src.get('starts_off', [])) + list(e.get('starts_off', []))))
             g['defaults'] = list(dict.fromkeys(list(src['defaults']) + list(e['defaults'])))
             g['name'] = wording.t('template.standalone_name', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
             g['summary'] = wording.t('template.standalone_summary', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
@@ -411,10 +412,10 @@ def load():
     for m in items.values():                # references between items
         if m.get('component_of') and m['component_of'] not in items:
             problems.append(f'{m["_file"]}: component_of names {m["component_of"]}, which is not in the catalog')
-        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods'):
+        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods', 'starts_off'):
             for x in m.get(key, []):
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
-                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods') and items[x]['kind'] != 'mod':
+                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods', 'starts_off') and items[x]['kind'] != 'mod':
                     problems.append(f'{m["_file"]}: {key} names {x}, a template')
                 elif key == 'needs_extensions' and not items[x]['extension']:
                     problems.append(f'{m["_file"]}: needs_extensions names {x}, which is not an Extension (it has no "auto")')
@@ -594,6 +595,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('needs_extensions: the list of Extension ids it needs')
     if 'with_mods' in m and (not is_mod or not isinstance(m['with_mods'], list) or not m['with_mods'] or any(not isinstance(x, str) for x in m['with_mods'])):
         e.append('with_mods: the list of ids of the mods this Menu row belongs to (it is on whenever one of them is)')
+    if 'starts_off' in m and (not is_template(m) or not isinstance(m['starts_off'], list)):
+        e.append('starts_off: the list of Core item ids a template leaves off to start with (the player can tick any of them), on a template')
     if 'with_extension' in m and (not is_mod or not isinstance(m['with_extension'], str)):
         e.append('with_extension: the id of the Extension whose content turns this Framework item on')
     if 'steps' in m:
@@ -712,7 +715,7 @@ def normalise(m, fpath, user=False):
     m.setdefault('description', '')
     m.setdefault('setting_switches', {})
     for k in ('changes', 'discs', 'applies_to', 'switches', 'off_switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
-              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps', 'with_mods'):
+              'limits', 'excludes', 'starts_off', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps', 'with_mods'):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
@@ -1166,7 +1169,7 @@ def core_for(cat, template, unavailable, linked, optional=False):
     if template['accepts'] == 'none': return []
     return [m['id'] for m in sorted(cat.items.values(), key=lambda m: m['_sort'])
             if m['kind'] == 'mod' and m['optional_core' if optional else 'core'] and not m['extension'] and not m.get('framework') and not m['built_in'] and m['id'] not in unavailable
-            and m['id'] not in template['includes'] and (not m.get('needs_linked') or m['needs_linked'] in linked)]
+            and m['id'] not in template['includes'] and m['id'] not in template.get('starts_off', ()) and (not m.get('needs_linked') or m['needs_linked'] in linked)]
 
 
 def extensions_of(cat):
@@ -1712,7 +1715,7 @@ def plan(cat, sel, env):
     # stay in: the template is made of them, and the planned refusal below stays the answer for them, as with --developer off on main.
     planned_held = []
     if not env.get('include_planned'):
-        planned_held = [i for i in on if cat.items[i]['status'] == 'planned' and not cat.items[i]['core'] and i not in locked]
+        planned_held = [i for i in on if cat.items[i]['status'] == 'planned' and (not cat.items[i]['core'] or i in template.get('starts_off', ())) and i not in locked]
         if planned_held:
             held = set(planned_held)
             on = [i for i in on if i not in held]

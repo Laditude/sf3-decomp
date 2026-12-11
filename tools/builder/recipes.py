@@ -1794,6 +1794,9 @@ def write_record(prefix, plan, ctx, needs_cart=None, built=None, build=None):
            'known_issues': plan.get('known_issues'),
            'discs': {s: {k: d.get(k) for k in ('product', 'version', 'title', 'translated', 'translation_version')}
                      for s, d in ctx['discs'].items() if s in [x['slot'] for x in plan['discs']]}}
+    # (11 Dec 2026, the owner, BE4) a preset leaves items off to start with; the ones the player turned on are named here
+    added = [i for i in plan['on'] if i in cat.items[plan['template']].get('starts_off', [])]
+    if added: rec['added_beyond_template'] = added
     if needs_cart is not None: rec['needs_cart'] = needs_cart
     if built: rec['image_has'] = built       # (25 Nov 2026) what the build itself made: build_contents.py checks the catalog plan against it
     rec['build'] = build or source_facts()
