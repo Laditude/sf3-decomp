@@ -1715,7 +1715,8 @@ def build_tool_dirs():
     programs, 'm68k': the m68k-elf-* programs' folder, 'mingw': the runtime DLLs the m68k programs need on the PATH}. It reads what the build
     itself reads (tools/decomp/hybrid.py TC, from SF3_SH2_TOOLCHAIN or its default; tools/drv68k/paths_drv.py TOOLBIN / MINGW_BIN), so the
     fixed-paths phase (SF3_SH2_TOOLCHAIN, SF3_M68K_TOOLCHAIN, SF3_MINGW_BIN) changes only this function and those two files. Tests point it at a
-    missing folder by setting SF3_SH2_TOOLCHAIN before the import, or by replacing this function. {} with no checkout (a packaged builder)."""
+    missing folder by setting SF3_SH2_TOOLCHAIN before the import, or by replacing this function. {} with no checkout (a packaged builder:
+    toolchain_problems then accepts only an SF3_SH2_TOOLCHAIN that holds the compiler)."""
     root = app_paths.REPO
     if not root: return {}
     for sub in ('decomp', 'drv68k'):
@@ -1732,8 +1733,11 @@ def toolchain_problems(plan):
         dirs = build_tool_dirs()
     except Exception:
         return [wording.t('msg.plan.no_saturn_tools_sh2')]
-    if not dirs: return []                      # no checkout: the recipe's own checks say why it can't build
     exe = '.exe' if os.name == 'nt' else ''
+    if not dirs:                                # no checkout: a packaged builder (the PC download runs from an export). Only a toolchain the
+        tc = os.environ.get('SF3_SH2_TOOLCHAIN', '')   # environment names counts (PC Native, 11 Dec: the A2 phase puts one in the bundle and sets it)
+        if tc and os.path.isfile(os.path.join(tc, 'sh2eb-elf-gcc' + exe)): return []
+        return [wording.t('msg.plan.no_saturn_tools_download')]
     out = []
     if not os.path.isfile(os.path.join(dirs['sh2'], 'sh2eb-elf-gcc' + exe)): out.append(wording.t('msg.plan.no_saturn_tools_sh2'))
     if any(o.startswith('FIX_SND_') and '=' not in o for o in plan.get('switches') or []) \
