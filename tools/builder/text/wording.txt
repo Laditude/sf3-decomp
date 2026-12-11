@@ -251,6 +251,10 @@ item.actor-tint-fix.summary	A 33rd tinted cutscene actor is refused instead of w
 item.ai-enhancements.description	Planned. First: enemy units aim area attacks (Cleave, Pierce) so that they catch the most of your units, where today they aim at one unit and the area hits whatever it covers. Other AI enhancements to be agreed one at a time.
 item.ai-enhancements.name	AI Enhancements
 item.ai-enhancements.summary	Planned: enemies aim area attacks to catch the most of your units, and other AI improvements.
+item.b-enters-doors.changes	B, next to a door or other exit while walking, goes through it without lining up
+item.b-enters-doors.description	While walking in a town or other area, press B within one tile of a doorway or other exit to go through it, instead of having to line up and walk into it. If more than one exit is that close, the one first in the area's own order is taken. A door that is shut, or one behind a wall, is unaffected, and an exit that only opens later in the story stays closed.\n
+item.b-enters-doors.name	B Enters Doors
+item.b-enters-doors.summary	Press B beside a doorway to go through it.
 item.barrel-specials.changes	An attack on a barrel can trigger a special, as on any other target
 item.barrel-specials.description	In the original game an attack on a barrel never triggers a special. With this mod a barrel can take a special as any other target can, so Jubei's Lethal Strike and the rest can break one. Other objects, such as statues, are unchanged.\n
 item.barrel-specials.name	Specials on Barrels
@@ -2280,6 +2284,7 @@ ui.config.row.difficulty.choice.1	Hard
 ui.config.row.difficulty.choice.2	Hardest
 ui.config.row.difficulty.choice.3	Insane
 ui.config.row.difficulty.help	Standard is the original game.
+ui.config.row.door_b.help	Press B next to a doorway to go through it, without lining up.
 ui.config.row.enemy_move.help	Speed of enemy units on the map.
 ui.config.row.enemy_status.help	Extra enemy stats with A or C.
 ui.config.row.fast_forward.choice.0	Music

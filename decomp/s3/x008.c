@@ -448,6 +448,73 @@ ORIG(0x0605477C) s32 x008_wall_hit(u8 *o, s32 *p)
  * no step, the targets +60..+68 cleared (0x80000000), the motion +40..+48 zeroed when a wall was touched, and when
  * blocked the leader turns to the heading by 0x1000 at most a frame. None: animation 2, the leader moves to v, its
  * motion turned to the heading. 0x060552F0 follows either way, then X005 export 26 (the buttons). Returns 1 */
+/* (DOOR_B) a wall of the map (X006 export 7; one whose byte +7 k is off while flag 0x200 + k is set left out) crossing
+ * the line (x0, z0)-(x1, z1) (units), of those in either end's 128-unit block */
+static inline s32 x008_door_wall(s32 x0, s32 z0, s32 x1, s32 z1)
+{
+    u32 *m = x006_walls();
+    s16 *l, *a, *b;
+    u8 *w;
+    s32 j, k, d1, d2, d3, d4;
+    if (!m)
+        return 0;
+    for (j = 0; j < 2; j++) {
+        l = ((s16 **)m[2])[(((j ? z1 : z0) >> 7) & 15) * 16 + (((j ? x1 : x0) >> 7) & 15)];
+        while ((k = *l++) != -1) {
+            w = (u8 *)m[1] + k * 8;
+            if ((s8)w[7] && x002_flag_stub((s8)w[7] + 0x200))
+                continue;
+            a = (s16 *)(m[0] + MEM16(w) * 4);
+            b = (s16 *)(m[0] + MEM16(w + 2) * 4);
+            d1 = (b[0] - a[0]) * (z0 - a[1]) - (b[1] - a[1]) * (x0 - a[0]);
+            d2 = (b[0] - a[0]) * (z1 - a[1]) - (b[1] - a[1]) * (x1 - a[0]);
+            d3 = (x1 - x0) * (a[1] - z0) - (z1 - z0) * (a[0] - x0);
+            d4 = (x1 - x0) * (b[1] - z0) - (z1 - z0) * (b[0] - x0);
+            if (((d1 < 0 && d2 > 0) || (d1 > 0 && d2 < 0)) && ((d3 < 0 && d4 > 0) || (d3 > 0 && d4 < 0)))
+                return 1;
+        }
+    }
+    return 0;
+}
+
+/* (DOOR_B; the owner, 12 Dec 2026: "when within 1 tile of a doorway in exploration mode, press 'B' to enter the doorway
+ * instead of having to align. In case of multiple doors, just default to the resulting room with the lower ID") B (the
+ * cancel mask, GS +0x106; the field has no other use for it) with the leader beside an exit cell: of the event map's
+ * exit cells (type 1) among the 8 around the leader's, those no wall parts from the leader's point (to the cell's
+ * middle), the lowest exit id; the leader is turned to it (to the direction its exit event asks for, when one does)
+ * and the id noted in region word 1 as a step onto the cell would, so the field takes the exit as ever (its event's
+ * condition and all) */
+static inline void x008_door_b(u8 *o)
+{
+    s32 x = MEMS32(o + 12) / 0x10000, z = MEMS32(o + 20) / 0x10000, cx = (x >> 5) & 63, cz = (z >> 5) & 63;
+    s32 i, j, c, best = 16, tx = 0, tz = 0;
+    s16 *e;
+    if (!((u16)(PAD_PRESSED & MEM16(GS + 0x106))) || ((u32 *)REGIONS)[1])
+        return;
+    for (j = -1; j <= 1; j++)
+        for (i = -1; i <= 1; i++) {
+            if ((!i && !j) || (u32)(cx + i) > 63 || (u32)(cz + j) > 63)
+                continue;
+            c = EVENT_MAP[(cz + j) * 64 + cx + i];
+            if (c >> 4 != 1 || !(c & 15) || (c & 15) >= best)
+                continue;
+            if (x008_door_wall(x, z, ((cx + i) << 5) + 16, ((cz + j) << 5) + 16))
+                continue;
+            best = c & 15;
+            tx = ((cx + i) << 5) + 16;
+            tz = ((cz + j) << 5) + 16;
+        }
+    if (best == 16)
+        return;
+    MEM16(o + 8) = (s16)s1st_atan((tz - z) << 16, (tx - x) << 16);
+    for (e = EVENTS; e[0] != -1; e += 6)
+        if ((e[0] & 15) == 1 && (u8)e[1] == best && (e[1] & 0x800)) {
+            MEM16(o + 8) = e[1] & 0xF000;
+            break;
+        }
+    ((u32 *)REGIONS)[1] = best;
+}
+
 ORIG(0x06054914) s32 x008_walk(u8 *o)
 {
     s32 v[3], t0[3], t1[3], t2[3], t3[3];
@@ -647,6 +714,8 @@ end:
         MEM32(o + 48) = t0[2];
         s1st_15650();
     }
+    if (OPT(DOOR_B))
+        x008_door_b(o);
     x005_export26();
     return 1;
 }

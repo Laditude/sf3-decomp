@@ -1627,6 +1627,16 @@
 #define OPT_BARREL_SPECIALS 0
 #endif
 
+/* B Enters Doors (the owner, 12 Dec 2026: "when within 1 tile of a doorway in exploration mode, press 'B' to enter the
+ * doorway instead of having to align. In case of multiple doors, just default to the resulting room with the lower
+ * ID"): X008 x008_walk, at its end: B (the cancel mask, unused in the field) with an exit cell among the 8 around the
+ * leader's that no wall parts from the leader takes the lowest such exit, the leader turned to it, as a step onto it
+ * would (its event's condition and facing as ever). Catalog b-enters-doors (Quality of life). OPT(): a runtime flag
+ * on the PC */
+#ifndef OPT_DOOR_B
+#define OPT_DOOR_B 0
+#endif
+
 /* The HQ Bestiary (docs/BESTIARY.md): the 13 HQ scenes on S3HONJ.MPD (X1ASPI_H, X1BEERJI, X1DLMA2J, X1DLMA_J, X1DST_J,
  * X1FUTT_J, X1GL_J, X1HOW_J, X1LEMO1J, X1LEMO2J, X1LEMO3J, X1MAYA_J, X1OHRA_J) take the bookcase's talk entry without
  * its facing check (DATA_AT on each talk table's first entry) and sort the facing in its handler (hq_bestiary.h

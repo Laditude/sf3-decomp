@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "b-enters-doors",
+  "kind": "mod",
+  "status": "available",
+  "order": 948,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "DOOR_B"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "DOOR_B"
+  ],
+  "x-decided": "12 Dec 2026 (the owner, chat): \"when within 1 tile of a doorway in exploration mode, press 'B' to enter the doorway instead of having to align? In case of multiple doors, just default to the resulting room with the lower ID or something like that, it doesn't need to be too complicated.\" On by default (the lead's call: B does nothing in the field otherwise).",
+  "x-built": "12 Dec 2026: engine switch DOOR_B (decomp/include/options.h, OPT()): X008 x008_walk (0x06054914), at its end, x008_door_b: B (the cancel mask GS +0x106) with an exit cell (event map type 1) among the 8 around the leader's that no active wall parts from the leader takes the lowest such exit id (not the destination room's id: the exits' own order), the leader turned to it (to the facing its exit event asks for, when one does), through region word 1 as a step onto the cell (its condition and sound as ever)."
+}

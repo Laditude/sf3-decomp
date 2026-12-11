@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 99 and len({r["key"] for r in rows}) == 99
+assert len(rows) == 100 and len({r["key"] for r in rows}) == 100
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -43,9 +43,9 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 
 # the agreed mockup: the Saturn page has 67 rows (+4 Colours rows, 10 Dec) (the PC's 19 are hidden), by group as screenshot 9 shows
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 75 and len(rows) - len(sat) == 24
+assert len(sat) == 76 and len(rows) - len(sat) == 24
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [6, 4, 19, 9, 18, 11, 1, 2, 5], by   # (12 Dec 2026: + Specials on Barrels, Damage Estimate (planned), Quiet Message Click; 11 Dec: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
+assert [by[c] for c in cats] == [6, 4, 19, 9, 18, 11, 1, 3, 5], by   # (12 Dec 2026: + B Enters Doors (Input); Specials on Barrels, Damage Estimate (planned), Quiet Message Click; 11 Dec: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
 sound = [r for r in sat if r['cat'] == 'sound']
 assert collections.Counter(r['group'] for r in sound) == {'channels': 7, 'map_music': 4}
 # Enhanced is dropped (OS2): no row or text names it

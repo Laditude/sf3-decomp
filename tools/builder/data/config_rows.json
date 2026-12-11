@@ -90,6 +90,7 @@
   {"key": "bind_pad", "cat": "input", "group": "controls", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "action"},
   {"key": "mouse", "cat": "input", "group": "controls", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "toggle", "d": true},
   {"key": "prompts", "cat": "input", "group": "controls", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "list", "n": 4, "d": 0},
+  {"key": "door_b", "cat": "input", "group": "controls", "kind": "feature", "item": "b-enters-doors", "game": 0},
   {"key": "colour_blind", "cat": "input", "group": "access", "kind": "feature", "item": "colour-blind-colours", "game": 1},
   {"key": "reduced_flash", "cat": "input", "group": "access", "kind": "feature", "item": "elbesems-light", "game": 0},
   {"key": "colour_s1", "cat": "colours", "group": "colours", "kind": "own", "status": "planned", "game": 0, "t": "slider", "range": [0, 23, 1], "d": 12},
