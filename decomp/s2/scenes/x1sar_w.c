@@ -123,6 +123,10 @@ ORIG(0x0605E180) void f_0605E180(void)
       iVar2 = x022_camera_obj();                     /* the camera on the party (S1's follows Synbios), at once */
       *(undefined1 *)(iVar2 + 0x5d) = 0;
       x022_camera_move(0x5100000,-1,0x1b00000,0);
+      /* (11 Dec 2026) the picture up: the entry's region word made x008_field skip its arrival fade (115, 30), and S1's side
+       * left on a fade to black; with the meeting played whole (round 55) no skip's end turns it back on (PC and Saturn:
+       * black from 0x9B9 to the scene's end) */
+      s1st_fade_in(115,30);
       x022_actor_boing(0x4c,1);
       x022_actor_boing(0x4d,1);
       x022_actor_boing(0x4e,1);
