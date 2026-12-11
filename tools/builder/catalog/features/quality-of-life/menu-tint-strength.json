@@ -25,9 +25,11 @@
     "item": "MENU_TINT_STRENGTH"
   },
   "x-type": "Interface",
-  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Tint Strength (round 33 \"add another line\"; round 38: 0-15). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too). 10 Dec 2026 (the owner, the play notes' questions sheet, D8): \"A)\" - a Menu row is ticked automatically when the mod it belongs to is on, as Framework items are (with_mods); this row belongs to PD Battle Tints.",
+  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Tint Strength (round 33 \"add another line\"; round 38: 0-15). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too). 10 Dec 2026 (the owner, the play notes' questions sheet, D8): \"A)\" - a Menu row is ticked automatically when the mod it belongs to is on, as Framework items are (with_mods); this row belongs to PD Battle Tints. 11 Dec 2026 (the owner, sheet RP1b, \"A), it's redundant right?\"): the Menu section is retired; this row only means something with a mod, so it comes in with that mod (with_mods) and is no longer a choice of its own.",
   "x-built": "26 Nov 2026 (options1, phase 1): engine switch MENU_TINT_STRENGTH: the row on page 2 and its stored value (event flag byte 0x39 bits 0-4, config_page.h CFG_F_STRENGTH); nothing in play reads it yet. 27 Nov 2026 (options2a, phase 2a): X014 x014_tint: the factor of the row that applies (the battle's own or Sky Tint's) scaled, f' = 0x8000 + (f - 0x8000) x s / 10 (0 none, 10 the disc's, 15 = 150 %), each channel held to 0-31; the Ruins of the Wise's green too (round 38). Needs the tint list (battle-tint-list). Default 10. emu/options2a_test.py.",
   "with_mods": [
     "pd-battle-tints"
-  ]
+  ],
+  "hidden": true,
+  "default_off": true
 }

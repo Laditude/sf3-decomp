@@ -38,14 +38,38 @@ b = it['base-edition']
 assert b['kind'] == 'template' and b['recipe'] == 'definitive' and b['discs'] == ['S1', 'S2', 'S3', 'PD'] and b['targets'] == d['targets'] and not b.get('preset_of') and not b.get('default')
 on = set(catalog.default_on(cat, b))
 for need in ('fix-cd-stall', 'x014-poly-limit-fix', 'save-dir-room-fix', 'model-parts-pool-fix', 'pd-turn-list-overflow', 'unified-save', 'new-opening-menu', 'config-page',
-             'menu-message-speed', 'menu-difficulty', 'menu-sky-tint', 'battle-tint-list', 'translation', 'campaign-s1', 'pd-content'):
+             'menu-message-speed', 'menu-difficulty', 'translation', 'campaign-s1', 'pd-content'):
     assert need in on, need
 for out in ('weapon-xp', 'first-person-view', 'fix-exp-tiers', 'remove-slowdown', 'level-label-fix', 'tp-silver-beak-in-sc1', 'tp-bookcase-ordered'):
-    assert out not in on and out in b['excludes'], out
+    assert out not in on and out in b['starts_off'] and out not in b['excludes'], out      # (11 Dec, BE4 2A) left out = starts off, never unavailable
 assert len(on) < len(catalog.default_on(cat, d)) // 2, (len(on), len(catalog.default_on(cat, d)))
 env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}, 'include_planned': True}
 p = catalog.plan(cat, {'template': 'base-edition', 'enabled': []}, env)
 assert p['template'] == 'base-edition' and 'weapon-xp' not in p['on'] and 'fix-cd-stall' in p['on'], 'the plan follows the template'
+# BE3 (the owner, 11 Dec): the Synchronology and Elbesem's Light are in; Unification's features are out (the four read: none is needed to run)
+assert 'chronological-cut' in on and 'elbesems-light' in on and 'elbesems-light' not in b['starts_off']
+for out in ('leaders-speak', 'pd-friendship-rates', 'soft-reset-reload', 'janes-integration'):
+    assert out not in on and out in b['starts_off'], out
+for need in ('unified-save', 'jane-pd-data', 'pd-specials', 'new-opening-menu'): assert need in on, need
+assert b['excludes'] == ['pd-text', 'film-ending-s1'], 'only what the combined disc cannot build stays unavailable'
+# BE4 1A: a left-out item can be ticked in Base (it is not locked off), and the Definitive's Core lock is unchanged
+assert not (set(b['starts_off']) & set(b['excludes'])) and all(i in it and it[i]['kind'] == 'mod' for i in b['starts_off'])
+p = catalog.plan(cat, {'template': 'base-edition', 'enabled': ['weapon-xp']}, env)
+assert 'weapon-xp' in p['on'] and 'weapon-xp' not in p['locked'] and not p.get('unavailable', {}).get('weapon-xp'), 'ticked in Base: on'
+p = catalog.plan(cat, {'template': 'base-edition', 'enabled': ['pd-text']}, env)
+assert 'pd-text' not in p['on'], 'what cannot be built stays out'
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
+assert 'fix-exp-tiers' in p['locked'] and 'weapon-xp' in p['on'] and 'leaders-speak' in p['on'], 'the Definitive keeps Core on'
+for sc in ('s1', 's2', 's3', 'pd'):
+    assert it['base-edition-' + sc]['starts_off'] == it['base-edition']['starts_off'] and 'weapon-xp' not in catalog.default_on(cat, it['base-edition-' + sc]), sc
+# the page side of BE4 and PC Native R4 (11 Dec): no browser here, so the source and the wording are checked (the page itself was driven in the browser, pictures in WorkingFiles/decomp/pgm4)
+_st = open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read()
+_mods = open(os.path.join(HERE, 'static', 'js', 'build', 'mods.js'), encoding='utf-8').read()
+assert "startsOff(id)" in _st and "m.core && !this.startsOff(id)" in _st and "store.startsOff(m.id)" in _mods and "ui.mods.not_in_base" in _mods, 'Base items start off, marked, tickable'
+assert "setPcSelection(sel, entering)" in _st and "this._adopt(sel, 'pc', want || this.template)" in _st and "ui.profile.template_not_offered" in _st, 'R4: a loaded profile switches the card, or is refused'
+import wording
+_W = wording.load()
+assert 'ui.mods.not_in_base' in _W and 'ui.profile.template_not_offered' in _W and 'Not in Base' == _W['ui.mods.not_in_base']
 # the old Base (Reference S3) is a different, developer-only template, renamed
 r = it['base']
 assert r['name'] == 'Reference (Scenario 3)' and r['developer'] and r['recipe'] == 's3-base' and r['accepts'] == 'none'

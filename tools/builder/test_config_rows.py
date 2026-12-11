@@ -23,7 +23,7 @@ for r in rows:
         m = it.get(r['item'])
         assert m and m['kind'] == 'mod', (k, r['item'])
         assert not r.get('pc_only'), k
-        assert m['category'][0] in ('Features', 'Tweaks') or r['item'] == 'translation', (k, m['category'])
+        assert m['category'][0] in ('Features', 'Tweaks') or r['item'] == 'translation' or m['category'] == ['System', 'Config menu'] or r['item'] in ('menu-sky-tint', 'menu-tint-strength'), (k, m['category'])
     else:
         assert r['kind'] in ('pc', 'preset', 'own') and 'item' not in r, k
         assert bool(r.get('pc_only')) == (r['kind'] == 'pc'), k
@@ -76,16 +76,16 @@ assert v['item'] == 'translation' and [s['id'] for s in it['translation']['setti
 
 # D8 (the owner, 10 Dec): which Menu row belongs to which mod. A row serves a mod only where the C proves it (see the cfg1 handover's table);
 # the others are the original game's own options or the item's own switch, so they stay ordinary rows
-BELONGS = {'menu-sky-tint': ['pd-battle-tints'], 'menu-tint-strength': ['pd-battle-tints'], 'menu-difficulty': ['tp-difficulty-options-and-sound-test']}
+BELONGS = {'menu-sky-tint': ['pd-battle-tints'], 'menu-tint-strength': ['pd-battle-tints']}
 for i, m in it.items():
     if i.startswith('menu-'):
         assert m.get('with_mods', []) == BELONGS.get(i, []), (i, m.get('with_mods'))
 env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}, 'include_planned': True}
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
-assert 'menu-difficulty' in p['on'] and 'menu-difficulty' in p['locked'] and 'Difficulty Always Available' in p['auto']['menu-difficulty'], p['auto']
+assert 'menu-difficulty' in p['on'] and 'menu-difficulty' in p['locked'], p['auto']      # (11 Dec 2026) the original's own option: always, with the Config page
 off = catalog.default_on(cat, it['definitive'])
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': [], 'disabled': ['tp-difficulty-options-and-sound-test']}, env)
-assert 'tp-difficulty-options-and-sound-test' not in p['on'] and 'menu-difficulty' not in p['locked'], 'alone it is an ordinary row'
+assert 'tp-difficulty-options-and-sound-test' not in p['on'] and 'menu-difficulty' in p['locked'], 'the original option stays without the mod'
 print('OK')
 
 # 10 Dec 2026, PC Native's corrections: the PC's own rows follow sf3pc.ini (key, default, values), no placeholder defaults

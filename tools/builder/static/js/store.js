@@ -4,7 +4,7 @@
 
 import { api, post, get, setPcStateHook } from './api.js';
 import { setPlatform, setAvailable } from './platform.js';
-import { debounce } from './dom.js';
+import { debounce, toast } from './dom.js';
 import { t } from './wording.js';
 
 const listeners = {};
@@ -100,8 +100,14 @@ export const store = {
     this.platforms = state.platforms || {};      // {pc: {available, version, error?, ...}}: what the server attached (SF3PC's pcapp)
     setAvailable(!!(this.platforms.pc && this.platforms.pc.available));
     // (10 Dec 2026) the builder's own settings hold the Saturn's selection and `platform` (kept over a reload); the PC's selection is its profile's
-    this._adopt(state.settings.selection || {}, state.settings.platform === 'pc' && this.pcAvailable() ? 'pc' : 'saturn');
-    if (!this.saturnSel) this.saturnSel = this.snapshot('saturn');     // (the builder's own settings always hold the Saturn's choice)
+    // (11 Dec 2026, PC Native F1 / F2) the platform that wins is the start's (--platform, state.start_platform) else the saved one, and the Saturn's saved template
+    // (a standalone, which the PC doesn't offer) never turns it round: the PC opens on the Definitive until the profile's own template is read (enterPc)
+    const sel0 = state.settings.selection || {};
+    const wantPc = (state.start_platform || state.settings.platform) === 'pc' && this.pcAvailable();
+    const saved0 = this.profileTemplate(sel0);
+    const keep = wantPc && !(saved0 && this.item(saved0) && this.pcOffered(saved0)) && this.item('definitive') ? 'definitive' : undefined;
+    this._adopt(sel0, wantPc ? 'pc' : 'saturn', keep);
+    if (!this.saturnSel) this.saturnSel = wantPc ? JSON.parse(JSON.stringify(Object.assign({}, sel0, { platform: 'saturn' }))) : this.snapshot('saturn');     // (the builder's own settings always hold the Saturn's choice: the saved one, whatever platform opened)
     const first = !this._loaded;
     this._loaded = true;
     if (first && this.platform === 'pc') this.enterPc();               // the page opened on PC: the profile's selection
@@ -124,7 +130,7 @@ export const store = {
   },
   // Core's unlocked items (Quality of life, and under Features since 10 Dec 2026): on by default, the player can switch each off; the ones switched off are kept per template
   disabled() { const p = this.templateItem(); if (!p) return []; return this.disabledBy[p.id] || (this.disabledBy[p.id] = []); },
-  isOptionalCore(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.optional_core && !m.built_in); },
+  isOptionalCore(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.optional_core && !m.built_in && !this.startsOff(id)); },
   setOptional(id, on) {
     const list = this.disabled(), i = list.indexOf(id);
     if (on && i >= 0) list.splice(i, 1);
@@ -132,7 +138,10 @@ export const store = {
   },
   isBuiltIn(id) { const m = this.item(id); return !!(m && m.built_in); },
   // Core items (in a locked folder) and Extensions can't be switched by the player: the plan says which are on
-  isCore(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.core); },
+  // (11 Dec 2026, the owner, BE4: presets preselect, never force) an item the chosen template leaves OFF to start with ("Not in Base"): Core in the catalog, but here
+  // an ordinary choice the player may tick
+  startsOff(id) { const p = this.templateItem(); return !!(p && (p.starts_off || []).includes(id)); },
+  isCore(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.core && !this.startsOff(id)); },
   isExtension(id) { const m = this.item(id); return !!(m && m.extension); },
   currentPlan() { return this.plan && this.plan.template === this.template ? this.plan : null; },
   // why an Extension is on ("on because ..."), or ''
@@ -146,7 +155,7 @@ export const store = {
   isAutoFramework(id) { const m = this.item(id); return !!(m && (m.framework || (m.with_mods || []).length) && this.autoReason(id) && !this.isBuiltIn(id)); },   // (10 Dec 2026, D8) a Menu row that belongs to a mod on (with_mods) is fixed the same way
   // (10 Dec 2026, the owner's U1) an item still "In development" can't be ticked; only the Developer Template box (settings show_developer,
   // the plan's include_planned) lets one in, to test it. Core, Extension, built-in and template-included items are never held back here (the plan refuses them instead).
-  isPlannedBlocked(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.status === 'planned' && !m.built_in && !m.core && !m.extension && !this.showDeveloper() && !this.isLocked(id)); },
+  isPlannedBlocked(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.status === 'planned' && !m.built_in && !this.isCore(id) && !m.extension && !this.showDeveloper() && !this.isLocked(id)); },
   // ticked ids in the saved choice that are In development now and so left out of the plan (kept in the file: Developer on brings them back)
   plannedDropped() { return this.enabled().filter(id => this.isPlannedBlocked(id)); },
   isOn(id) {
@@ -157,7 +166,8 @@ export const store = {
     if (this.isCore(id) && !this.isBuiltIn(id)) { const pl = this.currentPlan(); return !!(pl && pl.on.includes(id)); }
     return this.isBuiltIn(id) || (!!p && ((p.includes || []).includes(id) || (p.accepts !== 'none' && this.enabled().includes(id) && !this.why(id) && !this.notLinked(id))));
   },
-  isLocked(id) { const p = this.templateItem(); return this.isBuiltIn(id) || this.isCore(id) || this.isAutoFramework(id) || (!!p && (p.includes || []).includes(id)); },
+  isOwned(id) { const m = this.item(id); return !!(m && m.hidden && (m.with_mods || []).length); },   // (11 Dec 2026, the Menu retired) a row that comes only with a mod (Sky Tint, Tint Strength): never ticked by hand
+  isLocked(id) { const p = this.templateItem(); return this.isBuiltIn(id) || this.isCore(id) || this.isAutoFramework(id) || this.isOwned(id) || (!!p && (p.includes || []).includes(id)); },
   // why the chosen template can't take this mod (from the plan), or ''
   why(id) { return (this.plan && this.plan.template === this.template && this.plan.unavailable && this.plan.unavailable[id]) || ''; },
   // the target chosen for the template: one of its targets
@@ -232,13 +242,30 @@ export const store = {
     if (seq !== this._pcSeq || this.platform !== 'pc') return;
     this._pcLoading = false;
     const sel = st && st.installed && st.profile && st.profile.selection ? st.profile.selection : st && st.selection && typeof st.selection === 'object' ? st.selection : {};
-    this.setPcSelection(sel);
+    this.setPcSelection(sel, true);
   },
-  // another PC profile's selection (Profiles, Launch) is put in the page: the page's choice for PC, nothing saved
-  setPcSelection(sel) {
-    this._adopt(sel || {}, 'pc', this.template);
+  // another PC profile's selection (Profiles, Launch) is put in the page: the page's choice for PC, nothing saved.
+  // (11 Dec 2026, PC Native R4) a loaded profile switches the card to the profile's own template (a Base profile read while the Definitive card is
+  // chosen shows and saves as Base). A template the PC doesn't offer (or the catalog doesn't know) refuses the load with a message and changes nothing
+  // (ENTERING: the page is only now opening the PC section, so the card's own defaults stand instead). Returns true when the selection was put in.
+  setPcSelection(sel, entering) {
+    sel = sel || {};
+    const want = this.profileTemplate(sel);
+    if (want && want !== this.template && !(this.item(want) && this.item(want).kind === 'template' && this.pcOffered(want))) {
+      toast(t('ui.profile.template_not_offered', { template: this.item(want) ? this.item(want).name : want }), 6000);
+      if (entering) { this._adopt({}, 'pc', this.template); this._noteSettings(); this._announce(); }
+      return false;
+    }
+    this._adopt(sel, 'pc', want || this.template);
     this._noteSettings();
     this._announce();
+    return true;
+  },
+  // the template id a saved selection names (the old names mapped), or ''
+  profileTemplate(sel) {
+    const OLD = { reference: 'base', 'complete-s1': 'definitive-s1', 'complete-s2': 'definitive-s2', 'complete-s3': 'definitive-s3', 'complete-pd': 'definitive-pd' };
+    const n = (sel && (sel.template || sel.edition || sel.preset)) || '';
+    return OLD[n] || n;
   },
   _noteSettings() { if (this.settings) this.settings.platform = this.platform; },
   _announce() {
@@ -334,7 +361,7 @@ export const store = {
     // (CF1) Base's values are the original game's (each menu row's `o`); Definitive's are the rows' own defaults (no entry: `d`)
     const values = {};
     if (which === 'base') for (const r of ((this.catalog && this.catalog.config && this.catalog.config.rows) || [])) if (r.start_switch && r.o !== undefined) values[r.key] = r.o;
-    return { on: ids.filter(id => !this.isOptionalCore(id) && defs.includes(id)).sort(), off: which === 'base' ? ids.filter(id => this.isOptionalCore(id)).sort() : [], settings: {}, values };
+    return { on: ids.filter(id => !this.isOptionalCore(id) && (defs.includes(id) || (which !== 'base' && this.startsOff(id)))).sort(), off: which === 'base' ? ids.filter(id => this.isOptionalCore(id)).sort() : [], settings: {}, values };
   },
   sameConfig(a, b) { return !!a && !!b && JSON.stringify([a.on, a.off, a.settings, a.values]) === JSON.stringify([b.on, b.off, b.settings, b.values]); },
   // puts a snapshot's ticks, Options and values on the Config rows (locked items stay as their rules say), without turning the choice into Custom
@@ -401,7 +428,7 @@ export const store = {
     if (!obj || obj.format !== 'sf3sync-selection' || !Array.isArray(obj.enabled)) throw new Error(t('ui.app.that_file_is_not_a_selection'));
     const tpl = this.item(obj.template);
     if (tpl && tpl.kind === 'template' && !(tpl.developer && !this.showDeveloper())) this.template = tpl.id;
-    const ids = obj.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()) && !(m.status === 'planned' && !m.built_in && !m.core && !m.extension && !this.showDeveloper()); });
+    const ids = obj.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()) && !(m.status === 'planned' && !m.built_in && !(m.core && !this.startsOff(id)) && !m.extension && !this.showDeveloper()); });
     this.enabledBy[this.template] = ids;
     this.disabledBy[this.template] = Array.isArray(obj.disabled) ? obj.disabled.filter(id => this.isOptionalCore(id)) : [];
     for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);

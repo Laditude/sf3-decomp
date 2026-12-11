@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "id": "menu-sound-channel",
+  "kind": "mod",
+  "status": "available",
+  "order": 230,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "MENU_SOUND_CHANNEL",
+    "MENU_SOUND_MUTE"
+  ],
+  "requires": [
+    "config-page"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "MENU_SOUND_CHANNEL"
+  },
+  "x-type": "Interface",
+  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Sound Channel (Mono/Stereo/Mute, \"Selects or mutes sound channel.\"). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too). 11 Dec 2026 (the owner, sheet RP1b, \"A), it's redundant right?\"): the Menu section is retired; this row comes in by itself with the Config page (hidden, locked: it is not a choice) and the Config page still sets its starting value.",
+  "x-built": "26 Nov 2026 (options1): engine switch MENU_SOUND_CHANNEL (decomp/include/options.h): the row on page 2 of X018's options pages (CONFIG_PAGE, x018_options 0x060895C8; decomp/include/config_page.h CFG_HAS_*). The original's byte, game state +0xFD: Mono, Stereo (sound command 0xF5 / 0xF4; Mute: menu-sound-mute). 27 Nov 2026 (options2a, phase 2a): Sound Channel's third value Mute (engine switch MENU_SOUND_MUTE, part of this item since round 39; menu-sound-mute removed): +0xFD 2, sent as 0xF4 by the six readers; 1ST s1st_sound_pump sets the driver's master volume (command 0x82, the sound chip's MVOL) to 0 at 0xF4 with Mute, 15 otherwise and at 0xF5. Films and the sound test stay heard (round 40 Mu1): the sound library's stream start for the movie players (0x06018230) sends 15 first and the stream stop (0x06018424) 0 again; X018 runs the sound test with +0xFD 1. emu/options2a_test.py.",
+  "hidden": true
+}

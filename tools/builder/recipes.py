@@ -1710,6 +1710,42 @@ s3_reference_check, s3_reference_run, s3_reference_info = s3_base_check, s3_base
 build_with_options = build_with_switches
 
 
+def build_tool_dirs():
+    """(11 Dec 2026, the Saturn toolchain check) THE ONE PLACE that says where the build's compilers are: {'sh2': the folder of the sh2eb-elf-*
+    programs, 'm68k': the m68k-elf-* programs' folder, 'mingw': the runtime DLLs the m68k programs need on the PATH}. It reads what the build
+    itself reads (tools/decomp/hybrid.py TC, from SF3_SH2_TOOLCHAIN or its default; tools/drv68k/paths_drv.py TOOLBIN / MINGW_BIN), so the
+    fixed-paths phase (SF3_SH2_TOOLCHAIN, SF3_M68K_TOOLCHAIN, SF3_MINGW_BIN) changes only this function and those two files. Tests point it at a
+    missing folder by setting SF3_SH2_TOOLCHAIN before the import, or by replacing this function. {} with no checkout (a packaged builder:
+    toolchain_problems then accepts only an SF3_SH2_TOOLCHAIN that holds the compiler)."""
+    root = app_paths.REPO
+    if not root: return {}
+    for sub in ('decomp', 'drv68k'):
+        d = os.path.join(root, 'tools', sub)
+        if d not in sys.path: sys.path.insert(0, d)
+    import hybrid, paths_drv
+    return {'sh2': hybrid.TC, 'm68k': paths_drv.TOOLBIN, 'mingw': paths_drv.MINGW_BIN}
+
+
+def toolchain_problems(plan):
+    """the reasons (plain words) the build's compilers are not here, [] when they are: the SH-2 GCC always, and the m68k GCC when the plan's switches
+    build the sound driver (the FIX_SND_ switches: decomp_image.py --sound-switches, tools/drv68k/build_driver.py)"""
+    try:
+        dirs = build_tool_dirs()
+    except Exception:
+        return [wording.t('msg.plan.no_saturn_tools_sh2')]
+    exe = '.exe' if os.name == 'nt' else ''
+    if not dirs:                                # no checkout: a packaged builder (the PC download runs from an export). Only a toolchain the
+        tc = os.environ.get('SF3_SH2_TOOLCHAIN', '')   # environment names counts (PC Native, 11 Dec: the A2 phase puts one in the bundle and sets it)
+        if tc and os.path.isfile(os.path.join(tc, 'sh2eb-elf-gcc' + exe)): return []
+        return [wording.t('msg.plan.no_saturn_tools_download')]
+    out = []
+    if not os.path.isfile(os.path.join(dirs['sh2'], 'sh2eb-elf-gcc' + exe)): out.append(wording.t('msg.plan.no_saturn_tools_sh2'))
+    if any(o.startswith('FIX_SND_') and '=' not in o for o in plan.get('switches') or []) \
+            and not (os.path.isfile(os.path.join(dirs['m68k'], 'm68k-elf-gcc' + exe)) and os.path.isdir(dirs['mingw'])):
+        out.append(wording.t('msg.plan.no_saturn_tools_m68k'))
+    return out
+
+
 def checks():
     return {k: r['check'] for k, r in RECIPES.items()}
 
@@ -1794,6 +1830,9 @@ def write_record(prefix, plan, ctx, needs_cart=None, built=None, build=None):
            'known_issues': plan.get('known_issues'),
            'discs': {s: {k: d.get(k) for k in ('product', 'version', 'title', 'translated', 'translation_version')}
                      for s, d in ctx['discs'].items() if s in [x['slot'] for x in plan['discs']]}}
+    # (11 Dec 2026, the owner, BE4) a preset leaves items off to start with; the ones the player turned on are named here
+    added = [i for i in plan['on'] if i in cat.items[plan['template']].get('starts_off', [])]
+    if added: rec['added_beyond_template'] = added
     if needs_cart is not None: rec['needs_cart'] = needs_cart
     if built: rec['image_has'] = built       # (25 Nov 2026) what the build itself made: build_contents.py checks the catalog plan against it
     rec['build'] = build or source_facts()
