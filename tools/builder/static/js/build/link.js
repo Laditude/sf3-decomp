@@ -7,17 +7,23 @@ import { store } from '../store.js';
 import { api, pick } from '../api.js';
 import { textLanguage } from './common.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
+import { point } from '../pcpoints.js';
 
-const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'definitive-s1': 'disc', 'definitive-s2': 'disc', 'definitive-s3': 'disc', 'definitive-pd': 'disc' };
+const TILE_ICON = { 'base-edition': 'box', definitive: 'layers', enhanced: 'sliders', base: 'box' };
 
 // the template art, read from <data folder>/art when it is there (the server lists what exists in info.art); none = plain cards
-// template -> its art file (14 Nov 2026, the user: Definitive and Enhanced swapped: Definitive shows the World Book cover,
-// Enhanced the Bulzome Palace painting); the big cards' vertical position per painting
+// (10 Dec 2026, the owner) Base: a crop of its own painting (base_card.webp, weighted to the right: the flying ship and the waterfall),
+// Definitive: Synbios, Medion and Julian (definitive_card.webp), Enhanced: the cast collage that is also the Synchronology banner
+// (enhanced_card.webp). A standalone shows its scenario's art (definitive-s1_card.webp ...) whichever edition it belongs to. The cards are
+// the portrait crops (make_crops.py, in the art folder: art is never in git).
 // (15 Nov 2026: the Complete templates became Definitive Edition: Scenario One ... Premium Disc, and their art files were
 // renamed with them: definitive-s1.webp ... definitive-pd.webp; the old complete-*.webp names still work when they are what's there)
-const ART = { definitive: 'enhanced', enhanced: 'definitive', 'definitive-pd': 'definitive-pd', 'definitive-s3': 'definitive-s3', 'definitive-s2': 'definitive-s2', 'definitive-s1': 'definitive-s1' };
+// the text under the cards for a PC card: its own wording, by template (the Saturn text is the catalog's summary)
+const pcText = id => ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] ? t('template.' + ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] + '.pc_description') : '';
+const EDITION_ART = { 'base-edition': 'base', definitive: 'definitive', enhanced: 'enhanced' };
+const artKey = id => EDITION_ART[id] || id.replace(/^(base-edition|enhanced)-/, 'definitive-');
 const OLD_ART = f => f.replace(/^definitive-(s1|s2|s3|pd)/, 'complete-$1');
-const BIG_POS = { definitive: 'center 57%', enhanced: 'center 45%' };   // keyed by art file: Bulzome Palace, World Book
 const hasArt = f => !!(store.info && (store.info.art || []).includes(f));
 const findArt = f => hasArt(f) ? f : (hasArt(OLD_ART(f)) ? OLD_ART(f) : null);   // the file named, else its old complete-* name
 const artUrl = f => `url("/art/${f}")`;
@@ -86,56 +92,87 @@ export function mountLink(page) {
   }
 
   // ---- left: the templates
+  // (10 Dec 2026, the owner) Saturn: three edition cards, Base | Definitive | Enhanced. (11 Dec 2026, the owner) Clicking one moves it to the left
+  // and fills the two columns on its right with that edition's four single-scenario discs (S1 S2 over S3 PD), faded until one is chosen or
+  // pointed at (builder.css .tiles-ed.open .tile.sc); clicking the chosen edition again goes back to the three cards. PC: Definitive and Enhanced only. `opened` = the edition whose standalones show (a page choice, not saved: a saved
+  // standalone opens its edition when the page loads)
+  let opened = null;
+  const EDITIONS = ['base-edition', 'definitive', 'enhanced'];
+  const standaloneOf = m => m.standalone_of || null;
   function templatePanel() {
-    // Definitive and Enhanced: the top row, two columns wide each; the single-scenario Definitive ones below, one column each (14 Nov 2026)
-    const BIG = new Set(['definitive', 'enhanced']);
     const all = store.templates().filter(m => !m.developer || store.showDeveloper());
-    const tiles = all.filter(m => BIG.has(m.id)).concat(all.filter(m => !BIG.has(m.id)));
     const cur = store.templateItem();
-    const choose = (m) => { store.setTemplate(m.id); render(); };
-    const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': t('ui.common.template') }, tiles.map(m => {
-      const big = BIG.has(m.id);
-      const file = ART[m.id] ? ART[m.id] + (big ? '.webp' : '_card.webp') : null;
-      const art = file && findArt(file) ? findArt(file) : (ART[m.id] ? findArt(ART[m.id] + '_card.webp') : null);
+    if (cur && standaloneOf(cur) && store.platform === 'saturn' && opened === null) opened = standaloneOf(cur);
+    const editions = EDITIONS.map(id => all.find(m => m.id === id)).filter(Boolean);
+    const choose = (m, platform) => { store.setTemplate(m.id, platform); render(); };
+    const tileArt = m => { const f = findArt(artKey(m.id) + '_card.webp'); return f; };
+    const tile = (m, platform, o) => {
+      const on = m.id === store.template && store.platform === platform;
+      const art = tileArt(m);
+      const style = Object.assign(art ? { backgroundImage: artUrl(art) } : {}, o.style || {});
       return h('button', {
-      class: 'tile' + (big ? ' big' : '') + (m.id === store.template ? ' on' : '') + (art ? ' has-art' : ''), style: art ? Object.assign({ backgroundImage: artUrl(art) }, big && BIG_POS[ART[m.id]] ? { backgroundPosition: BIG_POS[ART[m.id]] } : {}) : null, type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
-      tabindex: m.id === store.template ? '0' : '-1', dataset: { k: 't:' + m.id }, title: m.summary || '',
-      onclick: () => choose(m),
-      onkeydown: e => {
-        const i = tiles.indexOf(m);
-        const step = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: -1, ArrowUp: -2 }[e.key];
-        if (!step) return;
-        const n = tiles[i + step];
-        if (n) { e.preventDefault(); choose(n); requestAnimationFrame(() => { const t = page.querySelector(`[data-k="t:${CSS.escape(n.id)}"]`); if (t) t.focus(); }); }
-      },
-    }, art ? null : icon(TILE_ICON[m.id] || 'layers', 'tile-icon'), h('span', { class: 'tile-name' }, m.name),
-      m.status === 'planned' ? h('span', { class: 'tile-tag' }, t('ui.common.planned')) : null,
-      m.developer ? h('span', { class: 'tile-tag dev' }, t('ui.link.developer')) : null);
-    }));
-    const need = cur ? (cur.discs || []).map(s => store.catalog.slots[s]) : [];
+        class: 'tile' + (o.big ? ' big' : ' sc') + (on ? ' on' : '') + (o.chosen && !on ? ' chosen' : '') + (art ? ' has-art' : ''), style, type: 'button', role: 'radio', 'aria-checked': String(on),
+        tabindex: on || o.chosen || (o.first && store.platform !== platform) ? '0' : '-1', dataset: { k: 't:' + platform + ':' + m.id }, title: o.title || (platform === 'pc' && pcText(m.id)) || m.summary || '',
+        onclick: o.onclick || (() => choose(m, platform)),
+        onkeydown: e => {
+          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+          if (!step) return;
+          const row = [...e.currentTarget.parentElement.querySelectorAll('.tile')], i = row.indexOf(e.currentTarget), n = row[i + step];
+          if (n) { e.preventDefault(); n.focus(); }
+        },
+      }, art ? null : icon(TILE_ICON[m.id] || (m.standalone_of ? 'disc' : 'layers'), 'tile-icon'), h('span', { class: 'tile-name' }, m.name),
+        m.status === 'planned' && !o.big ? h('span', { class: 'tile-tag' }, t('ui.common.planned')) : null,
+        m.developer ? h('span', { class: 'tile-tag dev' }, t('ui.link.developer')) : null);
+    };
+    const section = (platform, title, body, hint) => {
+      const lit = store.platform === platform;
+      return h('div', { class: 'tpl-sec' + (lit ? ' lit' : ''), dataset: { platform } }, h('h4', { class: 'tpl-sec-h' }, title), body, hint ? h('p', { class: 'small muted tpl-hint' }, hint) : null);
+    };
+    // Saturn
+    let satBody;
+    const open = opened && store.platform === 'saturn' ? editions.find(m => m.id === opened) : null;
+    if (!open) {
+      satBody = h('div', { class: 'tiles tiles-ed', role: 'radiogroup', 'aria-label': t('ui.link.saturn') },
+        editions.map((m, i) => tile(m, 'saturn', { big: true, first: i === 0, onclick: () => { opened = m.id; choose(m, 'saturn'); } })));
+    } else {
+      const col = 1, others = [2, 3];                                    // the chosen edition on the left; its discs two by two on its right
+      const subs = all.filter(m => standaloneOf(m) === open.id);
+      satBody = h('div', { class: 'tiles tiles-ed open', role: 'radiogroup', 'aria-label': open.name },
+        tile(open, 'saturn', { big: true, chosen: true, title: t('ui.link.back_to_editions'), style: { gridColumn: String(col), gridRow: '1 / span 2' },
+          onclick: () => { opened = null; choose(open, 'saturn'); } }),
+        subs.map((m, i) => tile(m, 'saturn', { style: { gridColumn: String(others[i % 2]), gridRow: String(Math.floor(i / 2) + 1) } })));
+    }
+    const devs = all.filter(m => m.developer);
+    const satDev = devs.length ? h('div', { class: 'tiles tiles-dev', role: 'radiogroup', 'aria-label': t('ui.link.developer') }, devs.map(m => tile(m, 'saturn', { big: false }))) : null;
+    const pcTiles = editions.filter(m => store.pcOffered(m.id));
+    const pcPd = !!cur && store.platform === 'pc' && (cur.discs || []).includes('PD');   // on PC the Premium Disc is optional: the install adds its scenario when it is linked (PC Native, 11 Dec)
+    const need = cur ? (cur.discs || []).filter(s => !(pcPd && s === 'PD')).map(s => store.catalog.slots[s]) : [];
     return [
       h('h3', { class: 'gold', id: 'link-h-tpl' }, t('ui.link.select_a_template')),
-      grid,
+      section('saturn', t('ui.link.saturn'), [satBody, satDev], open ? t('ui.link.back_to_editions_hint') : null),
+      section('pc', t('ui.link.pc'), h('div', { class: 'tiles tiles-pc', role: 'radiogroup', 'aria-label': t('ui.link.pc') }, pcTiles.map((m, i) => tile(m, 'pc', { big: true, first: i === 0 })))),
       cur ? h('div', { class: 'tpl-note' },
-        h('p', null, cur.summary),
+        h('p', null, store.platform === 'pc' && pcText(cur.id) ? pcText(cur.id) : cur.summary),
         need.length ? h('p', { class: 'small muted' }, (t('ui.link.needs') + ' '), need.join(', '), '.') : null,
+        pcPd ? h('p', { class: 'small muted' }, t('ui.link.pd_optional_pc')) : null,
         cur.status === 'planned' ? h('p', { class: 'small planned-note' }, icon('info'), (' ' + t('ui.link.planned_you_can_plan_with_it'))) : null) : null,
     ];
   }
 
   // ---- right: the folders
-  function field({ key, label, tag, value, placeholder, mark, detail, onSet, browse, readonly, button }) {
+  function field({ key, label, tag, value, placeholder, mark, detail, onSet, browse, readonly, button, inlineDetail, pcDetail }) {
     const inp = h('input', { class: 'input mono', value: value || '', placeholder, readonly: readonly || undefined, dataset: { k: key },
       'aria-label': label, onchange: e => onSet && onSet(e.target.value.trim()) });
     const m = { ok: ['checkCircle', t('ui.link.right')], bad: ['xCircle', t('ui.common.problem')], warn: ['alert', t('ui.link.check_this')], none: ['dots', t('ui.link.not_set')] }[mark || 'none'];
-    return h('div', { class: 'lf' },
-      h('div', { class: 'lf-label' }, h('span', null, label), tag),
+    return h('div', { class: 'lf' + (inlineDetail ? ' lf-tight' : '') },
+      h('div', { class: 'lf-label' }, h('span', null, label), tag, inlineDetail && detail ? h('span', { class: 'lf-detail lf-inline ' + (mark === 'bad' ? 'bad' : mark === 'warn' ? 'warn' : '') }, detail) : null),
       h('div', { class: 'lf-row' },
         h('div', { class: 'lf-input ' + (mark || 'none') }, h('span', { class: 'lf-mark', title: m[1] }, icon(m[0]), h('span', { class: 'sr' }, m[1])), inp),
         button || h('button', { class: 'btn', type: 'button', dataset: { k: key + ':b' }, 'aria-label': t('ui.link.browse_for_label', { label }), onclick: async () => {
           try { const p = await pick(browse.kind, inp.value, browse.title); if (p) onSet(p); } catch (e) { toast(e.message); }
         } }, t('ui.common.browse'))),
-      detail ? h('div', { class: 'lf-detail ' + (mark === 'bad' ? 'bad' : mark === 'warn' ? 'warn' : '') }, detail) : null);
+      detail && !inlineDetail ? h('div', { class: 'lf-detail ' + (mark === 'bad' ? 'bad' : mark === 'warn' ? 'warn' : '') }, detail) : null,
+      pcDetail ? point('link.disc-detail', { slot: pcDetail }) : null);
   }
 
   function discField(slot) {
@@ -153,7 +190,9 @@ export function mountLink(page) {
       else { mark = 'bad'; detail = d.message || d.summary || t('ui.link.not_found'); }
     }
     return field({
+      pcDetail: slot,
       key: 'disc:' + slot, label: store.catalog.slots[slot], placeholder: t('ui.common.path_to_the_cue_bin_or'),
+      inlineDetail: true,
       tag: needed ? h('span', { class: 'badge accent' }, t('ui.link.needed_by_name', { name: tpl.name })) : h('span', { class: 'badge' }, t('ui.link.not_used_by_name', { name: tpl ? tpl.name : t('ui.link.this_template') })),
       value: d && d.path && d.path !== '.' ? d.path : '', mark, detail,
       onSet: async p => { try { const r = await store.setDisc(slot, p); if (r.state !== 'ok') toast(`${store.catalog.slots[slot]}: ${r.message || r.summary}`); } catch (e) { toast(e.message); } },
@@ -164,7 +203,7 @@ export function mountLink(page) {
   function patchField() {
     const p = store.discs && store.discs.patch;
     const set = p && p.path && p.path !== '.';
-    const f = field({
+    return field({
       key: 'patch', label: t('ui.common.translation_patch_folder'), placeholder: t('ui.common.the_patcher_s_patches_folder'),
       tag: h('span', { class: 'badge' }, p && p.state === 'ok' ? t('ui.link.linked') : t('ui.link.not_linked')),
       value: set ? p.path : '', mark: !p ? 'none' : p.state === 'ok' ? 'ok' : set ? 'bad' : 'none',
@@ -173,18 +212,6 @@ export function mountLink(page) {
       onSet: async x => { try { await store.setPatch(x); } catch (e) { toast(e.message); } },
       browse: { kind: 'folder', title: t('ui.common.choose_the_translation_s_patches_folder') },
     });
-    // the translation's Option "Voice language priority", saved like any mod Option; only when the folder is linked (the entry is in the plan then)
-    const tr = store.item('translation');
-    const vs = tr && (tr.settings || []).find(x => x.id === 'voice_language');
-    if (vs && p && p.state === 'ok') {
-      const cur = ((store.modSettings.translation || {}).voice_language) || vs.default;
-      f.append(h('div', { class: 'lf-voice', role: 'radiogroup', 'aria-label': vs.label, style: { display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center', marginTop: '6px' } },
-        h('span', { class: 'small' }, vs.label + ':'),
-        vs.choices.map(c => h('label', { class: 'check' },
-          h('input', { type: 'radio', name: 'voice-language', checked: cur === c.value, dataset: { k: 'voice:' + c.value }, onchange: () => store.setSetting('translation', 'voice_language', c.value) }), c.label))),
-        h('div', { class: 'lf-detail' }, t('ui.link.the_chosen_language_is_used_a')));
-    }
-    return f;
   }
 
   function outputField() {
@@ -207,33 +234,57 @@ export function mountLink(page) {
     });
   }
 
-  function folderPanel() {
+  // the text and voice languages, in one compact line in the page header (10 Dec 2026, the owner: spread across the header so the disc fields
+  // are not pushed down). view.js places `head` in the wiz-head and shows it on this step only. The voice choice is the translation's Option
+  // "Voice language priority", saved like any mod Option; greyed with its reason while the patch folder is not linked
+  const head = h('div', { class: 'wiz-langhead', hidden: true });
+  function renderHead() {
+    if (!store.catalog) return;
     const lang = textLanguage();
+    const p = store.discs && store.discs.patch;
+    const linked = !!(p && p.state === 'ok');
+    const tr = store.item('translation');
+    const vs = tr && (tr.settings || []).find(x => x.id === 'voice_language');
+    const cur = store.voiceLanguage();
+    const needs = t('ui.link.voice_needs_the_translation_folder');
+    const focus = document.activeElement && head.contains(document.activeElement) && document.activeElement.dataset && document.activeElement.dataset.k;
+    clear(head,
+      h('span', { class: 'wiz-lh-text', title: lang.note },
+        h('span', { class: 'lang-flag ' + lang.code.toLowerCase(), 'aria-hidden': 'true' }, lang.code), h('b', null, lang.label)),
+      vs ? h('div', { class: 'lf-voice wiz-lh-voice' + (linked ? '' : ' off'), role: 'radiogroup', 'aria-label': vs.label, title: linked ? t('ui.link.the_chosen_language_is_used_a') : needs },
+        h('span', { class: 'lf-voice-h' }, t('ui.link.voice_priority_head')),
+        h('span', { class: 'lf-voice-c' }, vs.choices.map(c => h('label', { class: 'check' },
+          h('input', { type: 'radio', name: 'voice-language', checked: cur === c.value, disabled: !linked || undefined, dataset: { k: 'voice:' + c.value }, onchange: () => store.setSetting('translation', 'voice_language', c.value) }), c.label))),
+        linked ? null : h('span', { class: 'small muted' }, needs)) : null);
+    if (focus) { const f = head.querySelector(`[data-k="${CSS.escape(focus)}"]`); if (f) f.focus(); }
+  }
+
+  function folderPanel() {
     return [
-      h('h3', { class: 'gold', id: 'link-h-disc' }, t('ui.link.link_your_discs')),
-      h('p', { class: 'small muted lead-s' }, (t('ui.link.the_builder_reads_the_game_from') + ' '),
-        h('a', { href: '#discs' }, t('ui.link.look_for_discs_in_a_folder'))),
+      h('div', { class: 'link-head' },
+        h('div', { class: 'link-head-l' },
+          h('h3', { class: 'gold', id: 'link-h-disc' }, t('ui.link.link_your_discs')),
+          h('p', { class: 'small muted lead-s' }, (t('ui.link.the_builder_reads_the_game_from') + ' '),
+            h('a', { href: '#discs' }, t('ui.link.look_for_discs_in_a_folder')))),
+        ),
       ['S1', 'S2', 'S3', 'PD'].map(discField),
       patchField(),
       h('hr', { class: 'wiz-rule' }),
       h('h3', { class: 'gold' }, t('ui.link.folders')),
       outputField(),
-      workField(),
-      h('hr', { class: 'wiz-rule' }),
-      h('h3', { class: 'gold' }, t('ui.link.text_language')),
-      h('div', { class: 'lang-row' },
-        h('span', { class: 'lang-flag ' + lang.code.toLowerCase(), 'aria-hidden': 'true' }, lang.code),
-        h('div', null, h('b', null, lang.label), h('div', { class: 'small muted' }, lang.note))),
+      isPC() ? null : workField(),            // PC: the data folder is the app's (PC_PARTS D4)
     ];
   }
 
-  ['catalog', 'discs', 'plan', 'selection'].forEach(ev => store.on(ev, render));
+  ['catalog', 'discs', 'plan', 'selection', 'platform'].forEach(ev => store.on(ev, render));
+  ['catalog', 'discs', 'selection'].forEach(ev => store.on(ev, renderHead));
   // turning developer items off while a developer template is chosen moves to the first ordinary template
   store.on('developer', () => {
     const p = store.templateItem();
-    if (p && p.developer && !store.showDeveloper()) { const next = store.templates().find(x => !x.developer); if (next) store.setTemplate(next.id); }
+    if (p && p.developer && !store.showDeveloper()) { const next = store.templates().find(x => !x.developer); if (next) store.setTemplate(next.id, 'saturn'); }
     render();
   });
   render();
-  return { onShow: render };
+  renderHead();
+  return { onShow: render, head };
 }

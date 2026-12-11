@@ -985,6 +985,11 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   spell level, each spell/spell level has a price." The other points stay open on the sheet.
 - **20 Nov 2026, the templates' ten open points:** "Will get to these when we've sorted all the extensions and QoL
   stuff, so keep on sheet at bottom." Deferred; the row stays last on the sheet. Earlier: `MOD_IDEAS_2026-11-17.md` §4.
+- **11 Dec 2026, page chain 4 (sheets RP1b, BE3, BE4, RP3b).** The Menu section is retired ("A), it's redundant right?"): its rows come with the
+  Config page (hidden Core), Sky Tint and Tint Strength with PD battle tints, and the features in their own right moved to Quality of life. The Base list
+  is decided ("2+3+4": Synchronology in, Unification's features out bar what the disc needs, Elbesem's Light in); what Base leaves out starts off and can be
+  ticked ("1A, 2A": presets preselect, never hide or lock; the Definitive's Core lock stays); Quality of life is open by default ("Core QoL should be
+  expanded by default"). PC Native R4: loading a profile switches the card to its template.
 
 ## Platforms (native PC)
 

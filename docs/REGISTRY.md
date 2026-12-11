@@ -2,7 +2,7 @@
 
 The Definitive milestone (`STRUCTURE.md` §9, 11 Nov 2026) needs two things the original doesn't have:
 - an item list that holds every item of S1, S2, S3 and the PD;
-- 100 characters.
+- up to 126 characters (the Extension Extended characters, steps 80 / 100 / 120 / 126; `EXTENDED_CHARACTERS.md`).
 
 `STRUCTURE.md` §3a asks for one registry per kind of id: a data file that generates the C's constants and the
 editors' lists. This file describes the first two registries. `REGISTRY_SITES.md` lists the C that depends on them, and
@@ -145,9 +145,10 @@ every build is byte-identical.
 The roster size is a build-time choice (the user, 11 Nov 2026):
 - **60 characters:** S3's, with the original save. Used by Reference, Definitive (one scenario: S1 or S2 alone, no cartridge) and the
   base Definitive.
-- **The option Extra characters:** 61 to 100 characters with the compact save.
+- **The Extension Extended characters** (`OPT_EXTENDED_CHARS`, options.h; 9 Dec 2026): 80, 100, 120 or 126 characters with the compact save,
+  the value 1-4 of the switch is the step.
 
-`registry_chars.h` takes the count as `CHAR_COUNT_EXTRA` (default 100), so every count-dependent site follows
+`registry_chars.h` takes the count from the switch (`CHAR_COUNT_EXTRA`: 80 / 100 / 120 / 126), so every count-dependent site follows
 `CHAR_COUNT`. `SAVE_FORMAT.md` §0 gives the RAM and save space each count costs.
 
 
@@ -156,10 +157,10 @@ Engine unit ids:
   scratch record.
 - **0x80-0xBB: monsters** (60 battle slots).
 
-There are two ways to fit 100 characters.
+There are two ways to fit the characters past 60.
 
 **Plan A (proposed, in the registry): 60 stays reserved.**
-- Characters are ids 0-59 (S3's numbering: S1's 0-19, S2's 20-39, S3's own 40-58, the PD's Jane 59) and 61-100.
+- Characters are ids 0-59 (S3's numbering: S1's 0-19, S2's 20-39, S3's own 40-58, the PD's Jane 59) and 61 up to the step (126 at most).
 - The save and the friendship triangle use a dense slot: id below 60, id - 1 above (`CHAR_SLOT()`).
 - This matches the user's roster numbering ("Story" from 61; `Work/roster/ids.csv`).
 
@@ -186,7 +187,7 @@ The record keeps what changes in play (`SAVE_FORMAT.md` §2: 55 bytes of 176). E
 | Start | class, level, weapon and accessory, 4 items, 4 weapon skills {type, points} | X033 start rows 0x0607D4E6 (0x20 bytes) | file |
 | Class rows, one per class the character can hold | promotion bonus and 7 curve points each for HP, MP, attack, defence, agility; 12 learned spells {level, spell, spell level}; 4 weapon slots x 3 specials; luck, move, turns, HP and MP regen; 8 resistances; slow % and boost %; element row; movement type; AI class, weight and slots; 4 weapon types, 4 accessory types | X033 0x06079030 (0x7B bytes, keyed by character and class; copies in X031, X046) | file (the user's sheet) |
 | Promotion paths | first promotion (class + 0x20), second by (character, class), levels 10 and 20 | X024 0x0028E1F4 (copies X018, X023, X027) | file |
-| Friendship | the growth rate with every other character (s8 per pair), support type (2 bytes) | X013 0x0608736C (1,770-pair triangle), 0x06087278 | one friendship table for the whole roster: 4,950 rates for 100 |
+| Friendship | the growth rate with every other character (s8 per pair), support type (2 bytes) | X013 0x0608736C (1,770-pair triangle), 0x06087278 | the rates only (the points are a second triangle, `EXTENDED_CHARACTERS.md` 2.4): the pairs of the whole roster, 7,875 for 126 |
 | Portraits and faces | FACE64 portrait per tier, FACE32 menu face per tier, dialogue face per tier | X017 / X026 / X022 tables | asset manifest (project art or a disc's) |
 | Sprites | battle set (CBP), cutscene set (CBF), field-walk set (CBW, leaders), HQ sprite | X007 0x0605C650, X022 0x06075EE0, X008 0x0605B0F4, the HQ scenes' tables | asset manifest |
 | Models | combat model pack per tier and weapon slot (12 bytes), menu model pack | X014 0x0609AA00, X044 0x0607E304 | asset manifest |
@@ -199,8 +200,8 @@ name, battle, zero. The kinds cover every one of the 176 bytes once.
 ### 2.3 The header
 
 `registry_chars.h` holds:
-- `CHAR_COUNT` (60, or `CHAR_COUNT_EXTRA` from 61 to `CHAR_COUNT_MAX` = 100 with `OPT_REGISTRY_CHARS`, the stand-in for
-  the option Extra characters; a count outside that range is a compile error), `CHAR_ID_LAST`, `UNIT_LEADER` and `UNIT_TURN_END` (60),
+- `CHAR_COUNT` (60, or `CHAR_COUNT_EXTRA` = 80 / 100 / 120 / 126 by `OPT_EXTENDED_CHARS` 1-4, up to `CHAR_COUNT_MAX` = 126; a switch value
+  outside 0-4 is a compile error; `CHAR_EXT_COUNT` is the characters past 60), `CHAR_ID_LAST`, `UNIT_LEADER` and `UNIT_TURN_END` (60),
   `UNIT_SCRATCH`, `UNIT_MONSTER_FIRST`.
 - `CHAR_SLOT()` and `CHAR_ID_OF_SLOT()`.
 - `FRIEND_INDEX()` and `FRIEND_BYTES`.

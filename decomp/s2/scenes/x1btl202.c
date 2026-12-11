@@ -67,7 +67,7 @@ ORIG(0x0605E1EC) void f_0605E1EC(int param_1,int param_2,int param_3,int param_4
           bVar3 = *pbVar6 | 1;
         }
         *pbVar6 = bVar3;
-        x012_cost_fill(a0,param_2,param_3,param_4,param_1,in_pr);
+        x012_cost_fill(a0,param_2,param_3,param_4);
         iVar4 = iVar4 + 1;
         bVar1 = (bool)(bVar1 ^ 1);
       } while (iVar4 < iVar2);

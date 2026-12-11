@@ -1,0 +1,52 @@
+{
+  "format": 2,
+  "id": "friendship-counter",
+  "kind": "mod",
+  "status": "available",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FRIENDSHIP_COUNTER"
+  },
+  "x-type": "Interface",
+  "discs": [
+    "S3"
+  ],
+  "x-decided": "11 Nov 2026 (the user, item sheet, item 44): \"Points only, indicate hidden soulmate growth rate by the colour of their relationship font (white as default, brighter green the higher it is), only on the selected pair. Mock this up also.\" 12 Nov 2026: the mock-up (Work/mockups/friendship_counter_mockup.png, _sheet.png): the selected pair's points right of the level name (\"Ally 2\"), the level name's colour by the pair's rate (thresholds left to the user). 24 Nov 2026 (round 28): \"this was mocked up a while ago, I believe it just shows the friendship number next to the name on the friendship list in status.\" 24 Nov 2026 (round 29): \"can we have both as mutually exclusive?\"; the level name's colour: \"yes, order from lvl0 - white, teal, default blue, hot pink, multicolour scrolling for Soulmate (same effect as is used when the Soulmate status is attained in the battle message window)\". The in-game config page (round 29) lists the place as a run-time setting (decomp/include/qol_runtime.h). 11 Dec 2026 (the owner, sheet RP1b, \"A), it's redundant right?\"): the Menu section is retired; a feature in its own right, moved from Menu to Quality of life.",
+  "x-built": "24 Nov 2026: engine switch FRIENDSHIP_COUNTER (decomp/include/options.h), as the user's round-28 words have it: each member's friendship points with the unit beside the member's name in the Friendship page's list. X017 x017_page_friends (0x0608BED8) parts 0 (the page drawn) and 1 (the list redrawn after a scroll): after each name (message 0x137 at x 0x87), the pair's points (X002 export 28, the triangle at 0x060304E0, a signed byte: 0-100 in play) as three characters at the fixed advance 8 (X003 exports 28 and 19), right-aligned at x 200-224 of the page window (0xE0 wide), then the advance back to 0, so the names and the page's other parts draw as before; part 1's clear (x 0x82-0xE0) takes the old numbers with the old names. The widest S3 name, Murasame (62 px), ends at x 197. Every bank's X017 build. Off: X017 byte-identical (packed, no switch and the Definitive preset). Packed with the Definitive preset + the switch: 0 problems, 100 bytes of X017's 2,776 free. Beetle (Work/tmp/qol2/fctest.py, fcdecode.py; outputs Work/tmp/qol2/out/fctest): the packed X017 installed into the state, the field menu, Status, a member, Right to the Friendship page; the page window's character elements read from RAM (x, y, VDP1 slot) and their VDP1 textures matched against the bank font's digits. The user's town state 11 (Julian with Gracia 1, Donhort 2, Kate 0, Edmund 5: drawn 1, 2, 0, 5 ending at x 224) and state 22 (8 others, drawn as their points); with the switch off nothing right of the names. The scene state sc53_complete_end (HQ X1DST_J, the COMPLETE force: 19 others; SYNTHETIC entry) scrolled 12 rows (FR_TOP 4, part 1): 44 35 16 33 17 10 45 20 26 6, each the pair's points. 24 Nov 2026 evening (qol-3): FRIENDSHIP_COUNTER is valued, 1 the points beside every name (as above), 2 only the selected pair's points in the level name's window (\"Ally  2\", the 12 Nov mock-up: the name at x 0, the points right-aligned at the fixed advance 7, x 43-64); the setting place gives the default and the mode in effect is read at run time from game state +0xF7 bits 0-1 (qol_runtime.h: 0 the build's, 1 names, 2 level, 3 none; S3's engine reads that byte nowhere, x002_carry_over copies it with the settings), for the in-game config page. Every mode colours the level name by its level: Ally white (7), Partner teal (X003's new colour 17, CRAM (0, 200, 176)), Friend the default blue (5), Trusted hot pink (3), Soulmate colour 23, which X003's shade task cycles every frame from its 32-colour table 0x0603B484 (the battle message's Soulmate: the level name 0x189 carries {0008}{0018}); the colour is kept over the name's own colour codes (text_icons.h TI_LOCK: x003_print_codes leaves a colour with bit 30). X017 x017_fc_level, a HELPER at 0x0608C720 (x017_page_icons' dead tail); X003 x003_char makes colours 17 and 18 as they are used (their LUT rows 17-18 and CRAM 17-18, unset in the original). 24 Nov 2026 (round 29, the second config page): it requires config-page; the place is the page's row (List / Level / Off: game state +0xF7 bits 0-1, qol_runtime.h, stored + 1), the setting the default.",
+  "x-open": "The user (round 29): which default place (names or level); the numbers in the list could take their pair's level colour too (not asked, not built); in the level place Soulmate (52 px) and two digits meet at their outlines.",
+  "settings": [
+    {
+      "id": "place",
+      "type": "choice",
+      "default": "names",
+      "choices": [
+        {
+          "value": "names"
+        },
+        {
+          "value": "level"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "place": {
+      "switch": "FRIENDSHIP_COUNTER",
+      "values": {
+        "names": 1,
+        "level": 2
+      }
+    }
+  },
+  "requires": [
+    "config-page"
+  ],
+  "order": 460,
+  "x-moved": "26 Nov 2026 (options1): moved to Core > Menu (round 33: \"these items should become Core/Menu mods instead of whatever they are currently\"; its row is on page 3 of the options menu)."
+}

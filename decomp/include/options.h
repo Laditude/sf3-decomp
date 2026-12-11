@@ -1111,7 +1111,7 @@
 
 /* X007 0x0605A1D0 (x007_battle, the turn-start flight of the cursor to the next unit: twice the speed, faster ramps, the camera
  * rig with it) and 0x06058804 (x007_target_pick, the AI's target cursor: the marker at twice the speed, 5 frames' pause at
- * each candidate, not 10). With CONFIG_PAGE, normal or fast is the game state's (config_page.h CFG_CURSOR; fast the default).
+ * each candidate, not 10). With CONFIG_PAGE, normal or fast is the game state's (config_page.h CFG_CURSOR; normal the default since 10 Dec 2026).
  * Catalog faster-auto-cursor */
 #ifndef OPT_FAST_AUTO_CURSOR
 #define OPT_FAST_AUTO_CURSOR 0
@@ -1461,18 +1461,11 @@
 #define OPT_SORT_HQ_BY_LEVEL 0
 #endif
 
-/* X039 x039_ts_marks / x039_ts_anim, X007 x007_map_look: Turn strip animations. The turn order strip's selection box is
- * pulsed as X003's box cursor (the transfer select icon of the HQ's party screen, x003_cursors: an 11-frame cycle through
- * the table 0x0603B5D8) and the corner arrows on the turn unit's cell flash at the rate of the arrows round a unit's
- * tile on the map. Needs TURN_ORDER_STRIP. The user, 26 Nov 2026 (round 41, R11). Catalog turn-strip-animations
- * (Quality of life) */
-#ifndef OPT_TURN_STRIP_ANIM
-#define OPT_TURN_STRIP_ANIM 0
-#endif
-#if OPT_TURN_STRIP_ANIM && !OPT_TURN_ORDER_STRIP
-#undef OPT_TURN_STRIP_ANIM       /* nothing to animate without the strip */
-#define OPT_TURN_STRIP_ANIM 0
-#endif
+/* X039 x039_ts_marks, X007 x007_map_look: the turn order strip's animation. The strip's selection box is pulsed as X003's box
+ * cursor (the transfer select icon of the HQ's party screen, x003_cursors: an 11-frame cycle through the table 0x0603B5D8) and
+ * the corner arrows on the turn unit's cell flash at the rate of the arrows round a unit's tile on the map. The user, 26 Nov
+ * 2026 (round 41, R11); 10 Dec 2026 (play notes, row 24): "This shouldn't be a separate mod, it should just be part of the Turn
+ * Strip item. Not even an option of it": it is part of TURN_ORDER_STRIP (there was a switch TURN_STRIP_ANIM until then) */
 
 /* X007 0x06058EB8 (x007_map_look), X006 0x060463B8 (x006_request_refresh), 0x06046E84 (x006_stream_init), 0x06046920
  * (x006_map_colours), 0x0604796C (x006_view_attrs), and five HELPERs in dead tails of X012's slots (x012_spell_ring 0x06077790,
@@ -1568,6 +1561,20 @@
 #define OPT_EXTENDED_SPELLS 0
 #endif
 #if OPT_EXTENDED_SPELLS && !OPT_CART_CODE      /* (cart-all, 6 Dec 2026) the cartridge's set-up and ID check, as SKILL_TREE */
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+/* Extended characters (the Extension, docs/EXTENDED_CHARACTERS.md; phase 1, cex2, 9 Dec 2026): characters past S3's 60 (ids 61 up; 60
+ * stays the leader alias and the battle turn list's end mark). The value is the step: 1 80, 2 100, 3 120, 4 126 characters (the owner's
+ * steps, the catalog item extended-characters; registry_chars.h CHAR_COUNT). Phase 1 is the storage: the records of ids 61 to CHAR_COUNT
+ * live on the 4 MB cartridge in cart_map.h's CART_CHARS range (char_ext.h; the last 80 KB of the read cache's room), and X002 x002_record
+ * (0x0602A3F8, export 11) answers those ids from it; a new game and a bank switch clear them. Nothing selects an id above 59 yet (the
+ * later phases), so a build with the switch plays as the one without. Cartridge-only (EC1, the coordinator's assumption until the
+ * owner answers: the same rule as the Extended spells and the Skill Tree, round 93). Brings OPT_CART_CODE. Off byte-identical. In no preset */
+#ifndef OPT_EXTENDED_CHARS
+#define OPT_EXTENDED_CHARS 0
+#endif
+#if OPT_EXTENDED_CHARS && !OPT_CART_CODE
 #undef OPT_CART_CODE
 #define OPT_CART_CODE 1
 #endif
@@ -2112,11 +2119,92 @@
 #define FILM_END_OFS7 0x12912
 #endif
 
+/* Soft Reset Reload (the user, 10 Dec 2026: "if you hold down Start after resetting on S2/3/PD, it reloads the last save you made
+ * ..., but in S1 this shortcut is absent."). X002 0x0602C7E4 (x002_main): after a soft reset (A+B+C+Start, 1ST 0x06010EDC) with Start
+ * still held, the newest save is loaded (X032 export 17, then export 25) and the game goes on at its scene; with no save, or one that
+ * does not read, the reset goes on to the title. The original S2, S3 and PD have this; the original S1 has not (its X002 has no such
+ * branch). On: every scenario of the build reloads (the engine is S3's). Off: S1 keeps its original behaviour: the S1 Standalone's
+ * reset goes on to the title, and in the Definitive a newest save that is S1's (version word 0xF31x) is not loaded; S2, S3 and the
+ * PD reload either way. Catalog soft-reset-reload (Unification) */
+#ifndef OPT_SOFT_RESET_RELOAD
+#define OPT_SOFT_RESET_RELOAD 0
+#endif
+
 /* EFFECTS_FROM_C (8 Dec 2026, dcp1; a build-step switch, no C tests it): EFFECT.BIN's 69 blocks are all built from C (tools/decomp/effects.py
  * build + image, the build's switches applied to the blocks) instead of only the blocks whose C tests a switch that is on; the developer item
  * effects-from-c. tools/decomp/effects_all.py reads it (and holds the default flip). */
 #ifndef OPT_EFFECTS_FROM_C
 #define OPT_EFFECTS_FROM_C 0
+#endif
+
+/* (CF1, 10 Dec 2026, the owner: "the values you choose on the Config page become the image's starting values") the options a NEW GAME
+ * starts with, one valued switch for each Saturn row of the Config page that is a game option (config_rows.json kind menu; the
+ * builder's plan carries CFG_START_<ROW>=v for a value other than the default, from the selection's config_values; Base = the
+ * original's, Definitive = the rows' agreed defaults, Custom = the player's). The default of each is the original's value, so a
+ * build with no choice is byte-identical. X033 x033_new_game writes them where the original writes its constants (the game state's
+ * bytes +0xF5-+0xFD, +0x11B, +0x11D) and, for the options pages' new rows, into their fields (config_page.h CFG_F_*, +0x118) only
+ * when the start differs from the row's default. The player still changes every one in play; a main menu's saved SF3GLOBAL
+ * options (SAVE_UNIFIED, sg_apply) still replace them in a new campaign. The value is the row's own: a list's choice number, a
+ * toggle's 0 / 1, a slider's number. Written only when the row's item (Core > Menu) is on. */
+#ifndef OPT_CFG_START_MSG_SPEED          /* Message Speed, GS +0xFC: 0 Slow, 1 Normal, 2 Fast (the original), 3 Fastest, 4 Instant (with MENU_INSTANT_TEXT) */
+#define OPT_CFG_START_MSG_SPEED 2
+#endif
+#ifndef OPT_CFG_START_MSG_SHADOW         /* Message Shadow, +0xF8: 0 off, 1 on */
+#define OPT_CFG_START_MSG_SHADOW 1
+#endif
+#ifndef OPT_CFG_START_WIN_COLOUR         /* Window Colour, +0xF5, 0-23 */
+#define OPT_CFG_START_WIN_COLOUR 12
+#endif
+#ifndef OPT_CFG_START_WIN_BRIGHT         /* Window Brightness, +0xF6, 0-15 */
+#define OPT_CFG_START_WIN_BRIGHT 8
+#endif
+#ifndef OPT_CFG_START_WIN_TRANS          /* Window Transparency, +0xF9, 0-15 */
+#define OPT_CFG_START_WIN_TRANS 8
+#endif
+#ifndef OPT_CFG_START_BTL_GUIDE          /* Battle Guide, +0x11D: 0 off, 1 on */
+#define OPT_CFG_START_BTL_GUIDE 1
+#endif
+#ifndef OPT_CFG_START_BTL_MSG            /* Battle Message, +0xFB: 0 off (routine lines left out), 1 on */
+#define OPT_CFG_START_BTL_MSG 1
+#endif
+#ifndef OPT_CFG_START_SND_VOICE          /* Battle Voices, +0xFA: 0 off, 1 on */
+#define OPT_CFG_START_SND_VOICE 1
+#endif
+#ifndef OPT_CFG_START_AUTO_ANGLE         /* Auto Camera Angle, +0x11B: 0 off (also sets flag 0x125, X018's rule), 1 on */
+#define OPT_CFG_START_AUTO_ANGLE 1
+#endif
+#ifndef OPT_CFG_START_SND_CHANNEL        /* Sound Channel, +0xFD: 0 the Saturn's own setting (the original), else 1 Mono, 2 Stereo, 3 Mute (the row's choice + 1) */
+#define OPT_CFG_START_SND_CHANNEL 0
+#endif
+#ifndef OPT_CFG_START_TEXT_PAUSE         /* Text Pause (+0x118 low nibble): 0 Off, 1 Story, 2 On (the original) */
+#define OPT_CFG_START_TEXT_PAUSE 2
+#endif
+#ifndef OPT_CFG_START_BTL_SKIP           /* Battle Skip (flag field CFG_F_BATTLE_SKIP): 0 off (the original), 1 on */
+#define OPT_CFG_START_BTL_SKIP 0
+#endif
+#ifndef OPT_CFG_START_SMART_TARGET       /* Smart Target (CFG_F_SMART_TARGET): 0 S1's targeting, 1 S3's (the original) */
+#define OPT_CFG_START_SMART_TARGET 1
+#endif
+#ifndef OPT_CFG_START_AUTO_ZOOM          /* Auto Zoom (CFG_F_AUTO_ZOOM): 0 Close, 1 Normal (the original), 2 Far */
+#define OPT_CFG_START_AUTO_ZOOM 1
+#endif
+#ifndef OPT_CFG_START_AUTO_ORIENT        /* Auto Orientate Angle (CFG_F_ORIENTATE): 0 off (the original), 1 on */
+#define OPT_CFG_START_AUTO_ORIENT 0
+#endif
+#ifndef OPT_CFG_START_SKY_TINT           /* Sky Tint (CFG_F_SKY_TINT), 0-10: 0 each battle's own (the original) */
+#define OPT_CFG_START_SKY_TINT 0
+#endif
+#ifndef OPT_CFG_START_TINT_STR           /* Tint Strength (CFG_F_STRENGTH), 0-15: 10 the disc's (the original) */
+#define OPT_CFG_START_TINT_STR 10
+#endif
+#ifndef OPT_CFG_START_SND_BATTLE         /* Battle Sounds (CFG_F_BATTLE_SOUNDS): 0 off, 1 on (the original) */
+#define OPT_CFG_START_SND_BATTLE 1
+#endif
+#ifndef OPT_CFG_START_SND_MENU           /* Menu Sounds (CFG_F_MENU_SOUNDS): 0 off, 1 on (the original) */
+#define OPT_CFG_START_SND_MENU 1
+#endif
+#ifndef OPT_CFG_START_SND_MAP            /* Battle Map Sounds (CFG_F_MAP_SOUNDS): 0 off, 1 on (the original) */
+#define OPT_CFG_START_SND_MAP 1
 #endif
 
 #endif

@@ -458,7 +458,7 @@ ORIG(0x0605EE20) void f_0605EE20(void)
     x002_flag_set(0x553);
     x002_flag_clear(0x301);
     a2 = 0x2900000;
-    x012_ai_return_home_ex(0x4d00000,-1,0x2900000,1,in_pr,unaff_r10);
+    x012_ai_return_home_ex(0x4d00000,-1,0x2900000,1);
     x012_occ_clear();
     a3 = 0x300000;
     f_0606070C(0x4d00000,0xff380000,0x2900000,0x300000,0x6666,0x3c);

@@ -229,6 +229,17 @@ SPELL_INL s32 spell_x(s32 id, s32 f)
 #define SPX_BEH(id)             (OPT(EXTENDED_SPELLS) ? SPELL_X(id, SPL_X_BEH) : (s32)(id))
 #define SPX_ANIM(id)            (OPT(EXTENDED_SPELLS) ? SPELL_X(id, SPL_X_ANIM) : (s32)(id))
 #define SPX_ANIM_LV(id, lv)     (OPT(EXTENDED_SPELLS) ? SPELL_X(id, 8 + ((lv) & 3)) : (s32)(lv))
+/* The animation byte (extra row +1) names a spell 0-76, or from 0x80 a special's effect type (0x80 | type, 0-36: FX4 A, round 100): the spell then
+ * plays that special's EFFECT.BIN block (x013_fx_code builds the word 0x8000 | type | (animation level + 1) << 8, which x014_effect_slot reads as a
+ * special's; the variant is 1 + the level, never 0 which is a special's own cast, so a block can tell a spell played it: E36). X014's and X045's id
+ * checks (the cast voice, the cast pose) take a game spell id, so such a spell shows them 0, the plain cast (SPX_LOOK_SPELL). */
+#define SPX_ANIM_SPECIAL        0x80
+SPELL_INL s32 spx_look_spell(s32 id)
+{
+    s32 a = SPELL_X(id, SPL_X_ANIM);
+    return a >= SPX_ANIM_SPECIAL ? 0 : a;
+}
+#define SPX_LOOK_SPELL(id)      (OPT(EXTENDED_SPELLS) ? spx_look_spell(id) : (s32)(id))
 #define SPX_SPLIT(id)           (OPT(EXTENDED_SPELLS) ? SPELL_X(id, SPL_X_FLAGS) & SPL_F_SPLIT : 0)
 #define SPX_AFTER(id, lv)       (OPT(EXTENDED_SPELLS) ? SPELL_X(id, 12 + ((lv) & 3)) : 0)
 

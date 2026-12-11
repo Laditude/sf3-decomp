@@ -101,6 +101,7 @@ from sf3trace import blob_of
 from funcdiff import overflow
 import state_patch
 sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'sh2'))
+for _d in ('text', 'disc'): sys.path.insert(0, os.path.join(HERE, '..', 'tools', _d))
 from disasm import Module
 
 LOGIC = [(0x06033BE0, 60 * 0xB0), (0x060312A0, 60 * 0xB0), (0x06030C50, 0x350), (0x06030FA0, 0x200)]
@@ -534,7 +535,7 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
     (the return address there) appended to sgot as calls are to got"""
     if visit is not None: import npc_visit
     if scene: calls = {**(calls or {}), **scene[2]}
-    h.load_state(blob)
+    h.load_state(host_blob(h, blob))
     if COUNTER_RNG: counter_rng(h)
     if delay: delay_hook(h, delay[1], delay[0])
     if request is not None:
@@ -913,6 +914,24 @@ def input_phase(play_orig, play_hyb, frames):
     return max(d, 0) if d is not None and d <= LATE_MAX else None
 
 
+_GFS, STATE_PATH = {}, [None]
+
+
+def host_blob(h, blob):
+    """the state a run starts from: for the --hybrid-cue host (h.gfs_image, the image's Track 1) the state with its cached GFS
+    directory pointed at that image (state_patch.gfs_dir_writes), as every state saved on another disc build needs (dcp10b,
+    8 Dec 2026): a scene file the image holds larger than the saved directory says (relink.py GROW: X1BTL91, S1 X1BTL101 /
+    103 / 107 / 109, S2 X1BTL209) was otherwise read only up to the old size, its grown code and the variables' new places
+    cut off, and the hybrid stopped about 200 frames in: a test artifact, the game on the disc reads its own directory"""
+    img = getattr(h, 'gfs_image', None)
+    if not img: return blob
+    k = (id(blob), img)
+    if k not in _GFS:
+        mb = blob if blob[:8] == b'MDFNSVST' else state_patch.load_blob(STATE_PATH[0])   # (a RASTATE holds the core's own)
+        _GFS[k] = (blob, state_patch.patch(mb, state_patch.gfs_dir_writes(mb, img)[1]))
+    return _GFS[k][1]
+
+
 def second_core(core):
     """a copy of the core DLL under another name, so that a second Host (--hybrid-cue: another disc) runs beside the
     first in this process (Windows loads it as a module of its own, with its own state)"""
@@ -1062,6 +1081,8 @@ def main():
     if a.hybrid_cue:                                # the build on its own disc: nothing installed, the game loads it
         hb = Host(core=second_core(core), options={'beetle_saturn_cart': a.cart})
         hb.load_game(a.hybrid_cue)
+        import x5lib
+        hb.gfs_image = x5lib.track1(a.hybrid_cue)
         hyb, ovl, funcs = orig, None, None
     bad, rec, said, nwithin = 0, {}, [], 0
     def say(s):
@@ -1069,6 +1090,7 @@ def main():
     for st in a.states:
         t0, said[:] = time.time(), []
         blob = blob_of(st)
+        STATE_PATH[0] = st
         if ovl:                                     # cartridge RAM: Host.write can't reach it
             if blob[:7] == b'RASTATE': blob = state_patch.load_blob(st)   # the core's own state inside
             blob = state_patch.patch(blob, ovl)

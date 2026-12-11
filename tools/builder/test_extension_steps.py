@@ -11,8 +11,8 @@ import catalog
 cat = catalog.load()
 assert not cat.problems, cat.problems
 bn, gb = cat.items['battle-numbering'], cat.items['gaiden-bank']
-assert bn['extension'] and gb['extension'] and bn['core'] and gb['core'] and bn['section'] == 'Core', 'both sit in Core'
-assert ['Core', 'Extensions'] == bn['category'][:2], bn['category']
+assert bn['extension'] and gb['extension'] and bn['core'] and gb['core'] and bn['section'] == 'System', 'both sit in System (Core)'
+assert ['System', 'Extensions'] == bn['category'][:2], bn['category']
 base = cat.items['faster-auto-cursor']                     # an ordinary optional mod to copy
 
 

@@ -19,14 +19,9 @@ export function settingsForm(m) {
       return h('div', { class: 'field' }, control, s.help ? h('span', { class: 'help' }, s.help) : null);
     }
     if (s.type === 'choice') {
-      if (s.choices.length <= 4) {
-        control = h('div', { role: 'radiogroup', 'aria-label': s.label, style: { display: 'grid', gap: '6px' } },
-          s.choices.map(c => h('label', { class: 'check' },
-            h('input', { type: 'radio', name: id, checked: v(s) === c.value, onchange: () => set(s, c.value) }), c.label)));
-      } else {
-        control = h('select', { id, class: 'input', onchange: e => set(s, e.target.value) },
-          s.choices.map(c => h('option', { value: c.value, selected: v(s) === c.value }, c.label)));
-      }
+      // (10 Dec 2026, notes row 8) every choice is a drop-down of the choices' own labels, whatever their number
+      control = h('select', { id, class: 'input', onchange: e => set(s, e.target.value) },
+        s.choices.map(c => h('option', { value: c.value, selected: v(s) === c.value }, c.label || String(c.value))));
     } else if (s.type === 'int' || s.type === 'seed') {
       const rg = ((store.plan && store.plan.setting_ranges || {})[m.id] || {})[s.id] || {};   // the template's narrower range
       const lo = rg.min !== undefined ? Math.max(rg.min, s.min ?? rg.min) : s.min, hi = rg.max !== undefined ? Math.min(rg.max, s.max ?? rg.max) : s.max;

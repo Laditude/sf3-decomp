@@ -401,6 +401,7 @@ def spell_slots_ext(flags=None):
     # (8 Dec 2026, ssr2) with the cartridge code block in the build the extension is on the cartridge (spell_slots.h SS_EXT_ON_CART: OPT_CART_CODE,
     # which options.h also sets for the Extended Spells, the Skill Tree and the code block's test): no reservation in 1ST
     if any(f'-DOPT_{n}=1' in fl for n in ('CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE')): return None
+    if any(f.startswith('-DOPT_EXTENDED_CHARS=') and f != '-DOPT_EXTENDED_CHARS=0' for f in fl): return None      # (cex2: the step 1-4 brings the code block)
     h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
     at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
     n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
@@ -683,6 +684,24 @@ def rogan_modules(folder, rep=None):
         if rep is not None: rep.append(line)
 
 
+def relink_data_passes(folder, src, growth=True):
+    """(9 Dec 2026, swg1) hybrid.build's post-build data passes on FOLDER's relinked X033, X031, X046, in its order (Single Weapon's start
+    kit, the Growth Randomizer's class rows; OPT_POISON_ELEMENT follows in poison_modules): the same functions (hybrid.start_kit,
+    hybrid.growth_pass), so the packed build and the relinked one can't drift. The relink starts from the originals, so the passes on
+    the packed build never reached these modules (the Definitive's S3 had neither the start kit nor the growth rows). SRC: the folder
+    of the originals (X002.BIN beside them holds the item rows the kit reads). GROWTH False = the data-only build: no growth rows
+    there (SF3PC's installer applies them itself, tools/installer/profdata.py -> growth_randomizer.apply_to_module on the install's
+    X033, X031, X046, and expects the data-only output without them)"""
+    opts = OPT_FLAGS.split()
+    if not any(re.match(r'-DOPT_(SINGLE_WEAPON|GROWTH_RANDOMIZER)=[1-9]\d*$', o) for o in opts): return
+    import hybrid
+    for n in ('X033.BIN', 'X031.BIN', 'X046.BIN'):
+        out, orig = os.path.join(folder, n), os.path.join(src, n)
+        if not os.path.isfile(out): continue
+        hybrid.start_kit(orig, out, opts, data_only_too=True)
+        if growth: hybrid.growth_pass(orig, out, opts)
+
+
 def flag_set():
     return sorted(OPT_FLAGS.split())
 
@@ -805,6 +824,10 @@ def fresh_new():
     shutil.copy2(os.path.join(ROOT, 'tools', 'data', 'rogan_curves.py'), os.path.join(NEW, 'tools', 'data', 'rogan_curves.py'))   # (rogan_pass)
     os.makedirs(os.path.join(NEW, 'data'), exist_ok=True)
     shutil.copy2(os.path.join(ROOT, 'data', 'rogan_curves.csv'), os.path.join(NEW, 'data', 'rogan_curves.csv'))
+    # (9 Dec 2026) hybrid.py's start_kit and growth_pass load tools/builder/single_weapon.py and growth_randomizer.py (relink_data_passes)
+    os.makedirs(os.path.join(NEW, 'tools', 'builder'), exist_ok=True)
+    for f in ('single_weapon.py', 'growth_randomizer.py'):
+        shutil.copy2(os.path.join(ROOT, 'tools', 'builder', f), os.path.join(NEW, 'tools', 'builder', f))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(os.path.join(ROOT, 'decomp'), dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
@@ -859,11 +882,15 @@ def build(copy, what, out, opt=False, files=None):
     cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'scenes.py'), 'build'] + \
           ([] if what == 'S3' else ['--disc', what]) + list(files or [])
     rc = run(cmd, os.path.join(out, 'build.log'), extra)
-    if opt and what != 'S3' and files:               # the given files relinked one by one (a failure as --all's: listed
+    # (8 Dec 2026, dcp10) S3 relinks like the other discs: every file that relinks, whatever the packing kept (before: only
+    # the files whose packed build kept functions original, so the Definitive's S3 files carried the 68-byte block-move TAIL
+    # and X1DREAM's 268 bytes of dead original code). A file the relink refuses stays the packed build. S1, S2 and PD only
+    # with the switches (`--opt`: the option-off builds are the nightly's packed ones)
+    if (opt or what == 'S3') and files:              # the given files relinked one by one (a failure as --all's: listed
         for f in files:                              # in its log, the packed build stays)
             run([sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), f, '--disc', what],
                 os.path.join(out, 'relink_' + f + '.log'), extra)
-    elif opt and what != 'S3':                       # and the relinked files (relink.py --all), as the images take
+    elif opt or what == 'S3':                        # and the relinked files (relink.py --all), as the images take
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), '--all', '--disc', what]
         rr = run(cmd, os.path.join(out, 'relink.log'), extra)
         # (sync4b, 27 Nov 2026) files whose packed build refused because a function carrying switch code found no place
@@ -882,10 +909,8 @@ def build(copy, what, out, opt=False, files=None):
                 rc = 0
         rc = rr or rc
     if what == 'S3' and not rc:                      # (24 Nov 2026, O17) S3's files whose packed build keeps functions
-        for n in kept_files(out):                    # original: relinked (s3_scene())
-            cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), n, '--out',
-                   os.path.join(out, 'relink', n)]
-            if run(cmd, os.path.join(out, 'relink_' + n + '.log'), extra): print(f'{n}: kept functions original, not relinked')
+        for n in kept_files(out):                    # original must be relinked (s3_scene()); the --all above did it
+            if not os.path.isfile(os.path.join(out, 'relink', n)): print(f'{n}: kept functions original, not relinked')
     if opt and not rc and not files: stamp(out)
     return rc
 
@@ -1136,6 +1161,11 @@ def relink(a):
         out = os.path.join(BANKS, OPT_OUT, 'relinked')
         clear_stamp(out)
         n = dataonly_modules(os.path.join(BANKS, NEWOUT, 'modules'), out)
+        # the start kit yes, growth NO (SF3PC's request, 9 Dec 2026): the PC installer applies the Growth Randomizer's rows itself
+        # (tools/installer/profdata.py calls growth_randomizer.apply_to_module on the install's X033/X031/X046), so this output must
+        # come without them (a second pass would draw the curves from curves already drawn); the packed stand-ins are the originals
+        sys.path.insert(0, os.path.join(NEW, 'tools', 'decomp'))
+        relink_data_passes(out, os.path.join(BANKS, NEWOUT, 'modules'), growth=False)
         poison_modules(out)
         rogan_modules(out)
         stamp(out)
@@ -1183,6 +1213,7 @@ def relink(a):
     if ss_ext and '1ST' in bad:
         sys.exit(f'OPT_SPELL_SLOTS: 1ST did not relink, so the spell slots\' RAM at {ss_ext[0]:08X} is code in the packed 1ST')
     json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
+    relink_data_passes(out, build_modules.originals())    # (Single Weapon's start kit, Growth Randomizer: hybrid.build's passes, in its order)
     poison_modules(out)                              # (OPT_POISON_ELEMENT: the class rows' and monster records' Poison resistance)
     rogan_modules(out)                               # (OPT_ROGAN_JOINS: Rogan's growth curves)
     stamp(out)
@@ -2165,15 +2196,16 @@ def banks(a):
     rows33 = b''
     while bd[p] != 0xFF: rows33 += bd[p:p + 32]; p += 32
     rows33 = bytearray(rows33)
-    if 'SINGLE_WEAPON' in on_switches():             # (3 Dec 2026, Single Weapon) start weapons of another type than the drawn one, in the disc's own ids
-        sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
-        import single_weapon
-        kit = single_weapon.apply_to_rows(rows33, int(on_switches()['SINGLE_WEAPON']), SCEN, open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read(), bytes(x33), 0x1030)
-        rep.append(f"Single Weapon: {len(kit)} of {SCEN}'s start weapons replaced by the cheapest of the character's drawn type (class rows of S3's X033)")
     # their item words (+4-+0xB) with the registry's ids
     for k in range(0, len(rows33), 32):
         for f in range(4, 12, 2):
             struct.pack_into('>H', rows33, k + f, item_word(struct.unpack_from('>H', rows33, k + f)[0]))
+    if 'SINGLE_WEAPON' in on_switches():             # (3 Dec 2026, Single Weapon; 10 Dec swg2: after the item words' ids, the port's rows hold SF3X's 0x1D0+ that the native table lacks) start weapons of another type than the drawn one, in the disc's own ids
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+        import single_weapon
+        kit = single_weapon.apply_to_rows(rows33, int(on_switches()['SINGLE_WEAPON']), SCEN, open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read(), bytes(x33), 0x1030,
+                                         extra_items=item_rows(), extra_first=ITEM_FIRST)
+        rep.append(f"Single Weapon: {len(kit)} of {SCEN}'s start weapons replaced by the cheapest of the character's drawn type (class rows of S3's X033)")
     rows33 = bytes(rows33)
     old = s3x33[at:]
     room = next(k for k in range(0, 60 * 32 + 1, 32) if old[k] == 0xFF)
@@ -3435,12 +3467,19 @@ def all_s3_scenes(rep):
     # (26 Nov 2026) a file the packing keeps functions of original (S3 X1HNEND2's 0x0605E32C, with every switch off too):
     # relinked from the same build, as `new S3` and the switch-off images take such files (O17); one that can't be stops
     got = {n + '.BIN': os.path.join(out, n + '.BIN') for n in names}
-    for f in kept_files(out):
+    # (8 Dec 2026, dcp10) every file relinked as `new S3` does (the packed build keeps the block-move TAIL and X1DREAM's dead 268
+    # bytes); the packed build stays only where the relink refuses and the packing kept no function original
+    keep = set(kept_files(out))
+    for f in sorted(got):
         r = os.path.join(out, 'relink', f)
-        if run([sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink.py'), f, '--out', r],
-               os.path.join(out, 'relink_' + f + '.log'), {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE,
-                                                           'HYBRID_EXTRA_CFLAGS': flags}) or not os.path.isfile(r):
-            sys.exit(f'S3\'s scene file {f} with the switches keeps original code (no room) and was not relinked: {out}')
+        rc = run([sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink.py'), f, '--out', r],
+                 os.path.join(out, 'relink_' + f + '.log'), {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE,
+                                                             'HYBRID_EXTRA_CFLAGS': flags})
+        if rc or not os.path.isfile(r):
+            if f in keep:
+                sys.exit(f"S3's scene file {f} with the switches keeps original code (no room) and was not relinked: {out}")
+            print(f'{f}: with the switches not relinked, the packed build ships', flush=True)
+            continue
         got[f] = r
     lack = [n for n, p in got.items() if not os.path.isfile(p)]
     if lack: sys.exit(f'S3\'s scene files not built: {lack} ({log})')
