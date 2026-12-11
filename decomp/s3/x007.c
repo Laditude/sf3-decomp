@@ -912,7 +912,7 @@ ORIG(0x06055D98) void x007_partners_unmark(s32 unit)
 #define CF_DIR_IDS          ((s16 *)0x06042AF0)    /* sprite id -> directory slot */
 #define CF_SHEET            0x187                  /* the balloon sheet (the markers) */
 #define CF_FRAME            ((u16 *)0x060B0000)    /* X005's scratch for a decompressed frame */
-#define CF_RING1            0x83FF                 /* level 1: yellow, 15-bit 31 / 31 / 0 (R / G / B) */
+#define CF_RING1            0xFC94                 /* level 1: purple, 15-bit 20 / 4 / 31 (R / G / B) (the owner, 12 Dec 2026: purple > pink > red) */
 #define CF_RING2            0xD9BF                 /* level 2: hot pink, 31 / 13 / 22 */
 #define CF_RING3            0x885F                 /* level 3: red, 31 / 2 / 2 */
 
