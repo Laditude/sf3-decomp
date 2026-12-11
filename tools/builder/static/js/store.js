@@ -55,8 +55,6 @@ export const store = {
   showDeveloper() { return !!(this.settings && this.settings.show_developer); },
   setShowDeveloper(on) { return this.saveSettings({ show_developer: !!on }).then(() => { this.emit('developer'); this.refreshPlan(true); }); },
   templateItem() { return this.item(this.template); },
-  // (10 Dec 2026, the owner: Base "skips the modding stage") a template's `skip_steps` ('mods') are left out of the Saturn wizard
-  skipsStep(step) { const m = this.templateItem && this.templateItem(); return !!(m && (m.skip_steps || []).includes(step)); },
   // (10 Dec 2026) the template whose build ID is: its `preset_of` (Enhanced -> definitive), else itself. Every rule about the edition's BUILD (PC, the Definitive's platform rules) tests this
   // (ED1 A, 10 Dec) the templates the PC section offers: the Definitive's build (Definitive, Enhanced) and Base, a template of its own (pcapp refuses it on a Definitive install)
   pcOffered(id) { return ['definitive', 'base-edition'].includes(this.templateBase(id)); },
