@@ -3,7 +3,7 @@
 //     version                       the module contract's number
 //     mount(point, element, ctx)    draws the named point into ELEMENT
 // and ctx = { store, api, t, h, toast, icon } plus what the point itself adds (`point`, and `slot` for link.disc-detail;
-// build.launch also gets `clearToBuild` and `confirmBuild`). The points:
+// build.launch and step.launch also get `clearToBuild` and `confirmBuild`). The points:
 //     tab.install  tab.profiles    the two PC tabs' pages
 //     header.profile               a chip in the app bar
 //     link.disc-detail             a line under each disc field of the Link step (ctx.slot: S1, S2, S3 or PD)
@@ -20,7 +20,7 @@ import { api } from './api.js';
 import { t } from './wording.js';
 import { pcShown, onPlatform } from './platform.js';
 
-export const POINTS = ['tab.install', 'tab.profiles', 'header.profile', 'link.disc-detail', 'build.launch', 'confirm.rows', 'config.pc'];
+export const POINTS = ['tab.install', 'tab.profiles', 'header.profile', 'link.disc-detail', 'build.launch', 'step.launch', 'confirm.rows', 'config.pc'];
 
 let mod = null;          // the module, once loaded
 let loading = null;
@@ -54,12 +54,12 @@ export function point(name, extra = {}) {
 
 // a point whose element lives as long as the page (a tab, the app bar): filled when PC is chosen and each time the host calls refresh()
 const statics = [];
-export function staticPoint(el, name) {
+export function staticPoint(el, name, extra = {}) {
   el.classList.add('mp'); el.dataset.mp = name;
-  statics.push({ el, name });
-  return () => { if (pcShown()) fillPoint(el, name); else el.replaceChildren(); };
+  statics.push({ el, name, extra });
+  return () => { if (pcShown()) fillPoint(el, name, extra); else el.replaceChildren(); };
 }
 export function refreshStatics() {
-  for (const s of statics) { if (pcShown()) fillPoint(s.el, s.name); else s.el.replaceChildren(); }
+  for (const s of statics) { if (pcShown()) fillPoint(s.el, s.name, s.extra); else s.el.replaceChildren(); }
 }
 onPlatform(refreshStatics);
