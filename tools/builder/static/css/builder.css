@@ -318,31 +318,12 @@ details.maker .kv { margin-top: 8px; }
 .src.built::before { display: none; }
 .src.auto { --src-dot: #2a9d8f; }
 .src .lock { width: 10px; height: 10px; }
+.pbadge { flex: none; font-size: 10.5px; line-height: 15px; padding: 0 6px; }
 .pdot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--planned); opacity: .85; }
 .item-link.static { cursor: default; }
 .item-link.static:hover { border-color: var(--border); background: var(--surface); }
 .item-link.static .tname { flex: 1; font-size: 13px; color: var(--text-2); }
 .item-link.static .tname b { color: var(--text); }
-
-/* the editors, as tabs */
-.view-editors { display: flex; flex-direction: column; min-height: 0; }
-.ed-head { display: flex; align-items: center; gap: 12px; padding: 10px 16px 6px; flex: none; flex-wrap: wrap; }
-.ed-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.ed-head .actions { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.ed-tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--border); flex: none; overflow-x: auto; background: var(--surface); }
-.ed-tab {
-  display: flex; align-items: center; gap: 6px; padding: 9px 12px; font: inherit; font-weight: 500; color: var(--text-2); background: none; border: 0;
-  border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap;
-}
-.ed-tab:hover { color: var(--text); background: var(--surface-2); }
-.ed-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-.ed-tab.planned { cursor: default; color: var(--text-3); font-weight: 400; }
-.ed-tab.planned:hover { background: none; color: var(--text-3); }
-.ed-sep { flex: 1; min-width: 12px; }
-.ed-body { flex: 1; min-height: 0; position: relative; background: var(--bg); }
-.ed-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
-.ed-empty { display: grid; place-items: center; height: 100%; padding: 24px; overflow: auto; }
-.ed-empty .card { max-width: 520px; width: 100%; }
 
 /* log */
 .log-head { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; height: 38px; flex: none; }
@@ -359,6 +340,8 @@ details.maker .kv { margin-top: 8px; }
 .log-line.k-bad { color: var(--bad); font-weight: 600; font-family: var(--font); font-size: 13px; }
 .log-line.k-out { color: var(--text-2); }
 .log-body.hide-out .log-line.k-out { display: none; }
+/* (11 Dec 2026) a failed job shows the tools' last lines even with Tool output off: its red line points at "the log above" */
+.log-body.hide-out.failed .log-line.k-out:nth-last-child(-n+8) { display: block; }
 .log-head .check { color: var(--text-2); margin-right: 6px; }
 .log-line .t { color: var(--text-3); display: inline-block; min-width: 4.5em; user-select: none; }
 .log-empty { color: var(--text-3); font-family: var(--font); }
@@ -506,6 +489,30 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .tile-name { font-weight: 700; line-height: 1.25; }
 .tile-tag { position: absolute; top: 6px; right: 8px; font-size: 10.5px; font-weight: 600; color: var(--planned); }
 .tile-tag.dev { color: var(--warn); }
+.tpl-sec { margin-top: 14px; padding: 8px 10px 10px; border: 1px solid transparent; border-radius: 12px; opacity: .55; transition: opacity .15s, border-color .15s, background-color .15s; }
+.tpl-sec:first-of-type { margin-top: 6px; }
+.tpl-sec:hover, .tpl-sec:focus-within, .tpl-sec.lit { opacity: 1; }
+.tpl-sec.lit { border-color: var(--gold-line); background: var(--gold-soft); }
+.tpl-sec-h { margin: 0 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.tpl-sec.lit .tpl-sec-h { color: var(--gold); }
+.link-head { display: flex; gap: 20px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+.link-head-l { flex: 1 1 220px; min-width: 0; }
+.wiz-langslot { flex: 1 1 auto; min-width: 0; }
+.wiz-langhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; }
+.wiz-lh-text { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.wiz-lh-voice { flex-wrap: wrap; gap: 4px 12px; }
+.wiz-lh-voice .lf-voice-c { gap: 12px; }
+.wiz-langhead[hidden], .wiz-langslot[hidden], .wiz-lang[hidden] { display: none; }
+.lang-block { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 36px; margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.lang-block h4.gold { margin: 0 8px 0 0; }
+.lang-block .lang-row { display: flex; align-items: center; gap: 10px; }
+.lf-voice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.lf-voice-h { font-size: 12.5px; color: var(--text-2); }
+.lf-voice-c { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+.lf-voice .lf-detail { flex: 1 1 100%; }
+.lf-voice.off { opacity: .85; }    /* (10 Dec 2026) legible while greyed: .55 made the voice options all but vanish in the light theme */
+.lf-tight { margin-bottom: 10px; }
+.lf-label .lf-inline { margin: 0; flex: 1 1 200px; min-width: 0; }
 .tpl-note { margin-top: 14px; color: var(--text-2); }
 .tpl-note p { margin: 0 0 6px; }
 .planned-note { color: var(--planned); }
@@ -719,3 +726,176 @@ table.rn-table tr.bad .rn-input { border-color: var(--bad); }
 table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .rn-sc .tag { margin-right: 4px; }
 .tag.hero { margin-left: 8px; background: var(--gold-soft); border-color: var(--gold-line); color: var(--gold); }
+
+/* the Config page (10 Dec 2026, cfg2): concept B of the 25 Nov options-menu mockup. The markup is the same with or without the SF3 look: plain (the
+   builder's own colours) by default, the game's windows, slider, cursor and text font with .cfgb.sf3 (set when /theme/manifest.json is ready) */
+.cfgb { width: 100%; min-width: 0; }
+.cfgb-app { display: flex; flex-direction: column; gap: 8px; }
+.cfgb .win { position: relative; isolation: isolate; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 8px 12px; min-width: 0; }
+.cfgb .win > .bd { display: none; }
+.cfgb .t { display: inline; white-space: normal; }
+.cfgb .c-w { color: var(--text); } .cfgb .c-l { color: var(--text-2); } .cfgb .c-d { color: var(--text-3); } .cfgb .c-h { color: var(--gold); font-weight: 600; }
+.cfgb .c-g { color: var(--ok); } .cfgb .c-y { color: var(--gold-ac); font-weight: 600; } .cfgb .c-o { color: var(--warn, #b8700a); } .cfgb .c-pc { color: var(--accent, #2a6fb8); }
+.cfgb button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; }
+.cfgb button:disabled { cursor: not-allowed; }
+.cfgb .txb { cursor: pointer; text-decoration: none; display: inline-block; }
+.cfgb .txb:hover .t { text-decoration: underline; }
+.cfgb-body { display: flex; gap: 8px; align-items: flex-start; }
+.cfgb .b-rail { flex: none; width: 190px; padding: 6px; }
+.cfgb .b-main { flex: 1; min-width: 0; padding: 0 12px 8px; }
+.cfgb .b-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.cfgb .b-top .ttl { margin-right: auto; font-size: 16px; font-weight: 700; }
+.cfgb .sf { display: inline-flex; min-width: 220px; }
+.cfgb .sf input { width: 100%; height: 30px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; }
+.cfgb .seg { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+.cfgb .sb { position: relative; padding: 4px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+.cfgb .sb:hover { background: var(--surface-3); }
+.cfgb .sb.on { background: var(--gold-soft); border-color: var(--gold-ac); }
+.cfgb .rb { position: relative; display: flex; justify-content: space-between; gap: 6px; width: 100%; padding: 6px 8px; margin: 2px 0; border-radius: var(--radius-sm); border-left: 3px solid transparent; }
+.cfgb .rb:hover { background: var(--surface-3); }
+.cfgb .rb.on { background: var(--gold-soft); border-left-color: var(--gold-ac); }
+.cfgb .rb > .t { white-space: nowrap; }
+.cfgb .rb .rc { min-width: 24px; text-align: right; font-variant-numeric: tabular-nums; }
+.cfgb .bg { padding: 12px 0 4px; border-bottom: 1px solid var(--border); margin-bottom: 2px; font-size: 13px; }
+.cfgb .bq { padding: 12px 0 4px; }
+.cfgb .br { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 1px; align-items: start; padding: 7px 6px 8px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.cfgb .br:hover { background: var(--surface-2); }
+.cfgb .br.sel { background: var(--gold-soft); }
+.cfgb .br.sub { margin-left: 22px; padding-top: 4px; padding-bottom: 5px; }
+.cfgb .br.dim .bl, .cfgb .br.dim .bh { opacity: .75; }
+.cfgb .bl { grid-column: 1; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; font-weight: 500; }
+.cfgb .chips { display: inline-flex; gap: 6px; flex-wrap: wrap; font-size: 11.5px; }
+.cfgb .tagw { display: inline-block; padding: 0 6px; border: 1px solid currentColor; border-radius: 99px; line-height: 17px; }
+.cfgb .tagw .t { font-size: 11.5px; }
+.cfgb .bh { grid-column: 1; min-width: 0; font-size: 12px; }
+.cfgb .bc { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; justify-content: flex-end; align-self: center; max-width: 230px; }
+.cfgb .br.two { grid-template-columns: minmax(0, 1fr); }
+.cfgb .br.two .bc { grid-column: 1; grid-row: auto; justify-content: flex-start; max-width: none; margin-top: 3px; gap: 4px 14px; }
+.cfgb .br.two .vgrp { flex-wrap: nowrap; }
+.cfgb .br.two .vgrp > .t:first-child { flex-basis: auto; }
+.cfgb.pending .cfgb-app { opacity: 0; }
+.cfgb .vgrp { display: inline-flex; flex-wrap: wrap; gap: 0 6px; align-items: center; justify-content: flex-end; }
+.cfgb .vgrp > .t:first-child { flex-basis: 100%; text-align: right; }
+.cfgb .tg { display: inline-flex; align-items: center; gap: 6px; }
+.cfgb .sl { position: relative; display: inline-block; vertical-align: top; height: 16px; flex: none; }
+.cfgb .sl > .tr { position: absolute; left: 0; right: 0; top: 4px; height: 8px; border-radius: 4px; background: var(--border-strong); }
+.cfgb .sl > .kn { position: absolute; top: 0; width: 16px; height: 16px; border-radius: 50%; background: var(--gold-ac); box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.cfgb .rg { position: relative; display: inline-block; height: 16px; }
+.cfgb .rg input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.cfgb .val { display: inline-block; min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+.cfgb .dd, .cfgb .box { position: relative; display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); }
+.cfgb .dd select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 14px; }
+.cfgb .dd.off { opacity: .6; }
+.cfgb .num { width: 90px; height: 26px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; }
+.cfgb .rs { display: none; }
+.cfgb .rs.show { display: inline; }
+.cfgb .dd > .t:first-child { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfgb .hl, .cfgb .cur { position: absolute; inset: 0; pointer-events: none; }
+.cfgb .hl { display: none; }
+.cfgb .cur > b { position: absolute; inset: 0; }
+.cfgb .cur > b > i { display: none; }
+.cfgb .rb .cur > b, .cfgb .sb .cur > b { border: 0; }
+.cfgb .detail-l .dt { font-weight: 700; margin-bottom: 2px; }
+.cfgb .detail-l .dh { margin-top: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.cfgb .detail-l .dp { margin-top: 2px; }
+.cfgb .detail-l .pos { margin-top: 10px; font-size: 12px; }
+.cfgb .hints-l { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 12.5px; }
+.cfgb .hint { display: inline-flex; gap: 6px; }
+.cfgb-app.narrow .cfgb-body { flex-direction: column; align-items: stretch; }
+.cfgb-app.narrow .b-rail { width: auto; }
+.cfgb-app.narrow .rail-l { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.cfgb-app.narrow .rb { width: auto; }
+.cfgb-app.narrow .br { grid-template-columns: minmax(0, 1fr); }
+.cfgb-app.narrow .bc { grid-column: 1; grid-row: auto; justify-content: flex-start; flex-wrap: wrap; margin-top: 4px; }
+
+/* ---- the game's look: the theme generator's frame, body, slider, cursor, text colours and font (all CSS variables set by sf3theme.js) ---- */
+.cfgb.sf3 { text-rendering: geometricPrecision; /* the game font's advances at every zoom (at 1.5x or 2.5x the browser rounded them wider: labels and the search hint overran their boxes) */ --cur: var(--sf3-cur-line); font: 16px/14px var(--sf3-font), system-ui, sans-serif; color: var(--sf3-text); image-rendering: pixelated; }
+.cfgb.sf3 .cfgb-app { gap: 2px; font-size: 16px; line-height: 14px; }
+.cfgb.sf3 .t { font-family: var(--sf3-font), system-ui, sans-serif; font-size: 16px; line-height: 14px; font-weight: 400; letter-spacing: 0; text-decoration: none; font-kerning: none; font-synthesis: none; font-variant-ligatures: none;
+  /* (10 Dec 2026) the Text Font (d), "traced, grid-snapped": its diagonals already carry the game's faint edge dots as real coverage, so the page adds NO faint ring round
+     the letters (the four 1 px copies at 22 % made every letter soft); the Message Shadow is the glyph's own shape one game pixel down and right */
+  text-shadow: 1px 1px 0 var(--sf3-text-shadow); }
+.cfgb.sf3.noshadow .t { text-shadow: none; }
+.cfgb.sf3 .c-w { color: var(--sf3-text); font-weight: 400; } .cfgb.sf3 .c-l { color: color-mix(in srgb, var(--sf3-text) 78%, transparent); }
+.cfgb.sf3 .c-d { color: var(--sf3-dim); } .cfgb.sf3 .c-h { color: var(--sf3-heading); font-weight: 400; } .cfgb.sf3 .c-g { color: var(--sf3-tag); }
+.cfgb.sf3 .c-y { color: var(--sf3-keys); font-weight: 400; } .cfgb.sf3 .c-o { color: var(--sf3-dev); } .cfgb.sf3 .c-pc { color: var(--sf3-pc); }
+.cfgb.sf3 .win { border: 8px solid transparent; border-image: var(--sf3-frame) var(--sf3-slice) / var(--sf3-slice-w) stretch; border-radius: 0; background: none; padding: 0; image-rendering: pixelated; }
+.cfgb.sf3 .win > .bd { display: block; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--sf3-bodyt) 0 0 / var(--sf3-bodyt-size) repeat; opacity: var(--sf3-bop); image-rendering: pixelated; }
+.cfgb.sf3 .b-top { gap: 4px 10px; padding: 2px 4px; }
+.cfgb.sf3 .b-top .ttl { font-size: 16px; font-weight: 400; }
+.cfgb.sf3 .sf { position: relative; min-width: 150px; height: 18px; padding: 1px 4px; border: 1px solid var(--sf3-edge); box-shadow: 0 0 0 1px #000, inset 1px 1px 0 #000; background: rgba(0,0,0,.35); cursor: text; }
+.cfgb.sf3 .sf input { width: auto; field-sizing: content; min-width: 100%; height: 16px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--sf3-text); font: 16px/14px var(--sf3-font), system-ui, sans-serif; caret-color: var(--sf3-cur-line); outline: none; text-shadow: 1px 1px 0 #000; }
+.cfgb.sf3 .sf input::-webkit-search-cancel-button { display: none; }
+.cfgb.sf3 .sf input::placeholder { color: var(--sf3-dim); opacity: 1; }
+.cfgb.sf3 .sf:focus-within { outline: 1px dashed var(--sf3-cur-line); outline-offset: 1px; }
+.cfgb.sf3 .seg { gap: 6px; }
+.cfgb.sf3 .sb { padding: 1px 4px; height: 16px; border: 0; border-radius: 0; background: none; }
+.cfgb.sf3 .sb:hover, .cfgb.sf3 .sb.on { background: none; }
+.cfgb.sf3 .b-rail { width: 158px; min-width: 0; padding: 2px; }       /* the mockup's 158 px, fixed (10 Dec 2026): the counts sit in a column of their own, right-aligned inside the window, never pushed out by a long label */
+.cfgb.sf3 .rb > .t { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.cfgb.sf3 .rb .rc { flex: none; width: 16px; min-width: 0; text-align: right; }       /* room for two digits (the game's digits are 8 px wide) */
+.cfgb.sf3 .cfgb-app.narrow .b-rail { width: auto; min-width: 0; }      /* (the mockup: a narrow window's rail is the full width) */
+.cfgb.sf3 .rb { height: 16px; padding: 1px 4px; margin: 4px 0; border: 0; border-radius: 0; background: none !important; }
+.cfgb.sf3 .b-main { padding: 0 6px 6px; }
+.cfgb.sf3 .bg { padding: 8px 0 3px; border-bottom: 1px solid var(--sf3-rule); margin-bottom: 1px; font-size: 16px; }
+.cfgb.sf3 .bq { padding: 8px 0 3px; }
+.cfgb.sf3 .br { padding: 4px 2px 5px; border-bottom: 1px solid rgba(0,0,0,.3); column-gap: 10px; background: none !important; }
+.cfgb.sf3 .br.sub { margin-left: 14px; padding-top: 2px; padding-bottom: 3px; }
+.cfgb.sf3 .br.dim .bl, .cfgb.sf3 .br.dim .bh { opacity: 1; }
+.cfgb.sf3 .bl { gap: 2px 8px; align-items: flex-start; font-weight: 400; }
+.cfgb.sf3 .chips { gap: 6px; font-size: 16px; }
+.cfgb.sf3 .tagw { padding: 0; border: 0; border-radius: 0; line-height: 16px; }
+.cfgb.sf3 .tagw .t { font-size: 16px; }
+.cfgb.sf3 .bh { font-size: 16px; }
+.cfgb.sf3 .bc { gap: 6px; }
+.cfgb.sf3 .bc .t { margin-top: 0; }
+.cfgb.sf3 .tg { gap: 4px; height: 16px; }
+.cfgb.sf3 .sl > .tr { top: 4px; height: 8px; border-radius: 0; background: none; border-style: solid; border-width: 0 calc(var(--sf3-track-cap) * 1px); border-image: var(--sf3-track) 0 var(--sf3-track-slice, var(--sf3-track-cap)) fill / 0 calc(var(--sf3-track-cap) * 1px) / 0 stretch; image-rendering: pixelated; left: 0; right: 0; }
+.cfgb.sf3 .sl > .kn { border-radius: 0; box-shadow: none; background: var(--sf3-knob) no-repeat 0 0; image-rendering: pixelated; }
+.cfgb.sf3 .val { min-width: 30px; }
+.cfgb.sf3 .dd, .cfgb.sf3 .box { gap: 4px; padding: 1px 4px; border: 1px solid var(--sf3-edge); border-radius: 0; box-shadow: 0 0 0 1px #000; background: rgba(0,0,0,.35); }
+.cfgb.sf3 .dd.off { opacity: 1; }
+.cfgb.sf3 .num { height: 18px; width: 70px; padding: 0 4px; border: 1px solid var(--sf3-edge); border-radius: 0; box-shadow: 0 0 0 1px #000; background: rgba(0,0,0,.35); color: var(--sf3-text); font: 16px/14px var(--sf3-font), system-ui, sans-serif; }
+.cfgb.sf3 .rs { height: 16px; }
+.cfgb.sf3 .tg:focus-visible, .cfgb.sf3 .rg:focus-within, .cfgb.sf3 .dd:focus-within, .cfgb.sf3 .rb:focus-visible, .cfgb.sf3 .sb:focus-visible, .cfgb.sf3 .txb:focus-visible { outline: 1px dashed var(--sf3-cur-line); outline-offset: 1px; box-shadow: none; }
+.cfgb.sf3 .hl { display: block; z-index: -2; left: -3px; right: -3px; top: -2px; bottom: -2px; inset: -2px -3px; }
+.cfgb.sf3 .cur { z-index: 1; inset: -2px -3px; }
+.cfgb.sf3 .br > .hl, .cfgb.sf3 .br > .cur { inset: 0 -2px; }
+.cfgb.sf3 .hl > b, .cfgb.sf3 .cur > b { position: absolute; inset: 0; animation: cfgpz .3667s step-end infinite; }
+.cfgb.sf3 .hl > b { background: var(--sf3-cur-fill); }
+.cfgb.sf3 .cur > b > i { display: block; position: absolute; border: 1px solid var(--sf3-cur-line); }
+.cfgb.sf3 .cur > b > i:first-child { left: -1px; right: -1px; top: 0; bottom: 0; }
+.cfgb.sf3 .cur > b > i + i { left: 0; right: 0; top: -1px; bottom: -1px; }
+.cfgb.sf3 .still > b { animation: none; }
+.cfgb.sf3 .detail-l .dt, .cfgb.sf3 .detail-l .dh { font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 16px; }
+.cfgb.sf3 .detail-l .dt { margin: 0; } .cfgb.sf3 .detail-l .dh { margin-top: 6px; } .cfgb.sf3 .detail-l .dp { margin-top: 0; font-size: 16px; } .cfgb.sf3 .detail-l .pos { margin-top: 6px; font-size: 16px; }
+.cfgb.sf3 .b-detail { padding: 2px 4px 4px; }
+.cfgb.sf3 .hints-l { gap: 4px 14px; font-size: 16px; padding: 2px 4px; }
+.cfgb.sf3 .hint { gap: 4px; }
+@keyframes cfgpz { 0% { inset: 1px; } 9.09% { inset: 0; } 18.18% { inset: -1px; } 27.27% { inset: -2px; } 45.45% { inset: -1px; } 63.63% { inset: 0; } 100% { inset: 0; } }
+@media (prefers-reduced-motion: reduce) { .cfgb.sf3 .hl > b, .cfgb.sf3 .cur > b { animation: none; } }
+.view-config .wiz-page { padding-top: 16px; }
+/* the Config step is far taller than the window: its page scrolls at every width, not only under 1180 px (pgm1, 10 Dec 2026: it spilled over the footer) */
+.wiz-page[data-step="config"], .view-config .wiz-page { overflow: auto; }
+/* the editions (10 Dec 2026): three portrait cards in a row (Saturn: Base | Definitive | Enhanced; PC: Definitive | Enhanced). Once one is
+   chosen on the Saturn it spans two rows and the four single-scenario cards take the two columns the others left, two rows each */
+.tiles-ed, .tiles-pc { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tiles-ed .tile.big, .tiles-pc .tile.big { grid-column: auto; aspect-ratio: 2 / 3; background-size: cover; background-position: center; }
+.tiles-ed.open .tile.big { aspect-ratio: auto; }
+.tiles-ed .tile.sc { aspect-ratio: 4 / 3; background-size: cover; }
+/* (11 Dec 2026, the owner) an opened edition's single-scenario discs are faded, not full colour, until chosen or pointed at */
+.tiles-ed.open .tile.sc:not(.on) { filter: saturate(.3) brightness(.72); opacity: .8; transition: filter .15s, opacity .15s; }
+.tiles-ed.open .tile.sc:not(.on):hover, .tiles-ed.open .tile.sc:not(.on):focus-visible { filter: none; opacity: 1; }
+.tile.chosen { border-color: var(--gold-line); box-shadow: 0 0 0 1px var(--gold-line); }
+.tiles-dev { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 10px; }
+.tpl-hint { margin: 8px 0 0; }
+
+/* PC page modules' mount points (10 Dec 2026): an empty point takes no room; the app bar's chip sits beside the job chip */
+.mp:empty { display: none; }
+#pt-header-profile { display: flex; align-items: center; }
+#pt-header-profile:empty { display: none; }
+.platform-pc .wiz-step[data-step="play"] { display: none; }
+/* the options linked above the Build button (OS1): Characters and Randomizer are tabs */
+.build-options .build-option-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.build-options .build-option-links .btn { text-decoration: none; }
+.wiz-launch { display: flex; align-items: center; }

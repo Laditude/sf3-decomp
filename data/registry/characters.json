@@ -2,15 +2,17 @@
   "_about": "Character id registry (docs/REGISTRY.md). Structure only: capacity, the id plan, where each character's data comes from, and which fields the save keeps. No game data: names, stats, class rows and art come from the player's discs (characters 0-59) or from the project's own character files (the roster's new characters, not filled in yet). Hex numbers are strings.",
   "format": 1,
   "reference_count": 60,
-  "capacity": 100,
-  "_capacity": "The roster size is a build-time choice (11 Nov 2026, the user): the base Definitive keeps S3's 60 characters and the original save format; the option Extra characters raises it to any count from 61 to 'capacity' (100) and uses the compact save (docs/SAVE_FORMAT.md). Complete (S1 or S2 alone, no cartridge) keeps 60. The Enhanced edition offers up to 126 (the engine's maximum; builder catalog, 11 Nov 2026): this registry's capacity (100) and the generated headers still stop at 100 until the engine work raises them.",
+  "capacity": 126,
+  "steps": [80, 100, 120, 126],
+  "_steps": "the owner's steps (catalog item extended-characters; 14-15 and 23 Nov 2026): OPT_EXTENDED_CHARS = 1-4 selects the count 80, 100, 120 or 126 (ids 0-59 and 61 to the count; 60 stays reserved)",
+  "_capacity": "The roster size is a build-time choice (11 Nov 2026, the user): the base Definitive keeps S3's 60 characters and the original save format; the Extension Extended characters (OPT_EXTENDED_CHARS) raises it to the step 80, 100, 120 or 126 ('capacity') and uses the compact save (docs/SAVE_FORMAT.md). Complete (S1 or S2 alone, no cartridge) keeps 60. 126 is the engine's maximum (ids 0-126 less 60 and 127); cex2, 9 Dec 2026: the capacity and the generated header say 126.",
   "record_size": "0xB0",
 
   "ids": {
-    "_about": "Engine unit ids: characters below 0x80, monsters 0x80-0xBB (60 battle slots), 127 the scratch record. Option A (proposed, docs/REGISTRY.md): 60 stays reserved, the 100 characters are ids 0-59 and 61-100. 'slot' is the dense index the save and the friendship triangle use.",
+    "_about": "Engine unit ids: characters below 0x80, monsters 0x80-0xBB (60 battle slots), 127 the scratch record. Option A (proposed, docs/REGISTRY.md): 60 stays reserved, the characters are ids 0-59 and 61 up to the step. 'slot' is the dense index the save and the friendship triangle use.",
     "plan": "A",
     "first": 0,
-    "last": 100,
+    "last": 126,
     "reserved": {
       "60": "the current leader as a speaker and portrait (X002 export 67, about 260 scene calls on the four discs) and the battle turn list's end-of-round mark (X007)",
       "127": "the scratch record (X002 exports 34 and 35)"
@@ -24,11 +26,11 @@
 
   "ranges": [
     {"first": 0, "last": 59, "from": "S3", "record": "same", "note": "S3's numbering: S1's characters 0-19, S2's 20-39, S3's own 40-58, 59 the PD's Jane (S3 has her record but no class or start row; the PD's X033 has them)"},
-    {"first": 61, "last": 100, "from": null, "note": "the roster sheet's characters (40): each gets a character file; the sheet's 'Ref' id maps to an engine id here"}
+    {"first": 61, "last": 126, "from": null, "note": "the roster sheet's characters (up to 66): each gets a character file; the sheet's 'Ref' id maps to an engine id here"}
   ],
 
   "characters": [],
-  "_characters": "one entry per id in 61-100 once the user's roster is final: {\"id\": 61, \"ref\": <the sheet's Ref>, \"file\": \"data/characters/<key>.json\", \"origin\": {\"disc\": \"S2\", \"monster\": \"0x..\"} or null}. Left empty on purpose (task B1: no names yet).",
+  "_characters": "one entry per id in 61-126 once the user's roster is final: {\"id\": 61, \"ref\": <the sheet's Ref>, \"file\": \"data/characters/<key>.json\", \"origin\": {\"disc\": \"S2\", \"monster\": \"0x..\"} or null}. Left empty on purpose (task B1: no names yet).",
 
   "sources": {
     "_about": "Where a disc character's data is (S3 V1.001 addresses; the PD's shift as in docs/WEAPON_TYPES_AUDIT.md §7). The build reads these for ids 0-59.",

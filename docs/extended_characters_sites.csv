@@ -1,0 +1,824 @@
+disc,area,file,line,function,address,kind,literal,lhs,verdict,in_registry_sites,text
+S3,module,decomp/s3/banks.c,430,bank_force_list,,call,x002_members,member list: buffer + mode,accessor,0,"if (!out) return x002_members(mode, 0);"
+S3,module,decomp/s3/banks.c,431,bank_force_list,,call,x002_members,member list: buffer + mode,accessor,0,"n = x002_members(mode, all);"
+S3,module,decomp/s3/banks.c,477,bank_s1_x022_join,,call,x002_force_join,joins a character,accessor,0,x002_force_join(id);
+S3,module,decomp/s3/banks.c,552,bank_sheet_members,,call,x002_members,member list: buffer + mode,accessor,0,"if (mode <= 1) return x002_members(1, list);"
+S3,module,decomp/s3/banks.c,553,bank_sheet_members,,call,x002_members,member list: buffer + mode,accessor,0,"return BATTLE_HAS(BANK_BT_S1_RULES | BANK_BT_S2_RULES) ? x002_members(0, list) : 0;"
+S3,module,decomp/s3/banks.c,930,bank_enter,,table,0x0607D4E6,X033 start rows (0x20 x 59),site,0,"#define X033_START          0x0607D4E6                          /* X033's start rows (x033.c START_FORCE), 32 bytes */"
+S3,module,decomp/s3/banks.c,960,bank_enter,,count,60,N x 60,site,0,"u8 *gs = GS, names[60 * NAME_BYTES], *r;"
+S3,module,decomp/s3/banks.c,993,bank_enter,,loop,60,k,site,0,"for (k = 0; k < 60; k++) {                           /* the names kept, the records cleared (export 10's clear) */"
+S3,module,decomp/s3/banks.c,1038,bank_enter,,loop,60,k,site,0,for (k = 0; k < 60; k++)
+S3,module,decomp/s3/banks.c,1057,bank_enter,,call,x002_force_join,joins a character,accessor,0,for (k = 0; k < ng->joins; k++) x002_force_join(ng->ids[k]);
+S3,module,decomp/s3/bprep.c,241,,,define,60,MEMBERS_MAX,site,0,#define MEMBERS_MAX         60
+S3,module,decomp/s3/bprep.c,448,active,,call,x002_nibble,force nibble (flag = 4 x id),accessor,1,return !(x002_nibble(id * 4) & 8);
+S3,module,decomp/s3/bprep.c,499,force_read,,call,x002_members,member list: buffer + mode,accessor,0,"n = x002_members(0, ids);"
+S3,module,decomp/s3/bprep.c,540,force_read,,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,if ((s32)(x002_nibble(ld * 4) & 7) != g) {
+S3,module,decomp/s3/bprep.c,541,force_read,,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,if ((s32)(x002_nibble(0) & 7) == g) ld = 0;
+S3,module,decomp/s3/bprep.c,542,force_read,,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,else if ((s32)(x002_nibble(0x14 * 4) & 7) == g) ld = 0x14;
+S3,module,decomp/s3/bprep.c,543,force_read,,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,else if ((s32)(x002_nibble(7 * 4) & 7) == g) ld = 7;
+S3,module,decomp/s3/bprep.c,550,force_read,,call,x002_eff_level,effective level (id <= 59 tier rule),accessor,0,lv = x002_eff_level(S.id[i]);
+S3,module,decomp/s3/bprep.c,612,force_write,,call,x002_nibble_set,force nibble set,accessor,0,"x002_nibble_set(S.id[i] * 4, S.chosen[i] ? g : g | 8);"
+S3,module,decomp/s3/bprep.c,658,face_of,,call,x002_class_tier,class tier,accessor,0,off = MEMS32(FACE_FILE + 4 * (id * 4 + x002_class_tier(id)));
+S3,module,decomp/s3/bskip.c,152,bsk_levelup,,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,if (!x002_nibble(c << 2)) return;
+S3,module,decomp/s3/bskip.c,238,bsk_run,,range,59,sub,site,0,if (sub <= 59 && ctr && *(s16 *)(x002_record(sub) + 0x82) <= 0) continue;
+S3,module,decomp/s3/bskip.c,245,bsk_run,,range,60,sub,site,0,v = tgt != -1 && sub > 60 && ctr ? tgt : sub;
+S3,module,decomp/s3/bskip.c,301,bsk_run,,range,60,c,site,0,"} else if ((c >= 51 && c <= 60) || (c >= 62 && c <= 64)) {   /* unit, value: a status byte (+0x9B-0xA4, +0xA7-0xA9) */"
+S3,module,decomp/s3/bskip.c,303,bsk_run,,range,60,c,site,0,x002_record(d0)[c <= 60 ? c + 0x68 : c + 0x69] = *p++;
+S3,module,decomp/s3/splitbtl.c,37,,,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,0,#define SPLIT_FLAGS ((u8 *)0x06030FA0)
+S3,module,decomp/s3/splitbtl.c,38,,,record,0xB0,,check,0,#define SPLIT_CHARS ((u8 *)0x06033BE0)
+S3,module,decomp/s3/splitbtl.c,38,,,table,0x06033BE0,character records (60 x 0xB0),site,0,#define SPLIT_CHARS ((u8 *)0x06033BE0)
+S3,module,decomp/s3/splitbtl.c,39,,,table,0x060312A0,"monster records (60 x 0xB0, 0x80-0xBB)",site,0,#define SPLIT_MONS  ((u8 *)0x060312A0)
+S3,module,decomp/s3/splitbtl.c,42,,,define,60,NUNIT,site,0,#define NUNIT       60
+S3,module,decomp/s3/splitbtl.c,112,split_capture,,loop,60,n,site,0,for (n = 0; n < 60 && SPLIT_JOIN[n] != -1; n++) ;
+S3,module,decomp/s3/x001.c,144,x001_boot,0x060F605C,call,x002_force_join,joins a character,accessor,0,x002_force_join(32);
+S3,module,decomp/s3/x001.c,145,x001_boot,0x060F605C,call,x002_force_join,joins a character,accessor,0,x002_force_join(40);
+S3,module,decomp/s3/x001.c,146,x001_boot,0x060F605C,call,x002_force_join,joins a character,accessor,0,x002_force_join(31);
+S3,module,decomp/s3/x001.c,147,x001_boot,0x060F605C,call,x002_friend_add,friendship + d,accessor,0,"x002_friend_add(31, 32, 20);"
+S3,module,decomp/s3/x001.c,148,x001_boot,0x060F605C,call,x002_friend_add,friendship + d,accessor,0,"x002_friend_add(31, 40, 20);"
+S3,module,decomp/s3/x001.c,149,x001_boot,0x060F605C,call,x002_friend_add,friendship + d,accessor,0,"x002_friend_add(31, 31, 20);"
+S3,module,decomp/s3/x001.c,150,x001_boot,0x060F605C,call,x002_friend_add,friendship + d,accessor,0,"x002_friend_add(32, 40, 20);"
+S3,module,decomp/s3/x001.c,151,x001_boot,0x060F605C,call,x002_friend_add,friendship + d,accessor,0,"x002_friend_add(32, 31, 20);"
+S3,module,decomp/s3/x001.c,152,x001_boot,0x060F605C,call,x002_friend_add,friendship + d,accessor,0,"x002_friend_add(40, 31, 30);"
+S3,module,decomp/s3/x002.c,89,,,call,x002_members,member list: buffer + mode,accessor,0,"s32 x002_members(u32 mode, s16 *out);"
+S3,module,decomp/s3/x002.c,90,,,call,x002_force_fit,active force resized,accessor,0,s32 x002_force_fit(s32 want);
+S3,module,decomp/s3/x002.c,91,,,call,x002_force_fit_export,active force resized,accessor,0,s32 x002_force_fit_export(s32 want);
+S3,module,decomp/s3/x002.c,97,,,record,0xB0,,site,0,#define CHAR_REC(id)  (0x06033BE0 + (id) * 0xB0)    /* characters 0-59 */
+S3,module,decomp/s3/x002.c,97,,,table,0x06033BE0,character records (60 x 0xB0),site,0,#define CHAR_REC(id)  (0x06033BE0 + (id) * 0xB0)    /* characters 0-59 */
+S3,module,decomp/s3/x002.c,98,,,record,0xB0,,check,0,#define MON_REC(id)   (NUMBER(0x0602BAA0) + (id) * 0xB0)    /* monsters 0x80-0xBB (0x060312A0 on) */
+S3,module,decomp/s3/x002.c,99,,,table,0x06030EF0,scratch record (unit 127),site,0,"#define SCRATCH_REC   ((u32 *)0x06030EF0)           /* unit 127: a record copy (exports 34, 35) */"
+S3,module,decomp/s3/x002.c,102,,,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,0,#define FLAGS         ((u8 *)0x06030FA0)
+S3,module,decomp/s3/x002.c,112,x002_record,0x0602A3F8,range,59,id,site,1,if (id <= 59) {
+S3,module,decomp/s3/x002.c,113,x002_record,0x0602A3F8,record,0xB0,,site,1,r = (u8 *)CHAR_REC(id);
+S3,module,decomp/s3/x002.c,246,x002_force_join,0x0602A6D0,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,x002_nibble(n);
+S3,module,decomp/s3/x002.c,247,x002_force_join,0x0602A6D0,call,x002_nibble_set,force nibble set,accessor,0,"x002_nibble_set(n, 0);"
+S3,module,decomp/s3/x002.c,248,x002_force_join,0x0602A6D0,call,x002_members,member list: buffer + mode,accessor,0,"if (x002_members(1, 0) > (OPT(RESERVES_ALWAYS) ? x002_force_fit_export(0x200) - 1 : 11))"
+S3,module,decomp/s3/x002.c,248,x002_force_join,0x0602A6D0,call,x002_force_fit_export,active force resized,accessor,0,"if (x002_members(1, 0) > (OPT(RESERVES_ALWAYS) ? x002_force_fit_export(0x200) - 1 : 11))"
+S3,module,decomp/s3/x002.c,249,x002_force_join,0x0602A6D0,call,x002_nibble_set,force nibble set,accessor,0,"return x002_nibble_set(n, (u8)(GS[0x102] | 8));"
+S3,module,decomp/s3/x002.c,250,x002_force_join,0x0602A6D0,call,x002_nibble_set,force nibble set,accessor,0,"return x002_nibble_set(n, GS[0x102]);"
+S3,module,decomp/s3/x002.c,258,x002_reserve_leave,0x0602A730,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,u32 v = x002_nibble(n);
+S3,module,decomp/s3/x002.c,261,x002_reserve_leave,0x0602A730,call,x002_force_fit_export,active force resized,accessor,0,s32 lim = x002_force_fit_export(0x200);
+S3,module,decomp/s3/x002.c,262,x002_reserve_leave,0x0602A730,call,x002_members,member list: buffer + mode,accessor,0,"if (x002_members(1, 0) >= lim) x002_force_fit(lim - 1);"
+S3,module,decomp/s3/x002.c,262,x002_reserve_leave,0x0602A730,call,x002_force_fit,active force resized,accessor,0,"if (x002_members(1, 0) >= lim) x002_force_fit(lim - 1);"
+S3,module,decomp/s3/x002.c,263,x002_reserve_leave,0x0602A730,call,x002_members,member list: buffer + mode,accessor,0,"} else if (x002_members(1, 0) > 11)"
+S3,module,decomp/s3/x002.c,264,x002_reserve_leave,0x0602A730,call,x002_force_fit,active force resized,accessor,0,x002_force_fit(11);
+S3,module,decomp/s3/x002.c,265,x002_reserve_leave,0x0602A730,call,x002_nibble_set,force nibble set,accessor,0,"return x002_nibble_set(n, v & 7);"
+S3,module,decomp/s3/x002.c,272,x002_reserve_enter,0x0602A784,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,u32 v = x002_nibble(n);
+S3,module,decomp/s3/x002.c,274,x002_reserve_enter,0x0602A784,call,x002_nibble_set,force nibble set,accessor,0,"return x002_nibble_set(n, v | 8);"
+S3,module,decomp/s3/x002.c,309,x002_force_fit_export,0x0602A7B4,call,x002_force_fit,active force resized,accessor,0,return x002_force_fit(want);
+S3,module,decomp/s3/x002.c,316,x002_force_group,0x0602A7C8,call,x002_nibble_set,force nibble set,accessor,0,"return x002_nibble_set(n, (x002_nibble(n) & 8) | g);"
+S3,module,decomp/s3/x002.c,316,x002_force_group,0x0602A7C8,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,"return x002_nibble_set(n, (x002_nibble(n) & 8) | g);"
+S3,module,decomp/s3/x002.c,325,x002_eff_level,0x0602A7F8,range,59,id,site,1,if (id <= 59) {
+S3,module,decomp/s3/x002.c,338,x002_force_fit,0x0602A840,buffer,62,ids,site,1,s16 ids[62];
+S3,module,decomp/s3/x002.c,342,x002_force_fit,0x0602A840,call,x002_members,member list: buffer + mode,accessor,1,"n = x002_members(1, ids);"
+S3,module,decomp/s3/x002.c,346,x002_force_fit,0x0602A840,call,x002_members,member list: buffer + mode,accessor,1,"n = x002_members(2, ids);"
+S3,module,decomp/s3/x002.c,354,x002_force_fit,0x0602A840,call,x002_eff_level,effective level (id <= 59 tier rule),accessor,1,lv = x002_eff_level(id);
+S3,module,decomp/s3/x002.c,359,x002_force_fit,0x0602A840,range,59,best,site,1,if ((u32)best > 59) continue;
+S3,module,decomp/s3/x002.c,360,x002_force_fit,0x0602A840,call,x002_nibble,force nibble (flag = 4 x id),accessor,1,v = x002_nibble(best * 4);
+S3,module,decomp/s3/x002.c,361,x002_force_fit,0x0602A840,call,x002_nibble_set,force nibble set,accessor,1,"x002_nibble_set(best * 4, add ? v & 7 : v | 8);"
+S3,module,decomp/s3/x002.c,404,x002_members,0x0602A9AC,record,0xB0,,site,1,const u8 *rec = (const u8 *)CHAR_REC(0);
+S3,module,decomp/s3/x002.c,405,x002_members,0x0602A9AC,loop,59,id,site,1,"for (id = 0; id <= 59; id++, rec += 0xB0) {"
+S3,module,decomp/s3/x002.c,415,x002_members,0x0602A9AC,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x002.c,425,x002_members,0x0602A9AC,loop,59,id,site,1,for (id = 0; id <= 59; id += 2) {
+S3,module,decomp/s3/x002.c,443,x002_members,0x0602A9AC,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x002.c,444,x002_members,0x0602A9AC,call,x002_nibble,force nibble (flag = 4 x id),accessor,1,v = x002_nibble(id * 4);
+S3,module,decomp/s3/x002.c,467,,,table,0x060304E0,"friendship points (1,770 B)",site,0,"#define FRIEND_AT(a, b) ((u8 *)0x060304E0)[((b) - 1) * (b) / 2 + (a)]"
+S3,module,decomp/s3/x002.c,483,x002_friend_points,0x0602B074,range,59,a,site,1,if (a > 59 || b > 59) return -1;
+S3,module,decomp/s3/x002.c,483,x002_friend_points,0x0602B074,range,59,b,site,1,if (a > 59 || b > 59) return -1;
+S3,module,decomp/s3/x002.c,484,x002_friend_points,0x0602B074,call,x002_nibble,force nibble (flag = 4 x id),accessor,1,g = x002_nibble(a * 4) & 7;
+S3,module,decomp/s3/x002.c,485,x002_friend_points,0x0602B074,call,x002_nibble,force nibble (flag = 4 x id),accessor,1,if ((x002_nibble(b * 4) & 7) != g) return 0;
+S3,module,decomp/s3/x002.c,498,x002_friend_add,0x0602B0F0,range,59,a,site,0,if (a > 59 || b > 59) return -1;
+S3,module,decomp/s3/x002.c,498,x002_friend_add,0x0602B0F0,range,59,b,site,0,if (a > 59 || b > 59) return -1;
+S3,module,decomp/s3/x002.c,514,x002_friend_set,0x0602B14C,range,59,a,site,0,if (a > 59 || b > 59) return -1;
+S3,module,decomp/s3/x002.c,514,x002_friend_set,0x0602B14C,range,59,b,site,0,if (a > 59 || b > 59) return -1;
+S3,module,decomp/s3/x002.c,542,x002_save_data,0x0602B1D4,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,1,"x002_copy((u8 *)0x06030FA0, buf + 0x1AC, 0x200, dir);"
+S3,module,decomp/s3/x002.c,545,x002_save_data,0x0602B1D4,table,0x060304E0,"friendship points (1,770 B)",site,1,"x002_copy((u8 *)0x060304E0, buf + 0x5AC, 0x6EA, dir);"
+S3,module,decomp/s3/x002.c,549,x002_save_data,0x0602B1D4,record,0xB0,,check,1,"x002_copy((u8 *)0x06033BE0, buf + 0x35D8, 0x2940, dir);"
+S3,module,decomp/s3/x002.c,549,x002_save_data,0x0602B1D4,table,0x06033BE0,character records (60 x 0xB0),site,1,"x002_copy((u8 *)0x06033BE0, buf + 0x35D8, 0x2940, dir);"
+S3,module,decomp/s3/x002.c,550,x002_save_data,0x0602B1D4,table,0x060312A0,"monster records (60 x 0xB0, 0x80-0xBB)",site,1,"x002_copy((u8 *)0x060312A0, buf + 0xC98, 0x2940, dir);"
+S3,module,decomp/s3/x002.c,556,x002_save_data,0x0602B1D4,record,0xB0,,check,1,"x002_copy((u8 *)0x06033BE0, buf + 0x23F8, n, dir);"
+S3,module,decomp/s3/x002.c,556,x002_save_data,0x0602B1D4,table,0x06033BE0,character records (60 x 0xB0),site,1,"x002_copy((u8 *)0x06033BE0, buf + 0x23F8, n, dir);"
+S3,module,decomp/s3/x002.c,557,x002_save_data,0x0602B1D4,table,0x060312A0,"monster records (60 x 0xB0, 0x80-0xBB)",site,1,"x002_copy((u8 *)0x060312A0, buf + 0xC98, 0x1760, dir);"
+S3,module,decomp/s3/x002.c,613,HELPER,0x0602AF60,loop,60,c,check,0,for (c = 0; c < 60; c++) {
+S3,module,decomp/s3/x002.c,631,x002_load,0x0602B374,table,0x060312A0,"monster records (60 x 0xB0, 0x80-0xBB)",site,1,"s1st_clear_words(0x060312A0, 0xA50);"
+S3,module,decomp/s3/x002.c,680,x002_force_restore,0x0602B7FC,buffer,60,ids,site,1,s16 ids[60];
+S3,module,decomp/s3/x002.c,708,LEADER_FACE,0x0602B918,call,x002_portrait,portrait by id (60 = leader),accessor,0,ORIG(0x0602B918) s32 x002_portrait(s32 id)
+S3,module,decomp/s3/x002.c,715,LEADER_FACE,0x0602B918,range,60,id,site,0,if (id == 60) {
+S3,module,decomp/s3/x002.c,724,LEADER_FACE,0x0602B918,range,60,id,site,0,if (id <= 60) {
+S3,module,decomp/s3/x002.c,726,LEADER_FACE,0x0602B918,count,60,N x 60,site,0,return id + x002_class_tier(id) * 60;
+S3,module,decomp/s3/x002.c,726,LEADER_FACE,0x0602B918,call,x002_class_tier,class tier,accessor,0,return id + x002_class_tier(id) * 60;
+S3,module,decomp/s3/x002.c,816,x002_new_game,0x0602BBB4,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,1,"s1st_clear_words(0x06030FA0, 128);"
+S3,module,decomp/s3/x002.c,819,x002_new_game,0x0602BBB4,table,0x060312A0,"monster records (60 x 0xB0, 0x80-0xBB)",site,1,"s1st_clear_words(0x060312A0, 0xA50);"
+S3,module,decomp/s3/x002.c,820,x002_new_game,0x0602BBB4,record,0xB0,,check,1,"s1st_clear_words(0x06033BE0, 0xA50);"
+S3,module,decomp/s3/x002.c,820,x002_new_game,0x0602BBB4,table,0x06033BE0,character records (60 x 0xB0),site,1,"s1st_clear_words(0x06033BE0, 0xA50);"
+S3,module,decomp/s3/x002.c,822,x002_new_game,0x0602BBB4,table,0x060304E0,"friendship points (1,770 B)",site,1,"s1st_clear_words(0x060304E0, 0x6EA);"
+S3,module,decomp/s3/x002.c,870,x002_item_listed,0x0602BC60,table,0x0602D544,X002 hero list,site,0,const u8 *p = (const u8 *)0x0602D544;
+S3,module,decomp/s3/x002.c,920,x002_item_give,0x0602BDA4,buffer,62,ids,site,1,s16 ids[62];
+S3,module,decomp/s3/x002.c,923,x002_item_give,0x0602BDA4,call,x002_members,member list: buffer + mode,accessor,1,"n = x002_members(1, ids);"
+S3,module,decomp/s3/x002.c,926,x002_item_give,0x0602BDA4,call,x002_members,member list: buffer + mode,accessor,1,"n = x002_members(2, ids);"
+S3,module,decomp/s3/x002.c,1037,,,table,0x06036520,item byte-counter index (follows the records),site,0,#define RARE_INDEX ((u8 *)0x06036520)
+S3,module,decomp/s3/x002.c,1599,x002_recompute,0x0602AB00,range,59,id,site,1,if (id > 59) continue;
+S3,module,decomp/s3/x002.c,1626,x002_recompute,0x0602AB00,range,59,id,site,1,if (id <= 59) sw = (u8)v;                       /* the byte (v is signed) */
+S3,module,decomp/s3/x002.c,1628,x002_recompute,0x0602AB00,range,59,id,site,1,if (id <= 59) r[0xAE] = v;
+S3,module,decomp/s3/x002.c,1632,x002_recompute,0x0602AB00,range,59,id,site,1,if (id <= 59) sw = spec_weapon_row((u8)v);
+S3,module,decomp/s3/x002.c,1646,x002_recompute,0x0602AB00,range,59,id,site,1,if (id <= 59) {
+S3,module,decomp/s3/x002.c,1739,x002_carry_over,0x0602B3D4,table,0x060304E0,"friendship points (1,770 B)",site,1,"x002_copy((u8 *)0x060304E0, buf + 0x5AC, 0x6EA, 0);"
+S3,module,decomp/s3/x002.c,1744,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, 20 * 0xB0, 0);"
+S3,module,decomp/s3/x002.c,1745,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 15, 0);"
+S3,module,decomp/s3/x002.c,1763,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31), 0xB0, 0);       /* (x002_copy(a, b, n, 0) copies b to a: 31 into the monster record) */"
+S3,module,decomp/s3/x002.c,1765,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));    /* (pc_*_unit_copy(src, dst): the same direction) */"
+S3,module,decomp/s3/x002.c,1766,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80));"
+S3,module,decomp/s3/x002.c,1768,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)CHAR_REC(0), buf + 0x23F8, x002_flag_stub(0x160) ? 20 * 0xB0 : 15, 0);"
+S3,module,decomp/s3/x002.c,1769,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)CHAR_REC(20), buf + 0x31B8, 20 * 0xB0, 0);"
+S3,module,decomp/s3/x002.c,1771,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)CHAR_REC(7), (u8 *)CHAR_REC(31), 0xB0, 0);"
+S3,module,decomp/s3/x002.c,1773,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)CHAR_REC(31), (u8 *)CHAR_REC(7));"
+S3,module,decomp/s3/x002.c,1774,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)CHAR_REC(31), (u8 *)CHAR_REC(7));"
+S3,module,decomp/s3/x002.c,1776,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)CHAR_REC(31), (u8 *)MON_REC(0x80), 0xB0, 0);"
+S3,module,decomp/s3/x002.c,1778,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"if (OPT(WIDE_SPELLS)) pc_spell_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));"
+S3,module,decomp/s3/x002.c,1779,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"if (OPT(WIDE_CLASSES)) pc_cls_unit_copy((u8 *)MON_REC(0x80), (u8 *)CHAR_REC(31));"
+S3,module,decomp/s3/x002.c,1781,x002_carry_over,0x0602B3D4,loop,60,i,site,1,"for (i = 0; i < 60; i++) x002_friend_set(7, i, x002_friend_points(31, i));"
+S3,module,decomp/s3/x002.c,1781,x002_carry_over,0x0602B3D4,call,x002_friend_set,friendship set,accessor,1,"for (i = 0; i < 60; i++) x002_friend_set(7, i, x002_friend_points(31, i));"
+S3,module,decomp/s3/x002.c,1781,x002_carry_over,0x0602B3D4,call,x002_friend_points,friendship of a pair,accessor,1,"for (i = 0; i < 60; i++) x002_friend_set(7, i, x002_friend_points(31, i));"
+S3,module,decomp/s3/x002.c,1782,x002_carry_over,0x0602B3D4,loop,60,i,site,1,"for (i = 0; i < 60; i++) x002_friend_set(31, i, 0);"
+S3,module,decomp/s3/x002.c,1782,x002_carry_over,0x0602B3D4,call,x002_friend_set,friendship set,accessor,1,"for (i = 0; i < 60; i++) x002_friend_set(31, i, 0);"
+S3,module,decomp/s3/x002.c,1787,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 59 * 0xB0, 0);"
+S3,module,decomp/s3/x002.c,1792,x002_carry_over,0x0602B3D4,record,0xB0,,site,1,"x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 60 * 0xB0, 0);"
+S3,module,decomp/s3/x002.c,1801,x002_carry_over,0x0602B3D4,call,x002_nibble_set,force nibble set,accessor,1,"x002_nibble_set(7 * 4, 3);"
+S3,module,decomp/s3/x002.c,1802,x002_carry_over,0x0602B3D4,call,x002_nibble_set,force nibble set,accessor,1,"x002_nibble_set(31 * 4, 3);"
+S3,module,decomp/s3/x002.c,1803,x002_carry_over,0x0602B3D4,call,x002_nibble_set,force nibble set,accessor,1,"x002_nibble_set(32 * 4, 3);"
+S3,module,decomp/s3/x002.c,1806,x002_carry_over,0x0602B3D4,call,x002_nibble_set,force nibble set,accessor,1,"if (!BANK_PD_IMPORT && x002_flag_stub(0x81B)) x002_nibble_set(42 * 4, 0);"
+S3,module,decomp/s3/x002.c,1889,x002_main,0x0602C7E4,buffer,62,ids,site,0,s16 ids[62];
+S3,module,decomp/s3/x003.c,1545,x003_outline,0x06038E80,range,59,a,site,0,if (code == 18 && a > 59) {
+S3,module,decomp/s3/x003.c,1713,x003_outline,0x06038E80,range,59,rec[4],site,0,if ((s32)rec[4] > 59)
+S3,module,decomp/s3/x005.c,718,x005_ground_quad,0x0603D664,table,0x060B2000,X013 level-up snapshot (120 entries),site,0,p = (u8 *)(0x060B2000 + (((z / 0x200000) << 6) + x / 0x200000) * 4);
+S3,module,decomp/s3/x005.c,2781,x005_obj_face_each_other,0x060409B4,range,59,i,check,0,if (++i > 59)
+S3,module,decomp/s3/x005.c,2802,x005_obj_turn_toward,0x06040A68,range,59,i,check,0,if (++i > 59)
+S3,module,decomp/s3/x005.c,2820,x005_obj_turn_screen,0x06040AE8,range,59,i,check,0,if (++i > 59)
+S3,module,decomp/s3/x006.c,468,x006_map_init,0x06044040,table,0x060B2000,X013 level-up snapshot (120 entries),site,0,"s1st_decompress(MAP_CHUNK(40), 0x060B2000);"
+S3,module,decomp/s3/x006.c,2514,x006_quads_build,0x06047EF8,table,0x060B2000,X013 level-up snapshot (120 entries),site,0,MEM16(q + 4) = -MEM8(0x060B2000 + cell * 4) * 2;
+S3,module,decomp/s3/x007.c,285,,,table,0x0605DCD0,X007 unit object table (192 slots),site,0,"#define UNIT_OBJ            ((u8 **)0x0605DCD0)    /* a unit's object by id (192: characters 0-59, the map's objects"
+S3,module,decomp/s3/x007.c,287,,,table,0x0605D840,X007 loaded sprite sets (4 x 60),site,0,#define SHEETS_CHAR         ((u32 *)0x0605D840)    /* the characters' sprite sheets (60) */
+S3,module,decomp/s3/x007.c,388,x007_unit_obj_free,0x06055070,range,59,id,check,0,if (id <= 59 || id - 128 <= 59) p = &UNIT_OBJ[id];
+S3,module,decomp/s3/x007.c,390,x007_unit_obj_free,0x06055070,range,59,id,check,0,if (id <= 59) p = &UNIT_OBJ[id];
+S3,module,decomp/s3/x007.c,405,x007_unit_obj_replace,0x060550BC,range,59,id,check,0,if (id <= 59 || id - 128 <= 59) p = &UNIT_OBJ[id];
+S3,module,decomp/s3/x007.c,407,x007_unit_obj_replace,0x060550BC,range,59,id,check,0,if (id <= 59) p = &UNIT_OBJ[id];
+S3,module,decomp/s3/x007.c,434,x007_sheets_register,0x06054DB4,loop,59,i,check,1,for (i = 0; i <= 59; i++)
+S3,module,decomp/s3/x007.c,619,x007_unit_sheet_load,0x06054CE0,range,59,id,site,1,if (id <= 59) {
+S3,module,decomp/s3/x007.c,620,x007_unit_sheet_load,0x06054CE0,table,0x0605C650,X007 battle sprite rows (28 x 60),site,1,p = (u8 *)0x0605C650;
+S3,module,decomp/s3/x007.c,622,x007_unit_sheet_load,0x06054CE0,range,59,i,site,1,if (++i > 59) {
+S3,module,decomp/s3/x007.c,657,x007_unit_objs_create,0x06054FCC,loop,59,i,site,0,for (i = 0; i <= 59; i++) {
+S3,module,decomp/s3/x007.c,661,x007_unit_objs_create,0x06054FCC,loop,59,i,site,0,for (i = 0; i <= 59; i++) {
+S3,module,decomp/s3/x007.c,744,x007_ground_target,0x06055468,table,0x060B2000,X013 level-up snapshot (120 entries),site,0,c = (u8 *)0x060B2000 + (((zi >> 5) & 63) * 64 + ((xi >> 5) & 63)) * 4;
+S3,module,decomp/s3/x007.c,884,x007_partners_unmark,0x06055D98,buffer,60,list,site,0,s16 list[60];
+S3,module,decomp/s3/x007.c,993,x007_partners_mark,0x06055E20,buffer,60,list,check,0,"s16 list[60], seen[60];"
+S3,module,decomp/s3/x007.c,1131,x007_unit_sound,0x06056698,table,0x0605D714,X007 unit sounds,site,1,"const u8 *t = (const u8 *)0x0605D714, *p;"
+S3,module,decomp/s3/x007.c,1134,x007_unit_sound,0x06056698,range,59,id,site,1,if (id <= 59) {
+S3,module,decomp/s3/x007.c,1496,x007_bosses_down,0x0605C4D4,buffer,60,ids,site,0,"s16 ids[60], n = 0, i, id;"
+S3,module,decomp/s3/x007.c,1497,x007_bosses_down,0x0605C4D4,loop,59,i,site,0,for (i = 0; i <= 59; i++) {
+S3,module,decomp/s3/x007.c,1539,x007_units_list,0x06059998,range,60,id,site,1,if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && (id < 60 || r[0x97] != 9)) {
+S3,module,decomp/s3/x007.c,1545,x007_units_list,0x06059998,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x007.c,1594,x007_units_down_list,0x06059B58,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x007.c,1643,x007_debug_kills,0x06059C14,range,60,id,site,1,if (PAD & (id < 60 ? 32 : 16)) {
+S3,module,decomp/s3/x007.c,1649,x007_debug_kills,0x06059C14,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x007.c,2242,x007_unit_obj_create,0x06054E44,range,59,id,site,0,if (id <= 59) {
+S3,module,decomp/s3/x007.c,2372,x007_statics_place,0x0605B67C,range,59,e[0],site,1,if (BANK_BATTLE_S1 && e[0] > 59 && e[1] != -1
+S3,module,decomp/s3/x007.c,2375,x007_statics_place,0x0605B67C,range,59,e[0],site,1,if (e[0] <= 59)
+S3,module,decomp/s3/x007.c,2411,x007_partners_update,0x06055EB8,buffer,60,list,site,0,"s16 list[60], seen[60];"
+S3,module,decomp/s3/x007.c,2742,x007_turn_order,0x06056B18,range,60,id,site,1,if (*(s16 *)(r + 0x82) <= 0 || (id < 60 && !r[0x99])) continue;
+S3,module,decomp/s3/x007.c,2751,x007_turn_order,0x06056B18,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x007.c,2832,x007_front_change,0x06056D68,range,60,id,site,1,if (id < 60) nc++;
+S3,module,decomp/s3/x007.c,2837,x007_front_change,0x06056D68,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x007.c,2893,x007_sheets_load,0x06054A30,buffer,120,list,site,1,s16 list[120];
+S3,module,decomp/s3/x007.c,2902,x007_sheets_load,0x06054A30,loop,59,i,site,1,for (i = 0; i <= 59; i++) SHEETS_CHAR[i] = 0;
+S3,module,decomp/s3/x007.c,2932,x007_sheets_load,0x06054A30,table,0x0605C650,X007 battle sprite rows (28 x 60),site,1,row = (const u8 *)0x0605C650;
+S3,module,decomp/s3/x007.c,2935,x007_sheets_load,0x06054A30,range,59,j,site,1,if (++j > 59) break;
+S3,module,decomp/s3/x007.c,3106,x007_item_info,0x0605B2AC,range,59,unit,site,1,if (unit <= 59 && !r[0x97]) side = 0;
+S3,module,decomp/s3/x007.c,3302,x007_search,0x06059D64,range,59,unit,site,1,if ((*(u32 *)(e + 8) & 0xF0000) == 0x10000 && unit <= 59) {
+S3,module,decomp/s3/x007.c,3390,x007_target_pick,0x06058804,buffer,74,cand,site,0,"s16 cand[74], tl[74], ul[74];"
+S3,module,decomp/s3/x007.c,3731,x007_map_look,0x06058EB8,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x007.c,3908,x007_player_turn,0x06057418,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,module,decomp/s3/x007.c,3977,x007_player_turn,0x06057418,range,59,unit,site,1,if (face != -1 && (unit <= 59 || x002_flag_stub(0x12E))) {
+S3,module,decomp/s3/x007.c,4006,x007_player_turn,0x06057418,range,59,unit,site,1,if (unit <= 59 && CLS_REC(r) != 6 && CLS_REC(r) != 38 && !*(s16 *)(r + 44)) {
+S3,module,decomp/s3/x007.c,4072,x007_player_turn,0x06057418,range,59,unit,site,1,if (!x002_flag_stub(0x12E) && unit > 59) {
+S3,module,decomp/s3/x007.c,4102,x007_player_turn,0x06057418,range,59,unit,site,1,if (!x002_flag_stub(0x12E) && unit > 59) {
+S3,module,decomp/s3/x007.c,4337,x007_battle,0x0605A1D0,buffer,78,list,site,1,s16 list[78];
+S3,module,decomp/s3/x007.c,4365,x007_battle,0x0605A1D0,loop,59,id,site,1,for (id = 0; id <= 59; id++) ((u8 *)REINFORCE)[id] = 0;
+S3,module,decomp/s3/x007.c,4438,x007_battle,0x0605A1D0,range,60,u,site,1,if (u == 60) goto next;
+S3,module,decomp/s3/x007.c,4766,x007_battle,0x0605A1D0,range,61,res,site,1,if (res == 61)
+S3,module,decomp/s3/x007.c,4772,x007_battle,0x0605A1D0,range,61,res,site,1,if (OPT(RESERVES_ALWAYS) && BANK_PD_COMBAT && res != 61) GS[0x100] = 0;
+S3,module,decomp/s3/x008.c,210,,,table,0x0605B374,X008 FACE64 table,site,0,"#define FACE_ADDR           ((u32 *)0x0605B374)    /* a character portrait's offset in its file, by (face file, id,"
+S3,module,decomp/s3/x008.c,912,x008_char_sprite,0x060559E4,range,59,c,check,1,if (c > 59)
+S3,module,decomp/s3/x008.c,914,x008_char_sprite,0x060559E4,table,0x0605B0F4,X008 field-walk sprite rows (3 leaders),site,1,p = (u8 *)0x0605B0F4;
+S3,module,decomp/s3/x008.c,916,x008_char_sprite,0x060559E4,range,59,i,check,1,if (++i > 59) {
+S3,module,decomp/s3/x008.c,1105,x008_statics_place,0x06055FE8,range,59,e[0],check,1,if (e[0] > 59 && f != -1 && ((f & 0x1000) ? !x002_flag_stub(f & 0xFFF) : x002_flag_stub(f & 0xFFF))) {
+S3,module,decomp/s3/x008.c,1111,x008_statics_place,0x06055FE8,range,59,e[0],check,1,if (e[0] <= 59)
+S3,module,decomp/s3/x008.c,1227,x008_static_entry,0x0605637C,range,60,id,check,1,if (id <= 60) {
+S3,module,decomp/s3/x008.c,1233,x008_static_entry,0x0605637C,range,60,e[0],check,1,if (e[0] > 60) {
+S3,module,decomp/s3/x008.c,1328,x008_talk,0x060566AC,call,x002_portrait,portrait by id (60 = leader),accessor,0,"s32 face = x002_portrait(id), a;"
+S3,module,decomp/s3/x008.c,1458,x008_examine,0x060568D4,range,59,leader,check,1,if ((*(u32 *)(e + 4) & 0xF0000) == 0x10000 && leader <= 59) {
+S3,module,decomp/s3/x008.c,2524,x008_item_equip,0x060586B0,buffer,60,m,site,1,s16 m[60];
+S3,module,decomp/s3/x008.c,2743,x008_item_equip,0x060586B0,buffer,60,m,site,1,s16 m[60];
+S3,module,decomp/s3/x008.c,2764,x008_item_equip,0x060586B0,buffer,60,m,site,1,s16 m[60];
+S3,module,decomp/s3/x008.c,2893,x008_item_equip,0x060586B0,buffer,60,m,site,1,s16 m[60];
+S3,module,decomp/s3/x008.c,2922,x008_item_equip,0x060586B0,buffer,60,m,site,1,s16 m[60];
+S3,module,decomp/s3/x008.c,3332,x008_item_equip,0x060586B0,range,59,unit,site,1,if (unit <= 59 && !r[0x97]) side = 0;
+S3,module,decomp/s3/x008.c,3566,x008_item_equip,0x060586B0,range,59,u,site,1,if (u <= 59)
+S3,module,decomp/s3/x011.c,969,x011_status,0x06069B60,range,59,unit,site,1,if (unit <= 59 && !r[0x97])
+S3,module,decomp/s3/x012.c,598,x012_find_boss,0x06075A3C,loop,59,i,check,0,for (i = 0; i <= 59; i++) {
+S3,module,decomp/s3/x012.c,1548,x012_hurt_first,0x06072EA0,buffer,74,hp,site,0,"s16 hp[74], hurt[74], rest[74], a = 0, b = 0, i, j = 0;"
+S3,module,decomp/s3/x012.c,1569,x012_occ_add_side,0x060730FC,buffer,74,ids,check,0,"s16 ids[74], n, i, x, y;"
+S3,module,decomp/s3/x012.c,1723,x012_list_adjacent,0x06072214,buffer,74,buf,check,0,"s16 buf[74], x, y, n, i, j = 0, v;"
+S3,module,decomp/s3/x012.c,1765,x012_side_units,0x060747EC,buffer,62,ids,site,1,"s16 ids[62], n = 0, k, i, u;"
+S3,module,decomp/s3/x012.c,1960,x012_block_hostiles,0x06074468,buffer,74,ids,check,0,"s16 ids[74], n = 0, side, s;"
+S3,module,decomp/s3/x012.c,2053,x012_unit_path_costs,0x06073868,buffer,74,ids,check,0,"s16 ids[74], n;"
+S3,module,decomp/s3/x012.c,2136,x012_filter_badly_hurt,0x06074B20,buffer,74,tmp,check,0,"s16 tmp[74], i, m = 0, hp, max, lv, u;"
+S3,module,decomp/s3/x012.c,2686,x012_is_guest,0x06076F90,buffer,74,ids,check,0,"s16 ids[74], n = 0, g, i;"
+S3,module,decomp/s3/x012.c,2708,x012_region_tri_units,0x06076290,buffer,76,own,check,0,"s16 own[76], oth[76], n, i, k, u, sd;"
+S3,module,decomp/s3/x012.c,2769,x012_tile_is_free,0x060753FC,buffer,62,ids,site,1,"s16 ids[62], i, u;"
+S3,module,decomp/s3/x012.c,2777,x012_tile_is_free,0x060753FC,loop,59,i,site,1,"for (i = 0, u = 0x80; i <= 59; i++, u++)"
+S3,module,decomp/s3/x012.c,2828,x012_cell_taken,0x06072C30,buffer,74,ids,check,0,"s16 ids[74], sd, n;"
+S3,module,decomp/s3/x012.c,3081,HELPER,0x0607AB00,range,59,sub,check,0,if (sub > 59) g = 0;                                        /* (a monster attacker's kills pay no gold: x013_results writes no EXP and gold 
+S3,module,decomp/s3/x012.c,3369,x012_list_spell_targets,0x06072438,buffer,74,ids,site,0,"s16 ids[74], n;"
+S3,module,decomp/s3/x012.c,3536,x012_list_spell_targets,0x06072438,buffer,62,ids,site,0,"s16 ids[62], mem[62], n, m = 0, i, e, k = 0;"
+S3,module,decomp/s3/x012.c,3664,x012_list_spell_targets,0x06072438,loop,59,u,site,0,for (u = 0; u <= 59; u++) {
+S3,module,decomp/s3/x012.c,3891,x012_list_spell_targets,0x06072438,buffer,74,arg,site,0,"s16 arg[74], n, i;"
+S3,module,decomp/s3/x012.c,3902,x012_list_spell_targets,0x06072438,buffer,74,cands,site,0,"s16 cands[74], scores[74], r[4], n, best, tx, ty;"
+S3,module,decomp/s3/x012.c,3932,x012_list_spell_targets,0x06072438,buffer,74,buf,site,0,"s16 buf[74], r[4], n, mode, mp, i, k = 0, c, tx, ty;"
+S3,module,decomp/s3/x012.c,3968,x012_list_spell_targets,0x06072438,buffer,74,a2,site,0,"s16 a2[74], b2[74], i, k = 0;"
+S3,module,decomp/s3/x012.c,3999,x012_list_spell_targets,0x06072438,buffer,74,top,site,0,"s16 top[74], i, m = 0, max = 0;"
+S3,module,decomp/s3/x012.c,4234,x012_list_spell_targets,0x06072438,buffer,74,list,site,0,"s16 list[74], far, near, cx, cy;"
+S3,module,decomp/s3/x012.c,4583,x012_list_spell_targets,0x06072438,buffer,74,list,site,0,"s16 list[74], n, i, j;"
+S3,module,decomp/s3/x012.c,4625,x012_list_spell_targets,0x06072438,buffer,74,best,site,0,"s16 best[74], best2[74], dist[74], rank[74], i, m = 0, k = 0, top, t;"
+S3,module,decomp/s3/x012.c,4996,x012_list_spell_targets,0x06072438,buffer,74,w,site,0,s16 w[74];                                       /* +0x000 the weights */
+S3,module,decomp/s3/x012.c,4997,x012_list_spell_targets,0x06072438,buffer,74,cands,site,0,s16 cands[74];                                   /* +0x094 */
+S3,module,decomp/s3/x012.c,4998,x012_list_spell_targets,0x06072438,buffer,74,ok,site,0,s16 ok[74];                                      /* +0x128 reachable */
+S3,module,decomp/s3/x012.c,5216,x012_list_spell_targets,0x06072438,buffer,74,list,site,0,"s16 list[74], hv[74], tl[74], items[4], r[4], m, ns, i, j, l, k, nt, v, y;"
+S3,module,decomp/s3/x012.c,5219,x012_list_spell_targets,0x06072438,buffer,74,rec,site,0,"u8 rec[74][HR_SZ], *row, *rr;"
+S3,module,decomp/s3/x012.c,5454,x012_list_spell_targets,0x06072438,table,0x0605DCD0,X007 unit object table (192 slots),site,0,#define TS_UNIT_OBJ         ((u8 **)0x0605DCD0)    /* X007's units' objects by id */
+S3,module,decomp/s3/x012.c,5557,x012_list_spell_targets,0x06072438,range,60,id,site,0,if (id == 60)
+S3,module,decomp/s3/x013.c,23,,,table,0x0608736C,X013 pair growth rates,site,0,DATA_AT(0x0608736C) const u8 x013_friend_rates[1770] = {
+S3,module,decomp/s3/x013.c,50,,,buffer,120,x013_support_types_table,check,0,DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
+S3,module,decomp/s3/x013.c,50,,,table,0x06087278,X013 support types,site,0,DATA_AT(0x06087278) const u8 x013_support_types_table[120] = {
+S3,module,decomp/s3/x013.c,337,x013_is_character,0x06081474,range,59,unit,check,1,return unit <= 59;
+S3,module,decomp/s3/x013.c,384,x013_support_types,0x06086428,range,59,unit,check,1,if (unit > 59) return 0;
+S3,module,decomp/s3/x013.c,386,x013_support_types,0x06086428,table,0x06087278,X013 support types,site,1,s32 t = ((const s8 *)0x06087278)[unit * 2 + k];
+S3,module,decomp/s3/x013.c,420,x013_friend_level,0x06085EC0,call,x002_friend_points,friendship of a pair,accessor,0,"s32 p = (s8)x002_friend_points(a, b);"
+S3,module,decomp/s3/x013.c,432,x013_friend_levels,0x060860B4,loop,59,i,check,1,"for (i = 0; i <= 59; i++) out[i] = x013_friend_level(unit, i);"
+S3,module,decomp/s3/x013.c,443,x013_best_partner,0x06086368,loop,59,j,check,1,for (j = 0; j <= 59; j++) {
+S3,module,decomp/s3/x013.c,900,x013_friend_drop,0x06085F28,call,x002_friend_points,friendship of a pair,accessor,0,"d = x002_friend_points(a, b) - (t[lv - 1] + (t[lv] - t[lv - 1]) / 2);"
+S3,module,decomp/s3/x013.c,901,x013_friend_drop,0x06085F28,call,x002_friend_add,friendship + d,accessor,0,"if (d > 0) x002_friend_add(a, b, -d);"
+S3,module,decomp/s3/x013.c,911,x013_level_up,0x06086818,range,60,t,check,1,if (t > 60 || (CLS_LE31(U_CLASS(r)) && r[0x13] == 20) || r[0x13] == 99) ACT_EA2 = 1;
+S3,module,decomp/s3/x013.c,971,x013_has_soulmate,0x06085F98,loop,59,j,check,1,for (j = 0; j <= 59; j++)
+S3,module,decomp/s3/x013.c,982,x013_pair_rate,0x06085FDC,range,59,a,site,1,if (a > 59 || b > 59) return -1;
+S3,module,decomp/s3/x013.c,982,x013_pair_rate,0x06085FDC,range,59,b,site,1,if (a > 59 || b > 59) return -1;
+S3,module,decomp/s3/x013.c,984,x013_pair_rate,0x06085FDC,table,0x0608736C,X013 pair growth rates,site,1,return ((const s8 *)0x0608736C)[(s32)((b - 1) * b) / 2 + a];
+S3,module,decomp/s3/x013.c,995,x013_partners,0x06085E68,loop,59,j,check,0,for (j = 0; j <= 59; j++) {
+S3,module,decomp/s3/x013.c,1176,x013_soulmate_roll,0x06086020,call,x002_friend_points,friendship of a pair,accessor,0,"if (x002_friend_points(a, b) < t[4] - t[0]) return 0;"
+S3,module,decomp/s3/x013.c,1179,x013_soulmate_roll,0x06086020,call,x002_friend_add,friendship + d,accessor,0,"x002_friend_add(a, b, -10);"
+S3,module,decomp/s3/x013.c,1190,x013_support_partners,0x0608648C,call,x002_members,member list: buffer + mode,accessor,1,"s32 n = x002_members(3, ids), k = 0, i, j;"
+S3,module,decomp/s3/x013.c,1205,x013_ko_friendship,0x0608116C,loop,59,j,check,1,for (j = 0; j <= 59; j++)
+S3,module,decomp/s3/x013.c,1375,x013_stat_up,0x060865D4,range,60,ACT_TARGET,site,1,if ((s32)ACT_TARGET > 60) {
+S3,module,decomp/s3/x013.c,1435,x013_max_up,0x06086768,range,60,t,check,1,if (t > 60) {
+S3,module,decomp/s3/x013.c,1688,x013_move_luck_up,0x0608667C,range,60,ACT_TARGET,site,1,if ((s32)ACT_TARGET > 60) {
+S3,module,decomp/s3/x013.c,1793,x013_specials,0x060839D4,range,59,unit,site,1,if (unit > 59) {
+S3,module,decomp/s3/x013.c,1852,x013_pick_special,0x06082710,range,59,roll,check,0,else if (n == 2) v = roll > 59 ? t[0] : t[1];
+S3,module,decomp/s3/x013.c,1854,x013_pick_special,0x06082710,range,59,roll,check,0,else if (n == 4) v = roll <= 34 ? t[3] : roll <= 59 ? t[2] : roll <= 79 ? t[1] : t[0];
+S3,module,decomp/s3/x013.c,2272,x013_damage_exp,0x06081FA8,range,59,ACT_TARGET,check,1,if ((s32)ACT_TARGET <= 59) {
+S3,module,decomp/s3/x013.c,3121,x013_friend_gain,0x060860EC,buffer,61,before,site,1,"s32 before[61], after[61], i, j, t, n, sp, k;"
+S3,module,decomp/s3/x013.c,3122,x013_friend_gain,0x060860EC,range,60,ACT_ATTACKER,site,1,if ((s32)ACT_ATTACKER > 60) {
+S3,module,decomp/s3/x013.c,3134,x013_friend_gain,0x060860EC,call,x002_friend_add,friendship + d,accessor,1,"x002_friend_add(ACT_ATTACKER, j, 1);"
+S3,module,decomp/s3/x013.c,3147,x013_friend_gain,0x060860EC,call,x002_friend_add,friendship + d,accessor,1,"x002_friend_add(ACT_ATTACKER, j, n);"
+S3,module,decomp/s3/x013.c,3152,x013_friend_gain,0x060860EC,loop,59,i,site,1,for (i = 0; i <= 59; i++)
+S3,module,decomp/s3/x013.c,3264,x013_cast,0x06083D7C,range,59,BEH_NOW,check,0,if (BEH_NOW == 59) ACT_SPELL = x013_random_summon();
+S3,module,decomp/s3/x013.c,3311,x013_use_item,0x06083F64,range,59,BEH_NOW,check,1,if (BEH_NOW == 59) {
+S3,module,decomp/s3/x013.c,3349,x013_snapshot,0x0608030C,call,x002_members,member list: buffer + mode,accessor,1,"x002_members(3, ids);"
+S3,module,decomp/s3/x013.c,3404,x013_snapshot,0x0608030C,range,59,k,site,1,unit = k > 59 ? k + 68 : k;
+S3,module,decomp/s3/x013.c,3499,x013_friend_end,0x060808A4,buffer,121,list,check,1,"s32 list[121], k, j, t, stop = 0;"
+S3,module,decomp/s3/x013.c,3555,HELPER,0x06081078,range,59,unit,site,0,if (unit <= 59 || !r || r[0x13] > 98) return;
+S3,module,decomp/s3/x014.c,1123,x014_scene,0x06089A4C,range,59,i,check,1,if (++i > 59)
+S3,module,decomp/s3/x014.c,1649,x014_voice,0x0608B274,loop,60,i,check,0,for (i = 0; i < 60; i++) {
+S3,module,decomp/s3/x014.c,1852,x014_cast,0x0608B984,range,61,s,check,0,if (s == 61) w = 0;
+S3,module,decomp/s3/x014.c,2626,x014_cmd_exp,0x0608D2A0,range,59,unit,check,1,if (unit <= 59 && MEM8(0x0609D166) && MEMS16(s3_unit_record(unit) + 0x82) <= 0)
+S3,module,decomp/s3/x014.c,2685,x014_levelup,0x0608D4F4,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,if (!x002_nibble(unit << 2))
+S3,module,decomp/s3/x014.c,4449,x014_weapon_kind,0x060907B0,range,60,c,check,0,(OPT_FIX_STAFF_SPARKS ? (u8)(c - 60) <= 3 : c == 60 || c == 61 || c == 62) || c == 70 || c == 71 ||
+S3,module,decomp/s3/x014.c,4449,x014_weapon_kind,0x060907B0,range,61,c,check,0,(OPT_FIX_STAFF_SPARKS ? (u8)(c - 60) <= 3 : c == 60 || c == 61 || c == 62) || c == 70 || c == 71 ||
+S3,module,decomp/s3/x014.c,8997,x014_model_of_unit,0x06098AC8,range,59,unit,check,1,if (unit > 59)
+S3,module,decomp/s3/x014.c,9057,x014_pack,0x06098C24,table,0x0609AA00,X014 combat models (12 x 59),site,0,e = (u8 *)0x0609AA00 + n * 12;
+S3,module,decomp/s3/x014.c,9059,x014_pack,0x06098C24,range,59,n,check,0,if (n == 59)                        /* Jane's row (X8PC59X): S3's table ends at 58 (59 is the attack animation table); the PD Standalone's
+S3,module,decomp/s3/x014.c,9064,x014_pack,0x06098C24,table,0x0609AA00,X014 combat models (12 x 59),site,0,e = (u8 *)0x0609AA00;
+S3,module,decomp/s3/x014.c,9193,x014_miss_kind,0x06098E3C,table,0x0609AECA,X014 miss-kind list,site,0,for (e = (s16 *)0x0609AECA; *e != -1; e++)
+S3,module,decomp/s3/x015.c,206,x015_is_enemy_side,0x0609F384,range,59,id,check,1,if (id > 59) return 1;
+S3,module,decomp/s3/x017.c,136,,,table,0x0608D8C8,X017 FACE64 table,site,0,#define FACE_OFF            ((u32 *)0x0608D8C8)     /* portrait offsets [file][character][tier] (4 x 64 x 4) */
+S3,module,decomp/s3/x017.c,594,x017_member_list,0x06088248,call,x002_members,member list: buffer + mode,accessor,1,"COUNT = x002_members(x002_flag(0x22E) ? 0 : x002_flag(0x103) ? 3 : TOWN_MODE, LIST);"
+S3,module,decomp/s3/x017.c,876,x017_unit_view,0x06088850,range,59,unit,site,1,if (unit > 59 || p[0x97]) VIEW_OTHER = 1;
+S3,module,decomp/s3/x017.c,888,x017_unit_view,0x06088850,call,x002_members,member list: buffer + mode,accessor,1,"COUNT = x002_members(x002_flag(0x22E) ? 0 : x002_flag(0x103) ? 3 : TOWN_MODE, LIST);"
+S3,module,decomp/s3/x017.c,951,x017_unit_pages,0x06088C4C,range,59,unit,site,1,if ((unit > 59 || r[0x97]) && ES_PAGES_OFF) return 0;
+S3,module,decomp/s3/x017.c,957,x017_unit_pages,0x06088C4C,range,59,unit,site,1,if (unit > 59 || r[0x97]) return 0;
+S3,module,decomp/s3/x017.c,1346,x017_status_page,0x0608AA88,call,x002_members,member list: buffer + mode,accessor,0,"COUNT = x002_members(m, LIST);"
+S3,module,decomp/s3/x017.c,1985,x017_page_class,0x0608BDA0,call,x002_friend_points,friendship of a pair,accessor,1,"x003_number((s8)x002_friend_points(unit, other), 2, win, 200, y);                                         \"
+S3,module,decomp/s3/x017.c,2005,x017_page_class,0x0608BDA0,call,x002_friend_points,friendship of a pair,accessor,1,"x003_number((s8)x002_friend_points(unit, LIST[FRIEND]), 2, win, 43, 0);"
+S3,module,decomp/s3/x017.c,2670,x017_page_class,0x0608BDA0,range,59,id,site,1,if (id <= 59) return id;
+S3,module,decomp/s3/x017.c,2714,x017_page_class,0x0608BDA0,call,x002_class_tier,class tier,accessor,1,t = x002_class_tier(face);
+S3,module,decomp/s3/x018.c,294,x018_member_row,,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,"x003_number(x002_nibble(id * 4), 2, win, 104, y);"
+S3,module,decomp/s3/x018.c,417,x018_promote,0x060883DC,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,v = ((x002_nibble(id * 4) + 1) & 3) | 8;
+S3,module,decomp/s3/x018.c,419,x018_promote,0x060883DC,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,v = (x002_nibble(id * 4) + 1) & 3;
+S3,module,decomp/s3/x018.c,420,x018_promote,0x060883DC,call,x002_nibble_set,force nibble set,accessor,0,"x002_nibble_set(id * 4, v);"
+S3,module,decomp/s3/x018.c,1246,op_byte,,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,0,return at & 0x80 ? (u8 *)0x06030FA0 + (at & 0x7F) : GS + 0xF0 + at;
+S3,module,decomp/s3/x019.c,102,x019_allies,0x060A0034,buffer,62,ids,site,0,"s16 ids[62], i, cnt, c, mid, unit, j;"
+S3,module,decomp/s3/x019.c,109,x019_allies,0x060A0034,call,x002_members,member list: buffer + mode,accessor,0,"cnt = x002_members(5, ids);"
+S3,module,decomp/s3/x019.c,111,x019_allies,0x060A0034,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,v = x002_nibble(ids[i] * 4);
+S3,module,decomp/s3/x019.c,149,x019_allies,0x060A0034,loop,59,j,site,0,for (j = 0; j <= 59; j++) {
+S3,module,decomp/s3/x019.c,246,x019_extra,0x060A06E8,call,x002_members,member list: buffer + mode,accessor,0,"cnt = (s16)x002_members(1, 0);"
+S3,module,decomp/s3/x019.c,340,x019_monsters,0x060A0A30,loop,59,j,site,1,for (j = 0; j <= 59; j++) {
+S3,module,decomp/s3/x019.c,385,x019_force2_count,0x060A0E68,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,if ((x002_nibble(id * 4) & 7) == 2) n++;
+S3,module,decomp/s3/x022.c,188,,,table,0x06075EE0,X022 cutscene sprite rows (28 x 60),site,0,"#define CHAR_SPRITES        0x06075EE0             /* 60 rows of 28 bytes: s16 id, s16 file, then {sector, size / 16}"
+S3,module,decomp/s3/x022.c,223,,,table,0x060765B0,X022 dialogue faces (12 x 300),site,0,"#define FACES               0x060765B0             /* faces 0-299: file, byte offset, bytes (file -1: none) */"
+S3,module,decomp/s3/x022.c,569,x022_join_force,0x060708C4,call,x002_nibble_set,force nibble set,accessor,0,"x002_nibble_set(chr << 2, GS[0x102]);"
+S3,module,decomp/s3/x022.c,571,x022_join_force,0x060708C4,call,x002_force_join,joins a character,accessor,0,x002_force_join(chr);
+S3,module,decomp/s3/x022.c,586,x022_join_force2,0x06070990,call,x002_force_join,joins a character,accessor,0,x002_force_join(a);
+S3,module,decomp/s3/x022.c,591,x022_join_force2,0x06070990,call,x002_force_join,joins a character,accessor,0,x002_force_join(b);
+S3,module,decomp/s3/x022.c,640,x022_give_item_to,0x06070B14,range,59,chr,check,0,if (chr > 59) {
+S3,module,decomp/s3/x022.c,1297,x022_load_char_sprites,0x06071D78,range,59,id,site,1,if ((u32)id > 59)
+S3,module,decomp/s3/x022.c,1299,x022_load_char_sprites,0x06071D78,loop,59,i,site,1,"for (row = (u8 *)CHAR_SPRITES, i = 0; i <= 59; i++, row += 28)"
+S3,module,decomp/s3/x022.c,1302,x022_load_char_sprites,0x06071D78,call,x002_class_tier,class tier,accessor,1,tier = x002_class_tier(id);
+S3,module,decomp/s3/x023.c,523,x023_held_by_any,0x06078ED8,loop,60,i,check,1,for (i = 0; i < 60; i++)
+S3,module,decomp/s3/x023.c,525,x023_held_by_any,0x06078ED8,range,60,i,check,1,return i != 60;
+S3,module,decomp/s3/x023.c,1759,x023_windows_init,0x0607B9D0,call,x002_members,member list: buffer + mode,accessor,0,"MEMBER_N = x002_members(0, MEMBERS);"
+S3,module,decomp/s3/x024.c,103,,,table,0x0028E1F4,X024 promotion table,site,0,"#define PROMO2              ((s8 *)0x0028E1F4)      /* the second promotions: {character, class, next class, 0} rows,"
+S3,module,decomp/s3/x024.c,605,x024_windows_init,0x0028CD8C,call,x002_members,member list: buffer + mode,accessor,0,"MEMBER_N = x002_members(0, MEMBERS);"
+S3,module,decomp/s3/x025.c,62,,,table,0x06079894,X025 FACE64 table,site,0,"#define FACE_ADDR           ((u32 *)0x06079894)     /* a character portrait's offset in its file, by (face file, id,"
+S3,module,decomp/s3/x025.c,153,x025_bookcase,0x06078058,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,if (!(x002_nibble(id * 4) & 7)) continue;
+S3,module,decomp/s3/x025.c,159,x025_bookcase,0x06078058,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,if (!(x002_nibble(id * 4) & 7)) continue;
+S3,module,decomp/s3/x025.c,160,x025_bookcase,0x06078058,call,x002_class_tier,class tier,accessor,0,if (x002_class_tier(id) <= 1) continue;
+S3,module,decomp/s3/x025.c,435,x025_portrait,0x06078AA0,call,x002_class_tier,class tier,accessor,1,off = FACE_ADDR[p * 4 + (t << 8) + x002_class_tier(p)];
+S3,module,decomp/s3/x026.c,183,,,table,0x0607EDC0,X026 FACE32 table (64 x 4),site,0,#define FACE_OFFS           ((s32 *)0x0607EDC0)     /* FACE32x's picture offsets: [64 characters][4 tiers] */
+S3,module,decomp/s3/x026.c,318,res_free,,call,x002_class_tier,class tier,accessor,0,if (FACE_OFFS[id * 4 + x002_class_tier(id)] > 0) s1st_text_free(FACE_HANDLE(f));
+S3,module,decomp/s3/x026.c,481,x026_lists,0x06078348,call,x002_members,member list: buffer + mode,accessor,1,"ACTIVE_N = x002_members(1, ACTIVE);"
+S3,module,decomp/s3/x026.c,483,x026_lists,0x06078348,call,x002_members,member list: buffer + mode,accessor,1,"RES_ALLN = x002_members(2, RES_ALL);"
+S3,module,decomp/s3/x026.c,485,x026_lists,0x06078348,call,x002_members,member list: buffer + mode,accessor,1,"RESERVE_N = x002_members(2, RESERVE);"
+S3,module,decomp/s3/x026.c,526,x026_faces_load,0x0607837C,call,x002_class_tier,class tier,accessor,0,tier = x002_class_tier(id);
+S3,module,decomp/s3/x026.c,538,x026_faces_load,0x0607837C,call,x002_class_tier,class tier,accessor,0,tier = x002_class_tier(id);
+S3,module,decomp/s3/x026.c,1008,x026_cell_draw,0x06079B78,call,x002_class_tier,class tier,accessor,0,else if (FACE_OFFS[id * 4 + x002_class_tier(id)] == -1)
+S3,module,decomp/s3/x026.c,1174,x026_close,0x0607A418,call,x002_class_tier,class tier,accessor,0,if (FACE_OFFS[id * 4 + x002_class_tier(id)] > 0) {
+S3,module,decomp/s3/x026.c,1188,x026_close,0x0607A418,call,x002_class_tier,class tier,accessor,0,if (FACE_OFFS[id * 4 + x002_class_tier(id)] > 0) {
+S3,module,decomp/s3/x026.c,1478,x026_alt_line,0x0607AF68,call,x002_nibble,force nibble (flag = 4 x id),accessor,0,s32 f = (s8)x002_nibble(id * 4);
+S3,module,decomp/s3/x026.c,1771,x026_depot_init,0x0607B9E8,call,x002_members,member list: buffer + mode,accessor,0,"MEMBER_N = x002_members(x002_flag(0x22E) ? 0 : 1, MEMBER_IDS);"
+S3,module,decomp/s3/x027.c,1068,x027_windows_init,0x0607A09C,call,x002_members,member list: buffer + mode,accessor,0,"MEMBER_N = x002_members(0, MEMBERS);"
+S3,module,decomp/s3/x027.c,1906,x027_choose,0x0607BC98,range,60,who,site,1,if (who < 60) {   /* Single Weapon: the member's weapon types shrink to the drawn one (worn and own-type tests alike) */
+S3,module,decomp/s3/x031.c,31,,,table,0x0604D7F4,X031 class rows (copy),site,0,"#define CLASS_ROWS          0x0604D7F4             /* 123-byte rows (+0 the character, -1 ends; +1 the class) */"
+S3,module,decomp/s3/x031.c,81,x031_new_game,0x0604C840,loop,59,i,site,1,for (i = 0; i <= 59; i++) {
+S3,module,decomp/s3/x031.c,141,x031_new_game,0x0604C840,call,x002_force_join,joins a character,accessor,1,x002_force_join(7);
+S3,module,decomp/s3/x031.c,142,x031_new_game,0x0604C840,call,x002_force_join,joins a character,accessor,1,x002_force_join(31);
+S3,module,decomp/s3/x031.c,143,x031_new_game,0x0604C840,call,x002_force_join,joins a character,accessor,1,x002_force_join(32);
+S3,module,decomp/s3/x031.c,144,x031_new_game,0x0604C840,call,x002_force_join,joins a character,accessor,1,x002_force_join(40);
+S3,module,decomp/s3/x031.c,145,x031_new_game,0x0604C840,call,x002_force_join,joins a character,accessor,1,x002_force_join(42);
+S3,module,decomp/s3/x031.c,158,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(0);
+S3,module,decomp/s3/x031.c,159,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(1);
+S3,module,decomp/s3/x031.c,160,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(2);
+S3,module,decomp/s3/x031.c,161,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(3);
+S3,module,decomp/s3/x031.c,162,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(5);
+S3,module,decomp/s3/x031.c,163,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(8);
+S3,module,decomp/s3/x031.c,164,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(9);
+S3,module,decomp/s3/x031.c,165,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(10);
+S3,module,decomp/s3/x031.c,166,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(18);
+S3,module,decomp/s3/x031.c,167,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(19);
+S3,module,decomp/s3/x031.c,189,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(20);
+S3,module,decomp/s3/x031.c,190,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(21);
+S3,module,decomp/s3/x031.c,191,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(22);
+S3,module,decomp/s3/x031.c,192,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(23);
+S3,module,decomp/s3/x031.c,193,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(27);
+S3,module,decomp/s3/x031.c,194,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(29);
+S3,module,decomp/s3/x031.c,196,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(36);
+S3,module,decomp/s3/x031.c,199,x031_earlier_force,0x0604CB18,call,x002_force_join,joins a character,accessor,0,x002_force_join(37);
+S3,module,decomp/s3/x032.c,169,,,table,0x06097844,X032 FACE32 table (64 x 4),site,0,#define FACES               ((u32 *)0x06097844)    /* the faces' offsets in the file at 0x002D0000: 64 characters by
+S3,module,decomp/s3/x032.c,645,x032_list,0x06088544,record,0xB0,,site,0,lead = base + s[0x10C] * 0xB0;
+S3,module,decomp/s3/x032.c,648,x032_list,0x06088544,record,0xB0,,site,0,lead = base + s[0x10C] * 0xB0;
+S3,module,decomp/s3/x032.c,682,x032_list,0x06088544,loop,59,c,site,0,"for (c = 0, p = base; c <= 59; c++, p += st) {"
+S3,module,decomp/s3/x032.c,684,x032_list,0x06088544,loop,59,c,site,0,"for (c = 0, p = base; c <= 59; c++, p += 0xB0) {"
+S3,module,decomp/s3/x032.c,777,x032_list,0x06088544,record,0xB0,,site,0,lead = s + 0x23F8 + s[0x10C] * 0xB0;
+S3,module,decomp/s3/x032.c,781,x032_list,0x06088544,record,0xB0,,site,0,lead = s + 0x23F8 + s[0x10C] * 0xB0;
+S3,module,decomp/s3/x032.c,785,x032_list,0x06088544,record,0xB0,,site,0,lead = s + 0x35D8 + s[0x10C] * 0xB0;
+S3,module,decomp/s3/x032.c,819,x032_list,0x06088544,loop,59,i,site,0,"for (i = 0; i <= 59 && s1st_04EA0(13, 0); i++)"
+S3,module,decomp/s3/x032.c,830,x032_list,0x06088544,loop,59,i,site,0,"for (i = 0; i <= 59 && s1st_04EA0(14, 0); i++)"
+S3,module,decomp/s3/x032.c,2758,x032_list,0x06088544,count,60,N x 60,site,0,m -= h * 60;
+S3,module,decomp/s3/x032.c,3679,x032_list,0x06088544,range,59,ch,site,0,if ((u32)ch > 59)
+S3,module,decomp/s3/x033.c,29,,,table,0x06079030,X033 class rows (0x7B x 142),site,0,"#define CLASS_ROWS          0x06079030             /* 123-byte rows (+0 the character, -1 ends; +1 the class) */"
+S3,module,decomp/s3/x033.c,30,,,table,0x0607D4E6,X033 start rows (0x20 x 59),site,0,"#define START_FORCE         0x0607D4E6             /* the new game's force: 32-byte entries (+0 the character, -1 ends) */"
+S3,module,decomp/s3/x033.c,88,x033_new_game,0x0607807C,loop,59,i,site,1,for (i = 0; i <= 59; i++) {
+S3,module,decomp/s3/x033.c,168,x033_new_game,0x0607807C,call,x002_force_join,joins a character,accessor,1,x002_force_join(7);
+S3,module,decomp/s3/x033.c,169,x033_new_game,0x0607807C,call,x002_force_join,joins a character,accessor,1,x002_force_join(31);
+S3,module,decomp/s3/x033.c,170,x033_new_game,0x0607807C,call,x002_force_join,joins a character,accessor,1,x002_force_join(32);
+S3,module,decomp/s3/x033.c,171,x033_new_game,0x0607807C,call,x002_force_join,joins a character,accessor,1,x002_force_join(40);
+S3,module,decomp/s3/x033.c,172,x033_new_game,0x0607807C,call,x002_force_join,joins a character,accessor,1,x002_force_join(42);
+S3,module,decomp/s3/x033.c,185,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(0);
+S3,module,decomp/s3/x033.c,186,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(1);
+S3,module,decomp/s3/x033.c,187,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(2);
+S3,module,decomp/s3/x033.c,188,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(3);
+S3,module,decomp/s3/x033.c,189,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(5);
+S3,module,decomp/s3/x033.c,190,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(8);
+S3,module,decomp/s3/x033.c,191,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(9);
+S3,module,decomp/s3/x033.c,192,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(10);
+S3,module,decomp/s3/x033.c,193,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(18);
+S3,module,decomp/s3/x033.c,194,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(19);
+S3,module,decomp/s3/x033.c,216,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(20);
+S3,module,decomp/s3/x033.c,217,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(21);
+S3,module,decomp/s3/x033.c,218,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(22);
+S3,module,decomp/s3/x033.c,219,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(23);
+S3,module,decomp/s3/x033.c,220,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(27);
+S3,module,decomp/s3/x033.c,221,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(29);
+S3,module,decomp/s3/x033.c,223,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(36);
+S3,module,decomp/s3/x033.c,226,x033_earlier_force,0x06078354,call,x002_force_join,joins a character,accessor,0,x002_force_join(37);
+S3,module,decomp/s3/x039.c,557,,,table,0x0605DCD0,X007 unit object table (192 slots),site,0,#define TS_UNIT_OBJ         ((u8 **)0x0605DCD0)    /* X007's units' objects by id */
+S3,module,decomp/s3/x044.c,3040,x044_model_of_unit,0x0607CB18,range,59,unit,check,1,if (unit > 59)
+S3,module,decomp/s3/x044.c,3095,x044_pack,0x0607CC74,table,0x0607E304,X044 menu models (12 x 59),site,0,e = (u8 *)0x0607E304 + n * 12;
+S3,module,decomp/s3/x044.c,3097,x044_pack,0x0607CC74,table,0x0607E304,X044 menu models (12 x 59),site,0,e = (u8 *)0x0607E304;
+S3,module,decomp/s3/x046.c,1356,x046_action_test,0x06041950,call,x002_nibble_set,force nibble set,accessor,0,"x002_nibble_set(MEMS16(SIDE0 + 68) * 4, 1);"
+S3,module,decomp/s3/x046.c,1358,x046_action_test,0x06041950,call,x002_nibble_set,force nibble set,accessor,0,"x002_nibble_set(MEMS16(SIDE1 + 68) * 4, 1);"
+S3,effect,decomp/s3/effect/e07.c,278,e07_main_task,0x0604BAC4,range,60,t,check,0,if (t > 60)
+S3,effect,decomp/s3/effect/e09.c,70,e09_shards_init,0x0604B398,buffer,64,tex,check,0,s8 tex[64];
+S3,effect,decomp/s3/effect/e11.c,143,e11_debris_init,0x0604B3AC,buffer,64,tex,check,0,u8 tex[64];
+S3,effect,decomp/s3/effect/e18.c,171,e18_main_task,0x0604BAC4,range,60,n,check,0,if (n > 60)
+S3,effect,decomp/s3/effect/e19.c,31,,,table,0x0604D7F4,X031 class rows (copy),site,0,"#define E19_V           ((s32 *)0x0604D7F4)         /* the creature's place (x, y, z): z flies in */"
+S3,effect,decomp/s3/effect/e27.c,486,e27_main_task,0x0604BB80,range,60,v->cast_t,check,0,if (++v->cast_t > 60) {
+S3,effect,decomp/s3/effect/e28.c,59,e28_shards_init,0x0604B864,buffer,64,tex,check,0,s8 tex[64];
+S3,effect,decomp/s3/effect/e31.c,372,e31_sparks_init,0x0604BE20,buffer,64,t,check,0,s8 t[64];
+S3,effect,decomp/s3/effect/e33.c,141,e33_debris_init,0x0604B8D8,buffer,64,tex,check,0,u8 tex[64];
+S3,effect,decomp/s3/effect/e34.c,177,e34_sparks_init,0x0604B7DC,buffer,64,t,check,0,s8 t[64];
+S3,effect,decomp/s3/effect/e36.c,89,e36_shards_init,0x0604B398,buffer,64,tex,check,0,s8 tex[64];
+S3,effect,decomp/s3/effect/e37.c,406,e37_main_task,0x0604C0B0,range,60,e->timer,check,0,if (e->timer == 60) {
+S3,effect,decomp/s3/effect/e42.c,78,e42_main_task,0x0604B6FC,range,59,e->t,check,0,if (!e->hits && e->t <= 59)
+S3,effect,decomp/s3/effect/e42.c,80,e42_main_task,0x0604B6FC,range,59,e->after,check,0,if (++e->after > 59) {
+S3,effect,decomp/s3/effect/e44.c,357,e44_main_task,0x0604BC30,range,60,t,check,0,if (t > 60) {
+S3,effect,decomp/s3/effect/e54.c,97,e54_debris_init,0x0604B3AC,buffer,64,tex,check,0,u8 tex[64];
+S3,effect,decomp/s3/effect/e57.c,984,e57_main_task,0x0604CB1C,range,60,E57_CNT,check,0,if (E57_CNT == 60) {
+S3,effect,decomp/s3/effect/e58.c,79,e58_objects,0x0604BA34,buffer,64,buf,check,0,u8 buf[64];
+S3,effect,decomp/s3/effect/e59.c,300,e59_main_task,0x0604BA3C,range,60,E59_T,check,0,if (E59_T == 60) {
+S3,effect,decomp/s3/effect/e60.c,274,e60_main_task,0x0604B7CC,range,60,E60V->timer,check,0,if (E60V->timer == 60) {
+S3,effect,decomp/s3/effect/e61.c,564,e61_main_task,0x0604C6F8,range,60,c2,check,0,if (c2 == 60) {
+S3,effect,decomp/s3/effect/lib_effect.c,20,,,buffer,64,ef_ramp_grey,check,0,"LIBSYM(E06, 0x0604CD04) extern u16 ef_ramp_grey[64];            /* two colour ramps (x014_ramp_set) */"
+S3,effect,decomp/s3/effect/lib_effect.c,52,,,buffer,64,ef_cram_hi,check,0,"LIBSYM(E06, 0x0604D358) extern u16 ef_cram_hi[64];              /* (its +0x100: CRAM 0x25F00900) */"
+S3,effect,decomp/s3/effect/lib_effect.c,53,,,buffer,64,ef_cram_top,check,0,"LIBSYM(E06, 0x0604D3D8) extern u16 ef_cram_top[64];             /* (its +0x180: CRAM 0x25F00980) */"
+S3,effect,decomp/s3/effect/lib_effect.c,298,LIB,,buffer,64,zero,check,1,u32 zero[64];
+S3,effect,decomp/s3/effect/lib_fx.c,1051,,,buffer,64,fx_ring2_pts,check,0,"LIBSYM(E07, 0x0604CDA0) extern s32 fx_ring2_pts[64][3];        /* 32 x 2 points */"
+S3,effect,decomp/s3/effect/lib_fx.c,1689,,,buffer,64,fx_chain_pts,check,0,"LIBSYM(E04, 0x0604FE30) extern s32 fx_chain_pts[64][3];"
+S3,effect,decomp/s3/effect/lib_fx.c,2219,,,buffer,64,fx_gust_ang,check,0,"LIBSYM(E54, 0x0604CA14) extern s16 fx_gust_ang[64];            /* each gust's heading */"
+S3,effect,decomp/s3/effect/lib_fx.c,2608,,,buffer,64,fx_ramp2,check,0,"LIBSYM(E45, 0x0604C8D0) extern u16 fx_ramp2[64];                /* two colour ramps (x014_ramp_set) */"
+S3,scene,decomp/s3/scenes/lib_battle1.c,716,LIB,,buffer,62,ids,site,1,s16 ids[62];
+S3,scene,decomp/s3/scenes/lib_battle1.c,842,LIB,,loop,59,u,site,1,for (u = 0; u <= 59; u++) {
+S3,scene,decomp/s3/scenes/lib_battle1.c,1118,LIB,,buffer,74,ids,site,1,s16 ids[74];
+S3,scene,decomp/s3/scenes/lib_battle2.c,254,LIB,,buffer,74,list,check,1,"s16 list[74], n, i, k;"
+S3,scene,decomp/s3/scenes/lib_battle2.c,951,LIB,,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/lib_battle2.c,990,LIB,,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/lib_battle2.c,1029,LIB,,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/lib_battle2.c,1109,LIB,,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/lib_battle2.c,1237,LIB,,loop,59,k,check,1,for (k = 0; k <= 59; k++) {
+S3,scene,decomp/s3/scenes/lib_scn01.c,421,,,buffer,62,list_,check,0,"s16 list_[62]; s32 price_, none_ = 0, n_, k_, slot_, item_, idx_, got_ = 0, who_; \"
+S3,scene,decomp/s3/scenes/lib_scn02.c,531,LIB,,buffer,74,found,site,1,s16 found[74];
+S3,scene,decomp/s3/scenes/lib_scn03.c,360,LIB,,buffer,74,ally,check,1,"s16 ally[74], other[74];"
+S3,scene,decomp/s3/scenes/lib_scn04.c,418,LIB,,buffer,76,list,check,1,"s16 list[76], n, id, k, i;"
+S3,scene,decomp/s3/scenes/lib_scn06.c,582,LIB,,loop,59,k,check,1,for (k = 0; k <= 59; k++) {
+S3,scene,decomp/s3/scenes/lib_scn07.c,232,LIB,,loop,59,k,check,1,for (k = 0; k <= 59; k = (s16)(k + 1)) {
+S3,scene,decomp/s3/scenes/lib_scn07.c,355,LIB,,loop,59,u,check,1,for (u = 0; u <= 59; u++) {
+S3,scene,decomp/s3/scenes/lib_scnpipe.c,3773,,,table,0x0606255C,HQ sprite rows (28 x 60),site,0,"LIBSYM(X1DORA, 0x0606255C) extern u8 scs_dora_0606255C[];"
+S3,scene,decomp/s3/scenes/lib_town1.c,74,,,table,0x0606255C,HQ sprite rows (28 x 60),site,0,"LIBSYM(X1ASPI_H, 0x0606255C) extern const u8 sc_hq_sprites[];             /* 60 x 28: s16 character, s16 file,"
+S3,scene,decomp/s3/scenes/lib_town1.c,98,,,loop,59,k,check,0,"for (k = 0; k <= 59; k++, p_ += 24) { \"
+S3,scene,decomp/s3/scenes/lib_town1.c,105,,,range,59,m_,check,0,while (MEMS16(e_) != (id)) { e_ += 28; if (++m_ > 59) break; } \
+S3,scene,decomp/s3/scenes/lib_town1.c,211,LIB,,buffer,62,ids,check,1,s16 ids[62];
+S3,scene,decomp/s3/scenes/lib_town1.c,282,LIB,,buffer,62,ids,check,1,s16 ids[62];
+S3,scene,decomp/s3/scenes/lib_town1.c,353,LIB,,buffer,62,ids,check,1,s16 ids[62];
+S3,scene,decomp/s3/scenes/lib_town1.c,371,LIB,,buffer,62,ids,check,1,s16 ids[62];
+S3,scene,decomp/s3/scenes/lib_town1.c,617,LIB,,buffer,60,ids,check,1,s16 ids[60];
+S3,scene,decomp/s3/scenes/lib_town1.c,622,LIB,,loop,59,i,check,1,for (i = 0; i <= 59; i++)
+S3,scene,decomp/s3/scenes/lib_town1.c,636,LIB,,range,59,k,check,1,if (k > 59)
+S3,scene,decomp/s3/scenes/lib_town1.c,651,LIB,,loop,59,i,check,1,for (i = 0; i <= 59; i++)
+S3,scene,decomp/s3/scenes/lib_town1.c,691,LIB,,range,59,k,check,1,if (k > 59)
+S3,scene,decomp/s3/scenes/lib_town3.c,38,,,table,0x060B2000,X013 level-up snapshot (120 entries),site,0,#define CORNER_MAP          0x060B2000              /* 4 bytes per cell */
+S3,scene,decomp/s3/scenes/lib_xdisc.c,315,LIB,,loop,59,k,check,1,for (k = 0; k <= 59; k = (s16)(k + 1)) {
+S3,scene,decomp/s3/scenes/x1boro.c,724,f_0605F29C,,range,0x3c,iVar5,check,0,} while (iVar5 < 0x3c);
+S3,scene,decomp/s3/scenes/x1btl301.c,23,btl301_say_60,0x0605E2BC,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl301.c,51,btl301_far_units,0x0605E368,range,60,unit,site,1,if (unit == 60 || MEM8(x002_get_unit_record(unit) + 0x98) != 3)
+S3,scene,decomp/s3/scenes/x1btl302.c,16,btl302_say_60,0x0605E2A4,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl303.c,584,btl303_gate_units,0x06061A84,buffer,74,other,site,1,"s16 other[74], found[74];"
+S3,scene,decomp/s3/scenes/x1btl305.c,94,b305_leader_line,0x0605E3A0,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl305.c,120,b305_terrain_line,0x0605E3F8,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl305.c,785,b305_seal,0x0605FB3C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl305.c,787,b305_seal,0x0605FB3C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl305.c,789,b305_seal,0x0605FB3C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl306.c,101,b306_start,0x0605E224,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl306.c,381,b306_flight,0x0605E8AC,range,60,GROWL,check,0,if (!GROWL && ++GROWL > 60)
+S3,scene,decomp/s3/scenes/x1btl307.c,108,b307_leader_line,0x0605E3BC,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl307.c,678,b307_joins,0x0605F88C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl307.c,682,b307_joins,0x0605F88C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl307.c,686,b307_joins,0x0605F88C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl307.c,693,b307_joins,0x0605F88C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl308.c,108,b308_leader_line,0x0605E354,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl308.c,621,b308_targets,0x06060AD8,loop,59,i,site,0,for (i = 0; i <= 59; i++) {
+S3,scene,decomp/s3/scenes/x1btl308.c,631,b308_targets,0x06060AD8,loop,59,i,site,0,for (i = 0; i <= 59; i++) {
+S3,scene,decomp/s3/scenes/x1btl308.c,646,b308_guard_flags,0x06060CE0,buffer,74,fallen,site,0,s16 fallen[74];
+S3,scene,decomp/s3/scenes/x1btl308.c,686,b308_weakest_hero,0x06060E30,buffer,74,ids,site,0,"s16 ids[74], hp[74];"
+S3,scene,decomp/s3/scenes/x1btl308.c,693,b308_weakest_hero,0x06060E30,loop,59,i,site,0,for (i = 0; i <= 59; i++) {
+S3,scene,decomp/s3/scenes/x1btl309.c,441,btl309_say_9a2,0x0605F078,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl309.c,501,btl309_ai,0x06060604,buffer,74,list,site,0,"s16 list[74], n, i;"
+S3,scene,decomp/s3/scenes/x1btl309.c,772,btl309_drop_outside,0x06061748,buffer,74,in_a,check,0,"s16 in_a[74], in_b[74], na, nb, k, j;"
+S3,scene,decomp/s3/scenes/x1btl310.c,157,btl310_after_action,0x0605E300,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl310.c,213,btl310_say_slot14,0x0605E5C4,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl310.c,485,btl310_gate_open,0x0605F0E4,buffer,60,list,site,1,s16 list[60];
+S3,scene,decomp/s3/scenes/x1btl310.c,496,btl310_gate_open,0x0605F0E4,loop,59,k,site,1,for (k = 0; k <= 59; k++) {
+S3,scene,decomp/s3/scenes/x1btl310.c,700,btl310_gate,0x0605F77C,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl310.c,701,btl310_gate,0x0605F77C,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl310.c,780,btl310_mark_units,0x0605FB78,range,60,id,site,1,if (id == 60)
+S3,scene,decomp/s3/scenes/x1btl310.c,1029,btl310_after_gate,0x0606076C,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+S3,scene,decomp/s3/scenes/x1btl310.c,1186,btl310_unit_list,0x060634E0,buffer,74,list,site,1,"s16 list[74], n, k, i, j, who;"
+S3,scene,decomp/s3/scenes/x1btl310.c,1236,btl310_side_units,0x060636BC,buffer,62,list,site,1,"s16 list[62], n, k = 0, i, id;"
+S3,scene,decomp/s3/scenes/x1btl311.c,120,btl311_say_slot14,0x0605E490,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl312.c,156,btl312_say_slot14,0x0605E664,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl312.c,172,btl312_entrance,0x0605E6D4,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl313.c,386,s313_unit_list,0x06061434,buffer,62,list,site,0,s16 list[62];
+S3,scene,decomp/s3/scenes/x1btl314.c,524,s314_leader_says,0x0605F3DC,speaker,60,x022_say,site,0,"x022_say(60, S314_PFLAGS);"
+S3,scene,decomp/s3/scenes/x1btl315.c,46,s315_leader_says,0x0605E2B4,speaker,60,x022_say,site,1,"x022_say(60, S315_PFLAGS);"
+S3,scene,decomp/s3/scenes/x1btl315.c,74,s315_free_cell,0x0605E3A4,range,59,i,site,1,u8 *rec = (u8 *)x002_get_unit_record(i > 59 ? i + 68 : i);
+S3,scene,decomp/s3/scenes/x1btl317.c,470,s317_jubei_joins,0x0605EDB4,speaker,60,x022_say,site,0,"x022_say(60, PF);"
+S3,scene,decomp/s3/scenes/x1btl317.c,478,s317_jubei_joins,0x0605EDB4,speaker,60,x022_say,site,0,"x022_say(60, PF);"
+S3,scene,decomp/s3/scenes/x1btl317.c,485,s317_jubei_joins,0x0605EDB4,speaker,60,x022_say,site,0,"x022_say(60, PF);"
+S3,scene,decomp/s3/scenes/x1btl317.c,510,,,range,60,id,check,0,if (id == JUBEI || id == 60)                                        \
+S3,scene,decomp/s3/scenes/x1btl317.c,557,s317_jubei_leaves,0x0605EF60,speaker,60,x022_say,site,0,"x022_say(60, PF);"
+S3,scene,decomp/s3/scenes/x1btl317.c,976,s317_closing,0x060608C0,speaker,60,x022_say,site,0,"x022_say(60, PF);"
+S3,scene,decomp/s3/scenes/x1btl318.c,240,s318_cell_free,0x0605E9D0,buffer,62,list,site,0,s16 list[62];
+S3,scene,decomp/s3/scenes/x1btl318.c,253,s318_cell_free,0x0605E9D0,loop,59,k,site,0,"for (k = 0, id = 0x80; k <= 59; k++, id++) {"
+S3,scene,decomp/s3/scenes/x1btl318.c,296,s318_leader_says,0x0605EC0C,speaker,60,x022_say,site,0,"x022_say(60, S318_PFLAGS);"
+S3,scene,decomp/s3/scenes/x1btl319.c,146,hdr_14,0x0605E508,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl319.c,165,hdr_leader_at_entrance,0x0605E544,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl319.c,276,find_free_cell,0x0605EC84,buffer,62,force,site,1,s16 force[62];
+S3,scene,decomp/s3/scenes/x1btl319.c,509,guard_meets,0x0605F5B0,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl319.c,529,guard_check,0x0605F79C,range,59,unit,site,1,if (unit > 59)
+S3,scene,decomp/s3/scenes/x1btl319.c,591,hook_arrival,0x06060EAC,buffer,74,list,site,1,"s16 list[74], n, k;"
+S3,scene,decomp/s3/scenes/x1btl320.c,110,hdr_14,0x0605E4F4,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl320.c,146,,,loop,59,i,check,0,for (i = 8; i <= 59; i++) { \
+S3,scene,decomp/s3/scenes/x1btl320.c,162,hook_ai,0x06061198,buffer,74,list,site,0,"s16 list[74], x, y, n, i, base;"
+S3,scene,decomp/s3/scenes/x1btl320.c,317,,,loop,59,k,check,0,for (k = 0; k <= 59; k++) { \
+S3,scene,decomp/s3/scenes/x1btl320.c,331,plan_move,0x06061A14,buffer,74,list,site,0,"s16 list[74], n, k, d;"
+S3,scene,decomp/s3/scenes/x1btl321.c,86,hdr_14,0x0605E2AC,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl322.c,61,hdr_14,0x0605E328,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl323.c,293,hdr_after_action,0x0605EAFC,range,60,unit,check,1,if (GS[0x101] == 4 && unit <= 60)
+S3,scene,decomp/s3/scenes/x1btl323.c,528,hdr_14,0x0605F3AC,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl323.c,544,hdr_leader_at_entrance,0x0605F3E8,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl323.c,649,guards_meet,0x0605F588,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl323.c,784,hook_targets,0x060617D8,buffer,74,found,site,1,"s16 found[74], n = 0, u, k, band;"
+S3,scene,decomp/s3/scenes/x1btl324.c,73,hdr_14,0x0605E320,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl324.c,171,hook_deployed,0x0605FBF4,buffer,60,list,site,1,"s16 list[60], k, n;"
+S3,scene,decomp/s3/scenes/x1btl324.c,173,hook_deployed,0x0605FBF4,loop,59,k,site,1,for (k = 0; k <= 59; k++)
+S3,scene,decomp/s3/scenes/x1btl324.c,193,hook_units,0x0605FECC,buffer,60,list,check,1,"s16 list[60], cand[60], n, m, k, c;"
+S3,scene,decomp/s3/scenes/x1btl324.c,242,possessed_sort,0x06060124,buffer,60,key,site,1,"s16 key[60], k;"
+S3,scene,decomp/s3/scenes/x1btl325.c,112,hdr_14,0x0605E318,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl325.c,284,quake_check,0x0605E900,range,60,u,check,0,if (u != 60 && crush(u)) {
+S3,scene,decomp/s3/scenes/x1btl325.c,381,crush,0x0605EEA0,range,60,u,site,0,if (u == 60)
+S3,scene,decomp/s3/scenes/x1btl325.c,403,heart_opens,0x0605F174,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl325.c,410,heart_opens,0x0605F174,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl325.c,420,heart_opens,0x0605F174,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl325.c,432,heart_opens,0x0605F174,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl326.c,172,battle_end_words,0x0605E6A8,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl326.c,308,floor_drop,0x0605EB00,loop,59,u,check,0,for (u = 0; u <= 59; u++)
+S3,scene,decomp/s3/scenes/x1btl326.c,320,say_99d,0x0605EC6C,speaker,60,x022_say,site,0,"return x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl326.c,426,talk,0x0605ECA0,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl326.c,560,spark_object,0x0605F64C,range,59,r,check,0,if (r > 59)
+S3,scene,decomp/s3/scenes/x1btl327.c,118,battle_end_words,0x0605E400,speaker,60,x022_say,site,1,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl327.c,193,members_place,0x06061678,buffer,60,ids,check,1,s16 ids[60];
+S3,scene,decomp/s3/scenes/x1btl327.c,196,members_place,0x06061678,loop,59,k,check,1,for (k = 0; k <= 59; k = (s16)(k + 1))
+S3,scene,decomp/s3/scenes/x1btl327.c,245,deploy_list,0x060619C4,buffer,60,mem,check,1,"s16 mem[60], slot[60];"
+S3,scene,decomp/s3/scenes/x1btl327.c,268,deploy_list,0x060619C4,loop,59,i,check,1,for (i = 0; i <= 59; i = (s16)(i + 1))
+S3,scene,decomp/s3/scenes/x1btl327.c,354,sort_by_level,0x06061E60,buffer,60,lv,check,1,s16 lv[60];
+S3,scene,decomp/s3/scenes/x1btl327.c,366,pick,0x06061EFC,buffer,60,found,check,1,"s16 found[60], lv[60];"
+S3,scene,decomp/s3/scenes/x1btl328.c,396,battle_end_words,0x0605EA20,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl328.c,1143,deploy_after,0x06062AF8,loop,59,k,check,0,for (k = 0; k <= 59; k = (s16)(k + 1))
+S3,scene,decomp/s3/scenes/x1btl328.c,1156,,,buffer,74,ids_,check,0,s16 ids_[74];                                                                                               \
+S3,scene,decomp/s3/scenes/x1btl328.c,1365,ai_front3,0x06063108,buffer,74,ids,check,0,"s16 ids[74], hx, hy;"
+S3,scene,decomp/s3/scenes/x1btl329.c,212,battle_end_words,0x0605E59C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl329.c,399,turn_80_cut,0x0605EC5C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl329.c,401,turn_80_cut,0x0605EC5C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl329.c,419,turn_80_cut,0x0605EC5C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl329.c,508,,,speaker,60,x022_say,site,0,"x022_say(60, 0x80);                                                                                         \"
+S3,scene,decomp/s3/scenes/x1btl329.c,601,freed_88_cut,0x0605F49C,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl329.c,658,hold_88_cut,0x0605F7A0,speaker,60,x022_say,site,0,"x022_say(60, 0x80);"
+S3,scene,decomp/s3/scenes/x1btl329.c,893,ai_boss,0x060616F8,buffer,74,ring,check,0,"s16 ring[74], cross[74];"
+S3,scene,decomp/s3/scenes/x1btl331.c,19,ai_hook,0x06060ACC,buffer,74,near,check,0,s16 near[74];
+S3,scene,decomp/s3/scenes/x1btl331.c,54,monsters_boost,0x06060C44,loop,59,k,check,0,for (k = 0; k <= 59; k = (s16)(k + 1)) {
+S3,scene,decomp/s3/scenes/x1btl333.c,14,monsters_boost,0x06060B10,loop,59,k,check,0,for (k = 0; k <= 59; k = (s16)(k + 1)) {
+S3,scene,decomp/s3/scenes/x1btl334.c,14,monsters_boost,0x06060B10,loop,59,k,check,0,for (k = 0; k <= 59; k = (s16)(k + 1)) {
+S3,scene,decomp/s3/scenes/x1btl335.c,26,f_06060B10,0x06060B10,range,0x3c,i,site,0,} while (i < 0x3c);
+S3,scene,decomp/s3/scenes/x1btl336.c,26,f_06060B10,0x06060B10,range,0x3c,i,site,0,} while (i < 0x3c);
+S3,scene,decomp/s3/scenes/x1btl338.c,14,f_06060B10,0x06060B10,loop,59,k,site,0,for (k = 0; k <= 59; k++) {
+S3,scene,decomp/s3/scenes/x1btl339.c,27,f_06060B10,0x06060B10,range,0x3c,sVar1,site,0,} while (sVar1 < 0x3c);
+S3,scene,decomp/s3/scenes/x1btl99.c,162,f_0605E230,0x0605E230,range,0x3c,iVar2,check,1,} while (iVar2 < 0x3c);
+S3,scene,decomp/s3/scenes/x1d_san.c,478,f_0605EB20,0x0605EB20,loop,59,z,check,0,for (z = 4; z <= 59; z++) {
+S3,scene,decomp/s3/scenes/x1d_san.c,479,f_0605EB20,0x0605EB20,loop,59,x,check,0,for (x = 4; x <= 59; x++) {
+S3,scene,decomp/s3/scenes/x1dora.c,1114,f_0606036C,0x0606036C,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x2f);
+S3,scene,decomp/s3/scenes/x1dream.c,1004,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) { x002_force_join(4); x002_flag_clear(0x413); }
+S3,scene,decomp/s3/scenes/x1dream.c,1010,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x24);
+S3,scene,decomp/s3/scenes/x1dream.c,1014,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x25);
+S3,scene,decomp/s3/scenes/x1dream.c,1022,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(6);
+S3,scene,decomp/s3/scenes/x1dream.c,1034,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) { x002_force_join(0xb); fn = x002_flag_set; }
+S3,scene,decomp/s3/scenes/x1dream.c,1040,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xb);
+S3,scene,decomp/s3/scenes/x1dream.c,1045,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0xd);
+S3,scene,decomp/s3/scenes/x1dream.c,1058,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xe);
+S3,scene,decomp/s3/scenes/x1dream.c,1069,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0xf);
+S3,scene,decomp/s3/scenes/x1dream.c,1074,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x10);
+S3,scene,decomp/s3/scenes/x1dream.c,1079,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x11);
+S3,scene,decomp/s3/scenes/x1dream.c,1092,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x18);
+S3,scene,decomp/s3/scenes/x1dream.c,1094,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x19);
+S3,scene,decomp/s3/scenes/x1dream.c,1102,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x1a);
+S3,scene,decomp/s3/scenes/x1dream.c,1108,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x1c);
+S3,scene,decomp/s3/scenes/x1dream.c,1113,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x1e);
+S3,scene,decomp/s3/scenes/x1dream.c,1122,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x21);
+S3,scene,decomp/s3/scenes/x1dream.c,1133,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x22);
+S3,scene,decomp/s3/scenes/x1dream.c,1136,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x23);
+S3,scene,decomp/s3/scenes/x1dream.c,1141,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x26);
+S3,scene,decomp/s3/scenes/x1dream.c,1144,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x27);
+S3,scene,decomp/s3/scenes/x1gl_bar.c,64,f_0605E15C,0x0605E15C,table,0x0606255C,HQ sprite rows (28 x 60),site,0,"f_0605F4F8(0x86,0x606255c);"
+S3,scene,decomp/s3/scenes/x1gl_bar.c,83,f_0605E1E0,0x0605E1E0,table,0x0606255C,HQ sprite rows (28 x 60),site,0,"f_0605F4F8(0x88,0x606255c);"
+S3,scene,decomp/s3/scenes/x1higasi.c,659,f_0605F714,0x0605F714,range,0x3c,iVar2,site,1,} while (iVar2 < 0x3c);
+S3,scene,decomp/s3/scenes/x1kansho.c,147,f_0605E530,0x0605E530,range,0x3c,iVar2,check,1,} while (iVar2 < 0x3c);
+S3,scene,decomp/s3/scenes/x1kansho.c,1057,f_0605E248,0x0605E248,range,0x3c,iVar9,check,1,} while (iVar9 < 0x3c);
+S3,scene,decomp/s3/scenes/x1kansho.c,1095,f_0605E248,0x0605E248,range,0x3c,iVar6,check,1,} while (iVar6 < 0x3c);
+S3,scene,decomp/s3/scenes/x1kansho.c,1096,f_0605E248,0x0605E248,range,0x3c,iVar6,check,1,"if ((iVar6 < 0x3c) && (iVar6 = x005_sprite_get_entry(uVar4), iVar6 == 0)) {"
+S3,scene,decomp/s3/scenes/x1kansho.c,1097,f_0605E248,0x0605E248,table,0x060619C8,X1KANSHO sprite rows,site,1,psVar8 = (short *)0x60619c8;
+S3,scene,decomp/s3/scenes/x1kansho.c,1103,f_0605E248,0x0605E248,range,0x3c,iVar6,check,1,} while (iVar6 < 0x3c);
+S3,scene,decomp/s3/scenes/x1kansho.c,1199,f_0605E574,0x0605E574,range,0x3c,iVar6,check,1,} while (iVar6 < 0x3c);
+S3,scene,decomp/s3/scenes/x1kansho.c,1200,f_0605E574,0x0605E574,range,0x3c,iVar6,check,1,"if ((iVar6 < 0x3c) && (iVar6 = x005_sprite_get_entry(uVar4), iVar6 == 0)) {"
+S3,scene,decomp/s3/scenes/x1kansho.c,1201,f_0605E574,0x0605E574,table,0x060619C8,X1KANSHO sprite rows,site,1,psVar12 = (short *)0x60619c8;
+S3,scene,decomp/s3/scenes/x1kansho.c,1207,f_0605E574,0x0605E574,range,0x3c,iVar6,check,1,} while (iVar6 < 0x3c);
+S3,scene,decomp/s3/scenes/x1kuniei.c,765,f_0605F774,0x0605F774,range,0x3c,iVar2,site,1,} while (iVar2 < 0x3c);
+S3,scene,decomp/s3/scenes/x1lemo3j.c,156,f_0605E320,0x0605E320,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x3a);
+S3,scene,decomp/s3/scenes/x1maya2.c,895,f_060617D8,0x060617D8,table,0x060B2000,X013 level-up snapshot (120 entries),site,0,puVar8 = (undefined1 *)(iVar2 * 4 + 0x60b2000);
+S3,scene,decomp/s3/scenes/x1maya2.c,898,f_060617D8,0x060617D8,table,0x060B2000,X013 level-up snapshot (120 entries),site,0,puVar5 = (undefined1 *)(iVar3 * 4 + 0x60b2000);
+S3,scene,decomp/s3/scenes/x1nisi.c,392,f_0605F4DC,0x0605F4DC,range,0x3c,iVar2,site,1,} while (iVar2 < 0x3c);
+S1,scene,decomp/s1/scenes/lib_scnpipe_s1.c,223,LIB,,range,0x3c,iVar8,check,1,} while (iVar8 < 0x3c);
+S1,scene,decomp/s1/scenes/lib_scnpipe_s1.c,244,LIB,,range,0x3c,iVar3,check,1,} while (iVar3 < 0x3c);
+S1,scene,decomp/s1/scenes/lib_scnpipe_s1.c,245,LIB,,range,0x3c,iVar3,check,1,if (iVar3 < 0x3c) {
+S1,scene,decomp/s1/scenes/lib_scnpipe_s1.c,551,LIB,,buffer,62,ids,check,1,short ids[62];
+S1,scene,decomp/s1/scenes/lib_scnpipe_s1.c,2143,LIB,,range,0x3c,iVar2,check,1,} while (iVar2 < 0x3c);
+S1,scene,decomp/s1/scenes/lib_scnpipe_s1.c,4815,LIB,,range,0x3c,iVar2,check,1,} while (iVar2 < 0x3c);
+S1,scene,decomp/s1/scenes/lib_scnpipe_s1.c,10126,LIB,,buffer,74,pipe_frame,check,1,"u32 pipe_frame[74];   /* 296 bytes as the prologue: list at 0, list2 at +0x90, counts at +0x120/+0x122, unit at +0x124 */"
+S1,scene,decomp/s1/scenes/lib_scnpipe_s1.c,11083,LIB,,table,0x060B2000,X013 level-up snapshot (120 entries),site,1,puVar3 = (gh_undefined1 *)(((0x3f - *psVar9) * 0x40 + (int)*psVar11) * 4 + 0x60b2000);
+S1,scene,decomp/s1/scenes/x1bochi.c,461,f_0605E08C,0x0605E08C,call,x002_force_join,joins a character,accessor,0,x002_force_join(7);
+S1,scene,decomp/s1/scenes/x1btl115.c,64,f_0605E3F8,0x0605E3F8,range,0x3c,param_1,site,1,"if ((param_1 < 0x3c) && (iVar1 = x002_get_unit_record(param_1), *(char *)(iVar1 + 0x97) == '\0'))"
+S1,scene,decomp/s1/scenes/x1btl127.c,145,f_0605E27C,0x0605E27C,range,0x3c,iVar1,site,1,} while (iVar1 < 0x3c);
+S1,scene,decomp/s1/scenes/x1btl127.c,163,f_0605E27C,0x0605E27C,range,0x3c,iVar1,site,1,} while (iVar1 < 0x3c);
+S1,scene,decomp/s1/scenes/x1btl128.c,1141,f_0605F0B0,0x0605F0B0,range,0x3c,sVar1,check,0,if (sVar1 < 0x3c) {
+S1,scene,decomp/s1/scenes/x1btl128.c,1411,f_0605F758,0x0605F758,range,0x3c,iVar2,site,0,} while (iVar2 < 0x3c);
+S1,scene,decomp/s1/scenes/x1dam.c,50,f_0605E0C0,0x0605E0C0,range,0x3c,iVar5,check,0,} while (iVar5 < 0x3c);
+S1,scene,decomp/s1/scenes/x1dam.c,53,f_0605E0C0,0x0605E0C0,range,0x3c,iVar5,check,0,if (iVar5 < 0x3c) {
+S1,scene,decomp/s1/scenes/x1dam.c,66,f_0605E0C0,0x0605E0C0,range,0x3c,iVar5,check,0,} while (iVar5 < 0x3c);
+S1,scene,decomp/s1/scenes/x1dam.c,76,f_0605E0C0,0x0605E0C0,range,0x3c,sVar1,check,0,if ((sVar1 != 0x13) && (sVar1 < 0x3c)) {
+S1,scene,decomp/s1/scenes/x1dam.c,83,f_0605E0C0,0x0605E0C0,range,0x3c,iVar6,check,0,} while (iVar6 < 0x3c);
+S1,scene,decomp/s1/scenes/x1end3.c,337,f_0605E5B8,0x0605E5B8,buffer,64,ids,site,0,s16 ids[64];
+S1,scene,decomp/s1/scenes/x1inka00.c,936,f_0605EC3C,0x0605EC3C,buffer,60,pipe_frame,check,0,u32 pipe_frame[60];   /* the stack locals at Ghidra's offsets */
+S1,scene,decomp/s1/scenes/x1op101.c,106,f_0605E074,0x0605E074,loop,0x3c,i,check,0,for (i = 0; i < 0x3c; i++) {
+S1,scene,decomp/s1/scenes/x1rino.c,763,f_0605EE80,0x0605EE80,buffer,61,pipe_frame,check,0,u32 pipe_frame[61];   /* the stack locals at Ghidra's offsets */
+S1,scene,decomp/s1/scenes/x1s_rm04.c,61,f_0605E91C,0x0605E91C,buffer,60,pipe_frame,check,0,u32 pipe_frame[60];   /* the stack locals at Ghidra's offsets */
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,83,LIB,,range,0x3c,iVar7,check,1,} while (iVar7 < 0x3c);
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,84,LIB,,range,0x3c,iVar7,check,1,if (iVar7 < 0x3c) {
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,93,LIB,,range,0x3c,iVar5,check,1,} while (iVar5 < 0x3c);
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,2076,LIB,,range,0x3c,iVar2,check,1,} while (iVar2 < 0x3c);
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,3195,LIB,,range,0x3c,sVar4,check,1,} while (sVar4 < 0x3c);
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,5976,LIB,,range,0x3c,param_1,check,1,(param_1 < 0x3c)) && ((*(gh_uint *)(iVar2 + 0x7c) & 0xff00ff00) == 0x4000400)) {
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,6161,LIB,,range,0x3c,iVar2,check,1,"if ((iVar2 != 0x3c) && (iVar1 = x002_get_unit_record(iVar2), *(char *)(iVar1 + 0x98) == '\x02'))"
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,6187,LIB,,range,0x3c,iVar3,check,1,"if ((iVar3 != 0x3c) && (iVar1 = x002_get_unit_record(iVar3), *(char *)(iVar1 + 0x98) == '\x02'))"
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,13241,LIB,,table,0x060619C8,X1KANSHO sprite rows,site,1,"LIB(X1BTL209, 0x060619C8) void s2_btl209_060619C8(void)"
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,14353,LIB,,buffer,74,ids,check,1,s16 ids[74];
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,14354,LIB,,buffer,74,vals,check,1,u16 vals[74];
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,15549,LIB,,table,0x060B2000,X013 level-up snapshot (120 entries),site,1,puVar3 = (gh_undefined1 *)(((0x3f - *psVar7) * 0x40 + (int)*psVar6) * 4 + 0x60b2000);
+S2,scene,decomp/s2/scenes/lib_scnpipe_s2.c,15613,LIB,,buffer,62,list,check,1,struct { short list[62]; int price; int found; } fr;   /* the original's 0x88-gh_byte frame */
+S2,scene,decomp/s2/scenes/x1atbtl2.c,46,f_0605E0F4,0x0605E0F4,range,0x3c,iVar3,check,0,} while (iVar3 < 0x3c);
+S2,scene,decomp/s2/scenes/x1blanch.c,60,f_0605E6AC,0x0605E6AC,buffer,62,list,site,0,s16 list[62];
+S2,scene,decomp/s2/scenes/x1btl209.c,1007,,,table,0x060619C8,X1KANSHO sprite rows,site,0,#define f_060619C8 ((s32 (*)())FN(0x060619C8))
+S2,scene,decomp/s2/scenes/x1btl212.c,82,f_0605E208,0x0605E208,range,0x3c,iVar8,site,0,if (((iVar8 != 0x84) && (iVar8 != 0x3c)) &&
+S2,scene,decomp/s2/scenes/x1btl212.c,166,f_0605E208,0x0605E208,range,0x3c,iVar3,site,0,if ((iVar3 != 0x3c) &&
+S2,scene,decomp/s2/scenes/x1btl217.c,334,f_0605F09C,0x0605F09C,range,0x3c,iVar2,site,1,} while (iVar2 < 0x3c);
+S2,scene,decomp/s2/scenes/x1btl218.c,1321,f_06061EC4,0x06061EC4,range,0x3c,sVar4,site,0,} while (sVar4 < 0x3c);
+S2,scene,decomp/s2/scenes/x1btl219.c,238,f_0605E660,0x0605E660,range,0x3c,iVar3,site,0,"if ((iVar3 != 0x3c) && (iVar1 = x002_get_unit_record(iVar3), *(char *)(iVar1 + 0x98) == '\x02'))"
+S2,scene,decomp/s2/scenes/x1btl219.c,356,f_0605EBD4,0x0605EBD4,range,0x3c,iVar6,site,0,} while (iVar6 < 0x3c);
+S2,scene,decomp/s2/scenes/x1btl219.c,383,f_0605EBD4,0x0605EBD4,range,0x3c,iVar6,site,0,} while (iVar6 < 0x3c);
+S2,scene,decomp/s2/scenes/x1btl219.c,1812,f_0605E788,0x0605E788,range,0x3c,iVar6,site,0,if (((iVar6 != 0x3c) &&
+S2,scene,decomp/s2/scenes/x1btl219.c,1831,f_0605E788,0x0605E788,range,0x3c,iVar5,site,0,if (((iVar5 != 0x3c) &&
+S2,scene,decomp/s2/scenes/x1btl220.c,321,f_0605EDC4,0x0605EDC4,range,0x3c,iVar2,site,0,"if (((iVar2 != 0x3c) && (iVar1 = x002_get_unit_record(iVar2), *(char *)(iVar1 + 0x98) == '\x02')"
+S2,scene,decomp/s2/scenes/x1btl224.c,307,f_0605EED0,0x0605EED0,range,0x3c,iVar1,site,1,if (((iVar1 != 0x3c) &&
+S2,scene,decomp/s2/scenes/x1btl226.c,908,f_0605FF28,0x0605FF28,range,0x3c,a0,site,0,if (a0 != 0x3c) {
+S2,scene,decomp/s2/scenes/x1btl228.c,760,f_0605F788,0x0605F788,range,0x3c,iVar12,site,0,if ((iVar12 != 0x3c) &&
+S2,scene,decomp/s2/scenes/x1btl228.c,1147,f_06060090,0x06060090,range,0x3c,iVar1,site,0,"if ((iVar1 != 0x3c) && (iVar1 = x002_get_unit_record(iVar1), *(char *)(iVar1 + 0x98) == '\x02'))"
+S2,scene,decomp/s2/scenes/x1btl228.c,1420,f_06061BE8,0x06061BE8,buffer,74,list,site,0,s16 list[74];   /* frame 0x94 */
+S2,scene,decomp/s2/scenes/x1btl51b.c,36,f_0605E5A0,0x0605E5A0,table,0x060619C8,X1KANSHO sprite rows,site,0,(*(volatile u32 *)0x060619C8) = 0x29210c;
+S2,scene,decomp/s2/scenes/x1btl51b.c,40,f_0605E5A0,0x0605E5A0,table,0x060619C8,X1KANSHO sprite rows,site,0,(*(volatile u32 *)0x060619C8) = 0x60a000c;
+S2,scene,decomp/s2/scenes/x1dusch.c,33,f_0605E664,0x0605E664,buffer,62,list,site,0,struct { short list[62]; int price; int found; } fr;   /* the original's 0x88-byte frame */
+S2,scene,decomp/s2/scenes/x1s_deck.c,92,f_0605E2D0,0x0605E2D0,buffer,62,pipe_frame,check,0,u32 pipe_frame[62];   /* the stack locals at Ghidra's offsets */
+S2,scene,decomp/s2/scenes/x1snioki.c,436,f_0605F340,0x0605F340,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x15);
+S2,scene,decomp/s2/scenes/x1snioki.c,437,f_0605F340,0x0605F340,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x16);
+S2,scene,decomp/s2/scenes/x1snioki.c,438,f_0605F340,0x0605F340,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x17);
+PD,scene,decomp/pd/scenes/lib_scnpipe_pd.c,44,LIB,,range,0x3c,iVar2,check,1,} while (iVar2 < 0x3c);
+PD,scene,decomp/pd/scenes/x1btlpre.c,316,f_0605E8AC,0x0605E8AC,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x3b);
+PD,scene,decomp/pd/scenes/x1btlpre.c,422,f_0605EEB4,0x0605EEB4,range,0x3c,a0,site,0,} while (a0 < 0x3c);
+PD,scene,decomp/pd/scenes/x1dream.c,664,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) { x002_force_join(4); x002_flag_clear(0x413); }
+PD,scene,decomp/pd/scenes/x1dream.c,670,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x24);
+PD,scene,decomp/pd/scenes/x1dream.c,674,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x25);
+PD,scene,decomp/pd/scenes/x1dream.c,682,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(6);
+PD,scene,decomp/pd/scenes/x1dream.c,694,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) { x002_force_join(0xb); fn = x002_flag_set; }
+PD,scene,decomp/pd/scenes/x1dream.c,700,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xb);
+PD,scene,decomp/pd/scenes/x1dream.c,705,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0xd);
+PD,scene,decomp/pd/scenes/x1dream.c,718,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xe);
+PD,scene,decomp/pd/scenes/x1dream.c,729,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0xf);
+PD,scene,decomp/pd/scenes/x1dream.c,734,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x10);
+PD,scene,decomp/pd/scenes/x1dream.c,739,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x11);
+PD,scene,decomp/pd/scenes/x1dream.c,746,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x18);
+PD,scene,decomp/pd/scenes/x1dream.c,748,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x19);
+PD,scene,decomp/pd/scenes/x1dream.c,756,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x1a);
+PD,scene,decomp/pd/scenes/x1dream.c,762,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x1c);
+PD,scene,decomp/pd/scenes/x1dream.c,767,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x1e);
+PD,scene,decomp/pd/scenes/x1dream.c,776,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x21);
+PD,scene,decomp/pd/scenes/x1dream.c,787,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x22);
+PD,scene,decomp/pd/scenes/x1dream.c,790,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x23);
+PD,scene,decomp/pd/scenes/x1dream.c,795,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x26);
+PD,scene,decomp/pd/scenes/x1dream.c,798,f_0605E714,0x0605E714,call,x002_force_join,joins a character,accessor,0,if (DM_YESNO() == 0) x002_force_join(0x27);
+PD,scene,decomp/pd/scenes/x1ending.c,350,f_0605F928,0x0605F928,range,0x3c,iVar2,check,0,} while (iVar2 < 0x3c);
+PD,scene,decomp/pd/scenes/x1ending.c,399,f_0605FA08,0x0605FA08,range,0x3c,a0_01,check,0,} while (a0_01 < 0x3c);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,513,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(7);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,514,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x1f);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,515,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x20);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,516,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x28);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,517,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x2a);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,590,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(4);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,603,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x24);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,608,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x25);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,625,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(6);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,653,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xb);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,664,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xc);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,671,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xd);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,689,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xe);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,703,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0xf);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,717,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x10);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,731,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x11);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,746,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x18);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,751,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x19);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,766,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x1a);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,782,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x1c);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,797,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x1e);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,837,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x22);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,846,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x23);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,858,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x26);
+PD,scene,decomp/pd/scenes/x1f3bkup.c,864,f_0605F3E4,0x0605F3E4,call,x002_force_join,joins a character,accessor,0,x002_force_join(0x27);
+PD,module,decomp/pd/x026.c,257,x026_setup,0x06078224,loop,59,i,check,1,for (i = 0; i <= 59; i++) {
+PD,module,decomp/pd/x026.c,272,x026_setup,0x06078224,loop,59,i,check,1,for (i = 0; i <= 59; i++)
+PD,module,decomp/pd/x026.c,280,x026_setup,0x06078224,loop,59,i,check,1,for (i = 0; i <= 59; i++)
+PD,module,decomp/pd/x026.c,305,x026_roster,0x060782FC,loop,59,id,site,1,for (id = OPT(RESERVES_ALWAYS) ? 0 : 1; id <= 59; id++) {
+PD,module,decomp/pd/x026.c,307,x026_roster,0x060782FC,call,x002_nibble,force nibble (flag = 4 x id),accessor,1,if (x002_nibble(id * 4)) {
+PD,module,decomp/pd/x026.c,308,x026_roster,0x060782FC,call,x002_nibble_set,force nibble set,accessor,1,"if (OPT(RESERVES_ALWAYS)) x002_nibble_set(id * 4, (x002_nibble(id * 4) & 8) | 1);"
+PD,module,decomp/pd/x026.c,308,x026_roster,0x060782FC,call,x002_nibble,force nibble (flag = 4 x id),accessor,1,"if (OPT(RESERVES_ALWAYS)) x002_nibble_set(id * 4, (x002_nibble(id * 4) & 8) | 1);"
+PD,module,decomp/pd/x026.c,309,x026_roster,0x060782FC,call,x002_nibble_set,force nibble set,accessor,1,"else x002_nibble_set(id * 4, 9);"
+PD,module,decomp/pd/x026.c,327,x026_roster,0x060782FC,call,x002_force_fit,active force resized,accessor,1,x002_force_fit(12);
+PD,module,decomp/pd/x026.c,328,x026_roster,0x060782FC,loop,59,id,site,1,for (id = 0; id <= 59; id++) {
+PD,module,decomp/pd/x026.c,330,x026_roster,0x060782FC,call,x002_nibble,force nibble (flag = 4 x id),accessor,1,if (FACE_FLAG(f) == 0 && !(x002_nibble(id * 4) & 8)) {
+PD,module,decomp/pd/x026.c,353,x026_grid_build,0x06078400,loop,59,id,check,1,for (id = OPT(RESERVES_ALWAYS) ? 0 : 1; id <= 59; id++) {
+PD,module,decomp/pd/x026.c,356,x026_grid_build,0x06078400,range,59,id,check,1,if (id >= 59) return;
+PD,module,decomp/pd/x026.c,437,x026_faces_load,0x06078820,call,x002_class_tier,class tier,accessor,0,off = FACE_OFFS + (s8)x002_class_tier(0);
+PD,module,decomp/pd/x026.c,445,x026_faces_load,0x06078820,loop,59,id,site,0,for (id = 1; id <= 59; id++) {
+PD,module,decomp/pd/x026.c,466,x026_faces_load,0x06078820,loop,59,id,site,0,for (id = 1; id <= 59; id++) {
+PD,module,decomp/pd/x026.c,470,x026_faces_load,0x06078820,call,x002_class_tier,class tier,accessor,0,off = FACE_OFFS + id * 4 + (s8)x002_class_tier(id);
+PD,module,decomp/pd/x026.c,607,x026_cell_draw,0x06078F6C,call,x002_class_tier,class tier,accessor,0,else if (FACE_OFFS[id * 4 + (s8)x002_class_tier(id)] == -1)
+PD,module,decomp/pd/x026.c,615,x026_cell_draw,0x06078F6C,call,x002_class_tier,class tier,accessor,0,else if (FACE_OFFS[id * 4 + (s8)x002_class_tier(id)] == -1)
+PD,module,decomp/pd/x026.c,861,x026_confirm,0x06079C98,call,x002_nibble_set,force nibble set,accessor,0,"x002_nibble_set(GRID[r * 7 + c] * 4, 9);"
+PD,module,decomp/pd/x026.c,899,x026_confirm,0x06079C98,call,x002_nibble_set,force nibble set,accessor,0,"x002_nibble_set(GRID[r * 7 + c] * 4, 1);"
+PD,module,decomp/pd/x026.c,942,x026_close,0x06079F9C,loop,59,id,check,0,for (id = 0; id <= 59; id++) {
+PD,module,decomp/pd/x032.c,714,x032_list,0x060885A0,record,0xB0,,site,0,lead = base + s[0x10C] * 0xB0;
+PD,module,decomp/pd/x032.c,717,x032_list,0x060885A0,record,0xB0,,site,0,lead = base + s[0x10C] * 0xB0;
+PD,module,decomp/pd/x032.c,751,x032_list,0x060885A0,loop,59,c,site,0,"for (c = 0, p = base; c <= 59; c++, p += st) {"
+PD,module,decomp/pd/x032.c,753,x032_list,0x060885A0,loop,59,c,site,0,"for (c = 0, p = base; c <= 59; c++, p += 0xB0) {"
+PD,module,decomp/pd/x032.c,846,x032_list,0x060885A0,record,0xB0,,site,0,lead = s + 0x23F8 + s[0x10C] * 0xB0;
+PD,module,decomp/pd/x032.c,850,x032_list,0x060885A0,record,0xB0,,site,0,lead = s + 0x23F8 + s[0x10C] * 0xB0;
+PD,module,decomp/pd/x032.c,854,x032_list,0x060885A0,record,0xB0,,site,0,lead = s + 0x35D8 + s[0x10C] * 0xB0;
+PD,module,decomp/pd/x032.c,882,x032_list,0x060885A0,loop,59,i,site,0,"for (i = 0; i <= 59 && s1st_04EA0(13, 0); i++)"
+PD,module,decomp/pd/x032.c,893,x032_list,0x060885A0,loop,59,i,site,0,"for (i = 0; i <= 59 && s1st_04EA0(14, 0); i++)"
+PD,module,decomp/pd/x032.c,2512,x032_list,0x060885A0,count,60,N x 60,site,0,m -= h * 60;
+PD,module,decomp/pd/x032.c,3443,x032_list,0x060885A0,range,59,ch,site,0,if ((u32)ch > 59)
+PD,module,decomp/pd/x044.c,675,x044_sel_reset,0x06078D74,loop,59,c,check,0,for (c = 0; c <= 59; c++) {
+PD,module,decomp/pd/x044.c,1098,x044_voice,0x06079D54,loop,59,k,check,0,for (k = 0; k <= 59; k++) {
+S3,header,decomp/include/banks.h,441,,,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,0,"#define BANK_FLAGS_ADDR     0x06030FA0      /* the event flags: 4,096 bits */"
+S3,header,decomp/include/config_page.h,77,,,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,0,#define CFG_FLAGS           ((u8 *)0x06030FA0)          /* the event flags (X002's flag array) */
+S3,header,decomp/include/registry_items.h,114,,,table,0x06036520,item byte-counter index (follows the records),site,0,#define ITEM_RARE_INDEX_REFERENCE    0x06036520   /* ITEM_COUNT bytes */
+S3,header,decomp/include/rf_guard.h,25,rf_guard_pick,,range,59,t,check,0,if ((u32)t > 59 || !rs || !rt || !rs[0x97] || rt[0x97]) return -1;
+S3,header,decomp/include/rf_guard.h,26,rf_guard_pick,,loop,59,j,check,0,for (j = 0; j <= 59; j++) {
+S3,header,decomp/include/save_global.h,82,,,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,0,#define SG_FLAGS        ((u8 *)0x06030FA0)
+S3,header,decomp/include/save_unified.h,42,,,count,60,N x 60,check,0,#define SU_MARK_AT      (SU_CHARS_AT + 60 * SU_CREC)    /* 0x494C */
+S3,header,decomp/include/save_unified.h,88,,,table,0x060312A0,"monster records (60 x 0xB0, 0x80-0xBB)",site,0,#define SU_SCRATCH      0x060312A0                      /* the monster records in RAM: the storage block's data waits there
+S3,header,decomp/include/save_unified.h,150,,,table,0x06079030,X033 class rows (0x7B x 142),site,0,"#define SU_X033_ROWS    (0x06079030 - 0x06078000 - SU_X033_FROM)   /* X033's CLASS_ROWS: 123-byte rows, 0xFF ends */"
+S3,header,decomp/include/save_unified.h,151,,,table,0x0607D4E6,X033 start rows (0x20 x 59),site,0,#define SU_X033_BYTES   (0x0607D4E6 - 0x06078000 - SU_X033_FROM)   /* to START_FORCE (not needed: sex is kept) */
+S3,header,decomp/include/save_unified.h,160,,,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,0,#define SU_FLAGS        0x06030FA0                      /* the event flags (bytes 0-0x1D: the force nibbles) */
+S3,header,decomp/include/save_unified.h,312,su_save_body,,loop,60,c,check,0,"for (c = 0; c < 60; c++) su_runs(buf + SU_CHARS_AT + SU_REC * c, d + SU_CREC * c, 1);"
+S3,header,decomp/include/save_unified.h,501,su_keep_body,,loop,60,c,check,0,for (c = 0; c < 60; c++) {
+S3,header,decomp/include/save_unified.h,554,su_widen_body,,loop,60,c,check,0,"for (c = n; c < 60; c++) SU_MEMCPY(d + SU_REC * c, SU_RECORD(c), SU_REC);"
+S3,header,decomp/include/save_unified.h,629,su_rebuild_body,,loop,60,c,check,0,"for (c = 0; c < 60; c++) su_fix(c, buf, names);"
+S3,header,decomp/include/save_unified.h,659,su_import_body,,loop,60,c,check,0,for (c = d == 0x10 ? 21 : d == 0x20 ? 40 : 60; c < 60; c++)
+S3,header,decomp/include/save_unified.h,667,su_import_body,,loop,60,c,check,0,for (c = d == 0x10 ? 21 : d == 0x20 ? 40 : 60; c < 60; c++)
+S3,header,decomp/include/save_unified.h,692,su_carry_body,,loop,60,c,check,0,for (c = 0; c < 60; c++) {
+S3,header,decomp/include/single_weapon.h,30,sw_refuses,,range,60,id,check,0,"return t < 100 && id < 60 && t != sw_single_type(r, id);"
+S3,header,decomp/include/skill_state.h,41,,,define,60,SK_CHARS,site,0,#define SK_CHARS        60
+S3,header,decomp/include/skill_tab_data.h,7,,,define,60,SKT_TAB_CHARS,site,0,#define SKT_TAB_CHARS     60
+S3,header,decomp/include/spell_slots.h,75,,,define,60,SS_CHARS,site,0,#define SS_CHARS            60      /* characters 0-59 have the extension */
+S3,header,decomp/include/weapon_colours.h,75,wc_apply,,range,59,unit,check,0,if ((u32)unit > 59 || (k <= 0 && !body))
+S3,header,decomp/include/weather.h,15,,,table,0x06030FA0,event flags (force nibbles in bytes 0-0x1D),site,0,#define WX_BYTE         (*((volatile u8 *)0x06030FA0 + WX_FLAG_BYTE))

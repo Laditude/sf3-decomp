@@ -5,6 +5,7 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { playButtons } from '../pages/testplay.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
 
 let lines = [], jobId = null, timer = null;
 
@@ -44,14 +45,16 @@ export function mountLog(pane) {
     stop.hidden = !(j && j.status === 'running');
     open.hidden = !(j && j.status === 'done' && j.result && (j.result.image || j.result.folder));
     const img = j && j.status === 'done' && j.result && j.result.image;
-    if (img && playBox.dataset.image !== img) { playBox.dataset.image = img; clear(playBox, playButtons(img)); }
-    playBox.hidden = !img;
+    if (img && !isPC() && playBox.dataset.image !== img) { playBox.dataset.image = img; clear(playBox, playButtons(img)); }
+    playBox.hidden = !img || isPC();                 // PC: no emulator play buttons
     if (!img) delete playBox.dataset.image;
     if (!j) {
       status.textContent = '';
+      body.classList.remove('failed');
       clear(body, h('div', { class: 'log-empty' }, t('ui.log.nothing_built_yet_in_this_session')));
       return;
     }
+    body.classList.toggle('failed', j.status === 'failed');            // (the tools' last lines show: builder.css .failed)
     const mins = Math.floor(j.elapsed / 60), secs = String(j.elapsed % 60).padStart(2, '0');
     status.replaceChildren(...(j.status === 'running' ? [h('span', { class: 'spinner' }), ` ${j.title}: ${mins}:${secs}`] :
       [t('ui.log.title_status_after_minutes_seconds', { title: j.title, status: { done: t('ui.log.finished'), failed: t('ui.log.failed'), cancelled: t('ui.log.stopped') }[j.status] || j.status, minutes: mins, seconds: secs })]));
@@ -67,6 +70,7 @@ export function mountLog(pane) {
   }
 
   store.on('job', job => render(job));
+  store.on('platform', () => render());
   store.on('joblines', append);
   store.on('jobreset', () => clear(body));
   render();

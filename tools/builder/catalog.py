@@ -40,7 +40,7 @@ TARGETS = {
     'cart': wording.Record('target.cart.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal',)}),
     'emulator': wording.Record('target.emulator.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal', 'external')}),
 }
-CART_USER_SWITCHES = {'CART_CODE', 'CART_CODE_TEST', 'SPECIALS_CART', 'BANK_DIR_ON_CART'}     # engine switches that read or run from the cartridge: no use without it (the read cache is safe: it checks the ID)
+CART_USER_SWITCHES = {'CART_CODE', 'CART_CODE_TEST', 'SPECIALS_CART', 'BANK_DIR_ON_CART', 'EXTENDED_CHARS'}     # engine switches that read or run from the cartridge: no use without it (the read cache is safe: it checks the ID)
 SAVE_TARGETS = {
     # where a save goes: the file size it has to fit (bytes). The words (name, text) are save_target.<id>.* in wording.xlsx
     'internal': wording.Record('save_target.internal.', ('name', 'text'), {'bytes': 29548, 'estimate': False}),
@@ -58,8 +58,8 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
-          'keeps_fields', 'component_of', 'default_off', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without'}
+          'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods', 'starts_off'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -88,6 +88,7 @@ SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.
 CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
 SKILL_BLOCK = 544               # the Skill Tree's block (save_unified.h SU_SKILL_BLOCK: 4 + 540; tools/save_unified.py BLOCKS 'skill_tree')
 X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
+RENAME_ITEM = 'rename-characters'   # the hidden item behind the Characters tab (renames.py, static/js/pages/characters.js)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -103,7 +104,10 @@ def lock_state(folders, path):
     # its items are ordinary choices, though they sit under Core
     if not locked and any(folders.get(tuple(path[:i + 1]), {}).get('default_off') for i in range(len(path))):
         return False, False
-    return locked, bool(any(marks) and not locked)
+    # (10 Dec 2026, notes row 4) a section with "optional_core": true (Features) is Core's scope without Core's lock: its
+    # items are on by default and the player can switch each off, as Quality of life was under Core
+    scoped = any(marks) or any(folders.get(tuple(path[:i + 1]), {}).get('optional_core') for i in range(len(path)))
+    return locked, bool(scoped and not locked)
 
 
 def option_names():
@@ -134,6 +138,7 @@ class Catalog:
         self.items = items              # id -> manifest (+ _file, _root, _user)
         self.folders = folders          # tuple(category path) -> {name, order, description}
         self.problems = problems        # [str]
+        self.config = {'cats': [], 'rows': []}      # the Config page's rows (data/config_rows.json, see load_config)
 
     def templates(self):
         return sorted((m for m in self.items.values() if m['kind'] == 'template'), key=lambda m: (m.get('order', 50), m['name']))
@@ -196,7 +201,7 @@ class Catalog:
                 'sections': [n for n, _ in self.sections()],
                 'targets': {k: {'name': t['name'], 'text': t['text'], 'saves': list(t['saves'])} for k, t in TARGETS.items()},
                 'save_targets': {k: {'name': t['name'], 'text': t['text'], 'bytes': t['bytes']} for k, t in SAVE_TARGETS.items()},
-                'file_categories': FILE_CATEGORIES.asdict()}
+                'file_categories': FILE_CATEGORIES.asdict(), 'config': self.config}
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
@@ -293,6 +298,62 @@ def roots():
     return r
 
 
+# ---- editions (10 Dec 2026, the owner: Base | Definitive | Enhanced, then each edition's four single-scenario discs)
+# `preset_of` (Enhanced): a template that is another template's build with its own defaults. It takes the base's discs, scenarios, accepts,
+# includes, excludes, targets, recipe, limits, status, save target and the like (what the file leaves out), and its `defaults` are the base's
+# plus its own, so everything that tests "is this the Definitive" tests `base_template(t)`. Its name, summary, description, order and
+# output_name stay its own (wording.xlsx item.<id>.*). The Base edition (`base-edition`) is a template of its own, not a preset: it leaves out
+# Core items the Definitive locks, through its own `excludes` (unavailable_for: an excluded Core item is not on and cannot be ticked).
+# The edition standalones are generated, not written twice: <edition>-s1 ... -pd copy the Definitive's single-scenario template and take
+# `standalone_of` = the edition (excludes of both, defaults of both), so the catalog check compares them as for the Definitive's own.
+PRESET_TAKES = ('discs', 'disc_forms', 'accepts', 'includes', 'excludes', 'starts_off', 'targets', 'target', 'recipe', 'limits', 'status', 'save_target',
+                'scenarios', 'fixed_cast', 'multi_campaign', 'setting_ranges', 'target_notes', 'cart_only', 'cart_safe_without', 'developer', 'default_off')
+EDITIONS = ('base-edition', 'enhanced')                      # the editions with single-scenario discs besides the Definitive's own
+STANDALONE_SCENARIOS = ('s1', 's2', 's3', 'pd')
+
+
+def base_template(t):
+    """the id of the template whose build T is: its `preset_of` (Enhanced -> definitive), else its own id"""
+    return t.get('preset_of') or t['id']
+
+
+def derive_templates(items, problems):
+    import copy
+    for m in list(items.values()):
+        b = m.get('preset_of')
+        if m['kind'] != 'template' or not b: continue
+        if b not in items or items[b]['kind'] != 'template':
+            problems.append(f'{m["_file"]}: preset_of names {b}, which is not a template in the catalog'); continue
+        src = items[b]
+        for k in PRESET_TAKES:
+            if k in src: m[k] = copy.deepcopy(src[k])
+        m['defaults'] = list(dict.fromkeys(list(src['defaults']) + list(m['defaults'])))
+        m['targets'] = list(src['targets'])
+    for ed in EDITIONS:
+        e = items.get(ed)
+        if not e: continue
+        for sc in STANDALONE_SCENARIOS:
+            src = items.get(f'definitive-{sc}')
+            if not src: continue
+            g = copy.deepcopy(src)
+            g['id'] = f'{ed}-{sc}'
+            g['standalone_of'] = ed
+            g['_file'] = f'generated:{g["id"]}'
+            g['order'] = e['order'] + 1 + STANDALONE_SCENARIOS.index(sc) / 10
+            g['excludes'] = list(dict.fromkeys(list(src['excludes']) + list(e['excludes'])))
+            g['starts_off'] = list(dict.fromkeys(list(src.get('starts_off', [])) + list(e.get('starts_off', []))))
+            g['defaults'] = list(dict.fromkeys(list(src['defaults']) + list(e['defaults'])))
+            g['name'] = wording.t('template.standalone_name', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
+            g['summary'] = wording.t('template.standalone_summary', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
+            g['description'] = g['summary']
+            g['changes'] = []
+            g['output_name'] = wording.t('template.standalone_output', edition=wording.t('template.edition_short.' + ed), scenario=wording.t('template.scenario.' + sc))
+            if ed == 'enhanced': g['preset_of'] = src['id']
+            g['default'] = False
+            items[g['id']] = g
+
+
+
 def load():
     items, folders, problems = {}, {}, []
     opts = option_names()
@@ -332,6 +393,7 @@ def load():
                 m['_user'] = user
                 m['_dir'] = d
                 items[m['id']] = m
+    derive_templates(items, problems)
     for m in items.values():                # developer items: in a developer folder, or marked
         m['developer'] = bool(m.get('developer')) or any(
             folders.get(tuple(m['category'][:i + 1]), {}).get('developer') for i in range(len(m['category'])))
@@ -341,6 +403,7 @@ def load():
             m['category'] = ['Mods'] + m['category']
     for m in items.values():                # Core: in a locked folder (always on; the player can't switch it off)
         m['core'], m['optional_core'] = lock_state(folders, m['category'])
+        if m.get('unlocked'): m['core'], m['optional_core'] = False, True           # (10 Dec 2026, notes row 1) in a locked folder, but optional and on by default (Leaders Speak in Unification)
         if m.get('default_off'): m['core'], m['optional_core'] = False, False       # an ordinary choice, off until ticked
         m['framework'] = any(folders.get(tuple(m['category'][:i + 1]), {}).get('framework') for i in range(len(m['category'])))
         m['extension'] = bool(m.get('auto'))
@@ -349,10 +412,10 @@ def load():
     for m in items.values():                # references between items
         if m.get('component_of') and m['component_of'] not in items:
             problems.append(f'{m["_file"]}: component_of names {m["component_of"]}, which is not in the catalog')
-        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions'):
+        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods', 'starts_off'):
             for x in m.get(key, []):
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
-                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions') and items[x]['kind'] != 'mod':
+                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions', 'with_mods', 'starts_off') and items[x]['kind'] != 'mod':
                     problems.append(f'{m["_file"]}: {key} names {x}, a template')
                 elif key == 'needs_extensions' and not items[x]['extension']:
                     problems.append(f'{m["_file"]}: needs_extensions names {x}, which is not an Extension (it has no "auto")')
@@ -378,7 +441,7 @@ def load():
             problems.append(f'{m["_file"]}: its top folder {top[0]} is not a section (folder.json "section": true)')
         if m['extension'] and not m['core']:
             problems.append(f'{m["_file"]}: an Extension (it has "auto") belongs in Core')
-        if m['framework'] and (m['category'][0] != 'Core' or m['extension'] or m['core']):
+        if m['framework'] and (m['category'][0] != 'System' or m['extension'] or m['core']):
             problems.append(f'{m["_file"]}: a Framework item belongs in the Framework folder (unlocked, no "auto")')
     for m in items.values():
         for x in (m.get('setting_ranges') or {}):
@@ -387,7 +450,62 @@ def load():
         if so and (so not in items or items[so]['kind'] != 'template'):
             problems.append(f'{m["_file"]}: standalone_of names {so}, which is not a template in the catalog')
     problems += standalone_problems(cat)
+    cat.config = load_config(items, problems)
     return cat
+
+
+CONFIG_FILE = os.path.join(app_paths.APP_DIR, 'data', 'config_rows.json')
+CONFIG_KINDS = ('menu', 'feature', 'pc', 'preset', 'own')      # own (10 Dec 2026): a row of the page's own on both platforms, no item (the Colours window's, In development)
+CONFIG_TYPES = ('toggle', 'list', 'slider', 'action', 'info')
+
+
+def load_config(items, problems):
+    """(10 Dec 2026, OS3) the Config page's rows, as data: data/config_rows.json. A row is one line of the page: a Features or Menu item
+    (`item`: the same switch and the same Options as in the Mods tree), one of the PC's own settings (kind pc: no item, shown only on PC) or
+    a Preset row. Its texts are in wording.xlsx (ui.config.row.<key>.label / .help / .choice.<n>; ui.config.cat.<id>, ui.config.group.<id>).
+    Returns {cats: [{id, icon}], rows: [...]}; what is wrong with the file goes to PROBLEMS"""
+    try:
+        d = json.load(open(CONFIG_FILE, encoding='utf-8'))
+    except (OSError, ValueError) as ex:
+        problems.append(f'data/config_rows.json: {ex}')
+        return {'cats': [], 'rows': []}
+    cats = {c.get('id') for c in d.get('cats', [])}
+    seen = set()
+    for r in d.get('rows', []):
+        k = r.get('key')
+        where = f'data/config_rows.json row {k}'
+        if not isinstance(k, str) or k in seen: problems.append(f'{where}: the key is missing or used twice')
+        seen.add(k)
+        if r.get('cat') not in cats: problems.append(f'{where}: cat {r.get("cat")} is not one of the cats')
+        if r.get('kind') not in CONFIG_KINDS: problems.append(f'{where}: kind is one of {", ".join(CONFIG_KINDS)}')
+        if not isinstance(r.get('group'), str): problems.append(f'{where}: no group')
+        if r.get('kind') in ('menu', 'feature'):
+            m = items.get(r.get('item'))
+            if not m or m['kind'] != 'mod': problems.append(f'{where}: item {r.get("item")} is not a mod in the catalog')
+        elif r.get('item'): problems.append(f'{where}: only a menu or feature row has an item')
+        if r.get('pc_only') and r.get('kind') != 'pc': problems.append(f'{where}: pc_only is for the PC\'s own rows (kind pc)')
+        if r.get('kind') == 'pc' and not r.get('pc_only'): problems.append(f'{where}: a kind pc row is pc_only')
+        if r.get('t') is not None and r['t'] not in CONFIG_TYPES: problems.append(f'{where}: t is one of {", ".join(CONFIG_TYPES)}')
+        if r.get('t') == 'list' and not (isinstance(r.get('n'), int) and isinstance(r.get('d'), int) and 0 <= r['d'] < r['n']):
+            problems.append(f'{where}: a list row needs n and a default d inside it')
+        if r.get('pc_key') is not None and not (r.get('kind') == 'pc' and isinstance(r['pc_key'], str) and re.fullmatch(r'[a-z_]+\.[a-z_]+', r['pc_key'])):
+            problems.append(f'{where}: pc_key is the sf3pc.ini section.key of a PC row')
+        if r.get('pc_values') is not None and not (r.get('t') in ('list', 'toggle') and isinstance(r['pc_values'], list) and len(r['pc_values']) == (r.get('n') if r['t'] == 'list' else 2)):
+            problems.append(f'{where}: pc_values holds one ini value per choice of a list row (off, on for a toggle)')
+        if r.get('pc_key') is not None and r.get('t') in ('list', 'toggle') and r.get('pc_values') is None:
+            problems.append(f'{where}: a list or toggle row with a pc_key needs pc_values (the ini value of each choice; off, on for a toggle)')
+        for v in r.get('pc_values') or []:
+            if not isinstance(v, str): problems.append(f'{where}: a pc_values entry is a string')
+            elif v.startswith('@') and not any(o.get('pc_key') == v[1:] for o in d.get('rows', [])):
+                problems.append(f'{where}: pc_values {v} names no row\'s pc_key ("@key" is the value of that key)')
+        if r.get('t') == 'slider' and not (isinstance(r.get('range'), list) and len(r['range']) >= 3):
+            problems.append(f'{where}: a slider row needs range [low, high, step]')
+        if r.get('start_switch') is not None:
+            if not (r.get('kind') == 'menu' and r.get('t') in ('toggle', 'list', 'slider') and re.fullmatch(r'CFG_START_[A-Z_]+', str(r['start_switch']))):
+                problems.append(f'{where}: start_switch (CFG_START_NAME) is for a menu row with a value')
+            elif config_value_of(r, r.get('o')) is None or config_value_of(r, r.get('d')) is None:
+                problems.append(f'{where}: a row with a start_switch needs its original value o and its default d, both values of the row')
+    return d
 
 
 def check_manifest(m, opts=None, base=None, mod_dir=False):
@@ -475,6 +593,10 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     is_mod = m.get('kind', 'mod') == 'mod'
     if 'needs_extensions' in m and (not is_mod or not isinstance(m['needs_extensions'], list)):
         e.append('needs_extensions: the list of Extension ids it needs')
+    if 'with_mods' in m and (not is_mod or not isinstance(m['with_mods'], list) or not m['with_mods'] or any(not isinstance(x, str) for x in m['with_mods'])):
+        e.append('with_mods: the list of ids of the mods this Menu row belongs to (it is on whenever one of them is)')
+    if 'starts_off' in m and (not is_template(m) or not isinstance(m['starts_off'], list)):
+        e.append('starts_off: the list of Core item ids a template leaves off to start with (the player can tick any of them), on a template')
     if 'with_extension' in m and (not is_mod or not isinstance(m['with_extension'], str)):
         e.append('with_extension: the id of the Extension whose content turns this Framework item on')
     if 'steps' in m:
@@ -593,7 +715,7 @@ def normalise(m, fpath, user=False):
     m.setdefault('description', '')
     m.setdefault('setting_switches', {})
     for k in ('changes', 'discs', 'applies_to', 'switches', 'off_switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
-              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps'):
+              'limits', 'excludes', 'starts_off', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps', 'with_mods'):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
@@ -706,10 +828,41 @@ def soundtrack_switches(on):
     return [g] if g else []
 
 
-def build_switches(cat, template, on, settings=None):
-    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches(), soundtrack_switches() and off_switches()"""
+def config_value_of(r, v):
+    """(CF1, 10 Dec 2026) the Config row R's value V as the whole number its start switch takes (a toggle 0 / 1, a list's choice, a slider's
+    number), or None when V is no value of the row"""
+    t = r.get('t')
+    if t == 'toggle': return int(v) if isinstance(v, bool) else None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v): return None
+    v = int(v)
+    if t == 'list': return v if 0 <= v < r.get('n', 0) else None
+    if t == 'slider': return v if r['range'][0] <= v <= r['range'][1] else None
+    return None
+
+
+def config_start_switches(cat, on, config_values=None):
+    """(CF1, 10 Dec 2026, the owner: the Config page's values become the image's starting values) CFG_START_<ROW>=v for each Saturn menu row
+    (config_rows.json, `start_switch`) whose item is ON and whose value (CONFIG_VALUES {row key: value}, the selection's `config_values`; a row
+    with none, or a value that is no value of the row, has the row's `d`, the Definitive's) differs from the original's (`o`). The switch's default
+    in decomp/include/options.h is the original's, so the rest stay out and a build with no choice is the same as before. `start_plus1`: the
+    switch is the value + 1, 0 being "the game's own" (Sound Channel: the Saturn's setting)"""
+    vals = config_values if isinstance(config_values, dict) else {}
+    out, on = [], set(on)
+    for r in ((getattr(cat, 'config', None) or {}).get('rows') or []):
+        sw = r.get('start_switch')
+        if not sw or r.get('item') not in on: continue
+        n = config_value_of(r, vals.get(r['key'], r['d']))
+        if n is None: n = config_value_of(r, r['d'])
+        if n == config_value_of(r, r['o']): continue
+        out.append(f'{sw}={n + (1 if r.get("start_plus1") else 0)}')
+    return out
+
+
+def build_switches(cat, template, on, settings=None, config_values=None):
+    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches(), soundtrack_switches(), off_switches(), and
+    the Config rows' starting values (config_start_switches; CONFIG_VALUES the selection's `config_values`)"""
     return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(guest_switches(cat, on)) | set(soundtrack_switches(on))
-                  | set(off_switches(cat, template, on)))
+                  | set(off_switches(cat, template, on)) | set(config_start_switches(cat, on, config_values)))
 
 
 def setting_values(m, given, ranges=None):
@@ -744,7 +897,7 @@ def setting_values(m, given, ranges=None):
 # compact save and the extra characters are designed, not built yet, so these figures are estimates.
 
 ORIGINAL_CHARS = 60             # the original game's characters
-CHAR_MAX = 126                  # the engine's character limit: unit ids are one byte (more needs two-byte ids, a later Enhanced/PC change)
+CHAR_MAX = 126                  # the engine's character limit: unit ids are one byte (more needs two-byte ids, a later PC change)
 RECORD_BYTES = 93               # the compact save's fixed record per character (SAVE_FORMAT.md section 3.1)
 ENEMY_RECORDS = 60 * 176        # a battle save always carries 60 enemy slots
 
@@ -1016,7 +1169,7 @@ def core_for(cat, template, unavailable, linked, optional=False):
     if template['accepts'] == 'none': return []
     return [m['id'] for m in sorted(cat.items.values(), key=lambda m: m['_sort'])
             if m['kind'] == 'mod' and m['optional_core' if optional else 'core'] and not m['extension'] and not m.get('framework') and not m['built_in'] and m['id'] not in unavailable
-            and m['id'] not in template['includes'] and (not m.get('needs_linked') or m['needs_linked'] in linked)]
+            and m['id'] not in template['includes'] and m['id'] not in template.get('starts_off', ()) and (not m.get('needs_linked') or m['needs_linked'] in linked)]
 
 
 def extensions_of(cat):
@@ -1197,6 +1350,22 @@ def auto_frameworks(cat, on, unavailable):
         if not new: return got, blocked
 
 
+def auto_belongs(cat, on, unavailable):
+    """(10 Dec 2026, the owner, D8: "a Menu row is ticked automatically when the mod it belongs to is on, as Framework items are,
+    and it can't be ticked alone") the Menu rows (items with `with_mods`) that belong to a mod in ON: on, and fixed, while one of
+    those mods is on. Returns ([(id, why)] the rows to switch on or lock, [(id, why)] the template can't take); WHY as
+    auto_frameworks gives it: (a sentence, the reason)"""
+    got, blocked = [], []
+    for x in sorted((m for m in cat.items.values() if m.get('with_mods')), key=lambda m: m['_sort']):
+        owners = [cat.items[i] for i in x['with_mods'] if i in on and i != x['id']]
+        if not owners: continue
+        reason = wording.t('msg.plan.belongs_to_one' if len(owners) == 1 else 'msg.plan.belongs_to_many', names=_names(owners))
+        why = (wording.t('msg.plan.name_is_needed_reason', name=x['name'], reason=reason), reason)
+        if x['id'] in unavailable: blocked.append((x['id'], why))
+        else: got.append((x['id'], why))
+    return got, blocked
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # code space (16 Nov 2026; the user: "show each module's code space like the RAM/Storage bars" and "when space runs out,
 # Core and Extensions always get theirs and the builder names the optional item that doesn't fit"): each engine module's
@@ -1216,8 +1385,9 @@ def space_groups(cat, on, locked, settings):
     priority"; Ease of use, off by default, is part of it), the Extensions, the template's own items; [(item id,
     [switches])] of the optional sections' items that are on (Gaiden, Sync, Characters, Packages, Mods, Tweaks): the only
     items the code space advice names)"""
-    core = (cat.sections() or [('', 0)])[0][0]
-    keeps = lambda i: i in locked or cat.items[i]['section'] == core
+    # (10 Dec 2026, notes row 4) the sections that keep their place: System (Core's old name: locked) and Features (optional, on by default)
+    kept = {p[0] for p, meta in cat.folders.items() if len(p) == 1 and meta.get('section') and (meta.get('locked') or meta.get('optional_core'))}
+    keeps = lambda i: i in locked or cat.items[i]['section'] in kept
     sw = lambda i: item_switches(cat.items[i], (settings or {}).get(i))
     # (23 Nov 2026) and the off switches of the items not on (off_switches(): every template with code space takes mods);
     # an item on with off switches (the retail debug mode) is not named for turning off: its cost is a switch it removes
@@ -1532,8 +1702,33 @@ def plan(cat, sel, env):
         if ignored:
             issues.append({'level': 'info', 'text': wording.t('msg.plan.name_keeps_the_original_game_so', name=template["name"], ignored_note=wording.t('msg.plan.the_mod_you_ticked_isn_t') if len(ignored) == 1 else
                                                        wording.t('msg.plan.the_count_mods_you_ticked_aren', count=len(ignored)))})
+    # (10 Dec 2026, notes row 6) Rename characters is the Characters tab, not a row of the Mods tree: the hidden item that holds
+    # its names switches itself on as soon as a name is set
+    rn = ((sel.get('settings') or {}).get(RENAME_ITEM) or {}).get('names')
+    if rn and RENAME_ITEM in cat.items and RENAME_ITEM not in unavailable and RENAME_ITEM not in asked and RENAME_ITEM not in locked \
+            and template['accepts'] != 'none':
+        import renames
+        if renames.clean(rn): asked.append(RENAME_ITEM)
     on = locked + optional_on + [i for i in asked if i not in locked]
+    # (10 Dec 2026, the owner's U1) An item still "In development" can't be chosen: with the Developer Template off (env include_planned false) a
+    # planned mod the player ticked by hand is left out of the plan (listed in planned_held). Core, locked and template-included planned items
+    # stay in: the template is made of them, and the planned refusal below stays the answer for them, as with --developer off on main.
+    planned_held = []
+    if not env.get('include_planned'):
+        planned_held = [i for i in on if cat.items[i]['status'] == 'planned' and (not cat.items[i]['core'] or i in template.get('starts_off', ())) and i not in locked]
+        if planned_held:
+            held = set(planned_held)
+            on = [i for i in on if i not in held]
+            optional_on = [i for i in optional_on if i not in held]
     auto = {}
+    # (10 Dec 2026, D8) the Menu rows that belong to a mod on: on and fixed with it, as Framework items are
+    for xid, why in auto_belongs(cat, on, unavailable)[1]:
+        issues.append({'level': 'bad', 'item': xid,
+                       'text': wording.t('msg.plan.name_is_needed_why_but_name', name=cat.items[xid]['name'], why=why[1], template=template['name'])})
+    for xid, why in auto_belongs(cat, on, unavailable)[0]:
+        if xid not in on: on.append(xid)
+        if xid not in locked: locked.append(xid)
+        auto[xid] = wording.t('msg.plan.on_because_why', why=why[1])
     # Framework items (Core > Framework): on automatically when a chosen item requires one, as the Extensions are
     fw_got, fw_blocked = auto_frameworks(cat, on, unavailable)
     for xid, why in fw_blocked:
@@ -1660,7 +1855,7 @@ def plan(cat, sel, env):
         limits[lim['id']] = dict(lim); order.append(lim['id'])
     settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), template['setting_ranges'].get(i))
                 for i in on}
-    if 'rename-characters' in on:          # (1 Dec 2026) the names the player chose: each must fit the font and the windows (renames.py)
+    if RENAME_ITEM in on:          # (1 Dec 2026) the names the player chose: each must fit the font and the windows (renames.py)
         import renames
         for who, why in renames.problems(settings['rename-characters'].get('names'), env.get('discs')):
             issues.append({'level': 'bad', 'item': 'rename-characters',
@@ -1713,7 +1908,7 @@ def plan(cat, sel, env):
         if 'spells' not in order: order.append('spells')
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
-        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive', 'enhanced') else 0
+        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or base_template(template) in ('definitive', 'base-edition') else 0
         sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))
@@ -1727,7 +1922,7 @@ def plan(cat, sel, env):
             issues.append({'level': 'warn', 'item': 'storage-extension' if kept else 'unified-save',
                            'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
                            'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
-    opts_on = build_switches(cat, template, on, settings)
+    opts_on = build_switches(cat, template, on, settings, sel.get('config_values'))
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
                        'text': wording.t('msg.plan.guest_character_clash', name=cat.items[GUEST_CHARACTERS[g][0]]['name'], mods=_and().join(who))})
@@ -1886,7 +2081,7 @@ def plan(cat, sel, env):
     reasons += [x['text'] for x in issues if x['level'] == 'bad']
     if not env.get('output_dir'): reasons.append(wording.t('msg.plan.choose_a_folder_for_the_finished'))
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
-    result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
+    result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned, 'planned_held': planned_held,
               'planned_included': bool(planned and env.get('include_planned')),
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
               'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on], 'auto_off': auto_off,
@@ -1915,6 +2110,7 @@ def default_on(cat, template):
     optional = core_for(cat, template, un, links, optional=True)
     core = core_for(cat, template, un, links) + optional
     on = list(dict.fromkeys(i for i in list(template['includes']) + list(template['defaults']) + core if i in cat.items))
+    on += [x for x, _ in auto_belongs(cat, on, un)[0] if x not in on]       # (10 Dec 2026, D8) the Menu rows that belong to an item on
     on += [x for x, _ in auto_frameworks(cat, on, un)[0]]       # (23 Nov 2026) the Framework items the items on require
     unmet = unmet_optional(cat, on, optional)                    # (17 Nov 2026: as plan(): off by themselves)
     on = [i for i in on if i not in unmet]

@@ -460,14 +460,20 @@ ORIG(0x06086368) s32 x013_best_partner(s32 unit, s32 type)
 /* a support type's value at friendship level lv (0-4): *(0x06087330 + 4 type), 5 signed bytes. OPT_RESTORED_FRIENDSHIPS: the types 15-24 are
  * not in that table (its 15 pointers end at 0x0608736C, the pair rates): their four levels come from rf_levels (restored_friends.h) */
 #if OPT_RESTORED_FRIENDSHIPS
+/* (x13r2, 10 Dec 2026) The restored types' branch is one shared function (HELPER, in the dead tail of 0x06085010's slot, its C ends at
+ * 0x0608517C), not inlined into both callers (x013_pair_support, x013_support_bonus): the same code once */
+HELPER(0x0608517C)
+__attribute__((noinline, noclone))
+ORIG(0x0608517C) s32 x013_rf_value(s32 type, s32 lv)
+{                                                   /* (a constant shift a step: SH-2 has no variable one) */
+    u32 w = rf_levels(type);
+    if (lv == 0) return 0;
+    while (--lv) w >>= 8;
+    return (s8)w;
+}
 static inline __attribute__((always_inline)) s32 x013_support_value(s32 type, s32 lv)
 {
-    if (type >= 15) {                               /* (a constant shift a step: SH-2 has no variable one) */
-        u32 w = rf_levels(type);
-        if (lv == 0) return 0;
-        while (--lv) w >>= 8;
-        return (s8)w;
-    }
+    if (type >= 15) return x013_rf_value(type, lv);
     return ((const s8 *)MEM32(0x06087330 + type * 4))[lv];
 }
 #else
@@ -485,7 +491,11 @@ ORIG(0x060863E4) s32 x013_support_bonus(s32 unit, s32 type)
 #if OPT_RESTORED_FRIENDSHIPS
 /* OPT_RESTORED_FRIENDSHIPS: the target's added resistance to element e (1 fire, 2 ice, 3 spark, 4 wind, 5 light, 6 dark; earth and the
  * unused row: none): the type of its own element (16 + e) and the group's (fire, spark, light odd: 23; ice, wind, dark even: 24) */
-static inline __attribute__((always_inline)) s32 x013_rf_resist(s32 target, s32 e)
+/* (x13r2, 10 Dec 2026) One shared function (HELPER, in the dead tail of x013_height_hit's slot, its C ends at 0x060819A0), not inlined into
+ * the four resistance sites (three spell formulas and the special damage): the same two sums, the code once */
+HELPER(0x060819A0)
+__attribute__((noinline, noclone))
+ORIG(0x060819A0) s32 x013_rf_resist(s32 target, s32 e)
 {
     if ((u32)(e - 1) > 5) return 0;
     return x013_support_bonus(target, 16 + e) + x013_support_bonus(target, (e & 1) ? 23 : 24);
@@ -625,6 +635,9 @@ ORIG(0x06086978) u32 x013_fx_code(const spell_t *pair)
          * level names, so the effect word is one the game already makes (X014's slot lookup reads its low byte) */
         mapped[0] = SPX_ANIM(pair[0]);
         mapped[1] = SPX_ANIM_LV(pair[0], pair[1]);
+        /* FX4 A (round 100): an animation from 0x80 is a special's effect type: the word a special has (0x8000 | type) with the variant 1 + the
+         * animation level, so the block knows a spell played it (E36 starts its shards from the cast) */
+        if (mapped[0] >= SPX_ANIM_SPECIAL) return 0x8000 | (mapped[0] & 0x7F) | ((mapped[1] + 1) << 8);
         pair = mapped;
     }
 #if OPT_SPELL_PACK
@@ -3179,46 +3192,14 @@ ORIG(0x060860EC) void x013_friend_gain(s32 *out)
  * The log (CART_LOG, the block's header +16): 0 turn ends tested, 1-3 the three sums of the last, 4 turn ends where they
  * differed, 5-7 the ticks summed per place, 8 the stack copy's address, 9 the function's address, 10 turn ends without the
  * block, 11 the last unit. The sums are only logged: no game change. The PC: one plain call, its sum logged */
-#define CT_FRC()            ((MEM8(0xFFFFFE12) << 8) | MEM8(0xFFFFFE13))
+/* (x13r2, 10 Dec 2026) The body is the code block's own function (cart_test.h cart_turn_test, table entry 10): X013 had no room for its
+ * 350 bytes with the Extended Spells, Restored Friendships and Enemy Levelling beside it. What is left here: the call, and the count of
+ * the turn ends that found no block */
 static inline __attribute__((always_inline)) void x013_cart_test(s32 unit, const u8 *r)
 {
+    if (CART_CODE_READY()) CART_CALL(cart_turn_test, void, (s32, const u8 *))(unit, r);
 #ifndef PLATFORM_PC
-    typedef s32 (*ct_fn)(const u8 *, s32);
-    u32 buf[CART_TEST_COPY / 4], fn, sr, t0, t1, t2, t3;
-    s32 i, a = 0, b = 0, c = 0;
-    if (!CART_CODE_READY()) {
-        if (CART_PRESENT()) CART_LOG(10) = CART_LOG(10) + 1;       /* (no cartridge: nothing written to the empty A-bus) */
-        return;
-    }
-    fn = CART_FN_ADDR(cart_test_sum);
-    for (i = 0; i < CART_TEST_COPY / 4; i++)
-        buf[i] = ((const volatile u32 *)fn)[i];
-    __asm__ volatile ("stc sr,%0" : "=r"(sr) : : "memory");
-    __asm__ volatile ("ldc %0,sr" : : "r"(sr | 0xF0) : "memory");
-    t0 = CT_FRC();
-    for (i = 0; i < CART_TEST_LOOPS; i++) a += ((ct_fn)fn)(r, CART_TEST_BYTES);
-    t1 = CT_FRC();
-    for (i = 0; i < CART_TEST_LOOPS; i++) b += ((ct_fn)(fn | 0x20000000))(r, CART_TEST_BYTES);
-    t2 = CT_FRC();
-    for (i = 0; i < CART_TEST_LOOPS; i++) c += ((ct_fn)(u32)buf)(r, CART_TEST_BYTES);
-    t3 = CT_FRC();
-    __asm__ volatile ("ldc %0,sr" : : "r"(sr) : "memory");
-    CART_LOG(0) = CART_LOG(0) + 1;
-    CART_LOG(1) = a;
-    CART_LOG(2) = b;
-    CART_LOG(3) = c;
-    if (a != b || a != c) CART_LOG(4) = CART_LOG(4) + 1;
-    CART_LOG(5) = CART_LOG(5) + ((t1 - t0) & 0xFFFF);
-    CART_LOG(6) = CART_LOG(6) + ((t2 - t1) & 0xFFFF);
-    CART_LOG(7) = CART_LOG(7) + ((t3 - t2) & 0xFFFF);
-    CART_LOG(8) = (u32)buf;
-    CART_LOG(9) = fn;
-    CART_LOG(11) = unit;
-#else
-    if (CART_CODE_READY()) {
-        CART_LOG(1) = CART_CALL(cart_test_sum, s32, (const u8 *, s32))(r, CART_TEST_BYTES);
-        CART_LOG(11) = unit;
-    }
+    else if (CART_PRESENT()) CART_LOG(10) = CART_LOG(10) + 1;      /* (no cartridge: nothing written to the empty A-bus) */
 #endif
 }
 
@@ -3630,12 +3611,12 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
         } else if (k == 1) {
             VAR16S(0x06087F50) = 64;
             x013_cast(unit);
-            *(s16 *)MEM32(0x060885C4) = SPX_ANIM(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
+            *(s16 *)MEM32(0x060885C4) = SPX_LOOK_SPELL(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
             *(s16 *)MEM32(0x060885D0) = SPX_ANIM_LV(ACT_SPELL, ACT_LEVEL);
         } else if (k == 2 || k == 3) {
             VAR16S(0x06087F50) = 80;
             x013_use_item(unit);
-            *(s16 *)MEM32(0x060885C4) = SPX_ANIM(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
+            *(s16 *)MEM32(0x060885C4) = SPX_LOOK_SPELL(ACT_SPELL);   /* (phase 4) X014's id checks and X045's cast voice see the look's spell */
             *(s16 *)MEM32(0x060885D0) = SPX_ANIM_LV(ACT_SPELL, ACT_LEVEL);
             *(s16 *)MEM32(0x060885DC) = NO_BONUS;
         } else if (k == 4) {

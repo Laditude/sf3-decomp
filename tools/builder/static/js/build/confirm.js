@@ -6,6 +6,8 @@ import { h } from '../dom.js';
 import { store } from '../store.js';
 import { fmtBytes } from './bars.js';
 import { t } from '../wording.js';
+import { isPC } from '../platform.js';
+import { point } from '../pcpoints.js';
 
 const NAME_ORDER = (a, b) => a.localeCompare(b);
 
@@ -52,7 +54,8 @@ export function confirmBuild(plan) {
         h('h3', { id: 'cb-h' }, t('ui.build.confirm.title')),
         h('p', { class: 'muted small' }, t('ui.build.confirm.intro', { template: cat.items[plan.template].name })),
         h('h4', null, t('ui.build.confirm.requirements')),
-        h('dl', { class: 'cb-req', 'data-cb': 'requirements' }, requirements(plan, cat).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
+        // PC: the module's own rows (this PC, the profile, the saves folder) take the place of the Saturn rows
+        isPC() ? point('confirm.rows', { plan }) : h('dl', { class: 'cb-req', 'data-cb': 'requirements' }, requirements(plan, cat).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
         h('h4', null, t('ui.build.confirm.mods_in_use', { count })),
         h('div', { class: 'cb-mods', 'data-cb': 'mods', tabindex: '0' },
           groups.length ? groups.map(([g, names]) => h('div', { class: 'cb-group' }, h('div', { class: 'cb-gname' }, `${g} (${names.length})`), h('div', { class: 'cb-names' }, names.join(', ')))) :

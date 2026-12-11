@@ -19,6 +19,9 @@ doesn't define is refused. With none on, the build is the Base one (30 Oct 2026;
 (PACK below; pack_slots()). The report marks those functions "-> moved ADDR".
 """
 import os, re, sys, struct, shutil, argparse, subprocess, tempfile, collections
+if os.environ.get('SF3_HANG_DUMP'):          # (stacks of a stuck process: hangdump.py; no effect otherwise)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import hangdump
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
@@ -609,13 +612,15 @@ def poison_pass(original, out, opts):
     print(line)
 
 
-def start_kit(original, out, opts):
+def start_kit(original, out, opts, data_only_too=False):
     """(3 Dec 2026, Single Weapon: OPT_SINGLE_WEAPON=seed) X033's and X031's start rows hold the cheapest weapon of the drawn type where
     a start weapon is of another type (tools/builder/single_weapon.py). The module is S3-layout (S3's own, or the PD-made base):
-    the item rows come from the X002 beside the ORIGINAL. Written after the build cache's copy, so the cache holds the plain build"""
+    the item rows come from the X002 beside the ORIGINAL. Written after the build cache's copy, so the cache holds the plain build.
+    DATA_ONLY_TOO (9 Dec 2026, banks_build.relink_data_passes): the data-only build's relinked modules take the kit too (SF3PC's
+    install has no pass of its own for it); the data-only hybrid step itself (SF3_DATA_ONLY=1) still leaves the stand-in alone"""
     seed = next((int(m.group(1)) for o in opts for m in [re.match(r'-DOPT_SINGLE_WEAPON=(\d+)$', o)] if m), 0)
     name = os.path.basename(original).upper()
-    if not seed or os.environ.get('SF3_DATA_ONLY') == '1' or name not in ('X033.BIN', 'X031.BIN'): return
+    if not seed or (os.environ.get('SF3_DATA_ONLY') == '1' and not data_only_too) or name not in ('X033.BIN', 'X031.BIN'): return
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
     import single_weapon
     x002 = os.path.join(os.path.dirname(os.path.abspath(original)), 'X002.BIN')

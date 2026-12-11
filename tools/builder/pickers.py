@@ -7,6 +7,12 @@ import os, threading
 import wording
 
 _lock = threading.Lock()
+_hook = None        # SF3PC's pick(kind, start, title), set by the server when pcapp attaches: used when tkinter is missing
+
+
+def set_hook(fn):
+    global _hook
+    _hook = fn
 
 def _types():
     """the file-type filters of the dialogs; the names come from wording.xlsx"""
@@ -22,6 +28,7 @@ def pick(kind='folder', start='', title=None):
         import tkinter
         from tkinter import filedialog
     except ImportError as ex:
+        if _hook: return _hook(kind, start, title or '') or ''       # its own RuntimeError (no dialog either) goes up as ours
         raise RuntimeError(wording.t('msg.dialogs.no_file_dialog_on_this_computer')) from ex
     start = start if start and os.path.exists(start) else ''
     if start and os.path.isfile(start): start_dir, start_file = os.path.dirname(start), os.path.basename(start)

@@ -15,8 +15,8 @@ assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-at
               'reserves-always-accessible'}, fw
 for i in fw:
     m = cat.items[i]
-    assert m['category'][:2] == ['Core', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
-env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}}
+    assert m['category'][:2] == ['System', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
+env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}, 'include_planned': True}     # Developer on: the test mods are still planned, and U1 leaves planned items out otherwise
 rs = cat.items['revised-soundtrack']
 # (28 Nov 2026) built without Shining the Holy Ark's music: every revised song is one of Scenario 3's own 0x01-0x47
 assert not rs['requires'] and rs['default_off'] and not rs['optional_core'] and rs['status'] == 'available', 'off by default, needs nothing'
@@ -24,12 +24,15 @@ assert not rs['requires'] and rs['default_off'] and not rs['optional_core'] and 
 on = catalog.default_on(cat, cat.items['definitive'])
 # needed by default-on items, so on (Framework follows the Extensions): the options page (the default QoL rows) and the
 # tint list (the options page's Sky Tint and Tint Strength rows, options2a)
-NEEDED = {'config-page', 'battle-tint-list'}
+NEEDED = {'config-page'}      # (11 Dec 2026, the Menu retired) Sky Tint and Tint Strength come only with PD battle tints, so the tint list is not on by default
 assert not (fw - NEEDED) & set(on) and 'revised-soundtrack' not in on and 'hq-bestiary' in on, 'Framework and the default-off items start off; the HQ Bestiary is on (round 28)'
 
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
 assert not (fw - NEEDED) & set(p['on']), 'nothing else needs a Framework item: all off'
-assert NEEDED <= set(p['on']) and 'Sky Tint' in p['auto']['battle-tint-list'], p['auto']
+assert NEEDED <= set(p['on']) and 'battle-tint-list' not in p['on'], p['auto']
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['pd-battle-tints']}, dict(env, include_planned=True))
+assert 'battle-tint-list' in p['on'] and 'Sky Tint' in p['auto']['battle-tint-list'], p['auto']
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['revised-soundtrack']}, env)
 assert 'revised-soundtrack' in p['on'] and 'stha-music' not in p['on'] and 'REVISED_SOUNDTRACK' in p['switches'], 'Revised Soundtrack no longer brings StHA Music'
 assert not [i for i in p['issues'] if i['level'] == 'bad' and i.get('item') == 'revised-soundtrack'], p['issues']

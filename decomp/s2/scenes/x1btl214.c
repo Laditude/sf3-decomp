@@ -303,7 +303,7 @@ ORIG(0x0605E6FC) void f_0605E6FC(void)
   x012_e19(0x3d,0x80,dVar3,a3);
   x012_cost_fill(0x10,iVar2,dVar3,a3,a4,a5);
   iVar2 = 0x3d;
-  x012_monster(0x20,0x3d,dVar3,a3,a4,a5,a6,in_pr);
+  x012_monster(0x20,0x3d,dVar3,a3);
   x012_cost_fill(0x18,iVar2,dVar3,a3,a4,a5);
   iVar2 = 4;
   x012_e36(0x20,4);
@@ -338,7 +338,7 @@ ORIG(0x0605E6FC) void f_0605E6FC(void)
   x012_cost_fill(0x10,iVar2,dVar3,a3,a4,a5);
   x012_unit_set_trigger_mask(0x20,0x14);
   iVar2 = 0x3d;
-  x012_monster(0x15,0x3d,dVar3,a3,a4,a5,a6,in_pr);
+  x012_monster(0x15,0x3d,dVar3,a3);
   x012_cost_fill(0x18,iVar2,dVar3,a3,a4,a5);
   x012_unit_set_trigger_mask(0x3d,0x14);
   x012_unit_set_trigger_mask(0x15,0x14);
@@ -438,7 +438,7 @@ ORIG(0x0605F040) void f_0605F040(void)
   iVar2 = 0;
   if (iVar1 != 0) {
     x002_cutscene_begin();
-    x012_ai_return_home_ex(0x3100000,-1,0x2b00000,1,in_pr,in_stack_00000000);
+    x012_ai_return_home_ex(0x3100000,-1,0x2b00000,1);
     x012_occ_clear();
     a3 = 0x300000;
     a2 = 0x2900000;

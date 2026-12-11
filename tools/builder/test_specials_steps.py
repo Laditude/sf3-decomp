@@ -15,7 +15,7 @@ import catalog
 cat = catalog.load()
 assert not cat.problems, cat.problems
 es = cat.items['extended-specials']
-assert es['extension'] and es['core'] and ['Core', 'Extensions'] == es['category'][:2]
+assert es['extension'] and es['core'] and ['System', 'Extensions'] == es['category'][:2]
 sb_tool = catalog.specials_block_tool()     # tools/data/specials_block.py
 CAPS = [16, 16, 63, 75, 124, 136, 319, 331, 514, 526]
 BYTES = [1088, 1600, 3584, 3584, 6144, 6144, 14336, 14336, 22528, 22528]

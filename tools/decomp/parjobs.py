@@ -15,6 +15,9 @@ threads_map_ordered: the same for work that is only a child process's wait (buil
 module), in threads.
 """
 import os, sys, time, concurrent.futures as cf
+if os.environ.get('SF3_HANG_DUMP'):          # (stacks of a stuck process: hangdump.py; no effect otherwise)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import hangdump
 
 DEFAULT_JOBS = 6
 

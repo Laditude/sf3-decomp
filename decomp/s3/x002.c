@@ -29,6 +29,7 @@
 #include "spell_slots.h"        /* OPT_SPELL_SLOTS: the accessory spell (slot 5) of x002_recompute */
 #include "cart_map.h"           /* OPT_CART_CODE: the cartridge code block loaded (x002_main) */
 #include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: the rows of the ids past 73 (x002_spell_row) */
+#include "char_ext.h"          /* OPT_EXTENDED_CHARS: the records of the ids past 60 on the cartridge (x002_record, x002_new_game, x002_main) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -105,7 +106,8 @@ void x002_rare_init(void);
 /* ---- unit records ------------------------------------------------------------------------------------------ */
 
 /* export 11: a unit's record: characters 0-59, monsters 0x80-0xBB, 127 the copy at 0x06030EF0; any other id debug
- * prints and gives 0x06030400 (the byte after this module), never 0 */
+ * prints and gives 0x06030400 (the byte after this module), never 0. OPT_EXTENDED_CHARS: ids 61 to CHAR_COUNT are records on the
+ * cartridge (char_ext.h CHAR_EXT_REC), as the others in size; with no cartridge, or past the step, the fall-through as before */
 ORIG(0x0602A3F8) u8 *x002_record(u32 id)
 {
     u8 *r = (u8 *)0x06030400;
@@ -115,6 +117,10 @@ ORIG(0x0602A3F8) u8 *x002_record(u32 id)
         r = (u8 *)MON_REC(id);
     } else if (id == 127) {
         r = (u8 *)SCRATCH_REC;
+#if CHX_ON
+    } else if (CHAR_EXT_ID(id) && CART_PRESENT()) {      /* (Extended characters: ids 61 to CHAR_COUNT, the cartridge's records; none without it) */
+        r = CHAR_EXT_REC(id);
+#endif
     } else {
         s1st_debug_value(id, 10, 10);
         s1st_debug_print(0x0602A3F0, 1, 10);
@@ -818,6 +824,9 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x06030DF0, 64);
     s1st_clear_words(0x060312A0, 0xA50);
     s1st_clear_words(0x06033BE0, 0xA50);
+#if CHX_ON
+    CHX_CLEAR_CALL();                              /* (Extended characters: the records of ids 61 up, their nibbles and points, on the cartridge) */
+#endif
     WIDE_UNITS_CLEAR(PC_WU_MON0, 120);          /* (the PC) the planes of the 120 records cleared above: a loaded game's wide ids must not read on */
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
@@ -1900,6 +1909,9 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     }
     if (OPT_EXTENDED_SPECIALS) SPEC_BLOCK_LOAD();   /* the specials block, resident from here (registry_specials.h) */
     if (OPT(CART_CODE)) CART_CODE_LOAD();           /* the cartridge code block, resident from here (cart_map.h) */
+#if CHX_ON
+    CHX_INIT_CALL();                                /* the Extended characters' header on the cartridge (char_ext.h) */
+#endif
     if (OPT(EXTENDED_SPELLS)) SPELL_ROWS_INSTALL_CALL(); /* the Extended Spells' rows, from the block's tail (registry_spells.h) */
     *(u32 *)0x060214C8 = 0;
     PREFETCHED = -1;
@@ -1920,12 +1932,18 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     /* (OPT_SAVE_UNIFIED, stage i) SF3GLOBAL read into its resident copy and the game state (X032 export 2,
      * save_global.h); the PD Standalone's own X032 has no such export yet */
     if (OPT_SAVE_UNIFIED && !BANK_PD_IMPORT) SG_CALL(SG_READ);
-    if ((*(u16 *)0x060214AC & 0x800) && *(u8 *)0x060214D0) {
+    /* (the Start held after a soft reset: S2's 0x0602C20A-0x0602C234, S3's 0x0602C882-0x0602C8CE and the PD's 0x0602C83A-0x0602C88C
+     * have this branch, S1's X002 (0x0602A71C, from 0x0602A7C0) has none: its reset goes on to the title.) Export 25 is given the
+     * file entry p as its name (r5, as the original passes it: 0x0602C8C0 mov.l @r0,r5, kept to the jsr at 0x0602C8CE); it was
+     * called with one argument, and x032_load_game read whatever r5 held as the name. SOFT_RESET_RELOAD off: S1 (the S1 Standalone's
+     * bank, or a newest file whose version word 0xF31x is S1's, the Definitive's) takes no reload, as the original S1 */
+    if ((*(u16 *)0x060214AC & 0x800) && *(u8 *)0x060214D0 && (OPT(SOFT_RESET_RELOAD) || BANK_ACTIVE != BANK_S1)) {
         s1st_fade_in(115, 1);
         CALLF(X032(27), void, (u32))((*(u32 *)GS & 0xF0) >> 4);
         s1st_fade_black(115, 1);
         p = *CALLF(X032(17), u8 **, (u32))(GS[0x102]);
-        if (*p && !CALLF(X032(25), s32, (s32))((s8)p[27])) {
+        if (*p && (OPT(SOFT_RESET_RELOAD) || (*(u16 *)(p + 74) & 0xFFF0) != 0xF310)
+            && !CALLF(X032(25), s32, (s32, u8 *))((s8)p[27], p)) {
             *(u32 *)0x060214C8 = FN1ST(0x06011684);
             CALLF(X003(41), void, (u32))(0x002E0000);
             s1st_sound(GS[0xFD] ? 0xF4 : 0xF5);

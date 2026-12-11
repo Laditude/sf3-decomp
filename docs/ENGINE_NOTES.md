@@ -7988,6 +7988,16 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   green), 4 Meditation (green, gold, white), on Attack's or Resist's code; block 27 look 1 Sand Blast, 2 Storm Breath, 3 Evil Breath,
   4 Bright Breath on Fire Breath's level 1 code (the breath, the ramps and the light). Not EFFECT.BIN: Miasma's cloud on the map,
   the reversed death fade of Raise / Reanimate (combat-scene unit code).
+- *Colour-list order (FX5, 10 Dec 2026; the owner has no preference, asked whether the engine has a convention):* yes, a ramp
+  runs dark to bright by palette index, index 0 being transparent black. `fx_pal_grey` / `fx_pal_grey2` (lib_fx.c): black, then
+  i in all three channels, 1-31 (0x8421 ... 0xFFFF); `fx_pal_fire` 0-127: blue from 97, green 2i - 192, red (3i - 225) / 2 = black,
+  red, yellow, white (index 96 = 0x801F, 127 = 0xFFFF); `fx_pal_yellow`: black, then red 31, green i. Two kinds do not rise:
+  the middle-out ramps (`fx_pal_glow`, `fx_pal_cyan`, `fx_pal_ice`, `e01_pal2_step` variant 4: k = |i - 64|, dark in the middle,
+  bright at both ends) and the hue wheels (block 1 variants 1-3: sine / cosine of the index, no brightness order). A look's four
+  stops (`FXL_GRAD`, fx_look.h `fxl_col_body`: the colour's brightness 0-767 picks the stop pair, stop 0 the darkest) go dark first.
+  All 29 labels of looks_labels.json and every GRAD row but one did; the one was Meditation's "White, Green, Gold" as written
+  (fxv2: white 217 of 248 as the darkest stop, then green 99, then gold 201, so a bright part would turn darker than a dim one),
+  set back to green, gold, white.
 - *Proof* (`emu/spell_looks_play.py`, Beetle with the 4 MB cartridge, the image built with the switch, the owner's save SFORCE33_05
   (S3, scene 19), the party AI-led): a party unit's own spell forced at level 1, the state kept the frame `x013_cast` resolves it;
   from it X013's effect code 0x06087E7E and its copy in X014's word (through X014's pointer 0x06088588) written SYNTHETIC: base
@@ -8169,3 +8179,52 @@ Rogan's level-5 stats (rgn5, 9 Dec 2026, the owner: "set Rogan's base P1 level 1
 - **The reads.** The scenes keep the header pointer in a scene variable (the init function stores `**(u32 **)0x00290000`, the map file's word 0 -> pointer to the header pointer -> header; no copy, so the layout is the file's) and read three halfwords from it: the ground plane / light vector {x, y, z} at the original's +0x44 / +0x46 / +0x48, which the scene's frame hook passes to X006's `x006_light_set_vector` (0x06043E44, export 27; X006 places the VDP2 RBG0 plane by it: S2's opening sea, the Saraband flyover). On an S3-layout map +0x46 is the low half of palette 3's pointer (1454 on _2M0019.MPD), the plane sat about 1,800 units below the camera instead of 130 and the sea showed 13 times smaller and nearly still. 27 functions (13 S1, 14 S2; 43 reads in 11 C files) read it, 83 scene files run them (the library functions are one C function laid at each scene's address). No other read of header words 17-21 exists in S1 / S2 scene C or original code (an SH-2 scan of every original scene file for loads at the header-pointer variable plus 0x44..0x57 finds only these; no scene code reads words 19-21). Nothing writes them.
 - **The fix.** `decomp/include/map_header.h` `MAPHDR_S12(off)` = off + 8 (two inserted words); every site names it (`+ MAPHDR_S12(0x46)`). Offsets below 0x44 are the same in both layouts. Unconditional: every build that compiles S1 / S2 scene C pairs it with converted maps (the all-in-one Definitive and the Synchronology, the Definitive Standalones S1 and S2, the Campaign select's S1 / S2; the data-only build writes no code, the PC compiles this C).
 - **Original code a packed build keeps.** A packed scene file keeps the original bytes of a function whose C does not fit its slot ("kept original (no place)"); the relinked files every recipe ships link every function from C. `tools/decomp/hdrfix.py` (called by `banks_build.link_scenes` for each non-relinked S1 / S2 file) patches the `add #70,r1` forms of the original (`add #imm` on a register holding the header pointer, imm 0x44 / 0x46 / 0x48 -> +8), reports a read of those offsets in another form, and leaves compiled code (+8 already) alone.
+
+## The soft reset and the reload (Soft Reset Reload, 10 Dec 2026; branch soft-reset-reload-1)
+- **The reset** is in 1ST's frame interrupt (S3 0x06010EDC; S1 0x060116E0-0x06011746): A+B+C arms it, A+B+C+Start fires it. It calls the function held at 0x060214C8 (S1 0x0601FC64: the scenes set it from Gabriel's room on, X002's main loop clears it at its start) and sets the after-reset byte 0x060214D0 (S1 0x0601FC6C); with no function it calls the BIOS routine at 0x0600026C. All four versions of 1ST have it (S1, S2, S3, PD: the 0xF00 / 0x700 compares at S1 0x06011704 / 0x06011748, S2 0x0601107C / 0x060110C0, S3 0x06011078 / 0x060110C6, PD the same as S3).
+- **The reload** is X002's main loop, after the reset restarted the game with Start still down: S2 0x0602C20A-0x0602C234, S3 0x0602C882-0x0602C8CE, PD 0x0602C83A-0x0602C88C (pad word & 0x800 and the after-reset byte; X032 export 27, export 17, export 25). S1's X002 (0x0602A71C) has none: its boot path goes from the device check (0x060880A8) to the list call (export 17 with 9) and the title; the after-reset byte (S1 0x0601FC6C, read at 0x0602B07C and cleared at 0x0602B0D6) only skips the Sega logo and the opening film.
+- **Which saves.** The list is asked with n = game state +0x102, which is 0 after a reset (X002 export 10 cleared the game state, 0x06030C50 for 416 bytes; bank_reset sets no +0x102): every SFORCE3 file of any scenario (the original's rule), and in the Definitive's saves (OPT_SAVE_UNIFIED) the SF3DEF files first, then SFORCE3 (x032_list passes 0 and 1; the Synchronology's SF3SYNC is listed only for n 4, so a cut's save is not found by this list). The records come out newest first (the 5-byte dates); the first is loaded: export 25 = x032_load (read, the device p[27], the name p) then x002_load. No file: the record after the last has an empty name (*p == 0), the branch is skipped and the boot goes on to the title. An unreadable newest file: the read fails, the same.
+- **The bug.** The C called export 25 with one argument; the original passes the file entry (r5 = p, kept from the list's result to the jsr). Compiled, r5 at the call was what export 17 left in it (a pointer into the record table's date fields, or the empty sentinel after the last record), so the name read was no file name and the reload fell through to the title.
+
+## The work RAM ledger: what each item costs each module (code, ledg1, 10 Dec 2026; tools/decomp/ram_ledger.py)
+
+The owner's priority for the modules' work RAM is 1 System, Unification and Sync, 2 Core quality of life, 3 Tweaks, Packages and Mods (which
+go cartridge-only, `_CART.BIN` / `CART_FUNCS`, when a module runs out of room). `ram_ledger.py` gives the numbers for the review:
+
+    python -I tools/decomp/ram_ledger.py measure --fit D:/SF3Sync/runs/<run>/fit/ALL/on [--jobs 2]     (jobq job: ~800 compiles)
+    python -I tools/decomp/ram_ledger.py check --measure measure.json --fit-rdm FIT --fit-dev FIT       the sum against the packer
+    python tools/decomp/ram_ledger.py book --measure measure.json --fit-plain FIT --fit-rdm FIT --fit-dev FIT --cart DIR   (the xlsx; needs openpyxl: no -I)
+
+`measure`: the base is `fitcheck.plan_switches('definitive', ['retail-debug-mode'])` (as -DOPT_ flags, plus the derived defines and the layer's
+banks_map.h taken from any fit check's `ALL/on` folder: its cflags.txt, `banks/layer`). Per catalog item with switches (user items out) the
+builder's make_plan is run with the item toggled (on: with the off-by-default items it requires; an item that is on in the Definitive: its own
+switches removed); the switches whose value changes, plus the item's declared ones at their top value, are the item's. The units are
+option_index's (modules only; scene files / effect blocks are listed, not counted). Each unit is compiled twice with hybrid.CFLAGS and gcc
+14.2 (`-c`, nothing linked or packed) and the item's cost is the change in the allocated sections (every function sits in an `.orig.*`
+section, so that is .text plus the data hybrid.py allows). `book` adds the spare bytes per module from the fit checks' `new_opt/relinked/
+manifest.json` (fitcheck.report's spare), the tier from the catalog folder (TIERS: named / assumed / guess), the cartridge need and the per-frame
+mark (FRAME_MODULES: "likely"; CHECKED holds hand-read ones). `cart_build.py` with the set's flags (HYBRID_EXTRA_CFLAGS, CPATH for banks_map.h)
+gives the code block's use.
+
+`ram_ledger.py extend --measure FILE` (after `measure`, same --work) adds the higher-tier sharing (the same switch, or switches one `#if` joins with `||`: the item's bytes on top of those items count) and, for the items that already need the cartridge, the changed-function count (a stub of about 40 bytes each, an estimate: it overstates items whose many functions change by a few bytes, e.g. Spell pack). `book` grades the highlight "1st: already needs the cartridge" / "2nd: other tier 3". 10 Dec: RP1 answered (Framework, Port fixes, Bug fixes = tier 1).
+## What a battle changes in a monster's record, and what the set-up leaves (2 Dec 2026; `emu/usmon_proof.py`, SAVE_FORMAT.md 11.9)
+
+- `x012_battle_deploy` (X012 export 8) returns after one frame in S1 and S2's battles, 280 frames after its entry in S3
+  battle 108 (the hooks and three tables), and S1 battle 15 (X1BTL115) runs its intro for 5,640 frames before calling it. The
+  game itself sets flag 0x103 at a battle's start; 0x109 is the resume mark.
+- The records of the user's real battle saves equal a fresh set-up of the same battle with the save's flags in every byte
+  but the ones play writes: the 41 fields of `splitbtl.c`, the item words +0x2C-+0x37 (a kill drops the carried item, +0x30 /
+  +0x31; an item used), +0x00 and +0x05 (6 -> 1 on some units of S3 battle 88; +0x05 changes in the PD's played row 4), and
+  the AI's action slots +0x54-+0x59 (+0x59 5 -> 0: a used slot is zeroed).
+- Slots past a battle's last unit keep an earlier battle's records (maximum HP set, +0x98 = +0x99 = 0, +0x82 = 0): the
+  deployment clears only +0x98, +0x99, +0x82, +0xAF there. S1 battle 10's save holds 6, S3 battle 105's 17.
+- After the set-up the deployment's member pass has rewritten the characters' cell, facing, AI word, +0x97-+0x99, +0xA5 and
+  +0xAF; a load that runs the set-up must lay the saved values back (S3 battle 88's save: only +0x7C-+0x7E, +0x80, +0x81, +0xAF
+  differ).
+**Relinked modules and the data passes (9 Dec 2026, swg1).** `hybrid.build` runs three data passes after a module build (`start_kit`, `growth_pass`, `poison_pass`), but the Definitive's engine modules are not that build: `banks_build.relink` links X033/X031/X046 again from the originals (`build_modules.originals()`), so the first two never reached the image (only `poison_modules` re-applied its pass). `banks_build.relink_data_passes` now calls the same `hybrid.start_kit` / `hybrid.growth_pass` on the relinked modules, in hybrid's order, before `poison_modules`. The data-only branch applies the start kit but not growth: SF3PC's installer runs `growth_randomizer.apply_to_module` itself on the install's modules and expects the data-only output without it. Proof: `tools/builder/relink_passes_check.py IMAGE seeds --mode normal|dataonly`.
+## A spell plays a special's effect block (FX4 A, round 100; 10 Dec 2026, fxl2, OPT_EXTENDED_SPELLS)
+
+- **The word.** The extra row's animation byte (CSV `anim_spell`) is a spell 0-76, or from 0x80 a special's effect type (0x80 | type, 0-36; `registry_spells.h` `SPX_ANIM_SPECIAL`). `x013_fx_code` (X013 0x06086978) then returns the word a special has, `0x8000 | type | (animation level + 1) << 8`: X014's `x014_effect_slot` reads it through the specials' 37-entry table (0x0609B164) as any special's, so block 36 for type 18. The variant is 1 + the level, never the special's own 0, so a block can tell a spell played it (`ef_variant` 2-5). X013's two writes of the look's spell (0x060885C4, the id X014's cast pose and X045's cast voice test) store 0 for such a spell (`SPX_LOOK_SPELL`), the plain cast: the table lookups take a game spell id.
+- **Why the block drew nothing before.** A special's flow is cmd 27 (`x014_cmd_attack`): `hit_frames` gives the near side's animation its cast moment (+0x40 / +0x42, so +0xEA) and `x014_hit_step` counts its hits (+0xF1). A spell's flow is cmd 22 (`x014_cast`, plays the cast animation 0x40, then the block) and cmd 23 (`x014_hit`, waits for `x014_effect_done`): the cast animation has no event 4 (measured: +0xEA never set, +0xEE every 20 frames as the cast loops), and `ef_hit_task` sets +0xEA where the frame task cannot read it (the flag is cleared before). So E36's shards (`e->cast`) were never drawn, and its hits never counted.
+- **E36's spell step** (`e36_spell_step`, in the dead slot of `e36_cam_view` 0x0604C528 with the switch on; called from `e36_main_task` when `ef_variant > 1`): frame 0 the shards are drawn and sound 0x21B plays; frame 30 the centre moves to the near side's point and the shards start to fall and shrink (the special's first hit event); when the 15-frame shrink is down (frame 44) `x014_effect_done` lets `x014_hit` apply the damage. The frame counter is `E36Vars.unused` (0x0604CA3C, a word the block never used). With the switch off the block compiles to the same bytes (checked: `effects.py build E36`); on, it has 2,028 bytes of slots free.
+- **Seen** (SYNTHETIC: the new block poked into the running image fxv2 and the word 0x8112 written, `D:\SF3Syncunsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the effect ends 82 frames after the start, the target's HP fell 55 to 44. The image proof (`emu/fxl2_play.py`) is queued as `fxl2_play`.

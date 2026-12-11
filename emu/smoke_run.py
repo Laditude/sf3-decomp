@@ -10,13 +10,14 @@ For comparing a randomized image with its original: both reach the same scenes i
 randomizer changed nothing the story's flow depends on. Logged: frame, scene, entry. The scene comes from the
 game-state pointer (S1 0x06028854, the others 0x0602A054; +0x10 scene, +0x12 entry), the disc from its battle
 files."""
-import os, sys, argparse
+import os, sys, argparse, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
 from libretro_host import Host
 from iso import Iso
 
 GS = {'S1': 0x06028854, 'S2': 0x0602A054, 'S3': 0x0602A054, 'PD': 0x0602A054}
+MODE = {'S1': 0x0602886C, 'S2': 0x0602A06C, 'S3': 0x0602A06C, 'PD': 0x0602A06C}   # *(MODE) + 4 = the field state's request word (999: go to the scene written at *(GS) + 0x10)
 RECORDS = {'S1': 0x06032030, 'S2': 0x06033BE0, 'S3': 0x06033BE0, 'PD': 0x06033BE0}   # character records (0xB0 each)
 BATTLE = {'S1': 'X1BTL101.BIN', 'S2': 'X1BTL201.BIN', 'S3': 'X1BTL301.BIN', 'PD': 'X1BTLP01.BIN'}
 
@@ -30,6 +31,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('out')
     ap.add_argument('--frames', type=int, default=60000); ap.add_argument('--states', action='store_true')
+    ap.add_argument('--jump', help='TRIGGER:ROW:WAIT (1 Dec 2026, the load-base study): SYNTHETIC, as story_run forced moves to a story battle: '
+                    'once scene TRIGGER has been the current one for WAIT frames, go to scene ROW entry 0 (the debug jump of the game itself: '
+                    'the scene written into the game state, mode 999). For an original S1 disc, whose battle 1 the smoke run, which never walks, does not reach')
+    ap.add_argument('--force-win', type=int, default=0, metavar='FRAMES', help='(1 Dec 2026, the load-base study) SYNTHETIC, as story_run --ai: '
+                    'once a battle scene has run FRAMES frames, every enemy on the field drops to 0 HP (checked every 300 frames), so the battle ends '
+                    'and the scenes after it are followed')
+    ap.add_argument('--mons', default=None, help='--force-win: the base of the monster records (0xB0 each, ids 0x80-0xBB); default 0x0602BAA0 (S1: 0x06029EF0)')
     ap.add_argument('--shots', help='A-B:N: a screenshot every N frames from frame A to B (besides one every 3000)')
     a = ap.parse_args()
     lo, hi, every = 0, -1, 1
@@ -51,6 +59,8 @@ def main():
     def say(t):
         print(t, flush=True); log.write(t + '\n'); log.flush()
     last, n = None, 0
+    mons = int(a.mons, 0) if a.mons else (0x06029EF0 if tag == 'S1' else 0x0602BAA0); in_battle_at = None; won = False
+    jump = [int(x, 0) for x in a.jump.split(':')] if a.jump else None; jump_at = None
     say(f'# {tag} {a.cue}')
     for f in range(a.frames):
         if f < 8000 and (last is None or last[0] in (0, 2, 3, 4)):      # boot: S2's title wants Start, then confirm
@@ -61,9 +71,21 @@ def main():
             for c in range(60):
                 r = RECORDS[tag] + 0xB0 * c
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82): h.write(r + 0x96, b'\x01')
+        if a.force_win and last and last[0] in battle and f % 300 == 0:
+            in_battle_at = f if in_battle_at is None else in_battle_at
+            if f - in_battle_at > a.force_win and not won:
+                en = [mons + 0xB0 * i for i in range(0x80, 0xBC) if h.read(mons + 0xB0 * i + 0x99, 1)[0] and h.read(mons + 0xB0 * i + 0x97, 1)[0] != 0 and h.r16(mons + 0xB0 * i + 0x82)]
+                for r in en: h.write(r + 0x82, bytes(2))
+                won = bool(en); say(f'frame {f}: SYNTHETIC forced win ({len(en)} enemies to 0 HP)')
+        elif not (last and last[0] in battle): in_battle_at = None; won = False
         h.run(1)
         g = h.r32(GS[tag])
         cur = (h.r16(g + 0x10), h.r16(g + 0x12)) if 0x06000000 <= g < 0x06100000 else None
+        if jump and cur != last: jump_at = f                  # frames in the current scene
+        if jump and cur and cur[0] == jump[0] and jump_at is not None:
+            if f - jump_at >= jump[2]:
+                h.write(g + 0x10, struct.pack('>HH', jump[1], 0)); h.write(h.r32(MODE[tag]) + 4, struct.pack('>I', 999))
+                say(f'frame {f}: SYNTHETIC jump to scene {jump[1]}'); jump = None
         if cur != last:
             last = cur; n += 1
             say(f'frame {f}: scene {cur}')

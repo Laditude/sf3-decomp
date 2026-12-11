@@ -1043,7 +1043,7 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 #define RC_ENT          (RC_HDR + 0x100)
 #define RC_NENT         128
 #define RC_DATA         0x22442000
-#define RC_END          0x227F0000
+#define RC_END          CART_RC_END                /* 0x227F0000; 0x227DC000 with OPT_EXTENDED_CHARS (cart_map.h: its 80 KB are the characters') */
 #define RC_MAXLEN       0x80000
 #define RC_CHUNK        0x10000                    /* bytes copied from the cartridge a frame */
 #define RC_PF(slot)     (RC_HDR + 0x60 + (slot) - RC_SLOT0)   /* a load slot's pending read-ahead, at the slot's own offset (12 bytes each: no division) */
@@ -1071,7 +1071,7 @@ static inline __attribute__((always_inline)) void rc_init(void)
  * at a special's name mark). CART_ONLY_USERS = the builder's CART_USER_SWITCHES (catalog.py: CART_CODE, CART_CODE_TEST,
  * SPECIALS_CART, BANK_DIR_ON_CART; the Skill Tree, Extended Spells and the test bring CART_CODE in options.h). The read cache
  * alone is NOT one: it checks the ID byte and works without the cartridge */
-#define CART_ONLY_USERS (OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE)
+#define CART_ONLY_USERS (OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE || OPT_EXTENDED_CHARS)   /* (the last brings OPT_CART_CODE, options.h; named for the reader: its records are on the cartridge) */
 /* (8 Dec 2026, PC Native's report from the PC build of 6697646e) the PC (PLATFORM_PC) has no cartridge hardware and no
  * cart_setup (cart_map.h defines it for the Saturn only): its cartridge users run from ordinary memory (CART_CALL, a plain
  * call), so nothing is set up at the boot and nothing resets */
