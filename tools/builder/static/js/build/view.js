@@ -17,6 +17,8 @@ import { mountPlay } from './playstep.js';
 import { textLanguage } from './common.js';
 import { t } from '../wording.js';
 import { isPC } from '../platform.js';
+import { clearToBuild } from './pause.js';
+import { confirmBuild } from './confirm.js';
 
 const STEPS = [
   { id: 'link', label: t('ui.steps.link'), title: t('ui.steps.templates_and_discs'), icon: 'disc', mount: mountLink },
@@ -48,7 +50,8 @@ export function mountBuild(view) {
   const footLeft = h('div', { class: 'wiz-foot-left' });
   // (OS1R A, 10 Dec) step.launch: a small Launch button beside Previous / Next on every step, for pcapp to fill; shown only while PC is chosen and installed
   const launchBox = h('div', { class: 'wiz-launch' });
-  const refreshLaunch = staticPoint(launchBox, 'step.launch');
+  // (PC Native R2, 11 Dec) the same pause and confirm functions the Build step's build.launch gets
+  const refreshLaunch = staticPoint(launchBox, 'step.launch', { clearToBuild, confirmBuild });
   const showLaunch = () => { const on = isPC() && store.pcInstalled(); launchBox.hidden = !on; if (on) refreshLaunch(); else launchBox.replaceChildren(); };
   const foot = h('footer', { class: 'wiz-foot' }, footLeft, h('div', { class: 'wiz-foot-right' }, launchBox, prev, next));
   view.append(head, pages, foot);

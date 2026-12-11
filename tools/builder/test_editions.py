@@ -59,7 +59,8 @@ assert "['enhanced', 'ui.config.b_enhanced'" in open(os.path.join(HERE, 'static'
 st=open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read()
 assert "pcOffered(id) { return ['definitive', 'base-edition']" in st and "this.pcOffered(this.template) ? 'pc'" in st
 assert "store.pcOffered(m.id)" in open(os.path.join(HERE, 'static', 'js', 'build', 'link.js'), encoding='utf-8').read()
-assert "staticPoint(launchBox, 'step.launch')" in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
+assert "staticPoint(launchBox, 'step.launch', { clearToBuild, confirmBuild })" in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()   # PC Native R2
+assert "'step.launch'" in open(os.path.join(HERE, 'static', 'js', 'pcpoints.js'), encoding='utf-8').read().split('export const POINTS')[1].split('\n')[0]   # PC Native R3
 assert 'step.launch' in open(os.path.join(HERE, '..', '..', 'docs', 'BUILDER_GUIDE.md'), encoding='utf-8').read()
 assert all(isinstance(r['game'], int) for r in cat.config['rows'])
 

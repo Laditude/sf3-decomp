@@ -75,9 +75,18 @@ original discs; building from them comes later. The Base build reads the English
 
 ## Starting the builder
 
-Run `builder.bat` (in the SF3Sync folder). It opens the builder in your web browser at `http://localhost:8730`. Keep
-its window open while you use the builder; closing it stops the builder. Later the builder becomes one program with
-its own window, and **that program will include the editors**, so there is no separate editor window to start.
+Run `builder.bat` (in the SF3Sync folder; it starts `sf3sync\builder.bat`). It opens the builder in your web browser
+at `http://localhost:8730`. Keep its window open while you use the builder; closing it stops the builder.
+
+**One app for the Saturn and the PC (11 Dec 2026, the owner: "one unified installer/builder, one launcher, a separate
+editor suite").** When SF3PC sits beside this checkout (`..\..\SF3PC\tools\installer\pcapp`), `builder.bat` attaches
+its PC side (`SF3PC_INSTALLER`, see "Attach" below), so the PC card, the Install and Profiles tabs and Launch are in
+this same window. The PC setup exe starts this same server, and after an install it opens the app at Launch: the app is
+also the launcher. The editors are a separate suite, not part of this app.
+
+Server options: `--port N` (default 8730), `--no-browser`, `--open ADDRESS` (open the page at that address, e.g.
+`#build/build`). Environment: `SF3PC_INSTALLER` (the folder holding pcapp), `SF3SYNC_BUILDER_DATA` (the builder's data
+folder; default `Work\builder` beside a checkout, else `%APPDATA%\SF3Sync Builder`).
 
 The builder has six tabs:
 
