@@ -1534,6 +1534,43 @@ def hq_bookcase_on():
     return SCEN == 'S1' and 'S1_HQ_BOOKCASE' in on_switches() and not bestiary_on()
 
 
+# ---- the Scenario 1 Town Guide (switch S1_TOWN_GUIDE; 12 Dec 2026, the owner) -------------------------------------------
+# The engine's guide (X008 x008_guide_task: the button GS +0x10E names the scene's next place, an arrow points at it) reads
+# the scene file's places table (header word 0x0605E060: 12-byte rows {s32 message, s16 flag (-1 always), s16 event map id
+# (-1: the point x, z), s16 x, s16 z}, -1 ends). Every S1 scene's table is empty; data/s1_town_guide.csv gives the towns'
+# places (the port banks' shared field names 0x960 Headquarters, 0x961 Church, 0x962 Weapon Shop, 0x963 Item Shop) at the
+# point in front of each door: the town entry the interior's way back out leads to (tools: the lead's derivation from
+# Work/data/S1 warps.csv, shop_calls.csv, actors.csv and the scenes' entry lists). The table is appended to the scene
+# file (4-byte aligned) and the header word pointed at it; the file stays within GUIDE_FILE_MAX, the size of S2's
+# largest town file on the same engine (X1SAR_W5, 25,112 bytes), so the load reaches no memory an S2 town's doesn't
+GUIDE_CSV = os.path.join(ROOT, 'data', 's1_town_guide.csv')
+GUIDE_FILE_MAX = 25112
+
+
+def guide_rows():
+    """{original X1 name: [(message, x, z)]} from data/s1_town_guide.csv"""
+    out = {}
+    for r in csv.DictReader(open(GUIDE_CSV, encoding='utf-8')):
+        out.setdefault(r['file'], []).append((int(r['message'], 16), int(r['x']), int(r['z'])))
+    return out
+
+
+def guide_append(d, rows, name):
+    """the scene file d (bytearray) with its places table appended and header word 0x60 pointed at it"""
+    at = struct.unpack_from('>I', d, 0x60)[0] - 0x0605E000
+    if not 0 <= at < len(d) - 3 or struct.unpack_from('>i', d, at)[0] != -1:
+        sys.exit(f'S1_TOWN_GUIDE {name}: header word 0x60 is not an empty places table ({at + 0x0605E000:08X})')
+    d = bytearray(d) + bytes(-len(d) % 4)
+    top = 0x0605E000 + len(d)
+    for m, x, z in rows:
+        d += struct.pack('>ihhhh', m, -1, -1, x, z)
+    d += struct.pack('>i', -1)
+    if len(d) > GUIDE_FILE_MAX:
+        sys.exit(f'S1_TOWN_GUIDE {name}: {len(d)} bytes with the places, above {GUIDE_FILE_MAX}')
+    struct.pack_into('>I', d, 0x60, top)
+    return d
+
+
 def hq_bookcase_files(j, names, rep):
     """S1's HQ map with S3's bookcase alone: {port file name: the map}"""
     out = os.path.join(OUT_BANKS, 'hq_bookcase')
@@ -2826,6 +2863,8 @@ def link_scenes(scenes, rep):
     sys.path.insert(0, HERE)
     import hdrfix
     hdr_n, hdr_files, hdr_left = 0, 0, []
+    guide = guide_rows() if SCEN == 'S1' and 'S1_TOWN_GUIDE' in on_switches() else {}
+    guided = []
     for n, p in scenes.items():
         relinked = os.sep + 'relink' + os.sep in p
         kept = S1_KEPT_ITEM_SITES.get(x1_of.get(n), ()) if SCEN == 'S1' and not relinked else ()
@@ -2855,10 +2894,18 @@ def link_scenes(scenes, rep):
         # the treasure rows' S1 items (the event table, header +0x0C) with the registry's ids
         k = port_items.remap_treasure(d, 0x0605E000, {a: b for a, b in ITEM_REMAP.items()})
         if k: treasure[n] = k
-        if not any(v in to for o, v in w) and not k and not kept and not fixed: continue
+        g = guide.get(x1_of.get(n))
+        if g:
+            d = guide_append(d, g, x1_of[n])
+            guided.append(f'{x1_of[n]} {len(g)}')
+        if not any(v in to for o, v in w) and not k and not kept and not fixed and not g: continue
         q = os.path.join(d_out, n)
         open(q, 'wb').write(d)
         out[n] = q
+    if guide:
+        miss = sorted(set(guide) - {g.split()[0] for g in guided})
+        if miss: sys.exit(f'S1_TOWN_GUIDE: no scene file for {miss}')
+        rep.append(f'S1_TOWN_GUIDE: places appended to {len(guided)} S1 town files ({", ".join(guided)})')
     if hdr_n or hdr_left:
         rep.append(f'{SCEN} scene files: {hdr_n} map-header light reads in original code moved to the converted maps offsets, '
                    f'{hdr_files} files (hdrfix.py)' + (f'; reads of the old offsets in a form it does not patch: {hdr_left}' if hdr_left else ''))

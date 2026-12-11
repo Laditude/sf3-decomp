@@ -1,0 +1,48 @@
+file,message,place,x,z,note
+X1SARA2.BIN,0x961,church,1184,1224,exit 8 to X1CHUR01.1; X1CHUR01 exit 1 back to entry 9
+X1SARA2.BIN,0x963,item,1472,624,exit 6 to X1S_SHOP.2; the arrival entry 6 (no single way back)
+X1SARA1.BIN,0x960,hq,832,1392,exit 10 to X1JIN01.1; X1JIN01 exit 1 back to entry 11
+X1SARA4.BIN,0x961,church,1184,1224,exit 8 to X1CHUR01.1; X1CHUR01 exit 1 back to entry 6
+X1SARA5.BIN,0x960,hq,832,1392,exit 10 to X1JIN01.1; X1JIN01 exit 1 back to entry 4
+X1SARA6.BIN,0x960,hq,832,1392,exit 10 to X1JIN01.1; X1JIN01 exit 1 back to entry 11
+X1BALSA.BIN,0x960,hq,720,528,exit 15 to X1STRI_H.1; X1STRI_H exit 1 back to entry 15
+X1BALSA.BIN,0x961,church,1040,1136,exit 7 to X1BALCHR.1; X1BALCHR exit 1 back to entry 7
+X1BALSA.BIN,0x963,item,1136,656,exit 14 to X1BAL_9.2; X1BAL_9 exit 2 back to entry 14
+X1OBAKE.BIN,0x960,hq,1168,432,exit 7 to X1OBAJIN.1; X1OBAJIN exit 1 back to entry 7
+X1OBAKE.BIN,0x961,church,912,720,exit 2 to X1OBACHR.1; X1OBACHR exit 1 back to entry 2
+X1OBAKE.BIN,0x962,weapon,1440,720,exit 5 to X1OBA_IN.1; X1OBA_IN exit 1 back to entry 5
+X1OBAKE.BIN,0x963,item,1440,720,exit 5 to X1OBA_IN.1; X1OBA_IN exit 1 back to entry 5
+X1OBAKEN.BIN,0x960,hq,1168,432,exit 7 to X1OBAJIN.1; X1OBAJIN exit 1 back to entry 7
+X1OBAKEN.BIN,0x961,church,912,720,exit 2 to X1OBACHR.1; X1OBACHR exit 1 back to entry 2
+X1OBAKEN.BIN,0x962,weapon,1440,720,exit 5 to X1OBA_IN.1; X1OBA_IN exit 1 back to entry 5
+X1OBAKEN.BIN,0x963,item,1440,720,exit 5 to X1OBA_IN.1; X1OBA_IN exit 1 back to entry 5
+X1BAKA.BIN,0x960,hq,496,1520,exit 6 to X1STRI_H.3; the arrival entry 6 (no single way back)
+X1BAKA.BIN,0x962,weapon,240,1424,exit 3 to X1BAKAIN.2; X1BAKAIN exit 2 back to entry 3
+X1BAKA.BIN,0x963,item,240,1424,exit 3 to X1BAKAIN.2; X1BAKAIN exit 2 back to entry 3
+X1BAKA2.BIN,0x960,hq,496,1520,exit 6 to X1STRI_H.3; the arrival entry 6 (no single way back)
+X1BAKA2.BIN,0x962,weapon,240,1424,exit 3 to X1BAKAIN.2; X1BAKAIN exit 2 back to entry 3
+X1BAKA2.BIN,0x963,item,240,1424,exit 3 to X1BAKAIN.2; X1BAKAIN exit 2 back to entry 3
+X1RAIL1.BIN,0x960,hq,1440,1008,exit 14 to X1RAIL_H.1; X1RAIL_H exit 1 back to entry 14
+X1RAIL1.BIN,0x961,church,1648,928,exit 15 to X1RAIL_C.1; X1RAIL_C exit 1 back to entry 15
+X1RAIL1.BIN,0x962,weapon,832,1088,exit 17 to X1HEYA1.12; X1HEYA1 exit 12 back to entry 17
+X1RAIL1.BIN,0x963,item,880,1008,exit 18 to X1HEYA1.13; X1HEYA1 exit 13 back to entry 18
+X1RINO.BIN,0x960,hq,528,1328,exit 6 to X1RINJIN.1; X1RINJIN exit 1 back to entry 6
+X1RINO.BIN,0x961,church,1520,1520,exit 10 to X1RINCHR.1; X1RINCHR exit 1 back to entry 10
+X1RINO.BIN,0x962,weapon,1552,464,exit 13 to X1RINOIN.6; X1RINOIN exit 6 back to entry 13
+X1RINO.BIN,0x963,item,1616,880,exit 12 to X1RINOIN.10; X1RINOIN exit 10 back to entry 12
+X1JOUSAI.BIN,0x960,hq,1456,1024,exit 5 to X1ASPI_H.1; X1ASPI_H exit 1 back to entry 7
+X1JOUSAI.BIN,0x961,church,704,1184,exit 6 to X1ASPI_C.1; X1ASPI_C exit 1 back to entry 3
+X1JOUSAI.BIN,0x962,weapon,1008,560,exit 15 to X1A_RM01.6; X1A_RM01 exit 6 back to entry 13
+X1JOUSAI.BIN,0x963,item,1008,752,exit 11 to X1A_RM01.5; X1A_RM01 exit 5 back to entry 9
+X1STRI.BIN,0x960,hq,720,1648,exit 3 to X1STRI_H.5; the arrival entry 3 (no single way back)
+X1STRI.BIN,0x961,church,848,1248,exit 9 to X1STRI_C.1; X1STRI_C exit 1 back to entry 9
+X1STRI.BIN,0x962,weapon,528,1584,exit 7 to X1STRIIN.4; X1STRIIN exit 4 back to entry 8
+X1STRI.BIN,0x963,item,528,1584,exit 7 to X1STRIIN.4; X1STRIIN exit 4 back to entry 8
+X1OBU.BIN,0x960,hq,568,593,exit 3 to X1OBHONJ.1; X1OBHONJ exit 1 back to entry 3
+X1OBU.BIN,0x961,church,1166,894,exit 9 to X1OBCHUR.1; X1OBCHUR exit 1 back to entry 9
+X1OBU.BIN,0x962,weapon,638,797,exit 4 to X1OBROOM.5; X1OBROOM exit 5 back to entry 4
+X1OBU.BIN,0x963,item,578,736,exit 5 to X1OBROOM.6; X1OBROOM exit 6 back to entry 5
+X1MARY.BIN,0x960,hq,1499,1150,exit 13 to X1MARO_H.1; X1MARO_H exit 1 back to entry 13
+X1MARY.BIN,0x961,church,1198,870,exit 12 to X1MARO_C.1; X1MARO_C exit 1 back to entry 12
+X1MARY.BIN,0x962,weapon,608,1117,exit 6 to X1MY_RM.6; X1MY_RM exit 6 back to entry 6
+X1MARY.BIN,0x963,item,1232,558,exit 9 to X1MY_RM.9; X1MY_RM exit 9 back to entry 9

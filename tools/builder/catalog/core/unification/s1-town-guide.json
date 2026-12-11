@@ -2,14 +2,22 @@
   "format": 2,
   "id": "s1-town-guide",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "S1_TOWN_GUIDE"
   },
-  "discs": [],
+  "discs": [
+    "S1"
+  ],
   "x-decided": "12 Dec 2026 (the owner, chat): \"the markers accessible on pressing (I think it's Z) in towns that exist in S2 and S3 ... It would be a Unification mod, on by default.\"",
-  "x-found": "12 Dec 2026 (the lead): the guide is the engine's own (X008 export 21, x008_guide_task 0x06055BB4: the button GS +0x10E shows the next of the scene's places, its name in a window for 90 frames and a spinning arrow beside the leader pointing at it). It reads each scene's places table (scene header word 0x0605E060: 12-byte rows {message, flag, event map id or -1, x, z}, -1 ends). Census of the Definitive's built scenes: S2 20 of 160 scenes have places (towns: Saraband's districts 15 each, Balbaroy, Airon, Anatas ...); S1 0 of 124 (every S1 scene's table is empty). So the S1 towns need their places written (each place's name as a new message, its door's event map id) for the button to show anything there; nothing was built for it before."
+  "x-found": "12 Dec 2026 (the lead): the guide is the engine's own (X008 export 21, x008_guide_task 0x06055BB4: the button GS +0x10E shows the next of the scene's places, its name in a window for 90 frames and a spinning arrow beside the leader pointing at it). It reads each scene's places table (scene header word 0x0605E060: 12-byte rows {message, flag, event map id or -1, x, z}, -1 ends). Census of the Definitive's built scenes: S2 20 of 160 scenes have places (towns: Saraband's districts 15 each, Balbaroy, Airon, Anatas ...); S1 0 of 124 (every S1 scene's table is empty). So the S1 towns need their places written (each place's name as a new message, its door's event map id) for the button to show anything there; nothing was built for it before.",
+  "switches": [
+    "S1_TOWN_GUIDE"
+  ],
+  "x-built": "12 Dec 2026: build switch S1_TOWN_GUIDE (no C; tools/decomp/banks_build.py guide_append in the S1 scene link): data/s1_town_guide.csv's 47 places in 16 S1 town files (Saraband's districts, Balsamo, Quonus (OBAKE/OBAKEN), Barrand (BAKA, BAKA2), Railhead (RAIL1), Rhineside (RINO), Aspia (JOUSAI), Storich (STRI), Bustoke (OBU), Malorie (MARY)) appended to each file's empty places table, header word 0x0605E060 pointed at them; names: the S1 port banks' shared 0x960 Headquarters, 0x961 Church, 0x962 Weapon Shop, 0x963 Item Shop (no new text); each place's point: the town entry the interior's warp back out leads to (in front of the door). The town names in this note are a guess from the files' maps.",
+  "x-owner": "12 Dec 2026: \"yes, write the S1 town guide place lists.\""
 }

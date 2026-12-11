@@ -1760,6 +1760,16 @@
 #define OPT_S1_HQ_BOOKCASE 0
 #endif
 
+/* The Scenario 1 Town Guide (the owner, 12 Dec 2026: the markers S2 and S3 show on a button in towns, "a Unification mod, on
+ * by default"): no C. The engine's guide (X008 x008_guide_task) reads each scene file's places table, empty in every S1
+ * scene; the S1 build's scene link (tools/decomp/banks_build.py guide_append) appends the towns' places from
+ * data/s1_town_guide.csv (16 town files: Headquarters, Church, Weapon Shop and Item Shop, the port banks' shared names
+ * 0x960-0x963, each at the point in front of its door) and points header word 0x0605E060 at them. Catalog s1-town-guide
+ * (Unification) */
+#ifndef OPT_S1_TOWN_GUIDE
+#define OPT_S1_TOWN_GUIDE 0
+#endif
+
 /* X017 0x06088248 (x017_member_list, export 0), 0x06088850 (x017_unit_view, export 2) and 0x0608AA88 (x017_status_page,
  * export 1): Reserves in town. Out of battle the field menu's member list, the status pages' paging and their friendship
  * list take X002 export 20's mode 0 (the force: the party and its reserve), as the HQ does under flag 0x22E, instead of
