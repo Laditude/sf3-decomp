@@ -20,6 +20,12 @@ The window a line shows in (what the engine does, decomp/s3/x003.c):
            a box sized for the original could be too narrow).
   labels   the menu, status and save screens' words (ids below the character names): fixed positions in fixed windows; counted only
            as informational (grown by 4 px or more); the 304 limit applies if the id is also shown as a message.
+--item-text MODE (11 Dec 2026, jf2): the item descriptions are measured AFTER the build's item rewording (tools/text/item_text.py describe,
+the Weapon Rank option's "descriptions" setting, OPT_WEAPON_TEXT: Crit, Cntr, Atk, element icons 16 px wide, "Cursed" removed and the item's
+name coloured purple with mode 2, the default): the same rule, with the item description and name ids of each scenario's own table.
+The weapon rank text (" (A/B)", added by x003_expand only for weapons) is not in this number. 0 (the default of this tool) = the unreworded text.
+--widen (developer only): variant (c), the advance widened where the Japanese ink would touch the next glyph; the build's font is variant
+(e), the English advances exactly (the owner's JF3 1A), which is this tool's default now.
 Arguments the text names at run time are put in as a typical one (the median name of the table, a 3-digit number) and as the widest of the
 table (the worst case), both drawn in the font being measured; {0011}{P} (the character P-1) is exact.
 """
@@ -28,7 +34,7 @@ import argparse, glob, json, os, struct, sys, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'builder'))
-import x5lib, jpfont
+import x5lib, jpfont, item_text
 
 LIMIT = 304                                    # the screen clamp of x003_msg_window: a window wider than this runs off the screen
 # class boundaries by scenario (docs/TEXT_BANKS.md section 4; S1's location start and PD's are approximate there)
@@ -76,13 +82,32 @@ def plain(codes, w):
     return t
 
 
+def reword(strings, tag, mode):
+    """the build's item rewording (item_text.describe / the purple name) on a bank's strings, at this scenario's own ids"""
+    bounds = CLASSES[tag]
+    ids = {n: s for s, n in bounds}
+    d0, n0 = ids['item descriptions'], ids['item names']
+    count = min(item_text.ITEMS, n0 - d0)
+    out = [list(s) for s in strings]
+    for item in range(count):
+        k = d0 + item
+        if k >= len(out): break
+        old = x5lib.codes_to_text(out[k])
+        new, cursed = item_text.describe(old, mode, True)
+        if new != old: out[k] = x5lib.text_to_codes(new)
+        if cursed and mode == 2 and n0 + item < len(out):
+            name = x5lib.codes_to_text(out[n0 + item])
+            out[n0 + item] = x5lib.text_to_codes('{0008}{%04X}%s{0008}{FFFF}' % (item_text.COLOUR_PURPLE + 1, name))
+    return out
+
+
 class Bank:
-    def __init__(self, path, tag):
+    def __init__(self, path, tag, item_mode=0):
         d = open(path, 'rb').read()
         self.name = os.path.basename(path)
         self.x = x5lib.X5(d, self.name)
         self.font = self.x.font_base
-        self.strings = self.x.strings
+        self.strings = reword(self.x.strings, tag, item_mode) if item_mode else self.x.strings
         self.tag = tag
 
 
@@ -140,6 +165,8 @@ def layout(codes, w, tag, strings, args, digits):
             continue
         if 0x20 <= c < 0x100:
             cur += w[c - 0x20]
+        elif item_text.ICON_CODE0 <= c < item_text.ICON_CODE0 + 9:            # an element icon (--item-text): 16 px wide
+            cur += 16
     if cur or lines:
         lines.append(cur)
     if lines:
@@ -147,7 +174,7 @@ def layout(codes, w, tag, strings, args, digits):
     return parts
 
 
-def run(text, jpbank, tags, out, widen=True):
+def run(text, jpbank, tags, out, widen=False, item_mode=0):
     jp = jpfont.jp_block_from_x5(open(jpbank, 'rb').read())
     res = {}
     for tag in tags:
@@ -157,7 +184,7 @@ def run(text, jpbank, tags, out, widen=True):
         banks = []
         for f in files:
             try:
-                banks.append(Bank(f, tag))
+                banks.append(Bank(f, tag, item_mode))
             except Exception as ex:                      # (an outlier layout)
                 print('skipped', f, ex)
         en_font = banks[0].font
@@ -242,9 +269,11 @@ def main():
     ap.add_argument('--jp-bank', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--scenarios', nargs='*', default=['S1', 'S2', 'S3', 'PD'])
-    ap.add_argument('--no-widen', action='store_true', help='variant (e): the English advances exactly')
+    ap.add_argument('--widen', action='store_true', help='developer only: variant (c), the advance widened where the ink would touch (the build is variant (e))')
+    ap.add_argument('--no-widen', action='store_true', help='variant (e): the English advances exactly (now the default; kept so old command lines work)')
+    ap.add_argument('--item-text', type=int, default=0, choices=(0, 1, 2), help='measure the item descriptions after the build\'s item rewording, mode 1 or 2 (0: the text as translated)')
     a = ap.parse_args()
-    res = run(a.text, a.jp_bank, a.scenarios, a.out, not a.no_widen)
+    res = run(a.text, a.jp_bank, a.scenarios, a.out, a.widen and not a.no_widen, a.item_text)
     lines, worst = report(res)
     for tag, out, nl, ng, ratio in lines:
         print('%s: widest line per string grows by %.1f%% on average' % (tag, (ratio - 1) * 100))

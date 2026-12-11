@@ -24,7 +24,7 @@ def jp_maker(c):
         return 9, [0xFF80] + [0x0800] * 11
     if c == 0x49:                                             # 'I': narrow ink, the English advance stays
         return 9, [0x4000] * 12
-    if c == 0x3B:                                             # ';': res2 keeps the English advance
+    if c == 0x3B:                                             # ';': a real-looking JP glyph, which JF3 2A still replaces by the English record
         return 9, [0xFFFF] + [0] * 11
     return 9, [(((c & 0x1F) | 1) << 11) & 0xFFFF] + [0] * 11
 
@@ -45,16 +45,23 @@ assert len(blk) == 5824 and len(widths) == 224
 # a gap takes the English record whole (shape and width), also for the star and arrows
 for c in (0x24, 0x40, 0x3E, 0x80, 0x84):
     assert rec(blk, c) == rec(EN, c), hex(c)
-# a JP glyph keeps its shape; its advance is the English one unless the ink would touch the next glyph
+# the owner's JF3 2A: ';' and '<' are the English font's records, whole (shape and width)
+for c in (0x3B, 0x3C):
+    assert rec(blk, c) == rec(EN, c), hex(c)
+# a JP glyph keeps its shape; its advance is the English one EXACTLY (the owner's JF3 1A: variant (e), the build's only behaviour)
 assert rec(blk, 0x41)[2:] == rec(JP, 0x41)[2:] and widths[0x41 - 0x20] == 6
-assert rec(blk, 0x54)[2:] == rec(JP, 0x54)[2:] and widths[0x54 - 0x20] == 10, 'ink 9 + 1'
+assert rec(blk, 0x54)[2:] == rec(JP, 0x54)[2:] and widths[0x54 - 0x20] == 6, 'no widening: the English 6, though the ink is 9'
 assert widths[0x49 - 0x20] == 6
-assert widths[0x3B - 0x20] == 6, 'res2: ; keeps the English advance'
+assert widths == J.widths_of(EN)[:len(widths)] and widths == J.widths_of(EN), 'every advance is the English one'
+# the developer's comparison (jpfont_overflow.py --widen) keeps variant (c): the advance grows where the ink would touch
+wblk, wwidths = J.make_block(JP, EN, widen=True)
+assert wwidths[0x54 - 0x20] == 10 and wwidths[0x3B - 0x20] == 6 and wwidths[0x3C - 0x20] == 6
 assert widths[0x20 - 0x20] == 4
 # codes above 0x7E take the English advance
 assert widths[0xA1 - 0x20] == 6
 st = J.stats(JP, EN)
-assert st['gaps_filled'] == [0x24, 0x3E, 0x40, 0x80, 0x81, 0x82, 0x83, 0x84] and 0x54 in st['widened'] and 0x3B not in st['widened']
+assert st['gaps_filled'] == [0x24, 0x3E, 0x40, 0x80, 0x81, 0x82, 0x83, 0x84] and st['widened'] == [], 'nothing widened'
+assert 0x54 in J.stats(JP, EN, True)['widened']
 
 # a text bank: hdr[0] = RAM + 0x30 (layout S2); only the 5,824 font bytes change
 bank = bytearray(0x1000)

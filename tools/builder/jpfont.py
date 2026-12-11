@@ -11,14 +11,18 @@ and the widths from it, from the bank in memory at *0x00200000 (X003 x003_char 0
 menus' own width sums), so replacing the block in every text bank changes the font and the line breaks with no code
 change and no room.
 
-The recipe (picture (c) of res2's draft, with the owner's JF1 A: "the missing marks taken from the English font"):
+The recipe (the owner's JF1 A "the missing marks taken from the English font", JF3 1A "the English letter widths EXACTLY" and 2A
+(';' and '<' from the English font too), 11 Dec 2026; this is variant (e) of jf1's pictures):
   shapes   the JP glyphs. The JP set has no `$ * = > @ [ \\ ] ^ ` { | }` and no star or arrows (0x80-0x84): those records
            are solid blocks (every row 0xFF00). Each block is replaced WHOLE (shape and width) by the same code's record
            of the English font (the bank's own: the translation's italic), so the translation's `$`, the closing quote `@`,
            the note mark `>` and the Premium Disc's star and arrows still draw.
-  widths   the English font's advance for each code (so a line breaks where the translation put it, +5.7 % on the lines
-           as measured by res2), widened only where the JP glyph's ink would touch the next glyph: advance = max(English
-           advance, ink width + 1), for the printable ASCII codes 0x20-0x7E except 0x3B and 0x3C (res2's rule, kept).
+  widths   the English font's advance for each code, EXACTLY (so every line breaks where the translation put it and no line
+           grows). The earlier variant (c) widened the advance where the JP glyph's ink would touch the next glyph (advance = max(English
+           advance, ink width + 1)); the build no longer offers it: make_block(widen=True) stays for tools/text/jpfont_overflow.py
+           (--widen), the developer's comparison.
+  also     ';' (0x3B) and '<' (0x3C): the English font's records, whole, as for the missing marks (their JP glyphs overlap the
+           next letter by 6-11 px).
 The result is 5,824 bytes and the 224 widths.
 
 API (what SF3PC's installer calls too):
@@ -48,7 +52,7 @@ RAM = 0x00200000
 CODE0 = 0x20
 BLOCK_ROW = 0xFF00                      # a gap in the JP set: the solid block, every row
 ENV = 'SF3_JP_FONT'                     # the file of the build's JP block (jp_block_from_disc, save_block)
-NO_WIDEN = (0x3B, 0x3C)                 # res2's picture (c): these two keep the English advance
+ENGLISH_MARKS = (0x3B, 0x3C)            # the owner's JF3 2A (11 Dec 2026): ';' and '<' take the English font's records, like the missing marks
 LATIN = range(0x20, 0x7F)
 
 
@@ -155,9 +159,11 @@ def find_japanese_disc(discs):
 
 
 # ---- making the block ---------------------------------------------------------------------------------------------------
-def make_block(jp_block, english_font, widen=True):
+def make_block(jp_block, english_font, widen=False):
     """-> (block, widths): the build's font for a bank whose own base font is ENGLISH_FONT (see the module's text).
-    WIDEN False = variant (e): the English advances exactly, no widening where ink touches the next glyph"""
+    WIDEN False (the build's only behaviour, the owner's JF3 1A) = the English advances exactly; True = variant (c), the advance widened
+    where the Japanese ink would touch the next glyph (kept for jpfont_overflow.py's comparison only). ';' and '<' are the English
+    font's records (JF3 2A)"""
     if len(jp_block) != BASE or len(english_font) < BASE:
         raise FontError('both fonts are 224 x 26 bytes')
     out = bytearray(BASE)
@@ -165,17 +171,17 @@ def make_block(jp_block, english_font, widen=True):
     for c in range(CODE0, CODE0 + GLYPHS):
         o = (c - CODE0) * REC
         jp, en = bytes(jp_block[o:o + REC]), bytes(english_font[o:o + REC])
-        if _is_block(jp):                                       # a gap of the JP set: the English record, whole
+        if _is_block(jp) or c in ENGLISH_MARKS:                 # a gap of the JP set (and ';' '<', JF3 2A): the English record, whole
             out[o:o + REC] = en
         else:
             ew = struct.unpack('>H', en[:2])[0]
-            w = max(ew, _ink(jp) + 1) if widen and c in LATIN and c not in NO_WIDEN else ew
+            w = max(ew, _ink(jp) + 1) if widen and c in LATIN else ew
             out[o:o + REC] = struct.pack('>H', w) + jp[2:]
         widths.append(struct.unpack('>H', out[o:o + 2])[0])
     return bytes(out), widths
 
 
-def apply_to_bank(bank, jp_block, widen=True):
+def apply_to_bank(bank, jp_block, widen=False):
     """the bank with its base font made by make_block (from the bank's own font): the same length, the 5,824 bytes at hdr[0] changed"""
     lay, off, _ = _header(bank)
     if lay != 'S2':
@@ -186,8 +192,8 @@ def apply_to_bank(bank, jp_block, widen=True):
     return bytes(out)
 
 
-def stats(jp_block, english_font):
-    block, widths = make_block(jp_block, english_font)
+def stats(jp_block, english_font, widen=False):
+    block, widths = make_block(jp_block, english_font, widen)
     gaps = [c for c in range(CODE0, CODE0 + GLYPHS) if _is_block(_rec(jp_block, c)) and not _is_block(_rec(english_font, c))]
     widened = [c for c in range(CODE0, CODE0 + GLYPHS) if widths[c - CODE0] > struct.unpack('>H', _rec(english_font, c)[:2])[0]]
     return {'gaps_filled': gaps, 'widened': widened, 'widths': widths}
@@ -230,7 +236,7 @@ def is_english_font(font):
     return not any(_is_block(_rec(font, c)) for c in (0x24, 0x40))
 
 
-def apply_to_files(files, out_dir, jp_block, base_image=None, widen=True):
+def apply_to_files(files, out_dir, jp_block, base_image=None, widen=False):
     """Puts the font in every English text bank a build writes. FILES: {disc file name: path} (changed in place: the swapped copies replace
     the paths). BASE_IMAGE: the build's base disc (a track-1 image or folder): its root's text banks that FILES doesn't replace are made too, so
     a base that already holds the English banks (a translated image) is covered like one the Patches folder fills. Original Japanese banks are
