@@ -1,0 +1,15 @@
+{
+  "format": 2,
+  "id": "s1-town-guide",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "discs": [],
+  "x-decided": "12 Dec 2026 (the owner, chat): \"the markers accessible on pressing (I think it's Z) in towns that exist in S2 and S3 ... It would be a Unification mod, on by default.\"",
+  "x-found": "12 Dec 2026 (the lead): the guide is the engine's own (X008 export 21, x008_guide_task 0x06055BB4: the button GS +0x10E shows the next of the scene's places, its name in a window for 90 frames and a spinning arrow beside the leader pointing at it). It reads each scene's places table (scene header word 0x0605E060: 12-byte rows {message, flag, event map id or -1, x, z}, -1 ends). Census of the Definitive's built scenes: S2 20 of 160 scenes have places (towns: Saraband's districts 15 each, Balbaroy, Airon, Anatas ...); S1 0 of 124 (every S1 scene's table is empty). So the S1 towns need their places written (each place's name as a new message, its door's event map id) for the button to show anything there; nothing was built for it before."
+}

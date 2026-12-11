@@ -1090,6 +1090,10 @@ item.rogan-joins-medion.description	In Scenario 2, chapter 5, Medion's force lea
 item.rogan-joins-medion.known_issues	Under development: his starting gear, and what Scenario 3 does with Scenario 2 saves made without this item, are waiting for an answer, so it is not offered as a normal choice yet. A game already past the departure does not get him. Control Rogan can't be used with it.
 item.rogan-joins-medion.name	Rogan joins Medion's force
 item.rogan-joins-medion.summary	If you saved Rogan in Scenario 1, he joins Medion's force when it leaves Saraband.
+item.s1-town-guide.changes	In Scenario 1's towns the guide button shows each place's name and an arrow pointing to it, as in Scenarios 2 and 3
+item.s1-town-guide.description	In Scenarios 2 and 3 a button in towns names the next place of interest and shows an arrow pointing to it. Scenario 1's towns have no places listed, so the button does nothing there. This mod lists Scenario 1's places so the guide works in every scenario.\n
+item.s1-town-guide.name	Scenario 1 Town Guide
+item.s1-town-guide.summary	Scenario 1's towns get the place guide that Scenarios 2 and 3 have.
 item.s1s2-combat-voices.changes	The monster numbers of Scenario 3 stop speaking in Scenario 1 and 2
 item.s1s2-combat-voices.description	In Scenario 3 four monsters (the White Dragon, Edmund, Marky and Produn) speak with a party member's voice and are drawn with that member's model. In Scenario 1 and 2 those monster numbers are other monsters. The scenario's own list applies: Scenario 2 only Produn; Scenario 1 only Spiriel, with her own voice; the other monsters of those numbers are silent. Scenario 3 and the Premium Disc are unchanged.
 item.s1s2-combat-voices.name	Combat voices of S1 and S2
