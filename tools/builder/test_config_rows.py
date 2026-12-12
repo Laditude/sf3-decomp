@@ -52,6 +52,11 @@ assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 11, 3, 6, 8, 15, 5, 4], p
 assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
 assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
 assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4]])]
+# (12 Dec 2026, the owner's sheets) the window under the list: the first paragraph of the item's description, more of them (paras) or a text of the row's own (more)
+assert [(r['key'], r['paras']) for r in rows if r.get('paras')] == [('weather', 2)]
+assert it['changing-weather']['description'].split('\n\n')[1].count('\n- ') == 3, 'the second paragraph is the list of what the weather does'
+assert [r['key'] for r in rows if r.get('more')] == ['fast_forward', 'voice_lang'] and all(W.get(f'ui.config.row.{k}.more') for k in ('fast_forward', 'voice_lang'))
+assert not [k for k, v in W.items() if 'Placeholder wording' in v or 'Fixed when the disc is built' in v]
 assert collections.Counter(r['group'] for r in sat if r['cat'] in ('sound', 'volume')) == {'map_music': 2, 'voices': 1, 'effects': 1, 'channels': 5}
 # Enhanced is dropped (OS2): no row or text names it
 for k, v in W.items():

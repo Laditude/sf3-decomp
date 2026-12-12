@@ -368,7 +368,8 @@ export function mountConfig(page) {
     const r = selRow();
     if (!r) return clear(details);
     const m = itemOf(r), dev = isDev(r), flag = gameFlag(r);
-    const desc0 = r.more ? rowT(r, 'more') : m && m.description ? m.description.split('\n')[0] : '', desc = desc0 === help(r) ? '' : desc0;
+    const desc0 = r.more ? rowT(r, 'more') : m && m.description ? m.description.split('\n\n').slice(0, r.paras || 1).join('\n\n') : '';
+    const desc = desc0 === help(r) ? [] : desc0.split('\n').filter(l => l.trim());      // every line: a list in a description has one per entry
     const during = flag ? (isPC() ? t('ui.config.during_game_pc') : t('ui.config.during_game_saturn'))
       : r.kind === 'preset' ? t('ui.config.during_preset') : r.kind === 'own' ? t('ui.config.during_own') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');
     const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc' || r.kind === 'own' || r.start_switch) && r.kind !== 'preset'
@@ -377,7 +378,7 @@ export function mountConfig(page) {
     clear(details,
       h('div', { class: 'dt' }, T(label(r), 'c-w')),
       dev ? h('div', { class: 'dp' }, T(t('ui.modinfo.in_development_text'), 'c-o')) : null,
-      h('div', { class: 'dh' }, T(t('ui.config.h_what'), 'c-h')), h('div', { class: 'dp' }, T(help(r), 'c-w'), desc ? [' ', T(desc, 'c-d')] : null),
+      h('div', { class: 'dh' }, T(t('ui.config.h_what'), 'c-h')), h('div', { class: 'dp' }, T(help(r), 'c-w'), desc.length ? [' ', T(desc[0], 'c-d')] : null), desc.slice(1).map(l => h('div', { class: 'dp' }, T(l, 'c-d'))),
       r.kind === 'preset' ? null : [h('div', { class: 'dh' }, T(t('ui.config.h_during'), 'c-h')), h('div', { class: 'dp' }, T(during, 'c-w'))],
       r.kind === 'menu' && !isPC() && !previewOnly(r) ? h('div', { class: 'dp' }, T(t(r.start_switch ? 'ui.config.value_help_start' : 'ui.config.value_help_saturn'), 'c-d')) : null,
       previewOnly(r) ? h('div', { class: 'dp' }, T(t('ui.config.b_preview'), 'c-d')) : null,
