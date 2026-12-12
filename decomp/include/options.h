@@ -1901,7 +1901,7 @@
  * version that skips the two part battles you've listed, another that skips none, and the default that skips just the final
  * battle ones."), a VALUED switch used with BATTLE_PREP: 0 the default (the screen also opens before the second part of the
  * two-part battles, which a battle's end leads into with no scene between, except in the final battles, BP6: S1 28-29, S2
- * 68-69, S3 108-109), 1 the second parts have none (the screen opens only after a scene); the final battles never open it (round 99 BPR2 B). (Round 100 BPR6 A: the third choice, "none skipped", equal to 0 since BPR2, is gone.) The dungeons' floors after the first never have it (all three). Catalog battle-preparation's setting "parts" */
+ * 68-69, S3 108-109), 1 the second parts have none (the screen opens only after a scene); the final battles never open it (round 99 BPR2 B). (Round 100 BPR6 A: the third choice, "none skipped", equal to 0 since BPR2, is gone.) 2 "Always" (the user, 12 Dec 2026): before every battle with no exceptions (battle_prep.h BPREP_ALWAYS). The dungeons' floors after the first never have it (all three). Catalog battle-preparation's setting "parts" */
 #ifndef OPT_BATTLE_PREP_PARTS
 #define OPT_BATTLE_PREP_PARTS 0
 #endif

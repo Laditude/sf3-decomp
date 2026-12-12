@@ -338,6 +338,7 @@ static struct {
     u8 forced[MEMBERS_MAX];                         /* BPS8: made to fight by the story (chosen, locked): BPREP_LOCK_IN,
                                                        or BPREP_LOCK_GUEST (placed by the battle's own code) */
     s16 adjusted;                                   /* the locks changed the game's own opening choice: write it */
+    s16 fixed;                                      /* the battle's own start sets its members (prison_roster): nothing written */
     u8 grey[256];                                   /* the faces' colours as grey levels 0-31 (BPS7) */
     s16 limit, picks;                               /* the battle's force slots; how many are chosen */
     s8 order0[MEMBERS_MAX];                         /* the opening choice's pick order (members), to tell a change */
@@ -487,6 +488,39 @@ static s32 lock_holds(const BprepTable *t, s32 k, s32 battle)
     return !x002_flag(f & 0x7FFF) == !(f & BPREP_FLAG_SET);
 }
 
+/* a member the story adds to the list, in id order: their place */
+static s32 member_add(s32 *n, s32 id, u8 *on)
+{
+    s32 i, m;
+    for (i = 0; i < *n && S.id[i] < id; i++);
+    for (m = *n; m > i; m--) {
+        S.id[m] = S.id[m - 1];
+        on[m] = on[m - 1];
+        S.out[m] = S.out[m - 1];
+        S.forced[m] = S.forced[m - 1];
+    }
+    S.id[i] = id;
+    on[i] = S.out[i] = S.forced[i] = 0;
+    ++*n;
+    return i;
+}
+
+/* S2 61, Saraband Prison (the one BPREP_LOCK_SKIP battle), with "Always": the scene before it moved the force's members but
+ * Medion, Syntesis and Arthur to force 3, and the battle's own start (X1BTL221 slot 18, after this screen) takes those of its
+ * list found active there back, and slot 27 places every one, Arthur off the table. So the screen shows that roster, all of them
+ * fixed (their equipment can be changed), and writes nothing of the force */
+static void prison_roster(s32 *n, u8 *on)
+{
+    static const u8 back[] = {21, 23, 24, 25, 26, 28, 29, 30, 33, 34};
+    s32 i, k;
+    for (k = 0; k < (s32)sizeof back; k++)
+        if (*n < MEMBERS_MAX && x002_nibble(back[k] * 4) == 3) on[member_add(n, back[k], on)] = 1;
+    for (i = 0; i < *n; i++)
+        if (hp(S.id[i]) > 0) S.forced[i] = S.id[i] == 35 ? BPREP_LOCK_GUEST : BPREP_LOCK_IN;
+    S.limit++;                                      /* (Arthur, the 13th) */
+    S.fixed = 1;
+}
+
 /* the force, the limit and the opening choice (BP3 A: what the game would deploy now). With RESERVES_ALWAYS a force over
  * the limit is first brought down to it as x012_battle_deploy does (X002's fit 0x0602A840: the active member of lowest
  * effective level, the last of equals, to the reserve, never the force's hero or 31; at most 21 passes), here on the
@@ -506,7 +540,7 @@ static s32 force_read(void)
     u8 *gs = GS;
     s16 ids[MEMBERS_MAX + 2];
     u8 on[MEMBERS_MAX], plain[MEMBERS_MAX];
-    s32 g = gs[0x102], b = MEMS16(gs + 0x18), nl, n, i, j, k, m, tl, best, bl, lv, ld, act, nf, fill;
+    s32 g = gs[0x102], b = MEMS16(gs + 0x18), nl, n, i, j, k, tl, best, bl, lv, ld, act, nf, fill;
     if (g < 1 || g > 4) return 0;
     nl = FR.main && t->magic == BPREP_MAGIC && t->version >= 2 ? t->nlocks : 0;
     S.limit = tl = battle_limit(FR.tbl);            /* (tl: the table's, for the game's own choice below) */
@@ -525,22 +559,15 @@ static s32 force_read(void)
     for (j = 0; j < nl; j++) {
         if (!lock_holds(t, j, b)) continue;
         k = t->lock[j].kind;
-        if (k == BPREP_LOCK_SKIP) return 0;
+        if (k == BPREP_LOCK_SKIP) {
+            if (!BPREP_ALWAYS) return 0;
+            prison_roster(&n, on);
+            continue;
+        }
         if (t->lock[j].limit) S.limit = t->lock[j].limit;
         if (k == BPREP_LOCK_GUEST) S.limit++;       /* (off the table's slots: the battle's own code places them) */
         for (i = 0; i < n && S.id[i] != t->lock[j].id; i++);
-        if (i == n && k >= BPREP_LOCK_IN && n < MEMBERS_MAX) {   /* the story adds them: in id order */
-            for (i = 0; i < n && S.id[i] < t->lock[j].id; i++);
-            for (m = n; m > i; m--) {
-                S.id[m] = S.id[m - 1];
-                on[m] = on[m - 1];
-                S.out[m] = S.out[m - 1];
-                S.forced[m] = S.forced[m - 1];
-            }
-            S.id[i] = t->lock[j].id;
-            on[i] = S.out[i] = S.forced[i] = 0;
-            n++;
-        }
+        if (i == n && k >= BPREP_LOCK_IN && n < MEMBERS_MAX) i = member_add(&n, t->lock[j].id, on);   /* the story adds them */
         if (i < n) {
             if (k == BPREP_LOCK_OUT) S.out[i] = 1;
             if (k >= BPREP_LOCK_IN) S.forced[i] = k;
@@ -551,7 +578,7 @@ static s32 force_read(void)
      * exclusions above stay): those with HP, or made to fight by the story, less those it keeps out (BPS17); the limit is
      * the locks' (S1 25's 11, a guest's extra place) */
     for (nf = 0, i = 0; i < n; i++) nf += S.forced[i] || (hp(S.id[i]) > 0 && !S.out[i]);
-    if (nf <= S.limit) return 0;
+    if (nf <= S.limit && !(BPREP_ALWAYS && nf)) return 0;
     if (OPT(RESERVES_ALWAYS) && !FR.bench && act > S.limit) {
         ld = gs[0x100];
         if ((s32)(x002_nibble(ld * 4) & 7) != g) {
@@ -624,7 +651,7 @@ static void force_write(void)
 {
     u8 *gs = GS, *pk = (u8 *)BPREP_PICKS, *q;
     s32 i, k, g = gs[0x102], n = 0, room;
-    if (!changed() && !S.adjusted) return;
+    if (S.fixed || (!changed() && !S.adjusted)) return;
     if (!FR.bench)
         for (i = 0; i < S.n; i++)                   /* (a member the story adds joins force g) */
             x002_nibble_set(S.id[i] * 4, S.chosen[i] ? g : g | 8);

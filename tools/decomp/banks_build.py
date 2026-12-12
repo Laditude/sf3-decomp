@@ -758,6 +758,16 @@ def on_switches():
     return out
 
 
+def text_switches():
+    """on_switches() for the text steps' project lines (added_lines.csv, shared_lines.csv), with the switches SF3_TEXT_ALSO names (a comma
+    list) taken as on (12 Dec 2026, for the PC: its install is made once and a profile's mods are run-time switches, so the install
+    holds the lines of the mods a player may tick later; a line's id is one the game never shows with its mod off)"""
+    out = on_switches()
+    for n in os.environ.get('SF3_TEXT_ALSO', '').split(','):
+        if n.strip(): out.setdefault(n.strip(), '1')
+    return out
+
+
 def kraken_slow(recs, scen):
     """monster records (76 bytes each, record 0 first) with OPT_FIX_KRAKEN_SLOW's values for the scenario's Kraken parts
     (each must be 0 and 0, as on the disc)"""
@@ -1311,7 +1321,7 @@ def item_text_banks(files, base):
     switches. The banks come out laid out tight, so text_room's place follows them"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import item_text
-    spec = item_text.switch_spec([f'{k}={v}' for k, v in on_switches().items()])
+    spec = item_text.switch_spec([f'{k}={v}' for k, v in text_switches().items()])
     if not spec: return {}, []
     limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT)   # (the table's place kept)
     return item_text.banks_files(files, spec, base_cue(base), os.path.join(BANKS, 'itemtext_' + SCEN.lower()),
@@ -3158,7 +3168,7 @@ def image(a):
     if lack: sys.exit(f'{SCEN}: the art pass\'s files {lack} have no id in the plan')
     add.update(art)
     import added_lines                                     # the project's lines of the switches on (data/text, 17 Nov 2026)
-    lines, lrep = added_lines.banks(SCEN, on_switches(), add, os.path.join(BANKS, 'text_' + SCEN.lower()))
+    lines, lrep = added_lines.banks(SCEN, text_switches(), add, os.path.join(BANKS, 'text_' + SCEN.lower()))
     add.update(lines); rep += lrep
     tb, trep = item_text_banks(add, a.base)
     add.update(tb); rep += trep
@@ -3272,7 +3282,7 @@ def all_dirs(rep, base='original'):
         lack = sorted(n for n in art if n not in ids)
         if lack: sys.exit(f'{SCEN}: the art pass\'s files {lack} have no id in the plan')
         files.update(art)
-        lines, lrep = added_lines.banks(SCEN, on_switches(), files, os.path.join(BANKS, 'text_' + SCEN.lower()))
+        lines, lrep = added_lines.banks(SCEN, text_switches(), files, os.path.join(BANKS, 'text_' + SCEN.lower()))
         files.update(lines); rep += lrep
         tb, trep = item_text_banks(files, base)
         files.update(tb); rep += trep
@@ -3346,7 +3356,7 @@ def art_names_root(a, replace, rep, limit=None):
         open(p, 'wb').write(img_.read(e['lba'], e['size']))
         files[e['name']] = p
     import item_text
-    spec = item_text.switch_spec([f'{k}={v}' for k, v in on_switches().items()])
+    spec = item_text.switch_spec([f'{k}={v}' for k, v in text_switches().items()])
     if spec:
         tb, trep = item_text.banks_files(files, spec, base_cue(a.base), os.path.join(BANKS, 'itemtext_s3'), limit=limit)
         files.update(tb); replace.update(tb); rep += trep

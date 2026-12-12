@@ -88,7 +88,7 @@ typedef struct {
                                                the sheet's choice, else the default: the id modulo film_n); >= film_n: the default */
 } BprepTable;
 
-#define BPREP_LOCK_SKIP     1               /* no screen for this battle */
+#define BPREP_LOCK_SKIP     1               /* no screen for this battle (with "Always" its fixed roster: bprep.c prison_roster) */
 #define BPREP_LOCK_OUT      2               /* the member is kept out: faded, refused */
 #define BPREP_LOCK_IN       3               /* the member fights: chosen and locked (added when not in the force) */
 #define BPREP_LOCK_GUEST    4               /* as IN, but the battle's own code places the member off the table's slots
@@ -141,6 +141,12 @@ typedef struct {
  * battle's end leading straight into a battle shows (x002_main's `set`) */
 #define BPREP_DUNGEON(bank, b) (((bank) == 2 && (b) >= 71 && (b) <= 79) || ((bank) == 0 && (b) >= 111 && (b) <= 119))
 
+/* OPT_BATTLE_PREP_PARTS 2, "Always" (the user, 12 Dec 2026: "add one additional setting for the Prep Screen - 'Always', wherein it
+ * appears before every single battle with no exceptions"): none of the rules that keep the screen away hold: not the final
+ * battles', the dungeons' floors', the second parts', the story's BPREP_LOCK_SKIP nor the count below. A battle resumed part-way
+ * (flag 0x109, a split battle's continuation) is no new battle, and Start held still skips the screen */
+#define BPREP_ALWAYS        (OPT(BATTLE_PREP_PARTS) == 2)
+
 /* The rule for when the screen opens (round 54, the user: "the battle screen should only load when there are more members in
  * the force than there are deployment slots"): the members who could be deployed (the force's, active or in the reserve, with
  * HP, the story's locks counted: bprep.c force_read) must outnumber the battle's slots. X002 does not read the overlay when
@@ -189,6 +195,7 @@ static inline __attribute__((always_inline)) s32 bprep_wanted(u32 bank)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054);
     s32 g = gs[0x102], b = MEMS16(gs + 0x18);
+    if (BPREP_ALWAYS) return g >= 1 && g <= 4;
     /* BP6 / BP7: the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the
      * setting "none" no longer opens it before finals) */
     if (BPREP_DUNGEON(bank & 3, b) || BPREP_FINAL(bank & 3, b)) return 0;
