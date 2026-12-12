@@ -367,10 +367,34 @@ s32 bank_actor_face(u32 actor)
 
 /* ---- file ids ----------------------------------------------------------------------------------------------- */
 
+/* (12 Dec 2026, the layer's room: OPT_SCENARIO_COLOURS made the all-in-one's layer 264 bytes too big) In the all-in-one S1's and S2's seven
+ * wrappers are one set: a scene set's code runs only while its own bank is active, so the file id is mapped by the active bank's own map
+ * (its `source`), which is what the set's own number asked for. S2's names are S1's functions */
+#if BANK_ALL && BANK_FILE_S1 && BANK_FILE_S2 && !defined(PLATFORM_PC)
+#define BANK_SETS_SHARED    1
+#define BANK_PORT_SAME(set, as) s32 bank_##set##_file_load_cb() __attribute__((alias("bank_" #as "_file_load_cb"))); \
+    s32 bank_##set##_file_load_whole_cb() __attribute__((alias("bank_" #as "_file_load_whole_cb"))); \
+    s32 bank_##set##_file_load() __attribute__((alias("bank_" #as "_file_load"))); \
+    s32 bank_##set##_file_load_part() __attribute__((alias("bank_" #as "_file_load_part"))); \
+    s32 bank_##set##_file_load_wait() __attribute__((alias("bank_" #as "_file_load_wait"))); \
+    s32 bank_##set##_file_load_part_wait() __attribute__((alias("bank_" #as "_file_load_part_wait"))); \
+    s32 bank_##set##_voice_play() __attribute__((alias("bank_" #as "_voice_play")));
+#else
+#define BANK_SETS_SHARED    0
+#endif
+
 /* the map as runs (banks.h BankFile.map_at): the last run whose first id is <= id, by halves */
+#if BANK_SETS_SHARED
+static u32 bank_file_active(u32 id)
+#else
 u32 bank_file(u32 source, u32 id)
+#endif
 {
+#if BANK_SETS_SHARED
+    const u16 *m = bank_block ? (const u16 *)at(bank_block->map_at) : 0;
+#else
     const u16 *m = bank_block && bank_block->source == source ? (const u16 *)at(bank_block->map_at) : 0;
+#endif
     u32 lo = 0, hi, k;
     if (m && (hi = m[0]) != 0) {
         while (hi - lo > 1) {
@@ -415,12 +439,18 @@ s32 bank_##set##_voice_play(s32 id, s32 sector) { return x039_voice(bank_file(SR
 s32 bank_absent(void) { return -1; }
 #define BANK_PORT_ABSENT(set) s32 bank_##set##_file_load_cb() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load_whole_cb() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load_part() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load_wait() __attribute__((alias("bank_absent"))); s32 bank_##set##_file_load_part_wait() __attribute__((alias("bank_absent"))); s32 bank_##set##_voice_play() __attribute__((alias("bank_absent")));
 
-#if BANK_FILE_S1 || defined(PLATFORM_PC)
+#if BANK_SETS_SHARED
+#define bank_file(source, id) bank_file_active(id)
+BANK_PORT_CALLS(s1, BANK_S1)
+#undef bank_file
+#elif BANK_FILE_S1 || defined(PLATFORM_PC)
 BANK_PORT_CALLS(s1, BANK_S1)
 #else
 BANK_PORT_ABSENT(s1)
 #endif
-#if BANK_FILE_S2 || defined(PLATFORM_PC)
+#if BANK_SETS_SHARED
+BANK_PORT_SAME(s2, s1)
+#elif BANK_FILE_S2 || defined(PLATFORM_PC)
 BANK_PORT_CALLS(s2, BANK_S2)
 #else
 BANK_PORT_ABSENT(s2)
