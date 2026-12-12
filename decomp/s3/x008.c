@@ -448,49 +448,19 @@ ORIG(0x0605477C) s32 x008_wall_hit(u8 *o, s32 *p)
  * no step, the targets +60..+68 cleared (0x80000000), the motion +40..+48 zeroed when a wall was touched, and when
  * blocked the leader turns to the heading by 0x1000 at most a frame. None: animation 2, the leader moves to v, its
  * motion turned to the heading. 0x060552F0 follows either way, then X005 export 26 (the buttons). Returns 1 */
-/* (DOOR_B) a wall of the map (X006 export 7; one whose byte +7 k is off while flag 0x200 + k is set left out) crossing
- * the line (x0, z0)-(x1, z1) (units), of those in either end's 128-unit block */
-static __attribute__((always_inline)) inline s32 x008_door_wall(s32 x0, s32 z0, s32 x1, s32 z1)
-{
-    u32 *m = x006_walls();
-    s16 *l, *a, *b;
-    u8 *w;
-    s32 j, k, d1, d2, d3, d4;
-    if (!m)
-        return 0;
-    for (j = 0; j < 2; j++) {
-        l = ((s16 **)m[2])[(((j ? z1 : z0) >> 7) & 15) * 16 + (((j ? x1 : x0) >> 7) & 15)];
-        while ((k = *l++) != -1) {
-            w = (u8 *)m[1] + k * 8;
-            if ((s8)w[7] && x002_flag_stub((s8)w[7] + 0x200))
-                continue;
-            a = (s16 *)(m[0] + MEM16(w) * 4);
-            b = (s16 *)(m[0] + MEM16(w + 2) * 4);
-            d1 = (b[0] - a[0]) * (z0 - a[1]) - (b[1] - a[1]) * (x0 - a[0]);
-            d2 = (b[0] - a[0]) * (z1 - a[1]) - (b[1] - a[1]) * (x1 - a[0]);
-            d3 = (x1 - x0) * (a[1] - z0) - (z1 - z0) * (a[0] - x0);
-            d4 = (x1 - x0) * (b[1] - z0) - (z1 - z0) * (b[0] - x0);
-            if (((d1 < 0 && d2 > 0) || (d1 > 0 && d2 < 0)) && ((d3 < 0 && d4 > 0) || (d3 > 0 && d4 < 0)))
-                return 1;
-        }
-    }
-    return 0;
-}
-
 /* (DOOR_B; the owner, 12 Dec 2026: "when within 1 tile of a doorway in exploration mode, press 'B' to enter the doorway
  * instead of having to align. In case of multiple doors, just default to the resulting room with the lower ID") B was
- * pressed (region word 0 = 16, x008_walk): of the event map's cells on and around the leader's, those no wall parts from
- * the leader's point (to the cell's middle), the lowest id among the exits (type 1, not the leader's own cell) and the
- * doors: cells of type 2 with an event of kind 2 whose condition holds, that asks for a facing (key bits 8-11: 2, or 3 =
- * walked against, as the towns' and houses' doors are; not one that runs on the step itself or a bell, 1); one that also asks for a side (+2 bit 11: a door opened from both) only from that side.
- * An exit: the leader is turned to it (to the direction its exit event asks for, when one does) and the id noted in
- * region word 1 as a step onto the cell would, so the field takes it as ever (its event's condition and all).
- * A door: the leader walks to it as the player would, first to the middle of its cells (20 frames at most, or until
- * something is in the way), then in the direction its event asks for until the walk is blocked as the event wants (30 at
+ * pressed (region word 0 = 16, x008_walk): of the event map's cells on and around the leader's, the lowest id among the
+ * exits (type 1, not the leader's own cell) and the doors: cells of type 2 with an event of kind 2 whose condition
+ * holds, that asks for a facing (key bits 8-11: 2, or 3 = walked against, as the towns' and houses' doors are; not one
+ * that runs on the step itself or a bell, 1); one that also asks for a side (+2 bit 11: a door opened from both) only
+ * from that side.
+ * The leader walks there as the player would, first to the middle of its cells (20 frames at most, or until something is
+ * in the way), then in the direction the door's event asks for until the walk is blocked as the event wants (30 at
  * most). The leader's script (stopped by the field while it handles a region) does the walking, steered by region word 8
- * (bit 31 | the heading), so walls and people stop it as ever. At the door: word 0 the id, for x008_region2; not
- * reached: what the walk noted, which x008_region2 refuses. An exit stepped on is
- * taken. One function, used once: the Saturn's X008 has little room */
+ * (bit 31 | the heading), so walls and people stop it as ever: an exit or a door behind a wall isn't reached. An exit
+ * stepped on is taken (word 1). At the door: word 0 the id, for x008_region2, which refuses what the walk noted when the
+ * door wasn't reached. One function, used once: the Saturn's X008 has little room */
 static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
 {
     u8 *o = UNIT_OBJ[GS[0x100]];
@@ -508,10 +478,7 @@ static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
             c = EVENT_MAP[j * 64 + i];
             n = c & 15;
             k = c & 0xF0;
-            if (!n || n >= best || (k != 0x20 && k != 0x10))
-                continue;
-            t = i == cx && j == cz;
-            if (t ? k == 0x10 : x008_door_wall(x, z, (i << 5) + 16, (j << 5) + 16))
+            if (!n || n >= best || (k != 0x20 && (k != 0x10 || (i == cx && j == cz))))
                 continue;
             x0 = x1 = i;
             z0 = z1 = j;
@@ -531,34 +498,26 @@ static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
             x0 = (x0 + x1 + 1) << 4;
             z0 = (z0 + z1 + 1) << 4;
             d = (s16)s1st_atan((z0 - z) << 16, (x0 - x) << 16);
-            for (e = EVENTS; e[0] != -1; e += 6) {
-                if ((u8)e[1] != n)
-                    continue;
-                if (k == 0x10) {
-                    if ((e[0] & 15) == 1 && (e[1] & 0x800)) {
-                        d = e[1] & 0xF000;
+            t = 0;
+            if (k == 0x20) {
+                for (e = EVENTS; ; e += 6) {
+                    if (e[0] == -1)
+                        goto next;
+                    if ((e[0] & 0xE0F) == 0x202 && (u8)e[1] == n && EVENT_FACING(e[1], d) && x008_cond(e[2]))
                         break;
-                    }
-                } else if ((e[0] & 0xE0F) == 0x202 && EVENT_FACING(e[1], d) && x008_cond(e[2])) {
-                    d = e[0] & 0xF000;
-                    break;
                 }
+                d = e[0] & 0xF000;
+                t = e[0] & 0x300;
             }
-            if (k == 0x20 && e[0] == -1)
-                continue;
             best = n;
             dir = d;
-            mode = k == 0x10 ? 0 : e[0] & 0x300;
+            mode = t;
             mx = x0;
             mz = z0;
+next:;
         }
     if (best == 16)
         return;
-    if (!mode) {
-        MEM16(o + 8) = dir;
-        r[1] = best;
-        return;
-    }
     x005_obj_set_script(o, 0x0605B0DC);
     for (t = 0, k = 1; t < 30; t++) {
         d = dir;
