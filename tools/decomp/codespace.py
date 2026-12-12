@@ -414,7 +414,8 @@ def measure_relinked(folder, switches, data):
     est = estimator()
     keys_all = sorted(set(switches) | {'SCENARIO_BANKS'})
     reserved = {'X007': banks_build.S1_X007_ROOM + banks_build.BATTLE_END - banks_build.BATTLE_ADDR,
-                'X013': banks_build.S1_X013_ROOM, 'X002': 24 * banks_build.ITEM_ROWS_N}     # banks_build.relink's ROOM
+                'X013': banks_build.S1_X013_ROOM, 'X002': 24 * banks_build.ITEM_ROWS_N,
+                'X008': banks_build.S1_PARTS_N * 52}     # banks_build.relink's ROOM
     out = {}
     for m in json.load(open(os.path.join(folder, 'manifest.json'), encoding='utf-8')):
         u, rec = m['module'], data['units'].get(m['module'])

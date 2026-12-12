@@ -1195,7 +1195,8 @@ def relink(a):
     x3 = ms['X003']
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
                            {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM, 'X014': S2_X014_ROOM,   # no items' text)
-                            'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
+                            'X002': 24 * ITEM_ROWS_N, 'X008': S1_PARTS_N * 52,       # (X008: S1's field sprite parts, S1_PARTS;
+                            **{m: 300 for m in ICON_TABLES}})     # 12 Dec 2026, DOOR_B's code ran past them and `banks` stopped)
     relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, item_text_hole())}
     # OPT_SPELL_SLOTS (5 Dec 2026, decomp/include/spell_slots.h): the record's extension (the spell slots 5-7 of the 60
     # characters) is RAM reserved in 1ST's relinked room, SS_EXT_AT for SS_EXT_BYTES: kept out of 1ST's layout and zero-filled
