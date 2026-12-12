@@ -394,7 +394,7 @@
  * the destination often still holds it (S1: 16 of 42, S3: 5 of 5). 1ST's load queue (s1st_load_cb 0x06012238, s1st_load_job 0x06011CA0) keeps
  * the key of the last sheet read into that destination (the file's directory entry words, the byte offset and the bytes) and two checksums of
  * all its bytes, taken when that read had finished, after its callback (X008's sheet register 0x060559D0 relocates the sheet in place once; run
- * again on its result it only enters the sheet's slots again): 20 bytes at 0x060FC480, docs/RAM_SLACK.md. A read of the same key is not made when
+ * again on its result it only enters the sheet's slots again): 20 bytes at 0x060FC48C, docs/RAM_SLACK.md. A read of the same key is not made when
  * no queued read touches the destination or the file and the destination still gives a sample sum (the first 512 bytes and every 16th longword, 1 ms)
  * and then the checksums of every longword (about 15 ms; both through the uncached mirror); any other read queued over the place
  * (0x002E8000-0x002FFFFF) ends the entry, and only a read with that callback is kept, so a combat's packs cost no pass. Its record completes in the
@@ -1871,6 +1871,16 @@
  * Catalog battle-preparation (Quality of life) */
 #ifndef OPT_BATTLE_PREP
 #define OPT_BATTLE_PREP 0
+#endif
+
+/* X002 x002_main (battle_prep.h BPREP_FINAL / BPREP_DUNGEON, x002_bprep_wanted), Battle preparation's setting for the two-part
+ * battles (the user, 27 Nov 2026, round 42, BP7: "Skip the ruins/trials dungeons, they only have it at the start. Have one
+ * version that skips the two part battles you've listed, another that skips none, and the default that skips just the final
+ * battle ones."), a VALUED switch used with BATTLE_PREP: 0 the default (the screen also opens before the second part of the
+ * two-part battles, which a battle's end leads into with no scene between, except in the final battles, BP6: S1 28-29, S2
+ * 68-69, S3 108-109), 1 the second parts have none (the screen opens only after a scene); the final battles never open it (round 99 BPR2 B). (Round 100 BPR6 A: the third choice, "none skipped", equal to 0 since BPR2, is gone.) The dungeons' floors after the first never have it (all three). Catalog battle-preparation's setting "parts" */
+#ifndef OPT_BATTLE_PREP_PARTS
+#define OPT_BATTLE_PREP_PARTS 0
 #endif
 
 /* X017 0x0608BED8 (x017_page_friends, parts 0, 1 and 3): Friendship Counter, a VALUED switch: 0 off, else the mode the

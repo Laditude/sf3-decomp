@@ -1675,11 +1675,11 @@ def run(a):
                         and cram_now[CRAM_PAL:CRAM_PAL + 0x200] == sc[0x400:], 'CRAM palettes 1, 2 (the faces) and 5 (the picture) put back')
                 fl = h.read(FLAGS, 0x20)
                 nib = [(fl[i >> 1] >> (4 if i & 1 else 0)) & 15 for i in range(60)]
-                pk = h.read(PICKS, 32)
+                pk = h.read(PICKS, 44)
                 if model.changed():
                     want = [((model.g if i in model.order else model.g | 8) if i in model.ids else nib_up[i]) for i in range(60)]
                     wr = model.written()[:H['BPREP_PICKS_MAX']]
-                    wpk = struct.pack('>Hh', H['BPREP_PICKS_MAGIC'], model.battle) + bytes([model.g, len(wr)]) + bytes(wr)
+                    wpk = struct.pack('>H', H['BPREP_PICKS_MAGIC']) + bytes([model.g, len(wr)]) + bytes(wr)
                     R.check(nib == want, f'the force written: {model.order} active (X002 export 22), the rest of force {model.g} in the reserve'
                             + ('' if nib == want else f'; differs at {[i for i in range(60) if nib[i] != want[i]]}'))
                     R.check(pk[:len(wpk)] == wpk, f'BPREP_PICKS: battle {model.battle:#x}, force {model.g}, the pick order {wr}'

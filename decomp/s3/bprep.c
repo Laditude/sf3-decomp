@@ -438,6 +438,15 @@ static s32 battle_limit(s32 g)
     return bprep_slots(g);
 }
 
+/* BP8 / BP9 (the user, round 42: "Do each force in sequence"; second fronts "in main/secondary order, or order of 1/2/3"): a
+ * battle's screens, one for each placement table X012 deploys (1-4, in that order: the forces 1 / 2 / 3, then the second
+ * front), each as a screen of its own. The front in hand: g the group whose members it shows (game state +0x102 is set to
+ * it while the screen is up), tbl its table (the limit), face the force whose FACE32 file shows them, main the battle's
+ * first table (the story's locks are of that one), bench the second front of the battles where X012 takes table 4 from
+ * the controlled force's benched members (front mode 2: S1's, S2 68's: the group's members are shown, those the first front took
+ * faded and refused, the rest to choose from; the choice goes to the pick list only) */
+static struct { s32 g, tbl, face, main, bench; } FR;
+
 static s32 hp(s32 id)
 {
     return MEMS16(x002_record(id) + 0x82);
@@ -494,16 +503,19 @@ static s32 force_read(void)
     u8 on[MEMBERS_MAX], plain[MEMBERS_MAX];
     s32 g = gs[0x102], b = MEMS16(gs + 0x18), nl, n, i, j, k, m, tl, best, bl, lv, ld, act, nf, fill;
     if (g < 1 || g > 4) return 0;
-    nl = t->magic == BPREP_MAGIC && t->version >= 2 ? t->nlocks : 0;
-    S.limit = tl = battle_limit(g);                 /* (tl: the table's, for the game's own choice below) */
+    nl = FR.main && t->magic == BPREP_MAGIC && t->version >= 2 ? t->nlocks : 0;
+    S.limit = tl = battle_limit(FR.tbl);            /* (tl: the table's, for the game's own choice below) */
+    /* (round 99, BPR4: the second front lists the whole group; those the first front took are shown faded and refused, S.out, so only the
+     * members left over can be chosen, and there is no screen when they fit the second front's limit: nf below, they are deployed on their own) */
     n = x002_members(0, ids);
     if (S.limit <= 0 || n <= 0) return 0;
     if (n > MEMBERS_MAX) n = MEMBERS_MAX;
     for (act = 0, i = 0; i < n; i++) {
         S.id[i] = ids[i];
-        on[i] = active(ids[i]);
+        on[i] = FR.bench ? !active(ids[i]) : active(ids[i]);
         act += on[i];
-        S.out[i] = S.forced[i] = 0;
+        S.out[i] = FR.bench && !on[i];
+        S.forced[i] = 0;
     }
     for (j = 0; j < nl; j++) {
         if (!lock_holds(t, j, b)) continue;
@@ -535,7 +547,7 @@ static s32 force_read(void)
      * the locks' (S1 25's 11, a guest's extra place) */
     for (nf = 0, i = 0; i < n; i++) nf += S.forced[i] || (hp(S.id[i]) > 0 && !S.out[i]);
     if (nf <= S.limit) return 0;
-    if (OPT(RESERVES_ALWAYS) && act > S.limit) {
+    if (OPT(RESERVES_ALWAYS) && !FR.bench && act > S.limit) {
         ld = gs[0x100];
         if ((s32)(x002_nibble(ld * 4) & 7) != g) {
             if ((s32)(x002_nibble(0) & 7) == g) ld = 0;
@@ -605,20 +617,29 @@ static s32 changed(void)
  * own (then the battle's start hooks act as without the screen) */
 static void force_write(void)
 {
-    u8 *gs = GS, *pk = (u8 *)BPREP_PICKS;
-    s32 i, k, g = gs[0x102], n = 0;
+    u8 *gs = GS, *pk = (u8 *)BPREP_PICKS, *q;
+    s32 i, k, g = gs[0x102], n = 0, room;
     if (!changed() && !S.adjusted) return;
-    for (i = 0; i < S.n; i++)                       /* (a member the story adds joins force g) */
-        x002_nibble_set(S.id[i] * 4, S.chosen[i] ? g : g | 8);
+    if (!FR.bench)
+        for (i = 0; i < S.n; i++)                   /* (a member the story adds joins force g) */
+            x002_nibble_set(S.id[i] * 4, S.chosen[i] ? g : g | 8);
+    /* the pick list: a record {table, n, n ids} for each screen that wrote one (BPREP_PICKS_AREA bytes from +2, the next
+     * record's table byte 0 or the area's end ends them; the picks that don't fit are left out: the id order then) */
+    if (MEM16(pk) != BPREP_PICKS_MAGIC) {
+        pk[2] = 0;
+        MEM16(pk) = BPREP_PICKS_MAGIC;
+    }
+    for (q = pk + 2; q < pk + 2 + BPREP_PICKS_AREA - 1 && *q; q += 2 + q[1]);
+    room = pk + 2 + BPREP_PICKS_AREA - (q + 2);              /* (the ids' room: what is left after the record's two bytes) */
+    if (q >= pk + 2 + BPREP_PICKS_AREA - 1 || room < 1) return;
     for (k = 1; k <= S.picks; k++)                  /* the picks in their order, the story's guests after them */
         for (i = 0; i < S.n; i++)
-            if (S.chosen[i] == k && S.forced[i] != BPREP_LOCK_GUEST && n < BPREP_PICKS_MAX) pk[6 + n++] = S.id[i];
+            if (S.chosen[i] == k && S.forced[i] != BPREP_LOCK_GUEST && n < room) q[2 + n++] = S.id[i];
     for (i = 0; i < S.n; i++)
-        if (S.chosen[i] && S.forced[i] == BPREP_LOCK_GUEST && n < BPREP_PICKS_MAX) pk[6 + n++] = S.id[i];
-    MEM16(pk + 2) = MEM16(gs + 0x18);
-    pk[4] = g;
-    pk[5] = n;
-    MEM16(pk) = BPREP_PICKS_MAGIC;
+        if (S.chosen[i] && S.forced[i] == BPREP_LOCK_GUEST && n < room) q[2 + n++] = S.id[i];
+    q[0] = FR.tbl;
+    q[1] = n;
+    if (q + 2 + n < pk + 2 + BPREP_PICKS_AREA) q[2 + n] = 0;
 }
 
 /* ---- the faces and the grid ------------------------------------------------------------------------------------ */
@@ -627,7 +648,7 @@ static void force_write(void)
  * study's mockup greyed the portraits) and 32 greys in palette 3 from GREY0 (saved first) */
 static void faces_load(void)
 {
-    s32 g = GS[0x102], i, l;
+    s32 g = FR.face, i, l;
     const u16 *pal = (const u16 *)(FACE_FILE + 0x400);
     u16 c;
     S.faces_ok = 0;
@@ -1656,19 +1677,20 @@ static void screen(void)
     }
 }
 
-void bprep_main(u32 bank, s32 file)
+static void front_run(u32 bank, s32 file)
 {
     const BprepTable *t = (const BprepTable *)BPREP_TABLE;
     u32 k = BPREP_NONE, before[JOBS_N];
-    s32 i, j, n = 0, pic, grid = (bank & 3) != 3, up = 0;
+    s32 i, j, n = 0, pic, grid = 1, up = 0;
     u8 *p = (u8 *)&S;
     for (i = 0; i < (s32)sizeof S; i++) p[i] = 0;              /* (the state is not loaded: it is whatever was there) */
     for (i = 0; i < CELLS; i++) S.hface[i] = -1;
     for (i = 0; i < ICONS; i++) S.hicon[i] = -1;
     S.blink = -1;
     s1st_load_wait();
-    /* the PD (bank 3; BP11 is step 5's): the picture alone until a button, as step 1. Else no table for the force or
-     * nobody in it: no screen */
+    /* BP11 (the user, round 42: "Use the new design for PD, and ask before each battle unless holding start to skip"): the
+     * PD (bank 3) has the screen as the scenarios (it was the picture alone until a button, steps 1-4). No table for the
+     * force or nobody in it: no screen */
     if (grid && !force_read()) return;
     for (i = 0; i < VREGS_BYTES / 2; i++) saved_regs[i] = VREG(2 * i);
     if (t->magic == BPREP_MAGIC && file) k = t->bank_pic[bank & 3];
@@ -1736,4 +1758,44 @@ void bprep_main(u32 bank, s32 file)
     if (pic)
         for (i = 0; i < BPREP_PIC_COLOURS; i++) MEM16(BPREP_CRAM + 2 * i) = saved_cram[2][i];
     for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
+}
+
+/* BP8 / BP9: a screen for each of the battle's tables in turn (FR above). A battle with an id above 109 deploys only the
+ * controlled force's table (X012's x012_table_index); the others every table that exists. The game state's force (+0x102)
+ * is the front's group while its screen is up, and put back after */
+void bprep_main(u32 bank, s32 file)
+{
+    u8 *gs = GS;
+    const u32 *tab = *(u32 **)MEM32(0x0605E024);
+    s32 g0 = gs[0x102], b = MEMS16(gs + 0x18), first = 0, t;
+    if (b > 109) {
+        FR.g = FR.tbl = FR.face = g0;
+        FR.main = 1;
+        FR.bench = 0;
+        front_run(bank, file);
+        return;
+    }
+    for (t = 1; t <= 4 && !first; t++)
+        if (tab[t - 1]) first = t;
+    for (t = 1; t <= 4; t++) {
+        if (!tab[t - 1]) continue;
+        FR.tbl = t;
+        FR.main = t == first;
+        FR.bench = 0;
+        FR.g = FR.face = t;
+        if (t == 4) {
+            /* the second front: S1's and S2 68's (front mode 2) take table 4's members from the benched members of the
+             * controlled force (S1) or of the first table's (S2: x012_deploy_members); any other battle from the members
+             * of group 4 */
+            if (gs[0x103] == 2 && (bank == 1 || (bank == 2 && b == 68))) {
+                FR.g = FR.face = bank == 1 ? g0 : first;
+                FR.bench = 1;
+            } else
+                FR.face = g0;
+        }
+        if (FR.face < 1 || FR.face > 3) FR.face = g0;
+        gs[0x102] = FR.g;
+        front_run(bank, file);
+        gs[0x102] = g0;
+    }
 }

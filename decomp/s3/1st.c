@@ -1427,7 +1427,7 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
 
 #if OPT_SCENE_REREAD_SKIP
 /* SCENE_REREAD_SKIP (options.h): a read whose destination still holds the file's bytes is not read. The state, for the one destination below (the
- * leader's field sprite sheet, 0x002E8000) at RR_TAB (0x060FC480, 20 bytes): +0 the key of the last read of the sheet into it, +4 and +8 a Fletcher
+ * leader's field sprite sheet, 0x002E8000) at RR_TAB (0x060FC48C, 20 bytes): +0 the key of the last read of the sheet into it, +4 and +8 a Fletcher
  * pair over ALL its bytes, +12 the state, +16 a Fletcher pair of a sample folded to one word. They are taken when that read had finished (in the job,
  * after its callback: the sheet's callback, X008 0x060559D0, relocates the sheet in place, so the bytes that stay are the callback's result). Only a
  * read with that callback is kept (a combat's packs, read into the same place, cost no pass); any other read into the place ends the entry. The state:
@@ -1447,7 +1447,7 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
  * the place (to .. to + length over 0x002E8000-0x002FFFFF) ends the entry (rr_touch).
  * RR_CNT (0x060FC4A0): four halfwords: skipped reads, skipped read-aheads, passes that differed, reads summed; then words: the ticks and the number of sample
  * passes (+8, +12), of whole passes (+16, +20). */
-#define RR_TAB              0x060FC480
+#define RR_TAB              0x060FC48C                 /* (0x060FC480 until 9 Dec 2026: the battle preparation's pick list took 0x060FC460-0x060FC48B; RR_CNT stays) */
 #define RR_CNT              0x060FC4A0
 #define RR_MARK             3                          /* rec +28 of a record that is "read" by doing nothing (RAMCART_CACHE's values are 1, 2 and cartridge addresses) */
 #define RR_MAXLEN           0x18000                    /* the longest sheet kept (the place is 0x002E8000-0x002FFFFF) */
