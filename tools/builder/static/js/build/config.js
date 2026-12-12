@@ -205,7 +205,7 @@ export function mountConfig(page) {
     return h('input', { class: 'num txt', value: cur || '', disabled: off || undefined, 'aria-label': s.label, dataset: { fk }, onclick: e => e.stopPropagation(), onchange: e => set(e.target.value) });
   }
 
-  // ---- the footer's actions
+  // ---- the banner's actions
   function rowsOfGroup(g) { return rowsHere().filter(r => inGroup(r, g) && r.kind !== 'preset'); }
   async function doReset(rows, all) {
     const name = (store.templateItem() || {}).name || '';
@@ -236,16 +236,16 @@ export function mountConfig(page) {
   } });
   function presetAction(key) {
     if (key === 'reset_page') doReset(rowsOfGroup(lastGroup), false);
-    else if (key === 'reset_all') doReset(null, true);
-    else fileInput.click();
+    else doReset(null, true);
   }
-  const left = h('div', { class: 'foot-group' },
-    h('button', { class: 'btn', type: 'button', dataset: { k: 'cfg-reset-group' }, onclick: () => { const g = groupToReset(); lastGroup = g; doReset(rowsOfGroup(g).filter(r => visible(r, '')), false); } }, t('ui.config.reset_group')),
-    h('button', { class: 'btn', type: 'button', dataset: { k: 'cfg-reset-all' }, onclick: () => doReset(null, true) }, t('ui.config.reset_all')),
-    h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, t('ui.mods.import_selection')),
-    h('button', { class: 'btn', type: 'button', onclick: exportFile }, t('ui.mods.export_selection')),
-    h('label', { class: 'check small' }, showDev, t('ui.config.show_in_development')),
+  // (CF2, the owner, 12 Dec 2026) the page's actions stand in the banner, spread out in the program's gold; the host puts them there (pages/config.js, build/view.js)
+  const tools = h('div', { class: 'cfg-tools' },
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-reset-group' }, onclick: () => { const g = groupToReset(); lastGroup = g; doReset(rowsOfGroup(g).filter(r => visible(r, '')), false); } }, t('ui.config.reset_group')),
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-reset-all' }, onclick: () => doReset(null, true) }, t('ui.config.reset_all')),
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-import' }, onclick: () => fileInput.click() }, t('ui.mods.import_selection')),
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-export' }, onclick: exportFile }, t('ui.mods.export_selection')),
     fileInput);
+  const left = h('div', { class: 'foot-group' }, h('label', { class: 'check small' }, showDev, t('ui.config.show_in_development')));
 
   // ---- drawing
   // Base | Definitive | Custom: the highlighted box marks the active choice
@@ -280,7 +280,7 @@ export function mountConfig(page) {
     if (r.kind === 'preset') {
       if (r.key === 'preset') out.push(h('span', { class: 'box' }, T((store.templateItem() || {}).name || '', 'c-w')), h('a', { class: 'txb', href: '#build/link' }, T(t('ui.config.change'), 'c-h')));
       else if (r.key === 'bugfix') out.push(T(t('ui.config.always_on'), 'c-d'));
-      else out.push(textBtn(r.key === 'backup' ? t('ui.config.export_import') : t('ui.config.reset'), () => presetAction(r.key), r.key + ':v'));
+      else out.push(textBtn(t('ui.config.reset'), () => presetAction(r.key), r.key + ':v'));
       return out;
     }
     // a row that is one list (config_rows.json setting): the item's Option, the value setting_off standing for the item switched off (none: an item that is always on)
@@ -368,7 +368,8 @@ export function mountConfig(page) {
     const r = selRow();
     if (!r) return clear(details);
     const m = itemOf(r), dev = isDev(r), flag = gameFlag(r);
-    const desc0 = r.more ? rowT(r, 'more') : m && m.description ? m.description.split('\n')[0] : '', desc = desc0 === help(r) ? '' : desc0;
+    const desc0 = r.more ? rowT(r, 'more') : m && m.description ? m.description.split('\n\n').slice(0, r.paras || 1).join('\n\n') : '';
+    const desc = desc0 === help(r) ? [] : desc0.split('\n').filter(l => l.trim());      // every line: a list in a description has one per entry
     const during = flag ? (isPC() ? t('ui.config.during_game_pc') : t('ui.config.during_game_saturn'))
       : r.kind === 'preset' ? t('ui.config.during_preset') : r.kind === 'own' ? t('ui.config.during_own') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');
     const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc' || r.kind === 'own' || r.start_switch) && r.kind !== 'preset'
@@ -377,7 +378,7 @@ export function mountConfig(page) {
     clear(details,
       h('div', { class: 'dt' }, T(label(r), 'c-w')),
       dev ? h('div', { class: 'dp' }, T(t('ui.modinfo.in_development_text'), 'c-o')) : null,
-      h('div', { class: 'dh' }, T(t('ui.config.h_what'), 'c-h')), h('div', { class: 'dp' }, T(help(r), 'c-w'), desc ? [' ', T(desc, 'c-d')] : null),
+      h('div', { class: 'dh' }, T(t('ui.config.h_what'), 'c-h')), h('div', { class: 'dp' }, T(help(r), 'c-w'), desc.length ? [' ', T(desc[0], 'c-d')] : null), desc.slice(1).map(l => h('div', { class: 'dp' }, T(l, 'c-d'))),
       r.kind === 'preset' ? null : [h('div', { class: 'dh' }, T(t('ui.config.h_during'), 'c-h')), h('div', { class: 'dp' }, T(during, 'c-w'))],
       r.kind === 'menu' && !isPC() && !previewOnly(r) ? h('div', { class: 'dp' }, T(t(r.start_switch ? 'ui.config.value_help_start' : 'ui.config.value_help_saturn'), 'c-d')) : null,
       previewOnly(r) ? h('div', { class: 'dp' }, T(t('ui.config.b_preview'), 'c-d')) : null,
@@ -460,5 +461,5 @@ export function mountConfig(page) {
   showDev.addEventListener('change', () => { pref.set('cfgShowDev', showDev.checked); render(); });
   render();
   sf3.load();
-  return { left, onShow: () => { sf3.load(); render(); } };
+  return { tools, left, onShow: () => { sf3.load(); render(); } };
 }

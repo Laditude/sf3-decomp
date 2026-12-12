@@ -78,7 +78,7 @@ folder.tweaks.graphics.name	Graphics
 folder.tweaks.immersion.description	Changes that make the games feel more consistent and alive. All off unless you tick them.
 folder.tweaks.immersion.name	Immersion
 folder.tweaks.name	Tweaks
-folder.tweaks.speed.description	How fast things move. Fixed when the disc is built. All off unless you tick them.
+folder.tweaks.speed.description	How fast things move. All off unless you tick them.
 folder.tweaks.speed.name	Speed
 game.area.cleave	Cleave
 game.area.pierce	Pierce
@@ -369,7 +369,6 @@ item.colour-blind-colours.name	Colour-blind colours
 item.colour-blind-colours.setting.palette.choice.blue_orange	Blue and orange
 item.colour-blind-colours.setting.palette.choice.white_dark	White and dark
 item.colour-blind-colours.setting.palette.choice.white_red	White and red
-item.colour-blind-colours.setting.palette.help	Blue and orange is the default.
 item.colour-blind-colours.setting.palette.label	Palette
 item.colour-blind-colours.summary	Colours that are easier to tell apart for the ranges of units you select on the battle map.
 item.coloured-friendships.description	The friendship icon backgrounds change colour to show the level of friendship.
@@ -384,7 +383,7 @@ item.combat-fade-length.setting.length.choice.p60	60%
 item.combat-fade-length.setting.length.choice.p70	70%
 item.combat-fade-length.setting.length.choice.p80	80%
 item.combat-fade-length.setting.length.choice.p90	90%
-item.combat-fade-length.setting.length.help	100% is the original length. Fixed when the disc is built.
+item.combat-fade-length.setting.length.help	100% is the original length.
 item.combat-fade-length.setting.length.label	Fade length
 item.combat-fade-length.summary	The fades into and out of a combat take less time: 50% to 100% of the original length.
 item.combat-fast-load.changes	Combat entry loses a few hundredths to a tenth of a second of black screen; nothing visible changes
@@ -419,7 +418,7 @@ item.damage-estimate.summary	When you pick a target, its HP bar shows how much y
 item.death-fade.changes	A defeated unit falls and fades out (Fade, the original) or bursts into pieces at the killing blow, as Jubei's Lethal Strike does (Gibs, Overkill)
 item.death-fade.description	Fade: the original. Gibs (enemies): defeated enemies burst into pieces. Gibs (everyone): your units too. Overkill (everyone): only when the final blow goes past 0 HP by at least half the unit's maximum HP.
 item.death-fade.name	Death Fade
-item.death-fade.setting.style.choice.fade	Fade (original)
+item.death-fade.setting.style.choice.fade	Fade
 item.death-fade.setting.style.choice.gibs	Gibs (enemies)
 item.death-fade.setting.style.choice.gibs_all	Gibs (everyone)
 item.death-fade.setting.style.choice.overkill	Overkill (everyone)
@@ -532,13 +531,13 @@ item.enemy-levelling.summary	Enemy units have a chance of levelling up during co
 item.enemy-movement-speed.description	Enemies walk faster on the battle map. Guests (computer-controlled allies) walk at the normal speed.
 item.enemy-movement-speed.name	Faster enemy movement
 item.enemy-movement-speed.setting.speed.choice.instant	Instant
-item.enemy-movement-speed.setting.speed.choice.x1	1x (normal)
+item.enemy-movement-speed.setting.speed.choice.x1	1x
 item.enemy-movement-speed.setting.speed.choice.x1_5	1.5x
 item.enemy-movement-speed.setting.speed.choice.x2	2x
 item.enemy-movement-speed.setting.speed.choice.x3	3x
-item.enemy-movement-speed.setting.speed.help	1x is the original speed. Instant puts the enemy on its destination at once. Fixed when the disc is built, not changeable in the options menu.
+item.enemy-movement-speed.setting.speed.help	Instant puts enemies on their destination at once.
 item.enemy-movement-speed.setting.speed.label	Enemy movement
-item.enemy-movement-speed.summary	Enemy units move faster on the battle map. Fixed when the disc is built.
+item.enemy-movement-speed.summary	Enemy units move faster on the battle map.
 item.enemy-specials.description	Gives special attacks to generic enemies.
 item.enemy-specials.name	Enemy Specials
 item.enemy-specials.summary	Gives special attacks to generic enemies.
@@ -744,7 +743,7 @@ item.friendship-counter.description	On the Friendship page, points show beside e
 item.friendship-counter.name	Friendship Counter
 item.friendship-counter.setting.place.choice.level	Beside the level
 item.friendship-counter.setting.place.choice.names	Beside every name
-item.friendship-counter.setting.place.help	Beside every name in the list, or only the selected pair's points beside the friendship level.
+item.friendship-counter.setting.place.help	Beside every name, or only beside the selected pair's friendship level.
 item.friendship-counter.setting.place.label	Place
 item.friendship-counter.summary	Shows the friendship points between pairs of characters on the Friendship status screen.
 item.friendship-randomizer.description	Two parts, each on its own: the support types and the friendship growth rates.\n\nTypes: each character gets 1 or 2 types at random (nobody 0), drawn evenly from the types that work; the restored types only when Restored Friendships is installed.\n\nGrowth rates: each pair gets a new random rate between today's lowest and highest (not a shuffle of the existing ones).
@@ -962,7 +961,7 @@ item.new-attack-targetting.name	New Attack Targetting
 item.new-attack-targetting.setting.area.choice.a	A: the combat scene shows only the unit aimed at; each other unit hit takes its damage on the battle map afterwards, one notice after another
 item.new-attack-targetting.setting.area.choice.b	B: one combat scene per unit hit, one after another
 item.new-attack-targetting.setting.area.choice.off	Off (a weapon hits only the unit aimed at)
-item.new-attack-targetting.setting.area.help	What the combat scene shows when a Cleave or Pierce weapon hits several units. Fixed when the disc is built.
+item.new-attack-targetting.setting.area.help	What the combat scene shows when a Cleave or Pierce weapon hits several units.
 item.new-attack-targetting.setting.area.label	Cleave and Pierce: combat scene
 item.new-attack-targetting.summary	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
 item.new-opening-menu.changes	The menu after Start game on the opening menu
@@ -1352,7 +1351,7 @@ item.tp-haggle-75-chance.setting.chance.choice.12.5	12.5 % (original)
 item.tp-haggle-75-chance.setting.chance.choice.25	25 %
 item.tp-haggle-75-chance.setting.chance.choice.50	50 %
 item.tp-haggle-75-chance.setting.chance.choice.75	75 %
-item.tp-haggle-75-chance.setting.chance.help	The chance, each time you leave a shop, that it offers the town's next rare item. The original is 2 in 16 (12.5 %).
+item.tp-haggle-75-chance.setting.chance.help	The chance that a shop offers the town's next rare item as you leave.
 item.tp-haggle-75-chance.setting.chance.label	Offer chance
 item.tp-haggle-75-chance.summary	Change how often a shop offers its next rare item when you leave.
 item.tp-kraken-support-and-slow-fix.changes	The Slow and Support values of those six monster records (0 % -> 20 %); no other monster
@@ -1416,7 +1415,7 @@ item.tp-walcuray-be-quiet.setting.volume.choice.100	100 %
 item.tp-walcuray-be-quiet.setting.volume.choice.25	25 %
 item.tp-walcuray-be-quiet.setting.volume.choice.50	50 %
 item.tp-walcuray-be-quiet.setting.volume.choice.75	75 %
-item.tp-walcuray-be-quiet.setting.volume.help	Walcuray's hum, as a share of the game's own volume: 0 % (silent), 25 %, 50 %, 75 % or 100 %. 50 % is the default.
+item.tp-walcuray-be-quiet.setting.volume.help	0 % is silent, 100 % is the original.
 item.tp-walcuray-be-quiet.setting.volume.label	Volume
 item.tp-walcuray-be-quiet.summary	Walcuray's sound is halved.
 item.tp-weapon-bonus-effects-fix.description	The secondary bonus of weapons is now registered properly.\n\nIn the translation patcher this is "Weapon Bonus Effects Fix": Weapons' second and third bonus effects (against holy or demon foes and so on) work in Scenario 1.
@@ -1430,7 +1429,7 @@ item.translation.setting.voice_language.choice.english	English
 item.translation.setting.voice_language.choice.japanese	Japanese
 item.translation.setting.voice_language.choice.japanese_only	Japanese Only
 item.translation.setting.voice_language.choice.random	Random
-item.translation.setting.voice_language.help	Japanese or English: that language first, a clip missing in it falls back to the other. Japanese Only: a unit with no Japanese clip is silent. Random: each character gets one of the two at random, kept for the build.
+item.translation.setting.voice_language.help	Japanese or English: that language first, the other where a clip is missing. Japanese Only: units with no Japanese clip are silent. Random: each character gets one of the two.
 item.translation.setting.voice_language.label	Voice language priority
 item.translation.summary	English text and the engine changes it needs.
 item.turn-order-strip.description	Press B in battle (free cursor) to show this round's turn order along the bottom of the screen.
@@ -1517,16 +1516,16 @@ item.wide-monster-ids.summary	Monster ids past 255 (up to 512 or 2048), as a sep
 item.widescreen.changes	The 3D views see a third more to the sides: battle maps, combat scenes, towns, cutscenes and spell effects (16:9, stored squeezed)\nMenus and windows: as the original draws them (stretched on a 16:9 screen), or narrowed to 3/4 of their width towards the centre of the screen, so they keep their shape on a 16:9 screen\nThe battle map's unit sprites, the cursors, combat numbers and the backdrops stay as the original draws them
 item.widescreen.description	Shows a third more to the sides in every 3D view. Set your TV or emulator to stretch the picture to 16:9.\n\nMenus and windows: at Original width they are drawn as in the original, so on a 16:9 screen they look a third wider than they should. Narrowed draws every window with its text, portraits, icons and the battle HUD 3/4 as wide, pulled towards the centre of the screen, so they keep their shape on a 16:9 screen. The cursors, the units on the battle map, the combat numbers and the backdrops are not narrowed yet. Sharper graphics (upscaling) are your emulator's setting, not the builder's.\n\nPicture width: 320, the default, keeps the original's picture. 352 switches the Saturn to its wider 352-pixel mode: (a) shows more of the scene to each side at the original's scale, (b) draws the 3D in proportion on a 16:9 screen. At 352 the menus and windows are drawn at their original width, centred, whatever Menus and windows says.\n\nA tweak: off by default.
 item.widescreen.name	Widescreen
-item.widescreen.setting.shape.choice.16:9	16:9 (most TVs and monitors)
+item.widescreen.setting.shape.choice.16:9	16:9
 item.widescreen.setting.shape.label	Screen shape
-item.widescreen.setting.width.choice.320	320 pixels (the original's width)
-item.widescreen.setting.width.choice.352-a	352 pixels (a): more of the scene, original scale
-item.widescreen.setting.width.choice.352-b	352 pixels (b): the 3D in proportion on 16:9
-item.widescreen.setting.width.help	320 keeps the original's picture width. 352 uses the Saturn's wider picture mode: (a) shows more of the scene to each side at the original's scale, (b) draws the 3D in proportion on a 16:9 screen. At 352 the menus and windows keep their original width, centred, so Menus and windows applies at 320 only. (Placeholder wording.)
+item.widescreen.setting.width.choice.320	320 (original)
+item.widescreen.setting.width.choice.352-a	352, wider view
+item.widescreen.setting.width.choice.352-b	352, true 16:9 shapes
+item.widescreen.setting.width.help	320 is the original picture. 352 uses the Saturn's wider mode: a wider view, or 3D shapes in true proportion on 16:9.
 item.widescreen.setting.width.label	Picture width
-item.widescreen.setting.windows.choice.narrowed	Narrowed to keep their shape on 16:9
-item.widescreen.setting.windows.choice.original	Original width (stretched on 16:9)
-item.widescreen.setting.windows.help	Narrowed draws the windows, their text, portraits and icons 3/4 as wide, towards the centre of the screen. Original width is the default. It applies at the picture width 320 only: at 352 the windows keep their original width, centred.
+item.widescreen.setting.windows.choice.narrowed	Narrowed
+item.widescreen.setting.windows.choice.original	Original width
+item.widescreen.setting.windows.help	Narrowed keeps windows, text and portraits in shape on a 16:9 screen. At picture width 320 only.
 item.widescreen.setting.windows.label	Menus and windows
 item.widescreen.summary	A wider picture for 16:9 screens.
 item.x014-poly-limit-fix.description	The combat engine numbers a model's shaded polygons up to 512 but let the 513th and later still write a colour record, which for the defending side lands on the start of the model's part list. The fix stops the numbering at the same point as the twin module, so a model over 512 polygons opens; its polygons past 512 may shade wrongly. The discs' own models are all under 512; it matters for new or modded models.
@@ -1536,7 +1535,6 @@ item.xp-cap-removed.description	Removes the cap for the XP gains. One mode remov
 item.xp-cap-removed.name	XP Cap Removed
 item.xp-cap-removed.setting.mode.choice.all	All forms of XP gain
 item.xp-cap-removed.setting.mode.choice.spells-standard	All except spellcasting and healing (standard defaults)
-item.xp-cap-removed.setting.mode.help	Fixed when the disc is built.
 item.xp-cap-removed.setting.mode.label	Mode
 item.xp-cap-removed.summary	Removes the cap on the XP gained in one action.
 msg.build.a_spell_effect_could_not_be	A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.
@@ -2236,10 +2234,9 @@ ui.config.during_game_pc	A PC row: the host changes it at once.
 ui.config.during_game_saturn	On the game's options pages (the builder sets the starting value where it has one).
 ui.config.during_own	A new game of this scenario starts with this colour. The Window Colour row in the game's options changes only the scenario you are in, and each scenario keeps its own.
 ui.config.during_preset	Not a game setting.
-ui.config.export_import	Export / Import
 ui.config.from_own	The Colours window (a scenario's start colour)
 ui.config.from_pc	The PC's own setting (SF3PC), not a catalog item.
-ui.config.from_preset	The preset and the selection file.
+ui.config.from_preset	The preset.
 ui.config.group.access	Accessibility
 ui.config.group.auto_camera	Auto camera
 ui.config.group.automation	Automation
@@ -2302,8 +2299,6 @@ ui.config.row.auto_zoom.choice.0	Close
 ui.config.row.auto_zoom.choice.1	Normal
 ui.config.row.auto_zoom.choice.2	Far
 ui.config.row.auto_zoom.help	Auto-zoom level.
-ui.config.row.backup.help	Export or import your choices
-ui.config.row.backup.label	Settings file
 ui.config.row.barrel_specials.help	Utterly destroy as many barrels as you want.
 ui.config.row.battle-preparation.help	A screen before each battle to finalize deployment, exchange equipment, and review stats.
 ui.config.row.bestiary-trackers.help	The Bestiary keeps a record of each monster type's battles with your force.
@@ -2352,6 +2347,7 @@ ui.config.row.fast_forward.choice.0	Music
 ui.config.row.fast_forward.choice.1	Drop
 ui.config.row.fast_forward.help	Music doesn't fast forward.
 ui.config.row.fast_forward.label	Fast Forward Adjustment
+ui.config.row.fast_forward.more	While the game runs fast: keep the music playing, or drop the sound entirely. The game doesn't update the background track until the fast-forward key is released.
 ui.config.row.film_upscale.choice.0	Off
 ui.config.row.film_upscale.choice.1	Bicubic
 ui.config.row.film_upscale.choice.2	Sharp
