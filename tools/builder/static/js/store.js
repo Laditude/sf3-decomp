@@ -85,20 +85,43 @@ export const store = {
     this.targetBy = renamed(sel.target_by_template || sel.target_by_edition || sel.target_by_preset);
     this.saveTargetBy = renamed(sel.save_target_by_template || sel.save_target_by_edition || sel.save_target_by_preset);
     this.modSettings = sel.settings || {};
-    // (12 Dec 2026) Weapon Rank's Option "descriptions" became the item Item descriptions
-    const wr = this.modSettings['weapon-rank'];
-    if (wr && 'descriptions' in wr) { const { descriptions, ...rest } = wr; this.modSettings = Object.assign({ 'item-descriptions': { style: descriptions } }, this.modSettings, { 'weapon-rank': rest }); }
-    // (12 Dec 2026, the owner) "Continues through battle" became Unbroken Music's Option Combat
-    const battle = Object.keys(this.enabledBy).filter(k => (this.enabledBy[k] || []).includes('unbroken-music-battle'));
-    for (const k of battle) this.enabledBy[k] = this.enabledBy[k].filter(x => x !== 'unbroken-music-battle');
-    if (battle.length) this.modSettings = Object.assign({}, this.modSettings, { 'unbroken-music': Object.assign({ combat: 'on' }, this.modSettings['unbroken-music']) });
+    const st0 = this.modSettings;
+    this.modSettings = this._renewed([].concat(...Object.values(this.enabledBy)), st0).settings;
+    for (const k of new Set([...Object.keys(this.enabledBy), ...Object.keys(this.disabledBy)])) {
+      const o = this._renewed(this.enabledBy[k], st0, this.disabledBy[k]);
+      if (this.enabledBy[k]) this.enabledBy[k] = o.enabled;
+      if (this.disabledBy[k]) this.disabledBy[k] = o.disabled;
+    }
     this.configValues = sel.config_values || {};
     // (CS3) the rows the PC's page doesn't have (the four sound rows, Sound Channel's Mute): an older choice's values for them are dropped there
     if (this.platform === 'pc') for (const r of (this.catalog.config || {}).rows || []) if (r.saturn_only || (r.pc_n && !(Number(this.configValues[r.key]) < r.pc_n))) delete this.configValues[r.key];
-    this.configCustom = sel.config_custom && typeof sel.config_custom === 'object' ? sel.config_custom : null;
+    this.configCustom = this._renewedCustom(sel.config_custom);
     this.configPreset = ['base', 'definitive', 'enhanced', 'custom'].includes(sel.config_preset) ? sel.config_preset : null;
     if (!this.configPreset) this.configPreset = this.sameConfig(this.configSnapshot(), this.configTarget('definitive')) ? 'definitive' : 'custom';
     if (this.configPreset === 'custom' && !this.configCustom) this.configCustom = this.configSnapshot();
+  },
+
+  // an older choice in today's items (a saved choice, an exported selection file, a Custom snapshot): {enabled, settings, disabled}, none of
+  // the given ones changed. (12 Dec 2026) Weapon Rank's Option "descriptions" became the item Item descriptions (off when Weapon Rank was
+  // switched off: DISABLED); (the owner) "Continues through battle" became Unbroken Music's Option Combat
+  _renewed(enabled, settings, disabled) {
+    let on = [...(enabled || [])], st = Object.assign({}, settings), off = disabled;
+    const wr = st['weapon-rank'];
+    if (wr && 'descriptions' in wr) {
+      const { descriptions, ...rest } = wr;
+      st = Object.assign({ 'item-descriptions': { style: descriptions } }, st, { 'weapon-rank': rest });
+      if (Array.isArray(off) && off.includes('weapon-rank') && !off.includes('item-descriptions')) off = [...off, 'item-descriptions'];
+    }
+    if (on.includes('unbroken-music-battle')) {
+      on = on.filter(x => x !== 'unbroken-music-battle');
+      st['unbroken-music'] = Object.assign({ combat: 'on' }, st['unbroken-music']);
+    }
+    return { enabled: on, settings: st, disabled: off };
+  },
+  _renewedCustom(c) {                                       // (configSnapshot's form)
+    if (!c || typeof c !== 'object') return null;
+    const o = this._renewed(c.on, c.settings, c.off);
+    return Object.assign({}, c, { on: o.enabled, off: o.disabled, settings: o.settings });
   },
 
   load(state) {
@@ -439,12 +462,13 @@ export const store = {
     if (!obj || obj.format !== 'sf3sync-selection' || !Array.isArray(obj.enabled)) throw new Error(t('ui.app.that_file_is_not_a_selection'));
     const tpl = this.item(obj.template);
     if (tpl && tpl.kind === 'template' && !(tpl.developer && !this.showDeveloper())) this.template = tpl.id;
-    const ids = obj.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()) && !(m.status === 'planned' && !m.built_in && !(m.core && !this.startsOff(id)) && !m.extension && !this.showDeveloper()); });
+    const was = this._renewed(obj.enabled, obj.settings, Array.isArray(obj.disabled) ? obj.disabled : []);
+    const ids = was.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()) && !(m.status === 'planned' && !m.built_in && !(m.core && !this.startsOff(id)) && !m.extension && !this.showDeveloper()); });
     this.enabledBy[this.template] = ids;
-    this.disabledBy[this.template] = Array.isArray(obj.disabled) ? obj.disabled.filter(id => this.isOptionalCore(id)) : [];
-    for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
+    this.disabledBy[this.template] = was.disabled.filter(id => this.isOptionalCore(id));
+    for (const [id, vals] of Object.entries(was.settings)) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
     if (obj.config_values && typeof obj.config_values === 'object') this.configValues = Object.assign({}, obj.config_values);
-    this.configCustom = obj.config_custom && typeof obj.config_custom === 'object' ? obj.config_custom : null;
+    this.configCustom = this._renewedCustom(obj.config_custom);
     this.configPreset = ['base', 'definitive', 'enhanced', 'custom'].includes(obj.config_preset) ? obj.config_preset : null;
     const p = this.templateItem();
     if (p && p.targets.includes(obj.target)) this.targetBy[p.id] = obj.target;
@@ -453,7 +477,7 @@ export const store = {
     try { this.changed(); } finally { this._quiet = false; }
     if (!this.configPreset) this.configPreset = this.sameConfig(this.configSnapshot(), this.configTarget('definitive')) ? 'definitive' : 'custom';
     if (this.configPreset === 'custom' && !this.configCustom) this.configCustom = this.configSnapshot();
-    return { template: this.template, kept: ids.length, dropped: obj.enabled.length - ids.length };
+    return { template: this.template, kept: ids.length, dropped: was.enabled.length - ids.length };
   },
   exportSelection() {
     return { format: 'sf3sync-selection', version: 1, template: this.template, enabled: [...this.enabled()], disabled: [...this.disabled()],

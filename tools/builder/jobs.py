@@ -109,7 +109,7 @@ class Runner:
                 job.say(wording.t('msg.job.stopped'), 'bad'); job.status = 'cancelled'
             except Failed as ex:
                 job.say(str(ex), 'bad'); job.status = 'failed'
-            except Exception as ex:
+            except (Exception, SystemExit) as ex:          # (a tool that stops with SystemExit too: else the job would stay "running")
                 job.say(wording.t('msg.job.something_went_wrong_in_the_builder', ex=ex), 'bad')
                 for ln in traceback.format_exc().splitlines(): job._add('out', ln)
                 job.status = 'failed'

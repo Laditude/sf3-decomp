@@ -104,7 +104,9 @@
     "soft-reset-reload",
     "janes-integration",
     "battle-preparation",
-    "free-zoom"
+    "free-zoom",
+    "barrel-specials",
+    "b-enters-doors"
   ],
   "includes": [],
   "defaults": [

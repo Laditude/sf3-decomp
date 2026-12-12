@@ -38,7 +38,7 @@
   {"key": "time_of_day", "cat": "camera", "group": "tint", "kind": "feature", "item": "time-of-day", "game": 0},
   {"key": "sky_tint", "cat": "camera", "group": "tint", "kind": "menu", "item": "menu-sky-tint", "game": 1, "t": "slider", "range": [0, 10, 1], "d": 0, "start_switch": "CFG_START_SKY_TINT", "o": 0},
   {"key": "tint_str", "cat": "camera", "group": "tint", "kind": "menu", "item": "menu-tint-strength", "game": 1, "t": "slider", "range": [0, 15, 1], "d": 10, "placeholder_default": true, "start_switch": "CFG_START_TINT_STR", "o": 10},
-  {"key": "weather", "cat": "camera", "group": "weather", "kind": "feature", "item": "changing-weather", "game": 0},
+  {"key": "weather", "cat": "camera", "group": "weather", "kind": "feature", "item": "changing-weather", "paras": 2, "game": 0},
   {"key": "select_weather", "cat": "camera", "group": "weather", "kind": "feature", "item": "select-weather", "setting": "weather", "setting_off": "off", "game": 0},
   {"key": "btl_guide", "cat": "battle", "group": "automation", "kind": "menu", "item": "menu-battle-guide", "game": 1, "orig": 1, "t": "toggle", "d": true, "start_switch": "CFG_START_BTL_GUIDE", "o": true},
   {"key": "smart_target", "cat": "battle", "group": "automation", "kind": "menu", "item": "menu-smart-target", "game": 1, "t": "toggle", "d": true, "placeholder_default": true, "start_switch": "CFG_START_SMART_TARGET", "o": true},
@@ -68,10 +68,10 @@
   {"key": "haggle_chance", "cat": "ease", "group": "shopkeepers", "kind": "feature", "item": "tp-haggle-75-chance", "game": 0},
   {"key": "pd-start-promoted", "cat": "difficulty", "group": "general", "kind": "feature", "item": "pd-start-promoted", "game": 0},
   {"key": "tp-difficulty-options-and-sound-test", "cat": "difficulty", "group": "combat", "kind": "feature", "item": "tp-difficulty-options-and-sound-test", "game": 0},
-  {"key": "difficulty", "cat": "difficulty", "group": "combat", "kind": "menu", "item": "menu-difficulty", "game": 1, "orig": 1, "t": "list", "n": 4, "d": 0},
+  {"key": "difficulty", "cat": "difficulty", "group": "combat", "kind": "menu", "item": "menu-difficulty", "game": 1, "orig": 1, "t": "list", "n": 4, "d": 0, "start_switch": "CFG_START_DIFFICULTY", "o": 0},
   {"key": "soundtrack", "cat": "sound", "group": "map_music", "kind": "feature", "item": "revised-soundtrack", "game": 0},
   {"key": "music_resume", "cat": "sound", "group": "map_music", "kind": "feature", "item": "unbroken-music", "game": 1, "inline": true},
-  {"key": "fast_forward", "cat": "sound", "group": "map_music", "kind": "pc", "pc_only": true, "pc_key": "audio.fast_forward", "pc_values": ["music", "drop"], "game": 0, "t": "list", "n": 2, "d": 0},
+  {"key": "fast_forward", "cat": "sound", "group": "map_music", "kind": "pc", "pc_only": true, "pc_key": "audio.fast_forward", "pc_values": ["music", "drop"], "more": true, "game": 0, "t": "list", "n": 2, "d": 0},
   {"key": "voice_lang", "cat": "sound", "group": "voices", "kind": "feature", "item": "translation", "setting": "voice_language", "own_label": true, "more": true, "game": 0},
   {"key": "quiet_walc", "cat": "sound", "group": "effects", "kind": "feature", "item": "tp-walcuray-be-quiet", "game": 1},
   {"key": "sound_test", "cat": "sound", "group": "tests", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "action"},
@@ -110,7 +110,6 @@
   {"key": "preset", "cat": "preset", "group": "preset", "kind": "preset", "game": 0},
   {"key": "bugfix", "cat": "preset", "group": "preset", "kind": "preset", "game": 0},
   {"key": "reset_page", "cat": "preset", "group": "reset", "kind": "preset", "game": 0},
-  {"key": "reset_all", "cat": "preset", "group": "reset", "kind": "preset", "game": 0},
-  {"key": "backup", "cat": "preset", "group": "reset", "kind": "preset", "game": 0}
+  {"key": "reset_all", "cat": "preset", "group": "reset", "kind": "preset", "game": 0}
  ]
 }

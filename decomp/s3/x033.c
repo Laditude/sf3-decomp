@@ -166,6 +166,10 @@ ORIG(0x0607807C) void x033_new_game(void)
     GS[0x11B] = OPT(CFG_START_AUTO_ANGLE);
     if (!OPT(CFG_START_AUTO_ANGLE))
         x002_flag_set(0x125);                       /* (X018's rule: Auto Camera off sets flag 0x125; the original's 1 leaves it) */
+    if (OPT(CFG_START_DIFFICULTY) & 1)
+        x002_flag_set(OPT(FIX_DIFFICULTY_ORDER) ? 0x11D : 0x11C);   /* (X018's DIFF_BIT0 and DIFF_BIT1: the menu then shows the same choice) */
+    if (OPT(CFG_START_DIFFICULTY) & 2)
+        x002_flag_set(OPT(FIX_DIFFICULTY_ORDER) ? 0x11C : 0x11D);
     GS[0xF5] = OPT(SCENARIO_COLOURS) ? BANK_START_WIN(BANK_ACTIVE, COLOUR) : OPT(CFG_START_WIN_COLOUR);   /* (PWC1: the scenario's own start settings) */
     GS[0xF6] = OPT(SCENARIO_COLOURS) ? BANK_START_WIN(BANK_ACTIVE, BRIGHT) : OPT(CFG_START_WIN_BRIGHT);
     GS[0xF8] = OPT(CFG_START_MSG_SHADOW);

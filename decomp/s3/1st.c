@@ -2200,8 +2200,8 @@ ORIG(0x06017EB8) s32 s1st_wq_level(s32 id);
 #define UM_ANY              (OPT(UNBROKEN_MUSIC) || OPT(UNBROKEN_MUSIC_BATTLE))
 #ifdef PLATFORM_PC
 /* PLATFORM_PC (12 Dec 2026, the owner's MS1 A: "let the last notes ring at every song change, as on the disc"): a song let go (stopped, held,
- * faded) rings on from the tone bank at 0x25A70800 until the next song's bank is read over it. On the discs that read takes about 26 frames;
- * here the file is there at once and cut the notes after 3. So a music-queue entry that reads another bank waits in the queue, the effects
+ * faded) rings on from the tone bank at 0x25A70800 until the next song's bank is read over it, or its score is in and starts. On the discs a read takes about 26
+ * frames; here the file is there at once and cut the notes after 3. So a music-queue entry that reads a bank or a score waits in the queue, the effects
  * and the loads going on: SONG_OUT() as a song is let go, song_rings() before such a read (1: not yet). sf3_pc_song_out: 1ST's frame count + 1
  * at that moment, 0 none (the program's own variable: SF3PC p0/src/game_abi.cpp) */
 #define SONG_RING           23              /* frames, and about 3 until the new bank is in */
@@ -2210,9 +2210,10 @@ extern u32 sf3_pc_song_out;
 #define SONG_ON()           (sf3_pc_song_out = 0)
 #define SONG_GOES(s)        do { if (SND_CUR(s) <= 0xFF) SONG_OUT(); } while (0)   /* (a music id plays there, no jingle) */
 #define SONG_WAITS(n)       ((n) == 2)
-static s32 song_rings(s32 tone)
+#define SONG_READS(tone, group) ((SND_TONE != (u32)(tone) && (tone) != 99) || ((group) && SND_GROUP != (u32)(group)))
+static s32 song_rings(s32 tone, s32 group)
 {
-    if (SND_TONE == (u32)tone || tone == 99 || !sf3_pc_song_out) return 0;
+    if (!SONG_READS(tone, group) || !sf3_pc_song_out) return 0;
     if (MEM32(0x060214CC) + 1 - sf3_pc_song_out < SONG_RING) return 1;
     SONG_ON();
     return 0;
@@ -2222,7 +2223,7 @@ static s32 song_rings(s32 tone)
 #define SONG_ON()           ((void)0)
 #define SONG_GOES(s)        ((void)0)
 #define SONG_WAITS(n)       0
-#define song_rings(tone)    0
+#define song_rings(tone, group) 0
 #endif
 #define UM_STATE            MEM16(0x25A0A4F0)      /* UM_NONE .. UM_THROUGH */
 #define UM_GROUP            MEM16(0x25A0A4F2)      /* SND_GROUP at UM_BEGIN (0xFFFF: none) */
@@ -2699,12 +2700,12 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
             break;
 #ifdef PLATFORM_PC
         tone = MEM32(SND_GROUPS + group * 8 + 4);
-        if (SND_TONE != (u32)tone && tone != 99 && SND_CUR(0) != (u32)-1) {
+        if (SONG_READS(tone, group) && SND_CUR(0) != (u32)-1) {
             snd_stop(0);                            /* (as the read below does; the same request comes back at the next pump) */
             SND_CUR(0) = -1;
             SONG_OUT();
         }
-        if (song_rings(tone)) goto out;
+        if (song_rings(tone, group)) goto out;
 #endif
         SND_SONG_MODE = SND_MODE;
         SND_VOLUME = MEMS8(SND_VOLS + id);
@@ -2809,7 +2810,7 @@ static s32 um_map_on(void)
     if (g <= 0 || !um_listed(SND_CUR(0), g))
         g = 0;
     t = MEM32(SND_GROUPS + g * 8 + 4);
-    if (song_rings(t)) return 1;
+    if (song_rings(t, g)) return 1;
     if (SND_TONE != (u32)t && t != 99) {
         s1st_load_cb_file(MEM32(SND_TONS + t * 4), 0x25A70800, FN(0x060128B4), 0);
         SND_TONE = t;
@@ -2924,12 +2925,12 @@ static s32 um_song(s32 id, s32 group, s32 song, s32 bank)
         return 1;
 #ifdef PLATFORM_PC
     tone = MEM32(SND_GROUPS + group * 8 + 4);
-    if (SND_TONE != (u32)tone && tone != 99 && SND_CUR(1) <= 0xFF) {
+    if (SONG_READS(tone, group) && SND_CUR(1) <= 0xFF) {
         snd_stop(1);
         SND_CUR(1) = -1;
         SONG_OUT();
     }
-    if (song_rings(tone)) return 2;
+    if (song_rings(tone, group)) return 2;
 #endif
     SND_CUR(1) = id;
     tone = MEM32(SND_GROUPS + group * 8 + 4);

@@ -474,7 +474,7 @@ ORIG(0x060706A8) void x022_end(void)
     x022_camera_reset_speed();
     x005_debug_cam_off();
 #if OPT_CAMERA_MEMORY
-    if (zoom < 3 && x002_flag(0x103))
+    if (zoom != 3 && x002_flag(0x103))        /* (3 the first person view; from 16 Free Zoom's own distances: x005.c FZ_MODE) */
         GS[0x11E] = zoom;
 #endif
     if (CFG_ON(AUTO_ORIENTATE))

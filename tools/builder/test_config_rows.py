@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'ui', 'camera', 'battle', 'hq', 'ease', 'difficulty', 'sound', 'volume', 'display', 'input', 'preset'], cats      # (12 Dec 2026: the owner's Config sheets, version 3)
-assert len(rows) == 110 and len({r["key"] for r in rows}) == 110
+assert len(rows) == 109 and len({r["key"] for r in rows}) == 109      # (CF2, 12 Dec 2026: no "Settings file" row)
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -44,14 +44,19 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 # the owner's sheets (12 Dec 2026, config_menu_items_v3.csv): 106 rows on the PC; the Saturn page has 83 (the PC's own 27 are hidden, the four sound
 # rows the PC leaves out are there: CS3, "keep them on the Saturn")
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 83 and len(rows) - len(sat) == 27
+assert len(sat) == 82 and len(rows) - len(sat) == 27
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [8, 10, 6, 12, 11, 4, 11, 3, 4, 5, 3, 1, 5], by
+assert [by[c] for c in cats] == [8, 10, 6, 12, 11, 4, 11, 3, 4, 5, 3, 1, 4], by
 pc = collections.Counter(r['cat'] for r in rows if not r.get('saturn_only'))
-assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 11, 3, 6, 8, 15, 5, 5], pc
+assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 11, 3, 6, 8, 15, 5, 4], pc
 assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
 assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
 assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4]])]
+# (12 Dec 2026, the owner's sheets) the window under the list: the first paragraph of the item's description, more of them (paras) or a text of the row's own (more)
+assert [(r['key'], r['paras']) for r in rows if r.get('paras')] == [('weather', 2)]
+assert it['changing-weather']['description'].split('\n\n')[1].count('\n- ') == 3, 'the second paragraph is the list of what the weather does'
+assert [r['key'] for r in rows if r.get('more')] == ['fast_forward', 'voice_lang'] and all(W.get(f'ui.config.row.{k}.more') for k in ('fast_forward', 'voice_lang'))
+assert not [k for k, v in W.items() if 'Placeholder wording' in v or 'Fixed when the disc is built' in v]
 assert collections.Counter(r['group'] for r in sat if r['cat'] in ('sound', 'volume')) == {'map_music': 2, 'voices': 1, 'effects': 1, 'channels': 5}
 # Enhanced is dropped (OS2): no row or text names it
 for k, v in W.items():
@@ -131,7 +136,7 @@ print('PC rows OK')
 import re
 optsrc = open(os.path.join(HERE, '..', '..', 'decomp', 'include', 'options.h'), encoding='utf-8').read()
 start_rows = [r for r in rows if r.get('start_switch') and r['kind'] == 'menu']
-assert len(start_rows) == 20 and not [r for r in rows if r['kind'] == 'menu' and not r.get('start_switch') and r['key'] != 'difficulty'], 'every menu row but Difficulty'
+assert len(start_rows) == 21 and not [r for r in rows if r['kind'] == 'menu' and not r.get('start_switch')], 'every menu row'
 for r in start_rows:
     m = re.search(r'#ifndef OPT_%s\b[^\n]*\n#define OPT_%s (\d+)' % ((r['start_switch'],) * 2), optsrc)
     assert m, r['start_switch'] + ' is not in options.h'
@@ -150,7 +155,7 @@ assert 'CFG_START_MSG_SPEED=4' in got and 'CFG_START_WIN_COLOUR=20' in got and '
 assert 'CFG_START_SMART_TARGET=0' in got and 'CFG_START_BTL_SKIP=1' in got, got
 assert not [x for x in got if 'WIN_BRIGHT' in x or 'WIN_TRANS' in x], 'a value that is no value of the row is the default'
 assert sw(custom, ids=['menu-message-speed']) == ['CFG_START_MSG_SPEED=4'], 'only a row whose item is on'
-assert sw({'snd_channel': 2}) == ['CFG_START_SND_CHANNEL=3']
+assert sw({'snd_channel': 2}) == ['CFG_START_SND_CHANNEL=3'] and sw({'difficulty': 3}) == ['CFG_START_DIFFICULTY=3']
 print('CF1 start switches OK')
 
 # ---- (PWC1, 10 Dec 2026) the Colours rows: the four scenarios' start colours, behind the item scenario-window-colours

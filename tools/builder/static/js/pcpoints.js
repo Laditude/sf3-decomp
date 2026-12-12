@@ -12,6 +12,7 @@
 //     step.launch                  a small Launch button beside Previous / Next on every wizard step (shown only while PC is chosen and installed; empty with no pcapp)
 //     config.pc                    the Config page's PC-only rows, one mount per group that has some (ctx.group {id, name}, ctx.rows [{key, label, help, t, d, range, n}],
 //                                  ctx.values (store.configValues), ctx.setValue(key, value)); what the module draws replaces the page's own rows of that group
+//     config.next                  Next at the bottom right of the Config tab (CF2): back to Build, once the profile is named or not and its dated copy is saved
 // A point shows only while PC is chosen and the module is loaded; an empty point shows nothing (.mp:empty is hidden).
 
 import { h, icon, toast } from './dom.js';
@@ -20,7 +21,7 @@ import { api } from './api.js';
 import { t } from './wording.js';
 import { pcShown, onPlatform } from './platform.js';
 
-export const POINTS = ['tab.install', 'tab.profiles', 'header.profile', 'link.disc-detail', 'build.launch', 'step.launch', 'confirm.rows', 'config.pc'];
+export const POINTS = ['tab.install', 'tab.profiles', 'header.profile', 'link.disc-detail', 'build.launch', 'step.launch', 'confirm.rows', 'config.pc', 'config.next'];
 
 let mod = null;          // the module, once loaded
 let loading = null;
