@@ -2977,6 +2977,9 @@ def code_build(name, path):
     if r == 'layer/_BANKL.BIN' or (len(parts) == 3 and parts[0] == 'layer' and base == '_BANKL.BIN'):
         return os.path.dirname(r), 'linked', os.path.dirname(r) + '/layer.map'
     if parts[0] == 'campsel' and base == '_CAMPSEL.BIN': return 'campsel', 'linked', 'campsel/campsel.map'
+    if base == BPREP:                                             # (the battle preparation screen: each directory's own, its picture in it)
+        st = parts[0] if parts[0] == 'bprep_s3' else parts[0] + '/bprep'
+        return st, 'linked', st + '/bprep.map'
     if parts[0] == 'bestiary_s3' and base == 'X004.BIN': return 'bestiary_s3', 'linked', 'bestiary_s3/bestiary.map'   # (S3's own overlay: bestiary_s3)
     if parts[0] == 'effect_pd' and base == 'EFFECT.BIN': return parts[0], 'disc', None   # (the PD's own blocks re-pointed:
     if parts[0].startswith('effect_') and base == 'EFFECT.BIN': return parts[0], 'packed', None   # pd_effects.py, no C)

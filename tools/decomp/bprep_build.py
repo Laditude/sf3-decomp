@@ -328,9 +328,23 @@ def pinned_1st(mods):
     return out
 
 
+def recorded_map(out):
+    """(data-only) the layout record's text of OUT/bprep.map (dataonly.py: SF3_LAYOUT; OUT relative to BANKS_DIR)"""
+    import gzip
+    p = os.environ.get('SF3_LAYOUT')
+    rel = os.path.relpath(os.path.abspath(out), os.path.abspath(os.environ['BANKS_DIR'])).replace(os.sep, '/') + '/bprep.map'
+    with (gzip.open if p.endswith('.gz') else open)(p, 'rt', encoding='utf-8') as f: rec = json.load(f)
+    if rel not in rec['files']: sys.exit(f'data-only: the layout record has no {rel}')
+    return rec['files'][rel]
+
+
 def overlay(out, mods=None):
-    if os.environ.get('SF3_DATA_ONLY') == '1': sys.exit('data-only: the battle preparation screen (OPT_BATTLE_PREP) has no stand-in yet')
     """the overlay's bytes (its code area, to BPREP_TABLE_OFS) and its report line"""
+    if os.environ.get('SF3_DATA_ONLY') == '1':             # (dataonly.py; 12 Dec 2026, the PC has the screen) no compile: zeros for the code
+        nm = recorded_map(out)
+        open(os.path.join(out, 'bprep.map'), 'w', encoding='utf-8', newline='\n').write(nm)
+        end = next(int(p[0], 16) for p in (ln.split() for ln in nm.splitlines()) if len(p) == 3 and p[2] == '_bprep_file_end')
+        return bytes(end - H['BPREP_BASE']), f'overlay: a stand-in, {end - H["BPREP_BASE"]} bytes of zeros (data-only)'
     calls = sorted({int(a, 16) for a in re.findall(r'FN1ST\((0x[0-9A-Fa-f]+)\)', open(SRC, encoding='utf-8').read())})
     pins = pinned_1st(mods) if mods else None
     if pins is not None:

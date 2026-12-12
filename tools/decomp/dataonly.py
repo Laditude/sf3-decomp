@@ -29,7 +29,8 @@ KEEP = re.compile(r'^(?:new_opt/relinked/[^/]+\.map|new_opt/relinked/manifest\.j
                   r'new_opt/modules_high/manifest\.json|new_opt/modules_cart/[^/]+\.map|new_opt/modules_cart/manifest\.json|'
                   r'layer/(?:ALL/)?(?:banks_map\.h|layer\.map|layer\.txt)|'
                   r'campsel/campsel\.map|campsel/campsel\.txt|[^/]+/bestiary/bestiary\.map|[^/]+/bestiary/bestiary\.txt|'
-                  r'bankfiles[^/]*/bestiary/bestiary\.map|bestiary_s3/bestiary\.map|bestiary_s3/bestiary\.txt)$')
+                  r'bankfiles[^/]*/bestiary/bestiary\.map|bestiary_s3/bestiary\.map|bestiary_s3/bestiary\.txt|'
+                  r'bankfiles[^/]*/bprep/bprep\.map|bprep_s3/bprep\.map)$')
 # (9 Dec 2026, SF3PC's pin check: banks_build's bestiary_s3 (825aeae5) wasn't kept, so every data-only Definitive stopped at
 #  bestiary_build's record_text; modules_cart for the cart target's 1ST, which code_build counts as relinked as modules_high)
 
