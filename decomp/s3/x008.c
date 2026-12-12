@@ -482,15 +482,14 @@ static __attribute__((always_inline)) inline s32 x008_door_wall(s32 x0, s32 z0, 
  * pressed (region word 0 = 16, x008_walk): of the event map's cells on and around the leader's, those no wall parts from
  * the leader's point (to the cell's middle), the lowest id among the exits (type 1, not the leader's own cell) and the
  * doors: cells of type 2 with an event of kind 2 whose condition holds, that asks for a facing (key bits 8-11: 2, or 3 =
- * walked against, as the towns' and houses' doors are; not one that runs on the step itself or a bell, 1) and runs a
- * function; one that also asks for a side (+2 bit 11: a door opened from both) only from that side.
+ * walked against, as the towns' and houses' doors are; not one that runs on the step itself or a bell, 1); one that also asks for a side (+2 bit 11: a door opened from both) only from that side.
  * An exit: the leader is turned to it (to the direction its exit event asks for, when one does) and the id noted in
  * region word 1 as a step onto the cell would, so the field takes it as ever (its event's condition and all).
  * A door: the leader walks to it as the player would, first to the middle of its cells (20 frames at most, or until
  * something is in the way), then in the direction its event asks for until the walk is blocked as the event wants (30 at
  * most). The leader's script (stopped by the field while it handles a region) does the walking, steered by region word 8
  * (bit 31 | the heading), so walls and people stop it as ever. At the door: word 0 the id, for x008_region2; not
- * reached: nothing noted. An exit stepped on is
+ * reached: what the walk noted, which x008_region2 refuses. An exit stepped on is
  * taken. One function, used once: the Saturn's X008 has little room */
 static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
 {
@@ -498,8 +497,6 @@ static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
     s32 x, z, cx, cz, i, j, k, l, c, n, best = 16, dir = 0, mode = 0, mx = 0, mz = 0, x0, x1, z0, z1, d, t;
     s16 *e;
     r[0] = 0;
-    if (!o)
-        return;
     x = MEMS32(o + 12) / 0x10000;
     z = MEMS32(o + 20) / 0x10000;
     cx = x >> 5;
@@ -521,7 +518,7 @@ static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
             if (k == 0x20)                                      /* (the door's cells: those alike within 2) */
                 for (l = j - 2; l <= j + 2; l++)
                     for (t = i - 2; t <= i + 2; t++)
-                        if ((u32)t <= 63 && (u32)l <= 63 && EVENT_MAP[l * 64 + t] == c) {
+                        if (EVENT_MAP[l * 64 + t] == c) {
                             if (t < x0)
                                 x0 = t;
                             if (t > x1)
@@ -542,7 +539,7 @@ static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
                         d = e[1] & 0xF000;
                         break;
                     }
-                } else if ((e[0] & 0xE0F) == 0x202 && EVENT_FACING(e[1], d) && *(u32 *)(e + 4) > 0xFFFF && x008_cond(e[2])) {
+                } else if ((e[0] & 0xE0F) == 0x202 && EVENT_FACING(e[1], d) && x008_cond(e[2])) {
                     d = e[0] & 0xF000;
                     break;
                 }
@@ -580,9 +577,7 @@ static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
         if (r[1] || (!k && r[0] == best && (d < 0 ? -d : d) <= 0x1FFF && (mode == 0x200 || (s32)WALK_BLOCKED > 6)))
             break;
     }
-    if (t == 30)
-        r[0] = 0;
-    r[8] = 0;
+    r[8] = 0;                                                   /* (t 30: x008_region2 refuses what it noted) */
     x005_export22(o);
 }
 
