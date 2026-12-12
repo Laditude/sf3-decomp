@@ -63,6 +63,7 @@ export function mountBuild(view) {
     parts[s.id] = Object.assign({ page, left: null, onShow: null }, s.mount(page) || {});
     if (parts[s.id].head) { parts[s.id].head.hidden = true; langHead.append(parts[s.id].head); }
     if (parts[s.id].left) { parts[s.id].left.hidden = true; footLeft.append(parts[s.id].left); }
+    if (parts[s.id].tools) { parts[s.id].tools.hidden = true; head.append(parts[s.id].tools); }       // (CF2) the Config step's buttons: the header's second row, under the steps
   }
 
   let step = null, started = false;
@@ -112,6 +113,7 @@ export function mountBuild(view) {
       const p = parts[x.id];
       p.page.hidden = x.id !== step;
       if (p.left) p.left.hidden = x.id !== step;
+      if (p.tools) p.tools.hidden = x.id !== step;
       if (p.head) p.head.hidden = x.id !== step;
     }
     dev.hidden = step !== 'link';

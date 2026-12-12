@@ -110,7 +110,6 @@
   {"key": "preset", "cat": "preset", "group": "preset", "kind": "preset", "game": 0},
   {"key": "bugfix", "cat": "preset", "group": "preset", "kind": "preset", "game": 0},
   {"key": "reset_page", "cat": "preset", "group": "reset", "kind": "preset", "game": 0},
-  {"key": "reset_all", "cat": "preset", "group": "reset", "kind": "preset", "game": 0},
-  {"key": "backup", "cat": "preset", "group": "reset", "kind": "preset", "game": 0}
+  {"key": "reset_all", "cat": "preset", "group": "reset", "kind": "preset", "game": 0}
  ]
 }

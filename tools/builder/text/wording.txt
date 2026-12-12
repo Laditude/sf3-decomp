@@ -2236,10 +2236,9 @@ ui.config.during_game_pc	A PC row: the host changes it at once.
 ui.config.during_game_saturn	On the game's options pages (the builder sets the starting value where it has one).
 ui.config.during_own	A new game of this scenario starts with this colour. The Window Colour row in the game's options changes only the scenario you are in, and each scenario keeps its own.
 ui.config.during_preset	Not a game setting.
-ui.config.export_import	Export / Import
 ui.config.from_own	The Colours window (a scenario's start colour)
 ui.config.from_pc	The PC's own setting (SF3PC), not a catalog item.
-ui.config.from_preset	The preset and the selection file.
+ui.config.from_preset	The preset.
 ui.config.group.access	Accessibility
 ui.config.group.auto_camera	Auto camera
 ui.config.group.automation	Automation
@@ -2302,8 +2301,6 @@ ui.config.row.auto_zoom.choice.0	Close
 ui.config.row.auto_zoom.choice.1	Normal
 ui.config.row.auto_zoom.choice.2	Far
 ui.config.row.auto_zoom.help	Auto-zoom level.
-ui.config.row.backup.help	Export or import your choices
-ui.config.row.backup.label	Settings file
 ui.config.row.barrel_specials.help	Utterly destroy as many barrels as you want.
 ui.config.row.battle-preparation.help	A screen before each battle to finalize deployment, exchange equipment, and review stats.
 ui.config.row.bestiary-trackers.help	The Bestiary keeps a record of each monster type's battles with your force.

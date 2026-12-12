@@ -205,7 +205,7 @@ export function mountConfig(page) {
     return h('input', { class: 'num txt', value: cur || '', disabled: off || undefined, 'aria-label': s.label, dataset: { fk }, onclick: e => e.stopPropagation(), onchange: e => set(e.target.value) });
   }
 
-  // ---- the footer's actions
+  // ---- the banner's actions
   function rowsOfGroup(g) { return rowsHere().filter(r => inGroup(r, g) && r.kind !== 'preset'); }
   async function doReset(rows, all) {
     const name = (store.templateItem() || {}).name || '';
@@ -236,16 +236,16 @@ export function mountConfig(page) {
   } });
   function presetAction(key) {
     if (key === 'reset_page') doReset(rowsOfGroup(lastGroup), false);
-    else if (key === 'reset_all') doReset(null, true);
-    else fileInput.click();
+    else doReset(null, true);
   }
-  const left = h('div', { class: 'foot-group' },
-    h('button', { class: 'btn', type: 'button', dataset: { k: 'cfg-reset-group' }, onclick: () => { const g = groupToReset(); lastGroup = g; doReset(rowsOfGroup(g).filter(r => visible(r, '')), false); } }, t('ui.config.reset_group')),
-    h('button', { class: 'btn', type: 'button', dataset: { k: 'cfg-reset-all' }, onclick: () => doReset(null, true) }, t('ui.config.reset_all')),
-    h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, t('ui.mods.import_selection')),
-    h('button', { class: 'btn', type: 'button', onclick: exportFile }, t('ui.mods.export_selection')),
-    h('label', { class: 'check small' }, showDev, t('ui.config.show_in_development')),
+  // (CF2, the owner, 12 Dec 2026) the page's actions stand in the banner, spread out in the program's gold; the host puts them there (pages/config.js, build/view.js)
+  const tools = h('div', { class: 'cfg-tools' },
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-reset-group' }, onclick: () => { const g = groupToReset(); lastGroup = g; doReset(rowsOfGroup(g).filter(r => visible(r, '')), false); } }, t('ui.config.reset_group')),
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-reset-all' }, onclick: () => doReset(null, true) }, t('ui.config.reset_all')),
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-import' }, onclick: () => fileInput.click() }, t('ui.mods.import_selection')),
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-export' }, onclick: exportFile }, t('ui.mods.export_selection')),
     fileInput);
+  const left = h('div', { class: 'foot-group' }, h('label', { class: 'check small' }, showDev, t('ui.config.show_in_development')));
 
   // ---- drawing
   // Base | Definitive | Custom: the highlighted box marks the active choice
@@ -280,7 +280,7 @@ export function mountConfig(page) {
     if (r.kind === 'preset') {
       if (r.key === 'preset') out.push(h('span', { class: 'box' }, T((store.templateItem() || {}).name || '', 'c-w')), h('a', { class: 'txb', href: '#build/link' }, T(t('ui.config.change'), 'c-h')));
       else if (r.key === 'bugfix') out.push(T(t('ui.config.always_on'), 'c-d'));
-      else out.push(textBtn(r.key === 'backup' ? t('ui.config.export_import') : t('ui.config.reset'), () => presetAction(r.key), r.key + ':v'));
+      else out.push(textBtn(t('ui.config.reset'), () => presetAction(r.key), r.key + ':v'));
       return out;
     }
     // a row that is one list (config_rows.json setting): the item's Option, the value setting_off standing for the item switched off (none: an item that is always on)
@@ -460,5 +460,5 @@ export function mountConfig(page) {
   showDev.addEventListener('change', () => { pref.set('cfgShowDev', showDev.checked); render(); });
   render();
   sf3.load();
-  return { left, onShow: () => { sf3.load(); render(); } };
+  return { tools, left, onShow: () => { sf3.load(); render(); } };
 }

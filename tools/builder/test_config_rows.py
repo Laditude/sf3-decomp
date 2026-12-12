@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'ui', 'camera', 'battle', 'hq', 'ease', 'difficulty', 'sound', 'volume', 'display', 'input', 'preset'], cats      # (12 Dec 2026: the owner's Config sheets, version 3)
-assert len(rows) == 110 and len({r["key"] for r in rows}) == 110
+assert len(rows) == 109 and len({r["key"] for r in rows}) == 109      # (CF2, 12 Dec 2026: no "Settings file" row)
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -44,11 +44,11 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 # the owner's sheets (12 Dec 2026, config_menu_items_v3.csv): 106 rows on the PC; the Saturn page has 83 (the PC's own 27 are hidden, the four sound
 # rows the PC leaves out are there: CS3, "keep them on the Saturn")
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 83 and len(rows) - len(sat) == 27
+assert len(sat) == 82 and len(rows) - len(sat) == 27
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [8, 10, 6, 12, 11, 4, 11, 3, 4, 5, 3, 1, 5], by
+assert [by[c] for c in cats] == [8, 10, 6, 12, 11, 4, 11, 3, 4, 5, 3, 1, 4], by
 pc = collections.Counter(r['cat'] for r in rows if not r.get('saturn_only'))
-assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 11, 3, 6, 8, 15, 5, 5], pc
+assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 11, 3, 6, 8, 15, 5, 4], pc
 assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
 assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
 assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4]])]

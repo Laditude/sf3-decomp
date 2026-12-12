@@ -112,6 +112,8 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-gold { background: var(--gold-ac); border-color: var(--gold-ac); color: var(--gold-on); font-weight: 600; }       /* the program's gold anywhere (a dialog, a banner) */
+.btn-gold:hover:not(:disabled) { background: var(--gold-ac-hover); border-color: var(--gold-ac-hover); }
 .btn-big { height: 42px; font-size: 15px; padding: 0 18px; width: 100%; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--text-2); }
 .btn-ghost:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
@@ -460,6 +462,20 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .wiz-foot-left, .wiz-foot-right, .foot-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .wiz-foot-right { margin-left: auto; }
 .wiz-foot .btn { height: 34px; min-width: 96px; }
+/* (CF2, the owner, 12 Dec 2026) the Config page's buttons, spread over its banner: beside the title on the PC's tab, a row of their own under the Saturn's steps
+   and wherever the banner has no room for the four; two by two in a narrow window. Next at the bottom right of the PC's tab */
+.cfg-tools { flex: 1 1 728px; display: flex; justify-content: space-evenly; gap: 16px; margin-left: 24px; }
+.cfg-tools .btn { height: 38px; min-width: 170px; }
+.wiz-steps ~ .cfg-tools { flex-basis: 100%; margin-left: 0; }
+.cfg-next .btn { height: 38px; min-width: 120px; }
+dialog.modal.happy { --accent: var(--gold-ac); --focus: 0 0 0 3px color-mix(in srgb, var(--gold-ac) 45%, transparent); }       /* what Next asks (pcapp next.js) */
+dialog.modal.happy .input { height: 36px; margin: 6px 0 10px; }
+dialog.modal.happy p.bad { margin-top: 8px; color: var(--bad); }
+@media (max-width: 1060px) { .cfg-tools { flex-basis: 100%; margin-left: 0; } }
+@media (max-width: 800px) {
+  .cfg-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cfg-tools .btn { min-width: 0; height: auto; min-height: 38px; padding: 4px 8px; white-space: normal; }
+}
 
 /* step 1: the template tiles and the link fields */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
