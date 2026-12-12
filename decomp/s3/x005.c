@@ -170,7 +170,7 @@ ORIG(0x0603E228) void x005_op_goscript(void);
 ORIG(0x0603E244) void x005_obj_wait_move(u8 *o);
 ORIG(0x0603E280) s32 x005_obj_arrived(u8 *o);
 ORIG(0x0603E2C8) void x005_vm_task(void);
-ORIG(0x0603EB90) u32 x005_free_zoom(void);      /* a helper under OPT_FREE_ZOOM (below); a call with the option off is never compiled */
+ORIG(0x06041278) u32 x005_free_zoom(void);      /* a helper under OPT_FREE_ZOOM (below); a call with the option off is never compiled */
 #if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
 ORIG(0x0603D0A0) u32 x005_fp_input(void);
 ORIG(0x0603EA70) void x005_fp_view(u32 mask);
@@ -2846,11 +2846,12 @@ ORIG(0x06040B60) void x005_camera_shake(s32 amp, s32 n)
  * (a free distance goes to 0). The free distance's target and angle are set here (x005_camera_mode leaves a mode above 2 alone): the
  * angle on the line between the three levels' own (-0xC00 at 384, 0 at 512, -0x800 at 768). Nothing in first person or with a scripted
  * camera (flag 0x10C), as the original's button. What the button did so far is in the camera's own count 0x06041820 (which spaces the
- * original's steps, and only counts up without them): below 0 held, below -0x20000 with L or R used */
+ * original's steps, and only counts up without them): below 0 held, below -0x20000 with L or R used. In the dead tail of
+ * x005_camera_update's slot: the part of X005 that X046 is loaded over, as the camera itself (the part before it is full) */
 #define FZ_MODE             0x10
 #define FZ_STEPS            48
-HELPER(0x0603EB90)
-ORIG(0x0603EB90) u32 x005_free_zoom(void)
+HELPER(0x06041278)
+ORIG(0x06041278) u32 x005_free_zoom(void)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054);
     u32 pad = MEM16(PAD_HELD), an = MEM8(ANALOG_ON), m = gs[0x11E], held = pad & MEM16(gs + 0x10A), d;

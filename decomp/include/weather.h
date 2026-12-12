@@ -3,8 +3,8 @@
  * 0x38-0x3A, Difficulty Config's branch 0x3B-0x3C, nothing names 0x3D-0x3F), kept whole by every save layout:
  *   bits 0-1  the weather: 0 clear, 1 rain, 2 storm, 3 snow (a new game, or a save from before the switch, reads 0 = clear)
  *   bit 2     the battle now loading is an indoor one (the project's list, data/first_person_indoor.csv: first_person.h fp_kind),
- *             weather off for it; written by X002 at every battle's load (x002_weather 1), meaningless in a room
- * The roll (x002_weather 0) is X002 x002_main's, once a battle is over and the next scene is no battle. A reader takes the
+ *             weather off for it; written by X002 at every battle's load (wx_set 1), meaningless in a room
+ * The roll (wx_set 0) is X002 x002_main's, once a battle is over and the next scene is no battle. A reader takes the
  * value as WX_NOW: 1-3 while the weather counts, else 0 (the bit 2 makes it 4-7, which no case matches).
  * Readers: X014 x014_tint (the colour factors), X013 x013_wx_resist (resistances), x013_snow_target (Snow Freeze's gate),
  * X014 x014_scenery_init (the snowfall's switch byte 0x0609D11A) */
@@ -34,5 +34,31 @@
 #define WX_RAIN_FIRE    15
 #define WX_RAIN_SPARK   (-10)
 #define WX_RAIN_ICE     (-10)
+
+#define WX_AT_SET       0x060C6204              /* X039's x039_weather (tools/decomp/x039_map.json holds it) */
+#ifdef WX_DEFINE_SET
+/* (X002's x002_weather on the PC, X039's x039_weather on the Saturn.) at 1: a battle's load. Else the row of the
+ * scene that ended, the next one's being SCENE_ROW's: the roll, once a battle is over and the next scene is no battle: one random number of 0-9 (1ST 0x060137BC), 0-6 clear, 7 rain, 8 storm, 9 snow, into the weather bits of event flag byte 0x3E;
+ * at 1: bit 2 of the byte set when the battle is an indoor one, else cleared: the readers then see no weather there.
+ * SELECT_WEATHER: the chosen weather set at each battle's load, no roll. Indoor = the project's list of indoor battles
+ * (data/first_person_indoor.csv -> first_person.h fp_kind(battle id GS +0x18) == 1: S1's train hold, mansion, castle, catacombs and
+ * shrines, S2's caves, prison and ruins, S3's Bulzome hall and the Ruins of the Wise; none of the Premium Disc's); the engine has
+ * no indoor flag of its own (the scenery record's kind +12 is 0 on 44 of S3's 45 maps) */
+static inline __attribute__((always_inline)) void wx_set(s32 at)
+{
+    u32 gs = MEM32(0x0602A054);
+    u8 b = WX_BYTE;
+    if (OPT(SELECT_WEATHER))
+        b = (b & 4) | (OPT(SELECT_WEATHER) - 1);
+    if (at != 1) {
+        s32 r;
+        if (OPT(SELECT_WEATHER) || !MEMS16(at + 4) || MEMS16(MEM32(0x06030260) + MEMS16(gs + 16) * 16 + 4)) return;
+        r = CALLF(FN1ST(0x060137BC), s32, (s32))(WX_ROLL_N);
+        WX_BYTE = (b & 4) | (r < WX_ROLL_CLEAR ? 0 : r - (WX_ROLL_CLEAR - 1));
+    } else {
+        WX_BYTE = (b & 3) | (fp_kind(MEMS16(gs + 0x18)) == 1 ? 4 : 0);
+    }
+}
+#endif
 
 #endif

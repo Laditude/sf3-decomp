@@ -801,6 +801,21 @@ ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
 }
 #endif
 
+#include "first_person.h"  /* fp_kind: the project's indoor battles (wx_set) */
+#define WX_DEFINE_SET 1
+#include "weather.h"
+#if OPT_CHANGING_WEATHER && !defined(PLATFORM_PC)
+/* Changing Weather, Select Weather (weather.h wx_set; 12 Dec 2026): X002's x002_main calls this by address (WX_AT_SET, a pin in
+ * tools/decomp/x039_map.json): X002 has no room for it in the all-in-one. Relinked layout only (as x039_town_song's); its mark 0x060C6204 is
+ * inside the slot of 0x060C6200 (288 bytes) */
+HELPER(0x060C6204)
+__attribute__((noinline, noclone))
+ORIG(0x060C6204) void x039_weather(s32 at)
+{
+    wx_set(at);
+}
+#endif
+
 /* OPT_WEAPON_COLOURS (4 Dec 2026, wcr): the weapon colours' data (weapon_colours.h; 4,217 bytes from the build's own weapon_colours_gen.h) lives here, not in
  * X014 (whose room it took: a real build stopped at S2's stage lists). X039 is resident from x002_main's first load to the ending, so every
  * combat has it. Three HELPER sections the relinked layout places in X039's free parts (the marks follow the pin below inside the dead tail of

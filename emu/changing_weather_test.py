@@ -12,7 +12,7 @@ Cases:
  2. X013 x013_power_2 (0x06081CB4, the spell power: resistance only): a target with chosen resistances; the on build's power is
     (100 - clamp(resistance + the weather's change)) x base / 100, the off build's the unchanged one
  3. X013 x013_special_damage (0x060829F0) for the fixed-damage specials of elements 1, 2, 3: the same, relative to the off build
- 4. X002 x002_weather (0x0602AEE0): mode 0 with the random number 0-9 stubbed: 0-6 clear, 7 rain, 8 storm, 9 snow in the low two bits,
+ 4. X039 x039_weather (0x060C6204; X002's until 12 Dec 2026): a battle ended, with the random number 0-9 stubbed: 0-6 clear, 7 rain, 8 storm, 9 snow in the low two bits,
     bit 2 kept; mode 1 with indoor and outdoor battle ids (game state +0x18; the project's list data/first_person_indoor.csv): bit 2 set / cleared, the
     weather bits kept"""
 import sys, os
@@ -134,28 +134,31 @@ def case3():
 def case4():
     bad = 0
     for n in range(10):
-        c = Case('X002', 0x0602A000)
+        c = Case('X039', 0x060C0100)
         c.plant(WXB, bytes([4]))
         c.stub(0x060137BC, [n])
-        rh = run_on(c, 0x0602AEE0, (0,))
+        gs = c.R.c.rl(0x0602A054)
+        c.plant(0x060B0004, be(1, 2))           # the scene that ended: a battle; the next one's row: none
+        c.plant(c.R.c.rl(0x06030260) + int.from_bytes(bytes(c.R.c.rb(gs + 16 + k) for k in (0, 1)), 'big', signed=True) * 16 + 4, be(0, 2))
+        rh = run_on(c, 0x060C6204, (0x060B0000,))
         got = rh[1][0].get(WXB)
         want = 4 | (0 if n < 7 else n - 6)
         ok = got == want
         bad += not ok
-        if n in (0, 6, 7, 8, 9): print(f'[x002_weather 0, random {n}, byte before 0x04] byte after {got:#04x} (want {want:#04x}): {"ok" if ok else "WRONG"}')
+        if n in (0, 6, 7, 8, 9): print(f'[x039_weather, a battle ended, random {n}, byte before 0x04] byte after {got:#04x} (want {want:#04x}): {"ok" if ok else "WRONG"}')
     for battle, lab in ((0x6E, 'S3 battle 0x6E, the Ruins of the Wise (indoor)'), (0x65, 'S3 battle 0x65 (outdoor)'), (0x1E, 'S1 battle 0x1E, an Ancient Shrine (indoor)'),
                         (0x30, 'S2 battle 0x30, the Waterfall Cave (indoor)'), (0x10, 'S1 battle 0x10 (outdoor)')):
         for before in (0, 3, 7):
-            c = Case('X002', 0x0602A000)
+            c = Case('X039', 0x060C0100)
             gs = c.R.c.rl(0x0602A054)
             c.plant(WXB, bytes([before]))
             c.plant(gs + 0x18, be(battle, 2))
-            rh = run_on(c, 0x0602AEE0, (1,))
+            rh = run_on(c, 0x060C6204, (1,))
             got = rh[1][0].get(WXB)
             want = (before & 3) | (4 if battle in (0x6E, 0x1E, 0x30) else 0)
             ok = got == want
             bad += not ok
-            if before == 3: print(f'[x002_weather 1, {lab}, byte before {before:#04x}] after {got:#04x} (want {want:#04x}): {"ok" if ok else "WRONG"}')
+            if before == 3: print(f'[x039_weather 1, {lab}, byte before {before:#04x}] after {got:#04x} (want {want:#04x}): {"ok" if ok else "WRONG"}')
     return bad
 
 
