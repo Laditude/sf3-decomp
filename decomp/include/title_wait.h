@@ -14,10 +14,10 @@
 #define TITLE_WAIT_N        136             /* x002_opening's return to Start taken (its first sound is 13 frames after the return) */
 #define TITLE_OUT_STOP      57              /* Start taken to the music let go */
 #define TITLE_OUT_SONG      82              /* Start taken to the next song's request (heard 22 frames later) */
-extern u32 pc_title_out;                    /* 1ST's frame count + 1 as Start was taken; 0: none (x002.c) */
+extern u32 sf3_pc_title_out;                    /* 1ST's frame count + 1 as Start was taken; 0: none (the program's own variable: SF3PC p0/src/game_abi.cpp) */
 #define TITLE_WAIT_FROM()   u32 title_from = MEM32(0x060214CC)                 /* 1ST's frame count */
 #define TITLE_WAIT()        while (MEM32(0x060214CC) - title_from < TITLE_WAIT_N) s1st_wait_frames(1)
-#define TITLE_OUT()         pc_title_out = MEM32(0x060214CC) + 1
+#define TITLE_OUT()         sf3_pc_title_out = MEM32(0x060214CC) + 1
 #else
 #define TITLE_WAIT_FROM()   ((void)0)
 #define TITLE_WAIT()        ((void)0)

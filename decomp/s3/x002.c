@@ -1874,12 +1874,11 @@ ORIG(0x0602AEE0) void x002_weather(s32 at)
 
 #ifdef PLATFORM_PC
 /* (title_wait.h) the scene after the title: its song waits, the screen black, until the title's music has played and rung out as on the discs */
-u32 pc_title_out;
 static void x002_title_out(void)
 {
-    u32 from = pc_title_out - 1;
-    if (!pc_title_out) return;
-    pc_title_out = 0;
+    u32 from = sf3_pc_title_out - 1;
+    if (!sf3_pc_title_out) return;
+    sf3_pc_title_out = 0;
     if (MEM32(0x060214CC) - from >= TITLE_OUT_SONG) return;     /* (long past: flag 0x11A kept the music) */
     while (MEM32(0x060214CC) - from < TITLE_OUT_STOP) s1st_wait_frames(1);
     s1st_sound(0);                          /* (slots 0 and 1 stopped, as the song's own request does) */
