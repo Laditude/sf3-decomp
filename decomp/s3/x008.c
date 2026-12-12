@@ -482,19 +482,18 @@ static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
                 continue;
             x0 = x1 = i;
             z0 = z1 = j;
-            if (k == 0x20)                                      /* (the door's cells: those alike within 2) */
-                for (l = j - 2; l <= j + 2; l++)
-                    for (t = i - 2; t <= i + 2; t++)
-                        if (EVENT_MAP[l * 64 + t] == c) {
-                            if (t < x0)
-                                x0 = t;
-                            if (t > x1)
-                                x1 = t;
-                            if (l < z0)
-                                z0 = l;
-                            if (l > z1)
-                                z1 = l;
-                        }
+            for (l = j - 2; l <= j + 2; l++)                    /* (the way's cells: those alike within 2) */
+                for (t = i - 2; t <= i + 2; t++)
+                    if (EVENT_MAP[l * 64 + t] == c) {
+                        if (t < x0)
+                            x0 = t;
+                        if (t > x1)
+                            x1 = t;
+                        if (l < z0)
+                            z0 = l;
+                        if (l > z1)
+                            z1 = l;
+                    }
             x0 = (x0 + x1 + 1) << 4;
             z0 = (z0 + z1 + 1) << 4;
             d = (s16)s1st_atan((z0 - z) << 16, (x0 - x) << 16);
