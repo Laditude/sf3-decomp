@@ -561,6 +561,7 @@ ORIG(0x06068F3C) void x021_icons_build(u8 *m)
             *h = s1st_handle_alloc();
             switch (M_W(m, 0xDC)) {
             case 0:
+                PC_ICON_TEX(0x060BE000 + (row * 4 + k) * 0x300, M_W(m, 0xC4), M_W(m, 0xC8));
                 *t = s1st_handle_layout(*h, M_W(m, 0xC4), M_W(m, 0xC8), 2, 0x060BE000 + (row * 4 + k) * 0x300, 64);
                 break;
             case 1:
@@ -571,6 +572,7 @@ ORIG(0x06068F3C) void x021_icons_build(u8 *m)
                     buf = x021_compose((u8 *)0x060BE180, (u8 *)0x060BE480, 0);
                 } else
                     buf = x021_compose((u8 *)0x060BE180, (u8 *)0x060BE480, 1);
+                PC_ICON_TEX(buf, M_W(m, 0xC4), M_W(m, 0xC8));
                 *t = s1st_handle_layout(*h, M_W(m, 0xC4), M_W(m, 0xC8), 2, (u32)buf, 64);
                 break;
             case 2:
@@ -583,6 +585,7 @@ ORIG(0x06068F3C) void x021_icons_build(u8 *m)
                     x021_broken_mark(buf, (s16)ENTRIES[k]);
                 } else
                     buf = x021_compose((u8 *)0x060BE180, (u8 *)0x060BE480, 1);
+                PC_ICON_TEX(buf, M_W(m, 0xC4), M_W(m, 0xC8));
                 *t = s1st_handle_layout(*h, M_W(m, 0xC4), M_W(m, 0xC8), 2, (u32)buf, 64);
                 break;
             }
@@ -916,6 +919,7 @@ ORIG(0x060699A8) s32 x021_question(s32 mode, s32 pos)
     for (i = 0; i <= 1; i++)
         for (j = 0; j <= 1; j++) {
             Q_HND[2 * i + j] = s1st_handle_alloc();
+            PC_ICON_TEX(0x060BE000 + i * 0x600 + j * 0x300, 32, 24);
             Q_LAY[2 * i + j] = s1st_handle_layout(Q_HND[2 * i + j], 32, 24, 2, 0x060BE000 + i * 0x600 + j * 0x300, 64);
         }
     if (!mode) {

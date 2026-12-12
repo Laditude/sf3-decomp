@@ -624,14 +624,17 @@ ORIG(0x06078554) void x026_grid_build(void)
         s1st_decompress(ITEM_ICONS[*(s32 *)(f + 12) & 0x1FF] + 0x002D0000, BUF);                                     \
         if (*(s32 *)(f + 12) & 0x1FF) x026_broken_mark(BUF, *(s32 *)(f + 12));                                     \
         *(s32 *)(f + 20) = s1st_handle_alloc();                                                                      \
+        PC_ICON_TEX(BUF, 24, 24);                                                                                   \
         *(s32 *)(f + 28) = s1st_handle_layout(*(s32 *)(f + 20), 24, 24, 2, BUF, 64);                                \
         s1st_decompress(ITEM_ICONS[*(s32 *)(f + 16) & 0x1FF] + 0x002D0000, BUF);                                     \
         if (*(s32 *)(f + 16) & 0x1FF) x026_broken_mark(BUF, *(s32 *)(f + 16));                                     \
         *(s32 *)(f + 24) = s1st_handle_alloc();                                                                      \
+        PC_ICON_TEX(BUF, 24, 24);                                                                                   \
         *(s32 *)(f + 32) = s1st_handle_layout(*(s32 *)(f + 24), 24, 24, 2, BUF, 64);                                \
         for (j = 0; j < 4; j++) {                                                                                    \
             s1st_decompress(SPELL_ICONS[f[36 + 2 * j]] + 0x002E2A48, BUF);                                           \
             *(s32 *)(f + 44 + 4 * j) = s1st_handle_alloc();                                                          \
+            PC_ICON_TEX(BUF, 24, 24);                                                                              \
             *(s32 *)(f + 60 + 4 * j) = s1st_handle_layout(*(s32 *)(f + 44 + 4 * j), 24, 24, 2, BUF, 64);           \
         }                                                                                                            \
     }

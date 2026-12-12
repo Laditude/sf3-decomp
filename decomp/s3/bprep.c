@@ -886,6 +886,7 @@ static s32 ready(void)
         s1st_decompress(BPREP_BASE + t->yn_offset, BUF);
         for (k = 0; k < 4; k++) {
             hd[k] = s1st_handle_alloc();
+            PC_ICON_TEX(BUF + (k >> 1) * 0x600 + (k & 1) * 0x300, 32, 24);
             lay[k] = s1st_tex_set(hd[k], 32, 24, 2, BUF + (k >> 1) * 0x600 + (k & 1) * 0x300, 64);
         }
         qw[0] = x003_window_open_se(QI_YES_X, QI_Y, 32, 24, 1);
@@ -1069,6 +1070,7 @@ static void icon_set(s32 k, u32 src, s32 word)
         BS_SPARKLE(BUF, word, ITEM_CG);         /* a tempered weapon's sparkle top left (blacksmith.h; round 93 BS16) */
 #endif
         S.hicon[k] = s1st_handle_alloc();
+        PC_ICON_TEX(BUF, 24, 24);
         S.vicon[k] = s1st_tex_set(S.hicon[k], 24, 24, 2, BUF, 64);
         if (!S.vicon[k]) {
             s1st_tex_free(S.hicon[k]);

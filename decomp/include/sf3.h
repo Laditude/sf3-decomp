@@ -54,7 +54,13 @@ void sf3_pc_trap(u32 n);
 #define SF3_SR_SET_PLAIN(v) sf3_pc_sr_set(v)
 #define SF3_CALLER_R13(v)   ((v) = sf3_pc_caller_r13)
 #define SF3_TRAPA(n)        sf3_pc_trap(n)
+/* PC_ICON_TEX(src, w, h): a menu icon's image (w x h bytes, 8 bits a dot, at Saturn address src) is about to be uploaded as a texture
+ * (the owner, 12 Dec 2026: the icon menus' icons smoothed as the text is). The PC notes the image's bytes, so its renderer knows the
+ * texture as an icon wherever it is drawn (SF3PC runtime/app/iconpack.cpp); the Saturn does nothing (no code). */
+void sf3_pc_icon_tex(u32 src, s32 w, s32 h);
+#define PC_ICON_TEX(src, w, h) sf3_pc_icon_tex((u32)(src), (s32)(w), (s32)(h))
 #else
+#define PC_ICON_TEX(src, w, h) ((void)0)
 #define SF3_SR_GET(v)       __asm__ volatile("stc sr,%0" : "=r"(v))
 #define SF3_SR_SET(v)       __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
 #define SF3_SR_GET_MEM(v)   __asm__ volatile("stc sr,%0" : "=r"(v) : : "memory")
