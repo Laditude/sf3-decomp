@@ -823,6 +823,14 @@ item.hq-bestiary.summary	A monster book at HQ, read from a bookshelf.
 item.hq-facilities-and-rooms.description	Planned, not built yet. Adds facilities and rooms to the headquarters (HQ): an accessory kiosk, a chapel, an item kiosk and a weapon kiosk, and a way to save there (Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished).
 item.hq-facilities-and-rooms.name	HQ facilities and rooms
 item.hq-facilities-and-rooms.summary	New kiosks, a chapel and a way to save at the HQ.
+item.item-descriptions.description	Every item description is shortened so it fits its window: Crit, Cntr, Atk, Def and Agi for Critical, Counter, Attack, Defense and Agility, and the elements of a resistance as Scenario 1's element icons. A cursed item shows the curse icon in its description, or its name in purple. As translated keeps the translation's own text.
+item.item-descriptions.name	Item descriptions
+item.item-descriptions.setting.style.choice.as_is	As translated
+item.item-descriptions.setting.style.choice.curse_icon	Shortened, curse icon
+item.item-descriptions.setting.style.choice.purple_name	Shortened, purple name
+item.item-descriptions.setting.style.help	Shortened descriptions, with a cursed item shown by the curse icon or by its name in purple; or the translation's own text.
+item.item-descriptions.setting.style.label	Style
+item.item-descriptions.summary	Shortens the item descriptions, with element icons, and shows a cursed item by an icon or a purple name.
 item.item-randomizer.description	Randomizes items within various pools and tiers.
 item.item-randomizer.name	Item Randomizer
 item.item-randomizer.summary	Randomizes items within various pools and tiers.
@@ -1478,13 +1486,8 @@ item.voice-timing-fix.summary	The Dark Priest's combat voice lines hold the scen
 item.weapon-colours.description	In combat scenes the weapon a unit holds is drawn in the colours of its item: the metal of the blade, the handle, the guard and, where the item has them, the tip, the jewel and the pommel, as the item's icon shows them. Two swords on the same character look different.\n\nColours only: no weapon changes shape. Bows, bolts and shells, claws, gloves and other weapons with textures keep their own look for now.
 item.weapon-colours.name	Weapon Colours
 item.weapon-colours.summary	Shows each weapon in combat in its item's colours.
-item.weapon-rank.description	A weapon's description shows its attack rank and magic rank as letters after the weapon type, for example "Rod (A/C) - Dispel L1": C, B and A (and S, which no weapon has yet), with "-" for no rank. Accessories and other items are unchanged.\n\nThe Descriptions option shortens every item description so the ranks fit: Crit, Cntr, Atk, Def and Agi for Critical, Counter, Attack, Defense and Agility, and the elements of a resistance as Scenario 1's element icons; a cursed item shows the curse icon in its description, or its name in purple.
+item.weapon-rank.description	A weapon's description shows its attack rank and magic rank as letters after the weapon type, for example "Rod (A/C) - Dispel L1": C, B and A (and S, which no weapon has yet), with "-" for no rank. Accessories and other items are unchanged.
 item.weapon-rank.name	Weapon Rank
-item.weapon-rank.setting.descriptions.choice.as_is	As translated
-item.weapon-rank.setting.descriptions.choice.curse_icon	Shortened, curse icon
-item.weapon-rank.setting.descriptions.choice.purple_name	Shortened, purple name
-item.weapon-rank.setting.descriptions.help	Shortened descriptions, with a cursed item shown by the curse icon or by its name in purple; or the translation's own text.
-item.weapon-rank.setting.descriptions.label	Descriptions
 item.weapon-rank.summary	Shows the ranks of the equipped weapon type in its description.
 item.weapon-xp.description	Shows the Weapon XP of the equipped weapon type on the status screen.
 item.weapon-xp.name	Weapon XP
@@ -2330,6 +2333,7 @@ ui.config.row.int_res.choice.6	7x
 ui.config.row.int_res.choice.7	8x
 ui.config.row.int_res.help	Render size, 1x = 320x224.
 ui.config.row.int_res.label	Internal Resolution
+ui.config.row.item-descriptions.help	Shortened item descriptions, with element icons and the curse shown by an icon or a purple name.
 ui.config.row.magic_range.help	Shows a caster's spell reach.
 ui.config.row.menu-text-pause.choice.0	Off
 ui.config.row.menu-text-pause.choice.1	Story
@@ -2401,7 +2405,9 @@ ui.config.row.tex_filter.label	Texture Filtering
 ui.config.row.text_font.choice.0	Original
 ui.config.row.text_font.choice.1	Smooth
 ui.config.row.text_font.choice.2	Smooth pixel
-ui.config.row.text_font.help	The look of the letters: the original, smoothed, or smoothed with a pixel edge.
+ui.config.row.text_font.choice.3	Japanese English
+ui.config.row.text_font.choice.4	Japanese English Smooth
+ui.config.row.text_font.help	The look of the letters: the original, smoothed, or smoothed with a pixel edge. With a Japanese disc linked, also the letters the Japanese games use for English.
 ui.config.row.text_font.label	Text Font
 ui.config.row.tint_str.help	Adjust screen tint.
 ui.config.row.tp-bookcase-ordered.help	A bookcase in every scenario, in alphabetical order.

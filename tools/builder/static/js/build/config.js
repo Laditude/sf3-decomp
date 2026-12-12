@@ -36,7 +36,8 @@ const label = r => (itemOf(r) && !r.own_label ? itemOf(r).name : rowT(r, 'label'
 const help = r => rowT(r, 'help');
 const catName = id => t('ui.config.cat.' + id);
 const groupName = id => t('ui.config.group.' + id);
-const settingsOf = r => (itemOf(r) && itemOf(r).settings) || [];
+const oneSetting = r => (r.setting && itemOf(r) && (itemOf(r).settings || []).find(s => s.id === r.setting)) || null;
+const settingsOf = r => ((itemOf(r) && itemOf(r).settings) || []).filter(s => s.id !== r.setting);
 // (10 Dec 2026, the owner's PC rule of 25 Nov: the PC's in-game menu holds every option the program can change safely during play) `game` is the Saturn flag only
 // (1: the row has an in-game options row on the Saturn when its item is in the build). The PC's flag is derived, never stored, from pcapp's plan (CONTRACT "plan", IA2):
 // plan.classes = { switches: {SWITCH: 'Live' | 'On load' | 'New game'}, items: {item: class of its strictest switch}, free: ['On load', 'Live'] | null }.
@@ -267,6 +268,14 @@ export function mountConfig(page) {
       else out.push(textBtn(r.key === 'backup' ? t('ui.config.export_import') : t('ui.config.reset'), () => presetAction(r.key), r.key + ':v'));
       return out;
     }
+    // a row that is one list (config_rows.json setting): the item's Option, the value setting_off standing for the item switched off
+    const one = oneSetting(r);
+    if (one) {
+      const on = store.isOn(r.item), vals = store.modSettings[r.item] || {};
+      return choiceEl({ options: one.choices.map(c => ({ value: c.value, label: c.label || String(c.value) })), cur: on ? (one.id in vals ? vals[one.id] : one.default) : r.setting_off,
+        disabled: (tick && tick.disabled) || (dev && !store.showDeveloper()), name: label(r), fk: r.item + ':' + one.id,
+        onSet: v => { if (tick && !store.isOn(r.item)) store.toggle(r.item, true); store.setSetting(r.item, one.id, v); } });
+    }
     if (tick) out.push(toggleEl({ on: tick.on, disabled: tick.disabled, name: label(r), tip: tick.tip, onSet: v => store.toggle(r.item, v), fk: r.key + ':t' }));
     const vc = ownValue(r) ? valueControl(r, tick ? !tick.on : dev && !store.showDeveloper()) : null;
     // two controls: the item's switch, then the value it starts with (labelled)
@@ -278,7 +287,7 @@ export function mountConfig(page) {
 
   function rowEl(r) {
     const dev = isDev(r), tick = tickState(r), sel = selKey === r.key;
-    const dim = r.item ? (tick ? !tick.on || tick.away : !rowOn(r)) : dev;
+    const dim = r.item ? (tick ? (!tick.on && !r.setting) || tick.away : !rowOn(r)) : dev;
     const sets = settingsOf(r), off = !rowOn(r) || (dev && !store.showDeveloper());
     const chips = [];
     if (r.pc_only) chips.push(T(t('ui.config.badge_pc'), 'c-pc'));

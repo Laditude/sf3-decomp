@@ -1,0 +1,50 @@
+{
+  "format": 2,
+  "id": "item-descriptions",
+  "kind": "mod",
+  "status": "available",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "WEAPON_TEXT"
+  },
+  "x-type": "Interface",
+  "x-decided": "12 Dec 2026 (the owner, the question sheet, JF3b A): \"Their own Quality of Life item, 'Item descriptions' (the rewording, the element icons and the Cursed display), apart from Weapon Rank\". The rules are the owner's of 24 Nov 2026 (rounds 29 and 32: weapon-rank.json x-decided, tools/text/item_text.py); purple_name is the default.",
+  "x-built": "24 Nov 2026 (qol-3) as Weapon Rank's setting descriptions; 12 Dec 2026 an item of its own: the valued switch WEAPON_TEXT (1 curse_icon, 2 purple_name; weapon-rank.json x-built tells how it is made). The Config page shows it as one list, As translated being the item switched off (config_rows.json: setting, setting_off).",
+  "discs": [
+    "S3"
+  ],
+  "settings": [
+    {
+      "id": "style",
+      "type": "choice",
+      "default": "purple_name",
+      "choices": [
+        {
+          "value": "as_is"
+        },
+        {
+          "value": "curse_icon"
+        },
+        {
+          "value": "purple_name"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "style": {
+      "switch": "WEAPON_TEXT",
+      "values": {
+        "as_is": 0,
+        "curse_icon": 1,
+        "purple_name": 2
+      }
+    }
+  }
+}

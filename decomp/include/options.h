@@ -1906,7 +1906,7 @@
 #define OPT_WEAPON_RANK 0
 #endif
 
-/* The item descriptions shortened (the weapon-rank item's setting descriptions; the user, 24 Nov 2026, round 29), a
+/* The item descriptions shortened (the builder's Item descriptions; the user, 24 Nov 2026, round 29), a
  * VALUED switch: 0 off; 1 shortened, a cursed item's curse as the curse icon after the description's "- "; 2 shortened,
  * a cursed item's name in purple. A build step (tools/text/item_text.py, from decomp_image.py and banks_build.py image):
  * every text bank's item descriptions (0x3A6 + item) with Critical -> Crit, Counter -> Cntr, Attack -> Atk (not the
@@ -1919,7 +1919,7 @@
  * appearing after the "- " (dash and space) in the description, 2) try with the weapon name being coloured purple." The
  * element icons are Scenario 1's (the user, 24 Nov 2026: "these are from the Scn1 status window - can we use these as
  * default elemental icons for the purpose of unit resistance displays and item descriptions?"), read from the player's
- * S1 disc. Catalog weapon-rank (setting descriptions) */
+ * S1 disc. Catalog item-descriptions (Weapon Rank's setting until 12 Dec 2026) */
 #ifndef OPT_WEAPON_TEXT
 #define OPT_WEAPON_TEXT 0
 #endif

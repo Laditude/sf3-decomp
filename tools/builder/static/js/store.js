@@ -85,6 +85,9 @@ export const store = {
     this.targetBy = renamed(sel.target_by_template || sel.target_by_edition || sel.target_by_preset);
     this.saveTargetBy = renamed(sel.save_target_by_template || sel.save_target_by_edition || sel.save_target_by_preset);
     this.modSettings = sel.settings || {};
+    // (12 Dec 2026) Weapon Rank's Option "descriptions" became the item Item descriptions
+    const wr = this.modSettings['weapon-rank'];
+    if (wr && 'descriptions' in wr) { const { descriptions, ...rest } = wr; this.modSettings = Object.assign({ 'item-descriptions': { style: descriptions } }, this.modSettings, { 'weapon-rank': rest }); }
     this.configValues = sel.config_values || {};
     this.configCustom = sel.config_custom && typeof sel.config_custom === 'object' ? sel.config_custom : null;
     this.configPreset = ['base', 'definitive', 'enhanced', 'custom'].includes(sel.config_preset) ? sel.config_preset : null;

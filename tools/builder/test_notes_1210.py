@@ -69,5 +69,5 @@ assert 'menu-sky-tint' not in p['auto'] and 'menu-sky-tint' not in p['locked'] a
 assert all(m['core'] for m in it.values() if m['category'] == ['System', 'Unification'])
 assert not it['first-person-view'].get('default_off') and it['first-person-view']['optional_core']
 qol = sorted((m for m in it.values() if m['category'][:2] == ['Features', 'Quality of life']), key=lambda m: m['_sort'])
-assert {m['id'] for m in qol[-4:]} == {'unbroken-music-battle', 'revised-soundtrack', 'sort-hq-by-level', 'combat-fade-length'}, [m['id'] for m in qol[-5:]]
+assert [m['id'] for m in qol[-8:]] == ['unbroken-music-battle', 'revised-soundtrack', 'sort-hq-by-level', 'combat-fade-length', 'death-fade', 'barrel-specials', 'damage-estimate', 'b-enters-doors'], [m['id'] for m in qol[-9:]]      # (12 Dec 2026: R3's and R4's four after them)
 print('OK')

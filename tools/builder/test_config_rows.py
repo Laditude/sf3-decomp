@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 100 and len({r["key"] for r in rows}) == 100
+assert len(rows) == 101 and len({r["key"] for r in rows}) == 101
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -43,9 +43,9 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 
 # the agreed mockup: the Saturn page has 67 rows (+4 Colours rows, 10 Dec) (the PC's 19 are hidden), by group as screenshot 9 shows
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 76 and len(rows) - len(sat) == 24
+assert len(sat) == 77 and len(rows) - len(sat) == 24
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [6, 4, 19, 9, 18, 11, 1, 3, 5], by   # (12 Dec 2026: + B Enters Doors (Input); Specials on Barrels, Damage Estimate (planned), Quiet Message Click; 11 Dec: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
+assert [by[c] for c in cats] == [6, 4, 19, 9, 19, 11, 1, 3, 5], by   # (12 Dec 2026: + Item descriptions (Interface), B Enters Doors (Input); Specials on Barrels, Damage Estimate (planned), Quiet Message Click; 11 Dec: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
 sound = [r for r in sat if r['cat'] == 'sound']
 assert collections.Counter(r['group'] for r in sound) == {'channels': 7, 'map_music': 4}
 # Enhanced is dropped (OS2): no row or text names it
@@ -104,7 +104,7 @@ assert [dflt(k) for k in ('vol_master', 'vol_films', 'win_mode', 'out_scale', 'o
 assert pcr['int_res']['n'] == 8 and pcr['int_res']['d'] == 1 and pcr['crt']['t'] == 'toggle' and pcr['crt']['d'] is False and pcr['crt_str']['d'] == 60
 assert pcr['out_scale']['pc_values'] == ['integer', 'fit', 'stretch'] and pcr['win_mode']['pc_values'] == ['windowed', 'borderless', 'fullscreen']
 assert (pcr['vol_films']['group'], pcr['fast_forward']['group'], pcr['text_font']['group']) == ('mixer', 'mixer', 'messages')
-assert pcr['text_font']['n'] == 3 and pcr['text_font']['d'] == 1
+assert pcr['text_font']['n'] == 5 and pcr['text_font']['d'] == 1
 # 10 Dec 2026, PC Native's second notes: every list or toggle with a pc_key names its ini values; "@key" is the value of that other key (CRT's on value is the strength)
 assert not [k for k, r in pcr.items() if r.get('pc_key') and r['t'] in ('list', 'toggle') and not r.get('pc_values')], 'pc_values missing'
 assert pcr['crt']['pc_values'] == ['0', '@video.crt_level'] and pcr['vsync']['pc_values'] == ['0', '1'] and pcr['int_res']['pc_values'] == [str(i) for i in range(1, 9)]

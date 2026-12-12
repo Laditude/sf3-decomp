@@ -483,6 +483,11 @@ def load_config(items, problems):
             m = items.get(r.get('item'))
             if not m or m['kind'] != 'mod': problems.append(f'{where}: item {r.get("item")} is not a mod in the catalog')
         elif r.get('item'): problems.append(f'{where}: only a menu or feature row has an item')
+        # setting: the item's Option drawn as the row's one control in place of the item's switch; setting_off: its value that is the item off
+        if r.get('setting') is not None or r.get('setting_off') is not None:
+            st = next((s for s in (items.get(r.get('item')) or {}).get('settings') or [] if s.get('id') == r.get('setting')), None)
+            if r.get('kind') != 'feature' or not st or r.get('setting_off') not in [c.get('value') for c in st.get('choices') or []]:
+                problems.append(f'{where}: setting names a choice Option of the row\'s item, setting_off one of its values')
         if r.get('pc_only') and r.get('kind') != 'pc': problems.append(f'{where}: pc_only is for the PC\'s own rows (kind pc)')
         if r.get('kind') == 'pc' and not r.get('pc_only'): problems.append(f'{where}: a kind pc row is pc_only')
         if r.get('t') is not None and r['t'] not in CONFIG_TYPES: problems.append(f'{where}: t is one of {", ".join(CONFIG_TYPES)}')
