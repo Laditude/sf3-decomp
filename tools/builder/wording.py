@@ -421,6 +421,30 @@ def param_problems(have):
     return sorted(set(out))
 
 
+def bare_choices(have):
+    """a setting's choice with no text of its own anywhere: the page would show its bare value ("always")"""
+    import catalog
+    out = []
+    for d, _, files in os.walk(catalog.app_paths.CATALOG):
+        for f in sorted(files):
+            if not f.endswith('.json') or f == FOLDER_FILE: continue
+            try: m = json.load(open(os.path.join(d, f), encoding='utf-8'))
+            except ValueError: continue
+            for st in m.get('settings') or []:
+                for c in st.get('choices') or []:
+                    if not isinstance(c, dict) or c.get('label'): continue
+                    k = f'item.{m.get("id")}.setting.{st.get("id")}.choice.{c.get("value")}'
+                    if k not in have: out.append(f'missing (a choice with no name): {k}')
+    return out
+
+
+def stale_mirror(rows):
+    """wording.txt differs from wording.xlsx: one of them was edited alone (the builder reads the xlsx only)"""
+    if not (os.path.isfile(XLSX) and os.path.isfile(MIRROR)): return []
+    a, b = {r[0]: _norm(r[2]) for r in rows}, {r[0]: _norm(r[2]) for r in _read_mirror()}
+    return [f'wording.txt and wording.xlsx differ: {k}' for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+
+
 def check():
     """prints what is wrong; returns the number of problems"""
     rows = _read_xlsx() if os.path.isfile(XLSX) else _read_mirror()
@@ -442,6 +466,7 @@ def check():
     except Exception as ex:
         problems.append(f'catalog keys not checked: {ex}')
         ck = {}
+    problems += bare_choices(have) + stale_mirror(rows)
     used = set(keys) | set(ck)
     for k in sorted(have):
         if k in used or any(k.startswith(p) for p in prefixes): continue
