@@ -213,8 +213,9 @@ export function mountConfig(page) {
       : await confirmBox(t('ui.config.reset_group_title'), t('ui.config.reset_group_text', { n: rows.length, group: catName(lastGroup), name }), t('ui.config.reset_ok'));
     if (!ok) return;
     const rs = all ? rowsHere().filter(r => r.kind !== 'preset') : rows;
-    if (all) { pref.set('cfgLook', {}); store.resetTemplateQuiet(); }     // the template's own choice, shown as Definitive; the player's Custom is kept
-    store.resetRows([...new Set(rs.filter(r => r.item).map(r => r.item))], rs.filter(r => r.t).map(r => r.key));
+    const ids = [...new Set(rs.filter(r => r.item).map(r => r.item))], keys = rs.filter(r => r.t).map(r => r.key);
+    if (all) { pref.set('cfgLook', {}); store.resetTemplateQuiet(ids, keys); }     // the template's own choice, shown as Definitive; the player's Custom is kept
+    else store.resetRows(ids, keys);
     if (!all) { const p = preview(); for (const r of rs) delete p[r.key]; pref.set('cfgLook', p); }
     toast(t('ui.config.reset_done'));
     render();

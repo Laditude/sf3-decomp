@@ -432,9 +432,9 @@ export const store = {
     this.configCustom = this.configSnapshot();
   },
   // the Config page's "Reset all to the preset": the template's own choice, shown as Definitive; Custom is kept
-  resetTemplateQuiet() {
+  resetTemplateQuiet(ids = [], keys = []) {
     this._quiet = true;
-    try { this.resetTemplate(); this.applyConfigSnapshot(this.configTarget('definitive')); } finally { this._quiet = false; }
+    try { this.resetTemplate(); this.resetRows(ids, keys); this.applyConfigSnapshot(this.configTarget('definitive')); } finally { this._quiet = false; }
     this.configPreset = 'definitive';
     this.emit('config');
     this.persist();

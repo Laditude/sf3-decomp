@@ -51,7 +51,7 @@ pc = collections.Counter(r['cat'] for r in rows if not r.get('saturn_only'))
 assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 11, 3, 6, 8, 15, 5, 4], pc
 assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
 assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
-assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4]])]
+assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4, 5]])]
 # (12 Dec 2026, the owner's sheets) the window under the list: the first paragraph of the item's description, more of them (paras) or a text of the row's own (more)
 assert [(r['key'], r['paras']) for r in rows if r.get('paras')] == [('weather', 2)]
 assert it['changing-weather']['description'].split('\n\n')[1].count('\n- ') == 3, 'the second paragraph is the list of what the weather does'
@@ -104,7 +104,7 @@ assert len(pcr) == 27 and not any(r.get('placeholder_default') for r in pcr.valu
 KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_menu': 'audio.vol_menu', 'vol_battle': 'audio.vol_battle', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
         'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
         'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate',
-        'sprite_outlines': 'video.sprite_outlines', 'film_upscale': 'video.film_upscale', 'text_font': 'text.font', 'text_icons': 'text.icons'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel; 12 Dec: 3 Japanese English, 4 Japanese English Smooth)
+        'sprite_outlines': 'video.sprite_outlines', 'film_upscale': 'video.film_upscale', 'text_font': 'text.font', 'text_icons': 'text.icons'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel; 12 Dec: 3 Japanese English, 4 Japanese English Smooth, 5 its Smooth pixel)
 assert {k: r['pc_key'] for k, r in pcr.items() if r.get('pc_key')} == KEYS
 assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts') if pcr[k].get('pc_key')], 'no ini key yet'
 assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'prompts', 'sound_test'], 'In development on PC'
@@ -114,7 +114,7 @@ assert [dflt(k) for k in ('vol_master', 'vol_films', 'win_mode', 'out_scale', 'o
 assert pcr['int_res']['n'] == 8 and dflt('int_res') == '4' and dflt('sprite_outlines') == '1' and dflt('film_upscale') == 'bicubic' and pcr['crt']['t'] == 'toggle' and pcr['crt']['d'] is False and pcr['crt_str']['d'] == 60
 assert pcr['out_scale']['pc_values'] == ['integer', 'fit', 'stretch'] and pcr['win_mode']['pc_values'] == ['windowed', 'borderless', 'fullscreen']
 assert (pcr['vol_films']['group'], pcr['fast_forward']['group'], pcr['text_font']['group']) == ('mixer', 'map_music', 'messages')
-assert pcr['text_font']['n'] == 5 and pcr['text_font']['d'] == 1
+assert pcr['text_font']['n'] == 6 and pcr['text_font']['d'] == 1
 # 10 Dec 2026, PC Native's second notes: every list or toggle with a pc_key names its ini values; "@key" is the value of that other key (CRT's on value is the strength)
 assert not [k for k, r in pcr.items() if r.get('pc_key') and r['t'] in ('list', 'toggle') and not r.get('pc_values')], 'pc_values missing'
 assert pcr['crt']['pc_values'] == ['0', '@video.crt_level'] and pcr['vsync']['pc_values'] == ['0', '1'] and pcr['int_res']['pc_values'] == [str(i) for i in range(1, 9)]

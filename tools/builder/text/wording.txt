@@ -2456,6 +2456,7 @@ ui.config.row.text_font.choice.1	Smooth
 ui.config.row.text_font.choice.2	Smooth pixel
 ui.config.row.text_font.choice.3	SF3 Japanese
 ui.config.row.text_font.choice.4	SF3 Japanese, Smooth
+ui.config.row.text_font.choice.5	SF3 Japanese, Smooth pixel
 ui.config.row.text_font.font	Game font
 ui.config.row.text_font.font.0	Shining Force III
 ui.config.row.text_font.font.1	SF3 Japanese

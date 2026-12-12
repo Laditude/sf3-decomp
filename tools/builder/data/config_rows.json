@@ -2,7 +2,7 @@
  "format": 1,
  "cats": [{"id": "text", "icon": "edit"}, {"id": "colours", "icon": "sliders"}, {"id": "ui", "icon": "layers"}, {"id": "camera", "icon": "map"}, {"id": "battle", "icon": "skull"}, {"id": "hq", "icon": "box"}, {"id": "ease", "icon": "user"}, {"id": "difficulty", "icon": "skull"}, {"id": "sound", "icon": "music"}, {"id": "volume", "icon": "sliders"}, {"id": "display", "icon": "sliders"}, {"id": "input", "icon": "user"}, {"id": "preset", "icon": "box"}],
  "rows": [
-  {"key": "text_font", "cat": "text", "group": "messages", "kind": "pc", "pc_only": true, "pc_key": "text.font", "pc_values": ["0", "1", "2", "3", "4"], "pc_files": {"3": "derived/fontpack/font_ja.png", "4": "derived/fontpack/font_jd.png"}, "game": 0, "t": "list", "n": 5, "d": 1, "pair": [[0, 1, 2], [3, 4]]},
+  {"key": "text_font", "cat": "text", "group": "messages", "kind": "pc", "pc_only": true, "pc_key": "text.font", "pc_values": ["0", "1", "2", "3", "4", "5"], "pc_files": {"3": "derived/fontpack/font_ja.png", "4": "derived/fontpack/font_jd.png", "5": "derived/fontpack/font_jb.png"}, "game": 0, "t": "list", "n": 6, "d": 1, "pair": [[0, 1, 2], [3, 4, 5]]},
   {"key": "text_icons", "cat": "text", "group": "messages", "kind": "pc", "pc_only": true, "pc_key": "text.icons", "pc_values": ["0", "1"], "game": 0, "t": "list", "n": 2, "d": 1},
   {"key": "msg_speed", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-message-speed", "game": 1, "orig": 1, "t": "list", "n": 5, "d": 2, "start_switch": "CFG_START_MSG_SPEED", "o": 2},
   {"key": "msg_shadow", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-message-shadow", "game": 1, "orig": 1, "t": "toggle", "d": true, "start_switch": "CFG_START_MSG_SHADOW", "o": true},
