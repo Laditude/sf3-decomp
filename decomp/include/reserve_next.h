@@ -20,9 +20,10 @@ static inline __attribute__((always_inline, RL_ATTR)) s32 reserve_next(u32 bank)
     else return 12;
     if (gs[0x102] != grp) return 12;
     for (i = 0; i < n; i++) {
-        u32 f = 0x380 + first + i;
+        u32 f = 0x380 + first + i, b = MEM8(0x06030FA0 + (f >> 3)), k;
         if (i == 8) w = w1;
-        if (!(MEM8(0x06030FA0 + (f >> 3)) & 1 << (f & 7))) return w & 15;
+        for (k = f & 7; k; k--) b >>= 1;                    /* (a shift by a variable is a library call X039 does not link) */
+        if (!(b & 1)) return w & 15;
         w >>= 4;
     }
     return 12;

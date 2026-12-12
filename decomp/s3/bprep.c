@@ -293,6 +293,11 @@
 #define BPREP_BANK_ITEMS    0
 #endif
 #define DEPOT_LAST          (BPREP_BANK_ITEMS ? BANK_ITEM_FIRST + BANK_ITEM_ROWS_N - 1 : BANK_ITEM_LAST)
+#ifdef PLATFORM_PC
+#define KINDS_N             (BANK_ITEM_FIRST + BANK_ITEM_ROWS_N + 1)    /* (the PC's last item is known when the program runs: room for the most) */
+#else
+#define KINDS_N             (DEPOT_LAST + 2)
+#endif
 #define COL_NAME            6                       /* X026's colours: yellow, green, light grey */
 #define COL_CLASS           4
 #define COL_GREY            14
@@ -366,7 +371,7 @@ static struct {
     s16 giver, pass;                                /* the member whose items were open at the pick; choosing whom to */
     s16 blink, blink_on;                            /* the icon blinking for the pick (-1 none), shown */
     s16 nk;                                         /* the depot's kinds listed; the empty cell after them */
-    s16 kinds[DEPOT_LAST + 2];
+    s16 kinds[KINDS_N];
 } S;
 
 static void member_draw(s32 m);
