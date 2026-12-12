@@ -808,7 +808,7 @@ ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
  * all-in-one with the Synchronology. Relinked layout only (as the split battles': the pin's room is its code); its mark
  * 0x060C4E94 is inside the slot of 0x060C4E90 (268 bytes, its C 110) */
 HELPER(0x060C4E94)
-__attribute__((noinline, noclone, optimize("no-if-to-switch-conversion", "no-tree-switch-conversion")))
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")))
 ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
 {
     return cfg_town_song(row);
