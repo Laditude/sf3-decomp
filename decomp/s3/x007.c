@@ -83,6 +83,7 @@ s32 x007_mon_sheet(s32 id);
 #define x002_item_remove    CALLF(0x0602A228, s32, (s32, s32))   /* export 46: a unit's item slot emptied, the rest
                                                                     moved up */
 #define x002_deal_add       CALLF(0x0602A258, s32, (s32))        /* export 50: an item to the deals (row flag 0x10) */
+#define x002_depot_add      CALLF(0x0602A36C, s32, (s32))        /* export 73: an item to the HQ's storage (-1: it holds its most) */
 #define x002_class_tier_stub CALLF(0x0602A1BC, s32, (s32))         /* export 37: 2 above class 71, 1 above 31 */
 #define x002_nibble_stub    CALLF(0x0602A0FC, u32, (u32))          /* export 21: a 4-bit field (a character's force at
                                                                       4 x id) */
@@ -2648,7 +2649,9 @@ ORIG(0x0605BF1C) s32 x007_items_receive(s32 unit)
         pp++;
 #if OPT_FIX_COUNTER_ITEMS
         /* a tag entry (X013 x013_ko, 0x7F00 + character) names the character whose counter felled the acting monster: the items
-         * after it go to that character; a full bag sends them to the force leader (game state +0x100), a full leader's to the deals (HQ) */
+         * after it go to that character; a full bag sends them to the force leader (game state +0x100), a full leader's to the HQ's
+         * storage ("...carrying too much already", 0x972). (12 Dec 2026: they went to the deals, the shops' rare items, which keep no
+         * common item: those were lost.) The deals, 0x976, only when the storage holds its most of the kind */
         if (it >= 0x7F00) {
             unit = it - 0x7F00;
             tagged = 1;
@@ -2657,14 +2660,16 @@ ORIG(0x0605BF1C) s32 x007_items_receive(s32 unit)
         if (tagged) {
             dst = unit;
             if (*(s16 *)(x002_record_stub(dst) + 54)) dst = GS[0x100];
-            if (*(s16 *)(x002_record_stub(dst) + 54)) {
-                x003_msg_arg_set(it, 2);
-                x003_say(0x976, 0xA0, 0x98, 1);
-                x002_deal_add(it);
-                continue;
-            }
             x003_msg_arg_set(it, 2);
             x003_msg_arg_set(dst, 1);
+            if (*(s16 *)(x002_record_stub(dst) + 54)) {
+                if (x002_depot_add(it) == -1) {
+                    x003_say(0x976, 0xA0, 0x98, 1);
+                    x002_deal_add(it);
+                } else
+                    x003_say(0x972, 0xA0, 0x98, 1);
+                continue;
+            }
             x003_say(0x973, 0xA0, 0x98, 1);
             x002_give_item(dst, it);
             continue;
