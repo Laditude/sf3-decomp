@@ -19,7 +19,8 @@
 // config.pc point (pcpoints.js); a module that draws into it owns those rows. Window Colour, Brightness and Transparency and Message Shadow
 // change the page's windows live (on the Saturn they are a preview kept in this browser only: the game keeps its own setting).
 //
-// Keys, as the hints say: Up / Down row, Left / Right change, Q / E category, / search, Y reset the row.
+// A row that differs from what the template starts with shows a D at its end (tooltip Default): back to the default.
+// Keys, as the hints say: Up / Down row, Left / Right change, Q / E category, / search, Y the row's default.
 
 import { h, clear, pref, toast, confirmBox } from '../dom.js';
 import { store } from '../store.js';
@@ -290,8 +291,10 @@ export function mountConfig(page) {
       sel ? cursor() : null,
       h('div', { class: 'bl' }, T(label(r), dim ? 'c-d' : 'c-w'), chips.length ? h('span', { class: 'chips' }, chips) : null),
       h('div', { class: 'bh' }, T(help(r), 'c-d')),
-      h('div', { class: 'bc' }, controlsOf(r), h('button', { class: 'rs' + (mod ? ' show' : ''), type: 'button', tabindex: mod ? undefined : '-1', 'aria-hidden': mod ? undefined : 'true',
-        'aria-label': t('ui.config.b_reset_row', { name: label(r) }), onclick: e => { e.stopPropagation(); resetRow(r); } }, T(t('ui.config.reset'), 'c-h'))));
+      h('div', { class: 'bc' }, controlsOf(r)),
+      // the D (tooltip Default) of a changed row, in a column of its own that every row keeps: changing a setting never moves it (the owner, 12 Dec 2026)
+      h('button', { class: 'rs' + (mod ? ' show' : ''), type: 'button', tabindex: mod ? undefined : '-1', 'aria-hidden': mod ? undefined : 'true', title: t('ui.config.b_default_tip'),
+        'aria-label': t('ui.config.b_reset_row', { name: label(r) }), onclick: e => { e.stopPropagation(); resetRow(r); } }, T(t('ui.config.b_default_mark'), 'c-h')));
     const subs = sets.map(s => h('div', { class: 'br sub' + (off ? ' dim' : ''), role: 'listitem', dataset: { key: r.key, setting: s.id }, onclick: () => { selKey = r.key; render(); } },
       h('div', { class: 'bl' }, T(s.label, off ? 'c-d' : 'c-w')), s.help ? h('div', { class: 'bh' }, T(s.help, 'c-d')) : null, h('div', { class: 'bc' }, settingControl(itemOf(r), s, off))));
     return [el, subs];

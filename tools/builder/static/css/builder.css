@@ -729,7 +729,7 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 
 /* the Config page (10 Dec 2026, cfg2): concept B of the 25 Nov options-menu mockup. The markup is the same with or without the SF3 look: plain (the
    builder's own colours) by default, the game's windows, slider, cursor and text font with .cfgb.sf3 (set when /theme/manifest.json is ready) */
-.cfgb { width: 100%; min-width: 0; }
+.cfgb { width: 100%; min-width: 0; --rs-w: 16px; }       /* --rs-w: every row's last column, always there: the D (back to the default) of a changed row (the owner, 12 Dec 2026: changing a setting must not move it) */
 .cfgb-app { display: flex; flex-direction: column; gap: 8px; }
 .cfgb .win { position: relative; isolation: isolate; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 8px 12px; min-width: 0; }
 .cfgb .win > .bd { display: none; }
@@ -758,7 +758,7 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .cfgb .rb .rc { min-width: 24px; text-align: right; font-variant-numeric: tabular-nums; }
 .cfgb .bg { padding: 12px 0 4px; border-bottom: 1px solid var(--border); margin-bottom: 2px; font-size: 13px; }
 .cfgb .bq { padding: 12px 0 4px; }
-.cfgb .br { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 1px; align-items: start; padding: 7px 6px 8px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.cfgb .br { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto var(--rs-w); column-gap: 12px; row-gap: 1px; align-items: start; padding: 7px 6px 8px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .cfgb .br:hover { background: var(--surface-2); }
 .cfgb .br.sel { background: var(--gold-soft); }
 .cfgb .br.sub { margin-left: 22px; padding-top: 4px; padding-bottom: 5px; }
@@ -769,7 +769,7 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .cfgb .tagw .t { font-size: 11.5px; }
 .cfgb .bh { grid-column: 1; min-width: 0; font-size: 12px; }
 .cfgb .bc { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; justify-content: flex-end; align-self: center; max-width: 230px; }
-.cfgb .br.two { grid-template-columns: minmax(0, 1fr); }
+.cfgb .br.two { grid-template-columns: minmax(0, 1fr) var(--rs-w); }
 .cfgb .br.two .bc { grid-column: 1; grid-row: auto; justify-content: flex-start; max-width: none; margin-top: 3px; gap: 4px 14px; }
 .cfgb .br.two .vgrp { flex-wrap: nowrap; }
 .cfgb .br.two .vgrp > .t:first-child { flex-basis: auto; }
@@ -787,8 +787,9 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .cfgb .dd select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 14px; }
 .cfgb .dd.off { opacity: .6; }
 .cfgb .num { width: 90px; height: 26px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; }
-.cfgb .rs { display: none; }
-.cfgb .rs.show { display: inline; }
+.cfgb .br > .rs { grid-column: -2; grid-row: 1 / span 2; align-self: center; width: var(--rs-w); text-align: center; visibility: hidden; }
+.cfgb .br > .rs.show { visibility: visible; }
+.cfgb .tg > .t { min-width: 2em; text-align: left; display: inline-block; }       /* On and Off take the same room */
 .cfgb .dd > .t:first-child { display: block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cfgb .hl, .cfgb .cur { position: absolute; inset: 0; pointer-events: none; }
 .cfgb .hl { display: none; }
@@ -805,7 +806,7 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .cfgb-app.narrow .b-rail { width: auto; }
 .cfgb-app.narrow .rail-l { display: flex; flex-wrap: wrap; gap: 0 6px; }
 .cfgb-app.narrow .rb { width: auto; }
-.cfgb-app.narrow .br { grid-template-columns: minmax(0, 1fr); }
+.cfgb-app.narrow .br { grid-template-columns: minmax(0, 1fr) var(--rs-w); }
 .cfgb-app.narrow .bc { grid-column: 1; grid-row: auto; justify-content: flex-start; flex-wrap: wrap; margin-top: 4px; }
 
 /* ---- the game's look: the theme generator's frame, body, slider, cursor, text colours and font (all CSS variables set by sf3theme.js) ---- */
@@ -831,7 +832,7 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 .cfgb.sf3 .seg { gap: 6px; }
 .cfgb.sf3 .sb { padding: 1px 4px; height: 16px; border: 0; border-radius: 0; background: none; }
 .cfgb.sf3 .sb:hover, .cfgb.sf3 .sb.on { background: none; }
-.cfgb.sf3 .b-rail { width: 158px; min-width: 0; padding: 2px; }       /* the mockup's 158 px, fixed (10 Dec 2026): the counts sit in a column of their own, right-aligned inside the window, never pushed out by a long label */
+.cfgb.sf3 .b-rail { width: 170px; min-width: 0; padding: 2px; }       /* the mockup's 158 px and 12 more (12 Dec 2026: "Controls/Access" touched its count), fixed: the counts sit in a column of their own, right-aligned inside the window, never pushed out by a long label */
 .cfgb.sf3 .rb > .t { flex: 1 1 auto; min-width: 0; white-space: nowrap; }
 .cfgb.sf3 .rb .rc { flex: none; width: 16px; min-width: 0; text-align: right; }       /* room for two digits (the game's digits are 8 px wide) */
 .cfgb.sf3 .cfgb-app.narrow .b-rail { width: auto; min-width: 0; }      /* (the mockup: a narrow window's rail is the full width) */
