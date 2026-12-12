@@ -39,5 +39,12 @@ assert {r['switch']: r for r in po['films']}['FILM_END_S3']['form'] == 'original
 pn = catalog.plan(cat, dict(base, enabled=FILMS + ['film-none']), env)
 assert 'FILM_NONE' in pn['switches'] and not film_sw(pn), film_sw(pn)
 assert any('No FMV' in i['text'] for i in pn['issues'])
+# the Definitive carries S1's ending film (the owner, D15, 10 Dec 2026): in its defaults, not excluded; the disc still fits 80 minutes
+tdef = cat.items['definitive']
+assert 'film-ending-s1' in tdef['defaults'] and 'film-ending-s1' not in tdef['excludes'], tdef
+pe = catalog.plan(cat, {'template': 'definitive', 'enabled': ['film-ending-s1'] + FILMS}, env)
+re_ = {r['switch']: r for r in pe['films']}
+assert 'FILM_END_S1' in re_ and pe['disc_minutes'] == 80 and not any(r['form'] == 'none' for r in re_.values()), re_
+assert not [i for i in pe['issues'] if 'over' in i.get('id', '')], pe['issues']
 print('compacted at 74 min:', [n for n, r in r74.items() if r['form'] == 'compact'], '; mib', [d['text'] for d in p74['hardware']['details'] if d['id'] == 'disc'])
 print('OK')

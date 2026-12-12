@@ -107,8 +107,13 @@
  * with the option the nine places that drew "LV" / "Lv" / "Level" draw "L": X017 and X008 point at their own existing "L"
  * string (no new bytes), X015 / X018 / X026 / X032 / X035 build a two-byte "L" on the stack (LVL_L_DECL, LVL_L_SET, as
  * x032_scen_label builds "Sync."; the strings sit inside each module's code region, which DATA_AT refuses to patch), and the
- * Bestiary's and the battle preparation's own text say "L". The translation's text (message 0xB0 "LV", "Level" in level-up and
- * spell lines) is not touched. Definitive */
+ * Bestiary's and the battle preparation's own text say "L". The translation's text ("Level" in level-up and spell lines, S1's
+ * message 1905 "LV") is not touched.
+ * (10 Dec 2026, aud2; the owner, D16: "If there's room for LV in all spaces that show L ... otherwise keep all 'Level' and change all
+ * LV to L") "LV" does not fit where the disc draws "L": X007 / X008's item info (fixed advance 8: V touches a two-digit level), X011's
+ * unit window and X017's summary (V over a one-digit level's digit), so the leftovers also read "L": X046's debug effect level
+ * ("lv"), X048's debug header, the SKILL tab's head (skill_tab.h) and X017's class page weapon-skill heading (x003_string of X017's
+ * "L" at its place, instead of message 0xB0). X018's "Level" column stays. Definitive */
 #ifndef OPT_FIX_LEVEL_LABEL
 #define OPT_FIX_LEVEL_LABEL 0
 #endif

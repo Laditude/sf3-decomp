@@ -463,8 +463,14 @@ ORIG(0x06042248) void x046_show_d1(s32 n)
 {
     u32 w = WIN_D;
     x003_export8(w, 55, 16, 95, 32);
+    LVL_L_DECL;
     x003_number(n + 1, 3, w, 60, 16);
+#if OPT_FIX_LEVEL_LABEL                         /* the "lv" (0x06042244) an "L" built here (D16, 10 Dec 2026: "LV" does not fit everywhere, so every level label reads "L") */
+    LVL_L_SET();
+    x003_string(LVL_L_STR, w, 65, 16);
+#else
     x003_string(0x06042244, w, 65, 16);
+#endif
 }
 
 ORIG(0x060422A4) void x046_show_d2(s32 n)

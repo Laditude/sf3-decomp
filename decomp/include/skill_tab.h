@@ -130,6 +130,7 @@ static const char skt_points_name[] = "PTS";
 static const char skt_tab_name[] = "SKILL";
 static const char skt_tab_friend[] = "FRIEND";
 static const char skt_lv[] = "LV";
+static const char skt_l[] = "L";                        /* (FIX_LEVEL_LABEL, D16, 10 Dec 2026: every level label reads "L"; both here, so the PC can switch while it runs) */
 #define SKT_TAB_GAP     9
 #define SKT_TAB_NAME_W  33
 #define SKT_TAB_FRIEND_W 43
@@ -187,7 +188,11 @@ CART_FN s32 skill_tab(u32 win, s32 unit, s32 mode, s32 arg)
     if (!s) return 0;
     SKT_STYLE_RESET();                                  /* the head's rest: the class (message arg), "LV" and the level, the points */
     SKT_TEXT_AT(arg, win, SKT_HEAD_CLASS_X - SKT_TXT_OX, SKT_HEAD_Y - SKT_TXT_OY);
+#if OPT_FIX_LEVEL_LABEL
+    SKT_STRING((u32)skt_l, win, SKT_HEAD_LV_X - SKT_TXT_OX, SKT_HEAD_Y - SKT_TXT_OY);
+#else
     SKT_STRING((u32)skt_lv, win, SKT_HEAD_LV_X - SKT_TXT_OX, SKT_HEAD_Y - SKT_TXT_OY);
+#endif
     SKT_COLOUR(SKT_COLOUR_YELLOW);
     SKT_STRING((u32)skt_points_name, win, SKT_PTS_X - SKT_TXT_OX, SKT_HEAD_Y - SKT_TXT_OY);
     SKT_STYLE_RESET();
