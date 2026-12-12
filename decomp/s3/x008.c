@@ -486,15 +486,16 @@ static __attribute__((always_inline)) inline s32 x008_door_wall(s32 x0, s32 z0, 
  * function; one that also asks for a side (+2 bit 11: a door opened from both) only from that side.
  * An exit: the leader is turned to it (to the direction its exit event asks for, when one does) and the id noted in
  * region word 1 as a step onto the cell would, so the field takes it as ever (its event's condition and all).
- * A door: the leader walks to it as the player would, first across until in line with the middle of its cells (20 frames
- * at most), then at it in the direction its event asks for until the walk is blocked as the event wants (30 at most).
- * The leader's script goes on walking (x008_walk), steered by region word 8 (bit 31 | the heading), so walls and people
- * stop it as ever. At the door: word 0 the id, for x008_region2; not reached: nothing noted. An exit stepped on is
+ * A door: the leader walks to it as the player would, first to the middle of its cells (20 frames at most, or until
+ * something is in the way), then in the direction its event asks for until the walk is blocked as the event wants (30 at
+ * most). The leader's script (stopped by the field while it handles a region) does the walking, steered by region word 8
+ * (bit 31 | the heading), so walls and people stop it as ever. At the door: word 0 the id, for x008_region2; not
+ * reached: nothing noted. An exit stepped on is
  * taken. One function, used once: the Saturn's X008 has little room */
 static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
 {
     u8 *o = UNIT_OBJ[GS[0x100]];
-    s32 x, z, cx, cz, i, j, k, l, c, n, best = 16, dir = 0, mode = 0, mx = 0, mz = 0, x0, x1, z0, z1, d, p, fx, fz, t, lx, lz;
+    s32 x, z, cx, cz, i, j, k, l, c, n, best = 16, dir = 0, mode = 0, mx = 0, mz = 0, x0, x1, z0, z1, d, t;
     s16 *e;
     r[0] = 0;
     if (!o)
@@ -561,37 +562,28 @@ static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
         r[1] = best;
         return;
     }
-    n = (dir + 0x1000) >> 13 & 7;                               /* the direction in eighths: 0 +z, 2 +x, 4 -z, 6 -x */
-    fx = n & 3 ? n < 4 ? 1 : -1 : 0;
-    n = (n + 2) & 7;
-    fz = n & 3 ? n < 4 ? 1 : -1 : 0;
-    lx = lz = 0;
+    x005_obj_set_script(o, 0x0605B0DC);
     for (t = 0, k = 1; t < 30; t++) {
         d = dir;
         if (k) {
             x = mx - MEMS32(o + 12) / 0x10000;
             z = mz - MEMS32(o + 20) / 0x10000;
-            p = x * fx + z * fz;
-            if (fx && fz)
-                p /= 2;
-            x -= fx * p;
-            z -= fz * p;
-            if ((x < 0 ? -x : x) + (z < 0 ? -z : z) <= 5 || x * lx + z * lz < 0 || t >= 20)
+            if ((x < 0 ? -x : x) + (z < 0 ? -z : z) <= 8 || t >= 20 || (t > 2 && WALK_BLOCKED))
                 k = t = 0;
             else
                 d = s1st_atan(z << 16, x << 16);
-            lx = x;
-            lz = z;
         }
         r[8] = 0x80000000 | (u16)(d + 0x8000);                  /* (the walk's heading is the facing's opposite) */
+        r[0] = 0;
         s1st_frame_wait(1);
         d = (s16)(dir - MEMS16(o + 8));
         if (r[1] || (!k && r[0] == best && (d < 0 ? -d : d) <= 0x1FFF && (mode == 0x200 || (s32)WALK_BLOCKED > 6)))
-            goto there;
-        r[0] = 0;
+            break;
     }
-there:
-    r[2] = r[3] = r[4] = r[8] = 0;
+    if (t == 30)
+        r[0] = 0;
+    r[8] = 0;
+    x005_export22(o);
 }
 
 ORIG(0x06054914) s32 x008_walk(u8 *o)
