@@ -1503,7 +1503,7 @@ static void x013_poison_drop(s32 unit)
     u8 *r = s3_unit_record(unit);
     s16 *l = *(s16 **)0x0602A360;
     s32 n = 0, k, item;
-    if (x013_is_character(unit) || !r[0x97]) return;     /* (+0x97 0: the player's side, a friendly guest) */
+    if (x013_is_character(unit)) return;
     if (*l != -1)
         while (*l) l++;
     if (U_4C(r) == 14) {
@@ -1551,7 +1551,7 @@ ORIG(0x060810B8) void x013_poison_tick(s32 unit)
     x003_say(0x918, 0xA0, 0x98, 1);
     x013_ko_friendship(unit, 0);
 #if OPT_FIX_COUNTER_ITEMS
-    x013_poison_drop(unit);
+    if (r[0x97]) x013_poison_drop(unit);                /* (+0x97 0: the player's side, a friendly guest) */
 #endif
 }
 
