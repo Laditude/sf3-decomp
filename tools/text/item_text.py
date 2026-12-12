@@ -26,6 +26,12 @@ table (the translated banks have none): ICON_MAGIC, the count, the LUT rows, eac
 LUT entries. X003 (x003_char, OPT_ELEMENT_ICONS) draws code ICON_CODE0 + k from it when *0x0020000C starts with
 ICON_MAGIC (decomp/include/text_icons.h); a bank without the block (the Japanese text, a build without the switch)
 never shows those codes.
+
+**The alternates** (12 Dec 2026, the PC: the owner's JF3b A, "Item descriptions" a row of its own that applies at once). A PC install's
+banks are made once, with the edition's choice; the row's other choices come from a table of the same texts in every form. With
+SF3_ITEM_TEXT_ALT=1 in the environment (SF3PC's installer sets it) each run of banks_files writes <its out folder>_alt.txt beside that
+folder (alt_lines: what the banks' own descriptions and names become in each mode, with and without the icons), and every bank that has
+the room gets the icon block, WEAPON_TEXT and RESISTANCE_ICONS on or off, so a choice made later has its icons. Nothing without it.
 """
 import os, re, sys, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -151,6 +157,11 @@ def describe(text, mode, icons=True):
     return t, cursed
 
 
+def purple(name):
+    """a cursed item's name (codes) in colour 18 (mode 2)"""
+    return x5lib.text_to_codes('{0008}{%04X}%s{0008}{FFFF}' % (COLOUR_PURPLE + 1, x5lib.codes_to_text(name)))
+
+
 def transform(strings, mode, icons=True):
     """a bank's strings (lists of codes) -> (the new strings, {item: (old, new)})"""
     out = [list(s) for s in strings]
@@ -164,9 +175,49 @@ def transform(strings, mode, icons=True):
             out[k] = x5lib.text_to_codes(new)
             changed[item] = (old, new)
         if cursed and mode == 2 and NAME + item < len(out):
-            name = x5lib.codes_to_text(out[NAME + item])
-            out[NAME + item] = x5lib.text_to_codes('{0008}{%04X}%s{0008}{FFFF}' % (COLOUR_PURPLE + 1, name))
+            out[NAME + item] = purple(out[NAME + item])
     return out, changed
+
+
+# ---- the alternates (the PC's Item descriptions row; the head of this file) -----------------------------------------
+ALT_ENV = 'SF3_ITEM_TEXT_ALT'
+ALT_HEAD = 'sf3-itemtext 1'
+ALT = None                                      # the pairs of the run (banks_files): {(item, description codes, name codes)}
+
+
+def _cut(s):
+    return tuple(s[:s.index(0)] if 0 in s else s)
+
+
+def alt_note(strings):
+    """a bank's descriptions and names, as they are before the step, into ALT"""
+    if ALT is None: return
+    for item in range(ITEMS):
+        if NAME + item >= len(strings): break
+        ALT.add((item, _cut(strings[DESC + item]), _cut(strings[NAME + item])))
+
+
+def alt_lines(pairs):
+    """'D|N ITEM AS_IS CURSE_ICON PURPLE CURSE_ICON_NO_ICONS PURPLE_NO_ICONS': a description's (D) or a name's (N) codes in hex, 4 digits
+    each, in each mode with and without the bank's icon block ('=': as AS_IS; '-': no codes). Only the texts some mode changes"""
+    hexa = lambda c: ''.join('%04X' % (x & 0xFFFF) for x in c) or '-'
+    out = set()
+    for item, desc, name in pairs:
+        n = NAME + item
+        strings = {DESC + item: list(desc), n: list(name)}
+        got = []
+        for mode, icons in ((1, True), (2, True), (1, False), (2, False)):
+            new, cursed = describe(x5lib.codes_to_text(strings[DESC + item]), mode, icons)
+            d = desc if new == x5lib.codes_to_text(strings[DESC + item]) else _cut(x5lib.text_to_codes(new))
+            got.append((d, _cut(purple(strings[n])) if cursed and mode == 2 else name))
+        for kind, was, vs in (('D', desc, [g[0] for g in got]), ('N', name, [g[1] for g in got])):
+            if any(v != was for v in vs): out.add(' '.join([kind, str(item), hexa(was)] + ['=' if v == was else hexa(v) for v in vs]))
+    return sorted(out, key=lambda l: (l[0], int(l.split()[1]), l))
+
+
+def alt_path(out):
+    """the table of a run of banks_files into OUT"""
+    return os.path.normpath(out) + '_alt.txt'
 
 
 def put_lines(strings, keys):
@@ -187,6 +238,7 @@ def bank(data, mode, block, name='', lines=()):
     no block the descriptions stay as they are (the lines alone)"""
     x = x5lib.X5(data, name)
     if x.layout != 'S2' or x.kanji_count: return bytes(data), {}
+    alt_note(x.strings)
     if mode or block is not None: strings, changed = transform(x.strings, mode, icons=block is not None)
     else: strings, changed = [list(s) for s in x.strings], {}
     if lines:
@@ -249,7 +301,7 @@ def switch_spec(switches):
     for o in switches or ():
         n, _, v = str(o).partition('=')
         if n == 'WEAPON_TEXT' and v != '0': base = v or '1'; break
-    if not base and any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()): base = 'icons'
+    if not base and (any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()) or os.environ.get(ALT_ENV)): base = 'icons'
     # (6 Dec 2026) the Poison element's icon in the block (OPT_POISON_ELEMENT), when the step makes a block
     poison = ['poison'] if base and any(str(o).partition('=')[0] == 'POISON_ELEMENT' and str(o).partition('=')[2] != '0'
                                         for o in switches or ()) else []
@@ -288,6 +340,7 @@ def add_block(data, block, name='', lines=()):
     out tight)"""
     x = x5lib.X5(data, name)
     if x.layout != 'S2' or x.kanji_count: return bytes(data)
+    alt_note(x.strings)
     strings = put_lines(x.strings, lines)[0] if lines else x.strings
     out, _ = x5lib.compact(x5lib.encode(strings, x.font_base, block), name)
     return out
@@ -318,6 +371,8 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
     mode, icons = parse_spec(spec)
     lines = spec_lines(spec)
     if not mode and not icons and not lines: return {}, []
+    global ALT
+    ALT = set() if os.environ.get(ALT_ENV) else None
     block, line = block_for(s3, s1, poison=spec_poison(spec)) if icons else (None, '')
     rep = [line] if line else []
     os.makedirs(out, exist_ok=True)
@@ -352,6 +407,11 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
                + (f'; only the shared lines (the item text too long): {" ".join(lines_only)}' if lines_only else '')
                + (f'; the bank stays as it was (too long): {" ".join(no_lines)}' if no_lines else ''))
     if lines: rep.append('shared lines (data/text/shared_lines.csv): ' + ', '.join(lines))
+    if ALT is not None:
+        alt = alt_lines(ALT)
+        with open(alt_path(out), 'w', encoding='ascii', newline='\n') as f: f.write('\n'.join([ALT_HEAD] + alt) + '\n')
+        rep.append(f'item text: every form of {len(alt)} descriptions and names for the PC ({os.path.basename(alt_path(out))})')
+        ALT = None
     return res, rep
 
 
