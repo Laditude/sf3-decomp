@@ -515,8 +515,12 @@ static void prison_roster(s32 *n, u8 *on)
     s32 i, k;
     for (k = 0; k < (s32)sizeof back; k++)
         if (*n < MEMBERS_MAX && x002_nibble(back[k] * 4) == 3) on[member_add(n, back[k], on)] = 1;
-    for (i = 0; i < *n; i++)
-        if (hp(S.id[i]) > 0) S.forced[i] = S.id[i] == 35 ? BPREP_LOCK_GUEST : BPREP_LOCK_IN;
+    for (i = 0; i < *n; i++) {
+        k = S.id[i];
+        if ((k >= 20 && k <= 23) || k == 29) on[i] = 1;      /* (the start's second list: made active, reserve or not) */
+        if (on[i] && hp(k) > 0) S.forced[i] = k == 35 ? BPREP_LOCK_GUEST : BPREP_LOCK_IN;
+        else S.out[i] = 1;
+    }
     S.limit++;                                      /* (Arthur, the 13th) */
     S.fixed = 1;
 }
