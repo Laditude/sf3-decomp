@@ -4215,13 +4215,13 @@ ORIG(0x06096004) void x014_tint(u16 *ramp)
     if (!CFG_ON(SKY_TINT) && !CFG_ON(TINT_STRENGTH))
         return;
     if (CFG_ON(SKY_TINT) && OPT(BATTLE_TINTS)) {
-        t = CFG_F_GET(CFG_F_SKY_TINT, CFG_DEF_SKY_TINT, CFG_LAST_SKY_TINT);
+        t = CFG_V_SKY_TINT;
         if (t)
             f = x014_sky_rows[t - 1];
     }
     if (!f)
         return;
-    t = CFG_ON(TINT_STRENGTH) ? (s32)CFG_F_GET(CFG_F_STRENGTH, CFG_DEF_STRENGTH, CFG_LAST_STRENGTH) : 10;
+    t = CFG_ON(TINT_STRENGTH) ? (s32)CFG_V_STRENGTH : 10;
     fr = x014_tint_scale(f[0], t);
     fg = x014_tint_scale(f[1], t);
     fb = x014_tint_scale(f[2], t);

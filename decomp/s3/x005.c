@@ -330,6 +330,7 @@ ORIG(0x0603CC40) s32 x005_shadow_init(void)
 {
     s32 t;
     s1st_decompress(0x06041420, 0x060B0000);
+    PC_SPRITE_TEX(0x27F, 0x060B0000, 32, 16);      /* (the PC smooths its outline with the characters') */
     t = s1st_handle_layout(0x27F, 32, 16, 1, 0x060B0000, 16);
     MEM16(SHADOW_CMD) = 2;
     MEM16(SHADOW_CMD + 2) = 0;

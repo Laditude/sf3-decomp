@@ -420,7 +420,7 @@ ORIG(0x0607053C) void x022_wait(s32 n)
 ORIG(0x0607055C) void x022_begin(void)
 {
     u8 *c;
-    if (CFG_ON(AUTO_ORIENTATE) && !CFG_F_GET(CFG_F_ORIENTATE, CFG_DEF_ORIENTATE, CFG_LAST_ORIENTATE))
+    if (CFG_ON(AUTO_ORIENTATE) && !CFG_V_ORIENTATE)
         *(s16 *)(GS + 0x116) = X005_CAMERA_ANGLES[1] - 0x800;
     if (!x002_flag(0x138)) {
         s1st_load_wait();
@@ -478,7 +478,7 @@ ORIG(0x060706A8) void x022_end(void)
         GS[0x11E] = zoom;
 #endif
     if (CFG_ON(AUTO_ORIENTATE))
-        *(s16 *)(X005_CAMERA_BLOCK + 2) = CFG_F_GET(CFG_F_ORIENTATE, CFG_DEF_ORIENTATE, CFG_LAST_ORIENTATE)
+        *(s16 *)(X005_CAMERA_BLOCK + 2) = CFG_V_ORIENTATE
                                           ? *(s16 *)(GS + 0x114) : *(s16 *)(GS + 0x116) + 0x800;
     x002_flag_clear(0x116);
     for (i = 0; i <= 0xFFF; i++)

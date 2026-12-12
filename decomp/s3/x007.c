@@ -2103,7 +2103,7 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
     /* (options2a, OPT_MENU_AUTO_ORIENTATE; round 37 Q13 "A)") Auto Orientate On: the Y button's angle (GS +0x114, 0 in a
      * battle); Off: the player's angle as camera memory keeps it (with or without CAMERA_MEMORY) */
     if (CFG_ON(AUTO_ORIENTATE))
-        *(s16 *)(X005_CAMERA + 2) = CFG_F_GET(CFG_F_ORIENTATE, CFG_DEF_ORIENTATE, CFG_LAST_ORIENTATE) ? *(s16 *)(GS + 0x114)
+        *(s16 *)(X005_CAMERA + 2) = CFG_V_ORIENTATE ? *(s16 *)(GS + 0x114)
                                     : *(s16 *)(GS + 0x116) + 0x800;
     x005_export31();
     s1st_frame_wait(2);
@@ -4397,7 +4397,7 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     /* (options2a, OPT_MENU_AUTO_ZOOM; round 40 Z1 "a)") the zoom set once as the battle map opens (after its opening scene,
      * whose end, X005 export 31, left camera mode 0): Close 1, Normal 0, Far 2 */
     if (CFG_ON(AUTO_ZOOM))
-        GS[0x11E] = CFG_ZOOM_MODE(CFG_F_GET(CFG_F_AUTO_ZOOM, CFG_DEF_AUTO_ZOOM, CFG_LAST_AUTO_ZOOM));
+        GS[0x11E] = CFG_ZOOM_MODE(CFG_V_AUTO_ZOOM);
 loop:
     if (TURN_CUR == -1) {
         x007_front_change();

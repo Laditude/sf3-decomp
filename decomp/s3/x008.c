@@ -1292,7 +1292,7 @@ ORIG(0x060561E8) void x008_map_enter(u32 t)
     m[93] |= 16;
     x005_obj_set_script(m, 0x0605B260);
     x005_export13(m);
-    if (CFG_ON(AUTO_ORIENTATE) && CFG_F_GET(CFG_F_ORIENTATE, CFG_DEF_ORIENTATE, CFG_LAST_ORIENTATE))
+    if (CFG_ON(AUTO_ORIENTATE) && CFG_V_ORIENTATE)
         *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x114);
     else
         *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x116) + 0x800;

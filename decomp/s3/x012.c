@@ -1706,11 +1706,9 @@ ORIG(0x06072100) s32 x012_spell_mark(s16 unit, s16 x, s16 y, s16 h, s16 sp, s16 
     t = x012_spell_type(sp);
     n = x012_collect(unit, x, y, h, r[0], r[1], list, range, t, attr);
     if (list && n > 1 && x002_spell_row_stub(sp)[1] == 2
-#if CFG_HAS_SMART
         /* (OPT_MENU_SMART_TARGET, 2 Dec 2026) S3 targeting (On, the default: S2, S3 and the PD's own rule) lists the wounded first;
          * S1 targeting (Off): S1's X012 has no x012_hurt_first, its heal lists stay in the collector's order (docs/ENGINE_NOTES.md) */
-        && CFG_F_GET(CFG_F_SMART_TARGET, CFG_DEF_SMART_TARGET, CFG_LAST_ONOFF)
-#endif
+        && (!CFG_ON(SMART_TARGET) || CFG_V_SMART)
         )
         x012_hurt_first(n, list);
     return n;

@@ -107,7 +107,38 @@
 
 /* (options2a, 27 Nov 2026) a row's effect built in: the pages and the row's item (Core > Menu), as a run-time test for the
  * readers (if (CFG_ON(X)): the Saturn's constant, SF3PC's flags; options.h OPT()) */
+/* (12 Dec 2026) on the PC the Saturn's pages are never built (CONFIG_PAGE stays 0), so until then none of these rows did anything there. Now
+ * the rows its own Config page and Escape menu show act by their item alone and their value is the Config page's, read as it is used
+ * (CFG_V_*: OPT_CFG_START_*, changeable while playing); the sound rows and Mute are the Saturn's only (the PC's volumes take their place,
+ * the owner, CS3) */
+#ifdef PLATFORM_PC
+#define CFG_PC_TEXT_PAUSE   1
+#define CFG_PC_INSTANT_TEXT 1
+#define CFG_PC_AUTO_ZOOM    1
+#define CFG_PC_AUTO_ORIENTATE 1
+#define CFG_PC_SMART_TARGET 1
+#define CFG_PC_SKY_TINT     1
+#define CFG_PC_TINT_STRENGTH 1
+#define CFG_PC_SOUND_MUTE   0
+#define CFG_PC_BATTLE_SOUNDS 0
+#define CFG_PC_MENU_SOUNDS  0
+#define CFG_PC_MAP_SOUNDS   0
+#define CFG_ON(X)           (CFG_PC_##X && OPT(MENU_##X))
+#define CFG_V_TEXT_PAUSE    OPT(CFG_START_TEXT_PAUSE)
+#define CFG_V_AUTO_ZOOM     OPT(CFG_START_AUTO_ZOOM)
+#define CFG_V_ORIENTATE     OPT(CFG_START_AUTO_ORIENT)
+#define CFG_V_SMART         OPT(CFG_START_SMART_TARGET)
+#define CFG_V_SKY_TINT      OPT(CFG_START_SKY_TINT)
+#define CFG_V_STRENGTH      OPT(CFG_START_TINT_STR)
+#else
 #define CFG_ON(X)           (OPT(CONFIG_PAGE) && OPT(MENU_##X))
+#define CFG_V_TEXT_PAUSE    CFG_GET(CFG_TEXT_PAUSE, CFG_DEF_TEXT_PAUSE, CFG_LAST_TEXT_PAUSE)
+#define CFG_V_AUTO_ZOOM     CFG_F_GET(CFG_F_AUTO_ZOOM, CFG_DEF_AUTO_ZOOM, CFG_LAST_AUTO_ZOOM)
+#define CFG_V_ORIENTATE     CFG_F_GET(CFG_F_ORIENTATE, CFG_DEF_ORIENTATE, CFG_LAST_ORIENTATE)
+#define CFG_V_SMART         CFG_F_GET(CFG_F_SMART_TARGET, CFG_DEF_SMART_TARGET, CFG_LAST_ONOFF)
+#define CFG_V_SKY_TINT      CFG_F_GET(CFG_F_SKY_TINT, CFG_DEF_SKY_TINT, CFG_LAST_SKY_TINT)
+#define CFG_V_STRENGTH      CFG_F_GET(CFG_F_STRENGTH, CFG_DEF_STRENGTH, CFG_LAST_STRENGTH)
+#endif
 /* the camera mode (GS +0x11E, X005 x005_camera_mode) of an Auto Zoom value: Close 1 (-384.0), Normal 0 (-512.0, the
  * original's start), Far 2 (-768.0) */
 #define CFG_ZOOM_MODE(v)    ((v) == 1 ? 0 : (v) == 0 ? 1 : 2)

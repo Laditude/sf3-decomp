@@ -1531,7 +1531,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
                 else if (code == 14)
                     n14 = 2;
                 else if ((u32)(code - 4) <= 2) {
-                    a = CFG_GET(CFG_TEXT_PAUSE, CFG_DEF_TEXT_PAUSE, CFG_LAST_TEXT_PAUSE);
+                    a = CFG_V_TEXT_PAUSE;
                     if (a == 0 || (a == 1 && !x002_flag(0x116)))
                         continue;
                 }

@@ -1499,6 +1499,9 @@ ORIG(0x060895C8) s32 x018_options(void)
     }
 }
 #else
+/* (12 Dec 2026) the PC's page is this one, the original's; with Instant text (CFG_ON, the PC only here) Message Speed goes on to Instant (4), which the
+ * Config page can start a game with */
+#define OPTION_LAST(k)      (CFG_ON(INSTANT_TEXT) && !(k) ? 4 : OPTION_MAX[k])
 ORIG(0x060895C8) s32 x018_options(void)
 {
     u8 v[11], *pv;
@@ -1530,7 +1533,7 @@ ORIG(0x060895C8) s32 x018_options(void)
         dy = 0;
         if (!DIFF_SHOWN) dy = 10;
         for (k = 0; k <= 9; k++) {
-            steps = s1st_div(v[k] * 63, OPTION_MAX[k]);
+            steps = s1st_div(v[k] * 63, OPTION_LAST(k));
             bars[k] = x018_bar_new(win, 0xA0, 20 + 16 * k, steps);
         }
         steps = s1st_div(v[10] * 63, OPTION_MAX[10]);
@@ -1544,15 +1547,18 @@ ORIG(0x060895C8) s32 x018_options(void)
         pv = v + item;
         for (;;) {
             if (flags & 2) {
-                steps = (u32)s1st_div(63, OPTION_MAX[item]) >> 3;
-                k = s1st_div(*pv * 63, OPTION_MAX[item]);
+                steps = (u32)s1st_div(63, OPTION_LAST(item)) >> 3;
+                k = s1st_div(*pv * 63, OPTION_LAST(item));
                 x018_bar_move(bars[item], k, steps);
                 x003_export8(win, 0xF0, 16, 0x168, 0xC0);
                 GS[0xF8] = v[1];
                 x003_style_reset();
                 x003_text_at(v[1] + 0x111, win, 0xF0, 36);
                 GS[0xFC] = v[0];
-                x003_text_at(v[0] + 0x113, win, 0xF0, 20);
+                if (CFG_ON(INSTANT_TEXT) && v[0] == 4)
+                    x003_string((u32)"Instant", win, 0xF0, 20);
+                else
+                    x003_text_at(v[0] + 0x113, win, 0xF0, 20);
                 GS[0xF5] = v[2];
                 x003_number(v[2], 2, win, 0xE8, 52);
                 GS[0xF6] = v[3];
@@ -1629,7 +1635,7 @@ ORIG(0x060895C8) s32 x018_options(void)
             }
             if (PAD_PRESS & 0x8000) {
                 s1st_sound(0x201);
-                if (*pv < OPTION_MAX[item]) {
+                if (*pv < OPTION_LAST(item)) {
                     (*pv)++;
                     flags |= 2;
                 }
