@@ -1,6 +1,7 @@
 /* X1DLROOM.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "blacksmith.h"   /* OPT_BLACKSMITH: BS_BACK_OF (the Gamble from behind the counter) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -148,6 +149,7 @@ ORIG(0x0605E408) void f_0605E408(void)
 
 ORIG(0x0605E594) void f_0605E594(void)
 {
+  s32 bs_arg = BS_BACK_OF(0xC000);   /* the Blacksmith mod: spoken to from behind the counter */
   int iVar1;
   int a0;
   
@@ -163,7 +165,7 @@ ORIG(0x0605E594) void f_0605E594(void)
   x022_face_load(0x118);
   x022_portrait_open_face(0x118,0x2a,0x34,1,0x880);
   s1st_load_wait();
-  x027_blacksmith(0x9F8);
+  x027_blacksmith(0x9F8 | bs_arg);
   x002_cutscene_end();
   return;
 }

@@ -3,6 +3,7 @@
  * shown by the entry (a 4 x 4 grid of cells and the visible rectangle from it, each room's actors shown), and two
  * passages that move the leader to another part of the inn. */
 #include "scene.h"
+#include "blacksmith.h"   /* OPT_BLACKSMITH: BS_BACK_OF (the Gamble from behind the counter) */
 
 #define bin_face_load       CALLF(0x060704B0, void, (s32))         /* X022 100: a face loaded */
 #define bin_portrait_face   CALLF(0x060704BC, s32, (s32, s32, s32, s32, u32))   /* X022 101 (face, x, y, mode, pflags) */
@@ -92,6 +93,8 @@ ORIG(0x0605E25C) s32 bin_item_shop(void)
 /* actor 88, the blacksmith: X027 loaded, face 0x118 loaded and opened (42, 52), X027's blacksmith (messages 0x983) */
 ORIG(0x0605E2CC) s32 bin_blacksmith_talk(void)
 {
+    s32 bs_arg = BS_BACK_OF(0x0000);   /* the Blacksmith mod: spoken to from behind the counter */
+
     x002_flag_set(0x137);
     x002_cutscene_begin();
     s1st_file_load_wait(0x1DC, 0x06078000);
@@ -99,7 +102,7 @@ ORIG(0x0605E2CC) s32 bin_blacksmith_talk(void)
     bin_face_load(0x118);
     bin_portrait_face(0x118, 42, 52, 1, 0x880);
     s1st_load_wait();
-    bin_blacksmith(0x983);
+    bin_blacksmith(0x983 | bs_arg);
     return x002_cutscene_end();
 }
 

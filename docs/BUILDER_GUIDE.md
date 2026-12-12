@@ -747,12 +747,15 @@ purchase price); **Request** (Special Deal, down): pick a character and the blac
 plus half the material's, bought at once with no material used; **Temper** (Repair, right; for now the owner's shortcut): a weapon the shops sell is
 tempered for three quarters of its purchase price and is one weapon rank higher (C to B, B to A, A to S). Its icon has a sparkle at the top
 left wherever it is shown (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the
-blacksmith, battle preparation) and its name keeps the usual colour (the owner's round 93); on the status screens the worn items' "E" mark is
-gone with the mod, while the shops', headquarters' and blacksmith's lists keep theirs, under the sparkle. Rank S, which no weapon had, adds 6, 12 or 21 attack at weapon levels 1, 2 and 3 (it was 8, 15, 30). A tempered
+blacksmith, battle preparation) and its name keeps the usual colour (the owner's round 93); the worn items' "E" mark is
+gone with the mod from the status screens and from the shops', churches' and headquarters' item lists and from the blacksmith's own lists (round 95 BS18, round 96 BS19). Rank S, which no weapon had, adds 6, 12 or 21 attack at weapon levels 1, 2 and 3 (it was 8, 15, 30). A tempered
 weapon sells for 1.5 times the standard sale price (the Items retain value share included). Given to another member it keeps its temper. At headquarters the storage asks "It will lose some edge in storage, is that okay?":
-yes stores it as an ordinary weapon, no keeps it. A quick version with no balancing yet. A finished order waiting from before is handed over first, then the menu. Not built yet: the
-upgraded weapons list, the Gamble behind the counter, and the blacksmiths of Scenarios 1 and 2 and the Premium Disc (they keep their own, old forge). The labels
-are four lines the build puts into the text banks.
+yes stores it as an ordinary weapon, no keeps it. A quick version with no balancing yet. A finished order waiting from before is handed over first, then the menu. **Gamble** (Scenario 3's blacksmiths; the owner's spec): speak to the blacksmith from behind his counter, where the room lets you stand, and after
+his greeting he offers a random mithril item for 9,500 gold ("Hey, I found this rough piece of ore ..."); from the front the same offer follows the menu at the Haggle's rate
+(2 in 16, or the Haggle Adjustment's); once for each visit to the room (say no and you must leave and come back). Up to chapter 5 it is a Large or a Small Mithril item, from chapter 6
+an Orichalcum or a Dark Matter item; every craftable item of that block is equally likely. The Request lists Orichalcum weapons only from Scenario 3's chapter 5 on. X1FUTTIN's blacksmith and the debug store scene have the front only. Not built yet: the
+upgraded weapons list (the full Temper), and the blacksmiths of Scenarios 1 and 2 (they keep their own, old forge; the Premium Disc has no towns, so none). The labels
+and the Gamble's two lines are lines the build puts into the text banks.
 
 ## Spell pack: the game's own spells (6 Dec 2026; Mods, planned, 4MB only)
 

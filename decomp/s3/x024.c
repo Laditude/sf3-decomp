@@ -841,7 +841,7 @@ ORIG(0x0028D330) s32 x024_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
         s1st_decompress(ITEM_ICONS21[item & 0x1FF] + 0x002D0000, (u32)icon);
         d = icon;
         s = marks;
-        if (i <= 1 && x024_usable(item, i, um) && mode <= 8)
+        if (i <= 1 && x024_usable(item, i, um) && mode <= 8 && !OPT_BLACKSMITH)   /* the Blacksmith mod drops the worn items' "E" here too (round 95 BS18 A) */
             for (row = 0; row <= 7; row++, d += 16)
                 for (col = 0; col <= 7; col++, d++, s++)
                     if (*s) *d = *s;

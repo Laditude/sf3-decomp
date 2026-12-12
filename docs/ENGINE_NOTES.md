@@ -8078,6 +8078,13 @@ PD's at S3's 0x0607090E). New or corrected here:
   every fill (range, AI, display). The path trace (`x012_cost_follows` 0x06071770) re-reads the global cost and factor tables of the LAST fill: a per-unit table makes the
   fill-then-trace pairing a rule that must hold (not audited for every caller).
 
+- **Blacksmith Temper, the "E" on the slot pickers (7 Dec 2026, bst4; the owner's BS18 A)**: with the Blacksmith on, the shop's, church's and HQ's
+  slot pickers no longer draw the worn items' "E" (the 8 x 8 mark copied over the icon's top left for list entries 0 and 1 when usable, mode <= 8),
+  as the status screens do since round 92 (BS14). The same one-line change in the three copies of the list function: `x023_item_list` 0x0607C724,
+  `x024_item_list` 0x0028D330, `x026_item_list` 0x0607C5F0: the first mark loop's condition gains `&& !OPT_BLACKSMITH` (a constant, so with the
+  switch off the code is the same bytes). The broken mark (bit 14, bottom right) and the sparkle are unchanged. Round 96 BS19 A: X027's
+  Blacksmith pickers (`x027_item_list` 0x0607ADF0: Craft, Reforge, Temper) take the same change. Not changed: the HQ party screen's
+  `x026_broken_mark` (it draws the worn weapon's corner, never an E).
 ## Spell list, shared ids and the Bulzome golem's boulder (7 Dec 2026, branch notes-spl31, research only)
 
 Report: Work/reports/spell_list_2026-12-07.xlsx and .md; generator tools/data/spell_list_report.py (reads the data CSVs and the owner's Book2 at run time).
@@ -8154,6 +8161,24 @@ For the owner's XS8 (a Difficulty Tweak so enemies read post-friendship values).
 
 ## Battle preparation step 5 (fu4, 8 Dec 2026)
 - BPREP_LOCKED (S1 25-28, S2 47-68, S3 108-109) stays the story lock; BPREP_FINAL (S1 28-29, S2 68-69, S3 108-109) and BPREP_DUNGEON (S2 71-79, S3 111-119) are skipped by x002_bprep_wanted unless BATTLE_PREP_PARTS=2. x002_main sets `set = 0` after the overlay (it overwrote X012s place, so the battle set is read again). X012 x012_deploy_members reads BPREP_PICKS as records {table, n, ids} (28 bytes, 25 ids max); S1 and S2 68 with front mode GS+0x103 == 2 fill table 4 from the benched members of the controlled force.
+
+- **Blacksmith Gamble, round 97 (8 Dec 2026, fu5; switch `BLACKSMITH`).** The owner's spec (27 Nov, BS1 / BS8; `docs/DECISIONS.md` round 45 / 46): behind the counter a random mithril
+  item for 9,500; spoken to from the front the same offer at the Haggle's rate; once a visit; the pool by scenario and chapter. *Trigger:* the smith's talk entry is the cell
+  entry `0x30003` (kind 3, id 3), which X008 fires from any side, so no talk table moves (the tables are packed with no room for a second entry); each smith scene's handler asks
+  `BS_BACK_OF(angle)` (decomp/include/blacksmith.h) BEFORE anything turns the actors: the leader's facing (X008's unit object of GS +0x100, +8) within 0x17FF of the smith's
+  placed angle (the scene's actor table, Work/data/S3/actors.csv: X1BEERIN actor 88 angle 0, X1DLROOM 77 0xC000, X1GLRM01 72, X1HOWIN 71, X1LEMIN2 73 and X1OH_RM 80 0x4000)
+  means the leader looks the way he does, so stands at his back; the answer rides in `x027_blacksmith`'s message argument (`BS_ARG_BACK` 0x10000, the scenario in bits 18-19).
+  X1FUTTIN's smith (actor 70) is placed only by cutscene casts and X1SHOP_T is the debug store: both keep the front only. *The offer:* `x027_bs_gamble(back, scen)` (HELPER
+  0x0607B14C, the slot of the dead `x027_promo_panel`, now a stub): story flag 0x2D8 (cleared by a scene change like 0x200-0x2FF; unused on the four discs) set at the offer,
+  so once a visit; from the front `s1st_random(16) >= HAGGLE_SIXTEENTHS or 2` ends it (X023's rule); the offer `bs_gamble_offer` 0x822, the question `bs_gamble_ask` 0x823 ({0016}
+  the price, `x003_msg_arg_set(9500, 5)`), No ends the talk, short of gold the +9 line; paid, the item is kept as the order (flag bytes 0x600 / 0x610) and handed over at once by
+  `x027_deliver` as the Request. From behind with no offer made yet: the greeting (+0), then the offer, no menu; with the flag set (or from the front) the menu as before, and from the
+  front the roll follows it when no order was made. *The pool:* the block's two materials, S3 before chapter 6 Large Mithril 101 and Small Mithril 102, from chapter 6 (flag 0x4C2 =
+  0x380 + 322, the battle that ends chapter 5: docs/BESTIARY.md) Orichalcum 286 and Dark Matter 103 (the owner's BS8: "chapters 5 and prior ... large mithril/small mithril, chapter 6
+  onwards only orichalcum/dark matter"; S1 and S2 Large / Small whatever the chapter, "S1/S2 chapter 6 the same until you say"); one of the two at random (equal: not asked), then one
+  of the weapons the rows of that material list, equally likely. The block is two constants in `x027_bs_gamble` (`a`, `b`): "one per blacksmith/chapter block, I'll define what's
+  given" is the owner's table to come. Not built: S1's and S2's smith scenes (below). Proof: emu/blacksmith_play3.py.
+- **Blacksmith Gamble draw and the chapter flags (9 Dec 2026, bsg2).** Round 99 BS21 B ("every craftable item equally as likely"): `x027_bs_gamble` counts the weapons of every row of the chapter block's two materials and picks one index (`s1st_random(n)`), so each craftable item of the block has the same chance (no 50/50 material step: Large Mithril's rows are most of S3's early block). **Flag correction:** the won flag is 0x380 + the battle *id* (x007.c, `(GS+24 & 127) + 0x380`), and S3's id is the battle's number - 220 (0x51 = battle 301, tools/data/bestiary.py), so battle 322 is flag 0x3E6 and 317 is 0x3E1; the 8 Dec build used 0x380 + 322 = 0x4C2, a flag nothing sets (`BS_WON()` in blacksmith.h now). Measured on the owner's real saves (incoming/saves_2026-11-02 ExternalBackupRAM-Sc3-Ch1..7, de-interleaved, the file's flags at +0x1AC): the S3 ids won (81 up) number 2, 13, 17 and 22 in the Ch1, Ch4, Ch5 and Ch6 saves (the last two end exactly at battles 317 and 322), so 0x3E1 is first set in the Ch5 save and 0x3E6 in the Ch6 save, 0x4C2 never. The Request (BS3: "Orichalcum only in Scn3 chapter 5 onwards") drops the rows of material 286 from its list until flag 0x3E1 (battle 317 won, chapter 4's end = chapter 5 begins, docs/BESTIARY.md's chapter ends); the Gamble keeps its chapter 6 test (0x3E6) per BS8. `emu/blacksmith_share_test.py` counts the draws (sh2emu on a real field state with the built X027).
 XS5 (8 Dec 2026): the all-in-one's Dark Rapier row. The bank's appended item rows (ids 300-317, X002 BANK_ITEM_ROWS, 24 bytes at 0x0602D38C - 24 * 18) are the source discs' own rows, and an item's modifier of kind 18 holds that disc's special id. Unified ids differ from the disc's only for S1's 0x26 (Demon Call = unified 0x101; unified 0x26 is Das Ende), S2's 0xC4 (0x100 Flame Prison) and 0xC5 (0xE5 Frost Blade); of the 18 appended items only the Dark Rapier (S1 record 0x7D, {18, 0x26}) and the Pulsar Shot ({18, 0x85}, same in both) carry kind 18. Measured on the Definitive image spv1 (main, 8 Dec): the row's bytes 14-21 are `0f 1e 03 05 13 05 12 26` = {15,30},{3,5},{19,5},{18,0x26}: the unit's +0xAE read 0x26 (Das Ende in the unified table), never 0x101. x002_recompute reads kind 22 only with the switch on, and only a row the build wrote carries it.
 
 ## The specials block's steps: 16 / 63 / 75 / 136 / 331 / 526 (code + sh2emu, 8 Dec 2026; branch specials-steps)
