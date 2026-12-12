@@ -62,6 +62,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
         if (OPT_CAMPAIGN_SELECT && CAMPSEL_FILE) MEM8(CAMPSEL_CHOICE) = 0;
         *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 2;
         (*(volatile u32 *)0x0605FEA8) = 9999;
+        TITLE_OUT();
         return 0;
       }
       s1st_wait_frames(1);

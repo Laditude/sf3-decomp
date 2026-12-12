@@ -46,6 +46,7 @@ ORIG(0x0605E1A4) undefined4 f_0605E1A4(void)
       if (!bVar1) {
         *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 2;
         (*(volatile u32 *)0x0605FC74) = 9999;
+        TITLE_OUT();
         return 0;
       }
       s1st_wait_frames(((s32)(bVar1)));

@@ -18,6 +18,7 @@
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
 #define RL_DEFINE_NEXT 1
 #include "reserve_next.h"      /* OPT_RESERVES_ALWAYS: the next battle's deployment limit (x002_force_fit_export) */
+#include "title_wait.h"        /* PLATFORM_PC: the title music's end as long as on the discs (x002_title_out) */
 #define BPREP_DEFINE_WANTED 1
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
@@ -1871,6 +1872,24 @@ ORIG(0x0602AEE0) void x002_weather(s32 at)
 #define X002_RELOAD_LIST    GS[0x102]
 #endif
 
+#ifdef PLATFORM_PC
+/* (title_wait.h) the scene after the title: its song waits, the screen black, until the title's music has played and rung out as on the discs */
+u32 pc_title_out;
+static void x002_title_out(void)
+{
+    u32 from = pc_title_out - 1;
+    if (!pc_title_out) return;
+    pc_title_out = 0;
+    if (MEM32(0x060214CC) - from >= TITLE_OUT_SONG) return;     /* (long past: flag 0x11A kept the music) */
+    while (MEM32(0x060214CC) - from < TITLE_OUT_STOP) s1st_wait_frames(1);
+    s1st_sound(0);                          /* (slots 0 and 1 stopped, as the song's own request does) */
+    s1st_sound_pump();
+    while (MEM32(0x060214CC) - from < TITLE_OUT_SONG) s1st_wait_frames(1);
+}
+#else
+#define x002_title_out()    ((void)0)
+#endif
+
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).
  *  - set-up: the scene file caches forgotten, the play-time task off (0x060214C8), 99 at the system bytes +12
  *    (export 8's data), X032 (0x1DE) to 0x06088000 and file 0x1E1 to 0x060C0100 queued, the chapter's file loaded to
@@ -2016,6 +2035,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             x002_flag_clear_stub(0x11A);
         } else {
             s1st_load_wait();
+            x002_title_out();
             s32 song = CFG_HAS_TOWNS ? CFG_TOWN_SONG(row) : *(s16 *)(row + 8);    /* (Unbroken Music: continues in towns) */
             if (!CFG_HAS_TOWNS || song >= 0) s1st_sound(song);
             s1st_sound_pump();
