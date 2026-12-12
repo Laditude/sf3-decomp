@@ -2711,6 +2711,12 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
     MEM32(0x06099E78) = (u32)m;
     while (MEM16(0x0609D264))
         s1st_frame_wait(1);
+#if OPT_ENEMY_LEVELLING
+    w = 0;
+    if (snd != 0x106)
+        x014_anim_wait(m);                                 /* a monster stands still (the owner, 12 Dec 2026): it has no level-up animation, the pick gave another of its own */
+    else {
+#endif
     anim = x014_anim_pick(m, 0x50, 0);
     x014_anim_wait(m);
     x014_anim_play(m, anim);
@@ -2718,6 +2724,9 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
     w = x014_event_first(m, anim, 0) - 10;
     if (w < 0)
         w = 0;
+#if OPT_ENEMY_LEVELLING
+    }
+#endif
     if (m)
         m[0x100] = 1;
     if (m == SIDE0)
