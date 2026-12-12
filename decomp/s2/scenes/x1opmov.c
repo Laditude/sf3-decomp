@@ -1,6 +1,7 @@
 /* X1OPMOV.BIN (S2): the title scene's own code, hand-converted from the disassembly on 22 Nov 2026 as S3's x1opmov.c
  * (same shape: S2's file ids and work addresses). 0x0605E078 and 0x0605E144 are library blocks. */
 #include "scene.h"
+#include "title_wait.h"    /* the PC: the title's loading time, as on the discs */
 #include "ghidra.h"
 #define f_0605E078 sc_opmov_0605E078   /* lib_xdisc.c */
 #define f_0605E144 sc_opmov_0605E144   /* lib_xdisc.c */
@@ -22,6 +23,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
 
   do {
     x002_opening(0);
+    TITLE_WAIT_FROM();
     op_file_load(0x74,0x25e40000);
     op_file_load(0x162,0x6036800);
     op_file_load(0x164,0x603c900);
@@ -38,6 +40,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
     bank_s2_s3_file_load_wait(iVar2,0x2e0000);
     iVar2 = 0;
     x003_text_graphics_load();
+    TITLE_WAIT();
     s1st_task_add(FN(0x0605E144),0x100);
     (*(volatile u32 *)0x0605FEA0) = 10;
     do {

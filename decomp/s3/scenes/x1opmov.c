@@ -1,6 +1,7 @@
 /* X1OPMOV.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "title_wait.h"    /* the PC: the title's loading time, as on the discs */
 #include "campsel.h"       /* OPT_CAMPAIGN_SELECT: Start clears the Campaign select's choice (decomp/s3/campsel.c) */
 #define f_0605E078 sc_opmov_0605E078   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 #define f_0605E144 sc_opmov_0605E144   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
@@ -32,6 +33,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
   (*(volatile u32 *)0x060214C8) = 0;
   do {
     x002_opening(stage);
+    TITLE_WAIT_FROM();
     stage = 0;
     s1st_file_load(0xb2,0x25e40000);
     s1st_file_load(0x1c6,0x6036800);
@@ -49,6 +51,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
     s1st_file_load_wait(iVar2,0x2e0000);
     iVar2 = 0;
     x003_text_graphics_load();
+    TITLE_WAIT();
     s1st_task_add(FN(0x0605E144),0x100);
     (*(volatile u32 *)0x0605FEA8) = 10;
     do {

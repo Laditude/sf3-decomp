@@ -1,6 +1,7 @@
 /* X1OPMOV.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "title_wait.h"    /* the PC: the title's loading time, as on the discs */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -17,6 +18,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
   (*(volatile u32 *)0x060214C8) = 0;
   do {
     x002_opening();
+    TITLE_WAIT_FROM();
     bank_pd_file_load(0x99,0x25e40000);
     bank_pd_file_load(0x189,0x6036800);
     bank_pd_file_load(0x18b,0x603c900);
@@ -33,6 +35,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
     bank_pd_s3_file_load_wait(iVar2,0x2e0000);
     iVar2 = 0;
     x003_text_graphics_load();
+    TITLE_WAIT();
     s1st_task_add(FN(0x0605E144),0x100);
     (*(volatile u32 *)0x0605FEC4) = 10;
     do {

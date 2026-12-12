@@ -1,9 +1,9 @@
 """CHANGING_WEATHER (4 Dec 2026, branch changing-weather; weather.h, catalog tweaks/graphics/changing-weather.json): sh2emu, funcdiff's
 Runner on the real battle state (Work/states 'GS-9203_V1.001 b10.state5'), the switch-off build against the switch-on build. The weather
 byte (event flag byte 0x3E = 0x06030FA0 + 0x3E) is POKED to each value: SYNTHETIC (the game's own roll is case 4).
-Two packed builds under TMP (X002 X013 X014):
-    python -I tools/decomp/build_modules.py --pack --pack-keep --out $TMP/cw/off X002 X013 X014
-    python -I tools/decomp/build_modules.py --pack --pack-keep --opt CHANGING_WEATHER --out $TMP/cw/on X002 X013 X014
+Two packed builds under TMP (X002 X006 X013 X014 X039):
+    python -I tools/decomp/build_modules.py --pack --pack-keep --out $TMP/cw/off X002 X006 X013 X014 X039
+    python -I tools/decomp/build_modules.py --pack --pack-keep --opt CHANGING_WEATHER --out $TMP/cw/on X002 X006 X013 X014 X039
     FIX_OFF=cw/off FIX_ON=cw/on python -I emu/changing_weather_test.py
 Cases:
  1. X014 x014_scenery_init (0x060901BC) on a map with a sky and no snowfall: weather 0 and the indoor values 4-7: the on build writes
@@ -202,6 +202,7 @@ def case6():
         c = Case('X002', 0x0602A000)
         cpu = c.R.c
         gs = cpu.rl(0x0602A054)
+        c.plant(0x060C0100, open(os.path.join(os.environ['TMP'], os.environ.get('FIX_ON', 'fixon'), 'X039.BIN'), 'rb').read())     # x039_weather
         c.plant(WXB, bytes([w0]))
         seen, n = [], [0]
         def scene(cpu, seen=seen, n=n):
