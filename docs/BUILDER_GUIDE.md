@@ -548,7 +548,7 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   to the row before or after at a row's ends): the members the battle would take
   in colour, the others faded, members without HP greyed (they can't be chosen). Where the story decides who fights a
   battle or stays out of it (Scenario 1's battles 25 and 28; Scenario 2's 47, 51, 54-58, 63 and 68), those members are
-  fixed, and Scenario 2's Saraband Prison has no screen. C chooses a member or takes one out, B takes one out; the leader and Gracia stay in (with
+  fixed, and Scenario 2's Saraband Prison has no screen. With **Which battles: Always** (12 Dec 2026) it opens before every battle: also the final ones, every floor of the Ruins, Saraband Prison (its members fixed) and when everyone has a place. C chooses a member or takes one out, B takes one out; the leader and Gracia stay in (with
   Reserves always accessible, every hero). The battle's own limit applies: one more, or Start, asks "Are you ready for
   battle?" ("You still have room in your force." added when you could take more) with the game's own Yes and No icons (from
   your Scenario 3 disc); the buttons are always C, B, A and Start, whatever the game's button settings; Yes starts the battle with your choice,
