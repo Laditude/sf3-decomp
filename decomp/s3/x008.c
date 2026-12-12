@@ -477,35 +477,82 @@ static inline s32 x008_door_wall(s32 x0, s32 z0, s32 x1, s32 z1)
     return 0;
 }
 
+/* (DOOR_B) the door event of step-on cell id (type 2): the first of kind 2 for it whose condition holds, that asks for a
+ * facing (key bits 8-11: 2, or 3 = walked against, as the towns' and houses' doors are) and runs a function; one that
+ * also asks for a side (+2 bit 11: a door opened from both) only when face (the way to the door) is that side. 0 for
+ * none: an event that runs on the step itself, a bell (bits 8-11 = 1) */
+static inline s16 *x008_door_event(s32 id, s32 face)
+{
+    s16 *e = EVENTS;
+    for (; e[0] != -1; e += 6)
+        if ((e[0] & 0xE0F) == 0x202 && (u8)e[1] == id && EVENT_FACING(e[1], face) && *(u32 *)(e + 4) > 0xFFFF
+            && x008_cond(e[2]))
+            return e;
+    return 0;
+}
+
+/* (DOOR_B) the middle (units) of the cells like cell n (the event map's index) within 2 of it: a door's cells */
+static inline void x008_door_middle(s32 n, s32 *x, s32 *z)
+{
+    s32 i, j, cx = n & 63, cz = n >> 6, x0 = cx, x1 = cx, z0 = cz, z1 = cz;
+    for (j = cz - 2; j <= cz + 2; j++)
+        for (i = cx - 2; i <= cx + 2; i++)
+            if ((u32)i <= 63 && (u32)j <= 63 && EVENT_MAP[j * 64 + i] == EVENT_MAP[n]) {
+                if (i < x0)
+                    x0 = i;
+                if (i > x1)
+                    x1 = i;
+                if (j < z0)
+                    z0 = j;
+                if (j > z1)
+                    z1 = j;
+            }
+    *x = (x0 + x1 + 1) << 4;
+    *z = (z0 + z1 + 1) << 4;
+}
+
 /* (DOOR_B; the owner, 12 Dec 2026: "when within 1 tile of a doorway in exploration mode, press 'B' to enter the doorway
  * instead of having to align. In case of multiple doors, just default to the resulting room with the lower ID") B (the
- * cancel mask, GS +0x106; the field has no other use for it) with the leader beside an exit cell: of the event map's
- * exit cells (type 1) among the 8 around the leader's, those no wall parts from the leader's point (to the cell's
- * middle), the lowest exit id; the leader is turned to it (to the direction its exit event asks for, when one does)
- * and the id noted in region word 1 as a step onto the cell would, so the field takes the exit as ever (its event's
- * condition and all) */
+ * cancel mask, GS +0x106; the field has no other use for it) with the leader beside an exit cell (type 1) or on or
+ * beside a door's cell (type 2 with a door event): of the event map's cells around the leader's, those no wall parts
+ * from the leader's point (to the cell's middle), the lowest id. An exit: the leader is turned to it (to the direction
+ * its exit event asks for, when one does) and the id noted in region word 1 as a step onto the cell would, so the field
+ * takes the exit as ever (its event's condition and all). A door: region word 0 = the cell << 4 | the id, for
+ * x008_door_go */
 static inline void x008_door_b(u8 *o)
 {
     s32 x = MEMS32(o + 12) / 0x10000, z = MEMS32(o + 20) / 0x10000, cx = (x >> 5) & 63, cz = (z >> 5) & 63;
-    s32 i, j, c, best = 16, tx = 0, tz = 0;
+    s32 i, j, c, n, best = 16, door = 0, tx = 0, tz = 0, mx, mz;
     s16 *e;
-    if (!((u16)(PAD_PRESSED & MEM16(GS + 0x106))) || ((u32 *)REGIONS)[1])
+    if (!((u16)(PAD_PRESSED & MEM16(GS + 0x106))) || ((u32 *)REGIONS)[1] || ((u32 *)REGIONS)[8])
         return;
     for (j = -1; j <= 1; j++)
         for (i = -1; i <= 1; i++) {
-            if ((!i && !j) || (u32)(cx + i) > 63 || (u32)(cz + j) > 63)
+            if ((u32)(cx + i) > 63 || (u32)(cz + j) > 63)
                 continue;
-            c = EVENT_MAP[(cz + j) * 64 + cx + i];
-            if (c >> 4 != 1 || !(c & 15) || (c & 15) >= best)
+            n = (cz + j) * 64 + cx + i;
+            c = EVENT_MAP[n];
+            if (!(c & 15) || (c & 15) >= best || (c >> 4 != 2 && (c >> 4 != 1 || (!i && !j))))
                 continue;
-            if (x008_door_wall(x, z, ((cx + i) << 5) + 16, ((cz + j) << 5) + 16))
+            if ((i || j) && x008_door_wall(x, z, ((cx + i) << 5) + 16, ((cz + j) << 5) + 16))
                 continue;
+            if (c >> 4 == 2) {
+                x008_door_middle(n, &mx, &mz);
+                if (!x008_door_event(c & 15, (s16)s1st_atan((mz - z) << 16, (mx - x) << 16)))
+                    continue;
+                door = n;
+            } else
+                door = -1;
             best = c & 15;
             tx = ((cx + i) << 5) + 16;
             tz = ((cz + j) << 5) + 16;
         }
     if (best == 16)
         return;
+    if (door >= 0) {
+        ((u32 *)REGIONS)[0] = door << 4 | best;
+        return;
+    }
     MEM16(o + 8) = (s16)s1st_atan((tz - z) << 16, (tx - x) << 16);
     for (e = EVENTS; e[0] != -1; e += 6)
         if ((e[0] & 15) == 1 && (u8)e[1] == best && (e[1] & 0x800)) {
@@ -513,6 +560,60 @@ static inline void x008_door_b(u8 *o)
             break;
         }
     ((u32 *)REGIONS)[1] = best;
+}
+
+/* (DOOR_B) region word 0 from x008_door_b (a door's cell << 4 | id): the leader walks to the door as the player would,
+ * first across until in line with its middle (20 frames at most), then at it in the direction its event asks for until
+ * the walk is blocked as the event wants (30 at most). The leader's script goes on walking (x008_walk), steered by
+ * region word 8 (bit 31 | the heading), so walls and people stop it as ever. At the door: word 0 the id, for
+ * x008_region2; not reached: nothing noted. An exit stepped on (word 1) is taken */
+static inline void x008_door_go(void)
+{
+    u32 *r = (u32 *)REGIONS;
+    u8 *o = UNIT_OBJ[GS[0x100]];
+    s32 code = r[0], id = code & 15, mx, mz, dx, dz, fx, fz, p, d, h, t, lx = 0, lz = 0, across = 1;
+    s16 *e;
+    r[0] = 0;
+    if (!o)
+        return;
+    x008_door_middle(code >> 4, &mx, &mz);
+    dx = mx - MEMS32(o + 12) / 0x10000;
+    dz = mz - MEMS32(o + 20) / 0x10000;
+    e = x008_door_event(id, (s16)s1st_atan(dz << 16, dx << 16));
+    if (!e)
+        return;
+    h = ((e[0] & 0xF000) + 0x1000) >> 13 & 7;                   /* the direction in eighths: 0 +z, 2 +x, 4 -z, 6 -x */
+    fx = h & 3 ? h < 4 ? 1 : -1 : 0;
+    fz = (h + 2) & 3 ? ((h + 2) & 7) < 4 ? 1 : -1 : 0;
+    h = (e[0] & 0xF000) + 0x8000;                               /* (the walk's heading is the facing's opposite) */
+    for (t = 0; t < 30; t++) {
+        if (across) {
+            dx = mx - MEMS32(o + 12) / 0x10000;
+            dz = mz - MEMS32(o + 20) / 0x10000;
+            p = dx * fx + dz * fz;
+            if (fx && fz)
+                p /= 2;
+            dx -= fx * p;
+            dz -= fz * p;
+            if ((dx < 0 ? -dx : dx) + (dz < 0 ? -dz : dz) <= 5 || dx * lx + dz * lz < 0 || t >= 20) {
+                across = 0;
+                t = 0;
+            }
+            lx = dx;
+            lz = dz;
+        }
+        r[8] = 0x80000000 | (u16)(across ? s1st_atan(dz << 16, dx << 16) + 0x8000 : h);
+        s1st_frame_wait(1);
+        if (r[1])
+            break;
+        d = (s16)((e[0] & 0xF000) - MEMS16(o + 8));
+        if (!across && r[0] == id && (d < 0 ? -d : d) <= 0x1FFF && (!(e[0] & 0x100) || (s32)WALK_BLOCKED > 6)) {
+            r[2] = r[3] = r[4] = r[8] = 0;
+            return;
+        }
+        r[0] = 0;
+    }
+    r[0] = r[2] = r[3] = r[4] = r[8] = 0;
 }
 
 ORIG(0x06054914) s32 x008_walk(u8 *o)
@@ -529,6 +630,10 @@ ORIG(0x06054914) s32 x008_walk(u8 *o)
     MEM32(o + 56) = 0x30000;
     if (e)
         e[67] = 1;
+    if (OPT(DOOR_B) && (s32)((u32 *)REGIONS)[8] < 0) {                  /* (x008_door_go steers) */
+        h = (s16)((u32 *)REGIONS)[8];
+        goto steered;
+    }
     if (MEM8(0x06023AC3)) {
         ax = MEM8(0x06023AC1) - 128;
         az = MEM8(0x06023A90) - 128;
@@ -545,6 +650,7 @@ ORIG(0x06054914) s32 x008_walk(u8 *o)
     }
 turned:
     h = (s16)(s1st_atan(MEMS32(CAM_TARGET + 8) - MEMS32(CAM_POS + 8), MEMS32(CAM_TARGET) - MEMS32(CAM_POS)) + h);
+steered:
     flags = 0;
     s1st_15676();
     s1st_055BC(x, y, z);
@@ -851,6 +957,8 @@ ORIG(0x06055380) s32 x008_field(void)
                 break;
             }
             r = (u32 *)REGIONS;
+            if (OPT(DOOR_B) && r[0] > 15)
+                x008_door_go();
             if (r[0]) {
                 x008_region2((s16)r[0]);
                 ((u32 *)REGIONS)[0] = 0;

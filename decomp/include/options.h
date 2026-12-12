@@ -1630,9 +1630,10 @@
 /* B Enters Doors (the owner, 12 Dec 2026: "when within 1 tile of a doorway in exploration mode, press 'B' to enter the
  * doorway instead of having to align. In case of multiple doors, just default to the resulting room with the lower
  * ID"): X008 x008_walk, at its end: B (the cancel mask, unused in the field) with an exit cell among the 8 around the
- * leader's that no wall parts from the leader takes the lowest such exit, the leader turned to it, as a step onto it
- * would (its event's condition and facing as ever). Catalog b-enters-doors (Quality of life). OPT(): a runtime flag
- * on the PC */
+ * leader's, or a door (a step-on cell whose event is walked against, as towns' and houses' doors are) there or under the
+ * leader, that no wall parts from the leader takes the lowest such id: an exit with the leader turned to it, as a step
+ * onto it would; at a door the leader walks into line and against it (x008_door_go), so its event runs as ever. Catalog
+ * b-enters-doors (Quality of life). OPT(): a runtime flag on the PC */
 #ifndef OPT_DOOR_B
 #define OPT_DOOR_B 0
 #endif
