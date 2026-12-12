@@ -8228,3 +8228,44 @@ gives the code block's use.
 - **Why the block drew nothing before.** A special's flow is cmd 27 (`x014_cmd_attack`): `hit_frames` gives the near side's animation its cast moment (+0x40 / +0x42, so +0xEA) and `x014_hit_step` counts its hits (+0xF1). A spell's flow is cmd 22 (`x014_cast`, plays the cast animation 0x40, then the block) and cmd 23 (`x014_hit`, waits for `x014_effect_done`): the cast animation has no event 4 (measured: +0xEA never set, +0xEE every 20 frames as the cast loops), and `ef_hit_task` sets +0xEA where the frame task cannot read it (the flag is cleared before). So E36's shards (`e->cast`) were never drawn, and its hits never counted.
 - **E36's spell step** (`e36_spell_step`, in the dead slot of `e36_cam_view` 0x0604C528 with the switch on; called from `e36_main_task` when `ef_variant > 1`): frame 0 the shards are drawn and sound 0x21B plays; frame 30 the centre moves to the near side's point and the shards start to fall and shrink (the special's first hit event); when the 15-frame shrink is down (frame 44) `x014_effect_done` lets `x014_hit` apply the damage. The frame counter is `E36Vars.unused` (0x0604CA3C, a word the block never used). With the switch off the block compiles to the same bytes (checked: `effects.py build E36`); on, it has 2,028 bytes of slots free.
 - **Seen** (SYNTHETIC: the new block poked into the running image fxv2 and the word 0x8112 written, `D:\SF3Syncunsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the effect ends 82 frames after the start, the target's HP fell 55 to 44. The image proof (`emu/fxl2_play.py`) is queued as `fxl2_play`.
+
+## Instant Kill's break, the defeat's vanishing, Polygon Defeat (code + Beetle, 6 Dec 2026, branch polygon-defeat, gt1; the owner's GT1)
+
+- **Instant Kill breaks its target in EFFECT.BIN block 17** (effect type 28; `decomp/s3/effect/e17.c`; also Destruction and Blood
+  Sucker, `ef_variant` 1 and 3). `e17_start` 0x0604B7A8 waits for the near side's hit (`ef_hit_wait`) and keeps the far side's model
+  data (`ef_far_away`); Instant Kill turns the scene's light black. `e17_main_task` 0x0604B918: at the hit that ends the near side's
+  animation (hits counted against `x014_hit_count`) with the far side's HP (+0x19E) at 0 or less, the target is measured once
+  (`e17_model_draw` 0x0604B65C pass 0 under the unit matrix: `e17_part_draw` 0x0604B2A8 walks X014's part tree as `x014_part_draw`
+  does and keeps each part's matrix in the model and the centre of its objects' box, `e17_obj_box` 0x0604B224; 128 parts at most),
+  hidden (+0x106 = 0) and kept from falling (+0x1A5 = 1); `e17_fly_init` 0x0604B80C gives each part a speed of 4.0 along its centre
+  from the model's origin and a random spin of up to 0.1 turn a frame on each axis. Each frame after: every part drawn on its own (the
+  model's placement, the part's matrix, then its offset, turn z / y / x and scale about its centre, under the model's lights) and moved:
+  x and z speeds x 0.95, scale x 0.99, above the floor 0.3 a frame faster down, on it bounced back at half speed (0 below 0.5) with the
+  spin halved, until it lies still. `e17_end` 0x0604BDEC waits until no part moves (the scene is as long as the parts take to settle);
+  a broken target's model stays hidden. Nothing of the break is X014's: the polygons drawn are the model's own lists, with
+  `sgl_gour_draw` and the model's ramps.
+- **The ordinary defeat** is X014's fall, a status effect (the 32 records of 40 bytes at *0x0609A550 = 0x060B3B00; `x014_fx_step`
+  0x060985A0 calls each record's step (+4) with (record, model) every frame, +8 its state, +0xE its frames). `x014_fall_start`
+  0x06097DBC starts `x014_fall_step` 0x06097C44 for every way a unit can reach 0 HP in a combat scene: the hit's frame
+  (`x014_hit_step` 0x06090F5C, command 27's loop: `x014_hit_end` 0x06090E08 for the side hit, attacks and counters alike, and the
+  other side when its own HP is gone), the scene script's command 26 (`x014_cmd_effect_wait` 0x0608BF4C: spells' and specials'
+  effects, waited up to 300 frames) and command 27's specials 0xD7 / 0xE0 (`x014_cmd_attack` 0x0608B32C: the right side). The fall's states: 1 the fall animation's events played out (16 with an event 8, else 20
+  frames), 2-3 animation 0xE0 if the model has one, 4 until the model is low enough (y above -5, for flyers) or 60 frames, 5 every other
+  effect of the model ended (`x014_fx_end_all`), sound 0x24A, `x014_vanish_start` 0x06097BE0, 6 the fall ends with the vanishing, the
+  model hidden (+0x106 = 0) and 0x0609D107 cleared (the scene waits on it). The vanishing (`x014_vanish_step` 0x06097B74 through
+  `x014_model_items_placed` and the part callback `x014_vanish_cb` 0x06097B00 / `x014_vanish_list`): a plane from the model's point 2
+  less its half-height (+0x1AC) rising a sixteenth of the half-height a frame; each polygon whose point lies past it is dropped (its
+  attribute byte +1 = 127), one in the band below it drawn as mesh (attribute bit 0x100); it ends when no polygon is left: 33-35 frames.
+- **Polygon Defeat** (`OPT_POLYGON_DEFEAT`, `decomp/include/polygon_defeat.h`; the builder's Death Fade, style Gibs: catalog features/quality-of-life/death-fade.json) breaks a
+  defeated enemy's model as block 17 does, at the fall's step 5 in the vanishing's place: one hook covers attacks, counters, spells
+  and specials, on S1 / S2 / S3 / PD alike (one engine). `x014_pd_start` measures the model in its pose then (`x014_pd_measure`,
+  `x014_pd_rec`: block 17's numbers), hides it and starts the status effect `x014_pd_step` (the parts drawn by `x014_pd_draw` under the
+  model's own lights, as `x014_model_render` lights it, moved by `x014_pd_move`). The fall ends after PD_SETTLE (34) frames, the
+  vanishing's own length, or when no part moves; the parts go on moving and showing until the model is freed or the scene ends. The
+  vanishing as before for the player's units (+0x44 below 0x80: the owner's note is about enemies), a model already hidden, a model of
+  more than 64 parts (none on the four discs: the largest combat model has 58 part records), and while another model is breaking in
+  the same scene (one set of records). Polygons: the model's own lists, so a broken model costs what it cost whole (the 512-polygon
+  defender limit and the scene's budget are unchanged); the parts shrink to 0.99 a frame. RAM: the records (64 x 104 bytes and 64 bytes
+  of variables) at 0x060B2000-0x060B3A3F, the battle map's height map, unused during a combat scene (RAM_SLACK.md; `emu/polygon_defeat_watch.py`,
+  `emu/polygon_defeat_poison.py`); no cartridge. Code: six functions, 1,736 bytes of X014; the packed X014 has no room for them (4,542
+  bytes free in parts of 112 at most), so with the switch on X014 is relinked, as the Definitive's switches already make it.

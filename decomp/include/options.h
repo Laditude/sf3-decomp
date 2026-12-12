@@ -581,6 +581,14 @@
 #define OPT_CHANGING_WEATHER 0
 #endif
 
+/* Polygon Defeat (a graphics tweak, 6 Dec 2026; the owner's GT1; polygon_defeat.h, catalog features/quality-of-life/death-fade.json, style Gibs): a
+ * defeated enemy's model in a combat scene falls apart into its parts as Jubei's Instant Kill breaks its target (EFFECT.BIN block 17),
+ * in place of the vanishing that ends its fall (X014 x014_fall_step: x014_pd_start, x014_pd_step and their helpers); the player's
+ * units vanish as before. In no preset */
+#ifndef OPT_POLYGON_DEFEAT
+#define OPT_POLYGON_DEFEAT 0
+#endif
+
 /* Extended monster list (the Extension, docs/WIDE_MONSTER_IDS.md): monster ids past 255 (the user's size: 1024). The unit
  * record's free halfword +0x72 holds the monster's base type id and +0x78 stays the legacy id every class rule, special
  * case and scene compare reads; the stats rows, names, looks, sounds, portraits and categories are read by type through a

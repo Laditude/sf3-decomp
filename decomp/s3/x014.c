@@ -14,6 +14,7 @@
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (the level-up message) */
 #include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the entry fade-in's length (COMBAT_FADE) */
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW) and its tints */
+#include "polygon_defeat.h" /* OPT_POLYGON_DEFEAT: the break's records (PD_AT) */
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
@@ -8303,10 +8304,230 @@ ORIG(0x06097BE0) u8 *x014_vanish_start(u8 *m)
     return fx;
 }
 
+#if OPT_POLYGON_DEFEAT
+/* ---- option POLYGON_DEFEAT (polygon_defeat.h; the owner's GT1, 6 Dec 2026): a defeated model falls apart into its parts as Jubei's
+ * Instant Kill breaks its target (EFFECT.BIN block 17: e17_part_draw, e17_fly_init and e17_main_task's flight, the same numbers), in
+ * place of the vanishing. Six HELPERs in dead slot tails (x014_model_step's, x014_anim_step's, x014_ribbon_step's, x014_cam_fit's,
+ * x014_floor_colours' and x014_events_clear's); the parts' records at PD_AT (the combat scene's free work RAM: docs/RAM_SLACK.md) */
+
+/* a part's record filled when the model is measured (the part's placement on the matrix, under the unit matrix): that matrix (the
+ * part's in the model), the centre of its objects' box (block 17's e17_obj_box), that centre's height in the model, a speed of 4.0
+ * out along it from the model's origin and a spin of up to 0.1 turn either way on each axis at random (e17_fly_init); scale 1.0, or
+ * 0 for a part the model would not show (hide: a zero scale on its way), never drawn */
+HELPER(0x0609783C)
+ORIG(0x0609783C) void x014_pd_rec(PdPart *r, u8 *n, s32 hide)
+{
+    PdVars *v = PD_V;
+    u8 *it;
+    s32 w[3], s;
+    s32 (*p)[3];
+    u32 i, k;
+    s1st_0A274(r->mtx);
+    for (k = 0; k < 3; k++) {
+        v->lo[k] = 0x27100000;
+        v->hi[k] = -0x27100000;
+    }
+    for (it = (u8 *)MEM32(n + 12); it; it = (u8 *)MEM32(it + 8))
+        if (MEM32(it + 4))
+            for (i = 0, p = (s32 (*)[3])MEM32(MEM32(it + 4)); i < MEM32(MEM32(it + 4) + 4); i++, p++)
+                for (k = 0; k < 3; k++) {
+                    if (v->hi[k] < (*p)[k])
+                        v->hi[k] = (*p)[k];
+                    if (v->lo[k] > (*p)[k])
+                        v->lo[k] = (*p)[k];
+                }
+    for (k = 0; k < 3; k++) {
+        r->mid[k] = (v->hi[k] + v->lo[k]) / 2;
+        r->pos[k] = 0;
+        r->ang[k] = 0;
+    }
+    s1st_13224((u32)r->mid, w);
+    r->wy = w[1];
+    s = s1st_divfx(s1st_sqrtfx(s1st_mulfx(w[0], w[0]) + s1st_mulfx(w[1], w[1]) + s1st_mulfx(w[2], w[2])), 0x40000);
+    for (k = 0; k < 3; k++) {
+        r->v[k] = s1st_mulfx(w[k], s);
+        r->spin[k] = s1st_mulfx(0x1999, s1st_rand16() - 0x8000);
+    }
+    r->scale = hide ? 0 : 0x10000;
+}
+
+/* a part and its later siblings measured, each with its children, each part taking the next record (every part, whatever its
+ * scale, so that the records stay in step with the drawing whatever the model's animation does later; past PD_MAX only counted):
+ * its placement as x014_part_draw makes it (+0x10 position, +0x60 turn, +0x38 scale), its record (x014_pd_rec) */
+HELPER(0x060955B8)
+ORIG(0x060955B8) void x014_pd_measure(u8 *n, s32 hide)
+{
+    PdVars *v = PD_V;
+    s32 mtx[12], own;
+    for (; n; n = (u8 *)MEM32(n + 8)) {
+        own = hide || !MEM32(n + 56) || !MEM32(n + 60) || !MEM32(n + 64);
+        s1st_15620();
+        s1st_142CC(MEM32(n + 16), MEM32(n + 20), MEM32(n + 24));
+        x014_quat_matrix(n + 96, mtx);
+        s1st_C7F0(mtx);
+        s1st_156F0(MEM32(n + 56), MEM32(n + 60), MEM32(n + 64));
+        if (v->n < PD_MAX)
+            x014_pd_rec(&PD_PARTS[v->n], n, own);
+        v->n++;
+        if (MEM32(n + 4))
+            x014_pd_measure((u8 *)MEM32(n + 4), own);
+        s1st_15650();
+    }
+}
+
+/* a part and its later siblings drawn, each with its children, under the model's placement: the record's offset, matrix, turn
+ * (z, y, x) and scale about its centre, then its items as x014_part_draw draws them (polygon lists 0 and 0x80 lit by +1, table 2
+ * by the light itself; placed items 48 and 0x81 not with +0x108; no point kept) */
+HELPER(0x06095160)
+ORIG(0x06095160) void x014_pd_draw(u8 *n)
+{
+    PdVars *v = PD_V;
+    PdPart *r;
+    u8 *it;
+    s32 mtx[12];
+    u32 c, list;
+    for (; n; n = (u8 *)MEM32(n + 8)) {
+        r = &PD_PARTS[v->n++];
+        if (r->scale) {
+            s1st_15620();
+            s1st_055BC(r->pos[0], r->pos[1], r->pos[2]);
+            s1st_C7F0(r->mtx);
+            s1st_055BC(r->mid[0], r->mid[1], r->mid[2]);
+            s1st_09B54(r->ang[2]);
+            s1st_09ADC(r->ang[1]);
+            s1st_09A64(r->ang[0]);
+            s1st_156F0(r->scale, r->scale, r->scale);
+            s1st_055BC(-r->mid[0], -r->mid[1], -r->mid[2]);
+            for (it = (u8 *)MEM32(n + 12); it; it = (u8 *)MEM32(it + 8)) {
+                c = it[0];
+                list = MEM32(it + 4);
+                if (!list || ((c == 48 || c == 0x81) && v->model[0x108]))
+                    continue;
+                s1st_15620();
+                if (c != 0 && c != 0x80) {
+                    s1st_142CC(MEM32(it + 12), MEM32(it + 16), MEM32(it + 20));
+                    if (c == 48 || c == 0x81) {
+                        x014_quat_matrix(it + 24, mtx);
+                        s1st_C7F0(mtx);
+                        s1st_156F0(MEM32(it + 40), MEM32(it + 44), MEM32(it + 48));
+                    }
+                }
+                s1st_13424(x014_ramp_of((s8)it[1]));
+                s1st_13374(list, (u32)((c == 0 || c == 0x80) && (s8)it[1] == 2 ? v->light : v->light_s));
+                s1st_15650();
+            }
+            s1st_15650();
+        }
+        if (MEM32(n + 4))
+            x014_pd_draw((u8 *)MEM32(n + 4));
+    }
+}
+
+/* the parts moved a frame as block 17 moves them: each flies on, slows to 0.95 a frame in x and z, turns, shrinks to 0.99 a frame,
+ * falls 0.3 a frame faster above the floor, on it bounces back at half its speed (stopped below 0.5) with its spin halved, until it
+ * lies still (spin 0); 1 while one falls or bounces */
+HELPER(0x060927A4)
+ORIG(0x060927A4) s32 x014_pd_move(void)
+{
+    PdPart *r = PD_PARTS;
+    s32 i, k, a, moving = 0;
+    for (i = 0; i < PD_V->n; i++, r++) {
+        for (k = 0; k < 3; k++) {
+            r->pos[k] += r->v[k];
+            r->ang[k] += r->spin[k];
+        }
+        r->v[0] = s1st_mulfx(r->v[0], 0xF333);
+        r->v[2] = s1st_mulfx(r->v[2], 0xF333);
+        r->scale = s1st_mulfx(r->scale, 0xFD70);
+        if (r->pos[1] + r->wy < 0) {
+            r->v[1] += 0x4CCC;
+            moving = 1;
+        } else if (r->v[1] <= 0) {
+            r->pos[1] = -r->wy;
+            r->spin[0] = r->spin[1] = r->spin[2] = 0;
+        } else {
+            moving = 1;
+            a = r->v[1] < 0 ? -r->v[1] : r->v[1];
+            if (a <= 0x7FFF)
+                r->v[1] = 0;
+            r->v[1] = -r->v[1] / 2;
+            for (k = 0; k < 3; k++)
+                r->spin[k] /= 2;
+        }
+    }
+    return moving;
+}
+
+/* the breaking model's frame (a status effect's step; its record's +PD_DONE set once it has settled): the parts drawn under the
+ * scene's camera (0x06023A60) and the model's placement, lit as x014_model_draw and x014_model_render light the model (its pulse
+ * ramp, the light 0x0609D350 through the camera over its scale, table 2 the light itself; unit 38's from straight above), then
+ * moved (x014_pd_move). Settled when no part falls or bounces, or after PD_SETTLE frames: the fall goes on (x014_fall_step); the
+ * parts are drawn until the model is freed (x014_model_free ends its effects) or the scene ends */
+HELPER(0x06099C84)
+ORIG(0x06099C84) void x014_pd_step(u8 *fx, u8 *m)
+{
+    PdVars *v = PD_V;
+    s32 l[3], lv[3], k;
+    s1st_1342A((u16)x014_pulse_colour(MEMS16(m + 0x116)));
+    s1st_15620();
+    s1st_CC60(0x06023A60);
+    for (k = 0; k < 3; k++)
+        l[k] = MEM32(0x0609D350 + 4 * k);
+    s1st_E914((u32)l, lv);
+    for (k = 0; k < 3; k++) {
+        v->light_s[k] = s1st_divfx(MEM32(m + 44 + 4 * k), lv[k]);
+        v->light[k] = l[k];
+    }
+    if (WIDE_3D_ON)
+        v->light[0] = (s32)(((long long)l[0] * WIDE_X) >> 16);
+    if (MEMS16(m + 68) == 38) {
+        l[0] = l[1] = 0;
+        l[2] = 0xFFFF0000;
+        s1st_E914((u32)l, v->light);
+    }
+    s1st_09CC8(v->light_s);
+    x014_model_matrix(m);
+    v->n = 0;
+    v->model = m;
+    x014_pd_draw((u8 *)MEM32(m + 16));
+    s1st_15650();
+    if (!x014_pd_move() || MEMS16(fx + 14) >= PD_SETTLE)
+        fx[PD_DONE] = 1;
+}
+
+/* a defeated model's break started in place of its vanishing (x014_fall_step's step 5): the model measured in its pose now, hidden
+ * (+0x106) and given the step x014_pd_step; its record. The vanishing instead (x014_vanish_start) for one of the player's units
+ * (+0x44 the unit: the owner's note asks it of the enemies, monsters 0x80-0xBB), a model already hidden, while another model is
+ * breaking (one set of records), or for one of more than PD_MAX parts */
+HELPER(0x06093188)
+ORIG(0x06093188) u8 *x014_pd_start(u8 *m)
+{
+    PdVars *v = PD_V;
+    u8 *r = (u8 *)MEM32(0x0609A550);
+    s32 i;
+    if (!m || MEMS16(m + 0x44) < 0x80 || !m[0x106] || !MEM32(m + 16))
+        return x014_vanish_start(m);
+    for (i = 0; i <= 31; i++, r += 40)
+        if (MEM32(r + 4) == (u32)FN(0x06099C84))         /* x014_pd_step */
+            return x014_vanish_start(m);
+    v->n = 0;
+    s1st_15676();
+    x014_pd_measure((u8 *)MEM32(m + 16), 0);
+    s1st_15650();
+    if (v->n > PD_MAX)
+        return x014_vanish_start(m);
+    r = x014_fx_attach(m, FN(0x06099C84));              /* x014_pd_step */
+    if (r)
+        m[0x106] = 0;
+    return r;
+}
+#endif
+
 /* a model's fall (a status effect's step, its record: +8 the step, +0xE its frames, +0x20 the vanishing): 1 its fall
  * animation's events played out (16 with an event 8; else after 20 frames the rest), then animation 0xE0 if it has
  * one (2, 3: started and played out), 4 until it is low enough (y above -5) or 60 frames, 5 the vanishing started
- * (sound 0x24A; none: the effect ends), 6 ended with it, the model hidden (+0x106) */
+ * (sound 0x24A; none: the effect ends), 6 ended with it, the model hidden (+0x106). POLYGON_DEFEAT: 5 the break
+ * (x014_pd_start) in the vanishing's place, 6 ended when the break has settled */
 ORIG(0x06097C44) void x014_fall_step(u8 *fx, u8 *m)
 {
     s16 s;
@@ -8345,12 +8566,21 @@ ORIG(0x06097C44) void x014_fall_step(u8 *fx, u8 *m)
         x014_fx_end_all(m, 0);
         MEM32(fx + 4) = 0x06097C44;
         s1st_sound(0x24A);
+#if OPT_POLYGON_DEFEAT
+        MEM32(fx + 32) = (u32)x014_pd_start(m);     /* the break in its place (the vanishing when it can't) */
+#else
         MEM32(fx + 32) = (u32)x014_vanish_start(m);
+#endif
         MEM16(fx + 8) = MEM16(fx + 8) + 1;
         if (!MEM32(fx + 32))
             x014_fx_end((u32)fx);
     } else if (s == 6) {
+#if OPT_POLYGON_DEFEAT
+        /* a break's record ends only with the model or the scene: its PD_DONE byte (the vanishing's record never sets it) */
+        if (MEM32(fx + 32) && (!MEM32(MEM32(fx + 32) + 4) || MEM8(MEM32(fx + 32) + PD_DONE))) {
+#else
         if (MEM32(fx + 32) && !MEM32(MEM32(fx + 32) + 4)) {
+#endif
             x014_fx_end((u32)fx);
             if (m)
                 m[0x106] = 0;
