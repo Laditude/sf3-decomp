@@ -94,7 +94,7 @@ assert len(pcr) == 25 and not any(r.get('placeholder_default') for r in pcr.valu
 KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_menu': 'audio.vol_menu', 'vol_battle': 'audio.vol_battle', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
         'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
         'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate',
-        'text_font': 'text.font'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel)
+        'sprite_outlines': 'video.sprite_outlines', 'text_font': 'text.font'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel; 12 Dec: 3 Japanese English, 4 Japanese English Smooth)
 assert {k: r['pc_key'] for k, r in pcr.items() if r.get('pc_key')} == KEYS
 assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts') if pcr[k].get('pc_key')], 'no ini key yet'
 assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'prompts', 'sound_test'], 'In development on PC'
