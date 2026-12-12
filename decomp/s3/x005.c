@@ -446,6 +446,7 @@ ORIG(0x0603CCCC) void x005_instance_draw(u8 *s, s32 angle)
                 s1st_debug_print(0x0603CCC0, 10, 10);
             else
                 s1st_decompress2((u32)fr, 0x060B0000);
+            PC_SPRITE_TEX(MEMS16(s + 34), 0x060B0000, MEM16(s + 52), MEM16(s + 54));
             s1st_handle_layout(MEMS16(s + 32), MEM16(s + 52), MEM16(s + 54), 1, 0x060B0000, 16);
             MEM32(FRAMES_UPLOADED) = MEM32(FRAMES_UPLOADED) + 1;
         }

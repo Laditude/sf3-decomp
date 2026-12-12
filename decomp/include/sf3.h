@@ -59,8 +59,14 @@ void sf3_pc_trap(u32 n);
  * texture as an icon wherever it is drawn (SF3PC runtime/app/iconpack.cpp); the Saturn does nothing (no code). */
 void sf3_pc_icon_tex(u32 src, s32 w, s32 h);
 #define PC_ICON_TEX(src, w, h) sf3_pc_icon_tex((u32)(src), (s32)(w), (s32)(h))
+/* PC_SPRITE_TEX(id, src, w, h): a frame of character sprite set id (w x h 16-bit dots at Saturn address src), just decompressed, is about
+ * to be uploaded (X005 x005_instance_draw: the figures on maps and in battles). The PC notes it, so its renderer can smooth the sprite's
+ * outline (the owner, 12 Dec 2026: "smooth only the outline of sprites", character sprites only; SF3PC runtime/app/spriteedge.cpp) */
+void sf3_pc_sprite_tex(s32 id, u32 src, s32 w, s32 h);
+#define PC_SPRITE_TEX(id, src, w, h) sf3_pc_sprite_tex((s32)(id), (u32)(src), (s32)(w), (s32)(h))
 #else
 #define PC_ICON_TEX(src, w, h) ((void)0)
+#define PC_SPRITE_TEX(id, src, w, h) ((void)0)
 #define SF3_SR_GET(v)       __asm__ volatile("stc sr,%0" : "=r"(v))
 #define SF3_SR_SET(v)       __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
 #define SF3_SR_GET_MEM(v)   __asm__ volatile("stc sr,%0" : "=r"(v) : : "memory")
