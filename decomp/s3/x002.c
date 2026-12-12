@@ -1813,20 +1813,20 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
     }
     x002_record(32)[0x96] = 0;
     if (!BANK_PD_IMPORT && x002_flag_stub(0x81B)) x002_nibble_set(42 * 4, 0);
+#if OPT_ROGAN_JOINS
+    for (i = 0; i < 42; i++) {
+        if (i == 40) {                          /* RG2 B: Rogan (41), when a carried game holds him in a force, gets the same treatment as 0-39 */
+            if (BANK_PD_IMPORT || !x002_nibble(41 * 4)) break;
+            i = 41;                             /* (in the loop, not a copy of its body: X002 has no room to spare) */
+        }
+#else
     for (i = 0; i < 40; i++) {
+#endif
         r = x002_record(i);
         if (*(s16 *)(r + 0x82) <= 0) x002_flag_set_stub(0xE00 + i);
         *(s16 *)(r + 0x82) = *(s16 *)(r + 0x10);
         r[0x97] = 0;
     }
-#if OPT_ROGAN_JOINS
-    if (!BANK_PD_IMPORT && x002_nibble(41 * 4)) {   /* RG2 B: Rogan (41), when a carried game holds him in a force, gets the same treatment as 0-39 above */
-        r = x002_record(41);
-        if (*(s16 *)(r + 0x82) <= 0) x002_flag_set_stub(0xE00 + 41);
-        *(s16 *)(r + 0x82) = *(s16 *)(r + 0x10);
-        r[0x97] = 0;
-    }
-#endif
 #if OPT_POISON_ELEMENT
     x002_poison_fill();                         /* (the carried characters' Poison resistance: x002_load's) */
 #endif
@@ -1852,10 +1852,20 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 static inline s32 x002_bprep_wanted(u32 bank)
 {
     s32 g = GS[0x102], b = *(s16 *)(GS + 0x18);
-    /* BP6 / BP7 (battle_prep.h): the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the
-     * setting "none" no longer opens it before finals) */
-    if (BPREP_DUNGEON(bank & 3, b) || BPREP_FINAL(bank & 3, b)) return 0;
-    if ((bank & 3) == 3 || BPREP_LOCKED(bank & 3, b)) return 1;
+    /* BP6 / BP7: the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the setting
+     * "none" no longer opens it before finals). These are battle_prep.h's lists, BPREP_DUNGEON and BPREP_FINAL (0) before
+     * BPREP_LOCKED (1), written short as the all-in-one's X002 has no room (12 Dec 2026: 60 bytes over with Rogan's carry and the
+     * lists as they stand there): S3's final and dungeon battles are S2's + 40. A change to one of the lists is a change here */
+    u32 k = bank & 3;
+    if (k == 3) return 1;
+    if (k == 1) {
+        if ((u32)(b - 28) < 2) return 0;
+        if ((u32)(b - 25) < 3) return 1;
+    } else {
+        s32 c = k ? b : b - 40;
+        if ((u32)(c - 68) < 12 && c != 70) return 0;
+        if (k && (u32)(b - 47) < 21) return 1;
+    }
     if (g < 1 || g > 4) return 0;
     s32 slots = bprep_slots_for(g, b, g);
     return x002_members_stub(0, 0) > slots;
