@@ -16,7 +16,9 @@
 #include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
-#include "reserve_limits.h"    /* OPT_RESERVES_ALWAYS: the deployment limits (x002_force_fit_export) */
+#define RL_DEFINE_NEXT 1
+#include "reserve_next.h"      /* OPT_RESERVES_ALWAYS: the next battle's deployment limit (x002_force_fit_export) */
+#define BPREP_DEFINE_WANTED 1
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
@@ -287,31 +289,19 @@ ORIG(0x0602A784) s32 x002_reserve_enter(u32 id)
 
 /* export 26: 0x0602A840. OPT_RESERVES_ALWAYS (Reserves always accessible): 12 asked (the HQ's party screen, X026 export
  * 0; the scenes' resize after a member leaves) is the deployment limit of the next battle the story's flags lead to (the
- * user, round 41, R2 a): in the active bank's opening run of battles below 12 (reserve_limits.h,
- * tools/decomp/gen_reserve_limits.py; the PD and other banks have none), the first whose won flag (0x380 + id) is clear;
- * 12 when every one is won, or when the controlled force (game state +0x102) is not the scenario's own group. 0x100 + n
- * is exactly n (X012's battle start); 0x200 returns that limit and moves nobody (exports 23, 24). (The run is picked by
- * compares in this function itself, with switch conversion off: a table in .rodata the hybrid linker refuses) */
+ * user, round 41, R2 a; reserve_next.h). 0x100 + n
+ * is exactly n (X012's battle start); 0x200 returns that limit and moves nobody (exports 23, 24). */
+#if defined(PLATFORM_PC) || !OPT_RESERVES_ALWAYS
+static inline s32 x002_reserve_next(u32 bank) { return reserve_next(bank); }
+#else
+#define x002_reserve_next(bank) CALLF(RL_AT_NEXT, s32, (u32))(bank)      /* X039's x039_reserve_next */
+#endif
 __attribute__((optimize("no-optimize-sibling-calls", "no-tree-switch-conversion", "no-jump-tables")))   /* a call, as the original's (callsets.py) */
 ORIG(0x0602A7B4) s32 x002_force_fit_export(s32 want)
 {
     if (OPT(RESERVES_ALWAYS)) {
         if (want == 12 || want == 0x200) {
-            u32 bank = BANK_ACTIVE, first, grp, n, w, w1, i;
-            s32 lim = 12;
-            if (bank == 0) first = RL_FIRST_0, grp = RL_GROUP_0, n = RL_N_0, w = RL_W0_0, w1 = RL_W1_0;
-            else if (bank == 1) first = RL_FIRST_1, grp = RL_GROUP_1, n = RL_N_1, w = RL_W0_1, w1 = RL_W1_1;
-            else if (bank == 2) first = RL_FIRST_2, grp = RL_GROUP_2, n = RL_N_2, w = RL_W0_2, w1 = RL_W1_2;
-            else n = 0, first = grp = w = w1 = 0;
-            if (GS[0x102] != grp) n = 0;
-            for (i = 0; i < n; i++) {
-                if (i == 8) w = w1;
-                if (!x002_flag(0x380 + first + i)) {
-                    lim = w & 15;
-                    break;
-                }
-                w >>= 4;
-            }
+            s32 lim = x002_reserve_next(BANK_ACTIVE);
             if (want == 0x200) return lim;
             want = lim;
         }
@@ -1848,33 +1838,13 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 #define s1st_load_now    CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file read now (id, to, offset,
                                                                                    bytes) */
 
-/* OPT_BATTLE_PREP, round 54 (the user: the screen "should only load when there are more members in the force than there
- * are deployment slots"): whether this battle's screen is read at all. The bank's own PD picture, as before; the battles
- * with story locks (BPREP_LOCKED: a lock can add a member who fights or lower the limit) read the overlay, which counts
- * them exactly; otherwise the force's members (active and reserve, all of them: X002 has no room to look at their HP, which
- * the overlay counts) must outnumber the battle's slots (bprep_slots, as X012 counts them), else nothing is read and the
- * battle starts as with the switch off. No force: the overlay would return as well */
-static inline s32 x002_bprep_wanted(u32 bank)
-{
-    s32 g = GS[0x102], b = *(s16 *)(GS + 0x18);
-    /* BP6 / BP7: the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the setting
-     * "none" no longer opens it before finals). These are battle_prep.h's lists, BPREP_DUNGEON and BPREP_FINAL (0) before
-     * BPREP_LOCKED (1), written short as the all-in-one's X002 has no room (12 Dec 2026: 60 bytes over with Rogan's carry and the
-     * lists as they stand there): S3's final and dungeon battles are S2's + 40. A change to one of the lists is a change here */
-    u32 k = bank & 3;
-    if (k == 3) return 1;
-    if (k == 1) {
-        if ((u32)(b - 28) < 2) return 0;
-        if ((u32)(b - 25) < 3) return 1;
-    } else {
-        s32 c = k ? b : b - 40;
-        if ((u32)(c - 68) < 12 && c != 70) return 0;
-        if (k && (u32)(b - 47) < 21) return 1;
-    }
-    if (g < 1 || g > 4) return 0;
-    s32 slots = bprep_slots_for(g, b, g);
-    return x002_members_stub(0, 0) > slots;
-}
+/* OPT_BATTLE_PREP: whether this battle's screen is read at all (battle_prep.h bprep_wanted). The Saturn's copy is X039's
+ * x039_bprep_wanted, called by address (12 Dec 2026: X002 had no room for it beside Rogan Joins in the all-in-one and Scenario 2) */
+#ifdef PLATFORM_PC
+static inline s32 x002_bprep_wanted(u32 bank) { return bprep_wanted(bank); }
+#else
+#define x002_bprep_wanted(bank) CALLF(BPREP_AT_WANTED, s32, (u32))(bank)
+#endif
 
 #if OPT_CHANGING_WEATHER && defined(PLATFORM_PC)
 /* option CHANGING_WEATHER, SELECT_WEATHER (weather.h wx_set), called from x002_main. The Saturn's copy is X039's x039_weather, called by

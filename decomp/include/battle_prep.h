@@ -131,8 +131,7 @@ typedef struct {
  * and 228)"): the final battles, in the scenario's own numbering (the scene table's battle id, game state +0x18): S1 28 and 29
  * (X1BTL128 and 129, The Titan of Aspia, two parts), S2 68 and 69 (X1BTL228 Anafect West Plains with its second front, and
  * 229 Edmund's camp, S2's final battle in docs/S2_BATTLE_RULES.md), S3 108 and 109 (X1BTL328, the three-force battle, and
- * 329, Julian's penultimate and final). They never have a screen (round 99, BPR2 B, whatever OPT_BATTLE_PREP_PARTS says). X002 tests this list,
- * BPREP_DUNGEON and BPREP_LOCKED in a shorter form (x002_bprep_wanted: no room there): change both together */
+ * 329, Julian's penultimate and final). They never have a screen (round 99, BPR2 B, whatever OPT_BATTLE_PREP_PARTS says). Range compares only (see BPREP_LOCKED) */
 #define BPREP_FINAL(bank, b) (((bank) == 1 && (b) >= 28 && (b) <= 29) || ((bank) == 2 && (b) >= 68 && (b) <= 69) \
                               || ((bank) == 0 && (b) >= 108 && (b) <= 109))
 
@@ -176,5 +175,28 @@ static inline s32 bprep_slots(s32 g)
     u8 *gs = (u8 *)MEM32(0x0602A054);
     return bprep_slots_for(g, MEMS16(gs + 0x18), gs[0x102]);
 }
+
+#define BPREP_AT_WANTED     0x060C3EF8      /* X039's x039_bprep_wanted (tools/decomp/x039_map.json holds it) */
+#ifdef BPREP_DEFINE_WANTED
+/* OPT_BATTLE_PREP, round 54 (the user: the screen "should only load when there are more members in the force than there
+ * are deployment slots"): whether this battle's screen is read at all (X002's x002_bprep_wanted on the PC, X039's x039_bprep_wanted on
+ * the Saturn). The bank's own PD picture, as before; the battles
+ * with story locks (BPREP_LOCKED: a lock can add a member who fights or lower the limit) read the overlay, which counts
+ * them exactly; otherwise the force's members (active and reserve, all of them: their HP is not looked at here, which
+ * the overlay counts) must outnumber the battle's slots (bprep_slots, as X012 counts them), else nothing is read and the
+ * battle starts as with the switch off. No force: the overlay would return as well */
+static inline __attribute__((always_inline)) s32 bprep_wanted(u32 bank)
+{
+    u8 *gs = (u8 *)MEM32(0x0602A054);
+    s32 g = gs[0x102], b = MEMS16(gs + 0x18);
+    /* BP6 / BP7: the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the
+     * setting "none" no longer opens it before finals) */
+    if (BPREP_DUNGEON(bank & 3, b) || BPREP_FINAL(bank & 3, b)) return 0;
+    if ((bank & 3) == 3 || BPREP_LOCKED(bank & 3, b)) return 1;
+    if (g < 1 || g > 4) return 0;
+    s32 slots = bprep_slots_for(g, b, g);
+    return CALLF(0x0602A0F0, s32, (s32, s16 *))(0, 0) > slots;       /* (X002 export 20, x002_members) */
+}
+#endif
 
 #endif

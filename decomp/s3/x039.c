@@ -774,6 +774,20 @@ ORIG(0x060C6B18) s32 x039_fac_pick(u8 *g, s32 mode)
 }
 #endif
 
+#define BPREP_DEFINE_WANTED 1
+#include "battle_prep.h"
+#if OPT_BATTLE_PREP && !defined(PLATFORM_PC)
+/* Battle preparation (battle_prep.h bprep_wanted; 12 Dec 2026): X002's x002_main calls this by address (BPREP_AT_WANTED, a pin in
+ * tools/decomp/x039_map.json) before a battle: X002 has no room for it beside Rogan Joins. Relinked layout only (as x039_town_song's);
+ * its mark 0x060C3EF8 is inside the slot of 0x060C3EF4 (416 bytes) */
+HELPER(0x060C3EF8)
+__attribute__((noinline, noclone))
+ORIG(0x060C3EF8) s32 x039_bprep_wanted(u32 bank)
+{
+    return bprep_wanted(bank);
+}
+#endif
+
 #if OPT_SINGLE_WEAPON
 #include "single_weapon.h"
 /* OPT_SINGLE_WEAPON: whether item type t is a weapon the character's one weapon type (single_weapon.h) excludes, called by X002's x002_can_equip (SW_REFUSES) by address:
@@ -813,6 +827,20 @@ __attribute__((noinline, noclone))
 ORIG(0x060C6204) void x039_weather(s32 at)
 {
     wx_set(at);
+}
+#endif
+
+#define RL_DEFINE_NEXT 1
+#include "reserve_next.h"
+#if OPT_RESERVES_ALWAYS && !defined(PLATFORM_PC)
+/* Reserves always accessible (reserve_next.h; 12 Dec 2026): X002's x002_force_fit_export calls this by address (RL_AT_NEXT, a pin in
+ * tools/decomp/x039_map.json): X002 has no room for it. Relinked layout only (as x039_town_song's); its mark 0x060C5108 is inside the
+ * slot of 0x060C5104 (288 bytes) */
+HELPER(0x060C5108)
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")))
+ORIG(0x060C5108) s32 x039_reserve_next(u32 bank)
+{
+    return reserve_next(bank);
 }
 #endif
 
