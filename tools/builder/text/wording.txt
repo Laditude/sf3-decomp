@@ -2401,6 +2401,11 @@ ui.config.row.sort-hq-by-level.help	Lists the HQ party screen's party and reserv
 ui.config.row.sound_test.help	Opens the sound test.
 ui.config.row.sound_test.label	Sound Test
 ui.config.row.soundtrack.help	Which music set plays.
+ui.config.row.sprite_outlines.choice.0	Original
+ui.config.row.sprite_outlines.choice.1	Light
+ui.config.row.sprite_outlines.choice.2	Smooth
+ui.config.row.sprite_outlines.help	Smooths the outer edge of the character sprites. The inside of each sprite stays as drawn. The battle models and objects aren't changed.
+ui.config.row.sprite_outlines.label	Sprite outlines
 ui.config.row.tex_filter.choice.0	Off
 ui.config.row.tex_filter.choice.1	Bilinear
 ui.config.row.tex_filter.help	Smooths model and sprite textures.

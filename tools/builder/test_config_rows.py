@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 101 and len({r["key"] for r in rows}) == 101
+assert len(rows) == 102 and len({r["key"] for r in rows}) == 102
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -43,7 +43,7 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 
 # the agreed mockup: the Saturn page has 67 rows (+4 Colours rows, 10 Dec) (the PC's 19 are hidden), by group as screenshot 9 shows
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 77 and len(rows) - len(sat) == 24
+assert len(sat) == 77 and len(rows) - len(sat) == 25
 by = collections.Counter(r['cat'] for r in sat)
 assert [by[c] for c in cats] == [6, 4, 19, 9, 19, 11, 1, 3, 5], by   # (12 Dec 2026: + Item descriptions (Interface), B Enters Doors (Input); Specials on Barrels, Damage Estimate (planned), Quiet Message Click; 11 Dec: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
 sound = [r for r in sat if r['cat'] == 'sound']
@@ -90,7 +90,7 @@ print('OK')
 
 # 10 Dec 2026, PC Native's corrections: the PC's own rows follow sf3pc.ini (key, default, values), no placeholder defaults
 pcr = {r['key']: r for r in rows if r['kind'] == 'pc'}
-assert len(pcr) == 24 and not any(r.get('placeholder_default') for r in pcr.values())
+assert len(pcr) == 25 and not any(r.get('placeholder_default') for r in pcr.values())
 KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_menu': 'audio.vol_menu', 'vol_battle': 'audio.vol_battle', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
         'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
         'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate',

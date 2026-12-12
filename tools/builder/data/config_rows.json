@@ -85,6 +85,7 @@
   {"key": "crt_str", "cat": "display", "group": "image", "kind": "pc", "pc_only": true, "pc_key": "video.crt_level", "pc_scale": 100, "game": 0, "t": "slider", "range": [0, 100, 10, "%"], "d": 60},
   {"key": "mesh", "cat": "display", "group": "image", "kind": "pc", "pc_only": true, "pc_key": "video.mesh", "pc_values": ["dots", "transparency"], "game": 0, "t": "toggle", "d": false},
   {"key": "tex_filter", "cat": "display", "group": "image", "kind": "pc", "pc_only": true, "pc_key": "video.texture_filter", "pc_values": ["0", "1"], "game": 0, "t": "list", "n": 2, "d": 0},
+  {"key": "sprite_outlines", "cat": "display", "group": "image", "kind": "pc", "pc_only": true, "pc_key": "video.sprite_outlines", "pc_values": ["0", "1", "2"], "game": 0, "t": "list", "n": 3, "d": 0},
   {"key": "fps", "cat": "display", "group": "shape", "kind": "pc", "pc_only": true, "pc_key": "video.frame_rate", "pc_values": ["30", "60", "120"], "game": 0, "t": "list", "n": 3, "d": 0},
   {"key": "widescreen", "cat": "display", "group": "shape", "kind": "feature", "item": "widescreen", "pc_later": true, "game": 0},
   {"key": "bind_kb", "cat": "input", "group": "controls", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "action"},
