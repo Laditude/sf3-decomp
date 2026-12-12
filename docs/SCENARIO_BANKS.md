@@ -2835,3 +2835,12 @@ Sizes (resident part, of the 6,144-byte buffer): S2's 5,584 + 19 switches (304) 
   other record kept, the version word, options, play time and names kept; S3's X033 on S3's first entry), then Scenario
   2's own new game after the cut: one scenario, the cut's first switch a move. **322 checks PASS** (on main of 24 Nov).
 - The image: `emu/sync_run.py` (`SYNC_BATTLES.md` "Phase 1").
+
+## Window colours per scenario: `OPT_SCENARIO_COLOURS` (10 Dec 2026, pwc1; the owner's WC1 A, WC2 A; 11 Dec, pwc2: WC3 B, WC4 B)
+
+Each scenario keeps its own window settings for good (the game state's Window Colour +0xF5, 0-23, Brightness +0xF6 and Transparency +0xF9, WC4 B; the originals are colour 12 on every disc). The in-game row writes +0xF5 as ever, so it changes only the scenario in play; the builder's Colours rows set where each scenario's new game starts; in the Synchronology the colour follows the scenario at each bank switch.
+- `BankCampaign.win[BANK_COUNT]` (banks.h, the last field, `BankWindow {colour, bright, trans}`; `BANK_COLOURS`: the Saturn with the switch, always on the PC): the INACTIVE banks' settings, the active bank's are the live bytes. `bank_enter` stores the three live bytes into `win[cur]` and loads the entering bank's (its `win[b]` when it has been entered; else `BANK_START_COLOUR(b)` for the colour and the generic `OPT(CFG_START_WIN_BRIGHT)` / `OPT(CFG_START_WIN_TRANS)` for the other two: no per-scenario rows for those), then sets `bank_colour_due`.
+- `BANK_START_COLOUR(b)` = `OPT(CFG_START_WIN_COLOUR_S1 / _S2 / _S3 / _PD)` (default 12). X033 `x033_new_game` writes `BANK_START_COLOUR(BANK_ACTIVE)` to +0xF5 in place of `OPT(CFG_START_WIN_COLOUR)`; X002 `x002_carry_over` (an import) is as the original: the file's colour, brightness and transparency carry over (WC3 B; pwc1 had the new scenario's start colour win, reverted).
+- The windows' palette is made again at the scene request after a switch or a new game (`bank_scene_request`: the chapter file's first 0x800 bytes to X032's own buffer 0x06097040, then X003 export 41 (0x060369EC), as X032 does after a file is read); the text graphics are loaded only at boot.
+- Save: the campaign block grows by 12 (2,640 to 2,652; a 2,644 block of pwc1 was never released). A block of the size before is read (`su_camp` fills the missing bytes 0xFF) and `bank_after_load` gives every scenario the file's own settings (also for a file with no block).
+- (WC4 B done: colour, brightness and transparency. Shadow +0xF8 and the other options are still shared.)

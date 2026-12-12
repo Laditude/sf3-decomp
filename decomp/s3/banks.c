@@ -108,6 +108,12 @@
 #define BANK_BUFFER_BYTES   (4 * 2048)
 #endif
 
+/* (PWC1) the windows' palette made again from the active bank's chapter file: X032 export 11's own way after a file is read
+ * (x032.c: the file's first 0x800 bytes to the load menu's buffer, X003 export 41 from them), turned by the live +0xF5 / +0xF6 / +0xF9 */
+#define BANK_PALETTE_BUF    (BANK_PD_IMPORT ? 0x060970F0 : 0x06097040)
+#define BANK_CHAPTER_IDS    ((const u32 *)0x060303CC)           /* X002 export 6's table: the chapter's file by +0xF4 & 3 */
+#define bank_x003_palette   CALLF(0x060369EC, void, (u32))      /* X003 export 41: the windows' palette from a file */
+
 static const u16 bank_file_ids[BANK_COUNT] = { BANK_FILE_S3, BANK_FILE_S1, BANK_FILE_S2, BANK_FILE_PD };
 
 /* ---- the state ---------------------------------------------------------------------------------------------- */
@@ -118,6 +124,9 @@ __attribute__((section(".head"), used)) const u32 bank_layer_head[2] = { BANK_LA
 BankCampaign bank_campaign;                                    /* saved with the game */
 static u32 bank_buffer[BANK_BUFFER_BYTES / 4];                 /* the active bank's resident part */
 static const BankFile *bank_block;                             /* 0: the engine's own tables (bank 0) */
+#if BANK_COLOURS
+static u8 bank_colour_due;                                     /* (PWC1) the windows' palette is to be made again (a bank switch changed +0xF5) */
+#endif
 static u32 bank_last;                                          /* bank << 16 | the scene that ran last; ~0 none */
 static u32 bank_dir_now;                                       /* the directory GFS has: 0 the root */
 static u32 bank_file_miss;                                     /* the last id the map didn't have (SF3X PORT_MISS) */
@@ -765,6 +774,18 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
             gs[BANK_GS_FORCE] = bank_block->first.force;
             gs[BANK_GS_FRONT] = bank_block->first.front;
         }
+#if BANK_COLOURS
+        if (OPT(SCENARIO_COLOURS)) {                         /* (PWC1) each scenario keeps its own Window Colour for good */
+            /* (PWC2, WC4 B: colour, brightness and transparency; the active bank's are the live bytes, only the inactive banks' are stored) */
+            c->win[cur].colour = gs[0xF5]; c->win[cur].bright = gs[0xF6]; c->win[cur].trans = gs[0xF9];
+            if (c->entered & BIT8(b)) {
+                gs[0xF5] = c->win[b].colour; gs[0xF6] = c->win[b].bright; gs[0xF9] = c->win[b].trans;
+            } else {                                         /* its first entry: its start colour (the Colours rows); brightness and transparency the generic starts */
+                gs[0xF5] = BANK_START_COLOUR(b); gs[0xF6] = OPT(CFG_START_WIN_BRIGHT); gs[0xF9] = OPT(CFG_START_WIN_TRANS);
+            }
+            bank_colour_due = 1;
+        }
+#endif
         c->entered |= BIT8(b);
         c->bank = b;
         LAST_AREA = -1;                                      /* areas are numbered per bank: a new area */
@@ -878,6 +899,14 @@ s32 bank_scene_request(void)
         }
         break;
     }
+#if BANK_COLOURS
+    if (bank_colour_due) {                                   /* (PWC1) the scenario's own colour came in: the text graphics' palette again */
+        bank_colour_due = 0;
+        s1st_load_part(BANK_CHAPTER_IDS[GS[0xF4] & 3], BANK_PALETTE_BUF, 0, 0x800);
+        s1st_load_wait();
+        bank_x003_palette(BANK_PALETTE_BUF);
+    }
+#endif
     bank_last = bank_campaign.bank << 16 | (u16)GS_SCENE;
     bank_store_sync();                                       /* scenes change the controlled force (S3's X1LECHA) */
     if (bank_stale) moved = 2;                               /* swapped files are in again (a switch, a save read) */
@@ -1066,6 +1095,9 @@ void bank_new_game(u32 b, u32 mode, u32 other)
     GS_SCENE = ng->scene;
     GS_ENTRY = ng->entry;
     bank_last = 0xFFFFFFFF;
+#if BANK_COLOURS
+    if (OPT(SCENARIO_COLOURS)) bank_colour_due = 1;          /* (PWC1) X033 set the scenario's start colour: its palette is made at the scene request */
+#endif
 }
 
 void bank_before_save(void)
@@ -1097,7 +1129,20 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
 #endif
         bank_campaign.entered = BIT8(bank_campaign.bank);
         bank_campaign.live = store_of(GS[BANK_GS_FORCE]);
+#if BANK_COLOURS
+        for (k = 0; k < BANK_COUNT; k++) bank_campaign.win[k].colour = 0xFF;   /* (PWC1: filled below with the file's settings) */
+#endif
     }
+#if BANK_COLOURS
+    if (OPT(SCENARIO_COLOURS)) {
+        /* (PWC1/PWC2) a block without the window settings (an older save: su_camp read it with these bytes 0xFF), or none: the file's own
+         * settings (the live +0xF5 / +0xF6 / +0xF9) for every scenario. The active bank's are the live bytes whichever the block says */
+        for (k = 0; k < BANK_COUNT; k++)
+            if (bank_campaign.win[k].colour == 0xFF || k == bank_campaign.bank) {
+                bank_campaign.win[k].colour = GS[0xF5]; bank_campaign.win[k].bright = GS[0xF6]; bank_campaign.win[k].trans = GS[0xF9];
+            }
+    }
+#endif
     if (bank_campaign.bank == was && (bank_block || was == BANK_S3)) return 0;
     LAST_AREA = -1;
 #if BANK_ALL

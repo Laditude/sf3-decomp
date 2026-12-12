@@ -1123,6 +1123,9 @@ item.save-list-faces-fix.summary	The save list's fifth column shows the right cl
 item.scenario-1-hq-bookcase.description	Adds Scenario 3's bookcase to Synbios' HQ, in the same place as in the later scenarios (where Scenario 1 has two crates). For now its front opens Scenario 3's records, as a placeholder: they follow Scenario 3's story, so few entries show. With the HQ Bestiary its back opens the Bestiary.
 item.scenario-1-hq-bookcase.name	Scenario 1 HQ bookcase added
 item.scenario-1-hq-bookcase.summary	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
+item.scenario-window-colours.description	Each scenario (Scenario 1, 2, 3 and the Premium Disc) keeps its own window settings for good: the window colour, brightness and transparency. The rows in the game's options change only the scenario you are in; in the Synchronology the settings follow the scenario at each move. The Colours group of the Config page sets the colour each scenario's new game starts with (the original's is 12 on every disc); brightness and transparency start from the usual start values in every scenario. An imported save keeps its own window settings, as in the originals. Without this item every scenario shares one set, as in the original.
+item.scenario-window-colours.name	Window colour per scenario
+item.scenario-window-colours.summary	Each scenario keeps its own window colour; the Config page sets where each starts.
 item.scene-reread-skip.changes	The leader's field sprites are not read again at a scene change when memory still holds them exactly
 item.scene-reread-skip.description	Every time you go through a door or onto another map, the game reads the leader's field sprites (about 85 KB, 40 to 45 sectors) from the disc again before the picture comes back, although the memory they go to often still holds them from the last place. With this, the game keeps a note of which file it last read there and a checksum of a sample of the bytes (the start of the file and one longword in 16, taken when the read finished); the next time it is asked for the same file it checks the note and the sample, that nothing else is queued for that memory and that nothing has been read over it since, and if all agree it does not read the file and goes on as if it had. If anything differs, or anything is in doubt, the file is read as before.\n\nNothing you see changes except a shorter black screen at the scene changes where the sprites were still there (a little under half of them in Scenario 1 play, more in Scenario 3). Songs start at the same points, and the changed timing can make random outcomes differ. It needs no cartridge; it works beside the RAM cartridge cache, and with that on the check comes first.
 item.scene-reread-skip.name	Faster scene changes
@@ -2210,10 +2213,10 @@ ui.config.during_before_pc	Not checked yet for changing during play: it is set b
 ui.config.during_fixed_saturn	Fixed in the image when it is built.
 ui.config.during_game_pc	A PC row: the host changes it at once.
 ui.config.during_game_saturn	On the game's options pages (the builder sets the starting value where it has one).
-ui.config.during_own	Not in the game yet: this setting is still in development.
+ui.config.during_own	A new game of this scenario starts with this colour. The Window Colour row in the game's options changes only the scenario you are in, and each scenario keeps its own.
 ui.config.during_preset	Not a game setting.
 ui.config.export_import	Export / Import
-ui.config.from_own	The Colours window (in development)
+ui.config.from_own	The Colours window (a scenario's start colour)
 ui.config.from_pc	The PC's own setting (SF3PC), not a catalog item.
 ui.config.from_preset	The preset and the selection file.
 ui.config.group.access	Access
@@ -2281,13 +2284,13 @@ ui.config.row.btl_skip.help	Skips battle scenes.
 ui.config.row.bugfix.help	Always on (System > Bug fixes): not options, so not listed here.
 ui.config.row.bugfix.label	Bug fixes
 ui.config.row.colour_blind.help	Easier-to-tell range colours.
-ui.config.row.colour_pd.help	The window colour Premium Disc starts with.
+ui.config.row.colour_pd.help	The window colour (0-23) the Premium Disc starts with; it keeps its own colour from then on. 12 is the original's.
 ui.config.row.colour_pd.label	Premium Disc
-ui.config.row.colour_s1.help	The window colour Scenario 1 starts with.
+ui.config.row.colour_s1.help	The window colour (0-23) Scenario 1 starts with; it keeps its own colour from then on. 12 is the original's.
 ui.config.row.colour_s1.label	Scenario 1
-ui.config.row.colour_s2.help	The window colour Scenario 2 starts with.
+ui.config.row.colour_s2.help	The window colour (0-23) Scenario 2 starts with; it keeps its own colour from then on. 12 is the original's.
 ui.config.row.colour_s2.label	Scenario 2
-ui.config.row.colour_s3.help	The window colour Scenario 3 starts with.
+ui.config.row.colour_s3.help	The window colour (0-23) Scenario 3 starts with; it keeps its own colour from then on. 12 is the original's.
 ui.config.row.colour_s3.label	Scenario 3
 ui.config.row.combat-fade-length.help	The fades into and out of a combat take less time: 50% to 100% of the original length.
 ui.config.row.combat-fast-load.help	The black screen before a combat is a little shorter: a few waits that did nothing are gone.

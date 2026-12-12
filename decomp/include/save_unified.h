@@ -350,10 +350,14 @@ static inline __attribute__((always_inline)) void su_camp_body(u8 *buf, s32 op)
     }
     for (; !op && p + 4 <= end; p += 4 + n) {
         n = p[2] << 8 | p[3];
-        if (p[0] == SU_BLK_CAMP && n == SU_CAMP_BYTES && p[4] == BANK_CAMPAIGN_VERSION && p[6] == BANK_MODE_CUT) {
+        /* (PWC1) a block of the layout before the per-scenario window settings (BANK_COLOUR_BYTES fewer: win[] is the last field) is read too, its
+         * bytes 0xFF: bank_after_load gives every scenario the file's own settings */
+        if (p[0] == SU_BLK_CAMP && (n == SU_CAMP_BYTES || (BANK_COLOUR_BYTES && n == SU_CAMP_BYTES - BANK_COLOUR_BYTES))
+            && p[4] == BANK_CAMPAIGN_VERSION && p[6] == BANK_MODE_CUT) {
             if (p[5] != SU_CAMP[1])
                 MEMS32(0x060303DC) = -1;                /* X002's area of the scene before: none */
-            SU_MEMCPY(SU_CAMP, p + 4, SU_CAMP_BYTES);
+            SU_MEMCPY(SU_CAMP, p + 4, n);
+            if (n != SU_CAMP_BYTES) SU_MEMSET(SU_CAMP + n, 0xFF, SU_CAMP_BYTES - n);
             return;
         }
     }
