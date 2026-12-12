@@ -24,8 +24,17 @@
 #ifndef TEXT_ICONS_H
 #define TEXT_ICONS_H
 
+/* TI_NAME_END: a cursed name's end {8, 0xFFFE} (tools/text/item_text.py mode 2) returns to the colour before it */
+#ifdef PLATFORM_PC                                  /* (12 Dec 2026) an install's banks hold the codes whatever the switches say: always understood.
+                                                       The originals' text has none of them (no colour 17 / 18, no 0xFFFE, no icon block) */
+#define TI_COLOURS          1
+#define TI_ICONS            1
+#define TI_NAME_END         1
+#else
 #define TI_COLOURS          (OPT_FRIENDSHIP_COUNTER || OPT_WEAPON_TEXT)
 #define TI_ICONS            (OPT_WEAPON_TEXT || OPT_RESISTANCE_ICONS)
+#define TI_NAME_END         OPT_WEAPON_TEXT
+#endif
 
 #define TI_TEAL             17                      /* the extra colours (CRAM and LUT row = the colour) */
 #define TI_PURPLE           18

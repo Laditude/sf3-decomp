@@ -64,6 +64,11 @@ void sf3_pc_icon_tex(u32 src, s32 w, s32 h);
  * outline (the owner, 12 Dec 2026: "smooth only the outline of sprites", character sprites only; SF3PC runtime/app/spriteedge.cpp) */
 void sf3_pc_sprite_tex(s32 id, u32 src, s32 w, s32 h);
 #define PC_SPRITE_TEX(id, src, w, h) sf3_pc_sprite_tex((s32)(id), (u32)(src), (s32)(w), (s32)(h))
+/* (12 Dec 2026, Item descriptions, OPT_WEAPON_TEXT) message MSG's codes for the row's choice MODE (0 as translated, 1 the curse icon, 2 the
+ * purple name) when MSG is an item's name or description (0x51C / 0x3A6 + id) and the bank holds it in another form: their Saturn address
+ * (0-ended, as an appended item's text: x003_code reads them as they are), else 0: the bank's own. DEC: the decoder that asks (0 x003_open,
+ * 1 x003_open2), each with a buffer of its own. The forms: the install's table (SF3PC p0/src/itemtext.cpp; tools/text/item_text.py ALT) */
+u32 sf3_pc_item_text(s32 msg, s32 mode, s32 dec);
 #else
 #define PC_ICON_TEX(src, w, h) ((void)0)
 #define PC_SPRITE_TEX(id, src, w, h) ((void)0)

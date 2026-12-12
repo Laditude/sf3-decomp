@@ -929,7 +929,7 @@ ORIG(0x06038F48) void x003_digits(u8 *s, u8 *win, s32 x, s32 y)
 ORIG(0x06038F88) NO_BIT_TESTS void x003_print_codes(s16 *codes, u8 *win, s32 x, s32 y)
 {
     s32 x0 = x, c, k;
-#if OPT_WEAPON_TEXT
+#if TI_NAME_END
     s32 c0 = MEM32(0x0603C614);     /* the colour at the start: where a cursed name's end returns to (x003_expand) */
 #endif
     if (!codes) {
@@ -953,7 +953,7 @@ ORIG(0x06038F88) NO_BIT_TESTS void x003_print_codes(s16 *codes, u8 *win, s32 x, 
 #if TI_COLOURS
         else if (c == 8) {                      /* (text_icons.h TI_LOCK: a colour kept over the codes' own) */
             if (!(MEM32(0x0603C614) & TI_LOCK))
-#if OPT_WEAPON_TEXT
+#if TI_NAME_END
                 MEM32(0x0603C614) = *codes == (s16)0xFFFE ? c0 : *codes;
 #else
                 MEM32(0x0603C614) = *codes;
@@ -1180,6 +1180,14 @@ ORIG(0x060392F0) void x003_open(s32 msg)
         }
     }
 #endif
+#ifdef PLATFORM_PC
+    p = (u8 *)sf3_pc_item_text(msg, OPT(WEAPON_TEXT), 0);      /* Item descriptions: the text of the row's choice (sf3.h) */
+    if (p) {
+        MEM32(0x0603B6D8) = ONE;
+        MEM32(0x0603B6E0) = (u32)p;
+        return;
+    }
+#endif
     MEM32(0x0603B6D8) = ONE;
 #undef ONE
     MEM8(0x0603B6DC) = 0;
@@ -1277,6 +1285,13 @@ ORIG(0x06039494) void x003_open2(s32 msg)
             MEM32(0x0603B6E8) = at;
             return;
         }
+    }
+#endif
+#ifdef PLATFORM_PC
+    p = (u8 *)sf3_pc_item_text(msg, OPT(WEAPON_TEXT), 1);      /* (x003_open) */
+    if (p) {
+        MEM32(0x0603B6E8) = (u32)p;
+        return;
     }
 #endif
     MEM8(0x0603B6E5) = 0;
@@ -1485,7 +1500,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
 #define name (fr.name)
     s32 start = MEM32(0x0603C64C), code, k, i, a, b, n14 = 0;
     u8 *rec, *s;
-#if OPT_WEAPON_TEXT
+#if TI_NAME_END
     s32 cur = -1;       /* the colour the message has set so far (-1: none: the window's own) */
 #endif
     for (;;) {
@@ -1514,13 +1529,13 @@ ORIG(0x060398B4) s32 x003_expand(void)
             PUT(code);
             a = x003_code() - 1;
             PUT(a);
-#if OPT_WEAPON_TEXT
+#if TI_NAME_END
             if (code == 8)
                 cur = a;
 #endif
             continue;
         }
-#if OPT_WEAPON_TEXT
+#if TI_NAME_END
         if (code == 7)
             cur = 7;
 #endif
@@ -1559,7 +1574,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
             goto put;
         } else if (code == 20) {
             x003_msg_to((x003_arg_take(2) & 0x1FF) + BANK_ITEM_NAME_MSG, w);
-#if OPT_WEAPON_TEXT
+#if TI_NAME_END
             /* a cursed name's end {8, 0xFFFE} (tools/text/item_text.py mode 2) = the colour before its purple: the
              * message's last colour code, else left for x003_print_codes (its entry colour) and the stream (7) */
             for (i = 0; w[i]; i++)
@@ -1737,7 +1752,7 @@ ORIG(0x060379D8) void x003_task(void)
             } else if (code == 8) {
                 rec[3] = (u8)(rec[3] + 1);
                 rec[5] = MEM16(TEXT_BUF + rec[3] * 2);
-#if OPT_WEAPON_TEXT
+#if TI_NAME_END
                 if (rec[5] == 0xFFFE)       /* a cursed name's end with no colour before it (x003_expand) */
                     rec[5] = 7;
 #endif
