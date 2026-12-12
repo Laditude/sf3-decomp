@@ -372,7 +372,7 @@ s32 bank_actor_face(u32 actor)
  * (its `source`), which is what the set's own number asked for. S2's names are S1's functions */
 #ifdef PLATFORM_PC
 /* (the PC has no such limit: its sets stay apart) */
-#elif BANK_ALL && BANK_FILE_S1 && BANK_FILE_S2
+#elif BANK_ALL && BANK_FILE_S1 && BANK_FILE_S2 && !defined(PLATFORM_PC)
 #define BANK_SETS_SHARED    1
 #define BANK_PORT_SAME(set, as) s32 bank_##set##_file_load_cb() __attribute__((alias("bank_" #as "_file_load_cb"))); \
     s32 bank_##set##_file_load_whole_cb() __attribute__((alias("bank_" #as "_file_load_whole_cb"))); \
@@ -451,7 +451,7 @@ BANK_PORT_CALLS(s1, BANK_S1)
 #define bank_file(source, id) bank_file_active(id)
 BANK_PORT_CALLS(s1, BANK_S1)
 #undef bank_file
-#elif BANK_FILE_S1
+#elif BANK_FILE_S1 || defined(PLATFORM_PC)
 BANK_PORT_CALLS(s1, BANK_S1)
 #else
 BANK_PORT_ABSENT(s1)
@@ -460,7 +460,7 @@ BANK_PORT_ABSENT(s1)
 BANK_PORT_CALLS(s2, BANK_S2)
 #elif BANK_SETS_SHARED
 BANK_PORT_SAME(s2, s1)
-#elif BANK_FILE_S2
+#elif BANK_FILE_S2 || defined(PLATFORM_PC)
 BANK_PORT_CALLS(s2, BANK_S2)
 #else
 BANK_PORT_ABSENT(s2)
