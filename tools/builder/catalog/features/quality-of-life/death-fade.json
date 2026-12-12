@@ -13,7 +13,7 @@
  "source": {
   "type": "sf3sync"
  },
- "x-decided": "11 Dec 2026 (the owner, chat): a QoL Config mod 'Death Fade' for a planned mod that uses Jubei's Lethal Strike special kill effect (the enemy bursts into chunks); its setting slides between Fade (normal, the original) and Gibs (bursts into bits).",
+ "x-decided": "11 Dec 2026 (the owner, chat): a QoL Config mod 'Death Fade' for a planned mod that uses Jubei's Lethal Strike special kill effect (the enemy bursts into chunks); its setting slides between Fade (normal, the original) and Gibs (bursts into bits). 12 Dec 2026 (the owner's question sheet, DF1-DF5): four choices: Fade (the original, where a new install starts), Gibs (enemies), Gibs (everyone), Overkill (everyone: only when the blow leaves the HP at half the maximum or more below 0); the model bursts at the killing blow instead of falling; the fade's own sound; the pieces fade out; the scene as long as the fade.",
  "settings": [
   {
    "id": "style",
@@ -25,6 +25,12 @@
     },
     {
      "value": "gibs"
+    },
+    {
+     "value": "gibs_all"
+    },
+    {
+     "value": "overkill"
     }
    ]
   }
@@ -38,9 +44,11 @@
    "switch": "POLYGON_DEFEAT",
    "values": {
     "fade": 0,
-    "gibs": 1
+    "gibs": 1,
+    "gibs_all": 2,
+    "overkill": 3
    }
   }
  },
- "x-built": "12 Dec 2026: the engine switch POLYGON_DEFEAT (GT1, 6 Dec 2026, branch polygon-defeat) merged as this item's style Gibs: X014 x014_fall_step's step 5 starts x014_pd_start (decomp/include/polygon_defeat.h) in place of the vanishing for an enemy's model; the numbers are EFFECT.BIN block 17's. One model breaks at a time; the player's units vanish as before."
+ "x-built": "12 Dec 2026: the engine switch POLYGON_DEFEAT 0-3 (GT1, 6 Dec 2026; decomp/include/polygon_defeat.h): X014 x014_fall_start / x014_hit start a model that breaks at the fall's last step, where x014_pd_start takes the vanishing's place; the numbers are EFFECT.BIN block 17's. One model breaks at a time (a second one falls and fades)."
 }

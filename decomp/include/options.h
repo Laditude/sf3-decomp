@@ -581,10 +581,11 @@
 #define OPT_CHANGING_WEATHER 0
 #endif
 
-/* Polygon Defeat (a graphics tweak, 6 Dec 2026; the owner's GT1; polygon_defeat.h, catalog features/quality-of-life/death-fade.json, style Gibs): a
- * defeated enemy's model in a combat scene falls apart into its parts as Jubei's Instant Kill breaks its target (EFFECT.BIN block 17),
- * in place of the vanishing that ends its fall (X014 x014_fall_step: x014_pd_start, x014_pd_step and their helpers); the player's
- * units vanish as before. In no preset */
+/* Polygon Defeat (a graphics tweak, 6 Dec 2026, the owner's GT1; the builder's Death Fade, 12 Dec 2026: polygon_defeat.h, catalog
+ * features/quality-of-life/death-fade.json): a defeated model in a combat scene breaks into its parts at the killing blow, as Jubei's
+ * Instant Kill breaks its target (EFFECT.BIN block 17), in place of its fall and vanishing (X014 x014_fall_start, x014_hit,
+ * x014_fall_step, x014_pd_*). 1 the enemies' models, 2 everyone's, 3 everyone's and only when the blow leaves the HP at half the
+ * maximum or more below 0 (Overkill). In no preset */
 #ifndef OPT_POLYGON_DEFEAT
 #define OPT_POLYGON_DEFEAT 0
 #endif
@@ -1640,7 +1641,7 @@
  * ID"): X008 x008_door_go: B (the cancel mask, unused in the field) with an exit cell among the 8 around the leader's, or
  * a door (a step-on cell whose event is walked against, as towns' and houses' doors are) there or under the leader: the
  * leader walks to the lowest such id, onto the exit or into line with the door and against it, so its event runs as
- * ever. Catalog b-enters-doors (Quality of life). OPT(): a runtime flag on the PC */
+ * ever; nothing while A would talk to someone. Catalog b-enters-doors (Quality of life). OPT(): a runtime flag on the PC */
 #ifndef OPT_DOOR_B
 #define OPT_DOOR_B 0
 #endif

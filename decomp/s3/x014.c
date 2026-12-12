@@ -1910,13 +1910,30 @@ ORIG(0x0608BC94) void x014_effect_done(void)
     MEM32(0x0609CF28) = 1;
 }
 
+#if OPT_POLYGON_DEFEAT
+/* whether a defeated model breaks (POLYGON_DEFEAT's value: polygon_defeat.h; hp its HP after the blow, not held at 0) */
+static inline __attribute__((always_inline)) s32 pd_wants(u8 *m, s32 hp)
+{
+    s32 u = MEMS16(m + 0x44);
+    if (OPT_POLYGON_DEFEAT == 3)
+        return -2 * hp >= MEMS16(s3_unit_record(u) + 0x10);
+    return OPT_POLYGON_DEFEAT == 2 || u >= 0x80;
+}
+#endif
+
 /* the right side hit for dmg (HP - dmg); waits for the effect (*0x0609CF28) or 15 frames */
 ORIG(0x0608BCA0) void x014_hit(s32 dmg)
 {
     u8 *m = SIDE1;
     s32 i;
+#if OPT_POLYGON_DEFEAT
+    s32 hp;
+#endif
     if (!m)
         return;
+#if OPT_POLYGON_DEFEAT
+    hp = MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x82) - dmg;
+#endif
     x002_hp_add(MEMS16(m + 0x44), -dmg);
     if (!MEM8(0x0609D0FA)) {
         s1st_frame_wait(15);
@@ -1938,6 +1955,14 @@ ORIG(0x0608BCA0) void x014_hit(s32 dmg)
         x014_hit_sparks(m);
         x014_flash_light(m);
         m[MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x82) <= 0 ? 0x101 : 0x102] = 1;
+#if OPT_POLYGON_DEFEAT
+        /* a killing blow that breaks its target: now, not after the messages (x014_fall_start reads the HP: the real one for it) */
+        if (hp <= 0 && m[0x106] && pd_wants(m, hp)) {
+            MEM16(s3_unit_record(MEMS16(m + 0x44)) + 0x82) = hp;
+            x014_fall_start(m);
+            MEM16(s3_unit_record(MEMS16(m + 0x44)) + 0x82) = 0;
+        }
+#endif
     }
 }
 
@@ -2568,7 +2593,8 @@ ORIG(0x0608D0E4) void x014_fx_start(u8 *m)
         x014_fx_A2(m, (s8)r[0xA2]);
 }
 
-/* a level-up sparkle at a random height of the model */
+/* a level-up sparkle at a random height of the model. ENEMY_LEVELLING: an enemy's (a monster on side 1) are orange to red (the owner,
+ * 12 Dec 2026, EL1), the game's own light blue for everyone else */
 ORIG(0x0608D1A4) void x014_sparkle(u8 *m)
 {
     s32 q[3], p[3];
@@ -2587,7 +2613,11 @@ ORIG(0x0608D1A4) void x014_sparkle(u8 *m)
     q[1] = 0;
     q[2] = p[2];
     {
+#if OPT_ENEMY_LEVELLING
+        u8 *e = x014_streak_new(q, p, MEMS16(m + 0x44) > 59 && s3_unit_record(MEMS16(m + 0x44))[0x97] ? 0x80FC : 0xF208, 0);
+#else
         u8 *e = x014_streak_new(q, p, 0xF208, 0);
+#endif
         if (e) {
             MEM16(e + 0x44) = 7;
             MEM16(e + 0x48) = 2;
@@ -8377,17 +8407,20 @@ ORIG(0x060955B8) void x014_pd_measure(u8 *n, s32 hide)
 
 /* a part and its later siblings drawn, each with its children, under the model's placement: the record's offset, matrix, turn
  * (z, y, x) and scale about its centre, then its items as x014_part_draw draws them (polygon lists 0 and 0x80 lit by +1, table 2
- * by the light itself; placed items 48 and 0x81 not with +0x108; no point kept) */
+ * by the light itself; placed items 48 and 0x81 not with +0x108; no point kept); from PD_FADE it fades out (a mesh, then gone) */
 HELPER(0x06095160)
 ORIG(0x06095160) void x014_pd_draw(u8 *n)
 {
     PdVars *v = PD_V;
     PdPart *r;
-    u8 *it;
-    s32 mtx[12];
-    u32 c, list;
+    u8 *it, *a;
+    s32 mtx[12], t;
+    u32 c, list, i;
     for (; n; n = (u8 *)MEM32(n + 8)) {
+        t = v->age - PD_FADE - (v->n & 15);                  /* its fade out: PD_MESH frames as a mesh, then gone */
         r = &PD_PARTS[v->n++];
+        if (t >= PD_MESH)
+            r->scale = 0;
         if (r->scale) {
             s1st_15620();
             s1st_055BC(r->pos[0], r->pos[1], r->pos[2]);
@@ -8403,6 +8436,9 @@ ORIG(0x06095160) void x014_pd_draw(u8 *n)
                 list = MEM32(it + 4);
                 if (!list || ((c == 48 || c == 0x81) && v->model[0x108]))
                     continue;
+                if (t >= 0)
+                    for (i = MEM32(list + 12), a = (u8 *)MEM32(list + 16); i; i--, a += 12)
+                        MEM16(a + 4) = MEM16(a + 4) | 0x100;        /* as x014_vanish_list: the mesh bit */
                 s1st_15620();
                 if (c != 0 && c != 0x80) {
                     s1st_142CC(MEM32(it + 12), MEM32(it + 16), MEM32(it + 20));
@@ -8425,12 +8461,12 @@ ORIG(0x06095160) void x014_pd_draw(u8 *n)
 
 /* the parts moved a frame as block 17 moves them: each flies on, slows to 0.95 a frame in x and z, turns, shrinks to 0.99 a frame,
  * falls 0.3 a frame faster above the floor, on it bounces back at half its speed (stopped below 0.5) with its spin halved, until it
- * lies still (spin 0); 1 while one falls or bounces */
+ * lies still (spin 0) */
 HELPER(0x060927A4)
-ORIG(0x060927A4) s32 x014_pd_move(void)
+ORIG(0x060927A4) void x014_pd_move(void)
 {
     PdPart *r = PD_PARTS;
-    s32 i, k, a, moving = 0;
+    s32 i, k, a;
     for (i = 0; i < PD_V->n; i++, r++) {
         for (k = 0; k < 3; k++) {
             r->pos[k] += r->v[k];
@@ -8441,12 +8477,10 @@ ORIG(0x060927A4) s32 x014_pd_move(void)
         r->scale = s1st_mulfx(r->scale, 0xFD70);
         if (r->pos[1] + r->wy < 0) {
             r->v[1] += 0x4CCC;
-            moving = 1;
         } else if (r->v[1] <= 0) {
             r->pos[1] = -r->wy;
             r->spin[0] = r->spin[1] = r->spin[2] = 0;
         } else {
-            moving = 1;
             a = r->v[1] < 0 ? -r->v[1] : r->v[1];
             if (a <= 0x7FFF)
                 r->v[1] = 0;
@@ -8455,14 +8489,13 @@ ORIG(0x060927A4) s32 x014_pd_move(void)
                 r->spin[k] /= 2;
         }
     }
-    return moving;
 }
 
-/* the breaking model's frame (a status effect's step; its record's +PD_DONE set once it has settled): the parts drawn under the
+/* the breaking model's frame (a status effect's step; its record's +PD_DONE set once it is over): the parts drawn under the
  * scene's camera (0x06023A60) and the model's placement, lit as x014_model_draw and x014_model_render light the model (its pulse
  * ramp, the light 0x0609D350 through the camera over its scale, table 2 the light itself; unit 38's from straight above), then
- * moved (x014_pd_move). Settled when no part falls or bounces, or after PD_SETTLE frames: the fall goes on (x014_fall_step); the
- * parts are drawn until the model is freed (x014_model_free ends its effects) or the scene ends */
+ * moved (x014_pd_move). After PD_SETTLE frames, every part gone, the fall goes on (x014_fall_step). The model itself stays hidden
+ * (+0x106, each frame: a spell's effect, still running at its hit, may show its target again at its end) */
 HELPER(0x06099C84)
 ORIG(0x06099C84) void x014_pd_step(u8 *fx, u8 *m)
 {
@@ -8489,33 +8522,38 @@ ORIG(0x06099C84) void x014_pd_step(u8 *fx, u8 *m)
     x014_model_matrix(m);
     v->n = 0;
     v->model = m;
+    v->age = MEMS16(fx + 14);
+    m[0x106] = 0;
     x014_pd_draw((u8 *)MEM32(m + 16));
     s1st_15650();
-    if (!x014_pd_move() || MEMS16(fx + 14) >= PD_SETTLE)
+    x014_pd_move();
+    if (v->age >= PD_SETTLE)
         fx[PD_DONE] = 1;
 }
 
-/* a defeated model's break started in place of its vanishing (x014_fall_step's step 5): the model measured in its pose now, hidden
- * (+0x106) and given the step x014_pd_step; its record. The vanishing instead (x014_vanish_start) for one of the player's units
- * (+0x44 the unit: the owner's note asks it of the enemies, monsters 0x80-0xBB), a model already hidden, while another model is
- * breaking (one set of records), or for one of more than PD_MAX parts */
+/* a defeated model's break started (x014_fall_step's step 5, its record fall): the model measured in its pose now, its effects ended
+ * (the hit's flash too: its own light back), hidden (+0x106) and given the step x014_pd_step; its record. 0, and nothing done, for a
+ * model already hidden, while another model is breaking (one set of records), or for one of more than PD_MAX parts */
 HELPER(0x06093188)
-ORIG(0x06093188) u8 *x014_pd_start(u8 *m)
+ORIG(0x06093188) u8 *x014_pd_start(u8 *fall, u8 *m)
 {
     PdVars *v = PD_V;
     u8 *r = (u8 *)MEM32(0x0609A550);
     s32 i;
-    if (!m || MEMS16(m + 0x44) < 0x80 || !m[0x106] || !MEM32(m + 16))
-        return x014_vanish_start(m);
+    if (!m || !m[0x106] || !MEM32(m + 16))
+        return 0;
     for (i = 0; i <= 31; i++, r += 40)
         if (MEM32(r + 4) == (u32)FN(0x06099C84))         /* x014_pd_step */
-            return x014_vanish_start(m);
+            return 0;
     v->n = 0;
     s1st_15676();
     x014_pd_measure((u8 *)MEM32(m + 16), 0);
     s1st_15650();
     if (v->n > PD_MAX)
-        return x014_vanish_start(m);
+        return 0;
+    x014_model_light(m, -1);
+    x014_fx_end_all(m, 0);
+    MEM32(fall + 4) = 0x06097C44;
     r = x014_fx_attach(m, FN(0x06099C84));              /* x014_pd_step */
     if (r)
         m[0x106] = 0;
@@ -8526,8 +8564,9 @@ ORIG(0x06093188) u8 *x014_pd_start(u8 *m)
 /* a model's fall (a status effect's step, its record: +8 the step, +0xE its frames, +0x20 the vanishing): 1 its fall
  * animation's events played out (16 with an event 8; else after 20 frames the rest), then animation 0xE0 if it has
  * one (2, 3: started and played out), 4 until it is low enough (y above -5) or 60 frames, 5 the vanishing started
- * (sound 0x24A; none: the effect ends), 6 ended with it, the model hidden (+0x106). POLYGON_DEFEAT: 5 the break
- * (x014_pd_start) in the vanishing's place, 6 ended when the break has settled */
+ * (sound 0x24A; none: the effect ends), 6 ended with it, the model hidden (+0x106). POLYGON_DEFEAT: 5 reached at once for a
+ * model that breaks (its record's +PD_WANT, x014_fall_start): the break (x014_pd_start; the fall from its first step when it
+ * can't), 6 ended when the break is over, the model then done with (+0x1A5, as Instant Kill leaves it) */
 ORIG(0x06097C44) void x014_fall_step(u8 *fx, u8 *m)
 {
     s16 s;
@@ -8563,14 +8602,24 @@ ORIG(0x06097C44) void x014_fall_step(u8 *fx, u8 *m)
         if (MEMS32(m + 36) > (s32)0xFFFB0000 || MEMS16(fx + 14) > 60)
             MEM16(fx + 8) = s + 1;
     } else if (s == 5) {
+#if OPT_POLYGON_DEFEAT
+        if (fx[PD_WANT]) {
+            MEM32(fx + 32) = (u32)x014_pd_start(fx, m);
+            if (!MEM32(fx + 32)) {
+                fx[PD_WANT] = 0;
+                MEM16(fx + 14) = 0;
+                MEM16(fx + 8) = 1;
+                return;
+            }
+            s1st_sound(0x24A);
+            MEM16(fx + 8) = MEM16(fx + 8) + 1;
+            return;
+        }
+#endif
         x014_fx_end_all(m, 0);
         MEM32(fx + 4) = 0x06097C44;
         s1st_sound(0x24A);
-#if OPT_POLYGON_DEFEAT
-        MEM32(fx + 32) = (u32)x014_pd_start(m);     /* the break in its place (the vanishing when it can't) */
-#else
         MEM32(fx + 32) = (u32)x014_vanish_start(m);
-#endif
         MEM16(fx + 8) = MEM16(fx + 8) + 1;
         if (!MEM32(fx + 32))
             x014_fx_end((u32)fx);
@@ -8584,13 +8633,17 @@ ORIG(0x06097C44) void x014_fall_step(u8 *fx, u8 *m)
             x014_fx_end((u32)fx);
             if (m)
                 m[0x106] = 0;
+#if OPT_POLYGON_DEFEAT
+            if (m && fx[PD_WANT])
+                m[0x1A5] = 1;
+#endif
             MEM8(0x0609D107) = 0;
         }
     }
 }
 
 /* a model's fall started (x014_fall_step; not for +0x1A5 or the models 0x203F, 0x2091, 0x20B9): its end flags reset,
- * the step "playing" (+0x101), *0x0609D107 set; its record */
+ * the step "playing" (+0x101), *0x0609D107 set; its record. POLYGON_DEFEAT: a model that breaks goes straight to step 5 */
 ORIG(0x06097DBC) u8 *x014_fall_start(u8 *m)
 {
     u8 *fx;
@@ -8610,6 +8663,12 @@ ORIG(0x06097DBC) u8 *x014_fall_start(u8 *m)
         m[0x102] = 0;
         m[0x101] = 1;
         MEM8(0x0609D107) = 1;
+#if OPT_POLYGON_DEFEAT
+        if (MEMS16(fx + 8) == 1 && pd_wants(m, MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x82))) {
+            fx[PD_WANT] = 1;                        /* it breaks now: no fall */
+            MEM16(fx + 8) = 5;
+        }
+#endif
     }
     return fx;
 }

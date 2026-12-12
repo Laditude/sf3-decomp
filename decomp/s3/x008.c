@@ -460,13 +460,23 @@ ORIG(0x0605477C) s32 x008_wall_hit(u8 *o, s32 *p)
  * most). The leader's script (stopped by the field while it handles a region) does the walking, steered by region word 8
  * (bit 31 | the heading), so walls and people stop it as ever: an exit or a door behind a wall isn't reached. An exit
  * stepped on is taken (word 1). At the door: word 0 the id, for x008_region2, which refuses what the walk noted when the
- * door wasn't reached. One function, used once: the Saturn's X008 has little room */
+ * door wasn't reached. Nothing happens while A would talk to someone (x008_door_talks: the owner, 12 Dec 2026, BD1), so B never takes
+ * the leader past a person the story keeps at a door, nor when someone stands before it once the leader has lined up. One function,
+ * used once: the Saturn's X008 has little room */
+static __attribute__((always_inline)) inline s32 x008_door_talks(void)
+{
+    s32 m = (s16)x008_talk_target(GS[0x100]);
+    return m != -1 && x008_talk_ok((s16)m);
+}
+
 static __attribute__((always_inline)) inline void x008_door_go(u32 *r)
 {
     u8 *o = UNIT_OBJ[GS[0x100]];
     s32 x, z, cx, cz, i, j, k, l, c, n, best = 16, dir = 0, mode = 0, mx = 0, mz = 0, x0, x1, z0, z1, d, t;
     s16 *e;
     r[0] = 0;
+    if (x008_door_talks())
+        return;
     x = MEMS32(o + 12) / 0x10000;
     z = MEMS32(o + 20) / 0x10000;
     cx = x >> 5;
@@ -536,6 +546,8 @@ next:;
             break;
     }
     r[8] = 0;                                                   /* (t 30: x008_region2 refuses what it noted) */
+    if (!r[1] && x008_door_talks())
+        r[0] = 0;
     x005_export22(o);
 }
 
