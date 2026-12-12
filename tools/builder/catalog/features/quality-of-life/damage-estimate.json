@@ -2,7 +2,7 @@
   "format": 2,
   "id": "damage-estimate",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 947,
   "applies_to": [
     "S1",
@@ -11,11 +11,16 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "DAMAGE_ESTIMATE"
   },
   "discs": [
     "S3"
   ],
+  "switches": [
+    "DAMAGE_ESTIMATE"
+  ],
   "default_off": true,
-  "x-decided": "12 Dec 2026 (the owner, chat): when a unit picks a target in battle and the target's name / HP / MP window shows, its HP bar shows the expected damage of a plain (non-special) attack with no variance, after land effect, friendship, magic resistance and the rest, as a red bar (the HP bar's own damage red) laid over the yellow gradient, matching the gradient, pulsing in and out at about 88 ticks. Mock-up first: Work/tmp/damage_estimate_mockup.png. 12 Dec 2026 (the owner, chat): \"can you also have the Damage Estimate show green for healing allies? same shade of green as appears under the character name in the name/hp/mp window\": a heal's estimate in green over the bar's empty part (from the current HP, capped at the most), the name band's shades: the bar's edge rows (0,117,18), its middle rows (62,187,65) (24-bit as the PC shows them). Mock-ups Work/tmp/damage_estimate_mockup.png, damage_estimate_pulse.gif, damage_estimate_heal.gif."
+  "x-decided": "12 Dec 2026 (the owner, chat): when a unit picks a target in battle and the target's name / HP / MP window shows, its HP bar shows the expected damage of a plain (non-special) attack with no variance, after land effect, friendship, magic resistance and the rest, as a red bar (the HP bar's own damage red) laid over the yellow gradient, matching the gradient, pulsing in and out at about 88 ticks. Mock-up first: Work/tmp/damage_estimate_mockup.png. 12 Dec 2026 (the owner, chat): \"can you also have the Damage Estimate show green for healing allies? same shade of green as appears under the character name in the name/hp/mp window\": a heal's estimate in green over the bar's empty part (from the current HP, capped at the most), the name band's shades: the bar's edge rows (0,117,18), its middle rows (62,187,65) (24-bit as the PC shows them). Mock-ups Work/tmp/damage_estimate_mockup.png, damage_estimate_pulse.gif, damage_estimate_heal.gif.",
+  "x-built": "12 Dec 2026: engine switch DAMAGE_ESTIMATE (decomp/include/options.h, OPT(); decomp/include/damage_estimate.h). X007 x007_target_pick (0x06058804), the player's pick only: before X011 export 19 shows the target (side 1) the amount: an attack X013 export 1 (attack less defence and supports, the land effect, the equipment bonus; no variance), a spell or an item's spell X013 export 2 (kind 0 attack: element, weapon and support bonuses, the target's resistance; kind 2 heal), split among the targets for the split spells, Shining + the caster's MP, Drain's MP levels none; the target's barrier (2 halves, 6 makes 1, 7 makes 0, 3 leaves 1 HP); a heal only for the HP heals (17, 18, 22, 43, 51, 70), at most the HP missing. Left at X011's side 1 record +0x106 with a key byte at +0x105; X011 x011_gauge (HP, side 1) moves the section's pixels to colour RAM 193-197 (198-202 the colours under it, 203-207 red / green) and the pick's frame loop moves those colours, 88 frames a round. Not counted: criticals, specials, double attacks, counters."
 }

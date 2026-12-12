@@ -21,6 +21,7 @@
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV); the menu's four boxes are slots 0-3 until phase 2 */
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
+#include "damage_estimate.h" /* OPT_DAMAGE_ESTIMATE: the section X007 asks for on side 1's HP bar (de_paint) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -1297,6 +1298,8 @@ ORIG(0x0606A678) void x011_gauge(u32 win, s32 *rec, s32 cur, s32 max, const u8 *
             if (col > m + 8 && col < w) *o = 0;
         }
     }
+    if (OPT(DAMAGE_ESTIMATE) && !(s8)mode && rec == (s32 *)(SIDE(1) + 4))
+        de_paint(GBUF, w, c, m, img, (const s32 *)0x0606F8C0, (const s32 *)0x0606FBE0);
     x011_image_out(win, rec, (u32)GBUF, 0, 0x10000);
 }
 

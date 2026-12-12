@@ -159,6 +159,8 @@ s32 x007_mon_sheet(s32 id);
                                                                          (unit, disabled, special icon, 0) */
 #define x011_export19       CALLF(0x060680E4, s32, (s32, s32))
 #define x011_export20       CALLF(0x060680F0, s32, (s32))
+#define DE_PICK
+#include "damage_estimate.h" /* OPT_DAMAGE_ESTIMATE: the target's HP bar shows what the action would do (de_amount, de_pulse) */
 #define x011_map_menu       CALLF(0x060680FC, s32, (s32))          /* export 21: the battle map's menu (-1 closed) */
 
 /* 1ST */
@@ -3391,6 +3393,7 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
     u8 *o = x007_unit_obj(unit), *g, *row, *sp, *to;
     s32 tries = 0, mk = 0, shown = 0, n, size = 1, i, k, t = unit, res, pad;
     u32 saved = *(u32 *)(MAP_OBJ + 108);
+    s32 de_f __attribute__((unused)) = 0;          /* OPT_DAMAGE_ESTIMATE: frames since the target's window opened */
 #if CFG_HAS_CURSOR
     s32 pause;
 #endif
@@ -3467,12 +3470,18 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
             x007_marker_create(t, 0x80);
             mk = 1;
         }
+        if (OPT(DAMAGE_ESTIMATE) && !(mode & 1)) {
+            DE_SET(de_amount(unit, t, act, k));     /* k: the targets x007_command_targets listed */
+            de_f = 0;
+        }
         x011_export19(t, 1);
+        if (OPT(DAMAGE_ESTIMATE)) DE_CLEAR();
         shown = 1;
         if (mode & 2) x007_item_info(t, arg);
         for (;;) {
             s1st_frame_wait(1);
             s1st_11560();
+            if (OPT(DAMAGE_ESTIMATE) && !(mode & 1)) de_pulse(&de_f);
             if (mode & 1) {
                 if (tries++ >= n || act[4] == (u16)cand[i]) {
                     res = (u16)cand[i];

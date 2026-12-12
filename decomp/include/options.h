@@ -1637,6 +1637,15 @@
 #define OPT_DOOR_B 0
 #endif
 
+/* Damage Estimate (the owner, 12 Dec 2026: the target's HP bar shows the expected damage of a plain attack, no variance,
+ * after land effect, friendship, magic resistance and the rest, as a red section pulsing in and out at about 88 ticks;
+ * heals on allies in the name band's green): X007 x007_target_pick (the player's pick only) works the amount out with
+ * X013's exports 1 and 2 and X011 x011_gauge paints side 1's HP bar; decomp/include/damage_estimate.h. Catalog
+ * damage-estimate (Quality of life), off by default. OPT(): a runtime flag on the PC */
+#ifndef OPT_DAMAGE_ESTIMATE
+#define OPT_DAMAGE_ESTIMATE 0
+#endif
+
 /* The HQ Bestiary (docs/BESTIARY.md): the 13 HQ scenes on S3HONJ.MPD (X1ASPI_H, X1BEERJI, X1DLMA2J, X1DLMA_J, X1DST_J,
  * X1FUTT_J, X1GL_J, X1HOW_J, X1LEMO1J, X1LEMO2J, X1LEMO3J, X1MAYA_J, X1OHRA_J) take the bookcase's talk entry without
  * its facing check (DATA_AT on each talk table's first entry) and sort the facing in its handler (hq_bestiary.h

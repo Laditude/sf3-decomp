@@ -411,10 +411,10 @@ item.control-melinda.summary	Control Melinda when she deploys alongside your for
 item.control-rogan.description	Control Rogan when he deploys alongside your force (Scenario 2's battles 23-26, beside Domaric and his guards).\n\nYou choose his moves, attacks and spells on his turns. He earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. A mod that adds him to your force as a character of its own can't be used with this Tweak: the mod's character is a full member while he fights beside you, with EXP, levels and items as anyone in your force. A monster he defeats drops its item as for a member of your force: it goes to him.\n\nIf he falls, the battle goes on.
 item.control-rogan.name	Control Rogan
 item.control-rogan.summary	Control Rogan when he deploys alongside your force.
-item.damage-estimate.changes	The target's HP bar shows the expected damage of a normal attack as a pulsing red section
-item.damage-estimate.description	When a unit picks a target in battle, the target's HP bar shows the damage a normal attack (not a special) would do with no random variation, after land effect, friendship, magic resistance and the rest. It shows as a red section over the yellow bar that fades in and out.\n
+item.damage-estimate.changes	The target's HP bar shows the expected damage as a pulsing red section, or a heal as a pulsing green one
+item.damage-estimate.description	When you pick a target in battle, the target's HP bar shows what the action would do, with no random variation. For an attack or an attack spell, the HP it would take off shows as a red section, after land effect, friendship, magic resistance and the rest. For a healing spell or item on an ally, the HP it would restore shows as a green section, in the green of the name band. The section fades in and out.\n\nCritical hits, specials, double attacks and counters aren't counted.
 item.damage-estimate.name	Damage Estimate
-item.damage-estimate.summary	When you pick a target, its HP bar shows how much a normal attack would take off.
+item.damage-estimate.summary	When you pick a target, its HP bar shows how much your attack or spell would take off, or how much a heal would restore.
 item.death-fade.changes	A defeated enemy fades away (Fade, the original) or bursts into chunks, as Jubei's Lethal Strike does (Gibs)
 item.death-fade.description	In the original game a defeated enemy fades away. With Gibs it bursts into chunks instead, using the effect of Jubei's special Lethal Strike. Fade keeps the original.\n\nPlanned: the setting is here, the effect is not built yet.
 item.death-fade.name	Death Fade
@@ -2277,7 +2277,7 @@ ui.config.row.crt.label	CRT Shader
 ui.config.row.crt_str.help	Strength of the CRT effect.
 ui.config.row.crt_str.label	CRT Strength
 ui.config.row.cursor_speed.help	Speed of the automatic cursor.
-ui.config.row.damage_estimate.help	Shows the expected damage of a normal attack on the target's HP bar.
+ui.config.row.damage_estimate.help	Shows on the target's HP bar the damage your attack or spell would do (red), or what a heal would restore (green).
 ui.config.row.death_fade.help	How a defeated enemy leaves: the original fade, or bursting into chunks (Gibs).
 ui.config.row.difficulty.choice.0	Standard
 ui.config.row.difficulty.choice.1	Hard
