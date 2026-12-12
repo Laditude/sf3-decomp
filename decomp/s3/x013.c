@@ -36,6 +36,12 @@ DATA_AT(0x06087168) const u8 x013_pds_slow[1] = { 0xFF };                       
 DATA_AT(0x060871B1) const u8 x013_pds_antimagic[1] = { 0xFE };                  /* the antimagic list 0x060871AC + 5 */
 #endif
 
+/* OPT_FIX_PENGUIN_ILLUSION (options.h): Penguin Flash (special 0xC1) on the Illusion list 0x0608719C, kept ascending: the list's 14 ids
+ * (06 14 17 23 5D 62 80 8F B4 BD C3 D2 EC F2) with 0xC1 before 0xC3, and the terminating zero in the byte that was the list's second pad */
+#if OPT_FIX_PENGUIN_ILLUSION
+DATA_AT(0x0608719C) const u8 x013_illusion_list[16] = { 0x06, 0x14, 0x17, 0x23, 0x5D, 0x62, 0x80, 0x8F, 0xB4, 0xBD, 0xC1, 0xC3, 0xD2, 0xEC, 0xF2, 0x00 };
+#endif
+
 #if OPT_RESTORED_FRIENDSHIPS
 /* OPT_RESTORED_FRIENDSHIPS (options.h): the values of the friendship types 15-24 (rf_levels, restored_friends.h from data/restored_friendships/types.csv,
  * or the build's own restored_friends_gen.h) and, when a character has a restored column, X013's support types 0x06087278 (2 bytes a character)
@@ -400,7 +406,8 @@ ORIG(0x06086428) s32 x013_support_types(u32 unit, s32 *out)
 }
 
 /* 1 up to 6, 2 up to 13, else 0 (from 0x06086318). OPT_COLOURED_FRIENDSHIPS: a type without an icon (above 13, or none
- * of 1-13) is band 2, so its partner gets a marker, the shield as a placeholder (band 0 made none) */
+ * of 1-13) is band 2, so its partner gets a marker, the shield as a placeholder (band 0 made none). OPT_RESTORED_FRIENDSHIPS alone:
+ * the types 15-24 are band 2 (RF2) */
 ORIG(0x06086470) s32 x013_band_6_13(s32 v)
 {
 #if OPT_COLOURED_FRIENDSHIPS
@@ -408,6 +415,11 @@ ORIG(0x06086470) s32 x013_band_6_13(s32 v)
 #else
     if (v <= 6) return 1;
     if (v <= 13) return 2;
+#if OPT_RESTORED_FRIENDSHIPS
+    /* OPT_RESTORED_FRIENDSHIPS without Coloured Friendships (the user, round 81 RF2 "A), this would just be the placeholder icon art for
+     * the friendship icons right?"): the new types 15-24 show the shield as their placeholder too (the other types above 13 stay without) */
+    if (v >= 15 && v <= 24) return 2;
+#endif
     return 0;
 #endif
 }

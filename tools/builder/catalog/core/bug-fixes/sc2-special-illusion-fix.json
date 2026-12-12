@@ -8,9 +8,16 @@
     "S2"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_PENGUIN_ILLUSION"
   },
+  "discs": [],
+  "switches": [
+    "FIX_PENGUIN_ILLUSION"
+  ],
   "x-type": "Item",
+  "x-decided": "11 Nov 2026 (docs/UNIFICATION.md, Illusion row): \"Both cause Illusion, same chance and duration.\" Core, on and locked in every Definitive that has Scenario 2.",
+  "x-built": "10 Dec 2026 (branch audit-fixes-1): engine switch OPT_FIX_PENGUIN_ILLUSION (decomp/include/options.h), 16 bytes of X013 data over S3's Illusion list 0x0608719C (decomp/s3/x013.c DATA_AT, no code): Penguin Flash (special 0xC1) added before Plasma Shell (0xC3); the list's terminating zero is the byte that was its second pad. x013_special_status (0x06083590) takes the list's branch (confuse level 0, the Illusion) with S3's chance and duration, as it does for Plasma Shell.",
   "x-reference": {
     "translation_patcher_item": "Sc2 Special Illusion Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
