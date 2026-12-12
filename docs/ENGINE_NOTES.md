@@ -8264,13 +8264,16 @@ gives the code block's use.
   `x014_model_items_placed` and the part callback `x014_vanish_cb` 0x06097B00 / `x014_vanish_list`): a plane from the model's point 2
   less its half-height (+0x1AC) rising a sixteenth of the half-height a frame; each polygon whose point lies past it is dropped (its
   attribute byte +1 = 127), one in the band below it drawn as mesh (attribute bit 0x100); it ends when no polygon is left: 33-35 frames.
-- **Polygon Defeat** (`OPT_POLYGON_DEFEAT`, `decomp/include/polygon_defeat.h`; the builder's Death Fade, style Gibs: catalog features/quality-of-life/death-fade.json) breaks a
-  defeated enemy's model as block 17 does, at the fall's step 5 in the vanishing's place: one hook covers attacks, counters, spells
-  and specials, on S1 / S2 / S3 / PD alike (one engine). `x014_pd_start` measures the model in its pose then (`x014_pd_measure`,
+- **Polygon Defeat** (`OPT_POLYGON_DEFEAT`, `decomp/include/polygon_defeat.h`; the builder's Death Fade: catalog features/quality-of-life/death-fade.json) breaks a
+  defeated model as block 17 does, in place of its fall and its vanishing, on S1 / S2 / S3 / PD alike (one engine). The value is the
+  choice (the owner, 12 Dec 2026): 1 the enemies, 2 everyone, 3 Overkill: everyone, only when the blow leaves the HP at half the
+  maximum or more below 0 (`pd_wants`). It breaks at the killing blow: `x014_fall_start` marks the fall's record (+PD_WANT) and starts it
+  at step 5; `x014_hit` (spells, specials) starts the fall at the hit itself, the HP below 0 written to the record for that call. `x014_pd_start` measures the model in its pose then (`x014_pd_measure`,
   `x014_pd_rec`: block 17's numbers), hides it and starts the status effect `x014_pd_step` (the parts drawn by `x014_pd_draw` under the
-  model's own lights, as `x014_model_render` lights it, moved by `x014_pd_move`). The fall ends after PD_SETTLE (34) frames, the
-  vanishing's own length, or when no part moves; the parts go on moving and showing until the model is freed or the scene ends. The
-  vanishing as before for the player's units (+0x44 below 0x80: the owner's note is about enemies), a model already hidden, a model of
+  model's own lights, as `x014_model_render` lights it, moved by `x014_pd_move`). The sound is the
+  vanishing's (0x24A). From PD_FADE (36) frames on the parts fade out, each up to 15 frames after the first, as the vanishing fades a
+  polygon: PD_MESH (8) frames as a mesh, then gone. The fall ends after PD_SETTLE (60) frames, about the fall and the vanishing together.
+  The fall and the vanishing as before for a model the choice leaves out, a model already hidden, a model of
   more than 64 parts (none on the four discs: the largest combat model has 58 part records), and while another model is breaking in
   the same scene (one set of records). Polygons: the model's own lists, so a broken model costs what it cost whole (the 512-polygon
   defender limit and the scene's budget are unchanged); the parts shrink to 0.99 a frame. RAM: the records (64 x 104 bytes and 64 bytes
