@@ -3534,6 +3534,9 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
     s16 ids[62], mem[62], n, m = 0, i, e, k = 0;
     u8 *t = x012_table(g), *sl, *rec;
     u32 v;
+#if OPT_BATTLE_PREP
+    s32 take;
+#endif
     if (!t) return;
     n = x002_members_stub(5, ids);
     for (i = 0; i < n; i++) {
@@ -3549,6 +3552,9 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
         if (!(v & 8) && (s32)(v & 7) == g) mem[m++] = ids[i];
     }
     if (!m) return;
+#if OPT_BATTLE_PREP
+    take = m;
+#endif
     /* OPT_BATTLE_PREP (BP22, the user, round 42: the order members are picked in decides their starting cells): the battle
      * preparation screen's pick list for this table (battle_prep.h BPREP_PICKS: X002 clears it at every battle's load, the
      * screen writes it only when the player changed the force the game would deploy) puts those members first, in the
@@ -3569,6 +3575,9 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
                             mem[at++] = w;
                             break;
                         }
+            /* (12 Dec 2026, the review) the second front comes from the bench (above), so the members left out on its screen are still
+             * among these: only the picked ones take its places, the rest go back to the bench below */
+            if (at && g == 4 && GS[0x103] == 2 && (BANK_BATTLE_S1 || (BANK_BATTLE_S2 && *(s16 *)(GS + 24) == 68))) take = at;
         }
     }
 #endif
@@ -3582,6 +3591,9 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
             k++;
         }
         if (*(s16 *)(sl + 2) == -1) continue;
+#if OPT_BATTLE_PREP
+        if (k >= take) break;
+#endif
         if (k >= m) break;
         rec = x002_record_stub(mem[k]);
         rec[0x7C] = *(s16 *)(sl + 2);

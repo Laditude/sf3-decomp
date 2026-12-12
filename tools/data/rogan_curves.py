@@ -55,10 +55,10 @@ def shift_to_target(data, a, target, levels=4):
         o = a + STATS_AT + 8 * i
         c = list(data[o + 1:o + 8])
         m = gain_mean(c[0], c[1], levels)
-        n1 = int(t - m + 0.5)
-        sh = n1 - c[0]
+        sh = int(t - m + 0.5) - c[0]
+        sh = max(-min(c), min(255 - max(c), sh))        # (kept in a byte: a Growth Randomizer's curve can need a longer way than there is, 1 seed in 670)
+        n1 = c[0] + sh
         new = [x + sh for x in c]
-        if min(new) < 0 or max(new) > 255: raise SystemExit(f'Rogan curves: stat {i}: shifted curve {new} leaves 0-255')
         data[o + 1:o + 8] = bytes(new)
         out.append((('HP', 'MP', 'attack', 'defence', 'agility')[i], sh, n1, round(n1 + m, 2)))
     return out

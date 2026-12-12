@@ -1226,7 +1226,14 @@ static void bar_draw(void)
  * opened again for the member after No. 1 yes */
 static s32 prompt(void)
 {
-    s32 had = S.mwin != 0;
+    s32 had = S.mwin != 0, i;
+    if (!S.picks)
+        for (i = 0; i < S.n; i++)
+            if (!refused(i)) {              /* (12 Dec 2026, the review) nobody chosen though someone could be: a battle with no one on the
+                                             * player's side has no leader to lose and no way to end (the Premium Disc's, nobody locked) */
+                s1st_sound(SE_REFUSE);
+                return 0;
+            }
     windows_close();
     if (ready()) return 1;
     if (had && members_open()) {

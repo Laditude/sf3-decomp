@@ -1503,7 +1503,7 @@ static void x013_poison_drop(s32 unit)
     u8 *r = s3_unit_record(unit);
     s16 *l = *(s16 **)0x0602A360;
     s32 n = 0, k, item;
-    if (x013_is_character(unit)) return;
+    if (x013_is_character(unit) || !r[0x97]) return;     /* (+0x97 0: the player's side, a friendly guest) */
     if (*l != -1)
         while (*l) l++;
     if (U_4C(r) == 14) {

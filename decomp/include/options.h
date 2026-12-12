@@ -2268,6 +2268,9 @@
 #ifndef OPT_CFG_START_BTL_MSG            /* Battle Message, +0xFB: 0 off (routine lines left out), 1 on */
 #define OPT_CFG_START_BTL_MSG 1
 #endif
+#ifndef OPT_CFG_START_DIFFICULTY         /* Difficulty, flags 0x11C / 0x11D: 0 Standard (the original), 1 Hard, 2 Hardest, 3 Insane, the options menu's own numbers (12 Dec 2026) */
+#define OPT_CFG_START_DIFFICULTY 0
+#endif
 #ifndef OPT_CFG_START_SND_VOICE          /* Battle Voices, +0xFA: 0 off, 1 on */
 #define OPT_CFG_START_SND_VOICE 1
 #endif

@@ -131,7 +131,7 @@ print('PC rows OK')
 import re
 optsrc = open(os.path.join(HERE, '..', '..', 'decomp', 'include', 'options.h'), encoding='utf-8').read()
 start_rows = [r for r in rows if r.get('start_switch') and r['kind'] == 'menu']
-assert len(start_rows) == 20 and not [r for r in rows if r['kind'] == 'menu' and not r.get('start_switch') and r['key'] != 'difficulty'], 'every menu row but Difficulty'
+assert len(start_rows) == 21 and not [r for r in rows if r['kind'] == 'menu' and not r.get('start_switch')], 'every menu row'
 for r in start_rows:
     m = re.search(r'#ifndef OPT_%s\b[^\n]*\n#define OPT_%s (\d+)' % ((r['start_switch'],) * 2), optsrc)
     assert m, r['start_switch'] + ' is not in options.h'
@@ -150,7 +150,7 @@ assert 'CFG_START_MSG_SPEED=4' in got and 'CFG_START_WIN_COLOUR=20' in got and '
 assert 'CFG_START_SMART_TARGET=0' in got and 'CFG_START_BTL_SKIP=1' in got, got
 assert not [x for x in got if 'WIN_BRIGHT' in x or 'WIN_TRANS' in x], 'a value that is no value of the row is the default'
 assert sw(custom, ids=['menu-message-speed']) == ['CFG_START_MSG_SPEED=4'], 'only a row whose item is on'
-assert sw({'snd_channel': 2}) == ['CFG_START_SND_CHANNEL=3']
+assert sw({'snd_channel': 2}) == ['CFG_START_SND_CHANNEL=3'] and sw({'difficulty': 3}) == ['CFG_START_DIFFICULTY=3']
 print('CF1 start switches OK')
 
 # ---- (PWC1, 10 Dec 2026) the Colours rows: the four scenarios' start colours, behind the item scenario-window-colours

@@ -68,7 +68,7 @@
   {"key": "haggle_chance", "cat": "ease", "group": "shopkeepers", "kind": "feature", "item": "tp-haggle-75-chance", "game": 0},
   {"key": "pd-start-promoted", "cat": "difficulty", "group": "general", "kind": "feature", "item": "pd-start-promoted", "game": 0},
   {"key": "tp-difficulty-options-and-sound-test", "cat": "difficulty", "group": "combat", "kind": "feature", "item": "tp-difficulty-options-and-sound-test", "game": 0},
-  {"key": "difficulty", "cat": "difficulty", "group": "combat", "kind": "menu", "item": "menu-difficulty", "game": 1, "orig": 1, "t": "list", "n": 4, "d": 0},
+  {"key": "difficulty", "cat": "difficulty", "group": "combat", "kind": "menu", "item": "menu-difficulty", "game": 1, "orig": 1, "t": "list", "n": 4, "d": 0, "start_switch": "CFG_START_DIFFICULTY", "o": 0},
   {"key": "soundtrack", "cat": "sound", "group": "map_music", "kind": "feature", "item": "revised-soundtrack", "game": 0},
   {"key": "music_resume", "cat": "sound", "group": "map_music", "kind": "feature", "item": "unbroken-music", "game": 1, "inline": true},
   {"key": "fast_forward", "cat": "sound", "group": "map_music", "kind": "pc", "pc_only": true, "pc_key": "audio.fast_forward", "pc_values": ["music", "drop"], "game": 0, "t": "list", "n": 2, "d": 0},

@@ -969,6 +969,11 @@ static void campaign_clear(u32 mode)
     u8 *p = (u8 *)&bank_campaign;
     u32 k;
     for (k = 0; k < sizeof bank_campaign; k++) p[k] = 0;
+#if BANK_COLOURS && defined(PLATFORM_PC)
+    /* (12 Dec 2026, the review) the PC's block always has the scenarios' window settings, and a game played with SCENARIO_COLOURS off never
+     * writes them: none (0xFF, which bank_after_load fills with the file's own) rather than colour, brightness and transparency 0 */
+    for (k = 0; k < BANK_COUNT; k++) bank_campaign.win[k].colour = 0xFF;
+#endif
     bank_campaign.version = BANK_CAMPAIGN_VERSION;
     bank_campaign.mode = mode;
     for (k = 1; k <= BANK_FORCES; k++) bank_campaign.bind[k] = mode == BANK_MODE_CUT ? k - 1 : 0;
