@@ -276,6 +276,15 @@ def main():
         ov = {n: p for n, p in patch_view.patched_files(view).items() if n not in files}
         files.update(ov)
         print(f'{disc}: {len(ov)} files of the English files made from the Patches folder added to the original base ({view})')
+    # (10 Dec 2026, jf1; tools/builder/jpfont.py) the Japanese English text font: SF3_JP_FONT names the player's JP block (the builder makes it from
+    # the Japanese disc); every English text bank of the image, the ones above and the base's own, gets its base font block replaced (same size)
+    jpf = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'builder')
+    sys.path.insert(0, os.path.abspath(jpf))
+    import jpfont
+    block = jpfont.load_block()
+    if block is not None:
+        n, rep = jpfont.apply_to_files(files, a.out + '.jpfont', block, build_disc.parse_cue(cue)[0]['file'])
+        print(*rep, sep='\n')
     for n, i in (build_disc.added_ids(cue, list(add)) if add else {}).items():
         print(f'{n}: added as file {i}')
     if a.stage_only: return

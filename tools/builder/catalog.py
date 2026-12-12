@@ -60,7 +60,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods', 'starts_off'}
-LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
+LINKS = SLOTS + ('patch', 'jp-original')      # what a mod's (or a choice's) needs_linked can name: a disc, the translation patch folder, or an original Japanese disc (jpfont.find_japanese_disc, 10 Dec 2026)
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
 # storage would necessitate bringing them back", then "We need to spit out resistances, and elemental damage bonuses, and
@@ -557,6 +557,9 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         if not isinstance(s, dict) or not s.get('id') or s.get('type') not in SETTING_TYPES:
             e.append(f'settings: each needs an id and a type ({", ".join(SETTING_TYPES)})'); continue
         if s['type'] == 'choice' and not s.get('choices'): e.append(f'settings: {s["id"]}: a choice needs choices')
+        for c in s.get('choices') or []:        # (10 Dec 2026, jf1) a choice that needs a disc: greyed out, and refused by the plan, while it isn't linked
+            if isinstance(c, dict) and 'needs_linked' in c and c['needs_linked'] not in LINKS:
+                e.append(f'settings: {s["id"]}: choice {c.get("value")}: needs_linked: one of {", ".join(LINKS)}')
     if 'text_choice' in m:
         st = next((s for s in m.get('settings', []) if isinstance(s, dict) and s.get('id') == m['text_choice']), None)
         if not st or st.get('type') != 'choice' or {c.get('value') for c in st.get('choices', []) if isinstance(c, dict)} != {'translation', 'japanese'}:
@@ -1155,9 +1158,12 @@ def unavailable_for(cat, template):
 
 
 def linked_set(env):
-    """what is linked: the discs the player's images identify (S1, S2, S3, PD) and 'patch' (the translation patch folder)"""
+    """what is linked: the discs the player's images identify (S1, S2, S3, PD), 'patch' (the translation patch folder) and
+    'jp-original' (an original Japanese disc among them)"""
     out = {s for s, d in (env.get('discs') or {}).items() if d.get('state') in ('ok', 'other-version') and d.get('slot') == s}
     if (env.get('patch') or {}).get('state') == 'ok': out.add('patch')
+    import jpfont
+    if jpfont.find_japanese_disc(env.get('discs')): out.add('jp-original')       # (10 Dec 2026) an original Japanese S3, S2 or Premium Disc: the Japanese English font's source
     return out
 
 
@@ -1860,6 +1866,14 @@ def plan(cat, sel, env):
         for who, why in renames.problems(settings['rename-characters'].get('names'), env.get('discs')):
             issues.append({'level': 'bad', 'item': 'rename-characters',
                            'text': wording.t('msg.rename.plan_name', name=cat.items['rename-characters']['name'], who=who if who is not None else '', why=why)})
+    for i in on:                       # (10 Dec 2026, jf1) a chosen choice that needs a disc that isn't linked (the Japanese English font)
+        for st in cat.items[i].get('settings') or []:
+            if st.get('type') != 'choice': continue
+            ch = next((c for c in st['choices'] if c['value'] == settings[i].get(st['id'])), None)
+            if ch and ch.get('needs_linked') and ch['needs_linked'] not in linked:
+                issues.append({'level': 'bad', 'item': i, 'tech': f'{i}.{st["id"]} = {ch["value"]}: needs_linked {ch["needs_linked"]}',
+                               'text': wording.t('msg.plan.choice_needs_linked', name=cat.items[i]['name'], choice=ch.get('label') or str(ch['value']),
+                                                 link=wording.t('msg.plan.link_jp_original') if ch['needs_linked'] == 'jp-original' else SLOT_NAMES.get(ch['needs_linked'], ch['needs_linked']))})
     ext_steps = extension_steps(cat, on, picks)         # an Extension with steps is built at the larger of the step its content needs and the one picked
     for x, info in ext_steps.items():
         if info['over']:
@@ -2085,7 +2099,7 @@ def plan(cat, sel, env):
               'planned_included': bool(planned and env.get('include_planned')),
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
               'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on], 'auto_off': auto_off,
-              'not_linked': not_linked, 'load_order': {i: cat.load_order(cat.items[i]) for i in on},
+              'not_linked': not_linked, 'linked': sorted(linked), 'load_order': {i: cat.load_order(cat.items[i]) for i in on},
               'sections': [n for n, _ in cat.sections()],
               'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': template['targets'],
               'needs_cart': needs_cart, 'save_target': save_target, 'save_targets': save_targets,

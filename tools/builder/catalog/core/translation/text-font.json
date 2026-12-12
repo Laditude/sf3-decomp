@@ -1,0 +1,29 @@
+{
+  "format": 2,
+  "id": "text-font",
+  "kind": "mod",
+  "status": "available",
+  "order": 15,
+  "settings": [
+    {
+      "id": "font",
+      "type": "choice",
+      "default": "translation",
+      "choices": [
+        {
+          "value": "translation"
+        },
+        {
+          "value": "japanese_english",
+          "needs_linked": "jp-original"
+        }
+      ]
+    }
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "10 Dec 2026 (the owner, JF1 A and JF2 A): the Japanese discs' English font, \"picture (c) with the missing marks taken from the English font (lines about 6% longer, which still needs a check against the windows)\", offered on the Saturn as a build-time font choice.",
+  "x-decided-2": "11 Dec 2026 (the owner, JF3 1A and 2A): the font uses the English letter widths EXACTLY (variant (e): no widening, the only behaviour), and the semicolon and less-than sign take the English font's records.",
+  "x-built": "10 Dec 2026 (jf1): setting font = translation (as the discs have it today, the default: the build is byte-identical to one without the item) or japanese_english: made at build time from the player's own original Japanese S3, S2 or Premium Disc (tools/builder/jpfont.py), nothing of the disc kept in the repository. The block (5,824 bytes at hdr[0] of every X5 text bank: 224 glyphs, the widths in their first u16) is swapped in every text bank the build writes (recipes.with_jp_font sets SF3_JP_FONT; banks_build.jp_font_banks for the all-in-one and the Standalones, decomp_image for Scenario 3); no code change, no room. The choice is greyed out and the plan refuses it with no original Japanese disc linked."
+}

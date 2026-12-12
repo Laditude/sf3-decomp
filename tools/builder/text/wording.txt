@@ -1269,6 +1269,14 @@ item.text-code-14-fix.changes	Text code 14 (a position) sets x and then y, as in
 item.text-code-14-fix.description	Text code 14 (a window position) reads its two values into x both times and leaves y (X003 0x060379D8). No message on the discs uses it as a code (every {000E} is a parameter of another code); a mod that does would get the position it wrote.
 item.text-code-14-fix.name	Text code 14 (position)
 item.text-code-14-fix.summary	Text code 14 (a position) sets x and then y, as intended.
+item.text-font.changes	The letters of every message, menu and status page\nThe widths the game lays its lines and windows out with
+item.text-font.description	Picks the font the English text is drawn in. The translation's font is the one the discs have today (the translation's own italic letters). Japanese English is the Latin font of the Japanese discs: upright letters, made at build time from your own original Japanese Scenario 3, Scenario 2 or Premium Disc, so it needs one of them linked on the Discs tab (a translated image won't do). The Japanese font has no $, closing quote, note mark, star or arrows, so those marks are taken from the translation's font, and so are the semicolon and the less-than sign (the Japanese ones run into the next letter). Every letter keeps the translation's width exactly, so every line breaks and fits where it does now; the Japanese letters are drawn on those widths, so a few pairs (such as t and h) sit close together. Nothing of your disc is kept anywhere: the font is made on your computer for your build.
+item.text-font.name	Text Font
+item.text-font.setting.font.choice.japanese_english	Japanese English
+item.text-font.setting.font.choice.translation	The translation's font
+item.text-font.setting.font.help	The translation's font (as the discs have it), or the Japanese English font made from your original Japanese disc. The second one is greyed out until an original Japanese Scenario 3, Scenario 2 or Premium Disc is linked.
+item.text-font.setting.font.label	Text font
+item.text-font.summary	The letters the game's text is drawn in: the translation's font, or the Japanese discs' English font.
 item.text-streams-wait-fix.changes	A text stream that waits no longer makes the streams after it wait
 item.text-streams-wait-fix.description	A text stream whose window is opening or closing (or that waits at speed 0) makes the typing loop skip the records after it as well (X003 0x060379D8). It matters only when two or three streams type at once; the fix lets each stream wait on its own.
 item.text-streams-wait-fix.name	Text streams waiting
@@ -1590,6 +1598,8 @@ msg.build.fromdisc.port_failed	{scenario} could not be converted from your disc.
 msg.build.fromdisc.tables	Reading the game's data tables from your discs.
 msg.build.fromdisc.tables_failed	The game's data tables could not be read from your discs. The lines above say where the tool stopped.
 msg.build.image_written_replaced_of_its_files	Image written: {replaced} of its {files} files replaced by the rebuilt ones.
+msg.build.jp_font_failed	The Japanese English text font could not be made: {why}
+msg.build.jp_font_made	Text font: the Japanese English font is made from your {slot} disc.
 msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
 msg.build.making_the_battle_preparation_screen	Making the battle preparation screen (its views from your Scenario 1 disc).
 msg.build.making_the_bestiary	Making the HQ Bestiary from your disc (its chapters, the screen, the bookcase).
@@ -1781,6 +1791,7 @@ msg.plan.cart_not_needed_advised	not needed, though advised (see the warning)
 msg.plan.cart_only_needs_the_cartridge	{names} is made for builds with the 4 MB RAM cartridge, which this target does not have.
 msg.plan.cart_only_refused	{names} needs the 4 MB RAM cartridge, which this target does not have, so it would break the game. This build is refused: choose the cartridge target, or turn it off.
 msg.plan.cast_effect	{total} characters (the original {original_chars} and {added} added): about {extra_ram} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is {save_bytes} bytes, {fit}. The 4 MB RAM cartridge is {cart}. The engine holds up to {char_max} characters.
+msg.plan.choice_needs_linked	{name}: {choice} needs {link}.
 msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
 msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.
 msg.plan.count_of_the_chosen_changes_are	{count} of the chosen changes are planned, not ready yet (marked in the list).
@@ -1818,6 +1829,7 @@ msg.plan.japanese	Japanese
 msg.plan.kept_as_the_original	kept as the original
 msg.plan.label_is_over_its_limit	{label} is over its limit
 msg.plan.label_v_is_more_than_the	{label}: {amount} is more than the {limit} that fit.
+msg.plan.link_jp_original	an original Japanese disc linked on the Discs tab (Scenario 3, Scenario 2 or the Premium Disc as the original game, not a translated image)
 msg.plan.memory	Memory
 msg.plan.n_characters_take_about_ram_bytes	{characters} characters take about {bytes} bytes of the roughly {spare} bytes of spare memory a Saturn without the cartridge is sure to have (an estimate). The data files that grow with them aren't counted yet. The 4 MB cartridge removes the worry.
 msg.plan.name_can_t_be_used_with	{name} can't be used with {other_name}.
@@ -2698,6 +2710,8 @@ ui.nav.sections	Sections
 ui.nav.settings	Settings
 ui.nav.theme	Theme
 ui.nav.title	SF3Sync Builder
+ui.options.choice_needs_linked	{choice} is not available: it needs {link}.
+ui.options.link_jp_original	an original Japanese disc linked on the Discs tab (Scenario 3, Scenario 2 or the Premium Disc as the original game, not a translated image)
 ui.options.new_seed	New seed
 ui.options.these_options_are_kept_with_your	These options are kept with your choices and take effect once this mod is ready.
 ui.patch.add_or_remove_mods	Add or remove mods

@@ -149,6 +149,8 @@ export const store = {
   // why a Core quality-of-life item is off by itself (17 Nov 2026: its requirement isn't chosen), or ''
   autoOff(id) { const p = this.currentPlan(); return (p && p.auto_off && p.auto_off[id]) || ''; },
   // a Core entry for a disc or the translation patch folder that isn't linked (the tree leaves it out)
+  // (10 Dec 2026, jf1) a choice of an item's setting that needs a disc or an original Japanese disc linked (the Japanese English text font): the link it lacks, else ''
+  choiceAway(c) { const p = this.currentPlan(); return p && c && c.needs_linked && !(p.linked || []).includes(c.needs_linked) ? c.needs_linked : ''; },
   notLinked(id) { const p = this.currentPlan(); return !!(p && (p.not_linked || []).includes(id)); },
   // (10 Dec 2026, notes row 6) a Framework item the plan switched on because a chosen item needs it (plan.auto names why): on and
   // fixed while it is needed, as an Extension is; ticked by hand (the asset library case) it is an ordinary choice

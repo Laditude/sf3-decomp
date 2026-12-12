@@ -1699,7 +1699,31 @@ def with_renames(run):
     return go
 
 
+def with_jp_font(run):
+    """a recipe's run with the Japanese English text font (TEXT_FONT setting japanese_english of the item text-font, 10 Dec 2026; jpfont.py):
+    the Latin font block read from the player's own original Japanese disc (Scenario 3, 2 or the Premium Disc) as a file of this build, named by
+    SF3_JP_FONT, which the build's image steps read (banks_build.jp_font_banks, decomp_image): every X5 text bank the build writes has its base
+    font replaced (the shapes and widths; no code changes). Setting off, or the default: nothing set, the build is the one without the item"""
+    def go(job, plan, ctx):
+        if (((plan.get('settings') or {}).get('text-font') or {}).get('font')) == 'japanese_english':
+            import jpfont
+            found = jpfont.find_japanese_disc(ctx.get('discs'))
+            if not found: raise Failed(wording.t('msg.build.jp_font_failed', why=wording.t('msg.plan.link_jp_original')))
+            try:
+                block = jpfont.jp_block_from_disc(found[1])
+            except (OSError, ValueError) as e:
+                raise Failed(wording.t('msg.build.jp_font_failed', why=str(e)))
+            d = os.path.join(ctx['output_dir'], 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(ctx['prefix'])).strip('_') + '_jpf')
+            if not hasattr(job, 'env'): job.env = {}
+            job.env[jpfont.ENV] = jpfont.save_block(os.path.join(d, 'jpfont.bin'), block)
+            job.say(wording.t('msg.build.jp_font_made', slot=found[0]))
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
 for _r in RECIPES.values(): _r['run'] = with_renames(with_translation_values(_r['run']))
+for _r in RECIPES.values(): _r['run'] = with_jp_font(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_weapon_colours(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_skill_tree(_r['run'])
