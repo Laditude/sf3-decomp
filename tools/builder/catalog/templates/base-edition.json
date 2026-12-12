@@ -93,10 +93,8 @@
     "weapon-rank",
     "item-descriptions",
     "weapon-xp",
-    "combat-fast-load",
     "magic-range-display",
     "first-person-view",
-    "scene-reread-skip",
     "weapon-colours",
     "bestiary-trackers",
     "tp-walcuray-be-quiet",
@@ -104,7 +102,9 @@
     "leaders-speak",
     "pd-friendship-rates",
     "soft-reset-reload",
-    "janes-integration"
+    "janes-integration",
+    "battle-preparation",
+    "free-zoom"
   ],
   "includes": [],
   "defaults": [

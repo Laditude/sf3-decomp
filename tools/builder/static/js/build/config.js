@@ -50,8 +50,12 @@ const pcGameFlag = r => {
   return !!(r.item && c && Array.isArray(c.free) && c.items && c.free.includes(c.items[r.item]));
 };
 const gameFlag = r => (isPC() ? pcGameFlag(r) : !!r.game);
-// the rows of this platform: the PC's own rows only on PC
-const rowsHere = () => cfg().rows.filter(r => isPC() || !r.pc_only);
+// the rows of this platform: the PC's own rows only on PC, the Saturn's (`saturn_only`: the four sound rows the PC's volume sliders cover) only there
+const rowsHere = () => cfg().rows.filter(r => (isPC() ? !r.saturn_only : !r.pc_only));
+// a list's choices here: `pc_n` the PC's (Sound Channel without Mute, which Master Volume covers)
+const nOf = r => (isPC() && r.pc_n) || r.n;
+// (12 Dec 2026) an own row of an item that is off (a scenario's colour with Scenario Colours off): shown greyed, its value kept
+const gateOff = r => !!r.gate && !store.isOn(r.gate);
 // "In development": a planned item (built-in ones are not), a PC row that is planned, or a row the PC doesn't have yet
 const isDev = r => (r.item ? (itemOf(r) || {}).status === 'planned' && !(itemOf(r) || {}).built_in : r.status === 'planned' || (isPC() && !!r.pc_later));
 const rowOn = r => (r.item ? store.isOn(r.item) : true);
@@ -63,7 +67,10 @@ const previewOnly = r => isLook(r) && r.kind === 'menu' && !isPC() && !r.start_s
 // (CF1, 10 Dec 2026) a menu row has a value of its own: on PC always, on the Saturn when it has a start switch (the value a new game starts with)
 const ownValue = r => r.kind === 'pc' || r.kind === 'own' || (r.kind === 'menu' && (isPC() || !!r.start_switch || isLook(r)));
 const preview = () => pref.get('cfgLook', {});
-const valueOf = r => (previewOnly(r) ? (r.key in preview() ? preview()[r.key] : r.d) : r.key in store.configValues ? store.configValues[r.key] : r.d);
+const valueOf = r => {
+  const v = previewOnly(r) ? (r.key in preview() ? preview()[r.key] : r.d) : r.key in store.configValues ? store.configValues[r.key] : r.d;
+  return r.t === 'list' && !(Number(v) < nOf(r)) ? r.d : v;      // (a choice this platform doesn't have)
+};
 const rowByKey = k => cfg().rows.find(r => r.key === k);
 const lookNow = () => ({ colour: Number(valueOf(rowByKey('win_colour'))), brightness: Number(valueOf(rowByKey('win_bright'))), transparency: Number(valueOf(rowByKey('win_trans'))) });
 const shadowOn = () => valueOf(rowByKey('msg_shadow')) !== false;
@@ -167,7 +174,8 @@ export function mountConfig(page) {
   function valueControl(r, off) {
     const cur = valueOf(r), name = label(r), set = x => setValue(r, x);
     if (r.t === 'toggle') return toggleEl({ on: cur === true, disabled: off, name, onSet: set, fk: r.key + ':v' });
-    if (r.t === 'list') return choiceEl({ options: Array.from({ length: r.n }, (_, i) => ({ value: i, label: choiceLabel(r, i) })), cur: Number(cur), disabled: off, name, onSet: v => set(Number(v)), fk: r.key + ':v' });
+    if (r.t === 'list' && r.pair) return pairControl(r, Number(cur), off, set);
+    if (r.t === 'list') return choiceEl({ options: Array.from({ length: nOf(r) }, (_, i) => ({ value: i, label: choiceLabel(r, i) })), cur: Number(cur), disabled: off, name, onSet: v => set(Number(v)), fk: r.key + ':v' });
     if (r.t === 'slider') {
       const [lo, hi, st, unit] = r.range;
       return rangeEl({ lo, hi, step: st, cur: Number(cur), unit, disabled: off, name, fk: r.key + ':v', onSet: set,
@@ -175,6 +183,13 @@ export function mountConfig(page) {
     }
     if (r.t === 'action') return textBtn(t('ui.config.open'), () => toast(t('ui.config.open_tip')), r.key + ':v');
     return null;
+  }
+  // a row of two lists (Text Font: the game's font, then its smoothing): `pair` holds the row's values by [first list's choice][second's]
+  function pairControl(r, cur, off, set) {
+    const key = 'ui.config.row.' + r.key, a = Math.max(0, r.pair.findIndex(g => g.includes(cur))), b = Math.max(0, r.pair[a].indexOf(cur));
+    return [['font', a, r.pair.map((g, i) => ({ value: i, label: t(key + '.font.' + i) })), v => set(r.pair[v][Math.min(b, r.pair[v].length - 1)])],
+      ['look', b, r.pair[a].map((_, i) => ({ value: i, label: choiceLabel(r, i) })), v => set(r.pair[a][v])]]
+      .map(([id, at, options, onSet]) => h('span', { class: 'vgrp' }, T(t(key + '.' + id), 'c-d'), choiceEl({ options, cur: at, disabled: off, name: t(key + '.' + id), onSet: v => onSet(Number(v)), fk: r.key + ':' + id })));
   }
   // an item's Option: a choice box, a toggle slider (off / on), the game slider for a number with both limits
   function settingControl(m, s, off) {
@@ -277,7 +292,7 @@ export function mountConfig(page) {
         onSet: v => { if (tick && !store.isOn(r.item)) store.toggle(r.item, true); store.setSetting(r.item, one.id, v); } });
     }
     if (tick) out.push(toggleEl({ on: tick.on, disabled: tick.disabled, name: label(r), tip: tick.tip, onSet: v => store.toggle(r.item, v), fk: r.key + ':t' }));
-    const vc = ownValue(r) ? valueControl(r, tick ? !tick.on : dev && !store.showDeveloper()) : null;
+    const vc = ownValue(r) ? valueControl(r, tick ? !tick.on : gateOff(r) || (dev && !store.showDeveloper())) : null;
     // two controls: the item's switch, then the value it starts with (labelled)
     if (vc) out.push(tick ? h('span', { class: 'vgrp' }, T(t(previewOnly(r) ? 'ui.config.b_preview_label' : 'ui.config.b_starts'), 'c-d'), vc) : vc);
     else if (r.kind === 'menu' && !ownValue(r) && !tick) out.push(T(t('ui.config.set_in_game'), 'c-d'));
@@ -287,14 +302,14 @@ export function mountConfig(page) {
 
   function rowEl(r) {
     const dev = isDev(r), tick = tickState(r), sel = selKey === r.key;
-    const dim = r.item ? (tick ? (!tick.on && !r.setting) || tick.away : !rowOn(r)) : dev;
+    const dim = r.item ? (tick ? (!tick.on && !r.setting) || tick.away : !rowOn(r)) : dev || gateOff(r);
     const sets = settingsOf(r), off = !rowOn(r) || (dev && !store.showDeveloper());
     const chips = [];
     if (r.pc_only) chips.push(T(t('ui.config.badge_pc'), 'c-pc'));
     if (r.kind !== 'preset' && gameFlag(r)) chips.push(h('span', { class: 'tagw', title: t('ui.config.in_game_tip') }, T(t('ui.config.b_tag_game'), 'c-g')));
     if (dev) chips.push(h('span', { class: 'tagw', title: t('ui.mods.in_development_tip') }, T(t('ui.mods.in_development'), 'c-o')));
     const mod = modified(r);
-    const two = !!tick && ownValue(r) && !!r.t;      // the item's switch and the row's own value: the controls go under the text
+    const two = (!!tick && ownValue(r) && !!r.t) || !!r.pair;      // the item's switch and the row's own value: the controls go under the text
     const el = h('div', { class: 'br' + (sel ? ' sel' : '') + (dim ? ' dim' : '') + (two ? ' two' : ''), role: 'listitem', dataset: { key: r.key }, 'aria-current': sel ? 'true' : undefined,
       onclick: () => { selKey = r.key; render(); } },
       sel ? cursor() : null,
@@ -304,6 +319,10 @@ export function mountConfig(page) {
       // the D (tooltip Default) of a changed row, in a column of its own that every row keeps: changing a setting never moves it (the owner, 12 Dec 2026)
       h('button', { class: 'rs' + (mod ? ' show' : ''), type: 'button', tabindex: mod ? undefined : '-1', 'aria-hidden': mod ? undefined : 'true', title: t('ui.config.b_default_tip'),
         'aria-label': t('ui.config.b_reset_row', { name: label(r) }), onclick: e => { e.stopPropagation(); resetRow(r); } }, T(t('ui.config.b_default_mark'), 'c-h')));
+    // (12 Dec 2026, the owner: "Affects: ... These just need to be one line") `inline`: the item's Off / On Options on one line, each with its short name
+    if (r.inline) return [el, h('div', { class: 'br sub two' + (off ? ' dim' : ''), role: 'listitem', dataset: { key: r.key }, onclick: () => { selKey = r.key; render(); } },
+      h('div', { class: 'bl' }, T(t('ui.config.affects'), off ? 'c-d' : 'c-w')),
+      h('div', { class: 'bc' }, sets.map(s => h('span', { class: 'vgrp' }, T(s.label, 'c-d'), settingControl(itemOf(r), s, off)))))];
     const subs = sets.map(s => h('div', { class: 'br sub' + (off ? ' dim' : ''), role: 'listitem', dataset: { key: r.key, setting: s.id }, onclick: () => { selKey = r.key; render(); } },
       h('div', { class: 'bl' }, T(s.label, off ? 'c-d' : 'c-w')), s.help ? h('div', { class: 'bh' }, T(s.help, 'c-d')) : null, h('div', { class: 'bc' }, settingControl(itemOf(r), s, off))));
     return [el, subs];
@@ -321,20 +340,19 @@ export function mountConfig(page) {
       for (const g of [...new Set(crows.map(r => r.group))]) {
         const gr = crows.filter(r => r.group === g);
         out.push(h('div', { class: 'bg', role: 'presentation' }, T(q ? catName(c.id) + ' / ' + groupName(g) : groupName(g), 'c-h')));
-        // PC: the PC's own rows of a group come from the config.pc point; a module that draws there owns them
-        const pcRows = isPC() ? gr.filter(r => r.pc_only) : [];
-        let owned = false;
-        if (pcRows.length) {
+        // PC: the PC's own rows of a group come from the config.pc point; a module that draws there owns them. One point for each run of such rows, where
+        // they stand among the others (the owner's order, 12 Dec 2026)
+        for (let i = 0; i < gr.length; i++) {
+          const r = gr[i], pcRows = [];
+          if (isPC() && r.pc_only) while (i < gr.length && gr[i].pc_only) pcRows.push(gr[i++]);
+          any = true;
+          if (!pcRows.length) { shownRows.push(r); out.push(rowEl(r)); continue; }
+          i--;
           const mp = point('config.pc', { group: { id: g, name: groupName(g) }, rows: pcRows.map(r => ({ key: r.key, label: label(r), help: help(r), t: r.t, d: r.d, range: r.range, n: r.n })),
             values: store.configValues, setValue: (k, v) => store.setConfigValue(k, v),
             selected: selKey, select: k => { selKey = k; render(); } });         // (the row the page's cursor is on, and a way to move it: the module marks it in its own markup)
-          if (mp.childElementCount) { out.push(mp); owned = true; }
-        }
-        if (owned) { any = true; shownRows.push(...pcRows); }   // the rows a module draws are shown rows too (keyboard navigation, the details window), in the order they are drawn: first
-        for (const r of gr) {
-          if (owned && r.pc_only) continue;
-          any = true; shownRows.push(r);
-          out.push(rowEl(r));
+          shownRows.push(...pcRows);             // the rows a module draws are shown rows too (keyboard navigation, the details window), in the order they are drawn
+          if (mp.childElementCount) out.push(mp); else out.push(pcRows.map(x => rowEl(x)));
         }
       }
     }
@@ -350,7 +368,7 @@ export function mountConfig(page) {
     const r = selRow();
     if (!r) return clear(details);
     const m = itemOf(r), dev = isDev(r), flag = gameFlag(r);
-    const desc = m && m.description ? m.description.split('\n')[0] : '';
+    const desc0 = r.more ? rowT(r, 'more') : m && m.description ? m.description.split('\n')[0] : '', desc = desc0 === help(r) ? '' : desc0;
     const during = flag ? (isPC() ? t('ui.config.during_game_pc') : t('ui.config.during_game_saturn'))
       : r.kind === 'preset' ? t('ui.config.during_preset') : r.kind === 'own' ? t('ui.config.during_own') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');
     const def = r.t && r.d != null && !r.placeholder_default && (isPC() || r.kind === 'pc' || r.kind === 'own' || r.start_switch) && r.kind !== 'preset'
@@ -410,10 +428,10 @@ export function mountConfig(page) {
   function bump(r, d) {
     const tick = tickState(r), dev = isDev(r);
     if (tick) { if (!tick.disabled) store.toggle(r.item, d > 0); return; }
-    if (!r.t || r.kind === 'preset' || (dev && !store.showDeveloper()) || !ownValue(r)) return;
+    if (!r.t || r.kind === 'preset' || (dev && !store.showDeveloper()) || !ownValue(r) || gateOff(r)) return;
     const cur = valueOf(r);
     if (r.t === 'toggle') setValue(r, d > 0);
-    else if (r.t === 'list') setValue(r, Math.max(0, Math.min(r.n - 1, Number(cur) + d)));
+    else if (r.t === 'list') setValue(r, Math.max(0, Math.min(nOf(r) - 1, Number(cur) + d)));
     else if (r.t === 'slider') setValue(r, Math.max(r.range[0], Math.min(r.range[1], Number(cur) + d * r.range[2])));
   }
   document.addEventListener('keydown', e => {

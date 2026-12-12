@@ -502,9 +502,10 @@ typedef struct {
 #else
 #define BANK_COLOURS        OPT_SCENARIO_COLOURS
 #endif
-/* a scenario's own start colour (OPT_CFG_START_WIN_COLOUR_<scenario>, the builder's Colours rows; 12 on every original disc) */
-#define BANK_START_COLOUR(b) ((b) == BANK_S1 ? OPT(CFG_START_WIN_COLOUR_S1) : (b) == BANK_S2 ? OPT(CFG_START_WIN_COLOUR_S2) \
-                              : (b) == BANK_PD ? OPT(CFG_START_WIN_COLOUR_PD) : OPT(CFG_START_WIN_COLOUR_S3))
+/* a scenario's own start settings (OPT_CFG_START_WIN_COLOUR / _BRIGHT / _TRANS _<scenario>, the builder's Scenario Colours rows; 12, 8 and 8
+ * on every original disc). The Premium Disc has no rows of its own: it starts with the System ones (the owner, 12 Dec 2026) */
+#define BANK_START_WIN(b, what) ((b) == BANK_S1 ? OPT(CFG_START_WIN_##what##_S1) : (b) == BANK_S2 ? OPT(CFG_START_WIN_##what##_S2) \
+                                 : (b) == BANK_PD ? OPT(CFG_START_WIN_##what) : OPT(CFG_START_WIN_##what##_S3))
 
 /* (PWC2, the owner WC4 B) one scenario's window settings: the game state's Window Colour +0xF5, Brightness +0xF6, Transparency +0xF9 */
 typedef struct { u8 colour, bright, trans; } BankWindow;

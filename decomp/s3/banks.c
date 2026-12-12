@@ -820,8 +820,14 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
             c->win[cur].colour = gs[0xF5]; c->win[cur].bright = gs[0xF6]; c->win[cur].trans = gs[0xF9];
             if (c->entered & BIT8(b)) {
                 gs[0xF5] = c->win[b].colour; gs[0xF6] = c->win[b].bright; gs[0xF9] = c->win[b].trans;
-            } else {                                         /* its first entry: its start colour (the Colours rows); brightness and transparency the generic starts */
-                gs[0xF5] = BANK_START_COLOUR(b); gs[0xF6] = OPT(CFG_START_WIN_BRIGHT); gs[0xF9] = OPT(CFG_START_WIN_TRANS);
+            } else {                                         /* its first entry: its start settings (the Scenario Colours rows) */
+#ifdef PLATFORM_PC
+                gs[0xF5] = BANK_START_WIN(b, COLOUR); gs[0xF6] = BANK_START_WIN(b, BRIGHT); gs[0xF9] = BANK_START_WIN(b, TRANS);
+#else                                                        /* (the Saturn: one table, fewer bytes of the layer) */
+#define START_WIN(b) [b] = { BANK_START_WIN(b, COLOUR), BANK_START_WIN(b, BRIGHT), BANK_START_WIN(b, TRANS) }
+                static const BankWindow start[BANK_COUNT] = { START_WIN(BANK_S1), START_WIN(BANK_S2), START_WIN(BANK_S3), START_WIN(BANK_PD) };
+                gs[0xF5] = start[b].colour; gs[0xF6] = start[b].bright; gs[0xF9] = start[b].trans;
+#endif
             }
             bank_colour_due = 1;
         }

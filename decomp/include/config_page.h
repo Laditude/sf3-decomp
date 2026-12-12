@@ -41,7 +41,7 @@
 #define CFG_FRIEND          (CFG_B_E << 8 | 0)    /* the Friendship Counter's place: 0 beside every name, 1 the selected pair's beside
                                                      the level name, 2 none (stored + 1: qol_runtime.h's QR_FC_NAMES, _LEVEL,
                                                      _NONE; X017 reads bits 0-1, the page keeps bits 2-3 0) */
-#define CFG_SORT            (CFG_B_E << 8 | 4)    /* Sort HQ by Level: 0 highest first, 1 lowest first (stored + 1; X026 x026_lists). Took
+#define CFG_SORT            (CFG_B_E << 8 | 4)    /* Sort HQ by Level: 0 highest first, 1 lowest first, 2 the order they joined (stored + 1; X026: X steps it). Took
                                                      the nibble that was reserved for Unbroken Music's volume adjustment (removed in round 39) */
 #define CFG_TEXT_PAUSE      (CFG_B_D << 8 | 0)    /* Text Pause (page 1; round 40 I1): 0 Off, 1 Story (cutscenes only: story flag
                                                      0x116), 2 On (the writers' pauses, codes 4-6, as the original); stored + 1 */
@@ -153,13 +153,12 @@
 #define CFG_HAS_WALCURAY    (OPT_CONFIG_PAGE && OPT_QUIET_WALCURAY)
 #define CFG_HAS_TINTS       (OPT_CONFIG_PAGE && OPT_BATTLE_TINTS && OPT_PD_BATTLE_TINTS)
 #define CFG_HAS_FRIEND      (OPT_CONFIG_PAGE && OPT_FRIENDSHIP_COUNTER)
-#define CFG_HAS_SORT        (OPT_CONFIG_PAGE && OPT_SORT_HQ_BY_LEVEL)
 #define CFG_HAS_TOWN_HQ     (OPT_CONFIG_PAGE && OPT_UNBROKEN_MUSIC_HQ)
 #define CFG_HAS_TOWN_SMITH  (OPT_CONFIG_PAGE && OPT_UNBROKEN_MUSIC_BLACKSMITH)
 #define CFG_HAS_TOWN_PUB    (OPT_CONFIG_PAGE && OPT_UNBROKEN_MUSIC_PUB)
 #define CFG_HAS_TOWN_CHURCH (OPT_CONFIG_PAGE && OPT_UNBROKEN_MUSIC_CHURCH)
 #define CFG_TOWN_ROWS       (CFG_HAS_TOWN_HQ + CFG_HAS_TOWN_SMITH + CFG_HAS_TOWN_PUB + CFG_HAS_TOWN_CHURCH)
-#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND +                              CFG_HAS_SORT) + CFG_TOWN_ROWS
+#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND) + CFG_TOWN_ROWS
 #define CFG_ROWS_3          CFG_ITEMS
 #define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3)
 
@@ -173,8 +172,9 @@
 #define CFG_DEF_WALCURAY    (OPT_QUIET_WALCURAY ? OPT_QUIET_WALCURAY - 1 : 4)
 #define CFG_LAST_TINTS      1
 #define CFG_DEF_TINTS       1               /* the item on: its rows apply */
-#define CFG_LAST_SORT       1               /* 0 highest first, 1 lowest first */
-#define CFG_DEF_SORT        (OPT_SORT_HQ_BY_LEVEL ? OPT_SORT_HQ_BY_LEVEL - 1 : 0)   /* the item's order: 1 highest first, 2 lowest first */
+/* (12 Dec 2026, the owner, CS9: "X steps through Join order, Highest level, Lowest level. The row leaves Config.") no options row: a button on the party screen */
+#define CFG_LAST_SORT       2               /* 0 highest first, 1 lowest first, 2 the order they joined */
+#define CFG_DEF_SORT        2
 #define CFG_LAST_FRIEND     2
 #define CFG_DEF_FRIEND      (OPT_FRIENDSHIP_COUNTER ? OPT_FRIENDSHIP_COUNTER - 1 : 0)   /* the item's place: 1 names, 2 level */
 

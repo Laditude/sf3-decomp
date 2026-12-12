@@ -170,6 +170,7 @@ ORIG(0x0603E228) void x005_op_goscript(void);
 ORIG(0x0603E244) void x005_obj_wait_move(u8 *o);
 ORIG(0x0603E280) s32 x005_obj_arrived(u8 *o);
 ORIG(0x0603E2C8) void x005_vm_task(void);
+ORIG(0x0603EB90) u32 x005_free_zoom(void);      /* a helper under OPT_FREE_ZOOM (below); a call with the option off is never compiled */
 #if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
 ORIG(0x0603D0A0) u32 x005_fp_input(void);
 ORIG(0x0603EA70) void x005_fp_view(u32 mask);
@@ -1130,6 +1131,7 @@ ORIG(0x0603E280) s32 x005_obj_arrived(u8 *o)
 ORIG(0x0603E2C8) void x005_vm_task(void)
 {
     s32 i, px, py, pz, dx, dy, dz, d, k, s, vx, vy, vz, g, h0, h1, fx, fz, gx, gz, t;
+    u32 z;
     s32 out[3];
     u32 *ins;
     u8 *o, *p;
@@ -1349,6 +1351,7 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
             }
         }
     }
+    z = OPT(FREE_ZOOM) ? x005_free_zoom() : 0;      /* (the pad's word and the analog triggers, put back after the camera's frame) */
 #if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
     t = x005_fp_input();                 /* (the zoom button's mask, put back after the camera's frame) */
     x005_camera_update();
@@ -1356,6 +1359,10 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
 #else
     x005_camera_update();
 #endif
+    if (z) {
+        MEM16(PAD_HELD) = z;
+        MEM8(ANALOG_ON) = z >> 16;
+    }
     if (MEM8(0x06023AC2)) {
         s1st_1431C(0x25C7D000 - s1st_13C0C(), 16, 1);
         s1st_1B2D0(&out[0], &out[1], &out[2]);
@@ -1364,9 +1371,9 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
 }
 
 #if OPT_FIRST_PERSON || OPT_FIRST_PERSON_VIEW
-/* OPT_FIRST_PERSON, before the camera's frame (x005_vm_task; in the dead tail of x005_instance_draw's slot): in a battle (flag 0x103) X, Y and Z pressed together turn the
- * first-person camera (camera mode GS +0x11E = 3) on or off, once a press: while the three are down the camera's own count
- * (0x06041820, which spaces the zoom button's steps: a step needs it above 10) is held negative, and set to 0 when they are let go.
+/* OPT_FIRST_PERSON, before the camera's frame (x005_vm_task; in the dead tail of x005_instance_draw's slot): in a battle (flag 0x103), while the cancel button is held (GS +0x106, B)
+ * a press of the view-reset button (GS +0x10C, Y) turns the first-person camera (camera mode GS +0x11E = 3) on or off, as outside a battle (the
+ * owner, 12 Dec 2026, CS4: X, Y and Z together until then); B itself acts on its press as always, the view reset's mask is 0 meanwhile.
  * In first person the zoom button's mask (GS +0x10A, X 0x40 unless reconfigured) is 0 for the camera's frame, so it doesn't step the mode; returned for
  * x005_fp_view to put back. Outside a battle mode 3 becomes 0 (the zoom's mode 0). The flags are read from the game state's flag
  * bytes (+0x350 + n / 8, bit n & 7), as X002 export 12 does.
@@ -1387,7 +1394,6 @@ HELPER(0x0603D0A0)
 ORIG(0x0603D0A0) u32 x005_fp_input(void)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054);
-    s32 *n = (s32 *)0x06041820;
     u32 mask = MEM16(gs + 0x10A);
 #if OPT_FIRST_PERSON_VIEW
     u32 was = MEM8(FPV_ACTIVE) & 3, talk;
@@ -1419,14 +1425,12 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
         return mask;
     }
 #if OPT_FIRST_PERSON
-    if ((MEM16(PAD_HELD) & 0x70) == 0x70) {
-        if (*n >= 0)
+    if (MEM16(PAD_HELD) & MEM16(gs + 0x106)) {
+        mask |= MEM16(gs + 0x10C) << 16;
+        if (MEM16(PAD_PRESSED) & MEM16(gs + 0x10C))
             gs[0x11E] = gs[0x11E] == 3 ? 0 : 3;
-        *n = -0x10000;
-    } else if (*n < 0)
-        *n = 0;
-#else
-    (void)n;
+        MEM16(gs + 0x10C) = 0;
+    }
 #endif
     if (gs[0x11E] == 3)
         MEM16(gs + 0x10A) = 0;
@@ -1451,9 +1455,9 @@ ORIG(0x0603EA70) void x005_fp_view(u32 mask)
     s32 back = 0;
 #endif
     MEM16(gs + 0x10A) = mask;
-#if OPT_FIRST_PERSON_VIEW
     if (mask >> 16)
         MEM16(gs + 0x10C) = mask >> 16;
+#if OPT_FIRST_PERSON_VIEW
     if (MEM8(FPV_ACTIVE)) {
         if (MEM32(o + 108))                 /* the camera's rig follows the leader (+108, X008 x008_map_enter), held */
             o = (u8 *)MEM32(o + 108);       /* in the camera's bounds: the eye is the leader's own place */
@@ -2832,6 +2836,60 @@ ORIG(0x06040B60) void x005_camera_shake(s32 amp, s32 n)
     MEM32(0x0604331C) = n;
     MEM32(0x06043320) = n;
 }
+
+#if OPT_FREE_ZOOM
+/* OPT_FREE_ZOOM (options.h), before the camera's frame (and before x005_fp_input): while the zoom button (GS +0x10A, X) is held the pad's
+ * held word loses it, L and R for the camera's frame (x005_vm_task puts the returned word back, the analog switch in its high half),
+ * so the camera neither steps its mode nor turns. L / R then move the distance a step of 8 units a frame, out / in, from the one in
+ * force, kept as the mode byte FZ_MODE + 0-48 (384-768 units). Let go without L or R used: the mode steps 0, 1, 2 as the original
+ * (a free distance goes to 0). The free distance's target and angle are set here (x005_camera_mode leaves a mode above 2 alone): the
+ * angle on the line between the three levels' own (-0xC00 at 384, 0 at 512, -0x800 at 768). Nothing in first person or with a scripted
+ * camera (flag 0x10C), as the original's button. What the button did so far is in the camera's own count 0x06041820 (which spaces the
+ * original's steps, and only counts up without them): below 0 held, below -0x20000 with L or R used */
+#define FZ_MODE             0x10
+#define FZ_STEPS            48
+HELPER(0x0603EB90)
+ORIG(0x0603EB90) u32 x005_free_zoom(void)
+{
+    u8 *gs = (u8 *)MEM32(0x0602A054);
+    u32 pad = MEM16(PAD_HELD), an = MEM8(ANALOG_ON), m = gs[0x11E], held = pad & MEM16(gs + 0x10A), d;
+    s32 *n = (s32 *)0x06041820;
+
+    if (m == 3 || (OPT(FIRST_PERSON_VIEW) && MEM8(FPV_ACTIVE)) || gs[0x350 + (0x10C >> 3)] & 1 << (0x10C & 7)) {
+        if (*n < 0)
+            *n = 0;
+        return 0;
+    }
+    if (held) {
+        if (*n >= 0)
+            *n = -0x10000;
+        if (pad & 0x88) {
+            if (m < FZ_MODE)
+                m = FZ_MODE + (m == 1 ? 0 : m == 2 ? FZ_STEPS : 16);
+            if (pad & 0x80 && m > FZ_MODE)
+                m--;
+            if (pad & 8 && m < FZ_MODE + FZ_STEPS)
+                m++;
+            *n = -0x40000;
+        }
+    } else if (*n < 0) {
+        if (*n > -0x20000)
+            m = m >= 2 ? 0 : m + 1;
+        *n = 0;
+    }
+    gs[0x11E] = m;
+    if (m >= FZ_MODE) {
+        d = m - FZ_MODE;
+        MEM32(CAMERA_DIST + 4) = -((384 + 8 * d) << 16);
+        MEM32(0x0604181C) = d < 16 ? -(s32)((16 - d) * 0xC0) : -(s32)((d - 16) * 0x40);
+    }
+    if (!held)
+        return 0;
+    MEM16(PAD_HELD) = pad & ~(held | 0x88);
+    MEM8(ANALOG_ON) = 0;
+    return pad | an << 16;
+}
+#endif
 
 /* the camera's second distance and an angle offset (0x0604181C) by the camera mode GS +0x11E: 0 -512.0 and 0, 1
  * -384.0 and -0xC00, 2 -768.0 and -0x800 */

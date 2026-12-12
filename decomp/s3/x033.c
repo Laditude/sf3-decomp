@@ -166,10 +166,10 @@ ORIG(0x0607807C) void x033_new_game(void)
     GS[0x11B] = OPT(CFG_START_AUTO_ANGLE);
     if (!OPT(CFG_START_AUTO_ANGLE))
         x002_flag_set(0x125);                       /* (X018's rule: Auto Camera off sets flag 0x125; the original's 1 leaves it) */
-    GS[0xF5] = OPT(SCENARIO_COLOURS) ? BANK_START_COLOUR(BANK_ACTIVE) : OPT(CFG_START_WIN_COLOUR);   /* (PWC1: the scenario's own start colour) */
-    GS[0xF6] = OPT(CFG_START_WIN_BRIGHT);
+    GS[0xF5] = OPT(SCENARIO_COLOURS) ? BANK_START_WIN(BANK_ACTIVE, COLOUR) : OPT(CFG_START_WIN_COLOUR);   /* (PWC1: the scenario's own start settings) */
+    GS[0xF6] = OPT(SCENARIO_COLOURS) ? BANK_START_WIN(BANK_ACTIVE, BRIGHT) : OPT(CFG_START_WIN_BRIGHT);
     GS[0xF8] = OPT(CFG_START_MSG_SHADOW);
-    GS[0xF9] = OPT(CFG_START_WIN_TRANS);
+    GS[0xF9] = OPT(SCENARIO_COLOURS) ? BANK_START_WIN(BANK_ACTIVE, TRANS) : OPT(CFG_START_WIN_TRANS);
     GS[0x119] = -1;
     if (MEM32(MEM32(0x06004F10) + 16) & 0x200)
         GS[0xFD] = 0;

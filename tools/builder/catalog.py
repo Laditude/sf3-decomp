@@ -490,6 +490,14 @@ def load_config(items, problems):
                 problems.append(f'{where}: setting names a choice Option of the row\'s item, setting_off one of its values')
         if r.get('gate') is not None and not (r.get('kind') == 'own' and r['gate'] in items):
             problems.append(f'{where}: gate is the item an own row\'s start switch needs (kind own), a catalog item')
+        # (12 Dec 2026, the owner's Config sheets) saturn_only: not on the PC; pc_n: the PC has only the first pc_n choices; pair: the list as two lists
+        # ([first][second] = the value, each value once); inline: the item's Options on one line; more: the details window's own text
+        if r.get('saturn_only') and (r.get('pc_only') or r.get('kind') != 'menu'): problems.append(f'{where}: saturn_only is for a menu row')
+        if r.get('pc_n') is not None and not (r.get('t') == 'list' and isinstance(r['pc_n'], int) and 0 < r['pc_n'] < (r.get('n') or 0) and (r.get('d') or 0) < r['pc_n']):
+            problems.append(f'{where}: pc_n is fewer than n, with the default d inside it')
+        if r.get('pair') is not None and not (r.get('t') == 'list' and isinstance(r['pair'], list) and sorted(v for g in r['pair'] for v in g) == list(range(r.get('n') or 0))):
+            problems.append(f'{where}: pair holds every value of the list once')
+        if r.get('inline') and not r.get('item'): problems.append(f'{where}: inline is for a row with an item')
         if r.get('pc_only') and r.get('kind') != 'pc': problems.append(f'{where}: pc_only is for the PC\'s own rows (kind pc)')
         if r.get('kind') == 'pc' and not r.get('pc_only'): problems.append(f'{where}: a kind pc row is pc_only')
         if r.get('t') is not None and r['t'] not in CONFIG_TYPES: problems.append(f'{where}: t is one of {", ".join(CONFIG_TYPES)}')

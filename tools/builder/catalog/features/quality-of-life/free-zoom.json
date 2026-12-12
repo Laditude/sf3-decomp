@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "free-zoom",
+  "kind": "mod",
+  "status": "available",
+  "order": 62,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FREE_ZOOM"
+  },
+  "switches": [
+    "FREE_ZOOM"
+  ],
+  "x-type": "Graphics",
+  "x-decided": "12 Dec 2026 (the owner, the Config sheets and the questions CS1-CS9): \"Zoom levels no longer locked to 3 near/normal/far. Hold down X and press L or R to incrementally adjust the zoom to your preference.\"; on in the Definitive and Enhanced (CS7 3)."
+}

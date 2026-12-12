@@ -1866,7 +1866,8 @@ static inline s32 x002_bprep_wanted(u32 bank)
  * x002_recompute's slot, whose C ends at 0x0602AED8), called from x002_main.
  * mode 0: the roll, once a battle is over and the next scene is no battle: one random number of 0-9 (1ST 0x060137BC), 0-6 clear,
  * 7 rain, 8 storm, 9 snow, into the weather bits of event flag byte 0x3E; mode 1: at a battle's load, bit 2 of the byte set when
- * the battle is an indoor one, else cleared: the readers then see no weather there. Indoor = the project's list of indoor battles
+ * the battle is an indoor one, else cleared: the readers then see no weather there. SELECT_WEATHER: the chosen weather set at each
+ * battle's load, no roll. Indoor = the project's list of indoor battles
  * (data/first_person_indoor.csv -> first_person.h fp_kind(battle id GS +0x18) == 1: S1's train hold, mansion, castle, catacombs and
  * shrines, S2's caves, prison and ruins, S3's Bulzome hall and the Ruins of the Wise; none of the Premium Disc's); the engine has
  * no indoor flag of its own (the scenery record's kind +12 is 0 on 44 of S3's 45 maps) */
@@ -1874,8 +1875,12 @@ HELPER(0x0602AEE0)
 ORIG(0x0602AEE0) void x002_weather(s32 mode)
 {
     u8 b = WX_BYTE;
+    if (OPT(SELECT_WEATHER))
+        b = (b & 4) | (OPT(SELECT_WEATHER) - 1);
     if (mode == 0) {
-        s32 r = CALLF(FN1ST(0x060137BC), s32, (s32))(WX_ROLL_N);
+        s32 r;
+        if (OPT(SELECT_WEATHER)) return;
+        r = CALLF(FN1ST(0x060137BC), s32, (s32))(WX_ROLL_N);
         WX_BYTE = (b & 4) | (r < WX_ROLL_CLEAR ? 0 : r - (WX_ROLL_CLEAR - 1));
     } else {
         WX_BYTE = (b & 3) | (fp_kind(MEMS16(GS + 0x18)) == 1 ? 4 : 0);

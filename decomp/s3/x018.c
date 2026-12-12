@@ -1161,14 +1161,7 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_FRIEND
 #define OPX_FRIEND
 #endif
-#if CFG_HAS_SORT
-#define OPR_SORT            OP_CFG(CFG_SORT, CFG_LAST_SORT, CFG_DEF_SORT)
-#define OPX_SORT            CFGT_SORT
-#else
-#define OPR_SORT
-#define OPX_SORT
-#endif
-/* Unbroken Music's four towns rows (page 3, after Sort HQ by Level): a bit each of +0x118's high nibble, not stored + 1 (a
+/* Unbroken Music's four towns rows (page 3, after the Friendship Counter): a bit each of +0x118's high nibble, not stored + 1 (a
  * nibble has no room for four fields of two bits): the row's value is the bit XOR the build's default (its [2]; read and
  * stored with CFG_HAS_TOWNS' two XORs below), so a nibble of 0 is the build's default for every place */
 #define OP_TOWN(i, def)     OP_ROW(OP_GS(CFG_B_D), 1, def, 0, 4 + (i), 1)
@@ -1204,7 +1197,7 @@ ORIG(0x060894F8) void x018_labels(u32 win)
                             OPX_SPEED OPX_TEXTPAUSE OPX_SHADOW OPX_COLOUR OPX_BRIGHT OPX_TRANS OPX_GUIDE OPX_MESSAGE OPX_SKIP OPX_SMART \
                             OPX_SKY OPX_STRENGTH OPX_SOUND OPX_BSOUNDS OPX_MSOUNDS OPX_MAPSOUNDS OPX_VOICES OPX_ZOOM       \
                             OPX_CAMERA OPX_ORIENTATE OPX_DIFFICULTY                                                       \
-                            OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT                                    \
+                            OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND                                             \
                             OPX_TOWN_HQ OPX_TOWN_SMITH OPX_TOWN_PUB OPX_TOWN_CHURCH
 
 typedef struct {
@@ -1219,7 +1212,7 @@ ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3
     { OPR_SPEED OPR_TEXTPAUSE OPR_SHADOW OPR_COLOUR OPR_BRIGHT OPR_TRANS OPR_GUIDE OPR_MESSAGE OPR_SKIP OPR_SMART
       OPR_SKY OPR_STRENGTH OPR_SOUND OPR_BSOUNDS OPR_MSOUNDS OPR_MAPSOUNDS OPR_VOICES OPR_ZOOM OPR_CAMERA OPR_ORIENTATE
       OPR_DIFFICULTY
-      OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT
+      OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND
       OPR_TOWN_HQ OPR_TOWN_SMITH OPR_TOWN_PUB OPR_TOWN_CHURCH }, OP_TEXT };
 
 #define OP_PAGE_MAX         12                  /* a page's rows at most (page 2: 11; BARS holds 16) */

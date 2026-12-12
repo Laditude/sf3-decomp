@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "first-person-combat",
+  "kind": "mod",
+  "status": "planned",
+  "order": 31,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-type": "Battle",
+  "x-decided": "12 Dec 2026 (the owner, the Config sheets and the questions CS1-CS9): \"Hold Down and B to view combat through your character's eyes, or Up and B to view it through the opponent's eyes.\"; after R4; an Enhanced default when it is built."
+}

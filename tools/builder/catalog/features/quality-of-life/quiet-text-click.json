@@ -17,10 +17,36 @@
   "discs": [
     "S3"
   ],
-  "switches": [
-    "QUIET_TEXT_CLICK"
-  ],
+  "switches": [],
   "default_off": true,
-  "x-decided": "12 Dec 2026 (the owner, chat): \"A mod for silencing the dialogue window progression sound specifically (the click on changing windows, not anything else) as a QoL Menu/Audio item would be good.\"",
-  "x-built": "12 Dec 2026: engine switch QUIET_TEXT_CLICK (decomp/include/options.h, OPT()): X003 x003_task (0x060379D8), a message's wait for the button (codes 1 and 2), leaves out effect 0x201 when the button moves the message on; 0x201 elsewhere (choosing in menus) as before. Off by default (a preference)."
+  "x-decided": "12 Dec 2026 (the owner, chat): \"A mod for silencing the dialogue window progression sound specifically (the click on changing windows, not anything else) as a QoL Menu/Audio item would be good.\" 12 Dec 2026 (the owner, the Config sheets and the questions CS1-CS9): On (silent), Swish (the window's swish, effect 0x203, in its place) or Off; off in every preset (CS7 1).",
+  "x-built": "12 Dec 2026: engine switch QUIET_TEXT_CLICK (decomp/include/options.h, OPT()): X003 x003_task (0x060379D8), a message's wait for the button (codes 1 and 2), leaves out effect 0x201 when the button moves the message on; 0x201 elsewhere (choosing in menus) as before. Off by default (a preference).",
+  "settings": [
+    {
+      "id": "sound",
+      "type": "choice",
+      "default": "on",
+      "choices": [
+        {
+          "value": "on"
+        },
+        {
+          "value": "swish"
+        },
+        {
+          "value": "off"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "sound": {
+      "switch": "QUIET_TEXT_CLICK",
+      "values": {
+        "on": 1,
+        "swish": 2,
+        "off": 0
+      }
+    }
+  }
 }

@@ -332,33 +332,41 @@ static inline __attribute__((always_inline)) void res_free(const s16 *list, s32 
  * and icon freed and made again (the party from its cells, in their order; the reserve's page from RES_ALL), the cells
  * drawn, the arrows, the page sound (0x203, the PD's); a cursor in the reserve off an empty cell (up, then left), the
  * moving cursor (the second one while it picks) put on its cell and the member's window drawn. dir RES_CLOSE: the screen
- * closed (x026_close's work, the arrows removed first and every member's icons freed) */
+ * closed (x026_close's work, the arrows removed first and every member's icons freed); dir RES_SORT (Sort HQ by Level): both lists
+ * made again in the order now chosen, from the first page, the cursor left on its cell */
 #define RES_CLOSE           0x7FFF
+#define RES_SORT            0x7FFE
 ORIG(0x06078038) void x026_cno_err(s32 dir)
 {
     if (OPT(RESERVES_ALWAYS)) {
         s32 i, *xy;
 
-        if (dir != RES_CLOSE && (dir < 0 ? RES_TOP <= 0 : (RES_TOP + 3) * 3 >= RES_ALLN)) return;
-        if (dir == RES_CLOSE) {
-            x003_export34(CURSOR);
+        if (dir >= RES_SORT) {
             if (ARROW_UP) x003_export34(ARROW_UP);
             if (ARROW_DN) x003_export34(ARROW_DN);
             ARROW_UP = 0;
             ARROW_DN = 0;
+        }
+        if (dir < RES_SORT && (dir < 0 ? RES_TOP <= 0 : (RES_TOP + 3) * 3 >= RES_ALLN)) return;
+        if (dir == RES_CLOSE) {
+            x003_export34(CURSOR);
             x003_window_close_se(WIN_ACTIVE);
             x003_window_close_se(WIN_RESERVE);
             x003_window_close_se(WIN_INFO);
-        } else
+        } else if (dir != RES_SORT)
             RES_TOP += dir < 0 ? -3 : 3;
         res_free(ACTIVE, ACTIVE_N);
         res_free(RESERVE, RESERVE_N);
         s1st_text_free(DOT_HANDLE0);
         if (dir == RES_CLOSE) return;
-        for (i = 0; i < 12 && GRID[(i >> 2) * 7 + (i & 3)] != -1; i++) ACTIVE[i] = GRID[(i >> 2) * 7 + (i & 3)];
-        ACTIVE[i] = -1;
-        ACTIVE_N = i;
-        res_slice();
+        if (dir == RES_SORT)
+            x026_lists();
+        else {
+            for (i = 0; i < 12 && GRID[(i >> 2) * 7 + (i & 3)] != -1; i++) ACTIVE[i] = GRID[(i >> 2) * 7 + (i & 3)];
+            ACTIVE[i] = -1;
+            ACTIVE_N = i;
+            res_slice();
+        }
         x026_grid_build();
         x026_icons_load();
         x026_faces_load();
@@ -442,6 +450,13 @@ ORIG(0x06078104) void x026_screen(void)
             if (PAD_PRESS & 8) x026_cno_err(-1);
             if (PAD_PRESS & 0x80) x026_cno_err(1);
         }
+        /* Sort HQ by Level: X (free on this screen), with no member picked, steps the order: joined, highest level, lowest level */
+        if (OPT(SORT_HQ_BY_LEVEL) && OPT(RESERVES_ALWAYS) && CUR_MODE == 0 && PAD_EDGE & 0x40) {
+            s32 o = CFG_GET(CFG_SORT, CFG_DEF_SORT, CFG_LAST_SORT);
+            o = o == CFG_LAST_SORT ? 0 : o + 1;
+            CFG_STATE[CFG_B_E] = (CFG_STATE[CFG_B_E] & 15) | (o + 1) << 4;
+            x026_cno_err(RES_SORT);
+        }
         if (PAD_EDGE & *(u16 *)(GS + 0x104)) x026_confirm(1);
         if ((PAD_EDGE & *(u16 *)(GS + 0x106)) && x026_confirm(0) == -1) break;
         s1st_frame_wait(1);
@@ -485,11 +500,11 @@ ORIG(0x06078348) void x026_lists(void)
         RESERVE_N = x002_members(2, RESERVE);
     if (OPT(SORT_HQ_BY_LEVEL)) {
         /* Sort HQ by Level: each list in level order (X002's effective level, as its force fit counts: +10 above class 31, +30
-         * above 71), equal levels in id order (an insertion sort of the stable id order); the options page's order: 0 highest
-         * first, 1 lowest first */
+         * above 71), equal levels in id order (an insertion sort of the stable id order); the order chosen with X: 0 highest
+         * first, 1 lowest first, 2 as they are (the order they joined) */
         s32 low = CFG_GET(CFG_SORT, CFG_DEF_SORT, CFG_LAST_SORT), l, i, j, n, lv, lj, id;
         s16 *a;
-        for (l = 0; l < 2; l++) {
+        for (l = low > 1 ? 2 : 0; l < 2; l++) {
             a = l ? (OPT(RESERVES_ALWAYS) ? RES_ALL : RESERVE) : ACTIVE;
             n = l ? (OPT(RESERVES_ALWAYS) ? RES_ALLN : RESERVE_N) : ACTIVE_N;
             for (i = 1; i < n; i++) {

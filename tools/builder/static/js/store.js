@@ -88,7 +88,13 @@ export const store = {
     // (12 Dec 2026) Weapon Rank's Option "descriptions" became the item Item descriptions
     const wr = this.modSettings['weapon-rank'];
     if (wr && 'descriptions' in wr) { const { descriptions, ...rest } = wr; this.modSettings = Object.assign({ 'item-descriptions': { style: descriptions } }, this.modSettings, { 'weapon-rank': rest }); }
+    // (12 Dec 2026, the owner) "Continues through battle" became Unbroken Music's Option Combat
+    const battle = Object.keys(this.enabledBy).filter(k => (this.enabledBy[k] || []).includes('unbroken-music-battle'));
+    for (const k of battle) this.enabledBy[k] = this.enabledBy[k].filter(x => x !== 'unbroken-music-battle');
+    if (battle.length) this.modSettings = Object.assign({}, this.modSettings, { 'unbroken-music': Object.assign({ combat: 'on' }, this.modSettings['unbroken-music']) });
     this.configValues = sel.config_values || {};
+    // (CS3) the rows the PC's page doesn't have (the four sound rows, Sound Channel's Mute): an older choice's values for them are dropped there
+    if (this.platform === 'pc') for (const r of (this.catalog.config || {}).rows || []) if (r.saturn_only || (r.pc_n && !(Number(this.configValues[r.key]) < r.pc_n))) delete this.configValues[r.key];
     this.configCustom = sel.config_custom && typeof sel.config_custom === 'object' ? sel.config_custom : null;
     this.configPreset = ['base', 'definitive', 'enhanced', 'custom'].includes(sel.config_preset) ? sel.config_preset : null;
     if (!this.configPreset) this.configPreset = this.sameConfig(this.configSnapshot(), this.configTarget('definitive')) ? 'definitive' : 'custom';

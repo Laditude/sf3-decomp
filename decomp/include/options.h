@@ -586,6 +586,18 @@
 #define OPT_CHANGING_WEATHER 0
 #endif
 
+/* Select Weather (12 Dec 2026, the owner's Config sheet: "Manually select the active weather conditions. May require a change of scene for
+ * the new weather to take effect."): 0 off, else the weather + 1 (1 clear, 2 rain, 3 storm, 4 snow), set as each battle loads (X002
+ * x002_weather) in place of Changing Weather's roll; all that the weather does is Changing Weather's code, which it brings. Catalog
+ * tweaks/graphics/select-weather.json */
+#ifndef OPT_SELECT_WEATHER
+#define OPT_SELECT_WEATHER 0
+#endif
+#if OPT_SELECT_WEATHER && !OPT_CHANGING_WEATHER
+#undef OPT_CHANGING_WEATHER
+#define OPT_CHANGING_WEATHER 1
+#endif
+
 /* Polygon Defeat (a graphics tweak, 6 Dec 2026, the owner's GT1; the builder's Death Fade, 12 Dec 2026: polygon_defeat.h, catalog
  * features/quality-of-life/death-fade.json): a defeated model in a combat scene breaks into its parts at the killing blow, as Jubei's
  * Instant Kill breaks its target (EFFECT.BIN block 17), in place of its fall and vanishing (X014 x014_fall_start, x014_hit,
@@ -1354,8 +1366,8 @@
 #endif
 
 /* X005 0x0603E2C8 (x005_vm_task, around its call of the camera's frame 0x06040BFC, which stays the original's) and X006 0x0604775C
- * (x006_view_window), 0x06044E44 (x006_frame); helpers in X005, X006 and X003 (x003_task's tail): a first-person camera in battle. X, Y and Z pressed together turn it on or off
- * (camera mode GS +0x11E = 3; mode 0 again outside a battle); the eye at the unit or cursor the camera follows, 32 units up,
+ * (x006_view_window), 0x06044E44 (x006_frame); helpers in X005, X006 and X003 (x003_task's tail): a first-person camera in battle. Y pressed while B is held (the view-reset
+ * and cancel buttons of the game's own masks; X, Y and Z together until 12 Dec 2026) turns it on or off (camera mode GS +0x11E = 3; mode 0 again outside a battle); the eye at the unit or cursor the camera follows, 32 units up,
  * looking 256 ahead and 16 down the way the camera faces, so L and R turn it as before and the pad moves as before; X (the zoom)
  * doesn't step the camera mode then. The map's 8 x 8 drawn blocks centred 448 units ahead, not 704, so the ground at the unit's
  * feet is drawn. X011's unit status and land effect windows moved off screen while it is on (the menus stay). Above the
@@ -1367,6 +1379,16 @@
  * 0x10C, 0x10D) keep their own view. Catalog first-person-camera */
 #ifndef OPT_FIRST_PERSON
 #define OPT_FIRST_PERSON 0
+#endif
+
+/* Free Zoom (12 Dec 2026, the owner's Config sheet: "Zoom levels no longer locked to 3 near/normal/far. Hold down X and press L or R to
+ * incrementally adjust the zoom to your preference."): X005 x005_free_zoom, before the camera's frame. While the zoom button (GS +0x10A, X)
+ * is held, L moves the camera out and R in, between the original's nearest (384 units) and farthest (768); the view doesn't turn meanwhile.
+ * The button on its own steps the three levels as before, when it is let go (it can't know before then that no L or R follows).
+ * The distance is the camera mode byte itself (GS +0x11E, saved with the game): FZ_MODE + steps of 8 units. Catalog free-zoom (Quality
+ * of life) */
+#ifndef OPT_FREE_ZOOM
+#define OPT_FREE_ZOOM 0
 #endif
 
 /* First-person view in the field (a Quality of life switch, phase 1 prototype, 4 Dec 2026; catalog first-person-view, status
@@ -1472,12 +1494,12 @@
 #define OPT_TURN_ORDER_STRIP 0
 #endif
 
-/* X026 0x06078348 (x026_lists), Sort HQ by Level, a VALUED switch: 0 off, else the order the build gives by default, 1 the
- * highest level first, 2 the lowest first. The HQ's party screen lists its party (12 cells) and its reserve (9 cells) in
+/* X026 0x06078348 (x026_lists), Sort HQ by Level: X on the HQ's party screen steps the order of its lists: the order the characters
+ * joined, highest level first, lowest level first (the owner, 12 Dec 2026, CS9). The HQ's party screen lists its party (12 cells) and its reserve (9 cells) in
  * the order of the lists X002 export 20 gives, the character id order; with the switch both lists are put in level order
  * (the effective level X002's force fit uses: the record's level, +10 above class 31, +30 above class 71; equal levels in
- * id order). The order in effect is read at run time (config_page.h CFG_SORT: game state +0xF7's high nibble, the options
- * page 3's row, stored + 1; 0 there is this default). The user, 26 Nov 2026 (round 41, R6): "add a new QoL, 'Sort HQ by
+ * id order). The order is kept with the game (config_page.h CFG_SORT: game state +0xF7's high nibble, stored + 1; 0 there is the
+ * order they joined). Needs RESERVES_ALWAYS (its page turn's code redraws the lists). The user, 26 Nov 2026 (round 41, R6): "add a new QoL, 'Sort HQ by
  * Level' which applies the highest>lowest level order or the lowest to highest. If this choice can be added as an ingame
  * switch when the mod is enabled, that's ideal". Catalog sort-hq-by-level (Quality of life) */
 #ifndef OPT_SORT_HQ_BY_LEVEL
@@ -1778,7 +1800,8 @@
 /* X003 0x060379D8 (x003_task, the writer: a message's wait for the button, codes 1 and 2): the click (effect 0x201) when the
  * button moves a message on to its next window is left out; every other 0x201 (choosing in a menu) plays as before. The
  * owner, 12 Dec 2026: "A mod for silencing the dialogue window progression sound specifically (the click on changing
- * windows, not anything else)". Catalog quiet-text-click (Quality of life, Menu / Audio). OPT(): a runtime flag on the PC */
+ * windows, not anything else)". Catalog quiet-text-click (Quality of life, Menu / Audio). OPT(): a runtime flag on the PC.
+ * 1 silent; 2 (the owner, 12 Dec 2026: "or replaces it with the 'swish' sound") effect 0x203, a window opening or closing */
 #ifndef OPT_QUIET_TEXT_CLICK
 #define OPT_QUIET_TEXT_CLICK 0
 #endif
@@ -2294,8 +2317,9 @@
 #ifndef OPT_SCENARIO_COLOURS
 #define OPT_SCENARIO_COLOURS 0
 #endif
-/* the start colour of each scenario's new game (X033 x033_new_game, banks.h BANK_START_COLOUR; the builder's Colours rows colour_s1 .. colour_pd
- * through CFG_START_*): 0-23, the original's 12 on every disc. Used only with OPT_SCENARIO_COLOURS */
+/* the start settings of each scenario's new game (X033 x033_new_game, banks.h BANK_START_WIN; the builder's Scenario Colours rows colour_s1,
+ * bright_s1, trans_s1 .. _s3 through CFG_START_*): colour 0-23, brightness and transparency 0-15; the original's 12, 8 and 8 on every disc.
+ * Used only with OPT_SCENARIO_COLOURS. The Premium Disc starts with the System ones (OPT_CFG_START_WIN_COLOUR, _BRIGHT, _TRANS) */
 #ifndef OPT_CFG_START_WIN_COLOUR_S1
 #define OPT_CFG_START_WIN_COLOUR_S1 12
 #endif
@@ -2305,8 +2329,23 @@
 #ifndef OPT_CFG_START_WIN_COLOUR_S3
 #define OPT_CFG_START_WIN_COLOUR_S3 12
 #endif
-#ifndef OPT_CFG_START_WIN_COLOUR_PD
-#define OPT_CFG_START_WIN_COLOUR_PD 12
+#ifndef OPT_CFG_START_WIN_BRIGHT_S1
+#define OPT_CFG_START_WIN_BRIGHT_S1 8
+#endif
+#ifndef OPT_CFG_START_WIN_BRIGHT_S2
+#define OPT_CFG_START_WIN_BRIGHT_S2 8
+#endif
+#ifndef OPT_CFG_START_WIN_BRIGHT_S3
+#define OPT_CFG_START_WIN_BRIGHT_S3 8
+#endif
+#ifndef OPT_CFG_START_WIN_TRANS_S1
+#define OPT_CFG_START_WIN_TRANS_S1 8
+#endif
+#ifndef OPT_CFG_START_WIN_TRANS_S2
+#define OPT_CFG_START_WIN_TRANS_S2 8
+#endif
+#ifndef OPT_CFG_START_WIN_TRANS_S3
+#define OPT_CFG_START_WIN_TRANS_S3 8
 #endif
 
 #endif
