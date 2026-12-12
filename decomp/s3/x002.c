@@ -17,6 +17,7 @@
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
 #include "reserve_limits.h"    /* OPT_RESERVES_ALWAYS: the deployment limits (x002_force_fit_export) */
+#define BPREP_DEFINE_WANTED 1
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
@@ -1843,33 +1844,13 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 #define s1st_load_now    CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file read now (id, to, offset,
                                                                                    bytes) */
 
-/* OPT_BATTLE_PREP, round 54 (the user: the screen "should only load when there are more members in the force than there
- * are deployment slots"): whether this battle's screen is read at all. The bank's own PD picture, as before; the battles
- * with story locks (BPREP_LOCKED: a lock can add a member who fights or lower the limit) read the overlay, which counts
- * them exactly; otherwise the force's members (active and reserve, all of them: X002 has no room to look at their HP, which
- * the overlay counts) must outnumber the battle's slots (bprep_slots, as X012 counts them), else nothing is read and the
- * battle starts as with the switch off. No force: the overlay would return as well */
-static inline s32 x002_bprep_wanted(u32 bank)
-{
-    s32 g = GS[0x102], b = *(s16 *)(GS + 0x18);
-    /* BP6 / BP7: the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the setting
-     * "none" no longer opens it before finals). These are battle_prep.h's lists, BPREP_DUNGEON and BPREP_FINAL (0) before
-     * BPREP_LOCKED (1), written short as the all-in-one's X002 has no room (12 Dec 2026: 60 bytes over with Rogan's carry and the
-     * lists as they stand there): S3's final and dungeon battles are S2's + 40. A change to one of the lists is a change here */
-    u32 k = bank & 3;
-    if (k == 3) return 1;
-    if (k == 1) {
-        if ((u32)(b - 28) < 2) return 0;
-        if ((u32)(b - 25) < 3) return 1;
-    } else {
-        s32 c = k ? b : b - 40;
-        if ((u32)(c - 68) < 12 && c != 70) return 0;
-        if (k && (u32)(b - 47) < 21) return 1;
-    }
-    if (g < 1 || g > 4) return 0;
-    s32 slots = bprep_slots_for(g, b, g);
-    return x002_members_stub(0, 0) > slots;
-}
+/* OPT_BATTLE_PREP: whether this battle's screen is read at all (battle_prep.h bprep_wanted). The Saturn's copy is X039's
+ * x039_bprep_wanted, called by address (12 Dec 2026: X002 had no room for it beside Rogan Joins in the all-in-one and Scenario 2) */
+#ifdef PLATFORM_PC
+static inline s32 x002_bprep_wanted(u32 bank) { return bprep_wanted(bank); }
+#else
+#define x002_bprep_wanted(bank) CALLF(BPREP_AT_WANTED, s32, (u32))(bank)
+#endif
 
 #if OPT_CHANGING_WEATHER
 /* option CHANGING_WEATHER (weather.h), a helper (not an original function: HELPER, 0x0602AEE0 in the dead tail of
