@@ -808,7 +808,7 @@ ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
  * all-in-one with the Synchronology. Relinked layout only (as the split battles': the pin's room is its code); its mark
  * 0x060C4E94 is inside the slot of 0x060C4E90 (268 bytes, its C 110) */
 HELPER(0x060C4E94)
-__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")))
+__attribute__((noinline, noclone, optimize("no-if-to-switch-conversion", "no-tree-switch-conversion")))
 ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
 {
     return cfg_town_song(row);
@@ -837,7 +837,7 @@ ORIG(0x060C6204) void x039_weather(s32 at)
  * tools/decomp/x039_map.json): X002 has no room for it. Relinked layout only (as x039_town_song's); its mark 0x060C5108 is inside the
  * slot of 0x060C5104 (288 bytes) */
 HELPER(0x060C5108)
-__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")))
+__attribute__((noinline, noclone, RL_ATTR))
 ORIG(0x060C5108) s32 x039_reserve_next(u32 bank)
 {
     return reserve_next(bank);

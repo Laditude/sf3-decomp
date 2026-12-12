@@ -23,7 +23,7 @@ every scenario's games), the file, which loads in its own bank.
   for the user's comparison, branch reserves-3-grid4: 3 rows of 4, its variables moved, its x026.c RA4_AT; it scrolls a row
   at a time: use --scroll there with PAGE 1).
 --pages N (round 43, RA5 a): with the cursor on the party, Saturn R (Beetle's RetroPad R2) N times then L (L2) back: a page (9) at a time, the cursor kept.
---sort high|low: an image built with Sort HQ by Level too: the options page's order (game state +0xF7's high nibble,
+--sort high|low: an image built with Sort HQ by Level too: the order X steps on the party screen (game state +0xF7's high nibble,
   config_page.h CFG_SORT) set to it as the screen opens (SYNTHETIC: a poke standing in for the page's row); the party's
   cells and RES_ALL are then expected in effective-level order (highest or lowest first, equal levels in id order).
 Then each talk target of the room in turn (emu/npc_visit.py: placed beside it, the talk button) until the HQ's menu is up
@@ -473,7 +473,7 @@ def main():
         b = h.read(gs + 0xF7, 1)[0]
         h.write(gs + 0xF7, bytes([(b & 0x0F) | ((1 if a.sort == 'high' else 2) << 4)]))
         R.say(f'SYNTHETIC: Sort HQ by Level\'s order set to {a.sort}est first (game state +0xF7\'s high nibble '
-              f'{1 if a.sort == "high" else 2}, the options page\'s row)')
+              f'{1 if a.sort == "high" else 2}, as X on the party screen sets it)')
     # the party screen is the menu's fourth icon, the bottom one (the scene library's sc_hq_menu, lib_town2.c 0x0605E580:
     # 1 deposit (left), 2 withdraw (right), 3 the party screen). It trims or fills the force first (X002 export 26 with
     # 12: the next battle's limit) and, as the original, says its line (msg + 18) instead when the reserve is then empty

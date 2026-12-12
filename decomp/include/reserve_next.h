@@ -9,7 +9,8 @@
 
 #define RL_AT_NEXT          0x060C5108      /* X039's x039_reserve_next (tools/decomp/x039_map.json holds it) */
 #ifdef RL_DEFINE_NEXT
-static inline __attribute__((always_inline)) s32 reserve_next(u32 bank)
+#define RL_ATTR             optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")
+static inline __attribute__((always_inline, RL_ATTR)) s32 reserve_next(u32 bank)
 {
     u32 first, grp, n, w, w1, i;
     u8 *gs = (u8 *)MEM32(0x0602A054);
