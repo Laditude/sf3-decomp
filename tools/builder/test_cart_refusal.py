@@ -10,6 +10,7 @@ import catalog
 
 cat = catalog.load()
 assert not cat.problems, cat.problems
+cat.items['cart-code-test']['status'] = 'available'      # (12 Dec 2026) every item that needs the cartridge is in development now: this one switched on for the test
 env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}, 'output_dir': 'x'}
 TECH_BAD, TECH_WARN, TECH_STEP = ('a cartridge-only mod + target none: refused', 'a 4MB-only mod + target none',
                                   'an Extension step that needs the 4 MB cartridge + target none')
