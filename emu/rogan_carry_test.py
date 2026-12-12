@@ -121,8 +121,8 @@ def main():
         post = bytes(c.read_bytes(REC, 0xB0))
         dif = [i for i in range(0xB0) if pre[i] != post[i]]
         if held:
-            check(dif == [0x82, 0x83, 0x97] and struct.unpack_from('>H', post, 0x82)[0] == 90 and post[0x97] == 0 and flag(c, 0xE29) == 1,
-                  f'case 5: x002_carry_over on a record held in his force changes exactly +0x82-0x83 (current HP = max HP 90), +0x97 (cleared) and sets flag 0xE29 (down mark); differing bytes {[hex(i) for i in dif]}')
+            check(dif == [0x83, 0x97] and struct.unpack_from('>H', post, 0x82)[0] == 90 and post[0x97] == 0 and flag(c, 0xE29) == 1,
+                  f'case 5: x002_carry_over on a record held in his force changes exactly the current HP (+0x82-0x83: 0 to the max HP 90, so only its low byte 0x83), +0x97 (cleared) and sets flag 0xE29 (down mark); differing bytes {[hex(i) for i in dif]}')
         else:
             check(not dif and flag(c, 0xE29) == 0, 'case 5: not in a force (nibble 0): x002_carry_over leaves record 41 and flag 0xE29 alone')
     # case 3
