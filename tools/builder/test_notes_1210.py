@@ -29,7 +29,7 @@ assert it['map-animations-fix']['category'] == ['System', 'Bug fixes'] and ('Sys
 # row 23 + 24 + 26: Battle preparation and the Turn order strip lead Quality of life, both off by default; the strip's animation is part of it
 qol = sorted((m for m in it.values() if m['category'][:2] == ['Features', 'Quality of life']), key=lambda m: m['_sort'])
 assert [m['id'] for m in qol[:2]] == ['battle-preparation', 'turn-order-strip'], [m['id'] for m in qol[:3]]
-assert all(it[i].get('default_off') for i in ('battle-preparation', 'turn-order-strip', 'combat-fade-length'))
+assert all(it[i].get('default_off') for i in ('turn-order-strip', 'combat-fade-length')) and not it['battle-preparation'].get('default_off')      # (12 Dec 2026, the Config sheets: Battle Prep Screen On in the Definitive and Enhanced)
 assert it['combat-fade-length']['category'][:2] == ['Features', 'Quality of life'] and 'turn-strip-animations' not in it
 # row 27: the blacksmith items that are gone, and the Silver Beak in Unification
 for i in ('blacksmith-selection', 'hq-blacksmith'): assert i not in it, i
@@ -37,7 +37,8 @@ assert it['tp-silver-beak-in-sc1']['category'] == ['System', 'Unification'] and 
 # row 40: Smart Target is on by default
 assert it['menu-smart-target']['core'] and it['menu-smart-target']['hidden'] and not it['menu-smart-target'].get('default_off')      # (11 Dec: comes with the Config page)
 on = catalog.default_on(cat, it['definitive'])
-assert 'menu-smart-target' in on and 'leaders-speak' in on and 'turn-order-strip' not in on and 'battle-preparation' not in on, on
+assert 'menu-smart-target' in on and 'leaders-speak' in on and 'turn-order-strip' not in on and 'battle-preparation' in on, on
+assert {'battle-preparation', 'free-zoom'} <= set(it['base-edition']['starts_off']), 'off in the Base edition'
 
 # row 6: Rename characters is the Characters tab; the hidden item switches itself on once a name is set
 env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}}
@@ -62,12 +63,12 @@ assert it['chronological-cut']['_sort'] < it['campaign-s1']['_sort'], 'Synchrono
 assert it['menu-sky-tint']['with_mods'] == ['pd-battle-tints'] == it['menu-tint-strength']['with_mods']
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['pd-battle-tints']}, dict(env, include_planned=True))
 for i in ('menu-sky-tint', 'menu-tint-strength'):
-    assert i in p['on'] and i in p['locked'] and 'Premium Disc battle tints' in p['auto'][i], (i, p['auto'])
+    assert i in p['on'] and i in p['locked'] and 'PD Battle Tints' in p['auto'][i], (i, p['auto'])
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, dict(env, include_planned=True))
 assert 'menu-sky-tint' not in p['auto'] and 'menu-sky-tint' not in p['locked'] and 'menu-sky-tint' not in p['on']
-# UN1: every Unification item is locked; N4: First-person view on by default, the off-by-default rest at the bottom of Quality of life
-assert all(m['core'] for m in it.values() if m['category'] == ['System', 'Unification'])
+# UN1: every Unification item is locked (12 Dec 2026, CS7: but Scenario Colours, a switch on the Config page, on at first); N4: First-person view on by default, the off-by-default rest at the bottom of Quality of life
+assert [i for i, m in it.items() if m['category'] == ['System', 'Unification'] and not (m['core'] and not m['optional_core'])] == ['scenario-window-colours']
 assert not it['first-person-view'].get('default_off') and it['first-person-view']['optional_core']
 qol = sorted((m for m in it.values() if m['category'][:2] == ['Features', 'Quality of life']), key=lambda m: m['_sort'])
-assert [m['id'] for m in qol[-8:]] == ['unbroken-music-battle', 'revised-soundtrack', 'sort-hq-by-level', 'combat-fade-length', 'death-fade', 'barrel-specials', 'damage-estimate', 'b-enters-doors'], [m['id'] for m in qol[-9:]]      # (12 Dec 2026: R3's and R4's four after them)
+assert [m['id'] for m in qol[-8:]] == ['friendship-counter', 'revised-soundtrack', 'sort-hq-by-level', 'combat-fade-length', 'death-fade', 'barrel-specials', 'damage-estimate', 'b-enters-doors'], [m['id'] for m in qol[-9:]]      # (12 Dec 2026: R3's and R4's four after them)
 print('OK')

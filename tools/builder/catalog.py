@@ -486,8 +486,8 @@ def load_config(items, problems):
         # setting: the item's Option drawn as the row's one control in place of the item's switch; setting_off: its value that is the item off
         if r.get('setting') is not None or r.get('setting_off') is not None:
             st = next((s for s in (items.get(r.get('item')) or {}).get('settings') or [] if s.get('id') == r.get('setting')), None)
-            if r.get('kind') != 'feature' or not st or r.get('setting_off') not in [c.get('value') for c in st.get('choices') or []]:
-                problems.append(f'{where}: setting names a choice Option of the row\'s item, setting_off one of its values')
+            if r.get('kind') != 'feature' or not st or ('setting_off' in r or not items[r['item']]['core']) and r.get('setting_off') not in [c.get('value') for c in st.get('choices') or []]:
+                problems.append(f'{where}: setting names a choice Option of the row\'s item, setting_off one of its values (left out only for an item that is always on)')
         if r.get('gate') is not None and not (r.get('kind') == 'own' and r['gate'] in items):
             problems.append(f'{where}: gate is the item an own row\'s start switch needs (kind own), a catalog item')
         # (12 Dec 2026, the owner's Config sheets) saturn_only: not on the PC; pc_n: the PC has only the first pc_n choices; pair: the list as two lists

@@ -12,7 +12,7 @@ cat = catalog.load()
 assert not cat.problems, cat.problems
 fw = {i for i, m in cat.items.items() if m.get('framework')}
 assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-attack-targetting', 'battle-tint-list', 'config-page',
-              'reserves-always-accessible'}, fw
+              'reserves-always-accessible', 'pd-battle-tints'}, fw      # (12 Dec 2026, the Config sheets: PD Battle Tints moved here)
 for i in fw:
     m = cat.items[i]
     assert m['category'][:2] == ['System', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i

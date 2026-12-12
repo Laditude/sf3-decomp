@@ -12,8 +12,8 @@ assert not cat.problems, cat.problems
 it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
-assert cats == ['text', 'colours', 'battle', 'camera', 'ui', 'sound', 'display', 'input', 'preset'], cats
-assert len(rows) == 102 and len({r["key"] for r in rows}) == 102
+assert cats == ['text', 'colours', 'ui', 'camera', 'battle', 'hq', 'ease', 'difficulty', 'sound', 'volume', 'display', 'input', 'preset'], cats      # (12 Dec 2026: the owner's Config sheets, version 3)
+assert len(rows) == 110 and len({r["key"] for r in rows}) == 110
 
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
@@ -23,7 +23,7 @@ for r in rows:
         m = it.get(r['item'])
         assert m and m['kind'] == 'mod', (k, r['item'])
         assert not r.get('pc_only'), k
-        assert m['category'][0] in ('Features', 'Tweaks') or r['item'] == 'translation' or m['category'] == ['System', 'Config menu'] or r['item'] in ('menu-sky-tint', 'menu-tint-strength'), (k, m['category'])
+        assert m['category'][0] in ('Features', 'Tweaks') or r['item'] == 'translation' or m['category'] == ['System', 'Config menu'] or r['item'] in ('menu-sky-tint', 'menu-tint-strength', 'scenario-window-colours'), (k, m['category'])
     else:
         assert r['kind'] in ('pc', 'preset', 'own') and 'item' not in r, k
         assert bool(r.get('pc_only')) == (r['kind'] == 'pc'), k
@@ -41,20 +41,25 @@ for i, m in it.items():
     if i.startswith('menu-'): assert i in have, i
 assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two rows'
 
-# the agreed mockup: the Saturn page has 67 rows (+4 Colours rows, 10 Dec) (the PC's 19 are hidden), by group as screenshot 9 shows
+# the owner's sheets (12 Dec 2026, config_menu_items_v3.csv): 106 rows on the PC; the Saturn page has 83 (the PC's own 27 are hidden, the four sound
+# rows the PC leaves out are there: CS3, "keep them on the Saturn")
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 77 and len(rows) - len(sat) == 25
+assert len(sat) == 83 and len(rows) - len(sat) == 27
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [6, 4, 19, 9, 19, 11, 1, 3, 5], by   # (12 Dec 2026: + Item descriptions (Interface), B Enters Doors (Input); Specials on Barrels, Damage Estimate (planned), Quiet Message Click; 11 Dec: + Death Fade, planned) the Saturn's rows; the 3 rows added 10 Dec are PC-only
-sound = [r for r in sat if r['cat'] == 'sound']
-assert collections.Counter(r['group'] for r in sound) == {'channels': 7, 'map_music': 4}
+assert [by[c] for c in cats] == [8, 10, 6, 12, 11, 4, 11, 3, 4, 5, 3, 1, 5], by
+pc = collections.Counter(r['cat'] for r in rows if not r.get('saturn_only'))
+assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 11, 3, 6, 8, 15, 5, 5], pc
+assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
+assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
+assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4]])]
+assert collections.Counter(r['group'] for r in sat if r['cat'] in ('sound', 'volume')) == {'map_music': 2, 'voices': 1, 'effects': 1, 'channels': 5}
 # Enhanced is dropped (OS2): no row or text names it
 for k, v in W.items():
     if k.startswith('ui.config.') and not k.startswith('ui.config.' + 'b_'): assert 'Enhanced' not in v, k   # (BE2, 10 Dec: Enhanced is back in the preset bar, keys ui.config.b_*) fps's help says the enhanced 3D drawing
 
 # the Saturn's "In game" check: a Menu row is on the options pages 1 and 2; of the others only the items on page 3 are (decomp/include/config_page.h
 # CFG_HAS_CURSOR .. CFG_HAS_TOWN_*), whatever the 25 Nov table said (Enemy Movement Speed is build-time only)
-PAGE3 = {'faster-auto-cursor', 'colour-blind-colours', 'tp-walcuray-be-quiet', 'pd-battle-tints', 'friendship-counter', 'sort-hq-by-level', 'unbroken-music'}
+PAGE3 = {'faster-auto-cursor', 'colour-blind-colours', 'tp-walcuray-be-quiet', 'friendship-counter', 'unbroken-music'}      # (12 Dec: PD battle tints is Framework; Sort HQ is X on the party screen)
 for r in sat:
     if r['kind'] == 'menu': assert r['game'] == 1, r['key']
     elif r['kind'] == 'feature': assert bool(r['game']) == (r['item'] in PAGE3), (r['key'], r['game'])
@@ -65,11 +70,11 @@ assert {r['key'] for r in rows if r.get('orig')} == ORIG, 'orig marks the origin
 assert all(r['kind'] == 'menu' and r['game'] == 1 for r in rows if r.get('orig'))
 _cj = open(os.path.join(HERE, 'static', 'js', 'build', 'config.js'), encoding='utf-8').read()
 assert 'plan.classes' in _cj and 'c.free.includes(c.items[r.item])' in _cj and 'switch_classes' not in _cj, 'PC flag from plan.classes'
-# D7: a Speed group holds Faster Automatic Cursor and the other in-game speed rows
-speed = [r.get('item') for r in rows if r['group'] == 'speed']
-assert speed == ['faster-auto-cursor', 'enemy-movement-speed'], speed
+# the waits in a battle are one group
+speed = [r.get('item') for r in rows if r['group'] == 'loading']
+assert speed == ['menu-battle-skip', 'combat-fade-length', 'faster-auto-cursor', 'enemy-movement-speed'], speed
 # U1: a planned item's row is In development; the rows of an item that is not planned are not
-assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['btl_skip', 'bestiary-trackers'], 'the planned rows'
+assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['fp_combat', 'time_of_day', 'btl_skip', 'bestiary-trackers'], 'the planned rows'
 # the voice language is the translation's own Option (shared with the first step's header)
 v = next(r for r in rows if r['key'] == 'voice_lang')
 assert v['item'] == 'translation' and [s['id'] for s in it['translation']['settings']] == ['voice_language']
@@ -90,20 +95,20 @@ print('OK')
 
 # 10 Dec 2026, PC Native's corrections: the PC's own rows follow sf3pc.ini (key, default, values), no placeholder defaults
 pcr = {r['key']: r for r in rows if r['kind'] == 'pc'}
-assert len(pcr) == 25 and not any(r.get('placeholder_default') for r in pcr.values())
+assert len(pcr) == 27 and not any(r.get('placeholder_default') for r in pcr.values())
 KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_menu': 'audio.vol_menu', 'vol_battle': 'audio.vol_battle', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
         'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
         'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate',
-        'sprite_outlines': 'video.sprite_outlines', 'text_font': 'text.font'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel; 12 Dec: 3 Japanese English, 4 Japanese English Smooth)
+        'sprite_outlines': 'video.sprite_outlines', 'film_upscale': 'video.film_upscale', 'text_font': 'text.font', 'text_icons': 'text.icons'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel; 12 Dec: 3 Japanese English, 4 Japanese English Smooth)
 assert {k: r['pc_key'] for k, r in pcr.items() if r.get('pc_key')} == KEYS
 assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts') if pcr[k].get('pc_key')], 'no ini key yet'
 assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'prompts', 'sound_test'], 'In development on PC'
 assert [r['key'] for r in rows if r.get('pc_later')] == ['widescreen'], 'fps is available now; Widescreen stays in development on PC'
 def dflt(k): r = pcr[k]; return r['pc_values'][int(r['d'])] if r.get('pc_values') else r['d']
-assert [dflt(k) for k in ('vol_master', 'vol_films', 'win_mode', 'out_scale', 'out_filter', 'fast_forward', 'tex_filter', 'fps', 'mesh')] == [100, 100, 'windowed', 'fit', 'sharp-bilinear', 'music', '0', '30', 'dots']
-assert pcr['int_res']['n'] == 8 and pcr['int_res']['d'] == 1 and pcr['crt']['t'] == 'toggle' and pcr['crt']['d'] is False and pcr['crt_str']['d'] == 60
+assert [dflt(k) for k in ('vol_master', 'vol_films', 'win_mode', 'out_scale', 'out_filter', 'fast_forward', 'tex_filter', 'fps', 'mesh')] == [100, 100, 'windowed', 'fit', 'sharp-bilinear', 'music', '0', '60', 'dots']
+assert pcr['int_res']['n'] == 8 and dflt('int_res') == '4' and dflt('sprite_outlines') == '1' and dflt('film_upscale') == 'bicubic' and pcr['crt']['t'] == 'toggle' and pcr['crt']['d'] is False and pcr['crt_str']['d'] == 60
 assert pcr['out_scale']['pc_values'] == ['integer', 'fit', 'stretch'] and pcr['win_mode']['pc_values'] == ['windowed', 'borderless', 'fullscreen']
-assert (pcr['vol_films']['group'], pcr['fast_forward']['group'], pcr['text_font']['group']) == ('mixer', 'mixer', 'messages')
+assert (pcr['vol_films']['group'], pcr['fast_forward']['group'], pcr['text_font']['group']) == ('mixer', 'map_music', 'messages')
 assert pcr['text_font']['n'] == 5 and pcr['text_font']['d'] == 1
 # 10 Dec 2026, PC Native's second notes: every list or toggle with a pc_key names its ini values; "@key" is the value of that other key (CRT's on value is the strength)
 assert not [k for k, r in pcr.items() if r.get('pc_key') and r['t'] in ('list', 'toggle') and not r.get('pc_values')], 'pc_values missing'
@@ -139,7 +144,7 @@ sw = lambda cv=None, ids=None: sorted(x for x in catalog.config_start_switches(c
 assert sw({r['key']: r['o'] for r in start_rows}) == [], 'the original values: no switch'
 assert sw() == [], sw()       # CF1b 1A (10 Dec): the Definitive's starting values are the original game's: no switch
 assert all(catalog.config_value_of(r, r['d']) == catalog.config_value_of(r, r['o']) for r in start_rows if r['key'] in ('msg_speed', 'btl_guide', 'btl_msg', 'auto_angle'))
-custom = {'msg_speed': 4, 'win_colour': 20, 'snd_channel': 0, 'tint_str': 7, 'smart_target': False, 'btl_skip': True, 'bogus': 1, 'win_bright': 99, 'win_trans': 'x'}
+custom = {'msg_speed': 4, 'win_colour': 20, 'snd_channel': 0, 'tint_str': 7, 'smart_target': False, 'btl_skip': 1, 'bogus': 1, 'win_bright': 99, 'win_trans': 'x'}
 got = sw(custom)
 assert 'CFG_START_MSG_SPEED=4' in got and 'CFG_START_WIN_COLOUR=20' in got and 'CFG_START_SND_CHANNEL=1' in got and 'CFG_START_TINT_STR=7' in got, got
 assert 'CFG_START_SMART_TARGET=0' in got and 'CFG_START_BTL_SKIP=1' in got, got
@@ -149,14 +154,15 @@ assert sw({'snd_channel': 2}) == ['CFG_START_SND_CHANNEL=3']
 print('CF1 start switches OK')
 
 # ---- (PWC1, 10 Dec 2026) the Colours rows: the four scenarios' start colours, behind the item scenario-window-colours
-crow = [r for r in rows if r['cat'] == 'colours']
-assert len(crow) == 4 and all(r['gate'] == 'scenario-window-colours' for r in crow)
+crow = [r for r in rows if r['cat'] == 'colours' and r['kind'] == 'own']
+assert len(crow) == 9 and all(r['gate'] == 'scenario-window-colours' for r in crow) and rows[[r['key'] for r in rows].index('colour_s1') - 1]['item'] == 'scenario-window-colours', 'the switch first'
 for r in crow:
     m = re.search(r'#ifndef OPT_%s\b[^\n]*\n#define OPT_%s (\d+)' % ((r['start_switch'],) * 2), optsrc)
-    assert m and int(m.group(1)) == r['o'] == 12, r['key']
+    assert m and int(m.group(1)) == r['o'] == (12 if r['key'].startswith('colour') else 8), r['key']
+assert [r['d'] for r in crow] == [18, 8, 8, 14, 8, 8, 8, 8, 8], 'the owner\'s colours'
 cs = lambda cv, ids: sorted(catalog.config_start_switches(cat, ids, cv))
-assert cs({'colour_s1': 3, 'colour_s2': 12, 'colour_s3': 20, 'colour_pd': 23}, ['scenario-window-colours']) == ['CFG_START_WIN_COLOUR_PD=23', 'CFG_START_WIN_COLOUR_S1=3', 'CFG_START_WIN_COLOUR_S3=20']
+assert cs({'colour_s1': 3, 'colour_s2': 12, 'colour_s3': 20, 'bright_s1': 4}, ['scenario-window-colours']) == ['CFG_START_WIN_BRIGHT_S1=4', 'CFG_START_WIN_COLOUR_S1=3', 'CFG_START_WIN_COLOUR_S3=20']
 assert cs({'colour_s1': 3}, ['menu-window-colour']) == [], 'the item off: no start colours'
-assert cs(None, ['scenario-window-colours']) == [], 'the default is the original 12'
+assert cs(None, ['scenario-window-colours']) == ['CFG_START_WIN_COLOUR_S1=18', 'CFG_START_WIN_COLOUR_S2=14', 'CFG_START_WIN_COLOUR_S3=8']
 assert it['scenario-window-colours']['switches'] == ['SCENARIO_COLOURS'] and 'scenario-window-colours' in it['base-edition']['starts_off']
 print('PWC1 colour rows OK')

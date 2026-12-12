@@ -184,11 +184,11 @@ export function mountConfig(page) {
     if (r.t === 'action') return textBtn(t('ui.config.open'), () => toast(t('ui.config.open_tip')), r.key + ':v');
     return null;
   }
-  // a row of two lists (Text Font: the game's font, then its smoothing): `pair` holds the row's values by [first list's choice][second's]
+  // a row of two lists (Text Font: the game's font, then its smoothing): `pair` holds the row's values by [first list's choice][second's]; the second's names are the first game font's
   function pairControl(r, cur, off, set) {
     const key = 'ui.config.row.' + r.key, a = Math.max(0, r.pair.findIndex(g => g.includes(cur))), b = Math.max(0, r.pair[a].indexOf(cur));
     return [['font', a, r.pair.map((g, i) => ({ value: i, label: t(key + '.font.' + i) })), v => set(r.pair[v][Math.min(b, r.pair[v].length - 1)])],
-      ['look', b, r.pair[a].map((_, i) => ({ value: i, label: choiceLabel(r, i) })), v => set(r.pair[a][v])]]
+      ['look', b, r.pair[a].map((_, i) => ({ value: i, label: choiceLabel(r, r.pair[0][i]) })), v => set(r.pair[a][v])]]
       .map(([id, at, options, onSet]) => h('span', { class: 'vgrp' }, T(t(key + '.' + id), 'c-d'), choiceEl({ options, cur: at, disabled: off, name: t(key + '.' + id), onSet: v => onSet(Number(v)), fk: r.key + ':' + id })));
   }
   // an item's Option: a choice box, a toggle slider (off / on), the game slider for a number with both limits
@@ -283,12 +283,12 @@ export function mountConfig(page) {
       else out.push(textBtn(r.key === 'backup' ? t('ui.config.export_import') : t('ui.config.reset'), () => presetAction(r.key), r.key + ':v'));
       return out;
     }
-    // a row that is one list (config_rows.json setting): the item's Option, the value setting_off standing for the item switched off
+    // a row that is one list (config_rows.json setting): the item's Option, the value setting_off standing for the item switched off (none: an item that is always on)
     const one = oneSetting(r);
     if (one) {
-      const on = store.isOn(r.item), vals = store.modSettings[r.item] || {};
+      const fixed = r.setting_off === undefined, on = fixed || store.isOn(r.item), vals = store.modSettings[r.item] || {};
       return choiceEl({ options: one.choices.map(c => ({ value: c.value, label: c.label || String(c.value) })), cur: on ? (one.id in vals ? vals[one.id] : one.default) : r.setting_off,
-        disabled: (tick && tick.disabled) || (dev && !store.showDeveloper()), name: label(r), fk: r.item + ':' + one.id,
+        disabled: (tick && tick.disabled) || (fixed && !rowOn(r)) || (dev && !store.showDeveloper()), name: label(r), fk: r.item + ':' + one.id,
         onSet: v => { if (tick && !store.isOn(r.item)) store.toggle(r.item, true); store.setSetting(r.item, one.id, v); } });
     }
     if (tick) out.push(toggleEl({ on: tick.on, disabled: tick.disabled, name: label(r), tip: tick.tip, onSet: v => store.toggle(r.item, v), fk: r.key + ':t' }));
@@ -334,7 +334,7 @@ export function mountConfig(page) {
     const out = [];
     shownRows = [];
     const cats = q ? cfg().cats : cfg().cats.filter(c => c.id === group);
-    let any = false;
+    let any = false, pcRuns = 0;
     for (const c of cats) {
       const crows = rowsHere().filter(r => r.cat === c.id && visible(r, q));
       for (const g of [...new Set(crows.map(r => r.group))]) {
@@ -348,7 +348,7 @@ export function mountConfig(page) {
           any = true;
           if (!pcRows.length) { shownRows.push(r); out.push(rowEl(r)); continue; }
           i--;
-          const mp = point('config.pc', { group: { id: g, name: groupName(g) }, rows: pcRows.map(r => ({ key: r.key, label: label(r), help: help(r), t: r.t, d: r.d, range: r.range, n: r.n })),
+          const mp = point('config.pc', { first: !pcRuns++, group: { id: g, name: groupName(g) }, rows: pcRows.map(r => ({ key: r.key, label: label(r), help: help(r), t: r.t, d: r.d, range: r.range, n: r.n })),
             values: store.configValues, setValue: (k, v) => store.setConfigValue(k, v),
             selected: selKey, select: k => { selKey = k; render(); } });         // (the row the page's cursor is on, and a way to move it: the module marks it in its own markup)
           shownRows.push(...pcRows);             // the rows a module draws are shown rows too (keyboard navigation, the details window), in the order they are drawn
