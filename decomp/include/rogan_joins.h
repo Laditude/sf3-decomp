@@ -44,10 +44,10 @@
  * bank's X033, the engine's character rules; 0x174 is X023, the promotion screen: rgn4), whatever is there: in the real path it is
  * that same module already (rgn5 proof, docs/ENGINE_NOTES.md "Rogan joins"). Call it in a cutscene, before x022_join_force (the message
  * shows his class) */
-#define ROGAN_MAKE_MEMBER() do { \
+/* the record made, X033 already in place (S3's X033, resident at 0x06078000, is always the engine's: RG2 B, x033_earlier_force) */
+#define ROGAN_BUILD_RECORD() do { \
     volatile u32 *rj_w; u8 *rj_r; s32 rj_i; \
     rj_r = (u8 *)x002_get_unit_record(ROGAN_ID); rj_w = (volatile u32 *)rj_r; \
-    bank_s2_file_load(0x17A, 0x6078000); s1st_load_wait();                                    /* X033 over 0x06078000, as the S2 scenes load it */ \
     for (rj_i = 4; rj_i < 44; rj_i++) rj_w[rj_i] = 0;                                         /* +0x10 .. +0xAF; the name (+0 .. +0xD) stays */ \
     rj_r[15] = ROGAN_ROW_SEX; \
     x033_set_class(ROGAN_ID, ROGAN_ROW_CLASS);                                                /* export 1: level 1 */ \
@@ -59,6 +59,11 @@
     RJ_REC16(52) = ROGAN_ROW_ITEM3; RJ_REC16(54) = ROGAN_ROW_ITEM4; \
     ((void (*)(s32))0x0602A1B0)(ROGAN_ID);                                                    /* X002 export 36: the current stats from the base ones and the gear */ \
     RJ_REC16(0x82) = RJ_REC16(16); rj_r[0x84] = rj_r[18];                                     /* HP and MP full */ \
+} while (0)
+/* the same with X033 loaded over 0x06078000 first (the S2 scenes) */
+#define ROGAN_MAKE_MEMBER() do { \
+    bank_s2_file_load(0x17A, 0x6078000); s1st_load_wait();                                    /* X033 over 0x06078000, as the S2 scenes load it */ \
+    ROGAN_BUILD_RECORD(); \
 } while (0)
 #endif
 #endif
