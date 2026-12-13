@@ -1265,7 +1265,10 @@ ORIG(0x060561B8) void x008_obj_free(s32 id)
  * cleared; unless flag 0x103, the leader's entry (0x0605B280: {leader, -1, x, y, z from GS +28, angle GS +40})
  * placed (export 2); then the list t from map id 61; a frame; an object of code 0 following the leader's object
  * (+108; +52 0x80000, +56 0x40000, +93 bit 4, the script 0x0605B260, X005 export 13); X005's angle (0x0603CA20 +2)
- * GS +0x116 + 0x800 (options2a, OPT_MENU_AUTO_ORIENTATE: with Auto Orientate On the Y button's angle, GS +0x114) */
+ * GS +0x116 + 0x800 (options2a, OPT_MENU_AUTO_ORIENTATE: with Auto Orientate On the Y button's angle, GS +0x114, on
+ * the arrival in a new area alone (AO1 "A)", 13 Dec 2026): flag 0x12F, which X002's x002_area sets when the scene row's
+ * area (+0) is not the last scene's (a town and its buildings share one; each outdoor field and each battle has its
+ * own) and x008_field clears after the place's name; a door within the area keeps the original's entry angle) */
 ORIG(0x060561E8) void x008_map_enter(u32 t)
 {
     u32 leader = GS[0x100];
@@ -1292,7 +1295,7 @@ ORIG(0x060561E8) void x008_map_enter(u32 t)
     m[93] |= 16;
     x005_obj_set_script(m, 0x0605B260);
     x005_export13(m);
-    if (CFG_ON(AUTO_ORIENTATE) && CFG_V_ORIENTATE)
+    if (CFG_ON(AUTO_ORIENTATE) && CFG_V_ORIENTATE && x002_flag_stub(0x12F))
         *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x114);
     else
         *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x116) + 0x800;

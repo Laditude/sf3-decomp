@@ -362,19 +362,22 @@ def yaws(s):
 
 
 def t_camera(dr, do):
-    say('--- camera: Auto Orientate (and camera memory, its Off) after a combat scene, a cutscene, a map load')
+    say('--- camera: Auto Orientate (and camera memory, its Off): a battle start and after a combat scene, a cutscene, a map load')
     lab = {None: 'unset (Off)', 0: 'Off', 1: 'On'}
     for b, name in ((dr, 'ref'), (do, 'on')):
         for v in ((None,) if name == 'ref' else (None, 0, 1)):
-            s = Seq(BATTLE, b, ['X007'])
-            c = s.c
-            c.ww(s.gs + 0x114, 0x1234); c.ww(s.gs + 0x116, 0x0A00)
-            orient(s, v)
-            s.call(0x060568B0, c.rw(s.gs + 0x100))
-            y = yaws(s)
-            exp = 0x0E00 if name == 'ref' else 0x1234 if v == 1 else 0x1200
-            check(y == (exp, exp), f'x007_map_return, {name} build, Auto Orientate {lab[v]}: the yaw {y[0]:#06x}, the block\'s {y[1]:#06x} '
-                  f'(expected {exp:#06x}: {"+0x116 + 0x400, the original" if name == "ref" else "the Y angle +0x114" if v == 1 else "+0x116 + 0x800, camera memory"})')
+            for combat in (False, True):                    # flag 0x137: x007_battle sets it just before the call after a combat scene
+                s = Seq(BATTLE, b, ['X007'])
+                c = s.c
+                c.ww(s.gs + 0x114, 0x1234); c.ww(s.gs + 0x116, 0x0A00)
+                orient(s, v)
+                s.flag(0x137, combat)
+                s.call(0x060568B0, c.rw(s.gs + 0x100))
+                y = yaws(s)
+                exp = 0x0E00 if name == 'ref' else 0x1234 if v == 1 and not combat else 0x1200
+                check(y == (exp, exp), f'x007_map_return ({"after a combat scene" if combat else "a battle start"}), {name} build, Auto Orientate {lab[v]}: '
+                      f'the yaw {y[0]:#06x}, the block\'s {y[1]:#06x} '
+                      f'(expected {exp:#06x}: {"+0x116 + 0x400, the original" if name == "ref" else "the Y angle +0x114" if exp == 0x1234 else "+0x116 + 0x800, camera memory"})')
     for b, name in ((dr, 'ref'), (do, 'on')):
         for v in ((None,) if name == 'ref' else (None, 0, 1)):
             s = Seq(BATTLE, b, ['X022'])
@@ -387,20 +390,22 @@ def t_camera(dr, do):
             c.ww(c.rl(0x0603CA20) + 2, 0x3000)              # the cutscene turned the camera
             s.call(0x060706A8)
             y = yaws(s)
-            exp = 0x3000 if name == 'ref' else 0x1234 if v == 1 else 0x1800
+            exp = 0x3000 if name == 'ref' else 0x1800       # (AO1 "A)", 13 Dec 2026: On no longer turns at a cutscene's end)
             check(y[1] == exp, f'x022_begin / x022_end, {name} build, Auto Orientate {lab[v]}: the block\'s yaw {y[1]:#06x} after the end '
-                  f'(the view eases to it; expected {exp:#06x}: {"where the cutscene left it, the original" if name == "ref" else "the Y angle" if v == 1 else "the yaw from before the cutscene"})')
+                  f'(the view eases to it; expected {exp:#06x}: {"where the cutscene left it, the original" if name == "ref" else "the yaw from before the cutscene"})')
     for b, name in ((dr, 'ref'), (do, 'on')):
         for v in ((None,) if name == 'ref' else (None, 0, 1)):
-            s = Seq(FIELD, b, ['X008'])
-            c = s.c
-            c.ww(s.gs + 0x114, 0x1234); c.ww(s.gs + 0x116, 0x0A00)
-            orient(s, v)
-            s.call(0x060561E8, c.rl(0x0605E024))
-            y = yaws(s)[0]
-            exp = 0x1234 if (name == 'on' and v == 1) else 0x1200
-            check(y == exp, f'x008_map_enter (a map load), {name} build, Auto Orientate {lab[v]}: the yaw {y:#06x} (expected {exp:#06x}: '
-                  f'{"the Y angle" if exp == 0x1234 else "the entry\'s +0x116 + 0x800, the original"})')
+            for arrival in (False, True):                   # flag 0x12F: X002's x002_area sets it when the scene row's area changed
+                s = Seq(FIELD, b, ['X008'])
+                c = s.c
+                c.ww(s.gs + 0x114, 0x1234); c.ww(s.gs + 0x116, 0x0A00)
+                orient(s, v)
+                s.flag(0x12F, arrival)
+                s.call(0x060561E8, c.rl(0x0605E024))
+                y = yaws(s)[0]
+                exp = 0x1234 if (name == 'on' and v == 1 and arrival) else 0x1200
+                check(y == exp, f'x008_map_enter ({"a new area" if arrival else "a door within the area"}), {name} build, Auto Orientate {lab[v]}: '
+                      f'the yaw {y:#06x} (expected {exp:#06x}: {"the Y angle" if exp == 0x1234 else "the entry\'s +0x116 + 0x800, the original"})')
 
 
 def main():

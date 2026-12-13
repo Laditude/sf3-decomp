@@ -420,7 +420,7 @@ ORIG(0x0607053C) void x022_wait(s32 n)
 ORIG(0x0607055C) void x022_begin(void)
 {
     u8 *c;
-    if (CFG_ON(AUTO_ORIENTATE) && !CFG_V_ORIENTATE)
+    if (CFG_ON(AUTO_ORIENTATE))   /* (AO1 "A)", 13 Dec 2026: the yaw kept On or Off; a cutscene never turns the view) */
         *(s16 *)(GS + 0x116) = X005_CAMERA_ANGLES[1] - 0x800;
     if (!x002_flag(0x138)) {
         s1st_load_wait();
@@ -477,9 +477,9 @@ ORIG(0x060706A8) void x022_end(void)
     if (zoom != 3 && x002_flag(0x103))        /* (3 the first person view; from 16 Free Zoom's own distances: x005.c FZ_MODE) */
         GS[0x11E] = zoom;
 #endif
-    if (CFG_ON(AUTO_ORIENTATE))
-        *(s16 *)(X005_CAMERA_BLOCK + 2) = CFG_V_ORIENTATE
-                                          ? *(s16 *)(GS + 0x114) : *(s16 *)(GS + 0x116) + 0x800;
+    if (CFG_ON(AUTO_ORIENTATE))   /* the yaw from before the cutscene, On or Off (AO1 "A)", 13 Dec 2026: "not at conversations";
+                                   * until then On turned it to the Y button's angle, GS +0x114) */
+        *(s16 *)(X005_CAMERA_BLOCK + 2) = *(s16 *)(GS + 0x116) + 0x800;
     x002_flag_clear(0x116);
     for (i = 0; i <= 0xFFF; i++)
         MEM8(0x060B9000 + i) = 0xFF;

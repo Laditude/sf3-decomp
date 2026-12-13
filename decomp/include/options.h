@@ -1290,13 +1290,16 @@
                                          * the opening scene; round 40 Z1 "a)"); X keeps stepping it. menu-auto-zoom */
 #define OPT_MENU_AUTO_ZOOM 0
 #endif
-#ifndef OPT_MENU_AUTO_ORIENTATE         /* (2a) page 2: Auto Orientate Angle (CFG_F_ORIENTATE; round 37 Q13 "A)"): On, after a
-                                         * combat scene and at a battle's start (X007 x007_map_return), a town's map load (X008
-                                         * x008_map_enter) and a cutscene's end (X022 x022_end) the view turns to the Y
-                                         * button's angle (GS +0x114); Off keeps your angle: camera memory's yaw after a combat
-                                         * scene (with or without CAMERA_MEMORY) and the yaw from before a cutscene put back at
-                                         * its end (kept in GS +0x116 by x022_begin); a town's load as the original. 
-                                         * menu-auto-orientate */
+#ifndef OPT_MENU_AUTO_ORIENTATE         /* (2a) page 2: Auto Orientate Angle (CFG_F_ORIENTATE; round 37 Q13 "A)"): On, the
+                                         * view turns to the Y button's angle (GS +0x114) on arriving in a new area (X008
+                                         * x008_map_enter with flag 0x12F: X002's x002_area sets it when the scene row's area,
+                                         * +0, changes: an outdoor field into a town or back out, and the field after a battle;
+                                         * not a door between a town's own maps) and at a battle's start or a front's change
+                                         * (X007 x007_map_return without flag 0x137); never at a cutscene or conversation, nor
+                                         * after a combat scene (AO1 "A)", 13 Dec 2026). Off, and On elsewhere, keeps your
+                                         * angle: camera memory's yaw after a combat scene (with or without CAMERA_MEMORY), the
+                                         * yaw from before a cutscene put back at its end (kept in GS +0x116 by x022_begin); a
+                                         * door's load as the original. menu-auto-orientate */
 #define OPT_MENU_AUTO_ORIENTATE 0
 #endif
 

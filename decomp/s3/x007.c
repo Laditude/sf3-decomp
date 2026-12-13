@@ -2099,12 +2099,14 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
     /* Camera memory (options.h): the yaw as it was before the combat scene (x007_battle kept it in GS +0x116 less
      * 0x800); the original's + 0x400 turned the view 0x400 off it. The zoom is kept by flag 0x137 (x007_battle sets it
      * before this call, X005 export 31 then leaves the camera mode) */
-    *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x116) + (OPT_CAMERA_MEMORY ? 0x800 : 0x400);
-    /* (options2a, OPT_MENU_AUTO_ORIENTATE; round 37 Q13 "A)") Auto Orientate On: the Y button's angle (GS +0x114, 0 in a
-     * battle); Off: the player's angle as camera memory keeps it (with or without CAMERA_MEMORY) */
-    if (CFG_ON(AUTO_ORIENTATE))
-        *(s16 *)(X005_CAMERA + 2) = CFG_V_ORIENTATE ? *(s16 *)(GS + 0x114)
-                                    : *(s16 *)(GS + 0x116) + 0x800;
+    /* (options2a, OPT_MENU_AUTO_ORIENTATE; round 37 Q13 "A)") Off: the player's angle as camera memory keeps it (with or
+     * without CAMERA_MEMORY). On: the Y button's angle (GS +0x114, 0 in a battle) at a battle's start (x007_battle) and a
+     * front's change (x007_front_change), but after a combat scene (flag 0x137, set just before that call alone) camera
+     * memory's yaw as Off (AO1 "A)", 13 Dec 2026: only at the start and end of a battle). One store: with the switch off
+     * the original's statement */
+    *(s16 *)(X005_CAMERA + 2) = CFG_ON(AUTO_ORIENTATE) && CFG_V_ORIENTATE && !x002_flag_stub(0x137)
+                                ? *(s16 *)(GS + 0x114)
+                                : *(s16 *)(GS + 0x116) + (OPT_CAMERA_MEMORY || CFG_ON(AUTO_ORIENTATE) ? 0x800 : 0x400);
     x005_export31();
     s1st_frame_wait(2);
     s1st_fade_in(115, MAP_RETURN_FADE);
