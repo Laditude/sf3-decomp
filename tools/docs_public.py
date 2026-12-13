@@ -26,6 +26,13 @@ def scrub(text, names):
         count[key] = count.get(key, 0) + n
         return new
 
+    # (13 Dec 2026, review) the paths first (a name inside one is then gone with it); a path in backticks whole, spaces and all
+    # (P:\Projects\Modding - SF3 Project\...); Work and Discs with either slash; Git Bash's /c/... form
+    text = sub(r"`(?=\S)[^`\n]*(?<![\w/])[A-Za-z]:[/\\][^`\n]*(?<=\S)`", "`<local path>`", text, "local paths")
+    text = sub(r"(?<![\w/])[A-Za-z]:[/\\][^\s`)\"'<>,;]*", "<local path>", text, "local paths")
+    text = sub(r"(?<![\w/.:])/[A-Za-z]/(?:[^\s`)\"'<>,;/]+/)*[^\s`)\"'<>,;]*", "<local path>", text, "local paths")
+    text = sub(r"(?<![\w/.\\])(?:Work|WORK)[/\\][^\s`)\"',;]*", "<private notes>", text, "Work paths")
+    text = sub(r"(?<![\w/\\])Discs[/\\][^`\"\n]*?\.(?:cue|bin|iso|chd|img)", "<disc image>", text, "disc paths")
     for name in names:
         esc = re.escape(name)
 
@@ -36,14 +43,11 @@ def scrub(text, names):
             return ("The user" if cap else "the user") + suffix
 
         text_ref = [text]
-        text = re.sub(r"\b%s's\b" % esc, lambda m: person(m, "'s"), text)
+        text = re.sub(r"\b%s's\b" % esc, lambda m: person(m, "'s"), text, flags=re.I)
         text_ref[0] = text
-        n_pos = len(re.findall(r"\b%s\b" % esc, text))
-        text = re.sub(r"\b%s\b" % esc, lambda m: person(m, ""), text)
+        n_pos = len(re.findall(r"\b%s\b" % esc, text, flags=re.I))
+        text = re.sub(r"\b%s\b" % esc, lambda m: person(m, ""), text, flags=re.I)
         count["name " + name] = n_pos
-    text = sub(r"(?<![\w/])[A-Za-z]:[/\\][^\s`)\"'<>,;]*", "<local path>", text, "local paths")
-    text = sub(r"(?<![\w/.])(?:Work|WORK)/[^\s`)\"',;]*", "<private notes>", text, "Work paths")
-    text = sub(r"(?<![\w/])Discs/[^`\"\n]*?\.(?:cue|bin|iso|chd|img)", "<disc image>", text, "disc paths")
     text = sub(r"\bscratch\s+`?[\w-]+\.py`?(?:(?:,|\s+and)\s+`?[\w-]+\.py`?)*",
                lambda m: "scratch scripts" if re.search(r",|\sand\s", m.group(0)) else "a scratch script",
                text, "scratch scripts")
@@ -65,6 +69,12 @@ def main():
     with open(a.src, encoding="utf-8", newline="") as f:
         text = f.read()
     text, count = scrub(text, a.name)
+    # (13 Dec 2026, review) nothing is written while a drive path, a user folder or a given name is still there
+    left = re.findall(r"(?<![\w/])[A-Za-z]:[/\\]\S*|\bUsers[/\\]\S*", text)
+    left += [m.group(0) for n in a.name for m in re.finditer(r"\b%s\b" % re.escape(n), text, re.I)]
+    if left:
+        print(f"docs_public: not written: {len(left)} private details left, e.g. {left[:3]}", file=sys.stderr)
+        return 1
     with open(a.out, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     for k, v in count.items():

@@ -854,6 +854,7 @@ def config_value_of(r, v):
     number), or None when V is no value of the row"""
     t = r.get('t')
     if t == 'toggle': return int(v) if isinstance(v, bool) else None
+    if t == 'list' and isinstance(v, bool): v = int(v)      # (13 Dec 2026, review) a row that was a toggle (R3's Battle Skip): off 0, on 1
     if isinstance(v, bool) or not isinstance(v, (int, float)) or v != int(v): return None
     v = int(v)
     if t == 'list': return v if 0 <= v < r.get('n', 0) else None

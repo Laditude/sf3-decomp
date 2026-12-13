@@ -509,6 +509,10 @@ HEAVY_NAME = re.compile(r'(?:^|[_-])(?:fit\w*|img\w*|aio\w*)$', re.I)       # (a
 # ~740 files), and a fitcheck runs it as its pc_compile step: three at once left 7.4 GB available (memory pressure like the
 # 3 Dec hang). So at most one of these runs at a time, and a pc_check job is counted at PC_MEM GB unless --mem says otherwise
 PC_CMD = re.compile(r'pc_check\.py|m3[/\\]build\.py|fitcheck', re.I)
+# (13 Dec 2026, review) the nightly's steps, queued as `nightly.py step ... NAME`: the command shows no build or fitcheck, so the step's
+# name says it (image and all-in-one builds, the fitchecks and the PC compile: disk-heavy; the PC compile and the fitchecks: PC peaks)
+NIGHTLY_HEAVY = re.compile(r'nightly\.py\s+step\b.*\s(?:img_\w+|all_build_\w+|fit_opt|branches|pc_compile)(?:\s|$)')
+NIGHTLY_PC = re.compile(r'nightly\.py\s+step\b.*\s(?:fit_opt|branches|pc_compile|pc)(?:\s|$)')
 PC_NAME = re.compile(r'(?:^|[_-])pc\d*$', re.I)                            # (a wrapper's pc step: sy34fix_pc, fpv2_pc2)
 PC_MEM = 3.5
 
@@ -516,7 +520,7 @@ PC_MEM = 3.5
 def is_pc_peak(j):
     """a job that runs SF3PC's pc_check build (alone or as a fitcheck's pc_compile): one at a time"""
     s = ' '.join(str(x) for x in j.get('cmd', []))
-    return bool(PC_CMD.search(s) or PC_NAME.search(j.get('name', '')))
+    return bool(PC_CMD.search(s) or NIGHTLY_PC.search(s) or PC_NAME.search(j.get('name', '')))
 
 
 def is_heavy(j):
@@ -524,7 +528,7 @@ def is_heavy(j):
     if j.get('io'): return j['io'] == 'heavy'
     s = ' '.join(str(x) for x in j.get('cmd', []))
     if re.search(r'''build\.py['" ]+(?:definitive\S*)[^|;&]*--check''', s): return False
-    if HEAVY_CMD.search(s): return True
+    if HEAVY_CMD.search(s) or NIGHTLY_HEAVY.search(s): return True
     return bool(HEAVY_NAME.search(j.get('name', ''))) and any(x in s for x in ('.sh', 'bash', 'build.py', 'fit'))
 
 

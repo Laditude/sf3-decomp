@@ -11,8 +11,8 @@ with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's an
 lists, X002's rows ...). One line a
 module that is over: unit, bytes over, the limit address; then the tightest modules' spare bytes (always X003's). Exit
 code 1 when a module doesn't fit. The builds are the image build's own (the builder's analysis cache, SF3_BUILD_JOBS
-workers), in DIR/<target>/ (default SF3_FITCHECK_OUT, else D:/SF3Sync/tmp/fitcheck when D:/SF3Sync exists, else
-Work/tmp/fitcheck); the banks step and the image are not part of it.
+workers), in DIR/<target>/ (default SF3_FITCHECK_OUT, else D:/SF3Sync/tmp/fitcheck/<checkout> when D:/SF3Sync exists, else
+Work/tmp/fitcheck/<checkout>; <checkout> the repository folder's name and a hash of its path); the banks step and the image are not part of it.
 Scene files (26 Nov 2026, wide352p1b): with --with / --enable, the scene files whose C tests one of the switches the run
 adds (option_index; S1 / S2: the target's disc's, ALL: S1's, S2's and S3's) are built as the image builds them
 (banks_build.py `new <disc> --opt --files`: packed, then relinked) and get a line each: FIT when the packed build keeps
@@ -350,8 +350,11 @@ def main(argv=None):
     ap.add_argument('--template', default='', help='a catalog template for the targets instead of the Definitive family (base-edition, enhanced, ...)')
     ap.add_argument('--ident', action='store_true')
     # (7 Dec 2026) the default left P: (the owner: the HDD was loud): a fitcheck writes a full copy and its builds there
-    out_default = os.environ.get('SF3_FITCHECK_OUT') or (r'D:\SF3Sync\tmp\fitcheck' if os.path.isdir(r'D:\SF3Sync')
-                                                         else os.path.join(app_paths.WORK, 'tmp', 'fitcheck'))
+    # (13 Dec 2026, review) a folder per checkout: each run empties and copies <out>/<target>/<mode>, so two checkouts' runs at once
+    # built each other's code
+    mine = re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(ROOT)) + '_' + hashlib.sha1(os.path.normcase(os.path.abspath(ROOT)).encode()).hexdigest()[:6]
+    out_default = os.environ.get('SF3_FITCHECK_OUT') or os.path.join(r'D:\SF3Sync\tmp\fitcheck' if os.path.isdir(r'D:\SF3Sync')
+                                                                     else os.path.join(app_paths.WORK, 'tmp', 'fitcheck'), mine)
     ap.add_argument('--out', default=out_default)
     ap.add_argument('--parallel', type=int, default=2)
     ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')

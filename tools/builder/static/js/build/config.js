@@ -290,7 +290,7 @@ export function mountConfig(page) {
       const fixed = r.setting_off === undefined, on = fixed || store.isOn(r.item), vals = store.modSettings[r.item] || {};
       return choiceEl({ options: one.choices.map(c => ({ value: c.value, label: c.label || String(c.value) })), cur: on ? (one.id in vals ? vals[one.id] : one.default) : r.setting_off,
         disabled: (tick && tick.disabled) || (fixed && !rowOn(r)) || (dev && !store.showDeveloper()), name: label(r), fk: r.item + ':' + one.id,
-        onSet: v => { if (tick && !store.isOn(r.item)) store.toggle(r.item, true); store.setSetting(r.item, one.id, v); } });
+        onSet: v => setOne(r, one, tick, v) });
     }
     if (tick) out.push(toggleEl({ on: tick.on, disabled: tick.disabled, name: label(r), tip: tick.tip, onSet: v => store.toggle(r.item, v), fk: r.key + ':t' }));
     const vc = ownValue(r) ? valueControl(r, tick ? !tick.on : gateOff(r) || (dev && !store.showDeveloper())) : null;
@@ -427,8 +427,23 @@ export function mountConfig(page) {
   }
 
   // ---- keys (the hints): Up / Down row, Left / Right change, Q / E category, / search, Y reset the row
+  // (13 Dec 2026, review) a one-list row's value: its off value (setting_off) switches the item off, any other on with that value
+  function setOne(r, one, tick, v) {
+    if (tick && r.setting_off !== undefined && String(v) === String(r.setting_off)) { if (store.isOn(r.item)) store.toggle(r.item, false); return; }
+    if (tick && !store.isOn(r.item)) store.toggle(r.item, true);
+    store.setSetting(r.item, one.id, v);
+  }
   function bump(r, d) {
-    const tick = tickState(r), dev = isDev(r);
+    const tick = tickState(r), dev = isDev(r), one = oneSetting(r);
+    if (one) {                      // (13 Dec 2026, review) Left / Right step a one-list row's choices, as its list shows them
+      const fixed = r.setting_off === undefined;
+      if ((tick && tick.disabled) || (fixed && !rowOn(r)) || (dev && !store.showDeveloper())) return;
+      const vals = store.modSettings[r.item] || {}, cur = fixed || store.isOn(r.item) ? (one.id in vals ? vals[one.id] : one.default) : r.setting_off;
+      const vs = one.choices.map(c => c.value), i = vs.findIndex(x => String(x) === String(cur));
+      const j = Math.max(0, Math.min(vs.length - 1, (i < 0 ? 0 : i) + d));
+      if (j !== i) setOne(r, one, tick, vs[j]);
+      return;
+    }
     if (tick) { if (!tick.disabled) store.toggle(r.item, d > 0); return; }
     if (!r.t || r.kind === 'preset' || (dev && !store.showDeveloper()) || !ownValue(r) || gateOff(r)) return;
     const cur = valueOf(r);

@@ -181,6 +181,11 @@ def transform(strings, mode, icons=True):
 
 # ---- the alternates (the PC's Item descriptions row; the head of this file) -----------------------------------------
 ALT_ENV = 'SF3_ITEM_TEXT_ALT'
+
+def alt_on():
+    """(13 Dec 2026, review) the alternates asked for: SF3_ITEM_TEXT_ALT set to anything but empty, 0, no or off"""
+    return os.environ.get(ALT_ENV, '').strip().lower() not in ('', '0', 'no', 'off', 'false')
+
 ALT_HEAD = 'sf3-itemtext 1'
 ALT = None                                      # the pairs of the run (banks_files): {(item, description codes, name codes)}
 
@@ -301,7 +306,7 @@ def switch_spec(switches):
     for o in switches or ():
         n, _, v = str(o).partition('=')
         if n == 'WEAPON_TEXT' and v != '0': base = v or '1'; break
-    if not base and (any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()) or os.environ.get(ALT_ENV)): base = 'icons'
+    if not base and (any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()) or alt_on()): base = 'icons'
     # (6 Dec 2026) the Poison element's icon in the block (OPT_POISON_ELEMENT), when the step makes a block
     poison = ['poison'] if base and any(str(o).partition('=')[0] == 'POISON_ELEMENT' and str(o).partition('=')[2] != '0'
                                         for o in switches or ()) else []
@@ -372,7 +377,7 @@ def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
     lines = spec_lines(spec)
     if not mode and not icons and not lines: return {}, []
     global ALT
-    ALT = set() if os.environ.get(ALT_ENV) else None
+    ALT = set() if alt_on() else None
     block, line = block_for(s3, s1, poison=spec_poison(spec)) if icons else (None, '')
     rep = [line] if line else []
     os.makedirs(out, exist_ok=True)

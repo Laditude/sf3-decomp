@@ -215,7 +215,8 @@ def build(scen='S3', order=None):
             u = swaps.get(b, {}).get(v & 0xFFF, v & 0xFFF)
             if u == BARREL or not stats(u): continue
             seen.setdefault(u, set()).add(b)
-            if u not in first: first[u] = (b, 99, 0)
+            key = (b, 99, 0)                    # (13 Dec 2026, review) the earliest battle, as the placements' loop keeps
+            if u not in first or key < first[u]: first[u] = key
     chapter = lambda b: 1 + sum(1 for e in ends if b > e)
     nch = len(ends) + 1
     lists = [[] for _ in range(nch)]

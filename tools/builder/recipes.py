@@ -659,6 +659,8 @@ def s3_base_run(job, plan, ctx):
             extra += ['--item-text', spec]
             tile = app_paths.load_settings().get('earth_tile')      # the owner's Negate tile (tools/text/earth_icon.py): the
             if tile: os.environ['SF3_EARTH_TILE'] = tile            # setting, else SF3_EARTH_TILE, else Work/reference/user_art
+            elif EARTH_TILE_ENV is None: os.environ.pop('SF3_EARTH_TILE', None)     # (13 Dec 2026, review) a setting cleared since
+            else: os.environ['SF3_EARTH_TILE'] = EARTH_TILE_ENV                     # isn't kept: the start's own value, or none
             s1 = (ctx.get('discs') or {}).get('S1') or {}
             if s1.get('cue'): extra += ['--s1-disc', s1['cue']]
         snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_') and '=' not in o)
@@ -1270,6 +1272,7 @@ def _banks_run(job, plan, ctx, work, final):
 # than FAST_STALE_HOURS) are swept at the next build. A plain copy, no link: nothing can follow a link into the other disk.
 
 FAST_ENV, FAST_DEFAULT, FAST_STALE_HOURS = 'SF3_BUILD_WORK_FAST', 'D:\\SF3Sync\\build_work', 12
+EARTH_TILE_ENV = os.environ.get('SF3_EARTH_TILE')        # (the Builder's start's own, before any build sets it from the setting)
 
 
 def work_name(prefix):
@@ -1279,7 +1282,9 @@ def work_name(prefix):
 def fast_work_root(out_dir, ctx=None):
     """the fast disk's folder for temporary work folders, or None (off: the variable empty, no such disk, the output folder on that
     disk already, a data-only or layout-recording build, which read the whole work folder afterwards)"""
-    root = os.environ.get(FAST_ENV, FAST_DEFAULT)
+    root = os.environ.get(FAST_ENV)
+    if root is None:                # (13 Dec 2026, review) the default only where its folder's parent is there (the developer's
+        root = FAST_DEFAULT if os.path.isdir(os.path.dirname(FAST_DEFAULT)) else ''     # computer): never a player's D: drive
     if not root or (ctx or {}).get('no_fast') or (ctx or {}).get('data_only'): return None
     drive = os.path.splitdrive(root)[0]
     if not drive or not os.path.isdir(drive + os.sep): return None
@@ -1545,6 +1550,11 @@ def _gen_dir(job, ctx):
     d = getattr(job, 'env', {}).get('CPATH')
     if not d:
         d = os.path.join(ctx['output_dir'], 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(ctx['prefix'])).strip('_') + '_trv')
+        # (13 Dec 2026, review) emptied once per build: transl_values.h includes transl_values_gen.h whenever it is there, so an earlier
+        # build's header (another translation, or one this build doesn't write) would be compiled in
+        if not getattr(job, '_gen_dir_fresh', False):
+            shutil.rmtree(d, ignore_errors=True)
+            job._gen_dir_fresh = True
     os.makedirs(d, exist_ok=True)
     return d
 

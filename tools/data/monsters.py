@@ -404,7 +404,8 @@ def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=
         row, hi = split_specials(master[t])
         st = bytearray(LAYOUT.pack(row))
         if t in kraken and st[0x3E:0x40] == bytes(2): st[0x3E:0x40] = bytes((20, 20))
-        if criticals: st = bytearray(enemy_criticals(st))
+        if criticals and not hi: st = bytearray(enemy_criticals(st))     # (13 Dec 2026, review) a special of 256 and up has a low byte
+                                                                         # of 0 there: it has one (Tybalt's Flame Prison, 0x100)
         if poison:
             import poison_res
             st = bytearray(poison_res.monster_record(st))

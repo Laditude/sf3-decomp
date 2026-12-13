@@ -209,7 +209,11 @@ def main():
     orig = {x.strip().upper() + ('' if x.strip().upper().endswith('.BIN') else '.BIN') for x in a.original.split(',') if x.strip()}
     a.out = a.out or (os.path.join(WORK, 'build', f'decomp_{disc}_test', f'SF3 {disc} scenes test') if a.test
                       else os.path.join(WORK, 'build', f'decomp_{disc}', f'SF3 {disc} decomp'))
-    staged, rel, pk = stage(not a.no_relinked, orig, a.test, os.path.join(SCENES, 'image_test') if a.test else None)
+    # (13 Dec 2026, review) an image's scene files staged in a folder of its own (PREFIX.scenes, deleted once the image is written), not
+    # in the shared SCENES/image, where two builds at once took each other's files; --stage-only keeps SCENES/image
+    own = None if a.test or a.stage_only else a.out + '.scenes'
+    if own: shutil.rmtree(own, ignore_errors=True)
+    staged, rel, pk = stage(not a.no_relinked, orig, a.test, os.path.join(SCENES, 'image_test') if a.test else own)
     files = {names.get(n, n): p for n, p in staged.items()}
     man = [] if a.test or disc != 'S3' else json.load(open(os.path.join(MODULES, 'manifest.json')))
     for m in man:
@@ -290,6 +294,7 @@ def main():
     if a.stage_only: return
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     build_disc.build(cue, a.out, files, add, repack=False, layout=a.layout)
+    if own: shutil.rmtree(own, ignore_errors=True)
     print(f'image: {a.out}.cue')
 
 

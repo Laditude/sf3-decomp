@@ -123,6 +123,8 @@ def build(target, limit=None, table=None, banks=None):
         lines.append(f'  laid out tight (x5lib.compact: {kept} of 256 context entries) -> {len(out)} bytes')
     if x5lib.RAM + len(out) > x5lib.RAM + x5lib.X5_RAM_LIMIT:
         sys.exit(f'room_lines: the room bank is {len(out)} bytes, past the X5 area ({x5lib.X5_RAM_LIMIT})')
+    if limit is not None and x5lib.RAM + len(out) > limit:          # (13 Dec 2026, review) as rename_names.apply: still past the directory table
+        sys.exit(f'room_lines: the room bank is {len(out)} bytes with the lines, past the directory table\'s place (0x{limit:X})')
     if rep['shape']:
         lines.append('  note: the glyph shape differs from the source bank\'s for codes '
                      + ' '.join(chr(c) if 0x20 <= c < 0x7F else hex(c) for c in sorted(rep['shape'])) + ' (same letters, S3\'s font draws them)')

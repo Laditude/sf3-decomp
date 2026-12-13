@@ -97,7 +97,9 @@ def start_build(body):
     r = recipes.RECIPES[plan['recipe']]
     ctx = {'discs': disc_report(s), 'output_dir': plan['output_dir'], 'prefix': plan['output_prefix'],
            'catalog': get_catalog()}
-    app_paths.save_settings({'selection': sel})
+    # (13 Dec 2026, review) the selection isn't saved here: SEL is the build's flat form (store.selection()), and the saved choice is
+    # the page's own (store.snapshot(), saved by the page as it changes: the per-template lists, the PC's kept in its profile); saving
+    # SEL over it put every template back at its defaults at the next start
     job = RUNNER.start(wording.t('msg.server.building_output_name', output_name=plan["output_name"]), lambda job: r['run'](job, plan, ctx))
     if job is None: return {'ok': False, 'reasons': [wording.t('msg.server.a_build_is_already_running')]}
     return {'ok': True, 'job': job.snapshot()}

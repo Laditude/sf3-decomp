@@ -92,7 +92,7 @@ export const store = {
       if (this.enabledBy[k]) this.enabledBy[k] = o.enabled;
       if (this.disabledBy[k]) this.disabledBy[k] = o.disabled;
     }
-    this.configValues = sel.config_values || {};
+    this.configValues = Object.assign({}, sel.config_values || {});    // (13 Dec 2026, review) a copy: the PC's deletes below mustn't reach the saved Saturn choice
     // (CS3) the rows the PC's page doesn't have (the four sound rows, Sound Channel's Mute): an older choice's values for them are dropped there
     if (this.platform === 'pc') for (const r of (this.catalog.config || {}).rows || []) if (r.saturn_only || (r.pc_n && !(Number(this.configValues[r.key]) < r.pc_n))) delete this.configValues[r.key];
     this.configCustom = this._renewedCustom(sel.config_custom);
@@ -461,10 +461,12 @@ export const store = {
   importSelection(obj) {
     if (!obj || obj.format !== 'sf3sync-selection' || !Array.isArray(obj.enabled)) throw new Error(t('ui.app.that_file_is_not_a_selection'));
     const tpl = this.item(obj.template);
-    if (tpl && tpl.kind === 'template' && !(tpl.developer && !this.showDeveloper())) this.template = tpl.id;
+    // (13 Dec 2026, review) on PC only a template the PC offers
+    if (tpl && tpl.kind === 'template' && !(tpl.developer && !this.showDeveloper()) && (this.platform !== 'pc' || this.pcOffered(tpl.id))) this.template = tpl.id;
     const was = this._renewed(obj.enabled, obj.settings, Array.isArray(obj.disabled) ? obj.disabled : []);
     const ids = was.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()) && !(m.status === 'planned' && !m.built_in && !(m.core && !this.startsOff(id)) && !m.extension && !this.showDeveloper()); });
     this.enabledBy[this.template] = ids;
+    this.seenBy[this.template] = [...((this.templateItem() || {}).defaults || [])];   // (13 Dec 2026, review) the file's choice as it is: its defaults switched off stay off
     this.disabledBy[this.template] = was.disabled.filter(id => this.isOptionalCore(id));
     for (const [id, vals] of Object.entries(was.settings)) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
     if (obj.config_values && typeof obj.config_values === 'object') this.configValues = Object.assign({}, obj.config_values);
