@@ -295,7 +295,9 @@ ORIG(0x0602A784) s32 x002_reserve_enter(u32 id)
 #if defined(PLATFORM_PC) || !OPT_RESERVES_ALWAYS
 static inline s32 x002_reserve_next(u32 bank) { return reserve_next(bank); }
 #else
-#define x002_reserve_next(bank) CALLF(RL_AT_NEXT, s32, (u32))(bank)      /* X039's x039_reserve_next */
+/* X039's x039_reserve_next, once X039 is in memory; 12 before (13 Dec 2026, review: a boot's first new game, X001's through
+ * x002_reset before x002_main, joins the opening force while X039 isn't loaded, x033.c; the call would jump into cleared RAM) */
+#define x002_reserve_next(bank) (MEM32(0x060C0100) == SG_X039_STUB ? CALLF(RL_AT_NEXT, s32, (u32))(bank) : 12)
 #endif
 __attribute__((optimize("no-optimize-sibling-calls", "no-tree-switch-conversion", "no-jump-tables")))   /* a call, as the original's (callsets.py) */
 ORIG(0x0602A7B4) s32 x002_force_fit_export(s32 want)

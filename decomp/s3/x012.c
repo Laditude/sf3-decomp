@@ -5024,6 +5024,8 @@ ORIG(0x060782DC) s32 x012_ai_wander(s16 unit, u16 *cost, u16 *attr, s16 *ctx, s1
     u8 room[WANDER_FRAME];
 #ifdef PLATFORM_PC
     WanderFrame *F = (WanderFrame *)room;   /* PLATFORM_PC: the frame is room itself */
+    __builtin_memset(room, 0, sizeof room); /* (13 Dec 2026, review) the original's stale words are zero here, as x012_ai_member_turn's
+                                             * records: an unreachable candidate's weight is read below */
 #else
     WanderFrame *F = (WanderFrame *)((u8 *)__builtin_dwarf_cfa() - WANDER_FRAME);
 #endif
@@ -5133,6 +5135,7 @@ ORIG(0x06078F10) s32 x012_ai_magic(s16 unit, u16 *cost, u16 *attr, s16 *act, s16
     u8 room[MAGIC_FRAME];
 #ifdef PLATFORM_PC
     MagicFrame *F = (MagicFrame *)room;   /* PLATFORM_PC: the frame is room itself */
+    __builtin_memset(room, 0, sizeof room); /* (13 Dec 2026, review) zero, as wander's: a spell with no targets has its first score read */
 #else
     MagicFrame *F = (MagicFrame *)((u8 *)__builtin_dwarf_cfa() - MAGIC_FRAME);
 #endif

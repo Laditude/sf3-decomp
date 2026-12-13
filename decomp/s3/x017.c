@@ -2002,11 +2002,12 @@ __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))
 ORIG(0x0608C720) void x017_fc_level(u32 win, s32 unit, s32 v, u32 mode)
 {
     x003_colour(FC_COLOUR(v) | TI_LOCK);
-    x003_text_at(v + 0x185, win, mode == QR_FC_LEVEL ? 0 : 4, 0);
+    x003_text_at(v + 0x185, win, mode == QR_FC_LEVEL ? 0 : 4, TRV(X017_FRIEND_LEVEL_Y));    /* (13 Dec 2026, review) the translation's y, as the
+                                                                                          * original path below */
     x003_style_reset();
     if (mode == QR_FC_LEVEL) {
         x003_number_style(7);
-        x003_number((s8)x002_friend_points(unit, LIST[FRIEND]), 2, win, 43, 0);
+        x003_number((s8)x002_friend_points(unit, LIST[FRIEND]), 2, win, 43, TRV(X017_FRIEND_LEVEL_Y));
         x003_number_style(0);
     }
 }

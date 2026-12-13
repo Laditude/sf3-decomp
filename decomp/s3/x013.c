@@ -3603,7 +3603,9 @@ ORIG(0x06081078) void x013_enemy_level(s32 unit)
 {
     u8 *r = s3_unit_record(unit);
     s32 i, g, d[3];
-    if (unit <= 59 || !r || r[0x13] > 98 || !U_HP(r)) return;
+    /* (13 Dec 2026, review) standing after the action: the record still holds the HP from before it (the results read it as
+     * such), the snapshot the HP after, so a monster the counter defeated doesn't level up */
+    if (unit <= 59 || !r || r[0x13] > 98 || !U_HP(r) || SNAP_HP(x013_snap_find(unit)) <= 0) return;
     if (s1st_random(100) >= ((s16)x012_is_boss((s16)unit) == 1 ? ELV_BOSS_PCT : ELV_STD_PCT)) return;
     r[0x13]++;
     for (i = 0x14; i <= 0x16; i++) {

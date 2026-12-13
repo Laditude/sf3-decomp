@@ -606,7 +606,7 @@ __attribute__((noinline, noclone))
 ORIG(0x0605A134) s32 x007_mon_sheet(s32 id)
 {
     s32 v = mon_look_sprite((u16)id);
-    if (v >= 0) return v;
+    if (v >= 0 && v < 192) return v;                 /* (13 Dec 2026, review) the tables have 192 rows, as the HUD's test below */
     return x005_monster_alias(id);
 }
 #endif
