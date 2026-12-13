@@ -369,7 +369,10 @@ def stale(idx=None):
     """[unit] whose measurement is out of date (the C, a header or the build tools changed since it was measured), from the
     repo only (tools/decomp/codespace.py out_of_date); [] without the repo. IDX: option_index's index, or a function giving
     it (called only when a file changed since the last check)"""
-    if not app_paths.REPO: return []
+    # (13 Dec 2026, the owner: the launcher said "Building" ~20 s with nothing changed) an export (the PC setup's sf3sync_src:
+    # decomp/ but no git checkout) ships its measurement: nothing to measure again, and reading every decomp C file took ~2 s of
+    # each fresh start's first plans (both of the page's, at once)
+    if not app_paths.REPO or not os.path.exists(os.path.join(app_paths.REPO, '.git')): return []
     sig = _repo_sig()
     if _cache['stale_sig'] == sig: return _cache['stale']
     try:

@@ -146,7 +146,7 @@ export const store = {
     if (!this.selected) this.selected = this.template ? { type: 'item', id: this.template } : null;
     this.job = state.job;
     this.emit('catalog');
-    this.refreshPlan(true);
+    if (!(first && this.platform === 'pc')) this.refreshPlan(true);   // (13 Dec 2026: opening on PC, enterPc plans the profile's choice; a second plan at once only slowed the first)
   },
 
   // the mods on for the chosen template (its defaults the first time)
