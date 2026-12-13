@@ -8327,3 +8327,34 @@ gives the code block's use.
 - Everything that draws or measures text reads the bank's own base font through `*0x00200000` (hdr[0], 224 x 26 bytes, the advance in the first u16): `x003_char` 0x06038970 (the glyph and its advance), `x003_measure` 0x06039608 (a part's width), and the width sums of bestiary.c, bprep.c, campsel.c, x032.c (`MEM16(FONT + (c - 32) * 26)`). No width table is in code, so swapping the 5,824 bytes in a bank changes shapes, advances, line breaks and window sizes with no code change (tools/builder/jpfont.py).
 - `x003_msg_window` (export 14) sizes a message window to its text: width = the widest line of a part + 1 (parts end at codes 1, 2 and 30, lines at code 3), then keeps it on screen: `cx + hw > 312` pulls it left, `cx - hw <= 7` pushes it to `hw + 8`. A window wider than 304 px therefore runs off the right edge. The translators fit the item and spell descriptions to 296-302 px against this.
 - The Japanese discs' Latin font is upright (capitals 11 rows against 10) and 5.5 to 6.3% wider on the translation's own text: with the English advances kept, widened where the ink would touch the next glyph, the overflow check (tools/text/jpfont_overflow.py) finds 32-43 lines per scenario over 304 px in the new font (27-39 of them within it in the translation's) and 10-17 name-table entries wider than the widest original name. Fixed-layout screens do not grow their boxes: on the record card (the dream room's Continue) the class name "Champion" meets "Lv 20", both drawn at fixed places.
+
+
+## The Synchronology's switch emblem: the switch point, a tune of our own, VDP2 for a picture (code, 13 Dec 2026; branch r4-emblem, `OPT_SYNC_EMBLEM`)
+
+- **Where every switch passes**: `x002_main`'s scene loop, after the scene's fade (black, or white with flag 0x100) and its sounds, calls
+  `bank_scene_request()` (banks.c), which returns 2 when the move changed the bank (`BANK_ACTIVE`, the campaign block's second byte; 2 also
+  for a stale bank) and the loop then reads both module sets again (`set = -1`). Noting `BANK_ACTIVE` before that call and comparing it
+  after catches every kind of switch: a table's, the waterfall's held cuts and its retry, and the portal that starts the cut from
+  Gabriel's room; with `bank_sync_on()` (the campaign mode CUT) it is the Synchronology's alone. A save's load sets the bank before
+  the loop (nothing there), a detour or the SY4 merge stays in its bank. Right after `s1st_callbacks_reset()` the scene's tasks and
+  callbacks are gone and nothing draws: a 4 KB overlay at 0x06078000 (the scene overlays' slot, X023-X033) with its picture at
+  0x06080000-0x06092E00 (X013's place) is safe there, as a battle's load overwrites 0x06078000-0x0609CF00 and VDP2 bank B1 between
+  field scenes anyway. The hook costs `x002_main` 60 bytes (1,532 -> 1,592).
+- **1ST's sound library is not pinned** (`snd_start` 0x06017BA8, stop, volume 0x06017E4C, tone bank 0x060177E0 move with the hybrid build),
+  so an overlay can't call it. It can write the driver's command blocks as the library does (1st_sound.c): the busy flag 0x060239BC, the
+  queue 0x060239C4 (7 slots of 16 bytes; parameters from +2, then the command word at +0), the current slot 0x060239E0; 0x8700 tone bank
+  (bank, 0), 0x0100 song (slot, SEQ bank, song, priority), 0x0500 volume (slot, volume, fade). 1ST's music state is held with its lock
+  (0x060238C4 = 1) while they are queued, and left at -1 (current song 0x06023850, its group 0x0602831C and tone bank 0x06028314) so the
+  next scene's song is never taken for the same one and reads its own banks. The pump's command 0xF0 fades slot 0, 0x00 stops slots 0-1.
+- **A one-note song**: sound RAM's tone bank 2 at 0x25A70800 (room 0xB800) and SEQ bank 3 at 0x25A6A800 (room 0x6000) take the tune; the
+  driver's pitch index is key + 0x60 - the layer's base key, so key 60 on base 84 plays an 11,025 Hz sample at its rate (index 0x48).
+  A TON is u16 offsets {mixer, velocity, PEG, PLFO, voice 0}; a voice a 4-byte head (byte 2 = layers - 1) and 0x20 bytes a layer: +2 r0
+  (bits 6-5 LPCTL, bit 4 PCM8, bits 3-0 SA's high bits), +4 SA, +6 LSA, +8 LEA, +0x18 DISDL / DIPAN, +0x19 base key, +0x1D velocity
+  table, +0x1E PEG, +0x1F PLFO. S3's tone bank 1 voice 49 is a plain one-shot 8-bit voice, the pattern used. A SEQ is u16 count, u32
+  offsets; a song res, tempo count, data offset, tempo loop offset, tempo events {u32 step, u32 us}; a note 5 bytes (status bit 6 adds
+  0x100 to the gate), B0 20 xx bank select, C0 program, 0x83 the end.
+- **A bitmap on NBG0** as the battle preparation screen shows its picture (bprep.c): palette 5 (CRAM 0x25F00A00), rows 512 bytes apart in
+  B1 (0x25E60000), CHCTLA's NBG0 bits 0x12, B1 read by NBG0 in timings 0-1, sprite priorities 0, BGON 0x0101 (NBG0 on, its colour 0 shown
+  black). The fades (1ST 0x06014260 in, 0x0601423C to black, mask 115) act through the colour offset (CLOFEN 0x110 bit 0 for NBG0; CLOFSL
+  0x112 bit 0 picks B; COAR-COAB 0x114-0x118, COBR-COBB 0x11A-0x11E, 9-bit signed). SGL's register copy 0x060FFCC0 is put back as the
+  overlay leaves, all but the colour offsets (0x110 on), which stay black as 1ST's fade state is.

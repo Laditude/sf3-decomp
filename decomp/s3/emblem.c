@@ -46,9 +46,11 @@
 #define CMD_TONE_BANK       0x8700                  /* (bank, 0) */
 #define CMD_TRIES           30
 
-/* SGL's copy of the VDP2 registers (the V-blank copies it to 0x25F80000), by register offset */
+/* SGL's copy of the VDP2 registers (the V-blank copies it to 0x25F80000), by register offset; what the overlay puts back:
+ * all but the colour offsets (CLOFEN 0x110 on), which stay as its fade-out left them (black), as 1ST's fade state is: a
+ * scene left by a fade to white would otherwise come back white under the next scene's loads and fade in from black */
 #define VREGS               0x060FFCC0
-#define VREGS_BYTES         0x120
+#define VREGS_BYTES         0x110
 #define VREG(o)             MEM16(VREGS + (o))
 #define R_RAMCTL            0x0E
 #define R_CYCB1L            0x1C
