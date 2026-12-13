@@ -1,0 +1,105 @@
+/* The Synchronology's switch emblem (OPT_SYNC_EMBLEM; the owner's design and answers EM1-EM10 of 13 Dec 2026; the research
+ * Work/runs/agents/2026-12-13_emblem.md and 2026-12-13_emblem2.md, the build log 2026-12-13_emblem_build.md). At every switch
+ * of the Synchronology into another scenario's bank, X002's main loop shows the emblem of the force switched TO, with a 'dong':
+ * bank 1 (Scenario 1, Synbios) the Republic's clover coin, bank 2 (Scenario 2, Medion) the Imperial triangle shield, bank 0
+ * (Scenario 3, Julian) the three orbs. Also at the cut's start (EM5 A: the portal from S3's Gabriel's room into S2's new game,
+ * before S2's "Chapter 1" banner), which is a move into another bank in the Synchronology's mode as well. A switch next to a
+ * chapter banner or a chapter-end card shows both (EM3 A): the end card is the leaving scene's, the banner the next scene's.
+ *
+ * The file (_EMBLEM.BIN, made by the builder: tools/decomp/emblem_build.py, from the player's discs; nothing of theirs is in the
+ * repository) holds the overlay and its data:
+ *   +0                     the overlay, linked at EMBLEM_BASE, its entry first; zeros to EMBLEM_TABLE_OFS
+ *   +EMBLEM_TABLE_OFS      the table (EmblemTable, big-endian), to EMBLEM_CODE_BYTES
+ *   +EMBLEM_CODE_BYTES ... the pictures, each at a sector's start: 256 colours (u16, VDP2's 15-bit BGR), then 320 x 240 bytes
+ *                          (the film frame's 320 x 224 with 8 black rows above and below; colour 0 black), as _BPREP.BIN's;
+ *                          then the tune: its tone bank (TON) and its sequence bank (SEQ), each at a sector's start
+ * The pictures (EM7 B / EM8 A): Scenario 1's opening film F3.CPK (the PD's F31OP.CPK, byte-identical), frames 617 (Republic),
+ * 648 (Imperial) and 480 (the orbs, scaled to 81 % by Lanczos and centred where the coins sit), 256 colours. The tune (EM1, EM9
+ * C): the first 4.0 s of Scenario 3's opening film F33OP.CPK, mono, its low roar faded out from 1.95 s to 3.7 s, low-passed at
+ * 5 kHz, 11,025 Hz 8-bit, a 0.4 s fade at the end: one voice in a tone bank of its own, played as a one-note song.
+ *
+ * X002 reads the first EMBLEM_CODE_BYTES (the overlay and its table) to EMBLEM_BASE right after the switch, with the screen black
+ * and the leaving scene's tasks off (x002_main, after s1st_callbacks_reset), and calls the entry with the bank switched to. As
+ * every switch reloads both module sets after it (x002_main's set = -1), the overlay's places are free: the code over the field's
+ * overlay slot 0x06078000 (the scenes' own overlays X023-X033; the battle set's X012 tail), its state after the code, the
+ * picture read into X013's place (EMBLEM_BUF, into X017's / X014's: to 0x06092E00), all of which a battle's load already writes
+ * over between two field scenes and the next scene's module set and its own loads read again. The tune is read straight into
+ * sound RAM.
+ *
+ * The sound (EM2 A, the route B of the research: a short one-off tune that rings on over the black while the next scene loads):
+ * the leaving scene's music faded (0xF0) as the picture is read, then stopped (0x00, slots 0 and 1); the tune's TON read into
+ * tone bank 2 (sound RAM 0x25A70800, the loaded music group's: 47,104 bytes) and its SEQ into SEQ bank 3 (0x25A6A800, 24,576),
+ * tone bank 2 registered (driver command 0x87) and song 0 of SEQ bank 3 started on slot 0 at volume 127 (commands 0x01 and
+ * 0x05), written straight into the driver's command queue as 1ST's sound library writes them (1st_sound.c: the library's
+ * functions are not kept at their addresses in the relinked 1ST, so the overlay cannot call them). 1ST's state then says that
+ * no music group is in (its current id -1, the loaded group and TON none): the next scene's song reads its own TON and SEQ
+ * again, stopping slot 0 first (where the dong ends if it still rings), and is never taken for "the same id". No 1ST table
+ * or music id is added. Only the Mute setting silences it (EM6 A: it is not a voice; Mute sets the driver's master volume 0).
+ * The PC reads files at once, so the next scene's song would cut the tune as the emblem goes: there the overlay keeps the
+ * black until the tune is SONG_RING frames from its end (unless a button ended the emblem), then lets it go as 1ST lets a
+ * song go (sf3_pc_song_out: the next song's read waits SONG_RING frames, 1st.c), about the time a disc's loads take.
+ *
+ * The PC (EM10 B, 13 Dec 2026: "frames averaged lanczos 4x"): over the same screen the program draws a 1280 x 896 emblem the
+ * PC's install made from the player's film (emblem_build.py --pc-out: the full-colour average of each emblem's still frames,
+ * enlarged 4x with Lanczos; not in _EMBLEM.BIN, so the Saturn's image never carries it). The overlay says which picture is up in
+ * the program's variable sf3_pc_emblem_show (the picture + 1, 0 none); SF3PC's window draws the large picture over the frame
+ * with NBG0's colour offset of that frame, so it fades with the 320 x 224 one beneath it.
+ *
+ * Timing (the owner, 13 Dec 2026): 0.25 s in, lit until 2.0 s from the start, 0.5 s out (the dong's impact at 1.88 s lands
+ * while the emblem is fully lit); any button, pressed or held, ends it from 0.25 s (EM4 A, as the chapter banner: the PAD's held
+ * word, checked once the fade-in is over, so no fade is restarted mid-way). Counted in V-blanks (1ST's frame counter). */
+#ifndef SYNC_EMBLEM_H
+#define SYNC_EMBLEM_H
+
+#ifndef EMBLEM_FILE
+#define EMBLEM_FILE         0               /* the file's id on the image: the builder names it (-DEMBLEM_FILE=N, banks_build.py
+                                               EMBLEM_ID); 0 none. The PC's program takes it from the install (SF3PC
+                                               m3/tools/pc_layer.py ID_MACROS): only expressions test it, never an #if */
+#endif
+#define EMBLEM_BASE         0x06078000      /* the overlay (the field's overlay slot, as _BPREP.BIN's) */
+#define EMBLEM_CODE_BYTES   0x1000          /* what X002 reads: the overlay and its table */
+#define EMBLEM_TABLE_OFS    (EMBLEM_CODE_BYTES - 0x80)
+#define EMBLEM_TABLE        (EMBLEM_BASE + EMBLEM_TABLE_OFS)
+#define EMBLEM_MAGIC        0x454D424Cu     /* 'EMBL' */
+#define EMBLEM_VERSION      1
+#define EMBLEM_BANKS        3               /* banks 0-2 (S3, S1, S2): the Synchronology's */
+#define EMBLEM_NONE         0xFF
+
+#define EMBLEM_BUF          0x06080000      /* the picture as read (X013's place) */
+#define EMBLEM_PIC_W        320
+#define EMBLEM_PIC_H        240
+#define EMBLEM_PIC_COLOURS  256
+#define EMBLEM_PIC_BYTES    (2 * EMBLEM_PIC_COLOURS + EMBLEM_PIC_W * EMBLEM_PIC_H)      /* 77,312 */
+#define EMBLEM_PIC_STRIDE   77824           /* a picture's room in the file: to the next sector (38 sectors) */
+#define EMBLEM_VRAM         0x25E60000      /* VDP2 bank B1: NBG0's bitmap, 512 bytes a row (battle_prep.h's place and mode) */
+#define EMBLEM_VRAM_ROW     512
+#define EMBLEM_PALETTE      5               /* BMPNA's palette: colours 0x500-0x5FF */
+#define EMBLEM_CRAM         (0x25F00000 + 2 * 0x100 * EMBLEM_PALETTE)
+#define EMBLEM_FADE_MODE    115             /* the layers the fades act on (X002's own fades: 0x73) */
+
+#define EMBLEM_IN           15              /* V-blanks: the fade in (0.25 s), with the dong */
+#define EMBLEM_LIT          120             /* lit until this many V-blanks from the fade-in's start (2.0 s) */
+#define EMBLEM_OUT          30              /* the fade out (0.5 s) */
+
+#define EMBLEM_TON_AT       0x25A70800      /* tone bank 2 (SOUND.ENV's area map; 1ST's TON loads) */
+#define EMBLEM_TON_MAX      0xB800
+#define EMBLEM_SEQ_AT       0x25A6A800      /* SEQ bank 3 (a group's SEQ) */
+#define EMBLEM_SEQ_MAX      0x6000
+#define EMBLEM_VOLUME       127             /* slot 0's volume for the tune (the effects' level: the clip keeps the film's level) */
+
+typedef struct {
+    u32 magic;                              /* EMBLEM_MAGIC */
+    u16 version;                            /* EMBLEM_VERSION */
+    u8 n;                                   /* pictures */
+    u8 pad;
+    u8 bank_pic[4];                         /* the picture of bank 0-3, EMBLEM_NONE none */
+    struct { u32 offset, bytes; } pic[EMBLEM_BANKS];        /* in the file; offset a sector's */
+    u32 ton_offset, seq_offset;             /* the tune, each at a sector's start: its tone bank and its sequence bank */
+    u16 ton_bytes, seq_bytes;               /* (0: no tune; the picture still shows) */
+    u16 tune_frames, pad2;                  /* the tune's length in V-blanks (the PC's wait below) */
+} EmblemTable;
+
+/* the entry (the overlay's first word): (the bank switched to) */
+#define EMBLEM_ENTRY        CALLF(EMBLEM_BASE, void, (u32))
+
+#endif
