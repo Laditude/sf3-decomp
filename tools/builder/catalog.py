@@ -214,8 +214,9 @@ BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_
 # the check above; these may be C-tested too. POISON_ELEMENT: the ninth (Poison) icon, the monster rows' and X019 records' Poison
 # resistance, the relink-time poison pass (tools/builder/banks_build.py poison_modules); ROGAN_JOINS: S2 X5BTL63's lines 0x9B9 / 0x9BA
 # (tools/text/added_lines.py), his class rows and the relink-time rogan pass (rogan_modules); SPECIALS_RAM / SPECIALS_CART: the specials block's
-# layout (tools/data/specials_block.py), baked at setup from the switches; BATTLE_PREP (12 Dec 2026): the screen's file (tools/decomp/bprep_build.py)
-BUILD_DATA_SWITCHES = {'BATTLE_PREP', 'POISON_ELEMENT', 'ROGAN_JOINS', 'SPECIALS_RAM', 'SPECIALS_CART'}
+# layout (tools/data/specials_block.py), baked at setup from the switches; BATTLE_PREP (12 Dec 2026): the screen's file (tools/decomp/bprep_build.py);
+# SYNC_EMBLEM (13 Dec 2026): the switch emblem's file (tools/decomp/emblem_build.py) and the PC's large pictures
+BUILD_DATA_SWITCHES = {'BATTLE_PREP', 'POISON_ELEMENT', 'ROGAN_JOINS', 'SPECIALS_RAM', 'SPECIALS_CART', 'SYNC_EMBLEM'}
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
 WORDING_LINES = ('changes', 'known_issues')                  # a list: one line per entry
 STRAY_FIELDS = ('name', 'summary', 'description', 'changes', 'notes', 'known_issues', 'target_notes')

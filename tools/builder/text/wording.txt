@@ -1309,6 +1309,10 @@ item.sync-battles.description	In Synchronology, three battles happen to two hero
 item.sync-battles.name	Sync battles
 item.sync-battles.summary	Battles two heroes fight at the same time are played from both sides. Off by default.
 item.sync-battles.target_notes.none	Holding a second battle ready may need the 4 MB cartridge. This hasn't been measured yet.
+item.sync-emblem.changes	An emblem screen with a sound at each Synchronology switch
+item.sync-emblem.description	In Synchronology, every switch to another scenario shows that force's emblem for about two seconds: the Republic's clover coin for Synbios, the Imperial shield for Medion, the three orbs for Julian, with the opening sound of Scenario 3's film. Any button skips it. A chapter's end card comes before it and a chapter banner after it.\n\nThe pictures and the sound are taken from your discs when the game is built. The PC version shows the emblem four times sharper.
+item.sync-emblem.name	Switch emblem
+item.sync-emblem.summary	At each Synchronology switch, the emblem of the force you switch to, with a deep 'dong'.
 item.teleport-move-target-fix.changes	A cutscene teleport clears the move target's z as well, so a wait on that actor does not run out its time
 item.teleport-move-target-fix.description	A cutscene teleport clears the actor's move target x twice and leaves its z (X022, four functions), so a wait on the actor's arrival after a teleport during a walk can run out its time. The fix clears z.
 item.teleport-move-target-fix.name	Cutscene teleport and waits

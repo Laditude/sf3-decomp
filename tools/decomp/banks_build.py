@@ -225,6 +225,12 @@ BSKIP_ID = BPREP_ID + 1                                                         
 # flags) at the id after Battle Skip's, which X002 is built with (-DCART_CODE_FILE)
 CART = '_CART.BIN'
 CART_ID = BSKIP_ID + 1                                                               # 1208
+# The Synchronology's switch emblem (OPT_SYNC_EMBLEM, 13 Dec 2026; decomp/include/sync_emblem.h): tools/decomp/emblem_build.py's
+# _EMBLEM.BIN (its overlay, the three emblems and the tune, made from the player's S1 and S3 discs; the same file in every
+# directory, the root's) at the id after the cartridge code block's, which X002 is built with (-DEMBLEM_FILE). The all-in-one
+# with the Synchronology only (SYNC)
+EMBLEM = '_EMBLEM.BIN'
+EMBLEM_ID = CART_ID + 1                                                              # 1209
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -513,6 +519,9 @@ def set_opt_flags(options, scenario):
     # the cartridge code block's file id (cart_id: CART_ID, the PD Standalone's the next free after the others)
     if cart_on(scenario) and '-DCART_CODE_FILE=' not in OPT_FLAGS:
         OPT_FLAGS += f' -DCART_CODE_FILE={cart_id(scenario)}'
+    # the switch emblem's file id (EMBLEM_ID: the all-in-one with the Synchronology only)
+    if emblem_on() and '-DEMBLEM_FILE=' not in OPT_FLAGS:
+        OPT_FLAGS += f' -DEMBLEM_FILE={EMBLEM_ID}'
     # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
     # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
@@ -612,12 +621,18 @@ def cart_id(scenario=None):
         if sc and 'standalone' in sc else CART_ID
 
 
+def emblem_on(scenario=None):
+    """the switch emblem's file goes on the disc: its switch is on in the all-in-one with the Synchronology"""
+    return SYNC and 'SYNC_EMBLEM' in on_switches()
+
+
 def added_files():
     """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
-    films past the first opening and logo, the battle preparation screen's, Battle Skip's, the cartridge code block)"""
+    films past the first opening and logo, the battle preparation screen's, Battle Skip's, the cartridge code block, the
+    switch emblem's)"""
     return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
         + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else []) \
-        + ([CART] if cart_on() else [])
+        + ([CART] if cart_on() else []) + ([EMBLEM] if emblem_on() else [])
 
 
 def end_files():
@@ -1501,7 +1516,7 @@ def plan():
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
-    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on()), (CART, CART_ID, cart_on())) if on}
+    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on()), (CART, CART_ID, cart_on()), (EMBLEM, EMBLEM_ID, emblem_on())) if on}
     fixed.update({n: FILM_ID + k for k, (n, _, _) in enumerate(film_extras())})     # the films past the first (films.py)
     if len(set(fixed.values())) != len(fixed): sys.exit(f'{SCEN}: two added files at one id: {fixed}')
     for n, i in fixed.items():
@@ -1744,6 +1759,35 @@ def cart_file(ids, rep):
         sys.exit(f'the cartridge code block: file {ids.get(CART)}, the flags '
                  f'{[f for f in OPT_FLAGS.split() if "CART_CODE_FILE" in f]}: not {cart_id()}')
     shutil.copyfile(cart_build(SCEN, os.path.join(OUT_BANKS, 'cart'), rep), out)
+
+
+def emblem_build(scen, out, rep):
+    """tools/decomp/emblem_build.py into OUT (the build's switches, the relinked engine's 1ST for its pins, the player's discs
+    from SF3_DISCS) -> the file's path. Without OPT_SCENARIO_BANKS (the overlay names no layer symbol). EMBLEM_PC=1 in the
+    environment (SF3PC's installer) also writes OUT/emblem_4x.bin, the PC's large pictures (never on the disc)"""
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'emblem_build.py'), '--out', out,
+            '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], os.path.join(out, 'emblem.log'), ex, cwd=ROOT):
+        sys.exit(f'the switch emblem: {os.path.join(out, "emblem.log")}')
+    rep.append(f'SYNC_EMBLEM ({scen}): {EMBLEM} at file {EMBLEM_ID} (-DEMBLEM_FILE): '
+               + '; '.join(open(os.path.join(out, 'emblem.txt'), encoding='utf-8').read().split('\n')).strip('; '))
+    return os.path.join(out, EMBLEM)
+
+
+def emblem_file(ids, rep):
+    """the switch emblem (OPT_SYNC_EMBLEM: decomp/include/sync_emblem.h) -> OUT_BANKS/_EMBLEM.BIN; the image puts it at EMBLEM_ID
+    (the root's copy in every directory), which the switch-on builds load (-DEMBLEM_FILE). Without the switch an older one is
+    removed"""
+    out = os.path.join(OUT_BANKS, EMBLEM)
+    if not emblem_on():
+        if os.path.exists(out): os.remove(out)
+        return
+    if ids.get(EMBLEM) != EMBLEM_ID or f'-DEMBLEM_FILE={EMBLEM_ID}' not in OPT_FLAGS.split():
+        sys.exit(f'the switch emblem: file {ids.get(EMBLEM)}, the flags '
+                 f'{[f for f in OPT_FLAGS.split() if "EMBLEM_FILE" in f]}: not {EMBLEM_ID}')
+    shutil.copyfile(emblem_build(SCEN, os.path.join(OUT_BANKS, 'emblem'), rep), out)
 
 
 def mbank_file(ids, j, rep):
@@ -2428,6 +2472,7 @@ def banks(a):
     bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP)
     bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
     cart_file(ids, rep)                              # the cartridge code block (CART_CODE)
+    emblem_file(ids, rep)                            # the switch emblem (SYNC_EMBLEM, the Synchronology)
     port_files = {}                                  # port files the image takes from elsewhere (the HQ map: the Bestiary's or the bookcase's)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
@@ -2736,6 +2781,7 @@ def image_pd(a):
     if BPREP in ids: add[BPREP] = os.path.join(OUT_BANKS, BPREP)
     if BSKIP in ids: add[BSKIP] = os.path.join(OUT_BANKS, BSKIP)
     if CART in ids: add[CART] = os.path.join(OUT_BANKS, CART)
+    if EMBLEM in ids: add[EMBLEM] = os.path.join(OUT_BANKS, EMBLEM)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
@@ -2744,6 +2790,7 @@ def image_pd(a):
         if n == BPREP: src[n] = 'our build (the battle preparation screen, HAJUNOMA.SPR of the PD disc as its picture)'; continue
         if n == BSKIP: src[n] = 'our build (Battle Skip\'s overlay)'; continue
         if n == CART: src[n] = 'our build (the cartridge code block)'; continue
+        if n == EMBLEM: src[n] = 'our build (the switch emblem)'; continue
         src[n] = ('our build (' + _relw(p) + ')' if n in scenes or n in NEW_FILES else
                   'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
     big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())
@@ -3022,6 +3069,9 @@ def code_build(name, path):
     if base == BPREP:                                             # (the battle preparation screen: each directory's own, its picture in it)
         st = parts[0] if parts[0] == 'bprep_s3' else parts[0] + '/bprep'
         return st, 'linked', st + '/bprep.map'
+    if base == EMBLEM:                                            # (the switch emblem: the root's, emblem_s3)
+        st = parts[0] if parts[0] == 'emblem_s3' else parts[0] + '/emblem'
+        return st, 'linked', st + '/emblem.map'
     if parts[0] == 'bestiary_s3' and base == 'X004.BIN': return 'bestiary_s3', 'linked', 'bestiary_s3/bestiary.map'   # (S3's own overlay: bestiary_s3)
     if parts[0] == 'effect_pd' and base == 'EFFECT.BIN': return parts[0], 'disc', None   # (the PD's own blocks re-pointed:
     if parts[0].startswith('effect_') and base == 'EFFECT.BIN': return parts[0], 'packed', None   # pd_effects.py, no C)
@@ -3168,6 +3218,9 @@ def image(a):
     if CART in ids:                                             # the cartridge code block (`banks` with CART_CODE)
         add[CART] = os.path.join(OUT_BANKS, CART)
         rep.append(f'{CART}: the cartridge code block at file {ids[CART]} (x002_main loads it: -DCART_CODE_FILE={CART_ID})')
+    if EMBLEM in ids:                                           # the switch emblem (`banks` with SYNC_EMBLEM)
+        add[EMBLEM] = os.path.join(OUT_BANKS, EMBLEM)
+        rep.append(f'{EMBLEM}: the switch emblem at file {ids[EMBLEM]} (x002_main loads it: -DEMBLEM_FILE={EMBLEM_ID})')
     add.update(pl.get('port_files', {}))
     # the own title (BANKS_OWN_TITLE, 20 Nov 2026): the scenario's own LOGO.SPR in S3's place (its title code draws it); the films
     # chosen (films.py: the first opening and logo in S3's places, the others at their ids, plan's `fixed`), all from
@@ -3297,6 +3350,7 @@ def all_dirs(rep, base='original'):
         if BPREP in ids: files[BPREP] = os.path.join(OUT_BANKS, BPREP)     # (each directory its own scenario's picture)
         if BSKIP in ids: files[BSKIP] = os.path.join(OUT_BANKS, BSKIP)     # (each directory its own build of the overlay)
         if CART in ids: files[CART] = os.path.join(OUT_BANKS, CART)        # (replaced by the root's below: one block resident)
+        if EMBLEM in ids: files[EMBLEM] = os.path.join(OUT_BANKS, EMBLEM)  # (replaced by the root's below: one file)
         if MBANK in ids: sys.exit('WIDE_MONSTER_IDS: the all-in-one carries no monster bank files yet (one per directory)')
         files.update(pl.get('port_files', {}))
         fdir = os.path.join(BANKS, 'films_all')
@@ -3751,8 +3805,10 @@ def image_all(a):
         fixed[BSKIP_ID] = BSKIP; root_files[BSKIP] = bskip_build('S3', os.path.join(BANKS, 'bskip_s3'), rep)
     if cart_on():                                    # the cartridge code block: the root's, in every directory too (the boot
         fixed[CART_ID] = CART; root_files[CART] = cart_build('S3', os.path.join(BANKS, 'cart_s3'), rep)   # loads it there)
+    if emblem_on():                                  # the switch emblem: the root's, in every directory too (X002 reads it in
+        fixed[EMBLEM_ID] = EMBLEM; root_files[EMBLEM] = emblem_build('S3', os.path.join(BANKS, 'emblem_s3'), rep)   # the bank's)
     for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
-        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK, CART) + tuple(f_add):
+        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK, CART, EMBLEM) + tuple(f_add):
             if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])
     # the directory table's place: every text bank of the disc (S3's X5 files, both scenarios' banks) ends before
     # DIR_RAML; else the long ones laid out tight and DIR_HIGH; else the cartridge
