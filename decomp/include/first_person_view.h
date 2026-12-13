@@ -12,9 +12,22 @@
  * FPV_EYE: the eye's height above the followed object's feet, in map units (the leader's sprite: see ENGINE_NOTES "First-person
  * view in the field").
  * FPV_BACK_SHIFT: the eye is put back from the leader's centre, against the way it looks, by the look vector (256 units
- * level) >> FPV_BACK_SHIFT = 8 units: the walk (X008 x008_walk) refuses a step whose point 8 units ahead is within 8 units of
- * a wall, so the leader's centre stays at least 8 from a wall and the eye at least 16 (phase 2, 4 Dec 2026). The leader is
- * not drawn while FPV_ACTIVE (X005 x005_draw_task), so its sprite, now 8 units ahead of the eye, never shows.
+ * level) >> FPV_BACK_SHIFT = 4 units: in the leader's head (its body's radius, half its +24 size, is 8). The walk (X008
+ * x008_walk) refuses a step whose point 8 units ahead is within 8 units of a wall, so the leader's centre stays at least 8
+ * from a wall and the eye at least 12; nor one whose point meets a person's sphere (half the two +24 sizes: 8 + 8), so a
+ * person's centre stays more than 16 from the leader's and more than 20 from the eye (13 Dec 2026; phase 2 had 8 units, 5).
+ * The leader is not drawn while FPV_ACTIVE (X005 x005_draw_task), so its sprite, 4 units ahead of the eye, never shows.
+ * FPV_ZSHIFT: SGL's depth shift (GBR+172, FPV_ZSHIFT_AT; 1ST 0x0600E6BC sgl_slave_mode_set, 1-7) while FPV_ACTIVE (X005
+ * x005_fp_view). The near limit is the focal length (512 in the field, X005 x005_init) >> the shift: objects whose centre is
+ * nearer aren't drawn (x005_draw_task's clip test 0x0600C91C), nor polygons whose depth is (the slave, by the same bias), and
+ * points nearer than focal >> (shift + 2) are drawn at that depth. The field's own shift FPV_ZSHIFT_FIELD (2, X006
+ * x006_map_init) makes it 128 units, nearer than anyone the leader can talk to (48, X008 x008_talk_target): such a person
+ * vanished some 100 units before the leader reached it (the owner, R4, 13 Dec 2026: "you walk through someone to talk to
+ * them"), and a wall within 128 units too. With 6 the limit is 8 units (below the eye's 12 from a wall and 20 from a
+ * person) and points are clamped at 2 units; a sprite nearer than 8 units isn't drawn, so its master-side corners stay
+ * within 2,048 dots of the centre (VDP1's 13-bit range) for things 32 units below the eye. Combat (X014) uses 5 with its
+ * 386 focal: the same clamp ratio as 5 here; 6 is one step further. Put back to 2 when the view ends, only while it is
+ * still FPV_ZSHIFT (a combat's 5 is never touched).
  * The owner's FP1-FP5 (round 89, 4 Dec 2026):
  *   FP1  towns and outdoor maps only: first_person_view_scenes.h fpv_outdoor (generated, tools/decomp/gen_first_person_view.py);
  *        indoors B + Y does nothing and the view is suspended, the wish kept, so it comes back outdoors
@@ -34,7 +47,10 @@
 #define FPV_ACTIVE          0x060FC443
 #define FPV_ON              0x5A
 #define FPV_EYE             32
-#define FPV_BACK_SHIFT      5
+#define FPV_BACK_SHIFT      6           /* the eye 256 >> 6 = 4 units behind the leader's centre */
+#define FPV_ZSHIFT_AT       0x060FFCAC  /* u8: SGL's depth shift, GBR+172 (the near limit = GBR+104 >> it) */
+#define FPV_ZSHIFT          6           /* while FPV_ACTIVE: the near limit 512 >> 6 = 8 units */
+#define FPV_ZSHIFT_FIELD    2           /* the field's own (X006 x006_map_init): 128 units */
 #define FPV_TALK            2           /* FPV_ACTIVE during a talk or an examining (FP3, FP6) */
 #define FPV_NIGHT           4           /* FPV_ACTIVE bit 2: the scene is on the night list (FP8, first_person_view_night.h) */
 #define FPV_YAW             0x060FC4FE  /* u16: the view's yaw, held through a talk (docs/RAM_SLACK.md) */

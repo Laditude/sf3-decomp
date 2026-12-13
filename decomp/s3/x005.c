@@ -91,6 +91,7 @@
 #define s1st_15676          CALLF(0x06015676, void, (void))        /* the matrix pushed as the identity */
 #define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
 #define s1st_0D04C          CALLF(FN1ST(0x0600D04C), s32, (u32, s32, u32, s32))   /* two spheres (centre, radius) meet: >= 0 */
+#define s1st_E6BC           CALLF(FN1ST(0x0600E6BC), void, (s32))         /* SGL's depth shift (1-7; the near limit) */
 #define NEXT_ARG(v)                                                                                                 \
     do {                                                                                                            \
         u32 *a_ = (u32 *)MEM32(CUR_ARGS);                                                                           \
@@ -1005,7 +1006,7 @@ ORIG(0x0603DD30) void x005_obj_draw(u8 *o, s32 a)
  * the camera's) drawn by its kind (+92 low nibble: 1 a sprite (0x0603DD30), 2 a model (+88; turned z, y, x by +10,
  * +8, +6 and scaled), 4 and 7 X006 export 31 (mode 0, 1), 5 its own function (+88), 8 X006 export 32), with a ground
  * quad first for +92 bit 7; then the colours cycled (0x0603E13C). OPT_FIRST_PERSON_VIEW: while FPV_ACTIVE the leader (the
- * camera rig's +108, else the followed object) is not drawn, its shadow neither: the eye stands 8 units behind it */
+ * camera rig's +108, else the followed object) is not drawn, its shadow neither: the eye stands in its head */
 ORIG(0x0603DEFC) void x005_draw_task(void)
 {
     s32 m[12], a, f, i;
@@ -1444,9 +1445,14 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
  * camera faces (its yaw, which L and R turn). The camera's angles stay its own (X006 draws from the two points; its ground
  * plane's set-up stalled the game with the pitch level, 15 Nov 2026). X011's info windows first (x005_fp_windows).
  * OPT_FIRST_PERSON_VIEW: the view-reset mask put back too (when x005_fp_input took it); while FPV_ACTIVE the eye FPV_EYE units
- * above the object the camera's rig follows (its +108: the leader; else the followed object itself) and 8 units behind it
- * (FPV_BACK_SHIFT: clear of the walk's 8-unit stop distance), looking the same way, and the object's facing (+8) set to the camera's yaw, so a
- * step sideways (the walk turns the leader to its heading) leaves it facing what the view faces, for talking and examining */
+ * above the object the camera's rig follows (its +108: the leader; else the followed object itself) and 4 units behind its
+ * centre (FPV_BACK_SHIFT: the leader's head), looking the same way, and the object's facing (+8) set to the camera's yaw, so a
+ * step sideways (the walk turns the leader to its heading) leaves it facing what the view faces, for talking and examining.
+ * SGL's depth shift (GBR+172, FPV_ZSHIFT_AT) is FPV_ZSHIFT while the view is in force, the field's own FPV_ZSHIFT_FIELD (2, as
+ * X006 x006_map_init sets it) again when it ends: the near limit is the focal length (512) >> the shift, 128 units in the
+ * field, nearer than anyone the leader can talk to (48 at most, x008_talk_target), so such a person wasn't drawn (x005_draw_task's
+ * clip test) and seemed to be walked through (the owner, R4, 13 Dec 2026); 8 units with FPV_ZSHIFT. Put back only while it is
+ * still ours, so a combat's own shift (X014: 5) is never touched */
 HELPER(0x0603EA70)
 ORIG(0x0603EA70) void x005_fp_view(u32 mask)
 {
@@ -1459,6 +1465,9 @@ ORIG(0x0603EA70) void x005_fp_view(u32 mask)
     if (mask >> 16)
         MEM16(gs + 0x10C) = mask >> 16;
 #if OPT_FIRST_PERSON_VIEW
+    k = MEM8(FPV_ZSHIFT_AT);                /* the near limit: 8 units in the view, the field's 128 again after it */
+    if (MEM8(FPV_ACTIVE) ? k != FPV_ZSHIFT : k == FPV_ZSHIFT)
+        s1st_E6BC(MEM8(FPV_ACTIVE) ? FPV_ZSHIFT : FPV_ZSHIFT_FIELD);
     if (MEM8(FPV_ACTIVE)) {
         if (MEM32(o + 108))                 /* the camera's rig follows the leader (+108, X008 x008_map_enter), held */
             o = (u8 *)MEM32(o + 108);       /* in the camera's bounds: the eye is the leader's own place */
@@ -1490,8 +1499,8 @@ view:
     for (k = 0; k < 3; k++) {
         p = MEM32(o + 12 + 4 * k) - (k == 1 ? up : 0);
 #if OPT_FIRST_PERSON_VIEW
-        if (back && k != 1)                 /* the eye 8 units behind the leader's centre (FPV_BACK_SHIFT) */
-            p -= w[k] >> FPV_BACK_SHIFT;
+        if (back && k != 1)                 /* the eye 4 units behind the leader's centre (FPV_BACK_SHIFT; by whole units */
+            p -= (w[k] >> 16) << (16 - FPV_BACK_SHIFT);  /* first: an arithmetic >> 6 is a libgcc call on the SH-2) */
 #endif
         MEM32(CAMERA_POS + 4 * k) = p;
         MEM32(CAMERA_AT + 4 * k) = p + w[k];
