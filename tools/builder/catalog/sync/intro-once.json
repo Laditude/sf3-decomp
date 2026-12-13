@@ -3,7 +3,7 @@
   "id": "intro-once",
   "kind": "mod",
   "status": "planned",
-  "order": 447,
+  "order": 47,
   "applies_to": [
     "S1",
     "S2",
@@ -21,6 +21,6 @@
     "INTRO_ONCE"
   ],
   "x-type": "Interface",
-  "x-decided": "13 Dec 2026 (the owner, playing R4): \"A character's name is written on their dialogue box when they first speak in a scenario, so it shows several times (once per scenario). Keep only the chronologically first.\"",
+  "x-decided": "13 Dec 2026 (the owner, playing R4): \"A character's name is written on their dialogue box when they first speak in a scenario, so it shows several times (once per scenario). Keep only the chronologically first.\" Sheet 13 Dec: IO1 A (each standalone disc shows each name once: no change to the save import), IO2 A \"it's a Sync mod\" (on in Definitive once a run has checked it; filed with the Synchronology's mods), IO3 A (Japanese-text builds: only coded names).",
   "x-built": "13 Dec 2026 (helper intro-once): engine switch INTRO_ONCE (decomp/include/options.h, OPT(); decomp/include/intro_once.h). X003 x003_expand (0x060398B4) recognises the scripts' own name heading at a message's start (style codes, the name coded {0011}/{0010} or written out, ':', {0007}, {0003}; R4: 231 headings, all found, nothing else taken for one) and leaves it out once its mark is set; x003_msg_window (0x06039E04) sets the mark when it shows the heading (not X022's measuring, so the first showing keeps it in the window and its size alike). Marks: story flags 0xD80-0xDFF, kept in the save (a coded name by its unit id; a written-out name by its entry in intro_once_names.h, a 16-bit hash table tools/text/gen_intro_once.py writes from the text banks, 26 names that repeat); with the scenario banks a mark counts as set when the live flag or any bank's kept copy in the layer's campaign block has it (the Synchronology swaps flags 0x400-0xFFF per bank; no change to the layer, which had 20 bytes left). Compiled alone: x003_expand 592 -> 880 bytes, x003_msg_window 372 -> 404; Definitive + Synchronology switches 908 -> 1256 (1268 with BANK_BATTLES) and 372 -> 404. Off byte-identical. Planned until a fitcheck and a run show it."
 }
