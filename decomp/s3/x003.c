@@ -18,6 +18,7 @@
 #include "debug_room.h"
 #endif
 #include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: x003_spell_x, the extra row's reader for X013, X012 and X008 (phase 4) */
+#include "intro_once.h"    /* OPT_INTRO_ONCE: a name heading shown the first time only (x003_expand, x003_msg_window) */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
@@ -1486,7 +1487,11 @@ ORIG(0x06039854) void x003_name_cat(u8 *dst, s32 unit, s32 max)
  * 0x20A + n, 0x71B + n, 0x185 + n; 26 three names, 28 a name of a length); 0, 1, 2, 30 end it (kept; 0 clears
  * 0x0603B6D8). Its first index. (options2a, 27 Nov 2026; options.h OPT_MENU_TEXT_PAUSE, round 40 I1) the writers' pauses,
  * codes 4 (sixty frames), 5 and 6 (up to 15 or 60 frames or a button), left out of the buffer with Text Pause Off, and with
- * Story outside a story cutscene (flag 0x116: x022_begin to x022_end); code 14's two numbers pass as they are */
+ * Story outside a story cutscene (flag 0x116: x022_begin to x022_end); code 14's two numbers pass as they are.
+ * (OPT_INTRO_ONCE, 13 Dec 2026) a name heading at the start ({0008}-{000A} with their value, the name: {0010}, {0011} and
+ * its id, or written out; ':', {0007} or not, {0003}) left out when its mark is set, else kept and its mark left for
+ * x003_msg_window (intro_once.h); hs: 1 the start, 2 in a written-out name, 3 after a coded one, 4 after the ':', 5 after
+ * its {0007}, 0 no heading (codes 8-12, 15 and 19-28 leave it: a written-out name's hash then finds no entry) */
 ORIG(0x060398B4) s32 x003_expand(void)
 {
     /* the original's frame keeps w (24 codes) right before name (16 bytes), and a name decoded into w can be longer
@@ -1502,6 +1507,12 @@ ORIG(0x060398B4) s32 x003_expand(void)
     u8 *rec, *s;
 #if TI_NAME_END
     s32 cur = -1;       /* the colour the message has set so far (-1: none: the window's own) */
+#endif
+#if IO_ON
+    s32 hs = 1, hm = IO_NONE;           /* (intro_once.h) the heading's state, its mark */
+    u32 hh = 0;                         /* a written-out name's hash */
+    if (OPT(INTRO_ONCE))
+        IO_PENDING = IO_NONE;
 #endif
     for (;;) {
         code = x003_code();
@@ -1551,6 +1562,28 @@ ORIG(0x060398B4) s32 x003_expand(void)
                         continue;
                 }
             }
+#if IO_ON
+            if (OPT(INTRO_ONCE) && hs) {                    /* (intro_once.h) a heading */
+                if (code == 3 && hs >= 4) {                 /* its line feed */
+                    hs = 0;
+                    if (hm >= 0 && io_marked(hm)) {                /* (in any bank) */
+                        MEM32(0x0603C64C) = start;          /* shown before: left out */
+                        continue;
+                    }
+                    IO_PENDING = hm;                        /* x003_msg_window marks it */
+                } else if (code == ':') {
+                    if (hs == 2)
+                        hm = io_name_mark(hh);
+                    hs = hs == 2 || hs == 3 ? 4 : 0;
+                } else if (code == 7 && hs == 4)
+                    hs = 5;
+                else if (code >= ' ' && hs <= 2) {
+                    hh = hh * IO_HASH_MUL + code;
+                    hs = 2;
+                } else
+                    hs = 0;
+            }
+#endif
             PUT(code);
             continue;
         }
@@ -1561,6 +1594,13 @@ ORIG(0x060398B4) s32 x003_expand(void)
                 a = x003_code() - 1;
             else
                 a = x003_arg_take(1);
+#if IO_ON
+            if (code != 18 && hs == 1 && (u32)a < IO_FIRST_NAME) {   /* (intro_once.h) a coded name: the unit id */
+                hm = a;
+                hs = 3;
+            } else
+                hs = 0;
+#endif
             if (code == 18 && a > 59) {
                 rec = x002_record(a);
                 x003_msg_to(MON_NAME_MSG(MON_ID(rec)), w);
@@ -2172,7 +2212,8 @@ ORIG(0x06039D44) void x003_msg_size(s32 msg, s32 *w, s32 *h)
 
 /* export 14: a message in windows sized to its text (flags: bit 0 wait until each is typed, bit 7 (x, y) the top left
  * corner, else the centre, kept on screen; bits 8-11 the window's kind), one window per part (the parts split by a
- * wait code), the typing given to a text stream; the arguments cleared at the end */
+ * wait code), the typing given to a text stream; the arguments cleared at the end. (OPT_INTRO_ONCE) the name heading a
+ * part keeps is marked shown (intro_once.h: only here, not when X022 measures the message first) */
 ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
 {
     s32 wh[2], kind = (flags & 0xF00) >> 8, topleft = flags & 0x80, wait = flags & 1, idx, s, hw, hh, cx, cy;
@@ -2183,6 +2224,12 @@ ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
         idx = x003_expand();
         if (!MEM16(TEXT_BUF + idx * 2))
             break;
+#if IO_ON
+        if (OPT(INTRO_ONCE) && (s32)IO_PENDING >= 0) {     /* (intro_once.h) a heading shown: marked */
+            x002_flag_set(IO_FLAG_BASE + IO_PENDING);
+            IO_PENDING = IO_NONE;
+        }
+#endif
         x003_measure(idx, &wh[0], &wh[1]);
         wh[0] = (wh[0] + 1) & 0x7FFF;
         s = MEM32(0x0603C618);

@@ -841,6 +841,10 @@ item.hq-bestiary.summary	A monster book at HQ, read from a bookshelf.
 item.hq-facilities-and-rooms.description	Planned, not built yet. Adds facilities and rooms to the headquarters (HQ): an accessory kiosk, a chapel, an item kiosk and a weapon kiosk, and a way to save there (Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished).
 item.hq-facilities-and-rooms.name	HQ facilities and rooms
 item.hq-facilities-and-rooms.summary	New kiosks, a chapel and a way to save at the HQ.
+item.intro-once.changes	A character's name heading in a dialogue window shows only the first time they speak in the playthrough
+item.intro-once.description	The scripts write a character's name at the top of their dialogue window when they first speak in a scene, so the same name comes back in every scenario. With this item the name shows only the first time that character speaks in your playthrough; later windows start with the line itself, one line shorter. Your save remembers who has been named, so a save made before you turned this on names each character once more.
+item.intro-once.name	Names shown once
+item.intro-once.summary	A character's name at the top of their dialogue window shows only the first time they speak, not again in each scenario.
 item.item-descriptions.description	Critical, Counter, Attack, Defense and Agility become Crit, Cntr, Atk, Def and Agi, and elements become icons. A cursed item shows an icon, or its name in purple.
 item.item-descriptions.name	Item descriptions
 item.item-descriptions.setting.style.choice.as_is	As translated

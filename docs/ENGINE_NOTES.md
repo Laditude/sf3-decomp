@@ -3394,6 +3394,7 @@ All 83 of S3's X003 functions (0x06036800, file 0x1C6, 20,012 bytes; resident in
   (0x1DE) and call its exports 9 (flag 0x109 set around it) and 8, then reload X018 and file 0xE5 (to 0x002D0000);
   12P trims the party to 12 (X002 export 26).
 
+- **Name headings (13 Dec 2026, intro-once; OPT_INTRO_ONCE, decomp/include/intro_once.h).** A heading is at a message's start: an optional {0008}/{0009}/{000A} with its value, the name ({0011}{id + 1}, {0010} the leader, or written out), ':' (0x3A), an optional {0007} (the style reset), {0003}; never after a wait code (the translation's S1-S3, the US S1, the Japanese S2 and S3). R4's banks: 231 headings, 132 coded (57 units), 99 written out (55 names). X022 measures a message (export 30) before showing it (export 14), and both expand it, so the switch marks a heading shown only in x003_msg_window. Marks are story flags 0xD80-0xDFF; with the scenario banks a mark counts if the live flags or any bank's saved copy in the layer's campaign block has it (the layer has 20 bytes free and its 6,144-byte buffer is full, so the swap is not changed).
 ## The field, X008 (code, from the decomp, 29 Oct 2026; `decomp/s3/x008.c`)
 
 All 101 of S3's X008 functions (0x06054500, file 0x1CB, 32,580 bytes; loaded outside battles, X007 takes its place in

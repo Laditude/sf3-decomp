@@ -860,10 +860,12 @@
 #ifndef OPT_FIX_HEAL_TARGET_PERCENT
 #define OPT_FIX_HEAL_TARGET_PERCENT 0
 #endif
-/* X003 (the text expander): a character's name heading ("{name}:", its style reset and line feed; the scripts' own, 204 in
- * S1-S3) shown only the first time that character speaks in the playthrough, so the all-in-one doesn't name them again in
- * each scenario (13 Dec 2026, the owner: "Keep only the chronologically first"). Marks in story flags kept in the save.
- * decomp/include/intro_once.h. Catalog intro-once (planned until built and checked in a run) */
+/* X003 x003_expand (0x060398B4) and x003_msg_window (0x06039E04): a character's name heading (the scripts' own "{name}:", style
+ * reset, line feed; R4 231) left out once that character's heading has been shown in the playthrough (13 Dec 2026, the owner:
+ * "Keep only the chronologically first"). Marks: flags 0xD80-0xDFF, in the save (a coded name by unit id, a written-out one by
+ * intro_once_names.h, tools/text/gen_intro_once.py); with the scenario banks a mark counts in any bank (the layer's per-bank
+ * copies read by X003; no layer change). decomp/include/intro_once.h. Catalog intro-once (planned until built and checked in a
+ * run) */
 #ifndef OPT_INTRO_ONCE
 #define OPT_INTRO_ONCE 0
 #endif
