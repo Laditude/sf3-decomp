@@ -287,7 +287,18 @@ the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_ph
   place's the exit that leaves or enters it (Medion leaves Saraband Docks: S2 47 -> 48). Every move is checked against the
   workbook (a scene change or exit of that scene to that target; the line's message in that scene's rows); one the
   workbook cannot show (S2 48 -> 49.16, a computed scene change) is marked. The resume points follow from the order.
-- **55 switches** since 30 Nov 2026 (S1's battle B3 in two, below: two more); **47 switches** since phase 2 (26 Nov 2026: the generals' conversation is three switches, "Phase 2" below; S1 20, S2
+- **53 switches** since 13 Dec 2026: the owner's revised table (`Work/runs/sync_flow_2026-12-13_rev3.tsv`, its
+  answers SY1-SY9 on `Work/incoming/lead_questions_2026-12-12`; `Work/runs/agents/2026-12-13_flow2.md`) replaces the
+  chrono sheet up to "Grantack: Well, there is little time" (the waterfall's switches 24-30, the retry 53 with its arming
+  bit 54 and the stores' merge, done bit 55, as before). In the first half: the B3 split dropped (SY1 A: S2's generals'
+  conversation plays its rest whole, from Mageron's "I am concerned about Franz", when S1 leaves the Docking Pier, switch
+  8; B3 whole after it); new switches S1 53 -> 52 (leaving the Republic's command building, SY5 A), S1 58 -> 255 (after
+  Obright joins on Balsamo's roof: X1BALSA cell 15 fades out, S1 comes back at the street door 58.2, `SYNC_CUT_S1_OBRIGHT`,
+  SY4) and S2 8 -> 62 (S2 B2's after-battle scene, 0x924); "Synbios leaves Railhead" and "Medion exits mountain pass" gone:
+  S1 plays B4 to B7 in one stretch (SY8 A: no switch at Dwarf Valley), S2 Dusty after S1 leaves the B7 map (SY2). The
+  table's Time and Force Limit columns are data in the JSON and the listing; the battles deploy by their own tables (SY9 A).
+  The B3 split's C (X1BTL103 slot 8, X1S2SRM1's second cut) stays, never armed (`sync_cuts.h` 255).
+- **55 switches** from 30 Nov to 13 Dec 2026 (S1's battle B3 in two, below: two more); **47 switches** since phase 2 (26 Nov 2026: the generals' conversation is three switches, "Phase 2" below; S1 20, S2
   21, S3 6). Before it: **45 switches** (25 Nov 2026, with the opening replan below; 43 before): S1 19, S2 20, S3 6. The opening's 9 come from
   the replan's 11 hand-overs (three in the generals' conversation are one switch); the chrono's other 32 hand-overs give
   30 (the waterfall's three are one switch); the switching point adds four from the 22 Nov plan (S1 battle B7 won -> S2's
@@ -469,6 +480,9 @@ the other halves show after **246 unseen frames** (S1_MEETING as built then, res
 0x9A1; run2: 756). The bank switch's own load before each cut-in (about 430-500 frames black) is phase 1's.
 
 ### S1's battle B3 in two (30 Nov 2026; the user's DECISIONS round 59; switches 8 and 9 of 55)
+
+**Dropped on 13 Dec 2026** (the owner's SY1 "A)": the conversation's rest plays whole before B3, B3 whole after it): the
+two switches are gone from the table; the code below stays, never armed (`SYNC_CUT_S1_B3`, `SYNC_CUT_S2_GENERALS2` 255).
 
 The user: "the second half of the imperial camp scene (after Franz and Garzel have left and the screen has darkened) up
 until Crewart leaves the HQ after blushing, slotted in after Synbios's force defeats either 1 of the 2 bosses in S1B3, and
