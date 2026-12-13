@@ -26,6 +26,14 @@
 #define X014_FLAG_PTR       MEM32(0x06088510)       /* X014's flag byte, through a pointer: set by X013 for a far or a
                                                        boss scene (x013.c 0x06080B5C's snapshot) */
 #define X014_SIDE_PTR       MEM32(0x06088480)       /* X014's pointer to a side's record pointer (+68: its pose) */
+/* the far side's pose. A scene with one fighter only has no far side: the record pointer is 0 and the original reads the
+ * BIOS's word at 0x44, 0x2000 on every Saturn BIOS ("other poses" in x045_model_208D). The PC answers 0 there, a pose of its
+ * own (its spell run, 13 Dec 2026), so it is given the Saturn's number */
+#ifdef PLATFORM_PC
+#define X045_POSE           (MEM32(X014_SIDE_PTR) ? *(s16 *)(MEM32(X014_SIDE_PTR) + 68) : 0x2000)
+#else
+#define X045_POSE           (*(s16 *)(MEM32(X014_SIDE_PTR) + 68))
+#endif
 
 /* characters 14 and 38: a random clip of their own, each number drawn on its own */
 ORIG(0x060A0018) void x045_random_voice(s32 unit, s32 *a, s32 *b)
@@ -157,7 +165,7 @@ ORIG(0x060A02A0) void x045_action(s32 unit, s32 action, s32 anim, s32 *a, s32 *b
     x045_unit58(unit, a, b, action);
     x045_model_203F(unit, a, b, action);
     x045_model_2090(unit, a, b, action);
-    x045_model_208D(unit, a, b, *(s16 *)(MEM32(X014_SIDE_PTR) + 68));
+    x045_model_208D(unit, a, b, X045_POSE);
     if (*a != -1) return;
 #if OPT_FIX_BANK_VOICES
     v = x045_bank_key(unit);
