@@ -8339,7 +8339,8 @@ gives the code block's use.
   the loop (nothing there), a detour or the SY4 merge stays in its bank. Right after `s1st_callbacks_reset()` the scene's tasks and
   callbacks are gone and nothing draws: a 4 KB overlay at 0x06078000 (the scene overlays' slot, X023-X033) with its picture at
   0x06080000-0x06092E00 (X013's place) is safe there, as a battle's load overwrites 0x06078000-0x0609CF00 and VDP2 bank B1 between
-  field scenes anyway. The hook costs `x002_main` 60 bytes (1,532 -> 1,592).
+  field scenes anyway. The hook costs `x002_main` 48 bytes with the Definitive's switches and the Synchronology (1,588 -> 1,636;
+  the fitcheck of 13 Dec: X002 296 bytes spare).
 - **1ST's sound library is not pinned** (`snd_start` 0x06017BA8, stop, volume 0x06017E4C, tone bank 0x060177E0 move with the hybrid build),
   so an overlay can't call it. It can write the driver's command blocks as the library does (1st_sound.c): the busy flag 0x060239BC, the
   queue 0x060239C4 (7 slots of 16 bytes; parameters from +2, then the command word at +0), the current slot 0x060239E0; 0x8700 tone bank
