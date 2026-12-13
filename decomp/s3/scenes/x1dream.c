@@ -375,7 +375,11 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   ((s32 (*)())FN1ST(0x0600DEC0))(0x10);
   ((s32 (*)())FN1ST(0x06009D0C))(1, 2);
   ((s32 (*)())FN1ST(0x06009D0C))(5, 1);
+#if OPT_FIX_DREAM_ROOM_DOTS
+  ((s32 (*)())FN1ST(0x0600CD5C))(0x10);           /* (options.h) BGON's high byte: RBG0's code 0 drawn (the picture's 64 dark-brown dots) */
+#else
   ((s32 (*)())FN1ST(0x0600CD5C))(0);
+#endif
   ((s32 (*)())FN1ST(0x06009D0C))(-7, 2);
   ((s32 (*)())FN1ST(0x06009D0C))(-5, 1);
   ((s32 (*)())FN1ST(0x06009D0C))(-6, 2);
@@ -472,6 +476,9 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     s1st_sound_cmd(0xf0);
     s1st_fade_to_black(DM_FADE_A, DM_FADE_B);
     s1st_fade_wait();
+#if OPT_FIX_DREAM_ROOM_DOTS
+    ((s32 (*)())FN1ST(0x0600CD5C))(0);            /* (options.h) every layer's code 0 transparent again, the screen black */
+#endif
     x002_cutscene_end();
     return 0;
   }
@@ -784,7 +791,15 @@ menu:                                           /* 0x0605EEF0 */
   DM_BUP_INIT();
   do {
     DM_SCENARIO();
+#if OPT_SAVE_UNIFIED && BANK_ALL
+    /* (13 Dec 2026, the owner: "It should default to 'Continue' if save data exists") the all-in-one's Continue lists every
+     * scenario's games and the Synchronology's (x032_fm_setup: FM_SCEN 4), so the cursor starts on it when any is there; the
+     * original count is this scenario's files only (SF3DEF3 / SFORCE33 in S3's room): an S1, S2 or SF3SYNC save left it on
+     * Begin (docs/OPEN_ISSUES.md O28) */
+    r = DM_FILES_COUNT(4, 0);
+#else
     r = DM_FILES_COUNT(1, (*(volatile u32 *)DM_GS & 0xf0) >> 4);
+#endif
     s1st_task_add(FN(0x0605E424), 0x100);
     sel = DM_MENU_FILE(r > 0);
     s1st_task_remove(FN(0x0605E424));
@@ -1176,6 +1191,9 @@ leave:                                          /* 0x0605FA78 */
   DM_FILE_LIST(DM_GS[0x102]);
   DM_FILE_WAIT(DM_F_X032B, 0x06088000);
   s1st_fade_wait();
+#if OPT_FIX_DREAM_ROOM_DOTS
+  ((s32 (*)())FN1ST(0x0600CD5C))(0);              /* (options.h) every layer's code 0 transparent again, the screen black */
+#endif
   return 0;
 }
 

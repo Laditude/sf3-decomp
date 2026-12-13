@@ -498,6 +498,10 @@ item.definitive.summary	Scenarios 1, 2 and 3 and the Premium Disc on one disc, f
 item.difficulty-config.description	Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself.
 item.difficulty-config.name	Difficulty Config
 item.difficulty-config.summary	Replaces the difficulty setting with a menu where you set the difficulty yourself.
+item.dream-room-dots-fix.changes	The black dots in Gabriel's room's picture (a book, the disc on the shelf, the floor by his staff) show the picture's dark brown
+item.dream-room-dots-fix.description	The picture of Gabriel's room uses its palette's first colour, a dark brown, at 64 dots, but the room treats that colour as see-through, so those dots show the black behind the picture (on a Saturn too). The room draws that colour instead, and puts the see-through rule back as it leaves.
+item.dream-room-dots-fix.name	Gabriel's room dots
+item.dream-room-dots-fix.summary	Gabriel's room no longer has black dots in its picture.
 item.effects-from-c.changes	All 69 spell and special effect blocks are built from C instead of copied from the disc\nNothing in the game changes; a few frames can shift\nThe breath effect block's unused floating point routines are left out
 item.effects-from-c.description	For developers. Without this, the build copies the spell and special effect code from your Scenario 3 disc and rebuilds only the blocks a chosen item changes. With it, all 69 effect blocks are compiled from the project's C code, with the build's other choices applied. The effects look and behave the same as the disc's; a frame can shift by a moment because the new code is not byte-identical. The one piece left out is dead code in the breath effect block (a copy of the compiler's floating point routines that nothing calls).
 item.effects-from-c.name	Spell effects built from C (developer)

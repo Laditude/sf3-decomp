@@ -782,6 +782,16 @@
 #ifndef OPT_FIX_CARRY_ITEM_SHIFT
 #define OPT_FIX_CARRY_ITEM_SHIFT 0
 #endif
+/* Gabriel's room's picture (S3's X1DREAM, the room every campaign starts in; the owner, 13 Dec 2026: "3 black dots on one of
+ * the books ..."): RBG0, a 512 x 256 8-bit bitmap in palette 4, whose artwork uses colour code 0 as a colour (palette 4's entry
+ * 0, 0x0448, the dark brown round it) at 64 dots (the disc's lower right edge, a book at the far left, the floor at Gabriel's
+ * staff); the scene sets every layer's code 0 transparent (SGL 0x0600CD5C(0): BGON's high byte), so they show the black back
+ * screen, on the Saturn too (Beetle). With the option the byte is 0x10: RBG0's code 0 drawn in its palette colour (the room's
+ * other layers as before), set back to 0 at the scene's exits once the screen is black (the picture after the ending,
+ * JIJIJANE.DAT, already gets 0 from the scene's own call). Catalog dream-room-dots-fix */
+#ifndef OPT_FIX_DREAM_ROOM_DOTS
+#define OPT_FIX_DREAM_ROOM_DOTS 0
+#endif
 
 /* The unified Definitive save (docs/SAVE_FORMAT.md section 11; decomp/include/save_unified.h; the user, 23 Nov 2026, rounds
  * 21-23): every Definitive save in one layout, each scenario keeping its word, compacted: S3's first 0x35D8 bytes, each

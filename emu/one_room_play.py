@@ -190,9 +190,11 @@ def to_menu(p, limit=6000):
 
 
 def begin_to_list(p, limit=3000):
-    """Begin (the menu's first item): confirm tapped until the list is up"""
+    """Begin (the menu's first item): confirm tapped until the list is up. (13 Dec 2026) With OPT_SAVE_UNIFIED in the all-in-one
+    the cursor starts on Load when any save exists: UP (which picks Begin, x032.c's icon menu; nothing in the lines) between the
+    taps"""
     for f in range(limit):
-        p.step(('B',) if f % 45 in range(0, 4) else ())
+        p.step(('B',) if f % 45 in range(0, 4) else ('UP',) if f % 45 in range(20, 24) else ())
         if list_open(p.h): return f
     return None
 
