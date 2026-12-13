@@ -31,7 +31,7 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 EXT = '.dataonly.json'
 ID_FLAGS = ('BANK_FILE_S3', 'BANK_FILE_S1', 'BANK_FILE_S2', 'BANK_FILE_PD', 'CAMPSEL_FILE', 'SPEC_BLOCK_FILE',
             'MON_BANK_FILE', 'FILM_OPEN_N', 'FILM_OPEN_ID0', 'FILM_OPEN_ID1', 'FILM_OPEN_ID2', 'FILM_LOGO_N',
-            'FILM_LOGO_ID0', 'FILM_LOGO_ID1', 'FILM_LOGO_ID2', 'BPREP_FILE')
+            'FILM_LOGO_ID0', 'FILM_LOGO_ID1', 'FILM_LOGO_ID2', 'BPREP_FILE', 'EMBLEM_FILE')
 
 
 KNOWN = {'voice': "S1's VOICE.DAT whole (4.6 MiB): a normal build trims it to the nine clips the five Saraband scene files' tables name "
@@ -40,7 +40,7 @@ KNOWN = {'voice': "S1's VOICE.DAT whole (4.6 MiB): a normal build trims it to th
 
 
 def stand_in_kind(stage, layout):
-    if stage in ('campsel', 'bestiary_s3', 'bprep_s3') or stage.endswith(('/bestiary', '/bprep')): return 'overlay'
+    if stage in ('campsel', 'bestiary_s3', 'bprep_s3', 'emblem_s3') or stage.endswith(('/bestiary', '/bprep', '/emblem')): return 'overlay'
     if stage.startswith('layer'): return 'layer'
     return 'original'
 

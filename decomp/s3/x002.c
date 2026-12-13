@@ -20,6 +20,7 @@
 #include "reserve_next.h"      /* OPT_RESERVES_ALWAYS: the next battle's deployment limit (x002_force_fit_export) */
 #include "title_wait.h"        /* PLATFORM_PC: the title music's end as long as on the discs (x002_title_out) */
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the screen armed (x002_main: BPREP_ARMED), a joiner marked (BPREP_JOINED) */
+#include "sync_emblem.h"       /* OPT_SYNC_EMBLEM: the Synchronology's switch emblem (x002_main, after a switch) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
@@ -2019,6 +2020,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             s1st_fade_wait();
         }
         /* the cut's moves and portals; after a switch the module set is loaded again (the bank's builds) */
+        u32 was = BANK_ACTIVE;                      /* (the switch emblem: the bank before the move) */
         if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && bank_scene_request() > 1) set = -1;
         row = SCENE_ROW;
         entry = *(s16 *)(GS + 18);
@@ -2026,6 +2028,12 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_fade_wait();
         s1st_task_off();
         s1st_callbacks_reset();
+        /* (OPT_SYNC_EMBLEM, sync_emblem.h) a move into another bank in the Synchronology's mode: the emblem of the force
+         * switched to, its overlay over the field's overlay slot (both module sets are read again below: set -1) */
+        if (OPT(SYNC_EMBLEM) && EMBLEM_FILE && BANK_ACTIVE != was && bank_sync_on()) {
+            CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))(EMBLEM_FILE, EMBLEM_BASE, 0, EMBLEM_CODE_BYTES);
+            EMBLEM_ENTRY(BANK_ACTIVE);
+        }
         GS[0x103] = *(s16 *)(row + 12);
         x002_area(*(s16 *)(GS + 16), x002_flag_stub(0x109));
         x002_front_row();

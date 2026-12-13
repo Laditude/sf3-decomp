@@ -1,0 +1,244 @@
+/* The Synchronology's switch emblem (switch OPT_SYNC_EMBLEM; decomp/include/sync_emblem.h): an overlay of its own, linked at
+ * 0x06078000 (the field's overlay slot) by tools/decomp/emblem_build.py, on the disc as _EMBLEM.BIN with its pictures and its
+ * tune. X002's main loop reads and calls it right after a switch into another bank in the Synchronology's mode, with the screen
+ * black and the leaving scene's tasks off; both module sets are read again after it.
+ *
+ * What it changes is put back as it leaves, as the battle preparation screen does (bprep.c): SGL's copy of the VDP2 registers
+ * (0x060FFCC0, 0x120 bytes, which the V-blank writes to VDP2) and palette 5's CRAM. VDP2 bank B1 (NBG0's bitmap here) is the
+ * battle backdrop's, which X014 writes whole at every battle's start (and a field map's rotation-screen ground, RBG0, which
+ * its map's start writes): nothing in it outlives a scene. The sound: the leaving scene's music is faded and stopped and 1ST's
+ * state left saying that no music group is in (sync_emblem.h), so the next scene's song reads its own banks again; the tune
+ * rings on from tone bank 2 until then. */
+#include "sf3.h"
+#include "sync_emblem.h"
+
+/* ---- the engine ------------------------------------------------------------------------------------------------ */
+/* 1ST (each pinned at its address in the relinked builds, or reached through a jump there: emblem_build.py checks the
+ * image's 1ST map) */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
+#define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file, read now (id, to,
+                                                                      byte offset (a sector's), bytes) */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound request queued */
+#define s1st_fade_wait      CALLF(FN1ST(0x06014090), void, (void))        /* until the fade is over */
+#define s1st_fade_black     CALLF(FN1ST(0x0601423C), void, (s32, s32))    /* (layers, frames) */
+#define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
+#define FRAMES              MEM32(0x060214CC)       /* 1ST's V-blank count */
+#define PAD_HOLD            MEM16(0x060214AC)       /* the buttons held (the chapter banner's skip test) */
+#define LOAD_SLOTS          ((const u32 *)0x060237E4)                     /* 1ST's 8 load slots: {file id, sectors left,
+                                                                      GFS handle (+4 its access state, 0 idle)} */
+/* 1ST's sound requests (1st.c s1st_sound_pump) */
+#define SND_LOCK            MEM32(0x060238C4)       /* the request queues locked: the pump skips them */
+#define SND_MR              MEM32(0x06023870)       /* the music queue: read */
+#define SND_MW              MEM32(0x06023874)       /*  and write */
+#define SND_CUR0            MEM32(0x06023850)       /* slot 0's current music id (-1: none) */
+#define SND_GROUP           MEM32(0x0602831C)       /* the group whose SEQ is in SEQ bank 3 */
+#define SND_TONE            MEM32(0x06028314)       /* the TON in tone bank 2 */
+#define SND_FADE_OUT        0xF0                    /* the music faded out (slot 0), current id -1 */
+#define SND_STOP            0x00                    /* slots 0 and 1 stopped, their ids -1 */
+/* the sound library's command queue (1st_sound.c): busy flag, the queue (7 slots of 16 bytes), the slot in use */
+#define SL_BUSY             MEM32(0x060239BC)
+#define SL_QUEUE            MEM32(0x060239C4)
+#define SL_CUR              MEM32(0x060239E0)
+#define SL_SLOTS_END        0x70
+#define CMD_SONG            0x0100                  /* (slot, SEQ bank, song, priority) */
+#define CMD_VOLUME          0x0500                  /* (slot, volume, fade) */
+#define CMD_TONE_BANK       0x8700                  /* (bank, 0) */
+#define CMD_TRIES           30
+
+/* SGL's copy of the VDP2 registers (the V-blank copies it to 0x25F80000), by register offset; what the overlay puts back:
+ * all but the colour offsets (CLOFEN 0x110 on), which stay as its fade-out left them (black), as 1ST's fade state is: a
+ * scene left by a fade to white would otherwise come back white under the next scene's loads and fade in from black */
+#define VREGS               0x060FFCC0
+#define VREGS_BYTES         0x110
+#define VREG(o)             MEM16(VREGS + (o))
+#define R_RAMCTL            0x0E
+#define R_CYCB1L            0x1C
+#define R_CYCB1U            0x1E
+#define R_BGON              0x20
+#define R_MZCTL             0x22
+#define R_CHCTLA            0x28
+#define R_BMPNA             0x2C
+#define R_MPOFN             0x3C
+#define R_SCXIN0            0x70
+#define R_SCXDN0            0x72
+#define R_SCYIN0            0x74
+#define R_SCYDN0            0x76
+#define R_ZMXIN0            0x78
+#define R_ZMXDN0            0x7A
+#define R_ZMYIN0            0x7C
+#define R_ZMYDN0            0x7E
+#define R_SCRCTL            0x9A
+#define R_WCTLA             0xD0
+#define R_CRAOFA            0xE4
+#define R_LNCLEN            0xE8
+#define R_SFPRMD            0xEA
+#define R_CCCTL             0xEC
+#define R_PRISA             0xF0                    /* the sprite priorities (PRISA-PRISD: 0xF0-0xF6) */
+#define R_PRINA             0xF8
+
+#ifdef PLATFORM_PC
+/* the PC: a song let go rings on until the next song's read, which waits this many frames from then (1st.c SONG_RING,
+ * sf3_pc_song_out: the program's own variable) */
+#define PC_SONG_RING        23
+extern u32 sf3_pc_song_out;
+/* the picture up (its number + 1, 0 none): the window draws the install's 1280 x 896 one over it (sync_emblem.h) */
+extern u32 sf3_pc_emblem_show;
+#endif
+
+static u16 saved_regs[VREGS_BYTES / 2];
+static u16 saved_cram[EMBLEM_PIC_COLOURS];
+
+/* the picture shown: its colours to palette 5, its rows to bank B1 (512 bytes apart), NBG0 that bitmap as bprep.c's show()
+ * makes it (CHCTLA's NBG0 bits 0x12, the bitmap at 0x60000, palette 5; no scroll, zoom 1, no line scroll, window, line colour,
+ * special priority or colour calculation; B1 read by NBG0 in timings 0 and 1 and not by RBG0), NBG0 the only layer on, and
+ * the sprites' priorities 0: whatever VDP1 last drew for the leaving scene stays hidden */
+static void show(void)
+{
+    const u16 *pal = (const u16 *)EMBLEM_BUF;
+    const u32 *src = (const u32 *)(EMBLEM_BUF + 2 * EMBLEM_PIC_COLOURS);
+    u32 *row;
+    s32 i, y;
+    for (i = 0; i < EMBLEM_PIC_COLOURS; i++) MEM16(EMBLEM_CRAM + 2 * i) = pal[i];
+    for (y = 0; y < EMBLEM_PIC_H; y++) {
+        row = (u32 *)(EMBLEM_VRAM + y * EMBLEM_VRAM_ROW);
+        for (i = 0; i < EMBLEM_PIC_W / 4; i++) row[i] = *src++;
+    }
+    VREG(R_RAMCTL) &= ~0x00C0;
+    VREG(R_CYCB1L) = 0x44FF;
+    VREG(R_CYCB1U) = 0xFFFF;
+    VREG(R_CHCTLA) = (VREG(R_CHCTLA) & 0xFF80) | 0x12;
+    VREG(R_BMPNA) = (VREG(R_BMPNA) & 0xFF00) | EMBLEM_PALETTE;
+    VREG(R_MPOFN) = (VREG(R_MPOFN) & 0xFFF8) | (u16)((EMBLEM_VRAM - 0x25E00000) >> 17);
+    VREG(R_CRAOFA) &= ~0x0007;
+    VREG(R_MZCTL) &= ~0x0001;
+    VREG(R_SCXIN0) = 0;
+    VREG(R_SCXDN0) = 0;
+    VREG(R_SCYIN0) = 0;
+    VREG(R_SCYDN0) = 0;
+    VREG(R_ZMXIN0) = 1;
+    VREG(R_ZMXDN0) = 0;
+    VREG(R_ZMYIN0) = 1;
+    VREG(R_ZMYDN0) = 0;
+    VREG(R_SCRCTL) &= ~0x003F;
+    VREG(R_WCTLA) &= ~0x00FF;
+    VREG(R_LNCLEN) &= ~0x0001;
+    VREG(R_SFPRMD) &= ~0x0003;
+    VREG(R_CCCTL) &= ~0x0001;
+    for (i = 0; i < 4; i++) VREG(R_PRISA + 2 * i) = 0;
+    VREG(R_PRINA) = (VREG(R_PRINA) & 0xFF00) | 2;
+    VREG(R_BGON) = 0x0101;
+}
+
+/* until GFS is done with the file's last read (bprep.c file_idle: 1ST counts a read done once the bytes are in, before GFS's
+ * handle is idle, and a read of the same file queued then stays at its first state for good) */
+static void file_idle(s32 id)
+{
+    const u32 *s = LOAD_SLOTS;
+    s32 i;
+    for (i = 0; i < 8; i++, s += 3)
+        if (s[0] == (u32)id) {
+            while (s[2] && MEMS32(s[2] + 4))
+                if (MEM8(0x06021971) != 0xFF) s1st_frame_wait(1);
+            break;
+        }
+}
+
+/* a driver command written as 1ST's sound library writes one (1st_sound.c: the busy flag taken, a free queue slot made the slot
+ * in use, the parameters from +2, then the command word at +0); 1 when the library is busy or the queue is full */
+static s32 command(u32 word, u32 a, u32 b, u32 c, u32 d)
+{
+    volatile u8 *p;
+    if (SL_BUSY) return 1;
+    SL_BUSY = 1;
+    if (MEM8(SL_CUR) != 0) {
+        if (SL_CUR >= SL_QUEUE + SL_SLOTS_END) {
+            SL_BUSY = 0;
+            return 1;
+        }
+        SL_CUR += 16;
+    } else
+        SL_CUR = SL_QUEUE;
+    for (; SL_CUR < SL_QUEUE + SL_SLOTS_END; SL_CUR += 16)
+        if (MEM8(SL_CUR) == 0) break;
+    if (SL_CUR >= SL_QUEUE + SL_SLOTS_END) {
+        SL_BUSY = 0;
+        return 1;
+    }
+    p = (volatile u8 *)SL_CUR;
+    p[2] = a;
+    p[3] = b;
+    p[4] = c;
+    p[5] = d;
+    MEM16(p) = word;
+    SL_BUSY = 0;
+    return 0;
+}
+
+static void send(u32 word, u32 a, u32 b, u32 c, u32 d)
+{
+    s32 k;
+    for (k = 0; k < CMD_TRIES && command(word, a, b, c, d); k++) s1st_frame_wait(1);
+}
+
+/* the tune read into sound RAM and started: the leaving music stopped first (the fade queued by emb_main has had the picture's
+ * read), tone bank 2 registered, song 0 of SEQ bank 3 on slot 0, its volume; then 1ST's state: nothing of a music group in, no
+ * current id. The waits are bounded (a request the pump does not take only shortens the music's release) */
+static void tune(const EmblemTable *t)
+{
+    s32 k;
+    s1st_sound(SND_STOP);
+    for (k = 0; k < 30 && SND_MR != SND_MW; k++) s1st_frame_wait(1);  /* (the pump has taken the fade and the stop) */
+    s1st_frame_wait(4);                                         /* (the driver has taken them) */
+    file_idle(EMBLEM_FILE);
+    s1st_load_at(EMBLEM_FILE, EMBLEM_TON_AT, t->ton_offset, t->ton_bytes);
+    file_idle(EMBLEM_FILE);
+    s1st_load_at(EMBLEM_FILE, EMBLEM_SEQ_AT, t->seq_offset, t->seq_bytes);
+    SND_LOCK = 1;
+    send(CMD_TONE_BANK, 2, 0, 0, 0);
+    send(CMD_SONG, 0, 3, 0, 3);
+    send(CMD_VOLUME, 0, EMBLEM_VOLUME, 0, 0);
+    SND_TONE = (u32)-1;
+    SND_GROUP = (u32)-1;
+    SND_CUR0 = (u32)-1;
+    SND_LOCK = 0;
+}
+
+void emb_main(u32 bank)
+{
+    const EmblemTable *t = (const EmblemTable *)EMBLEM_TABLE;
+    u32 k, t0, i, snd, skip = 0;
+    if (t->magic != EMBLEM_MAGIC || bank >= EMBLEM_BANKS || (k = t->bank_pic[bank]) >= t->n || k >= EMBLEM_BANKS) return;
+    snd = t->ton_bytes && t->seq_bytes && t->ton_bytes <= EMBLEM_TON_MAX && t->seq_bytes <= EMBLEM_SEQ_MAX;
+    s1st_load_wait();
+    if (snd) s1st_sound(SND_FADE_OUT);                          /* (as the picture is read) */
+    for (i = 0; i < VREGS_BYTES / 2; i++) saved_regs[i] = VREG(2 * i);
+    for (i = 0; i < EMBLEM_PIC_COLOURS; i++) saved_cram[i] = MEM16(EMBLEM_CRAM + 2 * i);
+    file_idle(EMBLEM_FILE);                                     /* (X002 has just read the overlay from it) */
+    s1st_load_at(EMBLEM_FILE, EMBLEM_BUF, t->pic[k].offset, t->pic[k].bytes);
+    show();
+#ifdef PLATFORM_PC
+    sf3_pc_emblem_show = k + 1;
+#endif
+    if (snd) tune(t);
+    t0 = FRAMES;
+    s1st_fade_in(EMBLEM_FADE_MODE, EMBLEM_IN);
+    s1st_fade_wait();                                           /* (EM4 A: no button until the fade-in is over) */
+    while (FRAMES - t0 < EMBLEM_LIT && !(skip = PAD_HOLD)) s1st_frame_wait(1);
+    s1st_fade_black(EMBLEM_FADE_MODE, EMBLEM_OUT);
+    s1st_fade_wait();
+    s1st_frame_wait(1);
+#ifdef PLATFORM_PC
+    sf3_pc_emblem_show = 0;
+#endif
+    for (i = 0; i < EMBLEM_PIC_COLOURS; i++) MEM16(EMBLEM_CRAM + 2 * i) = saved_cram[i];
+    for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
+#ifdef PLATFORM_PC
+    if (snd) {
+        while (!skip && FRAMES - t0 + PC_SONG_RING < t->tune_frames) s1st_frame_wait(1);
+        sf3_pc_song_out = FRAMES + 1;
+    }
+#else
+    (void)skip;
+#endif
+}

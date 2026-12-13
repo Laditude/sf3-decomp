@@ -183,6 +183,23 @@
 #define OPT_SPLIT_BATTLE 0
 #endif
 
+/* The Synchronology's switch emblem (decomp/include/sync_emblem.h; the owner's design and answers EM1-EM10, 13 Dec 2026):
+ * X002 x002_main, right after the scene's tasks are off, at every move into another bank in the Synchronology's mode (the
+ * switches of any table, the waterfall's held cuts, its retry, and the portal that starts the cut from Gabriel's room:
+ * EM5 A), reads the first 4 KB of _EMBLEM.BIN (EMBLEM_FILE, the builder's: tools/decomp/emblem_build.py) to 0x06078000 and
+ * calls it with the bank switched to. The overlay (decomp/s3/emblem.c) shows the emblem of that scenario's force (S1 the
+ * Republic's clover coin, S2 the Imperial triangle shield, S3 Julian's three orbs: frames of S1's opening film, 256
+ * colours, 320 x 224 on black) as VDP2 NBG0 between fades (0.25 s in, lit to 2.0 s, 0.5 s out; any button from 0.25 s
+ * ends it: EM4 A), and plays its 'dong' (the first 4 s of S3's opening film, 11,025 Hz 8-bit, its own tone bank and
+ * one-note song on music slot 0, the leaving music faded and stopped first; it rings on over the next scene's load: EM1,
+ * EM2 A, EM9 C). A chapter's end card comes before it and a chapter banner after it (EM3 A). On the PC the window draws
+ * the install's 1280 x 896 picture over it (EM10 B). Nothing when the move is not into another bank (a detour, the SY4
+ * merge), on a save's load (the bank is set before) or outside the Synchronology; the PC takes the file's id from the
+ * install. Needs BANK_SYNC (the all-in-one with the Synchronology). Catalog sync-emblem (Synchronology), planned */
+#ifndef OPT_SYNC_EMBLEM
+#define OPT_SYNC_EMBLEM 0
+#endif
+
 /* X005 0x0603E2C8 (x005_vm_task, the object's shadow): on the Premium Disc's own map (its scenario bank, PD_MAP.MPD) a
  * map tile of terrain 9 (water) also hides the object's shadow (+92 bit 6), as the PD's own X005 does; S3 hides it on
  * terrain 1 and 14 only and keeps that everywhere else. Needs OPT_SCENARIO_BANKS to tell the bank. PD difference 11, the
