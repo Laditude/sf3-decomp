@@ -1761,13 +1761,15 @@ def cart_file(ids, rep):
     shutil.copyfile(cart_build(SCEN, os.path.join(OUT_BANKS, 'cart'), rep), out)
 
 
-def emblem_build(scen, out, rep):
+def emblem_build(scen, out, rep, root=False):
     """tools/decomp/emblem_build.py into OUT (the build's switches, the relinked engine's 1ST for its pins, the player's discs
     from SF3_DISCS) -> the file's path. Without OPT_SCENARIO_BANKS (the overlay names no layer symbol). EMBLEM_PC=1 in the
-    environment (SF3PC's installer) also writes OUT/emblem_4x.bin, the PC's large pictures (never on the disc)"""
+    environment (SF3PC's installer) also writes OUT/emblem_4x.bin, the PC's large pictures (never on the disc), for the
+    ROOT's build only (BANKS/emblem_s3, which the image keeps in every directory)"""
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
-    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f),
+          'EMBLEM_PC': os.environ.get('EMBLEM_PC', '') if root else ''}
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'emblem_build.py'), '--out', out,
             '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], os.path.join(out, 'emblem.log'), ex, cwd=ROOT):
         sys.exit(f'the switch emblem: {os.path.join(out, "emblem.log")}')
@@ -3806,7 +3808,7 @@ def image_all(a):
     if cart_on():                                    # the cartridge code block: the root's, in every directory too (the boot
         fixed[CART_ID] = CART; root_files[CART] = cart_build('S3', os.path.join(BANKS, 'cart_s3'), rep)   # loads it there)
     if emblem_on():                                  # the switch emblem: the root's, in every directory too (X002 reads it in
-        fixed[EMBLEM_ID] = EMBLEM; root_files[EMBLEM] = emblem_build('S3', os.path.join(BANKS, 'emblem_s3'), rep)   # the bank's)
+        fixed[EMBLEM_ID] = EMBLEM; root_files[EMBLEM] = emblem_build('S3', os.path.join(BANKS, 'emblem_s3'), rep, root=True)   # the bank's)
     for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
         for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK, CART, EMBLEM) + tuple(f_add):
             if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])
