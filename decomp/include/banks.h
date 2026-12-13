@@ -372,7 +372,7 @@ s32 bank_force_list();
                              ? (BANK_DONE_BYTE(k) & (3 << (((k) - 1) & 7))) == 1 << (((k) - 1) & 7) \
                              : BANK_DONE_BIT((k) - 1) && !BANK_DONE_BIT(k))
 #define bank_cut_out(k)     ((k) < BANK_TRANSITIONS && BANK_CAMP8(2) == BANK_MODE_CUT && BANK_CUT_NEXT(k) \
-                             && (BANK_CUT_MARK = (k) + 1))
+                             && (BANK_CUT_MARK = (u8)((k) + 1)))
 #define bank_cut_due(k)     ((k) < BANK_TRANSITIONS && BANK_CUT_MARK == (k) + 1)
 #define bank_cut_in(k)      (bank_cut_due(k) && !(BANK_CUT_MARK = 0))
 /* (30 Nov 2026) any cut's other half due (the mark is not 0): a scene that ends only when none waits (S2's HQ: its
