@@ -253,14 +253,21 @@ ORIG(0x0602A678) s32 x002_nibble_set(u32 f, u32 v)
 
 /* export 23: a character joins the force: its nibble cleared, then the current group (game state +0x102), in the
  * reserve when more than 11 are active (the nibble is also read first, for nothing). OPT_RESERVES_ALWAYS: in the
- * reserve when the active force is at the next battle's limit (export 26's 0x200) */
+ * reserve when the active force is at the next battle's limit (export 26's 0x200). OPT_BATTLE_PREP (13 Dec 2026): one
+ * put in the reserve is marked for the next battle's preparation screen (battle_prep.h BPREP_JOINED), which takes it
+ * when there is room */
 ORIG(0x0602A6D0) s32 x002_force_join(u32 id)
 {
     u32 n = id * 4;
     x002_nibble(n);
     x002_nibble_set(n, 0);
-    if (x002_members(1, 0) > (OPT(RESERVES_ALWAYS) ? x002_force_fit_export(0x200) - 1 : 11))
+    if (x002_members(1, 0) > (OPT(RESERVES_ALWAYS) ? x002_force_fit_export(0x200) - 1 : 11)) {
+#if OPT_BATTLE_PREP
+        u8 *r = x002_record(id);
+        if (OPT(BATTLE_PREP) && BPREP_FILE && !r[0x98]) r[0x98] = BPREP_JOINED;
+#endif
         return x002_nibble_set(n, (u8)(GS[0x102] | 8));
+    }
     return x002_nibble_set(n, GS[0x102]);
 }
 

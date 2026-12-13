@@ -115,6 +115,16 @@ typedef struct {
                                                ones, 3 x 12; measured over the four scenarios' placement tables, 9 Dec 2026). With the three records'
                                                two bytes each that is exactly the area: no end byte, the bound ends the list */
 
+/* (13 Dec 2026, the owner: the screen "should include them up to the 12 limit") a member who joins while the active force is
+ * full (X002 export 23: 12 active, members at 0 HP counted, or OPT_RESERVES_ALWAYS's limit) goes to the reserve; with the
+ * screen built X002 marks them with this value in record +0x98 (the battle group: x012_battle_deploy clears it for
+ * characters 0-59 at every battle's start and sets it for those it deploys; read elsewhere only against game state +0x101,
+ * the fronts 3 and 4, 0 (bank_key_record) and the monsters' bit 7). So the mark means "joined since the last battle's
+ * deployment", when the remembered force (the nibbles' reserve bits: force_write, X012's leftovers) was last saved; bprep.c
+ * force_read fills the room its opening choice leaves with them. A character already in a battle group (+0x98 not 0, a guest
+ * on the field) is left unmarked. Not 1-4 (the tables), below 0x80 */
+#define BPREP_JOINED        0x7F
+
 /* The battles that have an entry in a scenario's lock table (tools/decomp/bprep_build.py _locks; the builder stops when one is
  * missing here): X002 reads the overlay for these whatever the counts, as the locks can add a member who fights or lower the
  * limit. Bank 1 is S1, 2 is S2, 0 is S3 (none). The two ranges cover the locked battles (S1 25, 28; S2 47, 51, 54-58, 61, 63, 68) and a few without

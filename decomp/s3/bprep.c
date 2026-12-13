@@ -620,6 +620,19 @@ static s32 force_read(void)
         }
         if (!plain[i] != !S.chosen[i]) S.adjusted = 1;
     }
+    /* (13 Dec 2026, the owner: the screen "should include them up to the 12 limit") the room the game's own choice leaves (an
+     * active member without HP: a fallen one stays active at 0 HP until raised, X002 export 65; one the story keeps out; a
+     * limit above the last battle's) goes to the members who joined since the last battle's deployment and found the active
+     * force full: X002 export 23 put them in the reserve and marked them (battle_prep.h BPREP_JOINED). With HP and not kept
+     * out, in id order, up to the limit as counted above (the story's members and a guest's place kept). Those the player or
+     * the game benched stay out; the opening then differs from the game's own, so it is written */
+    if (!FR.bench && !S.fixed)
+        for (i = 0; i < n && fill + nf < S.limit; i++)
+            if (!S.chosen[i] && !S.out[i] && hp(S.id[i]) > 0 && x002_record(S.id[i])[0x98] == BPREP_JOINED) {
+                fill++;
+                pick(i);
+                S.adjusted = 1;
+            }
     for (i = 0; i < n; i++)
         if (S.chosen[i]) S.order0[S.chosen[i] - 1] = i;
     S.picks0 = S.picks;
