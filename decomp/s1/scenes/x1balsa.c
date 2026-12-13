@@ -50,6 +50,14 @@ ORIG(0x0605E0BC) void f_0605E0BC(void)
     if (iVar1 == 0) {
       f_0605EECC();
       x002_flag_set(0x403);
+      /* (BANK_SYNC, 13 Dec 2026, the owner's SY4) the Synchronology's switch after Obright joins (sync_cuts.h
+       * S1_OBRIGHT): the cutscene over, a fade out before Synbios is under control; the move only names the switch
+       * (BANK_TR_HOLD: S1 comes back at 58.2, the street door of the building under this roof, flag 0x403 set) */
+      if (bank_cut_next(SYNC_CUT_S1_OBRIGHT)) {
+        s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+        s1st_fade_wait();
+        bank_cut_move(255, 2);
+      }
     }
   }
   return;
