@@ -23,7 +23,9 @@ it. The plan's switches that are no hand-over of the chrono sheet (the switching
 come after the hand-over they follow (EXTRA). A mid-scene or mid-battle cut becomes the end of that scene or battle;
 its `phase2` / `phase3` mark says what the later phases cut instead. Every move is checked against the workbook: the
 scene must have a scene change or exit to the target (or, for a line, the line in that scene's rows); a check that
-fails stops the tool. The resume points follow from the order (each switch leaves its bank at the move's target)."""
+fails stops the tool. The resume points follow from the order (each switch leaves its bank at the move's target).
+The first half, up to the waterfall, follows the owner's revised table (REPLAN_TSV, 13 Dec 2026) in place of the sheet's
+steps and hand-overs (REPLAN_ANCHORS); --chrono-opening keeps the sheet's."""
 import os, re, sys, json, argparse, collections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,19 +47,17 @@ ANY = 'any'
 # switch's `hold`)
 HOLD_KEY = 255
 
-# (30 Nov 2026, sync-b3-split; the user's DECISIONS round 59) S1's battle B3 is split at the first of its two bosses to fall:
-# the generals' conversation (S2 56) plays its second half then (from the blackout after Arrawnt's 0x906 to Mageron's answer
-# to Campbell, 0x932; the user's round 61), S1 goes back into B3 from its record, and the rest of the conversation (from Fiderit's 0x933
-# "It must be hard for you, Prince Medion...") plays after the second boss falls. B3_FIRST is the key of the first new switch
-# (the battle's cut), which the battle's end (the 'both bosses are killed' move) is armed with: a battle that ends before the
-# cut (both bosses down in one action) plays the second half whole afterwards, as phase 2 had it
-B3_FIRST = '(S1 battle B3: the first boss down)'
-B3_CREWART = '(S2 56: Mageron answers Campbell)'
+# (30 Nov 2026, sync-b3-split; the user's DECISIONS round 59) S1's battle B3 was split at the first of its two bosses to fall,
+# the generals' conversation's second half played in between (switches S1 8 -> 255, S2 56 -> 255, cuts S1_B3 and
+# S2_GENERALS2). (13 Dec 2026, the owner's revised table, SY1 "A)": "I think I messed up with the original implementation, I
+# may need to revise this") dropped: the rest of the conversation plays whole before B3, B3 whole after it. The two cuts stay
+# in CUTS (255: their C is never armed); the switches' definitions are in this file at 8201bfca
 
 # The chrono cut's hand-overs (the workbook's Hand-over rows, by the start of their text after the arrow) resolved to a
 # move in the outgoing bank: (out, from scene, to scene or ANY); `line`: a message id the workbook shows in the from
 # scene's rows (a line's hand-over); `why`: the evidence; `phase2` / `phase3`: what the later phases cut instead;
-# `q`: a choice the plan doesn't settle (the report's questions). Researched 23 Nov 2026 in the workbook (scene changes,
+# `q`: a choice the plan doesn't settle (the report's questions); `alias`: other starts of the hand-over's text (the tables'
+# wordings differ; a text is also tried without its double quotes). Researched 23 Nov 2026 in the workbook (scene changes,
 # exits and their flags); A-G as docs/CAMPAIGN.md "Hand-overs" (11 Oct 2026) had them.
 ANCHORS = [
     dict(key='Medion leaves Saraband Docks', out='S2', move=(47, 48),
@@ -65,14 +65,8 @@ ANCHORS = [
     dict(key='Synbios leaves Balsamo through the well', out='S1', move=(58, 9),
          why='Balsamo\'s exit 6 (the well, examining spot 4) to Dwarf Valley, battle B4 (row 9) while flag 0x384 is clear; '
              'CAMPAIGN.md F'),
-    dict(key='Medion enters Dusty', out='S2', move=(9, 77),
+    dict(key='Medion enters Dusty', alias=('Medion force enters Dusty',), out='S2', move=(9, 77),
          why='battle B3 (row 9) won: Dusty Village (77.1); CAMPAIGN.md G'),
-    dict(key='Synbios leaves Railhead', out='S1', move=(102, 12),
-         why='Railhead\'s exit 1 to Railhead North Plain, battle B7 (row 12), while flag 0x387 is clear'),
-    dict(key='Medion exits mountain pass', out='S2', move=(10, 83),
-         why='battle B4 (row 10, Dusty Mountain Trail) won: the Switching Point (83.1)',
-         phase2='the switching point (transitions_flow_2026-11-22): the plan starts with S2 scene 83 up to Syntesis\'s '
-                '"We can barely hear them..."; phase 1 plays 83 whole after S1\'s battle B7 (below)'),
     dict(key='Benetram: All right. Let us all board this train', out='S1', move=(71, 110), line=0x88B,
          why='scene 71 (S1\'s post-battle scene) ends after Benetram\'s line: the train\'s 3rd car (110.1)',
          cut=dict(name='S2_POSTBATTLE', first=0x9DA,
@@ -174,18 +168,26 @@ ANCHORS = [
     dict(key='Medion leaves Storich', out='S2', move=(179, 184),
          why='Storich Village\'s exit 2 to the Tank Pursuit (184.1) while flag 0x960 is clear'),
 ]
-# The opening (up to the hand-over "Medion enters Dusty"): the user's replan of 25 Nov 2026 (REPLAN_TSV, verbatim:
-# Destination Scenario, Join Lvl, Force Limit, Scn1, Scn2, Scn3; a row with text between < < or > > is a hand-over to the
-# destination scenario) replaces the chrono sheet's steps and hand-overs there; --chrono-opening keeps the sheet's
-# (the table of 23-25 Nov). Researched 25 Nov 2026 in the workbook and the scene files (Work/runs/agents/
-# 2026-11-25_syncopen.md has the mapping row by row).
-REPLAN_TSV = os.path.join(WORK, 'incoming', 'playtest_2026-11-25', 'opening_replan.tsv')
-REPLAN_UNTIL = 'Medion enters Dusty'
+# The first half (up to the hand-over "Grantack: Well, there is little time", before the waterfall): the owner's revised
+# table of 13 Dec 2026 (REPLAN_TSV, verbatim: Destination Scenario, Join Lvl, Force Limit, Time, Scn1, Scn2; a row with text
+# between < < or > > is a hand-over to the destination scenario; "SYNC BATTLE" in the Destination column marks a sync
+# battle's step) replaces the chrono sheet's steps and hand-overs there; --chrono-opening keeps the sheet's (the table of
+# 23-25 Nov). The table of 25 Nov 2026 (Work/incoming/playtest_2026-11-25/opening_replan.tsv, up to "Medion enters Dusty",
+# no Time column; Work/runs/agents/2026-11-25_syncopen.md has its mapping row by row) is read by this file at 8201bfca.
+# The revised table (sync_flow_2026-12-13_rev3.tsv: rev2 less the row ">Synbios force leave Dwarf Valley>", the owner's SY8
+# "A)") with the owner's answers SY1-SY9 of 13 Dec (Work/incoming/lead_questions_2026-12-12; researched in the workbook and
+# the scene C, Work/runs/agents/2026-12-13_flow2.md)
+REPLAN_TSV = os.path.join(WORK, 'runs', 'sync_flow_2026-12-13_rev3.tsv')
+REPLAN_UNTIL = 'Grantack: Well, there is little time'
 REPLAN_ANCHORS = [
-    dict(key='Medion "I think we have much in common', out='S1', move=(43, 6),
+    dict(key='Synbios: "We must certainly talk again', out='S1', move=(43, 6),
          why="West Saraband (43): the guard encounter (cell 2, while flag 0x432 is clear) is played from Medion's side; "
              "Synbios's side leaves at its start, before the first line (flag 0x432 set), through exit 1 into battle B1 (row 6, "
-             "while flag 0x431 is clear) (the user, round 55, 28 Nov 2026: the switch inside the meeting fades out mid conversation)",
+             "while flag 0x431 is clear) (the user, round 55, 28 Nov 2026: the switch inside the meeting fades out mid conversation). "
+             "(13 Dec 2026, SY7: \"Synbios force should leave and then the player should see the remaining lines between Campbell "
+             "and Grantack before gaining control of Medion\") as built: X1SAR_W plays Synbios's 0x945 \"...We must certainly talk "
+             "again...\", S1's tail (Dantares), his force leaving once, then Campbell's 0x946 and Grantack's 0x947 \"Though the "
+             "purpose of this attack is perplexing...\", Medion's walk, the move to 49.16",
          cut=dict(name='S1_MEETING', next=0x96B, first=0x9B9, set=[0x432],
                   out="S1 43 (X1SARA3 cell 2) at the cutscene's start, before the guards' first line (C message 0x96B, not "
                       "shown): flag 0x432, then the move 43 -> 6.1",
@@ -204,8 +206,10 @@ REPLAN_ANCHORS = [
     dict(key='Uryudo: Great', out='S2', move=(50, 56), line=0x91E,
          why='Syntesis and Uryudo\'s scene (50, on entering while flag 0x803 is clear) ends with Uryudo\'s 0x91E "Great... '
              'Sounds like you\'re going to get me in trouble again", a fade to black and exit 1 to the Imperial HQ (56.1)'),
-    dict(key='Synbios exits Saraband Bridge', out='S1', move=(54, 8),
-         why='the Docking Pier\'s exit 2 to Balsamo East Plains, battle B3 (row 8); CAMPAIGN.md D'),
+    dict(key='Synbios leaves Republic District HQ', out='S1', move=(53, 52),
+         why='(13 Dec 2026, SY5 "A)": the Republic\'s command building, not the force\'s HQ) Saraband Indoors 1 (53, X1S_RM04): '
+             'the council\'s cutscene on entering while flag 0x434 is clear (f_0605E91C, then flag 0x434; Masqurin\'s 0x851 in '
+             'East Saraband sends the party there); exit 1 back to East Saraband (52.1) is the first way out after it'),
     dict(key='Garzel and Franz leave', out='S2', move=(56, 49), line=0x906, hold=(56, 1),   # (30 Nov 2026) S2 comes back to 56.1
          why='the Imperial HQ (56): the generals\' conversation (on entering, while flag 0x801 is clear) cut at the blackout '
              'after Arrawnt\'s 0x906 "Now that the Imperial force is on the move, victory awaits!" (s1st_fade_142A8): the '
@@ -213,18 +217,50 @@ REPLAN_ANCHORS = [
          cut=dict(name='S2_GENERALS', next=0x9A1, first=0x9A1, clear=[0x801, 0x875],
                   out='S2 56 (X1S2SRM1) at the blackout after Arrawnt\'s 0x906 (C 0x9A0): the move 56 -> 49.12, flags 0x801 / '
                       '0x875 left for the conversation\'s end',
-                  into='S2 56 again (switch "both bosses are killed"): the conversation run unseen to that blackout, shown '
-                       'from there (the ticking 0x279, 180 frames, the generals re-posed, Mageron\'s 0x907, C 0x9A1)'),
+                  into='S2 56 again (switch "Synbios exits Saraband Bridge", 13 Dec 2026): the conversation run unseen to that '
+                       'blackout, shown from there (the ticking 0x279, 180 frames, the generals re-posed, Mageron\'s 0x907, '
+                       'C 0x9A1) to its end'),
          phase2='built (26 Nov 2026): the replan\'s cut; S2 resumes at the blackout, so the ticking (time passing) plays on '
                 'its return'),
-    dict(key='both bosses are killed', out='S1', move=(8, 73), into_at=(56, 1), after_as=B3_FIRST,
-         why='battle B3 (row 8, Balsamo East Plains) won: when the boss and unit 0x87 are both down X1BTL103\'s after-action '
-             'hook (0x0605F1D8) drops every monster, the battle ends (X007: no counting monster stands), its blackout, then '
-             'exit 1 to the post-battle scene (73.1) (the user, round 36: "after the blackout following the death of the '
-             'second boss"); S2 goes back into the Imperial HQ (56.1) for the conversation\'s rest'),
+    dict(key='Synbios exits Saraband Bridge', out='S1', move=(54, 8),
+         why='the Docking Pier\'s exit 2 to Balsamo East Plains, battle B3 (row 8); CAMPAIGN.md D. (13 Dec 2026) After the '
+             'generals\' blackout: S2 comes back for the conversation\'s rest (Mageron\'s "I am concerned about Franz..."), '
+             'battle B3 is played whole after it (SY1 "A)")'),
     dict(key='Medion leaves Imperial headquarters building', out='S2', move=(56, 49),
          why='the Imperial HQ (56) after the conversation (Fiderit\'s 0x93B "Please go now, Prince Medion", flag 0x801): exit 1 '
              'to Saraband West District (49.12)'),
+    dict(key='Obright joins the force', out='S1', move=(58, HOLD_KEY), hold=(58, 2),
+         unchecked='a cut scene\'s hold: the move only names the switch',
+         why='(13 Dec 2026, SY4: "once Obright joins the force and the cutscene ends, then fade out before player gains control '
+             'of Synbios. Then instead of fading back into Scn1 on the roof where we left, it fades back to Synbios outside of '
+             'the house itself") Balsamo (58, X1BALSA): cell 15 on the roof (f_0605E0BC, while flags 0x408 and 0x402 are set '
+             'and 0x403 clear) runs the cutscene f_0605EECC (Obright joins, X022 join 5) and sets flag 0x403; then a fade out '
+             'and the move; S1 comes back at 58.2, the street door of the building under the roof (Balsamo Indoors 1, 59: its '
+             'exit 1)',
+         cut=dict(name='S1_OBRIGHT',
+                  out='S1 58 (X1BALSA f_0605E0BC, cell 15) after the cutscene and flag 0x403: a fade out, the move 58 -> 255',
+                  into='none: S2 resumes at 49.12 (Saraband West District after the HQ)')),
+    dict(key='S2 Battle 2 post-scene ends', out='S2', move=(8, 62), line=0x924, lines_scene=7,
+         why='battle B2 (row 8, Balsamo East Plains) won: its after-battle scene (X1BTL202 f_0605EDFC, C 0x9B8 on) ends with '
+             'the soldier\'s 0x924 "Oh no! If the Medion and Synbios armies meet, General Crewart\'s plans will be ruined.", '
+             'the blackout and flag 0x11A; exit 1 to Balsamo (62.1). (The line is X5BTL202\'s, the text battles 7 and 8 share: '
+             'the workbook lists its unreached lines under battle 7.) S1 resumes outside the building where Obright joined '
+             '(58.2, the previous switch\'s hold)'),
+    dict(key='Synbios force exit B7 map', out='S1', move=(12, 70),
+         why='battle B7 (row 12, Railhead North Plain) won: Railway Switching Point (70.1), S1\'s pre-battle scene; the plan '
+             'plays Medion\'s pre-battle scene before it (transitions_flow_2026-11-22, switching point 1-3). (13 Dec 2026) S2 '
+             'resumes at Dusty Village (77.1): SY2, the scout\'s report of the Railhead cargo hold (X5DUSTY 0x8EC / 0x8F9) now '
+             'comes after S1\'s battle B6'),
+    dict(key='Syntesis: We can barely hear them', out='S2', move=(83, 11), line=0x8F8,
+         why='scene 83, Medion\'s pre-battle scene, cut after Syntesis\'s 0x8F8, then its own end\'s move to battle B5 '
+             '(row 11)',
+         cut=dict(name='S2_SWITCHPOINT', next=0x998, set=[0x809],
+                  out='S2 83 (X1FED45 f_0605E610, entry 1) after Syntesis\'s 0x8F8 (C 0x997): the scene\'s own end (the '
+                      'music and a 90-frame fade out, flag 0x809, exit 1: the move 83 -> 11.1)',
+                  into='none: S1 resumes at its scene 70 from its start (phase 1)'),
+         phase2='built (27 Nov 2026, transitions_flow_2026-11-22 1): Medion\'s pre-battle scene ends after Syntesis\'s '
+                '"We can barely hear them from here. Let\'s get a little closer"; the confrontation duplicated from S1 '
+                'and the three S2-only lines 0x911-0x913 dropped (an actual cut, the user 18 Nov)'),
 ]
 # phase 2's line cuts the scene C knows (decomp/include/sync_cuts.h: SYNC_CUT_<name> = the switch's done index; a cut no
 # switch of the table makes gets 255, which banks.h's bank_cut_out never arms). A cut has an out half (`next`: the
@@ -233,7 +269,7 @@ REPLAN_ANCHORS = [
 # no mark (bank_cut_next: S2_SWITCHPOINT's out half, then S1 from its resume point; S2_POSTBATTLE's in half, the switch's
 # entry into S2 after S1's whole scene)
 CUTS = ('S1_MEETING', 'S2_GENERALS', 'S2_SWITCHPOINT', 'S2_POSTBATTLE', 'S1_FLANKED', 'S2_PARTC', 'S1_BRIDGE', 'S1_CHAPTER',
-        'S2_PARTD', 'S1_B3', 'S2_GENERALS2')
+        'S2_PARTD', 'S1_B3', 'S2_GENERALS2', 'S1_OBRIGHT')
 CUTS_H = os.path.join(ROOT, 'decomp', 'include', 'sync_cuts.h')
 # (27 Nov 2026, sync5) the waterfall's retry (the user, round 45 "b)": a resumed waterfall battle lost plays "The whole
 # waterfall again from the first cut (both battles and their switches)"): the switches from FALL_FIRST's (S1's cut at
@@ -263,33 +299,53 @@ CHRONO_OPENING = [
     dict(key='Medion leaves Saraband Imperial District', out='S2', move=(51, 49),
          why='the West HQ\'s exit 1 to Saraband West District (49.13), after the generals\' conversation; CAMPAIGN.md E'),
 ]
+# (13 Dec 2026) the chrono sheet's hand-overs from "Medion enters Dusty" to the switching point, which the revised table
+# replaces: --chrono-opening only (their anchors and the switching point's switches as phase 1-2 had them)
+CHRONO_SHEET = [
+    dict(key='Synbios leaves Railhead', out='S1', move=(102, 12),
+         why='Railhead\'s exit 1 to Railhead North Plain, battle B7 (row 12), while flag 0x387 is clear'),
+    dict(key='Medion exits mountain pass', out='S2', move=(10, 83),
+         why='battle B4 (row 10, Dusty Mountain Trail) won: the Switching Point (83.1)',
+         phase2='the switching point (transitions_flow_2026-11-22): the plan starts with S2 scene 83 up to Syntesis\'s '
+                '"We can barely hear them..."; phase 1 plays 83 whole after S1\'s battle B7 (below)'),
+]
 # the replan's battle steps ("B3" in a scenario's column): that scenario's battle row (the chrono's numbering, checked
-# against the workbook's Battle rows)
-REPLAN_BATTLES = {'S1': {1: 6, 2: 7, 3: 8, 4: 9, 5: 10, 6: 11}, 'S2': {1: 7, 2: 8, 3: 9}}
+# against the workbook's Battle rows): S1's B1-B15 rows 6-20, S2's B1-B10 rows 7-16
+REPLAN_BATTLES = {'S1': {n: n + 5 for n in range(1, 16)}, 'S2': {n: n + 6 for n in range(1, 11)}}
 
 
 def read_replan(path):
-    """the replan's rows as the workbook's: Step (with its battle), Hand-over and Note rows; Join Lvl / Force Limit kept
-    on the steps. -> [dict]"""
+    """the replan's rows as the workbook's: Step (with its battle), Hand-over and Note rows; Join Lvl / Force Limit / Time
+    kept on the steps (the Time column, 13 Dec 2026, also on a hand-over). The columns by the header's names (Scn1 first of
+    the scenarios' three; the table of 25 Nov has no Time). -> [dict]"""
     import csv
     rows = list(csv.reader(open(path, encoding='utf-8-sig', newline=''), delimiter='\t'))
+    head = [norm(c) for c in rows[0]]
+    s0 = head.index('Scn1') if 'Scn1' in head else 3
+    tcol = head.index('Time') if 'Time' in head else None
     out = []
     for i, r in enumerate(rows[2:], start=3):
-        r = (r + [''] * 6)[:6]
-        cells = [(c, norm(t)) for c, t in enumerate(r[3:6]) if norm(t)]
+        r = r + [''] * (s0 + 3 - len(r))
+        cells = [(c, norm(t)) for c, t in enumerate(r[s0:s0 + 3]) if norm(t)]
         if not cells: continue
         col, text = cells[0]
         dest, join, limit = norm(r[0]), norm(r[1]), norm(r[2])
+        time_ = norm(r[tcol]) if tcol is not None else ''
+        sync = bool(re.match(r'SYNC BATTLE\b', dest, re.I))   # "SYNC BATTLE" (or "SYNC BATTLE 1"): a sync battle's step
         m = re.match(r'^[<>](.*)[<>]$', text)                # (one row opens with < and closes with >)
         if m:
-            out.append(dict(r=f'replan row {i}', type='Hand-over', dest=dest, text=m.group(1).strip()))
+            if sync or not re.fullmatch(r'\d?', dest): sys.exit(f'switch_table: replan row {i}: a hand-over\'s Destination {dest!r}')
+            out.append(dict(r=f'replan row {i}', type='Hand-over', dest=dest, text=m.group(1).strip(), time=time_))
         elif re.match(r'Scn\d .*banner', text, re.I):
             out.append(dict(r=f'replan row {i}', type='Note', text=f'the replan: {text}', banner=text, dest=dest))
         else:
             disc = f'S{col + 1}'
+            if not sync and dest and dest != str(col + 1):  # (a step's Destination: its own scenario, the switch into it)
+                sys.exit(f'switch_table: replan row {i}: Destination {dest} on a step of {disc}')
             b = re.fullmatch(r'B(\d+)', text)
-            out.append(dict(r=f'replan row {i}', type='Step', disc=disc, name=text, join=join, limit=limit,
-                            text=f'Scenario {col + 1} ({LEADER[disc]}): {text}',
+            out.append(dict(r=f'replan row {i}', type='Step', disc=disc, name=text + (' [sync battle]' if sync else ''),
+                            join=join, limit=limit, time=time_,
+                            text=f'Scenario {col + 1} ({LEADER[disc]}): {text}' + (' [sync battle]' if sync else ''),
                             battle=REPLAN_BATTLES[disc][int(b.group(1))] if b else None))
     for j, x in enumerate(out):                         # a hand-over's scenario: its Destination, else the next step's
         if x['type'] == 'Hand-over':
@@ -301,33 +357,10 @@ def read_replan(path):
     return out
 
 
-# the plan's switches that are no hand-over row of the chrono sheet: (after the anchor whose key ..., the switch)
+# the plan's switches that are no hand-over row of the chrono sheet: (after the anchor whose key ..., the switch); with
+# `at_step` (13 Dec 2026) not right after the anchor but after the replan's step whose label starts so (the sync battle's
+# two battles: each won where its step is, so the stretches hold their own steps)
 EXTRA = {
-    # (30 Nov 2026, sync-b3-split) the generals' conversation\'s second half in the middle of S1's battle B3
-    'Garzel and Franz leave': [
-        dict(key=B3_FIRST, out='S1', move=(8, HOLD_KEY), hold=(8, 1),
-             unchecked='a split battle\'s cut (phase 3): the move only names the switch',
-             why='S1 battle B3 (row 8, Balsamo East Plains) cut when the first of its two bosses falls (the boss '
-                 '`x012_find_boss` names, or unit 0x87): the battle file\'s after-action hook (slot 8, f_0605F1D8) sees exactly one of '
-                 'the two down, a fade out, the record armed and the battle ended (61, split.h); S1 comes back to it (hold 8.1) '
-                 'when the six lines 0x92D-0x932 are said (the user, DECISIONS rounds 59, 61)',
-             cut=dict(name='S1_B3', out='S1 8 (X1BTL103 f_0605F1D8, slot 8) when exactly one of the battle\'s two bosses is '
-                                       'down: a fade out, the record armed, 61',
-                      into='none: S2 resumes at its HQ scene 56.1: the conversation\'s second half (SYNC_CUT_S2_GENERALS\'s '
-                           'other half, the mark due since switch 7)')),
-        dict(key=B3_CREWART, out='S2', move=(56, HOLD_KEY), line=0x932, hold=(56, 1),
-             unchecked='a cut scene\'s hold: the move only names the switch',
-             why='S2 56 (X1S2SRM1 f_0605EAF0), the conversation\'s second half shown from the blackout after Arrawnt\'s 0x906 '
-                 '(the ticking, Mageron\'s 0x907) through Crewart\'s 0x92C "-blushes- Er...um. My ship is leaving!" and the six lines 0x92D-0x932 '
-                 '(Arrawnt\'s, then Mageron\'s and Campbell\'s; the user, DECISIONS round 61: the cutoff is after those 6 lines); a fade out, the move; '
-                 'S1 goes back into battle B3 (hold 8.1)',
-             cut=dict(name='S2_GENERALS2', next=0x9CD, first=0x9CD,
-                      out='S2 56 (X1S2SRM1 f_0605EAF0) after Mageron\'s 0x932 (C 0x9CC) to Campbell, before '
-                          'his turn to leave and Fiderit\'s 0x933 (C 0x9CD): a fade out, the move (flags 0x801 / 0x875 left for the end), the mark',
-                      into='S2 56.1 again after the battle\'s end (switch "both bosses are killed"): the conversation run unseen '
-                           'to Fiderit\'s 0x933 "It must be hard for you, Prince Medion, but don\'t lose hope." (C 0x9CD), shown '
-                           'from there to its end (0x92D-0x932 were shown before the battle)')),
-    ],
     # (27 Nov 2026, phase 3) the waterfall\'s split battles (transitions_flow_2026-11-22 steps 3-15): the switches after the
     # first (S1's cut at "flanked", the anchor 'Dantares: The gods')
     'Dantares: The gods': [
@@ -396,11 +429,21 @@ EXTRA = {
                  'its ambush; the user, round 45 "a)", round 48 WF2 "B)") takes switch 28 early instead, so this move always '
                  'follows switch 29'),
     ],
+    # (13 Dec 2026) the revised table's sync battle (rows "SYNC BATTLE 1": S1's B8, then S2's B5, each whole, as built)
+    'Syntesis: We can barely hear them': [
+        dict(key='(the switching point: S1 battle B8 won)', out='S1', move=(13, 71), at_step='S1 B8 [sync battle]',
+             why='battle B8 (row 13) won: S1\'s post-battle scene 71 (switching point 4-5)'),
+        dict(key='(the switching point: S2 battle B5 won)', out='S2', move=(11, 83), at_step='S2 B5 [sync battle]',
+             why='battle B5 (row 11) won: Medion\'s post-battle scene 83 entry 2 (switching point 6-7)'),
+    ],
+}
+# (13 Dec 2026) --chrono-opening: the switching point as the chrono sheet's hand-over "Medion exits mountain pass" had it
+CHRONO_EXTRA = {
     'Medion exits mountain pass': [
         dict(key='(the switching point: S1 before its pre-battle scene)', out='S1', move=(12, 70),
              why='battle B7 (row 12, Railhead North Plain) won: Railway Switching Point (70.1), S1\'s pre-battle scene; the '
                  'plan plays Medion\'s pre-battle scene before it (transitions_flow_2026-11-22, switching point 1-3)'),
-        dict(key='(the switching point: S2 into battle B5)', out='S2', move=(83, 11), line=0x8F8,
+        dict(key='(the switching point: S2 into battle B5)', out='S2', move=(83, 11), line=0x8F8,  # (the revised table's anchor)
              why='scene 83, Medion\'s pre-battle scene, cut after Syntesis\'s 0x8F8, then its own end\'s move to battle B5 '
                  '(row 11)',
              cut=dict(name='S2_SWITCHPOINT', next=0x998, set=[0x809],
@@ -531,7 +574,8 @@ def build(rows, replan=None):
     """replan: read_replan's rows, which replace the sheet's steps and hand-overs up to its hand-over REPLAN_UNTIL"""
     blocks = blocks_of(rows)
     order = [x for x in rows if x['type'] in ('Step', 'Hand-over', 'Note')]
-    anchors = ANCHORS + (REPLAN_ANCHORS if replan else CHRONO_OPENING)
+    anchors = ANCHORS + (REPLAN_ANCHORS if replan else CHRONO_OPENING + CHRONO_SHEET)
+    extra = EXTRA if replan else dict(EXTRA, **CHRONO_EXTRA)
     if replan:
         end = next(i for i, x in enumerate(order) if x['type'] == 'Hand-over' and REPLAN_UNTIL in x['text'])
         rend = next(i for i, x in enumerate(replan) if x['type'] == 'Hand-over' and REPLAN_UNTIL in x['text'])
@@ -542,13 +586,14 @@ def build(rows, replan=None):
         for x in replan:                                 # the replan's battles are the workbook's
             if x.get('battle') and (x['disc'], x['battle']) not in blocks:
                 sys.exit(f'switch_table: replan {x["r"]}: no battle {x["disc"]} {x["battle"]} in the workbook')
-        tail = [dict(x, join=y.get('join'), limit=y.get('limit')) for x, y in zip(order[end + 1:], replan[rend + 1:])]
+        tail = [dict(x, join=y.get('join'), limit=y.get('limit'), time=y.get('time'))
+                for x, y in zip(order[end + 1:], replan[rend + 1:])]
         order = replan[:rend + 1] + tail + order[end + 1 + len(tail):]
     used, out, notes = set(), [], []
     cur, prev_step = None, None
     pending_notes = []
 
-    def add(a, why_from=None):
+    def add(a, why_from=None, time_at=None):
         entry, ev = check(a, blocks)
         sw = dict(seq=len(out), out=a['out'], frm=a['move'][0], to=a['move'][1], entry=entry, key=a['key'], why=a['why'],
                   evidence=ev, phase2=a.get('phase2'), phase3=a.get('phase3'), q=a.get('q'), handover=why_from,
@@ -556,9 +601,10 @@ def build(rows, replan=None):
                   steps=list(steps_since),
                   notes=list(pending_notes),
                   join=[int(j) for j in joins_since if str(j).isdigit()],
+                  times=list(times_since), time_at=time_at,
                   battles=[b for d, b in battles_since if d == a['out'] and (d, b) not in OFF_WAY])
         out.append(sw)
-        steps_since.clear(); pending_notes.clear(); battles_since.clear(); joins_since.clear()
+        steps_since.clear(); pending_notes.clear(); battles_since.clear(); joins_since.clear(); times_since.clear()
 
     # a battle step's battle: the first Battle row of its scenario after the step (the sheet puts it right after)
     step_battle, last_step = {}, None
@@ -568,9 +614,15 @@ def build(rows, replan=None):
         elif x['type'] == 'Battle' and last_step is not None and re.search(r': B\d+', last_step['text']) \
                 and x['disc'] == 'S' + re.match(r'Scenario (\d)', last_step['text']).group(1):
             step_battle.setdefault(last_step['r'], x['scene']); last_step = None
-    steps_since, battles_since, joins_since = [], [], []
+    steps_since, battles_since, joins_since, times_since = [], [], [], []
     live = None                                          # the scenario playing (the replan's folded steps)
-    for x in order:
+    at_steps = []                                        # (13 Dec 2026) EXTRA switches waiting for their step (at_step)
+
+    def matches(body, keys):
+        """the hand-over's text starts with one of the anchor's keys (as written, or without its double quotes)"""
+        return any(t.startswith(k) for t in (body, body.replace('"', '')) for k in keys)
+
+    for xi, x in enumerate(order):
         if x['type'] == 'Note':
             pending_notes.append(x['text']); continue
         if x['type'] == 'Step':
@@ -578,7 +630,8 @@ def build(rows, replan=None):
             disc, name = f'S{m.group(1)}', m.group(3)
             live = live or disc
             label = f'{disc} {name}' + (' [sync battle]' if m.group(4) else '') + \
-                (f' [Join Lvl {x["join"]}]' if x.get('join') else '') + (f' [Force Limit {x["limit"]}]' if x.get('limit') else '')
+                (f' [Join Lvl {x["join"]}]' if x.get('join') else '') + (f' [Force Limit {x["limit"]}]' if x.get('limit') else '') + \
+                (f' [Time {x["time"]}]' if x.get('time') else '')
             if str(x['r']).startswith('replan') and disc != live:   # a replan step between two hand-overs phase 1 folds: its
                 prev = next(s for s in reversed(out) if s['out'] == disc)   # scenario's stretch before them plays it
                 prev['steps'].append(label + ' (folded: phase 1 plays it in this stretch)')
@@ -589,20 +642,32 @@ def build(rows, replan=None):
             cur, prev_step = disc, name
             steps_since.append(label)
             if x.get('join'): joins_since.append(x['join'])
+            if x.get('time'): times_since.append(x['time'])
             if x['r'] in step_battle: battles_since.append((disc, step_battle[x['r']]))
             elif x.get('battle'): battles_since.append((disc, x['battle']))
+            if at_steps and label.startswith(at_steps[0]['at_step']):   # (an EXTRA switch at this step: its scenario
+                add(at_steps.pop(0), why_from='(the plan)')               # leaves here, the next step's plays on)
+                live = next(('S' + re.match(r'Scenario (\d)', y['text']).group(1) for y in order[xi + 1:]
+                             if y['type'] == 'Step'), live)
             continue
+        if at_steps: sys.exit(f'switch_table: no step {at_steps[0]["at_step"]!r} for {at_steps[0]["key"]} before row {x["r"]}')
         body = re.sub(r'^HAND-OVER to [^:]*: ', '', x['text']).strip('<> ')
-        a = next((a for a in anchors if body.startswith(a['key'])), None)
+        # (13 Dec 2026) the anchor whose key is the longest that matches: 'Synbios: ' (S1's B21) is the start of the meeting's too
+        hits = [a for a in anchors if matches(body, (a['key'],) + tuple(a.get('alias', ())))]
+        a = max(hits, key=lambda a: len(a['key'])) if hits else None
         if a is None:
-            hit = [b for b in anchors if any(body.startswith(k) for k in b.get('also', ()))]
+            hit = [b for b in anchors if matches(body, b.get('also', ()))]
             if hit: notes.append((x['r'], body, hit[0]['key'])); continue
             sys.exit(f'switch_table: the hand-over at row {x["r"]} has no anchor: {body[:80]}')
         if a['key'] in used: sys.exit(f'switch_table: two hand-overs for {a["key"]}')
         used.add(a['key'])
-        add(a, why_from=body + (' (the replan names no Destination: the next step\'s scenario)' if x.get('inferred') else ''))
+        add(a, why_from=body + (' (the replan names no Destination: the next step\'s scenario)' if x.get('inferred') else ''),
+            time_at=x.get('time') or None)
         live = 'S' + re.match(r'HAND-OVER to Scenario (\d)', x['text']).group(1)
-        for e in EXTRA.get(a['key'], []): add(e, why_from='(the plan)')
+        for e in extra.get(a['key'], []):
+            if e.get('at_step'): at_steps.append(e)
+            else: add(e, why_from='(the plan)')
+    if at_steps: sys.exit(f'switch_table: no step {at_steps[0]["at_step"]!r} for {at_steps[0]["key"]}')
     missing = [a['key'] for a in anchors if a['key'] not in used]
     if missing: sys.exit(f'switch_table: anchors no hand-over used: {missing}')
     tail = list(steps_since)
@@ -666,6 +731,8 @@ def write_json(t, path):
                                         **{k: [f'0x{f:03X}' for f in s['cut'][k]] for k in ('set', 'clear') if s['cut'].get(k)})}
                            if s.get('cut') else {}),
                         **({'join_lvl': s['join']} if s.get('join') else {}),
+                        **({'times': s['times']} if s.get('times') else {}),
+                        **({'time_at': s['time_at']} if s.get('time_at') else {}),
                         **({'hold': list(s['hold'])} if s.get('hold') else {}),
                         **({'armed_with': by_key[s['after_as']]['seq'] + 1} if s.get('after_as') else {})))
     r = t['retry']
@@ -685,7 +752,9 @@ def write_json(t, path):
                              'flags the leaving bank holds then (its skipped tail\'s saved '
                              'writes made, or its end\'s left for later); join_lvl: the replan\'s Join Lvl of the stretch\'s '
                              'steps (the level a member who '
-                             'joins from then on joins at; data, nothing reads it yet); hold (phase 3, 27 Nov 2026): the leaving bank '
+                             'joins from then on joins at; data, nothing reads it yet); times (13 Dec 2026): the table\'s '
+                             'Time of the stretch\'s steps, time_at: the switch row\'s own (data, '
+                             'nothing reads them yet); hold (phase 3, 27 Nov 2026): the leaving bank '
                              'resumes there, not at the move\'s target (banks.h BANK_TR_HOLD: a split battle comes back '
                              'from its record, a cut scene to its other half; the move\'s target 255 only names the switch); '
                              'armed_with (27 Nov 2026): the switch whose `after` this one takes, armed that early (a battle '
@@ -695,7 +764,7 @@ def write_json(t, path):
                              'decomp/include/sync_fall.h)',
              start=dict(bank=BANK[t['start']], scenario=t['start'], scene=FIRST[t['start']][0], entry=FIRST[t['start']][1]),
              first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
-             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, merges=MERGES)
+             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, merges=merges(len(t['switches'])))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(j, f, indent=1)
@@ -704,9 +773,13 @@ def write_json(t, path):
 
 # (4 Dec 2026, SY4) the forces' gold and storage merge: not a switch but a detour that keeps its scene and entry (banks.h
 # BANK_STORE_MERGE_ALL, BANK_TR_KEEP): S3's move 30 -> 150, Remotest Gate (X1BTL327, Medion's fall) to X1LEMON (Remotest, whichever
-# entry the battle's flag picks: 5 with 0x311, else 6), once the chain's last switch has fired (`after` 55); every force's store
-# joins Julian's (force 3, S3's own: the live one at that point), forces 1 and 2 in that order. `seq` is its done bit.
-MERGES = [dict(seq=56, out='S3', bank_out=0, **{'from': 30}, to=150, entry='keep', action='merge_all', force=3, after=55)]
+# entry the battle's flag picks: 5 with 0x311, else 6), once the chain's last switch has fired (`after`: its seq + 1); every
+# force's store joins Julian's (force 3, S3's own: the live one at that point), forces 1 and 2 in that order. `seq` is its done
+# bit: (13 Dec 2026) from the table's size, past the retry's done bit (n) and its arming bit (n + 1), which the fixed 56 of
+# 55 switches was (harmless there: S2, the retry's bank, is not played after its ending)
+def merges(n):
+    """the merges for a table of n switches"""
+    return [dict(seq=n + 2, out='S3', bank_out=0, **{'from': 30}, to=150, entry='keep', action='merge_all', force=3, after=n)]
 
 
 def write_md(t, path):
@@ -720,8 +793,11 @@ def write_md(t, path):
          f'Start: the Campaign select\'s Synchronology entry runs {t["start"]}\'s new game ({LEADER[t["start"]]}, scene '
          f'{FIRST[t["start"]][0]} entry {FIRST[t["start"]][1]}).', '']
     if t.get('replan'):
-        L += [f'The opening up to "{REPLAN_UNTIL}" is the user\'s replan of 25 Nov 2026 (`Work/{t["replan"]}`: its steps and '
-              'hand-overs in place of the chrono sheet\'s; [Join Lvl n] as its column has it). Its chapter cards: '
+        L += [f'The first half up to "{REPLAN_UNTIL}" is the owner\'s revised table of 13 Dec 2026 (`Work/{t["replan"]}`: its '
+              'steps and hand-overs in place of the chrono sheet\'s; [Join Lvl n], [Force Limit n] and [Time] as its columns have '
+              'them: data, the build reads none of them; the battles deploy by their own tables: the owner\'s SY9 "A)", 13 Dec 2026, '
+              'where the table\'s Force Limit is not the game\'s, S1 B12 11 (the game 12) and S2 B7 8 (the game 7), the game\'s '
+              'holds). Its chapter cards: '
               + '; '.join(t['banners']) + ': each scenario\'s opening scene shows its own (S2\'s scene 46, S1\'s scene 38, '
               'lib_town3.c sc_title_card(1, 0) with the bank\'s own STTL1.SPR).', '']
     for s in t['switches']:
@@ -749,6 +825,8 @@ def write_md(t, path):
             c = s['cut']
             L.append(f'- **Line cut** `SYNC_CUT_{c["name"]}`: out: {c["out"]}; in: {c["into"]}.')
         if s.get('join'): L.append(f'- Join Lvl of the stretch\'s steps: {", ".join(map(str, s["join"]))}.')
+        if s.get('times') or s.get('time_at'):
+            L.append(f'- Time: {", ".join(s.get("times") or []) or "-"}' + (f'; the switch at {s["time_at"]}' if s.get('time_at') else '') + '.')
         if s.get('phase3'): L.append(f'- Phase 3: {s["phase3"]}.')
         if s.get('after_as'):
             k_ = next(x['seq'] for x in t['switches'] if x['key'] == s['after_as'])
