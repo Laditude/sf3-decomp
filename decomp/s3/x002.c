@@ -19,8 +19,7 @@
 #define RL_DEFINE_NEXT 1
 #include "reserve_next.h"      /* OPT_RESERVES_ALWAYS: the next battle's deployment limit (x002_force_fit_export) */
 #include "title_wait.h"        /* PLATFORM_PC: the title music's end as long as on the discs (x002_title_out) */
-#define BPREP_DEFINE_WANTED 1
-#include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
+#include "battle_prep.h"       /* OPT_BATTLE_PREP: the screen armed (x002_main: BPREP_ARMED), a joiner marked (BPREP_JOINED) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
@@ -1845,16 +1844,8 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 #define SCENE_RUN        CALLF(0x06054500, s32, (s32))   /* X008 (rooms, the entry) / X007 (battles, 0): the scene
                                                             run to its end; the exit taken, 9999 ends the loop */
 #define s1st_fade_wait   CALLF(FN1ST(0x06014090), void, (void))
-#define s1st_load_now    CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file read now (id, to, offset,
-                                                                                   bytes) */
-
-/* OPT_BATTLE_PREP: whether this battle's screen is read at all (battle_prep.h bprep_wanted). The Saturn's copy is X039's
- * x039_bprep_wanted, called by address (12 Dec 2026: X002 had no room for it beside Rogan Joins in the all-in-one and Scenario 2) */
-#ifdef PLATFORM_PC
-static inline s32 x002_bprep_wanted(u32 bank) { return bprep_wanted(bank); }
-#else
-#define x002_bprep_wanted(bank) CALLF(BPREP_AT_WANTED, s32, (u32))(bank)
-#endif
+/* (OPT_BATTLE_PREP: whether a battle's screen is read, and the overlay's load and call, are X007's since 13 Dec 2026:
+ * x007_battle, after the battle's opening) */
 
 #if OPT_CHANGING_WEATHER && defined(PLATFORM_PC)
 /* option CHANGING_WEATHER, SELECT_WEATHER (weather.h wx_set), called from x002_main. The Saturn's copy is X039's x039_weather, called by
@@ -2065,24 +2056,14 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             x002_flag_clear_stub(0x103);
             exit = SCENE_RUN(entry);
         } else {
-            /* (OPT_BATTLE_PREP, battle_prep.h) the battle preparation screen, the screen black and the battle's music on:
-             * a fresh battle (flag 0x109 clear) after a field scene (the battle set not in: the overlay and its picture
-             * take the field set's places, which the battle set is read over next), unless Start is held (BP6); the
-             * builder names the file (BPREP_FILE). Its first part is the overlay, called with the active bank. BP22's
-             * pick list is cleared at every battle's load first: only this battle's screen may leave one for X012.
-             * (OPT_SPLIT_BATTLE, 27 Nov 2026, O156) not before a held battle's continuation either: its flag 0x109 is
-             * clear here (the cut leaves it clear), but X039's record of this battle (x039_split_begin: the battle id is
-             * in the game state already; it clears 0x109, clear already) makes it no fresh battle */
-            if (OPT(BATTLE_PREP) && BPREP_FILE) *(u16 *)BPREP_PICKS = 0;
-            if (OPT(BATTLE_PREP) && BPREP_FILE && (set != 1 || OPT(BATTLE_PREP_PARTS) != 1) && !x002_flag_stub(0x109)
-                && !(*(u16 *)0x060214AC & 0x800)
-                && !(OPT(SPLIT_BATTLE) && x039_split_begin()) && x002_bprep_wanted(BANK_ACTIVE)) {
-                s1st_load_now(BPREP_FILE, BPREP_BASE, 0, BPREP_CODE_BYTES);
-                BPREP_ENTRY(BANK_PD_COMBAT ? 3 : BANK_ACTIVE, BPREP_FILE);      /* (the PD Standalone's active-bank byte reads 0: it is bank 3) */
-                /* (BP7: a battle a battle's end led into, the battle set in: the overlay took X012's place, so the set is read
-                 * again, as after a field scene) */
-                set = 0;
-            }
+            /* (OPT_BATTLE_PREP, battle_prep.h) the battle preparation screen is armed here and shown by X007 after the battle's
+             * own opening, right before the deployment (13 Dec 2026, the owner: "right before the battle transition itself,
+             * after every scene before it is done"; x007_battle). Armed after a field scene (the battle set not in), or after a
+             * battle a battle's end led into unless BATTLE_PREP_PARTS is 1 (BP7: "the second parts have none"); X007 asks
+             * the rest (a fresh battle, no held battle's continuation, Start not held, the force over the slots). Written at
+             * every battle's load, so BP22's pick list is cleared too: only this battle's screen may leave one for X012 */
+            if (OPT(BATTLE_PREP) && BPREP_FILE)
+                *(u16 *)BPREP_PICKS = set != 1 || OPT(BATTLE_PREP_PARTS) != 1 ? BPREP_ARMED : 0;
             if (set != 1) {
                 set = 1;
                 s1st_queue_load(0x1CA, 0x06054500);

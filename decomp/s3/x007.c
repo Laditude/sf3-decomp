@@ -15,6 +15,10 @@
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
 #include "combat_fade.h"   /* OPT_COMBAT_FADE_PCT: the combat fades' lengths (COMBAT_FADE, COMBAT_FADE_ON) */
 #include "battle_skip.h"   /* OPT_MENU_BATTLE_SKIP: the overlay x007_skip reads in place of the combat scene (decomp/s3/bskip.c) */
+#ifdef PLATFORM_PC
+#define BPREP_DEFINE_WANTED 1      /* (the PC's x007_bprep_wanted is the header's bprep_wanted; the Saturn's is X039's) */
+#endif
+#include "battle_prep.h"   /* OPT_BATTLE_PREP: the battle preparation screen, after the battle's opening (x007_battle) */
 #define UM_ANY          (OPT(UNBROKEN_MUSIC) || OPT(UNBROKEN_MUSIC_BATTLE))   /* Unbroken Music (options.h UM_BEGIN ..) */
 
 /* X005 (objects, base 0x0603C900) through its stubs */
@@ -216,8 +220,13 @@ s32 x007_mon_sheet(s32 id);
 #define OPT_WIDE_MONSTER_IDS 0
 #endif
 /* (dbr 4 Dec 2026) Wide monster ids with Retail debug mode on (the debug code's own bytes kept) was 18 bytes over the room in the all-in-one: the same
- * rewrites then apply (DEBUG_ROOM is the switch of Retail debug mode). With either off, nothing changes */
-#define X007_TIGHT          (OPT_RESTORED_FRIENDSHIPS || OPT_MENU_BATTLE_SKIP || OPT_MENU_SMART_TARGET || (OPT_WIDE_MONSTER_IDS && OPT_DEBUG_ROOM && !OPT_STRIP_DEBUG))
+ * rewrites then apply (DEBUG_ROOM is the switch of Retail debug mode). With either off, nothing changes. (13 Dec 2026) Battle preparation: its call
+ * after the battle's opening in x007_battle (about 100 bytes, X002's until then) */
+#ifndef OPT_BATTLE_PREP
+#define OPT_BATTLE_PREP 0
+#endif
+#define X007_TIGHT          (OPT_RESTORED_FRIENDSHIPS || OPT_MENU_BATTLE_SKIP || OPT_MENU_SMART_TARGET || OPT_BATTLE_PREP \
+                             || (OPT_WIDE_MONSTER_IDS && OPT_DEBUG_ROOM && !OPT_STRIP_DEBUG))
 #define ALL_UNITS(id)       (id) = 0; (id) <= 0xBB; (id) = (id) == 59 ? 0x80 : (id) + 1
 #define PAD                 (*(volatile s16 *)0x060214AC)  /* the buttons held */
 #define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
@@ -238,6 +247,13 @@ s32 x007_mon_sheet(s32 id);
 #define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file (id, address, byte offset,
                                                                     size) */
 #define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))    /* a file queued (id, address) */
+/* OPT_BATTLE_PREP: whether this battle's screen is read at all (battle_prep.h bprep_wanted): on the Saturn X039's x039_bprep_wanted,
+ * called by address (BPREP_AT_WANTED: X002's caller until 13 Dec 2026, which had no room for it) */
+#ifdef PLATFORM_PC
+#define x007_bprep_wanted(bank) bprep_wanted(bank)
+#else
+#define x007_bprep_wanted(bank) CALLF(BPREP_AT_WANTED, s32, (u32))(bank)
+#endif
 #define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
 #define s1st_fade_black     CALLF(FN1ST(0x0601423C), void, (s32, s32))
 #define s1st_fade_white     CALLF(FN1ST(0x06014284), void, (s32, s32))
@@ -4375,6 +4391,25 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
         for (id = 0; id <= 59; id++) ((u8 *)REINFORCE)[id] = 0;
         if (!sr) CALLF(SCENE_HOOK(4), void, (s32))(0);
         s1st_callbacks_reset();
+        /* (OPT_BATTLE_PREP, battle_prep.h; 13 Dec 2026, the owner: the screens "should come right before the battle transition
+         * itself, after every scene before it is done") the battle preparation screen after the battle's own opening (slot 4:
+         * the pre-fight conversation of the battles that have one, its X022 gone and the screen black) and before the
+         * deployment and the map's fade-in. X002 armed it at the battle's load (BPREP_ARMED: after a field scene, or a second
+         * part with BATTLE_PREP_PARTS 0 or 2); here a fresh battle (inside this block: flag 0x109 clear) that is no held
+         * battle's continuation (sr), unless Start is held (BP6) or the force fits the battle's slots (bprep_wanted, counted
+         * now: the opening may have changed the force). The word is cleared first (BP22's pick list empty). The overlay reads
+         * X013-X015 back and redoes X014's backdrop as it leaves (bprep.c battle_back); X012, whose tail it sits in, is read
+         * back here, as the openings' own X022 is replaced. The PD Standalone's active-bank byte reads 0: it is bank 3 */
+        if (OPT(BATTLE_PREP) && BPREP_FILE && *(u16 *)BPREP_PICKS == BPREP_ARMED) {
+            u32 bk = BANK_ACTIVE;
+            *(u16 *)BPREP_PICKS = 0;
+            if (!sr && !(*(u16 *)0x060214AC & 0x800) && x007_bprep_wanted(bk)) {
+                s1st_load_at(BPREP_FILE, BPREP_BASE, 0, BPREP_CODE_BYTES);
+                BPREP_ENTRY(BANK_PD_COMBAT ? 3 : bk, BPREP_FILE);
+                s1st_load_file(BPREP_X012_FILE, BPREP_X012_BASE);
+                s1st_callbacks_reset();                 /* (the jobs cleared again, as the call above left them for the screen) */
+            }
+        }
         GS[0x11F] = 0;
         *(s16 *)(GS + 42) = 0;
         *(s16 *)(GS + 44) = -1;

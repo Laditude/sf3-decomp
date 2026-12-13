@@ -1942,6 +1942,14 @@
  * row's ends go on to the previous row's last member or the next row's first (BPS19 B); the member window's text and
  * icons 3 lines higher, MAGIC / EQUIP / ITEM centred over their icons; BPS17 A (the story's kept-out refused, the
  * battle's own fill after the screen kept). Step 5 (the cases) follows.
+ * 13 Dec 2026 (the owner, R4: the screens "should come right before the battle transition itself, after every scene before it
+ * is done"): X002 x002_main only arms the screen at the battle's load (BPREP_ARMED in BPREP_PICKS's first word: after a field
+ * scene, or a chain's second part unless BATTLE_PREP_PARTS is 1); X007 x007_battle opens it after the battle's opening (header
+ * slot 4, the pre-fight talk) and before the deployment and the map's fade-in: a fresh battle, not a held split battle's
+ * continuation, Start not held at that moment, the force outnumbering the slots (counted after the opening). As it leaves, the
+ * overlay reads X013-X015 back, redoes X014's backdrop (exports 62-64: VDP2 B1, palette 5) and reads the map again when it
+ * reaches into 0x002E0000; X007 reads X012 back. With the switch on, X007's tight rewrites apply (X007_TIGHT). First-turn
+ * lines (header slot 6: S1 108, S3 310, 328) stay after the screen.
  * Catalog battle-preparation (Quality of life) */
 #ifndef OPT_BATTLE_PREP
 #define OPT_BATTLE_PREP 0

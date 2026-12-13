@@ -19,11 +19,28 @@
  * the structure (selecting images to build into the game for backdrops)"). 0xFF: no picture (BP13: without the S1 disc,
  * until the user's film clips): the screen shows the back screen's black.
  *
- * Memory (only after a field scene: X002 calls it when the set before the battle's was not the battle set, `set != 1`):
- * the overlay in the field's overlay slot 0x06078000 (X012 is loaded over it next), its picture buffer in X013's place
- * 0x06080000 (X013 is loaded again with the battle set). VDP2: NBG0 as a 512 x 256 bitmap of 256 colours in bank B1 with
- * palette 5 (CRAM 0x25F00A00), as the battle's own backdrop (X014 x014_backdrop_load writes the whole of B1 and that
- * palette at every battle's start, x014_backdrop_layer sets the same mode) */
+ * When (13 Dec 2026, the owner: the screens "should come right before the battle transition itself, after every scene
+ * before it is done"): no longer in X002's battle load but in X007's x007_battle, after the battle's own opening (header
+ * slot 4: the pre-fight conversation of S1 101-106, 112, 124-126, S2 202-204, 209, 214, 215, 222, S3 305, 307, 309, 314,
+ * 317, 318, 323) and right before the deployment (X019 read, X012 export 8) and the map's fade-in. X002 arms it at the
+ * battle's load (BPREP_ARMED below), as it chose the battle before: a fresh battle, after a field scene or with
+ * BATTLE_PREP_PARTS 0 / 2. X007 runs it when the battle is fresh (flag 0x109 clear) and no held battle's continuation
+ * (x039_split_begin), Start is not held (BP6) and the force outnumbers the battle's slots (bprep_wanted, counted after the
+ * opening, which may change the force).
+ *
+ * Memory there (the battle set in, the screen black, the opening's X022 gone): the overlay and its state over X012's tail
+ * 0x06078000-0x0607FFFF (X007 reads X012, file 0x1CE, back after the call: the engine's own cutscenes read it back the same
+ * way), its picture and the FACE32 file in X013's place 0x06080000 into X014's (to 0x06092E00), a face or an icon
+ * decompressed at 0x0609F000 in X015's, ITEM_CG at 0x002E0000 (X014's backdrop scratch, dead once the backdrop is in
+ * VRAM). VDP2: NBG0 as a 512 x 256 bitmap of 256 colours in bank B1 with palette 5 (CRAM 0x25F00A00), the battle's own
+ * backdrop (X014 export 64, x014_backdrop_load, writes the whole of B1 and that palette at every battle's start, before
+ * slot 4; x014_backdrop_layer sets the same mode). So the overlay, as it leaves after a screen, reads X013, X014 and X015
+ * back (files 0x1CF-0x1D1, as X007 itself does after its menus' overlays and the combat scenes' heap) and redoes X014's
+ * exports 62, 63 and 64 as x007_battle did (bprep.c battle_back): B1, palette 5 and the scratch as they were; the map
+ * file (0x00290000, read before slot 4) is read again when it reaches into 0x002E0000 (S3's DAIDAI.MPD, battle 90, to
+ * 0x002F3858), whose tail ITEM_CG and the backdrop's scratch cover. The map's models, its
+ * textures, the units' objects and X003's windows are made after this by X007's map set-up (x007_map_return), so the
+ * screen's VDP1 textures (freed) and X003 set-up leave nothing behind */
 #ifndef BATTLE_PREP_H
 #define BATTLE_PREP_H
 
@@ -101,11 +118,21 @@ typedef struct {
 /* the entry (the overlay's first word): (the active bank, the file's id) */
 #define BPREP_ENTRY         CALLF(BPREP_BASE, void, (u32, s32))
 
+/* (13 Dec 2026) X002 arms the screen at a battle's load by writing this in BPREP_PICKS's first word (else 0: the pick list
+ * cleared, as before); X007's x007_battle takes it (clears the word) after the battle's opening and runs the screen then.
+ * Never BPREP_PICKS_MAGIC, so X012's deployment never takes it for a pick list */
+#define BPREP_ARMED         0x4241          /* 'BA' */
+/* the battle set's modules the screen's memory covers (x002_main's battle set, X007's own reads): X012 under the overlay,
+ * X013-X015 under its picture, its faces and BUF */
+#define BPREP_X012_FILE     0x1CE
+#define BPREP_X012_BASE     0x06070000
+
 /* BP22 (the user, round 42: the order members are picked in decides their starting cells): the screen's pick list, resident
  * from the screen to X012's deployment of the same battle (docs/RAM_SLACK.md; 44 bytes of the free run above X005's object
  * pool since 9 Dec 2026, round 99 BPR5: room for every deployment slot of every battle, 36 in the three-force ones). +0 u16
  * BPREP_PICKS_MAGIC, then from +2 one record for each placement table whose screen wrote one: u8 the table, u8 n, n ids (the
- * records end at a table byte 0 or at the area's end; the battle id the list once held at +2 is gone, nothing read it). X002 clears the magic at every battle's load (before the screen), the overlay writes it only
+ * records end at a table byte 0 or at the area's end; the battle id the list once held at +2 is gone, nothing read it). X002 clears the magic at every battle's load (13 Dec 2026: BPREP_ARMED or 0
+ * there; X007 clears it before the screen), the overlay writes it only
  * when the choice or its order differs from the force the game would deploy, and x012_deploy_members (0x06074CD0) puts
  * those members first, in that order, in the list it fills the table's slots from */
 #define BPREP_PICKS         0x060FC460
@@ -159,8 +186,8 @@ typedef struct {
 
 /* The rule for when the screen opens (round 54, the user: "the battle screen should only load when there are more members in
  * the force than there are deployment slots"): the members who could be deployed (the force's, active or in the reserve, with
- * HP, the story's locks counted: bprep.c force_read) must outnumber the battle's slots. X002 does not read the overlay when
- * the force has no more members than slots (x002_bprep_wanted); the slots are the same count in both. The slots as X012 counts them: the force's table
+ * HP, the story's locks counted: bprep.c force_read) must outnumber the battle's slots. X007 does not read the overlay when
+ * the force has no more members than slots (x007_bprep_wanted, 13 Dec 2026: X002's until then); the slots are the same count in both. The slots as X012 counts them: the force's table
  * (x012_table 0x06075F88's own index: battle ids above 109 use only this force's table; table 5 in place of the active one
  * while flag 0x244 is set, x012_table_index): the force member slots (code -1) with a cell (x not -1), those
  * x012_deploy_members fills. 0 when there is none */
@@ -195,8 +222,8 @@ static inline s32 bprep_slots(s32 g)
 #define BPREP_AT_WANTED     0x060C3EF8      /* X039's x039_bprep_wanted (tools/decomp/x039_map.json holds it) */
 #ifdef BPREP_DEFINE_WANTED
 /* OPT_BATTLE_PREP, round 54 (the user: the screen "should only load when there are more members in the force than there
- * are deployment slots"): whether this battle's screen is read at all (X002's x002_bprep_wanted on the PC, X039's x039_bprep_wanted on
- * the Saturn). The bank's own PD picture, as before; the battles
+ * are deployment slots"): whether this battle's screen is read at all (X007's x007_bprep_wanted on the PC, X039's x039_bprep_wanted on
+ * the Saturn; asked by X007 after the battle's opening since 13 Dec 2026, by X002 at the battle's load before). The bank's own PD picture, as before; the battles
  * with story locks (BPREP_LOCKED: a lock can add a member who fights or lower the limit) read the overlay, which counts
  * them exactly; otherwise the force's members (active and reserve, all of them: their HP is not looked at here, which
  * the overlay counts) must outnumber the battle's slots (bprep_slots, as X012 counts them), else nothing is read and the

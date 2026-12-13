@@ -1,7 +1,10 @@
 /* The battle preparation screen (switch OPT_BATTLE_PREP; decomp/include/battle_prep.h): an overlay of its own, linked at
  * 0x06078000 (the field's overlay slot) by tools/decomp/bprep_build.py, on the disc as _BPREP.BIN with its pictures.
- * X002's main loop loads and calls it in a battle's load (x002_main: a fresh battle after a field scene, the battle's
- * music already playing, before the battle's module set is read), with the screen black.
+ * X007 loads and calls it in x007_battle, after the battle's own opening (header slot 4: the pre-fight conversation) and
+ * right before the deployment and the map's fade-in, with the screen black (13 Dec 2026, the owner: the screens "should come
+ * right before the battle transition itself, after every scene before it is done"; X002 armed it at the battle's load:
+ * battle_prep.h BPREP_ARMED). Until then X002's main loop called it in the battle's load, before the battle's module set
+ * was read.
  *
  * Step 1 (27 Nov 2026): the skeleton. The bank's picture (the user's BP12: S1 the walled valley, S2 the coastal mountains,
  * S3 the snowy peaks; BP14: widened with the edges stretched, at build time) read into X013's place, its colours into
@@ -71,9 +74,10 @@
  *
  * The text is X003's (resident): the text system set up here (X003 export 0: its windows, elements and its two tasks;
  * X007 sets it up again for the battle) and its two tasks taken out again as the screen leaves; the windows are NBG1
- * inside line window 0, so NBG1 stays on beside the picture. Memory: the overlay and its state 0x06078000-0x0607FFFF,
- * the picture and then the FACE32 file at 0x06080000, a face decompressed at BUF (all in the field set's places, which
- * the battle set is read over next) */
+ * inside line window 0, so NBG1 stays on beside the picture. Memory (battle_prep.h): the overlay and its state
+ * 0x06078000-0x0607FFFF over X012's tail (X007 reads X012 back after the call), the picture and then the FACE32 file at
+ * 0x06080000 over X013 and into X014, a face decompressed at BUF in X015's place, ITEM_CG in X014's backdrop scratch;
+ * battle_back below puts the battle set's X013-X015, VDP2 bank B1, palette 5 and the map's tail back as the screen leaves */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items (ids to BANK_ITEM_LAST) in the depot */
 #include "battle_prep.h"
@@ -422,7 +426,7 @@ static void show(s32 grid)
 
 /* until GFS is done with the file's last read (registry_monsters.h mon_file_idle): 1ST counts a read done once the bytes
  * are in, before GFS's handle is idle, and a read of the same file queued then stays at its first state for good (the CD
- * error screen after 300 frames: ENGINE_NOTES "1ST's load job counts a read done"); X002 has just read this file's first
+ * error screen after 300 frames: ENGINE_NOTES "1ST's load job counts a read done"); X007 has just read this file's first
  * part */
 static void file_idle(s32 id)
 {
@@ -437,7 +441,7 @@ static void file_idle(s32 id)
 }
 
 /* ---- the force ------------------------------------------------------------------------------------------------- */
-/* the battle's limit: the force's table's usable force slots as X012 deploys them (bprep_slots, battle_prep.h, which X002
+/* the battle's limit: the force's table's usable force slots as X012 deploys them (bprep_slots, battle_prep.h, which X007
  * counts with too), 0 when there is none */
 static s32 battle_limit(s32 g)
 {
@@ -506,9 +510,11 @@ static s32 member_add(s32 *n, s32 id, u8 *on)
 }
 
 /* S2 61, Saraband Prison (the one BPREP_LOCK_SKIP battle), with "Always": the scene before it moved the force's members but
- * Medion, Syntesis and Arthur to force 3, and the battle's own start (X1BTL221 slot 18, after this screen) takes those of its
- * list found active there back, and slot 27 places every one, Arthur off the table. So the screen shows that roster, all of them
- * fixed (their equipment can be changed), and writes nothing of the force */
+ * Medion, Syntesis and Arthur to force 3, and the battle's own start (X1BTL221 slot 18) takes those of its list found active
+ * there back, and slot 27 places every one, Arthur off the table. So the screen shows that roster, all of them fixed (their
+ * equipment can be changed), and writes nothing of the force. (13 Dec 2026: slot 18 now runs before this screen, which X007
+ * opens after the battle's opening: its members are back in the force already, so the first loop finds none in force 3 and
+ * the second fixes them; the roster is the same) */
 static void prison_roster(s32 *n, u8 *on)
 {
     static const u8 back[] = {21, 23, 24, 25, 26, 28, 29, 30, 33, 34};
@@ -1733,7 +1739,7 @@ static void screen(void)
     }
 }
 
-static void front_run(u32 bank, s32 file)
+static s32 front_run(u32 bank, s32 file)       /* 0: no screen (nothing outside the overlay's own place touched) */
 {
     const BprepTable *t = (const BprepTable *)BPREP_TABLE;
     u32 k = BPREP_NONE, before[JOBS_N];
@@ -1747,7 +1753,7 @@ static void front_run(u32 bank, s32 file)
     /* BP11 (the user, round 42: "Use the new design for PD, and ask before each battle unless holding start to skip"): the
      * PD (bank 3) has the screen as the scenarios (it was the picture alone until a button, steps 1-4). No table for the
      * force or nobody in it: no screen */
-    if (grid && !force_read()) return;
+    if (grid && !force_read()) return 0;
     for (i = 0; i < VREGS_BYTES / 2; i++) saved_regs[i] = VREG(2 * i);
     if (t->magic == BPREP_MAGIC && file) k = t->bank_pic[bank & 3];
     pic = k < t->n && k < BPREP_PICS_MAX;
@@ -1762,7 +1768,7 @@ static void front_run(u32 bank, s32 file)
             at += (BPREP_FILM_PICK ? 0 : b) * BPREP_PIC_STRIDE;
         }
         for (i = 0; i < BPREP_PIC_COLOURS; i++) saved_cram[2][i] = MEM16(BPREP_CRAM + 2 * i);
-        file_idle(file);                /* (X002 has just read the overlay from it) */
+        file_idle(file);                /* (X007 has just read the overlay from it) */
         s1st_load_at(file, BPREP_BUF, at, t->pic[k].bytes);
         show(grid);
     } else {                            /* no picture (BP13): the back screen (and the windows) */
@@ -1814,21 +1820,51 @@ static void front_run(u32 bank, s32 file)
     if (pic)
         for (i = 0; i < BPREP_PIC_COLOURS; i++) MEM16(BPREP_CRAM + 2 * i) = saved_cram[2][i];
     for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
+    return 1;
+}
+
+/* (13 Dec 2026) the battle set as x007_battle left it before the screen (it runs after the battle's opening, the set in):
+ * X013, X014 and X015 read again (the picture, the FACE32 file and BUF lay over them; X007 reads them again itself after
+ * its menus' overlays and a combat's heap), X014's backdrop redone as x007_battle does it at the battle's start (exports 62
+ * and 63: the map's BTLENKEI.DAT entry noted and queued; 64: read to 0x060B0000, its colours to palette 5, decompressed to
+ * 0x002E0000 and copied to VDP2 bank B1, all of which the screen used), and the map file read again when it reaches into
+ * 0x002E0000 (ITEM_CG and the backdrop's scratch: S3's DAIDAI.MPD, battle 90, ends at 0x002F3858), as x007_battle read
+ * it after the backdrop; X012 is X007's to read again (the overlay lies in it). The map's chunk directory (file 0x2000:
+ * 32 x {address, size}, the file ends with the last chunk; tools/data/mpd.py) gives its end. The debug flag 0x120 moves the
+ * backdrop's buffers (0x060A0000, 0x00270000), as in X014 */
+#define X014_SLOT(k)        (0x06088000 + 12 * (k))
+#define MAP_DIR             ((const u32 *)0x00292000)
+static void battle_back(void)
+{
+    const u8 *row = (const u8 *)(MEM32(0x06030260) + MEMS16(GS + 16) * 16);    /* the scene's row (x002_scene_files) */
+    u32 end = 0, e;
+    s32 i;
+    for (i = 0; i < 32; i++)
+        if (MAP_DIR[2 * i + 1] && (e = MAP_DIR[2 * i] + MAP_DIR[2 * i + 1]) > end) end = e;
+    s1st_load_file(0x1D0, 0x06088000);
+    CALLF(X014_SLOT(63), s32, (s32))(CALLF(X014_SLOT(62), s32, (s32))(MEMS16(GS + 26)));
+    s1st_load_file(0x1CF, 0x06080000);
+    s1st_load_file(0x1D1, 0x0609D800);
+    s1st_load_wait();
+    file_idle(0x22);                    /* (63 queued BTLENKEI.DAT's entry; 64 reads it again now) */
+    CALLF(X014_SLOT(64), void, (void))();
+    if (end > ITEM_CG) s1st_load_file(MEMS16(row + 10), 0x00290000);
 }
 
 /* BP8 / BP9: a screen for each of the battle's tables in turn (FR above). A battle with an id above 109 deploys only the
  * controlled force's table (X012's x012_table_index); the others every table that exists. The game state's force (+0x102)
- * is the front's group while its screen is up, and put back after */
+ * is the front's group while its screen is up, and put back after. After any screen the battle set is put back
+ * (battle_back) */
 void bprep_main(u32 bank, s32 file)
 {
     u8 *gs = GS;
     const u32 *tab = *(u32 **)MEM32(0x0605E024);
-    s32 g0 = gs[0x102], b = MEMS16(gs + 0x18), first = 0, t;
+    s32 g0 = gs[0x102], b = MEMS16(gs + 0x18), first = 0, t, ran = 0;
     if (b > 109) {
         FR.g = FR.tbl = FR.face = g0;
         FR.main = 1;
         FR.bench = 0;
-        front_run(bank, file);
+        if (front_run(bank, file)) battle_back();
         return;
     }
     for (t = 1; t <= 4 && !first; t++)
@@ -1851,7 +1887,8 @@ void bprep_main(u32 bank, s32 file)
         }
         if (FR.face < 1 || FR.face > 3) FR.face = g0;
         gs[0x102] = FR.g;
-        front_run(bank, file);
+        ran |= front_run(bank, file);
         gs[0x102] = g0;
     }
+    if (ran) battle_back();
 }
