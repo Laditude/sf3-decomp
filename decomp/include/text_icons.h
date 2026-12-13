@@ -77,8 +77,8 @@
 #define ICON_LIGHT          (ICON_CODE0 + 4)
 #define ICON_DARK           (ICON_CODE0 + 5)
 #define ICON_CURSE          (ICON_CODE0 + 6)
-#define ICON_EARTH          (ICON_CODE0 + 7)        /* the Earth icon, made at build time from S1's Ice crystal and the user's Negate tile
-                                                       (tools/text/earth_icon.py); without the tile the count stops at 7 */
+#define ICON_EARTH          (ICON_CODE0 + 7)        /* the Earth icon, made at build time, a stand-in from S3's Mithril item icon (13 Dec 2026)
+                                                       (tools/text/earth_icon.py); without the S3 art the count stops at 7 */
 #define ICON_POISON         (ICON_CODE0 + 8)        /* OPT_POISON_ELEMENT: the Poison element's icon (tools/text/poison_icon.py: S3's
                                                        Poison status skull recoloured, made at build time); its row at the
                                                        block's +7 */

@@ -16,8 +16,8 @@ Drk, not a spell's "Spark L2" nor "Wind's") becomes its icon code; "Cursed" goes
 curse icon after the description's first "- " or (mode 2) the item's name in colour 18 (purple, X003's extra colours:
 messages 0x51C + item wrapped in {0008}{0013} ... {0008}{FFFF}: the end returns to the colour before the name, x003_expand / x003_print_codes).
 
-**The icon set** (ICON_CODE0 + k: 0 fire, 1 ice, 2 spark, 3 wind, 4 light, 5 dark, 6 curse, 7 earth when the user's Negate tile is
-there: tools/text/earth_icon.py, whose added colours the block lists and X003 writes to colour RAM): the
+**The icon set** (ICON_CODE0 + k: 0 fire, 1 ice, 2 spark, 3 wind, 4 light, 5 dark, 6 curse, 7 earth (a stand-in made from S3's Mithril item icon,
+or the owner's Negate tile when given: tools/text/earth_icon.py, whose added colours the block lists and X003 writes to colour RAM): the
 first six are Scenario 1's status-window element icons (S1's X017.BIN, the word-LZSS stream at 0x66E8: six 16 x 16
 icons, a byte a pixel, colours of CRAM bank 0, the same 25 colours in S3's X003 palette), the seventh S3's Curse status
 icon (the menus module's status icons, X021 data word 2, X017's offsets 0x0608D868 [8]). In each bank as its kanji
@@ -276,8 +276,9 @@ def disc_file(tag_or_path, name):
 
 def block_for(s3, s1=None, earth=None, poison=False):
     """the icon block from the S3 disc S3 (its X021, X017: the Curse icon; its X003: the colour table) and the S1 disc S1
-    (default the player's S1, x5lib.DISCS['S1'], when given: its X017's element icons) and, when the user's Negate tile is
-    there (earth_icon.tile_path(EARTH)), the Earth icon; POISON (OPT_POISON_ELEMENT): the Poison icon ninth (poison_icon.py:
+    (default the player's S1, x5lib.DISCS['S1'], when given: its X017's element icons) and the Earth icon (13 Dec 2026: S3's
+    Mithril item icon in earth browns, read from the S3 disc's ITEM_CG.DAT + X011.BIN; with no such files the word "Erth";
+    only when EARTH, a Negate tile path, or SF3_EARTH_TILE is given: the old tile route); POISON (OPT_POISON_ELEMENT): the Poison icon ninth (poison_icon.py:
     S3's Poison status skull recoloured), with an empty eighth when there is no Earth icon -> (block or None, report line)"""
     x017 = disc_file(s1 or 'S1', 'X017.BIN') if (s1 or 'S1' in x5lib.DISCS) else None
     els = s1_element_icons(x017) if x017 else None
@@ -286,9 +287,11 @@ def block_for(s3, s1=None, earth=None, poison=False):
     curse = s3_curse_icon(x021, x017s3)
     import earth_icon
     x003 = disc_file(s3, 'X003.BIN')
-    e, extra = earth_icon.make(els[1], x003, earth_icon.tile_path(earth))
-    if e is None: icons, extra, why = els + [curse], (), f'Earth keeps the word "Erth": {extra}'
-    else: icons, why = els + [curse, e], 'Earth from the S1 Ice crystal and the Negate tile (%s)' % earth_icon.tile_path(earth)
+    tile = earth_icon.tile_path(earth)
+    e, extra = earth_icon.make(els[1], x003, earth, disc_file(s3, 'ITEM_CG.DAT'), disc_file(s3, 'X011.BIN'))
+    if e is None: icons, extra, why = els + [curse], (), f'Earth keeps the word "Erth" (no Scenario 3 disc art): {extra}'
+    elif tile: icons, why = els + [curse, e], 'Earth from the S1 Ice crystal and the Negate tile (%s)' % tile
+    else: icons, why = els + [curse, e], "Earth: a stand-in for now, S3's Mithril item icon in earth browns (earth_icon.py)"
     if poison:
         import poison_icon
         p, pwhy = poison_icon.make(x003, x021, x017s3)     # the S3 Poison status skull recoloured (round 95, 1A)
@@ -491,7 +494,8 @@ def main():
     block = None
     if els:
         import earth_icon
-        e, extra = earth_icon.make(els[1], rd('X003.BIN'))
+        e, extra = earth_icon.make(els[1], rd('X003.BIN'), None, rd('ITEM_CG.DAT') if 'ITEM_CG.DAT' in byname else None,
+                                   rd('X011.BIN') if 'X011.BIN' in byname else None)
         block = icon_block(els + [s3_curse_icon(rd('X021.BIN'), rd('X017.BIN'))] + ([e] if e else []), extra if e else ())
         if not e: print('Earth icon: none,', extra)
     print('icon block:', len(block) if block else 'none (no S1 icons)')

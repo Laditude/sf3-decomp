@@ -869,6 +869,9 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   - Earth icon (in chat): "I like the E1 rotsprite, use that for now." So: candidate E1 (RotSprite: the crystal alone
     turned 30 degrees, the Negate at 45) is the Earth icon. The Negate tile is the user's supplied input (another game's
     art: kept out of the repo like the translation's art; the repo holds the recipe, the build reads the tile).
+  - **13 Dec 2026 (supersedes E1 for every build)**: "the brown Mithril is good as an Earth standin for now" (the owner): candidate C1,
+    S3's Mithril item icon (item 101) in earth browns, read from the player's S3 disc by tools/text/earth_icon.py; E1 runs only
+    with the earth_tile setting. A stand-in: a final Earth icon may replace it.
 - **24 Nov 2026, round 33** (verbatim in `answers_33.md`):
   - Options pages: "Just use whatever order is convenient for now. Once we're close to release, I'll settle on the items
     to go in the menu, and their order. For now, these items should become Core/Menu mods instead of whatever they are

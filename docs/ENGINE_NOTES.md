@@ -6612,6 +6612,10 @@ within the original's own timing spread. The tool, its rule and the per-file res
   same on S1 and S3 (checked: S1 NA state 10 against S3 state 11). No 16 x 16 icon for Earth exists on S1, S3 or the PD:
   S3 and the PD write the resistances as words (0xA9-0xAE: Fire Ice Spk Wnd Lght Drk; the Japanese discs as the kanji
   0x198-0x19D), S3's Bestiary uses the element spells' 24 x 24 icons (Golem's for Earth).
+  (13 Dec 2026) **The Earth icon is now a stand-in made from S3's Mithril item icon** (the owner: "the brown Mithril is good as an
+  Earth standin for now"; tools/text/earth_icon.py `mithril_icon`: item 101's 24 x 24 picture in S3's ITEM_CG.DAT at X011.BIN u32
+  0x3AAC + 4 x 101, shadow 208 dropped, greys by largest channel to X003 7 / 137 / 138 / 139 / 140, its box centred in 16 x 16,
+  outer pixels 75): no added colours, every build alike. The E1 route below runs only with the earth_tile setting.
   The Earth icon (24 Nov, the user's choice E1 RotSprite) is therefore made at build time (tools/text/earth_icon.py: the S1 Ice
   crystal in browns turned 30 degrees, the user-supplied Negate tile in browns at 45 degrees on it, RotSprite x8). It adds four
   colours (CRAM 213-216, black in X003's table, which has them at +0x4780 + 2 * index; free by evidence of reads, 24 Nov: no VDP1 sprite or displayed VDP2 screen reaches them in 3,413 saved states, no picture of the four discs' ITEM_CG.DAT uses a texel 213-216 while 208 (232-238 pictures a disc) and 209-212 are in use, and only X003's table copy writes entries below 256: `Work/runs/agents/2026-11-24_qol6.md`): the icon block lists them

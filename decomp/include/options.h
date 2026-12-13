@@ -2034,7 +2034,7 @@
 
 /* X017 0x0608B9CC (x017_page_magic, part 0): Resistance Icons. The spells page's resistance rows ("MAGIC" and the six
  * element names, "DEF" and their values) become a row of the element icons (text_icons.h: Fire, Ice, Spark, Wind, Earth,
- * Light, Dark; Earth's icon is made at build time from the user's Negate tile (tools/text/earth_icon.py); without it "Erth") and the values below them, eight columns of 27 pixels from x 4
+ * Light, Dark; Earth's icon is a stand-in made at build time from S3's Mithril item icon (tools/text/earth_icon.py); without the S3 art "Erth") and the values below them, eight columns of 27 pixels from x 4
  * (the eighth left free for a later element), the values from record +0x8E-+0x93 and Earth's +0x8D (the resistances
  * the Bestiary shows, in its order). A bank without the icon block (the Japanese text, no S1 disc linked) keeps the
  * original rows. The user, 24 Nov 2026: "replace the 'Magic Resistance' text line with an icon line, leaving more room
