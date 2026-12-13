@@ -2138,9 +2138,41 @@ def battle_builds(bd, img, rep, ids=None, names=None):
     if L23 + len(lists23) > T23: sys.exit(f'{SCEN}\'s shop lists ({len(lists23)} bytes) don\'t fit S3\'s place')
     x23[L23 - B23:L23 - B23 + len(lists23)] = lists23
     x23[T23 - B23:T23 - B23 + 164] = tab23
+    # (13 Dec 2026, the owner: Saraband's shop had four deals at the start) S3's deal lists (0x0607D300-0x0607D3E0) and rare-item
+    # lists (0x0607D3E0-0x0607D530) lie inside that place, and X023 still names them through its two tables, DEAL_LISTS 0x0607D7BC
+    # ({u32 flag, items..., 0}) and HAGGLE_LISTS 0x0607D7F8 ({u32 item, u32 flag} pairs, 0 ended), 15 entries each: they read the
+    # scenario's shop lists (in S1's town 1, list 1 as {flag 0x54, items 0x55-0x5A}: four healing items, and story flags 0x54 and
+    # 0x5A set). The scenario's own lists (its X023's tables, named by the literals below: {item, flag} pairs, 0 ended, for both)
+    # go after its shop lists and both tables name them. Its rare list 0 names a shop list there too (no town 0 shop): left empty
+    own23 = open(os.path.join(WORK, SCEN, 'X023.BIN'), 'rb').read()
+    lit23 = {'S1': (0x0F68, 0x1024), 'S2': (0x0F80, 0x103C)}.get(SCEN)
+    if not lit23: sys.exit(f'{SCEN}: no deal-list literals known for X023')
+    o23 = lambda a: struct.unpack_from('>I', own23, a - B23)[0] if B23 <= a <= B23 + len(own23) - 4 else 0
+    iw23 = lambda w: struct.pack('>I', item_word(w) if w < 0x10000 else w)
+    tdeal, thag = o23(B23 + lit23[0]), o23(B23 + lit23[1])
+    if not (B23 <= tdeal < thag < B23 + len(own23)): sys.exit(f'{SCEN}\'s X023 deal tables: {tdeal:08X} / {thag:08X}')
+    base23, blk23 = L23 + len(lists23), bytearray(8)              # blk23[0:8]: the shared empty list ({0, 0}: S3's own lists 0, 1)
+    nlists = {'deal': 0, 'rare': 0}
+    for tab_own, tab_s3, deal, room23 in ((tdeal, 0x0607D7BC, True, (thag - tdeal) // 4), (thag, 0x0607D7F8, False, 15)):
+        stop = False
+        for k in range(15):
+            p23 = o23(tab_own + 4 * k) if k < room23 and not stop else 0
+            if not p23: stop = True                                 # (the table's end: the rest empty)
+            prs = []
+            while (deal or k) and B23 <= p23 < B23 + len(own23) - 8 and o23(p23):
+                prs.append((o23(p23), o23(p23 + 4))); p23 += 8
+            if deal and len({f for _, f in prs}) > 1: sys.exit(f'{SCEN}\'s deal list {k}: two flags')
+            b = b''
+            if prs and deal: b = struct.pack('>I', prs[0][1]) + b''.join(iw23(i) for i, _ in prs) + bytes(4)
+            elif prs: b = b''.join(iw23(i) + struct.pack('>I', f) for i, f in prs) + bytes(8)
+            struct.pack_into('>I', x23, tab_s3 + 4 * k - B23, base23 + len(blk23) if b else base23)
+            if b: nlists['deal' if deal else 'rare'] += 1
+            blk23 += b
+    if base23 + len(blk23) > T23: sys.exit(f'{SCEN}\'s deal and rare-item lists ({len(blk23)} bytes) don\'t fit after its shop lists')
+    x23[base23 - B23:base23 - B23 + len(blk23)] = blk23
     out['X023.BIN'] = os.path.join(OUT_BANKS, pre + 'X023.BIN'); open(out['X023.BIN'], 'wb').write(x23)
     rep.append(f'X023: {SCEN}\'s shop lists ({sum(1 for k in range(0, 164, 4) if tab23[k:k + 4] != bytes(4))} lists, '
-               f'{len(lists23)} bytes)')
+               f'{len(lists23)} bytes); its deal lists ({nlists["deal"]}) and rare-item lists ({nlists["rare"]}), {len(blk23)} bytes')
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import x5lib
     iso, dfiles = x5lib.disc_files(SCEN)
