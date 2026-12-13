@@ -2,8 +2,14 @@
 Gabriel's room"): the all-in-one Definitive plays every campaign's opening in S3's room (decomp/s3/scenes/x1dream.c), so
 S3's room text bank (X5DREAM) needs the lines S1's and S2's own rooms say. They are the player's disc text, so nothing of
 it is in the repository: data/text/room_lines.csv names, for each new id of S3's bank, the disc (S1 or S2), the line's id on
-that disc and an edit (a code pair replaced by another: the Synchronology's farewell takes the leader's name code, 0x10, in
-place of Medion's {0011}{0015}); this step reads the lines from the player's discs at build time.
+that disc and an edit (a run of codes replaced by another, any length: S1's Load closing lines take the leader's name code,
+0x10, in place of Synbios's {0011}{0001}; S2's third name prompt has {0011}{0020} changed to {0011}{0008}; the Synchronology's
+opening line 6 (owner line 9) gets the owner's comma after "Well"); this step reads the lines from the player's discs at build time.
+Source NEW (13 Dec 2026): the owner's own words for the Synchronology's opening (ids 0x9FF-0xA05), kept in the csv's `text` column
+(x5lib.text_to_codes: ASCII, {0001} a new page, {0002} the end, {0003} a new line, {0005} a pause; "..." then {0005} for the
+owner's ellipsis, as the game's lines); status `owner`. They are checked on their own: only 0x20-0x7E (not ` { }) and the codes
+1, 2, 3 and 5, a glyph the room bank's font draws, each line at most 303 px wide (x5lib glyph widths; the 304 px window limit
+of tools/text/jpfont_overflow.py less one), the text ends with {0002}.
 
     python -I tools/text/room_lines.py list                       the ids and sources
     python -I tools/text/room_lines.py build S3_X5DREAM.BIN OUT   the bank with the lines (from the discs x5lib.DISCS names)
@@ -32,7 +38,8 @@ def rows(path=LINES):
         out = list(csv.DictReader(f))
     for r in out:
         r['id'] = int(r['id'], 0)
-        r['disc_id'] = int(r['disc_id'], 0)
+        r['disc_id'] = int(r['disc_id'], 0) if r['disc_id'].strip() else None
+        r['text'] = r.get('text') or ''
         e = r['edit'].strip()
         r['edit'] = ([int(x, 16) for x in e.split('>')[0].split()], [int(x, 16) for x in e.split('>')[1].split()]) if e else None
     return out
@@ -58,8 +65,60 @@ def glyph(x, code):
     return x.font_base[o:o + x5lib.BASE_GLYPH_SIZE]
 
 
+def is_block(g):
+    """a base glyph whose 12 rows are all the same and not empty: the solid block S3's font has at 15 codes (tools/builder/fontlib.py)"""
+    rows_ = [bytes(g[2 + 2 * i:4 + 2 * i]) for i in range(12)]
+    return len(g) >= x5lib.BASE_GLYPH_SIZE and any(rows_[0]) and all(r == rows_[0] for r in rows_)
+
+
+def giggle(codes):
+    """(13 Dec 2026) the original US S1 disc writes "*giggle*" with 0x2A, a solid block in S3's font; the translation's own
+    convention is "-giggle-" (0x2D, as S3's 0x96A): 0x2A becomes 0x2D outside control codes' parameters"""
+    out, params = [], 0
+    for c in codes:
+        if params:
+            params -= 1
+        elif c < 0x20:
+            params = x5lib.CTRL_PARAMS.get(c, 0)
+        elif c == 0x2A:
+            c = 0x2D
+        out.append(c)
+    return out
+
+
+NEW_CTRL = (1, 2, 3, 5)                    # the codes owner text may use: page, end, line, pause
+MAX_LINE_PX = 303                          # a window is its widest line + 1 and the screen clamp is 304 (jpfont_overflow.py LIMIT)
+
+
+def check_new(codes, dst, key):
+    """owner text (source NEW): printable ASCII but ` { }, the codes of NEW_CTRL, each line within MAX_LINE_PX, ends with 2"""
+    codes = list(codes[:-1]) if codes and codes[-1] == 0 else list(codes)
+    if not codes or codes[-1] != 2:
+        sys.exit(f'room_lines: {key}: owner text must end with {{0002}}')
+    cur = 0
+    for c in codes:
+        if c in (1, 2, 3):
+            cur = 0
+            continue
+        if c == 5:
+            continue
+        if not 0x20 <= c <= 0x7E or c in (0x60, 0x7B, 0x7D):
+            sys.exit(f'room_lines: {key}: code 0x{c:02X} is not allowed in owner text (0x20-0x7E but ` {{ }}, and the codes {NEW_CTRL})')
+        g = glyph(dst, c)
+        if g is None or g[0] << 8 | g[1] == 0 or (c != 0x20 and not any(g[2:])):
+            sys.exit(f'room_lines: {key}: code 0x{c:02X} ({chr(c)}) is not drawn in the room bank\'s font')
+        if is_block(g):
+            sys.exit(f'room_lines: {key}: code 0x{c:02X} ({chr(c)}) is a solid block in the room bank\'s font')
+        cur += g[0] << 8 | g[1]
+        if cur > MAX_LINE_PX:
+            sys.exit(f'room_lines: {key}: a line is {cur} px wide (most {MAX_LINE_PX}) at "{chr(c)}"')
+
+
 def check_codes(codes, src, dst, key, rep):
-    """every code of a line usable in dst's fonts; control codes' parameters skipped"""
+    """every code of a line usable in dst's fonts; control codes' parameters skipped. SRC None: owner text (check_new)"""
+    if src is None:
+        check_new(codes, dst, key)
+        return
     params = 0
     for c in codes:
         if c == 0:
@@ -74,6 +133,8 @@ def check_codes(codes, src, dst, key, rep):
             g = glyph(dst, c)
             if g is None or len(g) < x5lib.BASE_GLYPH_SIZE or g[0] << 8 | g[1] == 0 or (c != 0x20 and not any(g[2:])):
                 sys.exit(f'room_lines: {key}: code 0x{c:02X} ({chr(c) if 0x20 <= c < 0x7F else "?"}) is not drawn in the room bank\'s font')
+            if is_block(g):
+                sys.exit(f'room_lines: {key}: code 0x{c:02X} is a solid block in the room bank\'s font (the US disc\'s "*" in "*giggle*" is one)')
             sg = glyph(src, c)
             if sg is not None and sg != g:
                 rep['shape'].add(c)
@@ -98,6 +159,15 @@ def build(target, limit=None, table=None, banks=None):
         if r['id'] != len(strings):
             sys.exit(f'room_lines: id 0x{r["id"]:X}, but the room bank\'s next id is 0x{len(strings):X} '
                      f'(S3\'s X5DREAM has another number of strings than the build expects)')
+        if r['source'] == 'NEW':
+            if r['disc_id'] is not None or r['edit'] or not r['text']:
+                sys.exit(f'room_lines: id 0x{r["id"]:X}: a NEW line has text and no disc id or edit')
+            codes = x5lib.text_to_codes(r['text'])[:-1]
+            check_codes(codes + [0], None, dst, f'0x{r["id"]:X} (NEW)', rep)
+            strings.append(codes + [0])
+            continue
+        if r['text']:
+            sys.exit(f'room_lines: id 0x{r["id"]:X}: only a NEW line has text')
         src = banks[r['source']]
         if r['disc_id'] >= len(src.strings):
             sys.exit(f'room_lines: {r["source"]} has no line 0x{r["disc_id"]:X}')
@@ -109,6 +179,7 @@ def build(target, limit=None, table=None, banks=None):
             if len(at) != 1:
                 sys.exit(f'room_lines: id 0x{r["id"]:X}: the edit {a} is in {r["source"]} line 0x{r["disc_id"]:X} {len(at)} times (want 1)')
             codes = codes[:at[0]] + b + codes[at[0] + len(a):]
+        codes = giggle(codes)
         check_codes(codes, banks[r['source']], dst, f'0x{r["id"]:X} ({r["source"]} 0x{r["disc_id"]:X})', rep)
         strings.append(codes + [0])
     out = x5lib.encode(strings, dst.font_base, dst.font_kanji)
@@ -116,7 +187,7 @@ def build(target, limit=None, table=None, banks=None):
     strip = lambda s: list(s[:s.index(0)] if 0 in s else s)
     if [strip(s) for s in y.strings] != [strip(s) for s in strings]:
         sys.exit('room_lines: the room bank with the lines does not decode as written')
-    lines = [f'room lines: {len(table)} lines of S1 and S2 (data/text/room_lines.csv) appended to S3\'s {TARGET} at ids '
+    lines = [f'room lines: {len(table)} lines of S1 and S2 and the owner\'s (data/text/room_lines.csv) appended to S3\'s {TARGET} at ids '
              f'0x{table[0]["id"]:X}-0x{table[-1]["id"]:X}: {len(target)} -> {len(out)} bytes']
     if limit is not None and x5lib.RAM + len(out) > limit:
         out, kept = x5lib.compact(out, TARGET)
@@ -139,7 +210,7 @@ def main():
     a = ap.parse_args()
     if a.what == 'list':
         for r in rows():
-            print(f'0x{r["id"]:X}: {r["source"]} 0x{r["disc_id"]:X} {r["edit"] or ""} {r["note"]}')
+            print(f'0x{r["id"]:X}: {r["source"]} ' + (f'0x{r["disc_id"]:X}' if r['disc_id'] is not None else r['status']) + f' {r["edit"] or ""} {r["note"]}')
         return
     new, rep = build(open(a.target, 'rb').read())
     open(a.out, 'wb').write(new)

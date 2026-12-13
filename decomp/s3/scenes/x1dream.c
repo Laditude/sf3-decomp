@@ -232,11 +232,14 @@ s32 f_0605E714(void);
  * appends them from the player's own discs (tools/text/room_lines.py, data/text/room_lines.csv names which). Offsets from the
  * block's first id: S1 disc 0x833-0x848 = wake-up 0-4, told 5-11, names 12-17 (a prompt and a "named" line each), farewell
  * 18-19, Load's closing pair 20-21; S2 disc 0x450-0x468 = told 0-6, the earlier-game prompt 7, names 8-13, farewell 14-15,
- * the lines after an imported game 16-24 */
+ * the lines after an imported game 16-24. RL_SYNC (13 Dec 2026): the Synchronology's own told block, 7 messages 0x9FF-0xA05, the
+ * owner's text (data/text/room_lines.csv, source NEW; messages 4 and 5 are S2's disc 0x454 and 0x455, 5 with the owner's comma);
+ * the Synchronology's names and farewell are S2's (RL_S2 + 8 and on) */
 #define RL_S1            0x9CE
 #define RL_S1_SAME       0x9E4          /* S1's "same name as hero n" (disc 0x858) */
 #define RL_S2            0x9E5
 #define RL_S2_SAME       0x9FE          /* S2's (disc 0x47B) */
+#define RL_SYNC          0x9FF          /* the Synchronology's told block, 0x9FF-0xA05 */
 #define CAMP_S3          (CAMPSEL_ACT_BANK + 0)
 #define CAMP_S1          (CAMPSEL_ACT_BANK + 1)
 #define CAMP_S2          (CAMPSEL_ACT_BANK + 2)
@@ -845,7 +848,7 @@ menu:                                           /* 0x0605EEF0 */
     if (r == CAMPSEL_BACK) goto menu;
   }
   camp = MEM8(CAMPSEL_CHOICE);
-  told_id = camp == CAMP_S1 ? RL_S1 + 5 : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2 : 0x991;
+  told_id = camp == CAMP_S1 ? RL_S1 + 5 : camp == CAMP_S2 ? RL_S2 : camp == CAMP_SYNC ? RL_SYNC : 0x991;
   nm_id = camp == CAMP_S1 ? RL_S1 + 12 : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2 + 8 : 0x998;
   same_id = camp == CAMP_S1 ? RL_S1_SAME : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2_SAME : 0x9cb;
   if (camp != told_for) told = 0;                 /* each campaign's own told lines, once a campaign */

@@ -1,50 +1,57 @@
-id,source,disc_id,edit,note
-0x9CE,S1,0x833,,S1 wake-up: Gabriel (IN1)
-0x9CF,S1,0x834,,S1 wake-up: Fey
-0x9D0,S1,0x835,,S1 wake-up: Fey
-0x9D1,S1,0x836,,S1 wake-up: Gabriel
-0x9D2,S1,0x837,,S1 wake-up: Gabriel
-0x9D3,S1,0x838,,S1 told: Gabriel
-0x9D4,S1,0x839,,S1 told: Fey
-0x9D5,S1,0x83A,,S1 told: Gabriel
-0x9D6,S1,0x83B,,S1 told: Fey
-0x9D7,S1,0x83C,,S1 told: Gabriel
-0x9D8,S1,0x83D,,S1 told: Fey
-0x9D9,S1,0x83E,,S1 told: Gabriel (names)
-0x9DA,S1,0x83F,,S1 first name: description
-0x9DB,S1,0x840,,S1 first name: asked
-0x9DC,S1,0x841,,S1 second name: description
-0x9DD,S1,0x842,,S1 second name: asked
-0x9DE,S1,0x843,,S1 third name: description
-0x9DF,S1,0x844,,S1 third name: asked
-0x9E0,S1,0x845,,S1 farewell
-0x9E1,S1,0x846,,S1 farewell: preparations
-0x9E2,S1,0x847,0011 0001>0010,S1 Load closing 1 (IN4); the leader name code in place of Synbios (round 58 IN9)
-0x9E3,S1,0x848,0011 0001>0010,S1 Load closing 2 (IN4); the leader name code in place of Synbios (round 58 IN9)
-0x9E4,S1,0x858,,S1 same name as hero n
-0x9E5,S2,0x450,,S2 told 1
-0x9E6,S2,0x451,,S2 told 2
-0x9E7,S2,0x452,,S2 told 3
-0x9E8,S2,0x453,,S2 told 4
-0x9E9,S2,0x454,,S2 told 5
-0x9EA,S2,0x455,,S2 told 6
-0x9EB,S2,0x456,,S2 told 7
-0x9EC,S2,0x457,,S2 earlier game prompt
-0x9ED,S2,0x458,,S2 first name: description
-0x9EE,S2,0x459,,S2 first name: asked
-0x9EF,S2,0x45A,,S2 second name: description
-0x9F0,S2,0x45B,,S2 second name: asked
-0x9F1,S2,0x45C,,S2 third name: description
-0x9F2,S2,0x45D,11 20>11 08,S2 third name: asked
-0x9F3,S2,0x45E,,S2 farewell
-0x9F4,S2,0x45F,,S2 farewell: preparations
-0x9F5,S2,0x460,,S2 after carried S1: 1
-0x9F6,S2,0x461,,S2 2
-0x9F7,S2,0x462,,S2 3
-0x9F8,S2,0x463,,S2 4
-0x9F9,S2,0x464,,S2 5
-0x9FA,S2,0x465,,S2 6
-0x9FB,S2,0x466,,S2 7
-0x9FC,S2,0x467,,S2 8
-0x9FD,S2,0x468,,S2 9
-0x9FE,S2,0x47B,,S2 same name as hero n
+id,source,disc_id,edit,note,text,status
+0x9CE,S1,0x833,,S1 wake-up: Gabriel (IN1),,
+0x9CF,S1,0x834,,S1 wake-up: Fey,,
+0x9D0,S1,0x835,,S1 wake-up: Fey,,
+0x9D1,S1,0x836,,S1 wake-up: Gabriel,,
+0x9D2,S1,0x837,,S1 wake-up: Gabriel,,
+0x9D3,S1,0x838,,S1 told: Gabriel,,
+0x9D4,S1,0x839,,S1 told: Fey,,
+0x9D5,S1,0x83A,,S1 told: Gabriel,,
+0x9D6,S1,0x83B,,S1 told: Fey,,
+0x9D7,S1,0x83C,,S1 told: Gabriel,,
+0x9D8,S1,0x83D,,S1 told: Fey,,
+0x9D9,S1,0x83E,,S1 told: Gabriel (names),,
+0x9DA,S1,0x83F,,S1 first name: description,,
+0x9DB,S1,0x840,,S1 first name: asked,,
+0x9DC,S1,0x841,,S1 second name: description,,
+0x9DD,S1,0x842,,S1 second name: asked,,
+0x9DE,S1,0x843,,S1 third name: description,,
+0x9DF,S1,0x844,,S1 third name: asked,,
+0x9E0,S1,0x845,,S1 farewell,,
+0x9E1,S1,0x846,,S1 farewell: preparations,,
+0x9E2,S1,0x847,0011 0001>0010,S1 Load closing 1 (IN4); the leader name code in place of Synbios (round 58 IN9),,
+0x9E3,S1,0x848,0011 0001>0010,S1 Load closing 2 (IN4); the leader name code in place of Synbios (round 58 IN9),,
+0x9E4,S1,0x858,,S1 same name as hero n,,
+0x9E5,S2,0x450,,S2 told 1,,
+0x9E6,S2,0x451,,S2 told 2,,
+0x9E7,S2,0x452,,S2 told 3,,
+0x9E8,S2,0x453,,S2 told 4,,
+0x9E9,S2,0x454,,S2 told 5,,
+0x9EA,S2,0x455,,S2 told 6,,
+0x9EB,S2,0x456,,S2 told 7,,
+0x9EC,S2,0x457,,S2 earlier game prompt,,
+0x9ED,S2,0x458,,S2 first name: description,,
+0x9EE,S2,0x459,,S2 first name: asked,,
+0x9EF,S2,0x45A,,S2 second name: description,,
+0x9F0,S2,0x45B,,S2 second name: asked,,
+0x9F1,S2,0x45C,,S2 third name: description,,
+0x9F2,S2,0x45D,11 20>11 08,S2 third name: asked,,
+0x9F3,S2,0x45E,,S2 farewell,,
+0x9F4,S2,0x45F,,S2 farewell: preparations,,
+0x9F5,S2,0x460,,S2 after carried S1: 1,,
+0x9F6,S2,0x461,,S2 2,,
+0x9F7,S2,0x462,,S2 3,,
+0x9F8,S2,0x463,,S2 4,,
+0x9F9,S2,0x464,,S2 5,,
+0x9FA,S2,0x465,,S2 6,,
+0x9FB,S2,0x466,,S2 7,,
+0x9FC,S2,0x467,,S2 8,,
+0x9FD,S2,0x468,,S2 9,,
+0x9FE,S2,0x47B,,S2 same name as hero n,,
+0x9FF,NEW,,,"Synchronology opening (owner text, 13 Dec 2026, in chat) 1: Gabriel (owner line 1)",Fey...{0005} All three? Together?{0003}You've done an excellent job.{0002},owner
+0xA00,NEW,,,"Synchronology opening (owner text, 13 Dec 2026, in chat) 2: Fey, 3 pages (owner lines 2-4)","Thank you...{0005}{0003}I didn't think I could do it...{0001}But you were worrying so much about{0003}running out of time...{0005}{0003}I really had to try!{0001}Now we've got them here,{0003}maybe there's a chance?{0002}",owner
+0xA01,NEW,,,"Synchronology opening (owner text, 13 Dec 2026, in chat) 3: Gabriel, 2 pages (owner line 5)","A chance, yes...{0005} It will not be easy, still.{0001}Regardless, with all three working{0003}as one...{0005}{0003}There is some hope.{0002}",owner
+0xA02,NEW,,,"Synchronology opening (owner text, 13 Dec 2026, in chat) 4: Gabriel, 2 pages (owner lines 6-7)","As you can hear, we've struggled{0003}to get this far. The responsibility{0003}now rests on your shoulders.{0001}Many lives depend on your decisions,{0003}but you cannot save everyone...{0005}{0003}Though I know you will try.{0003}That's why you're here.{0002}",owner
+0xA03,S2,0x454,,"Synchronology opening (owner text, 13 Dec 2026, in chat) 5: Gabriel (owner line 8 = the disc line word for word)",,
+0xA04,S2,0x455,6C 6C 20>6C 6C 2C 20,"Synchronology opening (owner text, 13 Dec 2026, in chat) 6: Fey (owner line 9 = the disc line plus the owner's comma after ""Well"": ""ll "" becomes ""ll, "")",,
+0xA05,NEW,,,"Synchronology opening (owner text, 13 Dec 2026, in chat) 7: Gabriel, 2 pages (owner lines 10-11)","Time has almost run out...{0005}{0003}But everything is in place for you{0003}to begin your journey.{0001}Now, you three can choose{0003}your names as you wish.{0002}",owner

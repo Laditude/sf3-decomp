@@ -7461,9 +7461,9 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
   each wait is two vsyncs), the cursor moves meanwhile; a button held from the menu's Begin is not a new press, so it never chooses
   during the lock, but one still held after it does (`PAD_PRESSED` repeats a held button).
 - **Lines per campaign** (`told_id`, `nm_id`, `same_id`, the farewell in x1dream.c; one told block and one name sequence driven by
-  ids): the told block is seven lines in the same say / window pattern in S1 (disc 0x838-0x83E), S2 (0x450-0x456, also the
-  Synchronology's) and S3 (0x991-0x997); the names are a description and a "named" prompt each (S1 0x83F-0x844, S2 0x458-0x45D,
-  S3 0x998-0x99D); the farewell S1 0x845 / 0x846, S2 0x45E / 0x45F (the Synchronology's too: since 30 Nov, round 58 IN9, S2's own line,
+  ids): the told block is seven lines in the same say / window pattern in S1 (disc 0x838-0x83E), S2 (0x450-0x456), S3 (0x991-0x997)
+  and the Synchronology (own block `RL_SYNC` 0x9FF-0xA05 since 13 Dec 2026, below); the names are a description and a "named" prompt each (S1 0x83F-0x844, S2 0x458-0x45D,
+  S3 0x998-0x99D); the farewell S1 0x845 / 0x846, S2 0x45E / 0x45F (the Synchronology's too, names and farewell: since 30 Nov, round 58 IN9, S2's own line,
   `{0011}{0015}` = Medion, the first leader the player plays; before, a copy with `{0010}` showed S3's leader, Julian), S3 0x9A8 / 0x9A9.
   Load closes with S1's pair (0x847 / 0x848, ids 0x9E2 / 0x9E3) for every save (IN4), the name edited to `{0010}` (x003_expand code
   16 = the name of the unit `GS[0x100]`, the game state's leader byte, which the save's load has written by then): S1's own lines say
@@ -7494,12 +7494,20 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
   bank clears the 60 records and runs the bank's X033 (`other`). With the S1 record carried in by X002's carry over (records 0-19,
   force nibbles 0-9, flags), the room sets the byte and `bank_new_game` keeps records 0-19 and nibbles 0-9 through the clear and
   X033 (S2's own room has X033 first, the carry after, so the carried heroes are what is left). Cleared at each Begin.
+- **The Synchronology's told block** (13 Dec 2026, the owner's 11 lines for the opening, in chat; before, S2's block played as a
+  placeholder): `RL_SYNC` 0x9FF-0xA05, seven messages in S2's say / window pattern (Gabriel by `DM_SAY`, Fey by `DM_WIN`; the code is the
+  same, only `told_id` differs for `CAMP_SYNC`). Owner line -> message: 1 -> 0x9FF (Gabriel); 2-4 -> 0xA00 (Fey, three pages); 5 ->
+  0xA01 (Gabriel, two pages); 6-7 -> 0xA02 (Gabriel, two pages: 6, then 7); 8 -> 0xA03 (Gabriel); 9 -> 0xA04 (Fey); 10-11 -> 0xA05
+  (Gabriel, two pages: 10, then 11). The words are the owner's, in the csv's `text` column (source `NEW`, status `owner`; ellipses
+  as `...{0005}` like the game's own; checked: 0x20-0x7E, no `` ` `` or braces, each line at most 303 px in S3's font; the widest laid
+  out is 243 px); lines 8 and 9 are S2's disc 0x454 (word for word the owner's) and 0x455 (the owner's line 9 with a comma after
+  "Well", which the csv's code edit adds: the repository holds no disc text). Names and farewell stay S2's (0x9ED-0x9F4).
 - **Text** (`tools/text/room_lines.py`, `data/text/room_lines.csv`, `banks_build.py room_lines_root`, after the art pass in
-  `image_all`): S3's X5DREAM gets 49 lines of S1's X5DREAM and S2's X5JINMEI, read from the player's discs at build time (the csv
-  names ids, sources and the two code edits; no disc text is in the repository), at the bank's next ids 0x9CE-0x9FF (S1 disc
-  0x833-0x848 = 0x9CE-0x9E3, 0x858 = 0x9E4; S2 0x450-0x468 = 0x9E5-0x9FD, 0x47B = 0x9FE; the Load pair 0x9E2 / 0x9E3 with the one edit `{0011}{0001}` > `{0010}`). Every code is
+  `image_all`): S3's X5DREAM gets 56 lines: 49 of S1's X5DREAM and S2's X5JINMEI, read from the player's discs at build time (the csv
+  names ids, sources and the three code edits; no disc text is in the repository), and the owner's own (source `NEW`), at the bank's next ids 0x9CE-0xA05 (S1 disc
+  0x833-0x848 = 0x9CE-0x9E3, 0x858 = 0x9E4; S2 0x450-0x468 = 0x9E5-0x9FD, 0x47B = 0x9FE; the Synchronology's block 0x9FF-0xA05; the Load pair 0x9E2 / 0x9E3 with the one edit `{0011}{0001}` > `{0010}`). Every code is
   checked against S3's font (a drawn base glyph, a kanji the same bitmap; control codes' parameters skipped), the bank is encoded
-  again (`x5lib.encode`) and laid out tight if the directory table's place asks (`x5lib.compact`): 39,320 -> 42,104 bytes on the
+  again (`x5lib.encode`) and laid out tight if the directory table's place asks (`x5lib.compact`): 39,320 -> 42,604 bytes (42,104 before the 7 lines of 13 Dec 2026) on the
   translated discs (the table's place 0x0020B400 allows 46,080).
 - Not done: a complete S3 save taking the player back to S1 at endgame stats (IN5's new part) is deferred until after the weekly
   reset (the user).

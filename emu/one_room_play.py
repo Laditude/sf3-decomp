@@ -34,13 +34,13 @@ from campsel_nav import list_open, CHOICE          # noqa: E402
 from campsel_shots import block                    # noqa: E402
 
 GSP, TABLE, S3_TABLE, STREAM = 0x0602A054, 0x06030260, 0x0602F7D0, 0x0603B6E0
-RL_S1, RL_S2 = 0x9CE, 0x9E5
+RL_S1, RL_S2, RL_SYNC = 0x9CE, 0x9E5, 0x9FF
 # the ids each campaign's opening must show, in order (x1dream.c: wake-up, told, the three name entries, farewell)
 WAKE = [RL_S1 + k for k in range(5)]
 S1_OPEN = [RL_S1 + 5 + k for k in range(7)] + [RL_S1 + 12 + k for k in range(6)] + [RL_S1 + 18, RL_S1 + 19]
 S2_OPEN = [RL_S2 + k for k in range(7)] + [RL_S2 + 8 + k for k in range(6)] + [RL_S2 + 14, RL_S2 + 15]
 S3_OPEN = [0x991 + k for k in range(7)] + [0x998 + k for k in range(6)] + [0x9A8, 0x9A9]
-SYNC_OPEN = list(S2_OPEN)                     # round 58 IN9: S2's own farewell, naming Medion
+SYNC_OPEN = [RL_SYNC + k for k in range(7)] + S2_OPEN[7:]   # 13 Dec 2026: the owner's told block 0x9FF-0xA05, then S2's names and farewell (round 58 IN9: S2's own farewell, naming Medion)
 EXPECT = {'s1open': (S1_OPEN, 39, 'bank'), 's1': (S1_OPEN, 39, 'bank'), 's2': (S2_OPEN, 46, 'bank'), 's3': (S3_OPEN, 0x2B, 's3'), 'sync': (SYNC_OPEN, 46, 'bank')}
 DOWNS = {'s1': 0, 's2': 1, 's3': 2}
 

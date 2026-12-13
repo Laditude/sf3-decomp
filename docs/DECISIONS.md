@@ -32,6 +32,14 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **13 Dec 2026, the opening's lines in Gabriel's room** (in chat; the room played Medion's / S2's told block as a placeholder): the
+  owner supplied the 11 lines: "I have some text to use for the Synchronology opening which currently has Synbios' text as a
+  placeholder. I'm not sure if it requires more/new/less textboxes, but I tried to match it to the original flow." Kept in
+  `data/text/room_lines.csv` (source `NEW`, the `text` column) as ids 0x9FF-0xA05 of S3's X5DREAM (`RL_SYNC`, `told_id` of the
+  Synchronology in x1dream.c). Seven messages in the original flow: line 1 (Gabriel); 2-4 (Fey, three pages); 5 (Gabriel, two
+  pages); 6-7 (Gabriel, two pages, 7 on its own); 8 (Gabriel); 9 (Fey); 10-11 (Gabriel, two pages): the same seven say / window
+  boxes as before, no new box type, 12 pages. Lines 8 and 9 come from the S2 disc (0x454 word for word; 0x455 with the owner's comma
+  after "Well", added by a code edit): no disc text is in the repository. Names and farewell stay S2's.
 - **25 Nov 2026, the opening replanned** (playtest of `test_builds/2026-11-25b`): the user's table, verbatim in
   `Work/incoming/playtest_2026-11-25/opening_replan.tsv` (the switch table's source for the opening since 25 Nov,
   `SYNC_BATTLES.md` "The opening replan"), and in chat: "I've also replanned the opening to have some more transitions.
