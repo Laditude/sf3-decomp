@@ -1542,7 +1542,7 @@ ORIG(0x06072E18) s32 x012_dedupe(s16 n, s16 *list)
 }
 
 /* a target list (n ids, at most 74) reordered for a heal: the wounded (HP below max HP) first, lowest HP first, then
- * the rest in order; returns the count */
+ * the rest in order; returns the count. FIX_HEAL_TARGET_PERCENT: the force's members lowest part of max HP first */
 ORIG(0x06072EA0) s32 x012_hurt_first(s16 n, s16 *list)
 {
     s16 hp[74], hurt[74], rest[74], a = 0, b = 0, i, j = 0;
@@ -1552,6 +1552,9 @@ ORIG(0x06072EA0) s32 x012_hurt_first(s16 n, s16 *list)
         if (*(s16 *)(r + 0x82) != *(s16 *)(r + 0x10)) {
             hurt[a] = list[i];
             hp[a] = *(s16 *)(r + 0x82);
+            /* (FIX_HEAL_TARGET_PERCENT, options.h) the force's members by the part of their max HP left, in thousandths */
+            if (OPT(FIX_HEAL_TARGET_PERCENT) && list[i] < 0x80)
+                hp[a] = s1st_div(hp[a] * 1000, *(s16 *)(r + 0x10));
             a++;
         } else
             rest[b++] = list[i];

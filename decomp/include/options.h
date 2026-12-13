@@ -851,6 +851,22 @@
 #ifndef OPT_FIX_PRICE_FIELD
 #define OPT_FIX_PRICE_FIELD 0
 #endif
+/* X012 0x06072EA0 (x012_hurt_first): a heal's target list puts the wounded first, lowest HP first, by the HP left as a
+ * number, so a unit with 20 of 100 HP comes after one with 15 of 20. With the option the force's members (ids below 0x80)
+ * are ordered by the part of their max HP left (thousandths, 1ST's divide); monsters' heals keep the number, so the
+ * enemies' healers choose as on the discs. Only with S3's targeting (Smart Target On, the default; Off has no ordering).
+ * (13 Dec 2026, the owner playing R4: "Heal targets the lowest HP as a number ... it should pick by percentage.")
+ * Catalog heal-target-percent-fix */
+#ifndef OPT_FIX_HEAL_TARGET_PERCENT
+#define OPT_FIX_HEAL_TARGET_PERCENT 0
+#endif
+/* X003 (the text expander): a character's name heading ("{name}:", its style reset and line feed; the scripts' own, 204 in
+ * S1-S3) shown only the first time that character speaks in the playthrough, so the all-in-one doesn't name them again in
+ * each scenario (13 Dec 2026, the owner: "Keep only the chronologically first"). Marks in story flags kept in the save.
+ * decomp/include/intro_once.h. Catalog intro-once (planned until built and checked in a run) */
+#ifndef OPT_INTRO_ONCE
+#define OPT_INTRO_ONCE 0
+#endif
 
 /* DOUBLE_PRESS_SELECT (the owner, 13 Dec 2026: "when a user is on a 4-part menu (eg shop, priest, hq, etc), pressing the same direction twice
  * within a short window will select that menu option"; window "1/3 is good", scope "yes, all 4-part menus"): in the four-icon menus' icon

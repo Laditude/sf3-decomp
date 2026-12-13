@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "heal-target-percent-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 63,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_HEAL_TARGET_PERCENT"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_HEAL_TARGET_PERCENT"
+  ],
+  "x-decided": "13 Dec 2026 (the owner, playing R4): \"Heal targets the lowest HP as a number, not the lowest percentage: it should pick by percentage.\"",
+  "x-built": "13 Dec 2026: engine switch FIX_HEAL_TARGET_PERCENT (decomp/include/options.h): X012 x012_hurt_first (0x06072EA0), which orders a heal's targets with S3's targeting (Smart Target On), keys the force's members (ids below 0x80) by HP left x 1000 / max HP (1ST's divide) instead of the HP left. Monsters' heals keep the number, so enemy healers choose as on the discs. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine. In the Definitive preset; off in Base Edition, as the other fixes."
+}
