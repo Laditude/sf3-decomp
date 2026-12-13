@@ -18,7 +18,11 @@
 #if OPT_DOUBLE_PRESS_SELECT
 static inline __attribute__((always_inline)) s32 dp_hit(u32 edge, u32 now, u32 *stamp, u32 *last, s32 sel)
 {
-    u32 want = 0x1000 << ((0x78 >> (sel * 2)) & 3);     /* the direction of icon sel: 0 up 0x1000, 1 left 0x4000, 2 right 0x8000, 3 down 0x2000 */
+    /* the direction of icon sel: 0 up 0x1000, 1 left 0x4000, 2 right 0x8000, 3 down 0x2000 (compares, not a shift by a
+     * variable count: the SH-2 has none, gcc would call libgcc's __ashlsi3, which the modules don't link; and tests of
+     * sel's bits, not a ternary chain on its value, which gcc makes into a table in .rodata that the hybrid can't link:
+     * decomp/README.md, no-tree-switch-conversion) */
+    u32 want = (sel & 2) ? ((sel & 1) ? 0x2000 : 0x8000) : ((sel & 1) ? 0x4000 : 0x1000);
     edge &= 0xF000;
     if (!edge) return 0;
     if (edge == want && *last == want && now - *stamp <= DOUBLE_PRESS_FRAMES) {
