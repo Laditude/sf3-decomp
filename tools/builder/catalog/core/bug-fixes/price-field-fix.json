@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "price-field-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 62,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_PRICE_FIELD"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_PRICE_FIELD"
+  ],
+  "x-decided": "13 Dec 2026 (the owner, playing the PC build): \"The price of these items also overlaps with the 'price' label on the window.\"",
+  "x-built": "13 Dec 2026: engine switch FIX_PRICE_FIELD (decomp/include/options.h): X023 x023_item_info (0x0607BC80) and X027's copy draw the price as 6 characters at x 99 instead of 8 at x 72, so its digits run 104-144, clear of the English PRICE label (x 70-104) and up to the G as before. Two immediates, no code grows. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base Edition, as the other text fixes."
+}

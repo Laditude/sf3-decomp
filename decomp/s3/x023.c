@@ -1912,7 +1912,11 @@ ORIG(0x0607BC80) NO_TABLES void x023_item_info(s32 item, s32 n, s32 mode, s32 sl
         }
     }
     x003_text_at(LABELS, WIN_A, 70, 16);
+#if OPT_FIX_PRICE_FIELD                         /* (options.h) clear of the English "PRICE" label */
+    x003_number(v, 5, WIN_A, 99, 16);
+#else
     x003_number(v, 7, WIN_A, 72, 16);
+#endif
     x003_text_at(LABELS + 4, WIN_A, 0x90, 16);
     row = x002_item(item);
     if ((u8)(row[2] - 10) > 89) return;

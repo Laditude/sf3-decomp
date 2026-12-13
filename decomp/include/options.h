@@ -832,6 +832,15 @@
 #ifndef OPT_FIX_FOUR_ICON_CURSOR
 #define OPT_FIX_FOUR_ICON_CURSOR 0
 #endif
+/* X023 0x0607BC80 (x023_item_info) and its copy in X027 (the blacksmith's item info): the price line draws the label at x 70,
+ * an 8-character number field at x 72 (blanks in front: 5 dots each in the font, digits 8) and "G" at 0x90; the English
+ * label "PRICE" ends at x 104, so a price of three digits or more ran into it (a five-digit one from x 87). With the option the
+ * field is 6 characters at x 99 (prices are 16-bit: five digits at most, after the sign's blank), its digits run 104-144, up to
+ * the "G" as before. Two immediates: no code grows. (13 Dec 2026, the owner: Saraband's deals' prices overlapped "Price".)
+ * Catalog price-field-fix */
+#ifndef OPT_FIX_PRICE_FIELD
+#define OPT_FIX_PRICE_FIELD 0
+#endif
 
 /* X045 0x060A01B0 (x045_model_208D): a combat voice's second number (the scene hold) was read from the next clip's row
  * for the "other poses" case (models 0x208D and 0x208F: Dark Priest, +5 and +17 frames of hold); with the option from
