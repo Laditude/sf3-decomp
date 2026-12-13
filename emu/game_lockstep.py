@@ -434,6 +434,7 @@ def rows(a):
         '\n'.join(sorted(main_, key=lambda s: int(s.split()[2])) + ['', 'uninspected:'] +
                   sorted(un, key=lambda s: int(s.split()[2])) + ['', summary]) + '\n')
     print(summary)
+    return nb                       # (13 Dec 2026, review) the exit status says it (main)
 
 
 def main():
@@ -462,7 +463,7 @@ def main():
     if a.cmd == 'base': base(a)
     elif a.cmd == 'align': align(a)
     elif a.cmd == 'row': row_worker(a, a.row)
-    else: rows(a)
+    else: sys.exit(1 if rows(a) else 0)
 
 
 if __name__ == '__main__':

@@ -1160,6 +1160,9 @@ def main():
     cases = saves(a.saves)
     print(f'{len(cases)} real S3 saves')
     bad = 0
+    if not cases and set(a.steps) & {'save', 'load', 'list', 'write'}:     # (13 Dec 2026, review) no saves read: those steps test nothing
+        print('FAIL (no saves found: WORK/incoming/saves_2026-11-02, WORK/saves)')
+        return 1
     for s in a.steps:
         print(f'[{s}]')
         bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names,

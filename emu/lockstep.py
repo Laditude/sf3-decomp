@@ -828,7 +828,9 @@ def behind(la, lb, ratio=0.1):
     otherwise: equal, ahead, or up to RATIO of the window later (the caller then plays the run on, below)"""
     w = frozen(la, lb)
     if w: return w
-    d = frame_lag(la, lb)
+    # (13 Dec 2026, review) the offsets looked at reach past the limit: with frame_lag's 600, a 12,000-frame window (limit 1,200) could
+    # never be found behind
+    d = frame_lag(la, lb, span=max(600, int(2 * ratio * len(la))))
     return f'{d} frames behind at the end' if d is not None and d > ratio * len(la) else None
 
 

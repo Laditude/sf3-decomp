@@ -576,7 +576,7 @@ def main():
             s3 = R.screen()
             R.shot('swapped')
             R.check(nib3[pick] == g3 and nib3[other] == g3 | 8, f'swap: {pick} active, {other} to the reserve')
-            R.check(other in s3['all'] and pick not in s3['all'] and s3['all'][s3['all'].index(other)] == other,
+            R.check(other in s3['all'] and pick not in s3['all'] and pick in s['all'] and s3['all'].index(other) == s['all'].index(pick),   # (13 Dec 2026, review: was a value against itself)
                     f'RES_ALL holds {other} in {pick}\'s place: {s3["all"]}')
             # up: the cursor to the window's top row first (the swap leaves it on its row), then a row a press
             tops = [R.screen()['top']]

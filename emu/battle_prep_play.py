@@ -1769,7 +1769,7 @@ def run(a):
             prev = m
     R.shot('after')
     R.say(f'{a.after} frames from the deployment: {len(states)} distinct logic states')
-    json.dump({'deployed': on, 'battle': bid, 'deploy_logic': hashlib.sha1(first).hexdigest(), 'states': states},
+    json.dump({'deployed': on, 'battle': bid, 'deploy_logic': hashlib.sha1(first).hexdigest(), 'states': states, 'after': a.after},
               open(os.path.join(a.out, 'logic.json'), 'w'))
     return done(R, a, marks)
 
@@ -1856,14 +1856,16 @@ def compare(a):
     ha, hb = {x[1] for x in sa}, {x[1] for x in sb}
     i = j = 0
     extra, part, lag = [], None, []
+    # (13 Dec 2026, review) a run's last state lasts to its end (the record's 'after'; a record from before has none: 0 as before)
+    ea, eb = ja.get('after'), jb.get('after')
     while i < len(sa) and j < len(sb):
         if sa[i][1] == sb[j][1]: lag.append(sb[j][0] - sa[i][0]); i += 1; j += 1; continue
         if sa[i][1] not in hb:
-            dur = (sa[i + 1][0] if i + 1 < len(sa) else sa[i][0]) - sa[i][0]
+            dur = (sa[i + 1][0] if i + 1 < len(sa) else (ea if ea is not None else sa[i][0])) - sa[i][0]
             if dur > LAG: part = ('A', i); break
             extra.append(('A', sa[i][0], dur, sa[i][2])); i += 1; continue
         if sb[j][1] not in ha:
-            dur = (sb[j + 1][0] if j + 1 < len(sb) else sb[j][0]) - sb[j][0]
+            dur = (sb[j + 1][0] if j + 1 < len(sb) else (eb if eb is not None else sb[j][0])) - sb[j][0]
             if dur > LAG: part = ('B', j); break
             extra.append(('B', sb[j][0], dur, sb[j][2])); j += 1; continue
         part = ('order', i); break
