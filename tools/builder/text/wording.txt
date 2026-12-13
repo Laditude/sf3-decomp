@@ -498,6 +498,10 @@ item.definitive.summary	Scenarios 1, 2 and 3 and the Premium Disc on one disc, f
 item.difficulty-config.description	Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself.
 item.difficulty-config.name	Difficulty Config
 item.difficulty-config.summary	Replaces the difficulty setting with a menu where you set the difficulty yourself.
+item.double-press-select.changes	In the four-icon menus (shop, priest, HQ, blacksmith, equipment, save, and the battle menus), pressing the same direction twice within a third of a second picks that icon
+item.double-press-select.description	In a four-icon menu the cursor jumps to the icon in the direction you press. With this item, pressing the same direction a second time within a third of a second also picks that icon, as the confirm button does.\n\nIt works in the town menus (shops, priests, the HQ, the blacksmith, equipment), the save and file menus and the battle menus. Holding a direction down does not pick anything, and any other direction or a slower second press just moves the cursor. The spell level picker is not changed.
+item.double-press-select.name	Double-press to select
+item.double-press-select.summary	Press the same direction twice quickly in a four-icon menu to pick that icon.
 item.dream-room-dots-fix.changes	The black dots in Gabriel's room's picture (a book, the disc on the shelf, the floor by his staff) show the picture's dark brown
 item.dream-room-dots-fix.description	The picture of Gabriel's room uses its palette's first colour, a dark brown, at 64 dots, but the room treats that colour as see-through, so those dots show the black behind the picture (on a Saturn too). The room draws that colour instead, and puts the see-through rule back as it leaves.
 item.dream-room-dots-fix.name	Gabriel's room dots

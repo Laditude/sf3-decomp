@@ -12,6 +12,7 @@
 #include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
 #include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
 #include "save_text.h"    /* OPT_SAVE_UNIFIED: the offer to replace an original save (US3 B) */
+#include "double_press.h" /* OPT_DOUBLE_PRESS_SELECT: dp_hit, the four-icon menus' double press */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -55,6 +56,8 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define M_ICON(m, k)        (((u8 **)(m))[k])
 #define M_W(m, off)         (*(s32 *)((u8 *)(m) + (off)))
 #define PAD_REPEAT          (*(s16 *)0x060214B4)                   /* pressed, repeating while held */
+#define PAD_EDGE            (*(u16 *)0x060214B0)   /* newly down this frame (double_press.h) */
+#define VBLANKS             (*(u32 *)0x060214CC)   /* 1ST's V-blank count */
 #define Q_SEL               (*(s8 *)0x060900B0)     /* 0 yes, 1 no */
 #define Q_WIN               ((u32 *)0x0609FA08)     /* the yes and no windows and the label's */
 #define SAVED_ICONS         ((u32 *)0x0609FCB8)     /* the four icons' first words, kept */
@@ -3034,6 +3037,10 @@ ORIG(0x0608C470) s32 x032_menu_run(u8 *m, s32 sel, u32 cb)
 {
     u32 *w1, *w2;
     s32 st = 2, changed, k;
+#if OPT_DOUBLE_PRESS_SELECT
+    u32 dp_stamp = 0;
+    u32 dp_last = 0;
+#endif
     MSG_STATE = 0;
     s1st_11560();
     w1 = (u32 *)x003_window_se(M_W(m, 0xBC), M_W(m, 0xC0), M_W(m, 0xD4), M_W(m, 0xD8), 0);
@@ -3073,6 +3080,12 @@ ORIG(0x0608C470) s32 x032_menu_run(u8 *m, s32 sel, u32 cb)
                 if (cb) CALLF(cb, void, (s32))(sel);
                 changed = 0;
             }
+#if OPT_DOUBLE_PRESS_SELECT
+            if (dp_hit(PAD_EDGE, VBLANKS, &dp_stamp, &dp_last, sel)) {
+                s1st_sound(0x201);
+                st = 1;
+            } else
+#endif
             if (x032_input(m, &sel, &changed, 0, 0) == 1) st = 1;
         }
         s1st_frame_wait(1);

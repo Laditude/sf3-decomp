@@ -852,6 +852,18 @@
 #define OPT_FIX_PRICE_FIELD 0
 #endif
 
+/* DOUBLE_PRESS_SELECT (the owner, 13 Dec 2026: "when a user is on a 4-part menu (eg shop, priest, hq, etc), pressing the same direction twice
+ * within a short window will select that menu option"; window "1/3 is good", scope "yes, all 4-part menus"): in the four-icon menus' icon
+ * pick (mode 0; not the spell level picker) a fresh press of a direction (1ST's pad edge word 0x060214B0, so holding never selects) that is
+ * the same direction as the previous fresh press, within 20 V-blanks (one third of a second; 1ST's V-blank count 0x060214CC) of it, while
+ * the cursor is on that icon, confirms as the confirm button does (sound 0x201, the icon returned). The first press moves the cursor as
+ * before. The menu loops: X021 x021_icon_menu (the town menus), X011 x011_icon_menu (the battle menus), X032 x032_menu_run (the save and
+ * file menus; S3's and the Premium Disc's). double_press.h; docs/ENGINE_NOTES.md "The icon menu". Off, the four modules are byte-identical.
+ * Catalog tweaks/ease-of-use/double-press-select */
+#ifndef OPT_DOUBLE_PRESS_SELECT
+#define OPT_DOUBLE_PRESS_SELECT 0
+#endif
+
 /* X045 0x060A01B0 (x045_model_208D): a combat voice's second number (the scene hold) was read from the next clip's row
  * for the "other poses" case (models 0x208D and 0x208F: Dark Priest, +5 and +17 frames of hold); with the option from
  * its own row. Catalog voice-timing-fix */

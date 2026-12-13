@@ -3116,6 +3116,7 @@ slot: `SCENE_API.md` 4.3. What the C showed:
   change shows the label (the command's message, the spell's name, level marks and MP, the item's name), the
   description (spells 0x35C + spell, items 0x3A6 + item; the window as wide as the widest of the four) and calls the
   caller's function with the icon. Sounds: 0x200 a move, 0x201 confirm, cancel or the description key.
+  With `DOUBLE_PRESS_SELECT` (`double_press.h`; X021, X011 and both X032 loops, mode 0 only) a fresh press of the same direction (edge word 0x060214B0) within 20 V-blanks (one third of a second) while the cursor is on that icon confirms like the confirm button (0x201); the state is two locals of the loop.
 - **The command menu** (export 18): attack, magic, item and special (messages 0x4E-0x51; images 0x0606C1D8),
   starting on the icon the caller gives; special 1-4 replaces the fourth icon (images 0x0606CA22, 0x300 bytes a row)
   and its message (0x52-0x55). The first argument (the unit) is unused. The map menu (export 21; messages 0x46-0x49),

@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "double-press-select",
+  "kind": "mod",
+  "status": "available",
+  "order": 50,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "DOUBLE_PRESS_SELECT"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "DOUBLE_PRESS_SELECT"
+  ],
+  "x-type": "Interface",
+  "x-decided": "13 Dec 2026 (the owner): \"Can we also build a tweak that does the following - when a user is on a 4-part menu (eg shop, priest, hq, etc), pressing the same direction twice within a short window will select that menu option.\" Asked for the window and the scope: \"sure, 1/3 is good\" (one third of a second) and \"yes, all 4-part menus\" (town menus and battle menus alike).",
+  "x-built": "13 Dec 2026 (branch r4-config): engine switch DOUBLE_PRESS_SELECT (decomp/include/options.h, double_press.h dp_hit). The four-icon menus' loops, mode 0 only (the spell level picker is untouched): X021 x021_icon_menu (the town menus), X011 x011_icon_menu (the battle menus), X032 x032_menu_run (the save and file menus; S3's and the Premium Disc's own copy). Each frame before the pad is read: a fresh press of a direction (1ST's pad edge word 0x060214B0, so a held direction never selects) equal to the previous fresh press, within 20 V-blanks (one third of a second at 60 a second; 1ST's V-blank count 0x060214CC), with the cursor already on that icon, confirms as the confirm button does (sound 0x201, the icon returned); any other direction or a later press starts again. The state is two locals of the loop (no RAM). Each loop grows by 116 bytes (compiled alone: X021 and X011 676 -> 792 bytes, X032 504 -> 620). Off byte-identical. In no preset and no template (off by default, as the other Tweaks). Not yet seen in the emulator or on the PC build (queued)."
+}

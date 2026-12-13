@@ -19,6 +19,7 @@
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: a unit's spell slot k (SS_ID, SS_LV); the menu's four boxes are slots 0-3 until phase 2 */
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
+#include "double_press.h" /* OPT_DOUBLE_PRESS_SELECT: dp_hit, the four-icon menus' double press */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -64,6 +65,8 @@
 #define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state: +0x104.. the button masks */
 #define PAD_PRESSED         (*(s16 *)0x060214AE)
 #define PAD_REPEAT          (*(s16 *)0x060214B4)                   /* pressed, repeating while held */
+#define PAD_EDGE            (*(u16 *)0x060214B0)   /* newly down this frame (double_press.h) */
+#define VBLANKS             (*(u32 *)0x060214CC)   /* 1ST's V-blank count */
 
 /* X021's own data (module variables through plain pointers: decomp/README.md) */
 #define LAST_DIR            (*(s32 *)0x0606D90C)    /* the icon the pad last moved to (0 up, 1 left, 2 right, 3 down) */
@@ -146,6 +149,10 @@ ORIG(0x060680E4) s32 x021_icon_menu(u8 *m, s32 sel, u32 cb)
 {
     u32 *w1, *w2;
     s32 st = 2, changed, k;
+#if OPT_DOUBLE_PRESS_SELECT
+    u32 dp_stamp = 0;
+    u32 dp_last = 0;
+#endif
     u8 *c;
     LAST_DIR = 0;
     MSG_STATE = 0;
@@ -190,6 +197,12 @@ ORIG(0x060680E4) s32 x021_icon_menu(u8 *m, s32 sel, u32 cb)
                 if (cb) CALLF(cb, void, (s32))(sel);
                 changed = 0;
             }
+#if OPT_DOUBLE_PRESS_SELECT
+            if (dp_hit(PAD_EDGE, VBLANKS, &dp_stamp, &dp_last, sel)) {
+                s1st_sound(0x201);
+                st = 1;
+            } else
+#endif
             if (x021_input(m, &sel, &changed, 0, 0) == 1) st = 1;
         }
         s1st_frame_wait(1);
