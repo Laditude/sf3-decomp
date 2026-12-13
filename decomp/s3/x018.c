@@ -1641,8 +1641,21 @@ ORIG(0x060895C8) s32 x018_options(void)
                 }
             }
         }
+#ifdef PLATFORM_PC
+        /* (13 Dec 2026, the owner: closing the options with B, every slider glitched for a frame or two) the sliders' images
+         * freed only once the window's last list is drawn: the list the frame wait above made (all the sliders' sprites, on
+         * TRACK_VRAM / KNOB_VRAM) is drawn from the next V-blank-in, and on the PC the code after B (instant loads, the CPU
+         * budget) runs before VDP1's memory is taken for it, so a texture laid out in the freed blocks showed in every slider.
+         * The frame task off first (it would touch the knobs' freed elements), the window closed, one frame (its list has no
+         * slider), then the images freed (x018_bars_free removes the task again: harmless). The Saturn's order is the disc's */
+        s1st_task_remove(BARS_TASK);
+        x003_window_close_se(win);
+        s1st_frame_wait(1);
+        x018_bars_free();
+#else
         x018_bars_free();
         x003_window_close_se(win);
+#endif
         if (!test) return 0;
         x018_sound_test();
     }
