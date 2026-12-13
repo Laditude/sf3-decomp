@@ -31,6 +31,15 @@
 #define E58_A_TEX       MEMS32(0x0604FBFC)          /* the 8 x 8 texture's handle */
 #define E58_B_TEX       MEMS16(0x06050920)          /* the grid's texture */
 #define E58_TAB         ((s16 (*)[2])0x0604ED44)    /* per grid point: a wave height */
+/* the near side model's colour table in VDP1's memory (its +76). While the grid rises there is no near side model (stages 1-2 of
+ * e58_main_task): the Saturn then reads its BIOS's word at 0x4C, 0x2000, and the colours go to 0x25C10000; on the PC that word is
+ * 0 and they went over the start of the drawing list, and nothing VDP1 draws showed for the rest of the summon (found 13 Dec 2026
+ * in SF3PC's recorded game story_ch7). The PC takes the table x014_model_load gives the near side, the creature's a moment later */
+#ifdef PLATFORM_PC
+#define E58_PAL_SLOT    (EF_SIDE0 ? FU16(EF_SIDE0, 76) : 0xFE00)
+#else
+#define E58_PAL_SLOT    FU16(EF_SIDE0, 76)
+#endif
 
 /* the model's object callback (fx_tree_skin's): each quad's first point through the matrix; deeper than E58_THRESH the
  * quad is given sort 0xC6, the texture E58_SKIN_TEX, atr 0x14AC, colour 0 and direction 2 */
@@ -288,8 +297,8 @@ ORIG(0x0604BF84) void e58_grid_step(void)
         pal[i][2] = ramp[i];
         pal[i][3] = ramp[i];
     }
-    sgl_scu_copy(0x25C00000 + FU16(EF_SIDE0, 76) * 8, (u32)pal, 0x100);
-    s1st_16CE6_(FU16(EF_SIDE0, 76));
+    sgl_scu_copy(0x25C00000 + E58_PAL_SLOT * 8, (u32)pal, 0x100);
+    s1st_16CE6_(E58_PAL_SLOT);
     s1st_15620();
     sgl_translate(E58_DIR[0], E58_DIR[1], E58_DIR[2]);
     sgl_matrix_apply(dir, w);

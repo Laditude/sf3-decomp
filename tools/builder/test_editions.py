@@ -46,8 +46,11 @@ assert len(on) < len(catalog.default_on(cat, d)) // 2, (len(on), len(catalog.def
 env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}, 'include_planned': True}
 p = catalog.plan(cat, {'template': 'base-edition', 'enabled': []}, env)
 assert p['template'] == 'base-edition' and 'weapon-xp' not in p['on'] and 'fix-cd-stall' in p['on'], 'the plan follows the template'
-# BE3 (the owner, 11 Dec): the Synchronology and Elbesem's Light are in; Unification's features are out (the four read: none is needed to run)
-assert 'chronological-cut' in on and 'elbesems-light' in on and 'elbesems-light' not in b['starts_off']
+# BE3 (the owner, 11 Dec): the Synchronology is in; Unification's features are out (the four read: none is needed to run)
+assert 'chronological-cut' in on
+# BE1 (the owner, 13 Dec 2026, "Off in base"; on 11 Dec they were in): start off in Base, on in the Definitive
+for out in ('elbesems-light', 'faster-auto-cursor', 'colour-blind-colours', 'barrel-specials', 'b-enters-doors'):
+    assert out not in on and out in b['starts_off'] and out in catalog.default_on(cat, d), out
 for out in ('leaders-speak', 'pd-friendship-rates', 'soft-reset-reload', 'janes-integration'):
     assert out not in on and out in b['starts_off'], out
 for need in ('unified-save', 'jane-pd-data', 'pd-specials', 'new-opening-menu'): assert need in on, need

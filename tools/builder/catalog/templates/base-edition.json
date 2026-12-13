@@ -106,7 +106,10 @@
     "battle-preparation",
     "free-zoom",
     "barrel-specials",
-    "b-enters-doors"
+    "b-enters-doors",
+    "elbesems-light",
+    "faster-auto-cursor",
+    "colour-blind-colours"
   ],
   "includes": [],
   "defaults": [
