@@ -51,7 +51,8 @@ const pcGameFlag = r => {
 };
 const gameFlag = r => (isPC() ? pcGameFlag(r) : !!r.game);
 // the rows of this platform: the PC's own rows only on PC, the Saturn's (`saturn_only`: the four sound rows the PC's volume sliders cover) only there
-const rowsHere = () => cfg().rows.filter(r => (isPC() ? !r.saturn_only : !r.pc_only));
+// (14 Dec 2026) a developer item's row only with "Show developer items" on, as in the Mods tree
+const rowsHere = () => cfg().rows.filter(r => (isPC() ? !r.saturn_only : !r.pc_only) && !(itemOf(r) && itemOf(r).developer && !store.showDeveloper()));
 // a list's choices here: `pc_n` the PC's (Sound Channel without Mute, which Master Volume covers)
 const nOf = r => (isPC() && r.pc_n) || r.n;
 // (12 Dec 2026) an own row of an item that is off (a scenario's colour with Scenario Colours off): shown greyed, its value kept
