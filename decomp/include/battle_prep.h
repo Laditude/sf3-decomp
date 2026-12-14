@@ -149,8 +149,17 @@ typedef struct {
  * the fronts 3 and 4, 0 (bank_key_record) and the monsters' bit 7). So the mark means "joined since the last battle's
  * deployment", when the remembered force (the nibbles' reserve bits: force_write, X012's leftovers) was last saved; bprep.c
  * force_read fills the room its opening choice leaves with them. A character already in a battle group (+0x98 not 0, a guest
- * on the field) is left unmarked. Not 1-4 (the tables), below 0x80 */
+ * on the field) is left unmarked while the battle's fight runs (BPREP_LIVE below), as the mark would take them out of their
+ * group's turns. Not 1-4 (the tables), below 0x80.
+ * (14 Dec 2026, R5 check 7, S1 battle 3: Hayward) +0x98 keeps the last deployment's group until the next one, so before then it
+ * was no sign of a guest on the field: Hayward, battle 2's guest, joins in its victory scene (header slot 9, after the result)
+ * with +0x98 1 and went unmarked; so did anyone joining in a field scene or a battle's opening whose +0x98 a past battle left */
 #define BPREP_JOINED        0x7F
+/* (14 Dec 2026) X007 writes this in BPREP_PICKS's first word while a battle's fight runs: from the map's fade-in after the
+ * deployment (X012 has read the pick list then; a resumed battle the same) to the battle's result (x007_battle's done:,
+ * before the victory, defeat and egress scenes); X002 clears it at a field scene's load. x002_force_join leaves a guest on the
+ * field unmarked only then */
+#define BPREP_LIVE          0x424C          /* 'BL' */
 
 /* The battles that have an entry in a scenario's lock table (tools/decomp/bprep_build.py _locks; the builder stops when one is
  * missing here): X002 reads the overlay for these whatever the counts, as the locks can add a member who fights or lower the

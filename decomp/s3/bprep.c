@@ -427,7 +427,8 @@ static void show(s32 grid)
 /* until GFS is done with the file's last read (registry_monsters.h mon_file_idle): 1ST counts a read done once the bytes
  * are in, before GFS's handle is idle, and a read of the same file queued then stays at its first state for good (the CD
  * error screen after 300 frames: ENGINE_NOTES "1ST's load job counts a read done"); X007 has just read this file's first
- * part */
+ * part. Only after a read with an address: a read-ahead's handle (1ST's part read with none, GFS access state 2) stays busy
+ * until a read takes its sectors (battle_back) */
 static void file_idle(s32 id)
 {
     const u32 *s = LOAD_SLOTS;
@@ -1831,7 +1832,13 @@ static s32 front_run(u32 bank, s32 file)       /* 0: no screen (nothing outside 
  * 0x002E0000 (ITEM_CG and the backdrop's scratch: S3's DAIDAI.MPD, battle 90, ends at 0x002F3858), as x007_battle read
  * it after the backdrop; X012 is X007's to read again (the overlay lies in it). The map's chunk directory (file 0x2000:
  * 32 x {address, size}, the file ends with the last chunk; tools/data/mpd.py) gives its end. The debug flag 0x120 moves the
- * backdrop's buffers (0x060A0000, 0x00270000), as in X014 */
+ * backdrop's buffers (0x060A0000, 0x00270000), as in X014.
+ * (14 Dec 2026, R5 check 6: the battle never started after the screen) BTLENKEI.DAT's handle is waited for BEFORE 63, not
+ * between 63 and 64: 63 starts a read-ahead of the entry into the CD buffer (1ST's part read with no address: GFS
+ * fs_prefetch_start, access state 2), and such a handle is idle only once 64's read has taken its sectors out of the buffer
+ * (fs_serve_one: server state 4 and the transfer count 0), so a wait there never ended (the read-ahead's handle at +4 2, +8 1,
+ * +0x5C 4 for 10,000 frames). The original's x007_battle runs 64 after 63 with no wait; the wait before 63 keeps what it was
+ * for: 63's read-ahead start refuses a handle that is not idle (ENGINE_NOTES "Two reads of one file in a row") */
 #define X014_SLOT(k)        (0x06088000 + 12 * (k))
 #define MAP_DIR             ((const u32 *)0x00292000)
 static void battle_back(void)
@@ -1842,11 +1849,11 @@ static void battle_back(void)
     for (i = 0; i < 32; i++)
         if (MAP_DIR[2 * i + 1] && (e = MAP_DIR[2 * i] + MAP_DIR[2 * i + 1]) > end) end = e;
     s1st_load_file(0x1D0, 0x06088000);
+    file_idle(0x22);                    /* (x007_battle's 64 read BTLENKEI.DAT last; 63 below starts a read-ahead of it) */
     CALLF(X014_SLOT(63), s32, (s32))(CALLF(X014_SLOT(62), s32, (s32))(MEMS16(GS + 26)));
     s1st_load_file(0x1CF, 0x06080000);
     s1st_load_file(0x1D1, 0x0609D800);
     s1st_load_wait();
-    file_idle(0x22);                    /* (63 queued BTLENKEI.DAT's entry; 64 reads it again now) */
     CALLF(X014_SLOT(64), void, (void))();
     if (end > ITEM_CG) s1st_load_file(MEMS16(row + 10), 0x00290000);
 }
