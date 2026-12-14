@@ -8395,3 +8395,12 @@ gives the code block's use.
   request in the queue; 18 V-blanks on it lets the request go (its stop or read ends the dong at level 1, 47 dB down). Effects (their
   queue is taken first) go on meanwhile. Sound RAM 0xA4F4-0xA4FB is in the driver's area-list room next to Unbroken Music's 0xA4F0-0xA4F3
   (zero in every state, read by nothing else, cleared by the start-up).
+- **Measured (em14, r16e_sat; D:\SF3PC\scratch\r5\em14\emb\levels.md, trace\loads4_*.txt).** At switch 3 (no buttons once the
+  emblem is up) the request comes 3 V-blanks after the emblem and is held 16 V-blanks; the dong falls -28 -> -77 dBFS over them
+  (largest fall between two 10 ms windows 12.0 dB; as built before, 33.9 dB within 10 ms: the cut). *The side effect:* 1ST's read
+  records are served in the order they are queued (0x06024400, 16 of 32 bytes, LOAD_INDEX). Before, the song's SEQ read (file 0xAB
+  to 0x25A6A800) was queued 3 V-blanks after the emblem, ahead of the battle's module set (files 0x1CA-0x1D1, queued the same
+  frame as the held request), so the song started 49 V-blanks after the emblem; held, the read is queued after the six module
+  reads and the song starts 184 V-blanks after it (2.25 s later). The scene's last read ends about 0.3 s later. Switches 1 and 2
+  with no button: the next song comes after the dong's end (no hold), the dong's curve as before (mean difference 0.1-1.4 dB a
+  V-blank); with the run's skips (the emblem ended early) the request was held there too (4-16 V-blanks).
