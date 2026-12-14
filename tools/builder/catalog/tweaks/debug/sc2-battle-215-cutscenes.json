@@ -11,5 +11,6 @@
     "type": "project",
     "item": "debug-function",
     "default_on": false
-  }
+  },
+  "x-decided-dh1r": "14 Dec 2026 (the owner, round 101 DH1r, \"A)\"): battle 215's cutscene buttons and the hero rename on Continue get no Debug Hotkeys rows."
 }

@@ -18,6 +18,7 @@
     "tp-show-high-hp"
   ],
   "x-decided": "12 Nov 2026 (the user, item sheet): keep the bar, hide only the numbers; bosses and ordinary enemies; the combat-scene HUD too; allies and guests shown normally.",
+  "x-decided-cm1": "14 Dec 2026 (the owner, round 101 CM1, chat and their Config Group table, verbatim in answers_101.md): \"We can keep that [the Mods page] for System/Bugfixes/Unification/Sync mods, but everything else should be in the config.\" This item has a Config page row: Difficulty > Combat (tools/builder/data/config_rows.json).",
   "discs": [
     "S3"
   ],

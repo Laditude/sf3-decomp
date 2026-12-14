@@ -112,7 +112,8 @@
     "b-enters-doors",
     "elbesems-light",
     "faster-auto-cursor",
-    "colour-blind-colours"
+    "colour-blind-colours",
+    "death-fade"
   ],
   "includes": [],
   "defaults": [
@@ -121,7 +122,8 @@
     "film-opening-s2",
     "film-opening-s3",
     "film-logo-s3",
-    "film-ending-s3"
+    "film-ending-s3",
+    "intro-once"
   ],
   "targets": [
     "none",

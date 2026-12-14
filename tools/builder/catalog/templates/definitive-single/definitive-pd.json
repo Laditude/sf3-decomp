@@ -30,7 +30,9 @@
   "includes": [
     "pd-text"
   ],
-  "defaults": [],
+  "defaults": [
+    "intro-once"
+  ],
   "recipe": "definitive-pd",
   "output_name": "SF3Sync Definitive Standalone (Premium Disc)",
   "limits": [

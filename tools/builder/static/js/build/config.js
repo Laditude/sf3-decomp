@@ -51,7 +51,11 @@ const pcGameFlag = r => {
 };
 const gameFlag = r => (isPC() ? pcGameFlag(r) : !!r.game);
 // the rows of this platform: the PC's own rows only on PC, the Saturn's (`saturn_only`: the four sound rows the PC's volume sliders cover) only there
-const rowsHere = () => cfg().rows.filter(r => (isPC() ? !r.saturn_only : !r.pc_only));
+// (14 Dec 2026) a developer item's row only with "Show developer items" on, as in the Mods tree
+// (14 Dec 2026) "Show in Mods" only for an item the Mods tree shows: an item with a Config row is there only in System or Sync, or while In development
+// (build/mods.js onConfig); the Menu items are hidden there
+const inModsTree = m => !m.hidden && (['System', 'Sync'].includes((m.category || [])[0]) || m.status === 'planned');
+const rowsHere = () => cfg().rows.filter(r => (isPC() ? !r.saturn_only : !r.pc_only) && !(itemOf(r) && itemOf(r).developer && !store.showDeveloper()));
 // a list's choices here: `pc_n` the PC's (Sound Channel without Mute, which Master Volume covers)
 const nOf = r => (isPC() && r.pc_n) || r.n;
 // (12 Dec 2026) an own row of an item that is off (a scenario's colour with Scenario Colours off): shown greyed, its value kept
@@ -385,7 +389,7 @@ export function mountConfig(page) {
       previewOnly(r) ? h('div', { class: 'dp' }, T(t('ui.config.b_preview'), 'c-d')) : null,
       def ? h('div', { class: 'dp' }, T(def, 'c-d')) : null,
       h('div', { class: 'dh' }, T(t('ui.config.h_from'), 'c-h')),
-      m ? h('div', { class: 'dp' }, T(m.name, 'c-w'), ' ', h('a', { class: 'txb', href: '#build/mods/' + m.id, onclick: () => store.select({ type: 'item', id: m.id }) }, T(t('ui.config.show_in_mods'), 'c-y')))
+      m ? h('div', { class: 'dp' }, T(m.name, 'c-w'), inModsTree(m) ? [' ', h('a', { class: 'txb', href: '#build/mods/' + m.id, onclick: () => store.select({ type: 'item', id: m.id }) }, T(t('ui.config.show_in_mods'), 'c-y'))] : null)
         : h('div', { class: 'dp' }, T(r.kind === 'pc' ? t('ui.config.from_pc') : r.kind === 'own' ? t('ui.config.from_own') : t('ui.config.from_preset'), 'c-w')),
       h('div', { class: 'dp pos' }, T(t('ui.config.b_pos', { group: groupName(r.group), n: idx, total: shownRows.length }), 'c-d')));
   }
