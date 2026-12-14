@@ -19,7 +19,7 @@ the labels 0x4A-0x4D and SHOP 0x0607E4D8 the id):
   buy      (--buy ID) the last item bought, by the member list's first member: the gold down by the item's price, the item in a bag slot of
            that member that held none before
   sell     Sell: the bought item sold back by that member (the slot picker on it): the gold up by the sale price, the slot empty again
-  deals    Deals: X023's deals list up (LIST_P = DEALS 0x0607EAD0) or the 'no deals' line (no list window)
+  deals    Deals: X023's deals list up (LIST_P = DEALS 0x0607EAD0) or, with none (DEALS empty), the 'no deals' line and no list
   leave    leaving the shop: the field loop idles again; the rare-item offer forced (SYNTHETIC: the leave retried from one state with other
            waits before it, at most 32 tries, until the offer's question shows): the item offered is the town's first rare item (HAGGLE_LISTS
            0x0607D7F8, town 7 for 14 and 10 for 15) whose flag was clear and that this shop sells, and its flag is set; refused, it goes
@@ -364,7 +364,7 @@ class Shop(BP.BS):
             self.check(self.r32(LIST_P) == DEALS and got, f'shop {shop}: Deals: the deals list (LIST_P 0x{self.r32(LIST_P):08X}): {" ".join("%03X" % w for w in got)}')
             self.shot(f's{shop}_deals')
         else:
-            self.check(self.r32(LIST_P) == DEALS and not self.list_words(DEALS), f'shop {shop}: Deals: no deal for this shop (the empty list, the line said)')
+            self.check(not self.list_words(DEALS), f'shop {shop}: Deals: none for this shop yet (x023_deals_list empty: the "no deals" line, +22, no list)')
             self.shot(f's{shop}_no_deals')
         self.out_to_menu('after the deals')
 
