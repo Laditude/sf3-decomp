@@ -1032,7 +1032,10 @@ def main():
         if in_battle and not long_battle: continue           # (a battle: its forced wins; a move only after 30,000)
         if a.states and not control:                         # (where the game sat, before the guide's move)
             h.save_state(os.path.join(states, f'stuck_{f}.state'))
-        for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) else set())   # cancel: the field menu closed
+        # cancel: the field menu closed. (14 Dec 2026) only while it is open: with DOOR_B (x008.c, 12 Dec) a cancel press on
+        # the field walks the leader to the nearest exit or door (region word 0 = 16, x008_door_go): sync_r12b's second and
+        # third presses took S1 out of West Saraband's gate (exit 1, 41.8) before the meeting's cell 2
+        for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) and h.read(FIELD_MENU, 1)[0] else set())
         for _ in range(60): step(set())
         ev = next((e for e in events if not e[4] and (e[0], e[1]) == (snap.bank, scene()[0])), None) if control else None
         if ev:                                               # --event: the scene's own step-on event or exit, as the
