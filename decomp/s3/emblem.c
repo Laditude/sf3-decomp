@@ -23,6 +23,19 @@
 #define s1st_fade_wait      CALLF(FN1ST(0x06014090), void, (void))        /* until the fade is over */
 #define s1st_fade_black     CALLF(FN1ST(0x0601423C), void, (s32, s32))    /* (layers, frames) */
 #define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
+#define s1st_sequence       CALLF(FN1ST(0x060141A4), void, (u32, u32))    /* a fade script started (layers, its rows) */
+#define FADE_LEN            MEM16(0x06021940)       /* 1ST's fade: frames in the running step (0: none) */
+#define FADE_SEQ            MEM32(0x06021944)       /*  and its script (0: none) */
+
+/* (the owner's P17, 14 Dec 2026: "We need a fade into the transition emblem, it's a bit sudden at the moment.") The fade-in as a
+ * script of 1ST's fade job, {V-blanks, r, g, b} rows: the colour offset from black to -140 at once, then to -80, -42 and 0 over
+ * 7, 9 and 13 V-blanks (30 in all, EMBLEM_IN). The emblems are dark pictures (mean level 13-29 of 255): a straight fade from
+ * -255 left them black for its first half and lit them in its last 0.15 s (measured on r6a_sat); along this curve their mean
+ * brightness rises evenly, within 4-17 % of a straight line (the approved 320 x 224 pictures) */
+_Static_assert(1 + 7 + 9 + 13 == EMBLEM_IN, "the fade-in script's rows add up to EMBLEM_IN");
+static const s16 fade_in_rows[] = {
+    1, -140, -140, -140,   7, -80, -80, -80,   9, -42, -42, -42,   13, 0, 0, 0,   -1, 1, 0, 0
+};
 #define FRAMES              MEM32(0x060214CC)       /* 1ST's V-blank count */
 #define PAD_HOLD            MEM16(0x060214AC)       /* the buttons held (the chapter banner's skip test) */
 #define LOAD_SLOTS          ((const u32 *)0x060237E4)                     /* 1ST's 8 load slots: {file id, sectors left,
@@ -239,8 +252,9 @@ void emb_main(u32 bank)
 #endif
     if (snd) tune(t);
     t0 = FRAMES;
-    s1st_fade_in(EMBLEM_FADE_MODE, EMBLEM_IN);
-    s1st_fade_wait();                                           /* (EM4 A: no button until the fade-in is over) */
+    s1st_sequence(EMBLEM_FADE_MODE, (u32)fade_in_rows);         /* (the PC's big emblem follows NBG0's colour offset) */
+    while ((FADE_SEQ || FADE_LEN) && FRAMES - t0 < EMBLEM_LIT)  /* (EM4 A: no button until the fade-in is over) */
+        s1st_frame_wait(1);
     while (FRAMES - t0 < EMBLEM_LIT && !(skip = PAD_HOLD)) s1st_frame_wait(1);
     s1st_fade_black(EMBLEM_FADE_MODE, EMBLEM_OUT);
     s1st_fade_wait();
