@@ -52,6 +52,7 @@
   {"key": "snow_freeze", "cat": "battle", "group": "rules", "kind": "feature", "item": "snow-freeze", "game": 0},
   {"key": "barrel_specials", "cat": "battle", "group": "rules", "kind": "feature", "item": "barrel-specials", "game": 0},
   {"key": "tp-bookcase-ordered", "cat": "hq", "group": "hq", "kind": "feature", "item": "tp-bookcase-ordered", "game": 0},
+  {"key": "bookcase-sections", "cat": "hq", "group": "hq", "kind": "feature", "item": "bookcase-sections", "game": 0},
   {"key": "scenario-1-hq-bookcase", "cat": "hq", "group": "hq", "kind": "feature", "item": "scenario-1-hq-bookcase", "game": 0},
   {"key": "hq-bestiary", "cat": "hq", "group": "hq", "kind": "feature", "item": "hq-bestiary", "game": 0},
   {"key": "bestiary-trackers", "cat": "hq", "group": "hq", "kind": "feature", "item": "bestiary-trackers", "game": 0},

@@ -2352,6 +2352,7 @@ ui.config.row.bind_kb.label	Keyboard Bindings
 ui.config.row.bind_pad.help	Remap the controller.
 ui.config.row.bind_pad.label	Controller Bindings
 ui.config.row.blacksmith.help	A four-choice blacksmith (Craft, Reforge, Request, Temper) and a gamble behind his counter.
+ui.config.row.bookcase-sections.help	Sorts the HQ bookcase's records into 11 tabs: heroes, nobility, each army, others, beasts, Vandals and the unknown.
 ui.config.row.bright_s1.help	Scenario 1 default window brightness.
 ui.config.row.bright_s1.label	Scenario 1 Brightness
 ui.config.row.bright_s2.help	Scenario 2 default window brightness.
