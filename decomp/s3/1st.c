@@ -13,6 +13,7 @@
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the wish FPV_STATE off at a soft reset */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: s1st_ss_slot, s1st_ss_list (the accessor's HELPERs) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: s1st_bs_sparkle (the Temper sparkle's HELPER) */
+#include "sync_emblem.h"   /* OPT_SYNC_EMBLEM: the dong's ring and fade (s1st_sound_pump, emb_rings) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -1683,8 +1684,8 @@ static inline __attribute__((always_inline)) void rr_done(u32 rec)
  * for it in the packed build); no_reorder keeps the two in this order, the pump first */
 #define CD_STALL_ORDER      __attribute__((no_reorder))
 static void s1st_load_unstall(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
-#elif defined(PLATFORM_PC) || OPT_UNBROKEN_MUSIC || OPT_UNBROKEN_MUSIC_BATTLE
-#define CD_STALL_ORDER      __attribute__((no_reorder))   /* Unbroken Music's helpers follow the pump in its slot */
+#elif defined(PLATFORM_PC) || OPT_UNBROKEN_MUSIC || OPT_UNBROKEN_MUSIC_BATTLE || OPT_SYNC_EMBLEM
+#define CD_STALL_ORDER      __attribute__((no_reorder))   /* Unbroken Music's helpers (emb_rings) follow the pump in its slot */
 #else
 #define CD_STALL_ORDER
 #endif
@@ -2241,6 +2242,11 @@ s32 um_request(s32 id);                                /* (not built: the calls 
 s32 um_song(s32 id, s32 group, s32 song, s32 bank);
 void um_loaded(s32 arg);
 #endif
+#if OPT_SYNC_EMBLEM && !defined(PLATFORM_PC)
+static s32 emb_rings(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+#else
+#define emb_rings()         0                      /* (the switch off, or the PC: EM12 A, its own black wait) */
+#endif
 #define UM_GO_ON            0xFF                   /* um_loaded's argument's top byte: the map's song goes on (else the id
                                                     * started on player 1); 0 in every load the original queues */
 #define SMPC_IREG(i)        MEM8(0x20100001 + (i) * 2)
@@ -2539,6 +2545,7 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
     }
     switch (id) {
     case 0x00:
+        if (emb_rings()) goto out;                         /* (OPT_SYNC_EMBLEM, EM14 A: the dong faded first) */
         SONG_GOES(0);
         for (i = 0; i <= 1; i++) {
             snd_stop((u8)i);
@@ -2546,6 +2553,7 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
         }
         break;
     case 0xF0:
+        if (emb_rings()) goto out;
         SONG_GOES(0);
         snd_slot_volume(0, 0, 1);
         SND_CUR(0) = -1;
@@ -2698,6 +2706,7 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
         }
         if (SND_CUR(0) == (u32)id)
             break;
+        if (emb_rings()) goto out;                         /* (OPT_SYNC_EMBLEM, EM14 A: the dong faded first) */
 #ifdef PLATFORM_PC
         tone = MEM32(SND_GROUPS + group * 8 + 4);
         if (SONG_READS(tone, group) && SND_CUR(0) != (u32)-1) {
@@ -2752,6 +2761,33 @@ static void s1st_load_unstall(void)
     }
     LOAD_FRAMES = (u16)LOAD_FRAMES;
     LOAD_STOP = 0;
+}
+#endif
+
+#if OPT_SYNC_EMBLEM && !defined(PLATFORM_PC)
+/* (OPT_SYNC_EMBLEM, the owner's EM14 A of 14 Dec 2026: "Fade the dong out over about 0.3 s first"; in the pump's slot after
+ * it) for a music-queue request that would end what slot 0 plays (0x00, 0xF0, a song on slot 0): 1 while the switch emblem's
+ * dong still rings there (sync_emblem.h EMBLEM_RING, 1ST's own id on slot 0 still -1) and its fade is not over, the request
+ * then waiting in the queue; each call sets slot 0's level for the fade's V-blank t from its start (counted from the first
+ * call, EMBLEM_FADE_AT): EMBLEM_VOLUME less 7 levels a V-blank from t + 2, 1 at EMBLEM_FADE (about 2.6 dB a V-blank, set at
+ * the pump's frames, every second V-blank). 0, the ring forgotten, once the fade is over or the dong has ended: the request
+ * is taken as before */
+static s32 emb_rings(void)
+{
+    u32 now = FRAMES, t;
+    if (!EMBLEM_RING)
+        return 0;
+    if (SND_CUR(0) == (u32)-1 && (s32)(EMBLEM_RING - now) > 0) {
+        if (!EMBLEM_FADE_AT)
+            EMBLEM_FADE_AT = now;
+        t = now - EMBLEM_FADE_AT + 2;
+        if (t <= EMBLEM_FADE) {
+            snd_slot_volume(0, EMBLEM_VOLUME - (EMBLEM_VOLUME - 1) / EMBLEM_FADE * t, 0);
+            return 1;
+        }
+    }
+    EMBLEM_RING = 0;
+    return 0;
 }
 #endif
 

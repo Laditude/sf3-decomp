@@ -33,7 +33,8 @@
  * 0x05), written straight into the driver's command queue as 1ST's sound library writes them (1st_sound.c: the library's
  * functions are not kept at their addresses in the relinked 1ST, so the overlay cannot call them). 1ST's state then says that
  * no music group is in (its current id -1, the loaded group and TON none): the next scene's song reads its own TON and SEQ
- * again, stopping slot 0 first (where the dong ends if it still rings), and is never taken for "the same id". No 1ST table
+ * again, stopping slot 0 first (where the dong ends if it still rings: on the Saturn faded first, EM14 A, EMBLEM_RING
+ * below), and is never taken for "the same id". No 1ST table
  * or music id is added. Only the Mute setting silences it (EM6 A: it is not a voice; Mute sets the driver's master volume 0).
  * The PC reads files at once, so the next scene's song would cut the tune as the emblem goes: there the overlay keeps the
  * black until the tune is SONG_RING frames from its end (unless a button ended the emblem), then lets it go as 1ST lets a
@@ -90,6 +91,20 @@
 #define EMBLEM_SEQ_AT       0x25A6A800      /* SEQ bank 3 (a group's SEQ) */
 #define EMBLEM_SEQ_MAX      0x6000
 #define EMBLEM_VOLUME       127             /* slot 0's volume for the tune (the effects' level: the clip keeps the film's level) */
+
+/* The Saturn (the owner, 14 Dec 2026, EM14 A: "Fade the dong out over about 0.3 s first"): when the next scene's music would
+ * stop slot 0 while the dong still rings there (at switch 3, into S1's scene 6, the scene's song 0x1F came 3 V-blanks after
+ * the emblem, 85 V-blanks before the dong's end, and its SEQ read stopped slot 0), 1ST's pump (1st.c emb_rings) lowers slot
+ * 0's level from EMBLEM_VOLUME to 1 over EMBLEM_FADE V-blanks
+ * (driver command 0x05 with no rate, the level set at once at each of the pump's frames: 0.375 dB a level step, 47 dB in
+ * all), the request waiting in the music queue meanwhile; then it is taken as before (its stop or read stops slot 0). A
+ * switch whose dong has ended before the next music is unchanged. The state, in sound RAM's area-list room after Unbroken
+ * Music's (1st.c UM_STATE 0xA4F0, UM_GROUP 0xA4F2; zero in every state, read by nothing else, cleared at the start-up):
+ * EMBLEM_RING the V-blank count (1ST's 0x060214CC) at which the dong ends, set by the overlay as it queues the tune's start
+ * (0 none), and EMBLEM_FADE_AT the fade's first V-blank (0 none yet). Not the PC: it keeps its black wait (EM12 A). */
+#define EMBLEM_RING         MEM32(0x25A0A4F4)
+#define EMBLEM_FADE_AT      MEM32(0x25A0A4F8)
+#define EMBLEM_FADE         18              /* V-blanks: the fade (0.3 s) */
 
 typedef struct {
     u32 magic;                              /* EMBLEM_MAGIC */

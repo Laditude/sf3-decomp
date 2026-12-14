@@ -209,7 +209,10 @@ static void tune(const EmblemTable *t)
     sf3_pc_emblem_tune = 1;
     if (send(CMD_SONG, 0, 3, 0, 3)) sf3_pc_emblem_tune = 0;
 #else
-    send(CMD_SONG, 0, 3, 0, 3);
+    if (!send(CMD_SONG, 0, 3, 0, 3)) {                          /* (EM14 A: 1ST's pump fades it if the next music comes first) */
+        EMBLEM_RING = FRAMES + t->tune_frames;
+        EMBLEM_FADE_AT = 0;
+    }
 #endif
     send(CMD_VOLUME, 0, EMBLEM_VOLUME, 0, 0);
     SND_TONE = (u32)-1;

@@ -8382,3 +8382,16 @@ gives the code block's use.
   black). The fades (1ST 0x06014260 in, 0x0601423C to black, mask 115) act through the colour offset (CLOFEN 0x110 bit 0 for NBG0; CLOFSL
   0x112 bit 0 picks B; COAR-COAB 0x114-0x118, COBR-COBB 0x11A-0x11E, 9-bit signed). SGL's register copy 0x060FFCC0 is put back as the
   overlay leaves, all but the colour offsets (0x110 on), which stay black as 1ST's fade state is.
+- **The dong faded before the next music (EM14 A, 14 Dec 2026, branch em14; the Saturn only).** *What cut it:* at switch 3 (S2 49 -> S1
+  scene 6) the scene asks for song 0x1F 3 V-blanks after the emblem goes; group 12 has no TON (99) but its SEQ is read, and the pump's
+  read path stops slot 0 first (`snd_stop(0)`), 85 V-blanks before the 240-V-blank dong's end (r15_sat, emb_r4_main's state). At switch 1
+  the next song (0x26) comes 87 V-blanks after the dong's end. *The driver's level fade:* command 0x05 (slot, level, rate) moves the
+  player's level (+0x48) one step per `rate` timer-A ticks (`player_fade_tick`, decomp/drv68k lv1_a.c; timer A runs at about 165-176 Hz
+  in Beetle), so even rate 1 takes about 0.75 s from 127 to 0; rate 0 sets the level at once (a target of 0 is ignored). A level step is
+  one TL step on the chip's slots (`player_levels_to_chip`: TL = ~(channel base + level - 128)), 0.375 dB. *The fade:* 1ST's pump runs on
+  odd V-blanks (30 Hz); `emb_rings` (1st.c, in the pump's slot), before 0x00, 0xF0 or a song on slot 0 while the overlay's ring mark
+  (sound RAM 0x25A0A4F4, the dong's end V-blank; 0x25A0A4F8 the fade's start) is ahead and 1ST's slot-0 id is still -1, sets slot 0's
+  level at once to 127 - 7 (t + 2) (t the V-blanks since the first such request: 113, 99, ... 1, about 5.25 dB a pump frame) and keeps the
+  request in the queue; 18 V-blanks on it lets the request go (its stop or read ends the dong at level 1, 47 dB down). Effects (their
+  queue is taken first) go on meanwhile. Sound RAM 0xA4F4-0xA4FB is in the driver's area-list room next to Unbroken Music's 0xA4F0-0xA4F3
+  (zero in every state, read by nothing else, cleared by the start-up).
