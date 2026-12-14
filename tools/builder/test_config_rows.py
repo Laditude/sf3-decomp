@@ -12,9 +12,18 @@ assert not cat.problems, cat.problems
 it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
-assert cats == ['text', 'colours', 'ui', 'camera', 'battle', 'hq', 'ease', 'difficulty', 'sound', 'volume', 'display', 'input', 'preset'], cats      # (12 Dec 2026: the owner's Config sheets, version 3)
-assert len(rows) == 109 and len({r["key"] for r in rows}) == 109      # (CF2, 12 Dec 2026: no "Settings file" row)
+assert cats == ['text', 'colours', 'ui', 'camera', 'battle', 'hq', 'ease', 'difficulty', 'sound', 'volume', 'display', 'input', 'characters', 'mods', 'preset'], cats      # (12 Dec 2026: the owner's Config sheets, version 3; 14 Dec 2026, CM1: Characters and Mods)
+assert len(rows) == 122 and len({r["key"] for r in rows}) == 122      # (CF2, 12 Dec 2026: no "Settings file" row; 14 Dec 2026, CM1: +13)
 
+# (14 Dec 2026, the owner's round 101 CM1) the mods outside System, Bug fixes, Unification and Sync that have a Config row, in the owner's groups
+CM1 = {'rogan-joins-medion': ('characters', 'scn2'), 'blacksmith': ('mods', 'shopkeepers'), 'enemy-criticals': ('difficulty', 'combat'),
+       'hidden-hp': ('difficulty', 'combat'), 'enemy-levelling': ('difficulty', 'combat'), 'items-retain-value': ('ease', 'shopkeepers'),
+       'retail-debug-mode': ('difficulty', 'system'), **{'control-' + x: ('characters', 'npcs') for x in ('domaric', 'domarics-guards', 'donhort', 'kahn', 'melinda', 'rogan')}}
+assert {r['item']: (r['cat'], r['group']) for r in rows if r.get('item') in CM1} == CM1
+assert [W['ui.config.' + k] for k in ('cat.characters', 'cat.mods', 'cat.ease', 'cat.difficulty', 'group.scn2', 'group.npcs', 'group.shopkeepers', 'group.combat', 'group.system')] == \
+    ['Characters', 'Mods', 'Ease of Use', 'Difficulty', 'Scenario 2', 'NPCs', 'Shopkeepers', 'Combat', 'System'], 'the owner\'s names'
+assert not [r for r in rows if r.get('item') == 'ramcart-cache'], 'CG1: the RAM cartridge item stays where it is'
+assert it['control-rogan']['conflicts'] == ['rogan-joins-medion'] and it['rogan-joins-medion']['conflicts'] == ['control-rogan'], 'mutually exclusive, both ways'
 # every row maps to a catalog item (a Features, Menu or Tweaks mod, the same switch as in the Mods tree) or is the PC's own / a Preset row
 for r in rows:
     k = r['key']
@@ -23,7 +32,7 @@ for r in rows:
         m = it.get(r['item'])
         assert m and m['kind'] == 'mod', (k, r['item'])
         assert not r.get('pc_only'), k
-        assert m['category'][0] in ('Features', 'Tweaks') or r['item'] == 'translation' or m['category'] == ['System', 'Config menu'] or r['item'] in ('menu-sky-tint', 'menu-tint-strength', 'scenario-window-colours'), (k, m['category'])
+        assert m['category'][0] in ('Features', 'Tweaks') or r['item'] in CM1 or r['item'] == 'translation' or m['category'] == ['System', 'Config menu'] or r['item'] in ('menu-sky-tint', 'menu-tint-strength', 'scenario-window-colours'), (k, m['category'])
     else:
         assert r['kind'] in ('pc', 'preset', 'own') and 'item' not in r, k
         assert bool(r.get('pc_only')) == (r['kind'] == 'pc'), k
@@ -44,11 +53,11 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 # the owner's sheets (12 Dec 2026, config_menu_items_v3.csv): 106 rows on the PC; the Saturn page has 83 (the PC's own 27 are hidden, the four sound
 # rows the PC leaves out are there: CS3, "keep them on the Saturn")
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 82 and len(rows) - len(sat) == 27
+assert len(sat) == 95 and len(rows) - len(sat) == 27
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [8, 10, 6, 12, 11, 4, 11, 3, 4, 5, 3, 1, 4], by
+assert [by[c] for c in cats] == [8, 10, 6, 12, 11, 4, 12, 7, 4, 5, 3, 1, 7, 1, 4], by
 pc = collections.Counter(r['cat'] for r in rows if not r.get('saturn_only'))
-assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 11, 3, 6, 8, 15, 5, 4], pc
+assert [pc[c] for c in cats] == [10, 10, 6, 12, 11, 4, 12, 7, 6, 8, 15, 5, 7, 1, 4], pc
 assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
 assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
 assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4, 5]])]

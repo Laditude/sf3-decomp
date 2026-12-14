@@ -2247,12 +2247,14 @@ ui.config.b_title	Settings
 ui.config.badge_pc	PC
 ui.config.cat.battle	Battle
 ui.config.cat.camera	Camera/Sky
+ui.config.cat.characters	Characters
 ui.config.cat.colours	Scn Colours
 ui.config.cat.difficulty	Difficulty
 ui.config.cat.display	Display
 ui.config.cat.ease	Ease of Use
 ui.config.cat.hq	HQ/Reserves
 ui.config.cat.input	Controls
+ui.config.cat.mods	Mods
 ui.config.cat.preset	Preset
 ui.config.cat.sound	Sound
 ui.config.cat.text	Text/Windows
@@ -2290,6 +2292,7 @@ ui.config.group.loading	Loading/Speed
 ui.config.group.map_music	Map music
 ui.config.group.messages	Messages
 ui.config.group.mixer	Mixer (PC)
+ui.config.group.npcs	NPCs
 ui.config.group.preparation	Preparation
 ui.config.group.preset	Preset
 ui.config.group.reset	Reset
@@ -2300,6 +2303,7 @@ ui.config.group.scn3	Scenario 3
 ui.config.group.shape	Shape and frame rate
 ui.config.group.shopkeepers	Shopkeepers
 ui.config.group.status	Status screens
+ui.config.group.system	System
 ui.config.group.tests	Tests
 ui.config.group.tint	Tint
 ui.config.group.voices	Voices
@@ -2338,6 +2342,7 @@ ui.config.row.bind_kb.help	Remap the keyboard.
 ui.config.row.bind_kb.label	Keyboard Bindings
 ui.config.row.bind_pad.help	Remap the controller.
 ui.config.row.bind_pad.label	Controller Bindings
+ui.config.row.blacksmith.help	A four-choice blacksmith (Craft, Reforge, Request, Temper) and a gamble behind his counter.
 ui.config.row.bright_s1.help	Scenario 1 default window brightness.
 ui.config.row.bright_s1.label	Scenario 1 Brightness
 ui.config.row.bright_s2.help	Scenario 2 default window brightness.
@@ -2360,6 +2365,12 @@ ui.config.row.colour_s2.label	Scenario 2 Colour
 ui.config.row.colour_s3.help	Scenario 3 default window colour.
 ui.config.row.colour_s3.label	Scenario 3 Colour
 ui.config.row.combat-fade-length.help	The fades into and out of a combat take less time: 50% to 100% of the original length.
+ui.config.row.control-domaric.help	Control Domaric when he deploys alongside your force.
+ui.config.row.control-domarics-guards.help	Control Domaric's Guards when they deploy alongside your force.
+ui.config.row.control-donhort.help	Control Donhort when he fights beside your force.
+ui.config.row.control-kahn.help	Control Kahn when he fights beside your force.
+ui.config.row.control-melinda.help	Control Melinda when she deploys alongside your force.
+ui.config.row.control-rogan.help	Control Rogan when he deploys alongside your force.
 ui.config.row.crt.help	Old-television look.
 ui.config.row.crt.label	CRT Shader
 ui.config.row.crt_str.help	Strength of the CRT effect.
@@ -2373,6 +2384,8 @@ ui.config.row.difficulty.choice.2	Hardest
 ui.config.row.difficulty.choice.3	Insane
 ui.config.row.difficulty.help	Standard (default), Hard, Hardest or Insane.
 ui.config.row.door_b.help	Press B next to a doorway to go through it, without lining up.
+ui.config.row.enemy-criticals.help	Enemies with no specials get Critical Hit, so they can land critical hits and counter.
+ui.config.row.enemy-levelling.help	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
 ui.config.row.enemy_move.help	Speed of enemy units on the map.
 ui.config.row.enemy_status.help	Extra enemy stats with A or C.
 ui.config.row.fast_forward.choice.0	Music
@@ -2398,6 +2411,7 @@ ui.config.row.free_zoom.help	Zoom levels no longer locked to 3 near/normal/far.
 ui.config.row.friend_colours.help	Friendship icons show their level.
 ui.config.row.friend_counter.help	Shows friendship points per pair.
 ui.config.row.haggle_chance.help	How often shops offer rare items.
+ui.config.row.hidden-hp.help	Enemies show ??? for their HP and MP numbers; the bar stays.
 ui.config.row.hp_over_600.help	Shows actual HP when it is high.
 ui.config.row.hq-bestiary.help	A monster book at HQ, read from a bookshelf.
 ui.config.row.int_res.choice.0	1x
@@ -2411,6 +2425,7 @@ ui.config.row.int_res.choice.7	8x
 ui.config.row.int_res.help	Render size, 1x = 320x224.
 ui.config.row.int_res.label	Internal Resolution
 ui.config.row.item-descriptions.help	Shortened item descriptions, with element icons and the curse shown by an icon or a purple name.
+ui.config.row.items-retain-value.help	Items sell for more of their purchase price.
 ui.config.row.magic_range.help	Shows a caster's spell reach.
 ui.config.row.menu-text-pause.choice.0	Off
 ui.config.row.menu-text-pause.choice.1	Story
@@ -2456,6 +2471,8 @@ ui.config.row.reset_all.label	Reset everything to the preset
 ui.config.row.reset_page.help	Puts the rows of the group you came from back to the preset.
 ui.config.row.reset_page.label	Reset this group to the preset
 ui.config.row.resist_icons.help	Elemental icons on resistances.
+ui.config.row.retail-debug-mode.help	Keeps the original game's hidden debug mode in the build: hold B, X and Z on controller 1 or 2 in Gabriel's room to turn it on. For testers, not for playing.
+ui.config.row.rogan-joins-medion.help	If you saved Rogan in Scenario 1, he joins Medion's force when it leaves Saraband.
 ui.config.row.scenario-1-hq-bookcase.help	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
 ui.config.row.scn_colours.help	Enables scenario-specific window options.
 ui.config.row.select_weather.help	Change the weather.
