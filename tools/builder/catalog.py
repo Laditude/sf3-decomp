@@ -1961,6 +1961,9 @@ def plan(cat, sel, env):
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
                        'text': wording.t('msg.plan.guest_character_clash', name=cat.items[GUEST_CHARACTERS[g][0]]['name'], mods=_and().join(who))})
     for g, ctl, who in guest_blocks(cat, on):              # (3 Dec 2026, round 84 DK1) a mod adding the guest as a character blocks its Tweak
+        # (14 Dec 2026, round 101 CM1) a pair an explicit conflict already reports (Control Rogan, Rogan joins Medion's force): one message
+        adders = [i for i in on if g in (cat.items[i].get('guest_characters') or {})]
+        if all(a in cat.items[ctl]['conflicts'] or ctl in cat.items[a]['conflicts'] for a in adders): continue
         issues.append({'level': 'bad', 'item': ctl, 'fix': {'disable': ctl}, 'tech': f'guest_characters {g}: {who} <-> {ctl} (both on)',
                        'text': wording.t('msg.plan.guest_character_block', name=cat.items[ctl]['name'], mods=_and().join(who))})
     fsel = dict(sel, disc_minutes=int((settings.get('film-space') or {}).get('disc') or 80) if 'film-space' in on else 80,
