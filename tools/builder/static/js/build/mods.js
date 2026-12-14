@@ -55,18 +55,22 @@ export function mountMods(page) {
   const onConfig = m => !['System', 'Sync'].includes((m.category || [])[0]) && m.status !== 'planned' && store.configRowItems().includes(m.id);
   const usable = m => m.kind === 'mod' && !m.hidden && !onConfig(m) && !hiddenFilm(m) && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
 
+  // (14 Dec 2026) what the tree can show at the current Show planned setting (no search): the categories' and folders' counts count these
+  const shownNow = m => usable(m) && (showPlanned.checked || m.status !== 'planned' || store.isOn(m.id));
   function sectionNode(name) { return store.catalog.tree.find(n => n.type === 'folder' && n.name === name); }
   function modsIn(children) {
     const out = [];
     (function walk(ch) { for (const c of ch) c.type === 'folder' ? (!(c.developer && !store.showDeveloper()) && walk(c.children)) : out.push(store.catalog.items[c.id]); })(children);
-    return out.filter(usable);
+    return out.filter(shownNow);
   }
 
   // ---- categories
   function renderCats() {
-    const names = [t('ui.mods.all'), ...store.catalog.sections];
     const total = n => n === t('ui.mods.all') ? store.catalog.sections.reduce((a, s) => a + (sectionNode(s) ? modsIn(sectionNode(s).children).length : 0), 0)
       : (sectionNode(n) ? modsIn(sectionNode(n).children).length : 0);
+    // (14 Dec 2026) a section with nothing the tree can show is left out of the list; the category shown falls back to All
+    const names = [t('ui.mods.all'), ...store.catalog.sections.filter(s => total(s) > 0)];
+    if (!names.includes(category)) { category = t('ui.mods.all'); pref.set('category', category); }
     clear(cats, names.map(n => {
       const sel = n === category;
       return h('li', { role: 'option', 'aria-selected': String(sel) }, h('button', {
