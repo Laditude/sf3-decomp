@@ -84,6 +84,10 @@
 extern u32 sf3_pc_song_out;
 /* the picture up (its number + 1, 0 none): the window draws the install's 1280 x 896 one over it (sync_emblem.h) */
 extern u32 sf3_pc_emblem_show;
+/* (14 Dec 2026, the owner's EM13 B: the dong follows the Effects volume) set right before the tune's song start is queued, 0
+ * again when it could not be: the program's sound counts song player 0 as effects from the next song start on it the driver
+ * takes to the one after (SF3PC runtime/audio/sound.cpp emblem_watch) */
+extern u32 sf3_pc_emblem_tune;
 #endif
 
 static u16 saved_regs[VREGS_BYTES / 2];
@@ -175,10 +179,15 @@ static s32 command(u32 word, u32 a, u32 b, u32 c, u32 d)
     return 0;
 }
 
-static void send(u32 word, u32 a, u32 b, u32 c, u32 d)
+/* -> 1: not queued (the library busy or its queue full for CMD_TRIES frames) */
+static s32 send(u32 word, u32 a, u32 b, u32 c, u32 d)
 {
     s32 k;
-    for (k = 0; k < CMD_TRIES && command(word, a, b, c, d); k++) s1st_frame_wait(1);
+    for (k = 0; k < CMD_TRIES; k++) {
+        if (!command(word, a, b, c, d)) return 0;
+        s1st_frame_wait(1);
+    }
+    return 1;
 }
 
 /* the tune read into sound RAM and started: the leaving music stopped first (the fade queued by emb_main has had the picture's
@@ -196,7 +205,12 @@ static void tune(const EmblemTable *t)
     s1st_load_at(EMBLEM_FILE, EMBLEM_SEQ_AT, t->seq_offset, t->seq_bytes);
     SND_LOCK = 1;
     send(CMD_TONE_BANK, 2, 0, 0, 0);
+#ifdef PLATFORM_PC
+    sf3_pc_emblem_tune = 1;
+    if (send(CMD_SONG, 0, 3, 0, 3)) sf3_pc_emblem_tune = 0;
+#else
     send(CMD_SONG, 0, 3, 0, 3);
+#endif
     send(CMD_VOLUME, 0, EMBLEM_VOLUME, 0, 0);
     SND_TONE = (u32)-1;
     SND_GROUP = (u32)-1;
