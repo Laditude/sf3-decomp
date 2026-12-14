@@ -37,7 +37,11 @@
  * or music id is added. Only the Mute setting silences it (EM6 A: it is not a voice; Mute sets the driver's master volume 0).
  * The PC reads files at once, so the next scene's song would cut the tune as the emblem goes: there the overlay keeps the
  * black until the tune is SONG_RING frames from its end (unless a button ended the emblem), then lets it go as 1ST lets a
- * song go (sf3_pc_song_out: the next song's read waits SONG_RING frames, 1st.c), about the time a disc's loads take.
+ * song go (sf3_pc_song_out: the next song's read waits SONG_RING frames, 1st.c), about the time a disc's loads take (the
+ * owner, 14 Dec 2026, EM12 A: keep that wait, about 1.1 s). On the PC the dong follows the Effects volume, not Music (EM13 B):
+ * the overlay sets sf3_pc_emblem_tune right before it queues the song start (0 again when that could not be queued), and the
+ * program's sound counts song player 0 as effects from the song start the driver takes with it set to the next one (SF3PC
+ * runtime/audio/sound.cpp emblem_watch). The waterfall's retry switch shows the emblem too (EM11 A).
  *
  * The PC (EM10 B, 13 Dec 2026: "frames averaged lanczos 4x"): over the same screen the program draws a 1280 x 896 emblem the
  * PC's install made from the player's film (emblem_build.py --pc-out: the full-colour average of each emblem's still frames,
