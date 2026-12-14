@@ -74,6 +74,7 @@ import crash_handlers                                       # noqa: E402
 
 GSP, TABLE, FLAGS, MSG = 0x0602A054, 0x06030260, 0x06030FA0, 0x06023B04
 CHARS, MONS, FIELD_MENU, FIELD = 0x06033BE0, 0x0602BAA0, 0x060304BB, 0x0602A06C
+WINDOWS, WIN_POOL = 0x0603BEC0, 0x0603AF7C                   # X003's window table (12 slots of 56 bytes) and its pool
 EVENTS, UNIT_OBJS, WALK_BLOCKED = 0x06023AB0, 0x0605C5B0, 0x0605B0D8   # X008: the scene's event table (12 bytes each), the
 # units' objects (+8 the facing), the frames the leader's walk has been blocked
 CAMPSEL_ACT_SYNC = 0x30                                      # campsel.h: the list's Synchronology (main's value)
@@ -1032,10 +1033,19 @@ def main():
         if in_battle and not long_battle: continue           # (a battle: its forced wins; a move only after 30,000)
         if a.states and not control:                         # (where the game sat, before the guide's move)
             h.save_state(os.path.join(states, f'stuck_{f}.state'))
-        # cancel: the field menu closed. (14 Dec 2026) only while it is open: with DOOR_B (x008.c, 12 Dec) a cancel press on
-        # the field walks the leader to the nearest exit or door (region word 0 = 16, x008_door_go): sync_r12b's second and
-        # third presses took S1 out of West Saraband's gate (exit 1, 41.8) before the meeting's cell 2
-        for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) and h.read(FIELD_MENU, 1)[0] else set())
+        # cancel: the field menu closed (and the sub-menus the confirm taps opened in it). (14 Dec 2026) only while a menu or
+        # window is up, never on the bare field: with DOOR_B (x008.c, 12 Dec) a cancel press there walks the leader to the
+        # nearest exit or door (region word 0 = 16, x008_door_go); sync_r12b's last presses took S1 out of West Saraband's
+        # gate (exit 1, 41.8) before the meeting's cell 2. The field menu byte alone is 0 in a sub-menu (sync_r12c: the
+        # menu stayed up and no forced move landed): X003's open windows count too (campsel_shots.windows)
+        def menu_up():
+            if h.read(FIELD_MENU, 1)[0]: return True
+            pool = h.r32(WIN_POOL)
+            for k in range(12):
+                w = WINDOWS + 56 * k; v = h.r32(w + 4)
+                if v == w or pool <= v < pool + 255 * 48: return True
+            return False
+        for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) and menu_up() else set())
         for _ in range(60): step(set())
         ev = next((e for e in events if not e[4] and (e[0], e[1]) == (snap.bank, scene()[0])), None) if control else None
         if ev:                                               # --event: the scene's own step-on event or exit, as the
