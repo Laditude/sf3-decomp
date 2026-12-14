@@ -2143,7 +2143,9 @@ def default_on(cat, template):
     un, links = unavailable_for(cat, template), set(LINKS)
     optional = core_for(cat, template, un, links, optional=True)
     core = core_for(cat, template, un, links) + optional
-    on = list(dict.fromkeys(i for i in list(template['includes']) + list(template['defaults']) + core if i in cat.items))
+    # (14 Dec 2026, EM15) a default the template can't take (unavailable_for: e.g. a Synchronology item, multi_campaign, on a single scenario's
+    # campaign) is left out, as plan() leaves it out
+    on = list(dict.fromkeys(i for i in list(template['includes']) + [d for d in template['defaults'] if d not in un] + core if i in cat.items))
     on += [x for x, _ in auto_belongs(cat, on, un)[0] if x not in on]       # (10 Dec 2026, D8) the Menu rows that belong to an item on
     on += [x for x, _ in auto_frameworks(cat, on, un)[0]]       # (23 Nov 2026) the Framework items the items on require
     unmet = unmet_optional(cat, on, optional)                    # (17 Nov 2026: as plan(): off by themselves)
