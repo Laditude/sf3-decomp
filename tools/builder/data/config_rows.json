@@ -112,6 +112,7 @@
   {"key": "mouse", "cat": "input", "group": "bindings", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "toggle", "d": true},
   {"key": "prompts", "cat": "input", "group": "buttons", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "list", "n": 4, "d": 0},
   {"key": "door_b", "cat": "input", "group": "buttons", "kind": "feature", "item": "b-enters-doors", "game": 0},
+  {"key": "double-press-select", "cat": "input", "group": "buttons", "kind": "feature", "item": "double-press-select", "game": 0},
   {"key": "rogan-joins-medion", "cat": "characters", "group": "scn2", "kind": "feature", "item": "rogan-joins-medion", "game": 0},
   {"key": "control-domaric", "cat": "characters", "group": "npcs", "kind": "feature", "item": "control-domaric", "game": 0},
   {"key": "control-domarics-guards", "cat": "characters", "group": "npcs", "kind": "feature", "item": "control-domarics-guards", "game": 0},

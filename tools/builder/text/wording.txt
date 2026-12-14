@@ -2386,6 +2386,7 @@ ui.config.row.difficulty.choice.2	Hardest
 ui.config.row.difficulty.choice.3	Insane
 ui.config.row.difficulty.help	Standard (default), Hard, Hardest or Insane.
 ui.config.row.door_b.help	Press B next to a doorway to go through it, without lining up.
+ui.config.row.double-press-select.help	Press the same direction twice quickly in a four-icon menu to pick that icon.
 ui.config.row.enemy-criticals.help	Enemies with no specials get Critical Hit, so they can land critical hits and counter.
 ui.config.row.enemy-levelling.help	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
 ui.config.row.enemy_move.help	Speed of enemy units on the map.
