@@ -51,6 +51,14 @@ ICON7 = lambda k: 0x0607EFB0 + 28 * k
 PRICE7 = lambda k: 0x0607E510 + 28 * k
 LAST_DIR = 0x0606D90C                                       # X021's icon menu: the direction last chosen (0 up .. 3 down)
 ITEMS = 0x0602D54C                                          # X002's item rows (24 bytes; +0 the price, +2 the kind)
+BANK_ITEM_FIRST, BANK_ITEM_N = 300, 18                      # (banks.h) ids 0x12C-0x13D, S1's and S2's own items: their rows sit apart
+BANK_ITEM_ROWS = 0x0602D38C - BANK_ITEM_N * 24               # (x002_item_row 0x0602BC48: BANK_ITEM_ROWS, X002's relinked code's end)
+
+
+def item_row(item):
+    """the address of ITEM's 24-byte row as x002_item_row finds it (14 Dec 2026: S2's own maps 0x138-0x13D read past S3's table"""
+    i = item & 0x1FF
+    return BANK_ITEM_ROWS + 24 * (i - BANK_ITEM_FIRST) if BANK_ITEM_FIRST <= i < BANK_ITEM_FIRST + BANK_ITEM_N else ITEMS + 24 * i
 FLAGS = 0x06030FA0
 LZSS = 0x06012FF8                                           # 1ST's word-LZSS (tools/port/wlzss.py)
 
@@ -67,6 +75,8 @@ def image_file(cue, name):
 
 
 class Shop(BP.BS):
+    def price(self, item): return self.h.r16(item_row(item))      # (the bank rows too: item_row)
+
     def __init__(self, a):
         super().__init__(a)
         n23, n13 = BANK_FILES[a.tag]
@@ -202,7 +212,7 @@ class Shop(BP.BS):
         for k, w in enumerate(words):
             c.call(LZSS, r32(icons + 4 * (w & 0x1FF)) + 0x002D0000, 0x060F1000)
             icon = bytes(c.read_bytes(0x060F1000, 576))
-            price = struct.unpack('>H', bytes(c.read_bytes(ITEMS + 24 * (w & 0x1FF), 2)))[0]
+            price = struct.unpack('>H', bytes(c.read_bytes(item_row(w), 2)))[0]
             tag = bytearray(tag0)
             v, d = min(price, 999999), []
             for _ in range(5): d.insert(0, v % 10); v //= 10
@@ -383,7 +393,7 @@ class Shop(BP.BS):
             item, fl = self.r32(p + 8 * k), self.r32(p + 8 * k + 4)
             if not item or not fl: return None, town, p
             if self.flag(fl): continue
-            slot = h.read(ITEMS + 24 * (item & 0x1FF) + 2, 1)[0]
+            slot = h.read(item_row(item) + 2, 1)[0]
             weapon = 10 <= slot < 100                      # (x002_equip_slot 0: a weapon; the kind byte, 10-99 the weapons)
             if (not weapon) if mode else weapon: return (item, fl), town, p
         return None, town, p
@@ -415,7 +425,8 @@ class Shop(BP.BS):
             self.check(False, f'shop {shop}: no rare-item offer in 32 leaves')
         else:
             self.say(f'shop {shop}: no rare item left for this shop: the offer can not come')
-        ok = self.pump(lambda: NV.is_idle(h) and not self.question_up(), 2400, 'the field', wait_tap=True)
+        # (14 Dec 2026) the offer's question may still be up when the refusal comes too soon (s12_on, S2 shop 103): refused again
+        ok = self.leave_quietly(2400) or None
         self.check(ok is not None, f'shop {shop}: left: the field loop idles again')
         self.shot(f's{shop}_left')
 
