@@ -292,14 +292,19 @@ class Shop(BP.BS):
         return got
 
     def out_to_menu(self, tag, frames=2400):
-        """questions answered No, lines tapped through, lists closed, until the shop's menu is up again"""
+        """questions answered No, lists closed (cancel), lines tapped through only while no list is up (a confirm on the buy list buys:
+        S2's X1DUIN2 run bought a second item that way), until the shop's menu is up again"""
         h = self.h
         for f in range(frames):
-            if self.menu_up() and not self.picker_up() and h.r32(WIN_LIST) == 0 and h.r32(WIN_D940) == 0 and NV.text_state(h) not in ('typing', 'wait'):
+            lists = self.picker_up() or h.r32(WIN_LIST) != 0 or h.r32(WIN_D940) != 0
+            st = NV.text_state(h)
+            if self.menu_up() and not lists and st not in ('typing', 'wait'):
                 self.run(20); return True
             if self.question_up(): self.tap(self.back, 8); continue
-            st = NV.text_state(h)
-            if st == 'wait': self.tap(self.talk, 4)
+            if lists:
+                if st == 'typing': self.run(1)
+                else: self.tap(self.back, 10)
+            elif st == 'wait': self.tap(self.talk, 4)
             elif st == 'typing': self.run(1, (self.talk,))
             elif f % 120 == 119: self.tap(self.back, 8)
             else: self.run(1)
