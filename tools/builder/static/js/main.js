@@ -36,8 +36,11 @@ function jobChip() {
   c.hidden = false;
   c.className = 'job-chip ' + j.status;
   const m = Math.floor(j.elapsed / 60), s = String(j.elapsed % 60).padStart(2, '0');
-  clear(c, j.status === 'running' ? [h('span', { class: 'spinner' }), t('ui.app.building_minutes_seconds', { minutes: m, seconds: s })] :
-    j.status === 'done' ? [icon('check'), t('ui.app.build_finished')] : [icon('alert'), j.status === 'cancelled' ? t('ui.app.build_stopped') : t('ui.app.build_failed')]);
+  // (14 Dec 2026, R5 acceptance check) a job may name its own chip words in its result, as wording keys (SF3PC's pcapp: the game,
+  // an install, an update); the builder's words otherwise. Before, every PC job read as the game ("Game running" while installing).
+  const k = (j.result && j.result.chip) || {};
+  clear(c, j.status === 'running' ? [h('span', { class: 'spinner' }), t(k.running || 'ui.app.building_minutes_seconds', { minutes: m, seconds: s })] :
+    j.status === 'done' ? [icon('check'), t(k.done || 'ui.app.build_finished')] : [icon('alert'), j.status === 'cancelled' ? t(k.stopped || 'ui.app.build_stopped') : t(k.failed || 'ui.app.build_failed')]);
 }
 
 // (10 Dec 2026, the owner) the application icon: <data folder>/art/app-icon-32.png as the page's icon and app-icon-52.png (26 px at 2x) in the app bar in place of the
