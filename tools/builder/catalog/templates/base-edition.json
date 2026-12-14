@@ -112,7 +112,8 @@
     "b-enters-doors",
     "elbesems-light",
     "faster-auto-cursor",
-    "colour-blind-colours"
+    "colour-blind-colours",
+    "death-fade"
   ],
   "includes": [],
   "defaults": [
