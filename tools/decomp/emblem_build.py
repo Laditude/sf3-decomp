@@ -413,11 +413,15 @@ def tone_bank(samples, pattern):
 
 
 def seq_bank():
-    """the tune's one-song SEQ bank: tone bank 2, program 0, key NOTE_KEY at velocity 127 held NOTE_GATE ticks, the end at SONG_TICKS"""
+    """the tune's one-song SEQ bank: tone bank 2, program 0, key NOTE_KEY at velocity 127 from the song's start, held NOTE_GATE
+    ticks, the end at SONG_TICKS. An event's step is the wait before it: the driver sends an event when its own step has run
+    out (decomp/drv68k lv2_a.c player_tick, lv3.c player_start), so the note has step 0 and the time to the end is on the two
+    bank selects after it (14 Dec 2026, round 3's emulator run: with the note's step 255 the dong came 2.66 s late, after the
+    picture, or not at all when the next scene's song came first)"""
     gate = NOTE_GATE
     if gate >= 0x200 or SONG_TICKS - 255 > 255: sys.exit('the note\'s gate or the song\'s length needs prefixes')
-    data = bytes([0xB0, 0x20, 2, 0, 0xC0, 0, 0, 0x00 | (0x40 if gate & 0x100 else 0), NOTE_KEY, 127, gate & 0xFF, 255,
-                  0xB0, 0x20, 2, SONG_TICKS - 255, 0x83])
+    data = bytes([0xB0, 0x20, 2, 0, 0xC0, 0, 0, 0x00 | (0x40 if gate & 0x100 else 0), NOTE_KEY, 127, gate & 0xFF, 0,
+                  0xB0, 0x20, 2, 255, 0xB0, 0x20, 2, SONG_TICKS - 255, 0x83])
     song = struct.pack('>HHHH', SONG_RES, 1, 16, 8) + struct.pack('>II', 0, SONG_US) + data
     out = struct.pack('>HI', 1, 6) + song
     return out + bytes(-len(out) % 4)
