@@ -1,6 +1,7 @@
 /* The Synchronology's switch emblem (OPT_SYNC_EMBLEM; the owner's design and answers EM1-EM10 of 13 Dec 2026; the research
  * Work/runs/agents/2026-12-13_emblem.md and 2026-12-13_emblem2.md, the build log 2026-12-13_emblem_build.md). At every switch
- * of the Synchronology into another scenario's bank, X002's main loop shows the emblem of the force switched TO, with a 'dong':
+ * of the Synchronology into another scenario's bank (but two: the owner, 14 Dec 2026, P16, below), X002's main loop shows the
+ * emblem of the force switched TO, with a 'dong':
  * bank 1 (Scenario 1, Synbios) the Republic's clover coin, bank 2 (Scenario 2, Medion) the Imperial triangle shield, bank 0
  * (Scenario 3, Julian) the three orbs. Also at the cut's start (EM5 A: the portal from S3's Gabriel's room into S2's new game,
  * before S2's "Chapter 1" banner), which is a move into another bank in the Synchronology's mode as well. A switch next to a
@@ -50,8 +51,11 @@
  * the program's variable sf3_pc_emblem_show (the picture + 1, 0 none); SF3PC's window draws the large picture over the frame
  * with NBG0's colour offset of that frame, so it fades with the 320 x 224 one beneath it.
  *
- * Timing (the owner, 13 Dec 2026): 0.25 s in, lit until 2.0 s from the start, 0.5 s out (the dong's impact at 1.88 s lands
- * while the emblem is fully lit); any button, pressed or held, ends it from 0.25 s (EM4 A, as the chapter banner: the PAD's held
+ * Not shown (the owner, 14 Dec 2026, P16: "we don't need one for showing Medion on the pier, and having a transition fadeout
+ * during the Synbios/Medion conversation ruins the flow"): at the cut's start (EM5 A reversed) and at the meeting's switch
+ * (SYNC_CUT_S1_MEETING); those two are ordinary scene changes again (x002_main's test).
+ * Timing (the owner, 13 Dec 2026; the fade in 0.5 s since 14 Dec, P17 "a bit sudden"): 0.5 s in, lit until 2.0 s from the start, 0.5 s out (the dong's impact at 1.88 s lands
+ * while the emblem is fully lit); any button, pressed or held, ends it from the fade-in's end, 0.5 s (EM4 A, as the chapter banner: the PAD's held
  * word, checked once the fade-in is over, so no fade is restarted mid-way). Counted in V-blanks (1ST's frame counter). */
 #ifndef SYNC_EMBLEM_H
 #define SYNC_EMBLEM_H
@@ -82,7 +86,7 @@
 #define EMBLEM_CRAM         (0x25F00000 + 2 * 0x100 * EMBLEM_PALETTE)
 #define EMBLEM_FADE_MODE    115             /* the layers the fades act on (X002's own fades: 0x73) */
 
-#define EMBLEM_IN           15              /* V-blanks: the fade in (0.25 s), with the dong */
+#define EMBLEM_IN           30              /* V-blanks: the fade in (0.5 s, as the scene fades; P17, 14 Dec), with the dong */
 #define EMBLEM_LIT          120             /* lit until this many V-blanks from the fade-in's start (2.0 s) */
 #define EMBLEM_OUT          30              /* the fade out (0.5 s) */
 
