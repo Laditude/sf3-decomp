@@ -3873,7 +3873,9 @@ panel (X026's copy of it is X023's, with other places on screen).
   keeps no copy of a list: the last row is (n - 1) / 7, the row's 7 icon and tag records (ICON7, PRICE7) are made
   again on each row change, up and down page the rows, right and left wrap through every item; so the list length is
   limited by the room only (the builder's rule: at most 63 items, 9 rows). Sell, repair, the deals, the offer and the
-  old piece's sale read no shop list; X027's copy of the 41 lists (0x0607CC94) is read only by its unused picker. The
+  old piece's sale read no shop list. X027 keeps its own copy of S3's lists (0x0607CC94, 40 pointers), read by its unused picker and
+  by the Blacksmith's Temper rule (x027_bs_temperable: a weapon one of S3's shop lists sells): the workbook does not change that
+  copy, so Temper still goes by the disc's S3 lists (the owner's question SH6, Work/incoming/shop_room_2026-12-14). The
   owner's workbook (Work/shops/SF3_shop_inventories*.xlsx, the builder setting shop_inventories) gives the lists;
   without it every X023 is as before.
 - **Unused**: X008's icon cursor, its icons' release and the four-icon list (0x0607892C, 0x06078AB0, 0x06078B80),
