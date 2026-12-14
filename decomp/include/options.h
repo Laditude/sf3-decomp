@@ -2016,6 +2016,33 @@
 #define OPT_BOOKCASE_ORDERED 0
 #endif
 
+/* X025 (the HQ bookcase): Bookcase sections, the expanded bookcase's new sections (the owner's bookcase.xlsx, 6 Dec 2026:
+ * Heroes, Nobility, Synbios Army, Republican Army, Medion Army, Imperial Army, Julian Army, Others, Beasts, Vandals,
+ * Unknown). The table's rows (0x06078C24, 198 x 16 bytes) in the sections' order, written over X025's own as data
+ * (bookcase_sections_gen.h, tools/builder/bookcase_sections.py from the player's disc and data/bookcase_sections.csv:
+ * game data, made for each build); x025_section_labels (a HELPER at 0x06078560) draws the sections' labels from
+ * message 0x426 one line a section (data/text/shared_lines.csv bc_sections), each centred in its 28-pixel tab, and the
+ * tab cursor is 22 wide to hold them. The copy, the conditions and the versions are the original's. With BOOKCASE_ORDERED each new section is sorted
+ * by name; without it the sheet's order stays. Catalog bookcase-sections (Quality of life) */
+#ifndef OPT_BOOKCASE_SECTIONS
+#define OPT_BOOKCASE_SECTIONS 0
+#endif
+
+/* (6 Dec 2026, bks2) Scenario 2's HQ bookcase: its own records with its own text, as the original S2 shows them. S2's HQ scenes load
+ * S2's records text (its file 0x2EA, X5JINMEI) and S2's X025 (0x176), which the bank maps to the port's _2T02EA (S2's X5JINMEI made a
+ * field bank of S3's layout for S2's Gabriel, title and ending scenes: its 0x425 on are S3's shared item strings, S2's records are
+ * not in it) and to the engine's X025 (S3's table and message bases): the tabs, labels and records read item names and descriptions.
+ * With the option the S2 bank's build step (tools/decomp/banks_build.py `s2_bookcase_files`, from the player's S2 disc) makes
+ * _S2X025.BIN: the image's X025 with S2's 137 rows (its characters in the unified roster's ids, charmap.py) and -1 rows to the
+ * 198th, and S2's NPC portrait offsets (FACE_OFFS2, 0x0607A5C4); _S2JINM.BIN: the _2T02EA bank's strings to 0x424 and S2's
+ * records' strings at S3's X025 ids (0x425 the name, 0x426 the tabs, 0x427-0x42A the labels, 0x42B / 0x4E6 / 0x535 / 0x5F0 /
+ * 0x64E / 0x6AD + n), S2's own n kept; _S2F64J.DAT: S2's FACE64J.DAT (its NPC portraits). The bank swaps X025 and FACE64J.DAT
+ * (S3's 0xD1, which only X025 reads) for them and maps S2's 0x2EA to _S2JINM.BIN (only the records' handlers load it). In C: the
+ * copy (x025_bookcase) ends at a row whose portrait is -1. Catalog s2-bookcase-fix (Core > Port fixes) */
+#ifndef OPT_FIX_S2_BOOKCASE
+#define OPT_FIX_S2_BOOKCASE 0
+#endif
+
 /* X003 0x060392F0 (x003_open) and 0x060398B4 (x003_expand), and the description sites (banks.h BANK_ITEM_DESC_MSG: X011,
  * X017, X021, X023, X026, X027, X032 and the PD's X032): Weapon rank. A weapon's description (its item row, X002 export
  * 41: type 10-99) shows the weapon's attack rank (+8) and spell rank (+9) as letters, "(A/B)": rank 1 C, 2 B, 3 A, 4 S

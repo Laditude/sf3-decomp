@@ -45,6 +45,12 @@
 #define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24: the text style back to the default */
 #define x003_number_style   CALLF(0x06036950, void, (s32))         /* export 28: 0x0603C608 (default 0) */
 #define x003_msg_size       CALLF(0x06036968, void, (s32, s32 *, s32 *))   /* export 30: a message's width, height */
+#define x003_msg_width      CALLF(0x0603695C, s32, (u32))          /* export 29: a message's width (it expands the
+                                                                      message into the code buffer from 0, 0-ended) */
+#define x003_print_codes    CALLF(0x060368B4, void, (s16 *, u32, s32, s32))   /* export 15: codes (0-ended) at (x, y) */
+#define TEXT_CODES          ((s16 *)0x0603C660)     /* X003's code buffer */
+#define FONT_WIDTH(c)       MEMS16(MEM32(0x00200000) + ((c) - 32) * 26)   /* a character's advance in the loaded bank's
+                                                                      font (as x003_char) */
 #define x003_export32       CALLF(0x06036980, u32, (u32, s32, s32, s32, s32))   /* a window's cursor (window, kind,
                                                                       w, h, 0) */
 #define x003_export33       CALLF(0x0603698C, void, (u32, s32, s32, s32))   /* its place (record, x, y, z) */
@@ -98,6 +104,18 @@
 #define BOOKCASE_SORT()     ((void)0)
 #endif
 
+/* Bookcase sections (options.h OPT_BOOKCASE_SECTIONS): the 198 rows in the new sections' order over the table (data, no
+ * function's text), from bookcase_sections_gen.h (tools/builder/bookcase_sections.py: the player's disc's rows, game data
+ * made for each build; no file, the original's table). x025_section_labels draws the labels (from x025_page_draw),
+ * x025_bookcase places the wider tab cursor */
+#if OPT_BOOKCASE_SECTIONS && defined(__has_include)
+#if __has_include("bookcase_sections_gen.h")
+DATA_AT(0x06078C24) const u8 x025_sections_rows[198 * 16] = {
+#include "bookcase_sections_gen.h"
+};
+#endif
+#endif
+
 ORIG(0x0607800C) s32 x025_section(void);
 ORIG(0x060785E0) void x025_page_draw(void);
 ORIG(0x060788F4) void x025_close(void);
@@ -141,6 +159,9 @@ ORIG(0x06078058) NO_TABLES void x025_bookcase(void)
     for (k = 0; k <= 15; k++) SECTIONS[k] = -1;
     COUNT = 0;
     for (k = 0; k <= 0xC5; k++, src += 8) {
+#if OPT_FIX_S2_BOOKCASE
+        if (E_ID(src) == -1) break;         /* (S2's bank) the table's end: Scenario 2's 137 rows, then -1 rows (S3's has none) */
+#endif
         if (E_ID(src) == 0x7FFF) {
             SECTIONS[SECTION++] = COUNT;
             continue;
@@ -209,7 +230,11 @@ ORIG(0x06078058) NO_TABLES void x025_bookcase(void)
             }
             x003_style_reset();
         }
+#if OPT_BOOKCASE_SECTIONS
+        if (redraw & 4) x003_export33(TITLE_CURSOR, SECTION * 28 - 1, 0, 6);    /* (sections) 22 wide, on the label's centre */
+#else
         if (redraw & 4) x003_export33(TITLE_CURSOR, SECTION * 28, 0, 6);
+#endif
         s1st_frame_wait(1);
         s1st_11560();
         redraw = 0;
@@ -279,6 +304,30 @@ ORIG(0x06078058) NO_TABLES void x025_bookcase(void)
     x025_close();
 }
 
+#if OPT_BOOKCASE_SECTIONS
+/* (sections) the tabs' labels: message 0x426 one line a section (shared_lines.csv bc_sections), each centred on its tab's
+ * 28 pixels (x 28 k + 10, the cursor's 22 around it) in the font's own widths (as x003_char advances). Export 29
+ * expands the message into the code buffer (0-ended); each line's new-line code (3) is made its end, and export 15
+ * prints it. A HELPER in the dead tail of x025_bookcase's slot (0x06078058, 1,416 bytes; its C 1,280 with
+ * BOOKCASE_ORDERED, 1,288 with FIX_S2_BOOKCASE too: the helper's 128 bytes from 0x06078560 end at the slot's end, so
+ * the two fill it exactly): x025_page_draw's slot (788 bytes, its C 700) can't hold the loop as well */
+HELPER(0x06078560)
+__attribute__((noinline, noclone))
+ORIG(0x06078560) void x025_section_labels(u32 win)
+{
+    s16 *bt = TEXT_CODES, *bs;
+    s32 x = 10, w, c;
+    x003_msg_width(0x426);
+    do {
+        for (bs = bt, w = 0; (c = *bt++) > 3; )
+            w += FONT_WIDTH(c);
+        bt[-1] = 0;
+        x003_print_codes(bs, win, x - (w >> 1), 0);
+        x += 28;
+    } while (c == 3);
+}
+#endif
+
 /* the entry at TOP + CUR: the windows made the first time (the sections, the portrait, the list, the details, the
  * text; X003 export 2), else the text's and the details' cleared; the details' labels 0x427-0x42A and values (E_TITLE,
  * E_INFO1-3), the text (E_TEXT) with its window's height and place fitted to it, the portrait (x025_portrait, made the
@@ -298,11 +347,19 @@ ORIG(0x060785E0) void x025_page_draw(void)
         WIN_MAIN = x003_export2(0xA0, 0xB0, 0x12C, 96, 0);
         if (!WIN_MAIN) return;
         x025_fill_clear();
+#if OPT_BOOKCASE_SECTIONS
+        TITLE_CURSOR = x003_export32(WIN_TITLE, 0, 22, 16, 0);
+#else
         TITLE_CURSOR = x003_export32(WIN_TITLE, 0, 16, 16, 0);
+#endif
         LIST_CURSOR = x003_export32(WIN_LIST, 0, 72, 16, 0);
         x003_style_reset();
+#if OPT_BOOKCASE_SECTIONS
+        x025_section_labels(WIN_TITLE);                /* (sections) the labels, one a tab */
+#else
         x003_number_style(28);
         x003_text_at(0x426, WIN_TITLE, 0, 0);
+#endif
     } else {
         mode = 1;
         x003_export8(WIN_MAIN, 0, 0, *(s16 *)(WIN_MAIN + 8) + 64, *(s16 *)(WIN_MAIN + 10));
@@ -342,6 +399,21 @@ ORIG(0x060785E0) void x025_page_draw(void)
 /* the windows closed (once made) and the portrait's handle freed */
 ORIG(0x060788F4) void x025_close(void)
 {
+    u32 *w __attribute__((unused)) = (u32 *)0x0607AA74;    /* (sections; declared outside the #if) */
+#if OPT_BOOKCASE_SECTIONS
+    /* (sections) the same closes in the same order through one base in a register (WIN_MAIN's word; indexed loads, as
+     * the original): the C fits its own slot (104 bytes), as the packed layout needs, the room it moved the longer C
+     * into (x025_bookcase's tail) holding x025_section_labels */
+    __asm__("" : "+r"(w));
+    if (w[0]) {
+        x003_window_close_se(w[0]);         /* WIN_MAIN */
+        x003_window_close_se(w[1]);         /* WIN_FACE */
+        x003_window_close_se(w[3]);         /* WIN_INFO */
+        x003_window_close_se(w[2]);         /* WIN_LIST */
+        x003_window_close_se(w[4]);         /* WIN_TITLE */
+        w[0] = 0;
+    }
+#else
     if (WIN_MAIN) {
         x003_window_close_se(WIN_MAIN);
         x003_window_close_se(WIN_FACE);
@@ -350,6 +422,7 @@ ORIG(0x060788F4) void x025_close(void)
         x003_window_close_se(WIN_TITLE);
         WIN_MAIN = 0;
     }
+#endif
     if (PORTRAIT[1] != (u32)-1) s1st_text_free(PORTRAIT[1]);
 }
 
