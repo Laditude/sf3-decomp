@@ -7281,6 +7281,27 @@ while it doesn't equal one.
   picture's record stayed at state 1 (slot: 38 sectors left) and 1ST showed "CD READ ERROR!" after 300 frames, S1 passed by
   timing (step 1, with the same two reads, passed everywhere by timing). Waiting until the slot's GFS handle is idle (+4 0)
   first, as `mon_file_idle`, fixes it (bprep.c `file_idle`; the S2 and S3 runs then pass).
+- **A read-ahead's GFS handle is never idle until a read takes its sectors** (code + Beetle state, 14 Dec 2026; R5 check 6, the
+  battle that never started after the preparation screen). 1ST's part read with no address (`s1st_load_cb` with `to` 0: X014
+  export 63, x014_backdrop_queue, BTLENKEI.DAT's 64 KB entry) seeks the file and starts GFS's read-ahead into the CD buffer
+  (`fs_prefetch_start` 0x0601A294: access state +4 = 2, pending +8 = 1) and drops its record; the read with an address (export 64)
+  then takes the sectors (`fs_read_start` on a handle not at 0 starts no new CD read). `fs_serve_one` makes a handle idle (+4 and
+  +8 0) only when `fs_busy_test` holds: server state +0x5C 4 AND the transfer part's count 0, and after a read-ahead the count is
+  the sectors waiting in the buffer, so the handle stays at 2 until the read: in bp6_314's end.state, 10,000 frames on, load slot
+  6 = file 0x22 with 0x20 sectors left, handle +4 2, +8 1, +0x5C 4. So a handle-idle wait (`mon_file_idle`, bprep.c / emblem.c
+  `file_idle`) belongs after a read with an address and before the next read-ahead or read of the file, never between a
+  read-ahead and its read (bprep.c battle_back had one there: fixed 14 Dec 2026). The frame wait the load waits skip while
+  0x06021971 is 0xFF (a fade to black finished) does not stop reads: 1ST's load job runs from SGL's V-blank-out hook
+  (0x0600433C, which `s1st_frame_irq` re-arms every frame), as the original's own waits (0x060120D8, 0x06012144) rely on.
+- **Record +0x98 outlives its battle** (code + Beetle, 14 Dec 2026; R5 check 7). The battle group byte is cleared for characters
+  0-59 only by the next deployment (x012_battle_deploy, X012 export 8), so it holds the last battle's group through the battle's
+  victory / defeat / egress scenes (header slots 9-11, run at x007_battle's `done:` after the result), the field scenes after it
+  (the owner's S1 SFORCE31_06, a field save after battle 2: Hayward +0x98 1) and the next battle's start hooks (slots 18 and 4,
+  before the deployment). A guest who fought a battle and joins in its victory scene has it set (S1 battle 2's Hayward, X1BTL102
+  slot 9). x007_battle sets its result before slot 9 and the won flag (0x380 + battle) after it, so a join in a victory scene still
+  counts the battle just won as the next one (OPT_RESERVES_ALWAYS's limit, export 26's 0x200: Hayward to the reserve at battle 2's
+  4). `OPT_BATTLE_PREP` now marks a joiner unless +0x98 is set while the fight runs (BPREP_LIVE in BPREP_PICKS's word, written by
+  X007 from the map's fade-in after the deployment to `done:`, cleared at a field scene's load).
 - **1ST's relinked map keeps 90 pins through a jump at their address** ("jump at ADDR" lines, among them `s1st_sound`
   0x060128E8 and `s1st_task_remove` 0x06010D14), besides the 144 in place: another file calling 1ST by address can rely on
   both.

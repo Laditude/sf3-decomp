@@ -4409,6 +4409,11 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
                 s1st_load_file(BPREP_X012_FILE, BPREP_X012_BASE);
                 s1st_callbacks_reset();                 /* (the jobs cleared again, as the call above left them for the screen) */
             }
+#if OPT_BATTLE_PREP
+            else if (!sr)
+                x007_bprep_wanted(bk | BPREP_FILL);     /* (no screen: the joiners of a full force into the places left, BP1 A:
+                                                           battle_prep.h bprep_wanted) */
+#endif
         }
         GS[0x11F] = 0;
         *(s16 *)(GS + 42) = 0;
@@ -4426,6 +4431,11 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     if (u == -1) u = GS[0x100];
     MAP_RETURN(u, 20);
     s1st_fade_wait();
+#if OPT_BATTLE_PREP
+    /* (battle_prep.h BPREP_LIVE, 14 Dec 2026) the fight runs from here (the deployment done, X012 has read the pick list; a
+     * resumed battle too) to done: below: a guest on the field who joins a full force meanwhile stays unmarked */
+    if (OPT(BATTLE_PREP) && BPREP_FILE) *(u16 *)BPREP_PICKS = BPREP_LIVE;
+#endif
     if (!x002_flag_stub(0x109)) {
         res = CALLF(SCENE_HOOK(5), s32, (s32))(0);
         if (res) goto done;
@@ -4772,6 +4782,10 @@ next:
     *(s16 *)(GS + 42) += 1;
     goto loop;
 done:
+#if OPT_BATTLE_PREP
+    if (OPT(BATTLE_PREP) && BPREP_FILE) *(u16 *)BPREP_PICKS = 0;     /* (BPREP_LIVE: the fight is over; a member joining in the
+                                                                     * victory scene is marked, S1 battle 2's Hayward) */
+#endif
     if (res == 2) {
         id = GS[0x100];
         CALLF(SCENE_HOOK(10), void, (s32))(0);

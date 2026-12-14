@@ -780,7 +780,8 @@ ORIG(0x060C6B18) s32 x039_fac_pick(u8 *g, s32 mode)
 /* Battle preparation (battle_prep.h bprep_wanted; 12 Dec 2026): X007's x007_battle calls this by address (BPREP_AT_WANTED, a pin in
  * tools/decomp/x039_map.json) after the battle's opening (13 Dec 2026; X002's x002_main before a battle until then: X002 had no room
  * for it beside Rogan Joins, X007 none either). Relinked layout only (as x039_town_song's); its mark 0x060C3EF8 is inside the slot of
- * 0x060C3EF4 (416 bytes) */
+ * 0x060C3EF4 (416 bytes). With BPREP_FILL in bank (14 Dec 2026) it fills the joiners in when no screen opens instead (X007 had
+ * no room): 396 bytes of the slot (x039_map.json's room) */
 HELPER(0x060C3EF8)
 __attribute__((noinline, noclone))
 ORIG(0x060C3EF8) s32 x039_bprep_wanted(u32 bank)

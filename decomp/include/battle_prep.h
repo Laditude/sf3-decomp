@@ -149,8 +149,20 @@ typedef struct {
  * the fronts 3 and 4, 0 (bank_key_record) and the monsters' bit 7). So the mark means "joined since the last battle's
  * deployment", when the remembered force (the nibbles' reserve bits: force_write, X012's leftovers) was last saved; bprep.c
  * force_read fills the room its opening choice leaves with them. A character already in a battle group (+0x98 not 0, a guest
- * on the field) is left unmarked. Not 1-4 (the tables), below 0x80 */
+ * on the field) is left unmarked while the battle's fight runs (BPREP_LIVE below), as the mark would take them out of their
+ * group's turns. Not 1-4 (the tables), below 0x80.
+ * (14 Dec 2026, R5 check 7, S1 battle 3: Hayward) +0x98 keeps the last deployment's group until the next one, so before then it
+ * was no sign of a guest on the field: Hayward, battle 2's guest, joins in its victory scene (header slot 9, after the result)
+ * with +0x98 1 and went unmarked; so did anyone joining in a field scene or a battle's opening whose +0x98 a past battle left */
 #define BPREP_JOINED        0x7F
+/* (14 Dec 2026) X007 writes this in BPREP_PICKS's first word while a battle's fight runs: from the map's fade-in after the
+ * deployment (X012 has read the pick list then; a resumed battle the same) to the battle's result (x007_battle's done:,
+ * before the victory, defeat and egress scenes); X002 clears it at a field scene's load. x002_force_join leaves a guest on the
+ * field unmarked only then */
+#define BPREP_LIVE          0x424C          /* 'BL' */
+/* (14 Dec 2026) bprep_wanted's bank argument with this bit: no question asked, the joiners filled in instead (X007 when no screen
+ * opens: bprep_wanted below) */
+#define BPREP_FILL          0x100
 
 /* The battles that have an entry in a scenario's lock table (tools/decomp/bprep_build.py _locks; the builder stops when one is
  * missing here): X002 reads the overlay for these whatever the counts, as the locks can add a member who fights or lower the
@@ -227,19 +239,38 @@ static inline s32 bprep_slots(s32 g)
  * with story locks (BPREP_LOCKED: a lock can add a member who fights or lower the limit) read the overlay, which counts
  * them exactly; otherwise the force's members (active and reserve, all of them: their HP is not looked at here, which
  * the overlay counts) must outnumber the battle's slots (bprep_slots, as X012 counts them), else nothing is read and the
- * battle starts as with the switch off. No force: the overlay would return as well */
+ * battle starts as with the switch off. No force: the overlay would return as well.
+ * BPREP_FILL in bank (14 Dec 2026, R5 check 7; the owner's BP1 A, 13 Dec 2026: members who join while the force is full are
+ * included up to the 12 limit, and wait in the list only when the remembered force already fills the battle): X007 asks this
+ * when no screen opens for the battle (the force fits its places, or Start held, a final battle, a dungeon's later floor; not
+ * a held battle's continuation). When the whole force fits the battle's places, the members who joined a full force since the
+ * last deployment (X002 export 23 put them in the reserve and marked them, BPREP_JOINED) and have HP are made active, as the
+ * screen's opening choice takes them (bprep.c force_read), so X012's deployment places them. Not with front mode 2 (S1's and
+ * S2 68's second front fights with the bench, x012_deploy_members). Returns 0 */
 static inline __attribute__((always_inline)) s32 bprep_wanted(u32 bank)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054);
-    s32 g = gs[0x102], b = MEMS16(gs + 0x18);
-    if (BPREP_ALWAYS) return g >= 1 && g <= 4;
-    /* BP6 / BP7: the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the
-     * setting "none" no longer opens it before finals) */
-    if (BPREP_DUNGEON(bank & 3, b) || BPREP_FINAL(bank & 3, b)) return 0;
-    if ((bank & 3) == 3 || BPREP_LOCKED(bank & 3, b)) return 1;
+    s32 g = gs[0x102], b = MEMS16(gs + 0x18), n, id;
+    u8 *r;
+    if (!(bank & BPREP_FILL)) {
+        if (BPREP_ALWAYS) return g >= 1 && g <= 4;
+        /* BP6 / BP7: the dungeons' floors after the first and the final battles never have the screen (round 99, BPR2 B: the
+         * setting "none" no longer opens it before finals) */
+        if (BPREP_DUNGEON(bank & 3, b) || BPREP_FINAL(bank & 3, b)) return 0;
+        if ((bank & 3) == 3 || BPREP_LOCKED(bank & 3, b)) return 1;
+    }
     if (g < 1 || g > 4) return 0;
     s32 slots = bprep_slots_for(g, b, g);
-    return CALLF(0x0602A0F0, s32, (s32, s16 *))(0, 0) > slots;       /* (X002 export 20, x002_members) */
+    n = CALLF(0x0602A0F0, s32, (s32, s16 *))(0, 0);                    /* (X002 export 20, x002_members) */
+    if (!(bank & BPREP_FILL)) return n > slots;
+    if (gs[0x103] != 2 && n <= slots)
+        for (id = 0; id <= 59; id++) {
+            r = CALLF(0x0602A084, u8 *, (s32))(id);                         /* (export 11, x002_record) */
+            if (r[0x98] == BPREP_JOINED && MEMS16(r + 0x82) > 0
+                && CALLF(0x0602A0FC, u32, (u32))(id * 4) == (u32)(g | 8))   /* (export 21, x002_nibble: in the reserve) */
+                CALLF(0x0602A108, s32, (u32, u32))(id * 4, g);              /* (export 22, x002_nibble_set: active) */
+        }
+    return 0;
 }
 #endif
 
