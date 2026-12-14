@@ -8388,13 +8388,20 @@ gives the code block's use.
   the next song (0x26) comes 87 V-blanks after the dong's end. *The driver's level fade:* command 0x05 (slot, level, rate) moves the
   player's level (+0x48) one step per `rate` timer-A ticks (`player_fade_tick`, decomp/drv68k lv1_a.c; timer A runs at about 165-176 Hz
   in Beetle), so even rate 1 takes about 0.75 s from 127 to 0; rate 0 sets the level at once (a target of 0 is ignored). A level step is
-  one TL step on the chip's slots (`player_levels_to_chip`: TL = ~(channel base + level - 128)), 0.375 dB. *The fade:* 1ST's pump runs on
-  odd V-blanks (30 Hz); `emb_rings` (1st.c, in the pump's slot), before 0x00, 0xF0 or a song on slot 0 while the overlay's ring mark
-  (sound RAM 0x25A0A4F4, the dong's end V-blank; 0x25A0A4F8 the fade's start) is ahead and 1ST's slot-0 id is still -1, sets slot 0's
-  level at once to 127 - 7 (t + 2) (t the V-blanks since the first such request: 113, 99, ... 1, about 5.25 dB a pump frame) and keeps the
-  request in the queue; 18 V-blanks on it lets the request go (its stop or read ends the dong at level 1, 47 dB down). Effects (their
-  queue is taken first) go on meanwhile. Sound RAM 0xA4F4-0xA4FB is in the driver's area-list room next to Unbroken Music's 0xA4F0-0xA4F3
-  (zero in every state, read by nothing else, cleared by the start-up).
+  one TL step on the chip's slots (`player_levels_to_chip`: TL = ~(channel base + level - 128)), 0.375 dB. *The fade (em14b, the
+  rework of 98c34ff6's hold below):* 1ST's pump runs on odd V-blanks (30 Hz). `emb_rings` (1st.c, in the pump's slot), at 0x00, 0xF0 or
+  a song on slot 0 while the overlay's ring mark (sound RAM 0x25A0A4F4, the dong's end V-blank) is ahead and 1ST's slot-0 id is still
+  -1, notes the fade's start (0x25A0A4F8). The request is taken at once: 0x00 stops slot 1 only, 0xF0 skips its driver fade, a song's
+  TON / SEQ read is queued in its place (`emb_stop` leaves slot 0 alone); only a song that would start at once (group 0: no SEQ read)
+  waits in the music queue. At the end of each pump `emb_fade` sets slot 0's level at once to 127 - 7 (t + 2) (t the V-blanks since the
+  start: 113, 99, ... 1, about 5.25 dB a pump frame); 18 V-blanks on it stops slot 0 (at level 1, 47 dB down) and clears the marks.
+  Meanwhile the load job starts no queued read (`emb_holds`, before a record of state 2 goes to GFS; at most 22 V-blanks from the
+  start, should the pump not come; LOAD_STOP, set when GFS is idle, is lifted as a started read lifts it): the song's banks go to
+  0x25A70800 / 0x25A6A800, where the dong's own TON and SEQ are. So the song's read stays ahead of the scene's later reads, and the music
+  and the scene's reads start about 18 V-blanks later than as built. Effects (their queue is taken first) go on meanwhile. Sound RAM
+  0xA4F4-0xA4FB is in the driver's area-list room next to Unbroken Music's 0xA4F0-0xA4F3 (zero in every state, read by nothing else,
+  cleared by the start-up).
+- *98c34ff6's first version* kept every such request in the music queue for the 18 V-blanks (the fade the same); measured below.
 - **Measured (em14, r16e_sat; D:\SF3PC\scratch\r5\em14\emb\levels.md, trace\loads4_*.txt).** At switch 3 (no buttons once the
   emblem is up) the request comes 3 V-blanks after the emblem and is held 16 V-blanks; the dong falls -28 -> -77 dBFS over them
   (largest fall between two 10 ms windows 12.0 dB; as built before, 33.9 dB within 10 ms: the cut). *The side effect:* 1ST's read

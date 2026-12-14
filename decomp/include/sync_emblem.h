@@ -94,17 +94,22 @@
 
 /* The Saturn (the owner, 14 Dec 2026, EM14 A: "Fade the dong out over about 0.3 s first"): when the next scene's music would
  * stop slot 0 while the dong still rings there (at switch 3, into S1's scene 6, the scene's song 0x1F came 3 V-blanks after
- * the emblem, 85 V-blanks before the dong's end, and its SEQ read stopped slot 0), 1ST's pump (1st.c emb_rings) lowers slot
- * 0's level from EMBLEM_VOLUME to 1 over EMBLEM_FADE V-blanks
- * (driver command 0x05 with no rate, the level set at once at each of the pump's frames: 0.375 dB a level step, 47 dB in
- * all), the request waiting in the music queue meanwhile; then it is taken as before (its stop or read stops slot 0). A
- * switch whose dong has ended before the next music is unchanged. The state, in sound RAM's area-list room after Unbroken
+ * the emblem, 85 V-blanks before the dong's end, and its SEQ read stopped slot 0), 1ST's pump takes the request at once but
+ * leaves slot 0 to the fade (1st.c emb_rings, emb_fade): slot 0's level lowered from EMBLEM_VOLUME to 1 over EMBLEM_FADE
+ * V-blanks (driver command 0x05 with no rate, the level set at once at each of the pump's frames: 0.375 dB a level step, 47 dB
+ * in all), then slot 0 stopped. The song's read is queued at the request, in its place before the scene's later reads, and
+ * the load job starts no read during the fade (1st.c emb_holds, at most EMBLEM_HOLD V-blanks), so the dong's banks are not
+ * read over while it rings: the music starts about EMBLEM_FADE V-blanks later than it would have, the scene's reads as much.
+ * A song with no read (it would start at once) waits in the music queue for the fade's end. A switch whose dong has ended
+ * before the next music is unchanged. The state, in sound RAM's area-list room after Unbroken
  * Music's (1st.c UM_STATE 0xA4F0, UM_GROUP 0xA4F2; zero in every state, read by nothing else, cleared at the start-up):
  * EMBLEM_RING the V-blank count (1ST's 0x060214CC) at which the dong ends, set by the overlay as it queues the tune's start
- * (0 none), and EMBLEM_FADE_AT the fade's first V-blank (0 none yet). Not the PC: it keeps its black wait (EM12 A). */
+ * (0 none), and EMBLEM_FADE_AT the fade's first V-blank (0 none). Not the PC: it keeps its black wait (EM12 A). */
 #define EMBLEM_RING         MEM32(0x25A0A4F4)
 #define EMBLEM_FADE_AT      MEM32(0x25A0A4F8)
 #define EMBLEM_FADE         18              /* V-blanks: the fade (0.3 s) */
+#define EMBLEM_HOLD         (EMBLEM_FADE + 4)   /* V-blanks: the load job's longest wait from the fade's start (the pump
+                                                 * stops slot 0 at EMBLEM_FADE; two of its frames to spare) */
 
 typedef struct {
     u32 magic;                              /* EMBLEM_MAGIC */
