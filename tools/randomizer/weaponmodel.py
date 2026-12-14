@@ -10,7 +10,10 @@ The placing (humanoids; the lessons of Medion on Kate's rig, 13 Nov 2026):
     (x 0), scaled by the two heights' ratio: placed by one shoulder it stood off the middle, and placed by its waist
     or by Kate's head it stood too high or sank;
   - each arm and leg piece on the rig's own joint (its top end: shoulder, elbow, wrist; hip, knee, ankle), scaled to
-    the rig's length of that segment, so the rig's animation bends it where the rig bends;
+    the rig's length of that segment, so the rig's animation bends it where the rig bends; both models' joints taken
+    from their keys (the point each bone turns about), not the survey's, and the rig's keys turned about the joints
+    the fitting moved, the waist, neck and shoulders held together (jointfit.py, 14 Dec 2026: Synbios's limbs came
+    away from his body on the archer and Cestus rigs);
   - the pelvis and the legs moved front to back to stand under the character's own chest as on its own model (Kate's
     legs stand 1.5 forward of her chest; Medion's top half looked behind his legs);
   - the character's extras (hair, pauldrons, belts) merged into the rig part of the piece they hang from; the rig's
@@ -20,7 +23,7 @@ Centaur on centaur: the same skeleton, every part as it lies (Dantares on the Bo
 import os, sys, struct, math, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import x8view, makepack, rigs, x8model
+import x8view, makepack, rigs, x8model, jointfit
 
 MAIN = ('head', 'neck', 'chest', 'waist', 'pelvis', 'horse', 'shoulder', 'upper arm', 'forearm', 'hand', 'thigh', 'shin',
         'foot')
@@ -264,6 +267,7 @@ def _transform(drig, hrig):
         if role in ('horse', 'tail') or (role in ('pelvis', 'hips') and not centaur): return body, None
         return upper, None
     f.dx = dx                      # the build moves the rig's kept weapon and gear with the arm that holds them
+    f.dz = dz                      # and turns the moved legs' and pelvis's keys about the moved joints (jointfit)
     return f
 
 
@@ -382,9 +386,16 @@ def weapon_forearm(host, donor, drig, hrig, xf_of):
     return makepack.replace_chunk(out, 2, m)
 
 
-def build(donor, drig, host, hrig, pl):
-    """-> (sub-model bytes, report {polygons, mesh, textures, problems, folded}). When the mesh would pass its 0x8000
-    buffer, the kept gear farthest from the weapon is folded too, one part at a time (Kate's quiver for Medion)"""
+def build(donor, drig, host, hrig, pl, joints=True):
+    """-> (sub-model bytes, report {polygons, mesh, textures, problems, folded, joints}). When the mesh would pass
+    its 0x8000 buffer, the kept gear farthest from the weapon is folded too, one part at a time (Kate's quiver for
+    Medion). joints (humanoids): both models' joints from their keys, the moved limbs' keys turned about their moved
+    joints and the trunk held together (jointfit.py); joints=False builds as before 14 Dec 2026, for comparing"""
+    fitting = joints and jointfit.humanoid(drig) and jointfit.humanoid(hrig)
+    jrep = {}
+    if fitting:
+        drig, jrep['character_joints'] = jointfit.joints(donor, drig, mirror=True)
+        hrig, jrep['rig_joints'] = jointfit.joints(host, hrig)
     xf_of = _transform(drig, hrig)
     if hrig.get('weapon_forearm'): host = weapon_forearm(host, donor, drig, hrig, xf_of)   # before the fitting
     fold, folded = list(pl['fold']), []
@@ -404,10 +415,13 @@ def build(donor, drig, host, hrig, pl):
             if not spare: raise
             far = max(spare, key=lambda i: math.dist(wc, [(a + b) / 2 for a, b in zip(*hparts[i]['box'])]))
             fold.append(far); folded.append(far)
+    if fitting:
+        out, r = jointfit.fit(out, pl, drig, hrig, xf_of)
+        jrep.update(r)
     out = makepack.compact_textures(out)
     M = x8view.Model(out)
     rep = dict(polygons=M.polygons, mesh=M.mesh_bytes, textures=M.tex_bytes, problems=list(M.problems()),
-               folded=[f'{hparts[i]["role"]} (part {i})' for i in folded])
+               folded=[f'{hparts[i]["role"]} (part {i})' for i in folded], joints=jrep)
     if folded: rep['notes'] = [f'folded to fit the mesh buffer: {", ".join(rep["folded"])}']
     if M.polygons > LIMITS['polygons']: rep['problems'].append(f'{M.polygons} polygons: over the defender limit 512 (crashes when attacked)')
     if M.tex_bytes > LIMITS['textures']: rep['problems'].append(f'textures {M.tex_bytes:#x} bytes: over {LIMITS["textures"]:#x} (drawn wrong)')

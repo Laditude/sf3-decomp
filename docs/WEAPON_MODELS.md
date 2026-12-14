@@ -137,6 +137,62 @@ replaced by the character's parts merged into one, textures compacted (unused ou
 would pass 0x8000, the kept gear farthest from the weapon folds too, one part at a time, and the report says which
 (Kate's quiver for Medion: 502 polygons, mesh 0x7D88).
 
+### Joints (jointfit.py, 14 Dec 2026)
+
+The owner on Synbios fitted to the archer and Cestus rigs: "Synbios's limbs are somewhat disjointed from his body in
+the archery poses, and in the claw poses they're very detatched", then "I can still see some empty space between
+Synbios shoulders and arms". Every key of a bone turns it about one point j (T = j - R S j: a bone's parts lie in the
+bind's model space), and the survey's joint points are not those points. Three causes, measured:
+
+| Cause | Measured | Seen as |
+|---|---|---|
+| the rig survey's joints off the rig's turning points | 0.3-1.7 (Hera's hips 1.72, Garosh's shoulders 0.6-1.3) | each piece turned about a point beside its top and swung off the piece above: 1-2.5 at his joints over an attack |
+| the character's survey joints off its own turning points | Synbios's shoulders at the top of his pauldrons (y -20.8); his keys turn his arms about (2.5, -19.2): 1.6 lower, 0.9 in | his arms hung from the pauldrons' tops and swung out from his chest like a door on a top hinge |
+| the fitting's moves (each limb across to the character's width, pelvis and legs front to back) | dx up to 1.1, dz up to 1.5 | the rig's turns about its own joints pulled the moved limbs away |
+
+`weaponmodel.build(..., joints=True)` (the default; humanoid on humanoid: centaurs as before) then:
+
+1. **Joints from the keys** (`jointfit.joints`), both models: shoulder, elbow, wrist, hip, knee (not the ankles: a
+   foot's keys carry moves of their own, the feet stay flat by the survey) = the point the bone of the piece below
+   turns about, least squares over every key of every timeline, held toward the survey's point by 0.05 per key (a
+   key weighs (2 sin(turn / 2))^2, 0.1-0.5 for 20-40 degree turns: a hold of 0.3 at first pulled every solve 20-40%
+   back to the survey's point). Along a direction no key turns about the keys can't place it: for the character,
+   whose left and right pieces mirror each other (boxes within 0.5), the two sides are solved together, held toward
+   each other mirrored (0.1), so that direction comes from the other side before the survey (Synbios's sword arm
+   swings mostly about x; his survey's left wrist lay at his shield, y -7.48). A solved point further than 1.5
+   outside its piece's box is distrusted and the survey's kept. `test_jointfit.py` checks the solves on made-up
+   keys (no disc).
+2. **The moved limbs turned about their moved joints** (`conjugate`): every bone of a limb the fitting moved by D
+   (an arm (dx, 0, 0), a leg (dx, 0, dz), the pelvis (0, 0, dz)) gets T' = T + (I - R S) D in every timeline: the
+   rig's motion, about the character's shoulder or hip.
+3. **The trunk held** (`pin`): the waist (chest piece on the pelvis piece), neck (head on chest) and shoulders (upper
+   arm on chest: a rig's own shoulder bone, Garosh's pauldrons, slid the upper arm off the chest) meet at every key
+   frame of the bones involved; the bone keeps its turn, its position follows the piece it hangs from. Closing the
+   waist lowers the upper body where the fitting stood it above the pelvis (up to 1.8 on Hera's rig). World
+   transforms are full matrices: Kahn's root stretches to (1, 1.25, 1.4) in a squash, and a (position, quaternion,
+   scale) per bone was off by 2-4.5 there.
+
+The report's `joints` lists both models' moved joints, how many bones were turned and the pins. `jointfit.gaps()`
+measures the largest gap at each joint over every key frame (a check; the build doesn't run it). Over every
+timeline, before -> after:
+
+| Model | Shoulders | Elbows | Hips | Knees |
+|---|---|---|---|---|
+| Synbios on Garosh:1:1 (bow) | 2.44 -> 0.06 | 1.55 -> 0.36 | 0.71 -> 0.45 | 1.11 -> 0.44 |
+| Synbios on Kate:1:1 (bow) | 2.11 -> 0.00 | 1.44 -> 0.48 | 2.11 -> 2.25 (*) | 3.38 -> 0.27 |
+| Synbios on Hera:1:3 (Cestus) | 1.79 -> 0.06 | 0.79 -> 0.34 | 2.86 -> 0.07 | 0.40 -> 0.06 |
+| Synbios on Frank:1:3 (Cestus) | 2.03 -> 0.06 | 0.85 -> 0.29 | 0.83 -> 0.58 | 2.32 -> 0.54 |
+| recipes.json: Leon Katana on monster 120 | 3.90 -> held | 1.28 -> 0.18 | -> 0.33 | 2.09 -> 0.43 |
+| recipes.json: Produn Glove on Kahn:2:2 | 3.08 -> held | 0.75 -> 0.11 | 0.58 -> 0.06 | 0.83 -> 0.08 |
+| recipes.json: David Cestus on Kahn:1:3 | 3.45 -> 0.07 | 1.46 -> 0.38 | 1.35 -> 1.38 | 2.11 -> 1.17 |
+| recipes.json: Garosh Halberd on monster 66 | 4.06 -> held | -> 0.56 | -> 0.51 | 4.18 -> 1.73 |
+
+(*) Kate has no pelvis part on her legs' bone (19): the plan puts the character's pelvis on her waist bone (2),
+which turns with her chest, so it twists against the thighs (hidden by Synbios's tunic). A plan matter, open.
+Ankles are left out of the table: their gap is the rig's own foot keys' (Frank's 4.2-4.4; inside the boot shaft).
+The batch (batch.json) is unchanged: its humanoid recipes start from the character's own model, its centaurs are
+not fitted by joints.
+
 ## Specials
 
 The new model plays the rig's animations, so its specials are the rig's for that weapon: the page lists them along
