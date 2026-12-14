@@ -2845,3 +2845,15 @@ Each scenario keeps its own window settings for good (the game state's Window Co
 - The windows' palette is made again at the scene request after a switch or a new game (`bank_scene_request`: the chapter file's first 0x800 bytes to X032's own buffer 0x06097040, then X003 export 41 (0x060369EC), as X032 does after a file is read); the text graphics are loaded only at boot.
 - Save: the campaign block grows by 12 (2,640 to 2,652; a 2,644 block of pwc1 was never released). A block of the size before is read (`su_camp` fills the missing bytes 0xFF) and `bank_after_load` gives every scenario the file's own settings (also for a file with no block).
 - (WC4 B done: colour, brightness and transparency. Shadow +0xF8 and the other options are still shared.)
+- **Gabriel's room is in the System settings (14 Dec 2026, P28, DECISIONS "the window colour in Gabriel's room").** No scenario
+  is in play there: S3's X1DREAM (`x1dream.c`, the block at `menu:`, the local `pal`) writes the System window settings to +0xF5,
+  +0xF6, +0xF9 (SF3GLOBAL's resident copy once the main menu's Options wrote or a boot read the file, else
+  `CFG_START_WIN_COLOUR` / `_BRIGHT` / `_TRANS`) and makes the palette from them (the chapter file's first 0x800 bytes to the
+  room's buffer 0x0606325C, X003 export 41) before the introduction fades in (the introduction jumps to `menu:` and back to
+  `wake:`) and whenever the menu comes back (after a completed record's line 0x9CA, a cancelled list or name entry); the bytes
+  are written again at every return, the palette only when it isn't the System one. Load makes it from the save (the closing
+  lines in that scenario's colour); a new game keeps it through the room and, when the game stays in S3's bank (Scenario 3, no
+  earlier game carried in), the palette of X033's start values is made at `leave:` after the fade to black (the other
+  campaigns' at the bank switch). Before, the room kept the power-on palette: x002_main makes it (X003 export 1) from X001's
+  power-on new game, which is S3's X033 with the active bank 0, so Scenario 3's start colour (and SF3GLOBAL's values reach
+  the game state only after that). The S1, S2 and PD Standalones' own rooms (their X1DREAM drafts) are not changed.

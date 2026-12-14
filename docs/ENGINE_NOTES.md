@@ -3789,6 +3789,14 @@ and completed records" above.
   shadow +0xF8 1, transparence +0xF9 8 and the sound +0xFD from the Saturn's setting, then sends the sound output; the
   difficulty flags 0x11C / 0x11D (flag byte 0x23, bits 4-5: flag n is bit n & 7 of byte n >> 3) are cleared by X002's
   export 10 before it. X018's options menu sets flag 0x125 when the auto camera is turned off.
+- **The windows' palette at power-on and in Gabriel's room (14 Dec 2026, P28).** The text graphics, the windows' palette with
+  them, are made once at boot: x002_main loads the chapter file to 0x002E0000 and runs X003 export 1 (the palette from game state
+  +0xF5 / +0xF6, +0xF9 for the transparency) before X032 export 11 and SF3GLOBAL's read (op SG_READ, which writes its options
+  into the game state but makes no palette). The game state then is X001's power-on new game's (S3's X033, before the scenario
+  layer: with `SCENARIO_COLOURS` the start colour of bank 0, Scenario 3). Nothing makes the palette again in S3's room until a
+  Load (the room's own export 41 after X032's file menu) or a new game that carries an earlier file in; X018 makes it only when
+  its colour or brightness row changes. So the palette and the game state's +0xF5 can differ in the room (SF3GLOBAL read);
+  x1dream.c now writes and makes the System settings there (`SCENARIO_BANKS.md` "Window colours per scenario").
 - **Place names per scene row (24 Nov 2026).** The translated discs' text names every scene row, in row order: S1
   0x593 + row (rows 0-37 the system scenes and battles, 0x5B9 row 38's "Opening 1*", 0x5BF row 44's "Saraband Church"),
   S2 0x1E5 + row (0x21B row 54's "Saraband Church"), S3 0x20A + row (0x240 row 54's "Destonia Church"), the PD 0x20B + row.

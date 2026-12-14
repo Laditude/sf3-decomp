@@ -2,6 +2,7 @@
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
 #include "campsel.h"       /* OPT_CAMPAIGN_SELECT: the Campaign select opens in this room (decomp/s3/campsel.c) */
+#include "save_global.h"   /* (P28) OPT_SCENARIO_COLOURS: the System window settings of SF3GLOBAL's resident copy (the room's menu) */
 #define f_0605E0BC sc_dream_0605E0BC   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 #define f_0605E138 sc_dream_0605E138   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 #define f_0605E2B8 sc_dream_0605E2B8   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
@@ -353,6 +354,8 @@ ORIG(0x0605E714) s32 f_0605E714(void)
    * on leftover registers (11 Nov 2026: once x022_say, called through DM_SAY, was stubbed, the runs got that far) */
   s32 told = 0;                                /* @(0,r15): the introduction to a new game told */
   s32 started = 0;                              /* @(4,r15): a new game begun */
+  s32 pal = 0;                                  /* (P28, OPT_SCENARIO_COLOURS) the windows' palette: 0 not made here yet, 2 the
+                                                 * introduction asked for it (menu: goes back to wake:), 1 the System settings' */
   s32 i, r, sel;
   u32 *task;
   u32 t;
@@ -643,6 +646,12 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     return 0;
   }
 
+  /* (P28) the System window settings before the room fades in (the block at menu:, then back here) */
+  if (OPT(SCENARIO_COLOURS) && !pal) {
+    pal = 2;
+    goto menu;
+  }
+wake:
   /* the introduction: the two at the bed (actors 0x3f, 0x40) and the wise man's two lights (0x41, 0x42); a
      button (0xf00) skips to its end */
   a = DM_ACT(0x3f);
@@ -791,6 +800,37 @@ skip:                                           /* 0x0605EE56 */
   DM_SAY();
 
 menu:                                           /* 0x0605EEF0 */
+  /* (P28, 14 Dec 2026, the owner: "the Gabriel text should always be System colour, until a save is chosen that belongs to a
+   * particular Hero. 'Begin' should always remain system colour text.") With OPT_SCENARIO_COLOURS the room's windows are in the
+   * System settings whenever its menu is up and from the introduction on: the game state's Window Colour, Brightness and
+   * Transparency (+0xF5, +0xF6, +0xF9) are the main menu Options' (SF3GLOBAL's resident copy, once a file was read or written)
+   * or else the build's System rows (CFG_START_WIN_*), and the windows' palette is made from them once (the chapter file's first
+   * 0x800 bytes, X003 export 41, as Load does). Before, the room showed the power-on new game's (X001 through X033: Scenario 3's
+   * start colour, the palette made by x002_main before SF3GLOBAL is read), or after a completed record's Continue (row 2 / 163)
+   * that record's. A save loaded with Load makes the palette from its own settings (below: the closing lines in that
+   * scenario's colour); a new game keeps the System palette through the room's lines (Begin, the Campaign select, the
+   * names) and takes its own scenario's at leave: (or at the bank switch, bank_new_game). Rewritten at every return here, so
+   * the Campaign select's Options show the System values after a name entry was cancelled (X033 wrote the new game's) */
+  if (OPT(SCENARIO_COLOURS)) {
+    gs = DM_GS;
+    a = (u8 *)SG_RAM_OPT;
+    if (OPT(SAVE_UNIFIED) && MEM32(SG_RAM) == SG_MAGIC) {
+      gs[0xF5] = a[SG_O_COLOUR];
+      gs[0xF6] = a[SG_O_BRIGHT];
+      gs[0xF9] = a[SG_O_TRANS];
+    } else {
+      gs[0xF5] = OPT(CFG_START_WIN_COLOUR);
+      gs[0xF6] = OPT(CFG_START_WIN_BRIGHT);
+      gs[0xF9] = OPT(CFG_START_WIN_TRANS);
+    }
+    if (pal != 1) {
+      DM_LOAD_AT(x002_chapter_file_id(), 0x0606325C, 0, 0x800);
+      x003_window_palette(0x0606325C);
+      r = pal;
+      pal = 1;
+      if (r == 2) goto wake;
+    }
+  }
   DM_BUP_INIT();
   do {
     DM_SCENARIO();
@@ -1197,6 +1237,18 @@ leave:                                          /* 0x0605FA78 */
 #if OPT_FIX_DREAM_ROOM_DOTS
   ((s32 (*)())FN1ST(0x0600CD5C))(0);              /* (options.h) every layer's code 0 transparent again, the screen black */
 #endif
+  /* (P28) a new game that stays in this bank (Scenario 3; no earlier game carried in: `started` made the palette from that
+   * file's settings): its own start settings' palette, which X033's new game wrote, now that the screen is black. Scenario
+   * 1 / 2, the Premium Disc and the Synchronology get theirs at the bank switch (banks.c bank_new_game) */
+  if (OPT(SCENARIO_COLOURS) && !sel && !started) {
+#if OPT_CAMPAIGN_SELECT
+    if (camp == CAMP_S3 || !camp)
+#endif
+    {
+      DM_LOAD_AT(x002_chapter_file_id(), 0x0606325C, 0, 0x800);
+      x003_window_palette(0x0606325C);
+    }
+  }
   return 0;
 }
 
