@@ -49,7 +49,11 @@ export function mountMods(page) {
   // (20 Nov 2026) a mod with shown_unlinked (the Films) stays in the tree when its disc isn't linked: greyed, not selectable
   const hiddenUnlinked = m => m.kind === 'mod' && store.notLinked(m.id) && !m.shown_unlinked;
   const hiddenFilm = m => isPC() && m.id.startsWith('film-');        // PC takes the films as they are (no Films folder)
-  const usable = m => m.kind === 'mod' && !m.hidden && !hiddenFilm(m) && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
+  // (14 Dec 2026, the owner's round 101 CM1: "We can keep that for System/Bugfixes/Unification/Sync mods, but everything else should be in the config")
+  // an item with a Config row is on the Config page only, unless it is in System (Bug fixes, Unification) or Sync; one still In development
+  // keeps its place here (it shows on both pages until it is built)
+  const onConfig = m => !['System', 'Sync'].includes((m.category || [])[0]) && m.status !== 'planned' && store.configRowItems().includes(m.id);
+  const usable = m => m.kind === 'mod' && !m.hidden && !onConfig(m) && !hiddenFilm(m) && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
 
   function sectionNode(name) { return store.catalog.tree.find(n => n.type === 'folder' && n.name === name); }
   function modsIn(children) {
