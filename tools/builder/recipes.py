@@ -1303,8 +1303,15 @@ def shop_inventories(plan):
     workbook} for the steps that build X023: the setting shop_inventories, else SF3_SHOP_INVENTORIES as the Builder started
     with it, when the plan has the item on; else {SF3_SHOP_INVENTORIES: ''} (every shop list as the disc has it). Never
     searched for (a developer's build is a setup's build)"""
-    p = (app_paths.load_settings().get('shop_inventories') or '').strip() or (SHOP_ENV_START or '').strip()
+    p = shop_workbook()
     return {SHOP_ENV: p if p and SHOP_ITEM in (plan.get('on') or []) else ''}
+
+
+def shop_workbook(settings=None):
+    """(14 Dec 2026, round 102 SH4) the owner's shop inventories workbook given to the Builder: the setting shop_inventories, else
+    SF3_SHOP_INVENTORIES as the Builder started; '' when none. Given, it switches Extended shop lists on (its auto rule "given")"""
+    s = settings if settings is not None else app_paths.load_settings()
+    return (s.get('shop_inventories') or '').strip() or (SHOP_ENV_START or '').strip()
 
 
 def shop_problems(plan, tags):

@@ -75,7 +75,7 @@ def make_plan(selection, settings=None):
     p = catalog.plan(cat, selection, {'discs': disc_report(s), 'patch': patch_report(s), 'output_dir': s.get('output_dir'),
                                       'recipes': recipes.checks(), 'layouts': recipes.layouts(),
                                       'recipe_discs': recipes.recipe_discs(), 'disc_room': recipes.disc_room,
-                                      'include_planned': bool(s.get('show_developer'))})
+                                      'include_planned': bool(s.get('show_developer')), 'given': {'shop_inventories': recipes.shop_workbook(s)}})
     if p.get('recipe') in recipes.RECIPES:         # (11 Dec 2026) the Saturn builds compile: a missing compiler is a reason whatever else is open (recipes.toolchain_problems)
         miss = recipes.toolchain_problems(p)
         if miss: p['reasons'] = list(dict.fromkeys(miss + p['reasons'])); p['can_build'] = False

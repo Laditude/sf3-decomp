@@ -62,6 +62,9 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods', 'starts_off'}
 LINKS = SLOTS + ('patch', 'jp-original')      # what a mod's (or a choice's) needs_linked can name: a disc, the translation patch folder, or an original Japanese disc (jpfont.find_japanese_disc, 10 Dec 2026)
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
+# (14 Dec 2026, round 102 SH4) what a Builder setting can give an Extension's auto rule ("given"): on whenever the setting is given
+# (the plan's env 'given': {setting: value}, server.make_plan); shop_inventories: the owner's shop inventories workbook (recipes.shop_workbook)
+GIVEN = ('shop_inventories',)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
 # storage would necessitate bringing them back", then "We need to spit out resistances, and elemental damage bonuses, and
 # weapon type also") the field groups the unified save leaves out and rebuilds, which a mod that changes them names in
@@ -666,10 +669,11 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('standalone_of: on a single-scenario template, the id of the all-in-one template it is the standalone of')
     if 'auto' in m:
         a = m['auto']
-        if (not is_mod or not isinstance(a, dict) or set(a) - {'when', 'adds', 'free', 'flags'} or not isinstance(a.get('when'), str)
+        if (not is_mod or not isinstance(a, dict) or set(a) - {'when', 'adds', 'free', 'flags', 'given'} or not isinstance(a.get('when'), str)
+                or a.get('given', GIVEN[0]) not in GIVEN
                 or a.get('adds', ADDS[0]) not in ADDS or not isinstance(a.get('free', 0), int)
                 or any(f not in ADDS for f in a.get('flags', []))):
-            e.append(f'auto: the Extension rule {{"when": plain words, "adds": optional, one of {", ".join(ADDS)}; "free": what the numbering holds without a step, "flags": what steps provide}}')
+            e.append(f'auto: the Extension rule {{"when": plain words, "adds": optional, one of {", ".join(ADDS)}; "free": what the numbering holds without a step, "flags": what steps provide; "given": optional, a Builder setting, one of {", ".join(GIVEN)}}}')
     ki = m.get('known_issues')
     if ki is not None and (not isinstance(ki, list) or any(not isinstance(x, str) or not x.strip() for x in ki)):
         e.append('known_issues: a list of plain-words texts')
@@ -1245,7 +1249,7 @@ def extension_step(x, mods):
     return (steps[-1] if steps else None), why
 
 
-def extension_reason(cat, x, mods, picked=None):
+def extension_reason(cat, x, mods, picked=None, given=None):
     """why the Extension X is needed by MODS (manifests): None, or (a sentence start, the reason): mods that name it in
     needs_extensions, and mods that add what its auto rule watches (items, characters); an Extension with steps by the step
     its mods need (extension_step), or the step the player picked (PICKED: its id)"""
@@ -1264,6 +1268,8 @@ def extension_reason(cat, x, mods, picked=None):
             parts.append(f'{_names(adders)} {"adds" if len(adders) == 1 else "add"} {what}')
     if wants:
         parts.append(wording.t('msg.plan.names_needs_it_one' if len(wants) == 1 else 'msg.plan.names_need_it', names=_names(wants)))
+    g = (x.get('auto') or {}).get('given')            # (14 Dec 2026, SH4) a Builder setting that is given (GIVEN)
+    if g and (given or {}).get(g): parts.append(wording.t('msg.plan.given.' + g))
     return None if not parts else (wording.t('msg.plan.name_is_needed_reason', name=x["name"], reason=_and().join(parts)), _and().join(parts))
 
 
@@ -1314,15 +1320,18 @@ def storage_bytes(groups):
     return STORAGE_HEAD + sum(KEEP_FIELDS[g][1] for g in groups) if groups else 0
 
 
-def auto_extensions(cat, on, unavailable, picks=None):
+def auto_extensions(cat, on, unavailable, picks=None, given=None):
     """the Extensions the items ON need, in load order (each one on counts for the next): ([(id, why)] of those turned on,
     [(id, why)] of those the template can't take); WHY as extension_reason gives it. PICKS {Extension id: step id}: the step the
     player chose for an Extension with steps (it is on at that step even when nothing needs it)"""
     on, got, blocked = list(on), [], []
     for x in extensions_of(cat):
-        why = extension_reason(cat, x, [cat.items[i] for i in on], (picks or {}).get(x['id']))
+        why = extension_reason(cat, x, [cat.items[i] for i in on], (picks or {}).get(x['id']), given)
         if not why: continue
         if x['id'] in unavailable:
+            # (14 Dec 2026, SH4) a Builder setting is given for every build: a template that can't take the Extension (the Premium
+            # Disc for the shop lists) builds without it; only what a chosen mod needs is a problem
+            if not extension_reason(cat, x, [cat.items[i] for i in on], (picks or {}).get(x['id'])): continue
             blocked.append((x['id'], why)); continue
         on.append(x['id']); got.append((x['id'], why))
     return got, blocked
@@ -1772,7 +1781,7 @@ def plan(cat, sel, env):
     optional_on = [i for i in optional_on if i not in unmet]
     # Extensions: on automatically, exactly the ones the chosen mods need, each with its reason
     picks = {x: ((sel.get('settings') or {}).get(x) or {}).get('step') for x, m in cat.items.items() if m['steps']}     # the step the player picked
-    got, blocked = auto_extensions(cat, on, unavailable, picks)
+    got, blocked = auto_extensions(cat, on, unavailable, picks, env.get('given') if template['accepts'] != 'none' else None)    # (Base, the original game: no setting turns one on)
     for xid, why in blocked:
         x = cat.items[xid]
         issues.append({'level': 'bad', 'item': xid,

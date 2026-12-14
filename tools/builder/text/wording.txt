@@ -608,6 +608,7 @@ item.extended-items.step.1024.label	Up to 1,024 items (not built yet)
 item.extended-items.step.512.cost	The item word as it is (ids 0-0x1FF): 194 ids past the 318 of the four discs. 24 bytes a row in X002 (about 4,656 bytes), a name and description in every bank's text and an icon each; the depot and deals tables grow by 1 byte per 2 ids. Unproven (planned).
 item.extended-items.step.512.label	Up to 512 items
 item.extended-items.summary	Every item of Scenarios 1-3 and the Premium Disc gets its own place.
+item.extended-shop-lists.auto_when	a shop inventories workbook is given to the Builder
 item.extended-shop-lists.changes	Each shop can sell up to 63 items, as your shop inventories workbook lists them\nShops without a list in the workbook keep the disc's
 item.extended-shop-lists.description	Lets each weapon and item shop of Scenarios 1, 2 and 3 sell more items than the disc's lists hold: up to 63 items a shop (9 rows of 7 on the buy screen), about 1,200 items in all for each scenario. The lists come from your shop inventories workbook (the Builder setting shop_inventories). Without a workbook the shops are as on the disc.
 item.extended-shop-lists.name	Extended shop lists
@@ -1868,6 +1869,7 @@ msg.plan.films_compacted	To fit the {minutes}-minute disc ({cap} MiB) the builde
 msg.plan.films_none	No FMV: no film plays and none is put on the disc.
 msg.plan.films_still_over	Even with every film compact the image is about {mib} MiB, over the {minutes}-minute disc ({cap} MiB). Tick No FMV, or choose the larger disc.
 msg.plan.fits_blocks_of_510_blocks	fits, {blocks} of 510 blocks
+msg.plan.given.shop_inventories	your shop inventories workbook is given
 msg.plan.guest_character_block	{name} can't be used with {mods}: the mod adds this character to your force itself.
 msg.plan.guest_character_clash	{name}: {mods} each add this guest as a character of their own. Choose one of them.
 msg.plan.internal_memory_saves	internal memory saves
