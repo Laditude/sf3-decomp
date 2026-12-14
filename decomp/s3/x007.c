@@ -4355,28 +4355,6 @@ ORIG(0x060583E0) void x007_rf_guard_sprites(s32 a, s32 b)
 #define X007_AREA_NEXT() do { ACTION[5] = -2; ACTION[4] = list[id]; goto scene_next; } while (0)
 #endif
 
-#if OPT_BATTLE_PREP
-/* (14 Dec 2026, R5 check 7; the owner's BP1 A, 13 Dec: a member who joined while the force was full is included up to the limit,
- * and waits in the list only when the remembered force already fills the battle) no screen opens for this battle (the force
- * fits its places, round 54's rule; or Start held, a final battle, a dungeon's later floor): when the whole force fits the
- * battle's places, the members who joined a full force since the last deployment (X002 export 23 put them in the reserve and
- * marked them, battle_prep.h BPREP_JOINED) and have HP are made active, as the screen's opening choice takes them (bprep.c
- * force_read), so X012's deployment places them. Not with front mode 2 (S1's and S2 68's second front fights with the bench,
- * x012_deploy_members) */
-#define x002_nibble_set_stub CALLF(0x0602A108, s32, (u32, u32))   /* export 22: a 4-bit field set */
-static inline __attribute__((always_inline)) void x007_bprep_joined_in(void)
-{
-    s32 g = GS[0x102], id;
-    u8 *r;
-    if (g < 1 || g > 4 || GS[0x103] == 2 || x002_members_stub(0, 0) > bprep_slots(g)) return;
-    for (id = 0; id <= 59; id++) {
-        r = x002_record_stub(id);
-        if (r[0x98] == BPREP_JOINED && *(s16 *)(r + 0x82) > 0 && x002_nibble_stub(id * 4) == (u32)(g | 8))
-            x002_nibble_set_stub(id * 4, g);
-    }
-}
-#endif
-
 ORIG(0x0605A1D0) s32 x007_battle(void)
 {
 #if OPT_FIX_TURN_LIST_SIZE
@@ -4433,7 +4411,8 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
             }
 #if OPT_BATTLE_PREP
             else if (!sr)
-                x007_bprep_joined_in();                 /* (no screen: the joiners of a full force into the places left, BP1 A) */
+                x007_bprep_wanted(bk | BPREP_FILL);     /* (no screen: the joiners of a full force into the places left, BP1 A:
+                                                           battle_prep.h bprep_wanted) */
 #endif
         }
         GS[0x11F] = 0;
