@@ -807,10 +807,11 @@ menu:                                           /* 0x0605EEF0 */
    * or else the build's System rows (CFG_START_WIN_*), and the windows' palette is made from them once (the chapter file's first
    * 0x800 bytes, X003 export 41, as Load does). Before, the room showed the title's palette (X1OPMOV, X003 export 1): the
    * power-on new game's settings (X001 through X033: Scenario 3's start colour) when no SF3GLOBAL file was read, or after a
-   * completed record's Continue (row 2 / 163) that record's. A save loaded with Load makes the palette from its own settings (below: the closing lines in that
-   * scenario's colour); a new game keeps the System palette through the room's lines (Begin, the Campaign select, the
-   * names) and takes its own scenario's at leave: (or at the bank switch, bank_new_game). Rewritten at every return here, so
-   * the Campaign select's Options show the System values after a name entry was cancelled (X033 wrote the new game's) */
+   * completed record's Continue (row 2 / 163) that record's. A save loaded with Load makes the palette from its own settings
+   * (below: the closing lines in that scenario's colour); a new game keeps the System palette through the room's lines (Begin,
+   * the Campaign select, the names) and takes its own scenario's at leave: (or at the bank switch, bank_new_game). Rewritten at
+   * every return here, so the Campaign select's Options show the System values after a name entry was cancelled (X033 wrote the
+   * new game's) */
   if (OPT(SCENARIO_COLOURS)) {
     gs = DM_GS;
     a = (u8 *)SG_RAM_OPT;
