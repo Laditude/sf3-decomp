@@ -2049,11 +2049,11 @@ target.emulator.text	An emulator with its 4 MB cartridge option on. For play on 
 target.none.name	No cartridge
 target.none.ram_note	About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.
 target.none.text	A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.
-template.base.pc_description	For purists: the four scenarios in one PC install with the least changed, and the expanded Config menu. A Definitive install cannot launch it.
-template.definitive.pc_description	Scenarios 1, 2 and 3 and the Premium Disc in one PC install, made from your own discs.
+template.base.pc_description	For purists: Scenarios 1, 2 and 3 in one PC install with the least changed, and the expanded Config menu. The Premium Disc joins the install later. A Definitive install cannot launch it.
+template.definitive.pc_description	Scenarios 1, 2 and 3 in one PC install, made from your own discs. The Premium Disc joins the install later.
 template.edition_short.base-edition	Base
 template.edition_short.enhanced	Enhanced
-template.enhanced.pc_description	The same four scenarios in one PC install, made from your own discs, with a set of Mods and Config choices already picked.
+template.enhanced.pc_description	The same three scenarios in one PC install, made from your own discs, with a set of Mods and Config choices already picked. The Premium Disc joins the install later.
 template.scenario.pd	Premium Disc
 template.scenario.s1	Scenario One
 template.scenario.s2	Scenario Two
@@ -2652,7 +2652,7 @@ ui.link.not_set	Not set
 ui.link.not_used_by_name	Not used by {name}
 ui.link.output_folder	Output folder
 ui.link.pc	PC
-ui.link.pd_optional_pc	The Premium Disc is optional on PC: linked, it adds its scenario to the install.
+ui.link.pd_optional_pc	The Premium Disc is not installed on PC yet: it joins the install later. Linking it now does no harm.
 ui.link.planned_you_can_plan_with_it	Planned: you can plan with it, but it can't be built yet.
 ui.link.right	Right
 ui.link.saturn	Saturn
