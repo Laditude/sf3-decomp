@@ -614,6 +614,23 @@ def pd_art_step(job, switches, work, merged, ctx):
     return extra
 
 
+def shop_lists_step(job, plan, work, extra):
+    """(14 Dec 2026, the Extended shop lists) a Scenario 3 image's shop lists from the owner's workbook (shop_inventories): the
+    build's X023 (EXTRA's --modules folder) with S3's lists laid out anew by tools/data/shop_inventory.py (it may be longer:
+    --bigger); nothing without the workbook"""
+    wb = shop_inventories(plan)[SHOP_ENV]
+    if not wb: return []
+    mods = extra[extra.index('--modules') + 1] if '--modules' in extra else None
+    src = os.path.join(mods, 'X023.BIN') if mods else None
+    if not src or not os.path.isfile(src): raise Failed(wording.t('msg.build.shop_lists_failed'))
+    out = os.path.join(work, 'shops', 'X023.BIN')
+    job.say(wording.t('msg.build.shop_lists', name=os.path.basename(wb)))
+    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'shop_inventory.py'), 'x023', wb, src, out, '--tag', 'S3'],
+               cwd=app_paths.REPO) or not os.path.isfile(out):
+        raise Failed(wording.t('msg.build.shop_lists_failed'))
+    return ['--bigger', f'X023.BIN={out}']
+
+
 def s3_base_run(job, plan, ctx):
     d = ctx['discs']['S3']
     cue = d.get('cue')
@@ -623,6 +640,7 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.building_output_name_from_game', output_name=plan["output_name"], game=d.get("game")))
     job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
+    shop_check(job, plan, ('S3',))
     extra, spbk, bprep, bskip, cart = ['--layout'], None, None, None, None     # (P13) the files placed where their reads happen
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
@@ -672,6 +690,7 @@ def s3_base_run(job, plan, ctx):
         extra += ['--modules', relink_engine(job, [], work)]
         eff = build_effects(job, [], work, plan, ctx.get('catalog'))      # (8 Dec 2026) None unless effects_all's default flip is on
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
+    extra += shop_lists_step(job, plan, work, extra)
 
     added = {}
 
@@ -749,7 +768,7 @@ def s3_films_check(plan):
 def definitive_s3_check(plan):
     out = s3_base_check(plan)
     if out: return out
-    return switchless_mods(plan) + s3_films_check(plan)
+    return switchless_mods(plan) + s3_films_check(plan) + shop_problems(plan, ('S3',))
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -823,7 +842,8 @@ def banks_ready(plan):
 
 
 def banks_check(plan):
-    return banks_ready(plan) or switchless_mods(plan)
+    scen = BANK_SCENARIOS.get(plan.get('recipe'))
+    return banks_ready(plan) or switchless_mods(plan) + (shop_problems(plan, (scen,)) if scen in ('S1', 'S2') else [])
 
 
 def banks_info(scen):
@@ -1145,8 +1165,9 @@ def _banks_run(job, plan, ctx, work, final):
            'BANKS_DIR': banks, 'BANKS_NEW': copy,
            'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu', 'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
            'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'),
-           'SF3_BUILD_CACHE': build_cache_dir()}
+           'SF3_BUILD_CACHE': build_cache_dir(), **shop_inventories(plan)}
     switches = list(plan.get('switches') or [])
+    if scen in ('S1', 'S2'): shop_check(job, plan, (scen,))
     common = ['--scenario', scen, '--switches', ','.join(switches)]
     tool = [sys.executable, '-I', app_paths.repo_path(*BANKS_TOOL)]
     d3, ds = ctx['discs']['S3'], ctx['discs'][scen]
@@ -1273,6 +1294,44 @@ def _banks_run(job, plan, ctx, work, final):
 
 FAST_ENV, FAST_DEFAULT, FAST_STALE_HOURS = 'SF3_BUILD_WORK_FAST', 'D:\\SF3Sync\\build_work', 12
 EARTH_TILE_ENV = os.environ.get('SF3_EARTH_TILE')        # (the Builder's start's own, before any build sets it from the setting)
+SHOP_ITEM, SHOP_ENV = 'extended-shop-lists', 'SF3_SHOP_INVENTORIES'
+SHOP_ENV_START = os.environ.get(SHOP_ENV)                # (the Builder's start's own, as EARTH_TILE_ENV)
+
+
+def shop_inventories(plan):
+    """(14 Dec 2026, the Extended shop lists: tools/data/shop_inventory.py) {SF3_SHOP_INVENTORIES: the owner's shop inventories
+    workbook} for the steps that build X023: the setting shop_inventories, else SF3_SHOP_INVENTORIES as the Builder started
+    with it, when the plan has the item on; else {SF3_SHOP_INVENTORIES: ''} (every shop list as the disc has it). Never
+    searched for (a developer's build is a setup's build)"""
+    p = (app_paths.load_settings().get('shop_inventories') or '').strip() or (SHOP_ENV_START or '').strip()
+    return {SHOP_ENV: p if p and SHOP_ITEM in (plan.get('on') or []) else ''}
+
+
+def shop_problems(plan, tags):
+    """the plan's problems with the shop inventories workbook for TAGS (a missing file, a name not on the Items sheet, a list
+    over the maximum: tools/data/shop_inventory.py read_workbook), in the plan's words; [] without the workbook"""
+    wb = shop_inventories(plan)[SHOP_ENV]
+    if not wb: return []
+    if not os.path.isfile(wb): return [wording.t('msg.plan.shop_lists_problem', problem=wording.t('msg.plan.shop_lists_missing', path=wb))]
+    d = app_paths.repo_path('tools', 'data')
+    if d and d not in sys.path: sys.path.insert(0, d)
+    import shop_inventory
+    try:
+        problems = shop_inventory.read_workbook(wb, tuple(tags))[1]
+    except Exception as e:                      # (an unreadable file: zip, XML or a missing sheet part)
+        problems = [f'{os.path.basename(wb)}: {e}']
+    return [wording.t('msg.plan.shop_lists_problem', problem=p) for p in problems]
+
+
+def shop_check(job, plan, tags):
+    """the workbook's lists for TAGS checked before the build starts (names, the per-list maximum: shop_inventory.py check);
+    a problem stops it here, not after the modules are built. Nothing without the workbook"""
+    wb = shop_inventories(plan)[SHOP_ENV]
+    if not wb: return
+    job.say(wording.t('msg.build.shop_lists', name=os.path.basename(wb)))
+    cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'data', 'shop_inventory.py'), 'check', wb]
+    for t in tags: cmd += ['--tag', t]
+    if job.run(cmd, cwd=app_paths.REPO): raise Failed(wording.t('msg.build.shop_lists_failed'))
 
 
 def work_name(prefix):
@@ -1314,7 +1373,8 @@ def keep_after_build(work, final):
     src = os.path.join(work, 'banks')
     # (1 Dec 2026) bankfiles/bprep too: emu/battle_prep_play.py --bprep reads the screen's built overlay map from there
     # (every scenario's own: bankfiles_S2/bprep, bankfiles_PD/bprep, bprep_s3 hold their own pictures)
-    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3')) + glob.glob(os.path.join(src, 'bestiary_s3')) + glob.glob(os.path.join(src, 'bankfiles*', 'bskip')) + glob.glob(os.path.join(src, 'bskip_s3'))]
+    # (14 Dec 2026) shops too: the build record names S3's X023 with the workbook's lists there (Extended shop lists)
+    subs = ['layer', 'images'] + [os.path.relpath(p, src) for p in glob.glob(os.path.join(src, 'bankfiles*', 'bprep')) + glob.glob(os.path.join(src, 'bprep_s3')) + glob.glob(os.path.join(src, 'bestiary_s3')) + glob.glob(os.path.join(src, 'bankfiles*', 'bskip')) + glob.glob(os.path.join(src, 'bskip_s3')) + glob.glob(os.path.join(src, 'shops'))]
     for sub in subs:
         if os.path.isdir(os.path.join(src, sub)): shutil.copytree(os.path.join(src, sub), os.path.join(final, 'banks', sub), dirs_exist_ok=True)
     for root, _, files in os.walk(src):
@@ -1379,7 +1439,7 @@ def definitive_ready(plan):
 
 
 def definitive_check(plan):
-    return definitive_ready(plan) or switchless_mods(plan)
+    return definitive_ready(plan) or switchless_mods(plan) + shop_problems(plan, ('S1', 'S2', 'S3'))
 
 
 def definitive_info():
@@ -1410,13 +1470,14 @@ def _definitive_run(job, plan, ctx, work, final):
            'BANKS_DIR': banks, 'BANKS_NEW': copy, 'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu',
            'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
            'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'),
-           'SF3_BUILD_CACHE': build_cache_dir()}
+           'SF3_BUILD_CACHE': build_cache_dir(), **shop_inventories(plan)}
     data_only = ctx.get('data_only')
     if data_only:        # (27 Nov 2026, SF3PC request 37) no compiler: the stand-ins of tools/decomp/dataonly.py, caches of this run's own
         env.update(SF3_DATA_ONLY='1', SF3_LAYOUT=data_only['layout'], SF3_BUILD_CACHE='off',
                    BANKS_CACHE=os.path.join(work, 'analysis_cache'))
         os.environ['SF3_DATA_ONLY'] = '1'
         job.say(wording.t('msg.build.data_only.on'))
+    shop_check(job, plan, ('S1', 'S2', 'S3'))
     switches = list(plan.get('switches') or [])
     sync = SYNC_ITEM in (plan.get('on') or [])      # (25 Nov 2026) the Synchronology's phase 1: banks_build --sync, in every flags file
     tool = [sys.executable, '-I', app_paths.repo_path(*BANKS_TOOL)]
@@ -1867,6 +1928,10 @@ def write_record(prefix, plan, ctx, needs_cart=None, built=None, build=None):
     # (11 Dec 2026, the owner, BE4) a preset leaves items off to start with; the ones the player turned on are named here
     added = [i for i in plan['on'] if i in cat.items[plan['template']].get('starts_off', [])]
     if added: rec['added_beyond_template'] = added
+    wb = shop_inventories(plan)[SHOP_ENV]
+    if wb and os.path.isfile(wb):            # (14 Dec 2026, Extended shop lists) the shop inventories workbook the build took
+        import hashlib
+        rec['shop_inventories'] = {'file': os.path.basename(wb), 'sha1': hashlib.sha1(open(wb, 'rb').read()).hexdigest()}
     if needs_cart is not None: rec['needs_cart'] = needs_cart
     if built: rec['image_has'] = built       # (25 Nov 2026) what the build itself made: build_contents.py checks the catalog plan against it
     rec['build'] = build or source_facts()

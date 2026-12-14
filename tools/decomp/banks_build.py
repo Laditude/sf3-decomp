@@ -626,6 +626,34 @@ def emblem_on(scenario=None):
     return SYNC and 'SYNC_EMBLEM' in on_switches()
 
 
+def shop_inventories():
+    """(14 Dec 2026, the Extended shop lists) the owner's shop inventories workbook the build was given (the builder's setting
+    shop_inventories: SF3_SHOP_INVENTORIES, tools/builder/recipes.py), else None: every X023 as before. Never searched for"""
+    d = os.path.join(ROOT, 'tools', 'data')
+    if d not in sys.path: sys.path.insert(0, d)
+    import shop_inventory
+    return shop_inventory.setting()
+
+
+def shop_lists_x023(x23, scen, rep):
+    """X023's bytes (a build with SCEN's own lists, deals and rare items) with the workbook's lists for SCEN laid out anew
+    (tools/data/shop_inventory.py: the disc's place, then after X023's variables, the file made longer only then); the
+    workbook's problems stop the build. Without the setting, X23 as it is"""
+    path = shop_inventories()
+    if not path: return bytes(x23)
+    import shop_inventory as SI
+    try:
+        lists = SI.load(path, scen)
+        if not lists:
+            rep.append(f'X023: {scen}: the shop inventories workbook ({os.path.basename(path)}) has no {scen} lists: kept')
+            return bytes(x23)
+        new, lines = SI.apply(bytes(x23), scen, lists, f'X023 ({scen})')
+    except SI.Problem as e:
+        sys.exit(str(e))
+    rep.extend(lines)
+    return new
+
+
 def added_files():
     """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
     films past the first opening and logo, the battle preparation screen's, Battle Skip's, the cartridge code block, the
@@ -2216,6 +2244,7 @@ def battle_builds(bd, img, rep, ids=None, names=None):
             blk23 += b
     if base23 + len(blk23) > T23: sys.exit(f'{SCEN}\'s deal and rare-item lists ({len(blk23)} bytes) don\'t fit after its shop lists')
     x23[base23 - B23:base23 - B23 + len(blk23)] = blk23
+    x23 = shop_lists_x023(x23, SCEN, rep)          # (14 Dec 2026, the Extended shop lists: the owner's workbook, when given)
     out['X023.BIN'] = os.path.join(OUT_BANKS, pre + 'X023.BIN'); open(out['X023.BIN'], 'wb').write(x23)
     rep.append(f'X023: {SCEN}\'s shop lists ({sum(1 for k in range(0, 164, 4) if tab23[k:k + 4] != bytes(4))} lists, '
                f'{len(lists23)} bytes); its deal lists ({nlists["deal"]}) and rare-item lists ({nlists["rare"]}), {len(blk23)} bytes')
@@ -3789,6 +3818,15 @@ def image_all(a):
         if not have: continue
         if len({open(p, 'rb').read() for p in have}) != 1: sys.exit(f'{n}: the scenarios\' bank steps wrote other bytes ({have})')
         replace[n] = have[0]
+    root_built = {}                                  # (the build record: a root file the image step changed after its build)
+    if shop_inventories() and 'X023.BIN' in replace:  # (14 Dec 2026, the Extended shop lists) S3's own lists from the workbook
+        x23 = open(replace['X023.BIN'], 'rb').read()
+        new = shop_lists_x023(x23, 'S3', rep)
+        if new != x23:
+            p = os.path.join(BANKS, 'shops', 'X023.BIN')
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            open(p, 'wb').write(new)
+            root_built['X023.BIN'] = replace['X023.BIN']; replace['X023.BIN'] = p
     s3sc = os.path.join(BANKS, NEWOUT, 'S3')
     for i, n in s3.items():
         if n.startswith('X1') and os.path.exists(os.path.join(s3sc, n)): replace[n] = s3_scene(n)
@@ -3933,7 +3971,7 @@ def image_all(a):
     rep.append(f'image: {tmp}.cue')
     # (the build record) the root's files by name, each scenario directory's as <S>/<name>
     files = {**replace, **root_files, **{f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['files'].items()}}
-    rep.append(image_files_line(out_dir, files, {f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['built'].items()}, 'ALL',
+    rep.append(image_files_line(out_dir, files, {**root_built, **{f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['built'].items()}}, 'ALL',
                                 image=tmp, image_step='the space passes (tools/disc/space_share.py)'))
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))

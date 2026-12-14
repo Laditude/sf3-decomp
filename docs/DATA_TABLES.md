@@ -325,7 +325,9 @@ in place too): a list may get shorter (zeros after its end mark) but not longer 
 (the battle tables' 52 slots, 16 regions ...) holds what it holds. Where each table is, how much room it has and the
 bytes nothing reads (below) are machine values in one manifest per file: `Work/data/<disc>/scenes/manifests/<FILE>.json`
 (the scene files, S1's X002.BIN for its warps), `Work/data/<disc>/shops/manifests/X023.BIN.json` and `shop_calls.json`.
-The writers take the values from the CSV and the places from the manifests; they patch the original file.
+The writers take the values from the CSV and the places from the manifests; they patch the original file. (The shop
+lists have a second way since 14 Dec 2026: the Extension Extended shop lists, `tools/data/shop_inventory.py`, lays the
+owner's workbook out anew in each bank's X023 at build time, longer lists included; ENGINE_NOTES "The shops, X023".)
 
 **Keys and merged copies.** Rows are keyed by the file (`X1BEER.BIN`), the list's address where a file has several
 (`list`: the address in the scene's memory, as the scene's code names it; the header's comes first), and the place in
