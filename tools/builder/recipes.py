@@ -34,6 +34,7 @@ import wording
 import workdisc
 import transl_values
 import friend_rates
+import bookcase_sections
 import weapon_colours
 import renames
 import restored_friends
@@ -989,7 +990,8 @@ def _trv_text(job):
     """the generated transl_values_gen.h of this job (with_translation_values), '' when the build has none"""
     d = getattr(job, 'env', {}).get('CPATH') if job else None
     out = ''
-    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES, weapon_colours.GEN_NAME):   # (the friendship rates and the restored types are in the key too)
+    for n in (transl_values.GEN_NAME, friend_rates.GEN_NAME, restored_friends.GEN_VALUES, restored_friends.GEN_TYPES, weapon_colours.GEN_NAME,
+              bookcase_sections.GEN_NAME):   # (the friendship rates, the restored types and the bookcase's rows are in the key too)
         p = os.path.join(d, n) if d else None
         if p and os.path.isfile(p): out += open(p, encoding='utf-8').read()
     return out
@@ -1651,6 +1653,32 @@ def with_friend_rates(run):
     return go
 
 
+def with_bookcase_sections(run):
+    """a recipe's run with the bookcase's new sections (BOOKCASE_SECTIONS, 6 Dec 2026): the HQ bookcase's 198 rows (X025's table,
+    0x06078C24) read from the player's disc (Scenario 3's X025, else the Premium Disc's: the same table) and put in the sections'
+    order of data/bookcase_sections.csv (bookcase_sections.py), written as bookcase_sections_gen.h into the build's header folder;
+    X025's C includes it. The switch off: nothing written. A disc whose table is not the one the order names: the build stops"""
+    def go(job, plan, ctx):
+        if 'BOOKCASE_SECTIONS' in (plan.get('switches') or ()):
+            discs = ctx.get('discs') or {}
+            imgs = [(discs.get(t) or {}).get('track1') for t in ('S3', 'PD')]
+            imgs = [i for i in imgs if i]
+            try:
+                if not imgs: raise ValueError('neither the Scenario 3 disc nor the Premium Disc is linked')
+                x025 = transl_values.read_modules(imgs[0], ('X025',)).get('X025')
+                if not x025: raise ValueError('no X025 on the disc')
+                data = bookcase_sections.table(x025)
+            except (OSError, ValueError, transl_values.Mismatch) as e:
+                raise Failed(wording.t('msg.build.bookcase_sections_failed', why=str(e)))
+            d = _gen_dir(job, ctx)
+            bookcase_sections.write_header(data, os.path.join(d, bookcase_sections.GEN_NAME))
+            if not hasattr(job, 'env'): job.env = {}
+            job.env['CPATH'] = d
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
 def with_weapon_colours(run):
     """a recipe's run with the weapon colours' data (WEAPON_COLOURS, 4 Dec 2026): each item's colours (data/weapon_models/item_colours.json) and
     the role of every polygon of each weapon model of the linked Scenario 3 and Premium Disc images (weapon_colours.py: Weapon.roles(), the
@@ -1803,6 +1831,7 @@ def with_jp_font(run):
 for _r in RECIPES.values(): _r['run'] = with_renames(with_translation_values(_r['run']))
 for _r in RECIPES.values(): _r['run'] = with_jp_font(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_friend_rates(_r['run'])
+for _r in RECIPES.values(): _r['run'] = with_bookcase_sections(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_weapon_colours(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_skill_tree(_r['run'])
 for _r in RECIPES.values(): _r['run'] = with_restored_friends(_r['run'])      # (outermost: it makes the header folder first)

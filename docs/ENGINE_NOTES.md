@@ -8449,3 +8449,115 @@ gives the code block's use.
   end from about -51 dBFS to silence: 35.2 dB in 10 ms, as built 35.6). The music's onset 211 against 207 as built: 98c34ff6's
   image also gives 211, and the commands and reads are the same there, so not this change (the images differ by 10 commits after
   r15_sat's d1cd50b1); unexplained, within the onset's spread in one image (r15_sat's switch 3: 49, 53, 53 by mode).
+
+## The HQ bookcase's sections and tab labels: `OPT_BOOKCASE_SECTIONS` (code + the discs, 6 Dec 2026, branch bookcase-sections; X025; catalog core/quality-of-life/bookcase-sections.json)
+
+- **A record is a run of rows with one portrait.** S3's X025 table (0x06078C24, 198 rows of 16 bytes) holds 11 section
+  rows (0x7FFF, the first at row 0) and 187 entry rows in 115 runs; every portrait has exactly one run. `x025_bookcase`
+  copies a row unless its portrait equals the last *copied* one's (`last` is not reset by a section row), so a record
+  shows its first row whose condition holds. Moving whole runs keeps every record's shown version for any flags and
+  force; no two runs share a portrait, so no new neighbours can hide one another.
+- **The Premium Disc's X025 table is byte-identical to S3's** (its module uses message bases 0x311 on: label 0x312,
+  text 0x317 + n). **S2's X025** is another table (137 rows, 87 records) with bases 0x47D (sections), 0x47E-0x481
+  (details), 0x482 + n (text), 0x500 + n (list), 0x53A (title), 0x5B8 / 0x5FF / 0x640 (values). Seven of S2's records
+  ([Gracia], [Edmund], [Produn], [Rogan], [Spiriel], [Honesty], [Jane]) use an NPC portrait of their own and name the
+  character through the name code `{0011}{NNNN}`, which is character NNNN - 1 (as X003's code 17 reads it). In S3 each of
+  those people has a record of its own (the character's portrait). S3 has Domaric (row 108) and Domino (row 109, the
+  Flagship's captain) as two records (the owner's BK3, round 94: Domaric in Nobility, Domino in Others below Toby and
+  Duncan); Yasha (rows 179-181) is S3's only record on no column of the owner's sheet (BK2 A, round 95: Imperial Army,
+  placed at the end of the tab; no record is left out since, so the table is 11 section rows and 187 record rows).
+- **Section rows past the last section are harmless.** `SECTIONS` (0x0607B6F4) has 16 words; each 0x7FFF row writes the
+  count so far into the next word. Rows the switch leaves out become extra 0x7FFF rows after the 11th section (the table
+  keeps 198 rows, which the copy loop runs over): their words hold COUNT, so Right / R stops at them (`start >= COUNT`
+  ends the search), Left / L skips them (equal starts), and `x025_section` never picks them (no entry index reaches COUNT).
+  With BOOKCASE_ORDERED, `BOOKCASE_MARK` writes the section count *after* the section row (the section's index + 1).
+- **The tab labels.** The original draws message 0x426 (the translation's '01234567890') once with
+  `x003_number_style(28)`: 0x0603C608 is a fixed advance, so `x003_char` puts each character 28 px after the last (its
+  own advance is the font's first halfword: glyph c at `MEM32(0x00200000) + (c - 32) * 26`, +1 with style bit 0; a space
+  takes no element; codes 0xDE / 0xDF draw over the previous character). The tab cursor is `x003_export32(WIN_TITLE, 0,
+  16, 16, 0)` placed at SECTION x 28 (a box 6 px wider than w), WIN_TITLE `x003_export2(0xA0, 30, 0x12C, 16, 0)` (300
+  px). The translated font's advances (S2's and S3's town banks agree): A-Z 8 8 8 8 7 7 8 8 4 6 8 7 9 9 7 7 8 8 7 7 8
+  7 10 9 7 7, a-z 8 8 7 8 7 6 7 7 4 5 7 3 9 7 7 8 7 7 7 4 7 7 10 8 8 7, '?' 7, space 5. With the switch:
+  `x025_section_labels` (0x06078558, since FIX_S2_BOOKCASE 0x06078560: a HELPER in the dead tail of x025_bookcase's slot) has export 29
+  (`x003_msg_width`, 0x0603695C) expand 0x426 into the code buffer (0x0603C660 from index 0; `x003_expand` puts the
+  end code 0), sums each line's advances, ends the line at its new-line code 3 and prints it with export 15
+  (`x003_print_codes`, 0x060368B4) at x = 28 k + 10 - w / 2; the cursor is 22 wide at SECTION x 28 - 1 (its box
+  centred on 28 k + 10). Three letters fit: the drafts are 16-24 px.
+- **Room.** x025_page_draw's slot is 788 bytes (C 700 off, 684 with the switch); the label loop inline made it 888.
+  As a helper it is 128 bytes, in x025_bookcase's tail (slot 1,416, C 1,252, 1,280 with BOOKCASE_ORDERED). That tail is
+  where the packed layout had put x025_close (C 120, slot 104), so with the switch x025_close reads the five window
+  words through one base register (an empty asm keeps GCC from folding it into five literals: 84 bytes; the same calls
+  in the same order). Packed: no function moved, 256 bytes free (228 with BOOKCASE_ORDERED); off: byte-identical.
+- **Scenario 2's Definitive HQ** ran the engine's X025 (S3's code and table) over the port's `_2T02EA.BIN`, which is not
+  S2's bookcase text: see the next section (bks2, FIX_S2_BOOKCASE). The shared line `bc_sections` is put only where a bank
+  has '01234567890' at 0x426 (the port's banks never; S2's bookcase bank is made after the text steps).
+- **X003's element pool runs out on the bookcase's pages (bkx2, real play, 6 Dec 2026).** Every glyph is one element of
+  X003's pool (256 elements of 48 bytes, each with its own 128-byte VDP1 texture slot: 0x25C00000 + slot x 8, slot = index
+  x 16 + *0x0603C60C); `x003_elem_alloc` (export 10) returns 0 when the free list (head 0x0603C1C0) is empty and no
+  element is taken-but-unattached, and `x003_char` then draws nothing (returns -1). A bookcase page holds 5 windows'
+  frames, the tab row, the list (4 names), the details (4 lines) and the record's text, so a long text uses the pool up and
+  the last glyphs drawn are lost (the list's last names, the text's end, the details' values). Measured with the owner's
+  S3 chapter 4 save SFORCE33_03 (`emu/bookcase_play.py`, each page visited with Down, the free list counted): main's
+  Definitive (the digits, BOOKCASE_ORDERED) 5 of 103 pages with no element free, 2 of them with list glyphs lost, 62 with
+  fewer than 22 free; with BOOKCASE_SECTIONS's 3-letter labels (33 glyphs where the digits are 11) 43 of 102 pages with
+  none free, 34 with list glyphs lost (Benetram's list without Synbios, Cyclops's text cut, Elbesem Statue's list and
+  details cut). One glyph per character in the tab row costs one element each, so a label row fits the pool only as the
+  original's 11 elements (or by drawing each tab's label as one element: a type-2 element takes its size from its CMDSIZE,
+  +26, so one 24 x 14 picture per tab would do if 168 bytes of VDP1 memory per tab can be found outside the 128-byte slots).
+- **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
+  writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
+  pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel
+  (`bookcase_play.glyph_of`). With the shadow option (GS +0xF8) on, as in that save: 1 the fill, 2 its outline, 3 and 4 the shadow's.
+- **Names of characters who have not joined** come from their records (`x003_name_cat`: the record's first bytes); in the
+  owner's chapter 4 save some of those records still hold the Japanese names (half-width kana), so the bookcase shows
+  them in kana and BOOKCASE_ORDERED sorts them after the Latin names (bytes 0xA6-0xDF). Not BOOKCASE_SECTIONS's doing.
+
+## Scenario 2's HQ bookcase in the Definitive: `OPT_FIX_S2_BOOKCASE` (6 Dec 2026, branch bookcase-s2; X025, banks_build; catalog core/port-fixes/s2-bookcase-fix.json)
+
+- **How S2 opens its records.** Each S2 HQ scene's records handler (e.g. X1AIROJI `f_0605E06C`, decomp/s2/scenes) preloads
+  S2's file 0x2EA (X5JINMEI) and 0x176 (X025), asks message 0x9A9 from the scene's own bank, then on Yes loads 0x2EA to
+  0x00200000 (the text bank's place) and X025 to 0x06078000, calls 0x06078000 (X025 export 0) and reloads the scene's
+  files (`x002_scene_load_files`). Through `bank_s2_file_load` the Definitive's S2 bank maps 0x2EA to the port's
+  `_2T02EA.BIN` and 0x176 to S3's X025 id.
+- **What that showed.** `_2T02EA.BIN` is X5JINMEI ported as a field bank (port_scenes text_blocks: S2's dialogue
+  0x44B-0x47B shifted to S3's field family start, S3's shared strings below it): S2's records (its 0x47C-0x6BB) are not in
+  it, and at the engine's X025 ids it has S3's shared item strings (0x3A6 + item: descriptions, 0x51C + item: names). So the
+  tabs, labels, list, titles and texts were item text, and the table was S3's (198 rows, S3's records).
+- **S2's X025** (the player's disc; the translation leaves X025 as it is): table 0x06078BFC, 137 rows (126 records, 11
+  section rows; the loop's last row 0x88 at 0x0607813E), no -1 end row (other data follows); FACE_OFFS2 0x0607A2BC (256
+  words, file 0x8C FACE64J.DAT); FACE_ADDR 0x0607949C; the same "show all" flag 0x170 as S3. Its messages: 0x47C `{0012}`
+  (the name), 0x47D the tabs '01234567890', 0x47E-0x481 'O:' 'F:' 'C:' 'R:', text 0x482 + n (126), list 0x500 + n (58),
+  title 0x53A + n (126), values 0x5B8 + n (71), 0x5FF + n (65), 0x640 + n (124, to the bank's last string 0x6BB). Each run
+  of S2 ids fits inside S3's (0x42B-0x4E5, 0x4E6-0x534, 0x535-0x5EF, 0x5F0-0x64D, 0x64E-0x6AC, 0x6AD-0x728), so S2's
+  records can sit at S3's ids with S2's own n: X025's code and BOOKCASE_ORDERED's sort (0x4E6 + E_LIST) work unchanged.
+- **Characters.** The rows' character fields (E_ID without 0x1000, E_INFO1 with 0x1000) name S2 ids 0-39; all are the
+  unified roster's people at the same id except Julian (S2 0x1F, S3 7: port_scenes charmap {0x1F: 7, 0x28: 0x1F}). Seven
+  list labels name a character by `{0011}{P}` (P = id + 1): Gracia's ({0011}{0029}) becomes {0011}{0020} (S3's 0x1F), the
+  others keep their id (charmap.name_codes). Character portraits come from S3's FACE64A-D (S3's FACE_ADDR), as every other
+  Definitive S2 screen; the NPC portraits (E_ID 0x107A-0x10FA) are S2's own, from FACE_OFFS2[p & 0xFFF] in file 0xD1.
+- **The fix (build step + 8 bytes of C).** banks_build.py (S2 only; from the player's S2 disc): `_S2X025.BIN` = the
+  image's X025 with S2's 137 rows (Julian moved) and 61 rows of -1 at 0x06078C24, S2's 256 FACE_OFFS2 words (then -1) at
+  0x0607A5C4; `_2TBOOK.BIN` = `_2T02EA.BIN` as the text steps leave it (item text, Leaders Speak, art names), 0x425-0x728
+  blank, S2's 576 messages at the engine's ids (S2 0x47C-0x481 at 0x425-0x42A, then each run at S3's base + n), laid out
+  tight (43,976 bytes with the developer discs, within 0xB400; past the place it would blank 0x3A6-0x424 too, as S3's own
+  X5JINMEI is); `_S2F64J.DAT` = S2's FACE64J.DAT (614,400 bytes). The bank's map sends 0x2EA and 0x176 to the first two
+  (the rows keep `_2T02EA.BIN` for the Gabriel, title and ending scenes) and swaps S3's FACE64J.DAT (0xD1, read only by
+  `x025_portrait`) for the third (S2's swaps 13 -> 14). The text bank is made after the text steps, so the item text step
+  never treats the records at 0x3A6 + item / 0x51C + item as item descriptions or names. In x025.c the copy loop ends at a
+  row whose portrait is -1 (S3's table has none, so S3 and the PD are unchanged).
+- **Room.** x025_bookcase's C is 1,288 bytes with BOOKCASE_ORDERED and the switch (1,280 without the switch), its slot ends
+  at the helper; `x025_section_labels` (128 bytes) moved from 0x06078558 to 0x06078560, so the two fill
+  0x06078058-0x060785E0 (1,416 bytes) exactly.
+- **With BOOKCASE_SECTIONS** (the owner's BK10 1B, 7 Dec 2026): S2's records go in the owner's 11 sections, each at the place
+  of the same person's S3 record. S2's 87 records (rows with one portrait between section rows) each have one:
+  `data/bookcase_sections_s2.csv` names each by its first row in S2's table and its rows, and the S3 record (its first row
+  in `data/bookcase_sections.csv`) of the same person: a character record (E_ID < 0x1000) by its roster id (Julian 0x1F ->
+  7), the seven name-coded NPC records ([Gracia] [Edmund] [Produn] [Rogan] [Spiriel] [Honesty] [Jane]) by the character
+  `{0011}{P}` names, the other NPC records by their list name (S2's 0x500 + E_LIST = S3's 0x4E6 + E_LIST, e.g. Ilia, the
+  sheet's Iria). `s2_book_sections` (banks_build) checks each run is one whole record of S2's table and every record is
+  placed once, then writes a section row and the section's records in the S3 places' order, 137 rows again (11 section
+  rows, 126 record rows), then -1 rows. A record with no match (or matched to a left-out S3 record) would go to the end of
+  Others (section 7). S2's sections: 5, 13, 11, 19, 11, 12, 0, 2, 3, 7, 4 records; Julian Army has none, an empty
+  section that right / left skip (`start == next start`), as the original skips a section with no shown entries. The
+  bank's 0x426 is shared_lines' `bc_sections` (put where the bank holds the digits '01234567890', S2's 0x47D), so S2's
+  tabs read as S3's.

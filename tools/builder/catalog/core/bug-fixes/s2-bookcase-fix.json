@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "s2-bookcase-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 62,
+  "applies_to": [
+    "S2"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "switches": [
+    "FIX_S2_BOOKCASE"
+  ],
+  "discs": [],
+  "x-decided": "6 Dec 2026 (sheet BK8, bkx1's report): \"In the Definitive Scenario 2, the HQ bookcase runs Scenario 3's bookcase with Scenario 2's own HQ text, whose numbering differs from Scenario 3's\". The brief (bks2): functional parity, the original Scenario 2 shows its own records with its own text; the tables from the player's Scenario 2 disc at build time. The user's rule: all bug fixes. 7 Dec 2026 (round 94, BK8): \"Yeah, we need Scn2 to show the Scn2 information.\" Round 95, BK10 \"1B 2A\": with bookcase-sections on, Scenario 2's records go in the owner's 11 tabs (the same one-letter labels), each at the place of the same person in Scenario 3's layout, any with no match in Others; faces as built (Scenario 3's art for the characters).",
+  "x-built": "6 Dec 2026 (bks2): build switch FIX_S2_BOOKCASE (decomp/include/options.h). Scenario 2's records handlers (its HQ scenes' C) load its file 0x2EA (X5JINMEI, the records' text) and 0x176 (X025); the bank mapped them to the port's field bank of X5JINMEI (no records in it: S3's shared item strings at 0x425 on) and the engine's X025 (Scenario 3's table and message bases), so the tabs, labels and records showed item names and descriptions. tools/decomp/banks_build.py (S2 only, from the player's Scenario 2 disc): _S2X025.BIN, the image's X025 with Scenario 2's 137 rows at the engine's table (0x06078C24; Julian 0x1F as the unified roster's 7) and -1 rows to the 198th, and Scenario 2's NPC portrait offsets at FACE_OFFS2 (0x0607A5C4); _2TBOOK.BIN, the port's bank as the text steps leave it with Scenario 2's records' 576 messages at the engine's X025 ids (0x425-0x728, its own numbers kept; name codes for the unified roster, charmap.name_codes; with bookcase-sections the tabs' digits one a line, so Scenario 2 keeps its own 11 sections); _S2F64J.DAT, Scenario 2's FACE64J.DAT. The bank maps 0x2EA and 0x176 to them (the rows keep the port's bank) and swaps Scenario 3's FACE64J.DAT (0xD1, read only by X025) for _S2F64J.DAT (14 swaps). In C: x025_bookcase's copy ends at a row whose portrait is -1 (Scenario 3's table has none); x025_section_labels moved to 0x06078560 so x025_bookcase (1,288 bytes with tp-bookcase-ordered) fits its slot. Core: listed under Core > Port fixes. 7 Dec 2026 (bks2, BK10 1B): with BOOKCASE_SECTIONS, banks_build s2_book_sections puts S2's 87 records in the owner's 11 sections: data/bookcase_sections_s2.csv names each S2 record (its first row in S2's table, its rows) and the S3 record of the same person (first row in data/bookcase_sections.csv; a character by its roster id, the seven name-coded records by that character, the others by name); each goes at that record's place, none was left without a match (a record with none, or whose match is left out, would go to the end of Others); the tabs' message 0x426 is shared_lines' bc_sections, as in S3's banks.",
+  "x-open": "Characters' portraits come from Scenario 3's FACE64A-D (the unified roster, as every other screen of the Definitive Scenario 2; the owner's BK10 2A); NPC portraits are Scenario 2's own. With bookcase-sections on, Julian Army has no Scenario 2 record (an empty tab, skipped by left / right as the original skips a tab with no entries)."
+}
