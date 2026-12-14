@@ -32,6 +32,16 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **14 Dec 2026, R5 playtest (P16, P17; Work/runs/playtest_issues.md): the switch emblem at two switches, and its fade-in.**
+  P16: "We need to lose the first and third transition emblems - we don't need one for showing Medion on the pier, and having
+  a transition fadeout during the Synbios/Medion conversation ruins the flow, it's meant to be seamless in that instance." So no
+  emblem at the cut's start (EM5 A reversed) nor at the meeting's switch (S1 43 into S2 48, SYNC_CUT_S1_MEETING): x002_main's
+  test. Those two are ordinary scene changes again (the leaving scene's 0.5 s fade, the loads in black, the next scene's fade
+  in; the town song runs on, both scenes play 0x0D). A change with no fade at all cannot be made on the Saturn (the scene's
+  modules and video memory are replaced; 6-8 s of loads); on the PC it would be PC-only work (asked separately if wanted).
+  P17: "We need a fade into the transition emblem, it's a bit sudden at the moment." The emblem's fade-in 0.25 s -> 0.5 s
+  (EMBLEM_IN 30, the length of the game's scene fades); its total time is unchanged (lit until 2.0 s from the start).
+  Evidence: Work/runs/agents/2026-12-14_r5_emblem.md.
 - **13 Dec 2026, the opening's lines in Gabriel's room** (in chat; the room played Medion's / S2's told block as a placeholder): the
   owner supplied the 11 lines: "I have some text to use for the Synchronology opening which currently has Synbios' text as a
   placeholder. I'm not sure if it requires more/new/less textboxes, but I tried to match it to the original flow." Kept in

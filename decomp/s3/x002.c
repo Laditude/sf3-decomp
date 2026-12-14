@@ -2030,8 +2030,11 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_task_off();
         s1st_callbacks_reset();
         /* (OPT_SYNC_EMBLEM, sync_emblem.h) a move into another bank in the Synchronology's mode: the emblem of the force
-         * switched to, its overlay over the field's overlay slot (both module sets are read again below: set -1) */
-        if (OPT(SYNC_EMBLEM) && EMBLEM_FILE && BANK_ACTIVE != was && bank_sync_on()) {
+         * switched to, its overlay over the field's overlay slot (both module sets are read again below: set -1). Not at
+         * the cut's start (switch 0 not done yet: Medion on the pier) nor at the meeting's switch (S1's X1SARA3 marked
+         * SYNC_CUT_S1_MEETING; S2's bank_cut_in clears it after this): the owner, 14 Dec 2026, P16 (reverses EM5 A) */
+        if (OPT(SYNC_EMBLEM) && EMBLEM_FILE && BANK_ACTIVE != was && bank_sync_on()
+            && !bank_cut_next(0) && !bank_cut_due(SYNC_CUT_S1_MEETING)) {
             CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))(EMBLEM_FILE, EMBLEM_BASE, 0, EMBLEM_CODE_BYTES);
             EMBLEM_ENTRY(BANK_ACTIVE);
         }

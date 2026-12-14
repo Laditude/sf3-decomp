@@ -13,6 +13,7 @@
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the wish FPV_STATE off at a soft reset */
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: s1st_ss_slot, s1st_ss_list (the accessor's HELPERs) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: s1st_bs_sparkle (the Temper sparkle's HELPER) */
+#include "sync_emblem.h"   /* OPT_SYNC_EMBLEM: the dong's ring and fade (s1st_sound_pump, emb_rings) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -1683,10 +1684,36 @@ static inline __attribute__((always_inline)) void rr_done(u32 rec)
  * for it in the packed build); no_reorder keeps the two in this order, the pump first */
 #define CD_STALL_ORDER      __attribute__((no_reorder))
 static void s1st_load_unstall(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
-#elif defined(PLATFORM_PC) || OPT_UNBROKEN_MUSIC || OPT_UNBROKEN_MUSIC_BATTLE
-#define CD_STALL_ORDER      __attribute__((no_reorder))   /* Unbroken Music's helpers follow the pump in its slot */
+#elif defined(PLATFORM_PC) || OPT_UNBROKEN_MUSIC || OPT_UNBROKEN_MUSIC_BATTLE || OPT_SYNC_EMBLEM
+#define CD_STALL_ORDER      __attribute__((no_reorder))   /* Unbroken Music's and the emblem's helpers follow the pump in its slot */
 #else
 #define CD_STALL_ORDER
+#endif
+
+#if OPT_SYNC_EMBLEM && !defined(PLATFORM_PC)
+/* (OPT_SYNC_EMBLEM, the owner's EM14 A of 14 Dec 2026: "Fade the dong out over about 0.3 s first") the switch emblem's dong
+ * (sync_emblem.h EMBLEM_RING) faded on slot 0 before the next music; the helpers in the pump's slot after it. The pump takes the
+ * music request at once (a song's read keeps its place in the read queue) but leaves slot 0 to the fade (EMB_STOP,
+ * EMB_UNLESS_RINGS); a song that would start at once (no SEQ read) waits for the fade's end in the queue (EMB_HELD); the load
+ * job starts no read during the fade (EMB_NO_HOLD), at most EMBLEM_HOLD V-blanks. Off, or on the PC (EM12 A, its own black
+ * wait): the code as before */
+static void emb_fade(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+static s32 emb_rings(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+static void emb_stop(s32 s) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+static s32 emb_holds(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+#define EMB_STEP            emb_fade()                         /* the pump, at its end: the fade's next level, or its end */
+#define EMB_STOP(s)         emb_stop(s)                        /* the pump: slot s stopped, unless it is slot 0 and the dong
+                                                                * rings there (its fade started, slot 0 left to it) */
+#define EMB_UNLESS_RINGS    if (!emb_rings())                  /* the pump (0xF0): slot 0's fade-out, as EMB_STOP */
+#define EMB_HELD(g)         if (!((g) && SND_GROUP != (u32)(g)) && emb_rings()) goto out;   /* a song started at once: it
+                                                                * waits in the queue while the dong fades */
+#define EMB_NO_HOLD         && !emb_holds()                    /* the load job: no read started during the fade */
+#else
+#define EMB_STEP
+#define EMB_STOP(s)         snd_stop(s)
+#define EMB_UNLESS_RINGS
+#define EMB_HELD(g)
+#define EMB_NO_HOLD
 #endif
 
 /* the loader's frame job: GFS served; the current record's read checked (done: its callback, the slot's sectors
@@ -1749,7 +1776,7 @@ ORIG(0x06011CA0) void s1st_load_job(void)
         }
     }
     rec = LOAD_REC(LOAD_INDEX);
-    if (MEM32(rec + 24) == 2) {
+    if (MEM32(rec + 24) == 2 EMB_NO_HOLD) {
         RC_JOB_HIT;
         RC_IF_NOT_HIT
         RR_IF_NOT_SKIP
@@ -2541,12 +2568,13 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
     case 0x00:
         SONG_GOES(0);
         for (i = 0; i <= 1; i++) {
-            snd_stop((u8)i);
+            EMB_STOP((u8)i);                        /* (OPT_SYNC_EMBLEM, EM14 A: slot 0's dong faded first) */
             SND_CUR(i) = -1;
         }
         break;
     case 0xF0:
         SONG_GOES(0);
+        EMB_UNLESS_RINGS
         snd_slot_volume(0, 0, 1);
         SND_CUR(0) = -1;
         break;
@@ -2698,6 +2726,7 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
         }
         if (SND_CUR(0) == (u32)id)
             break;
+        EMB_HELD(group)                             /* (OPT_SYNC_EMBLEM, EM14 A: a song started at once waits for the fade) */
 #ifdef PLATFORM_PC
         tone = MEM32(SND_GROUPS + group * 8 + 4);
         if (SONG_READS(tone, group) && SND_CUR(0) != (u32)-1) {
@@ -2712,12 +2741,12 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
         SND_MODE = 1;
         tone = MEM32(SND_GROUPS + group * 8 + 4);
         if (SND_TONE != (u32)tone && tone != 99) {
-            snd_stop(0);
+            EMB_STOP(0);                            /* (OPT_SYNC_EMBLEM, EM14 A: the read queued now, started after the fade) */
             s1st_load_cb_file(MEM32(SND_TONS + tone * 4), 0x25A70800, FN(0x060128B4), 0);
             SND_TONE = tone;
         }
         if (group && SND_GROUP != (u32)group) {
-            snd_stop(0);
+            EMB_STOP(0);
             s1st_load_cb_file(MEM32(SND_GROUPS + group * 8), 0x25A6A800, FN(0x06012814), bank << 16 | song);
             SND_GROUP = group;
         } else
@@ -2727,6 +2756,7 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
     }
     SND_MR = (SND_MR + 1) & 7;
 out:
+    EMB_STEP;                                       /* (OPT_SYNC_EMBLEM, EM14 A: the dong's fade, its next level or its end) */
     SND_LOCK = 0;
 }
 
@@ -2752,6 +2782,69 @@ static void s1st_load_unstall(void)
     }
     LOAD_FRAMES = (u16)LOAD_FRAMES;
     LOAD_STOP = 0;
+}
+#endif
+
+#if OPT_SYNC_EMBLEM && !defined(PLATFORM_PC)
+/* (OPT_SYNC_EMBLEM, the owner's EM14 A of 14 Dec 2026: "Fade the dong out over about 0.3 s first"; in the pump's slot after
+ * it) at the end of each pump, while a fade is under way (sync_emblem.h EMBLEM_FADE_AT, its first V-blank): slot 0's level for
+ * the fade's V-blank t (counted from its start + 2): EMBLEM_VOLUME less 7 levels a V-blank, 1 at EMBLEM_FADE (about 2.6 dB a
+ * V-blank, set at once at the pump's frames, the odd V-blanks); after it slot 0 stopped (the dong ends 47 dB down) and the ring
+ * and the fade forgotten, which lets the load job start its next read */
+static void emb_fade(void)
+{
+    u32 t;
+    if (!EMBLEM_FADE_AT)
+        return;
+    t = FRAMES - EMBLEM_FADE_AT + 2;
+    if (t <= EMBLEM_FADE) {
+        snd_slot_volume(0, EMBLEM_VOLUME - (EMBLEM_VOLUME - 1) / EMBLEM_FADE * t, 0);
+        return;
+    }
+    snd_stop(0);
+    EMBLEM_FADE_AT = 0;
+    EMBLEM_RING = 0;
+}
+
+/* for a music-queue request that would end what slot 0 plays (0x00, 0xF0, a song on slot 0): 1 while the switch emblem's dong
+ * rings there (EMBLEM_RING ahead, 1ST's own id on slot 0 still -1: the fade started now, its first level set at the pump's end)
+ * or its fade is under way: slot 0 is left to emb_fade. 0, the ring forgotten, once the dong has ended or the fade is over: as
+ * before. (The pump runs on odd V-blanks, so a start is never 0) */
+static s32 emb_rings(void)
+{
+    u32 now = FRAMES;
+    if (EMBLEM_FADE_AT)
+        return 1;
+    if (!EMBLEM_RING)
+        return 0;
+    if (SND_CUR(0) == (u32)-1 && (s32)(EMBLEM_RING - now) > 0) {
+        EMBLEM_FADE_AT = now;
+        return 1;
+    }
+    EMBLEM_RING = 0;
+    return 0;
+}
+
+/* (the pump's snd_stop for slots 0 and 1 in 0x00 and before a song's read) slot s stopped, but not slot 0 while the dong rings
+ * there or fades (emb_rings) */
+static void emb_stop(s32 s)
+{
+    if (s || !emb_rings())
+        snd_stop(s);
+}
+
+/* (the load job, before it starts a queued read) 1 while the fade is under way, for at most EMBLEM_HOLD V-blanks from its start
+ * (the pump ends it after EMBLEM_FADE; the limit only if the pump has not come): no read started, so a song's file queued at the
+ * request (into SEQ bank 3 or tone bank 2, where the dong's own banks are) is read once slot 0 is stopped, still ahead of the
+ * reads queued after it. The job's stop (LOAD_STOP, set with GFS idle) is lifted, as a started read lifts it, so the job comes
+ * back at its next call */
+static s32 emb_holds(void)
+{
+    u32 at = EMBLEM_FADE_AT;
+    if (!at || FRAMES - at >= EMBLEM_HOLD)
+        return 0;
+    LOAD_STOP = 0;
+    return 1;
 }
 #endif
 

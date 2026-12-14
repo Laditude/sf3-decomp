@@ -8403,3 +8403,49 @@ gives the code block's use.
   black). The fades (1ST 0x06014260 in, 0x0601423C to black, mask 115) act through the colour offset (CLOFEN 0x110 bit 0 for NBG0; CLOFSL
   0x112 bit 0 picks B; COAR-COAB 0x114-0x118, COBR-COBB 0x11A-0x11E, 9-bit signed). SGL's register copy 0x060FFCC0 is put back as the
   overlay leaves, all but the colour offsets (0x110 on), which stay black as 1ST's fade state is.
+- **The dong faded before the next music (EM14 A, 14 Dec 2026, branch em14; the Saturn only).** *What cut it:* at switch 3 (S2 49 -> S1
+  scene 6) the scene asks for song 0x1F 3 V-blanks after the emblem goes; group 12 has no TON (99) but its SEQ is read, and the pump's
+  read path stops slot 0 first (`snd_stop(0)`), 85 V-blanks before the 240-V-blank dong's end (r15_sat, emb_r4_main's state). At switch 1
+  the next song (0x26) comes 87 V-blanks after the dong's end. *The driver's level fade:* command 0x05 (slot, level, rate) moves the
+  player's level (+0x48) one step per `rate` timer-A ticks (`player_fade_tick`, decomp/drv68k lv1_a.c; timer A runs at about 165-176 Hz
+  in Beetle), so even rate 1 takes about 0.75 s from 127 to 0; rate 0 sets the level at once (a target of 0 is ignored). A level step is
+  one TL step on the chip's slots (`player_levels_to_chip`: TL = ~(channel base + level - 128)), 0.375 dB. *The fade (em14b, the
+  rework of 98c34ff6's hold below):* 1ST's pump runs on odd V-blanks (30 Hz). `emb_rings` (1st.c, in the pump's slot), at 0x00, 0xF0 or
+  a song on slot 0 while the overlay's ring mark (sound RAM 0x25A0A4F4, the dong's end V-blank) is ahead and 1ST's slot-0 id is still
+  -1, notes the fade's start (0x25A0A4F8). The request is taken at once: 0x00 stops slot 1 only, 0xF0 skips its driver fade, a song's
+  TON / SEQ read is queued in its place (`emb_stop` leaves slot 0 alone); only a song that would start at once (group 0: no SEQ read)
+  waits in the music queue. At the end of each pump `emb_fade` sets slot 0's level at once to 127 - 7 (t + 2) (t the V-blanks since the
+  start: 113, 99, ... 1, about 5.25 dB a pump frame); 18 V-blanks on it stops slot 0 (at level 1, 47 dB down) and clears the marks.
+  Meanwhile the load job starts no queued read (`emb_holds`, before a record of state 2 goes to GFS; at most 22 V-blanks from the
+  start, should the pump not come; LOAD_STOP, set when GFS is idle, is lifted as a started read lifts it): the song's banks go to
+  0x25A70800 / 0x25A6A800, where the dong's own TON and SEQ are. So the song's read stays ahead of the scene's later reads; the music
+  and the scene's reads can start at most about 18-22 V-blanks later than as built (measured below: 0-4). Effects (their queue is
+  taken first) go on meanwhile. Sound RAM
+  0xA4F4-0xA4FB is in the driver's area-list room next to Unbroken Music's 0xA4F0-0xA4F3 (zero in every state, read by nothing else,
+  cleared by the start-up).
+- *98c34ff6's first version* kept every such request in the music queue for the 18 V-blanks (the fade the same); measured below.
+- **Measured (em14, r16e_sat; D:\SF3PC\scratch\r5\em14\emb\levels.md, trace\loads4_*.txt).** At switch 3 (no buttons once the
+  emblem is up) the request comes 3 V-blanks after the emblem and is held 16 V-blanks; the dong falls -28 -> -77 dBFS over them
+  (largest fall between two 10 ms windows 12.0 dB; as built before, 33.9 dB within 10 ms: the cut). *The side effect:* 1ST's read
+  records are served in the order they are queued (0x06024400, 16 of 32 bytes, LOAD_INDEX). Before, the song's SEQ read (file 0xAB
+  to 0x25A6A800) was queued 3 V-blanks after the emblem, ahead of the battle's module set (files 0x1CA-0x1D1, queued the same
+  frame as the held request), so the song started 49 V-blanks after the emblem; held, the read is queued after the six module
+  reads and the song starts 184 V-blanks after it (2.25 s later). The scene's last read ends about 0.3 s later. Switches 1 and 2
+  with no button: the next song comes after the dong's end (no hold), the dong's curve as before (mean difference 0.1-1.4 dB a
+  V-blank); with the run's skips (the emblem ended early) the request was held there too (4-16 V-blanks).
+- **Measured (em14b, r16f_sat in Beetle; D:\SF3PC\scratch\r5\em14b\trace\{new,old,v1}_emb{2,4}.txt, emb\levels_vs_r15.md,
+  emb\wavend.md).** In V-blanks from the emblem going down, no buttons once it is up. *Switch 3:* the request is taken at 3 and the
+  song's SEQ read (record 7) is queued at 3, ahead of the battle's module reads (records 8-13), as built; it waits through the fade
+  and starts at 20 (as built: at 3), yet it is done at 34, as built: `s1st_load_cb` opens the file and sets its position and length
+  (`gfs_19CD0`, `gfs_1A294`) as it queues the read, so the drive reads ahead while the job waits, and the job's transfer then takes
+  14 V-blanks instead of 31. The module reads start at the same V-blanks as built (34 ... 137), the read queue is first empty at
+  193 (as built), the last read in the 900-frame window ends at 618 (as built); 98c34ff6: SEQ read at 134-164, queue empty at 226.
+  The music's onset (the level back above -60 dBFS after the quiet) at 53 (as built 49; 98c34ff6 184); with the run's buttons and
+  with a skip at +18 the onset is 53 in both builds. The dong per V-blank from the take: -32 -37 -38 -39 -40 -50 -46 -51 -53 -64 -55
+  -63 -64 -69 -74 -75 -77 dBFS, then stopped (-81); at or below -75 dBFS from 18 (as built 4, the cut; 98c34ff6 19); its last 300 ms
+  in 10 ms windows fall from -29 to -74, the largest fall between two of them 12.9 dB (as built 33.9 dB, the cut; 98c34ff6 12.0 dB).
+  *Switch 1 (the dong ends by itself, at or below -75 dBFS from 80 in all three):* the request (174), the SEQ read (174-191), the
+  queue's first empty frame (335) and the last read's end (389) as built; the dong's curve as built (mean difference 0.06 dB, its own
+  end from about -51 dBFS to silence: 35.2 dB in 10 ms, as built 35.6). The music's onset 211 against 207 as built: 98c34ff6's
+  image also gives 211, and the commands and reads are the same there, so not this change (the images differ by 10 commits after
+  r15_sat's d1cd50b1); unexplained, within the onset's spread in one image (r15_sat's switch 3: 49, 53, 53 by mode).
