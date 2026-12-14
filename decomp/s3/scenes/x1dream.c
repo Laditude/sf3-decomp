@@ -354,8 +354,8 @@ ORIG(0x0605E714) s32 f_0605E714(void)
    * on leftover registers (11 Nov 2026: once x022_say, called through DM_SAY, was stubbed, the runs got that far) */
   s32 told = 0;                                /* @(0,r15): the introduction to a new game told */
   s32 started = 0;                              /* @(4,r15): a new game begun */
-  s32 pal = 0;                                  /* (P28, OPT_SCENARIO_COLOURS) the windows' palette: 0 not made here yet, 2 the
-                                                 * introduction asked for it (menu: goes back to wake:), 1 the System settings' */
+  s32 pal = 0;                                  /* (P28, OPT_SCENARIO_COLOURS) the windows' palette: 0 not made here yet, 1 made; at
+                                                 * pal_make: where to go on (2 wake:, 3 left:, 4 loaded:, 5 carried:) */
   s32 i, r, sel;
   u32 *task;
   u32 t;
@@ -647,7 +647,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   }
 
   /* (P28) the System window settings before the room fades in (the block at menu:, then back here) */
-  if (OPT(SCENARIO_COLOURS) && !pal) {
+  if (OPT(SCENARIO_COLOURS)) {
     pal = 2;
     goto menu;
   }
@@ -825,11 +825,16 @@ menu:                                           /* 0x0605EEF0 */
       gs[0xF9] = OPT(CFG_START_WIN_TRANS);
     }
     if (pal != 1) {
+pal_make:                                       /* (P28) the windows' palette from the game state: with OPT_SCENARIO_COLOURS
+                                                 * Load's, a carried game's and leave:'s come here too (one site, for its slot) */
       DM_LOAD_AT(x002_chapter_file_id(), 0x0606325C, 0, 0x800);
       x003_window_palette(0x0606325C);
       r = pal;
       pal = 1;
       if (r == 2) goto wake;
+      if (r == 3) goto left;
+      if (r == 4) goto loaded;
+      if (r == 5) goto carried;
     }
   }
   DM_BUP_INIT();
@@ -853,8 +858,13 @@ menu:                                           /* 0x0605EEF0 */
     DM_1CFC = DM_FILE_MENU(0, sel);
     s1st_debug_print_dec(DM_1CFC, 10, 10);
     if (DM_1CFC == (u32)-1) goto menu;
+    if (OPT(SCENARIO_COLOURS)) {                /* (P28) the save's palette at pal_make: */
+      pal = 4;
+      goto pal_make;
+    }
     DM_LOAD_AT(x002_chapter_file_id(), 0x0606325C, 0, 0x800);
     x003_window_palette(0x0606325C);
+loaded:
     if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != 0 && (*(volatile u16 *)0x060214BA) != 0) {
       DM_NAME_ENTRY(0);
       DM_NAME_ENTRY(0x14);
@@ -922,8 +932,13 @@ menu:                                           /* 0x0605EEF0 */
     }
   }
   if (started) {
+    if (OPT(SCENARIO_COLOURS)) {                /* (P28) the carried file's palette at pal_make: */
+      pal = 5;
+      goto pal_make;
+    }
     DM_LOAD_AT(x002_chapter_file_id(), 0x0606325C, 0, 0x800);
     x003_window_palette(0x0606325C);
+carried:
 #if OPT_CAMPAIGN_SELECT
     if (camp == CAMP_S2) {                        /* S2's lines after a carried Scenario 1 record */
       dream_s2_import(1);
@@ -1246,10 +1261,11 @@ leave:                                          /* 0x0605FA78 */
     if (camp == CAMP_S3 || !camp)
 #endif
     {
-      DM_LOAD_AT(x002_chapter_file_id(), 0x0606325C, 0, 0x800);
-      x003_window_palette(0x0606325C);
+      pal = 3;
+      goto pal_make;
     }
   }
+left:
   return 0;
 }
 
