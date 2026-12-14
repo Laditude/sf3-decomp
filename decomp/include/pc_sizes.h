@@ -65,6 +65,12 @@
 #ifndef PC_SZ_GOU_SHADE
 #define PC_SZ_GOU_SHADE     0x24791000u
 #endif
+/* (14 Dec 2026, the owner's R5 playtest P19/P20: the Bestiary returned at once on the PC) the Bestiary's run-time table,
+ * BST_ENTRIES_MAX x 84 B (21,504 B; 0x6000 reserved). On the Saturn it lies after the overlay's .bss, below BST_SHEET; the
+ * PC's generic program keeps the overlay's .bss in its own data region (0x1802xxxx), where it neither passed the room test
+ * nor fitted (bestiary.c data_load) */
+#define PC_SZ_BST_TABLE     0x24794000u
+#define PC_SZ_BST_TABLE_BYTES 0x6000u
 #define PC_SZ_END           0x24EFFFFFu
 
 /* each table ends below the next one's start, and the last below PC_SZ_END */
@@ -78,7 +84,8 @@ _Static_assert(PC_SZ_X006_COLOURS + PC_SZ_X006_BLOCKS_N * 128 <= PC_SZ_MATRIX, "
 _Static_assert(PC_SZ_MATRIX + 128 * 48 <= PC_SZ_FX_SPELL, "PC_SZ_MATRIX overlaps");
 _Static_assert(PC_SZ_FX_SPELL + PC_SZ_FX_SPELL_N * 2 <= PC_SZ_FX_SPECIAL, "PC_SZ_FX_SPELL overlaps");
 _Static_assert(PC_SZ_FX_SPECIAL + PC_SZ_FX_SPECIAL_N * 2 <= PC_SZ_FACES, "PC_SZ_FX_SPECIAL overlaps");
-_Static_assert(PC_SZ_GOU_SHADE + 8192 - 1 <= PC_SZ_END, "the last table passes PC_SZ_END");
+_Static_assert(PC_SZ_GOU_SHADE + 8192 <= PC_SZ_BST_TABLE, "PC_SZ_GOU_SHADE overlaps");
+_Static_assert(PC_SZ_BST_TABLE + PC_SZ_BST_TABLE_BYTES - 1 <= PC_SZ_END, "the last table passes PC_SZ_END");
 
 extern u32 pc_objects;
 extern u32 pc_view_blocks;

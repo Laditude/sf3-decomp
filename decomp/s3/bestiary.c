@@ -356,8 +356,15 @@ static s32 data_load(void)
     }
     G.cstart[c] = n;
     G.entries = n;
+#ifdef PLATFORM_PC
+    /* the PC: the table's own place in the extension region (pc_sizes.h PC_SZ_BST_TABLE; this overlay's .bss is in the
+     * PC program's data region, not below BST_SHEET: the owner's P19/P20, 14 Dec 2026) */
+    _Static_assert(BST_ENTRIES_MAX * sizeof(Ent) <= PC_SZ_BST_TABLE_BYTES, "PC_SZ_BST_TABLE too small");
+    G.tab = (Ent *)PC_SZ_BST_TABLE;
+#else
     G.tab = (Ent *)(((u32)bst_bss_end + 3) & ~3);
     if ((u32)(G.tab + n) > BST_SHEET) return 0;
+#endif
     for (start = 0x800; start < BST_ROW_OFF + (last + 1) * BST_ROW_BYTES; start += 0x1000) {
         off = BST_ROW_OFF + (last + 1) * BST_ROW_BYTES - start;
         part_load(BST_X019_FILE, BST_SHEET, start, off < 0x1800 ? off : 0x1800);
