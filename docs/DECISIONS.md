@@ -222,15 +222,16 @@ templates); each Standalone boots to its own title (14 Nov, `SCENARIO_BANKS.md` 
 - **14 Dec 2026, R5 playtest (P28; Work/runs/playtest_issues.md): the window colour in Gabriel's room.** "the Gabriel text should
   always be System colour, until a save is chosen that belongs to a particular Hero. 'Begin' should always remain system colour
   text." With the per-scenario window colours (`SCENARIO_COLOURS`) the room showed Scenario 3's start colour (Definitive: 8,
-  Julian's) from power-on, as X001's power-on new game wrote it. Now S3's X1DREAM (the all-in-one's one room) puts the System
-  settings (the main menu Options' from SF3GLOBAL, else the Config page's System Colour / Brightness / Transparency) into the
-  game state and makes the windows' palette from them before the room fades in and at every return to its Begin / Load /
-  Erase / Copy menu; "chosen" is read as loaded with Load (the save's own settings, as before: the closing lines in that
-  scenario's colour). A new game keeps the System palette through the room's lines (Begin, the list, the names) and takes its
-  scenario's start colour as the room is left. Two readings kept as they were, for the owner to confirm: the lines after an
-  earlier game is carried in on Begin (Scenario 2's Scenario 1 record, Scenario 3's earlier game) are in the carried file's
-  colour (a save chosen); the line after Continue on a completed record (0x9CA) is in that record's colour, the menu after it
-  in the System colour. x1dream.c (`pal`, the block at `menu:`), `SCENARIO_BANKS.md` "Window colours per scenario".
+  Julian's) from power-on, as X001's power-on new game wrote it, when no SF3GLOBAL file existed (with one, its main-menu
+  Options' settings). Now S3's X1DREAM (the all-in-one's one room) puts the System settings (the main menu Options' from
+  SF3GLOBAL, else the Config page's System Colour / Brightness / Transparency) into the game state and makes the windows'
+  palette from them before the room fades in and at every return to its Begin / Load / Erase / Copy menu; "chosen" is read as
+  loaded with Load (the save's own settings, as before: the closing lines in that scenario's colour). A new game keeps the
+  System palette through the room's lines (Begin, the list, the names) and takes its scenario's start colour as the room is
+  left. Two readings kept as they were, for the owner to confirm: the lines after an earlier game is carried in on Begin
+  (Scenario 2's Scenario 1 record, Scenario 3's earlier game) are in the carried file's colour (a save chosen); the line after
+  Continue on a completed record (0x9CA) is in that record's colour, the menu after it in the System colour. x1dream.c (`pal`,
+  the block at `menu:`), `SCENARIO_BANKS.md` "Window colours per scenario".
 
 - **23 Nov 2026, the Definitive's start and each campaign's flow** (round 27; playtest P2 and the all-in-one's file-menu
   question): "Title>'Press Start'>Pressing start takes player to a generic Gabriel's room>Campaign select list

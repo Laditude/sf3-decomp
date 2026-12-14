@@ -2854,6 +2854,7 @@ Each scenario keeps its own window settings for good (the game state's Window Co
   are written again at every return, the palette only when it isn't the System one. Load makes it from the save (the closing
   lines in that scenario's colour); a new game keeps it through the room and, when the game stays in S3's bank (Scenario 3, no
   earlier game carried in), the palette of X033's start values is made at `leave:` after the fade to black (the other
-  campaigns' at the bank switch). Before, the room kept the power-on palette: x002_main makes it (X003 export 1) from X001's
-  power-on new game, which is S3's X033 with the active bank 0, so Scenario 3's start colour (and SF3GLOBAL's values reach
-  the game state only after that). The S1, S2 and PD Standalones' own rooms (their X1DREAM drafts) are not changed.
+  campaigns' at the bank switch). Before, the room kept the title's palette (S3's X1OPMOV runs X003 export 1 from the game
+  state): X001's power-on new game's (S3's X033: Scenario 3's start colour), replaced by SF3GLOBAL's values only when that
+  file exists (`ENGINE_NOTES.md` "The windows' palette at power-on and in Gabriel's room"). The S1, S2 and PD Standalones'
+  own rooms (their X1DREAM drafts) are not changed.

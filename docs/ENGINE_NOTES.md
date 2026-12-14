@@ -3790,13 +3790,17 @@ and completed records" above.
   difficulty flags 0x11C / 0x11D (flag byte 0x23, bits 4-5: flag n is bit n & 7 of byte n >> 3) are cleared by X002's
   export 10 before it. X018's options menu sets flag 0x125 when the auto camera is turned off.
 - **The windows' palette at power-on and in Gabriel's room (14 Dec 2026, P28).** The text graphics, the windows' palette with
-  them, are made once at boot: x002_main loads the chapter file to 0x002E0000 and runs X003 export 1 (the palette from game state
-  +0xF5 / +0xF6, +0xF9 for the transparency) before X032 export 11 and SF3GLOBAL's read (op SG_READ, which writes its options
-  into the game state but makes no palette). The game state then is X001's power-on new game's (S3's X033, before the scenario
-  layer: with `SCENARIO_COLOURS` the start colour of bank 0, Scenario 3). Nothing makes the palette again in S3's room until a
-  Load (the room's own export 41 after X032's file menu) or a new game that carries an earlier file in; X018 makes it only when
-  its colour or brightness row changes. So the palette and the game state's +0xF5 can differ in the room (SF3GLOBAL read);
-  x1dream.c now writes and makes the System settings there (`SCENARIO_BANKS.md` "Window colours per scenario").
+  them (X003 export 1, which runs export 41: the chapter file's palette turned by game state +0xF5, lightened by +0xF6 - 8,
+  +0xF9 the transparency), are made by x002_main before SF3GLOBAL's read (op SG_READ, which writes the file's options into the
+  game state through sg_apply but makes no palette) and again by the title, S3's X1OPMOV (scene 0 entry 1: the chapter file
+  to 0x002E0000, then export 1), which comes after that read. The game state there is X001's power-on new game's (S3's X033,
+  with `SCENARIO_COLOURS` the start colour of the active bank, Scenario 3's), replaced by SF3GLOBAL's values only when the
+  file exists. Nothing makes the palette again in S3's room until a Load (the room's own export 41 after X032's file menu) or
+  a new game that carries an earlier file in; X018 makes it only when its colour or brightness row changes. Measured on the
+  R5-like Definitive image r16f_sat (Beetle, the palette read from colour RAM 0x700-0x7FF and 0x0E0-0x0FF of states and
+  matched against the turned chapter palette): an empty memory, the room in (8, 8) = Scenario 3's start; SF3GLOBAL with
+  (17, 11, 5), the room in (17, 11). x1dream.c now writes and makes the System settings there (`SCENARIO_BANKS.md` "Window
+  colours per scenario").
 - **Place names per scene row (24 Nov 2026).** The translated discs' text names every scene row, in row order: S1
   0x593 + row (rows 0-37 the system scenes and battles, 0x5B9 row 38's "Opening 1*", 0x5BF row 44's "Saraband Church"),
   S2 0x1E5 + row (0x21B row 54's "Saraband Church"), S3 0x20A + row (0x240 row 54's "Destonia Church"), the PD 0x20B + row.
@@ -8326,7 +8330,8 @@ gives the code block's use.
 - **The word.** The extra row's animation byte (CSV `anim_spell`) is a spell 0-76, or from 0x80 a special's effect type (0x80 | type, 0-36; `registry_spells.h` `SPX_ANIM_SPECIAL`). `x013_fx_code` (X013 0x06086978) then returns the word a special has, `0x8000 | type | (animation level + 1) << 8`: X014's `x014_effect_slot` reads it through the specials' 37-entry table (0x0609B164) as any special's, so block 36 for type 18. The variant is 1 + the level, never the special's own 0, so a block can tell a spell played it (`ef_variant` 2-5). X013's two writes of the look's spell (0x060885C4, the id X014's cast pose and X045's cast voice test) store 0 for such a spell (`SPX_LOOK_SPELL`), the plain cast: the table lookups take a game spell id.
 - **Why the block drew nothing before.** A special's flow is cmd 27 (`x014_cmd_attack`): `hit_frames` gives the near side's animation its cast moment (+0x40 / +0x42, so +0xEA) and `x014_hit_step` counts its hits (+0xF1). A spell's flow is cmd 22 (`x014_cast`, plays the cast animation 0x40, then the block) and cmd 23 (`x014_hit`, waits for `x014_effect_done`): the cast animation has no event 4 (measured: +0xEA never set, +0xEE every 20 frames as the cast loops), and `ef_hit_task` sets +0xEA where the frame task cannot read it (the flag is cleared before). So E36's shards (`e->cast`) were never drawn, and its hits never counted.
 - **E36's spell step** (`e36_spell_step`, in the dead slot of `e36_cam_view` 0x0604C528 with the switch on; called from `e36_main_task` when `ef_variant > 1`): frame 0 the shards are drawn and sound 0x21B plays; frame 30 the centre moves to the near side's point and the shards start to fall and shrink (the special's first hit event); when the 15-frame shrink is down (frame 44) `x014_effect_done` lets `x014_hit` apply the damage. The frame counter is `E36Vars.unused` (0x0604CA3C, a word the block never used). With the switch off the block compiles to the same bytes (checked: `effects.py build E36`); on, it has 2,028 bytes of slots free.
-- **Seen** (SYNTHETIC: the new block poked into the running image fxv2 and the word 0x8112 written, `D:\SF3Syncunsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the effect ends 82 frames after the start, the target's HP fell 55 to 44. The image proof (`emu/fxl2_play.py`) is queued as `fxl2_play`.
+- **Seen** (SYNTHETIC: the new block poked into the running image fxv2 and the word 0x8112 written, `D:\SF3Sync
+unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the effect ends 82 frames after the start, the target's HP fell 55 to 44. The image proof (`emu/fxl2_play.py`) is queued as `fxl2_play`.
 
 ## Instant Kill's break, the defeat's vanishing, Polygon Defeat (code + Beetle, 6 Dec 2026, branch polygon-defeat, gt1; the owner's GT1)
 
