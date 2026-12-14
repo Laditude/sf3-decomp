@@ -23,7 +23,8 @@
     "film-logo-s3",
     "film-ending-s1",
     "film-ending-s3",
-    "sync-emblem"
+    "sync-emblem",
+    "intro-once"
   ],
   "targets": [
     "none",

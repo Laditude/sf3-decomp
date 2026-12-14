@@ -31,7 +31,8 @@
     "film-space",
     "film-opening-s1",
     "film-logo-s3",
-    "film-ending-s1"
+    "film-ending-s1",
+    "intro-once"
   ],
   "recipe": "definitive-s1",
   "output_name": "SF3Sync Definitive Standalone (Scenario 1)",
