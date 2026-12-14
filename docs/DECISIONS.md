@@ -393,6 +393,13 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Extensions and Tweaks
 
+- **14 Dec 2026, in chat (~04:00): larger shop inventories** (to the lead): "I don't think we planned a shop inventory
+  extension at any point. This is a requirement, I need to be able to allocate larger custom inventories. Can this be
+  developed and tested now?" So: the Extension Extended shop lists (catalog `extended-shop-lists`, planned until its
+  tests pass; branch r4-shops): the owner's workbook (`Work/shops/SF3_shop_inventories_v2.xlsx`, made by
+  `make_shop_inventories.py`; the first one is read too) through the builder setting shop_inventories; 5,440 bytes a
+  bank, at most 63 items a list (`ENGINE_NOTES.md` "The shops, X023", the lists' room). Open on the question sheet: the
+  per-list maximum, the deals and rare items from the workbook, the PC's way to pass the workbook.
 - **23 Nov 2026, the retail debug menu** (round 22): "1 - strip debug by default, but it would be a Tweak the user can
   enable if desired."
 - **22 Nov 2026, the Definitive's battle numbering** (round 20; off while the chosen content fits one numbering,

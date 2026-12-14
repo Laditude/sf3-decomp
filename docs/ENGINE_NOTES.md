@@ -3859,6 +3859,23 @@ panel (X026's copy of it is X023's, with other places on screen).
   point it at copies (SDK `X023_SHOP_LISTS`), so the C reads the pointer there and the hybrid keeps that word in
   place (`KEEP(0x0607AF70)`, sf3.h and hybrid.py, new). The list function's mode 2 (a table at 0x0607E620) and other
   modes nothing passes (they read address 0).
+- **The lists' room** (14 Dec 2026, Extended shop lists; `tools/data/shop_inventory.py`). x023_list (0x0607AE80) is
+  the only reader of the shop lists, x023_deals_unlock and x023_haggle_item of DEAL_LISTS (0x0607D7BC) and
+  HAGGLE_LISTS (0x0607D7F8); each list is reached through its table's pointer, so a list may be anywhere X023's bytes
+  are. On the disc (S3) the lists, the deals (0x0607D300-0x0607D3E0) and the rare items (0x0607D3E0-0x0607D530) fill
+  0x0607CED8-0x0607D718 (2,112 bytes; S3's rare list 0 is shop list 0's bytes: no town 0 shop). X023's variables
+  after its file end at 0x0607F2AC (FACE_BUF 0x0607F290, X017 export 7's 28-byte record; MARK_BUF 0x0607E2B4 the
+  first, every one written before it is read), and X013 is resident from 0x06080000 in the field (the HQ Bestiary
+  takes 0x0607F000-0x0607FFFF there). Every scene loads X023 whole before calling it (1ST 0x060124BC / 0x060124F4,
+  S1's and S2's scenes through the layer's swap, whose directory entry carries the size), so a longer file brings
+  bytes for 0x0607F300-0x06080000 (3,328 bytes) with it: 5,440 bytes a bank for its lists, deals and rare items, with
+  the gap between the old file end and 0x0607F300 zeros under the variables. The buy screen (x023_pick, 0x0607A630)
+  keeps no copy of a list: the last row is (n - 1) / 7, the row's 7 icon and tag records (ICON7, PRICE7) are made
+  again on each row change, up and down page the rows, right and left wrap through every item; so the list length is
+  limited by the room only (the builder's rule: at most 63 items, 9 rows). Sell, repair, the deals, the offer and the
+  old piece's sale read no shop list; X027's copy of the 41 lists (0x0607CC94) is read only by its unused picker. The
+  owner's workbook (Work/shops/SF3_shop_inventories*.xlsx, the builder setting shop_inventories) gives the lists;
+  without it every X023 is as before.
 - **Unused**: X008's icon cursor, its icons' release and the four-icon list (0x0607892C, 0x06078AB0, 0x06078B80),
   0x06079B60 (returns 0), 0x0607B9BC (sets the line and label bases), a count window (0x0607BF10), the next class
   (0x0607CA1C: class + 32 up to 31, else the second promotion table copied at 0x0607D834), the promotion panel
