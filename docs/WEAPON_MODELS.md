@@ -81,6 +81,10 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
 - **Extras**: every other part, by the main bone it hangs from: hair (head, neck), back (chest, waist: capes,
   quivers), hips (pelvis: skirts, belts), tail (horse), arm and leg extras; a part hanging from no main bone (Kate's
   skirt pieces under a bone of their own) by its height.
+- **Shield**: a plate the size of a forearm or more (thin one way, broad the other two) of 12 polygons or more, on the
+  forearm's bone or a branch of it: Synbios's, the only one on the S3 disc (15 Dec 2026; until his fists were known
+  as his, the arm's chain ran into it and it was read as his left hand). The plates of 3-9 polygons on forearms are
+  bow limbs (the Bow Knight's), sleeves or a book (the Sorcerer's, the High Priest's), Cerberus' paw: arm extras.
 - **Points** (x, y, z at rest): head top, centre and bottom (neck); chest top, centre, bottom; waist; pelvis;
   shoulders, elbows, second elbows, wrists (each arm piece's top end); hips, knees, second knees, ankles per leg (a
   centaur's four: "hip front left"; a leg's top is its hip whatever its piece is called); a centaur's horse halves'
@@ -105,7 +109,16 @@ or from no body bone (Kate's bow limbs, which her crossbow slot lacks; her flyin
 What changes on the back or hips is the body's (Kate's quiver), except on a model that holds nothing and has no
 weapon part: its weapon is its back (Zero's, Eldar's, Fynnding's Wing slot: the wings). Found from a first survey
 whose arms stop at three pieces, so a bow in the hand isn't read as more arm; a model whose first survey places
-nothing, or whose "gear" would be most of it (Rogan's third slot), has none.
+nothing, or whose "gear" would be most of it (Rogan's third slot), has none. **A part reshaped, not missing**, is the
+body's (`rigs.reshaped`, 15 Dec 2026): where every other slot has a part at the same place and of the same size
+(centres within 0.03 of the height, each side within 30%), it is the body cut again per weapon, mostly a fist shaped
+to each grip. As gear those were left out of the body: Synbios fitted to another rig had no fists and his shield was
+taken for his left hand, and an arm short of its fist ended a piece early, every joint read one up (Hayward's right
+arm: his shoulder cap, upper arm and forearm read as upper arm, forearm and hand; Edmund's, Honesty's, Masqurin's,
+Syntesis' P2 arms both sides). Changed with it (`Work/rigs/rigs.json`, the one before kept as
+`rigs_2026-12-15_before_hands.json`): Synbios 12 sub-models, Julian 12, Grace 9 (her robe's pieces), Obright 9 (his
+left fist), Edmund 6, Honesty 6, Masqurin 6, Hayward 3, Syntesis 3, Cybel 2, Robby 2; none of them was ticked as
+checked. The wings stay Zero's, Eldar's and Fynnding's Wing slot weapon (the back rule above).
 
 **Plan**: each rig part with a main role gets the character's part of the same role and side; the character's main
 pieces the rig lacks merge into the nearest it has (no waist: into the chest; a second forearm or shin into the
@@ -116,7 +129,15 @@ character's own weapon gear is left out (14 Nov: Justin and Waltz kept their bow
 are one or two parts lying mostly below its feet at rest, which its own animation lifts into place (Hayward's and
 Bernard's quiver: on another rig it would hang through the floor; more than two is a hem, Gracia's robe, and
 stays). The rig's other parts fold to one point and one flat polygon, the point nearest the body's upright middle
-(a wing's root, a bow's grip), hidden in the body.
+(a wing's root, a bow's grip), hidden in the body. **The character's shield is left out** (the owner approved
+Synbios without it on the archer and Cestus rigs, 14 Dec 2026; whether a shield goes along to other weapons is open).
+
+**A rig with no pelvis part** (`prepare_rig`, before the plan; Kate's tiers 1-2 and Pappets', the only ones) gets one:
+one point at the hips' middle and one polygon on the bone its legs hang from, filled by the character's pelvis, every
+part after it in the hierarchy numbered one higher. Kate's legs hang from bone 19, which carries no part (her skirt
+panels hang on bones of their own below it, each swinging): the character's pelvis went into her waist, which turns
+with her chest, and stood up to 2.2 off its thighs over her animations (Synbios, 14 Dec 2026); on bone 19, 0.06.
+`generate()` and weaponanim's rig recipes call it.
 
 **Placing** (humanoids; Medion on Kate's rig taught each rule, 13 Nov):
 
@@ -179,7 +200,7 @@ timeline, before -> after:
 | Model | Shoulders | Elbows | Hips | Knees |
 |---|---|---|---|---|
 | Synbios on Garosh:1:1 (bow) | 2.44 -> 0.06 | 1.55 -> 0.36 | 0.71 -> 0.45 | 1.11 -> 0.44 |
-| Synbios on Kate:1:1 (bow) | 2.11 -> 0.00 | 1.44 -> 0.48 | 2.11 -> 2.25 (*) | 3.38 -> 0.27 |
+| Synbios on Kate:1:1 (bow) | 2.11 -> 0.00 | 1.44 -> 0.48 | 1.69 -> 0.06 (*) | 3.38 -> 0.27 |
 | Synbios on Hera:1:3 (Cestus) | 1.79 -> 0.06 | 0.79 -> 0.34 | 2.86 -> 0.07 | 0.40 -> 0.06 |
 | Synbios on Frank:1:3 (Cestus) | 2.03 -> 0.06 | 0.85 -> 0.29 | 0.83 -> 0.58 | 2.32 -> 0.54 |
 | recipes.json: Leon Katana on monster 120 | 3.90 -> held | 1.28 -> 0.18 | -> 0.33 | 2.09 -> 0.43 |
@@ -187,8 +208,9 @@ timeline, before -> after:
 | recipes.json: David Cestus on Kahn:1:3 | 3.45 -> 0.07 | 1.46 -> 0.38 | 1.35 -> 1.38 | 2.11 -> 1.17 |
 | recipes.json: Garosh Halberd on monster 66 | 4.06 -> held | -> 0.56 | -> 0.51 | 4.18 -> 1.73 |
 
-(*) Kate has no pelvis part on her legs' bone (19): the plan puts the character's pelvis on her waist bone (2),
-which turns with her chest, so it twists against the thighs (hidden by Synbios's tunic). A plan matter, open.
+(*) with her rig's pelvis part added (`prepare_rig`, above); before it, 2.11 -> 2.25. Across, the body's middle is
+the survey's (its geometry, alike both sides), not the solved joints' middle: those can lie unevenly (a sword arm
+that turns about one axis only), and Medion's head on Kate's rig stood 0.44 off the middle by them (15 Dec 2026).
 Ankles are left out of the table: their gap is the rig's own foot keys' (Frank's 4.2-4.4; inside the boot shaft).
 The batch (batch.json) is unchanged: its humanoid recipes start from the character's own model, its centaurs are
 not fitted by joints.

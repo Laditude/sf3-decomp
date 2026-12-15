@@ -257,6 +257,19 @@ def survey(d, head=None, gear=(), arm_cap=None):
                 cy, hy = centre_of(P[i][0])[1], box(P[hp][0])[1][1]
                 tall = box(P[i][0])[1][1] - box(P[i][0])[0][1] >= 0.6 * height
                 role[i] = 'other' if tall else 'hair' if cy < hy else 'hips' if cy > hy + 0.3 * (floor - hy) else 'back'
+        # a shield: a plate the size of a forearm or more (thin one way, broad the other two), of 12 polygons or more,
+        # on the forearm's bone or a branch of it (Synbios's, on his left forearm's bone 20 beside his wrist and fist;
+        # before his fists were known as his, 15 Dec 2026, the survey took it for his left hand): his own, not an arm
+        # extra to fit with the arm (weaponmodel.plan). The only one on the S3 disc: the plates of 3-9 polygons there
+        # are bow limbs (the Bow Knight's), a book or sleeves (the Sorcerer's, the High Priest's), Cerberus' paw
+        for i in body:
+            if role.get(i) != 'arm extra': continue
+            x = owner.get(i)
+            while x is not None and x not in mainb: x = parent.get(x)
+            if x is None or not mainb[x].startswith('forearm'): continue
+            (x0, y0, z0), (x1, y1, z1) = box(P[i][0]); dims = sorted((x1 - x0, y1 - y0, z1 - z0))
+            if dims[2] >= 0.12 * height and dims[0] <= 0.3 * dims[2] and dims[1] >= 0.5 * dims[2] and len(P[i][1]) >= 12:
+                role[i] = 'shield'
         for sd, ch in arm_chains.items():
             for b in (subtree(ch[0]) if ch else []):
                 for i in parts_of.get(b, []): side[i] = sd

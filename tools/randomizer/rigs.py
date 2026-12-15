@@ -34,7 +34,7 @@ ROLE_COLOURS = {'head': (240, 200, 160), 'chest': (70, 130, 220), 'waist': (90, 
                 'knee': (50, 160, 80), 'upper arm': (220, 90, 60), 'forearm': (200, 70, 50), 'hand': (170, 50, 40),
                 'weapon': (230, 230, 230), 'hair': (160, 110, 60), 'hips': (200, 120, 200), 'back': (150, 80, 180),
                 'arm extra': (240, 150, 120), 'leg extra': (120, 200, 160), 'other': (120, 120, 120),
-                'tail': (190, 170, 120), 'horse': (230, 200, 60)}
+                'tail': (190, 170, 120), 'horse': (230, 200, 60), 'shield': (90, 200, 220)}
 
 
 def skeleton(d):
@@ -89,16 +89,38 @@ def changed_parts(d, others):
     return {i for i, (pts, polys) in enumerate(M.parts) if pts and any((tuple(pts), len(polys)) not in s for s in sets)}
 
 
+def reshaped(d, others, parts):
+    """of parts, those with a part of the same place and size in every other weapon slot (centres within 0.03 of the
+    model's height, each side within 30%): the body cut again per weapon, not the weapon's. A fist shaped to each
+    grip: Synbios', Julian's, Masqurin's, Edmund's, Syntesis', Honesty's, Hayward's right; Grace's robe, Obright's
+    left hand. As gear (to 15 Dec 2026) they were left out of the body: Synbios fitted to another rig had no fists,
+    his shield was taken for his left hand, and Hayward's right arm ended a piece early (his cap, upper arm and
+    forearm read as upper arm, forearm and hand: every joint one up)"""
+    M = x8view.Model(d)
+    allpts = [p for pts, polys in M.parts if pts and polys for p in pts]
+    if not allpts: return set()
+    tol = 0.03 * (box(allpts)[1][1] - box(allpts)[0][1])
+    slots = [[box(pts) for pts, polys in x8view.Model(o).parts if pts and polys] for o in others]
+
+    def alike(a, b):
+        ca, cb = ([(u + v) / 2 for u, v in zip(*x)] for x in (a, b))
+        return math.dist(ca, cb) < tol and all(abs((a[1][k] - a[0][k]) - (b[1][k] - b[0][k]))
+                                               < max(0.3 * max(a[1][k] - a[0][k], b[1][k] - b[0][k]), tol) for k in range(3))
+    return {i for i in parts if M.parts[i][0] and all(any(alike(box(M.parts[i][0]), b) for b in bs) for bs in slots)}
+
+
 def weapon_gear(d, others):
-    """the parts that belong to the weapon: changed between the character's weapon slots, and held (on an arm, past
-    its first three pieces, or hung from no body bone: bow limbs, a flying arrow). What changes on the back or hips
-    (a quiver) is the body's, unless the model holds nothing: then its weapon is its own back (Zero's wings)"""
+    """the parts that belong to the weapon: changed between the character's weapon slots (not merely reshaped: a fist
+    cut to each grip is the body's), and held (on an arm, past its first three pieces, or hung from no body bone:
+    bow limbs, a flying arrow). What changes on the back or hips (a quiver) is the body's, unless the model holds
+    nothing: then its weapon is its own back (Zero's wings)"""
     if not others: return set()
     first = survey(d, arm_cap=3)
     if first['family'] not in ('humanoid', 'centaur'): return set()       # nothing placed: nothing told apart
     ch = changed_parts(d, others)
+    ch_held = ch - reshaped(d, others, ch)
     g = {p['part'] for p in first['parts']
-         if p['part'] in ch and p['role'] != 'weapon' and (p['role'] in ('arm extra', 'other') or p.get('free'))}
+         if p['part'] in ch_held and p['role'] != 'weapon' and (p['role'] in ('arm extra', 'other') or p.get('free'))}
     if len(g) > 0.4 * len(first['parts']): return set()                  # never most of the body (Rogan's third slot)
     M = x8view.Model(d)
     if not g and (M.weapon_part is None or M.weapon_part >= len(M.parts) or not M.parts[M.weapon_part][0]):

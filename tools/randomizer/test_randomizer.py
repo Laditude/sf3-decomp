@@ -1366,6 +1366,33 @@ class MakePack(unittest.TestCase):
         self.assertAlmostEqual((min(p[0] for p in head) + max(p[0] for p in head)) / 2, 0.0, places=1)
         with self.assertRaises(ValueError): wm.plan(med, rm, waltz, rw)     # a humanoid on a centaur: not offered
 
+    def test_rig_hands_shield_pelvis(self):
+        """15 Dec 2026 (docs/WEAPON_MODELS.md): a fist cut to each weapon's grip is the body's, not weapon gear
+        (Synbios' fists, Hayward's right hand: his arm read one joint up); Synbios' shield is a shield, left out on
+        another rig; a rig with no pelvis part (Kate's) gets one on its legs' bone, the character's pelvis on it"""
+        import makepack, cast, scenario, rigs, weaponmodel as wm, x8view
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        def surveyed(name, tier, slot=0):
+            subs = [v for k, v in sorted(makepack.sub_models(d, t, ids[name], tier).items())]
+            return subs, rigs.survey(subs[slot], gear=rigs.weapon_gear(subs[slot], subs[:slot] + subs[slot + 1:]))
+        syn, rs = surveyed('Synbios', 0)
+        role = {p['part']: (p['role'], p['side']) for p in rs['parts']}
+        self.assertEqual((role[12], role[16], role[17]), (('hand', 'right'), ('hand', 'left'), ('shield', 'left')))
+        hay, rh = surveyed('Hayward', 0)
+        self.assertEqual([p['role'] for p in rh['parts'] if p['side'] == 'right' and p['role'] in wm.ARM],
+                         ['shoulder', 'upper arm', 'forearm', 'hand'])
+        kate, rk = surveyed('Kate', 1)
+        host, hrig = wm.prepare_rig(kate[0], rk)
+        new = next(p for p in hrig['parts'] if p.get('added'))
+        self.assertEqual((new['role'], new['bone']), ('pelvis', rigs.skeleton(host)[2][new['part']]))
+        self.assertEqual(len(x8view.Model(host).parts), len(x8view.Model(kate[0]).parts) + 1)
+        pl = wm.plan(syn[0], rs, host, hrig, kate[1:])
+        self.assertIn(next(p['part'] for p in rs['parts'] if p['role'] == 'pelvis'), pl['assign'][new['part']])
+        self.assertNotIn(17, [i for v in pl['assign'].values() for i in v])              # the shield left out
+        out, rep = wm.build(syn[0], rs, host, hrig, pl)
+        self.assertEqual(rep['problems'], [])
+
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
         lattice's points on the disc face, symmetric, weighted between two faces; the textured face to the sides"""

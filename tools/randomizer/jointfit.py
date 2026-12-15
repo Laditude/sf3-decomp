@@ -238,6 +238,7 @@ def joints(b, rig, mirror=False):
     import copy
     K = Keys(b)
     out = copy.deepcopy(rig); P = rig['points']; moved = {}
+    out.setdefault('survey_points', copy.deepcopy(P))     # the body's middle across comes from these (_transform)
     piece = {}
     for p in rig['parts']:                     # the first piece of each role and side (a hand's second piece hangs on it)
         if p['role'] in SOLVED.values() and p.get('side') in ('left', 'right'):

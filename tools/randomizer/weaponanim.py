@@ -249,6 +249,7 @@ def build(disc, t, R, recipe, tier):
         else:                                     # a monster: its weapon named by the recipe, the rig surveyed without it
             hrig = rigs.survey(host, gear=set(b.get('gear', [])))
             hrig['flies'] = host_e['rig'].get('flies', False)
+        host, hrig = weaponmodel.prepare_rig(host, hrig)          # a rig with no pelvis part gets one (Kate's)
         pl = weaponmodel.plan(donor, me['rig'], host, hrig, others)
         data, brep = weaponmodel.build(donor, me['rig'], host, hrig, pl)
         rep['base'] = key; rep['notes'] += pl['notes'] + brep.get('notes', [])

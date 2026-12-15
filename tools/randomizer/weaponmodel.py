@@ -65,6 +65,58 @@ def gear_parts(host, others):
     return rigs.weapon_gear(host, others)
 
 
+def prepare_rig(host, hrig):
+    """-> (host, hrig): a humanoid rig with no pelvis part gets one, on the bone its legs hang from, for the
+    character's pelvis (the plan gives it the pelvis like any rig's). Kate's legs hang from bone 19, which carries no
+    part (her skirt panels hang on bones of their own below it, each swinging): the character's pelvis went into her
+    waist, which turns with her chest, and stood up to 2.2 off its thighs over her animations (Synbios, 14 Dec 2026).
+    Kate's tiers 1-2 and Pappets' are the only such rigs. The new part is one point at the hips' middle and one
+    polygon until the fitting fills it; every part after it in the hierarchy is numbered one higher"""
+    import copy
+    if hrig.get('family') != 'humanoid' or any(p['role'] == 'pelvis' for p in hrig['parts']): return host, hrig
+    legs = [L for L in (hrig.get('chains') or {}).get('legs', []) if L]
+    pts = hrig['points']
+    if len(legs) != 2 or 'hip left' not in pts or 'hip right' not in pts: return host, hrig
+    _, parent, _, _ = rigs.skeleton(host)
+
+    def anc(b):
+        out = []
+        while b is not None: out.append(b); b = parent.get(b)
+        return out
+    up = set(anc(parent.get(legs[1][0])))
+    bone = next((b for b in anc(parent.get(legs[0][0])) if b in up), None)
+    if bone is None: return host, hrig
+    X = x8model.mesh_read(_chunk_of(host, 2))
+    toks, pushes, k, at = X['stream'], -1, 0, None
+    for j, t in enumerate(toks):
+        if t[0] == 'push':
+            pushes += 1
+            if pushes == bone: at = j + 1; break
+        elif t[0] == 'part': k += 1
+    if at is None: return host, hrig
+    mid = [(a + b) / 2 for a, b in zip(pts['hip left'], pts['hip right'])]
+    like = X['lists'][0][next(p['part'] for p in hrig['parts'] if p['role'] == 'thigh')]
+    X['lists'][0].insert(k, dict(points=[tuple(round(v * 65536) for v in mid)], normals=[(0, 0, 0)],
+                                 polys=[(0, 0, 0, 0, 0, 0, 0)], attrs=[like['attrs'][0]]))
+    toks.insert(at, ('part', 0x00))
+    host = makepack.replace_chunk(host, 2, x8model.mesh_write(X))
+    hrig = copy.deepcopy(hrig)
+    for p in hrig['parts']:
+        if p['part'] >= k: p['part'] += 1
+    for f in ('head_part', 'weapon_part'):
+        if hrig.get(f) is not None and hrig[f] >= k: hrig[f] += 1
+    hrig['parts'].insert(k, dict(part=k, bone=bone, role='pelvis', side='', polygons=1, free=False,
+                                 box=[[round(v, 2) for v in mid]] * 2, added=True))
+    hrig['points']['pelvis'] = [round(v, 2) for v in mid]
+    hrig['notes'] = hrig.get('notes', []) + [f'a pelvis part added on bone {bone} (its legs\' bone, no part of its own)']
+    return host, hrig
+
+
+def _chunk_of(d, i):
+    c = x8view.chunks(d)[i]
+    return d[c['off']:c['off'] + c['size']]
+
+
 def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     """-> {assign: {host part: [donor parts]}, fold: [host parts], keep: [host parts], notes}. The survey marks each
     model's weapon gear ("gear": parts that change between its character's weapon slots, held): the rig's stays,
@@ -111,9 +163,11 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     low = [p['part'] for p in dparts if floor is not None and not is_main(p['role']) and p['role'] not in ('weapon', 'gear')
            and p['box'][1][1] - floor > (p['box'][1][1] - p['box'][0][1]) / 2]
     if len(low) > 2: low = []
+    shields = []
     for p in dparts:
         if is_main(p['role']) or p['role'] == 'weapon' or p['part'] in low: continue
         if p['role'] == 'gear': dropped += 1; continue
+        if p['role'] == 'shield': shields.append(p['part']); continue    # the owner's look (Synbios on bows, Cesti)
         if p['role'] in ('arm extra', 'leg extra'):
             c = [q for q in dparts if base_role(q['role']) in limbs and q['side'] == p['side']]
             ctr = [(a + b) / 2 for a, b in zip(*p['box'])]
@@ -132,6 +186,7 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
         if tgt is not None: assign.setdefault(tgt, []).append(p['part'])
         else: notes.append(f'its part {p["part"]} ({p["role"]}) has no place: left out')
     if dropped: notes.append(f'its own weapon gear left out ({dropped} parts)')
+    if shields: notes.append(f'its shield left out (part {", ".join(map(str, shields))})')
     if low: notes.append(f'its parts {", ".join(map(str, low))} lie below its feet until its own animation lifts '
                          f'them: left out')
     keep, fold = [], []
@@ -177,6 +232,11 @@ def _transform(drig, hrig):
     mid = lambda P, a, b: [(u + v) / 2 for u, v in zip(P[a], P[b])]
     dsh, hsh = mid(dp, 'shoulder left', 'shoulder right'), mid(hp, 'shoulder left', 'shoulder right')
     hsh[0] = 0.0
+    # across, the body's middle by the survey's points (its geometry, alike both sides): joints solved from the keys
+    # (jointfit) can lie unevenly (a sword arm that turns about one axis only), and Medion's head on Kate's rig
+    # stood 0.44 off the middle by them (15 Dec 2026)
+    sp = drig.get('survey_points', dp)
+    dsh[0] = mid(sp, 'shoulder left', 'shoulder right')[0]
     roles = {p['part']: p for p in drig['parts']}
 
     def upper(p):
@@ -204,6 +264,7 @@ def _transform(drig, hrig):
         dz = 0.0
     else:
         dhip, hhip = mid(dp, 'hip left', 'hip right'), mid(hp, 'hip left', 'hip right')
+        dhip[0] = mid(sp, 'hip left', 'hip right')[0]
         # the legs and pelvis moved front to back so the hips stand under the chest as on the character's own model
         dz = (hsh[2] + s * (dhip[2] - dsh[2])) - hhip[2]
         body = moved(dhip, (0.0, hhip[1], hhip[2]), shift=dz)
@@ -511,8 +572,9 @@ def generate(disc, t, R, name, tier, rig_key):
         for k, e in R.items():
             if e.get('name') == host_e['name'] and e.get('tier') == host_e['tier'] and k != rig_key:
                 others.append(rigs.model_of(disc, t, e))
-    pl = plan(donor, me['rig'], host, host_e['rig'], others)
-    out, rep = build(donor, me['rig'], host, host_e['rig'], pl)
+    host, hrig = prepare_rig(host, host_e['rig'])
+    pl = plan(donor, me['rig'], host, hrig, others)
+    out, rep = build(donor, me['rig'], host, hrig, pl)
     rep.update(plan_notes=pl['notes'], rig=rig_key, specials=host_e['specials'])
     return out, rep
 
