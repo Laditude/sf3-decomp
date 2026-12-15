@@ -120,6 +120,10 @@ try:                                                                            
     assert r['fits'] is None and r['unknown'] == ['D'] and r['touched'], r
 finally:
     codespace._cache['tests'] = None
+# a layout measured while a switch was NAME, the record now NAME=1 and NAME=2 (a setting's "also" switch): the same build at =1
+rec2 = unit('R1', 900, 1000, {'SB': 0, 'A=1': 40, 'A=2': 40, 'B': 100})['R1']
+r = codespace.relinked_result('R1', dict(rr, keys=['SB', 'A']), rec2, ['A=1'], {'switches': ['SB', 'A'], 'added': ['SB']})
+assert r['fits'] is True and r['loss'] == 0 and r['free'] == 10 and not r['unknown'], r       # not 'changed': no loss
 
 # (cs7) the can't-judge warning names the chosen items whose switches have no sizes, never a switch: one no item sets (the
 # build's own, SCENARIO_BANKS) leaves the item list, and with no item at all the text names the part alone
