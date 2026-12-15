@@ -102,22 +102,24 @@ SPLIT_AIDS = {(1, 20, 'S1_FLANKED'): 'cell', (1, 20, 'S1_BRIDGE'): 0x282, (2, 16
 # clear; the nightly 26 Nov, sy8_proof 30 Nov, r12_sync 13 Dec, r6runs' sync7 14 Dec, r6chk2's runs 15 Dec). These are the
 # steps of the run that took the 53-switch table (data/sync/phase1_switches.json, 13 Dec 2026) through switches 2-16
 # (flow2_sr12e, D:\SF3PC\scratch\r4\r12\sr12c.sh) and, last, the nightly's Lookover Tower exit (tools/nightly.py, 27 Nov).
-# Each is taken once, in this order, at the first player control in that bank's scene (--event)
+# Each is taken once, in this order, at the first player control in that bank's scene (--event); each with the switch it
+# leads to: a run --from a state with --done N takes only those of the switches after N (switch 10's chain would otherwise
+# send a run from switch 10 or later, at Balsamo for switch 12's well, back through the inn)
 DEFAULT_EVENTS = [
-    '2:47:exit:2',                                           # switch 1: S2 47's own exit to 48 (the guide's move otherwise)
-    '1:43:cell:2',                                           # switch 2: West Saraband's cell 2, the meeting (X1SARA3
-                                                             # f_0605E17C): its S1_MEETING cut leaves at the start
-    '2:49:cell:12',                                          # switch 3: the Imperial HQ's door, Campbell's 0x8FD
-    '1:51:exit:1',                                           # switch 4: central Saraband to East Saraband (52.3)
-    '1:52:exit:2', '1:53:exit:1',                            # switch 6: into the Republic's command building (53.1, the
-                                                             # council on entering) and out through exit 1 (52.1)
-    '1:54:exit:2',                                           # switch 8: the Docking Pier's exit to battle B3
-    '2:56:exit:1',                                           # switch 9: the Imperial HQ's exit after the generals
-    '1:61:cell:2', '1:61:exit:1', '1:58:exit:4',             # switch 10: Balsamo's chain: the inn's cell 2 (the high
-    '1:61:cell:2', '1:61:exit:1', '1:58:exit:2',             # priests), out, back in, cell 2 again (0x402), out, the
-    '1:59:exit:2', '1:58:cell:15',                           # building under the roof, the roof's cell 15 (S1_OBRIGHT)
-    '1:58:exit:6',                                           # switch 12: Balsamo's well (9.1)
-    '1:134:exit:3',                                          # switch 39: Lookover Tower's exit 3 (the Great Wall)
+    (1, '2:47:exit:2'),                                      # S2 47's own exit to 48 (the guide's move otherwise)
+    (2, '1:43:cell:2'),                                      # West Saraband's cell 2, the meeting (X1SARA3 f_0605E17C):
+                                                             # its S1_MEETING cut leaves at the start
+    (3, '2:49:cell:12'),                                     # the Imperial HQ's door, Campbell's 0x8FD
+    (4, '1:51:exit:1'),                                      # central Saraband to East Saraband (52.3)
+    (6, '1:52:exit:2'), (6, '1:53:exit:1'),                  # into the Republic's command building (53.1, the council on
+                                                             # entering) and out through exit 1 (52.1)
+    (8, '1:54:exit:2'),                                      # the Docking Pier's exit to battle B3
+    (9, '2:56:exit:1'),                                      # the Imperial HQ's exit after the generals
+    (10, '1:61:cell:2'), (10, '1:61:exit:1'), (10, '1:58:exit:4'),   # Balsamo's chain: the inn's cell 2 (the high priests),
+    (10, '1:61:cell:2'), (10, '1:61:exit:1'), (10, '1:58:exit:2'),   # out, back in, cell 2 again (0x402), out, the building
+    (10, '1:59:exit:2'), (10, '1:58:cell:15'),                       # under the roof, the roof's cell 15 (S1_OBRIGHT)
+    (12, '1:58:exit:6'),                                     # Balsamo's well (9.1)
+    (39, '1:134:exit:3'),                                    # Lookover Tower's exit 3 (the Great Wall)
 ]
 
 
@@ -341,12 +343,13 @@ def main():
         o = offsets(st); ad, n = o[('SH2-M', 'PC')]
         return struct.unpack_from('<I', st, ad)[0]
 
-    ev_given = a.event or ([] if a.no_default_events else DEFAULT_EVENTS)
+    ev_given = a.event or ([] if a.no_default_events else [e for n, e in DEFAULT_EVENTS if n > (a.done if a.start else 0)])
     events = [[int(b), int(s), k, int(n), False] for b, s, k, n in (e.split(':') for e in ev_given)]
     if any(e[2] not in ('cell', 'exit') for e in events): sys.exit('--event: BANK:SCENE:cell|exit:N')
     if not a.event:
         say('# --event: ' + ('none (--no-default-events)' if a.no_default_events else
-                             f'DEFAULT_EVENTS ({len(events)} steps: ' + ' '.join(ev_given) + ')'))
+                             f'DEFAULT_EVENTS ({len(events)} steps' + (f', those after switch {a.done}' if a.start else '')
+                             + ': ' + ' '.join(ev_given) + ')'))
     known = stiles() if a.cards else {}
     cards, card_up, card_shot, card_more, card_rise = [], [False], [None], [], [0]          # (frame, bank, scene, [(disc, n)]); flag 0x113 last frame
     if a.cards: say(f'# --cards: {len(known)} stiles of {sorted({k[0] for k in known})} STTL1.SPR')
