@@ -208,10 +208,11 @@ class Catalog:
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
-                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C', 'SPECIALS_TABLE', 'S1_TOWN_GUIDE',
-                      'FIX_TITLE_COLUMN'}                    # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
+                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C', 'SPECIALS_TABLE', 'S1_TOWN_GUIDE'}
+                                             # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
-                                             # the answer's line, 26 Nov 2026, round 39)
+                                             # the answer's line, 26 Nov 2026, round 39; FIX_TITLE_COLUMN until S3's title
+                                             # scene X1OPMOV tested it, 15 Dec 2026: now in BUILD_DATA_SWITCHES)
 # switches whose DATA a build step makes beyond the C (a build made with the switch on differs in data from one made with it off, though the C
 # is a run-time test or the same): a launcher or installer that turns one of these on for an install made without it has to say so (SF3PC's
 # launcher warns from this list; review rev3 P3, 10 Dec 2026). A sibling of BUILD_STEP_SWITCHES, which only exempts switches no C tests from
@@ -221,8 +222,11 @@ BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_
 # layout (tools/data/specials_block.py), baked at setup from the switches; BATTLE_PREP (12 Dec 2026): the screen's file (tools/decomp/bprep_build.py);
 # SYNC_EMBLEM (13 Dec 2026): the switch emblem's file (tools/decomp/emblem_build.py) and the PC's large pictures; BOOKCASE_SECTIONS (15 Dec
 # 2026, found by SF3PC's test 47): X025's section rows (tools/builder/bookcase_sections.py -> bookcase_sections_gen.h, made from the discs) and,
-# with FIX_S2_BOOKCASE, Scenario 2's _S2X025.BIN and _2TBOOK.BIN labels (tools/decomp/banks_build.py s2_book_sections)
-BUILD_DATA_SWITCHES = {'BATTLE_PREP', 'POISON_ELEMENT', 'ROGAN_JOINS', 'SPECIALS_RAM', 'SPECIALS_CART', 'SYNC_EMBLEM', 'BOOKCASE_SECTIONS'}
+# with FIX_S2_BOOKCASE, Scenario 2's _S2X025.BIN and _2TBOOK.BIN labels (tools/decomp/banks_build.py s2_book_sections); FIX_TITLE_COLUMN
+# (15 Dec 2026, from BUILD_STEP_SWITCHES once S3's title scene X1OPMOV tested it): S3's LOGO.SPR mended (tools/disc/title_logo.py) and the
+# Campaign select's Scenario 3 banner made from it
+BUILD_DATA_SWITCHES = {'BATTLE_PREP', 'POISON_ELEMENT', 'ROGAN_JOINS', 'SPECIALS_RAM', 'SPECIALS_CART', 'SYNC_EMBLEM', 'BOOKCASE_SECTIONS',
+                       'FIX_TITLE_COLUMN'}
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
 WORDING_LINES = ('changes', 'known_issues')                  # a list: one line per entry
 STRAY_FIELDS = ('name', 'summary', 'description', 'changes', 'notes', 'known_issues', 'target_notes')

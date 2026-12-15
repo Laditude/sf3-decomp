@@ -50,6 +50,16 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
     iVar2 = x002_chapter_file_id();
     s1st_file_load_wait(iVar2,0x2e0000);
     iVar2 = 0;
+    /* FIX_TITLE_COLUMN (15 Dec 2026, the owner's P27, round 105 A; docs/ENGINE_NOTES.md "The title's second line"): x002_opening's
+     * clear of VDP2 RAM 0x25E40000-0x25E5FFFF left NBG1's line window table (W0, LWTA0: 0x25E57C00, 240 longwords {start, end})
+     * all 0, every line's span [0,0]; NBG1 (the menu panel's layer, priority 4 over the picture's 2) shows only inside W0, so
+     * once x003_text_graphics_load fills it, its column 0 shows over the picture: the original's own line. Before that load,
+     * the table gets X003's "no window" span, 0x02F00000 (start 0x2F0 > end 0, as x003_task2 writes it), until X003 rebuilds
+     * it for a real window. Here rather than in x002_opening: X002 has little room left in the Definitive build */
+    if (OPT(FIX_TITLE_COLUMN)) {
+        u32 *p = (u32 *)0x25E57C00;
+        do *p++ = 0x02F00000; while (p != (u32 *)0x25E57FC0);
+    }
     x003_text_graphics_load();
     TITLE_WAIT();
     s1st_task_add(FN(0x0605E144),0x100);

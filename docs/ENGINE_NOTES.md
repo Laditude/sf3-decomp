@@ -8699,6 +8699,38 @@ The owner's R5 P27 ("a purple line down the left side" of the "Press Start" scre
   root LOGO.SPR out as the bank tools' file (SF3PC tools/installer/banks.py: its bytes are not S3's), so the PC reads the
   mended copy, and the Campaign select's file with the mended banner. An install without the banks step reads
   FOLDER/S3/LOGO.SPR, the disc's own file (the files step), unmended.
+- **A second line remained** (the next entry): NBG1's empty line window, the original's own; S3's title scene X1OPMOV now tests the switch too.
+
+## The title's second line: NBG1's line window table cleared by the opening: `FIX_TITLE_COLUMN` in C (15 Dec 2026, branch title-line-r7; S3's X1OPMOV; catalog core/bug-fixes/title-column-fix.json)
+
+After the picture's column was mended (the entry above), the owner still saw a line down the title's left edge (R7 P27).
+Measured by SF3PC (PC Native, `D:\SF3PC\scratch\r7\p27\P27_cause.md`; the original disc in headless Beetle, the PC's runs):
+- **The layer.** VDP2 NBG1 (the menu windows' panel layer; PRINA 0x0400: priority 4, over the title picture's 2, VDP1 RGB)
+  is shown only inside window W0 (WCTLA high byte 0x03: W0 on, the area bit set). W0 is a line window: LWTA0 = D2F2BE00,
+  its table at VDP2 RAM 0x25E57C00, 240 longwords {start, end} in half dots. X003 keeps its own copy at 0x0603B6F0 and
+  x003_task2 (0x06039F7C) rebuilds it (0x02F00000, start 0x2F0 > end 0, for a line with no window) and copies it there
+  (DMA, 0x3C0 bytes) the frame after; on the title it does not run.
+- **The clear.** `x002_opening` (0x0602D1D0) fills VDP2 RAM 0x25E40000-0x25E5FFFF with 0 after the films (1ST's DMA,
+  selector 17, a 4-byte fill from 0x060B0000), the table included: every line's span becomes [0,0], one dot at x = 0.
+- **The panel.** The title scene X1OPMOV (f_0605E194) then calls `x003_text_graphics_load` (X003 export 1, 0x06036DB0):
+  the font and panel cells to 0x25E42000, the panel's map to 0x25E5A000, whose column 0 is the panel's edge colour. So
+  column 0 of every line shows NBG1 over the picture: dark blue on the original disc (Beetle, 800 frames after the title
+  appears, e.g. (19,51,99) on row 111, once its CD loads finish; at 150 frames NBG1 is still empty), the window colour on
+  the PC (its loads are immediate: x003_graphics_load 6 frames after the clear).
+- **The fix.** With the switch, S3's X1OPMOV (decomp/s3/scenes/x1opmov.c, f_0605E194) writes 0x02F00000 to the table's
+  240 lines right before its x003_text_graphics_load call (a `dt` loop, +20 bytes: f_0605E194 456 -> 476 compiled alone
+  with the Definitive's list). Nothing between x002_opening's clear and there touches the table (DEBUG.FNT, file 0xB2, to
+  0x25E40000 ends well below it; the original's VDP2 data at the title ends at 0x569FF). NBG1 is then hidden on every
+  line until X003 rebuilds the table for a real window, as everywhere else in the game. OPT(), so the PC's run-time flag
+  too. The item applies to S3 only: in the all-in-one the only title is S3's X1OPMOV (bank 0; the S1 and S2 own titles
+  are the Standalones'), so S1's, S2's and the PD's own title scenes are unchanged. The build step (the picture's column)
+  stays; the switch moved from catalog.py's BUILD_STEP_SWITCHES (no C tests them) to BUILD_DATA_SWITCHES (C-tested, data
+  made by a build step too).
+- **Room.** First written in x002_opening, right after the clear (a `dt` loop, +24 bytes: 428 -> 452 with the
+  Definitive's list); X002 is linked in the original's order and x002_opening is its last function, so the code's end
+  would move 24 bytes towards its limit (0602D1DC) in a module the Definitive build has little spare in (the first
+  run-time version, +36 bytes, did not fit: r6snd_sat). X1OPMOV's relinked S3sw build has 888 of 5,588 bytes free
+  (4,700 used; hqs7_sat's map). The figures of this branch: the handover `Work\runs\agents\2026-12-15_tcol7_handover.md`.
 
 ## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
 

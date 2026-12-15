@@ -14,7 +14,8 @@ m = rf.merged_types(orig, {41: (7, 0)}, ('ROGAN_JOINS',))
 assert m[82] == 7, 'a restored column set for Rogan wins'
 assert rf.merged_types(orig, {}, ('ROGAN_JOINS',)) is None
 
-assert catalog.BUILD_DATA_SWITCHES == {'BATTLE_PREP', 'POISON_ELEMENT', 'ROGAN_JOINS', 'SPECIALS_RAM', 'SPECIALS_CART', 'SYNC_EMBLEM', 'BOOKCASE_SECTIONS'}
+assert catalog.BUILD_DATA_SWITCHES == {'BATTLE_PREP', 'POISON_ELEMENT', 'ROGAN_JOINS', 'SPECIALS_RAM', 'SPECIALS_CART', 'SYNC_EMBLEM', 'BOOKCASE_SECTIONS',
+                                       'FIX_TITLE_COLUMN'}
 cat = catalog.load()
 assert not cat.problems, cat.problems
 assert cat.items['spell-pack']['requires'] == ['pd-confuse-levels'], cat.items['spell-pack']['requires']
