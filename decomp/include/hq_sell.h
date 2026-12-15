@@ -66,8 +66,8 @@ struct hqs_line {
 };
 
 #define HQS_AT_DRAW         0x060C4810                      /* X039's x039_hq_draw */
-#define HQS_AT_OPEN         0x060C51A0                      /* X039's x039_hq_open */
-#define HQS_AT_LOOP         0x060C3FD0                      /* X039's x039_hq_loop */
+#define HQS_AT_OPEN         0x060C5068                      /* X039's x039_hq_open */
+#define HQS_AT_LOOP         0x060C4418                      /* X039's x039_hq_loop */
 #define HQS_AT_CLOSE        0x060C1E5C                      /* X039's x039_hq_close */
 #ifdef PLATFORM_PC
 #define hqs_draw(w, l, n, f) hqs_draw_body(w, l, n, f)

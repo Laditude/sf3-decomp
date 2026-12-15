@@ -807,7 +807,9 @@ ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
 #if OPT_HQ_SELL
 /* Sell from HQ storage (hq_sell.h; 7 Dec 2026, round 94 HQS1): the pending sales and the leave window, six pins in the dead tails of
  * X039's slots (each one's free part is under 200 bytes in both layouts; X039 is resident from x002_main's first load, so wherever
- * X026 sells and X002 leaves): x039_hq_add (X026's hq_sell: the price onto the total), x039_hq_leave (X002's x002_main, at the top of its
+ * X026 sells and X002 leaves; 15 Dec 2026, hqs7: x039_hq_loop and x039_hq_open moved off r6's relinked-layout pins x039_bprep_wanted
+ * and x039_reserve_next, tools/decomp/x039_map.json; x039_hq_loop's 184 bytes are more than any free dead tail, so the packed layout
+ * moves it with a jump at its mark, as it does x039_bprep_wanted): x039_hq_add (X026's hq_sell: the price onto the total), x039_hq_leave (X002's x002_main, at the top of its
  * scene loop: the total and the list of lines), x039_hq_open (the black screen and the window), x039_hq_loop (the lines read, scrolled
  * and closed by a button), x039_hq_draw (the lines in the window) and x039_hq_close (the window closed, the gold paid) */
 HELPER(0x060C282C)
@@ -824,9 +826,9 @@ ORIG(0x060C3BCC) void x039_hq_leave(void)
     hqs_leave_body();
 }
 
-HELPER(0x060C3FD0)
+HELPER(0x060C4418)
 __attribute__((noinline, noclone))
-ORIG(0x060C3FD0) void x039_hq_loop(u32 win, const struct hqs_line *l, s32 n)
+ORIG(0x060C4418) void x039_hq_loop(u32 win, const struct hqs_line *l, s32 n)
 {
     hqs_loop_body(win, l, n);
 }
@@ -838,9 +840,9 @@ ORIG(0x060C4810) void x039_hq_draw(u32 win, const struct hqs_line *l, s32 n, s32
     hqs_draw_body(win, l, n, first);
 }
 
-HELPER(0x060C51A0)
+HELPER(0x060C5068)
 __attribute__((noinline, noclone))
-ORIG(0x060C51A0) u32 x039_hq_open(s32 n)
+ORIG(0x060C5068) u32 x039_hq_open(s32 n)
 {
     return hqs_open_body(n);
 }

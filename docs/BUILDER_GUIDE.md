@@ -944,12 +944,12 @@ black screen and its end up to a third of a second less. Songs are queued at the
 smaller, because the read takes as long as before. The fades of scripted scenes, towns and the mode-49 fades keep their length. The changed timing can make random outcomes
 (an enemy's choice, a hit roll) differ from the same moves before.
 
-**Core > Quality of life > Sell from HQ storage** (6 Dec 2026; moved to Quality of life on 7 Dec 2026 at your round-94 answer: "it doesn't affect gameplay balance or decision making at all"; on by default like the folder's other items, in every template, not cartridge-only). Your
+**Features > Quality of life > Sell from HQ storage** (6 Dec 2026; moved to Quality of life on 7 Dec 2026 at your round-94 answer: "it doesn't affect gameplay balance or decision making at all"; on by default like the folder's other items, in every template, not cartridge-only). Your
 Skills sheet's "HQ can sell items if selecting with X". At the headquarters, choose the storage's Take: in the item list, press X on an item to sell it there. The HQ asks
-"Sell the (item) for (price) gold?" (draft words); Yes sells one of them, No keeps it, and the list comes back (or the HQ menu, once the storage is empty). The price is a
+"Sell the (item) for (price) gold?" (approved in round 95, HQS1 A); Yes sells one of them, No keeps it, and the list comes back (or the HQ menu, once the storage is empty). The price is a
 shop's: 3/4 of the item's price, or Items retain value's share when that Tweak is on; a rare item goes into the shops' deals as in a shop sale, with the shop's coin sound. The gold is **not added while you are
 in the HQ** (your round-94 answer): the sales' total waits and is paid into the party's gold when the HQ is left (the next scene change); the screen then fades to black and a window of up to
-three lines shows "Items sold: (n) gold." (draft words), scrolling with Up and Down when more lines are listed, until you press A. (The window is a general list of lines: the Skill Tree's training results are
+three lines shows "Items sold: (n) gold." (approved in round 95, HQS1 A), scrolling with Up and Down when more lines are listed, until you press A. (The window is a general list of lines: the Skill Tree's training results are
 to be added to it.) The total is kept in the save, so saving inside the HQ (only the debug menu can) loses nothing; one HQ visit's sales past 65,535 gold are paid at once, before the window. Items worth nothing (the key items, the Unicorn Horns, the Dragon Talons and the like) are refused ("The (item) can't be sold."). Only the storage's
 own list takes X: putting items in (a member's hands and bag) is unchanged. Scenarios 1, 2 and 3 (the Premium Disc has no storage).
 
