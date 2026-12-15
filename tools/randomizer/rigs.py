@@ -200,6 +200,19 @@ def sheet(entries, path, size=300):
 
 # ---- every model on a disc ----------------------------------------------------------------------------------------
 TYPE_NAMES, SPECIAL_NAMES = 0x81B, 0x71B          # S3's text: weapon types, specials (+ id)
+RANGED = (70, 71, 72, 73, 74)                       # Arrow, Quarrel, Shell, ..., Shuriken: shot from a store
+
+
+def ammo(d, others, rig):
+    """a ranged slot's store: its back or hips pieces that only this slot has (changed from the character's other
+    slots, not reshaped): the four archers' quivers (Garosh's, Hayward's and Bernard's hang below their feet until
+    their animation lifts them to the back), Jubei's shuriken pouch. The shot draws from it, so on another character
+    the rig keeps it (weaponmodel.plan; the owner approved Synbios on the archer rigs with their quivers, 14 Dec
+    2026). Kept to ranged slots: in the others, such pieces are clothing cut per slot (Rogan's skirt strips) or a
+    flyer's folded wings"""
+    ch = changed_parts(d, others)
+    ch -= reshaped(d, others, ch)
+    return {p['part'] for p in rig['parts'] if p['part'] in ch and p['role'] in ('back', 'hips')}
 FLYING = 5               # movement type: a class row's +0x6A, a monster record's +0x41 (roster.MOVES, s3_enemies)
 ANIMS = {0x00: 'Idle', 0x10: 'Hurt', 0x20: 'Block', 0x30: 'Attack close', 0x40: 'Magic', 0x50: 'Item',
          0x60: 'Attack at range', 0x70: 'Counter', 0x80: 'Special 1', 0x90: 'Special 2', 0xA0: 'Special 3',
@@ -222,8 +235,12 @@ def all_rigs(disc, t, game, only=None):
             row = next((r for r in t.stats(c) if cast.tier_of(r[1]) == tier), None)
             for w, d in subs.items():
                 try:
-                    g = weapon_gear(d, [o for x, o in subs.items() if x != w])
-                    rig = survey(d, gear=g)
+                    others = [o for x, o in subs.items() if x != w]
+                    rig = survey(d, gear=weapon_gear(d, others))
+                    if row and row[0x73 + w] in RANGED:
+                        store = ammo(d, others, rig)
+                        for p in rig['parts']:
+                            if p['part'] in store: p['ammo'] = True
                 except Exception as e: rig = dict(family='error', notes=[str(e)], parts=[], points={}, measures={})
                 M = x8view.Model(d)
                 rig['flies'] = bool(row) and row[0x6A] == FLYING    # its class's movement type

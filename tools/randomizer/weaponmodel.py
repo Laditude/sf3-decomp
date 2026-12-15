@@ -193,8 +193,10 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     for p in hparts:
         i = p['part']
         if i in assign: continue
-        if p['role'] == 'weapon' or (keep_gear and p['role'] == 'gear'): keep.append(i)
+        if p['role'] == 'weapon' or (keep_gear and (p['role'] == 'gear' or p.get('ammo'))): keep.append(i)
         else: fold.append(i)
+    store = [p['part'] for p in hparts if p.get('ammo') and p['part'] not in assign]
+    if store and keep_gear: notes.append(f'the rig\'s store kept (part {", ".join(map(str, store))}: its shot draws from it)')
     return dict(assign=assign, fold=fold, keep=keep, family=hrig['family'], notes=notes)
 
 

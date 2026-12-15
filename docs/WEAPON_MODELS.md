@@ -129,7 +129,11 @@ character's own weapon gear is left out (14 Nov: Justin and Waltz kept their bow
 are one or two parts lying mostly below its feet at rest, which its own animation lifts into place (Hayward's and
 Bernard's quiver: on another rig it would hang through the floor; more than two is a hem, Gracia's robe, and
 stays). The rig's other parts fold to one point and one flat polygon, the point nearest the body's upright middle
-(a wing's root, a bow's grip), hidden in the body. **The character's shield is left out** (the owner approved
+(a wing's root, a bow's grip), hidden in the body, except **a ranged rig's store** (the survey's `ammo`,
+`rigs.ammo`, 15 Dec 2026): the back or hip pieces only its ranged slot has, kept because its shot draws from them:
+the four archers' quivers (Garosh's, Hayward's, Bernard's lie below their feet until their animation lifts them to
+the back; Kate's on her back), Jubei's shuriken pouch. Only ranged slots: elsewhere such pieces are clothing cut per
+slot (Rogan's skirt strips) or a flyer's folded wings. **The character's shield is left out** (the owner approved
 Synbios without it on the archer and Cestus rigs, 14 Dec 2026; whether a shield goes along to other weapons is open).
 
 **A rig with no pelvis part** (`prepare_rig`, before the plan; Kate's tiers 1-2 and Pappets', the only ones) gets one:

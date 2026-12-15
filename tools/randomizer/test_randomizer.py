@@ -1383,6 +1383,9 @@ class MakePack(unittest.TestCase):
         self.assertEqual([p['role'] for p in rh['parts'] if p['side'] == 'right' and p['role'] in wm.ARM],
                          ['shoulder', 'upper arm', 'forearm', 'hand'])
         kate, rk = surveyed('Kate', 1)
+        self.assertEqual(rigs.ammo(kate[0], kate[1:], rk), {3})        # her quiver: her bow slot's store
+        for p in rk['parts']:
+            if p['part'] == 3: p['ammo'] = True
         host, hrig = wm.prepare_rig(kate[0], rk)
         new = next(p for p in hrig['parts'] if p.get('added'))
         self.assertEqual((new['role'], new['bone']), ('pelvis', rigs.skeleton(host)[2][new['part']]))
@@ -1390,6 +1393,7 @@ class MakePack(unittest.TestCase):
         pl = wm.plan(syn[0], rs, host, hrig, kate[1:])
         self.assertIn(next(p['part'] for p in rs['parts'] if p['role'] == 'pelvis'), pl['assign'][new['part']])
         self.assertNotIn(17, [i for v in pl['assign'].values() for i in v])              # the shield left out
+        self.assertIn(3, pl['keep'])                                                     # the quiver kept on him
         out, rep = wm.build(syn[0], rs, host, hrig, pl)
         self.assertEqual(rep['problems'], [])
 
