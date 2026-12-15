@@ -410,7 +410,8 @@ class BS(RP.Run):
         self.run(20); self.shot('reforge_broken_after_pick')
         self.check(not self.question_up() and self.gold() == g0 and self.order_bytes() == 0,
                    f'Reforge broken: no price asked, nothing paid (gold {self.gold()}), no order ({self.order_bytes():#x})')
-        self.pick_member(holder)
+        self.run(20); self.shot('reforge_broken_members_again')
+        self.tap(self.talk, 6)                                       # x027_member_pick keeps its cursor on the member last picked (m): the holder
         self.pump(lambda: self.slot_pick_up() or self.question_up(), 1500, 'the slot picker or a price', yes=False)
         self.run(20)
         self.check(self.slot_pick_up() and not self.question_up(),
