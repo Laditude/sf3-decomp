@@ -212,9 +212,9 @@ def main():
                 where = {}
                 for addr, w0, w1 in bad:
                     t_ = next(((x, rec) for x, n_, rec, _ in tabs if x <= addr < x + n_), None)
-                    key = f'+{(addr - t_[0]) % t_[1]}' if t_ and t_[1] else f'0x{addr:08X}'
+                    key = (f'{"attribute" if t_[1] else "polygon"} +{(addr - t_[0]) % (t_[1] or 20)}' if t_ else f'0x{addr:08X}')
                     where[key] = where.get(key, 0) + 1
-                O.say(f'    changed (field of the 12-byte attribute: bytes): {dict(sorted(where.items()))}; first: '
+                O.say(f'    changed (field of the 12-byte attribute or 20-byte polygon: bytes): {dict(sorted(where.items()))}; first: '
                       + ', '.join(f'0x{a_:08X} {w0:02X}->{w1:02X}' for a_, w0, w1 in bad[:6]))
                 burned.append((at, at + need)); sc['pad_ok'] = False
             else:
