@@ -369,18 +369,12 @@ s32 bank_actor_face(u32 actor)
 
 /* (12 Dec 2026, the layer's room: OPT_SCENARIO_COLOURS made the all-in-one's layer 264 bytes too big) In the all-in-one S1's and S2's seven
  * wrappers are one set: a scene set's code runs only while its own bank is active, so the file id is mapped by the active bank's own map
- * (its `source`), which is what the set's own number asked for. S2's names are S1's functions */
+ * (its `source`), which is what the set's own number asked for. S2's names are S1's entries (bank_port below; 15 Dec 2026: they were
+ * aliases of S1's C wrappers) */
 #ifdef PLATFORM_PC
 /* (the PC has no such limit: its sets stay apart) */
 #elif BANK_ALL && BANK_FILE_S1 && BANK_FILE_S2 && !defined(PLATFORM_PC)
 #define BANK_SETS_SHARED    1
-#define BANK_PORT_SAME(set, as) s32 bank_##set##_file_load_cb() __attribute__((alias("bank_" #as "_file_load_cb"))); \
-    s32 bank_##set##_file_load_whole_cb() __attribute__((alias("bank_" #as "_file_load_whole_cb"))); \
-    s32 bank_##set##_file_load() __attribute__((alias("bank_" #as "_file_load"))); \
-    s32 bank_##set##_file_load_part() __attribute__((alias("bank_" #as "_file_load_part"))); \
-    s32 bank_##set##_file_load_wait() __attribute__((alias("bank_" #as "_file_load_wait"))); \
-    s32 bank_##set##_file_load_part_wait() __attribute__((alias("bank_" #as "_file_load_part_wait"))); \
-    s32 bank_##set##_voice_play() __attribute__((alias("bank_" #as "_voice_play")));
 #else
 #define BANK_SETS_SHARED    0
 #endif
@@ -389,7 +383,7 @@ s32 bank_actor_face(u32 actor)
 #ifdef PLATFORM_PC
 u32 bank_file(u32 source, u32 id)
 #elif BANK_SETS_SHARED
-static u32 bank_file_active(u32 id)
+static __attribute__((used)) u32 bank_file_active(u32 id)  /* (used: called from bank_port's assembly alone, below) */
 #else
 u32 bank_file(u32 source, u32 id)
 #endif
@@ -448,9 +442,34 @@ s32 bank_absent(void) { return -1; }
 #ifdef PLATFORM_PC
 BANK_PORT_CALLS(s1, BANK_S1)
 #elif BANK_SETS_SHARED
-#define bank_file(source, id) bank_file_active(id)
-BANK_PORT_CALLS(s1, BANK_S1)
-#undef bank_file
+/* (15 Dec 2026, the layer's room for the Campaign select's Scenario 2) the seven calls as one shared tail. Each entry (S1's and S2's
+ * names of a call are one place) puts its loader's place in bank_port_fn in r1 and branches to bank_port,
+ * which keeps r5-r7 and PR, maps the id (r4) by bank_file_active and jumps to the loader with the mapped id and the caller's other
+ * arguments: r5-r7 as they came, the stack's (s1st_load_cb's cb and arg) where they were (r15 as at the entry), and PR the caller's,
+ * so the loader returns to the scene's call. That is what each C wrapper of BANK_PORT_CALLS compiled to (r5-r7 kept in r8-r10 over
+ * the same call, the same jump), in 90 bytes in place of 232 */
+static const u32 bank_port_fn[7] __attribute__((used)) = { (u32)s1st_load_cb, (u32)s1st_load_cb_file, (u32)s1st_queue_load,
+    (u32)s1st_load_part, (u32)s1st_load_file, (u32)s1st_load_at, (u32)x039_voice };
+#define BANK_PORT_ENTRY(name, k) "\t.global\t_bank_s1_" name "\n\t.global\t_bank_s2_" name "\n_bank_s1_" name ":\n_bank_s2_" name ":\n" \
+                                 "\tbra\t_bank_port\n\tmov\t#" #k ",r1\n"
+__asm__("\t.text\n\t.align\t2\n"
+        BANK_PORT_ENTRY("file_load_cb", 0)
+        BANK_PORT_ENTRY("file_load_whole_cb", 4)
+        BANK_PORT_ENTRY("file_load", 8)
+        BANK_PORT_ENTRY("file_load_part", 12)
+        BANK_PORT_ENTRY("file_load_wait", 16)
+        BANK_PORT_ENTRY("file_load_part_wait", 20)
+        "\t.global\t_bank_s1_voice_play\n\t.global\t_bank_s2_voice_play\n_bank_s1_voice_play:\n_bank_s2_voice_play:\n"
+        "\tmov\t#24,r1\n"                                    /* (the last entry runs into the body) */
+        "_bank_port:\n"
+        "\tmov.l\tr5,@-r15\n\tmov.l\tr6,@-r15\n\tmov.l\tr7,@-r15\n\tsts.l\tpr,@-r15\n"
+        "\tmov.l\t1f,r0\n\tmov.l\t@(r0,r1),r1\n"            /* the loader */
+        "\tbsr\t_bank_file_active\n\tmov.l\tr1,@-r15\n"      /* (r4 the id) */
+        "\tmov\tr0,r4\n"
+        "\tmov.l\t@r15+,r1\n\tlds.l\t@r15+,pr\n\tmov.l\t@r15+,r7\n\tmov.l\t@r15+,r6\n"
+        "\tjmp\t@r1\n\tmov.l\t@r15+,r5\n"
+        "\t.align\t2\n1:\t.long\t_bank_port_fn\n");
+#undef BANK_PORT_ENTRY
 #elif BANK_FILE_S1 || defined(PLATFORM_PC)
 BANK_PORT_CALLS(s1, BANK_S1)
 #else
@@ -459,7 +478,7 @@ BANK_PORT_ABSENT(s1)
 #ifdef PLATFORM_PC
 BANK_PORT_CALLS(s2, BANK_S2)
 #elif BANK_SETS_SHARED
-BANK_PORT_SAME(s2, s1)
+/* (S2's names: bank_port's entries above) */
 #elif BANK_FILE_S2 || defined(PLATFORM_PC)
 BANK_PORT_CALLS(s2, BANK_S2)
 #else
@@ -627,18 +646,20 @@ u8 *bank_key_record(s32 id)
 
 /* ---- gold and storage per force ----------------------------------------------------------------------------- */
 
-static void store_out(u32 s)                                   /* the live values into store s */
+static void store_out(void)                                    /* the live values into the live store */
 {
-    BankStore *st = &bank_campaign.store[s];
+    BankStore *st = &bank_campaign.store[bank_campaign.live];
     u32 k;
     st->gold = MEM32((u32)GS + BANK_GS_GOLD);
     for (k = 0; k < 256; k++) st->depot[k] = DEPOT[k];
 }
 
-static void store_in(u32 s)                                    /* store s made the live values */
+static u32 store_of(u32 force);
+
+static void store_in(void)                                     /* the controlled force's store made the live values */
 {
+    u32 s = store_of(GS[BANK_GS_FORCE]), k;
     BankStore *st = &bank_campaign.store[s];
-    u32 k;
     MEM32((u32)GS + BANK_GS_GOLD) = st->gold;
     for (k = 0; k < 256; k++) DEPOT[k] = st->depot[k];
     bank_campaign.live = s;
@@ -653,8 +674,8 @@ void bank_store_sync(void)
 {
     u32 s = store_of(GS[BANK_GS_FORCE]);
     if (s == bank_campaign.live) return;
-    store_out(bank_campaign.live);
-    store_in(s);
+    store_out();
+    store_in();
 }
 
 /* force b's store joins force a's: gold added (to X023's limit, the rest stays behind), each item's count added (to
@@ -665,7 +686,7 @@ void bank_store_merge(u32 a, u32 b)
     s32 n, was;
     BankStore *A = &bank_campaign.store[sa], *B = &bank_campaign.store[sb];
     if (sa == sb) return;
-    store_out(bank_campaign.live);
+    store_out();
     g = A->gold + B->gold;
     A->gold = g > GOLD_MAX ? GOLD_MAX : g;
     B->gold = g - A->gold;
@@ -678,7 +699,7 @@ void bank_store_merge(u32 a, u32 b)
     }
     for (f = 1; f <= BANK_FORCES; f++)
         if ((bank_campaign.bind[f] & (BANK_STORES - 1)) == sb) bank_campaign.bind[f] = sa;
-    store_in(store_of(GS[BANK_GS_FORCE]));
+    store_in();
 }
 
 /* force a gets its own store again (force f's own is store f - 1, holding what a merge left behind), with gold
@@ -688,13 +709,13 @@ void bank_store_split(u32 a, u32 gold)
     u32 from = store_of(a), own = (a - 1) & (BANK_STORES - 1);
     BankStore *F, *O;
     if (from == own) return;
-    store_out(bank_campaign.live);
+    store_out();
     F = &bank_campaign.store[from]; O = &bank_campaign.store[own];
     if (gold > F->gold) gold = F->gold;
     F->gold -= gold;
     O->gold += gold;
     bank_campaign.bind[a] = own;
-    store_in(store_of(GS[BANK_GS_FORCE]));
+    store_in();
 }
 
 /* ---- the switch --------------------------------------------------------------------------------------------- */
@@ -771,7 +792,7 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
         }
         /* the shared flags: every bank file carries the campaign's list */
         if (bank_block) { shared = (const u16 *)at(bank_block->shared_at); n = shared ? bank_block->shared : 0; }
-        store_out(c->live);                                  /* the controlled force's gold and storage */
+        store_out();                                         /* the controlled force's gold and storage */
 #ifdef PLATFORM_PC
         /* (SF3PC request 36) both layouts are in the block: OPT(BANK_BATTLES) chooses at run time, 0 as the Saturn build
          * without the switch, 1 and 2 as with it */
@@ -836,7 +857,7 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
         c->bank = b;
         LAST_AREA = -1;                                      /* areas are numbered per bank: a new area */
         PREFETCHED = -1;                                     /* X002's prefetch named the old bank's scene */
-        store_in(store_of(gs[BANK_GS_FORCE]));
+        store_in();
     }
     GS_SCENE = scene;
     GS_ENTRY = entry;
@@ -1153,7 +1174,7 @@ void bank_new_game(u32 b, u32 mode, u32 other)
 
 void bank_before_save(void)
 {
-    store_out(bank_campaign.live);
+    store_out();
 }
 
 /* after a save is read: its campaign block (or, for a save without one, the bank its version word names: 0xF31x
