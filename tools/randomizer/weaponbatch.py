@@ -10,6 +10,11 @@ The owner's rules (29 Nov 2026, docs/WEAPON_MODELS.md 'Generated recipes'):
     it has one), as Marky's Blade on her Rod;
   - (15 Dec 2026, the owner's A) a gauntlet wearer (the rules' 'fist': Robby's Anchor) gets every type of those
     classes held in its gauntlet's fist (weapon_align 'fist': weaponanim.hold_weapon), its own animations kept;
+  - (15 Dec 2026, the owner's A + A) a character with a converted animation (the rules' 'convert': Turk, the
+    Minotaur's Attack close on his skeleton) gets the rule's types on its own model with that animation converted,
+    the weapon in its mount (Turk's right claw) scaled to its height; the donors are every holder of the type,
+    nearest in height first, whose weapon leaves the model within 552 polygons (the build takes the first that
+    also fits the mesh buffer);
   - the weapon itself comes from the holder of that type nearest the character in height (Ratchet's anchor, from a
     much taller model, came out oversized on Harold);
   - recipes written by hand (recipes.json) win: their character and weapon are left out here;
@@ -76,7 +81,35 @@ def generate(R, rules, hand=()):
                      notes=f'{why} rule: its {src} model ({slot}) with {dn.split(":")[0]}\'s {w}')
             if why == 'fist': r['weapon_align'] = 'fist'; r['notes'] += ' in its fist'
             out.append(r)
+    out += converted(R, rules, done, holders, height)
     out += centaurs(chars, rules, done, donor, own_slot)
+    return out
+
+
+def converted(R, rules, done, holders, height):
+    """the convert rule: each type on the character's own slot with the rule's animations converted (weaponanim.build
+    'convert'), the weapon from a list of candidates (every holder, nearest in height first, within 552 polygons by
+    the rigs' weapon parts) scaled to the character's height"""
+    C = rules.get('convert')
+    if not C: return []
+    wpoly = lambda e: sum(p['polygons'] for p in e['rig']['parts'] if p['role'] == 'weapon')
+    out = []
+    for n, spec in C['characters'].items():
+        mine = [e for e in R.values() if e['kind'] == 'character' and e['name'] == n and e['slot'] == spec['slot']]
+        if not mine: continue
+        h, room = mine[0]['rig']['height'], 552 - max(e['rig']['polygons'] for e in mine)
+        for w in C['types']:
+            if (n, w) in done: continue
+            cands = [f'{d}:{{t}}:{holders[w][d]}' for d in sorted((d for d in holders.get(w, {}) if d != n),
+                                                                 key=lambda d: (abs(height(d) - h), d))
+                     if all(wpoly(e) <= room for e in R.values() if e['kind'] == 'character' and e['name'] == d
+                            and e['slot'] == holders[w][d])]
+            if not cands: continue
+            out.append(dict(name=n, weapon=w, batch=True, base={'own': spec['slot']}, convert=spec['anims'],
+                            weapon_from=cands, weapon_scale='height', status='generated',
+                            notes=f'convert rule: its own model ({spec["slot"]}) with '
+                                  + ', '.join(f'{a} from {x["from"]}' for a, x in spec['anims'].items())
+                                  + f'; the first of {len(cands)} {w}s that fits, scaled to its height'))
     return out
 
 

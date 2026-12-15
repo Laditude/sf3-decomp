@@ -2058,6 +2058,585 @@
    "notes": "Sword rule: its Sword model (1) with Jubei's Katana"
   },
   {
+   "name": "Turk",
+   "weapon": "Knife",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Synbios:{t}:4",
+    "Julian:{t}:4",
+    "Medion:{t}:4",
+    "David:{t}:1"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 4 Knifes that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Sword",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Eldar:{t}:1",
+    "Zero:{t}:1",
+    "Rogan:{t}:1",
+    "Synbios:{t}:1",
+    "Fynnding:{t}:1",
+    "Julian:{t}:1",
+    "Produn:{t}:1",
+    "Medion:{t}:1"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 8 Swords that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Rapier",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Eldar:{t}:2",
+    "Zero:{t}:2",
+    "Synbios:{t}:2",
+    "Fynnding:{t}:2",
+    "Edmund:{t}:1",
+    "Spiriel:{t}:1",
+    "Julian:{t}:2",
+    "Medion:{t}:2"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 8 Rapiers that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Blade",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Rogan:{t}:2",
+    "Synbios:{t}:3",
+    "Julian:{t}:3",
+    "Medion:{t}:3"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 4 Blades that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Katana",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Jubei:{t}:1",
+    "Murasame:{t}:1",
+    "Hagane:{t}:1",
+    "Hazuki:{t}:1"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 4 Katanas that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Halberd",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Cybel:{t}:3",
+    "Dantares:{t}:3",
+    "Donhort:{t}:3",
+    "Campbell:{t}:3",
+    "Arthur:{t}:3"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 5 Halberds that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Axe",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Rock:{t}:1",
+    "Horst:{t}:1",
+    "Obright:{t}:1",
+    "Leon:{t}:1"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 4 Axes that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Rock:{t}:2",
+    "Horst:{t}:2",
+    "Produn:{t}:3",
+    "David:{t}:3",
+    "Obright:{t}:2",
+    "Leon:{t}:2"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 6 Tomahawks that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Mace",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Rock:{t}:3",
+    "Rogan:{t}:3",
+    "Horst:{t}:3",
+    "Obright:{t}:3",
+    "Leon:{t}:3"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 5 Maces that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Rod",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Grace:{t}:1",
+    "Noon:{t}:1",
+    "Brigit:{t}:1",
+    "Syntesis:{t}:1",
+    "Isabella:{t}:1",
+    "Hedva:{t}:1",
+    "Marky:{t}:1",
+    "Masqurin:{t}:1",
+    "Uryudo:{t}:1",
+    "Primula:{t}:1"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 10 Rods that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Wand",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Grace:{t}:2",
+    "Noon:{t}:2",
+    "Brigit:{t}:2",
+    "Syntesis:{t}:2",
+    "Isabella:{t}:2",
+    "Hedva:{t}:2",
+    "Marky:{t}:2",
+    "Uryudo:{t}:2",
+    "Primula:{t}:2"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 9 Wands that fits, scaled to its height"
+  },
+  {
+   "name": "Turk",
+   "weapon": "Ankh",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "convert": {
+    "Attack close": {
+     "from": "monster:30",
+     "head": 19,
+     "gear": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "attach": {
+      "23": 22,
+      "40": 20
+     }
+    }
+   },
+   "weapon_from": [
+    "Grace:{t}:3",
+    "Noon:{t}:3",
+    "Brigit:{t}:3",
+    "Syntesis:{t}:3",
+    "Isabella:{t}:3",
+    "Hedva:{t}:3",
+    "Marky:{t}:3",
+    "Uryudo:{t}:3"
+   ],
+   "weapon_scale": "height",
+   "status": "generated",
+   "notes": "convert rule: its own model (1) with Attack close from monster:30; the first of 8 Ankhs that fits, scaled to its height"
+  },
+  {
    "name": "Arthur",
    "weapon": "Knife",
    "batch": true,

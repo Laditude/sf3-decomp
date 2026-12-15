@@ -32,8 +32,8 @@ def timeline(K, aid):
 
 
 def pairs_by_role(hrig, srig):
-    """{host bone: source bone} for the roles in JOINT, each (role, side) taken once (its first part), plus the two
-    bodies' roots -> (pairs, {host bone: (role, side)})"""
+    """{host bone: source bone} for the roles in JOINT, each (role, side) taken once (its first part) -> (pairs,
+    {host bone: (role, side)}); by_survey pairs the two bodies' roots as well"""
     def first(rig):
         out = {}
         for p in rig['parts']:
@@ -43,6 +43,22 @@ def pairs_by_role(hrig, srig):
     h, s = first(hrig), first(srig)
     pairs = {h[k]: s[k] for k in h if k in s}
     return pairs, {h[k]: k for k in h if k in s}
+
+
+def by_survey(host, src, aid, head=None, gear=(), attach=None):
+    """convert() with the bones paired by survey role (rigs.survey; head and gear as there: the host's head part and the
+    parts its body survey leaves out, Turk's rider and spare claw), the two bodies' roots paired, each joint's prior
+    the survey's point for it, the root's travel scaled by the heights -> (bytes, note, the host's survey)"""
+    import rigs
+    hr, sr = rigs.survey(host, head=head, gear=set(gear)), rigs.survey(src)
+    pairs, roles = pairs_by_role(hr, sr)
+    pel = next((b for b, (r, _) in roles.items() if r == 'pelvis'), None)
+    if pel is None: raise ValueError('no pelvis paired between the skeletons')
+    pairs[_root(jointfit.Keys(host).parent, pel)] = _root(jointfit.Keys(src).parent, pairs[pel])
+    pv = {b: hr['points'].get(f'{JOINT[r]} {sd}' if sd else JOINT[r]) or hr['points'].get(JOINT[r])
+          for b, (r, sd) in roles.items()}
+    out, note = convert(host, src, aid, pairs, pv, attach=attach, scale=hr['height'] / sr['height'])
+    return out, note, hr
 
 
 def _root(parent, b):

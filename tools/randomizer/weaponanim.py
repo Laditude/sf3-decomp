@@ -8,7 +8,13 @@ a recipe (data/weapon_models/recipes.json; docs/WEAPON_MODELS.md "Recipes"). A r
   weapon     the new weapon's type name (Blade, Cestus, ...)
   weapon_from  the sub-model whose weapon part list is put in ("Medion:{t}:3": {t} the tier, the nearest the
              donor has); the host's mount (0x30) stays, its tip (0x11) and grip (0x10) markers move with the weapon;
-             weapon_align "tip": the donor's tip to the host's mount (Kahn's fist weapons, mounted at his elbow)
+             weapon_align "tip": the donor's tip to the host's mount (Kahn's fist weapons, mounted at his elbow);
+             a list: candidates in order, the first whose weapon fits the mesh buffer and 552 polygons taken (Turk)
+  weapon_scale "height": the weapon scaled about the mount by the character's height over its holder's (Turk's
+             height from the convert survey, without his rider: the owner's A, 15 Dec 2026)
+  convert    {"Attack close": {"from": "monster:30", "head": 19, "gear": [...], "attach": {"23": 22}}}: that
+             animation converted from the source's onto the character's skeleton (retarget.by_survey: bones paired
+             by survey role; head and gear for the character's survey; attach: roots carried with a bone)
   anims      {"Special 1": "Special 2", ...}: that animation plays the other's definition (its frames, distance and
              commands: hits, freezes, sounds); a definition the model lacks is added; loaded-on-demand ones share
              the chunk (x8view.fix_loadable pairs the records again)
@@ -28,6 +34,7 @@ RECIPES = os.path.join(HERE, '..', '..', 'data', 'weapon_models', 'recipes.json'
 CUE = r'P:\Projects\Modding - SF3 Project\SF3Sync\GS-9203_V1.001.cue'
 WORK = r'P:/Projects/Modding - SF3 Project/Work'
 STAGE = {0: 'U', 1: 'P1', 2: 'P2'}
+POLYS_552 = 552          # COMBAT_POLYS_552 (the owner's WP1 A, 15 Dec 2026): a side's polygons with the switch on
 
 
 def chunk(b, i):
@@ -274,6 +281,19 @@ def add_motion(b, aid, spec):
 
 
 # ---- a recipe ------------------------------------------------------------------------------------------------------
+def scale_weapon(b, k):
+    """the weapon part list (list 1) scaled by k about the mount (its frame's origin), the grip and tip markers with it"""
+    H = x8model.mesh_read(chunk(b, 2))
+    H['lists'][1] = [dict(p, points=[tuple(round(v * k) for v in q) for q in p['points']]) for p in H['lists'][1]]
+    mk = {tk[1]: tk[2][:3] for tk in H['stream'] if tk[0] == 'marker'}
+    for tk in H['stream']:
+        if tk[0] == 'marker' and tk[1] in (0x10, 0x11):
+            tk[2][:3] = [round(mk[0x30][j] + (tk[2][j] - mk[0x30][j]) * k) for j in range(3)]
+    m = x8model.mesh_write(dict(H, gaps={}, tail=None))
+    if len(m) > x8view.MESH_MAX: raise ValueError(f'mesh {len(m):#x} bytes with the weapon scaled, over {x8view.MESH_MAX:#x}')
+    return makepack.replace_chunk(b, 2, m)
+
+
 def nearest(R, pattern, tier):
     """'Medion:{t}:3' at the tier, else the donor's nearest tier"""
     for d in sorted((0, 1, 2), key=lambda x: (abs(x - tier), -x)):
@@ -315,10 +335,34 @@ def build(disc, t, R, recipe, tier):
         pl = weaponmodel.plan(donor, me['rig'], host, hrig, others, forearm=weaponmodel.forearm_of(host_e))
         data, brep = weaponmodel.build(donor, me['rig'], host, hrig, pl)
         rep['base'] = key; rep['notes'] += pl['notes'] + brep.get('notes', [])
+    height = R[key]['rig']['height']
+    for an, spec in (recipe.get('convert') or {}).items():
+        import retarget
+        data, note, hr = retarget.by_survey(data, rigs.model_of(disc, t, R[spec['from']]), anim_id(an),
+                                            head=spec.get('head'), gear=spec.get('gear', ()),
+                                            attach={int(k): v for k, v in (spec.get('attach') or {}).items()})
+        height = hr['height']; rep['notes'].append(f'{an} from {spec["from"]}: {note}')
     if recipe.get('weapon_from'):
-        wk = nearest(R, recipe['weapon_from'], tier)
-        data, note = swap_weapon(data, rigs.model_of(disc, t, R[wk]), recipe.get('weapon_align', 'mount'))
+        cands = recipe['weapon_from'] if isinstance(recipe['weapon_from'], list) else [recipe['weapon_from']]
+        passed = []
+        for pat in cands:
+            wk = nearest(R, pat, tier)
+            try:
+                out, note = swap_weapon(data, rigs.model_of(disc, t, R[wk]), recipe.get('weapon_align', 'mount'))
+                if len(cands) > 1 and x8view.Model(out).polygons > POLYS_552:
+                    raise ValueError(f'{x8view.Model(out).polygons} polygons, over {POLYS_552}')
+            except ValueError as e:
+                if len(cands) == 1: raise
+                passed.append(f'{wk} ({e})'); continue
+            break
+        else:
+            raise ValueError(f'no {recipe["weapon"]} fits: ' + '; '.join(passed))
+        if recipe.get('weapon_scale') == 'height':
+            k = height / R[wk]['rig']['height']
+            out = scale_weapon(out, k); note += f', scaled x{k:.2f} (the height {height:.1f} over {wk}\'s)'
+        data = out
         rep['weapon_from'] = wk; rep['notes'].append(note)
+        if passed: rep['notes'].append(f'passed over (do not fit): {", ".join(p.split(" (")[0] for p in passed)}')
     for name, spec in (recipe.get('new_anims') or {}).items():
         data, note = add_motion(data, anim_id(name), spec)
         rep['notes'].append(note)
