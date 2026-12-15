@@ -62,6 +62,9 @@ def zero_run(h, need, avoid=(), lo=0x060C0100, hi=0x06100000):
 
 
 CART_TAIL = 0x227F0000      # cart_map.h CART_FREE_ADDR: the cartridge's free tail, 64 KB
+# (15 Dec 2026, job cp552_aio_smoke6) the pad's tables start past cart_setup()'s probe (cart_map.h: 0x12345678 written and read
+# back at 0x227F0000, 0x9ABCDEF0 at 0x227FFFFC; the tfx1 image runs it) and end before its last word
+PAD_AT, PAD_ROOM = CART_TAIL + 0x100, 0x10000 - 0x200
 
 
 class CartHost:
@@ -262,9 +265,9 @@ def main():
                 # work RAM has no room the Definitive leaves alone in a combat. Zero runs (0x060D4F00, smoke3 / smoke4) and the side's
                 # model buffer past its data (0x0607D800, cp552_s1p: s1st_heap reuses 0x06070000-0x06087FFF) were both rewritten in
                 # the scene. Only with the 4 MB cartridge (the all-in-one's target); none: no pad
-                at = CART_TAIL if cart == '4mb' and need <= 0x10000 and not any(CartHost(h).read(CART_TAIL, need)) else None
+                at = PAD_AT if cart == '4mb' and need <= PAD_ROOM and not any(CartHost(h).read(PAD_AT, need)) else None
                 if at is None:
-                    sc['pad'] = (f'not done: no cartridge, or the cartridge tail 0x{CART_TAIL:08X} not zero for {need} bytes'
+                    sc['pad'] = (f'not done: no cartridge, or the cartridge tail 0x{PAD_AT:08X} not zero for {need} bytes'
                                  ); O.say(f'    SYNTHETIC pad {sc["pad"]}')
                 else:
                     total = pad_pre(CartHost(h), a.pad, at, O.say)
