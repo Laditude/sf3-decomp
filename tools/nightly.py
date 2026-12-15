@@ -103,7 +103,7 @@ Steps (slots: what the job gives the queue's CPU budget):
                S1 / S2 as story_s1 / story_s2 (300,000 frames)                                   (after img_aio)
   sync_aio  1  emu/sync_run.py on img_aio: the Synchronology's scripted run from power-on (SYNC_FRAMES); PASS when no check
                failed and no fault (the switches done, and why it stopped, are the reason). With phase 2's SYNTHETIC
-               steps (SYNC_EVENTS, SYNC_KILL_FIRST): a line cut runs only from its scene's own event   (after img_aio)
+               steps (sync_run's DEFAULT_EVENTS, SYNC_KILL_FIRST): a line cut runs only from its scene's own event   (after img_aio)
   all_build_aio  1  emu/own_start.py on img_aio (no build): its own start state for the sweep, check "own start state"
   all_aio_k (k 0-2)  1  emu/alldrive.py over a third of the S3 battle rows on img_aio from that start, as all_on_k
   load_aio  1  (30 Nov 2026) emu/load_check.py: the load times of about 20 transitions, from two recorded runs on the all-in-one with the
@@ -164,8 +164,10 @@ SYNC_FRAMES = 300000                    # sync_aio: as long as a Standalone stor
 # (27 Nov 2026, sync3a) the switching point's two cuts run from their scenes' own entries (S2 83.1, 83.2): no step. Switch
 # 33's trigger (the user, round 42: Synbios leaving Lookover Tower for the Great Wall) is Lookover Tower's exit 3 (S1 134):
 # stepped on, so the switch fires by the scene's own exit instead of the guide's forced move
-SYNC_EVENTS = ['2:47:exit:2', '1:43:cell:2', '2:49:cell:12', '1:51:exit:1', '1:54:exit:2', '2:56:exit:1', '1:58:exit:6',
-               '1:134:exit:3']
+# (15 Dec 2026, r6sync) sync_run takes its own DEFAULT_EVENTS when given no --event: the steps for the 53-switch table (13 Dec
+# 2026), this list's included. The list kept here (the 47 / 55-switch tables') lacked switch 6's command building and switch 10's
+# Balsamo chain (S1_OBRIGHT): empty, so the nightly runs what a plain sync_run runs
+SYNC_EVENTS = []
 # (1 Dec 2026) B3 is split at the first boss's fall (the generals' cut-in): only 0x87 falls first (b3g_proofA's option); the
 # old '1:8:0x80,0x87' dropped both bosses at once, the game's both-down rule ended the battle and the cut-in never ran
 SYNC_KILL_FIRST = ['1:8:0x87']
