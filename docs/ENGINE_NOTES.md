@@ -8573,6 +8573,26 @@ unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the
   BOOKCASE_ORDERED) 5 pages with none free, 4 with letters lost: Synbios's text its last '.', Arthur's text "y." of
   "army.", Profound's list (kana) its last dakuten, Rainbloods's list its last "s". Every glyph element on every page is a
   sprite in VDP1's command list; a lost letter has no element.
+- **The fix: `OPT_FIX_BOOKCASE_POOL` (15 Dec 2026, bc7; catalog core/bug-fixes/bookcase-pool-fix.json).** What a window holds
+  (x003.c): `x003_window_open` (kind bit 0 clear) attaches its 8 frame parts first (types 16-19 the edges, 20-23 the corners,
+  each drawn from its record and the window's size, `x003_task`), then the text's glyphs (type 1) and icons (type 2) follow;
+  a clear (export 8, `x003_remove_rect`) removes only elements at x, y >= 2 inside the area, which no frame part is. A frame
+  part never uses its own 128-byte texture slot (its command's CMDSRCA comes from the part tables at 0x0603C1D0 and
+  0x0603C250). `x003_elem_free` appends at the free list's end (FIFO; it refuses an address outside the pool, writing
+  nothing), `x003_elem_remove` then sets the type (+4) to 0; `x003_elem_alloc`, with an empty free list, frees and takes the
+  first element of type 0 in the pool (one taken and never attached). So: once the five bookcase windows are open, X039's
+  `x039_bcp_lend` copies each window's frame parts (12 words) to records over X025's source table (0x06078C24, read only
+  by x025_bookcase's copy; every caller loads X025 again before calling it), links each record in its element's place and
+  leaves the element of type 0 on no list, marked in a map (a byte a 16 bytes of the pool). The 40 elements are then lent
+  by X003's own fallback only when the free list is empty, i.e. only where a letter was lost, and each lent glyph's
+  texture goes to its own element's slot, which nothing else draws. `x039_bcp_clear` (X025's three clears) clears as before
+  and then unlinks the lent elements the clear freed from the free list (a walk, up to 256 elements), so the free list stays
+  the original's and every other letter takes the element and slot it took before; `x039_bcp_restore` (x025_close, before
+  the windows close) unlinks the lent elements from the free list and every window, copies each record back into its
+  element and links it in the record's place, so the windows free their elements in the original's order. RAM: 2,848 bytes
+  of the table's 3,168 (40 records of 13 words, the 13th the element's address, then the map, 768 bytes). Code: X039, three
+  pins and two helpers (x039_map.json; 460 bytes; X025's 260 free bytes in the relinked builds could not hold them; X025
+  +8 bytes); X003 unchanged. Measured: see Work/runs/agents/2026-12-15_bc7_handover.md.
 - **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
   writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
   pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel

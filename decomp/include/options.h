@@ -2072,6 +2072,19 @@
 #define OPT_BOOKCASE_ORDERED 0
 #endif
 
+/* X025 (the HQ bookcase; 15 Dec 2026, bc7, the owner's standing decision: all bug fixes): every letter of a page drawn. The five
+ * bookcase windows' frames take 40 of X003's 256 elements (one a letter, a frame part or an icon), and a long page needs more
+ * than the 215 left: x003_elem_alloc found none and the page's last letters were lost (measured with the owner's save
+ * SFORCE33_03, emu/bookcase_play.py: Synbios's text its last '.', Rainbloods's list "ds"; 2 of 103 pages with the expanded
+ * bookcase, 4 without). With the switch X025 moves the frame parts' records out of the pool, over its own source table (dead once
+ * copied), while the bookcase is open; their 40 elements are lent by X003's own empty-list fallback only where a letter would
+ * have been lost, and put back before the windows close, so every other letter, and the free list after the bookcase, is the
+ * original's (decomp/s3/x025.c, "Bookcase pool fix"). X003 unchanged. docs/ENGINE_NOTES.md "X003's pool". Off, X025 is
+ * byte-identical. Catalog core/bug-fixes/bookcase-pool-fix.json */
+#ifndef OPT_FIX_BOOKCASE_POOL
+#define OPT_FIX_BOOKCASE_POOL 0
+#endif
+
 /* X025 (the HQ bookcase): Bookcase sections, the expanded bookcase's new sections (the owner's bookcase.xlsx, 6 Dec 2026:
  * Heroes, Nobility, Synbios Army, Republican Army, Medion Army, Imperial Army, Julian Army, Others, Beasts, Vandals,
  * Unknown). The table's rows (0x06078C24, 198 x 16 bytes) in the sections' order, written over X025's own as data
