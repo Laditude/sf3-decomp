@@ -1514,7 +1514,12 @@ ORIG(0x0602D1A8) s32 x002_opening_task(void)
  * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 (LOGO.SPR, the title's 320 x 224
  * picture) to VDP1 RAM 0x25C30000, the opening task (which draws it), sound 39, the scene file loaded; the 0x120 bytes at
  * 0x060FFCC0 kept across it. (S3's picture has a mauve column 0: FIX_TITLE_COLUMN mends the file at build time,
- * tools/disc/title_logo.py.) Returns 0 */
+ * tools/disc/title_logo.py.) The clear of VDP2 RAM 0x25E40000-0x25E5FFFF after the films also zeroes NBG1's line window
+ * table (0x25E57C00, W0's: NBG1, the menu panel's layer at priority 4, shows only inside W0), so every line's span is
+ * [0,0]; once the title scene's x003_text_graphics_load (X003 export 1) has filled NBG1, its column 0 shows over the
+ * picture (the original's own line: dark blue on the disc, the window colour on the PC). With FIX_TITLE_COLUMN (15 Dec
+ * 2026, the owner's P27, round 105 A) the table gets X003's "no window" span on all 240 lines after the clear, as
+ * x003_task2 writes it, until X003 rebuilds it for a real window (+24 bytes). Returns 0 */
 ORIG(0x0602D1D0) s32 x002_opening(void)
 {
     u8 keep[0x120];
@@ -1553,6 +1558,10 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
     *(u32 *)0x060B0000 = 0;
     s1st_dma(0x060B0000, 0x25E40000, 0x20000, 17);
     CALLF(FN1ST(0x0600C90C), void, (void))();
+    if (OPT(FIX_TITLE_COLUMN)) {                    /* NBG1's line window table (W0, LWTA0): 240 lines of X003's "no window" */
+        u32 *p = (u32 *)0x25E57C00;                 /* span, start 0x2F0 > end 0 (x003_task2's), in place of the clear's */
+        do *p++ = 0x02F00000; while (p != (u32 *)0x25E57FC0);  /* [0,0]: one dot of the panel layer at column 0 */
+    }
     s1st_wait_frames(1);
     s1st_fade_in(115, 30);
     s1st_memcpy((void *)0x060FFCC0, keep, 0x120);

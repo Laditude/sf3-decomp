@@ -834,12 +834,18 @@
  * (x002_opening, export 71) loads file 0x191, S3's LOGO.SPR (320 x 224 dots of 16-bit RGB, 143,360 bytes), to VDP1 memory
  * 0x25C30000 (a row 640 bytes), which X002's command list 0x060303E0 draws as one sprite over the whole screen. The picture's
  * column 0 is a pale mauve on all 224 rows (its own data: about 2.8 times its neighbour's red), so it shows as a one-dot line
- * on the Saturn too (in a CRT's overscan) and plainly on the PC. (15 Dec 2026) No C: a build step (tools/disc/title_logo.py;
+ * on the Saturn too (in a CRT's overscan) and plainly on the PC. (15 Dec 2026) A build step (tools/disc/title_logo.py;
  * banks_build.py `title_logo_root`, decomp_image.py --title-column from tools/builder/recipes.py s3_base_run) writes the
  * image's S3 LOGO.SPR with each row's dot 0 as dot 1, from the player's own file when the build runs (nothing of the picture
  * is in the repository), and the all-in-one's Campaign select makes its Scenario 3 banner from that copy. S1's and S2's own
- * LOGO.SPR (their Standalones' own titles) have no such column and stay as they are. BUILD_STEP_SWITCHES (tools/builder/
- * catalog.py). Catalog title-column-fix */
+ * LOGO.SPR (their Standalones' own titles) have no such column and stay as they are. (15 Dec 2026, tcol7) The C as well:
+ * a second line, the original's own (on its disc too, dark blue): x002_opening's clear of VDP2 RAM 0x25E40000-0x25E5FFFF
+ * zeroes NBG1's line window table (W0, LWTA0, 0x25E57C00; NBG1, the menu panel's layer at priority 4 over the picture's
+ * 2, shows only inside W0), so every line's span is [0,0], one dot at column 0, which shows the panel's edge once the
+ * title scene X1OPMOV's x003_text_graphics_load has filled NBG1. With the switch x002_opening writes X003's "no window"
+ * span (0x02F00000, x003_task2's) to the table's 240 lines right after that clear (+24 bytes in X002, OPT(): the PC too).
+ * The build step stays (the picture's own column): BUILD_DATA_SWITCHES (tools/builder/catalog.py). Catalog
+ * title-column-fix */
 #ifndef OPT_FIX_TITLE_COLUMN
 #define OPT_FIX_TITLE_COLUMN 0
 #endif

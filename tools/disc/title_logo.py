@@ -1,4 +1,5 @@
-"""(15 Dec 2026, R6 P27; the build switch FIX_TITLE_COLUMN, catalog core/bug-fixes/title-column-fix; a build step's, no C tests it)
+"""(15 Dec 2026, R6 P27; the build switch FIX_TITLE_COLUMN, catalog core/bug-fixes/title-column-fix; this build step, and since tcol7
+(15 Dec 2026) X002's x002_opening too, for NBG1's line window: catalog.py BUILD_DATA_SWITCHES)
 S3's title picture LOGO.SPR (file 0x191: 320 x 224 dots of 16-bit RGB, 143,360 bytes, a row 640 bytes; X002's opening loads it to
 VDP1 memory 0x25C30000 and its task draws it over the whole screen) has a pale mauve column 0 on all 224 rows: the owner's "purple
 line down the left side". With the switch the build writes a copy of the image's own file in which each row's dot 0 is dot 1:
