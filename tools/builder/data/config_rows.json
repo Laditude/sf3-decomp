@@ -57,6 +57,7 @@
   {"key": "scenario-1-hq-bookcase", "cat": "hq", "group": "hq", "kind": "feature", "item": "scenario-1-hq-bookcase", "game": 0},
   {"key": "hq-bestiary", "cat": "hq", "group": "hq", "kind": "feature", "item": "hq-bestiary", "game": 0},
   {"key": "bestiary-trackers", "cat": "hq", "group": "hq", "kind": "feature", "item": "bestiary-trackers", "game": 0},
+  {"key": "hq-sell", "cat": "hq", "group": "hq", "kind": "feature", "item": "hq-sell", "game": 0},
   {"key": "battle-preparation", "cat": "ease", "group": "preparation", "kind": "feature", "item": "battle-preparation", "game": 0},
   {"key": "turn_strip", "cat": "ease", "group": "ease_battle", "kind": "feature", "item": "turn-order-strip", "game": 0},
   {"key": "damage_estimate", "cat": "ease", "group": "ease_battle", "kind": "feature", "item": "damage-estimate", "game": 0},

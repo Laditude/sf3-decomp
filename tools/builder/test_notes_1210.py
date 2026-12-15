@@ -56,7 +56,10 @@ assert 'config-page' in p['on'] and 'config-page' in p['auto'] and 'battle-tint-
 
 # the owner's D answers (10 Dec 2026, cat2)
 assert it['enemy-movement-speed']['category'] == ['Tweaks', 'Speed'] and not it['enemy-movement-speed']['optional_core']      # D6
-assert [i for i in it if i.startswith('hq-') and i not in ('hq-bestiary', 'hq-facilities-and-rooms')] == [] and it['hq-facilities-and-rooms']['status'] == 'planned'   # D9
+# D9 "A)" (Work/runs/agents/2026-12-10_cat2_brief.md line 31) folded only the five planned HQ kiosk items (accessory, church, item shop,
+# record, weapon shop) into hq-facilities-and-rooms; hq-sell (Sell from HQ storage) is a separate item the owner asked for (the Skills
+# sheet of 6 Dec 2026, rounds 94-95 HQS1, round 107 HQI1), so it is not one of them (15 Dec 2026, hqs8, the lead)
+assert [i for i in it if i.startswith('hq-') and i not in ('hq-bestiary', 'hq-facilities-and-rooms', 'hq-sell')] == [] and it['hq-facilities-and-rooms']['status'] == 'planned'   # D9
 assert it['janes-integration']['category'] == ['System', 'Unification'] and it['janes-integration']['applies_to'] == ['PD'] and it['janes-integration']['status'] == 'planned'   # D12
 assert it['chronological-cut']['_sort'] < it['campaign-s1']['_sort'], 'Synchronology is the top entry of Campaigns'
 # D8: a Menu row that belongs to a mod is on and fixed with it (a reason names the mod); alone it is off (11 Dec: it comes only with that mod)

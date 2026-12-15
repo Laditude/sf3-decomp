@@ -2444,6 +2444,7 @@ ui.config.row.hidden-hp.help	Enemies show ??? for their HP and MP numbers; the b
 ui.config.row.hold_advance.help	While you hold the button, each finished page moves on as soon as it is complete. A tap works as before.
 ui.config.row.hp_over_600.help	Shows actual HP when it is high.
 ui.config.row.hq-bestiary.help	A monster book at HQ, read from a bookshelf.
+ui.config.row.hq-sell.help	Press X on an item in the HQ's storage to sell it.
 ui.config.row.int_res.choice.0	1x
 ui.config.row.int_res.choice.1	2x
 ui.config.row.int_res.choice.2	3x
