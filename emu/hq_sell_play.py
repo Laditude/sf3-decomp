@@ -420,10 +420,13 @@ class H(BP2.B2):
             if p is None: self.run(1); f += 1; continue
             if face is None and isinstance(eid, str) and (int(p[0] // 32), int(p[1] // 32)) in [tuple(c) for c in cells]:
                 on += 4                                   # (a door's step-on cell whose row names no facing: after 40 frames on it with
-                if on > 40:                               # nothing happening, the door walked into each way in turn, as a player does)
-                    for side in (('UP',), ('LEFT',), ('RIGHT',), ('DOWN',)):
-                        self.run(16, side); f += 16
+                if on > 40:                               # nothing happening, the door walked into each way in turn from the same place,
+                    st = self.h.state_bytes()             # as a player tries; a way that takes no exit is put back)
+                    for side in (('LEFT',), ('UP',), ('RIGHT',), ('DOWN',)):
+                        self.run(24, side)
                         if self.scene_at() != w0: break
+                        self.h.load_state(st)
+                    f += 24
                     on = 0
                     continue
             else:
