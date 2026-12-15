@@ -393,7 +393,7 @@ item.combat-fade-length.setting.length.choice.p90	90%
 item.combat-fade-length.setting.length.help	100% is the original length.
 item.combat-fade-length.setting.length.label	Fade length
 item.combat-fade-length.summary	The fades into and out of a combat take less time: 50% to 100% of the original length.
-item.combat-fast-load.changes	Combat entry loses a few hundredths to a tenth of a second of black screen and the return to the map a few hundredths more; nothing visible changes
+item.combat-fast-load.changes	Combat entry loses a few hundredths to a tenth of a second of black screen, and the return to the map after a combat that gives EXP loses 0.14 to 0.29 seconds; nothing visible changes
 item.combat-fast-load.description	Entering a combat, the game waited a few frames, three times, before the scene started, with nothing happening in them; they are skipped. Coming back to the map, the shading of the map's ground (about four thousand tiles) is worked out by a shorter way that gives exactly the same colours. Nothing on screen changes: the fades keep their length, every file is read as before and every song starts at the same point. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before. Without this, the game plays as the original does.
 item.combat-fast-load.name	Shorter black screen around combat
 item.combat-fast-load.summary	The black screen before and after a combat is a little shorter: a few waits that did nothing are gone and the map is shaded faster when you return to it.
