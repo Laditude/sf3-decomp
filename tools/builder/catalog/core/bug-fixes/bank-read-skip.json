@@ -3,7 +3,7 @@
   "id": "bank-read-skip",
   "kind": "mod",
   "status": "available",
-  "order": 61,
+  "order": 630,
   "applies_to": [
     "S1",
     "S2",
@@ -23,5 +23,5 @@
   "x-type": "Interface",
   "x-decided": "1 Dec 2026 (the user, load times first: loads > RAM > storage > disc space): the extra reads the all-in-one's scenario layer makes at power-on and at every return to the title are not made when the disc image already carries what they would read; nothing visible changes but a shorter start-up. On in the Definitive presets, off in the Reference (Base) build.",
   "x-built": "2 Dec 2026 (branch read-merging; merged 15 Dec 2026 on load-times-r7): engine switch BANK_READ_SKIP (decomp/include/options.h), the scenario layer only (decomp/s3/banks.c bank_reset / bank_load_block; tools/decomp/banks_build.py bank_prefill): S3's bank file's resident part is written into the layer's own file in the place of its buffer, and the root's directory table (8 sectors) is not read when GFS holds it. Off byte-identical. docs/ENGINE_NOTES.md 'Boot reads of the all-in-one'.",
-  "x-open": "The saving is measured in Beetle (Work/runs/agents/2026-12-02_reads_handover.md). The module read merging asked for in the same brief is not built: see the handover."
+  "x-open": "The saving is measured in Beetle (Work/runs/agents/2026-12-02_reads_handover.md). The module read merging asked for in the same brief is not built: see the handover. Filed with the bug fixes on 15 Dec 2026 (branch load-times-r7), as the owner filed the other two load-time items, combat-fast-load and scene-reread-skip, on 12 Dec 2026 (\"it should always be on - stick it in bugfixes\"): always on, in the Base edition too; every Features item needs a Config row (the owner's Config page), which this item does not have. The owner's confirmation is asked (Work/runs/agents/2026-12-15_ldt7_handover.md)."
 }

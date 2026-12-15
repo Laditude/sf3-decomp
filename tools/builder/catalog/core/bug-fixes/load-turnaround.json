@@ -3,7 +3,7 @@
   "id": "load-turnaround",
   "kind": "mod",
   "status": "available",
-  "order": 61,
+  "order": 640,
   "applies_to": [
     "S1",
     "S2",
@@ -23,5 +23,5 @@
   "x-type": "Interface",
   "x-decided": "1 Dec 2026 (the user, load times first: loads > RAM > storage > disc space) and 2 Dec 2026 (the coordinator: measure the loader's turnaround between reads and build the fix if small and provable): the load job serves GFS once more after it starts a read, so each queued read's CD command goes out one frame sooner; nothing but timing changes; different random outcomes from the changed timing are fine. On in the Definitive presets, off in the Reference (Base) build.",
   "x-built": "2 Dec 2026 (branch load-turnaround; merged 15 Dec 2026 on load-times-r7): engine switch LOAD_TURNAROUND (decomp/include/options.h), 1ST only (decomp/s3/1st.c: s1st_load_job, LT_SERVE).",
-  "x-open": "Measured in Beetle (Work/runs/agents/2026-12-02_rmerge_handover.md 'Turnaround'); the real Saturn's CD block answers a command faster than Beetle logs it, so the gain on hardware is at most the frame the engine gave away."
+  "x-open": "Measured in Beetle (Work/runs/agents/2026-12-02_rmerge_handover.md 'Turnaround'); the real Saturn's CD block answers a command faster than Beetle logs it, so the gain on hardware is at most the frame the engine gave away. Filed with the bug fixes on 15 Dec 2026 (branch load-times-r7), as the owner filed the other two load-time items, combat-fast-load and scene-reread-skip, on 12 Dec 2026 (\"it should always be on - stick it in bugfixes\"): always on, in the Base edition too; every Features item needs a Config row (the owner's Config page), which this item does not have. The owner's confirmation is asked (Work/runs/agents/2026-12-15_ldt7_handover.md)."
 }

@@ -439,7 +439,7 @@
  * load (a) does not read the head when the buffer holds this bank's block, (b) does not read the table when GFS holds the root's and the bank's
  * is the root's (bank_dir_now 0, the bank's dir 0): two reads fewer at every power-on and title return (about 20 V-blanks). Any other load
  * (a switch into a bank, a save read) reads as before. Only the layer's build reads it. docs/ENGINE_NOTES.md "Boot reads of the all-in-one".
- * Off, the layer is byte-identical. Catalog features/quality-of-life/bank-read-skip.json */
+ * Off, the layer is byte-identical. Catalog core/bug-fixes/bank-read-skip.json */
 #ifndef OPT_BANK_READ_SKIP
 #define OPT_BANK_READ_SKIP 0
 #endif
@@ -449,7 +449,7 @@
  * file's CD command only in its next serve pass (s1st_load_job's first call, gfs_1A51C, one frame later), so a seek follows the last sector
  * 3 frames later (2 when the job's pass came before the sector). With the switch the job serves GFS once more right after it started a
  * read: the command goes out in that frame. Nothing else changes (the same reads, the same bytes, the same order; only earlier). Off,
- * 1ST is byte-identical. Catalog features/quality-of-life/load-turnaround.json */
+ * 1ST is byte-identical. Catalog core/bug-fixes/load-turnaround.json */
 #ifndef OPT_LOAD_TURNAROUND
 #define OPT_LOAD_TURNAROUND 0
 #endif

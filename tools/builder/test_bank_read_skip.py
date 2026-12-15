@@ -1,5 +1,6 @@
 """Faster start-up in the build plan (2 Dec 2026): python -I tools/builder/test_bank_read_skip.py (prints OK).
-The item (BANK_READ_SKIP) is Features > Quality of life: on in the Definitive templates and the single-scenario Definitives, off in Base."""
+The item (BANK_READ_SKIP) is Core > Bug fixes: on in the Definitive templates, the single-scenario Definitives and the Base edition,
+off in the Reference (template base)."""
 import os, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,4 +21,5 @@ def sw(template):
 for t in ('definitive', 'definitive-s1', 'definitive-s2', 'definitive-s3'):
     assert 'BANK_READ_SKIP' in sw(t), t
 assert 'BANK_READ_SKIP' not in sw('base')
+assert 'BANK_READ_SKIP' in sw('base-edition') and 'LOAD_TURNAROUND' in sw('base-edition') and 'LOAD_TURNAROUND' in sw('definitive')
 print('OK')
