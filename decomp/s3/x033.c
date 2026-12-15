@@ -232,8 +232,13 @@ ORIG(0x06078354) void x033_earlier_force(void)
      * the Synchronology (BANK_SYNC; S3's Gabriel's room calls this for it as for Scenario 3) plays Scenarios 1 and 2, so the
      * Chicken's three shared outcomes come from its play, not from here: 0x45E S1's Chicken fed on the train (X1GDI4; the HQs
      * show her), 0x463 S1's Large Egg bought (X1BAKAIN, the egg's only seller: set, the egg is gone and Penn cannot hatch),
-     * 0x831 S2's Chicken fed in Rhineside (X1LINE). The other outcomes stay preset (0x412 among them; 0x46F, Penn at
-     * S2's Storich, waits for P21b) */
+     * 0x831 S2's Chicken fed in Rhineside (X1LINE). (15 Dec 2026, later) So do the other shared outcomes S1's or S2's own play sets
+     * (data/sync/phase1_switches.json shared_flags; the scene that sets each is named at its call below): the owner's rule
+     * (CAMPAIGN.md, 13 Oct 2026) "The campaign tracks event flags as one scenario ... what happened in S1 or S2 is simply true
+     * later, with no save import", Synbios's story starting "with none". Preset, they were true from S1's first scene on: the
+     * battles' own lines (X1BTL102's 0x9A2, X1BTL216's) never showed and later scenes read every outcome as happened.
+     * Unchanged for the Synchronology: the clears, the joins (bank_new_game clears the nibbles at its S2 start) and
+     * the flags not shared, which stay in S3's bank (0x46F, Penn at S2's Storich, waits for P21b) */
     u8 sync = BANK_SYNC && OPT_CAMPAIGN_SELECT && OPT_SCENARIO_BANKS && MEM8(CAMPSEL_CHOICE) == CAMPSEL_ACT_SYNC;
     /* (15 Dec 2026, playtest P21, as above; parity with the original Scenario 2) the Campaign select's Scenario 2: S3's room
      * calls this where the S2 disc's room calls S2's own X033 export 6, which is the first block below only, with two
@@ -260,18 +265,22 @@ ORIG(0x06078354) void x033_earlier_force(void)
             x002_nibble_set(19 * 4, 1 | 8);     /* (S2's: group 1, the reserve) */
         else
             x002_force_join(19);
-        x002_flag_set(0x412);
+        if (!sync)
+            x002_flag_set(0x412);               /* (S1 X1BTL102) */
         x002_flag_clear(0x405);
-        x002_flag_set(0x420);
+        if (!sync)
+            x002_flag_set(0x420);               /* (S1 X1TWN08B / X1TWN108) */
         x002_flag_clear(0x421);
         x002_flag_clear(0x422);
-        x002_flag_set(0x423);
-        x002_flag_set(0x424);
-        x002_flag_set(0x425);
-        x002_flag_set(0x426);
-        x002_flag_set(0x427);
-        x002_flag_set(0x42A);
-        x002_flag_set(0x489);
+        if (!sync) {
+            x002_flag_set(0x423);               /* (S1 X1BTL108) */
+            x002_flag_set(0x424);
+            x002_flag_set(0x425);
+            x002_flag_set(0x426);
+            x002_flag_set(0x427);
+            x002_flag_set(0x42A);               /* (S1 X1BTL115) */
+            x002_flag_set(0x489);               /* (S1 X1BTL118) */
+        }
         x002_flag_clear(0x518);
         if (!sync) {
             if (!s2)
@@ -280,8 +289,8 @@ ORIG(0x06078354) void x033_earlier_force(void)
         }
         x002_flag_set(0x46F);
         x002_flag_clear(0x46D);
-        if (!s2)
-            x002_flag_set(0x52D);
+        if (!s2 && !sync)
+            x002_flag_set(0x52D);               /* (S1 X1BTL127) */
     }
     if (!s2 && !x002_flag(0x161)) {
         GS[0x102] = 2;
@@ -291,7 +300,8 @@ ORIG(0x06078354) void x033_earlier_force(void)
         x002_force_join(23);
         x002_force_join(27);
         x002_force_join(29);
-        if (!x002_flag(0x412)) {
+        if (!sync && !x002_flag(0x412)) {       /* (the Synchronology: 37 and 0x8DB in S3's bank as before; S2's own X1SAR_C5 sets
+                                                 * 0x8DA, a shared flag, or 0x8DB by S1's 0x412 in play) */
             x002_force_join(36);
             x002_flag_set(0x8DA);
         } else {
@@ -299,13 +309,14 @@ ORIG(0x06078354) void x033_earlier_force(void)
             x002_flag_set(0x8DB);
         }
         x002_flag_clear(0x81B);
-        x002_flag_set(0x88A);
-        x002_flag_set(0x88B);
-        x002_flag_set(0x88C);
-        x002_flag_set(0x88D);
-        x002_flag_set(0x88E);
-        if (!sync)
+        if (!sync) {
+            x002_flag_set(0x88A);               /* (S2 X1BTL216) */
+            x002_flag_set(0x88B);
+            x002_flag_set(0x88C);
+            x002_flag_set(0x88D);
+            x002_flag_set(0x88E);
             x002_flag_set(0x831);
+        }
         x002_flag_set(0x841);
         x002_flag_set(0x8A4);
         x002_flag_clear(0x8A5);
