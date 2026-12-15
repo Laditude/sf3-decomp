@@ -54,8 +54,10 @@
  * Not shown (the owner, 14 Dec 2026, P16: "we don't need one for showing Medion on the pier, and having a transition fadeout
  * during the Synbios/Medion conversation ruins the flow"): at the cut's start (EM5 A reversed) and at the meeting's switch
  * (SYNC_CUT_S1_MEETING); those two are ordinary scene changes again (x002_main's test).
- * Timing (the owner, 13 Dec 2026; the fade in 0.5 s since 14 Dec, P17 "a bit sudden", along a curve that brightens the dark pictures evenly): 0.5 s in, lit until 2.0 s from the start, 0.5 s out (the dong's impact at 1.88 s lands
- * while the emblem is fully lit); any button, pressed or held, ends it from the fade-in's end, 0.5 s (EM4 A, as the chapter banner: the PAD's held
+ * Timing (the owner, 13 Dec 2026; P17 of 14 Dec, "a bit sudden"; since 15 Dec the owner's A2, "We're not straining to save time on
+ * the transitions"): the fade in over the dong's build-up, 1.9 s, fully lit on its impact (1.88 s), a script per picture so each
+ * blooms at the same pace (emblem.c fade_in_rows); lit while it rings, until 3.3 s from the start; 0.5 s out, ending with its tail
+ * at 3.8 s. Any button, pressed or held, ends it from the fade-in's end, 1.9 s (EM4 A, as the chapter banner: the PAD's held
  * word, checked once the fade-in is over, so no fade is restarted mid-way). Counted in V-blanks (1ST's frame counter). */
 #ifndef SYNC_EMBLEM_H
 #define SYNC_EMBLEM_H
@@ -86,9 +88,9 @@
 #define EMBLEM_CRAM         (0x25F00000 + 2 * 0x100 * EMBLEM_PALETTE)
 #define EMBLEM_FADE_MODE    115             /* the layers the fades act on (X002's own fades: 0x73) */
 
-#define EMBLEM_IN           30              /* V-blanks: the fade in (0.5 s, as the scene fades; P17, 14 Dec: along a curve, emblem.c fade_in_rows), with the dong */
-#define EMBLEM_LIT          120             /* lit until this many V-blanks from the fade-in's start (2.0 s) */
-#define EMBLEM_OUT          30              /* the fade out (0.5 s) */
+#define EMBLEM_IN           114             /* V-blanks: the fade in, with the dong, fully lit on its hit (1.9 s; P17, the owner's A2 of 15 Dec 2026: a script per picture, emblem.c fade_in_rows) */
+#define EMBLEM_LIT          198             /* lit until this many V-blanks from the fade-in's start (3.3 s: while the dong rings) */
+#define EMBLEM_OUT          30              /* the fade out (0.5 s), ending with the dong's tail (3.8 s) */
 
 #define EMBLEM_TON_AT       0x25A70800      /* tone bank 2 (SOUND.ENV's area map; 1ST's TON loads) */
 #define EMBLEM_TON_MAX      0xB800
