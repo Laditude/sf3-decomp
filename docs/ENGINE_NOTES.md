@@ -8626,8 +8626,8 @@ unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the
   part never uses its own 128-byte texture slot (its command's CMDSRCA comes from the part tables at 0x0603C1D0 and
   0x0603C250). `x003_elem_free` appends at the free list's end (FIFO; it refuses an address outside the pool, writing
   nothing), `x003_elem_remove` then sets the type (+4) to 0; `x003_elem_alloc`, with an empty free list, frees and takes the
-  first element of type 0 in the pool (one taken and never attached). So: once the five bookcase windows are open, X039's
-  `x039_bcp_lend` copies each window's frame parts (12 words) to records over X025's source table (0x06078C24, read only
+  first element of type 0 in the pool (one taken and never attached). So: once the five bookcase windows are open, the lending
+  (X039's `x039_bcp_lend` until hqs9, X025's own `bcp_lend` inline in x025_page_draw since) copies each window's frame parts (12 words) to records over X025's source table (0x06078C24, read only
   by x025_bookcase's copy; every caller loads X025 again before calling it), links each record in its element's place and
   leaves the element of type 0 on no list, marked in a map (a byte a 16 bytes of the pool). The 40 elements are then lent
   by X003's own fallback only when the free list is empty, i.e. only where a letter was lost, and each lent glyph's
@@ -8638,7 +8638,9 @@ unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the
   element and links it in the record's place, so the windows free their elements in the original's order. RAM: 2,848 bytes
   of the table's 3,168 (40 records of 13 words, the 13th the element's address, then the map, 768 bytes). Code: X039, three
   pins and two helpers (x039_map.json; 460 bytes; X025's 260 free bytes in the relinked builds could not hold them; X025
-  +8 bytes); X003 unchanged. Measured: see Work/runs/agents/2026-12-15_bc7_handover.md.
+  +8 bytes); X003 unchanged. (15 Dec 2026, hqs9: with Sell from HQ storage as well the all-in-one's relinked X039 was 78 bytes
+  over, so the lending, 148 bytes, its only caller x025_page_draw, became X025's own code: X039 two pins and two helpers, 312
+  bytes; x025_page_draw +140 bytes.) Measured: see Work/runs/agents/2026-12-15_bc7_handover.md.
 - **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
   writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
   pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel
@@ -8807,9 +8809,15 @@ disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scri
   alone +0); `x039_hq_leave` 348 bytes (360 with the first form, 328 before HQI1), x039_map.json room 360.
 - **Sell from HQ storage and the bookcase pool fix share X039 (15 Dec 2026, hqs9).** Main's FIX_BOOKCASE_POOL (bc7) placed its
   helpers in two dead tails the HQ_SELL pins had: `x039_bcp_unlink` 0x060C3BCC (56) and `x039_bcp_clear` 0x060C3C04 (80) fill
-  0x060C3B08's tail (136 bytes), `x039_bcp_back` 0x060C282C (60) is in 0x060C27AC's (120). The HQ_SELL pins moved (the bookcase's
-  places, and so its objects, stay main's): `x039_hq_add` to 0x060C0D04, the dead tail of 0x060C0C88's slot (204 bytes, its C 124:
-  80 bytes, its code 68, so it stays at its mark in both layouts); `x039_hq_leave` to 0x060C3D30, the dead tail of 0x060C3C54's slot
-  (316 bytes, its C 220: 96 bytes): the packed layout moves its 348 bytes with a jump at the mark (as before at 0x060C3BCC), the
-  relinked layout keeps it at its mark (0x060C3D30-0x060C3E8C, free up to `x039_bprep_wanted` 0x060C3EF8). The callers follow
-  through hq_sell.h's `HQS_AT_ADD` (X026's `hq_sell`) and `HQS_AT_LEAVE` (X002's `x002_main`); the PC calls the bodies directly.
+  0x060C3B08's tail (136 bytes), `x039_bcp_back` 0x060C282C (60) is in 0x060C27AC's (120). The bookcase's places stay main's;
+  `x039_hq_leave` moved to 0x060C3D30, the dead tail of 0x060C3C54's slot (316 bytes, its C 220: 96 bytes): the packed layout
+  moves its 348 bytes with a jump at the mark (as before at 0x060C3BCC), the relinked layout keeps it at its mark
+  (0x060C3D30-0x060C3E8C, free up to `x039_bprep_wanted` 0x060C3EF8). X002's `x002_main` calls it through hq_sell.h's
+  `HQS_AT_LEAVE`; the PC calls the body directly. With both items on, the all-in-one's relinked X039 was 78 bytes over (hqs9_fit:
+  layout_fit's functions needed 21,482 bytes, its free parts held 21,404), so two functions left X039 for modules with room, their
+  code unchanged: the HQ add (hq_sell.h `hqs_add`, until then the pin `x039_hq_add`, 68 bytes) is inline in X026's `hq_sell` as
+  on the PC (`x026_withdraw` +40 bytes), and the bookcase's lending (until then the pin `x039_bcp_lend` 0x060C4810, 148 bytes; its
+  only caller `x025_page_draw`) is X025's own `bcp_lend`, inline (`x025_page_draw` +140 bytes). Relinked, measured (hqs9_fit2,
+  main af276c3c merged in): the all-in-one's X039 1,946 bytes free in all, 342 spare past the waiting battle's reservation (1,604
+  bytes from 0x060C6D4C); Scenario 1's and 2's 4,050 free, 2,446 spare. X025 112 spare (all-in-one, Scenario 2), 124 (Scenario 1);
+  X026 834 free in all (300 at its end); X002 140 / 288 / 268 and X003 120 unchanged.
