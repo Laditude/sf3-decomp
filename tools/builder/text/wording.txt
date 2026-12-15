@@ -1750,6 +1750,7 @@ msg.check.tables	Reading the game's tables the specials block needs from your di
 msg.check.tables_failed	The game's tables could not be read from your discs; see the lines above.
 msg.check.the_check_could_not_run_e	The check could not run: {e}
 msg.check.tool_failed	A check could not run to its end ({tool}); see the lines above.
+msg.codespace.cant_judge	{unit} ({name}): the builder has no measurement of this part with {items}, so it can't say whether there is room. The build will say for sure.
 msg.codespace.effect_block	Spell effects, block {block}
 msg.codespace.over_all	{unit} ({name}) has no room for all the code your choices add. Turning off these together makes room: {items}.
 msg.codespace.over_core	{unit} ({name}) has no room even for System's own changes. That is a problem in the project, not in your choices; the build will say for sure.

@@ -12,11 +12,14 @@ placement, pack_slots with --pack-keep's rule, run on them). The real build stay
     python -I tools/decomp/codespace.py --verify [--preset FILE] [SWITCH ...]     the estimate against the real build of each
                                                                                     unit the switches touch (exit 1 on a
                                                                                     different verdict)
-    python -I tools/decomp/codespace.py --relinked FOLDER [--preset FILE] [SWITCH ...]   the relinked layout's measurement
-                                          (the Definitive S1 / S2 builds) from a banks_build.py relink output built with
-                                          those switches -> tools/builder/data/codespace_relinked.json (16 Nov 2026)
-    python -I tools/decomp/codespace.py --relinked-check FOLDER [--preset FILE] [SWITCH ...]   that estimate against
-                                          another relink output, built with the switches given: the free bytes per module
+    python -I tools/decomp/codespace.py --relinked FOLDER [--target NAME] [--template T] [--preset FILE] [SWITCH ...]
+                                          the relinked layout's measurement (the Definitive builds) from a banks_build.py
+                                          relink output (a fitcheck's <target>/on/banks/new_opt/relinked: its manifest and
+                                          cflags.txt) -> tools/builder/data/codespace_relinked.json's target NAME (16 Nov
+                                          2026; cs7, 15 Dec 2026: ALL, ALL_nosync, S1, S2, and each module's layout)
+    python -I tools/decomp/codespace.py --relinked-check FOLDER [--target NAME] [--preset FILE] [SWITCH ...]   that
+                                          estimate against another relink output, built with the switches given: the free
+                                          bytes per module
 
 UNIT: an engine module as build_modules.py names it (X013, 1ST, the libraries X009 X039 X049), an EFFECT.BIN block a
 switch touches (E34: effects.py builds it) or (17 Nov 2026) a scene file whose C tests a switch the player chooses, as
@@ -473,42 +476,94 @@ def selection(args):
 RELINKED = os.path.join(ROOT, 'tools', 'builder', 'data', 'codespace_relinked.json')
 
 
-def measure_relinked(folder, switches, data):
-    """the relinked layout's measurement (16 Nov 2026; the builder's Definitive S1 / S2 estimate, tools/builder/codespace.py
-    relinked_estimate) from a `banks_build.py relink` output FOLDER (its manifest.json) built with SWITCHES (the plan's
-    keys; SCENARIO_BANKS added): per module its room for code (the region less banks_build's ROOM: what follows the code in
-    the S1 / S2 images), the bytes the relink used (its functions and islands) and this file's C bytes for those switches
-    (the estimate adds a choice's change from them). Written to tools/builder/data/codespace_relinked.json"""
+def flag_keys(flags, vals=None):
+    """(cs7) the switch keys a build's compiler flags turn on, in this file's form: -DOPT_NAME=1 -> NAME, NAME=N for a valued
+    switch or another value (a Config start value: CFG_START_WIN_COLOUR_S1=18); =0 is off"""
+    vals = valued() if vals is None else vals
+    out = set()
+    for f in flags:
+        m = re.match(r'-DOPT_(\w+)(?:=(\S+))?$', f)
+        if not m or (m.group(2) or '1') == '0': continue
+        v = m.group(2) or '1'
+        out.add(f'{m.group(1)}={v}' if m.group(1) in vals or v != '1' else m.group(1))
+    return sorted(out)
+
+
+def measure_relinked(folder, switches, data, plan=None):
+    """the relinked layout's measurement (16 Nov 2026; the builder's Definitive estimate, tools/builder/codespace.py
+    relinked_estimate) from a `banks_build.py relink` output FOLDER (its manifest.json; a fitcheck's
+    <target>/on/banks/new_opt/relinked): per module its room for code (the region less what another file takes at its end
+    (relink_modules.ROOM, the manifest's `room`) and its hole), the bytes the relink used (its functions and islands) and this
+    file's C bytes for its switches (the estimate adds a choice's change from them). (15 Dec 2026, cs7) The switches: the
+    folder's cflags.txt (every -DOPT_ the relink compiled with), else SWITCHES with SCENARIO_BANKS; PLAN (the template's plan
+    switches): the ones the build adds to a plan (`added`: the Campaign select, the split battles ...) and leaves out
+    (`dropped`). And per module the layout itself (`layout`: the region, the pinned functions, the jumps, the islands, the
+    hole, each function's relinked size and alignment), which the builder lays a choice's sizes out on. -> one target's
+    record for codespace_relinked.json"""
     import banks_build, relink_modules
     est = estimator()
-    keys_all = sorted(set(switches) | {'SCENARIO_BANKS'})
+    vals = valued()
+    cf = os.path.join(folder, 'cflags.txt')
+    keys_all = (flag_keys(open(cf, encoding='utf-8').read().split(), vals) if os.path.isfile(cf)
+                else sorted(set(switches) | {'SCENARIO_BANKS'}))
+    if 'SCENARIO_BANKS' not in keys_all: keys_all = sorted(set(keys_all) | {'SCENARIO_BANKS'})
     reserved = {'X007': banks_build.S1_X007_ROOM + banks_build.BATTLE_END - banks_build.BATTLE_ADDR,
                 'X013': banks_build.S1_X013_ROOM, 'X002': 24 * banks_build.ITEM_ROWS_N,
-                'X008': banks_build.S1_PARTS_N * 52}     # banks_build.relink's ROOM
+                'X008': banks_build.S1_PARTS_N * 52}     # banks_build.relink's ROOM (a manifest from before its `room`)
     out = {}
     for m in json.load(open(os.path.join(folder, 'manifest.json'), encoding='utf-8')):
         u, rec = m['module'], data['units'].get(m['module'])
         if not rec or 'error' in rec: continue
-        hole = (m.get('hole') or [0, 0])[1]       # (X003's items' text: a hole in the layout, counted in `free` as an island)
-        res = hole or reserved.get(u, 0)
+        hole = m.get('hole')
+        hole_n = hole[1] if hole else 0           # (X003's items' text: a hole in the layout, counted in `free` as an island)
+        ext = relink_modules.EXT.get(u)
+        # (cs7) the region's end another file takes: the manifest's `room` (relink_modules.ROOM: X002's item rows, X007's and
+        # X013's S1 code, X008's S1 sprite parts, X014's S2 stage lists, the spell icon tables; X039's reservations); before
+        # 27 Nov 2026 manifests had none (the table above). A module laid out into its extension (X018) has none
+        # (and since cs7 a manifest with `align` has `room` whenever the end is taken: none means none)
+        room_end = m.get('room', 0) if ('align' in m or m.get('ext')) else m.get('room', reserved.get(u, 0))
+        res = hole_n + room_end
         keys, unknown = est.keys_for(rec, keys_all)
         c, errors = est.c_bytes(rec, keys)
         if errors or unknown: sys.exit(f'{u}: no measurement of {errors or unknown} (measure the unit first)')
         # (x018room, 25 Nov 2026) a module with an extension (relink_modules.EXT: X018) has its room too, which the relink
         # takes when the region alone holds no layout; `free` then counts it (the manifest's "ext")
-        ext = relink_modules.EXT.get(u)
         room_ext = ext[1] - ext[0] if ext else 0
         used_ext = m['ext'][1] - m['ext'][0] if m.get('ext') else 0
-        out[u] = {'room': m['hi'] - m['lo'] - res + room_ext, 'reserved': res, 'used': m['hi'] - m['lo'] + used_ext - m['free'] - hole, 'c': c,
-                  'keys': keys}
+        out[u] = {'room': m['hi'] - m['lo'] - res + room_ext, 'reserved': res, 'used': m['hi'] - m['lo'] + used_ext - m['free'] - hole_n,
+                  'c': c, 'keys': keys}
         # (x13r, 4 Dec 2026) the relaxation the layout got: its code unrelaxed less relaxed (the builder's tight test,
         # tools/builder/codespace.py relax_margin): `used` less the islands (X003's hole is in neither). A module that took its
-        # extension (X018) has the gap before it in `used` and not in `islands`: no figure (the builder's fallback)
+        # extension (X018) has the gap before it in `used` and not in `islands`: no figure (the builder's fallback).
+        # (cs7) The functions' relaxed sizes are the map's: `used` less the islands also held the jumps' bytes, which made
+        # 1ST's relaxation (604 bytes) 0
         if m.get('unrelaxed') and not m.get('ext'):
-            isl = sum(e - s for s, e in m.get('islands') or ())
-            out[u]['relax'] = max(0, m['unrelaxed'] - (out[u]['used'] - isl))
-    return {'format': 1, 'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
-            'switches': keys_all, 'units': out}
+            out[u]['relax'] = max(0, m['unrelaxed'] - sum(sz for o, a, sz in m['map']))
+        if 'align' in m:                          # (cs7) the layout, from a manifest that has the alignments
+            out[u]['layout'] = {'base': rec['base'], 'size': rec['size'], 'lo': m['lo'], 'hi': m['hi'], 'hi_lay': m['hi'] - room_end,
+                                'pinned': m.get('pinned') or [], 'jumps': [[p, k] for p, t, k in m.get('jumps') or ()],
+                                'islands': m.get('islands') or [], 'hole': hole, 'ext': list(ext) if ext else None,
+                                'map': [[o, sz] for o, a, sz in m['map']], 'align': m['align']}
+            if u == '1ST':                        # (1ST's hole is the spell slots' RAM, there with some switches only:
+                h = open(os.path.join(INCLUDE, 'spell_slots.h'), encoding='utf-8').read()     # banks_build.spell_slots_ext)
+                at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
+                n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
+                out[u]['layout']['ss_ext'] = {'at': int(at.group(1), 16), 'bytes': int(n.group(1)), 'on': 'SPELL_SLOTS',
+                                              'unless': ['CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE', 'EXTENDED_CHARS']}
+    rec = {'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
+           'switches': keys_all, 'units': out}
+    if plan is not None:                          # (a plan's NAME=1 of a switch with no values is the build's NAME)
+        pk = {k[:-2] if k.endswith('=1') and k.split('=')[0] not in vals else k for k in plan}
+        names = {k.split('=')[0] for k in keys_all}
+        rec['added'] = sorted(k for k in keys_all if k not in pk and k != 'SCENARIO_BANKS')
+        rec['dropped'] = sorted({k.split('=')[0] for k in pk if k.split('=')[0] not in names})
+    return rec
+
+
+def plan_switches(template):
+    """the builder's plan switches for TEMPLATE's defaults (fitcheck.plan_switches: the settings of the work folder)"""
+    import fitcheck
+    return fitcheck.plan_switches(template)
 
 
 def estimator():
@@ -539,26 +594,43 @@ def main():
     ap.add_argument('--preset')
     ap.add_argument('--relinked', metavar='FOLDER', help='the relinked layout\'s measurement from a banks_build.py relink '
                     'output folder built with the switches given (tools/builder/data/codespace_relinked.json)')
+    ap.add_argument('--target', default='ALL', help='(cs7) with --relinked / --relinked-check: the layout\'s name (ALL, the '
+                    'all-in-one with the Synchronology; ALL_nosync; S1; S2: tools/builder/codespace.py relink_target)')
+    ap.add_argument('--template', help='(cs7) with --relinked: the template whose plan the relink was built from (definitive, '
+                    'definitive-s1, definitive-s2): the switches the build adds and leaves out are recorded against it')
     ap.add_argument('--relinked-check', metavar='FOLDER', help='the relinked estimate for the switches given against that '
                     'relink output (built with them): each module\'s free bytes, estimated and real')
     a = ap.parse_args()
     idx = option_index.index()
     data = load()
     if a.relinked:
-        r = measure_relinked(a.relinked, selection(a), data)
+        # (cs7) one target's layout into the file's `targets` (format 2); --template: the plan it is measured against
+        rec = measure_relinked(a.relinked, selection(a), data, plan_switches(a.template) if a.template else None)
+        old = {}
+        if os.path.isfile(RELINKED):
+            try: old = json.load(open(RELINKED, encoding='utf-8'))
+            except ValueError: old = {}
+        targets = old.get('targets') or {}
+        targets[a.target] = rec
+        r = {'format': 2, 'made': rec['made'], 'targets': dict(sorted(targets.items()))}
         with open(RELINKED, 'w', encoding='utf-8', newline='\n') as f: json.dump(r, f, indent=0, sort_keys=True)
-        print(f'{len(r["units"])} relinked modules measured ({len(r["switches"])} switches) -> {os.path.relpath(RELINKED, ROOT)}')
+        print(f'{a.target}: {len(rec["units"])} relinked modules measured ({len(rec["switches"])} switches'
+              + (f'; the build adds {", ".join(rec["added"]) or "none"}, leaves out {", ".join(rec["dropped"]) or "none"}' if 'added' in rec else '')
+              + f') -> {os.path.relpath(RELINKED, ROOT)}')
         return
     if a.relinked_check:
-        est = estimator().relinked_estimate(selection(a), data)
+        est_mod = estimator()
+        est = est_mod.relinked_estimate(selection(a), data, target=a.target)
         man = {m['module']: m for m in json.load(open(os.path.join(a.relinked_check, 'manifest.json'), encoding='utf-8'))}
+        lay = est_mod.relinked_layout(est_mod.relinked_data(), a.target)
         worst = 0
         for u, e in sorted(est.items()):
             if e.get('layout') != 'relinked' or u not in man: continue
-            rr = estimator().relinked_data()['units'][u]
+            rr = lay['units'][u]
             real = man[u]['free'] - rr['reserved']
             worst = max(worst, abs((e['free'] - e['need']) - real))
-            print(f'{u:5} estimate free {e["free"] - e["need"]:6d}   real {real:6d}   ({(e["free"] - e["need"]) - real:+d})')
+            print(f'{u:5} estimate free {e["free"] - e["need"]:6d}   real {real:6d}   ({(e["free"] - e["need"]) - real:+d})'
+                  + ('' if e['fits'] else '   estimate: NO ROOM' + (f' ({e["placed"][:100]})' if e.get('placed') else '')))
         print(f'largest difference {worst} bytes')
         return
     if a.check:
