@@ -321,12 +321,15 @@ def relinked_result(unit, rr, rec, switches, lay=None):
     what it needs with the build's own switches alone (SCENARIO_BANKS and LAY's `added`); taken, what the choice adds to that.
     The verdict: the bytes against the room, then (cs7) the layout placed (placed()). (cs7) Can't be judged (fits None, the
     keys in `unknown`): a switch the unit's C tests with no sizes, on in the choice and not in the measured layout's build,
-    or the other way round"""
+    or the other way round. (cs7) Every key in the unit record's form (norm_keys): a layout measured while a switch was
+    measured as NAME, the record now NAME=1 and NAME=2 (a setting's "also" switch), compares as the same build"""
     lay = lay or {}
-    switches = build_switches(switches, lay)
+    known = rec.get('switches') or {}
+    rr = dict(rr, keys=norm_keys(rr['keys'], known))
+    switches = norm_keys(build_switches(switches, lay), known)
     t = tested(unit)
     keys, unknown = keys_for(rec, switches, t)
-    meas = set(lay.get('switches') or rr['keys'])
+    meas = set(norm_keys(lay.get('switches') or (), known) or rr['keys'])
     unknown = sorted((set(unknown) - meas) | set(keys_for(rec, sorted(meas - set(switches)), t)[1]))
     base_keys = keys_for(rec, build_switches([], lay))[0]
     now, errors = c_bytes(rec, keys)
