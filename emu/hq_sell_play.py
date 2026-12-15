@@ -74,6 +74,9 @@ class H(BP2.B2):
         super().check(ok, t)
         return ok
 
+    def shot(self, n):
+        super().shot(n.replace(':', '_'))                  # (a ':' in a Windows file name writes an alternate data stream: the 'step:N' tags)
+
     # ---- boot ------------------------------------------------------------------------------------------------------
     def boot(self, at_load=None, stop=None):
         """blacksmith_play's boot (the Load list's first file confirmed), the menu's cursor moved to Load first for an S2 file (it starts on
@@ -407,7 +410,7 @@ class H(BP2.B2):
             if row: face = row[2] & 0xF000
         self.say(f'{tag}: walking with the pad from {tuple(round(v) for v in self.lead_pos())} to exit {eid} (cells {cells}), {len(pts)} points'
                  + (f', the door faced {face:#06x}' if face is not None else ''))
-        i, stuck, plans, d, f = 0, 0, 0, None, 0
+        i, stuck, plans, d, f, on = 0, 0, 0, None, 0, 0
         while f < limit:
             if self.scene_at() != w0:
                 self.run(1)
@@ -415,6 +418,16 @@ class H(BP2.B2):
                 return True
             p = self.lead_pos()
             if p is None: self.run(1); f += 1; continue
+            if face is None and isinstance(eid, str) and (int(p[0] // 32), int(p[1] // 32)) in [tuple(c) for c in cells]:
+                on += 4                                   # (a door's step-on cell whose row names no facing: after 40 frames on it with
+                if on > 40:                               # nothing happening, the door walked into each way in turn, as a player does)
+                    for side in (('UP',), ('LEFT',), ('RIGHT',), ('DOWN',)):
+                        self.run(16, side); f += 16
+                        if self.scene_at() != w0: break
+                    on = 0
+                    continue
+            else:
+                on = 0
             i0 = i
             near = min(range(i, min(i + 12, len(pts))), key=lambda k: math.hypot(pts[k][0] - p[0], pts[k][1] - p[1]))
             if math.hypot(pts[near][0] - p[0], pts[near][1] - p[1]) < 12: i = near
