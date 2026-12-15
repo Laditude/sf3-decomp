@@ -1309,6 +1309,25 @@ class MakePack(unittest.TestCase):
         self.assertEqual(rep['problems'], [])
         ys = [v[1] / 65536 for v in x8model.mesh_read(wa.chunk(out, 2))['lists'][1][0]['points']]
         self.assertLess(min(ys), 1.0); self.assertGreater(max(ys), 7.0)      # his forearm from the elbow, the fist
+        # Robby (the owner's A, 15 Dec 2026): his gauntlet kept, Medion's sword merged into it with its grip at the
+        # gauntlet's fist, the tip marker at the sword's tip; the fist rule gives him every sword, lance and axe type
+        robby, sword = sub('Robby', 1, 1), sub('Medion', 1, 1)
+        out, note = wa.swap_weapon(robby, sword, 'fist')
+        H, S, G = (x8model.mesh_read(wa.chunk(b, 2)) for b in (out, sword, robby))
+        self.assertEqual(len(H['lists'][1]), 1)
+        self.assertEqual(len(H['lists'][1][0]['polys']), len(G['lists'][1][0]['polys']) + sum(len(p['polys']) for p in S['lists'][1]))
+        mount, elbow, fist = wa.gauntlet_fist(robby)
+        sm = wa.markers(sword); hm = wa.markers(out)
+        for j in range(3):
+            self.assertAlmostEqual(hm[0x11][j] / 65536, fist[j] + (sm[0x11][j] - sm[0x30][j]) / 65536, delta=0.001)
+        self.assertEqual(x8view.Model(out).polygons, x8view.Model(robby).polygons + sum(len(p['polys']) for p in S['lists'][1]))
+        import weaponbatch, json
+        B = [r for r in weaponbatch.generate(json.load(open(os.path.join(weaponbatch.WORK, 'rigs', 'rigs.json'), encoding='utf-8')),
+                                             json.load(open(os.path.join(weaponbatch.DATA, 'batch_rules.json'), encoding='utf-8')),
+                                             json.load(open(os.path.join(weaponbatch.DATA, 'recipes.json'), encoding='utf-8'))['recipes'])
+             if r['name'] == 'Robby']
+        self.assertEqual(sorted(r['weapon'] for r in B), sorted(['Knife', 'Sword', 'Rapier', 'Blade', 'Katana', 'Lance', 'Spear', 'Halberd', 'Tomahawk', 'Mace']))
+        self.assertEqual({r['weapon_align'] for r in B}, {'fist'})
 
     def test_rig_survey_and_weapon_model(self):
         """the rig survey (rigs.py: skeletons, roles, joints) and a character on another's rig (weaponmodel.py,

@@ -335,6 +335,13 @@ a generated recipe's pack goes under its weapon, `OUT/<weapon>/<name>_<stage>`):
   class (its Knife, Spear or Tomahawk model when it has one, else its first of the class);
 - a staff user (no sword, lance or axe of its own) gets every type of the three classes on its staff model (Rod when
   it has one), as Marky's Blade on her Rod;
+- a gauntlet wearer (`fist` in the rules: Robby's Anchor) gets every type of the three classes held in its
+  gauntlet's fist (`weapon_align: fist`, `weaponanim.hold_weapon`, the owner's A on 15 Dec 2026). The gauntlet
+  stays, and the donor's weapon part list is merged into it with the donor's mount (its grip) at the fist: the
+  middle of the fifth of the gauntlet's points furthest from the elbow (the mount bone's solved pivot). The
+  weapon turns with the gauntlet in the character's own animations: Robby's spinning arm in Attack close and in
+  his specials. The tip marker moves to the new weapon's tip. His Axe recipe in `recipes.json` (Rock's axe,
+  confirmed 26 Nov) is held the same way. Robby P1 and P2: 22 builds of 480-501 polygons, none over a limit;
 - the weapon comes from the holder of that type nearest the character in height (a taller model's weapon comes out
   oversized: Ratchet's anchor on Harold); lances come from centaurs, the only holders;
 - humanoids only (centaurs: their own rule, below), and only slots with a weapon part of their own: 80 of S3's

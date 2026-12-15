@@ -87,7 +87,9 @@ def swap_weapon(host, donor, align='mount'):
     at his elbow and whose weapon is his forearm and fist, the tip at the fist, onto a hand that holds a grip).
     align 'elbow': a forearm weapon onto a forearm weapon, each mount bone's turning point (its elbow) to the other's,
     the host's mount moved there (Hera's Cestus onto Frank, whose mount is 3.84 down his forearm: at his mount it
-    began 3.2 below his elbow)"""
+    began 3.2 below his elbow). align 'fist': the host's weapon kept and the donor's weapon put in its fist (hold_weapon:
+    Robby's gauntlet, 15 Dec 2026)"""
+    if align == 'fist': return hold_weapon(host, donor)
     H, D = x8model.mesh_read(chunk(host, 2)), x8model.mesh_read(chunk(donor, 2))
     if len(H['lists']) < 2 or len(D['lists']) < 2 or not D['lists'][1]:
         raise ValueError('host or donor has no weapon part list')
@@ -123,6 +125,51 @@ def swap_weapon(host, donor, align='mount'):
     out = makepack.replace_chunk(out, 2, m)
     if len(H['lists']) == 2: out = makepack.compact_textures(out)        # the old weapon's textures out
     return out, 'weapon swapped' + (' at the elbow' if align == 'elbow' else '') + (f' ({", ".join(moved)} moved)' if moved else '')
+
+
+def gauntlet_fist(b):
+    """a weapon worn on the forearm (Robby's gauntlet, the weapon part list's one part on the mount bone) -> (the mount,
+    the elbow, the fist) in the mount frame: the elbow is the mount bone's turning point (jointfit.solve); the fist is
+    the middle of the fifth of the gauntlet's points furthest from it"""
+    import math, jointfit
+    H = x8model.mesh_read(chunk(b, 2))
+    if len(H['lists']) < 2 or len(H['lists'][1]) != 1: raise ValueError('no one-part weapon to hold another in')
+    mk = {tk[1]: [v / 65536 for v in tk[2][:3]] for tk in H['stream'] if tk[0] == 'marker'}
+    K = jointfit.Keys(b)
+    elbow = jointfit.solve(K, K.mount, mk[0x30])[0]
+    pts = [[v / 65536 + mk[0x30][j] for j, v in enumerate(p)] for p in H['lists'][1][0]['points']]
+    far = sorted(pts, key=lambda p: -math.dist(p, elbow))[:max(4, len(pts) // 5)]
+    return mk[0x30], elbow, [sum(p[j] for p in far) / len(far) for j in range(3)]
+
+
+def hold_weapon(host, donor):
+    """(15 Dec 2026, the owner's A for Robby) the host's weapon (a gauntlet) kept and the donor's weapon part list merged
+    into it, the donor's mount (its grip) at the gauntlet's fist: the weapon turns with the gauntlet in the host's own
+    animations (Robby's spinning arm in Attack close and his specials). The tip marker moves to the new weapon's tip ->
+    (bytes, note)"""
+    H, D = x8model.mesh_read(chunk(host, 2)), x8model.mesh_read(chunk(donor, 2))
+    if len(D['lists']) < 2 or not D['lists'][1]: raise ValueError('the donor has no weapon part list')
+    mount, _, fist = gauntlet_fist(host)
+    used = sorted({a[2] for p in D['lists'][1] for a in p['attrs'] if a[6] & 0xF == 2})
+    out, remap = add_textures(host, textures(donor, used))
+    off = [round((fist[j] - mount[j]) * 65536) for j in range(3)]
+    g = H['lists'][1][0]
+    for p in D['lists'][1]:
+        base = len(g['points'])
+        g['points'] += [tuple(v[j] + off[j] for j in range(3)) for v in p['points']]
+        g['normals'] += p['normals']
+        g['polys'] += [(*q[:3], *(i + base for i in q[3:])) for q in p['polys']]
+        g['attrs'] += [(a[0], a[1], remap[a[2]] if a[6] & 0xF == 2 else a[2], *a[3:]) for a in p['attrs']]
+    dm = {tk[1]: tk[2][:3] for tk in D['stream'] if tk[0] == 'marker'}
+    moved = []
+    for tk in H['stream']:
+        if tk[0] == 'marker' and tk[1] == 0x11 and 0x11 in dm and 0x30 in dm:
+            tk[2][:3] = [round(mount[j] * 65536) + off[j] + dm[0x11][j] - dm[0x30][j] for j in range(3)]
+            moved.append('tip')
+    m = x8model.mesh_write(dict(H, gaps={}, tail=None))
+    if len(m) > x8view.MESH_MAX: raise ValueError(f'mesh {len(m):#x} bytes with the new weapon, over {x8view.MESH_MAX:#x}')
+    out = makepack.replace_chunk(out, 2, m)
+    return out, 'weapon held in the fist' + (f' ({", ".join(moved)} moved)' if moved else '')
 
 
 # ---- the animations ------------------------------------------------------------------------------------------------
