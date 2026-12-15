@@ -15,6 +15,7 @@
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
 #include "skill_state.h"   /* OPT_SKILL_TREE: sk_gained (+1 point a level through EXP) */
 #include "rogan_joins.h"   /* OPT_ROGAN_JOINS: his record made for a Scenario 3 that carries a Scenario 2 save without him (RG2 B) */
+#include "campsel.h"      /* OPT_CAMPAIGN_SELECT: CAMPSEL_CHOICE, the Synchronology chosen (x033_earlier_force) */
 #if OPT_ROGAN_JOINS
 #define x002_get_unit_record x002_record   /* (the names rogan_joins.h's macro uses in the scenes) */
 #define x033_level_to        x033_set_level
@@ -225,6 +226,14 @@ ORIG(0x0607807C) void x033_new_game(void)
 ORIG(0x06078354) void x033_earlier_force(void)
 {
     u8 sc = GS[0x102];
+    /* (15 Dec 2026, playtest P21 "HQ Chicken is there in both Medion and Synbios Saraband HQ"; round 105 P21b: "it should
+     * only be in Scn2 if the event in Rhineside is completed where the chicken is given feed and follows Medion to HQ.")
+     * the Synchronology (BANK_SYNC; S3's Gabriel's room calls this for it as for Scenario 3) plays Scenarios 1 and 2, so the
+     * Chicken's three shared outcomes come from its play, not from here: 0x45E S1's Chicken fed on the train (X1GDI4; the HQs
+     * show her), 0x463 S1's Large Egg bought (X1BAKAIN, the egg's only seller: set, the egg is gone and Penn cannot hatch),
+     * 0x831 S2's Chicken fed in Rhineside (X1LINE). The other outcomes stay preset (0x412 among them; 0x46F, Penn at
+     * S2's Storich, waits for P21b) */
+    u8 sync = BANK_SYNC && OPT_CAMPAIGN_SELECT && OPT_SCENARIO_BANKS && MEM8(CAMPSEL_CHOICE) == CAMPSEL_ACT_SYNC;
 #if OPT_ROGAN_JOINS
     u8 carried = x002_flag(0x161);              /* (before the branches below: a Scenario 2 game was carried in) */
 #endif
@@ -253,8 +262,10 @@ ORIG(0x06078354) void x033_earlier_force(void)
         x002_flag_set(0x42A);
         x002_flag_set(0x489);
         x002_flag_clear(0x518);
-        x002_flag_set(0x45E);
-        x002_flag_set(0x463);
+        if (!sync) {
+            x002_flag_set(0x45E);
+            x002_flag_set(0x463);
+        }
         x002_flag_set(0x46F);
         x002_flag_clear(0x46D);
         x002_flag_set(0x52D);
@@ -280,7 +291,8 @@ ORIG(0x06078354) void x033_earlier_force(void)
         x002_flag_set(0x88C);
         x002_flag_set(0x88D);
         x002_flag_set(0x88E);
-        x002_flag_set(0x831);
+        if (!sync)
+            x002_flag_set(0x831);
         x002_flag_set(0x841);
         x002_flag_set(0x8A4);
         x002_flag_clear(0x8A5);
