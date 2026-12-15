@@ -8796,3 +8796,11 @@ disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scri
   read again on the way back), and the inner door back ((88, 10) -> (88, 2), (53, 10) -> (53, 2)) showed the window. Sizes (the
   ALL and S1 switch lists): `x002_main` +4 bytes (`mov #0,r8` before the loop, `mov r8,r4` in the call's delay slot; HQ_SELL
   alone +0); `x039_hq_leave` 348 bytes (360 with the first form, 328 before HQI1), x039_map.json room 360.
+- **Sell from HQ storage and the bookcase pool fix share X039 (15 Dec 2026, hqs9).** Main's FIX_BOOKCASE_POOL (bc7) placed its
+  helpers in two dead tails the HQ_SELL pins had: `x039_bcp_unlink` 0x060C3BCC (56) and `x039_bcp_clear` 0x060C3C04 (80) fill
+  0x060C3B08's tail (136 bytes), `x039_bcp_back` 0x060C282C (60) is in 0x060C27AC's (120). The HQ_SELL pins moved (the bookcase's
+  places, and so its objects, stay main's): `x039_hq_add` to 0x060C0D04, the dead tail of 0x060C0C88's slot (204 bytes, its C 124:
+  80 bytes, its code 68, so it stays at its mark in both layouts); `x039_hq_leave` to 0x060C3D30, the dead tail of 0x060C3C54's slot
+  (316 bytes, its C 220: 96 bytes): the packed layout moves its 348 bytes with a jump at the mark (as before at 0x060C3BCC), the
+  relinked layout keeps it at its mark (0x060C3D30-0x060C3E8C, free up to `x039_bprep_wanted` 0x060C3EF8). The callers follow
+  through hq_sell.h's `HQS_AT_ADD` (X026's `hq_sell`) and `HQS_AT_LEAVE` (X002's `x002_main`); the PC calls the bodies directly.

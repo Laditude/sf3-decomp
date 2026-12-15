@@ -911,25 +911,28 @@ ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
 #if OPT_HQ_SELL
 /* Sell from HQ storage (hq_sell.h; 7 Dec 2026, round 94 HQS1): the pending sales and the leave window, two pins in the dead tails of
  * X039's slots (X039 is resident from x002_main's first load, so wherever X026 sells and X002 leaves): x039_hq_add (X026's hq_sell:
- * the price onto the total, 68 bytes in a 120-byte tail) and x039_hq_leave (X002's x002_main, at the top of its scene loop: the total,
- * the list of lines, the black screen and the window, the lines read, scrolled and closed by a button, the window closed and the
- * gold paid). 15 Dec 2026, hqs7: the window's four parts (until then the pins x039_hq_open, x039_hq_loop, x039_hq_draw and
- * x039_hq_close) inline in x039_hq_leave, 328 bytes for the 648 of the five (the all-in-one's relinked X039 was 6 bytes over,
- * hqs7_fit2). Its 136-byte tail holds only the packed layout's jump to it (moved, as x039_bprep_wanted is); the relinked layout
- * keeps it at its mark, the bytes up to x039_bprep_wanted (060C3EF8) being free (tools/decomp/x039_map.json). 15 Dec 2026, hqs8:
- * the owner's HQI1 A (sheet round 107): a scene change to the scene that ran (the HQ's inner door) shows nothing and the total
- * keeps waiting (hq_sell.h HQS_SAME_PLACE); X002 passes the scene table row it ran (RAN). Its first form compared the scene file
- * X002 has loaded (360 bytes), which the HQ's back room clears (hqs8_play2) */
-HELPER(0x060C282C)
+ * the price onto the total, 68 bytes) and x039_hq_leave (X002's x002_main, at the top of its scene loop: the total, the list of
+ * lines, the black screen and the window, the lines read, scrolled and closed by a button, the window closed and the gold paid).
+ * 15 Dec 2026, hqs7: the window's four parts (until then the pins x039_hq_open, x039_hq_loop, x039_hq_draw and x039_hq_close)
+ * inline in x039_hq_leave, 328 bytes for the 648 of the five (the all-in-one's relinked X039 was 6 bytes over, hqs7_fit2).
+ * 15 Dec 2026, hqs8: the owner's HQI1 A (sheet round 107): a scene change to the scene that ran (the HQ's inner door) shows nothing
+ * and the total keeps waiting (hq_sell.h HQS_SAME_PLACE); X002 passes the scene table row it ran (RAN). Its first form compared the
+ * scene file X002 has loaded (360 bytes), which the HQ's back room clears (hqs8_play2).
+ * 15 Dec 2026, hqs9: main's bookcase pool fix (FIX_BOOKCASE_POOL, above) took the two tails these had (0x060C282C, 0x060C3BCC), so
+ * they moved (hq_sell.h HQS_AT_ADD / HQS_AT_LEAVE follow; tools/decomp/x039_map.json): x039_hq_add to the dead tail of 0x060C0C88's
+ * slot (204 bytes, its C 124: 80 bytes from 0x060C0D04, the 68 fit); x039_hq_leave to the dead tail of 0x060C3C54's slot (316
+ * bytes, its C 220: 96 bytes from 0x060C3D30), which holds only the packed layout's jump to it (moved, as x039_bprep_wanted is);
+ * the relinked layout keeps it at its mark, the bytes up to x039_bprep_wanted (060C3EF8) being free */
+HELPER(0x060C0D04)
 __attribute__((noinline, noclone))
-ORIG(0x060C282C) void x039_hq_add(u8 *gs, u32 price)
+ORIG(0x060C0D04) void x039_hq_add(u8 *gs, u32 price)
 {
     hqs_add_body(gs, price);
 }
 
-HELPER(0x060C3BCC)
+HELPER(0x060C3D30)
 __attribute__((noinline, noclone))
-ORIG(0x060C3BCC) void x039_hq_leave(const u8 *ran)
+ORIG(0x060C3D30) void x039_hq_leave(const u8 *ran)
 {
     hqs_leave_body(ran);
 }

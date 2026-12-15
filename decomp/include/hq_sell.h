@@ -25,7 +25,8 @@
 #define HQS_MAX             65535
 #define HQS_SOLD_MSG        0x881                           /* shared line hq_sold (weapon-type name 0x81B + 102): "Items sold: {0016} gold." */
 #define HQS_INL             static inline __attribute__((always_inline))
-#define HQS_AT_LEAVE        0x060C3BCC                      /* X039's x039_hq_leave (a pin in tools/decomp/x039_map.json) */
+#define HQS_AT_LEAVE        0x060C3D30                      /* X039's x039_hq_leave (a pin in tools/decomp/x039_map.json; 0x060C3BCC
+                                                             * until 15 Dec 2026, hqs9: main's bookcase pool fix holds it) */
 
 /* the gold (GS +12) capped at 999,999 as x023_gold_add keeps it */
 #define HQS_GOLD_ADD(g, n)  do { s32 _g = *(s32 *)((g) + 12) + (s32)(n); *(s32 *)((g) + 12) = _g > 999999 ? 999999 : _g; } while (0)
@@ -53,7 +54,8 @@ HQS_INL void hqs_add_body(u8 *gs, u32 price)
     hqs_set(t + price);
 }
 
-#define HQS_AT_ADD          0x060C282C                      /* X039's x039_hq_add (a pin in tools/decomp/x039_map.json) */
+#define HQS_AT_ADD          0x060C0D04                      /* X039's x039_hq_add (a pin in tools/decomp/x039_map.json; 0x060C282C
+                                                             * until 15 Dec 2026, hqs9: main's bookcase pool fix holds it) */
 #ifdef PLATFORM_PC
 #define hqs_add(gs, price)  hqs_add_body(gs, price)
 #else
