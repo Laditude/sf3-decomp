@@ -842,10 +842,11 @@
  * a second line, the original's own (on its disc too, dark blue): x002_opening's clear of VDP2 RAM 0x25E40000-0x25E5FFFF
  * zeroes NBG1's line window table (W0, LWTA0, 0x25E57C00; NBG1, the menu panel's layer at priority 4 over the picture's
  * 2, shows only inside W0), so every line's span is [0,0], one dot at column 0, which shows the panel's edge once the
- * title scene X1OPMOV's x003_text_graphics_load has filled NBG1. With the switch x002_opening writes X003's "no window"
- * span (0x02F00000, x003_task2's) to the table's 240 lines right after that clear (+24 bytes in X002, OPT(): the PC too).
- * The build step stays (the picture's own column): BUILD_DATA_SWITCHES (tools/builder/catalog.py). Catalog
- * title-column-fix */
+ * title scene X1OPMOV's x003_text_graphics_load has filled NBG1. With the switch S3's X1OPMOV (decomp/s3/scenes/
+ * x1opmov.c, f_0605E194) writes X003's "no window" span (0x02F00000, x003_task2's) to the table's 240 lines right before
+ * that call (+20 bytes in the scene; not in x002_opening, where it would cost X002 24 of its few spare bytes in the
+ * Definitive build; OPT(): the PC too). The build step stays (the picture's own column): BUILD_DATA_SWITCHES (tools/
+ * builder/catalog.py). Catalog title-column-fix */
 #ifndef OPT_FIX_TITLE_COLUMN
 #define OPT_FIX_TITLE_COLUMN 0
 #endif

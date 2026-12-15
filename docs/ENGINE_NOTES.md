@@ -8679,9 +8679,9 @@ The owner's R5 P27 ("a purple line down the left side" of the "Press Start" scre
   root LOGO.SPR out as the bank tools' file (SF3PC tools/installer/banks.py: its bytes are not S3's), so the PC reads the
   mended copy, and the Campaign select's file with the mended banner. An install without the banks step reads
   FOLDER/S3/LOGO.SPR, the disc's own file (the files step), unmended.
-- **A second line remained** (the next entry): NBG1's empty line window, the original's own; X002 now tests the switch too.
+- **A second line remained** (the next entry): NBG1's empty line window, the original's own; S3's title scene X1OPMOV now tests the switch too.
 
-## The title's second line: NBG1's line window table cleared by the opening: `FIX_TITLE_COLUMN` in C (15 Dec 2026, branch title-line-r7; X002; catalog core/bug-fixes/title-column-fix.json)
+## The title's second line: NBG1's line window table cleared by the opening: `FIX_TITLE_COLUMN` in C (15 Dec 2026, branch title-line-r7; S3's X1OPMOV; catalog core/bug-fixes/title-column-fix.json)
 
 After the picture's column was mended (the entry above), the owner still saw a line down the title's left edge (R7 P27).
 Measured by SF3PC (PC Native, `D:\SF3PC\scratch\r7\p27\P27_cause.md`; the original disc in headless Beetle, the PC's runs):
@@ -8697,15 +8697,20 @@ Measured by SF3PC (PC Native, `D:\SF3PC\scratch\r7\p27\P27_cause.md`; the origin
   column 0 of every line shows NBG1 over the picture: dark blue on the original disc (Beetle, 800 frames after the title
   appears, e.g. (19,51,99) on row 111, once its CD loads finish; at 150 frames NBG1 is still empty), the window colour on
   the PC (its loads are immediate: x003_graphics_load 6 frames after the clear).
-- **The fix.** With the switch, right after the clear and its wait (SGL's 0x0600C90C), x002_opening writes 0x02F00000 to
-  the table's 240 lines (a `dt` loop, +24 bytes: x002_opening 428 -> 452 in the Definitive's list). NBG1 is then hidden on
-  every line until X003 rebuilds the table for a real window, as everywhere else in the game. It covers every title that
-  runs x002_opening (S3's X1OPMOV, S1's and S2's own, the PD's X1OPMOV, X1OPPREM and X1MOVSEL) where the switch is on;
-  OPT(), so the PC's run-time flag too. The build step (the picture's column) stays; the switch moved from catalog.py's
-  BUILD_STEP_SWITCHES (no C tests them) to BUILD_DATA_SWITCHES (C-tested, data made by a build step too).
-- **Room.** X002 is linked in the original's order and x002_opening is its last function, so only the code's end moves.
-  The first run-time version (+36 bytes, r6snd_sat) did not fit; this one's figures: the tcol7 fit (the handover
-  `Work\runs\agents\2026-12-15_tcol7_handover.md`).
+- **The fix.** With the switch, S3's X1OPMOV (decomp/s3/scenes/x1opmov.c, f_0605E194) writes 0x02F00000 to the table's
+  240 lines right before its x003_text_graphics_load call (a `dt` loop, +20 bytes: f_0605E194 456 -> 476 compiled alone
+  with the Definitive's list). Nothing between x002_opening's clear and there touches the table (DEBUG.FNT, file 0xB2, to
+  0x25E40000 ends well below it; the original's VDP2 data at the title ends at 0x569FF). NBG1 is then hidden on every
+  line until X003 rebuilds the table for a real window, as everywhere else in the game. OPT(), so the PC's run-time flag
+  too. The item applies to S3 only: in the all-in-one the only title is S3's X1OPMOV (bank 0; the S1 and S2 own titles
+  are the Standalones'), so S1's, S2's and the PD's own title scenes are unchanged. The build step (the picture's column)
+  stays; the switch moved from catalog.py's BUILD_STEP_SWITCHES (no C tests them) to BUILD_DATA_SWITCHES (C-tested, data
+  made by a build step too).
+- **Room.** First written in x002_opening, right after the clear (a `dt` loop, +24 bytes: 428 -> 452 with the
+  Definitive's list); X002 is linked in the original's order and x002_opening is its last function, so the code's end
+  would move 24 bytes towards its limit (0602D1DC) in a module the Definitive build has little spare in (the first
+  run-time version, +36 bytes, did not fit: r6snd_sat). X1OPMOV's relinked S3sw build has 888 of 5,588 bytes free
+  (4,700 used; hqs7_sat's map). The figures of this branch: the handover `Work\runs\agents\2026-12-15_tcol7_handover.md`.
 
 ## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
 
