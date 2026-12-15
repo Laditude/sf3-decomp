@@ -2449,7 +2449,7 @@ ui.config.row.magic_range.help	Shows a caster's spell reach.
 ui.config.row.menu-text-pause.choice.0	Off
 ui.config.row.menu-text-pause.choice.1	Story
 ui.config.row.menu-text-pause.choice.2	On
-ui.config.row.menu-text-pause.help	Adjust the small pause before auto-advancing text. With Off and Instant together, the text goes by very fast.
+ui.config.row.menu-text-pause.help	The short pauses the writers put inside messages. On keeps them as the original, Story keeps them only in cutscenes, Off removes them. A finished page still waits for your button. With Off and Instant together, the text goes by very fast.
 ui.config.row.mesh.help	Draws the mesh pattern as true blending.
 ui.config.row.mesh.label	Mesh as Transparency
 ui.config.row.mouse.help	Click tiles and menu rows.
