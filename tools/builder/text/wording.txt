@@ -251,6 +251,10 @@ item.b-enters-doors.changes	B, next to a door or other exit while walking, goes 
 item.b-enters-doors.description	Press B within one tile of a door or other exit to go through it. Shut doors and exits that open later in the story stay closed. B does nothing when A would talk to someone.
 item.b-enters-doors.name	B Enters Doors
 item.b-enters-doors.summary	Press B beside a doorway to go through it.
+item.bank-read-skip.changes	The start-up no longer reads the Scenario 3 bank file and the disc's file directory twice over
+item.bank-read-skip.description	The combined disc keeps a small table for each scenario (its scenes, its portals, its files) and reads it when the game starts. The start-up read two things the disc already has in hand: the head of the Scenario 3 table, and a copy of the disc's file directory that the game had just read for itself. With this, the head is stored inside the file the game loads first, and the directory copy is skipped when the game's own is still in place (it is the same list, made from the same disc). Any later switch between scenarios reads as before.\n\nNothing you see changes except a slightly shorter start-up: two disc reads fewer each time the game is switched on or returns to the title. It needs no cartridge.
+item.bank-read-skip.name	Faster start-up
+item.bank-read-skip.summary	Switching the game on, or coming back to the title, makes two disc reads fewer.
 item.barrel-specials.changes	An attack on a barrel can trigger a special, as on any other target
 item.barrel-specials.description	Attacks on barrels can trigger specials, as on any other target.
 item.barrel-specials.name	Critical Barrels
