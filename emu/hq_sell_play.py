@@ -135,6 +135,12 @@ class H(BP2.B2):
             if (w, x, y) == (224, 160, 112): return x, y, w, hh
         return None
 
+    def open_wins(self):
+        """every open X003 window: [(x, y, w, h)]"""
+        raw = self.h.read(WINDOWS, 12 * 56)
+        return [struct.unpack_from('>hhhh', raw, 56 * k + 12)[:2] + struct.unpack_from('>hh', raw, 56 * k + 8)
+                for k in range(12) if struct.unpack_from('>I', raw, 56 * k + 4)[0] == WINDOWS + 56 * k]
+
     def num_str(self):
         s = self.h.read(NUM_STR, 14).split(bytes(1))[0].decode('ascii', 'replace').strip()
         return int(s) if s.lstrip('-').isdigit() else None
@@ -450,7 +456,8 @@ class H(BP2.B2):
             self.shot(f'{tag}_arrived')
             self.say(f'{tag}: arrived in scene {self.scene_at()}' + ('' if self.ready() else f' (not ready: {self.field_state()})'))
             return True
-        if not self.check(win is not None, f'{tag}: the leave window is up after {f} frames, nothing pressed (scene {self.scene_at()})'):
+        if not self.check(win is not None, f'{tag}: the leave window is up after {f} frames, nothing pressed (scene {self.scene_at()}; '
+                          f'open windows {self.open_wins()}, gold {self.gold()}, total {self.pending()})'):
             self.shot(f'{tag}_no_window'); return False
         self.run(90); self.shot(f'{tag}_window')
         bg = h.r16(BGON)
@@ -559,16 +566,19 @@ class H(BP2.B2):
             self.pump(self.ready, 200, f'{tag}: out of the menu')
         return now.get(saved) if saved else None
 
-    def load_saved(self, f, tag):
-        """the Load list's first file confirmed (newest first); when that is not the file just saved (the scene shows the older file's),
-        the memory is made to hold the saved file alone (SYNTHETIC, said) and the load is done again"""
+    def load_saved(self, f, tag, gold):
+        """the Load list's first file confirmed; when that is not the file just saved (another scene shows, or the gold is not the
+        saved gold: the owner's file was saved in the same church), the memory is made to hold the saved file alone (SYNTHETIC, said)
+        and the load is done again"""
         def other():
             """the older file's scene shows"""
             w = self.p.where()
             return bool(w and w[1] not in (self.scene, 0, 1) and not self.p.in_room())
         if not self.boot(None, stop=other): return False
-        if self.scene_at()[0] == self.scene: return True
-        self.say(f'{tag}: the Load list\'s first file was not the save just made (scene {self.scene_at()}): SYNTHETIC: the memory now holds '
+        if self.scene_at()[0] == self.scene and self.gold() == gold:
+            self.say(f'{tag}: the Load list\'s first file is the save just made (scene {self.scene_at()}, gold {self.gold()})'); return True
+        self.say(f'{tag}: the Load list\'s first file was not the save just made (scene {self.scene_at()}, gold {self.gold()}, saved {gold}): '
+                 f'SYNTHETIC: the memory now holds '
                  f'{f["name"]} alone, power cycle, Load again')
         self.put_bram([(f['name'].encode(), f['comment'], f['date'], f['data'])])
         self.h.lib.retro_reset(); self.p.r.frame = 0
@@ -750,7 +760,7 @@ class H(BP2.B2):
         h.lib.retro_reset(); self.p.r.frame = 0
         self.say('power cycle (the memory kept): Load, the list\'s first file (the newest) confirmed')
         self.scene = P['church']
-        if not self.load_saved(f_saved, 'reload'): return self.check(False, 'the church save did not load after the power cycle')
+        if not self.load_saved(f_saved, 'reload', gs_): return self.check(False, 'the church save did not load after the power cycle')
         self.settle(); self.shot('church_reloaded')
         d2 = self.counts(self.sold)
         self.check(self.scene_at()[0] == P['church'] and self.gold() == gs_ and d2 == ds_ and self.pending() == 0,
@@ -766,7 +776,7 @@ class H(BP2.B2):
         if not self.sell_checked(k5, 'reset'): return
         self.say(f'a soft reset with {self.pending()} waiting (gold {self.gold()})')
         self.soft_reset(); self.shot('after_reset')
-        if not self.load_saved(f_saved, 'after the reset'): return self.check(False, 'the save did not load after the soft reset')
+        if not self.load_saved(f_saved, 'after the reset', gs_): return self.check(False, 'the save did not load after the soft reset')
         self.settle()
         c6 = self.counts([k5])[k5]
         self.check(self.scene_at()[0] == P['church'] and self.gold() == gs_ and c6 == c5 and self.pending() == 0,
