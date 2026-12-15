@@ -63,7 +63,9 @@ assert 'showDev' in left and 'button' not in left and 'return { tools, left,' in
 tab = open(os.path.join(HERE, 'static/js/pages/config.js'), encoding='utf-8').read()
 wiz = open(os.path.join(HERE, 'static/js/build/view.js'), encoding='utf-8').read()
 assert 'part.tools)' in tab[tab.index("class: 'wiz-head'"):tab.index("class: 'wiz-pages'")] and "staticPoint(next, 'config.next')" in tab
-assert 'head.append(parts[s.id].tools)' in wiz and 'p.tools.hidden = x.id !== step' in wiz and 'config.next' not in wiz
+# (R7, 15 Dec 2026) the wizard's Config step mounts config.next too, but only on a PC card with a pcapp module of version 2+
+# (whose Next goes on to Review through ctx.next); otherwise the wizard's own Next stays (test_editions checks the gate)
+assert 'head.append(parts[s.id].tools)' in wiz and 'p.tools.hidden = x.id !== step' in wiz and wiz.count("'config.next'") == 1 and "((pcModule() || {}).version || 0) >= 2" in wiz
 assert "'config.next'" in open(os.path.join(HERE, 'static/js/pcpoints.js'), encoding='utf-8').read().split('export const POINTS')[1].split('\n')[0]
 assert not [r for r in rows if r['key'] == 'backup'] and not [k for k in W if k.startswith('ui.config.row.backup.')]
 css = open(os.path.join(HERE, 'static/css/builder.css'), encoding='utf-8').read()

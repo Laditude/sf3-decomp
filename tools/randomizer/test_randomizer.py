@@ -1454,6 +1454,28 @@ class MakePack(unittest.TestCase):
         ml = next(p['part'] for p in rm['parts'] if (p['role'], p['side']) == ('hand', 'left'))
         self.assertIn(ml, pj['assign'][jh[('hand', 'left')]['part']])  # the free hand on the back of his hand
 
+    def test_rig_whip_in_arm_chain(self):
+        """15 Dec 2026 (docs/WEAPON_MODELS.md): Pappets' whip hangs from his right hand on bones of its own (the handle
+        and 11 segments, 40 units ahead); with one weapon slot nothing told it apart, so his right arm was read along
+        the whip and every rig placed his arm there. The whip is weapon gear (rigs.whip_tail: 6 or more pieces past
+        the last one the other arm mirrors); his hair, centred, is no arm. Both his tiers: his arms mirror each other"""
+        import makepack, cast, scenario, rigs
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        for tier, whip in ((1, set(range(12, 24))), (2, set(range(8, 20)))):
+            subs = [v for k, v in sorted(makepack.sub_models(d, t, ids['Pappets'], tier).items())]
+            r = rigs.body_survey(subs[0], subs[1:])
+            self.assertEqual({p['part'] for p in r['parts'] if p['role'] == 'gear'}, whip)
+            for j in ('shoulder', 'elbow', 'wrist'):
+                (xl, yl, zl), (xr, yr, zr) = r['points'][f'{j} left'], r['points'][f'{j} right']
+                self.assertAlmostEqual(xl, -xr, delta=0.3); self.assertAlmostEqual(yl, yr, delta=0.3)
+                self.assertAlmostEqual(zl, zr, delta=0.3)
+            self.assertEqual(r['chains']['head'] in r['chains']['arms']['right'], False)
+        # no other cast rig has a whip: a hand piece or two past the mirror is no whip (Kate's, Obright's, Frank's)
+        for name, tier in (('Kate', 1), ('Obright', 0), ('Frank', 1), ('Dantares', 0)):
+            subs = [v for k, v in sorted(makepack.sub_models(d, t, ids[name], tier).items())]
+            self.assertEqual(rigs.whip_tail(rigs.body_survey(subs[0], subs[1:])), set())
+
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
         lattice's points on the disc face, symmetric, weighted between two faces; the textured face to the sides"""
