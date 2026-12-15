@@ -15,7 +15,7 @@
 #include "wide_spells.h"   /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the class rows' spells' high bytes, the record slots') */
 #include "skill_state.h"   /* OPT_SKILL_TREE: sk_gained (+1 point a level through EXP) */
 #include "rogan_joins.h"   /* OPT_ROGAN_JOINS: his record made for a Scenario 3 that carries a Scenario 2 save without him (RG2 B) */
-#include "campsel.h"      /* OPT_CAMPAIGN_SELECT: CAMPSEL_CHOICE, the Synchronology chosen (x033_earlier_force) */
+#include "campsel.h"      /* OPT_CAMPAIGN_SELECT: CAMPSEL_CHOICE, the Synchronology or Scenario 2 chosen (x033_earlier_force) */
 #if OPT_ROGAN_JOINS
 #define x002_get_unit_record x002_record   /* (the names rogan_joins.h's macro uses in the scenes) */
 #define x033_level_to        x033_set_level
@@ -25,6 +25,7 @@
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
 #define x002_flag_set       CALLF(0x0602A09C, s32, (u32))          /* export 13 */
 #define x002_flag_clear     CALLF(0x0602A0A8, s32, (u32))          /* export 14 */
+#define x002_nibble_set     CALLF(0x0602A108, s32, (u32, u32))     /* export 22: a character's force nibble (4 x id) set */
 #define x002_force_join     CALLF(0x0602A114, s32, (u32))          /* export 23 */
 #define x002_recompute      CALLF(0x0602A1B0, void, (s32))         /* export 36: a character's current stats recomputed */
 #define x002_item_row       CALLF(0x0602A1EC, u8 *, (s32))         /* export 41: an item's row */
@@ -234,6 +235,13 @@ ORIG(0x06078354) void x033_earlier_force(void)
      * 0x831 S2's Chicken fed in Rhineside (X1LINE). The other outcomes stay preset (0x412 among them; 0x46F, Penn at
      * S2's Storich, waits for P21b) */
     u8 sync = BANK_SYNC && OPT_CAMPAIGN_SELECT && OPT_SCENARIO_BANKS && MEM8(CAMPSEL_CHOICE) == CAMPSEL_ACT_SYNC;
+    /* (15 Dec 2026, playtest P21, as above; parity with the original Scenario 2) the Campaign select's Scenario 2: S3's room
+     * calls this where the S2 disc's room calls S2's own X033 export 6, which is the first block below only, with two
+     * differences: character 19 (Fynnding) put in force 1's reserve (nibble 9) instead of joined (S2's battle list with him
+     * as a guest fields him from there; in the active part he is listed but never placed: ENGINE_NOTES), and neither 0x45E
+     * nor 0x52D. S2's own outcomes (the second block: members 20-29 and 36 or 37, 0x831 S2's Chicken in Medion's HQ,
+     * 0x88A-0x88E, ...) come from play */
+    u8 s2 = OPT_CAMPAIGN_SELECT && OPT_SCENARIO_BANKS && MEM8(CAMPSEL_CHOICE) == CAMPSEL_ACT_BANK + BANK_S2;
 #if OPT_ROGAN_JOINS
     u8 carried = x002_flag(0x161);              /* (before the branches below: a Scenario 2 game was carried in) */
 #endif
@@ -248,7 +256,10 @@ ORIG(0x06078354) void x033_earlier_force(void)
         x002_force_join(9);
         x002_force_join(10);
         x002_force_join(18);
-        x002_force_join(19);
+        if (s2)
+            x002_nibble_set(19 * 4, 1 | 8);     /* (S2's: group 1, the reserve) */
+        else
+            x002_force_join(19);
         x002_flag_set(0x412);
         x002_flag_clear(0x405);
         x002_flag_set(0x420);
@@ -263,14 +274,16 @@ ORIG(0x06078354) void x033_earlier_force(void)
         x002_flag_set(0x489);
         x002_flag_clear(0x518);
         if (!sync) {
-            x002_flag_set(0x45E);
+            if (!s2)
+                x002_flag_set(0x45E);
             x002_flag_set(0x463);
         }
         x002_flag_set(0x46F);
         x002_flag_clear(0x46D);
-        x002_flag_set(0x52D);
+        if (!s2)
+            x002_flag_set(0x52D);
     }
-    if (!x002_flag(0x161)) {
+    if (!s2 && !x002_flag(0x161)) {
         GS[0x102] = 2;
         x002_force_join(20);
         x002_force_join(21);
