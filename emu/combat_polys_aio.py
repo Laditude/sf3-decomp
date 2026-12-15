@@ -210,7 +210,7 @@ def main():
                 O.say(f'    the pad\'s tables 0x{at:08X}-0x{at + need:08X} as written at the scene\'s end, but for the game\'s own '
                       f'attribute rewrites (texture base, mode bits, record numbers)')
                 sc['pad_ok'] = True
-            h.write(at, bytes(need))                            # zero again, as found
+            CartHost(h).write(at, bytes(need))                  # zero again, as found (the cartridge tail: CartHost)
         if n > LONG: problems.append(f'{info}: {n} frames (longer than {LONG}: a hang?)')
         sc['frames'] = n
 
