@@ -300,7 +300,15 @@
 /* COMBAT_FAST_LOAD (the user's load-time priority, 30 Nov 2026; Work/runs/agents/2026-12-01_entryprof.md): X013's x013_action 0x06080B5C
  * (two) and x013_cast 0x06083D7C (one) leave out their s1st_frame_wait(1) calls (2 V each at 30 fps), which pace the command script's
  * building in the dark before X014's first command. Nothing runs in them but 1ST's frame jobs (the scene tasks are off, X013 queues no
- * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter. Off, X013 is byte-identical.
+ * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter.
+ * Exit (3 Dec 2026, branch combat-exit-read-2): X014's cmd 9 (EXP, gold) starts X002 export 4 (the battle map and ITEM_CG into the CD buffer)
+ * from the message wait, as soon as X031's read has ended and nothing else loads (x014_message / x014_wait_ahead / x014_map_try), not after the
+ * script; a likely level-up (its animation read) starts it in x014_levelup before its last fade. The tail of x014_scene skips its own flush
+ * and prefetch while the map's load slot still has sectors left. Same reads, same files, same order, sooner; not on the PC.
+ * Off, X013 and X014 are byte-identical.
+ * 2 Dec 2026 (Work/runs/agents/2026-12-02_cexit_handover.md): also X006's Gouraud build x006_gouraud_build 0x0604716C (the map init after
+ * a combat: every cell's four corner colours) and x006_asin_dot 0x0604661C: the same bytes, a third to a half of the instructions
+ * (corners read only for the points the cache lacks, no -1 fill, the integer root of 1ST's sqrtfx done in line for 0-0x10000). Off, X006 is byte-identical.
  * Second part (2 Dec 2026, branch combat-entry-cpu, Work/runs/agents/2026-12-02_centry_handover.md): the scene set-up's CPU time (stretch C), the same
  * bytes made faster in four 1ST routines: sgl_recip_table 0x0600DFEC (x014_vdp2_init's 32,768 words; 13,483 of the 16,382 divisions replaced by a
  * carried remainder, exact), fs_cpu_copy 0x0601D7D0 (the loader's copy, four words a pass), s1st_tex_alloc 0x060138C4's walk along the occupied
