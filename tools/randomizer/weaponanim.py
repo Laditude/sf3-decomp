@@ -91,6 +91,8 @@ def swap_weapon(host, donor, align='mount'):
     Robby's gauntlet, 15 Dec 2026)"""
     if align == 'fist': return hold_weapon(host, donor)
     H, D = x8model.mesh_read(chunk(host, 2)), x8model.mesh_read(chunk(donor, 2))
+    if len(H['lists']) == 1 and any(tk[0] == 'marker' and tk[1] == 0x30 for tk in H['stream']):
+        H['lists'].append([])      # a mount and no weapon list (Turk: his anchor is his claw, body parts): one added
     if len(H['lists']) < 2 or len(D['lists']) < 2 or not D['lists'][1]:
         raise ValueError('host or donor has no weapon part list')
     used = sorted({a[2] for p in D['lists'][1] for a in p['attrs'] if a[6] & 0xF == 2})

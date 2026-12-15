@@ -323,6 +323,38 @@ What the first round found:
   survey finds one arm, so nothing can be fitted onto him yet (David, Produn blocked).
 - Robby's mesh has three part lists; the swap works on the lists (x8model), not on makepack's two-list rebuild.
 
+### Converted animations (retarget.py, 15 Dec 2026)
+
+`retarget.convert(host, src, aid, pairs, pivots, attach, scale)` puts the source skeleton's animation on the host's
+(the owner's A for Turk: the Minotaur's swing, monster 30, on his own model, rider and other animations).
+
+- **Pairing:** bones are paired by survey role and side (`pairs_by_role`: pelvis, chest, head, thigh, shin, foot,
+  upper arm, forearm, hand), plus the two bodies' roots.
+- **Turns:** a paired bone takes the source bone's turn from its rest (Idle, first frame) in model space:
+  D(f) = R_s(f) R_s0^-1 and M_h(f) = D(f) M_h0. It turns about its own joint (`jointfit.solve`, held toward the
+  survey point), which stays where its parent holds it.
+- **Root travel:** the root moves by the source root's travel times `scale` (Turk: his height over the
+  Minotaur's, 62.4 / 39.1).
+- **Unpaired bones** keep their rest keys and follow their parents.
+- **Riding roots** (`attach`) are carried with the bone they ride on: Turk's rider (root 23) on his head (22),
+  and his spare claw (root 40) in his right claw (20).
+- **Floor:** frames where a body piece would go lower than its lowest point at rest are lifted (`floor`). The
+  Minotaur's legs bend backwards, and Turk's went 5.9 under the floor at the strike.
+- **Commands and distance:** the commands (hits, dust) come from the source's definition. The distance is 0, so
+  X014 places the sides by the model's reach at the hit (`x014_place`, 0x060892C8: a definition's distance, when
+  not 0, fixes the gap instead).
+- **Where the keys go:** into the host animation's own on-demand chunk, starting at its start frame, so the
+  pairing by first key holds.
+
+`swap_weapon` adds a weapon part list to a host that has a mount but none (Turk: his anchor is his claw, body
+parts).
+
+Turk's limits: he is 511 polygons and his mesh is 0x76EC of the 0x8000 buffer, so a held weapon needs the 552
+switch, and the weapon must fit 0x914 bytes of mesh and 41 polygons.
+- No weapon fits for the Knife (every one 35 polygons, mesh 0x4FC over), the Mace (the smallest 0x18 over), the
+  Staff (Gracia's, 54 polygons) or the Whip (no model holds one as a weapon part).
+- For the Sword only Produn's fits, and for the Rapier only Edmund's; the other swung types have several.
+
 ## Generated recipes (weaponbatch.py)
 
 The owner's rules (29 Nov 2026), in `data/weapon_models/batch_rules.json`; `tools/randomizer/weaponbatch.py` writes

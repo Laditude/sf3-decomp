@@ -1519,6 +1519,47 @@ class MakePack(unittest.TestCase):
         self.assertEqual(surveyed('Harold', 1, True)['chains']['arms'], {'right': [3]})
         self.assertEqual(surveyed('Harold', 1)['chains']['arms'], {})
 
+    def test_retarget_turk_swing(self):
+        """15 Dec 2026 (retarget.py, the owner's A for Turk): the Minotaur's Attack close (monster 30) converted onto
+        Turk's skeleton, paired by survey roles: 66 frames, the hit at its frame 34; it starts at his rest; the rider (a
+        root of its own) rides his head; nothing goes under the floor; his right claw is raised above his head at the
+        wind-up (frame 26), as the Minotaur's axe hand. A weapon list is added at his mount (his anchor is body parts)"""
+        import makepack, cast, scenario, rigs, retarget, jointfit, weaponanim as wa, x8view, x8model, math
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        turk = makepack.sub_models(d, t, ids['Turk'], 1)[0]
+        import weaponanim
+        R = json.load(open(os.path.join(weaponanim.WORK, 'rigs', 'rigs.json'), encoding='utf-8'))
+        mino = rigs.model_of(d, t, R['monster:30'])
+        hr, sr = rigs.survey(turk, head=19, gear=set(range(20, 37))), rigs.survey(mino)
+        pairs, roles = retarget.pairs_by_role(hr, sr); pairs[0] = 0
+        pv = {b: hr['points'].get(f'{retarget.JOINT[r]} {s}' if s else retarget.JOINT[r]) or hr['points'][retarget.JOINT[r]]
+              for b, (r, s) in roles.items()}
+        out, note = retarget.convert(turk, mino, 0x30, pairs, pv, attach={23: 22, 40: 20}, scale=hr['height'] / sr['height'])
+        K = jointfit.Keys(out); KI = jointfit.Keys(turk)
+        bones, s, n, _, _ = retarget.timeline(K, 0x30)
+        ib, i0, _, _, _ = retarget.timeline(KI, 0x00)
+        self.assertEqual(n, 66)
+        df = next(x for x in K.A['defs'] if x[2] == 0x30)
+        self.assertEqual(([f - s for f, c in df[4] if c == 6], df[3]), ([34], 0))
+        rest = KI.world(ib, i0, range(len(K.parent)))
+        first = K.world(bones, s, range(len(K.parent)))
+        for b in (20, 22, 23, 40):
+            self.assertLess(math.dist(first[b][0], rest[b][0]), 0.05)
+        gap = lambda W: math.dist(W[23][0], W[22][0])
+        M = x8view.Model(out)
+        for f in range(0, n, 5):
+            W = K.world(bones, s + f, range(len(K.parent)))
+            self.assertAlmostEqual(gap(W), gap(rest), delta=0.05)
+            lo = max(jointfit.apply(W[K.owner[pi]], p)[1] for pi in range(20) for p in M.parts[pi][0])
+            self.assertLess(lo, 0.25)
+        W = K.world(bones, s + 26, [20, 22])
+        self.assertLess(W[20][0][1], W[22][0][1] - 10)
+        self.assertEqual(M.polygons, x8view.Model(turk).polygons)
+        sword = makepack.sub_models(d, t, ids['Produn'], 1)[0]
+        b, _ = wa.swap_weapon(out, sword)
+        self.assertEqual([len(L) for L in x8model.mesh_read(wa.chunk(b, 2))['lists']], [37, 1])
+
     def test_weapon_rest_places(self):
         """15 Dec 2026 (docs/WEAPON_MODELS.md "placed as at rest", the owner's A): a character piece merged into a rig
         piece while on a bone of its own is placed as at the character's rest (Idle, first frame), not as if on the main
