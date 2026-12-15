@@ -1978,6 +1978,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     s1st_callbacks_reset();
     s1st_wait_frames(1);
     CALLF(FN1ST(0x06011718), void, (void))();
+    if (OPT(HQ_SELL)) row = 0;                          /* (Sell from HQ storage: no scene has run yet, HQS_LEAVE below) */
     for (;;) {
         if (x002_flag_stub(0x100)) s1st_fade_white(115, 30);
         else s1st_fade_black(115, 30);
@@ -1991,7 +1992,8 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_wait_frames(1);
         s1st_sound(0xFE);
         s1st_sound_pump();
-        if (OPT(HQ_SELL)) HQS_LEAVE();                  /* (Sell from HQ storage: the pending sales paid, the leave window) */
+        if (OPT(HQ_SELL)) HQS_LEAVE(row);               /* (Sell from HQ storage: the pending sales paid, the leave window; row:
+                                                         * the scene that ran, as the HQ's inner door leads to it: HQI1 A) */
         if (x002_flag_stub(0x119)) {
             x002_flag_clear_stub(0x119);
             s1st_load_flush();

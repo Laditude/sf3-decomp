@@ -154,25 +154,27 @@ HQS_INL void hqs_close_body(u32 win, u16 bgon, u32 sold)
 }
 
 /* (HQI1, the owner's answer A, sheet round 107, 15 Dec 2026: "Only when you leave the HQ for another place: the inner door shows
- * nothing and the total keeps waiting until you walk out") the scene to go to runs on the scene file still loaded: X002's scene
- * table row (*0x06030260, 16 bytes a row) +2 of the scene in game state +0x10 (x002_warp has written it) against the file
- * x002_scene_files mode 3 loaded last (0x0603664C; -1 at x002_main's start and after export 82), the engine's own test for
- * reading a new scene file. Every HQ is one scene with a scene file of its own (S3: 15 on S3HONJ.MPD, the 13 town HQs' inner
- * door exits 2 <-> 10 lead to the same scene; S2: 13 on S2HONJ.MPD and 135; S1: 10 on HONJIN.MPD; no inner door there; no warp
- * of any HQ leads to another scene on its file: Work/data/<S>/scenes.csv and warps.csv), so only a way out changes the file:
- * the HQ's door, a story scene elsewhere, a battle, the load of a save (from Gabriel's room or the title's scene, or after
- * the soft reset, -1) */
-#define HQS_SAME_PLACE()    (*(s16 *)(*(u32 *)0x06030260 + *(s16 *)(HQS_GS + 16) * 16 + 2) == *(s32 *)0x0603664C)
+ * nothing and the total keeps waiting until you walk out") the scene to go to is the scene that ran: RAN is the scene table row
+ * x002_main ran last (its `row`; 0 before its first scene: a start, a soft reset, so never the same there), and the row of the
+ * scene in game state +0x10 (x002_warp has written it; X002's table at *0x06030260, 16 bytes a row) is the same row. Every HQ
+ * is one scene (S3: 15 on S3HONJ.MPD, the 13 town HQs' inner door exits 2 <-> 10 lead to the same scene; S2: 13 on S2HONJ.MPD
+ * and 135; S1: 10 on HONJIN.MPD; no inner door there; every other warp of an HQ leads to another scene: Work/data/<S>/scenes.csv
+ * and warps.csv), so only a way out changes the scene: the HQ's door, a story scene elsewhere, a battle, the load of a save
+ * (from the title's scene or a church, or x002_main started again). Not the scene file X002 has loaded (0x0603664C, hqs8's
+ * first form, d351bdaa): the HQ's back room sets that word to -1 (lib_town1's sc_hq_members_heads calls X002 export 82, the
+ * scene file's places table having been written over, so the file is read again), and the way back through the inner door
+ * looked like a way out (hqs8_play2: scenes (88, 10) -> (88, 2) and (53, 10) -> (53, 2), the file loaded -1) */
+#define HQS_SAME_PLACE(ran) ((const u8 *)(*(u32 *)0x06030260 + *(s16 *)(HQS_GS + 16) * 16) == (ran))
 
 /* X002's x002_main, at the top of the scene loop (the screen fading to black): the pending sales paid into the gold and the
  * lines of what changed shown. Nothing pending (and nothing else to say), or the same place (HQS_SAME_PLACE: the HQ's inner
- * door; the total keeps waiting): returns at once */
-HQS_INL void hqs_leave_body(void)
+ * door; the total keeps waiting): returns at once. RAN: the scene table row of the scene that ran (0 for none) */
+HQS_INL void hqs_leave_body(const u8 *ran)
 {
     struct hqs_line l[HQS_MAX_LINES];
     s32 n = 0;
     u32 sold;
-    if (HQS_SAME_PLACE()) return;
+    if (HQS_SAME_PLACE(ran)) return;
     sold = hqs_get();
     if (sold) {
         hqs_set(0);
@@ -193,9 +195,9 @@ HQS_INL void hqs_leave_body(void)
 }
 
 #ifdef PLATFORM_PC
-#define HQS_LEAVE()         hqs_leave_body()
+#define HQS_LEAVE(ran)      hqs_leave_body(ran)
 #else
-#define HQS_LEAVE()         CALLF(HQS_AT_LEAVE, void, (void))()
+#define HQS_LEAVE(ran)      CALLF(HQS_AT_LEAVE, void, (const u8 *))(ran)
 #endif
 
 #endif

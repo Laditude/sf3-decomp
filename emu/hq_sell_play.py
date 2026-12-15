@@ -18,8 +18,9 @@ Cases (--case):
                pays;
             6. walked back in: no window, the gold unchanged;
             7. a sale, then the HQ's inner door and back (exits 2 / 10: the HQ scene to itself; the owner's HQI1 A): no window, the
-               gold unchanged, the total still waiting (the scene file to go to = the one loaded); then the HQ's own door: the window
-               with the whole total, A pays; walked back in;
+               gold unchanged, the total still waiting (the scene to go to = the scene that ran); then the leader put beside the HQ's
+               person again (SYNTHETIC placement, as for a sale: hqs8_play2's walk from the inner door's spot in Ohra's HQ stuck) and
+               the HQ's own door: the window with the whole total, A pays; walked back in;
             8. a sale, then the HQ left by a scene request (SYNTHETIC: as a story event's scene change): the window, paid;
             9. walked to the church, the priest's menu, Save; a power cycle (the memory kept), Load: the gold, the depot and the total as
                saved;
@@ -119,7 +120,8 @@ class H(BP2.B2):
 
     def files(self):
         """(the scene file of the scene game state +0x10 names: its scene table row +2, X002's table at *0x06030260; the scene file
-        x002_scene_files mode 3 loaded last, 0x0603664C): hq_sell.h HQS_SAME_PLACE is these two equal (HQI1 A)"""
+        x002_scene_files mode 3 loaded last, 0x0603664C): shown only. hq_sell.h HQS_SAME_PLACE (HQI1 A) is the scene to go to being
+        the scene that ran; its first form compared these two, but the HQ's back room sets 0x0603664C to -1 (X002 export 82)"""
         h, sc = self.h, self.scene_at()[0]
         return s32(h.r16(h.r32(SCENE_TABLE) + 16 * sc + 2) << 16) >> 16, s32(h.r32(LOADED_X1))
 
@@ -190,7 +192,9 @@ class H(BP2.B2):
         Deposit"""
         self.buttons_known()
         self.say(f'{tag}: the leader put beside the HQ\'s person (SYNTHETIC placement, where the game itself picks the person), talk')
-        if not self.find_menu(HQ_WORDS, 'HQ', HQ_REC): return self.check(False, f'{tag}: no HQ menu')
+        t = self.find_menu(HQ_WORDS, 'HQ', HQ_REC)
+        if not t: return self.check(False, f'{tag}: no HQ menu')
+        self.hq_key = (t['kind'], t['id'])
         if self.to_picker(tag): return True
         self.say(f'{tag}: no item list: the depot may be empty')
         self.to_idle()
@@ -523,19 +527,32 @@ class H(BP2.B2):
         return ok
 
     def inner_doors(self, total, g0, tag):
-        """with a total waiting: the HQ's inner door (exit 2) and back (exit 10), walked; each: the same scene, its scene file the one
-        loaded (HQS_SAME_PLACE), no window, the gold and the total unchanged (watch_none). True when both were taken"""
+        """with a total waiting: the HQ's inner door (exit 2) and back (exit 10), walked; each: the same scene as the one that ran
+        (HQS_SAME_PLACE), no window, the gold and the total unchanged (watch_none). True when both were taken"""
         self.check(total > 0, f'{tag}: a total waits before the inner door: {total}')
         for eid, t in ((2, tag), (10, f'{tag} back')):
             w0 = self.scene_at()
             if not self.ready(): self.arrive()
             if not self.walk_to_exit(eid, t): return self.check(False, f'{t}: exit {eid} not taken')
             fl = self.files()
-            self.check(self.scene_at()[0] == w0[0] and fl[0] == fl[1],
-                       f'{t}: exit {eid}: scene {w0} -> {self.scene_at()} (the same HQ scene), its scene file {fl[0]:#x}, the file '
-                       f'loaded {fl[1]:#x}: the same (HQS_SAME_PLACE)')
+            self.check(self.scene_at()[0] == w0[0],
+                       f'{t}: exit {eid}: scene {w0} -> {self.scene_at()}: the scene that ran (HQS_SAME_PLACE); its scene file {fl[0]:#x}, '
+                       f'the file loaded {fl[1]:#x} (shown only)')
             self.watch_none(total, g0, t)
         return True
+
+    def back_to_person(self, tag):
+        """the leader put beside the HQ's person again (SYNTHETIC placement, as for a sale: a spot the player walks to), nothing
+        pressed; the person found again by open_list's key (the scene's objects are set up again after a door)"""
+        key = getattr(self, 'hq_key', None)
+        for t in NV.targets(self.h):
+            if key and (t['kind'], t['id']) == key and NV.place(self.h, t):
+                self.run(2)
+                self.arrive()
+                self.say(f'{tag}: the leader put beside the HQ\'s person again (SYNTHETIC placement, as for a sale), scene {self.scene_at()}')
+                return True
+        self.say(f'{tag}: the HQ\'s person not found again: the walk starts where the leader stands')
+        return False
 
     def ready(self):
         """the field waits for the player: npc_visit.is_idle, but region word 0 may hold the step-on cell the leader stands on (an
@@ -783,6 +800,7 @@ class H(BP2.B2):
             if e3 and self.out_of_menu('before the inner door'):
                 g3, p3 = self.gold(), self.pending()
                 if self.inner_doors(p3, g3, 'inner door'):
+                    self.back_to_person('door after the inner door')
                     if self.go_to(P['town'], 'door after the inner door', p3):
                         self.check(self.scene_at()[0] == P['town'], f'the door after the inner door led to the town: scene {self.scene_at()}')
                         if not self.go_to(P['hq'], 'back in (2)'): return self.check(False, 'the HQ door was not walked through (in, 2)')

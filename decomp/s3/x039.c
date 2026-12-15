@@ -813,8 +813,9 @@ ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
  * x039_hq_close) inline in x039_hq_leave, 328 bytes for the 648 of the five (the all-in-one's relinked X039 was 6 bytes over,
  * hqs7_fit2). Its 136-byte tail holds only the packed layout's jump to it (moved, as x039_bprep_wanted is); the relinked layout
  * keeps it at its mark, the bytes up to x039_bprep_wanted (060C3EF8) being free (tools/decomp/x039_map.json). 15 Dec 2026, hqs8:
- * the owner's HQI1 A (sheet round 107): a scene change that keeps the scene file loaded (the HQ's inner door) shows nothing and
- * the total keeps waiting (hq_sell.h HQS_SAME_PLACE), 32 bytes more: 360; X002's call is unchanged */
+ * the owner's HQI1 A (sheet round 107): a scene change to the scene that ran (the HQ's inner door) shows nothing and the total
+ * keeps waiting (hq_sell.h HQS_SAME_PLACE); X002 passes the scene table row it ran (RAN). Its first form compared the scene file
+ * X002 has loaded (360 bytes), which the HQ's back room clears (hqs8_play2) */
 HELPER(0x060C282C)
 __attribute__((noinline, noclone))
 ORIG(0x060C282C) void x039_hq_add(u8 *gs, u32 price)
@@ -824,9 +825,9 @@ ORIG(0x060C282C) void x039_hq_add(u8 *gs, u32 price)
 
 HELPER(0x060C3BCC)
 __attribute__((noinline, noclone))
-ORIG(0x060C3BCC) void x039_hq_leave(void)
+ORIG(0x060C3BCC) void x039_hq_leave(const u8 *ran)
 {
-    hqs_leave_body();
+    hqs_leave_body(ran);
 }
 #endif
 
