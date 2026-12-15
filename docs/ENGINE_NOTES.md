@@ -8544,6 +8544,15 @@ unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the
   details cut). One glyph per character in the tab row costs one element each, so a label row fits the pool only as the
   original's 11 elements (or by drawing each tab's label as one element: a type-2 element takes its size from its CMDSIZE,
   +26, so one 24 x 14 picture per tab would do if 168 bytes of VDP1 memory per tab can be found outside the 128-byte slots).
+  **Measured again 15 Dec 2026 (r6-bc)** with the one-letter labels (11 elements, as the digits) and a corrected count (the
+  6 Dec text counts took the text JSON's line break after each {0003} as a glyph, so every text looked 3-5 short): the
+  order of a redraw is `x025_page_draw`'s details (WIN_INFO), then the text (WIN_MAIN), then, when the list scrolls, the
+  list (WIN_LIST), each cleared just before, so what the pool cannot hold is the end of the last window drawn. Same save:
+  R6's image (BOOKCASE_SECTIONS + BOOKCASE_ORDERED) 2 of 103 pages with none free, both with letters lost: Synbios's text
+  its last '.', Rainbloods's list the "ds" of "Rainbloods"; the sections-off Definitive (D:\SF3Sync\img\shp_off,
+  BOOKCASE_ORDERED) 5 pages with none free, 4 with letters lost: Synbios's text its last '.', Arthur's text "y." of
+  "army.", Profound's list (kana) its last dakuten, Rainbloods's list its last "s". Every glyph element on every page is a
+  sprite in VDP1's command list; a lost letter has no element.
 - **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
   writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
   pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel
