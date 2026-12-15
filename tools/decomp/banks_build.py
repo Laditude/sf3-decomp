@@ -3857,16 +3857,50 @@ def all_s3_bank(dirs):
                            f'{dirs[s]["new_game"][0]} entry {dirs[s]["new_game"][1]} (its new game)' for s in ALL_SCENARIOS]) + rep
 
 
-def all_campsel(rep):
+def title_logo_root(a, replace, rep):
+    """(15 Dec 2026, R6 P27; FIX_TITLE_COLUMN, a build step's: tools/disc/title_logo.py) S3's title picture LOGO.SPR (file 0x191) in the root
+    with each row's dot 0 taken from dot 1, as a replacement, made from the root's own file as the image would hold it: REPLACE's, else the
+    English one the translation's Patches folder gives (english_base's rule), else the base image's. Its path, which the Campaign select's
+    Scenario 3 banner reads (all_campsel); None with the switch off (the image's file is the disc's)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import title_logo
+    if title_logo.SWITCH not in on_switches(): return None
+    n = title_logo.NAME
+    src = replace.get(n)
+    if src is None:
+        import x5lib, patch_view
+        v = x5lib.DISCS.get('S3')
+        if v and x5lib.is_folder(v) and not x5lib.is_folder(x5lib.DISCS[x5lib.original('S3')]):
+            src = patch_view.patched_files(v).get(n)
+    if src is not None:
+        data = open(src, 'rb').read()
+    else:
+        import iso as iso_
+        img_ = iso_.Iso(base_bin(a.base))
+        e = [f for f in img_.walk() if f['name'] == n and '/' not in f['name']]
+        if len(e) != 1: sys.exit(f'{n} is not on the base disc')
+        data = img_.read(e[0]['lba'], e[0]['size'])
+    try:
+        p, line = title_logo.write(data, os.path.join(BANKS, 'titlelogo_s3'))
+    except ValueError as ex:
+        sys.exit(f'the title column fix: {ex}')
+    replace[n] = p
+    rep.append(line)
+    return p
+
+
+def all_campsel(rep, logo_s3=None):
     """the Campaign select's overlay (tools/decomp/campsel_build.py) with Scenario 1, 2 and 3 open; the build's switches in
-    its flags (OPT_SAVE_UNIFIED: the chosen scenario's save word, campsel.c)"""
+    its flags (OPT_SAVE_UNIFIED: the chosen scenario's save word, campsel.c). LOGO_S3: the root's LOGO.SPR when a step changed
+    it (title_logo_root), which the Scenario 3 banner is made from in place of the disc's"""
     out = os.path.join(BANKS, 'campsel')
     if os.path.isdir(out): shutil.rmtree(out)
     flags = ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'campsel_build.py'), '--open',
             ','.join(['scenario' + s[1:] for s in ALL_SCENARIOS + ('S3',)]
                      + (['options'] if '-DOPT_SAVE_UNIFIED=1' in flags.split() else [])     # (O25: Options with SF3GLOBAL)
-                     + (['synchronology'] if SYNC else [])), '--out', out],
+                     + (['synchronology'] if SYNC else [])), '--out', out]
+           + (['--logo', 'S3=' + logo_s3] if logo_s3 else []),
            os.path.join(BANKS, 'campsel.log'), {'HYBRID_EXTRA_CFLAGS': flags}, cwd=ROOT) \
             or not os.path.isfile(os.path.join(out, '_CAMPSEL.BIN')):
         sys.exit(f'the Campaign select was not built: {os.path.join(BANKS, "campsel.log")}')
@@ -4115,7 +4149,8 @@ def image_all(a):
                + f'; entries: the root {entries[None]}, ' + ', '.join(f'{s} {entries[s]}' for s in ALL_SCENARIOS)
                + f' of {dir_entries(at)}')
     replace.update(all_s3_scenes(rep))               # (after the 1ST check: `image` runs again after high1st)
-    root_files['_CAMPSEL.BIN'] = all_campsel(rep)
+    logo_s3 = title_logo_root(a, replace, rep)      # (R6 P27, FIX_TITLE_COLUMN: S3's title picture; the S3 banner is made from it)
+    root_files['_CAMPSEL.BIN'] = all_campsel(rep, logo_s3)
     extra_files(a, replace, rep)
     bestiary_s3(a, replace, rep)                     # (9 Dec 2026: S3's own Bestiary overlay and map; S1's and S2's are swapped in by their banks)
     pd_art_files(replace, rep)                       # (core-pd: the Premium Disc's faces, the sprite fixes, from the player's discs)

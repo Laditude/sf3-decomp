@@ -8562,7 +8562,7 @@ gives the code block's use.
   bank's 0x426 is shared_lines' `bc_sections` (put where the bank holds the digits '01234567890', S2's 0x47D), so S2's
   tabs read as S3's.
 
-## The title picture's mauve column 0: `OPT_FIX_TITLE_COLUMN` (code + the discs, 15 Dec 2026, branch r6-snd; X002; catalog core/bug-fixes/title-column-fix.json)
+## The title picture's mauve column 0: `FIX_TITLE_COLUMN` (code + the discs, 15 Dec 2026, branch r6-snd; a build step; catalog core/bug-fixes/title-column-fix.json)
 
 The owner's R5 P27 ("a purple line down the left side" of the "Press Start" screen). The study: SF3PC's
 `D:\SF3PC\scratch\r6issues\P27.md`.
@@ -8576,15 +8576,23 @@ The owner's R5 P27 ("a purple line down the left side" of the "Press Start" scre
 - **The fault is the data's.** S3's LOGO.SPR has a pale mauve column 0 on all 224 rows (mean 5-bit RGB about (13, 16, 18)
   against column 1's (5, 10, 14)); S1's and S2's LOGO.SPR have none (column 0 = column 1 within 0.2). The Saturn draws the
   same dot (on a CRT it sits in the overscan); the PC shows the full 320 dots.
-- **The fix.** With the switch, right after the load and before the task is added (so before the first frame shows it),
-  each of the 224 rows' halfword at +0 takes the halfword at +2 (MEM16, a 16-bit VDP1 access; 20 bytes of SH-2 in
-  x002_opening). Shared C, no PLATFORM_PC split: the PC's VDP1 memory is written the same way. Only when `BANK_ACTIVE` is
-  `BANK_S3`: the S1 and S2 Standalones' own titles (banks_build `own_title`, BANK_OWN_TITLE; the layer boots into bank 1
-  or 2, `BANK_BOOT`) put their own LOGO.SPR in S3's place 0x191, and on bank 3 the PD's scenes that call the opening read
-  the PD's own file 0x191 (X1OPPREM then loads its own picture over 0x25C30000). In the all-in-one the title runs on bank 0
-  (x002_main's `bank_reset`).
-- **Not changed.** The Campaign select's Scenario 3 banner (tools/decomp/campsel_art.py) is made at build time from the
-  same LOGO.SPR, halved: its column 0 averages the mauve column with column 1.
+- **The fix: the file, at build time (no C).** With the switch (a build step's: tools/builder/catalog.py
+  BUILD_STEP_SWITCHES), the build writes the image's S3 LOGO.SPR with each of the 224 rows' halfword at +0 taken from the
+  halfword at +2 (tools/disc/title_logo.py), from the player's own file when the build runs; nothing of the picture is in
+  the repository. The all-in-one Definitive: banks_build.py `title_logo_root` (the root's file as the image would hold it:
+  the build's, else the translation's English one from its Patches folder, else the base disc's) before the Campaign
+  select is built; the Scenario 3 builds: decomp_image.py `--title-column` (tools/builder/recipes.py s3_base_run), after
+  the translation's English files. X002 is unchanged (0 bytes): a first version copied the 224 halfwords in VDP1 memory
+  after the load (36 bytes in x002_opening), which left X002 no room in the Definitive build with its other switches
+  (r6snd_sat, 15 Dec 2026: "its code needs 11,748 bytes where 11,748 are free"). The S1 and S2 Standalones' own titles
+  (banks_build `own_title`, BANK_OWN_TITLE) put their own LOGO.SPR in S3's place 0x191 and are left alone.
+- **The Campaign select's Scenario 3 banner** (tools/decomp/campsel_art.py) is made at build time from LOGO.SPR, halved
+  (2 x 2 dots averaged), so its column 0 averaged the mauve column with column 1. With the switch it is made from the
+  mended copy (campsel_build.py `--logo S3=PATH`, from banks_build `all_campsel`).
+- **The PC.** An install with the banks step (sf3install.py `banks`, the all-in-one's data-only build) lays the image's
+  root LOGO.SPR out as the bank tools' file (SF3PC tools/installer/banks.py: its bytes are not S3's), so the PC reads the
+  mended copy, and the Campaign select's file with the mended banner. An install without the banks step reads
+  FOLDER/S3/LOGO.SPR, the disc's own file (the files step), unmended.
 
 ## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
 
@@ -8603,7 +8611,7 @@ disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scri
   played; leaving the menu 0x201 and 2 x 0x203. The original disc does the same, frame for frame (FIX_SND_SLOT_LRU only
   changes which SCSP slot the sample takes).
 - **The fix.** With the switch, `s1st_sound` does not queue 0x203 when a 0x203 is already between the read and write
-  indexes (a scan of at most 7 words, inside the queue lock; 48 bytes of SH-2). Other ids queue as before: only the window
+  indexes (a scan of at most 7 words, inside the queue lock; 52 bytes of SH-2: s1st_sound 356 -> 408). Other ids queue as before: only the window
   code queues one effect several times in a frame (the narrowest rule that answers the report; a repeat of another effect
   may be meant, and the music queue already drops a repeat of the current song). `QUIET_TEXT_CLICK=2`'s text click is
   0x203 as well, once a page: it is merged only with a window sound that waits in the same moment (the same sound).

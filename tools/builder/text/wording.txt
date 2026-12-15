@@ -1351,8 +1351,8 @@ item.titan-arms-fix.description	Scenario 1's Titan tests its arms' thresholds so
 item.titan-arms-fix.name	Titan's arms
 item.titan-arms-fix.notes	Built into the Scenario 1 port: its Titan code (x013_after_hit, part of the scenario banks) already breaks the arms at 5000 and 4000 HP or less, so exactly 5000 or 4000 counts. Nothing to turn on (checked 15 Nov 2026); keep it so if that code is rewritten.
 item.titan-arms-fix.summary	Titan's arms can be destroyed when their HP is exactly 5000 or 4000.
-item.title-column-fix.changes	The title picture's first column has the colours of its second column
-item.title-column-fix.description	Scenario 3's title picture has a pale purple first column on every row (it is in the picture's own data, so a Saturn draws it too; on a TV it usually sits outside the visible area). After the picture loads, its first column takes the colours of the column next to it, so the line is gone and the rest of the picture is unchanged. Scenario 1's and Scenario 2's own title pictures do not have the line and are left as they are.
+item.title-column-fix.changes	The title picture's first column has the colours of its second column (on the title screen and in the Campaign select's Scenario 3 picture)
+item.title-column-fix.description	Scenario 3's title picture has a pale purple first column on every row (it is in the picture's own data, so a Saturn draws it too; on a TV it usually sits outside the visible area). When your image is built, the picture's first column takes the colours of the column next to it, so the line is gone and the rest of the picture is unchanged. The picture is read from your own disc. The Campaign select's Scenario 3 picture is made from the mended copy, so its edge is mended too. Scenario 1's and Scenario 2's own title pictures do not have the line and are left as they are.
 item.title-column-fix.name	Title screen column
 item.title-column-fix.summary	The "Press Start" title screen no longer has a purple line down its left side.
 item.title-screen-art.description	New title screen art for builds with more than one campaign. The design comes later.

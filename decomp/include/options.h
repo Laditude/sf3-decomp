@@ -813,11 +813,12 @@
  * (x002_opening, export 71) loads file 0x191, S3's LOGO.SPR (320 x 224 dots of 16-bit RGB, 143,360 bytes), to VDP1 memory
  * 0x25C30000 (a row 640 bytes), which X002's command list 0x060303E0 draws as one sprite over the whole screen. The picture's
  * column 0 is a pale mauve on all 224 rows (its own data: about 2.8 times its neighbour's red), so it shows as a one-dot line
- * on the Saturn too (in a CRT's overscan) and plainly on the PC. With the option, after the load and before the picture is
- * first shown, each row's dot 0 takes dot 1's colour (224 halfwords copied at run time; nothing of the picture is in the
- * build). Only on S3's bank (BANK_ACTIVE 0): S1's and S2's own titles (their Standalones' BANK_OWN_TITLE, the layer booted
- * into bank 1 or 2) put their own LOGO.SPR, which has no such column, in the same place, and the Premium Disc's title loads
- * its own picture over it. Catalog title-column-fix */
+ * on the Saturn too (in a CRT's overscan) and plainly on the PC. (15 Dec 2026) No C: a build step (tools/disc/title_logo.py;
+ * banks_build.py `title_logo_root`, decomp_image.py --title-column from tools/builder/recipes.py s3_base_run) writes the
+ * image's S3 LOGO.SPR with each row's dot 0 as dot 1, from the player's own file when the build runs (nothing of the picture
+ * is in the repository), and the all-in-one's Campaign select makes its Scenario 3 banner from that copy. S1's and S2's own
+ * LOGO.SPR (their Standalones' own titles) have no such column and stay as they are. BUILD_STEP_SWITCHES (tools/builder/
+ * catalog.py). Catalog title-column-fix */
 #ifndef OPT_FIX_TITLE_COLUMN
 #define OPT_FIX_TITLE_COLUMN 0
 #endif

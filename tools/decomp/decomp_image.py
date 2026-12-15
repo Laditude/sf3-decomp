@@ -7,7 +7,7 @@ SCENES_PACK=1). Every file keeps its size, so the disc's layout stays.
 
     python -I tools/decomp/decomp_image.py [--disc D] [--out PREFIX] [--no-relinked] [--original NAMES] [--test]
                                            [--stage-only] [--modules DIR] [--scenes DIR] [--file NAME=PATH]
-                                           [--film NAME=PATH] [--add NAME=PATH]
+                                           [--film NAME=PATH] [--add NAME=PATH] [--title-column]
 
 Stages the scene files in <scene build>/image (--test: image_test): packed hybrids with their reports, relinked ones
 without. Then writes PREFIX.cue and its tracks with tools/disc/build_disc.py (default Work/build/decomp_<D>/SF3 <D>
@@ -25,6 +25,8 @@ scene files'): the image emu/scene_lockstep.py --preload tests relinked files on
 S3); its id is printed before the image is written (build_disc.added_ids). Without it the image is as before.
 --file NAME=PATH: a disc file replaced by one of the same size (refused otherwise, 15 Nov 2026 review). --film NAME=PATH
 (26 Nov 2026, compact-films): a film (.CPK) replaced by one of any size (check_film says why that is safe).
+--title-column (15 Dec 2026, R6 P27; the switch FIX_TITLE_COLUMN): S3's title picture LOGO.SPR with each row's dot 0 as dot 1
+(tools/disc/title_logo.py), made from the image's own file (after the files above and the translation's English ones).
 """
 import os, re, sys, glob, json, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -195,6 +197,8 @@ def main():
                     'shortened, the block too); each bank within its sectors')
     ap.add_argument('--s1-disc', help='the Scenario 1 disc (.cue) the element icons are read from (default the player\'s '
                     'S1, tools/text/x5lib.py DISCS)')
+    ap.add_argument('--title-column', action='store_true', help='(15 Dec 2026, R6 P27; FIX_TITLE_COLUMN) S3\'s title picture '
+                    'LOGO.SPR with each row\'s dot 0 as dot 1 (tools/disc/title_logo.py), from the image\'s own file')
     ap.add_argument('--add', action='append', default=[], help='NAME=PATH: a file added after the disc\'s own (a name '
                     'that sorts after them, e.g. _SPBK.BIN, the specials block); its file id is printed ("NAME: added as '
                     'file N", build_disc.added_ids)')
@@ -280,6 +284,22 @@ def main():
         ov = {n: p for n, p in patch_view.patched_files(view).items() if n not in files}
         files.update(ov)
         print(f'{disc}: {len(ov)} files of the English files made from the Patches folder added to the original base ({view})')
+    if a.title_column:                              # (15 Dec 2026, R6 P27; FIX_TITLE_COLUMN, tools/disc/title_logo.py) S3's title picture with
+        import title_logo                           # each row's dot 0 as dot 1, made from the image's own LOGO.SPR: this build's, the English
+        n = title_logo.NAME                         # one (the lines above), else the base's; written beside the staged scene files (deleted
+        if disc != 'S3': sys.exit('--title-column: S3\'s title picture (the S3 image only)')    # with them once the image is written)
+        if n in files:
+            data = open(files[n], 'rb').read()
+        else:
+            iso, ents = x5lib.disc_files(build_disc.parse_cue(cue)[0]['file'])
+            e = next((e for e in ents if e['name'].upper().split(';')[0] == n), None)
+            if e is None: sys.exit(f'--title-column: the base image has no {n}')
+            data = iso.read(e['lba'], e['size'])
+        try:
+            files[n], line = title_logo.write(data, os.path.join(own, '_title') if own else a.out + '.title')
+        except ValueError as ex:
+            sys.exit(f'--title-column: {ex}')
+        print(line)
     # (10 Dec 2026, jf1; tools/builder/jpfont.py) the Japanese English text font: SF3_JP_FONT names the player's JP block (the builder makes it from
     # the Japanese disc); every English text bank of the image, the ones above and the base's own, gets its base font block replaced (same size)
     jpf = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'builder')

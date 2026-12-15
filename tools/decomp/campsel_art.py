@@ -215,10 +215,12 @@ def words(rows):
     return b''.join(struct.pack('>H', 0x8000 | COMP[b] << 10 | COMP[g] << 5 | COMP[r]) for row in rows for r, g, b in row)
 
 
-def banners(sync_art=SYNC_ART, report=None):
+def banners(sync_art=SYNC_ART, report=None, logos=None):
     """{entry: 5-bit rows} of every banner that can be made here: the title screens and the PD's pictures from the
     linked discs (an entry whose disc isn't there is left out, its name shown instead), the Synchronology banner from
-    SYNC_ART when that file is there. REPORT (a list) gets a line per entry"""
+    SYNC_ART when that file is there. REPORT (a list) gets a line per entry. LOGOS ({disc tag: path}): a title picture the
+    build changed, read in place of that disc's LOGO.SPR (15 Dec 2026, R6 P27: S3's with FIX_TITLE_COLUMN, banks_build.py
+    title_logo_root)"""
     import common
     rep = report if report is not None else []
     out, discs = {}, {}
@@ -232,6 +234,10 @@ def banners(sync_art=SYNC_ART, report=None):
                 rep.append(f'{tag}: no disc ({e.__class__.__name__}: {e})')
         return discs[tag]
     for entry, (tag, row0) in LOGO_ROWS.items():
+        if tag in (logos or {}):
+            with open(logos[tag], 'rb') as f: out[entry] = logo(f.read(), row0)
+            rep.append(f'{entry}: {tag} LOGO.SPR as the build changed it ({logos[tag]}), halved, rows {row0}-{row0 + H - 1}')
+            continue
         d = disc(tag)
         if d is None or not d.has('LOGO.SPR'):
             rep.append(f'{entry}: no banner ({tag} LOGO.SPR not read): the name')
