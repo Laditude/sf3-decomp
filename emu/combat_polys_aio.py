@@ -61,6 +61,9 @@ def zero_run(h, need, avoid=(), lo=0x060C0100, hi=0x06100000):
     return None
 
 
+CART_TAIL = 0x227F0000      # cart_map.h CART_FREE_ADDR: the cartridge's free tail, 64 KB
+
+
 def target_cart(cue):
     import json
     p = os.path.splitext(cue)[0] + '.sf3sync.json'
@@ -205,17 +208,17 @@ def main():
                 # first the side's own model buffer past its model data: 0x8000 bytes at *0x0609CF94 (0x06070000 / 0x06078000), the
                 # data the header's part 2 (size at 0x0609D2C0 + 2 x 16 + 8); nothing but the side's next load writes there
                 buf, used_ = h.r32(0x0609CF94), h.r32(0x0609D2E8)
-                tail = (buf + used_ + 0xFF) & ~0xFF
-                # only there (smoke3 / smoke4: zero runs elsewhere, 0x060D4F00, were the Definitive's and were rewritten in the scene;
-                # the broken tables then faulted at 0x06014224): no room, no pad
-                at = tail if buf in (0x06070000, 0x06078000) and 0 < used_ < 0x8000 and tail + need <= buf + 0x8000 else None
+                # (15 Dec 2026, 17:3x) the cartridge's free tail (decomp/include/cart_map.h CART_FREE_ADDR 0x227F0000-0x227FFFFF, 64 KB):
+                # work RAM has no room the Definitive leaves alone in a combat. Zero runs (0x060D4F00, smoke3 / smoke4) and the side's
+                # model buffer past its data (0x0607D800, cp552_s1p: s1st_heap reuses 0x06070000-0x06087FFF) were both rewritten in
+                # the scene. Only with the 4 MB cartridge (the all-in-one's target); none: no pad
+                at = CART_TAIL if cart == '4mb' and need <= 0x10000 and not any(h.read(CART_TAIL, need)) else None
                 if at is None:
-                    sc['pad'] = (f'not done: {need} bytes do not fit the side\'s buffer 0x{buf:08X} past its model data '
-                                 f'(0x{used_:X} bytes)'); O.say(f'    SYNTHETIC pad {sc["pad"]}')
+                    sc['pad'] = (f'not done: no cartridge, or the cartridge tail 0x{CART_TAIL:08X} not zero for {need} bytes'
+                                 ); O.say(f'    SYNTHETIC pad {sc["pad"]}')
                 else:
                     total = pad_pre(h, a.pad, at, O.say)
-                    sc['pad'] = (f'side {a.pad_side} model {m:08X} to {total} polygons at step {st}, tables at 0x{at:08X} (its own buffer 0x{buf:08X}, '
-                                 f'past its model data 0x{used_:X} bytes)' if total
+                    sc['pad'] = (f'side {a.pad_side} model {m:08X} to {total} polygons at step {st}, tables at 0x{at:08X} (the 4 MB cartridge, its free tail)' if total
                                  else f'not done: the buffer was not as expected at step {st}')
                     tabs = list(PAD_TABLES)
                     sc['scratch'] = (at, need, tabs, [(x, h.read(x, n)) for x, n, _, _ in tabs]) if total else None
