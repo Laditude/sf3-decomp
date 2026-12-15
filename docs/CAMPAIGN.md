@@ -285,6 +285,10 @@ or import ("continue your previous adventure?" / "remind me ...?"), which would 
 outcomes. The same for the PD's X1DREAM / X1F3BKUP if the PD's start is used. To do with the S3
 hand-over.
 
+**The Synchronology's start** (15 Dec 2026): S3's room runs X033 export 6 for it, as for Scenario 3, but sets none of
+the outcomes above that S1's or S2's own play sets (0x412, 0x420, 0x423-0x427, 0x42A, 0x45E, 0x463, 0x489, 0x52D,
+0x831, 0x88A-0x88E, 0x8DA): by the rule above they are true only once they happen (`x033_earlier_force`).
+
 Tested: `test_states.py` 13 (a bank switch keeps 0x423 and 0x88A).
 
 ## Notes for the engine work
