@@ -32,6 +32,14 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **15 Dec 2026, R6 (the lead, applying the owner's rule of 13 Oct 2026 in `CAMPAIGN.md`): S1's and S2's outcome flags
+  come from play in the Synchronology.** The rule: "The campaign tracks event flags as one scenario: what happened in S1 or
+  S2 is simply true later, with no save import", Synbios's story starting "with none". `x033_earlier_force` (X033 export
+  6) had kept S3's presets of the shared outcome flags 0x412, 0x420, 0x423-0x427, 0x42A, 0x489, 0x52D and 0x88A-0x88E
+  under the Synchronology too (a comment from the narrow P21 fix, not the owner's), so S1's battle 2 never showed its line
+  when unit 0x8E falls. Changed (r6 28962c24, merge of r6-out 93e5ffc2): under `sync` those flags are left to their S1/S2
+  scenes, each of which sets its own; S2's X1SAR_C5 choice keeps 37 / 0x8DB as before. Plain S3 and the Campaign
+  select's S2 unchanged (flag areas compared).
 - **14 Dec 2026, R5 playtest (P16, P17; Work/runs/playtest_issues.md): the switch emblem at two switches, and its fade-in.**
   P16: "We need to lose the first and third transition emblems - we don't need one for showing Medion on the pier, and having
   a transition fadeout during the Synbios/Medion conversation ruins the flow, it's meant to be seamless in that instance." So no
