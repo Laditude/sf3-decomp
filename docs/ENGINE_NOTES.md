@@ -861,7 +861,10 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   X1BTL127, 0x88A-0x88E S2's X1BTL216, 0x8DA S2's X1SAR_C5 (36 joined by 0x412). x033.c leaves them all to play there;
   the clears, the joins (bank_new_game clears the nibbles at its S2 start) and the flags not shared (S3's bank) stay.
   The owner's own Scenario 1 save (Work/saves, "Sc1 COMPLETE", SFORCE31_01) holds 0x412, 0x423-0x427, 0x42A, 0x489 and
-  0x52D clear and 0x420 set: play leaves them as it went, not as the presets.
+  0x52D clear and 0x420 set: play leaves them as it went, not as the presets. Measured with the change (a run from
+  power-on to switch 16, the run's forced wins SYNTHETIC): every one 0 at S1's first scene; 0x412 set in S1's battle 2
+  (X1BTL102) by its own hook, which showed line 0x9A2 after the forced win (before the change the run went on to 0x9A8);
+  0x423-0x427 set in X1BTL108; the rest still 0 at switch 16.
 - (verified 14 Oct 2026) **Voice clips:** X039 slot 0 (0x060C0100: r4 file id, r5 sector offset into
   it) streams a PCM clip; slot 2 (0x060C0350) waits for its end, frame by frame while byte 0x06024600
   (the CD is streaming; 1ST's CD queue stands aside meanwhile) is set. S1 scenes X1MARO_H, X1OBHONJ,
