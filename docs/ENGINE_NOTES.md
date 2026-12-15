@@ -3293,6 +3293,26 @@ share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn'
   with 0x0607C8D0: X023's promotion panel, copied in; it calls X033 export 5 at 0x0607803C, which in X026 is the middle
   of 0x06078038 (the hybrid's bytes there differ, so the panel is tested with that call stubbed). The class panel
   (0x0607B7F4) is the dispatcher's mode 6, which no caller passes.
+- (code + data, 6 Dec 2026, hqx1) **The depot picker's buttons and the HQ's labels.** `x026_depot_pick` (0x0607CE58, the
+  withdraw's list) reads 0x060214AE for confirm (GS +0x104), cancel (+0x106) and the pad's directions (0x8000 right,
+  0x4000 left, 0x2000 down, 0x1000 up) only: X (0x40), Y, Z, L, R and Start do nothing there, and the field's X (the
+  camera's zoom, GS +0x10A, X005) doesn't run while the HQ menu's exports loop. Debug mode adds only 1ST's pause (X + Y + Z
+  together, inside `s1st_frame_wait`) everywhere. The HQ scenes' labels (base 0x976, the S3 HQ banks): "# DEP",
+  "NUMBER", "COUNT", "GOLD", "COUNT", "EQUIP", "ITEMS", "RNG", "-": the copied gold window (`x026_gold_draw`, labels
+  +3 / +4) would print "COUNT" where the shop's labels (e.g. X5BEERIN 0x9B8..) have "G", so a gold window in the HQ
+  needs its own label. Items with a price of 0 (row +0) in S3: 18 (0xC4, 0xE2, 0xE3, 0xE8, 0xEF, 0xF0-0xF2, 0xFE, 0xFF,
+  0x100-0x104, 0x129-0x12B), the shop refuses them (+44).
+- (code, 6 Dec 2026, hqx1) **Sell from HQ storage** (`OPT_HQ_SELL`, catalog tweaks/ease-of-use/hq-sell; the owner's
+  Skills sheet: "HQ can sell items if selecting with X"; plan K16). `x026_depot_pick` tests X (raw 0x40) after confirm
+  and cancel and returns the item | 0x10000; `x026_withdraw` (0x0607A70C) then runs `hq_sell` (always_inline) instead
+  of the member list: a price of 0 says the shared line hq_no_sale (0x880 = weapon-type name 0x81B + 101); otherwise
+  the shop's price (3/4 of row +0 rounded down, or `SELL_RETURN`'s share) is asked with the shared line hq_sell (0x87F
+  = 0x81B + 100: {0014} the name, x003_msg_arg_set kind 2; {0016} the price, kind 5) through `x026_question(msg, 0x73)`;
+  Yes: X002 export 75 (one copy out), export 50 (the deals' count, as `x023_sell`; it counts rare items only, row +3 bit 4), the gold (GS +12) up to at most
+  999,999, the shop's sale sound 0x276 (effect 0x76 of SEQ bank 0); then the depot's line +0 and the list again, from the
+  same place (the picker's own walk back to a held item covers a sold-out kind), or out to the HQ menu when the depot is
+  empty. The placeholders 0x81B + 100 / + 101 read "?" in the 71 S3 banks that hold 0x81B + 6 and + 119 (the four
+  outliers keep theirs). Sizes: `x026_depot_pick` 1,408 -> 1,468 bytes, `x026_withdraw` 1,080 -> 1,260; off byte-identical.
 - The vanilla reserve screen stops at its "ID is over" loop for character ids above 63.
 - (26 Nov 2026, reserves-1) **Deployment limits per battle** (Work/data/<S>/battle_units.csv: a table's "force member" slots,
   id -1, whose x is not -1; tools/decomp/gen_reserve_limits.py): only each scenario's opening run takes fewer than 12 on the
@@ -8641,3 +8661,4 @@ disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scri
   code queues one effect several times in a frame (the narrowest rule that answers the report; a repeat of another effect
   may be meant, and the music queue already drops a repeat of the current song). `QUIET_TEXT_CLICK=2`'s text click is
   0x203 as well, once a page: it is merged only with a window sound that waits in the same moment (the same sound).
+- **Sell from HQ storage, round 94 (7 Dec 2026, hqx2): the gold waits for the HQ's exit.** `hq_sell` (X026) no longer adds to GS +12: `hqs_add` (decomp/include/hq_sell.h; X039 pin `x039_hq_add` 0x060C282C) adds the price to a 16-bit pending total in event flag bytes 0x3D (low) and 0x3F (high) (0x06030FA0 + byte; flags 0x1E8-0x1EF and 0x1F8-0x1FF, inside the bank-shared 0x1C0-0x1FF, beside the weather's 0x3E), so it is saved by `x002_save_data` (flag block at buf +0x1AC), loaded back by a load and cleared by a new game; the only save reachable inside an HQ is the retail-debug-mode menu's, which therefore keeps the total. A sale past 65,535 pays the waiting total into the gold first. The exit: `x002_main` (0x0602C7E4) calls `HQS_LEAVE` right after the scene loop's fade-out starts and its sound commands (the screen black), on every scene change (the HQ door, a scene, a battle: the loop has no notion of "the HQ"; nothing pending = nothing happens). `x039_hq_leave` (0x060C3BCC) builds a list of `struct hqs_line` {message, two arguments with kinds}, the first "Items sold: {0016} gold." (shared line 0x881), and `x039_hq_open` (0x060C51A0: fade wait, `s1st_callbacks_reset`, X003 export 0, BGON shadow 0x060FFCE0 limited to NBG1, X003 export 3 window 224 wide, 16 per line, up to 3 lines), `x039_hq_loop` (0x060C3FD0: redraws through `x039_hq_draw` 0x060C4810 when the first shown line changes, fades in at the first drawing; A or Down scroll one line on, Up back, A at the last line closes) and `x039_hq_close` (0x060C1E5C: the fade out, window closed, BGON back, the gold paid). Six pins because X039's dead tails over 200 bytes are all taken (tools/decomp/x039_map.json): each of these is 68-184 bytes. The Skill Tree's training lines are to be appended to the list in `hqs_leave_body` (max 8 lines).

@@ -21,6 +21,7 @@
 #include "title_wait.h"        /* PLATFORM_PC: the title music's end as long as on the discs (x002_title_out) */
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the screen armed (x002_main: BPREP_ARMED), a joiner marked (BPREP_JOINED) */
 #include "sync_emblem.h"       /* OPT_SYNC_EMBLEM: the Synchronology's switch emblem (x002_main, after a switch) */
+#include "hq_sell.h"           /* OPT_HQ_SELL: the pending sales paid at a scene change (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
@@ -1990,6 +1991,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_wait_frames(1);
         s1st_sound(0xFE);
         s1st_sound_pump();
+        if (OPT(HQ_SELL)) HQS_LEAVE();                  /* (Sell from HQ storage: the pending sales paid, the leave window) */
         if (x002_flag_stub(0x119)) {
             x002_flag_clear_stub(0x119);
             s1st_load_flush();
