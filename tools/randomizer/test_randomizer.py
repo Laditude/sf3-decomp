@@ -1476,6 +1476,29 @@ class MakePack(unittest.TestCase):
             subs = [v for k, v in sorted(makepack.sub_models(d, t, ids[name], tier).items())]
             self.assertEqual(rigs.whip_tail(rigs.body_survey(subs[0], subs[1:])), set())
 
+    def test_rig_centred_arms(self):
+        """15 Dec 2026 (the centred-arm review, Work/runs/agents/2026-12-15_centred_arms_review.md): a lone piece on the
+        middle is no arm. Gracia's P1 hair was her right arm (her builds put it on the rig's right forearm, her right arm
+        in its chest); Robby's back plates were his. Now both right arms mirror the left at the shoulder. The kept rigs
+        (rigs.CENTRED_ARMS_KEPT) survey as before: Harold's rear piece his right hand until his question is answered"""
+        import makepack, cast, scenario, rigs
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        def surveyed(name, tier, kept=False):
+            subs = [v for k, v in sorted(makepack.sub_models(d, t, ids[name], tier).items())]
+            return rigs.body_survey(subs[0], subs[1:], kept)
+        for name in ('Gracia', 'Robby'):
+            r = surveyed(name, 1)
+            (xl, yl, _), (xr, yr, _) = r['points']['shoulder left'], r['points']['shoulder right']
+            self.assertLess(xr, -0.05 * r['height'])                  # on the right, not the middle
+            self.assertAlmostEqual(yl, yr, delta=0.05 * r['height'])  # level with the left
+        g = surveyed('Gracia', 1)
+        self.assertNotIn('hair', [p['role'] for p in g['parts'] if p['side'] == 'right'])
+        self.assertIn('hair', [p['role'] for p in g['parts']])
+        self.assertIn('Harold:1:1', rigs.CENTRED_ARMS_KEPT)
+        self.assertEqual(surveyed('Harold', 1, True)['chains']['arms'], {'right': [3]})
+        self.assertEqual(surveyed('Harold', 1)['chains']['arms'], {})
+
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
         lattice's points on the disc face, symmetric, weighted between two faces; the textured face to the sides"""
