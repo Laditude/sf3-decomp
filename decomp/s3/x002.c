@@ -1511,8 +1511,10 @@ ORIG(0x0602D1A8) s32 x002_opening_task(void)
 #endif
 
 /* export 71: the opening: the movie player (0x1CC) to 0x06037000; unless the debug byte 0x060214D0 is set, movies
- * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 to VDP2 RAM, the opening task,
- * sound 39, the scene file loaded; the 0x120 bytes at 0x060FFCC0 kept across it. Returns 0 */
+ * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 (LOGO.SPR, the title's 320 x 224
+ * picture) to VDP1 RAM 0x25C30000, the opening task (which draws it), sound 39, the scene file loaded; the 0x120 bytes at
+ * 0x060FFCC0 kept across it. (OPT_FIX_TITLE_COLUMN) On S3's bank, each row's dot 0 takes dot 1's colour after the load:
+ * S3's picture has a mauve column 0. Returns 0 */
 ORIG(0x0602D1D0) s32 x002_opening(void)
 {
     u8 keep[0x120];
@@ -1543,6 +1545,11 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
     *(s32 *)0x06036654 = 1;
     *(u8 *)0x060214D0 = 0;
     s1st_load_file(0x191, 0x25C30000);
+    if (OPT(FIX_TITLE_COLUMN) && BANK_ACTIVE == BANK_S3) {     /* (options.h) S3's LOGO.SPR: dot 0 of each row as dot 1 */
+        u32 a;
+        for (a = 0x25C30000; a < 0x25C30000 + 224 * 640; a += 640)
+            MEM16(a) = MEM16(a + 2);
+    }
     s1st_task_add(0x0602D1A8, 0x100);
     s1st_sound(39);
     s1st_sound_pump();

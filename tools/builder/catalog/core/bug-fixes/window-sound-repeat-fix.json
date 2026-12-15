@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "window-sound-repeat-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 65,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_WINDOW_SOUND_REPEAT"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_WINDOW_SOUND_REPEAT"
+  ],
+  "x-decided": "14 Dec 2026 (the owner, R5 playtest P18): \"When leaving a menu in the status screen, the sound repeats a few times.\" Round 105 (answers_105.md, verbatim): \"A)\". Option A: \"Yes, as a fix switch on in Definitive: a window sound already waiting in the queue is not queued again (a few bytes in 1ST).\" Measured first (r6runs, 14 Dec 2026): the original Scenario 3 disc does the same; FIX_SND_SLOT_LRU is not the cause.",
+  "x-built": "15 Dec 2026 (r6-snd): engine switch FIX_WINDOW_SOUND_REPEAT (decomp/include/options.h), 1ST s1st_sound (0x060128E8): the window sound (effect 0x203, which X003 queues for each window it opens or closes) is not queued while one is already waiting in the effect queue (the 8-entry ring at 0x060238A0 between its read index 0x06023878 and write index 0x0602387C). Other sounds are queued as before. Leaving a status page closes 6 windows and reopens 6 about 10 frames later: the original queued 12 window sounds and played 4 of them 33 ms apart; with the fix one is queued for the closing and one for the reopening. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four; the Saturn and the PC run the same code. Ticked wherever the other bug fixes are; off in Base Edition."
+}
