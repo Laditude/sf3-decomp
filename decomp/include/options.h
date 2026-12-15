@@ -448,8 +448,8 @@
  * queued reads 1ST's load job (s1st_load_job 0x06011CA0) finishes the one record and starts the next in the same pass, but GFS sends the next
  * file's CD command only in its next serve pass (s1st_load_job's first call, gfs_1A51C, one frame later), so a seek follows the last sector
  * 3 frames later (2 when the job's pass came before the sector). With the switch the job serves GFS once more right after it started a
- * read: the command goes out in that frame. Nothing else changes (the same reads, the same bytes, the same order; only earlier). Off,
- * 1ST is byte-identical. Catalog core/bug-fixes/load-turnaround.json */
+ * read: the command goes out in that frame. Nothing else changes (the same reads, the same bytes, the same order; only earlier). Not on the
+ * PC (no CD drive). Off, 1ST is byte-identical. Catalog core/bug-fixes/load-turnaround.json */
 #ifndef OPT_LOAD_TURNAROUND
 #define OPT_LOAD_TURNAROUND 0
 #endif

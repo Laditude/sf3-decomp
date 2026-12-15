@@ -1717,8 +1717,9 @@ static s32 emb_holds(void) __attribute__((section(".orig.0x0601293C"), noinline,
 #endif
 
 /* LOAD_TURNAROUND (options.h): GFS served once more right after a record's read was started, so the CD command goes out in the frame
- * the loader moved on and not in the next frame's pass (a read followed the last one's end by 3 frames, now 2) */
-#if OPT_LOAD_TURNAROUND
+ * the loader moved on and not in the next frame's pass (a read followed the last one's end by 3 frames, now 2). Not on the PC (no CD
+ * drive: its file layer has no turnaround to win; and a macro per arm is a compile-time block SF3PC's rt_switch cannot follow) */
+#if OPT_LOAD_TURNAROUND && !defined(PLATFORM_PC)
 #define LT_SERVE            gfs_1A51C(&out[0]);
 #else
 #define LT_SERVE
