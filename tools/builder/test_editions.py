@@ -81,6 +81,10 @@ assert r['name'] == 'Reference (Scenario 3)' and r['developer'] and r['recipe'] 
 assert not any(x.get('skip_steps') for x in it.values())
 assert 'skipsStep' not in open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read() and 'skipsStep' not in open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
 assert "['enhanced', 'ui.config.b_enhanced'" in open(os.path.join(HERE, 'static', 'js', 'build', 'config.js'), encoding='utf-8').read()
+# (R7, the owner, 15 Dec 2026) the steps are Link > Config > Review > Build on every card (the Saturn's Test-play after); Mods is a page the Config step opens
+_vw = open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
+assert "const STEP_ORDER = ['link', 'config', 'review', 'build', 'play'];" in _vw and "s.id !== 'play')" in _vw and "mount: mountMods, of: 'config' }" in _vw
+assert "onclick: () => goStep('mods') }, icon('box'), t('ui.common.mods'))" in _vw and "goStep('config') }, icon('sliders'), t('ui.steps.back_to_config'))" in _vw
 
 # ---- ED1: Base on PC; OS1R: the step.launch point; CFG game flag is the Saturn flag only
 st=open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read()

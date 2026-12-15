@@ -2884,7 +2884,7 @@ ui.patch.the_template_the_mods_and_their	The template, the mods and their option
 ui.patch.write_the_new_image	Write the new image
 ui.pause.a_warning_to_know_about	A warning to know about
 ui.pause.back_to_mods	Back to mods
-ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it in the Mods step. Tick it there to bring it back.
+ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it on the Mods page. Tick it there to bring it back.
 ui.pause.build_without_name	Build without {name}
 ui.pause.change_target_target	Change target: {target}
 ui.pause.from_the_build_s_target_or	From the build's target or template
@@ -2997,6 +2997,7 @@ ui.settings.untested	(untested)
 ui.settings.untested_2	Untested
 ui.settings.used_to_test_play_the_images	Used to test-play the images you build
 ui.settings.which_emulator	Which emulator
+ui.steps.back_to_config	Back to Config
 ui.steps.build_the_image	Build the Image
 ui.steps.config	Config
 ui.steps.config_title	Config
@@ -3032,7 +3033,7 @@ ui.summary.known_issues_count_original_bugs_mods_one	Known issues: {count} origi
 ui.summary.known_no_fix_built_yet	Known, no fix built yet
 ui.summary.none_known	None known.
 ui.summary.none_this_template_keeps_the_original	None: this template keeps the original game.
-ui.summary.none_yet_tick_mods_in_the	None yet: tick mods in the Mods step.
+ui.summary.none_yet_tick_mods_in_the	None yet: tick mods on the Config step or the Mods page.
 ui.summary.not_known_yet	not known yet
 ui.summary.of_max	of {max}
 ui.summary.on_a_real_saturn	On a real Saturn

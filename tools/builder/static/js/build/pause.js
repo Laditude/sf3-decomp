@@ -35,7 +35,7 @@ function where(m) {
   return t('ui.pause.section_section_package_note', { section: m.section || cat[0] || '-', package_note: (cat.length > 1 ? t('ui.pause.package_package', { package: cat.slice(1).join(' / ') }) : t('ui.pause.no_package')) });
 }
 
-// Resolves 'go' (nothing left that pauses), 'back' (to the Mods step) or 'cancel' (closed). Plans again after each fix.
+// Resolves 'go' (nothing left that pauses), 'back' (to the Mods page) or 'cancel' (closed). Plans again after each fix.
 export function pauseForWarnings(plan) {
   return new Promise(resolve => {
     let settled = false;
@@ -89,7 +89,7 @@ export function pauseForWarnings(plan) {
   });
 }
 
-// true when the build may start. Goes to the Mods step when the player chooses to.
+// true when the build may start. Goes to the Mods page when the player chooses to.
 export async function clearToBuild() {
   const plan = store.currentPlan();
   if (!plan) return false;

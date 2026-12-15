@@ -128,7 +128,7 @@ st, a = req('POST', '/api/job/cancel', {})
 assert st == 200
 
 # pcapp's state: GET /api/pc/state and POST /api/pc/open-install carry `installed`; /api/state's platforms.pc follows it (Next on a PC card:
-# false goes to Install, true to Mods, in static/js/build/view.js)
+# false goes to Install, true to Config (step 2 since R7, 15 Dec 2026), in static/js/build/view.js)
 st, a = req('GET', '/api/pc/state')
 assert st == 200 and a['installed'] is False and a['install'] is None
 assert req('POST', '/api/pc/open-install', {'installed': True}) == (200, {'installed': True, 'install': None})
