@@ -124,8 +124,13 @@ def pad_changes(h, snap, tables=None):
     out = []
     for (at, n, rec, n0), (_, was) in zip(tables or PAD_TABLES, snap):
         now = h.read(at, n)
+        # (15 Dec 2026, jobs cp552_s3p scene 1 and cp552_s1r scene 5: +1 0xC5-0xC7 -> 0x7F in all 231 / 228 records) X014's
+        # export 13 x014_model_attr (0x06096200, x014_attr_cb 0x06096174): an effect gives every polygon of a model the same
+        # attributes (+0, +1, +2..+5, +10, and the colour +6 unless 0x7FFF; here Gouraud off). A byte the same in every
+        # record afterwards is that rewrite, the game's own
+        uniform = {k for k in range(rec) if len({now[r * rec + k] for r in range(n // rec)}) == 1} if rec else set()
         for k in range(n):
-            if now[k] != was[k] and not (rec and k % rec in (2, 3, 4, 5, 8, 9)):
+            if now[k] != was[k] and not (rec and (k % rec in (2, 3, 4, 5, 8, 9) or k % rec in uniform)):
                 out.append((at + k, was[k], now[k]))
         if rec and n0 is not None and n // rec > n0 + 1:
             first = now[n0 * rec:(n0 + 1) * rec]
