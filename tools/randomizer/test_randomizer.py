@@ -1387,6 +1387,19 @@ class MakePack(unittest.TestCase):
         self.assertEqual(rs['weapon_forearm']['cut'], 3.25)            # Hera's wrist, as on her own
         ys = [p[1] for p in M.parts[M.weapon_part][0]]
         self.assertLess(abs(min(ys) - (el[1] - 0.6)), 0.2)             # the cestus begins 0.6 above the elbow, as on Hera
+        # Hera's Cestus goes on another character whole (the owner, 15 Dec): Synbios' right forearm left out, her
+        # weapon list as it is; Kahn's is cut at the wrist, the character's forearm above his fist (27 Nov)
+        import weaponmodel as wm, x8model
+        from weaponanim import chunk
+        self.assertEqual((wm.forearm_of({'name': 'Hera'}), wm.forearm_of({'name': 'Kahn'})), ('whole', 'cut'))
+        syn = makepack.sub_models(d, t, ids['Synbios'], 0)[0]; rs = rigs.survey(syn, gear=set())
+        host, hrig = wm.prepare_rig(hera, rigs.survey(hera))
+        pl = wm.plan(syn, rs, host, hrig, forearm='whole')
+        out, rep = wm.build(syn, rs, host, hrig, pl)
+        self.assertEqual(rep['problems'], [])
+        W = lambda b: [len(p['polys']) for p in x8model.mesh_read(chunk(b, 2))['lists'][1]]
+        self.assertEqual(W(out), W(hera))
+        self.assertNotEqual(W(wm.build(syn, rs, host, hrig, wm.plan(syn, rs, host, hrig, forearm='cut'))[0]), W(hera))
 
     def test_rig_hands_shield_pelvis(self):
         """15 Dec 2026 (docs/WEAPON_MODELS.md): a fist cut to each weapon's grip is the body's, not weapon gear

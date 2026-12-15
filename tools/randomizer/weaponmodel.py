@@ -118,10 +118,24 @@ def _chunk_of(d, i):
     return d[c['off']:c['off'] + c['size']]
 
 
-def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
-    """-> {assign: {host part: [donor parts]}, fold: [host parts], keep: [host parts], notes}. The survey marks each
-    model's weapon gear ("gear": parts that change between its character's weapon slots, held): the rig's stays,
-    the character's is left out (its bow is not the new weapon)"""
+# rig characters whose forearm weapon goes on another character whole, the character's forearm on that side left out
+# (the owner, 15 Dec 2026: Hera's Cestus is a leather sleeve and a glove 3.1 long; cut at the wrist, Synbios' forearm
+# and the glove read as two forearms). Kahn's are cut at the wrist, the character's forearm above his fist (the
+# owner's way for David and Produn on Kahn, 27 Nov)
+WHOLE_FOREARM = ('Hera',)
+
+
+def forearm_of(host_e):
+    """'whole' or 'cut': how a rig's forearm weapon goes on another character (WHOLE_FOREARM)"""
+    return 'whole' if host_e.get('name') in WHOLE_FOREARM else 'cut'
+
+
+def plan(donor, drig, host, hrig, host_others=(), keep_gear=True, forearm='cut'):
+    """-> {assign: {host part: [donor parts]}, fold: [host parts], keep: [host parts], forearm, notes}. The survey
+    marks each model's weapon gear ("gear": parts that change between its character's weapon slots, held): the
+    rig's stays, the character's is left out (its bow is not the new weapon). forearm (a rig whose forearm and fist
+    are its weapon): 'cut' the weapon at the wrist, the character's forearm above its fist; 'whole' the weapon as it
+    is, the character's forearm there left out (forearm_of)"""
     notes = []
     if group(drig) != group(hrig) or drig['family'] == 'other':
         raise ValueError(f'a {group(drig)} character on a {group(hrig)} rig: not offered')
@@ -157,8 +171,10 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     # weapon's fist (build: weapon_forearm), its hand there and their extras left out
     wf = (hrig.get('weapon_forearm') or {}).get('side')
     on_wf = lambda role, side: wf and side == wf and base_role(role) in ('forearm', 'hand')
-    if wf: notes.append(f'its {wf} forearm goes in with the rig\'s fist (the rig\'s {wf} forearm is its weapon); '
-                        f'its {wf} hand left out')
+    if wf and forearm == 'whole':
+        notes.append(f'its {wf} forearm and hand left out (the rig\'s {wf} forearm and fist are its weapon, kept whole)')
+    elif wf: notes.append(f'its {wf} forearm goes in with the rig\'s fist (the rig\'s {wf} forearm is its weapon); '
+                          f'its {wf} hand left out')
     for k, dp in dmain.items():
         if k in hmain: continue
         role, side = k
@@ -215,7 +231,7 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
         else: fold.append(i)
     store = [p['part'] for p in hparts if p.get('ammo') and p['part'] not in assign]
     if store and keep_gear: notes.append(f'the rig\'s store kept (part {", ".join(map(str, store))}: its shot draws from it)')
-    return dict(assign=assign, fold=fold, keep=keep, family=hrig['family'], notes=notes)
+    return dict(assign=assign, fold=fold, keep=keep, family=hrig['family'], forearm=forearm, notes=notes)
 
 
 def _rotation(u, v):
@@ -478,7 +494,8 @@ def build(donor, drig, host, hrig, pl, joints=True):
         drig, jrep['character_joints'] = jointfit.joints(donor, drig, mirror=True)
         hrig, jrep['rig_joints'] = jointfit.joints(host, hrig)
     xf_of = _transform(drig, hrig)
-    if hrig.get('weapon_forearm'): host = weapon_forearm(host, donor, drig, hrig, xf_of)   # before the fitting
+    if hrig.get('weapon_forearm') and pl.get('forearm', 'cut') == 'cut':                    # before the fitting
+        host = weapon_forearm(host, donor, drig, hrig, xf_of)
     fold, folded = list(pl['fold']), []
     hparts = {p['part']: p for p in hrig['parts']}
     wpn = next((p for p in hrig['parts'] if p['role'] == 'weapon'), None)
@@ -593,7 +610,7 @@ def generate(disc, t, R, name, tier, rig_key):
             if e.get('name') == host_e['name'] and e.get('tier') == host_e['tier'] and k != rig_key:
                 others.append(rigs.model_of(disc, t, e))
     host, hrig = prepare_rig(host, host_e['rig'])
-    pl = plan(donor, me['rig'], host, hrig, others)
+    pl = plan(donor, me['rig'], host, hrig, others, forearm=forearm_of(host_e))
     out, rep = build(donor, me['rig'], host, hrig, pl)
     rep.update(plan_notes=pl['notes'], rig=rig_key, specials=host_e['specials'])
     return out, rep
