@@ -853,6 +853,18 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   returns 0x102 in r0. S2's X033 slot 6 sets the same S1 defaults (not 0x45E, 0x52D); the PD's is
   S3's. The questionnaire's effects (0x0605F3AE-0x0605F9C8; S1 part up to 0x0605F741, then
   +0x102 = 2 for the S2 part): `NEW_GAME.md`, `campaign.json` Medion's quiz.
+  (code + Beetle, 15 Dec 2026) **In the Synchronology** S3's room calls slot 6 too, and its shared outcomes (the
+  Synchronology's `shared_flags`) are one set for every bank, so the presets were true from S1's first scene: measured 1 in
+  every switch state 1-13 of a run from power-on. Each has a setter in S1's or S2's own play: 0x412 X1BTL102 (unit 0x8E
+  falls; its line 0x9A2 is shown only while 0x412 is clear), 0x420 X1TWN08B / X1TWN108 (a Yes), 0x423-0x427 X1BTL108
+  (units 0x92-0x96 fall), 0x42A X1BTL115 (Garzel's Yes / No, through 0x0602A09C / 0x0602A0A8), 0x489 X1BTL118, 0x52D
+  X1BTL127, 0x88A-0x88E S2's X1BTL216, 0x8DA S2's X1SAR_C5 (36 joined by 0x412). x033.c leaves them all to play there;
+  the clears, the joins (bank_new_game clears the nibbles at its S2 start) and the flags not shared (S3's bank) stay.
+  The owner's own Scenario 1 save (Work/saves, "Sc1 COMPLETE", SFORCE31_01) holds 0x412, 0x423-0x427, 0x42A, 0x489 and
+  0x52D clear and 0x420 set: play leaves them as it went, not as the presets. Measured with the change (a run from
+  power-on to switch 16, the run's forced wins SYNTHETIC): every one 0 at S1's first scene; 0x412 set in S1's battle 2
+  (X1BTL102) by its own hook, which showed line 0x9A2 after the forced win (before the change the run went on to 0x9A8);
+  0x423-0x427 set in X1BTL108; the rest still 0 at switch 16.
 - (verified 14 Oct 2026) **Voice clips:** X039 slot 0 (0x060C0100: r4 file id, r5 sector offset into
   it) streams a PCM clip; slot 2 (0x060C0350) waits for its end, frame by frame while byte 0x06024600
   (the CD is streaming; 1ST's CD queue stands aside meanwhile) is set. S1 scenes X1MARO_H, X1OBHONJ,
