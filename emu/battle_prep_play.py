@@ -890,6 +890,9 @@ TOP_Y = -1                                         # rounds 50-51: the name row;
 ROW_Y = tuple(14 + 13 * k for k in range(4))
 ICON_Y = lambda r: 28 + 26 * r                     # BPS25: no headings, the two icon rows' centres
 L_VALUE, R_VALUE = 62, 130
+# the level label (bprep.c's LV_LOW): "Lv", or "L" with FIX_LEVEL_LABEL (0d1381ae, 5 Dec: every level label reads L);
+# run() sets it from the image's switches
+LV_LABEL = 'Lv'
 STAT_AT = ((0x85, R_VALUE, ROW_Y[0]), (0x86, R_VALUE, ROW_Y[1]), (0x87, R_VALUE, ROW_Y[2]), (0x88, L_VALUE, ROW_Y[2]),
            (0x89, R_VALUE, ROW_Y[3]))
 STAT_NAMES = ('ATK', 'DEF', 'AGL', 'MOV', 'LCK')
@@ -1060,7 +1063,7 @@ def mw_expect(txt, rec, stats=None):
     name = rec[:16].split(b'\0')[0]
     out += txt.place(txt.codes(0x137, 6, name), 4, TOP_Y)
     out += txt.place(txt.codes(0x19F + rec[0x78], 4), 92, TOP_Y)
-    out += txt.place([(ord(c), 6) for c in 'Lv'], 196, TOP_Y) + txt.right(str(lv), 232, TOP_Y, 6)
+    out += txt.place([(ord(c), 6) for c in LV_LABEL], 196, TOP_Y) + txt.right(str(lv), 232, TOP_Y, 6)
     out += txt.place([(ord(c), 14) for c in 'HP'], 8, r[0]) + txt.place([(ord(c), 14) for c in 'MP'], 8, r[1])
     for msg, x, y in ((0xA0, 8, r[2]), (0xA1, 8, r[3]), (0x81, 70, r[0]), (0x82, 70, r[1]), (0x9F, 70, r[2]), (0xA2, 70, r[3])):
         out += txt.place(txt.codes(msg, 14), x, y)
@@ -1486,6 +1489,8 @@ def run(a):
     marks, pre = {}, {}
     fb = None if not a.bprep else bprep_file(a.bprep)
     ra = 'RESERVES_ALWAYS' in image_switches(a.image)
+    global LV_LABEL
+    LV_LABEL = 'L' if 'FIX_LEVEL_LABEL' in image_switches(a.image) else 'Lv'
 
     class Loaded(Exception): pass
 
