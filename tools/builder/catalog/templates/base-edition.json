@@ -115,7 +115,8 @@
     "elbesems-light",
     "faster-auto-cursor",
     "colour-blind-colours",
-    "death-fade"
+    "death-fade",
+    "text-hold-advance"
   ],
   "includes": [],
   "defaults": [

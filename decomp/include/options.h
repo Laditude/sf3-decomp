@@ -1920,6 +1920,17 @@
 #ifndef OPT_QUIET_TEXT_CLICK
 #define OPT_QUIET_TEXT_CLICK 0
 #endif
+
+/* X003 0x060379D8 (x003_task, the writer: a message's wait for the button, codes 1 and 2): with a button held (0x060214AC &
+ * 0xFF8) a finished page moves on in the first call that finds it complete. The original counts the stream's rec[4] up
+ * while the button is held and moves on only past 19 (20 calls of the task, which runs every other V-blank: 38-40 V-blanks a
+ * page, measured on the original Japanese S3, R6's Saturn image and the R5/R6 PC programs, P30); a tap moves it on at once
+ * (no button: rec[4] = 20, so the next call with the button passes), unchanged. Yes/No questions, the writers' pauses
+ * (codes 4-6) and every other wait unchanged. The owner, 15 Dec 2026, sheet P30: "B) - and don't have these ticked in
+ * base." Catalog text-hold-advance (Quality of life; not ticked in the Base edition). OPT(): a runtime flag on the PC */
+#ifndef OPT_TEXT_HOLD_ADVANCE
+#define OPT_TEXT_HOLD_ADVANCE 0
+#endif
 #if OPT_QUIET_WALCURAY < 0 || OPT_QUIET_WALCURAY > 5
 #error "OPT_QUIET_WALCURAY is 0 (off) or 1 + the volume in quarters: 1 0 %, 2 25 %, 3 50 %, 4 75 %, 5 100 %"
 #endif

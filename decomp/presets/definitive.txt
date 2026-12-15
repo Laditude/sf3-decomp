@@ -71,6 +71,9 @@ MAGIC_RANGE_DISPLAY
 COLOURED_FRIENDSHIPS
 BARREL_SPECIALS
 DOOR_B
+# Hold to Advance Messages (catalog text-hold-advance, Quality of life: on in the Definitive and Enhanced, not ticked in Base;
+# the owner, 15 Dec 2026, P30 "B)")
+TEXT_HOLD_ADVANCE
 FIX_PRISON_GLITCH
 # the retail debug code left out (the user, 23 Nov 2026, round 22: a Tweak, Retail debug mode, keeps it; catalog off_switches)
 STRIP_DEBUG
