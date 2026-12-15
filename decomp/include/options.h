@@ -2083,8 +2083,9 @@
  * bookcase windows' frames take 40 of X003's 256 elements (one a letter, a frame part or an icon), and a long page needs more
  * than the 216 left: x003_elem_alloc found none and the page's last letters were lost (measured with the owner's save
  * SFORCE33_03, emu/bookcase_play.py: Synbios's text its last '.', Rainbloods's list "ds"; 2 of 103 pages with the expanded
- * bookcase, 4 without). With the switch X025 calls three functions in X039 (x039_bcp_lend / _clear / _restore, resident wherever
- * X025 runs; X025's own room could not hold them) that move the frame parts' records out of the pool, over X025's source table
+ * bookcase, 4 without). With the switch X025 lends (bcp_lend, its own code since 15 Dec 2026, hqs9; X039's x039_bcp_lend until
+ * then) and calls two functions in X039 (x039_bcp_clear / _restore, resident wherever X025 runs; X025's own room could not hold
+ * them) that move the frame parts' records out of the pool, over X025's source table
  * (dead once copied), while the bookcase is open; their 40 elements are lent by X003's own empty-list fallback only where a
  * letter would have been lost, and put back before the windows close, so every other letter, and the free list after the
  * bookcase, is the original's (decomp/s3/x025.c, "Bookcase pool fix"). X003 unchanged. docs/ENGINE_NOTES.md "X003's pool".
@@ -2243,7 +2244,7 @@
  * at 999,999); Yes takes one copy out of the depot (X002 export 75), puts a rare item (row +3 bit 4) into the deals as a shop sale does
  * (export 50) and adds the price to a pending total with the shop's sale sound 0x276; No changes nothing. The total is paid into the gold
  * (0-999,999) at the next scene change, with a window "Items sold: (n) gold." (round 94 HQS1, round 96 HQS2 A: decomp/include/hq_sell.h,
- * X002 x002_main, X039's pins). An item worth nothing (a
+ * X002 x002_main, X039's pin x039_hq_leave; the add inline in X026 since 15 Dec 2026, hqs9). An item worth nothing (a
  * price of 0: key items, the Unicorn Horns ...) is refused with the shared line hq_no_sale. The deposit's lists (a member's
  * hands and bag) don't take X. Catalog features/quality-of-life/hq-sell */
 #ifndef OPT_HQ_SELL

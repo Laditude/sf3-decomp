@@ -43,7 +43,9 @@ HQS_INL void hqs_set(u32 v)
 }
 
 /* x026's hq_sell: PRICE (the shop's rule) put on the pending total; when it would pass 65,535 the total waiting is paid first.
- * X039's pin x039_hq_add (X026 has no room for it inline); the PC calls it directly */
+ * Inline in X026's x026_withdraw (hq_sell), as on the PC (15 Dec 2026, hqs9: until then X039's pin x039_hq_add, 68 bytes, at
+ * 0x060C282C and briefly 0x060C0D04; the all-in-one's relinked X039 was 78 bytes over with the bookcase pool fix as well, and
+ * X026 has 898 bytes free in the relinked builds) */
 HQS_INL void hqs_add_body(u8 *gs, u32 price)
 {
     u32 t = hqs_get();
@@ -54,13 +56,7 @@ HQS_INL void hqs_add_body(u8 *gs, u32 price)
     hqs_set(t + price);
 }
 
-#define HQS_AT_ADD          0x060C0D04                      /* X039's x039_hq_add (a pin in tools/decomp/x039_map.json; 0x060C282C
-                                                             * until 15 Dec 2026, hqs9: main's bookcase pool fix holds it) */
-#ifdef PLATFORM_PC
 #define hqs_add(gs, price)  hqs_add_body(gs, price)
-#else
-#define hqs_add(gs, price)  CALLF(HQS_AT_ADD, void, (u8 *, u32))(gs, price)
-#endif
 
 /* ---- the leave routine (X039's pin; the PC calls it directly) ---------------------------------------------------------- */
 struct hqs_line {
