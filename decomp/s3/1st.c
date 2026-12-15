@@ -3184,7 +3184,8 @@ ORIG(0x06012FF8) s32 s1st_decompress(u32 src, u32 dst)
  * word (X008, X011, X017, X021, X023, X024, X026, X027, the battle preparation). S3's Confuse spell icon (BS_SPARKLE_SPELL; the item
  * icons' palette) unpacked from ITEM_CG.DAT at cg through the menus module's spell table (X021 / X011 data word 4, loaded wherever
  * an item icon is drawn) into a buffer on the stack, its top-left 8 x 8's drawn pixels laid over the icon's top left, after the
- * icon's own marks. An untempered word: nothing. In the dead tail of the sound library's sl_cmd10 (command 0x10, never called on
+ * icon's own marks, in gold (BS_SPARKLE_GILD: the owner's XI5, round 85; its silvery-blue entries 0x50-0x52 drawn as the game's gold
+ * 0x5A-0x5C). An untempered word: nothing. In the dead tail of the sound library's sl_cmd10 (command 0x10, never called on
  * S3; 0x06018D78: slot 360 bytes, its C 52; the original is one function with one rts, no word of any S3 module or scene file or
  * of the S1, S2 and PD originals points inside the slot) */
 HELPER(0x06018DB0)
@@ -3198,7 +3199,7 @@ ORIG(0x06018DB0) void s1st_bs_sparkle(u8 *buf, s32 item, u32 cg)
     s1st_decompress(((const u32 *)MEM32(0x06068030))[BS_SPARKLE_SPELL] + 0x12A48 + cg, (u32)spk);
     for (r = 0; r <= 7; r++, buf += 16, s += 16)
         for (c = 0; c <= 7; c++, buf++, s++)
-            if (*s) *buf = *s;
+            if (*s) *buf = BS_SPARKLE_GILD(*s);
 }
 #endif
 

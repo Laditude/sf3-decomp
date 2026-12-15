@@ -221,6 +221,16 @@ def survey(d, head=None, gear=(), arm_cap=None):
                 e = min(range(1, n - 1), key=lambda j: abs(math.dist(tops[0], tops[j]) - math.dist(tops[j], tops[-1])))
                 names = (['shoulder'] if e >= 2 else []) + [None] * max(0, e - 2) + ['upper arm'] \
                     + ['forearm'] + [f'forearm {j}' for j in range(2, n - e)] + ['hand']
+                # the last two pieces SF3's two-piece hand: the back of the hand (from the wrist, at most half the
+                # forearm's length) and the fist starting inside it (Synbios', Julian's, Hagane's, Murasame's,
+                # Hazuki's, Spiriel's, Unoma's, Obright's left; 13 monsters'): "hand" and "hand 2", the wrist at the
+                # top of the first. As a second forearm piece (15 Dec 2026) a character's forearm ended at the fist
+                # and the rig's wrist bent below it: 1.6-1.8 apart over the attacks
+                if names[-2] and names[-2].startswith('forearm ') and n >= 4:
+                    lo, hi = box(pts_of([ch[-2]]))
+                    inside = all(lo[k] - 0.05 <= tops[-1][k] <= hi[k] + 0.05 for k in range(3))
+                    if inside and math.dist(tops[-2], tops[-1]) <= 0.5 * math.dist(tops[-3], tops[-2]):
+                        names[-2:] = ['hand', 'hand 2']
             elif sd == weapon_forearm:              # its forearm and hand are the weapon
                 names = ['shoulder', 'upper arm'] if n == 2 else ['upper arm']
             else:
@@ -243,8 +253,8 @@ def survey(d, head=None, gear=(), arm_cap=None):
         region_role = {'head': 'hair', 'neck': 'hair', 'chest': 'back', 'waist': 'back', 'pelvis': 'hips', 'horse': 'tail',
                        'shoulder': 'arm extra', 'upper arm': 'arm extra', 'forearm': 'arm extra', 'hand': 'arm extra',
                        'thigh': 'leg extra', 'shin': 'leg extra', 'foot': 'leg extra'}
-        region_role.update({n: ('arm extra' if n.startswith('forearm') else 'leg extra') for n in mainb.values()
-                            if n.startswith(('forearm ', 'shin '))})
+        region_role.update({n: ('arm extra' if n.startswith(('forearm', 'hand')) else 'leg extra') for n in mainb.values()
+                            if n.startswith(('forearm ', 'shin ', 'hand '))})
         for i in body:
             b = owner.get(i)
             if b in main_part and main_part[b] == i: role[i] = mainb[b]; continue
@@ -257,6 +267,19 @@ def survey(d, head=None, gear=(), arm_cap=None):
                 cy, hy = centre_of(P[i][0])[1], box(P[hp][0])[1][1]
                 tall = box(P[i][0])[1][1] - box(P[i][0])[0][1] >= 0.6 * height
                 role[i] = 'other' if tall else 'hair' if cy < hy else 'hips' if cy > hy + 0.3 * (floor - hy) else 'back'
+        # a shield: a plate the size of a forearm or more (thin one way, broad the other two), of 12 polygons or more,
+        # on the forearm's bone or a branch of it (Synbios's, on his left forearm's bone 20 beside his wrist and fist;
+        # before his fists were known as his, 15 Dec 2026, the survey took it for his left hand): his own, not an arm
+        # extra to fit with the arm (weaponmodel.plan). The only one on the S3 disc: the plates of 3-9 polygons there
+        # are bow limbs (the Bow Knight's), a book or sleeves (the Sorcerer's, the High Priest's), Cerberus' paw
+        for i in body:
+            if role.get(i) != 'arm extra': continue
+            x = owner.get(i)
+            while x is not None and x not in mainb: x = parent.get(x)
+            if x is None or not mainb[x].startswith('forearm'): continue
+            (x0, y0, z0), (x1, y1, z1) = box(P[i][0]); dims = sorted((x1 - x0, y1 - y0, z1 - z0))
+            if dims[2] >= 0.12 * height and dims[0] <= 0.3 * dims[2] and dims[1] >= 0.5 * dims[2] and len(P[i][1]) >= 12:
+                role[i] = 'shield'
         for sd, ch in arm_chains.items():
             for b in (subtree(ch[0]) if ch else []):
                 for i in parts_of.get(b, []): side[i] = sd

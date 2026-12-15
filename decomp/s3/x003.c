@@ -1686,7 +1686,7 @@ s32 x003_wide_corners(u8 *cmd, s32 t);
 
 /* the task (priority 0x100, every frame): the three text streams (0x0603C160, 8 words: window, x, y, the code index
  * into TEXT_BUF, a counter, colour, +24, size) typed by their codes (0 the end: the window closed; 1, 2 wait for a
- * button, 1 with the arrow; 3 a new line; 4 sixty frames; 5, 6 up to 15 or 60 frames or a button; 7 the style reset;
+ * button, 1 with the arrow: a tap moves on at once, a held button after 20 calls, at once with TEXT_HOLD_ADVANCE; 3 a new line; 4 sixty frames; 5, 6 up to 15 or 60 frames or a button; 7 the style reset;
  * 8-10 colour, +24, size; 11, 12 the window's turn and scale; 14 x (twice: the second wins; with FIX_TEXT_CODE_14 y); 15 the window's
  * animation; 29 a random mouth; 30 the end, the window left to the next close-all; the rest characters, a few a frame
  * by the text speed *GS+0xFC, each setting the mouth). A stream whose window is opening or closing, or every other
@@ -1758,7 +1758,7 @@ ORIG(0x060379D8) void x003_task(void)
                     goto next;
                 }
                 rec[4] = rec[4] + 1;
-                if ((s32)rec[4] <= 19)
+                if (!OPT(TEXT_HOLD_ADVANCE) && (s32)rec[4] <= 19)   /* (options.h) held: the original's 20 calls a page, or at once */
                     goto next;
                 if (OPT(QUIET_TEXT_CLICK) != 1)     /* (options.h) the message window's click left out (1), or the windows' swish (2) */
                     s1st_sound(OPT(QUIET_TEXT_CLICK) ? 0x203 : 0x201);

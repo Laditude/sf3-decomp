@@ -300,7 +300,15 @@
 /* COMBAT_FAST_LOAD (the user's load-time priority, 30 Nov 2026; Work/runs/agents/2026-12-01_entryprof.md): X013's x013_action 0x06080B5C
  * (two) and x013_cast 0x06083D7C (one) leave out their s1st_frame_wait(1) calls (2 V each at 30 fps), which pace the command script's
  * building in the dark before X014's first command. Nothing runs in them but 1ST's frame jobs (the scene tasks are off, X013 queues no
- * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter. Off, X013 is byte-identical.
+ * read, no sound call); no fade length, song command or file read changes. A combat entry is 4-10 V shorter.
+ * Exit (3 Dec 2026, branch combat-exit-read-2): X014's cmd 9 (EXP, gold) starts X002 export 4 (the battle map and ITEM_CG into the CD buffer)
+ * from the message wait, as soon as X031's read has ended and nothing else loads (x014_message / x014_wait_ahead / x014_map_try), not after the
+ * script; a likely level-up (its animation read) starts it in x014_levelup before its last fade. The tail of x014_scene skips its own flush
+ * and prefetch while the map's load slot still has sectors left. Same reads, same files, same order, sooner; not on the PC.
+ * Off, X013 and X014 are byte-identical.
+ * 2 Dec 2026 (Work/runs/agents/2026-12-02_cexit_handover.md): also X006's Gouraud build x006_gouraud_build 0x0604716C (the map init after
+ * a combat: every cell's four corner colours) and x006_asin_dot 0x0604661C: the same bytes, a third to a half of the instructions
+ * (corners read only for the points the cache lacks, no -1 fill, the integer root of 1ST's sqrtfx done in line for 0-0x10000). Off, X006 is byte-identical.
  * Second part (2 Dec 2026, branch combat-entry-cpu, Work/runs/agents/2026-12-02_centry_handover.md): the scene set-up's CPU time (stretch C), the same
  * bytes made faster in four 1ST routines: sgl_recip_table 0x0600DFEC (x014_vdp2_init's 32,768 words; 13,483 of the 16,382 divisions replaced by a
  * carried remainder, exact), fs_cpu_copy 0x0601D7D0 (the loader's copy, four words a pass), s1st_tex_alloc 0x060138C4's walk along the occupied
@@ -421,6 +429,19 @@
  * "Scene re-reads skipped". Off, 1ST is byte-identical. Catalog core/quality-of-life/scene-reread-skip.json */
 #ifndef OPT_SCENE_REREAD_SKIP
 #define OPT_SCENE_REREAD_SKIP 0
+#endif
+
+/* BANK_READ_SKIP (the user, 1 Dec 2026: load times first; Work/runs/agents/2026-12-02_reads_brief.md task 1): the scenario layer's boot
+ * (bank_reset, the all-in-one) read the S3 bank file twice, its head (the resident part, 3 sectors into the layer's buffer) and then its
+ * directory table (8 sectors into GFS's table), and 1ST's table already held that very table (the root's records, which the table baked
+ * into the file is made from). With the switch the layer's own file (_BANKL.BIN, whose .bss the file carries as zeros) has the head in the
+ * place of the buffer (the builder, tools/decomp/banks_build.py bank_prefill, after the bank file's table is baked) and bank_reset's block
+ * load (a) does not read the head when the buffer holds this bank's block, (b) does not read the table when GFS holds the root's and the bank's
+ * is the root's (bank_dir_now 0, the bank's dir 0): two reads fewer at every power-on and title return (about 20 V-blanks). Any other load
+ * (a switch into a bank, a save read) reads as before. Only the layer's build reads it. docs/ENGINE_NOTES.md "Boot reads of the all-in-one".
+ * Off, the layer is byte-identical. Catalog core/bug-fixes/bank-read-skip.json */
+#ifndef OPT_BANK_READ_SKIP
+#define OPT_BANK_READ_SKIP 0
 #endif
 
 /* NEW_ATTACK_TARGETING (the user, 23 Nov 2026, Core > Framework; phase 1 = Artillery ranges 4 and 5; Work/runs/agents/2026-12-01_natgt_plan.md):
@@ -965,7 +986,7 @@
  * purchase price + 1/2 of its material's) and Temper (the owner's round 88 BS5 shortcut, 4 Dec 2026: a weapon S3's shops sell, attack rank 1-3,
  * for 3/4 of its purchase price: blacksmith.h's mark, item word bit 12, makes X002's recompute take it one attack rank up;
  * X002's unused rank-S row of the attack bonus becomes {0, 6, 12, 21}; every screen that draws an item icon from its word lays the Confuse spell
- * icon's sparkle over a tempered one's (1ST's HELPER s1st_bs_sparkle 0x06018DB0, round 93 BS16; names in the default colour); X023's repair keeps
+ * icon's sparkle over a tempered one's (1ST's HELPER s1st_bs_sparkle 0x06018DB0, round 93 BS16; names in the default colour), in gold (round 85 XI5); X023's repair keeps
  * the mark; X014's and X044's metal tests mask the kind). The labels are the shared lines
  * data/text/shared_lines.csv puts at ids 0x81D-0x820 of every text bank. S3's blacksmith scenes only; S1 and S2 keep their own forge code. Catalog blacksmith */
 #ifndef OPT_BLACKSMITH
@@ -1898,6 +1919,17 @@
  * 1 silent; 2 (the owner, 12 Dec 2026: "or replaces it with the 'swish' sound") effect 0x203, a window opening or closing */
 #ifndef OPT_QUIET_TEXT_CLICK
 #define OPT_QUIET_TEXT_CLICK 0
+#endif
+
+/* X003 0x060379D8 (x003_task, the writer: a message's wait for the button, codes 1 and 2): with a button held (0x060214AC &
+ * 0xFF8) a finished page moves on in the first call that finds it complete. The original counts the stream's rec[4] up
+ * while the button is held and moves on only past 19 (20 calls of the task, which runs every other V-blank: 38-40 V-blanks a
+ * page, measured on the original Japanese S3, R6's Saturn image and the R5/R6 PC programs, P30); a tap moves it on at once
+ * (no button: rec[4] = 20, so the next call with the button passes), unchanged. Yes/No questions, the writers' pauses
+ * (codes 4-6) and every other wait unchanged. The owner, 15 Dec 2026, sheet P30: "B) - and don't have these ticked in
+ * base." Catalog text-hold-advance (Quality of life; not ticked in the Base edition). OPT(): a runtime flag on the PC */
+#ifndef OPT_TEXT_HOLD_ADVANCE
+#define OPT_TEXT_HOLD_ADVANCE 0
 #endif
 #if OPT_QUIET_WALCURAY < 0 || OPT_QUIET_WALCURAY > 5
 #error "OPT_QUIET_WALCURAY is 0 (off) or 1 + the volume in quarters: 1 0 %, 2 25 %, 3 50 %, 4 75 %, 5 100 %"

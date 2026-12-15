@@ -1,4 +1,4 @@
-// A mod's Options (its `settings` in the manifest): the form the Mods step's details panel and any other view shows.
+// A mod's Options (its `settings` in the manifest): the form the Mods page's details panel and any other view shows.
 
 import { h, icon } from '../dom.js';
 import { store } from '../store.js';

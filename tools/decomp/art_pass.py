@@ -34,7 +34,9 @@ Nothing from the discs is here: ids, slot numbers and names only; the bytes come
   S2's 0x0B's stats and S2's Royal Guard map sprite (X1BTL63's set); X8PC805 (white armour, red sword) is S1's 0x69,
   Spiriel's troops (S1 battles 13 and 14), the same file on S2, S3 and the PD (the review's "White Lord (right)"); S1's
   0x0B is an unused placeholder (level 0, no battle, a 6-byte model file) whose map sprite (0xD3) is the Royal Guard's
-  plumed knight; S3's X8PC904 is S3's X8PC798 byte for byte (0x62 Brute's).
+  plumed knight; S3's X8PC904 is S3's X8PC798 byte for byte (0x62 Brute's). The PD Standalone (its `image`, SCEN 'PD'; the
+  owner's round 44 "1 - yes / 2 - yes", DECISIONS: "the PD Standalone also calls 0x69 'White Lord'", O132): 0x69 White Lord
+  as S1's (its banks are the port's, the monster names at 0x648 + id; no PD battle places 0x69, so the name shows nowhere yet).
 """
 import os, sys, struct, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,6 +64,7 @@ SPRITES = {'S2': (0xAB,)}                                 # Hermit Crab (sprite 
 NAMES = {
     'S3': {0x0B: ('White Knight', 'Royal Guard'), 0xCC: ('Scissor Crab', 'Brute')},
     'S1': {0x0B: ('White Knight', 'Royal Guard'), 0x69: ('White Knight', 'White Lord')},
+    'PD': {0x69: ('White Knight', 'White Lord')},
 }
 MONSTER_NAMES = 0x648
 PREFIX = {'S1': '_SA', 'S2': '_2A'}

@@ -73,7 +73,11 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
   weapon. Such an arm (two pieces or fewer, fewer than the other arm, the weapon's bone below it with no pieces of its
   own) is an upper arm; its **elbow** is the weapon's mount and its **wrist** a seam of the weapon nearest its middle
   (where a piece of its own starts: Kahn's glove fist at 3.8 of 7.4; or a ring of eight points or more: his cestus,
-  forearm meeting fist at 4.25 of 8.65), the rig's `weapon_forearm` {side, cut, axis}. When the heaviest chains find
+  forearm meeting fist at 4.25 of 8.65), the rig's `weapon_forearm` {side, cut, axis}. The fitting
+  (jointfit.joints) moves that elbow to the mount bone's turning point from its keys (15 Dec 2026): the mount is at
+  the elbow on Hera's and Kahn's (0.12, 0.25 off) but 3.84 down Frank's forearm, his glove reaching up past it to the
+  elbow; fitted at the mount, a character's upper arm ran down to it and the weapon swung 1.6-1.8 clear of the upper
+  arm in the attack (0.55 at the turning point; Frank's own glove 0.73). When the heaviest chains find
   fewer than two arms, each arm's side is taken by its top piece instead of its whole box, if the two mirror each
   other; there an arm stops at a piece lying apart and across the body. Kahn's left hand carries two pieces lying by
   his right shoulder at rest: by the box his left arm read as his right and his striking arm was lost (David and
@@ -81,6 +85,16 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
 - **Extras**: every other part, by the main bone it hangs from: hair (head, neck), back (chest, waist: capes,
   quivers), hips (pelvis: skirts, belts), tail (horse), arm and leg extras; a part hanging from no main bone (Kate's
   skirt pieces under a bone of their own) by its height.
+- **A two-piece hand** (15 Dec 2026): an arm's last two pieces are SF3's usual hand when the second starts inside the
+  first and the first is at most half the forearm's length (from top to top): the back of the hand from the wrist
+  ("hand") and the fist ("hand 2"), the wrist at the top of the first. Synbios', Julian's, Hagane's, Murasame's,
+  Hazuki's, Spiriel's, Unoma's, Obright's left, 13 monsters'; Gracia's, Pappets' and Thousand's second forearm
+  pieces are no hand. Read as a second forearm piece, a character's forearm ended at the fist while the rig's wrist
+  bent above it: 1.6-1.8 apart over the attacks. The fist moves 0.4-0.8 against the back of the hand at most.
+- **Shield**: a plate the size of a forearm or more (thin one way, broad the other two) of 12 polygons or more, on the
+  forearm's bone or a branch of it: Synbios's, the only one on the S3 disc (15 Dec 2026; until his fists were known
+  as his, the arm's chain ran into it and it was read as his left hand). The plates of 3-9 polygons on forearms are
+  bow limbs (the Bow Knight's), sleeves or a book (the Sorcerer's, the High Priest's), Cerberus' paw: arm extras.
 - **Points** (x, y, z at rest): head top, centre and bottom (neck); chest top, centre, bottom; waist; pelvis;
   shoulders, elbows, second elbows, wrists (each arm piece's top end); hips, knees, second knees, ankles per leg (a
   centaur's four: "hip front left"; a leg's top is its hip whatever its piece is called); a centaur's horse halves'
@@ -105,7 +119,16 @@ or from no body bone (Kate's bow limbs, which her crossbow slot lacks; her flyin
 What changes on the back or hips is the body's (Kate's quiver), except on a model that holds nothing and has no
 weapon part: its weapon is its back (Zero's, Eldar's, Fynnding's Wing slot: the wings). Found from a first survey
 whose arms stop at three pieces, so a bow in the hand isn't read as more arm; a model whose first survey places
-nothing, or whose "gear" would be most of it (Rogan's third slot), has none.
+nothing, or whose "gear" would be most of it (Rogan's third slot), has none. **A part reshaped, not missing**, is the
+body's (`rigs.reshaped`, 15 Dec 2026): where every other slot has a part at the same place and of the same size
+(centres within 0.03 of the height, each side within 30%), it is the body cut again per weapon, mostly a fist shaped
+to each grip. As gear those were left out of the body: Synbios fitted to another rig had no fists and his shield was
+taken for his left hand, and an arm short of its fist ended a piece early, every joint read one up (Hayward's right
+arm: his shoulder cap, upper arm and forearm read as upper arm, forearm and hand; Edmund's, Honesty's, Masqurin's,
+Syntesis' P2 arms both sides). Changed with it (`Work/rigs/rigs.json`, the one before kept as
+`rigs_2026-12-15_before_hands.json`): Synbios 12 sub-models, Julian 12, Grace 9 (her robe's pieces), Obright 9 (his
+left fist), Edmund 6, Honesty 6, Masqurin 6, Hayward 3, Syntesis 3, Cybel 2, Robby 2; none of them was ticked as
+checked. The wings stay Zero's, Eldar's and Fynnding's Wing slot weapon (the back rule above).
 
 **Plan**: each rig part with a main role gets the character's part of the same role and side; the character's main
 pieces the rig lacks merge into the nearest it has (no waist: into the chest; a second forearm or shin into the
@@ -116,7 +139,22 @@ character's own weapon gear is left out (14 Nov: Justin and Waltz kept their bow
 are one or two parts lying mostly below its feet at rest, which its own animation lifts into place (Hayward's and
 Bernard's quiver: on another rig it would hang through the floor; more than two is a hem, Gracia's robe, and
 stays). The rig's other parts fold to one point and one flat polygon, the point nearest the body's upright middle
-(a wing's root, a bow's grip), hidden in the body.
+(a wing's root, a bow's grip), hidden in the body, except **a ranged rig's store** (the survey's `ammo`,
+`rigs.ammo`, 15 Dec 2026): the back or hip pieces only its ranged slot has, kept because its shot draws from them:
+the four archers' quivers (Garosh's, Hayward's, Bernard's lie below their feet until their animation lifts them to
+the back; Kate's on her back), Jubei's shuriken pouch. Only ranged slots: elsewhere such pieces are clothing cut per
+slot (Rogan's skirt strips) or a flyer's folded wings. **Two-piece hands**: the character's fist goes with its hand onto a rig's one-piece hand; a one-piece hand onto a
+rig's two-piece hand goes on the fist where the fist's bone carries the weapon (the grip stays in it), else on the
+back of the hand, which turns at the wrist (on the fist of Synbios' shield arm Hayward's left wrist stood 1.34 open,
+on the back of the hand 0.22), its top at the rig's wrist either way. **The character's shield is left out** (the owner approved
+Synbios without it on the archer and Cestus rigs, 14 Dec 2026; whether a shield goes along to other weapons is open).
+
+**A rig with no pelvis part** (`prepare_rig`, before the plan; Kate's tiers 1-2 and Pappets', the only ones) gets one:
+one point at the hips' middle and one polygon on the bone its legs hang from, filled by the character's pelvis, every
+part after it in the hierarchy numbered one higher. Kate's legs hang from bone 19, which carries no part (her skirt
+panels hang on bones of their own below it, each swinging): the character's pelvis went into her waist, which turns
+with her chest, and stood up to 2.2 off its thighs over her animations (Synbios, 14 Dec 2026); on bone 19, 0.06.
+`generate()` and weaponanim's rig recipes call it.
 
 **Placing** (humanoids; Medion on Kate's rig taught each rule, 13 Nov):
 
@@ -128,7 +166,7 @@ stays). The rig's other parts fold to one point and one flat polygon, the point 
 | arm and leg extras | with the limb piece they lie nearest | |
 | pelvis, legs | moved front to back so the hips stand under the chest as on the character's own model | Kate's legs stand 1.5 forward of her chest: Medion's top half looked behind his legs |
 | a piece whose joint the rig lacks (a second forearm, a one-part hind leg, no elbow) | with the piece above it, or the body at the top of the limb | |
-| the forearm on a rig's weapon-forearm side | put in the rig's weapon above its fist (each weapon part list cut at the wrist, the polygons beyond it kept), fitted from the rig's elbow to its wrist; the hand there and their extras left out | the owner's way for David and Produn on Kahn (27 Nov): Kahn's fist in place of their right hand |
+| the forearm on a rig's weapon-forearm side | put in the rig's weapon above its fist (each weapon part list cut at the wrist, the polygons beyond it kept), fitted from the rig's elbow to its wrist; the hand there and their extras left out. On Hera's rig (`WHOLE_FOREARM`, plan `forearm='whole'`) the weapon stays whole and the forearm and hand there are left out | the owner's way for David and Produn on Kahn (27 Nov): Kahn's fist in place of their right hand. Hera's Cestus whole (the owner, 15 Dec: cut, Synbios' forearm and her 3.1-long glove read as two forearms); with `weapon_from` her Cestus replaces the built weapon list, so it is whole on any rig |
 | centaur on centaur, one skeleton | as they lie | the knights' horse (Arthur, Campbell, Cybel, Dantares, Donhort, Justin, Waltz, the Bow Knight and most horse monsters: joints within 0.10 of the height of each other's) |
 | centaur on centaur, another skeleton | like a humanoid: the upper body on the shoulder line, the horse by its halves' middle, each leg piece on the rig's joint, turned | as they lay, legs came apart when the other skeleton's animation bent them (Campbell on Primula, 14 Nov, before she read as winged); Honesty's, the Chimera's, Cerberus', the Durahan's are 0.13 and more off |
 
@@ -136,6 +174,63 @@ stays). The rig's other parts fold to one point and one flat polygon, the point 
 replaced by the character's parts merged into one, textures compacted (unused out, identical ones once). If the mesh
 would pass 0x8000, the kept gear farthest from the weapon folds too, one part at a time, and the report says which
 (Kate's quiver for Medion: 502 polygons, mesh 0x7D88).
+
+### Joints (jointfit.py, 14 Dec 2026)
+
+The owner on Synbios fitted to the archer and Cestus rigs: "Synbios's limbs are somewhat disjointed from his body in
+the archery poses, and in the claw poses they're very detatched", then "I can still see some empty space between
+Synbios shoulders and arms". Every key of a bone turns it about one point j (T = j - R S j: a bone's parts lie in the
+bind's model space), and the survey's joint points are not those points. Three causes, measured:
+
+| Cause | Measured | Seen as |
+|---|---|---|
+| the rig survey's joints off the rig's turning points | 0.3-1.7 (Hera's hips 1.72, Garosh's shoulders 0.6-1.3) | each piece turned about a point beside its top and swung off the piece above: 1-2.5 at his joints over an attack |
+| the character's survey joints off its own turning points | Synbios's shoulders at the top of his pauldrons (y -20.8); his keys turn his arms about (2.5, -19.2): 1.6 lower, 0.9 in | his arms hung from the pauldrons' tops and swung out from his chest like a door on a top hinge |
+| the fitting's moves (each limb across to the character's width, pelvis and legs front to back) | dx up to 1.1, dz up to 1.5 | the rig's turns about its own joints pulled the moved limbs away |
+
+`weaponmodel.build(..., joints=True)` (the default; humanoid on humanoid: centaurs as before) then:
+
+1. **Joints from the keys** (`jointfit.joints`), both models: shoulder, elbow, wrist, hip, knee (not the ankles: a
+   foot's keys carry moves of their own, the feet stay flat by the survey) = the point the bone of the piece below
+   turns about, least squares over every key of every timeline, held toward the survey's point by 0.05 per key (a
+   key weighs (2 sin(turn / 2))^2, 0.1-0.5 for 20-40 degree turns: a hold of 0.3 at first pulled every solve 20-40%
+   back to the survey's point). Along a direction no key turns about the keys can't place it: for the character,
+   whose left and right pieces mirror each other (boxes within 0.5), the two sides are solved together, held toward
+   each other mirrored (0.1), so that direction comes from the other side before the survey (Synbios's sword arm
+   swings mostly about x; his survey's left wrist lay at his shield, y -7.48). A solved point further than 1.5
+   outside its piece's box is distrusted and the survey's kept. `test_jointfit.py` checks the solves on made-up
+   keys (no disc).
+2. **The moved limbs turned about their moved joints** (`conjugate`): every bone of a limb the fitting moved by D
+   (an arm (dx, 0, 0), a leg (dx, 0, dz), the pelvis (0, 0, dz)) gets T' = T + (I - R S) D in every timeline: the
+   rig's motion, about the character's shoulder or hip.
+3. **The trunk held** (`pin`): the waist (chest piece on the pelvis piece), neck (head on chest) and shoulders (upper
+   arm on chest: a rig's own shoulder bone, Garosh's pauldrons, slid the upper arm off the chest) meet at every key
+   frame of the bones involved; the bone keeps its turn, its position follows the piece it hangs from. Closing the
+   waist lowers the upper body where the fitting stood it above the pelvis (up to 1.8 on Hera's rig). World
+   transforms are full matrices: Kahn's root stretches to (1, 1.25, 1.4) in a squash, and a (position, quaternion,
+   scale) per bone was off by 2-4.5 there.
+
+The report's `joints` lists both models' moved joints, how many bones were turned and the pins. `jointfit.gaps()`
+measures the largest gap at each joint over every key frame (a check; the build doesn't run it). Over every
+timeline, before -> after:
+
+| Model | Shoulders | Elbows | Hips | Knees |
+|---|---|---|---|---|
+| Synbios on Garosh:1:1 (bow) | 2.44 -> 0.06 | 1.55 -> 0.36 | 0.71 -> 0.45 | 1.11 -> 0.44 |
+| Synbios on Kate:1:1 (bow) | 2.11 -> 0.00 | 1.44 -> 0.48 | 1.69 -> 0.06 (*) | 3.38 -> 0.27 |
+| Synbios on Hera:1:3 (Cestus) | 1.79 -> 0.06 | 0.79 -> 0.34 | 2.86 -> 0.07 | 0.40 -> 0.06 |
+| Synbios on Frank:1:3 (Cestus) | 2.03 -> 0.06 | 0.85 -> 0.29 | 0.83 -> 0.58 | 2.32 -> 0.54 |
+| recipes.json: Leon Katana on monster 120 | 3.90 -> held | 1.28 -> 0.18 | -> 0.33 | 2.09 -> 0.43 |
+| recipes.json: Produn Glove on Kahn:2:2 | 3.08 -> held | 0.75 -> 0.11 | 0.58 -> 0.06 | 0.83 -> 0.08 |
+| recipes.json: David Cestus on Kahn:1:3 | 3.45 -> 0.07 | 1.46 -> 0.38 | 1.35 -> 1.38 | 2.11 -> 1.17 |
+| recipes.json: Garosh Halberd on monster 66 | 4.06 -> held | -> 0.56 | -> 0.51 | 4.18 -> 1.73 |
+
+(*) with her rig's pelvis part added (`prepare_rig`, above); before it, 2.11 -> 2.25. Across, the body's middle is
+the survey's (its geometry, alike both sides), not the solved joints' middle: those can lie unevenly (a sword arm
+that turns about one axis only), and Medion's head on Kate's rig stood 0.44 off the middle by them (15 Dec 2026).
+Ankles are left out of the table: their gap is the rig's own foot keys' (Frank's 4.2-4.4; inside the boot shaft).
+The batch (batch.json) is unchanged: its humanoid recipes start from the character's own model, its centaurs are
+not fitted by joints.
 
 ## Specials
 
@@ -163,7 +258,9 @@ Campbell, Robby and Uryudo complete; the others need more work (low priority, mo
   -z), so it fits the host's hand (its mount, 0x30) as it fitted the donor's; the tip (0x11) and grip (0x10) markers
   move with it; the donor's textures are appended and the old weapon's dropped. `weapon_align: "tip"` puts the
   donor's tip at the host's mount: Kahn's cestus and glove are his forearm and fist, mounted at his elbow with the tip
-  at the fist (Rock's hammer-fist).
+  at the fist (Rock's hammer-fist). `weapon_align: "elbow"` (forearm weapon onto forearm weapon): each mount bone's
+  turning point to the other's, the host's mount moved there (Hera's Cestus on Frank: at his mount it began 3.2 below
+  his elbow; the survey then cuts it at her wrist, 3.25, as on her own).
 - **anims**: `{"Special 1": "Special 2"}`, that animation plays the other's definition (frames, distance, commands:
   hits, freezes, sounds); one the model lacks is added (a monster rig's specials, Item, Magic). Definitions loaded on
   demand share their chunk: `x8view.fix_loadable` pairs the records and the directory's entries again.

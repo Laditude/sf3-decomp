@@ -2,6 +2,39 @@
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
 
+#if BANK_SYNC && OPT_SCENARIO_BANKS
+/* (15 Dec 2026, P21b; the owner chose A: "As the original's Scenario 2 from a Scenario 1 save: there if Scenario 1 hatched him and
+ * didn't recruit him") Penn (actor 14) stands in Storich's east district (f_0605EA60 below) while flag 0x46F is set and 0x46D clear.
+ * On the S2 disc both come from the Scenario 1 save X1DREAM imports: 0x46F the Large Egg hatched in S1's HQ (X1ASPI_H / X1STRI_H
+ * item 0xE1), 0x46D Penn joined Synbios in S1's Storich (X1STRI). S2's own play can set 0x46F as well: Medion's Chicken in the HQs
+ * X1S_WJI / X1DUSJI / X1ANAJI (s2_anaji_0605E1A4, talked to) sets it when S1 bought the egg (0x463) and fed its Chicken (0x45E) but
+ * neither hatched nor recruited him. In the Synchronology 0x46D is a shared flag (data/sync/phase1_switches.json) but 0x46F is
+ * kept per bank (two scenarios write it), so S2's own copy holds only its HQ Chicken's: S1's hatch is read here from S1's kept
+ * flags in the campaign block (S1 is never the active bank in an S2 scene; the copy is S1's flags as it last left). Only in the
+ * Synchronology's mode (bank_sync_on): the Campaign select's Scenario 2 keeps its own 0x46F (bank_new_game sets it as 0x463) */
+static inline __attribute__((always_inline)) u32 st2old_s1_hatched(void)
+{
+    const u8 *c = (const u8 *)BANKSYM_bank_campaign;
+    u32 v = 0;
+#if BANK_BB_SLOTS
+    u32 s;
+#endif
+    if (c[2] != BANK_MODE_CUT) return 0;
+#if BANK_BB_OLD
+    if (!OPT(BANK_BATTLES))                     /* story[b]: each inactive bank's flags 0x400-0xFFF (story_switch) */
+        v = c[__builtin_offsetof(BankCampaign, story) + BANK_S1 * BANK_STORY_BYTES + ((0x46F - BANK_STORY_FIRST) >> 3)];
+#endif
+#if BANK_BB_SLOTS
+    if (OPT(BANK_BATTLES))                      /* slot[s] of the bank that owns it: the game-state bytes, then flags 0x380-0xFFF */
+        for (s = 0; s < BANK_SLOTS; s++)
+            if (c[__builtin_offsetof(BankCampaign, owner) + s] == BANK_S1 + 1)
+                v = c[__builtin_offsetof(BankCampaign, slot) + s * BANK_SLOT_BYTES_MAX + BANK_SLOT_GAME
+                      + ((0x46F - BANK_WON_FIRST) >> 3)];
+#endif
+    return v & 0x80;                            /* flag 0x46F: bit 7 of its byte (X002: flag n is bit n & 7) */
+}
+#endif
+
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
@@ -321,6 +354,9 @@ ORIG(0x0605EA60) undefined4 f_0605EA60(void)
     x022_cutscene_start(0x6060eb8);
   }
   iVar1 = x002_flag_test(0x46f);
+#if BANK_SYNC && OPT_SCENARIO_BANKS
+  if (iVar1 != 1 && st2old_s1_hatched()) iVar1 = 1;     /* (the Synchronology, P21b) S1's hatch as S2's import carries it */
+#endif
   if ((iVar1 != 1) || (iVar1 = x002_flag_test(0x46d), iVar1 != 0)) {
     x022_actor_set_pos(0xe,0x10000000,0x10000000);
   }

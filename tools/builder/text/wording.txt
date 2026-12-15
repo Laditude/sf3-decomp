@@ -251,6 +251,10 @@ item.b-enters-doors.changes	B, next to a door or other exit while walking, goes 
 item.b-enters-doors.description	Press B within one tile of a door or other exit to go through it. Shut doors and exits that open later in the story stay closed. B does nothing when A would talk to someone.
 item.b-enters-doors.name	B Enters Doors
 item.b-enters-doors.summary	Press B beside a doorway to go through it.
+item.bank-read-skip.changes	The start-up no longer reads the Scenario 3 bank file and the disc's file directory twice over
+item.bank-read-skip.description	The combined disc keeps a small table for each scenario (its scenes, its portals, its files) and reads it when the game starts. The start-up read two things the disc already has in hand: the head of the Scenario 3 table, and a copy of the disc's file directory that the game had just read for itself. With this, the head is stored inside the file the game loads first, and the directory copy is skipped when the game's own is still in place (it is the same list, made from the same disc). Any later switch between scenarios reads as before.\n\nNothing you see changes except a slightly shorter start-up: two disc reads fewer each time the game is switched on or returns to the title. It needs no cartridge.
+item.bank-read-skip.name	Faster start-up
+item.bank-read-skip.summary	Switching the game on, or a soft reset (A+B+C and Start), makes two disc reads fewer.
 item.barrel-specials.changes	An attack on a barrel can trigger a special, as on any other target
 item.barrel-specials.description	Attacks on barrels can trigger specials, as on any other target.
 item.barrel-specials.name	Critical Barrels
@@ -389,10 +393,10 @@ item.combat-fade-length.setting.length.choice.p90	90%
 item.combat-fade-length.setting.length.help	100% is the original length.
 item.combat-fade-length.setting.length.label	Fade length
 item.combat-fade-length.summary	The fades into and out of a combat take less time: 50% to 100% of the original length.
-item.combat-fast-load.changes	Combat entry loses a few hundredths to a tenth of a second of black screen; nothing visible changes
-item.combat-fast-load.description	Entering a combat, the game waited a few frames, three times, before the scene started, with nothing happening in them; they are skipped. Nothing on screen changes: the fades keep their length, every file is read as before and every song starts at the same point. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before. Without this, the game plays as the original does.
-item.combat-fast-load.name	Shorter black screen at combat start
-item.combat-fast-load.summary	The black screen before a combat is a little shorter: a few waits that did nothing are gone.
+item.combat-fast-load.changes	Combat entry loses a few hundredths to a tenth of a second of black screen, and the return to the map after a combat that gives EXP loses 0.14 to 0.29 seconds; nothing visible changes
+item.combat-fast-load.description	Entering a combat, the game waited a few frames, three times, before the scene started, with nothing happening in them; they are skipped. Coming back to the map, the shading of the map's ground (about four thousand tiles) is worked out by a shorter way that gives exactly the same colours. After a combat that gives EXP, the map is read from the disc while the gold and EXP messages are on screen, instead of after them; it is the same file. Nothing on screen changes: the fades keep their length and every song starts at the same point. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before. Without this, the game plays as the original does.
+item.combat-fast-load.name	Shorter black screen around combat
+item.combat-fast-load.summary	The black screen before and after a combat is a little shorter: a few waits that did nothing are gone, and the map is read during the EXP messages and shaded faster when you return to it.
 item.config-page.description	Pressing L or R in the options menu opens a second page with the settings of the items in this build that can safely change during play: the automatic cursor's speed, enemy movement speed, the colour-blind palette, Walcuray's volume, the Premium Disc's battle tints and where the Friendship Counter shows its points. Each item's setting in the builder is the starting value; the main menu's Options keeps the defaults for new games, and each save keeps its own. An item not in the build is not on the page. It turns on by itself when an item that uses it is on.
 item.config-page.name	Options, second page
 item.config-page.summary	A second page in the options menu (L or R) for the settings that can change during play.
@@ -1343,6 +1347,9 @@ item.text-font.setting.font.choice.translation	The translation's font
 item.text-font.setting.font.help	The translation's font (as the discs have it), or the Japanese English font made from your original Japanese disc. The second one is greyed out until an original Japanese Scenario 3, Scenario 2 or Premium Disc is linked.
 item.text-font.setting.font.label	Text font
 item.text-font.summary	The letters the game's text is drawn in: the translation's font, or the Japanese discs' English font.
+item.text-hold-advance.description	When a page of a message has finished, a tap moves it on at once; while the button is held, the original game waits about 2/3 second on each finished page. With this on, a held button moves each finished page on as soon as it is complete. Yes/No questions and the writers' pauses inside messages are unchanged.\nWith Message Speed set to Instant, the pages go by too fast to read while you hold the button.
+item.text-hold-advance.name	Hold to Advance Messages
+item.text-hold-advance.summary	Holding the button moves each finished page on at once, as a tap does.
 item.text-streams-wait-fix.changes	A text stream that waits no longer makes the streams after it wait
 item.text-streams-wait-fix.description	A text stream whose window is opening or closing (or that waits at speed 0) makes the typing loop skip the records after it as well (X003 0x060379D8). It matters only when two or three streams type at once; the fix lets each stream wait on its own.
 item.text-streams-wait-fix.name	Text streams waiting
@@ -2342,7 +2349,7 @@ ui.config.open	Open
 ui.config.open_tip	The PC app opens this window.
 ui.config.reset	Reset
 ui.config.reset_all	Reset all to the preset
-ui.config.reset_all_text	Puts every row here, and every tick on the Mods tab, back to what {name} starts with.
+ui.config.reset_all_text	Puts every row here, and every tick on the Mods page, back to what {name} starts with.
 ui.config.reset_all_title	Reset all to the preset?
 ui.config.reset_done	Back to the preset.
 ui.config.reset_group	Reset this group
@@ -2434,6 +2441,7 @@ ui.config.row.friend_colours.help	Friendship icons show their level.
 ui.config.row.friend_counter.help	Shows friendship points per pair.
 ui.config.row.haggle_chance.help	How often shops offer rare items.
 ui.config.row.hidden-hp.help	Enemies show ??? for their HP and MP numbers; the bar stays.
+ui.config.row.hold_advance.help	While you hold the button, each finished page moves on as soon as it is complete. A tap works as before.
 ui.config.row.hp_over_600.help	Shows actual HP when it is high.
 ui.config.row.hq-bestiary.help	A monster book at HQ, read from a bookshelf.
 ui.config.row.int_res.choice.0	1x
@@ -2477,7 +2485,7 @@ ui.config.row.out_scale.help	How the picture fills the window.
 ui.config.row.out_scale.label	Output Scaling
 ui.config.row.pd-start-promoted.help	Every character of the Premium Disc starts at the second promotion, level 10.
 ui.config.row.portrait_style.help	Portrait artwork used in menus.
-ui.config.row.preset.help	The preset chosen on the first tab sets every row's default here and the Mods tab's ticks.
+ui.config.row.preset.help	The preset chosen in the Link step sets every row's default here and the Mods page's ticks.
 ui.config.row.preset.label	Preset
 ui.config.row.prompts.choice.0	Auto
 ui.config.row.prompts.choice.1	Saturn
@@ -2488,7 +2496,7 @@ ui.config.row.prompts.label	Button Prompts
 ui.config.row.quiet_click.help	Silences the beep when advancing dialogue windows, or replaces it with the 'swish' sound. Doesn't affect menu sounds.
 ui.config.row.quiet_walc.help	Lowers Walcuray's hum. Scenario 3.
 ui.config.row.reduced_flash.help	Softens Elbesem's Light.
-ui.config.row.reset_all.help	Every row here and every tick on the Mods tab.
+ui.config.row.reset_all.help	Every row here and every tick on the Mods page.
 ui.config.row.reset_all.label	Reset everything to the preset
 ui.config.row.reset_page.help	Puts the rows of the group you came from back to the preset.
 ui.config.row.reset_page.label	Reset this group to the preset
@@ -2650,6 +2658,7 @@ ui.link.check_this	Check this
 ui.link.checking	Checking
 ui.link.choose_your_slot_disc_image	Choose your {slot} disc image
 ui.link.developer	Developer
+ui.link.discs_not_installed	No game is installed yet. Setup installs it from your own discs; this list then shows them.
 ui.link.either_the_original_disc_expected_disc	Either the original disc ({expected_disc}) or the translation's English image of it.
 ui.link.en	EN
 ui.link.english_text_and_the_engine_changes	English text and the engine changes it needs ({count} patch items found). Nothing else from the patcher is used.
@@ -2879,7 +2888,7 @@ ui.patch.the_template_the_mods_and_their	The template, the mods and their option
 ui.patch.write_the_new_image	Write the new image
 ui.pause.a_warning_to_know_about	A warning to know about
 ui.pause.back_to_mods	Back to mods
-ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it in the Mods step. Tick it there to bring it back.
+ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it on the Mods page. Tick it there to bring it back.
 ui.pause.build_without_name	Build without {name}
 ui.pause.change_target_target	Change target: {target}
 ui.pause.from_the_build_s_target_or	From the build's target or template
@@ -2992,9 +3001,11 @@ ui.settings.untested	(untested)
 ui.settings.untested_2	Untested
 ui.settings.used_to_test_play_the_images	Used to test-play the images you build
 ui.settings.which_emulator	Which emulator
+ui.steps.back_to_config	Back to Config
 ui.steps.build_the_image	Build the Image
 ui.steps.config	Config
 ui.steps.config_title	Config
+ui.steps.core_mods	Core Mods
 ui.steps.developer_template	Developer Template
 ui.steps.launch_the_game	Launch the Game
 ui.steps.link	Link
@@ -3027,7 +3038,7 @@ ui.summary.known_issues_count_original_bugs_mods_one	Known issues: {count} origi
 ui.summary.known_no_fix_built_yet	Known, no fix built yet
 ui.summary.none_known	None known.
 ui.summary.none_this_template_keeps_the_original	None: this template keeps the original game.
-ui.summary.none_yet_tick_mods_in_the	None yet: tick mods in the Mods step.
+ui.summary.none_yet_tick_mods_in_the	None yet: tick mods on the Config step or the Mods page.
 ui.summary.not_known_yet	not known yet
 ui.summary.of_max	of {max}
 ui.summary.on_a_real_saturn	On a real Saturn
