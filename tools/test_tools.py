@@ -188,6 +188,35 @@ def _():
         raise AssertionError('packed into a part another file overwrites')
 
 
+@case('hybrid run(): a listing (objdump, nm) is used only when two runs in a row agree; other tools run once (15 Dec, linkfix)')
+def _():
+    import hybrid, types
+    whole = ''.join(f'{i:3d} .orig.0x{0x0605E000 + 4 * i:08X} 000000d4\n' for i in range(300))
+    outs, calls = [], []
+
+    def fake(cmd, **kw):                    # objdump and nm give OUTS in turn, any other tool 'done'
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, outs[len(calls) - 1] if hybrid.LISTER.search(os.path.basename(cmd[0])) else 'done', '')
+    real = hybrid.subprocess
+    hybrid.subprocess = types.SimpleNamespace(run=fake)
+    try:
+        outs[:] = [whole[:8192], whole, whole]          # 15 Dec 2026: the first run lacks its last 4,096-character block
+        assert hybrid.run(['bin/sh2eb-elf-objdump.exe', '-h', 'c.o']) == whole and len(calls) == 3, len(calls)
+        calls.clear(); outs[:] = [whole, whole[:4096], whole[:8192], whole, whole[:4096]]
+        try:
+            hybrid.run(['bin/sh2eb-elf-nm.exe', '-n', 'c.elf'])         # no two runs in a row agree in 5: the build stops
+        except SystemExit:
+            assert len(calls) == 5, len(calls)
+        else:
+            raise AssertionError('a listing used with no two runs in a row the same')
+        calls.clear(); outs[:] = [whole, whole]
+        assert hybrid.run(['bin/sh2eb-elf-nm.exe', '-n', 'c.elf']) == whole and len(calls) == 2, len(calls)
+        calls.clear()
+        assert hybrid.run(['bin/sh2eb-elf-gcc.exe', '-c', 'a.c']) == 'done' and len(calls) == 1, len(calls)
+    finally:
+        hybrid.subprocess = real
+
+
 @case('system_lockstep: a packed slot left original keeps the functions whose code it holds original too')
 def _():
     import lockstep, system_lockstep as sy

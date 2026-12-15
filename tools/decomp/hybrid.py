@@ -425,12 +425,33 @@ def tool(name):
     return os.path.join(TC, 'sh2eb-elf-' + name + ('.exe' if os.name == 'nt' else ''))
 
 
+LISTER = re.compile(r'(?:^|-)(?:objdump|nm)(?:\.exe)?$', re.I)     # the tools whose output is read (sections, symbols, relocations)
+
+
 def run(cmd):
+    """CMD's standard output; an exit code other than 0 stops the build. A listing (objdump, nm) is used only when two runs
+    in a row give the same text (15 Dec 2026, linkfix): these tools write their output in blocks of 4,096 characters, the
+    last block when they exit. In an image's S2 scene build (6 workers, other jobs running) the last block of `objdump -h`
+    did not reach hybrid while objdump exited 0: hybrid knew 61 of X1SARA23's 64 sections, its linker script left out the
+    last three, and ld placed them after the last section it named ('section .orig.0x0605EC2C ... overlaps section
+    .orig.0x0605EB44'). A short symbol or relocation listing would leave pointers unfixed with no error"""
     env = dict(os.environ, TMP=tempfile.gettempdir(), TEMP=tempfile.gettempdir(),     # as patches/sf3x/make_code.ps1
                PATH=os.pathsep.join([TC, os.path.join(TC, '..', '..', 'msys2', 'usr', 'bin'), os.environ.get('PATH', '')]))
-    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
-    if r.returncode: sys.exit(f'{os.path.basename(cmd[0])} failed:\n{r.stdout}{r.stderr}')
-    return r.stdout
+    name = os.path.basename(cmd[0])
+
+    def once():
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        if r.returncode: sys.exit(f'{name} failed:\n{r.stdout}{r.stderr}')
+        return r.stdout
+    out = once()
+    if not LISTER.search(name): return out
+    for _ in range(4):
+        again = once()
+        if again == out: return out
+        print(f'{name}: two runs gave different output ({len(out)} and {len(again)} characters), run again: '
+              + ' '.join(os.path.basename(c) for c in cmd[1:]), file=sys.stderr, flush=True)
+        out = again
+    sys.exit(f'{name}: no two runs in a row gave the same output (5 runs): {" ".join(cmd)}')
 
 
 def slots(data, base, extra=(), middle=()):
@@ -703,7 +724,11 @@ def _build_uncached(original, base, c_file, out, report=None, ovl_base=None, opt
     try:
         _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes, pack, pack_keep)
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        if not os.path.exists(os.path.join(work, LD_FAILED)):   # (15 Dec 2026) kept when the link failed (_build names it)
+            shutil.rmtree(work, ignore_errors=True)
+
+
+LD_FAILED = 'ld_failed.txt'                     # a work folder holding this is kept: its c.ld, c.o and ld's message
 
 
 # KEPT (--pack-keep, 8 Nov 2026; the scene files): a function --pack finds no place for stays the original's code
@@ -947,10 +972,20 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
             ovl[a] = nxt; nxt = (nxt + sz + 3) & ~3
         lds.append(f'  {n} 0x{kept_at.get(a, ovl.get(a, a)):08X} : {{ *({n}) }}')
     if nxt > hi_: sys.exit(f'overflow area full: {nxt - lo_} bytes')
-    lds += [f'  /DISCARD/ : {{ *(.comment) *(.note*) *(.eh_frame*) {DATA_AT_DISCARD} }}', '}']
+    # (15 Dec 2026) an .orig section of the object that the lines above don't place (missing from ORIG) would be placed by ld
+    # after the last section named (an orphan): its code is then not written into the file, or ld fails with 'overlaps
+    # section'. The link fails on it instead (an empty .orig_unplaced makes no output section: the link is the same)
+    lds += [f'  /DISCARD/ : {{ *(.comment) *(.note*) *(.eh_frame*) {DATA_AT_DISCARD} }}',
+            '  .orig_unplaced : { *(.orig.*) }',
+            '  ASSERT(SIZEOF(.orig_unplaced) == 0, "hybrid: .orig sections the linker script places nowhere (the section list read from the object lacks them)")',
+            '}']
     ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
     elf = os.path.join(work, 'c.elf')
-    run([tool('ld'), '-EB', '-q', '-T', ld, '-o', elf, *([wrap_obj] if save_mac else []), obj])   # -q: relocations kept
+    try:
+        run([tool('ld'), '-EB', '-q', '-T', ld, '-o', elf, *([wrap_obj] if save_mac else []), obj])   # -q: relocations kept
+    except SystemExit as e:                     # (15 Dec 2026) the work folder (c.ld, c.o) kept for a look
+        open(os.path.join(work, LD_FAILED), 'w').write(f'{c_file}\n{e.code}\n')
+        sys.exit(f'{e.code}\n(the link\'s work folder is kept: {work})')
     # an overflowed function's address taken in C (a task, a callback, a table) would be its overflow address, where
     # the original has its slot (which now jumps there): code that compares such pointers (a task list searched by
     # function) would miss. So every 32-bit relocation naming the function is pointed at its slot (calls then pass
