@@ -64,6 +64,56 @@ def zero_run(h, need, avoid=(), lo=0x060C0100, hi=0x06100000):
 CART_TAIL = 0x227F0000      # cart_map.h CART_FREE_ADDR: the cartridge's free tail, 64 KB
 
 
+class CartHost:
+    """(15 Dec 2026, 17:4x; job cp552_s1p: "227F0000 is not work RAM") the host with the 4 MB cartridge (bus 0x22400000-0x227FFFFF)
+    readable and writable, for the SYNTHETIC pad's tables in its free tail; everything else is the host's. Host.read and Host.write
+    map work RAM only. Writes: the poke core's retro_sf3trace_poke (mednafen ss.cpp CheatMemWrite through the fast map, where
+    cart/extram.c maps the cartridge writable, the CPUs' caches updated). Reads: from the state (mednafen state.c SubWrite: section
+    "CART_EXTRAM", entries "LO" for 0x22400000-0x225FFFFF and "HI" for 0x22600000-0x227FFFFF, each a length byte, the name, a
+    32-bit little-endian size 0x200000 and the uint16 words as stored, little-endian here: bus byte k at k ^ 1)"""
+    def __init__(self, h):
+        self.h = h
+        if getattr(h, '_poke', None) is None: raise RuntimeError('CartHost needs the poke core (libretro_host.POKE_CORE)')
+
+    def __getattr__(self, k):
+        return getattr(self.h, k)
+
+    @staticmethod
+    def cart(addr):
+        return 0x02400000 <= (addr & 0x0FFFFFFF) < 0x02800000
+
+    def _half(self, blob, name):
+        i = blob.find(b'CART_EXTRAM')
+        if i < 0: raise RuntimeError('no CART_EXTRAM section in the state (no cartridge?)')
+        tag = bytes([len(name)]) + name + struct.pack('<I', 0x200000)
+        j = blob.find(tag, i)
+        if j < 0: raise RuntimeError(f'no {name!r} entry in the state\'s CART_EXTRAM')
+        return j + len(tag)
+
+    def read(self, addr, n):
+        if not self.cart(addr): return self.h.read(addr, n)
+        a = addr & 0x0FFFFFFF
+        if not self.cart(a + n - 1): raise ValueError(f'{addr:08X}+{n} leaves the cartridge')
+        blob = self.h.state_bytes()
+        out = bytearray(n)
+        for half, lo in ((b'LO', 0x02400000), (b'HI', 0x02600000)):
+            if a + n <= lo or a >= lo + 0x200000: continue
+            d = self._half(blob, half)
+            for k in range(max(a, lo), min(a + n, lo + 0x200000)):
+                out[k - a] = blob[d + ((k - lo) ^ 1)]
+        return bytes(out)
+
+    def write(self, addr, data):
+        if not self.cart(addr): return self.h.write(addr, data)
+        self.h._poke(addr & 0x0FFFFFFF, bytes(data), len(data))
+
+    def r32(self, addr):
+        return struct.unpack('>I', self.read(addr, 4))[0] if self.cart(addr) else self.h.r32(addr)
+
+    def r16(self, addr):
+        return struct.unpack('>H', self.read(addr, 2))[0] if self.cart(addr) else self.h.r16(addr)
+
+
 def target_cart(cue):
     import json
     p = os.path.splitext(cue)[0] + '.sf3sync.json'
@@ -150,7 +200,7 @@ def main():
         if sc['faults']: problems.append(f'{info}: fault PCs {sc["faults"]}')
         if sc['scratch'] is not None:
             at, need, tabs, was = sc['scratch']
-            bad = pad_changes(h, was, tabs)
+            bad = pad_changes(CartHost(h), was, tabs)
             if bad:
                 O.say(f'    NOT VALID: {len(bad)} bytes of the SYNTHETIC pad\'s tables at 0x{at:08X} changed in this scene other than the '
                       f'game\'s own attribute rewrites (a test fault, not counted as a padded scene; the next scenes avoid '
@@ -212,16 +262,16 @@ def main():
                 # work RAM has no room the Definitive leaves alone in a combat. Zero runs (0x060D4F00, smoke3 / smoke4) and the side's
                 # model buffer past its data (0x0607D800, cp552_s1p: s1st_heap reuses 0x06070000-0x06087FFF) were both rewritten in
                 # the scene. Only with the 4 MB cartridge (the all-in-one's target); none: no pad
-                at = CART_TAIL if cart == '4mb' and need <= 0x10000 and not any(h.read(CART_TAIL, need)) else None
+                at = CART_TAIL if cart == '4mb' and need <= 0x10000 and not any(CartHost(h).read(CART_TAIL, need)) else None
                 if at is None:
                     sc['pad'] = (f'not done: no cartridge, or the cartridge tail 0x{CART_TAIL:08X} not zero for {need} bytes'
                                  ); O.say(f'    SYNTHETIC pad {sc["pad"]}')
                 else:
-                    total = pad_pre(h, a.pad, at, O.say)
+                    total = pad_pre(CartHost(h), a.pad, at, O.say)
                     sc['pad'] = (f'side {a.pad_side} model {m:08X} to {total} polygons at step {st}, tables at 0x{at:08X} (the 4 MB cartridge, its free tail)' if total
                                  else f'not done: the buffer was not as expected at step {st}')
                     tabs = list(PAD_TABLES)
-                    sc['scratch'] = (at, need, tabs, [(x, h.read(x, n)) for x, n, _, _ in tabs]) if total else None
+                    sc['scratch'] = (at, need, tabs, [(x, CartHost(h).read(x, n)) for x, n, _, _ in tabs]) if total else None
         if st == 0 and sc['step']:
             W.loaded(h, sc['models'], sc['sides'])
         sc['step'] = st
