@@ -3892,10 +3892,11 @@ panel (X026's copy of it is X023's, with other places on screen).
   without it every X023 is as before.
 - **S1's and S2's deal lists in the banks** (13 and 15 Dec 2026). The bank step (tools/decomp/banks_build.py, 4dbde701)
   points both of S3's tables at the scenario's own lists in S3's format; entries without a list name one shared empty
-  list {flag 0, 0}. S3's own deal lists 0 and 1 are {flag 0, no items} as well, so S3's engine sets flag 0 at a shop of
-  towns 0-1. Flag 0 is no story flag: it is bit 0 of character 0's (Synbios's) force nibble (flags 0x000-0x0EF, byte
+  list {flag 0, 0} (S1's deal entries 0-2, 4, 8, 12-14; S2's 0-3, 5, 9, 13, 14). S3's own deal lists 0 and 1 are
+  {flag 0, no items} as well, and every shop's loop starts at list 0, so S3's engine sets flag 0 at the first shop
+  opened. Flag 0 is no story flag: it is bit 0 of character 0's (Synbios's) force nibble (flags 0x000-0x0EF, byte
   0x06030FA0); X013's boss rule is its only reader (class 164's barrier, S3's battles). S1's and S2's own engines use
-  {item, flag} pairs and set nothing for an empty list, but with the shared list a shop in S1's or S2's towns 0-2 set
+  {item, flag} pairs and set nothing for an empty list, but with the shared list any shop in S1's or S2's bank set
   flag 0 (in S2: Synbios into group 1 as active, before S1's start sets it). So x023_deals_unlock skips a list with
   flag 0 in S1's and S2's banks (OPT_SCENARIO_BANKS, BANK_ACTIVE 1 or 2): no flag set, no items read. S3's bank and
   every build without the banks are as the original.
