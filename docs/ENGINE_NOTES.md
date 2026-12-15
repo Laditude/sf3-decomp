@@ -8019,6 +8019,15 @@ BP21 (the sheet `bp21_film_frames_template.xlsx`, 2 Dec 2026): the table also ho
   standalone pd/x026.c and pd/x032.c (no Temper there). The shops', HQ's and smith's slot pickers keep their "E" on a worn usable item, so a
   tempered worn weapon shows the sparkle over the E's top-left corner there (the status screens dropped the E in round 92). Text: the name is
   drawn in the screen's usual colour (no X003 colour 4).
+- **Blacksmith Temper, the sparkle in gold (15 Dec 2026, spk7; the owner's XI5, round 85: "coloured gold instead of silvery blue")**: the item
+  icons' palette (X003 0x0603AF80, file +0x4780; the same 512 bytes in S1's X003 +0x444C and S2's +0x4738) is ramps of colours. The Confuse
+  icon's top-left sparkle (12 pixels in its 8 x 8) uses three silvery-blue entries: 0x50 the centre and the loose dots, 0x51 the arms, 0x52 the
+  tips (80 of S3's 375 ITEM_CG.DAT pictures use 0x50-0x52). The gold ramp is 0x5A-0x5F, light to dark (190 pictures use it: the gold hilts,
+  rings and pommels); the game's own gold sparkles are drawn from it: ITEM_CG picture 89 (Light of Hope) white centre, 0x5B arms, 0x5C tips;
+  134 (Gungnir, a sparkle at its top left) 0x5A centre, 0x5B, 0x5C, 0x5D tips; 91 (Fairy Powder) white centre, 0x5B arms, 0x5A dots. `s1st_bs_sparkle` now draws each
+  sparkle pixel through `BS_SPARKLE_GILD` (blacksmith.h): 0x50-0x52 become 0x5A-0x5C (the index + 10), any other index as it is.
+  Its C is 108 bytes (88 before) of the 304-byte room 0x06018DB0-0x06018EE0. Compiled with BLACKSMITH on, 1st.c's object differs from
+  r6's only in `.orig.0x06018DB0` (bytes and its one relocation); off, every section is the same and the packed 1ST is byte-identical.
 
 ## Spell pack values: `OPT_SPELL_PACK` (6 Dec 2026, branch spell-pack-values; the owner's spells workbook Book2, sheet Spells; catalog mods/spell-pack.json, planned)
 - *The table:* X002's spell rows, 0x0602F16C + 20 x id (74 rows, ids 0-73; X002 loads at 0x0602A000, so the file offset is 0x516C), read by `x002_spell_row` (ORIG 0x0602C3C0) and by the readers' own copies of it (X012 `x002_spell_row_stub`, X013's cast). Row: +0 target (1 enemies, 2 allies), +1 kind, +2 element (0 Earth, 1 Fire, 2 Ice, 3 Lightning, 4 Wind, 5 Light, 6 Dark, 7 Poison), +3 formula (non-zero for the breaths: `x012_unit_spells` skips those, so the party's AI never casts a breath), then level n at +4 + 4 (n - 1): {range max << 4 | min, area, MP, power}. A level whose four bytes are {0, 1, 0, 0} does not exist: the menus count levels from the row. One row serves the party and the monsters (monsters' spells, X019, are the same ids; their record level is a 1-based count, as `x012_castable` reads it), so a value change reaches both.
