@@ -812,7 +812,9 @@ ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
  * gold paid). 15 Dec 2026, hqs7: the window's four parts (until then the pins x039_hq_open, x039_hq_loop, x039_hq_draw and
  * x039_hq_close) inline in x039_hq_leave, 328 bytes for the 648 of the five (the all-in-one's relinked X039 was 6 bytes over,
  * hqs7_fit2). Its 136-byte tail holds only the packed layout's jump to it (moved, as x039_bprep_wanted is); the relinked layout
- * keeps it at its mark, the bytes up to x039_bprep_wanted (060C3EF8) being free (tools/decomp/x039_map.json) */
+ * keeps it at its mark, the bytes up to x039_bprep_wanted (060C3EF8) being free (tools/decomp/x039_map.json). 15 Dec 2026, hqs8:
+ * the owner's HQI1 A (sheet round 107): a scene change that keeps the scene file loaded (the HQ's inner door) shows nothing and
+ * the total keeps waiting (hq_sell.h HQS_SAME_PLACE), 32 bytes more: 360; X002's call is unchanged */
 HELPER(0x060C282C)
 __attribute__((noinline, noclone))
 ORIG(0x060C282C) void x039_hq_add(u8 *gs, u32 price)

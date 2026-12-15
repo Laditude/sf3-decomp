@@ -9,7 +9,9 @@
  *     pending (the debug menu's Save inside the HQ is the only way: the church is the only other save and it is never reached
  *     with a total pending) keeps it, and a soft reset drops it with everything else that was not saved. A sale that would pass
  *     65,535 pays the total waiting into the gold first (the price then waits alone): only a very large clear-out of the depot.
- *   Paid at: the first scene change after the sale, whichever scene it leads to (the HQ's exit, a story scene, a battle).
+ *   Paid at: the first scene change after the sale that leaves the HQ for another place, whichever scene it leads to (the HQ's
+ *     exit, a story scene, a battle, the load of a save); the HQ's inner door (the same scene) shows nothing and the total keeps
+ *     waiting (HQI1 A, 15 Dec 2026: HQS_SAME_PLACE below).
  * The leave window: black screen (VDP2's back screen, only the windows' plane NBG1 on), a window of up to 3 lines, scrolling when
  * the list has more (Up / Down, or A takes one line on); the first line "Items sold: (n) gold." (shared line hq_sold, 0x881).
  * The list is built by hqs_leave: a line is {message id, up to two arguments with their kinds (X003's x003_msg_arg_set kinds: 1 a
@@ -151,13 +153,27 @@ HQS_INL void hqs_close_body(u32 win, u16 bgon, u32 sold)
     HQS_VREG_BGON = bgon;
 }
 
+/* (HQI1, the owner's answer A, sheet round 107, 15 Dec 2026: "Only when you leave the HQ for another place: the inner door shows
+ * nothing and the total keeps waiting until you walk out") the scene to go to runs on the scene file still loaded: X002's scene
+ * table row (*0x06030260, 16 bytes a row) +2 of the scene in game state +0x10 (x002_warp has written it) against the file
+ * x002_scene_files mode 3 loaded last (0x0603664C; -1 at x002_main's start and after export 82), the engine's own test for
+ * reading a new scene file. Every HQ is one scene with a scene file of its own (S3: 15 on S3HONJ.MPD, the 13 town HQs' inner
+ * door exits 2 <-> 10 lead to the same scene; S2: 13 on S2HONJ.MPD and 135; S1: 10 on HONJIN.MPD; no inner door there; no warp
+ * of any HQ leads to another scene on its file: Work/data/<S>/scenes.csv and warps.csv), so only a way out changes the file:
+ * the HQ's door, a story scene elsewhere, a battle, the load of a save (from Gabriel's room or the title's scene, or after
+ * the soft reset, -1) */
+#define HQS_SAME_PLACE()    (*(s16 *)(*(u32 *)0x06030260 + *(s16 *)(HQS_GS + 16) * 16 + 2) == *(s32 *)0x0603664C)
+
 /* X002's x002_main, at the top of the scene loop (the screen fading to black): the pending sales paid into the gold and the
- * lines of what changed shown. Nothing pending (and nothing else to say): returns at once */
+ * lines of what changed shown. Nothing pending (and nothing else to say), or the same place (HQS_SAME_PLACE: the HQ's inner
+ * door; the total keeps waiting): returns at once */
 HQS_INL void hqs_leave_body(void)
 {
     struct hqs_line l[HQS_MAX_LINES];
     s32 n = 0;
-    u32 sold = hqs_get();
+    u32 sold;
+    if (HQS_SAME_PLACE()) return;
+    sold = hqs_get();
     if (sold) {
         hqs_set(0);
         l[n].msg = HQS_SOLD_MSG;

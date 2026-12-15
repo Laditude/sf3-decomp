@@ -17,7 +17,9 @@ Cases (--case):
                plane NBG1 alone), the gold unchanged and the total 0 while it is up, Down and Up leave it up (one line), A closes it and
                pays;
             6. walked back in: no window, the gold unchanged;
-            7. a sale, then the HQ's inner door (exits 2 / 10: the HQ scene to itself): what it does is reported;
+            7. a sale, then the HQ's inner door and back (exits 2 / 10: the HQ scene to itself; the owner's HQI1 A): no window, the
+               gold unchanged, the total still waiting (the scene file to go to = the one loaded); then the HQ's own door: the window
+               with the whole total, A pays; walked back in;
             8. a sale, then the HQ left by a scene request (SYNTHETIC: as a story event's scene change): the window, paid;
             9. walked to the church, the priest's menu, Save; a power cycle (the memory kept), Load: the gold, the depot and the total as
                saved;
@@ -55,6 +57,8 @@ NUM_STR = 0x0603B6B4                                       # X003's x003_number_
 BGON = 0x060FFCE0                                          # SGL's copy of VDP2's BGON
 SYS = 0x0602D38C                                           # the save slot's name
 SPIN_T = 0x0606A5D4                                        # X021: the icon menu's blink timer (moves every frame the menu waits)
+SCENE_TABLE = 0x06030260                                   # X002: the scene table's pointer (16-byte rows, +2 the scene file)
+LOADED_X1 = 0x0603664C                                     # X002: the scene file x002_scene_files mode 3 loaded last
 HQS_MAX = 65535
 # the town cases' places (Work/data/S3 and S2 warps.csv): the church the owner saved in, the town, the HQ; the exits between them
 PLACES = {
@@ -112,6 +116,12 @@ class H(BP2.B2):
     def pending(self): return self.h.read(FLAGS + 0x3D, 1)[0] | self.h.read(FLAGS + 0x3F, 1)[0] << 8
     def set_pending(self, v): self.h.write(FLAGS + 0x3D, bytes([v & 0xFF])); self.h.write(FLAGS + 0x3F, bytes([v >> 8 & 0xFF]))
     def scene_at(self): gs = self.gs(); return (self.h.r16(gs + 0x10), self.h.r16(gs + 0x12))
+
+    def files(self):
+        """(the scene file of the scene game state +0x10 names: its scene table row +2, X002's table at *0x06030260; the scene file
+        x002_scene_files mode 3 loaded last, 0x0603664C): hq_sell.h HQS_SAME_PLACE is these two equal (HQI1 A)"""
+        h, sc = self.h, self.scene_at()[0]
+        return s32(h.r16(h.r32(SCENE_TABLE) + 16 * sc + 2) << 16) >> 16, s32(h.r32(LOADED_X1))
 
     def kinds(self):
         out, p = [], DEPOT_KINDS
@@ -494,6 +504,39 @@ class H(BP2.B2):
         self.say(f'{tag}: arrived in scene {self.scene_at()}, gold {self.gold()}' + ('' if self.ready() else f' (not ready: {self.field_state()})'))
         return True
 
+    def watch_none(self, total, g0, tag, frames=1500):
+        """after a door that stays in the HQ (the inner door, HQI1 A): the frames until the field waits for the player watched every
+        frame; no leave window may show, the gold and the total must stay as they were"""
+        seen, f = None, 0
+        for f in range(frames):
+            seen = seen or self.leave_win()
+            if f > 120 and self.ready(): break
+            self.run(1)
+        seen = seen or self.leave_win()
+        self.shot(f'{tag}_arrived')
+        if seen: self.say(f'{tag}: a leave window {seen} showed')
+        ok = self.check(seen is None and self.gold() == g0 and self.pending() == total,
+                        f'{tag}: no leave window in {f} frames (scene {self.scene_at()}), gold {self.gold()} (was {g0}), the total {self.pending()} '
+                        f'still waiting (was {total})')
+        if seen: self.watch_leave(total, g0, tag)
+        else: self.arrive()
+        return ok
+
+    def inner_doors(self, total, g0, tag):
+        """with a total waiting: the HQ's inner door (exit 2) and back (exit 10), walked; each: the same scene, its scene file the one
+        loaded (HQS_SAME_PLACE), no window, the gold and the total unchanged (watch_none). True when both were taken"""
+        self.check(total > 0, f'{tag}: a total waits before the inner door: {total}')
+        for eid, t in ((2, tag), (10, f'{tag} back')):
+            w0 = self.scene_at()
+            if not self.ready(): self.arrive()
+            if not self.walk_to_exit(eid, t): return self.check(False, f'{t}: exit {eid} not taken')
+            fl = self.files()
+            self.check(self.scene_at()[0] == w0[0] and fl[0] == fl[1],
+                       f'{t}: exit {eid}: scene {w0} -> {self.scene_at()} (the same HQ scene), its scene file {fl[0]:#x}, the file '
+                       f'loaded {fl[1]:#x}: the same (HQS_SAME_PLACE)')
+            self.watch_none(total, g0, t)
+        return True
+
     def ready(self):
         """the field waits for the player: npc_visit.is_idle, but region word 0 may hold the step-on cell the leader stands on (an
         arrival through a door puts the leader on the door's own step-on cell; its event waits for the leader to face the door)"""
@@ -649,6 +692,9 @@ class H(BP2.B2):
             g = self.gold()
             if self.walk_to_exit(c, f'{tag} [{c}]', limit=2400 if isinstance(c, str) else 3600) and self.scene_at()[0] == scene:
                 self.doors = getattr(self, 'doors', {}); self.doors[(here, scene)] = c
+                fl = self.files()
+                self.say(f'{tag}: scene {here} -> {scene}: its scene file {fl[0]:#x}, the file loaded {fl[1]:#x}'
+                         f' ({"the same" if fl[0] == fl[1] else "another"})')
                 self.watch_leave(total, g, tag)
                 return self.scene_at()[0] == scene or self.check(False, f'{tag}: scene {self.scene_at()} after the door, not {scene}')
             self.say(f'{tag}: {c} led to {self.scene_at()}, not {scene}: the state put back')
@@ -729,23 +775,18 @@ class H(BP2.B2):
         self.check(self.scene_at()[0] == P['town'], f'the door led to the town: scene {self.scene_at()}')
         # 6. walked back in: nothing waiting, no window
         if not self.go_to(P['hq'], 'back in'): return self.check(False, 'the HQ door was not walked through (in)')
-        # 7. a sale, then the HQ's inner door (the HQ to itself) when the HQ has one
+        # 7. a sale, then the HQ's inner door and back (the HQ to itself: HQI1 A, no window, the total keeps waiting), then the HQ's own
+        #    door: the window with the whole total, A pays; walked back in
         if 2 in self.exits() and 10 in self.exits() and self.open_list('inner'):
             k3 = self.first_worth()
             e3 = self.sell_checked(k3, 'inner') if k3 else None
             if e3 and self.out_of_menu('before the inner door'):
-                g3, p3, w0 = self.gold(), self.pending(), self.scene_at()
-                if self.walk_to_exit(2, 'inner door'):
-                    for f in range(1500):
-                        if self.leave_win() or (f > 120 and self.ready()): break
-                        self.run(1)
-                    shown = self.leave_win() is not None
-                    self.shot('inner_door')
-                    self.say(f'FINDING the HQ\'s inner door (exit 2, scene {w0} -> {self.scene_at()}, the same HQ scene): the leave window '
-                             f'{"SHOWS" if shown else "does not show"} (gold {self.gold()}, total {self.pending()})')
-                    if shown: self.watch_leave(p3, g3, 'inner door')
-                    else: self.arrive()
-                    self.walk(10, 'inner door back', self.pending())
+                g3, p3 = self.gold(), self.pending()
+                if self.inner_doors(p3, g3, 'inner door'):
+                    if self.go_to(P['town'], 'door after the inner door', p3):
+                        self.check(self.scene_at()[0] == P['town'], f'the door after the inner door led to the town: scene {self.scene_at()}')
+                        if not self.go_to(P['hq'], 'back in (2)'): return self.check(False, 'the HQ door was not walked through (in, 2)')
+                    else: return self.check(False, 'the HQ door was not walked through after the inner door')
                 sold = sorted(set(sold) | {k3})
         # 8. a sale, then a scene request (SYNTHETIC: as a story event's scene change)
         if self.scene_at()[0] == P['hq'] and self.open_list('request'):
@@ -806,7 +847,9 @@ class H(BP2.B2):
         if k is None: return self.check(False, 'no item worth something in the depot')
         e = self.sell_checked(k, 'ch2 sale')
         if e is None or not self.out_of_menu('ch2: before the door'): return
-        if not self.go_to(48, 'ch2 door', e): return self.check(False, 'the HQ door was not walked through')
+        if 2 in self.exits() and 10 in self.exits():          # (HQI1 A: this HQ's inner door and back first, the total kept)
+            if not self.inner_doors(self.pending(), self.gold(), 'ch2 inner door'): return
+        if not self.go_to(48, 'ch2 door', self.pending()): return self.check(False, 'the HQ door was not walked through')
         self.say(f'after the door: scene {self.scene_at()}, gold {self.gold()}, total {self.pending()}')
 
     def case_big(self, a):
