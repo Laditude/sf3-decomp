@@ -1110,6 +1110,7 @@ def layer(a):
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_CAMPAIGN_SELECT=')]
         # (PWC1, 10 Dec 2026) per-scenario window colours: the switch and the scenarios' start settings (banks.h BANK_START_WIN: the System ones too, the Premium Disc's)
         ids += [f for f in OPT_FLAGS.split() if f.startswith(('-DOPT_SCENARIO_COLOURS=', '-DOPT_CFG_START_WIN_'))]
+        ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_READ_SKIP=')]     # (2 Dec 2026) the boot's two block reads
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version
         # word (banks.c bank_reset), which X032's file menus take the scenario digit from (S3's X033 ran the boot's new game)
         if own_title() and 'standalone' not in SC and 'SAVE_UNIFIED' in on_switches():
@@ -4076,6 +4077,27 @@ def s2_near_names(dirs, rename, bank_file, rep):
     return names
 
 
+def bank_prefill(t1, img, ids, head0, rep):
+    """(2 Dec 2026, BANK_READ_SKIP) the layer's file (_BANKL.BIN; its .bss is zeros in the file) gets S3's bank file's resident part (the
+    head, whole sectors, its table's count baked in) in the place of the layer's bank_buffer, so the boot's block load (banks.c bank_reset)
+    finds it there and does not read it. Nothing else of the file changes; without the switch the file is as the layer step wrote it"""
+    if 'BANK_READ_SKIP' not in on_switches() or dataonly.on(): return
+    m = re.search(r'^([0-9a-f]+) [bB] _bank_buffer$', open(os.path.join(LAYER, 'layer.map'), encoding='utf-8').read(), re.M)
+    if not m: sys.exit('layer.map: no bank_buffer')
+    off = int(m.group(1), 16) - LAYER_ADDR
+    import build_disc
+    r = img.dirs[None][ids['_BANKL.BIN']]
+    lba, size = build_disc.rec_extent(r), build_disc.rec_size(r)
+    if off < 4 or off + BUFFER_BYTES > size or len(head0) != BUFFER_BYTES:
+        sys.exit(f'_BANKL.BIN: the bank buffer (at {off}, {BUFFER_BYTES} bytes) does not lie inside the file ({size})')
+    sec = bytearray(img.read(lba, (size + 2047) // 2048 * 2048))
+    if sec[off:off + BUFFER_BYTES] != bytes(BUFFER_BYTES): sys.exit('_BANKL.BIN: the bank buffer is not zeros in the file')
+    sec[off:off + BUFFER_BYTES] = head0
+    for k in range(off // 2048, (off + BUFFER_BYTES - 1) // 2048 + 1):
+        t1.write(lba + k, bytes(sec[2048 * k:2048 * k + 2048]))
+    rep.append(f"_BANKL.BIN: S3's bank file's resident part ({BUFFER_BYTES} bytes) in the layer's buffer (at +0x{off:X}): the boot reads neither it nor the root table again (BANK_READ_SKIP)")
+
+
 def bake_dirs(tmp, rep):
     """each bank file of the all-in-one gets its directory's table (the root's, S1's, S2's records as the image has them
     after the space passes) in the room bank_reserve left, and dirtab_n set: banks.c bank_load_block reads it instead of
@@ -4098,6 +4120,8 @@ def bake_dirs(tmp, rep):
         for k in range(0, len(body), 2048):
             t1.write(lba + k // 2048, body[k:k + 2048])
         rep.append(f"_BANK{b}.BIN: {key or 'the root'}'s directory table baked in ({len(tab) // 12} entries at {at})")
+        if b == 0: head0 = body[:BUFFER_BYTES]
+    bank_prefill(t1, img, ids, head0, rep)
     open(f'{tmp} (Track 1).bin', 'wb').write(t1.raw)
 
 
