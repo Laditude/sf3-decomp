@@ -49,7 +49,8 @@ ITEMS = 0x0602D54C
 EFFECT_Q, EFFECT_W = 0x060238A0, 0x0602387C
 SALE_SOUND = 0x276
 FLAGS = 0x06030FA0
-WINDOWS = 0x0603BEC0                                       # X003: 12 windows x 56 bytes (+4 itself when in use, +8 w, +10 h, +12 x, +14 y)
+WINDOWS = 0x0603BEC0                                       # X003: 12 windows x 56 bytes (+4 not 0 when in use, +8 w, +10 h, +12 x, +14 y)
+X002_SAVE = 0x0602A168                                     # X002 export 30's entry (x002_save; the relinked X002 moves the function itself)
 NUM_STR = 0x0603B6B4                                       # X003's x003_number_str: the last number printed, as text
 BGON = 0x060FFCE0                                          # SGL's copy of VDP2's BGON
 SYS = 0x0602D38C                                           # the save slot's name
@@ -126,11 +127,13 @@ class H(BP2.B2):
         return {k: (c.call(0x0602A378, k, 0), c.call(0x0602A264, k, 0)) for k in kinds}
 
     def leave_win(self):
-        """X003's window the leave routine opened: (x, y, w, h) of an open window 224 wide at (160, 112), else None"""
+        """X003's window the leave routine opened: (x, y, w, h) of an open window 224 wide at (160, 112), else None. In use: +4 not 0
+        (x003_window_open sets it to the window itself, each frame part attached moves it to that element, x003_window_free clears
+        it: a window with its frame never holds its own address there)"""
         raw = self.h.read(WINDOWS, 12 * 56)
         for k in range(12):
             b = raw[56 * k:56 * k + 56]
-            if struct.unpack_from('>I', b, 4)[0] != WINDOWS + 56 * k: continue
+            if not struct.unpack_from('>I', b, 4)[0]: continue
             w, hh, x, y = struct.unpack_from('>hhhh', b, 8)
             if (w, x, y) == (224, 160, 112): return x, y, w, hh
         return None
@@ -139,7 +142,7 @@ class H(BP2.B2):
         """every open X003 window: [(x, y, w, h)]"""
         raw = self.h.read(WINDOWS, 12 * 56)
         return [struct.unpack_from('>hhhh', raw, 56 * k + 12)[:2] + struct.unpack_from('>hh', raw, 56 * k + 8)
-                for k in range(12) if struct.unpack_from('>I', raw, 56 * k + 4)[0] == WINDOWS + 56 * k]
+                for k in range(12) if struct.unpack_from('>I', raw, 56 * k + 4)[0]]
 
     def num_str(self):
         s = self.h.read(NUM_STR, 14).split(bytes(1))[0].decode('ascii', 'replace').strip()
@@ -828,15 +831,16 @@ class H(BP2.B2):
         if not self.go_to(P['town'], 'big door', self.pending()): self.check(False, 'big: the HQ door was not walked through')
 
     def save_test(self, tag):
-        """x002_save (export 30) run in sh2emu on a copy of the state (SYNTHETIC: no save is made inside the HQ in real play): the total
-        is in the save's flag block (+0x1AC)"""
+        """x002_save (export 30's entry, X002_SAVE: the function's own 0x0602B304 is another function's middle once X002 is
+        relinked) run in sh2emu on a copy of the state (SYNTHETIC: no save is made inside the HQ in real play): the total is in the
+        save's flag block (+0x1AC)"""
         from beetle import load
         f = os.path.join(self.a.out, 'save.state')
         open(f, 'wb').write(self.h.state_bytes())
         c = load(f); c = c[0] if isinstance(c, tuple) else c
         buf = 0x00240000
-        c.call(0x0602B304, buf)
-        raw = c.read(buf + 0x1AC + 0x3D, 1)[0] | c.read(buf + 0x1AC + 0x3F, 1)[0] << 8
+        c.call(X002_SAVE, buf)
+        raw = c.read_bytes(buf + 0x1AC + 0x3D, 1)[0] | c.read_bytes(buf + 0x1AC + 0x3F, 1)[0] << 8
         self.check(raw == self.pending(), f'{tag}: a save made now (SYNTHETIC, sh2emu) holds the total {raw} (the game\'s {self.pending()})')
 
 
@@ -858,7 +862,10 @@ def main():
         from sf3save import decode
         f = next(f for f in U.bram_files(open(a.bram, 'rb').read()) if f['name'] == a.file)
         d = bytearray(decode(f['data'])[0])
+        old = d[0x1AC + 0x3D] + d[0x1AC + 0x3F]
         d[0x1AC + 0x3D], d[0x1AC + 0x3F] = a.pend & 0xFF, a.pend >> 8
+        # (+4: the byte sum from +8 that X032 checks, x032_checksum; a file whose sum is wrong is "Can't use this record")
+        struct.pack_into('>I', d, 4, (struct.unpack_from('>I', d, 4)[0] + d[0x1AC + 0x3D] + d[0x1AC + 0x3F] - old) & 0xFFFFFFFF)
         a.bram = os.path.join(a.out, 'pendload.bkr')
         open(a.bram, 'wb').write(P.bram_image([(f['name'].encode(), f['comment'], f['date'], bytes(d))]))
         note = (f'SYNTHETIC: {a.file}\'s flag bytes 0x3D / 0x3F set to a total of {a.pend} (the file\'s gold {struct.unpack_from(">i", d, 12 + 12)[0]}); '
