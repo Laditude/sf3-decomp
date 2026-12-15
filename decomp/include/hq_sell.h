@@ -65,21 +65,14 @@ struct hqs_line {
     s32 a0, a1;
 };
 
-#define HQS_AT_DRAW         0x060C4810                      /* X039's x039_hq_draw */
-#define HQS_AT_OPEN         0x060C5068                      /* X039's x039_hq_open */
-#define HQS_AT_LOOP         0x060C4418                      /* X039's x039_hq_loop */
-#define HQS_AT_CLOSE        0x060C1E5C                      /* X039's x039_hq_close */
-#ifdef PLATFORM_PC
+/* the leave window's parts, inline in x039_hq_leave on the Saturn as on the PC (15 Dec 2026, hqs7: until then four X039 pins of
+ * their own, x039_hq_draw, x039_hq_open, x039_hq_loop and x039_hq_close; one function is 320 bytes smaller (648 -> 328 with
+ * HQ_SELL's one line, 504 with a line count the compiler can't see) and leaves the relinked layout four pins fewer: the
+ * all-in-one's X039 was 6 bytes over, hqs7_fit2) */
 #define hqs_draw(w, l, n, f) hqs_draw_body(w, l, n, f)
 #define hqs_open(n)         hqs_open_body(n)
 #define hqs_loop(w, l, n)   hqs_loop_body(w, l, n)
 #define hqs_close(w, b, g)  hqs_close_body(w, b, g)
-#else
-#define hqs_draw(w, l, n, f) CALLF(HQS_AT_DRAW, void, (u32, const struct hqs_line *, s32, s32))(w, l, n, f)
-#define hqs_open(n)         CALLF(HQS_AT_OPEN, u32, (s32))(n)
-#define hqs_loop(w, l, n)   CALLF(HQS_AT_LOOP, void, (u32, const struct hqs_line *, s32))(w, l, n)
-#define hqs_close(w, b, g)  CALLF(HQS_AT_CLOSE, void, (u32, u16, u32))(w, b, g)
-#endif
 
 #define HQS_MAX_LINES       8
 #define HQS_WIN_LINES       3                               /* the window's height in lines */
