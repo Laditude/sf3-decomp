@@ -138,9 +138,15 @@ cast member or monster has over 4: a fist or a two-piece hand). The second surve
 centred on the middle for an arm (his hair outweighed his right arm). Changed with it (`Work/rigs/rigs.json`, the one
 before kept as `rigs_2026-12-15_before_whip.json`): Pappets P1 and P2 only; his builds lost the whip's 70 polygons
 (the best-ranked rigs: P1 sword Julian 466, spear David 454, axe Leon 467, bow Kate 494; P2 sword Julian 477, spear
-Produn 466, axe Leon 478, bow Bernard 518). The centred-arm rule for every rig changes 37 more (Gracia's P1 and
-Robby's right arms read from a centred piece; Harold's and Jade's guns, Gracia's P2, Penko, Pendolf's P2 and 17
-monsters): not applied, waiting for a review.
+Produn 466, axe Leon 478, bow Bernard 518). **A lone piece on the middle is no arm** (`centred_arms`, the default
+since the review of 15 Dec 2026, `Work/runs/agents/2026-12-15_centred_arms_review.md`): for every rig it changed 37 more.
+Gracia's P1 hair had been her right arm (her builds put her hair on the rig's right forearm and her right arm in its
+chest), Robby's back plates his (on the rig's right arm, his own right arm in the chest), monster 0's hat, monster 17's
+head, the gunners' top bar (53 Metal Gunner, 102 Dark Gunner, 205), the arms of 57 (Skull Mage), 60 (Sorcerer) and 132
+(High Wizard) ended across the body; Harold's
+and Jade's rear piece was their only "hand", hair or a beak the only "hand" of Gracia's P2, Penko, monsters 13, 118, 201.
+Kept as before (`rigs.CENTRED_ARMS_KEPT`): monster 52 (Mega Loader: its arms reach in to the middle), 192 (Tiamat) and
+198 (Baby Dragon: small front arms), where it was worse; Harold until the owner answers his question.
 
 **Plan**: each rig part with a main role gets the character's part of the same role and side; the character's main
 pieces the rig lacks merge into the nearest it has (no waist: into the chest; a second forearm or shin into the

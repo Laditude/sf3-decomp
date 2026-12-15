@@ -74,7 +74,7 @@ def centre_of(pts):
     (x0, y0, z0), (x1, y1, z1) = box(pts); return ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
 
 
-def survey(d, head=None, gear=(), arm_cap=None, centred_arms=True):
+def survey(d, head=None, gear=(), arm_cap=None, centred_arms=False):
     """a sub-model -> its rig (rigsurvey_core.survey: the skeleton walked from the feet and the head)"""
     import rigsurvey_core
     return rigsurvey_core.survey(d, head, gear, arm_cap, centred_arms)
@@ -145,25 +145,34 @@ def whip_tail(rig):
     return out
 
 
-def body_survey(d, others):
+CENTRED_ARMS_KEPT = {
+    # (15 Dec 2026, the centred-arm review) surveyed as before that day (centred_arms=True): where the rule is worse
+    'monster:52',                  # Mega Loader: its arms reach in to the middle; a rear piece became its hand
+    'monster:192', 'monster:198',  # Tiamat, Baby Dragon: small front arms held in front; the right one dropped, the right wing taken
+    # until the owner answers the sheet's "Harold: Anchor" (the Modelling tab): his rig as it was
+    'Harold:1:1', 'Harold:1:2', 'Harold:1:3', 'Harold:2:1', 'Harold:2:2', 'Harold:2:3',
+}
+
+
+def body_survey(d, others, centred_arms=False):
     """a cast sub-model's rig as all_rigs surveys it: its weapon gear left out (weapon_gear, from its character's other
     weapon slots), and then a whip in an arm's bone chain (whip_tail, 15 Dec 2026: Pappets)"""
-    gear = weapon_gear(d, others)
-    rig = survey(d, gear=gear)
+    gear = weapon_gear(d, others, centred_arms)
+    rig = survey(d, gear=gear, centred_arms=centred_arms)
     whip = whip_tail(rig)
     if whip:
-        rig = survey(d, gear=set(gear) | whip, centred_arms=False)     # his hair, centred, is no arm
+        rig = survey(d, gear=set(gear) | whip)     # his hair, centred, is no arm
         rig.setdefault('notes', []).append(f'a whip in the arm chain left out as gear (parts {", ".join(map(str, sorted(whip)))})')
     return rig
 
 
-def weapon_gear(d, others):
+def weapon_gear(d, others, centred_arms=False):
     """the parts that belong to the weapon: changed between the character's weapon slots (not merely reshaped: a fist
     cut to each grip is the body's), and held (on an arm, past its first three pieces, or hung from no body bone:
     bow limbs, a flying arrow). What changes on the back or hips (a quiver) is the body's, unless the model holds
     nothing: then its weapon is its own back (Zero's wings)"""
     if not others: return set()
-    first = survey(d, arm_cap=3)
+    first = survey(d, arm_cap=3, centred_arms=centred_arms)
     if first['family'] not in ('humanoid', 'centaur'): return set()       # nothing placed: nothing told apart
     ch = changed_parts(d, others)
     ch_held = ch - reshaped(d, others, ch)
@@ -284,7 +293,7 @@ def all_rigs(disc, t, game, only=None):
             for w, d in subs.items():
                 try:
                     others = [o for x, o in subs.items() if x != w]
-                    rig = body_survey(d, others)
+                    rig = body_survey(d, others, f'{n}:{tier}:{w + 1}' in CENTRED_ARMS_KEPT)
                     if row and row[0x73 + w] in RANGED:
                         store = ammo(d, others, rig)
                         for p in rig['parts']:
@@ -308,7 +317,7 @@ def all_rigs(disc, t, game, only=None):
         if only and name not in only: continue
         try:
             d = disc.read(fn); cs = x8view.chunks(d); d = bytes(d[:max(c_['off'] + c_['size'] for c_ in cs)])
-            rig = survey(d); M = x8view.Model(d)
+            rig = survey(d, centred_arms=f'monster:{m}' in CENTRED_ARMS_KEPT); M = x8view.Model(d)
         except Exception as e:
             continue
         try: rig['flies'] = mons.move(m) == FLYING                  # its record's movement type (+0x41)

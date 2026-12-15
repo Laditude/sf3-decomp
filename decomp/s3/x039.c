@@ -752,6 +752,110 @@ ORIG(0x060C6958) void x039_bc_sort(s16 *ent, s32 count, u8 *keys)
 }
 #endif
 
+#if OPT_FIX_BOOKCASE_POOL
+/* Bookcase pool fix (options.h OPT_FIX_BOOKCASE_POOL; decomp/include/bookcase_sort.h; X025's x025.c "Bookcase pool fix"): X025
+ * calls these by address (X025's own room, 260 bytes free in the relinked builds, can't hold them); X039 is resident wherever
+ * X025 runs. X025 passes its window words (WIN_MAIN, WIN_FACE, WIN_LIST, WIN_INFO, WIN_TITLE: 0x0607AA74) and the area over its
+ * source table (0x06078C24, dead once x025_bookcase has copied it): 40 records of 13 words (a frame part's element, 12 words,
+ * then the element's address), then a map of 768 bytes, 1 at (element - pool) / 16 of each frame part's element. X003's pool
+ * (256 elements of 48 bytes at *0x0603AF7C) and its free list (the head's link word 0x0603C1C0, the last element 0x0603C1C4) */
+#define BCP_N               40
+#define BCP_POOL            MEM32(0x0603AF7C)
+#define BCP_FREE            ((u32 *)0x0603C1C0)
+#define BCP_MAP(area)       ((u8 *)(area) + BCP_N * 52)
+#define bcp_export8         CALLF(0x06036860, s32, (u32, s32, s32, s32, s32))   /* X003 export 8: a window's area cleared */
+
+/* from the link word at p on: the elements marked in the map unlinked (not freed); the last element left (p itself when
+ * none). A word outside the pool (a frame part's record) is never one */
+HELPER(0x060C3BCC)
+ORIG(0x060C3BCC) u32 *x039_bcp_unlink(u32 *p, u8 *map)
+{
+    u32 *e, k;
+    while ((e = (u32 *)*p) != 0) {
+        k = (u32)e - BCP_POOL;
+        if (k < 0x3000 && map[k >> 4])
+            *p = *e;
+        else
+            p = e;
+    }
+    return p;
+}
+
+/* X025's clears (x025_page_draw's two, x025_bookcase's list): the window's area cleared as the original's calls (export 8,
+ * 0 to its width + 64, 0 to its height), then the lent elements the clear freed taken off the free list again; only once
+ * the windows are open (wins[0], WIN_MAIN: the frames are lent then) */
+HELPER(0x060C3C04)
+ORIG(0x060C3C04) void x039_bcp_clear(u32 win, u32 *wins, u32 *area)
+{
+    bcp_export8(win, 0, 0, *(s16 *)(win + 8) + 64, *(s16 *)(win + 10));
+    if (wins[0])
+        BCP_FREE[1] = (u32)x039_bcp_unlink(BCP_FREE, BCP_MAP(area));
+}
+
+/* once the five windows are open (x025_page_draw): each window's first elements of type 16 and more (its frame parts:
+ * x003_window_open attaches them first, the clears never take them) copied to the next record, the element's address
+ * after it, the record linked in the element's place (the window's last element too, +4), the element marked in the map
+ * and left of type 0 (+4) and on no list: X003's x003_elem_alloc takes such an element (the first of type 0 in the pool)
+ * only when its free list is empty */
+HELPER(0x060C4810)
+ORIG(0x060C4810) void x039_bcp_lend(u32 *wins, u32 *area)
+{
+    u32 *p, *e, *r = area;
+    u8 *map = BCP_MAP(area);
+    s32 k, i;
+    for (k = 0; k < 192; k++)
+        ((u32 *)map)[k] = 0;
+    for (k = 0; k < 5; k++) {
+        if (!(p = (u32 *)wins[k])) continue;
+        while ((e = (u32 *)*p) != 0 && MEMS16((u32)e + 4) >= 16 && r != (u32 *)map) {
+            for (i = 0; i < 12; i++)
+                r[i] = e[i];
+            r[12] = (u32)e;
+            map[((u32)e - BCP_POOL) >> 4] = 1;
+            e[1] = 0;
+            if (((u32 *)wins[k])[1] == (u32)e)
+                ((u32 *)wins[k])[1] = (u32)r;
+            *p = (u32)r;
+            p = r;
+            r += 13;
+        }
+    }
+}
+
+/* (x039_bcp_restore) a window's records (its first elements, inside the area) copied back into their elements (each
+ * record's 13th word), which are linked in their place (the window's last element too, +4) */
+HELPER(0x060C282C)
+ORIG(0x060C282C) void x039_bcp_back(u32 *w, u32 *area)
+{
+    u32 *p = w, *e, *d;
+    s32 i;
+    while ((u32)(e = (u32 *)*p) - (u32)area < BCP_N * 52) {
+        d = (u32 *)e[12];
+        for (i = 0; i < 12; i++)
+            d[i] = e[i];
+        if (w[1] == (u32)e)
+            w[1] = (u32)d;
+        *p = (u32)d;
+        p = d;
+    }
+}
+
+/* before the windows close (x025_close): the lent elements unlinked (not freed) from the free list and from every window,
+ * then each window's frame parts put back in their own elements (x039_bcp_back): the windows then close and free their
+ * elements as the original's do, and the free list after the bookcase is the original's */
+HELPER(0x060C1E5C)
+ORIG(0x060C1E5C) void x039_bcp_restore(u32 *wins, u32 *area)
+{
+    u8 *map = BCP_MAP(area);
+    s32 k;
+    BCP_FREE[1] = (u32)x039_bcp_unlink(BCP_FREE, map);
+    for (k = 0; k < 5; k++)
+        if (wins[k]) ((u32 *)wins[k])[1] = (u32)x039_bcp_unlink((u32 *)wins[k], map);
+    for (k = 0; k < 5; k++)
+        if (wins[k]) x039_bcp_back((u32 *)wins[k], area);
+}
+#endif
+
 #include "config_page.h"
 #if CFG_HAS_CURSOR
 /* (OPT_CONFIG_PAGE, 24 Nov 2026; moved from X007 27 Nov 2026, sync4b: X007's room in the all-in-one with the

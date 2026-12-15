@@ -4,12 +4,13 @@ import math
 from rigs import skeleton, box, top_of, bottom_of, centre_of
 
 
-def survey(d, head=None, gear=(), arm_cap=None, centred_arms=True):
+def survey(d, head=None, gear=(), arm_cap=None, centred_arms=False):
     """a sub-model -> its rig: {family, parts: [{part, bone, role, side, polygons, box}], chains, points, measures,
     notes}. gear: parts that belong to the weapon (rigs.weapon_gear: they change between the character's weapon
     slots), left out of the body (role "gear"); arm_cap: at most that many pieces an arm (the first pass, before the
-    gear is known); centred_arms False: nothing centred on the middle is taken for an arm (rigs.body_survey's second
-    pass, a whip left out: Pappets' hair)"""
+    gear is known); centred_arms: whether a candidate centred on the middle (within 0.04 of the height of x 0) may be an
+    arm. False (the default, 15 Dec 2026): a lone centred piece is hair, a hat, a beak, a crest or a back plate, not an
+    arm. True: the survey before that day (rigs.CENTRED_ARMS_KEPT: where small arms held in front sit on the middle)"""
     import makepack
     M, parent, owner, mount = skeleton(d)
     P = M.parts
@@ -170,11 +171,11 @@ def survey(d, head=None, gear=(), arm_cap=None, centred_arms=True):
         def find_arms(by_top):
             out = {}
             for w, k, xm, h, xt in sorted(cands, reverse=True):
-                # (15 Dec 2026) nothing centred on the middle is an arm: Pappets' hair (x 0, 101 polygons) hangs off his
-                # spine and, with his whip left out as gear, outweighed his right arm (63), taken as "right" by x 0's sign.
-                # Only where asked (rigs.body_survey, a whip left out): for every rig it changed 37 more (Gracia's P1
-                # right arm read from a centred piece at her head's height, Robby's too; Harold's and Jade's guns no longer an
-                # arm), not yet reviewed
+                # (15 Dec 2026) nothing centred on the middle is an arm: Pappets' hair (x 0, 101 polygons) outweighed his
+                # right arm with his whip left out, taken as "right" by x 0's sign. For every rig (the review, Work/runs/agents/
+                # 2026-12-15_centred_arms_review.md): Gracia's P1 hair was her right arm (her builds put it on the rig's right
+                # forearm and her right arm in its chest), Robby's back plates his, monster 0's hat, monster 17's head, the
+                # gunners' top bar (53 Metal Gunner, 102 Dark Gunner, 205); Harold's and Jade's rear piece their only "hand"
                 if not centred_arms and abs(xt if by_top else xm) < 0.04 * height: continue
                 sd = 'left' if (xt if by_top else xm) > 0 else 'right'
                 if sd not in out and h > 0.12 * height: out[sd] = k

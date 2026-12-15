@@ -834,12 +834,19 @@
  * (x002_opening, export 71) loads file 0x191, S3's LOGO.SPR (320 x 224 dots of 16-bit RGB, 143,360 bytes), to VDP1 memory
  * 0x25C30000 (a row 640 bytes), which X002's command list 0x060303E0 draws as one sprite over the whole screen. The picture's
  * column 0 is a pale mauve on all 224 rows (its own data: about 2.8 times its neighbour's red), so it shows as a one-dot line
- * on the Saturn too (in a CRT's overscan) and plainly on the PC. (15 Dec 2026) No C: a build step (tools/disc/title_logo.py;
+ * on the Saturn too (in a CRT's overscan) and plainly on the PC. (15 Dec 2026) A build step (tools/disc/title_logo.py;
  * banks_build.py `title_logo_root`, decomp_image.py --title-column from tools/builder/recipes.py s3_base_run) writes the
  * image's S3 LOGO.SPR with each row's dot 0 as dot 1, from the player's own file when the build runs (nothing of the picture
  * is in the repository), and the all-in-one's Campaign select makes its Scenario 3 banner from that copy. S1's and S2's own
- * LOGO.SPR (their Standalones' own titles) have no such column and stay as they are. BUILD_STEP_SWITCHES (tools/builder/
- * catalog.py). Catalog title-column-fix */
+ * LOGO.SPR (their Standalones' own titles) have no such column and stay as they are. (15 Dec 2026, tcol7) The C as well:
+ * a second line, the original's own (on its disc too, dark blue): x002_opening's clear of VDP2 RAM 0x25E40000-0x25E5FFFF
+ * zeroes NBG1's line window table (W0, LWTA0, 0x25E57C00; NBG1, the menu panel's layer at priority 4 over the picture's
+ * 2, shows only inside W0), so every line's span is [0,0], one dot at column 0, which shows the panel's edge once the
+ * title scene X1OPMOV's x003_text_graphics_load has filled NBG1. With the switch S3's X1OPMOV (decomp/s3/scenes/
+ * x1opmov.c, f_0605E194) writes X003's "no window" span (0x02F00000, x003_task2's) to the table's 240 lines right before
+ * that call (+20 bytes in the scene; not in x002_opening, where it would cost X002 24 of its few spare bytes in the
+ * Definitive build; OPT(): the PC too). The build step stays (the picture's own column): BUILD_DATA_SWITCHES (tools/
+ * builder/catalog.py). Catalog title-column-fix */
 #ifndef OPT_FIX_TITLE_COLUMN
 #define OPT_FIX_TITLE_COLUMN 0
 #endif
@@ -2070,6 +2077,20 @@
  * tp-bookcase-ordered (Quality of life: on by default) */
 #ifndef OPT_BOOKCASE_ORDERED
 #define OPT_BOOKCASE_ORDERED 0
+#endif
+
+/* X025 (the HQ bookcase; 15 Dec 2026, bc7, the owner's standing decision: all bug fixes): every letter of a page drawn. The five
+ * bookcase windows' frames take 40 of X003's 256 elements (one a letter, a frame part or an icon), and a long page needs more
+ * than the 216 left: x003_elem_alloc found none and the page's last letters were lost (measured with the owner's save
+ * SFORCE33_03, emu/bookcase_play.py: Synbios's text its last '.', Rainbloods's list "ds"; 2 of 103 pages with the expanded
+ * bookcase, 4 without). With the switch X025 calls three functions in X039 (x039_bcp_lend / _clear / _restore, resident wherever
+ * X025 runs; X025's own room could not hold them) that move the frame parts' records out of the pool, over X025's source table
+ * (dead once copied), while the bookcase is open; their 40 elements are lent by X003's own empty-list fallback only where a
+ * letter would have been lost, and put back before the windows close, so every other letter, and the free list after the
+ * bookcase, is the original's (decomp/s3/x025.c, "Bookcase pool fix"). X003 unchanged. docs/ENGINE_NOTES.md "X003's pool".
+ * Off, X025 and X039 are byte-identical. Catalog core/bug-fixes/bookcase-pool-fix.json */
+#ifndef OPT_FIX_BOOKCASE_POOL
+#define OPT_FIX_BOOKCASE_POOL 0
 #endif
 
 /* X025 (the HQ bookcase): Bookcase sections, the expanded bookcase's new sections (the owner's bookcase.xlsx, 6 Dec 2026:
