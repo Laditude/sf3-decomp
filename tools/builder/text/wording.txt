@@ -1351,6 +1351,10 @@ item.titan-arms-fix.description	Scenario 1's Titan tests its arms' thresholds so
 item.titan-arms-fix.name	Titan's arms
 item.titan-arms-fix.notes	Built into the Scenario 1 port: its Titan code (x013_after_hit, part of the scenario banks) already breaks the arms at 5000 and 4000 HP or less, so exactly 5000 or 4000 counts. Nothing to turn on (checked 15 Nov 2026); keep it so if that code is rewritten.
 item.titan-arms-fix.summary	Titan's arms can be destroyed when their HP is exactly 5000 or 4000.
+item.title-column-fix.changes	The title picture's first column has the colours of its second column (on the title screen and in the Campaign select's Scenario 3 picture)
+item.title-column-fix.description	Scenario 3's title picture has a pale purple first column on every row (it is in the picture's own data, so a Saturn draws it too; on a TV it usually sits outside the visible area). When your image is built, the picture's first column takes the colours of the column next to it, so the line is gone and the rest of the picture is unchanged. The picture is read from your own disc. The Campaign select's Scenario 3 picture is made from the mended copy, so its edge is mended too. Scenario 1's and Scenario 2's own title pictures do not have the line and are left as they are.
+item.title-column-fix.name	Title screen column
+item.title-column-fix.summary	The "Press Start" title screen no longer has a purple line down its left side.
 item.title-screen-art.description	New title screen art for builds with more than one campaign. The design comes later.
 item.title-screen-art.name	Title screen art
 item.title-screen-art.summary	New title screen art for the collection. Placeholder.
@@ -1563,6 +1567,10 @@ item.widescreen.setting.windows.choice.original	Original width
 item.widescreen.setting.windows.help	Narrowed keeps windows, text and portraits in shape on a 16:9 screen. At picture width 320 only.
 item.widescreen.setting.windows.label	Menus and windows
 item.widescreen.summary	A wider picture for 16:9 screens.
+item.window-sound-repeat-fix.changes	A window sound already waiting to play is not added again
+item.window-sound-repeat-fix.description	Every window that opens or closes asks for the window sound. Leaving a status page closes six windows and opens six, so the original game asked for it twelve times and played it four times, a thirtieth of a second apart (leaving the member list played it eight times). A window sound is no longer asked for again while one is still waiting to play, so each group of windows plays it once. Every other sound plays as before.
+item.window-sound-repeat-fix.name	Window sound repeat
+item.window-sound-repeat-fix.summary	Leaving a status page, the member list or the menu no longer plays the window sound several times in a row.
 item.x014-poly-limit-fix.description	The combat engine numbers a model's shaded polygons up to 512 but let the 513th and later still write a colour record, which for the defending side lands on the start of the model's part list. The fix stops the numbering at the same point as the twin module, so a model over 512 polygons opens; its polygons past 512 may shade wrongly. The discs' own models are all under 512; it matters for new or modded models.
 item.x014-poly-limit-fix.name	Combat model over 512 polygons
 item.x014-poly-limit-fix.summary	A combat model with more than 512 shaded polygons no longer crashes the battle as it opens.

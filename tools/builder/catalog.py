@@ -208,7 +208,8 @@ class Catalog:
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
-                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C', 'SPECIALS_TABLE', 'S1_TOWN_GUIDE'}                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
+                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C', 'SPECIALS_TABLE', 'S1_TOWN_GUIDE',
+                      'FIX_TITLE_COLUMN'}                    # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
                                              # the answer's line, 26 Nov 2026, round 39)
 # switches whose DATA a build step makes beyond the C (a build made with the switch on differs in data from one made with it off, though the C

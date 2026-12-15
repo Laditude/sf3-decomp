@@ -4299,7 +4299,7 @@ a few hand-written pieces stay the original's bytes, each named at its `KEEP`.)
   (0x06021971 = 0xFF).
 - **Sound requests** (0x060128E8, 0x0601293C): music ids to an 8-entry queue (dropped when playing), jingles and
   effects to another; the pump (MUSIC_AUDIT.md; the song data's gates, loops and tempo map measured on the driver:
-  AUDIO_EDITOR.md) handles one entry per frame, the effects first; a group's TON and
+  AUDIO_EDITOR.md) handles one entry a call, the effects first (it runs on odd frames: the frame interrupt's `FRAMES & 1`); a group's TON and
   SEQ load with callbacks that start the song. 0xF4 / 0xF5 rewrite the SMPC setting's bit 0x200 (SETSMEM).
 - **Decompression**: 0x06012FF8 a word LZ (16 flags a word; a command word: offset << 5 | count - 2; a flag word of
   0 = 16 literal words), 0x060130F0 a byte LZ with a 125-word ring dictionary and a gamma-coded run length; both
@@ -8574,3 +8574,57 @@ unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the
   section that right / left skip (`start == next start`), as the original skips a section with no shown entries. The
   bank's 0x426 is shared_lines' `bc_sections` (put where the bank holds the digits '01234567890', S2's 0x47D), so S2's
   tabs read as S3's.
+
+## The title picture's mauve column 0: `FIX_TITLE_COLUMN` (code + the discs, 15 Dec 2026, branch r6-snd; a build step; catalog core/bug-fixes/title-column-fix.json)
+
+The owner's R5 P27 ("a purple line down the left side" of the "Press Start" screen). The study: SF3PC's
+`D:\SF3PC\scratch\r6issues\P27.md`.
+- **The load.** X002's opening (`x002_opening`, 0x0602D1D0, export 71; the title scene X1OPMOV calls it, and so do S1's and
+  S2's own X1OPMOV and the PD's X1OPMOV, X1OPPREM and X1MOVSEL) loads file 0x191 with 1ST's whole-file load (0x060124F4:
+  queued, then waited for) to **VDP1 memory** 0x25C30000 (the C's comment said VDP2 RAM until now). In S3 the file is
+  LOGO.SPR: 320 x 224 dots of 16-bit RGB, 143,360 bytes, a row 640 bytes, so dot (x, y) is at 0x25C30000 + y x 640 + 2x.
+  The opening's task (`x002_opening_task`, 0x0602D1A8, level 0x100) then draws X002's command list at 0x060303E0 every
+  frame: one sprite (CMDPMOD 0x00E8, RGB; CMDSRCA 0x6000 = 0x25C30000; 320 x 224) from (-160, -112) to (159, 111), so
+  screen x 0-319. Every dot is opaque, so column 0 is the picture's own.
+- **The fault is the data's.** S3's LOGO.SPR has a pale mauve column 0 on all 224 rows (mean 5-bit RGB about (13, 16, 18)
+  against column 1's (5, 10, 14)); S1's and S2's LOGO.SPR have none (column 0 = column 1 within 0.2). The Saturn draws the
+  same dot (on a CRT it sits in the overscan); the PC shows the full 320 dots.
+- **The fix: the file, at build time (no C).** With the switch (a build step's: tools/builder/catalog.py
+  BUILD_STEP_SWITCHES), the build writes the image's S3 LOGO.SPR with each of the 224 rows' halfword at +0 taken from the
+  halfword at +2 (tools/disc/title_logo.py), from the player's own file when the build runs; nothing of the picture is in
+  the repository. The all-in-one Definitive: banks_build.py `title_logo_root` (the root's file as the image would hold it:
+  the build's, else the translation's English one from its Patches folder, else the base disc's) before the Campaign
+  select is built; the Scenario 3 builds: decomp_image.py `--title-column` (tools/builder/recipes.py s3_base_run), after
+  the translation's English files. X002 is unchanged (0 bytes): a first version copied the 224 halfwords in VDP1 memory
+  after the load (36 bytes in x002_opening), which left X002 no room in the Definitive build with its other switches
+  (r6snd_sat, 15 Dec 2026: "its code needs 11,748 bytes where 11,748 are free"). The S1 and S2 Standalones' own titles
+  (banks_build `own_title`, BANK_OWN_TITLE) put their own LOGO.SPR in S3's place 0x191 and are left alone.
+- **The Campaign select's Scenario 3 banner** (tools/decomp/campsel_art.py) is made at build time from LOGO.SPR, halved
+  (2 x 2 dots averaged), so its column 0 averaged the mauve column with column 1. With the switch it is made from the
+  mended copy (campsel_build.py `--logo S3=PATH`, from banks_build `all_campsel`).
+- **The PC.** An install with the banks step (sf3install.py `banks`, the all-in-one's data-only build) lays the image's
+  root LOGO.SPR out as the bank tools' file (SF3PC tools/installer/banks.py: its bytes are not S3's), so the PC reads the
+  mended copy, and the Campaign select's file with the mended banner. An install without the banks step reads
+  FOLDER/S3/LOGO.SPR, the disc's own file (the files step), unmended.
+
+## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
+
+The owner's R5 P18 ("When leaving a menu in the status screen, the sound repeats a few times"). Measured on the original S3
+disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scripts `D:\SF3PC\scratch\r6\runs\p18*.py`).
+- **The effect queue.** 1ST's `s1st_sound` (0x060128E8) puts jingles (0x100-0x1FF) and effects (0x200 up) in an 8-entry
+  ring of words at 0x060238A0 (read index 0x06023878, write index 0x0602387C; locked by 0x060238C4 while it writes). The
+  pump (`s1st_sound_pump`, 0x0601293C) runs on odd frames (the frame interrupt's `FRAMES & 1`) and starts one entry a call,
+  the effects before the music queue. Nothing checks for room: 8 writes ahead of the read index wrap the write index onto
+  it, and the queue reads as empty, so everything still waiting is lost.
+- **Why the sound repeats.** X003's window calls with a sound, `x003_window_open_se` (0x06036FBC, export 2) and
+  `x003_window_close_se` (0x06037324, export 4), each queue the window sound 0x203. Leaving a status page (X017) closes its
+  6 windows in one frame and 10 frames later reopens the list's 6: 0x201 and 12 x 0x203. The pump starts 0x201, then 0x203
+  on 4 odd frames 2 apart (33 ms), each restarting the same sample on song player 3; the reopening's 6 overrun the ring
+  with 2 still waiting, and all 8 are lost. Leaving the member list queues 0x201 + 6 x 0x203 and then 2 x 0x203, all 8
+  played; leaving the menu 0x201 and 2 x 0x203. The original disc does the same, frame for frame (FIX_SND_SLOT_LRU only
+  changes which SCSP slot the sample takes).
+- **The fix.** With the switch, `s1st_sound` does not queue 0x203 when a 0x203 is already between the read and write
+  indexes (a scan of at most 7 words, inside the queue lock; 52 bytes of SH-2: s1st_sound 356 -> 408). Other ids queue as before: only the window
+  code queues one effect several times in a frame (the narrowest rule that answers the report; a repeat of another effect
+  may be meant, and the music queue already drops a repeat of the current song). `QUIET_TEXT_CLICK=2`'s text click is
+  0x203 as well, once a page: it is merged only with a window sound that waits in the same moment (the same sound).

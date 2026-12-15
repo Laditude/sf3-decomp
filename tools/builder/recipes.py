@@ -686,6 +686,8 @@ def s3_base_run(job, plan, ctx):
         if snd:
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))
             extra += ['--sound-switches', ','.join(snd)]
+        if 'FIX_TITLE_COLUMN' in plan['switches']:      # (15 Dec 2026, R6 P27) S3's title picture, column 0 as column 1 (tools/disc/title_logo.py)
+            extra += ['--title-column']
     else:                                   # (24 Nov 2026) no switch: the engine laid out from scratch all the same
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         extra += ['--modules', relink_engine(job, [], work)]

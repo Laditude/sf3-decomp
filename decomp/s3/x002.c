@@ -1511,8 +1511,10 @@ ORIG(0x0602D1A8) s32 x002_opening_task(void)
 #endif
 
 /* export 71: the opening: the movie player (0x1CC) to 0x06037000; unless the debug byte 0x060214D0 is set, movies
- * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 to VDP2 RAM, the opening task,
- * sound 39, the scene file loaded; the 0x120 bytes at 0x060FFCC0 kept across it. Returns 0 */
+ * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 (LOGO.SPR, the title's 320 x 224
+ * picture) to VDP1 RAM 0x25C30000, the opening task (which draws it), sound 39, the scene file loaded; the 0x120 bytes at
+ * 0x060FFCC0 kept across it. (S3's picture has a mauve column 0: FIX_TITLE_COLUMN mends the file at build time,
+ * tools/disc/title_logo.py.) Returns 0 */
 ORIG(0x0602D1D0) s32 x002_opening(void)
 {
     u8 keep[0x120];

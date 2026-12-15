@@ -2395,7 +2395,8 @@ s32 s1st_town_keep(s32 id);                            /* (not built: the call i
 
 /* a sound command queued: up to 0xFF on the music queue (dropped when it is the current music), the rest (jingles
  * 0x100-0x1FF, effects 0x200 up) on the effect queue; the queues locked meanwhile. (options2a) With a sound row's item, a
- * jingle or effect its row turns off is not queued (s1st_sound_off) */
+ * jingle or effect its row turns off is not queued (s1st_sound_off). (OPT_FIX_WINDOW_SOUND_REPEAT) The window sound 0x203
+ * is not queued while one waits in the effect queue (between its read and write indexes) */
 ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
 {
     u32 w, q, i;
@@ -2405,6 +2406,10 @@ ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
     if (id > 0xFF) {
         w = 0x0602387C;
         q = 0x060238A0;
+        if (OPT(FIX_WINDOW_SOUND_REPEAT) && id == 0x203)       /* (options.h) a window sound already waiting: not again */
+            for (i = SND_ER; i != SND_EW; i = (i + 1) & 7)
+                if (SND_EQ(i) == 0x203)
+                    goto out;
     } else {
         if ((u32)id == SND_CUR(0))
             goto out;

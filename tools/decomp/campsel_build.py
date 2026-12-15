@@ -8,11 +8,13 @@ disc (`--open`) and which banner each shows. The file goes on the disc as an add
 _CAMPSEL.BIN=...; the builder takes its id, as the specials block's, and builds the title scene with -DCAMPSEL_FILE=id).
 
     python -I tools/decomp/campsel_build.py [--open scenario3,scenario1,...] [--out DIR] [--sync-art PNG|none] [--no-art]
+                                            [--logo TAG=PATH]
 
 --open names the entries a player can choose on the image being built: scenario1, scenario2, scenario3 (their banks'
 new games), later synchronology, gaiden, challenge, options, extras; default scenario3 (the Scenario 3 image: one bank).
 --sync-art: the Synchronology's 160 x 52 banner (default campsel_art.SYNC_ART, the developer's copy of the user's art;
-none: its name). --no-art: no banners (every entry's name, as the first version).
+none: its name). --no-art: no banners (every entry's name, as the first version). --logo TAG=PATH: a title picture the
+build changed (banks_build.py title_logo_root: S3's with FIX_TITLE_COLUMN), read in place of that disc's LOGO.SPR.
 DIR defaults to Work/decomp_build/S3/campsel: _CAMPSEL.BIN, campsel.map, campsel.txt, banners/<entry>.png (to look at)."""
 import os, re, sys, shutil, struct, argparse, tempfile
 
@@ -68,12 +70,12 @@ def block(open_, banner_of=None, art_bytes=0):
     return out + bytes(-len(out) % 4)
 
 
-def art(sync_art, out):
+def art(sync_art, out, logos=None):
     """the banners (campsel_art.py) in the list's order: ({entry: number}, the art's bytes padded to whole sectors, report
-    lines); each banner also written to OUT/banners/<entry>.png"""
+    lines); each banner also written to OUT/banners/<entry>.png. LOGOS: campsel_art.banners'"""
     import pngio
     rep = []
-    made = campsel_art.banners(sync_art, rep)
+    made = campsel_art.banners(sync_art, rep, logos)
     order = [n for n, _ in ENTRIES if n in made]
     data = b''.join(campsel_art.words(made[n]) for n in order)
     os.makedirs(os.path.join(out, 'banners'), exist_ok=True)
@@ -93,9 +95,9 @@ def hybrid_free_record(out, name):
     return rec['files'][rel]
 
 
-def build(open_, out, sync_art=campsel_art.SYNC_ART, with_art=True):
+def build(open_, out, sync_art=campsel_art.SYNC_ART, with_art=True, logos=None):
     os.makedirs(out, exist_ok=True)
-    banner_of, art_data, art_rep = art(sync_art, out) if with_art else ({}, b'', ['no banners (--no-art)'])
+    banner_of, art_data, art_rep = art(sync_art, out, logos) if with_art else ({}, b'', ['no banners (--no-art)'])
     if os.environ.get('SF3_DATA_ONLY') == '1':             # (dataonly.py) no compile: zeros for the code, the block at the recorded place
         nm = hybrid_free_record(out, 'campsel.map')
         syms = {p[2]: int(p[0], 16) for p in (ln.split() for ln in nm.splitlines()) if len(p) == 3}
@@ -170,11 +172,18 @@ def main():
     ap.add_argument('--sync-art', default=campsel_art.SYNC_ART, help='the Synchronology\'s 160 x 52 banner (PNG; none: '
                                                                      'its name)')
     ap.add_argument('--no-art', action='store_true', help='no banners: every entry\'s name')
+    ap.add_argument('--logo', action='append', default=[], help='TAG=PATH: a title picture the build changed, the banner\'s '
+                                                                  'source in place of that disc\'s LOGO.SPR (S3=..., FIX_TITLE_COLUMN)')
     o = ap.parse_args()
     names = {n for n, _ in ENTRIES}
     open_ = {x for x in o.open.split(',') if x}
     if open_ - names: sys.exit(f'--open: unknown {sorted(open_ - names)}; entries: {sorted(names)}')
-    build(open_, o.out, None if o.sync_art == 'none' else o.sync_art, not o.no_art)
+    logos = {}
+    for x in o.logo:
+        tag, _, p = x.partition('=')
+        if not tag or not os.path.isfile(p): sys.exit(f'--logo {x}: TAG=PATH of an existing file')
+        logos[tag] = p
+    build(open_, o.out, None if o.sync_art == 'none' else o.sync_art, not o.no_art, logos)
 
 
 if __name__ == '__main__':
