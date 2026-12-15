@@ -662,12 +662,26 @@ u8 *bank_key_record(s32 id)
 
 /* ---- gold and storage per force ----------------------------------------------------------------------------- */
 
+#ifdef PLATFORM_PC
+/* (P1b A, 15 Dec 2026; x002.c PC_COUNTS) each store's depot has a count plane beside its 256 bytes (pc_sizes.h PC_STORE_COUNTS(s)), as
+ * the live depot has (PC_SZ_DEPOT_COUNTS): 10 or more of an item without a rare byte, with 9 in the table; 0 for every other count */
+_Static_assert(BANK_STORES <= PC_SZ_STORES_N, "a store without a count plane");
+static void counts_copy(u8 *to, const u8 *from)
+{
+    u32 k;
+    for (k = 0; k < PC_SZ_COUNTS_USED; k++) to[k] = from[k];
+}
+#endif
+
 static void store_out(void)                                    /* the live values into the live store */
 {
     BankStore *st = &bank_campaign.store[bank_campaign.live];
     u32 k;
     st->gold = MEM32((u32)GS + BANK_GS_GOLD);
     for (k = 0; k < 256; k++) st->depot[k] = DEPOT[k];
+#ifdef PLATFORM_PC
+    counts_copy(PC_STORE_COUNTS(bank_campaign.live & (BANK_STORES - 1)), (const u8 *)PC_SZ_DEPOT_COUNTS);
+#endif
 }
 
 static u32 store_of(u32 force);
@@ -678,6 +692,9 @@ static void store_in(void)                                     /* the controlled
     BankStore *st = &bank_campaign.store[s];
     MEM32((u32)GS + BANK_GS_GOLD) = st->gold;
     for (k = 0; k < 256; k++) DEPOT[k] = st->depot[k];
+#ifdef PLATFORM_PC
+    counts_copy((u8 *)PC_SZ_DEPOT_COUNTS, PC_STORE_COUNTS(s));
+#endif
     bank_campaign.live = s;
 }
 
@@ -694,8 +711,31 @@ void bank_store_sync(void)
     store_in();
 }
 
+#ifdef PLATFORM_PC
+/* (P1b A) an item's count in store s: the plane's when it has one, else the table's (X002's reading of a table that is not the live one) */
+static s32 store_count(u32 s, s32 k)
+{
+    u8 c = PC_STORE_COUNTS(s)[k & 0x1FF];
+    return c ? c : x002_count(bank_campaign.store[s].depot, k);
+}
+
+/* (P1b A) an item's count in store s set to v (0 or more): the table's own when it holds v (X002 clamps nothing: a rare byte, or 9 or
+ * fewer), else 9 in the table and the count, to PC_DEPOT_MOST, in the plane. A count already above the most (a game saved with 99,
+ * played on with 9) is not cut, as X002's count set */
+static void store_count_set(u32 s, s32 k, s32 v)
+{
+    s32 most = PC_DEPOT_MOST;
+    u8 *c = &PC_STORE_COUNTS(s)[k & 0x1FF];
+    if (most < *c) most = *c;
+    if (v > 99) v = 99;
+    *c = 0;
+    if (x002_count_set(bank_campaign.store[s].depot, k, v) < 0 && v > 9 && most > 9) *c = v > most ? most : v;
+}
+#endif
+
 /* force b's store joins force a's: gold added (to X023's limit, the rest stays behind), each item's count added (to
- * X002's 9 or 99, the rest stays in b's store for a later split); every force bound to b's store then uses a's */
+ * X002's 9 or 99, the rest stays in b's store for a later split); every force bound to b's store then uses a's.
+ * (The PC, P1b A: to PC_DEPOT_MOST, 99, of an item without a rare byte) */
 void bank_store_merge(u32 a, u32 b)
 {
     u32 sa = store_of(a), sb = store_of(b), f, k, g;
@@ -706,6 +746,15 @@ void bank_store_merge(u32 a, u32 b)
     g = A->gold + B->gold;
     A->gold = g > GOLD_MAX ? GOLD_MAX : g;
     B->gold = g - A->gold;
+#ifdef PLATFORM_PC
+    for (k = 1; k < ITEM_KINDS; k++) {
+        n = store_count(sb, k);
+        if (n <= 0) continue;
+        was = store_count(sa, k);
+        store_count_set(sa, k, was + n);
+        store_count_set(sb, k, n - (store_count(sa, k) - was));
+    }
+#else
     for (k = 1; k < ITEM_KINDS; k++) {
         n = x002_count(B->depot, k);
         if (n <= 0) continue;
@@ -713,6 +762,7 @@ void bank_store_merge(u32 a, u32 b)
         x002_count_set(A->depot, k, was + n);
         x002_count_set(B->depot, k, n - (x002_count(A->depot, k) - was));
     }
+#endif
     for (f = 1; f <= BANK_FORCES; f++)
         if ((bank_campaign.bind[f] & (BANK_STORES - 1)) == sb) bank_campaign.bind[f] = sa;
     store_in();
@@ -1006,6 +1056,13 @@ static void campaign_clear(u32 mode)
     u8 *p = (u8 *)&bank_campaign;
     u32 k;
     for (k = 0; k < sizeof bank_campaign; k++) p[k] = 0;
+#ifdef PLATFORM_PC
+    for (k = 0; k < BANK_STORES; k++) {                      /* (P1b A) the stores' count planes with their tables */
+        u8 *c = PC_STORE_COUNTS(k);
+        u32 i;
+        for (i = 0; i < PC_SZ_COUNTS_USED; i++) c[i] = 0;
+    }
+#endif
 #if BANK_COLOURS && defined(PLATFORM_PC)
     /* (12 Dec 2026, the review) the PC's block always has the scenarios' window settings, and a game played with SCENARIO_COLOURS off never
      * writes them: none (0xFF, which bank_after_load fills with the file's own) rather than colour, brightness and transparency 0 */

@@ -86,7 +86,12 @@
  * by record address, (addr - 0x0602BAA0) / 0xB0: characters 0-59 (0x06033BE0 + 0xB0 c) are indices 188-247, monsters 0x80-0xBB
  * indices 128-187; the scratch record (unit 127, 0x06030EF0) is off that grid: it has its own element, 127 (pc_spell_unit_i,
  * pc_cls_unit_i; wfix 2 Dec 2026), so the copies through it (x002_record_save / load) carry the hi bytes. Where records are cleared or
- * imported whole the planes follow: decomp/include/wide_units.h. */
+ * imported whole the planes follow: decomp/include/wide_units.h.
+ * (15 Dec 2026, P1b A) The same two calls carry the depot's and the deals' count planes (pc_sizes.h PC_SZ_DEPOT_COUNTS, _DEALS_COUNTS,
+ * and the bank layer's stores' PC_SZ_STORE_COUNTS; x002.c PC_COUNTS): PC_SZ_COUNTS_USED bytes each, kept as they are at pc_save_out
+ * and written back at pc_save_in, 0 for a save without them. A plane is 0 unless a count is above 9, so a game that never keeps more
+ * than 9 of an item writes the container it wrote before. pc_save_in runs before x002_load hands the campaign block to the bank layer
+ * (bank_after_load): a block it does not read is cleared with its stores' planes (banks.c campaign_clear) */
 void pc_save_out(const u8 *buf);
 void pc_save_in(const u8 *buf);
 

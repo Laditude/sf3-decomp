@@ -20,8 +20,8 @@ battles, faces, shops) are `WIDE_IDS.md`'s phases 6-12; this file only fixes the
   the game already has one: X006's six block pointers (0x06048960 ...), X005's export-27 word 0x0603CA44, SGL's matrix base 0x060214A8.
 - **The region.** Phase 0 (`WIDE_IDS.md` section 3) gave the wide-id sidecars 0x23000000-0x23FFFFFF (`PC_IDX_*`, 1 MB windows) and kept
   0x24000000-0x24EFFFFF (`PC_IDX_SIZES_FIRST` .. `PC_IDX_END`, 15 MB) for this file. **This file's sub-range is exactly that:
-  0x24000000-0x24EFFFFF, names `PC_SZ_*`.** It never touches a `PC_IDX_*` window. The tables below use 7.94 MB (4 KB aligned, with the 1 MB reserve for phase 10); 7.79 MB are free
-  (0x24793000-0x24EFFFFF). SF3PC maps and zeroes the whole range (`addrplan.h`); zero is therefore the initial content of every table.
+  0x24000000-0x24EFFFFF, names `PC_SZ_*`.** It never touches a `PC_IDX_*` window. The tables below use 8.36 MB (4 KB aligned, with the 1 MB reserve for phase 10); 7.36 MB are free
+  (0x247FA000-0x24EFFFFF; 15 Dec 2026, after the depot's count planes, section 7). SF3PC maps and zeroes the whole range (`addrplan.h`); zero is therefore the initial content of every table.
 - **Sizes at the id caps.** An id-indexed table gets 65,536 entries (ids 0-0xFFFE plus the reserved 0xFFFF) except characters (1,024). A
   table of rows that is searched to an end mark (class rows, promotions) gets a row capacity instead, because rows exist only for defined
   things, not per id.
@@ -88,8 +88,8 @@ Sequential, 4 KB aligned; the sizes are the table rows above. `PC_SZ_DERIVED` is
 | `PC_SZ_ITEM_ICONS` | 0x242A9000 | 262,144 | P15 |
 | `PC_SZ_SPELL_ROWS` | 0x242E9000 | 1,310,720 | P16 |
 | `PC_SZ_SPELL_ICONS` | 0x24429000 | 262,144 | P16 |
-| `PC_SZ_DEPOT` | 0x24469000 | 32,768 | P14 |
-| `PC_SZ_DEALS` | 0x24471000 | 32,768 | P14 |
+| `PC_SZ_DEPOT` (retired 15 Dec 2026, never used: section 7) | 0x24469000 | 32,768 | P14 |
+| `PC_SZ_DEALS` (retired 15 Dec 2026, never used: section 7) | 0x24471000 | 32,768 | P14 |
 | `PC_SZ_RARE_INDEX` | 0x24479000 | 65,536 | P14 |
 | `PC_SZ_DEAL_LIST` | 0x24489000 | 262,144 | P13 |
 | `PC_SZ_DEPOT_KINDS` | 0x244C9000 | 262,144 | P13 |
@@ -106,7 +106,11 @@ Sequential, 4 KB aligned; the sizes are the table rows above. `PC_SZ_DERIVED` is
 | `PC_SZ_DERIVED` (reserved) | 0x2468E000 | 1,048,576 | P12 |
 | `PC_SZ_GOU_RECS` | 0x2478E000 | 10,240 | P30 |
 | `PC_SZ_GOU_SHADE` | 0x24791000 | 8,192 | P30 |
-| free | 0x24793000-0x24EFFFFF | 7,786,496 | |
+| `PC_SZ_BST_TABLE` | 0x24794000 | 24,576 | the Bestiary's run-time table (14 Dec 2026, the owner's R5 playtest P19/P20) |
+| `PC_SZ_DEPOT_COUNTS` | 0x2479A000 | 65,536 | section 7 (P1b A) |
+| `PC_SZ_DEALS_COUNTS` | 0x247AA000 | 65,536 | section 7 (P1b A) |
+| `PC_SZ_STORE_COUNTS` | 0x247BA000 | 262,144 (4 x 65,536) | section 7 (P1b A) |
+| free | 0x247FA000-0x24EFFFFF | 7,364,608 | |
 
 Sizes are the rows' bytes; each table starts on the next 4 KB boundary after the one before (the X005 pool's 0x7400 B take 0x8000).
 
@@ -163,3 +167,37 @@ last below 0x24F00000), the three variables the platform sets, and the limits th
 
 Not done in phase 4 and why: P5 the matrix stack (it edits 1ST, `1st_sgl5.c`, in phase 1's branch: one later commit); `x014_const_74` stays 74/78 (the debug viewer's list, x046).
 `pc_view_blocks` above 8: the cell texture atlas (handle 0x100 in VDP1, 4W x 32W cells) and the polygon budget (`sgl_cap_polys`: all W x W blocks are drawn) are the platform's to size.
+
+## 7. 99 of one item in the depot and the deals (15 Dec 2026, P1b A)
+
+The owner's SF3PC answers: P1 "B) 99, it doesn't affect game balancing in any way so it's fine" (round 9) and P1b "A)" (round 33): every
+edition but Base keeps 99; Base keeps the original's 9. PC only (`PLATFORM_PC`); the Saturn's objects are unchanged. Plan:
+SF3PC's `Work\sf3pc\plan_r7_depot99.md` (PC Native).
+
+- **The cap is a run-time value**, `sf3_pc_depot_most` (`pc_sizes.h`, `PC_DEPOT_MOST`): the most of one item without row flag 0x80, 9 to
+  99 (0 and anything below 9 read as 9). An item with a rare byte keeps 99, as on the Saturn. The program sets it: 99 at a play start,
+  9 otherwise, and whatever the launcher writes (9 for the Base editions; SF3PC `p0/src/game_abi.cpp`, `main.cpp`).
+- **The 256-byte tables stay the Saturn's view.** `DEPOT` 0x060311A0 and `DEALS` 0x06030DF0 keep a nibble up to 9, a rare item's byte up
+  to 99 and a scenario item's byte up to 9. The game's save, the bank layer's store copies, the unified save's conversions (`SU_COUNT`,
+  which work on save buffers) and an older program all read them as before.
+- **The count planes** (section 3): a byte per item id for the live depot, the live deals and each of the bank layer's four stores. A
+  plane's byte is the count when the count is 10 or more of an item without a rare byte (the table then holds 9), and 0 otherwise. So a
+  plane is all 0 in every game that never keeps more than 9 of an item. X002 takes ids `kind & 0x1FF`: `PC_SZ_COUNTS_USED` (512) bytes
+  of each 64 KB plane are cleared, copied and saved; the rest is room for the wide item ids.
+- **Where it is done.**
+  - `x002.c`: `x002_count` reads the plane first (`PC_COUNTS`: the live tables only); `x002_count_set` clamps to `PC_DEPOT_MOST` (99 for a
+    rare byte) and puts a count above 9 in the plane. A count already above the most (a game saved with 99, played on with 9) is not cut:
+    only a raise past both is refused (-1, as at the Saturn's cap). `x002_new_game` clears the two live planes with the tables.
+  - `x026.c`: `x026_depot_full` is `>= PC_DEPOT_MOST` for an item without flag 0x80 (99 with it). `x026_old_to_depot` offers the old piece
+    unless the depot holds its most of it, or more than 8 of a flag 0x80 piece (the game's own rule for those).
+  - `bprep.c` `fits`: the depot's test with `PC_DEPOT_MOST`.
+  - `banks.c`: `store_out` / `store_in` copy the live plane with the 256 bytes; `bank_store_merge` adds through the planes to
+    `PC_DEPOT_MOST`, the rest staying in the other store; `campaign_clear` clears the stores' planes.
+  - Unchanged: `x007.c`'s item won with full bags follows `x002_depot_add`'s -1; the depot window shows two digits (`x026.c` `x003_number`,
+    `bprep.c` `bar_draw`).
+- **The save.** SF3PC's `pc_save_out` / `pc_save_in` (`wide_ids.h`) keep the six planes' used bytes in the save's container and write them
+  back at every load: 0 for a save without them (a Saturn save, an import, a PC save from before), which then loads exactly as before. A
+  plane that is all 0 is not written, so the container is the one written before unless a count is above 9. A save with 12 of an item
+  read by an older program shows 9.
+- **P14's planes** `PC_SZ_DEPOT` / `PC_SZ_DEALS` (nibbles for ids 300 and up, sized before the owner's answer) were never used. They are
+  retired, not reused, so no table after them moves.
