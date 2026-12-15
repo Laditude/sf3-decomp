@@ -2346,7 +2346,7 @@ ui.config.open	Open
 ui.config.open_tip	The PC app opens this window.
 ui.config.reset	Reset
 ui.config.reset_all	Reset all to the preset
-ui.config.reset_all_text	Puts every row here, and every tick on the Mods tab, back to what {name} starts with.
+ui.config.reset_all_text	Puts every row here, and every tick on the Mods page, back to what {name} starts with.
 ui.config.reset_all_title	Reset all to the preset?
 ui.config.reset_done	Back to the preset.
 ui.config.reset_group	Reset this group
@@ -2482,7 +2482,7 @@ ui.config.row.out_scale.help	How the picture fills the window.
 ui.config.row.out_scale.label	Output Scaling
 ui.config.row.pd-start-promoted.help	Every character of the Premium Disc starts at the second promotion, level 10.
 ui.config.row.portrait_style.help	Portrait artwork used in menus.
-ui.config.row.preset.help	The preset chosen on the first tab sets every row's default here and the Mods tab's ticks.
+ui.config.row.preset.help	The preset chosen in the Link step sets every row's default here and the Mods page's ticks.
 ui.config.row.preset.label	Preset
 ui.config.row.prompts.choice.0	Auto
 ui.config.row.prompts.choice.1	Saturn
@@ -2493,7 +2493,7 @@ ui.config.row.prompts.label	Button Prompts
 ui.config.row.quiet_click.help	Silences the beep when advancing dialogue windows, or replaces it with the 'swish' sound. Doesn't affect menu sounds.
 ui.config.row.quiet_walc.help	Lowers Walcuray's hum. Scenario 3.
 ui.config.row.reduced_flash.help	Softens Elbesem's Light.
-ui.config.row.reset_all.help	Every row here and every tick on the Mods tab.
+ui.config.row.reset_all.help	Every row here and every tick on the Mods page.
 ui.config.row.reset_all.label	Reset everything to the preset
 ui.config.row.reset_page.help	Puts the rows of the group you came from back to the preset.
 ui.config.row.reset_page.label	Reset this group to the preset
