@@ -30,7 +30,7 @@ MAIN = ('head', 'neck', 'chest', 'waist', 'pelvis', 'horse', 'shoulder', 'upper 
 LIMB_TOP = {'shoulder': 'shoulder', 'upper arm': 'shoulder', 'forearm': 'elbow', 'forearm 2': 'elbow 2', 'hand': 'wrist',
             'thigh': 'hip', 'shin': 'knee', 'shin 2': 'knee 2', 'foot': 'ankle'}
 # each limb's pieces top to bottom, and its joints: a piece is turned along its joint to the next joint both models have
-ARM = ('shoulder', 'upper arm', 'forearm', 'forearm 2', 'hand')
+ARM = ('shoulder', 'upper arm', 'forearm', 'forearm 2', 'hand', 'hand 2')
 LEG = ('thigh', 'shin', 'shin 2', 'foot')
 JOINTS = {'arm': ('shoulder', 'elbow', 'elbow 2', 'wrist'), 'leg': ('hip', 'knee', 'knee 2', 'ankle')}
 TURN_AS = {'shoulder': 'upper arm', 'hand': 'forearm'}      # pieces with no segment of their own turn with this one
@@ -38,8 +38,9 @@ LIMITS = dict(polygons=512, mesh=x8view.MESH_MAX, textures=makepack.TEX_SIDE)   
 
 
 def base_role(role):
-    """'shin 2' -> 'shin', 'forearm 2' -> 'forearm' (extra segments go with the main one)"""
-    return role.split(' ')[0] if role.startswith(('shin ', 'forearm ')) else role
+    """'shin 2' -> 'shin', 'forearm 2' -> 'forearm', 'hand 2' -> 'hand' (extra segments go with the main one; a
+    two-piece hand's fist with the back of the hand)"""
+    return role.split(' ')[0] if role.startswith(('shin ', 'forearm ', 'hand ')) else role
 
 
 def is_main(role): return base_role(role) in MAIN
@@ -130,6 +131,22 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     assign = {}
     for k, hp in hmain.items():
         if k in dmain: assign[hp] = [dmain[k]]
+    # a one-piece hand on a rig's two-piece hand (back of the hand, then the fist; rigsurvey_core): on the piece whose
+    # bone carries the weapon on that side (its grip stays in the hand: Synbios' fist moves 0.67 against the back of
+    # his hand), else on the fist; at the rig's wrist either way (the top of the back of the hand)
+    _, hparent, howner, hmount = rigs.skeleton(host)
+    def carries(b):
+        x = hmount
+        while x is not None:
+            if x == b: return True
+            x = hparent.get(x)
+        return False
+    for sd in ('left', 'right'):
+        h1, h2 = hmain.get(('hand', sd)), hmain.get(('hand 2', sd))
+        if h1 is None or h2 is None or ('hand 2', sd) in dmain or ('hand', sd) not in dmain: continue
+        b1, b2 = howner.get(h1), howner.get(h2)
+        on = h1 if carries(b1) and not carries(b2) else h2
+        assign.pop(h1, None); assign[on] = [dmain[('hand', sd)]]
     # the character's main pieces the rig lacks merge into the nearest the rig has: no waist into the chest, a
     # second shin into the shin, a shoulder pad into the upper arm, the hindquarters into the one horse body
     near = {'neck': ['head', 'chest'], 'waist': ['chest', 'pelvis'], 'pelvis': ['waist', 'chest'], 'chest': ['waist'],

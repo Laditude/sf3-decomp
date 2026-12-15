@@ -81,6 +81,12 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
 - **Extras**: every other part, by the main bone it hangs from: hair (head, neck), back (chest, waist: capes,
   quivers), hips (pelvis: skirts, belts), tail (horse), arm and leg extras; a part hanging from no main bone (Kate's
   skirt pieces under a bone of their own) by its height.
+- **A two-piece hand** (15 Dec 2026): an arm's last two pieces are SF3's usual hand when the second starts inside the
+  first and the first is at most half the forearm's length (from top to top): the back of the hand from the wrist
+  ("hand") and the fist ("hand 2"), the wrist at the top of the first. Synbios', Julian's, Hagane's, Murasame's,
+  Hazuki's, Spiriel's, Unoma's, Obright's left, 13 monsters'; Gracia's, Pappets' and Thousand's second forearm
+  pieces are no hand. Read as a second forearm piece, a character's forearm ended at the fist while the rig's wrist
+  bent above it: 1.6-1.8 apart over the attacks. The fist moves 0.4-0.8 against the back of the hand at most.
 - **Shield**: a plate the size of a forearm or more (thin one way, broad the other two) of 12 polygons or more, on the
   forearm's bone or a branch of it: Synbios's, the only one on the S3 disc (15 Dec 2026; until his fists were known
   as his, the arm's chain ran into it and it was read as his left hand). The plates of 3-9 polygons on forearms are
@@ -133,7 +139,9 @@ stays). The rig's other parts fold to one point and one flat polygon, the point 
 `rigs.ammo`, 15 Dec 2026): the back or hip pieces only its ranged slot has, kept because its shot draws from them:
 the four archers' quivers (Garosh's, Hayward's, Bernard's lie below their feet until their animation lifts them to
 the back; Kate's on her back), Jubei's shuriken pouch. Only ranged slots: elsewhere such pieces are clothing cut per
-slot (Rogan's skirt strips) or a flyer's folded wings. **The character's shield is left out** (the owner approved
+slot (Rogan's skirt strips) or a flyer's folded wings. **Two-piece hands**: the character's fist goes with its hand onto a rig's one-piece hand; a one-piece hand onto a
+rig's two-piece hand goes on the piece whose bone carries that side's weapon (the grip stays in it), else the fist,
+its top at the rig's wrist either way. **The character's shield is left out** (the owner approved
 Synbios without it on the archer and Cestus rigs, 14 Dec 2026; whether a shield goes along to other weapons is open).
 
 **A rig with no pelvis part** (`prepare_rig`, before the plan; Kate's tiers 1-2 and Pappets', the only ones) gets one:

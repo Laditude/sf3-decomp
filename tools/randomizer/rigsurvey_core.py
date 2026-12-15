@@ -221,6 +221,16 @@ def survey(d, head=None, gear=(), arm_cap=None):
                 e = min(range(1, n - 1), key=lambda j: abs(math.dist(tops[0], tops[j]) - math.dist(tops[j], tops[-1])))
                 names = (['shoulder'] if e >= 2 else []) + [None] * max(0, e - 2) + ['upper arm'] \
                     + ['forearm'] + [f'forearm {j}' for j in range(2, n - e)] + ['hand']
+                # the last two pieces SF3's two-piece hand: the back of the hand (from the wrist, at most half the
+                # forearm's length) and the fist starting inside it (Synbios', Julian's, Hagane's, Murasame's,
+                # Hazuki's, Spiriel's, Unoma's, Obright's left; 13 monsters'): "hand" and "hand 2", the wrist at the
+                # top of the first. As a second forearm piece (15 Dec 2026) a character's forearm ended at the fist
+                # and the rig's wrist bent below it: 1.6-1.8 apart over the attacks
+                if names[-2] and names[-2].startswith('forearm ') and n >= 4:
+                    lo, hi = box(pts_of([ch[-2]]))
+                    inside = all(lo[k] - 0.05 <= tops[-1][k] <= hi[k] + 0.05 for k in range(3))
+                    if inside and math.dist(tops[-2], tops[-1]) <= 0.5 * math.dist(tops[-3], tops[-2]):
+                        names[-2:] = ['hand', 'hand 2']
             elif sd == weapon_forearm:              # its forearm and hand are the weapon
                 names = ['shoulder', 'upper arm'] if n == 2 else ['upper arm']
             else:
@@ -243,8 +253,8 @@ def survey(d, head=None, gear=(), arm_cap=None):
         region_role = {'head': 'hair', 'neck': 'hair', 'chest': 'back', 'waist': 'back', 'pelvis': 'hips', 'horse': 'tail',
                        'shoulder': 'arm extra', 'upper arm': 'arm extra', 'forearm': 'arm extra', 'hand': 'arm extra',
                        'thigh': 'leg extra', 'shin': 'leg extra', 'foot': 'leg extra'}
-        region_role.update({n: ('arm extra' if n.startswith('forearm') else 'leg extra') for n in mainb.values()
-                            if n.startswith(('forearm ', 'shin '))})
+        region_role.update({n: ('arm extra' if n.startswith(('forearm', 'hand')) else 'leg extra') for n in mainb.values()
+                            if n.startswith(('forearm ', 'shin ', 'hand '))})
         for i in body:
             b = owner.get(i)
             if b in main_part and main_part[b] == i: role[i] = mainb[b]; continue

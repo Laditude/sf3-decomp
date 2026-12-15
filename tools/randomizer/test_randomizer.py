@@ -1368,8 +1368,10 @@ class MakePack(unittest.TestCase):
 
     def test_rig_hands_shield_pelvis(self):
         """15 Dec 2026 (docs/WEAPON_MODELS.md): a fist cut to each weapon's grip is the body's, not weapon gear
-        (Synbios' fists, Hayward's right hand: his arm read one joint up); Synbios' shield is a shield, left out on
-        another rig; a rig with no pelvis part (Kate's) gets one on its legs' bone, the character's pelvis on it"""
+        (Synbios' fists, Hayward's right hand: his arm read one joint up); SF3's two-piece hand (the back of the
+        hand, the fist inside it) is a hand, the wrist at its top; Synbios' shield is a shield, left out on another
+        rig; a rig with no pelvis part (Kate's) gets one on its legs' bone, the character's pelvis on it. A one-piece
+        hand on a two-piece hand rig goes on the piece whose bone carries the weapon"""
         import makepack, cast, scenario, rigs, weaponmodel as wm, x8view
         d = disc(); t = cast.Tables(d); game = scenario.Game(d)
         ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
@@ -1378,7 +1380,9 @@ class MakePack(unittest.TestCase):
             return subs, rigs.survey(subs[slot], gear=rigs.weapon_gear(subs[slot], subs[:slot] + subs[slot + 1:]))
         syn, rs = surveyed('Synbios', 0)
         role = {p['part']: (p['role'], p['side']) for p in rs['parts']}
-        self.assertEqual((role[12], role[16], role[17]), (('hand', 'right'), ('hand', 'left'), ('shield', 'left')))
+        # his hands two pieces each: the back of the hand from the wrist (11, 15), the fist inside it (12, 16)
+        self.assertEqual([role[i] for i in (11, 12, 15, 16, 17)], [('hand', 'right'), ('hand 2', 'right'), ('hand', 'left'),
+                                                                   ('hand 2', 'left'), ('shield', 'left')])
         hay, rh = surveyed('Hayward', 0)
         self.assertEqual([p['role'] for p in rh['parts'] if p['side'] == 'right' and p['role'] in wm.ARM],
                          ['shoulder', 'upper arm', 'forearm', 'hand'])
@@ -1396,6 +1400,22 @@ class MakePack(unittest.TestCase):
         self.assertIn(3, pl['keep'])                                                     # the quiver kept on him
         out, rep = wm.build(syn[0], rs, host, hrig, pl)
         self.assertEqual(rep['problems'], [])
+        # both his hand pieces in Kate's one-piece hand
+        kh = {(p['role'], p['side']): p['part'] for p in hrig['parts']}
+        self.assertEqual(sorted(pl['assign'][kh[('hand', 'left')]]), [15, 16])
+        # Medion's one-piece hand on Julian's two-piece hand: on the piece carrying the sword (right), his forearm to
+        # Julian's wrist (the top of the back of his hand)
+        med = makepack.sub_models(d, t, ids['Medion'], 0)[0]; rm = rigs.survey(med)
+        jul, rj = surveyed('Julian', 2)
+        pj = wm.plan(med, rm, jul[0], rj, jul[1:])
+        jh = {(p['role'], p['side']): p for p in rj['parts']}
+        mh = next(p['part'] for p in rm['parts'] if (p['role'], p['side']) == ('hand', 'right'))
+        _, par, own, mount = rigs.skeleton(jul[0])
+        on = next(h for h, v in pj['assign'].items() if mh in v)
+        self.assertIn(on, (jh[('hand', 'right')]['part'], jh[('hand 2', 'right')]['part']))
+        x = mount
+        while x is not None and x != own[on]: x = par.get(x)
+        self.assertEqual(x, own[on])                                  # its bone carries the sword
 
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
