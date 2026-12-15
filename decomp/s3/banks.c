@@ -1080,8 +1080,12 @@ void bank_new_game(u32 b, u32 mode, u32 other)
         carry = MEM8(CAMPSEL_IMPORT);
     }
 #endif
+#if BANK_SYNC || OPT_CAMPAIGN_SELECT
+    u8 *e, *o;                                               /* (X033's rows below: declared under the loop's own condition, which the
+                                                              * PC's runtime-switch transform needs to write the function per switch) */
+#endif
 #if BANK_SYNC
-    u8 kept[KEPT_GS + FORCE_NIBBLE_BYTES], *e, *o;
+    u8 kept[KEPT_GS + FORCE_NIBBLE_BYTES];
     u32 time = FRAMES, keep = other > 1;
 #if !OPT_CAMPAIGN_SELECT
     const u32 carry = 0;
@@ -1098,7 +1102,6 @@ void bank_new_game(u32 b, u32 mode, u32 other)
 #else
 #if OPT_CAMPAIGN_SELECT
     const u32 keep = 0;                                      /* (no cut: no new game keeps the game) */
-    u8 *e, *o;
 #endif
     campaign_clear(mode);
     bank_campaign.bank = b;
