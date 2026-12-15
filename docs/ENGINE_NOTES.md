@@ -8599,6 +8599,26 @@ unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the
   BOOKCASE_ORDERED) 5 pages with none free, 4 with letters lost: Synbios's text its last '.', Arthur's text "y." of
   "army.", Profound's list (kana) its last dakuten, Rainbloods's list its last "s". Every glyph element on every page is a
   sprite in VDP1's command list; a lost letter has no element.
+- **The fix: `OPT_FIX_BOOKCASE_POOL` (15 Dec 2026, bc7; catalog core/bug-fixes/bookcase-pool-fix.json).** What a window holds
+  (x003.c): `x003_window_open` (kind bit 0 clear) attaches its 8 frame parts first (types 16-19 the edges, 20-23 the corners,
+  each drawn from its record and the window's size, `x003_task`), then the text's glyphs (type 1) and icons (type 2) follow;
+  a clear (export 8, `x003_remove_rect`) removes only elements at x, y >= 2 inside the area, which no frame part is. A frame
+  part never uses its own 128-byte texture slot (its command's CMDSRCA comes from the part tables at 0x0603C1D0 and
+  0x0603C250). `x003_elem_free` appends at the free list's end (FIFO; it refuses an address outside the pool, writing
+  nothing), `x003_elem_remove` then sets the type (+4) to 0; `x003_elem_alloc`, with an empty free list, frees and takes the
+  first element of type 0 in the pool (one taken and never attached). So: once the five bookcase windows are open, X039's
+  `x039_bcp_lend` copies each window's frame parts (12 words) to records over X025's source table (0x06078C24, read only
+  by x025_bookcase's copy; every caller loads X025 again before calling it), links each record in its element's place and
+  leaves the element of type 0 on no list, marked in a map (a byte a 16 bytes of the pool). The 40 elements are then lent
+  by X003's own fallback only when the free list is empty, i.e. only where a letter was lost, and each lent glyph's
+  texture goes to its own element's slot, which nothing else draws. `x039_bcp_clear` (X025's three clears) clears as before
+  and then unlinks the lent elements the clear freed from the free list (a walk, up to 256 elements), so the free list stays
+  the original's and every other letter takes the element and slot it took before; `x039_bcp_restore` (x025_close, before
+  the windows close) unlinks the lent elements from the free list and every window, copies each record back into its
+  element and links it in the record's place, so the windows free their elements in the original's order. RAM: 2,848 bytes
+  of the table's 3,168 (40 records of 13 words, the 13th the element's address, then the map, 768 bytes). Code: X039, three
+  pins and two helpers (x039_map.json; 460 bytes; X025's 260 free bytes in the relinked builds could not hold them; X025
+  +8 bytes); X003 unchanged. Measured: see Work/runs/agents/2026-12-15_bc7_handover.md.
 - **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
   writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
   pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel
@@ -8688,6 +8708,38 @@ The owner's R5 P27 ("a purple line down the left side" of the "Press Start" scre
   root LOGO.SPR out as the bank tools' file (SF3PC tools/installer/banks.py: its bytes are not S3's), so the PC reads the
   mended copy, and the Campaign select's file with the mended banner. An install without the banks step reads
   FOLDER/S3/LOGO.SPR, the disc's own file (the files step), unmended.
+- **A second line remained** (the next entry): NBG1's empty line window, the original's own; S3's title scene X1OPMOV now tests the switch too.
+
+## The title's second line: NBG1's line window table cleared by the opening: `FIX_TITLE_COLUMN` in C (15 Dec 2026, branch title-line-r7; S3's X1OPMOV; catalog core/bug-fixes/title-column-fix.json)
+
+After the picture's column was mended (the entry above), the owner still saw a line down the title's left edge (R7 P27).
+Measured by SF3PC (PC Native, `D:\SF3PC\scratch\r7\p27\P27_cause.md`; the original disc in headless Beetle, the PC's runs):
+- **The layer.** VDP2 NBG1 (the menu windows' panel layer; PRINA 0x0400: priority 4, over the title picture's 2, VDP1 RGB)
+  is shown only inside window W0 (WCTLA high byte 0x03: W0 on, the area bit set). W0 is a line window: LWTA0 = D2F2BE00,
+  its table at VDP2 RAM 0x25E57C00, 240 longwords {start, end} in half dots. X003 keeps its own copy at 0x0603B6F0 and
+  x003_task2 (0x06039F7C) rebuilds it (0x02F00000, start 0x2F0 > end 0, for a line with no window) and copies it there
+  (DMA, 0x3C0 bytes) the frame after; on the title it does not run.
+- **The clear.** `x002_opening` (0x0602D1D0) fills VDP2 RAM 0x25E40000-0x25E5FFFF with 0 after the films (1ST's DMA,
+  selector 17, a 4-byte fill from 0x060B0000), the table included: every line's span becomes [0,0], one dot at x = 0.
+- **The panel.** The title scene X1OPMOV (f_0605E194) then calls `x003_text_graphics_load` (X003 export 1, 0x06036DB0):
+  the font and panel cells to 0x25E42000, the panel's map to 0x25E5A000, whose column 0 is the panel's edge colour. So
+  column 0 of every line shows NBG1 over the picture: dark blue on the original disc (Beetle, 800 frames after the title
+  appears, e.g. (19,51,99) on row 111, once its CD loads finish; at 150 frames NBG1 is still empty), the window colour on
+  the PC (its loads are immediate: x003_graphics_load 6 frames after the clear).
+- **The fix.** With the switch, S3's X1OPMOV (decomp/s3/scenes/x1opmov.c, f_0605E194) writes 0x02F00000 to the table's
+  240 lines right before its x003_text_graphics_load call (a `dt` loop, +20 bytes: f_0605E194 456 -> 476 compiled alone
+  with the Definitive's list). Nothing between x002_opening's clear and there touches the table (DEBUG.FNT, file 0xB2, to
+  0x25E40000 ends well below it; the original's VDP2 data at the title ends at 0x569FF). NBG1 is then hidden on every
+  line until X003 rebuilds the table for a real window, as everywhere else in the game. OPT(), so the PC's run-time flag
+  too. The item applies to S3 only: in the all-in-one the only title is S3's X1OPMOV (bank 0; the S1 and S2 own titles
+  are the Standalones'), so S1's, S2's and the PD's own title scenes are unchanged. The build step (the picture's column)
+  stays; the switch moved from catalog.py's BUILD_STEP_SWITCHES (no C tests them) to BUILD_DATA_SWITCHES (C-tested, data
+  made by a build step too).
+- **Room.** First written in x002_opening, right after the clear (a `dt` loop, +24 bytes: 428 -> 452 with the
+  Definitive's list); X002 is linked in the original's order and x002_opening is its last function, so the code's end
+  would move 24 bytes towards its limit (0602D1DC) in a module the Definitive build has little spare in (the first
+  run-time version, +36 bytes, did not fit: r6snd_sat). X1OPMOV's relinked S3sw build has 888 of 5,588 bytes free
+  (4,700 used; hqs7_sat's map). The figures of this branch: the handover `Work\runs\agents\2026-12-15_tcol7_handover.md`.
 
 ## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
 

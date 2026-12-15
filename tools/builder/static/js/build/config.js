@@ -81,7 +81,7 @@ const shadowOn = () => valueOf(rowByKey('msg_shadow')) !== false;
 const T = (s, cls) => h('span', { class: 't' + (cls ? ' ' + cls : '') }, s);
 
 let selKey = null;
-let mounts = 0;        // the page is mounted twice (the Saturn's step and the PC's tab): ids stay unique
+let mounts = 0;        // the page is mounted twice (the wizard's Config step and the PC's Config tab): ids stay unique
 
 // ---- the game's pieces: slider (track and knob), cursor box
 const slider = (w, f) => h('span', { class: 'sl', style: { width: w + 'px' } }, h('i', { class: 'tr' }), h('i', { class: 'kn', style: { left: Math.floor((w - 17) * Math.max(0, Math.min(1, f))) + 'px' } }));

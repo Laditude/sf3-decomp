@@ -74,10 +74,10 @@ def centre_of(pts):
     (x0, y0, z0), (x1, y1, z1) = box(pts); return ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
 
 
-def survey(d, head=None, gear=(), arm_cap=None):
+def survey(d, head=None, gear=(), arm_cap=None, centred_arms=False):
     """a sub-model -> its rig (rigsurvey_core.survey: the skeleton walked from the feet and the head)"""
     import rigsurvey_core
-    return rigsurvey_core.survey(d, head, gear, arm_cap)
+    return rigsurvey_core.survey(d, head, gear, arm_cap, centred_arms)
 
 
 def changed_parts(d, others):
@@ -109,13 +109,70 @@ def reshaped(d, others, parts):
     return {i for i in parts if M.parts[i][0] and all(any(alike(box(M.parts[i][0]), b) for b in bs) for bs in slots)}
 
 
-def weapon_gear(d, others):
+WHIP_PIECES = 6        # pieces past the arm's mirrored end that make a whip (Pappets: 12; no other cast member or monster over 4)
+
+
+def whip_tail(rig):
+    """(15 Dec 2026) the parts of a weapon built into an arm's bone chain: a whip or chain whose segments hang from the
+    hand on bones of their own. On an arm chain, the pieces after the last one the other arm mirrors (same place across
+    the middle, same size: rigs.reshaped's tolerance), when there are WHIP_PIECES or more of them. Pappets (the Beast
+    Tamer, one weapon slot) carries his whip so: his right arm is bones 10-13 (shoulder, upper arm, forearm, hand, his
+    left arm's mirror) and bones 15-26 the handle and 11 segments reaching 40 units ahead; with one slot there is no
+    other slot to tell the whip apart by (weapon_gear), so the survey read it as his arm ("upper arm", "forearm 2-6",
+    "hand" at z -41) and every rig placed his arm along the whip (the owner saw him "severely wrong" in the 552 films).
+    A hand that merely differs (a fist cut to a grip, an open hand) is one or two pieces: not a whip"""
+    arms = (rig.get('chains') or {}).get('arms') or {}
+    if rig.get('family') not in ('humanoid', 'centaur') or not isinstance(arms, dict) or not {'left', 'right'} <= set(arms):
+        return set()
+    tol = 0.03 * (rig.get('height') or 0)
+    by_bone = {}
+    for p in rig['parts']: by_bone.setdefault(p['bone'], []).append(p)
+
+    def mirror(b): (x0, y0, z0), (x1, y1, z1) = b; return ((-x1, y0, z0), (-x0, y1, z1))
+
+    def alike(a, b):
+        ca, cb = ([(u + v) / 2 for u, v in zip(*x)] for x in (a, b))
+        return math.dist(ca, cb) < tol and all(abs((a[1][k] - a[0][k]) - (b[1][k] - b[0][k]))
+                                               < max(0.3 * max(a[1][k] - a[0][k], b[1][k] - b[0][k]), tol) for k in range(3))
+    out = set()
+    for side, other in (('right', 'left'), ('left', 'right')):
+        mine = [p for b in arms[side] for p in by_bone.get(b, []) if p['role'] not in ('gear', 'weapon')]
+        twin = [p for b in arms[other] for p in by_bone.get(b, []) if p['role'] not in ('gear', 'weapon')]
+        hit = [any(alike(mirror(p['box']), q['box']) for q in twin) for p in mine]
+        if not any(hit): continue
+        tail = mine[max(i for i, h in enumerate(hit) if h) + 1:]
+        if len(tail) >= WHIP_PIECES: out |= {p['part'] for p in tail}
+    return out
+
+
+CENTRED_ARMS_KEPT = {
+    # (15 Dec 2026, the centred-arm review) surveyed as before that day (centred_arms=True): where the rule is worse
+    'monster:52',                  # Mega Loader: its arms reach in to the middle; a rear piece became its hand
+    'monster:192', 'monster:198',  # Tiamat, Baby Dragon: small front arms held in front; the right one dropped, the right wing taken
+    # until the owner answers the sheet's "Harold: Anchor" (the Modelling tab): his rig as it was
+    'Harold:1:1', 'Harold:1:2', 'Harold:1:3', 'Harold:2:1', 'Harold:2:2', 'Harold:2:3',
+}
+
+
+def body_survey(d, others, centred_arms=False):
+    """a cast sub-model's rig as all_rigs surveys it: its weapon gear left out (weapon_gear, from its character's other
+    weapon slots), and then a whip in an arm's bone chain (whip_tail, 15 Dec 2026: Pappets)"""
+    gear = weapon_gear(d, others, centred_arms)
+    rig = survey(d, gear=gear, centred_arms=centred_arms)
+    whip = whip_tail(rig)
+    if whip:
+        rig = survey(d, gear=set(gear) | whip)     # his hair, centred, is no arm
+        rig.setdefault('notes', []).append(f'a whip in the arm chain left out as gear (parts {", ".join(map(str, sorted(whip)))})')
+    return rig
+
+
+def weapon_gear(d, others, centred_arms=False):
     """the parts that belong to the weapon: changed between the character's weapon slots (not merely reshaped: a fist
     cut to each grip is the body's), and held (on an arm, past its first three pieces, or hung from no body bone:
     bow limbs, a flying arrow). What changes on the back or hips (a quiver) is the body's, unless the model holds
     nothing: then its weapon is its own back (Zero's wings)"""
     if not others: return set()
-    first = survey(d, arm_cap=3)
+    first = survey(d, arm_cap=3, centred_arms=centred_arms)
     if first['family'] not in ('humanoid', 'centaur'): return set()       # nothing placed: nothing told apart
     ch = changed_parts(d, others)
     ch_held = ch - reshaped(d, others, ch)
@@ -236,7 +293,7 @@ def all_rigs(disc, t, game, only=None):
             for w, d in subs.items():
                 try:
                     others = [o for x, o in subs.items() if x != w]
-                    rig = survey(d, gear=weapon_gear(d, others))
+                    rig = body_survey(d, others, f'{n}:{tier}:{w + 1}' in CENTRED_ARMS_KEPT)
                     if row and row[0x73 + w] in RANGED:
                         store = ammo(d, others, rig)
                         for p in rig['parts']:
@@ -260,7 +317,7 @@ def all_rigs(disc, t, game, only=None):
         if only and name not in only: continue
         try:
             d = disc.read(fn); cs = x8view.chunks(d); d = bytes(d[:max(c_['off'] + c_['size'] for c_ in cs)])
-            rig = survey(d); M = x8view.Model(d)
+            rig = survey(d, centred_arms=f'monster:{m}' in CENTRED_ARMS_KEPT); M = x8view.Model(d)
         except Exception as e:
             continue
         try: rig['flies'] = mons.move(m) == FLYING                  # its record's movement type (+0x41)

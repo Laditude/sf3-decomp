@@ -319,6 +319,10 @@ item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Tempe
 item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used. Orichalcum items are listed only from Scenario 3's chapter 5 on.\n\nTemper (the Repair icon): any weapon the shops sell can be tempered for three quarters of its purchase price. A tempered weapon is one weapon rank higher (C becomes B, B becomes A, A becomes S). Its icon has a sparkle at the top left on every screen that shows it (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the blacksmith and battle preparation), and its name keeps the usual colour. The worn items' "E" mark is gone from the status screens and from the item lists of the shops, the churches, headquarters and the blacksmith (the sparkle takes its place at the top left). Rank S, which no weapon had, now adds 6, 12 or 21 attack at weapon levels 1, 2 and 3. A tempered weapon sells for one and a half times the standard sale price. It can be given to another member of the force and keeps its temper; put into storage at headquarters it asks "It will lose some edge in storage, is that okay?" and, if you agree, goes in as an ordinary weapon. This is a quick version with no balancing yet: it needs fine-tuning later.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does. It is offered once for each visit to the room: if you say no, leave and come back for another. What it draws from depends on the story: the Large and Small Mithril items up to chapter 5, then the Orichalcum and Dark Matter items from chapter 6. Every craftable item of those two materials is equally likely. The item is handed to a member of the force at once. So far the gamble is in the Scenario 3 blacksmiths: the Scenario 1 and 2 blacksmiths keep their old talk.
 item.blacksmith.name	Blacksmith
 item.blacksmith.summary	A four-choice blacksmith (Craft, Reforge, Request, Temper) and a gamble behind his counter.
+item.bookcase-pool-fix.changes	The HQ bookcase draws every letter of its longest pages
+item.bookcase-pool-fix.description	The game draws every letter, every piece of a window's frame and the portrait of the HQ bookcase as a sprite from one stock of 256. The five bookcase windows' frames take 40 of them, and the longest pages need more than the 216 left, so the last letters drawn were left out. In a chapter 4 save with Expanded Bookcase on, 2 of the 103 pages lost letters: Synbios's record its final full stop, and Rainbloods's name in the list its last two letters. With this fix the frames are kept elsewhere while the bookcase is open, and their 40 sprites are used only where a letter would have been left out. Every page looks as before, except that the missing letters are now drawn. It needs no cartridge.
+item.bookcase-pool-fix.name	Bookcase letters
+item.bookcase-pool-fix.summary	Every letter of the HQ bookcase's pages is drawn: the longest pages no longer lose their last letters.
 item.bookcase-sections.description	The HQ bookcase (the Biographical Encyclopedia) sorts its records into 11 tabs instead of the original's: Heroes, Nobility, Synbios Army, Republican Army, Medion Army, Imperial Army, Julian Army, Others, Beasts, Vandals and Unknown. Each tab shows a one-letter label (H, N, S, R, M, I, J, O, B, V, ?) and the tab cursor is wider to frame it.\n\nWith Universal Bookcase on, each tab is in alphabetical order; without it, the records keep the order of the new list. The records are the ones your Scenario 3 disc has; who appears still follows the story, as before. Scenario 2's HQ shows Scenario 2's own records in the same tabs, each where the same person is in the list.
 item.bookcase-sections.name	Expanded Bookcase
 item.bookcase-sections.summary	The HQ bookcase in 11 tabs: heroes, nobility, each army, others, beasts, Vandals and the unknown.
@@ -1760,6 +1764,8 @@ msg.check.tables	Reading the game's tables the specials block needs from your di
 msg.check.tables_failed	The game's tables could not be read from your discs; see the lines above.
 msg.check.the_check_could_not_run_e	The check could not run: {e}
 msg.check.tool_failed	A check could not run to its end ({tool}); see the lines above.
+msg.codespace.cant_judge	{unit} ({name}): the builder has no measurement of this part with {items}, so it can't say whether there is room. The build will say for sure.
+msg.codespace.cant_judge_part	{unit} ({name}): the builder has no measurement of this part as this build makes it, so it can't say whether there is room. The build will say for sure.
 msg.codespace.effect_block	Spell effects, block {block}
 msg.codespace.over_all	{unit} ({name}) has no room for all the code your choices add. Turning off these together makes room: {items}.
 msg.codespace.over_core	{unit} ({name}) has no room even for System's own changes. That is a problem in the project, not in your choices; the build will say for sure.
@@ -2349,7 +2355,7 @@ ui.config.open	Open
 ui.config.open_tip	The PC app opens this window.
 ui.config.reset	Reset
 ui.config.reset_all	Reset all to the preset
-ui.config.reset_all_text	Puts every row here, and every tick on the Mods tab, back to what {name} starts with.
+ui.config.reset_all_text	Puts every row here, and every tick on the Mods page, back to what {name} starts with.
 ui.config.reset_all_title	Reset all to the preset?
 ui.config.reset_done	Back to the preset.
 ui.config.reset_group	Reset this group
@@ -2485,7 +2491,7 @@ ui.config.row.out_scale.help	How the picture fills the window.
 ui.config.row.out_scale.label	Output Scaling
 ui.config.row.pd-start-promoted.help	Every character of the Premium Disc starts at the second promotion, level 10.
 ui.config.row.portrait_style.help	Portrait artwork used in menus.
-ui.config.row.preset.help	The preset chosen on the first tab sets every row's default here and the Mods tab's ticks.
+ui.config.row.preset.help	The preset chosen in the Link step sets every row's default here and the Mods page's ticks.
 ui.config.row.preset.label	Preset
 ui.config.row.prompts.choice.0	Auto
 ui.config.row.prompts.choice.1	Saturn
@@ -2496,7 +2502,7 @@ ui.config.row.prompts.label	Button Prompts
 ui.config.row.quiet_click.help	Silences the beep when advancing dialogue windows, or replaces it with the 'swish' sound. Doesn't affect menu sounds.
 ui.config.row.quiet_walc.help	Lowers Walcuray's hum. Scenario 3.
 ui.config.row.reduced_flash.help	Softens Elbesem's Light.
-ui.config.row.reset_all.help	Every row here and every tick on the Mods tab.
+ui.config.row.reset_all.help	Every row here and every tick on the Mods page.
 ui.config.row.reset_all.label	Reset everything to the preset
 ui.config.row.reset_page.help	Puts the rows of the group you came from back to the preset.
 ui.config.row.reset_page.label	Reset this group to the preset
@@ -2658,6 +2664,7 @@ ui.link.check_this	Check this
 ui.link.checking	Checking
 ui.link.choose_your_slot_disc_image	Choose your {slot} disc image
 ui.link.developer	Developer
+ui.link.discs_not_installed	No game is installed yet. Setup installs it from your own discs; this list then shows them.
 ui.link.either_the_original_disc_expected_disc	Either the original disc ({expected_disc}) or the translation's English image of it.
 ui.link.en	EN
 ui.link.english_text_and_the_engine_changes	English text and the engine changes it needs ({count} patch items found). Nothing else from the patcher is used.
@@ -2887,7 +2894,7 @@ ui.patch.the_template_the_mods_and_their	The template, the mods and their option
 ui.patch.write_the_new_image	Write the new image
 ui.pause.a_warning_to_know_about	A warning to know about
 ui.pause.back_to_mods	Back to mods
-ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it in the Mods step. Tick it there to bring it back.
+ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it on the Mods page. Tick it there to bring it back.
 ui.pause.build_without_name	Build without {name}
 ui.pause.change_target_target	Change target: {target}
 ui.pause.from_the_build_s_target_or	From the build's target or template
@@ -3000,9 +3007,11 @@ ui.settings.untested	(untested)
 ui.settings.untested_2	Untested
 ui.settings.used_to_test_play_the_images	Used to test-play the images you build
 ui.settings.which_emulator	Which emulator
+ui.steps.back_to_config	Back to Config
 ui.steps.build_the_image	Build the Image
 ui.steps.config	Config
 ui.steps.config_title	Config
+ui.steps.core_mods	Core Mods
 ui.steps.developer_template	Developer Template
 ui.steps.launch_the_game	Launch the Game
 ui.steps.link	Link
@@ -3035,7 +3044,7 @@ ui.summary.known_issues_count_original_bugs_mods_one	Known issues: {count} origi
 ui.summary.known_no_fix_built_yet	Known, no fix built yet
 ui.summary.none_known	None known.
 ui.summary.none_this_template_keeps_the_original	None: this template keeps the original game.
-ui.summary.none_yet_tick_mods_in_the	None yet: tick mods in the Mods step.
+ui.summary.none_yet_tick_mods_in_the	None yet: tick mods on the Config step or the Mods page.
 ui.summary.not_known_yet	not known yet
 ui.summary.of_max	of {max}
 ui.summary.on_a_real_saturn	On a real Saturn

@@ -1514,7 +1514,8 @@ ORIG(0x0602D1A8) s32 x002_opening_task(void)
  * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 (LOGO.SPR, the title's 320 x 224
  * picture) to VDP1 RAM 0x25C30000, the opening task (which draws it), sound 39, the scene file loaded; the 0x120 bytes at
  * 0x060FFCC0 kept across it. (S3's picture has a mauve column 0: FIX_TITLE_COLUMN mends the file at build time,
- * tools/disc/title_logo.py.) Returns 0 */
+ * tools/disc/title_logo.py. The clear of 0x25E40000-0x25E5FFFF below also zeroes NBG1's line window table, 0x25E57C00:
+ * with FIX_TITLE_COLUMN S3's title scene X1OPMOV gives it X003's "no window" span before it fills NBG1.) Returns 0 */
 ORIG(0x0602D1D0) s32 x002_opening(void)
 {
     u8 keep[0x120];

@@ -1,4 +1,4 @@
-// The Mods step's right panel, "Mod details": what the selected mod is (name, a status mark, description, authors,
+// The Mods page's right panel, "Mod details": what the selected mod is (name, a status mark, description, authors,
 // section and package, the scenarios it applies to), its Options (editable), and "Conflicts and dependencies": a table
 // of type and description built from what the mod needs, what can't go with it, who needs it, the discs it reads and the
 // plan's problems, each row a plain line with the technical one on hover or focus. A folder selected in the table shows

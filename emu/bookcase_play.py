@@ -21,6 +21,13 @@ Checks (exit 1 when one fails):
     x025_section_labels centres it (28 k + 10 - w / 2, w the font's advances), and each glyph is a sprite in the walked VDP1 command list;
   - (bkx2) the tab cursor at every tab: its record (0x0603C870, the window's box) 22 x 16 at SECTION x 28 - 1, and in VDP1 its box polygon 6
     wider than high (22 + 2d by 16 + 2d, whatever the pulse d) centred on the tab's label.
+  - (bc7, 15 Dec 2026) with FIX_BOOKCASE_POOL (found in RAM: the text window's first element lies in X025's table area, the frame parts'
+    records) the table area holds the records and their map: the table is checked past them (0x06078C24 + 2,848 on) and the copy rule runs on
+    bookcase_sections.py's table; every page: each window's frame parts are records (8 a window), no lent element on the free list, the
+    elements lent (in a window) and those left to lend; "spare" = the free list plus those left (the pool ran out when it is 0). Every
+    image: per page the walked VDP1 command list's hash (its raw 32-byte commands in walk order), the hash without the polygons (the cursors'
+    pulse), the hash of the 16 x 16 sprites' textures, and the whole list's hash after each of the frames from the Down tap on (pagecmp:
+    emu/bookcase_cmp.py compares two runs); the free list's elements (pool indices) before the bookcase opened and after it closed.
 Pictures OUT/NN_<tag>_tabKK.png: each section's first page (Right steps through them; KK = SECTION read from RAM), and the page with the fewest
 free elements."""
 import os, re, sys, csv, json, struct, argparse
@@ -35,6 +42,8 @@ import bookcase_sections as BC                             # noqa: E402
 W = os.environ['SF3_WORK']
 ENTRIES, COUNT, SECTIONS, WIN_MAIN, TABLE = 0x0607AA8C, 0x0607B6EC, 0x0607B6F4, 0x0607AA74, 0x06078C24
 FREE_HEAD = 0x0603C1C0
+POOL_PTR, AREA, AREA_N = 0x0603AF7C, 0x06078C24, 40        # (bc7) X003's pool; FIX_BOOKCASE_POOL's records (40 x 52 bytes), then the map (768)
+WINS = (0x0607AA74, 0x0607AA78, 0x0607AA7C, 0x0607AA80, 0x0607AA84)
 CHAR_REC = lambda u: 0x06033BE0 + u * 0xB0
 CODE = re.compile(r'\{([0-9A-F]{4})\}')
 FLAGS = 0x06030FA0
@@ -63,6 +72,69 @@ def vdp1_cmds(h):
         elif jp in (3, 7): nxt = stack.pop() if stack else a + 32
         a = nxt
     return out, vram
+
+
+def vdp1_hashes(h):
+    """(bc7) the walked VDP1 command list now, as vdp1_cmds walks it: (its commands, sha1 of their raw 32 bytes in walk order, the same without the
+    polygons (command 4, the cursors' pulse), sha1 of the 128-byte textures of its 16 x 16 sprites in order)"""
+    import hashlib
+    import battle_prep_play as BP
+    import beetle
+    vram = beetle.be16_words(BP.state_sections(h.state_bytes())['VDP1']['VRAM'])
+    a, seen, stack, raw = 0, set(), [], []
+    while a not in seen and len(seen) < 4000 and a + 32 <= len(vram):
+        seen.add(a)
+        w = struct.unpack_from('>16H', vram, a)
+        if w[0] & 0x8000: break
+        jp, cmd = (w[0] >> 12) & 7, w[0] & 0xF
+        if jp < 4 and cmd <= 7: raw.append((cmd, bytes(vram[a:a + 32]), w))
+        nxt = a + 32
+        if jp in (1, 5): nxt = w[1] * 8
+        elif jp in (2, 6): stack.append(a + 32); nxt = w[1] * 8
+        elif jp in (3, 7): nxt = stack.pop() if stack else a + 32
+        a = nxt
+    sh = lambda bs: hashlib.sha1(b''.join(bs)).hexdigest()[:16]
+    tex = [bytes(vram[w[4] * 8:w[4] * 8 + 128]) for c, _, w in raw if c <= 2 and w[5] == 0x0210]
+    return len(raw), sh(r for _, r, _ in raw), sh(r for c, r, _ in raw if c != 4), sh(tex)
+
+
+def pool_state(h):
+    """(bc7) X003's pool with FIX_BOOKCASE_POOL: dict(fix, free, frames (records at each window's head), lent_free (lent elements on the free list),
+    lent (in a window), left (of the 40: on no list, type 0), spare (free + left)); without the fix (no record at the text window's head) only free"""
+    pool = h.r32(POOL_PTR)
+    free, e, n = [], h.r32(FREE_HEAD), 0
+    while e and n < 300:
+        free.append(e); e = h.r32(e); n += 1
+    first = h.r32(h.r32(WINS[0])) if h.r32(WINS[0]) else 0
+    if not AREA <= first < AREA + AREA_N * 52:
+        return dict(fix=False, free=len(free))
+    elems = [h.r32(AREA + 52 * k + 48) for k in range(AREA_N)]
+    mp = h.read(AREA + AREA_N * 52, 768)
+    mark = lambda x: 0 <= x - pool < 0x3000 and mp[(x - pool) >> 4]
+    frames, inwin = [], set()
+    for wa in WINS:
+        w = h.r32(wa)
+        if not w: frames.append(None); continue
+        e, k, n, head = h.r32(w), 0, 0, True
+        while e and n < 300:
+            if head and AREA <= e < AREA + AREA_N * 52: k += 1
+            else:
+                head = False
+                if mark(e): inwin.add(e)
+            e = h.r32(e); n += 1
+        frames.append(k)
+    lf = [x for x in free if mark(x)]
+    left = [x for x in elems if x not in inwin and x not in lf and h.r16(x + 4) == 0]
+    return dict(fix=True, free=len(free), frames=frames, lent_free=len(lf), lent=len(inwin), left=len(left), spare=len(free) + len(left),
+                marked=sum(1 for b in mp if b), elems=len(set(elems)))
+
+
+def free_list(h):
+    """(bc7) the free list as pool indices"""
+    pool, out, e = h.r32(POOL_PTR), [], h.r32(FREE_HEAD)
+    while e and len(out) < 300:
+        out.append((e - pool) // 48); e = h.r32(e)
+    return out
 
 
 def font(h):
@@ -282,6 +354,7 @@ def main():
     ap.add_argument('--tag', default='bc'); ap.add_argument('--x025', default=os.path.join(W, 'S3', 'X025.BIN'))
     ap.add_argument('--ordered', default='auto', choices=('auto', 'yes', 'no'))
     ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--cart', default='none', choices=('none', '4mb'))
+    ap.add_argument('--steps', action='store_true', help='(bc7) the VDP1 command list\'s hash after each frame of each Down tap (slower)')
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')     # (bkx2) record names in kana
     if os.path.isfile(os.path.join(a.out, 'skip')):                 # (bkx2) a queued run made redundant: left out
@@ -305,6 +378,7 @@ def main():
     R.say('SYNTHETIC: the leader placed in front of the bookcase (944, 910), facing 0')
     R.run(10); R.shot(tag + '_front')
     free0 = R.free_elements()
+    flist0 = free_list(h)
     # (bkx2) nothing written there: X025's words are read until they change (another overlay may be resident at 0x06078000 in the field)
     old = (h.read(COUNT, 4), h.r32(WIN_MAIN))
     talk, back = NV.buttons(h)
@@ -321,7 +395,19 @@ def main():
     disc = open(a.x025, 'rb').read()
     want = BC.table(disc)
     ram = h.read(TABLE, 198 * 16)
-    R.check(ram == want, f'the table in RAM is bookcase_sections.py\'s from {os.path.basename(a.x025)} (the sections\' order)')
+    ps0 = pool_state(h)
+    if ps0['fix']:
+        # (bc7) FIX_BOOKCASE_POOL: the table's first 2,848 bytes hold the frame parts' records and their map once the windows are open
+        used = AREA_N * 52 + 768
+        R.say(f'FIX_BOOKCASE_POOL: the frame parts are records over the table (windows\' heads {ps0["frames"]}; {ps0["marked"]} map bytes set, '
+              f'{ps0["elems"]} elements)')
+        R.check(ps0['frames'] == [8] * 5 and ps0['marked'] == AREA_N and ps0['elems'] == AREA_N,
+                'the 40 frame parts (8 a window) are records, each element marked in the map once')
+        R.check(ram[used:] == want[used:], f'the table in RAM past the records and the map ({used} bytes on) is bookcase_sections.py\'s from '
+                                          f'{os.path.basename(a.x025)} (the sections\' order)')
+        ram = want
+    else:
+        R.check(ram == want, f'the table in RAM is bookcase_sections.py\'s from {os.path.basename(a.x025)} (the sections\' order)')
     rec_of, sec_of_rec = {}, {}
     src = BC.rows_of(disc)
     for sec, first, n, name in BC.order():
@@ -393,10 +479,13 @@ def main():
         x5lib.codes_to_text's layout, no code (text_to_codes ignores it). Counting that '\\n' as a glyph made every record's
         text 3-5 'short' (one a line)."""
         return [c for c in R.label(t or '') if c not in ' \n']
-    unspr, pool_out = [0, 0], []
+    unspr, pool_out, steps = [0, 0], [], []
     for i in range(n):
         R.run(16)
         f = R.free_elements()
+        ps = pool_state(h)
+        vh = vdp1_hashes(h)
+        if ps['fix']: f = ps['spare']          # (bc7) the free list plus the elements left to lend
         top = s32(h.read(0x06079884, 4))
         at = top + s32(h.read(0x06079888, 4))  # (r6bc) the entry the cursor is on, read from RAM (the walk's i, unless a page was skipped)
         if f < low: low, low_at = f, at
@@ -411,7 +500,7 @@ def main():
         ns = sum(1 for g in lgl + mgl if g[2] in spr)
         unspr[0] += ns; unspr[1] += len(lgl) + len(mgl)
         p = dict(i=i, at=at, name=disp(name(ent[at])) if 0 <= at < n else '?', free=f, list=[len(lgl), len(lwant)],
-                 text=[len(mgl), len(mwant)], info=ig, title=tg, sprites=[ns, len(lgl) + len(mgl)])
+                 text=[len(mgl), len(mwant)], info=ig, title=tg, sprites=[ns, len(lgl) + len(mgl)], pool=ps, vdp1=vh, steps=steps)
         if f == 0 or len(lgl) < len(lwant) or len(mgl) < len(mwant):
             # (r6bc) a page that used the pool up: its list and text glyphs read back from their VDP1 textures, the lost ones named
             ll, le = lost_letters(lwant, lgl, vram, fnt)
@@ -419,7 +508,11 @@ def main():
             p.update(list_lost=[where(lwant, k) for k in ll], text_lost=[where(mwant, k) for k in ml], unmatched=[le, me])
             pool_out.append(p)
         pages.append(p)
-        if i < n - 1: R.tap('DOWN', 24)
+        steps = []
+        if i < n - 1:                          # (bc7) R.tap('DOWN', 24), the command list's hash after each frame
+            for t in range(27):
+                R.run(1, ('DOWN',) if t < 3 else ())
+                steps.append(vdp1_hashes(h)[1] if a.steps else '')
     short = [p for p in pages if p['list'][0] < p['list'][1] or p['text'][0] < p['text'][1]]
     R.say(f'the fewest free elements of 256 on a page: {low} (entry {low_at}, {disp(name(ent[low_at]))}); {free0} free before the bookcase opened; '
           f'{sum(1 for p in pages if p["free"] == 0)} of {n} pages with none free')
@@ -433,6 +526,14 @@ def main():
     R.check(unspr[0] == unspr[1], f'VDP1: every list and text glyph element on every page is a sprite in the walked command list '
                                   f'({unspr[0]} of {unspr[1]})')
     R.check(not short, f'every page drew all its list and text glyphs ({len(short)} short)')
+    fixp = [p for p in pages if p['pool']['fix']]
+    if fixp:
+        R.say(f'FIX_BOOKCASE_POOL: the fewest spare (free list + left to lend) {min(p["pool"]["spare"] for p in fixp)}; elements lent on '
+              f'{sum(1 for p in fixp if p["pool"]["lent"])} pages (at most {max(p["pool"]["lent"] for p in fixp)}); the free list at its fewest '
+              f'{min(p["pool"]["free"] for p in fixp)}')
+        R.check(all(p['pool']['frames'] == [8] * 5 for p in fixp), 'every page: each window\'s 8 frame parts are records')
+        R.check(all(p['pool']['lent_free'] == 0 for p in fixp), 'every page: no lent element on the free list')
+        R.check(all(p['pool']['lent'] + p['pool']['left'] == AREA_N for p in fixp), 'every page: each of the 40 elements lent (in a window) or left to lend')
     R.check(low > 0, 'X003\'s element pool never ran out on a page')
     for i in range(n - 1 - low_at): R.tap('UP', 24)
     R.run(30); R.shot(f'{tag}_fewest_free')
@@ -441,10 +542,11 @@ def main():
         R.tap(back, 60)
     R.run(120)
     free1 = R.free_elements()
+    flist1 = free_list(h)
     R.check(not h.r32(WIN_MAIN) and free1 == free0, f'the bookcase closed (WIN_MAIN {h.r32(WIN_MAIN):#x}); free elements {free1} after, {free0} before')
     R.shot(tag + '_closed')
     json.dump({'count': n, 'sections': secs, 'ordered': ordered, 'lists': {str(k): v for k, v in lists.items()}, 'fewest_free': [low, low_at],
-               'free_before_after': [free0, free1], 'labels_read': labels_read, 'tabs': {str(k): v for k, v in tabs.items()}, 'pages': pages},
+               'free_before_after': [free0, free1], 'free_list': [flist0, flist1], 'labels_read': labels_read, 'tabs': {str(k): v for k, v in tabs.items()}, 'pages': pages},
               open(os.path.join(a.out, f'{tag}.json'), 'w'), indent=1)
     return done()
 

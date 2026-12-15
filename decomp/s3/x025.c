@@ -116,6 +116,38 @@ DATA_AT(0x06078C24) const u8 x025_sections_rows[198 * 16] = {
 #endif
 #endif
 
+/* Bookcase pool fix (options.h OPT_FIX_BOOKCASE_POOL; catalog bookcase-pool-fix; 15 Dec 2026, bc7). X003's 256 elements hold
+ * every letter, frame part and icon of every window; the five bookcase windows take 40 for their frames (8 each:
+ * x003_window_open attaches them first, types 16-23) and the longest pages need more than the 216 left (the portrait takes
+ * one), so x003_elem_alloc found none and x003_char drew nothing: the last letters drawn were lost (a text's last '.', a
+ * list's last letters). With the fix, once the windows are open (x039_bcp_lend), the frame parts' records (12 words each)
+ * are copied over SRC, which nothing reads once x025_bookcase has copied it (every caller loads X025 again before calling
+ * it), and linked into the windows in their elements' place (x003_task draws an element from its record and its window,
+ * never from where it lies: the same commands). The 40 elements are left of type 0 on no list: x003_elem_alloc's own way
+ * out of an empty free list (the first element of type 0 in the pool freed, then taken) lends them only when the free list
+ * is empty, i.e. only where the original lost a letter, and a lent element's 128-byte texture slot (0x25C00000 + slot x 8,
+ * slot = its index x 16 + *0x0603C60C) is its own, unused while it was a frame part. Each clear (x039_bcp_clear: X003
+ * export 8 as the original's calls) then takes the lent elements it freed off the free list again, so the free list stays
+ * the original's and every other letter takes the element (and texture slot) it took before; x025_close first
+ * (x039_bcp_restore) unlinks the lent elements from every list (not freed) and copies each record back into its element,
+ * linked in the record's place, so the windows close and free their elements in the original's order (the free list
+ * after the bookcase the original's). The functions are in X039 (resident wherever X025 runs; X025's room, 260 bytes in
+ * the relinked builds, can't hold their 460). RAM: 40 records of 13 words (the element's 12, then its address: 2,080
+ * bytes) and a byte a 16 bytes of the pool (768: 1 for a frame part's element), 2,848 bytes from 0x06078C24, in SRC's
+ * 3,168 */
+#if OPT_FIX_BOOKCASE_POOL
+#include "bookcase_sort.h"   /* the functions, HELPERs in X039 (resident): X025's room can't hold them */
+#define BCP_WINS            ((u32 *)0x0607AA74)     /* WIN_MAIN, WIN_FACE, WIN_LIST, WIN_INFO, WIN_TITLE */
+#define BCP_AREA            ((u32 *)0x06078C24)     /* over SRC: the frame parts' records, then the map */
+#define BCP_LEND()          x039_bcp_lend(BCP_WINS, BCP_AREA)
+#define BCP_RESTORE()       x039_bcp_restore(BCP_WINS, BCP_AREA)
+#define BCP_CLEAR(win)      x039_bcp_clear(win, BCP_WINS, BCP_AREA)
+#else
+#define BCP_LEND()          ((void)0)
+#define BCP_RESTORE()       ((void)0)
+#define BCP_CLEAR(win)      x003_export8(win, 0, 0, *(s16 *)((win) + 8) + 64, *(s16 *)((win) + 10))
+#endif
+
 ORIG(0x0607800C) s32 x025_section(void);
 ORIG(0x060785E0) void x025_page_draw(void);
 ORIG(0x060788F4) void x025_close(void);
@@ -216,7 +248,7 @@ ORIG(0x06078058) NO_TABLES void x025_bookcase(void)
             x003_export33(LIST_CURSOR, 0, CUR * 16, 6);
         }
         if (redraw & 2) {
-            x003_export8(WIN_LIST, 0, 0, *(s16 *)(WIN_LIST + 8) + 64, *(s16 *)(WIN_LIST + 10));
+            BCP_CLEAR(WIN_LIST);
             x003_style_reset();
             e = ENTRIES + 8 * TOP;
             for (k = 0, y = 0; k <= 3; k++, y += 16, e += 8) {
@@ -328,6 +360,7 @@ ORIG(0x06078560) void x025_section_labels(u32 win)
 }
 #endif
 
+
 /* the entry at TOP + CUR: the windows made the first time (the sections, the portrait, the list, the details, the
  * text; X003 export 2), else the text's and the details' cleared; the details' labels 0x427-0x42A and values (E_TITLE,
  * E_INFO1-3), the text (E_TEXT) with its window's height and place fitted to it, the portrait (x025_portrait, made the
@@ -346,6 +379,7 @@ ORIG(0x060785E0) void x025_page_draw(void)
         WIN_INFO = x003_export2(0xF3, 83, 0x86, 64, 0);
         WIN_MAIN = x003_export2(0xA0, 0xB0, 0x12C, 96, 0);
         if (!WIN_MAIN) return;
+        BCP_LEND();                                     /* (pool fix) the frames' elements lent out */
         x025_fill_clear();
 #if OPT_BOOKCASE_SECTIONS
         TITLE_CURSOR = x003_export32(WIN_TITLE, 0, 22, 16, 0);
@@ -362,8 +396,8 @@ ORIG(0x060785E0) void x025_page_draw(void)
 #endif
     } else {
         mode = 1;
-        x003_export8(WIN_MAIN, 0, 0, *(s16 *)(WIN_MAIN + 8) + 64, *(s16 *)(WIN_MAIN + 10));
-        x003_export8(WIN_INFO, 0, 0, *(s16 *)(WIN_INFO + 8) + 64, *(s16 *)(WIN_INFO + 10));
+        BCP_CLEAR(WIN_MAIN);
+        BCP_CLEAR(WIN_INFO);
     }
     x003_style_reset();
     x003_text_at(0x427, WIN_INFO, 0, 0);
@@ -406,6 +440,7 @@ ORIG(0x060788F4) void x025_close(void)
      * into (x025_bookcase's tail) holding x025_section_labels */
     __asm__("" : "+r"(w));
     if (w[0]) {
+        BCP_RESTORE();                      /* (pool fix) the frames back in their own elements */
         x003_window_close_se(w[0]);         /* WIN_MAIN */
         x003_window_close_se(w[1]);         /* WIN_FACE */
         x003_window_close_se(w[3]);         /* WIN_INFO */
@@ -415,6 +450,7 @@ ORIG(0x060788F4) void x025_close(void)
     }
 #else
     if (WIN_MAIN) {
+        BCP_RESTORE();                      /* (pool fix) the frames back in their own elements */
         x003_window_close_se(WIN_MAIN);
         x003_window_close_se(WIN_FACE);
         x003_window_close_se(WIN_INFO);
