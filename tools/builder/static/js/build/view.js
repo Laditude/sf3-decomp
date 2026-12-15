@@ -1,8 +1,11 @@
-// The Build tab as a wizard: a header ("Step N of 5", the step's title, the steps as a row of buttons, the text language),
-// the step's page, and a footer (the step's own buttons on the left, Previous and Next on the right). The steps:
-// 1 Link (the template and the discs, translation and folders), 2 Mods and components, 3 Config (Saturn only: on PC it is a tab), 4 Review, 5 Build, 6 Test-play.
-// The address names the step: #build/link, #build/mods, #build/config, #build/review, #build/build, #build/play; #build/mods/<id> shows
-// that mod; #build/<id> is the old address of a template or a mod and opens the Mods step on it.
+// The Build tab as a wizard: a header ("Step N of M", the page's title, the steps as a row of numbered buttons, the text language),
+// the page, and a footer (the page's own buttons on the left, Previous and Next on the right). The steps (R7, the owner, 15 Dec 2026:
+// "we need the progression to go from Link>Config (with a button to go to Mods)>Review>Build"): 1 Link (the template and the discs,
+// translation and folders), 2 Config, 3 Review, 4 Build, the same on a Saturn and a PC card; a Saturn card then has 5 Test-play, after
+// the build. Mods is a page of the wizard but not a step: the Config step's Mods button (in its row of buttons under the steps) opens it
+// and its Back to Config button goes back; while it shows, the row marks Config and Previous / Next act as on Config.
+// The address names the page: #build/link, #build/config, #build/mods, #build/review, #build/build, #build/play; #build/mods/<id> shows
+// that mod; #build/<id> is the old address of a template or a mod and opens the Mods page on it.
 
 import { staticPoint } from '../pcpoints.js';
 import { h, icon, pref, toast } from '../dom.js';
@@ -20,17 +23,23 @@ import { isPC } from '../platform.js';
 import { clearToBuild } from './pause.js';
 import { confirmBuild } from './confirm.js';
 
-const STEPS = [
+// every page of the wizard, in the order they are mounted; `of` names the step a page that is not a step belongs to
+const PAGES = [
   { id: 'link', label: t('ui.steps.link'), title: t('ui.steps.templates_and_discs'), icon: 'disc', mount: mountLink },
-  { id: 'mods', label: t('ui.common.mods'), title: t('ui.steps.mod_and_component_selection'), icon: 'box', mount: mountMods },
+  { id: 'mods', label: t('ui.common.mods'), title: t('ui.steps.mod_and_component_selection'), icon: 'box', mount: mountMods, of: 'config' },
   { id: 'config', label: t('ui.steps.config'), title: t('ui.steps.config_title'), icon: 'sliders', mount: mountConfig },
   { id: 'review', label: t('ui.steps.review'), title: t('ui.steps.review_your_build'), icon: 'checkCircle', mount: mountReview },
   { id: 'build', label: t('ui.common.build'), get title() { return t(isPC() ? 'ui.steps.launch_the_game' : 'ui.steps.build_the_image'); }, icon: 'play', mount: mountBuildStep },
   { id: 'play', label: t('ui.common.test_play'), title: t('ui.common.test_play'), icon: 'route', mount: mountPlay },
 ];
+// the numbered steps, in order: Link > Config > Review > Build, then the Saturn's Test-play
+const STEP_ORDER = ['link', 'config', 'review', 'build', 'play'];
+const STEPS = STEP_ORDER.map(id => PAGES.find(p => p.id === id));
 
-// the steps the platform has: a PC choice has no Test-play step (the game is launched from the Build step) and no Config step (Config is a tab)
-const steps = () => (isPC() ? STEPS.filter(s => s.id !== 'play' && s.id !== 'config') : STEPS);
+// the steps the platform has: a PC choice has no Test-play step (the game is launched from the Build step)
+const steps = () => (isPC() ? STEPS.filter(s => s.id !== 'play') : STEPS);
+// the step a page counts as (the Mods page: Config)
+const stepOf = id => (PAGES.find(p => p.id === id) || {}).of || id;
 
 export function mountBuild(view) {
   const title = h('h2', { class: 'wiz-title', id: 'wiz-title' });
@@ -57,7 +66,7 @@ export function mountBuild(view) {
   view.append(head, pages, foot);
 
   const parts = {};
-  for (const s of STEPS) {
+  for (const s of PAGES) {
     const page = h('div', { class: 'wiz-page', hidden: true, dataset: { step: s.id }, 'aria-labelledby': 'wiz-title' });
     pages.append(page);
     parts[s.id] = Object.assign({ page, left: null, onShow: null }, s.mount(page) || {});
@@ -65,51 +74,58 @@ export function mountBuild(view) {
     if (parts[s.id].left) { parts[s.id].left.hidden = true; footLeft.append(parts[s.id].left); }
     if (parts[s.id].tools) { parts[s.id].tools.hidden = true; head.append(parts[s.id].tools); }       // (CF2) the Config step's buttons: the header's second row, under the steps
   }
+  // (R7, 15 Dec 2026) Mods from the Config step: the first button of its row, "Core Mods" (the owner, 15 Dec); the Mods page's own row has the way back
+  parts.config.tools.prepend(h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-mods' }, onclick: () => goStep('mods') }, icon('box'), t('ui.steps.core_mods')));
+  parts.mods.tools = h('div', { class: 'cfg-tools wiz-tools', hidden: true },
+    h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'mods-back' }, onclick: () => goStep('config') }, icon('sliders'), t('ui.steps.back_to_config')));
+  head.append(parts.mods.tools);
 
   let step = null, started = false;
   function goStep(id) { if (location.hash !== '#build/' + id) location.hash = '#build/' + id; else sync(); }
-  // Next with a PC template chosen: with no pcapp attached (store.pcAvailable() false) the page fires the sf3:pc-next event for an outside handler (docs/BUILDER_GUIDE.md, "The PC page modules"), and with no handler shows a note; with pcapp attached Next goes on to Mods
+  // Next with a PC template chosen: with no pcapp attached (store.pcAvailable() false) the page fires the sf3:pc-next event for an outside handler (docs/BUILDER_GUIDE.md, "The PC page modules"), and with no handler shows a note; with pcapp attached Next goes on to Config
   function pcNext() {
     const discs = {};
     for (const [slot, d] of Object.entries((store.discs && store.discs.discs) || {})) discs[slot] = { slot: d.slot || slot, region: d.region || null, path: d.path && d.path !== '.' ? d.path : '', state: d.state };
     const ev = new CustomEvent('sf3:pc-next', { cancelable: true, detail: { template: store.template, platform: 'pc', discs, text_language: textLanguage().code, voice_language: store.voiceLanguage() } });
     if (window.dispatchEvent(ev)) toast(t('ui.steps.the_pc_setup_continues_in_the_sf3pc'));
   }
-  // IA5 "A)": with pcapp attached, Next on a PC card goes to the Install tab while nothing is installed, to Mods once there is an install
-  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcAvailable()) return pcNext(); if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcInstalled()) { location.hash = '#install'; return; } const list = steps(), i = list.findIndex(s => s.id === step); const n = list[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
+  // IA5 "A)": with pcapp attached, Next on a PC card goes to the Install tab while nothing is installed, to Config once there is an install.
+  // Previous / Next follow the steps; on the Mods page they act as on the Config step it belongs to
+  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcAvailable()) return pcNext(); if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcInstalled()) { location.hash = '#install'; return; } const list = steps(), i = list.findIndex(s => s.id === stepOf(step)); const n = list[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
 
-  // the step the address names (or the last one used, or the first)
+  // the page the address names (or the last one used, or the first)
   function fromAddress() {
     const [, a, b] = location.hash.replace('#', '').split('/');
-    if (a && steps().some(s => s.id === a)) return { id: a, item: a === 'mods' ? b : null };
+    if (a === 'mods') return { id: 'mods', item: b || null };
+    if (a && steps().some(s => s.id === a)) return { id: a, item: null };
     if (a === 'play') return { id: 'build', item: null };        // a PC choice has no Test-play step
     if (a && store.item(a)) return { id: 'mods', item: a === 'reference' ? 'base' : a };
     const saved = pref.get('step', 'link');
-    return { id: steps().some(s => s.id === saved) ? saved : 'link', item: null };
+    return { id: saved === 'mods' || steps().some(s => s.id === saved) ? saved : 'link', item: null };
   }
 
   function sync() {
     if (current() !== 'build' || !store.catalog) return;
     const want = fromAddress();
     if (want.item && store.item(want.item) && store.item(want.item).kind === 'mod') store.select({ type: 'item', id: want.item });
-    const list = steps();
-    const i = list.findIndex(s => s.id === want.id), s = list[i];
-    const changed = step !== s.id;
-    step = s.id;
+    const list = steps(), pg = PAGES.find(p => p.id === want.id);
+    const i = list.findIndex(s => s.id === stepOf(pg.id));          // the step the page counts as
+    const changed = step !== pg.id;
+    step = pg.id;
     pref.set('step', step);
     if (location.hash === '#build' || location.hash === '') history.replaceState(null, '', '#build/' + step);
-    title.textContent = s.title;
+    title.textContent = pg.title;
     count.textContent = t('ui.steps.step_step_of_steps', { step: i + 1, steps: list.length });
-    mark.replaceChildren(icon(s.icon));
+    mark.replaceChildren(icon(pg.icon));
     stepper.querySelectorAll('li').forEach(li => { li.hidden = !list.some(x => x.id === li.dataset.step); });
     stepper.querySelectorAll('.wiz-step').forEach(b => {
       const j = list.findIndex(x => x.id === b.dataset.step);
-      const nn = b.querySelector('.n'); if (nn && j >= 0) nn.textContent = String(j + 1);          // numbered by the steps this template has (Base has no Mods step)
+      const nn = b.querySelector('.n'); if (nn && j >= 0) nn.textContent = String(j + 1);          // numbered by the steps this platform has (a PC card has no Test-play)
       if (j >= 0) b.setAttribute('aria-label', t('ui.steps.step_step_of_steps_label', { step: j + 1, steps: list.length, label: list[j].label }));
       b.setAttribute('aria-current', j === i ? 'step' : 'false');
       b.classList.toggle('done', j >= 0 && j < i);
     });
-    for (const x of STEPS) {
+    for (const x of PAGES) {
       const p = parts[x.id];
       p.page.hidden = x.id !== step;
       if (p.left) p.left.hidden = x.id !== step;

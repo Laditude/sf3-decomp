@@ -1,5 +1,5 @@
-// The Config tab (10 Dec 2026, OS3 "A)"): while PC is chosen, Config is not a step but a tab of its own (as Install and Profiles are), the same
-// page as the Saturn flow's Config step (build/config.js) with its own header and footer. Hidden on the Saturn.
+// The Config tab (10 Dec 2026, OS3 "A)"): while PC is chosen, Config is also a tab of its own (as Install and Profiles are), the same
+// page as the wizard's Config step (build/config.js; a step on a PC card too since R7, 15 Dec 2026) with its own header and footer. Hidden on the Saturn.
 // (CF2, the owner, 12 Dec 2026) The page's four buttons stand in the header, and Next at the bottom right goes back to Build: pcapp draws Next
 // (the config.next point), as it keeps the profile it asks about.
 

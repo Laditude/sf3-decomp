@@ -464,9 +464,11 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .wiz-foot .btn { height: 34px; min-width: 96px; }
 /* (CF2, the owner, 12 Dec 2026) the Config page's buttons, spread over its banner: beside the title on the PC's tab, a row of their own under the Saturn's steps
    and wherever the banner has no room for the four; two by two in a narrow window. Next at the bottom right of the PC's tab */
-.cfg-tools { flex: 1 1 728px; display: flex; justify-content: space-evenly; gap: 16px; margin-left: 24px; }
+.cfg-tools { flex: 1 1 728px; display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 16px; margin-left: 24px; }
 .cfg-tools .btn { height: 38px; min-width: 170px; }
 .wiz-steps ~ .cfg-tools { flex-basis: 100%; margin-left: 0; }
+/* (R7, 15 Dec 2026) the Mods page's row under the steps: Back to Config at its start (the Config step's row starts with Mods) */
+.cfg-tools.wiz-tools { justify-content: flex-start; }
 .cfg-next .btn { height: 38px; min-width: 120px; }
 dialog.modal.happy { --accent: var(--gold-ac); --focus: 0 0 0 3px color-mix(in srgb, var(--gold-ac) 45%, transparent); }       /* what Next asks (pcapp next.js) */
 dialog.modal.happy .input { height: 36px; margin: 6px 0 10px; }

@@ -45,7 +45,7 @@ export function mountReview(page) {
       hardware(plan),
       knownIssues(plan));
   }
-  // the Extensions are hidden from the Mods step: the ones that switched on are listed here with their reasons
+  // the Extensions are hidden from the Mods page: the ones that switched on are listed here with their reasons
   function autoExt(plan) {
     const ids = Object.keys(plan.auto || {});
     if (!ids.length) return null;

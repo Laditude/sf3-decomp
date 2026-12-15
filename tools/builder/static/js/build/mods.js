@@ -1,5 +1,5 @@
-// Step 2, "Mods and components": the sections as categories with counts (left), a search box, the RAM / storage bars, the
-// code space bars and the tree table "Mod / Component | Selection | Status" (centre), and "Mod details" (right). Core rows show locked and
+// The Mods page, "Mods and components" (a page of the wizard, opened from the Config step's Mods button: not a numbered step since R7, 15 Dec 2026):
+// the sections as categories with counts (left), a search box, the RAM / storage bars, the code space bars and the tree table "Mod / Component | Selection | Status" (centre), and "Mod details" (right). Core rows show locked and
 // Extensions show "auto". The footer holds Deselect All (never Core), Import and Export Selection and Add Custom Mod.
 
 import { h, clear, icon, highlight, pref, toast, confirmBox } from '../dom.js';

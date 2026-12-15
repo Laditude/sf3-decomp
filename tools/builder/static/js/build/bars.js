@@ -1,4 +1,4 @@
-// The RAM / storage threshold bars of the Mods step: four compact cells that follow every choice (they redraw when the
+// The RAM / storage threshold bars of the Mods page: four compact cells that follow every choice (they redraw when the
 // plan does). Main memory, the 4 MB RAM cartridge, the save size (against the internal memory and the backup cartridge)
 // and the disc image (against a 74 and an 80 minute CD-R). A bar is amber from 85 % of its limit and red over it.
 // Under them the code space bars (mountCodeBars): each engine part's room for code, the same cells.
