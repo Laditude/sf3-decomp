@@ -1366,6 +1366,28 @@ class MakePack(unittest.TestCase):
         self.assertAlmostEqual((min(p[0] for p in head) + max(p[0] for p in head)) / 2, 0.0, places=1)
         with self.assertRaises(ValueError): wm.plan(med, rm, waltz, rw)     # a humanoid on a centaur: not offered
 
+    def test_weapon_forearm_elbow(self):
+        """15 Dec 2026: a rig whose forearm and fist are its weapon has its elbow at the mount bone's turning point,
+        not at the mount (3.84 down Frank's forearm); a forearm weapon swapped onto it with align='elbow' (Hera's
+        Cestus) begins at that elbow, the mount moved there, and the survey of the result cuts it at Hera's wrist"""
+        import makepack, cast, scenario, rigs, jointfit, weaponanim, x8view, math
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        frank = makepack.sub_models(d, t, ids['Frank'], 1)[2]; hera = makepack.sub_models(d, t, ids['Hera'], 1)[2]
+        rf = rigs.survey(frank)
+        self.assertEqual(rf['weapon_forearm']['side'], 'right')
+        out, moved = jointfit.joints(frank, rf)
+        el = out['points']['elbow right']
+        self.assertLess(abs(el[1] - -17.84), 0.1)                     # at the foot of his upper arm, not the mount (-14.08)
+        b, note = weaponanim.swap_weapon(frank, hera, align='elbow')
+        self.assertIn('at the elbow', note)
+        M = x8view.Model(b)
+        self.assertLess(math.dist(M.markers[0x30][:3], el), 0.05)    # the mount moved to his elbow
+        rs = rigs.survey(b)
+        self.assertEqual(rs['weapon_forearm']['cut'], 3.25)            # Hera's wrist, as on her own
+        ys = [p[1] for p in M.parts[M.weapon_part][0]]
+        self.assertLess(abs(min(ys) - (el[1] - 0.6)), 0.2)             # the cestus begins 0.6 above the elbow, as on Hera
+
     def test_rig_hands_shield_pelvis(self):
         """15 Dec 2026 (docs/WEAPON_MODELS.md): a fist cut to each weapon's grip is the body's, not weapon gear
         (Synbios' fists, Hayward's right hand: his arm read one joint up); SF3's two-piece hand (the back of the

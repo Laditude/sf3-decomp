@@ -73,7 +73,11 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
   weapon. Such an arm (two pieces or fewer, fewer than the other arm, the weapon's bone below it with no pieces of its
   own) is an upper arm; its **elbow** is the weapon's mount and its **wrist** a seam of the weapon nearest its middle
   (where a piece of its own starts: Kahn's glove fist at 3.8 of 7.4; or a ring of eight points or more: his cestus,
-  forearm meeting fist at 4.25 of 8.65), the rig's `weapon_forearm` {side, cut, axis}. When the heaviest chains find
+  forearm meeting fist at 4.25 of 8.65), the rig's `weapon_forearm` {side, cut, axis}. The fitting
+  (jointfit.joints) moves that elbow to the mount bone's turning point from its keys (15 Dec 2026): the mount is at
+  the elbow on Hera's and Kahn's (0.12, 0.25 off) but 3.84 down Frank's forearm, his glove reaching up past it to the
+  elbow; fitted at the mount, a character's upper arm ran down to it and the weapon swung 1.6-1.8 clear of the upper
+  arm in the attack (0.55 at the turning point; Frank's own glove 0.73). When the heaviest chains find
   fewer than two arms, each arm's side is taken by its top piece instead of its whole box, if the two mirror each
   other; there an arm stops at a piece lying apart and across the body. Kahn's left hand carries two pieces lying by
   his right shoulder at rest: by the box his left arm read as his right and his striking arm was lost (David and
@@ -254,7 +258,9 @@ Campbell, Robby and Uryudo complete; the others need more work (low priority, mo
   -z), so it fits the host's hand (its mount, 0x30) as it fitted the donor's; the tip (0x11) and grip (0x10) markers
   move with it; the donor's textures are appended and the old weapon's dropped. `weapon_align: "tip"` puts the
   donor's tip at the host's mount: Kahn's cestus and glove are his forearm and fist, mounted at his elbow with the tip
-  at the fist (Rock's hammer-fist).
+  at the fist (Rock's hammer-fist). `weapon_align: "elbow"` (forearm weapon onto forearm weapon): each mount bone's
+  turning point to the other's, the host's mount moved there (Hera's Cestus on Frank: at his mount it began 3.2 below
+  his elbow; the survey then cuts it at her wrist, 3.25, as on her own).
 - **anims**: `{"Special 1": "Special 2"}`, that animation plays the other's definition (frames, distance, commands:
   hits, freezes, sounds); one the model lacks is added (a monster rig's specials, Item, Magic). Definitions loaded on
   demand share their chunk: `x8view.fix_loadable` pairs the records and the directory's entries again.

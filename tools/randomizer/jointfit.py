@@ -259,6 +259,19 @@ def joints(b, rig, mirror=False):
             S = P[names[sd]]
             out['points'][names[sd]] = [float(x) for x in J]
             moved[names[sd]] = ([round(x, 2) for x in S], [round(x, 2) for x in J])
+    # a rig whose forearm and fist on one side are its weapon has no forearm piece there: the elbow is the mount
+    # bone's turning point. The survey's elbow is the mount, at the elbow on Hera's and Kahn's (0.12, 0.25 off) but
+    # 3.84 down Frank's forearm (his glove reaches up past it to the elbow): fitted there, a character's upper arm
+    # ran to the mount and the weapon swung 1.6-1.8 clear of it (15 Dec 2026)
+    wf = (rig.get('weapon_forearm') or {}).get('side')
+    ua = piece.get(('upper arm', wf))
+    if wf and ua and f'elbow {wf}' in P and K.mount is not None:
+        S = P[f'elbow {wf}']
+        J, _ = solve(K, K.mount, S)
+        (x0, y0, z0), (x1, y1, z1) = ua['box']
+        if all(lo - MARGIN <= v <= hi + MARGIN for v, lo, hi in zip(J, (x0, y0, z0), (x1, y1, z1))):
+            out['points'][f'elbow {wf}'] = [float(x) for x in J]
+            moved[f'elbow {wf}'] = ([round(x, 2) for x in S], [round(x, 2) for x in J])
     return out, moved
 
 

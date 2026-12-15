@@ -84,7 +84,10 @@ def swap_weapon(host, donor, align='mount'):
     """the host with the donor's weapon part list (geometry and textures) in place of its own (part list 1, drawn at
     the mount); the tip and grip markers moved with it -> (bytes, note). Part lists past 1 (Robby's, a monk's
     unarmed arm) stay. align 'tip': the donor's tip goes to the host's mount (a fist weapon from Kahn, whose mount is
-    at his elbow and whose weapon is his forearm and fist, the tip at the fist, onto a hand that holds a grip)"""
+    at his elbow and whose weapon is his forearm and fist, the tip at the fist, onto a hand that holds a grip).
+    align 'elbow': a forearm weapon onto a forearm weapon, each mount bone's turning point (its elbow) to the other's,
+    the host's mount moved there (Hera's Cestus onto Frank, whose mount is 3.84 down his forearm: at his mount it
+    began 3.2 below his elbow)"""
     H, D = x8model.mesh_read(chunk(host, 2)), x8model.mesh_read(chunk(donor, 2))
     if len(H['lists']) < 2 or len(D['lists']) < 2 or not D['lists'][1]:
         raise ValueError('host or donor has no weapon part list')
@@ -94,6 +97,16 @@ def swap_weapon(host, donor, align='mount'):
     dm = {tk[1]: tk[2][:3] for tk in reversed(D['stream']) if tk[0] == 'marker'}
     if align == 'tip' and 0x11 not in dm: raise ValueError('the donor has no tip to align by')
     off = [dm[0x30][j] - dm[0x11][j] for j in range(3)] if align == 'tip' else [0, 0, 0]   # the mount frame shifted
+    if align == 'elbow':
+        import jointfit
+        def elbow(b, m):
+            K = jointfit.Keys(b)
+            return jointfit.solve(K, K.mount, [v / 65536 for v in m])[0] if K.mount is not None else [v / 65536 for v in m]
+        he, de = elbow(host, hm[0x30]), elbow(donor, dm[0x30])
+        off = [dm[0x30][j] - round(de[j] * 65536) for j in range(3)]           # the donor's weapon about its elbow
+        for tk in H['stream']:
+            if tk[0] == 'marker' and tk[1] == 0x30: tk[2][:3] = [round(v * 65536) for v in he]
+        hm[0x30] = [round(v * 65536) for v in he]
     parts = []
     for p in D['lists'][1]:
         parts.append(dict(p, points=[tuple(v[j] + off[j] for j in range(3)) for v in p['points']],
@@ -109,7 +122,7 @@ def swap_weapon(host, donor, align='mount'):
     if len(m) > x8view.MESH_MAX: raise ValueError(f'mesh {len(m):#x} bytes with the new weapon, over {x8view.MESH_MAX:#x}')
     out = makepack.replace_chunk(out, 2, m)
     if len(H['lists']) == 2: out = makepack.compact_textures(out)        # the old weapon's textures out
-    return out, 'weapon swapped' + (f' ({", ".join(moved)} moved)' if moved else '')
+    return out, 'weapon swapped' + (' at the elbow' if align == 'elbow' else '') + (f' ({", ".join(moved)} moved)' if moved else '')
 
 
 # ---- the animations ------------------------------------------------------------------------------------------------
