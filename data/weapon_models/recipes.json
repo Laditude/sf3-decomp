@@ -168,8 +168,9 @@
         "own": 1
       },
       "weapon_from": "Rock:{t}:1",
+      "weapon_align": "fist",
       "status": "complete",
-      "notes": "His Anchor model with Rock's axe; Attack close is the anchor's melee. The anchor's ranged attack and specials stay as they are. Confirmed complete by the owner (26 Nov 2026)."
+      "notes": "His Anchor model with Rock's axe held in the gauntlet's fist (weapon_align 'fist', the owner's A on the spin builds, 15 Dec 2026): Attack close is the anchor's spinning melee, the axe turning with the gauntlet; the anchor's ranged attack and specials stay as they are. Rock's axe confirmed complete by the owner (26 Nov 2026)."
     },
     {
       "name": "Uryudo",

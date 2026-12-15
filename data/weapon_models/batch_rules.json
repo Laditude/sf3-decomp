@@ -42,6 +42,17 @@
       "Axe"
     ]
   },
+  "fist": {
+    "about": "The owner's A (15 Dec 2026, Modelling tab 'Robby: spin builds'): a character whose weapon is a gauntlet keeps it and holds every type of the 'gets' classes in its fist (weaponanim.hold_weapon, weapon_align 'fist'), so the weapon turns with the gauntlet in its own animations (Robby's spinning arm). The donor as the other rules: the holder nearest in height.",
+    "characters": {
+      "Robby": "Anchor"
+    },
+    "gets": [
+      "Sword",
+      "Lance",
+      "Axe"
+    ]
+  },
   "families": [
     "humanoid"
   ],

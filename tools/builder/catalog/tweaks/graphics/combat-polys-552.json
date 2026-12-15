@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "combat-polys-552",
+  "kind": "mod",
+  "status": "available",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "COMBAT_POLYS_552"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "COMBAT_POLYS_552"
+  },
+  "x-type": "Battle",
+  "x-decided": "15 Dec 2026 (the owner, the Saturn sheet WP1, answer \"A), if stable\"): a combat model may have 552 polygons a side instead of 512, in the combat module's own memory, combinable with every other switch; in only if the stability checks pass (no crash, no slowdown, every combat with a model over 512 polygons on S1/S2/S3/PD, the fit of all scenarios). The 30 weapon builds over 512 come back with it; the 40 bodies the weapon rig cannot place and Pappets' P2 sword stay out. SF3PC keeps 512. Whether a preset turns it on: not asked yet (in no preset).",
+  "x-built": "15 Dec 2026 (branch combat-polys-552): engine switch COMBAT_POLYS_552 (decomp/include/options.h, combat_polys.h). X014 x014_models_init: the shade table 0x060B5B40, the colour records 0x060B5F40 (2 x 552 x 8 bytes, VDP1 0xFA00-0xFE4F, far side from 0xFC28), the part pool 0x060B81C0, the sprite effects 0x060BC838 (to 0x060C0000); x014_gouraud_number caps at 550 (records 0-551 a side); the ramps 0xFE50 near, 0xFE70 far, 0xFE90 stage. The shade table takes rows 240-255 of the line table, which no writer reaches. In no preset. Pappets (15 Dec 2026, main f01d3be5: the rig survey had read his whip as his right arm, so every fitting placed his arm along it and built its 70 polygons in): 6 of his 7 builds over 512 are now under 512 and his P2 sword builds (477, Julian's rig); of the 30 builds over 512, 24 stay over (his P2 bow on Bernard's rig, 518, one of them).",
+  "x-open": "15 Dec 2026 (the lead, A): the Premium Disc is not reachable yet: no template the owner can build has PD combats (definitive-pd is \"planned\"; the Definitive holds no PD content), so the S3 plays cover PD's X014 code (PD's combats run S3's X014); re-run the PD plays when the PD template is buildable."
+}
