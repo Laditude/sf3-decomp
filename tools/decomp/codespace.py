@@ -97,16 +97,17 @@ def option_names():
 
 def valued():
     """{switch: [values]} of the valued switches: the values the catalog's setting_switches map to (but 0), and those
-    options.h's range check allows (#if OPT_X < 0 || OPT_X > N); (15 Dec 2026, cs7) and GUEST_CHAR_<GUEST> = id + 1 for each
-    character a catalog mod adds for a guest ("guest_characters", tools/builder/catalog.py guest_switches()), the value its
-    plan builds with (a guest no mod names stays NAME, measured as 1)"""
+    options.h's range check allows (#if OPT_X < 0 || OPT_X > N); (15 Dec 2026, cs7) a setting's "also" switches' values, and
+    GUEST_CHAR_<GUEST> = id + 1 for each character a catalog mod adds for a guest ("guest_characters", tools/builder/catalog.py
+    guest_switches()), the value its plan builds with (a guest no mod names stays NAME, measured as 1)"""
     out = {}
     for f in glob.glob(os.path.join(ROOT, 'tools', 'builder', 'catalog', '**', '*.json'), recursive=True):
         try: m = json.load(open(f, encoding='utf-8'))
         except ValueError: continue
-        for v in (m.get('setting_switches') or {}).values() if isinstance(m, dict) else ():
-            if isinstance(v, dict) and isinstance(v.get('values'), dict):
-                out.setdefault(v['switch'], set()).update(n for n in v['values'].values() if isinstance(n, int) and n > 0)
+        for s in (m.get('setting_switches') or {}).values() if isinstance(m, dict) else ():
+            for v in [s] + list(s.get('also') or []) if isinstance(s, dict) else ():     # (cs7) and the switches it sets besides
+                if isinstance(v, dict) and isinstance(v.get('values'), dict):
+                    out.setdefault(v['switch'], set()).update(n for n in v['values'].values() if isinstance(n, int) and n > 0)
         for g, c in (m.get('guest_characters') or {}).items() if isinstance(m, dict) else ():
             if isinstance(c, int) and not isinstance(c, bool) and c >= 0:
                 out.setdefault('GUEST_CHAR_' + g.upper(), set()).add(c + 1)
