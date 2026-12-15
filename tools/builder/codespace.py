@@ -16,10 +16,16 @@ plan names what to turn off, never turns anything off itself, and the build's ow
                                   tests a switch the player chooses are units too, DISC/NAME (S3/X1ASPI_H): S3's packed as
                                   any unit, S1's and S2's with SCENARIO_BANKS as their base (they exist only in the
                                   scenario layer's builds, which pack them first: scene_unit)
-    relinked_estimate(switches)   the same for the Definitive S1 / S2 builds' relinked layout (below; 16 Nov 2026)
+    relinked_estimate(switches)   the same for the Definitive builds' relinked layout (below; 16 Nov 2026; cs7: TARGET,
+                                  the build's own measured layout, and relink_modules' placement)
     advise(unit, fixed, optional) what to turn off when a unit is over-full: the optional sections' items, never Core's
                                   (its quality of life included: "QoL takes priority", the user, 16 Nov 2026)
-    stale()                       the units whose measurement is out of date (from the repo only; else [])
+    stale()                       the units whose measurement is out of date: from the sources beside the builder, a
+                                  checkout or an export (15 Dec 2026, cs7: the file's measurement stamp; [] without them)
+
+(15 Dec 2026, cs7) A switch that a unit's C tests but the file has no sizes for (the C tests it now and the unit was measured
+before, a value not measured, a build that failed before packing) is not counted as 0 bytes: the unit's result says it
+can't be judged (fits None, the switch in `unknown`) and the plan warns, naming the item.
 """
 import os, sys, json, threading
 
@@ -30,7 +36,7 @@ import app_paths
 DATA = os.path.join(app_paths.APP_DIR, 'data', 'codespace.json')
 JUMP = 4                        # a moved function's jump (a bra; 12 bytes when far): what its slot keeps
 _lock = threading.Lock()
-_cache = {'sig': None, 'data': None, 'results': {}, 'stale_sig': None, 'stale': []}
+_cache = {'sig': None, 'data': None, 'results': {}, 'stale_sig': None, 'stale': [], 'tests': None}
 _packer = {}
 
 
@@ -62,14 +68,38 @@ def packer():
     return _packer['mod']
 
 
-def keys_for(rec, switches):
-    """(the measured switch keys of SWITCHES that touch the unit, the ones that touch it but weren't measured): a plan's
-    switch is NAME or NAME=N, as the file's keys"""
+def keys_for(rec, switches, tested=None):
+    """(the measured switch keys of SWITCHES that touch the unit, the ones that touch it but have no sizes): a plan's switch
+    is NAME or NAME=N, as the file's keys. A switch touches the unit when the record has it (any value) or TESTED (the keys
+    the unit's C tests now, stale()'s check; None: the record's alone) names it. (15 Dec 2026, cs7) Without sizes: not in the
+    record (the C tests it now, or that value was never measured) or measured but its build failed before packing (no
+    `funcs`): the unit can't be judged with it (unit_result), where it used to count as 0 bytes"""
     have = rec.get('switches') or {}
-    names = {k.split('=')[0] for k in have}
-    keys = sorted(k for k in switches if k in have)
-    unknown = sorted(k for k in switches if k not in have and k.split('=')[0] in names)
+    switches = norm_keys(switches, have)
+    names = {k.split('=')[0] for k in have} | {k.split('=')[0] for k in (tested or ())}
+    keys = sorted(k for k in switches if k in have and 'funcs' in have[k])
+    unknown = sorted(k for k in switches if k.split('=')[0] in names and (k not in have or 'funcs' not in have[k]))
     return keys, unknown
+
+
+def norm_keys(switches, known):
+    """(cs7) SWITCHES in KNOWN's form: a switch on is NAME (measured with -DOPT_NAME=1) unless it has measured values (NAME=N,
+    codespace.py valued()); a plan writes a setting's "also" switch as NAME=1 (the Definitive's SPECIALS_RAM=1), which is the
+    measured NAME"""
+    out = []
+    for k in switches:
+        if k not in known:
+            if k.endswith('=1') and k[:-2] in known: k = k[:-2]
+            elif '=' not in k and k + '=1' in known: k = k + '=1'
+        out.append(k)
+    return out
+
+
+def tested(unit):
+    """the switch keys UNIT's C tests now (the last stale() check's), or None when no check ran (no sources beside the
+    builder, or none yet in this process)"""
+    t = _cache.get('tests')
+    return None if t is None else t.get(unit, [])
 
 
 def first_order(rec, keys):
@@ -168,7 +198,7 @@ def unit_result(unit, rec, switches, base=()):
     free, largest, taken (what the switches take of the spare), fits, stuck, need, fill (taken / spare; over 1 when it won't
     fit)}. BASE (17 Nov 2026, the scene files of S1 and S2): switches every build of the unit has on, so the spare is what
     they leave and only the others touch it"""
-    keys, unknown = keys_for(rec, switches)
+    keys, unknown = keys_for(rec, switches, tested(unit))
     base_keys = keys_for(rec, list(base))[0] if base else []
     out = {'unit': unit, 'kind': rec.get('kind'), 'touched': bool(set(keys) - set(base_keys) or unknown),
            'switches': [k for k in keys if k not in base_keys], 'unknown': unknown}
@@ -182,8 +212,9 @@ def unit_result(unit, rec, switches, base=()):
     taken = max(0, spare - r['free']) + r['need']
     fill = taken / spare if spare else (0 if not taken else 2)
     if not r['fits']: fill = max(fill, 1.0001)
-    return dict(out, fits=r['fits'], room=r['room'], spare=spare, free=r['free'], largest=r['largest'], taken=taken,
-                stuck=r['stuck'], need=r['need'], fill=fill, errors=r['errors'])
+    # (cs7) a switch with no sizes: the figures are the measured switches' alone, the verdict none (can't judge)
+    return dict(out, fits=None if unknown else r['fits'], room=r['room'], spare=spare, free=r['free'], largest=r['largest'],
+                taken=taken, stuck=r['stuck'], need=r['need'], fill=fill, errors=r['errors'])
 
 
 def estimate(switches, d=None):
@@ -204,24 +235,39 @@ def scene_unit(u, rec, switches):
     return unit_result(u, rec, list(switches))
 
 
-# ---- the relinked layout (16 Nov 2026): the Definitive Standalone S1 / S2 builds (tools/decomp/banks_build.py, the
-# builder's banks_run) link the X modules normally (tools/decomp/relink_modules.py): every function in C goes one after the
-# other into the module's code region, which ends early where the scenario's own code and tables follow (banks_build's
-# ROOM). A module has room when its functions and islands fit what is left. data/codespace_relinked.json (tools/decomp/
-# codespace.py --relinked, from a real relink) holds per module that room and the bytes the relink used with its
-# switches; a choice's need is that plus the change of its functions' C bytes from those switches to the choice's (this
-# file's measured sizes, first_order and the pairs). SCENARIO_BANKS is on in every such build. 1ST and the EFFECT.BIN
-# blocks stay packed (the image takes the packed 1ST; effects.py): the packed estimate, 1ST with SCENARIO_BANKS. Where
-# off: the layout leaves a gap before an island or at an overwrite boundary that a function doesn't fit (the relink then
-# tries biggest first and filling the skipped parts), so a verdict within a few dozen bytes of the edge can differ; the
+# ---- the relinked layout (16 Nov 2026): the Definitive builds (tools/decomp/banks_build.py, the builder's banks_run and
+# definitive_run) link 1ST and the X modules normally (tools/decomp/relink_modules.py): every function in C goes into the
+# module's code region, which ends early where the scenario's own code and tables follow (banks_build's ROOM; X003's items'
+# text is a hole in it). data/codespace_relinked.json (tools/decomp/codespace.py --relinked, from a real relink) holds per
+# module that room, the bytes the relink used with its switches and (15 Dec 2026, cs7) the layout itself: the region, the
+# pinned functions, the islands and holes, each function's relinked size. A choice's functions get the measured sizes plus
+# the change of their C bytes from the measured switches to the choice's (this file's sizes, first_order and the pairs),
+# and relink_modules' own layout functions place them as the relink does (the original's order, else biggest first into
+# the free parts, else under ROOM the skipped parts filled; the pins that can't keep their C become jumps), so a module whose
+# bytes add up but whose functions find no free part (1ST: a 12-byte function, 378 bytes left in 82 parts) has no room.
+# (cs7) One measured layout per target: ALL (the all-in-one with the Synchronology), ALL_nosync, S1, S2 (the Standalones):
+# their build flags differ beyond the switches (the Campaign select, the own titles). The other relinked recipes take ALL's.
+# The EFFECT.BIN blocks and the scene files stay packed (effects.py, scenes.py). Where off: a relaxed size depends on where
+# the function lands (bsr or jsr), so a verdict within a few dozen bytes of the edge can differ (`tight` warns of it); the
 # build checks for itself.
 RELINKED = os.path.join(app_paths.APP_DIR, 'data', 'codespace_relinked.json')
 BANKS_SWITCH = 'SCENARIO_BANKS'
 _rcache = {'sig': None, 'data': None}
+# (cs7) the measured layout of each recipe's builds (recipes.RECIPES): the all-in-one's with the Synchronology on (its
+# catalog item, recipes.SYNC_ITEM) or off; the recipes not named take ALL's
+RELINK_TARGETS = {'definitive': 'ALL', 'definitive-s1': 'S1', 'definitive-s2': 'S2'}
+
+
+def relink_target(recipe, sync=True):
+    """the measured relinked layout RECIPE's builds have: 'ALL' (with the Synchronology; SYNC False: 'ALL_nosync'), 'S1',
+    'S2'; None for the other relinked recipes (relinked_layout gives them ALL's)"""
+    t = RELINK_TARGETS.get(recipe)
+    return ('ALL' if sync else 'ALL_nosync') if t == 'ALL' else t
 
 
 def relinked_data():
-    """the relinked layout's measurement ({format, made, switches, units: {module: {room, used, c, keys}}}); {} when none"""
+    """the relinked layout's measurement ({format, made, targets: {target: {switches, added, dropped, units}}}; format 1: one
+    layout's switches and units); {} when none"""
     try: sig = (os.path.getmtime(RELINKED), os.path.getsize(RELINKED))
     except OSError: return {}
     with _lock:
@@ -232,6 +278,15 @@ def relinked_data():
         return _rcache['data']
 
 
+def relinked_layout(rd, target=None):
+    """TARGET's measured layout in the file RD ({switches, added, dropped, units, made}): ALL's when TARGET is None or not
+    measured; a format 1 file's one layout"""
+    ts = (rd or {}).get('targets')
+    if ts is None: return rd if (rd or {}).get('units') else {}
+    lay = ts.get(target) or ts.get('ALL') or {}
+    return dict(lay, made=lay.get('made') or rd.get('made'))
+
+
 def c_bytes(rec, keys):
     """(the unit's functions' C bytes added up with the switch KEYS on: first_order and the pairs, errors)"""
     keys = sorted(keys)
@@ -240,35 +295,90 @@ def c_bytes(rec, keys):
     return sum(size.values()), errors
 
 
-def relinked_result(unit, rr, rec, switches):
-    """unit_result's fields for a relinked module RR (its relinked_data record) with SWITCHES (SCENARIO_BANKS added): the
-    spare is its room less what it needs with SCENARIO_BANKS alone; taken, what the switches add to that"""
-    switches = sorted(set(switches) | {BANKS_SWITCH})
-    keys, unknown = keys_for(rec, switches)
-    base_keys = keys_for(rec, [BANKS_SWITCH])[0]
+def build_switches(switches, lay):
+    """the switches a relinked build of the layout LAY compiles with for a plan's SWITCHES: the plan's, less those the
+    build leaves out (`dropped`), with those it adds (`added`: the Campaign select, the Synchronology's split battles, the
+    films' pick; codespace.py --relinked records them against the template's plan) and SCENARIO_BANKS"""
+    drop = set(lay.get('dropped') or ())
+    return sorted({k for k in norm_keys(switches, set(lay.get('switches') or ())) if k.split('=')[0] not in drop}
+                  | set(lay.get('added') or ()) | {BANKS_SWITCH})
+
+
+def relinked_hole(unit, rr, keys):
+    """the hole UNIT's relinked layout keeps with the build's switch KEYS (all of them, not the unit's alone): X003's items'
+    text (the measured one); 1ST's spell slots' RAM (banks_build.spell_slots_ext: SPELL_SLOTS on without the cartridge
+    code block, the measurement's `ss_ext`); None"""
+    lay = rr.get('layout') or {}
+    ss = lay.get('ss_ext')
+    if ss is not None:
+        names = {k.split('=')[0] for k in keys}
+        return (ss['at'], ss['bytes'], 0) if ss['on'] in names and not names & set(ss['unless']) else None
+    return tuple(lay['hole']) if lay.get('hole') else None
+
+
+def relinked_result(unit, rr, rec, switches, lay=None):
+    """unit_result's fields for a relinked module RR (its record in the layout LAY) with SWITCHES: the spare is its room less
+    what it needs with the build's own switches alone (SCENARIO_BANKS and LAY's `added`); taken, what the choice adds to that.
+    The verdict: the bytes against the room, then (cs7) the layout placed (placed()). (cs7) Can't be judged (fits None, the
+    keys in `unknown`): a switch the unit's C tests with no sizes, on in the choice and not in the measured layout's build,
+    or the other way round. (cs7) Every key in the unit record's form (norm_keys): a layout measured while a switch was
+    measured as NAME, the record now NAME=1 and NAME=2 (a setting's "also" switch), compares as the same build"""
+    lay = lay or {}
+    known = rec.get('switches') or {}
+    rr = dict(rr, keys=norm_keys(rr['keys'], known))
+    switches = norm_keys(build_switches(switches, lay), known)
+    t = tested(unit)
+    keys, unknown = keys_for(rec, switches, t)
+    meas = set(norm_keys(lay.get('switches') or (), known) or rr['keys'])
+    unknown = sorted((set(unknown) - meas) | set(keys_for(rec, sorted(meas - set(switches)), t)[1]))
+    base_keys = keys_for(rec, build_switches([], lay))[0]
     now, errors = c_bytes(rec, keys)
     base, _ = c_bytes(rec, base_keys)
+    hole, hole0 = relinked_hole(unit, rr, switches), relinked_hole(unit, rr, lay.get('switches') or rr['keys'])
+    room = rr['room'] + (hole0[1] if hole0 else 0) - (hole[1] if hole else 0)
     need, need0 = rr['used'] + now - rr['c'], rr['used'] + base - rr['c']
-    spare, free = rr['room'] - need0, rr['room'] - need
+    spare, free = room - need0, room - need
     taken = max(0, need - need0)
+    # (cs7) LOSS: a choice whose code, unrelaxed, doesn't fit the room (its free bytes under the measured relaxation) is laid
+    # out by the relink from a scratch link's sizes and other orders (relink_modules.relink first_layout), and keeps less of
+    # the relaxation (bsr for jsr) than the measured layout. Real relinks at 99a43342 (15 Dec 2026) against this estimate
+    # without the loss: X013 168 bytes of its 692 lost (the retail debug mode's manifest, functions the choice doesn't
+    # change), and where the relink failed, short by at least X008 80 of 260, X003 56 of 208, 1ST 118 to 150 of 604 to 648
+    # (tfx1's gate set and owner set): 20 to 31 %. Such a choice is judged with RELAX_LOSS of the relaxation added to its
+    # code, spread over its functions for the placement. The window is narrow: at 0.25 the owner set's X003 passes (the
+    # relink fails), at 0.35 R6's seven items fail X002 (the relink fits); remeasure and recheck when the C moves
+    changed = set(keys) != set(rr['keys']) or hole != hole0
+    relax = rr.get('relax')
+    if relax is None: relax = max(0, rr['c'] - rr['used'])
+    loss = int(RELAX_LOSS * relax) if changed and free < relax else 0
+    free -= loss
     fits_ = free >= 0 and not errors
+    short = max(0, -free)
+    placed_ = None
+    if fits_ and rr.get('layout') and not unknown and changed:
+        placed_ = placed(unit, rr, rec, keys, lay.get('made'), hole, loss)
+        if placed_ and not placed_['ok']:
+            fits_, short = False, placed_['short']
     fill = taken / spare if spare > 0 else (0 if not taken else 2)
     if not fits_: fill = max(fill, 1.0001)
     margin = relax_margin(rr)
     # (x13r, 4 Dec 2026) TIGHT: the estimate fits, but only on the relaxation (bsr for jsr) the measured layout got. A choice
     # that changes the module's code from the measured set gets a layout of its own; when its code doesn't fit the room
-    # unrelaxed (now > room), the relink lays out sizes from a scratch link and other orders, and keeps less of the
-    # relaxation (X013, Retail debug mode + Enemy Levelling + Changing Weather: estimated 220 bytes free, the real relink
-    # 12 to 24 bytes of slack and no layout). So a choice is tight when its free bytes are under RELAX_KEEP of the measured
-    # relaxation (the margin) in that case. Any number of switches, any relinked module: one test on the summed estimate
-    tight = bool(fits_ and now != rr['c'] and now > rr['room'] and free < margin)
+    # unrelaxed, the relink lays out sizes from a scratch link and other orders, and keeps less of the relaxation (X013,
+    # Retail debug mode + Enemy Levelling + Changing Weather: estimated 220 bytes free, the real relink 12 to 24 bytes of
+    # slack and no layout). (cs7) The loss above is counted; tight: what is left is under RELAX_KEEP of the measured
+    # relaxation (the margin), the spread of the loss seen. (Before cs7 "unrelaxed" was the packed C bytes against the room,
+    # which left the islands out: 1ST's 42 KB of them)
+    tight = bool(fits_ and changed and loss and free < margin)
     return {'unit': unit, 'kind': 'module', 'layout': 'relinked', 'touched': bool(set(keys) - set(base_keys) or unknown),
-            'switches': sorted(set(keys) - set(base_keys)), 'unknown': unknown, 'room': rr['room'], 'spare': spare,
-            'free': max(0, free), 'largest': max(0, free), 'taken': taken, 'fits': fits_, 'stuck': [], 'need': max(0, -free),
-            'fill': fill, 'errors': errors, 'tight': tight, 'margin': margin}
+            'switches': sorted(set(keys) - set(base_keys)), 'unknown': unknown, 'room': room, 'spare': spare,
+            'free': max(0, free), 'largest': max(0, free), 'taken': taken, 'fits': None if unknown else fits_, 'stuck': [],
+            'need': short, 'fill': fill, 'errors': errors, 'tight': tight and not unknown, 'margin': margin, 'loss': loss,
+            'placed': (placed_ or {}).get('why')}
 
 
-RELAX_KEEP = 0.5        # (x13r) the share of the measured relaxation a new layout is counted on to lose at most
+RELAX_LOSS = 0.3        # (cs7) the share of the measured relaxation a choice whose code doesn't fit unrelaxed loses
+RELAX_KEEP = 0.1        # (x13r; cs7 0.5 -> 0.1 with the loss counted) what is left under this share of the relaxation is tight
 
 
 def relax_margin(rr):
@@ -280,113 +390,276 @@ def relax_margin(rr):
     return int(relax * RELAX_KEEP)
 
 
-def relinked_estimate(switches, d=None, rd=None):
-    """{unit: result} of the relinked layout with the plan's SWITCHES: the relinked modules (relinked_result), 1ST packed
-    with SCENARIO_BANKS, the EFFECT.BIN blocks packed (unit_result); {} when there is no relinked measurement"""
+# ---- (cs7, 15 Dec 2026) the relinked layout placed: relink_modules.py's layout functions run on a choice's sizes
+_relinker = {}
+_place_lock = threading.Lock()
+SHUFFLES = 40            # relink_modules.layout_fit's seeded orders (SHUFFLE_TRIES), tried as the relink tries them
+
+
+def relinker():
+    """tools/decomp/relink_modules.py (its layout(), layout_fit_(), layout_backfill(), decide_jumps()), or None when the app
+    doesn't run beside the sources. Loaded by path; the folders it puts first on sys.path are taken off again"""
+    if 'mod' not in _relinker:
+        _relinker['mod'] = None
+        d = app_paths.repo_path('tools', 'decomp')
+        if d and os.path.isfile(os.path.join(d, 'relink_modules.py')):
+            saved = list(sys.path)
+            try:
+                import importlib.util
+                spec = importlib.util.spec_from_file_location('sf3sync_relink_modules', os.path.join(d, 'relink_modules.py'))
+                m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+                _relinker['mod'] = m
+            except Exception:
+                _relinker['mod'] = None
+            finally:
+                sys.path[:] = saved
+    return _relinker['mod']
+
+
+class _Module:
+    """the part of relink_modules.Mod its layout functions read: base, data (its length), c ({start: {slot: end}}), marks"""
+    def __init__(self, base, size, slots, keep_r0):
+        self.base, self.data = base, bytes(size)
+        self.c = {a: {'slot': e} for a, e in slots.items()}
+        self.marks = {'KEEPR0': set(keep_r0), 'HELPER': set(), 'SAVEMAC': set()}
+
+
+def relinked_sizes(rr, rec, keys):
+    """({function: slot bytes}, {function: relinked bytes}) with the switch KEYS (placed())"""
+    got = {}
+    for name, ks in (('now', sorted(keys)), ('meas', sorted(rr['keys']))):
+        sl, sz, _ = first_order(rec, ks)
+        second_order(rec, ks, sl, sz)
+        got[name] = (sl, sz)
+    slot, now = got['now']
+    meas = got['meas'][1]
+    linked = {o: s for o, s in rr['layout']['map']}
+    sizes = {a: (linked[a] + c - meas[a] if a in linked and a in meas else c) for a, c in now.items()}
+    # the linked functions this file has no C bytes for (X039's library functions, a HELPER of 1ST or X007 the packed
+    # builds don't report): their measured size, in their own slot
+    for a, sz in linked.items():
+        if a not in sizes and a not in meas:
+            sizes[a] = sz
+            slot.setdefault(a, sz)
+    return slot, sizes
+
+
+def placed(unit, rr, rec, keys, made=None, hole=None, extra=0):
+    """{ok, short, why}: whether the relink lays out UNIT's functions with the switch KEYS (cached); None without
+    relink_modules. Each function's size: its measured relinked size plus the change of its C bytes from the measured
+    switches (rr['keys']) to KEYS; one the measurement didn't link (a HELPER of a switch it had off), its C bytes; one KEYS
+    no longer define, gone. Its slot (what decides the files that overwrite it, and a pin's room): first_order's with KEYS.
+    HOLE: the hole the layout keeps (relinked_hole); short: the bytes the functions still to place need beyond the free
+    parts (0 when they would fit but the parts are too small)"""
+    rm = relinker()
+    if rm is None: return None
+    ck = ('placed', unit, made, rr.get('used'), tuple(keys), tuple(hole or ()), extra)
+    r = _cache['results'].get(ck)
+    if r is not None: return r
+    lay = rr['layout']
+    slot, sizes = relinked_sizes(rr, rec, keys)
+    if extra:                                     # (relinked_result's loss: spread over the functions by their size, even)
+        total = sum(sizes.values()) or 1
+        sizes = {a: sz + 2 * round(extra * sz / total / 2) for a, sz in sizes.items()}
+    align = {o: al for o, al in lay.get('align') or ()}
+    x = _Module(lay['base'], lay['size'], {a: a + slot[a] for a in sizes}, rec.get('keep_r0') or ())
+    secs = {f'.orig.0x{a:08X}': (max(0, sz), align.get(a, 4)) for a, sz in sizes.items()}
+    pins = (set(lay.get('pinned') or ()) | {p for p, k in lay.get('jumps') or ()}) & set(sizes)
+    islands = [(s, e, 'kept') for s, e in lay.get('islands') or ()]
+    if hole: islands.append((hole[0], hole[0] + hole[1], 'hole (reserved, zeros)' if len(hole) > 2 else 'hole (filled by the banks step)'))
+    islands.sort()
+    lo, hi, hi_lay = lay['lo'], lay['hi'], lay['hi_lay']
+    with _place_lock:
+        rm.SOFT_PINS.clear()
+        rm.FIT_STATS[0] = (0, 0)
+        try:
+            _arrange(rm, x, secs, pins, lo, hi, hi_lay, islands)
+            r = {'ok': True, 'short': 0, 'why': None}
+        except rm.RelinkError as e:
+            ext = lay.get('ext')
+            r, err, stats = None, e, rm.FIT_STATS[0]
+            if ext:                               # (X018) its extension, taken when the region alone holds no layout
+                try:
+                    _arrange(rm, x, secs, pins, lo, hi, ext[1], sorted(islands + [(hi, ext[0], 'ext-gap')]))
+                    r = {'ok': True, 'short': 0, 'why': None}
+                except rm.RelinkError as e2:
+                    err, stats = e2, rm.FIT_STATS[0]
+            if r is None:
+                r = {'ok': False, 'short': max(0, stats[0] - stats[1]), 'why': str(err)[:300]}
+    _cache['results'][ck] = r
+    return r
+
+
+def _arrange(rm, x, secs, pins, lo, hi, hi_lay, islands):
+    """relink_modules.relink()'s arrange(): the pins that can't keep their C become jumps (decide_jumps), then the
+    original's order, else biggest first into the free parts (_fit), else under ROOM the skipped parts filled (layout_backfill,
+    in order, then biggest first); RelinkError when none places every function"""
+    parts = rm.hybrid.pack_parts(x.base, len(x.data))
+    lab = lambda a, b: frozenset(w for s, e, w in parts if s < b and a < e)
+    jumped = rm.decide_jumps(x, secs, pins, hi_lay, islands, lab)
+    pins_j = pins - {a for a, r, nb in jumped.values()}
+    isl_j = sorted(islands + [(a, a + r, 'jump') for a, r, nb in jumped.values()])
+    near = {n: a for n, (a, r, nb) in jumped.items() if nb}
+    try:
+        place = rm.layout(x, secs, pins_j, lo, hi_lay, isl_j)
+    except rm.RelinkError:
+        try:
+            place = _fit(rm, x, secs, pins_j, lo, hi_lay, isl_j)
+        except rm.RelinkError:
+            if hi_lay >= hi: raise
+            try: place = rm.layout_backfill(x, secs, pins_j, lo, hi_lay, isl_j)
+            except rm.RelinkError: place = rm.layout_backfill(x, secs, pins_j, lo, hi_lay, isl_j, by_size=True)
+    if near and any(not rm.hybrid.near(a, place[n]) for n, a in near.items()):
+        place = _fit(rm, x, secs, pins_j, lo, hi_lay, isl_j, near)
+    return place
+
+
+def _fit(rm, x, secs, pins, lo, hi, islands, near=None):
+    """relink_modules.layout_fit() without its dump of a failed layout: the best fit, the overlay-specific order, the most
+    constrained first, then SHUFFLES seeded orders (none when the functions need more than the free parts hold)"""
+    first = None
+    for mode in [False, True, 'class'] + [('shuffle', i) for i in range(1, SHUFFLES + 1)]:
+        try:
+            return rm.layout_fit_(x, secs, pins, lo, hi, islands, near, specific=mode)
+        except rm.RelinkError as e:
+            if 'finds no free part' not in str(e): raise
+            if first is None: first = e
+            if rm.FIT_STATS[0][0] > rm.FIT_STATS[0][1]: break
+    raise first
+
+
+def relinked_estimate(switches, d=None, rd=None, target=None):
+    """{unit: result} of the relinked layout TARGET (relink_target; None: ALL's) with the plan's SWITCHES: the relinked
+    modules (relinked_result), the EFFECT.BIN blocks and the scene files packed (unit_result); {} when there is no relinked
+    measurement"""
     d = d if d is not None else data()
     rd = rd if rd is not None else relinked_data()
-    if not rd.get('units'): return {}
+    lay = relinked_layout(rd, target)
+    if not lay.get('units'): return {}
     out = {}
     for u in (d.get('units') or {}):
-        r = relinked_unit(u, switches, d, rd)
+        r = relinked_unit(u, switches, d, lay)
         if r is not None: out[u] = r
     return out
 
 
-def relinked_unit(u, switches, d, rd):
-    """one unit's result in the relinked layout (relinked_estimate); None for a unit the layout doesn't build"""
+def relinked_unit(u, switches, d, lay):
+    """one unit's result in the relinked layout LAY (relinked_estimate); None for a unit the layout doesn't build"""
     rec = d['units'][u]
-    if u in rd.get('units', {}) and 'error' not in rec: return relinked_result(u, rd['units'][u], rec, switches)
+    if u in lay.get('units', {}) and 'error' not in rec: return relinked_result(u, lay['units'][u], rec, switches, lay)
     if u == '1ST': return unit_result(u, rec, sorted(set(switches) | {BANKS_SWITCH}))
     if rec.get('kind') == 'effect': return unit_result(u, rec, list(switches))
     if rec.get('kind') == 'scene': return scene_unit(u, rec, switches)       # (packed, then relinked where relink.py can)
     return None
 
 
-def fits(unit, switches, d=None, layout=None, strict=False):
-    """whether UNIT has room with SWITCHES; LAYOUT 'relinked': as the Definitive S1 / S2 builds lay it out (STRICT: a tight
-    verdict, relinked_result, counts as no room)"""
+def fits(unit, switches, d=None, layout=None, strict=False, target=None):
+    """whether UNIT has room with SWITCHES (None: can't be judged, a switch has no sizes); LAYOUT 'relinked': as the
+    Definitive builds lay it out (TARGET: relink_target's; STRICT: a tight verdict, relinked_result, counts as no room)"""
     d = d if d is not None else data()
     rec = (d.get('units') or {}).get(unit)
     if not rec or 'error' in rec: return True
     if layout == 'relinked':
-        rd = relinked_data()
-        r = relinked_unit(unit, switches, d, rd) if rd.get('units') else None
-        return True if r is None else r['fits'] and not (strict and r.get('tight'))
+        lay = relinked_layout(relinked_data(), target)
+        r = relinked_unit(unit, switches, d, lay) if lay.get('units') else None
+        if r is None: return True
+        return r['fits'] and not (strict and r.get('tight')) if r['fits'] is not None else None
     if rec.get('kind') == 'scene': return scene_unit(unit, rec, switches)['fits']
     return unit_result(unit, rec, list(switches))['fits']
 
 
-def cost(unit, keys, d=None):
-    """the bytes the switch KEYS take in the unit, each measured alone (its free bytes against the build with none)"""
+def cost(unit, keys, d=None, off_keys=()):
+    """the bytes turning an item off frees in the unit, each switch measured alone (its free bytes against the build with
+    none): what its switch KEYS take, and (cs7) what its OFF_KEYS (the switches it keeps off while on: the retail debug
+    mode's STRIP_DEBUG) save"""
     d = d if d is not None else data()
     rec = (d.get('units') or {}).get(unit) or {}
     sw = rec.get('switches') or {}
-    return sum(max(0, rec.get('free', 0) - sw[k].get('free', 0)) for k in keys if k in sw and sw[k].get('ok'))
+    return (sum(max(0, rec.get('free', 0) - sw[k].get('free', 0)) for k in keys if k in sw and sw[k].get('ok'))
+            + sum(max(0, sw[k].get('free', 0) - rec.get('free', 0)) for k in off_keys if k in sw and sw[k].get('ok')))
 
 
-def advise(unit, fixed, optional, d=None, layout=None, strict=False):
+def advise(unit, fixed, optional, d=None, layout=None, strict=False, target=None):
     """what to turn off when UNIT is over-full. FIXED: the switches of what always keeps its place: Core (its bug fixes
     and its quality of life: the user, 16 Nov 2026, "QoL takes priority"), the Extensions, the template's own items;
-    OPTIONAL: [(item id, [switches])] of the optional sections' items the player chose (Gaiden, Sync, Characters,
-    Packages, Mods, Tweaks), the only items ever named. -> (kind, [item ids]):
-    'fits' nothing to do; 'core' the fixed switches alone don't fit (the project's problem, not the player's);
-    'one' any one of the items, turned off, makes room (the largest first); 'all' these together make room.
-    LAYOUT 'relinked': judged as the Definitive S1 / S2 builds lay the unit out (fits); STRICT: a tight verdict is no room"""
+    OPTIONAL: [(item id, [switches], [off switches])] of the optional sections' items the player chose (Gaiden, Sync,
+    Characters, Packages, Mods, Tweaks), the only items ever named; an item's off switches (cs7: the retail debug mode's
+    STRIP_DEBUG) come on when it is turned off. -> (kind, [item ids]):
+    'fits' nothing to do; 'core' even with every optional item off it doesn't fit (the project's problem, not the
+    player's); 'one' any one of the items, turned off, makes room (the largest first); 'all' these together make room;
+    'unknown' (cs7) the unit can't be judged with these switches (a switch with no sizes): the items that touch it.
+    LAYOUT 'relinked': judged as the Definitive builds lay the unit out (fits; TARGET: which build); STRICT: a tight verdict
+    is no room"""
     d = d if d is not None else data()
     rec = (d.get('units') or {}).get(unit)
     if not rec or 'error' in rec: return 'fits', []
-    touches = lambda sw: bool(keys_for(rec, sw)[0] or keys_for(rec, sw)[1])
-    rel = [(i, sw) for i, sw in optional if touches(sw)]
+    optional = [(x[0], list(x[1]), list(x[2]) if len(x) > 2 else []) for x in optional]
+    touches = lambda sw: bool(keys_for(rec, sw, tested(unit))[0] or keys_for(rec, sw, tested(unit))[1])
+    rel = [(i, sw, off) for i, sw, off in optional if touches(sw) or touches(off)]
     def on_without(off):
-        return set(fixed) | {k for i, sw in optional if i not in off for k in sw}
-    ok = lambda sw: fits(unit, sw, d, layout, strict)
-    if ok(on_without(set())): return 'fits', []
-    if not ok(set(fixed)): return 'core', []
-    by_cost = sorted(rel, key=lambda x: (-cost(unit, keys_for(rec, x[1])[0], d), x[0]))
-    one = [i for i, sw in by_cost if ok(on_without({i}))]
+        return (set(fixed) | {k for i, sw, o in optional if i not in off for k in sw}
+                | {k for i, sw, o in optional if i in off for k in o})
+    ok = lambda sw: fits(unit, sw, d, layout, strict, target)
+    now = ok(on_without(set()))
+    if now is None: return 'unknown', [i for i, sw, off in rel]
+    if now: return 'fits', []
+    least = ok(on_without({i for i, sw, off in optional}))
+    if least is None: return 'unknown', [i for i, sw, off in rel]
+    if not least: return 'core', []
+    by_cost = sorted(rel, key=lambda x: (-cost(unit, keys_for(rec, x[1])[0], d, keys_for(rec, x[2])[0]), x[0]))
+    one = [i for i, sw, off in by_cost if ok(on_without({i}))]
     if one: return 'one', one
     off = set()
-    for i, sw in by_cost:                                            # the largest first
+    for i, sw, o in by_cost:                                         # the largest first
         off.add(i)
         if ok(on_without(off)): return 'all', [x[0] for x in by_cost if x[0] in off]
     return 'all', [x[0] for x in by_cost]
 
 
 def _repo_sig():
-    """the modified times of what the measurement reads (cheap): the stale check runs again only when one changes"""
+    """the modified times of what the measurement's check reads (cheap): the check runs again only when one changes"""
     import glob
     root = app_paths.REPO
     files = (glob.glob(os.path.join(root, 'decomp', 'include', '*.h')) + glob.glob(os.path.join(root, 'decomp', 's3', '*.c'))
              + glob.glob(os.path.join(root, 'decomp', 's3', 'effect', '*.[ch]'))
              + glob.glob(os.path.join(root, 'decomp', '*', 'scenes', '*.c'))           # (the scene files' units, 17 Nov 2026)
-             + [os.path.join(root, 'tools', 'decomp', f) for f in ('hybrid.py', 'codespace.py', 'build_modules.py', 'effects.py', 'scenes.py')]
+             + glob.glob(os.path.join(root, 'decomp', '*', '*.c'))
+             + glob.glob(os.path.join(root, 'tools', 'builder', 'catalog', '**', '*.json'), recursive=True)
+             + [os.path.join(root, 'tools', 'decomp', f) for f in ('hybrid.py', 'codespace.py', 'build_modules.py', 'effects.py',
+                                                                   'scenes.py', 'option_index.py')]
              + [os.path.join(root, 'tools', 'sh2', 'disasm.py'), DATA])
-    return tuple((f, os.path.getmtime(f)) for f in sorted(files) if os.path.isfile(f))
+    return tuple((f, os.path.getmtime(f)) for f in sorted(set(files)) if os.path.isfile(f))
 
 
 def stale(idx=None):
-    """[unit] whose measurement is out of date (the C, a header or the build tools changed since it was measured), from the
-    repo only (tools/decomp/codespace.py out_of_date); [] without the repo. IDX: option_index's index, or a function giving
-    it (called only when a file changed since the last check)"""
-    # (13 Dec 2026, the owner: the launcher said "Building" ~20 s with nothing changed) an export (the PC setup's sf3sync_src:
-    # decomp/ but no git checkout) ships its measurement: nothing to measure again, and reading every decomp C file took ~2 s of
-    # each fresh start's first plans (both of the page's, at once)
-    if not app_paths.REPO or not os.path.exists(os.path.join(app_paths.REPO, '.git')): return []
+    """[unit] whose measurement is out of date (the C, a header or the build tools changed since it was measured, or the
+    unit was never measured): tools/decomp/codespace.py check() on the sources beside the builder, a checkout or (15 Dec
+    2026, cs7) an export: the file's measurement stamp says which units there were and what their C tested, so no git and
+    (when the stamp matches) no reading of every C file is needed; [] without those sources. Also keeps the switches each
+    unit's C tests now (tested()). IDX: option_index's index, or a function giving it (called only when the stamp doesn't
+    match the sources)"""
+    # (13 Dec 2026, the owner: the launcher said "Building" ~20 s with nothing changed) the export skipped this check: reading
+    # every decomp C file took ~2 s of each fresh start's first plans. (cs7) The stamp's fast path costs a hash of the files
+    # (about 0.2 s); a stale export reads the C once (option_index's cache under the work folder)
+    d = app_paths.repo_path('tools', 'decomp') if app_paths.REPO else None
+    if not d or not os.path.isfile(os.path.join(d, 'codespace.py')): return []
     sig = _repo_sig()
     if _cache['stale_sig'] == sig: return _cache['stale']
     try:
-        d = app_paths.repo_path('tools', 'decomp')
         if d not in sys.path: sys.path.append(d)
         import importlib.util                                # the dev tool, by path (it is codespace.py too)
         spec = importlib.util.spec_from_file_location('sf3sync_codespace_measure', os.path.join(d, 'codespace.py'))
         cs = importlib.util.module_from_spec(spec); spec.loader.exec_module(cs)
-        if callable(idx): idx = idx()
         if idx is None:
-            import option_index
-            idx = option_index.index(os.path.join(app_paths.WORK, 'builder', 'option_index.json') if app_paths.WORK else None)
-        out = sorted(u for u, _ in cs.out_of_date(cs.load(), idx))
+            def idx():
+                import option_index
+                return option_index.index(os.path.join(app_paths.WORK, 'builder', 'option_index.json') if app_paths.WORK else None)
+        if hasattr(cs, 'check'):
+            got = cs.check(cs.load(), idx)
+            out, tests = sorted(u for u, _ in got['stale']), got['tests']
+        else:                                                # (a tool from before the stamp)
+            out, tests = sorted(u for u, _ in cs.out_of_date(cs.load(), idx() if callable(idx) else idx)), None
     except Exception:
-        out = []
-    _cache['stale_sig'], _cache['stale'] = sig, out
+        out, tests = [], None
+    _cache['stale_sig'], _cache['stale'], _cache['tests'] = sig, out, tests
     return out

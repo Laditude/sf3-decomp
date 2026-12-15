@@ -1276,6 +1276,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                     **({'room': hi - hi_lay} if not ext and hi_lay < hi else {}),
                     **({'ext': list(ext), 'ext_code': ext_code, 'orig_size': len(x.data)} if ext else {}),
                     **({'jumps': [list(j) for j in jumps]} if jumps else {}),
+                    # (cs7, 15 Dec 2026) each function's section alignment where it isn't 4 (the builder's relinked estimate,
+                    # tools/decomp/codespace.py --relinked, lays the functions out again with a choice's sizes)
+                    align=[[o, secs[f'.orig.0x{o:08X}'][1]] for o in sorted(new) if secs[f'.orig.0x{o:08X}'][1] != 4],
                     **({'relaxed': True, 'unrelaxed': relaxed[0]} if relaxed else {}))
     finally:
         shutil.rmtree(work, ignore_errors=True)

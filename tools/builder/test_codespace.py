@@ -49,7 +49,7 @@ tweak = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['section'] 
 assert qol and tweak, (qol, tweak)
 on = qol[:2] + ease[:1] + tweak[:2]
 fixed, optional = catalog.space_groups(cat, on, [], {})
-named = [i for i, _ in optional]
+named = [x[0] for x in optional]
 assert named == tweak[:2], named
 for i in qol[:2] + ease[:1]:
     assert set(catalog.item_switches(cat.items[i])) <= set(fixed), i
@@ -58,6 +58,28 @@ offs = {o for i, m in cat.items.items() if m['kind'] == 'mod' and i not in on fo
 assert 'STRIP_DEBUG' in offs, offs
 assert fixed == sorted({o for i in qol[:2] + ease[:1] for o in catalog.item_switches(cat.items[i])} | offs), fixed
 assert 'STRIP_DEBUG' not in catalog.space_groups(cat, on + ['retail-debug-mode'], [], {})[0]
+# (15 Dec 2026, cs7) an item on with off switches is optional with them: turning the retail debug mode off brings
+# STRIP_DEBUG back, so it is what makes room (X003 with the debug mode was blamed on the project, 'core')
+assert ('retail-debug-mode', catalog.item_switches(cat.items['retail-debug-mode']), ['STRIP_DEBUG']) in \
+    catalog.space_groups(cat, on + ['retail-debug-mode'], [], {})[1]
+d = unit('T7', 98, 100, {'STRIP_DEBUG': -10, 'DEBUG_PAD1': 0, 'CORE': 5})
+assert advise('T7', d, ['CORE'], [('rdm', ['DEBUG_PAD1'], ['STRIP_DEBUG'])]) == ('one', ['rdm'])
+assert advise('T7', d, ['CORE'], [('rdm', ['DEBUG_PAD1'])]) == ('core', [])      # (as before: no off switches given)
+d = unit('T7b', 98, 100, {'STRIP_DEBUG': -10, 'A': 3})
+assert advise('T7b', d, [], [('a', ['A'], []), ('rdm', [], ['STRIP_DEBUG'])]) == ('one', ['rdm', 'a'])     # (the largest first)
+# (cs7) a switch the unit's C tests with no sizes (not measured, or its build failed) can't be judged: not 0 bytes
+d = unit('T8', 85, 100, {'A': 5})
+d['T8']['switches']['C'] = {'ok': False, 'error': 'failed'}
+codespace._cache['tests'] = {'T8': ['A', 'B', 'C']}
+try:
+    assert codespace.estimate(['A'], {'units': d})['T8']['fits'] is True
+    r = codespace.estimate(['A', 'B'], {'units': d})['T8']
+    assert r['fits'] is None and r['unknown'] == ['B'], r
+    assert codespace.estimate(['C'], {'units': d})['T8']['unknown'] == ['C']
+    assert advise('T8', d, [], [('b', ['B'], [])]) == ('unknown', ['b'])
+finally:
+    codespace._cache['tests'] = None
+assert codespace.estimate(['A', 'B'], {'units': d})['T8']['fits'] is True       # (no check ran: the record's switches alone)
 # the build's switches: the off switch while its item is off, in a template that takes mods; never in Base
 assert 'STRIP_DEBUG' in catalog.template_switches(cat, 'definitive-s1') and not catalog.template_switches(cat, 'base')
 t1 = cat.items['definitive-s1']
@@ -76,6 +98,53 @@ assert est['S2/X1T']['taken'] == 6 and est['S2/X1T']['spare'] == 16 and est['S2/
 d = scene('S2/X1U', 90, 100, {'SCENARIO_BANKS': 4, 'FIX': 8})               # 4 + 8 > the 10 free: no room
 assert codespace.estimate(['FIX'], {'units': d})['S2/X1U']['fits'] is False
 assert codespace.fits('S2/X1U', ['FIX'], {'units': d}) is False and codespace.fits('S2/X1U', [], {'units': d}) is True
+
+# (cs7, 15 Dec 2026) a relinked module: the bytes against its room, and a choice whose code doesn't fit unrelaxed (its free
+# bytes under the measured relaxation) counted with RELAX_LOSS of that relaxation lost (no placement here: no layout)
+rec = unit('R1', 900, 1000, {'SB': 0, 'A': 40, 'B': 100, 'C': 400})['R1']
+rr = {'room': 1000, 'used': 950, 'c': 900, 'keys': ['SB'], 'relax': 200}
+lay = {'switches': ['SB'], 'added': ['SB']}
+r = codespace.relinked_result('R1', rr, rec, [], lay)
+assert r['fits'] is True and r['loss'] == 0 and r['spare'] == 50 and not r['touched'], r
+r = codespace.relinked_result('R1', rr, rec, ['A'], lay)                           # 10 free, under 200: 60 lost
+assert r['fits'] is False and r['loss'] == int(codespace.RELAX_LOSS * 200) and r['need'] == r['loss'] - 10, r
+r = codespace.relinked_result('R1', dict(rr, room=1400), rec, ['A'], lay)          # 410 free: no loss
+assert r['fits'] is True and r['loss'] == 0 and not r['tight'], r
+r = codespace.relinked_result('R1', dict(rr, room=1190), rec, ['B'], lay)          # 140 free, 80 after the loss: fits
+assert r['fits'] is True and r['loss'] == 60 and r['free'] == 80 and not r['tight'], r
+r = codespace.relinked_result('R1', dict(rr, room=1120), rec, ['B'], lay)          # 10 left after the loss: tight
+assert r['fits'] is True and r['free'] == 10 and r['tight'], r
+codespace._cache['tests'] = {'R1': ['SB', 'A', 'B', 'C', 'D']}
+try:                                                                              # a tested switch with no sizes: can't judge
+    r = codespace.relinked_result('R1', dict(rr, room=1400), rec, ['A', 'D'], lay)
+    assert r['fits'] is None and r['unknown'] == ['D'] and r['touched'], r
+finally:
+    codespace._cache['tests'] = None
+# a layout measured while a switch was NAME, the record now NAME=1 and NAME=2 (a setting's "also" switch): the same build at =1
+rec2 = unit('R1', 900, 1000, {'SB': 0, 'A=1': 40, 'A=2': 40, 'B': 100})['R1']
+r = codespace.relinked_result('R1', dict(rr, keys=['SB', 'A']), rec2, ['A=1'], {'switches': ['SB', 'A'], 'added': ['SB']})
+assert r['fits'] is True and r['loss'] == 0 and r['free'] == 10 and not r['unknown'], r       # not 'changed': no loss
+
+# (cs7) the can't-judge warning names the chosen items whose switches have no sizes, never a switch: one no item sets (the
+# build's own, SCENARIO_BANKS) leaves the item list, and with no item at all the text names the part alone
+de = cat.items['damage-estimate']
+dsw = catalog.item_switches(de, None)
+fake = unit('X007', 80, 100, {'A': 5})
+saved = codespace.data, codespace.stale
+codespace.data, codespace.stale = (lambda: {'units': fake, 'made': 'test'}), (lambda idx=None: [])
+codespace._cache['tests'] = {'X007': ['A', 'SB_ONLY'] + dsw}
+try:
+    out = catalog.code_space(cat, [], [], {}, ['SB_ONLY'])
+    t = [i['text'] for i in out['issues'] if i.get('codespace') == 'X007']
+    assert len(t) == 1 and 'SB_ONLY' not in t[0] and t[0] == catalog.wording.t('msg.codespace.cant_judge_part', unit='X007',
+                                                                                 name=catalog.unit_name('X007')), t
+    out = catalog.code_space(cat, ['damage-estimate'], [], {}, ['SB_ONLY'] + dsw)
+    i = [i for i in out['issues'] if i.get('codespace') == 'X007']
+    assert len(i) == 1 and 'SB_ONLY' not in i[0]['text'] and de['name'] in i[0]['text'], i
+    assert 'SB_ONLY' in i[0]['tech']                                            # (the switches stay in the details)
+finally:
+    codespace.data, codespace.stale = saved
+    codespace._cache['tests'] = None
 
 # (17 Nov 2026) Core's unlocked items whose requirement isn't chosen are off by themselves (unmet_optional), with no
 # problem: Bestiary Trackers without the HQ Bestiary in every template's default plan

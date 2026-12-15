@@ -12,11 +12,14 @@ placement, pack_slots with --pack-keep's rule, run on them). The real build stay
     python -I tools/decomp/codespace.py --verify [--preset FILE] [SWITCH ...]     the estimate against the real build of each
                                                                                     unit the switches touch (exit 1 on a
                                                                                     different verdict)
-    python -I tools/decomp/codespace.py --relinked FOLDER [--preset FILE] [SWITCH ...]   the relinked layout's measurement
-                                          (the Definitive S1 / S2 builds) from a banks_build.py relink output built with
-                                          those switches -> tools/builder/data/codespace_relinked.json (16 Nov 2026)
-    python -I tools/decomp/codespace.py --relinked-check FOLDER [--preset FILE] [SWITCH ...]   that estimate against
-                                          another relink output, built with the switches given: the free bytes per module
+    python -I tools/decomp/codespace.py --relinked FOLDER [--target NAME] [--template T] [--preset FILE] [SWITCH ...]
+                                          the relinked layout's measurement (the Definitive builds) from a banks_build.py
+                                          relink output (a fitcheck's <target>/on/banks/new_opt/relinked: its manifest and
+                                          cflags.txt) -> tools/builder/data/codespace_relinked.json's target NAME (16 Nov
+                                          2026; cs7, 15 Dec 2026: ALL, ALL_nosync, S1, S2, and each module's layout)
+    python -I tools/decomp/codespace.py --relinked-check FOLDER [--target NAME] [--preset FILE] [SWITCH ...]   that
+                                          estimate against another relink output, built with the switches given: the free
+                                          bytes per module
 
 UNIT: an engine module as build_modules.py names it (X013, 1ST, the libraries X009 X039 X049), an EFFECT.BIN block a
 switch touches (E34: effects.py builds it) or (17 Nov 2026) a scene file whose C tests a switch the player chooses, as
@@ -51,7 +54,7 @@ import option_index
 import build_modules
 import hybrid
 
-VERSION = 2                                       # of what is measured (a new one makes every unit out of date)
+VERSION = 3                                       # of what is measured (a new one makes every unit out of date; 3: cs7's per-file digests)
 DATA = os.path.join(ROOT, 'tools', 'builder', 'data', 'codespace.json')
 HYBRID = os.path.join(HERE, 'hybrid.py')
 EFFECTS = os.path.join(HERE, 'effects.py')
@@ -94,14 +97,20 @@ def option_names():
 
 def valued():
     """{switch: [values]} of the valued switches: the values the catalog's setting_switches map to (but 0), and those
-    options.h's range check allows (#if OPT_X < 0 || OPT_X > N)"""
+    options.h's range check allows (#if OPT_X < 0 || OPT_X > N); (15 Dec 2026, cs7) a setting's "also" switches' values, and
+    GUEST_CHAR_<GUEST> = id + 1 for each character a catalog mod adds for a guest ("guest_characters", tools/builder/catalog.py
+    guest_switches()), the value its plan builds with (a guest no mod names stays NAME, measured as 1)"""
     out = {}
     for f in glob.glob(os.path.join(ROOT, 'tools', 'builder', 'catalog', '**', '*.json'), recursive=True):
         try: m = json.load(open(f, encoding='utf-8'))
         except ValueError: continue
-        for v in (m.get('setting_switches') or {}).values() if isinstance(m, dict) else ():
-            if isinstance(v, dict) and isinstance(v.get('values'), dict):
-                out.setdefault(v['switch'], set()).update(n for n in v['values'].values() if isinstance(n, int) and n > 0)
+        for s in (m.get('setting_switches') or {}).values() if isinstance(m, dict) else ():
+            for v in [s] + list(s.get('also') or []) if isinstance(s, dict) else ():     # (cs7) and the switches it sets besides
+                if isinstance(v, dict) and isinstance(v.get('values'), dict):
+                    out.setdefault(v['switch'], set()).update(n for n in v['values'].values() if isinstance(n, int) and n > 0)
+        for g, c in (m.get('guest_characters') or {}).items() if isinstance(m, dict) else ():
+            if isinstance(c, int) and not isinstance(c, bool) and c >= 0:
+                out.setdefault('GUEST_CHAR_' + g.upper(), set()).add(c + 1)
     for name, hi in re.findall(r'#if OPT_(\w+) < 0 \|\| OPT_\1 > (\d+)', open(os.path.join(INCLUDE, 'options.h'), encoding='utf-8').read()):
         out.setdefault(name, set()).update(range(1, int(hi) + 1))
     return {k: sorted(v) for k, v in out.items()}
@@ -120,24 +129,43 @@ def unit_switches(idx, unit, kind):
     return sorted(o for o, r in idx.items() if unit in (r['modules'] if kind == 'module' else r['effects']))
 
 
+_DIGESTS = {}                                     # path -> ((mtime, size), digest): each file read once per check
+
+
+def _digest(p):
+    """the SHA-1 of a file's LF form (line endings are the checkout's (core.autocrlf), not the commit's), b'(none)' hashed
+    for a missing one; kept while the file's time and size stay the same (15 Dec 2026, cs7: the export's stale check reads
+    each file once, not once per unit that includes it)"""
+    try: st = os.stat(p); sig = (st.st_mtime_ns, st.st_size)
+    except OSError: return hashlib.sha1(b'(none)').hexdigest()
+    got = _DIGESTS.get(p)
+    if got and got[0] == sig: return got[1]
+    d = hashlib.sha1(open(p, 'rb').read().replace(b'\r\n', b'\n')).hexdigest()
+    _DIGESTS[p] = (sig, d)
+    return d
+
+
 def _sha(paths, extra=''):
+    """(VERSION 3, 15 Dec 2026) each file's path and digest (_digest), so the same file costs one read in a check"""
     h = hashlib.sha1(f'{VERSION}\n{extra}'.encode())
     for p in sorted(set(paths)):
-        h.update(os.path.relpath(p, ROOT).replace(os.sep, '/').encode() + b'\0')
-        # line endings are the checkout's (core.autocrlf), not the commit's: hash the LF form
-        h.update(open(p, 'rb').read().replace(b'\r\n', b'\n') if os.path.isfile(p) else b'(none)')
+        h.update(os.path.relpath(p, ROOT).replace(os.sep, '/').encode() + b'\0' + _digest(p).encode() + b'\n')
     return h.hexdigest()
 
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]', re.M)
+_INCLUDES = {}                                    # path -> ((mtime, size), [the names it includes])
 
 
 def include_closure(path, seen=None):
     """the files PATH includes, and those they include: each name looked for in the including file's folder, then in
     decomp/include (the compiler's order; a name found in neither, a system or generated header, is left out)"""
     seen = set() if seen is None else seen
-    text = open(path, encoding='utf-8', errors='replace').read()
-    for name in INCLUDE_RE.findall(text):
+    st = os.stat(path); sig = (st.st_mtime_ns, st.st_size)
+    got = _INCLUDES.get(path)
+    if not got or got[0] != sig:
+        got = _INCLUDES[path] = (sig, INCLUDE_RE.findall(open(path, encoding='utf-8', errors='replace').read()))
+    for name in got[1]:
         for d in (os.path.dirname(path), INCLUDE):
             p = os.path.normpath(os.path.join(d, name))
             if os.path.isfile(p):
@@ -363,30 +391,80 @@ def load():
     return {'format': 1, 'units': {}}
 
 
-def save(data):
+def index_files():
+    """the files that decide which units there are and which switches each one's C tests: every .c and header under decomp/
+    (option_index reads them all), option_index.py and build_modules.py (the modules). This tool's own rules for them
+    (units, unit_switches, keys_of) count through VERSION: a change there bumps it"""
+    out = []
+    for d, dirs, files in os.walk(os.path.join(ROOT, 'decomp')):
+        dirs[:] = [x for x in dirs if x != '__pycache__']
+        out += [os.path.join(d, f) for f in files if f.endswith(('.c', '.h'))]
+    return out + [os.path.join(HERE, f) for f in ('option_index.py', 'build_modules.py')]
+
+
+def index_stamp(vals=None):
+    """(15 Dec 2026, cs7) the measurement stamp's index hash: index_files()' digests and the valued switches' values (the
+    catalog's settings). The same hash in a tree (a checkout or an export, no git needed) means the same units testing the same
+    switches as when the file was saved, so out_of_date() can take them from the file's stamp instead of reading the C"""
+    vals = valued() if vals is None else vals
+    return _sha(index_files(), 'index\n' + json.dumps(vals, sort_keys=True))
+
+
+def tests(idx, us=None, vals=None):
+    """{unit: [the switch keys its C tests]} from option_index's IDX (the keys a full measurement builds)"""
+    us = units(idx) if us is None else us
+    vals = valued() if vals is None else vals
+    return {u: sorted({k for o in unit_switches(idx, u, kind) for k in keys_of(o, vals)}) for u, kind in us.items()}
+
+
+def save(data, idx=None):
+    """write the file; IDX (option_index's index of this tree) adds the measurement stamp (index_stamp, the units' kinds and
+    the switches each one's C tests: what an export checks its own sources against, tools/builder/codespace.py stale())"""
     os.makedirs(os.path.dirname(DATA), exist_ok=True)
     data['made'] = datetime.datetime.now().isoformat(timespec='seconds')
+    if idx is not None:
+        vals = valued()
+        us = units(idx)
+        data['stamp'] = {'index': index_stamp(vals), 'kinds': us, 'tests': tests(idx, us, vals)}
     with open(DATA, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('{"format": 1, "made": %s, "tool": "tools/decomp/codespace.py", "version": %d, "units": {\n'
+        f.write('{"format": 1, "made": %s, "tool": "tools/decomp/codespace.py", "version": %d,\n'
                 % (json.dumps(data['made']), VERSION))
+        if data.get('stamp'): f.write('"stamp": ' + json.dumps(data['stamp'], separators=(',', ':'), sort_keys=True) + ',\n')
+        f.write('"units": {\n')
         us = sorted(data['units'].items())
         for i, (u, r) in enumerate(us):              # one unit's record a line: readable diffs
             f.write(json.dumps(u) + ': ' + json.dumps(r, separators=(',', ':'), sort_keys=True) + (',\n' if i + 1 < len(us) else '\n'))
         f.write('}}\n')
 
 
-def out_of_date(data, idx):
-    """[(unit, why)] of the units whose record is missing or out of date"""
-    out, us, vals = [], units(idx), valued()
+def check(data, idx=None):
+    """(15 Dec 2026, cs7) {'stale': [(unit, why)] of the units whose record is missing or out of date, 'tests': {unit: [the
+    switch keys its C tests now]}, 'kinds': {unit: kind}, 'from': 'stamp' | 'index'}. IDX: option_index's index, a function
+    giving it, or None (option_index.index() with no cache). When the file's stamp matches this tree (index_stamp) the
+    units and their switches are the stamp's and IDX is not needed: only each unit's inputs are hashed (a fraction of a
+    second; the builder's export runs this at every fresh start)"""
+    vals = valued()
+    st = data.get('stamp') or {}
+    if st.get('index') and st.get('index') == index_stamp(vals) and st.get('tests') is not None:
+        us, want, src = dict(st['kinds']), {u: set(v) for u, v in st['tests'].items()}, 'stamp'
+    else:
+        if callable(idx): idx = idx()
+        if idx is None: idx = option_index.index()
+        us = units(idx)
+        want, src = {u: set(v) for u, v in tests(idx, us, vals).items()}, 'index'
+    out = []
     for u, kind in us.items():
         r = data['units'].get(u)
         if not r: out.append((u, 'not measured')); continue
         if r.get('inputs') != inputs_hash(u, kind): out.append((u, 'its C or the build tools changed'))
-        else:
-            want = {k for o in unit_switches(idx, u, kind) for k in keys_of(o, vals)}
-            if want != set(r.get('switches', {})): out.append((u, 'the switches it tests changed'))
+        elif want[u] != set(r.get('switches', {})): out.append((u, 'the switches it tests changed'))
     out += [(u, 'no longer a unit') for u in data['units'] if u not in us]
-    return out
+    return {'stale': out, 'tests': {u: sorted(v) for u, v in want.items()}, 'kinds': us, 'from': src}
+
+
+def out_of_date(data, idx):
+    """[(unit, why)] of the units whose record is missing or out of date (check())"""
+    return check(data, idx)['stale']
 
 
 def selection(args):
@@ -404,42 +482,94 @@ def selection(args):
 RELINKED = os.path.join(ROOT, 'tools', 'builder', 'data', 'codespace_relinked.json')
 
 
-def measure_relinked(folder, switches, data):
-    """the relinked layout's measurement (16 Nov 2026; the builder's Definitive S1 / S2 estimate, tools/builder/codespace.py
-    relinked_estimate) from a `banks_build.py relink` output FOLDER (its manifest.json) built with SWITCHES (the plan's
-    keys; SCENARIO_BANKS added): per module its room for code (the region less banks_build's ROOM: what follows the code in
-    the S1 / S2 images), the bytes the relink used (its functions and islands) and this file's C bytes for those switches
-    (the estimate adds a choice's change from them). Written to tools/builder/data/codespace_relinked.json"""
+def flag_keys(flags, vals=None):
+    """(cs7) the switch keys a build's compiler flags turn on, in this file's form: -DOPT_NAME=1 -> NAME, NAME=N for a valued
+    switch or another value (a Config start value: CFG_START_WIN_COLOUR_S1=18); =0 is off"""
+    vals = valued() if vals is None else vals
+    out = set()
+    for f in flags:
+        m = re.match(r'-DOPT_(\w+)(?:=(\S+))?$', f)
+        if not m or (m.group(2) or '1') == '0': continue
+        v = m.group(2) or '1'
+        out.add(f'{m.group(1)}={v}' if m.group(1) in vals or v != '1' else m.group(1))
+    return sorted(out)
+
+
+def measure_relinked(folder, switches, data, plan=None):
+    """the relinked layout's measurement (16 Nov 2026; the builder's Definitive estimate, tools/builder/codespace.py
+    relinked_estimate) from a `banks_build.py relink` output FOLDER (its manifest.json; a fitcheck's
+    <target>/on/banks/new_opt/relinked): per module its room for code (the region less what another file takes at its end
+    (relink_modules.ROOM, the manifest's `room`) and its hole), the bytes the relink used (its functions and islands) and this
+    file's C bytes for its switches (the estimate adds a choice's change from them). (15 Dec 2026, cs7) The switches: the
+    folder's cflags.txt (every -DOPT_ the relink compiled with), else SWITCHES with SCENARIO_BANKS; PLAN (the template's plan
+    switches): the ones the build adds to a plan (`added`: the Campaign select, the split battles ...) and leaves out
+    (`dropped`). And per module the layout itself (`layout`: the region, the pinned functions, the jumps, the islands, the
+    hole, each function's relinked size and alignment), which the builder lays a choice's sizes out on. -> one target's
+    record for codespace_relinked.json"""
     import banks_build, relink_modules
     est = estimator()
-    keys_all = sorted(set(switches) | {'SCENARIO_BANKS'})
+    vals = valued()
+    cf = os.path.join(folder, 'cflags.txt')
+    keys_all = (flag_keys(open(cf, encoding='utf-8').read().split(), vals) if os.path.isfile(cf)
+                else sorted(set(switches) | {'SCENARIO_BANKS'}))
+    if 'SCENARIO_BANKS' not in keys_all: keys_all = sorted(set(keys_all) | {'SCENARIO_BANKS'})
     reserved = {'X007': banks_build.S1_X007_ROOM + banks_build.BATTLE_END - banks_build.BATTLE_ADDR,
                 'X013': banks_build.S1_X013_ROOM, 'X002': 24 * banks_build.ITEM_ROWS_N,
-                'X008': banks_build.S1_PARTS_N * 52}     # banks_build.relink's ROOM
+                'X008': banks_build.S1_PARTS_N * 52}     # banks_build.relink's ROOM (a manifest from before its `room`)
     out = {}
     for m in json.load(open(os.path.join(folder, 'manifest.json'), encoding='utf-8')):
         u, rec = m['module'], data['units'].get(m['module'])
         if not rec or 'error' in rec: continue
-        hole = (m.get('hole') or [0, 0])[1]       # (X003's items' text: a hole in the layout, counted in `free` as an island)
-        res = hole or reserved.get(u, 0)
+        hole = m.get('hole')
+        hole_n = hole[1] if hole else 0           # (X003's items' text: a hole in the layout, counted in `free` as an island)
+        ext = relink_modules.EXT.get(u)
+        # (cs7) the region's end another file takes: the manifest's `room` (relink_modules.ROOM: X002's item rows, X007's and
+        # X013's S1 code, X008's S1 sprite parts, X014's S2 stage lists, the spell icon tables; X039's reservations); before
+        # 27 Nov 2026 manifests had none (the table above). A module laid out into its extension (X018) has none
+        # (and since cs7 a manifest with `align` has `room` whenever the end is taken: none means none)
+        room_end = m.get('room', 0) if ('align' in m or m.get('ext')) else m.get('room', reserved.get(u, 0))
+        res = hole_n + room_end
         keys, unknown = est.keys_for(rec, keys_all)
         c, errors = est.c_bytes(rec, keys)
         if errors or unknown: sys.exit(f'{u}: no measurement of {errors or unknown} (measure the unit first)')
         # (x018room, 25 Nov 2026) a module with an extension (relink_modules.EXT: X018) has its room too, which the relink
         # takes when the region alone holds no layout; `free` then counts it (the manifest's "ext")
-        ext = relink_modules.EXT.get(u)
         room_ext = ext[1] - ext[0] if ext else 0
         used_ext = m['ext'][1] - m['ext'][0] if m.get('ext') else 0
-        out[u] = {'room': m['hi'] - m['lo'] - res + room_ext, 'reserved': res, 'used': m['hi'] - m['lo'] + used_ext - m['free'] - hole, 'c': c,
-                  'keys': keys}
+        out[u] = {'room': m['hi'] - m['lo'] - res + room_ext, 'reserved': res, 'used': m['hi'] - m['lo'] + used_ext - m['free'] - hole_n,
+                  'c': c, 'keys': keys}
         # (x13r, 4 Dec 2026) the relaxation the layout got: its code unrelaxed less relaxed (the builder's tight test,
         # tools/builder/codespace.py relax_margin): `used` less the islands (X003's hole is in neither). A module that took its
-        # extension (X018) has the gap before it in `used` and not in `islands`: no figure (the builder's fallback)
+        # extension (X018) has the gap before it in `used` and not in `islands`: no figure (the builder's fallback).
+        # (cs7) The functions' relaxed sizes are the map's: `used` less the islands also held the jumps' bytes, which made
+        # 1ST's relaxation (604 bytes) 0
         if m.get('unrelaxed') and not m.get('ext'):
-            isl = sum(e - s for s, e in m.get('islands') or ())
-            out[u]['relax'] = max(0, m['unrelaxed'] - (out[u]['used'] - isl))
-    return {'format': 1, 'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
-            'switches': keys_all, 'units': out}
+            out[u]['relax'] = max(0, m['unrelaxed'] - sum(sz for o, a, sz in m['map']))
+        if 'align' in m:                          # (cs7) the layout, from a manifest that has the alignments
+            out[u]['layout'] = {'base': rec['base'], 'size': rec['size'], 'lo': m['lo'], 'hi': m['hi'], 'hi_lay': m['hi'] - room_end,
+                                'pinned': m.get('pinned') or [], 'jumps': [[p, k] for p, t, k in m.get('jumps') or ()],
+                                'islands': m.get('islands') or [], 'hole': hole, 'ext': list(ext) if ext else None,
+                                'map': [[o, sz] for o, a, sz in m['map']], 'align': m['align']}
+            if u == '1ST':                        # (1ST's hole is the spell slots' RAM, there with some switches only:
+                h = open(os.path.join(INCLUDE, 'spell_slots.h'), encoding='utf-8').read()     # banks_build.spell_slots_ext)
+                at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
+                n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
+                out[u]['layout']['ss_ext'] = {'at': int(at.group(1), 16), 'bytes': int(n.group(1)), 'on': 'SPELL_SLOTS',
+                                              'unless': ['CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE', 'EXTENDED_CHARS']}
+    rec = {'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
+           'switches': keys_all, 'units': out}
+    if plan is not None:                          # (a plan's NAME=1 of a switch with no values is the build's NAME)
+        pk = {k[:-2] if k.endswith('=1') and k.split('=')[0] not in vals else k for k in plan}
+        names = {k.split('=')[0] for k in keys_all}
+        rec['added'] = sorted(k for k in keys_all if k not in pk and k != 'SCENARIO_BANKS')
+        rec['dropped'] = sorted({k.split('=')[0] for k in pk if k.split('=')[0] not in names})
+    return rec
+
+
+def plan_switches(template):
+    """the builder's plan switches for TEMPLATE's defaults (fitcheck.plan_switches: the settings of the work folder)"""
+    import fitcheck
+    return fitcheck.plan_switches(template)
 
 
 def estimator():
@@ -470,26 +600,43 @@ def main():
     ap.add_argument('--preset')
     ap.add_argument('--relinked', metavar='FOLDER', help='the relinked layout\'s measurement from a banks_build.py relink '
                     'output folder built with the switches given (tools/builder/data/codespace_relinked.json)')
+    ap.add_argument('--target', default='ALL', help='(cs7) with --relinked / --relinked-check: the layout\'s name (ALL, the '
+                    'all-in-one with the Synchronology; ALL_nosync; S1; S2: tools/builder/codespace.py relink_target)')
+    ap.add_argument('--template', help='(cs7) with --relinked: the template whose plan the relink was built from (definitive, '
+                    'definitive-s1, definitive-s2): the switches the build adds and leaves out are recorded against it')
     ap.add_argument('--relinked-check', metavar='FOLDER', help='the relinked estimate for the switches given against that '
                     'relink output (built with them): each module\'s free bytes, estimated and real')
     a = ap.parse_args()
     idx = option_index.index()
     data = load()
     if a.relinked:
-        r = measure_relinked(a.relinked, selection(a), data)
+        # (cs7) one target's layout into the file's `targets` (format 2); --template: the plan it is measured against
+        rec = measure_relinked(a.relinked, selection(a), data, plan_switches(a.template) if a.template else None)
+        old = {}
+        if os.path.isfile(RELINKED):
+            try: old = json.load(open(RELINKED, encoding='utf-8'))
+            except ValueError: old = {}
+        targets = old.get('targets') or {}
+        targets[a.target] = rec
+        r = {'format': 2, 'made': rec['made'], 'targets': dict(sorted(targets.items()))}
         with open(RELINKED, 'w', encoding='utf-8', newline='\n') as f: json.dump(r, f, indent=0, sort_keys=True)
-        print(f'{len(r["units"])} relinked modules measured ({len(r["switches"])} switches) -> {os.path.relpath(RELINKED, ROOT)}')
+        print(f'{a.target}: {len(rec["units"])} relinked modules measured ({len(rec["switches"])} switches'
+              + (f'; the build adds {", ".join(rec["added"]) or "none"}, leaves out {", ".join(rec["dropped"]) or "none"}' if 'added' in rec else '')
+              + f') -> {os.path.relpath(RELINKED, ROOT)}')
         return
     if a.relinked_check:
-        est = estimator().relinked_estimate(selection(a), data)
+        est_mod = estimator()
+        est = est_mod.relinked_estimate(selection(a), data, target=a.target)
         man = {m['module']: m for m in json.load(open(os.path.join(a.relinked_check, 'manifest.json'), encoding='utf-8'))}
+        lay = est_mod.relinked_layout(est_mod.relinked_data(), a.target)
         worst = 0
         for u, e in sorted(est.items()):
             if e.get('layout') != 'relinked' or u not in man: continue
-            rr = estimator().relinked_data()['units'][u]
+            rr = lay['units'][u]
             real = man[u]['free'] - rr['reserved']
             worst = max(worst, abs((e['free'] - e['need']) - real))
-            print(f'{u:5} estimate free {e["free"] - e["need"]:6d}   real {real:6d}   ({(e["free"] - e["need"]) - real:+d})')
+            print(f'{u:5} estimate free {e["free"] - e["need"]:6d}   real {real:6d}   ({(e["free"] - e["need"]) - real:+d})'
+                  + ('' if e['fits'] else '   estimate: NO ROOM' + (f' ({e["placed"][:100]})' if e.get('placed') else '')))
         print(f'largest difference {worst} bytes')
         return
     if a.check:
@@ -543,7 +690,7 @@ def main():
         fails = [k for k, v in rec['switches'].items() if not v['ok']]
         print(f'{u}: room {rec["room"]}, free {rec["free"]}, {len(keys)} switch builds, {len(rec["pairs"])} pairs' +
               (f'; alone these fail: {", ".join(fails)}' if fails else ''), flush=True)
-    save(data)
+    save(data, idx)
     print(f'-> {os.path.relpath(DATA, ROOT)}')
 
 

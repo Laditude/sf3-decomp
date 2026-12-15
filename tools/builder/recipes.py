@@ -437,14 +437,16 @@ NO_ROOM_RE = re.compile(r'--pack|finds no place|stays original|kept original|ove
 def no_room(units, plan, cat, layout=None):
     """the message for engine parts (or EFFECT.BIN blocks) the build found no room in, UNITS [(unit, the tool's reason)]:
     for each, what the player can turn off (catalog.space_advice: the optional items, never Core's or an Extension's;
-    LAYOUT 'relinked': judged as the Definitive S1 / S2 builds lay the parts out). Nothing is turned off for the player
-    (16 Nov 2026, the user: the builder names the item, the player decides). None when there is no plan to name items from"""
+    LAYOUT 'relinked': judged as the Definitive builds lay the parts out, (15 Dec 2026, cs7) the measured layout of the
+    plan's own build: codespace.relink_target). Nothing is turned off for the player (16 Nov 2026, the user: the builder
+    names the item, the player decides). None when there is no plan to name items from"""
     if not plan or not cat: return None
-    import catalog
+    import catalog, codespace
+    target = codespace.relink_target(plan.get('recipe'), SYNC_ITEM in (plan.get('on') or [])) if layout == 'relinked' else None
     groups = {}                                 # the parts with the same advice: one sentence for them
     for u, why in dict(units).items():
         kind, ids = catalog.space_advice(cat, u, plan.get('on') or [], plan.get('locked') or [], plan.get('settings') or {},
-                                         real=True, layout=layout)
+                                         real=True, layout=layout, target=target)
         groups.setdefault((kind, tuple(ids)), []).append(u)
     out = []
     for (kind, ids), us in groups.items():
