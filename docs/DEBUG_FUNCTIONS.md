@@ -21,7 +21,9 @@ of 1ST's debug prints (they test the byte themselves). The builder sets the swit
 unless the Tweak **Retail debug mode** (`tools/builder/catalog/tweaks/retail-debug-mode.json`, its `off_switches`) is
 on; the planned Debug items below need that Tweak. Base keeps all of it.
 
-**Shorthand.** "Debug mode" is the byte at 0x06023A1E. 1ST clears it at boot (`s1st_main` 0x0601019C). "Held" is the
+**Shorthand.** "Debug mode" is the byte at 0x06023A1E. 1ST clears it at boot (`s1st_main` 0x0601019C); with the Tweak
+Retail debug mode it sets it to 1 there instead (`OPT_DEBUG_PAD1`, 15 Dec 2026), so debug mode is on from power-on and
+after every reset, no code entered (ENGINE_NOTES, "What sets the debug byte"). "Held" is the
 pad word 0x060214AC, "pad 2" the second controller (0x060214BA, 0x060214BE). Buttons: A 0x400, B 0x100, C 0x200,
 X 0x40, Y 0x20, Z 0x10, L 0x08, R 0x80, Start 0x800. "Flag" means a story flag in the save.
 

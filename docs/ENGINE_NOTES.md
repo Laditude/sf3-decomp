@@ -6363,6 +6363,19 @@ within the original's own timing spread. The tool, its rule and the per-file res
   path) and the PD's X1ILLUST (it saves the byte, clears it, and sets it back only when it was set). So without the pad 2
   code the byte is 0 for the whole game, and a build that reads it as 0 everywhere (`OPT_STRIP_DEBUG`, sf3.h `DEBUG_ONLY`)
   plays as the original plays with the byte at 0.
+- **Debug mode on from power-on (`OPT_DEBUG_PAD1`, the Tweak Retail debug mode; dbg7, 15 Dec 2026, the owner: "ideally can
+  selecting it simply enable it instead of locking behind a code?").** `s1st_main` writes `OPT(DEBUG_PAD1) ? 1 : 0` to the
+  debug byte and to the load display 0x06023AC2 where the original writes 0 (the pause byte 0x06023B15 stays 0), after the
+  work RAM clear, so the byte is set before X001 runs. Every way back to the start comes through it: the soft reset
+  (`s1st_frame_irq`, A + B + C then Start) calls the game's reset function 0x060214C8 (`s1st_restart` 0x06011684, which
+  jumps to the entry 0x06004000, which jumps to main) or the BIOS's 0x0600026C (the system menu, from which the disc boots from the start).
+  Nothing else in play clears the byte: the PD's X1ILLUST saves it, clears it and writes 1 back (with the load display) when
+  it was set. The pad code in Gabriel's room tests `byte == 0` first, so it does nothing. Unlike the pad code, the start-up
+  makes no SGL call: SGL's priority byte for NBG3 (0x060FFDB8 + 3, set by 0x06009D0C(3, n); NBG3 is the debug text layer
+  that the load display and 1ST's debug prints write to) is 0 from X001's boot (0x06009D0C(3, 0)), so those numbers are
+  written each frame but not shown until the X + Y + Z pause's L (`s1st_frame_wait`: 0x06009D0C(3, 5)); the pad code's
+  0x06009D0C(3, 6) showed them at once. The switch-off code is the original's (the same 344 bytes; with the switch the
+  constant 1 is kept in one register for the three stores of 1, also 344 bytes, slot 396).
 - **The action editor's words are X048's alone.** X013's 0x06087F40-0x06087F48 (overrides on, the forced roll, the
   critical's and the counter's special, the far-attack flag) are cleared by `x013_snapshot` (0x0608030C) at every action
   and written only by X048's apply, through X013's literal 0x06080090 (= 0x06087EA0, the action block, + 0xA0..0xA8;
