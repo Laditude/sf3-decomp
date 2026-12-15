@@ -28,7 +28,7 @@ import usave_real as US                                         # noqa: E402
 import crash_handlers                                           # noqa: E402
 from paths import WORK                                          # noqa: E402
 import combat_polys_watch as W                                  # noqa: E402
-from poly_limit_test import pad_pre, pad_changes, PAD_TABLES, disc_module    # noqa: E402
+from poly_limit_test import pad_pre, pad_changes, pad_need, PAD_TABLES, disc_module    # noqa: E402
 
 LONG = 6000
 
@@ -200,22 +200,22 @@ def main():
         if 3 <= st <= 5 and a.pad and sc['pad'] is None and hd <= 15 and h.r32(0x06024400 + hd * 32 + 24) == 0:
             m = h.r32(W.MODEL)
             if (h.r16(m + 78) != 0xFA00) == bool(a.pad_side):
-                need = a.pad * 32 + 64
+                need = pad_need(h, a.pad) or a.pad * 32 + 64      # (cp552) the tables' real size: list 0 and the added polygons
                 # (15 Dec 2026, job cp552_aio_smoke3: a zero run at 0x060D4F00 was the game's in the Definitive, 1,495 bytes rewritten)
                 # first the side's own model buffer past its model data: 0x8000 bytes at *0x0609CF94 (0x06070000 / 0x06078000), the
                 # data the header's part 2 (size at 0x0609D2C0 + 2 x 16 + 8); nothing but the side's next load writes there
                 buf, used_ = h.r32(0x0609CF94), h.r32(0x0609D2E8)
                 tail = (buf + used_ + 0xFF) & ~0xFF
-                if buf in (0x06070000, 0x06078000) and 0 < used_ < 0x8000 and tail + need <= buf + 0x8000:
-                    at = tail
-                else:
-                    at = (a.scratch if not any(h.read(a.scratch, need)) and not any(a.scratch < y and x < a.scratch + need for x, y in burned)
-                          else zero_run(h, need, burned))
+                # only there (smoke3 / smoke4: zero runs elsewhere, 0x060D4F00, were the Definitive's and were rewritten in the scene;
+                # the broken tables then faulted at 0x06014224): no room, no pad
+                at = tail if buf in (0x06070000, 0x06078000) and 0 < used_ < 0x8000 and tail + need <= buf + 0x8000 else None
                 if at is None:
-                    sc['pad'] = f'not done: no zero run of {need} bytes'; problems.append(f'{info}: {sc["pad"]}')
+                    sc['pad'] = (f'not done: {need} bytes do not fit the side\'s buffer 0x{buf:08X} past its model data '
+                                 f'(0x{used_:X} bytes)'); O.say(f'    SYNTHETIC pad {sc["pad"]}')
                 else:
                     total = pad_pre(h, a.pad, at, O.say)
-                    sc['pad'] = (f'side {a.pad_side} model {m:08X} to {total} polygons at step {st}, tables at 0x{at:08X}' if total
+                    sc['pad'] = (f'side {a.pad_side} model {m:08X} to {total} polygons at step {st}, tables at 0x{at:08X} (its own buffer 0x{buf:08X}, '
+                                 f'past its model data 0x{used_:X} bytes)' if total
                                  else f'not done: the buffer was not as expected at step {st}')
                     tabs = list(PAD_TABLES)
                     sc['scratch'] = (at, need, tabs, [(x, h.read(x, n)) for x, n, _, _ in tabs]) if total else None

@@ -100,6 +100,21 @@ def pad(h, m, total, scratch, say):
 PAD_TABLES = []   # (address, bytes, record size or None): the pad's polygon and attribute tables, as pad_pre wrote them
 
 
+def pad_need(h, total):
+    """(15 Dec 2026, cp552) the bytes pad_pre will write for a model padded to total polygons (its list 0's polygons and the added ones:
+    20 + 12 bytes each, the attributes 4-aligned, with 64 to spare), read from the unrelocated buffer as pad_pre reads it; None when the
+    buffer is not as pad_pre expects"""
+    base = h.r32(0x0609CF94)
+    q = h.r32(base)
+    if not 0 < q < 0x100000: return None
+    e, n = base + h.r32(base + q), []
+    while h.r32(e) != 0xFFFFFFFF and len(n) < 256:
+        n.append(h.r32(e + 12)); e += 24
+    if not n: return None
+    rows = n[0] + max(total - sum(n), 0)
+    return ((rows * 20 + 3) & ~3) + rows * 12 + 64
+
+
 def pad_changes(h, snap, tables=None):
     """(15 Dec 2026, cp552) the pad's tables at the end against what pad_pre wrote. The game's own load rewrites each attribute (12 B:
     flag, sort, texture +2, mode +4, colour +6, record +8, dir +10) as it does a real model's: step 5 adds the model's texture base to
