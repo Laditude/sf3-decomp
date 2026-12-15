@@ -853,6 +853,18 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   returns 0x102 in r0. S2's X033 slot 6 sets the same S1 defaults (not 0x45E, 0x52D); the PD's is
   S3's. The questionnaire's effects (0x0605F3AE-0x0605F9C8; S1 part up to 0x0605F741, then
   +0x102 = 2 for the S2 part): `NEW_GAME.md`, `campaign.json` Medion's quiz.
+  (code + Beetle, 15 Dec 2026) **In the Synchronology** S3's room calls slot 6 too, and its shared outcomes (the
+  Synchronology's `shared_flags`) are one set for every bank, so the presets were true from S1's first scene: measured 1 in
+  every switch state 1-13 of a run from power-on. Each has a setter in S1's or S2's own play: 0x412 X1BTL102 (unit 0x8E
+  falls; its line 0x9A2 is shown only while 0x412 is clear), 0x420 X1TWN08B / X1TWN108 (a Yes), 0x423-0x427 X1BTL108
+  (units 0x92-0x96 fall), 0x42A X1BTL115 (Garzel's Yes / No, through 0x0602A09C / 0x0602A0A8), 0x489 X1BTL118, 0x52D
+  X1BTL127, 0x88A-0x88E S2's X1BTL216, 0x8DA S2's X1SAR_C5 (36 joined by 0x412). x033.c leaves them all to play there;
+  the clears, the joins (bank_new_game clears the nibbles at its S2 start) and the flags not shared (S3's bank) stay.
+  The owner's own Scenario 1 save (Work/saves, "Sc1 COMPLETE", SFORCE31_01) holds 0x412, 0x423-0x427, 0x42A, 0x489 and
+  0x52D clear and 0x420 set: play leaves them as it went, not as the presets. Measured with the change (a run from
+  power-on to switch 16, the run's forced wins SYNTHETIC): every one 0 at S1's first scene; 0x412 set in S1's battle 2
+  (X1BTL102) by its own hook, which showed line 0x9A2 after the forced win (before the change the run went on to 0x9A8);
+  0x423-0x427 set in X1BTL108; the rest still 0 at switch 16.
 - (verified 14 Oct 2026) **Voice clips:** X039 slot 0 (0x060C0100: r4 file id, r5 sector offset into
   it) streams a PCM clip; slot 2 (0x060C0350) waits for its end, frame by frame while byte 0x06024600
   (the CD is streaming; 1ST's CD queue stands aside meanwhile) is set. S1 scenes X1MARO_H, X1OBHONJ,
@@ -3789,6 +3801,18 @@ and completed records" above.
   shadow +0xF8 1, transparence +0xF9 8 and the sound +0xFD from the Saturn's setting, then sends the sound output; the
   difficulty flags 0x11C / 0x11D (flag byte 0x23, bits 4-5: flag n is bit n & 7 of byte n >> 3) are cleared by X002's
   export 10 before it. X018's options menu sets flag 0x125 when the auto camera is turned off.
+- **The windows' palette at power-on and in Gabriel's room (14 Dec 2026, P28).** The text graphics, the windows' palette with
+  them (X003 export 1, which runs export 41: the chapter file's palette turned by game state +0xF5, lightened by +0xF6 - 8,
+  +0xF9 the transparency), are made by x002_main before SF3GLOBAL's read (op SG_READ, which writes the file's options into the
+  game state through sg_apply but makes no palette) and again by the title, S3's X1OPMOV (scene 0 entry 1: the chapter file
+  to 0x002E0000, then export 1), which comes after that read. The game state there is X001's power-on new game's (S3's X033,
+  with `SCENARIO_COLOURS` the start colour of the active bank, Scenario 3's), replaced by SF3GLOBAL's values only when the
+  file exists. Nothing makes the palette again in S3's room until a Load (the room's own export 41 after X032's file menu) or
+  a new game that carries an earlier file in; X018 makes it only when its colour or brightness row changes. Measured on the
+  R5-like Definitive image r16f_sat (Beetle, the palette read from colour RAM 0x700-0x7FF and 0x0E0-0x0FF of states and
+  matched against the turned chapter palette): an empty memory, the room in (8, 8) = Scenario 3's start; SF3GLOBAL with
+  (17, 11, 5), the room in (17, 11). x1dream.c now writes and makes the System settings there (`SCENARIO_BANKS.md` "Window
+  colours per scenario").
 - **Place names per scene row (24 Nov 2026).** The translated discs' text names every scene row, in row order: S1
   0x593 + row (rows 0-37 the system scenes and battles, 0x5B9 row 38's "Opening 1*", 0x5BF row 44's "Saraband Church"),
   S2 0x1E5 + row (0x21B row 54's "Saraband Church"), S3 0x20A + row (0x240 row 54's "Destonia Church"), the PD 0x20B + row.
@@ -3878,6 +3902,16 @@ panel (X026's copy of it is X023's, with other places on screen).
   copy, so Temper still goes by the disc's S3 lists (the owner's question SH6, Work/incoming/shop_room_2026-12-14). The
   owner's workbook (Work/shops/SF3_shop_inventories*.xlsx, the builder setting shop_inventories) gives the lists;
   without it every X023 is as before.
+- **S1's and S2's deal lists in the banks** (13 and 15 Dec 2026). The bank step (tools/decomp/banks_build.py, 4dbde701)
+  points both of S3's tables at the scenario's own lists in S3's format; entries without a list name one shared empty
+  list {flag 0, 0} (S1's deal entries 0-2, 4, 8, 12-14; S2's 0-3, 5, 9, 13, 14). S3's own deal lists 0 and 1 are
+  {flag 0, no items} as well, and every shop's loop starts at list 0, so S3's engine sets flag 0 at the first shop
+  opened. Flag 0 is no story flag: it is bit 0 of character 0's (Synbios's) force nibble (flags 0x000-0x0EF, byte
+  0x06030FA0); X013's boss rule is its only reader (class 164's barrier, S3's battles). S1's and S2's own engines use
+  {item, flag} pairs and set nothing for an empty list, but with the shared list any shop in S1's or S2's bank set
+  flag 0 (in S2: Synbios into group 1 as active, before S1's start sets it). So x023_deals_unlock skips a list with
+  flag 0 in S1's and S2's banks (OPT_SCENARIO_BANKS, BANK_ACTIVE 1 or 2): no flag set, no items read. S3's bank and
+  every build without the banks are as the original.
 - **Unused**: X008's icon cursor, its icons' release and the four-icon list (0x0607892C, 0x06078AB0, 0x06078B80),
   0x06079B60 (returns 0), 0x0607B9BC (sets the line and label bases), a count window (0x0607BF10), the next class
   (0x0607CA1C: class + 32 up to 31, else the second promotion table copied at 0x0607D834), the promotion panel
@@ -4002,7 +4036,10 @@ The 13 after them (0x0607B548-0x0607C454) are X027's own.
   (`data/text/shared_lines.csv` bs_craft / bs_reforge / bs_temper / bs_request, switch BLACKSMITH) at the weapon-type names 0x81D-0x820 (types 2-5, "?" in every
   bank: no item has them). **Reforge** (`BS_REFORGE` 0x0607E4D0): `x027_bs_crafted` (HELPER 0x0607891C) is the reverse lookup of MATERIALS (each of the 113
   craftable items is in exactly one row: the row's key = the material); the slot picker's mode 4 calls `x027_usable`, which with BS_REFORGE 1 answers 2 for a
-  crafted item (0 when cursed or locked in the hands) and `x027_material` the same, so only crafted items are chosen; `x027_forge` takes the material
+  crafted item (0 when broken, item word bit 14, or cursed or locked in the hands: the owner's BS2); a confirm on a slot it greys sets BS_REFORGE 4
+  (`BS_REFUSED`, in `x027_slot_pick`, which has the whole word), which `x027_material` answers with 0 (and BS_REFORGE 1 again), so `x027_new_order`
+  says +3 and asks for a member again (15 Dec 2026, R6: before it, `x027_new_order` passed only the kind, `word & 0x1FF`, and `x027_material`
+  tested only "crafted", so a greyed broken weapon, or a cursed one worn, was taken when confirmed); `x027_forge` takes the material
   `x027_bs_crafted(item)`, sets BS_REFORGE 2 (x027_material is then the plain table lookup again, which `x027_choose` calls first), asks `x027_choose(material)`
   for the weapon and its price (the row's crafting price) and adds PRICE(material) / 4 (item row +0, u16: Large Mithril 2,000 -> 500). **Request**
   (`x027_bs_request`, HELPER 0x0607900C): the member (+13, `x027_member_pick` mode 4), the list = every weapon of every MATERIALS row with `x002_can_equip(who,
@@ -4287,7 +4324,7 @@ a few hand-written pieces stay the original's bytes, each named at its `KEEP`.)
   (0x06021971 = 0xFF).
 - **Sound requests** (0x060128E8, 0x0601293C): music ids to an 8-entry queue (dropped when playing), jingles and
   effects to another; the pump (MUSIC_AUDIT.md; the song data's gates, loops and tempo map measured on the driver:
-  AUDIO_EDITOR.md) handles one entry per frame, the effects first; a group's TON and
+  AUDIO_EDITOR.md) handles one entry a call, the effects first (it runs on odd frames: the frame interrupt's `FRAMES & 1`); a group's TON and
   SEQ load with callbacks that start the song. 0xF4 / 0xF5 rewrite the SMPC setting's bit 0x200 (SETSMEM).
 - **Decompression**: 0x06012FF8 a word LZ (16 flags a word; a command word: offset << 5 | count - 2; a flag word of
   0 = 16 literal words), 0x060130F0 a byte LZ with a 125-word ring dictionary and a gamma-coded run length; both
@@ -8318,7 +8355,8 @@ gives the code block's use.
 - **The word.** The extra row's animation byte (CSV `anim_spell`) is a spell 0-76, or from 0x80 a special's effect type (0x80 | type, 0-36; `registry_spells.h` `SPX_ANIM_SPECIAL`). `x013_fx_code` (X013 0x06086978) then returns the word a special has, `0x8000 | type | (animation level + 1) << 8`: X014's `x014_effect_slot` reads it through the specials' 37-entry table (0x0609B164) as any special's, so block 36 for type 18. The variant is 1 + the level, never the special's own 0, so a block can tell a spell played it (`ef_variant` 2-5). X013's two writes of the look's spell (0x060885C4, the id X014's cast pose and X045's cast voice test) store 0 for such a spell (`SPX_LOOK_SPELL`), the plain cast: the table lookups take a game spell id.
 - **Why the block drew nothing before.** A special's flow is cmd 27 (`x014_cmd_attack`): `hit_frames` gives the near side's animation its cast moment (+0x40 / +0x42, so +0xEA) and `x014_hit_step` counts its hits (+0xF1). A spell's flow is cmd 22 (`x014_cast`, plays the cast animation 0x40, then the block) and cmd 23 (`x014_hit`, waits for `x014_effect_done`): the cast animation has no event 4 (measured: +0xEA never set, +0xEE every 20 frames as the cast loops), and `ef_hit_task` sets +0xEA where the frame task cannot read it (the flag is cleared before). So E36's shards (`e->cast`) were never drawn, and its hits never counted.
 - **E36's spell step** (`e36_spell_step`, in the dead slot of `e36_cam_view` 0x0604C528 with the switch on; called from `e36_main_task` when `ef_variant > 1`): frame 0 the shards are drawn and sound 0x21B plays; frame 30 the centre moves to the near side's point and the shards start to fall and shrink (the special's first hit event); when the 15-frame shrink is down (frame 44) `x014_effect_done` lets `x014_hit` apply the damage. The frame counter is `E36Vars.unused` (0x0604CA3C, a word the block never used). With the switch off the block compiles to the same bytes (checked: `effects.py build E36`); on, it has 2,028 bytes of slots free.
-- **Seen** (SYNTHETIC: the new block poked into the running image fxv2 and the word 0x8112 written, `D:\SF3Syncunsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the effect ends 82 frames after the start, the target's HP fell 55 to 44. The image proof (`emu/fxl2_play.py`) is queued as `fxl2_play`.
+- **Seen** (SYNTHETIC: the new block poked into the running image fxv2 and the word 0x8112 written, `D:\SF3Sync
+unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the effect ends 82 frames after the start, the target's HP fell 55 to 44. The image proof (`emu/fxl2_play.py`) is queued as `fxl2_play`.
 
 ## Instant Kill's break, the defeat's vanishing, Polygon Defeat (code + Beetle, 6 Dec 2026, branch polygon-defeat, gt1; the owner's GT1)
 
@@ -8403,3 +8441,224 @@ gives the code block's use.
   black). The fades (1ST 0x06014260 in, 0x0601423C to black, mask 115) act through the colour offset (CLOFEN 0x110 bit 0 for NBG0; CLOFSL
   0x112 bit 0 picks B; COAR-COAB 0x114-0x118, COBR-COBB 0x11A-0x11E, 9-bit signed). SGL's register copy 0x060FFCC0 is put back as the
   overlay leaves, all but the colour offsets (0x110 on), which stay black as 1ST's fade state is.
+- **The dong faded before the next music (EM14 A, 14 Dec 2026, branch em14; the Saturn only).** *What cut it:* at switch 3 (S2 49 -> S1
+  scene 6) the scene asks for song 0x1F 3 V-blanks after the emblem goes; group 12 has no TON (99) but its SEQ is read, and the pump's
+  read path stops slot 0 first (`snd_stop(0)`), 85 V-blanks before the 240-V-blank dong's end (r15_sat, emb_r4_main's state). At switch 1
+  the next song (0x26) comes 87 V-blanks after the dong's end. *The driver's level fade:* command 0x05 (slot, level, rate) moves the
+  player's level (+0x48) one step per `rate` timer-A ticks (`player_fade_tick`, decomp/drv68k lv1_a.c; timer A runs at about 165-176 Hz
+  in Beetle), so even rate 1 takes about 0.75 s from 127 to 0; rate 0 sets the level at once (a target of 0 is ignored). A level step is
+  one TL step on the chip's slots (`player_levels_to_chip`: TL = ~(channel base + level - 128)), 0.375 dB. *The fade (em14b, the
+  rework of 98c34ff6's hold below):* 1ST's pump runs on odd V-blanks (30 Hz). `emb_rings` (1st.c, in the pump's slot), at 0x00, 0xF0 or
+  a song on slot 0 while the overlay's ring mark (sound RAM 0x25A0A4F4, the dong's end V-blank) is ahead and 1ST's slot-0 id is still
+  -1, notes the fade's start (0x25A0A4F8). The request is taken at once: 0x00 stops slot 1 only, 0xF0 skips its driver fade, a song's
+  TON / SEQ read is queued in its place (`emb_stop` leaves slot 0 alone); only a song that would start at once (group 0: no SEQ read)
+  waits in the music queue. At the end of each pump `emb_fade` sets slot 0's level at once to 127 - 7 (t + 2) (t the V-blanks since the
+  start: 113, 99, ... 1, about 5.25 dB a pump frame); 18 V-blanks on it stops slot 0 (at level 1, 47 dB down) and clears the marks.
+  Meanwhile the load job starts no queued read (`emb_holds`, before a record of state 2 goes to GFS; at most 22 V-blanks from the
+  start, should the pump not come; LOAD_STOP, set when GFS is idle, is lifted as a started read lifts it): the song's banks go to
+  0x25A70800 / 0x25A6A800, where the dong's own TON and SEQ are. So the song's read stays ahead of the scene's later reads; the music
+  and the scene's reads can start at most about 18-22 V-blanks later than as built (measured below: 0-4). Effects (their queue is
+  taken first) go on meanwhile. Sound RAM
+  0xA4F4-0xA4FB is in the driver's area-list room next to Unbroken Music's 0xA4F0-0xA4F3 (zero in every state, read by nothing else,
+  cleared by the start-up).
+- *98c34ff6's first version* kept every such request in the music queue for the 18 V-blanks (the fade the same); measured below.
+- **Measured (em14, r16e_sat; D:\SF3PC\scratch\r5\em14\emb\levels.md, trace\loads4_*.txt).** At switch 3 (no buttons once the
+  emblem is up) the request comes 3 V-blanks after the emblem and is held 16 V-blanks; the dong falls -28 -> -77 dBFS over them
+  (largest fall between two 10 ms windows 12.0 dB; as built before, 33.9 dB within 10 ms: the cut). *The side effect:* 1ST's read
+  records are served in the order they are queued (0x06024400, 16 of 32 bytes, LOAD_INDEX). Before, the song's SEQ read (file 0xAB
+  to 0x25A6A800) was queued 3 V-blanks after the emblem, ahead of the battle's module set (files 0x1CA-0x1D1, queued the same
+  frame as the held request), so the song started 49 V-blanks after the emblem; held, the read is queued after the six module
+  reads and the song starts 184 V-blanks after it (2.25 s later). The scene's last read ends about 0.3 s later. Switches 1 and 2
+  with no button: the next song comes after the dong's end (no hold), the dong's curve as before (mean difference 0.1-1.4 dB a
+  V-blank); with the run's skips (the emblem ended early) the request was held there too (4-16 V-blanks).
+- **Measured (em14b, r16f_sat in Beetle; D:\SF3PC\scratch\r5\em14b\trace\{new,old,v1}_emb{2,4}.txt, emb\levels_vs_r15.md,
+  emb\wavend.md).** In V-blanks from the emblem going down, no buttons once it is up. *Switch 3:* the request is taken at 3 and the
+  song's SEQ read (record 7) is queued at 3, ahead of the battle's module reads (records 8-13), as built; it waits through the fade
+  and starts at 20 (as built: at 3), yet it is done at 34, as built: `s1st_load_cb` opens the file and sets its position and length
+  (`gfs_19CD0`, `gfs_1A294`) as it queues the read, so the drive reads ahead while the job waits, and the job's transfer then takes
+  14 V-blanks instead of 31. The module reads start at the same V-blanks as built (34 ... 137), the read queue is first empty at
+  193 (as built), the last read in the 900-frame window ends at 618 (as built); 98c34ff6: SEQ read at 134-164, queue empty at 226.
+  The music's onset (the level back above -60 dBFS after the quiet) at 53 (as built 49; 98c34ff6 184); with the run's buttons and
+  with a skip at +18 the onset is 53 in both builds. The dong per V-blank from the take: -32 -37 -38 -39 -40 -50 -46 -51 -53 -64 -55
+  -63 -64 -69 -74 -75 -77 dBFS, then stopped (-81); at or below -75 dBFS from 18 (as built 4, the cut; 98c34ff6 19); its last 300 ms
+  in 10 ms windows fall from -29 to -74, the largest fall between two of them 12.9 dB (as built 33.9 dB, the cut; 98c34ff6 12.0 dB).
+  *Switch 1 (the dong ends by itself, at or below -75 dBFS from 80 in all three):* the request (174), the SEQ read (174-191), the
+  queue's first empty frame (335) and the last read's end (389) as built; the dong's curve as built (mean difference 0.06 dB, its own
+  end from about -51 dBFS to silence: 35.2 dB in 10 ms, as built 35.6). The music's onset 211 against 207 as built: 98c34ff6's
+  image also gives 211, and the commands and reads are the same there, so not this change (the images differ by 10 commits after
+  r15_sat's d1cd50b1); unexplained, within the onset's spread in one image (r15_sat's switch 3: 49, 53, 53 by mode).
+
+## The HQ bookcase's sections and tab labels: `OPT_BOOKCASE_SECTIONS` (code + the discs, 6 Dec 2026, branch bookcase-sections; X025; catalog core/quality-of-life/bookcase-sections.json)
+
+- **A record is a run of rows with one portrait.** S3's X025 table (0x06078C24, 198 rows of 16 bytes) holds 11 section
+  rows (0x7FFF, the first at row 0) and 187 entry rows in 115 runs; every portrait has exactly one run. `x025_bookcase`
+  copies a row unless its portrait equals the last *copied* one's (`last` is not reset by a section row), so a record
+  shows its first row whose condition holds. Moving whole runs keeps every record's shown version for any flags and
+  force; no two runs share a portrait, so no new neighbours can hide one another.
+- **The Premium Disc's X025 table is byte-identical to S3's** (its module uses message bases 0x311 on: label 0x312,
+  text 0x317 + n). **S2's X025** is another table (137 rows, 87 records) with bases 0x47D (sections), 0x47E-0x481
+  (details), 0x482 + n (text), 0x500 + n (list), 0x53A (title), 0x5B8 / 0x5FF / 0x640 (values). Seven of S2's records
+  ([Gracia], [Edmund], [Produn], [Rogan], [Spiriel], [Honesty], [Jane]) use an NPC portrait of their own and name the
+  character through the name code `{0011}{NNNN}`, which is character NNNN - 1 (as X003's code 17 reads it). In S3 each of
+  those people has a record of its own (the character's portrait). S3 has Domaric (row 108) and Domino (row 109, the
+  Flagship's captain) as two records (the owner's BK3, round 94: Domaric in Nobility, Domino in Others below Toby and
+  Duncan); Yasha (rows 179-181) is S3's only record on no column of the owner's sheet (BK2 A, round 95: Imperial Army,
+  placed at the end of the tab; no record is left out since, so the table is 11 section rows and 187 record rows).
+- **Section rows past the last section are harmless.** `SECTIONS` (0x0607B6F4) has 16 words; each 0x7FFF row writes the
+  count so far into the next word. Rows the switch leaves out become extra 0x7FFF rows after the 11th section (the table
+  keeps 198 rows, which the copy loop runs over): their words hold COUNT, so Right / R stops at them (`start >= COUNT`
+  ends the search), Left / L skips them (equal starts), and `x025_section` never picks them (no entry index reaches COUNT).
+  With BOOKCASE_ORDERED, `BOOKCASE_MARK` writes the section count *after* the section row (the section's index + 1).
+- **The tab labels.** The original draws message 0x426 (the translation's '01234567890') once with
+  `x003_number_style(28)`: 0x0603C608 is a fixed advance, so `x003_char` puts each character 28 px after the last (its
+  own advance is the font's first halfword: glyph c at `MEM32(0x00200000) + (c - 32) * 26`, +1 with style bit 0; a space
+  takes no element; codes 0xDE / 0xDF draw over the previous character). The tab cursor is `x003_export32(WIN_TITLE, 0,
+  16, 16, 0)` placed at SECTION x 28 (a box 6 px wider than w), WIN_TITLE `x003_export2(0xA0, 30, 0x12C, 16, 0)` (300
+  px). The translated font's advances (S2's and S3's town banks agree): A-Z 8 8 8 8 7 7 8 8 4 6 8 7 9 9 7 7 8 8 7 7 8
+  7 10 9 7 7, a-z 8 8 7 8 7 6 7 7 4 5 7 3 9 7 7 8 7 7 7 4 7 7 10 8 8 7, '?' 7, space 5. With the switch:
+  `x025_section_labels` (0x06078558, since FIX_S2_BOOKCASE 0x06078560: a HELPER in the dead tail of x025_bookcase's slot) has export 29
+  (`x003_msg_width`, 0x0603695C) expand 0x426 into the code buffer (0x0603C660 from index 0; `x003_expand` puts the
+  end code 0), sums each line's advances, ends the line at its new-line code 3 and prints it with export 15
+  (`x003_print_codes`, 0x060368B4) at x = 28 k + 10 - w / 2; the cursor is 22 wide at SECTION x 28 - 1 (its box
+  centred on 28 k + 10). Three letters fit: the drafts are 16-24 px.
+- **Room.** x025_page_draw's slot is 788 bytes (C 700 off, 684 with the switch); the label loop inline made it 888.
+  As a helper it is 128 bytes, in x025_bookcase's tail (slot 1,416, C 1,252, 1,280 with BOOKCASE_ORDERED). That tail is
+  where the packed layout had put x025_close (C 120, slot 104), so with the switch x025_close reads the five window
+  words through one base register (an empty asm keeps GCC from folding it into five literals: 84 bytes; the same calls
+  in the same order). Packed: no function moved, 256 bytes free (228 with BOOKCASE_ORDERED); off: byte-identical.
+- **Scenario 2's Definitive HQ** ran the engine's X025 (S3's code and table) over the port's `_2T02EA.BIN`, which is not
+  S2's bookcase text: see the next section (bks2, FIX_S2_BOOKCASE). The shared line `bc_sections` is put only where a bank
+  has '01234567890' at 0x426 (the port's banks never; S2's bookcase bank is made after the text steps).
+- **X003's element pool runs out on the bookcase's pages (bkx2, real play, 6 Dec 2026).** Every glyph is one element of
+  X003's pool (256 elements of 48 bytes, each with its own 128-byte VDP1 texture slot: 0x25C00000 + slot x 8, slot = index
+  x 16 + *0x0603C60C); `x003_elem_alloc` (export 10) returns 0 when the free list (head 0x0603C1C0) is empty and no
+  element is taken-but-unattached, and `x003_char` then draws nothing (returns -1). A bookcase page holds 5 windows'
+  frames, the tab row, the list (4 names), the details (4 lines) and the record's text, so a long text uses the pool up and
+  the last glyphs drawn are lost (the list's last names, the text's end, the details' values). Measured with the owner's
+  S3 chapter 4 save SFORCE33_03 (`emu/bookcase_play.py`, each page visited with Down, the free list counted): main's
+  Definitive (the digits, BOOKCASE_ORDERED) 5 of 103 pages with no element free, 2 of them with list glyphs lost, 62 with
+  fewer than 22 free; with BOOKCASE_SECTIONS's 3-letter labels (33 glyphs where the digits are 11) 43 of 102 pages with
+  none free, 34 with list glyphs lost (Benetram's list without Synbios, Cyclops's text cut, Elbesem Statue's list and
+  details cut). One glyph per character in the tab row costs one element each, so a label row fits the pool only as the
+  original's 11 elements (or by drawing each tab's label as one element: a type-2 element takes its size from its CMDSIZE,
+  +26, so one 24 x 14 picture per tab would do if 168 bytes of VDP1 memory per tab can be found outside the 128-byte slots).
+  **Measured again 15 Dec 2026 (r6-bc)** with the one-letter labels (11 elements, as the digits) and a corrected count (the
+  6 Dec text counts took the text JSON's line break after each {0003} as a glyph, so every text looked 3-5 short): the
+  order of a redraw is `x025_page_draw`'s details (WIN_INFO), then the text (WIN_MAIN), then, when the list scrolls, the
+  list (WIN_LIST), each cleared just before, so what the pool cannot hold is the end of the last window drawn. Same save:
+  R6's image (BOOKCASE_SECTIONS + BOOKCASE_ORDERED) 2 of 103 pages with none free, both with letters lost: Synbios's text
+  its last '.', Rainbloods's list the "ds" of "Rainbloods"; the sections-off Definitive (D:\SF3Sync\img\shp_off,
+  BOOKCASE_ORDERED) 5 pages with none free, 4 with letters lost: Synbios's text its last '.', Arthur's text "y." of
+  "army.", Profound's list (kana) its last dakuten, Rainbloods's list its last "s". Every glyph element on every page is a
+  sprite in VDP1's command list; a lost letter has no element.
+- **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
+  writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
+  pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel
+  (`bookcase_play.glyph_of`). With the shadow option (GS +0xF8) on, as in that save: 1 the fill, 2 its outline, 3 and 4 the shadow's.
+- **Names of characters who have not joined** come from their records (`x003_name_cat`: the record's first bytes); in the
+  owner's chapter 4 save some of those records still hold the Japanese names (half-width kana), so the bookcase shows
+  them in kana and BOOKCASE_ORDERED sorts them after the Latin names (bytes 0xA6-0xDF). Not BOOKCASE_SECTIONS's doing.
+
+## Scenario 2's HQ bookcase in the Definitive: `OPT_FIX_S2_BOOKCASE` (6 Dec 2026, branch bookcase-s2; X025, banks_build; catalog core/port-fixes/s2-bookcase-fix.json)
+
+- **How S2 opens its records.** Each S2 HQ scene's records handler (e.g. X1AIROJI `f_0605E06C`, decomp/s2/scenes) preloads
+  S2's file 0x2EA (X5JINMEI) and 0x176 (X025), asks message 0x9A9 from the scene's own bank, then on Yes loads 0x2EA to
+  0x00200000 (the text bank's place) and X025 to 0x06078000, calls 0x06078000 (X025 export 0) and reloads the scene's
+  files (`x002_scene_load_files`). Through `bank_s2_file_load` the Definitive's S2 bank maps 0x2EA to the port's
+  `_2T02EA.BIN` and 0x176 to S3's X025 id.
+- **What that showed.** `_2T02EA.BIN` is X5JINMEI ported as a field bank (port_scenes text_blocks: S2's dialogue
+  0x44B-0x47B shifted to S3's field family start, S3's shared strings below it): S2's records (its 0x47C-0x6BB) are not in
+  it, and at the engine's X025 ids it has S3's shared item strings (0x3A6 + item: descriptions, 0x51C + item: names). So the
+  tabs, labels, list, titles and texts were item text, and the table was S3's (198 rows, S3's records).
+- **S2's X025** (the player's disc; the translation leaves X025 as it is): table 0x06078BFC, 137 rows (126 records, 11
+  section rows; the loop's last row 0x88 at 0x0607813E), no -1 end row (other data follows); FACE_OFFS2 0x0607A2BC (256
+  words, file 0x8C FACE64J.DAT); FACE_ADDR 0x0607949C; the same "show all" flag 0x170 as S3. Its messages: 0x47C `{0012}`
+  (the name), 0x47D the tabs '01234567890', 0x47E-0x481 'O:' 'F:' 'C:' 'R:', text 0x482 + n (126), list 0x500 + n (58),
+  title 0x53A + n (126), values 0x5B8 + n (71), 0x5FF + n (65), 0x640 + n (124, to the bank's last string 0x6BB). Each run
+  of S2 ids fits inside S3's (0x42B-0x4E5, 0x4E6-0x534, 0x535-0x5EF, 0x5F0-0x64D, 0x64E-0x6AC, 0x6AD-0x728), so S2's
+  records can sit at S3's ids with S2's own n: X025's code and BOOKCASE_ORDERED's sort (0x4E6 + E_LIST) work unchanged.
+- **Characters.** The rows' character fields (E_ID without 0x1000, E_INFO1 with 0x1000) name S2 ids 0-39; all are the
+  unified roster's people at the same id except Julian (S2 0x1F, S3 7: port_scenes charmap {0x1F: 7, 0x28: 0x1F}). Seven
+  list labels name a character by `{0011}{P}` (P = id + 1): Gracia's ({0011}{0029}) becomes {0011}{0020} (S3's 0x1F), the
+  others keep their id (charmap.name_codes). Character portraits come from S3's FACE64A-D (S3's FACE_ADDR), as every other
+  Definitive S2 screen; the NPC portraits (E_ID 0x107A-0x10FA) are S2's own, from FACE_OFFS2[p & 0xFFF] in file 0xD1.
+- **The fix (build step + 8 bytes of C).** banks_build.py (S2 only; from the player's S2 disc): `_S2X025.BIN` = the
+  image's X025 with S2's 137 rows (Julian moved) and 61 rows of -1 at 0x06078C24, S2's 256 FACE_OFFS2 words (then -1) at
+  0x0607A5C4; `_2TBOOK.BIN` = `_2T02EA.BIN` as the text steps leave it (item text, Leaders Speak, art names), 0x425-0x728
+  blank, S2's 576 messages at the engine's ids (S2 0x47C-0x481 at 0x425-0x42A, then each run at S3's base + n), laid out
+  tight (43,976 bytes with the developer discs, within 0xB400; past the place it would blank 0x3A6-0x424 too, as S3's own
+  X5JINMEI is); `_S2F64J.DAT` = S2's FACE64J.DAT (614,400 bytes). The bank's map sends 0x2EA and 0x176 to the first two
+  (the rows keep `_2T02EA.BIN` for the Gabriel, title and ending scenes) and swaps S3's FACE64J.DAT (0xD1, read only by
+  `x025_portrait`) for the third (S2's swaps 13 -> 14). The text bank is made after the text steps, so the item text step
+  never treats the records at 0x3A6 + item / 0x51C + item as item descriptions or names. In x025.c the copy loop ends at a
+  row whose portrait is -1 (S3's table has none, so S3 and the PD are unchanged).
+- **Room.** x025_bookcase's C is 1,288 bytes with BOOKCASE_ORDERED and the switch (1,280 without the switch), its slot ends
+  at the helper; `x025_section_labels` (128 bytes) moved from 0x06078558 to 0x06078560, so the two fill
+  0x06078058-0x060785E0 (1,416 bytes) exactly.
+- **With BOOKCASE_SECTIONS** (the owner's BK10 1B, 7 Dec 2026): S2's records go in the owner's 11 sections, each at the place
+  of the same person's S3 record. S2's 87 records (rows with one portrait between section rows) each have one:
+  `data/bookcase_sections_s2.csv` names each by its first row in S2's table and its rows, and the S3 record (its first row
+  in `data/bookcase_sections.csv`) of the same person: a character record (E_ID < 0x1000) by its roster id (Julian 0x1F ->
+  7), the seven name-coded NPC records ([Gracia] [Edmund] [Produn] [Rogan] [Spiriel] [Honesty] [Jane]) by the character
+  `{0011}{P}` names, the other NPC records by their list name (S2's 0x500 + E_LIST = S3's 0x4E6 + E_LIST, e.g. Ilia, the
+  sheet's Iria). `s2_book_sections` (banks_build) checks each run is one whole record of S2's table and every record is
+  placed once, then writes a section row and the section's records in the S3 places' order, 137 rows again (11 section
+  rows, 126 record rows), then -1 rows. A record with no match (or matched to a left-out S3 record) would go to the end of
+  Others (section 7). S2's sections: 5, 13, 11, 19, 11, 12, 0, 2, 3, 7, 4 records; Julian Army has none, an empty
+  section that right / left skip (`start == next start`), as the original skips a section with no shown entries. The
+  bank's 0x426 is shared_lines' `bc_sections` (put where the bank holds the digits '01234567890', S2's 0x47D), so S2's
+  tabs read as S3's.
+
+## The title picture's mauve column 0: `FIX_TITLE_COLUMN` (code + the discs, 15 Dec 2026, branch r6-snd; a build step; catalog core/bug-fixes/title-column-fix.json)
+
+The owner's R5 P27 ("a purple line down the left side" of the "Press Start" screen). The study: SF3PC's
+`D:\SF3PC\scratch\r6issues\P27.md`.
+- **The load.** X002's opening (`x002_opening`, 0x0602D1D0, export 71; the title scene X1OPMOV calls it, and so do S1's and
+  S2's own X1OPMOV and the PD's X1OPMOV, X1OPPREM and X1MOVSEL) loads file 0x191 with 1ST's whole-file load (0x060124F4:
+  queued, then waited for) to **VDP1 memory** 0x25C30000 (the C's comment said VDP2 RAM until now). In S3 the file is
+  LOGO.SPR: 320 x 224 dots of 16-bit RGB, 143,360 bytes, a row 640 bytes, so dot (x, y) is at 0x25C30000 + y x 640 + 2x.
+  The opening's task (`x002_opening_task`, 0x0602D1A8, level 0x100) then draws X002's command list at 0x060303E0 every
+  frame: one sprite (CMDPMOD 0x00E8, RGB; CMDSRCA 0x6000 = 0x25C30000; 320 x 224) from (-160, -112) to (159, 111), so
+  screen x 0-319. Every dot is opaque, so column 0 is the picture's own.
+- **The fault is the data's.** S3's LOGO.SPR has a pale mauve column 0 on all 224 rows (mean 5-bit RGB about (13, 16, 18)
+  against column 1's (5, 10, 14)); S1's and S2's LOGO.SPR have none (column 0 = column 1 within 0.2). The Saturn draws the
+  same dot (on a CRT it sits in the overscan); the PC shows the full 320 dots.
+- **The fix: the file, at build time (no C).** With the switch (a build step's: tools/builder/catalog.py
+  BUILD_STEP_SWITCHES), the build writes the image's S3 LOGO.SPR with each of the 224 rows' halfword at +0 taken from the
+  halfword at +2 (tools/disc/title_logo.py), from the player's own file when the build runs; nothing of the picture is in
+  the repository. The all-in-one Definitive: banks_build.py `title_logo_root` (the root's file as the image would hold it:
+  the build's, else the translation's English one from its Patches folder, else the base disc's) before the Campaign
+  select is built; the Scenario 3 builds: decomp_image.py `--title-column` (tools/builder/recipes.py s3_base_run), after
+  the translation's English files. X002 is unchanged (0 bytes): a first version copied the 224 halfwords in VDP1 memory
+  after the load (36 bytes in x002_opening), which left X002 no room in the Definitive build with its other switches
+  (r6snd_sat, 15 Dec 2026: "its code needs 11,748 bytes where 11,748 are free"). The S1 and S2 Standalones' own titles
+  (banks_build `own_title`, BANK_OWN_TITLE) put their own LOGO.SPR in S3's place 0x191 and are left alone.
+- **The Campaign select's Scenario 3 banner** (tools/decomp/campsel_art.py) is made at build time from LOGO.SPR, halved
+  (2 x 2 dots averaged), so its column 0 averaged the mauve column with column 1. With the switch it is made from the
+  mended copy (campsel_build.py `--logo S3=PATH`, from banks_build `all_campsel`).
+- **The PC.** An install with the banks step (sf3install.py `banks`, the all-in-one's data-only build) lays the image's
+  root LOGO.SPR out as the bank tools' file (SF3PC tools/installer/banks.py: its bytes are not S3's), so the PC reads the
+  mended copy, and the Campaign select's file with the mended banner. An install without the banks step reads
+  FOLDER/S3/LOGO.SPR, the disc's own file (the files step), unmended.
+
+## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
+
+The owner's R5 P18 ("When leaving a menu in the status screen, the sound repeats a few times"). Measured on the original S3
+disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scripts `D:\SF3PC\scratch\r6\runs\p18*.py`).
+- **The effect queue.** 1ST's `s1st_sound` (0x060128E8) puts jingles (0x100-0x1FF) and effects (0x200 up) in an 8-entry
+  ring of words at 0x060238A0 (read index 0x06023878, write index 0x0602387C; locked by 0x060238C4 while it writes). The
+  pump (`s1st_sound_pump`, 0x0601293C) runs on odd frames (the frame interrupt's `FRAMES & 1`) and starts one entry a call,
+  the effects before the music queue. Nothing checks for room: 8 writes ahead of the read index wrap the write index onto
+  it, and the queue reads as empty, so everything still waiting is lost.
+- **Why the sound repeats.** X003's window calls with a sound, `x003_window_open_se` (0x06036FBC, export 2) and
+  `x003_window_close_se` (0x06037324, export 4), each queue the window sound 0x203. Leaving a status page (X017) closes its
+  6 windows in one frame and 10 frames later reopens the list's 6: 0x201 and 12 x 0x203. The pump starts 0x201, then 0x203
+  on 4 odd frames 2 apart (33 ms), each restarting the same sample on song player 3; the reopening's 6 overrun the ring
+  with 2 still waiting, and all 8 are lost. Leaving the member list queues 0x201 + 6 x 0x203 and then 2 x 0x203, all 8
+  played; leaving the menu 0x201 and 2 x 0x203. The original disc does the same, frame for frame (FIX_SND_SLOT_LRU only
+  changes which SCSP slot the sample takes).
+- **The fix.** With the switch, `s1st_sound` does not queue 0x203 when a 0x203 is already between the read and write
+  indexes (a scan of at most 7 words, inside the queue lock; 52 bytes of SH-2: s1st_sound 356 -> 408). Other ids queue as before: only the window
+  code queues one effect several times in a frame (the narrowest rule that answers the report; a repeat of another effect
+  may be meant, and the music queue already drops a repeat of the current song). `QUIET_TEXT_CLICK=2`'s text click is
+  0x203 as well, once a page: it is merged only with a window sound that waits in the same moment (the same sound).

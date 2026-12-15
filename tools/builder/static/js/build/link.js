@@ -178,7 +178,8 @@ export function mountLink(page) {
   function discField(slot) {
     const d = store.discs && store.discs.discs[slot];
     const tpl = store.templateItem();
-    const needed = tpl && (tpl.discs || []).includes(slot);
+    const pcPd = slot === 'PD' && store.platform === 'pc';   // (15 Dec 2026, R5's found-not-fixed) on PC the Premium Disc joins the install later: no "Needed by" mark
+    const needed = tpl && (tpl.discs || []).includes(slot) && !pcPd;
     let mark = 'none', detail = '';
     if (d) {
       const set = d.path && d.path !== '.';
@@ -193,7 +194,7 @@ export function mountLink(page) {
       pcDetail: slot,
       key: 'disc:' + slot, label: store.catalog.slots[slot], placeholder: t('ui.common.path_to_the_cue_bin_or'),
       inlineDetail: true,
-      tag: needed ? h('span', { class: 'badge accent' }, t('ui.link.needed_by_name', { name: tpl.name })) : h('span', { class: 'badge' }, t('ui.link.not_used_by_name', { name: tpl ? tpl.name : t('ui.link.this_template') })),
+      tag: pcPd ? h('span', { class: 'badge' }, t('ui.link.pd_later_pc')) : needed ? h('span', { class: 'badge accent' }, t('ui.link.needed_by_name', { name: tpl.name })) : h('span', { class: 'badge' }, t('ui.link.not_used_by_name', { name: tpl ? tpl.name : t('ui.link.this_template') })),
       value: d && d.path && d.path !== '.' ? d.path : '', mark, detail,
       onSet: async p => { try { const r = await store.setDisc(slot, p); if (r.state !== 'ok') toast(`${store.catalog.slots[slot]}: ${r.message || r.summary}`); } catch (e) { toast(e.message); } },
       browse: { kind: 'disc', title: t('ui.link.choose_your_slot_disc_image', { slot: store.catalog.slots[slot] }) },

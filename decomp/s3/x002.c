@@ -1511,8 +1511,10 @@ ORIG(0x0602D1A8) s32 x002_opening_task(void)
 #endif
 
 /* export 71: the opening: the movie player (0x1CC) to 0x06037000; unless the debug byte 0x060214D0 is set, movies
- * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 to VDP2 RAM, the opening task,
- * sound 39, the scene file loaded; the 0x120 bytes at 0x060FFCC0 kept across it. Returns 0 */
+ * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 (LOGO.SPR, the title's 320 x 224
+ * picture) to VDP1 RAM 0x25C30000, the opening task (which draws it), sound 39, the scene file loaded; the 0x120 bytes at
+ * 0x060FFCC0 kept across it. (S3's picture has a mauve column 0: FIX_TITLE_COLUMN mends the file at build time,
+ * tools/disc/title_logo.py.) Returns 0 */
 ORIG(0x0602D1D0) s32 x002_opening(void)
 {
     u8 keep[0x120];
@@ -2030,8 +2032,11 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_task_off();
         s1st_callbacks_reset();
         /* (OPT_SYNC_EMBLEM, sync_emblem.h) a move into another bank in the Synchronology's mode: the emblem of the force
-         * switched to, its overlay over the field's overlay slot (both module sets are read again below: set -1) */
-        if (OPT(SYNC_EMBLEM) && EMBLEM_FILE && BANK_ACTIVE != was && bank_sync_on()) {
+         * switched to, its overlay over the field's overlay slot (both module sets are read again below: set -1). Not at
+         * the cut's start (switch 0 not done yet: Medion on the pier) nor at the meeting's switch (S1's X1SARA3 marked
+         * SYNC_CUT_S1_MEETING; S2's bank_cut_in clears it after this): the owner, 14 Dec 2026, P16 (reverses EM5 A) */
+        if (OPT(SYNC_EMBLEM) && EMBLEM_FILE && BANK_ACTIVE != was && bank_sync_on()
+            && !bank_cut_next(0) && !bank_cut_due(SYNC_CUT_S1_MEETING)) {
             CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))(EMBLEM_FILE, EMBLEM_BASE, 0, EMBLEM_CODE_BYTES);
             EMBLEM_ENTRY(BANK_ACTIVE);
         }

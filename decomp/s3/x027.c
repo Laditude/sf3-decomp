@@ -200,6 +200,7 @@
 #define BS_LABEL(k)        (0x81D + (k))                                /* Craft, Reforge, Temper, Request */
 #define BS_REFORGE         MEMS32(0x0607E4D0)                           /* the order being made is a Reforge (1 picking, 2 forging); 3 Temper's pick */
 #define BS_TEMPER          3
+#define BS_REFUSED         4                                            /* (BS_REFORGE) Reforge: the slot just picked is refused (x027_slot_pick) */
 /* the original's cut tempering lines (+28 "not suitable for tempering", +30 "To strengthen the {item} will cost you {n} gold coins", +32 "There we
  * go, all done"), in every smith bank; the Beer smith's banks (X1BEERIN 0x983, X1GLRM01 0x984) hold them one line earlier */
 #define BS_TL(k)           ((k) - (LABELS <= 0x984))
@@ -1404,6 +1405,13 @@ ORIG(0x0607A834) s32 x027_slot_pick(s32 m, s32 mode)
         pad = PAD_EDGE;
         if ((u16)(pad & *(u16 *)(GS + 0x104))) {
             s1st_sound(0x201);
+#if OPT_BLACKSMITH
+            /* Reforge: a slot this picker greys (x027_usable 0 on the whole item word: not a crafted weapon, broken (bit 14), or cursed or locked in
+             * the hands) is marked refused (BS_REFUSED), which x027_material answers with 0: x027_new_order then refuses it with the
+             * not-a-material line +3. x027_new_order reads only the kind (word & 0x1FF), so the word is tested here (the owner's BS2: "broken no
+             * (must be repaired), and equipped+cursed no (must be priest cured)") */
+            if (BS_REFORGE == 1 && !x027_usable(ITEMS7[k], k, mode)) BS_REFORGE = BS_REFUSED;
+#endif
             return k;
         }
         if ((u16)(pad & *(u16 *)(GS + 0x106))) {
@@ -1457,7 +1465,8 @@ ORIG(0x0607AD3C) s32 x027_usable(s32 item, s32 slot, s32 mode)
     }
 #if OPT_BLACKSMITH
     if (mode == 4 && BS_REFORGE == BS_TEMPER) return x027_bs_temperable(item) ? 3 : 0;   /* Temper: a shop weapon not yet tempered (3: the label +11 "Temper Item", the original's unused one) */
-    if (mode == 4 && BS_REFORGE) {   /* Reforge: a crafted weapon (not cursed or locked in the hands) stands for a material */
+    if (mode == 4 && BS_REFORGE) {   /* Reforge: a crafted weapon (not broken, not cursed or locked in the hands) stands for a material */
+        if (item & 0x4000) return 0;   /* broken (bit 14): the owner's BS2, "broken no (must be repaired)" */
         if ((row[3] & 9) && slot <= 1) return 0;
         return x027_bs_crafted(id) ? 2 : 0;
     }
@@ -2135,6 +2144,10 @@ ORIG(0x0607C3FC) s32 x027_material(s32 item)
     s32 k = 0;
 
 #if OPT_BLACKSMITH
+    if (BS_REFORGE == BS_REFUSED) {   /* Reforge: the slot picker refused the word (broken, cursed or locked in the hands): 0, and picking again */
+        BS_REFORGE = 1;
+        return 0;
+    }
     if (BS_REFORGE == 1) return x027_bs_crafted(item) ? 2 : 0;   /* Reforge: a crafted weapon stands for its material (2: picked, x027_choose looks the material up) */
 #endif
     s1st_debug_number(item, 20, 10);

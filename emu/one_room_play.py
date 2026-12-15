@@ -178,7 +178,8 @@ def finish(a, ok):
 
 def to_menu(p, limit=6000):
     """confirm tapped through the wake-up lines; after the last one is up (typed: 60 frames) one more tap closes it and the
-    menu follows (Begin / Load / Erase / Copy, the cursor on Begin); nothing is pressed after that"""
+    menu follows (Begin / Load / Erase / Copy; the cursor where the build and the saves put it: menu_cursor reads it); nothing
+    is pressed after that"""
     for f in range(limit):
         p.step(('B',) if f % 40 in range(20, 24) else ())
         if p.seq and p.seq[-1][1] == WAKE[-1]:
@@ -189,13 +190,57 @@ def to_menu(p, limit=6000):
     return None
 
 
+# (15 Dec 2026) the room's menu read from the game, not assumed: X032's file menu (x032.c x032_menu_file, export 3) keeps its
+# record at 0x0609F860, whose words +0..+12 point to the four icons' sprite commands (x032_icon_cmds); icon 0 Begin, 1 Load
+# (the all-in-one's Continue), 2 and 3 the others. While x032_menu_run waits for the pad, the chosen icon's scale (command
+# +12) pulses by 0x1000 every frame (x032_icon_spin) and the other three stay at 0xFFFF (x032_icon_focus). The pad moves to
+# the icon of the direction pressed (x032_input mode 0: up 0, left 1, right 2, down 3). Where the cursor starts depends on
+# the build and the saves in the memory (bf162d4b: on Continue in the all-in-one when any save exists)
+FILE_MENU = 0x0609F860
+MENU_DIR = ('UP', 'LEFT', 'RIGHT', 'DOWN')
+MENU_NAME = ('Begin', 'Load / Continue', 'icon 2', 'icon 3')
+
+
+def menu_cursor(p):
+    """the icon the room menu's cursor is on (0-3), read over one frame; None when no menu is waiting for the pad (no icon pulses)"""
+    icons = [p.h.r32(FILE_MENU + 4 * k) for k in range(4)]
+    ok = all(0x06000000 <= c < 0x060FFFF0 for c in icons)
+    a = [p.h.r32(c + 12) for c in icons] if ok else None
+    p.step()
+    if not ok: return None
+    b = [p.h.r32(c + 12) for c in icons]
+    moving = [k for k in range(4) if a[k] != b[k]]
+    return moving[0] if len(moving) == 1 and all(b[k] == 0xFFFF for k in range(4) if k != moving[0]) else None
+
+
+def menu_choose(p, want, limit=3000):
+    """the room menu's icon `want` confirmed where the cursor is read to be on it: on another icon, want's direction is pressed
+    once and the cursor read again (presses of one direction 30 frames apart: two within 1/3 s would choose, OPT_DOUBLE_PRESS_SELECT).
+    Returns the frame of the confirm, None when the menu never waited for the pad or the cursor never got there"""
+    start, seen = p.r.frame, None
+    while p.r.frame - start < limit:
+        k = menu_cursor(p)
+        if k is None: continue
+        if seen is None:
+            seen = k
+            C.say(f'room menu: the cursor starts on {MENU_NAME[k]} (icon {k}) at frame {p.r.frame}')
+        if k != want:
+            p.tap(MENU_DIR[want], 30)
+            continue
+        p.tap('B', 4)
+        C.say(f'room menu: {MENU_NAME[want]} confirmed at frame {p.r.frame}')
+        return p.r.frame
+    C.say(f'room menu: {MENU_NAME[want]} not reached in {limit} frames (cursor first seen on {seen})')
+    return None
+
+
 def begin_to_list(p, limit=3000):
-    """Begin (the menu's first item): confirm tapped until the list is up. (13 Dec 2026) With OPT_SAVE_UNIFIED in the all-in-one
-    the cursor starts on Load when any save exists: UP (which picks Begin, x032.c's icon menu; nothing in the lines) between the
-    taps"""
+    """Begin chosen on the room's menu (menu_choose: by where the cursor is), then the frames until the Campaign select's list is
+    up; None when not. (13 Dec 2026, bf162d4b) in the all-in-one the cursor starts on Continue when any save exists"""
+    if menu_choose(p, 0, limit) is None: return None
     for f in range(limit):
-        p.step(('B',) if f % 45 in range(0, 4) else ('UP',) if f % 45 in range(20, 24) else ())
         if list_open(p.h): return f
+        p.step()
     return None
 
 
@@ -386,11 +431,13 @@ def run_load(a, case):
     p = Play(a, case, raw=raw)
     if p.boot_to_room() is None: return C.check(False, f'{case}: the room')
     to_menu(p); p.run(60)
-    if case == 'load2':                             # (the cursor starts on Load only when this scenario's, S3's, saves exist: Begin here)
-        p.run(2, ('LEFT',))
-    p.run(40)
+    # (15 Dec 2026) Load (the all-in-one's Continue) chosen where the cursor is read to be (menu_choose): it starts there when
+    # any save is in the memory (bf162d4b), on Begin in builds that count only S3's files (load2's S2 save)
+    f = menu_choose(p, 1)
+    C.check(f is not None, f'{case}: Load / Continue chosen on the room menu (frame {p.r.frame})')
+    if f is None: return False
     p.r.shot('menu_load')
-    p.tap('B', 60)                                  # confirm
+    p.run(56)
     p.r.shot('files')
     lead = None
     # the file list: the first save, confirm until the closing lines show
@@ -425,11 +472,11 @@ def run_s2imp(a):
     raw = open(os.path.join(C.WORK, 'saves', 'mednafen_InternalBackupRAM - Sc1 COMPLETE.bkr'), 'rb').read()
     p = Play(a, 's2imp', raw=raw)
     if p.boot_to_room() is None: return C.check(False, 's2imp: the room')
-    # the memory holds S1's complete record: the menu's cursor is on Load when this scenario's (S3's) saves exist, else Begin
+    # the memory holds S1's complete record: in the all-in-one the menu's cursor starts on Continue (bf162d4b); begin_to_list
+    # reads where it is and moves it to Begin
     to_menu(p)
-    p.run(2, ('LEFT',)) if False else None
     f = begin_to_list(p)
-    C.check(f is not None, 's2imp: Begin opens the list (the cursor on Begin)')
+    C.check(f is not None, 's2imp: Begin opens the list')
     if f is None: return False
     p.run(170)
     p.tap('DOWN', 12); p.run(10); p.tap('B', 4)

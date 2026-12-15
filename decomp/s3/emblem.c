@@ -23,6 +23,37 @@
 #define s1st_fade_wait      CALLF(FN1ST(0x06014090), void, (void))        /* until the fade is over */
 #define s1st_fade_black     CALLF(FN1ST(0x0601423C), void, (s32, s32))    /* (layers, frames) */
 #define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
+#define s1st_sequence       CALLF(FN1ST(0x060141A4), void, (u32, u32))    /* a fade script started (layers, its rows) */
+#define FADE_LEN            MEM16(0x06021940)       /* 1ST's fade: frames in the running step (0: none) */
+#define FADE_SEQ            MEM32(0x06021944)       /*  and its script (0: none) */
+
+/* (the owner's P17, 14 Dec 2026: "We need a fade into the transition emblem, it's a bit sudden at the moment."; then "Can we time
+ * the emblem to fade in at the same rate as the gong buildup? ... We're not straining to save time on the transitions"; on the
+ * review page's round 2, "A2 for emblems, that's perfect.") The fade-in as a script of 1ST's fade job, {V-blanks, r, g, b} rows,
+ * each a straight step of NBG0's colour offset from the last row's value (black, -255, at the start): one script per picture,
+ * EMBLEM_IN (114) V-blanks in all, so the emblem is fully lit on the dong's hit (1.9 s into the tune, which starts with the
+ * fade-in). Julian's orbs: from black evenly to the hit (the page's A, after a 6 V-blank soft start). The Republic coin and the
+ * Imperial shield are plain discs whose bright parts show at once on an even fade (the owner: "Republic and Imperial appear in
+ * full too early ... They need to have a slower bloom"): their scripts make the share of the picture that is visible (a dot's
+ * level above 12) grow as the orbs' does along theirs, then rise evenly to 0 over the last fifth (the page's A2; made by
+ * Work/runs/emblem_fade/scripts/schedules2.py from the approved 320 x 224 pictures, fitted to within 3 offset steps) */
+#define FADE_ROWS_END       -1, 1, 0, 0
+static const s16 fade_in_republic[] = {
+    6, -171, -171, -171,   16, -123, -123, -123,   14, -92, -92, -92,   23, -63, -63, -63,   38, -27, -27, -27,   17, 0, 0, 0,
+    FADE_ROWS_END
+};
+static const s16 fade_in_imperial[] = {
+    7, -186, -186, -186,   8, -163, -163, -163,   21, -121, -121, -121,   19, -92, -92, -92,   20, -61, -61, -61,
+    20, -35, -35, -35,   19, 0, 0, 0,   FADE_ROWS_END
+};
+static const s16 fade_in_orbs[] = {
+    6, -142, -142, -142,   9, -106, -106, -106,   17, -73, -73, -73,   34, -36, -36, -36,   48, 0, 0, 0,   FADE_ROWS_END
+};
+_Static_assert(6 + 16 + 14 + 23 + 38 + 17 == EMBLEM_IN, "the Republic coin's fade-in ends on the hit");
+_Static_assert(7 + 8 + 21 + 19 + 20 + 20 + 19 == EMBLEM_IN, "the Imperial shield's fade-in ends on the hit");
+_Static_assert(6 + 9 + 17 + 34 + 48 == EMBLEM_IN, "the orbs' fade-in ends on the hit");
+/* by the picture's number in the file (emblem_build.py PICTURES: republic, imperial, orbs) */
+static const s16 *const fade_in_rows[EMBLEM_BANKS] = { fade_in_republic, fade_in_imperial, fade_in_orbs };
 #define FRAMES              MEM32(0x060214CC)       /* 1ST's V-blank count */
 #define PAD_HOLD            MEM16(0x060214AC)       /* the buttons held (the chapter banner's skip test) */
 #define LOAD_SLOTS          ((const u32 *)0x060237E4)                     /* 1ST's 8 load slots: {file id, sectors left,
@@ -209,7 +240,10 @@ static void tune(const EmblemTable *t)
     sf3_pc_emblem_tune = 1;
     if (send(CMD_SONG, 0, 3, 0, 3)) sf3_pc_emblem_tune = 0;
 #else
-    send(CMD_SONG, 0, 3, 0, 3);
+    if (!send(CMD_SONG, 0, 3, 0, 3)) {                          /* (EM14 A: 1ST's pump fades it if the next music comes first) */
+        EMBLEM_RING = FRAMES + t->tune_frames;
+        EMBLEM_FADE_AT = 0;
+    }
 #endif
     send(CMD_VOLUME, 0, EMBLEM_VOLUME, 0, 0);
     SND_TONE = (u32)-1;
@@ -236,8 +270,9 @@ void emb_main(u32 bank)
 #endif
     if (snd) tune(t);
     t0 = FRAMES;
-    s1st_fade_in(EMBLEM_FADE_MODE, EMBLEM_IN);
-    s1st_fade_wait();                                           /* (EM4 A: no button until the fade-in is over) */
+    s1st_sequence(EMBLEM_FADE_MODE, (u32)fade_in_rows[k]);      /* (the PC's big emblem follows NBG0's colour offset) */
+    while ((FADE_SEQ || FADE_LEN) && FRAMES - t0 < EMBLEM_LIT)  /* (EM4 A: no button until the fade-in is over) */
+        s1st_frame_wait(1);
     while (FRAMES - t0 < EMBLEM_LIT && !(skip = PAD_HOLD)) s1st_frame_wait(1);
     s1st_fade_black(EMBLEM_FADE_MODE, EMBLEM_OUT);
     s1st_fade_wait();

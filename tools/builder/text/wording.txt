@@ -315,6 +315,9 @@ item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Tempe
 item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used. Orichalcum items are listed only from Scenario 3's chapter 5 on.\n\nTemper (the Repair icon): any weapon the shops sell can be tempered for three quarters of its purchase price. A tempered weapon is one weapon rank higher (C becomes B, B becomes A, A becomes S). Its icon has a sparkle at the top left on every screen that shows it (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the blacksmith and battle preparation), and its name keeps the usual colour. The worn items' "E" mark is gone from the status screens and from the item lists of the shops, the churches, headquarters and the blacksmith (the sparkle takes its place at the top left). Rank S, which no weapon had, now adds 6, 12 or 21 attack at weapon levels 1, 2 and 3. A tempered weapon sells for one and a half times the standard sale price. It can be given to another member of the force and keeps its temper; put into storage at headquarters it asks "It will lose some edge in storage, is that okay?" and, if you agree, goes in as an ordinary weapon. This is a quick version with no balancing yet: it needs fine-tuning later.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does. It is offered once for each visit to the room: if you say no, leave and come back for another. What it draws from depends on the story: the Large and Small Mithril items up to chapter 5, then the Orichalcum and Dark Matter items from chapter 6. Every craftable item of those two materials is equally likely. The item is handed to a member of the force at once. So far the gamble is in the Scenario 3 blacksmiths: the Scenario 1 and 2 blacksmiths keep their old talk.
 item.blacksmith.name	Blacksmith
 item.blacksmith.summary	A four-choice blacksmith (Craft, Reforge, Request, Temper) and a gamble behind his counter.
+item.bookcase-sections.description	The HQ bookcase (the Biographical Encyclopedia) sorts its records into 11 tabs instead of the original's: Heroes, Nobility, Synbios Army, Republican Army, Medion Army, Imperial Army, Julian Army, Others, Beasts, Vandals and Unknown. Each tab shows a one-letter label (H, N, S, R, M, I, J, O, B, V, ?) and the tab cursor is wider to frame it.\n\nWith Universal Bookcase on, each tab is in alphabetical order; without it, the records keep the order of the new list. The records are the ones your Scenario 3 disc has; who appears still follows the story, as before. Scenario 2's HQ shows Scenario 2's own records in the same tabs, each where the same person is in the list.
+item.bookcase-sections.name	Expanded Bookcase
+item.bookcase-sections.summary	The HQ bookcase in 11 tabs: heroes, nobility, each army, others, beasts, Vandals and the unknown.
 item.campaign-s1.changes	Adds Scenario 1's story
 item.campaign-s1.description	Every town, battle and scene of Scenario 1, read from your Scenario 1 disc and played on the rebuilt Scenario 3 engine.
 item.campaign-s1.name	Scenario 1 campaign
@@ -1103,10 +1106,10 @@ item.ramcart-cache.changes	Files read twice come from the 4 MB RAM cartridge the
 item.ramcart-cache.description	The game re-reads the same files from the disc over and over: the battle map after every combat (about 400 KB, the biggest part of the black screen when a combat ends), the combat scene's stage, units and attack files, the leader's sprites and the item pictures at every scene change. With this tweak, and only when a 4 MB RAM cartridge is detected at the start, every file the game reads into memory is also copied into the cartridge (3.5 MB, the oldest files making room for new ones), and each later read of it is a copy from the cartridge. The first combat of a battle is as slow as before; the following ones are shorter, by an estimated one to two seconds each. Nothing else changes, songs start at the same points; the changed timing can make random outcomes differ. With no cartridge, or a 1 MB one, the game plays exactly as without this tweak. The cartridge must be in the console (in an emulator: the 4 MB RAM cartridge option on). The cartridge set-up is written from Sega's documentation but has not been tried on a real Saturn.
 item.ramcart-cache.name	Faster loads with the RAM cartridge (4MB only)
 item.ramcart-cache.summary	With the 4 MB RAM cartridge in the console, files the game has read once are kept in it and read again from there instead of the disc. Without the cartridge it does nothing.
-item.remove-slowdown.description	Removes slowdown from the game, keeping it at 30 FPS.
+item.remove-slowdown.description	Makes parts of the battle code faster, so battles slow down less often. The changed code gives the same results as the original code: the map blocks rebuilt when the camera moves, the search for how far a unit can move, the lists of units and the search for free texture memory. It does not raise the frame rate. It does not remove all slowdown: some battles still slow down at times, for example the waterfall, train and docks battles.
 item.remove-slowdown.name	Remove Slowdown
 item.remove-slowdown.notes	On real hardware this depends on measurement, and it may become emulator-only.
-item.remove-slowdown.summary	Removes slowdown from the game, keeping it at 30 FPS.
+item.remove-slowdown.summary	Makes parts of the battle code faster, so battles slow down less often. Some slowdown remains.
 item.remove-slowdown.target_notes.cart	On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.
 item.remove-slowdown.target_notes.none	On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.
 item.rename-characters.changes	Scenario 3's room text bank (X5DREAM) holds each character's name, which a new game copies into the character's record: the builder writes your names there\nNo line of dialogue is edited: the game prints names from the records\nLeaving a name as it is changes nothing in the build
@@ -1147,6 +1150,9 @@ item.s1s2-combat-voices.changes	The monster numbers of Scenario 3 stop speaking 
 item.s1s2-combat-voices.description	In Scenario 3 four monsters (the White Dragon, Edmund, Marky and Produn) speak with a party member's voice and are drawn with that member's model. In Scenario 1 and 2 those monster numbers are other monsters. The scenario's own list applies: Scenario 2 only Produn; Scenario 1 only Spiriel, with her own voice; the other monsters of those numbers are silent. Scenario 3 and the Premium Disc are unchanged.
 item.s1s2-combat-voices.name	Combat voices of S1 and S2
 item.s1s2-combat-voices.summary	Only the right monsters speak in S1 and S2 battles.
+item.s2-bookcase-fix.changes	Scenario 2's HQ bookcase shows Scenario 2's own records again
+item.s2-bookcase-fix.description	Scenario 2's HQ bookcase ran on the Scenario 3 engine with the wrong table and text: its tabs, labels and records showed item names and descriptions instead of Scenario 2's records. This is a fault of the port, not of the original game. The fix builds Scenario 2's own record table, text and NPC portraits from your Scenario 2 disc, so the bookcase shows the same records, in the same sections, as the original Scenario 2. With Expanded Bookcase on, they go in its 11 tabs instead, each where the same person is in Scenario 3's list.\n\nCharacters' portraits use the same artwork as the rest of the game's screens.
+item.s2-bookcase-fix.name	Scenario 2 HQ bookcase
 item.save-dir-room-fix.changes	A memory with more than 20 saves lists 20 of them, without overwriting other menu data
 item.save-dir-room-fix.description	The file menu asks the backup library for 99 directory entries but has room for 20 (X032 0x06088544), so with more than 20 matching files on one memory it writes over other menu data. The fix asks for 20 and lists 20 at most per memory.
 item.save-dir-room-fix.name	Save list room
@@ -1345,6 +1351,10 @@ item.titan-arms-fix.description	Scenario 1's Titan tests its arms' thresholds so
 item.titan-arms-fix.name	Titan's arms
 item.titan-arms-fix.notes	Built into the Scenario 1 port: its Titan code (x013_after_hit, part of the scenario banks) already breaks the arms at 5000 and 4000 HP or less, so exactly 5000 or 4000 counts. Nothing to turn on (checked 15 Nov 2026); keep it so if that code is rewritten.
 item.titan-arms-fix.summary	Titan's arms can be destroyed when their HP is exactly 5000 or 4000.
+item.title-column-fix.changes	The title picture's first column has the colours of its second column (on the title screen and in the Campaign select's Scenario 3 picture)
+item.title-column-fix.description	Scenario 3's title picture has a pale purple first column on every row (it is in the picture's own data, so a Saturn draws it too; on a TV it usually sits outside the visible area). When your image is built, the picture's first column takes the colours of the column next to it, so the line is gone and the rest of the picture is unchanged. The picture is read from your own disc. The Campaign select's Scenario 3 picture is made from the mended copy, so its edge is mended too. Scenario 1's and Scenario 2's own title pictures do not have the line and are left as they are.
+item.title-column-fix.name	Title screen column
+item.title-column-fix.summary	The "Press Start" title screen no longer has a purple line down its left side.
 item.title-screen-art.description	New title screen art for builds with more than one campaign. The design comes later.
 item.title-screen-art.name	Title screen art
 item.title-screen-art.summary	New title screen art for the collection. Placeholder.
@@ -1557,6 +1567,10 @@ item.widescreen.setting.windows.choice.original	Original width
 item.widescreen.setting.windows.help	Narrowed keeps windows, text and portraits in shape on a 16:9 screen. At picture width 320 only.
 item.widescreen.setting.windows.label	Menus and windows
 item.widescreen.summary	A wider picture for 16:9 screens.
+item.window-sound-repeat-fix.changes	A window sound already waiting to play is not added again
+item.window-sound-repeat-fix.description	Every window that opens or closes asks for the window sound. Leaving a status page closes six windows and opens six, so the original game asked for it twelve times and played it four times, a thirtieth of a second apart (leaving the member list played it eight times). A window sound is no longer asked for again while one is still waiting to play, so each group of windows plays it once. Every other sound plays as before.
+item.window-sound-repeat-fix.name	Window sound repeat
+item.window-sound-repeat-fix.summary	Leaving a status page, the member list or the menu no longer plays the window sound several times in a row.
 item.x014-poly-limit-fix.description	The combat engine numbers a model's shaded polygons up to 512 but let the 513th and later still write a colour record, which for the defending side lands on the start of the model's part list. The fix stops the numbering at the same point as the twin module, so a model over 512 polygons opens; its polygons past 512 may shade wrongly. The discs' own models are all under 512; it matters for new or modded models.
 item.x014-poly-limit-fix.name	Combat model over 512 polygons
 item.x014-poly-limit-fix.summary	A combat model with more than 512 shaded polygons no longer crashes the battle as it opens.
@@ -1624,6 +1638,7 @@ msg.build.banks.scenes	Compiling {scenario}'s scene files with your {changes} on
 msg.build.banks.scenes_built	{count} {scenario} scene files compiled.
 msg.build.banks.scenes_cached	{scenario}'s scene files were compiled before with these same choices: reused.
 msg.build.banks.step_failed	The build stopped while {step}. The lines above say where.
+msg.build.bookcase_sections_failed	Couldn't read the HQ bookcase's records for Expanded Bookcase from your discs ({why}). Check your Scenario 3 disc is the original, or turn off Expanded Bookcase.
 msg.build.building_output_name_from_game	Building {output_name} from {game}.
 msg.build.building_the_sound_driver_with_count	Building the sound driver with {count} fixes on.
 msg.build.building_the_sound_driver_with_count_one	Building the sound driver with {count} fix on.
@@ -2345,6 +2360,7 @@ ui.config.row.bind_kb.label	Keyboard Bindings
 ui.config.row.bind_pad.help	Remap the controller.
 ui.config.row.bind_pad.label	Controller Bindings
 ui.config.row.blacksmith.help	A four-choice blacksmith (Craft, Reforge, Request, Temper) and a gamble behind his counter.
+ui.config.row.bookcase-sections.help	Sorts the HQ bookcase's records into 11 tabs: heroes, nobility, each army, others, beasts, Vandals and the unknown.
 ui.config.row.bright_s1.help	Scenario 1 default window brightness.
 ui.config.row.bright_s1.label	Scenario 1 Brightness
 ui.config.row.bright_s2.help	Scenario 2 default window brightness.
@@ -2433,7 +2449,7 @@ ui.config.row.magic_range.help	Shows a caster's spell reach.
 ui.config.row.menu-text-pause.choice.0	Off
 ui.config.row.menu-text-pause.choice.1	Story
 ui.config.row.menu-text-pause.choice.2	On
-ui.config.row.menu-text-pause.help	Adjust the small pause before auto-advancing text. With Off and Instant together, the text goes by very fast.
+ui.config.row.menu-text-pause.help	The short pauses the writers put inside messages. On keeps them as the original, Story keeps them only in cutscenes, Off removes them. A finished page still waits for your button. With Off and Instant together, the text goes by very fast.
 ui.config.row.mesh.help	Draws the mesh pattern as true blending.
 ui.config.row.mesh.label	Mesh as Transparency
 ui.config.row.mouse.help	Click tiles and menu rows.
@@ -2532,7 +2548,7 @@ ui.config.row.trans_s2.label	Scenario 2 Transparency
 ui.config.row.trans_s3.help	Scenario 3 default window transparency.
 ui.config.row.trans_s3.label	Scenario 3 Transparency
 ui.config.row.turn_strip.help	Shows who acts next.
-ui.config.row.voice_lang.help	Which voice clips play first. The same choice as on the first step.
+ui.config.row.voice_lang.help	Which voice clips play first. The same choice as on the first step. It is kept with your choices; the build does nothing with it yet (used when voice handling is built).
 ui.config.row.voice_lang.label	Voice language priority
 ui.config.row.voice_lang.more	Japanese or English: that language first, the other where a clip is missing. Japanese Only: units with no Japanese clip are silent. Random: each character gets one of the two.
 ui.config.row.vol_battle.help	Volume of the battle sounds: the battle map's and the combat scenes' effects.
@@ -2652,6 +2668,7 @@ ui.link.not_set	Not set
 ui.link.not_used_by_name	Not used by {name}
 ui.link.output_folder	Output folder
 ui.link.pc	PC
+ui.link.pd_later_pc	Not installed yet
 ui.link.pd_optional_pc	The Premium Disc is not installed on PC yet: it joins the install later. Linking it now does no harm.
 ui.link.planned_you_can_plan_with_it	Planned: you can plan with it, but it can't be built yet.
 ui.link.right	Right
@@ -2660,7 +2677,7 @@ ui.link.select_a_template	Select a template
 ui.link.show_the_work_folder	Show the work folder
 ui.link.the_builder_reads_the_game_from	The builder reads the game from your own discs; nothing from Sega comes with it. Each slot takes the original disc or the translation's English image of it.
 ui.link.the_builder_s_own_files_your	The builder's own files: your settings, your mods and the cache of what it has already rebuilt. Where it lives depends on how the builder was started, so it is shown, not changed here.
-ui.link.the_chosen_language_is_used_a	The chosen language is used; a clip missing in it falls back to the other. Used when voice handling is built.
+ui.link.the_chosen_language_is_used_a	It is kept with your choices; the build does nothing with it yet. When voice handling is built, the chosen language plays first and a clip missing in it falls back to the other.
 ui.link.the_english_text_comes_from_the	The English text comes from the translation patch folder.
 ui.link.the_finished_cue_and_bin_tracks	The finished .cue and .bin tracks go here.
 ui.link.the_image_is_named_output_name	The image is named "{output_name}" (a .cue and its .bin tracks).

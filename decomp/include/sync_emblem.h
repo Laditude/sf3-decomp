@@ -1,6 +1,7 @@
 /* The Synchronology's switch emblem (OPT_SYNC_EMBLEM; the owner's design and answers EM1-EM10 of 13 Dec 2026; the research
  * Work/runs/agents/2026-12-13_emblem.md and 2026-12-13_emblem2.md, the build log 2026-12-13_emblem_build.md). At every switch
- * of the Synchronology into another scenario's bank, X002's main loop shows the emblem of the force switched TO, with a 'dong':
+ * of the Synchronology into another scenario's bank (but two: the owner, 14 Dec 2026, P16, below), X002's main loop shows the
+ * emblem of the force switched TO, with a 'dong':
  * bank 1 (Scenario 1, Synbios) the Republic's clover coin, bank 2 (Scenario 2, Medion) the Imperial triangle shield, bank 0
  * (Scenario 3, Julian) the three orbs. Also at the cut's start (EM5 A: the portal from S3's Gabriel's room into S2's new game,
  * before S2's "Chapter 1" banner), which is a move into another bank in the Synchronology's mode as well. A switch next to a
@@ -33,7 +34,8 @@
  * 0x05), written straight into the driver's command queue as 1ST's sound library writes them (1st_sound.c: the library's
  * functions are not kept at their addresses in the relinked 1ST, so the overlay cannot call them). 1ST's state then says that
  * no music group is in (its current id -1, the loaded group and TON none): the next scene's song reads its own TON and SEQ
- * again, stopping slot 0 first (where the dong ends if it still rings), and is never taken for "the same id". No 1ST table
+ * again, stopping slot 0 first (where the dong ends if it still rings: on the Saturn faded first, EM14 A, EMBLEM_RING
+ * below), and is never taken for "the same id". No 1ST table
  * or music id is added. Only the Mute setting silences it (EM6 A: it is not a voice; Mute sets the driver's master volume 0).
  * The PC reads files at once, so the next scene's song would cut the tune as the emblem goes: there the overlay keeps the
  * black until the tune is SONG_RING frames from its end (unless a button ended the emblem), then lets it go as 1ST lets a
@@ -49,8 +51,13 @@
  * the program's variable sf3_pc_emblem_show (the picture + 1, 0 none); SF3PC's window draws the large picture over the frame
  * with NBG0's colour offset of that frame, so it fades with the 320 x 224 one beneath it.
  *
- * Timing (the owner, 13 Dec 2026): 0.25 s in, lit until 2.0 s from the start, 0.5 s out (the dong's impact at 1.88 s lands
- * while the emblem is fully lit); any button, pressed or held, ends it from 0.25 s (EM4 A, as the chapter banner: the PAD's held
+ * Not shown (the owner, 14 Dec 2026, P16: "we don't need one for showing Medion on the pier, and having a transition fadeout
+ * during the Synbios/Medion conversation ruins the flow"): at the cut's start (EM5 A reversed) and at the meeting's switch
+ * (SYNC_CUT_S1_MEETING); those two are ordinary scene changes again (x002_main's test).
+ * Timing (the owner, 13 Dec 2026; P17 of 14 Dec, "a bit sudden"; since 15 Dec the owner's A2, "We're not straining to save time on
+ * the transitions"): the fade in over the dong's build-up, 1.9 s, fully lit on its impact (1.88 s), a script per picture so each
+ * blooms at the same pace (emblem.c fade_in_rows); lit while it rings, until 3.3 s from the start; 0.5 s out, ending with its tail
+ * at 3.8 s. Any button, pressed or held, ends it from the fade-in's end, 1.9 s (EM4 A, as the chapter banner: the PAD's held
  * word, checked once the fade-in is over, so no fade is restarted mid-way). Counted in V-blanks (1ST's frame counter). */
 #ifndef SYNC_EMBLEM_H
 #define SYNC_EMBLEM_H
@@ -81,15 +88,34 @@
 #define EMBLEM_CRAM         (0x25F00000 + 2 * 0x100 * EMBLEM_PALETTE)
 #define EMBLEM_FADE_MODE    115             /* the layers the fades act on (X002's own fades: 0x73) */
 
-#define EMBLEM_IN           15              /* V-blanks: the fade in (0.25 s), with the dong */
-#define EMBLEM_LIT          120             /* lit until this many V-blanks from the fade-in's start (2.0 s) */
-#define EMBLEM_OUT          30              /* the fade out (0.5 s) */
+#define EMBLEM_IN           114             /* V-blanks: the fade in, with the dong, fully lit on its hit (1.9 s; P17, the owner's A2 of 15 Dec 2026: a script per picture, emblem.c fade_in_rows) */
+#define EMBLEM_LIT          198             /* lit until this many V-blanks from the fade-in's start (3.3 s: while the dong rings) */
+#define EMBLEM_OUT          30              /* the fade out (0.5 s), ending with the dong's tail (3.8 s) */
 
 #define EMBLEM_TON_AT       0x25A70800      /* tone bank 2 (SOUND.ENV's area map; 1ST's TON loads) */
 #define EMBLEM_TON_MAX      0xB800
 #define EMBLEM_SEQ_AT       0x25A6A800      /* SEQ bank 3 (a group's SEQ) */
 #define EMBLEM_SEQ_MAX      0x6000
 #define EMBLEM_VOLUME       127             /* slot 0's volume for the tune (the effects' level: the clip keeps the film's level) */
+
+/* The Saturn (the owner, 14 Dec 2026, EM14 A: "Fade the dong out over about 0.3 s first"): when the next scene's music would
+ * stop slot 0 while the dong still rings there (at switch 3, into S1's scene 6, the scene's song 0x1F came 3 V-blanks after
+ * the emblem, 85 V-blanks before the dong's end, and its SEQ read stopped slot 0), 1ST's pump takes the request at once but
+ * leaves slot 0 to the fade (1st.c emb_rings, emb_fade): slot 0's level lowered from EMBLEM_VOLUME to 1 over EMBLEM_FADE
+ * V-blanks (driver command 0x05 with no rate, the level set at once at each of the pump's frames: 0.375 dB a level step, 47 dB
+ * in all), then slot 0 stopped. The song's read is queued at the request, in its place before the scene's later reads, and
+ * the load job starts no read during the fade (1st.c emb_holds, at most EMBLEM_HOLD V-blanks), so the dong's banks are not
+ * read over while it rings: the music starts about EMBLEM_FADE V-blanks later than it would have, the scene's reads as much.
+ * A song with no read (it would start at once) waits in the music queue for the fade's end. A switch whose dong has ended
+ * before the next music is unchanged. The state, in sound RAM's area-list room after Unbroken
+ * Music's (1st.c UM_STATE 0xA4F0, UM_GROUP 0xA4F2; zero in every state, read by nothing else, cleared at the start-up):
+ * EMBLEM_RING the V-blank count (1ST's 0x060214CC) at which the dong ends, set by the overlay as it queues the tune's start
+ * (0 none), and EMBLEM_FADE_AT the fade's first V-blank (0 none). Not the PC: it keeps its black wait (EM12 A). */
+#define EMBLEM_RING         MEM32(0x25A0A4F4)
+#define EMBLEM_FADE_AT      MEM32(0x25A0A4F8)
+#define EMBLEM_FADE         18              /* V-blanks: the fade (0.3 s) */
+#define EMBLEM_HOLD         (EMBLEM_FADE + 4)   /* V-blanks: the load job's longest wait from the fade's start (the pump
+                                                 * stops slot 0 at EMBLEM_FADE; two of its frames to spare) */
 
 typedef struct {
     u32 magic;                              /* EMBLEM_MAGIC */

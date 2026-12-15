@@ -30,8 +30,9 @@ scene's message counter (its next line, not shown) and the campaign's cut mark a
 a message (X022's skip flag 0x06023AF8 above 0) and is shown again, the message it is shown from must be the last cut's
 `first` (a report table, a screenshot 90 frames on). A cut with one half (27 Nov 2026, the switching point: `next` alone,
 the leaving scene's own end after its cut line; `first` alone, the entering scene's skip) has no mark: an out half alone
-checks the mark untouched. After every switch the first line shown (the message counter's first change with no skip
-running) is logged and tabled. A switch with target "scene" goes to that set place. --kill-first
+checks the mark untouched. A line cut runs only from its scene's own event: with no --event the run takes DEFAULT_EVENTS
+(15 Dec 2026; the steps for the 53-switch table), so a plain run from power-on plays the cuts. After every switch the
+first line shown (the message counter's first change with no skip running) is logged and tabled. A switch with target "scene" goes to that set place. --kill-first
 BANK:ROW:ID,ID (SYNTHETIC, as every forced win): that battle's first forced win drops those units alone once they all
 stand (a battle's bosses: the rest is the game's own), logging when every other enemy has fallen by the game's rules.
 
@@ -95,6 +96,31 @@ SPLIT_D = [0x01, 0x45, 0x47, 0x74, 0x75, 0x76, 0x77, 0x7C, 0x7D, 0x7E, 0x80, 0x8
            0x9A] + list(range(0x9B, 0xB0))                   # splitbtl.c SPLIT_D: the 41 record bytes a record keeps
 # --split-aids (SYNTHETIC): (bank, battle row, the cut its switch makes) -> what moves the battle to the cut
 SPLIT_AIDS = {(1, 20, 'S1_FLANKED'): 'cell', (1, 20, 'S1_BRIDGE'): 0x282, (2, 16, 'S2_PARTC'): 'parts'}
+# (15 Dec 2026, r6sync) the --event steps a run takes when it is given none (--no-default-events: none). A line cut switch is
+# made by the leaving scene's own code at its cut line, inside the scene's own event: the guide's forced move out of that
+# scene skips the event, and the cut's checks fail by construction (S1_MEETING, switch 2: next line 0x9b0, mark 0, flag 0x432
+# clear; the nightly 26 Nov, sy8_proof 30 Nov, r12_sync 13 Dec, r6runs' sync7 14 Dec, r6chk2's runs 15 Dec). These are the
+# steps of the run that took the 53-switch table (data/sync/phase1_switches.json, 13 Dec 2026) through switches 2-16
+# (flow2_sr12e, D:\SF3PC\scratch\r4\r12\sr12c.sh) and, last, the nightly's Lookover Tower exit (tools/nightly.py, 27 Nov).
+# Each is taken once, in this order, at the first player control in that bank's scene (--event); each with the switch it
+# leads to: a run --from a state with --done N takes only those of the switches after N (switch 10's chain would otherwise
+# send a run from switch 10 or later, at Balsamo for switch 12's well, back through the inn)
+DEFAULT_EVENTS = [
+    (1, '2:47:exit:2'),                                      # S2 47's own exit to 48 (the guide's move otherwise)
+    (2, '1:43:cell:2'),                                      # West Saraband's cell 2, the meeting (X1SARA3 f_0605E17C):
+                                                             # its S1_MEETING cut leaves at the start
+    (3, '2:49:cell:12'),                                     # the Imperial HQ's door, Campbell's 0x8FD
+    (4, '1:51:exit:1'),                                      # central Saraband to East Saraband (52.3)
+    (6, '1:52:exit:2'), (6, '1:53:exit:1'),                  # into the Republic's command building (53.1, the council on
+                                                             # entering) and out through exit 1 (52.1)
+    (8, '1:54:exit:2'),                                      # the Docking Pier's exit to battle B3
+    (9, '2:56:exit:1'),                                      # the Imperial HQ's exit after the generals
+    (10, '1:61:cell:2'), (10, '1:61:exit:1'), (10, '1:58:exit:4'),   # Balsamo's chain: the inn's cell 2 (the high priests),
+    (10, '1:61:cell:2'), (10, '1:61:exit:1'), (10, '1:58:exit:2'),   # out, back in, cell 2 again (0x402), out, the building
+    (10, '1:59:exit:2'), (10, '1:58:cell:15'),                       # under the roof, the roof's cell 15 (S1_OBRIGHT)
+    (12, '1:58:exit:6'),                                     # Balsamo's well (9.1)
+    (39, '1:134:exit:3'),                                    # Lookover Tower's exit 3 (the Great Wall)
+]
 
 
 def campaign_addr(path):
@@ -213,7 +239,9 @@ def main():
     ap.add_argument('--event', action='append', default=[], metavar='BANK:SCENE:cell|exit:N', help='with the player in '
                     'control in that bank\'s scene, before the guide\'s moves: the scene\'s own step-on event of cell N '
                     '(the leader\'s region word 0) or its exit N (word 1), once each, in the order given (the game\'s own '
-                    'cutscene and exit instead of a forced move)')
+                    'cutscene and exit instead of a forced move); with none given, DEFAULT_EVENTS')
+    ap.add_argument('--no-default-events', action='store_true', help='(15 Dec 2026) with no --event, no steps either (every '
+                    'switch by the guide\'s forced moves: a line cut switch then fails its checks, its scene\'s event never ran)')
     ap.add_argument('--kill-first', action='append', default=[], metavar='BANK:ROW:ID,ID', help='SYNTHETIC like every forced '
                     'win: in that bank\'s battle row the first forced win drops those units alone (a battle\'s bosses: what '
                     'the game does when they are down is then its own), the later ones every enemy')
@@ -315,8 +343,13 @@ def main():
         o = offsets(st); ad, n = o[('SH2-M', 'PC')]
         return struct.unpack_from('<I', st, ad)[0]
 
-    events = [[int(b), int(s), k, int(n), False] for b, s, k, n in (e.split(':') for e in a.event)]
+    ev_given = a.event or ([] if a.no_default_events else [e for n, e in DEFAULT_EVENTS if n > (a.done if a.start else 0)])
+    events = [[int(b), int(s), k, int(n), False] for b, s, k, n in (e.split(':') for e in ev_given)]
     if any(e[2] not in ('cell', 'exit') for e in events): sys.exit('--event: BANK:SCENE:cell|exit:N')
+    if not a.event:
+        say('# --event: ' + ('none (--no-default-events)' if a.no_default_events else
+                             f'DEFAULT_EVENTS ({len(events)} steps' + (f', those after switch {a.done}' if a.start else '')
+                             + ': ' + ' '.join(ev_given) + ')'))
     known = stiles() if a.cards else {}
     cards, card_up, card_shot, card_more, card_rise = [], [False], [None], [], [0]          # (frame, bank, scene, [(disc, n)]); flag 0x113 last frame
     if a.cards: say(f'# --cards: {len(known)} stiles of {sorted({k[0] for k in known})} STTL1.SPR')
@@ -897,6 +930,13 @@ def main():
                 f'{sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
                 f'{how_sw}: ' + ('all checks ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad)))
             if bad and first_fail[0] is None: first_fail[0] = f'switch {k + 1}: ' + bad[0][0]
+            if bad and sw.get('cut', {}).get('next') and not sw.get('hold') and how_sw.startswith('forced move'):
+                # (15 Dec 2026) the guide, not the scene, made the move: the cut's code never ran (no --event for its scene)
+                note = (f'the guide forced the move out of scene {sw["from"]}: the cut {sw["cut"]["name"]} is made by that '
+                        f'scene\'s own event, which never ran (no --event step for bank {sw["bank_out"]} scene {sw["from"]}: '
+                        'see DEFAULT_EVENTS)')
+                say(f'# note: {note}')
+                if first_fail[0].startswith(f'switch {k + 1}: '): first_fail[0] += f' ({note})'
             # (27 Nov 2026) the fallback: the chain goes on after it; the retry switch: the group's first is still the next
             if sw.get('key') != 'retry': done = k + 1
             last_switch_f = f
