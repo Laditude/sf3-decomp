@@ -4014,7 +4014,10 @@ The 13 after them (0x0607B548-0x0607C454) are X027's own.
   (`data/text/shared_lines.csv` bs_craft / bs_reforge / bs_temper / bs_request, switch BLACKSMITH) at the weapon-type names 0x81D-0x820 (types 2-5, "?" in every
   bank: no item has them). **Reforge** (`BS_REFORGE` 0x0607E4D0): `x027_bs_crafted` (HELPER 0x0607891C) is the reverse lookup of MATERIALS (each of the 113
   craftable items is in exactly one row: the row's key = the material); the slot picker's mode 4 calls `x027_usable`, which with BS_REFORGE 1 answers 2 for a
-  crafted item (0 when cursed or locked in the hands) and `x027_material` the same, so only crafted items are chosen; `x027_forge` takes the material
+  crafted item (0 when broken, item word bit 14, or cursed or locked in the hands: the owner's BS2); a confirm on a slot it greys sets BS_REFORGE 4
+  (`BS_REFUSED`, in `x027_slot_pick`, which has the whole word), which `x027_material` answers with 0 (and BS_REFORGE 1 again), so `x027_new_order`
+  says +3 and asks for a member again (15 Dec 2026, R6: before it, `x027_new_order` passed only the kind, `word & 0x1FF`, and `x027_material`
+  tested only "crafted", so a greyed broken weapon, or a cursed one worn, was taken when confirmed); `x027_forge` takes the material
   `x027_bs_crafted(item)`, sets BS_REFORGE 2 (x027_material is then the plain table lookup again, which `x027_choose` calls first), asks `x027_choose(material)`
   for the weapon and its price (the row's crafting price) and adds PRICE(material) / 4 (item row +0, u16: Large Mithril 2,000 -> 500). **Request**
   (`x027_bs_request`, HELPER 0x0607900C): the member (+13, `x027_member_pick` mode 4), the list = every weapon of every MATERIALS row with `x002_can_equip(who,
