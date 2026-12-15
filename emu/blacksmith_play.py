@@ -13,7 +13,9 @@ Cases (each from the same loaded state, written to OUT/loaded.state):
            order made (flag bytes 0x600/0x610), the gold taken = the row's price, the material gone
   reforge  Reforge: a crafted weapon in a bag slot (the save's own, else SYNTHETIC), the order made, the gold taken = the row's crafting price + 1/4 of
            the material's purchase price, the weapon gone
-  request  Request: the list (BS_LIST / BS_PRICE) against the model (every craftable item the leader can equip, price + 1/2 the material's), the first
+  reforge_broken  Reforge refuses a broken crafted weapon (item word bit 14; the save's own, else SYNTHETIC): +3, the member list again, nothing
+           paid or ordered, the word kept (15 Dec 2026, the owner's BS2)
+  request Request: the list (BS_LIST / BS_PRICE) against the model (every craftable item the leader can equip, price + 1/2 the material's), the first
            item bought, the gold taken, the item in a bag
 Exit 1 when a check fails."""
 import os, sys, struct, argparse
@@ -379,6 +381,46 @@ class BS(RP.Run):
             self.check(order in [w for w, _ in exp[2]], f'Reforge: the order {order:#x} is one of the row weapons {[hex(w) for w, _ in exp[2]]}')
         self.check(item not in [x & 0x1FF for x in self.items(holder)] or [x & 0x1FF for x in n0].count(item) > 1, f'Reforge: the crafted weapon {item:#x} left the holder items {[hex(x) for x in n0]} -> {[hex(x) for x in self.items(holder)]}')
         self.after_order('Reforge', order)
+
+    def case_reforge_broken(self, a, lead):
+        """(15 Dec 2026, R6) Reforge refuses a broken weapon (the owner's BS2: "broken no (must be repaired)"): a crafted weapon in a bag slot with the
+        broken bit (item word bit 14; the save's own, else SYNTHETIC: the bit set on the save's crafted weapon) picked: refused with the not-a-material
+        line (+3) and the member list again (picking the member brings the slot picker, not the price question); no gold taken, no order, the word kept"""
+        h, rows = self.h, self.table()
+        crafted = {w for _, _, ws, _ in rows for w, _ in ws}
+        act = self.members_from_force()
+        src = next(((u, k, x) for u in act for k, x in enumerate(self.items(u)) if k >= 2 and (x & 0x1FF) in crafted and x & 0x4000), None)
+        if not src:
+            src = next(((u, k, x) for u in act for k, x in enumerate(self.items(u)) if k >= 2 and (x & 0x1FF) in crafted), None)
+            if not src: return self.check(False, 'Reforge broken: no member holds a crafted weapon in the bag')
+            u, k, x = src
+            self.set_item(u, k, x | 0x4000)
+            self.say(f'SYNTHETIC: the broken bit (0x4000) set on member {u} crafted weapon {x:#x} in slot {k} (no member holds a broken one): {[hex(v) for v in self.items(u)]}')
+            src = (u, k, x | 0x4000)
+        holder, slot, word = src
+        g0, n0 = self.gold(), self.items(holder)
+        self.say(f'Reforge broken: member {holder} holds the broken crafted weapon {word:#x} in slot {slot}; gold {g0}')
+        self.tap('LEFT', 12); self.tap(self.talk, 6)                # the second icon: Reforge
+        if not self.pump(self.member_list_up, 900, 'the member list'): return self.check(False, 'Reforge broken: no member list')
+        self.pick_member(holder)
+        if not self.pump(self.slot_pick_up, 900, 'the slot picker'): return self.check(False, 'Reforge broken: no slot picker')
+        self.run(30); self.shot('reforge_broken_slots')
+        self.pick_slot(holder, slot)
+        self.pump(lambda: self.member_list_up() and not self.slot_pick_up(), 1500, 'the member list after the pick', yes=False)
+        self.run(20); self.shot('reforge_broken_after_pick')
+        self.check(not self.question_up() and self.gold() == g0 and self.order_bytes() == 0,
+                   f'Reforge broken: no price asked, nothing paid (gold {self.gold()}), no order ({self.order_bytes():#x})')
+        self.pick_member(holder)
+        self.pump(lambda: self.slot_pick_up() or self.question_up(), 1500, 'the slot picker or a price', yes=False)
+        self.run(20)
+        self.check(self.slot_pick_up() and not self.question_up(),
+                   f'Reforge broken: picking member {holder} again brings the slot picker (the new order loop after the refusal), not a forge (slot picker {self.slot_pick_up()}, question {self.question_up()})')
+        self.tap(self.back, 10); self.run(30)
+        self.pump(self.member_list_up, 900, 'the member list', yes=False, wait_tap=False)
+        self.run(30); self.tap(self.back, 10); self.run(60)
+        self.pump(self.menu_up, 900, 'the menu', yes=False, wait_tap=False)
+        self.check(self.gold() == g0 and self.items(holder) == n0 and self.order_bytes() == 0 and h.r16(ORDER) == 0,
+                   f'Reforge broken: the weapon kept as it was ({[hex(x) for x in self.items(holder)]}), gold {self.gold()} (was {g0}), no order ({self.order_bytes():#x}, ORDER {h.r16(ORDER):#x})')
 
     def model_request(self, uid):
         """the Request list the rules give: every weapon of every MATERIALS row that X002's equip test (export 42, sh2emu on the saved state) lets member uid
