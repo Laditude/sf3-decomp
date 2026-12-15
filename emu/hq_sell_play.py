@@ -408,9 +408,13 @@ class H(BP2.B2):
         if isinstance(eid, str):
             row = next((e for e in NV.events(self.h) if e[1] & 15 == 2 and e[2] & 0xFF == int(eid[5:]) and e[2] & 0x800), None)
             if row: face = row[2] & 0xF000
+            else:                                         # (or its key does, x008_region2: bits 8-11 2 or 3, the facing within 0x1FFF of
+                row = next((e for e in NV.events(self.h)  # the key's bits 12-15; 3 also the walk blocked over 6 frames: walked into)
+                            if e[1] & 15 == 2 and e[2] & 0xFF == int(eid[5:]) and e[1] & 0xE00 == 0x200), None)
+                if row: face = row[1] & 0xF000
         self.say(f'{tag}: walking with the pad from {tuple(round(v) for v in self.lead_pos())} to exit {eid} (cells {cells}), {len(pts)} points'
                  + (f', the door faced {face:#06x}' if face is not None else ''))
-        i, stuck, plans, d, f, on = 0, 0, 0, None, 0, 0
+        i, stuck, plans, d, f = 0, 0, 0, None, 0
         while f < limit:
             if self.scene_at() != w0:
                 self.run(1)
@@ -418,19 +422,6 @@ class H(BP2.B2):
                 return True
             p = self.lead_pos()
             if p is None: self.run(1); f += 1; continue
-            if face is None and isinstance(eid, str) and (int(p[0] // 32), int(p[1] // 32)) in [tuple(c) for c in cells]:
-                on += 4                                   # (a door's step-on cell whose row names no facing: after 40 frames on it with
-                if on > 40:                               # nothing happening, the door walked into each way in turn from the same place,
-                    st = self.h.state_bytes()             # as a player tries; a way that takes no exit is put back)
-                    for side in (('LEFT',), ('UP',), ('RIGHT',), ('DOWN',)):
-                        self.run(24, side)
-                        if self.scene_at() != w0: break
-                        self.h.load_state(st)
-                    f += 24
-                    on = 0
-                    continue
-            else:
-                on = 0
             i0 = i
             near = min(range(i, min(i + 12, len(pts))), key=lambda k: math.hypot(pts[k][0] - p[0], pts[k][1] - p[1]))
             if math.hypot(pts[near][0] - p[0], pts[near][1] - p[1]) < 12: i = near
