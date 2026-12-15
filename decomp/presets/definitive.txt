@@ -38,6 +38,8 @@ FIX_VOICE_TIMING
 FIX_SND_COMMAND_10
 FIX_SND_EVENT_IRQ
 FIX_SND_COMMAND_06
+# Bookcase letters (catalog bookcase-pool-fix, Bug fixes, always on; 15 Dec 2026, bc7): every letter of the HQ bookcase's pages drawn
+FIX_BOOKCASE_POOL
 FIX_SND_33RD_LAYER
 FIX_SND_PAN_CONTROLLER
 FIX_SND_HOLD_PEDAL

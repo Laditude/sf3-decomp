@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "bookcase-pool-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 66,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_BOOKCASE_POOL"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_BOOKCASE_POOL"
+  ],
+  "x-type": "Interface",
+  "x-decided": "15 Dec 2026 (the lead, phase bc7, under the owner's standing decision: all bug fixes): every letter of the HQ bookcase's pages drawn, with the same look; on in every edition, off only in the Reference template. Measured on 15 Dec 2026 (r6-bc, the owner's save SFORCE33_03): R6's image lost letters on 2 of 103 pages (Synbios's text its last '.', Rainbloods's list \"ds\"), the image without the expanded bookcase on 4.",
+  "x-built": "15 Dec 2026 (branch bookcase-pool-r7): engine switch FIX_BOOKCASE_POOL (decomp/include/options.h). X025 (decomp/s3/x025.c, 'Bookcase pool fix') calls three functions in X039 (decomp/s3/x039.c x039_bcp_*, pins in tools/decomp/x039_map.json; decomp/include/bookcase_sort.h): while the bookcase is open the five windows' 40 frame parts are records over X025's own source table (dead once copied), and their elements are lent by X003's own empty-list fallback only where a letter would have been lost; after each clear the lent elements are taken off the free list again, and before the windows close everything is put back, so every other letter, and X003's free list after the bookcase, is the original's. X003 is unchanged. Off byte-identical. docs/ENGINE_NOTES.md 'X003's pool'. Scenario 1's and Scenario 2's HQ bookcases run the same X025; the Premium Disc has no bookcase.",
+  "x-open": "Proofs: Work/runs/agents/2026-12-15_bc7_handover.md."
+}

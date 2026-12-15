@@ -12,7 +12,12 @@ rows; the boot through its title's Continue, as save_original_play; the leader t
 Written: OUT/report_<tag>.txt, OUT/<tag>.json (the table in RAM, the sections, each shown entry with its strings resolved through the
 text bank in RAM: the list label, the title, the three details, the text, as X025 draws them; names and classes as placeholders), the
 pictures OUT/NN_<tag>_*.png (the front, each tab's first page, the bookcase closed). The bank in RAM (0x00200000) is identified by
-matching its first 4 KB to the image's files, then decoded with x5lib. Exit 1 when the bookcase did not open."""
+matching its first 4 KB to the image's files, then decoded with x5lib. Exit 1 when the bookcase did not open.
+(bc7, 15 Dec 2026) With FIX_BOOKCASE_POOL (the text window's first element in the table's area: the frame parts' records) the table is
+read from the image's X025 file whose code and table tail are RAM's (the records and their map are over the table's first 2,848 bytes).
+--walk: every entry visited with Down after the tabs (as emu/bookcase_play.py), X003's pool read on each page (bookcase_play.pool_state:
+the free list, and with the fix the elements lent and left); the pool ran out on a page when nothing is spare (free list + left to lend:
+x003_elem_alloc then finds no element and a letter is lost). Exit 1 when it ran out on a page."""
 import os, re, sys, json, struct, argparse
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,6 +112,7 @@ def main():
     ap.add_argument('--row', type=int, default=182, help='the S2 HQ scene row asked for (S2\'s numbering: 182 X1STJI)')
     ap.add_argument('--tag', default='s2bc'); ap.add_argument('--original', action='store_true')
     ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--cart', default='none', choices=('none', '4mb'))
+    ap.add_argument('--walk', action='store_true', help='(bc7) every entry visited with Down, X003\'s pool read on each page')
     ap.add_argument('--expect-table', help='FILE[@ADDR:ROWS]: an X025 module file (base 0x06078000) whose table the RAM table must '
                     'equal (default the layout\'s address and rows): e.g. Scenario 3\'s own X025 for its bookcase unchanged')
     a = ap.parse_args()
@@ -145,6 +151,20 @@ def main():
     if not up: R.shot(tag + '_not_open'); return done(1)
     # ---- the table, the entries, the bank ---------------------------------------------------------------------------------------
     rows = [struct.unpack('>8h', h.read(L['table'] + 16 * i, 16)) for i in range(L['rows'])]
+    import bookcase_play as BP_
+    ps0 = BP_.pool_state(h) if not a.original else dict(fix=False)
+    if ps0['fix']:
+        # (bc7) FIX_BOOKCASE_POOL: the table's first 2,848 bytes hold the records and the map; the rows from the image's X025 file
+        from iso import Iso
+        code, tail = h.read(0x06078000, 0xC24), h.read(L['table'] + 2848, L['rows'] * 16 - 2848)
+        disc, fx = Iso(x5lib.track1(a.image)), None
+        for e_ in disc.walk():
+            if e_['size'] >= 0xC24 + L['rows'] * 16 and e_['name'].upper().endswith('.BIN'):
+                d_ = disc.read(e_['lba'], 0xC24 + L['rows'] * 16)
+                if d_[:0xC24] == code and d_[0xC24 + 2848:0xC24 + L['rows'] * 16] == tail: fx = (e_['name'], d_); break
+        R.check(fx is not None and ps0['frames'] == [8] * 5, f'FIX_BOOKCASE_POOL: the frame parts are records (windows\' heads {ps0["frames"]}); '
+                                                             f'the table read from the image\'s {fx[0] if fx else "(no X025 file matches RAM)"}')
+        if fx: rows = [struct.unpack_from('>8h', fx[1], 0xC24 + 16 * i) for i in range(L['rows'])]
     end = next((i for i, r in enumerate(rows) if r[0] == -1), len(rows))
     n = s32(h.read(L['count'], 4))
     ent = [struct.unpack('>8h', h.read(L['entries'] + 16 * i, 16)) for i in range(n)]
@@ -197,6 +217,26 @@ def main():
     for k_ in range(len(starts)):
         R.shot(f'{tag}_tab{k_:02d}')
         R.tap('RIGHT', 40)
+    pages = []
+    if a.walk and not a.original:              # (bc7) every entry with Down from the first, X003's pool on each page
+        for k_ in range(len(starts) + 2): R.tap('LEFT', 30)
+        for i in range(n):
+            R.run(16)
+            ps = BP_.pool_state(h)
+            at_ = s32(h.read(0x06079884, 4)) + s32(h.read(0x06079888, 4))
+            ps.update(i=i, at=at_, list=out[at_]['list'] if 0 <= at_ < n else '?',
+                      glyphs=[len(BP_.window_glyphs(h, h.r32(w_))) for w_ in BP_.WINS])
+            pages.append(ps)
+            if i < n - 1: R.tap('DOWN', 24)
+        sp = [p_.get('spare', p_['free']) for p_ in pages]
+        low = min(sp) if sp else -1
+        at_low = pages[sp.index(low)] if pages else {}
+        R.say(f'walk: {len(pages)} pages; the fewest spare elements {low} (page {at_low.get("at")} {at_low.get("list")!r}: free list '
+              f'{at_low.get("free")}, lent {at_low.get("lent", "-")}, glyphs a window (text, portrait, list, details, tabs) {at_low.get("glyphs")}); '
+              f'{sum(1 for v in sp if v == 0)} pages with none spare')
+        if ps0['fix']:
+            R.check(all(p_['frames'] == [8] * 5 and p_['lent_free'] == 0 for p_ in pages), 'every page: the frame parts are records, no lent element on the free list')
+        R.check(low > 0, 'X003\'s element pool never ran out on a page (every letter drawn)')
     for k_ in range(6):
         if not h.r32(L['win_main']): break
         R.tap(back, 60)
@@ -205,7 +245,7 @@ def main():
     R.shot(tag + '_closed')
     json.dump({'image': a.image, 'original': a.original, 'bank': bname, 'rows': end, 'section_rows': marks, 'count': n, 'sections': secs,
                'tabs': text(L['secs']), 'labels': labels, 'entries': out,
-               'table': [list(r) for r in rows[:end]]}, open(os.path.join(a.out, f'{tag}.json'), 'w', encoding='utf-8'), indent=1)
+               'table': [list(r) for r in rows[:end]], 'pages': pages}, open(os.path.join(a.out, f'{tag}.json'), 'w', encoding='utf-8'), indent=1)
     return done()
 
 
