@@ -2350,7 +2350,7 @@ ui.config.open	Open
 ui.config.open_tip	The PC app opens this window.
 ui.config.reset	Reset
 ui.config.reset_all	Reset all to the preset
-ui.config.reset_all_text	Puts every row here, and every tick on the Mods tab, back to what {name} starts with.
+ui.config.reset_all_text	Puts every row here, and every tick on the Mods page, back to what {name} starts with.
 ui.config.reset_all_title	Reset all to the preset?
 ui.config.reset_done	Back to the preset.
 ui.config.reset_group	Reset this group
@@ -2486,7 +2486,7 @@ ui.config.row.out_scale.help	How the picture fills the window.
 ui.config.row.out_scale.label	Output Scaling
 ui.config.row.pd-start-promoted.help	Every character of the Premium Disc starts at the second promotion, level 10.
 ui.config.row.portrait_style.help	Portrait artwork used in menus.
-ui.config.row.preset.help	The preset chosen on the first tab sets every row's default here and the Mods tab's ticks.
+ui.config.row.preset.help	The preset chosen in the Link step sets every row's default here and the Mods page's ticks.
 ui.config.row.preset.label	Preset
 ui.config.row.prompts.choice.0	Auto
 ui.config.row.prompts.choice.1	Saturn
@@ -2497,7 +2497,7 @@ ui.config.row.prompts.label	Button Prompts
 ui.config.row.quiet_click.help	Silences the beep when advancing dialogue windows, or replaces it with the 'swish' sound. Doesn't affect menu sounds.
 ui.config.row.quiet_walc.help	Lowers Walcuray's hum. Scenario 3.
 ui.config.row.reduced_flash.help	Softens Elbesem's Light.
-ui.config.row.reset_all.help	Every row here and every tick on the Mods tab.
+ui.config.row.reset_all.help	Every row here and every tick on the Mods page.
 ui.config.row.reset_all.label	Reset everything to the preset
 ui.config.row.reset_page.help	Puts the rows of the group you came from back to the preset.
 ui.config.row.reset_page.label	Reset this group to the preset
@@ -2659,6 +2659,7 @@ ui.link.check_this	Check this
 ui.link.checking	Checking
 ui.link.choose_your_slot_disc_image	Choose your {slot} disc image
 ui.link.developer	Developer
+ui.link.discs_not_installed	No game is installed yet. Setup installs it from your own discs; this list then shows them.
 ui.link.either_the_original_disc_expected_disc	Either the original disc ({expected_disc}) or the translation's English image of it.
 ui.link.en	EN
 ui.link.english_text_and_the_engine_changes	English text and the engine changes it needs ({count} patch items found). Nothing else from the patcher is used.
@@ -2888,7 +2889,7 @@ ui.patch.the_template_the_mods_and_their	The template, the mods and their option
 ui.patch.write_the_new_image	Write the new image
 ui.pause.a_warning_to_know_about	A warning to know about
 ui.pause.back_to_mods	Back to mods
-ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it in the Mods step. Tick it there to bring it back.
+ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it on the Mods page. Tick it there to bring it back.
 ui.pause.build_without_name	Build without {name}
 ui.pause.change_target_target	Change target: {target}
 ui.pause.from_the_build_s_target_or	From the build's target or template
@@ -3001,9 +3002,11 @@ ui.settings.untested	(untested)
 ui.settings.untested_2	Untested
 ui.settings.used_to_test_play_the_images	Used to test-play the images you build
 ui.settings.which_emulator	Which emulator
+ui.steps.back_to_config	Back to Config
 ui.steps.build_the_image	Build the Image
 ui.steps.config	Config
 ui.steps.config_title	Config
+ui.steps.core_mods	Core Mods
 ui.steps.developer_template	Developer Template
 ui.steps.launch_the_game	Launch the Game
 ui.steps.link	Link
@@ -3036,7 +3039,7 @@ ui.summary.known_issues_count_original_bugs_mods_one	Known issues: {count} origi
 ui.summary.known_no_fix_built_yet	Known, no fix built yet
 ui.summary.none_known	None known.
 ui.summary.none_this_template_keeps_the_original	None: this template keeps the original game.
-ui.summary.none_yet_tick_mods_in_the	None yet: tick mods in the Mods step.
+ui.summary.none_yet_tick_mods_in_the	None yet: tick mods on the Config step or the Mods page.
 ui.summary.not_known_yet	not known yet
 ui.summary.of_max	of {max}
 ui.summary.on_a_real_saturn	On a real Saturn
