@@ -74,8 +74,8 @@ export function mountBuild(view) {
     if (parts[s.id].left) { parts[s.id].left.hidden = true; footLeft.append(parts[s.id].left); }
     if (parts[s.id].tools) { parts[s.id].tools.hidden = true; head.append(parts[s.id].tools); }       // (CF2) the Config step's buttons: the header's second row, under the steps
   }
-  // (R7, 15 Dec 2026) Mods from the Config step: the first button of its row; the Mods page's own row has the way back
-  parts.config.tools.prepend(h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-mods' }, onclick: () => goStep('mods') }, icon('box'), t('ui.common.mods')));
+  // (R7, 15 Dec 2026) Mods from the Config step: the first button of its row, "Core Mods" (the owner, 15 Dec); the Mods page's own row has the way back
+  parts.config.tools.prepend(h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'cfg-mods' }, onclick: () => goStep('mods') }, icon('box'), t('ui.steps.core_mods')));
   parts.mods.tools = h('div', { class: 'cfg-tools wiz-tools', hidden: true },
     h('button', { class: 'btn btn-gold', type: 'button', dataset: { k: 'mods-back' }, onclick: () => goStep('config') }, icon('sliders'), t('ui.steps.back_to_config')));
   head.append(parts.mods.tools);

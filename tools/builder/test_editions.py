@@ -84,7 +84,7 @@ assert "['enhanced', 'ui.config.b_enhanced'" in open(os.path.join(HERE, 'static'
 # (R7, the owner, 15 Dec 2026) the steps are Link > Config > Review > Build on every card (the Saturn's Test-play after); Mods is a page the Config step opens
 _vw = open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
 assert "const STEP_ORDER = ['link', 'config', 'review', 'build', 'play'];" in _vw and "s.id !== 'play')" in _vw and "mount: mountMods, of: 'config' }" in _vw
-assert "onclick: () => goStep('mods') }, icon('box'), t('ui.common.mods'))" in _vw and "goStep('config') }, icon('sliders'), t('ui.steps.back_to_config'))" in _vw
+assert "onclick: () => goStep('mods') }, icon('box'), t('ui.steps.core_mods'))" in _vw and "goStep('config') }, icon('sliders'), t('ui.steps.back_to_config'))" in _vw
 
 # ---- ED1: Base on PC; OS1R: the step.launch point; CFG game flag is the Saturn flag only
 st=open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read()
