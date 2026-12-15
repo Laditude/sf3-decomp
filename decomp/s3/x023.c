@@ -561,6 +561,10 @@ ORIG(0x0607902C) void x023_deals_unlock(void)
     for (k = 0; k <= town; k++) {
         p = DEAL_LISTS[k];
         flag = *p++;
+        /* (15 Dec 2026) S1's and S2's banks: a list with flag 0 (the bank step's shared empty list) is skipped, its flag not set.
+         * S3's own lists 0-1 are {0, no items}, so S3's engine sets flag 0 (bit 0 of Synbios's force nibble) in towns 0-1; S1's
+         * and S2's engines never did. S3's bank as before */
+        if (!flag && OPT_SCENARIO_BANKS && (BANK_ACTIVE == BANK_S1 || BANK_ACTIVE == BANK_S2)) continue;
         if (x002_flag(flag)) continue;
         x002_flag_set(flag);
         while ((item = *p++)) x002_deal_add(item);
