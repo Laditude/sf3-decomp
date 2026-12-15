@@ -1488,7 +1488,9 @@ def code_space(cat, on, locked, settings, switches, layout=None, discs=None, tar
         if r['fits'] is None and r.get('unknown'):
             # (cs7) can't judge: the text names the items whose switches have no sizes for this unit; the first of them the
             # advice may name (space_groups: not Core's, Features' or an Extension's) is the one the pause dialog offers to
-            # build without, as for an over-full unit. Only kept items: no item, so the dialog lets the build go ahead
+            # build without, as for an over-full unit. Only kept items: no item, so the dialog lets the build go ahead. A switch
+            # no chosen item sets (the build's own: SCENARIO_BANKS, the Campaign select's) is never named to the player: with
+            # no item at all the text names the part alone (msg.codespace.cant_judge_part; the switches in `tech`)
             unk = {k.split('=')[0] for k in r['unknown']}
             ids = [i for i in on if unk & {k.split('=')[0] for k in sw_of[i]}]
             _, optional = space_groups(cat, on, locked, settings)
@@ -1498,7 +1500,8 @@ def code_space(cat, on, locked, settings, switches, layout=None, discs=None, tar
                     f'none, or its build failed), so the estimate can\'t judge it; switches {", ".join(r["switches"])}')
             issue = {'level': 'warn', 'codespace': u, 'tech': tech,
                      'text': wording.t('msg.codespace.cant_judge', unit=u, name=row['name'],
-                                       items=', '.join(cat.items[i]['name'] for i in ids) or ', '.join(sorted(unk)))}
+                                       items=', '.join(cat.items[i]['name'] for i in ids)) if ids else
+                     wording.t('msg.codespace.cant_judge_part', unit=u, name=row['name'])}
             if opt: issue.update(item=opt[0], fix={'disable': opt[0]})
             out['issues'].append(issue)
         elif r['fits'] is False:

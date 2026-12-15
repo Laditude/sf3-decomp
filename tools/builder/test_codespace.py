@@ -121,6 +121,27 @@ try:                                                                            
 finally:
     codespace._cache['tests'] = None
 
+# (cs7) the can't-judge warning names the chosen items whose switches have no sizes, never a switch: one no item sets (the
+# build's own, SCENARIO_BANKS) leaves the item list, and with no item at all the text names the part alone
+de = cat.items['damage-estimate']
+dsw = catalog.item_switches(de, None)
+fake = unit('X007', 80, 100, {'A': 5})
+saved = codespace.data, codespace.stale
+codespace.data, codespace.stale = (lambda: {'units': fake, 'made': 'test'}), (lambda idx=None: [])
+codespace._cache['tests'] = {'X007': ['A', 'SB_ONLY'] + dsw}
+try:
+    out = catalog.code_space(cat, [], [], {}, ['SB_ONLY'])
+    t = [i['text'] for i in out['issues'] if i.get('codespace') == 'X007']
+    assert len(t) == 1 and 'SB_ONLY' not in t[0] and t[0] == catalog.wording.t('msg.codespace.cant_judge_part', unit='X007',
+                                                                                 name=catalog.unit_name('X007')), t
+    out = catalog.code_space(cat, ['damage-estimate'], [], {}, ['SB_ONLY'] + dsw)
+    i = [i for i in out['issues'] if i.get('codespace') == 'X007']
+    assert len(i) == 1 and 'SB_ONLY' not in i[0]['text'] and de['name'] in i[0]['text'], i
+    assert 'SB_ONLY' in i[0]['tech']                                            # (the switches stay in the details)
+finally:
+    codespace.data, codespace.stale = saved
+    codespace._cache['tests'] = None
+
 # (17 Nov 2026) Core's unlocked items whose requirement isn't chosen are off by themselves (unmet_optional), with no
 # problem: Bestiary Trackers without the HQ Bestiary in every template's default plan
 for tid in [i for i, m in cat.items.items() if m['kind'] == 'template']:
