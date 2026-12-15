@@ -4,11 +4,12 @@ import math
 from rigs import skeleton, box, top_of, bottom_of, centre_of
 
 
-def survey(d, head=None, gear=(), arm_cap=None):
+def survey(d, head=None, gear=(), arm_cap=None, centred_arms=True):
     """a sub-model -> its rig: {family, parts: [{part, bone, role, side, polygons, box}], chains, points, measures,
     notes}. gear: parts that belong to the weapon (rigs.weapon_gear: they change between the character's weapon
     slots), left out of the body (role "gear"); arm_cap: at most that many pieces an arm (the first pass, before the
-    gear is known)"""
+    gear is known); centred_arms False: nothing centred on the middle is taken for an arm (rigs.body_survey's second
+    pass, a whip left out: Pappets' hair)"""
     import makepack
     M, parent, owner, mount = skeleton(d)
     P = M.parts
@@ -169,6 +170,12 @@ def survey(d, head=None, gear=(), arm_cap=None):
         def find_arms(by_top):
             out = {}
             for w, k, xm, h, xt in sorted(cands, reverse=True):
+                # (15 Dec 2026) nothing centred on the middle is an arm: Pappets' hair (x 0, 101 polygons) hangs off his
+                # spine and, with his whip left out as gear, outweighed his right arm (63), taken as "right" by x 0's sign.
+                # Only where asked (rigs.body_survey, a whip left out): for every rig it changed 37 more (Gracia's P1
+                # right arm read from a centred piece at her head's height, Robby's too; Harold's and Jade's guns no longer an
+                # arm), not yet reviewed
+                if not centred_arms and abs(xt if by_top else xm) < 0.04 * height: continue
                 sd = 'left' if (xt if by_top else xm) > 0 else 'right'
                 if sd not in out and h > 0.12 * height: out[sd] = k
             return out
