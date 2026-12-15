@@ -745,7 +745,7 @@ crafting material, pick the character, he makes a weapon; **Reforge** (Take, lef
 stands for the material it was made from (price: the usual crafting price for the type of weapon the character wears, plus a quarter of the material's
 purchase price); **Request** (Special Deal, down): pick a character and the blacksmith lists every craftable item that character can equip, each at the item's price
 plus half the material's, bought at once with no material used; **Temper** (Repair, right; for now the owner's shortcut): a weapon the shops sell is
-tempered for three quarters of its purchase price and is one weapon rank higher (C to B, B to A, A to S). Its icon has a sparkle at the top
+tempered for three quarters of its purchase price and is one weapon rank higher (C to B, B to A, A to S). Its icon has a gold sparkle at the top
 left wherever it is shown (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the
 blacksmith, battle preparation) and its name keeps the usual colour (the owner's round 93); the worn items' "E" mark is
 gone with the mod from the status screens and from the shops', churches' and headquarters' item lists and from the blacksmith's own lists (round 95 BS18, round 96 BS19). Rank S, which no weapon had, adds 6, 12 or 21 attack at weapon levels 1, 2 and 3 (it was 8, 15, 30). A tempered

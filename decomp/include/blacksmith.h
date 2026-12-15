@@ -28,6 +28,15 @@
 #define BS_NEAR(c, a)       ((u32)((s16)((c) - (a)) + 0x17FF) <= 0x2FFE)
 #define BS_BACK_OF(angle)   ((OPT_BLACKSMITH && BS_NEAR((angle), BS_LEADER_ANGLE)) ? BS_ARG_BACK : 0)
 #define BS_SPARKLE_SPELL    0x0D                    /* S3's Confuse: its spell icon's top-left 8 x 8 is the sparkle */
+/* the sparkle in gold (the owner's XI5, round 85: "coloured gold instead of silvery blue"). The item icons' palette (X003 0x0603AF80, the
+ * same 512 bytes in S1's, S2's and S3's X003) is ramps of colours: the Confuse sparkle's pixels are the silvery-blue entries 0x50 (the centre and
+ * the loose dots), 0x51 (the arms) and 0x52 (the tips); each is drawn as the entry 10 on, 0x5A, 0x5B, 0x5C: the gold ramp the game's own
+ * gold sparkles use (ITEM_CG.DAT pictures 89 Light of Hope, 91 Fairy Powder, 134 Gungnir: centre 0x5A or white, arms 0x5B, tips 0x5C).
+ * Any other index is drawn as it is */
+#define BS_SPARKLE_BLUE     0x50
+#define BS_SPARKLE_GOLD     0x5A
+#define BS_SPARKLE_SHADES   3
+#define BS_SPARKLE_GILD(v)  ((u8)((v) - BS_SPARKLE_BLUE) < BS_SPARKLE_SHADES ? (v) + (BS_SPARKLE_GOLD - BS_SPARKLE_BLUE) : (v))
 
 /* the sparkle over a 24 x 24 item icon at buf (24 bytes a row) when the word w is tempered, nothing otherwise; cg is where
  * ITEM_CG.DAT is (0x002D0000; the battle preparation's copy 0x002E0000). 1ST's HELPER s1st_bs_sparkle (1st.c; 1ST is
