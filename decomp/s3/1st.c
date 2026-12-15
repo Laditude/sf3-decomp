@@ -3206,6 +3206,27 @@ ORIG(0x06018DB0) void s1st_bs_sparkle(u8 *buf, s32 item, u32 cg)
 }
 #endif
 
+#if OPT_DEBUG_ROOM && !OPT_STRIP_DEBUG && !OPT_CART_CODE && !defined(PLATFORM_PC)
+/* Retail debug mode without the cartridge (dbg8, 15 Dec 2026; debug_room.h dbg_menu_resident): the debug menu's part that must outlive
+ * X018 (Sav and Lod load X032 over it), called by X003's x003_debug_menu by address (DBG_AT_MENU): X003 had no room for the menu
+ * (200 bytes over with the owner's Definitive set). 1ST is loaded once at boot and resident, wherever the menu opens (the field's
+ * x008_field, the battle map's x007_map_look). In the dead tail of the sound library's sl_cmd85 (command 0x85, 0x06018270: slot 436
+ * bytes, its C 184; one function with one entry, slot_refs finds no pointer into the slot); a helper longer than its room goes to
+ * a free part with a jump here (hybrid.py --pack, the relink). The calls to 1ST are by name (DBG_1ST_NAMES) */
+#define DBG_1ST_NAMES 1
+#define DBG_LOAD_WAIT       s1st_load_wait
+#define DBG_FRAME_WAIT      s1st_frame_wait
+#define DBG_LOAD_FILE       s1st_load_file
+#define DBG_QUEUE_LOAD      s1st_queue_load
+#include "debug_room.h"
+HELPER(0x06018330)
+__attribute__((noinline, noclone))
+ORIG(0x06018330) void s1st_debug_menu(void)
+{
+    dbg_menu_resident();
+}
+#endif
+
 /* the next bit of s1st_decompress2's bit stream (16-bit words, a 0x8000 marker under the bits left) */
 static inline __attribute__((always_inline)) u32 dc2_bit(u32 *bits, const u16 **bp)
 {

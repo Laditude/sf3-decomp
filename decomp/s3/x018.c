@@ -22,6 +22,7 @@
 #define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
 #define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
 #define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, address; dbg8's debug menu) */
 #define s1st_load_part      CALLF(FN1ST(0x060124DC), s32, (s32, u32, u32, u32))   /* part of a file queued (id, address,
                                                                       offset, bytes) */
 #define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
@@ -39,6 +40,7 @@
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
 #define x002_flag_set       CALLF(0x0602A09C, s32, (u32))          /* export 13 */
 #define x002_flag_clear     CALLF(0x0602A0A8, s32, (u32))          /* export 14 */
+#define x002_party_resize   CALLF(0x0602A138, void, (s32))         /* export 26: the party trimmed to n (dbg8's debug menu) */
 #define x002_nibble         CALLF(0x0602A0FC, u32, (u32))          /* export 21: a 4-bit field (the force at 4 x id) */
 #define x002_nibble_set     CALLF(0x0602A108, s32, (u32, u32))     /* export 22: a force nibble (4 x id) set */
 #define x002_recompute      CALLF(0x0602A1B0, void, (s32))         /* export 36: a unit's current stats recomputed */
@@ -307,7 +309,8 @@ static inline __attribute__((always_inline)) void x018_member_row(u32 win, s32 i
 /* (dbr, 4 Dec 2026) X003's debug menu's window and cursor, moved here from X003 (x003_debug_menu: 632 bytes of its 15,400 free
  * with Retail debug mode on) and reached through export 3 (Prm, x018_promote(pick, &row)) with a first argument: the menu's nine names (X003's table at
  * 0x0603B608) in a window, the cursor moved by up / down (B leaves: -1; A, C, Start pick), the window closed. SEL is the
- * row the cursor starts on; the pick is returned and X003 runs it (some tests load files over this module) */
+ * row the cursor starts on; the pick is returned and X003 runs it (some tests load files over this module). (dbg8, 15 Dec 2026)
+ * Without the cartridge export 3 with pick 2 runs the menu itself (x018_promote below) */
 static inline __attribute__((always_inline)) s32 x018_dbg_pick(s32 sel)
 {
     u32 win, cur;
@@ -371,8 +374,40 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(s32 pick, s32 *sel)
 
 #if OPT_DEBUG_ROOM
     if (pick) {                                     /* (dbr) X003's debug menu's pick (the row in, the pick out) */
-        *sel = x018_dbg_pick(*sel);
+#if OPT_CART_CODE
+        *sel = x018_dbg_pick(*sel);                 /* (the cartridge's body, debug_room.h cart_debug_menu, runs the rest) */
         return;
+#else
+        for (;;) {
+            /* (dbg8, 15 Dec 2026) without the cartridge (pick 2, from debug_room.h dbg_menu_resident, 1ST's s1st_debug_menu): the
+             * menu runs here and the tools that are this module's own with it, in the original menu's order of calls; back with -1
+             * (B) or with Sav (4) and Lod (5), which load X032 over this module and run in the caller */
+            k = *sel = x018_dbg_pick(*sel);
+            s1st_load_wait();
+            s1st_frame_wait(1);
+            if (k == -1)
+                return;
+            s1st_load_wait();
+            if (k == 4 || k == 5)
+                return;
+            if (k == 0)
+                CALLF(0x0608803C, void, (void))();             /* export 5, Scn */
+            else if (k == 1)
+                CALLF(0x0608800C, void, (void))();             /* export 1, Flg */
+            else if (k == 2) {
+                s1st_load_file(0x1DF, 0x06078000);              /* X033 */
+                CALLF(0x06088024, void, (s32, s32 *))(0, 0);   /* export 3, Prm */
+            } else if (k == 3)
+                CALLF(0x06088030, void, (void))();             /* export 4, Itm */
+            else if (k == 6)
+                CALLF(0x06088018, void, (void))();             /* export 2, Snd */
+            else if (k == 7)
+                x002_party_resize(12);                          /* 12P */
+            else if (k == 8)
+                CALLF(0x06088000, void, (void))();             /* export 0, Cfg (the options) */
+            s1st_load_wait();
+        }
+#endif
     }
 #endif
     win = x003_export2(0xA0, 120, 0x12C, 0xC8, 0);

@@ -1912,7 +1912,13 @@
  * off. X003's debug menu (x003_debug_menu 0x0603ACC8) keeps its dispatch; its window and cursor loop (632 bytes) is X018's x018_dbg_pick, reached
  * through export 3 (x018_promote(pick, row): X003 passes (1, row) and takes the picked row back, the Prm tool itself is called with (0, 0)).
  * X007's x007_debug_kills is the one loop over the characters and the monsters (X007_TIGHT's shape), and X007_TIGHT is on with Wide monster ids.
- * The menu works the same. Off (the Base, no Tweak): the original's code, token for token */
+ * The menu works the same. Off (the Base, no Tweak): the original's code, token for token.
+ * (dbg8, 15 Dec 2026) Without the cartridge code block (CART_CODE off: every builder build of the Tweak) X003 still had no room for the menu's
+ * dispatch (352 bytes; fitcheck S1, S2 and the all-in-one --sync with the owner's Definitive set: X003 200 bytes over), so X003's x003_debug_menu
+ * is a call (12 bytes; X003 is then 8 bytes bigger than with the Tweak off): X018's export 3 with pick 2 shows the window and runs X018's own
+ * tools (Scn, Flg, Prm, Itm, Snd, 12P, Cfg) in a loop, and the part that must outlive X018 (Sav and Lod load X032 over it at 0x06088000) is
+ * 1ST's s1st_debug_menu (debug_room.h dbg_menu_resident; a HELPER at 0x06018330 in the dead tail of the sound library's sl_cmd85). With
+ * CART_CODE the menu is the cartridge's (x03r, unchanged) */
 #ifndef OPT_DEBUG_ROOM
 #define OPT_DEBUG_ROOM 0
 #endif
