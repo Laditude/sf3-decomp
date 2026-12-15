@@ -289,6 +289,14 @@ hand-over.
 the outcomes above that S1's or S2's own play sets (0x412, 0x420, 0x423-0x427, 0x42A, 0x45E, 0x463, 0x489, 0x52D,
 0x831, 0x88A-0x88E, 0x8DA): by the rule above they are true only once they happen (`x033_earlier_force`).
 
+**Penn at Scenario 2's Storich** (15 Dec 2026, the owner's P21b A: "As the original's Scenario 2 from a Scenario 1 save: there if
+Scenario 1 hatched him and didn't recruit him"). S2's X1ST2OLD (Storich's east district) places Penn (actor 14) while 0x46F is
+set and 0x46D clear; talking to him gives his cry and the line that he was left in this town after hatching (no join: no S2
+scene joins character 14). 0x46D (S1's X1STRI: he joined Synbios) is shared; 0x46F is not (S1's HQs set it when the Large Egg
+hatches, S2's HQ Chicken talk in X1S_WJI / X1DUSJI / X1ANAJI sets it too), so in the Synchronology X1ST2OLD also reads S1's
+own 0x46F from the campaign block (S1's kept flags as it last left), as the S2 disc reads it from the imported save. S1's
+Storich (row 52) comes before S2's (row 114), so whatever Synbios did with the egg is settled by then.
+
 Tested: `test_states.py` 13 (a bank switch keeps 0x423 and 0x88A).
 
 ## Notes for the engine work
