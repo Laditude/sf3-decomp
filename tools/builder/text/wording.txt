@@ -2668,6 +2668,7 @@ ui.link.not_set	Not set
 ui.link.not_used_by_name	Not used by {name}
 ui.link.output_folder	Output folder
 ui.link.pc	PC
+ui.link.pd_later_pc	Not installed yet
 ui.link.pd_optional_pc	The Premium Disc is not installed on PC yet: it joins the install later. Linking it now does no harm.
 ui.link.planned_you_can_plan_with_it	Planned: you can plan with it, but it can't be built yet.
 ui.link.right	Right
