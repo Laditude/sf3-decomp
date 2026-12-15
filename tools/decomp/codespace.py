@@ -51,7 +51,7 @@ import option_index
 import build_modules
 import hybrid
 
-VERSION = 2                                       # of what is measured (a new one makes every unit out of date)
+VERSION = 3                                       # of what is measured (a new one makes every unit out of date; 3: cs7's per-file digests)
 DATA = os.path.join(ROOT, 'tools', 'builder', 'data', 'codespace.json')
 HYBRID = os.path.join(HERE, 'hybrid.py')
 EFFECTS = os.path.join(HERE, 'effects.py')
@@ -120,24 +120,43 @@ def unit_switches(idx, unit, kind):
     return sorted(o for o, r in idx.items() if unit in (r['modules'] if kind == 'module' else r['effects']))
 
 
+_DIGESTS = {}                                     # path -> ((mtime, size), digest): each file read once per check
+
+
+def _digest(p):
+    """the SHA-1 of a file's LF form (line endings are the checkout's (core.autocrlf), not the commit's), b'(none)' hashed
+    for a missing one; kept while the file's time and size stay the same (15 Dec 2026, cs7: the export's stale check reads
+    each file once, not once per unit that includes it)"""
+    try: st = os.stat(p); sig = (st.st_mtime_ns, st.st_size)
+    except OSError: return hashlib.sha1(b'(none)').hexdigest()
+    got = _DIGESTS.get(p)
+    if got and got[0] == sig: return got[1]
+    d = hashlib.sha1(open(p, 'rb').read().replace(b'\r\n', b'\n')).hexdigest()
+    _DIGESTS[p] = (sig, d)
+    return d
+
+
 def _sha(paths, extra=''):
+    """(VERSION 3, 15 Dec 2026) each file's path and digest (_digest), so the same file costs one read in a check"""
     h = hashlib.sha1(f'{VERSION}\n{extra}'.encode())
     for p in sorted(set(paths)):
-        h.update(os.path.relpath(p, ROOT).replace(os.sep, '/').encode() + b'\0')
-        # line endings are the checkout's (core.autocrlf), not the commit's: hash the LF form
-        h.update(open(p, 'rb').read().replace(b'\r\n', b'\n') if os.path.isfile(p) else b'(none)')
+        h.update(os.path.relpath(p, ROOT).replace(os.sep, '/').encode() + b'\0' + _digest(p).encode() + b'\n')
     return h.hexdigest()
 
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]', re.M)
+_INCLUDES = {}                                    # path -> ((mtime, size), [the names it includes])
 
 
 def include_closure(path, seen=None):
     """the files PATH includes, and those they include: each name looked for in the including file's folder, then in
     decomp/include (the compiler's order; a name found in neither, a system or generated header, is left out)"""
     seen = set() if seen is None else seen
-    text = open(path, encoding='utf-8', errors='replace').read()
-    for name in INCLUDE_RE.findall(text):
+    st = os.stat(path); sig = (st.st_mtime_ns, st.st_size)
+    got = _INCLUDES.get(path)
+    if not got or got[0] != sig:
+        got = _INCLUDES[path] = (sig, INCLUDE_RE.findall(open(path, encoding='utf-8', errors='replace').read()))
+    for name in got[1]:
         for d in (os.path.dirname(path), INCLUDE):
             p = os.path.normpath(os.path.join(d, name))
             if os.path.isfile(p):
@@ -363,30 +382,80 @@ def load():
     return {'format': 1, 'units': {}}
 
 
-def save(data):
+def index_files():
+    """the files that decide which units there are and which switches each one's C tests: every .c and header under decomp/
+    (option_index reads them all), option_index.py and build_modules.py (the modules). This tool's own rules for them
+    (units, unit_switches, keys_of) count through VERSION: a change there bumps it"""
+    out = []
+    for d, dirs, files in os.walk(os.path.join(ROOT, 'decomp')):
+        dirs[:] = [x for x in dirs if x != '__pycache__']
+        out += [os.path.join(d, f) for f in files if f.endswith(('.c', '.h'))]
+    return out + [os.path.join(HERE, f) for f in ('option_index.py', 'build_modules.py')]
+
+
+def index_stamp(vals=None):
+    """(15 Dec 2026, cs7) the measurement stamp's index hash: index_files()' digests and the valued switches' values (the
+    catalog's settings). The same hash in a tree (a checkout or an export, no git needed) means the same units testing the same
+    switches as when the file was saved, so out_of_date() can take them from the file's stamp instead of reading the C"""
+    vals = valued() if vals is None else vals
+    return _sha(index_files(), 'index\n' + json.dumps(vals, sort_keys=True))
+
+
+def tests(idx, us=None, vals=None):
+    """{unit: [the switch keys its C tests]} from option_index's IDX (the keys a full measurement builds)"""
+    us = units(idx) if us is None else us
+    vals = valued() if vals is None else vals
+    return {u: sorted({k for o in unit_switches(idx, u, kind) for k in keys_of(o, vals)}) for u, kind in us.items()}
+
+
+def save(data, idx=None):
+    """write the file; IDX (option_index's index of this tree) adds the measurement stamp (index_stamp, the units' kinds and
+    the switches each one's C tests: what an export checks its own sources against, tools/builder/codespace.py stale())"""
     os.makedirs(os.path.dirname(DATA), exist_ok=True)
     data['made'] = datetime.datetime.now().isoformat(timespec='seconds')
+    if idx is not None:
+        vals = valued()
+        us = units(idx)
+        data['stamp'] = {'index': index_stamp(vals), 'kinds': us, 'tests': tests(idx, us, vals)}
     with open(DATA, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('{"format": 1, "made": %s, "tool": "tools/decomp/codespace.py", "version": %d, "units": {\n'
+        f.write('{"format": 1, "made": %s, "tool": "tools/decomp/codespace.py", "version": %d,\n'
                 % (json.dumps(data['made']), VERSION))
+        if data.get('stamp'): f.write('"stamp": ' + json.dumps(data['stamp'], separators=(',', ':'), sort_keys=True) + ',\n')
+        f.write('"units": {\n')
         us = sorted(data['units'].items())
         for i, (u, r) in enumerate(us):              # one unit's record a line: readable diffs
             f.write(json.dumps(u) + ': ' + json.dumps(r, separators=(',', ':'), sort_keys=True) + (',\n' if i + 1 < len(us) else '\n'))
         f.write('}}\n')
 
 
-def out_of_date(data, idx):
-    """[(unit, why)] of the units whose record is missing or out of date"""
-    out, us, vals = [], units(idx), valued()
+def check(data, idx=None):
+    """(15 Dec 2026, cs7) {'stale': [(unit, why)] of the units whose record is missing or out of date, 'tests': {unit: [the
+    switch keys its C tests now]}, 'kinds': {unit: kind}, 'from': 'stamp' | 'index'}. IDX: option_index's index, a function
+    giving it, or None (option_index.index() with no cache). When the file's stamp matches this tree (index_stamp) the
+    units and their switches are the stamp's and IDX is not needed: only each unit's inputs are hashed (a fraction of a
+    second; the builder's export runs this at every fresh start)"""
+    vals = valued()
+    st = data.get('stamp') or {}
+    if st.get('index') and st.get('index') == index_stamp(vals) and st.get('tests') is not None:
+        us, want, src = dict(st['kinds']), {u: set(v) for u, v in st['tests'].items()}, 'stamp'
+    else:
+        if callable(idx): idx = idx()
+        if idx is None: idx = option_index.index()
+        us = units(idx)
+        want, src = {u: set(v) for u, v in tests(idx, us, vals).items()}, 'index'
+    out = []
     for u, kind in us.items():
         r = data['units'].get(u)
         if not r: out.append((u, 'not measured')); continue
         if r.get('inputs') != inputs_hash(u, kind): out.append((u, 'its C or the build tools changed'))
-        else:
-            want = {k for o in unit_switches(idx, u, kind) for k in keys_of(o, vals)}
-            if want != set(r.get('switches', {})): out.append((u, 'the switches it tests changed'))
+        elif want[u] != set(r.get('switches', {})): out.append((u, 'the switches it tests changed'))
     out += [(u, 'no longer a unit') for u in data['units'] if u not in us]
-    return out
+    return {'stale': out, 'tests': {u: sorted(v) for u, v in want.items()}, 'kinds': us, 'from': src}
+
+
+def out_of_date(data, idx):
+    """[(unit, why)] of the units whose record is missing or out of date (check())"""
+    return check(data, idx)['stale']
 
 
 def selection(args):
@@ -543,7 +612,7 @@ def main():
         fails = [k for k, v in rec['switches'].items() if not v['ok']]
         print(f'{u}: room {rec["room"]}, free {rec["free"]}, {len(keys)} switch builds, {len(rec["pairs"])} pairs' +
               (f'; alone these fail: {", ".join(fails)}' if fails else ''), flush=True)
-    save(data)
+    save(data, idx)
     print(f'-> {os.path.relpath(DATA, ROOT)}')
 
 
