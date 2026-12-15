@@ -208,6 +208,14 @@ def main():
                 O.say(f'    NOT VALID: {len(bad)} bytes of the SYNTHETIC pad\'s tables at 0x{at:08X} changed in this scene other than the '
                       f'game\'s own attribute rewrites (a test fault, not counted as a padded scene; the next scenes avoid '
                       f'0x{at:08X}-0x{at + need:08X})')
+                # (15 Dec 2026, job cp552_s1r scene 5: 228 bytes for a 228-polygon list) which field of the 12-byte attribute changed
+                where = {}
+                for addr, w0, w1 in bad:
+                    t_ = next(((x, rec) for x, n_, rec, _ in tabs if x <= addr < x + n_), None)
+                    key = f'+{(addr - t_[0]) % t_[1]}' if t_ and t_[1] else f'0x{addr:08X}'
+                    where[key] = where.get(key, 0) + 1
+                O.say(f'    changed (field of the 12-byte attribute: bytes): {dict(sorted(where.items()))}; first: '
+                      + ', '.join(f'0x{a_:08X} {w0:02X}->{w1:02X}' for a_, w0, w1 in bad[:6]))
                 burned.append((at, at + need)); sc['pad_ok'] = False
             else:
                 O.say(f'    the pad\'s tables 0x{at:08X}-0x{at + need:08X} as written at the scene\'s end, but for the game\'s own '
