@@ -1887,7 +1887,11 @@
  * which also leaves STRIP_DEBUG off. The task (lib_xdisc.c sc_dream_0605E3D8's copy: X1DREAM of S3 0x0605E3D8, S1 0x0605E3E0,
  * S2 0x0605E3D8, PD 0x0605E3D8; PD X1BTLPRE 0x0605E280, X1F3BKUP 0x0605E3B0) is replaced by the scene C's function that tests
  * pad 1's held word 0x060214AC for 0x150 as well. The task is registered without the Secret File flag 0x06023A10 too (X032's file list
- * sets it when it finds the "Secret File"; the user, 24 Nov 2026, round 28: "Yes, A"): with this switch the pad code works from pad 1 or pad 2 on any save. Off: the library's function, token for token */
+ * sets it when it finds the "Secret File"; the user, 24 Nov 2026, round 28: "Yes, A"): with this switch the pad code works from pad 1 or pad 2 on any save.
+ * (dbg7, the owner, 15 Dec 2026: "ideally can selecting it simply enable it instead of locking behind a code?") 1ST's s1st_main (0x0601019C)
+ * sets the debug byte 0x06023A1E and the load display 0x06023AC2 to 1 where the original clears them (after the BSS clear; the soft reset
+ * comes through it too), as the pad code sets them but without its SGL call 0x06009D0C(3, 6) and sound 0x246: debug mode is on from power-on
+ * with no code entered, and the pad code finds the byte set and does nothing. Off: the library's function and 1ST's clear, token for token */
 #ifndef OPT_DEBUG_PAD1
 #define OPT_DEBUG_PAD1 0
 #endif

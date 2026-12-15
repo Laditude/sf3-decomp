@@ -291,16 +291,19 @@ ORIG(0x06010180) void s1st_10180(void)
  * the sound set up, X002's area (to 0x060C0000) and low RAM's first 1 MB cleared, the hardware and the CD set up,
  * the jobs cleared and the frame interrupt set (0x06010EDC); file 0x19E to VDP1 RAM (adding the scroll job when
  * loaded), 0xB2 to VDP2 RAM, the resident modules queued (X002, X003, X005, X006, 0x1DF at 0x06078000), 0x314 loaded
- * to low RAM, the game state reset; X001 loaded and run */
+ * to low RAM, the game state reset; X001 loaded and run. The soft reset comes here too (s1st_restart jumps to the entry
+ * 0x06004000, which jumps here). OPT DEBUG_PAD1 (the Tweak Retail debug mode; the owner, 15 Dec 2026): the debug byte and
+ * the load display set to 1 where the original clears them, as the pad code in Gabriel's room sets them (its SGL call and
+ * sound not made), so debug mode is on from power-on and after every reset with no code entered */
 ORIG(0x0601019C) void s1st_main(void)
 {
     u8 *p;
     s1st_20D14();
     for (p = (u8 *)0x06022570; p < (u8 *)0x06029E30; p++)
         *p = 0;
-    MEM8(0x06023A1E) = 0;                               /* the debug byte */
+    MEM8(0x06023A1E) = OPT(DEBUG_PAD1) ? 1 : 0;         /* the debug byte (options.h DEBUG_PAD1: on from power-on) */
     MEM8(0x06023B15) = 0;
-    MEM8(0x06023AC2) = 0;
+    MEM8(0x06023AC2) = OPT(DEBUG_PAD1) ? 1 : 0;         /* the load display (DEBUG_PAD1: on, as the pad code sets it) */
     MEM8(0x06021525) = 1;
     s1st_12724();
     s1st_clear_words(0x0602A000, (0x060C0000 - 0x0602A000) / 4);

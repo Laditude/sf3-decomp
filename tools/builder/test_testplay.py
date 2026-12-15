@@ -53,7 +53,10 @@ assert testplay.stripped_debug(sc)
 r = testplay.make_test_copy(sc)
 assert not r['ok'] and 'Retail debug mode' in r['message'], r
 json.dump({'switches': ['FIX_EXP_TIERS']}, open(os.path.join(d, 'stripped.sf3sync.json'), 'w'))
-assert not testplay.stripped_debug(sc)
+assert not testplay.stripped_debug(sc) and not testplay.debug_at_start(sc)
+# (15 Dec 2026, dbg7) the Tweak's DEBUG_PAD1: the image's 1ST has debug mode on at start-up, the test copy's 1ST is not patched
+json.dump({'switches': ['DEBUG_PAD1', 'DEBUG_ROOM', 'FIX_EXP_TIERS']}, open(os.path.join(d, 'stripped.sf3sync.json'), 'w'))
+assert testplay.debug_at_start(sc) and not testplay.stripped_debug(sc)
 
 # the scene list
 if app_paths.WORK:
