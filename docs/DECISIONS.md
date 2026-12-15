@@ -32,6 +32,9 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **15 Dec 2026, round 106 (the sheet, P21b): Penn at Scenario 2's Storich: "A)".** He stands there when Scenario 1
+  hatched him and did not recruit him, as the original's Scenario 2 from a Scenario 1 save. The owner asked back whether
+  Medion can then recruit him: checked in the original's scene code first (phase pen7), answered before anything else.
 - **15 Dec 2026, R6 (the lead, applying the owner's rule of 13 Oct 2026 in `CAMPAIGN.md`): S1's and S2's outcome flags
   come from play in the Synchronology.** The rule: "The campaign tracks event flags as one scenario: what happened in S1 or
   S2 is simply true later, with no save import", Synbios's story starting "with none". `x033_earlier_force` (X033 export
@@ -466,6 +469,13 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **15 Dec 2026, round 106 (the sheet): the spells and looks answers.** SPL42 "A)": a Dash recast keeps the higher
+  bonus and adds the turns, held to 5. SPL44 "A)": a Stop recast sets the turns left to the new cast's. SPL43: "New icons
+  would be good, but ideally sourced from StHA/Shining Wisdom if there are any available there" (read as icons for all
+  three of Endure!, Meditation and Doom's countdown; pictures first). SPL45 (the Dash/Barrier lines): "Hold on these for
+  now, spellpack is still WIP". XI5L: "Yes, fine" (the gold Temper sparkle; merged ddda0ce2). HE1, a mod, planned after
+  the foundations: "The flash/sparks when a blow is struck. Lowest > highest = teal/yellow/orange/red/purple. All attacks
+  that produce damage/contact sparks." WP1: "A), if stable" (552 polygons a side, only with the stability checks).
 - **26 Nov 2026, in chat: the monster/NPC art review and widescreen** (sheets in `Work/reports/monster_npc_art_2026-11-26/`):
   - "For the graphics - those portrait differences are imperceptible" (the two S1 portraits of group 2: share S3's).
   - Models (models_group3_01: S3/PD reference on the left, the other disc on the right): "White Knight is two different units,
@@ -1110,6 +1120,13 @@ and QoL are in).
 
 ## Planning
 
+- **15 Dec 2026, round 106 (the sheet): releases and order.** AG2: "A), though if HQ selling can be included in R6 that
+  would be ideal" (the eight unmerged branches in R7 first; HQ selling in R6 asked in chat). R6A "A)": R6 is handed over
+  with the code-room bars gap in its TESTING notes. R6B "B)": the acceptance check at a time the owner gives. LT1 "A)":
+  "Faster start-up" with the bug fixes, always on; "Quicker file hand-over" left out (measured: 3 of 91 hand-overs one
+  frame sooner, no time a player sees). P30 "B) - and don't have these ticked in base": a held button moves a finished
+  page on as soon as it is complete, a Quality of life item off in Base. PDX1 "A), it serves a purpose": the
+  Definitive's Extras keep the PD's Scenario III backup data panel.
 - **24 Nov 2026, the resistance display's layout** (in chat): "I believe the solution is to replace the 'Magic
   Resistance' text line with an icon line, leaving more room for the values for all 7 elements on the lower line (and
   leaving room for the 8th which I think would be a Poison element as part of the spell pack mod, but that's down the

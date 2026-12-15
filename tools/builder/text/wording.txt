@@ -251,6 +251,10 @@ item.b-enters-doors.changes	B, next to a door or other exit while walking, goes 
 item.b-enters-doors.description	Press B within one tile of a door or other exit to go through it. Shut doors and exits that open later in the story stay closed. B does nothing when A would talk to someone.
 item.b-enters-doors.name	B Enters Doors
 item.b-enters-doors.summary	Press B beside a doorway to go through it.
+item.bank-read-skip.changes	The start-up no longer reads the Scenario 3 bank file and the disc's file directory twice over
+item.bank-read-skip.description	The combined disc keeps a small table for each scenario (its scenes, its portals, its files) and reads it when the game starts. The start-up read two things the disc already has in hand: the head of the Scenario 3 table, and a copy of the disc's file directory that the game had just read for itself. With this, the head is stored inside the file the game loads first, and the directory copy is skipped when the game's own is still in place (it is the same list, made from the same disc). Any later switch between scenarios reads as before.\n\nNothing you see changes except a slightly shorter start-up: two disc reads fewer each time the game is switched on or returns to the title. It needs no cartridge.
+item.bank-read-skip.name	Faster start-up
+item.bank-read-skip.summary	Switching the game on, or a soft reset (A+B+C and Start), makes two disc reads fewer.
 item.barrel-specials.changes	An attack on a barrel can trigger a special, as on any other target
 item.barrel-specials.description	Attacks on barrels can trigger specials, as on any other target.
 item.barrel-specials.name	Critical Barrels
@@ -389,10 +393,10 @@ item.combat-fade-length.setting.length.choice.p90	90%
 item.combat-fade-length.setting.length.help	100% is the original length.
 item.combat-fade-length.setting.length.label	Fade length
 item.combat-fade-length.summary	The fades into and out of a combat take less time: 50% to 100% of the original length.
-item.combat-fast-load.changes	Combat entry loses a few hundredths to a tenth of a second of black screen; nothing visible changes
-item.combat-fast-load.description	Entering a combat, the game waited a few frames, three times, before the scene started, with nothing happening in them; they are skipped. Nothing on screen changes: the fades keep their length, every file is read as before and every song starts at the same point. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before. Without this, the game plays as the original does.
-item.combat-fast-load.name	Shorter black screen at combat start
-item.combat-fast-load.summary	The black screen before a combat is a little shorter: a few waits that did nothing are gone.
+item.combat-fast-load.changes	Combat entry loses a few hundredths to a tenth of a second of black screen, and the return to the map after a combat that gives EXP loses 0.14 to 0.29 seconds; nothing visible changes
+item.combat-fast-load.description	Entering a combat, the game waited a few frames, three times, before the scene started, with nothing happening in them; they are skipped. Coming back to the map, the shading of the map's ground (about four thousand tiles) is worked out by a shorter way that gives exactly the same colours. After a combat that gives EXP, the map is read from the disc while the gold and EXP messages are on screen, instead of after them; it is the same file. Nothing on screen changes: the fades keep their length and every song starts at the same point. Because the timing is a little different, random outcomes (an enemy's choice, a hit roll) can differ from what the same moves gave before. Without this, the game plays as the original does.
+item.combat-fast-load.name	Shorter black screen around combat
+item.combat-fast-load.summary	The black screen before and after a combat is a little shorter: a few waits that did nothing are gone, and the map is read during the EXP messages and shaded faster when you return to it.
 item.config-page.description	Pressing L or R in the options menu opens a second page with the settings of the items in this build that can safely change during play: the automatic cursor's speed, enemy movement speed, the colour-blind palette, Walcuray's volume, the Premium Disc's battle tints and where the Friendship Counter shows its points. Each item's setting in the builder is the starting value; the main menu's Options keeps the defaults for new games, and each save keeps its own. An item not in the build is not on the page. It turns on by itself when an item that uses it is on.
 item.config-page.name	Options, second page
 item.config-page.summary	A second page in the options menu (L or R) for the settings that can change during play.
@@ -1751,6 +1755,7 @@ msg.check.tables_failed	The game's tables could not be read from your discs; see
 msg.check.the_check_could_not_run_e	The check could not run: {e}
 msg.check.tool_failed	A check could not run to its end ({tool}); see the lines above.
 msg.codespace.cant_judge	{unit} ({name}): the builder has no measurement of this part with {items}, so it can't say whether there is room. The build will say for sure.
+msg.codespace.cant_judge_part	{unit} ({name}): the builder has no measurement of this part as this build makes it, so it can't say whether there is room. The build will say for sure.
 msg.codespace.effect_block	Spell effects, block {block}
 msg.codespace.over_all	{unit} ({name}) has no room for all the code your choices add. Turning off these together makes room: {items}.
 msg.codespace.over_core	{unit} ({name}) has no room even for System's own changes. That is a problem in the project, not in your choices; the build will say for sure.

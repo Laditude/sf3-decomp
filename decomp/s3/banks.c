@@ -134,6 +134,9 @@ static u32 bank_file_miss;                                     /* the last id th
  * before the portal's bank_enter): bank_new_game then skips its own bank_load_block (a second read of the root directory,
  * _BANKn and the bank's directory, 144-148 V-blanks at a new game). Any load clears it, a failed one leaves it 0 */
 static u32 bank_fresh;
+#if BANK_ALL && OPT_BANK_READ_SKIP
+static u32 bank_boot_pass;                                     /* 1 inside bank_reset's block load (BANK_READ_SKIP) */
+#endif
 static u32 bank_armed;                                         /* a new game since the last save read */
 static u32 bank_stale;                                         /* the swaps changed: X002 loads its module set again at
                                                                 * the next scene (12 Nov 2026: a save read into a bank
@@ -292,6 +295,12 @@ static s32 bank_load_block(u32 b)
 #else
         bank_directory(0);                                   /* bank files are in the root */
 #endif
+#if BANK_ALL && OPT_BANK_READ_SKIP
+        /* (2 Dec 2026, BANK_READ_SKIP) the boot's call (bank_reset): the layer's file carries this bank's resident part in the buffer's
+         * place (the builder's bank_prefill, after the table is baked): not read again when it is the bank's block, as it would be read */
+        if (!(bank_boot_pass && f->magic == BANK_MAGIC && f->version == BANK_FILE_VERSION && f->bank == b
+              && f->resident <= BANK_BUFFER_BYTES))
+#endif
         s1st_load_at(id, (u32)bank_buffer, 0, BANK_BUFFER_BYTES);
         if (f->magic != BANK_MAGIC || f->version != BANK_FILE_VERSION || f->bank != b
             || f->resident > BANK_BUFFER_BYTES
@@ -308,6 +317,13 @@ static s32 bank_load_block(u32 b)
          * switch out of a subdirectory (S2's exit 47 -> 48, into S1) hung on a black screen with the CD error shown. From
          * the root the read ended a frame later and the state was 0. A closed and opened file starts from 0 either way */
         slots_forget(0, 0);
+#if OPT_BANK_READ_SKIP
+        /* (2 Dec 2026, BANK_READ_SKIP) GFS holds the root's table (bank_dir_now 0: the root's table was read at the boot and every
+         * swap is back, bank_swaps(0) above; the bank file's own entry is the root's again, ent_copy above) and this bank's is the
+         * root's (dir 0): the baked table is that table, byte for byte (bake_dirs makes it from the image's root records, as GFS reads
+         * them), so it is not read. Every other change (a switch out of a subdirectory, into one) reads it */
+        if (!(bank_boot_pass && f->dir == 0 && bank_dir_now == 0))
+#endif
         s1st_load_at(id, (u32)BANK_DIR_NOW, f->dirtab_at, f->dirtab_n * 12);   /* the directory's table, baked in */
         slots_forget(0, 0);
         dirtab_go(0, 0);
@@ -1019,7 +1035,13 @@ void bank_reset(void)
     bank_dir_now = 0;
     bank_armed = 0;
     bank_nswapped = 0;
+#if BANK_ALL && OPT_BANK_READ_SKIP
+    bank_boot_pass = 1;
     bank_load_block(BANK_BOOT);
+    bank_boot_pass = 0;
+#else
+    bank_load_block(BANK_BOOT);
+#endif
 }
 
 void bank_new_game_arm(void)

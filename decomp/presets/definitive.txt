@@ -93,6 +93,8 @@ WEAPON_TEXT=1
 UNBROKEN_MUSIC
 # Scene Re-read Skip (Quality of life, on by default; the user, 1 Dec 2026: load times first)
 SCENE_REREAD_SKIP
+# Faster start-up (catalog bank-read-skip, Bug fixes, always on; the user, 1 Dec 2026: load times first; the layer's boot reads)
+BANK_READ_SKIP
 # (Faster enemy movement, ENEMY_MOVE_SPEED, removed on 30 Nov 2026 at the user's request: enemies walk at the original's pace)
 # the options menu's second page (catalog config-page, Core > Framework: on with the items above that use it; round 29)
 CONFIG_PAGE

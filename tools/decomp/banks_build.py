@@ -70,7 +70,7 @@ with every folder and disc of the run its own, set by the environment (unset, ev
 - `image --out PREFIX`: the image's files PREFIX.cue / PREFIX (Track N).bin in place of Work/banks/images/<name>/SF3
   Complete <S>.* (image.txt stays in IMAGES/<name>).
 """
-import os, re, sys, csv, json, glob, struct, shutil, argparse, subprocess, filecmp, tempfile
+import os, re, sys, csv, json, glob, time, struct, shutil, argparse, subprocess, filecmp, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
@@ -909,6 +909,55 @@ def fresh_new():
         shutil.copy2(main_map, os.path.join(dst, 'include', 'banks_map.h'))
 
 
+AGAIN_MAX = 4      # (scenes_again) more files than this failing for another reason: none is built again (no one-off fault)
+
+
+def scenes_again(cmd, out, extra, log, since, rc):
+    """(15 Dec 2026, linkfix) the safety net of a scene build in the worker pool (CMD, scenes.py build [--disc D], into OUT
+    with EXTRA since SINCE, its log LOG, its exit code RC): a file it wrote C for (src/NAME.c) but made no report of failed
+    for another reason than the packer's refusal (which writes its report) or its C's problems (no C is written), as S2
+    X1SARA23 did on 15 Dec 2026 (ld's 'overlaps section' in the pool; built fine on its own): each such file is built once
+    more on its own (CMD NAME, one worker; its log again_NAME.log), and LOG says so. -> RC, 0 when every file not built is
+    built now"""
+    src = os.path.join(out, 'src')
+    rep = lambda n: os.path.join(out, n + '.txt')
+    names = sorted(os.path.basename(c)[:-2] + '.BIN' for c in glob.glob(os.path.join(src, '*.c'))
+                   if os.path.getmtime(c) >= since)
+    failed = [n for n in names if not (os.path.isfile(rep(n)) and os.path.getmtime(rep(n)) >= since)]
+    if not failed: return rc
+    text = open(log, encoding='utf-8', errors='replace').read()
+    notes = []
+    if len(failed) > AGAIN_MAX:
+        notes.append(f'(banks_build) {len(failed)} files failed for another reason than the packer\'s refusal (no report): '
+                     f'more than {AGAIN_MAX}, none is built again on its own: {", ".join(failed)}')
+    else:
+        built = []
+        for n in failed:
+            again = os.path.join(out, 'again_' + n + '.log')
+            r = run(cmd + [n], again, {**extra, 'SF3_BUILD_JOBS': '1'})
+            ok = not r and os.path.isfile(rep(n)) and os.path.getmtime(rep(n)) >= since
+            notes.append(f'(banks_build) {n}: not built in the worker pool, for another reason than the packer\'s refusal (no '
+                         f'report); built again on its own: {"built" if ok else "not built again"} ({os.path.basename(again)})')
+            if ok: built.append((n, open(again, encoding='utf-8', errors='replace').read()))
+        # the summary and the count of files not built, as they now stand (the builder shows the last "files built" line;
+        # build() reads the last "files not built" one)
+        pat = r'^(\d+) files built, (\d+) functions in C, (\d+) moved within their file, (\d+) kept original'
+        last = re.findall(pat, text, re.M)
+        adds = [re.findall(pat, t, re.M) for _, t in built]
+        if built and last and all(adds):
+            s = [int(x) + sum(int(a[-1][i]) for a in adds) for i, x in enumerate(last[-1])]
+            notes.append(f'{s[0]} files built, {s[1]} functions in C, {s[2]} moved within their file, {s[3]} kept original '
+                         f'(with the {len(built)} built again on {"its" if len(built) == 1 else "their"} own)')
+        nb = re.findall(r'^(\d+) files not built', text, re.M)
+        if built and nb:
+            left = int(nb[-1]) - len(built)
+            if left: notes.append(f'{left} files not built (with the {len(built)} built again on {"its" if len(built) == 1 else "their"} own)')
+            elif rc and len(built) == len(failed): rc = 0
+    open(log, 'a', encoding='utf-8').write(('' if text.endswith('\n') else '\n') + '\n'.join(notes) + '\n')
+    print('\n'.join(notes), flush=True)
+    return rc
+
+
 def build(copy, what, out, opt=False, files=None):
     """WHAT's build into OUT (modules, or a disc's scene files). FILES (26 Nov 2026, `new <disc> --files`, fitcheck's
     scene check): only those scene files (NAME.BIN), each relinked as the whole disc's would be; the folder is not
@@ -941,8 +990,10 @@ def build(copy, what, out, opt=False, files=None):
         return rc
     extra.update(SCENES_OUT=out, SCENES_PACK='1')
     cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'scenes.py'), 'build'] + \
-          ([] if what == 'S3' else ['--disc', what]) + list(files or [])
-    rc = run(cmd, os.path.join(out, 'build.log'), extra)
+          ([] if what == 'S3' else ['--disc', what])
+    since = time.time() - 1                          # (a file's time is coarser than the clock's)
+    rc = run(cmd + list(files or []), os.path.join(out, 'build.log'), extra)
+    if rc: rc = scenes_again(cmd, out, extra, os.path.join(out, 'build.log'), since, rc)   # (15 Dec 2026, linkfix)
     # (8 Dec 2026, dcp10) S3 relinks like the other discs: every file that relinks, whatever the packing kept (before: only
     # the files whose packed build kept functions original, so the Definitive's S3 files carried the 68-byte block-move TAIL
     # and X1DREAM's 268 bytes of dead original code). A file the relink refuses stays the packed build. S1, S2 and PD only
@@ -962,7 +1013,7 @@ def build(copy, what, out, opt=False, files=None):
             # (sync5, 27 Nov 2026) hybrid.py lists every refused function: "0605EB38, 0605F7C8 would stay ..." (S2 X1EV210)
             ref = sorted({m.upper() + '.BIN' for m in re.findall(r'[\\/]src[\\/](\w+)\.c: --pack-keep: [\w, ]+ would stay the '
                                                                  r"original's code but carries build option code", log)})
-            nb = re.search(r'^(\d+) files not built', log, re.M)
+            nb = ([None] + list(re.finditer(r'^(\d+) files not built', log, re.M)))[-1]   # (the last: scenes_again)
             rl = re.search(rf'^{what}: \d+ fully-C files, \d+ relinked: (.*)$',
                            open(os.path.join(out, 'relink.log'), encoding='utf-8', errors='replace').read(), re.M)
             if ref and nb and int(nb.group(1)) == len(ref) and rl and set(ref) <= set(rl.group(1).split()):
@@ -1059,6 +1110,7 @@ def layer(a):
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_CAMPAIGN_SELECT=')]
         # (PWC1, 10 Dec 2026) per-scenario window colours: the switch and the scenarios' start settings (banks.h BANK_START_WIN: the System ones too, the Premium Disc's)
         ids += [f for f in OPT_FLAGS.split() if f.startswith(('-DOPT_SCENARIO_COLOURS=', '-DOPT_CFG_START_WIN_'))]
+        ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_READ_SKIP=')]     # (2 Dec 2026) the boot's two block reads
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version
         # word (banks.c bank_reset), which X032's file menus take the scenario digit from (S3's X033 ran the boot's new game)
         if own_title() and 'standalone' not in SC and 'SAVE_UNIFIED' in on_switches():
@@ -3927,10 +3979,12 @@ def all_s3_scenes(rep):
     os.makedirs(out)
     flags = OPT_FLAGS                                # (with the Campaign select's switch and file id: set_opt_flags)
     log = os.path.join(out, 'build.log')
-    if run([sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'scenes.py'), 'build', '--disc', 'S3']
-           + [n + '.BIN' for n in names], log, {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE,
-                                                'HYBRID_EXTRA_CFLAGS': flags}):
-        sys.exit(f'S3\'s scene files with the switches did not build: {log}')
+    cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'scenes.py'), 'build', '--disc', 'S3']
+    xs = {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': flags}
+    since = time.time() - 1
+    rc = run(cmd + [n + '.BIN' for n in names], log, xs)
+    if rc: rc = scenes_again(cmd, out, xs, log, since, rc)          # (15 Dec 2026, linkfix)
+    if rc: sys.exit(f'S3\'s scene files with the switches did not build: {log}')
     text = open(log, encoding='utf-8', errors='replace').read()
     done = re.findall(r'^(\d+) files built, \d+ functions in C, \d+ moved within their file, (\d+) kept original', text, re.M)
     if not done: sys.exit(f'S3\'s scene files with the switches did not build: {log}')
@@ -4023,6 +4077,27 @@ def s2_near_names(dirs, rename, bank_file, rep):
     return names
 
 
+def bank_prefill(t1, img, ids, head0, rep):
+    """(2 Dec 2026, BANK_READ_SKIP) the layer's file (_BANKL.BIN; its .bss is zeros in the file) gets S3's bank file's resident part (the
+    head, whole sectors, its table's count baked in) in the place of the layer's bank_buffer, so the boot's block load (banks.c bank_reset)
+    finds it there and does not read it. Nothing else of the file changes; without the switch the file is as the layer step wrote it"""
+    if 'BANK_READ_SKIP' not in on_switches() or dataonly.on(): return
+    m = re.search(r'^([0-9a-f]+) [bB] _bank_buffer$', open(os.path.join(LAYER, 'layer.map'), encoding='utf-8').read(), re.M)
+    if not m: sys.exit('layer.map: no bank_buffer')
+    off = int(m.group(1), 16) - LAYER_ADDR
+    import build_disc
+    r = img.dirs[None][ids['_BANKL.BIN']]
+    lba, size = build_disc.rec_extent(r), build_disc.rec_size(r)
+    if off < 4 or off + BUFFER_BYTES > size or len(head0) != BUFFER_BYTES:
+        sys.exit(f'_BANKL.BIN: the bank buffer (at {off}, {BUFFER_BYTES} bytes) does not lie inside the file ({size})')
+    sec = bytearray(img.read(lba, (size + 2047) // 2048 * 2048))
+    if sec[off:off + BUFFER_BYTES] != bytes(BUFFER_BYTES): sys.exit('_BANKL.BIN: the bank buffer is not zeros in the file')
+    sec[off:off + BUFFER_BYTES] = head0
+    for k in range(off // 2048, (off + BUFFER_BYTES - 1) // 2048 + 1):
+        t1.write(lba + k, bytes(sec[2048 * k:2048 * k + 2048]))
+    rep.append(f"_BANKL.BIN: S3's bank file's resident part ({BUFFER_BYTES} bytes) in the layer's buffer (at +0x{off:X}): the boot reads neither it nor the root table again (BANK_READ_SKIP)")
+
+
 def bake_dirs(tmp, rep):
     """each bank file of the all-in-one gets its directory's table (the root's, S1's, S2's records as the image has them
     after the space passes) in the room bank_reserve left, and dirtab_n set: banks.c bank_load_block reads it instead of
@@ -4045,6 +4120,8 @@ def bake_dirs(tmp, rep):
         for k in range(0, len(body), 2048):
             t1.write(lba + k // 2048, body[k:k + 2048])
         rep.append(f"_BANK{b}.BIN: {key or 'the root'}'s directory table baked in ({len(tab) // 12} entries at {at})")
+        if b == 0: head0 = body[:BUFFER_BYTES]
+    bank_prefill(t1, img, ids, head0, rep)
     open(f'{tmp} (Track 1).bin', 'wb').write(t1.raw)
 
 
