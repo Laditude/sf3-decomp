@@ -2655,6 +2655,7 @@ ui.link.check_this	Check this
 ui.link.checking	Checking
 ui.link.choose_your_slot_disc_image	Choose your {slot} disc image
 ui.link.developer	Developer
+ui.link.discs_not_installed	No game is installed yet. Setup installs it from your own discs; this list then shows them.
 ui.link.either_the_original_disc_expected_disc	Either the original disc ({expected_disc}) or the translation's English image of it.
 ui.link.en	EN
 ui.link.english_text_and_the_engine_changes	English text and the engine changes it needs ({count} patch items found). Nothing else from the patcher is used.

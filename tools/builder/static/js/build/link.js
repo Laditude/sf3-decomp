@@ -265,7 +265,8 @@ export function mountLink(page) {
       h('div', { class: 'link-head' },
         h('div', { class: 'link-head-l' },
           h('h3', { class: 'gold', id: 'link-h-disc' }, t('ui.link.link_your_discs')),
-          h('p', { class: 'small muted lead-s' }, (t('ui.link.the_builder_reads_the_game_from') + ' '),
+          // (AC1 A, the owner, 15 Dec 2026) a PC card with nothing installed says so; after an install, the sentence as before
+          h('p', { class: 'small muted lead-s' }, (t(isPC() && !store.pcInstalled() ? 'ui.link.discs_not_installed' : 'ui.link.the_builder_reads_the_game_from') + ' '),
             h('a', { href: '#discs' }, t('ui.link.look_for_discs_in_a_folder')))),
         ),
       ['S1', 'S2', 'S3', 'PD'].map(discField),
@@ -277,7 +278,7 @@ export function mountLink(page) {
     ];
   }
 
-  ['catalog', 'discs', 'plan', 'selection', 'platform'].forEach(ev => store.on(ev, render));
+  ['catalog', 'discs', 'plan', 'selection', 'platform', 'platforms'].forEach(ev => store.on(ev, render));          // 'platforms': pcapp's installed flag (AC1)
   ['catalog', 'discs', 'selection'].forEach(ev => store.on(ev, renderHead));
   // turning developer items off while a developer template is chosen moves to the first ordinary template
   store.on('developer', () => {

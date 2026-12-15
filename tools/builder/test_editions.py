@@ -87,6 +87,9 @@ assert "const STEP_ORDER = ['link', 'config', 'review', 'build', 'play'];" in _v
 assert "onclick: () => goStep('mods') }, icon('box'), t('ui.steps.core_mods'))" in _vw and "goStep('config') }, icon('sliders'), t('ui.steps.back_to_config'))" in _vw
 # (R7) a PC card's Config step takes pcapp's own Next (config.next, ctx.next = on to Review) from a module of version 2 or later
 assert "staticPoint(cfgNext, 'config.next', { next: () => move(1) })" in _vw and "((pcModule() || {}).version || 0) >= 2" in _vw and "next.hidden = i === list.length - 1 || pcNextHere;" in _vw
+# (AC1 A, R7) the Link step's disc sentence by install state on a PC card, redrawn when pcapp's installed flag changes
+_lk = open(os.path.join(HERE, 'static', 'js', 'build', 'link.js'), encoding='utf-8').read()
+assert "t(isPC() && !store.pcInstalled() ? 'ui.link.discs_not_installed' : 'ui.link.the_builder_reads_the_game_from')" in _lk and "'platform', 'platforms'].forEach(ev => store.on(ev, render))" in _lk
 # (R7, the owner's R6 launch, 15 Dec 2026) a warning marked pause: false (pcapp's New game note) does not pause Launch or Build
 assert "plan.issues.filter(x => x.level === 'warn' && x.pause !== false)" in open(os.path.join(HERE, 'static', 'js', 'build', 'pause.js'), encoding='utf-8').read()
 
