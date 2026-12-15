@@ -1054,6 +1054,9 @@ def layer(a):
             ids += [f for f in OPT_FLAGS.split() if f == '-DBANK_SYNC=1']      # (the Synchronology's switches: SYNC)
         # the switches the layer itself reads (19 Nov 2026: per-bank battle numbering, OPT_BANK_BATTLES); none else
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_BATTLES=')]
+        # (15 Dec 2026, P21) the Campaign select (banks.c bank_new_game: its Scenario 2's force nibbles and 0x46F, round 52's carried
+        # Scenario 1 record): the layer was built without it, so the carry of 28 Nov 2026 was in the PC's layer only
+        ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_CAMPAIGN_SELECT=')]
         # (PWC1, 10 Dec 2026) per-scenario window colours: the switch and the scenarios' start settings (banks.h BANK_START_WIN: the System ones too, the Premium Disc's)
         ids += [f for f in OPT_FLAGS.split() if f.startswith(('-DOPT_SCENARIO_COLOURS=', '-DOPT_CFG_START_WIN_'))]
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version

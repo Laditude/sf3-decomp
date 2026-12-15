@@ -1027,9 +1027,11 @@ void bank_new_game_arm(void)
     bank_armed = 1;
 }
 
-#if BANK_SYNC
+#if BANK_SYNC || OPT_CAMPAIGN_SELECT
 #define mem_copy            CALLF(0x06020F08, void, (void *, const void *, u32))   /* 1ST's library: memcpy */
 #define X033_START          0x0607D4E6                          /* X033's start rows (x033.c START_FORCE), 32 bytes */
+#endif
+#if BANK_SYNC
 #define FRAMES              MEM32(0x060214CC)                   /* 1ST's frame count, the play time */
 #define KEPT_GS             0x120                               /* the game state before the rounds table */
 #endif
@@ -1062,14 +1064,28 @@ void bank_new_game(u32 b, u32 mode, u32 other)
     u8 *gs = GS, names[60 * NAME_BYTES], *r;
     u32 k, j, ofs;
 #if OPT_CAMPAIGN_SELECT
-    /* (28 Nov 2026, round 52) Scenario 2 begun in S3's room with a complete Scenario 1 record carried in (X1DREAM's
-     * dream_carry_s2): the records 0-19 and the force nibbles 0-9 that record wrote are kept through this new game, as
-     * S2's own room has them (its X033 ran first, the carry after) */
-    u32 carry = other && MEM8(CAMPSEL_IMPORT);
+    /* (15 Dec 2026, P21) cs: the Campaign select's Scenario 2, chosen in S3's room (bank 0, CAMPSEL_CHOICE); this is its portal's new
+     * game (`other` 1). Characters 0-19's force nibbles (flag bytes 0-9) are kept as the room left them: S2's own X033 export 6 there
+     * (x033_earlier_force) and the questionnaire's answers, as the S2 disc's room leaves them before S2's first scene. Character 7 then
+     * out (Julian: X033's export 0 joins him to force 3, in the room and below; not in the original's force) and flag 0x46F set as
+     * 0x463 (the room leaves the two equal; 0x463 is a shared flag, 0x46F is not, so bank_enter left 0x46F in bank 0).
+     * (28 Nov 2026, round 52) carry: Scenario 2 begun with a complete Scenario 1 record carried in (X1DREAM's dream_s2_import): its
+     * records 0-19 and force nibbles 0-9 are kept through this new game, as S2's own room has them (its X033 ran first, the carry
+     * after): the records not cleared and X033's start rows for characters 0-19 not run (15 Dec 2026: they were, over the carried
+     * records), the nibbles with cs's. (Until 15 Dec 2026 the layer was built without the switch: none of this was in the Saturn's
+     * all-in-one, banks_build.py) */
+    u32 cs = 0, carry = 0;
+    if (other == 1 && MEM8(CAMPSEL_CHOICE) == CAMPSEL_ACT_BANK + BANK_S2) {
+        cs = 1;
+        carry = MEM8(CAMPSEL_IMPORT);
+    }
 #endif
 #if BANK_SYNC
     u8 kept[KEPT_GS + FORCE_NIBBLE_BYTES], *e, *o;
     u32 time = FRAMES, keep = other > 1;
+#if !OPT_CAMPAIGN_SELECT
+    const u32 carry = 0;
+#endif
     if (!keep) {
         campaign_clear(mode);
         bank_campaign.bank = b;
@@ -1080,6 +1096,10 @@ void bank_new_game(u32 b, u32 mode, u32 other)
     }
     if (!bank_block || !(ofs = bank_block->new_game_at)) return;
 #else
+#if OPT_CAMPAIGN_SELECT
+    const u32 keep = 0;                                      /* (no cut: no new game keeps the game) */
+    u8 *e, *o;
+#endif
     campaign_clear(mode);
     bank_campaign.bank = b;
     bank_campaign.entered = BIT8(b);
@@ -1125,8 +1145,12 @@ void bank_new_game(u32 b, u32 mode, u32 other)
         if (keep) {
             mem_copy(kept, gs, KEPT_GS);
             mem_copy(kept + KEPT_GS, FLAGS, FORCE_NIBBLE_BYTES);
-            for (e = o = (u8 *)X033_START; *e != 0xFF; e += 32)   /* the rows of characters in no force, in order */
-                if (!((*e & 1 ? FLAGS[*e >> 1] >> 4 : FLAGS[*e >> 1]) & 7)) {
+        }
+#endif
+#if BANK_SYNC || OPT_CAMPAIGN_SELECT
+        if (keep || carry) {                                 /* the rows X033 runs, in order: keep, characters in no force; carry, 20 on */
+            for (e = o = (u8 *)X033_START; *e != 0xFF; e += 32)
+                if (carry ? *e >= 20 : !((*e & 1 ? FLAGS[*e >> 1] >> 4 : FLAGS[*e >> 1]) & 7)) {
                     for (r = x002_record(*e), j = 0; j < REC_BYTES; j++) r[j] = 0;
                     WIDE_UNITS_CLEAR(PC_WU_CHAR0 + *e, 1);          /* (the PC) */
                     mem_copy(o, e, 32);
@@ -1157,7 +1181,11 @@ void bank_new_game(u32 b, u32 mode, u32 other)
         bank_campaign.live = store_of(gs[BANK_GS_FORCE]);   /* the gold and storage below are that force's */
         LAST_AREA = -1;
 #if OPT_CAMPAIGN_SELECT
-        for (k = carry ? 10 : 0; k < FORCE_NIBBLE_BYTES; k++) FLAGS[k] = 0;   /* every character out of the forces (the carried ones' kept) */
+        for (k = cs ? 10 : 0; k < FORCE_NIBBLE_BYTES; k++) FLAGS[k] = 0;   /* every character out of the forces (cs: 0-19 kept) */
+        if (cs && !carry) {
+            FLAGS[7 >> 1] &= 0x0F;                           /* character 7 out (the high half) */
+            if (FLAGS[0x463 >> 3] & BIT8(0x463)) FLAGS[0x46F >> 3] |= BIT8(0x46F);
+        }
 #else
         for (k = 0; k < FORCE_NIBBLE_BYTES; k++) FLAGS[k] = 0;   /* every character out of the forces */
 #endif
