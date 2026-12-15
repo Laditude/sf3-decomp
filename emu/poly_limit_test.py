@@ -10,8 +10,9 @@ AI-led (the party's units get the AI flag, confirm tapped) until X014's model lo
 first variant's first polygon list gets a new polygon table and attribute table in scratch work RAM (the old rows copied, the added
 rows copies of its first polygon with all four vertex indices 0: zero-area polygons) and its count raised. The game itself never
 has such a model (the discs' models are under 512 polygons): SYNTHETIC. --module orig: X014 as the disc has it; PATH: a hybrid
-build of X014 (tools/decomp/hybrid.py, --pack) written over the module whenever RAM holds the disc's copy again (a combat scene
-reloads it from the disc: lockstep.play's rule). No image is built.
+build of X014 (tools/decomp/hybrid.py, --pack) installed into the state at the start (lockstep.install_funcs). (15 Dec 2026, cp552:
+X014 is read when a battle starts and stays resident on the battle map, so a state taken there holds the X014 of the image the battle
+was entered on; an image whose X014.BIN is the build, with a state from power-on, needs --module orig.) No image is built.
 
 Per run (OUT_DIR/result.txt): the padding done (frame, side, counts), the colour record numbers the polygons got (the attribute
 halfword +8 of polygon 510, 511, 512, 513, N - 1), the part pool's head 0x060B8000 (first 16 bytes) at the pad and 200 frames on,
@@ -96,11 +97,55 @@ def pad(h, m, total, scratch, say):
     return t0 + add
 
 
-def pad_pre(h, total, scratch, say):
+PAD_TABLES = []   # (address, bytes, record size or None): the pad's polygon and attribute tables, as pad_pre wrote them
+
+
+def pad_need(h, total):
+    """(15 Dec 2026, cp552) the bytes pad_pre will write for a model padded to total polygons (its list 0's polygons and the added ones:
+    20 + 12 bytes each, the attributes 4-aligned, with 64 to spare), read from the unrelocated buffer as pad_pre reads it; None when the
+    buffer is not as pad_pre expects"""
+    base = h.r32(0x0609CF94)
+    q = h.r32(base)
+    if not 0 < q < 0x100000: return None
+    e, n = base + h.r32(base + q), []
+    while h.r32(e) != 0xFFFFFFFF and len(n) < 256:
+        n.append(h.r32(e + 12)); e += 24
+    if not n: return None
+    rows = n[0] + max(total - sum(n), 0)
+    return ((rows * 20 + 3) & ~3) + rows * 12 + 64
+
+
+def pad_changes(h, snap, tables=None):
+    """(15 Dec 2026, cp552) the pad's tables at the end against what pad_pre wrote. The game's own load rewrites each attribute (12 B:
+    flag, sort, texture +2, mode +4, colour +6, record +8, dir +10) as it does a real model's: step 5 adds the model's texture base to
+    +2 and sets mode bits in +4, step 8 (x014_gouraud_number) numbers +8. Allowed: those changes at +2..+5 and +8..+9, the pad's copies
+    (all written alike) still alike but for +8. Anything else (the polygon table changed, another field, copies that differ) is
+    another writer in the scratch. Returns a list of (address, was, now) for those"""
+    out = []
+    for (at, n, rec, n0), (_, was) in zip(tables or PAD_TABLES, snap):
+        now = h.read(at, n)
+        # (15 Dec 2026, jobs cp552_s3p scene 1 and cp552_s1r scene 5: +1 0xC5-0xC7 -> 0x7F in all 231 / 228 records) X014's
+        # export 13 x014_model_attr (0x06096200, x014_attr_cb 0x06096174): an effect gives every polygon of a model the same
+        # attributes (+0, +1, +2..+5, +10, and the colour +6 unless 0x7FFF; here Gouraud off). A byte the same in every
+        # record afterwards is that rewrite, the game's own
+        uniform = {k for k in range(rec) if len({now[r * rec + k] for r in range(n // rec)}) == 1} if rec else set()
+        for k in range(n):
+            if now[k] != was[k] and not (rec and (k % rec in (2, 3, 4, 5, 8, 9) or k % rec in uniform)):
+                out.append((at + k, was[k], now[k]))
+        if rec and n0 is not None and n // rec > n0 + 1:
+            first = now[n0 * rec:(n0 + 1) * rec]
+            for r in range(n0 + 1, n // rec):
+                cur = now[r * rec:(r + 1) * rec]
+                for k in range(rec):
+                    if k not in (8, 9) and cur[k] != first[k]: out.append((at + r * rec + k, first[k], cur[k]))
+    return out
+
+def pad_pre(h, total, scratch, say, scratch2=None):
     """the same padding BEFORE X014's step 5 makes the file's offsets addresses (the numbering of the colour records, step 8, then
     runs over the padded lists as it would over a real model): the buffer *0x0609CF94 holds offsets from its own start; the first
     variant's first list entry (24 bytes: points, count, polygons, count, attributes, normals, as offsets) gets the offsets of the
     new tables (scratch - base) and the raised count. Returns the polygon total, or 0 when the buffer is not as expected"""
+    PAD_TABLES[:] = []                       # (cp552) none until this call writes them
     base = h.r32(0x0609CF94)
     q = h.r32(base)
     if not 0 < q < 0x100000: return 0
@@ -117,9 +162,10 @@ def pad_pre(h, total, scratch, say):
     pol, att = h.read(pl, n0 * 20), h.read(at, n0 * 12)
     row = bytearray(pol[:20]); row[12:20] = bytes(8)
     npl = scratch
-    nat = (npl + (n0 + add) * 20 + 3) & ~3
+    nat = scratch2 if scratch2 else (npl + (n0 + add) * 20 + 3) & ~3          # (15 Dec 2026, cp552) scratch2: the attributes apart
     h.write(npl, pol + bytes(row) * add)
     h.write(nat, att + att[:12] * add)
+    PAD_TABLES[:] = [(npl, (n0 + add) * 20, None, None), (nat, (n0 + add) * 12, 12, n0)]   # (15 Dec 2026, cp552) for the end check
     h.write(a + 8, struct.pack('>I', (npl - base) & 0xFFFFFFFF)); h.write(a + 12, struct.pack('>I', n0 + add))
     h.write(a + 16, struct.pack('>I', (nat - base) & 0xFFFFFFFF))
     say(f'  padded (offsets): list 0 {n0} -> {n0 + add} polygons, tables at {npl:08X} / {nat:08X} (SYNTHETIC zero-area polygons)')
@@ -131,7 +177,9 @@ def main():
     ap.add_argument('cue'); ap.add_argument('state'); ap.add_argument('out')
     ap.add_argument('--module', default='orig'); ap.add_argument('--polys', type=int, default=0)
     ap.add_argument('--side', type=int, default=1); ap.add_argument('--frames', type=int, default=3000)
+    ap.add_argument('--pool', type=lambda x: int(x, 16), default=POOL, help='the part pool\'s head (hex; COMBAT_POLYS_552: 060B81C0)')
     ap.add_argument('--explore', action='store_true'); ap.add_argument('--pool-ref', default='00fe0000060b80a40000000000000000'); ap.add_argument('--scratch', type=lambda x: int(x, 16), default=SCRATCH_DEFAULT)
+    ap.add_argument('--scratch2', type=lambda x: int(x, 16), help='the attribute table apart (12 B a polygon); default: after the polygons')
     a = ap.parse_args()
     SCRATCH = a.scratch
     os.makedirs(a.out, exist_ok=True)
@@ -150,7 +198,7 @@ def main():
         funcs = lockstep.packed_funcs(a.module)       # whole-module compare never held: install the replaced functions as lockstep.play does)
         left = lockstep.install_funcs(h, X014_BASE, mod, orig, funcs) if funcs else lockstep.install(h, X014_BASE, mod, orig)
         say(f'module installed over X014 in the state' + (f'; left original (state saved inside): {[hex(x) for x in left]}' if left else ''))
-    padded = None
+    padded, snap = None, None
     prev = h.r16(STEP)
     f_done, verdict, vd = None, None, None
     pool0 = None
@@ -170,10 +218,14 @@ def main():
         if st == 4 and not padded and a.polys and not a.explore:
             m = h.r32(MODEL)
             if (h.r16(m + 78) != 0xFA00) == bool(a.side):
-                pool0 = h.read(POOL, 16)
+                pool0 = h.read(a.pool, 16)
                 say(f'f{f}: step 4, model {m:08X} +78 {h.r16(m + 78):04X}; pool head before: {pool0.hex()}')
-                assert not any(h.read(SCRATCH, a.polys * 32 + 64)), 'scratch is not free'
-                total = pad_pre(h, a.polys, SCRATCH, say)
+                say(f'  X014 words: shade {h.r32(0x0609A51C):08X}, records {h.r32(0x0609A520):08X}, parts {h.r32(0x0609A554):08X}, '
+                    f'sprite effects {h.r32(0x0609A36C):08X}; ramps +76 {h.r16(m + 76):04X}, stage {h.r16(0x0609D2BA):04X}')
+                regions = [(SCRATCH, a.polys * 20 + 64), (a.scratch2, a.polys * 12 + 64)] if a.scratch2 else [(SCRATCH, a.polys * 32 + 64)]
+                assert not any(any(h.read(x, n)) for x, n in regions), 'scratch is not free'
+                total = pad_pre(h, a.polys, SCRATCH, say, a.scratch2)
+                snap = [(x, h.read(x, n)) for x, n, _, _ in PAD_TABLES]     # (15 Dec 2026, cp552) checked at the end (pad_changes)
                 assert total, 'the model buffer was not as expected'
                 padded = (f, m, total)
         if st == 8 and not padded:
@@ -205,7 +257,7 @@ def main():
             n, tex, pr = check_vdp1(vdp1_commands(p))
             say(f'  +120: VDP1 {n} commands, {tex} textured, {len(pr)} problems {pr[:3]}')
             if pool0 is not None:
-                head120 = h.read(POOL, 16)
+                head120 = h.read(a.pool, 16)
                 say(f'  pool head now: {head120.hex()} (a run that opens with nothing over 511 records: {a.pool_ref})')
         if padded and f % 30 == 0:
             pc = master_pc(h, os.path.join(a.out, '_pc.state'))
@@ -213,6 +265,13 @@ def main():
                 verdict = f'CRASH at f{f}: master PC {pc:08X} (pad at f{padded[0]})'; break
             if f_done is not None and f - f_done >= 600 and f - padded[0] >= 800: break
     h.screenshot(os.path.join(a.out, 'end.png'))
+    bad = pad_changes(h, snap) if snap else []
+    if bad:
+        verdict = (f'INVALID: {len(bad)} bytes of the pad\'s tables changed other than the game\'s own attribute rewrites (first: '
+                   + ', '.join(f'0x{x:08X} {w:02X}->{v:02X}' for x, w, v in bad[:6]) + ')')
+    elif snap:
+        say('  the pad\'s tables ' + ', '.join(f'0x{x:08X}-0x{x + len(was):08X}' for x, was in snap)
+            + ' as written at the end, but for the game\'s own attribute rewrites (texture base, mode bits, record numbers)')
     if not verdict:
         if not padded or not padded[2] and a.polys: verdict = 'NO TEST: the model load was not seen'
         else:
