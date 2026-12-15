@@ -902,10 +902,6 @@ item.level-label-fix.changes	The status pages, lists, combat window, HQ, file me
 item.level-label-fix.description	The game labels a character's level in four ways: L (unit windows, item info), LV (the status pages, member lists, combat window), Lv (the HQ, the file menu) and Level (a member table). This unifies the labels the engine draws to L, including the Bestiary and the battle preparation. The translation's own text (for example the class page heading and the level-up lines) is not changed.
 item.level-label-fix.name	Level label
 item.level-label-fix.summary	Every level in the game is labelled L, instead of a mix of L, Lv, LV and Level.
-item.load-turnaround.changes	The next file of a load is asked for from the disc one frame earlier
-item.load-turnaround.description	When the game loads several files in a row (a battle start reads about 17 of them), it finishes one, then waits for its next turn before telling the disc drive to fetch the next, which costs about three video frames between files. With this, the game tells the drive in the same frame it moves on, so the gap is about two frames.\n\nNothing you see changes except slightly shorter black screens at battle starts, battle ends and scene changes. The same files are read in the same order; songs start at the same points, and the changed timing can make random outcomes differ.
-item.load-turnaround.name	Quicker file hand-over
-item.load-turnaround.summary	Each file the game reads from the disc one after another starts one frame sooner: a little shorter loading screens at battle starts and ends.
 item.magic-randomizer.description	Randomizes the magic that characters learn.
 item.magic-randomizer.name	Magic Randomizer
 item.magic-randomizer.summary	Randomizes the magic that characters learn.

@@ -21,5 +21,5 @@ def sw(template):
 for t in ('definitive', 'definitive-s1', 'definitive-s2', 'definitive-s3'):
     assert 'BANK_READ_SKIP' in sw(t), t
 assert 'BANK_READ_SKIP' not in sw('base')
-assert 'BANK_READ_SKIP' in sw('base-edition') and 'LOAD_TURNAROUND' in sw('base-edition') and 'LOAD_TURNAROUND' in sw('definitive')
+assert 'BANK_READ_SKIP' in sw('base-edition')
 print('OK')
