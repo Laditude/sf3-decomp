@@ -13,6 +13,9 @@ Checks (exit 1 when one fails):
   - with BOOKCASE_ORDERED (the condition word +2 holds the section: --ordered auto reads it) each section is in name order, else in the table's order;
   - X003's element pool (256): the fewest free elements on any page (every entry visited with Down), and the same count after the bookcase closes
     as before it opened.
+  - (r6bc, 15 Dec 2026) every page: the list's and the record text's glyph elements against the characters X003 draws (see drawn_chars: no
+    element for a space, a code 0-30 or the text JSON's line break), each element a sprite in the walked VDP1 command list; on a page with no
+    element free, the glyphs read back from their VDP1 textures and the lost letters named.
   - (bkx2) the tab labels in the text cells: the sections window's glyph elements (X003's pool, type 1) read back as characters (each texture in
     VDP1 VRAM matched against the loaded font's bits) give data/text/shared_lines.csv's bc_sections, one label a tab, each placed where
     x025_section_labels centres it (28 k + 10 - w / 2, w the font's advances), and each glyph is a sprite in the walked VDP1 command list;
@@ -112,6 +115,40 @@ def window_glyphs(h, win):
 
 
 def s32(b): return struct.unpack('>i', b)[0]
+
+
+def reading_order(gl):
+    """glyph elements [(x, y, tex)] in reading order: rows by y (a dakuten sits 2 higher than its line: x003_char's dy), each by x"""
+    rows = []
+    for g in sorted(gl, key=lambda g: (g[1], g[0])):
+        if rows and g[1] - rows[-1][0][1] <= 4: rows[-1].append(g)
+        else: rows.append([g])
+    return [g for r in rows for g in sorted(r)]
+
+
+def lost_letters(want, gl, vram, fnt):
+    """(r6bc) which of the characters WANT the window's glyph elements GL lack: each element's texture read as characters
+    (glyph_of), matched to WANT in order by the longest common subsequence (a character outside the loaded font, a kana
+    byte, matches an element read as none). Returns (the indices in WANT with no element, the elements matched to none)"""
+    rd = [glyph_of(vram[t:t + 128], fnt) for _, _, t in reading_order(gl)]
+    ok = lambda c, g: (c in g) if ord(c) in fnt else not g
+    n, m = len(want), len(rd)
+    L = [[0] * (m + 1) for _ in range(n + 1)]
+    for a in range(n - 1, -1, -1):
+        for b in range(m - 1, -1, -1):
+            L[a][b] = L[a + 1][b + 1] + 1 if ok(want[a], rd[b]) else max(L[a + 1][b], L[a][b + 1])
+    lost, extra, a, b = [], 0, 0, 0
+    while a < n and b < m:
+        if ok(want[a], rd[b]) and L[a][b] == L[a + 1][b + 1] + 1: a += 1; b += 1
+        elif L[a + 1][b] >= L[a][b + 1]: lost.append(a); a += 1
+        else: extra += 1; b += 1
+    return lost + list(range(a, n)), extra + m - b
+
+
+def where(want, k):
+    """the characters of WANT (spaces left out) around index k, the lost one in [ ]"""
+    s = ''.join(want)
+    return s[max(0, k - 8):k] + '[' + s[k] + ']' + s[k + 1:k + 9]
 
 
 class Bookcase(BSP.BS):
@@ -345,27 +382,56 @@ def main():
     for k_ in range(13): R.tap('LEFT', 30)
     low, low_at = 999, -1
     pages = []                                 # (bkx2) each page: free elements, the list's and the text's glyphs (drawn, wanted)
+    fnt = font(h)
 
-    def glyphs_wanted(t): return sum(1 for c in R.label(t or '') if c != ' ')
+    def drawn_chars(t):
+        """(r6bc) the characters of a text that X003 makes glyph elements for, in order. R.label expands {0011} n (17: unit n - 1's
+        name, x003_expand) and drops every other {XXXX} code: x003_print_codes makes an element only for a code above 30
+        (x003_char); 0-30 are its control codes (3 the line feed, 7 the style reset, 8-10 colour/style/size with a value, ...),
+        and the record texts (X5JINMEI 0x42B on) hold no code above 30 written as {XXXX}. Not drawn either: a space (32:
+        x003_char frees its element and returns the advance), and the line break after each {0003} in the text JSON, which is
+        x5lib.codes_to_text's layout, no code (text_to_codes ignores it). Counting that '\\n' as a glyph made every record's
+        text 3-5 'short' (one a line)."""
+        return [c for c in R.label(t or '') if c not in ' \n']
+    unspr, pool_out = [0, 0], []
     for i in range(n):
         R.run(16)
         f = R.free_elements()
-        if f < low: low, low_at = f, i
         top = s32(h.read(0x06079884, 4))
-        lw = sum(glyphs_wanted(R.recname(ent[j][0] & 0xFFF) if ent[j][2] == 0x1000 else text.get((ent[j][2] + 0x4E6) & 0xFFF))
-                 for j in range(top, min(top + 4, n)) if ent[j][2] != -1)
-        lg = len(window_glyphs(h, h.r32(0x0607AA7C)))
-        mw = glyphs_wanted(text.get((ent[i][7] + 0x42B) & 0xFFFF))
-        mg = len(window_glyphs(h, h.r32(WIN_MAIN)))
+        at = top + s32(h.read(0x06079888, 4))  # (r6bc) the entry the cursor is on, read from RAM (the walk's i, unless a page was skipped)
+        if f < low: low, low_at = f, at
+        lwant = [c for j in range(top, min(top + 4, n)) if ent[j][2] != -1
+                 for c in drawn_chars(R.recname(ent[j][0] & 0xFFF) if ent[j][2] == 0x1000 else text.get((ent[j][2] + 0x4E6) & 0xFFF))]
+        mwant = drawn_chars(text.get((ent[at][7] + 0x42B) & 0xFFFF)) if 0 <= at < n else []
+        lgl, mgl = window_glyphs(h, h.r32(0x0607AA7C)), window_glyphs(h, h.r32(WIN_MAIN))
         ig = len(window_glyphs(h, h.r32(0x0607AA80)))
         tg = len(window_glyphs(h, h.r32(WIN_TITLE)))
-        pages.append(dict(i=i, name=disp(name(ent[i])), free=f, list=[lg, lw], text=[mg, mw], info=ig, title=tg))
+        cmds, vram = vdp1_cmds(h)             # (r6bc) VDP1: each list and text glyph element a sprite in the walked command list
+        spr = {c['tex'] for c in cmds if c['cmd'] <= 2}
+        ns = sum(1 for g in lgl + mgl if g[2] in spr)
+        unspr[0] += ns; unspr[1] += len(lgl) + len(mgl)
+        p = dict(i=i, at=at, name=disp(name(ent[at])) if 0 <= at < n else '?', free=f, list=[len(lgl), len(lwant)],
+                 text=[len(mgl), len(mwant)], info=ig, title=tg, sprites=[ns, len(lgl) + len(mgl)])
+        if f == 0 or len(lgl) < len(lwant) or len(mgl) < len(mwant):
+            # (r6bc) a page that used the pool up: its list and text glyphs read back from their VDP1 textures, the lost ones named
+            ll, le = lost_letters(lwant, lgl, vram, fnt)
+            ml, me = lost_letters(mwant, mgl, vram, fnt)
+            p.update(list_lost=[where(lwant, k) for k in ll], text_lost=[where(mwant, k) for k in ml], unmatched=[le, me])
+            pool_out.append(p)
+        pages.append(p)
         if i < n - 1: R.tap('DOWN', 24)
     short = [p for p in pages if p['list'][0] < p['list'][1] or p['text'][0] < p['text'][1]]
     R.say(f'the fewest free elements of 256 on a page: {low} (entry {low_at}, {disp(name(ent[low_at]))}); {free0} free before the bookcase opened; '
           f'{sum(1 for p in pages if p["free"] == 0)} of {n} pages with none free')
+    if [p for p in pages if p['at'] != p['i']]:
+        R.say(f'  the cursor\'s entry is not the walk\'s on {sum(1 for p in pages if p["at"] != p["i"])} pages (the page is the cursor\'s)')
     for p in short: R.say(f'  page {p["i"]} {p["name"]}: free {p["free"]}, list glyphs {p["list"][0]} of {p["list"][1]}, text glyphs '
                           f'{p["text"][0]} of {p["text"][1]}, details {p["info"]}, labels {p["title"]}')
+    for p in pool_out: R.say(f'  pool used up: page {p["i"]} {p["name"]}: list {p["list"][0]} of {p["list"][1]} lost {p["list_lost"] or "none"}, '
+                             f'text {p["text"][0]} of {p["text"][1]} lost {p["text_lost"] or "none"} (glyphs read as no wanted letter: '
+                             f'{p["unmatched"]}), details {p["info"]}, labels {p["title"]}; VDP1 sprites {p["sprites"][0]} of {p["sprites"][1]}')
+    R.check(unspr[0] == unspr[1], f'VDP1: every list and text glyph element on every page is a sprite in the walked command list '
+                                  f'({unspr[0]} of {unspr[1]})')
     R.check(not short, f'every page drew all its list and text glyphs ({len(short)} short)')
     R.check(low > 0, 'X003\'s element pool never ran out on a page')
     for i in range(n - 1 - low_at): R.tap('UP', 24)
