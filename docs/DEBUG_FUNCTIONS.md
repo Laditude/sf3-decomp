@@ -63,6 +63,11 @@ Held buttons act every frame (or every action) while debug mode is on. "Changes 
 Nine rows run on up/down and A or C; B leaves. Nothing in the retail game calls it; #14 does in debug mode. The tools
 live in X018 (file 0x1D4, `decomp/s3/x018.c`), X032 and X033. All change play except Snd.
 
+Where its code is in a build with the Tweak Retail debug mode: the window and cursor are X018's `x018_dbg_pick` (dbr, 4 Dec
+2026). With the cartridge code block the dispatch is the cartridge's `cart_debug_menu` (x03r); without it (dbg8, 15 Dec 2026)
+X018's export 3 runs the menu and X018's own tools and 1ST's `s1st_debug_menu` (0x06018330) runs Sav and Lod, whose X032 is
+loaded over X018 (ENGINE_NOTES.md "The debug menu without the cartridge").
+
 | # | Row | What it does | Function |
 |---|---|---|---|
 | 16 | **Scn** | Warps to any scene (0-0xA8) and entry; names from the text | X018 export 5 `x018_scenes` 0x06088FE0 |

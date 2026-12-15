@@ -3,6 +3,15 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **15 Dec 2026 (dbg8, branch debug-on-r7): the debug menu's room without the cartridge.** The owner's Definitive set with
+  the Tweak Retail debug mode left X003 200 bytes over (dbg7_fit). The menu's dispatch (352 bytes of `x003_debug_menu`) left
+  X003: X018's export 3 (pick 2) runs the menu and X018's own tools; 1ST's HELPER `s1st_debug_menu` (0x06018330, 216 bytes
+  compiled, in `sl_cmd85`'s dead tail) runs Sav and Lod, which load X032 over X018. Chosen over: a new module (owner rule:
+  Tweaks don't get modules); the cartridge code block (the Tweak would then need a cartridge; it is already the arrangement
+  with CART_CODE); X018 alone (X032 overwrites it, 0x06088000-0x06090754); X039 (resident, but its all-in-one room is the HQ
+  selling's: hqs9 is 78 bytes over). Only with the Tweak: with it off 1ST, X003, X018 and X039 compile to the same objects as
+  main (dbg8 objcmp). X003 with the Tweak is 8 bytes bigger than without, so its spare is the Tweak-off build's less 8;
+  the 200-byte headroom the lead asked for can't come from the debug code alone.
 - **15 Dec 2026 (r6sync): sync_run plays the line cuts by default; one_room_play reads the room menu's cursor.** Every
   Synchronology run since 13 Dec stopped at switch 2 (S1_MEETING: next line 0x9b0, mark 0, flag 0x432 clear) because it was
   started with no `--event` steps: the guide forced the move 43 -> 6 at control in West Saraband, so X1SARA3's cell-2 event
