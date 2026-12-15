@@ -149,8 +149,6 @@ CENTRED_ARMS_KEPT = {
     # (15 Dec 2026, the centred-arm review) surveyed as before that day (centred_arms=True): where the rule is worse
     'monster:52',                  # Mega Loader: its arms reach in to the middle; a rear piece became its hand
     'monster:192', 'monster:198',  # Tiamat, Baby Dragon: small front arms held in front; the right one dropped, the right wing taken
-    # until the owner answers the sheet's "Harold: Anchor" (the Modelling tab): his rig as it was
-    'Harold:1:1', 'Harold:1:2', 'Harold:1:3', 'Harold:2:1', 'Harold:2:2', 'Harold:2:3',
 }
 
 

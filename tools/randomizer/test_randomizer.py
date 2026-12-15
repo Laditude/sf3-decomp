@@ -1480,7 +1480,8 @@ class MakePack(unittest.TestCase):
         """15 Dec 2026 (the centred-arm review, Work/runs/agents/2026-12-15_centred_arms_review.md): a lone piece on the
         middle is no arm. Gracia's P1 hair was her right arm (her builds put it on the rig's right forearm, her right arm
         in its chest); Robby's back plates were his. Now both right arms mirror the left at the shoulder. The kept rigs
-        (rigs.CENTRED_ARMS_KEPT) survey as before: Harold's rear piece his right hand until his question is answered"""
+        (rigs.CENTRED_ARMS_KEPT) survey as before (monsters 52, 192, 198). Harold, a vehicle, has no arms by the rule (his
+        rear piece was the right hand); his Anchor draft starts from his own model, no survey (15 Dec, answers_111)"""
         import makepack, cast, scenario, rigs
         d = disc(); t = cast.Tables(d); game = scenario.Game(d)
         ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
@@ -1495,7 +1496,7 @@ class MakePack(unittest.TestCase):
         g = surveyed('Gracia', 1)
         self.assertNotIn('hair', [p['role'] for p in g['parts'] if p['side'] == 'right'])
         self.assertIn('hair', [p['role'] for p in g['parts']])
-        self.assertIn('Harold:1:1', rigs.CENTRED_ARMS_KEPT)
+        self.assertNotIn('Harold:1:1', rigs.CENTRED_ARMS_KEPT)
         self.assertEqual(surveyed('Harold', 1, True)['chains']['arms'], {'right': [3]})
         self.assertEqual(surveyed('Harold', 1)['chains']['arms'], {})
 
