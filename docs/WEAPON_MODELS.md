@@ -140,8 +140,9 @@ stays). The rig's other parts fold to one point and one flat polygon, the point 
 the four archers' quivers (Garosh's, Hayward's, Bernard's lie below their feet until their animation lifts them to
 the back; Kate's on her back), Jubei's shuriken pouch. Only ranged slots: elsewhere such pieces are clothing cut per
 slot (Rogan's skirt strips) or a flyer's folded wings. **Two-piece hands**: the character's fist goes with its hand onto a rig's one-piece hand; a one-piece hand onto a
-rig's two-piece hand goes on the piece whose bone carries that side's weapon (the grip stays in it), else the fist,
-its top at the rig's wrist either way. **The character's shield is left out** (the owner approved
+rig's two-piece hand goes on the fist where the fist's bone carries the weapon (the grip stays in it), else on the
+back of the hand, which turns at the wrist (on the fist of Synbios' shield arm Hayward's left wrist stood 1.34 open,
+on the back of the hand 0.22), its top at the rig's wrist either way. **The character's shield is left out** (the owner approved
 Synbios without it on the archer and Cestus rigs, 14 Dec 2026; whether a shield goes along to other weapons is open).
 
 **A rig with no pelvis part** (`prepare_rig`, before the plan; Kate's tiers 1-2 and Pappets', the only ones) gets one:

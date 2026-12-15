@@ -131,9 +131,10 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     assign = {}
     for k, hp in hmain.items():
         if k in dmain: assign[hp] = [dmain[k]]
-    # a one-piece hand on a rig's two-piece hand (back of the hand, then the fist; rigsurvey_core): on the piece whose
-    # bone carries the weapon on that side (its grip stays in the hand: Synbios' fist moves 0.67 against the back of
-    # his hand), else on the fist; at the rig's wrist either way (the top of the back of the hand)
+    # a one-piece hand on a rig's two-piece hand (back of the hand, then the fist; rigsurvey_core): on the fist where
+    # the fist's bone carries the weapon (the grip stays in the hand: Synbios' fist moves 0.67 against the back of
+    # his hand), else on the back of the hand, whose bone turns at the wrist (on his shield arm's fist, Hayward's
+    # left wrist stood 1.34 open, on the back of the hand 0.22); its top at the rig's wrist either way
     _, hparent, howner, hmount = rigs.skeleton(host)
     def carries(b):
         x = hmount
@@ -145,7 +146,7 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
         h1, h2 = hmain.get(('hand', sd)), hmain.get(('hand 2', sd))
         if h1 is None or h2 is None or ('hand 2', sd) in dmain or ('hand', sd) not in dmain: continue
         b1, b2 = howner.get(h1), howner.get(h2)
-        on = h1 if carries(b1) and not carries(b2) else h2
+        on = h2 if carries(b2) else h1
         assign.pop(h1, None); assign[on] = [dmain[('hand', sd)]]
     # the character's main pieces the rig lacks merge into the nearest the rig has: no waist into the chest, a
     # second shin into the shin, a shoulder pad into the upper arm, the hindquarters into the one horse body

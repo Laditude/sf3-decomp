@@ -1416,6 +1416,8 @@ class MakePack(unittest.TestCase):
         x = mount
         while x is not None and x != own[on]: x = par.get(x)
         self.assertEqual(x, own[on])                                  # its bone carries the sword
+        ml = next(p['part'] for p in rm['parts'] if (p['role'], p['side']) == ('hand', 'left'))
+        self.assertIn(ml, pj['assign'][jh[('hand', 'left')]['part']])  # the free hand on the back of his hand
 
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
