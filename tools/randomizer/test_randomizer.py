@@ -1499,6 +1499,33 @@ class MakePack(unittest.TestCase):
         self.assertEqual(surveyed('Harold', 1, True)['chains']['arms'], {'right': [3]})
         self.assertEqual(surveyed('Harold', 1)['chains']['arms'], {})
 
+    def test_weapon_rest_places(self):
+        """15 Dec 2026 (docs/WEAPON_MODELS.md "placed as at rest", the owner's A): a character piece merged into a rig
+        piece while on a bone of its own is placed as at the character's rest (Idle, first frame), not as if on the main
+        piece's bone. Frank's tail pieces (3-5, drawn at 0.6 at rest) came off the floor; Gracia's P1 hair strand (6-9)
+        moved onto her head. Polygon counts unchanged; rest=False builds as before"""
+        import makepack, cast, scenario, rigs, weaponmodel as wm, x8view, math
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        def surveyed(name, tier):
+            subs = [v for k, v in sorted(makepack.sub_models(d, t, ids[name], tier).items())]
+            return subs, rigs.body_survey(subs[0], subs[1:])
+        leon, rl = surveyed('Leon', 1)
+        for name, parts, det, move in (('Frank', (3, 4, 5), 0.216, 15.0), ('Gracia', (6, 7, 8, 9), 1.077, 5.0)):
+            me, rm = surveyed(name, 1)
+            host, hrig = wm.prepare_rig(leon[0], rl)
+            pl = wm.plan(me[0], rm, host, hrig, leon[1:])
+            P = wm.rest_places(me[0], rm, pl)
+            pts = x8view.Model(me[0]).parts
+            for dp in parts:
+                A, tt = P[dp]
+                self.assertAlmostEqual(wm._det(A), det, delta=0.01)
+                self.assertGreater(max(math.dist(q, tuple(a + c for a, c in zip(wm._apply(A, q), tt))) for q in pts[dp][0]), move)
+            a, ra = wm.build(me[0], rm, host, hrig, pl)
+            b, rb = wm.build(me[0], rm, host, hrig, pl, rest=False)
+            self.assertEqual((ra['problems'], x8view.Model(a).polygons), (rb['problems'], x8view.Model(b).polygons))
+            self.assertNotEqual(a, b)
+
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
         lattice's points on the disc face, symmetric, weighted between two faces; the textured face to the sides"""

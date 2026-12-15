@@ -250,6 +250,32 @@ Ankles are left out of the table: their gap is the rig's own foot keys' (Frank's
 The batch (batch.json) is unchanged: its humanoid recipes start from the character's own model, its centaurs are
 not fitted by joints.
 
+### Pieces on bones of their own: placed as at rest (`rest_places`, 15 Dec 2026)
+
+A model's points are stored in their own bone's frame (drawn at o_b + M_b p). The plan merges some of the
+character's pieces into a rig piece while each keeps a bone of its own in the character's model (hair, capes, a
+tail, a back plate, fingers). `put_parts` then drew such a piece in the main piece's bone frame, as if the two bones
+were one. Gracia's P1 hair strand floated 7 units off her head, Frank's tail lay full-size on the floor beside him,
+and Kahn's big fist was a flat block in front of his chest.
+
+`rest_places(donor, drig, pl)` reads the character's Idle (first frame; a loadable Idle from its own chunk) and gives
+each such piece p -> A p + t, with A = M_m^-1 M_b and t = M_m^-1 (o_b - o_m): the piece where it sits at the
+character's rest, in the main piece's frame. The bone's scale is kept: Frank's tail is drawn at 0.6 at rest
+(determinant 0.216), and Kahn's fist is small. Normals turn by A with its columns made unit length, then by the fit's R.
+Left as they were:
+- pieces hidden at rest (determinant under 0.01; none were found in the cast);
+- pieces that would move less than 0.25 units.
+
+`build(..., rest=True)` uses it for humanoid characters (`jointfit.humanoid`); `rest=False` builds as before.
+
+| | |
+|---|---|
+| The owner's answer | "A)", the look for every humanoid build (Modelling tab, 15 Dec; Work/incoming/open_questions_2026-11-14/answers_111.md) |
+| Evidence | Pictures of 34 characters (own model, before, after) in Work/runs/agents/2026-12-15_strand_fix/pictures; report 2026-12-15_strand_fix.md |
+| How many builds change | 82 of the 90 buildable character tiers change; 76 move by 3 % of their height or more |
+| Polygons | No count changes |
+| Byte check | The code gives the pictures' builds byte for byte, all 90 tiers |
+
 ## Specials
 
 The new model plays the rig's animations, so its specials are the rig's for that weapon: the page lists them along
