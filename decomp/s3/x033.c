@@ -238,7 +238,8 @@ ORIG(0x06078354) void x033_earlier_force(void)
      * later, with no save import", Synbios's story starting "with none". Preset, they were true from S1's first scene on: the
      * battles' own lines (X1BTL102's 0x9A2, X1BTL216's) never showed and later scenes read every outcome as happened.
      * Unchanged for the Synchronology: the clears, the joins (bank_new_game clears the nibbles at its S2 start) and
-     * the flags not shared, which stay in S3's bank (0x46F, Penn at S2's Storich, waits for P21b) */
+     * the flags not shared, which stay in S3's bank (0x46F: S2's Storich reads S1's own copy in the Synchronology, P21b A,
+     * decomp/s2/scenes/x1st2old.c) */
     u8 sync = BANK_SYNC && OPT_CAMPAIGN_SELECT && OPT_SCENARIO_BANKS && MEM8(CAMPSEL_CHOICE) == CAMPSEL_ACT_SYNC;
     /* (15 Dec 2026, playtest P21, as above; parity with the original Scenario 2) the Campaign select's Scenario 2: S3's room
      * calls this where the S2 disc's room calls S2's own X033 export 6, which is the first block below only, with two
