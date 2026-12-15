@@ -85,6 +85,10 @@ assert "['enhanced', 'ui.config.b_enhanced'" in open(os.path.join(HERE, 'static'
 _vw = open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
 assert "const STEP_ORDER = ['link', 'config', 'review', 'build', 'play'];" in _vw and "s.id !== 'play')" in _vw and "mount: mountMods, of: 'config' }" in _vw
 assert "onclick: () => goStep('mods') }, icon('box'), t('ui.steps.core_mods'))" in _vw and "goStep('config') }, icon('sliders'), t('ui.steps.back_to_config'))" in _vw
+# (R7) a PC card's Config step takes pcapp's own Next (config.next, ctx.next = on to Review) from a module of version 2 or later
+assert "staticPoint(cfgNext, 'config.next', { next: () => move(1) })" in _vw and "((pcModule() || {}).version || 0) >= 2" in _vw and "next.hidden = i === list.length - 1 || pcNextHere;" in _vw
+# (R7, the owner's R6 launch, 15 Dec 2026) a warning marked pause: false (pcapp's New game note) does not pause Launch or Build
+assert "plan.issues.filter(x => x.level === 'warn' && x.pause !== false)" in open(os.path.join(HERE, 'static', 'js', 'build', 'pause.js'), encoding='utf-8').read()
 
 # ---- ED1: Base on PC; OS1R: the step.launch point; CFG game flag is the Saturn flag only
 st=open(os.path.join(HERE, 'static', 'js', 'store.js'), encoding='utf-8').read()

@@ -7,7 +7,7 @@
 // The address names the page: #build/link, #build/config, #build/mods, #build/review, #build/build, #build/play; #build/mods/<id> shows
 // that mod; #build/<id> is the old address of a template or a mod and opens the Mods page on it.
 
-import { staticPoint } from '../pcpoints.js';
+import { staticPoint, pcModule } from '../pcpoints.js';
 import { h, icon, pref, toast } from '../dom.js';
 import { store } from '../store.js';
 import { whenShown, current } from '../router.js';
@@ -62,7 +62,12 @@ export function mountBuild(view) {
   // (PC Native R2, 11 Dec) the same pause and confirm functions the Build step's build.launch gets
   const refreshLaunch = staticPoint(launchBox, 'step.launch', { clearToBuild, confirmBuild });
   const showLaunch = () => { const on = isPC() && store.pcInstalled(); launchBox.hidden = !on; if (on) refreshLaunch(); else launchBox.replaceChildren(); };
-  const foot = h('footer', { class: 'wiz-foot' }, footLeft, h('div', { class: 'wiz-foot-right' }, launchBox, prev, next));
+  // (R7, 15 Dec 2026) on a PC card's Config step, pcapp's own Next (config.next: it asks for the profile's name and keeps a dated
+  // copy, as on the Config tab) stands in for the wizard's, and goes on to Review through ctx.next; only with a module of contract
+  // version 2 or later, whose Next calls ctx.next (version 1's went back to Build, which would leave the player on Config)
+  const cfgNext = h('div', { class: 'wiz-cfgnext', hidden: true });
+  const refreshCfgNext = staticPoint(cfgNext, 'config.next', { next: () => move(1) });
+  const foot = h('footer', { class: 'wiz-foot' }, footLeft, h('div', { class: 'wiz-foot-right' }, launchBox, prev, cfgNext, next));
   view.append(head, pages, foot);
 
   const parts = {};
@@ -137,7 +142,10 @@ export function mountBuild(view) {
     langHead.hidden = step !== 'link';
     dev.querySelector('input').checked = store.showDeveloper();
     prev.hidden = i === 0;
-    next.hidden = i === list.length - 1;
+    const pcNextHere = step === 'config' && isPC() && ((pcModule() || {}).version || 0) >= 2;
+    if (pcNextHere) refreshCfgNext(); else cfgNext.replaceChildren();
+    cfgNext.hidden = !pcNextHere;
+    next.hidden = i === list.length - 1 || pcNextHere;
     if (changed && parts[step].onShow) parts[step].onShow();
     if (changed && step === 'link') store.refreshPc();          // Next on a PC card follows pcapp's installed flag: read it again on coming back
     // one tab stop to start with: the page's heading

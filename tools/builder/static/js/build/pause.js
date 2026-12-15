@@ -6,6 +6,9 @@
 //   - a problem from a Core item (locked, can't be switched off) or with nothing to offer is information, and the build goes
 //     on for that one, saying why.
 // The recipes (recipes.py) raise only failures, never warnings, so there is no pause during a build: nothing to pause on.
+// A warning marked `pause: false` is not paused on (R7, 15 Dec 2026): pcapp's note that New game switches changed since the
+// profile's last launch is the Mods page's to show, and Launch is how a player who means the change starts the new game. R6's
+// one app served this file without SF3PC's replacement, so Launch paused on it every time (the owner, 15 Dec).
 
 import { h, icon } from '../dom.js';
 import { store } from '../store.js';
@@ -27,7 +30,7 @@ export function classify(x) {
   return { kind: 'info', why: t('ui.pause.it_comes_from_the_build_s') };
 }
 
-const warnings = plan => plan.issues.filter(x => x.level === 'warn').map(x => Object.assign({ c: classify(x) }, { x }));
+const warnings = plan => plan.issues.filter(x => x.level === 'warn' && x.pause !== false).map(x => Object.assign({ c: classify(x) }, { x }));
 
 // where a mod sits: its section, then its package or folders
 function where(m) {
