@@ -1716,6 +1716,14 @@ static s32 emb_holds(void) __attribute__((section(".orig.0x0601293C"), noinline,
 #define EMB_NO_HOLD
 #endif
 
+/* LOAD_TURNAROUND (options.h): GFS served once more right after a record's read was started, so the CD command goes out in the frame
+ * the loader moved on and not in the next frame's pass (a read followed the last one's end by 3 frames, now 2) */
+#if OPT_LOAD_TURNAROUND
+#define LT_SERVE            gfs_1A51C(&out[0]);
+#else
+#define LT_SERVE
+#endif
+
 /* the loader's frame job: GFS served; the current record's read checked (done: its callback, the slot's sectors
  * taken off, the next record; the CD error after 300 frames) and the next record's file read started (999 tries,
  * then the CD error and "Cannot OPEN") */
@@ -1804,6 +1812,7 @@ ORIG(0x06011CA0) void s1st_load_job(void)
             s1st_cd_error();
             s1st_debug_print(0x06011C94, 26, 1);
         }
+        LT_SERVE
         }
         MEM32(rec + 24) = 1;
         LOAD_STOP = 0;

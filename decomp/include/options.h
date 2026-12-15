@@ -439,9 +439,19 @@
  * load (a) does not read the head when the buffer holds this bank's block, (b) does not read the table when GFS holds the root's and the bank's
  * is the root's (bank_dir_now 0, the bank's dir 0): two reads fewer at every power-on and title return (about 20 V-blanks). Any other load
  * (a switch into a bank, a save read) reads as before. Only the layer's build reads it. docs/ENGINE_NOTES.md "Boot reads of the all-in-one".
- * Off, the layer is byte-identical. Catalog core/quality-of-life/bank-read-skip.json */
+ * Off, the layer is byte-identical. Catalog features/quality-of-life/bank-read-skip.json */
 #ifndef OPT_BANK_READ_SKIP
 #define OPT_BANK_READ_SKIP 0
+#endif
+
+/* LOAD_TURNAROUND (the user, 1 Dec 2026: load times first; study Work/runs/agents/2026-12-02_rmerge_handover.md "Turnaround"): between two
+ * queued reads 1ST's load job (s1st_load_job 0x06011CA0) finishes the one record and starts the next in the same pass, but GFS sends the next
+ * file's CD command only in its next serve pass (s1st_load_job's first call, gfs_1A51C, one frame later), so a seek follows the last sector
+ * 3 frames later (2 when the job's pass came before the sector). With the switch the job serves GFS once more right after it started a
+ * read: the command goes out in that frame. Nothing else changes (the same reads, the same bytes, the same order; only earlier). Off,
+ * 1ST is byte-identical. Catalog features/quality-of-life/load-turnaround.json */
+#ifndef OPT_LOAD_TURNAROUND
+#define OPT_LOAD_TURNAROUND 0
 #endif
 
 /* NEW_ATTACK_TARGETING (the user, 23 Nov 2026, Core > Framework; phase 1 = Artillery ranges 4 and 5; Work/runs/agents/2026-12-01_natgt_plan.md):
