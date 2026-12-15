@@ -986,7 +986,7 @@
  * purchase price + 1/2 of its material's) and Temper (the owner's round 88 BS5 shortcut, 4 Dec 2026: a weapon S3's shops sell, attack rank 1-3,
  * for 3/4 of its purchase price: blacksmith.h's mark, item word bit 12, makes X002's recompute take it one attack rank up;
  * X002's unused rank-S row of the attack bonus becomes {0, 6, 12, 21}; every screen that draws an item icon from its word lays the Confuse spell
- * icon's sparkle over a tempered one's (1ST's HELPER s1st_bs_sparkle 0x06018DB0, round 93 BS16; names in the default colour); X023's repair keeps
+ * icon's sparkle over a tempered one's (1ST's HELPER s1st_bs_sparkle 0x06018DB0, round 93 BS16; names in the default colour), in gold (round 85 XI5); X023's repair keeps
  * the mark; X014's and X044's metal tests mask the kind). The labels are the shared lines
  * data/text/shared_lines.csv puts at ids 0x81D-0x820 of every text bank. S3's blacksmith scenes only; S1 and S2 keep their own forge code. Catalog blacksmith */
 #ifndef OPT_BLACKSMITH

@@ -10,7 +10,10 @@ The placing (humanoids; the lessons of Medion on Kate's rig, 13 Nov 2026):
     (x 0), scaled by the two heights' ratio: placed by one shoulder it stood off the middle, and placed by its waist
     or by Kate's head it stood too high or sank;
   - each arm and leg piece on the rig's own joint (its top end: shoulder, elbow, wrist; hip, knee, ankle), scaled to
-    the rig's length of that segment, so the rig's animation bends it where the rig bends;
+    the rig's length of that segment, so the rig's animation bends it where the rig bends; both models' joints taken
+    from their keys (the point each bone turns about), not the survey's, and the rig's keys turned about the joints
+    the fitting moved, the waist, neck and shoulders held together (jointfit.py, 14 Dec 2026: Synbios's limbs came
+    away from his body on the archer and Cestus rigs);
   - the pelvis and the legs moved front to back to stand under the character's own chest as on its own model (Kate's
     legs stand 1.5 forward of her chest; Medion's top half looked behind his legs);
   - the character's extras (hair, pauldrons, belts) merged into the rig part of the piece they hang from; the rig's
@@ -20,14 +23,14 @@ Centaur on centaur: the same skeleton, every part as it lies (Dantares on the Bo
 import os, sys, struct, math, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import x8view, makepack, rigs, x8model
+import x8view, makepack, rigs, x8model, jointfit
 
 MAIN = ('head', 'neck', 'chest', 'waist', 'pelvis', 'horse', 'shoulder', 'upper arm', 'forearm', 'hand', 'thigh', 'shin',
         'foot')
 LIMB_TOP = {'shoulder': 'shoulder', 'upper arm': 'shoulder', 'forearm': 'elbow', 'forearm 2': 'elbow 2', 'hand': 'wrist',
             'thigh': 'hip', 'shin': 'knee', 'shin 2': 'knee 2', 'foot': 'ankle'}
 # each limb's pieces top to bottom, and its joints: a piece is turned along its joint to the next joint both models have
-ARM = ('shoulder', 'upper arm', 'forearm', 'forearm 2', 'hand')
+ARM = ('shoulder', 'upper arm', 'forearm', 'forearm 2', 'hand', 'hand 2')
 LEG = ('thigh', 'shin', 'shin 2', 'foot')
 JOINTS = {'arm': ('shoulder', 'elbow', 'elbow 2', 'wrist'), 'leg': ('hip', 'knee', 'knee 2', 'ankle')}
 TURN_AS = {'shoulder': 'upper arm', 'hand': 'forearm'}      # pieces with no segment of their own turn with this one
@@ -35,8 +38,9 @@ LIMITS = dict(polygons=512, mesh=x8view.MESH_MAX, textures=makepack.TEX_SIDE)   
 
 
 def base_role(role):
-    """'shin 2' -> 'shin', 'forearm 2' -> 'forearm' (extra segments go with the main one)"""
-    return role.split(' ')[0] if role.startswith(('shin ', 'forearm ')) else role
+    """'shin 2' -> 'shin', 'forearm 2' -> 'forearm', 'hand 2' -> 'hand' (extra segments go with the main one; a
+    two-piece hand's fist with the back of the hand)"""
+    return role.split(' ')[0] if role.startswith(('shin ', 'forearm ', 'hand ')) else role
 
 
 def is_main(role): return base_role(role) in MAIN
@@ -62,10 +66,76 @@ def gear_parts(host, others):
     return rigs.weapon_gear(host, others)
 
 
-def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
-    """-> {assign: {host part: [donor parts]}, fold: [host parts], keep: [host parts], notes}. The survey marks each
-    model's weapon gear ("gear": parts that change between its character's weapon slots, held): the rig's stays,
-    the character's is left out (its bow is not the new weapon)"""
+def prepare_rig(host, hrig):
+    """-> (host, hrig): a humanoid rig with no pelvis part gets one, on the bone its legs hang from, for the
+    character's pelvis (the plan gives it the pelvis like any rig's). Kate's legs hang from bone 19, which carries no
+    part (her skirt panels hang on bones of their own below it, each swinging): the character's pelvis went into her
+    waist, which turns with her chest, and stood up to 2.2 off its thighs over her animations (Synbios, 14 Dec 2026).
+    Kate's tiers 1-2 and Pappets' are the only such rigs. The new part is one point at the hips' middle and one
+    polygon until the fitting fills it; every part after it in the hierarchy is numbered one higher"""
+    import copy
+    if hrig.get('family') != 'humanoid' or any(p['role'] == 'pelvis' for p in hrig['parts']): return host, hrig
+    legs = [L for L in (hrig.get('chains') or {}).get('legs', []) if L]
+    pts = hrig['points']
+    if len(legs) != 2 or 'hip left' not in pts or 'hip right' not in pts: return host, hrig
+    _, parent, _, _ = rigs.skeleton(host)
+
+    def anc(b):
+        out = []
+        while b is not None: out.append(b); b = parent.get(b)
+        return out
+    up = set(anc(parent.get(legs[1][0])))
+    bone = next((b for b in anc(parent.get(legs[0][0])) if b in up), None)
+    if bone is None: return host, hrig
+    X = x8model.mesh_read(_chunk_of(host, 2))
+    toks, pushes, k, at = X['stream'], -1, 0, None
+    for j, t in enumerate(toks):
+        if t[0] == 'push':
+            pushes += 1
+            if pushes == bone: at = j + 1; break
+        elif t[0] == 'part': k += 1
+    if at is None: return host, hrig
+    mid = [(a + b) / 2 for a, b in zip(pts['hip left'], pts['hip right'])]
+    like = X['lists'][0][next(p['part'] for p in hrig['parts'] if p['role'] == 'thigh')]
+    X['lists'][0].insert(k, dict(points=[tuple(round(v * 65536) for v in mid)], normals=[(0, 0, 0)],
+                                 polys=[(0, 0, 0, 0, 0, 0, 0)], attrs=[like['attrs'][0]]))
+    toks.insert(at, ('part', 0x00))
+    host = makepack.replace_chunk(host, 2, x8model.mesh_write(X))
+    hrig = copy.deepcopy(hrig)
+    for p in hrig['parts']:
+        if p['part'] >= k: p['part'] += 1
+    for f in ('head_part', 'weapon_part'):
+        if hrig.get(f) is not None and hrig[f] >= k: hrig[f] += 1
+    hrig['parts'].insert(k, dict(part=k, bone=bone, role='pelvis', side='', polygons=1, free=False,
+                                 box=[[round(v, 2) for v in mid]] * 2, added=True))
+    hrig['points']['pelvis'] = [round(v, 2) for v in mid]
+    hrig['notes'] = hrig.get('notes', []) + [f'a pelvis part added on bone {bone} (its legs\' bone, no part of its own)']
+    return host, hrig
+
+
+def _chunk_of(d, i):
+    c = x8view.chunks(d)[i]
+    return d[c['off']:c['off'] + c['size']]
+
+
+# rig characters whose forearm weapon goes on another character whole, the character's forearm on that side left out
+# (the owner, 15 Dec 2026: Hera's Cestus is a leather sleeve and a glove 3.1 long; cut at the wrist, Synbios' forearm
+# and the glove read as two forearms). Kahn's are cut at the wrist, the character's forearm above his fist (the
+# owner's way for David and Produn on Kahn, 27 Nov)
+WHOLE_FOREARM = ('Hera',)
+
+
+def forearm_of(host_e):
+    """'whole' or 'cut': how a rig's forearm weapon goes on another character (WHOLE_FOREARM)"""
+    return 'whole' if host_e.get('name') in WHOLE_FOREARM else 'cut'
+
+
+def plan(donor, drig, host, hrig, host_others=(), keep_gear=True, forearm='cut'):
+    """-> {assign: {host part: [donor parts]}, fold: [host parts], keep: [host parts], forearm, notes}. The survey
+    marks each model's weapon gear ("gear": parts that change between its character's weapon slots, held): the
+    rig's stays, the character's is left out (its bow is not the new weapon). forearm (a rig whose forearm and fist
+    are its weapon): 'cut' the weapon at the wrist, the character's forearm above its fist; 'whole' the weapon as it
+    is, the character's forearm there left out (forearm_of)"""
     notes = []
     if group(drig) != group(hrig) or drig['family'] == 'other':
         raise ValueError(f'a {group(drig)} character on a {group(hrig)} rig: not offered')
@@ -75,6 +145,23 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     assign = {}
     for k, hp in hmain.items():
         if k in dmain: assign[hp] = [dmain[k]]
+    # a one-piece hand on a rig's two-piece hand (back of the hand, then the fist; rigsurvey_core): on the fist where
+    # the fist's bone carries the weapon (the grip stays in the hand: Synbios' fist moves 0.67 against the back of
+    # his hand), else on the back of the hand, whose bone turns at the wrist (on his shield arm's fist, Hayward's
+    # left wrist stood 1.34 open, on the back of the hand 0.22); its top at the rig's wrist either way
+    _, hparent, howner, hmount = rigs.skeleton(host)
+    def carries(b):
+        x = hmount
+        while x is not None:
+            if x == b: return True
+            x = hparent.get(x)
+        return False
+    for sd in ('left', 'right'):
+        h1, h2 = hmain.get(('hand', sd)), hmain.get(('hand 2', sd))
+        if h1 is None or h2 is None or ('hand 2', sd) in dmain or ('hand', sd) not in dmain: continue
+        b1, b2 = howner.get(h1), howner.get(h2)
+        on = h2 if carries(b2) else h1
+        assign.pop(h1, None); assign[on] = [dmain[('hand', sd)]]
     # the character's main pieces the rig lacks merge into the nearest the rig has: no waist into the chest, a
     # second shin into the shin, a shoulder pad into the upper arm, the hindquarters into the one horse body
     near = {'neck': ['head', 'chest'], 'waist': ['chest', 'pelvis'], 'pelvis': ['waist', 'chest'], 'chest': ['waist'],
@@ -84,8 +171,10 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     # weapon's fist (build: weapon_forearm), its hand there and their extras left out
     wf = (hrig.get('weapon_forearm') or {}).get('side')
     on_wf = lambda role, side: wf and side == wf and base_role(role) in ('forearm', 'hand')
-    if wf: notes.append(f'its {wf} forearm goes in with the rig\'s fist (the rig\'s {wf} forearm is its weapon); '
-                        f'its {wf} hand left out')
+    if wf and forearm == 'whole':
+        notes.append(f'its {wf} forearm and hand left out (the rig\'s {wf} forearm and fist are its weapon, kept whole)')
+    elif wf: notes.append(f'its {wf} forearm goes in with the rig\'s fist (the rig\'s {wf} forearm is its weapon); '
+                          f'its {wf} hand left out')
     for k, dp in dmain.items():
         if k in hmain: continue
         role, side = k
@@ -108,9 +197,11 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     low = [p['part'] for p in dparts if floor is not None and not is_main(p['role']) and p['role'] not in ('weapon', 'gear')
            and p['box'][1][1] - floor > (p['box'][1][1] - p['box'][0][1]) / 2]
     if len(low) > 2: low = []
+    shields = []
     for p in dparts:
         if is_main(p['role']) or p['role'] == 'weapon' or p['part'] in low: continue
         if p['role'] == 'gear': dropped += 1; continue
+        if p['role'] == 'shield': shields.append(p['part']); continue    # the owner's look (Synbios on bows, Cesti)
         if p['role'] in ('arm extra', 'leg extra'):
             c = [q for q in dparts if base_role(q['role']) in limbs and q['side'] == p['side']]
             ctr = [(a + b) / 2 for a, b in zip(*p['box'])]
@@ -129,15 +220,18 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
         if tgt is not None: assign.setdefault(tgt, []).append(p['part'])
         else: notes.append(f'its part {p["part"]} ({p["role"]}) has no place: left out')
     if dropped: notes.append(f'its own weapon gear left out ({dropped} parts)')
+    if shields: notes.append(f'its shield left out (part {", ".join(map(str, shields))})')
     if low: notes.append(f'its parts {", ".join(map(str, low))} lie below its feet until its own animation lifts '
                          f'them: left out')
     keep, fold = [], []
     for p in hparts:
         i = p['part']
         if i in assign: continue
-        if p['role'] == 'weapon' or (keep_gear and p['role'] == 'gear'): keep.append(i)
+        if p['role'] == 'weapon' or (keep_gear and (p['role'] == 'gear' or p.get('ammo'))): keep.append(i)
         else: fold.append(i)
-    return dict(assign=assign, fold=fold, keep=keep, family=hrig['family'], notes=notes)
+    store = [p['part'] for p in hparts if p.get('ammo') and p['part'] not in assign]
+    if store and keep_gear: notes.append(f'the rig\'s store kept (part {", ".join(map(str, store))}: its shot draws from it)')
+    return dict(assign=assign, fold=fold, keep=keep, family=hrig['family'], forearm=forearm, notes=notes)
 
 
 def _rotation(u, v):
@@ -174,6 +268,11 @@ def _transform(drig, hrig):
     mid = lambda P, a, b: [(u + v) / 2 for u, v in zip(P[a], P[b])]
     dsh, hsh = mid(dp, 'shoulder left', 'shoulder right'), mid(hp, 'shoulder left', 'shoulder right')
     hsh[0] = 0.0
+    # across, the body's middle by the survey's points (its geometry, alike both sides): joints solved from the keys
+    # (jointfit) can lie unevenly (a sword arm that turns about one axis only), and Medion's head on Kate's rig
+    # stood 0.44 off the middle by them (15 Dec 2026)
+    sp = drig.get('survey_points', dp)
+    dsh[0] = mid(sp, 'shoulder left', 'shoulder right')[0]
     roles = {p['part']: p for p in drig['parts']}
 
     def upper(p):
@@ -201,6 +300,7 @@ def _transform(drig, hrig):
         dz = 0.0
     else:
         dhip, hhip = mid(dp, 'hip left', 'hip right'), mid(hp, 'hip left', 'hip right')
+        dhip[0] = mid(sp, 'hip left', 'hip right')[0]
         # the legs and pelvis moved front to back so the hips stand under the chest as on the character's own model
         dz = (hsh[2] + s * (dhip[2] - dsh[2])) - hhip[2]
         body = moved(dhip, (0.0, hhip[1], hhip[2]), shift=dz)
@@ -264,6 +364,7 @@ def _transform(drig, hrig):
         if role in ('horse', 'tail') or (role in ('pelvis', 'hips') and not centaur): return body, None
         return upper, None
     f.dx = dx                      # the build moves the rig's kept weapon and gear with the arm that holds them
+    f.dz = dz                      # and turns the moved legs' and pelvis's keys about the moved joints (jointfit)
     return f
 
 
@@ -382,11 +483,19 @@ def weapon_forearm(host, donor, drig, hrig, xf_of):
     return makepack.replace_chunk(out, 2, m)
 
 
-def build(donor, drig, host, hrig, pl):
-    """-> (sub-model bytes, report {polygons, mesh, textures, problems, folded}). When the mesh would pass its 0x8000
-    buffer, the kept gear farthest from the weapon is folded too, one part at a time (Kate's quiver for Medion)"""
+def build(donor, drig, host, hrig, pl, joints=True):
+    """-> (sub-model bytes, report {polygons, mesh, textures, problems, folded, joints}). When the mesh would pass
+    its 0x8000 buffer, the kept gear farthest from the weapon is folded too, one part at a time (Kate's quiver for
+    Medion). joints (humanoids): both models' joints from their keys, the moved limbs' keys turned about their moved
+    joints and the trunk held together (jointfit.py); joints=False builds as before 14 Dec 2026, for comparing"""
+    fitting = joints and jointfit.humanoid(drig) and jointfit.humanoid(hrig)
+    jrep = {}
+    if fitting:
+        drig, jrep['character_joints'] = jointfit.joints(donor, drig, mirror=True)
+        hrig, jrep['rig_joints'] = jointfit.joints(host, hrig)
     xf_of = _transform(drig, hrig)
-    if hrig.get('weapon_forearm'): host = weapon_forearm(host, donor, drig, hrig, xf_of)   # before the fitting
+    if hrig.get('weapon_forearm') and pl.get('forearm', 'cut') == 'cut':                    # before the fitting
+        host = weapon_forearm(host, donor, drig, hrig, xf_of)
     fold, folded = list(pl['fold']), []
     hparts = {p['part']: p for p in hrig['parts']}
     wpn = next((p for p in hrig['parts'] if p['role'] == 'weapon'), None)
@@ -404,10 +513,13 @@ def build(donor, drig, host, hrig, pl):
             if not spare: raise
             far = max(spare, key=lambda i: math.dist(wc, [(a + b) / 2 for a, b in zip(*hparts[i]['box'])]))
             fold.append(far); folded.append(far)
+    if fitting:
+        out, r = jointfit.fit(out, pl, drig, hrig, xf_of)
+        jrep.update(r)
     out = makepack.compact_textures(out)
     M = x8view.Model(out)
     rep = dict(polygons=M.polygons, mesh=M.mesh_bytes, textures=M.tex_bytes, problems=list(M.problems()),
-               folded=[f'{hparts[i]["role"]} (part {i})' for i in folded])
+               folded=[f'{hparts[i]["role"]} (part {i})' for i in folded], joints=jrep)
     if folded: rep['notes'] = [f'folded to fit the mesh buffer: {", ".join(rep["folded"])}']
     if M.polygons > LIMITS['polygons']: rep['problems'].append(f'{M.polygons} polygons: over the defender limit 512 (crashes when attacked)')
     if M.tex_bytes > LIMITS['textures']: rep['problems'].append(f'textures {M.tex_bytes:#x} bytes: over {LIMITS["textures"]:#x} (drawn wrong)')
@@ -497,8 +609,9 @@ def generate(disc, t, R, name, tier, rig_key):
         for k, e in R.items():
             if e.get('name') == host_e['name'] and e.get('tier') == host_e['tier'] and k != rig_key:
                 others.append(rigs.model_of(disc, t, e))
-    pl = plan(donor, me['rig'], host, host_e['rig'], others)
-    out, rep = build(donor, me['rig'], host, host_e['rig'], pl)
+    host, hrig = prepare_rig(host, host_e['rig'])
+    pl = plan(donor, me['rig'], host, hrig, others, forearm=forearm_of(host_e))
+    out, rep = build(donor, me['rig'], host, hrig, pl)
     rep.update(plan_notes=pl['notes'], rig=rig_key, specials=host_e['specials'])
     return out, rep
 
