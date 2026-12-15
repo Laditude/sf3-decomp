@@ -9,6 +9,7 @@
   {"key": "btl_msg", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-battle-message", "game": 1, "orig": 1, "t": "toggle", "d": true, "start_switch": "CFG_START_BTL_MSG", "o": true},
   {"key": "menu-text-pause", "cat": "text", "group": "messages", "kind": "menu", "item": "menu-text-pause", "game": 1, "t": "list", "n": 3, "d": 2, "start_switch": "CFG_START_TEXT_PAUSE", "o": 2},
   {"key": "quiet_click", "cat": "text", "group": "messages", "kind": "feature", "item": "quiet-text-click", "game": 0, "setting": "sound", "setting_off": "off"},
+  {"key": "hold_advance", "cat": "text", "group": "messages", "kind": "feature", "item": "text-hold-advance", "game": 0},
   {"key": "win_colour", "cat": "text", "group": "windows", "kind": "menu", "item": "menu-window-colour", "game": 1, "orig": 1, "t": "slider", "range": [0, 23, 1], "d": 12, "start_switch": "CFG_START_WIN_COLOUR", "o": 12},
   {"key": "win_bright", "cat": "text", "group": "windows", "kind": "menu", "item": "menu-window-brightness", "game": 1, "orig": 1, "t": "slider", "range": [0, 15, 1], "d": 8, "start_switch": "CFG_START_WIN_BRIGHT", "o": 8},
   {"key": "win_trans", "cat": "text", "group": "windows", "kind": "menu", "item": "menu-window-transparency", "game": 1, "orig": 1, "t": "slider", "range": [0, 15, 1], "d": 8, "start_switch": "CFG_START_WIN_TRANS", "o": 8},
