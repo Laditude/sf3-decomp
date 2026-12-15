@@ -1467,6 +1467,17 @@
 #define OPT_FIX_X014_POLY_LIMIT 0
 #endif
 
+/* X014 0x06094184 (x014_models_init), 0x060948CC (x014_model_load), 0x0608FE10 (x014_vdp2_init), 0x0609623C (x014_gouraud_number):
+ * combat models of up to 552 polygons a side, the Saturn (the original 512; past 552 a polygon shares the side's last colour record,
+ * as FIX_X014_POLY_LIMIT does past 512). Within the work RAM X014 owns in a combat scene (0x060B0000-0x060BFFFF): the shade table
+ * moves to 0x060B5B40 (line-scroll rows 240-255, never written), the records to 0x060B5F40 (2 x 552), the part pool to 0x060B81C0 and
+ * the sprite effects to 0x060BC838 (up to 0x060C0000); the colour records take VDP1 handles 0xFA00-0xFE4F and the three colour ramps
+ * move to 0xFE50 / 0xFE70 / 0xFE90 (decomp/include/combat_polys.h, docs/RAM_SLACK.md). The owner, 15 Dec 2026 (sheet WP1 A). SF3PC
+ * keeps 512. Catalog combat-polys-552 */
+#ifndef OPT_COMBAT_POLYS_552
+#define OPT_COMBAT_POLYS_552 0
+#endif
+
 /* X039 0x060C35CC (pcm_service): the two error exits (no work area, 0x702 and 0x703) return the error code; the original returns an unset
  * stack slot. Catalog pcm-error-return-fix */
 #ifndef OPT_FIX_PCM_RETURN

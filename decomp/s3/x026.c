@@ -1516,7 +1516,13 @@ ORIG(0x0607ABC4) s32 x026_deposit(s32 msg, s32 arg)
  * 8 of it or it is a key item */
 ORIG(0x0607AEA0) void x026_old_to_depot(s32 who, s32 m, s32 slot, s32 old)
 {
+#ifdef PLATFORM_PC
+    /* (P1b A, 15 Dec 2026; x002.c PC_COUNTS) not offered when the depot holds its most of the piece (PC_DEPOT_MOST, 99; the Base
+     * editions 9), or more than 8 of a row flag 0x80 piece (the game's own rule for those, though the depot keeps 99 of them) */
+    if (x002_depot_count(old, 0) > (x002_item(old)[3] & 0x80 ? 8 : PC_DEPOT_MOST - 1)) return;
+#else
     if (x002_depot_count(old, 0) > 8) return;
+#endif
     if (old == 0x100 || old == 0x12A) return;
     x003_msg_arg_set(old, 2);
     if (x026_question(DEPOT_MSG + 8, 0x73)) return;
@@ -1549,7 +1555,12 @@ ORIG(0x0607AFC8) s32 x026_depot_full(s32 item)
         s1st_debug_print(S_ITEM_EXTEND, 15, 15);
         most = 99;
     }
+#ifdef PLATFORM_PC
+    else most = PC_DEPOT_MOST;                  /* (P1b A: 99, the Base editions 9; x002.c PC_COUNTS) */
+    return x002_depot_count(item, 0) >= most;   /* (a count above the most, from a game saved with more: full as well) */
+#else
     return x002_depot_count(item, 0) == most;
+#endif
 }
 
 /* 1 for a member with a status (record +0xA6 above 0 or +0xA3 set) */

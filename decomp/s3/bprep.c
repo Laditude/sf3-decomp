@@ -1293,7 +1293,12 @@ static s32 fits(s32 m, s32 s, s32 v, s32 out, s32 f)
     if (!v) return 1;
     if (m < 0)
         return k != 0x100 && k != 0x12A && !(v & 0x4000)
+#ifdef PLATFORM_PC
+            && (k == (out & 0x1FF) || x002_depot_count(k, 0) < (x002_item(k)[3] & 0x80 ? 99 : PC_DEPOT_MOST));   /* (P1b A: X026's rule,
+                                                                      x026_depot_full) */
+#else
             && (k == (out & 0x1FF) || x002_depot_count(k, 0) < (x002_item(k)[3] & 0x80 ? 99 : 9));
+#endif
     if (f >= 0 && f != m && k == 0x100) return 0;
     return s > 1 || (x002_equip_slot(k) == s && !x002_can_equip(S.id[m], k));
 }

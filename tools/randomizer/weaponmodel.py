@@ -483,12 +483,72 @@ def weapon_forearm(host, donor, drig, hrig, xf_of):
     return makepack.replace_chunk(out, 2, m)
 
 
-def build(donor, drig, host, hrig, pl, joints=True):
+def rest_places(donor, drig, pl):
+    """(15 Dec 2026, Gracia's hair strand) a character part merged into a rig part while on a bone of its own lies, in
+    the file, in its own bone's frame; merged, it is drawn in the main part's bone frame, so it sat where it would if
+    the two bones were one (Gracia's strand 8.8 behind her head, 2.4 in her animations; Frank's tail on the floor
+    beside him). -> {character part: (A, t)}: the part as it sits at the character's rest (Idle, first frame) in its
+    main part's frame, p -> A p + t (A with the bone's scale: Frank's tail is drawn at 0.6 at rest, Kahn's big fist
+    small). Parts hidden at rest (determinant under 0.01) and parts that would move less than 0.25 units (not seen;
+    left so those builds stay as they were) stay as they were"""
+    K = jointfit.Keys(donor)
+    defs = K.A['defs']
+    i = next((k for k, d in enumerate(defs) if d[2] == x8model.ANIM_IDS['idle']), None)
+    if i is None: return {}
+    keys = K.A['bones']
+    if defs[i][0] & 0x1000:                       # loaded on demand: its own keys
+        fl = [k for k, d in enumerate(defs) if d[0] & 0x1000]; j = fl.index(i)
+        pick = x8view.loadable_pick(x8view.Model(donor)) or list(range(4, 4 + len(fl)))
+        keys = K.loads.get(pick[j] if pick[j] is not None else 4 + j, {}).get('bones', keys)
+    W = K.world(keys, defs[i][0] & 0xFFF, range(len(keys)))
+    part = {p['part']: p for p in drig['parts']}
+    pts = x8view.Model(donor).parts
+    out = {}
+    for hp, dps in pl['assign'].items():
+        main = next((dp for dp in dps if dp in part and is_main(part[dp]['role'])), None)
+        if main is None or part[main]['bone'] not in W: continue
+        om, Mm = W[part[main]['bone']]
+        Mi = jointfit._inv3(Mm)
+        if Mi is None: continue
+        for dp in dps:
+            b = part.get(dp, {}).get('bone')
+            if dp == main or b is None or b == part[main]['bone'] or b not in W: continue
+            op, Mp = W[b]
+            A = jointfit._mm(Mi, Mp)
+            if abs(_det(A)) < 0.01: continue
+            t = jointfit._mv(Mi, tuple(a - c for a, c in zip(op, om)))
+            if max((math.dist(q, tuple(a + c for a, c in zip(_apply(A, q), t))) for q in pts[dp][0]), default=0) < 0.25: continue
+            out[dp] = (A, t)
+    return out
+
+
+def _det(A):
+    return (A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0])
+            + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]))
+
+
+def _placed(xf_of, places):
+    """xf_of with the rest places first: points p -> f(A p + t), normals turned by A's rotation, then R"""
+    if not places: return xf_of
+    def f(dp):
+        g, R = xf_of(dp)
+        if dp not in places: return g, R
+        A, t = places[dp]
+        n = [math.sqrt(sum(A[i][j] ** 2 for i in range(3))) or 1 for j in range(3)]
+        Ar = [[A[i][j] / n[j] for j in range(3)] for i in range(3)]
+        return (lambda p: g(tuple(a + c for a, c in zip(_apply(A, p), t)))), (Ar if R is None else jointfit._mm(R, Ar))
+    return f
+
+
+def build(donor, drig, host, hrig, pl, joints=True, rest=True):
     """-> (sub-model bytes, report {polygons, mesh, textures, problems, folded, joints}). When the mesh would pass
     its 0x8000 buffer, the kept gear farthest from the weapon is folded too, one part at a time (Kate's quiver for
     Medion). joints (humanoids): both models' joints from their keys, the moved limbs' keys turned about their moved
-    joints and the trunk held together (jointfit.py); joints=False builds as before 14 Dec 2026, for comparing"""
+    joints and the trunk held together (jointfit.py); joints=False builds as before 14 Dec 2026, for comparing. rest
+    (humanoid characters): parts merged from bones of their own placed as at the character's rest (rest_places);
+    rest=False builds as before 15 Dec 2026"""
     fitting = joints and jointfit.humanoid(drig) and jointfit.humanoid(hrig)
+    places = rest_places(donor, drig, pl) if rest and jointfit.humanoid(drig) else {}
     jrep = {}
     if fitting:
         drig, jrep['character_joints'] = jointfit.joints(donor, drig, mirror=True)
@@ -504,7 +564,7 @@ def build(donor, drig, host, hrig, pl, joints=True):
         try:
             out = makepack.fold_parts(host, sorted(set(fold) | set(pl['assign'])))   # small first: the mesh stays in its buffer
             for hp, dps in sorted(pl['assign'].items()):
-                out, _ = put_parts(out, donor, hp, dps, xf_of)
+                out, _ = put_parts(out, donor, hp, dps, _placed(xf_of, places))
             out = _shift_kept(out, host, hrig, [i for i in pl['keep'] if i not in fold], xf_of)
             break
         except ValueError as e:

@@ -250,6 +250,32 @@ Ankles are left out of the table: their gap is the rig's own foot keys' (Frank's
 The batch (batch.json) is unchanged: its humanoid recipes start from the character's own model, its centaurs are
 not fitted by joints.
 
+### Pieces on bones of their own: placed as at rest (`rest_places`, 15 Dec 2026)
+
+A model's points are stored in their own bone's frame (drawn at o_b + M_b p). The plan merges some of the
+character's pieces into a rig piece while each keeps a bone of its own in the character's model (hair, capes, a
+tail, a back plate, fingers). `put_parts` then drew such a piece in the main piece's bone frame, as if the two bones
+were one. Gracia's P1 hair strand floated 7 units off her head, Frank's tail lay full-size on the floor beside him,
+and Kahn's big fist was a flat block in front of his chest.
+
+`rest_places(donor, drig, pl)` reads the character's Idle (first frame; a loadable Idle from its own chunk) and gives
+each such piece p -> A p + t, with A = M_m^-1 M_b and t = M_m^-1 (o_b - o_m): the piece where it sits at the
+character's rest, in the main piece's frame. The bone's scale is kept: Frank's tail is drawn at 0.6 at rest
+(determinant 0.216), and Kahn's fist is small. Normals turn by A with its columns made unit length, then by the fit's R.
+Left as they were:
+- pieces hidden at rest (determinant under 0.01; none were found in the cast);
+- pieces that would move less than 0.25 units.
+
+`build(..., rest=True)` uses it for humanoid characters (`jointfit.humanoid`); `rest=False` builds as before.
+
+| | |
+|---|---|
+| The owner's answer | "A)", the look for every humanoid build (Modelling tab, 15 Dec; Work/incoming/open_questions_2026-11-14/answers_111.md) |
+| Evidence | Pictures of 34 characters (own model, before, after) in Work/runs/agents/2026-12-15_strand_fix/pictures; report 2026-12-15_strand_fix.md |
+| How many builds change | 82 of the 90 buildable character tiers change; 76 move by 3 % of their height or more |
+| Polygons | No count changes |
+| Byte check | The code gives the pictures' builds byte for byte, all 90 tiers |
+
 ## Specials
 
 The new model plays the rig's animations, so its specials are the rig's for that weapon: the page lists them along
@@ -297,6 +323,38 @@ What the first round found:
   survey finds one arm, so nothing can be fitted onto him yet (David, Produn blocked).
 - Robby's mesh has three part lists; the swap works on the lists (x8model), not on makepack's two-list rebuild.
 
+### Converted animations (retarget.py, 15 Dec 2026)
+
+`retarget.convert(host, src, aid, pairs, pivots, attach, scale)` puts the source skeleton's animation on the host's
+(the owner's A for Turk: the Minotaur's swing, monster 30, on his own model, rider and other animations).
+
+- **Pairing:** bones are paired by survey role and side (`pairs_by_role`: pelvis, chest, head, thigh, shin, foot,
+  upper arm, forearm, hand), plus the two bodies' roots.
+- **Turns:** a paired bone takes the source bone's turn from its rest (Idle, first frame) in model space:
+  D(f) = R_s(f) R_s0^-1 and M_h(f) = D(f) M_h0. It turns about its own joint (`jointfit.solve`, held toward the
+  survey point), which stays where its parent holds it.
+- **Root travel:** the root moves by the source root's travel times `scale` (Turk: his height over the
+  Minotaur's, 62.4 / 39.1).
+- **Unpaired bones** keep their rest keys and follow their parents.
+- **Riding roots** (`attach`) are carried with the bone they ride on: Turk's rider (root 23) on his head (22),
+  and his spare claw (root 40) in his right claw (20).
+- **Floor:** frames where a body piece would go lower than its lowest point at rest are lifted (`floor`). The
+  Minotaur's legs bend backwards, and Turk's went 5.9 under the floor at the strike.
+- **Commands and distance:** the commands (hits, dust) come from the source's definition. The distance is 0, so
+  X014 places the sides by the model's reach at the hit (`x014_place`, 0x060892C8: a definition's distance, when
+  not 0, fixes the gap instead).
+- **Where the keys go:** into the host animation's own on-demand chunk, starting at its start frame, so the
+  pairing by first key holds.
+
+`swap_weapon` adds a weapon part list to a host that has a mount but none (Turk: his anchor is his claw, body
+parts).
+
+Turk's limits: he is 511 polygons and his mesh is 0x76EC of the 0x8000 buffer, so a held weapon needs the 552
+switch, and the weapon must fit 0x914 bytes of mesh and 41 polygons.
+- No weapon fits for the Knife (every one 35 polygons, mesh 0x4FC over), the Mace (the smallest 0x18 over), the
+  Staff (Gracia's, 54 polygons) or the Whip (no model holds one as a weapon part).
+- For the Sword only Produn's fits, and for the Rapier only Edmund's; the other swung types have several.
+
 ## Generated recipes (weaponbatch.py)
 
 The owner's rules (29 Nov 2026), in `data/weapon_models/batch_rules.json`; `tools/randomizer/weaponbatch.py` writes
@@ -309,6 +367,13 @@ a generated recipe's pack goes under its weapon, `OUT/<weapon>/<name>_<stage>`):
   class (its Knife, Spear or Tomahawk model when it has one, else its first of the class);
 - a staff user (no sword, lance or axe of its own) gets every type of the three classes on its staff model (Rod when
   it has one), as Marky's Blade on her Rod;
+- a gauntlet wearer (`fist` in the rules: Robby's Anchor) gets every type of the three classes held in its
+  gauntlet's fist (`weapon_align: fist`, `weaponanim.hold_weapon`, the owner's A on 15 Dec 2026). The gauntlet
+  stays, and the donor's weapon part list is merged into it with the donor's mount (its grip) at the fist: the
+  middle of the fifth of the gauntlet's points furthest from the elbow (the mount bone's solved pivot). The
+  weapon turns with the gauntlet in the character's own animations: Robby's spinning arm in Attack close and in
+  his specials. The tip marker moves to the new weapon's tip. His Axe recipe in `recipes.json` (Rock's axe,
+  confirmed 26 Nov) is held the same way. Robby P1 and P2: 22 builds of 480-501 polygons, none over a limit;
 - the weapon comes from the holder of that type nearest the character in height (a taller model's weapon comes out
   oversized: Ratchet's anchor on Harold); lances come from centaurs, the only holders;
 - humanoids only (centaurs: their own rule, below), and only slots with a weapon part of their own: 80 of S3's

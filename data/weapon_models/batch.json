@@ -1564,6 +1564,126 @@
    "notes": "Axe rule: its Tomahawk model (3) with Obright's Mace"
   },
   {
+   "name": "Robby",
+   "weapon": "Knife",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Synbios:{t}:4",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Synbios's Knife in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Sword",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Fynnding:{t}:1",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Fynnding's Sword in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Rapier",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Edmund:{t}:1",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Edmund's Rapier in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Blade",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Synbios:{t}:3",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Synbios's Blade in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Katana",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Jubei:{t}:1",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Jubei's Katana in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Lance",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Honesty:{t}:1",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Honesty's Lance in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Spear",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Honesty:{t}:2",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Honesty's Spear in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Halberd",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Arthur:{t}:3",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Arthur's Halberd in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Tomahawk",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Horst:{t}:2",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Horst's Tomahawk in its fist",
+   "weapon_align": "fist"
+  },
+  {
+   "name": "Robby",
+   "weapon": "Mace",
+   "batch": true,
+   "base": {
+    "own": 1
+   },
+   "weapon_from": "Rogan:{t}:3",
+   "status": "generated",
+   "notes": "fist rule: its Anchor model (1) with Rogan's Mace in its fist",
+   "weapon_align": "fist"
+  },
+  {
    "name": "Rogan",
    "weapon": "Knife",
    "batch": true,

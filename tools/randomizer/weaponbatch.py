@@ -8,6 +8,8 @@ The owner's rules (29 Nov 2026, docs/WEAPON_MODELS.md 'Generated recipes'):
     lances, Tomahawk for axes; else its first type of the class);
   - a staff user (no sword, lance or axe of its own) gets every type of those classes on its staff model (Rod when
     it has one), as Marky's Blade on her Rod;
+  - (15 Dec 2026, the owner's A) a gauntlet wearer (the rules' 'fist': Robby's Anchor) gets every type of those
+    classes held in its gauntlet's fist (weapon_align 'fist': weaponanim.hold_weapon), its own animations kept;
   - the weapon itself comes from the holder of that type nearest the character in height (Ratchet's anchor, from a
     much taller model, came out oversized on Harold);
   - recipes written by hand (recipes.json) win: their character and weapon are left out here;
@@ -63,12 +65,17 @@ def generate(R, rules, hand=()):
         if not mine and have & set(st['types']):
             src = st['prefer'] if st['prefer'] in have else next(w for w in st['types'] if w in have)
             plan += [(w, src, 'staff') for c in st['gets'] for w in rules['classes'][c]['types']]
+        fs = rules.get('fist', {})
+        if fs.get('characters', {}).get(n) in have:
+            plan += [(w, fs['characters'][n], 'fist') for c in fs['gets'] for w in rules['classes'][c]['types']]
         for w, src, why in plan:
             if (n, w) in done: continue
             slot, dn = own_slot(ts, src), donor(w, n)
             if slot is None or dn is None: continue
-            out.append(dict(name=n, weapon=w, batch=True, base={'own': slot}, weapon_from=dn, status='generated',
-                            notes=f'{why} rule: its {src} model ({slot}) with {dn.split(":")[0]}\'s {w}'))
+            r = dict(name=n, weapon=w, batch=True, base={'own': slot}, weapon_from=dn, status='generated',
+                     notes=f'{why} rule: its {src} model ({slot}) with {dn.split(":")[0]}\'s {w}')
+            if why == 'fist': r['weapon_align'] = 'fist'; r['notes'] += ' in its fist'
+            out.append(r)
     out += centaurs(chars, rules, done, donor, own_slot)
     return out
 

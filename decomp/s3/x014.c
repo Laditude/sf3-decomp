@@ -21,6 +21,7 @@
 #endif
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW) and its tints */
 #include "polygon_defeat.h" /* OPT_POLYGON_DEFEAT: the break's records (PD_AT) */
+#include "combat_polys.h"  /* OPT_COMBAT_POLYS_552: 552 polygons a side (CP552_*) */
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
@@ -4121,7 +4122,7 @@ ORIG(0x0608FE10) void x014_vdp2_init(void)
     s1st_CD5C(1);
     s1st_D114(0x25E59000);
     s1st_D108(1, 14);
-    MEM16(0x0609D2BA) = 0xFE40;
+    MEM16(0x0609D2BA) = CP552_ON ? CP552_RAMP_STAGE : 0xFE40;   /* the stage's 32-entry colour ramp (x014_stage_draw) */
     MEM16(0x0609D34C) = 0;
     MEM16(0x0609D2B8) = 15;
 }
@@ -6534,6 +6535,15 @@ ORIG(0x06094184) void x014_models_init(void)
     MEM32(0x0609A520) = PC_SZ_GOU_RECS;
     MEM32(0x0609A51C) = PC_SZ_GOU_SHADE;
     s1st_13274(MEM32(0x0609A520), 2 * pc_model_polys_now(), 0xFA00, MEM32(0x0609A51C));
+#elif OPT_COMBAT_POLYS_552
+    /* COMBAT_POLYS_552 (combat_polys.h): the shade table from 0x060B5B40, the records (2 x 552) from 0x060B5F40, the part pool
+     * (x014_parts_init, below) from 0x060B81C0 and the sprite effects (x014_spreff_clear, after this) from 0x060BC838: the
+     * module's words, which the disc's X014 holds as 0x060B5C00, 0x060B6000, 0x060B8000 and 0x060BC800 */
+    MEM32(0x0609A51C) = CP552_SHADE;
+    MEM32(0x0609A520) = CP552_RECS;
+    MEM32(0x0609A554) = CP552_PARTS;
+    MEM32(0x0609A36C) = CP552_SPREFF;
+    s1st_13274(MEM32(0x0609A520), 2 * CP552_N, 0xFA00, MEM32(0x0609A51C));
 #else
     s1st_13274(MEM32(0x0609A520), 0x400, 0xFA00, MEM32(0x0609A51C));
 #endif
@@ -6832,7 +6842,7 @@ ORIG(0x060948CC) s32 x014_model_load(u8 *m, s32 side, s32 a, s32 b, s32 c, s32 d
         MEM32(m + 20) = 0x2D0000;
         MEM16(m + 80) = 100;
         MEM16(m + 78) = 0xFA00;
-        MEM16(m + 76) = 0xFE00;
+        MEM16(m + 76) = CP552_ON ? CP552_RAMP_NEAR : 0xFE00;  /* the model's 32-entry colour ramp (x014_model_render) */
     } else {
         MEM32(0x0609CF94) = 0x06078000;
         MEM32(0x0609CF98) = 0x2B8000;
@@ -6841,9 +6851,9 @@ ORIG(0x060948CC) s32 x014_model_load(u8 *m, s32 side, s32 a, s32 b, s32 c, s32 d
 #ifdef PLATFORM_PC
         MEM16(m + 78) = 0xFA00 + pc_model_polys_now();   /* the far side's records follow the near side's (512: 0xFC00) */
 #else
-        MEM16(m + 78) = 0xFC00;
+        MEM16(m + 78) = CP552_ON ? 0xFA00 + CP552_N : 0xFC00;
 #endif
-        MEM16(m + 76) = 0xFE20;
+        MEM16(m + 76) = CP552_ON ? CP552_RAMP_FAR : 0xFE20;
     }
     MEM32(0x0609CF9C) = (u32)m;
     MEM8(0x0609CFA0) = d;
@@ -7565,8 +7575,9 @@ ORIG(0x0609623C) s32 x014_gouraud_number(u32 *list, s32 base, s32 n)
                 n++;
 #else
             MEM16(a) = base + n;
-            /* FIX_X014_POLY_LIMIT: stop at 0x1FE as X044 does, so record 0x200 (the far side's 0x400, the part pool) is never written */
-            if (n > (OPT_FIX_X014_POLY_LIMIT ? 0x1FE : 0x1FF))
+            /* FIX_X014_POLY_LIMIT: stop at 0x1FE as X044 does, so record 0x200 (the far side's 0x400, the part pool) is never written;
+             * COMBAT_POLYS_552: at 550, so records 0-551 a side and a polygon past them shares the side's last one */
+            if (n > (CP552_ON ? CP552_N - 2 : OPT_FIX_X014_POLY_LIMIT ? 0x1FE : 0x1FF))
                 s1st_debug_print(0x06096224, 10, 2);
             else
                 n++;

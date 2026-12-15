@@ -1309,6 +1309,25 @@ class MakePack(unittest.TestCase):
         self.assertEqual(rep['problems'], [])
         ys = [v[1] / 65536 for v in x8model.mesh_read(wa.chunk(out, 2))['lists'][1][0]['points']]
         self.assertLess(min(ys), 1.0); self.assertGreater(max(ys), 7.0)      # his forearm from the elbow, the fist
+        # Robby (the owner's A, 15 Dec 2026): his gauntlet kept, Medion's sword merged into it with its grip at the
+        # gauntlet's fist, the tip marker at the sword's tip; the fist rule gives him every sword, lance and axe type
+        robby, sword = sub('Robby', 1, 1), sub('Medion', 1, 1)
+        out, note = wa.swap_weapon(robby, sword, 'fist')
+        H, S, G = (x8model.mesh_read(wa.chunk(b, 2)) for b in (out, sword, robby))
+        self.assertEqual(len(H['lists'][1]), 1)
+        self.assertEqual(len(H['lists'][1][0]['polys']), len(G['lists'][1][0]['polys']) + sum(len(p['polys']) for p in S['lists'][1]))
+        mount, elbow, fist = wa.gauntlet_fist(robby)
+        sm = wa.markers(sword); hm = wa.markers(out)
+        for j in range(3):
+            self.assertAlmostEqual(hm[0x11][j] / 65536, fist[j] + (sm[0x11][j] - sm[0x30][j]) / 65536, delta=0.001)
+        self.assertEqual(x8view.Model(out).polygons, x8view.Model(robby).polygons + sum(len(p['polys']) for p in S['lists'][1]))
+        import weaponbatch, json
+        B = [r for r in weaponbatch.generate(json.load(open(os.path.join(weaponbatch.WORK, 'rigs', 'rigs.json'), encoding='utf-8')),
+                                             json.load(open(os.path.join(weaponbatch.DATA, 'batch_rules.json'), encoding='utf-8')),
+                                             json.load(open(os.path.join(weaponbatch.DATA, 'recipes.json'), encoding='utf-8'))['recipes'])
+             if r['name'] == 'Robby']
+        self.assertEqual(sorted(r['weapon'] for r in B), sorted(['Knife', 'Sword', 'Rapier', 'Blade', 'Katana', 'Lance', 'Spear', 'Halberd', 'Tomahawk', 'Mace']))
+        self.assertEqual({r['weapon_align'] for r in B}, {'fist'})
 
     def test_rig_survey_and_weapon_model(self):
         """the rig survey (rigs.py: skeletons, roles, joints) and a character on another's rig (weaponmodel.py,
@@ -1480,7 +1499,8 @@ class MakePack(unittest.TestCase):
         """15 Dec 2026 (the centred-arm review, Work/runs/agents/2026-12-15_centred_arms_review.md): a lone piece on the
         middle is no arm. Gracia's P1 hair was her right arm (her builds put it on the rig's right forearm, her right arm
         in its chest); Robby's back plates were his. Now both right arms mirror the left at the shoulder. The kept rigs
-        (rigs.CENTRED_ARMS_KEPT) survey as before: Harold's rear piece his right hand until his question is answered"""
+        (rigs.CENTRED_ARMS_KEPT) survey as before (monsters 52, 192, 198). Harold, a vehicle, has no arms by the rule (his
+        rear piece was the right hand); his Anchor draft starts from his own model, no survey (15 Dec, answers_111)"""
         import makepack, cast, scenario, rigs
         d = disc(); t = cast.Tables(d); game = scenario.Game(d)
         ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
@@ -1495,9 +1515,77 @@ class MakePack(unittest.TestCase):
         g = surveyed('Gracia', 1)
         self.assertNotIn('hair', [p['role'] for p in g['parts'] if p['side'] == 'right'])
         self.assertIn('hair', [p['role'] for p in g['parts']])
-        self.assertIn('Harold:1:1', rigs.CENTRED_ARMS_KEPT)
+        self.assertNotIn('Harold:1:1', rigs.CENTRED_ARMS_KEPT)
         self.assertEqual(surveyed('Harold', 1, True)['chains']['arms'], {'right': [3]})
         self.assertEqual(surveyed('Harold', 1)['chains']['arms'], {})
+
+    def test_retarget_turk_swing(self):
+        """15 Dec 2026 (retarget.py, the owner's A for Turk): the Minotaur's Attack close (monster 30) converted onto
+        Turk's skeleton, paired by survey roles: 66 frames, the hit at its frame 34; it starts at his rest; the rider (a
+        root of its own) rides his head; nothing goes under the floor; his right claw is raised above his head at the
+        wind-up (frame 26), as the Minotaur's axe hand. A weapon list is added at his mount (his anchor is body parts)"""
+        import makepack, cast, scenario, rigs, retarget, jointfit, weaponanim as wa, x8view, x8model, math
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        turk = makepack.sub_models(d, t, ids['Turk'], 1)[0]
+        import weaponanim
+        R = json.load(open(os.path.join(weaponanim.WORK, 'rigs', 'rigs.json'), encoding='utf-8'))
+        mino = rigs.model_of(d, t, R['monster:30'])
+        hr, sr = rigs.survey(turk, head=19, gear=set(range(20, 37))), rigs.survey(mino)
+        pairs, roles = retarget.pairs_by_role(hr, sr); pairs[0] = 0
+        pv = {b: hr['points'].get(f'{retarget.JOINT[r]} {s}' if s else retarget.JOINT[r]) or hr['points'][retarget.JOINT[r]]
+              for b, (r, s) in roles.items()}
+        out, note = retarget.convert(turk, mino, 0x30, pairs, pv, attach={23: 22, 40: 20}, scale=hr['height'] / sr['height'])
+        K = jointfit.Keys(out); KI = jointfit.Keys(turk)
+        bones, s, n, _, _ = retarget.timeline(K, 0x30)
+        ib, i0, _, _, _ = retarget.timeline(KI, 0x00)
+        self.assertEqual(n, 66)
+        df = next(x for x in K.A['defs'] if x[2] == 0x30)
+        self.assertEqual(([f - s for f, c in df[4] if c == 6], df[3]), ([34], 0))
+        rest = KI.world(ib, i0, range(len(K.parent)))
+        first = K.world(bones, s, range(len(K.parent)))
+        for b in (20, 22, 23, 40):
+            self.assertLess(math.dist(first[b][0], rest[b][0]), 0.05)
+        gap = lambda W: math.dist(W[23][0], W[22][0])
+        M = x8view.Model(out)
+        for f in range(0, n, 5):
+            W = K.world(bones, s + f, range(len(K.parent)))
+            self.assertAlmostEqual(gap(W), gap(rest), delta=0.05)
+            lo = max(jointfit.apply(W[K.owner[pi]], p)[1] for pi in range(20) for p in M.parts[pi][0])
+            self.assertLess(lo, 0.25)
+        W = K.world(bones, s + 26, [20, 22])
+        self.assertLess(W[20][0][1], W[22][0][1] - 10)
+        self.assertEqual(M.polygons, x8view.Model(turk).polygons)
+        sword = makepack.sub_models(d, t, ids['Produn'], 1)[0]
+        b, _ = wa.swap_weapon(out, sword)
+        self.assertEqual([len(L) for L in x8model.mesh_read(wa.chunk(b, 2))['lists']], [37, 1])
+
+    def test_weapon_rest_places(self):
+        """15 Dec 2026 (docs/WEAPON_MODELS.md "placed as at rest", the owner's A): a character piece merged into a rig
+        piece while on a bone of its own is placed as at the character's rest (Idle, first frame), not as if on the main
+        piece's bone. Frank's tail pieces (3-5, drawn at 0.6 at rest) came off the floor; Gracia's P1 hair strand (6-9)
+        moved onto her head. Polygon counts unchanged; rest=False builds as before"""
+        import makepack, cast, scenario, rigs, weaponmodel as wm, x8view, math
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        def surveyed(name, tier):
+            subs = [v for k, v in sorted(makepack.sub_models(d, t, ids[name], tier).items())]
+            return subs, rigs.body_survey(subs[0], subs[1:])
+        leon, rl = surveyed('Leon', 1)
+        for name, parts, det, move in (('Frank', (3, 4, 5), 0.216, 15.0), ('Gracia', (6, 7, 8, 9), 1.077, 5.0)):
+            me, rm = surveyed(name, 1)
+            host, hrig = wm.prepare_rig(leon[0], rl)
+            pl = wm.plan(me[0], rm, host, hrig, leon[1:])
+            P = wm.rest_places(me[0], rm, pl)
+            pts = x8view.Model(me[0]).parts
+            for dp in parts:
+                A, tt = P[dp]
+                self.assertAlmostEqual(wm._det(A), det, delta=0.01)
+                self.assertGreater(max(math.dist(q, tuple(a + c for a, c in zip(wm._apply(A, q), tt))) for q in pts[dp][0]), move)
+            a, ra = wm.build(me[0], rm, host, hrig, pl)
+            b, rb = wm.build(me[0], rm, host, hrig, pl, rest=False)
+            self.assertEqual((ra['problems'], x8view.Model(a).polygons), (rb['problems'], x8view.Model(b).polygons))
+            self.assertNotEqual(a, b)
 
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
