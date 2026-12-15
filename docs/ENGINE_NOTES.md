@@ -5578,6 +5578,13 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   bytes before them, and 60 bytes more in `x003_task` failed the image build (`x003_graphics_load` found no part); the 2a code
   is in `x003_expand` and in `x003_instant_on` (x003_cursors' section), both laid after the pins: x003_task's size is unchanged
   (2,836 bytes), X003 740 bytes free (868 before).
+- **A finished page with the button held** (P30, 15 Dec 2026). At code 1 or 2 `x003_task` sets the stream's rec[4] to 20 while no
+  button is held (0x060214AC & 0xFF8), so the first call with a button moves the page on (a tap: 6 V-blanks from the press). With
+  a button held it counts rec[4] up and moves on only past 19 (the original S3's `mov #19` at 0x06037DB2): 20 calls of the task,
+  which runs every other V-blank, 38-40 V-blanks a page (the original Japanese S3, R6's Saturn image, the R5/R6 PC programs;
+  D:\SF3Sync\tmp\p30\p30_text.py). Text Pause does not touch it (codes 4-6 only). **TEXT_HOLD_ADVANCE** (catalog
+  text-hold-advance, the owner's P30 "B)") leaves the count out: a held button moves the page on in the first call that finds it
+  complete; the tap, the Yes/No questions and the other waits are unchanged.
 - **Sound effects by context** (1ST `s1st_sound` 0x060128E8: up to 0xFF the music queue, 0x100-0x1FF jingles and 0x200 up
   effects the effect queue, write index 0x0602387C). **0x0601621C** is nonzero while a combat scene runs: X014's `x014_scene`
   (0x06089A4C, the depth sort's factor) sets it, 1ST's display set-up (`s1st_display_init` 0x06010844) and `x007_battle` after

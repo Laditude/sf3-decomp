@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "text-hold-advance",
+  "kind": "mod",
+  "status": "available",
+  "order": 446,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "TEXT_HOLD_ADVANCE"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "TEXT_HOLD_ADVANCE"
+  ],
+  "x-type": "Interface",
+  "x-decided": "15 Dec 2026 (the owner, sheet P30, verbatim): \"B) - and don't have these ticked in base. I've made a warning that this + instant text speed can look odd.\" Option B as the sheet put it: \"Move it on as soon as it is complete. With Instant text speed the pages go by too fast to read.\" The owner's report (R5 playtest, 15 Dec): \"the 'skip text delay' function only seems to work if you're tapping a button. If you hold it down, the text advance delay persists.\" On in the Definitive (and so in Enhanced); in the Base edition's starts_off list (presets preselect, never force: it can be ticked there).",
+  "x-built": "15 Dec 2026 (hold7): engine switch TEXT_HOLD_ADVANCE (decomp/include/options.h, OPT(): a runtime flag on the PC). X003 x003_task (0x060379D8), a message's wait for the button at a page's end (codes 1 and 2): the original counts the stream's rec[4] up while a button is held (0x060214AC & 0xFF8) and moves the page on only past 19 (the constant 19 at 0x06037DB2 on the original S3 disc: 20 calls, 38-40 V-blanks a page); with the switch a held button moves the page on in the first call that finds it complete. A tap (rec[4] = 20 while no button is held) moves on at once, as before. Yes/No questions, the writers' pauses (codes 4-6, Text Confirmation Pause) and every other wait unchanged. Off: X003 byte-identical. On: x003_task 20 bytes shorter."
+}
