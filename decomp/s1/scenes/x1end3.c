@@ -323,6 +323,12 @@ chapter_end:
   x002_flag_set(0x113);
   x002_flag_set(0x10f);
   s1st_sound_cmd(0xfb);
+  /* (16 Dec 2026, sycl) the Synchronology's chapter 4 end (the owner's SYC4 "A)": "the new Chapter 4 End takes the place of both
+   * games' own ends there (heal both, one save as Medion)"; SYC2 "B)"): S1's chapter 3 end shows nothing in the Synchronology
+   * (no summary, card or jingle, so no flag 0x119); its flags are set as before. The chapter 4 end plays at switch 30, this
+   * scene's move to Aspia HQ (sync_chapters.h): S1's summary and S2's, the card, the jingle, both forces healed (in place of
+   * the heal this tail made from 27 Nov) and the save as Medion */
+  if (!bank_sync_on()) {
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   (*(volatile u32 *)0x06023B04) = 0x9e1;
@@ -330,21 +336,6 @@ chapter_end:
   x003_msg_window(0x9e2,0xa0,100,0x101);
   x003_msg_window(0x9e3,0xa0,100,0x101);
   f_0605FA08(3,1);
-  /* (BANK_SYNC) S1's chapter end in the waterfall: the heal its flag 0x119 asks of X002's next scene load (every member at
-   * 1 HP and without poison, then X002 export 65: all restored, the fallen too) made here, and no save offer (the user 20
-   * Nov: "the heal affects both, the save appears from Medion's perspective only": S2's chapter end offers it) */
-  if (tail) {
-    s16 ids[64];
-    s32 n, i;
-    u8 *r;
-    x002_flag_clear(0x119);
-    n = x002_force_list(0, ids);
-    for (i = 0; i < n; i++) {
-      r = (u8 *)x002_get_unit_record(ids[i]);
-      *(s16 *)(r + 0x82) = 1;
-      r[0xa3] = 0;
-    }
-    x002_force_heal(-1);
   }
   x002_flag_clear(0x113);
   x002_flag_clear(0x10f);

@@ -228,7 +228,8 @@ CART_ID = BSKIP_ID + 1                                                          
 # The Synchronology's switch emblem (OPT_SYNC_EMBLEM, 13 Dec 2026; decomp/include/sync_emblem.h): tools/decomp/emblem_build.py's
 # _EMBLEM.BIN (its overlay, the three emblems and the tune, made from the player's S1 and S3 discs; the same file in every
 # directory, the root's) at the id after the cartridge code block's, which X002 is built with (-DEMBLEM_FILE). The all-in-one
-# with the Synchronology only (SYNC)
+# with the Synchronology only (SYNC; 16 Dec 2026: with the emblem's switch or without it, for the chapter screens, the four
+# chapter cards and the summaries the file also holds: decomp/include/sync_chapters.h)
 EMBLEM = '_EMBLEM.BIN'
 EMBLEM_ID = CART_ID + 1                                                              # 1209
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
@@ -622,8 +623,10 @@ def cart_id(scenario=None):
 
 
 def emblem_on(scenario=None):
-    """the switch emblem's file goes on the disc: its switch is on in the all-in-one with the Synchronology"""
-    return SYNC and 'SYNC_EMBLEM' in on_switches()
+    """the switch emblem's file goes on the disc: in the all-in-one with the Synchronology (16 Dec 2026: with its switch or
+    without it, as the Synchronology's chapter screens are in it too: decomp/include/sync_chapters.h; the emblem itself shows
+    only with OPT_SYNC_EMBLEM)"""
+    return bool(SYNC)
 
 
 def shop_inventories():
@@ -2069,14 +2072,15 @@ def emblem_build(scen, out, rep, root=False):
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'emblem_build.py'), '--out', out,
             '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], os.path.join(out, 'emblem.log'), ex, cwd=ROOT):
         sys.exit(f'the switch emblem: {os.path.join(out, "emblem.log")}')
-    rep.append(f'SYNC_EMBLEM ({scen}): {EMBLEM} at file {EMBLEM_ID} (-DEMBLEM_FILE): '
+    rep.append(f'SYNC_EMBLEM and the chapters ({scen}): {EMBLEM} at file {EMBLEM_ID} (-DEMBLEM_FILE): '
                + '; '.join(open(os.path.join(out, 'emblem.txt'), encoding='utf-8').read().split('\n')).strip('; '))
     return os.path.join(out, EMBLEM)
 
 
 def emblem_file(ids, rep):
-    """the switch emblem (OPT_SYNC_EMBLEM: decomp/include/sync_emblem.h) -> OUT_BANKS/_EMBLEM.BIN; the image puts it at EMBLEM_ID
-    (the root's copy in every directory), which the switch-on builds load (-DEMBLEM_FILE). Without the switch an older one is
+    """the switch emblem (OPT_SYNC_EMBLEM: decomp/include/sync_emblem.h) and the Synchronology's chapter screens
+    (decomp/include/sync_chapters.h, 16 Dec 2026) -> OUT_BANKS/_EMBLEM.BIN; the image puts it at EMBLEM_ID (the root's copy in
+    every directory), which the Synchronology's builds load (-DEMBLEM_FILE). Without the Synchronology an older one is
     removed"""
     out = os.path.join(OUT_BANKS, EMBLEM)
     if not emblem_on():
