@@ -74,10 +74,10 @@ void x001_sprite_view(void);
  * nibble 1: X046's combat-scene test with its modules. Never returns.
  * OPT DEBUG_PAD1 (the Tweak Retail debug mode; the owner, 16 Dec 2026, sheet DBG1 "A)": the numbers on screen from the
  * start, the same as after entering the code in Gabriel's room): the call is 0x06009D0C(3, 6), the pad code's own
- * (lib_xdisc.c sc_dream_0605E3D8), not (3, 0). SGL's byte 0x060FFDBB is NBG3's priority, NBG3 the debug text layer the
- * load display and the timings print on (s1st_frame_wait); 1ST's s1st_display_init sets it to 5 and this call is the
- * only one before the title, so with 6 the numbers show from the start and after every soft reset (s1st_main runs
- * X001 again). The pause's L / R (5 / 0) and the combat's own calls are unchanged. Same size: only the constant */
+ * (lib_xdisc.c sc_dream_0605E3D8), not (3, 0). SGL's 0x060FFDB8 is the priority registers' image: byte 3 is NBG2's (PRINB
+ * bits 0-2); NBG2 shows the page at VDP2 VRAM 0x58000 where the load display and the timings print (s1st_text_cell).
+ * The start-up sets it to 2, 1ST's s1st_display_init to 5, and this call is the last before the title, so with 6 they
+ * show from the start and after every soft reset (s1st_main runs X001 again). The pause's L / R (5 / 0) unchanged */
 ORIG(0x060F605C) void x001_boot(void)
 {
     s32 p;

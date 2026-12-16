@@ -106,7 +106,7 @@ The flags are set only with Flg (#17), so they belong to the debug menu. No reta
 | 35 | A sprite object that fails to make: prints, sound 0x202, and in debug mode (unless 0x06021521) waits for a button press, a real pause | X005 `x005_obj_create` 0x0603D964 |
 | 36 | A script address past *0x060214A8 reported | X005 `x005_obj_set_script` 0x0603DBD4 |
 | 37 | The combat scene's debug display: flags, values, free slots, frame history, video memory used | X014 `x014_debug_display` 0x0608895C, `x014_debug_level` 0x06088C88 |
-| 38 | 1ST: the load display (SCSP, CPU times, CD state), the "Re-Entry SyncJob" stop, CD error lines, debug prints. They print on VDP2's NBG3, which shows only when its priority (SGL's byte 0x060FFDBB) is not 0: the pad code's 6, the pause's L 5; X001's boot sets 0, with the Tweak Retail debug mode 6 | 1ST (`DEBUG_ON` tests in `decomp/s3/1st.c`) |
+| 38 | 1ST: the load display (SCSP, CPU times, CD state), the "Re-Entry SyncJob" stop, CD error lines, debug prints. They print to VDP2 VRAM 0x58000, which NBG2 shows only when its priority (PRINB bits 0-2, SGL's byte 0x060FFDBB) is not 0: the pad code's 6, the pause's L 5; X001's boot sets 0, with the Tweak Retail debug mode 6 | 1ST (`DEBUG_ON` tests in `decomp/s3/1st.c`) |
 | 39 | Field: the leader's position, angle and cell; the portraits' colour banks on the debug screen; pools full lines | X008, X022 `x022_portraits_debug` 0x06074F70, X005, X006 |
 | 40 | Shop, blacksmith, item list, equip screen debug labels ("shopno", "kajiya_bkup", "Add AME") | X023, X027, X035, X017 |
 | 41 | The retail game's one non-debug hidden pad code: with debug mode off, L + R held (0x88) calls SGL 0x06009D0C(3, 0) each frame | 1ST `s1st_frame_wait` |
