@@ -1535,7 +1535,7 @@ ORIG(0x0608AC48) void x014_scene_task(void)
     x014_fade_step();
     x014_fade_back_step();
     x014_particles_draw();
-    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD2_EDGE & 0x800)) {
+    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD2_EDGE & 0x800) && DK_ON(CFG_F_DK_CONTROL)) {
         u16 *cell;
         u32 txt;
         if (!x002_flag(0x12E)) {
@@ -4960,7 +4960,7 @@ ORIG(0x06090F5C) s32 x014_hit_step(void)
 end:
     if (MEM8(0x0609D106) != 2)
         MEM16(0x0609D368) = MEM16(0x0609D368) + 1;
-    if (DEBUG_ONLY(MEM8(0x06023A1E) && (PAD_HELD & 0x80)))
+    if (DEBUG_ONLY(MEM8(0x06023A1E) && (PAD_HELD & 0x80) && DK_ON(CFG_F_DK_CUT)))
         return 0;
     if (MEMS16(0x0609D368) > 400)
         return 0;

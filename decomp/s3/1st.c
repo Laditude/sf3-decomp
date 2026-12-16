@@ -672,8 +672,18 @@ ORIG(0x060111C0) void s1st_frame_wait(s32 n)
                     LOAD_SHOW = 0;
                     s1st_09D0C(3, 0);
                 }
-            } else if ((PAD_RAW & 0x70) == 0x70)
+            } else if ((PAD_RAW & 0x70) == 0x70 && DK_ON(CFG_F_DK_PAUSE))
                 PAUSED = 1;
+#if CFG_HAS_DK                                      /* (fu3) the forgiving window's count: one of X, Y, Z alone, the frames so far */
+            {                                       /* (ag2a) up to DK_WINDOW in flag byte 0x2E's high nibble, the low one kept */
+                u32 q = PAD_HOLD & 0x70;
+                u8 *c = &CFG_FLAGS[CFG_FB_DKC];
+                if (q && !(q & (q - 1))) {
+                    if (*c < DK_WINDOW << 4) *c += 0x10;
+                } else if (*c & 0xF0)
+                    *c &= 0x0F;
+            }
+#endif
         }
         MEM8(0x06021970) = 0;
         if (!DEBUG_ON && PAD_HOLD == 0x88)
