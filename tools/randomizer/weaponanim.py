@@ -12,8 +12,15 @@ a recipe (data/weapon_models/recipes.json; docs/WEAPON_MODELS.md "Recipes"). A r
              a list: candidates in order, the first whose weapon fits the mesh buffer and 552 polygons taken (Turk)
   weapon_scale "height": the weapon scaled about the mount by the character's height over its holder's (Turk's
              height from the convert survey, without his rider: the owner's A, 15 Dec 2026)
+  weapon_flat "fit": the weapon's most even textures (none a body part draws) drawn as flat colour, their average,
+             as few as bring the textures within the side's 0x1C000 (Harold's P1 Anchor: the owner's 1A, 16 Dec 2026)
+  flight     {"anim": "Attack at range", "motion": "Item", "carry": 6, "release": 28, "hold_from": 30, "hold_to": 45,
+             "out": 16, "back": 20, "arc": 45, "to": [x, y, z], "distance": 187, "start": 1400}: a thrown weapon
+             (add_flight: Unoma's anchor, the owner's 1A, 16 Dec 2026): a bone added under the mount bone carries the
+             weapon; the new animation plays the motion, the weapon passed to the carry bone, thrown at release up in
+             an arc to "to" (its tip, at the hit) and back straight to that hand, then passed back
   convert    {"Attack close": {"from": "monster:30", "head": 19, "gear": [...], "attach": {"23": 22}}}: that
-             animation converted from the source's onto the character's skeleton (retarget.by_survey: bones paired
+             animation converted from the source's onto the character's skeleton (animconvert.by_survey: bones paired
              by survey role; head and gear for the character's survey; attach: roots carried with a bone)
   anims      {"Special 1": "Special 2", ...}: that animation plays the other's definition (its frames, distance and
              commands: hits, freezes, sounds); a definition the model lacks is added; loaded-on-demand ones share
@@ -28,7 +35,7 @@ import os, sys, json, struct, math, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'data'))
-import x8view, makepack, rigs, weaponmodel, x8model                   # noqa: E402
+import x8view, makepack, rigs, weaponmodel, x8model, jointfit         # noqa: E402
 
 RECIPES = os.path.join(HERE, '..', '..', 'data', 'weapon_models', 'recipes.json')
 CUE = r'P:\Projects\Modding - SF3 Project\SF3Sync\GS-9203_V1.001.cue'
@@ -280,6 +287,120 @@ def add_motion(b, aid, spec):
     return in_order(out), f'{x8model.ANIM_NAMES.get(aid, hex(aid))} made: bone {spec["bone"]} along {spec["path"]}' + (f'; {note}' if note else '')
 
 
+def _inv3(M):
+    a, b, c = M[0]; d, e, f = M[1]; g, h, i = M[2]
+    A, B, C = e * i - f * h, f * g - d * i, d * h - e * g
+    det = a * A + b * B + c * C
+    return [[A / det, (c * h - b * i) / det, (b * f - c * e) / det],
+            [B / det, (a * i - c * g) / det, (c * d - a * f) / det],
+            [C / det, (b * g - a * h) / det, (a * e - b * d) / det]]
+
+
+def add_bone(b):
+    """a bone added under the mount bone, carrying the mount, grip and tip markers (so the weapon part list, drawn at
+    the mount, rides on it), its keys the identity in every timeline (resident and on demand): the weapon drawn as
+    before -> (bytes, the new bone). Its number is the count of bones before it in the hierarchy (the last child of
+    the mount bone): the bones after it are renumbered, their key tracks with them"""
+    K = jointfit.Keys(b); hand = K.mount; rs = round(K.rs)
+    if hand is None: raise ValueError('no mount to carry')
+    H = x8model.mesh_read(chunk(b, 2)); st = H['stream']
+    stack, nb, keep, moved, at, new = [], 0, [], [], None, None
+    for tk in st[:-1]:
+        if tk[0] == 'push': stack.append(nb); nb += 1
+        elif tk[0] == 'pop':
+            if stack[-1] == hand and at is None: at, new = len(keep), nb
+            stack.pop()
+        elif tk[0] == 'marker' and tk[1] in (0x30, 0x10, 0x11) and stack and stack[-1] == hand:
+            moved.append(tk); continue
+        keep.append(tk)
+    H['stream'] = keep[:at] + [('push',)] + moved + [('pop',)] + keep[at:] + [st[-1]]
+    def ident(bones):
+        fr = sorted({f for bn in bones for c in x8model.CH for f, _ in bn[c]}) or [0]
+        ks = sorted({fr[0], fr[-1]})
+        return dict(pos=[(f, (0, 0, 0)) for f in ks], rot=[(f, (0, 0, 0, rs)) for f in ks],
+                    scale=[(f, (65536,) * 3) for f in ks])
+    for tl in K.timelines(): tl.insert(new, ident(tl))
+    K.b = makepack.replace_chunk(b, 2, x8model.mesh_write(dict(H, gaps={}, tail=None)))
+    return K.write(), new
+
+
+def add_flight(b, spec):
+    """a thrown weapon (recipe 'flight', Unoma's anchor: the owner's 1A, 16 Dec 2026) -> (bytes, note). add_bone puts
+    the weapon on a bone of its own under the mount bone (its keys the identity in every other animation). The new
+    animation (spec anim, loaded on demand from spec start) plays spec motion's keys to hold_from, holds that pose while
+    the weapon is away and plays the motion on from hold_to after the catch. spec carry: the bone that throws (Unoma's
+    other hand, bone 6: in his Item motion it is that hand that rises, his weapon hand stays at his waist); the weapon
+    passes to it at frame 0 (his hands together at rest), keeping its grip as it was in the weapon hand then, and back
+    to the weapon hand over the last blend frames (his hands together again). It leaves the carrying hand at release
+    with that hand's turn and keeps it: its tip goes up in an arc (spec arc units above the straight line, a parabola) to
+    spec to (the tip at the hit, out frames later), then straight back to the carrying hand (back frames). The hit
+    (command 6) at the arrival; the definition's distance spec distance (Robby's 187, his tip 180.5 forward at his hit)"""
+    import animconvert
+    b, nb = add_bone(b)
+    K = jointfit.Keys(b); hand = K.parent[nb]; rs = round(K.rs)
+    carry = spec.get('carry', hand); carry += carry >= nb               # numbered before the bone was added
+    aid = anim_id(spec['anim'])
+    sb, s0, sn, _, _ = animconvert.timeline(K, anim_id(spec['motion']))
+    S, r, hf, h0 = spec['start'], spec['release'], spec.get('hold_from', spec['release']), spec['hold_to']
+    hit = r + spec['out']; c = hit + spec['back']; N = c + sn - h0; blend = spec.get('blend', 8)
+    raw = lambda keys, f: tuple(round(v) for v in jointfit.sample(keys, f, None))
+    def remap(keys):
+        if not keys: return []
+        out = [(S, raw(keys, s0))] + [(S + F - s0, v) for F, v in keys if 0 < F - s0 < hf]
+        out += [(S + hf, raw(keys, s0 + hf)), (S + c, raw(keys, s0 + h0))]
+        out += [(S + c + F - s0 - h0, v) for F, v in keys if h0 < F - s0 < sn - 1]
+        return out + [(S + N - 1, raw(keys, s0 + sn - 1))]
+    bones = [{ch: remap(bn[ch]) for ch in x8model.CH} for bn in sb]
+    tip0 = [v / 65536 for v in markers(b)[0x11]]
+    at = lambda f, k: K.world(bones, S + f, [k])[k]
+    mm = lambda A, B: [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+    mv = lambda A, v: [sum(A[i][j] * v[j] for j in range(3)) for i in range(3)]
+    oc0, Mc0 = at(0, carry); oh0, Mh0 = at(0, hand); Ci = _inv3(Mc0)
+    D = (mv(Ci, [oh0[i] - oc0[i] for i in range(3)]), mm(Ci, Mh0))          # the grip in the carrying hand
+    def carried(f):
+        oc, Mc = at(f, carry); t = mv(Mc, D[0])
+        return [oc[i] + t[i] for i in range(3)], mm(Mc, D[1])
+    tipw = lambda o, M: [o[i] + v for i, v in enumerate(mv(M, tip0))]
+    o_r, M_r = carried(r); P0, E = tipw(o_r, M_r), spec['to']; C = tipw(*carried(c))
+    def tip(f):
+        if f <= hit:
+            u = (f - r) / (hit - r); p = [P0[i] + (E[i] - P0[i]) * u for i in range(3)]
+            p[1] -= 4 * spec['arc'] * u * (1 - u)                  # up is -y
+            return p
+        v = (f - hit) / (c - hit)
+        return [E[i] + (C[i] - E[i]) * v for i in range(3)]
+    fl = {ch: [] for ch in x8model.CH}
+    prev = (0, 0, 0, 1.0)
+    for f in range(N):
+        if r < f < c:
+            p = tip(f); Mn = M_r; on = [p[i] - v for i, v in enumerate(mv(M_r, tip0))]
+        else:
+            on, Mn = carried(f)
+        oh, Mh = at(f, hand); Mi = _inv3(Mh)
+        T = mv(Mi, [on[i] - oh[i] for i in range(3)])
+        Rm, sc = animconvert._ortho(mm(Mi, Mn)); q = animconvert._quat(Rm)
+        if sum(a * b for a, b in zip(q, prev)) < 0: q = tuple(-v for v in q)
+        w = max(0.0, (f - (N - 1 - blend)) / blend) if f >= c else 0.0   # back to the weapon hand at the end
+        if w:
+            T = [v * (1 - w) for v in T]; sc = [v * (1 - w) + w for v in sc]
+            q = jointfit.qnorm(tuple(v * (1 - w) + i * w for v, i in zip(q, (0, 0, 0, 1.0))))
+        prev = q
+        fl['pos'].append((S + f, tuple(round(v * 65536) for v in T)))
+        fl['rot'].append((S + f, tuple(round(v * rs) for v in q)))
+        fl['scale'].append((S + f, tuple(round(v * 65536) for v in sc)))
+    bones[nb] = fl
+    u = x8model.loadable_write(dict(bones=bones, rot_bytes=K.A['rot_bytes'], gaps={}, tail=None))
+    out = add_chunk(b, x8model.pack(list(struct.unpack(f'>{len(u) // 2}H', u))))
+    A = x8model.anim_read(chunk(out, 3))
+    defs = [d for d in A['defs'] if d[2] != aid] + [(S | 0x1000, N, aid, spec.get('distance', 0), [(S + hit, 0x06)])]
+    defs.sort(key=lambda d: d[2])
+    out = makepack.replace_chunk(out, 3, x8model.anim_write(dict(A, defs=defs, gaps={}, tail=None)))
+    out, note = x8view.fix_loadable(out)
+    return in_order(out), (f'{spec["anim"]} made: the weapon on bone {nb} (added under bone {hand}), carried by bone '
+                           f'{carry}, thrown at frame {r} of {spec["motion"]}, up {spec["arc"]} in an arc to {E} at frame '
+                           f'{hit} (the hit), caught at {c}, {N} frames' + (f'; {note}' if note else ''))
+
+
 # ---- a recipe ------------------------------------------------------------------------------------------------------
 def scale_weapon(b, k):
     """the weapon part list (list 1) scaled by k about the mount (its frame's origin), the grip and tip markers with it"""
@@ -292,6 +413,38 @@ def scale_weapon(b, k):
     m = x8model.mesh_write(dict(H, gaps={}, tail=None))
     if len(m) > x8view.MESH_MAX: raise ValueError(f'mesh {len(m):#x} bytes with the weapon scaled, over {x8view.MESH_MAX:#x}')
     return makepack.replace_chunk(b, 2, m)
+
+
+def flatten_textures(b, limit=None):
+    """the weapon's most even textures (list 1's, none a body part draws) drawn as flat colour, their average over the
+    texels that are not transparent (0), one at a time, the most even first, until the textures fit the limit (the
+    side's 0x1C000) -> (bytes, note or None). A flat polygon keeps its sort bits and takes the model's own flat VDP1
+    mode; its options lose bit 2 (texture), its direction is 4 (flat)"""
+    import statistics
+    limit = limit or weaponmodel.LIMITS['textures']
+    if x8view.Model(b).tex_bytes <= limit: return b, None
+    tx = lambda a: a[6] & 0xF == 2
+    ch = lambda w: (w & 31, (w >> 5) & 31, (w >> 10) & 31)
+    def even(px):
+        cs = [ch(w) for w in px if w] or [(0, 0, 0)]
+        var = sum(statistics.pvariance([c[j] for c in cs]) for j in range(3)) if len(cs) > 1 else 0.0
+        avg = [round(sum(c[j] for c in cs) / len(cs)) for j in range(3)]
+        return var, 0x8000 | avg[2] << 10 | avg[1] << 5 | avg[0]
+    done = []
+    while x8view.Model(b).tex_bytes > limit:
+        H = x8model.mesh_read(chunk(b, 2))
+        body = {a[2] for i, L in enumerate(H['lists']) if i != 1 for p in L for a in p['attrs'] if tx(a)}
+        flat = [a[3] for L in H['lists'] for p in L for a in p['attrs'] if a[6] & 0xF == 4]
+        mode = max(set(flat), key=flat.count) if flat else 0x4C4
+        T = textures(b, sorted({a[2] for p in H['lists'][1] for a in p['attrs'] if tx(a)} - body))
+        if not T: break
+        n = min(T, key=lambda n: (even(T[n][2])[0], n)); col = even(T[n][2])[1]
+        for p in H['lists'][1]:
+            p['attrs'] = [(a[0], a[1] & ~0x04, 0, mode, col, a[5], (a[6] & ~0x3F) | 4) if tx(a) and a[2] == n else a
+                          for a in p['attrs']]
+        done.append(f'{T[n][0]}x{T[n][1]} as {col:#06x}')
+        b = makepack.compact_textures(makepack.replace_chunk(b, 2, x8model.mesh_write(dict(H, gaps={}, tail=None))))
+    return b, f'{len(done)} weapon texture{"s" if len(done) > 1 else ""} drawn flat ({", ".join(done)}): textures {x8view.Model(b).tex_bytes:#x}'
 
 
 def nearest(R, pattern, tier):
@@ -337,8 +490,8 @@ def build(disc, t, R, recipe, tier):
         rep['base'] = key; rep['notes'] += pl['notes'] + brep.get('notes', [])
     height = R[key]['rig']['height']
     for an, spec in (recipe.get('convert') or {}).items():
-        import retarget
-        data, note, hr = retarget.by_survey(data, rigs.model_of(disc, t, R[spec['from']]), anim_id(an),
+        import animconvert
+        data, note, hr = animconvert.by_survey(data, rigs.model_of(disc, t, R[spec['from']]), anim_id(an),
                                             head=spec.get('head'), gear=spec.get('gear', ()),
                                             attach={int(k): v for k, v in (spec.get('attach') or {}).items()})
         height = hr['height']; rep['notes'].append(f'{an} from {spec["from"]}: {note}')
@@ -362,7 +515,13 @@ def build(disc, t, R, recipe, tier):
             out = scale_weapon(out, k); note += f', scaled x{k:.2f} (the height {height:.1f} over {wk}\'s)'
         data = out
         rep['weapon_from'] = wk; rep['notes'].append(note)
+        if recipe.get('weapon_flat') == 'fit':
+            data, note = flatten_textures(data)
+            if note: rep['notes'].append(note)
         if passed: rep['notes'].append(f'passed over (do not fit): {", ".join(p.split(" (")[0] for p in passed)}')
+    if recipe.get('flight'):
+        data, note = add_flight(data, recipe['flight'])
+        rep['notes'].append(note)
     for name, spec in (recipe.get('new_anims') or {}).items():
         data, note = add_motion(data, anim_id(name), spec)
         rep['notes'].append(note)

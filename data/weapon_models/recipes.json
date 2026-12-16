@@ -10,11 +10,26 @@
         "own": 1
       },
       "weapon_from": "Robby:{t}:1",
-      "anims": {
-        "Attack at range": "Item"
+      "flight": {
+        "anim": "Attack at range",
+        "motion": "Item",
+        "carry": 6,
+        "release": 28,
+        "hold_from": 30,
+        "hold_to": 45,
+        "out": 16,
+        "back": 20,
+        "arc": 45,
+        "to": [
+          -2.4,
+          -17.8,
+          -180.5
+        ],
+        "distance": 187,
+        "start": 1400
       },
-      "status": "blocked",
-      "notes": "Drafted: his claw model with Robby's anchor in hand; melee his claw attack; Attack at range plays his Item motion with the anchor kept in hand. Blocked: the anchor's flight. His weapon mount is on his hand bone (12, which carries the hand), and he has no free bone for a thrown weapon (Harold's and Robby's projectiles fly on a bone of their own, 0). A flight needs a bone added under the hand and a track for it in all of his animations."
+      "status": "ready",
+      "notes": "His claw model with Robby's anchor in hand; melee his claw attack (the owner's 2A, 16 Dec 2026). The flight (the owner's 1A, answers 114): a bone added under his hand (12) carries the anchor (weaponanim.add_bone; its keys the identity in every other animation). Attack at range plays his Item motion: in it his other hand (bone 6) rises, so the anchor passes to that hand at frame 0 (his hands together at rest), leaves it at frame 28 while it rises, goes up in an arc 45 units high to the enemy (its tip at Robby's hit point, 180.5 forward: the hit at frame 44), comes straight back to that hand (frame 64), and passes back to his claw hand over the last 8 frames; 75 frames, distance 187 as Robby's. Ready: the look waits for the owner; the test play checks the combat takes the added bone."
     },
     {
       "name": "Harold",
@@ -25,8 +40,9 @@
         "own": 3
       },
       "weapon_from": "Ratchet:{t}:1",
-      "status": "draft",
-      "notes": "His Shell slot's projectile (the weapon part, 9 polygons, flying on bone 0 in Attack at range and the specials) replaced by Ratchet's anchor (19 polygons; Robby's 32 made 528). Attack close made new: his hull (bone 1, the parent of every part but the projectile's bone) charges 60 forward in 10 frames, the hit at 10, holds to 16 and drives back over 58 frames, every other bone held in his Idle pose; distance 60 a guess. Over the limits: 515 polygons at P1 (521 at P2) and textures 0x160 bytes over at P1.",
+      "weapon_flat": "fit",
+      "status": "complete",
+      "notes": "His Shell slot's projectile (the weapon part, 9 polygons, flying on bone 0 in Attack at range and the specials) replaced by Ratchet's anchor (19 polygons; Robby's 32 made 528). Attack close made new: his hull (bone 1, the parent of every part but the projectile's bone) charges 60 forward in 10 frames, the hit at 10, holds to 16 and drives back over 58 frames, every other bone held in his Idle pose; distance 60 a guess. The owner's 1A, 2A (16 Dec 2026, answers 114): at P1 the anchor's most even 16x11 texture is drawn as flat colour (its average), so the textures fit 0x1C000 (weapon_flat 'fit'); the charge stays as drafted. 515 polygons at P1, 521 at P2: in when COMBAT_POLYS_552 is on.",
       "new_anims": {
         "Attack close": {
           "pose": "Idle",
