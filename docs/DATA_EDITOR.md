@@ -1,0 +1,108 @@
+# The data editor (16 Dec 2026)
+
+The game's tables in the editors program, without CSV files: each table is a tab with a grid of every row and a form for
+the selected row; changes go into a named **edit set**, which the builder lists on its Mods step. The owner's answers
+(round 115, `Work/incoming/open_questions_2026-11-14/answers_115.md`):
+
+| Question | Answer |
+|---|---|
+| Q1 look | A: the editors' dark blue and gold (`tools/editor/static/editor.css`) |
+| Q2 one window | A: every editor is a tab of one window (one program, one shortcut) |
+| Q3 layout | A: a grid of all rows (cells change in place) and a form for the selected row |
+| Q4 scenarios | A: a change is every scenario's; the form's "By scenario" section sets a scenario's own value (`<column>@<disc>`) |
+| Q5 edit sets | A, "basically functioning the same as profiles": new, use, rename, copy, delete, save as a file, load a file |
+| Q6 order | Items, Shops, then spells and skills, characters and classes, the rest |
+| Q7 Try in game | B: none |
+
+The agreed look is the mockup of 16 Dec (`WorkingFiles/editors/data_editor_mockup/data_editor_mockup.html`, not in the
+repo).
+
+## Start it
+
+    python tools/editor/server.py --index
+
+opens `http://127.0.0.1:8723/editors`: the window (`tools/editor/static/editors.html`, `data.js`, `data.css`). The left
+column lists the tables by group (Equipment, Shops, Magic, Force, Friendship, Monsters, Battles) and the editors (Scenes,
+Maps, Monsters (sets), Audio, Spell looks, Weapons, Campaign map); an editor opens as a tab of the window (its own page
+in a frame, kept open while you switch). A table not built yet says so and where its values are until then.
+
+The values are the merged tables (`Work/data/merged`: the discs' tables with `data/overrides` applied), read by
+`tools/editor/data_api.py` (`Data`, routes `/api/data/*`).
+
+## Edit sets
+
+An edit set is a player mod of the builder (`docs/BUILDER_MODS.md`, format 2) in the builder's data folder
+(`tools/builder/app_paths.py` `DATA_DIR`: `Work\builder` beside a checkout, else `%APPDATA%\SF3Sync Builder`):
+
+    <DATA_DIR>/mods/<set>/mod.json                     the manifest: id edits-<set>, kind mod, category Mods; files and
+                                                       changes written from the set's tables; "x-edit-set" marks it
+    <DATA_DIR>/mods/<set>/tables/<table>.csv           override rows: data/overrides' columns (docs/DATA_TABLES.md §6),
+                                                       only the changed cells filled; files entry action "changes"
+    <DATA_DIR>/mods/<set>/tables/shop_inventories.csv  the shop lists: scenario, shop ("Weapons N", "Items 1NN"), items
+                                                       (the Definitive's ids), note; files entry action "replaces"
+    <DATA_DIR>/editor.json                             the set in use
+
+The header: the set in use, and the Set menu: New set, Rename, Copy, Save as a file (`<name>.sf3edits.json`: kind
+`sf3sync-edit-set`, each file's text by table), Load a file (a new set from such a file), Delete (the folder moves to
+`<DATA_DIR>/editor_deleted/<set>-<time>`, so it can be put back by hand). Save (Ctrl+S) writes the open table's changes;
+the first save makes a set when there is none. Undo and Redo (Ctrl+Z, Ctrl+Y) go back over the changes not saved; a
+change to a shop list and the lists sharing its bytes is one step. Changes lists every change of the set against the
+table's values, with Revert, and the room of the open table.
+
+Changed cells are gold (hover: the table's value); a change not saved yet is gold and italic.
+
+## Items
+
+Grid: icon, id, name, price, ATT, DEF, range, effective against, modifiers, the spell it casts, the discs it comes from;
+chips filter by weapon type (Accessories, Items); a dot after a name: a scenario has its own value. Double-click a name,
+price, ATT or DEF cell to change it in place.
+
+Form: name, description, price (and what it sells for: half), type, attack, defence, range (with the reach drawn),
+weapon ranks, area, effective against (2), modifiers when worn (4), the spell it casts and its level, who may equip it,
+flags; Worn by (the classes whose weapon types include the item's), Used by (characters who start with it, the shop
+lists, deals and rare items that hold it with the places that open them, the monsters that drop it); By scenario (each
+disc's record, the scenario's own values, "Give it its own value").
+
+Limits shown: each value against its field's size (`tools/data` `Col.lo`/`hi`) as you type, and the values that make
+sense (`valid`) as a warning; the spell it casts must exist. Builds hold 318 items (0x000-0x13D,
+`decomp/include/registry_items.h`; `docs/REGISTRY.md` 1.3 keeps 0x13E-0x1FF for the project): **New item** is not
+available until the build work for more items is done, and the window says so.
+
+## Shops
+
+Scenarios 1, 2 and 3 (the Premium Disc opens no shops; its X023 lists are S3's). The left list: each scenario's shop
+lists by the places whose scenes open them (`shop_calls`, `scenes`), then the lists no scene opens. The selected list:
+its items in the shop's order (drag to reorder, x takes one out, "Add an item" searches names, types and ids), the rows
+of 7 the shop shows, and the scenario's deals and rare items (shown only: changing them is not built yet).
+
+The lists are in the Definitive's item ids: S1's and S2's own items are mapped from the disc's records by
+`data/registry/items.json` (`tools/data/shop_inventory.py` `registry_map`), so any item may go in any scenario's list.
+Lists that share their bytes on the disc (`shop_lists.shared`; S3's list 0 and its 13 unused rows) change together, and
+the note says which they are and whether a scene opens them.
+
+Limits (the Extended shop lists, `tools/data/shop_inventory.py`, the build's own checks):
+- at most 63 items a list (`MAX_ITEMS`, 9 rows of 7: the owner's decision);
+- items 0x001-0x13D, not 0x0FF (the equip menus' Remove entry);
+- a list a scene opens keeps at least one item;
+- a bank's lists, deals and rare items share 5,440 bytes (2,112 in the disc's place, 3,328 after X023's variables).
+  The editor estimates the bytes from the tables as `pack()` lays them out (equal lists once; a deal list 8 bytes + 4 an
+  item, a rare list 8 + 8 an item) and refuses a save past the room; the build counts its own X023.
+
+## Builds
+
+Not built yet: proposed to the lead (16 Dec 01:2x), to be reviewed before it is written.
+- FILE_ACTIONS (`tools/builder/catalog.py`) gains `changes`; workdisc runs `merge.apply_overrides` with each mod's
+  `changes` table files after `data/overrides`, in load order.
+- `shop_inventory.py` reads the sets' `shop_inventories.csv` with the workbook's checks; the build's X023 step takes the
+  workbook's lists, then each set's in load order (a later set's list wins).
+
+Until then a set is listed on the Mods step and recorded in the build record, and changes nothing in a build.
+
+## Files
+
+| File | What |
+|---|---|
+| `tools/editor/data_api.py` | the tables, the edit sets, the checks; routes `/api/data/state`, `/table/<name>`, `/icon/...`, `/face/...`, `/save`, `/set` |
+| `tools/editor/static/editors.html` | the window |
+| `tools/editor/static/data.js` | the tabs, the grid and form, Shops, edit sets, undo, Changes |
+| `tools/editor/static/data.css` | the window's layout (the colours are `editor.css`'s) |
