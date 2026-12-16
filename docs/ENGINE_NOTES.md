@@ -4153,8 +4153,8 @@ loads it over X017 for "equip" and calls its four exports.
 ## The boot module, X001 (code, from the decomp, 31 Oct 2026; `decomp/s3/x001.c`)
 
 Both of S3's X001 functions (0x060F6000, file 0x1C4, 1,768 bytes) are in `decomp/s3/x001.c`. 1ST runs export 0
-(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) (with `OPT_DEBUG_PAD1` (3, 6): the debug text layer shown, below in
-"The load and timing numbers on screen from the start") and X002's main loop (export 0) with 1,
+(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) (the debug text layer hidden; R7 made it (3, 6) with `OPT_DEBUG_PAD1`,
+the original's again since 16 Dec evening: below in "The load and timing numbers on screen from the start") and X002's main loop (export 0) with 1,
 which never comes back in play. The rest is for the developers: when the main loop returns, X001 sets the debug byte
 (0x06023A1E) and 0x06023AC2 and goes by the button held (exactly that button):
 
@@ -6422,7 +6422,7 @@ within the original's own timing spread. The tool, its rule and the per-file res
   makes no SGL call: SGL's priority byte for the debug text layer (0x060FFDB8 + 3, set by 0x06009D0C(3, n): NBG2's, which shows the
   page the load display and 1ST's debug prints write to; written "NBG3" here on 15 Dec, corrected below) was 0 from X001's boot (0x06009D0C(3, 0)), so on 15 Dec those numbers
   were written each frame but not shown until the X + Y + Z pause's L (`s1st_frame_wait`: 0x06009D0C(3, 5)); the pad code's
-  0x06009D0C(3, 6) showed them at once. Since 16 Dec X001 makes the pad code's call (the bullet "The load and timing numbers on
+  0x06009D0C(3, 6) showed them at once. R7 (16 Dec) had X001 make the pad code's call; since the same evening they show on "Now Loading" only (the bullet "The load and timing numbers on
   screen from the start" below). The switch-off code is the original's (the same 344 bytes; with the switch the
   constant 1 is kept in one register for the three stores of 1, also 344 bytes, slot 396).
 - **The debug menu without the cartridge (`OPT_DEBUG_ROOM`, `OPT_CART_CODE` off; dbg8, 15 Dec 2026).** With the owner's
@@ -6465,6 +6465,28 @@ within the original's own timing spread. The tool, its rule and the per-file res
   the Start that ends the X + Y + Z pause is also the field's Start, so it opens the debug menu as well (the original: X018
   loaded 10 frames after it): the game's own behaviour (`s1st_frame_wait` clears the pause byte on Start and goes on, and the
   frame's pad edge 0x060214B0 then holds Start).
+  *Only on "Now Loading" (hf1, 16 Dec 2026 evening, branch debug-numbers-loading; the owner, chat: "are we able to only show the
+  debug numbers during the 'Now Loading' screen at the start, as confirmation debug mode is enabled? They're not useful
+  elsewhere").* X001's boot makes the original's 0x06009D0C(3, 0) with the switch as well, so X001 is the original's with the
+  switch on or off. "Now Loading ..." is 1ST's: `s1st_main` queues file 0x19E (NOWLOAD.SPR) to VDP1 RAM 0x25C20000 with the
+  callback `s1st_10180`, which adds the job `s1st_10160` (0x06010160, level 0x100: SGL 0x06005544 with the sprite command at
+  0x060214D4, each frame). The job stays through X001's call and into `x002_main` (the scenario layer, the specials block, X032
+  and 0x1E1 queued, the chapter file to 0x002E0000) until its first `s1st_callbacks_reset` (after `s1st_fade_black(115, 1)`,
+  whose layer mask 0x73 leaves NBG2 out) clears every job. With the switch `s1st_main` turns the load display on and
+  `s1st_display_init`'s 5 shows NBG2, so the numbers show on that screen until X001's call. Measured (hf1_emu2, hf1_edges2: the
+  Tweak's image built the owner's way, the owner's S3 save, no input, every frame): the job in 1ST's table on frames 790-1084;
+  SGL's byte 2 from 691, 5 from 712 (`s1st_display_init`), 0 from 1021 (X001); PRINB a frame later. On screen (the pictures'
+  lit pixels, a frame behind PRINB): "Now Loading ..." 794-1086 (off at 818-825, its own blink), the numbers and the
+  "Loading ID" line 798-1022: 225 frames with the numbers, then 64 frames (about a second) of "Now Loading" without them. After
+  a soft reset the same (the job 13116-13411, 0 from 13348); a second power-on with the owner's battle save (Ch1 SFORCE33_07)
+  the same (the job 587-882, 0 from 819). From then on the byte stays 0 on every frame: the title, Gabriel's room, the field
+  (scene 44), the debug menu (Start, no code), the battle (scene 6); the pause's R (0) and L (5) as before, so L still shows
+  them. The first version on that branch (kept as branch debug-numbers-loading-x002) left X001's (3, 6) and had `x002_main`
+  call (3, 0) right after that `s1st_callbacks_reset`: the numbers and "Now Loading" then left the screen on the same frame
+  (1087), for 12 bytes in X002 (the real relink of the owner's plan with the debug menu: 128 bytes to spare). But the builder's
+  code-room estimate (`tools/builder/codespace.py`, the relinked layout: +28 bytes with the pairs, 110 lost to relaxation)
+  then has X002 without room ("no room ... Turning off Retail debug mode makes room", a warning that pauses the build) for the
+  owner's plan with Retail debug mode in the Definitive, the Enhanced and their S3 and PD standalones.
 - **The action editor's words are X048's alone.** X013's 0x06087F40-0x06087F48 (overrides on, the forced roll, the
   critical's and the counter's special, the far-attack flag) are cleared by `x013_snapshot` (0x0608030C) at every action
   and written only by X048's apply, through X013's literal 0x06080090 (= 0x06087EA0, the action block, + 0xA0..0xA8;
