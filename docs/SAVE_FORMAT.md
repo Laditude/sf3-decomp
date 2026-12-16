@@ -1327,4 +1327,8 @@ ids, bestiary_ids.h), content byte bit 2 for "has the block" (as skill block 4).
 (a reader that does not know a block id skips it by its size). The file with the block is 4,750 bytes longer: the all-in-one's longest file
 then needs 26,278 bytes (with main 44d68b07's 2,652-byte campaign block; 26,266 when the Trackers were built) where X032's buffer is 25,368 (24,344 + 1,024 dead), so the builder refuses the Trackers on it. The internal memory's
 longest file is 29,548 bytes, so the buffer is the limit, not the memory.
+On the PC (16 Dec 2026, the owner's BT1, PC Native's option B) the game save has no block 5 (save_unified.h: SU_BT_* 0 and no su_bt under
+PLATFORM_PC; content bit clear): the file stays the size without the Trackers, still a Saturn image's file, and the counters (CART_BT's
+BT_DATA bytes after its head) go in the `.sf3sav` container's wide key (SF3PC savewide.cpp, a "bt_records" row): written at every save,
+read back at every Continue and carry-over, the state cleared (bt_clear) when the container has no row, as the Saturn's su_bt does.
 

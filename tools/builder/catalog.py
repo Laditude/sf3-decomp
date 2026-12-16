@@ -2001,7 +2001,10 @@ def plan(cat, sel, env):
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
         campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or base_template(template) in ('definitive', 'base-edition') else 0
-        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)                       + (BESTIARY_BLOCK if 'bestiary-trackers' in onset else 0)
+        # (16 Dec 2026, BT1) the PC's game save has no Trackers' block (save_unified.h under PLATFORM_PC: the counters are in the .sf3sav
+        # container's wide key), so only a Saturn plan counts it
+        bt_block = BESTIARY_BLOCK if 'bestiary-trackers' in onset and saturn else 0
+        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0) + bt_block
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))
         if kept:
@@ -2010,16 +2013,14 @@ def plan(cat, sel, env):
                 wording.t('msg.plan.storage_group', group=wording.t(f'item.storage-extension.setting.{g}.label'),
                           bytes=format(KEEP_FIELDS[g][1], ','), mods=_names([{'name': n} for n in who]) if who else wording.t('msg.plan.storage_picked'))
                 for g, who in kept.items()), bytes=format(storage_bytes(kept), ',')) + ' ' + sv['note']
-        # (16 Dec 2026, BT1) on the PC the Trackers' block is not held to X032's buffer: the save and the code go wherever works there
-        in_buffer = sv['value'] - (BESTIARY_BLOCK if 'bestiary-trackers' in onset and not saturn else 0)
-        if sv['value'] > X032_BUFFER and 'bestiary-trackers' in onset and saturn:       # (8 Dec 2026, fu3) the Trackers' block takes the all-in-one past the buffer: not buildable
+        if sv['value'] > X032_BUFFER and bt_block:          # (8 Dec 2026, fu3) the Trackers' block takes the all-in-one past the buffer: not buildable
             issues.append({'level': 'bad', 'item': 'bestiary-trackers',
                            'tech': f'bestiary trackers: unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
                            'text': wording.t('msg.plan.trackers_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
-        elif in_buffer > X032_BUFFER:
+        elif sv['value'] > X032_BUFFER:
             issues.append({'level': 'warn', 'item': 'storage-extension' if kept else 'unified-save',
-                           'tech': f'unified save {in_buffer} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
-                           'text': wording.t('msg.plan.storage_buffer', bytes=format(in_buffer, ','), room=format(X032_BUFFER, ','))})
+                           'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
+                           'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
     opts_on = build_switches(cat, template, on, settings, sel.get('config_values'))
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
