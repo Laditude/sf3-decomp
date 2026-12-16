@@ -808,6 +808,7 @@ static void tracker_page(Win *w, s32 id)
 {
     s32 scen = G.entries == BT_N_S3 ? BT_SCEN_S3 : G.entries == BT_N_S1 ? BT_SCEN_S1 : G.entries == BT_N_S2 ? BT_SCEN_S2 : -1;
     s32 k, c, tot, m, x, y, wd[BT_CHARS], n, ok, fit;
+    u32 bits = 0;
     s16 px[BT_CHARS], py[BT_CHARS], mx = 0, my = 0;
     const u8 *r = 0;
     char nm[BT_CHARS][14], more[16];
@@ -820,14 +821,18 @@ static void tracker_page(Win *w, s32 id)
     text(w, "Defeated", TRK_X, 102, COL_YELLOW);
     number_r(w, MEM16(r + 4), TRK_XR, 102, COL_WHITE);
     text(w, "Losses", TRK_X, 128, COL_YELLOW);
-    for (c = tot = 0; c < BT_CHARS; c++)
-        if (r[6 + (c >> 3)] >> (c & 7) & 1) {            /* the names as the records hold them (printable ASCII; the others '?') */
+    /* (ag2b: the bit of character c taken from a byte shifted one place a step, a constant shift: the SH-2 has no variable shift and the
+     * overlay links with no libgcc, so `byte >> (c & 7)` was an undefined __ashrsi3) */
+    for (c = tot = 0; c < BT_CHARS; c++, bits >>= 1) {
+        if (!(c & 7)) bits = r[6 + (c >> 3)];
+        if (bits & 1) {                                  /* the names as the records hold them (printable ASCII; the others '?') */
             const u8 *q = x002_record(c);
             for (k = 0; k < 12 && q[k]; k++) nm[tot][k] = q[k] >= 32 && q[k] < 127 ? q[k] : '?';
             nm[tot][k] = 0;
             wd[tot] = width(nm[tot]) + 9;
             tot++;
         }
+    }
     if (!tot) {
         text(w, "-", TRK_X, 141, COL_WHITE);
         return;
