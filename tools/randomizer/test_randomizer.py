@@ -1519,26 +1519,26 @@ class MakePack(unittest.TestCase):
         self.assertEqual(surveyed('Harold', 1, True)['chains']['arms'], {'right': [3]})
         self.assertEqual(surveyed('Harold', 1)['chains']['arms'], {})
 
-    def test_retarget_turk_swing(self):
-        """15 Dec 2026 (retarget.py, the owner's A for Turk): the Minotaur's Attack close (monster 30) converted onto
+    def test_animconvert_turk_swing(self):
+        """15 Dec 2026 (animconvert.py, the owner's A for Turk): the Minotaur's Attack close (monster 30) converted onto
         Turk's skeleton, paired by survey roles: 66 frames, the hit at its frame 34; it starts at his rest; the rider (a
         root of its own) rides his head; nothing goes under the floor; his right claw is raised above his head at the
         wind-up (frame 26), as the Minotaur's axe hand. A weapon list is added at his mount (his anchor is body parts).
         The owner's A + A on the look and the weapon size (15 Dec 2026): the generated recipes (the 'convert' rule)
         give him 12 types (no Staff: Gracia's is 54 polygons; no Whip held); his Axe is Rock's in his claw, scaled
         by his height over Rock's, the candidates that do not fit the mesh buffer passed over (his Sword)"""
-        import makepack, cast, scenario, rigs, retarget, jointfit, weaponanim as wa, x8view, x8model, math
+        import makepack, cast, scenario, rigs, animconvert, jointfit, weaponanim as wa, x8view, x8model, math
         d = disc(); t = cast.Tables(d); game = scenario.Game(d)
         ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
         turk = makepack.sub_models(d, t, ids['Turk'], 1)[0]
         import weaponanim
         R = json.load(open(os.path.join(weaponanim.WORK, 'rigs', 'rigs.json'), encoding='utf-8'))
         mino = rigs.model_of(d, t, R['monster:30'])
-        out, note, hr = retarget.by_survey(turk, mino, 0x30, head=19, gear=range(20, 37), attach={23: 22, 40: 20})
+        out, note, hr = animconvert.by_survey(turk, mino, 0x30, head=19, gear=range(20, 37), attach={23: 22, 40: 20})
         self.assertAlmostEqual(hr['height'], 62.37, delta=0.01)
         K = jointfit.Keys(out); KI = jointfit.Keys(turk)
-        bones, s, n, _, _ = retarget.timeline(K, 0x30)
-        ib, i0, _, _, _ = retarget.timeline(KI, 0x00)
+        bones, s, n, _, _ = animconvert.timeline(K, 0x30)
+        ib, i0, _, _, _ = animconvert.timeline(KI, 0x00)
         self.assertEqual(n, 66)
         df = next(x for x in K.A['defs'] if x[2] == 0x30)
         self.assertEqual(([f - s for f, c in df[4] if c == 6], df[3]), ([34], 0))
@@ -1573,10 +1573,50 @@ class MakePack(unittest.TestCase):
         am, rm = wa.markers(a), wa.markers(rock)
         for j in range(3):
             self.assertAlmostEqual((am[0x11][j] - am[0x30][j]) / 65536, (rm[0x11][j] - rm[0x30][j]) / 65536 * k, delta=0.001)
-        self.assertEqual(retarget.timeline(jointfit.Keys(a), 0x30)[2], 66)            # the converted swing kept
+        self.assertEqual(animconvert.timeline(jointfit.Keys(a), 0x30)[2], 66)            # the converted swing kept
         _, rep = wa.build(d, t, R, B['Sword'], 1)
         self.assertEqual(rep['weapon_from'], 'Produn:1:1')
         self.assertTrue(any(x.startswith('passed over') for x in rep['notes']))
+
+    def test_weapon_flat_and_flight(self):
+        """16 Dec 2026, the owner's 1A + 2A on Harold and Unoma (answers 114). Harold's P1 Anchor: one of the anchor's
+        textures (its most even 16x11) drawn as flat colour brings the textures to 0x1C000 (flatten_textures); P2 needs
+        none. Unoma's Anchor: a bone added under his hand (12) carries the anchor (add_bone), drawn where it was in every
+        other animation; his Attack at range throws it (add_flight): from his rising hand, up in an arc to Robby's hit
+        point at the hit (frame 44, distance 187), caught again, back in his claw hand at the end"""
+        import cast, rigs, jointfit, animconvert, weaponanim as wa, x8view, x8model, math
+        d = disc(); t = cast.Tables(d)
+        R = json.load(open(os.path.join(wa.WORK, 'rigs', 'rigs.json'), encoding='utf-8'))
+        H = {r['name']: r for r in json.load(open(wa.RECIPES, encoding='utf-8'))['recipes'] if r['name'] in ('Harold', 'Unoma')}
+        h1, r1 = wa.build(d, t, R, H['Harold'], 1)
+        self.assertEqual((r1['textures'], [p for p in r1['problems'] if 'textures' in p]), (0x1C000, []))
+        self.assertTrue(any(x.startswith('1 weapon texture drawn flat (16x11') for x in r1['notes']))
+        flats = lambda m: [a for p in x8model.mesh_read(wa.chunk(m, 2))['lists'][1] for a in p['attrs'] if a[6] & 0xF == 4]
+        h0, r0 = wa.build(d, t, R, {k: v for k, v in H['Harold'].items() if k != 'weapon_flat'}, 1)
+        self.assertEqual((r0['textures'], len(flats(h1)), r1['polygons']), (0x1C160, len(flats(h0)) + 1, r0['polygons']))
+        self.assertTrue(all(a[1] & 0x04 == 0 for a in flats(h1)))     # no texture bit on a flat polygon
+        _, r2 = wa.build(d, t, R, H['Harold'], 2)
+        self.assertFalse(any('drawn flat' in x for x in r2['notes']))
+        draft = {k: v for k, v in H['Unoma'].items() if k != 'flight'}
+        a, _ = wa.build(d, t, R, draft, 1)
+        b, rep = wa.build(d, t, R, H['Unoma'], 1)
+        self.assertEqual((rep['polygons'], rep['problems']), (512, []))
+        Ka, Kb = jointfit.Keys(a), jointfit.Keys(b)
+        self.assertEqual((len(Kb.parent), Kb.mount, Kb.parent[Kb.mount]), (len(Ka.parent) + 1, 13, 12))
+        ta, tb = [v / 65536 for v in wa.markers(a)[0x11]], [v / 65536 for v in wa.markers(b)[0x11]]
+        tip = lambda W, q: [W[0][i] + sum(W[1][i][j] * q[j] for j in range(3)) for i in range(3)]
+        for aid in [x[2] for x in Kb.A['defs'] if x[2] != 0x60]:
+            ba, sa, na, _, _ = animconvert.timeline(Ka, aid); bb, sb, _, _, _ = animconvert.timeline(Kb, aid)
+            for f in range(0, na, 7):
+                self.assertLess(math.dist(tip(Ka.world(ba, sa + f, [12])[12], ta), tip(Kb.world(bb, sb + f, [13])[13], tb)), 0.01)
+        bones, s, n, _, _ = animconvert.timeline(Kb, 0x60)
+        df = next(x for x in Kb.A['defs'] if x[2] == 0x60)
+        self.assertEqual((n, df[3], df[4]), (75, 187, [(s + 44, 6)]))
+        T = {f: tip(Kb.world(bones, s + f, [13])[13], tb) for f in (0, 28, 36, 44, 74)}
+        self.assertLess(math.dist(T[44], (-2.4, -17.8, -180.5)), 0.1)
+        self.assertLess(T[36][1], T[28][1] - 30)                       # up in an arc (up is -y)
+        rest = tip(Ka.world(*animconvert.timeline(Ka, 0x00)[:1], animconvert.timeline(Ka, 0x00)[1], [12])[12], ta)
+        self.assertLess(math.dist(T[0], rest), 0.5); self.assertLess(math.dist(T[74], rest), 1.0)
 
     def test_weapon_rest_places(self):
         """15 Dec 2026 (docs/WEAPON_MODELS.md "placed as at rest", the owner's A): a character piece merged into a rig
