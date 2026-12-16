@@ -8817,6 +8817,16 @@ Measured by SF3PC (PC Native, `D:\SF3PC\scratch\r7\p27\P27_cause.md`; the origin
   would move 24 bytes towards its limit (0602D1DC) in a module the Definitive build has little spare in (the first
   run-time version, +36 bytes, did not fit: r6snd_sat). X1OPMOV's relinked S3sw build has 888 of 5,588 bytes free
   (4,700 used; hqs7_sat's map). The figures of this branch: the handover `Work\runs\agents\2026-12-15_tcol7_handover.md`.
+- **The Standalones' titles (16 Dec 2026, tdot, branch title-dot-r8).** S1's and S2's own titles (their X1OPMOV, booted
+  by the Standalones' BANK_OWN_TITLE) and the PD's Mode Select (X1OPPREM, scene 27; the PD has no title) run the same
+  steps: `x002_opening` (the clear), then `x003_text_graphics_load` with no x003_task2. With the switch each writes the
+  same 240 spans right before that call: S1's X1OPMOV f_0605E1A4 (420 -> 440 bytes compiled alone with the scenario
+  layer), S2's X1OPMOV f_0605E194 (420 -> 440), the PD's X1OPPREM f_0605E1F0 (952 -> 976; its call is also reached on the
+  way back from a mode, without the opening, where the span is X003's own idle table). The item now applies to S1, S2,
+  S3 and the PD (the same switch, item and wording). In the all-in-one S1's and S2's scene 2 leads to the Definitive's
+  title (banks_build.py's portals), so their X1OPMOV does not run there. Measured on the Standalone images built from
+  main and from the branch (Beetle, title_probe.py: the table, column 0, and a SYNTHETIC step that gives the saved state's
+  table the no-window span): the handover `Work\runs\agents\2026-12-16_tdot_handover.md`.
 
 ## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
 
