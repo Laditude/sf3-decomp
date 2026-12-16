@@ -708,9 +708,14 @@ ORIG(0x06088D90) void x018_items(void)
 
 /* (23 Nov 2026, the all-in-one Definitive: banks_build.py BANKS_ALL builds the engine with -DBANK_ALL=1) the scene
  * select reaches every scenario on the disc: a third row, the bank (Scenario 3, 1, 2: the layer's banks 0, 1, 2), and the
- * scene's range that bank's rows (S3's 169, S1's 173, S2's 206: SCENARIO_BANKS.md section 1). S3's rows are named as
- * before (messages 0x2B3 + n and the place 0x20A + n of the scene's text); the other banks' as "S1 row" / "S2 row" and the
- * number (their discs' own scene names are not in the text the engine has loaded). A or C in another bank than the
+ * scene's range that bank's rows (S3's 169, S1's 173, S2's 206: SCENARIO_BANKS.md section 1). While S3's bank is the
+ * active one its rows are named as before (messages 0x2B3 + n and the place 0x20A + n of the scene's text); the other
+ * banks' as "S1 row" / "S2 row" and the number. (16 Dec 2026, pn1; the owner's answer PN 2 "A") The active bank's rows also
+ * show their place, 0x20A + n of the text loaded: the build puts each scenario's own place names there in its ported text
+ * banks (tools/text/place_names.py; S1's rows 169-172 and S2's 169-205 at 0x2B3 and up, so S3's labels only while S3's
+ * bank is active: with an S1 or S2 bank active S3's rows read "S3 row" and the number, no place). With EXTENDED_SPELLS
+ * the ids from 0x2D1 are the new spells' names, which the build leaves there: no place for S2's rows 199-205 (DBG_PLACE).
+ * A or C in another bank than the
  * active one: the game state's version word that bank's (S1 0xF310, S2 0xF321, S3 0xF331: SAVE_FORMAT.md 11.1.1) and the
  * bank read in as a save of it would be (the layer's bank_after_load: its block, directory and swaps; the campaign
  * cleared, one scenario), then the warp as before. Compiled only into the all-in-one with the layer, and out with
@@ -721,6 +726,9 @@ ORIG(0x06088D90) void x018_items(void)
 #define DBG_BANKS           (OPT_SCENARIO_BANKS && BANK_ALL && !OPT_STRIP_DEBUG)
 #define DBG_ROWS(b)         ((b) == 0 ? 169 : (b) == 1 ? 173 : 206)
 #define DBG_WORD(b)         ((b) == 0 ? 0xF331 : (b) == 1 ? 0xF310 : 0xF321)
+/* the active bank's row n has its place at 0x20A + n (above): every row, but with EXTENDED_SPELLS none at 0x2D1 or past it
+ * (place_names.py SPELL0; the scene select of a build without the layer, `banks` 0, is as before) */
+#define DBG_PLACE(n)        (!OPT_EXTENDED_SPELLS || !banks || (n) + BANK_PLACE_MSG < 0x2D1)
 /* the labels as words in the code (a hybrid module has no data of its own outside its functions): "S1 row", and
  * "Scenario 1" for the scenario row, written into a buffer on the stack */
 static inline __attribute__((always_inline)) void dbg_label(u32 *t, s32 bank, s32 which)
@@ -762,11 +770,12 @@ ORIG(0x06088FE0) void x018_scenes(void)
         if (k) {
             x003_export6(win);
             x003_style_reset();
-            if ((banks && bank) || OPT_EXTENDED_SPELLS) {      /* (EXTENDED_SPELLS: S3's labels 0x2B3-0x35B are emptied, the names of the new spells take 0x2D1-0x33C: the row number, as the other banks') */
+            if ((banks && (bank || cur)) || OPT_EXTENDED_SPELLS) {      /* (EXTENDED_SPELLS: S3's labels 0x2B3-0x35B are emptied, the names of the new spells take 0x2D1-0x33C: the row number, as the other banks') */
                 dbg_label(label, bank ? bank : 3, 0);
                 x003_string((u32)label, win, 8, 2);
                 x003_number(scene, 3, win, 64, 2);
-                if (!bank) x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
+                if (bank == cur && DBG_PLACE(scene))
+                    x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
             } else {
                 x003_text_at(scene + 0x2B3, win, 8, 2);
                 x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);

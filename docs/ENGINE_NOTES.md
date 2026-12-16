@@ -1796,6 +1796,22 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   variable 6 as message base + value, the base a literal at X003 0x06039BE4 (0x20A, S3's places).
   So an S1 scene on S3's engine shows S3's place for the same scene number ("Destonia Factory" in
   Saraband) unless the literal is pointed at S1's place names.
+  (16 Dec 2026, pn1; the owner's answer PN 1 "A", after inv1's report: R7's S1 Flagard, row 113, showed "Remotest
+  Indoors") **The decomp's ported banks: a build step, no engine code.** The port's S1/S2 text banks hold S3's
+  engine-shared messages from 0 to the family start (`x5port.py`), so 0x20A + row was S3's name in every one of them.
+  `tools/text/place_names.py` (banks_build `place_names_banks`, the all-in-one's `all_dirs` and the Definitive
+  Standalones' `image`, after the other text steps and before the S2 bookcase's bank is made) writes each scenario's
+  own names at 0x20A + row in every one of the port's text banks: the port's bank data's place block (bank data version
+  11: the translated discs' message S1 0x593 + row, S2 0x1E5 + row; the block `place_block` gives the file menu's
+  `su_place`), as the codes the port has them. S3 has 169 rows (0x20A-0x2B2); S1's rows 169-172 and S2's 169-205 go to
+  0x2B3 and up (S3's debug scene labels, which X018 shows only while S3's bank is active); with EXTENDED_SPELLS the ids
+  from 0x2D1 are the new spells' names, so S2's rows 199-205 are left out. S3's own banks keep S3's text. Each bank
+  stays within the directory table's place as the earlier text steps keep it (`item_text.place_limit`), so the table's
+  place is the one it had: S1's names are shorter than S3's (its banks 32-112 bytes smaller), S2's longer (176-256
+  bytes larger, measured on R7's banks). With the owner's R7 plan the all-in-one's table is at DIR_HIGH (0x0020B800, S2's
+  banks laid out tight) and S2's battle bank `_2T02D2` (rows 33-35, 184-187, 189) would end at 0x0020B89C with every
+  name, past it: that bank takes its own rows' names first, then the others in row order as far as it fits (98 of
+  206). That rule waits for the owner (Work/runs/agents/2026-12-16_pn1_handover.md, question PN-A).
 - (data, verified 15 Oct 2026) **Stats rows** (X033 0x06079030 and the X031 copy, 123 bytes per
   character x class; SF3Tools `Stats.cs` names):
   * +0x02, +0x0A, +0x12, +0x1A, +0x22 per stat (HP, MP, AT, DF, AG): a promotion bonus, then 7 curve
@@ -5505,7 +5521,15 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   through X033: the force, a promotion (the second ones from a table at 0x06089F00 matching character and class),
   100 EXP (ten times with Start held), the skill to its next step (70, 150, 250); characters 31, 47 and 46 get items
   0x12A, 0x104, 0x102 in hand when promoted. Itm gives an item (1-0x12B) to the force, the gold 999,999 or every item to the depot. Scn picks a
-  scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back.
+  scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back. Each row shows
+  its label (0x2B3 + scene) and its place (0x20A + scene) from the loaded text. In the all-in-one (`BANK_ALL`, 23 Nov 2026;
+  x018.c `x018_scenes`, `DBG_BANKS`) a third row picks the bank (S3, S1, S2) and the scene's range is that bank's rows;
+  (16 Dec 2026, pn1; the owner's answer PN 2 "A") the active bank's rows show their place, 0x20A + row of the loaded text,
+  which holds that scenario's own names (`tools/text/place_names.py`, the location banner's fix above); the other banks'
+  rows read "S1 row n" / "S2 row n" (and S3's "S3 row n" while an S1 or S2 bank is active, whose 0x2B3 and up hold
+  spilled names), with no place; S3's label 0x2B3 + n shows only while S3's bank is active. With EXTENDED_SPELLS S3's rows
+  read "S3 row n" as before and S2's rows 199-205 show no place (0x2D1 up are the spells' names). STRIP_DEBUG drops the
+  tool; without the all-in-one's layer (`banks` 0) it is the original's, byte for byte.
 
 ### The options menu's second page (code + census, 24 Nov 2026; `OPT_CONFIG_PAGE`, `decomp/include/config_page.h`)
 
