@@ -4153,7 +4153,8 @@ loads it over X017 for "equip" and calls its four exports.
 ## The boot module, X001 (code, from the decomp, 31 Oct 2026; `decomp/s3/x001.c`)
 
 Both of S3's X001 functions (0x060F6000, file 0x1C4, 1,768 bytes) are in `decomp/s3/x001.c`. 1ST runs export 0
-(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) and X002's main loop (export 0) with 1,
+(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) (with `OPT_DEBUG_PAD1` (3, 6): NBG3 shown, below in
+"The load and timing numbers on screen from the start") and X002's main loop (export 0) with 1,
 which never comes back in play. The rest is for the developers: when the main loop returns, X001 sets the debug byte
 (0x06023A1E) and 0x06023AC2 and goes by the button held (exactly that button):
 
@@ -6392,9 +6393,10 @@ within the original's own timing spread. The tool, its rule and the per-file res
   Nothing else in play clears the byte: the PD's X1ILLUST saves it, clears it and writes 1 back (with the load display) when
   it was set. The pad code in Gabriel's room tests `byte == 0` first, so it does nothing. Unlike the pad code, the start-up
   makes no SGL call: SGL's priority byte for NBG3 (0x060FFDB8 + 3, set by 0x06009D0C(3, n); NBG3 is the debug text layer
-  that the load display and 1ST's debug prints write to) is 0 from X001's boot (0x06009D0C(3, 0)), so those numbers are
-  written each frame but not shown until the X + Y + Z pause's L (`s1st_frame_wait`: 0x06009D0C(3, 5)); the pad code's
-  0x06009D0C(3, 6) showed them at once. The switch-off code is the original's (the same 344 bytes; with the switch the
+  that the load display and 1ST's debug prints write to) was 0 from X001's boot (0x06009D0C(3, 0)), so on 15 Dec those numbers
+  were written each frame but not shown until the X + Y + Z pause's L (`s1st_frame_wait`: 0x06009D0C(3, 5)); the pad code's
+  0x06009D0C(3, 6) showed them at once. Since 16 Dec X001 makes the pad code's call (the bullet "The load and timing numbers on
+  screen from the start" below). The switch-off code is the original's (the same 344 bytes; with the switch the
   constant 1 is kept in one register for the three stores of 1, also 344 bytes, slot 396).
 - **The debug menu without the cartridge (`OPT_DEBUG_ROOM`, `OPT_CART_CODE` off; dbg8, 15 Dec 2026).** With the owner's
   Definitive set (the seven items and the Tweak; fitcheck S1, S2, all-in-one --sync) X003 was 200 bytes over: the menu's dispatch in
@@ -6412,6 +6414,20 @@ within the original's own timing spread. The tool, its rule and the per-file res
   without it. Not X039 (resident too): its all-in-one room is the HQ selling's (hqs9: X039 78 bytes over with x039_hq_leave). With
   the cartridge code block the menu is the cartridge's `cart_debug_menu` (x03r, unchanged). The PC follows the same switches:
   without CART_CODE `x003_debug_menu` calls `dbg_menu_resident` itself (no 1ST helper), with it `cart_debug_menu`.
+- **The load and timing numbers on screen from the start (`OPT_DEBUG_PAD1`; dbg9, 16 Dec 2026, the owner, sheet DBG1 "A)": "on screen
+  from the start, the same as after entering the code in Gabriel's room").** What shows them is VDP2's NBG3 priority, not the
+  load display byte 0x06023AC2 (that byte only makes `s1st_frame_wait` print them). SGL keeps the layers' priorities in a table
+  at 0x060FFDB8 (0x06009D0C(n, v) writes byte n; SGL's library code, still binary, puts the table in VDP2's PRINA / PRINB:
+  measured below), and NBG3's is byte 3, 0x060FFDBB. Who writes it: 1ST's `s1st_display_init` (0x06010844, from
+  `s1st_main`) 5 (the word 0x04010005); X001's boot 0 on each pass, before X002's main loop, so 0 from before the title;
+  the pad code 6; the pause's L 5 and R 0 (`s1st_frame_wait`, debug mode on); L + R held without debug mode 0 (the same
+  function); the CD error screen 5, and 0 when the error clears without debug mode; X014's debug level (0, then 5 from
+  level 3) and its combat start with flag 0x14C (0); X044's viewer, pad 2's Start (5 / 0). With the switch X001 calls
+  0x06009D0C(3, 6), the pad code's call, instead of (3, 0): from X001's first pass on (the opening, the title, the field)
+  the numbers are on screen at priority 6 as after the code, and the soft reset comes back through `s1st_main` and X001.
+  The pause's L / R and the other calls above are unchanged, so R still hides them and L shows them at 5. X001's code is
+  the same size (980 bytes; GCC repeats the call at the loop's end, so two `mov #0,r5` become `mov #6,r5`); with the
+  switch off it is the original's.
 - **The action editor's words are X048's alone.** X013's 0x06087F40-0x06087F48 (overrides on, the forced roll, the
   critical's and the counter's special, the far-attack flag) are cleared by `x013_snapshot` (0x0608030C) at every action
   and written only by X048's apply, through X013's literal 0x06080090 (= 0x06087EA0, the action block, + 0xA0..0xA8;

@@ -71,14 +71,20 @@ void x001_sprite_view(void);
  * X026's party screen; Start (0x800) three debug numbers and " BLOCKS", then as A; A (0x400) a debug new game (X033
  * export 6, characters 32, 40, 31 join with friendships, stored monsters 54, 109, 45, 59, dragons 0x87-0x8B, scene
  * 0xA6 entry 1, 0x060214D0 set) and X002's main loop (0). Then B (0x100) held, or the Saturn's setting +16 low
- * nibble 1: X046's combat-scene test with its modules. Never returns */
+ * nibble 1: X046's combat-scene test with its modules. Never returns.
+ * OPT DEBUG_PAD1 (the Tweak Retail debug mode; the owner, 16 Dec 2026, sheet DBG1 "A)": the numbers on screen from the
+ * start, the same as after entering the code in Gabriel's room): the call is 0x06009D0C(3, 6), the pad code's own
+ * (lib_xdisc.c sc_dream_0605E3D8), not (3, 0). SGL's byte 0x060FFDBB is NBG3's priority, NBG3 the debug text layer the
+ * load display and the timings print on (s1st_frame_wait); 1ST's s1st_display_init sets it to 5 and this call is the
+ * only one before the title, so with 6 the numbers show from the start and after every soft reset (s1st_main runs
+ * X001 again). The pause's L / R (5 / 0) and the combat's own calls are unchanged. Same size: only the constant */
 ORIG(0x060F605C) void x001_boot(void)
 {
     s32 p;
 
     s1st_146F4();
     for (;;) {
-        s1st_09D0C(3, 0);
+        s1st_09D0C(3, OPT(DEBUG_PAD1) ? 6 : 0);
         x002_main(1);
         MEM8(0x06023AC2) = 1;
         MEM8(0x06023A1E) = 1;
