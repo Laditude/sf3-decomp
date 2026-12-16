@@ -2,7 +2,7 @@
   "format": 2,
   "id": "bestiary-trackers",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 70,
   "applies_to": [
     "S1",
@@ -18,7 +18,7 @@
     "hq-bestiary",
     "unified-save"
   ],
-  "x-decided": "15 Nov 2026 (the user): a separate QoL mod (separate because it needs new counters and hooks, so it carries more risk): the right half of the Bestiary's status record shows Damage Dealt, Damage Taken, Defeated, and Losses (the names of the player's units this monster type has killed). Feasibility and save cost to be checked. 15 Nov 2026 (the user, round 4): a placeholder (superseded by the 26 Nov decision below). 23 Nov 2026 (the user, the mods sheet): a component of the HQ Bestiary. 26 Nov 2026 (the user, round 37, Bestiary Trackers \"A)\"): per save, four counters, to be built once the Synchronology's save size is final.",
+  "x-decided": "15 Nov 2026 (the user): a separate QoL mod (separate because it needs new counters and hooks, so it carries more risk): the right half of the Bestiary's status record shows Damage Dealt, Damage Taken, Defeated, and Losses (the names of the player's units this monster type has killed). Feasibility and save cost to be checked. 15 Nov 2026 (the user, round 4): a placeholder (superseded by the 26 Nov decision below). 23 Nov 2026 (the user, the mods sheet): a component of the HQ Bestiary. 26 Nov 2026 (the user, round 37, Bestiary Trackers \"A)\"): per save, four counters, to be built once the Synchronology's save size is final. 16 Dec 2026 (the owner, BT1, verbatim): \"Make trackers PC exclusive for now, so where ever works.\" The sheet's reading: offered on PC cards only for now; on the PC the room is not limited, so the save and code go wherever works there. Saturn cards keep it unavailable (none of options A-D built for the Saturn now).",
   "component_of": "hq-bestiary",
   "default_off": true,
   "switches": [
@@ -26,9 +26,10 @@
     "BESTIARY_TRACKERS"
   ],
   "cart_only": true,
+  "pc_only": true,
   "discs": [
     "S3"
   ],
   "x-built": "8 Dec 2026 (fu3, branch bestiary-trackers): engine switch BESTIARY_TRACKERS (decomp/include/options.h, bestiary_trackers.h; in no preset; brings CART_CODE for the cartridge's set-up). Four counters a listed monster type and scenario (BT5 A): Damage Dealt (by the force, BT1 b), Damage Taken (from the type), Defeated, and Losses (a bit for each of characters 0-59), 14 bytes a record, 339 records (S3 112, S1 106, S2 121; the Premium Disc has no Bestiary), in the cartridge map's CART_BT range (0x227F0800, 4,754 bytes). Noted in X013's x013_snap_hp_add (every attack, counter, Cleave and spell hit), overkill included (BT2); only a force member (a character with a force nibble, on the player's side) against an enemy monster counts; Damage stops at 9,999, Defeated at 999 (BT4 a). The unified save carries it as block 5 (4,750 bytes with its head; mark content bit 2), cleared in a new game and by a file without it, carried over from one scenario to the next. Shown on the right half of the Bestiary record's STATUS page (Damage Dealt, Damage Taken, Defeated, Losses with the names that fit and +n more, BT3 A).",
-  "x-open": "Kept planned (the lead, 16 Dec 2026, BT-SHIP A, at the R7 merge): the code is merged but the builder does not offer the item yet. The reason: with the Trackers the save is 26,278 bytes in the all-in-one templates (Definitive, Enhanced, Base Edition), and the file menu (X032) has a 25,368-byte save buffer, so the save does not fit; the Standalone templates, where it would fit (23,626 bytes), cannot be built yet. default_off: true as well, so that when it is offered it is off until ticked. Real hardware with the cartridge is unproven."
+  "x-open": "PC only for now (BT1, 16 Dec 2026): \"pc_only\": a Saturn plan (server.make_plan) lists it as unavailable with the reason item.bestiary-trackers.pc_only_why; the PC's plan offers it. On the Saturn the save with the Trackers is 26,278 bytes in the all-in-one templates and X032's save buffer holds 25,368 (msg.plan.trackers_buffer, still checked on a Saturn plan), and the all-in-one's X039 has no room for the Trackers' save code (ag2b_fit2_bt); BT1's options A-D for the Saturn are not built. On the PC the plan leaves the Trackers' block out of X032's buffer test: where the PC keeps the save and CART_BT (0x227F0800, 4,754 bytes) is PC Native's. default_off: true, so it is off until ticked. Real hardware with the cartridge is unproven."
 }

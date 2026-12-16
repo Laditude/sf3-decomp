@@ -506,7 +506,10 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
 - **Core > Quality of life** also holds HQ Bestiary and Revised Soundtrack (both **off by default**: an item's `default_off`; Revised Soundtrack is available since 28 Nov 2026: `data/music/battle_music.csv`'s `revised` songs put in each scenario's scene and front tables, scene.h `RS_PLAY` at the scene files' own requests, needs no other game's music),
   Unbroken Music (renamed from Looping Music; available since 26 Nov 2026, below) with its component **Continues through battle** and the setting
   **Continues in towns (HQ/Blacksmith/Pub/Church)** (its Volume adjustment row was Quiet Walcuray's: round 39, below), and Scenario 1 HQ
-  bookcase added (planned). **Bestiary Trackers** is a component of the HQ Bestiary (`component_of`; the CSV lists it beneath).
+  bookcase added (planned). **Bestiary Trackers** is a component of the HQ Bestiary (`component_of`; the CSV lists it beneath). Since 16 Dec 2026
+  (the owner's BT1: "Make trackers PC exclusive for now, so where ever works.") it is offered on the PC's cards only (the item's `pc_only`): a
+  Saturn card lists it as unavailable, with the reason `item.bestiary-trackers.pc_only_why` (the save with it is larger than the file menu can
+  hold, and X039 has no room for its save code); on the PC it is off until ticked and the plan does not hold its block to X032's buffer.
 - **Tweaks** now hold **Ease of Use** (the character controls, Double-press to select, Haggle Adjustment, Items retain value,
   Faster loads with the RAM cartridge, Retail debug mode, Show high HP, XP Cap Removed (planned); Haggled items become deals removed
   26 Nov 2026: the game does it already; Blacksmith Selection removed 10 Dec 2026 (sheet BS22 asks whether it comes back); Turn
@@ -1105,6 +1108,10 @@ The builder's server and page are the one app. SF3PC supplies `pcapp` (the insta
 - Every request under `/api/pc/` goes to `routes[path]` as `handler(method, body, query, headers) -> (status, answer)`: `method` is `'GET'` or `'POST'`, `body` the parsed JSON (None for a GET), `query` the `parse_qs` dict, `headers` the request's headers. An unknown path is 404; an exception in a handler is a 500 with its message. The builder's own Host/Origin/JSON checks run first.
 - `/pc/<path>` serves a file from `static` (read only; no folder listing; anything that resolves outside the folder is 404). The page imports `/pc/js/main.js` (see "The PC page modules").
 - `/api/plan`, `/api/rename` and `/api/settings` take `platform` in the body. With `'pc'`: `/api/plan` returns `plan(None, get_catalog(), selection)` and the builder's own `make_plan` is not run (pcapp plans the selection itself); `/api/rename` returns `names(selection)`; `/api/settings` hands `selection` to `save_selection(sel)` (not saved in the builder's settings), saves the other keys itself, and adds the hook's answer as `pc` in its reply. Without `platform` or with `'saturn'` nothing of pcapp runs. With `'pc'` while not attached: 409 with the reason.
+- (16 Dec 2026, BT1) While a PC hook runs (`plan`, `names`, or a route under `/api/pc/`), the server marks the thread (`server.pc_call`,
+  `PC_CALL`), so a `make_plan` that pcapp calls inside it (before an install) plans for the PC: the env's `platform` is `'pc'`; every other
+  `make_plan` (the page's Saturn cards, `build.py`, `fitcheck`) says `'saturn'`. `catalog.plan` lists a `pc_only` item as unavailable only on a
+  `'saturn'` plan, so pcapp's own `catalog.plan` calls, which name no platform, offer it. Nothing pcapp calls changes shape (no version change).
 - `/api/wording` is the builder's flat map with pcapp's `own` keys merged in and, only when attached, a top-level `over` object (builder key to PC text) which the page applies only while the platform is pc. The builder's own map is never changed.
 - `/api/build` stays Saturn; the PC launches through `/api/pc/launch`.
 - `/api/pick`: `pickers.pick` opens the Tk dialog; when tkinter is missing it calls the hook's `pick` (its own `RuntimeError` reaches the page as the error); with no hook the message is as before.
