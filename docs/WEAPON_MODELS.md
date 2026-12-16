@@ -10,7 +10,9 @@ skeleton, animations and specials, the character's own parts. The weapon models 
   its parts and its proportions -> `Work/rigs/rigs.json` and review pictures.
 - `tools/randomizer/weaponmodel.py`: **the fitting** (plan, build) and **the module** (a character's weapon grid,
   candidates ranked, a pack written).
-- `tools/randomizer/weapontest.py`: **the test**, a pack's attack filmed in Beetle (a GIF).
+- `tools/randomizer/weapontest.py`: **the test**, a pack's attack filmed in Beetle (a GIF). `--ranged ITEM` (16 Dec
+  2026): Attack at range filmed: the slot wears ITEM, the item's row in RAM reaches from 2 squares only, the slot's
+  specials are cleared (a SYNTHETIC test image; run it without `python -I`: PIL is in the user site-packages).
 - `tools/editor/weapons_api.py`, `static/weapons.html`, `weapons.js`: **the page**, `/weapons` in the editor server.
 - `makepack.py`: the pieces underneath (part transplants, folding parts, compacting textures, the limits).
 
@@ -334,6 +336,10 @@ Campbell, Robby and Uryudo complete; the others need more work (low priority, mo
   passes to bone 6, leaves it at frame 28 while it rises, goes up 45 to Robby's hit point (his tip -180.5 forward
   at -17.8 high, distance 187: Robby's own) at frame 44 and is caught at 64; 75 frames; 28 bones, 512 polygons.
   Robby's own anchor flies out level and comes back in an arc (52.9 high); the owner asked for the reverse.
+  The look approved 16 Dec 2026 (answers 116: "Rising hand, keep one turn"): the anchor keeps the turn it left
+  his hand with (Robby's turns end over end).
+  In the game (weapontest `--ranged 0xD8`, Work/weapon_tests/2026-12-16_unoma_throw): Attack at range plays, the
+  anchor arcs onto the target (the hit as the anchor lands) and comes back into his hand; complete.
 
 What the first round found:
 - Marky's Stun Palm (Special 2) is her rod attack's window (frames 70-175) with a freeze; Special 3 already played it.
