@@ -82,7 +82,7 @@
 #define CART_OWNERS_SKILL_STATE "SKILL_TREE"
 #define CART_OWNERS_SKILL_TABLE "SKILL_TREE"
 #define CART_OWNERS_BATTLE      ""
-#define CART_OWNERS_CODE        "CART_CODE"
+#define CART_OWNERS_CODE        "CART_CODE RAMCART_CACHE"   /* (rcc2: the read cache's code is the block's, loaded without CART_CODE too) */
 #define CART_OWNERS_RC          "RAMCART_CACHE"
 #define CART_OWNERS_CHARS       "EXTENDED_CHARS"        /* (the read cache's, not this range's, with the switch off: emu/cart_watch.py joins them) */
 #define CART_OWNERS_BT          "BESTIARY_TRACKERS"
@@ -156,7 +156,18 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(cart_chx_clear)           /* 12: the Extended characters' state cleared and the header written (char_ext.h; a stub without it) */ \
     X(bt_hit)                   /* 13: a hit noted for the Bestiary Trackers (bestiary_trackers.h; OPT_BESTIARY_TRACKERS; a stub without it) */ \
     X(bt_rec)                   /* 14: a monster's counters record, for the Bestiary's page (a stub without it) */ \
-    X(fxh_cram)                 /* 15: the shared colour hook for the effects (effect/fx_hook.h; OPT_FX_SHARED_HOOK; a stub without it) */
+    X(fxh_cram)                 /* 15: the shared colour hook for the effects (effect/fx_hook.h; OPT_FX_SHARED_HOOK; a stub without it) */ \
+    X(rc_start)                 /* 16-26 (rcc2, 16 Dec 2026): RAMCART_CACHE's read cache (ramcart_cache.h; stubs without it): 16 the cache started (x002_main, RC_START) */ \
+    X(rc_job_active)            /* 17: 1ST's s1st_load_job: the cached read under way */ \
+    X(rc_job_copy)              /* 18: s1st_load_job: the cartridge's copy, a chunk a frame */ \
+    X(rc_job_store)             /* 19: s1st_load_job: a finished first read kept */ \
+    X(rc_job_hit)               /* 20: s1st_load_job: a cached read started */ \
+    X(rc_cb_lookup)             /* 21: s1st_load_cb: the cache's decisions for a queued read */ \
+    X(rc_cb_nsct)               /* 22: s1st_load_cb: the sectors a stream reads */ \
+    X(rc_cb_end)                /* 23: s1st_load_cb: the stream's key, the read marked to be kept */ \
+    X(rc_flush)                 /* 24: s1st_load_flush */ \
+    X(rc_drop)                  /* 25: s1st_load_drop */ \
+    X(rc_vdrop)                 /* 26: s1st_load_cb with SCENE_REREAD_SKIP: a read-ahead not started */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };
@@ -191,6 +202,18 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
  * cached mirror before the first load, and a later load (the debug new game's second x002_main) writes the same bytes */
 #define CART_CODE_LOAD()        do { if (CART_CODE_FILE && CART_PRESENT())                                         \
                                          ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); } while (0)
+#endif
+
+/* (rcc2, 16 Dec 2026) RAMCART_CACHE's code is the block's (ramcart_cache.h, entries 16-26): x002_main, after the block's load, loads it
+ * itself when OPT_CART_CODE is off (the read cache alone does not bring OPT_CART_CODE: that switch also moves the debug menu and Spell
+ * Slots' accessor to the block and sends a build without the cartridge back to the system menu, and the read cache is safe without
+ * one) and starts the cache (rc_start: once a boot; 1ST's hooks do nothing before). Without the 4 MB cartridge nothing is loaded and
+ * nothing called (CART_CODE_READY). The PC has no cartridge (RAMCART_CACHE is fixed off there) */
+#if OPT_RAMCART_CACHE && !defined(PLATFORM_PC)
+#define RC_START()              do { if (!OPT_CART_CODE) CART_CODE_LOAD();                                         \
+                                     if (CART_CODE_READY()) CART_CALL(rc_start, void, (void))(); } while (0)
+#else
+#define RC_START()              ((void)0)
 #endif
 
 #ifndef PLATFORM_PC

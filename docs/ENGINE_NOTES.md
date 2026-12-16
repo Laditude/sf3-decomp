@@ -5168,6 +5168,26 @@ as it is.
     35 switch-off modules identical to the baseline). Proof (fixed image): the cast plays (`probe_cd.py`, EF code 0x203, combat goes on) where main's own `--developer --enable ramcart-cache --target cart` image stops at the error; real-play entry and exit with the cache on (`emu/rc_play.py`, no error frames): S1 scene 6 (hits 278), S2 scene 7 (41), S3 scene 4 (353); S3 scene 13 no exit in 30,000 frames (a long battle, no error, 557 hits). Cost: none measurable (a store at a cached address on a miss is the same bus write). The CD-read path
     (SCU DMA / GFS copy) is the original's and untouched. Also true for code the cache serves into RAM (EFFECT.BIN blocks at 0x06048D00): the unified cache is the
     instruction cache too.
+  - *The code in the cartridge code block* (rcc2, 16 Dec 2026, branch ramcart-fit). With the owner's plan (the Definitive template + reserves-always-accessible,
+    double-press-select, battle-preparation, first-person-view, intro-once, sync-emblem, bookcase-sections, hq-sell, bookcase-pool-fix, retail-debug-mode) the
+    all-in-one's 1ST had 1,950 bytes spare and the cache's code took 2,088 (fitcheck ALL --sync: "1ST: OVER ... 390 bytes left in 84 parts", `Work/jobq/r7m_fitrc.log`).
+    By the owner's RAM tiers (10 Dec: a Tweak's code goes into the cartridge code block when its module is full) the bodies moved to `decomp/include/ramcart_cache.h`,
+    built into `_CART.BIN` (`cart_code.c`, table entries 16-26: `rc_start`, `rc_job_active`, `rc_job_copy`, `rc_job_store`, `rc_job_hit`, `rc_cb_lookup`, `rc_cb_nsct`,
+    `rc_cb_end`, `rc_flush`, `rc_drop`, `rc_vdrop`). 1ST keeps the RC_ hooks of `s1st_load_job`, `s1st_load_cb`, `s1st_load_flush` and `s1st_load_drop`: each tests
+    `RC_READY()` (the ID byte 0x5C, then the header's magic) and calls one entry through the block's jump table; 560 bytes in 1ST (compiled with the ALL plan's list:
+    `s1st_cd_init` +88, the cartridge's set-up; the job +208; the queue +180; flush +44; drop +40). X002 +72 bytes (S1 list): `x002_main`'s `RC_START()` (cart_map.h)
+    loads the block when `OPT_CART_CODE` is off and calls `rc_start` once a boot. RAMCART_CACHE does not bring `OPT_CART_CODE`: that switch also moves the retail debug
+    menu and Spell Slots' accessor to the block and makes a build without the cartridge go back to the system menu (`CART_ONLY_USERS`), while the read cache is safe
+    without the cartridge; so `banks_build.cart_on` and `recipes.added_file_ids` put `_CART.BIN` on the disc for RAMCART_CACHE too, and `CART_OWNERS_CODE` names it.
+    *Start:* `s1st_cd_init` (after `cart_setup`) now only clears the header's magic, so the hooks do nothing until this boot's block is there (the cartridge keeps an older
+    header and block over a reset). `rc_start` empties the cache as `rc_init` did and also marks the 8 load slots' stream positions unknown (0xFFFFFFFF): a stream the file
+    system started before the cache had no key, and with position 0 its reads would have been kept under the wrong offset. Its magic is written last. A later `x002_main`
+    (the title again, the debug new game) keeps the cache. *What it changes:* the reads from the boot to the first `x002_main` (logos, title, X002 itself) are not cached,
+    so a later read of the same file is a first read (filled), not a hit; and each hook is a call through the table into code that runs from the cartridge's cached mirror.
+    Kept as before: the same keys, entries, ring and checks (the bodies are main's lines), rcx1's fix (`rc_job_hit` writes the destination at its cached address).
+    `s1st_load_cb`'s figures between its hooks (main's locals rcf, rcm, rcp, rcl, rcr, the id check) are in the header at +0x30..+0x4B (`RC_S_*`), written with the loader
+    busy; `rc_job_copy` also does the hit's end that `RC_JOB_DONE` did (nothing between read it), and `rc_cb_end` writes the stream key that `RC_CB_SEEKED` wrote inside the
+    seek branch (nothing between read it; `offset` is the record's +8 there in every case the branch runs).
 - **The cartridge map** (cart1, 6 Dec 2026, branch cart-map; `decomp/include/cart_map.h`, the one place every cartridge address comes from; nothing of it measured on
   real hardware). The 4 MB RAM cartridge: A-bus CS0, cache-through 0x22400000-0x227FFFFF, the cached mirror 0x02400000-0x027FFFFF; present when the ID byte 0x24FFFFFF
   reads 0x5C (`CART_PRESENT()`).
