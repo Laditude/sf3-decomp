@@ -635,22 +635,32 @@ def shop_inventories():
     return shop_inventory.setting()
 
 
+def shop_lists_given():
+    """(16 Dec 2026) whether the build was given shop lists: the workbook (shop_inventories) or edit sets (SF3_SHOP_SETS)"""
+    if shop_inventories(): return True
+    import shop_inventory
+    return bool(shop_inventory.sets_setting())
+
+
 def shop_lists_x023(x23, scen, rep):
-    """X023's bytes (a build with SCEN's own lists, deals and rare items) with the workbook's lists for SCEN laid out anew
-    (tools/data/shop_inventory.py: the disc's place, then after X023's variables, the file made longer only then); the
-    workbook's problems stop the build. Without the setting, X23 as it is"""
+    """X023's bytes (a build with SCEN's own lists, deals and rare items) with the workbook's lists for SCEN, then the ticked
+    edit sets' (16 Dec 2026, the data editor: SF3_SHOP_SETS in load order, a later list replacing an earlier one), laid out
+    anew (tools/data/shop_inventory.py: the disc's place, then after X023's variables, the file made longer only then); their
+    problems stop the build. Without the workbook and the sets, or when they name no SCEN list, X23 as it is"""
     path = shop_inventories()
-    if not path: return bytes(x23)
     import shop_inventory as SI
+    sets = SI.sets_setting()
+    if not path and not sets: return bytes(x23)
+    given = ', '.join(([os.path.basename(path)] if path else []) + [SI._set_name(q) for q in sets])
     try:
-        lists = SI.load(path, scen)
+        lists, notes = SI.load_all(path, sets, scen)
         if not lists:
-            rep.append(f'X023: {scen}: the shop inventories workbook ({os.path.basename(path)}) has no {scen} lists: kept')
+            rep.append(f'X023: {scen}: the shop lists given ({given}) have no {scen} lists: kept')
             return bytes(x23)
         new, lines = SI.apply(bytes(x23), scen, lists, f'X023 ({scen})')
     except SI.Problem as e:
         sys.exit(str(e))
-    rep.extend(lines)
+    rep.extend(lines + [f'X023 ({scen}): {n}' for n in notes])
     return new
 
 
@@ -4156,7 +4166,7 @@ def image_all(a):
         if len({open(p, 'rb').read() for p in have}) != 1: sys.exit(f'{n}: the scenarios\' bank steps wrote other bytes ({have})')
         replace[n] = have[0]
     root_built = {}                                  # (the build record: a root file the image step changed after its build)
-    if shop_inventories() and 'X023.BIN' in replace:  # (14 Dec 2026, the Extended shop lists) S3's own lists from the workbook
+    if shop_lists_given() and 'X023.BIN' in replace:  # (14 Dec 2026, the Extended shop lists) S3's own lists from the workbook (and the edit sets)
         x23 = open(replace['X023.BIN'], 'rb').read()
         new = shop_lists_x023(x23, 'S3', rep)
         if new != x23:

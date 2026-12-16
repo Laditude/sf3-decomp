@@ -47,7 +47,7 @@ SAVE_TARGETS = {
     'external': wording.Record('save_target.external.', ('name', 'text'), {'bytes': 524288, 'estimate': True}),
 }
 FILE_CATEGORIES = wording.names('file_category.', ('text', 'names', 'tables', 'portraits', 'art', 'sprites', 'models', 'music', 'sounds', 'maps'))
-FILE_ACTIONS = ('replaces', 'adds')
+FILE_ACTIONS = ('replaces', 'adds', 'changes')    # (16 Dec 2026) changes: a table's override rows (tables only: table_changes_problems)
 CODE_EXT = {'.exe', '.dll', '.com', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.wsf', '.js', '.mjs', '.jse', '.py', '.pyw',
             '.pyc', '.sh', '.bash', '.jar', '.msi', '.scr', '.lnk', '.c', '.h', '.cpp', '.s', '.asm', '.so', '.dylib', '.app',
             '.apk', '.cs', '.rb', '.pl', '.lua'}
@@ -719,7 +719,9 @@ def check_files(m, base, mod_dir):
             e.append(f"! files: {p}: mods can't contain code ({ext})"); continue
         if f.get('category') not in FILE_CATEGORIES:
             e.append(f"files: {p}: category is one of {', '.join(FILE_CATEGORIES)}")
-        if f.get('action', 'replaces') not in FILE_ACTIONS: e.append(f'files: {p}: action is replaces or adds')
+        if f.get('action', 'replaces') not in FILE_ACTIONS: e.append(f'files: {p}: action is replaces, adds or changes')
+        elif f.get('action') == 'changes':
+            e += [f'files: {p}: {x}' for x in table_changes_problems(f, parts, os.path.join(base, *parts) if base else None)]
         if not isinstance(f.get('what'), str) or not f['what'].strip():
             e.append(f'files: {p}: "what" says in plain words what it replaces or adds')
         for k in f:
@@ -735,6 +737,21 @@ def check_files(m, base, mod_dir):
                     rel = os.path.relpath(os.path.join(d, n), base).replace(os.sep, '/')
                     e.append(f"! the mod's folder holds {rel}: mods can't contain code")
     return e
+
+
+def table_changes_problems(f, parts, full=None):
+    """(16 Dec 2026, the data editor's edit sets: docs/BUILDER_MODS.md) a file with the action "changes": override rows for
+    one merged table (columns sf3sync_id, the columns it changes, note), in tables/<table>.csv; FULL (a player's mod's file)
+    has its columns checked by tools/data/merge.py override_problems, the rules the merge applies them by"""
+    if f.get('category') != 'tables': return ['the action changes is for tables only']
+    if len(parts) != 2 or parts[0] != 'tables' or not parts[1].endswith('.csv'): return ['a table\'s changes are tables/<table>.csv']
+    d = app_paths.repo_path('tools', 'data')
+    if not full or not os.path.isfile(full) or not d or not os.path.isfile(os.path.join(d, 'merge.py')): return []
+    if d not in sys.path: sys.path.insert(0, d)
+    import csv, merge                           # (only for a mod with changes: merge imports every table's module)
+    try: head = next(csv.reader(open(full, encoding='utf-8-sig', newline='')), [])
+    except (OSError, UnicodeDecodeError) as ex: return [f'could not be read ({ex})']
+    return merge.override_problems(parts[1][:-4], head)
 
 
 def normalise(m, fpath, user=False):

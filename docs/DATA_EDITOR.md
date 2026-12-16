@@ -86,17 +86,34 @@ Limits (the Extended shop lists, `tools/data/shop_inventory.py`, the build's own
 - a list a scene opens keeps at least one item;
 - a bank's lists, deals and rare items share 5,440 bytes (2,112 in the disc's place, 3,328 after X023's variables).
   The editor estimates the bytes from the tables as `pack()` lays them out (equal lists once; a deal list 8 bytes + 4 an
-  item, a rare list 8 + 8 an item) and refuses a save past the room; the build counts its own X023.
+  item, a rare list 8 + 8 an item: `shop_inventory.room_need`, which the build's pre-check uses too) and refuses a save
+  past the room; the build counts its own X023.
 
 ## Builds
 
-Not built yet: proposed to the lead (16 Dec 01:2x), to be reviewed before it is written.
-- FILE_ACTIONS (`tools/builder/catalog.py`) gains `changes`; workdisc runs `merge.apply_overrides` with each mod's
-  `changes` table files after `data/overrides`, in load order.
-- `shop_inventory.py` reads the sets' `shop_inventories.csv` with the workbook's checks; the build's X023 step takes the
-  workbook's lists, then each set's in load order (a later set's list wins).
+**Shops: built in.** A set with shop lists names `needs_extensions: ["extended-shop-lists"]`, so ticking it on the Mods
+step turns on Extended shop lists. The builder gives the build the ticked sets' `tables/shop_inventories.csv` in the Mods
+step's order (`recipes.shop_sets`, the environment variable `SF3_SHOP_SETS`):
+- `tools/data/shop_inventory.py` reads them with the workbook's checks (`read_set`) and takes the workbook's lists, then
+  each set's (`combine`); a list a later set names again replaces the earlier one, and the Mods step shows that as a note
+  (`recipes.shop_notes`) and the build's report names it.
+- Before the build, the plan and the build's first step (`shop_check`, `shop_inventory.py check --set ... --merged ...`)
+  estimate each bank's bytes from the merged tables (`room_need`, the same count the editor shows and refuses a save by),
+  and refuse a bank past 5,440 bytes with the bytes over and the longest lists. The merged tables are the build's own
+  from the discs (`workdisc`: the Scenario 1 and 2 standalones, the Definitive), else the project's `Work/data/merged`;
+  where neither is there (a Scenario 3 image from a setup), the X023 step's `pack()` refuses it, with the bytes over.
+- The X023 steps (the Scenario 3 image's `shop_lists_step`, the banks' `banks_build.shop_lists_x023`) lay the lists out;
+  `pack()` still checks the room of the X023 it builds.
+- With no set ticked, or sets with no lists for a scenario, X023 is the same bytes as before
+  (`tools/builder/test_shop_sets.py`).
+- The build record lists the sets' shop files (`shop_sets`: name, SHA-1).
 
-Until then a set is listed on the Mods step and recorded in the build record, and changes nothing in a build.
+**Tables (Items and the rest): not built in yet.** The set's files have the action `changes` (`docs/BUILDER_MODS.md`):
+the catalog checks them, `merge.apply_sets` applies them after `data/overrides` in load order with a note for a cell a
+later set changes again, and the Mods step shows those notes (`tools/builder/test_table_changes.py`). The merged tables
+don't reach a build's records yet (the items come from the built X002 and `banks_build.item_rows`), so the builder
+refuses a set with table changes as a mod it can't build in, until a build step writes the merged tables' values
+(asked of the lead, 16 Dec).
 
 ## Files
 
@@ -106,3 +123,6 @@ Until then a set is listed on the Mods step and recorded in the build record, an
 | `tools/editor/static/editors.html` | the window |
 | `tools/editor/static/data.js` | the tabs, the grid and form, Shops, edit sets, undo, Changes |
 | `tools/editor/static/data.css` | the window's layout (the colours are `editor.css`'s) |
+| `tools/data/shop_inventory.py` | the sets' shop files in builds (`read_set`, `combine`, `room_need`) |
+| `tools/data/merge.py` | `override_problems`, `apply_sets` (the action `changes`) |
+| `tools/builder/test_shop_sets.py`, `test_table_changes.py` | the builder side's tests |

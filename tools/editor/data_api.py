@@ -73,6 +73,7 @@ REF_TABLE = {'monsters': 'monster_types'}
 SHOP_FILE = 'shop_inventories'
 SHOP_HEAD = ['scenario', 'shop', 'items', 'note']
 SHOP_TAGS = ('S1', 'S2', 'S3')
+SHOP_EXTENSION = 'extended-shop-lists'
 
 
 def _si():
@@ -219,15 +220,15 @@ class Data:
         return out
 
     # ----------------------------------------------------------------------------------------------- shops
+    def shop_rows(self):
+        return self.tab('shop_lists'), self.tab('shop_deals'), self.tab('shop_rare')
+
     def shop_room(self, tag):
-        """bytes a bank's deals and rare items take in X023's room (shop_inventory.pack's blobs: a deal list {flag, items,
-        0}, a rare list {item, flag}... {0, 0}; equal blobs once). An estimate from the tables: the build counts its X023"""
-        blobs = set()
-        for r in self.tab('shop_deals'):
-            if r['scenario'] == tag: blobs.add(('d', r.get('flag'), r.get('items')))
-        for r in self.tab('shop_rare'):
-            if r['scenario'] == tag: blobs.add(('r', r.get('items'), r.get('flags')))
-        return sum(8 + 4 * len((b[2] or '').split()) if b[0] == 'd' else 8 + 8 * len((b[1] or '').split()) for b in blobs)
+        """bytes a bank's deals and rare items take in X023's room, as the build's pre-check counts them
+        (shop_inventory.table_parts and need_bytes: pack()'s blobs, equal ones once); the lists' bytes the window adds live"""
+        SI = _si()
+        _, deals, rare = SI.table_parts(tag, *self.shop_rows())
+        return SI.need_bytes([], deals, rare)
 
     def shops(self, sid):
         """the Shops tab: every list of S1, S2 and S3 in the Definitive's item ids (the disc's record mapped by
@@ -303,13 +304,12 @@ class Data:
             text = ' '.join(f'0x{i:03X}' for i in its)
             if text == r['items']: cur.pop(rid, None)
             else: cur[rid] = {'items': text}
-        L = T['limits']
+        rows = self.shop_rows()
         for tag in SHOP_TAGS:
-            lists = {tuple(cur.get(r['sf3sync_id'], r)['items'].split()) for r in T['rows'] if r['scenario'] == tag}
-            need = L['fixed'][tag] + sum(4 * (len(x) + 1) for x in lists)
-            if need > L['room']:
-                problems.append(f'{tag}: the lists, deals and rare items need about {need:,} bytes; a bank has {L["room"]:,}: '
-                                'take items out of the longest lists. Nothing was saved')
+            lists = {by_id[k]['list']: [number(w) for w in v['items'].split()] for k, v in cur.items() if k.startswith(tag + '/')}
+            need, bad = SI.room_need(tag, lists, *rows)        # the build's pre-check (recipes.shop_check) counts the same
+            if bad:
+                problems.append(bad + '. Nothing was saved')
                 return dict(edits=T['edits'], problems=problems, warnings=[], sets=self.sets())
         out = []
         for rid, v in sorted(cur.items(), key=lambda kv: (kv[0].split('/')[0], int(kv[0].split('/')[1]))):
@@ -410,7 +410,7 @@ class Data:
     def refresh_manifest(self, sid):
         """files and changes from the set's tables (the Mods step shows them)"""
         m = self.manifest(sid)
-        files, changes = [], []
+        files, changes, shops = [], [], False
         for t in self.set_tables(sid):
             n = len(self.set_rows(sid, t))
             if not n: continue
@@ -419,11 +419,15 @@ class Data:
                 files.append({'path': f'tables/{SHOP_FILE}.csv', 'category': 'tables', 'action': 'replaces',
                               'what': f'Shops: {n} list{"s" if n != 1 else ""} replaced (scenario, shop, the Definitive\'s item ids)'})
                 changes.append(f'Shops: {n} list{"s" if n != 1 else ""}')
+                shops = True
                 continue
             files.append({'path': f'tables/{t}.csv', 'category': 'tables', 'action': 'changes',
                           'what': f'{label}: {n} row{"s" if n != 1 else ""} changed (override rows)'})
             changes.append(f'{label}: {n} row{"s" if n != 1 else ""}')
         m['files'], m['changes'] = files, changes
+        # the shop lists are laid out by the Extension Extended shop lists (tools/data/shop_inventory.py): it comes on with the set
+        if shops: m['needs_extensions'] = [SHOP_EXTENSION]
+        else: m.pop('needs_extensions', None)
         m.setdefault(SET_MARK, {})['changed'] = time.strftime('%Y-%m-%d %H:%M')
         self._write_manifest(sid, m)
         return m
@@ -473,11 +477,17 @@ class Data:
         known = {t for t, _, _ in TABS}
         bad = [t for t in tables if t not in known]
         if bad: raise ValueError(f'tables this editor does not know: {", ".join(bad)}')
-        sid = self.new_set(name or f.get('name'))
-        for t, text in tables.items():
+        got = {}
+        for t, text in tables.items():               # (every file checked before the set is made)
             head, rows = from_csv(text)
-            need = ('scenario', 'shop', 'items') if t == 'shop_lists' else ('sf3sync_id',)
-            if any(c not in head for c in need): raise ValueError(f'{t}: no {" / ".join(need)} column')
+            if t == 'shop_lists':
+                if any(c not in head for c in ('scenario', 'shop', 'items')): raise ValueError(f'{t}: no scenario / shop / items column')
+            else:
+                bad = _merge().override_problems(t, head)       # the builder's own check (catalog.table_changes_problems)
+                if bad: raise ValueError(f'{t}: ' + '; '.join(bad[:4]))
+            got[t] = (head, rows)
+        sid = self.new_set(name or f.get('name'))
+        for t, (head, rows) in got.items():
             with open(self.table_file(sid, t), 'w', encoding='utf-8', newline='') as fh:
                 fh.write(to_csv(head, rows))
         self.refresh_manifest(sid)

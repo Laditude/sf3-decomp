@@ -1896,6 +1896,7 @@ msg.plan.disc_files_over_room	{scenario}'s disc would have {files} files, more t
 msg.plan.disc_files_unknown	Shown once the project's files for {scenario} are there.
 msg.plan.disc_files_unknown_disc	Shown once your Scenario 3 disc is linked (Discs tab).
 msg.plan.doesn_t_fit_needs_the_external	doesn't fit: needs the external backup cartridge
+msg.plan.edit_set_note	Edit sets: {note}
 msg.plan.emulator_only	Emulator only
 msg.plan.emulator_only_because_because	Emulator only, because: {because}.
 msg.plan.emulator_only_item	{name}: {text}.
@@ -1956,6 +1957,7 @@ msg.plan.runs_on_a_saturn_with_using	Runs on a Saturn with: {using}.
 msg.plan.save_unified	The unified save: {blocks} of the internal memory's 510 blocks.
 msg.plan.saves	Saves
 msg.plan.saves_to	Saves to
+msg.plan.shop_lists_given_problem	Shop lists: {problem}
 msg.plan.shop_lists_missing	the file {path} is not there (the Builder setting shop_inventories names it).
 msg.plan.shop_lists_problem	Your shop inventories workbook: {problem}
 msg.plan.slot_is_the_original_japanese_disc	{slot} is the original Japanese disc and the English translation isn't linked (Discs tab), so it builds in Japanese.

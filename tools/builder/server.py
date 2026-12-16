@@ -79,6 +79,8 @@ def make_plan(selection, settings=None):
     if p.get('recipe') in recipes.RECIPES:         # (11 Dec 2026) the Saturn builds compile: a missing compiler is a reason whatever else is open (recipes.toolchain_problems)
         miss = recipes.toolchain_problems(p)
         if miss: p['reasons'] = list(dict.fromkeys(miss + p['reasons'])); p['can_build'] = False
+    if p.get('recipe') in recipes.RECIPES:         # (16 Dec 2026) the edit sets' lists and cells that replace another's: shown, not stopping
+        p['issues'] = p.get('issues', []) + recipes.shop_notes(p) + recipes.table_notes(p)
     p['info'] = recipes.info(p.get('recipe'))
     if p.get('output_dir') and p.get('output_name'):
         prefix = os.path.join(p['output_dir'], p['output_name'])
