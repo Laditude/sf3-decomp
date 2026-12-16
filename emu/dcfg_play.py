@@ -13,7 +13,7 @@ battle: the owner's real Scenario 3 save (default Ch1 SFORCE33_07, a battle) Con
    AI row's Custom is Standard's flags and bit 3 of 0x1FF; All Stats moves the five percent rows and stores nothing of its own);
    the options left; the game saved from the battle map's menu (Save over the file: the all-in-one's memory is full with the
    owner's file), a power cycle (the memory out of the core, a new core) and Continue: the bytes as set; the options opened again
-   on the Difficulty page (a screenshot) and left: nothing written.
+   on the Difficulty page (a screenshot, then one with the cursor on each row: its help line at the top) and left: nothing written.
 set: from STATE (a state of emu/sync_run.py's run of the Synchronology, saved at a switch): confirm tapped, and every 300 frames
    Saturn B then Start, until Start opens the options (the player has control in a field); the same changes; the options left;
    OUT/set.state and OUT/set.json (the five bytes, the flags, the campaign's bank).
@@ -208,6 +208,9 @@ def phase_battle(a, x018, swap):
             via_menu(r)
             r.run(120); r.tap(D.BUT['L'], 60); r.run(60); r.shot('b2_difficulty_reloaded')
             check(five(r) == got, f'b2: the Difficulty page opened: nothing written ({fmt(five(r))})')
+            for k in range(1, len(ROWS)):               # (each row's help line at the top: a screenshot each, b2_row_NN)
+                r.tap('DOWN', 14); r.run(20); r.shot(f'b2_row_{k:02d}_{ROWS[k]}')
+            check(five(r) == got, f'b2: the cursor down the page\'s rows: nothing written ({fmt(five(r))})')
             leave(r)
             check(five(r) == got, f'b2: the options left: nothing written ({fmt(five(r))})')
     r.close()
