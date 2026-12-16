@@ -139,11 +139,18 @@ def find_cfg(x018, base=0x06088000):
     return hits[0] if len(hits) == 1 else 0x06089D50
 
 
-def master_index(r, x018):
-    """(ag2a) page 2's master row, counted from 0: the page's last row, or the one before it when the Difficulty row shows
-    (x018_options leaves Difficulty out while 0x060214D1, X032's cleared-save byte, is clear)"""
+def master_index(r, x018, cue):
+    """(ag2a) page 2's master row, counted from 0: the page's last row, or the one before it when the Difficulty row shows. It
+    shows when 0x060214D1 (X032's cleared-save byte) is set, or always with DIFFICULTY_ALWAYS (Difficulty Always Available, on in
+    the Definitive): the build record next to the image says"""
     n2 = r.h.read(find_cfg(x018), 4)[1]
-    return n2 - 2 if r.h.read(0x060214D1, 1)[0] else n2 - 1
+    try:
+        import json
+        rec = json.load(open(os.path.splitext(cue)[0] + '.sf3sync.json', encoding='utf-8'))
+        always = any(str(x).split('=')[0] == 'DIFFICULTY_ALWAYS' for x in rec.get('switches') or [])
+    except (OSError, ValueError):
+        always = False
+    return n2 - 2 if (always or r.h.read(0x060214D1, 1)[0]) else n2 - 1
 
 
 def close_options(r):
@@ -189,7 +196,7 @@ def page_phase(a, x018, files, scene):
     check(up is not None, 'page 2: the options open again')
     r.run(120)
     r.tap(BUT['R'], 60); r.run(60); r.shot('page2')
-    mi = master_index(r, x018)                      # (ag2a) not the last row when Difficulty shows; DOWN past the last opens the sound test
+    mi = master_index(r, x018, a.cue)                      # (ag2a) not the last row when Difficulty shows; DOWN past the last opens the sound test
     for _ in range(mi): r.tap('DOWN', 6)
     r.run(10); r.shot('page2_master')
     r.tap('LEFT', 14); r.run(30); r.shot('page2_master_off')
@@ -200,10 +207,12 @@ def page_phase(a, x018, files, scene):
     return base
 
 
-def trial(a, files, state, tag, frames, hold=(), seq=None, pad2=None, watch=None, debug=1):
+def trial(a, files, state, tag, frames, hold=(), seq=None, pad2=None, watch=None, debug=1, poke=None):
     r = Run(a.cue, a.out, tag, files)
     r.h.load_state(state); r.run(60)
     poke_debug(r, debug)
+    for at, v in (poke or {}).items():              # (ag2a) SYNTHETIC: the flag bytes the page phase saw the menu write
+        r.h.write(FLAGS + at, bytes([v]))
     res = ai_run(r, frames, hold, seq, pad2, watch)
     out = dict(units=units(r), active=active_unit(r), paused=r.h.read(PAUSED, 1)[0], f12e=(r.h.read(FLAGS + 0x25, 1)[0] >> 6) & 1,
                flags=dkb(r), dbg=r.h.read(DEBUG, 1)[0], res=res)
@@ -214,12 +223,19 @@ def trial(a, files, state, tag, frames, hold=(), seq=None, pad2=None, watch=None
 
 def battle_phase(a, files, base):
     say('--- battle: each hotkey On (the default), its row Off, and the master Off, the same input; the debug byte SYNTHETIC (a poke)')
-    st = {'on': base, 'row': a.out + '/rows_off.state', 'master': a.out + '/master_off.state'}
+    # (ag2a, 16 Dec 2026) every trial starts from the same move-phase state (base). The menu-made states (rows_off, master_off) are
+    # not used here: after the options close, the driver's confirm taps open a unit's status page there, where no hotkey acts, so
+    # "nothing fell" proved nothing. Instead the bytes the page phase saw the menu write are poked into base (SYNTHETIC, values the
+    # game's own menu produces): rows Off = 0x3C 0x55, 0x2F 0x55, 0x3B bits 2-5 0101; master Off = 0x3B bits 0-1 01.
+    st = {'on': base, 'row': base, 'master': base}
+    pk = {'on': None, 'row': {0x3C: 0x55, 0x2F: 0x55, 0x3B: 0x14}, 'master': {0x3B: 0x01}}
+    say('   SYNTHETIC: the "row" trials poke 0x3C = 0x55, 0x2F = 0x55, 0x3B = 0x14 (every row Off); the "master" trials 0x3B = 0x01 '
+        '(the master Off): the values the menu wrote in the page phase')
     n = a.frames
     r0 = trial(a, files, base, 'ref', n, (), debug=1)
     say(f'no button held (reference): monsters alive, characters alive {r0["units"]}')
     for key, btn, what in (('win', 'Z', 'Instant Win'), ('defeat', 'Y', 'Instant Defeat'), ('target', 'X', 'Kill Target'), ('active', 'START', 'Kill Active Unit')):
-        res = {k: trial(a, files, s, f'{key}_{k}', n, (btn,)) for k, s in st.items()}
+        res = {k: trial(a, files, s, f'{key}_{k}', n, (btn,), poke=pk[k]) for k, s in st.items()}
         say(f'{what} ({btn} held): ' + '; '.join(f'{k}: monsters/characters alive {v["units"]}, active {v["active"]:#x}' for k, v in res.items()))
         on, row, mas = res['on'], res['row'], res['master']
         if key == 'win':
@@ -236,13 +252,13 @@ def battle_phase(a, files, base):
     check(s['units'] == r0['units'] or s['units'][0] > 0, f'a staggered X + Y + Z press (Z at 10, Y at 13, X at 16, three frames apart): no kill fires: monsters alive {s["units"][0]}, characters {s["units"][1]} (reference {r0["units"]})')
     # the pause: the three together
     for k, sp in list(st.items()):                  # (ag2a) a copy: the loop adds keys
-        p = trial(a, files, sp, f'pause_{k}', 120, seq=[(0, ()), (30, ('X', 'Y', 'Z')), (60, ())])
+        p = trial(a, files, sp, f'pause_{k}', 120, seq=[(0, ()), (30, ('X', 'Y', 'Z')), (60, ())], poke=pk[k])
         say(f'X + Y + Z held 30 frames, {k}: pause byte {p["paused"]}')
         st[k + '_p'] = p['paused']
     check(st['on_p'] == 1 and st['row_p'] == 0 and st['master_p'] == 0, f'the pause (X + Y + Z): On {st["on_p"]}; row Off {st["row_p"]}; master Off {st["master_p"]}')
     # Control Enemies: pad 2 Start taps through the combat scenes: flag 0x12E toggled
     def f12e(r, f): return (r.h.read(FLAGS + 0x25, 1)[0] >> 6) & 1
-    c = {k: trial(a, files, sp, f'control_{k}', n, (), pad2=(15, 4), watch=f12e) for k, sp in (('on', base), ('row', st['row']), ('master', st['master']))}
+    c = {k: trial(a, files, base, f'control_{k}', n, (), pad2=(15, 4), watch=f12e, poke=pk[k]) for k in ('on', 'row', 'master')}
     ch = {k: len(set(v['res'])) for k, v in c.items()}
     check(ch['on'] > 1 and ch['row'] == 1 and ch['master'] == 1, f'Control Enemies (pad 2 Start tapped every 15 frames): flag 0x12E values seen On {sorted(set(c["on"]["res"]))}, row Off {sorted(set(c["row"]["res"]))}, master Off {sorted(set(c["master"]["res"]))}')
 
