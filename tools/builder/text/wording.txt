@@ -141,7 +141,7 @@ game.options.dc_agi.value.6	+10%
 game.options.dc_agi.value.7	+20%
 game.options.dc_agi.value.8	+30%
 game.options.dc_agi.value.9	+40%
-game.options.dc_ai.help	Enemy AI. Custom: the rows below.
+game.options.dc_ai.help	Enemy AI. Custom: rows below.
 game.options.dc_ai.label	AI
 game.options.dc_ai.value.0	Standard
 game.options.dc_ai.value.1	Hard
@@ -151,7 +151,7 @@ game.options.dc_ai.value.4	Custom
 game.options.dc_all.help	HP, MP, Atk, Def, Agi by 10%.
 game.options.dc_all.label	All Stats
 game.options.dc_all.value.0	-10%
-game.options.dc_all.value.1	Left / Right
+game.options.dc_all.value.1	Left/Right
 game.options.dc_all.value.2	+10%
 game.options.dc_atk.help	Enemy attack (Custom only).
 game.options.dc_atk.label	Attack
@@ -207,7 +207,7 @@ game.options.dc_hp.value.6	+10%
 game.options.dc_hp.value.7	+20%
 game.options.dc_hp.value.8	+30%
 game.options.dc_hp.value.9	+40%
-game.options.dc_hpreg.help	Enemy HP per turn (Custom only).
+game.options.dc_hpreg.help	Enemy HP/turn (Custom only).
 game.options.dc_hpreg.label	HP Regen
 game.options.dc_hpreg.value.0	0
 game.options.dc_hpreg.value.1	+1
@@ -259,7 +259,7 @@ game.options.dc_mp.value.6	+10%
 game.options.dc_mp.value.7	+20%
 game.options.dc_mp.value.8	+30%
 game.options.dc_mp.value.9	+40%
-game.options.dc_mpreg.help	Enemy MP per turn (Custom only).
+game.options.dc_mpreg.help	Enemy MP/turn (Custom only).
 game.options.dc_mpreg.label	MP Regen
 game.options.dc_mpreg.value.0	0
 game.options.dc_mpreg.value.1	+1
