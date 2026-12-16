@@ -8973,6 +8973,17 @@ The owner's R7 report: Frank, pushed into Flagard's HQ door (S1 row 113, X1RINO)
   B beside the HQ's exit cell (15, 41) (Frank's box cell (16, 41) and 3 more) -> marker 0x10000, the HQ (116) loads; cells
   walled off from the exit do not; no input -> nothing. B on house door 1's own cell (29, 16) facing away (word 0 = 1 there
   every frame) -> marker over the id, the house (114, entry 9) loads; no input -> nothing.
-- **Left as it was (a question for the lead):** inside `x008_door_go`'s walk (50 frames at most, after B) word 0 is still cleared
-  each frame so the walk can see the door's own id; a scene id written during those frames is lost, and after the walk a person
-  in front of the leader clears word 0 too.
+- **During the walk (16 Dec 2026, df2, branch door-b-walk; the lead's choice, df1's Q1 option A).** Until then, inside
+  `x008_door_go`'s walk (50 frames at most, after B) word 0 was cleared before each frame so the walk could see the door's id
+  noted that frame, and a scene id written during the walk was lost; after the walk a person in front of the leader cleared
+  word 0 too. Now:
+  - `x008_walk`, while the walk steers it (word 8 bit 31), puts the id of the type 2 cell `x008_region_note` noted this frame
+    (`noted == 2`, the same test as for the marker) into word 8's bits 16-19. The steering reads word 8's bits 0-15 only; no
+    other code reads word 8 (`x008_field` clears it).
+  - `x008_door_go`, after each frame: a nonzero word 0 other than that id is a scene's. The walk ends there, word 0 is kept and
+    `x008_field` hands it to `x008_region2`, as in the original.
+  - The clear after the walk (`!r[1] && x008_door_talks()`) applies only to the cell's id.
+  - Why the id comes from `x008_walk` and not from the cell under the leader's object: while the leader moves,
+    `x008_region_note` reads the cell 8 units ahead (`v`), not the leader's own; at a cell's edge the two differ, and a door's
+    id noted ahead would read as a scene's id and end every walk at a door's edge.
+  - Switch off: X008 unchanged. DOOR_B alone: `x008_walk` +24 bytes (2,004 -> 2,028), `x008_field` +4 (2,444 -> 2,448).
