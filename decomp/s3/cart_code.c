@@ -78,6 +78,12 @@ CART_FN s32 bt_hit(s32 scen, s32 kind, s32 mon, s32 chr, s32 amount, s32 died) {
 CART_FN u8 *bt_rec(s32 scen, s32 id) { (void)scen; (void)id; return 0; }
 #endif
 
+#if OPT_FX_SHARED_HOOK
+#include "effect/fx_hook.h"      /* entry 15: fxh_cram (the shared colour hook for the effects) */
+#else
+CART_FN u32 fxh_cram(u32 src, s32 i, s32 n) { (void)i; (void)n; return src; }   /* (a build without the hook has no caller) */
+#endif
+
 #define CART_ENTRY_(name)       (u32)name,
 
 /* the header (cart_build.py writes +8, the bytes used) and the table */

@@ -155,7 +155,8 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(cart_chx_init)            /* 11: the Extended characters' header written, the state cleared if it is not this build's (char_ext.h; OPT_EXTENDED_CHARS; a stub without it) */ \
     X(cart_chx_clear)           /* 12: the Extended characters' state cleared and the header written (char_ext.h; a stub without it) */ \
     X(bt_hit)                   /* 13: a hit noted for the Bestiary Trackers (bestiary_trackers.h; OPT_BESTIARY_TRACKERS; a stub without it) */ \
-    X(bt_rec)                   /* 14: a monster's counters record, for the Bestiary's page (a stub without it) */
+    X(bt_rec)                   /* 14: a monster's counters record, for the Bestiary's page (a stub without it) */ \
+    X(fxh_cram)                 /* 15: the shared colour hook for the effects (effect/fx_hook.h; OPT_FX_SHARED_HOOK; a stub without it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };

@@ -214,6 +214,17 @@
 #define snd_C0124           CALLF(0x060C0124, s32, (void))         /* its state: 4 playing */
 #define x014_C0118          CALLF(0x060C0118, void, (void))        /* at 0x060C0000: loaded by the scene */
 
+#if OPT_FX_SHARED_HOOK && !defined(PLATFORM_PC)
+/* the shared colour hook's state (effect/fx_hook.h): the running effect's block and look, in the cartridge code block's header */
+#include "cart_map.h"
+#define FXH_SET(code)   do { if (CART_CODE_READY()) { u32 c_ = (u32)(code) & 0xFFFF; \
+                             CART_LOG(11) = ((c_ & 0x8000) || !((c_ >> 12) & 7)) ? 0 : 0x80000000u | (u32)x014_effect_slot(c_) << 8 | ((c_ >> 12) & 7); } } while (0)
+#define FXH_CLEAR()     do { if (CART_CODE_READY()) CART_LOG(11) = 0; } while (0)
+#else
+#define FXH_SET(code)   ((void)0)
+#define FXH_CLEAR()     ((void)0)
+#endif
+
 /* the effect section loaded at 0x06048D00 (x014_effect_load) */
 #define effect_entry        CALLF(0x06048D00, s32, (void))
 #define effect_cleanup      CALLF(0x06048D18, void, (void))
@@ -1135,6 +1146,7 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     x014_debug_load(0, 5);
     if (GS[0xFA])                                          /* Voice on: the voice module */
         s1st_queue_load(0x1E3, 0x060A0000);
+    FXH_CLEAR();
     x014_effect_load(MEMS16(0x0609D36C));
     x014_place(1, 1);
     if (MEMS16(0x0609D148) == 0x60 && MEM8(0x0609D0DC))
@@ -1642,8 +1654,10 @@ ORIG(0x0608B0F4) void x014_cmd_effect_end(void)
 ORIG(0x0608B108) s32 x014_effect_run(void)
 {
     s32 id = MEMS16(0x0609D36C);
-    if (id != -1)
+    if (id != -1) {
+        FXH_SET(id);
         id = effect_entry();
+    }
     return id;
 }
 
@@ -1661,6 +1675,7 @@ ORIG(0x0608B128) void x014_effect_end(void)
     if (MEMS16(0x0609D36C) == -1)
         return;
     MEM16(0x0609D36C) = -1;
+    FXH_CLEAR();
     effect_cleanup();
     MEM32(0x0609D1B0) = -1;
     MEM32(0x0609D1B4) = -1;
