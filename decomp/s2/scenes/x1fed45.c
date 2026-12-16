@@ -1218,6 +1218,12 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   f_0605E318(1,1);
+  } else {
+    /* the card's end clears flags 0x113 (X006: the map not drawn) and 0x10F (X005: no objects drawn) (lib_town3.c
+     * sc_title_card), and X002's flag-0x119 path again: neither runs here, so they are cleared as the card would (the
+     * next scene drawn from its start; the Beetle run of 16 Dec saw them set into scene 96 for 391 frames) */
+    x002_flag_clear(0x113);
+    x002_flag_clear(0x10f);
   }
   (*(volatile u16 *)0x060FFDA0) = 0x2024;
   x002_prefetch_exit(2);
