@@ -59,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods', 'starts_off'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods', 'starts_off', 'pc_only'}
 LINKS = SLOTS + ('patch', 'jp-original')      # what a mod's (or a choice's) needs_linked can name: a disc, the translation patch folder, or an original Japanese disc (jpfont.find_japanese_disc, 10 Dec 2026)
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (14 Dec 2026, round 102 SH4) what a Builder setting can give an Extension's auto rule ("given"): on whenever the setting is given
@@ -436,6 +436,8 @@ def load():
             problems.append(f'{m["_file"]}: with_extension names {w}, which is not an Extension with an "adds" rule')
         elif w and not m['framework']:
             problems.append(f'{m["_file"]}: with_extension is for a Framework item (Core > Framework)')
+        if m.get('pc_only') and not wording.load().get(f'item.{m["id"]}.pc_only_why'):
+            problems.append(f'{m["_file"]}: pc_only needs its reason for the Saturn\'s cards, item.{m["id"]}.pc_only_why in wording.xlsx')
     if opts is not None:                    # a switch no C tests changes nothing
         idx = option_tests()
         for m in items.values():
@@ -671,6 +673,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('cart_only: true or false, on a mod ("4MB only": it works only with the 4 MB RAM cartridge, and does nothing without one)')
     if 'cart_safe_without' in m and (not is_mod or not isinstance(m['cart_safe_without'], bool) or not m.get('cart_only')):
         e.append('cart_safe_without: true or false, on a cart_only mod (6 Dec 2026: it only does nothing without the cartridge, so the plan warns; without this a cart_only mod is refused on the no-cartridge target)')
+    if 'pc_only' in m and (not is_mod or not isinstance(m['pc_only'], bool)):
+        e.append('pc_only: true or false, on a mod (16 Dec 2026, BT1: offered on the PC\'s cards only; a Saturn plan lists it as unavailable with its reason, item.<id>.pc_only_why)')
     if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
         e.append('default: true or false, on a template')
     if 'standalone_of' in m and (not is_template(m) or not isinstance(m['standalone_of'], str) or len(m.get('scenarios') or ()) != 1):
@@ -753,7 +757,7 @@ def normalise(m, fpath, user=False):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
-    m.setdefault('multi_campaign', False); m.setdefault('cart_only', False); m.setdefault('cart_safe_without', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
+    m.setdefault('multi_campaign', False); m.setdefault('pc_only', False); m.setdefault('cart_only', False); m.setdefault('cart_safe_without', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
     if m['kind'] == 'mod':
         m.setdefault('adds_characters', 0)
@@ -1757,6 +1761,14 @@ def plan(cat, sel, env):
     save_target = sel.get('save_target') if sel.get('save_target') in save_targets else (
         template['save_target'] if template['save_target'] in save_targets else save_targets[0])
     unavailable = unavailable_for(cat, template)
+    # (16 Dec 2026, the owner's BT1: "Make trackers PC exclusive for now") a pc_only mod is offered on the PC's cards only: a Saturn plan
+    # (env 'platform' 'saturn': server.make_plan, which the page's Saturn cards, build.py and fitcheck use) lists it as unavailable with its
+    # reason. The PC's plans (pcapp: catalog.plan, or make_plan inside a PC hook) don't say 'saturn', so it is offered there
+    saturn = env.get('platform') == 'saturn'
+    if saturn and template['accepts'] != 'none':
+        for i, m in cat.items.items():
+            if m['kind'] == 'mod' and m.get('pc_only') and i not in unavailable and i not in template['includes']:
+                unavailable[i] = wording.t(f'item.{i}.pc_only_why')
     linked = linked_set(env)
     not_linked = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m.get('needs_linked') and m['needs_linked'] not in linked]
     core = core_for(cat, template, unavailable, linked)
@@ -1998,14 +2010,16 @@ def plan(cat, sel, env):
                 wording.t('msg.plan.storage_group', group=wording.t(f'item.storage-extension.setting.{g}.label'),
                           bytes=format(KEEP_FIELDS[g][1], ','), mods=_names([{'name': n} for n in who]) if who else wording.t('msg.plan.storage_picked'))
                 for g, who in kept.items()), bytes=format(storage_bytes(kept), ',')) + ' ' + sv['note']
-        if sv['value'] > X032_BUFFER and 'bestiary-trackers' in onset:       # (8 Dec 2026, fu3) the Trackers' block takes the all-in-one past the buffer: not buildable
+        # (16 Dec 2026, BT1) on the PC the Trackers' block is not held to X032's buffer: the save and the code go wherever works there
+        in_buffer = sv['value'] - (BESTIARY_BLOCK if 'bestiary-trackers' in onset and not saturn else 0)
+        if sv['value'] > X032_BUFFER and 'bestiary-trackers' in onset and saturn:       # (8 Dec 2026, fu3) the Trackers' block takes the all-in-one past the buffer: not buildable
             issues.append({'level': 'bad', 'item': 'bestiary-trackers',
                            'tech': f'bestiary trackers: unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
                            'text': wording.t('msg.plan.trackers_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
-        elif sv['value'] > X032_BUFFER:
+        elif in_buffer > X032_BUFFER:
             issues.append({'level': 'warn', 'item': 'storage-extension' if kept else 'unified-save',
-                           'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
-                           'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
+                           'tech': f'unified save {in_buffer} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
+                           'text': wording.t('msg.plan.storage_buffer', bytes=format(in_buffer, ','), room=format(X032_BUFFER, ','))})
     opts_on = build_switches(cat, template, on, settings, sel.get('config_values'))
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
