@@ -452,7 +452,7 @@ Built (stage b, `OPT_SAVE_UNIFIED`, `decomp/include/save_unified.h`; the model a
 | +0x0004 | 4 | the byte sum from +8 (X032; the Special Battle saves: the Definitive's own sum, below) |
 | +0x0008 | 4 | the word: S1 0xF310, S2 0xF321, S3 0xF331, the PD's Special Battle game 0xF332 |
 | +0x000C | 0x1A0 | the game state |
-| +0x01AC | 0x200 | the event flags (bytes 0-0x1D: the force nibbles of characters 0-59) |
+| +0x01AC | 0x200 | the event flags (bytes 0-0x1D: the force nibbles of characters 0-59; (16 Dec 2026) bytes 0x1FB-0x1FF, at +0x03A7-+0x03AB, with Difficulty Config: its page's values, below) |
 | +0x03AC | 0x100 | the depot (0x060311A0) |
 | +0x04AC | 0x100 | the deals (0x06030DF0) |
 | +0x05AC | 0x6EA | the friendship (1,770 pairs) |
@@ -464,6 +464,8 @@ Built (stage b, `OPT_SAVE_UNIFIED`, `decomp/include/save_unified.h`; the model a
 | +0x497A | 3 x 14 | the heroes' names (characters 0, 7, 20: the only names a player gives, `x032_names_new_game`) |
 | +0x49A4 | 24 | the place's name (24 Nov 2026, format 2; round 19, 3): the save's scene in its own scenario's names, ASCII, 0-ended (`su_place`: the active bank's from its bank file, else the text's message `BANK_PLACE_MSG` + scene) |
 | +0x49BC | | the build's blocks, each {id, version, u16 size} + data: the storage block (stage h), the continuation record (§11.1.2, stage g; id 3), the campaign block (the Synchronology: id 2, built 25 Nov 2026, §11.1.4), the Skill Tree's block (id 4, version 1, u16 540: the 60 characters' 9 bytes, the last block, content byte +16 bit 0; Skill Tree phase 2, 6 Dec 2026; ENGINE_NOTES "The Skill Tree's state"), a content mod's block |
+
+**Difficulty Config's bytes (16 Dec 2026, dfc1; `OPT_DIFFICULTY_CONFIG`, `config_page.h` `CFG_FB_DC1`-`5`).** The options' Difficulty page keeps its values in event flag bytes 0x1FB-0x1FF (save +0x03A7-+0x03AB), saved and loaded with the flags as they are: 0x1FB HP (bits 0-3) and MP (4-7), 0x1FC Attack and Defence, 0x1FD Agility and Luck, 0x1FE Move (0-3) and HP Regen (4-6), 0x1FF MP Regen (0-2) and Custom (bit 3; the AI row's Custom, the four other choices being flags 0x11C / 0x11D). A percent or points field holds its slider position XOR the default (5), a regen field its points, so a save made before (all zero there) reads as no change. No original scenario reads or writes those flags (the proof: `ENGINE_NOTES.md`, "Difficulty Config"). Not in the global file's options block (the owner's DC1 A: the settings stay with the save); the carry-overs (S1 -> S2: flags 0x380-0x7FF; S2 -> S3: 0x000-0x09F and 0x100-0xBFF) don't copy them, so a carried new game starts at the defaults. In the unified save's campaign block (id 2) the story copies keep their 384 bytes; with the switch their last five stay zero (`SCENARIO_BANKS.md` 7.2).
 
 **18,876 bytes, 326 internal-memory blocks** (S3's original 24,344, 421; 18,852 before the place name). The first 0x35D8 bytes are S3's layout as it
 is, so X002 still writes and reads them verbatim and the list reads the game state where it always did.
