@@ -2,7 +2,7 @@
   "format": 2,
   "id": "bestiary-trackers",
   "kind": "mod",
-  "status": "available",
+  "status": "planned",
   "order": 70,
   "applies_to": [
     "S1",
@@ -30,5 +30,5 @@
     "S3"
   ],
   "x-built": "8 Dec 2026 (fu3, branch bestiary-trackers): engine switch BESTIARY_TRACKERS (decomp/include/options.h, bestiary_trackers.h; in no preset; brings CART_CODE for the cartridge's set-up). Four counters a listed monster type and scenario (BT5 A): Damage Dealt (by the force, BT1 b), Damage Taken (from the type), Defeated, and Losses (a bit for each of characters 0-59), 14 bytes a record, 339 records (S3 112, S1 106, S2 121; the Premium Disc has no Bestiary), in the cartridge map's CART_BT range (0x227F0800, 4,754 bytes). Noted in X013's x013_snap_hp_add (every attack, counter, Cleave and spell hit), overkill included (BT2); only a force member (a character with a force nibble, on the player's side) against an enemy monster counts; Damage stops at 9,999, Defeated at 999 (BT4 a). The unified save carries it as block 5 (4,750 bytes with its head; mark content bit 2), cleared in a new game and by a file without it, carried over from one scenario to the next. Shown on the right half of the Bestiary record's STATUS page (Damage Dealt, Damage Taken, Defeated, Losses with the names that fit and +n more, BT3 A).",
-  "x-open": "The save: the block's 4,750 bytes make the all-in-one's save (21,528 bytes with the campaign block, the builder's plan on main 44d68b07) 26,278 and over X032's save buffer (25,368 bytes, SAVE_FORMAT.md 11.5), so the builder refuses the item there until the buffer is moved to the cartridge (a separate item; question to the owner). Single-scenario builds fit (definitive-s3: 23,626 bytes). 16 Dec 2026 (ag2b, the R7 merge): default_off, so the item is off until ticked (as a Quality of life item it would be on in every template, and refuse the all-in-one's build). Real hardware with the cartridge is unproven."
+  "x-open": "Kept planned (the lead, 16 Dec 2026, BT-SHIP A, at the R7 merge): the code is merged but the builder does not offer the item yet. The reason: with the Trackers the save is 26,278 bytes in the all-in-one templates (Definitive, Enhanced, Base Edition), and the file menu (X032) has a 25,368-byte save buffer, so the save does not fit; the Standalone templates, where it would fit (23,626 bytes), cannot be built yet. default_off: true as well, so that when it is offered it is off until ticked. Real hardware with the cartridge is unproven."
 }
