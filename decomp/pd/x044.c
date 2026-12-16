@@ -30,6 +30,7 @@
  * options, the helpers on chosen arguments; without the flag the same C builds for the PD Standalone (S3's places). */
 #include "sf3.h"
 #include "pd.h"
+#include "widescreen.h"    /* the PC's widescreen: the window widened by its pad (WIDE_WIN_X0, WIDE_PAD) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code (as x022.c) */
 
@@ -331,7 +332,7 @@ ORIG(0x060780A4) void x044_viewer(void)
     }
     TEX_SLOT = s1st_handle_layout(100, 0xE00, 64, 3, 0, 32);
     x003_export0(0);
-    s1st_E5EC(0, 0, (s16)(SGL_W - 1), (s16)(SGL_H - 1), 0x7FFF, SGL_W >> 1, SGL_H >> 1);
+    s1st_E5EC(WIDE_WIN_X0, 0, (s16)(SGL_W - 1 + WIDE_PAD), (s16)(SGL_H - 1), 0x7FFF, SGL_W >> 1, SGL_H >> 1);   /* the PC: + its pad */
     s1st_C7D4(10);
     s1st_E6BC(5);
     s1st_CCF0(0xE38);

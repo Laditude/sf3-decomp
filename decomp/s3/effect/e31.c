@@ -106,13 +106,13 @@ ORIG(0x0604B1BC) void e31_glow_init(void)
     c[4] = 0;
     c[5] = 0;
     c[14] = -1;
-    c[6] = -0xA0;
+    c[6] = WIDE_FX_X0;
     c[7] = -120;
-    c[8] = 0x9F;
+    c[8] = WIDE_FX_X1;
     c[9] = -120;
-    c[10] = 0x9F;
+    c[10] = WIDE_FX_X1;
     c[11] = 119;
-    c[12] = -0xA0;
+    c[12] = WIDE_FX_X0;
     c[13] = 119;
     s1st_hook_set((u32)c);
     E31_GLOW_TEX = ef_handle_new();
@@ -186,10 +186,10 @@ ORIG(0x0604B488) void e31_glow_draw(void)
     sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
     sgl_project_hi(pt, scr);
     s1st_15650();
-    if (scr[0] < -0xA0)
-        scr[0] = -0xA0;
-    else if (scr[0] > 0x9F)
-        scr[0] = 0xA0;
+    if (scr[0] < WIDE_FX_X0)                 /* the PC: the wide edges (widescreen.h) */
+        scr[0] = WIDE_FX_X0;
+    else if (scr[0] > WIDE_FX_X1)
+        scr[0] = WIDE_FX_X1 + 1;
     if (scr[1] < -100)
         scr[1] = -100;
     else if (scr[1] > 99)
@@ -208,9 +208,9 @@ ORIG(0x0604B488) void e31_glow_draw(void)
             y = scr[1];
             c[6] = x;
             c[7] = y;
-            c[8] = x + xo;
+            c[8] = x + WIDE_FX_REACH(x, xo);
             c[9] = y;
-            c[10] = x + xo;
+            c[10] = x + WIDE_FX_REACH(x, xo);
             c[11] = y + yo;
             c[12] = x;
             c[13] = y + yo;

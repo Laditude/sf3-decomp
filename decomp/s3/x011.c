@@ -23,6 +23,7 @@
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
 #include "damage_estimate.h" /* OPT_DAMAGE_ESTIMATE: the section X007 asks for on side 1's HP bar (de_paint) */
 #include "double_press.h" /* OPT_DOUBLE_PRESS_SELECT: dp_hit, the four-icon menus' double press */
+#include "widescreen.h"   /* the PC's widescreen (W1): the status and land effect windows at the wide corners (WIDE_LEFT, WIDE_RIGHT) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -1017,10 +1018,10 @@ ORIG(0x06069B60) s32 x011_status(s32 unit, s32 side)
     *(s16 *)(S + 0xE6) = w;
     if (sd == 0) {
         dx = -14;
-        *(u32 *)S = x003_window_new(0x126 - w / 2, 39, w, 34, 0);
+        *(u32 *)S = x003_window_new(WIDE_RIGHT(0x126 - w / 2), 39, w, 34, 0);     /* (W1: the PC's out by its pad) */
     } else if (sd == 1) {
         dx = 14;
-        *(u32 *)S = x003_window_new(w / 2 + 10, 0xC9, w, 34, 0);
+        *(u32 *)S = x003_window_new(WIDE_LEFT(w / 2 + 10), 0xC9, w, 34, 0);
     }
     s1st_decompress(0x0606C090, 0x060BAD00);
     x011_bar_label(*(u32 *)S, (s32 *)(S + 0x3C), 0);
@@ -1039,7 +1040,7 @@ ORIG(0x06069B60) s32 x011_status(s32 unit, s32 side)
     }
     x011_readout(sd);
     x011_status_icons(sd);
-    if (sd == 0) x011_land_open(unit, dx + 0x134 - w - 27, 39);
+    if (sd == 0) x011_land_open(unit, WIDE_RIGHT(dx + 0x134 - w - 27), 39);
     return 0;
 }
 

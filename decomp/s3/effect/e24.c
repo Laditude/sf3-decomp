@@ -110,13 +110,13 @@ ORIG(0x0604B1BC) s32 e24_screen_init(void)
     r[4] = 0;
     r[5] = 0;
     r[14] = -1;
-    r[6] = -0xA0;
+    r[6] = WIDE_FX_X0;
     r[7] = -120;
-    r[8] = 0x9F;
+    r[8] = WIDE_FX_X1;
     r[9] = -120;
-    r[10] = 0x9F;
+    r[10] = WIDE_FX_X1;
     r[11] = 119;
-    r[12] = -0xA0;
+    r[12] = WIDE_FX_X0;
     r[13] = 119;
     s1st_hook_set((u32)r);
     E24_TEX = ef_handle_new();
@@ -178,10 +178,10 @@ ORIG(0x0604B398) void e24_flash(void)
     sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
     sgl_project_hi(E24_P, buf);
     s1st_15650();
-    if (buf[0] < -0xA0)
-        buf[0] = -0xA0;
-    else if (buf[0] > 0x9F)
-        buf[0] = 0xA0;
+    if (buf[0] < WIDE_FX_X0)                 /* the PC: the wide edges (widescreen.h) */
+        buf[0] = WIDE_FX_X0;
+    else if (buf[0] > WIDE_FX_X1)
+        buf[0] = WIDE_FX_X1 + 1;
     if (buf[1] < -100)
         buf[1] = -100;
     else if (buf[1] > 99)
@@ -202,9 +202,9 @@ ORIG(0x0604B398) void e24_flash(void)
             y0 = buf[1];
             r[6] = x0;
             r[7] = y0;
-            r[8] = x0 + dx;
+            r[8] = x0 + WIDE_FX_REACH(x0, dx);
             r[9] = y0;
-            r[10] = x0 + dx;
+            r[10] = x0 + WIDE_FX_REACH(x0, dx);
             r[11] = y0 + dy;
             r[12] = x0;
             r[13] = y0 + dy;

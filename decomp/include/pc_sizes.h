@@ -14,7 +14,11 @@
  *   sf3_pc_depot_most  (P1b A, 15 Dec 2026) the most of one item the depot and the deals keep (PC_DEPOT_MOST; 9 to 99, below 9 = 9, the
  *                   Saturn's): an item with row flag 0x80 keeps 99 whatever it is. The program's play default is 99, the Base editions'
  *                   9 (SF3PC p0/src/game_abi.cpp, main.cpp). Named sf3_pc_* as the platform's other run-time variables (SF3PC m3's
- *                   host-variable names) */
+ *                   host-variable names)
+ *   sf3_pc_wide_pad (W0 A, 16 Dec 2026: the PC's widescreen, decomp/include/widescreen.h) the dots the wide picture adds on each side
+ *                   of the 4:3 screen: 0 = 4:3 (and the exact mode), 53 = 16:9, 120 = 21:9 (W = 320 x aspect / (4/3), pad = (W - 320)
+ *                   / 2); 0 to 120, above 120 = 120. Read at each use (pc_wide_pad_now): SGL's window takes it at the next window
+ *                   set-up (a scene's start), the effects at their start, the corner boxes as they open */
 #ifndef PC_SIZES_H
 #define PC_SIZES_H
 
@@ -110,6 +114,15 @@ extern u32 pc_objects;
 extern u32 pc_view_blocks;
 extern u32 pc_fx_slots_own;
 extern u32 sf3_pc_depot_most;
+extern u32 sf3_pc_wide_pad;
+
+/* (W0 A) the widescreen's dots on each side of the 4:3 screen: 0 (4:3) to PC_WIDE_PAD_MAX (21:9) */
+#define PC_WIDE_PAD_MAX     120
+static inline s32 pc_wide_pad_now(void)
+{
+    u32 n = sf3_pc_wide_pad;
+    return n > PC_WIDE_PAD_MAX ? PC_WIDE_PAD_MAX : (s32)n;
+}
 
 /* (P1b A) the most of one item without row flag 0x80 in the depot and the deals: 9 (the Saturn's) to 99 */
 static inline s32 pc_depot_most_now(void)

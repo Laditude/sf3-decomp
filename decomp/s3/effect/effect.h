@@ -9,6 +9,7 @@
 #ifndef EFFECT_H
 #define EFFECT_H
 #include "sf3.h"
+#include "widescreen.h"    /* the PC's widescreen: the full-screen polygons (WIDE_FX_X0, WIDE_FX_X1) and the glows' reach */
 
 #define F32(p, o)           (*(s32 *)((u8 *)(p) + (o)))
 #define F16(p, o)           (*(s16 *)((u8 *)(p) + (o)))

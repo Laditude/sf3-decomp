@@ -1052,8 +1052,10 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     MEM16(0x0609D140) = 4;
     MEM32(0x0609D144) = (u32)x014_stage_of(MEMS16(GS + 0x1A));
     anim0 = MEMS16(0x0609D148);
-    s1st_E5EC(0, 44, (s16)(MEMS16(0x060FFC80) - 1), (s16)(MEMS16(0x060FFC82) - 45), 0x7FFF, MEM16(0x060FFC80) >> 1,
-              MEM16(0x060FFC82) >> 1);
+    /* the window from the TV mode's size: (0, 44) to (W - 1, H - 45), the centre (W / 2, H / 2); the PC's widened by its pad
+     * on both sides (widescreen.h WIDE_WIN_X0, WIDE_PAD) */
+    s1st_E5EC(WIDE_WIN_X0, 44, (s16)(MEMS16(0x060FFC80) - 1 + WIDE_PAD), (s16)(MEMS16(0x060FFC82) - 45), 0x7FFF,
+              MEM16(0x060FFC80) >> 1, MEM16(0x060FFC82) >> 1);
     s1st_CCD4(0, 44, (u16)(MEM16(0x060FFC80) - 1), (u16)(MEM16(0x060FFC82) - 45));
     s1st_CB28(1, 0x8C);
     s1st_C7D4(10);
@@ -4127,13 +4129,14 @@ ORIG(0x0608FE10) void x014_vdp2_init(void)
     MEM16(0x0609D2B8) = 15;
 }
 
-/* a falling particle (rain, snow: 24 bytes {x, y, vx, vy, depth, ground}) started again at the top */
+/* a falling particle (rain, snow: 24 bytes {x, y, vx, vy, depth, ground}) started again at the top: x -210 to 130 about the
+ * screen's centre (it drifts right), the PC's widened by its pad on both sides (widescreen.h WIDE_PAD; 64 particles all the same) */
 ORIG(0x0608FEA4) void x014_particle_new(s32 *p)
 {
     s32 r, d;
     if (!p)
         return;
-    p[0] = 0xFF2E0000 + s1st_mulfx(s1st_rand16(), 0x1540000);
+    p[0] = 0xFF2E0000 - (WIDE_PAD << 16) + s1st_mulfx(s1st_rand16(), 0x1540000 + (WIDE_PAD << 17));
     p[1] = 0xFFB00000;
     r = s1st_rand16() >> 8;
     d = (0x3E80000 - MEMS32(0x06023A20)) / 256;

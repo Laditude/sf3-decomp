@@ -11,6 +11,7 @@
  * rings on from tone bank 2 until then. */
 #include "sf3.h"
 #include "sync_emblem.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): the emblem at 4:3 with black side bars (WIDE_BARS) */
 
 /* ---- the engine ------------------------------------------------------------------------------------------------ */
 /* 1ST (each pinned at its address in the relinked builds, or reached through a jump there: emblem_build.py checks the
@@ -267,6 +268,7 @@ void emb_main(u32 bank)
     show();
 #ifdef PLATFORM_PC
     sf3_pc_emblem_show = k + 1;
+    WIDE_BARS(1);                                               /* (W2: NBG0's picture is 320 wide) */
 #endif
     if (snd) tune(t);
     t0 = FRAMES;
@@ -279,6 +281,7 @@ void emb_main(u32 bank)
     s1st_frame_wait(1);
 #ifdef PLATFORM_PC
     sf3_pc_emblem_show = 0;
+    WIDE_BARS(0);
 #endif
     for (i = 0; i < EMBLEM_PIC_COLOURS; i++) MEM16(EMBLEM_CRAM + 2 * i) = saved_cram[i];
     for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];

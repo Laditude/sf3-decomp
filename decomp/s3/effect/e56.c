@@ -64,10 +64,10 @@ ORIG(0x0604B394) void e56_glow_draw(void)
     sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
     sgl_project_hi(pt, scr);
     s1st_15650();
-    if (scr[0] < -0xA0)
-        scr[0] = -0xA0;
-    else if (scr[0] > 0x9F)
-        scr[0] = 0xA0;
+    if (scr[0] < WIDE_FX_X0)                 /* the PC: the wide edges (widescreen.h) */
+        scr[0] = WIDE_FX_X0;
+    else if (scr[0] > WIDE_FX_X1)
+        scr[0] = WIDE_FX_X1 + 1;
     if (scr[1] < -100)
         scr[1] = -100;
     else if (scr[1] > 99)
