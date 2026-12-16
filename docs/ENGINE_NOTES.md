@@ -5188,6 +5188,9 @@ as it is.
     one more read at each boot (`_CART.BIN`, 2 sectors, before the first logo; with `OPT_CART_CODE` `x002_main` reads it again, as before), and each hook is a call
     through the table into code that runs from the cartridge's cached mirror. The real-play tools read the cache's counters from a state by the header's magic: the block
     holds the magic as a constant too, so `emu/rc_cast_probe.Cart` now takes the copy whose next-data word is in the ring and whose block is at 0x22424000.
+    *Measured* (Beetle, the owner's S1 and S3 saves, the all-in-one with the owner's plan, against the item off: `Work/jobq/rcc2_img_on3.log`, `rcc2_img_off2.log`):
+    the block's read is frames 777-803 of the boot with a 639 ms seek (the file lies far from the boot files), the boot-to-title window 41 dark V-blanks longer in
+    S1's run; every repeated read was then served from the cartridge but VDP reads, the re-read skip and entries gone from the cache; no CD error screen.
     Kept as before: the same keys, entries, ring and checks (the bodies are main's lines), rcx1's fix (`rc_job_hit` writes the destination at its cached address).
     `s1st_load_cb`'s figures between its hooks (main's locals rcf, rcm, rcp, rcl, rcr, the id check) are in the header at +0x30..+0x4B (`RC_S_*`), written with the loader
     busy; `rc_job_copy` also does the hit's end that `RC_JOB_DONE` did (nothing between read it), and `rc_cb_end` writes the stream key that `RC_CB_SEEKED` wrote inside the
