@@ -421,6 +421,11 @@ static void chapter_end(const EmblemTable *t, u32 n, u32 next, volatile u8 *pend
         x002_restore(-1);
     }
     GSP[0x102] = f;
+    /* flags 0x10F and 0x113 cleared before the offer, as the games' own chapter ends have them by then (the card's end clears
+     * them): a save holds the flags, and a game loaded from one made with them set drew no map and no objects (the Beetle
+     * load of 16 Dec). The screen stays black: the scroll layers are off (SGL_BGON 0) and no scene task runs yet here */
+    x002_flag_clear(0x10F);
+    x002_flag_clear(0x113);
     sound(12);                                  /* the save offer, as flag 0x119's (x002_main) */
     s1st_fade_wait();
     s1st_callbacks_reset();
