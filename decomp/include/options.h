@@ -1705,20 +1705,6 @@
 #define OPT_SPELL_LOOKS 0
 #endif
 
-/* FX_SHARED_HOOK (fx4, 8 Dec 2026; the owner's FX1 follow-up: one hook, not one per block): the spell looks' colour labels applied
- * to every palette an effect block queues to colour RAM by ONE function in the cartridge code block (decomp/s3/effect/fx_hook.h,
- * table entry 15, fxh_cram), called from s1st_cram_queue (1ST 0x060145B4) while an effect with a look runs (X014 sets and clears
- * the state word, the code block's header +60). The blocks stay the disc's bytes (OPT_SPELL_LOOKS 0: none of the per-block
- * hooks); the look number is still bits 12-14 of the effect code, the rows fx_looks.h's (palette sites only). Cartridge-only,
- * brings OPT_CART_CODE. A measurement switch (docs/ENGINE_NOTES.md "The shared colour hook"). Off byte-identical */
-#ifndef OPT_FX_SHARED_HOOK
-#define OPT_FX_SHARED_HOOK 0
-#endif
-#if OPT_FX_SHARED_HOOK && !OPT_CART_CODE
-#undef OPT_CART_CODE
-#define OPT_CART_CODE 1
-#endif
-
 /* The cartridge code block (cart1, 6 Dec 2026; decomp/include/cart_map.h "the code block", docs/ENGINE_NOTES.md "The cartridge
  * map"): code with no room in its module, built into one file, _CART.BIN (decomp/s3/cart_code.c, tools/decomp/cart_build.py),
  * which x002_main (X002 0x0602C7E4) loads at each start into the 4 MB RAM cartridge at 0x22424000 (CART_CODE_LOAD: the
@@ -1740,6 +1726,21 @@
 #if OPT_CART_CODE_TEST && !OPT_CART_CODE
 #undef OPT_CART_CODE                  /* the block the test calls (so a build, or the codespace measurement, with this */
 #define OPT_CART_CODE 1               /* switch alone has it) */
+#endif
+
+/* FX_SHARED_HOOK (fx4, 8 Dec 2026; the owner's FX1 follow-up: one hook, not one per block): the spell looks' colour labels applied
+ * to every palette an effect block queues to colour RAM by ONE function in the cartridge code block (decomp/s3/effect/fx_hook.h,
+ * table entry 15, fxh_cram), called from s1st_cram_queue (1ST 0x060145B4) while an effect with a look runs (X014 sets and clears
+ * the state word, the code block's header +60). The blocks stay the disc's bytes (OPT_SPELL_LOOKS 0: none of the per-block
+ * hooks); the look number is still bits 12-14 of the effect code, the rows fx_looks.h's (palette sites only). Cartridge-only,
+ * brings OPT_CART_CODE. A measurement switch (docs/ENGINE_NOTES.md "The shared colour hook"). Off byte-identical. (ag2b, R7 merge: after
+ * CART_CODE's default, as the other switches that bring it: the PC check reads an implication before the default as an error) */
+#ifndef OPT_FX_SHARED_HOOK
+#define OPT_FX_SHARED_HOOK 0
+#endif
+#if OPT_FX_SHARED_HOOK && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
 #endif
 
 /* Extended spells (the Extension, docs/EXTENDED_SPELLS.md; phase 2, 6 Dec 2026, xs3): spell ids past the game's 74 (the PD's

@@ -153,6 +153,9 @@ for tid in [i for i, m in cat.items.items() if m['kind'] == 'template']:
     for i in on:
         assert all(r in on for r in cat.items[i]['requires'] if r in cat.items), (tid, i)
 if 'bestiary-trackers' in cat.items and 'hq-bestiary' in cat.items:
-    assert catalog.unmet_optional(cat, ['bestiary-trackers'], ['bestiary-trackers']) == {'bestiary-trackers': ['hq-bestiary']}
-    assert catalog.unmet_optional(cat, ['bestiary-trackers', 'hq-bestiary'], ['bestiary-trackers']) == {}
+    # (ag2b, the R7 merge: the built item needs the unified save as well, for its save block 5)
+    req = [r for r in cat.items['bestiary-trackers']['requires'] if r in cat.items]
+    assert 'hq-bestiary' in req, req
+    assert catalog.unmet_optional(cat, ['bestiary-trackers'], ['bestiary-trackers']) == {'bestiary-trackers': req}
+    assert catalog.unmet_optional(cat, ['bestiary-trackers'] + req, ['bestiary-trackers']) == {}
 print('OK')
