@@ -89,6 +89,7 @@ GUEST_CHAR_IDS = range(0, 127)  # engine character ids (registry_chars.h: 0-126;
 STORAGE_HEAD = 4                # the storage block's head in the save
 SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.h SU_BLOCKS_AT; 24 Nov 2026: + the place's name)
 CAMPAIGN_BLOCK = 2652           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
+BESTIARY_BLOCK = 4750           # the Bestiary Trackers' block (save_unified.h SU_BT_BLOCK: 4 + 339 x 14; tools/save_unified.py BLOCKS 'bestiary_trackers')
 SKILL_BLOCK = 544               # the Skill Tree's block (save_unified.h SU_SKILL_BLOCK: 4 + 540; tools/save_unified.py BLOCKS 'skill_tree')
 X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
 RENAME_ITEM = 'rename-characters'   # the hidden item behind the Characters tab (renames.py, static/js/pages/characters.js)
@@ -1988,7 +1989,7 @@ def plan(cat, sel, env):
     if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
         sv = limits['save']
         campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or base_template(template) in ('definitive', 'base-edition') else 0
-        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)
+        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0)                       + (BESTIARY_BLOCK if 'bestiary-trackers' in onset else 0)
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))
         if kept:
@@ -1997,7 +1998,11 @@ def plan(cat, sel, env):
                 wording.t('msg.plan.storage_group', group=wording.t(f'item.storage-extension.setting.{g}.label'),
                           bytes=format(KEEP_FIELDS[g][1], ','), mods=_names([{'name': n} for n in who]) if who else wording.t('msg.plan.storage_picked'))
                 for g, who in kept.items()), bytes=format(storage_bytes(kept), ',')) + ' ' + sv['note']
-        if sv['value'] > X032_BUFFER:
+        if sv['value'] > X032_BUFFER and 'bestiary-trackers' in onset:       # (8 Dec 2026, fu3) the Trackers' block takes the all-in-one past the buffer: not buildable
+            issues.append({'level': 'bad', 'item': 'bestiary-trackers',
+                           'tech': f'bestiary trackers: unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
+                           'text': wording.t('msg.plan.trackers_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
+        elif sv['value'] > X032_BUFFER:
             issues.append({'level': 'warn', 'item': 'storage-extension' if kept else 'unified-save',
                            'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
                            'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})

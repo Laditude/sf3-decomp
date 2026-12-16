@@ -1785,6 +1785,19 @@
 #define OPT_SKILL_TREE_ALL_VISIBLE 0
 #endif
 
+/* BESTIARY_TRACKERS (fu3, 8 Dec 2026; the owner's rounds 37 and 40, docs/DECISIONS.md BT1-BT5; decomp/include/bestiary_trackers.h): the HQ
+ * Bestiary's four counters a monster type, per scenario and per save: Damage Dealt (by the player's force), Damage Taken (from the type),
+ * Defeated, and Losses (the force members it defeated), noted in X013's x013_snap_hp_add, kept in the 4 MB RAM cartridge's CART_BT range
+ * and in the unified save as block 5, shown on the right half of the record's STATUS page (bestiary.c). Cartridge-only (the work RAM
+ * has no range for 4,754 bytes: docs/RAM_SLACK.md). Needs HQ_BESTIARY and SAVE_UNIFIED; brings CART_CODE. Off byte-identical. */
+#ifndef OPT_BESTIARY_TRACKERS
+#define OPT_BESTIARY_TRACKERS 0
+#endif
+#if OPT_BESTIARY_TRACKERS && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
  * 0x06058CE8), and X013 0x06086470 (x013_band_6_13): Coloured Friendships. The support markers the battle map puts on a turn
  * unit's partners keep their icon (the sword for support types 1-6, the shield for 7-13, the heart at level 4); at friendship

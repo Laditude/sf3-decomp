@@ -1320,3 +1320,11 @@ any real save (the AI-played rows stand in, SYNTHETIC); (3) the load path's char
 (4) the PD, which has no save; (5) an uncommon field no play of ours writes: a byte the coder does not keep reverts to the
 set-up's value on load (the effect is that one field of that monster, not a crash), and the sweep's "outside" column lists
 every such byte seen.
+
+## Block 5: the Bestiary Trackers (9 Dec 2026, fu3)
+After the mark, `{id 5, version 1, u16 size}` and the 4,746 bytes of the counters (14 bytes a listed monster id: S3 112, S1 106, S2 121
+ids, bestiary_ids.h), content byte bit 2 for "has the block" (as skill block 4). A file without it loads as zero counters; SU_FORMAT stays 2
+(a reader that does not know a block id skips it by its size). The file with the block is 4,750 bytes longer: the all-in-one's longest file
+then needs 26,266 bytes where X032's buffer is 25,368 (24,344 + 1,024 dead), so the builder refuses the Trackers on it. The internal memory's
+longest file is 29,548 bytes, so the buffer is the limit, not the memory.
+

@@ -24,7 +24,9 @@
  *                                         OPT_EXTENDED_CHARS it ends 80 KB lower, at 0x227DC000 (CART_RC_END)
  *   0x227DC000  80 KB   CART_CHARS        Extended characters (OPT_EXTENDED_CHARS, char_ext.h): the records of ids 61 up, their
  *                                         force nibbles and friendship points, then the character data part (the build's _CHARS.BIN)
- *   0x227F0000  64 KB   (free)            no user
+ *   0x227F0000  64 KB   (free tail)       the set-up's test cells (0x227F0000, 0x227FFFFC); 0x227F0800 is the Bestiary Trackers' (below)
+ *   0x227F0800   6 KB   CART_BT           the Bestiary Trackers' counters (OPT_BESTIARY_TRACKERS; bestiary_trackers.h: 8 + 339 x 14 =
+ *                                         4,754 B, save block 5), inside the free tail
  *
  * 0x22420000-0x2243FFFF was proven unused before this map gave it out (cart1: the cart-watch tracing core's read, write and
  * execute marks over real play on the Definitive with every cartridge switch; docs/ENGINE_NOTES.md "The cartridge map").
@@ -67,6 +69,8 @@
 #define CART_RC_END             CART_FREE_ADDR
 #endif
 #define CART_END                0x22800000
+#define CART_BT_ADDR            0x227F0800              /* the Bestiary Trackers' state, inside the free tail (above the set-up's test cell) */
+#define CART_BT_BYTES           0x1800
 
 /* who may use a range (ca3, 7 Dec 2026): the build switches that own it, space-separated. emu/cart_watch.py reads these lines as text
  * (with the range names above) and holds every range whose owners are all off in the build untouched: no read, write or run. The
@@ -81,6 +85,7 @@
 #define CART_OWNERS_CODE        "CART_CODE"
 #define CART_OWNERS_RC          "RAMCART_CACHE"
 #define CART_OWNERS_CHARS       "EXTENDED_CHARS"        /* (the read cache's, not this range's, with the switch off: emu/cart_watch.py joins them) */
+#define CART_OWNERS_BT          "BESTIARY_TRACKERS"
 #define CART_OWNERS_FREE        "RAMCART_CACHE SPECIALS_CART BANK_DIR_ON_CART CART_CODE"
 
 /* every range follows the one before, whole sectors, inside the cartridge */
@@ -94,6 +99,8 @@ _Static_assert(CART_CODE_ADDR + CART_CODE_BYTES == CART_RC_ADDR, "cart map: code
 _Static_assert(CART_RC_END <= CART_END, "cart map: the read cache past the cartridge");
 _Static_assert(CART_CHARS_ADDR + CART_CHARS_BYTES == CART_FREE_ADDR, "cart map: Extended characters / free tail");
 _Static_assert(CART_RC_ADDR < CART_CHARS_ADDR && ((CART_CHARS_ADDR | CART_CHARS_BYTES) & 0x7FF) == 0, "cart map: the characters' range off whole sectors");
+_Static_assert(CART_BT_ADDR >= CART_FREE_ADDR + 4 && CART_BT_ADDR + CART_BT_BYTES <= CART_END - 4 && (CART_BT_ADDR & 0x7FF) == 0 &&
+               (CART_BT_BYTES & 0x7FF) == 0, "cart map: the Bestiary Trackers' range: inside the free tail, off the set-up's test cells");
 _Static_assert(((CART_SPELL_ROWS_ADDR | CART_SPELL_ROWS_BYTES | CART_SKILL_STATE_ADDR | CART_SKILL_STATE_BYTES
                  | CART_SKILL_TABLE_ADDR | CART_SKILL_TABLE_BYTES | CART_BATTLE_ADDR | CART_BATTLE_BYTES
                  | CART_CODE_ADDR | CART_CODE_BYTES) & 0x7FF) == 0, "cart map: a range not on whole sectors");
@@ -146,7 +153,9 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(cart_debug_menu)          /* 9: the retail debug menu (debug_room.h; OPT_DEBUG_ROOM; X003's x003_debug_menu is the hook; a stub without it) */ \
     X(cart_turn_test)           /* 10: X013's turn-end test (cart_test.h; OPT_CART_CODE_TEST; X013 has no call without it) */ \
     X(cart_chx_init)            /* 11: the Extended characters' header written, the state cleared if it is not this build's (char_ext.h; OPT_EXTENDED_CHARS; a stub without it) */ \
-    X(cart_chx_clear)           /* 12: the Extended characters' state cleared and the header written (char_ext.h; a stub without it) */
+    X(cart_chx_clear)           /* 12: the Extended characters' state cleared and the header written (char_ext.h; a stub without it) */ \
+    X(bt_hit)                   /* 13: a hit noted for the Bestiary Trackers (bestiary_trackers.h; OPT_BESTIARY_TRACKERS; a stub without it) */ \
+    X(bt_rec)                   /* 14: a monster's counters record, for the Bestiary's page (a stub without it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };
