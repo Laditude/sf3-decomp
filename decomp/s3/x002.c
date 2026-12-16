@@ -1972,7 +1972,6 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     }
     if (OPT_EXTENDED_SPECIALS) SPEC_BLOCK_LOAD();   /* the specials block, resident from here (registry_specials.h) */
     if (OPT(CART_CODE)) CART_CODE_LOAD();           /* the cartridge code block, resident from here (cart_map.h) */
-    RC_START();                                     /* (rcc2) RAMCART_CACHE: the block loaded for it too, the read cache started (cart_map.h) */
 #if CHX_ON
     CHX_INIT_CALL();                                /* the Extended characters' header on the cartridge (char_ext.h) */
 #endif

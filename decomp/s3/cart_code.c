@@ -85,7 +85,7 @@ CART_FN u32 fxh_cram(u32 src, s32 i, s32 n) { (void)i; (void)n; return src; }   
 #endif
 
 /* entries 16-26 (rcc2, 16 Dec 2026): RAMCART_CACHE's read cache, which had no room left in 1ST (1ST's load queue keeps the hooks that call
- * them; x002_main loads this block for them when OPT_CART_CODE is off: cart_map.h RC_START) */
+ * them; 1ST's boot loads this block for them and starts the cache: cart_map.h RC_START) */
 #if OPT_RAMCART_CACHE
 #include "ramcart_cache.h"
 #else

@@ -5175,16 +5175,19 @@ as it is.
     built into `_CART.BIN` (`cart_code.c`, table entries 16-26: `rc_start`, `rc_job_active`, `rc_job_copy`, `rc_job_store`, `rc_job_hit`, `rc_cb_lookup`, `rc_cb_nsct`,
     `rc_cb_end`, `rc_flush`, `rc_drop`, `rc_vdrop`). 1ST keeps the RC_ hooks of `s1st_load_job`, `s1st_load_cb`, `s1st_load_flush` and `s1st_load_drop`: each tests
     `RC_READY()` (the ID byte 0x5C, then the header's magic) and calls one entry through the block's jump table; 560 bytes in 1ST (compiled with the ALL plan's list:
-    `s1st_cd_init` +88, the cartridge's set-up; the job +208; the queue +180; flush +44; drop +40). X002 +80 bytes (S1 list): `x002_main`'s `RC_START()` (cart_map.h)
-    loads the block when `OPT_CART_CODE` is off, once a boot (not while the cache's header holds its magic: a later `x002_main` reads no file for it), and calls
-    `rc_start`. RAMCART_CACHE does not bring `OPT_CART_CODE`: that switch also moves the retail debug
+    `s1st_cd_init` +88, the cartridge's set-up; the job +208; the queue +180; flush +44; drop +40), and `s1st_main` +56 for the start: `RC_START()` (cart_map.h),
+    once the load queue runs and before the boot's first read, loads the block and calls `rc_start` (1ST +616 in all; X002 unchanged). The first version started the
+    cache in `x002_main` (once a boot): the real-play runs (`Work/jobq/rcc2_img_on2.log`, S1 and S3 saves) showed the boot's reads were then not kept, and the four
+    resident modules 1ST reads at the boot (files 454, 456, 457, 479: X003, X005, X006, X025) were CD reads again at the first scene load (about 48 + 16 frames),
+    where the cache in 1ST served them; so the start moved to the boot. RAMCART_CACHE does not bring `OPT_CART_CODE`: that switch also moves the retail debug
     menu and Spell Slots' accessor to the block and makes a build without the cartridge go back to the system menu (`CART_ONLY_USERS`), while the read cache is safe
     without the cartridge; so `banks_build.cart_on` and `recipes.added_file_ids` put `_CART.BIN` on the disc for RAMCART_CACHE too, and `CART_OWNERS_CODE` names it.
     *Start:* `s1st_cd_init` (after `cart_setup`) now only clears the header's magic, so the hooks do nothing until this boot's block is there (the cartridge keeps an older
     header and block over a reset). `rc_start` empties the cache as `rc_init` did and also marks the 8 load slots' stream positions unknown (0xFFFFFFFF): a stream the file
-    system started before the cache had no key, and with position 0 its reads would have been kept under the wrong offset. Its magic is written last. A later `x002_main`
-    (the title again, the debug new game) keeps the cache. *What it changes:* the reads from the boot to the first `x002_main` (logos, title, X002 itself) are not cached,
-    so a later read of the same file is a first read (filled), not a hit; and each hook is a call through the table into code that runs from the cartridge's cached mirror.
+    system started before the cache had no key, and with position 0 its reads would have been kept under the wrong offset. Its magic is written last. *What it changes:*
+    one more read at each boot (`_CART.BIN`, 2 sectors, before the first logo; with `OPT_CART_CODE` `x002_main` reads it again, as before), and each hook is a call
+    through the table into code that runs from the cartridge's cached mirror. The real-play tools read the cache's counters from a state by the header's magic: the block
+    holds the magic as a constant too, so `emu/rc_cast_probe.Cart` now takes the copy whose next-data word is in the ring and whose block is at 0x22424000.
     Kept as before: the same keys, entries, ring and checks (the bodies are main's lines), rcx1's fix (`rc_job_hit` writes the destination at its cached address).
     `s1st_load_cb`'s figures between its hooks (main's locals rcf, rcm, rcp, rcl, rcr, the id check) are in the header at +0x30..+0x4B (`RC_S_*`), written with the loader
     busy; `rc_job_copy` also does the hit's end that `RC_JOB_DONE` did (nothing between read it), and `rc_cb_end` writes the stream key that `RC_CB_SEEKED` wrote inside the

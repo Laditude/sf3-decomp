@@ -611,7 +611,7 @@ def bskip_id(scenario=None):
 
 def cart_on(scenario=None):
     """the cartridge code block's file goes on the disc: OPT_CART_CODE is on (its users bring it: CART_CODE_TEST, options.h), or
-    RAMCART_CACHE (rcc2, 16 Dec 2026: the read cache's code is the block's, which x002_main loads for it: cart_map.h RC_START)"""
+    RAMCART_CACHE (rcc2, 16 Dec 2026: the read cache's code is the block's, which 1ST's boot loads for it: cart_map.h RC_START)"""
     return bool({'CART_CODE', 'CART_CODE_TEST', 'RAMCART_CACHE'} & set(on_switches()))
 
 

@@ -313,6 +313,7 @@ ORIG(0x0601019C) void s1st_main(void)
     s1st_11B54();
     s1st_callbacks_reset();
     s1st_int_func(FN(0x06010EDC));
+    RC_START();                                         /* (rcc2) RAMCART_CACHE: the cartridge code block loaded, the read cache started (cart_map.h) */
     s1st_load_cb_file(0x19E, 0x25C20000, FN(0x06010180), 0);
     s1st_queue_load(0xB2, 0x25E40000);
     s1st_1252C();
@@ -1040,8 +1041,8 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 /* RAMCART_CACHE (options.h; "4MB only"): the CD reads of the load queue served from the 4 MB RAM cartridge after the first
  * time. (rcc2, 16 Dec 2026) Its code is in the cartridge code block (decomp/include/ramcart_cache.h, the block's entries 16-26:
  * the header, the entries and the ring on the cartridge are described there); 1ST keeps only the hooks below (the RC_ macros of the
- * load queue), which call the block through its jump table once the cache is started: x002_main loads the block and starts the
- * cache (cart_map.h RC_START), so the reads from the boot to then are not cached. With the owner's plan the all-in-one's 1ST had no
+ * load queue), which call the block through its jump table once the cache is started: s1st_main loads the block and starts the
+ * cache (cart_map.h RC_START) before the boot's first read. With the owner's plan the all-in-one's 1ST had no
  * room for the 2,088 bytes the code took here (the owner's RAM tiers, 10 Dec: a Tweak's code goes into the cartridge code block
  * when its module is full). Not on the cartridge (the ID byte is not 0x5C) or not started (the header's magic): nothing runs */
 #include "ramcart_cache.h"
@@ -1068,7 +1069,7 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 #endif
 #if OPT_RAMCART_CACHE
 #define CART_RC_INIT()  (RC_W(0) = 0)          /* the cache not started (its magic cleared): 1ST's hooks wait for this boot's block, as the cartridge
-                                                * keeps an older header and block over a reset (rc_start empties the cache when x002_main has loaded it) */
+                                                * keeps an older header and block over a reset (rc_start empties the cache when s1st_main has loaded it) */
 #else
 #define CART_RC_INIT()  ((void)0)
 #endif
