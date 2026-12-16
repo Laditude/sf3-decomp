@@ -8965,3 +8965,38 @@ disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scri
   main af276c3c merged in): the all-in-one's X039 1,946 bytes free in all, 342 spare past the waiting battle's reservation (1,604
   bytes from 0x060C6D4C); Scenario 1's and 2's 4,050 free, 2,446 spare. X025 112 spare (all-in-one, Scenario 2), 124 (Scenario 1);
   X026 834 free in all (300 at its end); X002 140 / 288 / 268 and X003 120 unchanged.
+
+## B Enters Doors and the scenes' own ids in region word 0: `OPT_DOOR_B`'s marker (code + Beetle, 16 Dec 2026, inv1 + df1, branch door-b-marker; X008; catalog quality-of-life/b-enters-doors.json)
+
+The owner's R7 report: Frank, pushed into Flagard's HQ door (S1 row 113, X1RINO), says nothing. The finding is inv1's
+(Work\runs\agents\2026-12-16_inv1_handover.md, section 1); the fix and its checks df1's (2026-12-16_df1_handover.md).
+- **Region word 0 is not only the walk's.** `x008_region_note` (0x060552F0) writes a type 2 cell's id (0-15) there every frame the
+  leader stands on one, and `x008_field` hands any nonzero value to `x008_region2` (0x060567CC, an s16 event id of kind 2). Scenes
+  write their own ids into it to start an event of their table: S1 X1RINO 100 (task 0x0605F520: Frank, actor 16, inside x 512-544,
+  z 1312-1344 = his offer 0x968, the join and flag 0x51A) and 101 (task 0x0605F580: the leader inside x 1056-1183, z 384-415 while
+  flag 0x394 is clear = the blocker before battle 20, message 0x988), X1BTL17 0x10/0x11, X1JOUSAI 0xFE/0xFF; S2 X1STAMP 0x10,
+  X1STAIN 0x10-0x1D, X1SAR_W5 and X1SAR_C5 0x10/0x11, X1SO_1FA's library function (lib_scnpipe_s2.c) 0x11, X1S_WJI5 0xF; S3
+  X1LEMIN1/3 (lib_scnpipe.c) 0x10-0x15, X1DLMANT 0x14-0x18, X1DST_I 0x14/0x15, X1GUILD 7; our own Synchronology cut in S2 X1SAR_W
+  10. Every write to word 0 in the C (WorkingFiles\decomp\df1\region_writes.py over decomp/, the variables traced by hand) is one of
+  7, 10, 15, 0x10-0x1D, 100, 101, 0xFE, 0xFF; the scene files with no C (13 in S1, 24 in S2, 10 in S3, 4 in PD) were read on the
+  discs: those that load the pointer 0x0602A06C (S2 X1BTL230, S3 X1DLMA_C, PD X1HNSNOP / X1SAMPLE / X1SHOP_T) write word 1 only.
+  Modules write words 1-8 only (X003, X005, X018, debug_room.h, banks.h, hq_bestiary.h).
+- **The bug (12-16 Dec).** DOOR_B marked "B pressed" with 16 in word 0 (`x008_walk`) and `x008_field` took every value over 15 for
+  that marker; `x008_door_go` starts with `r[0] = 0`, so every scene id from 16 up was lost before `x008_region2` saw it: Frank never
+  joined (inv1 reproduced it on R7's image: word 0 = 100 for one frame, then 0; no line, flag 0x51A clear), and X1RINO's blocker
+  never stopped the leader. The ids under 16 (X1S_WJI5, X1GUILD, X1SAR_W) were not affected.
+- **The fix.** The marker is `DOOR_B_REQ` 0x10000, a value no scene writes (word 0 is read as an s16 id, and `x008_regions_sum`
+  still counts its byte 1). `x008_walk` sets it on a B press only when word 0 holds no scene's id: it is 0, or the cell it noted
+  this frame (`x008_region_note`'s result, kept in `noted`) is a type 2 region, whose id it has just written over anything else, as
+  the original does each frame (so B on a door's own cell still works, as before). `x008_field` takes only `r[0] == DOOR_B_REQ` for
+  B; every other value goes to `x008_region2` as in the original. Switch off: X008 is the original's byte for byte (objcmp); with
+  DOOR_B `x008_walk` +16 bytes (1,988 -> 2,004) and `x008_field` +4 (2,440 -> 2,444).
+- **Beetle (16 Dec, the owner's way Definitive image, DOOR_B on; WorkingFiles\decomp\df1\door_run3).** From the owner's real
+  save SFORCE31_24 (Flagard requested: SYNTHETIC; Frank and the leader placed: SYNTHETIC): Frank in his box -> word 0 = 100,
+  lines 0x968 / 0x969, flag 0x51A set; the leader in X1RINO's blocker box -> word 0 = 101, lines 0x988 / 0x989, walked back.
+  B beside the HQ's exit cell (15, 41) (Frank's box cell (16, 41) and 3 more) -> marker 0x10000, the HQ (116) loads; cells
+  walled off from the exit do not; no input -> nothing. B on house door 1's own cell (29, 16) facing away (word 0 = 1 there
+  every frame) -> marker over the id, the house (114, entry 9) loads; no input -> nothing.
+- **Left as it was (a question for the lead):** inside `x008_door_go`'s walk (50 frames at most, after B) word 0 is still cleared
+  each frame so the walk can see the door's own id; a scene id written during those frames is lost, and after the walk a person
+  in front of the leader clears word 0 too.
