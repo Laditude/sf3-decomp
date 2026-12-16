@@ -363,8 +363,9 @@ BT3 a, BT4 a (caps 9,999 / 9,999 / 999), BT5 A (one record per scenario's own Be
   (U_CLASS of the record). A new game (X002) clears it; the unified save carries it as block 5 (save_unified.h su_bt, X039 helper
   0x060C5B30). The overlay (bestiary.c tracker_page, columns 188 / 312) draws it.
 - Save size: the block is 4,746 bytes of data (4,754 resident). The X032 save buffer holds 25,368 bytes and the all-in-one's save with the
-  block is 26,266: too big, so the builder refuses the item there (a 'bad' plan issue, msg.plan.trackers_buffer); the single-scenario
-  builds fit (S3: see SAVE_FORMAT.md). Moving the file menu's buffer to the cartridge would lift it (an owner question in the handover).
+  block is 26,278 (main 44d68b07's campaign block, 2,652: ag2b's R7 merge): too big, so the builder refuses the item there (a 'bad' plan
+  issue, msg.plan.trackers_buffer); the single-scenario builds fit (23,626 bytes, the builder's plan, 16 Dec 2026). The item is off until
+  the player ticks it (default_off, ag2b: as a Quality of life item it would otherwise be on in every Definitive and refuse it). Moving the file menu's buffer to the cartridge would lift it (an owner question in the handover).
   The format note: a block is {id, version, size}, a file without it (made before) loads as zero counters; SU_FORMAT stays 2.
 - NOT proven on real hardware. emu/bestiary_trackers_sh2test.py (the C in sh2emu), emu/bt_play.py (real play).
 

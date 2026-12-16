@@ -1325,6 +1325,6 @@ every such byte seen.
 After the mark, `{id 5, version 1, u16 size}` and the 4,746 bytes of the counters (14 bytes a listed monster id: S3 112, S1 106, S2 121
 ids, bestiary_ids.h), content byte bit 2 for "has the block" (as skill block 4). A file without it loads as zero counters; SU_FORMAT stays 2
 (a reader that does not know a block id skips it by its size). The file with the block is 4,750 bytes longer: the all-in-one's longest file
-then needs 26,266 bytes where X032's buffer is 25,368 (24,344 + 1,024 dead), so the builder refuses the Trackers on it. The internal memory's
+then needs 26,278 bytes (with main 44d68b07's 2,652-byte campaign block; 26,266 when the Trackers were built) where X032's buffer is 25,368 (24,344 + 1,024 dead), so the builder refuses the Trackers on it. The internal memory's
 longest file is 29,548 bytes, so the buffer is the limit, not the memory.
 
