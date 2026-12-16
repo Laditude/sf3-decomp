@@ -8990,7 +8990,8 @@ The owner's R7 report: Frank, pushed into Flagard's HQ door (S1 row 113, X1RINO)
     frames showed the door's id only with the leader already on the door's cell, so that case was not seen; the id from
     `x008_walk` is exact either way.
   - Switch off: X008 unchanged (objcmp). DOOR_B alone: `x008_walk` +24 bytes (2,004 -> 2,028), `x008_field` +4
-    (2,444 -> 2,448); with the owner's plan lists `x008_walk` 2,048 -> 2,072 and `x008_field` 2,476 -> 2,484.
+    (2,444 -> 2,448); with the owner's plan lists `x008_walk` 2,048 -> 2,072 and `x008_field` 2,476 -> 2,484. Fit (the owner's
+    plan + debug-menu, S1 / S2 / ALL with the Synchronology): FIT; X008's spare room 84 / 168 / 84 bytes (df1's: 112 / 196 / 112).
 - **Beetle (16 Dec, df2; the owner's way Definitive image of door-b-walk, DOOR_B on; WorkingFiles\decomp\df2\door_run1).** The
   owner's real save SFORCE31_24 as in df1's run (Flagard requested: SYNTHETIC; placements: SYNTHETIC). 24 of 24 checks pass.
   - (w1) The leader on (16, 40), Saturn B: the walk starts (word 8 0x80006000, frame 6); Frank put inside his box off the walk's
