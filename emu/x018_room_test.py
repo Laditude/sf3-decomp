@@ -101,7 +101,9 @@ def main():
     r.run(90, ('A', 'Y', 'L'))
     r.run(30)
     on = r.h.read(DEBUG, 1)[0]
-    check(was == 0 and on == 1, f'B + X + Z held on pad 1 in Gabriel\'s room: the debug byte {was} -> {on}')
+    # (dbg7, 15 Dec 2026) with DEBUG_PAD1 1ST sets the byte at start-up, so it is 1 before the code too (the code then does nothing)
+    check(was in (0, 1) and on == 1, f'B + X + Z held on pad 1 in Gabriel\'s room: the debug byte {was} -> {on}'
+          + (' (on from power-on: DEBUG_PAD1)' if was else ''))
     r.shot('after_code')
     if False:
         g = r.wait_list(600) if r.where() and r.where()[1:3] == (1, 1) else None

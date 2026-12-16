@@ -164,12 +164,24 @@ def _build_disc():
     return build_disc, iso
 
 
+def _has_switch(cue, name):
+    """the image CUE's build record lists the engine switch NAME (False without a readable record)"""
+    try: rec = json.load(open(os.path.splitext(cue)[0] + '.sf3sync.json', encoding='utf-8'))
+    except (OSError, ValueError): return False
+    return any(str(s).split('=')[0] == name for s in rec.get('switches') or [])
+
+
 def stripped_debug(cue):
     """(23 Nov 2026) the image CUE was built with STRIP_DEBUG (its build record's switches): the debug code the test copy's
     Debug menu is was left out (the Tweak "Retail debug mode" keeps it)"""
-    try: rec = json.load(open(os.path.splitext(cue)[0] + '.sf3sync.json', encoding='utf-8'))
-    except (OSError, ValueError): return False
-    return any(str(s).split('=')[0] == 'STRIP_DEBUG' for s in rec.get('switches') or [])
+    return _has_switch(cue, 'STRIP_DEBUG')
+
+
+def debug_at_start(cue):
+    """(15 Dec 2026, dbg7) the image CUE was built with DEBUG_PAD1 (the Tweak "Retail debug mode"): its 1ST switches debug mode
+    on at start-up itself (decomp/s3/1st.c s1st_main), so the test copy's 1ST is left as it is (its start-up code is not
+    the shape patch_1st knows)"""
+    return _has_switch(cue, 'DEBUG_PAD1')
 
 
 def make_test_copy(cue):
@@ -190,7 +202,8 @@ def make_test_copy(cue):
         if not f: return {'ok': False, 'message': wording.t('msg.testplay.this_image_has_no_1st_bin')}
         data = im.read(f[0]['lba'], f[0]['size'])
         im.f.close()
-        patched, how = patch_1st(data)
+        if debug_at_start(cue): patched, how = data, wording.t('msg.testplay.already_on')
+        else: patched, how = patch_1st(data)
         tmp = os.path.join(out_dir, '1ST.BIN')
         with open(tmp, 'wb') as fh: fh.write(patched)
         prefix = os.path.join(out_dir, base + ' (test, Debug menu)')

@@ -21,7 +21,9 @@ of 1ST's debug prints (they test the byte themselves). The builder sets the swit
 unless the Tweak **Retail debug mode** (`tools/builder/catalog/tweaks/retail-debug-mode.json`, its `off_switches`) is
 on; the planned Debug items below need that Tweak. Base keeps all of it.
 
-**Shorthand.** "Debug mode" is the byte at 0x06023A1E. 1ST clears it at boot (`s1st_main` 0x0601019C). "Held" is the
+**Shorthand.** "Debug mode" is the byte at 0x06023A1E. 1ST clears it at boot (`s1st_main` 0x0601019C); with the Tweak
+Retail debug mode it sets it to 1 there instead (`OPT_DEBUG_PAD1`, 15 Dec 2026), so debug mode is on from power-on and
+after every reset, no code entered (ENGINE_NOTES, "What sets the debug byte"). "Held" is the
 pad word 0x060214AC, "pad 2" the second controller (0x060214BA, 0x060214BE). Buttons: A 0x400, B 0x100, C 0x200,
 X 0x40, Y 0x20, Z 0x10, L 0x08, R 0x80, Start 0x800. "Flag" means a story flag in the save.
 
@@ -60,6 +62,11 @@ Held buttons act every frame (or every action) while debug mode is on. "Changes 
 
 Nine rows run on up/down and A or C; B leaves. Nothing in the retail game calls it; #14 does in debug mode. The tools
 live in X018 (file 0x1D4, `decomp/s3/x018.c`), X032 and X033. All change play except Snd.
+
+Where its code is in a build with the Tweak Retail debug mode: the window and cursor are X018's `x018_dbg_pick` (dbr, 4 Dec
+2026). With the cartridge code block the dispatch is the cartridge's `cart_debug_menu` (x03r); without it (dbg8, 15 Dec 2026)
+X018's export 3 runs the menu and X018's own tools and 1ST's `s1st_debug_menu` (0x06018330) runs Sav and Lod, whose X032 is
+loaded over X018 (ENGINE_NOTES.md "The debug menu without the cartridge").
 
 | # | Row | What it does | Function |
 |---|---|---|---|

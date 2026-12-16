@@ -1898,7 +1898,11 @@
  * which also leaves STRIP_DEBUG off. The task (lib_xdisc.c sc_dream_0605E3D8's copy: X1DREAM of S3 0x0605E3D8, S1 0x0605E3E0,
  * S2 0x0605E3D8, PD 0x0605E3D8; PD X1BTLPRE 0x0605E280, X1F3BKUP 0x0605E3B0) is replaced by the scene C's function that tests
  * pad 1's held word 0x060214AC for 0x150 as well. The task is registered without the Secret File flag 0x06023A10 too (X032's file list
- * sets it when it finds the "Secret File"; the user, 24 Nov 2026, round 28: "Yes, A"): with this switch the pad code works from pad 1 or pad 2 on any save. Off: the library's function, token for token */
+ * sets it when it finds the "Secret File"; the user, 24 Nov 2026, round 28: "Yes, A"): with this switch the pad code works from pad 1 or pad 2 on any save.
+ * (dbg7, the owner, 15 Dec 2026: "ideally can selecting it simply enable it instead of locking behind a code?") 1ST's s1st_main (0x0601019C)
+ * sets the debug byte 0x06023A1E and the load display 0x06023AC2 to 1 where the original clears them (after the BSS clear; the soft reset
+ * comes through it too), as the pad code sets them but without its SGL call 0x06009D0C(3, 6) and sound 0x246: debug mode is on from power-on
+ * with no code entered, and the pad code finds the byte set and does nothing. Off: the library's function and 1ST's clear, token for token */
 #ifndef OPT_DEBUG_PAD1
 #define OPT_DEBUG_PAD1 0
 #endif
@@ -1908,7 +1912,13 @@
  * off. X003's debug menu (x003_debug_menu 0x0603ACC8) keeps its dispatch; its window and cursor loop (632 bytes) is X018's x018_dbg_pick, reached
  * through export 3 (x018_promote(pick, row): X003 passes (1, row) and takes the picked row back, the Prm tool itself is called with (0, 0)).
  * X007's x007_debug_kills is the one loop over the characters and the monsters (X007_TIGHT's shape), and X007_TIGHT is on with Wide monster ids.
- * The menu works the same. Off (the Base, no Tweak): the original's code, token for token */
+ * The menu works the same. Off (the Base, no Tweak): the original's code, token for token.
+ * (dbg8, 15 Dec 2026) Without the cartridge code block (CART_CODE off: every builder build of the Tweak) X003 still had no room for the menu's
+ * dispatch (352 bytes; fitcheck S1, S2 and the all-in-one --sync with the owner's Definitive set: X003 200 bytes over), so X003's x003_debug_menu
+ * is a call (12 bytes; X003 is then 8 bytes bigger than with the Tweak off): X018's export 3 with pick 2 shows the window and runs X018's own
+ * tools (Scn, Flg, Prm, Itm, Snd, 12P, Cfg) in a loop, and the part that must outlive X018 (Sav and Lod load X032 over it at 0x06088000) is
+ * 1ST's s1st_debug_menu (debug_room.h dbg_menu_resident; a HELPER at 0x06018330 in the dead tail of the sound library's sl_cmd85). With
+ * CART_CODE the menu is the cartridge's (x03r, unchanged) */
 #ifndef OPT_DEBUG_ROOM
 #define OPT_DEBUG_ROOM 0
 #endif

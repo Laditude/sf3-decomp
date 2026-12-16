@@ -6383,6 +6383,35 @@ within the original's own timing spread. The tool, its rule and the per-file res
   path) and the PD's X1ILLUST (it saves the byte, clears it, and sets it back only when it was set). So without the pad 2
   code the byte is 0 for the whole game, and a build that reads it as 0 everywhere (`OPT_STRIP_DEBUG`, sf3.h `DEBUG_ONLY`)
   plays as the original plays with the byte at 0.
+- **Debug mode on from power-on (`OPT_DEBUG_PAD1`, the Tweak Retail debug mode; dbg7, 15 Dec 2026, the owner: "ideally can
+  selecting it simply enable it instead of locking behind a code?").** `s1st_main` writes `OPT(DEBUG_PAD1) ? 1 : 0` to the
+  debug byte and to the load display 0x06023AC2 where the original writes 0 (the pause byte 0x06023B15 stays 0), after the
+  work RAM clear, so the byte is set before X001 runs. Every way back to the start comes through it: the soft reset
+  (`s1st_frame_irq`, A + B + C then Start) calls the game's reset function 0x060214C8 (`s1st_restart` 0x06011684, which
+  jumps to the entry 0x06004000, which jumps to main) or the BIOS's 0x0600026C (the system menu, from which the disc boots from the start).
+  Nothing else in play clears the byte: the PD's X1ILLUST saves it, clears it and writes 1 back (with the load display) when
+  it was set. The pad code in Gabriel's room tests `byte == 0` first, so it does nothing. Unlike the pad code, the start-up
+  makes no SGL call: SGL's priority byte for NBG3 (0x060FFDB8 + 3, set by 0x06009D0C(3, n); NBG3 is the debug text layer
+  that the load display and 1ST's debug prints write to) is 0 from X001's boot (0x06009D0C(3, 0)), so those numbers are
+  written each frame but not shown until the X + Y + Z pause's L (`s1st_frame_wait`: 0x06009D0C(3, 5)); the pad code's
+  0x06009D0C(3, 6) showed them at once. The switch-off code is the original's (the same 344 bytes; with the switch the
+  constant 1 is kept in one register for the three stores of 1, also 344 bytes, slot 396).
+- **The debug menu without the cartridge (`OPT_DEBUG_ROOM`, `OPT_CART_CODE` off; dbg8, 15 Dec 2026).** With the owner's
+  Definitive set (the seven items and the Tweak; fitcheck S1, S2, all-in-one --sync) X003 was 200 bytes over: the menu's dispatch in
+  `x003_debug_menu` (0x0603ACC8, 352 bytes; its window and cursor were already X018's `x018_dbg_pick`, dbr) did not fit. The menu is
+  now split by where its code may run. X003 keeps a call (12 bytes; the empty function of the Tweak-off build is 4): 1ST's
+  `s1st_debug_menu` (a HELPER at 0x06018330, the dead tail of the sound library's `sl_cmd85` 0x06018270: slot 436 bytes, its C 184;
+  `debug_room.h` `dbg_menu_resident`). That loops: wait for X018 (the caller, `x008_field` or `x007_map_look`, only queued its
+  load), X018 export 3 with pick 2 (`x018_promote`), which shows the window and runs the tools that are X018's own (Scn export 5,
+  Flg 1, Prm 3 after loading X033 at 0x06078000, Itm 4, Snd 2, 12P through X002's export 26, Cfg 0) in its own loop and returns
+  -1 (B) or the row when it is Sav (4) or Lod (5). Those two load X032 at 0x06088000 (34,652 bytes, to 0x06090754: over all of
+  X018 and its extension), so they run from 1ST: Sav loads X032, sets flag 0x109 around its export 9 and clears it, queues X018
+  and loads 0xE5 to 0x002D0000; Lod queues X032, loads X033, runs X032's export 8, queues X018, loads 0xE5 and writes 999 to
+  the word at the game state + 4; then the loop waits for X018 and opens the menu on the same row. The calls are the original
+  menu's, in its order. 1ST is loaded once at boot and never overwritten. X003 with the Tweak is then 8 bytes bigger than
+  without it. Not X039 (resident too): its all-in-one room is the HQ selling's (hqs9: X039 78 bytes over with x039_hq_leave). With
+  the cartridge code block the menu is the cartridge's `cart_debug_menu` (x03r, unchanged). The PC follows the same switches:
+  without CART_CODE `x003_debug_menu` calls `dbg_menu_resident` itself (no 1ST helper), with it `cart_debug_menu`.
 - **The action editor's words are X048's alone.** X013's 0x06087F40-0x06087F48 (overrides on, the forced roll, the
   critical's and the counter's special, the far-attack flag) are cleared by `x013_snapshot` (0x0608030C) at every action
   and written only by X048's apply, through X013's literal 0x06080090 (= 0x06087EA0, the action block, + 0xA0..0xA8;

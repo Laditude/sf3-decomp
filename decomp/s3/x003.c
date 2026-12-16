@@ -14,8 +14,8 @@
 #include "config_page.h"   /* (options2a) Text Pause (x003_expand) and Instant, Message Speed 4 (x003_task) */
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the sky outdoors in the field's first person (FPV_ACTIVE, FP2) */
 #include "cart_map.h"          /* CART_CALL: the cartridge code block (the spell and debug hooks, x03r) */
-#if OPT_DEBUG_ROOM && OPT_CART_CODE && !OPT_STRIP_DEBUG && defined(PLATFORM_PC)
-#include "debug_room.h"
+#if OPT_DEBUG_ROOM && !OPT_STRIP_DEBUG && (defined(PLATFORM_PC) || !OPT_CART_CODE)
+#include "debug_room.h"    /* the debug menu's body (the PC); DBG_AT_MENU, 1ST's copy of its resident part (dbg8) */
 #endif
 #include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: x003_spell_x, the extra row's reader for X013, X012 and X008 (phase 4) */
 #include "intro_once.h"    /* OPT_INTRO_ONCE: a name heading shown the first time only (x003_expand, x003_msg_window) */
@@ -2749,46 +2749,16 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
         CART_CALL(cart_debug_menu, void, (void))();
 #endif
 #elif OPT_DEBUG_ROOM
-    s32 sel = 0;
-    for (;;) {
-        s1st_load_wait();                                   /* X018's file is only queued by the caller (x008_field) */
-        CALLF(0x06088024, void, (s32, s32 *))(1, &sel);     /* (dbr 4 Dec 2026) the window and cursor are X018's: export 3's
-                                                               pick (the names at 0x0603B608, the row to start on; -1 cancels) */
-        s1st_load_wait();
-        s1st_frame_wait(1);
-        if (sel == -1)
-            return;
-        s1st_load_wait();
-        if (sel == 0)
-            CALLF(0x0608803C, void, (void))();
-        else if (sel == 1)
-            CALLF(0x0608800C, void, (void))();
-        else if (sel == 2) {
-            s1st_load_file(0x1DF, 0x06078000);
-            CALLF(0x06088024, void, (s32, s32 *))(0, 0);
-        } else if (sel == 3)
-            CALLF(0x06088030, void, (void))();
-        else if (sel == 4) {
-            s1st_load_file(0x1DE, 0x06088000);
-            x002_flag_set(0x109);
-            CALLF(0x0608806C, void, (void))();
-            x002_flag_clear(0x109);
-            s1st_queue_load(0x1D4, 0x06088000);
-            s1st_load_file(0xE5, 0x002D0000);
-        } else if (sel == 5) {
-            s1st_queue_load(0x1DE, 0x06088000);
-            s1st_load_file(0x1DF, 0x06078000);
-            CALLF(0x06088060, void, (void))();
-            s1st_queue_load(0x1D4, 0x06088000);
-            s1st_load_file(0xE5, 0x002D0000);
-            MEM32(MEM32(0x0602A06C) + 4) = 999;
-        } else if (sel == 6)
-            CALLF(0x06088018, void, (void))();
-        else if (sel == 7)
-            x002_party_resize(12);
-        else if (sel == 8)
-            CALLF(0x06088000, void, (void))();
-    }
+    /* (dbg8, 15 Dec 2026) the menu without the cartridge: X018's export 3 (pick 2) shows it and runs X018's own tools, the part
+     * that must outlive X018 (Sav, Lod: X032 is loaded over it) is 1ST's s1st_debug_menu (debug_room.h dbg_menu_resident, a HELPER
+     * at DBG_AT_MENU, named by FN1ST for the whole-game link). The dispatch of 4 Dec (dbr) was 352 bytes of X003, which left X003 200
+     * bytes over with the owner's Definitive set; now X003 keeps this call (the window and cursor went to X018 then, 632 bytes) */
+#ifdef PLATFORM_PC
+    dbg_menu_resident();
+#else
+    _Static_assert(DBG_AT_MENU == 0x06018330, "debug_room.h DBG_AT_MENU is 1st.c's s1st_debug_menu");
+    CALLF(FN1ST(0x06018330), void, (void))();
+#endif
 #else
     u8 *win, *cur;
     s32 sel = 0, i, y, moved, p;

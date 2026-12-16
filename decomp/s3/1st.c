@@ -291,16 +291,19 @@ ORIG(0x06010180) void s1st_10180(void)
  * the sound set up, X002's area (to 0x060C0000) and low RAM's first 1 MB cleared, the hardware and the CD set up,
  * the jobs cleared and the frame interrupt set (0x06010EDC); file 0x19E to VDP1 RAM (adding the scroll job when
  * loaded), 0xB2 to VDP2 RAM, the resident modules queued (X002, X003, X005, X006, 0x1DF at 0x06078000), 0x314 loaded
- * to low RAM, the game state reset; X001 loaded and run */
+ * to low RAM, the game state reset; X001 loaded and run. The soft reset comes here too (s1st_restart jumps to the entry
+ * 0x06004000, which jumps here). OPT DEBUG_PAD1 (the Tweak Retail debug mode; the owner, 15 Dec 2026): the debug byte and
+ * the load display set to 1 where the original clears them, as the pad code in Gabriel's room sets them (its SGL call and
+ * sound not made), so debug mode is on from power-on and after every reset with no code entered */
 ORIG(0x0601019C) void s1st_main(void)
 {
     u8 *p;
     s1st_20D14();
     for (p = (u8 *)0x06022570; p < (u8 *)0x06029E30; p++)
         *p = 0;
-    MEM8(0x06023A1E) = 0;                               /* the debug byte */
+    MEM8(0x06023A1E) = OPT(DEBUG_PAD1) ? 1 : 0;         /* the debug byte (options.h DEBUG_PAD1: on from power-on) */
     MEM8(0x06023B15) = 0;
-    MEM8(0x06023AC2) = 0;
+    MEM8(0x06023AC2) = OPT(DEBUG_PAD1) ? 1 : 0;         /* the load display (DEBUG_PAD1: on, as the pad code sets it) */
     MEM8(0x06021525) = 1;
     s1st_12724();
     s1st_clear_words(0x0602A000, (0x060C0000 - 0x0602A000) / 4);
@@ -3200,6 +3203,27 @@ ORIG(0x06018DB0) void s1st_bs_sparkle(u8 *buf, s32 item, u32 cg)
     for (r = 0; r <= 7; r++, buf += 16, s += 16)
         for (c = 0; c <= 7; c++, buf++, s++)
             if (*s) *buf = BS_SPARKLE_GILD(*s);
+}
+#endif
+
+#if OPT_DEBUG_ROOM && !OPT_STRIP_DEBUG && !OPT_CART_CODE && !defined(PLATFORM_PC)
+/* Retail debug mode without the cartridge (dbg8, 15 Dec 2026; debug_room.h dbg_menu_resident): the debug menu's part that must outlive
+ * X018 (Sav and Lod load X032 over it), called by X003's x003_debug_menu by address (DBG_AT_MENU): X003 had no room for the menu
+ * (200 bytes over with the owner's Definitive set). 1ST is loaded once at boot and resident, wherever the menu opens (the field's
+ * x008_field, the battle map's x007_map_look). In the dead tail of the sound library's sl_cmd85 (command 0x85, 0x06018270: slot 436
+ * bytes, its C 184; one function with one entry, slot_refs finds no pointer into the slot); a helper longer than its room goes to
+ * a free part with a jump here (hybrid.py --pack, the relink). The calls to 1ST are by name (DBG_1ST_NAMES) */
+#define DBG_1ST_NAMES 1
+#define DBG_LOAD_WAIT       s1st_load_wait
+#define DBG_FRAME_WAIT      s1st_frame_wait
+#define DBG_LOAD_FILE       s1st_load_file
+#define DBG_QUEUE_LOAD      s1st_queue_load
+#include "debug_room.h"
+HELPER(0x06018330)
+__attribute__((noinline, noclone))
+ORIG(0x06018330) void s1st_debug_menu(void)
+{
+    dbg_menu_resident();
 }
 #endif
 
