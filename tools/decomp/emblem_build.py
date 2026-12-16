@@ -93,11 +93,12 @@ PC_MAGIC, PC_VERSION = b'EM4X', 1
 # ---- (16 Dec 2026, sycl) the Synchronology's chapters (decomp/include/sync_chapters.h): only numbers ------------------------
 # The cards (the owner's SYC1 "A)": all four in Scenario 1's card style): chapter -> the stile of Scenario 1's STTL1.SPR (1-7,
 # 288 x 96, 16-bit, at n * 0xD800; the "End" mark, 48 x 48, its first 0x1200 bytes). Chapters 1 and 2 are S1's own cards
-# ("Nightmare in the Floating City of Saraband", "Cross-Continental Railway"). PLACEHOLDER: chapters 3 ("Uninvited Guests") and 4
-# ("The Plans of Traitors") show S1's own stiles 3 and 4 until the new cards (helper sycc, tools/sync/chapter_cards.py, branch
-# sync-cards-r8) merge: switch them here (CARD_STILES and CARD_PLACEHOLDER)
+# ("Nightmare in the Floating City of Saraband", "Cross-Continental Railway"). Chapters 3 ("Uninvited Guests") and 4 ("The Plans
+# of Traitors") are the new cards made from the same file at build time by tools/sync/chapter_cards.py (helper sycc), with the
+# drawn capital U (the owner's SYC6 "A)", 16 Dec): CARD_NEW. With CARD_NEW empty they show S1's own stiles of CARD_STILES.
 CARD_STILES = {1: 1, 2: 2, 3: 3, 4: 4}
-CARD_PLACEHOLDER = (3, 4)
+CARD_NEW = (3, 4)
+CARD_U = 'drawn'
 STTL = 'STTL1.SPR'
 STILE_W, STILE_H, STILE_BYTES = 288, 96, 0xD800
 MARK_W, MARK_H, MARK_BYTES = 48, 48, 0x1200
@@ -587,9 +588,19 @@ def chapter_cards(track):
     mcols = sorted({c & 0x7FFF for c in mark if c} - {0})
     if len(mcols) > 64: sys.exit(f'{STTL}: the End mark has {len(mcols)} colours')
     n = H['EMBLEM_PIC_COLOURS']
+    new = {}
+    if CARD_NEW:
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'sync'))
+        import chapter_cards as cc
+        try:
+            new = cc.make_cards(raw, CARD_U)
+        except ValueError as e:                            # (the builder takes only the US S1 disc: tools/builder/discs.py)
+            sys.exit(f'chapter cards: {e}')
+        if any(ch not in new or len(new[ch]) != STILE_BYTES for ch in CARD_NEW): sys.exit('chapter cards: chapter_cards.py made no card')
     out = {}
     for ch, st in sorted(CARD_STILES.items()):
-        px = struct.unpack_from('>%dH' % (STILE_W * STILE_H), raw, st * STILE_BYTES)
+        src = new[ch] if ch in CARD_NEW else raw[st * STILE_BYTES:(st + 1) * STILE_BYTES]
+        px = struct.unpack_from('>%dH' % (STILE_W * STILE_H), src, 0)
         hist = {}
         for c in px:
             if c: hist[c & 0x7FFF] = hist.get(c & 0x7FFF, 0) + 1
@@ -613,9 +624,9 @@ def chapter_cards(track):
         out[ch] = (blob, pal, idx)
     midx = [[(1 + mcols.index(c & 0x7FFF)) if c & 0x7FFF else 0 for c in mark[y * MARK_W:(y + 1) * MARK_W]]   # (black: the
             for y in range(MARK_H)]                                                                            # picture's own)
-    return out, midx, (f'chapter cards: Scenario 1\'s {STTL} stiles ' + ', '.join(f'{c}: {s}' for c, s in sorted(CARD_STILES.items()))
-                       + f' (chapters {", ".join(map(str, CARD_PLACEHOLDER))}: PLACEHOLDERS, S1\'s own) and its End mark '
-                       f'({len(mcols)} colours), at {STILE_AT} and {MARK_AT}')
+    return out, midx, (f'chapter cards: ' + ', '.join(f'{c}: the new card (chapter_cards.py, U {CARD_U})' if c in CARD_NEW else
+                                                      f'{c}: Scenario 1\'s {STTL} stile {s}' for c, s in sorted(CARD_STILES.items()))
+                       + f'; the End mark of S1\'s {STTL} ({len(mcols)} colours), at {STILE_AT} and {MARK_AT}')
 
 
 def chapter_block(midx):
