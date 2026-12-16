@@ -5528,8 +5528,10 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   which holds that scenario's own names (`tools/text/place_names.py`, the location banner's fix above); the other banks'
   rows read "S1 row n" / "S2 row n" (and S3's "S3 row n" while an S1 or S2 bank is active, whose 0x2B3 and up hold
   spilled names), with no place; S3's label 0x2B3 + n shows only while S3's bank is active. With EXTENDED_SPELLS S3's rows
-  read "S3 row n" as before and S2's rows 199-205 show no place (0x2D1 up are the spells' names). STRIP_DEBUG drops the
-  tool; without the all-in-one's layer (`banks` 0) it is the original's, byte for byte.
+  read "S3 row n" as before and S2's rows 199-205 show no place (0x2D1 up are the spells' names). After "Sn row" and the
+  number the place is at x 96 (`DBG_PLACE_X`; at 88 it covered the number's third digit: Beetle showed "S1 row 11Flagard"
+  for row 113, as main's EXTENDED_SPELLS rows did). STRIP_DEBUG drops the tool; without the all-in-one's layer (`banks` 0)
+  it is the original's, byte for byte.
 
 ### The options menu's second page (code + census, 24 Nov 2026; `OPT_CONFIG_PAGE`, `decomp/include/config_page.h`)
 
