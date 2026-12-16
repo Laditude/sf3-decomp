@@ -32,7 +32,10 @@ WIN_TOP, WIN_H = 120, 200                               # x003_export2(0xA0, 120
 
 def glyph_rows(h):
     """the screen y of every text row in the walked VDP1 list: {top y: count of textured commands there}; the 16 x 16 glyph cells only"""
-    s = beetle.sections(h.state_bytes())
+    path = os.path.join(os.environ.get('TMP') or '.', 'dk_pages_vdp1.state')   # (ag2a) beetle.sections reads a file
+    h.save_state(path)
+    s = beetle.sections(path)
+    os.remove(path)
     vram = beetle.be16_words(s['VDP1']['VRAM'])
     ys = {}
     for cmd, at, w, hh, mode, nb, (xa, ya, xc, yc) in vdp1_textured(vram):
