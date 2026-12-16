@@ -1769,6 +1769,7 @@ msg.build.shop_lists	Laying out the shop lists of {name}.
 msg.build.shop_lists_failed	The shop lists could not be laid out. The lines above say why.
 msg.build.skill_tree_failed	The Skill Tree's steps could not be read: {why}
 msg.build.snow_ground_cached	The snow ground was made before from these same discs: reused.
+msg.build.snow_ground_failed	The snow ground could not be made from your discs: {reason}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
 msg.build.the_battle_preparation_screen_could_not	The battle preparation screen could not be made. Turn that change off, or tell the developer.

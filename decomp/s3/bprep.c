@@ -81,6 +81,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items (ids to BANK_ITEM_LAST) in the depot */
 #include "battle_prep.h"
+#include "snow_ground.h"     /* SNOW_ON_GROUND: the map read back as X002 read it (battle_back) */
 #include "wide_classes.h"   /* CLS_REC: the member panel's class name (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE, 1ST's HELPER) */
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
@@ -1860,7 +1861,14 @@ static void battle_back(void)
     s1st_load_file(0x1D1, 0x0609D800);
     s1st_load_wait();
     CALLF(X014_SLOT(64), void, (void))();
+#if SNOW_ON_GROUND
+    if (end > ITEM_CG) {                /* (snow_ground.h) the map as X002 read it: its snow twin on a snow day (1ST s1st_snow_load) */
+        CALLF(FN1ST(0x060181C0), s32, (s32, u32))(MEMS16(row + 10), 0x00290000);
+        s1st_load_wait();
+    }
+#else
     if (end > ITEM_CG) s1st_load_file(MEMS16(row + 10), 0x00290000);
+#endif
 }
 
 /* BP8 / BP9: a screen for each of the battle's tables in turn (FR above). A battle with an id above 109 deploys only the

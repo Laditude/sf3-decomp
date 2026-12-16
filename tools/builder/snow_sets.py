@@ -10,10 +10,11 @@ against the room). Kept in the build cache (<data folder>/banks_cache/snow_groun
 files and the listed maps' own bytes: the same discs make the same sets, so a later build reuses them.
 
 twin_file(sets, tag, name, data): a map file (the build's final bytes: ported, edited) with its snow set in place: the
-snow twin of engine plan A (Work/runs/agents/2026-12-16_snow5_handover.md). Not in any recipe yet: the engine that loads
-the sets is not built (the owner's System date item, SDM1, and Changing Weather's snow; the plan's options are in the
-handover). The recipe's wrapper calls make() when its switch is on and turns a SnowError into its Failed message
-(msg.build.snow_ground_failed)."""
+snow twin of engine plan A (Work/runs/agents/2026-12-16_snow5_handover.md, the lead's SN3 A). Since 16 Dec 2026 (snow6) the
+all-in-one Definitive's recipe (recipes._definitive_run) calls make() with Changing Weather or Select Weather on, turning a
+SnowError into its Failed message (msg.build.snow_ground_failed), and banks_build.py's image step (snow_ground_files) makes
+the twins from the build's final maps into each scenario's container, which 1ST reads on a snow day
+(decomp/include/snow_ground.h). Not yet: the Standalones, the S3 base and the PC; the System date item (SDM1)."""
 import os, sys, json, struct, hashlib, shutil, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, '..', 'data')
