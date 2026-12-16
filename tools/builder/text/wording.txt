@@ -123,6 +123,150 @@ game.options.cursor.help	Automatic Cursor Speed
 game.options.cursor.label	Auto Cursor
 game.options.cursor.value.0	Normal
 game.options.cursor.value.1	Fast
+game.options.dc_agi.help	Enemy agility (Custom only).
+game.options.dc_agi.label	Agility
+game.options.dc_agi.value.0	-50%
+game.options.dc_agi.value.1	-40%
+game.options.dc_agi.value.10	+50%
+game.options.dc_agi.value.11	+60%
+game.options.dc_agi.value.12	+70%
+game.options.dc_agi.value.13	+80%
+game.options.dc_agi.value.14	+90%
+game.options.dc_agi.value.15	+100%
+game.options.dc_agi.value.2	-30%
+game.options.dc_agi.value.3	-20%
+game.options.dc_agi.value.4	-10%
+game.options.dc_agi.value.5	0%
+game.options.dc_agi.value.6	+10%
+game.options.dc_agi.value.7	+20%
+game.options.dc_agi.value.8	+30%
+game.options.dc_agi.value.9	+40%
+game.options.dc_ai.help	Enemy AI. Custom: the rows below.
+game.options.dc_ai.label	AI
+game.options.dc_ai.value.0	Standard
+game.options.dc_ai.value.1	Hard
+game.options.dc_ai.value.2	Hardest
+game.options.dc_ai.value.3	Insane
+game.options.dc_ai.value.4	Custom
+game.options.dc_all.help	HP, MP, Atk, Def, Agi by 10%.
+game.options.dc_all.label	All Stats
+game.options.dc_all.value.0	-10%
+game.options.dc_all.value.1	Left / Right
+game.options.dc_all.value.2	+10%
+game.options.dc_atk.help	Enemy attack (Custom only).
+game.options.dc_atk.label	Attack
+game.options.dc_atk.value.0	-50%
+game.options.dc_atk.value.1	-40%
+game.options.dc_atk.value.10	+50%
+game.options.dc_atk.value.11	+60%
+game.options.dc_atk.value.12	+70%
+game.options.dc_atk.value.13	+80%
+game.options.dc_atk.value.14	+90%
+game.options.dc_atk.value.15	+100%
+game.options.dc_atk.value.2	-30%
+game.options.dc_atk.value.3	-20%
+game.options.dc_atk.value.4	-10%
+game.options.dc_atk.value.5	0%
+game.options.dc_atk.value.6	+10%
+game.options.dc_atk.value.7	+20%
+game.options.dc_atk.value.8	+30%
+game.options.dc_atk.value.9	+40%
+game.options.dc_def.help	Enemy defence (Custom only).
+game.options.dc_def.label	Defence
+game.options.dc_def.value.0	-50%
+game.options.dc_def.value.1	-40%
+game.options.dc_def.value.10	+50%
+game.options.dc_def.value.11	+60%
+game.options.dc_def.value.12	+70%
+game.options.dc_def.value.13	+80%
+game.options.dc_def.value.14	+90%
+game.options.dc_def.value.15	+100%
+game.options.dc_def.value.2	-30%
+game.options.dc_def.value.3	-20%
+game.options.dc_def.value.4	-10%
+game.options.dc_def.value.5	0%
+game.options.dc_def.value.6	+10%
+game.options.dc_def.value.7	+20%
+game.options.dc_def.value.8	+30%
+game.options.dc_def.value.9	+40%
+game.options.dc_hp.help	Enemy max HP (Custom only).
+game.options.dc_hp.label	HP
+game.options.dc_hp.value.0	-50%
+game.options.dc_hp.value.1	-40%
+game.options.dc_hp.value.10	+50%
+game.options.dc_hp.value.11	+60%
+game.options.dc_hp.value.12	+70%
+game.options.dc_hp.value.13	+80%
+game.options.dc_hp.value.14	+90%
+game.options.dc_hp.value.15	+100%
+game.options.dc_hp.value.2	-30%
+game.options.dc_hp.value.3	-20%
+game.options.dc_hp.value.4	-10%
+game.options.dc_hp.value.5	0%
+game.options.dc_hp.value.6	+10%
+game.options.dc_hp.value.7	+20%
+game.options.dc_hp.value.8	+30%
+game.options.dc_hp.value.9	+40%
+game.options.dc_hpreg.help	Enemy HP per turn (Custom only).
+game.options.dc_hpreg.label	HP Regen
+game.options.dc_hpreg.value.0	0
+game.options.dc_hpreg.value.1	+1
+game.options.dc_hpreg.value.2	+2
+game.options.dc_hpreg.value.3	+3
+game.options.dc_hpreg.value.4	+4
+game.options.dc_hpreg.value.5	+5
+game.options.dc_luck.help	Enemy luck (Custom only).
+game.options.dc_luck.label	Luck
+game.options.dc_luck.value.0	-5
+game.options.dc_luck.value.1	-4
+game.options.dc_luck.value.10	+5
+game.options.dc_luck.value.2	-3
+game.options.dc_luck.value.3	-2
+game.options.dc_luck.value.4	-1
+game.options.dc_luck.value.5	0
+game.options.dc_luck.value.6	+1
+game.options.dc_luck.value.7	+2
+game.options.dc_luck.value.8	+3
+game.options.dc_luck.value.9	+4
+game.options.dc_move.help	Enemy move (Custom only).
+game.options.dc_move.label	Move
+game.options.dc_move.value.0	-5
+game.options.dc_move.value.1	-4
+game.options.dc_move.value.10	+5
+game.options.dc_move.value.2	-3
+game.options.dc_move.value.3	-2
+game.options.dc_move.value.4	-1
+game.options.dc_move.value.5	0
+game.options.dc_move.value.6	+1
+game.options.dc_move.value.7	+2
+game.options.dc_move.value.8	+3
+game.options.dc_move.value.9	+4
+game.options.dc_mp.help	Enemy max MP (Custom only).
+game.options.dc_mp.label	MP
+game.options.dc_mp.value.0	-50%
+game.options.dc_mp.value.1	-40%
+game.options.dc_mp.value.10	+50%
+game.options.dc_mp.value.11	+60%
+game.options.dc_mp.value.12	+70%
+game.options.dc_mp.value.13	+80%
+game.options.dc_mp.value.14	+90%
+game.options.dc_mp.value.15	+100%
+game.options.dc_mp.value.2	-30%
+game.options.dc_mp.value.3	-20%
+game.options.dc_mp.value.4	-10%
+game.options.dc_mp.value.5	0%
+game.options.dc_mp.value.6	+10%
+game.options.dc_mp.value.7	+20%
+game.options.dc_mp.value.8	+30%
+game.options.dc_mp.value.9	+40%
+game.options.dc_mpreg.help	Enemy MP per turn (Custom only).
+game.options.dc_mpreg.label	MP Regen
+game.options.dc_mpreg.value.0	0
+game.options.dc_mpreg.value.1	+1
+game.options.dc_mpreg.value.2	+2
+game.options.dc_mpreg.value.3	+3
+game.options.dc_mpreg.value.4	+4
+game.options.dc_mpreg.value.5	+5
 game.options.difficulty.help	Adjust battle difficulty.
 game.options.difficulty.label	Difficulty
 game.options.difficulty.value.0	Standard
@@ -245,6 +389,7 @@ game.options.title.1	Options:
 game.options.title.2	More Options:
 game.options.title.3	Other Options:
 game.options.title.4	Debug Hotkeys:
+game.options.title.difficulty	Difficulty:
 game.options.town_church.help	Town music goes on in the church.
 game.options.town_church.label	Town Music: Church
 game.options.town_church.value.0	Off
@@ -555,9 +700,9 @@ item.definitive.limit.save.label	Save size
 item.definitive.limit.save.note	The original layout plus room for the other campaigns' flags, resume points and gold: 457 of the internal memory's 510 blocks.
 item.definitive.name	Definitive Edition
 item.definitive.summary	Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too.
-item.difficulty-config.description	Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself.
+item.difficulty-config.description	Adds a Difficulty page to the options. Its AI row offers Standard, Hard, Hardest, Insane and Custom; with Custom the enemies get the page's changes: HP, MP, Attack, Defence and Agility as a percentage (-50% to +100%), Luck and Move in points (-5 to +5) and HP and MP regained each turn (0 to +5). The page takes the old Difficulty row's place.
 item.difficulty-config.name	Difficulty Config
-item.difficulty-config.summary	Replaces the difficulty setting with a menu where you set the difficulty yourself.
+item.difficulty-config.summary	Adds a Difficulty options page where you set how strong the enemies are.
 item.double-press-select.changes	In the four-icon menus (shop, priest, HQ, blacksmith, equipment, save, and the battle menus), pressing the same direction twice within a third of a second picks that icon
 item.double-press-select.description	In a four-icon menu the cursor jumps to the icon in the direction you press. With this item, pressing the same direction a second time within a third of a second also picks that icon, as the confirm button does.\n\nIt works in the town menus (shops, priests, the HQ, the blacksmith, equipment), the save and file menus and the battle menus. Holding a direction down does not pick anything, and any other direction or a slower second press just moves the cursor. The spell level picker is not changed.
 item.double-press-select.name	Double-press to select

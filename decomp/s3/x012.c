@@ -4868,6 +4868,43 @@ ORIG(0x06079520) s32 x012_ai_item(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
  * unless slot flag 0x1000. Then +0x47 0, +0x98 the table (+0x80 for arrival kinds above 1: not on the field yet),
  * +0x99 1, the AI word, the AI counter and the rest as export 10. Code 95 whose param flag is set is taken off again.
  * The next id advances per monster; past 0xBB the deployment stops */
+#if CFG_HAS_DCFG
+/* (OPT_DIFFICULTY_CONFIG, 3 Dec 2026; the user's Difficulty page, DECISIONS "Difficulty Config": enemies only, only with the AI row on
+ * Custom) the page's modifiers on a monster record r just set up from its monster row, before x012_stats_from_base copies the base
+ * into the current stats: max HP (+0x10, to 999, at least 1), max MP (+0x12), attack, defence and agility (+0x14-+0x16, to 250) by
+ * their slider position's per cent (position p: (50 + 10 p) %, so 5 is 0 %: x (5 + p) / 10), move (+0x17, 1-15; a unit that cannot
+ * move stays so) and luck (+0x18, 0-250) by the points (p - 5), the two regen rates (+0x1A and +0x1B, which stats_from_base
+ * copies to +0x8B / +0x8C: x013's points per turn) by the page's points. The cap of each is the engine's own (x002 recompute's
+ * clamps). Standard (Custom bit clear) leaves the record as it was. Inlined into its one caller (dfc1, 16 Dec 2026: the dead tail
+ * of x012_deploy_monsters' slot, its HELPER place on 3 Dec, holds FIX_STATUS_CASTERS_ALL's helpers now; the relink places the
+ * longer function) */
+static inline __attribute__((always_inline)) void x012_dcfg(u8 *r)
+{
+    s32 v;
+    if (!(CFG_FLAGS[CFG_FB_DC5] & CFG_DC_CUSTOM)) return;
+    v = *(u16 *)(r + 16) * (5 + CFG_DC_GET(CFG_F_DC_HP, CFG_DC_DEF_PCT)) / 10;
+    *(u16 *)(r + 16) = v < 1 ? 1 : v > 999 ? 999 : v;
+    v = r[18] * (5 + CFG_DC_GET(CFG_F_DC_MP, CFG_DC_DEF_PCT)) / 10;
+    r[18] = v > 250 ? 250 : v;
+    v = r[20] * (5 + CFG_DC_GET(CFG_F_DC_ATK, CFG_DC_DEF_PCT)) / 10;
+    r[20] = v > 250 ? 250 : v;
+    v = r[21] * (5 + CFG_DC_GET(CFG_F_DC_DEF, CFG_DC_DEF_PCT)) / 10;
+    r[21] = v > 250 ? 250 : v;
+    v = r[22] * (5 + CFG_DC_GET(CFG_F_DC_AGI, CFG_DC_DEF_PCT)) / 10;
+    r[22] = v > 250 ? 250 : v;
+    if (r[23]) {
+        v = r[23] + (s32)CFG_DC_GET(CFG_F_DC_MOVE, CFG_DC_DEF_PT) - 5;
+        r[23] = v < 1 ? 1 : v > 15 ? 15 : v;
+    }
+    v = r[24] + (s32)CFG_DC_GET(CFG_F_DC_LUCK, CFG_DC_DEF_PT) - 5;
+    r[24] = v < 0 ? 0 : v > 250 ? 250 : v;
+    v = r[26] + (CFG_FLAGS[CFG_FB_DC4] >> 4 & 7);
+    r[26] = v > 255 ? 255 : v;
+    v = r[27] + (CFG_FLAGS[CFG_FB_DC5] & 7);
+    r[27] = v > 255 ? 255 : v;
+}
+#endif
+
 ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
 {
     u8 *t = x012_table(k), *sl, *r, *row;
@@ -4930,6 +4967,9 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
                 r[20] += r[20] >> 1;
                 r[21] += r[21] >> 1;
             }
+#if CFG_HAS_DCFG
+            if (sl[17]) x012_dcfg(r);                   /* (the enemy side only: a monster on the player's side keeps its row's stats) */
+#endif
             for (j = 0; j <= 3; j++)
                 if (*(s16 *)(r + 48 + j * 2)) *(s16 *)(r + 48 + j * 2) |= 0x2000;
 #if OPT_SCENARIO_BANKS
