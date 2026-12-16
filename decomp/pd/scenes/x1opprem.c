@@ -1,6 +1,7 @@
 /* X1OPPREM.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): side bars (WIDE_BARS) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -270,6 +271,8 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
   undefined4 uVar5;
   int iVar6;
   
+  WIDE_BARS(1);   /* the PC's widescreen (W2): the mode select's 320 x 224 VDP1 pictures (0x15A, 0x161; entered at entry 5 or
+                   * more it shows them without x002_opening first): black side bars (off: x002_main) */
   bVar3 = false;
   sVar1 = *(short *)((*(volatile u32 *)0x0602A054) + 0x12);
   s1st_set_sys_byte(-5,0);
