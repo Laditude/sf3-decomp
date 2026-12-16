@@ -9,7 +9,7 @@
   - with the discs (skipped without them): the snow colour measured on the Scenario 3 disc; S1 BTL06 and RINO: grass left as
     it is, the snow twin made through the map writer has the set's textures and the same size limits as the original; one map
     each of S2, S3 and the Premium Disc's list makes its set"""
-import os, sys, tempfile, shutil
+import os, sys, tempfile, shutil, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import snow_sets as S
@@ -70,11 +70,20 @@ assert [round(v, 12) for v in r] == [0.273923374643, -0.460426572472], r
 # ---- the set file
 tmp = tempfile.mkdtemp(prefix='snowtest', dir=SCR)
 try:
-    st = dict(textures={(6, 3): path.words, (21, 9): grass.words}, frames={4: holey.words}, plane=[tuple(SG.E5[i % 32] for _ in range(3)) for i in range(256)])
+    st = dict(textures={(6, 3): path.words, (21, 9): grass.words}, frames={4: holey.words}, plane=[tuple(SG.E5[i % 32] for _ in range(3)) for i in range(256)],
+              freeze={0, 3, 9, 255})
     p = os.path.join(tmp, 'X.snw')
     S.write_set(p, st)
     back = S.read_set(p)
     assert back['textures'] == st['textures'] and back['frames'] == st['frames'] and back['plane'] == st['plane']
+    assert back['freeze'] == st['freeze']
+    # the twin's Snow Freeze list (SN2 A): directory entry 31, 32 bytes at the file's end
+    fake = bytearray(0x2100 + 8)
+    struct.pack_into('>II', fake, 0x2000, SG.BASE + 0x2100, 6)
+    tw = SG.with_freeze(bytes(fake), {3, 200})
+    assert len(tw) == 0x2108 + 32 and SG.freeze_of(tw) == {3, 200} and SG.with_freeze(bytes(fake), ()) == bytes(fake)
+    assert struct.unpack_from('>II', tw, 0x2000 + 8 * SG.FREEZE_CHUNK) == (SG.BASE + 0x2108, 32)
+    assert SG.without_freeze(tw) == bytes(fake)
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 # ---- the data files
@@ -106,18 +115,25 @@ if len(discs) == 4:
             st = SG.make_set(discs[tag], row, ramp, tmp)
             left = [r for r in st['rows'] if 'grass (SNW9)' in r['did']]
             assert st['textures'] and (left if m == 'BTL06' else st['plane']), m      # (RINO's grass is its ground plane's)
-            if m == 'BTL06':                                  # grass_min (question SN1): only mostly-green textures left
-                st5 = SG.make_set(discs[tag], row, ramp, tmp, grass_min=0.5)
-                left5 = [r for r in st5['rows'] if 'grass (SNW9)' in r['did']]
-                assert len(left5) < len(left) and all(r['green'] >= 0.5 for r in left5), (len(left5), len(left))
+            if m == 'BTL06':                                  # SN1 A (the default): only mostly-green textures left; None: all of grass
+                st0 = SG.make_set(discs[tag], row, ramp, tmp, grass_min=None)
+                left0 = [r for r in st0['rows'] if 'grass (SNW9)' in r['did']]
+                assert len(left) < len(left0) and all(r['green'] >= SG.GRASS_MIN for r in left), (len(left), len(left0))
+                for r in st0['rows']:
+                    if r['role'] == 'grass' and r['source'] == 'tile': assert 'grass (SNW9)' in r['did'], (m, r)
+                # SN2 A: the Snow Freeze list is the tile textures at least half snow
+                fz = {int(r['texture']) for r in st['rows'] if r['source'] == 'tile' and r['did'] == 'snow' and r['cover'] >= SG.FREEZE_COVER}
+                assert fz and st['freeze'] == fz, (sorted(fz), sorted(st['freeze']))
             for r in st['rows']:
-                if r['role'] == 'grass' and r['source'] == 'tile': assert 'grass (SNW9)' in r['did'], (m, r)
+                if r['role'] == 'grass' and r['source'] == 'tile' and 'grass (SNW9)' not in r['did']:
+                    assert r['did'] in ('snow', 'unchanged by the rules') or r['did'].startswith('kept'), (m, r)
             b = discs[tag].read(m + '.MPD')
             t = SG.twin(tag, m + '.MPD', b, st, tmp)
             z = SG.sizes(b, t)
             assert z['fits'], (m, z)
+            assert SG.freeze_of(t) == st['freeze'] and not SG.freeze_of(b), m     # the twin's list (directory entry 31), none on the disc's
             # the twin read back holds the set's textures
-            mf = SG.MapFiles(tag, m + '.MPD', t, tmp)
+            mf = SG.MapFiles(tag, m + '.MPD', SG.without_freeze(t), tmp)
             try:
                 files = mf.tex_files()
                 for (c, k), w in st['textures'].items():

@@ -5,7 +5,10 @@ The owner's decisions (docs/DECISIONS.md rounds 107-110 and 113): SNW1/SNW5/SDM1
 textures too), not the world map; SNW6 A patchy coverage like Scenario 3's Remotest Gate (LEMON), paths partly cleared,
 wood / paving / temple stone / crates dusted, sand and desert as earth, the two volcano maps no snow; SNW7 A the ground
 plane's ground pictures (sky, cloud and mist unchanged); SNW8 B Scenario 3's snow colour, the awnings' stray texels fixed;
-SNW9 A (16 Dec) snow4's look in Scenario 3's snow colour, "but maybe not on the grass": grass gets no snow.
+SNW9 A (16 Dec) snow4's look in Scenario 3's snow colour, "but maybe not on the grass": grass gets no snow; SN1 A (16 Dec,
+answers_119.md) only textures at least half green stay without snow (GRASS_MIN): stone, earth and sand on cells the terrain
+calls grass get snow like other ground, their green texels left; SN2 A (16 Dec) Snow Freeze counts only cells that show snow,
+a texture at least half snow (FREEZE_COVER): the twin carries that list (FREEZE_CHUNK).
 
 The look is the research samples' (WorkingFiles/decomp/snow1-snow4; snow4 approved under SNW9 A), ported here to plain
 Python (the builder runs `python -I`: no numpy, no Pillow) with the same numbers and the same order of operations:
@@ -15,8 +18,9 @@ Python (the builder runs `python -I`: no numpy, no Pillow) with the same numbers
     (hand roles first: data/snow_ground_roles.json 'tiles'; a texture a model also uses is kept unless those model faces
     are ground), per-texel part weights (water / grass / the role's material), a baked snow mask per texel (patchy earth,
     partly cleared paths, dusting on rock, banks, rails, bridges, wood, paving, crates), 15-bit colours;
-  - SNW9: a texture whose role is grass is left as it is, and the grass part of every other texture gets no snow
-    (grass=False below; grass=True is snow4's look, kept for the proof that this port makes snow4's pixels);
+  - SNW9: a texture whose role is grass is left as it is when at least GRASS_MIN of its drawn texels are green (SN1 A), and
+    the grass part of every other texture gets no snow (grass=False below; grass=True is snow4's look, kept for the proof
+    that this port makes snow4's pixels);
   - the animated frames (chunk 3) of a converted texture: its role, references and seed;
   - model textures (battle maps, towns, the field; snow3 / snow4 snow4_town.py): a class per texture from the model faces that
     use it (snow2 models_inv.py: ground / foliage / roof / wall / other), hand classes first (data/snow_ground_roles.json
@@ -48,7 +52,11 @@ from sprites import png_read, png_write                             # noqa: E402
 REPO = common.REPO
 MAPS_CSV = os.path.join(REPO, 'data', 'snow_ground_maps.csv')
 ROLES_JSON = os.path.join(REPO, 'data', 'snow_ground_roles.json')
-VERSION = 1                     # the look's rules: a change here makes the builder make the sets again
+VERSION = 2                     # the look's rules: a change here makes the builder make the sets again (2: SN1 A, SN2 A)
+GRASS_MIN = 0.5                 # SN1 A (the owner, 16 Dec 2026): a grass-role texture stays without snow only when its drawn texels are at least half green
+FREEZE_COVER = 0.5              # SN2 A (the owner, 16 Dec 2026): Snow Freeze counts a surface texture at least half snow (its cover)
+FREEZE_CHUNK = 31               # the map directory's entry (unused on every map) that holds a twin's 32-byte list of those textures:
+                                # bit (t & 7) of byte t >> 3 for tile texture t (X013 x013_snow_tex reads it from the loaded twin)
 BASE = 0x00290000
 MAX_FILE = 0x70000              # the map file is read whole to 0x00290000; work RAM-L ends at 0x00300000 (mpd_edit.MAX_FILE)
 RUNTIME_END = 0x2C000           # chunk 3 (read at every frame step) must end below 0x002BC000, X006's first buffer
@@ -1024,12 +1032,13 @@ def _hand(hd, part, tag, m):
 
 
 # ================================================================================================ one map's snow set
-def make_set(disc, row, ramp, scratch, hd=None, grass=False, keep_png=None, grass_min=None):
+def make_set(disc, row, ramp, scratch, hd=None, grass=False, keep_png=None, grass_min=GRASS_MIN):
     """the snow set of one map (row: its data/snow_ground_maps.csv row) -> dict(textures={(chunk, id): words},
     frames={n: words}, plane=[(r, g, b)] x 256 or None, info=..., rows=[per texture]). keep_png: a folder for the
-    converted textures as PNG (pictures). grass_min (open question SN1, 16 Dec 2026): None, every texture whose role is
-    grass is left as it is (SNW9 as briefed); a share (0.5), only those whose drawn texels are at least that green (the
-    others are snowed, their green texels left)"""
+    converted textures as PNG (pictures). grass_min (SN1, 16 Dec 2026): a share (GRASS_MIN 0.5, the owner's SN1 A), only
+    grass-role textures whose drawn texels are at least that green are left (the others are snowed, their green texels
+    left); None, every texture whose role is grass is left as it is (SNW9 as first briefed). The set's 'freeze': the tile
+    textures at least FREEZE_COVER snow (SN2 A)"""
     tag, m = row['disc'], row['map']
     hd = hd if hd is not None else hand_data()
     mf = MapFiles(tag, m + '.MPD', disc.read(m + '.MPD'), scratch)
@@ -1039,10 +1048,10 @@ def make_set(disc, row, ramp, scratch, hd=None, grass=False, keep_png=None, gras
         mf.remove()
 
 
-def _make_set(mf, row, ramp, hd, grass, keep_png, grass_min=None):
+def _make_set(mf, row, ramp, hd, grass, keep_png, grass_min=GRASS_MIN):
     tag, m = mf.tag, mf.base
     cat, kind = row['category'], row['kind']
-    out = dict(disc=tag, map=m, textures={}, frames={}, plane=None, rows=[], info={})
+    out = dict(disc=tag, map=m, textures={}, frames={}, plane=None, rows=[], info={}, freeze=set())
     files = mf.tex_files()
     models = Models(mf)
     texcache = {}
@@ -1105,6 +1114,7 @@ def _make_set(mf, row, ramp, hd, grass, keep_png, grass_min=None):
             put(chunk_of(k), k, words, t)
             out['rows'].append(dict(base, did='snow', cover=round(inf['cover'], 3), dust=round(inf['dust'], 3),
                                     broad='yes' if broad.get(k, (0, False))[1] else ''))
+            if inf['cover'] >= FREEZE_COVER: out['freeze'].add(k)   # SN2 A: a cell showing this texture shows snow
         for n, tid, w, h, bpp in mf.frames():
             if bpp != 2 or tid is None or tid not in done: continue
             t = mf.frame(n)
@@ -1210,9 +1220,47 @@ def twin(tag, name, b, sset, scratch):
                 p = os.path.join(mf.dir, 'planes', f'{k:02d}.png')
                 W_, H_, px, pal = pngio.read(p)
                 pngio.write(p, W_, H_, px, [tuple(int(v) for v in c) for c in sset['plane']])
-        return mpd.build_map(mf.man, mf.root, mf.settings)
+        return with_freeze(mpd.build_map(mf.man, mf.root, mf.settings), sset.get('freeze') or ())
     finally:
         mf.remove()
+
+
+def freeze_bits(ids):
+    """the 32-byte list of tile textures that count for Snow Freeze (SN2 A): bit (t & 7) of byte t >> 3"""
+    b = bytearray(32)
+    for t in ids:
+        if not 0 <= int(t) <= 255: raise ValueError(f'texture {t}: not a tile texture')
+        b[int(t) >> 3] |= 1 << (int(t) & 7)
+    return bytes(b)
+
+
+def with_freeze(t, ids):
+    """a twin with its Snow Freeze list (SN2 A) as directory entry FREEZE_CHUNK: 32 bytes after the last chunk (on 4 bytes),
+    the file ending with it, as every chunk does (tools/data/mpd.py). No list (no texture at least half snow): unchanged"""
+    if not ids: return t
+    a, n = struct.unpack_from('>II', t, 0x2000 + 8 * FREEZE_CHUNK)
+    if a or n: raise ValueError(f'the map already uses directory entry {FREEZE_CHUNK}')
+    t = bytearray(t) + bytes(-len(t) & 3)
+    struct.pack_into('>II', t, 0x2000 + 8 * FREEZE_CHUNK, BASE + len(t), 32)
+    return bytes(t + freeze_bits(ids))
+
+
+def without_freeze(t):
+    """a twin without its Snow Freeze list: the map writer's own bytes (tools/data/mpd.py read_map reads only those)"""
+    a, n = struct.unpack_from('>II', t, 0x2000 + 8 * FREEZE_CHUNK)
+    if n != 32: return t
+    end = max([0x2100] + [(o + n + 3) & ~3 for k, (o, n) in enumerate(chunk_table(t)) if k != FREEZE_CHUNK and n])   # the last chunk's end (on 4 bytes)
+    t = bytearray(t[:end])
+    struct.pack_into('>II', t, 0x2000 + 8 * FREEZE_CHUNK, 0, 0)
+    return bytes(t)
+
+
+def freeze_of(t):
+    """the tile textures a twin's list holds (empty: none, or not a twin)"""
+    a, n = struct.unpack_from('>II', t, 0x2000 + 8 * FREEZE_CHUNK)
+    if n != 32: return set()
+    b = t[a - BASE:a - BASE + 32]
+    return {k for k in range(256) if b[k >> 3] >> (k & 7) & 1}
 
 
 def chunk_table(b):
@@ -1267,7 +1315,8 @@ def run(discs, out, maps=None, grass=False, keep_png=False, scratch=None, log=pr
                           textures_snow=len(sset['textures']), textures_left_grass=sum(1 for r in sset['rows'] if 'grass (SNW9)' in r['did']),
                           textures_kept=sum(1 for r in sset['rows'] if r['did'].startswith(('kept', 'left', 'unchanged'))) -
                           sum(1 for r in sset['rows'] if 'grass (SNW9)' in r['did']),
-                          frames_snow=len(sset['frames']), plane=('snow palette' if sset['plane'] else 'unchanged'),
+                          frames_snow=len(sset['frames']), freeze_textures=len(sset['freeze']),
+                          plane=('snow palette' if sset['plane'] else 'unchanged'),
                           file=sz['file'], twin=sz['twin'], room=sz['room'], chunk3_end=sz['chunk3_end'],
                           chunk3_end_twin=sz['chunk3_end_twin'], set_bytes=sz['set_bytes'], fits='yes' if sz['fits'] else 'NO',
                           result='snow set' if (sset['textures'] or sset['frames'] or sset['plane']) else
@@ -1278,6 +1327,7 @@ def run(discs, out, maps=None, grass=False, keep_png=False, scratch=None, log=pr
                               snowed_over='yes' if isinstance(r.get('cover'), float) and r['cover'] >= 0.5 else ''))
         s['maps with a snow set' if mrows[-1]['result'] == 'snow set' else 'maps with no change'] += 1
         s['textures snow'] += len(sset['textures']); s['frames snow'] += len(sset['frames'])
+        s['textures for Snow Freeze (SN2)'] += len(sset['freeze'])
         s['planes snow'] += bool(sset['plane'])
         s['textures left (grass)'] += mrows[-1]['textures_left_grass']
         s['textures kept'] += mrows[-1]['textures_kept']
@@ -1295,7 +1345,8 @@ def run(discs, out, maps=None, grass=False, keep_png=False, scratch=None, log=pr
     wcsv(os.path.join(out, 'inventory_maps.csv'), mrows)
     wcsv(os.path.join(out, 'inventory_textures.csv'), trows)
     summ = {t: dict(v) for t, v in summary.items()}
-    json.dump(dict(params=params(), grass=grass, summary=summ), open(os.path.join(out, 'summary.json'), 'w'), indent=1)
+    json.dump(dict(params=params(), grass=grass, grass_min=GRASS_MIN, freeze_cover=FREEZE_COVER, summary=summ),
+              open(os.path.join(out, 'summary.json'), 'w'), indent=1)
     shutil.rmtree(scratch, ignore_errors=True)
     return summ
 

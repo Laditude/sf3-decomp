@@ -24,7 +24,7 @@ import app_paths, common, snow_ground as SG                        # noqa: E402
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 TOOLS = ('tools/data/snow_ground.py', 'tools/data/mpd.py', 'tools/data/common.py', 'tools/data/lzss.py', 'tools/data/sprites.py',
          'tools/data/pngio.py', 'tools/builder/snow_sets.py', 'data/snow_ground_maps.csv', 'data/snow_ground_roles.json')
-MAGIC = b'SNW1'
+MAGIC = b'SNW2'
 
 
 class SnowError(Exception):
@@ -33,10 +33,12 @@ class SnowError(Exception):
 
 # ------------------------------------------------------------------------------------------------ the set file
 def write_set(path, sset):
-    """a map's snow set: 'SNW1', u16 textures, u16 frames, u16 1 when it has the plane's palette; each texture: u8 chunk, u8 0,
-    u16 id, u32 texels, the 16-bit words; each frame: u16 number, u16 0, u32 texels, the words; then the 256 palette words
-    (15-bit colours, bit 15 clear). Big-endian, as the Saturn reads it"""
+    """a map's snow set: 'SNW2', u16 textures, u16 frames, u16 1 when it has the plane's palette, the 32-byte Snow Freeze list
+    (SN2 A: the tile textures at least half snow, snow_ground.freeze_bits); each texture: u8 chunk, u8 0, u16 id, u32 texels,
+    the 16-bit words; each frame: u16 number, u16 0, u32 texels, the words; then the 256 palette words (15-bit colours, bit 15
+    clear). Big-endian, as the Saturn reads it"""
     b = bytearray(MAGIC) + struct.pack('>HHH', len(sset['textures']), len(sset['frames']), 1 if sset.get('plane') else 0)
+    b += SG.freeze_bits(sset.get('freeze') or ())
     for (c, k), w in sorted(sset['textures'].items()):
         b += struct.pack('>BBHI', c, 0, k, len(w)) + struct.pack('>%dH' % len(w), *w)
     for n, w in sorted(sset['frames'].items()):
@@ -51,7 +53,7 @@ def read_set(path):
     b = open(path, 'rb').read()
     if b[:4] != MAGIC: raise SnowError(f'{os.path.basename(path)} is not a snow set')
     nt, nf, np_ = struct.unpack_from('>HHH', b, 4)
-    o, out = 10, dict(textures={}, frames={}, plane=None)
+    o, out = 42, dict(textures={}, frames={}, plane=None, freeze={k for k in range(256) if b[10 + (k >> 3)] >> (k & 7) & 1})
     for _ in range(nt):
         c, _z, k, n = struct.unpack_from('>BBHI', b, o); o += 8
         out['textures'][(c, k)] = list(struct.unpack_from('>%dH' % n, b, o)); o += 2 * n
