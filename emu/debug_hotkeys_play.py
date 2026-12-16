@@ -70,7 +70,11 @@ def active_unit(r):
 
 
 def poke_debug(r, on=1):
-    r.h.write(DEBUG, bytes([on]))
+    """the debug byte set to ON. (ag2a, 16 Dec 2026) With Retail debug mode the game sets it itself from power-on (debug-on-r7):
+    the poke then writes the value already there; only a different value is written, and said (SYNTHETIC)"""
+    if r.h.read(DEBUG, 1)[0] != on:
+        r.h.write(DEBUG, bytes([on]))
+        say(f'   SYNTHETIC: the debug byte poked to {on}')
 
 
 def ai_run(r, frames, hold=(), seq=None, pad2=None, watch=None):
@@ -100,10 +104,33 @@ def ai_run(r, frames, hold=(), seq=None, pad2=None, watch=None):
     return out
 
 
+def menu_row_on(r):
+    """the debug menu's button reads On: the master (0x3B bits 0-1) and the row (0x2F bits 4-5) not 1 (Off)"""
+    b3b, b2f = (r.h.read(FLAGS + k, 1)[0] for k in (0x3B, 0x2F))
+    return (b3b & 3) != 1 and (b2f >> 4 & 3) != 1
+
+
 def open_options(r, x018):
-    r.tap(BUT['A'] if False else 'A', 30)                   # (config_page_play's battle phase: confirm on the unit, then Start on the free cursor)
+    """(config_page_play's battle phase: confirm on the unit, then Start on the free cursor.) (ag2a) With the debug byte set and
+    the debug menu's button On, Start opens the debug menu (x003_debug_menu, debug-on-r7): its row 8, Cfg, opens the options, as
+    the owner reaches them; r.via_menu says so (close_options leaves both)"""
+    r.tap(BUT['A'] if False else 'A', 30)
     r.tap('START', 4)
-    return CP.wait_x018(r, x018)
+    up = CP.wait_x018(r, x018)
+    r.via_menu = bool(up is not None and r.h.read(DEBUG, 1)[0] and menu_row_on(r))
+    if r.via_menu:
+        r.run(120); r.shot('debug_menu')
+        for _ in range(8): r.tap('DOWN', 10)
+        r.run(20); r.tap(BUT.get('A', 'B'), 4); r.run(150)          # Saturn A: Cfg chosen
+        say('   Start opened the debug menu (the debug byte set, its button On): row 8, Cfg, chosen: the options')
+    return up
+
+
+def close_options(r):
+    """Saturn B: the options left; then the debug menu too when they were opened through it"""
+    r.tap(BUT.get('B', 'A'), 4); r.run(150)
+    if getattr(r, 'via_menu', False):
+        r.tap(BUT.get('B', 'A'), 4); r.run(150)
 
 
 def page_phase(a, x018, files, scene):
@@ -132,7 +159,7 @@ def page_phase(a, x018, files, scene):
         r.shot(f'page4_{nm}')
     check(dkb(r)[1:3] == [0x55, 0x55] and dkb(r)[4] == 0x05 and dkb(r)[0] == 0, f'all ten rows Off: 0x3C, 0x2F {dkb(r)[1:3]} (0x55 0x55), 0x3B bits 2-5 {dkb(r)[4]:#04x} (0x05); the master bits {dkb(r)[0]} untouched')
     r.tap('R', 60) if False else r.tap(BUT['R'], 60); r.run(60); r.shot('page1_again')
-    r.tap('A', 4); r.run(120)
+    close_options(r)
     r.h.save_state(a.out + '/rows_off.state'); rows_off = dkb(r)
     r.close()
     # the master row of page 2
@@ -146,7 +173,7 @@ def page_phase(a, x018, files, scene):
     r.run(10); r.shot('page2_last')
     r.tap('LEFT', 14); r.run(20); r.shot('page2_master_off')
     check(dkb(r) == [1, 0, 0, 0, 0], f'page 2\'s last row (the master) LEFT: flag byte 0x3B bits 0-1 = {dkb(r)[0]:#04x} (01 Off), the ten rows untouched: {dkb(r)}')
-    r.tap('A', 4); r.run(120)
+    close_options(r)
     r.h.save_state(a.out + '/master_off.state')
     r.close()
     return base

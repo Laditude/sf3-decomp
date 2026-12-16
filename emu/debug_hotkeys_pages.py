@@ -53,6 +53,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('out')
     ap.add_argument('--save', default='ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_07')
+    ap.add_argument('--plus', action='store_true', help='SYNTHETIC: X032\'s "cleared save" byte 0x060214D1 set before the options open, '
+                    'so page 2 shows its difficulty row (the most rows the page can have)')
     a = ap.parse_args()
     a.cue = os.path.abspath(a.cue); a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
@@ -69,7 +71,10 @@ def main():
     check(D.calibrate(r), 'every Saturn button found on the pad')
     m = CP.to_move_phase(r)
     check(m is not None, 'a force member\'s move phase')
-    D.poke_debug(r)                                     # SYNTHETIC: debug mode on without the B + X + Z code
+    D.poke_debug(r)                                     # (with Retail debug mode the byte is already 1: nothing written)
+    if a.plus:
+        r.h.write(0x060214D1, b'\x01')
+        say('SYNTHETIC: 0x060214D1 (X032 sets it for a cleared save) poked to 1: page 2 shows the difficulty row')
     up = D.open_options(r, x018)
     check(up is not None, 'Start on the free cursor opens X018\'s options')
     if up is None: sys.exit(1)
