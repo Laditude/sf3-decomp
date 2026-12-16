@@ -292,7 +292,11 @@
  * switch needs no flush. A hit's copy writes the destination at its CACHED address (7 Dec 2026, rcx1): through the cache-through mirror it left the
  * SH-2's data-cache lines of the destination stale (a combat's model header parsed from an older read of the buffer: "CD READ ERROR").
  * docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
- * Off, 1ST is byte-identical */
+ * (rcc2, 16 Dec 2026) The code is in the cartridge code block (decomp/include/ramcart_cache.h, _CART.BIN's entries 16-26), 1ST keeps the
+ * hooks and the start (about 630 bytes; 2,088 before, which the all-in-one's 1ST with the owner's plan had no room for): 1ST's boot
+ * loads the block (without OPT_CART_CODE too: this switch does not bring it) and starts the cache before its first read (cart_map.h
+ * RC_START), so the same reads are served as before. Without the 4 MB cartridge still nothing is read or loaded and the game plays as
+ * without the option. Off, 1ST is byte-identical */
 #ifndef OPT_RAMCART_CACHE
 #define OPT_RAMCART_CACHE 0
 #endif

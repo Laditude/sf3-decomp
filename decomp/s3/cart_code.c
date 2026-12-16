@@ -84,6 +84,24 @@ CART_FN u8 *bt_rec(s32 scen, s32 id) { (void)scen; (void)id; return 0; }
 CART_FN u32 fxh_cram(u32 src, s32 i, s32 n) { (void)i; (void)n; return src; }   /* (a build without the hook has no caller) */
 #endif
 
+/* entries 16-26 (rcc2, 16 Dec 2026): RAMCART_CACHE's read cache, which had no room left in 1ST (1ST's load queue keeps the hooks that call
+ * them; 1ST's boot loads this block for them and starts the cache: cart_map.h RC_START) */
+#if OPT_RAMCART_CACHE
+#include "ramcart_cache.h"
+#else
+CART_FN void rc_start(void) { }                                               /* (a build without the cache has no caller) */
+CART_FN u32 rc_job_active(void) { return 0; }
+CART_FN u32 rc_job_copy(s32 *stat, s32 *bytes) { (void)stat; (void)bytes; return 0; }
+CART_FN void rc_job_store(u32 rec, s32 bytes) { (void)rec; (void)bytes; }
+CART_FN u32 rc_job_hit(u32 rec) { (void)rec; return 0; }
+CART_FN u32 rc_cb_lookup(u32 rec, u32 slot) { (void)rec; (void)slot; return 0; }
+CART_FN s32 rc_cb_nsct(u32 rec, u32 slot, s32 h, s32 nsct) { (void)rec; (void)slot; (void)h; return nsct; }
+CART_FN void rc_cb_end(u32 rec, u32 slot) { (void)rec; (void)slot; }
+CART_FN void rc_flush(void) { }
+CART_FN void rc_drop(s32 id) { (void)id; }
+CART_FN void rc_vdrop(s32 id) { (void)id; }
+#endif
+
 #define CART_ENTRY_(name)       (u32)name,
 
 /* the header (cart_build.py writes +8, the bytes used) and the table */
