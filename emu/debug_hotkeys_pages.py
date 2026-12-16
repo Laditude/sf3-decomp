@@ -27,21 +27,6 @@ import beetle
 from campsel_shots import vdp1_textured
 
 CFG = 0x06089D50                                        # x018_cfg: the rows per page (4 bytes), then the walcuray levels (5)
-X018_BASE = 0x06088000
-
-
-def find_cfg(x018):
-    """(ag2a, R7 merge) x018_cfg's address in this image: the relink (layout_fit) moves it off 0x06089D50 (0x0608AEC0 on R7's
-    plan). The table a literal word of the module points at whose first four bytes are four page counts, page 4's 10 (the item's
-    ten rows); 0x06089D50 when none"""
-    hits = []
-    for o in range(0, len(x018) - 3, 4):
-        at = struct.unpack_from('>I', x018, o)[0]
-        k = at - X018_BASE
-        if 0 <= k <= len(x018) - 4:
-            n = x018[k:k + 4]
-            if all(1 <= v <= 16 for v in n[:3]) and n[3] == 10 and at not in hits: hits.append(at)
-    return hits[0] if len(hits) == 1 else CFG
 WIN_TOP, WIN_H = 120, 200                               # x003_export2(0xA0, 120, 300, 200): the screen y of the window's top, its height
 
 
@@ -97,7 +82,7 @@ def main():
     check(up is not None, 'Start on the free cursor opens X018\'s options')
     if up is None: sys.exit(1)
     r.run(120)
-    cfg = find_cfg(x018)
+    cfg = D.find_cfg(x018)                              # (ag2a) the relink moves x018_cfg off 0x06089D50
     n = list(r.h.read(cfg, 4))
     say(f'x018_cfg ({cfg:#010x}) rows per page (read from the module in RAM): {n[:4]}')
     pages = {}

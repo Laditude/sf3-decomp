@@ -126,6 +126,26 @@ def open_options(r, x018):
     return up
 
 
+def find_cfg(x018, base=0x06088000):
+    """(ag2a, R7 merge) x018_cfg's address in this image (the relink moves it off 0x06089D50): the table a literal word of the
+    module points at whose first four bytes are four page counts, page 4's 10 (the item's ten rows); 0x06089D50 when not one"""
+    hits = []
+    for o in range(0, len(x018) - 3, 4):
+        at = struct.unpack_from('>I', x018, o)[0]
+        k = at - base
+        if 0 <= k <= len(x018) - 4:
+            n = x018[k:k + 4]
+            if all(1 <= v <= 16 for v in n[:3]) and n[3] == 10 and at not in hits: hits.append(at)
+    return hits[0] if len(hits) == 1 else 0x06089D50
+
+
+def master_index(r, x018):
+    """(ag2a) page 2's master row, counted from 0: the page's last row, or the one before it when the Difficulty row shows
+    (x018_options leaves Difficulty out while 0x060214D1, X032's cleared-save byte, is clear)"""
+    n2 = r.h.read(find_cfg(x018), 4)[1]
+    return n2 - 2 if r.h.read(0x060214D1, 1)[0] else n2 - 1
+
+
 def close_options(r):
     """Saturn B: the options left; then the debug menu too when they were opened through it"""
     r.tap(BUT.get('B', 'A'), 4); r.run(150)
@@ -169,10 +189,11 @@ def page_phase(a, x018, files, scene):
     check(up is not None, 'page 2: the options open again')
     r.run(120)
     r.tap(BUT['R'], 60); r.run(60); r.shot('page2')
-    for _ in range(14): r.tap('DOWN', 6)
-    r.run(10); r.shot('page2_last')
-    r.tap('LEFT', 14); r.run(20); r.shot('page2_master_off')
-    check(dkb(r) == [1, 0, 0, 0, 0], f'page 2\'s last row (the master) LEFT: flag byte 0x3B bits 0-1 = {dkb(r)[0]:#04x} (01 Off), the ten rows untouched: {dkb(r)}')
+    mi = master_index(r, x018)                      # (ag2a) not the last row when Difficulty shows; DOWN past the last opens the sound test
+    for _ in range(mi): r.tap('DOWN', 6)
+    r.run(10); r.shot('page2_master')
+    r.tap('LEFT', 14); r.run(30); r.shot('page2_master_off')
+    check(dkb(r) == [1, 0, 0, 0, 0], f'page 2\'s master row (row {mi + 1}) LEFT: flag byte 0x3B bits 0-1 = {dkb(r)[0]:#04x} (01 Off), the ten rows untouched: {dkb(r)}')
     close_options(r)
     r.h.save_state(a.out + '/master_off.state')
     r.close()
@@ -214,7 +235,7 @@ def battle_phase(a, files, base):
     s = trial(a, files, base, 'window_stagger', 600, seq=seq)
     check(s['units'] == r0['units'] or s['units'][0] > 0, f'a staggered X + Y + Z press (Z at 10, Y at 13, X at 16, three frames apart): no kill fires: monsters alive {s["units"][0]}, characters {s["units"][1]} (reference {r0["units"]})')
     # the pause: the three together
-    for k, sp in st.items():
+    for k, sp in list(st.items()):                  # (ag2a) a copy: the loop adds keys
         p = trial(a, files, sp, f'pause_{k}', 120, seq=[(0, ()), (30, ('X', 'Y', 'Z')), (60, ())])
         say(f'X + Y + Z held 30 frames, {k}: pause byte {p["paused"]}')
         st[k + '_p'] = p['paused']
@@ -242,8 +263,11 @@ def main():
     scene = struct.unpack_from('>H', save['data'], 0xC + 0x10)[0]
     files = [(save['name'].encode(), save['comment'], save['date'], save['data'])]
     x018 = CP.x018_bytes(a.cue)
-    base = page_phase(a, x018, files, scene)
-    if base and a.phase in ('battle', 'all'): battle_phase(a, files, base)
+    try:                                            # (ag2a) the report is written even when a step raises
+        base = page_phase(a, x018, files, scene)
+        if base and a.phase in ('battle', 'all'): battle_phase(a, files, base)
+    except Exception as e:
+        check(False, f'the run stopped: {type(e).__name__}: {e}')
     say('PASS' if CP.checks and all(CP.checks) else 'FAIL')
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(CP.lines) + '\n')
     sys.exit(0 if CP.checks and all(CP.checks) else 1)
