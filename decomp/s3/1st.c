@@ -3918,10 +3918,11 @@ ORIG(0x06014594) void s1st_debug_int(s32 v, u32 cell)
 
 /* colours (n) queued for colour RAM entry i. OPT_FX_SHARED_HOOK (effect/fx_hook.h): while an effect with a look runs (X014
  * sets the cartridge block's state word, FXH_STATE) the colours go through the cartridge block's fxh_cram first (it recolours
- * them in place when the look names this bank) */
+ * them in place when the look names this bank). Saturn only, as X014's FXH_SET (the PC never sets the state word, and 1ST's unit has no
+ * body of fxh_cram for the PC's plain call: ag2b, the R7 merge) */
 ORIG(0x060145B4) s32 s1st_cram_queue(u32 src, s32 i, s32 n)
 {
-#if OPT_FX_SHARED_HOOK
+#if OPT_FX_SHARED_HOOK && !defined(PLATFORM_PC)
     if (CART_CODE_READY() && MEM32(CART_CODE_ADDR + 16 + 4 * 11))
         src = CART_CALL(fxh_cram, u32, (u32, s32, s32))(src, i, n);
 #endif
