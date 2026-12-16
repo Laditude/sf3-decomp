@@ -207,11 +207,17 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
 /* (rcc2, 16 Dec 2026) RAMCART_CACHE's code is the block's (ramcart_cache.h, entries 16-26): x002_main, after the block's load, loads it
  * itself when OPT_CART_CODE is off (the read cache alone does not bring OPT_CART_CODE: that switch also moves the debug menu and Spell
  * Slots' accessor to the block and sends a build without the cartridge back to the system menu, and the read cache is safe without
- * one) and starts the cache (rc_start: once a boot; 1ST's hooks do nothing before). Without the 4 MB cartridge nothing is loaded and
- * nothing called (CART_CODE_READY). The PC has no cartridge (RAMCART_CACHE is fixed off there) */
+ * one) and starts the cache (rc_start: once a boot; 1ST's hooks do nothing before). That load is made once a boot: while the cache's
+ * header holds its magic (rc_start wrote it after this boot's load; 1ST's boot clears it) the block is this boot's and a later
+ * x002_main (the title again, the debug new game) reads no file for it. Without the 4 MB cartridge (its ID byte read first) nothing
+ * else is read, loaded or called. The PC has no cartridge (RAMCART_CACHE is fixed off there) */
+#define CART_RC_MAGIC           0x52434331              /* 'RCC1': the read cache's header word 0 while it runs (ramcart_cache.h RC_MAGIC) */
 #if OPT_RAMCART_CACHE && !defined(PLATFORM_PC)
-#define RC_START()              do { if (!OPT_CART_CODE) CART_CODE_LOAD();                                         \
-                                     if (CART_CODE_READY()) CART_CALL(rc_start, void, (void))(); } while (0)
+#define RC_START()              do { if (CART_PRESENT()) {                                                         \
+                                         if (!OPT_CART_CODE && CART_CODE_FILE && MEM32(CART_RC_ADDR) != CART_RC_MAGIC)  \
+                                             ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); \
+                                         if (MEM32(CART_CODE_ADDR) == CART_CODE_MAGIC)                              \
+                                             CART_CALL(rc_start, void, (void))(); } } while (0)
 #else
 #define RC_START()              ((void)0)
 #endif

@@ -293,9 +293,9 @@
  * SH-2's data-cache lines of the destination stale (a combat's model header parsed from an older read of the buffer: "CD READ ERROR").
  * docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
  * (rcc2, 16 Dec 2026) The code is in the cartridge code block (decomp/include/ramcart_cache.h, _CART.BIN's entries 16-26), 1ST keeps the
- * hooks (560 bytes; 2,088 before, which the all-in-one's 1ST with the owner's plan had no room for): x002_main loads the block (without
- * OPT_CART_CODE too: this switch does not bring it) and starts the cache (cart_map.h RC_START), so the reads before the first x002_main
- * are not cached. Without the 4 MB cartridge still nothing is read or loaded and the game plays as without the option.
+ * hooks (560 bytes; 2,088 before, which the all-in-one's 1ST with the owner's plan had no room for): x002_main loads the block once a
+ * boot (without OPT_CART_CODE too: this switch does not bring it) and starts the cache (cart_map.h RC_START), so the reads before the
+ * first x002_main are not cached. Without the 4 MB cartridge still nothing is read or loaded and the game plays as without the option.
  * Off, 1ST and X002 are byte-identical */
 #ifndef OPT_RAMCART_CACHE
 #define OPT_RAMCART_CACHE 0

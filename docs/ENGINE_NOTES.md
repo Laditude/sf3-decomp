@@ -5175,8 +5175,9 @@ as it is.
     built into `_CART.BIN` (`cart_code.c`, table entries 16-26: `rc_start`, `rc_job_active`, `rc_job_copy`, `rc_job_store`, `rc_job_hit`, `rc_cb_lookup`, `rc_cb_nsct`,
     `rc_cb_end`, `rc_flush`, `rc_drop`, `rc_vdrop`). 1ST keeps the RC_ hooks of `s1st_load_job`, `s1st_load_cb`, `s1st_load_flush` and `s1st_load_drop`: each tests
     `RC_READY()` (the ID byte 0x5C, then the header's magic) and calls one entry through the block's jump table; 560 bytes in 1ST (compiled with the ALL plan's list:
-    `s1st_cd_init` +88, the cartridge's set-up; the job +208; the queue +180; flush +44; drop +40). X002 +72 bytes (S1 list): `x002_main`'s `RC_START()` (cart_map.h)
-    loads the block when `OPT_CART_CODE` is off and calls `rc_start` once a boot. RAMCART_CACHE does not bring `OPT_CART_CODE`: that switch also moves the retail debug
+    `s1st_cd_init` +88, the cartridge's set-up; the job +208; the queue +180; flush +44; drop +40). X002 +80 bytes (S1 list): `x002_main`'s `RC_START()` (cart_map.h)
+    loads the block when `OPT_CART_CODE` is off, once a boot (not while the cache's header holds its magic: a later `x002_main` reads no file for it), and calls
+    `rc_start`. RAMCART_CACHE does not bring `OPT_CART_CODE`: that switch also moves the retail debug
     menu and Spell Slots' accessor to the block and makes a build without the cartridge go back to the system menu (`CART_ONLY_USERS`), while the read cache is safe
     without the cartridge; so `banks_build.cart_on` and `recipes.added_file_ids` put `_CART.BIN` on the disc for RAMCART_CACHE too, and `CART_OWNERS_CODE` names it.
     *Start:* `s1st_cd_init` (after `cart_setup`) now only clears the header's magic, so the hooks do nothing until this boot's block is there (the cartridge keeps an older

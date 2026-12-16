@@ -4,8 +4,8 @@
  * owner's RAM tiers (10 Dec: a Tweak's code goes into the cartridge code block when its module is full) the bodies are here, built into
  * _CART.BIN (decomp/s3/cart_code.c, table entries 16-26); 1ST keeps only the hooks (1st.c, the RC_ macros), which call these through the
  * block's jump table once the cache is started. The same code as 1ST had, the same files cached and the same reads served; what changes
- * is when it starts: x002_main loads the block (RC_START, cart_map.h) and rc_start starts the cache, so the reads from the boot to the first
- * x002_main (the logos, the title, X002 itself) are not cached. docs/ENGINE_NOTES.md "The RAM cartridge read cache".
+ * is when it starts: x002_main loads the block (RC_START, cart_map.h; once a boot) and rc_start starts the cache, so the reads from the boot
+ * to the first x002_main (the logos, the title, X002 itself) are not cached. docs/ENGINE_NOTES.md "The RAM cartridge read cache".
  *
  * The cartridge is at A-bus CS0, cache-through 0x22400000-0x227FFFFF; 0x22400000-0x2243FFFF stay the other cartridge users' (cart_map.h);
  * the cache is 0x22440000 to CART_RC_END:
@@ -27,7 +27,7 @@
 
 #define RC_ID           MEM8(0x24FFFFFF)           /* the cartridge's ID byte: 0x5A 1 MB, 0x5C 4 MB, else none (Sega ST-TECH 47) */
 #define RC_HDR          0x22440000
-#define RC_MAGIC        0x52434331                 /* 'RCC1' */
+#define RC_MAGIC        CART_RC_MAGIC              /* 'RCC1' (cart_map.h: x002_main's RC_START reads it too) */
 #define RC_W(o)         MEM32(RC_HDR + (o))
 #define RC_ENT          (RC_HDR + 0x100)
 #define RC_NENT         128
