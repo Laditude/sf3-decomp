@@ -1,0 +1,226 @@
+"""The debug hotkeys' page (OPT_DEBUG_HOTKEYS, decomp/include/config_page.h CFG_HAS_DK; fu3, 9 Dec 2026) in real play on an
+image built with Retail debug mode and the item Debug menu.
+
+    python -I emu/debug_hotkeys_play.py IMAGE.cue OUT [--save NAME:REC] [--frames N] [--phase page|battle|all]
+
+The user's real Scenario 3 save (default Ch1 SFORCE33_07, a battle) Continued; a force member's move phase. The debug byte
+0x06023A1E is SET BY A POKE (SYNTHETIC: the real way, B + X + Z in Gabriel's room, is the Retail debug mode item's and
+unchanged); everything else is the game's own input.
+page: Start on the free cursor opens X018's options (the debug menu's button row Off in a trial that needs the page, or the
+   debug byte still 0); L from page 1 opens page 4 (Debug Hotkeys): each of the eight rows' value is changed with the pad and
+   the flag bytes 0x3C / 0x2F / 0x3B bits 2-5 read (two bits a row: 1 = Off); page 2's last row (the master) changed: flag byte
+   0x3B bits 0-1 (the bytes since the R7 merge, ag2a 16 Dec 2026: config_page.h CFG_FB_DK1-3, DKC). A power
+   cycle is not run (the flags are the saved ones; the other rows' persistence is config_page_play.py's).
+battle: from the saved move-phase state, the same AI-led input (every force member given the AI flag, confirm tapped, as
+   config_page_play.py measure) with a button held, once with the hotkey On (the default), once with its row Off and once
+   with the master Off. The core is deterministic from a state and the inputs, so only the hotkey differs between the runs:
+   Z held: the monsters alive; Y: the characters alive; X: units fallen; Start: the acting unit's HP at the first
+   action; X + Y + Z together (the pause, 0x06023B15) and staggered (Z, then Y, then X: the forgiving window: no kill);
+   pad 2 Start (Control Enemies: flag 0x12E toggled in a combat scene); the debug menu's button (Start on the free cursor: the
+   debug menu's module instead of X018's options).
+Writes OUT/report.txt and screenshots; exit 0 when every check passes. SYNTHETIC parts are labelled in the report."""
+import os, sys, struct, argparse
+os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
+for _d in ('data', 'disc', 'text'): sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools', _d))
+from paths import WORK
+import save_unified as U
+import config_page_play as CP
+from config_page_play import Run, say, check
+
+FLAGS, DEBUG, PAUSED, PAD_HOLD = 0x06030FA0, 0x06023A1E, 0x06023B15, 0x060214AC
+CHAR, MON = 0x06033BE0, 0x060312A0
+ROWS4 = ['win', 'defeat', 'target', 'active', 'walk', 'control', 'menu', 'pause', 'cut', 'skip']     # config_page.h CFG_F_DK_*: 0x3C bits 0-7, 0x2F bits 0-7, 0x3B bits 2-5
+RB = [1, 1, 1, 1, 2, 2, 2, 2, 4, 4]                      # each row's byte in dkb()
+BUT = {}                                                    # Saturn button name -> libretro name (calibrated)
+
+
+def dkb(r):
+    """[the master (0x3B bits 0-1), rows 1-4 (0x3C), rows 5-8 (0x2F), the window's count (0x2E bits 4-7), rows 9-10 (0x3B bits 2-5)]"""
+    b3b, b3c, b2f, b2e = (r.h.read(FLAGS + k, 1)[0] for k in (0x3B, 0x3C, 0x2F, 0x2E))
+    return [b3b & 3, b3c, b2f, b2e >> 4, b3b >> 2 & 15]
+
+
+def calibrate(r):
+    want = {'Z': 0x10, 'Y': 0x20, 'X': 0x40, 'START': 0x800, 'B': 0x100, 'A': 0x400, 'C': 0x200, 'L': 0x08, 'R': 0x80}
+    for nm in ('B', 'Y', 'START', 'A', 'X', 'L', 'R', 'L2', 'R2'):
+        r.run(4, (nm,)); w = r.h.r16(PAD_HOLD); r.run(8)
+        for k, v in want.items():
+            if w == v: BUT[k] = nm
+    say(f'pad map (libretro name of each Saturn button): {BUT}')
+    return all(k in BUT for k in want)
+
+
+def hp(r, rec):
+    return r.h.r16(rec + 0x82)
+
+
+def units(r):
+    """(monsters alive, characters alive, dead ids) of the force and the monsters"""
+    mons = [i for i in range(0x3C) if r.h.read(MON + 0xB0 * i + 0x99, 1)[0] and hp(r, MON + 0xB0 * i) > 0]
+    chars = [i for i in range(60) if r.h.read(CHAR + 0xB0 * i + 0x99, 1)[0] and hp(r, CHAR + 0xB0 * i) > 0]
+    return len(mons), len(chars)
+
+
+def active_unit(r):
+    g = r.gsb()
+    i = r.h.r16(g + 0x2A)
+    return r.h.r16(g + 0x2C + 2 * i) if i < 64 else 0xFFFF
+
+
+def poke_debug(r, on=1):
+    r.h.write(DEBUG, bytes([on]))
+
+
+def ai_run(r, frames, hold=(), seq=None, pad2=None, watch=None):
+    """AI-led input for FRAMES: every force member given the AI flag every 30 frames, confirm tapped, HOLD held; SEQ a list
+    of (from frame, extra buttons) overriding the held set; PAD2 (every, frames, button) tapped on the second pad. Returns
+    what WATCH(r, f) gave at the end of each frame (a list)"""
+    out = []
+    for f in range(frames):
+        if f % 30 == 0:
+            for cid in range(60):
+                rec = CHAR + 0xB0 * cid
+                if r.h.read(rec + 0x99, 1)[0] and r.h.read(rec + 0x97, 1)[0] == 0 and hp(r, rec):
+                    r.h.write(rec + 0x96, b'\x01')
+        b = {BUT[x] for x in hold} if not seq else {BUT[x] for x in sum((e for s, e in seq if f >= s), ())} if False else {BUT[x] for x in hold}
+        if seq:
+            cur = ()
+            for s, e in seq:
+                if f >= s: cur = e
+            b = {BUT[x] for x in cur}
+        if f % 20 in range(10, 13): b.add('B')
+        from libretro_host import PAD
+        r.h.buttons = {PAD[x] for x in b}
+        r.h.buttons2 = {PAD[BUT['START']]} if pad2 and f % pad2[0] in range(pad2[1]) else set()
+        r.h.run(1); r.frame += 1
+        if watch: out.append(watch(r, f))
+    r.h.buttons = set(); r.h.buttons2 = set()
+    return out
+
+
+def open_options(r, x018):
+    r.tap(BUT['A'] if False else 'A', 30)                   # (config_page_play's battle phase: confirm on the unit, then Start on the free cursor)
+    r.tap('START', 4)
+    return CP.wait_x018(r, x018)
+
+
+def page_phase(a, x018, files, scene):
+    say('--- page: the options pages with the debug hotkeys (page 4, the master row of page 2)')
+    r = CP.continue_battle(a, files, 'p1', scene)
+    if r is None: return None
+    check(calibrate(r), 'every Saturn button found on the pad (held word 0x060214AC)')
+    m = CP.to_move_phase(r)
+    check(m is not None, f'a force member\'s move phase (unit {CP.turn_unit(r)}, frame +{m})')
+    if m is None: return None
+    base = a.out + '/move.state'
+    r.h.save_state(base); r.shot('move')
+    check(dkb(r) == [0, 0, 0, 0, 0], f'the hotkeys\' fields (0x3B bits 0-5, 0x3C, 0x2F, 0x2E bits 4-7) are 0 on the real save (every hotkey On, the build\'s default): {dkb(r)}')
+    up = open_options(r, x018)
+    check(up is not None, f'Start on the free cursor opens X018\'s options ({up} frames)')
+    if up is None: return None
+    r.run(120); r.shot('page1')
+    r.tap('L2' if False else BUT['L'], 60); r.run(60); r.shot('page4')
+    before = dkb(r)
+    for i, nm in enumerate(ROWS4):
+        if i: r.tap('DOWN', 14)
+        r.tap('LEFT', 14); r.run(10)
+        want = 0x55 & ((1 << (2 * (i % 4) + 2)) - 1)
+        now = dkb(r)
+        check(now[RB[i]] & 3 << 2 * (i % 4) == 1 << 2 * (i % 4), f'page 4 row {i + 1} ({nm}) LEFT: Off: field {RB[i]} (0x3C / 0x2F / 0x3B>>2) = {now[RB[i]]:#04x} (its two bits 01)')
+        r.shot(f'page4_{nm}')
+    check(dkb(r)[1:3] == [0x55, 0x55] and dkb(r)[4] == 0x05 and dkb(r)[0] == 0, f'all ten rows Off: 0x3C, 0x2F {dkb(r)[1:3]} (0x55 0x55), 0x3B bits 2-5 {dkb(r)[4]:#04x} (0x05); the master bits {dkb(r)[0]} untouched')
+    r.tap('R', 60) if False else r.tap(BUT['R'], 60); r.run(60); r.shot('page1_again')
+    r.tap('A', 4); r.run(120)
+    r.h.save_state(a.out + '/rows_off.state'); rows_off = dkb(r)
+    r.close()
+    # the master row of page 2
+    r = r.fresh(base) if False else Run(a.cue, a.out, 'p2', files)
+    r.h.load_state(base); r.run(60)
+    up = open_options(r, x018)
+    check(up is not None, 'page 2: the options open again')
+    r.run(120)
+    r.tap(BUT['R'], 60); r.run(60); r.shot('page2')
+    for _ in range(14): r.tap('DOWN', 6)
+    r.run(10); r.shot('page2_last')
+    r.tap('LEFT', 14); r.run(20); r.shot('page2_master_off')
+    check(dkb(r) == [1, 0, 0, 0, 0], f'page 2\'s last row (the master) LEFT: flag byte 0x3B bits 0-1 = {dkb(r)[0]:#04x} (01 Off), the ten rows untouched: {dkb(r)}')
+    r.tap('A', 4); r.run(120)
+    r.h.save_state(a.out + '/master_off.state')
+    r.close()
+    return base
+
+
+def trial(a, files, state, tag, frames, hold=(), seq=None, pad2=None, watch=None, debug=1):
+    r = Run(a.cue, a.out, tag, files)
+    r.h.load_state(state); r.run(60)
+    poke_debug(r, debug)
+    res = ai_run(r, frames, hold, seq, pad2, watch)
+    out = dict(units=units(r), active=active_unit(r), paused=r.h.read(PAUSED, 1)[0], f12e=(r.h.read(FLAGS + 0x25, 1)[0] >> 6) & 1,
+               flags=dkb(r), dbg=r.h.read(DEBUG, 1)[0], res=res)
+    r.shot('end')
+    r.close()
+    return out
+
+
+def battle_phase(a, files, base):
+    say('--- battle: each hotkey On (the default), its row Off, and the master Off, the same input; the debug byte SYNTHETIC (a poke)')
+    st = {'on': base, 'row': a.out + '/rows_off.state', 'master': a.out + '/master_off.state'}
+    n = a.frames
+    r0 = trial(a, files, base, 'ref', n, (), debug=1)
+    say(f'no button held (reference): monsters alive, characters alive {r0["units"]}')
+    for key, btn, what in (('win', 'Z', 'Instant Win'), ('defeat', 'Y', 'Instant Defeat'), ('target', 'X', 'Kill Target'), ('active', 'START', 'Kill Active Unit')):
+        res = {k: trial(a, files, s, f'{key}_{k}', n, (btn,)) for k, s in st.items()}
+        say(f'{what} ({btn} held): ' + '; '.join(f'{k}: monsters/characters alive {v["units"]}, active {v["active"]:#x}' for k, v in res.items()))
+        on, row, mas = res['on'], res['row'], res['master']
+        if key == 'win':
+            check(on['units'][0] == 0 and row['units'][0] > 0 and mas['units'][0] > 0, f'{what}: On every monster falls ({on["units"][0]} alive); row Off {row["units"][0]} and master Off {mas["units"][0]} alive')
+        elif key == 'defeat':
+            check(on['units'][1] == 0 and row['units'][1] > 0 and mas['units'][1] > 0, f'{what}: On every character falls ({on["units"][1]} alive); row Off {row["units"][1]} and master Off {mas["units"][1]} alive')
+        else:
+            tot = lambda v: sum(v['units'])
+            check(tot(on) < tot(row) and tot(on) < tot(mas) and row['units'] == mas['units'],
+                  f'{what}: On more units fall ({tot(on)} alive of both sides) than with the row Off ({tot(row)}) or the master Off ({tot(mas)})')
+    # the forgiving window: Z, then Y, then X, a frame or two apart, then the three together, in a window shorter than 8 frames
+    seq = [(0, ()), (10, ('Z',)), (13, ('Z', 'Y')), (16, ('Z', 'Y', 'X')), (60, ())]
+    s = trial(a, files, base, 'window_stagger', 600, seq=seq)
+    check(s['units'] == r0['units'] or s['units'][0] > 0, f'a staggered X + Y + Z press (Z at 10, Y at 13, X at 16, three frames apart): no kill fires: monsters alive {s["units"][0]}, characters {s["units"][1]} (reference {r0["units"]})')
+    # the pause: the three together
+    for k, sp in st.items():
+        p = trial(a, files, sp, f'pause_{k}', 120, seq=[(0, ()), (30, ('X', 'Y', 'Z')), (60, ())])
+        say(f'X + Y + Z held 30 frames, {k}: pause byte {p["paused"]}')
+        st[k + '_p'] = p['paused']
+    check(st['on_p'] == 1 and st['row_p'] == 0 and st['master_p'] == 0, f'the pause (X + Y + Z): On {st["on_p"]}; row Off {st["row_p"]}; master Off {st["master_p"]}')
+    # Control Enemies: pad 2 Start taps through the combat scenes: flag 0x12E toggled
+    def f12e(r, f): return (r.h.read(FLAGS + 0x25, 1)[0] >> 6) & 1
+    c = {k: trial(a, files, sp, f'control_{k}', n, (), pad2=(15, 4), watch=f12e) for k, sp in (('on', base), ('row', st['row']), ('master', st['master']))}
+    ch = {k: len(set(v['res'])) for k, v in c.items()}
+    check(ch['on'] > 1 and ch['row'] == 1 and ch['master'] == 1, f'Control Enemies (pad 2 Start tapped every 15 frames): flag 0x12E values seen On {sorted(set(c["on"]["res"]))}, row Off {sorted(set(c["row"]["res"]))}, master Off {sorted(set(c["master"]["res"]))}')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('cue'); ap.add_argument('out')
+    ap.add_argument('--save', default='ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_07')
+    ap.add_argument('--frames', type=int, default=3000)
+    ap.add_argument('--phase', default='all')
+    a = ap.parse_args()
+    a.cue = os.path.abspath(a.cue); a.out = os.path.abspath(a.out)
+    os.makedirs(a.out, exist_ok=True)
+    import game_lockstep as G
+    fname, rec = a.save.split(':')
+    stored, data = G.raw_records(os.path.join(WORK, 'incoming', 'saves_2026-11-02', fname))[rec]
+    save = [f for f in U.bram_files(G.bkr(stored)) if f['name'].startswith('SFORCE33')][0]
+    scene = struct.unpack_from('>H', save['data'], 0xC + 0x10)[0]
+    files = [(save['name'].encode(), save['comment'], save['date'], save['data'])]
+    x018 = CP.x018_bytes(a.cue)
+    base = page_phase(a, x018, files, scene)
+    if base and a.phase in ('battle', 'all'): battle_phase(a, files, base)
+    say('PASS' if CP.checks and all(CP.checks) else 'FAIL')
+    open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(CP.lines) + '\n')
+    sys.exit(0 if CP.checks and all(CP.checks) else 1)
+
+
+if __name__ == '__main__':
+    main()

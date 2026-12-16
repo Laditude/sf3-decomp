@@ -155,3 +155,20 @@ taken from the pad bits in the C (Z 0x10, Y 0x20, X 0x40, Start 0x800); #6's tar
 once before the builder describes them to a player. The debug byte also enables the beeps (#32, #33) and the
 battle-load wait lines, so a Tweak that only wants one of the held buttons still needs the byte on, which brings these
 along unless the tests that print are patched out.
+
+## 8. The Debug Hotkeys page (built 9 Dec 2026, fu3, catalog debug-menu, switch DEBUG_HOTKEYS)
+
+The owner's round 37 / 39 / 40 spec (docs/DECISIONS.md): a window in the options for every hotkey, each On / Off, default On, per save;
+a master row on page 2; H1 a (the three-button press is its own, Z / Y / X alone act only when exactly one of the three is held, with a
+forgiving window); H2 a (no master code: debug is built in or not, the override is in the config). With the item (and Retail debug mode,
+which keeps the debug code) the options have a fourth page, L from page 1 or R from page 3, "Debug Hotkeys:", ten rows (the last two added in round 99, DH1 B): Instant Win
+(#3), Instant Defeat (#4), Kill Target (#5), Kill Active Unit (#6), Walk Through Walls (#7 and #8), Control Enemies (#9), Debug Menu Button
+(#14), Pause / Frame Step (#15), Animation Cut (#11: R held in a combat scene, X014 x014_hit_step) and Cutscene Skip (#10: R on, L off, X022 x022_task). Page 2 gets a "Debug Hotkeys" row before the difficulty. Storage (since the R7 merge, 16 Dec 2026): flag bytes 0x3B (master bits 0-1, rows 9-10 bits 2-5),
+0x3C (rows 1-4) and 0x2F (rows 5-8), two bits a row as the other flag rows (0 the default On, 1 Off, 2 On); 0x2E's high nibble is the window's count
+(not a setting). Each reader tests where it acts (config_page.h DK_ON, DK_KEY): X007 x007_debug_kills (the held word masked by the rows and
+the window), x007 x007_unit_steer (#8) and x007_map_look (#14), X008 x008_walk (#7) and x008_field (#14), X014 x014_scene_task (#9), 1ST
+s1st_frame_wait (#15, and the count: the frames one of X, Y, Z has been held alone, DK_WINDOW 8 = 133 ms). A hotkey turned Off while
+its flag is set leaves the flag: Control Enemies' story flag 0x12E stays as it was. Not covered by design: the B + X + Z activation (the
+Retail debug mode item's), #12 and #13 (battle 215's buttons and the hero rename, which have no row in the owner's list), and the first-person camera (no hotkey exists yet; its row comes with its item). Without the switch each
+reader is the original's test, so the build is the same bytes (fitcheck --ident, and the Retail debug mode build against main).
+

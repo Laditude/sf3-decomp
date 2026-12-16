@@ -592,7 +592,7 @@ steered:
     s1st_09ADC(h);
     s1st_09BCC(0, 0, -0x80000, v);
     s1st_15650();
-    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD_HELD & 16))
+    if (DEBUG_ONLY(MEM8(0x06023A1E)) && DK_KEY(CFG_F_DK_WALK, PAD_HELD, 16))
         goto end;
     if (!m)
         goto objects;
@@ -969,7 +969,7 @@ menu:
                 s1st_load_flush();
                 x002_flag_clear_stub(0x107);
                 s1st_queue_load(0x1D4, 0x06088000);
-                if (DEBUG_MODE)
+                if (DEBUG_MODE && DK_ON(CFG_F_DK_MENU))
                     x003_debug_menu();
                 else {
                     s1st_load_wait();
