@@ -507,8 +507,10 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   Unbroken Music (renamed from Looping Music; available since 26 Nov 2026, below) with its component **Continues through battle** and the setting
   **Continues in towns (HQ/Blacksmith/Pub/Church)** (its Volume adjustment row was Quiet Walcuray's: round 39, below), and Scenario 1 HQ
   bookcase added (planned). **Bestiary Trackers** is a component of the HQ Bestiary (`component_of`; the CSV lists it beneath).
-- **Tweaks** now hold **Ease of Use** (Blacksmith Selection, Turn order strip, the character controls, Haggle Adjustment, Retail
-  debug mode, Show high HP, Items retain value; Haggled items become deals removed 26 Nov 2026: the game does it already), **Immersion** (Consistent Equipment, Enemy Levelling,
+- **Tweaks** now hold **Ease of Use** (the character controls, Double-press to select, Haggle Adjustment, Items retain value,
+  Faster loads with the RAM cartridge, Retail debug mode, Show high HP, XP Cap Removed (planned); Haggled items become deals removed
+  26 Nov 2026: the game does it already; Blacksmith Selection removed 10 Dec 2026 (sheet BS22 asks whether it comes back); Turn
+  order strip is in Features > Quality of life), **Immersion** (Consistent Equipment, Enemy Levelling,
   Snow freeze), **Difficulty** (Chapter death, Difficulty config, Enemy friendship, Hidden HP / MP / stats, Permadeath, Single weapon,
   Starting weapon, Turn-based combat), **Graphics** (with Changing weather) and Debug.
 - **Packages** hold Randomizers, Enemy Upgrades (Enemy criticals, specials, variants), Expanded Blacksmith, Headquarters (the HQ
