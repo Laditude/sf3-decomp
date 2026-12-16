@@ -468,7 +468,13 @@ ORIG(0x0605477C) s32 x008_wall_hit(u8 *o, s32 *p)
  * marker is 0x10000, a value no scene writes (x008_region2 takes an s16). x008_walk sets it only when word 0 holds no scene's
  * id: it is 0, or the leader's own cell is a type 2 region (x008_region_note has just written that cell's id over anything
  * else, as it does each frame). The field takes only the marker itself for B; any other value goes to x008_region2 as in the
- * original. (Until 16 Dec the marker was 16 and the field took every value over 15 for it: those scenes' events were lost.) */
+ * original. (Until 16 Dec the marker was 16 and the field took every value over 15 for it: those scenes' events were lost.)
+ * During the walk (16 Dec 2026, df2; Frank pushed into his box at Flagard's HQ during a B walk): word 0 is cleared before each
+ * frame so that the walk sees the door's id noted that frame. x008_walk puts the id of the type 2 cell x008_region_note noted
+ * (noted == 2, as for the marker) into word 8's bits 16-19 (the steering reads bits 0-15 only); after the frame, a value in
+ * word 0 other than that id is a scene's: the walk ends and leaves it for x008_region2, as in the original, and the clear
+ * when someone stands before the leader applies only to the cell's id. (The cell region_note notes is the one 8 units ahead
+ * while the leader moves, not always the leader's own: hence the id from x008_walk, not the cell under the object.) */
 #define DOOR_B_REQ 0x10000
 static __attribute__((always_inline)) inline s32 x008_door_talks(void)
 {
@@ -548,13 +554,16 @@ next:;
         r[8] = 0x80000000 | (u16)(d + 0x8000);                  /* (the walk's heading is the facing's opposite) */
         r[0] = 0;
         s1st_frame_wait(1);
+        if (r[0] && r[0] != (r[8] >> 16 & 15))                  /* (a scene's id, not the cell's x008_walk noted: kept) */
+            goto kept;
         d = (s16)(dir - MEMS16(o + 8));
         if (r[1] || (!k && r[0] == best && (d < 0 ? -d : d) <= 0x1FFF && (mode == 0x200 || (s32)WALK_BLOCKED > 6)))
             break;
     }
-    r[8] = 0;                                                   /* (t 30: x008_region2 refuses what it noted) */
-    if (!r[1] && x008_door_talks())
+    if (!r[1] && x008_door_talks())                             /* (t 30: x008_region2 refuses what it noted) */
         r[0] = 0;
+kept:
+    r[8] = 0;
     x005_export22(o);
 }
 
@@ -762,6 +771,8 @@ end:
         MEM32(o + 48) = t0[2];
         s1st_15650();
     }
+    if (OPT(DOOR_B) && noted == 2 && (s32)((u32 *)REGIONS)[8] < 0)
+        ((u32 *)REGIONS)[8] |= ((u32 *)REGIONS)[0] << 16;      /* (x008_door_go's walk: the cell's id noted this frame) */
     if (OPT(DOOR_B) && (u16)(PAD_PRESSED & MEM16(GS + 0x106)) && (noted == 2 || !((u32 *)REGIONS)[0])
         && !((u32 *)REGIONS)[1] && !((u32 *)REGIONS)[8])
         ((u32 *)REGIONS)[0] = DOOR_B_REQ;                       /* (x008_door_go, from x008_field; never over a scene's id) */

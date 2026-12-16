@@ -3,7 +3,8 @@ python -I tools/builder/test_pc_only.py (prints OK).
 Bestiary Trackers ("pc_only") on a Definitive: a Saturn plan (env 'platform' 'saturn': server.make_plan, which plans for the page's Saturn
 cards, build.py and fitcheck) lists it as unavailable with its reason (item.bestiary-trackers.pc_only_why) and never turns it on; the PC's
 plans (no platform: pcapp's own catalog.plan; 'pc': make_plan inside a PC hook, server.pc_call) offer it, take it with the HQ Bestiary,
-and hold no refusal of it (X032's save buffer is the Saturn's). Off by default on both."""
+and hold no refusal of it (X032's save buffer is the Saturn's). The PC's game save has no Trackers' block (save_unified.h under PLATFORM_PC:
+the counters go in the .sf3sav container's wide key, PC Native's option B), so its save is the size without them. Off by default on both."""
 import os, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -27,15 +28,17 @@ sat = catalog.plan(cat, sel, dict(env, platform='saturn'))
 assert sat['unavailable'].get('bestiary-trackers') == why, sat['unavailable']
 assert 'bestiary-trackers' not in sat['on'] and 'BESTIARY_TRACKERS' not in sat['switches'] and not ours(sat), ours(sat)
 
-# the PC (pcapp's plan says no platform; make_plan in a PC hook says 'pc'): offered and on, its switches, no refusal of it
+# the PC (pcapp's plan says no platform; make_plan in a PC hook says 'pc'): offered and on, its switches, no refusal of it, the save the
+# size without the Trackers (no block in the PC's game save)
+save = lambda p: next(x for x in p['limits'] if x['id'] == 'save')['value']
 for pf in (None, 'pc'):
     p = catalog.plan(cat, sel, env if pf is None else dict(env, platform=pf))
     assert 'bestiary-trackers' not in p['unavailable'], (pf, p['unavailable'])
     assert 'bestiary-trackers' in p['on'] and {'BESTIARY_TRACKERS', 'CART_CODE'} <= set(p['switches']), (pf, p['on'])
     assert not ours(p), (pf, ours(p))
     assert not [r for r in p['reasons'] if 'Bestiary Trackers' in r], (pf, p['reasons'])
-    sv = next(x for x in p['limits'] if x['id'] == 'save')
-    assert sv['value'] > catalog.X032_BUFFER, sv                  # (the all-in-one's save with the Trackers: past the Saturn's buffer, no matter on the PC)
+    without = catalog.plan(cat, dict(sel, enabled=['hq-bestiary']), env if pf is None else dict(env, platform=pf))
+    assert save(p) == save(without) == save(sat) and save(p) + catalog.BESTIARY_BLOCK > catalog.X032_BUFFER, (pf, save(p), save(without), save(sat))
 
 # off until ticked, on either platform; the template's own plan is the same on both
 d_sat = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, dict(env, platform='saturn'))

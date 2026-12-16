@@ -509,7 +509,8 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   bookcase added (planned). **Bestiary Trackers** is a component of the HQ Bestiary (`component_of`; the CSV lists it beneath). Since 16 Dec 2026
   (the owner's BT1: "Make trackers PC exclusive for now, so where ever works.") it is offered on the PC's cards only (the item's `pc_only`): a
   Saturn card lists it as unavailable, with the reason `item.bestiary-trackers.pc_only_why` (the save with it is larger than the file menu can
-  hold, and X039 has no room for its save code); on the PC it is off until ticked and the plan does not hold its block to X032's buffer.
+  hold, and X039 has no room for its save code); on the PC it is off until ticked. The PC's game save has no Trackers' block (save_unified.h
+  under PLATFORM_PC, PC Native's option B: the counters go in the `.sf3sav` container's wide key), so a PC plan counts the save without it.
 - **Tweaks** now hold **Ease of Use** (the character controls, Double-press to select, Haggle Adjustment, Items retain value,
   Faster loads with the RAM cartridge, Retail debug mode, Show high HP, XP Cap Removed (planned); Haggled items become deals removed
   26 Nov 2026: the game does it already; Blacksmith Selection removed 10 Dec 2026 (sheet BS22 asks whether it comes back); Turn
