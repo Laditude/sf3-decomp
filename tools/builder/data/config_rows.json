@@ -109,6 +109,7 @@
   {"key": "film_upscale", "cat": "display", "group": "image", "kind": "pc", "pc_only": true, "pc_key": "video.film_upscale", "pc_values": ["off", "bicubic", "sharp"], "game": 0, "t": "list", "n": 3, "d": 1},
   {"key": "sprite_outlines", "cat": "display", "group": "image", "kind": "pc", "pc_only": true, "pc_key": "video.sprite_outlines", "pc_values": ["0", "1", "2"], "game": 0, "t": "list", "n": 3, "d": 1},
   {"key": "fps", "cat": "display", "group": "shape", "kind": "pc", "pc_only": true, "pc_key": "video.frame_rate", "pc_values": ["30", "60", "120"], "game": 0, "t": "list", "n": 3, "d": 1},
+  {"key": "pc_shape", "cat": "display", "group": "shape", "kind": "pc", "pc_only": true, "pc_key": "video.shape", "pc_values": ["4:3", "16:9", "21:9"], "status": "planned", "game": 0, "t": "list", "n": 3, "d": 0},
   {"key": "widescreen", "cat": "display", "group": "shape", "kind": "feature", "item": "widescreen", "pc_later": true, "game": 0},
   {"key": "bind_kb", "cat": "input", "group": "bindings", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "action"},
   {"key": "bind_pad", "cat": "input", "group": "bindings", "kind": "pc", "pc_only": true, "status": "planned", "game": 0, "t": "action"},
