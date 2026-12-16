@@ -290,16 +290,19 @@ def table_parts(tag, shop_rows, deal_rows, rare_rows, remap=None):
     return shops, deals, rare
 
 
-def room_need(tag, lists, shop_rows, deal_rows, rare_rows):
+def room_need(tag, lists, shop_rows, deal_rows, rare_rows, limit=-1):
     """(bytes, problem or None) of a bank whose lists LISTS {row: [ids]} replace the tables' ones; the problem names the
-    bytes over and the longest lists"""
+    bytes over and the longest lists. LIMIT: the bytes allowed; -1 (the default) a bank's room(), None no limit (SF3PC's
+    request, 16 Dec 2026: the PC's lists have no bank to fit), else that many"""
+    lim = room() if limit == -1 else limit
     shops, deals, rare = table_parts(tag, shop_rows, deal_rows, rare_rows)
     for k, it in lists.items(): shops[k] = list(it)
     need = need_bytes(shops, deals, rare)
-    if need <= room(): return need, None
+    if lim is None or need <= lim: return need, None
     longest = sorted(((len(it), k) for k, it in enumerate(shops) if it), reverse=True)[:3]
-    return need, (f'{tag}: the lists, deals and rare items need about {need:,} bytes, {need - room():,} over the {room():,} a bank has; '
-                  'the longest: ' + ', '.join(f'{shop_name(k)} ({n} items)' for n, k in longest))
+    return need, (f'{tag}: the lists, deals and rare items need about {need:,} bytes, {need - lim:,} over the {lim:,} '
+                  + ('a bank has' if limit == -1 else 'allowed') + '; the longest: '
+                  + ', '.join(f'{shop_name(k)} ({n} items)' for n, k in longest))
 
 
 def merged_rows(merged):
