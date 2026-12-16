@@ -754,7 +754,8 @@ ORIG(0x060C6958) void x039_bc_sort(s16 *ent, s32 count, u8 *keys)
 
 #if OPT_FIX_BOOKCASE_POOL
 /* Bookcase pool fix (options.h OPT_FIX_BOOKCASE_POOL; decomp/include/bookcase_sort.h; X025's x025.c "Bookcase pool fix"): X025
- * calls these by address (X025's own room, 260 bytes free in the relinked builds, can't hold them); X039 is resident wherever
+ * calls these by address (X025's own room, 260 bytes free in the relinked builds, can't hold them; the lending alone is X025's
+ * since 15 Dec 2026, hqs9: x025.c bcp_lend); X039 is resident wherever
  * X025 runs. X025 passes its window words (WIN_MAIN, WIN_FACE, WIN_LIST, WIN_INFO, WIN_TITLE: 0x0607AA74) and the area over its
  * source table (0x06078C24, dead once x025_bookcase has copied it): 40 records of 13 words (a frame part's element, 12 words,
  * then the element's address), then a map of 768 bytes, 1 at (element - pool) / 16 of each frame part's element. X003's pool
@@ -792,35 +793,8 @@ ORIG(0x060C3C04) void x039_bcp_clear(u32 win, u32 *wins, u32 *area)
         BCP_FREE[1] = (u32)x039_bcp_unlink(BCP_FREE, BCP_MAP(area));
 }
 
-/* once the five windows are open (x025_page_draw): each window's first elements of type 16 and more (its frame parts:
- * x003_window_open attaches them first, the clears never take them) copied to the next record, the element's address
- * after it, the record linked in the element's place (the window's last element too, +4), the element marked in the map
- * and left of type 0 (+4) and on no list: X003's x003_elem_alloc takes such an element (the first of type 0 in the pool)
- * only when its free list is empty */
-HELPER(0x060C4810)
-ORIG(0x060C4810) void x039_bcp_lend(u32 *wins, u32 *area)
-{
-    u32 *p, *e, *r = area;
-    u8 *map = BCP_MAP(area);
-    s32 k, i;
-    for (k = 0; k < 192; k++)
-        ((u32 *)map)[k] = 0;
-    for (k = 0; k < 5; k++) {
-        if (!(p = (u32 *)wins[k])) continue;
-        while ((e = (u32 *)*p) != 0 && MEMS16((u32)e + 4) >= 16 && r != (u32 *)map) {
-            for (i = 0; i < 12; i++)
-                r[i] = e[i];
-            r[12] = (u32)e;
-            map[((u32)e - BCP_POOL) >> 4] = 1;
-            e[1] = 0;
-            if (((u32 *)wins[k])[1] == (u32)e)
-                ((u32 *)wins[k])[1] = (u32)r;
-            *p = (u32)r;
-            p = r;
-            r += 13;
-        }
-    }
-}
+/* (the lending, x039_bcp_lend at 0x060C4810 until 15 Dec 2026, hqs9: X025's own code now, bcp_lend inline in x025_page_draw,
+ * its only caller; the all-in-one's relinked X039 was 78 bytes over with HQ_SELL as well. decomp/s3/x025.c) */
 
 /* (x039_bcp_restore) a window's records (its first elements, inside the area) copied back into their elements (each
  * record's 13th word), which are linked in their place (the window's last element too, +4) */
@@ -904,6 +878,31 @@ __attribute__((noinline, noclone))
 ORIG(0x060C0510) u32 x039_single_refuses(const u8 *r, u32 id, u32 t)
 {
     return sw_refuses(r, id, t);
+}
+#endif
+
+#include "hq_sell.h"
+#if OPT_HQ_SELL
+/* Sell from HQ storage (hq_sell.h; 7 Dec 2026, round 94 HQS1): the pending sales and the leave window, pins in the dead tails of
+ * X039's slots (X039 is resident from x002_main's first load, so wherever X026 sells and X002 leaves): x039_hq_add (X026's hq_sell:
+ * the price onto the total, 68 bytes; until 15 Dec 2026, below) and x039_hq_leave (X002's x002_main, at the top of its scene loop: the total, the list of
+ * lines, the black screen and the window, the lines read, scrolled and closed by a button, the window closed and the gold paid).
+ * 15 Dec 2026, hqs7: the window's four parts (until then the pins x039_hq_open, x039_hq_loop, x039_hq_draw and x039_hq_close)
+ * inline in x039_hq_leave, 328 bytes for the 648 of the five (the all-in-one's relinked X039 was 6 bytes over, hqs7_fit2).
+ * 15 Dec 2026, hqs8: the owner's HQI1 A (sheet round 107): a scene change to the scene that ran (the HQ's inner door) shows nothing
+ * and the total keeps waiting (hq_sell.h HQS_SAME_PLACE); X002 passes the scene table row it ran (RAN). Its first form compared the
+ * scene file X002 has loaded (360 bytes), which the HQ's back room clears (hqs8_play2).
+ * 15 Dec 2026, hqs9: main's bookcase pool fix (FIX_BOOKCASE_POOL, above) took the two tails these had (0x060C282C, 0x060C3BCC).
+ * x039_hq_leave moved (hq_sell.h HQS_AT_LEAVE follows; tools/decomp/x039_map.json) to the dead tail of 0x060C3C54's slot (316
+ * bytes, its C 220: 96 bytes from 0x060C3D30), which holds only the packed layout's jump to it (moved, as x039_bprep_wanted is);
+ * the relinked layout keeps it at its mark, the bytes up to x039_bprep_wanted (060C3EF8) being free. x039_hq_add (68 bytes) is
+ * gone: with both features the all-in-one's relinked X039 was 78 bytes over (hqs9_fit), so the add is inline in X026's hq_sell
+ * (hq_sell.h hqs_add, as on the PC; X026 has 898 bytes free in the relinked builds) */
+HELPER(0x060C3D30)
+__attribute__((noinline, noclone))
+ORIG(0x060C3D30) void x039_hq_leave(const u8 *ran)
+{
+    hqs_leave_body(ran);
 }
 #endif
 

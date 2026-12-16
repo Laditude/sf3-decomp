@@ -2104,8 +2104,9 @@
  * bookcase windows' frames take 40 of X003's 256 elements (one a letter, a frame part or an icon), and a long page needs more
  * than the 216 left: x003_elem_alloc found none and the page's last letters were lost (measured with the owner's save
  * SFORCE33_03, emu/bookcase_play.py: Synbios's text its last '.', Rainbloods's list "ds"; 2 of 103 pages with the expanded
- * bookcase, 4 without). With the switch X025 calls three functions in X039 (x039_bcp_lend / _clear / _restore, resident wherever
- * X025 runs; X025's own room could not hold them) that move the frame parts' records out of the pool, over X025's source table
+ * bookcase, 4 without). With the switch X025 lends (bcp_lend, its own code since 15 Dec 2026, hqs9; X039's x039_bcp_lend until
+ * then) and calls two functions in X039 (x039_bcp_clear / _restore, resident wherever X025 runs; X025's own room could not hold
+ * them) that move the frame parts' records out of the pool, over X025's source table
  * (dead once copied), while the bookcase is open; their 40 elements are lent by X003's own empty-list fallback only where a
  * letter would have been lost, and put back before the windows close, so every other letter, and the free list after the
  * bookcase, is the original's (decomp/s3/x025.c, "Bookcase pool fix"). X003 unchanged. docs/ENGINE_NOTES.md "X003's pool".
@@ -2246,13 +2247,29 @@
  * price is worked out: X023's selling (x023_sell 0x060795A4: the offer +15 / +18 and the gold), the old piece offered back
  * when a bought one goes on (x023_sell_old 0x06079ED4: +41 and the gold) and the item window's price in the sell mode
  * (x023_item_info 0x0607BC80, mode 1). X027's copy of the item window is never called in that mode (the blacksmith passes
- * 0 and 4), the depot (X026) neither buys nor sells, and S1's and S2's shops run S3's X023 (their bank builds), so nothing
- * else pays for an item. Catalog tweaks/ease-of-use/items-retain-value (setting loss) */
+ * 0 and 4), the depot (X026) neither buys nor sells (but HQ_SELL's sale, below, pays this share too), and S1's and S2's
+ * shops run S3's X023 (their bank builds), so nothing else pays for an item. Catalog tweaks/ease-of-use/items-retain-value
+ * (setting loss) */
 #ifndef OPT_SELL_RETURN
 #define OPT_SELL_RETURN 0
 #endif
 #if OPT_SELL_RETURN != 0 && (OPT_SELL_RETURN < 75 || OPT_SELL_RETURN > 100)
 #error "OPT_SELL_RETURN is 0 (the original's 3/4) or the % of the price a sale pays, 75 to 100"
+#endif
+
+/* X026 x026_depot_pick (0x0607CE58) and x026_withdraw (0x0607A70C, export 2): Sell from HQ storage (Features > Quality of life since
+ * the owner's round 94 HQS1, on by default as that folder's items; the owner's Skills sheet, 6 Dec 2026: "New QoL feature - HQ can
+ * sell items if selecting with X."; plan K16, its own item, independent of the Skill Tree). In the depot's item list (the withdraw's: the HQ menu's
+ * Take) the X button (raw pad bit 0x40, tested after confirm and cancel) offers the item under the cursor for sale: the
+ * shared line hq_sell asks with the item's name and the price a shop pays (3/4 of item row +0, or SELL_RETURN's share; capped
+ * at 999,999); Yes takes one copy out of the depot (X002 export 75), puts a rare item (row +3 bit 4) into the deals as a shop sale does
+ * (export 50) and adds the price to a pending total with the shop's sale sound 0x276; No changes nothing. The total is paid into the gold
+ * (0-999,999) at the next scene change, with a window "Items sold: (n) gold." (round 94 HQS1, round 96 HQS2 A: decomp/include/hq_sell.h,
+ * X002 x002_main, X039's pin x039_hq_leave; the add inline in X026 since 15 Dec 2026, hqs9). An item worth nothing (a
+ * price of 0: key items, the Unicorn Horns ...) is refused with the shared line hq_no_sale. The deposit's lists (a member's
+ * hands and bag) don't take X. Catalog features/quality-of-life/hq-sell */
+#ifndef OPT_HQ_SELL
+#define OPT_HQ_SELL 0
 #endif
 
 /* Control Domaric, his Guards, Rogan and Melinda (four Tweaks; the user, 26 Nov 2026, round 37: "A), unless the character

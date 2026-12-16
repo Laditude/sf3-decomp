@@ -134,12 +134,45 @@ DATA_AT(0x06078C24) const u8 x025_sections_rows[198 * 16] = {
  * after the bookcase the original's). The functions are in X039 (resident wherever X025 runs; X025's room, 260 bytes in
  * the relinked builds, can't hold their 460). RAM: 40 records of 13 words (the element's 12, then its address: 2,080
  * bytes) and a byte a 16 bytes of the pool (768: 1 for a frame part's element), 2,848 bytes from 0x06078C24, in SRC's
- * 3,168 */
+ * 3,168. (15 Dec 2026, hqs9) The lending itself (bcp_lend below, 148 bytes as X039's x039_bcp_lend) is X025's own code now,
+ * inline in x025_page_draw, its only caller: the all-in-one's relinked X039 was 78 bytes over with Sell from HQ storage
+ * (HQ_SELL) as well, and X025 had 252 bytes spare there; the clears and the restore stay in X039 */
 #if OPT_FIX_BOOKCASE_POOL
-#include "bookcase_sort.h"   /* the functions, HELPERs in X039 (resident): X025's room can't hold them */
+#include "bookcase_sort.h"   /* the clears and the restore, HELPERs in X039 (resident): X025's room can't hold them */
 #define BCP_WINS            ((u32 *)0x0607AA74)     /* WIN_MAIN, WIN_FACE, WIN_LIST, WIN_INFO, WIN_TITLE */
 #define BCP_AREA            ((u32 *)0x06078C24)     /* over SRC: the frame parts' records, then the map */
-#define BCP_LEND()          x039_bcp_lend(BCP_WINS, BCP_AREA)
+#define BCP_N               40                      /* (as decomp/s3/x039.c's: the records, the pool, the map) */
+#define BCP_POOL            MEM32(0x0603AF7C)
+#define BCP_MAP(area)       ((u8 *)(area) + BCP_N * 52)
+/* once the five windows are open (x025_page_draw): each window's first elements of type 16 and more (its frame parts:
+ * x003_window_open attaches them first, the clears never take them) copied to the next record, the element's address
+ * after it, the record linked in the element's place (the window's last element too, +4), the element marked in the map
+ * and left of type 0 (+4) and on no list: X003's x003_elem_alloc takes such an element (the first of type 0 in the pool)
+ * only when its free list is empty. (X039's x039_bcp_lend until 15 Dec 2026, hqs9: the same C) */
+static inline __attribute__((always_inline)) void bcp_lend(u32 *wins, u32 *area)
+{
+    u32 *p, *e, *r = area;
+    u8 *map = BCP_MAP(area);
+    s32 k, i;
+    for (k = 0; k < 192; k++)
+        ((u32 *)map)[k] = 0;
+    for (k = 0; k < 5; k++) {
+        if (!(p = (u32 *)wins[k])) continue;
+        while ((e = (u32 *)*p) != 0 && MEMS16((u32)e + 4) >= 16 && r != (u32 *)map) {
+            for (i = 0; i < 12; i++)
+                r[i] = e[i];
+            r[12] = (u32)e;
+            map[((u32)e - BCP_POOL) >> 4] = 1;
+            e[1] = 0;
+            if (((u32 *)wins[k])[1] == (u32)e)
+                ((u32 *)wins[k])[1] = (u32)r;
+            *p = (u32)r;
+            p = r;
+            r += 13;
+        }
+    }
+}
+#define BCP_LEND()          bcp_lend(BCP_WINS, BCP_AREA)
 #define BCP_RESTORE()       x039_bcp_restore(BCP_WINS, BCP_AREA)
 #define BCP_CLEAR(win)      x039_bcp_clear(win, BCP_WINS, BCP_AREA)
 #else

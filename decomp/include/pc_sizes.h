@@ -10,7 +10,11 @@
  *                   4 x 4 cells). The Saturn's 8 x 8 = 64 block places become W x W; the cell texture atlas in VDP1 (x006_cell_textures,
  *                   the layout in x006_map_load) grows with W squared, so a window above 8 needs the platform's atlas room
  *   pc_fx_slots_own the effect slot tables (PC_SZ_FX_SPELL, PC_SZ_FX_SPECIAL): 0 = the game fills them at X014's / X044's start with the
- *                   Saturn's mapping (every id keeps its block); 1 = the platform fills them (its data) and the game leaves them */
+ *                   Saturn's mapping (every id keeps its block); 1 = the platform fills them (its data) and the game leaves them
+ *   sf3_pc_depot_most  (P1b A, 15 Dec 2026) the most of one item the depot and the deals keep (PC_DEPOT_MOST; 9 to 99, below 9 = 9, the
+ *                   Saturn's): an item with row flag 0x80 keeps 99 whatever it is. The program's play default is 99, the Base editions'
+ *                   9 (SF3PC p0/src/game_abi.cpp, main.cpp). Named sf3_pc_* as the platform's other run-time variables (SF3PC m3's
+ *                   host-variable names) */
 #ifndef PC_SIZES_H
 #define PC_SIZES_H
 
@@ -43,8 +47,8 @@
 #ifndef PC_SZ_SPELL_ICONS
 #define PC_SZ_SPELL_ICONS   0x24429000u
 #endif
-#define PC_SZ_DEPOT         0x24469000u
-#define PC_SZ_DEALS         0x24471000u
+#define PC_SZ_DEPOT         0x24469000u   /* (P14's nibble planes for ids 300 and up: retired 15 Dec 2026, never used; the counts are */
+#define PC_SZ_DEALS         0x24471000u   /*  PC_SZ_DEPOT_COUNTS' planes below. Kept so no table after them moves) */
 #define PC_SZ_RARE_INDEX    0x24479000u
 #define PC_SZ_DEAL_LIST     0x24489000u
 #define PC_SZ_DEPOT_KINDS   0x244C9000u
@@ -71,6 +75,17 @@
  * nor fitted (bestiary.c data_load) */
 #define PC_SZ_BST_TABLE     0x24794000u
 #define PC_SZ_BST_TABLE_BYTES 0x6000u
+/* (15 Dec 2026, P1b A: 99 of one item in the depot and the deals; docs/PC_SIZES.md section 7) the counts above the Saturn's tables: a byte
+ * per item id, 0 where the 256-byte table's own count (a nibble up to 9, a rare item's byte up to 99) is the count, else the count (10 to
+ * 99). The live depot's (DEPOT 0x060311A0), the live deals' (DEALS 0x06030DF0), then the Synchronology's four stores' (banks.c
+ * bank_campaign.store[s], BANK_STORES), one plane each. 64 KB a plane, room for the wide item ids; X002 takes ids kind & 0x1FF today
+ * (PC_SZ_COUNTS_USED: the bytes cleared and copied) */
+#define PC_SZ_DEPOT_COUNTS  0x2479A000u
+#define PC_SZ_DEALS_COUNTS  0x247AA000u
+#define PC_SZ_STORE_COUNTS  0x247BA000u   /* store s at + s x PC_SZ_COUNTS_BYTES */
+#define PC_SZ_STORES_N      4u
+#define PC_SZ_COUNTS_BYTES  0x10000u
+#define PC_SZ_COUNTS_USED   512u
 #define PC_SZ_END           0x24EFFFFFu
 
 /* each table ends below the next one's start, and the last below PC_SZ_END */
@@ -85,11 +100,26 @@ _Static_assert(PC_SZ_MATRIX + 128 * 48 <= PC_SZ_FX_SPELL, "PC_SZ_MATRIX overlaps
 _Static_assert(PC_SZ_FX_SPELL + PC_SZ_FX_SPELL_N * 2 <= PC_SZ_FX_SPECIAL, "PC_SZ_FX_SPELL overlaps");
 _Static_assert(PC_SZ_FX_SPECIAL + PC_SZ_FX_SPECIAL_N * 2 <= PC_SZ_FACES, "PC_SZ_FX_SPECIAL overlaps");
 _Static_assert(PC_SZ_GOU_SHADE + 8192 <= PC_SZ_BST_TABLE, "PC_SZ_GOU_SHADE overlaps");
-_Static_assert(PC_SZ_BST_TABLE + PC_SZ_BST_TABLE_BYTES - 1 <= PC_SZ_END, "the last table passes PC_SZ_END");
+_Static_assert(PC_SZ_BST_TABLE + PC_SZ_BST_TABLE_BYTES <= PC_SZ_DEPOT_COUNTS, "PC_SZ_BST_TABLE overlaps");
+_Static_assert(PC_SZ_DEPOT_COUNTS + PC_SZ_COUNTS_BYTES <= PC_SZ_DEALS_COUNTS, "PC_SZ_DEPOT_COUNTS overlaps");
+_Static_assert(PC_SZ_DEALS_COUNTS + PC_SZ_COUNTS_BYTES <= PC_SZ_STORE_COUNTS, "PC_SZ_DEALS_COUNTS overlaps");
+_Static_assert(PC_SZ_COUNTS_USED <= PC_SZ_COUNTS_BYTES, "PC_SZ_COUNTS_USED passes a plane");
+_Static_assert(PC_SZ_STORE_COUNTS + PC_SZ_STORES_N * PC_SZ_COUNTS_BYTES - 1 <= PC_SZ_END, "the last table passes PC_SZ_END");
 
 extern u32 pc_objects;
 extern u32 pc_view_blocks;
 extern u32 pc_fx_slots_own;
+extern u32 sf3_pc_depot_most;
+
+/* (P1b A) the most of one item without row flag 0x80 in the depot and the deals: 9 (the Saturn's) to 99 */
+static inline s32 pc_depot_most_now(void)
+{
+    u32 n = sf3_pc_depot_most;
+    return n < 9 ? 9 : (n > 99 ? 99 : (s32)n);
+}
+#define PC_DEPOT_MOST       pc_depot_most_now()
+/* a count plane of the bank layer's store s (PC_SZ_STORE_COUNTS) */
+#define PC_STORE_COUNTS(s)  ((u8 *)(PC_SZ_STORE_COUNTS + (u32)(s) * PC_SZ_COUNTS_BYTES))
 
 static inline s32 pc_objects_now(void)
 {

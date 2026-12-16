@@ -21,6 +21,7 @@
 #include "title_wait.h"        /* PLATFORM_PC: the title music's end as long as on the discs (x002_title_out) */
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the screen armed (x002_main: BPREP_ARMED), a joiner marked (BPREP_JOINED) */
 #include "sync_emblem.h"       /* OPT_SYNC_EMBLEM: the Synchronology's switch emblem (x002_main, after a switch) */
+#include "hq_sell.h"           /* OPT_HQ_SELL: the pending sales paid at a scene change (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
@@ -828,6 +829,12 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x06030FA0, 128);
     s1st_clear_words(0x060311A0, 64);
     s1st_clear_words(0x06030DF0, 64);
+#ifdef PLATFORM_PC
+    {                                           /* (P1b A) the counts above the two tables' with them (pc_sizes.h PC_SZ_DEPOT_COUNTS) */
+        u32 *a = (u32 *)PC_SZ_DEPOT_COUNTS, *b = (u32 *)PC_SZ_DEALS_COUNTS, i;
+        for (i = 0; i < PC_SZ_COUNTS_USED / 4; i++) a[i] = b[i] = 0;
+    }
+#endif
     s1st_clear_words(0x060312A0, 0xA50);
     s1st_clear_words(0x06033BE0, 0xA50);
 #if CHX_ON
@@ -1076,11 +1083,25 @@ ORIG(0x0602C0B4) void x002_rare_init(void)
     s1st_debug_number(next - 150, 10, 11);     /* (void: its only caller, new game, calls X033 next) */
 }
 
+#ifdef PLATFORM_PC
+/* (P1b A, 15 Dec 2026: the owner's SF3PC answers P1 "B) 99" and P1b "A)", every edition but Base; docs/PC_SIZES.md section 7) the PC
+ * keeps up to PC_DEPOT_MOST (99; the Base editions 9) of an item in the live depot and the live deals. The 256-byte tables stay the
+ * Saturn's view of the counts: a nibble up to 9, a rare item's byte up to 99, a scenario item's byte up to 9, so the game's save, the bank
+ * layer's copies and an older program read them as ever. A count the table cannot hold (10 or more of an item without a rare byte) is in
+ * the table's count plane (PC_SZ_DEPOT_COUNTS, PC_SZ_DEALS_COUNTS), with 9 in the table; the plane's byte is 0 for every other count.
+ * The planes go into the save's container (SF3PC savewide.cpp, through pc_save_out / pc_save_in) and are 0 when a save has none */
+#define PC_COUNTS(t)    ((t) == DEPOT ? (u8 *)PC_SZ_DEPOT_COUNTS : (t) == DEALS ? (u8 *)PC_SZ_DEALS_COUNTS : (u8 *)0)
+#endif
+
 /* an item's count in a table; -1 past item 299 (OPT_SCENARIO_BANKS: the scenarios' own items, ids 300-317, a byte
  * each from the table's end down: banks.h BANK_ITEM_COUNT_AT) */
 ORIG(0x0602C140) s32 x002_count(u8 *t, s32 kind)
 {
     s32 k = kind & 0x1FF, x;
+#ifdef PLATFORM_PC
+    u8 *c = PC_COUNTS(t);
+    if (c && c[k]) return c[k];                 /* (P1b A) 10 or more: the plane's (only an item the table counts has a byte there) */
+#endif
     if (k > 299) {
         if (!OPT_SCENARIO_BANKS || k > BANK_ITEM_LAST) return -1;
         return t[BANK_ITEM_COUNT_AT(k)];
@@ -1102,6 +1123,24 @@ ORIG(0x0602C1A0) s32 x002_count_set(u8 *t, s32 kind, s32 v)
         v = 0;
         ret = -1;
     }
+#ifdef PLATFORM_PC
+    if ((p = PC_COUNTS(t)) != 0) {
+        /* (P1b A) the live depot or deals: up to PC_DEPOT_MOST of an item without a rare byte (a rare item's byte keeps 99, as on the
+         * Saturn). A count already above the most (a game saved with 99, played on with 9: the Base edition) is not cut: only a raise
+         * past both is refused. Above 9 the plane holds the count and the table 9 (the table's own clamp below then changes nothing) */
+        s32 rare = k <= 299 && RARE_INDEX[k], most = rare ? 99 : PC_DEPOT_MOST, had = p[k];
+        if (v > most && v > had) {
+            v = most > had ? most : had;
+            ret = -1;
+        }
+        if (!rare && v > 9) {
+            p[k] = v;
+            v = 9;
+        } else {
+            p[k] = 0;
+        }
+    }
+#endif
     if (OPT_SCENARIO_BANKS && k > 299) {
         if (v > 9) {
             v = 9;
@@ -1978,6 +2017,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     s1st_callbacks_reset();
     s1st_wait_frames(1);
     CALLF(FN1ST(0x06011718), void, (void))();
+    if (OPT(HQ_SELL)) row = 0;                          /* (Sell from HQ storage: no scene has run yet, HQS_LEAVE below) */
     for (;;) {
         if (x002_flag_stub(0x100)) s1st_fade_white(115, 30);
         else s1st_fade_black(115, 30);
@@ -1991,6 +2031,8 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_wait_frames(1);
         s1st_sound(0xFE);
         s1st_sound_pump();
+        if (OPT(HQ_SELL)) HQS_LEAVE(row);               /* (Sell from HQ storage: the pending sales paid, the leave window; row:
+                                                         * the scene that ran, as the HQ's inner door leads to it: HQI1 A) */
         if (x002_flag_stub(0x119)) {
             x002_flag_clear_stub(0x119);
             s1st_load_flush();

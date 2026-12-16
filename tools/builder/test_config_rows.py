@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'ui', 'camera', 'battle', 'hq', 'ease', 'difficulty', 'sound', 'volume', 'display', 'input', 'characters', 'mods', 'preset'], cats      # (12 Dec 2026: the owner's Config sheets, version 3; 14 Dec 2026, CM1: Characters and Mods)
-assert len(rows) == 125 and len({r["key"] for r in rows}) == 125      # (CF2, 12 Dec 2026: no "Settings file" row; 14 Dec 2026, CM1: +13; CG3: +1; P22a: +1, the Expanded Bookcase; 15 Dec 2026, P30 "B)": +1, hold_advance)
+assert len(rows) == 126 and len({r["key"] for r in rows}) == 126      # (CF2, 12 Dec 2026: no "Settings file" row; 14 Dec 2026, CM1: +13; CG3: +1; P22a: +1, the Expanded Bookcase; 15 Dec 2026, P30 "B)": +1, hold_advance; 15 Dec 2026, hqs8 (the lead): +1, hq-sell, the last row of HQ/Reserves > Headquarters, as every Features item has one)
 
 # (14 Dec 2026, the owner's round 101 CM1) the mods outside System, Bug fixes, Unification and Sync that have a Config row, in the owner's groups
 CM1 = {'rogan-joins-medion': ('characters', 'scn2'), 'blacksmith': ('mods', 'shopkeepers'), 'enemy-criticals': ('difficulty', 'combat'),
@@ -53,11 +53,11 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 # the owner's sheets (12 Dec 2026, config_menu_items_v3.csv): 106 rows on the PC; the Saturn page has 83 (the PC's own 27 are hidden, the four sound
 # rows the PC leaves out are there: CS3, "keep them on the Saturn")
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 98 and len(rows) - len(sat) == 27      # (14 Dec 2026, P22a "A)": the Expanded Bookcase in HQ/Reserves > Headquarters after Universal Bookcase; 15 Dec 2026, P30 "B)": hold_advance in Text/Windows > Messages after quiet_click)
+assert len(sat) == 99 and len(rows) - len(sat) == 27      # (14 Dec 2026, P22a "A)": the Expanded Bookcase in HQ/Reserves > Headquarters after Universal Bookcase; 15 Dec 2026, P30 "B)": hold_advance in Text/Windows > Messages after quiet_click; 15 Dec 2026, hqs8: hq-sell in HQ/Reserves > Headquarters after Bestiary trackers)
 by = collections.Counter(r['cat'] for r in sat)
-assert [by[c] for c in cats] == [9, 10, 6, 12, 11, 5, 12, 7, 4, 5, 3, 2, 7, 1, 4], by
+assert [by[c] for c in cats] == [9, 10, 6, 12, 11, 6, 12, 7, 4, 5, 3, 2, 7, 1, 4], by
 pc = collections.Counter(r['cat'] for r in rows if not r.get('saturn_only'))
-assert [pc[c] for c in cats] == [11, 10, 6, 12, 11, 5, 12, 7, 6, 8, 15, 6, 7, 1, 4], pc
+assert [pc[c] for c in cats] == [11, 10, 6, 12, 11, 6, 12, 7, 6, 8, 15, 6, 7, 1, 4], pc
 assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
 assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
 assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4, 5]])]

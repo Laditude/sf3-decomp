@@ -1523,7 +1523,10 @@ class MakePack(unittest.TestCase):
         """15 Dec 2026 (retarget.py, the owner's A for Turk): the Minotaur's Attack close (monster 30) converted onto
         Turk's skeleton, paired by survey roles: 66 frames, the hit at its frame 34; it starts at his rest; the rider (a
         root of its own) rides his head; nothing goes under the floor; his right claw is raised above his head at the
-        wind-up (frame 26), as the Minotaur's axe hand. A weapon list is added at his mount (his anchor is body parts)"""
+        wind-up (frame 26), as the Minotaur's axe hand. A weapon list is added at his mount (his anchor is body parts).
+        The owner's A + A on the look and the weapon size (15 Dec 2026): the generated recipes (the 'convert' rule)
+        give him 12 types (no Staff: Gracia's is 54 polygons; no Whip held); his Axe is Rock's in his claw, scaled
+        by his height over Rock's, the candidates that do not fit the mesh buffer passed over (his Sword)"""
         import makepack, cast, scenario, rigs, retarget, jointfit, weaponanim as wa, x8view, x8model, math
         d = disc(); t = cast.Tables(d); game = scenario.Game(d)
         ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
@@ -1531,11 +1534,8 @@ class MakePack(unittest.TestCase):
         import weaponanim
         R = json.load(open(os.path.join(weaponanim.WORK, 'rigs', 'rigs.json'), encoding='utf-8'))
         mino = rigs.model_of(d, t, R['monster:30'])
-        hr, sr = rigs.survey(turk, head=19, gear=set(range(20, 37))), rigs.survey(mino)
-        pairs, roles = retarget.pairs_by_role(hr, sr); pairs[0] = 0
-        pv = {b: hr['points'].get(f'{retarget.JOINT[r]} {s}' if s else retarget.JOINT[r]) or hr['points'][retarget.JOINT[r]]
-              for b, (r, s) in roles.items()}
-        out, note = retarget.convert(turk, mino, 0x30, pairs, pv, attach={23: 22, 40: 20}, scale=hr['height'] / sr['height'])
+        out, note, hr = retarget.by_survey(turk, mino, 0x30, head=19, gear=range(20, 37), attach={23: 22, 40: 20})
+        self.assertAlmostEqual(hr['height'], 62.37, delta=0.01)
         K = jointfit.Keys(out); KI = jointfit.Keys(turk)
         bones, s, n, _, _ = retarget.timeline(K, 0x30)
         ib, i0, _, _, _ = retarget.timeline(KI, 0x00)
@@ -1559,6 +1559,24 @@ class MakePack(unittest.TestCase):
         sword = makepack.sub_models(d, t, ids['Produn'], 1)[0]
         b, _ = wa.swap_weapon(out, sword)
         self.assertEqual([len(L) for L in x8model.mesh_read(wa.chunk(b, 2))['lists']], [37, 1])
+        import weaponbatch
+        B = {r['weapon']: r for r in weaponbatch.generate(R, json.load(open(os.path.join(weaponbatch.DATA, 'batch_rules.json'), encoding='utf-8')),
+                                                          json.load(open(os.path.join(weaponbatch.DATA, 'recipes.json'), encoding='utf-8'))['recipes'])
+             if r['name'] == 'Turk'}
+        self.assertEqual(sorted(B), sorted(['Knife', 'Sword', 'Rapier', 'Blade', 'Katana', 'Halberd', 'Axe', 'Tomahawk', 'Mace',
+                                            'Rod', 'Wand', 'Ankh']))
+        self.assertEqual(B['Axe']['weapon_from'][0], 'Rock:{t}:1')
+        a, rep = wa.build(d, t, R, B['Axe'], 1)
+        self.assertEqual((rep['weapon_from'], rep['polygons']), ('Rock:1:1', 540))
+        rock = rigs.model_of(d, t, R['Rock:1:1'])
+        k = hr['height'] / R['Rock:1:1']['rig']['height']
+        am, rm = wa.markers(a), wa.markers(rock)
+        for j in range(3):
+            self.assertAlmostEqual((am[0x11][j] - am[0x30][j]) / 65536, (rm[0x11][j] - rm[0x30][j]) / 65536 * k, delta=0.001)
+        self.assertEqual(retarget.timeline(jointfit.Keys(a), 0x30)[2], 66)            # the converted swing kept
+        _, rep = wa.build(d, t, R, B['Sword'], 1)
+        self.assertEqual(rep['weapon_from'], 'Produn:1:1')
+        self.assertTrue(any(x.startswith('passed over') for x in rep['notes']))
 
     def test_weapon_rest_places(self):
         """15 Dec 2026 (docs/WEAPON_MODELS.md "placed as at rest", the owner's A): a character piece merged into a rig
