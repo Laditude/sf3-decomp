@@ -455,6 +455,8 @@ static inline __attribute__((always_inline)) void su_skill_body(u8 *buf, s32 op)
         }
 }
 
+#if OPT_BESTIARY_TRACKERS                               /* (ag2b, the R7 merge: bestiary_trackers.h is included with the switch only, so
+                                                         * the body is too; X039's HELPER su_bt has the same condition) */
 /* su_bt (Bestiary Trackers): OP 1 the cartridge's counters into the file's block, after the others (a save; zeros without the cartridge).
  * OP 0 (a Continue or a carry-over, before the records unpack over the blocks): the file's block (found among them by id and size) into the
  * state, or the state cleared when the file has none (an older game, an original file, a build without the Trackers) */
@@ -484,6 +486,7 @@ static inline __attribute__((always_inline)) void su_bt_body(u8 *buf, s32 op)
             return;
         }
 }
+#endif
 
 /* su_place_out: a stored place's name T (ASCII) right-aligned at x 0xC4, row 13, of the file menu's details window W
  * (x032_fm_detail), as S3's original draws its message 0x20A + scene: its width the loaded text bank's font's (26 bytes a
