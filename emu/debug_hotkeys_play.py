@@ -8,8 +8,9 @@ The user's real Scenario 3 save (default Ch1 SFORCE33_07, a battle) Continued; a
 unchanged); everything else is the game's own input.
 page: Start on the free cursor opens X018's options (the debug menu's button row Off in a trial that needs the page, or the
    debug byte still 0); L from page 1 opens page 4 (Debug Hotkeys): each of the eight rows' value is changed with the pad and
-   the flag bytes 0x3C / 0x2F / 0x3B bits 2-5 read (two bits a row: 1 = Off); page 2's last row (the master) changed: flag byte
-   0x3B bits 0-1 (the bytes since the R7 merge, ag2a 16 Dec 2026: config_page.h CFG_FB_DK1-3, DKC). A power
+   the flag bytes 0x3C / 0x2F / 0x3B bits 2-5 read (two bits a row: 1 = Off); page 4's first row (the master; page 2's until
+   the owner's DH2 A, sm1 16 Dec 2026) changed: flag byte 0x3B bits 0-1 (the bytes since the R7 merge, ag2a 16 Dec 2026:
+   config_page.h CFG_FB_DK1-3, DKC). A power
    cycle is not run (the flags are the saved ones; the other rows' persistence is config_page_play.py's).
 battle: from the saved move-phase state, the same AI-led input (every force member given the AI flag, confirm tapped, as
    config_page_play.py measure) with a button held, once with the hotkey On (the default), once with its row Off and once
@@ -128,29 +129,22 @@ def open_options(r, x018):
 
 def find_cfg(x018, base=0x06088000):
     """(ag2a, R7 merge) x018_cfg's address in this image (the relink moves it off 0x06089D50): the table a literal word of the
-    module points at whose first four bytes are four page counts, page 4's 10 (the item's ten rows); 0x06089D50 when not one"""
+    module points at whose first four bytes are four page counts, page 4's 11 (the master row and the ten hotkey rows; 10 in an
+    image from before DH2 A); 0x06089D50 when not one"""
     hits = []
     for o in range(0, len(x018) - 3, 4):
         at = struct.unpack_from('>I', x018, o)[0]
         k = at - base
         if 0 <= k <= len(x018) - 4:
             n = x018[k:k + 4]
-            if all(1 <= v <= 16 for v in n[:3]) and n[3] == 10 and at not in hits: hits.append(at)
+            if all(1 <= v <= 16 for v in n[:3]) and n[3] in (10, 11) and at not in hits: hits.append(at)
     return hits[0] if len(hits) == 1 else 0x06089D50
 
 
-def master_index(r, x018, cue):
-    """(ag2a) page 2's master row, counted from 0: the page's last row, or the one before it when the Difficulty row shows. It
-    shows when 0x060214D1 (X032's cleared-save byte) is set, or always with DIFFICULTY_ALWAYS (Difficulty Always Available, on in
-    the Definitive): the build record next to the image says"""
-    n2 = r.h.read(find_cfg(x018), 4)[1]
-    try:
-        import json
-        rec = json.load(open(os.path.splitext(cue)[0] + '.sf3sync.json', encoding='utf-8'))
-        always = any(str(x).split('=')[0] == 'DIFFICULTY_ALWAYS' for x in rec.get('switches') or [])
-    except (OSError, ValueError):
-        always = False
-    return n2 - 2 if (always or r.h.read(0x060214D1, 1)[0]) else n2 - 1
+def master_first(r, x018):
+    """(sm1, DH2 A) the master row is page 4's first row: page 4 holds 11 rows (the master and the ten). False on an image from
+    before DH2 A (page 4's 10 rows, the master on page 2)"""
+    return r.h.read(find_cfg(x018), 4)[3] == 11
 
 
 def close_options(r):
@@ -161,7 +155,7 @@ def close_options(r):
 
 
 def page_phase(a, x018, files, scene):
-    say('--- page: the options pages with the debug hotkeys (page 4, the master row of page 2)')
+    say('--- page: the options page with the debug hotkeys (page 4: the master row first, then the ten rows)')
     r = CP.continue_battle(a, files, 'p1', scene)
     if r is None: return None
     check(calibrate(r), 'every Saturn button found on the pad (held word 0x060214AC)')
@@ -177,30 +171,30 @@ def page_phase(a, x018, files, scene):
     r.run(120); r.shot('page1')
     r.tap('L2' if False else BUT['L'], 60); r.run(60); r.shot('page4')
     before = dkb(r)
+    first = master_first(r, x018)
+    check(first, 'page 4 holds 11 rows (x018_cfg): the master row first, then the ten (DH2 A)')
+    if not first: return None
     for i, nm in enumerate(ROWS4):
-        if i: r.tap('DOWN', 14)
+        r.tap('DOWN', 14)                                  # (the master row is row 1: the ten start on row 2)
         r.tap('LEFT', 14); r.run(10)
         want = 0x55 & ((1 << (2 * (i % 4) + 2)) - 1)
         now = dkb(r)
-        check(now[RB[i]] & 3 << 2 * (i % 4) == 1 << 2 * (i % 4), f'page 4 row {i + 1} ({nm}) LEFT: Off: field {RB[i]} (0x3C / 0x2F / 0x3B>>2) = {now[RB[i]]:#04x} (its two bits 01)')
+        check(now[RB[i]] & 3 << 2 * (i % 4) == 1 << 2 * (i % 4), f'page 4 row {i + 2} ({nm}) LEFT: Off: field {RB[i]} (0x3C / 0x2F / 0x3B>>2) = {now[RB[i]]:#04x} (its two bits 01)')
         r.shot(f'page4_{nm}')
     check(dkb(r)[1:3] == [0x55, 0x55] and dkb(r)[4] == 0x05 and dkb(r)[0] == 0, f'all ten rows Off: 0x3C, 0x2F {dkb(r)[1:3]} (0x55 0x55), 0x3B bits 2-5 {dkb(r)[4]:#04x} (0x05); the master bits {dkb(r)[0]} untouched')
     r.tap('R', 60) if False else r.tap(BUT['R'], 60); r.run(60); r.shot('page1_again')
     close_options(r)
     r.h.save_state(a.out + '/rows_off.state'); rows_off = dkb(r)
     r.close()
-    # the master row of page 2
+    # the master row: page 4's first (sm1, DH2 A; page 2's until then)
     r = r.fresh(base) if False else Run(a.cue, a.out, 'p2', files)
     r.h.load_state(base); r.run(60)
     up = open_options(r, x018)
-    check(up is not None, 'page 2: the options open again')
+    check(up is not None, 'page 4\'s master row: the options open again')
     r.run(120)
-    r.tap(BUT['R'], 60); r.run(60); r.shot('page2')
-    mi = master_index(r, x018, a.cue)                      # (ag2a) not the last row when Difficulty shows; DOWN past the last opens the sound test
-    for _ in range(mi): r.tap('DOWN', 6)
-    r.run(10); r.shot('page2_master')
-    r.tap('LEFT', 14); r.run(30); r.shot('page2_master_off')
-    check(dkb(r) == [1, 0, 0, 0, 0], f'page 2\'s master row (row {mi + 1}) LEFT: flag byte 0x3B bits 0-1 = {dkb(r)[0]:#04x} (01 Off), the ten rows untouched: {dkb(r)}')
+    r.tap(BUT['L'], 60); r.run(60); r.shot('page4_master')
+    r.tap('LEFT', 14); r.run(30); r.shot('page4_master_off')
+    check(dkb(r) == [1, 0, 0, 0, 0], f'page 4\'s master row (row 1) LEFT: flag byte 0x3B bits 0-1 = {dkb(r)[0]:#04x} (01 Off), the ten rows untouched: {dkb(r)}')
     close_options(r)
     r.h.save_state(a.out + '/master_off.state')
     r.close()

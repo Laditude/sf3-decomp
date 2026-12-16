@@ -1,6 +1,6 @@
-"""Pictures and VDP1 measures of every options page the Debug Hotkeys item touches (r99 dhk2, 9 Dec 2026): page 2 (the master row
-is its last), page 4 (the ten hotkey rows), and pages 1 and 3 for comparison, on an image built with Retail debug mode and the
-item Debug menu.
+"""Pictures and VDP1 measures of every options page the Debug Hotkeys item touches (r99 dhk2, 9 Dec 2026): page 4 (the master
+row first, then the ten hotkey rows: the owner's DH2 A, sm1 16 Dec 2026; the master was page 2's until then), page 2 and pages 1
+and 3 for comparison, on an image built with Retail debug mode and the item Debug menu.
 
     python -I emu/debug_hotkeys_pages.py IMAGE.cue OUT [--save NAME:REC]
 
@@ -101,12 +101,13 @@ def main():
     cnt = n[3] if len(n) > 3 else 0
     for _ in range(max(cnt - 1, 0)): r.tap('DOWN', 6)
     ys = look(r, 'page4_last', cnt); pages['page 4'] = (cnt, ys)
-    check(cnt == 10, f'page 4 holds ten rows in the image: {cnt}')
+    check(cnt == 11, f'page 4 holds 11 rows in the image (the master row and the ten hotkey rows, DH2 A): {cnt}')
     for k, (rows, ys) in pages.items():
         # the last text row's top y: the window's rows start 20 below its top and are 16 apart; the glyph cell is 16 high
         want_last = WIN_TOP + 20 + 16 * (rows - 1) + 16
         bottom = WIN_TOP + WIN_H
         say(f'{k}: {rows} rows; the last row\'s glyph cell ends at screen y {want_last}, the window ends at y {bottom}: ' + ('fits' if want_last <= bottom else 'CUT OFF by %d' % (want_last - bottom)))
+        check(want_last <= bottom, f'{k}: every row inside the window ({rows} rows, the window holds 11)')
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(CP.lines) + '\n')
     sys.exit(0 if CP.checks and all(CP.checks) else 1)
 
