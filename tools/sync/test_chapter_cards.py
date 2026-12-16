@@ -62,6 +62,19 @@ u = C.Glyph({**{(dy, 0): 31 for dy in range(-8, 1)}, **{(dy, 6): 31 for dy in ra
 U = C.tall(u)
 assert min(dy for dy, dx in U.dots) == -12 and U.advance == u.advance + C.U_WIDER
 
+# the U candidates (the owner chooses): our drawing is well formed, capital height, on the baseline; n turned is upside down
+assert C.U_SHAPE in C.U_SHAPES and len({len(r) for r in C.U_DRAWN}) == 1 and len(C.U_DRAWN) == 13
+assert all(ch == '.' or ch in C.LEVELS for r in C.U_DRAWN for ch in r)
+Ud = C.drawn_u()
+assert min(dy for dy, dx in Ud.dots) == -12 and max(dy for dy, dx in Ud.dots) == 0 and max(Ud.dots.values()) == 31
+assert len(C.solid_runs(Ud, -6)) == 2 and len(C.solid_runs(Ud, -1)) == 1  # two stems, joined at the foot
+n = C.Glyph({**{(dy, 0): 31 for dy in range(-8, 1)}, **{(dy, 6): 31 for dy in range(-8, 1)},
+             **{(-8, dx): 31 for dx in range(7)}, (0, 8): 20}, 9, 'n')
+tn = C.turned(n)
+assert set(tn.dots) == {(-8 - dy, 8 - dx) for dy, dx in n.dots}
+st_ = C.stretch(tn).dots
+assert st_.get((-12, 3)) == 31 and st_.get((-12, 1)) == 20 and min(dy for dy, dx in st_) == -12
+
 # ---- the real cards, from the Scenario 1 disc ------------------------------------------------------------------------------------
 try:
     data = C.read_sttl1()
@@ -108,6 +121,14 @@ if data:
         assert same >= 0.95 * edge, (n, same, edge)
     assert C.make_cards(data) == cards                          # the same bytes on every run
     assert took < 30, took
+    # every U candidate: the same card but for the title line, Chapter 4 untouched
+    for shape in C.U_SHAPES:
+        other = C.make_cards(data, shape)
+        assert other[4] == cards[4] and len(other[3]) == C.STILE
+        diff = [i // 2 for i in range(0, C.STILE, 2) if other[3][i:i + 2] != cards[3][i:i + 2]]
+        assert (shape == C.U_SHAPE) == (not diff), shape
+        assert all(48 <= i // C.W <= 82 for i in diff), shape      # the title line only (re-centred: another width)
+    assert raises(C.make_cards, data, 'nonesuch')
 
     # our parchment and glow model: S1's six English cards made again from the parchment and their own lettering
     B, known = C.parchment(st)

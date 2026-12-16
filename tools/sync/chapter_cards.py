@@ -32,8 +32,9 @@ letter to 0 five dots away). A new card is made from these six stiles alone:
   space; a little more room around v and after T: EXTRA_GAP);
 - the glow: made again around the whole new lettering by our model (GLOW_LUT, fitted to the six cards: a blur of the lettering
   looked up in a table), so the letters' glows join as the originals' do.
-Capital U and P are on no S1 card (CONSTRUCTED: how each is made from S1's own letters: P is S1's R without its leg, U is S1's
-lowercase u made as tall as the capitals and three columns wider).
+Capital U and P are on no S1 card. P is S1's R without its leg (CONSTRUCTED). U is one of U_SHAPES, for the owner to choose
+(16 Dec 2026): S1's lowercase u made as tall as the capitals and three columns wider (u_tall, the default until then), S1's n
+turned 180 degrees and made a capital (n_turned), or our own drawing (drawn, U_DRAWN).
 Checked by tools/sync/test_chapter_cards.py: the six English cards made again from the parchment, their own lettering and the glow
 model come out 85-91 % of dots the same and 98-99 % within 3 steps of 31.
 
@@ -87,6 +88,7 @@ WORDS = {
     'Tower': (5, 'Tower', 69, 55, 75, [30, [(55, 44), (60, 42)], 54, 68, 78, 90]),
     'Ruins': (5, 'Ruins', 69, 55, 75, [93, 109, 121, 126, 136, 145]),
     'of': (5, 'of', 69, 55, 75, [149, 158, 168]),
+    'Lookover': (5, 'L', 69, 55, 75, [173, 184]),            # the L only: its stem's top for U_SHAPES' n_turned
     'Railway': (2, 'Railway', 69, 55, 76, [185, 201, 211, 216, 221, 235, 245, 259]),
     'Revolt': (4, 'Revolt', 60, 46, 63, [89, 105, 113, 122, 131, 137, 145]),
     'the': (4, 'the', 60, 46, 63, [172, 178, 189, 199]),
@@ -420,8 +422,9 @@ def join(parts, name=''):
     return Glyph(dots, pen, name)
 
 
-def glyphs(st):
-    """{text: Glyph} for every letter or run PICK names, plus the CONSTRUCTED capitals"""
+def glyphs(st, u_shape=None):
+    """{text: Glyph} for every letter or run PICK names, plus the CONSTRUCTED capitals and the U of U_SHAPES[u_shape or
+    U_SHAPE]"""
     words = {}
     out = {}
     for text, (name, i) in PICK.items():
@@ -431,6 +434,12 @@ def glyphs(st):
         name, i = src
         if name not in words: words[name] = cut_word(st, name)
         out[ch] = make(words[name][i])
+    shape = u_shape or U_SHAPE
+    if shape not in U_SHAPES: raise ValueError(f'no U shape {shape!r} (one of {", ".join(U_SHAPES)})')
+    make, srcs = U_SHAPES[shape]
+    for name, i in srcs:
+        if name not in words: words[name] = cut_word(st, name)
+    out['U'] = make(*[words[name][i] for name, i in srcs])
     return out
 
 
@@ -473,14 +482,21 @@ def tall(u, add=4, keep_top=2):
     return widen(Glyph(dots, u.advance, 'U = u made tall'), U_WIDER)
 
 
-def widen(g, n=1, at=-4):
-    """G made N columns wider through its counter: the counter's middle found in row AT (between the first two runs of solid
-    dots), followed up and down the italic's slant; each row's dots from there on move right by N, the new columns taking the
-    darker of their two neighbours (black in the counter, the letter in the bowl)"""
-    runs = []; row = sorted(dx for (dy, dx), v in g.dots.items() if dy == at and v >= 16)
-    for dx in row:
+def solid_runs(g, dy, at=16):
+    """[[first, last] column] of each run of solid dots (at least AT) in row DY of G"""
+    runs = []
+    for dx in sorted(dx for (y, dx), v in g.dots.items() if y == dy and v >= at):
         if runs and dx == runs[-1][1] + 1: runs[-1][1] = dx
         else: runs.append([dx, dx])
+    return runs
+
+
+def widen(g, n=1, at=-4, bowl=False):
+    """G made N columns wider through its counter: the counter's middle found in row AT (between the first two runs of solid
+    dots), followed up and down the italic's slant; each row's dots from there on move right by N, the new columns taking the
+    darker of their two neighbours (black in the counter, the letter in the bowl). BOWL: in the rows where nothing dark lies
+    between the two stems (the bowl's join, however thin) the new columns take the lighter one, so the join stays whole"""
+    runs = solid_runs(g, at)
     if len(runs) < 2: return g
     mid = (runs[0][1] + runs[1][0] + 1) // 2
     dots = {}
@@ -491,11 +507,95 @@ def widen(g, n=1, at=-4):
         split = mid + int(round(SLANT * (at - dy)))
         a, b = g.dots.get((dy, split - 1)), g.dots.get((dy, split))
         if a is not None and b is not None:
-            for k in range(n): dots[(dy, split + k)] = min(a, b)
+            r = solid_runs(g, dy)
+            join = bowl and (len(r) < 2 or all(g.dots.get((dy, x), 0) >= 8 for x in range(r[0][1] + 1, r[1][0])))
+            for k in range(n): dots[(dy, split + k)] = max(a, b) if join else min(a, b)
     return Glyph(dots, g.advance + n, g.name + f', {n} wider')
 
 
-CONSTRUCTED = {'P': (leg_off, ('Ruins', 0)), 'U': (tall, ('Ruins', 1))}
+def turned(g):
+    """G turned 180 degrees in its own box (its rows from the top to the baseline; the italic's slant stays the same way)"""
+    d = {(dy, dx): v for (dy, dx), v in g.dots.items() if dy <= 0}
+    top = min(dy for dy, dx in d)
+    xs = [dx for dy, dx in d]; s = min(xs) + max(xs)
+    return Glyph({(top - dy, s - dx): v for (dy, dx), v in d.items()}, g.advance, g.name + ' turned')
+
+
+def stretch(g, add=4, keep_top=2):
+    """G made ADD rows taller: its top KEEP_TOP rows move up by ADD rows (and right by the italic's slant over them); the rows
+    between repeat its first row below them, each moved right by the slant over its height (as tall())"""
+    top = min(dy for dy, dx in g.dots)
+    first = top + keep_top
+    dots = {}
+    for (dy, dx), v in g.dots.items():
+        if dy >= first: dots[(dy, dx)] = v
+        else: dots[(dy - add, dx + int(round(SLANT * add)))] = v
+    base_row = {dx: v for (dy, dx), v in g.dots.items() if dy == first}
+    for k in range(1, add + 1):
+        sh = int(round(SLANT * k))
+        for dx, v in base_row.items(): dots[(first - k, dx + sh)] = v
+    return Glyph(dots, g.advance, g.name + ' tall')
+
+
+def capital_serif(g, cap, rows=2):
+    """G with its left stem's top ROWS rows replaced by those of the capital CAP's stem (S1's L), lined up on the stems' left
+    edge in the row below them"""
+    top = min(dy for dy, dx in g.dots); ctop = min(dy for dy, dx in cap.dots)
+    runs = solid_runs(g, top + rows)
+    left = runs[0][0]; mid = (runs[0][1] + runs[1][0] + 1) // 2
+    cleft = solid_runs(cap, ctop + rows)[0][0]
+    dots = {(dy, dx): v for (dy, dx), v in g.dots.items()
+            if not (dy < top + rows and dx < mid + int(round(SLANT * (top + rows - dy))))}
+    for (dy, dx), v in cap.dots.items():
+        if dy < ctop + rows: dots[(top + dy - ctop, dx - cleft + left)] = v
+    return Glyph(dots, g.advance, g.name + ", L's stem top")
+
+
+def n_turned(n, cap):
+    """U from n (candidate for the owner, 16 Dec 2026): S1's n turned 180 degrees (its arch the U's foot), made as tall as the
+    capitals, U_WIDER columns wider (keeping the foot's join whole), its left stem topped as S1's capitals' (the L's)"""
+    g = widen(stretch(turned(n)), U_WIDER, bowl=True)
+    return capital_serif(Glyph(g.dots, g.advance, 'U = n turned'), cap)
+
+
+# our own U, drawn for these cards (helper sycc, 16 Dec 2026): an outline in S1's capitals' weights (a left stem of about 3.5
+# dots as the G's and C's curves, a right stem of 2.5, a bowl of about 1.5 at its foot as the G's, a short outstroke at the
+# baseline, flat top serifs), leaned by SLANT and drawn with anti-aliased edges. One row each from the capitals' top (row -12)
+# to the baseline; '.' no dot, '0'-'9' 'A'-'V' the white's level 0-31 (the black edge, the glow: the script's, as for S1's
+# letters). Not taken from any disc
+U_DRAWN = (
+    '..MVVVT8.1SVVS2',
+    '..9VVV7...GVU1.',
+    '..HVVT....OVN..',
+    '..QVVK...1VVF..',
+    '.3VVVC...9VV6..',
+    '.CVVV4...IVT...',
+    '.KVVR....QVK...',
+    '.SVVI...4VVC...',
+    '6VVVA...CVV4...',
+    'AVVV5...OVQ....',
+    '5VVVB..FVVI....',
+    '.KVVTGMVVVG....',
+    '..FQVUNOVVVE...',
+)
+LEVELS = '0123456789ABCDEFGHIJKLMNOPQRSTUV'
+
+
+def drawn_u():
+    """U_DRAWN as a Glyph"""
+    top = 1 - len(U_DRAWN)
+    dots = {(top + r, c): LEVELS.index(ch) for r, row in enumerate(U_DRAWN) for c, ch in enumerate(row) if ch != '.'}
+    return Glyph(dots, len(U_DRAWN[0]) - 2, 'U drawn')
+
+
+CONSTRUCTED = {'P': (leg_off, ('Ruins', 0))}
+# the U candidates shown to the owner (16 Dec 2026; the owner chooses): name -> (how, the source letters it takes)
+U_SHAPES = {
+    'u_tall': (tall, [('Ruins', 1)]),                       # S1's u made tall and U_WIDER wider (the first samples' U)
+    'n_turned': (n_turned, [('Ruins', 3), ('Lookover', 0)]),  # S1's n turned, made tall, L's stem top
+    'drawn': (drawn_u, []),                                 # our own drawing, U_DRAWN
+}
+U_SHAPE = 'u_tall'                                          # until the owner has chosen
 # letters given more room (columns before, after): the v's thin right arm; the T's bar, which S1's "To" keeps 3 columns from the o
 EXTRA_GAP = {'v': (1, 1), 'T': (0, 2)}
 
@@ -568,12 +668,12 @@ def compose(B, layer):
     return out
 
 
-def make_cards(data):
-    """{chapter: stile bytes (0xD800)} for CARDS from the bytes of the US S1 disc's STTL1.SPR"""
+def make_cards(data, u_shape=None):
+    """{chapter: stile bytes (0xD800)} for CARDS from the bytes of the US S1 disc's STTL1.SPR (U: U_SHAPES[u_shape or U_SHAPE])"""
     check_sttl1(data)
     st = stiles(data)
     B, _ = parchment(st)
-    gl = glyphs(st)
+    gl = glyphs(st, u_shape)
     out = {}
     for n, title in CARDS.items():
         layer = chapter_line(st, n)
@@ -611,10 +711,11 @@ def main():
     ap.add_argument('--disc', help='the S1 disc (an image .cue or track 1); default the project\'s / SF3_DISCS\' S1')
     ap.add_argument('--out', default='.', help='folder for STTL1_CH<n>.BIN (one stile each, 0xD800 bytes)')
     ap.add_argument('--png', action='store_true', help='also write each card and its End form as the game shows them (PNG)')
+    ap.add_argument('--u', choices=sorted(U_SHAPES), default=U_SHAPE, help=f'the capital U (default {U_SHAPE})')
     a = ap.parse_args()
     try: data = read_sttl1(a.disc)
     except (OSError, ValueError) as e: sys.exit(f'chapter_cards: {e}')
-    cards = make_cards(data)
+    cards = make_cards(data, a.u)
     os.makedirs(a.out, exist_ok=True)
     end = end_mark(data)
     for n, b in cards.items():
