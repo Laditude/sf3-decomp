@@ -3305,6 +3305,26 @@ share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn'
   with 0x0607C8D0: X023's promotion panel, copied in; it calls X033 export 5 at 0x0607803C, which in X026 is the middle
   of 0x06078038 (the hybrid's bytes there differ, so the panel is tested with that call stubbed). The class panel
   (0x0607B7F4) is the dispatcher's mode 6, which no caller passes.
+- (code + data, 6 Dec 2026, hqx1) **The depot picker's buttons and the HQ's labels.** `x026_depot_pick` (0x0607CE58, the
+  withdraw's list) reads 0x060214AE for confirm (GS +0x104), cancel (+0x106) and the pad's directions (0x8000 right,
+  0x4000 left, 0x2000 down, 0x1000 up) only: X (0x40), Y, Z, L, R and Start do nothing there, and the field's X (the
+  camera's zoom, GS +0x10A, X005) doesn't run while the HQ menu's exports loop. Debug mode adds only 1ST's pause (X + Y + Z
+  together, inside `s1st_frame_wait`) everywhere. The HQ scenes' labels (base 0x976, the S3 HQ banks): "# DEP",
+  "NUMBER", "COUNT", "GOLD", "COUNT", "EQUIP", "ITEMS", "RNG", "-": the copied gold window (`x026_gold_draw`, labels
+  +3 / +4) would print "COUNT" where the shop's labels (e.g. X5BEERIN 0x9B8..) have "G", so a gold window in the HQ
+  needs its own label. Items with a price of 0 (row +0) in S3: 18 (0xC4, 0xE2, 0xE3, 0xE8, 0xEF, 0xF0-0xF2, 0xFE, 0xFF,
+  0x100-0x104, 0x129-0x12B), the shop refuses them (+44).
+- (code, 6 Dec 2026, hqx1) **Sell from HQ storage** (`OPT_HQ_SELL`, catalog tweaks/ease-of-use/hq-sell; the owner's
+  Skills sheet: "HQ can sell items if selecting with X"; plan K16). `x026_depot_pick` tests X (raw 0x40) after confirm
+  and cancel and returns the item | 0x10000; `x026_withdraw` (0x0607A70C) then runs `hq_sell` (always_inline) instead
+  of the member list: a price of 0 says the shared line hq_no_sale (0x880 = weapon-type name 0x81B + 101); otherwise
+  the shop's price (3/4 of row +0 rounded down, or `SELL_RETURN`'s share) is asked with the shared line hq_sell (0x87F
+  = 0x81B + 100: {0014} the name, x003_msg_arg_set kind 2; {0016} the price, kind 5) through `x026_question(msg, 0x73)`;
+  Yes: X002 export 75 (one copy out), export 50 (the deals' count, as `x023_sell`; it counts rare items only, row +3 bit 4), the gold (GS +12) up to at most
+  999,999, the shop's sale sound 0x276 (effect 0x76 of SEQ bank 0); then the depot's line +0 and the list again, from the
+  same place (the picker's own walk back to a held item covers a sold-out kind), or out to the HQ menu when the depot is
+  empty. The placeholders 0x81B + 100 / + 101 read "?" in the 71 S3 banks that hold 0x81B + 6 and + 119 (the four
+  outliers keep theirs). Sizes: `x026_depot_pick` 1,408 -> 1,468 bytes, `x026_withdraw` 1,080 -> 1,260; off byte-identical.
 - The vanilla reserve screen stops at its "ID is over" loop for character ids above 63.
 - (26 Nov 2026, reserves-1) **Deployment limits per battle** (Work/data/<S>/battle_units.csv: a table's "force member" slots,
   id -1, whose x is not -1; tools/decomp/gen_reserve_limits.py): only each scenario's opening run takes fewer than 12 on the
@@ -8606,8 +8626,8 @@ unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the
   part never uses its own 128-byte texture slot (its command's CMDSRCA comes from the part tables at 0x0603C1D0 and
   0x0603C250). `x003_elem_free` appends at the free list's end (FIFO; it refuses an address outside the pool, writing
   nothing), `x003_elem_remove` then sets the type (+4) to 0; `x003_elem_alloc`, with an empty free list, frees and takes the
-  first element of type 0 in the pool (one taken and never attached). So: once the five bookcase windows are open, X039's
-  `x039_bcp_lend` copies each window's frame parts (12 words) to records over X025's source table (0x06078C24, read only
+  first element of type 0 in the pool (one taken and never attached). So: once the five bookcase windows are open, the lending
+  (X039's `x039_bcp_lend` until hqs9, X025's own `bcp_lend` inline in x025_page_draw since) copies each window's frame parts (12 words) to records over X025's source table (0x06078C24, read only
   by x025_bookcase's copy; every caller loads X025 again before calling it), links each record in its element's place and
   leaves the element of type 0 on no list, marked in a map (a byte a 16 bytes of the pool). The 40 elements are then lent
   by X003's own fallback only when the free list is empty, i.e. only where a letter was lost, and each lent glyph's
@@ -8618,7 +8638,9 @@ unsxl2\sheet_self.png`, `sheet_enemy.png`): the shards fall over the floor, the
   element and links it in the record's place, so the windows free their elements in the original's order. RAM: 2,848 bytes
   of the table's 3,168 (40 records of 13 words, the 13th the element's address, then the map, 768 bytes). Code: X039, three
   pins and two helpers (x039_map.json; 460 bytes; X025's 260 free bytes in the relinked builds could not hold them; X025
-  +8 bytes); X003 unchanged. Measured: see Work/runs/agents/2026-12-15_bc7_handover.md.
+  +8 bytes); X003 unchanged. (15 Dec 2026, hqs9: with Sell from HQ storage as well the all-in-one's relinked X039 was 78 bytes
+  over, so the lending, 148 bytes, its only caller x025_page_draw, became X025's own code: X039 two pins and two helpers, 312
+  bytes; x025_page_draw +140 bytes.) Measured: see Work/runs/agents/2026-12-15_bc7_handover.md.
 - **A glyph's texture past its end code.** `x003_glyph` packs each row as four words and, when the last word is empty,
   writes 0xFFFF (VDP1's end code) after the last non-empty word *without* writing the last word: the slot keeps stale
   pixels there, which VDP1 never draws. A reader of glyph textures must stop each row at its first 0xF pixel
@@ -8762,3 +8784,40 @@ disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scri
   code queues one effect several times in a frame (the narrowest rule that answers the report; a repeat of another effect
   may be meant, and the music queue already drops a repeat of the current song). `QUIET_TEXT_CLICK=2`'s text click is
   0x203 as well, once a page: it is merged only with a window sound that waits in the same moment (the same sound).
+- **Sell from HQ storage, round 94 (7 Dec 2026, hqx2): the gold waits for the HQ's exit.** `hq_sell` (X026) no longer adds to GS +12: `hqs_add` (decomp/include/hq_sell.h; X039 pin `x039_hq_add` 0x060C282C) adds the price to a 16-bit pending total in event flag bytes 0x3D (low) and 0x3F (high) (0x06030FA0 + byte; flags 0x1E8-0x1EF and 0x1F8-0x1FF, inside the bank-shared 0x1C0-0x1FF, beside the weather's 0x3E), so it is saved by `x002_save_data` (flag block at buf +0x1AC), loaded back by a load and cleared by a new game; the only save reachable inside an HQ is the retail-debug-mode menu's, which therefore keeps the total. A sale past 65,535 pays the waiting total into the gold first. The exit: `x002_main` (0x0602C7E4) calls `HQS_LEAVE` right after the scene loop's fade-out starts and its sound commands (the screen black), on every scene change (the HQ door, a scene, a battle: the loop has no notion of "the HQ"; nothing pending = nothing happens). `x039_hq_leave` (0x060C3BCC) builds a list of `struct hqs_line` {message, two arguments with kinds}, the first "Items sold: {0016} gold." (shared line 0x881), and `x039_hq_open` (0x060C51A0: fade wait, `s1st_callbacks_reset`, X003 export 0, BGON shadow 0x060FFCE0 limited to NBG1, X003 export 3 window 224 wide, 16 per line, up to 3 lines), `x039_hq_loop` (0x060C3FD0: redraws through `x039_hq_draw` 0x060C4810 when the first shown line changes, fades in at the first drawing; A or Down scroll one line on, Up back, A at the last line closes) and `x039_hq_close` (0x060C1E5C: the fade out, window closed, BGON back, the gold paid). Six pins because X039's dead tails over 200 bytes are all taken (tools/decomp/x039_map.json): each of these is 68-184 bytes. The Skill Tree's training lines are to be appended to the list in `hqs_leave_body` (max 8 lines). (15 Dec 2026, hqs7: `x039_hq_loop` moved to 0x060C4418 and `x039_hq_open` to 0x060C5068: r6's relinked-layout pins `x039_bprep_wanted` 0x060C3EF8 (396) and `x039_reserve_next` 0x060C5108 (260) hold their old places. 0x060C5068 is the dead tail of 0x060C4F9C's slot, 112 bytes, free in both layouts; no free dead tail holds `x039_hq_loop`'s 184 bytes, so the packed layout moves it with a jump at its mark, as it moves `x039_bprep_wanted`; in the relinked layout both lie in the free tail.) (15 Dec 2026, hqs7, later: the four parts `x039_hq_open`, `x039_hq_loop`, `x039_hq_draw` and `x039_hq_close` are inline in `x039_hq_leave` now, one function of 328 bytes for the five's 648, measured with hybrid.py's flags: the all-in-one's relinked X039 was 6 bytes over (hqs7_fit2, 060C6D4C the limit). 176 of the 320 come from the list's single line: with HQ_SELL's one line the compiler sees n = 1, so the scrolling (n > 3) is not compiled; with a line count it can't see, the one function is 504. The Skill Tree's lines will bring that back. `x039_hq_leave` (X002 calls it by address) keeps its pin 0x060C3BCC: the packed layout moves its code with a jump at the mark (its tail is 136 bytes), the relinked layout keeps it there (free up to `x039_bprep_wanted` 0x060C3EF8); the relinked layout has four pins fewer.)
+- **Sell from HQ storage: the inner door keeps the total waiting (15 Dec 2026, hqs8; the owner's HQI1 A, sheet round 107).** The
+  scene loop has no "HQ" notion, but the scene table says enough: every HQ is one scene, so leaving it for another place is exactly
+  a scene change to another scene. `x002_main` passes `x039_hq_leave` (`HQS_LEAVE(row)`) its `row`: at the top of the loop it is
+  still the scene table row of the scene that ran (it is set again after `HQS_LEAVE`; 0 before the loop under HQ_SELL, so the
+  first scene after a start or a soft reset is never "the same"). `hqs_leave_body` returns at once (nothing shown, the total
+  untouched) when `HQS_SAME_PLACE(ran)`: the row of the scene to go to (game state +0x10, already written by `x002_warp`;
+  `*0x06030260` + scene * 16) is that row. From the original data (Work/data/<S>/scenes.csv and warps.csv): S3's 15 HQ scenes
+  (S3HONJ.MPD: 46, 53, 59, 64, 69, 81, 88, 92, 98, 106, 107, 111, 116-118); the 13 town HQs' inner doors (exit 2 -> entry 10,
+  exit 10 -> entry 2) lead to the same scene; every other HQ warp (exit 1 to the town; the flagships' 46 and 111 exit 10 to the
+  decks 44 and 110, FNKA01.MPD) leads to another scene. S2's 13 HQ scenes on S2HONJ.MPD and its flagship's 135 (X1FNJIN,
+  FNKA00.MPD) have exit 1 only; S1's 10 scenes on HONJIN.MPD have exit 1 (107, 116 and 128 also exit 2, to X1HOME, X1FURIN3 and
+  X1ASCASL): all to other scenes. S3's flagship decks (44/45 X1FNKA01, 110 X1FNKA6) carry the HQ menu's code too (X1FNKA6's copy
+  of `sc_hq_menu` at 0x06061478 is referenced at 0x0605EA68): a sale there waits through the deck's own warps to itself (exits 2
+  and 3) and shows at the deck's exit 14 to the HQ room (46 / 111 entry 10) or any other way off the deck (not played). The
+  window still shows: at the HQ's door, at a story scene or battle elsewhere, at the load of a save (from the title's scene or a
+  church: another scene; x002_main started again: row 0). Only a debug-menu load inside the same HQ scene the file was saved in
+  would leave its total waiting until the next way out. First form (d351bdaa, not kept): the scene file X002 has loaded
+  (0x0603664C, the scene table row +2), no X002 bytes; hqs8_play2 showed the HQ's back room sets that word to -1 (lib_town1's
+  `sc_hq_members_heads` writes the HQ members' figures into the scene file's places table and calls X002 export 82, so the file is
+  read again on the way back), and the inner door back ((88, 10) -> (88, 2), (53, 10) -> (53, 2)) showed the window. Sizes (the
+  ALL and S1 switch lists): `x002_main` +4 bytes (`mov #0,r8` before the loop, `mov r8,r4` in the call's delay slot; HQ_SELL
+  alone +0); `x039_hq_leave` 348 bytes (360 with the first form, 328 before HQI1), x039_map.json room 360.
+- **Sell from HQ storage and the bookcase pool fix share X039 (15 Dec 2026, hqs9).** Main's FIX_BOOKCASE_POOL (bc7) placed its
+  helpers in two dead tails the HQ_SELL pins had: `x039_bcp_unlink` 0x060C3BCC (56) and `x039_bcp_clear` 0x060C3C04 (80) fill
+  0x060C3B08's tail (136 bytes), `x039_bcp_back` 0x060C282C (60) is in 0x060C27AC's (120). The bookcase's places stay main's;
+  `x039_hq_leave` moved to 0x060C3D30, the dead tail of 0x060C3C54's slot (316 bytes, its C 220: 96 bytes): the packed layout
+  moves its 348 bytes with a jump at the mark (as before at 0x060C3BCC), the relinked layout keeps it at its mark
+  (0x060C3D30-0x060C3E8C, free up to `x039_bprep_wanted` 0x060C3EF8). X002's `x002_main` calls it through hq_sell.h's
+  `HQS_AT_LEAVE`; the PC calls the body directly. With both items on, the all-in-one's relinked X039 was 78 bytes over (hqs9_fit:
+  layout_fit's functions needed 21,482 bytes, its free parts held 21,404), so two functions left X039 for modules with room, their
+  code unchanged: the HQ add (hq_sell.h `hqs_add`, until then the pin `x039_hq_add`, 68 bytes) is inline in X026's `hq_sell` as
+  on the PC (`x026_withdraw` +40 bytes), and the bookcase's lending (until then the pin `x039_bcp_lend` 0x060C4810, 148 bytes; its
+  only caller `x025_page_draw`) is X025's own `bcp_lend`, inline (`x025_page_draw` +140 bytes). Relinked, measured (hqs9_fit2,
+  main af276c3c merged in): the all-in-one's X039 1,946 bytes free in all, 342 spare past the waiting battle's reservation (1,604
+  bytes from 0x060C6D4C); Scenario 1's and 2's 4,050 free, 2,446 spare. X025 112 spare (all-in-one, Scenario 2), 124 (Scenario 1);
+  X026 834 free in all (300 at its end); X002 140 / 288 / 268 and X003 120 unchanged.

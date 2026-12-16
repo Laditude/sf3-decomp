@@ -44,6 +44,7 @@
                                                                       slot, -1 full) */
 #define x002_equip          CALLF(0x0602A21C, s32, (s32, s32))     /* export 45: the item in a slot put on */
 #define x002_item_remove    CALLF(0x0602A228, s32, (s32, s32))     /* export 46: a unit's item slot emptied */
+#define x002_deal_add       CALLF(0x0602A258, s32, (s32))          /* export 50: an item sold (its deals count up; HQ_SELL) */
 #define x002_equip_slot     CALLF(0x0602A318, s32, (s32))          /* export 66: 0 weapon, 1 accessory, -1 not worn */
 #define x002_depot_add      CALLF(0x0602A36C, void, (s32))         /* export 73: an item into the depot */
 #define x002_depot_count    CALLF(0x0602A378, s32, (s32, s32))     /* export 74: how many the depot holds (item, mode) */
@@ -1274,6 +1275,37 @@ ORIG(0x0607A6C4) void x026_gold_add(s32 n)
 #define x003_say_at(k)      x003_say(DEPOT_MSG + (k), DEPOT_POS, 20, 0x81)
 #define WIN_CLEAR(w)        x003_export8((w), 0, 0, *(s16 *)((w) + 8), *(s16 *)((w) + 10))
 
+/* OPT_HQ_SELL (options.h; plan K16, the owner's Skills sheet 6 Dec 2026): X in the withdraw's item list sells the item */
+#define HQ_SELL_KEY         0x40                    /* the X button (the pad's raw bit; GS +0x10A, the field camera's zoom) */
+#define HQ_SELL_MARK        0x10000                 /* x026_depot_pick's result: the item | this when X picked it */
+#define HQ_SELL_MSG         0x87F                   /* shared line hq_sell (weapon-type name 0x81B + 100): "Sell the {item} for {price} gold?" */
+#define HQ_NO_SALE_MSG      0x880                   /* shared line hq_no_sale (0x81B + 101): "The {item} can't be sold." */
+
+#include "hq_sell.h"        /* OPT_HQ_SELL: the pending total (hqs_add) */
+/* OPT_HQ_SELL: the depot's item sold as a shop buys it (x023_sell's rule, X023 0x060795A4: 3/4 of item row +0, rounded down,
+ * or SELL_RETURN's share; a price of 0 refused, the shop's "never put a price on that"). The question with the item's name
+ * (argument kind 2, {0014}) and the price (kind 5, {0016}); Yes: one copy out of the depot (X002 export 75), a rare item (row
+ * +3 bit 4) into the deals as X023's sale does (export 50), the price onto the pending total (hq_sell.h: paid into the gold, capped at 999,999 as x023_gold_add, at the next
+ * scene change, X002 / X039's leave window) with the shop's sale sound 0x276 (an effect of SEQ bank 0, loaded everywhere); No: nothing. The depot stores kinds, so no word here is tempered
+ * (BLACKSMITH's 1.5 x sale price never applies) */
+static inline __attribute__((always_inline)) void hq_sell(s32 item)
+{
+    u32 price = *(u16 *)x002_item(item);
+
+    x003_msg_arg_set(item, 2);
+    if (!price) {
+        x003_say(HQ_NO_SALE_MSG, DEPOT_POS, 20, 0x81);
+        return;
+    }
+    price = OPT(SELL_RETURN) ? price * OPT(SELL_RETURN) / 100 : price * 3 >> 2;
+    x003_msg_arg_set(price, 5);
+    if (x026_question(HQ_SELL_MSG, 0x73)) return;
+    x002_depot_remove(item);
+    x002_deal_add(item);
+    hqs_add(GS, price);                 /* (round 94 HQS1: the gold waits; X002 pays it at the next scene change) */
+    s1st_sound(0x276);
+}
+
 /* export 2: the depot's withdraw (msg the scene's first line, arg its first label). An item from the depot (-1
  * leaves), a member for it (-1 back to the items); the item into the member's bag (a full bag: the line +3 or +9,
  * another member); a usable item goes in at once; equipment the member can't wear asks first (+4 or +10), equipment
@@ -1298,6 +1330,12 @@ ORIG(0x0607A70C) s32 x026_withdraw(s32 msg, s32 arg)
         item = x026_depot_pick(0, &pos[0], &pos[1]);
         x003_close_all();
         if (item == -1) break;
+        if (OPT(HQ_SELL) && (item & HQ_SELL_MARK)) {    /* HQ_SELL: X on the item: offered for sale, then the list again */
+            hq_sell(item ^ HQ_SELL_MARK);
+            if (!x026_depot_count()) break;
+            x003_say_at(0);
+            goto again;
+        }
         x002_item(item);
         x026_info_y(0);
         broken = 0;
@@ -2305,10 +2343,11 @@ ORIG(0x0607CDC4) s32 x026_depot_count(void)
 
 /* an item from the depot: pages of 7 icons (the window at (0xA0, 0xC9), the name above), the place kept in *prow and
  * *pcol (moved back to a held item first); right and left go round the page and on to the next or the last one, down
- * and up turn the page. Returns the item, -1 cancelled (the line +42 and -1 for an empty depot) */
+ * and up turn the page. Returns the item, -1 cancelled (the line +42 and -1 for an empty depot); OPT_HQ_SELL: X (after
+ * confirm and cancel) returns the item | HQ_SELL_MARK (x026_withdraw offers it for sale) */
 ORIG(0x0607CE58) s32 x026_depot_pick(s32 mode, s32 *prow, s32 *pcol)
 {
-    s32 n, last, row, col, shown = 7, idx, redraw = 0;
+    s32 n, last, row, col, shown = 7, idx, redraw = 0, sell = 0;
     u32 w;
     u16 pad;
 
@@ -2361,6 +2400,11 @@ ORIG(0x0607CE58) s32 x026_depot_pick(s32 mode, s32 *prow, s32 *pcol)
         if ((u16)(pad & *(u16 *)(GS + 0x106))) {
             s1st_sound(0x201);
             col = -1;
+            goto close;
+        }
+        if (OPT(HQ_SELL) && (pad & HQ_SELL_KEY)) {      /* HQ_SELL: X picks the item for sale */
+            s1st_sound(0x201);
+            sell = HQ_SELL_MARK;
             goto close;
         }
         if (pad & 0x8000) {
@@ -2467,7 +2511,7 @@ out:
         WIN_DC68 = 0;
     }
     if (col == -1) return -1;
-    return DEPOT_KINDS[row * 7 + col];
+    return DEPOT_KINDS[row * 7 + col] | sell;
 }
 
 /* up to 7 items of list (to the first 0) as icons from (x, y), 44 apart (X021's item icons into 0x060BE480; made, or

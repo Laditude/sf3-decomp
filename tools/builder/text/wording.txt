@@ -860,6 +860,9 @@ item.hq-bestiary.summary	A monster book at HQ, read from a bookshelf.
 item.hq-facilities-and-rooms.description	Planned, not built yet. Adds facilities and rooms to the headquarters (HQ): an accessory kiosk, a chapel, an item kiosk and a weapon kiosk, and a way to save there (Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished).
 item.hq-facilities-and-rooms.name	HQ facilities and rooms
 item.hq-facilities-and-rooms.summary	New kiosks, a chapel and a way to save at the HQ.
+item.hq-sell.description	In the headquarters' storage, when you take an item out, press X on an item to sell it there instead of carrying it to a shop. You are asked first, with the item's name and the price; Yes sells one of them, No keeps it.\n\nYou get what a shop pays: 3/4 of the item's price, or the share set by Items retain value when that Tweak is on. The gold is not added while you are in the HQ: it is paid when you leave, and a window on the black screen then shows what the sales brought ("Items sold: (n) gold."). A rare item goes into the shops' deals at once, as when a shop buys it. Items worth nothing (key items and the like) can't be sold. Scenarios 1, 2 and 3 alike (the Premium Disc has no storage).
+item.hq-sell.name	Sell from HQ storage
+item.hq-sell.summary	Press X on an item in the HQ's storage to sell it.
 item.intro-once.changes	A character's name heading in a dialogue window shows only the first time they speak in the playthrough
 item.intro-once.description	The scripts write a character's name at the top of their dialogue window when they first speak in a scene, so the same name comes back in every scenario. With this item the name shows only the first time that character speaks in your playthrough; later windows start with the line itself, one line shorter. Your save remembers who has been named, so a save made before you turned this on names each character once more.
 item.intro-once.name	Names shown once
@@ -875,7 +878,7 @@ item.item-descriptions.summary	Shortens the item descriptions, with element icon
 item.item-randomizer.description	Randomizes items within various pools and tiers.
 item.item-randomizer.name	Item Randomizer
 item.item-randomizer.summary	Randomizes items within various pools and tiers.
-item.items-retain-value.description	Choose how much of an item's price you lose when you sell it to a shop: 25 % as in the original game (you get 3/4 of the price back), down to 0 % (you get the full price back), in 5 % steps.\n\nEvery sale follows the setting: selling from the shop's menu, the old piece a shop offers to buy when a new one goes on, and the price shown in the sell list. Buying prices, the deals and the rare items offered on leaving are unchanged. Scenario 1's and 2's shops work the same way.
+item.items-retain-value.description	Choose how much of an item's price you lose when you sell it to a shop: 25 % as in the original game (you get 3/4 of the price back), down to 0 % (you get the full price back), in 5 % steps.\n\nEvery sale follows the setting: selling from the shop's menu, the old piece a shop offers to buy when a new one goes on, the price shown in the sell list, and an item sold from HQ storage (Sell from HQ storage). Buying prices, the deals and the rare items offered on leaving are unchanged. Scenario 1's and 2's shops work the same way.
 item.items-retain-value.name	Items retain value
 item.items-retain-value.setting.loss.choice.0	0 % (full price back)
 item.items-retain-value.setting.loss.choice.10	10 %
@@ -2450,6 +2453,7 @@ ui.config.row.hidden-hp.help	Enemies show ??? for their HP and MP numbers; the b
 ui.config.row.hold_advance.help	While you hold the button, each finished page moves on as soon as it is complete. A tap works as before.
 ui.config.row.hp_over_600.help	Shows actual HP when it is high.
 ui.config.row.hq-bestiary.help	A monster book at HQ, read from a bookshelf.
+ui.config.row.hq-sell.help	Press X on an item in the HQ's storage to sell it.
 ui.config.row.int_res.choice.0	1x
 ui.config.row.int_res.choice.1	2x
 ui.config.row.int_res.choice.2	3x
