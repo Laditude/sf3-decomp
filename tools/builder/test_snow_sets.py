@@ -106,6 +106,10 @@ if len(discs) == 4:
             st = SG.make_set(discs[tag], row, ramp, tmp)
             left = [r for r in st['rows'] if 'grass (SNW9)' in r['did']]
             assert st['textures'] and (left if m == 'BTL06' else st['plane']), m      # (RINO's grass is its ground plane's)
+            if m == 'BTL06':                                  # grass_min (question SN1): only mostly-green textures left
+                st5 = SG.make_set(discs[tag], row, ramp, tmp, grass_min=0.5)
+                left5 = [r for r in st5['rows'] if 'grass (SNW9)' in r['did']]
+                assert len(left5) < len(left) and all(r['green'] >= 0.5 for r in left5), (len(left5), len(left))
             for r in st['rows']:
                 if r['role'] == 'grass' and r['source'] == 'tile': assert 'grass (SNW9)' in r['did'], (m, r)
             b = discs[tag].read(m + '.MPD')

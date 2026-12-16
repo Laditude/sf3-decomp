@@ -1024,20 +1024,22 @@ def _hand(hd, part, tag, m):
 
 
 # ================================================================================================ one map's snow set
-def make_set(disc, row, ramp, scratch, hd=None, grass=False, keep_png=None):
+def make_set(disc, row, ramp, scratch, hd=None, grass=False, keep_png=None, grass_min=None):
     """the snow set of one map (row: its data/snow_ground_maps.csv row) -> dict(textures={(chunk, id): words},
     frames={n: words}, plane=[(r, g, b)] x 256 or None, info=..., rows=[per texture]). keep_png: a folder for the
-    converted textures as PNG (pictures)"""
+    converted textures as PNG (pictures). grass_min (open question SN1, 16 Dec 2026): None, every texture whose role is
+    grass is left as it is (SNW9 as briefed); a share (0.5), only those whose drawn texels are at least that green (the
+    others are snowed, their green texels left)"""
     tag, m = row['disc'], row['map']
     hd = hd if hd is not None else hand_data()
     mf = MapFiles(tag, m + '.MPD', disc.read(m + '.MPD'), scratch)
     try:
-        return _make_set(mf, row, ramp, hd, grass, keep_png)
+        return _make_set(mf, row, ramp, hd, grass, keep_png, grass_min)
     finally:
         mf.remove()
 
 
-def _make_set(mf, row, ramp, hd, grass, keep_png):
+def _make_set(mf, row, ramp, hd, grass, keep_png, grass_min=None):
     tag, m = mf.tag, mf.base
     cat, kind = row['category'], row['kind']
     out = dict(disc=tag, map=m, textures={}, frames={}, plane=None, rows=[], info={})
@@ -1094,7 +1096,8 @@ def _make_set(mf, row, ramp, hd, grass, keep_png):
             if role[k] == 'grass' and not grass:
                 sel = [i for i, o in enumerate(t.op) if o]
                 wg = weights([t.R[i] for i in sel], [t.G[i] for i in sel], [t.B[i] for i in sel], 'grass')[1] if sel else [0.0]
-                out['rows'].append(dict(base, did='left: grass (SNW9)', green=round(pmean(wg), 3))); continue
+                if grass_min is None or pmean(wg) >= grass_min:
+                    out['rows'].append(dict(base, did='left: grass (SNW9)', green=round(pmean(wg), 3))); continue
             words, inf = convert(t, role[k], ref, ramp, seed_of(tag, m, k), fill_of(k), broad.get(k, (0, False))[1], grass)
             done[k] = role[k]                                # its frames follow it (snow2: every converted texture)
             if words == t.words:
