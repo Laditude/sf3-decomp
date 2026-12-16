@@ -47,7 +47,9 @@
  * within WIDE_FX_X0 .. WIDE_FX_X1, the quads' reach WIDE_FX_REACH), the corner boxes (W1: WIDE_LEFT, WIDE_RIGHT: X011's
  * status and land effect windows, X015's combat HUD) with X003's shading spans behind them (WIDE_SPAN_MIN, WIDE_SPAN_MAX),
  * and W2's flag (WIDE_BARS: sf3_pc_wide_bars, 1 while the picture is one that ends at the 4:3 edge, so the platform draws
- * black side bars: the battle preparation screen, the switch emblem, PD's 640 x 448 illustrations). VDP2's windows
+ * black side bars: the battle preparation screen, the switch emblem, PD's 640 x 448 illustrations; the title picture and the
+ * films (X002 x002_opening, X009 mvp_play), Gabriel's room (X1DREAM, PD's X1BTLPRE and X1F3BKUP), the epilogues (S3's and
+ * PD's X1EPILOG); cleared in X002 x002_main between scenes), and SGL's fit of far points (WIDE_FIT_LIM). VDP2's windows
  * (sgl_window_a / _b, the s1st_CCD4 calls beside the window calls) are the renderer's and keep 0 .. WIDE_X1. */
 #ifndef WIDESCREEN_H
 #define WIDESCREEN_H
@@ -109,5 +111,10 @@ static inline s32 wide_fx_reach(s32 x, s32 xo)
 #else
 #define WIDE_FX_REACH(x, xo)    (xo)
 #endif
+/* SGL's fit of a projected point flagged off-screen (sgl_slv_fit 0x06015C8C): pulled back along its ray from the centre to
+ * within +-0x200 dots, 3.2 times the 4:3 half width (160). A near polygon with a point past it gets bent edges, off the 4:3
+ * screen; the PC's wide view showed them (S1 battle 2's deck, 21:9). The PC's limit keeps the same 3.2 times its half width,
+ * 160 + pad (0x200 at pad 0, 681 at 53, 896 at 120) */
+#define WIDE_FIT_LIM    (0x200 + WIDE_PAD * 16 / 5)
 
 #endif
