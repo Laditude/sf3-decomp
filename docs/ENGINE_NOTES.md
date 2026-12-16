@@ -8967,6 +8967,12 @@ The owner's R7 report: Frank, pushed into Flagard's HQ door (S1 row 113, X1RINO)
   the original does each frame (so B on a door's own cell still works, as before). `x008_field` takes only `r[0] == DOOR_B_REQ` for
   B; every other value goes to `x008_region2` as in the original. Switch off: X008 is the original's byte for byte (objcmp); with
   DOOR_B `x008_walk` +16 bytes (1,988 -> 2,004) and `x008_field` +4 (2,440 -> 2,444).
+- **Beetle (16 Dec, the owner's way Definitive image, DOOR_B on; WorkingFiles\decomp\df1\door_run3).** From the owner's real
+  save SFORCE31_24 (Flagard requested: SYNTHETIC; Frank and the leader placed: SYNTHETIC): Frank in his box -> word 0 = 100,
+  lines 0x968 / 0x969, flag 0x51A set; the leader in X1RINO's blocker box -> word 0 = 101, lines 0x988 / 0x989, walked back.
+  B beside the HQ's exit cell (15, 41) (Frank's box cell (16, 41) and 3 more) -> marker 0x10000, the HQ (116) loads; cells
+  walled off from the exit do not; no input -> nothing. B on house door 1's own cell (29, 16) facing away (word 0 = 1 there
+  every frame) -> marker over the id, the house (114, entry 9) loads; no input -> nothing.
 - **Left as it was (a question for the lead):** inside `x008_door_go`'s walk (50 frames at most, after B) word 0 is still cleared
   each frame so the walk can see the door's own id; a scene id written during those frames is lost, and after the walk a person
   in front of the leader clears word 0 too.
