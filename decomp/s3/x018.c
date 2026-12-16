@@ -1278,13 +1278,14 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 /* the Difficulty page (difficulty-config, 3 Dec 2026: the user's Difficulty page, DECISIONS "Difficulty Config"; dfc1 16 Dec 2026: its
  * values in the flag bytes 0x1FB-0x1FF, config_page.h): the AI row (Standard, Hard, Hardest, Insane = the engine's flags 0x11C /
  * 0x11D as page 2's row had them; Custom = Standard's flags and the Custom bit), All Stats (a button row: left / right step the
- * five percent rows by 10 %, the knob back in the middle: no value of its own), then the rows' values: a field XOR its default
+ * five percent rows by 10 %, the knob back in the middle: no value of its own; its field, bits 4-5 of 0x1FF, is never stored, and
+ * flag 0xFFF, bit 7, must stay clear: config_page.h), then the rows' values: a field XOR its default
  * (OP_FAR rows: x018_cfg_open and x018_cfg_store XOR the row's [2]) */
 #if CFG_HAS_DCFG
 #define OP_FAR(b)           OP_FLAG((b) - CFG_FAR)                  /* a flag byte 0x1C0-0x1FF (op_byte) */
 #define OP_XFLD(k, last, def)   OP_ROW(OP_FAR((k) >> 8), last, def, 0, (k) & 15, (k) >> 4 & 15)
 #define OPR_DCFG            OP_ROW(OP_DIFF_AT, 4, 0, 0, 4, 2) \
-                            OP_ROW(OP_FAR(CFG_FB_DC5), 2, 1, 0, 6, 2) \
+                            OP_ROW(OP_FAR(CFG_FB_DC5), 2, 1, 0, 4, 2) \
                             OP_XFLD(CFG_F_DC_HP, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) OP_XFLD(CFG_F_DC_MP, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) \
                             OP_XFLD(CFG_F_DC_ATK, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) OP_XFLD(CFG_F_DC_DEF, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) \
                             OP_XFLD(CFG_F_DC_AGI, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) \

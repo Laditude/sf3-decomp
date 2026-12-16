@@ -122,16 +122,18 @@
  * zero in every censused state and save). The engine range every bank shares (0x20-0x3F) has no room left, so with the item the
  * scenario layer stops its per-bank swap five bytes short of the flags' end (banks.c BANK_KEEP_TAIL): in the Synchronology one value
  * serves every scenario, as in a Standalone (DC1 "A) per save"). A new game clears them (x002_new_game), every save layout keeps
- * them (the flags whole); the carry-overs from an older scenario's save copy flags 0x380-0xBFF only, so a carried new game starts
+ * them (the flags whole); the carry-overs from an older scenario's save copy flags below 0xC00 only, so a carried new game starts
  * with the defaults. X018's rows reach them as flag bytes 0x7B-0x7F + CFG_FAR (OP_FLAG of 0x40-0x7F: bytes no options row names).
  * A percent or points field is its slider position XOR its default position (5: 0), so a field of 0 (a new game, a save from
- * before) is "no change"; a regen field is its points (0-5), Custom a bit, bits 4-7 of 0x1FF and bit 7 of 0x1FE never set (All
- * Stats reads bits 6-7 of 0x1FF as its knob). Read by X012 x012_dcfg (x012_deploy_monsters), written by X018's Difficulty page */
+ * before) is "no change"; a regen field is its points (0-5), Custom a bit. Bits 4-7 of 0x1FF and bit 7 of 0x1FE are never set (All
+ * Stats reads bits 4-5 of 0x1FF as its knob and never writes them): flag 0xFFF (bit 7 of 0x1FF) is every disc's warp tables' and
+ * battle handler tables' "no guard" flag (a guard of 0xFFF is tested and must read clear; x002_warp, x007_table_lookup), and S2's
+ * X12BALJI tests it. Read by X012 x012_dcfg (x012_deploy_monsters), written by X018's Difficulty page */
 #define CFG_FB_DC1          0x1FB                       /* flags 0xFD8-0xFFF: HP (bits 0-3), MP (4-7) */
 #define CFG_FB_DC2          0x1FC                       /* Attack, Defence */
 #define CFG_FB_DC3          0x1FD                       /* Agility, Luck */
 #define CFG_FB_DC4          0x1FE                       /* Move (bits 0-3), HP Regen (4-6) */
-#define CFG_FB_DC5          0x1FF                       /* MP Regen (bits 0-2), Custom (bit 3), All Stats' knob (6-7, always 0) */
+#define CFG_FB_DC5          0x1FF                       /* MP Regen (bits 0-2), Custom (bit 3), All Stats' knob (4-5, always 0); 6-7 never set */
 #define CFG_FAR             0x180                       /* an options row's flag byte 0x40-0x7F names flag byte + 0x180 (x018.c op_byte) */
 #define CFG_F_DC_HP         (CFG_FB_DC1 << 8 | 4 << 4 | 0)
 #define CFG_F_DC_MP         (CFG_FB_DC1 << 8 | 4 << 4 | 4)

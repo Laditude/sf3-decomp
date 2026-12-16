@@ -191,7 +191,7 @@ def part2(c, out):
     n = bad = 0
     for _ in range(3000):
         f = {k: rng.randrange(256) for k in range(DC, DC + 5)}
-        f[DC + 4] &= 0x3F                                          # (bits 6-7 of DC5, All Stats' knob: never written, 0 in every save)
+        f[DC + 4] &= 0x0F                                          # (bits 4-5 of DC5, All Stats' knob, and 6-7: never written, 0 in every save)
         c.write_bytes(FLAGS, bytes(0x200))
         for k in f: c.wb(FLAGS + k, f[k])
         c.wb(FLAGS + 0x23, rng.randrange(256) & 0x30)
