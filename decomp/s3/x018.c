@@ -729,6 +729,10 @@ ORIG(0x06088D90) void x018_items(void)
 /* the active bank's row n has its place at 0x20A + n (above): every row, but with EXTENDED_SPELLS none at 0x2D1 or past it
  * (place_names.py SPELL0; the scene select of a build without the layer, `banks` 0, is as before) */
 #define DBG_PLACE(n)        (!OPT_EXTENDED_SPELLS || !banks || (n) + BANK_PLACE_MSG < 0x2D1)
+/* (pn1's Beetle check, 16 Dec 2026) the place after "Sn row" and a three-digit row: at 88 it covered the number's third
+ * digit (the digits end at 92: "S1 row 11Flagard" for row 113), so at 96 with the layer; a build without it, `banks` 0,
+ * as before (88) */
+#define DBG_PLACE_X         (banks ? 96 : 88)
 /* the labels as words in the code (a hybrid module has no data of its own outside its functions): "S1 row", and
  * "Scenario 1" for the scenario row, written into a buffer on the stack */
 static inline __attribute__((always_inline)) void dbg_label(u32 *t, s32 bank, s32 which)
@@ -775,7 +779,7 @@ ORIG(0x06088FE0) void x018_scenes(void)
                 x003_string((u32)label, win, 8, 2);
                 x003_number(scene, 3, win, 64, 2);
                 if (bank == cur && DBG_PLACE(scene))
-                    x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
+                    x003_text_at(scene + BANK_PLACE_MSG, win, DBG_PLACE_X, 2);
             } else {
                 x003_text_at(scene + 0x2B3, win, 8, 2);
                 x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
