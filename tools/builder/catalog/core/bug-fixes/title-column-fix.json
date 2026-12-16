@@ -5,7 +5,10 @@
   "status": "available",
   "order": 64,
   "applies_to": [
-    "S3"
+    "S1",
+    "S2",
+    "S3",
+    "PD"
   ],
   "source": {
     "type": "decomp-option",
