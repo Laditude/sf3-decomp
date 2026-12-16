@@ -27,6 +27,9 @@
 #include "wide_units.h"        /* the unit planes where records are cleared or imported whole (WIDE_UNITS_CLEAR, WIDE_CHARS_IN) */
 #include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
 #include "skill_state.h"        /* OPT_SKILL_TREE: no skills in a new game (x002_new_game) */
+#if OPT_BESTIARY_TRACKERS
+#include "bestiary_trackers.h"  /* the Bestiary Trackers' counters (bt_clear in a new game) */
+#endif
 #include "first_person.h"       /* fp_kind: the project's indoor battles (wx_set) */
 #define WX_DEFINE_SET 1
 #include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (wx_set) */
@@ -845,6 +848,9 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     x002_rare_init();
 #if OPT_SKILL_TREE
     SK_CLEAR_CALL();                               /* (with the cartridge present: the skill state on the cartridge, skill_state.h: no skills, no points; a carried-in game's block is read after) */
+#endif
+#if OPT_BESTIARY_TRACKERS
+    if (CART_PRESENT()) bt_clear();             /* (the Bestiary Trackers' counters on the cartridge, bestiary_trackers.h: a new game counts from 0; a carried-in game's block is read after) */
 #endif
     if (OPT(SPLIT_BATTLE)) {                        /* (the Synchronology's split battles) no battle waits in a new game */
         SPLIT_REC[0] = 0;
