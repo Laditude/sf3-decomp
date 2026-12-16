@@ -146,6 +146,35 @@ finally:
     codespace.data, codespace.stale = saved
     codespace._cache['tests'] = None
 
+# (cs10, 16 Dec 2026) requires groups: code under `#if A && B` (debug-menu's hotkeys: config_page.h CFG_HAS_DK = CONFIG_PAGE &&
+# DEBUG_HOTKEYS && !STRIP_DEBUG) that no switch alone changes. The measure builds an item's switches with those of the items it
+# requires (tools/decomp/codespace.py requires_groups); a group of three or more corrects the sum only with all its switches on
+d = unit('G1', 50, 100, {'P': 4, 'Q': 0, 'H': 0})
+d['G1']['groups'] = {'H|P|Q': {'ok': True, 'funcs': [[0x1000, 0, 20]]}}
+assert codespace.estimate(['H', 'P', 'Q'], {'units': d})['G1']['taken'] == 24
+assert codespace.estimate(['P', 'Q'], {'units': d})['G1']['taken'] == 4
+assert codespace.estimate(['H', 'P'], {'units': d})['G1']['taken'] == 4
+d = {'G2': dict(d['G1'], pairs={'H|P': {'ok': True, 'funcs': [[0x1000, 0, 6]]}})}    # (a pair inside the group: added first)
+assert codespace.estimate(['H', 'P'], {'units': d})['G2']['taken'] == 10
+assert codespace.estimate(['H', 'P', 'Q'], {'units': d})['G2']['taken'] == 30
+# the shipped measurement: debug-menu (with config-page and the retail debug mode it requires) costs X018 bytes, measured
+# 638 in the lead's real fits (Work/jobq/r7m_fit.log against r7m_fitdk.log); before cs10 the estimate counted 0
+real = codespace.data()
+rec = (real.get('units') or {}).get('X018')
+if rec and 'DEBUG_HOTKEYS' in (rec.get('switches') or {}):
+    t = cat.items['definitive']
+    on = list(dict.fromkeys(catalog.default_on(cat, t) + ['config-page', 'retail-debug-mode']))
+    sw0, sw1 = catalog.build_switches(cat, t, on), catalog.build_switches(cat, t, on + ['debug-menu'])
+    assert 'DEBUG_HOTKEYS' in sw1 and 'CONFIG_PAGE' in sw0 and 'STRIP_DEBUG' not in sw1, sw1
+    k0, k1 = codespace.keys_for(rec, sw0)[0], codespace.keys_for(rec, sw1)[0]
+    grown = codespace.c_bytes(rec, k1)[0] - codespace.c_bytes(rec, k0)[0]
+    assert grown > 0, ('debug-menu adds no C bytes to X018 in the estimate', grown)
+    assert any('DEBUG_HOTKEYS' in g.split('|') for g in rec.get('requires') or ()), rec.get('requires')
+    if codespace.relinked_layout(codespace.relinked_data(), 'ALL').get('units', {}).get('X018'):
+        e0 = codespace.relinked_estimate(sw0, real, target='ALL')['X018']
+        e1 = codespace.relinked_estimate(sw1, real, target='ALL')['X018']
+        assert e1['free'] - e1['need'] < e0['free'] - e0['need'], (e0, e1)
+
 # (17 Nov 2026) Core's unlocked items whose requirement isn't chosen are off by themselves (unmet_optional), with no
 # problem: Bestiary Trackers without the HQ Bestiary in every template's default plan
 for tid in [i for i, m in cat.items.items() if m['kind'] == 'template']:

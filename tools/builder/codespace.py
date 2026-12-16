@@ -6,7 +6,8 @@ unit's functions in the build with no switch on and what each switch on alone ch
 the switches chosen and runs hybrid.py's own placement on the sizes, so a choice is judged as the build would judge it.
 
 How far off it can be: switches that change the same function are added up and corrected by the pair built together
-(three or more on one function: the pairs' corrections only added); a function kept original is compiled again noipa in
+(three or more on one function: the pairs' corrections only added; (cs10, 16 Dec 2026) an item's switches built with those
+of the items it requires are a pair or a group too, second_order); a function kept original is compiled again noipa in
 the real build (its callers change by a few bytes). 16 Nov 2026, codespace.py --verify on nine choices (225 engine part
 builds): every verdict the same, the free bytes exact but for three 4 bytes off. The real build stays the final word: the
 plan names what to turn off, never turns anything off itself, and the build's own refusal is reported the same way
@@ -128,19 +129,32 @@ def first_order(rec, keys):
     return slot, size, errors
 
 
+def _correct(rows, slot, size):
+    for row in rows or ():
+        a, ds, dc = row[:3]
+        tag = row[3] if len(row) > 3 else 0
+        if tag == 1: slot[a], size[a] = ds, dc
+        elif tag == -1: slot.pop(a, None); size.pop(a, None)
+        elif a in size: slot[a] += ds; size[a] += dc
+
+
 def second_order(rec, keys, slot, size):
     """the pairs' corrections (in place): two switches that change the same function were built together too (codespace.py
     --pairs); [address, slot change, C change] against first_order, a function only the pair defines [address, slot, C, 1],
-    one it no longer defines [address, 0, 0, -1]"""
+    one it no longer defines [address, 0, 0, -1]. (cs10, 16 Dec 2026) Then the requires groups (`groups`: three or more
+    switches, an item's with those of the items it requires, tools/decomp/codespace.py requires_groups) whose switches are all
+    in KEYS, the smaller first: each corrects what first_order, the pairs and the smaller groups give for its switches (the
+    code under `#if A && B` no switch alone builds: debug-menu's hotkeys, CONFIG_PAGE && DEBUG_HOTKEYS). A requires group of
+    two switches is one of the pairs"""
     pairs = rec.get('pairs') or {}
     for i, k1 in enumerate(keys):
         for k2 in keys[i + 1:]:
-            for row in (pairs.get(f'{k1}|{k2}') or {}).get('funcs') or ():
-                a, ds, dc = row[:3]
-                tag = row[3] if len(row) > 3 else 0
-                if tag == 1: slot[a], size[a] = ds, dc
-                elif tag == -1: slot.pop(a, None); size.pop(a, None)
-                elif a in size: slot[a] += ds; size[a] += dc
+            _correct((pairs.get(f'{k1}|{k2}') or {}).get('funcs'), slot, size)
+    groups = rec.get('groups')
+    if groups:
+        on = set(keys)
+        for g in sorted(groups, key=lambda g: (g.count('|'), g)):
+            if on.issuperset(g.split('|')): _correct(groups[g].get('funcs'), slot, size)
 
 
 def simulate(rec, keys):
