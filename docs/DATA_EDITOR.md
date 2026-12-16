@@ -108,12 +108,26 @@ step's order (`recipes.shop_sets`, the environment variable `SF3_SHOP_SETS`):
   (`tools/builder/test_shop_sets.py`).
 - The build record lists the sets' shop files (`shop_sets`: name, SHA-1).
 
-**Tables (Items and the rest): not built in yet.** The set's files have the action `changes` (`docs/BUILDER_MODS.md`):
-the catalog checks them, `merge.apply_sets` applies them after `data/overrides` in load order with a note for a cell a
-later set changes again, and the Mods step shows those notes (`tools/builder/test_table_changes.py`). The merged tables
-don't reach a build's records yet (the items come from the built X002 and `banks_build.item_rows`), so the builder
-refuses a set with table changes as a mod it can't build in, until a build step writes the merged tables' values
-(asked of the lead, 16 Dec).
+**Items: built in** (16 Dec 2026, the lead's option A: `tools/data/table_pass.py`). The set's files have the action
+`changes` (`docs/BUILDER_MODS.md`); the builder gives the build the ticked sets' tables folders in the Mods step's order
+(`recipes.table_env`, `SF3_TABLE_SETS`):
+- Only what the sets change: the build's own item rows with `data/overrides`, then with `data/overrides` and the sets
+  (`merge.apply_overrides`, `apply_sets`); the cells that differ are written, nothing else. A cell a later set changes
+  again takes the later value, noted on the Mods step (`recipes.table_notes`) and in the build's report.
+- The place from the build: the build's map (`X002.BIN.map`) says where `x002_item_row` is; its literal names the table,
+  which must lie outside the relinked code region and its islands. Not found: the build stops with that message.
+- Where: the banks' X002 (`banks_build`: the Definitive and the Scenario 1 and 2 standalones, every bank the same X002),
+  the banks' rows 0x12C-0x13D (`item_rows`, on the source discs' records before the weapon specials are renumbered), and a
+  Scenario 3 image's X002 (`recipes.table_pass_step`, `--file X002.BIN=`).
+- Each value against its column's range (`items.py`'s `Col`): the editor refuses it, the plan refuses it
+  (`edit_set_issues`), and the writer refuses it again.
+- Not applied yet, shown on the set on the Mods step ("not applied in builds yet") and the build refused: the other
+  tables, an item's name and description (the text steps don't take them yet), a scenario's own value (`price@S1`:
+  every bank shares one X002; the form's "By scenario" section says so before you edit, and Q9 on the Editors tab asks
+  the owner what comes next), new entries (Q8 is open).
+- With no set ticked, or an empty set, the build is the same bytes; tests `tools/builder/test_table_pass.py` (SYNTHETIC
+  map on S3's X002, a moved table, the refusals) and real builds (below).
+- The build record lists the sets' table files (`table_sets`: name, SHA-1 per file).
 
 ## Files
 
@@ -125,4 +139,5 @@ refuses a set with table changes as a mod it can't build in, until a build step 
 | `tools/editor/static/data.css` | the window's layout (the colours are `editor.css`'s) |
 | `tools/data/shop_inventory.py` | the sets' shop files in builds (`read_set`, `combine`, `room_need`) |
 | `tools/data/merge.py` | `override_problems`, `apply_sets` (the action `changes`) |
-| `tools/builder/test_shop_sets.py`, `test_table_changes.py` | the builder side's tests |
+| `tools/data/table_pass.py` | the item changes in builds (`scan`, `item_changes`, `x002_place`, `apply_x002`, `bank_rows`, `apply_to_module`) |
+| `tools/builder/test_shop_sets.py`, `test_table_changes.py`, `test_table_pass.py` | the builder side's tests |

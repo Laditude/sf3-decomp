@@ -4,8 +4,8 @@ python -I tools/builder/test_table_changes.py (prints OK).
   columns, derived (info) columns and the disc's own id
 - tools/data/merge.py applies data/overrides, then the sets in the Mods step's load order: a later value wins, a note says
   whose it replaced (apply_sets)
-- the Mods step shows the same cells as notes before the build (recipes.table_notes); a set with table changes is still a
-  mod the builder can't build in (the merged tables don't reach the built records yet: docs/DATA_EDITOR.md, Builds)
+- the Mods step shows the same cells as notes before the build (recipes.table_notes); a set of item changes is built in
+  (tools/data/table_pass.py; its own test: test_table_pass.py)
 The sets are made by the editor's own code (tools/editor/data_api.py) in a temporary builder data folder."""
 import os, sys, json, shutil, tempfile
 
@@ -74,7 +74,7 @@ try:
     assert [n for n, _ in recipes.table_sets(plan, cat)] == ['Prices A', 'Prices B']
     t = [x['text'] for x in recipes.table_notes(plan, cat)]
     assert t == ['Edit sets: items 0x004 price: Prices B replaces the value of Prices A'], t
-    assert len(recipes.switchless_mods(plan)) == 2, 'table changes are not built in yet'
+    assert not recipes.switchless_mods(plan) and not recipes.edit_set_issues(plan, cat), 'item prices are built in'
     print('OK')
 finally:
     shutil.rmtree(TMP, ignore_errors=True)

@@ -1719,6 +1719,8 @@ msg.build.shop_lists_failed	The shop lists could not be laid out. The lines abov
 msg.build.skill_tree_failed	The Skill Tree's steps could not be read: {why}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
+msg.build.table_pass	Writing the item changes of {name}.
+msg.build.table_pass_failed	The item changes of the edit sets could not be written into X002: the log says why.
 msg.build.the_battle_preparation_screen_could_not	The battle preparation screen could not be made. Turn that change off, or tell the developer.
 msg.build.the_battle_preparation_screen_s_file_id	The battle preparation screen's file went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
 msg.build.the_bestiary_could_not_be_made	The HQ Bestiary could not be made. Turn that change off, or tell the developer.
@@ -1897,6 +1899,7 @@ msg.plan.disc_files_unknown	Shown once the project's files for {scenario} are th
 msg.plan.disc_files_unknown_disc	Shown once your Scenario 3 disc is linked (Discs tab).
 msg.plan.doesn_t_fit_needs_the_external	doesn't fit: needs the external backup cartridge
 msg.plan.edit_set_note	Edit sets: {note}
+msg.plan.edit_set_problem	Edit sets: {problem}
 msg.plan.emulator_only	Emulator only
 msg.plan.emulator_only_because_because	Emulator only, because: {because}.
 msg.plan.emulator_only_item	{name}: {text}.

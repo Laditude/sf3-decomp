@@ -135,6 +135,8 @@ class Data:
                          lo=getattr(col, 'lo', None), hi=getattr(col, 'hi', None), valid=col.valid,
                          ref=REF_TABLE.get(col.ref, col.ref), desc=(col.desc or '').strip(),
                          editable=bool(col.stored or text) and c != m.RENAMED.get(name, 'id'))
+                if name == 'items' and re.fullmatch(r'mod\d_value', base):
+                    d.update(lo=-128, hi=255)       # (items.py ModValue, the writer: a stat's signed value, or a spell row / special id to 255)
             out.append(d)
         return out
 

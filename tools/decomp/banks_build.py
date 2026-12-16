@@ -304,17 +304,38 @@ def item_word(w):
     return (w & ~0x1FF) | ITEM_REMAP[w & 0x1FF] if w not in (0, 0xFFFF) and (w & 0x1FF) in ITEM_REMAP else w
 
 
-def item_rows():
-    """the rows of ids 300-317 (0x12C-0x13D) from their discs' X002 (the registry's records), 24 bytes each"""
+def table_pass():
+    """tools/data/table_pass.py (16 Dec 2026, the data editor's edit sets: their table changes in the build)"""
+    d = os.path.join(ROOT, 'tools', 'data')
+    if d not in sys.path: sys.path.insert(0, d)
+    import table_pass as TP
+    return TP
+
+
+def item_rows(rep=None):
+    """the rows of ids 300-317 (0x12C-0x13D) from their discs' X002 (the registry's records), 24 bytes each; (16 Dec 2026)
+    with the ticked edit sets' changes (SF3_TABLE_SETS: table_pass.bank_rows, on the discs' own values), REP their lines"""
     reg = json.load(open(os.path.join(ROOT, 'data', 'registry', 'items.json'), encoding='utf-8'))
-    out = bytearray(24 * ITEM_ROWS_N)
+    raw = bytearray(24 * ITEM_ROWS_N)
+    src_of = {}
     for it in reg['items']:
         i = int(it['id'], 16)
         if not ITEM_FIRST <= i < ITEM_FIRST + ITEM_ROWS_N: continue
         src = reg['sources'][it['from']]['rows']
         x = open(os.path.join(WORK, it['from'], src['file']), 'rb').read()
         o = int(src['addr'], 16) - int(src['base'], 16) + 24 * int(it['record'], 16)
-        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = wide_weapon_special(x[o:o + 24], it['from'])
+        raw[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = x[o:o + 24]
+        src_of[i] = it['from']
+    TP = table_pass()
+    try:
+        raw, lines = TP.bank_rows(raw, TP.sets_setting())
+    except TP.Problem as e:
+        sys.exit(str(e))
+    if rep is not None: rep.extend(lines)
+    out = bytearray(24 * ITEM_ROWS_N)
+    for i, disc in src_of.items():
+        k = 24 * (i - ITEM_FIRST)
+        out[k:k + 24] = wide_weapon_special(raw[k:k + 24], disc)
     return bytes(out)
 
 
@@ -2730,7 +2751,13 @@ def banks(a):
     lo02, hi02, end02, _ = relinked_maps(('X002',))['X002']
     rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
     if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
-    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(), rows_at, 'the items\' rows in X002')
+    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(rep), rows_at, 'the items\' rows in X002')
+    TP = table_pass()                                           # (16 Dec 2026) the edit sets' item changes: S3's table's rows
+    try:
+        x02, lines = TP.apply_x002(x02, open(module_of('X002.BIN') + '.map', encoding='utf-8').read(), TP.sets_setting())
+    except TP.Problem as e:
+        sys.exit(str(e))
+    x02 = bytearray(x02); rep += lines
     rep += revised_soundtrack(None, x02)                        # (Revised Soundtrack: S3's scene table and front table)
     open(os.path.join(OUT_BANKS, 'X002.BIN'), 'wb').write(x02)
     rep.append(f'X002: the rows of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {rows_at:08X} (its code ends at '

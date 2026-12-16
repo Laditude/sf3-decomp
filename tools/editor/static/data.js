@@ -449,6 +449,7 @@ function renderForm() {
 <div class="sec">By scenario</div>
 <div>${X().discs.filter(d => r[`${d}_id`]).map(d => `<span class="dtag">${d} ${esc(r[`${d}_id`])}</span>`).join(' ')}</div>
 <div class="hint2" style="margin:4px 0">A change above is every scenario's. A scenario's own value stays here:</div>
+<div class="warn2">Not applied in builds yet: the Definitive's four scenarios share one item table (S3's), so a build refuses an edit set with a value here. Values the discs have on their own are shown for reference; builds use the values above for every item S3 has.</div>
 ${ownRows}
 <div class="fr"><select id="ownCol">${ownable.map(c => `<option>${esc(c)}</option>`).join('')}</select><select id="ownDisc">${['S1', 'S2', 'PD'].map(d => `<option>${d}</option>`).join('')}</select><button id="ownAdd">Give it its own value</button></div>`;
 }

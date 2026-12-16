@@ -91,7 +91,8 @@ try:
     plan['on'].append(recipes.SHOP_ITEM)
     assert [n for n, _ in recipes.shop_sets(plan, cat)] == ['Shops A', 'Shops B']
     assert recipes.shop_inventories(plan)[recipes.SHOP_SETS_ENV] == os.pathsep.join((fa, fb))
-    assert recipes.shop_set_ids(plan, cat) == {ids['Shops A'], ids['Shops B']}
+    assert recipes.edit_set_ids(plan, cat) == {ids['Shops A'], ids['Shops B'], ids['Empty']}, 'the empty set too (its mark)'
+    assert not recipes.switchless_mods(plan), 'an empty edit set is not refused'
     assert not recipes.switchless_mods({'on': [ids['Shops A'], ids['Shops B']]}), 'a set of shop lists is built in'
     notes = recipes.shop_notes(plan)
     assert len(notes) == 1 and notes[0]['level'] == 'warn' and 'S3 Weapons 6' in notes[0]['text'], notes

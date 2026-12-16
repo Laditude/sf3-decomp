@@ -697,6 +697,7 @@ def s3_base_run(job, plan, ctx):
         eff = build_effects(job, [], work, plan, ctx.get('catalog'))      # (8 Dec 2026) None unless effects_all's default flip is on
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
     extra += shop_lists_step(job, plan, work, extra)
+    extra += table_pass_step(job, plan, work, extra)
 
     added = {}
 
@@ -734,7 +735,7 @@ def switchless_mods(plan):
     import catalog
     cat = catalog.load()
     passed = set(plan.get('planned') or []) if plan.get('planned_included') else set()
-    passed |= shop_set_ids(plan, cat)          # (16 Dec 2026) edit sets of shop lists only: the X023 steps build them in
+    passed |= edit_set_ids(plan, cat)          # (16 Dec 2026) edit sets: the X023 and table steps build them in (edit_set_issues refuses the rest)
     return [wording.t('msg.build.name_can_t_be_built_into', name=m['name']) for m in (cat.items.get(i) for i in plan.get('on', []))
             if m and m['kind'] == 'mod' and not m['switches'] and not m['off_switches']
             and not m.get('core') and not m.get('settings') and m['id'] not in passed]
@@ -1173,7 +1174,7 @@ def _banks_run(job, plan, ctx, work, final):
            'BANKS_DIR': banks, 'BANKS_NEW': copy,
            'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu', 'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
            'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'),
-           'SF3_BUILD_CACHE': build_cache_dir(), **shop_inventories(plan)}
+           'SF3_BUILD_CACHE': build_cache_dir(), **shop_inventories(plan), **table_env(plan)}
     switches = list(plan.get('switches') or [])
     if scen in ('S1', 'S2'): shop_check(job, plan, (scen,), fw)
     common = ['--scenario', scen, '--switches', ','.join(switches)]
@@ -1379,13 +1380,70 @@ def table_notes(plan, cat=None):
     return [{'level': 'warn', 'text': n, 'tech': 'merge.apply_sets'} for n in notes]
 
 
-def shop_set_ids(plan, cat=None):
-    """the ids of the ticked mods that are edit sets whose every file the build applies (only shop lists, today): no engine
-    switches, yet built in (switchless_mods)"""
+def edit_set_ids(plan, cat=None):
+    """the ids of the ticked mods that are edit sets: every file a table's changes (the action "changes") or the shop lists,
+    or none in a set the data editor made (its mark x-edit-set: an empty set).
+    No engine switches, yet built in (switchless_mods): what a build can't apply of them is refused by name
+    (edit_set_issues)"""
     import catalog
     cat = cat or catalog.load()
-    return {i for i in plan.get('on') or [] if i in cat.items and cat.items[i].get('_user') and cat.items[i].get('files')
-            and all(f.get('path') == SHOP_SET_FILE and f.get('category') == 'tables' for f in cat.items[i]['files'])}
+    return {i for i in plan.get('on') or [] if i in cat.items and cat.items[i].get('_user')
+            and (cat.items[i].get('files') or cat.items[i].get('x-edit-set'))      # (an empty edit set: nothing to build, nothing refused)
+            and all(f.get('category') == 'tables' and (f.get('action') == 'changes' or f.get('path') == SHOP_SET_FILE)
+                    for f in cat.items[i].get('files') or [])}
+
+
+TABLE_ENV = 'SF3_TABLE_SETS'            # (16 Dec 2026) the ticked edit sets' tables folders: tools/data/table_pass.py
+
+
+def table_pass_mod():
+    d = app_paths.repo_path('tools', 'data')
+    if d and d not in sys.path: sys.path.insert(0, d)
+    import table_pass
+    return table_pass
+
+
+def table_set_dirs(plan, cat=None):
+    """[(mod, tables folder)] of the ticked mods with table changes (the action "changes"), in the Mods step's order"""
+    out = []
+    for m in ticked_player_mods(plan, cat):
+        if any(f.get('action') == 'changes' for f in m.get('files') or []):
+            out.append((m, os.path.join(m['_dir'], 'tables')))
+    return out
+
+
+def table_env(plan, cat=None):
+    """{SF3_TABLE_SETS: the ticked edit sets' tables folders, os.pathsep between them} for the steps that write the tables
+    (banks_build: X002 and the banks' item rows; table_pass_step: a Scenario 3 image's X002); '' without one"""
+    return {TABLE_ENV: os.pathsep.join(d for _, d in table_set_dirs(plan, cat))}
+
+
+def edit_set_issues(plan, cat=None):
+    """(16 Dec 2026, the lead's condition 6) what a build can't apply of the ticked edit sets' table changes (the other tables,
+    an item's name or description, a scenario's own value, a new entry) and the values outside their columns' ranges
+    (tools/data/table_pass.py scan), as plan issues on the set (bad: the build is refused, and the Mods step shows it there)"""
+    out = []
+    for m, d in table_set_dirs(plan, cat):
+        for p in table_pass_mod().scan([d])[0]:
+            out.append({'level': 'bad', 'item': m['id'], 'text': wording.t('msg.plan.edit_set_problem', problem=p),
+                        'tech': 'tools/data/table_pass.py scan'})
+    return out
+
+
+def table_pass_step(job, plan, work, extra):
+    """(16 Dec 2026) a Scenario 3 image's X002 with the ticked edit sets' item changes (tools/data/table_pass.py x002: the
+    table's place from the build's map, only the cells the sets change); nothing without a set"""
+    sets = [q for q in table_env(plan)[TABLE_ENV].split(os.pathsep) if q]
+    if not sets: return []
+    mods = extra[extra.index('--modules') + 1] if '--modules' in extra else None
+    src = os.path.join(mods, 'X002.BIN') if mods else None
+    if not src or not os.path.isfile(src) or not os.path.isfile(src + '.map'): raise Failed(wording.t('msg.build.table_pass_failed'))
+    out = os.path.join(work, 'tables', 'X002.BIN')
+    job.say(wording.t('msg.build.table_pass', name=', '.join(m['name'] for m, _ in table_set_dirs(plan))))
+    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'table_pass.py'), 'x002', src, src + '.map', out]
+               + [a for q in sets for a in ('--set', q)], cwd=app_paths.REPO) or not os.path.isfile(out):
+        raise Failed(wording.t('msg.build.table_pass_failed'))
+    return ['--file', f'X002.BIN={out}']
 
 
 def shop_merged(fw=None):
@@ -1593,7 +1651,7 @@ def _definitive_run(job, plan, ctx, work, final):
            'BANKS_DIR': banks, 'BANKS_NEW': copy, 'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu',
            'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
            'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'),
-           'SF3_BUILD_CACHE': build_cache_dir(), **shop_inventories(plan)}
+           'SF3_BUILD_CACHE': build_cache_dir(), **shop_inventories(plan), **table_env(plan)}
     data_only = ctx.get('data_only')
     if data_only:        # (27 Nov 2026, SF3PC request 37) no compiler: the stand-ins of tools/decomp/dataonly.py, caches of this run's own
         env.update(SF3_DATA_ONLY='1', SF3_LAYOUT=data_only['layout'], SF3_BUILD_CACHE='off',
@@ -2086,6 +2144,12 @@ def write_record(prefix, plan, ctx, needs_cart=None, built=None, build=None):
     if sets:                                 # (16 Dec 2026) the edit sets' shop lists it took, in load order
         import hashlib
         rec['shop_sets'] = [{'set': n, 'sha1': hashlib.sha1(open(q, 'rb').read()).hexdigest()} for n, q in sets]
+    tsets = table_set_dirs(plan)
+    if tsets:                                # (16 Dec 2026) the edit sets' table changes it took, in load order
+        import hashlib
+        rec['table_sets'] = [{'set': m['name'], 'files': {f: hashlib.sha1(open(os.path.join(d, f), 'rb').read()).hexdigest()
+                                                          for f in sorted(os.listdir(d)) if f.endswith('.csv')}}
+                             for m, d in tsets if os.path.isdir(d)]
     if needs_cart is not None: rec['needs_cart'] = needs_cart
     if built: rec['image_has'] = built       # (25 Nov 2026) what the build itself made: build_contents.py checks the catalog plan against it
     rec['build'] = build or source_facts()

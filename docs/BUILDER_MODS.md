@@ -295,10 +295,13 @@ text, `name` and `description`) and the disc's own id. The rows apply after `dat
 replaced, and the Mods step shows the same as a note before the build (`recipes.table_notes`). A builder older than R8 has
 no `changes` and refuses such a mod (its check: "action is replaces or adds").
 
-Not built in yet: the merged tables don't reach a build's records (the item records come from the built X002 and
-`banks_build.item_rows`), so a mod with `changes` files is one the builder can't build in (`recipes.switchless_mods`)
-until the build has a step that writes the merged tables' values. An edit set's shop lists are built in: the file
-`tables/shop_inventories.csv` with the action `replaces` (`docs/DATA_EDITOR.md`, Builds).
+What a build applies (16 Dec 2026, `tools/data/table_pass.py`; `docs/DATA_TABLES.md` §6): only the cells the mods change,
+over the build's own rows with `data/overrides`. Applied today: `tables/items.csv` (the item rows: X002's table, found
+from the build's map, and the banks' rows 0x12C-0x13D). Not applied yet: the other tables, an item's `name` and
+`description`, a scenario's own value (`<column>@S1` ...), new entries. A mod that has any of those is shown on the Mods
+step with "not applied in builds yet" and the build is refused (`recipes.edit_set_issues`), as is a value outside its
+column's range. An edit set's shop lists are built in too: the file `tables/shop_inventories.csv` with the action
+`replaces` (`docs/DATA_EDITOR.md`, Builds).
 
 The check (`catalog.py --check`, and the app's problem list) reports: `files` in a format 1 manifest, an unknown
 category or action, a missing `what`, a path outside the folder, a file that isn't there, a file that is too big, a

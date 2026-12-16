@@ -81,6 +81,10 @@ def make_plan(selection, settings=None):
         if miss: p['reasons'] = list(dict.fromkeys(miss + p['reasons'])); p['can_build'] = False
     if p.get('recipe') in recipes.RECIPES:         # (16 Dec 2026) the edit sets' lists and cells that replace another's: shown, not stopping
         p['issues'] = p.get('issues', []) + recipes.shop_notes(p) + recipes.table_notes(p)
+        bad = recipes.edit_set_issues(p)           # (what a build can't apply of the ticked edit sets: refused, shown on the set)
+        if bad:
+            p['issues'] += bad
+            p['reasons'] = list(dict.fromkeys(p['reasons'] + [x['text'] for x in bad])); p['can_build'] = False
     p['info'] = recipes.info(p.get('recipe'))
     if p.get('output_dir') and p.get('output_name'):
         prefix = os.path.join(p['output_dir'], p['output_name'])
