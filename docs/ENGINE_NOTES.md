@@ -4153,8 +4153,8 @@ loads it over X017 for "equip" and calls its four exports.
 ## The boot module, X001 (code, from the decomp, 31 Oct 2026; `decomp/s3/x001.c`)
 
 Both of S3's X001 functions (0x060F6000, file 0x1C4, 1,768 bytes) are in `decomp/s3/x001.c`. 1ST runs export 0
-(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) (with `OPT_DEBUG_PAD1` (3, 6): the debug text layer shown, below in
-"The load and timing numbers on screen from the start") and X002's main loop (export 0) with 1,
+(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) (the debug text layer hidden; R7 made it (3, 6) with `OPT_DEBUG_PAD1`,
+the original's again since 16 Dec evening: below in "The load and timing numbers on screen from the start") and X002's main loop (export 0) with 1,
 which never comes back in play. The rest is for the developers: when the main loop returns, X001 sets the debug byte
 (0x06023A1E) and 0x06023AC2 and goes by the button held (exactly that button):
 
@@ -6422,7 +6422,7 @@ within the original's own timing spread. The tool, its rule and the per-file res
   makes no SGL call: SGL's priority byte for the debug text layer (0x060FFDB8 + 3, set by 0x06009D0C(3, n): NBG2's, which shows the
   page the load display and 1ST's debug prints write to; written "NBG3" here on 15 Dec, corrected below) was 0 from X001's boot (0x06009D0C(3, 0)), so on 15 Dec those numbers
   were written each frame but not shown until the X + Y + Z pause's L (`s1st_frame_wait`: 0x06009D0C(3, 5)); the pad code's
-  0x06009D0C(3, 6) showed them at once. Since 16 Dec X001 makes the pad code's call (the bullet "The load and timing numbers on
+  0x06009D0C(3, 6) showed them at once. R7 (16 Dec) had X001 make the pad code's call; since the same evening they show on "Now Loading" only (the bullet "The load and timing numbers on
   screen from the start" below). The switch-off code is the original's (the same 344 bytes; with the switch the
   constant 1 is kept in one register for the three stores of 1, also 344 bytes, slot 396).
 - **The debug menu without the cartridge (`OPT_DEBUG_ROOM`, `OPT_CART_CODE` off; dbg8, 15 Dec 2026).** With the owner's
