@@ -41,8 +41,9 @@
  * its module is full): with the cartridge code block in the build (OPT_CART_CODE: the builder brings it with Changing Weather in the
  * Definitive all-in-one, catalog "cart_in"), the bodies of X039's x039_weather (wx_set), X013's x013_wx_resist and the cell part of
  * X013's x013_snow_target with x013_snow_tex (the snow ground's list, snow_ground.h snow_tex_of) are the block's (cart_code.c, table
- * entries 27-29: wx_cart_set, wx_cart_resist, wx_snow_cell); X039 and X013 keep hooks that call them. Every caller runs after x002_main's
- * CART_CODE_LOAD, and a build with OPT_CART_CODE goes back to the system menu without the 4 MB cartridge (1st.c CART_ONLY_USERS), so
+ * entries 27-29: wx_cart_set, wx_cart_resist, wx_snow_cell); X039 and X013 keep hooks that call them. In this build 1ST's boot loads the
+ * block (cart_map.h RC_START; x002_main's CART_CODE_LOAD is empty: X002 had no room for it), so every caller runs after the load, and a
+ * build with OPT_CART_CODE goes back to the system menu without the 4 MB cartridge (1st.c CART_ONLY_USERS), so
  * the hooks call the block without a test. Off (no code block, or the PC), the code stays in its modules as before. x013.c and x039.c spell
  * the condition out (OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)): the PC's switch rewrite reads the names in a module's
  * conditionals, and a derived name there made X013 fail the PC check */

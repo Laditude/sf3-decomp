@@ -203,8 +203,12 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
  * address; waited for) into CART_CODE_ADDR when the 4 MB cartridge is there. cart_build.py pads the file to whole sectors
  * and keeps it within CART_CODE_BYTES. Nothing in the SH-2's cache can be stale: nothing runs from or reads the block's
  * cached mirror before the first load, and a later load (the debug new game's second x002_main) writes the same bytes */
+#if OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)
+#define CART_CODE_LOAD()        ((void)0)       /* (snow7) 1ST's boot loads the block in this build: RC_START below */
+#else
 #define CART_CODE_LOAD()        do { if (CART_CODE_FILE && CART_PRESENT())                                         \
                                          ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); } while (0)
+#endif
 #endif
 
 /* (rcc2, 16 Dec 2026) RAMCART_CACHE's code is the block's (ramcart_cache.h, entries 16-26). 1ST's boot (s1st_main, once the load
@@ -221,6 +225,13 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
                                          ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR);    \
                                          if (MEM32(CART_CODE_ADDR) == CART_CODE_MAGIC)                              \
                                              CART_CALL(rc_start, void, (void))(); } } while (0)
+#elif OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)
+/* (snow7, 17 Dec 2026) Changing Weather's code in the block (weather.h WX_CART: the Definitive and the Enhanced edition): 1ST's boot
+ * (s1st_main, the read cache's place above) loads the block and x002_main does not (CART_CODE_LOAD above is empty): with the owner's
+ * plan, the debug menu and Changing Weather the all-in-one's X002 had no room for x002_main's load (fitcheck ALL: 136 bytes over,
+ * Work/jobq/snow7_fit.log). The same file, read once per start as before, only earlier; nothing calls the block before x002_main */
+#define RC_START()              do { if (CART_PRESENT() && CART_CODE_FILE)                                          \
+                                         ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); } while (0)
 #else
 #define RC_START()              ((void)0)
 #endif

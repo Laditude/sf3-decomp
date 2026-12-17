@@ -315,7 +315,8 @@ ORIG(0x0601019C) void s1st_main(void)
     s1st_11B54();
     s1st_callbacks_reset();
     s1st_int_func(FN(0x06010EDC));
-    RC_START();                                         /* (rcc2) RAMCART_CACHE: the cartridge code block loaded, the read cache started (cart_map.h) */
+    RC_START();                                         /* (rcc2) RAMCART_CACHE: the cartridge code block loaded, the read cache started (cart_map.h);
+                                                         * (snow7) the block loaded with Changing Weather's code in it (weather.h WX_CART) */
     s1st_load_cb_file(0x19E, 0x25C20000, FN(0x06010180), 0);
     s1st_queue_load(0xB2, 0x25E40000);
     s1st_1252C();
