@@ -4027,8 +4027,20 @@ def all_s3_scenes(rep):
     since = time.time() - 1
     rc = run(cmd + [n + '.BIN' for n in names], log, xs)
     if rc: rc = scenes_again(cmd, out, xs, log, since, rc)          # (15 Dec 2026, linkfix)
+    text = open(log, encoding='utf-8', errors='replace').read() if os.path.isfile(log) else ''
+    # (17 Dec 2026, sycl2) files whose packed build refused because a function carrying switch code would stay the
+    # original's (hybrid.py --pack-keep; S3 X1DST_J 0x0605E2B8, X1HNEND2 0x0605E32C, X1MAYA 0x0605E3F0 with the
+    # Synchronology's start-card gates, 4-24 bytes over their slots): the relink below builds them, as run_build's relink
+    # does for the other discs (sync4b, 27 Nov 2026); each of them must relink (no packed build to fall back on)
+    must = set()
+    if rc:
+        ref = sorted({m.upper() + '.BIN' for m in re.findall(r'[\\/]src[\\/](\w+)\.c: --pack-keep: [\w, ]+ would stay the '
+                                                             r"original's code but carries build option code", text)})
+        nb = ([None] + list(re.finditer(r'^(\d+) files not built', text, re.M)))[-1]
+        if ref and nb and int(nb.group(1)) == len(ref) and all(os.path.isfile(os.path.join(out, 'src', f[:-4] + '.c')) for f in ref):
+            must, rc = set(ref), 0
+            print(f'{", ".join(ref)}: not packable with the switches (the relink builds them); the others built', flush=True)
     if rc: sys.exit(f'S3\'s scene files with the switches did not build: {log}')
-    text = open(log, encoding='utf-8', errors='replace').read()
     done = re.findall(r'^(\d+) files built, \d+ functions in C, \d+ moved within their file, (\d+) kept original', text, re.M)
     if not done: sys.exit(f'S3\'s scene files with the switches did not build: {log}')
     # (26 Nov 2026) a file the packing keeps functions of original (S3 X1HNEND2's 0x0605E32C, with every switch off too):
@@ -4045,6 +4057,8 @@ def all_s3_scenes(rep):
         if rc or not os.path.isfile(r):
             if f in keep:
                 sys.exit(f"S3's scene file {f} with the switches keeps original code (no room) and was not relinked: {out}")
+            if f in must:
+                sys.exit(f"S3's scene file {f} with the switches was not packable and the relink refused it: {out}")
             print(f'{f}: with the switches not relinked, the packed build ships', flush=True)
             continue
         got[f] = r
