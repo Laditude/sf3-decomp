@@ -9,6 +9,7 @@
 #include "guest_control.h"  /* GUEST_CONTROL_ANY, x007_guest_control: the guests a Control Tweak gives the player (x013_ko) */
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC, the tier tests (the PC's 16-bit classes) */
 #include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
+#include "snow_ground.h"    /* SNOW_ON_GROUND: a snow twin's own list of cells that show snow (x013_snow_tex; SN2 A) */
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), its resistances */
 #include "wide_spells.h"    /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC */
 #include "spell_pack.h"     /* OPT_SPELL_PACK: spell_pack_fx_level, the level a new level's animation shows (x013_fx_code) */
@@ -2483,6 +2484,19 @@ __attribute__((noinline, noclone, optimize("no-bit-tests")))
 ORIG(0x06081870) s32 x013_snow_tex(s32 map, s32 t)
 #endif
 {
+#if SNOW_ON_GROUND
+    /* (SN2 A, snow_ground.h) on a snow twin (read in snow weather only) a cell counts when its texture is at least half snow: the
+     * twin's 32-byte list at SNOW_LIST_AT, which its directory entry 31 names (any other entry 31: no list). The bit is shifted down
+     * one place at a time: the SH-2 has no shift by a register (a shift by t & 7 would call libgcc's __ashrsi3, which the link lacks) */
+    u32 v, k;
+    if (MEM32(SNOW_FREEZE_DIR) == SNOW_LIST_AT && MEM32(SNOW_FREEZE_DIR + 4) == 32) {
+        v = MEM8(SNOW_LIST_AT + ((u32)t >> 3 & 31));
+        for (k = t & 7; k; k--)
+            v >>= 1;
+        if (v & 1)
+            return 1;
+    }
+#endif
     return snow_texture(map, t);
 }
 

@@ -1883,6 +1883,7 @@ msg.build.jp_font_made	Text font: the Japanese English font is made from your {s
 msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
 msg.build.making_the_battle_preparation_screen	Making the battle preparation screen (its views from your Scenario 1 disc).
 msg.build.making_the_bestiary	Making the HQ Bestiary from your disc (its chapters, the screen, the bookcase).
+msg.build.making_the_snow_ground	Making the snow ground from your discs ({discs}): the snow versions of the outdoor maps' ground textures.
 msg.build.making_the_specials_block	Making the specials block (the special attacks past 255 and their names, from your discs).
 msg.build.name_can_t_be_built_into	{name} can't be built into this template yet: this builder only applies the engine switches.
 msg.build.no_room	{parts} has no room for all the code your choices add, so the build stopped.
@@ -1914,6 +1915,8 @@ msg.build.revised_soundtrack_refused	Revised Soundtrack stopped: {why}
 msg.build.shop_lists	Laying out the shop lists of {name}.
 msg.build.shop_lists_failed	The shop lists could not be laid out. The lines above say why.
 msg.build.skill_tree_failed	The Skill Tree's steps could not be read: {why}
+msg.build.snow_ground_cached	The snow ground was made before from these same discs: reused.
+msg.build.snow_ground_failed	The snow ground could not be made from your discs: {reason}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
 msg.build.table_pass	Writing the item changes of {name}.
