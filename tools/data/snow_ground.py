@@ -1197,9 +1197,42 @@ def _make_set(mf, row, ramp, hd, grass, keep_png, grass_min=GRASS_MIN):
 
 
 # ================================================================================================ the snow twin of a map file
+def port_models_undo(tag, b):
+    """(17 Dec 2026, snow6) a ported S1 map's chunk directory as the map reader takes it -> (bytes, the chunk model_chunk moved:
+    1, 19 or None). tools/port/mpd.py model_chunk gives S1's streaming maps a chunk 20 entry over the chunk S1's X006 copies to
+    0x060A0000 (chunk 1, which keeps its address with size 0; or chunk 19, then listed twice), no data moved; the reader wants
+    the chunks back to back from 0x2100, so it refused the build's own (ported) bytes of 25 of S1's maps with a set (S1 BTL06
+    among them: the Base edition image, 17 Dec 03:03, had no twin for them). Undone for the reader, done again on the twin
+    (port_models_redo)"""
+    if tag != 'S1': return b, None
+    ent = lambda k: struct.unpack_from('>II', b, 0x2000 + 8 * k)
+    a20, s20 = ent(20)
+    if not s20: return b, None
+    d = bytearray(b)
+    if ent(1) == (a20, 0): k = 1; struct.pack_into('>II', d, 0x2000 + 8, a20, s20)
+    elif ent(19) == (a20, s20): k = 19
+    else: return b, None
+    struct.pack_into('>II', d, 0x2000 + 8 * 20, 0, 0)
+    return bytes(d), k
+
+
+def port_models_redo(t, k):
+    """the twin T with model_chunk's directory again (K: port_models_undo's chunk): chunk 20 = chunk K's entry, chunk 1 at its
+    address with size 0 (K 1). Chunk 1 is the first chunk, so it keeps its place; chunk 19 may move with the textures before it"""
+    if not k: return t
+    a, s = struct.unpack_from('>II', t, 0x2000 + 8 * k)
+    if not s or any(t[0x2000 + 8 * 20:0x2000 + 8 * 21]): raise ValueError(f'chunk {k} or 20 of the twin is not as the port left it')
+    t = bytearray(t)
+    struct.pack_into('>II', t, 0x2000 + 8 * 20, a, s)
+    if k == 1: struct.pack_into('>II', t, 0x2000 + 8, a, 0)
+    return bytes(t)
+
+
 def twin(tag, name, b, sset, scratch):
     """a map file with the snow set in place (its texture chunks, chunk 3's frames, the ground palette), written by the map
-    writer: works on any map file whose textures and frames are the set's (the disc's, or a build's edited copy)"""
+    writer: works on any map file whose textures and frames are the set's (the disc's, or a build's edited copy; a ported S1
+    map through port_models_undo / port_models_redo)"""
+    b, moved = port_models_undo(tag, b)
     mf = MapFiles(tag, name, b, scratch)
     try:
         files = mf.tex_files()
@@ -1220,7 +1253,7 @@ def twin(tag, name, b, sset, scratch):
                 p = os.path.join(mf.dir, 'planes', f'{k:02d}.png')
                 W_, H_, px, pal = pngio.read(p)
                 pngio.write(p, W_, H_, px, [tuple(int(v) for v in c) for c in sset['plane']])
-        return with_freeze(mpd.build_map(mf.man, mf.root, mf.settings), sset.get('freeze') or ())
+        return with_freeze(port_models_redo(mpd.build_map(mf.man, mf.root, mf.settings), moved), sset.get('freeze') or ())
     finally:
         mf.remove()
 
