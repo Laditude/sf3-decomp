@@ -450,7 +450,7 @@ ORIG(0x0605477C) s32 x008_wall_hit(u8 *o, s32 *p)
  * motion turned to the heading. 0x060552F0 follows either way, then X005 export 26 (the buttons). Returns 1 */
 /* (DOOR_B; the owner, 12 Dec 2026: "when within 1 tile of a doorway in exploration mode, press 'B' to enter the doorway
  * instead of having to align. In case of multiple doors, just default to the resulting room with the lower ID") B was
- * pressed (region word 0 = 16, x008_walk): of the event map's cells on and around the leader's, the lowest id among the
+ * pressed (region word 0 = DOOR_B_REQ, x008_walk): of the event map's cells on and around the leader's, the lowest id among the
  * exits (type 1, not the leader's own cell) and the doors: cells of type 2 with an event of kind 2 whose condition
  * holds, that asks for a facing (key bits 8-11: 2, or 3 = walked against, as the towns' and houses' doors are; not one
  * that runs on the step itself or a bell, 1); one that also asks for a side (+2 bit 11: a door opened from both) only
@@ -462,7 +462,20 @@ ORIG(0x0605477C) s32 x008_wall_hit(u8 *o, s32 *p)
  * stepped on is taken (word 1). At the door: word 0 the id, for x008_region2, which refuses what the walk noted when the
  * door wasn't reached. Nothing happens while A would talk to someone (x008_door_talks: the owner, 12 Dec 2026, BD1), so B never takes
  * the leader past a person the story keeps at a door, nor when someone stands before it once the leader has lined up. One function,
- * used once: the Saturn's X008 has little room */
+ * used once: the Saturn's X008 has little room.
+ * The marker (16 Dec 2026, inv1 + df1): scenes write their own event ids into word 0 too (S1 X1RINO's 100, Frank's offer at
+ * Flagard's HQ; X1JOUSAI 0xFE/0xFF; S2 X1STAIN 0x10-0x1D; S3 X1DLMANT 0x14-0x18 ...: 7 up to 255, for x008_region2), so the
+ * marker is 0x10000, a value no scene writes (x008_region2 takes an s16). x008_walk sets it only when word 0 holds no scene's
+ * id: it is 0, or the leader's own cell is a type 2 region (x008_region_note has just written that cell's id over anything
+ * else, as it does each frame). The field takes only the marker itself for B; any other value goes to x008_region2 as in the
+ * original. (Until 16 Dec the marker was 16 and the field took every value over 15 for it: those scenes' events were lost.)
+ * During the walk (16 Dec 2026, df2; Frank pushed into his box at Flagard's HQ during a B walk): word 0 is cleared before each
+ * frame so that the walk sees the door's id noted that frame. x008_walk puts the id of the type 2 cell x008_region_note noted
+ * (noted == 2, as for the marker) into word 8's bits 16-19 (the steering reads bits 0-15 only); after the frame, a value in
+ * word 0 other than that id is a scene's: the walk ends and leaves it for x008_region2, as in the original, and the clear
+ * when someone stands before the leader applies only to the cell's id. (The cell region_note notes is the one 8 units ahead
+ * while the leader moves, not always the leader's own: hence the id from x008_walk, not the cell under the object.) */
+#define DOOR_B_REQ 0x10000
 static __attribute__((always_inline)) inline s32 x008_door_talks(void)
 {
     s32 m = (s16)x008_talk_target(GS[0x100]);
@@ -541,13 +554,16 @@ next:;
         r[8] = 0x80000000 | (u16)(d + 0x8000);                  /* (the walk's heading is the facing's opposite) */
         r[0] = 0;
         s1st_frame_wait(1);
+        if (r[0] && r[0] != (r[8] >> 16 & 15))                  /* (a scene's id, not the cell's x008_walk noted: kept) */
+            goto kept;
         d = (s16)(dir - MEMS16(o + 8));
         if (r[1] || (!k && r[0] == best && (d < 0 ? -d : d) <= 0x1FFF && (mode == 0x200 || (s32)WALK_BLOCKED > 6)))
             break;
     }
-    r[8] = 0;                                                   /* (t 30: x008_region2 refuses what it noted) */
-    if (!r[1] && x008_door_talks())
+    if (!r[1] && x008_door_talks())                             /* (t 30: x008_region2 refuses what it noted) */
         r[0] = 0;
+kept:
+    r[8] = 0;
     x005_export22(o);
 }
 
@@ -556,7 +572,7 @@ ORIG(0x06054914) s32 x008_walk(u8 *o)
     s32 v[3], t0[3], t1[3], t2[3], t3[3];
     u8 *e = *(u8 **)(o + 88), *w, *q;
     u32 *m = x006_walls();
-    s32 hits = 0, flags = 0, x, y, z, h, ax, az, i, k, n, lo, hi, d, blocked, c, s;
+    s32 hits = 0, flags = 0, x, y, z, h, ax, az, i, k, n, lo, hi, d, blocked, c, s, noted;
     s16 *l, *l0, *a, *b;
     x = MEMS32(o + 12);
     y = MEMS32(o + 16);
@@ -592,7 +608,7 @@ steered:
     s1st_09ADC(h);
     s1st_09BCC(0, 0, -0x80000, v);
     s1st_15650();
-    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD_HELD & 16))
+    if (DEBUG_ONLY(MEM8(0x06023A1E)) && DK_KEY(CFG_F_DK_WALK, PAD_HELD, 16))
         goto end;
     if (!m)
         goto objects;
@@ -742,11 +758,11 @@ end:
                 d = -0x1000;
             MEM16(o + 8) = d + c;
         }
-        x008_region_note(MEMS32(o + 12), MEMS32(o + 20));
+        noted = x008_region_note(MEMS32(o + 12), MEMS32(o + 20));    /* (noted: DOOR_B only) */
     } else {
         x005_obj_set_anim(o, 2);
         x005_obj_move_to(o, v[0], v[1], v[2]);
-        x008_region_note(v[0], v[2]);
+        noted = x008_region_note(v[0], v[2]);
         s = s1st_sqrtfx(s1st_mulfx(MEMS32(o + 40), MEMS32(o + 40)) + s1st_mulfx(MEMS32(o + 48), MEMS32(o + 48)));
         s1st_15676();
         s1st_09ADC(h);
@@ -755,8 +771,11 @@ end:
         MEM32(o + 48) = t0[2];
         s1st_15650();
     }
-    if (OPT(DOOR_B) && (u16)(PAD_PRESSED & MEM16(GS + 0x106)) && !((u32 *)REGIONS)[1] && !((u32 *)REGIONS)[8])
-        ((u32 *)REGIONS)[0] = 16;                               /* (x008_door_go, from x008_field) */
+    if (OPT(DOOR_B) && noted == 2 && (s32)((u32 *)REGIONS)[8] < 0)
+        ((u32 *)REGIONS)[8] |= ((u32 *)REGIONS)[0] << 16;      /* (x008_door_go's walk: the cell's id noted this frame) */
+    if (OPT(DOOR_B) && (u16)(PAD_PRESSED & MEM16(GS + 0x106)) && (noted == 2 || !((u32 *)REGIONS)[0])
+        && !((u32 *)REGIONS)[1] && !((u32 *)REGIONS)[8])
+        ((u32 *)REGIONS)[0] = DOOR_B_REQ;                       /* (x008_door_go, from x008_field; never over a scene's id) */
     x005_export26();
     return 1;
 }
@@ -892,7 +911,7 @@ ORIG(0x06055380) s32 x008_field(void)
                 break;
             }
             r = (u32 *)REGIONS;
-            if (OPT(DOOR_B) && r[0] > 15)
+            if (OPT(DOOR_B) && r[0] == DOOR_B_REQ)
                 x008_door_go(r);
             if (r[0]) {
                 x008_region2((s16)r[0]);
@@ -969,7 +988,7 @@ menu:
                 s1st_load_flush();
                 x002_flag_clear_stub(0x107);
                 s1st_queue_load(0x1D4, 0x06088000);
-                if (DEBUG_MODE)
+                if (DEBUG_MODE && DK_ON(CFG_F_DK_MENU))
                     x003_debug_menu();
                 else {
                     s1st_load_wait();

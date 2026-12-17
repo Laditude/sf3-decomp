@@ -78,6 +78,21 @@
 #define CFG_FB_A            0x38                        /* flags 0x1C0-0x1C7 */
 #define CFG_FB_B            0x39                        /* flags 0x1C8-0x1CF */
 #define CFG_FB_C            0x3A                        /* flags 0x1D0-0x1D7 */
+/* (ag2a, 16 Dec 2026: the debug hotkeys merged into R7) the debug hotkeys' bytes. Main took 0x3D and 0x3F (hq_sell.h, the HQ
+ * sale's waiting total) and 0x3E (weather.h) after the branch was built on 0x3B-0x3F, so they moved to the flag bytes of the
+ * shared engine range 0x100-0x1FF that nothing else names (the census in Work/runs/agents/2026-12-16_ag2a_handover.md: every
+ * flag call with a constant in all C, every flag-array index and address, the tools, the scene lists and the Synchronology's
+ * shared list; zero in every censused state and save). Like 0x38-0x3A they are never swapped by the scenario layer (it swaps
+ * 0x380 / 0x400 up), so one value serves every bank of a save, a new game clears them and S2 -> S3's carry-over copies them.
+ *   0x3B (flags 0x1D8-0x1DF): the master row bits 0-1, Animation Cut bits 2-3, Cutscene Skip bits 4-5 (bits 6-7 free)
+ *   0x3C (flags 0x1E0-0x1E7): rows 1-4 (Instant Win, Instant Defeat, Kill Target, Kill Active Unit)
+ *   0x2F (flags 0x178-0x17F): rows 5-8 (Walk Through Walls, Control Enemies, the debug menu's button, Pause / Frame Step)
+ *   0x2E bits 4-7 (flags 0x174-0x177): the forgiving window's count (DK_COUNT, not a setting; bit 0 is flag 0x170, X025's,
+ *   bits 1-3 free); every write keeps the low nibble */
+#define CFG_FB_DK1          0x3B                        /* flags 0x1D8-0x1DF: the master row, rows 9-10 */
+#define CFG_FB_DK2          0x3C                        /* flags 0x1E0-0x1E7: rows 1-4 (two bits each) */
+#define CFG_FB_DK3          0x2F                        /* flags 0x178-0x17F: rows 5-8 */
+#define CFG_FB_DKC          0x2E                        /* flags 0x170-0x177: bits 4-7 the window's count */
 #define CFG_F_SKY_TINT      (CFG_FB_A << 8 | 4 << 4 | 0)  /* Sky Tint: 0 each battle's own, 1-10 one of the PD's ten on every battle */
 #define CFG_F_AUTO_ZOOM     (CFG_FB_A << 8 | 2 << 4 | 4)  /* Auto Zoom: 0 Close, 1 Normal, 2 Far */
 #define CFG_F_ORIENTATE     (CFG_FB_A << 8 | 2 << 4 | 6)  /* Auto Orientate Angle: 0 Off (camera memory), 1 On */
@@ -87,7 +102,57 @@
 #define CFG_F_BATTLE_SOUNDS (CFG_FB_C << 8 | 2 << 4 | 2)  /* Battle Sounds: 0 Off, 1 On */
 #define CFG_F_MENU_SOUNDS   (CFG_FB_C << 8 | 2 << 4 | 4)  /* Menu Sounds: 0 Off, 1 On */
 #define CFG_F_MAP_SOUNDS    (CFG_FB_C << 8 | 2 << 4 | 6)  /* Battle Map Sounds: 0 Off, 1 On */
+/* the debug hotkeys (debug_hotkeys.h, tweaks/debug/debug-menu.json; 9 Dec 2026, round 37 / round 40 H1 H2): 0 the build's default (On), 1 Off, 2 On,
+ * as the other rows (CFG_DEF_DK 1 = On); per save (round 39) */
+#define CFG_F_DK_MASTER     (CFG_FB_DK1 << 8 | 2 << 4 | 0)  /* Debug Hotkeys (page 2): every hotkey below on or off */
+#define CFG_F_DK_WIN        (CFG_FB_DK2 << 8 | 2 << 4 | 0)  /* Instant Win (Z) */
+#define CFG_F_DK_DEFEAT     (CFG_FB_DK2 << 8 | 2 << 4 | 2)  /* Instant Defeat (Y) */
+#define CFG_F_DK_TARGET     (CFG_FB_DK2 << 8 | 2 << 4 | 4)  /* Kill Target (X) */
+#define CFG_F_DK_ACTIVE     (CFG_FB_DK2 << 8 | 2 << 4 | 6)  /* Kill Active Unit (Start) */
+#define CFG_F_DK_WALK       (CFG_FB_DK3 << 8 | 2 << 4 | 0)  /* Walk Through Walls (Z) */
+#define CFG_F_DK_CONTROL    (CFG_FB_DK3 << 8 | 2 << 4 | 2)  /* Control Enemies (pad 2 Start in a combat scene) */
+#define CFG_F_DK_MENU       (CFG_FB_DK3 << 8 | 2 << 4 | 4)  /* the debug menu's button */
+#define CFG_F_DK_PAUSE      (CFG_FB_DK3 << 8 | 2 << 4 | 6)  /* Pause / Frame Step (X + Y + Z) */
+#define CFG_F_DK_CUT        (CFG_FB_DK1 << 8 | 2 << 4 | 2)  /* Animation Cut (R held in a combat scene; r99 DH1 B) */
+#define CFG_F_DK_SKIP       (CFG_FB_DK1 << 8 | 2 << 4 | 4)  /* Cutscene Skip (R on, L off, in a cutscene; r99 DH1 B) */
+#define CFG_DEF_DK          1
+/* (difficulty-config, 3 Dec 2026; its bytes moved 16 Dec 2026, dfc1, the owner's DFC1 "A)") the Difficulty page's values: the last five
+ * event flag bytes, 0x1FB-0x1FF (flags 0xFD8-0xFFF), story bytes no scenario uses (the proof: Work/runs/agents/2026-12-16_dfc1_handover.md:
+ * no flag call, flag-array index, script op or table word of any disc's scenes, the modules, 1ST or the project's scenes names them;
+ * zero in every censused state and save). The engine range every bank shares (0x20-0x3F) has no room left, so with the item the
+ * scenario layer stops its per-bank swap five bytes short of the flags' end (banks.c BANK_KEEP_TAIL): in the Synchronology one value
+ * serves every scenario, as in a Standalone (DC1 "A) per save"). A new game clears them (x002_new_game), every save layout keeps
+ * them (the flags whole); the carry-overs from an older scenario's save copy flags below 0xC00 only, so a carried new game starts
+ * with the defaults. X018's rows reach them as flag bytes 0x7B-0x7F + CFG_FAR (OP_FLAG of 0x40-0x7F: bytes no options row names).
+ * A percent or points field is its slider position XOR its default position (5: 0), so a field of 0 (a new game, a save from
+ * before) is "no change"; a regen field is its points (0-5), Custom a bit. Bits 4-7 of 0x1FF and bit 7 of 0x1FE are never set (All
+ * Stats reads bits 4-5 of 0x1FF as its knob and never writes them): flag 0xFFF (bit 7 of 0x1FF) is every disc's warp tables' and
+ * battle handler tables' "no guard" flag (a guard of 0xFFF is tested and must read clear; x002_warp, x007_table_lookup), and S2's
+ * X12BALJI tests it. Read by X012 x012_dcfg (x012_deploy_monsters), written by X018's Difficulty page */
+#define CFG_FB_DC1          0x1FB                       /* flags 0xFD8-0xFFF: HP (bits 0-3), MP (4-7) */
+#define CFG_FB_DC2          0x1FC                       /* Attack, Defence */
+#define CFG_FB_DC3          0x1FD                       /* Agility, Luck */
+#define CFG_FB_DC4          0x1FE                       /* Move (bits 0-3), HP Regen (4-6) */
+#define CFG_FB_DC5          0x1FF                       /* MP Regen (bits 0-2), Custom (bit 3), All Stats' knob (4-5, always 0); 6-7 never set */
+#define CFG_FAR             0x180                       /* an options row's flag byte 0x40-0x7F names flag byte + 0x180 (x018.c op_byte) */
+#define CFG_F_DC_HP         (CFG_FB_DC1 << 8 | 4 << 4 | 0)
+#define CFG_F_DC_MP         (CFG_FB_DC1 << 8 | 4 << 4 | 4)
+#define CFG_F_DC_ATK        (CFG_FB_DC2 << 8 | 4 << 4 | 0)
+#define CFG_F_DC_DEF        (CFG_FB_DC2 << 8 | 4 << 4 | 4)
+#define CFG_F_DC_AGI        (CFG_FB_DC3 << 8 | 4 << 4 | 0)
+#define CFG_F_DC_LUCK       (CFG_FB_DC3 << 8 | 4 << 4 | 4)
+#define CFG_F_DC_MOVE       (CFG_FB_DC4 << 8 | 4 << 4 | 0)
+#define CFG_F_DC_HPREG      (CFG_FB_DC4 << 8 | 3 << 4 | 4)
+#define CFG_F_DC_MPREG      (CFG_FB_DC5 << 8 | 3 << 4 | 0)
+#define CFG_DC_CUSTOM       8                           /* the Custom bit of CFG_FB_DC5 */
+#define CFG_DC_LAST_PCT     15              /* the five percent rows' last slider position (+100 %) */
+#define CFG_DC_DEF_PCT      5               /* ... and the position of 0 % (each step 10 %) */
+#define CFG_DC_LAST_PT      10              /* Luck and Move: -5 to +5 */
+#define CFG_DC_DEF_PT       5
+#define CFG_DC_LAST_REGEN   5
 #define CFG_F_FIELD(k)      (CFG_FLAGS[(k) >> 8] >> ((k) & 15) & ((1 << ((k) >> 4 & 15)) - 1))
+/* a Difficulty page field's value (its slider position) */
+#define CFG_DC_GET(k, def)  ((u32)CFG_F_FIELD(k) ^ (def))
 /* the value of field K: its field less 1 when that is at most LAST, else DEF */
 #define CFG_F_GET(k, def, last) ({ u32 _b = (u32)CFG_F_FIELD(k) - 1; _b <= (u32)(last) ? _b : (u32)(def); })
 #define CFG_LAST_SKY_TINT   10
@@ -173,12 +238,32 @@
 #define CFG_HAS_ZOOM        (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ZOOM)
 #define CFG_HAS_CAMERA      (OPT_CONFIG_PAGE && OPT_MENU_AUTO_CAMERA)
 #define CFG_HAS_ORIENTATE   (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ORIENTATE)
-#define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY)
+#define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY && !OPT_DIFFICULTY_CONFIG)   /* (the Difficulty page's AI row takes its place) */
+/* the debug hotkeys: the item built with the retail debug code (Retail debug mode: STRIP_DEBUG off) and the pages. Page 2's master row
+ * (before the difficulty, which stays the last row), page 4 the ten rows */
+#define CFG_HAS_DK          (OPT_CONFIG_PAGE && OPT_DEBUG_HOTKEYS && !OPT_STRIP_DEBUG)
+#define CFG_ROWS_4          (10 * CFG_HAS_DK)
+/* (difficulty-config) the Difficulty page, the last page (page 5 after the hotkeys' page, else page 4; the 8 Dec plan): AI, All Stats,
+ * HP, MP, Attack, Defence, Agility, Luck, Move, HP Regen, MP Regen */
+#define CFG_HAS_DCFG        (OPT_CONFIG_PAGE && OPT_DIFFICULTY_CONFIG)
+#define CFG_DC_ROWS         11
+#define CFG_ROWS_DC         (CFG_DC_ROWS * CFG_HAS_DCFG)
+#define CFG_PAGE_N          (3 + CFG_HAS_DK + CFG_HAS_DCFG)  /* the pages built (page 4 only with the hotkeys, the Difficulty page with its item) */
+#if CFG_HAS_DK
+#define CFG_ROWS_4_INIT     , CFG_ROWS_4
+#else
+#define CFG_ROWS_4_INIT
+#endif
+#if CFG_HAS_DCFG
+#define CFG_ROWS_DC_INIT    , CFG_ROWS_DC
+#else
+#define CFG_ROWS_DC_INIT
+#endif
 #define CFG_ROWS_1          (CFG_HAS_SPEED + CFG_HAS_TEXT_PAUSE + CFG_HAS_SHADOW + CFG_HAS_COLOUR + CFG_HAS_BRIGHT + CFG_HAS_TRANS + CFG_HAS_GUIDE +    \
                              CFG_HAS_MESSAGE + CFG_HAS_SKIP + CFG_HAS_SMART)
 #define CFG_ROWS_2          (CFG_HAS_SKY + CFG_HAS_STRENGTH + CFG_HAS_SOUND + CFG_HAS_BSOUNDS + CFG_HAS_MSOUNDS +              \
                              CFG_HAS_MAPSOUNDS + CFG_HAS_VOICES + CFG_HAS_ZOOM + CFG_HAS_CAMERA + CFG_HAS_ORIENTATE +         \
-                             CFG_HAS_DIFFICULTY)
+                             CFG_HAS_DIFFICULTY + CFG_HAS_DK)
 
 /* page 3 (today's second page): the page built and the item built */
 #define CFG_HAS_CURSOR      (OPT_CONFIG_PAGE && OPT_FAST_AUTO_CURSOR)
@@ -193,7 +278,7 @@
 #define CFG_TOWN_ROWS       (CFG_HAS_TOWN_HQ + CFG_HAS_TOWN_SMITH + CFG_HAS_TOWN_PUB + CFG_HAS_TOWN_CHURCH)
 #define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND) + CFG_TOWN_ROWS
 #define CFG_ROWS_3          CFG_ITEMS
-#define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3)
+#define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3 + CFG_ROWS_4 + CFG_ROWS_DC)
 
 /* each item's last value and its default, the builder's setting (the valued switch: 1 + the setting's index) */
 #define CFG_LAST_CURSOR     1
@@ -215,6 +300,17 @@
  * / 0.375 steps; 0 % mute: 0): 0 %, 25 %, 50 %, 75 % and 100 % (round 39; 1ST's WQ_STEPS the same), 0, 95, 111, 120, 127 */
 #define CFG_WQ_LEVEL(v)     ((v) == 0 ? 0 : 127 - ((v) == 1 ? 32 : (v) == 2 ? 16 : (v) == 3 ? 7 : 0))
 #define CFG_LEVELS          { CFG_WQ_LEVEL(0), CFG_WQ_LEVEL(1), CFG_WQ_LEVEL(2), CFG_WQ_LEVEL(3), CFG_WQ_LEVEL(4) }
+
+/* The debug hotkeys (CFG_HAS_DK; the retail debug code's button functions each tested the debug byte 0x06023A1E, now also this): DK_ON(F)
+ * a hotkey's row F (CFG_F_DK_*) and the master row (page 2) both On. DK_KEY(F, held, m) the single-button hotkeys of X, Y and Z (round 40 H1 a:
+ * the three-button press belongs to that press alone): M of the held word, and exactly one of X / Y / Z held (0x70), for the forgiving window of
+ * DK_WINDOW frames (1ST's s1st_frame_wait counts them in flag byte 0x2E's high nibble while debug mode is on, up to DK_WINDOW: the one button
+ * alone, else 0), so a three-button press never fires one of them on the way. Without CFG_HAS_DK each is the original's test, the same code */
+#define DK_WINDOW           8
+#define DK_COUNT            (CFG_FLAGS[CFG_FB_DKC] >> 4)
+#define DK_OFF(F)           (((CFG_FLAGS[(F) >> 8] >> ((F) & 15)) & 3) == 1)      /* the row's field is 1 (Off); 0 and 2 read On (CFG_DEF_DK) */
+#define DK_ON(F)            (!CFG_HAS_DK || !(DK_OFF(CFG_F_DK_MASTER) || DK_OFF(F)))
+#define DK_KEY(F, held, m)  (!CFG_HAS_DK ? ((held) & (m)) : (DK_ON(F) && ((held) & 0x70) == (m) && DK_COUNT >= DK_WINDOW))
 
 #define CFG_STATE           ((u8 *)MEM32(0x0602A054))   /* the game state (X002's data word 7) */
 /* the stored field of K (CFG_<item>): its nibble or byte */

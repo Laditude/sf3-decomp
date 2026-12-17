@@ -95,6 +95,10 @@ static inline __attribute__((always_inline)) s32 fxl_get_body(u32 *w)
     return 0;
 }
 
+#ifdef FXL_SHARED
+/* the shared hook (fx_hook.h, in the cartridge code block) serves every block's rows: all the parts are compiled */
+enum { FXL_MODES_ = 15, FXL_SITES_ = 15, FXL_FLAGS_ = 15, FXL_BRIGHT_ = 1, FXL_GEOMS_ = 1 };
+#else
 /* what this block's rows use, ORed over its rows: the engine compiles only those parts (a block whose rows only recolour
  * carries no geometry code, one without a FXL_RAINBOW row no rainbow), so a new row using a part the block's rows did not
  * use yet costs that part's code once */
@@ -128,6 +132,7 @@ enum { FXL_GEOMS_ = 0
 #include "fx_looks.h"
 };
 #undef FXL_ROW
+#endif
 #define FXL_USES(md)    (FXL_MODES_ & 1 << (md))
 
 /* (the SH-2 shifts only by a constant, and a signed shift right by more than one is a library call at -Os: the code below

@@ -24,7 +24,9 @@
  *                                         OPT_EXTENDED_CHARS it ends 80 KB lower, at 0x227DC000 (CART_RC_END)
  *   0x227DC000  80 KB   CART_CHARS        Extended characters (OPT_EXTENDED_CHARS, char_ext.h): the records of ids 61 up, their
  *                                         force nibbles and friendship points, then the character data part (the build's _CHARS.BIN)
- *   0x227F0000  64 KB   (free)            no user
+ *   0x227F0000  64 KB   (free tail)       the set-up's test cells (0x227F0000, 0x227FFFFC); 0x227F0800 is the Bestiary Trackers' (below)
+ *   0x227F0800   6 KB   CART_BT           the Bestiary Trackers' counters (OPT_BESTIARY_TRACKERS; bestiary_trackers.h: 8 + 339 x 14 =
+ *                                         4,754 B, save block 5), inside the free tail
  *
  * 0x22420000-0x2243FFFF was proven unused before this map gave it out (cart1: the cart-watch tracing core's read, write and
  * execute marks over real play on the Definitive with every cartridge switch; docs/ENGINE_NOTES.md "The cartridge map").
@@ -67,6 +69,8 @@
 #define CART_RC_END             CART_FREE_ADDR
 #endif
 #define CART_END                0x22800000
+#define CART_BT_ADDR            0x227F0800              /* the Bestiary Trackers' state, inside the free tail (above the set-up's test cell) */
+#define CART_BT_BYTES           0x1800
 
 /* who may use a range (ca3, 7 Dec 2026): the build switches that own it, space-separated. emu/cart_watch.py reads these lines as text
  * (with the range names above) and holds every range whose owners are all off in the build untouched: no read, write or run. The
@@ -78,9 +82,10 @@
 #define CART_OWNERS_SKILL_STATE "SKILL_TREE"
 #define CART_OWNERS_SKILL_TABLE "SKILL_TREE"
 #define CART_OWNERS_BATTLE      ""
-#define CART_OWNERS_CODE        "CART_CODE"
+#define CART_OWNERS_CODE        "CART_CODE RAMCART_CACHE"   /* (rcc2: the read cache's code is the block's, loaded without CART_CODE too) */
 #define CART_OWNERS_RC          "RAMCART_CACHE"
 #define CART_OWNERS_CHARS       "EXTENDED_CHARS"        /* (the read cache's, not this range's, with the switch off: emu/cart_watch.py joins them) */
+#define CART_OWNERS_BT          "BESTIARY_TRACKERS"
 #define CART_OWNERS_FREE        "RAMCART_CACHE SPECIALS_CART BANK_DIR_ON_CART CART_CODE"
 
 /* every range follows the one before, whole sectors, inside the cartridge */
@@ -94,6 +99,8 @@ _Static_assert(CART_CODE_ADDR + CART_CODE_BYTES == CART_RC_ADDR, "cart map: code
 _Static_assert(CART_RC_END <= CART_END, "cart map: the read cache past the cartridge");
 _Static_assert(CART_CHARS_ADDR + CART_CHARS_BYTES == CART_FREE_ADDR, "cart map: Extended characters / free tail");
 _Static_assert(CART_RC_ADDR < CART_CHARS_ADDR && ((CART_CHARS_ADDR | CART_CHARS_BYTES) & 0x7FF) == 0, "cart map: the characters' range off whole sectors");
+_Static_assert(CART_BT_ADDR >= CART_FREE_ADDR + 4 && CART_BT_ADDR + CART_BT_BYTES <= CART_END - 4 && (CART_BT_ADDR & 0x7FF) == 0 &&
+               (CART_BT_BYTES & 0x7FF) == 0, "cart map: the Bestiary Trackers' range: inside the free tail, off the set-up's test cells");
 _Static_assert(((CART_SPELL_ROWS_ADDR | CART_SPELL_ROWS_BYTES | CART_SKILL_STATE_ADDR | CART_SKILL_STATE_BYTES
                  | CART_SKILL_TABLE_ADDR | CART_SKILL_TABLE_BYTES | CART_BATTLE_ADDR | CART_BATTLE_BYTES
                  | CART_CODE_ADDR | CART_CODE_BYTES) & 0x7FF) == 0, "cart map: a range not on whole sectors");
@@ -146,7 +153,21 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(cart_debug_menu)          /* 9: the retail debug menu (debug_room.h; OPT_DEBUG_ROOM; X003's x003_debug_menu is the hook; a stub without it) */ \
     X(cart_turn_test)           /* 10: X013's turn-end test (cart_test.h; OPT_CART_CODE_TEST; X013 has no call without it) */ \
     X(cart_chx_init)            /* 11: the Extended characters' header written, the state cleared if it is not this build's (char_ext.h; OPT_EXTENDED_CHARS; a stub without it) */ \
-    X(cart_chx_clear)           /* 12: the Extended characters' state cleared and the header written (char_ext.h; a stub without it) */
+    X(cart_chx_clear)           /* 12: the Extended characters' state cleared and the header written (char_ext.h; a stub without it) */ \
+    X(bt_hit)                   /* 13: a hit noted for the Bestiary Trackers (bestiary_trackers.h; OPT_BESTIARY_TRACKERS; a stub without it) */ \
+    X(bt_rec)                   /* 14: a monster's counters record, for the Bestiary's page (a stub without it) */ \
+    X(fxh_cram)                 /* 15: the shared colour hook for the effects (effect/fx_hook.h; OPT_FX_SHARED_HOOK; a stub without it) */ \
+    X(rc_start)                 /* 16-26 (rcc2, 16 Dec 2026): RAMCART_CACHE's read cache (ramcart_cache.h; stubs without it): 16 the cache started (1ST's boot, RC_START) */ \
+    X(rc_job_active)            /* 17: 1ST's s1st_load_job: the cached read under way */ \
+    X(rc_job_copy)              /* 18: s1st_load_job: the cartridge's copy, a chunk a frame */ \
+    X(rc_job_store)             /* 19: s1st_load_job: a finished first read kept */ \
+    X(rc_job_hit)               /* 20: s1st_load_job: a cached read started */ \
+    X(rc_cb_lookup)             /* 21: s1st_load_cb: the cache's decisions for a queued read */ \
+    X(rc_cb_nsct)               /* 22: s1st_load_cb: the sectors a stream reads */ \
+    X(rc_cb_end)                /* 23: s1st_load_cb: the stream's key, the read marked to be kept */ \
+    X(rc_flush)                 /* 24: s1st_load_flush */ \
+    X(rc_drop)                  /* 25: s1st_load_drop */ \
+    X(rc_vdrop)                 /* 26: s1st_load_cb with SCENE_REREAD_SKIP: a read-ahead not started */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };
@@ -181,6 +202,24 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
  * cached mirror before the first load, and a later load (the debug new game's second x002_main) writes the same bytes */
 #define CART_CODE_LOAD()        do { if (CART_CODE_FILE && CART_PRESENT())                                         \
                                          ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); } while (0)
+#endif
+
+/* (rcc2, 16 Dec 2026) RAMCART_CACHE's code is the block's (ramcart_cache.h, entries 16-26). 1ST's boot (s1st_main, once the load
+ * queue runs and before its first read) loads the block and starts the cache (rc_start: 1ST's hooks do nothing before), so the cache
+ * sees every read of the boot as it did when its code was 1ST's (the first start, in x002_main, missed the boot's reads: the resident
+ * modules X003 X005 X006 X025, read again at the first scene load, were then CD reads, about 50 + 16 frames: Work/jobq/rcc2_img_on2.log).
+ * The read cache alone does not bring OPT_CART_CODE (that switch also moves the debug menu and Spell Slots' accessor to the block and
+ * sends a build without the cartridge back to the system menu; the read cache is safe without one), so the block is loaded here for it
+ * in every build; with OPT_CART_CODE x002_main loads it again later, as before (the same bytes). Without the 4 MB cartridge (its ID
+ * byte) nothing is read, loaded or called. The PC has no cartridge (RAMCART_CACHE is fixed off there) */
+#define CART_RC_MAGIC           0x52434331              /* 'RCC1': the read cache's header word 0 while it runs (ramcart_cache.h RC_MAGIC) */
+#if OPT_RAMCART_CACHE && !defined(PLATFORM_PC)
+#define RC_START()              do { if (CART_PRESENT() && CART_CODE_FILE) {                                       \
+                                         ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR);    \
+                                         if (MEM32(CART_CODE_ADDR) == CART_CODE_MAGIC)                              \
+                                             CART_CALL(rc_start, void, (void))(); } } while (0)
+#else
+#define RC_START()              ((void)0)
 #endif
 
 #ifndef PLATFORM_PC

@@ -37,7 +37,12 @@ effects.py for a block, this tool's VERSION) says when a unit is out of date: th
 
 Pairs: two switches that change the same function (or define the same new one) are built together too, and the record
 keeps the pair's correction to the first-order sum (code under `#if OPT_A || OPT_B` would be counted twice; the compiler's
-register choices). How far off the estimate can be: three or more switches on one function get only the pairs'
+register choices). (cs10, 16 Dec 2026) Requires groups: a catalog item with `requires` has its switches built together with
+those of the items it requires (followed down; requires_groups), in each unit whose C tests one of each: code under
+`#if OPT_A && OPT_B` that no switch alone changes (debug-menu's DEBUG_HOTKEYS: config_page.h CFG_HAS_DK = CONFIG_PAGE &&
+DEBUG_HOTKEYS && !STRIP_DEBUG). Two switches: a pair as above; three or more: `groups`, the correction to the first-order
+sum with the pairs and the smaller groups in it; `requires` the group keys measured (check() compares them with the
+catalog's). How far off the estimate can be: three or more switches on one function get only the pairs'
 corrections; the functions --pack-keep keeps original are compiled again noipa in the real build, which changes their
 callers by a few bytes; and the literal words original code reads from a kept function's neighbours (POOL) are not looked
 for again. --verify measures it against real builds: 16 Nov 2026, nine choices (the Definitive preset, every switch, every
@@ -95,15 +100,32 @@ def option_names():
     return re.findall(r'^#ifndef OPT_(\w+)', open(os.path.join(INCLUDE, 'options.h'), encoding='utf-8').read(), re.M)
 
 
+CATALOG = os.path.join(ROOT, 'tools', 'builder', 'catalog')
+_CAT = {}                                         # (cs10) path -> ((mtime, size), the manifest or None)
+
+
+def catalog_manifests():
+    """(cs10, 16 Dec 2026) the catalog's manifests as written (tools/builder/catalog/**/*.json; valued() and requires_groups()
+    read them), each file read again only when its time or size changes; a file that is no JSON is left out"""
+    out = []
+    for f in sorted(glob.glob(os.path.join(CATALOG, '**', '*.json'), recursive=True)):
+        st = os.stat(f); sig = (st.st_mtime_ns, st.st_size)
+        got = _CAT.get(f)
+        if not got or got[0] != sig:
+            try: m = json.load(open(f, encoding='utf-8'))
+            except ValueError: m = None
+            got = _CAT[f] = (sig, m)
+        if got[1] is not None: out.append(got[1])
+    return out
+
+
 def valued():
     """{switch: [values]} of the valued switches: the values the catalog's setting_switches map to (but 0), and those
     options.h's range check allows (#if OPT_X < 0 || OPT_X > N); (15 Dec 2026, cs7) a setting's "also" switches' values, and
     GUEST_CHAR_<GUEST> = id + 1 for each character a catalog mod adds for a guest ("guest_characters", tools/builder/catalog.py
     guest_switches()), the value its plan builds with (a guest no mod names stays NAME, measured as 1)"""
     out = {}
-    for f in glob.glob(os.path.join(ROOT, 'tools', 'builder', 'catalog', '**', '*.json'), recursive=True):
-        try: m = json.load(open(f, encoding='utf-8'))
-        except ValueError: continue
+    for m in catalog_manifests():
         for s in (m.get('setting_switches') or {}).values() if isinstance(m, dict) else ():
             for v in [s] + list(s.get('also') or []) if isinstance(s, dict) else ():     # (cs7) and the switches it sets besides
                 if isinstance(v, dict) and isinstance(v.get('values'), dict):
@@ -325,9 +347,12 @@ def pairs_to_build(rec):
 
 def pair_record(rec, pair, r, est):
     """the corrections of a pair's build R against first_order: {ok, error?, funcs: [[address, slot change, C change]
-    (a new function: [address, slot, C, 1]; one gone: [address, 0, 0, -1])]}"""
+    (a new function: [address, slot, C, 1]; one gone: [address, 0, 0, -1])]}. (cs10) A requires group of three or more
+    switches: against first_order with the record's pairs and smaller groups in it (the builder's second_order) as well"""
     if 'funcs' not in r: return {'ok': False, 'error': r.get('error', '')}
-    slot, size, _ = est.first_order(rec, pair.split('|'))
+    keys = sorted(pair.split('|'))
+    slot, size, _ = est.first_order(rec, keys)
+    if len(keys) > 2: est.second_order(rec, keys, slot, size)
     real = {a: (s, c) for a, (s, c, f) in r['funcs'].items()}
     rows = []
     for a in sorted(set(real) | set(size)):
@@ -338,6 +363,24 @@ def pair_record(rec, pair, r, est):
     out = {'ok': r['ok'], 'funcs': rows}
     if not r['ok']: out['error'] = r['error']
     return out
+
+
+def add_groups(rec, want, runs, est):
+    """(cs10) the requires groups WANT (requires_groups) into the record from their builds RUNS {key: build()}: one of two
+    switches is a pair (`pairs`; one that changes the same function is there already, from pairs_to_build), one of three or
+    more a group (`groups`), the smaller first (pair_record: each against the pairs and the smaller groups in it); `requires`
+    the keys, which check() compares with the catalog's"""
+    rec.pop('groups', None); rec.pop('requires', None)
+    pairs, groups = rec.setdefault('pairs', {}), {}
+    for g in sorted(want, key=lambda g: (g.count('|'), g)):
+        if g.count('|') == 1 and g in pairs: continue
+        if g not in runs: continue
+        if g.count('|') == 1: pairs[g] = pair_record(rec, g, runs[g], est)
+        else:
+            rec['groups'] = groups                   # (pair_record's second_order reads the smaller ones)
+            groups[g] = pair_record(rec, g, runs[g], est)
+    if not groups: rec.pop('groups', None)
+    if want: rec['requires'] = sorted(want)
 
 
 def record(unit, kind, keys, runs):
@@ -417,6 +460,78 @@ def tests(idx, us=None, vals=None):
     return {u: sorted({k for o in unit_switches(idx, u, kind) for k in keys_of(o, vals)}) for u, kind in us.items()}
 
 
+def _setting_keys(m, setting=None, value=None):
+    """an item's switch keys as a plan sets them (tools/builder/catalog.py item_switches): its "switches", and each setting's
+    switch and "also" switches at the setting's default (SETTING at VALUE instead), NAME=N for a number other than 0. A seed
+    setting (any number) is left out"""
+    out = list(m.get('switches') or ())
+    for sid, v in (m.get('setting_switches') or {}).items():
+        if not isinstance(v, dict) or v.get('seed'): continue
+        st = next((s for s in m.get('settings') or () if isinstance(s, dict) and s.get('id') == sid), None)
+        if not st: continue
+        val = value if sid == setting else st.get('default')
+        for sw in [v] + list(v.get('also') or []):
+            vs = sw.get('values') if isinstance(sw.get('values'), dict) else {}
+            n = vs.get(val, vs.get(st.get('default'), 0))
+            if isinstance(n, int) and not isinstance(n, bool) and n: out.append(f'{sw["switch"]}={n}')
+    return out
+
+
+def _variants(m):
+    """the switch keys an item can be built with: its defaults, then each setting's other values one at a time"""
+    out = [_setting_keys(m)]
+    for sid, v in (m.get('setting_switches') or {}).items():
+        if not isinstance(v, dict) or v.get('seed') or not isinstance(v.get('values'), dict): continue
+        st = next((s for s in m.get('settings') or () if isinstance(s, dict) and s.get('id') == sid), None)
+        if not st: continue
+        out += [_setting_keys(m, sid, val) for val in v['values'] if val != st.get('default')]
+    return out
+
+
+def _tested_key(k, tested):
+    """the key K in a unit's form (TESTED: the keys its C tests), or None: NAME and NAME=1 are one build (builder norm_keys)"""
+    if k in tested: return k
+    if '=' not in k and k + '=1' in tested: return k + '=1'
+    if k.endswith('=1') and k[:-2] in tested: return k[:-2]
+    return None
+
+
+def requires_groups(tests_):
+    """(cs10, 16 Dec 2026) {unit: [group keys 'A|B|C', sorted]} the requires groups each unit is built with: for each catalog
+    item with `requires`, its switches together with those of the items it requires (followed down: what those require too),
+    in each unit whose C tests one of the item's and one of theirs (TESTS_: {unit: [the keys its C tests]}, tests()). In a plan
+    the items an item requires are on whenever it is (an unmet requirement is a plan problem, tools/builder/catalog.py), with
+    their "switches" on and their "off_switches" off (the retail debug mode's STRIP_DEBUG: catalog.off_switches sets it only
+    while that item is off), as in the measure's base build, which has every switch off. So code under `#if A && B` that no
+    switch alone and no same-function pair shows is measured: debug-menu's DEBUG_HOTKEYS (config_page.h CFG_HAS_DK =
+    CONFIG_PAGE && DEBUG_HOTKEYS && !STRIP_DEBUG) with config-page's CONFIG_PAGE and the retail debug mode's DEBUG_PAD1 and
+    DEBUG_ROOM. An item with settings: one group for its defaults, one for each other value of a setting (_variants)"""
+    items = {}
+    for m in catalog_manifests():
+        if isinstance(m, dict) and isinstance(m.get('id'), str): items.setdefault(m['id'], m)
+    out = {}
+    for i, m in sorted(items.items()):
+        if not m.get('requires'): continue
+        req, todo = set(), list(m['requires'])
+        while todo:                                   # the items it requires, followed down
+            r = todo.pop()
+            if r in items and r not in req and r != i:
+                req.add(r); todo += list(items[r].get('requires') or ())
+        off = {o for r in req for o in items[r].get('off_switches') or ()}
+        on = [k for r in sorted(req) for k in _setting_keys(items[r]) if k.split('=')[0] not in off]
+        if not on: continue
+        variants = _variants(m)
+        for u, t in tests_.items():
+            t = set(t)
+            rk = {_tested_key(k, t) for k in on} - {None}
+            if not rk: continue
+            for v in variants:
+                sk = {_tested_key(k, t) for k in v} - {None}
+                if not sk or sk <= rk or rk <= sk: continue      # (nothing of the item's own, or nothing required beside it)
+                out.setdefault(u, set()).add('|'.join(sorted(sk | rk)))
+    return {u: sorted(g) for u, g in sorted(out.items())}
+
+
 def save(data, idx=None):
     """write the file; IDX (option_index's index of this tree) adds the measurement stamp (index_stamp, the units' kinds and
     the switches each one's C tests: what an export checks its own sources against, tools/builder/codespace.py stale())"""
@@ -452,14 +567,19 @@ def check(data, idx=None):
         if idx is None: idx = option_index.index()
         us = units(idx)
         want, src = {u: set(v) for u, v in tests(idx, us, vals).items()}, 'index'
+    groups = requires_groups({u: sorted(v) for u, v in want.items()})     # (cs10) from the catalog's `requires`
     out = []
     for u, kind in us.items():
         r = data['units'].get(u)
         if not r: out.append((u, 'not measured')); continue
         if r.get('inputs') != inputs_hash(u, kind): out.append((u, 'its C or the build tools changed'))
         elif want[u] != set(r.get('switches', {})): out.append((u, 'the switches it tests changed'))
+        elif 'error' not in r and set(r.get('requires') or ()) != set(groups.get(u, ())): out.append((u, REQUIRES_WHY))
     out += [(u, 'no longer a unit') for u in data['units'] if u not in us]
-    return {'stale': out, 'tests': {u: sorted(v) for u, v in want.items()}, 'kinds': us, 'from': src}
+    return {'stale': out, 'tests': {u: sorted(v) for u, v in want.items()}, 'kinds': us, 'from': src, 'groups': groups}
+
+
+REQUIRES_WHY = 'the requires groups changed (the catalog\'s requires; only those are built)'
 
 
 def out_of_date(data, idx):
@@ -669,27 +789,49 @@ def main():
     us = units(idx)
     want = [u.upper() for u in a.switches] or list(us)
     want = [{k.upper(): k for k in us}.get(u, u) for u in want]
-    stale = {u for u, _ in out_of_date(data, idx)}
+    stale = dict(out_of_date(data, idx))
     vals = valued()
+    groups = requires_groups(tests(idx, us, vals))       # (cs10) the requires groups each unit is built with
     todo = [u for u in want if u in us and (a.all or a.switches or u in stale)]
+    # (cs10) a unit whose record is current but for its requires groups: only those are built (its base build and its
+    # switches' builds would give the same sizes: the same inputs)
+    only_groups = [u for u in todo if not (a.all or a.switches) and stale.get(u) == REQUIRES_WHY]
+    todo = [u for u in todo if u not in only_groups]
     for u in [u for u in data['units'] if u not in us]: del data['units'][u]
     jobs = [(u, us[u], [k for o in unit_switches(idx, u, us[u]) for k in keys_of(o, vals)]) for u in todo]
     print(f'{len(todo)} of {len(us)} units to measure ({sum(len(k) + 1 for _, _, k in jobs)} builds, then the pairs)'
-          + (f': {" ".join(todo)}' if todo else ''), flush=True)
+          + (f': {" ".join(todo)}' if todo else '')
+          + (f'; {len(only_groups)} only for their requires groups: {" ".join(only_groups)}' if only_groups else ''), flush=True)
     runs = run_builds([(u, kind, k) for u, kind, keys in jobs for k in [''] + keys], a.jobs)
     for u, kind, keys in jobs:
         data['units'][u] = record(u, kind, keys, runs[u])
     est = estimator()
     pair_tasks = [(u, kind, p) for u, kind, _ in jobs if 'error' not in data['units'][u] for p in pairs_to_build(data['units'][u])]
-    print(f'{len(pair_tasks)} pair builds', flush=True)
-    pruns = run_builds(pair_tasks, a.jobs)
+    group_tasks = []
+    for u in [u for u, _, _ in jobs] + only_groups:
+        rec = data['units'][u]
+        if 'error' in rec: continue
+        have = set(pairs_to_build(rec))
+        group_tasks += [(u, us[u], g) for g in groups.get(u, ()) if g not in have]
+    print(f'{len(pair_tasks)} pair builds, {len(group_tasks)} requires group builds', flush=True)
+    pruns = run_builds(pair_tasks + group_tasks, a.jobs)
     for u, kind, keys in jobs:
         rec = data['units'][u]
         if 'error' in rec: print(f'{u}: the base build fails: {rec["error"]}', flush=True); continue
-        rec['pairs'] = {p: pair_record(rec, p, r, est) for p, r in sorted((pruns.get(u) or {}).items())}
+        pp = set(pairs_to_build(rec))
+        rec['pairs'] = {p: pair_record(rec, p, r, est) for p, r in sorted((pruns.get(u) or {}).items()) if p in pp}
+        add_groups(rec, groups.get(u, ()), pruns.get(u) or {}, est)
         fails = [k for k, v in rec['switches'].items() if not v['ok']]
-        print(f'{u}: room {rec["room"]}, free {rec["free"]}, {len(keys)} switch builds, {len(rec["pairs"])} pairs' +
-              (f'; alone these fail: {", ".join(fails)}' if fails else ''), flush=True)
+        print(f'{u}: room {rec["room"]}, free {rec["free"]}, {len(keys)} switch builds, {len(rec["pairs"])} pairs, '
+              f'{len(rec.get("requires") or ())} requires groups' + (f'; alone these fail: {", ".join(fails)}' if fails else ''), flush=True)
+    for u in only_groups:
+        rec = data['units'][u]
+        pp = set(pairs_to_build(rec))
+        rec['pairs'] = {p: v for p, v in (rec.get('pairs') or {}).items() if p in pp}      # (the same-function pairs stay)
+        add_groups(rec, groups.get(u, ()), pruns.get(u) or {}, est)
+        bad = [g for g in rec.get('requires') or () if not ((rec.get('groups') or {}).get(g) or rec['pairs'].get(g) or {}).get('ok')]
+        print(f'{u}: {len(rec.get("requires") or ())} requires groups ({len(rec.get("groups") or ())} of three or more switches)'
+              + (f'; these fail built together: {", ".join(bad)}' if bad else ''), flush=True)
     save(data, idx)
     print(f'-> {os.path.relpath(DATA, ROOT)}')
 

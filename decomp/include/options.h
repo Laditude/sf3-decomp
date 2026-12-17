@@ -292,7 +292,11 @@
  * switch needs no flush. A hit's copy writes the destination at its CACHED address (7 Dec 2026, rcx1): through the cache-through mirror it left the
  * SH-2's data-cache lines of the destination stale (a combat's model header parsed from an older read of the buffer: "CD READ ERROR").
  * docs/ENGINE_NOTES.md "The RAM cartridge read cache"; catalog tweaks/ease-of-use/ramcart-cache.json.
- * Off, 1ST is byte-identical */
+ * (rcc2, 16 Dec 2026) The code is in the cartridge code block (decomp/include/ramcart_cache.h, _CART.BIN's entries 16-26), 1ST keeps the
+ * hooks and the start (about 630 bytes; 2,088 before, which the all-in-one's 1ST with the owner's plan had no room for): 1ST's boot
+ * loads the block (without OPT_CART_CODE too: this switch does not bring it) and starts the cache before its first read (cart_map.h
+ * RC_START), so the same reads are served as before. Without the 4 MB cartridge still nothing is read or loaded and the game plays as
+ * without the option. Off, 1ST is byte-identical */
 #ifndef OPT_RAMCART_CACHE
 #define OPT_RAMCART_CACHE 0
 #endif
@@ -1324,6 +1328,13 @@
 #ifndef OPT_MENU_AUTO_CAMERA            /* page 2: Auto Camera Angle (+0x11B; off sets flag 0x125). menu-auto-camera */
 #define OPT_MENU_AUTO_CAMERA 0
 #endif
+#ifndef OPT_DIFFICULTY_CONFIG           /* the Difficulty page (the options' last page, CONFIG_PAGE): the AI row (Standard, Hard, Hardest, Insane, Custom)
+                                         * and, with Custom, the enemies' modifiers (HP, MP, Attack, Defence, Agility as a per cent, Luck and Move
+                                         * and the two regen rows in points) applied to each monster at its set-up (x012_deploy_monsters). Takes
+                                         * page 2's Difficulty row's place. Its values: flag bytes 0x1FB-0x1FF, which the scenario layer then keeps
+                                         * shared (banks.c BANK_KEEP_TAIL). difficulty-config (3 Dec 2026; dfc1 16 Dec 2026) */
+#define OPT_DIFFICULTY_CONFIG 0
+#endif
 #ifndef OPT_MENU_DIFFICULTY             /* page 2: Difficulty (flags 0x11C / 0x11D, FIX_DIFFICULTY_ORDER's order; shown while
                                          * 0x060214D1 is set, and Down past it the sound test, as the original's). menu-difficulty */
 #define OPT_MENU_DIFFICULTY 0
@@ -1731,6 +1742,21 @@
 #define OPT_CART_CODE 1               /* switch alone has it) */
 #endif
 
+/* FX_SHARED_HOOK (fx4, 8 Dec 2026; the owner's FX1 follow-up: one hook, not one per block): the spell looks' colour labels applied
+ * to every palette an effect block queues to colour RAM by ONE function in the cartridge code block (decomp/s3/effect/fx_hook.h,
+ * table entry 15, fxh_cram), called from s1st_cram_queue (1ST 0x060145B4) while an effect with a look runs (X014 sets and clears
+ * the state word, the code block's header +60). The blocks stay the disc's bytes (OPT_SPELL_LOOKS 0: none of the per-block
+ * hooks); the look number is still bits 12-14 of the effect code, the rows fx_looks.h's (palette sites only). Cartridge-only,
+ * brings OPT_CART_CODE. A measurement switch (docs/ENGINE_NOTES.md "The shared colour hook"). Off byte-identical. (ag2b, R7 merge: after
+ * CART_CODE's default, as the other switches that bring it: the PC check reads an implication before the default as an error) */
+#ifndef OPT_FX_SHARED_HOOK
+#define OPT_FX_SHARED_HOOK 0
+#endif
+#if OPT_FX_SHARED_HOOK && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+
 /* Extended spells (the Extension, docs/EXTENDED_SPELLS.md; phase 2, 6 Dec 2026, xs3): spell ids past the game's 74 (the PD's
  * 74-76, new ones 77-127). The rows of ids 74-127 are one block on the 4 MB RAM cartridge, the cartridge map's SPELL_ROWS range
  * (0x22420000, decomp/include/registry_spells.h; a builder file loaded at boot from phase 3); X002 x002_spell_row (0x0602C3C0,
@@ -1786,6 +1812,19 @@
  * tab's code in the cartridge block (skill_tab.h): no module changes, only _CART.BIN. A view option: no save content. */
 #ifndef OPT_SKILL_TREE_ALL_VISIBLE
 #define OPT_SKILL_TREE_ALL_VISIBLE 0
+#endif
+
+/* BESTIARY_TRACKERS (fu3, 8 Dec 2026; the owner's rounds 37 and 40, docs/DECISIONS.md BT1-BT5; decomp/include/bestiary_trackers.h): the HQ
+ * Bestiary's four counters a monster type, per scenario and per save: Damage Dealt (by the player's force), Damage Taken (from the type),
+ * Defeated, and Losses (the force members it defeated), noted in X013's x013_snap_hp_add, kept in the 4 MB RAM cartridge's CART_BT range
+ * and in the unified save as block 5, shown on the right half of the record's STATUS page (bestiary.c). Cartridge-only (the work RAM
+ * has no range for 4,754 bytes: docs/RAM_SLACK.md). Needs HQ_BESTIARY and SAVE_UNIFIED; brings CART_CODE. Off byte-identical. */
+#ifndef OPT_BESTIARY_TRACKERS
+#define OPT_BESTIARY_TRACKERS 0
+#endif
+#if OPT_BESTIARY_TRACKERS && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
 #endif
 
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
@@ -1924,6 +1963,16 @@
  * CART_CODE the menu is the cartridge's (x03r, unchanged) */
 #ifndef OPT_DEBUG_ROOM
 #define OPT_DEBUG_ROOM 0
+#endif
+
+/* The debug hotkeys' page (9 Dec 2026, fu3; the user, round 37: "a debug menu window in the config covering all the hotkeys ... turned on/off
+ * individually ... a single override in the main config menu"; round 40 H1 a: the three-button press (X + Y + Z, the pause today, the first-person
+ * camera later) belongs to that press alone and the single-button hotkeys (Z, Y, X) fire only when exactly one of the three is held, with a
+ * forgiving window; H2 a: no master code, debug is modded in or not, the override is in the config). With the retail debug code (STRIP_DEBUG off)
+ * and OPT_CONFIG_PAGE: page 4 "Debug Hotkeys:" one row per hotkey (debug_hotkeys.h), page 2's master row. The builder sets it with the item
+ * debug-menu (catalog tweaks/debug/debug-menu.json). Off: the retail debug code as it is, token for token */
+#ifndef OPT_DEBUG_HOTKEYS
+#define OPT_DEBUG_HOTKEYS 0
 #endif
 
 /* 1ST 0x0601293C (s1st_sound_pump, the effect branch): Quiet Walcuray. Walcuray's hum is sound effect 0x284 (song 0x84 of
