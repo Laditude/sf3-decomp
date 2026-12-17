@@ -8,7 +8,8 @@
   - the data files: every map of the list has a known category, every hand role is one of the roles
   - with the discs (skipped without them): the snow colour measured on the Scenario 3 disc; S1 BTL06 and RINO: grass left as
     it is, the snow twin made through the map writer has the set's textures and the same size limits as the original; one map
-    each of S2, S3 and the Premium Disc's list makes its set"""
+    each of S2, S3 and the Premium Disc's list makes its set; BTL06 in the port's form (chunk 1 -> 20) gives the twin in that form
+  - the port's chunk directory undone and done again (port_models_undo / port_models_redo; made-up directories)"""
 import os, sys, tempfile, shutil, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -132,6 +133,11 @@ if len(discs) == 4:
             z = SG.sizes(b, t)
             assert z['fits'], (m, z)
             assert SG.freeze_of(t) == st['freeze'] and not SG.freeze_of(b), m     # the twin's list (directory entry 31), none on the disc's
+            if m == 'BTL06':     # (17 Dec 2026) the port's form of the map (tools/port/mpd.py model_chunk: chunk 20 = chunk 1, chunk 1 size 0):
+                a1, s1 = struct.unpack_from('>II', b, 0x2008)     # its twin is the disc twin in the port's form
+                pb = bytearray(b); struct.pack_into('>II', pb, 0x2000 + 8 * 20, a1, s1); struct.pack_into('>II', pb, 0x2008, a1, 0)
+                tp = SG.twin(tag, m + '.MPD', bytes(pb), st, tmp)
+                assert tp == SG.with_freeze(SG.port_models_redo(SG.without_freeze(t), 1), st['freeze']), m
             # the twin read back holds the set's textures
             mf = SG.MapFiles(tag, m + '.MPD', SG.without_freeze(t), tmp)
             try:
@@ -148,4 +154,22 @@ if len(discs) == 4:
         shutil.rmtree(tmp, ignore_errors=True)
 else:
     print('(no discs: the disc checks skipped)')
+
+# (17 Dec 2026) the port's chunk directory of S1's streaming maps (tools/port/mpd.py model_chunk) undone for the map reader and done again
+def _dir(ents):
+    d = bytearray(0x2100 + 0x100)
+    for k, (a, n) in ents.items(): struct.pack_into('>II', d, 0x2000 + 8 * k, a, n)
+    return d
+orig = {k: (0x292100 + (0x40 if k > 1 else 0), 0x40 if k in (1, 2) else 0) for k in range(20)}
+port = dict(orig); port[20] = orig[1]; port[1] = (orig[1][0], 0)             # chunk 1 -> 20
+u, k = SG.port_models_undo('S1', bytes(_dir(port)))
+assert k == 1 and u == bytes(_dir(orig)) and SG.port_models_redo(u, 1) == bytes(_dir(port)), 'chunk 1 -> 20'
+port19 = dict(orig); port19[19] = (0x292180, 0x40); port19[20] = port19[19]  # chunk 19 -> 20 (flag 0x80)
+u, k = SG.port_models_undo('S1', bytes(_dir(port19)))
+assert k == 19 and SG.port_models_redo(u, 19) == bytes(_dir(port19)), 'chunk 19 -> 20'
+assert SG.port_models_undo('S2', bytes(_dir(port)))[1] is None and SG.port_models_undo('S1', bytes(_dir(orig)))[1] is None
+try:
+    SG.port_models_redo(bytes(_dir(port)), 1); raise AssertionError('redo over a chunk 20 already there')
+except ValueError:
+    pass
 print('OK')
