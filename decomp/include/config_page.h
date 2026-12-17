@@ -116,7 +116,43 @@
 #define CFG_F_DK_CUT        (CFG_FB_DK1 << 8 | 2 << 4 | 2)  /* Animation Cut (R held in a combat scene; r99 DH1 B) */
 #define CFG_F_DK_SKIP       (CFG_FB_DK1 << 8 | 2 << 4 | 4)  /* Cutscene Skip (R on, L off, in a cutscene; r99 DH1 B) */
 #define CFG_DEF_DK          1
+/* (difficulty-config, 3 Dec 2026; its bytes moved 16 Dec 2026, dfc1, the owner's DFC1 "A)") the Difficulty page's values: the last five
+ * event flag bytes, 0x1FB-0x1FF (flags 0xFD8-0xFFF), story bytes no scenario uses (the proof: Work/runs/agents/2026-12-16_dfc1_handover.md:
+ * no flag call, flag-array index, script op or table word of any disc's scenes, the modules, 1ST or the project's scenes names them;
+ * zero in every censused state and save). The engine range every bank shares (0x20-0x3F) has no room left, so with the item the
+ * scenario layer stops its per-bank swap five bytes short of the flags' end (banks.c BANK_KEEP_TAIL): in the Synchronology one value
+ * serves every scenario, as in a Standalone (DC1 "A) per save"). A new game clears them (x002_new_game), every save layout keeps
+ * them (the flags whole); the carry-overs from an older scenario's save copy flags below 0xC00 only, so a carried new game starts
+ * with the defaults. X018's rows reach them as flag bytes 0x7B-0x7F + CFG_FAR (OP_FLAG of 0x40-0x7F: bytes no options row names).
+ * A percent or points field is its slider position XOR its default position (5: 0), so a field of 0 (a new game, a save from
+ * before) is "no change"; a regen field is its points (0-5), Custom a bit. Bits 4-7 of 0x1FF and bit 7 of 0x1FE are never set (All
+ * Stats reads bits 4-5 of 0x1FF as its knob and never writes them): flag 0xFFF (bit 7 of 0x1FF) is every disc's warp tables' and
+ * battle handler tables' "no guard" flag (a guard of 0xFFF is tested and must read clear; x002_warp, x007_table_lookup), and S2's
+ * X12BALJI tests it. Read by X012 x012_dcfg (x012_deploy_monsters), written by X018's Difficulty page */
+#define CFG_FB_DC1          0x1FB                       /* flags 0xFD8-0xFFF: HP (bits 0-3), MP (4-7) */
+#define CFG_FB_DC2          0x1FC                       /* Attack, Defence */
+#define CFG_FB_DC3          0x1FD                       /* Agility, Luck */
+#define CFG_FB_DC4          0x1FE                       /* Move (bits 0-3), HP Regen (4-6) */
+#define CFG_FB_DC5          0x1FF                       /* MP Regen (bits 0-2), Custom (bit 3), All Stats' knob (4-5, always 0); 6-7 never set */
+#define CFG_FAR             0x180                       /* an options row's flag byte 0x40-0x7F names flag byte + 0x180 (x018.c op_byte) */
+#define CFG_F_DC_HP         (CFG_FB_DC1 << 8 | 4 << 4 | 0)
+#define CFG_F_DC_MP         (CFG_FB_DC1 << 8 | 4 << 4 | 4)
+#define CFG_F_DC_ATK        (CFG_FB_DC2 << 8 | 4 << 4 | 0)
+#define CFG_F_DC_DEF        (CFG_FB_DC2 << 8 | 4 << 4 | 4)
+#define CFG_F_DC_AGI        (CFG_FB_DC3 << 8 | 4 << 4 | 0)
+#define CFG_F_DC_LUCK       (CFG_FB_DC3 << 8 | 4 << 4 | 4)
+#define CFG_F_DC_MOVE       (CFG_FB_DC4 << 8 | 4 << 4 | 0)
+#define CFG_F_DC_HPREG      (CFG_FB_DC4 << 8 | 3 << 4 | 4)
+#define CFG_F_DC_MPREG      (CFG_FB_DC5 << 8 | 3 << 4 | 0)
+#define CFG_DC_CUSTOM       8                           /* the Custom bit of CFG_FB_DC5 */
+#define CFG_DC_LAST_PCT     15              /* the five percent rows' last slider position (+100 %) */
+#define CFG_DC_DEF_PCT      5               /* ... and the position of 0 % (each step 10 %) */
+#define CFG_DC_LAST_PT      10              /* Luck and Move: -5 to +5 */
+#define CFG_DC_DEF_PT       5
+#define CFG_DC_LAST_REGEN   5
 #define CFG_F_FIELD(k)      (CFG_FLAGS[(k) >> 8] >> ((k) & 15) & ((1 << ((k) >> 4 & 15)) - 1))
+/* a Difficulty page field's value (its slider position) */
+#define CFG_DC_GET(k, def)  ((u32)CFG_F_FIELD(k) ^ (def))
 /* the value of field K: its field less 1 when that is at most LAST, else DEF */
 #define CFG_F_GET(k, def, last) ({ u32 _b = (u32)CFG_F_FIELD(k) - 1; _b <= (u32)(last) ? _b : (u32)(def); })
 #define CFG_LAST_SKY_TINT   10
@@ -202,16 +238,26 @@
 #define CFG_HAS_ZOOM        (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ZOOM)
 #define CFG_HAS_CAMERA      (OPT_CONFIG_PAGE && OPT_MENU_AUTO_CAMERA)
 #define CFG_HAS_ORIENTATE   (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ORIENTATE)
-#define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY)
+#define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY && !OPT_DIFFICULTY_CONFIG)   /* (the Difficulty page's AI row takes its place) */
 /* the debug hotkeys: the item built with the retail debug code (Retail debug mode: STRIP_DEBUG off) and the pages. Page 2's master row
  * (before the difficulty, which stays the last row), page 4 the ten rows */
 #define CFG_HAS_DK          (OPT_CONFIG_PAGE && OPT_DEBUG_HOTKEYS && !OPT_STRIP_DEBUG)
 #define CFG_ROWS_4          (10 * CFG_HAS_DK)
-#define CFG_PAGE_N          (3 + CFG_HAS_DK)            /* the pages built (page 4 only with the hotkeys) */
+/* (difficulty-config) the Difficulty page, the last page (page 5 after the hotkeys' page, else page 4; the 8 Dec plan): AI, All Stats,
+ * HP, MP, Attack, Defence, Agility, Luck, Move, HP Regen, MP Regen */
+#define CFG_HAS_DCFG        (OPT_CONFIG_PAGE && OPT_DIFFICULTY_CONFIG)
+#define CFG_DC_ROWS         11
+#define CFG_ROWS_DC         (CFG_DC_ROWS * CFG_HAS_DCFG)
+#define CFG_PAGE_N          (3 + CFG_HAS_DK + CFG_HAS_DCFG)  /* the pages built (page 4 only with the hotkeys, the Difficulty page with its item) */
 #if CFG_HAS_DK
 #define CFG_ROWS_4_INIT     , CFG_ROWS_4
 #else
 #define CFG_ROWS_4_INIT
+#endif
+#if CFG_HAS_DCFG
+#define CFG_ROWS_DC_INIT    , CFG_ROWS_DC
+#else
+#define CFG_ROWS_DC_INIT
 #endif
 #define CFG_ROWS_1          (CFG_HAS_SPEED + CFG_HAS_TEXT_PAUSE + CFG_HAS_SHADOW + CFG_HAS_COLOUR + CFG_HAS_BRIGHT + CFG_HAS_TRANS + CFG_HAS_GUIDE +    \
                              CFG_HAS_MESSAGE + CFG_HAS_SKIP + CFG_HAS_SMART)
@@ -232,7 +278,7 @@
 #define CFG_TOWN_ROWS       (CFG_HAS_TOWN_HQ + CFG_HAS_TOWN_SMITH + CFG_HAS_TOWN_PUB + CFG_HAS_TOWN_CHURCH)
 #define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND) + CFG_TOWN_ROWS
 #define CFG_ROWS_3          CFG_ITEMS
-#define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3 + CFG_ROWS_4)
+#define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3 + CFG_ROWS_4 + CFG_ROWS_DC)
 
 /* each item's last value and its default, the builder's setting (the valued switch: 1 + the setting's index) */
 #define CFG_LAST_CURSOR     1

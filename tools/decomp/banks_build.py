@@ -1112,6 +1112,8 @@ def layer(a):
         # (PWC1, 10 Dec 2026) per-scenario window colours: the switch and the scenarios' start settings (banks.h BANK_START_WIN: the System ones too, the Premium Disc's)
         ids += [f for f in OPT_FLAGS.split() if f.startswith(('-DOPT_SCENARIO_COLOURS=', '-DOPT_CFG_START_WIN_'))]
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_READ_SKIP=')]     # (2 Dec 2026) the boot's two block reads
+        # (dfc1, 16 Dec 2026) Difficulty Config: the switches keep its five flag bytes 0x1FB-0x1FF shared (banks.c BANK_KEEP_TAIL)
+        ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_DIFFICULTY_CONFIG=')]
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version
         # word (banks.c bank_reset), which X032's file menus take the scenario digit from (S3's X033 ran the boot's new game)
         if own_title() and 'standalone' not in SC and 'SAVE_UNIFIED' in on_switches():

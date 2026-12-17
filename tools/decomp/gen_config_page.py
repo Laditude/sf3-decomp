@@ -35,6 +35,7 @@ def text():
            '#define CFGT_TITLES ' + ' '.join(lit(config_text.title(p), f'game.options.title.{p}')
                                              for p in range(1, config_text.PAGES + 1))]
     out.append('#define CFGT_TITLE4 ' + lit(wording.t(config_text.TITLE4), config_text.TITLE4))
+    out.append('#define CFGT_TITLE_DC ' + lit(wording.t(config_text.TITLE_DC), config_text.TITLE_DC))
     for item, name, n in config_text.ITEMS:
         t = config_text.item_text(item, n)
         parts = [lit(t['label'], f'game.options.{item}.label'), lit(t['help'], f'game.options.{item}.help')]
