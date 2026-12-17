@@ -188,6 +188,8 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   0 in free-cursor mode and 1 while a character's move range is up (it flickers 0/2 during enemy
   turns and camera moves). Cancel toggles between the two, and confirm in free-cursor mode opens
   the general menu (Status/Map/Advice/Save), not the battle commands.
+  (16 Dec 2026, sav2, the all-in-one Definitive, S1 battles 1-14 from power-on: the byte stays 2 at a waiting S1 turn, not 1;
+  a waiting turn is found more reliably as the turn entry, game state +0x2A and +0x2C, unchanged for 300 frames while the fight runs.)
 - Battle command menu (S1 US and S2 T24, Beetle 22 Oct 2026): a cross, Up ATTACK, Left MAGIC, Right ITEMS,
   Down HOLD. It opens on ATTACK when an enemy is in reach (otherwise on HOLD), so confirm, confirm attacks:
   hold a turn with confirm, Down, confirm. Event flags and dormant units: BATTLE_TABLES.md, AI orders.
@@ -653,6 +655,10 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
 - 0x060111C0(n): wait n frames; 0x0600E722: SGL's frame synch (`sgl_frame_synch`: posts the frame-end job and
   polls gbr + 19, set by the V-blank interrupt). 0x06016ED4(src, dst, bytes): copy through SH-2 DMAC channel 0. X006 waits on byte
   0x06048892 in its map streaming (0x06045148).
+- (17 Dec 2026, from SF3PC r8 bcf1278) The copy lands after the CPU's next writes. x006_backdrop_load (X006 0x06045A64) starts the
+  512-byte copy to CRAM 0x25F00A00-0x25F00BFF, then writes 0x8000 to 0x25F00BFE, the copy's last word. On the Saturn the DMA
+  writes that word after the CPU's store, so the 0x8000 never shows; a copy done at once keeps it (the PC before bcf1278: black
+  peaks in S3's epilogue). Code that writes into a DMA's target must not assume the copy has finished.
 - Monster map sprite id = 0xC8 + X005 alias(monster id) (X007 0x06054E44; alias table pointer
   X005 0x0604141C). MPD header: S3 24 words, S2 22 (`PORT_S2.md` §6–7).
 
@@ -1796,6 +1802,25 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   variable 6 as message base + value, the base a literal at X003 0x06039BE4 (0x20A, S3's places).
   So an S1 scene on S3's engine shows S3's place for the same scene number ("Destonia Factory" in
   Saraband) unless the literal is pointed at S1's place names.
+  (16 Dec 2026, pn1; the owner's answer PN 1 "A", after inv1's report: R7's S1 Flagard, row 113, showed "Remotest
+  Indoors") **The decomp's ported banks: a build step, no engine code.** The port's S1/S2 text banks hold S3's
+  engine-shared messages from 0 to the family start (`x5port.py`), so 0x20A + row was S3's name in every one of them.
+  `tools/text/place_names.py` (banks_build `place_names_banks`, the all-in-one's `all_dirs` and the Definitive
+  Standalones' `image`, after the other text steps and before the S2 bookcase's bank is made) writes each scenario's
+  own names at 0x20A + row in every one of the port's text banks: the port's bank data's place block (bank data version
+  11: the translated discs' message S1 0x593 + row, S2 0x1E5 + row; the block `place_block` gives the file menu's
+  `su_place`), as the codes the port has them. S3 has 169 rows (0x20A-0x2B2); S1's rows 169-172 and S2's 169-205 go to
+  0x2B3 and up (S3's debug scene labels, which X018 shows only while S3's bank is active); with EXTENDED_SPELLS the ids
+  from 0x2D1 are the new spells' names, so S2's rows 199-205 are left out. S3's own banks keep S3's text. Each bank
+  stays within the directory table's place as the earlier text steps keep it (`item_text.place_limit`), so the table's
+  place is the one it had: S1's names are shorter than S3's (its banks 32-112 bytes smaller), S2's longer (176-256
+  bytes larger, measured on R7's banks). With the owner's R7 plan the all-in-one's table is at DIR_HIGH (0x0020B800, S2's
+  banks laid out tight) and S2's battle bank `_2T02D2` (rows 33-35, 184-187, 189) would end at 0x0020B89C with every
+  name, past it: that bank takes its own rows' names first, then the others in row order as far as it fits (98 of
+  206). That rule is the lead's choice of 17 Dec 2026 under the owner's PN 1 "A", because the bank has no room for every
+  name (Work/runs/agents/2026-12-16_pn1_handover.md, PN-A). While S1's or S2's bank is loaded the file menu's details
+  give an original S3 file no place (X032 `x032_fm_detail`, the lead's PN-B: the name at 0x20A + its scene would be the
+  loaded scenario's).
 - (data, verified 15 Oct 2026) **Stats rows** (X033 0x06079030 and the X031 copy, 123 bytes per
   character x class; SF3Tools `Stats.cs` names):
   * +0x02, +0x0A, +0x12, +0x1A, +0x22 per stat (HP, MP, AT, DF, AG): a promotion bonus, then 7 curve
@@ -5505,7 +5530,20 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   through X033: the force, a promotion (the second ones from a table at 0x06089F00 matching character and class),
   100 EXP (ten times with Start held), the skill to its next step (70, 150, 250); characters 31, 47 and 46 get items
   0x12A, 0x104, 0x102 in hand when promoted. Itm gives an item (1-0x12B) to the force, the gold 999,999 or every item to the depot. Scn picks a
-  scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back.
+  scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back. Each row shows
+  its label (0x2B3 + scene) and its place (0x20A + scene) from the loaded text. In the all-in-one (`BANK_ALL`, 23 Nov 2026;
+  x018.c `x018_scenes`, `DBG_BANKS`) a third row picks the bank (S3, S1, S2) and the scene's range is that bank's rows;
+  (16 Dec 2026, pn1; the owner's answer PN 2 "A") the active bank's rows show their place, 0x20A + row of the loaded text,
+  which holds that scenario's own names (`tools/text/place_names.py`, the location banner's fix above); the other banks'
+  rows read "S1 row n" / "S2 row n" (and S3's "S3 row n" while an S1 or S2 bank is active, whose 0x2B3 and up hold
+  spilled names), with no place; S3's label 0x2B3 + n shows only while S3's bank is active. With EXTENDED_SPELLS S3's rows
+  read "S3 row n" as before and S2's rows 199-205 show no place (0x2D1 up are the spells' names). After "Sn row" and the
+  number the place is at x 96 (`DBG_PLACE_X`; at 88 it covered the number's third digit: Beetle showed "S1 row 11Flagard"
+  for row 113, as main's EXTENDED_SPELLS rows did). (17 Dec 2026, pn1; the lead's PN-C "B") The Definitive Standalones
+  S1 and S2 (the layer without `BANK_ALL`, `DBG_SA`) name their rows the same way: "S1 row n" / "S2 row n" and the place
+  from the loaded text, at x 96; their range stays 0-0xA8 (S1's rows 169-172 and S2's 169-205 are not reached there).
+  STRIP_DEBUG drops the tool; without the layer it is the original's, byte for byte; with the layer and S3's or the PD's
+  bank active (a Standalone S3 or PD) it shows as before.
 
 ### The options menu's second page (code + census, 24 Nov 2026; `OPT_CONFIG_PAGE`, `decomp/include/config_page.h`)
 
@@ -8882,6 +8920,16 @@ Measured by SF3PC (PC Native, `D:\SF3PC\scratch\r7\p27\P27_cause.md`; the origin
   would move 24 bytes towards its limit (0602D1DC) in a module the Definitive build has little spare in (the first
   run-time version, +36 bytes, did not fit: r6snd_sat). X1OPMOV's relinked S3sw build has 888 of 5,588 bytes free
   (4,700 used; hqs7_sat's map). The figures of this branch: the handover `Work\runs\agents\2026-12-15_tcol7_handover.md`.
+- **The Standalones' titles (16 Dec 2026, tdot, branch title-dot-r8).** S1's and S2's own titles (their X1OPMOV, booted
+  by the Standalones' BANK_OWN_TITLE) and the PD's Mode Select (X1OPPREM, scene 27; the PD has no title) run the same
+  steps: `x002_opening` (the clear), then `x003_text_graphics_load` with no x003_task2. With the switch each writes the
+  same 240 spans right before that call: S1's X1OPMOV f_0605E1A4 (420 -> 440 bytes compiled alone with the scenario
+  layer), S2's X1OPMOV f_0605E194 (420 -> 440), the PD's X1OPPREM f_0605E1F0 (952 -> 976; its call is also reached on the
+  way back from a mode, without the opening, where the span is X003's own idle table). The item now applies to S1, S2,
+  S3 and the PD (the same switch, item and wording). In the all-in-one S1's and S2's scene 2 leads to the Definitive's
+  title (banks_build.py's portals), so their X1OPMOV does not run there. Measured on the Standalone images built from
+  main and from the branch (Beetle, title_probe.py: the table, column 0, and a SYNTHETIC step that gives the saved state's
+  table the no-window span): the handover `Work\runs\agents\2026-12-16_tdot_handover.md`.
 
 ## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
 

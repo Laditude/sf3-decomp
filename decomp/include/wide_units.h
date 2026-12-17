@@ -49,7 +49,17 @@ static inline void pc_wide_chars_in(const u8 *buf, u32 first, u32 n)
 {
     u8 sp[PC_WU_CHARS * 4], cl[PC_WU_CHARS];
     u32 c, k;
-    if (!OPT(WIDE_SPELLS) && !OPT(WIDE_CLASSES)) return;
+    if (!OPT(WIDE_SPELLS) && !OPT(WIDE_CLASSES)) {
+        /* (17 Dec 2026) the Bestiary Trackers' counters still follow the carried or imported file, as su_bt does on the Saturn after
+         * its bt_clear (x002_new_game ran it before su_carry) */
+        if (OPT(BESTIARY_TRACKERS)) pc_save_in_kind(buf, "bt_records");
+        /* (17 Dec 2026, PC Native's finding) x002_carry_over copies DEPOT and DEALS whole, so a count above 9 (P1b A's planes) follows
+         * too, as on the Saturn (a rare item's own byte) and as pc_save_in does with WIDE_* on; without it 10-99 arrived as 9. The
+         * stores' planes are not taken: campaign_clear empties the stores at the new game and store 0 takes the depot at store_out */
+        pc_save_in_kind(buf, "depot_counts");
+        pc_save_in_kind(buf, "deals_counts");
+        return;
+    }
     for (c = 0; c < PC_WU_CHARS; c++) {
         for (k = 0; k < 4; k++) sp[c * 4 + k] = *pc_spell_hi(SPELL_PL_UNIT, (PC_WU_CHAR0 + c) * 4 + k);
         cl[c] = *pc_cls_hi(CLASS_PL_UNIT, PC_WU_CHAR0 + c);
