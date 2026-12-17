@@ -301,7 +301,10 @@ ORIG(0x0605E32C) void f_0605E32C(void)
   s1st_DEC0(0x10000);
   x002_flag_clear(0x13f);
   x002_flag_set(0x113);
-  f_0606086C(1,0);
+  /* (17 Dec 2026, sycl2) the Synchronology (the owner's SYC8 "A)": the games' own start cards after its chapter 4 are left
+   * out too, until its order has chapters after 4): no S3 "Chapter 1" card here (S3 plays in the Synchronology after
+   * switch 37) */
+  if (!bank_sync_on()) f_0606086C(1,0);
   *(*(u8 *volatile *)0x06063FF8) = *(*(u8 *volatile *)0x06063FF8) & 8;
   x002_flag_clear(0x113);
   x002_cutscene_end();

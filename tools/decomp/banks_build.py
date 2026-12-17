@@ -3994,6 +3994,19 @@ def all_campsel(rep, logo_s3=None):
     return os.path.join(out, '_CAMPSEL.BIN')
 
 
+def sync_s3_scenes():
+    """(17 Dec 2026, sycl2) S3's scene files whose own C tests the Synchronology (banks.h bank_sync_on: the games' own chapter
+    start cards it leaves out, the owner's SYC8 "A)"), by name as the .BIN (no extension). BANK_SYNC is no OPT_ switch:
+    option_index lists such a file under SCENARIO_BANKS, which on_switches leaves out, so all_s3_scenes adds these with SYNC"""
+    sys.path.insert(0, HERE)
+    import option_index
+    out = []
+    for p in sorted(glob.glob(os.path.join(ROOT, 'decomp', 's3', 'scenes', 'x1*.c'))):
+        if re.search(r'(?<![A-Za-z0-9_])bank_sync_on\s*\(', option_index.COMMENT_RE.sub(' ', open(p, encoding='utf-8').read())):
+            out.append(os.path.basename(p)[:-2].upper())
+    return out
+
+
 def all_s3_scenes(rep):
     """S3's scene files whose C tests a switch that is on, or the Campaign select (X1OPMOV), rebuilt with them (the S3
     recipe's packed build; the others are the option-off build, as each Standalone's title flow): {name: path}"""
@@ -4002,7 +4015,8 @@ def all_s3_scenes(rep):
     idx = option_index.index()
     sw = list(on_switches()) + ['CAMPAIGN_SELECT']
     names = sorted({n for o in sw for n in (idx.get(o) or {}).get('scenes', {}).get('S3', [])}
-                   | ({films.END_SCENE} if films.end_rebuilt(on_switches()) else set()))   # (26 Nov 2026: OPT_FLAGS has its offsets)
+                   | ({films.END_SCENE} if films.end_rebuilt(on_switches()) else set())   # (26 Nov 2026: OPT_FLAGS has its offsets)
+                   | (set(sync_s3_scenes()) if SYNC else set()))
     out = os.path.join(BANKS, OPT_OUT, 'S3sw')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)

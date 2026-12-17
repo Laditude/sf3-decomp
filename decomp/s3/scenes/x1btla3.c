@@ -23,7 +23,10 @@ ORIG(0x0605E0E4) void f_0605E0E4(void)
   s32 ret35;
   x002_cutscene_begin();
   ((s32 (*)())FN1ST(0x0600DEC0))(0x10000);
-  ((s32 (*)())FN(0x060604F4))(6, 0);
+  /* (17 Dec 2026, sycl2) the Synchronology (the owner's SYC8 "A)": the games' own start cards after its chapter 4 are left
+   * out too, until its order has chapters after 4): no S3 "Chapter 6" card here (S3 plays in the Synchronology after
+   * switch 37) */
+  if (!bank_sync_on()) ((s32 (*)())FN(0x060604F4))(6, 0);
   ((s32 (*)())FN1ST(0x0600DEC0))(1);
   ret5 = x022_camera_obj();
   *(u8 *)((ret5 + 93)) = 0;

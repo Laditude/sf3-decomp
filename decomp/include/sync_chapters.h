@@ -20,7 +20,13 @@
  * (the portal into S2's new game), where no emblem is shown. The games' own chapter ends inside a chapter show nothing in the
  * Synchronology (SYC2 "B)": their summary windows and card left out, so no flag 0x119 either; their other flags set as
  * before: S1 X1BTL105, X1END2, X1END3, S2 X1FED45, X1EV210), nor the two scenarios' Chapter 1 banners (S1 X1OP101, S2
- * X1OP201).
+ * X1OP201). (17 Dec 2026, sycl2; the owner's SYC7 "A)" and SYC8 "A)") Nor any of the games' own chapter START cards: inside
+ * the four chapters (S1 X1RAIL1 "Chapter 2", X1OBAJIN "Chapter 3"; S2's "Chapter 2", lib_scnpipe_s2.c s2_btl47_0605E25C in
+ * X1OP202 and X1BTL47) and after chapter 4, until the order has chapters after 4 (S1 X1ASPI_H 4, X1RINJIN 5, X1MARO_H 6; S2
+ * X1STAMPN 3, X1ELT 4, X1FED63 5, X1SUWAN 6; S3 X1HNEND2 1, X1DST_J 2, X1FED89 3, X1S3C4OP 4, X1MAYA 5, X1BTLA3 6, X1LECHA 7:
+ * banks_build.sync_s3_scenes rebuilds those S3 files with the Synchronology's flags), each call in `if (!bank_sync_on())`.
+ * The waterfall's S1 visit (switch 29 into S1 97, switch 30 out) shows no switch emblem (SYC10 "B)": emblem.c EMB_FALL_VISIT),
+ * so the screens go from S2 to chapter 4's end.
  *
  * The screens are the switch emblem's overlay's (_EMBLEM.BIN, decomp/s3/emblem.c): its modes below, the card pictures and the
  * summaries' codes in the file (made at build time from the player's discs: Scenario 1's STTL1.SPR stiles and "End" mark,
