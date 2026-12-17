@@ -133,6 +133,18 @@ def bits(bs):
     return [8 * i + k for i, b in enumerate(bs) for k in range(8) if b >> k & 1]
 
 
+# (16 Dec 2026, sycl) the done bits from sync_cuts.h SYNC_CHAPTER_PEND up are the chapters' waiting start cards
+# (sync_chapters.h), not switches: the switch checks count the bits below it only
+_pend = re.search(r'#define SYNC_CHAPTER_PEND\s+(\d+)',
+                  open(os.path.join(ROOT, 'decomp', 'include', 'sync_cuts.h'), encoding='utf-8').read())
+DONE_TOP = int(_pend.group(1)) if _pend else 128
+
+
+def done_bits(bs):
+    """the switches done: the done bits below DONE_TOP"""
+    return [k for k in bits(bs) if k < DONE_TOP]
+
+
 class Snap:
     """what the checks need of one frame"""
     def __init__(self, h, camp):
@@ -142,7 +154,7 @@ class Snap:
         self.gs = h.read(g, 0x120) if self.ok else bytes(0x120)
         self.flags = h.read(FLAGS, 0x200)
         self.bank = self.cb[C_BANK]
-        self.done = bits(self.cb[C_DONE:C_DONE + 16])
+        self.done = done_bits(self.cb[C_DONE:C_DONE + 16])
         self.scene = struct.unpack_from('>HH', self.gs, 0x10)
         self.msg = h.r32(MSG)                                # the message counter (a cut's last line: the next one)
         self.cut = self.cb[C_CUT]
@@ -305,6 +317,15 @@ def main():
     luma_from = [None]
     quick_win = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) for v in a.quick_win}
     shared = shared_mask(table['shared_flags'])
+    # (dfc1, 16 Dec 2026) Difficulty Config: the layer leaves the flags' last five bytes, 0x1FB-0x1FF (flags 0xFD8-0xFFF, the Difficulty
+    # page's values), out of its per-bank swap (banks.c BANK_KEEP_TAIL): one value for every scenario, so they are checked as shared
+    # flags. The build record beside the image (IMAGE.sf3sync.json) says whether the image has the item
+    try:
+        rec_sw = {str(x).split('=')[0] for x in json.load(open(a.image + '.sf3sync.json', encoding='utf-8')).get('switches') or []}
+    except (OSError, ValueError):
+        rec_sw = set()
+    keep_tail = 5 if 'DIFFICULTY_CONFIG' in rec_sw else 0
+    if keep_tail: shared = shared[:384 - keep_tail] + b'\xff' * keep_tail
     camp = campaign_addr(a.layer_map)
     lmap = open(os.path.join(os.path.dirname(a.layer_map), 'layer.map'), encoding='utf-8').read()
     last_sym = int(re.search(r'^([0-9a-f]{8}) b _bank_last$', lmap, re.M).group(1), 16)   # the layer's last scene
@@ -312,6 +333,7 @@ def main():
 
     def say(t):
         print(t, flush=True); log.write(t + '\n'); log.flush()
+    if keep_tail: say('# the image has Difficulty Config: flag bytes 0x1FB-0x1FF are checked as shared (banks.c BANK_KEEP_TAIL)')
     bram = tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP'))
     h = Host(core=POKE_CORE, saves=bram, options={'beetle_saturn_cart': {'none': 'None', '4mb': 'Extended RAM (4MB)'}[a.cart]})
     h.load_game(a.image + '.cue')
@@ -589,7 +611,7 @@ def main():
         nd = len(Snap(h, camp).done)
         def taken():                                         # a scene change or a switch within 600 frames
             for _ in range(600):
-                if scene()[0] != cur or len(bits(h.read(camp + C_DONE, 16))) != nd: return True
+                if scene()[0] != cur or len(done_bits(h.read(camp + C_DONE, 16))) != nd: return True
                 step(set())
             return False
         if 0x0605E000 <= p < 0x06068000 and not battle_id():   # (the row's battle id: +0x18 stays after a battle)
@@ -608,7 +630,7 @@ def main():
         g = gs(); old = h.read(g + 0x10, 4)
         h.write(g + 0x10, struct.pack('>HH', s, e)); h.write(h.r32(FIELD) + 4, struct.pack('>I', 999))
         for _ in range(600):                                 # taken: the layer saw the request (its last scene), or a
-            if (h.r32(last_sym) & 0xFFFF) == s or len(bits(h.read(camp + C_DONE, 16))) != nd: return '999'   # switch
+            if (h.r32(last_sym) & 0xFFFF) == s or len(done_bits(h.read(camp + C_DONE, 16))) != nd: return '999'   # switch
             step(set())
         if (h.r16(g + 0x10), h.r16(g + 0x12)) == (s, e):    # not taken (a battle's turn, a cutscene): withdrawn, so the
             h.write(g + 0x10, old); h.write(h.r32(FIELD) + 4, bytes(4))   # next try is the same move (S2's B5 on img_b)

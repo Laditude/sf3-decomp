@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
 import config_text                                         # noqa: E402
+import wording                                             # noqa: E402
 
 OUT = os.path.join(ROOT, 'decomp', 'include', 'config_page_text.h')
 
@@ -33,6 +34,8 @@ def text():
            '#ifndef CONFIG_PAGE_TEXT_H', '#define CONFIG_PAGE_TEXT_H', '',
            '#define CFGT_TITLES ' + ' '.join(lit(config_text.title(p), f'game.options.title.{p}')
                                              for p in range(1, config_text.PAGES + 1))]
+    out.append('#define CFGT_TITLE4 ' + lit(wording.t(config_text.TITLE4), config_text.TITLE4))
+    out.append('#define CFGT_TITLE_DC ' + lit(wording.t(config_text.TITLE_DC), config_text.TITLE_DC))
     for item, name, n in config_text.ITEMS:
         t = config_text.item_text(item, n)
         parts = [lit(t['label'], f'game.options.{item}.label'), lit(t['help'], f'game.options.{item}.help')]

@@ -123,12 +123,200 @@ game.options.cursor.help	Automatic Cursor Speed
 game.options.cursor.label	Auto Cursor
 game.options.cursor.value.0	Normal
 game.options.cursor.value.1	Fast
+game.options.dc_agi.help	Enemy agility (Custom only).
+game.options.dc_agi.label	Agility
+game.options.dc_agi.value.0	-50%
+game.options.dc_agi.value.1	-40%
+game.options.dc_agi.value.10	+50%
+game.options.dc_agi.value.11	+60%
+game.options.dc_agi.value.12	+70%
+game.options.dc_agi.value.13	+80%
+game.options.dc_agi.value.14	+90%
+game.options.dc_agi.value.15	+100%
+game.options.dc_agi.value.2	-30%
+game.options.dc_agi.value.3	-20%
+game.options.dc_agi.value.4	-10%
+game.options.dc_agi.value.5	0%
+game.options.dc_agi.value.6	+10%
+game.options.dc_agi.value.7	+20%
+game.options.dc_agi.value.8	+30%
+game.options.dc_agi.value.9	+40%
+game.options.dc_ai.help	Enemy AI. Custom: rows below.
+game.options.dc_ai.label	AI
+game.options.dc_ai.value.0	Standard
+game.options.dc_ai.value.1	Hard
+game.options.dc_ai.value.2	Hardest
+game.options.dc_ai.value.3	Insane
+game.options.dc_ai.value.4	Custom
+game.options.dc_all.help	HP, MP, Atk, Def, Agi by 10%.
+game.options.dc_all.label	All Stats
+game.options.dc_all.value.0	-10%
+game.options.dc_all.value.1	Left/Right
+game.options.dc_all.value.2	+10%
+game.options.dc_atk.help	Enemy attack (Custom only).
+game.options.dc_atk.label	Attack
+game.options.dc_atk.value.0	-50%
+game.options.dc_atk.value.1	-40%
+game.options.dc_atk.value.10	+50%
+game.options.dc_atk.value.11	+60%
+game.options.dc_atk.value.12	+70%
+game.options.dc_atk.value.13	+80%
+game.options.dc_atk.value.14	+90%
+game.options.dc_atk.value.15	+100%
+game.options.dc_atk.value.2	-30%
+game.options.dc_atk.value.3	-20%
+game.options.dc_atk.value.4	-10%
+game.options.dc_atk.value.5	0%
+game.options.dc_atk.value.6	+10%
+game.options.dc_atk.value.7	+20%
+game.options.dc_atk.value.8	+30%
+game.options.dc_atk.value.9	+40%
+game.options.dc_def.help	Enemy defence (Custom only).
+game.options.dc_def.label	Defence
+game.options.dc_def.value.0	-50%
+game.options.dc_def.value.1	-40%
+game.options.dc_def.value.10	+50%
+game.options.dc_def.value.11	+60%
+game.options.dc_def.value.12	+70%
+game.options.dc_def.value.13	+80%
+game.options.dc_def.value.14	+90%
+game.options.dc_def.value.15	+100%
+game.options.dc_def.value.2	-30%
+game.options.dc_def.value.3	-20%
+game.options.dc_def.value.4	-10%
+game.options.dc_def.value.5	0%
+game.options.dc_def.value.6	+10%
+game.options.dc_def.value.7	+20%
+game.options.dc_def.value.8	+30%
+game.options.dc_def.value.9	+40%
+game.options.dc_hp.help	Enemy max HP (Custom only).
+game.options.dc_hp.label	HP
+game.options.dc_hp.value.0	-50%
+game.options.dc_hp.value.1	-40%
+game.options.dc_hp.value.10	+50%
+game.options.dc_hp.value.11	+60%
+game.options.dc_hp.value.12	+70%
+game.options.dc_hp.value.13	+80%
+game.options.dc_hp.value.14	+90%
+game.options.dc_hp.value.15	+100%
+game.options.dc_hp.value.2	-30%
+game.options.dc_hp.value.3	-20%
+game.options.dc_hp.value.4	-10%
+game.options.dc_hp.value.5	0%
+game.options.dc_hp.value.6	+10%
+game.options.dc_hp.value.7	+20%
+game.options.dc_hp.value.8	+30%
+game.options.dc_hp.value.9	+40%
+game.options.dc_hpreg.help	Enemy HP/turn (Custom only).
+game.options.dc_hpreg.label	HP Regen
+game.options.dc_hpreg.value.0	0
+game.options.dc_hpreg.value.1	+1
+game.options.dc_hpreg.value.2	+2
+game.options.dc_hpreg.value.3	+3
+game.options.dc_hpreg.value.4	+4
+game.options.dc_hpreg.value.5	+5
+game.options.dc_luck.help	Enemy luck (Custom only).
+game.options.dc_luck.label	Luck
+game.options.dc_luck.value.0	-5
+game.options.dc_luck.value.1	-4
+game.options.dc_luck.value.10	+5
+game.options.dc_luck.value.2	-3
+game.options.dc_luck.value.3	-2
+game.options.dc_luck.value.4	-1
+game.options.dc_luck.value.5	0
+game.options.dc_luck.value.6	+1
+game.options.dc_luck.value.7	+2
+game.options.dc_luck.value.8	+3
+game.options.dc_luck.value.9	+4
+game.options.dc_move.help	Enemy move (Custom only).
+game.options.dc_move.label	Move
+game.options.dc_move.value.0	-5
+game.options.dc_move.value.1	-4
+game.options.dc_move.value.10	+5
+game.options.dc_move.value.2	-3
+game.options.dc_move.value.3	-2
+game.options.dc_move.value.4	-1
+game.options.dc_move.value.5	0
+game.options.dc_move.value.6	+1
+game.options.dc_move.value.7	+2
+game.options.dc_move.value.8	+3
+game.options.dc_move.value.9	+4
+game.options.dc_mp.help	Enemy max MP (Custom only).
+game.options.dc_mp.label	MP
+game.options.dc_mp.value.0	-50%
+game.options.dc_mp.value.1	-40%
+game.options.dc_mp.value.10	+50%
+game.options.dc_mp.value.11	+60%
+game.options.dc_mp.value.12	+70%
+game.options.dc_mp.value.13	+80%
+game.options.dc_mp.value.14	+90%
+game.options.dc_mp.value.15	+100%
+game.options.dc_mp.value.2	-30%
+game.options.dc_mp.value.3	-20%
+game.options.dc_mp.value.4	-10%
+game.options.dc_mp.value.5	0%
+game.options.dc_mp.value.6	+10%
+game.options.dc_mp.value.7	+20%
+game.options.dc_mp.value.8	+30%
+game.options.dc_mp.value.9	+40%
+game.options.dc_mpreg.help	Enemy MP/turn (Custom only).
+game.options.dc_mpreg.label	MP Regen
+game.options.dc_mpreg.value.0	0
+game.options.dc_mpreg.value.1	+1
+game.options.dc_mpreg.value.2	+2
+game.options.dc_mpreg.value.3	+3
+game.options.dc_mpreg.value.4	+4
+game.options.dc_mpreg.value.5	+5
 game.options.difficulty.help	Adjust battle difficulty.
 game.options.difficulty.label	Difficulty
 game.options.difficulty.value.0	Standard
 game.options.difficulty.value.1	Hard
 game.options.difficulty.value.2	Hardest
 game.options.difficulty.value.3	Insane
+game.options.dk_active.help	Start held: the acting unit falls.
+game.options.dk_active.label	Kill Active Unit
+game.options.dk_active.value.0	Off
+game.options.dk_active.value.1	On
+game.options.dk_control.help	Pad 2 Start in a fight: toggles.
+game.options.dk_control.label	Control Enemies
+game.options.dk_control.value.0	Off
+game.options.dk_control.value.1	On
+game.options.dk_cut.help	R held in a fight: cuts the move.
+game.options.dk_cut.label	Animation Cut
+game.options.dk_cut.value.0	Off
+game.options.dk_cut.value.1	On
+game.options.dk_defeat.help	Y held: every character falls.
+game.options.dk_defeat.label	Instant Defeat
+game.options.dk_defeat.value.0	Off
+game.options.dk_defeat.value.1	On
+game.options.dk_master.help	All debug hotkeys on or off.
+game.options.dk_master.label	Debug Hotkeys
+game.options.dk_master.value.0	Off
+game.options.dk_master.value.1	On
+game.options.dk_menu.help	The options button opens the menu.
+game.options.dk_menu.label	Debug Menu Button
+game.options.dk_menu.value.0	Off
+game.options.dk_menu.value.1	On
+game.options.dk_pause.help	X, Y and Z together pause.
+game.options.dk_pause.label	Pause / Frame Step
+game.options.dk_pause.value.0	Off
+game.options.dk_pause.value.1	On
+game.options.dk_skip.help	R skips cutscene text, L stops.
+game.options.dk_skip.label	Cutscene Skip
+game.options.dk_skip.value.0	Off
+game.options.dk_skip.value.1	On
+game.options.dk_target.help	X held: the attack target falls.
+game.options.dk_target.label	Kill Target
+game.options.dk_target.value.0	Off
+game.options.dk_target.value.1	On
+game.options.dk_walk.help	Z held: walls do not stop you.
+game.options.dk_walk.label	Walk Through Walls
+game.options.dk_walk.value.0	Off
+game.options.dk_walk.value.1	On
+game.options.dk_win.help	Z held: every enemy falls.
+game.options.dk_win.label	Instant Win
+game.options.dk_win.value.0	Off
+game.options.dk_win.value.1	On
 game.options.friend.help	Friendship Points Place
 game.options.friend.label	Friend Points
 game.options.friend.value.0	List
@@ -200,6 +388,8 @@ game.options.tints.value.1	On
 game.options.title.1	Options:
 game.options.title.2	More Options:
 game.options.title.3	Other Options:
+game.options.title.4	Debug Hotkeys:
+game.options.title.difficulty	Difficulty:
 game.options.town_church.help	Town music goes on in the church.
 game.options.town_church.label	Town Music: Church
 game.options.town_church.value.0	Off
@@ -312,9 +502,11 @@ item.battle-tint-list.changes	Battle colour tints from a list (Scenario 3's gree
 item.battle-tint-list.description	The combat lighting can be tinted per battle from a list kept by scenario and battle. Scenario 3's own tint, the green of the Ruins of the Wise (red and blue halved), is the first entry, so every battle looks as before. Mods and Gaidens add entries; the Premium Disc's ten are the separate Tweak "Premium Disc battle tints".
 item.battle-tint-list.name	Battle tint list
 item.battle-tint-list.summary	Colour tints per battle from a list, with the Ruins of the Wise green as its first entry.
-item.bestiary-trackers.description	Adds to the Bestiary's status record: the damage the monster type has dealt and taken, how many you have defeated, and the names of your units it has killed. Needs the HQ Bestiary.
+item.bestiary-trackers.changes	Four counters for each monster type on its Bestiary record (4MB only)\nSaved with the game: 4,750 bytes more for each save
+item.bestiary-trackers.description	Adds four counters to the right half of the Bestiary's status record for each monster type: the damage your force has dealt to it, the damage it has taken from it (what the type has done to your force), how many of it your force has defeated, and the names of your units it has defeated (the ones that fit, then how many more).\n\nKept for each save and each scenario, so a type met in two scenarios has two records. Only blows by members of your force count; the damage includes overkill; damage stops at 9,999 and defeats at 999.\n\nNeeds the HQ Bestiary and the 4 MB RAM cartridge. The counters make a save 4,750 bytes larger. On the PC only for now: on the Saturn the save with them is larger than the file menu can hold.
 item.bestiary-trackers.name	Bestiary Trackers
-item.bestiary-trackers.summary	The Bestiary keeps a record of each monster type's battles with your force.
+item.bestiary-trackers.pc_only_why	On the PC only for now. On the Saturn the save with the Bestiary Trackers is larger than the file menu can hold, and the part of the game that writes the save has no room for their code.
+item.bestiary-trackers.summary	The Bestiary keeps each monster type's damage dealt and taken, defeats and losses, saved with the game. (4MB only.)
 item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Temper (a shop weapon one weapon rank up, sold for 1.5 times the standard price; rank S's attack bonus 6 / 12 / 21; a quick version with no balancing yet)\nThe blacksmith's gamble, from the front and from behind the counter\nNew upgraded versions of weapons (they turn on the Extended item list)
 item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used. Orichalcum items are listed only from Scenario 3's chapter 5 on.\n\nTemper (the Repair icon): any weapon the shops sell can be tempered for three quarters of its purchase price. A tempered weapon is one weapon rank higher (C becomes B, B becomes A, A becomes S). Its icon has a sparkle at the top left on every screen that shows it (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the blacksmith and battle preparation), and its name keeps the usual colour. The worn items' "E" mark is gone from the status screens and from the item lists of the shops, the churches, headquarters and the blacksmith (the sparkle takes its place at the top left). Rank S, which no weapon had, now adds 6, 12 or 21 attack at weapon levels 1, 2 and 3. A tempered weapon sells for one and a half times the standard sale price. It can be given to another member of the force and keeps its temper; put into storage at headquarters it asks "It will lose some edge in storage, is that okay?" and, if you agree, goes in as an ordinary weapon. This is a quick version with no balancing yet: it needs fine-tuning later.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does. It is offered once for each visit to the room: if you say no, leave and come back for another. What it draws from depends on the story: the Large and Small Mithril items up to chapter 5, then the Orichalcum and Dark Matter items from chapter 6. Every craftable item of those two materials is equally likely. The item is handed to a member of the force at once. So far the gamble is in the Scenario 3 blacksmiths: the Scenario 1 and 2 blacksmiths keep their old talk.
 item.blacksmith.name	Blacksmith
@@ -440,7 +632,7 @@ item.death-fade.setting.style.help	Fade is the original. Gibs bursts the defeate
 item.death-fade.setting.style.label	Style
 item.death-fade.summary	How the defeated leave a combat scene: the original fade, or bursting into pieces at the killing blow.
 item.debug-menu.changes	Opens the debug menu with the options button\nScn, Flg, Prm, Itm, Sav, Lod, Snd, 12P, Cfg
-item.debug-menu.description	The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old "Enable debug mode" item.\n\nIts nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).\n\nThe menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks.
+item.debug-menu.description	The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old "Enable debug mode" item.\n\nIts nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).\n\nThe menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks.\n\nAdds a Debug Hotkeys page to the options (fourth page, with L and R) with one On / Off row for each hotkey: Instant Win (Z), Instant Defeat (Y), Kill Target (X), Kill Active Unit (Start), Walk Through Walls (Z), Control Enemies (pad 2 Start in a combat scene), the debug menu's button, the pause (X + Y + Z), the animation cut (R in a combat scene) and the cutscene skip (R on, L off). A Debug Hotkeys row at the top of that page turns every hotkey off at once. Each save keeps its own settings, all On at first. The three single buttons Z, Y and X act only when held alone for a moment (about eight frames), so pressing X + Y + Z together never fires one of them on the way. Needs Retail debug mode.
 item.debug-menu.name	Debug menu
 item.debug-menu.summary	The developers' debug menu, opened from the options button. For modders and testers, not for playing.
 item.definitive-pd.changes	Premium Disc's campaign on the rebuilt engine\nThe fixes and improvements you choose
@@ -509,9 +701,9 @@ item.definitive.limit.save.label	Save size
 item.definitive.limit.save.note	The original layout plus room for the other campaigns' flags, resume points and gold: 457 of the internal memory's 510 blocks.
 item.definitive.name	Definitive Edition
 item.definitive.summary	Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too.
-item.difficulty-config.description	Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself.
+item.difficulty-config.description	Adds a Difficulty page to the options. Its AI row offers Standard, Hard, Hardest, Insane and Custom; with Custom the enemies get the page's changes: HP, MP, Attack, Defence and Agility as a percentage (-50% to +100%), Luck and Move in points (-5 to +5) and HP and MP regained each turn (0 to +5). The page takes the old Difficulty row's place.
 item.difficulty-config.name	Difficulty Config
-item.difficulty-config.summary	Replaces the difficulty setting with a menu where you set the difficulty yourself.
+item.difficulty-config.summary	Adds a Difficulty options page where you set how strong the enemies are.
 item.double-press-select.changes	In the four-icon menus (shop, priest, HQ, blacksmith, equipment, save, and the battle menus), pressing the same direction twice within a third of a second picks that icon
 item.double-press-select.description	In a four-icon menu the cursor jumps to the icon in the direction you press. With this item, pressing the same direction a second time within a third of a second also picks that icon, as the confirm button does.\n\nIt works in the town menus (shops, priests, the HQ, the blacksmith, equipment), the save and file menus and the battle menus. Holding a direction down does not pick anything, and any other direction or a slower second press just moves the cursor. The spell level picker is not changed.
 item.double-press-select.name	Double-press to select
@@ -776,6 +968,10 @@ item.friendship-counter.summary	Shows the friendship points between pairs of cha
 item.friendship-randomizer.description	Two parts, each on its own: the support types and the friendship growth rates.\n\nTypes: each character gets 1 or 2 types at random (nobody 0), drawn evenly from the types that work; the restored types only when Restored Friendships is installed.\n\nGrowth rates: each pair gets a new random rate between today's lowest and highest (not a shuffle of the existing ones).
 item.friendship-randomizer.name	Friendship Randomizer
 item.friendship-randomizer.summary	Randomizes the friendship types.
+item.fx-shared-hook.changes	Nothing in the game changes\nEffect blocks stay exactly as on the disc
+item.fx-shared-hook.description	For developers, 4 MB cartridge only. A spell look picks a colour label for an effect (bits 12 to 14 of its effect code). Without this, each effect block needs its own recolour code; with it, one function on the cartridge changes the colours the effect block sends to colour RAM, whichever block it is. It cannot recolour polygons drawn with their own colours, the colour ramps on the models, the stage light or the screen flash. Nothing sets a look in the game yet, so the game plays the same.
+item.fx-shared-hook.name	Shared effect colour hook (developer, 4MB only)
+item.fx-shared-hook.summary	A developer test: one piece of code on the 4 MB cartridge recolours the palettes of every spell and special effect, in place of a recolour hook in each effect. Nothing in the game changes until a spell is given a colour label.
 item.gaiden-aspia.changes	Adds a side story\nWhich chapters are played\nWhich battles are played
 item.gaiden-aspia.description	One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.\n\nWhen it is ready you will choose which chapters to play, and can leave out individual battles.
 item.gaiden-aspia.name	Gaiden: Aspia
@@ -1143,8 +1339,8 @@ item.restored-friendships.changes	Friendships for elemental resistance\nFriendsh
 item.restored-friendships.description	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
 item.restored-friendships.name	Restored Friendships
 item.restored-friendships.summary	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
-item.retail-debug-mode.changes	The original's debug code stays in the build (it is left out otherwise)\nDebug mode is on from the start and after every reset: no code to enter in Gabriel's room\nStart on the field opens the debug menu; its Cfg is the normal options window\nThe load and timing numbers are on screen from the start\nNeeded for the Test Play tab's test copy
-item.retail-debug-mode.description	The original game has a hidden debug mode, left in by its developers. On the original disc, holding B, X and Z together on controller 2 in Gabriel's room switches it on, and it lasts until the console is reset.\n\nEvery build that changes the game (every template but Base) leaves that debug code out: it is never seen in normal play, and removing it makes room in the game engine for the bug fixes and quality-of-life changes. This Tweak keeps it, and switches debug mode on from the start: it is on as soon as the game starts and again after every reset, so the B, X and Z code in Gabriel's room is no longer needed (holding it there changes nothing).\n\nWith debug mode on, Start on the field (the options button) opens the developers' debug menu instead of the options window: warp to any scene, story flags, items, promotions, the sound test, and Cfg, which is the normal options window. The game also beeps while a battle loads, asks about the earlier scenarios at a new game, and gives the developers' button functions: in a battle, holding Z wins it, holding Y loses it; on the field, holding Z walks through walls. The developers' load and timing numbers are on screen from the start, as they are after the code in Gabriel's room. Holding X, Y and Z together pauses the game; while it is paused, R hides the numbers and L shows them again.\n\nThe Test Play tab's test copy (Jump to a battle or scene) uses this debug mode, so it needs this Tweak on.\n\nA tweak: off by default.
+item.retail-debug-mode.changes	The original's debug code stays in the build (it is left out otherwise)\nDebug mode is on from the start and after every reset: no code to enter in Gabriel's room\nStart on the field opens the debug menu; its Cfg is the normal options window\nThe load and timing numbers show on the "Now Loading" screen at the start, as a sign that debug mode is on\nNeeded for the Test Play tab's test copy
+item.retail-debug-mode.description	The original game has a hidden debug mode, left in by its developers. On the original disc, holding B, X and Z together on controller 2 in Gabriel's room switches it on, and it lasts until the console is reset.\n\nEvery build that changes the game (every template but Base) leaves that debug code out: it is never seen in normal play, and removing it makes room in the game engine for the bug fixes and quality-of-life changes. This Tweak keeps it, and switches debug mode on from the start: it is on as soon as the game starts and again after every reset, so the B, X and Z code in Gabriel's room is no longer needed (holding it there changes nothing).\n\nWith debug mode on, Start on the field (the options button) opens the developers' debug menu instead of the options window: warp to any scene, story flags, items, promotions, the sound test, and Cfg, which is the normal options window. The game also beeps while a battle loads, asks about the earlier scenarios at a new game, and gives the developers' button functions: in a battle, holding Z wins it, holding Y loses it; on the field, holding Z walks through walls. The developers' load and timing numbers show for a few seconds on the "Now Loading" screen at the start (and after a reset), as a sign that debug mode is on, and then stay hidden. Holding X, Y and Z together pauses the game; while it is paused, L shows the numbers and R hides them again.\n\nThe Test Play tab's test copy (Jump to a battle or scene) uses this debug mode, so it needs this Tweak on.\n\nA tweak: off by default.
 item.retail-debug-mode.name	Retail debug mode
 item.retail-debug-mode.summary	Keeps the original game's hidden debug mode in the build and switches it on from the start: no code to enter in Gabriel's room. For testers, not for playing.
 item.revised-soundtrack.description	Each battle map plays a song from a revised list. Cutscenes, endings and combat scenes keep their own music.\n\nEvery song is one Scenario 3's own disc has, so nothing else is needed. Songs played by cutscenes and endings, and the combat scenes' music, are not part of the list. Off by default.
@@ -2018,6 +2214,7 @@ msg.plan.this_build_needs_the_original_of	This build needs the original of {slot
 msg.plan.this_builder_can_t_make_name	This builder can't make {name} yet.
 msg.plan.this_is_game	This is {game}.
 msg.plan.this_is_game_not_slot	This is {game}, not {slot}.
+msg.plan.trackers_buffer	The Bestiary Trackers make the save {bytes} bytes; the file menu has room for {room}. Choose a build with a smaller save, or leave the Bestiary Trackers out (the file menu's memory moving to the cartridge is not built yet).
 msg.plan.turn_the_emulator_s_on	Turn the emulator's on
 msg.rename.cannot_type	{char} can't be typed here: use the keyboard's letters, digits and punctuation, or the half-width katakana.
 msg.rename.empty	Type a name.
@@ -2516,7 +2713,7 @@ ui.config.row.reset_all.label	Reset everything to the preset
 ui.config.row.reset_page.help	Puts the rows of the group you came from back to the preset.
 ui.config.row.reset_page.label	Reset this group to the preset
 ui.config.row.resist_icons.help	Elemental icons on resistances.
-ui.config.row.retail-debug-mode.help	Keeps the original game's hidden debug mode in the build: hold B, X and Z on controller 1 or 2 in Gabriel's room to turn it on. For testers, not for playing.
+ui.config.row.retail-debug-mode.help	Turns the original game's hidden debug mode on from the start, no code needed. For testers, not for playing.
 ui.config.row.rogan-joins-medion.help	If you saved Rogan in Scenario 1, he joins Medion's force when it leaves Saraband.
 ui.config.row.scenario-1-hq-bookcase.help	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
 ui.config.row.scn_colours.help	Enables scenario-specific window options.

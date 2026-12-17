@@ -222,7 +222,7 @@ S2, so under a second with the bank file.
 
 | | Bank A (leaving) | Bank B (entering) |
 |---|---|---|
-| story flags 0x400-0xFFF | saved to A's slot | B's slot, or all clear on its first entry; the shared outcome flags keep their live values |
+| story flags 0x400-0xFFF | saved to A's slot | B's slot, or all clear on its first entry; the shared outcome flags keep their live values. (16 Dec 2026, dfc1) With Difficulty Config (`OPT_DIFFICULTY_CONFIG`) the last five bytes, flags 0xFD8-0xFFF, are not swapped (below) |
 | game state +0x100..+0x103 | saved to A's slot | B's, or the bank file's first-entry values |
 | resume point | the move a transition replaced (scene + 1, entry) | read when a transition resumes B |
 | gold and storage | the live values written to the controlled force's store | the store of B's controlled force made live |
@@ -230,9 +230,11 @@ S2, so under a second with the bank file.
 | X002's scene-table pointer | | B's rows, or X002's own for S3 without a bank file |
 | GFS directory | | B's (§4.1) |
 | area | | unknown (0x060303DC = -1): the next scene clears flags 0x300-0x37F, as for any new area |
-| **kept as they are** | the roster nibbles, flags 0x000-0x3FF, the rounds table, character records, friendship, deals, settings, play time | |
+| **kept as they are** | the roster nibbles, flags 0x000-0x3FF, the rounds table, character records, friendship, deals, settings, play time; with Difficulty Config flags 0xFD8-0xFFF (flag bytes 0x1FB-0x1FF, the options' Difficulty page: `banks.c` `BANK_KEEP_TAIL`, below) | |
 
 If B's file is missing, the switch doesn't happen and A stays as it was (`bank_enter` returns -1).
+
+**The options' Difficulty page's bytes (16 Dec 2026, dfc1; the owner's DFC1 "A)").** Difficulty Config keeps its values in the last five event flag bytes, 0x1FB-0x1FF (flags 0xFD8-0xFFF; `config_page.h` `CFG_FB_DC1`-`5`), story bytes no scenario uses (the proof: `ENGINE_NOTES.md`, "Difficulty Config"). With the switch, both swaps stop `BANK_KEEP_TAIL` (5) bytes short of the flags' end: `story_switch` (level 0, the Definitive's "auto") copies flag bytes 0x80-0x1FA to and from `bank_campaign.story[bank]`, `slot_switch` (levels 1 and 2) bytes 0x70-0x1FA of its slot's flags (level 2 then steps over the five to the rounds table). The copies keep their size and the save's campaign block its layout: their last five bytes stay zero. So the live bytes are the save's one setting, whichever scenario is running, as the engine range 0x100-0x1FF (the debug hotkeys' and the other options pages' bytes) always was. The layer's code: level 0 +4 bytes (the all-in-one layer 15,596 of 15,600), level 1 +0, level 2 +24 (that layer is 60 bytes over at main already, 84 with the switch: level 2 is not in any template). Off, `banks.c` compiles to main's bytes.
 
 ### 7.3 Gold and storage per force; merging and splitting
 

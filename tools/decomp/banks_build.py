@@ -228,7 +228,8 @@ CART_ID = BSKIP_ID + 1                                                          
 # The Synchronology's switch emblem (OPT_SYNC_EMBLEM, 13 Dec 2026; decomp/include/sync_emblem.h): tools/decomp/emblem_build.py's
 # _EMBLEM.BIN (its overlay, the three emblems and the tune, made from the player's S1 and S3 discs; the same file in every
 # directory, the root's) at the id after the cartridge code block's, which X002 is built with (-DEMBLEM_FILE). The all-in-one
-# with the Synchronology only (SYNC)
+# with the Synchronology only (SYNC; 16 Dec 2026: with the emblem's switch or without it, for the chapter screens, the four
+# chapter cards and the summaries the file also holds: decomp/include/sync_chapters.h)
 EMBLEM = '_EMBLEM.BIN'
 EMBLEM_ID = CART_ID + 1                                                              # 1209
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
@@ -610,8 +611,9 @@ def bskip_id(scenario=None):
 
 
 def cart_on(scenario=None):
-    """the cartridge code block's file goes on the disc: OPT_CART_CODE is on (its users bring it: CART_CODE_TEST, options.h)"""
-    return bool({'CART_CODE', 'CART_CODE_TEST'} & set(on_switches()))
+    """the cartridge code block's file goes on the disc: OPT_CART_CODE is on (its users bring it: CART_CODE_TEST, options.h), or
+    RAMCART_CACHE (rcc2, 16 Dec 2026: the read cache's code is the block's, which 1ST's boot loads for it: cart_map.h RC_START)"""
+    return bool({'CART_CODE', 'CART_CODE_TEST', 'RAMCART_CACHE'} & set(on_switches()))
 
 
 def cart_id(scenario=None):
@@ -622,8 +624,10 @@ def cart_id(scenario=None):
 
 
 def emblem_on(scenario=None):
-    """the switch emblem's file goes on the disc: its switch is on in the all-in-one with the Synchronology"""
-    return SYNC and 'SYNC_EMBLEM' in on_switches()
+    """the switch emblem's file goes on the disc: in the all-in-one with the Synchronology (16 Dec 2026: with its switch or
+    without it, as the Synchronology's chapter screens are in it too: decomp/include/sync_chapters.h; the emblem itself shows
+    only with OPT_SYNC_EMBLEM)"""
+    return bool(SYNC)
 
 
 def shop_inventories():
@@ -1111,6 +1115,8 @@ def layer(a):
         # (PWC1, 10 Dec 2026) per-scenario window colours: the switch and the scenarios' start settings (banks.h BANK_START_WIN: the System ones too, the Premium Disc's)
         ids += [f for f in OPT_FLAGS.split() if f.startswith(('-DOPT_SCENARIO_COLOURS=', '-DOPT_CFG_START_WIN_'))]
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_READ_SKIP=')]     # (2 Dec 2026) the boot's two block reads
+        # (dfc1, 16 Dec 2026) Difficulty Config: the switches keep its five flag bytes 0x1FB-0x1FF shared (banks.c BANK_KEEP_TAIL)
+        ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_DIFFICULTY_CONFIG=')]
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version
         # word (banks.c bank_reset), which X032's file menus take the scenario digit from (S3's X033 ran the boot's new game)
         if own_title() and 'standalone' not in SC and 'SAVE_UNIFIED' in on_switches():
@@ -1453,6 +1459,24 @@ def sync_lines_banks(files):
     if not any(r['scenario'] == SCEN for r in sync_lines.table()): return {}, []
     limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT)
     return sync_lines.banks(SCEN, files, os.path.join(BANKS, 'synclines_' + SCEN.lower()), limit=limit)
+
+
+def place_names_banks(files):
+    """(16 Dec 2026, pn1; the owner's answer PN 1 "A": tools/text/place_names.py) the scenario's own place names at 0x20A + row
+    (X003's code 23: the location banner, the debug Scn's place) in the port's text banks among FILES, from the port's bank
+    data's place block (the translated discs' S1 0x593 + row, S2 0x1E5 + row; the block place_block gives the file menu),
+    after the other text steps (EXTENDED_SPELLS' names from 0x2D1 are in by then: S2's rows 199-205 are left out with it) and
+    before the S2 bookcase's bank is made from one of them -> ({name: path}, [report lines]). Each bank stays within the
+    directory table's place as those steps keep it (item_text.place_limit), so text_room's place is the same as without
+    the step. No engine code; S3's own banks keep S3's text"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import place_names, item_text
+    j, ids, bd, offs = port()
+    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT)
+    own = place_names.own_rows(j['banks'][str(SC['bank'])]['rows'], ids)
+    taken = place_names.shared_targets(open(os.path.join(PORT, 'report.txt'), encoding='utf-8').read())
+    return place_names.banks(SCEN, files, place_names.block_names(bd, offs['places']), os.path.join(BANKS, 'places_' + SCEN.lower()),
+                             ext='EXTENDED_SPELLS' in on_switches(), limit=limit, own=own, taken=taken)
 
 
 def map_anims(files):
@@ -2069,14 +2093,15 @@ def emblem_build(scen, out, rep, root=False):
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'emblem_build.py'), '--out', out,
             '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], os.path.join(out, 'emblem.log'), ex, cwd=ROOT):
         sys.exit(f'the switch emblem: {os.path.join(out, "emblem.log")}')
-    rep.append(f'SYNC_EMBLEM ({scen}): {EMBLEM} at file {EMBLEM_ID} (-DEMBLEM_FILE): '
+    rep.append(f'SYNC_EMBLEM and the chapters ({scen}): {EMBLEM} at file {EMBLEM_ID} (-DEMBLEM_FILE): '
                + '; '.join(open(os.path.join(out, 'emblem.txt'), encoding='utf-8').read().split('\n')).strip('; '))
     return os.path.join(out, EMBLEM)
 
 
 def emblem_file(ids, rep):
-    """the switch emblem (OPT_SYNC_EMBLEM: decomp/include/sync_emblem.h) -> OUT_BANKS/_EMBLEM.BIN; the image puts it at EMBLEM_ID
-    (the root's copy in every directory), which the switch-on builds load (-DEMBLEM_FILE). Without the switch an older one is
+    """the switch emblem (OPT_SYNC_EMBLEM: decomp/include/sync_emblem.h) and the Synchronology's chapter screens
+    (decomp/include/sync_chapters.h, 16 Dec 2026) -> OUT_BANKS/_EMBLEM.BIN; the image puts it at EMBLEM_ID (the root's copy in
+    every directory), which the Synchronology's builds load (-DEMBLEM_FILE). Without the Synchronology an older one is
     removed"""
     out = os.path.join(OUT_BANKS, EMBLEM)
     if not emblem_on():
@@ -3570,6 +3595,8 @@ def image(a):
     add.update(mb_); rep += mrep
     nb, nrep = art_names(add, SCEN, os.path.join(BANKS, 'artnames_' + SCEN.lower()))   # (the art pass's names, within the
     add.update(nb); rep += nrep                                                        # table's place as the steps above)
+    pb, prep = place_names_banks(add)                      # (the scenario's own place names at 0x20A + row, after the text steps)
+    add.update(pb); rep += prep
     if S2_BOOK_TEXT in ids: add.update(s2_book_text(add, rep))   # (Scenario 2's HQ bookcase: from the bank the steps leave)
     # GFS's directory table (banks.h): work RAM-L from DIR_RAML when every text bank ends before it; else, the port's
     # long banks laid out tight (17 Nov 2026), from DIR_HIGH when every bank then ends by it and the disc's files fit its
@@ -3688,6 +3715,8 @@ def all_dirs(rep, base='original'):
         files.update(mb_); rep += mrep
         nb, nrep = art_names(files, SCEN, os.path.join(BANKS, 'artnames_' + SCEN.lower()))
         files.update(nb); rep += nrep
+        pb, prep = place_names_banks(files)            # (the scenario's own place names at 0x20A + row, after the text steps)
+        files.update(pb); rep += prep
         if S2_BOOK_TEXT in ids: files.update(s2_book_text(files, rep))   # (the bookcase's text bank, after the text steps)
         rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
                    f'relinked), not built: {missing or "none"}')

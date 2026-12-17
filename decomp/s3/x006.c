@@ -1167,7 +1167,8 @@ ORIG(0x06045970) void x006_backdrop_ab(void)
     s1st_dma_copy(0x25E70000, 0x060B0000, 0x10000);
 }
 
-/* the light table's backdrop half (CRAM 0x25F00A00, 512 bytes, from the header's +64), its last colour 0x8000; the
+/* the light table's backdrop half (CRAM 0x25F00A00, 512 bytes, from the header's +64), its last colour 0x8000 (written while the
+ * DMA still runs: on the Saturn the copy's own last word lands after it, so the 0x8000 is overwritten; ENGINE_NOTES, 0x06016ED4); the
  * map file's chunks +0x88 and +0x90 to VDP2 0x25E60000 and 0x25E70000 */
 ORIG(0x06045A64) void x006_backdrop_load(void)
 {

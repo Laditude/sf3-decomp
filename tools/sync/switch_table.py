@@ -177,8 +177,21 @@ ANCHORS = [
 # The revised table (sync_flow_2026-12-13_rev3.tsv: rev2 less the row ">Synbios force leave Dwarf Valley>", the owner's SY8
 # "A)") with the owner's answers SY1-SY9 of 13 Dec (Work/incoming/lead_questions_2026-12-12; researched in the workbook and
 # the scene C, Work/runs/agents/2026-12-13_flow2.md)
-REPLAN_TSV = os.path.join(WORK, 'runs', 'sync_flow_2026-12-13_rev3.tsv')
+# (16 Dec 2026, sycl) the owner's table of 15 Dec (sync_flow_2026-12-15_rev4.tsv, verbatim): rev3 with four chapters of the
+# Synchronology's own in place of the two Chapter 1 banners (its "chapter start" / "chapter end" rows: Destination the kind, Join
+# Lvl the chapter's number, Scn1 its title), S2 B7's Force Limit 7 and Quonos at Dawn at 10am; it ends at S1's B14. The owner's
+# SYC4 "A)" ("The 13 Dec order unchanged after Battle 14, and Chapter 4 ends at the waterfall"): rev3's rows after its B14
+# (REPLAN_PREV_TSV) follow it, and chapter 4 ends at the waterfall's last switch (CHAPTER_END_PLAN)
+REPLAN_TSV = os.path.join(WORK, 'runs', 'sync_flow_2026-12-15_rev4.tsv')
+REPLAN_PREV_TSV = os.path.join(WORK, 'runs', 'sync_flow_2026-12-13_rev3.tsv')
 REPLAN_UNTIL = 'Grantack: Well, there is little time'
+# (16 Dec 2026, SYC4 "A)": "the new Chapter 4 End takes the place of both games' own ends there (heal both, one save as Medion)")
+# a chapter end the table has no row for: its switch (the switch's key)
+CHAPTER_END_PLAN = {4: '(the waterfall: S1 after its chapter end)'}
+CHAPTERS = 4                                         # the Synchronology's chapters (the owner's 15 Dec order)
+# the done bits past the table's (banks.h BANK_TRANSITIONS 128) that hold chapter n + 1's start card waiting (n = 1-3): set at
+# chapter n's end, before its save, cleared once the card is shown (decomp/include/sync_chapters.h)
+CHAPTER_PEND_BIT = 120
 REPLAN_ANCHORS = [
     dict(key='Synbios: "We must certainly talk again', out='S1', move=(43, 6),
          why="West Saraband (43): the guard encounter (cell 2, while flag 0x432 is clear) is played from Medion's side; "
@@ -333,7 +346,12 @@ def read_replan(path):
         time_ = norm(r[tcol]) if tcol is not None else ''
         sync = bool(re.match(r'SYNC BATTLE\b', dest, re.I))   # "SYNC BATTLE" (or "SYNC BATTLE 1"): a sync battle's step
         m = re.match(r'^[<>](.*)[<>]$', text)                # (one row opens with < and closes with >)
-        if m:
+        ch = re.fullmatch(r'chapter (start|end)', dest, re.I)
+        if ch:                                          # (rev4) a chapter's start or end: its number in the Join Lvl column
+            if col != 0 or not join.isdigit(): sys.exit(f'switch_table: replan row {i}: a chapter row\'s number {join!r} / column {col}')
+            out.append(dict(r=f'replan row {i}', type='Chapter', kind=ch.group(1).lower(), n=int(join), text=text,
+                            title=re.sub(r'^Chapter \d+ (Start|End)\s*[-:]?\s*', '', text).strip().strip('"')))
+        elif m:
             if sync or not re.fullmatch(r'\d?', dest): sys.exit(f'switch_table: replan row {i}: a hand-over\'s Destination {dest!r}')
             out.append(dict(r=f'replan row {i}', type='Hand-over', dest=dest, text=m.group(1).strip(), time=time_))
         elif re.match(r'Scn\d .*banner', text, re.I):
@@ -622,7 +640,18 @@ def build(rows, replan=None):
         """the hand-over's text starts with one of the anchor's keys (as written, or without its double quotes)"""
         return any(t.startswith(k) for t in (body, body.replace('"', '')) for k in keys)
 
+    chapters, last_ho = [], None                         # (rev4) the chapter rows: (row, the switch of the hand-over before it)
     for xi, x in enumerate(order):
+        if x['type'] == 'Chapter':
+            prev = next((y for y in reversed(order[:xi]) if y['type'] != 'Chapter'), None)
+            if x['kind'] == 'end' and (prev is None or prev['type'] != 'Hand-over' or last_ho is None):
+                sys.exit(f'switch_table: {x["r"]}: a chapter end not right after a hand-over')
+            if x['kind'] == 'start' and prev is not None and not (order[xi - 1]['type'] == 'Chapter'
+                                                                  and order[xi - 1]['kind'] == 'end'
+                                                                  and order[xi - 1]['n'] == x['n'] - 1):
+                sys.exit(f'switch_table: {x["r"]}: a chapter start neither first nor right after the previous chapter\'s end')
+            chapters.append((x, None if prev is None else last_ho))
+            continue
         if x['type'] == 'Note':
             pending_notes.append(x['text']); continue
         if x['type'] == 'Step':
@@ -663,6 +692,7 @@ def build(rows, replan=None):
         used.add(a['key'])
         add(a, why_from=body + (' (the replan names no Destination: the next step\'s scenario)' if x.get('inferred') else ''),
             time_at=x.get('time') or None)
+        last_ho = out[-1]['seq']
         live = 'S' + re.match(r'HAND-OVER to Scenario (\d)', x['text']).group(1)
         for e in extra.get(a['key'], []):
             if e.get('at_step'): at_steps.append(e)
@@ -712,12 +742,43 @@ def build(rows, replan=None):
     if not first < retry['won'] < last: sys.exit('switch_table: battle B10\'s win is not inside the waterfall\'s group')
     if retry['into'] != out[first]['out']: sys.exit('switch_table: the retry must go to the bank of the waterfall\'s first cut')
     shared, why = shared_flags(rows)
-    return dict(switches=out, collapsed=notes, tail=tail, start=first_bank, shared=shared, shared_why=why, retry=retry)
+    return dict(switches=out, collapsed=notes, tail=tail, start=first_bank, shared=shared, shared_why=why, retry=retry,
+                chapters=chapter_table(chapters, out, by_key) if replan else [])
+
+
+def chapter_table(rows, out, by_key):
+    """(16 Dec 2026, rev4) the Synchronology's chapters: [{n, title, start (the switch seq its start card follows; None: the
+    cut's start), end (the switch seq its end follows)}]: each start row's and end row's switch (the hand-over's before it), a
+    chapter end with no row from CHAPTER_END_PLAN; every chapter 1..CHAPTERS once, in order, ends after starts"""
+    ch = {n: dict(n=n, title=None, start=None, end=None) for n in range(1, CHAPTERS + 1)}
+    seen = set()
+    for x, sw in rows:
+        if x['n'] not in ch or (x['kind'], x['n']) in seen: sys.exit(f'switch_table: {x["r"]}: chapter {x["n"]} {x["kind"]} again or unknown')
+        seen.add((x['kind'], x['n']))
+        if x['kind'] == 'start':
+            ch[x['n']]['title'] = x['title']
+            ch[x['n']]['start'] = sw
+        else:
+            ch[x['n']]['end'] = sw
+    for n, key in CHAPTER_END_PLAN.items():
+        if ('end', n) in seen: sys.exit(f'switch_table: chapter {n}\'s end is in the table and in CHAPTER_END_PLAN')
+        if key not in by_key: sys.exit(f'switch_table: chapter {n}\'s end: no switch {key}')
+        ch[n]['end'] = by_key[key]['seq']
+        seen.add(('end', n))
+    for n in ch:
+        if ('start', n) not in seen or ('end', n) not in seen: sys.exit(f'switch_table: chapter {n} has no start or no end')
+        if ch[n]['start'] is not None and not ch[n]['start'] < ch[n]['end']: sys.exit(f'switch_table: chapter {n} ends before it starts')
+        if n > 1 and ch[n]['start'] != ch[n - 1]['end']: sys.exit(f'switch_table: chapter {n} does not start where chapter {n - 1} ends')
+    if ch[1]['start'] is not None: sys.exit('switch_table: chapter 1 does not start at the cut\'s start')
+    if max(c['end'] for c in ch.values()) >= CHAPTER_PEND_BIT: sys.exit('switch_table: a chapter\'s switch reaches the pending bits')
+    return [ch[n] for n in sorted(ch)]
 
 
 def write_json(t, path):
     sws = []
     by_key = {s['key']: s for s in t['switches']}
+    ends = {c['end']: c['n'] for c in t.get('chapters', [])}
+    starts = {c['start']: c['n'] for c in t.get('chapters', []) if c['start'] is not None}
     for s in t['switches']:
         sws.append(dict(seq=s['seq'], out=s['out'], bank_out=BANK[s['out']], **{'from': s['frm']},
                         to=s['to'] if s['to'] != ANY else 'any', entry=s['entry'], into=s['into'], bank_into=BANK[s['into']],
@@ -734,7 +795,9 @@ def write_json(t, path):
                         **({'times': s['times']} if s.get('times') else {}),
                         **({'time_at': s['time_at']} if s.get('time_at') else {}),
                         **({'hold': list(s['hold'])} if s.get('hold') else {}),
-                        **({'armed_with': by_key[s['after_as']]['seq'] + 1} if s.get('after_as') else {})))
+                        **({'armed_with': by_key[s['after_as']]['seq'] + 1} if s.get('after_as') else {}),
+                        **({'chapter_end': ends[s['seq']]} if s['seq'] in ends else {}),
+                        **({'chapter_start': starts[s['seq']]} if s['seq'] in starts else {})))
     r = t['retry']
     retry = [dict(seq=r['seq'], out=r['out'], bank_out=BANK[r['out']], **{'from': r['frm']}, to=r['to'], entry=r['entry'],
                   into=r['into'], bank_into=BANK[r['into']], target='resume', at=None, after=r['arm'] + 1, battles=[],
@@ -761,10 +824,16 @@ def write_json(t, path):
                              'won before its cut falls back on it); retry (27 Nov 2026): switches out of the chain, done bit '
                              'seq, armed only by the bit after - 1 that a scene sets (the waterfall\'s: S2\'s battle B10 lost '
                              'after it was resumed; group: the first and last switch its defeat hook plays again, '
-                             'decomp/include/sync_fall.h)',
+                             'decomp/include/sync_fall.h); chapter_end / chapter_start (16 Dec 2026, the owner\'s 15 Dec order): '
+                             'the Synchronology\'s chapter that ends at this switch (its summaries, card, jingle, both forces '
+                             'healed, one save from the bank it enters) and the one whose card shows after it; chapters: each '
+                             'chapter\'s title, the switch its start card follows (null: the cut\'s start) and the switch it '
+                             'ends at (decomp/include/sync_chapters.h)',
              start=dict(bank=BANK[t['start']], scenario=t['start'], scene=FIRST[t['start']][0], entry=FIRST[t['start']][1]),
              first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
-             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, merges=merges(len(t['switches'])))
+             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, merges=merges(len(t['switches'])),
+             **({'chapters': [dict(n=c['n'], title=c['title'], start=c['start'], end=c['end']) for c in t['chapters']]}
+                if t.get('chapters') else {}))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(j, f, indent=1)
@@ -793,13 +862,20 @@ def write_md(t, path):
          f'Start: the Campaign select\'s Synchronology entry runs {t["start"]}\'s new game ({LEADER[t["start"]]}, scene '
          f'{FIRST[t["start"]][0]} entry {FIRST[t["start"]][1]}).', '']
     if t.get('replan'):
-        L += [f'The first half up to "{REPLAN_UNTIL}" is the owner\'s revised table of 13 Dec 2026 (`Work/{t["replan"]}`: its '
+        L += [f'The first half up to "{REPLAN_UNTIL}" is the owner\'s revised table (13 Dec 2026; its 15 Dec revision, `Work/{t["replan"]}`: its '
               'steps and hand-overs in place of the chrono sheet\'s; [Join Lvl n], [Force Limit n] and [Time] as its columns have '
               'them: data, the build reads none of them; the battles deploy by their own tables: the owner\'s SY9 "A)", 13 Dec 2026, '
-              'where the table\'s Force Limit is not the game\'s, S1 B12 11 (the game 12) and S2 B7 8 (the game 7), the game\'s '
-              'holds). Its chapter cards: '
-              + '; '.join(t['banners']) + ': each scenario\'s opening scene shows its own (S2\'s scene 46, S1\'s scene 38, '
-              'lib_town3.c sc_title_card(1, 0) with the bank\'s own STTL1.SPR).', '']
+              'where the table\'s Force Limit is not the game\'s, S1 B12 11 (the game 12), the game\'s holds; the 15 Dec '
+              'revision gives S2 B7 7, the game\'s own).', '']
+    if t.get('chapters'):
+        L += ['The Synchronology\'s chapters (the owner\'s 15 Dec order, `Work/runs/sync_flow_2026-12-15_rev4.tsv`; SYC1-SYC5 of 16 '
+              'Dec 2026): ' + '; '.join(f'Chapter {c["n"]} "{c["title"]}" from ' + ('the cut\'s start' if c['start'] is None else
+                                                                                f'switch {c["start"] + 1}')
+                                       + f' to switch {c["end"] + 1}' for c in t['chapters'])
+              + '. At a chapter\'s end: the summaries of the games\' own chapter ends inside it, back to back in story order, '
+              'the chapter\'s card with "End" and its jingle, both forces healed, one save from the bank the switch enters; '
+              'then the next chapter\'s card after the switch emblem. The games\' own chapter ends inside a chapter show nothing '
+              '(their flags still set); decomp/include/sync_chapters.h.', '']
     for s in t['switches']:
         to = 'any scene' if s['to'] == ANY else f'{s["to"]}' + (f'.{s["entry"]}' if s['entry'] is not None else '')
         at = s['at']
@@ -814,6 +890,11 @@ def write_md(t, path):
             tgt = f'{s["into"]} resumes at scene {at[0]}' + (f' entry {at[1]}' if at[1] is not None else '')
         L.append(f'## {s["seq"] + 1}. {s["out"]} -> {s["into"]}: {s["key"] if s["key"].startswith("(") else s["handover"]}')
         L.append('')
+        for c in t.get('chapters', []):
+            if c['end'] == s['seq']: L.append(f'- **Chapter {c["n"]} ends here** (its end plays at this switch).')
+            if c['start'] == s['seq']: L.append(f'- **Chapter {c["n"]} "{c["title"]}" starts after it** (its card after the emblem).')
+        if s['seq'] == 0 and t.get('chapters'):
+            L.append(f'- (Chapter 1 "{t["chapters"][0]["title"]}" started at the cut\'s start: its card before S2\'s intro.)')
         if s['steps']: L.append(f'- The stretch before it (the chrono\'s steps): {", ".join(s["steps"])}.')
         for n in s['notes']: L.append(f'- Chrono note: {n}')
         L.append(f'- **Switch:** {s["out"]} {s["frm"]} -> {to}; then {tgt}.' +
@@ -898,8 +979,30 @@ def write_cuts(t, path):
           f'#define SYNC_FALL_S2_ENTRY    {r["hold"][1]:3d}']
     if (r['hold'][0], r['hold'][1]) != tuple(t['switches'][r['first']]['at']):
         sys.exit(f'switch_table: the retry\'s hold {r["hold"]} is not the first cut\'s entry into {r["out"]} {t["switches"][r["first"]]["at"]}')
+    if t.get('chapters'):                                # (16 Dec 2026) the chapters (decomp/include/sync_chapters.h)
+        L += ['/* (16 Dec 2026) the Synchronology\'s chapters (the owner\'s 15 Dec order): chapter n ends at switch SYNC_CHAPTER_END_n',
+              ' * (its done index); chapter n + 1\'s start card waits in done bit SYNC_CHAPTER_PEND + n - 1 (n = 1-3), past the table\'s */',
+              f'#define SYNC_CHAPTERS         {len(t["chapters"]):3d}']
+        for c in t['chapters']:
+            s = t['switches'][c['end']]
+            L.append(f'#define SYNC_CHAPTER_END_{c["n"]}    {c["end"]:3d}   /* switch {c["end"] + 1}: {s["out"]} {s["frm"]} -> '
+                     f'{"any" if s["to"] == ANY else s["to"]}, into {s["into"]} */')
+        L.append(f'#define SYNC_CHAPTER_PEND     {CHAPTER_PEND_BIT:3d}')
     L += ['#endif', '']
     open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(L))
+
+
+def after_prev(rp, path):
+    """(16 Dec 2026, SYC4 "A)": "The 13 Dec order unchanged after Battle 14") the table's rows, then the 13 Dec table's
+    (REPLAN_PREV_TSV) after the step the table ends with (the same step there, matched by its text, Join Lvl, Force Limit and
+    Time); the table as it is when it ends with the 13 Dec table's last step or names REPLAN_PREV_TSV itself"""
+    if os.path.normcase(os.path.abspath(path)) == os.path.normcase(os.path.abspath(REPLAN_PREV_TSV)): return rp
+    prev = read_replan(REPLAN_PREV_TSV)
+    last = [x for x in rp if x['type'] != 'Chapter'][-1]
+    key = lambda x: (x['type'], x['text'], x.get('join'), x.get('limit'), x.get('time'))
+    at = [i for i, x in enumerate(prev) if key(x) == key(last)]
+    if len(at) != 1: sys.exit(f'switch_table: the table\'s last row ({last["text"]}) is not once in {REPLAN_PREV_TSV}')
+    return rp + [dict(x, r=x['r'].replace('replan row', 'replan (13 Dec) row')) for x in prev[at[0] + 1:]]
 
 
 def main():
@@ -909,11 +1012,10 @@ def main():
     ap.add_argument('--replan', default=REPLAN_TSV, help='the opening\'s replan (TSV)')
     ap.add_argument('--chrono-opening', action='store_true', help='the chrono sheet\'s own opening (the table of 23-25 Nov)')
     a = ap.parse_args()
-    rp = None if a.chrono_opening else read_replan(a.replan)
+    rp = None if a.chrono_opening else after_prev(read_replan(a.replan), a.replan)
     t = build(read_book(a.book), rp)
     if rp:
         t['replan'] = os.path.relpath(a.replan, WORK).replace(os.sep, '/')
-        t['banners'] = [x['banner'] for x in rp if x['type'] == 'Note' and x.get('banner')]
     write_json(t, a.json)
     write_md(t, a.md)
     if not a.chrono_opening: write_cuts(t, a.cuts)
