@@ -167,7 +167,10 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(rc_cb_end)                /* 23: s1st_load_cb: the stream's key, the read marked to be kept */ \
     X(rc_flush)                 /* 24: s1st_load_flush */ \
     X(rc_drop)                  /* 25: s1st_load_drop */ \
-    X(rc_vdrop)                 /* 26: s1st_load_cb with SCENE_REREAD_SKIP: a read-ahead not started */
+    X(rc_vdrop)                 /* 26: s1st_load_cb with SCENE_REREAD_SKIP: a read-ahead not started */ \
+    X(wx_cart_set)              /* 27-29 (snow7, 17 Dec 2026): Changing Weather's code (weather.h WX_CART; stubs without it): 27 the roll and the indoor mark (X039's x039_weather is the hook) */ \
+    X(wx_cart_resist)           /* 28: the weather's resistance change (X013's x013_wx_resist is the hook) */ \
+    X(wx_snow_cell)             /* 29: whether a unit's map cell shows snow, the snow ground's list included (X013's x013_snow_target calls it) */
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };

@@ -624,7 +624,9 @@
  * changes every unit's resistances (storm: fire and ice -15; rain: fire +15, spark and ice -10; X013 x013_wx_resist, the spell
  * and special power formulas), lets snow weather turn on Snow Freeze's check (cells with snow textures only) and starts the
  * combat snowfall on any map in snow. In the all-in-one (16 Dec 2026, snow6: snow_ground.h, SNOW_GROUND) snow weather also loads each
- * outdoor map's snow twin, and Snow Freeze then counts every cell whose texture is at least half snow (SN2 A). In no preset */
+ * outdoor map's snow twin, and Snow Freeze then counts every cell whose texture is at least half snow (SN2 A). (17 Dec 2026, snow7) With
+ * the cartridge code block in the build (OPT_CART_CODE: the builder brings it with this item in the Definitive, catalog "cart_in"), X039's
+ * and X013's code for it is the block's (weather.h WX_CART). In no preset */
 #ifndef OPT_CHANGING_WEATHER
 #define OPT_CHANGING_WEATHER 0
 #endif

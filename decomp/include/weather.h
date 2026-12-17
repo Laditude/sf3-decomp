@@ -36,6 +36,30 @@
 #define WX_RAIN_ICE     (-10)
 
 #define WX_AT_SET       0x060C6204              /* X039's x039_weather (tools/decomp/x039_map.json holds it) */
+
+/* WX_CART (17 Dec 2026, snow7; the lead's G1 A under the owner's 10 Dec rule: a Tweak's code goes into the cartridge code block when
+ * its module is full): with the cartridge code block in the build (OPT_CART_CODE: the builder brings it with Changing Weather in the
+ * Definitive all-in-one, catalog "cart_in"), the bodies of X039's x039_weather (wx_set), X013's x013_wx_resist and the cell part of
+ * X013's x013_snow_target with x013_snow_tex (the snow ground's list, snow_ground.h snow_tex_of) are the block's (cart_code.c, table
+ * entries 27-29: wx_cart_set, wx_cart_resist, wx_snow_cell); X039 and X013 keep hooks that call them. Every caller runs after x002_main's
+ * CART_CODE_LOAD, and a build with OPT_CART_CODE goes back to the system menu without the 4 MB cartridge (1st.c CART_ONLY_USERS), so
+ * the hooks call the block without a test. Off (no code block, or the PC), the code stays in its modules as before */
+#if OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)
+#define WX_CART         1
+#else
+#define WX_CART         0
+#endif
+
+/* the weather's change to a resistance to element e (1 fire, 2 ice, 3 spark) in percent: the cartridge block's wx_cart_resist (WX_CART).
+ * The same statements as X013's x013_wx_resist, which keeps its own copy: inlined from here it compiled 4 bytes shorter, which would
+ * change X013's object in every build without the block */
+static inline __attribute__((always_inline, unused)) s32 wx_resist_of(s32 e)
+{
+    s32 w = WX_NOW;
+    if (w == WX_STORM) return (u32)(e - 1) < 2 ? WX_STORM_FIRE : 0;
+    if (w != WX_RAIN) return 0;
+    return e == 1 ? WX_RAIN_FIRE : e == 2 ? WX_RAIN_ICE : e == 3 ? WX_RAIN_SPARK : 0;
+}
 #ifdef WX_DEFINE_SET
 /* (X002's x002_weather on the PC, X039's x039_weather on the Saturn.) at 1: a battle's load. Else the row of the
  * scene that ended, the next one's being SCENE_ROW's: the roll, once a battle is over and the next scene is no battle: one random number of 0-9 (1ST 0x060137BC), 0-6 clear, 7 rain, 8 storm, 9 snow, into the weather bits of event flag byte 0x3E;
