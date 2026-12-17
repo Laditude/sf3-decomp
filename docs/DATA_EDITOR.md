@@ -128,6 +128,12 @@ step's order (`recipes.shop_sets`, the environment variable `SF3_SHOP_SETS`):
 - With no set ticked, or an empty set, the build is the same bytes; tests `tools/builder/test_table_pass.py` (SYNTHETIC
   map on S3's X002, a moved table, the refusals) and real builds (below).
 - The build record lists the sets' table files (`table_sets`: name, SHA-1 per file).
+- Real builds (17 Dec 2026, the owner's path: `build.py definitive --developer`, no `--force`; jobq ded1_main, ded1_empty,
+  ded1_set; script and images in `P:\Projects\Modding - SF3 Project\WorkingFiles\editors\build_test`): main 527414d4
+  with no set against this branch with an empty set ticked: all 4,220 files the same, both track files the same bytes.
+  With a set (item 0x004 price 220, row 0x12C price 77, S1's Weapons 1 with 0x005 added) against main: only X002 (its
+  three copies, 2 bytes each: 0x0602D5AD and 0x0602D1DD, the two prices) and S1's `_S1X023.BIN` (decoded: only
+  Weapons 1 differs, 0x005 at its end; deals and rare items the same) differ.
 
 ## Files
 
