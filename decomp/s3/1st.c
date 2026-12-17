@@ -590,7 +590,7 @@ ORIG(0x06010844) void s1st_display_init(void)
     MEM32(0x060FFDBC) = 0x10000;
     s1st_A2A0(23);
     s1st_13814(-1);
-    s1st_E5EC(0, 8, WIDE_X1, 0xE7, 0x1000, WIDE_CX, 120);     /* 0x13F, 0xA0; OPT_WIDESCREEN_352 0x15F, 0xB0 */
+    s1st_E5EC(WIDE_WIN_X0, 8, WIDE_WIN_X1, 0xE7, 0x1000, WIDE_CX, 120);  /* 0, 0x13F, 0xA0; 352 0x15F, 0xB0; PC -pad, 319 + pad */
     s1st_CCD4(0, 8, WIDE_X1, 0xE7);
     if (WIDE_352)
         MEM16(0x060FFD84) = WIDE_SPAN_MAX - 2;              /* VDP2 W0's end (SGL's register image +0xC4): 638 -> 702 */

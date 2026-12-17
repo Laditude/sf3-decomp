@@ -2267,7 +2267,9 @@ ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
  * close count (+52) stepped (at 0 a closed one is marked +50 = 99 for freeing); the spans rebuilt when a window
  * moved (*0x0603C860 1, or 2 unless *0x060FFC13): each window without a kind, at its open or close stage's size, its
  * rectangle (turned: its four projected corners, the edges between them) merged in, the top and bottom lines 2 half
- * pixels in from the ends. The cursor's colour cycles (0x0603B484, 32 words) */
+ * pixels in from the ends. The cursor's colour cycles (0x0603B484, 32 words). The PC's widescreen (W1, widescreen.h): a
+ * span is held to -2 pad .. 640 + 2 pad (s16, half pixels from the 4:3 screen's left edge), so a corner box moved out by
+ * the pad keeps its shading; the renderer reads the table so */
 ORIG(0x06039F7C) void x003_task2(void)
 {
     s32 pt[12];
@@ -2293,7 +2295,7 @@ ORIG(0x06039F7C) void x003_task2(void)
     MEM32(0x0603C860) = 0;
     s1st_15620();
     for (k = 0; k <= 0xEF; k++)
-        MEM32(0x0603B6F0 + k * 4) = 0x02F00000;
+        MEM32(0x0603B6F0 + k * 4) = 0x02F00000 + ((2 * WIDE_PAD) << 16);   /* none: the start past the end (752; the PC + 2 pad) */
     for (k = 0, w = (u8 *)WINDOWS; k <= 11; k++, w += 56) {
         if (!MEM32(w + 4) || w[54] || MEMS16(w + 50) == 99)
             continue;
@@ -2346,12 +2348,12 @@ ORIG(0x06039F7C) void x003_task2(void)
                 y1 = 0;
             if (y1 > 240)
                 y1 = 240;
-            if (x0 < 0)
-                x0 = 0;
-            if (x0 > WIDE_SPAN_MAX)                         /* 640; OPT_WIDESCREEN_352 704 */
+            if (x0 < WIDE_SPAN_MIN)                         /* 0; the PC -2 pad (its corner boxes, W1) */
+                x0 = WIDE_SPAN_MIN;
+            if (x0 > WIDE_SPAN_MAX)                         /* 640; OPT_WIDESCREEN_352 704; the PC 640 + 2 pad */
                 x0 = WIDE_SPAN_MAX;
-            if (x1 < 0)
-                x1 = 0;
+            if (x1 < WIDE_SPAN_MIN)
+                x1 = WIDE_SPAN_MIN;
             if (x1 > WIDE_SPAN_MAX)
                 x1 = WIDE_SPAN_MAX;
             p = (u16 *)(0x0603B6F4 + y0 * 4);
@@ -2405,12 +2407,12 @@ ORIG(0x06039F7C) void x003_task2(void)
                 else
                     xr = pt[3] - s1st_div((pt[3] - pt[6]) * (line - pt[4]), pt[7] - pt[4]);
                 xr = (xr + WIDE_DX) * 2;
-                if (xl < 0)
-                    xl = 0;
+                if (xl < WIDE_SPAN_MIN)
+                    xl = WIDE_SPAN_MIN;
                 if (xl > WIDE_SPAN_MAX)
                     xl = WIDE_SPAN_MAX;
-                if (xr < 0)
-                    xr = 0;
+                if (xr < WIDE_SPAN_MIN)
+                    xr = WIDE_SPAN_MIN;
                 if (xr > WIDE_SPAN_MAX)
                     xr = WIDE_SPAN_MAX;
                 if ((s16)p[0] > xl)

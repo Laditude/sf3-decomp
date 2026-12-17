@@ -1,6 +1,7 @@
 /* X1MOVSEL.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): side bars (WIDE_BARS) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -264,6 +265,8 @@ ORIG(0x0605E418) void f_0605E418(void)
   iVar1 = 0;
   (*(volatile u8 *)0x060214D0) = 0;
   s1st_sound_cmd(0xfa);
+  WIDE_BARS(1);   /* the PC's widescreen (W2): the movie select's 320 x 224 VDP1 pictures (0x162, 0x164): black side bars (each
+                   * film's are mvp_play's, x002_opening sets them again; off: x002_main) */
   do {
     iVar1 = f_0605E1AC(iVar1);
     if (iVar1 == 0xb) {

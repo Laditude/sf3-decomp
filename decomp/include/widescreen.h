@@ -32,7 +32,25 @@
  * equal the original's). With 352 on, it decides WIDE_3D_ON (only (b)) and WIDE_2D_ON (never: the 2D is re-centred, not
  * narrowed), so any mix of the three switches is one of B, C, (a) or (b).
  *
- * PC (SF3PC compiles this C): its renderer is natively wide, so the WIDE_*_ON tests are 0 there whatever the switch. */
+ * PC (SF3PC compiles this C): its renderer is natively wide, so the WIDE_*_ON tests are 0 there whatever the switch.
+ *
+ * The PC's widescreen (W0 A, 16 Dec 2026; SF3PC's design Work/sf3pc/widescreen_places.md; the owner's W1-W3): SGL's window is
+ * widened on both sides to x -pad .. 319 + pad (WIDE_WIN_X0, WIDE_WIN_X1), y and the centre (160, 120: VDP1's local origin)
+ * unchanged, so the 3D gains width at the same vertical view (Hor+) and the 2D placed about the centre stays where it is. pad
+ * (WIDE_PAD) is the platform's run-time value sf3_pc_wide_pad (pc_sizes.h pc_wide_pad_now: 0 = 4:3, 53 = 16:9, 120 = 21:9); on
+ * the Saturn it is 0 and every macro below is the original's constant, so the Saturn's objects are unchanged. Every 3D cull
+ * that reads SGL's window words follows on its own (sgl_clip_test, sgl_clip_test_origin, the sphere test 0x06017104, which is
+ * SGL's assembly and reads GBR+0x78..+0x7E, sgl_cmd_quad, the slave's off-screen flags and sprite culls); the places that held
+ * 4:3 literals take the pad: the window calls (1ST s1st_display_init, X006 x006_map_init, X014 x014_scene, X044 x044_viewer,
+ * the scenes X1DAIDAI, X1HNEND2, S2's X1HNEND, PD's X1ILLUST), X006's view window at 16 blocks (x006_view_window), X014's
+ * rain and snow (x014_particle_new), the effects' full-screen polygons (WIDE_FX_X0, WIDE_FX_X1) and glows (the centre held
+ * within WIDE_FX_X0 .. WIDE_FX_X1, the quads' reach WIDE_FX_REACH), the corner boxes (W1: WIDE_LEFT, WIDE_RIGHT: X011's
+ * status and land effect windows, X015's combat HUD) with X003's shading spans behind them (WIDE_SPAN_MIN, WIDE_SPAN_MAX),
+ * and W2's flag (WIDE_BARS: sf3_pc_wide_bars, 1 while the picture is one that ends at the 4:3 edge, so the platform draws
+ * black side bars: the battle preparation screen, the switch emblem, PD's 640 x 448 illustrations; the title picture and the
+ * films (X002 x002_opening, X009 mvp_play), Gabriel's room (X1DREAM, PD's X1BTLPRE and X1F3BKUP), the epilogues (S3's and
+ * PD's X1EPILOG); cleared in X002 x002_main between scenes), and SGL's fit of far points (WIDE_FIT_LIM). VDP2's windows
+ * (sgl_window_a / _b, the s1st_CCD4 calls beside the window calls) are the renderer's and keep 0 .. WIDE_X1. */
 #ifndef WIDESCREEN_H
 #define WIDESCREEN_H
 
@@ -56,8 +74,47 @@
 #define WIDE_X1         (WIDE_W - 1)            /* the 3D window's right edge: 0x13F, 0x15F */
 #define WIDE_CX         (WIDE_W / 2)            /* the 3D's centre: 0xA0, 0xB0 (VDP1's local origin follows it) */
 #define WIDE_DX         (WIDE_W / 2 - 160)      /* screen x of the 2D placed for 320, re-centred: 0, 16 */
-#define WIDE_SPAN_MAX   (WIDE_W * 2)            /* the VDP2 window's end in half pixels: 640, 704 */
 #define WIDE_FB_ROW     (512 * 2 - WIDE_W * 2)  /* VDP1's frame-buffer store: the bytes of a row past the screen (x 320 or 352-511) */
 #define WIDE_FB_PAGE    (WIDE_FB_ROW * 256)     /* and of a page (256 rows): 0x18000, 0x14000 */
+
+/* ---- the PC's widescreen (W0 A; see above): every value is the Saturn's own with WIDE_PAD 0 ---- */
+#ifdef PLATFORM_PC
+#define WIDE_PAD        pc_wide_pad_now()       /* the dots added on each side: 0 (4:3), 53 (16:9), 120 (21:9) */
+extern u32 sf3_pc_wide_bars;                    /* W2: 1 while the picture ends at the 4:3 edge (black side bars), else 0 */
+#define WIDE_BARS(on)   ((void)(sf3_pc_wide_bars = (on)))
+#else
+#define WIDE_PAD        0
+#define WIDE_BARS(on)   ((void)0)
+#endif
+#define WIDE_WIN_X0     (-WIDE_PAD)             /* SGL's window (sgl_window_set): its left edge, 0; the PC -pad */
+#define WIDE_WIN_X1     (WIDE_X1 + WIDE_PAD)    /* and its right edge, 0x13F (0x15F at 352); the PC 319 + pad */
+#define WIDE_SPAN_MIN   (-2 * WIDE_PAD)         /* X003's shading spans (VDP2 line window, half pixels): the left end, 0 */
+#define WIDE_SPAN_MAX   (WIDE_W * 2 + 2 * WIDE_PAD)   /* the VDP2 window's end in half pixels: 640, 704; the PC 640 + 2 pad */
+#define WIDE_LEFT(x)    ((x) - WIDE_PAD)        /* W1: a corner box on the left (its centre x), moved to the wide screen's edge */
+#define WIDE_RIGHT(x)   ((x) + WIDE_PAD)        /* and on the right */
+/* the effects (EFFECT.BIN; VDP1 coordinates about the centre): a full-screen polygon's left and right x, -0xA0 and 0x9F; a
+ * glow's centre (a projected point) is held between them (x below WIDE_FX_X0 to WIDE_FX_X0, above WIDE_FX_X1 to WIDE_FX_X1 + 1,
+ * the original's 0xA0) */
+#define WIDE_FX_X0      (-0xA0 - WIDE_PAD)
+#define WIDE_FX_X1      (0x9F + WIDE_PAD)
+/* a glow's quads reach xo (-r or r) from its centre x: r = 0x140 (320) reaches both edges of the 4:3 screen from any centre
+ * on it; the PC's reach the wide edges, xo unchanged where it already does (the glow's look), else to that edge */
+#ifdef PLATFORM_PC
+static inline s32 wide_fx_reach(s32 x, s32 xo)
+{
+    s32 e = xo < 0 ? x + 0xA0 + WIDE_PAD : 0xA0 + WIDE_PAD - x;
+    if (xo < 0)
+        return -xo >= e ? xo : -e;
+    return xo >= e ? xo : e;
+}
+#define WIDE_FX_REACH(x, xo)    wide_fx_reach((x), (xo))
+#else
+#define WIDE_FX_REACH(x, xo)    (xo)
+#endif
+/* SGL's fit of a projected point flagged off-screen (sgl_slv_fit 0x06015C8C): pulled back along its ray from the centre to
+ * within +-0x200 dots, 3.2 times the 4:3 half width (160). A near polygon with a point past it gets bent edges, off the 4:3
+ * screen; the PC's wide view showed them (S1 battle 2's deck, 21:9). The PC's limit keeps the same 3.2 times its half width,
+ * 160 + pad (0x200 at pad 0, 681 at 53, 896 at 120) */
+#define WIDE_FIT_LIM    (0x200 + WIDE_PAD * 16 / 5)
 
 #endif

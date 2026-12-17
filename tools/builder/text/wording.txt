@@ -2690,6 +2690,11 @@ ui.config.row.out_scale.choice.1	Fit (4:3)
 ui.config.row.out_scale.choice.2	Stretch
 ui.config.row.out_scale.help	How the picture fills the window.
 ui.config.row.out_scale.label	Output Scaling
+ui.config.row.pc_shape.choice.0	4:3
+ui.config.row.pc_shape.choice.1	16:9
+ui.config.row.pc_shape.choice.2	21:9
+ui.config.row.pc_shape.help	The picture's shape. A wider shape shows more of the scene at each side; menus and text boxes stay in the middle.
+ui.config.row.pc_shape.label	Screen Shape
 ui.config.row.pd-start-promoted.help	Every character of the Premium Disc starts at the second promotion, level 10.
 ui.config.row.portrait_style.help	Portrait artwork used in menus.
 ui.config.row.preset.help	The preset chosen in the Link step sets every row's default here and the Mods page's ticks.

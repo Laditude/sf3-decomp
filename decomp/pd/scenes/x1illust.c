@@ -1,7 +1,7 @@
 /* X1ILLUST.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
-#include "widescreen.h"    /* OPT_WIDESCREEN_352: the window at 352 (WIDE_X1, WIDE_CX) */
+#include "widescreen.h"    /* the window: OPT_WIDESCREEN_352 at 352, the PC widened by its pad (WIDE_WIN_X0, WIDE_WIN_X1, WIDE_CX) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -467,6 +467,7 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
   f_0605E1B4(0);
   s1st_E5EC(0,8,0x27f,0x1b7,0x800,0x140,0xe0);
   s1st_CCD4(0x40,8,0x23f,0x1b7);
+  WIDE_BARS(1);   /* the PC's widescreen (W2): the illustration (640 x 448, its window 0x40-0x23F) at 4:3 with black side bars */
   s1st_CB28(1,0xc);
   s1st_DEC0(0x10000);
   s1st_A2A0(0);
@@ -525,8 +526,9 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
         f_0605E152(WIDE_MODE);
         FUN_0600e708();
         f_0605E1B4(1);
-        s1st_E5EC(0,8,WIDE_X1,0xe7,0x800,WIDE_CX,0x78);
+        s1st_E5EC(WIDE_WIN_X0,8,WIDE_WIN_X1,0xe7,0x800,WIDE_CX,0x78);
         s1st_CCD4(0,8,WIDE_X1,0xe7);
+        WIDE_BARS(0);
         s1st_CB28(5,0xc);
         s1st_CB28(1,0xc);
         f_0605E078(0x25e59e00);

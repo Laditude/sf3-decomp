@@ -32,6 +32,7 @@
 #include "bestiary_trackers.h"  /* the Bestiary Trackers' counters (bt_clear in a new game) */
 #endif
 #include "first_person.h"       /* fp_kind: the project's indoor battles (wx_set) */
+#include "widescreen.h"         /* the PC's widescreen (W2): the side bars cleared between scenes, set for the title picture */
 #define WX_DEFINE_SET 1
 #include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (wx_set) */
 #include "blacksmith.h"         /* OPT_BLACKSMITH: the Temper mark (x002_recompute) */
@@ -1591,6 +1592,7 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
     }
     *(s32 *)0x06036654 = 1;
     *(u8 *)0x060214D0 = 0;
+    WIDE_BARS(1);           /* (W2, the PC) LOGO.SPR, the title's 320 x 224 picture: black side bars (off at x002_main's next scene) */
     s1st_load_file(0x191, 0x25C30000);
     s1st_task_add(0x0602D1A8, 0x100);
     s1st_sound(39);
@@ -2083,6 +2085,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         entry = *(s16 *)(GS + 18);
         x002_scene_files(0);
         s1st_fade_wait();
+        WIDE_BARS(0);                               /* (W2, the PC) the screen is black: no side bars from the scene that ran */
         s1st_task_off();
         s1st_callbacks_reset();
         /* (OPT_SYNC_EMBLEM, sync_emblem.h) a move into another bank in the Synchronology's mode: the emblem of the force
