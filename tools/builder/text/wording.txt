@@ -2051,6 +2051,7 @@ msg.discs.unsupported.chd	Compressed .chd images can't be read yet. Turn it back
 msg.discs.unsupported.mdf	Use the .cue/.bin version of this disc.
 msg.discs.unsupported.zip	Unzip the disc image first.
 msg.discs.why_not.gs_9175	This is the Japanese Scenario 1. The builder uses the US release of Scenario 1 (MK-81383).
+msg.editors.no_free_port	The editors could not start: ports {first} to {last} are all in use by other programs.
 msg.editors.opened_name_in_your_browser	Opened {name} in your browser.
 msg.editors.starting_the_editor_name_opens_in	Starting the editor; {name} opens in your browser in a moment. Its window must stay open while you use it.
 msg.editors.starting_the_editors_this_takes_a	Starting the editors. This takes a few seconds.
@@ -2311,6 +2312,7 @@ template.standalone_output	SF3Sync {edition} Standalone ({scenario})
 template.standalone_summary	{scenario} alone on the rebuilt Scenario 3 engine, as the {edition} edition has it. Runs without the 4 MB cartridge.
 tool.audio.name	Audio editor
 tool.campaign.name	Campaign map
+tool.data.name	Data editor
 tool.importer.name	Character importer
 tool.maps.name	Maps
 tool.monsters.name	Monsters

@@ -121,6 +121,12 @@ function changed(id) {
 }
 
 // ------------------------------------------------------------------------------------------------ the window
+// (17 Dec 2026) a picture the tables' folder doesn't hold (the Builder's folders from the player's discs have no icons or
+// portraits) shows as an empty box, not a broken image
+document.addEventListener('error', e => {
+  const el = e.target;
+  if (el.tagName === 'IMG' && !el.classList.contains('noimg')) { el.classList.add('noimg'); el.removeAttribute('src'); }
+}, true);
 async function boot() {
   S.state = await api('/api/data/state');
   renderNav(); renderSets();
@@ -136,6 +142,8 @@ function renderNav() {
       h += `<div class="nt${t.built ? '' : ' later'}" data-tab="${t.table}" title="${t.built ? '' : 'Not built yet'}">${esc(t.label)}<span>${t.rows ?? ''}</span></div>`;
   }
   h += `<div class="ng">Editors</div>` + S.state.editors.map(e => `<div class="nt" data-page="${e.page}">${esc(e.label)}</div>`).join('');
+  if (S.state.source === 'builder')
+    h += `<div class="nsrc" title="${esc(S.state.merged || '')}">The tables the Builder made from your discs</div>`;
   $('#nav').innerHTML = h;
   markNav();
 }

@@ -168,3 +168,26 @@ step's order (`recipes.shop_sets`, the environment variable `SF3_SHOP_SETS`):
   Definitive of 16 Dec its figure equals the built X023's bytes for S1 (1,416), S2 (1,520) and S3 (1,520); it was 28 over
   for S1 and S2.
 - A set row with no cells is not read (any id); a stale row of a set's shop file is kept and counted when the set is saved.
+
+## On a player's install (17 Dec 2026, the lead: the data editor from the setup)
+
+- **Its tables.** The editor server's Work folder (`--work`, the developer's `P:\...\Work`) when it has the merged tables, as
+  before. Otherwise the newest folder the builder made from the player's discs, `<builder data folder>\from_disc\<key>`
+  (`tools/builder/workdisc.py`; a build or the setup's ports step makes it), with its `.done` and `data\merged`. It is looked
+  for again at each request, so a build made while the editor is open is picked up. With neither, a table says: "No tables
+  yet. The data editor shows the tables the Builder makes from your discs: link your discs in the Builder and make a build
+  once, then reload this page." The page's list names the source when it is the builder's ("The tables the Builder made
+  from your discs").
+- **Pictures.** Those folders hold no item icons or portraits (`tools/data/icons.py` and `portraits.py` are not among the
+  builder's steps): the page shows empty boxes in their place. Names, values and all edits work the same.
+- **Its edit sets** go in the builder's data folder (`SF3SYNC_BUILDER_DATA`, inherited from the builder), where the Mods step
+  lists them. The Mods step shows a new set after the builder's page is reloaded (it reads the catalog with its state).
+- **Starting it from the builder** (`tools/builder/launch.py`, tool `data`, page `/editors`): the editors program gets the
+  builder's Work folder (`--work`, empty on a player's install) and a port of 8723 to 8729. An editors program already
+  running is opened only when its `/api/data/who` names the same builder data folder; otherwise the first free port is
+  used. So the developer's own editors (8723, the developer's data folder) and a setup's builder on the same machine don't
+  open each other's. The builder's UI has no button for it yet (proposed to the lead, 17 Dec).
+- Test: `tools/builder/test_data_source.py`. Checked by hand on 17 Dec with R7's setup Python (`python\python.exe` of
+  SF3PC-setup-45ce796a-89c0986), `--work ""` and a builder data folder holding only a from-disc folder: the Items table
+  (318 rows), a price edit and a shop list saved into `<data folder>\mods\player-test`, icons as empty boxes; the launcher
+  found that editors program on 8727 and the developer's builder took 8723.

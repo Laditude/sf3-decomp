@@ -134,3 +134,4 @@ td.grip { cursor: grab; color: var(--dim); width: 14px; }
 .col { flex: 1; min-width: 0; }
 .bar i.over { background: var(--red); }
 .lim > span:first-child { width: 90px; }
+#nav .nsrc { margin: 12px 10px 4px; font-size: 11px; opacity: .7; }

@@ -9,13 +9,15 @@ An edit set is a player mod (docs/BUILDER_MODS.md, format 2) in the builder's da
     <DATA_DIR>/mods/<set>/tables/shop_inventories.csv   the shop lists in the Extended shop lists' terms (scenario, shop,
                                                    the Definitive's item ids: tools/data/shop_inventory.py); action 'replaces'
 
-so the builder's Mods step lists it ("Yours") and the build record names it as it names any mod. Applying it in a build
-(the override rows after data/overrides through merge.apply_overrides; the shop lists through shop_inventory after the
-shop inventories workbook) is proposed to the lead and not built yet (docs/DATA_EDITOR.md "Builds"). The set the editor
-works on is <DATA_DIR>/editor.json.
+so the builder's Mods step lists it ("Yours") and the build record names it as it names any mod; a build applies it
+when it is ticked (docs/DATA_EDITOR.md "Builds"). The set the editor works on is <DATA_DIR>/editor.json.
 
-The values shown are the merged tables (Work/data/merged: the discs' tables with data/overrides applied); a set's cells are
+The values shown are the merged tables (data/merged: the discs' tables with data/overrides applied); a set's cells are
 on top of them. An edit changes every scenario (Q4 A); a scenario's own value is the column <column>@<disc>.
+Which merged tables (17 Dec 2026, the lead: the data editor from the setup): the editor server's Work folder's (--work,
+the developer's P:/.../Work) when it has them; else the newest folder the builder made from the player's discs
+(<DATA_DIR>/from_disc/<key>, tools/builder/workdisc.py), looked for again at each request (a build may make one while
+the editor is open). Those folders hold no item icons or portraits: the page shows empty boxes in their place.
 """
 import os, sys, json, re, time, shutil, threading, importlib.util, builtins
 
@@ -143,15 +145,47 @@ def _merge():
     return data_module('merge')                     # imports every table's module: only when a table is opened
 
 
+def has_tables(work):
+    return bool(work) and os.path.isfile(os.path.join(work, 'data', 'merged', 'items.csv'))
+
+
+def builder_tables():
+    """(17 Dec 2026) the newest work folder the builder made from the player's discs whose merged tables are there
+    (<DATA_DIR>/from_disc/<key> with its .done, which each build touches at its start: workdisc.prepare), or None"""
+    root = os.path.join(app_paths.DATA_DIR, 'from_disc')
+    try: names = os.listdir(root)
+    except OSError: return None
+    best = None
+    for n in names:
+        d = os.path.join(root, n)
+        try: t = os.path.getmtime(os.path.join(d, '.done'))
+        except OSError: continue
+        if has_tables(d) and (best is None or t > best[0]): best = (t, d)
+    return best and best[1]
+
+
 class Data:
     def __init__(self, work):
-        self.work = work
+        self.given = work                   # the editor server's Work folder (--work)
         self.lock = threading.Lock()
         self._cache = {}
 
     # ---------------------------------------------------------------------------------------------------- paths
     @property
-    def merged_dir(self): return os.path.join(self.work, 'data', 'merged')
+    def work(self):
+        """the folder whose data/merged the editor shows: the server's Work folder when it has the merged tables, else the
+        builder's newest one made from the player's discs (builder_tables), else None"""
+        if has_tables(self.given): return self.given
+        return builder_tables()
+
+    @property
+    def source(self):
+        return 'work' if has_tables(self.given) else 'builder' if builder_tables() else None
+
+    @property
+    def merged_dir(self):
+        w = self.work
+        return os.path.join(w, 'data', 'merged') if w else None
 
     @property
     def mods_dir(self): return app_paths.USER_MODS
@@ -162,13 +196,17 @@ class Data:
 
     # --------------------------------------------------------------------------------------------- the tables
     def merged(self, name):
-        p = os.path.join(self.merged_dir, name + '.csv')
+        d = self.merged_dir
+        if not d:
+            raise ValueError('No tables yet. The data editor shows the tables the Builder makes from your discs: link your '
+                             'discs in the Builder and make a build once, then reload this page.')
+        p = os.path.join(d, name + '.csv')
         if not os.path.isfile(p): raise ValueError(f'no merged table {name} (run tools/data/extract.py)')
         st = os.stat(p).st_mtime
         c = self._cache.get(name)
-        if not c or c[0] != st:
+        if not c or c[0] != (p, st):
             head, rows = read_csv(p)
-            c = self._cache[name] = (st, head, rows)
+            c = self._cache[name] = ((p, st), head, rows)
         return c[1], c[2]
 
     def count(self, name):
@@ -635,7 +673,12 @@ class Data:
         tabs = [dict(table=t, label=l, group=g, rows=self.count(t), built=t in BUILT, later=LATER.get(t))
                 for t, l, g in TABS]
         return dict(tabs=tabs, editors=[dict(label=l, page=p) for l, p in EDITORS], sets=self.sets(),
-                    current=self.current(), data_dir=app_paths.DATA_DIR, merged=self.merged_dir)
+                    current=self.current(), data_dir=app_paths.DATA_DIR, merged=self.merged_dir, source=self.source)
+
+    def who(self):
+        """(17 Dec 2026) which builder data folder this editor server works for: the builder's launcher (tools/builder/
+        launch.py) opens a running server only when it is its own"""
+        return dict(data_dir=app_paths.DATA_DIR, given=self.given)
 
 
 def icon_url(ref):
@@ -658,6 +701,7 @@ def routes_post(handler, p, b, data):
 
 def _routes_get(handler, p, q, data):
     if p == '/api/data/state': handler.send(200, data.state()); return True
+    if p == '/api/data/who': handler.send(200, data.who()); return True
     m = re.fullmatch(r'/api/data/table/([a-z_0-9]+)', p)
     if m:
         try: handler.send(200, data.table(m.group(1), (q.get('set') or [None])[0]))
@@ -665,10 +709,10 @@ def _routes_get(handler, p, q, data):
         return True
     m = re.fullmatch(r'/api/data/icon/(S1|S2|S3|PD)/([A-Z0-9_]+)/(\d+)', p)
     if m:
-        handler.file(os.path.join(data.work, 'data', m.group(1), 'icons', 'icons', f'{m.group(2)}_{m.group(3)}.png')); return True
+        handler.file(os.path.join(data.work or HERE, 'data', m.group(1), 'icons', 'icons', f'{m.group(2)}_{m.group(3)}.png')); return True
     m = re.fullmatch(r'/api/data/face/(FACE64[A-Z])/(\d+)', p)
     if m:
-        handler.file(os.path.join(data.work, 'data', 'S3', 'portraits', 'face64', f'{m.group(1)}_{m.group(2)}.png')); return True
+        handler.file(os.path.join(data.work or HERE, 'data', 'S3', 'portraits', 'face64', f'{m.group(1)}_{m.group(2)}.png')); return True
     return False
 
 

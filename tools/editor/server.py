@@ -2203,7 +2203,7 @@ def main():
         threading.Thread(target=Server6(('::1', a.port), Handler).serve_forever, daemon=True).start()
     except OSError:
         pass
-    print(f'SF3Sync scene editor: {url}  (keep this window open; Ctrl+C or closing it stops the editor)')
+    print(f'SF3Sync editors: {url}  (keep this window open; Ctrl+C or closing it stops the editors)')
     if not a.no_browser: threading.Timer(0.8, webbrowser.open, (f'http://127.0.0.1:{a.port}' + ('/editors' if a.index else ''),)).start()
     srv.serve_forever()
 
