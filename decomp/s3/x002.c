@@ -21,6 +21,7 @@
 #include "title_wait.h"        /* PLATFORM_PC: the title music's end as long as on the discs (x002_title_out) */
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the screen armed (x002_main: BPREP_ARMED), a joiner marked (BPREP_JOINED) */
 #include "sync_emblem.h"       /* OPT_SYNC_EMBLEM: the Synchronology's switch emblem (x002_main, after a switch) */
+#include "sync_chapters.h"     /* BANK_SYNC: the Synchronology's chapter ends and cards (x002_main, after a switch) */
 #include "hq_sell.h"           /* OPT_HQ_SELL: the pending sales paid at a scene change (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
@@ -1901,6 +1902,7 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 #define SCENE_RUN        CALLF(0x06054500, s32, (s32))   /* X008 (rooms, the entry) / X007 (battles, 0): the scene
                                                             run to its end; the exit taken, 9999 ends the loop */
 #define s1st_fade_wait   CALLF(FN1ST(0x06014090), void, (void))
+
 /* (OPT_BATTLE_PREP: whether a battle's screen is read, and the overlay's load and call, are X007's since 13 Dec 2026:
  * x007_battle, after the battle's opening) */
 
@@ -2080,6 +2082,9 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         }
         /* the cut's moves and portals; after a switch the module set is loaded again (the bank's builds) */
         u32 was = BANK_ACTIVE;                      /* (the switch emblem: the bank before the move) */
+#if SYNC_CH_ON
+        u32 chd = SYNC_CH_DONE();                   /* (the chapters: their ends' switches done before the move) */
+#endif
         if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && bank_scene_request() > 1) set = -1;
         row = SCENE_ROW;
         entry = *(s16 *)(GS + 18);
@@ -2091,11 +2096,27 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
          * switched to, its overlay over the field's overlay slot (both module sets are read again below: set -1). Not at
          * the cut's start (switch 0 not done yet: Medion on the pier) nor at the meeting's switch (S1's X1SARA3 marked
          * SYNC_CUT_S1_MEETING; S2's bank_cut_in clears it after this): the owner, 14 Dec 2026, P16 (reverses EM5 A) */
+#if SYNC_CH_ON
+        /* (16 Dec 2026, sycl; sync_chapters.h) the Synchronology's screens, in the emblem's overlay: the chapter end the
+         * switch just made (its done bit turned on by bank_scene_request: the summaries, the card with "End" and its jingle,
+         * both forces healed, the save offer), the emblem (as below), then chapter 1's card at the cut's start (the portal
+         * into S2's new game) or a waiting card (after its chapter's end, or as a game saved there loads) */
+        if (EMBLEM_FILE && bank_sync_on()) {        /* (bank_cut_next(0) below: switch 0 not done, the mode tested here) */
+            u32 b = BANK_ACTIVE, a = b == was ? 0 : !BANK_DONE_BIT(0) ? EMB_SYNC_FIRST
+                                     : OPT(SYNC_EMBLEM) && !bank_cut_due(SYNC_CUT_S1_MEETING) ? EMB_SYNC_EMBLEM : 0;
+            chd = SYNC_CH_DONE() & ~chd;
+            if (a || chd || SYNC_CH_PEND) {
+                CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))(EMBLEM_FILE, EMBLEM_BASE, 0, EMBLEM_CODE_BYTES);
+                EMBLEM_ENTRY(a | b, chd, &SYNC_CH_PEND);
+            }
+        }
+#else
         if (OPT(SYNC_EMBLEM) && EMBLEM_FILE && BANK_ACTIVE != was && bank_sync_on()
             && !bank_cut_next(0) && !bank_cut_due(SYNC_CUT_S1_MEETING)) {
             CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))(EMBLEM_FILE, EMBLEM_BASE, 0, EMBLEM_CODE_BYTES);
-            EMBLEM_ENTRY(BANK_ACTIVE);
+            EMBLEM_ENTRY(BANK_ACTIVE, 0, 0);
         }
+#endif
         GS[0x103] = *(s16 *)(row + 12);
         x002_area(*(s16 *)(GS + 16), x002_flag_stub(0x109));
         x002_front_row();

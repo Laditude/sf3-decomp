@@ -150,7 +150,11 @@
  * mark's content byte has bit 1 (value 2). The mark's format word SU_FORMAT is unchanged: a block is {id, version, size}, and a reader that
  * does not know an id steps over it by its size (the format version note, docs/SAVE_FORMAT.md 11.1) */
 #define SU_BLK_BT       5
-#if OPT_BESTIARY_TRACKERS
+/* (16 Dec 2026, sm1, the owner's BT1 "Make trackers PC exclusive for now, so where ever works"; PC Native's option B, the lead's choice)
+ * the PC (PLATFORM_PC) leaves the block out of the game save: X032's C runs at the Saturn addresses there, and the file with it (26,278
+ * bytes in the all-in-one) would overrun its buffer as on the Saturn. The PC's save stays the size without the Trackers (a Saturn
+ * image's file still) and the counters go in the .sf3sav container's wide key (SF3PC's savewide, a "bt_records" row) */
+#if OPT_BESTIARY_TRACKERS && !defined(PLATFORM_PC)
 #define SU_BT_BYTES     BT_DATA
 #define SU_BT_BLOCK     (4 + SU_BT_BYTES)
 #define SU_CONTENT_BT   2
@@ -455,8 +459,9 @@ static inline __attribute__((always_inline)) void su_skill_body(u8 *buf, s32 op)
         }
 }
 
-#if OPT_BESTIARY_TRACKERS                               /* (ag2b, the R7 merge: bestiary_trackers.h is included with the switch only, so
-                                                         * the body is too; X039's HELPER su_bt has the same condition) */
+#if OPT_BESTIARY_TRACKERS && !defined(PLATFORM_PC)     /* (ag2b, the R7 merge: bestiary_trackers.h is included with the switch only, so
+                                                         * the body is too; X039's HELPER su_bt has the same condition. Not on the PC,
+                                                         * whose save has no block: BT1, above) */
 /* su_bt (Bestiary Trackers): OP 1 the cartridge's counters into the file's block, after the others (a save; zeros without the cartridge).
  * OP 0 (a Continue or a carry-over, before the records unpack over the blocks): the file's block (found among them by id and size) into the
  * state, or the state cleared when the file has none (an older game, an original file, a build without the Trackers) */
@@ -502,8 +507,8 @@ static inline __attribute__((always_inline)) void su_place_out_body(u32 w, const
 
 /* su_place: the save's scene's place name at SU_PLACE_AT (24 Nov 2026; round 19: "each scenarios own place names must
  * show correctly"): in S1's and S2's banks their own (the block their X033 build carries: the translated discs' text S1
- * 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG + scene: S3's 0x20A, the PD Standalone's 0x20B; every
- * text bank holds S3's), as ASCII */
+ * 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG + scene: S3's 0x20A, the PD Standalone's 0x20B; S3's
+ * text banks hold S3's), as ASCII */
 static inline __attribute__((always_inline)) void su_place_body(u8 *buf)
 {
     u8 *p = buf + SU_PLACE_AT;

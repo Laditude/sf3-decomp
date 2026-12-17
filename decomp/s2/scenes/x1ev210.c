@@ -915,12 +915,18 @@ chapter_end:
   x002_flag_set(0x113);
   x002_flag_set(0x10f);
   s1st_sound_cmd(0xfb);
+  /* (16 Dec 2026, sycl) the Synchronology's chapter 4 end (the owner's SYC4 "A)": "the new Chapter 4 End takes the place of both
+   * games' own ends there (heal both, one save as Medion)"; SYC2 "B)"): S2's chapter 2 end shows nothing here (no summary, card
+   * or jingle, so no flag 0x119); its flags (0x859) are set as before. The chapter 4 end plays at switch 30, before this scene
+   * comes back (sync_chapters.h): its summaries, card, jingle, both forces healed and the save as Medion */
+  if (!bank_sync_on()) {
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   x003_msg_window(0x9d8,0xa0,100,0x101);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   f_060610CC(2,1);
+  }
   (*(volatile u16 *)0x060FFDA0) = 0x2024;
   x002_flag_clear(0x113);
   x002_flag_clear(0x10f);

@@ -123,6 +123,150 @@ game.options.cursor.help	Automatic Cursor Speed
 game.options.cursor.label	Auto Cursor
 game.options.cursor.value.0	Normal
 game.options.cursor.value.1	Fast
+game.options.dc_agi.help	Enemy agility (Custom only).
+game.options.dc_agi.label	Agility
+game.options.dc_agi.value.0	-50%
+game.options.dc_agi.value.1	-40%
+game.options.dc_agi.value.10	+50%
+game.options.dc_agi.value.11	+60%
+game.options.dc_agi.value.12	+70%
+game.options.dc_agi.value.13	+80%
+game.options.dc_agi.value.14	+90%
+game.options.dc_agi.value.15	+100%
+game.options.dc_agi.value.2	-30%
+game.options.dc_agi.value.3	-20%
+game.options.dc_agi.value.4	-10%
+game.options.dc_agi.value.5	0%
+game.options.dc_agi.value.6	+10%
+game.options.dc_agi.value.7	+20%
+game.options.dc_agi.value.8	+30%
+game.options.dc_agi.value.9	+40%
+game.options.dc_ai.help	Enemy AI. Custom: rows below.
+game.options.dc_ai.label	AI
+game.options.dc_ai.value.0	Standard
+game.options.dc_ai.value.1	Hard
+game.options.dc_ai.value.2	Hardest
+game.options.dc_ai.value.3	Insane
+game.options.dc_ai.value.4	Custom
+game.options.dc_all.help	HP, MP, Atk, Def, Agi by 10%.
+game.options.dc_all.label	All Stats
+game.options.dc_all.value.0	-10%
+game.options.dc_all.value.1	Left/Right
+game.options.dc_all.value.2	+10%
+game.options.dc_atk.help	Enemy attack (Custom only).
+game.options.dc_atk.label	Attack
+game.options.dc_atk.value.0	-50%
+game.options.dc_atk.value.1	-40%
+game.options.dc_atk.value.10	+50%
+game.options.dc_atk.value.11	+60%
+game.options.dc_atk.value.12	+70%
+game.options.dc_atk.value.13	+80%
+game.options.dc_atk.value.14	+90%
+game.options.dc_atk.value.15	+100%
+game.options.dc_atk.value.2	-30%
+game.options.dc_atk.value.3	-20%
+game.options.dc_atk.value.4	-10%
+game.options.dc_atk.value.5	0%
+game.options.dc_atk.value.6	+10%
+game.options.dc_atk.value.7	+20%
+game.options.dc_atk.value.8	+30%
+game.options.dc_atk.value.9	+40%
+game.options.dc_def.help	Enemy defence (Custom only).
+game.options.dc_def.label	Defence
+game.options.dc_def.value.0	-50%
+game.options.dc_def.value.1	-40%
+game.options.dc_def.value.10	+50%
+game.options.dc_def.value.11	+60%
+game.options.dc_def.value.12	+70%
+game.options.dc_def.value.13	+80%
+game.options.dc_def.value.14	+90%
+game.options.dc_def.value.15	+100%
+game.options.dc_def.value.2	-30%
+game.options.dc_def.value.3	-20%
+game.options.dc_def.value.4	-10%
+game.options.dc_def.value.5	0%
+game.options.dc_def.value.6	+10%
+game.options.dc_def.value.7	+20%
+game.options.dc_def.value.8	+30%
+game.options.dc_def.value.9	+40%
+game.options.dc_hp.help	Enemy max HP (Custom only).
+game.options.dc_hp.label	HP
+game.options.dc_hp.value.0	-50%
+game.options.dc_hp.value.1	-40%
+game.options.dc_hp.value.10	+50%
+game.options.dc_hp.value.11	+60%
+game.options.dc_hp.value.12	+70%
+game.options.dc_hp.value.13	+80%
+game.options.dc_hp.value.14	+90%
+game.options.dc_hp.value.15	+100%
+game.options.dc_hp.value.2	-30%
+game.options.dc_hp.value.3	-20%
+game.options.dc_hp.value.4	-10%
+game.options.dc_hp.value.5	0%
+game.options.dc_hp.value.6	+10%
+game.options.dc_hp.value.7	+20%
+game.options.dc_hp.value.8	+30%
+game.options.dc_hp.value.9	+40%
+game.options.dc_hpreg.help	Enemy HP/turn (Custom only).
+game.options.dc_hpreg.label	HP Regen
+game.options.dc_hpreg.value.0	0
+game.options.dc_hpreg.value.1	+1
+game.options.dc_hpreg.value.2	+2
+game.options.dc_hpreg.value.3	+3
+game.options.dc_hpreg.value.4	+4
+game.options.dc_hpreg.value.5	+5
+game.options.dc_luck.help	Enemy luck (Custom only).
+game.options.dc_luck.label	Luck
+game.options.dc_luck.value.0	-5
+game.options.dc_luck.value.1	-4
+game.options.dc_luck.value.10	+5
+game.options.dc_luck.value.2	-3
+game.options.dc_luck.value.3	-2
+game.options.dc_luck.value.4	-1
+game.options.dc_luck.value.5	0
+game.options.dc_luck.value.6	+1
+game.options.dc_luck.value.7	+2
+game.options.dc_luck.value.8	+3
+game.options.dc_luck.value.9	+4
+game.options.dc_move.help	Enemy move (Custom only).
+game.options.dc_move.label	Move
+game.options.dc_move.value.0	-5
+game.options.dc_move.value.1	-4
+game.options.dc_move.value.10	+5
+game.options.dc_move.value.2	-3
+game.options.dc_move.value.3	-2
+game.options.dc_move.value.4	-1
+game.options.dc_move.value.5	0
+game.options.dc_move.value.6	+1
+game.options.dc_move.value.7	+2
+game.options.dc_move.value.8	+3
+game.options.dc_move.value.9	+4
+game.options.dc_mp.help	Enemy max MP (Custom only).
+game.options.dc_mp.label	MP
+game.options.dc_mp.value.0	-50%
+game.options.dc_mp.value.1	-40%
+game.options.dc_mp.value.10	+50%
+game.options.dc_mp.value.11	+60%
+game.options.dc_mp.value.12	+70%
+game.options.dc_mp.value.13	+80%
+game.options.dc_mp.value.14	+90%
+game.options.dc_mp.value.15	+100%
+game.options.dc_mp.value.2	-30%
+game.options.dc_mp.value.3	-20%
+game.options.dc_mp.value.4	-10%
+game.options.dc_mp.value.5	0%
+game.options.dc_mp.value.6	+10%
+game.options.dc_mp.value.7	+20%
+game.options.dc_mp.value.8	+30%
+game.options.dc_mp.value.9	+40%
+game.options.dc_mpreg.help	Enemy MP/turn (Custom only).
+game.options.dc_mpreg.label	MP Regen
+game.options.dc_mpreg.value.0	0
+game.options.dc_mpreg.value.1	+1
+game.options.dc_mpreg.value.2	+2
+game.options.dc_mpreg.value.3	+3
+game.options.dc_mpreg.value.4	+4
+game.options.dc_mpreg.value.5	+5
 game.options.difficulty.help	Adjust battle difficulty.
 game.options.difficulty.label	Difficulty
 game.options.difficulty.value.0	Standard
@@ -245,6 +389,7 @@ game.options.title.1	Options:
 game.options.title.2	More Options:
 game.options.title.3	Other Options:
 game.options.title.4	Debug Hotkeys:
+game.options.title.difficulty	Difficulty:
 game.options.town_church.help	Town music goes on in the church.
 game.options.town_church.label	Town Music: Church
 game.options.town_church.value.0	Off
@@ -358,8 +503,9 @@ item.battle-tint-list.description	The combat lighting can be tinted per battle f
 item.battle-tint-list.name	Battle tint list
 item.battle-tint-list.summary	Colour tints per battle from a list, with the Ruins of the Wise green as its first entry.
 item.bestiary-trackers.changes	Four counters for each monster type on its Bestiary record (4MB only)\nSaved with the game: 4,750 bytes more for each save
-item.bestiary-trackers.description	Adds four counters to the right half of the Bestiary's status record for each monster type: the damage your force has dealt to it, the damage it has taken from it (what the type has done to your force), how many of it your force has defeated, and the names of your units it has defeated (the ones that fit, then how many more).\n\nKept for each save and each scenario, so a type met in two scenarios has two records. Only blows by members of your force count; the damage includes overkill; damage stops at 9,999 and defeats at 999.\n\nNeeds the HQ Bestiary and the 4 MB RAM cartridge. The counters make a save 4,750 bytes larger: a build whose save would pass the file menu's room (the all-in-one) refuses the item. Not tested on a real Saturn.
+item.bestiary-trackers.description	Adds four counters to the right half of the Bestiary's status record for each monster type: the damage your force has dealt to it, the damage it has taken from it (what the type has done to your force), how many of it your force has defeated, and the names of your units it has defeated (the ones that fit, then how many more).\n\nKept for each save and each scenario, so a type met in two scenarios has two records. Only blows by members of your force count; the damage includes overkill; damage stops at 9,999 and defeats at 999.\n\nNeeds the HQ Bestiary and the 4 MB RAM cartridge. The counters make a save 4,750 bytes larger. On the PC only for now: on the Saturn the save with them is larger than the file menu can hold.
 item.bestiary-trackers.name	Bestiary Trackers
+item.bestiary-trackers.pc_only_why	On the PC only for now. On the Saturn the save with the Bestiary Trackers is larger than the file menu can hold, and the part of the game that writes the save has no room for their code.
 item.bestiary-trackers.summary	The Bestiary keeps each monster type's damage dealt and taken, defeats and losses, saved with the game. (4MB only.)
 item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Temper (a shop weapon one weapon rank up, sold for 1.5 times the standard price; rank S's attack bonus 6 / 12 / 21; a quick version with no balancing yet)\nThe blacksmith's gamble, from the front and from behind the counter\nNew upgraded versions of weapons (they turn on the Extended item list)
 item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used. Orichalcum items are listed only from Scenario 3's chapter 5 on.\n\nTemper (the Repair icon): any weapon the shops sell can be tempered for three quarters of its purchase price. A tempered weapon is one weapon rank higher (C becomes B, B becomes A, A becomes S). Its icon has a sparkle at the top left on every screen that shows it (the status screens, the item and equip menus in and out of battle, the shops, the churches, headquarters, the blacksmith and battle preparation), and its name keeps the usual colour. The worn items' "E" mark is gone from the status screens and from the item lists of the shops, the churches, headquarters and the blacksmith (the sparkle takes its place at the top left). Rank S, which no weapon had, now adds 6, 12 or 21 attack at weapon levels 1, 2 and 3. A tempered weapon sells for one and a half times the standard sale price. It can be given to another member of the force and keeps its temper; put into storage at headquarters it asks "It will lose some edge in storage, is that okay?" and, if you agree, goes in as an ordinary weapon. This is a quick version with no balancing yet: it needs fine-tuning later.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does. It is offered once for each visit to the room: if you say no, leave and come back for another. What it draws from depends on the story: the Large and Small Mithril items up to chapter 5, then the Orichalcum and Dark Matter items from chapter 6. Every craftable item of those two materials is equally likely. The item is handed to a member of the force at once. So far the gamble is in the Scenario 3 blacksmiths: the Scenario 1 and 2 blacksmiths keep their old talk.
@@ -486,7 +632,7 @@ item.death-fade.setting.style.help	Fade is the original. Gibs bursts the defeate
 item.death-fade.setting.style.label	Style
 item.death-fade.summary	How the defeated leave a combat scene: the original fade, or bursting into pieces at the killing blow.
 item.debug-menu.changes	Opens the debug menu with the options button\nScn, Flg, Prm, Itm, Sav, Lod, Snd, 12P, Cfg
-item.debug-menu.description	The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old "Enable debug mode" item.\n\nIts nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).\n\nThe menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks.\n\nAdds a Debug Hotkeys page to the options (fourth page, with L and R) with one On / Off row for each hotkey: Instant Win (Z), Instant Defeat (Y), Kill Target (X), Kill Active Unit (Start), Walk Through Walls (Z), Control Enemies (pad 2 Start in a combat scene), the debug menu's button, the pause (X + Y + Z), the animation cut (R in a combat scene) and the cutscene skip (R on, L off). A Debug Hotkeys row on the second page turns every hotkey off at once. Each save keeps its own settings, all On at first. The three single buttons Z, Y and X act only when held alone for a moment (about eight frames), so pressing X + Y + Z together never fires one of them on the way. Needs Retail debug mode.
+item.debug-menu.description	The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old "Enable debug mode" item.\n\nIts nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).\n\nThe menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks.\n\nAdds a Debug Hotkeys page to the options (fourth page, with L and R) with one On / Off row for each hotkey: Instant Win (Z), Instant Defeat (Y), Kill Target (X), Kill Active Unit (Start), Walk Through Walls (Z), Control Enemies (pad 2 Start in a combat scene), the debug menu's button, the pause (X + Y + Z), the animation cut (R in a combat scene) and the cutscene skip (R on, L off). A Debug Hotkeys row at the top of that page turns every hotkey off at once. Each save keeps its own settings, all On at first. The three single buttons Z, Y and X act only when held alone for a moment (about eight frames), so pressing X + Y + Z together never fires one of them on the way. Needs Retail debug mode.
 item.debug-menu.name	Debug menu
 item.debug-menu.summary	The developers' debug menu, opened from the options button. For modders and testers, not for playing.
 item.definitive-pd.changes	Premium Disc's campaign on the rebuilt engine\nThe fixes and improvements you choose
@@ -555,9 +701,9 @@ item.definitive.limit.save.label	Save size
 item.definitive.limit.save.note	The original layout plus room for the other campaigns' flags, resume points and gold: 457 of the internal memory's 510 blocks.
 item.definitive.name	Definitive Edition
 item.definitive.summary	Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too.
-item.difficulty-config.description	Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself.
+item.difficulty-config.description	Adds a Difficulty page to the options. Its AI row offers Standard, Hard, Hardest, Insane and Custom; with Custom the enemies get the page's changes: HP, MP, Attack, Defence and Agility as a percentage (-50% to +100%), Luck and Move in points (-5 to +5) and HP and MP regained each turn (0 to +5). The page takes the old Difficulty row's place.
 item.difficulty-config.name	Difficulty Config
-item.difficulty-config.summary	Replaces the difficulty setting with a menu where you set the difficulty yourself.
+item.difficulty-config.summary	Adds a Difficulty options page where you set how strong the enemies are.
 item.double-press-select.changes	In the four-icon menus (shop, priest, HQ, blacksmith, equipment, save, and the battle menus), pressing the same direction twice within a third of a second picks that icon
 item.double-press-select.description	In a four-icon menu the cursor jumps to the icon in the direction you press. With this item, pressing the same direction a second time within a third of a second also picks that icon, as the confirm button does.\n\nIt works in the town menus (shops, priests, the HQ, the blacksmith, equipment), the save and file menus and the battle menus. Holding a direction down does not pick anything, and any other direction or a slower second press just moves the cursor. The spell level picker is not changed.
 item.double-press-select.name	Double-press to select

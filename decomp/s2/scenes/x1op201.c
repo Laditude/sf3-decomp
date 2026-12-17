@@ -27,7 +27,9 @@ ORIG(0x0605E1CC) undefined4 f_0605E1CC(void)
   int iVar2;
   
   x002_cutscene_begin();
-  f_0605FBA0(1,0);
+  /* (16 Dec 2026, sycl) the Synchronology: its own Chapter 1 card in place of this one (the owner's 15 Dec order: "Chapter 1
+   * Start" first; SYC1 "A)": Scenario 1's card style), shown by X002 at the cut's start (sync_chapters.h) */
+  if (!bank_sync_on()) f_0605FBA0(1,0);
   x002_play_scene_music();
   s1st_load_wait();
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;

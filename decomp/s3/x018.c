@@ -708,19 +708,35 @@ ORIG(0x06088D90) void x018_items(void)
 
 /* (23 Nov 2026, the all-in-one Definitive: banks_build.py BANKS_ALL builds the engine with -DBANK_ALL=1) the scene
  * select reaches every scenario on the disc: a third row, the bank (Scenario 3, 1, 2: the layer's banks 0, 1, 2), and the
- * scene's range that bank's rows (S3's 169, S1's 173, S2's 206: SCENARIO_BANKS.md section 1). S3's rows are named as
- * before (messages 0x2B3 + n and the place 0x20A + n of the scene's text); the other banks' as "S1 row" / "S2 row" and the
- * number (their discs' own scene names are not in the text the engine has loaded). A or C in another bank than the
+ * scene's range that bank's rows (S3's 169, S1's 173, S2's 206: SCENARIO_BANKS.md section 1). While S3's bank is the
+ * active one its rows are named as before (messages 0x2B3 + n and the place 0x20A + n of the scene's text); the other
+ * banks' as "S1 row" / "S2 row" and the number. (16 Dec 2026, pn1; the owner's answer PN 2 "A") The active bank's rows also
+ * show their place, 0x20A + n of the text loaded: the build puts each scenario's own place names there in its ported text
+ * banks (tools/text/place_names.py; S1's rows 169-172 and S2's 169-205 at 0x2B3 and up, so S3's labels only while S3's
+ * bank is active: with an S1 or S2 bank active S3's rows read "S3 row" and the number, no place). With EXTENDED_SPELLS
+ * the ids from 0x2D1 are the new spells' names, which the build leaves there: no place for S2's rows 199-205 (DBG_PLACE).
+ * A or C in another bank than the
  * active one: the game state's version word that bank's (S1 0xF310, S2 0xF321, S3 0xF331: SAVE_FORMAT.md 11.1.1) and the
  * bank read in as a save of it would be (the layer's bank_after_load: its block, directory and swaps; the campaign
  * cleared, one scenario), then the warp as before. Compiled only into the all-in-one with the layer, and out with
- * STRIP_DEBUG (nothing reaches the debug menu then) */
+ * STRIP_DEBUG (nothing reaches the debug menu then).
+ * (17 Dec 2026, pn1; the lead's PN-C "B") The Definitive Standalones S1 and S2 (the layer, no BANK_ALL, the debug menu) name
+ * their rows the same way: "S1 row" / "S2 row", the number and the place 0x20A + n of the text loaded (their own names, the
+ * build's place_names.py). Their range stays 0 to 0xA8; with S3's or the PD's bank active (`sa` 0) as before */
 #ifndef BANK_ALL
 #define BANK_ALL            0
 #endif
 #define DBG_BANKS           (OPT_SCENARIO_BANKS && BANK_ALL && !OPT_STRIP_DEBUG)
+#define DBG_SA              (OPT_SCENARIO_BANKS && !BANK_ALL && !OPT_STRIP_DEBUG)
 #define DBG_ROWS(b)         ((b) == 0 ? 169 : (b) == 1 ? 173 : 206)
 #define DBG_WORD(b)         ((b) == 0 ? 0xF331 : (b) == 1 ? 0xF310 : 0xF321)
+/* the active bank's row n has its place at 0x20A + n (above): every row, but with EXTENDED_SPELLS none at 0x2D1 or past it
+ * (place_names.py SPELL0; the scene select of a build without the layer, `banks` 0, is as before) */
+#define DBG_PLACE(n)        (!OPT_EXTENDED_SPELLS || !banks || (n) + BANK_PLACE_MSG < 0x2D1)
+/* (pn1's Beetle check, 16 Dec 2026) the place after "Sn row" and a three-digit row: at 88 it covered the number's third
+ * digit (the digits end at 92: "S1 row 11Flagard" for row 113), so at 96 with the layer; a build without it, `banks` 0,
+ * as before (88) */
+#define DBG_PLACE_X         (banks || sa ? 96 : 88)
 /* the labels as words in the code (a hybrid module has no data of its own outside its functions): "S1 row", and
  * "Scenario 1" for the scenario row, written into a buffer on the stack */
 static inline __attribute__((always_inline)) void dbg_label(u32 *t, s32 bank, s32 which)
@@ -744,6 +760,7 @@ ORIG(0x06088FE0) void x018_scenes(void)
     u32 win, cursor;
     s32 old = *(s16 *)(GS + 16), scene = old, sub = 0, col = 0, flags = 1, k;
     s32 bank = 0, cur = 0, last = 0xA8, banks = DBG_BANKS && BANK_LAYER_READY;
+    s32 sa = DBG_SA && BANK_LAYER_READY && (u32)(BANK_ACTIVE - 1) <= 1 ? BANK_ACTIVE : 0;  /* a Standalone S1 or S2: 1, 2 */
     u32 label[3];
 
     if (banks) {
@@ -762,11 +779,12 @@ ORIG(0x06088FE0) void x018_scenes(void)
         if (k) {
             x003_export6(win);
             x003_style_reset();
-            if ((banks && bank) || OPT_EXTENDED_SPELLS) {      /* (EXTENDED_SPELLS: S3's labels 0x2B3-0x35B are emptied, the names of the new spells take 0x2D1-0x33C: the row number, as the other banks') */
-                dbg_label(label, bank ? bank : 3, 0);
+            if ((banks && (bank || cur)) || sa || OPT_EXTENDED_SPELLS) {      /* (EXTENDED_SPELLS: S3's labels 0x2B3-0x35B are emptied, the names of the new spells take 0x2D1-0x33C: the row number, as the other banks') */
+                dbg_label(label, sa ? sa : bank ? bank : 3, 0);
                 x003_string((u32)label, win, 8, 2);
                 x003_number(scene, 3, win, 64, 2);
-                if (!bank) x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
+                if (bank == cur && DBG_PLACE(scene))
+                    x003_text_at(scene + BANK_PLACE_MSG, win, DBG_PLACE_X, 2);
             } else {
                 x003_text_at(scene + 0x2B3, win, 8, 2);
                 x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
@@ -1153,7 +1171,7 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_ORIENTATE
 #define OPX_ORIENTATE
 #endif
-#if CFG_HAS_DK                                      /* (fu3) page 2's master row (before the difficulty, the last row) and page 4's ten */
+#if CFG_HAS_DK                                      /* (fu3) the master row and the ten hotkey rows: page 4 (the master its first row since DH2 A) */
 #define OPR_DKM             OP_FIELD(CFG_F_DK_MASTER, 1, CFG_DEF_DK, 0)
 #define OPX_DKM             CFGT_DKM
 #define OPR_DK_WIN          OP_FIELD(CFG_F_DK_WIN, 1, CFG_DEF_DK, 0)
@@ -1275,18 +1293,45 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_TOWN_CHURCH
 #define OPX_TOWN_CHURCH
 #endif
-#if CFG_HAS_DK
-#define OP_TITLES           CFGT_TITLES CFGT_TITLE4
+/* the Difficulty page (difficulty-config, 3 Dec 2026: the user's Difficulty page, DECISIONS "Difficulty Config"; dfc1 16 Dec 2026: its
+ * values in the flag bytes 0x1FB-0x1FF, config_page.h): the AI row (Standard, Hard, Hardest, Insane = the engine's flags 0x11C /
+ * 0x11D as page 2's row had them; Custom = Standard's flags and the Custom bit), All Stats (a button row: left / right step the
+ * five percent rows by 10 %, the knob back in the middle: no value of its own; its field, bits 4-5 of 0x1FF, is never stored, and
+ * flag 0xFFF, bit 7, must stay clear: config_page.h), then the rows' values: a field XOR its default
+ * (OP_FAR rows: x018_cfg_open and x018_cfg_store XOR the row's [2]) */
+#if CFG_HAS_DCFG
+#define OP_FAR(b)           OP_FLAG((b) - CFG_FAR)                  /* a flag byte 0x1C0-0x1FF (op_byte) */
+#define OP_XFLD(k, last, def)   OP_ROW(OP_FAR((k) >> 8), last, def, 0, (k) & 15, (k) >> 4 & 15)
+#define OPR_DCFG            OP_ROW(OP_DIFF_AT, 4, 0, 0, 4, 2) \
+                            OP_ROW(OP_FAR(CFG_FB_DC5), 2, 1, 0, 4, 2) \
+                            OP_XFLD(CFG_F_DC_HP, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) OP_XFLD(CFG_F_DC_MP, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) \
+                            OP_XFLD(CFG_F_DC_ATK, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) OP_XFLD(CFG_F_DC_DEF, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) \
+                            OP_XFLD(CFG_F_DC_AGI, CFG_DC_LAST_PCT, CFG_DC_DEF_PCT) \
+                            OP_XFLD(CFG_F_DC_LUCK, CFG_DC_LAST_PT, CFG_DC_DEF_PT) OP_XFLD(CFG_F_DC_MOVE, CFG_DC_LAST_PT, CFG_DC_DEF_PT) \
+                            OP_XFLD(CFG_F_DC_HPREG, CFG_DC_LAST_REGEN, 0) OP_XFLD(CFG_F_DC_MPREG, CFG_DC_LAST_REGEN, 0)
+#define OPX_DCFG            CFGT_DC_AI CFGT_DC_ALL CFGT_DC_HP CFGT_DC_MP CFGT_DC_ATK CFGT_DC_DEF CFGT_DC_AGI \
+                            CFGT_DC_LUCK CFGT_DC_MOVE CFGT_DC_HPREG CFGT_DC_MPREG
+#define OP_DC_FIRST         (CFG_ROWS - CFG_ROWS_DC)                 /* the page's first row (the AI row): the last page */
+#define OP_ALL              (OP_DC_FIRST + 1)                        /* All Stats' row; the five percent rows follow it */
+#define OP_TITLE_DC         CFGT_TITLE_DC
 #else
-#define OP_TITLES           CFGT_TITLES
+#define OPR_DCFG
+#define OPX_DCFG
+#define OP_TITLE_DC
+#endif
+#if CFG_HAS_DK
+#define OP_TITLES           CFGT_TITLES CFGT_TITLE4 OP_TITLE_DC
+#else
+#define OP_TITLES           CFGT_TITLES OP_TITLE_DC
 #endif
 #define OP_TEXT             OP_TITLES                                                                                 \
                             OPX_SPEED OPX_TEXTPAUSE OPX_SHADOW OPX_COLOUR OPX_BRIGHT OPX_TRANS OPX_GUIDE OPX_MESSAGE OPX_SKIP OPX_SMART \
                             OPX_SKY OPX_STRENGTH OPX_SOUND OPX_BSOUNDS OPX_MSOUNDS OPX_MAPSOUNDS OPX_VOICES OPX_ZOOM       \
-                            OPX_CAMERA OPX_ORIENTATE OPX_DKM OPX_DIFFICULTY                                               \
+                            OPX_CAMERA OPX_ORIENTATE OPX_DIFFICULTY                                                       \
                             OPX_CURSOR OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND                                             \
                             OPX_TOWN_HQ OPX_TOWN_SMITH OPX_TOWN_PUB OPX_TOWN_CHURCH                                    \
-                            OPX_DK_WIN OPX_DK_DEFEAT OPX_DK_TARGET OPX_DK_ACTIVE OPX_DK_WALK OPX_DK_CONTROL OPX_DK_MENU OPX_DK_PAUSE OPX_DK_CUT OPX_DK_SKIP
+                            OPX_DKM OPX_DK_WIN OPX_DK_DEFEAT OPX_DK_TARGET OPX_DK_ACTIVE OPX_DK_WALK OPX_DK_CONTROL OPX_DK_MENU OPX_DK_PAUSE OPX_DK_CUT OPX_DK_SKIP \
+                            OPX_DCFG
 
 typedef struct {
     u8 n[CFG_PAGE_N];                       /* each page's rows */
@@ -1296,15 +1341,16 @@ typedef struct {
 } CfgPage;
 
 HELPER(0x06089D50)
-ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3 CFG_ROWS_4_INIT }, CFG_LEVELS,
+ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3 CFG_ROWS_4_INIT CFG_ROWS_DC_INIT }, CFG_LEVELS,
     { OPR_SPEED OPR_TEXTPAUSE OPR_SHADOW OPR_COLOUR OPR_BRIGHT OPR_TRANS OPR_GUIDE OPR_MESSAGE OPR_SKIP OPR_SMART
       OPR_SKY OPR_STRENGTH OPR_SOUND OPR_BSOUNDS OPR_MSOUNDS OPR_MAPSOUNDS OPR_VOICES OPR_ZOOM OPR_CAMERA OPR_ORIENTATE
-      OPR_DKM OPR_DIFFICULTY
+      OPR_DIFFICULTY
       OPR_CURSOR OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND
       OPR_TOWN_HQ OPR_TOWN_SMITH OPR_TOWN_PUB OPR_TOWN_CHURCH
-      OPR_DK_WIN OPR_DK_DEFEAT OPR_DK_TARGET OPR_DK_ACTIVE OPR_DK_WALK OPR_DK_CONTROL OPR_DK_MENU OPR_DK_PAUSE OPR_DK_CUT OPR_DK_SKIP }, OP_TEXT };
+      OPR_DKM OPR_DK_WIN OPR_DK_DEFEAT OPR_DK_TARGET OPR_DK_ACTIVE OPR_DK_WALK OPR_DK_CONTROL OPR_DK_MENU OPR_DK_PAUSE OPR_DK_CUT OPR_DK_SKIP
+      OPR_DCFG }, OP_TEXT };
 
-#define OP_PAGE_MAX         12                  /* a page's rows at most (page 2: 11; BARS holds 16) */
+#define OP_PAGE_MAX         12                  /* a page's rows at most (pages 2 and 4: 11, the window's room; BARS holds 16) */
 struct OpCtx {                                  /* the page on screen (x018_options' stack) */
     const char *title;
     s32 first, n;                               /* its first row in x018_cfg, its rows shown */
@@ -1322,9 +1368,14 @@ static inline __attribute__((always_inline)) const char *cfg_skip(const char *s,
     return s;
 }
 
-/* where a row's value lives (its [0]) */
+/* where a row's value lives (its [0]). (CFG_HAS_DCFG) a flag byte 0x40-0x7F, which no options row names (the scene, place and
+ * battle-won flags), is flag byte + CFG_FAR: the Difficulty page's 0x1FB-0x1FF (OP_FAR) */
 static inline __attribute__((always_inline)) u8 *op_byte(u32 at)
 {
+#if CFG_HAS_DCFG
+    if ((at & 0xC0) == 0xC0)
+        return (u8 *)0x06030FA0 + CFG_FAR + (at & 0x7F);
+#endif
     return at & 0x80 ? (u8 *)0x06030FA0 + (at & 0x7F) : GS + 0xF0 + at;
 }
 
@@ -1388,6 +1439,12 @@ ORIG(0x06088934) void x018_cfg_open(u32 win, s32 page, OpCtx *c)
                     b = (b >> 1 | b << 1) & 3;      /* (DIFF_BIT0 is 0x11D: bit 5) */
                 if (CFG_HAS_TOWNS && w[0] == OP_GS(CFG_B_D))
                     b ^= w[2];                      /* (a towns row: the bit differs from the build's default) */
+#if CFG_HAS_DCFG
+                if ((w[0] & 0xC0) == 0xC0)
+                    b ^= w[2];                      /* (the Difficulty page's fields: the slider position XOR its default) */
+                if (w[0] == OP_DIFF_AT && (CFG_FLAGS[CFG_FB_DC5] & CFG_DC_CUSTOM))
+                    b = 4;                          /* the AI row: Custom */
+#endif
                 if (b > w[1])
                     b = w[1];
             }
@@ -1409,12 +1466,22 @@ ORIG(0x06088340) s32 x018_cfg_store(s32 k, s32 v)
     u8 *p = op_byte(w[0]);
     u32 u, m = op_field(w, &u), x = v;
 
+#if CFG_HAS_DCFG
+    if (w[0] == OP_DIFF_AT) {                       /* the AI row: Custom is Standard's flags and the Custom bit */
+        CFG_FLAGS[CFG_FB_DC5] = (CFG_FLAGS[CFG_FB_DC5] & ~CFG_DC_CUSTOM) | (v == 4 ? CFG_DC_CUSTOM : 0);
+        if (v == 4) x = 0;
+    }
+#endif
     if (w[3] & OP_PLUS)
         x = (m == 0xFF ? pg->levels[v] : v) + 1;
     else if (OPT(FIX_DIFFICULTY_ORDER) && w[0] == OP_DIFF_AT)
         x = (x >> 1 | x << 1) & 3;
     if (CFG_HAS_TOWNS && !(w[3] & OP_PLUS) && w[0] == OP_GS(CFG_B_D))
         x ^= w[2];
+#if CFG_HAS_DCFG
+    if ((w[0] & 0xC0) == 0xC0)
+        x ^= w[2];
+#endif
     *p = (*p & ~m) | x * u;
     return w[0];
 }
@@ -1450,6 +1517,9 @@ ORIG(0x060895C8) s32 x018_options(void)
 #if CFG_HAS_DK
     keep[3] = 0;
 #endif
+#if CFG_HAS_DCFG
+    keep[CFG_PAGE_N - 1] = 0;
+#endif
     for (;;) {
         c.first = 0;
         for (k = 0; k < page; k++)
@@ -1484,6 +1554,21 @@ ORIG(0x060895C8) s32 x018_options(void)
             if (flags & 2) {                        /* a value changed: the knob moved, the value stored, its effect */
                 w = pg->row[c.first + item];
                 x018_bar_move(c.bars[item], s1st_div(c.v[item] * 63, w[1]), (u32)s1st_div(63, w[1]) >> 3);
+#if CFG_HAS_DCFG
+                if (c.first + item == OP_ALL) {     /* All Stats: the five percent rows 10 % lower / higher (within -50 to +100), the knob back */
+                    for (k = 1; k <= 5; k++) {
+                        s32 nv = c.v[item + k] + c.v[item] - 1;
+                        if (nv < 0 || nv > CFG_DC_LAST_PCT) nv = c.v[item + k];
+                        c.v[item + k] = nv;
+                        x018_cfg_store(c.first + item + k, nv);
+                        x018_bar_move(c.bars[item + k], s1st_div(nv * 63, CFG_DC_LAST_PCT), (u32)s1st_div(63, CFG_DC_LAST_PCT) >> 3);
+                    }
+                    c.v[item] = 1;
+                    x018_bar_move(c.bars[item], s1st_div(c.v[item] * 63, w[1]), (u32)s1st_div(63, w[1]) >> 3);
+                    flags |= 4;
+                    k = 0;
+                } else
+#endif
                 k = x018_cfg_store(c.first + item, c.v[item]);
                 if (k == OP_GS(0xF8)) {             /* Message Shadow: the title and the labels drawn again */
                     x003_export8(win, 0, 0, 0x168, 16);
@@ -1535,7 +1620,11 @@ ORIG(0x060895C8) s32 x018_options(void)
                 }
             }
             if (PAD_PRESS & 0x2000) {
+#if CFG_HAS_DCFG
+                if (page == CFG_PAGE_N - 1 && OPTIONS_PLUS && item == c.n - 1) {   /* (the Difficulty page's last row: page 2's has gone) */
+#else
                 if (CFG_HAS_DIFFICULTY && OPTIONS_PLUS && page == 1 && item == c.n - 1) {
+#endif
                     s1st_sound(0x201);
                     test = 1;
                     break;

@@ -1206,6 +1206,11 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   x002_flag_set(0x113);
   x002_flag_set(0x10f);
   (*(volatile u32 *)0x06023AF4) = 0x1e;
+  /* (16 Dec 2026, sycl) the Synchronology's chapters (the owner's 15 Dec order; SYC2 "B)": "Left out entirely: heal and save
+   * only at the new chapter ends (their flags still set)"): S2's chapter 1 end, inside the Synchronology's chapter 3, shows
+   * nothing (no summary, card or jingle, so no flag 0x119: no heal, no save offer); its flags and its exit are as before. Its
+   * summary shows at chapter 3's end (sync_chapters.h) */
+  if (!bank_sync_on()) {
   x022_fade_color(0,0,0);
   s1st_fade_wait();
   x003_msg_window(0x9e0,0xa0,100,0x101);
@@ -1213,6 +1218,13 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   f_0605E318(1,1);
+  } else {
+    /* the card's end clears flags 0x113 (X006: the map not drawn) and 0x10F (X005: no objects drawn) (lib_town3.c
+     * sc_title_card), and X002's flag-0x119 path again: neither runs here, so they are cleared as the card would (the
+     * next scene drawn from its start; the Beetle run of 16 Dec saw them set into scene 96 for 391 frames) */
+    x002_flag_clear(0x113);
+    x002_flag_clear(0x10f);
+  }
   (*(volatile u16 *)0x060FFDA0) = 0x2024;
   x002_prefetch_exit(2);
   x002_cutscene_end();

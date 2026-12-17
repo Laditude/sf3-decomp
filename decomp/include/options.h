@@ -851,7 +851,10 @@
  * x1opmov.c, f_0605E194) writes X003's "no window" span (0x02F00000, x003_task2's) to the table's 240 lines right before
  * that call (+20 bytes in the scene; not in x002_opening, where it would cost X002 24 of its few spare bytes in the
  * Definitive build; OPT(): the PC too). The build step stays (the picture's own column): BUILD_DATA_SWITCHES (tools/
- * builder/catalog.py). Catalog title-column-fix */
+ * builder/catalog.py). (16 Dec 2026, tdot) The Standalones' own titles the same (the same opening clear, the same NBG1
+ * load): S1's X1OPMOV (decomp/s1/scenes/x1opmov.c, f_0605E1A4), S2's X1OPMOV (decomp/s2/scenes/x1opmov.c, f_0605E194) and
+ * the PD's Mode Select X1OPPREM (decomp/pd/scenes/x1opprem.c, f_0605E1F0; the PD has no title) write the same span right
+ * before their x003_text_graphics_load call; the item applies to S1, S2, S3 and the PD. Catalog title-column-fix */
 #ifndef OPT_FIX_TITLE_COLUMN
 #define OPT_FIX_TITLE_COLUMN 0
 #endif
@@ -1325,6 +1328,13 @@
 #endif
 #ifndef OPT_MENU_AUTO_CAMERA            /* page 2: Auto Camera Angle (+0x11B; off sets flag 0x125). menu-auto-camera */
 #define OPT_MENU_AUTO_CAMERA 0
+#endif
+#ifndef OPT_DIFFICULTY_CONFIG           /* the Difficulty page (the options' last page, CONFIG_PAGE): the AI row (Standard, Hard, Hardest, Insane, Custom)
+                                         * and, with Custom, the enemies' modifiers (HP, MP, Attack, Defence, Agility as a per cent, Luck and Move
+                                         * and the two regen rows in points) applied to each monster at its set-up (x012_deploy_monsters). Takes
+                                         * page 2's Difficulty row's place. Its values: flag bytes 0x1FB-0x1FF, which the scenario layer then keeps
+                                         * shared (banks.c BANK_KEEP_TAIL). difficulty-config (3 Dec 2026; dfc1 16 Dec 2026) */
+#define OPT_DIFFICULTY_CONFIG 0
 #endif
 #ifndef OPT_MENU_DIFFICULTY             /* page 2: Difficulty (flags 0x11C / 0x11D, FIX_DIFFICULTY_ORDER's order; shown while
                                          * 0x060214D1 is set, and Down past it the sound test, as the original's). menu-difficulty */
