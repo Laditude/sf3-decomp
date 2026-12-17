@@ -4359,7 +4359,17 @@ def snow_ground_files(a, dirs, replace, s3, paths, root_built, rep):
                 skipped.append(f'{tag} {name}: {e}'); continue
             if t is None: continue
             if widen:
-                t, ch = mpd_anims.widen_anims(t)
+                # (17 Dec 2026, snow7) the twin's Snow Freeze list holds the header area's last 32 bytes (snow_ground.with_freeze,
+                # FREEZE_AT 0x1FE0), so widen_anims, which writes after the area's last non-zero byte, found no room (the Definitive's
+                # image, FIX_MAP_ANIMS on: "no free room ... at 0x1ff0", Work/jobq/snow7_img2.log). The table is widened on the twin
+                # without its list, where the map's own table went, and the list put back; a twin that still has no room is left out
+                sg = snow_sets.SG
+                ids = sg.freeze_of(t)
+                try:
+                    t, ch = mpd_anims.widen_anims(sg.without_freeze(t))
+                    if ch and ids: t = sg.with_freeze(t, ids)
+                except ValueError as e:
+                    skipped.append(f'{tag} {name}: its animation table found no room ({e})'); continue
                 if not ch: skipped.append(f'{tag} {name}: its animation table did not widen as the map\'s did'); continue
             if len(t) > 0x70000: skipped.append(f'{tag} {name}: the twin is {len(t):,} bytes, past 0x70000'); continue
             if len(blob) // 2048 >= 1 << 13 or len(t) >= 1 << 19:      # (snow_ground.h: the entry's sector << 19 | bytes)

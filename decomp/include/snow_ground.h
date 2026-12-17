@@ -57,4 +57,23 @@
 #define SNOW_FREEZE_DIR     (0x00292000 + 8 * 31)   /* the loaded map's directory entry 31: {SNOW_LIST_AT, 32} on a twin */
 #define SNOW_LIST_AT        0x00291FE0              /* the list: the header area's last 32 bytes (snow_ground.py FREEZE_AT) */
 
+/* (17 Dec 2026, snow7) whether tile texture t of battle map `map` shows snow: the twin's list (SN2 A, above), else snow_textures.h's
+ * list. X013's x013_snow_tex, or the cartridge block's wx_snow_cell (weather.h WX_CART). The bit is shifted down one place at a time:
+ * the SH-2 has no shift by a register (a shift by t & 7 would call libgcc's __ashrsi3, which the module link lacks) */
+#include "snow_textures.h"
+static inline __attribute__((always_inline, unused)) s32 snow_tex_of(s32 map, s32 t)
+{
+#if SNOW_ON_GROUND
+    u32 v, k;
+    if (MEM32(SNOW_FREEZE_DIR) == SNOW_LIST_AT && MEM32(SNOW_FREEZE_DIR + 4) == 32) {
+        v = MEM8(SNOW_LIST_AT + ((u32)t >> 3 & 31));
+        for (k = t & 7; k; k--)
+            v >>= 1;
+        if (v & 1)
+            return 1;
+    }
+#endif
+    return snow_texture(map, t);
+}
+
 #endif

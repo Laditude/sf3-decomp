@@ -563,10 +563,15 @@ ORIG(0x060819A0) s32 x013_rf_resist(s32 target, s32 e)
 HELPER(0x06080650)
 ORIG(0x06080650) s32 x013_wx_resist(s32 e)
 {
+#if OPT_CART_CODE && !defined(PLATFORM_PC)
+    /* (snow7, 17 Dec 2026) the body is the cartridge code block's wx_cart_resist (weather.h WX_CART): X013 keeps the hook */
+    return CART_CALL(wx_cart_resist, s32, (s32))(e);
+#else
     s32 w = WX_NOW;
     if (w == WX_STORM) return (u32)(e - 1) < 2 ? WX_STORM_FIRE : 0;
     if (w != WX_RAIN) return 0;
     return e == 1 ? WX_RAIN_FIRE : e == 2 ? WX_RAIN_ICE : e == 3 ? WX_RAIN_SPARK : 0;
+#endif
 }
 #define WX_ADD_RESIST(res, e) ((res) += x013_wx_resist(e))
 #else
@@ -2473,7 +2478,10 @@ ORIG(0x06083204) void x013_attack_script(void)
  * single tail holds it all and x013_spell_hit and x013_special_status (pinned in the packed build) have no room for it:
  * x013_snow_target 0x060805AC (the tail of x013_snapshot's slot), x013_snow_tex 0x06081870 (x013_equip_bonus's; 0x0608188C with
  * OPT_WIDE_MONSTER_IDS, whose x013_equip_bonus is 308 bytes), x013_snow_freeze 0x06084C5C (x013_cure_more's, after
- * x013_special_thaw's part) */
+ * x013_special_thaw's part). (snow7, 17 Dec 2026) With Changing Weather's code in the cartridge code block (weather.h WX_CART) the cell
+ * part of x013_snow_target and all of x013_snow_tex are the block's wx_snow_cell: X013 keeps the snapshot's tests and the call */
+/* (the condition spelled out, not weather.h's WX_CART: the PC's switch rewrite reads the names of a module's conditionals) */
+#if defined(PLATFORM_PC) || !(OPT_CHANGING_WEATHER && OPT_CART_CODE)
 #if OPT_WIDE_MONSTER_IDS
 HELPER(0x0608188C)
 __attribute__((noinline, noclone, optimize("no-bit-tests")))
@@ -2484,26 +2492,23 @@ __attribute__((noinline, noclone, optimize("no-bit-tests")))
 ORIG(0x06081870) s32 x013_snow_tex(s32 map, s32 t)
 #endif
 {
-#if SNOW_ON_GROUND
-    /* (SN2 A, snow_ground.h) on a snow twin (read in snow weather only) a cell counts when its texture is at least half snow: the
-     * twin's 32-byte list at SNOW_LIST_AT, which its directory entry 31 names (any other entry 31: no list). The bit is shifted down
-     * one place at a time: the SH-2 has no shift by a register (a shift by t & 7 would call libgcc's __ashrsi3, which the link lacks) */
-    u32 v, k;
-    if (MEM32(SNOW_FREEZE_DIR) == SNOW_LIST_AT && MEM32(SNOW_FREEZE_DIR + 4) == 32) {
-        v = MEM8(SNOW_LIST_AT + ((u32)t >> 3 & 31));
-        for (k = t & 7; k; k--)
-            v >>= 1;
-        if (v & 1)
-            return 1;
-    }
-#endif
-    return snow_texture(map, t);
+    /* (SN2 A, snow_ground.h snow_tex_of) on a snow twin (read in snow weather only) a cell counts when its texture is at least half
+     * snow: the twin's 32-byte list at SNOW_LIST_AT, which its directory entry 31 names (any other entry 31: no list); else
+     * snow_textures.h's list */
+    return snow_tex_of(map, t);
 }
+#endif
 
 HELPER(0x060805AC)
 __attribute__((noinline, noclone, optimize("no-bit-tests")))
 ORIG(0x060805AC) s32 x013_snow_target(u8 *r)
 {
+#if OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)
+    /* (snow7) the snapshot's tests here (x013_snap_find is X013's), the cell's in the block: wx_snow_cell (cart_code.c) */
+    s32 i = x013_snap_find(ACT_TARGET);
+    if (i >= 120 || SNAP_HP(i) <= 0 || SNAP_B(i, 10)) return 0;
+    return CART_CALL(wx_snow_cell, s32, (const u8 *))(r);
+#else
     u16 *g = (u16 *)MEM32(0x060489AC);
     u32 x = U_MAPX(r), z = U_MAPZ(r);
     s32 i = x013_snap_find(ACT_TARGET);
@@ -2511,6 +2516,7 @@ ORIG(0x060805AC) s32 x013_snow_target(u8 *r)
     if ((u32)(U_MOVETYPE(r) - 5) < 2) return 0;
     if (SNAP_HP(i) <= 0 || SNAP_B(i, 10)) return 0;
     return x013_snow_tex(MEMS16(MEM32(0x0602A054) + 0x1A), g[((z >> 2) * 16 + (x >> 2)) * 16 + (z & 3) * 4 + (x & 3)] & 0xFF);
+#endif
 }
 #endif
 
