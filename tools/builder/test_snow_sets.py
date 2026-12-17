@@ -78,13 +78,18 @@ try:
     back = S.read_set(p)
     assert back['textures'] == st['textures'] and back['frames'] == st['frames'] and back['plane'] == st['plane']
     assert back['freeze'] == st['freeze']
-    # the twin's Snow Freeze list (SN2 A): directory entry 31, 32 bytes at the file's end
+    # the twin's Snow Freeze list (SN2 A): directory entry 31, the header area's last 32 bytes (17 Dec 2026: no longer the file's end,
+    # which X006's buffers overwrite); the file keeps its length
     fake = bytearray(0x2100 + 8)
     struct.pack_into('>II', fake, 0x2000, SG.BASE + 0x2100, 6)
     tw = SG.with_freeze(bytes(fake), {3, 200})
-    assert len(tw) == 0x2108 + 32 and SG.freeze_of(tw) == {3, 200} and SG.with_freeze(bytes(fake), ()) == bytes(fake)
-    assert struct.unpack_from('>II', tw, 0x2000 + 8 * SG.FREEZE_CHUNK) == (SG.BASE + 0x2108, 32)
+    assert len(tw) == 0x2108 and SG.freeze_of(tw) == {3, 200} and SG.with_freeze(bytes(fake), ()) == bytes(fake)
+    assert struct.unpack_from('>II', tw, 0x2000 + 8 * SG.FREEZE_CHUNK) == (SG.BASE + 0x1FE0, 32) and SG.FREEZE_AT == 0x1FE0
+    assert tw[0x1FE0] == 1 << 3 and tw[0x1FE0 + 25] == 1 << 0
     assert SG.without_freeze(tw) == bytes(fake)
+    fake[0x1FF0] = 1                                   # a map whose header area holds something there: refused
+    try: SG.with_freeze(bytes(fake), {3}); raise AssertionError('with_freeze over header bytes')
+    except ValueError: pass
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 # ---- the data files

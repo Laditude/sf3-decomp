@@ -28,8 +28,11 @@
  *        (a container up to 8,192 sectors, a twin under 0x80000 bytes: banks_build.py checks both)
  *
  * Snow Freeze (SN2 A, X013 x013_snow_tex): a twin carries the tile textures at least half snow as a 32-byte list (bit t & 7 of byte
- * t >> 3), its map directory's entry 31 (0x002920F8 once read to 0x00290000: unused on every map): in snow weather a cell counts
- * when its texture is on that list. The original maps have no list (entry 31 is 0), so nothing else changes */
+ * t >> 3) in its header area's last 32 bytes (SNOW_LIST_AT once read to 0x00290000: zero on every map with a set), named by its map
+ * directory's entry 31 (0x002920F8: unused on every map): in snow weather a cell counts when its texture is on that list. The original
+ * maps have no list (entry 31 is 0), so nothing else changes. (17 Dec 2026: first after the twin's last chunk; X006's buffers from
+ * 0x002BC000 zeroed it about 44 frames after every load in Beetle, before any spell; the header area stays as loaded while the map is
+ * in, snow6's list_diag2.py) */
 #ifndef SNOW_GROUND_H
 #define SNOW_GROUND_H
 
@@ -51,8 +54,7 @@
 #define SNOW_TAB_AT         (SNOW_TAB_END - SNOW_TAB_BYTES)
 #define SNOW_AT_LOAD        0x060181C0              /* 1ST s1st_snow_load (a HELPER in sl_cmd0E's dead tail) */
 
-#define SNOW_FREEZE_DIR     (0x00292000 + 8 * 31)   /* the loaded map's directory entry 31: {address, 32} on a twin */
-#define SNOW_MAP_LO         0x00292100              /* a map file's chunks lie from 0x00292100 ... */
-#define SNOW_MAP_HI         0x00300000              /* ... to the end of work RAM-L (snow_ground.MAX_FILE) */
+#define SNOW_FREEZE_DIR     (0x00292000 + 8 * 31)   /* the loaded map's directory entry 31: {SNOW_LIST_AT, 32} on a twin */
+#define SNOW_LIST_AT        0x00291FE0              /* the list: the header area's last 32 bytes (snow_ground.py FREEZE_AT) */
 
 #endif

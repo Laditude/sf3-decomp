@@ -8,7 +8,7 @@ plane's ground pictures (sky, cloud and mist unchanged); SNW8 B Scenario 3's sno
 SNW9 A (16 Dec) snow4's look in Scenario 3's snow colour, "but maybe not on the grass": grass gets no snow; SN1 A (16 Dec,
 answers_119.md) only textures at least half green stay without snow (GRASS_MIN): stone, earth and sand on cells the terrain
 calls grass get snow like other ground, their green texels left; SN2 A (16 Dec) Snow Freeze counts only cells that show snow,
-a texture at least half snow (FREEZE_COVER): the twin carries that list (FREEZE_CHUNK).
+a texture at least half snow (FREEZE_COVER): the twin carries that list (FREEZE_CHUNK, at FREEZE_AT).
 
 The look is the research samples' (WorkingFiles/decomp/snow1-snow4; snow4 approved under SNW9 A), ported here to plain
 Python (the builder runs `python -I`: no numpy, no Pillow) with the same numbers and the same order of operations:
@@ -57,6 +57,7 @@ GRASS_MIN = 0.5                 # SN1 A (the owner, 16 Dec 2026): a grass-role t
 FREEZE_COVER = 0.5              # SN2 A (the owner, 16 Dec 2026): Snow Freeze counts a surface texture at least half snow (its cover)
 FREEZE_CHUNK = 31               # the map directory's entry (unused on every map) that holds a twin's 32-byte list of those textures:
                                 # bit (t & 7) of byte t >> 3 for tile texture t (X013 x013_snow_tex reads it from the loaded twin)
+FREEZE_AT = 0x1FE0              # the list's place: the header area's last 32 bytes (with_freeze; snow_ground.h SNOW_LIST_AT)
 BASE = 0x00290000
 MAX_FILE = 0x70000              # the map file is read whole to 0x00290000; work RAM-L ends at 0x00300000 (mpd_edit.MAX_FILE)
 RUNTIME_END = 0x2C000           # chunk 3 (read at every frame step) must end below 0x002BC000, X006's first buffer
@@ -1268,22 +1269,27 @@ def freeze_bits(ids):
 
 
 def with_freeze(t, ids):
-    """a twin with its Snow Freeze list (SN2 A) as directory entry FREEZE_CHUNK: 32 bytes after the last chunk (on 4 bytes),
-    the file ending with it, as every chunk does (tools/data/mpd.py). No list (no texture at least half snow): unchanged"""
+    """a twin with its Snow Freeze list (SN2 A): the 32 bytes at FREEZE_AT, the header area's last 32 (zero on every map with a set:
+    2,992 zero bytes or more end each one's header area), and directory entry FREEZE_CHUNK pointing at them (snow_ground.h
+    SNOW_LIST_AT). (17 Dec 2026: first after the last chunk, the file's end; in Beetle X006 zeroed it about 44 frames after every map
+    load, its buffers starting at 0x002BC000 (RUNTIME_END), so X013 never found it. The header area stayed as loaded while the map
+    was in: snow6's list_diag2.py, 3,242 frames over 2 loads.) No list (no texture at least half snow): unchanged"""
     if not ids: return t
     a, n = struct.unpack_from('>II', t, 0x2000 + 8 * FREEZE_CHUNK)
     if a or n: raise ValueError(f'the map already uses directory entry {FREEZE_CHUNK}')
-    t = bytearray(t) + bytes(-len(t) & 3)
-    struct.pack_into('>II', t, 0x2000 + 8 * FREEZE_CHUNK, BASE + len(t), 32)
-    return bytes(t + freeze_bits(ids))
+    if any(t[FREEZE_AT:FREEZE_AT + 32]): raise ValueError(f'the map\'s header area is not zero at {FREEZE_AT:#x}-{FREEZE_AT + 32:#x}')
+    t = bytearray(t)
+    struct.pack_into('>II', t, 0x2000 + 8 * FREEZE_CHUNK, BASE + FREEZE_AT, 32)
+    t[FREEZE_AT:FREEZE_AT + 32] = freeze_bits(ids)
+    return bytes(t)
 
 
 def without_freeze(t):
     """a twin without its Snow Freeze list: the map writer's own bytes (tools/data/mpd.py read_map reads only those)"""
     a, n = struct.unpack_from('>II', t, 0x2000 + 8 * FREEZE_CHUNK)
-    if n != 32: return t
-    end = max([0x2100] + [(o + n + 3) & ~3 for k, (o, n) in enumerate(chunk_table(t)) if k != FREEZE_CHUNK and n])   # the last chunk's end (on 4 bytes)
-    t = bytearray(t[:end])
+    if (a, n) != (BASE + FREEZE_AT, 32): return t
+    t = bytearray(t)
+    t[FREEZE_AT:FREEZE_AT + 32] = bytes(32)
     struct.pack_into('>II', t, 0x2000 + 8 * FREEZE_CHUNK, 0, 0)
     return bytes(t)
 
