@@ -595,7 +595,7 @@ U_SHAPES = {
     'n_turned': (n_turned, [('Ruins', 3), ('Lookover', 0)]),  # S1's n turned, made tall, L's stem top
     'drawn': (drawn_u, []),                                 # our own drawing, U_DRAWN
 }
-U_SHAPE = 'u_tall'                                          # until the owner has chosen
+U_SHAPE = 'drawn'                                           # (17 Dec 2026) the owner's SYC6 A: the drawn U (U_A_drawn.png)
 # letters given more room (columns before, after): the v's thin right arm; the T's bar, which S1's "To" keeps 3 columns from the o
 EXTRA_GAP = {'v': (1, 1), 'T': (0, 2)}
 
