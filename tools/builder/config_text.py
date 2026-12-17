@@ -7,17 +7,17 @@ game.options.<row>.label / .help / .value.<n>). Kept here so that `wording.py ch
 import wording
 
 # every row in page order: (key, the C's name in config_page_text.h CFGT_<name>, the values' names: 0 for a number);
-# the order is x018.c's (x018_cfg: page 1, page 2, page 3)
+# the order is x018.c's (x018_cfg: page 1, page 2, page 3, page 4: the debug hotkeys, the master row first since DH2 A)
 ITEMS = (('speed', 'SPEED', 4), ('text_pause', 'TEXTPAUSE', 3), ('shadow', 'SHADOW', 2), ('colour', 'COLOUR', 0), ('brightness', 'BRIGHT', 0),
          ('transparency', 'TRANS', 0), ('guide', 'GUIDE', 2), ('message', 'MESSAGE', 2), ('skip', 'SKIP', 2),
          ('smart', 'SMART', 2),
          ('sky_tint', 'SKY', 0), ('strength', 'STRENGTH', 0), ('sound', 'SOUND', 2), ('battle_sounds', 'BSOUNDS', 2),
          ('menu_sounds', 'MSOUNDS', 2), ('map_sounds', 'MAPSOUNDS', 2), ('voices', 'VOICES', 2), ('zoom', 'ZOOM', 3),
-         ('camera', 'CAMERA', 2), ('orientate', 'ORIENTATE', 2), ('dk_master', 'DKM', 2), ('difficulty', 'DIFFICULTY', 4),
+         ('camera', 'CAMERA', 2), ('orientate', 'ORIENTATE', 2), ('difficulty', 'DIFFICULTY', 4),
          ('cursor', 'CURSOR', 2), ('palette', 'PALETTE', 4), ('walcuray', 'WALCURAY', 5),
          ('tints', 'TINTS', 2), ('friend', 'FRIEND', 3),
          ('town_hq', 'TOWN_HQ', 2), ('town_smith', 'TOWN_SMITH', 2), ('town_pub', 'TOWN_PUB', 2), ('town_church', 'TOWN_CHURCH', 2),
-         ('dk_win', 'DK_WIN', 2), ('dk_defeat', 'DK_DEFEAT', 2), ('dk_target', 'DK_TARGET', 2), ('dk_active', 'DK_ACTIVE', 2),
+         ('dk_master', 'DKM', 2), ('dk_win', 'DK_WIN', 2), ('dk_defeat', 'DK_DEFEAT', 2), ('dk_target', 'DK_TARGET', 2), ('dk_active', 'DK_ACTIVE', 2),
          ('dk_walk', 'DK_WALK', 2), ('dk_control', 'DK_CONTROL', 2), ('dk_menu', 'DK_MENU', 2), ('dk_pause', 'DK_PAUSE', 2),
          ('dk_cut', 'DK_CUT', 2), ('dk_skip', 'DK_SKIP', 2),
          # the Difficulty page (OPT_DIFFICULTY_CONFIG; difficulty-config 3 Dec 2026, dfc1 16 Dec 2026): the options' last page

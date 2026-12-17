@@ -104,7 +104,7 @@
 #define CFG_F_MAP_SOUNDS    (CFG_FB_C << 8 | 2 << 4 | 6)  /* Battle Map Sounds: 0 Off, 1 On */
 /* the debug hotkeys (debug_hotkeys.h, tweaks/debug/debug-menu.json; 9 Dec 2026, round 37 / round 40 H1 H2): 0 the build's default (On), 1 Off, 2 On,
  * as the other rows (CFG_DEF_DK 1 = On); per save (round 39) */
-#define CFG_F_DK_MASTER     (CFG_FB_DK1 << 8 | 2 << 4 | 0)  /* Debug Hotkeys (page 2): every hotkey below on or off */
+#define CFG_F_DK_MASTER     (CFG_FB_DK1 << 8 | 2 << 4 | 0)  /* Debug Hotkeys (page 4's first row; page 2's until DH2 A): every hotkey below on or off */
 #define CFG_F_DK_WIN        (CFG_FB_DK2 << 8 | 2 << 4 | 0)  /* Instant Win (Z) */
 #define CFG_F_DK_DEFEAT     (CFG_FB_DK2 << 8 | 2 << 4 | 2)  /* Instant Defeat (Y) */
 #define CFG_F_DK_TARGET     (CFG_FB_DK2 << 8 | 2 << 4 | 4)  /* Kill Target (X) */
@@ -239,10 +239,11 @@
 #define CFG_HAS_CAMERA      (OPT_CONFIG_PAGE && OPT_MENU_AUTO_CAMERA)
 #define CFG_HAS_ORIENTATE   (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ORIENTATE)
 #define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY && !OPT_DIFFICULTY_CONFIG)   /* (the Difficulty page's AI row takes its place) */
-/* the debug hotkeys: the item built with the retail debug code (Retail debug mode: STRIP_DEBUG off) and the pages. Page 2's master row
- * (before the difficulty, which stays the last row), page 4 the ten rows */
+/* the debug hotkeys: the item built with the retail debug code (Retail debug mode: STRIP_DEBUG off) and the pages. Page 4: the master row
+ * first, then the ten rows (16 Dec 2026, the owner's DH2 "A)": the master row moved from page 2, before the difficulty, in every build, so
+ * page 2 has 11 rows at most, the window's room, and page 4 has 11) */
 #define CFG_HAS_DK          (OPT_CONFIG_PAGE && OPT_DEBUG_HOTKEYS && !OPT_STRIP_DEBUG)
-#define CFG_ROWS_4          (10 * CFG_HAS_DK)
+#define CFG_ROWS_4          (11 * CFG_HAS_DK)
 /* (difficulty-config) the Difficulty page, the last page (page 5 after the hotkeys' page, else page 4; the 8 Dec plan): AI, All Stats,
  * HP, MP, Attack, Defence, Agility, Luck, Move, HP Regen, MP Regen */
 #define CFG_HAS_DCFG        (OPT_CONFIG_PAGE && OPT_DIFFICULTY_CONFIG)
@@ -263,7 +264,7 @@
                              CFG_HAS_MESSAGE + CFG_HAS_SKIP + CFG_HAS_SMART)
 #define CFG_ROWS_2          (CFG_HAS_SKY + CFG_HAS_STRENGTH + CFG_HAS_SOUND + CFG_HAS_BSOUNDS + CFG_HAS_MSOUNDS +              \
                              CFG_HAS_MAPSOUNDS + CFG_HAS_VOICES + CFG_HAS_ZOOM + CFG_HAS_CAMERA + CFG_HAS_ORIENTATE +         \
-                             CFG_HAS_DIFFICULTY + CFG_HAS_DK)
+                             CFG_HAS_DIFFICULTY)
 
 /* page 3 (today's second page): the page built and the item built */
 #define CFG_HAS_CURSOR      (OPT_CONFIG_PAGE && OPT_FAST_AUTO_CURSOR)
