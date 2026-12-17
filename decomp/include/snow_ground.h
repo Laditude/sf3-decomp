@@ -20,11 +20,12 @@
  * loaded once at boot and never again), big-endian:
  *   +0   u32 SNOW_TAB_MAGIC (the image step's; anything else: no snow ground)
  *   +4   u16 x 4: each bank's container file id in its own directory (banks.h BANK_S3 0, BANK_S1 1, BANK_S2 2, BANK_PD 3; 0 none)
- *   +12  u16 the entries, u16 0
+ *   +12  u8 x 4: each bank's twins (the entries are grouped by bank in that order)
  *   +16  u32 (run time, 0 from the image) the twin whose stream a container's load slot may carry: container id << 16 | its first
  *        sector + 1
- *   +20  the entries, 8 bytes each: u16 the map's file id in its bank's directory, u16 the twin's first sector in the container,
- *        u32 bank << 24 | the twin's bytes
+ *   +20  the entries, 6 bytes each (17 Dec 2026: 8 until the fit check found the all-in-one's relinked 1ST 48 bytes short): u16 the
+ *        map's file id in its bank's directory, then u16 + u16 = the twin's first sector in the container << 19 | the twin's bytes
+ *        (a container up to 8,192 sectors, a twin under 0x80000 bytes: banks_build.py checks both)
  *
  * Snow Freeze (SN2 A, X013 x013_snow_tex): a twin carries the tile textures at least half snow as a 32-byte list (bit t & 7 of byte
  * t >> 3), its map directory's entry 31 (0x002920F8 once read to 0x00290000: unused on every map): in snow weather a cell counts
@@ -42,9 +43,10 @@
 #endif
 
 #define SNOW_TAB_MAGIC      0x534E4F57              /* 'SNOW' */
-#define SNOW_TAB_N          152                     /* the all-in-one's twins: data/snow_ground_maps.csv lists 146 maps of S1, S2 and S3 with a set (50, 55, 41) */
+#define SNOW_TAB_N          150                     /* the all-in-one's twins: data/snow_ground_maps.csv lists 146 maps of S1, S2 and S3 with a set (50, 55, 41); even, so SNOW_TAB_AT stays 4-aligned */
 #define SNOW_TAB_HEAD       20
-#define SNOW_TAB_BYTES      (SNOW_TAB_HEAD + 8 * SNOW_TAB_N)    /* 1,236: kept by tools/decomp/banks_build.py first_hole, filled by snow_ground_files */
+#define SNOW_TAB_ENTRY      6
+#define SNOW_TAB_BYTES      (SNOW_TAB_HEAD + SNOW_TAB_ENTRY * SNOW_TAB_N)   /* 920: kept by tools/decomp/banks_build.py first_hole, filled by snow_ground_files */
 #define SNOW_TAB_END        0x06020B04              /* spell_slots.h SS_EXT_AT: the table ends where that reservation starts */
 #define SNOW_TAB_AT         (SNOW_TAB_END - SNOW_TAB_BYTES)
 #define SNOW_AT_LOAD        0x060181C0              /* 1ST s1st_snow_load (a HELPER in sl_cmd0E's dead tail) */

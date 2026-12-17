@@ -422,10 +422,11 @@ def snow_tab(flags=None):
     fl = (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split()
     if '-DSNOW_GROUND=1' not in fl: return None
     h = open(os.path.join(NEW, 'decomp', 'include', 'snow_ground.h'), encoding='utf-8').read()
-    v = {k: re.search(r'#define\s+%s\s+(0x[0-9A-Fa-f]+|\d+)' % k, h) for k in ('SNOW_TAB_END', 'SNOW_TAB_N', 'SNOW_TAB_HEAD')}
-    if not all(v.values()): sys.exit('snow_ground.h: SNOW_TAB_END / SNOW_TAB_N / SNOW_TAB_HEAD not found')
-    end, n, head = (int(m.group(1), 0) for m in v.values())
-    return (end - head - 8 * n, head + 8 * n, end)
+    v = {k: re.search(r'#define\s+%s\s+(0x[0-9A-Fa-f]+|\d+)' % k, h) for k in ('SNOW_TAB_END', 'SNOW_TAB_N', 'SNOW_TAB_HEAD', 'SNOW_TAB_ENTRY')}
+    if not all(v.values()): sys.exit('snow_ground.h: SNOW_TAB_END / SNOW_TAB_N / SNOW_TAB_HEAD / SNOW_TAB_ENTRY not found')
+    end, n, head, ent = (int(m.group(1), 0) for m in v.values())
+    if (end - head - ent * n) & 3: sys.exit('snow_ground.h: SNOW_TAB_AT is not 4-aligned')
+    return (end - head - ent * n, head + ent * n, end)
 
 
 def first_hole(flags=None):
@@ -4286,8 +4287,9 @@ def snow_ground_files(a, dirs, replace, s3, paths, root_built, rep):
                 t, ch = mpd_anims.widen_anims(t)
                 if not ch: skipped.append(f'{tag} {name}: its animation table did not widen as the map\'s did'); continue
             if len(t) > 0x70000: skipped.append(f'{tag} {name}: the twin is {len(t):,} bytes, past 0x70000'); continue
-            if len(blob) // 2048 > 0xFFFF or len(t) > 0xFFFFFF: sys.exit(f'the snow ground: {tag}\'s container past 65,536 sectors')
-            entries.append((fid, len(blob) // 2048, bank << 24 | len(t)))
+            if len(blob) // 2048 >= 1 << 13 or len(t) >= 1 << 19:      # (snow_ground.h: the entry's sector << 19 | bytes)
+                sys.exit(f'the snow ground: {tag}\'s container past 8,192 sectors or a twin of 0x80000 bytes or more ({name})')
+            entries.append((bank, fid, len(blob) // 2048 << 19 | len(t)))
             grew += len(t) - len(data)
             blob += t + bytes(-len(t) % 2048)
             n_ok += 1
@@ -4296,12 +4298,14 @@ def snow_ground_files(a, dirs, replace, s3, paths, root_built, rep):
         lines.append(f'{tag} {n_ok} twins, {len(blob) // 2048:,} sectors ({os.path.basename(p)}; the twins {grew:+,} bytes against their maps)')
     shutil.rmtree(scratch, ignore_errors=True)
     at, size, _ = tab
-    head = 20
-    if len(entries) > (size - head) // 8: sys.exit(f'the snow ground: {len(entries)} twins, 1ST\'s table holds {(size - head) // 8} (snow_ground.h SNOW_TAB_N)')
+    head, ent = 20, 6                                 # (snow_ground.h SNOW_TAB_HEAD, SNOW_TAB_ENTRY)
+    if len(entries) > (size - head) // ent: sys.exit(f'the snow ground: {len(entries)} twins, 1ST\'s table holds {(size - head) // ent} (snow_ground.h SNOW_TAB_N)')
     ids = [0, 0, 0, 0]
     ids[0] = SNOW_ID
     for b, s in ((1, 'S1'), (2, 'S2')): ids[b] = dirs[s]['ids'][SNOW_DIR[s]]
-    t = struct.pack('>I4HHHI', 0x534E4F57, *ids, len(entries), 0, 0) + b''.join(struct.pack('>HHI', *e) for e in entries)
+    counts = [sum(1 for e in entries if e[0] == b) for b in range(4)]
+    if max(counts) > 255 or [e[0] for e in entries] != sorted(e[0] for e in entries): sys.exit('the snow ground: the entries are not grouped by bank, or a bank has over 255')
+    t = struct.pack('>I4H4BI', 0x534E4F57, *ids, *counts, 0) + b''.join(struct.pack('>HI', fid, v) for _, fid, v in entries)
     src = replace.get('1ST.BIN') or module_of('1ST.BIN')
     first = bytearray(open(src, 'rb').read())
     o = at - 0x06004000
@@ -4312,7 +4316,7 @@ def snow_ground_files(a, dirs, replace, s3, paths, root_built, rep):
     open(out, 'wb').write(first)
     root_built['1ST.BIN'] = src; replace['1ST.BIN'] = out
     rep.append('the snow ground (Changing Weather, SNOW_GROUND): ' + '; '.join(lines) + f'; 1ST\'s table at {at:08X}: {len(entries)} '
-               f'twins of {(size - head) // 8}' + (f'; no twin for {len(skipped)}: ' + ' | '.join(skipped) if skipped else ''))
+               f'twins of {(size - head) // ent} (S3 {counts[0]}, S1 {counts[1]}, S2 {counts[2]})' + (f'; no twin for {len(skipped)}: ' + ' | '.join(skipped) if skipped else ''))
 
 
 def image_all(a):

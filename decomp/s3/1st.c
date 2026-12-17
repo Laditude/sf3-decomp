@@ -3002,15 +3002,18 @@ __attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump
 ORIG(0x060181C0) s32 s1st_snow_load(s32 id, u32 to)
 {
     u8 *t = (u8 *)SNOW_TAB_AT, *e;
-    u32 w = WX_BYTE, b, c, n, s, k, slot, h, busy;
+    u32 w = WX_BYTE, b, c, n, s, k, v, slot, h, busy;
     if ((w & 3) == WX_SNOW && (!(w & 4) || !MEMS16(MEM32(0x06030260) + MEMS16(MEM32(0x0602A054) + 16) * 16 + 4)) &&
         MEM32(t) == SNOW_TAB_MAGIC) {
         b = OPT_SCENARIO_BANKS && BANK_LAYER_READY ? BANK_ACTIVE & 3 : BANK_S3;
         c = MEM16(t + 4 + 2 * b);
-        for (n = MEM16(t + 12), e = t + SNOW_TAB_HEAD; c && n; n--, e += 8) {
-            if (MEM16(e) != (u32)id || e[4] != b)
+        for (e = t + SNOW_TAB_HEAD, k = 0; k < b; k++)     /* past the banks before this one */
+            e += SNOW_TAB_ENTRY * t[12 + k];
+        for (n = c ? t[12 + b] : 0; n; n--, e += SNOW_TAB_ENTRY) {
+            if (MEM16(e) != (u32)id)
                 continue;
-            s = MEM16(e + 2) + 1;
+            v = (u32)MEM16(e + 2) << 16 | MEM16(e + 4);    /* the first sector << 19 | the bytes */
+            s = (v >> 19) + 1;
             if (MEM32(t + 16) != (c << 16 | s)) {
                 for (k = 0; k <= 15; k++)
                     if (MEM32(LOAD_REC(k) + 24) && MEM32(LOAD_REC(k)) == c)
@@ -3037,7 +3040,7 @@ ORIG(0x060181C0) s32 s1st_snow_load(s32 id, u32 to)
                 LOAD_BUSY = busy;
                 MEM32(t + 16) = c << 16 | s;
             }
-            return s1st_load_cb(c, to, (s - 1) * 0x800, MEM32(e + 4) & 0xFFFFFF, 0, 0);
+            return s1st_load_cb(c, to, (s - 1) * 0x800, v & 0x7FFFF, 0, 0);
         }
     }
     return s1st_queue_load(id, to);
