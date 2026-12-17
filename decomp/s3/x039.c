@@ -935,7 +935,7 @@ ORIG(0x060C4E94) s32 x039_town_song(const u8 *row)
 #include "first_person.h"  /* fp_kind: the project's indoor battles (wx_set) */
 #define WX_DEFINE_SET 1
 #include "weather.h"
-#if WX_CART
+#if OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)
 #include "cart_map.h"      /* (snow7) CART_CALL: x039_weather's body in the cartridge code block */
 #endif
 #if OPT_CHANGING_WEATHER && !defined(PLATFORM_PC)
@@ -946,7 +946,7 @@ HELPER(0x060C6204)
 __attribute__((noinline, noclone))
 ORIG(0x060C6204) void x039_weather(s32 at)
 {
-#if WX_CART
+#if OPT_CART_CODE
     /* (snow7, 17 Dec 2026) the body is the cartridge code block's wx_cart_set (weather.h WX_CART: the all-in-one's X039 had no room for
      * it with the owner's plan): X039 keeps the hook at X002's address. x002_main has loaded the block before either call */
     CART_CALL(wx_cart_set, void, (s32))(at);

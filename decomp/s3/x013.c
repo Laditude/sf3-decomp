@@ -563,7 +563,7 @@ ORIG(0x060819A0) s32 x013_rf_resist(s32 target, s32 e)
 HELPER(0x06080650)
 ORIG(0x06080650) s32 x013_wx_resist(s32 e)
 {
-#if WX_CART
+#if OPT_CART_CODE && !defined(PLATFORM_PC)
     /* (snow7, 17 Dec 2026) the body is the cartridge code block's wx_cart_resist (weather.h WX_CART): X013 keeps the hook */
     return CART_CALL(wx_cart_resist, s32, (s32))(e);
 #else
@@ -2480,7 +2480,8 @@ ORIG(0x06083204) void x013_attack_script(void)
  * OPT_WIDE_MONSTER_IDS, whose x013_equip_bonus is 308 bytes), x013_snow_freeze 0x06084C5C (x013_cure_more's, after
  * x013_special_thaw's part). (snow7, 17 Dec 2026) With Changing Weather's code in the cartridge code block (weather.h WX_CART) the cell
  * part of x013_snow_target and all of x013_snow_tex are the block's wx_snow_cell: X013 keeps the snapshot's tests and the call */
-#if !WX_CART
+/* (the condition spelled out, not weather.h's WX_CART: the PC's switch rewrite reads the names of a module's conditionals) */
+#if defined(PLATFORM_PC) || !(OPT_CHANGING_WEATHER && OPT_CART_CODE)
 #if OPT_WIDE_MONSTER_IDS
 HELPER(0x0608188C)
 __attribute__((noinline, noclone, optimize("no-bit-tests")))
@@ -2502,7 +2503,7 @@ HELPER(0x060805AC)
 __attribute__((noinline, noclone, optimize("no-bit-tests")))
 ORIG(0x060805AC) s32 x013_snow_target(u8 *r)
 {
-#if WX_CART
+#if OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)
     /* (snow7) the snapshot's tests here (x013_snap_find is X013's), the cell's in the block: wx_snow_cell (cart_code.c) */
     s32 i = x013_snap_find(ACT_TARGET);
     if (i >= 120 || SNAP_HP(i) <= 0 || SNAP_B(i, 10)) return 0;
