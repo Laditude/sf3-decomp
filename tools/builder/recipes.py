@@ -102,6 +102,12 @@ def option_index():
     return _index_mod.index(_work('builder', 'option_index.json'))
 
 
+def snow_ground_on(switches):
+    """(16 Dec 2026, snow6) the all-in-one gets the snow ground: Changing Weather or Select Weather (not at 0) among the switches
+    (banks_build.set_opt_flags sets SNOW_GROUND the same way)"""
+    return any(sw_name(o) in ('CHANGING_WEATHER', 'SELECT_WEATHER') and o.split('=', 1)[1:] != ['0'] for o in switches or ())
+
+
 def sw_name(o):
     """the switch of a plan's entry: 'NAME' (on) or 'NAME=N' (a valued switch, see catalog.item_switches) -> NAME"""
     return o.split('=')[0]
@@ -1759,6 +1765,14 @@ def _definitive_run(job, plan, ctx, work, final):
         if rc:
             if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
             fail('banks', s)
+    if snow_ground_on(switches) and not data_only:   # (16 Dec 2026, snow6) the snow sets for the image step's twins (banks_build snow_ground_files)
+        import snow_sets
+        sets = os.path.join(work, 'snow_sets')
+        try:
+            snow_sets.make(job, ctx['discs'], sets, scratch=os.path.join(tmp, 'snow'))
+        except snow_sets.SnowError as e:
+            raise Failed(wording.t('msg.build.snow_ground_failed', reason=str(e)))
+        env['SF3_SNOW_SETS'] = sets
     info_ = {}
 
     def image_line(ln):

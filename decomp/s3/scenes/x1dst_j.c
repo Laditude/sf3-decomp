@@ -591,7 +591,10 @@ ORIG(0x0605E2B8) s32 f_0605E2B8(void)
   if (ftest(k) != 0) {
     k = 0xC16;
     if (ftest(k) == 0) {
-      f_06060D4C(2, 0);
+      /* (17 Dec 2026, sycl2) the Synchronology (the owner's SYC8 "A)": the games' own start cards after its chapter 4 are left
+       * out too, until its order has chapters after 4): no S3 "Chapter 2" card here (S3 plays in the Synchronology after
+       * switch 37) */
+      if (!bank_sync_on()) f_06060D4C(2, 0);
       f_0605E3B8();
       fset(k);
       x002_cutscene_end();

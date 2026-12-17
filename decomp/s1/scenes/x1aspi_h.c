@@ -71,7 +71,9 @@ ORIG(0x0605E1E8) void f_0605E1E8(void)
   int iVar2;
   
   x002_cutscene_begin();
-  f_0605F044(4,0);
+  /* (17 Dec 2026, sycl2) the Synchronology (the owner's SYC8 "A)": the games' own start cards after its chapter 4 are left
+   * out too, until its order has chapters after 4): no S1 "Chapter 4" card here (after the Synchronology's "Chapter 4 End") */
+  if (!bank_sync_on()) f_0605F044(4,0);
   x002_play_scene_music();
   f_0605EAA0(0x6060070);
   x022_actors_add(0x6060268);

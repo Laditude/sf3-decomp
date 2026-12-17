@@ -39,7 +39,10 @@ ORIG(0x0605E0BC) void f_0605E0BC(void)
   
   x002_cutscene_begin();
   s1st_DEC0(0x10000);
-  f_060610D4(3,0);
+  /* (17 Dec 2026, sycl2) the Synchronology (the owner's SYC8 "A)": the games' own start cards after its chapter 4 are left
+   * out too, until its order has chapters after 4): no S3 "Chapter 3" card here (S3 plays in the Synchronology after
+   * switch 37) */
+  if (!bank_sync_on()) f_060610D4(3,0);
   s1st_DEC0(1);
   x022_load_char_sprites(0x6062c9c,0x260000);
   s1st_load_wait();

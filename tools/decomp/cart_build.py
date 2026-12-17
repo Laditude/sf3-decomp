@@ -60,7 +60,8 @@ def build(out, mods=None, spells=None, spell_pics=None):
     if os.environ.get('SF3_DATA_ONLY') == '1': sys.exit('data-only: the cartridge code block (CART_CODE) has no stand-in yet')
     os.makedirs(out, exist_ok=True)
     calls = sorted({int(a, 16) for f in (SRC, os.path.join(INC, 'cart_test.h'), os.path.join(INC, 'skill_tab.h'), os.path.join(INC, 'skill_state.h'), os.path.join(INC, 'debug_room.h'),
-                                         os.path.join(INC, 'ramcart_cache.h'))      # (rcc2, 16 Dec 2026: the read cache's GFS call)
+                                         os.path.join(INC, 'ramcart_cache.h'),      # (rcc2, 16 Dec 2026: the read cache's GFS call)
+                                         os.path.join(INC, 'weather.h'))            # (snow7, 17 Dec 2026: wx_set's random number)
                     for a in re.findall(r'FN1ST\((0x[0-9A-Fa-f]+)\)', open(f, encoding='utf-8').read())})
     pins = pinned_1st(mods) if mods else None
     if pins is not None:

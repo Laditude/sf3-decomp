@@ -513,7 +513,10 @@ ORIG(0x06060568) undefined4 f_06060568(void)
   if (iVar1 == 0) {
     iVar1 = x002_flag_test(0x300);
     if (iVar1 == 0) {
-      f_0606461C(7,0);
+      /* (17 Dec 2026, sycl2) the Synchronology (the owner's SYC8 "A)": the games' own start cards after its chapter 4 are left
+       * out too, until its order has chapters after 4): no S3 "Chapter 7" card here (S3 plays in the Synchronology after
+       * switch 37) */
+      if (!bank_sync_on()) f_0606461C(7,0);
       x002_scenario(1);
       x002_flag_set(0x300);
       *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xd;

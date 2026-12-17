@@ -338,6 +338,17 @@ def recorded_map(out):
     return rec['files'][rel]
 
 
+def compiled_calls(calls):
+    """(17 Dec 2026, the lead) the 1ST addresses in CALLS that the overlay's compile keeps: the source preprocessed with the
+    compile's flags (as overlay() compiles it), an address kept when its literal is in that text. A call in a block the
+    flags leave out isn't compiled, so 1ST need not keep it: bprep.c's snow ground load (SNOW_ON_GROUND, 1ST 060181C0) in
+    an image without Changing Weather, where the source scan stopped the owner's plan's build"""
+    flags = list(hybrid.CFLAGS)
+    if '-DOPT_BATTLE_PREP=1' not in flags: flags.append('-DOPT_BATTLE_PREP=1')
+    t = hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-E', '-P', SRC]).upper()
+    return [a for a in calls if f'0X{a:08X}' in t]
+
+
 def overlay(out, mods=None):
     """the overlay's bytes (its code area, to BPREP_TABLE_OFS) and its report line"""
     if os.environ.get('SF3_DATA_ONLY') == '1':             # (dataonly.py; 12 Dec 2026, the PC has the screen) no compile: zeros for the code
@@ -348,6 +359,7 @@ def overlay(out, mods=None):
     calls = sorted({int(a, 16) for a in re.findall(r'FN1ST\((0x[0-9A-Fa-f]+)\)', open(SRC, encoding='utf-8').read())})
     pins = pinned_1st(mods) if mods else None
     if pins is not None:
+        calls = compiled_calls(calls)
         lost = [a for a in calls if a not in pins]
         if lost: sys.exit('the overlay calls 1ST functions the image\'s 1ST doesn\'t keep at their address: '
                           + ' '.join(f'{a:08X}' for a in lost))

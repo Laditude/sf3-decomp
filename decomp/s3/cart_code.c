@@ -102,6 +102,33 @@ CART_FN void rc_drop(s32 id) { (void)id; }
 CART_FN void rc_vdrop(s32 id) { (void)id; }
 #endif
 
+/* entries 27-29 (snow7, 17 Dec 2026): Changing Weather's code, which the all-in-one's X039 and X013 had no room for with the owner's plan
+ * (weather.h WX_CART: the builder brings the code block with Changing Weather in the Definitive). The same bodies as the modules' (weather.h
+ * wx_set and wx_resist_of, snow_ground.h snow_tex_of); X039's x039_weather, X013's x013_wx_resist and x013_snow_target call them */
+#include "first_person.h"       /* fp_kind (wx_set) */
+#define WX_DEFINE_SET 1
+#include "weather.h"
+#include "snow_ground.h"
+#if WX_CART
+CART_FN void wx_cart_set(s32 at) { wx_set(at); }
+CART_FN s32 wx_cart_resist(s32 e) { return wx_resist_of(e); }
+/* the cell part of X013's x013_snow_target (its snapshot tests stay there): the unit with record r stands on a cell of the block grid
+ * (*0x060489AC: 16 x 16 blocks of 4 x 4 tile words, texture in the low byte) whose texture shows snow for the battle's map (game state
+ * +0x1A), and is no flier (movement types 5 and 6) */
+__attribute__((optimize("no-bit-tests")))
+CART_FN s32 wx_snow_cell(const u8 *r)
+{
+    const u16 *g = (const u16 *)MEM32(0x060489AC);
+    u32 x = r[0x7C], z = r[0x7E];
+    if (!g || x > 63 || z > 63 || (u32)(r[0x51] - 5) < 2) return 0;
+    return snow_tex_of(MEMS16(MEM32(0x0602A054) + 0x1A), g[((z >> 2) * 16 + (x >> 2)) * 16 + (z & 3) * 4 + (x & 3)] & 0xFF);
+}
+#else
+CART_FN void wx_cart_set(s32 at) { (void)at; }                                 /* (a build without WX_CART has no caller) */
+CART_FN s32 wx_cart_resist(s32 e) { (void)e; return 0; }
+CART_FN s32 wx_snow_cell(const u8 *r) { (void)r; return 0; }
+#endif
+
 #define CART_ENTRY_(name)       (u32)name,
 
 /* the header (cart_build.py writes +8, the bytes used) and the table */

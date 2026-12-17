@@ -466,6 +466,14 @@ static void card_start(const EmblemTable *t, u32 n)
     card_off();
 }
 
+/* (17 Dec 2026, sycl2) switch k's done bit, read through pend: X002 passes &SYNC_CH_PEND, the campaign block's done byte
+ * SYNC_CHAPTER_PEND >> 3, so the done bytes start SYNC_CHAPTER_PEND >> 3 bytes before it (the overlay is built without the
+ * layer's symbols: emblem_build.py). EMB_FALL_VISIT: the waterfall's S1 visit (the owner's SYC10 "B)"), the switch just
+ * before chapter 4's end, S2 102 (part D's cut) -> S1 97, whose switch emblem is not shown */
+#define EMB_DONE(p, k)      ((p)[((k) >> 3) - (SYNC_CHAPTER_PEND >> 3)] & (1 << ((k) & 7)))
+#define EMB_FALL_VISIT      SYNC_CUT_S2_PARTD
+_Static_assert(EMB_FALL_VISIT + 1 == SYNC_CHAPTER_END_4, "the waterfall's S1 visit is the switch just before chapter 4's end");
+
 /* the entry (X002, sync_emblem.h EMBLEM_ENTRY): pend 0: a = the bank switched to, its emblem; else the Synchronology's screens
  * at a scene load (sync_chapters.h): a = flags | the bank, news = the chapter ends' done bits the move turned on (the done
  * bytes 0-3 as a word read: its bytes in memory order are those bytes), pend = the chapters' waiting cards (bit n - 2:
@@ -490,7 +498,12 @@ void emb_main(u32 a, u32 news, volatile u8 *pend)
             chapter_end(t, n, n < EMB_CHAPTERS ? m : 0, pend);
             break;
         }
-    if (a & EMB_SYNC_EMBLEM) emblem(t, a & EMB_SYNC_BANK);
+    /* (17 Dec 2026, sycl2; the owner's SYC10 "B)": the emblem into S1 dropped for the waterfall's S1 visit, S1 scene 97 in
+     * and out, so the screens go straight from S2 to the Chapter 4 End card) no emblem for the move the switch just before
+     * chapter 4's end made (EMB_FALL_VISIT, switch 29, S2 102 -> S1 97: its done bit set, chapter 4's end's not yet). The
+     * visit itself and the flags it sets are as before, and so is the emblem into S2 after the chapter 4 end */
+    if ((a & EMB_SYNC_EMBLEM) && !(EMB_DONE(pend, EMB_FALL_VISIT) && !EMB_DONE(pend, SYNC_CHAPTER_END_4)))
+        emblem(t, a & EMB_SYNC_BANK);
     if (a & EMB_SYNC_FIRST) card_start(t, 1);
     for (n = 2, m = 1; n <= EMB_CHAPTERS; n++, m <<= 1)
         if (*pend & m) {

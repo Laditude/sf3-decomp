@@ -719,7 +719,9 @@ ORIG(0x0605F084) void f_0605F084(void)
   (*(s16 *volatile *)0x0603CA80)[1] = 0x9000;
   *(*(u16 *volatile *)0x0603CA20) = *puVar1;
   (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
-  f_060607C0(6,0);
+  /* (17 Dec 2026, sycl2) the Synchronology (SYC8 "A)": the games' own start cards after its chapter 4 left out, until its
+   * order has chapters after 4): no S1 "Chapter 6" card here */
+  if (!bank_sync_on()) f_060607C0(6,0);
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   *(*(u16 *volatile *)0x0603CA20) = *(*(s16 *volatile *)0x0603CA80);

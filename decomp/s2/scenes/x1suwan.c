@@ -144,7 +144,9 @@ ORIG(0x0605E2C8) void f_0605E2C8(void)
     s1st_fade_wait();
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
-    f_06060F10(6,0);
+    /* (17 Dec 2026, sycl2) the Synchronology (SYC8 "A)": the games' own start cards after its chapter 4 left out, until its
+     * order has chapters after 4): no S2 "Chapter 6" card here; flags 0x113 and 0x10F are cleared below as before */
+    if (!bank_sync_on()) f_06060F10(6,0);
     (*(volatile u16 *)0x060FFDA0) = 0x2024;
     x002_flag_clear(0x113);
     x002_flag_clear(0x10f);

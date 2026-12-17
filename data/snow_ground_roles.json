@@ -1,0 +1,933 @@
+{
+ "_about": "Hand decisions for tools/data/snow_ground.py (our own; texture ids only). tiles: {disc: {map: {id: {role, reason}}}}: a surface texture's role (snow1 on S1 BTL06, snow2 for the same art elsewhere, snow4 the SNW6 A wood / paving / crate roles on S1 MUHASI). models: {disc: {map: {id or c21:id: {cls, role, reason}}}}: a model texture's class over the faces rule (snow3 and snow4 on S1 RINO, the sample town).",
+ "tiles": {
+  "S1": {
+   "BTL06": {
+    "130": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "131": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "132": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "133": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "134": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "135": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "136": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "137": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "138": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "139": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "140": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "141": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "142": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "143": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "145": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "147": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "148": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "149": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "150": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "151": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "152": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "155": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "158": {
+     "role": "rail",
+     "reason": "the railway (terrain dirt); snow1"
+    },
+    "172": {
+     "role": "bridge",
+     "reason": "stone river bridge; snow1"
+    },
+    "173": {
+     "role": "bridge",
+     "reason": "stone river bridge; snow1"
+    },
+    "105": {
+     "role": "rock",
+     "reason": "grey rock on a no-entry cell; snow1"
+    }
+   },
+   "BTL04A": {
+    "105": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "BTL12": {
+    "105": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "143": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    },
+    "144": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL13": {
+    "78": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "97": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    }
+   },
+   "BTL19": {
+    "81": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "91": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "92": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "93": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "94": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "95": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "96": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    },
+    "186": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL17": {
+    "91": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "92": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "93": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "94": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "95": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "96": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    }
+   },
+   "BTL21": {
+    "76": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL24": {
+    "77": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "95": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    },
+    "120": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL26": {
+    "81": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "139": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "FED06": {
+    "81": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "91": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "92": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "93": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "94": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "95": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "96": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    },
+    "186": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "MUHASI": {
+    "0": {
+     "role": "wood",
+     "reason": "pier deck planks with moss; also on the pier's vertical sides (model faces 0 % up-facing): snow2 kept it, SNW6 A dusts wood"
+    },
+    "1": {
+     "role": "wood",
+     "reason": "pier deck planks with moss (terrain dark grass)"
+    },
+    "2": {
+     "role": "wood",
+     "reason": "pier deck planks"
+    },
+    "3": {
+     "role": "wood",
+     "reason": "pier deck planks, post at the side"
+    },
+    "4": {
+     "role": "wood",
+     "reason": "pier deck planks with moss; also on the pier's vertical sides (model faces 0 % up-facing): snow2 kept it, SNW6 A dusts wood"
+    },
+    "5": {
+     "role": "wood",
+     "reason": "pier deck planks"
+    },
+    "6": {
+     "role": "wood",
+     "reason": "pier deck planks"
+    },
+    "7": {
+     "role": "wood",
+     "reason": "pier deck planks, post at the side"
+    },
+    "16": {
+     "role": "wood",
+     "reason": "plank walkway with iron fittings"
+    },
+    "17": {
+     "role": "wood",
+     "reason": "plank walkway"
+    },
+    "29": {
+     "role": "wood",
+     "reason": "plank bridge (across planks)"
+    },
+    "30": {
+     "role": "paving",
+     "reason": "riveted metal plates of the quay walls' tops (built ground; no metal role)"
+    },
+    "31": {
+     "role": "paving",
+     "reason": "riveted metal plates"
+    },
+    "32": {
+     "role": "paving",
+     "reason": "riveted metal plates"
+    },
+    "33": {
+     "role": "paving",
+     "reason": "riveted metal plates"
+    },
+    "34": {
+     "role": "paving",
+     "reason": "metal plate with a drain grate"
+    },
+    "35": {
+     "role": "paving",
+     "reason": "metal plate with a drain grate"
+    },
+    "36": {
+     "role": "paving",
+     "reason": "metal plate with a drain grate"
+    },
+    "37": {
+     "role": "paving",
+     "reason": "metal plate with a drain grate"
+    },
+    "38": {
+     "role": "paving",
+     "reason": "blue-grey cobbles"
+    },
+    "39": {
+     "role": "paving",
+     "reason": "blue-grey cobbles"
+    },
+    "40": {
+     "role": "paving",
+     "reason": "blue-grey cobbles"
+    },
+    "41": {
+     "role": "paving",
+     "reason": "blue-grey cobbles"
+    },
+    "42": {
+     "role": "paving",
+     "reason": "blue-grey cobbles"
+    },
+    "43": {
+     "role": "paving",
+     "reason": "blue-grey cobbles"
+    },
+    "44": {
+     "role": "paving",
+     "reason": "blue-grey cobbles"
+    },
+    "45": {
+     "role": "paving",
+     "reason": "blue-grey cobbles"
+    },
+    "46": {
+     "role": "crate",
+     "reason": "crates painted on the deck (5 cells); the same texture is on the crate models (23 % up-facing): snow2 kept it, SNW6 A dusts crates"
+    },
+    "69": {
+     "role": "paving",
+     "reason": "a square stone block set in the quay"
+    },
+    "82": {
+     "role": "crate",
+     "reason": "a green cross painted on a tan square (a marker on the deck, 1 cell)"
+    },
+    "92": {
+     "role": "paving",
+     "reason": "grey-green cobbles of the quay (423 cells)"
+    }
+   }
+  },
+  "S2": {
+   "BTL42": {
+    "101": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "BTL43": {
+    "101": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "BTL47": {
+    "125": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "126": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "127": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "128": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "129": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "130": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    },
+    "131": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 149 (the railway (terrain dirt); snow1)"
+    },
+    "134": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 151 (the railway (terrain dirt); snow1)"
+    },
+    "135": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 152 (the railway (terrain dirt); snow1)"
+    },
+    "138": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 155 (the railway (terrain dirt); snow1)"
+    }
+   },
+   "BTL49": {
+    "67": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "68": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "69": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "70": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "71": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "72": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    },
+    "73": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 149 (the railway (terrain dirt); snow1)"
+    },
+    "74": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 151 (the railway (terrain dirt); snow1)"
+    },
+    "75": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 152 (the railway (terrain dirt); snow1)"
+    },
+    "78": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 155 (the railway (terrain dirt); snow1)"
+    },
+    "111": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    },
+    "112": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL53": {
+    "60": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "89": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    },
+    "90": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL54": {
+    "60": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "71": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    },
+    "72": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL56": {
+    "79": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "BTL65": {
+    "111": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "FED45": {
+    "130": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "131": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 131 (the railway (terrain dirt); snow1)"
+    },
+    "132": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 132 (the railway (terrain dirt); snow1)"
+    },
+    "133": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 133 (the railway (terrain dirt); snow1)"
+    },
+    "134": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "135": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "136": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "137": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "138": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    },
+    "140": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 150 (the railway (terrain dirt); snow1)"
+    },
+    "141": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 151 (the railway (terrain dirt); snow1)"
+    },
+    "142": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 152 (the railway (terrain dirt); snow1)"
+    },
+    "145": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 155 (the railway (terrain dirt); snow1)"
+    },
+    "148": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 158 (the railway (terrain dirt); snow1)"
+    },
+    "162": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    },
+    "163": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "FED50": {
+    "80": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "FED68": {
+    "83": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "84": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "85": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "86": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "87": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "88": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    }
+   }
+  },
+  "S3": {
+   "BTL87": {
+    "58": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "BTL91": {
+    "52": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "BTL92": {
+    "37": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    },
+    "38": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL95": {
+    "23": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "BTL96": {
+    "48": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "BTLAHL": {
+    "22": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "56": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 131 (the railway (terrain dirt); snow1)"
+    },
+    "57": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "58": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 132 (the railway (terrain dirt); snow1)"
+    },
+    "59": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "60": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 133 (the railway (terrain dirt); snow1)"
+    },
+    "61": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "62": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "63": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "64": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    }
+   },
+   "BTL19": {
+    "81": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "91": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "92": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "93": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "94": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "95": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "96": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    },
+    "186": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "BTL24": {
+    "77": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    },
+    "95": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 172 (stone river bridge; snow1)"
+    },
+    "120": {
+     "role": "bridge",
+     "reason": "same pixels as S1 BTL06 texture 173 (stone river bridge; snow1)"
+    }
+   },
+   "FED83": {
+    "81": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 131 (the railway (terrain dirt); snow1)"
+    },
+    "82": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "83": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 132 (the railway (terrain dirt); snow1)"
+    },
+    "84": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 133 (the railway (terrain dirt); snow1)"
+    },
+    "85": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 135 (the railway (terrain dirt); snow1)"
+    },
+    "86": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "87": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "88": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    }
+   },
+   "FED89": {
+    "57": {
+     "role": "rock",
+     "reason": "same pixels as S1 BTL06 texture 105 (grey rock on a no-entry cell; snow1)"
+    }
+   },
+   "FED97": {
+    "133": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 131 (the railway (terrain dirt); snow1)"
+    },
+    "134": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 130 (the railway (terrain dirt); snow1)"
+    },
+    "135": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 132 (the railway (terrain dirt); snow1)"
+    },
+    "136": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 134 (the railway (terrain dirt); snow1)"
+    },
+    "137": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 133 (the railway (terrain dirt); snow1)"
+    },
+    "139": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 136 (the railway (terrain dirt); snow1)"
+    },
+    "140": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 137 (the railway (terrain dirt); snow1)"
+    },
+    "141": {
+     "role": "rail",
+     "reason": "same pixels as S1 BTL06 texture 138 (the railway (terrain dirt); snow1)"
+    }
+   }
+  }
+ },
+ "models": {
+  "S1": {
+   "RINO": {
+    "44": {
+     "cls": "roof",
+     "role": null,
+     "reason": "a shingle triangle at the hip end of a roof (up-facing)"
+    },
+    "46": {
+     "cls": "other",
+     "role": null,
+     "reason": "a chimney top (stone rim round a dark flue)"
+    },
+    "51": {
+     "cls": "other",
+     "role": null,
+     "reason": "a dark wooden hatch set into the ground"
+    },
+    "53": {
+     "cls": "ground",
+     "role": "paving",
+     "reason": "beige stone: the stepped pyramid and the wells' rims (SNW6 A: paving dusted)"
+    },
+    "56": {
+     "cls": "foliage",
+     "role": null,
+     "reason": "leafy bush tops (see-through texels) outside the palisade"
+    },
+    "63": {
+     "cls": "ground",
+     "role": "crate",
+     "reason": "the tops of crates (SNW6 A: crates dusted)"
+    },
+    "66": {
+     "cls": "ground",
+     "role": "crate",
+     "reason": "the tops of small boxes (SNW6 A: crates dusted)"
+    },
+    "67": {
+     "cls": "cloth",
+     "role": null,
+     "reason": "teal cloth: the market canopies and the shade patches on the ground; one material (the awnings, SNW8 B)"
+    },
+    "68": {
+     "cls": "wall",
+     "role": null,
+     "reason": "the standing end triangle of a market stall canopy (cloth)"
+    },
+    "70": {
+     "cls": "other",
+     "role": null,
+     "reason": "market produce in a box (vegetables)"
+    },
+    "71": {
+     "cls": "other",
+     "role": null,
+     "reason": "market produce in a box (fruit)"
+    },
+    "76": {
+     "cls": "ground",
+     "role": "rock",
+     "reason": "the grey rock pile north-west (with 77-80)"
+    },
+    "77": {
+     "cls": "ground",
+     "role": "rock",
+     "reason": "the rock pile"
+    },
+    "78": {
+     "cls": "ground",
+     "role": "rock",
+     "reason": "the rock pile"
+    },
+    "79": {
+     "cls": "ground",
+     "role": "rock",
+     "reason": "the rock pile"
+    },
+    "80": {
+     "cls": "ground",
+     "role": "rock",
+     "reason": "the rock pile"
+    },
+    "81": {
+     "cls": "other",
+     "role": null,
+     "reason": "a notice board (a sign)"
+    },
+    "88": {
+     "cls": "ground",
+     "role": "paving",
+     "reason": "beige paving: the pyramid's stairway and paths (SNW6 A: paving dusted)"
+    }
+   }
+  }
+ }
+}
