@@ -222,9 +222,10 @@ def _set_name(path):
     except (OSError, ValueError): return os.path.basename(d)
 
 
-def combine(workbook, sets, tags=TAGS):
+def combine(workbook, sets, tags=TAGS, moves=False):
     """the workbook's lists (or none), then each set's in order -> ({tag: {row: [ids]}}, notes, problems). A list a later set
-    names again replaces the earlier one; the notes say which"""
+    names again replaces the earlier one; the notes say which (MOVES: as (tag, row, the set, what it replaces), for the
+    builder's own words)"""
     lists, notes, problems, by = {}, [], [], {}
     if workbook:
         if not os.path.isfile(workbook): problems.append(f'the shop inventories workbook {workbook} is not there')
@@ -243,7 +244,8 @@ def combine(workbook, sets, tags=TAGS):
         name = _set_name(path)
         for tag, ls in sl.items():
             for row, it in ls.items():
-                if (tag, row) in by: notes.append(f'{tag} {shop_name(row)}: {name} replaces the list of {by[tag, row]}')
+                if (tag, row) in by:
+                    notes.append((tag, row, name, by[tag, row]) if moves else f'{tag} {shop_name(row)}: {name} replaces the list of {by[tag, row]}')
                 lists.setdefault(tag, {})[row] = it; by[tag, row] = name
     return lists, notes, problems
 
@@ -282,7 +284,12 @@ def table_parts(tag, shop_rows, deal_rows, rare_rows, remap=None):
     for r in deal_rows:
         if r.get('scenario') != tag: continue
         f = num(r['flag']) if (r.get('flag') or '').strip() else 0
-        deals.append(struct.pack('>I', f) + b''.join(struct.pack('>I', item(w)) for w in (r.get('items') or '').split()) + bytes(4))
+        its = (r.get('items') or '').split()
+        if tag != 'S3' and not (r.get('flag') or '').strip() and len(its) % 2 == 0:
+            # (17 Dec 2026, the lead's review) S1's and S2's own X023 hold a deal list as {item, flag} pairs (the merged row's
+            # items, its flag column blank); banks_build lays it out as S3's {flag, items, 0} with the first pair's flag
+            f, its = (num(its[1]) if its else 0), its[0::2]
+        deals.append(struct.pack('>I', f) + b''.join(struct.pack('>I', item(w)) for w in its) + bytes(4))
     for r in rare_rows:
         if r.get('scenario') != tag: continue
         its, fl = (r.get('items') or '').split(), (r.get('flags') or '').split()

@@ -17,12 +17,68 @@ works on is <DATA_DIR>/editor.json.
 The values shown are the merged tables (Work/data/merged: the discs' tables with data/overrides applied); a set's cells are
 on top of them. An edit changes every scenario (Q4 A); a scenario's own value is the column <column>@<disc>.
 """
-import os, sys, json, re, time, shutil, threading, importlib.util
+import os, sys, json, re, time, shutil, threading, importlib.util, builtins
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 _DATA_TOOLS = os.path.join(ROOT, 'tools', 'data')
-if _DATA_TOOLS not in sys.path: sys.path.insert(0, _DATA_TOOLS)
+
+# (17 Dec 2026, the lead's review) tools/data's modules under their own names. extract, items, mpd and monsters are also
+# tools/port's and tools/monsters' modules, which the editor server's Monsters page imports by those names: with both
+# through sys.path, whichever page came first took the names (merge.tables() got the port's extract, monlib.Work the
+# data's monsters) until the server restarted. Each tools/data module is loaded by its file as sf3data__<name>, with an
+# __import__ of its own that gives tools/data's modules for their names (any import in it, at the top or in a function);
+# every other import is the normal one. tools/data is not left on sys.path (its modules put it there when they load).
+_DATA_NAMES = frozenset(f[:-3] for f in os.listdir(_DATA_TOOLS) if f.endswith('.py'))
+_DATA_KEY = 'sf3data__'
+_data_lock = threading.RLock()
+
+
+def _data_import(name, globals=None, locals=None, fromlist=(), level=0):
+    if level == 0 and name in _DATA_NAMES: return data_module(name)
+    return builtins.__import__(name, globals, locals, fromlist, level)
+
+
+_DATA_BUILTINS = dict(vars(builtins), __import__=_data_import)
+
+
+def _on_path():
+    """how often tools/data is on sys.path now"""
+    me = os.path.normcase(os.path.abspath(_DATA_TOOLS))
+    return sum(os.path.normcase(os.path.abspath(q or '.')) == me for q in sys.path)
+
+
+def _off_path(had):
+    """tools/data's entries that its modules put on sys.path (they insert it when they load or run) taken off again, the
+    first ones first, down to HAD (the entries a caller of its own had: a test, a tool)"""
+    me = os.path.normcase(os.path.abspath(_DATA_TOOLS))
+    extra = _on_path() - had
+    out = []
+    for q in sys.path:
+        if extra > 0 and os.path.normcase(os.path.abspath(q or '.')) == me: extra -= 1; continue
+        out.append(q)
+    sys.path[:] = out
+
+
+def data_module(name):
+    """tools/data/NAME.py, loaded once as sf3data__NAME (see above)"""
+    key = _DATA_KEY + name
+    with _data_lock:
+        m = sys.modules.get(key)
+        if m is not None: return m
+        spec = importlib.util.spec_from_file_location(key, os.path.join(_DATA_TOOLS, name + '.py'))
+        m = importlib.util.module_from_spec(spec)
+        m.__builtins__ = _DATA_BUILTINS
+        sys.modules[key] = m
+        had = _on_path()
+        try:
+            spec.loader.exec_module(m)
+        except BaseException:
+            sys.modules.pop(key, None)
+            raise
+        finally:
+            _off_path(had)
+        return m
 
 
 def _load(name, path):
@@ -34,7 +90,10 @@ def _load(name, path):
 
 
 app_paths = _load('builder_app_paths', os.path.join(ROOT, 'tools', 'builder', 'app_paths.py'))   # the builder's data folder
-from common import read_csv, from_csv, to_csv, number, EFFECTIVE, TAGS   # noqa: E402
+wording = _load('builder_wording', os.path.join(ROOT, 'tools', 'builder', 'wording.py'))   # (an edit set's text on the Mods step)
+_common = data_module('common')
+read_csv, from_csv, to_csv, number, EFFECTIVE, TAGS = (_common.read_csv, _common.from_csv, _common.to_csv, _common.number,
+                                                        _common.EFFECTIVE, _common.TAGS)
 
 SET_MARK = 'x-edit-set'
 SET_FORMAT = 1
@@ -77,13 +136,11 @@ SHOP_EXTENSION = 'extended-shop-lists'
 
 
 def _si():
-    import shop_inventory                       # tools/data/shop_inventory.py (standard library only)
-    return shop_inventory
+    return data_module('shop_inventory')        # tools/data/shop_inventory.py (standard library only)
 
 
 def _merge():
-    import merge                                    # imports every table's module: only when a table is opened
-    return merge
+    return data_module('merge')                     # imports every table's module: only when a table is opened
 
 
 class Data:
@@ -143,6 +200,7 @@ class Data:
     def table(self, name, sid=None):
         if name not in dict((t, 1) for t, _, _ in TABS): raise ValueError(f'not a table of the editor: {name}')
         sid = sid or self.current()
+        if sid: self.manifest(sid)                      # (only the editor's own sets: x-edit-set)
         if name == 'shop_lists': return self.shops(sid)
         head, rows = self.merged(name)
         edits = self.set_rows(sid, name) if sid else {}
@@ -198,7 +256,7 @@ class Data:
                 if t: worn.setdefault(t, []).append(dict(who=cr['character_name'], cls=cr['class_name'],
                                                          face=faces.get(cr['character_name'], {}).get(int(cr.get('tier') or 0))))
         _merge()
-        import items as items_mod                    # tools/data/items.py; its reg_items is tools/registry/items.py
+        items_mod = data_module('items')             # tools/data/items.py; its reg_items is tools/registry/items.py
         regmod = items_mod.reg_items
         return dict(icons={f'0x{k:03X}': v for k, v in icons.items() if k is not None and v},
                     spells={f'0x{k:02X}': v for k, v in spells.items() if k is not None},
@@ -308,14 +366,19 @@ class Data:
             else: cur[rid] = {'items': text}
         rows = self.shop_rows()
         for tag in SHOP_TAGS:
-            lists = {by_id[k]['list']: [number(w) for w in v['items'].split()] for k, v in cur.items() if k.startswith(tag + '/')}
+            # (17 Dec 2026, the lead's review) by the key's row: a list of the set's file the tables don't have (a stale row)
+            # is kept as it is and counted, not a KeyError
+            lists = {int(k.split('/')[1]): [number(w) for w in v['items'].split()] for k, v in cur.items() if k.startswith(tag + '/')}
             need, bad = SI.room_need(tag, lists, *rows)        # the build's pre-check (recipes.shop_check) counts the same
             if bad:
                 problems.append(bad + '. Nothing was saved')
                 return dict(edits=T['edits'], problems=problems, warnings=[], sets=self.sets())
         out = []
         for rid, v in sorted(cur.items(), key=lambda kv: (kv[0].split('/')[0], int(kv[0].split('/')[1]))):
-            r = by_id[rid]
+            r = by_id.get(rid)
+            if r is None:                               # (a stale row: kept as the set has it)
+                out.append(dict(scenario=rid.split('/')[0], shop=SI.shop_name(int(rid.split('/')[1])), items=v['items'], note=''))
+                continue
             out.append(dict(scenario=r['scenario'], shop=r['name'], items=v['items'],
                             note=('; '.join(r['places']) if r['places'] else 'no scene opens it')))
         with self.lock:
@@ -339,11 +402,16 @@ class Data:
         return out
 
     def manifest(self, sid, quiet=False):
+        """an edit set's mod.json; (17 Dec 2026, the lead's review) only a folder whose mod.json has the data editor's mark
+        (x-edit-set) is one: another player mod (one downloaded, or made by hand) is never read, written, copied or moved
+        by the editor. QUIET: None for a folder that isn't one, else ValueError"""
         p = os.path.join(self.set_dir(sid), 'mod.json')
-        try: return json.load(open(p, encoding='utf-8'))
-        except (OSError, ValueError):
-            if quiet: return None
-            raise ValueError(f'no edit set {sid}')
+        try: m = json.load(open(p, encoding='utf-8'))
+        except (OSError, ValueError): m = None
+        if isinstance(m, dict) and isinstance(m.get(SET_MARK), dict): return m
+        if quiet: return None
+        if m is None: raise ValueError(f'no edit set {sid}')
+        raise ValueError(f'{sid} is a player mod the data editor didn\'t make (its mod.json has no {SET_MARK} mark): the editor leaves it as it is')
 
     def table_file(self, sid, name):
         """a set's file for table NAME: tables/<name>.csv (override rows), the shop lists tables/shop_inventories.csv"""
@@ -390,9 +458,7 @@ class Data:
         now = time.strftime('%Y-%m-%d %H:%M')
         return {'format': 2, 'id': f'edits-{sid}', 'kind': 'mod', 'name': name, 'status': 'available',
                 'author': '', 'version': '1', 'order': 60, 'category': ['Mods'],
-                'summary': 'Your own table edits, made in the data editor.',
-                'description': ['An edit set made in the data editor: changes to the game\'s tables (items, shops and the '
-                                'rest), applied after the project\'s own.'],
+                'summary': wording.t('msg.editset.summary'), 'description': [wording.t('msg.editset.description')],
                 'changes': [], 'files': [], SET_MARK: {'format': SET_FORMAT, 'created': now, 'changed': now}}
 
     def free_slug(self, name):
@@ -416,16 +482,17 @@ class Data:
         for t in self.set_tables(sid):
             n = len(self.set_rows(sid, t))
             if not n: continue
-            label = dict((a, b) for a, b, _ in TABS).get(t, t)
+            # (17 Dec 2026, the lead's review) the Mods step's words from wording.xlsx
             if t == 'shop_lists':
                 files.append({'path': f'tables/{SHOP_FILE}.csv', 'category': 'tables', 'action': 'replaces',
-                              'what': f'Shops: {n} list{"s" if n != 1 else ""} replaced (scenario, shop, the Definitive\'s item ids)'})
-                changes.append(f'Shops: {n} list{"s" if n != 1 else ""}')
+                              'what': wording.t('msg.editset.file_shops_one' if n == 1 else 'msg.editset.file_shops', count=n)})
+                changes.append(wording.t('msg.editset.change_shops_one' if n == 1 else 'msg.editset.change_shops', count=n))
                 shops = True
                 continue
+            label = wording.t(f'editset.table.{t}') if wording.has(f'editset.table.{t}') else t      # (else the table's file name)
             files.append({'path': f'tables/{t}.csv', 'category': 'tables', 'action': 'changes',
-                          'what': f'{label}: {n} row{"s" if n != 1 else ""} changed (override rows)'})
-            changes.append(f'{label}: {n} row{"s" if n != 1 else ""}')
+                          'what': wording.t('msg.editset.file_table_one' if n == 1 else 'msg.editset.file_table', table=label, count=n)})
+            changes.append(wording.t('msg.editset.change_table_one' if n == 1 else 'msg.editset.change_table', table=label, count=n))
         m['files'], m['changes'] = files, changes
         # the shop lists are laid out by the Extension Extended shop lists (tools/data/shop_inventory.py): it comes on with the set
         if shops: m['needs_extensions'] = [SHOP_EXTENSION]
@@ -524,6 +591,7 @@ class Data:
         """b: {set, table, edits: {sf3sync_id: {column: value or null}}}; null takes the cell out (back to the table's)"""
         name, sid = b['table'], b.get('set') or self.current()
         if not sid: raise ValueError('no edit set: make one first')
+        self.manifest(sid)                              # (only the editor's own sets: x-edit-set)
         if name not in BUILT: raise ValueError(f'{name}: not editable yet')
         if name == 'shop_lists': return self.save_shops(b, sid)
         cols = {c['name']: c for c in self.columns(name)}
@@ -577,6 +645,18 @@ def icon_url(ref):
 
 
 def routes_get(handler, p, q, data):
+    had = _on_path()
+    try: return _routes_get(handler, p, q, data)
+    finally: _off_path(had)             # (a tools/data function may put tools/data on sys.path again: never left there)
+
+
+def routes_post(handler, p, b, data):
+    had = _on_path()
+    try: return _routes_post(handler, p, b, data)
+    finally: _off_path(had)
+
+
+def _routes_get(handler, p, q, data):
     if p == '/api/data/state': handler.send(200, data.state()); return True
     m = re.fullmatch(r'/api/data/table/([a-z_0-9]+)', p)
     if m:
@@ -592,7 +672,7 @@ def routes_get(handler, p, q, data):
     return False
 
 
-def routes_post(handler, p, b, data):
+def _routes_post(handler, p, b, data):
     try:
         if p == '/api/data/save': handler.send(200, data.save(b)); return True
         if p == '/api/data/set': handler.send(200, data.set_action(b)); return True

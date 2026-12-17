@@ -311,7 +311,8 @@ PREFIX_RES = [re.compile(r"""\bRecord\(\s*['"]([a-z][a-z0-9_.-]*\.)['"]"""),
               re.compile(r"""\bt\(\s*f['"]([a-z][a-z0-9_.-]*\.)\{"""),
               re.compile(r"""\bt\(\s*`([a-z][a-z0-9_.-]*\.)\$\{"""),
               re.compile(r"""\bwording\.(?:t|has|lines|prefixed)\(\s*f?['"]([a-z][a-z0-9_.-]*\.)(?:['"]|\{)""")]
-SRC_GLOBS = ('*.py', 'static/index.html', 'static/js/*.js', 'static/js/*/*.js')
+SRC_GLOBS = ('*.py', 'static/index.html', 'static/js/*.js', 'static/js/*/*.js',
+             '../editor/data_api.py')       # (17 Dec 2026) the data editor writes an edit set's Mods step text from here
 
 
 def code_keys():

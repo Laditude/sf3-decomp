@@ -2274,6 +2274,25 @@ def s1_transplant(wanted, at, data=()):
     return blob, new, rep
 
 
+def x002_bank(x02, map_text, lo02, hi02, end02, rep):
+    """(17 Dec 2026, from the build step, for tools/builder/test_table_pass.py) every bank's X002: the relinked module X02
+    (its map MAP_TEXT; its code region LO02-HI02, the code to END02) with the rows of the scenarios' own items at the region's
+    end (item_rows: the ticked edit sets' changes in them), the sets' changes to S3's table's rows (table_pass, the table's
+    place from the map), then Revised Soundtrack's songs -> (bytearray, the rows' address); REP takes the report lines"""
+    x02 = bytearray(x02)
+    rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
+    if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
+    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(rep), rows_at, 'the items\' rows in X002')
+    TP = table_pass()                                           # (16 Dec 2026) the edit sets' item changes: S3's table's rows
+    try:
+        x02, lines = TP.apply_x002(x02, map_text, TP.sets_setting())
+    except TP.Problem as e:
+        sys.exit(str(e))
+    x02 = bytearray(x02); rep += lines
+    rep += revised_soundtrack(None, x02)                        # (Revised Soundtrack: S3's scene table and front table)
+    return x02, rows_at
+
+
 def put_in_region(mod, base, lo, hi, end, blob, at, what):
     """blob into a relinked module's code region at `at` (after its code, 4-aligned, within the region, on free bytes:
     the relink's nops)"""
@@ -2747,18 +2766,9 @@ def banks(a):
         x08[S1_PARTS - 0x06054500:S1_PARTS - 0x06054500 + size08] = s1x08[src08:src08 + size08]
         open(os.path.join(OUT_BANKS, '_S1X008.BIN'), 'wb').write(x08)
     # X002 (the engine's, every bank) with the rows of the scenarios' own items at its code region's end
-    x02 = bytearray(open(module_of('X002.BIN'), 'rb').read())
     lo02, hi02, end02, _ = relinked_maps(('X002',))['X002']
-    rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
-    if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
-    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(rep), rows_at, 'the items\' rows in X002')
-    TP = table_pass()                                           # (16 Dec 2026) the edit sets' item changes: S3's table's rows
-    try:
-        x02, lines = TP.apply_x002(x02, open(module_of('X002.BIN') + '.map', encoding='utf-8').read(), TP.sets_setting())
-    except TP.Problem as e:
-        sys.exit(str(e))
-    x02 = bytearray(x02); rep += lines
-    rep += revised_soundtrack(None, x02)                        # (Revised Soundtrack: S3's scene table and front table)
+    x02, rows_at = x002_bank(open(module_of('X002.BIN'), 'rb').read(), open(module_of('X002.BIN') + '.map', encoding='utf-8').read(),
+                             lo02, hi02, end02, rep)
     open(os.path.join(OUT_BANKS, 'X002.BIN'), 'wb').write(x02)
     rep.append(f'X002: the rows of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {rows_at:08X} (its code ends at '
                f'{end02:08X})')

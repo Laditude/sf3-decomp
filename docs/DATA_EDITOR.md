@@ -127,7 +127,11 @@ step's order (`recipes.shop_sets`, the environment variable `SF3_SHOP_SETS`):
   the owner what comes next), new entries (Q8 is open).
 - With no set ticked, or an empty set, the build is the same bytes; tests `tools/builder/test_table_pass.py` (SYNTHETIC
   map on S3's X002, a moved table, the refusals) and real builds (below).
-- The build record lists the sets' table files (`table_sets`: name, SHA-1 per file).
+- The build record lists the sets' table files (`table_sets`: name, id, SHA-1 per file; `shop_sets` the same for the shop
+  file); `build_contents.py` (CONTENTS.txt) calls a set it names built in, also on a Scenario 3 image, and an empty set
+  "nothing of it to build in".
+- With Revised Soundtrack on a Scenario 3 image, the pass reads the soundtrack's X002 and takes the place of its `--file`
+  argument (`recipes.given_file`), so the image gets one X002 with both (17 Dec 2026, the lead's review).
 - Real builds (17 Dec 2026, the owner's path: `build.py definitive --developer`, no `--force`; jobq ded1_main, ded1_empty,
   ded1_set; script and images in `P:\Projects\Modding - SF3 Project\WorkingFiles\editors\build_test`): main 527414d4
   with no set against this branch with an empty set ticked: all 4,220 files the same, both track files the same bytes.
@@ -147,3 +151,20 @@ step's order (`recipes.shop_sets`, the environment variable `SF3_SHOP_SETS`):
 | `tools/data/merge.py` | `override_problems`, `apply_sets` (the action `changes`) |
 | `tools/data/table_pass.py` | the item changes in builds (`scan`, `item_changes`, `x002_place`, `apply_x002`, `bank_rows`, `apply_to_module`) |
 | `tools/builder/test_shop_sets.py`, `test_table_changes.py`, `test_table_pass.py` | the builder side's tests |
+
+## Review fixes (17 Dec 2026, the lead's review of data-editor-1)
+
+- **One editor server, two pages.** tools/data's `extract`, `items`, `mpd` and `monsters` share names with tools/port's and
+  tools/monsters' modules (the Monsters page). `data_api.data_module` loads tools/data's modules by file as
+  `sf3data__<name>`, each with an `__import__` that gives tools/data's modules for those names, and takes tools/data off
+  `sys.path` again after a load or a request. Test: `tools/builder/test_data_modules.py` (both orders).
+- **Only the editor's own sets.** A folder of the player's mods whose `mod.json` has no `x-edit-set` mark (a downloaded mod, one
+  made by hand) is refused by every editor action: save, rename, copy, delete, use, reading its tables.
+- **Words.** An edit set's summary, description and file lines (what the Mods step shows) and the plan's "replaces" notes
+  come from wording.xlsx (`msg.editset.*`, `editset.table.<table>`, `msg.plan.edit_set_value_replaced`,
+  `msg.plan.edit_set_list_replaced`); `wording.py check` reads `tools/editor/data_api.py` too.
+- **The room estimate** runs only with an edit set ticked (the workbook alone is checked as before). It now reads S1's and
+  S2's deal lists as their discs hold them ({item, flag} pairs, laid out by banks_build as {flag, items, 0}): for the
+  Definitive of 16 Dec its figure equals the built X023's bytes for S1 (1,416), S2 (1,520) and S3 (1,520); it was 28 over
+  for S1 and S2.
+- A set row with no cells is not read (any id); a stale row of a set's shop file is kept and counted when the set is saved.

@@ -625,7 +625,7 @@ def shop_lists_step(job, plan, work, extra):
     wb, sets = g[SHOP_ENV], [q for q in g[SHOP_SETS_ENV].split(os.pathsep) if q]
     if not wb and not sets: return []
     mods = extra[extra.index('--modules') + 1] if '--modules' in extra else None
-    src = os.path.join(mods, 'X023.BIN') if mods else None
+    src = given_file(extra, 'X023.BIN')[1] or (os.path.join(mods, 'X023.BIN') if mods else None)    # (an earlier step's X023 first)
     if not src or not os.path.isfile(src): raise Failed(wording.t('msg.build.shop_lists_failed'))
     out = os.path.join(work, 'shops', 'X023.BIN')
     job.say(wording.t('msg.build.shop_lists', name=', '.join(([os.path.basename(wb)] if wb else []) + [n for n, _ in shop_sets(plan)])))
@@ -1322,11 +1322,16 @@ def shop_sets(plan, cat=None):
     """(16 Dec 2026, the data editor: docs/DATA_EDITOR.md) [(name, path)] of the shop files of the player's mods ticked in PLAN
     whose files hold tables/shop_inventories.csv (the edit sets), in the Mods step's order: the load order, then the order and
     name the step shows them by (catalog.tree). A later set's list replaces an earlier one (shop_inventory.combine)"""
+    return [(m['name'], q) for m, q in shop_set_mods(plan, cat)]
+
+
+def shop_set_mods(plan, cat=None):
+    """shop_sets' [(the mod, path)]"""
     out = []
     for m in ticked_player_mods(plan, cat):
         for f in m.get('files') or []:
             if f.get('path') == SHOP_SET_FILE and f.get('category') == 'tables' and f.get('action', 'replaces') == 'replaces':
-                out.append((m['name'], os.path.join(m['_dir'], *SHOP_SET_FILE.split('/'))))
+                out.append((m, os.path.join(m['_dir'], *SHOP_SET_FILE.split('/'))))
     return out
 
 
@@ -1375,7 +1380,7 @@ def table_notes(plan, cat=None):
                     if c in ('sf3sync_id', 'note', 'based_on') or not c or not (v or '').strip(): continue
                     was = touched.get((t, k, c))
                     if was and was != name:
-                        notes.append(wording.t('msg.plan.edit_set_note', note=f'{t} {r["sf3sync_id"]} {c}: {name} replaces the value of {was}'))
+                        notes.append(wording.t('msg.plan.edit_set_value_replaced', table=t, id=r['sf3sync_id'], column=c, name=name, was=was))
                     touched[t, k, c] = name
     return [{'level': 'warn', 'text': n, 'tech': 'merge.apply_sets'} for n in notes]
 
@@ -1430,19 +1435,40 @@ def edit_set_issues(plan, cat=None):
     return out
 
 
+def given_file(extra, name):
+    """(17 Dec 2026, the lead's review) the decomp_image.py argument in EXTRA that gives the disc file NAME, as decomp_image
+    takes it (its --file arguments in order, the last one a name has wins, then its --bigger ones): (index of its value in
+    EXTRA, path), else (None, None). A step that changes a file an earlier step already gives reads that one"""
+    got = (None, None)
+    for opt in ('--file', '--bigger'):
+        for i in range(len(extra) - 1):
+            if extra[i] == opt:
+                n, _, p = extra[i + 1].partition('=')
+                if n.strip().upper() == name.upper(): got = (i + 1, p)
+    return got
+
+
 def table_pass_step(job, plan, work, extra):
     """(16 Dec 2026) a Scenario 3 image's X002 with the ticked edit sets' item changes (tools/data/table_pass.py x002: the
-    table's place from the build's map, only the cells the sets change); nothing without a set"""
+    table's place from the build's map, only the cells the sets change); nothing without a set. (17 Dec 2026, the lead's
+    review) It reads the X002 an earlier step already gives (Revised Soundtrack's --file) and takes that argument's place,
+    so the image has one X002 with both; the map is the build's (the songs change data, not where it is)"""
     sets = [q for q in table_env(plan)[TABLE_ENV].split(os.pathsep) if q]
     if not sets: return []
     mods = extra[extra.index('--modules') + 1] if '--modules' in extra else None
-    src = os.path.join(mods, 'X002.BIN') if mods else None
-    if not src or not os.path.isfile(src) or not os.path.isfile(src + '.map'): raise Failed(wording.t('msg.build.table_pass_failed'))
+    built = os.path.join(mods, 'X002.BIN') if mods else None
+    at, src = given_file(extra, 'X002.BIN')
+    src = src or built
+    if not built or not os.path.isfile(src) or not os.path.isfile(built + '.map') or os.path.getsize(src) != os.path.getsize(built):
+        raise Failed(wording.t('msg.build.table_pass_failed'))
     out = os.path.join(work, 'tables', 'X002.BIN')
     job.say(wording.t('msg.build.table_pass', name=', '.join(m['name'] for m, _ in table_set_dirs(plan))))
-    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'table_pass.py'), 'x002', src, src + '.map', out]
+    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'table_pass.py'), 'x002', src, built + '.map', out]
                + [a for q in sets for a in ('--set', q)], cwd=app_paths.REPO) or not os.path.isfile(out):
         raise Failed(wording.t('msg.build.table_pass_failed'))
+    if at is not None:
+        extra[at] = f'X002.BIN={out}'           # (one X002 argument: the earlier step's, now with the item changes too)
+        return []
     return ['--file', f'X002.BIN={out}']
 
 
@@ -1464,9 +1490,10 @@ def shop_notes(plan):
     d = app_paths.repo_path('tools', 'data')
     if d and d not in sys.path: sys.path.insert(0, d)
     import shop_inventory
-    try: notes = shop_inventory.combine(g[SHOP_ENV] or None, sets)[1]
+    try: notes = shop_inventory.combine(g[SHOP_ENV] or None, sets, moves=True)[1]
     except Exception: return []
-    return [{'level': 'warn', 'text': wording.t('msg.plan.edit_set_note', note=n), 'tech': 'shop_inventory.combine'} for n in notes]
+    return [{'level': 'warn', 'text': wording.t('msg.plan.edit_set_list_replaced', scenario=tag, list=shop_inventory.shop_name(row), name=name, was=was),
+             'tech': 'shop_inventory.combine'} for tag, row, name, was in notes]
 
 
 def shop_workbook(settings=None):
@@ -1478,8 +1505,8 @@ def shop_workbook(settings=None):
 
 def shop_problems(plan, tags):
     """the plan's problems with the shop lists for TAGS: the workbook's (a missing file, a name not on the Items sheet, a list
-    over the maximum: tools/data/shop_inventory.py read_workbook) and the edit sets' (read_set), and a bank's room where the
-    merged tables are at hand (room_need: the estimate the data editor shows), in the plan's words; [] without either"""
+    over the maximum: tools/data/shop_inventory.py read_workbook) and the edit sets' (read_set), and, with an edit set, a bank's room where
+    the merged tables are at hand (room_need: the estimate the data editor shows), in the plan's words; [] without either"""
     g = shop_inventories(plan)
     wb, sets = g[SHOP_ENV], [q for q in g[SHOP_SETS_ENV].split(os.pathsep) if q]
     if not wb and not sets: return []
@@ -1489,7 +1516,7 @@ def shop_problems(plan, tags):
     import shop_inventory
     try:
         lists, _, problems = shop_inventory.combine(wb or None, sets, tuple(tags))
-        merged = shop_merged()
+        merged = shop_merged() if sets else None        # (17 Dec 2026, the lead's review: the workbook alone is checked as on main)
         if merged and not problems:
             rows = shop_inventory.merged_rows(merged)
             problems += [p for t in tags for p in [shop_inventory.room_need(t, lists.get(t, {}), *rows)[1]] if p]
@@ -1502,14 +1529,14 @@ def shop_problems(plan, tags):
 def shop_check(job, plan, tags, fw=None):
     """the workbook's and the edit sets' lists for TAGS checked before the build starts (names, the per-list maximum, and a
     bank's room estimated from the merged tables when they are at hand: FW, the build's folder from the discs, else the
-    project's Work; shop_inventory.py check); a problem stops it here, not after the modules are built. Nothing without either"""
+    project's Work; shop_inventory.py check); a problem stops it here, not after the modules are built. Nothing without either; the room only with an edit set"""
     g = shop_inventories(plan)
     wb, sets = g[SHOP_ENV], [q for q in g[SHOP_SETS_ENV].split(os.pathsep) if q]
     if not wb and not sets: return
     job.say(wording.t('msg.build.shop_lists', name=', '.join(([os.path.basename(wb)] if wb else []) + [n for n, _ in shop_sets(plan)])))
     cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'data', 'shop_inventory.py'), 'check', wb or '-']
     for q in sets: cmd += ['--set', q]
-    merged = shop_merged(fw)
+    merged = shop_merged(fw) if sets else None          # (the workbook alone: main's check, no room estimate)
     if merged: cmd += ['--merged', merged]
     for t in tags: cmd += ['--tag', t]
     if job.run(cmd, cwd=app_paths.REPO): raise Failed(wording.t('msg.build.shop_lists_failed'))
@@ -2140,14 +2167,14 @@ def write_record(prefix, plan, ctx, needs_cart=None, built=None, build=None):
     if wb and os.path.isfile(wb):            # (14 Dec 2026, Extended shop lists) the shop inventories workbook the build took
         import hashlib
         rec['shop_inventories'] = {'file': os.path.basename(wb), 'sha1': hashlib.sha1(open(wb, 'rb').read()).hexdigest()}
-    sets = [(n, q) for n, q in shop_sets(plan) if os.path.isfile(q)] if SHOP_ITEM in (plan.get('on') or []) else []
+    sets = [(m, q) for m, q in shop_set_mods(plan) if os.path.isfile(q)] if SHOP_ITEM in (plan.get('on') or []) else []
     if sets:                                 # (16 Dec 2026) the edit sets' shop lists it took, in load order
         import hashlib
-        rec['shop_sets'] = [{'set': n, 'sha1': hashlib.sha1(open(q, 'rb').read()).hexdigest()} for n, q in sets]
+        rec['shop_sets'] = [{'set': m['name'], 'id': m['id'], 'sha1': hashlib.sha1(open(q, 'rb').read()).hexdigest()} for m, q in sets]
     tsets = table_set_dirs(plan)
     if tsets:                                # (16 Dec 2026) the edit sets' table changes it took, in load order
         import hashlib
-        rec['table_sets'] = [{'set': m['name'], 'files': {f: hashlib.sha1(open(os.path.join(d, f), 'rb').read()).hexdigest()
+        rec['table_sets'] = [{'set': m['name'], 'id': m['id'], 'files': {f: hashlib.sha1(open(os.path.join(d, f), 'rb').read()).hexdigest()
                                                           for f in sorted(os.listdir(d)) if f.endswith('.csv')}}
                              for m, d in tsets if os.path.isdir(d)]
     if needs_cart is not None: rec['needs_cart'] = needs_cart

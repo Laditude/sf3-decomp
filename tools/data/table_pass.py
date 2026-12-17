@@ -76,6 +76,11 @@ def _layout_fields():
     return {f.col.name: f for f in _items().LAYOUT.fields}
 
 
+def _cells(r):
+    """a set row's filled cells (the key, based_on's place and the note left out)"""
+    return {c: (v or '').strip() for c, v in r.items() if c and c not in KEEP and (v or '').strip()}
+
+
 def _id(s):
     from common import number
     return number(s)
@@ -99,7 +104,7 @@ def scan(sets):
             n = 0
             for r in rows:
                 sid = (r.get('sf3sync_id') or '').strip()
-                cells = {c: (v or '').strip() for c, v in r.items() if c and c not in KEEP and (v or '').strip()}
+                cells = _cells(r)
                 if not cells: continue
                 n += 1
                 try: i = _id(sid)
@@ -200,8 +205,8 @@ def apply_x002(x02, map_text, sets, odir=None):
     if not sets: return x02, []
     problems, _ = scan(sets)
     if problems: raise Problem('the edit sets\' changes a build can\'t apply:\n  ' + '\n  '.join(problems))
-    wanted = {i for d in sets for p in [set_tables(d).get('items')] if p for r in _read(p)[1]
-              for i in [_id(r['sf3sync_id'])] if i < ITEM_ROWS}
+    wanted = {i for d in sets for p in [set_tables(d).get('items')] if p for r in _read(p)[1] if _cells(r)
+              for i in [_id(r['sf3sync_id'])] if i < ITEM_ROWS}      # (a row with no cells is not read: its id may be anything)
     if not wanted: return x02, []
     base = x002_place(x02, map_text) - X002_BASE
     recs = {i: x02[base + ROW * i:base + ROW * (i + 1)] for i in range(ITEM_ROWS)}

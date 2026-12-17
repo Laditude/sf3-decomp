@@ -68,7 +68,7 @@ try:
     assert 'Prices A: items 0x004 price: replaces the value of data/overrides' in notes, notes
     assert 'Prices B: items 0x004 price: replaces the value of Prices A' in notes, notes
 
-    # 3. the Mods step: the same cell named before the build, in load order; not built in yet
+    # 3. the Mods step: the same cell named before the build, in load order; a set of item changes is built in (test_table_pass.py)
     ids = {mm['name']: i for i, mm in cat.items.items() if mm.get('_user')}
     plan = {'on': [ids['Prices B'], ids['Prices A']]}
     assert [n for n, _ in recipes.table_sets(plan, cat)] == ['Prices A', 'Prices B']

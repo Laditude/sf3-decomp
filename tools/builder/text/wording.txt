@@ -1,3 +1,4 @@
+editset.table.items	Items
 emulator.kronos.name	Kronos
 emulator.kronos.note	Untested: the form comes from Kronos's Yabause lineage (-i image, -a start at once); its own documentation lists no command line. If it only opens its window, load the .cue from its menu.
 emulator.mednafen.name	Mednafen
@@ -1860,6 +1861,16 @@ msg.editors.starting_the_editors_this_takes_a	Starting the editors. This takes a
 msg.editors.the_editors_are_running	The editors are running.
 msg.editors.the_name_isn_t_part_of	The {name} isn't part of this copy of the builder.
 msg.editors.the_name_opens_in_its_own	The {name} opens in its own window.
+msg.editset.change_shops	Shops: {count} lists
+msg.editset.change_shops_one	Shops: {count} list
+msg.editset.change_table	{table}: {count} rows
+msg.editset.change_table_one	{table}: {count} row
+msg.editset.description	An edit set made in the data editor: changes to the game's tables (items, shops and the rest), applied after the project's own.
+msg.editset.file_shops	Shops: {count} lists replaced (scenario, shop, the Definitive's item ids)
+msg.editset.file_shops_one	Shops: {count} list replaced (scenario, shop, the Definitive's item ids)
+msg.editset.file_table	{table}: {count} rows changed (override rows)
+msg.editset.file_table_one	{table}: {count} row changed (override rows)
+msg.editset.summary	Your own table edits, made in the data editor.
 msg.job.something_went_wrong_in_the_builder	Something went wrong in the builder: {ex}
 msg.job.stopped	Stopped.
 msg.plan.4_mb_ram_cartridge	4 MB RAM cartridge
@@ -1898,8 +1909,9 @@ msg.plan.disc_files_over_room	{scenario}'s disc would have {files} files, more t
 msg.plan.disc_files_unknown	Shown once the project's files for {scenario} are there.
 msg.plan.disc_files_unknown_disc	Shown once your Scenario 3 disc is linked (Discs tab).
 msg.plan.doesn_t_fit_needs_the_external	doesn't fit: needs the external backup cartridge
-msg.plan.edit_set_note	Edit sets: {note}
+msg.plan.edit_set_list_replaced	Edit sets: {scenario} {list}: {name} replaces the list of {was}
 msg.plan.edit_set_problem	Edit sets: {problem}
+msg.plan.edit_set_value_replaced	Edit sets: {table} {id} {column}: {name} replaces the value of {was}
 msg.plan.emulator_only	Emulator only
 msg.plan.emulator_only_because_because	Emulator only, because: {because}.
 msg.plan.emulator_only_item	{name}: {text}.
