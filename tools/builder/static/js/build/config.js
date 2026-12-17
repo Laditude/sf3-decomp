@@ -28,6 +28,7 @@ import { t } from '../wording.js';
 import { isPC } from '../platform.js';
 import { point } from '../pcpoints.js';
 import { sf3 } from './sf3theme.js';
+import { itemText } from './common.js';
 
 const cfg = () => (store.catalog && store.catalog.config) || { cats: [], rows: [] };
 const rowT = (r, f) => t('ui.config.row.' + r.key + '.' + f);
@@ -373,7 +374,9 @@ export function mountConfig(page) {
     const r = selRow();
     if (!r) return clear(details);
     const m = itemOf(r), dev = isDev(r), flag = gameFlag(r);
-    const desc0 = r.more ? rowT(r, 'more') : m && m.description ? m.description.split('\n\n').slice(0, r.paras || 1).join('\n\n') : '';
+    // (17 Dec 2026, PC Native) the item's description as the page shows it: on a PC card the PC's own text when it has one (common.js itemText)
+    const mdesc = m ? itemText(m, 'description') : '';
+    const desc0 = r.more ? rowT(r, 'more') : mdesc ? mdesc.split('\n\n').slice(0, r.paras || 1).join('\n\n') : '';
     const desc = desc0 === help(r) ? [] : desc0.split('\n').filter(l => l.trim());      // every line: a list in a description has one per entry
     const during = flag ? (isPC() ? t('ui.config.during_game_pc') : t('ui.config.during_game_saturn'))
       : r.kind === 'preset' ? t('ui.config.during_preset') : r.kind === 'own' ? t('ui.config.during_own') : isPC() ? t('ui.config.during_before_pc') : t('ui.config.during_fixed_saturn');

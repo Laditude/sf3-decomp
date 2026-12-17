@@ -7,7 +7,7 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { mountBars, mountCodeBars } from './bars.js';
 import { mountModInfo, sourcePill } from './modinfo.js';
-import { statusOf, withTip, hideTip } from './common.js';
+import { statusOf, withTip, hideTip, itemText } from './common.js';
 import { t } from '../wording.js';
 import { isPC } from '../platform.js';
 
@@ -91,7 +91,7 @@ export function mountMods(page) {
     if (!usable(m)) return false;
     if (!showPlanned.checked && m.status === 'planned' && !store.isOn(m.id)) return false;
     if (!q) return true;
-    const s = (m.name + ' ' + (m.summary || '') + ' ' + (m.badge || '') + ' ' + (m.source && m.source.item || '') + ' ' + (m.switches || []).join(' ') + ' ' + (m.files || []).map(f => f.path).join(' ')).toLowerCase();
+    const s = (m.name + ' ' + (itemText(m, 'summary') || '') + ' ' + (m.badge || '') + ' ' + (m.source && m.source.item || '') + ' ' + (m.switches || []).join(' ') + ' ' + (m.files || []).map(f => f.path).join(' ')).toLowerCase();
     return s.includes(q.toLowerCase());
   }
   // (10 Dec 2026, notes row 8) the engine switch names and files under a mod mean nothing to a player: only with "Show developer items"
@@ -181,7 +181,7 @@ export function mountMods(page) {
     const lockTip = m.built_in ? t('ui.mods.built_in_notes', { notes: m.notes || '' }) : store.isAutoFramework(m.id) ? t('ui.mods.automatic_auto', { auto }) : store.isCore(m.id) ? (store.isExtension(m.id) ? (auto ? t('ui.mods.automatic_auto', { auto }) : t('ui.mods.automatic_it_turns_on_when_a')) : t('ui.mods.core_always_on_it_can_t')) : t('ui.mods.part_of_name', { name: store.templateItem().name });
     const row = h('div', Object.assign(base, {
       class: `wt-row mod${sel ? ' selected' : ''}${dim ? ' dim' : ''}${m.status === 'planned' ? ' planned' : ''}`, 'aria-selected': String(!!sel),
-      'aria-expanded': r.comps ? String(r.open) : undefined, title: m.summary || undefined,
+      'aria-expanded': r.comps ? String(r.open) : undefined, title: itemText(m, 'summary') || undefined,
       onclick: () => store.select({ type: 'item', id: m.id }),
     }),
       h('div', { class: 'wt-c wt-name', role: 'gridcell' },
