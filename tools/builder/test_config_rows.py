@@ -13,7 +13,7 @@ it, cfg, W = cat.items, cat.config, wording.load()
 rows = cfg['rows']
 cats = [c['id'] for c in cfg['cats']]
 assert cats == ['text', 'colours', 'ui', 'camera', 'battle', 'hq', 'ease', 'difficulty', 'sound', 'volume', 'display', 'input', 'characters', 'mods', 'preset'], cats      # (12 Dec 2026: the owner's Config sheets, version 3; 14 Dec 2026, CM1: Characters and Mods)
-assert len(rows) == 126 and len({r["key"] for r in rows}) == 126      # (CF2, 12 Dec 2026: no "Settings file" row; 14 Dec 2026, CM1: +13; CG3: +1; P22a: +1, the Expanded Bookcase; 15 Dec 2026, P30 "B)": +1, hold_advance; 15 Dec 2026, hqs8 (the lead): +1, hq-sell, the last row of HQ/Reserves > Headquarters, as every Features item has one)
+assert len(rows) == 127 and len({r["key"] for r in rows}) == 127      # (16 Dec 2026, W0 A: +1, pc_shape; CF2, 12 Dec 2026: no "Settings file" row; 14 Dec 2026, CM1: +13; CG3: +1; P22a: +1, the Expanded Bookcase; 15 Dec 2026, P30 "B)": +1, hold_advance; 15 Dec 2026, hqs8 (the lead): +1, hq-sell, the last row of HQ/Reserves > Headquarters, as every Features item has one)
 
 # (14 Dec 2026, the owner's round 101 CM1) the mods outside System, Bug fixes, Unification and Sync that have a Config row, in the owner's groups
 CM1 = {'rogan-joins-medion': ('characters', 'scn2'), 'blacksmith': ('mods', 'shopkeepers'), 'enemy-criticals': ('difficulty', 'combat'),
@@ -53,11 +53,11 @@ assert len(have) == len([r for r in rows if r.get('item')]), 'an item has two ro
 # the owner's sheets (12 Dec 2026, config_menu_items_v3.csv): 106 rows on the PC; the Saturn page has 83 (the PC's own 27 are hidden, the four sound
 # rows the PC leaves out are there: CS3, "keep them on the Saturn")
 sat = [r for r in rows if not r.get('pc_only')]
-assert len(sat) == 99 and len(rows) - len(sat) == 27      # (14 Dec 2026, P22a "A)": the Expanded Bookcase in HQ/Reserves > Headquarters after Universal Bookcase; 15 Dec 2026, P30 "B)": hold_advance in Text/Windows > Messages after quiet_click; 15 Dec 2026, hqs8: hq-sell in HQ/Reserves > Headquarters after Bestiary trackers)
+assert len(sat) == 99 and len(rows) - len(sat) == 28      # (16 Dec 2026, W0 A: pc_shape on the PC only; 14 Dec 2026, P22a "A)": the Expanded Bookcase in HQ/Reserves > Headquarters after Universal Bookcase; 15 Dec 2026, P30 "B)": hold_advance in Text/Windows > Messages after quiet_click; 15 Dec 2026, hqs8: hq-sell in HQ/Reserves > Headquarters after Bestiary trackers)
 by = collections.Counter(r['cat'] for r in sat)
 assert [by[c] for c in cats] == [9, 10, 6, 12, 11, 6, 12, 7, 4, 5, 3, 2, 7, 1, 4], by
 pc = collections.Counter(r['cat'] for r in rows if not r.get('saturn_only'))
-assert [pc[c] for c in cats] == [11, 10, 6, 12, 11, 6, 12, 7, 6, 8, 15, 6, 7, 1, 4], pc
+assert [pc[c] for c in cats] == [11, 10, 6, 12, 11, 6, 12, 7, 6, 8, 16, 6, 7, 1, 4], pc      # (16 Dec 2026: display +1, pc_shape)
 assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
 assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
 assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4, 5]])]
@@ -88,7 +88,7 @@ assert 'plan.classes' in _cj and 'c.free.includes(c.items[r.item])' in _cj and '
 speed = [r.get('item') for r in rows if r['group'] == 'loading']
 assert speed == ['menu-battle-skip', 'combat-fade-length', 'faster-auto-cursor', 'enemy-movement-speed'], speed
 # U1: a planned item's row is In development; the rows of an item that is not planned are not
-assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['fp_combat', 'time_of_day', 'btl_skip', 'bestiary-trackers'], 'the planned rows'
+assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['fp_combat', 'time_of_day', 'btl_skip'], 'the planned rows'      # (16 Dec 2026, BT1: Bestiary Trackers available, PC only)
 # the voice language is the translation's own Option (shared with the first step's header)
 v = next(r for r in rows if r['key'] == 'voice_lang')
 assert v['item'] == 'translation' and [s['id'] for s in it['translation']['settings']] == ['voice_language']
@@ -109,14 +109,14 @@ print('OK')
 
 # 10 Dec 2026, PC Native's corrections: the PC's own rows follow sf3pc.ini (key, default, values), no placeholder defaults
 pcr = {r['key']: r for r in rows if r['kind'] == 'pc'}
-assert len(pcr) == 27 and not any(r.get('placeholder_default') for r in pcr.values())
+assert len(pcr) == 28 and not any(r.get('placeholder_default') for r in pcr.values())
 KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_menu': 'audio.vol_menu', 'vol_battle': 'audio.vol_battle', 'vol_sfx': 'audio.vol_sfx', 'vol_voice': 'audio.vol_voice', 'vol_films': 'audio.vol_films',
         'fast_forward': 'audio.fast_forward', 'win_mode': 'window.mode', 'vsync': 'video.vsync', 'out_scale': 'video.scaling', 'int_res': 'video.scale',
-        'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate',
+        'out_filter': 'video.filter', 'crt': 'video.crt', 'crt_str': 'video.crt_level', 'mesh': 'video.mesh', 'tex_filter': 'video.texture_filter', 'fps': 'video.frame_rate', 'pc_shape': 'video.shape',
         'sprite_outlines': 'video.sprite_outlines', 'film_upscale': 'video.film_upscale', 'text_font': 'text.font', 'text_icons': 'text.icons'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel; 12 Dec: 3 Japanese English, 4 Japanese English Smooth, 5 its Smooth pixel)
 assert {k: r['pc_key'] for k, r in pcr.items() if r.get('pc_key')} == KEYS
 assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts') if pcr[k].get('pc_key')], 'no ini key yet'
-assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'prompts', 'sound_test'], 'In development on PC'
+assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'pc_shape', 'prompts', 'sound_test'], 'In development on PC'
 assert [r['key'] for r in rows if r.get('pc_later')] == ['widescreen'], 'fps is available now; Widescreen stays in development on PC'
 def dflt(k): r = pcr[k]; return r['pc_values'][int(r['d'])] if r.get('pc_values') else r['d']
 assert [dflt(k) for k in ('vol_master', 'vol_films', 'win_mode', 'out_scale', 'out_filter', 'fast_forward', 'tex_filter', 'fps', 'mesh')] == [100, 100, 'windowed', 'fit', 'sharp-bilinear', 'music', '0', '60', 'dots']
@@ -180,3 +180,7 @@ assert cs({'colour_s1': 3}, ['menu-window-colour']) == [], 'the item off: no sta
 assert cs(None, ['scenario-window-colours']) == ['CFG_START_WIN_COLOUR_S1=18', 'CFG_START_WIN_COLOUR_S2=14', 'CFG_START_WIN_COLOUR_S3=8']
 assert it['scenario-window-colours']['switches'] == ['SCENARIO_COLOURS'] and 'scenario-window-colours' in it['base-edition']['starts_off']
 print('PWC1 colour rows OK')
+
+# 16 Dec 2026, PC widescreen (W0 A, W3): the PC's own shape row, in development until the renderer's wider view lands
+assert pcr['pc_shape']['pc_values'] == ['4:3', '16:9', '21:9'] and dflt('pc_shape') == '4:3' and pcr['pc_shape']['group'] == 'shape'
+print('OK pc_shape')

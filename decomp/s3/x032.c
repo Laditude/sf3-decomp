@@ -2686,6 +2686,22 @@ static inline __attribute__((always_inline)) void x032_scen_label(u8 *r, u32 w)
 #define x032_scen_label(r, w) x003_text_at(0x2D, w, FM_SCN_X, -2)
 #endif
 
+/* (17 Dec 2026, pn1; the lead's PN-B) an original S3 file's place in the details is message 0x20A + its scene of the text
+ * loaded. S3's text banks hold S3's names there, but each S1 or S2 text bank its own scenario's (tools/text/place_names.py,
+ * the owner's PN 1 "A"), so while S1's or S2's bank is loaded no place for such a file: their churches' save menu (export
+ * 9) and the debug menu's Sav and Lod reach Copy and Delete (commands 2 and 3: every file, S3's originals too) and, in the
+ * all-in-one, Continue (every scenario's games). With S3's bank (or without the layer) as before */
+#if OPT_SCENARIO_BANKS
+#define FM_S3_PLACE         (!BANK_LAYER_READY || (u32)(BANK_ACTIVE - 1) > 1)
+#else
+#define FM_S3_PLACE         1
+#endif
+#if OPT_SAVE_UNIFIED
+#define FM_ORIGINAL(r)      (!(r)[26])                  /* an original file: S3's text names its scene */
+#else
+#define FM_ORIGINAL(r)      1
+#endif
+
 /* the picked file's details: broken, message 11 and the file's name; else by its version (+74): S1's (0xF310) and
  * S2's (0xF321) the leader's class (message 0x19F + class, +70), "Lv" and level (+71),
  * COMPLETE (+34), message 0x2D and the scenario digit; S3's (0xF331) the class, level and the scene's name (message
@@ -2726,11 +2742,9 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
             x003_string(FILE_LV_STR, w, FM_LV_X, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
             x003_number(r[71], 2, w, FM_LV_X + 16, -2);
-#if OPT_SAVE_UNIFIED
-            if (!r[26])                         /* (an original file: S3's text names its scene) */
-#endif
-            x003_text_at(*(s16 *)(r + 72) + 0x20A, w,
-                         0xC4 - (s16)x003_msg_width(*(s16 *)(r + 72) + 0x20A), 13);
+            if (FM_ORIGINAL(r) && FM_S3_PLACE)
+                x003_text_at(*(s16 *)(r + 72) + 0x20A, w,
+                             0xC4 - (s16)x003_msg_width(*(s16 *)(r + 72) + 0x20A), 13);
             x032_scen_label(r, w);
             x003_string(0x0608B938, w, 0xBA, -2);
         } else if (v == 0xF390)

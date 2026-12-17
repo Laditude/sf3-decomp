@@ -214,6 +214,17 @@
 #define snd_C0124           CALLF(0x060C0124, s32, (void))         /* its state: 4 playing */
 #define x014_C0118          CALLF(0x060C0118, void, (void))        /* at 0x060C0000: loaded by the scene */
 
+#if OPT_FX_SHARED_HOOK && !defined(PLATFORM_PC)
+/* the shared colour hook's state (effect/fx_hook.h): the running effect's block and look, in the cartridge code block's header */
+#include "cart_map.h"
+#define FXH_SET(code)   do { if (CART_CODE_READY()) { u32 c_ = (u32)(code) & 0xFFFF; \
+                             CART_LOG(11) = ((c_ & 0x8000) || !((c_ >> 12) & 7)) ? 0 : 0x80000000u | (u32)x014_effect_slot(c_) << 8 | ((c_ >> 12) & 7); } } while (0)
+#define FXH_CLEAR()     do { if (CART_CODE_READY()) CART_LOG(11) = 0; } while (0)
+#else
+#define FXH_SET(code)   ((void)0)
+#define FXH_CLEAR()     ((void)0)
+#endif
+
 /* the effect section loaded at 0x06048D00 (x014_effect_load) */
 #define effect_entry        CALLF(0x06048D00, s32, (void))
 #define effect_cleanup      CALLF(0x06048D18, void, (void))
@@ -1052,8 +1063,10 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     MEM16(0x0609D140) = 4;
     MEM32(0x0609D144) = (u32)x014_stage_of(MEMS16(GS + 0x1A));
     anim0 = MEMS16(0x0609D148);
-    s1st_E5EC(0, 44, (s16)(MEMS16(0x060FFC80) - 1), (s16)(MEMS16(0x060FFC82) - 45), 0x7FFF, MEM16(0x060FFC80) >> 1,
-              MEM16(0x060FFC82) >> 1);
+    /* the window from the TV mode's size: (0, 44) to (W - 1, H - 45), the centre (W / 2, H / 2); the PC's widened by its pad
+     * on both sides (widescreen.h WIDE_WIN_X0, WIDE_PAD) */
+    s1st_E5EC(WIDE_WIN_X0, 44, (s16)(MEMS16(0x060FFC80) - 1 + WIDE_PAD), (s16)(MEMS16(0x060FFC82) - 45), 0x7FFF,
+              MEM16(0x060FFC80) >> 1, MEM16(0x060FFC82) >> 1);
     s1st_CCD4(0, 44, (u16)(MEM16(0x060FFC80) - 1), (u16)(MEM16(0x060FFC82) - 45));
     s1st_CB28(1, 0x8C);
     s1st_C7D4(10);
@@ -1135,6 +1148,7 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     x014_debug_load(0, 5);
     if (GS[0xFA])                                          /* Voice on: the voice module */
         s1st_queue_load(0x1E3, 0x060A0000);
+    FXH_CLEAR();
     x014_effect_load(MEMS16(0x0609D36C));
     x014_place(1, 1);
     if (MEMS16(0x0609D148) == 0x60 && MEM8(0x0609D0DC))
@@ -1523,7 +1537,7 @@ ORIG(0x0608AC48) void x014_scene_task(void)
     x014_fade_step();
     x014_fade_back_step();
     x014_particles_draw();
-    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD2_EDGE & 0x800)) {
+    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD2_EDGE & 0x800) && DK_ON(CFG_F_DK_CONTROL)) {
         u16 *cell;
         u32 txt;
         if (!x002_flag(0x12E)) {
@@ -1642,8 +1656,10 @@ ORIG(0x0608B0F4) void x014_cmd_effect_end(void)
 ORIG(0x0608B108) s32 x014_effect_run(void)
 {
     s32 id = MEMS16(0x0609D36C);
-    if (id != -1)
+    if (id != -1) {
+        FXH_SET(id);
         id = effect_entry();
+    }
     return id;
 }
 
@@ -1661,6 +1677,7 @@ ORIG(0x0608B128) void x014_effect_end(void)
     if (MEMS16(0x0609D36C) == -1)
         return;
     MEM16(0x0609D36C) = -1;
+    FXH_CLEAR();
     effect_cleanup();
     MEM32(0x0609D1B0) = -1;
     MEM32(0x0609D1B4) = -1;
@@ -4127,13 +4144,14 @@ ORIG(0x0608FE10) void x014_vdp2_init(void)
     MEM16(0x0609D2B8) = 15;
 }
 
-/* a falling particle (rain, snow: 24 bytes {x, y, vx, vy, depth, ground}) started again at the top */
+/* a falling particle (rain, snow: 24 bytes {x, y, vx, vy, depth, ground}) started again at the top: x -210 to 130 about the
+ * screen's centre (it drifts right), the PC's widened by its pad on both sides (widescreen.h WIDE_PAD; 64 particles all the same) */
 ORIG(0x0608FEA4) void x014_particle_new(s32 *p)
 {
     s32 r, d;
     if (!p)
         return;
-    p[0] = 0xFF2E0000 + s1st_mulfx(s1st_rand16(), 0x1540000);
+    p[0] = 0xFF2E0000 - (WIDE_PAD << 16) + s1st_mulfx(s1st_rand16(), 0x1540000 + (WIDE_PAD << 17));
     p[1] = 0xFFB00000;
     r = s1st_rand16() >> 8;
     d = (0x3E80000 - MEMS32(0x06023A20)) / 256;
@@ -4945,7 +4963,7 @@ ORIG(0x06090F5C) s32 x014_hit_step(void)
 end:
     if (MEM8(0x0609D106) != 2)
         MEM16(0x0609D368) = MEM16(0x0609D368) + 1;
-    if (DEBUG_ONLY(MEM8(0x06023A1E) && (PAD_HELD & 0x80)))
+    if (DEBUG_ONLY(MEM8(0x06023A1E) && (PAD_HELD & 0x80) && DK_ON(CFG_F_DK_CUT)))
         return 0;
     if (MEMS16(0x0609D368) > 400)
         return 0;

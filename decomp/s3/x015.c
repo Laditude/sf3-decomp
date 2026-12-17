@@ -3,6 +3,7 @@
  * Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
 #include "hp_display.h"   /* OPT_SHOW_HIGH_HP, OPT_HIDDEN_HP: the HP numbers of the combat HUD */
+#include "widescreen.h"   /* the PC's widescreen (W1): the HUD's windows at the wide corners (WIDE_LEFT, WIDE_RIGHT) */
 
 /* variables after the file's end (nothing outside X015 refers to them) */
 #define X015_FF00 MEM32(0x0609FF00)
@@ -274,12 +275,12 @@ ORIG(0x0609DD44) s32 x015_open_side(s32 side)
     s32 w;
     if (side == 0 && !X015_FF10) {
         X015_FC50 = w = x015_name_width(X015_FF08, 0);
-        if (!(X015_FF10 = x003_export3(0x130 - w / 2, 32, w, 22, 0))) return -1;
+        if (!(X015_FF10 = x003_export3(WIDE_RIGHT(0x130 - w / 2), 32, w, 22, 0))) return -1;   /* (W1: the PC's out by its pad) */
         x015_text_default(X015_FF10, (s32 *)0x0609FF20);
     }
     if (side == 1 && !X015_FF0C) {
         X015_FC54 = w = x015_name_width(X015_FF00, 1);
-        if (!(X015_FF0C = x003_export3(w / 2 + 12, 0xD0, w, 22, 0))) return -1;
+        if (!(X015_FF0C = x003_export3(WIDE_LEFT(w / 2 + 12), 0xD0, w, 22, 0))) return -1;
         x015_text_default(X015_FF0C, (s32 *)0x0609FF3C);
     }
     if (side == 0 && X015_FF10) x015_side_text(X015_FF10, X015_FC50, X015_FF08, 0);

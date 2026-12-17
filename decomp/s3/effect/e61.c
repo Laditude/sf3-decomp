@@ -80,13 +80,13 @@ ORIG(0x0604B1BC) void e61_glow_init(void)
     c[4] = 0;
     c[5] = 0;
     c[14] = -1;
-    c[6] = -0xA0;
+    c[6] = WIDE_FX_X0;
     c[7] = -120;
-    c[8] = 0x9F;
+    c[8] = WIDE_FX_X1;
     c[9] = -120;
-    c[10] = 0x9F;
+    c[10] = WIDE_FX_X1;
     c[11] = 119;
-    c[12] = -0xA0;
+    c[12] = WIDE_FX_X0;
     c[13] = 119;
     s1st_hook_set((u32)c);
     E61_GLOW_TEX = ef_handle_new();

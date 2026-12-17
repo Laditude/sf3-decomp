@@ -2,6 +2,7 @@
  * the library's object wrappers and the file-backed ("GFS ") stream object, part 1 (0x0603700C-0x060385FC) */
 #include "sf3.h"
 #include "x009_lib.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): a film at 4:3 with black side bars (mvp_play) */
 
 /* starts our list misses: callbacks reached only through a registered address, and the library's entry points
  * nothing inside X009 calls (an object's methods, and the API wrappers) */
@@ -230,6 +231,7 @@ ORIG(0x0603700C) s32 mvp_play(u32 file, s32 skippable)
     s32 result = 0;
     u32 *fh, *m;
     u32 i;
+    WIDE_BARS(1);           /* (W2, the PC) NBG0's 512-wide bitmap holds the film's 4:3 frame: black side bars while it plays */
     mvp_f111C0(1);
     MVP_STOP = 0;
     mvp_f0E6F2();
@@ -254,7 +256,10 @@ ORIG(0x0603700C) s32 mvp_play(u32 file, s32 skippable)
     MEM32(0x25FE0098) = 0x101;
     mvp_scu_fn(-9, 0);
     fh = mvp_f11AA8(file);
-    if (fh == 0) return 0;
+    if (fh == 0) {
+        WIDE_BARS(0);
+        return 0;
+    }
     m = mvp_open(fh);
     if (m) {
         mv_start_obj(m);
@@ -307,6 +312,7 @@ ORIG(0x0603700C) s32 mvp_play(u32 file, s32 skippable)
     *(u8 *)0x06024600 = 0;
     *(s32 *)0x0602831C = -1;
     *(s32 *)0x06028314 = -1;
+    WIDE_BARS(0);
     return result;
 }
 

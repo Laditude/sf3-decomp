@@ -94,6 +94,10 @@
  * (bank_after_load): a block it does not read is cleared with its stores' planes (banks.c campaign_clear) */
 void pc_save_out(const u8 *buf);
 void pc_save_in(const u8 *buf);
+/* (17 Dec 2026, BT1 on the PC) one kind of the container only, e.g. "bt_records" (the Bestiary Trackers' state at CART_BT_ADDR):
+ * written back from BUF's container, or zeros when the file has none (the wide key's rule). For the carry-over and the import
+ * (wide_units.h pc_wide_chars_in) when no WIDE_* option is on and so pc_save_in is not called there (SF3PC p0/src/savewide.cpp) */
+void pc_save_in_kind(const u8 *buf, const char *kind);
 
 #else   /* the Saturn: the original expression, the wide one is never compiled */
 

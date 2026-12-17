@@ -1,6 +1,7 @@
 /* X1DREAM.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): side bars (WIDE_BARS) */
 #include "campsel.h"       /* OPT_CAMPAIGN_SELECT: the Campaign select opens in this room (decomp/s3/campsel.c) */
 #include "save_global.h"   /* (P28) OPT_SCENARIO_COLOURS: the System window settings of SF3GLOBAL's resident copy (the room's menu) */
 #define f_0605E0BC sc_dream_0605E0BC   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
@@ -390,6 +391,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   ((s32 (*)())FN1ST(0x06009D0C))(-5, 1);
   ((s32 (*)())FN1ST(0x06009D0C))(-6, 2);
   ((s32 (*)())0x0600A234)(0, 0);
+  WIDE_BARS(1);   /* the PC's widescreen (W2): Gabriel's room, RBG0's 512 x 256 picture (320 wide shown): black side bars */
   s1st_task_add(FN(0x0605E4A8), 0x100);
   for (i = 0; i <= 2; i++) {
     r = s1st_vdp1_slot_find_free();
@@ -486,6 +488,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     ((s32 (*)())FN1ST(0x0600CD5C))(0);            /* (options.h) every layer's code 0 transparent again, the screen black */
 #endif
     x002_cutscene_end();
+    WIDE_BARS(0);
     return 0;
   }
   if (kind > 2) {                               /* 0x0605FD24 */
@@ -643,6 +646,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     x002_flag_clear(0x10f);
     x002_flag_clear(0x113);
     x002_cutscene_end();
+    WIDE_BARS(0);
     return 0;
   }
 
@@ -1266,6 +1270,7 @@ leave:                                          /* 0x0605FA78 */
     }
   }
 left:
+  WIDE_BARS(0);
   return 0;
 }
 

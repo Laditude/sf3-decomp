@@ -90,6 +90,33 @@ PC_STILLS = {'republic': (617, 628), 'imperial': (640, 654), 'orbs': (475, 484)}
 PC_UP = 4
 PC_MAGIC, PC_VERSION = b'EM4X', 1
 
+# ---- (16 Dec 2026, sycl) the Synchronology's chapters (decomp/include/sync_chapters.h): only numbers ------------------------
+# The cards (the owner's SYC1 "A)": all four in Scenario 1's card style): chapter -> the stile of Scenario 1's STTL1.SPR (1-7,
+# 288 x 96, 16-bit, at n * 0xD800; the "End" mark, 48 x 48, its first 0x1200 bytes). Chapters 1 and 2 are S1's own cards
+# ("Nightmare in the Floating City of Saraband", "Cross-Continental Railway"). Chapters 3 ("Uninvited Guests") and 4 ("The Plans
+# of Traitors") are the new cards made from the same file at build time by tools/sync/chapter_cards.py (helper sycc), with the
+# drawn capital U (the owner's SYC6 "A)", 16 Dec): CARD_NEW. With CARD_NEW empty they show S1's own stiles of CARD_STILES.
+CARD_STILES = {1: 1, 2: 2, 3: 3, 4: 4}
+CARD_NEW = (3, 4)
+CARD_U = 'drawn'
+STTL = 'STTL1.SPR'
+STILE_W, STILE_H, STILE_BYTES = 288, 96, 0xD800
+MARK_W, MARK_H, MARK_BYTES = 48, 48, 0x1200
+# where the games' card puts them (lib_town3.c sc_title_card: VDP1 quads centred on (0, -16) and (0, 64) from the 320 x 224
+# screen's centre (160, 112)), in the 320 x 240 picture (8 black rows above the 224)
+STILE_AT = (160 - STILE_W // 2, 112 - 16 - STILE_H // 2 + 8)
+MARK_AT = (160 - MARK_W // 2, 112 + 64 - MARK_H // 2 + 8)
+# The summaries (the owner's SYC3: "can we have the text from all chapter ends prior to our inserted chapter end, and just run
+# them back to back?"): each chapter's games' own chapter ends inside it, in story order, as (disc, text bank, the disc's
+# message id): S1's chapter 1 end (X1BTL105, battle B5), S2's chapter 1 end (X1FED45, 83.2), S1's chapter 2 end (X1END2,
+# scene 72), S1's chapter 3 end (X1END3, scene 97, its bank X5BTL115's), S2's chapter 2 end (X1EV210 part D). The C ids the
+# scenes show are these plus the port's shift (S1 0x135: C 0x99A-0x99C, 0x97F-0x981, 0x9E1-0x9E3; S2 C 0x9E0, 0x9D8)
+SUMMARIES = {1: (),
+             2: (('S1', 'X5BTL105', 0x865), ('S1', 'X5BTL105', 0x866), ('S1', 'X5BTL105', 0x867)),
+             3: (('S2', 'X5BTL205', 0x941), ('S1', 'X5END2', 0x84A), ('S1', 'X5END2', 0x84B), ('S1', 'X5END2', 0x84C)),
+             4: (('S1', 'X5BTL115', 0x8AC), ('S1', 'X5BTL115', 0x8AD), ('S1', 'X5BTL115', 0x8AE), ('S2', 'X5B210EV', 0x93E))}
+CHAPTERS = 4
+
 
 # ---- the pictures ---------------------------------------------------------------------------------------------------
 
@@ -550,7 +577,91 @@ def data_part(discs=None):
     return res
 
 
-def table(pics, tune_at, tune):
+def chapter_cards(track):
+    """({chapter: (blob, pal, idx)}, (mark indices rows), report) from Scenario 1's STTL1.SPR on TRACK: each chapter's stile on
+    black where the games' card puts it, 256 colours (colour 0 black; colours 1.. the "End" mark's own, the same in every card,
+    so the overlay puts the mark's indices in; the stile's by median cut into the rest); ({}, None, why) without the file"""
+    raw = bp.tomega(track, STTL) if track else None
+    if not raw or len(raw) < (max(CARD_STILES.values()) + 1) * STILE_BYTES:
+        return {}, None, f'chapter cards: none (no Scenario 1 disc with {STTL})'
+    mark = struct.unpack_from('>%dH' % (MARK_W * MARK_H), raw, 0)
+    mcols = sorted({c & 0x7FFF for c in mark if c} - {0})
+    if len(mcols) > 64: sys.exit(f'{STTL}: the End mark has {len(mcols)} colours')
+    n = H['EMBLEM_PIC_COLOURS']
+    new = {}
+    if CARD_NEW:
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'sync'))
+        import chapter_cards as cc
+        try:
+            new = cc.make_cards(raw, CARD_U)
+        except ValueError as e:                            # (the builder takes only the US S1 disc: tools/builder/discs.py)
+            sys.exit(f'chapter cards: {e}')
+        if any(ch not in new or len(new[ch]) != STILE_BYTES for ch in CARD_NEW): sys.exit('chapter cards: chapter_cards.py made no card')
+    out = {}
+    for ch, st in sorted(CARD_STILES.items()):
+        src = new[ch] if ch in CARD_NEW else raw[st * STILE_BYTES:(st + 1) * STILE_BYTES]
+        px = struct.unpack_from('>%dH' % (STILE_W * STILE_H), src, 0)
+        hist = {}
+        for c in px:
+            if c: hist[c & 0x7FFF] = hist.get(c & 0x7FFF, 0) + 1
+        sp = sorted(set(bp.median_cut(hist, n - 1 - len(mcols))) - {0})
+        pal = [0] + mcols + sp
+        pal += [0] * (n - len(pal))
+        prgb = [bp.rgb(p) for p in pal]
+        near = {}
+        for c in hist:
+            r, g, b = bp.rgb(c)
+            near[c] = min(range(1 + len(mcols), 1 + len(mcols) + len(sp)),
+                          key=lambda k: (prgb[k][0] - r) ** 2 + (prgb[k][1] - g) ** 2 + (prgb[k][2] - b) ** 2)
+        w, h = H['EMBLEM_PIC_W'], H['EMBLEM_PIC_H']
+        idx = [[0] * w for _ in range(h)]
+        x0, y0 = STILE_AT
+        for y in range(STILE_H):
+            for x in range(STILE_W):
+                c = px[y * STILE_W + x]
+                if c: idx[y0 + y][x0 + x] = near[c & 0x7FFF]
+        blob = struct.pack('>%dH' % n, *pal) + bytes(i for r in idx for i in r)
+        out[ch] = (blob, pal, idx)
+    midx = [[(1 + mcols.index(c & 0x7FFF)) if c & 0x7FFF else 0 for c in mark[y * MARK_W:(y + 1) * MARK_W]]   # (black: the
+            for y in range(MARK_H)]                                                                            # picture's own)
+    return out, midx, (f'chapter cards: ' + ', '.join(f'{c}: the new card (chapter_cards.py, U {CARD_U})' if c in CARD_NEW else
+                                                      f'{c}: Scenario 1\'s {STTL} stile {s}' for c, s in sorted(CARD_STILES.items()))
+                       + f'; the End mark of S1\'s {STTL} ({len(mcols)} colours), at {STILE_AT} and {MARK_AT}')
+
+
+def chapter_block(midx):
+    """the chapter block (sync_chapters.h) and its report: the summaries' codes from the player's discs (their character
+    names as the unified roster has them: leaders_speak.Discs.unified, as tools/text/sync_lines.py takes another disc's
+    line), the "End" mark's indices"""
+    import x5lib, leaders_speak as ls
+    discs = ls.Discs()
+    msgs, first = [], [0]
+    for ch in range(1, CHAPTERS + 1):
+        for tag, bank, mid in SUMMARIES[ch]:
+            src = discs.bank(tag, bank + '.BIN')
+            if src is None or mid >= len(src):
+                sys.exit(f'chapter summaries: no {tag} disc with {bank} 0x{mid:X} ({discs.missing.get(tag)})')
+            line = discs.unified(tag, src[mid])
+            if not ls.is_latin(line): sys.exit(f'chapter summaries: {tag} {bank} 0x{mid:X} is not Latin text (a Japanese source)')
+            line = list(line[:line.index(0)] if 0 in line else line) + [0]
+            msgs.append(line)
+        first.append(len(msgs))
+    w, h = (MARK_W, MARK_H) if midx else (0, 0)
+    head = 2 * (CHAPTERS + 5 + len(msgs))
+    mark = bytes(i for r in (midx or []) for i in r)
+    at = head + len(mark) + (len(mark) & 1)
+    offs, codes = [], b''
+    for m in msgs:
+        offs.append(at + len(codes))
+        codes += struct.pack('>%dH' % len(m), *m)
+    blk = struct.pack('>%dH' % (CHAPTERS + 5 + len(msgs)), *first, MARK_AT[0], MARK_AT[1], w, h, *offs) + mark \
+        + bytes(len(mark) & 1) + codes
+    if any(o > 0xFFFF for o in offs) or len(blk) > 0x6000: sys.exit(f'the chapter block is {len(blk)} bytes')
+    return blk, (f'chapter summaries: ' + '; '.join(f'chapter {ch}: ' + (', '.join(f'{t} {b} 0x{i:X}' for t, b, i in SUMMARIES[ch]) or 'none')
+                                                    for ch in range(1, CHAPTERS + 1)) + f' ({len(blk)} bytes with the End mark)')
+
+
+def table(pics, tune_at, tune, cards=(), chap=(0, 0)):
     """the table (EmblemTable)"""
     none = H['EMBLEM_NONE']
     n = len(pics)
@@ -562,6 +673,9 @@ def table(pics, tune_at, tune):
     ton, seq, samples = tune if tune else (b'', b'', [])
     frames = -(-len(samples) * 60 // 11025)
     t += struct.pack('>IIHHHH', ton_at if tune else 0, seq_at if tune else 0, len(ton), len(seq), frames, 0)
+    cards = list(cards) + [(0, 0)] * (CHAPTERS - len(cards))          # (version 2: the chapters' cards and block)
+    for o, b in cards: t += struct.pack('>II', o, b)
+    t += struct.pack('>II', *chap)
     if len(t) > H['EMBLEM_CODE_BYTES'] - H['EMBLEM_TABLE_OFS']: sys.exit('the table is past its room')
     return t
 
@@ -592,6 +706,20 @@ def build(out, mods=None, want_preview=False, discs=None, pc_out=None):
     else:
         lines.append('tune: none (no S3 disc with F33OP.CPK and SOUND.DAT): the emblem shows without its sound')
     if d.get('cached'): lines.append('(the pictures and the tune from the cache)')
+    s1 = _disc('S1', discs)                                # (16 Dec 2026) the chapters' cards and summaries
+    cards, midx, crep = chapter_cards(s1)
+    lines.append(crep)
+    blk, brep = chapter_block(midx)
+    lines.append(brep)
+    if want_preview:
+        for ch, (_, pal, idx) in cards.items():
+            preview(os.path.join(out, f'preview_card{ch}.ppm'), pal, idx)
+            if midx:
+                e = [list(r) for r in idx]
+                for y, r in enumerate(midx):
+                    for x, v in enumerate(r):
+                        if v: e[MARK_AT[1] + y][MARK_AT[0] + x] = v
+                preview(os.path.join(out, f'preview_card{ch}_end.ppm'), pal, e)
     at = H['EMBLEM_CODE_BYTES']
     poffs = []
     for p in pics:
@@ -600,7 +728,15 @@ def build(out, mods=None, want_preview=False, discs=None, pc_out=None):
     if d['tune']:
         ton_at = at; at += -(-len(d['tune'][0]) // SECTOR) * SECTOR
         tune_at = (ton_at, at); at += -(-len(d['tune'][1]) // SECTOR) * SECTOR
-    t = table(poffs, tune_at, d['tune'][:3] if d['tune'] else None)
+    coffs = []
+    for ch in range(1, CHAPTERS + 1):
+        if ch in cards:
+            coffs.append((at, len(cards[ch][0]))); at += H['EMBLEM_PIC_STRIDE']
+        else:
+            coffs.append((0, 0))
+    chap = (at, len(blk))
+    at += -(-len(blk) // SECTOR) * SECTOR
+    t = table(poffs, tune_at, d['tune'][:3] if d['tune'] else None, coffs, chap)
     head = code + bytes(H['EMBLEM_TABLE_OFS'] - len(code)) + t
     data = bytearray(head + bytes(H['EMBLEM_CODE_BYTES'] - len(head)))
     for (o, _), p in zip(poffs, pics):
@@ -608,10 +744,13 @@ def build(out, mods=None, want_preview=False, discs=None, pc_out=None):
     if d['tune']:
         data += bytes(tune_at[0] - len(data)) + d['tune'][0]
         data += bytes(tune_at[1] - len(data)) + d['tune'][1]
+    for ch, (o, _) in zip(range(1, CHAPTERS + 1), coffs):
+        if o: data += bytes(o - len(data)) + cards[ch][0]
+    data += bytes(chap[0] - len(data)) + blk
     data += bytes(-len(data) % SECTOR)
     open(os.path.join(out, NAME), 'wb').write(data)
     lines.append(f'{NAME}: {len(data)} bytes ({len(data) // SECTOR} sectors), {len(pics)} picture(s), '
-                 + ('a tune' if d['tune'] else 'no tune'))
+                 + ('a tune' if d['tune'] else 'no tune') + f', {len(cards)} chapter card(s), the chapter block')
     if pc_out is None and os.environ.get('EMBLEM_PC') == '1': pc_out = os.path.join(out, 'emblem_4x.bin')
     if pc_out: lines.append(pc_file(pc_out, discs))
     extra = os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()

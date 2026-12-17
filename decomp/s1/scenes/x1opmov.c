@@ -37,6 +37,13 @@ ORIG(0x0605E1A4) undefined4 f_0605E1A4(void)
     iVar2 = x002_chapter_file_id();
     bank_s1_s3_file_load_wait(iVar2,0x2e0000);
     iVar2 = 0;
+    /* FIX_TITLE_COLUMN (16 Dec 2026, tdot; as S3's X1OPMOV, decomp/s3/scenes/x1opmov.c; docs/ENGINE_NOTES.md "The title's
+     * second line"): x002_opening's clear left NBG1's line window table (W0, 0x25E57C00, 240 longwords) all 0, so NBG1's
+     * column 0 shows over S1's own title once x003_text_graphics_load fills it; X003's "no window" span on every line first */
+    if (OPT(FIX_TITLE_COLUMN)) {
+        u32 *p = (u32 *)0x25E57C00;
+        do *p++ = 0x02F00000; while (p != (u32 *)0x25E57FC0);
+    }
     x003_text_graphics_load();
     TITLE_WAIT();
     s1st_task_add(FN(0x0605E154),0x100);

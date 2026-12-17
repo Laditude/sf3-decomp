@@ -54,7 +54,7 @@
     ]
   },
   "convert": {
-    "about": "The owner's A + A (15 Dec 2026, Modelling tab 'Turk: the Minotaur swing', 'Turk: which weapons are swung'; in chat 'Turk: the converted swing', 'Turk: weapon size'): Turk keeps his own model, rider and animations; his Attack close is the Minotaur's (monster 30) converted onto his skeleton (retarget.by_survey; head: his head part, gear: his rider and spare claw, parts 20-36, left out of his body survey; attach: his rider's root on his head bone, his spare claw's in his right claw); the weapon in his mount (right claw), scaled to his height (the survey's, without his rider) over its holder's. Types: every melee type but Lance, Spear and the fist weapons. A held weapon takes him over 512 polygons (511 of his own): in only with COMBAT_POLYS_552.",
+    "about": "The owner's A + A (15 Dec 2026, Modelling tab 'Turk: the Minotaur swing', 'Turk: which weapons are swung'; in chat 'Turk: the converted swing', 'Turk: weapon size'): Turk keeps his own model, rider and animations; his Attack close is the Minotaur's (monster 30) converted onto his skeleton (animconvert.by_survey; head: his head part, gear: his rider and spare claw, parts 20-36, left out of his body survey; attach: his rider's root on his head bone, his spare claw's in his right claw); the weapon in his mount (right claw), scaled to his height (the survey's, without his rider) over its holder's. Types: every melee type but Lance, Spear and the fist weapons. A held weapon takes him over 512 polygons (511 of his own): in only with COMBAT_POLYS_552.",
     "characters": {
       "Turk": {
         "slot": 1,

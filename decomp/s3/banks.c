@@ -786,6 +786,17 @@ void bank_store_split(u32 a, u32 gold)
 
 /* ---- the switch --------------------------------------------------------------------------------------------- */
 
+/* (difficulty-config; dfc1 16 Dec 2026, the owner's DFC1 "A)") the last five flag bytes, 0x1FB-0x1FF (flags 0xFD8-0xFFF), hold the
+ * options' Difficulty page (config_page.h CFG_FB_DC1-5), story bytes no scenario uses: with the item every bank shares them, so
+ * both switches below stop BANK_KEEP_TAIL bytes short of the flags' end (the slots and story copies keep their size, the save's
+ * campaign block its layout; their last five bytes stay as they were, zero). At level 2 the rounds table follows the flags in a
+ * slot, so the loop steps over the five instead. No other code: the layer has 8 bytes left in the all-in-one */
+#if OPT_DIFFICULTY_CONFIG
+#define BANK_KEEP_TAIL      5
+#else
+#define BANK_KEEP_TAIL      0
+#endif
+
 #if BANK_BB_SLOTS
 /* per-bank battle numbering (banks.h BANK_SLOT_*): the live game-state bytes +0x100..+0x103, flags 0x380-0xFFF (the
  * battle-won flags and the story flags) and, at 2, the rounds table are exchanged with the slot that holds bank `to`'s,
@@ -800,8 +811,11 @@ static void slot_switch(u32 from, u32 to, const u16 *shared, u32 nshared)
     for (s = 0; s < BANK_SLOTS - 1 && c->owner[s] != want; s++) ;
     c->owner[s] = from + 1;
     old = c->slot[s];
-    for (k = 0; k < BANK_SLOT_BYTES; k++) {
+    for (k = 0; k < BANK_SLOT_BYTES - (BANK_SLOT_ROUNDS ? 0 : BANK_KEEP_TAIL); k++) {   /* (the shared last five: BANK_KEEP_TAIL) */
         if (k == BANK_SLOT_GAME) live = FLAGS + (BANK_WON_FIRST >> 3) - k;         /* the flags after the game bytes */
+#if BANK_KEEP_TAIL
+        if (BANK_SLOT_ROUNDS && k == BANK_SLOT_GAME + BANK_SLOT_FLAGS - BANK_KEEP_TAIL) k += BANK_KEEP_TAIL;
+#endif
         if (k == BANK_SLOT_GAME + BANK_SLOT_FLAGS) live = GS + BANK_GS_ROUNDS - k; /* (2) then the rounds table */
         t = old[k];
         old[k] = live[k];
@@ -831,7 +845,7 @@ static void story_switch(u32 from, u32 to, const u16 *shared, u32 nshared)
 {
     u8 *live = FLAGS + (BANK_STORY_FIRST >> 3), *old = bank_campaign.story[from], *now = bank_campaign.story[to];
     u32 k, f, bit;
-    for (k = 0; k < BANK_STORY_BYTES; k++) {
+    for (k = 0; k < BANK_STORY_BYTES - BANK_KEEP_TAIL; k++) {      /* (the shared last five: BANK_KEEP_TAIL) */
         old[k] = live[k];
         live[k] = bank_campaign.entered & BIT8(to) ? now[k] : 0;
     }

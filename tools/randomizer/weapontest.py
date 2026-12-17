@@ -3,10 +3,14 @@ the route smoke_run.py takes, a daytime combat stage put in for the opening batt
 by the AI until the slot's unit attacks; that scene captured as frames and an animated GIF. A test image only: the
 stage change and the MP held at 0 (so the AI attacks rather than casts) are not part of any build.
 
-    python weapontest.py PACK OUT_DIR [--slot 7] [--model N] [--special] [--every 2] [--skip 0]
+    python weapontest.py PACK OUT_DIR [--slot 7] [--model N] [--special] [--every 2] [--skip 0] [--ranged ITEM]
 
 --model N: the pack's weapon slot N filmed (put in every weapon slot of a copy, so whatever the unit equips shows it); --special:
-keep the unit's MP (it may cast or use a special instead); --skip: pass over the unit's first attacks (a wide camera).
+keep the unit's MP (it may cast or use a special instead); --skip: pass over the unit's first attacks (a wide camera);
+--ranged ITEM (16 Dec 2026, Unoma's thrown anchor): Attack at range filmed: once the battle state is loaded, the unit wears
+ITEM (record +0x2C), the item's row in RAM (X002 0x0602D54C + 24 x id) gets its farthest range as its nearest too, so
+every attack comes from 2 or more squares (distance > 1: animation 0x60, docs/SPECIALS.md section 2), and the unit's specials
+are cleared (record +0x38..+0x43, +0xAE: a special plays 0x80/0x90/0xA0/0xF0 instead). RAM only, a test image only.
 -> OUT_DIR/attack.gif, OUT_DIR/frames/, OUT_DIR/result.json. Needs the S3 disc image (GS-9203) and Beetle (emu/)."""
 import os, sys, json, struct, shutil, argparse, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +21,7 @@ SCENERY = 0x11EDC                 # X014's combat scenery table in the file (RAM
 DAY_STAGE, DAY_BACKDROP = 664, 8  # X2ST008 (grass and walls) and BTLENKEI entry 8 (blue sky, trees)
 GS, X013, ATTACKER, TARGET = 0x0602A054, 0x06080000, 0x06087E84, 0x06087E98
 BATTLE_FRAME = 25300              # the opening battle, its units placed (smoke_run.py's route)
+ITEM_ROWS = 0x0602D54C            # X002's item rows (24 bytes; +2 type, +5 range: high nibble farthest, low nearest)
 
 
 def image(pack, out, slot=7, model=None, cue=CUE):
@@ -72,9 +77,9 @@ def battle_state(cue, out, frame=BATTLE_FRAME):
     return path
 
 
-def film(cue, state, out, slot=7, every=2, skip=0, frames=20000, keep_mp=False, scale=2):
+def film(cue, state, out, slot=7, every=2, skip=0, frames=20000, keep_mp=False, scale=2, ranged=None):
     """the battle played until the slot's unit attacks (after skip of its attacks): its combat scene's frames and a
-    GIF -> result {frames, gif, scenes: [(frame, attacker, target)]}"""
+    GIF -> result {frames, gif, scenes: [(frame, attacker, target)]}; ranged: an item id (see --ranged)"""
     from libretro_host import Host
     from smoke_run import track1, RECORDS, BATTLE
     import s3_swap
@@ -84,6 +89,16 @@ def film(cue, state, out, slot=7, every=2, skip=0, frames=20000, keep_mp=False, 
     h = Host(saves=os.path.join(out, 'bram')); h.load_game(cue); h.load_state(state)
     shots = os.path.join(out, 'frames'); shutil.rmtree(shots, ignore_errors=True); os.makedirs(shots)
     rec = RECORDS[tag] + 0xB0 * slot
+    setup = None
+    if ranged is not None:
+        row = ITEM_ROWS + 24 * ranged
+        was = dict(weapon=h.r16(rec + 0x2C), range=h.read(row + 5, 1)[0], type=h.read(row + 2, 1)[0],
+                   specials=h.read(rec + 0x38, 12).hex(), granted=h.read(rec + 0xAE, 1)[0])
+        far = was['range'] >> 4
+        if far < 2: raise ValueError(f'item {ranged:#x} reaches {far} square(s): no ranged attack')
+        h.write(rec + 0x2C, struct.pack('>H', ranged)); h.write(row + 5, bytes([far << 4 | far]))
+        h.write(rec + 0x38, bytes(12)); h.write(rec + 0xAE, b'\x00')
+        setup = dict(item=ranged, was=was, range=far << 4 | far)
     inside, taking, n, scenes = h.read(X013, 16) != code, False, 0, []
     for f in range(frames):
         h.buttons = {0} if f % 40 in range(20, 24) else set()
@@ -104,7 +119,7 @@ def film(cue, state, out, slot=7, every=2, skip=0, frames=20000, keep_mp=False, 
             h.screenshot(os.path.join(shots, f'{n:05d}.png')); n += 1
         if not inside and taking and n: break
     h.close()
-    res = dict(frames=n, scenes=scenes, gif=None)
+    res = dict(frames=n, scenes=scenes, gif=None, ranged=setup)
     if n:
         from PIL import Image
         ims = []
@@ -117,11 +132,11 @@ def film(cue, state, out, slot=7, every=2, skip=0, frames=20000, keep_mp=False, 
     return res
 
 
-def run(pack, out, slot=7, model=None, every=2, skip=0, keep_mp=False, cue=CUE, log=print):
+def run(pack, out, slot=7, model=None, every=2, skip=0, keep_mp=False, cue=CUE, log=print, ranged=None):
     os.makedirs(out, exist_ok=True)
     log('building the test image'); img = image(pack, out, slot, model, cue)
     log('playing to the opening battle'); st = battle_state(img, out)
-    log('filming the attack'); res = film(img, st, out, slot, every, skip, keep_mp=keep_mp)
+    log('filming the attack'); res = film(img, st, out, slot, every, skip, keep_mp=keep_mp, ranged=ranged)
     for f in os.listdir(out):                 # the image is large: only the frames and the GIF stay
         if f.startswith('img'): os.remove(os.path.join(out, f))
     json.dump(res, open(os.path.join(out, 'result.json'), 'w'), indent=1)
@@ -133,9 +148,9 @@ def main():
     ap.add_argument('pack'); ap.add_argument('out'); ap.add_argument('--slot', type=int, default=7)
     ap.add_argument('--model', type=int); ap.add_argument('--every', type=int, default=2)
     ap.add_argument('--skip', type=int, default=0); ap.add_argument('--special', action='store_true')
-    ap.add_argument('--cue', default=CUE)
+    ap.add_argument('--cue', default=CUE); ap.add_argument('--ranged', type=lambda v: int(v, 0))
     a = ap.parse_args()
-    print(json.dumps(run(a.pack, a.out, a.slot, a.model, a.every, a.skip, a.special, a.cue)))
+    print(json.dumps(run(a.pack, a.out, a.slot, a.model, a.every, a.skip, a.special, a.cue, ranged=a.ranged)))
 
 
 if __name__ == '__main__':

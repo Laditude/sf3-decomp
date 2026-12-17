@@ -26,18 +26,29 @@ class Cart:
     def __init__(self, h, keep=False):
         d = h.state_bytes()
         self.d = d if keep else None
-        self.swap = False
-        i = d.find(b'RCC1')
-        if i < 0:
-            i = d.find(b'CR1C')
-            self.swap = i >= 0
-        if i < 0:
-            raise LookupError('the cache magic is not in the state: cache not set up')
-        self.base = i - 0x40000
         self.h = h
+        # (rcc2, 16 Dec 2026) the first 'RCC1' is not always the header: since the read cache's code is the cartridge code block's
+        # (ramcart_cache.h) the block holds the magic as a constant, at 0x22424000 up, before the header, and 1ST and X002 may hold it in
+        # work RAM; rcc2_img_on2's counters came from the block's constants. A candidate must have its next-data word inside the ring
+        # (0x22442000 up, as char_ext_play.Cart's), and with the code block in the cartridge (its magic 'CRTC' at 0x22424000) the block too
+        first = None
+        for pat, swap in ((b'RCC1', False), (b'CR1C', True)):
+            i = d.find(pat)
+            while i >= 0:
+                self.swap, self.base = swap, i - 0x40000
+                if self.base >= 0 and self.base + 0x400000 <= len(d):
+                    w = struct.unpack('>I', self.read(HDR + 4, 4, d))[0]
+                    if 0x22442000 <= w < 0x22800000:
+                        if self.read(0x22424000, 4, d) == b'CRTC':
+                            return
+                        if first is None: first = (swap, self.base)
+                i = d.find(pat, i + 1)
+        if first is None:
+            raise LookupError('the cache magic is not in the state: cache not set up')
+        self.swap, self.base = first
 
-    def read(self, addr, n):
-        d = self.d or self.h.state_bytes()
+    def read(self, addr, n, d=None):
+        d = d or self.d or self.h.state_bytes()
         o = self.base + (addr & 0x3FFFFF)
         if not self.swap:
             return d[o:o + n]

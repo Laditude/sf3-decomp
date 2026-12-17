@@ -32,6 +32,9 @@
 #define SAVE_UNIFIED_H
 
 #include "skill_state.h"                                /* OPT_SKILL_TREE: the characters' skill state (block 4) */
+#if OPT_BESTIARY_TRACKERS
+#include "bestiary_trackers.h"                          /* OPT_BESTIARY_TRACKERS: the Bestiary's counters (block 5) */
+#endif
 
 #define SU_S3_BYTES     0x5F18                          /* the original S3 layout */
 #define SU_CHARS_AT     0x35D8                          /* the character records (S3's place) */
@@ -141,7 +144,26 @@
 #define SU_SKILL_BLOCK  0
 #define SU_CONTENT      0
 #endif
-#define SU_BLOCK_BYTES  ((SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0) + SU_CONT_BLOCK + SU_CAMP_BLOCK + SU_SKILL_BLOCK)
+/* the Bestiary Trackers' block (OPT_BESTIARY_TRACKERS; fu3, 8 Dec 2026; bestiary_trackers.h): the counters of the three scenarios' listed monsters,
+ * {SU_BLK_BT, version 1, u16 SU_BT_BYTES} + the BT_DATA bytes the cartridge's CART_BT holds after its head, after the skill block (the last one),
+ * on every save of the build (zeros without the cartridge), read back on every load and carry-over; a file without it clears the state. The
+ * mark's content byte has bit 1 (value 2). The mark's format word SU_FORMAT is unchanged: a block is {id, version, size}, and a reader that
+ * does not know an id steps over it by its size (the format version note, docs/SAVE_FORMAT.md 11.1) */
+#define SU_BLK_BT       5
+/* (16 Dec 2026, sm1, the owner's BT1 "Make trackers PC exclusive for now, so where ever works"; PC Native's option B, the lead's choice)
+ * the PC (PLATFORM_PC) leaves the block out of the game save: X032's C runs at the Saturn addresses there, and the file with it (26,278
+ * bytes in the all-in-one) would overrun its buffer as on the Saturn. The PC's save stays the size without the Trackers (a Saturn
+ * image's file still) and the counters go in the .sf3sav container's wide key (SF3PC's savewide, a "bt_records" row) */
+#if OPT_BESTIARY_TRACKERS && !defined(PLATFORM_PC)
+#define SU_BT_BYTES     BT_DATA
+#define SU_BT_BLOCK     (4 + SU_BT_BYTES)
+#define SU_CONTENT_BT   2
+#else
+#define SU_BT_BYTES     0
+#define SU_BT_BLOCK     0
+#define SU_CONTENT_BT   0
+#endif
+#define SU_BLOCK_BYTES  ((SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0) + SU_CONT_BLOCK + SU_CAMP_BLOCK + SU_SKILL_BLOCK + SU_BT_BLOCK)
 #define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 18,876 bytes */
 #define SU_BLOCKS       ((SU_BYTES + 30 + 57) / 58)     /* internal memory's blocks for it: a 30-byte entry, 2 bytes a
                                                            block in its list, 58 of each 64 (S3's 24,344: 421) */
@@ -209,6 +231,7 @@ void su_place_out(u32 w, const u8 *t);
 void su_cont(u8 *buf, s32 op);
 void su_camp(u8 *buf, s32 op);
 void su_skill(u8 *buf, s32 op);
+void su_bt(u8 *buf, s32 op);
 #else                                                   /* X032: by address */
 #define su_save         CALLF(SU_AT_SAVE, s32, (u8 *))
 #define su_load         CALLF(SU_AT_LOAD, s32, (u8 *))
@@ -313,7 +336,7 @@ static inline __attribute__((always_inline)) s32 su_save_body(u8 *buf)
     d = buf + SU_MARK_AT;
     SU_MEMSET(d, 0, 32);
     MEM32(d) = SU_MARK;
-    if (SU_CONTENT) d[SU_CONTENT_AT] = SU_CONTENT;      /* (the skill tree's content bit) */
+    if (SU_CONTENT | SU_CONTENT_BT) d[SU_CONTENT_AT] = SU_CONTENT | SU_CONTENT_BT;      /* (the skill tree's and the Bestiary Trackers' content bits) */
     d[4] = SU_FORMAT;
     d[5] = SU_LAYOUT;
     d[6] = (MEM32(buf + 8) >> 4) & 15;                  /* the scenario */
@@ -323,7 +346,8 @@ static inline __attribute__((always_inline)) s32 su_save_body(u8 *buf)
     if (SU_KEEP) su_store(buf);                         /* the storage block (stage h) */
     if (SU_CONT_BLOCK) su_cont(buf, 1);                 /* the continuation record (stage g) */
     if (SU_CAMP_BLOCK) su_camp(buf, 1);                 /* the campaign block (the Synchronology) */
-    if (SU_SKILL_BLOCK) su_skill(buf, 1);               /* the skill tree's block (the last one) */
+    if (SU_SKILL_BLOCK) su_skill(buf, 1);               /* the skill tree's block */
+    if (SU_BT_BLOCK) su_bt(buf, 1);                     /* the Bestiary Trackers' block (the last one) */
     return 0;
 }
 
@@ -435,6 +459,40 @@ static inline __attribute__((always_inline)) void su_skill_body(u8 *buf, s32 op)
         }
 }
 
+#if OPT_BESTIARY_TRACKERS && !defined(PLATFORM_PC)     /* (ag2b, the R7 merge: bestiary_trackers.h is included with the switch only, so
+                                                         * the body is too; X039's HELPER su_bt has the same condition. Not on the PC,
+                                                         * whose save has no block: BT1, above) */
+/* su_bt (Bestiary Trackers): OP 1 the cartridge's counters into the file's block, after the others (a save; zeros without the cartridge).
+ * OP 0 (a Continue or a carry-over, before the records unpack over the blocks): the file's block (found among them by id and size) into the
+ * state, or the state cleared when the file has none (an older game, an original file, a build without the Trackers) */
+static inline __attribute__((always_inline)) void su_bt_body(u8 *buf, s32 op)
+{
+    u8 *p = buf + SU_BLOCKS_AT, *end = buf + MEM32(buf) + 8;
+    if (op == 1) {
+        p += (SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0) + SU_CONT_BLOCK + SU_CAMP_BLOCK + SU_SKILL_BLOCK;
+        p[0] = SU_BLK_BT;
+        p[1] = 1;
+        p[2] = SU_BT_BYTES >> 8;
+        p[3] = SU_BT_BYTES & 0xFF;
+        if (CART_PRESENT()) {
+            bt_valid();
+            SU_MEMCPY(p + 4, (u8 *)(BT_ADDR + BT_HEAD), SU_BT_BYTES);
+        } else {
+            SU_MEMSET(p + 4, 0, SU_BT_BYTES);
+        }
+        return;
+    }
+    if (!CART_PRESENT()) return;
+    bt_clear();
+    if (!su_is_unified(buf)) return;
+    for (; p + 4 <= end; p += 4 + (p[2] << 8 | p[3]))
+        if (p[0] == SU_BLK_BT && (p[2] << 8 | p[3]) == SU_BT_BYTES) {
+            SU_MEMCPY((u8 *)(BT_ADDR + BT_HEAD), p + 4, SU_BT_BYTES);
+            return;
+        }
+}
+#endif
+
 /* su_place_out: a stored place's name T (ASCII) right-aligned at x 0xC4, row 13, of the file menu's details window W
  * (x032_fm_detail), as S3's original draws its message 0x20A + scene: its width the loaded text bank's font's (26 bytes a
  * code from 32, the width first: X003's own table, as the Campaign select measures); X003 export 16, an ASCII string */
@@ -449,8 +507,8 @@ static inline __attribute__((always_inline)) void su_place_out_body(u32 w, const
 
 /* su_place: the save's scene's place name at SU_PLACE_AT (24 Nov 2026; round 19: "each scenarios own place names must
  * show correctly"): in S1's and S2's banks their own (the block their X033 build carries: the translated discs' text S1
- * 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG + scene: S3's 0x20A, the PD Standalone's 0x20B; every
- * text bank holds S3's), as ASCII */
+ * 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG + scene: S3's 0x20A, the PD Standalone's 0x20B; S3's
+ * text banks hold S3's), as ASCII */
 static inline __attribute__((always_inline)) void su_place_body(u8 *buf)
 {
     u8 *p = buf + SU_PLACE_AT;
@@ -603,6 +661,8 @@ static inline __attribute__((always_inline)) s32 su_prepare_body(u8 *buf, u8 *na
     names[4 * SU_NAME] = 0;
     if (SU_SKILL_BLOCK)                                 /* (Skill Tree) the same: the state from the file's block, or cleared */
         su_skill(buf, 0);
+    if (SU_BT_BLOCK)                                    /* (Bestiary Trackers) likewise */
+        su_bt(buf, 0);
     if (SU_CONT_BLOCK)                                  /* (stage g) before the records unpack over the blocks */
         su_cont(buf, mode || !su_is_unified(buf) ? 2 : 0);
 #ifdef SU_SYNC
@@ -695,6 +755,7 @@ static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
     u32 n, lo = d == 0x20 && !(buf[0x1AC + (0x160 >> 3)] & 1) ? 20 : 0, hi = d == 0x10 ? 20 : d == 0x20 ? 39 : 59;
     if (!su_is_unified(buf)) {                          /* an original file: as the original carries it */
         if (SU_SKILL_BLOCK) su_skill(buf, 0);           /* (Skill Tree: no block: the state cleared, the force's points set) */
+        if (SU_BT_BLOCK) su_bt(buf, 0);                 /* (Bestiary Trackers: no block: the counters cleared) */
         res = SU_X002_CARRY(buf);
         if (SU_SKILL_BLOCK) su_skill(buf, 2);
         return res;

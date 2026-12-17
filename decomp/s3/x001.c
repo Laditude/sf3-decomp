@@ -71,7 +71,16 @@ void x001_sprite_view(void);
  * X026's party screen; Start (0x800) three debug numbers and " BLOCKS", then as A; A (0x400) a debug new game (X033
  * export 6, characters 32, 40, 31 join with friendships, stored monsters 54, 109, 45, 59, dragons 0x87-0x8B, scene
  * 0xA6 entry 1, 0x060214D0 set) and X002's main loop (0). Then B (0x100) held, or the Saturn's setting +16 low
- * nibble 1: X046's combat-scene test with its modules. Never returns */
+ * nibble 1: X046's combat-scene test with its modules. Never returns.
+ * The call 0x06009D0C(3, 0) hides the debug text layer: SGL's 0x060FFDB8 is the priority registers' image, byte 3 NBG2's
+ * (PRINB bits 0-2), and NBG2 shows the page at VDP2 VRAM 0x58000 where the load display and the timings print
+ * (s1st_text_cell). The start-up sets it to 2, 1ST's s1st_display_init to 5, this call 0. With the Tweak Retail debug mode
+ * (OPT DEBUG_PAD1) 1ST's s1st_main turns the load display on, so the numbers show on "Now Loading" until this call, at
+ * power-on and after every soft reset (s1st_main runs X001 again). R7 had the pad code's (3, 6) with the switch (sheet
+ * DBG1 "A)": on screen from the start); the owner then, chat 16 Dec: "only show the debug numbers during the 'Now
+ * Loading' screen at the start, as confirmation debug mode is enabled", so the original call again.
+ * Measured (hf1, ENGINE_NOTES "The load and timing numbers on screen from the start"): they go about a second before the
+ * picture. The pause's L / R (5 / 0) show / hide them */
 ORIG(0x060F605C) void x001_boot(void)
 {
     s32 p;

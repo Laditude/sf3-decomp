@@ -397,6 +397,8 @@ ORIG(0x06070504) void x022_task(void)
 {
     if (!DEBUG_ONLY(MEM8(DEBUG_ON)))
         return;
+    if (!DK_ON(CFG_F_DK_SKIP))
+        return;                                 /* (r99 DH1 B) the row Off, or the master row: neither button acts */
     if (MEM16(PAD_HELD) & 8)
         FADE[2] = 0;
     if (MEM16(PAD_HELD) & 128)

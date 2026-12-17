@@ -11,6 +11,9 @@
  * rings on from tone bank 2 until then. */
 #include "sf3.h"
 #include "sync_emblem.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): the emblem at 4:3 with black side bars (WIDE_BARS) */
+#include "sync_chapters.h"     /* (16 Dec 2026) the Synchronology's chapter screens: the modes below emb_main's emblem */
+#include "sync_cuts.h"         /*  and the switches that end the chapters (SYNC_CHAPTER_END_n) */
 
 /* ---- the engine ------------------------------------------------------------------------------------------------ */
 /* 1ST (each pinned at its address in the relinked builds, or reached through a jump there: emblem_build.py checks the
@@ -252,11 +255,10 @@ static void tune(const EmblemTable *t)
     SND_LOCK = 0;
 }
 
-void emb_main(u32 bank)
+static void emblem(const EmblemTable *t, u32 bank)
 {
-    const EmblemTable *t = (const EmblemTable *)EMBLEM_TABLE;
     u32 k, t0, i, snd, skip = 0;
-    if (t->magic != EMBLEM_MAGIC || bank >= EMBLEM_BANKS || (k = t->bank_pic[bank]) >= t->n || k >= EMBLEM_BANKS) return;
+    if (bank >= EMBLEM_BANKS || (k = t->bank_pic[bank]) >= t->n || k >= EMBLEM_BANKS) return;
     snd = t->ton_bytes && t->seq_bytes && t->ton_bytes <= EMBLEM_TON_MAX && t->seq_bytes <= EMBLEM_SEQ_MAX;
     s1st_load_wait();
     if (snd) s1st_sound(SND_FADE_OUT);                          /* (as the picture is read) */
@@ -267,6 +269,7 @@ void emb_main(u32 bank)
     show();
 #ifdef PLATFORM_PC
     sf3_pc_emblem_show = k + 1;
+    WIDE_BARS(1);                                               /* (W2: NBG0's picture is 320 wide) */
 #endif
     if (snd) tune(t);
     t0 = FRAMES;
@@ -279,6 +282,7 @@ void emb_main(u32 bank)
     s1st_frame_wait(1);
 #ifdef PLATFORM_PC
     sf3_pc_emblem_show = 0;
+    WIDE_BARS(0);
 #endif
     for (i = 0; i < EMBLEM_PIC_COLOURS; i++) MEM16(EMBLEM_CRAM + 2 * i) = saved_cram[i];
     for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
@@ -290,4 +294,207 @@ void emb_main(u32 bank)
 #else
     (void)skip;
 #endif
+}
+
+/* ---- (16 Dec 2026, sycl) the Synchronology's chapter screens (sync_chapters.h) ------------------------------------------ */
+#define GSP                 ((u8 *)MEM32(0x0602A054))                       /* the game state (+0x102: the controlled force) */
+#define x002_record         CALLF(0x0602A084, u8 *, (s32))                  /* X002 export 11: a unit's record */
+#define x002_flag_set       CALLF(0x0602A09C, void, (u32))                  /* export 13 */
+#define x002_flag_clear     CALLF(0x0602A0A8, void, (u32))                  /* export 14 */
+#define x002_members        CALLF(0x0602A0F0, s32, (s32, s16 *))            /* export 20: the controlled force's members */
+#define x002_restore        CALLF(0x0602A30C, s32, (s32))                   /* export 65: members restored (-1 all) */
+#define x003_init           CALLF(0x06036800, void, (s32))                  /* X003 slot 0 (resident) */
+#define x003_window         CALLF(0x06036800 + 12 * 14, void, (s32, s32, s32, s32))   /* slot 14: a message in windows */
+#define x003_close          CALLF(0x06036800 + 12 * 39, void, (void))       /* slot 39: the windows closed */
+#define x011_answer         CALLF(0x06068090, s32, (void))                  /* X011's / X021's export 12: the answer (0 yes) */
+#define x032_save           CALLF(0x06088000 + 12 * 9, void, (void))        /* X032 (file 0x1DE) slot 9: the save menu */
+#define s1st_sound_pump     CALLF(FN1ST(0x0601293C), void, (void))
+#define s1st_jingle_wait    CALLF(FN1ST(0x0601276C), void, (void))          /* until the jingle is over */
+#define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))         /* the frame callbacks cleared */
+#define s1st_text_reset     CALLF(FN1ST(0x06009D0C), void, (s32, s32))      /* (5, 0): flag 0x060FFDB8 + 5 cleared */
+#define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))      /* a file queued (id, address) */
+#define SGL_BGON            MEM16(VREGS + R_BGON)
+
+static void sound(s32 id)
+{
+    s1st_sound(id);
+    s1st_sound_pump();
+}
+
+/* the chapter block read (sync_chapters.h): 1, or 0 when the file has none */
+static s32 chap_block(const EmblemTable *t)
+{
+    if (t->version < 2 || !t->chap_bytes || t->chap_bytes > EMB_CHAP_MAX) return 0;
+    file_idle(EMBLEM_FILE);
+    s1st_load_at(EMBLEM_FILE, EMB_CHAP_AT, t->chap_offset, t->chap_bytes);
+    return 1;
+}
+
+/* chapter n's summaries (the block read): X003 set up as flag 0x119's save offer sets it up, faded in, each message in its
+ * windows as the games' chapter ends show them (centred at (0xA0, 100), kind 0x101: typed, waited for), 10 V-blanks, faded
+ * out; nothing when the chapter has none */
+static void summaries(u32 n)
+{
+    const u8 *b = (const u8 *)EMB_CHAP_AT;
+    u32 i = EMB_CHAP_FIRST(b, n - 1), z = EMB_CHAP_FIRST(b, n);
+    if (i >= z) return;
+    s1st_text_reset(5, 0);
+    x003_init(0);
+    s1st_frame_wait(1);
+    s1st_fade_in(EMBLEM_FADE_MODE, EMB_CARD_FADE);
+    s1st_fade_wait();
+    for (; i < z; i++) x003_window(EMB_CHAP_AT + EMB_CHAP_OFFS(b)[i], 0xA0, 100, 0x101);
+    s1st_frame_wait(10);
+    s1st_fade_black(EMBLEM_FADE_MODE, EMB_CARD_FADE);
+    s1st_fade_wait();
+}
+
+/* the "End" mark (the block's, after the messages' offsets) into the picture read: its non-zero indices */
+static void end_mark(void)
+{
+    const u8 *b = (const u8 *)EMB_CHAP_AT, *m = (const u8 *)(EMB_CHAP_OFFS(b) + EMB_CHAP_FIRST(b, EMB_CHAPTERS));
+    u8 *row = (u8 *)(EMBLEM_BUF + 2 * EMBLEM_PIC_COLOURS);
+    u32 x0 = EMB_CHAP_END_X(b), y0 = EMB_CHAP_END_Y(b), w = EMB_CHAP_END_W(b), h = EMB_CHAP_END_H(b), x, y;
+    if (x0 + w > EMBLEM_PIC_W || y0 + h > EMBLEM_PIC_H) return;
+    for (y = 0, row += y0 * EMBLEM_PIC_W + x0; y < h; y++, row += EMBLEM_PIC_W)
+        for (x = 0; x < w; x++, m++)
+            if (*m) row[x] = *m;
+}
+
+/* chapter n's card (with the "End" mark when end is set: the block read) read, shown as the emblems are, faded in over
+ * EMB_CARD_FADE V-blanks (sc_title_card's), left up: 1, or 0 when the file has no such card */
+static s32 card_up(const EmblemTable *t, u32 n, u32 end)
+{
+    u32 i;
+    if (t->version < 2 || !t->card[n - 1].bytes || t->card[n - 1].bytes > EMBLEM_PIC_BYTES) return 0;
+    s1st_load_wait();
+    for (i = 0; i < VREGS_BYTES / 2; i++) saved_regs[i] = VREG(2 * i);
+    for (i = 0; i < EMBLEM_PIC_COLOURS; i++) saved_cram[i] = MEM16(EMBLEM_CRAM + 2 * i);
+    file_idle(EMBLEM_FILE);
+    s1st_load_at(EMBLEM_FILE, EMBLEM_BUF, t->card[n - 1].offset, t->card[n - 1].bytes);
+    if (end) end_mark();
+    show();
+#ifdef PLATFORM_PC
+    WIDE_BARS(1);                                               /* (17 Dec 2026, PC Native: the card is NBG0's 320-wide picture, as the emblem) */
+#endif
+    s1st_fade_in(EMBLEM_FADE_MODE, EMB_CARD_FADE);
+    s1st_fade_wait();
+    return 1;
+}
+
+/* the card faded out over EMB_CARD_FADE V-blanks and the screen put back as the emblem puts it back */
+static void card_off(void)
+{
+    u32 i;
+    s1st_fade_black(EMBLEM_FADE_MODE, EMB_CARD_FADE);
+    s1st_fade_wait();
+    s1st_frame_wait(1);
+#ifdef PLATFORM_PC
+    WIDE_BARS(0);
+#endif
+    for (i = 0; i < EMBLEM_PIC_COLOURS; i++) MEM16(EMBLEM_CRAM + 2 * i) = saved_cram[i];
+    for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
+}
+
+/* chapter n's end (sync_chapters.h), the screen black, the scroll layers off throughout (the windows on black): the
+ * summaries; the card with "End", the music stopped and jingle 0x102 to its end (sc_title_card with end set); both forces
+ * healed as flag 0x119 heals the controlled one; flag 0x119's save offer, from the bank entered; chapter n + 1's card
+ * waiting from before the offer (pend: its bit), so a game saved here shows it as it loads */
+static void chapter_end(const EmblemTable *t, u32 n, u32 next, volatile u8 *pend)
+{
+    s16 ids[62];
+    u8 *r, f = GSP[0x102];
+    s32 k, i, c;
+    u16 bgon = SGL_BGON;
+    *pend |= (u8)next;                          /* (next: chapter n + 1's bit, 0 after the last) */
+    x002_flag_set(0x113);
+    x002_flag_set(0x10F);
+    SGL_BGON = 0;
+    k = chap_block(t);
+    if (k) summaries(n);
+    if (card_up(t, n, k)) {
+        sound(0);
+        s1st_frame_wait(3);
+        sound(0x102);
+        s1st_jingle_wait();
+        card_off();
+    }
+    for (c = 1; c <= 2; c++) {                  /* Synbios's force, then Medion's */
+        GSP[0x102] = c;
+        k = x002_members(0, ids);
+        for (i = 0; i < k; i++) {
+            r = x002_record(ids[i]);
+            *(s16 *)(r + 0x82) = 1;
+            r[0xA3] = 0;
+        }
+        x002_restore(-1);
+    }
+    GSP[0x102] = f;
+    /* flags 0x10F and 0x113 cleared before the offer, as the games' own chapter ends have them by then (the card's end clears
+     * them): a save holds the flags, and a game loaded from one made with them set drew no map and no objects (the Beetle
+     * load of 16 Dec). The screen stays black: the scroll layers are off (SGL_BGON 0) and no scene task runs yet here */
+    x002_flag_clear(0x10F);
+    x002_flag_clear(0x113);
+    sound(12);                                  /* the save offer, as flag 0x119's (x002_main) */
+    s1st_fade_wait();
+    s1st_callbacks_reset();
+    s1st_text_reset(5, 0);
+    x003_init(0);
+    s1st_frame_wait(1);
+    s1st_fade_in(EMBLEM_FADE_MODE, 1);
+    s1st_queue_load(0x1DE, 0x06088000);
+    x003_window(0x19D, 0xA0, 0x90, 1);
+    s1st_load_wait();
+    k = x011_answer();
+    x003_close();
+    if (!k) x032_save();
+    x002_flag_set(0x107);
+    sound(0xF0);
+    s1st_fade_black(EMBLEM_FADE_MODE, 30);
+    x002_flag_clear(0x10F);
+    x002_flag_clear(0x113);
+    s1st_fade_wait();
+    SGL_BGON = bgon;
+}
+
+/* chapter n's card without "End" (sc_title_card without end): held until a button or EMB_CARD_HOLD V-blanks, faded out */
+static void card_start(const EmblemTable *t, u32 n)
+{
+    u32 t0;
+    if (!card_up(t, n, 0)) return;
+    for (t0 = FRAMES; FRAMES - t0 < EMB_CARD_HOLD && !PAD_HOLD; ) s1st_frame_wait(1);
+    card_off();
+}
+
+/* the entry (X002, sync_emblem.h EMBLEM_ENTRY): pend 0: a = the bank switched to, its emblem; else the Synchronology's screens
+ * at a scene load (sync_chapters.h): a = flags | the bank, news = the chapter ends' done bits the move turned on (the done
+ * bytes 0-3 as a word read: its bytes in memory order are those bytes), pend = the chapters' waiting cards (bit n - 2:
+ * chapter n) */
+void emb_main(u32 a, u32 news, volatile u8 *pend)
+{
+    /* (the SH-2 shifts only by constants) each chapter end's done byte and bit */
+    static const u8 at[EMB_CHAPTERS] = {SYNC_CHAPTER_END_1 >> 3, SYNC_CHAPTER_END_2 >> 3, SYNC_CHAPTER_END_3 >> 3,
+                                        SYNC_CHAPTER_END_4 >> 3};
+    static const u8 bit[EMB_CHAPTERS] = {1 << (SYNC_CHAPTER_END_1 & 7), 1 << (SYNC_CHAPTER_END_2 & 7),
+                                         1 << (SYNC_CHAPTER_END_3 & 7), 1 << (SYNC_CHAPTER_END_4 & 7)};
+    const EmblemTable *t = (const EmblemTable *)EMBLEM_TABLE;
+    const u8 *nb = (const u8 *)&news;
+    u32 n, m;
+    if (t->magic != EMBLEM_MAGIC) return;
+    if (!pend) {
+        emblem(t, a);
+        return;
+    }
+    for (n = 1, m = 1; n <= EMB_CHAPTERS; n++, m <<= 1)
+        if (nb[at[n - 1]] & bit[n - 1]) {
+            chapter_end(t, n, n < EMB_CHAPTERS ? m : 0, pend);
+            break;
+        }
+    if (a & EMB_SYNC_EMBLEM) emblem(t, a & EMB_SYNC_BANK);
+    if (a & EMB_SYNC_FIRST) card_start(t, 1);
+    for (n = 2, m = 1; n <= EMB_CHAPTERS; n++, m <<= 1)
+        if (*pend & m) {
+            card_start(t, n);
+            *pend &= (u8)~m;
+        }
 }

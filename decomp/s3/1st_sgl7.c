@@ -49,6 +49,7 @@
  * the records, 0x06021494 the vertex records, 0x06021498 the shading tables, 0x0602149C the queue). */
 #include "sf3.h"
 #include "1st_sgl.h"
+#include "widescreen.h"    /* WIDE_FIT_LIM: sgl_slv_fit's limit, the PC's wider by its pad */
 typedef long long s64;
 typedef unsigned long long u64;
 
@@ -452,7 +453,8 @@ ORIG(0x06015B80) void sgl_slv_cache_on(void)
  * between its tests; kept */
 ORIG(0x06015C8C) void sgl_slv_fit(s32 *px, s32 *py)
 {
-    s32 x = *px, y = *py, dx, dy, k, out = 0, lim = 0x200;
+    const s32 L = WIDE_FIT_LIM;         /* 0x200 (the PC: 0x200 at 4:3, wider by its pad, widescreen.h) */
+    s32 x = *px, y = *py, dx, dy, k, out = 0, lim = L;
     while (x > lim) { out = 1; x >>= 1; y >>= 1; }
     while (y > lim) { out = 1; x >>= 1; y >>= 1; }
     for (;;) {
@@ -468,26 +470,26 @@ ORIG(0x06015C8C) void sgl_slv_fit(s32 *px, s32 *py)
         if ((y < 0 ? -y : y) < (x < 0 ? -x : x)) {
             if (x >= 0) {
                 for (k = 4; k; k--) {
-                    if (x + dx <= 0x200) { x += dx; y += dy; }
+                    if (x + dx <= L) { x += dx; y += dy; }
                     dy >>= 1;
                     dx >>= 1;
                 }
             } else {
                 for (k = 4; k; k--) {
-                    if (x + dx >= -0x200) { x += dx; y += dy; }
+                    if (x + dx >= -L) { x += dx; y += dy; }
                     dy >>= 1;
                     dx >>= 1;
                 }
             }
         } else if (y >= 0) {
             for (k = 4; k; k--) {
-                if (y + dy <= 0x200) { y += dy; x += dx; }
+                if (y + dy <= L) { y += dy; x += dx; }
                 dx >>= 1;
                 dy >>= 1;
             }
         } else {
             for (k = 4; k; k--) {
-                if (y + dy >= -0x200) { y += dy; x += dx; }
+                if (y + dy >= -L) { y += dy; x += dx; }
                 dx >>= 1;
                 dy >>= 1;
             }

@@ -30,6 +30,9 @@ TOKEN = secrets.token_urlsafe(24)  # one per run: index.html carries it (<meta n
 TOKEN_HEADER = 'X-SF3-Token'
 PC = {'hooks': None, 'error': '', 'version': None}   # hooks: pcapp's out dict once attached; error: why it is not ('' = SF3PC_INSTALLER not set)
 START = {'platform': None}          # (11 Dec 2026, PC Native F2) --platform: the platform this start preselects, until the page saves a platform of its own
+# (16 Dec 2026, BT1) set on the thread while a PC hook (pcapp's plan, names or an /api/pc/ route) runs: make_plan, which pcapp calls before an
+# install, then plans for the PC (env 'platform' 'pc'); every other make_plan is the Saturn's (the page's Saturn cards, build.py, fitcheck)
+PC_CALL = threading.local()
 SEEN = {'t': time.monotonic()}    # (F3) when a page last asked for anything: --idle-exit counts from here
 SRV = {'srv': None}               # the running server (serve() sets it), for request_quit
 _cat = {'sig': None, 'cat': None}
@@ -69,10 +72,20 @@ def patch_report(settings=None):
     return r
 
 
+def pc_call(fn, *args):
+    """FN(*ARGS) as a PC hook: make_plan calls inside it plan for the PC (PC_CALL)"""
+    was = getattr(PC_CALL, 'on', False)
+    PC_CALL.on = True
+    try: return fn(*args)
+    finally: PC_CALL.on = was
+
+
 def make_plan(selection, settings=None):
+    """the plan of SELECTION for the Saturn (env 'platform' 'saturn': a pc_only item is unavailable), or for the PC inside a PC hook (pc_call)"""
     s = settings or app_paths.load_settings()
     cat = get_catalog()
-    p = catalog.plan(cat, selection, {'discs': disc_report(s), 'patch': patch_report(s), 'output_dir': s.get('output_dir'),
+    p = catalog.plan(cat, selection, {'platform': 'pc' if getattr(PC_CALL, 'on', False) else 'saturn',
+                                      'discs': disc_report(s), 'patch': patch_report(s), 'output_dir': s.get('output_dir'),
                                       'recipes': recipes.checks(), 'layouts': recipes.layouts(),
                                       'recipe_discs': recipes.recipe_discs(), 'disc_room': recipes.disc_room,
                                       'include_planned': bool(s.get('show_developer')), 'given': {'shop_inventories': recipes.shop_workbook(s)}})
@@ -323,7 +336,7 @@ class Handler(BaseHTTPRequestHandler):
         h = (pc_hook('routes') or {}).get(path)
         if h is None: return self.send(404, {'error': 'not found'})
         try:
-            status, answer = h(method, body, query, self.headers)
+            status, answer = pc_call(h, method, body, query, self.headers)
         except Exception as ex:
             traceback.print_exc()
             return self.send(500, {'error': str(ex)})
@@ -388,10 +401,10 @@ class Handler(BaseHTTPRequestHandler):
             if pc and p in ('/api/plan', '/api/rename', '/api/settings') and not PC['hooks']:
                 return self.send(409, {'error': PC['error'] or 'the PC side (SF3PC_INSTALLER) is not attached'})
             if p == '/api/plan':
-                if pc: return self.send(200, pc_hook('plan')(None, get_catalog(), b.get('selection') or {}))   # pcapp plans the selection itself
+                if pc: return self.send(200, pc_call(pc_hook('plan'), None, get_catalog(), b.get('selection') or {}))   # pcapp plans the selection itself
                 return self.send(200, make_plan(b.get('selection') or {}))
             if p == '/api/rename':                       # the Rename characters window: the limits and the characters of the choice's scenarios
-                if pc: return self.send(200, pc_hook('names')(b.get('selection') or {}))
+                if pc: return self.send(200, pc_call(pc_hook('names'), b.get('selection') or {}))
                 st = app_paths.load_settings()
                 return self.send(200, renames.table(make_plan(b.get('selection') or {}, st), disc_report(st)))
             if p == '/api/settings':
