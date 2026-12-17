@@ -135,7 +135,9 @@ ORIG(0x0605E364) undefined4 f_0605E364(void)
   if (iVar2 == 0) {
     s1st_task_add(FN(0x0605E314),0x100);
     x002_cutscene_begin();
-    f_0605EE64(3,0);
+    /* (17 Dec 2026, sycl2) the Synchronology (SYC7 "A)": the games' own chapter start cards left out inside its chapters):
+     * no S1 "Chapter 3" card here (the Synchronology's chapter 3 has started at its chapter 2 end, sync_chapters.h) */
+    if (!bank_sync_on()) f_0605EE64(3,0);
     bank_s1_file_load_wait(0x481,0x210000);
     x005_sprite_register_sheet(0x210000);
     x022_cutscene_start(0x60602dc);

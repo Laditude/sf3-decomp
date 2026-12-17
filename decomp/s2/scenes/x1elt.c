@@ -190,7 +190,9 @@ ORIG(0x0605E700) undefined4 f_0605E700(void)
   x002_cutscene_begin();
   iVar1 = x002_flag_test(0x8a0);
   if (iVar1 == 0) {
-    f_0606091C(4,0);
+    /* (17 Dec 2026, sycl2) the Synchronology (SYC8 "A)": the games' own start cards after its chapter 4 left out, until its
+     * order has chapters after 4): no S2 "Chapter 4" card here */
+    if (!bank_sync_on()) f_0606091C(4,0);
     iVar1 = x022_actor_get(0x14);
     *(undefined1 *)(iVar1 + 0x5c) = 0;
     f_0605E844();

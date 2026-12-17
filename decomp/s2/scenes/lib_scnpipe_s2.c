@@ -14749,7 +14749,10 @@ LIB(X1BTL47, 0x0605E25C) gh_undefined4 s2_btl47_0605E25C(void)
   /* scene cutscene: x022 exports and the fade functions stubbed, the child cutscene tested on its own */
   x002_cutscene_begin();
   if (x002_flag_test(0x810) == 0) {
-    ((s32 (*)())((u32)&s2s_btl47_06061408))(2, 0);
+    /* (17 Dec 2026, sycl2) the Synchronology (the owner's SYC7 "A)": the games' own chapter start cards left out inside its
+     * chapters, as their end cards are): no S2 "Chapter 2" card here (S2 X1OP202, scene 96, after S2's left-out chapter 1
+     * end; X1BTL47 has the same code), inside the Synchronology's chapter 3 */
+    if (!bank_sync_on()) ((s32 (*)())((u32)&s2s_btl47_06061408))(2, 0);
     ((s32 (*)())s2_btl47_0605E320)();
   }
   else {

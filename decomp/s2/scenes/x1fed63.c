@@ -41,7 +41,9 @@ ORIG(0x0605E494) void f_0605E494(void)
   int iVar3;
 
   x002_cutscene_begin();
-  f_0605E1C4(5,0);
+  /* (17 Dec 2026, sycl2) the Synchronology (SYC8 "A)": the games' own start cards after its chapter 4 left out, until its
+   * order has chapters after 4): no S2 "Chapter 5" card here */
+  if (!bank_sync_on()) f_0605E1C4(5,0);
   fr.p[0][0] = 0x2110000;
   fr.p[0][1] = 0xff100000;
   fr.p[0][2] = 0x3d00000;

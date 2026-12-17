@@ -522,7 +522,10 @@ ORIG(0x0605F1AC) void f_0605F1AC(void)
   dword dVar3;
   
   x002_cutscene_begin();
-  f_06060974(2,0);
+  /* (17 Dec 2026, sycl2) the Synchronology (the owner's SYC7 "A)": the games' own chapter start cards are left out inside its
+   * chapters, as their end cards are): no S1 "Chapter 2" card here (the Synchronology's own chapter 2 card has shown at its
+   * chapter 1 end, sync_chapters.h) */
+  if (!bank_sync_on()) f_06060974(2,0);
   x002_play_scene_music();
   x022_load_char_sprites(0x606140c,0x270000);
   s1st_load_wait();
