@@ -21,7 +21,14 @@ in), and no list may pass MAX_ITEMS. Without the workbook nothing here runs and 
 The screen (x023_pick 0x0607A630) shows a list a row of 7 at a time with any number of rows (the row's icons and price
 tags in 7 records, up and down change rows, right from the last item of a row goes on to the next and from the last
 row's to the first): no buffer holds the whole list, so the length is the room's matter. MAX_ITEMS (9 rows) is the
-builder's limit, chosen so one long list cannot take a bank's whole room (an owner decision: DECISIONS.md)."""
+builder's limit, chosen so one long list cannot take a bank's whole room (an owner decision: DECISIONS.md).
+
+Edit sets (16 Dec 2026, the data editor: docs/DATA_EDITOR.md). A player's edit set may hold shop lists in
+tables/shop_inventories.csv (columns scenario, shop, items: the Definitive's ids, space-separated; note). The build is
+given the ticked sets' files in the Mods step's load order (SF3_SHOP_SETS, os.pathsep between them; recipes.shop_sets):
+the workbook's lists come first, then each set's, a list named again replacing the earlier one (load_all notes it). The
+same checks as the workbook's; room_need estimates a bank's bytes from the tables before the build (the editor shows the
+same figure), and pack() stays the build's own check."""
 import os, re, sys, json, struct, zipfile
 import xml.etree.ElementTree as ET
 
@@ -30,6 +37,8 @@ REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 REGISTRY = os.path.join(REPO, 'data', 'registry', 'items.json')
 
 ENV = 'SF3_SHOP_INVENTORIES'          # the builder's setting shop_inventories sets it (tools/builder/recipes.py)
+SETS_ENV = 'SF3_SHOP_SETS'            # the ticked edit sets' shop files, in load order (tools/builder/recipes.py shop_sets)
+SET_FILE = 'shop_inventories.csv'     # an edit set's shop lists (in its tables folder)
 X023 = 0x06078000
 FILE_END = 0x0607E2B4                 # X023's file on every disc and in every build (25,268 bytes)
 VARS_END = 0x0607F2AC                 # X023's variables after the file end here (FACE_BUF 0x0607F290, a 28-byte record)
@@ -52,6 +61,11 @@ def setting():
     """the workbook's path the build was given (SF3_SHOP_INVENTORIES), or None: then nothing changes"""
     p = (os.environ.get(ENV) or '').strip().strip('"')
     return p or None
+
+
+def sets_setting():
+    """the edit sets' shop files the build was given (SF3_SHOP_SETS), in load order; [] when none"""
+    return [q for q in (os.environ.get(SETS_ENV) or '').split(os.pathsep) if q.strip()]
 
 
 # ------------------------------------------------------------------------------------------------------- the workbook
@@ -169,6 +183,142 @@ def read_workbook(path, tags=TAGS):
     return out, problems
 
 
+# ------------------------------------------------------------------------------------------------------ the edit sets
+def read_set(path, tags=TAGS):
+    """an edit set's shop file -> ({tag: {list row: [Definitive item ids]}}, problems), read_workbook's checks: a shop name
+    'Weapons N' / 'Items 1NN', ids of the Definitive's items, at most MAX_ITEMS, a list left empty only where its note says
+    no scene opens it (the editor writes the places that open it there)"""
+    import csv
+    name = _set_name(path)
+    try:
+        rows = list(csv.DictReader(open(path, encoding='utf-8-sig', newline='')))
+    except OSError as e:
+        return {}, [f'{name}: {path} could not be read ({e})']
+    out, problems = {}, []
+    for k, r in enumerate(rows, start=2):
+        tag, shop = (r.get('scenario') or '').strip(), (r.get('shop') or '').strip()
+        row = shop_row(shop)
+        if tag not in TAGS or row is None:
+            problems.append(f'{name} row {k}: "{tag} {shop}" is not a shop list (S1, S2 or S3; Weapons N or Items 1NN)'); continue
+        if tag not in tags: continue
+        it = []
+        for w in (r.get('items') or '').split():
+            try: d = int(w, 16)
+            except ValueError: problems.append(f'{name} {tag} {shop}: "{w}" is not an item id'); continue
+            if not 0 < d <= ITEM_LAST or d in NOT_ITEMS:
+                problems.append(f'{name} {tag} {shop}: {d:#05x} is not an item the Definitive has'); continue
+            it.append(d)
+        if len(it) > MAX_ITEMS: problems.append(f'{name} {tag} {shop}: {len(it)} items; a list holds at most {MAX_ITEMS}')
+        if not it and 'no scene opens it' not in (r.get('note') or ''):
+            problems.append(f'{name} {tag} {shop}: no items left (a scene opens this shop); give it at least one')
+        out.setdefault(tag, {})[row] = it
+    return out, problems
+
+
+def _set_name(path):
+    """an edit set's name for messages: its mod.json's name (the folder above tables/), else the folder's"""
+    d = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+    try: return json.load(open(os.path.join(d, 'mod.json'), encoding='utf-8')).get('name') or os.path.basename(d)
+    except (OSError, ValueError): return os.path.basename(d)
+
+
+def combine(workbook, sets, tags=TAGS, moves=False):
+    """the workbook's lists (or none), then each set's in order -> ({tag: {row: [ids]}}, notes, problems). A list a later set
+    names again replaces the earlier one; the notes say which (MOVES: as (tag, row, the set, what it replaces), for the
+    builder's own words)"""
+    lists, notes, problems, by = {}, [], [], {}
+    if workbook:
+        if not os.path.isfile(workbook): problems.append(f'the shop inventories workbook {workbook} is not there')
+        else:
+            try:
+                wl, wp = read_workbook(workbook, tuple(tags))
+            except (OSError, KeyError, ValueError, zipfile.BadZipFile, ET.ParseError) as e:
+                wl, wp = {}, [f'{workbook} could not be read as a workbook ({e})']
+            problems += wp
+            for tag, ls in wl.items():
+                for row, it in ls.items():
+                    lists.setdefault(tag, {})[row] = it; by[tag, row] = os.path.basename(workbook)
+    for path in sets:
+        sl, sp = read_set(path, tags)
+        problems += sp
+        name = _set_name(path)
+        for tag, ls in sl.items():
+            for row, it in ls.items():
+                if (tag, row) in by:
+                    notes.append((tag, row, name, by[tag, row]) if moves else f'{tag} {shop_name(row)}: {name} replaces the list of {by[tag, row]}')
+                lists.setdefault(tag, {})[row] = it; by[tag, row] = name
+    return lists, notes, problems
+
+
+def load_all(workbook, sets, tag):
+    """the lists for TAG from the workbook and the sets ({} when none name TAG) and the notes; problems raised"""
+    lists, notes, problems = combine(workbook, sets, (tag,))
+    if problems: raise Problem('the shop lists given to the build:\n  ' + '\n  '.join(problems))
+    return lists.get(tag, {}), notes
+
+
+# ----------------------------------------------------------------------------------------------- the room, from tables
+def room():
+    return PLACE_A[1] - PLACE_A[0] + PLACE_B[1] - PLACE_B[0]
+
+
+def need_bytes(shops, deals, rare):
+    """the bytes pack() lays out for these lists: equal lists once (its blobs). SHOPS: [item lists or None]; DEALS, RARE:
+    blobs (bytes), None, or ('shop', row)"""
+    small = [b for b in deals + rare if isinstance(b, bytes)]
+    return sum(len(b) for b in dict.fromkeys(small + [lists_bytes(it) for it in shops if it is not None]))
+
+
+def table_parts(tag, shop_rows, deal_rows, rare_rows, remap=None):
+    """a bank's lists as pack() would get them, from the tables (tools/data/shops.py rows of TAG: shop_lists, shop_deals,
+    shop_rare; Work/data/merged has them): ([ROWS item lists], [deal blobs], [rare blobs]). The bank's layout (the S3
+    engine's X023, banks_build): a deal list {flag, items, 0}, a rare list {item, flag}... {0, 0}; S1's and S2's records
+    mapped to the Definitive's ids (REMAP, registry_map). An estimate: the build counts its own X023"""
+    remap = registry_map(tag) if remap is None and tag != 'S3' else (remap or {})
+    num = lambda w: int(w, 16) if w.lower().startswith('0x') else int(w)
+    item = lambda w: remap.get(num(w), num(w)) if num(w) <= 0x1FF else num(w)
+    shops = [None] * ROWS
+    for r in shop_rows:
+        if r.get('scenario') == tag and int(r['list']) < ROWS: shops[int(r['list'])] = [item(w) for w in (r.get('items') or '').split()]
+    deals, rare = [], []
+    for r in deal_rows:
+        if r.get('scenario') != tag: continue
+        f = num(r['flag']) if (r.get('flag') or '').strip() else 0
+        its = (r.get('items') or '').split()
+        if tag != 'S3' and not (r.get('flag') or '').strip() and len(its) % 2 == 0:
+            # (17 Dec 2026, the lead's review) S1's and S2's own X023 hold a deal list as {item, flag} pairs (the merged row's
+            # items, its flag column blank); banks_build lays it out as S3's {flag, items, 0} with the first pair's flag
+            f, its = (num(its[1]) if its else 0), its[0::2]
+        deals.append(struct.pack('>I', f) + b''.join(struct.pack('>I', item(w)) for w in its) + bytes(4))
+    for r in rare_rows:
+        if r.get('scenario') != tag: continue
+        its, fl = (r.get('items') or '').split(), (r.get('flags') or '').split()
+        rare.append(b''.join(struct.pack('>II', item(w), num(f)) for w, f in zip(its, fl)) + bytes(8))
+    return shops, deals, rare
+
+
+def room_need(tag, lists, shop_rows, deal_rows, rare_rows, limit=-1):
+    """(bytes, problem or None) of a bank whose lists LISTS {row: [ids]} replace the tables' ones; the problem names the
+    bytes over and the longest lists. LIMIT: the bytes allowed; -1 (the default) a bank's room(), None no limit (SF3PC's
+    request, 16 Dec 2026: the PC's lists have no bank to fit), else that many"""
+    lim = room() if limit == -1 else limit
+    shops, deals, rare = table_parts(tag, shop_rows, deal_rows, rare_rows)
+    for k, it in lists.items(): shops[k] = list(it)
+    need = need_bytes(shops, deals, rare)
+    if lim is None or need <= lim: return need, None
+    longest = sorted(((len(it), k) for k, it in enumerate(shops) if it), reverse=True)[:3]
+    return need, (f'{tag}: the lists, deals and rare items need about {need:,} bytes, {need - lim:,} over the {lim:,} '
+                  + ('a bank has' if limit == -1 else 'allowed') + '; the longest: '
+                  + ', '.join(f'{shop_name(k)} ({n} items)' for n, k in longest))
+
+
+def merged_rows(merged):
+    """(shop_lists, shop_deals, shop_rare) rows of a merged tables folder (Work/data/merged)"""
+    import csv
+    rd = lambda n: list(csv.DictReader(open(os.path.join(merged, n + '.csv'), encoding='utf-8-sig', newline='')))
+    return rd('shop_lists'), rd('shop_deals'), rd('shop_rare')
+
+
 # -------------------------------------------------------------------------------------------------------- X023's lists
 def u32(x, a): return struct.unpack_from('>I', x, a - X023)[0]
 
@@ -231,8 +381,10 @@ def pack(x23, shops, deals, rare, label='X023'):
             if free[k][1] - free[k][0] >= len(b):
                 blobs[b] = free[k][0]; free[k][0] += len(b); break
         else:
-            need = sum(len(b) for b in uniq)
-            raise Problem(f'{label}: the lists need {need:,} bytes; a bank has {PLACE_A[1] - PLACE_A[0] + PLACE_B[1] - PLACE_B[0]:,} '
+            need = need_bytes(shops, deals, rare)
+            over = f'{need - room():,} over the {room():,} a bank has' if need > room() else \
+                f'and a bank has {room():,}, but the lists do not fit its two places as they are laid out'
+            raise Problem(f'{label}: the lists need {need:,} bytes, {over} '
                           f'({PLACE_A[1] - PLACE_A[0]:,} in the disc\'s place, {PLACE_B[1] - PLACE_B[0]:,} after X023\'s variables): '
                           'take items out of the longest lists')
     x[PLACE_A[0] - X023:PLACE_A[1] - X023] = bytes(PLACE_A[1] - PLACE_A[0])
@@ -255,13 +407,13 @@ def pack(x23, shops, deals, rare, label='X023'):
 
 
 def apply(x23, tag, lists, label=None):
-    """X023 (a bank's build, its lists as the bank has them) with the workbook's LISTS {row: [items]} for TAG: the deals and
-    rare items kept, every other list as it was -> (bytes, report lines)"""
+    """X023 (a bank's build, its lists as the bank has them) with the LISTS {row: [items]} for TAG (the workbook's and the
+    edit sets', load_all): the deals and rare items kept, every other list as it was -> (bytes, report lines)"""
     shops, deals, rare = x023_tables(x23)
     shops = [list(lists[k]) if k in lists else shops[k] for k in range(ROWS)]
     changed = sorted(k for k in lists)
     x, rep = pack(x23, shops, deals, rare, label or f'{tag} X023')
-    return x, rep + [f'{label or tag + " X023"}: lists from the workbook: ' + ', '.join(f'{shop_name(k)} ({len(lists[k])})' for k in changed)]
+    return x, rep + [f'{label or tag + " X023"}: lists given: ' + ', '.join(f'{shop_name(k)} ({len(lists[k])})' for k in changed)]
 
 
 def load(path, tag):
@@ -279,18 +431,26 @@ def main(argv):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
-    c = sub.add_parser('check'); c.add_argument('workbook'); c.add_argument('--tag', action='append', choices=TAGS)
+    c = sub.add_parser('check'); c.add_argument('workbook', help='the workbook, or - for none'); c.add_argument('--tag', action='append', choices=TAGS)
+    c.add_argument('--set', action='append', default=[], help='an edit set\'s shop file (in load order; again for more)')
+    c.add_argument('--merged', help='a merged tables folder: also the room of each bank, estimated from its tables')
     c.add_argument('--lists', action='store_true', help='every list\'s items too')
-    x = sub.add_parser('x023', help='a build of X023 with the workbook\'s lists for TAG (the Definitive S3\'s step)')
-    x.add_argument('workbook'); x.add_argument('module'); x.add_argument('out'); x.add_argument('--tag', default='S3', choices=TAGS)
+    x = sub.add_parser('x023', help='a build of X023 with the workbook\'s and the sets\' lists for TAG (the Definitive S3\'s step)')
+    x.add_argument('workbook', help='the workbook, or - for none'); x.add_argument('module'); x.add_argument('out')
+    x.add_argument('--tag', default='S3', choices=TAGS)
+    x.add_argument('--set', action='append', default=[], help='an edit set\'s shop file (in load order; again for more)')
     a = ap.parse_args(argv)
+    wb = None if a.workbook == '-' else a.workbook
     if a.cmd == 'check':
-        if not os.path.isfile(a.workbook):
-            print(f'PROBLEM: the shop inventories workbook {a.workbook} is not there'); return 1
-        try:
-            lists, problems = read_workbook(a.workbook, tuple(a.tag or TAGS))
-        except (OSError, KeyError, ValueError, zipfile.BadZipFile, ET.ParseError) as e:
-            print(f'PROBLEM: {a.workbook} could not be read as a workbook ({e})'); return 1
+        lists, notes, problems = combine(wb, a.set, tuple(a.tag or TAGS))
+        if a.merged and not problems:
+            try: rows = merged_rows(a.merged)
+            except OSError as e: rows = None; print(f'note: no room estimate ({e})')
+            for tag in (rows and (a.tag or TAGS)) or ():
+                need, p = room_need(tag, lists.get(tag, {}), *rows)
+                print(f'{tag}: about {need:,} of {room():,} bytes (lists, deals and rare items; an estimate from the tables)')
+                if p: problems.append(p)
+        for n in notes: print('note:', n)
         for tag, ls in lists.items():
             n = sum(len(v) for v in ls.values())
             print(f'{tag}: {len(ls)} lists, {n} items, the longest {max((len(v) for v in ls.values()), default=0)} '
@@ -301,7 +461,12 @@ def main(argv):
         return 1 if problems else 0
     x23 = open(a.module, 'rb').read()
     try:
-        new, rep = apply(x23, a.tag, load(a.workbook, a.tag))
+        lists, notes = load_all(wb, a.set, a.tag)
+        if lists:
+            new, rep = apply(x23, a.tag, lists)
+            rep = rep + [f'note: {n}' for n in notes]
+        else:
+            new, rep = x23, [f'X023 ({a.tag}): no {a.tag} lists given: kept as it is']
     except Problem as e:
         print(e, file=sys.stderr); return 1
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

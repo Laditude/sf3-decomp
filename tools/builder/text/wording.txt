@@ -1,3 +1,4 @@
+editset.table.items	Items
 emulator.kronos.name	Kronos
 emulator.kronos.note	Untested: the form comes from Kronos's Yabause lineage (-i image, -a start at once); its own documentation lists no command line. If it only opens its window, load the .cue from its menu.
 emulator.mednafen.name	Mednafen
@@ -1915,6 +1916,8 @@ msg.build.shop_lists_failed	The shop lists could not be laid out. The lines abov
 msg.build.skill_tree_failed	The Skill Tree's steps could not be read: {why}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
+msg.build.table_pass	Writing the item changes of {name}.
+msg.build.table_pass_failed	The item changes of the edit sets could not be written into X002: the log says why.
 msg.build.the_battle_preparation_screen_could_not	The battle preparation screen could not be made. Turn that change off, or tell the developer.
 msg.build.the_battle_preparation_screen_s_file_id	The battle preparation screen's file went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
 msg.build.the_bestiary_could_not_be_made	The HQ Bestiary could not be made. Turn that change off, or tell the developer.
@@ -2054,6 +2057,16 @@ msg.editors.starting_the_editors_this_takes_a	Starting the editors. This takes a
 msg.editors.the_editors_are_running	The editors are running.
 msg.editors.the_name_isn_t_part_of	The {name} isn't part of this copy of the builder.
 msg.editors.the_name_opens_in_its_own	The {name} opens in its own window.
+msg.editset.change_shops	Shops: {count} lists
+msg.editset.change_shops_one	Shops: {count} list
+msg.editset.change_table	{table}: {count} rows
+msg.editset.change_table_one	{table}: {count} row
+msg.editset.description	An edit set made in the data editor: changes to the game's tables (items, shops and the rest), applied after the project's own.
+msg.editset.file_shops	Shops: {count} lists replaced (scenario, shop, the Definitive's item ids)
+msg.editset.file_shops_one	Shops: {count} list replaced (scenario, shop, the Definitive's item ids)
+msg.editset.file_table	{table}: {count} rows changed (override rows)
+msg.editset.file_table_one	{table}: {count} row changed (override rows)
+msg.editset.summary	Your own table edits, made in the data editor.
 msg.job.something_went_wrong_in_the_builder	Something went wrong in the builder: {ex}
 msg.job.stopped	Stopped.
 msg.plan.4_mb_ram_cartridge	4 MB RAM cartridge
@@ -2092,6 +2105,9 @@ msg.plan.disc_files_over_room	{scenario}'s disc would have {files} files, more t
 msg.plan.disc_files_unknown	Shown once the project's files for {scenario} are there.
 msg.plan.disc_files_unknown_disc	Shown once your Scenario 3 disc is linked (Discs tab).
 msg.plan.doesn_t_fit_needs_the_external	doesn't fit: needs the external backup cartridge
+msg.plan.edit_set_list_replaced	Edit sets: {scenario} {list}: {name} replaces the list of {was}
+msg.plan.edit_set_problem	Edit sets: {problem}
+msg.plan.edit_set_value_replaced	Edit sets: {table} {id} {column}: {name} replaces the value of {was}
 msg.plan.emulator_only	Emulator only
 msg.plan.emulator_only_because_because	Emulator only, because: {because}.
 msg.plan.emulator_only_item	{name}: {text}.
@@ -2152,6 +2168,7 @@ msg.plan.runs_on_a_saturn_with_using	Runs on a Saturn with: {using}.
 msg.plan.save_unified	The unified save: {blocks} of the internal memory's 510 blocks.
 msg.plan.saves	Saves
 msg.plan.saves_to	Saves to
+msg.plan.shop_lists_given_problem	Shop lists: {problem}
 msg.plan.shop_lists_missing	the file {path} is not there (the Builder setting shop_inventories names it).
 msg.plan.shop_lists_problem	Your shop inventories workbook: {problem}
 msg.plan.slot_is_the_original_japanese_disc	{slot} is the original Japanese disc and the English translation isn't linked (Discs tab), so it builds in Japanese.

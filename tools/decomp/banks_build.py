@@ -305,17 +305,38 @@ def item_word(w):
     return (w & ~0x1FF) | ITEM_REMAP[w & 0x1FF] if w not in (0, 0xFFFF) and (w & 0x1FF) in ITEM_REMAP else w
 
 
-def item_rows():
-    """the rows of ids 300-317 (0x12C-0x13D) from their discs' X002 (the registry's records), 24 bytes each"""
+def table_pass():
+    """tools/data/table_pass.py (16 Dec 2026, the data editor's edit sets: their table changes in the build)"""
+    d = os.path.join(ROOT, 'tools', 'data')
+    if d not in sys.path: sys.path.insert(0, d)
+    import table_pass as TP
+    return TP
+
+
+def item_rows(rep=None):
+    """the rows of ids 300-317 (0x12C-0x13D) from their discs' X002 (the registry's records), 24 bytes each; (16 Dec 2026)
+    with the ticked edit sets' changes (SF3_TABLE_SETS: table_pass.bank_rows, on the discs' own values), REP their lines"""
     reg = json.load(open(os.path.join(ROOT, 'data', 'registry', 'items.json'), encoding='utf-8'))
-    out = bytearray(24 * ITEM_ROWS_N)
+    raw = bytearray(24 * ITEM_ROWS_N)
+    src_of = {}
     for it in reg['items']:
         i = int(it['id'], 16)
         if not ITEM_FIRST <= i < ITEM_FIRST + ITEM_ROWS_N: continue
         src = reg['sources'][it['from']]['rows']
         x = open(os.path.join(WORK, it['from'], src['file']), 'rb').read()
         o = int(src['addr'], 16) - int(src['base'], 16) + 24 * int(it['record'], 16)
-        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = wide_weapon_special(x[o:o + 24], it['from'])
+        raw[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = x[o:o + 24]
+        src_of[i] = it['from']
+    TP = table_pass()
+    try:
+        raw, lines = TP.bank_rows(raw, TP.sets_setting())
+    except TP.Problem as e:
+        sys.exit(str(e))
+    if rep is not None: rep.extend(lines)
+    out = bytearray(24 * ITEM_ROWS_N)
+    for i, disc in src_of.items():
+        k = 24 * (i - ITEM_FIRST)
+        out[k:k + 24] = wide_weapon_special(raw[k:k + 24], disc)
     return bytes(out)
 
 
@@ -639,22 +660,32 @@ def shop_inventories():
     return shop_inventory.setting()
 
 
+def shop_lists_given():
+    """(16 Dec 2026) whether the build was given shop lists: the workbook (shop_inventories) or edit sets (SF3_SHOP_SETS)"""
+    if shop_inventories(): return True
+    import shop_inventory
+    return bool(shop_inventory.sets_setting())
+
+
 def shop_lists_x023(x23, scen, rep):
-    """X023's bytes (a build with SCEN's own lists, deals and rare items) with the workbook's lists for SCEN laid out anew
-    (tools/data/shop_inventory.py: the disc's place, then after X023's variables, the file made longer only then); the
-    workbook's problems stop the build. Without the setting, X23 as it is"""
+    """X023's bytes (a build with SCEN's own lists, deals and rare items) with the workbook's lists for SCEN, then the ticked
+    edit sets' (16 Dec 2026, the data editor: SF3_SHOP_SETS in load order, a later list replacing an earlier one), laid out
+    anew (tools/data/shop_inventory.py: the disc's place, then after X023's variables, the file made longer only then); their
+    problems stop the build. Without the workbook and the sets, or when they name no SCEN list, X23 as it is"""
     path = shop_inventories()
-    if not path: return bytes(x23)
     import shop_inventory as SI
+    sets = SI.sets_setting()
+    if not path and not sets: return bytes(x23)
+    given = ', '.join(([os.path.basename(path)] if path else []) + [SI._set_name(q) for q in sets])
     try:
-        lists = SI.load(path, scen)
+        lists, notes = SI.load_all(path, sets, scen)
         if not lists:
-            rep.append(f'X023: {scen}: the shop inventories workbook ({os.path.basename(path)}) has no {scen} lists: kept')
+            rep.append(f'X023: {scen}: the shop lists given ({given}) have no {scen} lists: kept')
             return bytes(x23)
         new, lines = SI.apply(bytes(x23), scen, lists, f'X023 ({scen})')
     except SI.Problem as e:
         sys.exit(str(e))
-    rep.extend(lines)
+    rep.extend(lines + [f'X023 ({scen}): {n}' for n in notes])
     return new
 
 
@@ -2268,6 +2299,25 @@ def s1_transplant(wanted, at, data=()):
     return blob, new, rep
 
 
+def x002_bank(x02, map_text, lo02, hi02, end02, rep):
+    """(17 Dec 2026, from the build step, for tools/builder/test_table_pass.py) every bank's X002: the relinked module X02
+    (its map MAP_TEXT; its code region LO02-HI02, the code to END02) with the rows of the scenarios' own items at the region's
+    end (item_rows: the ticked edit sets' changes in them), the sets' changes to S3's table's rows (table_pass, the table's
+    place from the map), then Revised Soundtrack's songs -> (bytearray, the rows' address); REP takes the report lines"""
+    x02 = bytearray(x02)
+    rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
+    if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
+    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(rep), rows_at, 'the items\' rows in X002')
+    TP = table_pass()                                           # (16 Dec 2026) the edit sets' item changes: S3's table's rows
+    try:
+        x02, lines = TP.apply_x002(x02, map_text, TP.sets_setting())
+    except TP.Problem as e:
+        sys.exit(str(e))
+    x02 = bytearray(x02); rep += lines
+    rep += revised_soundtrack(None, x02)                        # (Revised Soundtrack: S3's scene table and front table)
+    return x02, rows_at
+
+
 def put_in_region(mod, base, lo, hi, end, blob, at, what):
     """blob into a relinked module's code region at `at` (after its code, 4-aligned, within the region, on free bytes:
     the relink's nops)"""
@@ -2741,12 +2791,9 @@ def banks(a):
         x08[S1_PARTS - 0x06054500:S1_PARTS - 0x06054500 + size08] = s1x08[src08:src08 + size08]
         open(os.path.join(OUT_BANKS, '_S1X008.BIN'), 'wb').write(x08)
     # X002 (the engine's, every bank) with the rows of the scenarios' own items at its code region's end
-    x02 = bytearray(open(module_of('X002.BIN'), 'rb').read())
     lo02, hi02, end02, _ = relinked_maps(('X002',))['X002']
-    rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
-    if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
-    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(), rows_at, 'the items\' rows in X002')
-    rep += revised_soundtrack(None, x02)                        # (Revised Soundtrack: S3's scene table and front table)
+    x02, rows_at = x002_bank(open(module_of('X002.BIN'), 'rb').read(), open(module_of('X002.BIN') + '.map', encoding='utf-8').read(),
+                             lo02, hi02, end02, rep)
     open(os.path.join(OUT_BANKS, 'X002.BIN'), 'wb').write(x02)
     rep.append(f'X002: the rows of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {rows_at:08X} (its code ends at '
                f'{end02:08X})')
@@ -4185,7 +4232,7 @@ def image_all(a):
         if len({open(p, 'rb').read() for p in have}) != 1: sys.exit(f'{n}: the scenarios\' bank steps wrote other bytes ({have})')
         replace[n] = have[0]
     root_built = {}                                  # (the build record: a root file the image step changed after its build)
-    if shop_inventories() and 'X023.BIN' in replace:  # (14 Dec 2026, the Extended shop lists) S3's own lists from the workbook
+    if shop_lists_given() and 'X023.BIN' in replace:  # (14 Dec 2026, the Extended shop lists) S3's own lists from the workbook (and the edit sets)
         x23 = open(replace['X023.BIN'], 'rb').read()
         new = shop_lists_x023(x23, 'S3', rep)
         if new != x23:

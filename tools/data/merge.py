@@ -484,7 +484,38 @@ def anchor_cols(name):
     return [f'{t}_{IDCOL.get(name, "id")}' for t in TAGS] if name in ANCHORED else []
 
 
-def apply_overrides(m, odir):
+def override_problems(name, head):
+    """(16 Dec 2026, the data editor's edit sets: a player's mod file with the action "changes") the problems of an override
+    file's columns HEAD for table NAME, by apply_overrides' own rules: a merged table, an sf3sync_id column, only the table's
+    columns (a disc's own value as column@S1/S2/S3/PD), none derived (info) but the project's text. [] when it can be applied"""
+    if name not in MERGED_TABLES: return [f'{name} is not one of the merged tables']
+    cols = cols_of(name)
+    out = [] if 'sf3sync_id' in head else ['no sf3sync_id column']
+    skip = key_of(name) + ('note', 'based_on') + tuple(anchor_cols(name))
+    extra = ('sprite_index', 'model') if name == 'monster_types' else ()
+    for c in head:
+        if c in skip or c in extra: continue
+        b, at, d = c.partition('@')
+        if b not in cols or (at and d not in TAGS): out.append(f'{c} is not a column of {name}')
+        elif b == RENAMED.get(name, 'id'): out.append(f'{c} is the disc\'s own id (not in override_header): it cannot be changed')
+        elif not cols[b].stored and b not in PROJECT_TEXT: out.append(f'{c} is derived from other columns (info): it cannot be changed')
+    return out
+
+
+def apply_sets(m, sets, touched=None):
+    """(16 Dec 2026) the edit sets' override files after data/overrides: SETS [(name, tables folder)] in the Mods step's load
+    order, each applied as data/overrides is (apply_overrides); a cell a later set changes again takes the later value, and a
+    note says whose it replaced. TOUCHED: {(table, key, column): source} of the cells set before (data/overrides')"""
+    touched = {} if touched is None else touched
+    notes = []
+    for name, d in sets:
+        notes += [f'{name}: {n}' for n in apply_overrides(m, d, name, touched)]
+    return notes
+
+
+def apply_overrides(m, odir, source='data/overrides', touched=None):
+    """the override files in ODIR applied to the merged tables M -> notes. TOUCHED (16 Dec 2026, apply_sets): a dict of the
+    cells changed so far by source; a cell SOURCE changes again is noted ("... replaces <earlier>'s value")"""
     notes = []
     for name, (head, rows) in m.out.items():
         if name == 'name_slots': continue
@@ -520,6 +551,11 @@ def apply_overrides(m, odir):
                      and not (name == 'monster_types' and c in ('sprite_index', 'model'))]
             for c in infos:
                 notes.append(f'{name} override {k}: {c} is derived (info), ignored'); fill.pop(c)
+            if touched is not None:
+                for c in fill:
+                    was = touched.get((name, k, c))
+                    if was and was != source: notes.append(f'{name} {o["sf3sync_id"].strip()} {c}: replaces the value of {was}')
+                    touched[name, k, c] = source
             if k in idx:
                 idx[k].update(fill); changed += 1
                 if o.get('based_on'): notes.append(f'{name} override {k}: based_on ignored (the entry exists)')
