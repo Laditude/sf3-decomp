@@ -88,7 +88,7 @@ assert 'plan.classes' in _cj and 'c.free.includes(c.items[r.item])' in _cj and '
 speed = [r.get('item') for r in rows if r['group'] == 'loading']
 assert speed == ['menu-battle-skip', 'combat-fade-length', 'faster-auto-cursor', 'enemy-movement-speed'], speed
 # U1: a planned item's row is In development; the rows of an item that is not planned are not
-assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['fp_combat', 'time_of_day', 'btl_skip', 'bestiary-trackers'], 'the planned rows'
+assert [r['key'] for r in sat if it.get(r.get('item'), {}).get('status') == 'planned'] == ['fp_combat', 'time_of_day', 'btl_skip'], 'the planned rows'      # (16 Dec 2026, BT1: Bestiary Trackers available, PC only)
 # the voice language is the translation's own Option (shared with the first step's header)
 v = next(r for r in rows if r['key'] == 'voice_lang')
 assert v['item'] == 'translation' and [s['id'] for s in it['translation']['settings']] == ['voice_language']

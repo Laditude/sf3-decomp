@@ -2,7 +2,7 @@
   "format": 2,
   "id": "bestiary-trackers",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 70,
   "applies_to": [
     "S1",
@@ -11,11 +11,25 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "BESTIARY_TRACKERS"
   },
   "requires": [
-    "hq-bestiary"
+    "hq-bestiary",
+    "unified-save"
   ],
-  "x-decided": "15 Nov 2026 (the user): a separate QoL mod (separate because it needs new counters and hooks, so it carries more risk): the right half of the Bestiary's status record shows Damage Dealt, Damage Taken, Defeated, and Losses (the names of the player's units this monster type has killed). Feasibility and save cost to be checked. 15 Nov 2026 (the user, round 4): a placeholder (superseded by the 26 Nov decision below). 23 Nov 2026 (the user, the mods sheet): a component of the HQ Bestiary. 26 Nov 2026 (the user, round 37, Bestiary Trackers \"A)\"): per save, four counters, to be built once the Synchronology's save size is final.",
-  "component_of": "hq-bestiary"
+  "x-decided": "15 Nov 2026 (the user): a separate QoL mod (separate because it needs new counters and hooks, so it carries more risk): the right half of the Bestiary's status record shows Damage Dealt, Damage Taken, Defeated, and Losses (the names of the player's units this monster type has killed). Feasibility and save cost to be checked. 15 Nov 2026 (the user, round 4): a placeholder (superseded by the 26 Nov decision below). 23 Nov 2026 (the user, the mods sheet): a component of the HQ Bestiary. 26 Nov 2026 (the user, round 37, Bestiary Trackers \"A)\"): per save, four counters, to be built once the Synchronology's save size is final. 16 Dec 2026 (the owner, BT1, verbatim): \"Make trackers PC exclusive for now, so where ever works.\" The sheet's reading: offered on PC cards only for now; on the PC the room is not limited, so the save and code go wherever works there. Saturn cards keep it unavailable (none of options A-D built for the Saturn now).",
+  "component_of": "hq-bestiary",
+  "default_off": true,
+  "switches": [
+    "CART_CODE",
+    "BESTIARY_TRACKERS"
+  ],
+  "cart_only": true,
+  "pc_only": true,
+  "discs": [
+    "S3"
+  ],
+  "x-built": "8 Dec 2026 (fu3, branch bestiary-trackers): engine switch BESTIARY_TRACKERS (decomp/include/options.h, bestiary_trackers.h; in no preset; brings CART_CODE for the cartridge's set-up). Four counters a listed monster type and scenario (BT5 A): Damage Dealt (by the force, BT1 b), Damage Taken (from the type), Defeated, and Losses (a bit for each of characters 0-59), 14 bytes a record, 339 records (S3 112, S1 106, S2 121; the Premium Disc has no Bestiary), in the cartridge map's CART_BT range (0x227F0800, 4,754 bytes). Noted in X013's x013_snap_hp_add (every attack, counter, Cleave and spell hit), overkill included (BT2); only a force member (a character with a force nibble, on the player's side) against an enemy monster counts; Damage stops at 9,999, Defeated at 999 (BT4 a). The unified save carries it as block 5 (4,750 bytes with its head; mark content bit 2), cleared in a new game and by a file without it, carried over from one scenario to the next. Shown on the right half of the Bestiary record's STATUS page (Damage Dealt, Damage Taken, Defeated, Losses with the names that fit and +n more, BT3 A).",
+  "x-open": "PC only for now (BT1, 16 Dec 2026): \"pc_only\": a Saturn plan (server.make_plan) lists it as unavailable with the reason item.bestiary-trackers.pc_only_why; the PC's plan offers it. On the Saturn the save with the Trackers is 26,278 bytes in the all-in-one templates and X032's save buffer holds 25,368 (msg.plan.trackers_buffer, still checked on a Saturn plan), and the all-in-one's X039 has no room for the Trackers' save code (ag2b_fit2_bt); BT1's options A-D for the Saturn are not built. On the PC (PC Native's option B, the lead's choice, 16 Dec 2026) the game save has no Trackers' block (save_unified.h under PLATFORM_PC; X039's su_bt not compiled there), so the PC's plan counts the save without it; the counters stay in CART_BT (0x227F0800, 4,754 bytes; the PC maps the 4 MB cartridge as RAM) and go in the .sf3sav container's wide key (SF3PC savewide.cpp, a \"bt_records\" row: PC Native's). A PC card's image needs nothing of the Trackers: the program's runtime switch alone turns them on. default_off: true, so it is off until ticked. Real hardware with the cartridge is unproven."
 }

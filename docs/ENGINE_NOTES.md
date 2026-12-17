@@ -188,6 +188,8 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   0 in free-cursor mode and 1 while a character's move range is up (it flickers 0/2 during enemy
   turns and camera moves). Cancel toggles between the two, and confirm in free-cursor mode opens
   the general menu (Status/Map/Advice/Save), not the battle commands.
+  (16 Dec 2026, sav2, the all-in-one Definitive, S1 battles 1-14 from power-on: the byte stays 2 at a waiting S1 turn, not 1;
+  a waiting turn is found more reliably as the turn entry, game state +0x2A and +0x2C, unchanged for 300 frames while the fight runs.)
 - Battle command menu (S1 US and S2 T24, Beetle 22 Oct 2026): a cross, Up ATTACK, Left MAGIC, Right ITEMS,
   Down HOLD. It opens on ATTACK when an enemy is in reach (otherwise on HOLD), so confirm, confirm attacks:
   hold a turn with confirm, Down, confirm. Event flags and dormant units: BATTLE_TABLES.md, AI orders.
@@ -653,6 +655,10 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
 - 0x060111C0(n): wait n frames; 0x0600E722: SGL's frame synch (`sgl_frame_synch`: posts the frame-end job and
   polls gbr + 19, set by the V-blank interrupt). 0x06016ED4(src, dst, bytes): copy through SH-2 DMAC channel 0. X006 waits on byte
   0x06048892 in its map streaming (0x06045148).
+- (17 Dec 2026, from SF3PC r8 bcf1278) The copy lands after the CPU's next writes. x006_backdrop_load (X006 0x06045A64) starts the
+  512-byte copy to CRAM 0x25F00A00-0x25F00BFF, then writes 0x8000 to 0x25F00BFE, the copy's last word. On the Saturn the DMA
+  writes that word after the CPU's store, so the 0x8000 never shows; a copy done at once keeps it (the PC before bcf1278: black
+  peaks in S3's epilogue). Code that writes into a DMA's target must not assume the copy has finished.
 - Monster map sprite id = 0xC8 + X005 alias(monster id) (X007 0x06054E44; alias table pointer
   X005 0x0604141C). MPD header: S3 24 words, S2 22 (`PORT_S2.md` §6–7).
 
@@ -1796,6 +1802,25 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   variable 6 as message base + value, the base a literal at X003 0x06039BE4 (0x20A, S3's places).
   So an S1 scene on S3's engine shows S3's place for the same scene number ("Destonia Factory" in
   Saraband) unless the literal is pointed at S1's place names.
+  (16 Dec 2026, pn1; the owner's answer PN 1 "A", after inv1's report: R7's S1 Flagard, row 113, showed "Remotest
+  Indoors") **The decomp's ported banks: a build step, no engine code.** The port's S1/S2 text banks hold S3's
+  engine-shared messages from 0 to the family start (`x5port.py`), so 0x20A + row was S3's name in every one of them.
+  `tools/text/place_names.py` (banks_build `place_names_banks`, the all-in-one's `all_dirs` and the Definitive
+  Standalones' `image`, after the other text steps and before the S2 bookcase's bank is made) writes each scenario's
+  own names at 0x20A + row in every one of the port's text banks: the port's bank data's place block (bank data version
+  11: the translated discs' message S1 0x593 + row, S2 0x1E5 + row; the block `place_block` gives the file menu's
+  `su_place`), as the codes the port has them. S3 has 169 rows (0x20A-0x2B2); S1's rows 169-172 and S2's 169-205 go to
+  0x2B3 and up (S3's debug scene labels, which X018 shows only while S3's bank is active); with EXTENDED_SPELLS the ids
+  from 0x2D1 are the new spells' names, so S2's rows 199-205 are left out. S3's own banks keep S3's text. Each bank
+  stays within the directory table's place as the earlier text steps keep it (`item_text.place_limit`), so the table's
+  place is the one it had: S1's names are shorter than S3's (its banks 32-112 bytes smaller), S2's longer (176-256
+  bytes larger, measured on R7's banks). With the owner's R7 plan the all-in-one's table is at DIR_HIGH (0x0020B800, S2's
+  banks laid out tight) and S2's battle bank `_2T02D2` (rows 33-35, 184-187, 189) would end at 0x0020B89C with every
+  name, past it: that bank takes its own rows' names first, then the others in row order as far as it fits (98 of
+  206). That rule is the lead's choice of 17 Dec 2026 under the owner's PN 1 "A", because the bank has no room for every
+  name (Work/runs/agents/2026-12-16_pn1_handover.md, PN-A). While S1's or S2's bank is loaded the file menu's details
+  give an original S3 file no place (X032 `x032_fm_detail`, the lead's PN-B: the name at 0x20A + its scene would be the
+  loaded scenario's).
 - (data, verified 15 Oct 2026) **Stats rows** (X033 0x06079030 and the X031 copy, 123 bytes per
   character x class; SF3Tools `Stats.cs` names):
   * +0x02, +0x0A, +0x12, +0x1A, +0x22 per stat (HP, MP, AT, DF, AG): a promotion bonus, then 7 curve
@@ -4153,8 +4178,8 @@ loads it over X017 for "equip" and calls its four exports.
 ## The boot module, X001 (code, from the decomp, 31 Oct 2026; `decomp/s3/x001.c`)
 
 Both of S3's X001 functions (0x060F6000, file 0x1C4, 1,768 bytes) are in `decomp/s3/x001.c`. 1ST runs export 0
-(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) (with `OPT_DEBUG_PAD1` (3, 6): the debug text layer shown, below in
-"The load and timing numbers on screen from the start") and X002's main loop (export 0) with 1,
+(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) (the debug text layer hidden; R7 made it (3, 6) with `OPT_DEBUG_PAD1`,
+the original's again since 16 Dec evening: below in "The load and timing numbers on screen from the start") and X002's main loop (export 0) with 1,
 which never comes back in play. The rest is for the developers: when the main loop returns, X001 sets the debug byte
 (0x06023A1E) and 0x06023AC2 and goes by the button held (exactly that button):
 
@@ -5168,6 +5193,33 @@ as it is.
     35 switch-off modules identical to the baseline). Proof (fixed image): the cast plays (`probe_cd.py`, EF code 0x203, combat goes on) where main's own `--developer --enable ramcart-cache --target cart` image stops at the error; real-play entry and exit with the cache on (`emu/rc_play.py`, no error frames): S1 scene 6 (hits 278), S2 scene 7 (41), S3 scene 4 (353); S3 scene 13 no exit in 30,000 frames (a long battle, no error, 557 hits). Cost: none measurable (a store at a cached address on a miss is the same bus write). The CD-read path
     (SCU DMA / GFS copy) is the original's and untouched. Also true for code the cache serves into RAM (EFFECT.BIN blocks at 0x06048D00): the unified cache is the
     instruction cache too.
+  - *The code in the cartridge code block* (rcc2, 16 Dec 2026, branch ramcart-fit). With the owner's plan (the Definitive template + reserves-always-accessible,
+    double-press-select, battle-preparation, first-person-view, intro-once, sync-emblem, bookcase-sections, hq-sell, bookcase-pool-fix, retail-debug-mode) the
+    all-in-one's 1ST had 1,950 bytes spare and the cache's code took 2,088 (fitcheck ALL --sync: "1ST: OVER ... 390 bytes left in 84 parts", `Work/jobq/r7m_fitrc.log`).
+    By the owner's RAM tiers (10 Dec: a Tweak's code goes into the cartridge code block when its module is full) the bodies moved to `decomp/include/ramcart_cache.h`,
+    built into `_CART.BIN` (`cart_code.c`, table entries 16-26: `rc_start`, `rc_job_active`, `rc_job_copy`, `rc_job_store`, `rc_job_hit`, `rc_cb_lookup`, `rc_cb_nsct`,
+    `rc_cb_end`, `rc_flush`, `rc_drop`, `rc_vdrop`). 1ST keeps the RC_ hooks of `s1st_load_job`, `s1st_load_cb`, `s1st_load_flush` and `s1st_load_drop`: each tests
+    `RC_READY()` (the ID byte 0x5C, then the header's magic) and calls one entry through the block's jump table; 560 bytes in 1ST (compiled with the ALL plan's list:
+    `s1st_cd_init` +88, the cartridge's set-up; the job +208; the queue +180; flush +44; drop +40), and `s1st_main` +56 for the start: `RC_START()` (cart_map.h),
+    once the load queue runs and before the boot's first read, loads the block and calls `rc_start` (1ST +616 in all; X002 unchanged). The first version started the
+    cache in `x002_main` (once a boot): the real-play runs (`Work/jobq/rcc2_img_on2.log`, S1 and S3 saves) showed the boot's reads were then not kept, and the four
+    resident modules 1ST reads at the boot (files 454, 456, 457, 479: X003, X005, X006, X025) were CD reads again at the first scene load (about 48 + 16 frames),
+    where the cache in 1ST served them; so the start moved to the boot. RAMCART_CACHE does not bring `OPT_CART_CODE`: that switch also moves the retail debug
+    menu and Spell Slots' accessor to the block and makes a build without the cartridge go back to the system menu (`CART_ONLY_USERS`), while the read cache is safe
+    without the cartridge; so `banks_build.cart_on` and `recipes.added_file_ids` put `_CART.BIN` on the disc for RAMCART_CACHE too, and `CART_OWNERS_CODE` names it.
+    *Start:* `s1st_cd_init` (after `cart_setup`) now only clears the header's magic, so the hooks do nothing until this boot's block is there (the cartridge keeps an older
+    header and block over a reset). `rc_start` empties the cache as `rc_init` did and also marks the 8 load slots' stream positions unknown (0xFFFFFFFF): a stream the file
+    system started before the cache had no key, and with position 0 its reads would have been kept under the wrong offset. Its magic is written last. *What it changes:*
+    one more read at each boot (`_CART.BIN`, 2 sectors, before the first logo; with `OPT_CART_CODE` `x002_main` reads it again, as before), and each hook is a call
+    through the table into code that runs from the cartridge's cached mirror. The real-play tools read the cache's counters from a state by the header's magic: the block
+    holds the magic as a constant too, so `emu/rc_cast_probe.Cart` now takes the copy whose next-data word is in the ring and whose block is at 0x22424000.
+    *Measured* (Beetle, the owner's S1 and S3 saves, the all-in-one with the owner's plan, against the item off: `Work/jobq/rcc2_img_on3.log`, `rcc2_img_off2.log`):
+    the block's read is frames 777-803 of the boot with a 639 ms seek (the file lies far from the boot files), the boot-to-title window 41 dark V-blanks longer in
+    S1's run; every repeated read was then served from the cartridge but VDP reads, the re-read skip and entries gone from the cache; no CD error screen.
+    Kept as before: the same keys, entries, ring and checks (the bodies are main's lines), rcx1's fix (`rc_job_hit` writes the destination at its cached address).
+    `s1st_load_cb`'s figures between its hooks (main's locals rcf, rcm, rcp, rcl, rcr, the id check) are in the header at +0x30..+0x4B (`RC_S_*`), written with the loader
+    busy; `rc_job_copy` also does the hit's end that `RC_JOB_DONE` did (nothing between read it), and `rc_cb_end` writes the stream key that `RC_CB_SEEKED` wrote inside the
+    seek branch (nothing between read it; `offset` is the record's +8 there in every case the branch runs).
 - **The cartridge map** (cart1, 6 Dec 2026, branch cart-map; `decomp/include/cart_map.h`, the one place every cartridge address comes from; nothing of it measured on
   real hardware). The 4 MB RAM cartridge: A-bus CS0, cache-through 0x22400000-0x227FFFFF, the cached mirror 0x02400000-0x027FFFFF; present when the ID byte 0x24FFFFFF
   reads 0x5C (`CART_PRESENT()`).
@@ -5478,7 +5530,20 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   through X033: the force, a promotion (the second ones from a table at 0x06089F00 matching character and class),
   100 EXP (ten times with Start held), the skill to its next step (70, 150, 250); characters 31, 47 and 46 get items
   0x12A, 0x104, 0x102 in hand when promoted. Itm gives an item (1-0x12B) to the force, the gold 999,999 or every item to the depot. Scn picks a
-  scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back.
+  scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back. Each row shows
+  its label (0x2B3 + scene) and its place (0x20A + scene) from the loaded text. In the all-in-one (`BANK_ALL`, 23 Nov 2026;
+  x018.c `x018_scenes`, `DBG_BANKS`) a third row picks the bank (S3, S1, S2) and the scene's range is that bank's rows;
+  (16 Dec 2026, pn1; the owner's answer PN 2 "A") the active bank's rows show their place, 0x20A + row of the loaded text,
+  which holds that scenario's own names (`tools/text/place_names.py`, the location banner's fix above); the other banks'
+  rows read "S1 row n" / "S2 row n" (and S3's "S3 row n" while an S1 or S2 bank is active, whose 0x2B3 and up hold
+  spilled names), with no place; S3's label 0x2B3 + n shows only while S3's bank is active. With EXTENDED_SPELLS S3's rows
+  read "S3 row n" as before and S2's rows 199-205 show no place (0x2D1 up are the spells' names). After "Sn row" and the
+  number the place is at x 96 (`DBG_PLACE_X`; at 88 it covered the number's third digit: Beetle showed "S1 row 11Flagard"
+  for row 113, as main's EXTENDED_SPELLS rows did). (17 Dec 2026, pn1; the lead's PN-C "B") The Definitive Standalones
+  S1 and S2 (the layer without `BANK_ALL`, `DBG_SA`) name their rows the same way: "S1 row n" / "S2 row n" and the place
+  from the loaded text, at x 96; their range stays 0-0xA8 (S1's rows 169-172 and S2's 169-205 are not reached there).
+  STRIP_DEBUG drops the tool; without the layer it is the original's, byte for byte; with the layer and S3's or the PD's
+  bank active (a Standalone S3 or PD) it shows as before.
 
 ### The options menu's second page (code + census, 24 Nov 2026; `OPT_CONFIG_PAGE`, `decomp/include/config_page.h`)
 
@@ -6395,7 +6460,7 @@ within the original's own timing spread. The tool, its rule and the per-file res
   makes no SGL call: SGL's priority byte for the debug text layer (0x060FFDB8 + 3, set by 0x06009D0C(3, n): NBG2's, which shows the
   page the load display and 1ST's debug prints write to; written "NBG3" here on 15 Dec, corrected below) was 0 from X001's boot (0x06009D0C(3, 0)), so on 15 Dec those numbers
   were written each frame but not shown until the X + Y + Z pause's L (`s1st_frame_wait`: 0x06009D0C(3, 5)); the pad code's
-  0x06009D0C(3, 6) showed them at once. Since 16 Dec X001 makes the pad code's call (the bullet "The load and timing numbers on
+  0x06009D0C(3, 6) showed them at once. R7 (16 Dec) had X001 make the pad code's call; since the same evening they show on "Now Loading" only (the bullet "The load and timing numbers on
   screen from the start" below). The switch-off code is the original's (the same 344 bytes; with the switch the
   constant 1 is kept in one register for the three stores of 1, also 344 bytes, slot 396).
 - **The debug menu without the cartridge (`OPT_DEBUG_ROOM`, `OPT_CART_CODE` off; dbg8, 15 Dec 2026).** With the owner's
@@ -6438,6 +6503,28 @@ within the original's own timing spread. The tool, its rule and the per-file res
   the Start that ends the X + Y + Z pause is also the field's Start, so it opens the debug menu as well (the original: X018
   loaded 10 frames after it): the game's own behaviour (`s1st_frame_wait` clears the pause byte on Start and goes on, and the
   frame's pad edge 0x060214B0 then holds Start).
+  *Only on "Now Loading" (hf1, 16 Dec 2026 evening, branch debug-numbers-loading; the owner, chat: "are we able to only show the
+  debug numbers during the 'Now Loading' screen at the start, as confirmation debug mode is enabled? They're not useful
+  elsewhere").* X001's boot makes the original's 0x06009D0C(3, 0) with the switch as well, so X001 is the original's with the
+  switch on or off. "Now Loading ..." is 1ST's: `s1st_main` queues file 0x19E (NOWLOAD.SPR) to VDP1 RAM 0x25C20000 with the
+  callback `s1st_10180`, which adds the job `s1st_10160` (0x06010160, level 0x100: SGL 0x06005544 with the sprite command at
+  0x060214D4, each frame). The job stays through X001's call and into `x002_main` (the scenario layer, the specials block, X032
+  and 0x1E1 queued, the chapter file to 0x002E0000) until its first `s1st_callbacks_reset` (after `s1st_fade_black(115, 1)`,
+  whose layer mask 0x73 leaves NBG2 out) clears every job. With the switch `s1st_main` turns the load display on and
+  `s1st_display_init`'s 5 shows NBG2, so the numbers show on that screen until X001's call. Measured (hf1_emu2, hf1_edges2: the
+  Tweak's image built the owner's way, the owner's S3 save, no input, every frame): the job in 1ST's table on frames 790-1084;
+  SGL's byte 2 from 691, 5 from 712 (`s1st_display_init`), 0 from 1021 (X001); PRINB a frame later. On screen (the pictures'
+  lit pixels, a frame behind PRINB): "Now Loading ..." 794-1086 (off at 818-825, its own blink), the numbers and the
+  "Loading ID" line 798-1022: 225 frames with the numbers, then 64 frames (about a second) of "Now Loading" without them. After
+  a soft reset the same (the job 13116-13411, 0 from 13348); a second power-on with the owner's battle save (Ch1 SFORCE33_07)
+  the same (the job 587-882, 0 from 819). From then on the byte stays 0 on every frame: the title, Gabriel's room, the field
+  (scene 44), the debug menu (Start, no code), the battle (scene 6); the pause's R (0) and L (5) as before, so L still shows
+  them. The first version on that branch (kept as branch debug-numbers-loading-x002) left X001's (3, 6) and had `x002_main`
+  call (3, 0) right after that `s1st_callbacks_reset`: the numbers and "Now Loading" then left the screen on the same frame
+  (1087), for 12 bytes in X002 (the real relink of the owner's plan with the debug menu: 128 bytes to spare). But the builder's
+  code-room estimate (`tools/builder/codespace.py`, the relinked layout: +28 bytes with the pairs, 110 lost to relaxation)
+  then has X002 without room ("no room ... Turning off Retail debug mode makes room", a warning that pauses the build) for the
+  owner's plan with Retail debug mode in the Definitive, the Enhanced and their S3 and PD standalones.
 - **The action editor's words are X048's alone.** X013's 0x06087F40-0x06087F48 (overrides on, the forced roll, the
   critical's and the counter's special, the far-attack flag) are cleared by `x013_snapshot` (0x0608030C) at every action
   and written only by X048's apply, through X013's literal 0x06080090 (= 0x06087EA0, the action block, + 0xA0..0xA8;
@@ -8395,6 +8482,22 @@ For the owner's XS8 (a Difficulty Tweak so enemies read post-friendship values).
   of the weapons the rows of that material list, equally likely. The block is two constants in `x027_bs_gamble` (`a`, `b`): "one per blacksmith/chapter block, I'll define what's
   given" is the owner's table to come. Not built: S1's and S2's smith scenes (below). Proof: emu/blacksmith_play3.py.
 - **Blacksmith Gamble draw and the chapter flags (9 Dec 2026, bsg2).** Round 99 BS21 B ("every craftable item equally as likely"): `x027_bs_gamble` counts the weapons of every row of the chapter block's two materials and picks one index (`s1st_random(n)`), so each craftable item of the block has the same chance (no 50/50 material step: Large Mithril's rows are most of S3's early block). **Flag correction:** the won flag is 0x380 + the battle *id* (x007.c, `(GS+24 & 127) + 0x380`), and S3's id is the battle's number - 220 (0x51 = battle 301, tools/data/bestiary.py), so battle 322 is flag 0x3E6 and 317 is 0x3E1; the 8 Dec build used 0x380 + 322 = 0x4C2, a flag nothing sets (`BS_WON()` in blacksmith.h now). Measured on the owner's real saves (incoming/saves_2026-11-02 ExternalBackupRAM-Sc3-Ch1..7, de-interleaved, the file's flags at +0x1AC): the S3 ids won (81 up) number 2, 13, 17 and 22 in the Ch1, Ch4, Ch5 and Ch6 saves (the last two end exactly at battles 317 and 322), so 0x3E1 is first set in the Ch5 save and 0x3E6 in the Ch6 save, 0x4C2 never. The Request (BS3: "Orichalcum only in Scn3 chapter 5 onwards") drops the rows of material 286 from its list until flag 0x3E1 (battle 317 won, chapter 4's end = chapter 5 begins, docs/BESTIARY.md's chapter ends); the Gamble keeps its chapter 6 test (0x3E6) per BS8. `emu/blacksmith_share_test.py` counts the draws (sh2emu on a real field state with the built X027).
+
+## The shared colour hook: OPT_FX_SHARED_HOOK (fx4, 8 Dec 2026, branch fx-shared-hook; catalog tweaks/debug/fx-shared-hook, developer, cart-only)
+- **What it is.** The owner's FX1 follow-up asked whether a recolour hook in every effect block (fx1's `SPELL_LOOKS`: about 520 C bytes a block, built for blocks 1, 27, 46) is the optimal way. This is the alternative: ONE function, `fxh_cram` (decomp/s3/effect/fx_hook.h, cartridge code block table entry 2, 640 bytes of C), called from `s1st_cram_queue` (1ST 0x060145B4, the call every block and library kit uses to queue a palette to colour RAM: 94 calls in 46 of the 69 blocks, 120 sites with the kits). With the switch on, `s1st_cram_queue` reads the state word (the code block's header +60, `CART_LOG(11)`) and, when it is set, calls `fxh_cram(src, i, n)` first; that finds the row of (running block, the code's look) in fx_looks.h and, when the queued bank is one the row's sites name (FXL_PAL_A / FXL_PAL_B mapped to banks by a small table: blocks 1 and 46 0x200 / 0x180, block 27 0x180), passes the n colours in place through the same `fxl_col_body` the per-block hook uses. The blocks are the disc's bytes (nothing in EFFECT.BIN). With the switch on, `s1st_cram_queue` is 100 bytes (24 off) and goes to 1ST's cartridge overflow; the table gains one entry (a CART_CODE build's _CART.BIN differs: entry count 3, +4 bytes).
+- **State.** X014's `x014_effect_run` sets the word before the block's start runs (`0x80000000 | x014_effect_slot(code) << 8 | look`, 0 for a special or look 0); `x014_effect_end` and the combat set-up clear it, so no other colour RAM queue (menus, field) is touched.
+- **Proof of the transform**: `emu/fx_hook_sh2test.py` runs the built block in the SH-2 interpreter: every row of blocks 1, 27, 46 on all five banks, the colours equal `spell_looks_play.fxl_col` where the row names the bank and unchanged elsewhere; state 0, a block or look with no row, look 0 untouched. Cost (sh2emu instructions, not cycles): GRAD 198 instructions a colour (25.4 k for a 128-colour palette), SWAP 134; a call that matches nothing 79-147; state 0 returns in 24.
+- **What a hook in the queue cannot reach** (block by block in Work/runs/agents/2026-12-08_fx4_blocks_reach.md, from the C): polygon colours written as `EfAttr.col` / `.gou` (53 blocks have such functions), the Gouraud ramps (`ef_ramps_fn`, `x014_ramp_set`: RAM tables the model polygons read; the library copy sits in each block), the stage light and the ground / backdrop (`ef_light_set` 0x0604A770 and `ef_light_rgb` 0x0604A684 queue with `s1st_vdp_queue` straight to 0x25F00A00 / 0x25F00800, not through cram_queue; 49 blocks have LGT), the VDP2 colour offsets (flash and fade: 20 blocks FLS), model re-skins and summons. 13 blocks queue no palette at all (8, 12, 14, 15, 17, 22, 35, 43, 49, 53, 64, 66, 67). Only blocks 40 and 52 have no colour part besides their queued palettes (Parts column of the fx3 workbook).
+- **Compounding.** The transform is in place on the source buffer (as fx1's FXL_PAL). Of the 120 queue sites 116 rewrite their buffer in the same function before each queue; the other 4 (blocks 6 `E06_FIRE`, 56 and 60 picture palettes, 57 `E57_CRAM8A`) are queued once at the block's start. Nothing queues an untouched buffer twice.
+
+## 9 Dec 2026, the debug hotkeys' page (fu3, branch debug-hotkeys)
+- The retail debug code's button tests (docs/DEBUG_FUNCTIONS.md section 8) each gain a row test: `DK_ON(CFG_F_DK_*)` (master and row) and, for the single X / Y / Z buttons, `DK_KEY` (that button alone, for DK_WINDOW 8 frames). The count lives in event flag byte 0x2E's high nibble (flags 0x174-0x177, zero in the saves' census; R7 merge, ag2a 16 Dec 2026: was byte 0x3E, which main gave to the weather), written by 1ST's frame wait only while debug mode is on: one of 0x10 / 0x20 / 0x40 held alone adds 1 up to DK_WINDOW, anything else clears it; the low nibble (flag 0x170, X025's) is kept. The pause (X + Y + Z) is tested before it, so it is never delayed.
+- The window is a count in a saved byte, not RAM of its own: no free RAM exists in 1ST's area and the flag bytes are saved with the game, so a save made while a button is held keeps a count of 1-8 for a frame or two (it is cleared at the next frame without the button, and a new game clears the flag bytes).
+- Page 4 exists only when the item is built: `CFG_PAGE_N` (3 + CFG_HAS_DK) is the page count in x018_options; x018_cfg's page-count array and the title block carry it. The page-2 window has 200 pixels of height for 11 rows; with the master row and the difficulty row both shown it has 12 (see the handover: checked in the image).
+
+- (r99 dhk2, 9 Dec 2026) Page 4 has ten rows: Animation Cut (X014 x014_hit_step, R held in a combat scene; #11) and Cutscene Skip (X022 x022_task, R on / L off; #10), their fields in flag byte 0x3F bits 0-3 (CFG_FB_H, zero in all censused saves, reserved with 0x3B-0x3E for the page; at the R7 merge 0x3B bits 2-5). Off = the original expression (DK_ON folds to 1 without the switch). The window holds rows at y 20 + 16 k of 200: 11 rows fit, a 12th (page 2 with the master row) ends at 212.
+- (R7 merge, ag2a, 16 Dec 2026) **The page's bytes moved.** While the branch waited, main gave flag bytes 0x3D and 0x3F to HQ selling's waiting total (hq_sell.h) and 0x3E to the weather (weather.h), so the branch's 0x3B-0x3F overlapped them (git showed no conflict: different files). The page now uses: **0x3B** (flags 0x1D8-0x1DF) the master row bits 0-1, Animation Cut bits 2-3, Cutscene Skip bits 4-5; **0x3C** (0x1E0-0x1E7) rows 1-4 as built; **0x2F** (0x178-0x17F) rows 5-8; **0x2E bits 4-7** (0x174-0x177) the window's count, saturating at 8 (only `count >= 8` is read, so the behaviour is the same). The proof: every flag call with a constant argument in all C (modules, 1ST, every disc's scenes, the PC files), every index and address into the flag array, tools/, scenes/flags.json, the Synchronology's shared list (data/sync/phase1_switches.json, all ids 0x405 and up), the census of 6,319 states and 595 saves (Work/tmp/config2/fl_census.json: zero runs in these bytes); bytes 0x2E bit 0 (flag 0x170, X025's bookcase) and 0x2F's neighbours 0x2D bit 7 (0x16F, X1DREAM) are named and kept out. All four are in the engine range 0x100-0x1FF, which the scenario layer never swaps (cart/banks.c swaps from 0x380 / 0x400), so each is **shared** by every bank of a save, like the other option rows: a setting of the options window, not of a scenario. Difficulty Config's five bytes do not also fit there (handover 2026-12-16_ag2a).
+
 XS5 (8 Dec 2026): the all-in-one's Dark Rapier row. The bank's appended item rows (ids 300-317, X002 BANK_ITEM_ROWS, 24 bytes at 0x0602D38C - 24 * 18) are the source discs' own rows, and an item's modifier of kind 18 holds that disc's special id. Unified ids differ from the disc's only for S1's 0x26 (Demon Call = unified 0x101; unified 0x26 is Das Ende), S2's 0xC4 (0x100 Flame Prison) and 0xC5 (0xE5 Frost Blade); of the 18 appended items only the Dark Rapier (S1 record 0x7D, {18, 0x26}) and the Pulsar Shot ({18, 0x85}, same in both) carry kind 18. Measured on the Definitive image spv1 (main, 8 Dec): the row's bytes 14-21 are `0f 1e 03 05 13 05 12 26` = {15,30},{3,5},{19,5},{18,0x26}: the unit's +0xAE read 0x26 (Das Ende in the unified table), never 0x101. x002_recompute reads kind 22 only with the switch on, and only a row the build wrote carries it.
 
 ## The specials block's steps: 16 / 63 / 75 / 136 / 331 / 526 (code + sh2emu, 8 Dec 2026; branch specials-steps)
@@ -8817,6 +8920,16 @@ Measured by SF3PC (PC Native, `D:\SF3PC\scratch\r7\p27\P27_cause.md`; the origin
   would move 24 bytes towards its limit (0602D1DC) in a module the Definitive build has little spare in (the first
   run-time version, +36 bytes, did not fit: r6snd_sat). X1OPMOV's relinked S3sw build has 888 of 5,588 bytes free
   (4,700 used; hqs7_sat's map). The figures of this branch: the handover `Work\runs\agents\2026-12-15_tcol7_handover.md`.
+- **The Standalones' titles (16 Dec 2026, tdot, branch title-dot-r8).** S1's and S2's own titles (their X1OPMOV, booted
+  by the Standalones' BANK_OWN_TITLE) and the PD's Mode Select (X1OPPREM, scene 27; the PD has no title) run the same
+  steps: `x002_opening` (the clear), then `x003_text_graphics_load` with no x003_task2. With the switch each writes the
+  same 240 spans right before that call: S1's X1OPMOV f_0605E1A4 (420 -> 440 bytes compiled alone with the scenario
+  layer), S2's X1OPMOV f_0605E194 (420 -> 440), the PD's X1OPPREM f_0605E1F0 (952 -> 976; its call is also reached on the
+  way back from a mode, without the opening, where the span is X003's own idle table). The item now applies to S1, S2,
+  S3 and the PD (the same switch, item and wording). In the all-in-one S1's and S2's scene 2 leads to the Definitive's
+  title (banks_build.py's portals), so their X1OPMOV does not run there. Measured on the Standalone images built from
+  main and from the branch (Beetle, title_probe.py: the table, column 0, and a SYNTHETIC step that gives the saved state's
+  table the no-window span): the handover `Work\runs\agents\2026-12-16_tdot_handover.md`.
 
 ## The window sound's burst when a status page closes: `OPT_FIX_WINDOW_SOUND_REPEAT` (Beetle + code, 14-15 Dec 2026, branch r6-snd; 1ST; catalog core/bug-fixes/window-sound-repeat-fix.json)
 
@@ -8876,3 +8989,79 @@ disc and on our image first (`Work\runs\agents\2026-12-14_r6_runs.md`, P18; scri
   main af276c3c merged in): the all-in-one's X039 1,946 bytes free in all, 342 spare past the waiting battle's reservation (1,604
   bytes from 0x060C6D4C); Scenario 1's and 2's 4,050 free, 2,446 spare. X025 112 spare (all-in-one, Scenario 2), 124 (Scenario 1);
   X026 834 free in all (300 at its end); X002 140 / 288 / 268 and X003 120 unchanged.
+
+## B Enters Doors and the scenes' own ids in region word 0: `OPT_DOOR_B`'s marker (code + Beetle, 16 Dec 2026, inv1 + df1, branch door-b-marker; X008; catalog quality-of-life/b-enters-doors.json)
+
+The owner's R7 report: Frank, pushed into Flagard's HQ door (S1 row 113, X1RINO), says nothing. The finding is inv1's
+(Work\runs\agents\2026-12-16_inv1_handover.md, section 1); the fix and its checks df1's (2026-12-16_df1_handover.md).
+- **Region word 0 is not only the walk's.** `x008_region_note` (0x060552F0) writes a type 2 cell's id (0-15) there every frame the
+  leader stands on one, and `x008_field` hands any nonzero value to `x008_region2` (0x060567CC, an s16 event id of kind 2). Scenes
+  write their own ids into it to start an event of their table: S1 X1RINO 100 (task 0x0605F520: Frank, actor 16, inside x 512-544,
+  z 1312-1344 = his offer 0x968, the join and flag 0x51A) and 101 (task 0x0605F580: the leader inside x 1056-1183, z 384-415 while
+  flag 0x394 is clear = the blocker before battle 20, message 0x988), X1BTL17 0x10/0x11, X1JOUSAI 0xFE/0xFF; S2 X1STAMP 0x10,
+  X1STAIN 0x10-0x1D, X1SAR_W5 and X1SAR_C5 0x10/0x11, X1SO_1FA's library function (lib_scnpipe_s2.c) 0x11, X1S_WJI5 0xF; S3
+  X1LEMIN1/3 (lib_scnpipe.c) 0x10-0x15, X1DLMANT 0x14-0x18, X1DST_I 0x14/0x15, X1GUILD 7; our own Synchronology cut in S2 X1SAR_W
+  10. Every write to word 0 in the C (WorkingFiles\decomp\df1\region_writes.py over decomp/, the variables traced by hand) is one of
+  7, 10, 15, 0x10-0x1D, 100, 101, 0xFE, 0xFF; the scene files with no C (13 in S1, 24 in S2, 10 in S3, 4 in PD) were read on the
+  discs: those that load the pointer 0x0602A06C (S2 X1BTL230, S3 X1DLMA_C, PD X1HNSNOP / X1SAMPLE / X1SHOP_T) write word 1 only.
+  Modules write words 1-8 only (X003, X005, X018, debug_room.h, banks.h, hq_bestiary.h).
+- **The bug (12-16 Dec).** DOOR_B marked "B pressed" with 16 in word 0 (`x008_walk`) and `x008_field` took every value over 15 for
+  that marker; `x008_door_go` starts with `r[0] = 0`, so every scene id from 16 up was lost before `x008_region2` saw it: Frank never
+  joined (inv1 reproduced it on R7's image: word 0 = 100 for one frame, then 0; no line, flag 0x51A clear), and X1RINO's blocker
+  never stopped the leader. The ids under 16 (X1S_WJI5, X1GUILD, X1SAR_W) were not affected.
+- **The fix.** The marker is `DOOR_B_REQ` 0x10000, a value no scene writes (word 0 is read as an s16 id, and `x008_regions_sum`
+  still counts its byte 1). `x008_walk` sets it on a B press only when word 0 holds no scene's id: it is 0, or the cell it noted
+  this frame (`x008_region_note`'s result, kept in `noted`) is a type 2 region, whose id it has just written over anything else, as
+  the original does each frame (so B on a door's own cell still works, as before). `x008_field` takes only `r[0] == DOOR_B_REQ` for
+  B; every other value goes to `x008_region2` as in the original. Switch off: X008 is the original's byte for byte (objcmp); with
+  DOOR_B `x008_walk` +16 bytes (1,988 -> 2,004) and `x008_field` +4 (2,440 -> 2,444).
+- **Beetle (16 Dec, the owner's way Definitive image, DOOR_B on; WorkingFiles\decomp\df1\door_run3).** From the owner's real
+  save SFORCE31_24 (Flagard requested: SYNTHETIC; Frank and the leader placed: SYNTHETIC): Frank in his box -> word 0 = 100,
+  lines 0x968 / 0x969, flag 0x51A set; the leader in X1RINO's blocker box -> word 0 = 101, lines 0x988 / 0x989, walked back.
+  B beside the HQ's exit cell (15, 41) (Frank's box cell (16, 41) and 3 more) -> marker 0x10000, the HQ (116) loads; cells
+  walled off from the exit do not; no input -> nothing. B on house door 1's own cell (29, 16) facing away (word 0 = 1 there
+  every frame) -> marker over the id, the house (114, entry 9) loads; no input -> nothing.
+- **During the walk (16 Dec 2026, df2, branch door-b-walk; the lead's choice, df1's Q1 option A).** Until then, inside
+  `x008_door_go`'s walk (50 frames at most, after B) word 0 was cleared before each frame so the walk could see the door's id
+  noted that frame, and a scene id written during the walk was lost; after the walk a person in front of the leader cleared
+  word 0 too. Now:
+  - `x008_walk`, while the walk steers it (word 8 bit 31), puts the id of the type 2 cell `x008_region_note` noted this frame
+    (`noted == 2`, the same test as for the marker) into word 8's bits 16-19. The steering reads word 8's bits 0-15 only; no
+    other code reads word 8 (`x008_field` clears it).
+  - `x008_door_go`, after each frame: a nonzero word 0 other than that id is a scene's. The walk ends there, word 0 is kept and
+    `x008_field` hands it to `x008_region2`, as in the original.
+  - The clear after the walk (`!r[1] && x008_door_talks()`) applies only to the cell's id.
+  - Why the id comes from `x008_walk` and not from the cell under the leader's object: while the leader moves,
+    `x008_region_note` reads the cell of `v`, the point 8 units ahead, not the object's own position. The object moves toward
+    `v` at its speed (3 and 7 units in the walk's first frames, then 8: Beetle bd2 below), so at a cell's edge the two cells
+    can differ, and a test on the object's cell could take the door's id for a scene's id and end the walk. In bd2 the sampled
+    frames showed the door's id only with the leader already on the door's cell, so that case was not seen; the id from
+    `x008_walk` is exact either way.
+  - Switch off: X008 unchanged (objcmp). DOOR_B alone: `x008_walk` +24 bytes (2,004 -> 2,028), `x008_field` +4
+    (2,444 -> 2,448); with the owner's plan lists `x008_walk` 2,048 -> 2,072 and `x008_field` 2,476 -> 2,484. Fit (the owner's
+    plan + debug-menu, S1 / S2 / ALL with the Synchronology): FIT; X008's spare room 84 / 168 / 84 bytes (df1's: 112 / 196 / 112).
+- **Beetle (16 Dec, df2; the owner's way Definitive image of door-b-walk, DOOR_B on; WorkingFiles\decomp\df2\door_run1).** The
+  owner's real save SFORCE31_24 as in df1's run (Flagard requested: SYNTHETIC; placements: SYNTHETIC). 24 of 24 checks pass.
+  - (w1) The leader on (16, 40), Saturn B: the walk starts (word 8 0x80006000, frame 6); Frank put inside his box off the walk's
+    path. Frame 7: word 0 = 100 with word 8 still set; frame 8: word 8 = 0 (the walk ended), word 0 still 100
+    (`x008_region2` running). Lines 0x968 and 0x969, flag 0x51A set, no scene change (Flagard). (w2) the same from (16, 42).
+    Before this change (read from the code, not run on an older image) the walk cleared word 0 before the next frame, so 100
+    was lost and the walk went on to the HQ exit.
+  - (bd2) House door 1 from its neighbouring cells, Saturn B: (28, 15), (29, 15), (28, 16) and (30, 16) enter the house
+    (114, entry 9); the walk notes the door's id in word 8 bits 16-19 (0x8001xxxx) as soon as it is in word 0. (28, 17),
+    (29, 17) and (30, 17), on the door's far side, do not: the walk toward the door's middle is stopped on row 17 (z 552
+    from (29, 17)), then the event's direction (+z) leads away; word 0 stays 0, so this change plays no part there.
+  - df1's cases pass again: Frank in his box without B (word 0 = 100, 0x968, 0x51A); B beside the HQ exit (b1: the HQ
+    loads; b0, no input: nothing); house door 1's own cell (bd0, no input: nothing; bd1, B: the house); X1RINO's 101 (0x988).
+
+## The Difficulty page's flag bytes 0x1FB-0x1FF, and flag 0xFFF as every disc's "no guard" flag (code + data + census, 16 Dec 2026; dfc1, branch difficulty-config-2; `OPT_DIFFICULTY_CONFIG`)
+- **The bytes.** The owner's DFC1 "A)": the Difficulty page's values live in the last five event flag bytes, 0x1FB-0x1FF (flags 0xFD8-0xFFF; save +0x3A7-+0x3AB), shared by the Synchronology's scenarios and reached by the options page (config_page.h `CFG_FB_DC1`-`CFG_FB_DC5`). 0x1FB HP (bits 0-3) and MP (4-7), 0x1FC Attack and Defence, 0x1FD Agility and Luck, 0x1FE Move (0-3) and HP Regen (4-6), 0x1FF MP Regen (0-2) and Custom (bit 3). A percent or points field holds its slider position XOR its default position, so 0 (a new game, an original save) is "no change". Bits 4-7 of 0x1FF and bit 7 of 0x1FE are never set: All Stats' row reads bits 4-5 of 0x1FF as its knob and never stores them (x018_options intercepts the row).
+- **No scenario uses them (the proof, every disc S1, S2, S3, PD; scripts and outputs in WorkingFiles\decomp\dfc1 and its proof folder).** Writes and reads both:
+  - The C (782 files) and the Ghidra drafts of every scene function of the four discs (S1 136,969, S2 163,954, S3 151,560, PD 24,847 lines): no flag call with a constant in 0xFD8-0xFFF except S2's X12BALJI (below); the highest constant flags are S1 0x799, S2 0x972, S3 0xF11, PD 0xCF1. The variable flag arguments (`& 0xFFF`) are the engine's data-driven readers, covered next. No flag-byte index or address 0x0603119B-0x0603119F in any C or binary literal pool (range_readers).
+  - The object scripts' flag ops (X005 ops 17-20): none in the range (253 op candidates in S3, every argument under 0x100).
+  - The data the engine reads as flags, read as the engine reads it: every scene header's warps (+0x18), events (+0x0C), field actors (+0x24), entries (+0x30), guides (+0x60) and battle handlers (+0xFC); every battle file's placement slots (+50 as a flag) and its fronts' static lists (+0x180); every map's flag-switched scenery groups (MPD header +20); S3's X023 deal lists and X025 bookcase entries. In 0xFD8-0xFFF only flag 0xFFF, and only as a guard that must read clear (below).
+  - Raw 16-bit words in 0xFD8-0xFFF elsewhere in the scene files: read by no function's literal pool within 0x400 bytes before them (271), or read by functions whose flag calls all take constants (103), and one in S2's X1OPMOV (the opening film) whose function has no draft (its S3 twin, the same function, reads no flag): data (pictures, positions, film tables).
+  - The census: 6,494 saved states and 1,165 saves (the owner's, the test saves, the Synchronology's campaign blocks' inactive banks): the five bytes are 0 in every one. Eight SF3X-format saves (`SF3Z`, zero-run-length compressed) read raw show bytes there; decoded (tools/sf3save.py) they are 0 too.
+  - The save format keeps the flags whole (0x200 bytes at +0x1AC); the carry-overs from an older scenario's save copy flags below 0xC00 only, so a carried new game starts at the defaults.
+- **Flag 0xFFF must stay clear.** `x002_warp` (0x0602C6F8) takes a warp word's guard as bits 15-26 (12 bits) and treats only 0x7FF as "none"; the discs' tables write 0xFFF (all ones) for "none" in hundreds of words (S3 832, S1 576, S2 995, PD 62), which the code tests as flag 0xFFF: clear, the word is taken. With flag 0xFFF set those exits would fall to their section's first destination. The battle handler tables' condition 0xFFFF also reads flag 0xFFF. S2's X12BALJI (0x0605E1D8) tests flag 0xFFF three times in a condition that cannot hold and whose body has no effect. So no option may ever set bit 7 of 0x1FF; the Difficulty page's fields stop at bit 3 of 0x1FF.
+- **The Synchronology.** The scenario layer's per-bank swap stops five bytes short of the flags' end with the item (banks.c `BANK_KEEP_TAIL`: `story_switch` at level 0, `slot_switch` at levels 1 and 2), so one value serves every scenario; with the item off the loops are the original's, byte for byte. Layer sizes (layer_size.py, the ALL layer's flags): level 0 15,592 -> 15,596 of 15,600; level 1 15,256 either way; level 2 15,660 -> 15,684 (over by 60 already without the item).

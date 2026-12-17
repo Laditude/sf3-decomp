@@ -156,6 +156,12 @@ class Play:
     def ids_seen(self):
         return [m for _, m in self.seq]
 
+    def page_wait(self):
+        """X003's first text stream (0x0603C160: window, x, y, code index, ...) is at a page's end waiting for the button
+        (code 1 or 2 at TEXT_BUF 0x0603C660 + 2 index; x003.c x003_task)"""
+        w, idx = self.h.r32(0x0603C160), self.h.r32(0x0603C16C)
+        return bool(w) and self.h.r16(0x0603C660 + 2 * (idx & 0xFF)) in (1, 2)
+
 
 NAMED = {0, 0x14, 7}
 
@@ -300,7 +306,7 @@ def run_campaign(a, case, quest=0):
         # 'is this name okay?' is X011's question too (right = no, its label 0x77 / 0x78 is the last id while it is up): key on the
         # last line id shown (labels are below 0x100); No opens X032's name entry
         lastq = next((m_ for _, m_ in reversed(p.seq) if m_ >= 0x100), None)
-        if lastq in asks and len(p.entries) <= asks.index(lastq) and t % 40 in range(10, 14): b = ('RIGHT',)
+        owed = lastq in asks and len(p.entries) <= asks.index(lastq)    # that line's No (the name entry) not yet seen
         # the yes / no after a line (0x96E) is a window of its own (0x06068090): the stream no longer shows the line's
         # place while it is up, so the answer keys on the last id shown
         last = p.seq[-1][1] if p.seq else None
@@ -309,8 +315,18 @@ def run_campaign(a, case, quest=0):
         # a question (0x96F on) or the farewell is shown, and no Start while it waits
         wait_no = (not quest and case in ('s2', 's3') and 0x96E in p.ids_seen()
                    and not any(0x96F <= m_ <= 0x990 or m_ in want[13:] for m_ in p.ids_seen()))
-        if wait_no and t % 40 in range(10, 14): b = ('RIGHT',)
-        if started_names and not wait_no and t % 240 in range(160, 164): b = ('START',)
+        # (16 Dec 2026, helper s3nm) a No keyed on the question itself, not on the line before it. The question opens by itself
+        # when its line is typed (the line ends in code 30, no button), and takes the confirm from 1ST's edge word 0x060214B0
+        # (x011.c x011_question_input). On a fixed 40-frame clock a right pressed while the line was still up was lost, and when
+        # the question opened between that right and the clock's confirm, the confirm chose Yes (the cursor's start): R7's
+        # check image, Julian's question up at frame 5068, right taken by the pad at 5066, the confirm at 5076. Now: no confirm
+        # while the line is up (except at a page's end, code 1 / 2), right while label 0x77 (Yes) is shown, the confirm only
+        # once label 0x78 (No) is shown
+        if owed or wait_no:
+            if last == 0x78: b = ('B',) if t % 40 in range(20, 24) else ()
+            elif last == 0x77: b = ('RIGHT',) if t % 40 in range(10, 14) else ()
+            elif not p.page_wait(): b = ()
+        if started_names and not wait_no and not owed and t % 240 in range(160, 164): b = ('START',)
         n_ent = len(p.entries)
         p.step(b)
         if len(p.entries) > n_ent:                       # an entry opened: Start at once, so the run's B presses type nothing

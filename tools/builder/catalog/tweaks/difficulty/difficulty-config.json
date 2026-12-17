@@ -2,7 +2,7 @@
   "format": 2,
   "id": "difficulty-config",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -10,9 +10,21 @@
     "S3",
     "PD"
   ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "DIFFICULTY_CONFIG"
+  ],
+  "requires": [
+    "config-page"
+  ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "DIFFICULTY_CONFIG"
   },
   "x-type": "Difficulty",
-  "x-decided": "13 Nov 2026 (the user, item sheet, Difficulty Order): a difficulty mod; the original's difficulty mechanics stay in the base game. 26 Nov 2026 (the user, round 36/37, DECISIONS \"Difficulty Config\"): enemies only; HP/MP/Atk/Def/Agi as per cent of each enemy's value, HP/MP regen in flat points per turn; the AI row: Standard, Hard, Hardest, Insane (the engine's own levels) and Custom = Standard's AI with the page's modifier rows (four presets, Custom as the fifth); C1 \"a), only custom\", C2 \"A)\", C3 \"A) is correct\". The modifier rows (verbatim): All Stats -10/+10 buttons; HP/MP/Attack/Defence/Agility -50 to +100 in steps of 10; Luck and Move -5 to +5; HP Regen and MP Regen 0 to +5. 10 Dec 2026 (the owner, the play notes' questions sheet, D5): \"A), and hidden on Insane only.\" - Turn Strip becomes a row of this Difficulty Config: \"Turn order strip: Allowed / Not allowed\", separate from the presets, and hidden on Insane only (the item turn-order-strip; nothing built, no code)."
+  "x-decided": "13 Nov 2026 (the user, item sheet, Difficulty Order): a difficulty mod; the original's difficulty mechanics stay in the base game. 26 Nov 2026 (the user, round 36/37, DECISIONS \"Difficulty Config\"): enemies only; HP/MP/Atk/Def/Agi as per cent of each enemy's value, HP/MP regen in flat points per turn; the AI row: Standard, Hard, Hardest, Insane (the engine's own levels) and Custom = Standard's AI with the page's modifier rows (four presets, Custom as the fifth); C1 \"a), only custom\", C2 \"A)\", C3 \"A) is correct\". The modifier rows (verbatim): All Stats -10/+10 buttons; HP/MP/Attack/Defence/Agility -50 to +100 in steps of 10; Luck and Move -5 to +5; HP Regen and MP Regen 0 to +5. 10 Dec 2026 (the owner, the play notes' questions sheet, D5): \"A), and hidden on Insane only.\" - Turn Strip becomes a row of this Difficulty Config: \"Turn order strip: Allowed / Not allowed\", separate from the presets, and hidden on Insane only (the item turn-order-strip; nothing built, no code).",
+  "default_off": true,
+  "x-built": "3 Dec 2026 (branch difficulty-config), brought up to main 16 Dec 2026 (dfc1, the owner's DFC1 \"A)\"): engine switch DIFFICULTY_CONFIG (options.h; needs CONFIG_PAGE): the options' last page, Difficulty (page 5 after the Debug Hotkeys page, else page 4; L / R as the others), its AI row (Standard, Hard, Hardest, Insane = the engine's flags 0x11C / 0x11D, Custom = Standard's flags and a Custom bit) taking page 2's Difficulty row's place (and the sound test's entry below the last row), All Stats (left / right step the five percent rows by 10 %), HP, MP, Attack, Defence, Agility (-50 % to +100 % in steps of 10), Luck and Move (-5 to +5), HP Regen and MP Regen (0 to +5 points a turn). Values in event flag bytes 0x1FB-0x1FF (flags 0xFD8-0xFFF, config_page.h CFG_FB_DC1-5): story bytes no scenario uses (proved over every disc's scenes, the modules, the project's scenes, the save format and a census of states and saves), zero = no change, per save (a new game clears them). In the Synchronology the scenario layer keeps them shared (banks.c BANK_KEEP_TAIL: its swaps stop five bytes short of the flags' end), so one setting serves every scenario of the save; X018's rows reach them as flag bytes 0x40-0x7F + 0x180 (op_byte). Read by X012 x012_dcfg (inlined in x012_deploy_monsters, the enemy side's records, only with Custom): percent of the monster row's base stat with the engine's caps (HP 999, MP / Attack / Defence / Agility / Luck 250, Move 1-15), regen added to the record's +0x1A / +0x1B. Off, every object and the layer are byte for byte main's. The proofs: Work/runs/agents/2026-12-16_dfc1_handover.md."
 }

@@ -1,6 +1,6 @@
 /* Changing Weather (OPT_CHANGING_WEATHER, 4 Dec 2026; catalog tweaks/graphics/changing-weather.json). One value in the save:
  * event flag byte 0x3E (flags 0x1F0-0x1F7, inside the 0x1C0-0x1FF range every bank shares; free: the options pages took bytes
- * 0x38-0x3A, Difficulty Config's branch 0x3B-0x3C, nothing names 0x3D-0x3F), kept whole by every save layout:
+ * 0x38-0x3A, the debug hotkeys 0x3B-0x3C (R7), HQ selling 0x3D and 0x3F), kept whole by every save layout:
  *   bits 0-1  the weather: 0 clear, 1 rain, 2 storm, 3 snow (a new game, or a save from before the switch, reads 0 = clear)
  *   bit 2     the battle now loading is an indoor one (the project's list, data/first_person_indoor.csv: first_person.h fp_kind),
  *             weather off for it; written by X002 at every battle's load (wx_set 1), meaningless in a room

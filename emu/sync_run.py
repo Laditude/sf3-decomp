@@ -317,6 +317,15 @@ def main():
     luma_from = [None]
     quick_win = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) for v in a.quick_win}
     shared = shared_mask(table['shared_flags'])
+    # (dfc1, 16 Dec 2026) Difficulty Config: the layer leaves the flags' last five bytes, 0x1FB-0x1FF (flags 0xFD8-0xFFF, the Difficulty
+    # page's values), out of its per-bank swap (banks.c BANK_KEEP_TAIL): one value for every scenario, so they are checked as shared
+    # flags. The build record beside the image (IMAGE.sf3sync.json) says whether the image has the item
+    try:
+        rec_sw = {str(x).split('=')[0] for x in json.load(open(a.image + '.sf3sync.json', encoding='utf-8')).get('switches') or []}
+    except (OSError, ValueError):
+        rec_sw = set()
+    keep_tail = 5 if 'DIFFICULTY_CONFIG' in rec_sw else 0
+    if keep_tail: shared = shared[:384 - keep_tail] + b'\xff' * keep_tail
     camp = campaign_addr(a.layer_map)
     lmap = open(os.path.join(os.path.dirname(a.layer_map), 'layer.map'), encoding='utf-8').read()
     last_sym = int(re.search(r'^([0-9a-f]{8}) b _bank_last$', lmap, re.M).group(1), 16)   # the layer's last scene
@@ -324,6 +333,7 @@ def main():
 
     def say(t):
         print(t, flush=True); log.write(t + '\n'); log.flush()
+    if keep_tail: say('# the image has Difficulty Config: flag bytes 0x1FB-0x1FF are checked as shared (banks.c BANK_KEEP_TAIL)')
     bram = tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP'))
     h = Host(core=POKE_CORE, saves=bram, options={'beetle_saturn_cart': {'none': 'None', '4mb': 'Extended RAM (4MB)'}[a.cart]})
     h.load_game(a.image + '.cue')

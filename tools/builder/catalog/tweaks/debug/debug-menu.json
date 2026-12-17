@@ -2,7 +2,7 @@
   "format": 2,
   "id": "debug-menu",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 20,
   "applies_to": [
     "S1",
@@ -11,8 +11,17 @@
     "PD"
   ],
   "source": {
-    "type": "project",
-    "item": "debug-menu",
-    "default_on": false
-  }
+    "type": "decomp-option",
+    "item": "DEBUG_HOTKEYS"
+  },
+  "switches": [
+    "DEBUG_HOTKEYS"
+  ],
+  "requires": [
+    "config-page",
+    "retail-debug-mode"
+  ],
+  "x-decided": "26 Nov 2026 (the user, round 37): \"is it viable to add a debug menu window in the config covering all the hotkeys (first person camera mode too) and allowing them to be turned on/off indivdually? Then if the debug menu is installed, that's on. There could also be a single override in the main config menu which turns debug hotkeys on/off, when the mod is installed.\" Round 39: the master row on the second page, per save. Round 40 H1 a: \"correct, there needs to be a forgiving window\" (the three-button press belongs to the camera alone; the single-button hotkeys fire only when exactly one of X, Y, Z is held); H2 a: \"And to clarify there's no master code activation required, debug is either modded in or its not, and if modded in its override to turn on/off is found in the config.\"",
+  "x-built": "9 Dec 2026 (fu3, branch debug-hotkeys): the Debug Hotkeys page only (engine switch DEBUG_HOTKEYS, decomp/include/config_page.h CFG_HAS_DK): the options' fourth page (L / R) with eight rows, each On / Off, default On, per save in flag bytes 0x3C and 0x2F (2 bits each, since the R7 merge 16 Dec 2026; rows 9-10 in 0x3B bits 2-5: Instant Win Z, Instant Defeat Y, Kill Target X, Kill Active Unit Start; Walk Through Walls Z, Control Enemies pad 2 Start, the debug menu's button, Pause / Frame Step X+Y+Z) and page 2's master row (flag byte 0x3B). Each reader tests its row where it acts (X007 x007_debug_kills, x007_unit_steer and x007_map_look, X008 x008_walk and x008_field, X014 x014_scene_task, 1ST s1st_frame_wait). The forgiving window: s1st_frame_wait counts the frames one of X, Y, Z is held alone in flag byte 0x2E's high nibble (DK_COUNT) and Z, Y, X act from 8 frames (DK_WINDOW). The first-person camera has no hotkey yet (its row comes with that item). Without the switch every reader is the original's code, token for token. Needs the retail debug code (Retail debug mode).",
+  "x-open": "The debug menu mod itself (its own button and tools) is still the retail code kept by Retail debug mode; the cheats' separate items (instant win and so on) stay planned: this item gives the hotkeys' page for the retail code's functions."
 }
