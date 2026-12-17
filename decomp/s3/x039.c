@@ -450,10 +450,10 @@ ORIG(0x060C5A68) void su_skill(u8 *buf, s32 op)
 }
 #endif
 
-#if OPT_BESTIARY_TRACKERS && OPT_SAVE_UNIFIED
+#if OPT_BESTIARY_TRACKERS && OPT_SAVE_UNIFIED && !defined(PLATFORM_PC)
 /* (fu3, 8 Dec 2026) the Bestiary Trackers' block: the cartridge's counters into the file's block (a save), the block into the state or the
  * state cleared (a Continue, a carry-over; save_unified.h su_bt). Relinked layouts only, as su_skill: its mark after su_skill's room in
- * the free tail (x039_map.json "helpers") */
+ * the free tail (x039_map.json "helpers"). Not on the PC (16 Dec 2026, BT1): its save has no block (save_unified.h SU_BLK_BT) */
 HELPER(0x060C5B30)
 __attribute__((noinline, noclone))
 ORIG(0x060C5B30) void su_bt(u8 *buf, s32 op)

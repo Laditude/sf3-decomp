@@ -86,8 +86,8 @@ def main():
     n = list(r.h.read(cfg, 4))
     say(f'x018_cfg ({cfg:#010x}) rows per page (read from the module in RAM): {n[:4]}')
     pages = {}
-    ys = look(r, 'page1_top', n[0]); pages['page 1'] = (n[0], ys)
-    # R: page 2 (page numbers: L from page 1 is page 4, R is page 2)
+    ys = look(r, 'page1_top', n[0]); pages['page 1'] = (n[0], ys); top1 = ys
+    # R: page 2 (R steps 1, 2, 3, 4 and on; L from page 1 is the last page: page 4 here, the Difficulty page (5) with Difficulty Config)
     r.tap(D.BUT['R'], 60); r.run(60)
     ys = look(r, 'page2_top', n[1]); top2 = ys
     for _ in range(n[1] - 1): r.tap('DOWN', 6)
@@ -97,11 +97,19 @@ def main():
     for _ in range(n[2] - 1): r.tap('DOWN', 6)
     ys = look(r, 'page3_last', n[2]); pages['page 3'] = (n[2], ys)
     r.tap(D.BUT['R'], 60); r.run(60)
-    ys = look(r, 'page4_top', n[3] if len(n) > 3 else 0)
+    ys = look(r, 'page4_top', n[3] if len(n) > 3 else 0); top4 = ys
     cnt = n[3] if len(n) > 3 else 0
     for _ in range(max(cnt - 1, 0)): r.tap('DOWN', 6)
     ys = look(r, 'page4_last', cnt); pages['page 4'] = (cnt, ys)
     check(cnt == 11, f'page 4 holds 11 rows in the image (the master row and the ten hotkey rows, DH2 A): {cnt}')
+    # (sm1, after main's Difficulty page) the pages in turn: R from page 4 and L from page 1. Without Difficulty Config (this image) page 4
+    # is the last: R wraps to page 1, L from page 1 comes back to page 4
+    r.tap(D.BUT['R'], 60); r.run(60)
+    ys = look(r, 'pageR_from_page4', n[0])
+    check(sorted(ys) == sorted(top1), f'R from page 4: page 1 again (its rows at {sorted(ys)}; page 1\'s {sorted(top1)}): page 4 is the last page')
+    r.tap(D.BUT['L'], 60); r.run(60)
+    ys = look(r, 'pageL_from_page1', cnt)
+    check(sorted(ys) == sorted(top4), f'L from page 1: the Debug Hotkeys page (its rows at {sorted(ys)}; page 4\'s {sorted(top4)})')
     for k, (rows, ys) in pages.items():
         # the last text row's top y: the window's rows start 20 below its top and are 16 apart; the glyph cell is 16 high
         want_last = WIN_TOP + 20 + 16 * (rows - 1) + 16

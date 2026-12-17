@@ -28,6 +28,7 @@ RANGES = [
     (0xE00, 0xEFF, 'chests', 'compiled scenes\' chests and barrels (free in Scenario 3)'),
     (0xF00, 0xF87, 's3chests', 'Scenario 3\'s own chests (bank 0)'),
     (0xF88, 0xFBF, 'events', 'SF3Sync\'s event flags (free in Scenario 3)'),
+    (0xFD8, 0xFFF, 'options', 'the options\' Difficulty page (OPT_DIFFICULTY_CONFIG, config_page.h CFG_FB_DC1-5): shared by every scenario'),
 ]
 NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*$')
 

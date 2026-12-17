@@ -8973,6 +8973,47 @@ The owner's R7 report: Frank, pushed into Flagard's HQ door (S1 row 113, X1RINO)
   B beside the HQ's exit cell (15, 41) (Frank's box cell (16, 41) and 3 more) -> marker 0x10000, the HQ (116) loads; cells
   walled off from the exit do not; no input -> nothing. B on house door 1's own cell (29, 16) facing away (word 0 = 1 there
   every frame) -> marker over the id, the house (114, entry 9) loads; no input -> nothing.
-- **Left as it was (a question for the lead):** inside `x008_door_go`'s walk (50 frames at most, after B) word 0 is still cleared
-  each frame so the walk can see the door's own id; a scene id written during those frames is lost, and after the walk a person
-  in front of the leader clears word 0 too.
+- **During the walk (16 Dec 2026, df2, branch door-b-walk; the lead's choice, df1's Q1 option A).** Until then, inside
+  `x008_door_go`'s walk (50 frames at most, after B) word 0 was cleared before each frame so the walk could see the door's id
+  noted that frame, and a scene id written during the walk was lost; after the walk a person in front of the leader cleared
+  word 0 too. Now:
+  - `x008_walk`, while the walk steers it (word 8 bit 31), puts the id of the type 2 cell `x008_region_note` noted this frame
+    (`noted == 2`, the same test as for the marker) into word 8's bits 16-19. The steering reads word 8's bits 0-15 only; no
+    other code reads word 8 (`x008_field` clears it).
+  - `x008_door_go`, after each frame: a nonzero word 0 other than that id is a scene's. The walk ends there, word 0 is kept and
+    `x008_field` hands it to `x008_region2`, as in the original.
+  - The clear after the walk (`!r[1] && x008_door_talks()`) applies only to the cell's id.
+  - Why the id comes from `x008_walk` and not from the cell under the leader's object: while the leader moves,
+    `x008_region_note` reads the cell of `v`, the point 8 units ahead, not the object's own position. The object moves toward
+    `v` at its speed (3 and 7 units in the walk's first frames, then 8: Beetle bd2 below), so at a cell's edge the two cells
+    can differ, and a test on the object's cell could take the door's id for a scene's id and end the walk. In bd2 the sampled
+    frames showed the door's id only with the leader already on the door's cell, so that case was not seen; the id from
+    `x008_walk` is exact either way.
+  - Switch off: X008 unchanged (objcmp). DOOR_B alone: `x008_walk` +24 bytes (2,004 -> 2,028), `x008_field` +4
+    (2,444 -> 2,448); with the owner's plan lists `x008_walk` 2,048 -> 2,072 and `x008_field` 2,476 -> 2,484. Fit (the owner's
+    plan + debug-menu, S1 / S2 / ALL with the Synchronology): FIT; X008's spare room 84 / 168 / 84 bytes (df1's: 112 / 196 / 112).
+- **Beetle (16 Dec, df2; the owner's way Definitive image of door-b-walk, DOOR_B on; WorkingFiles\decomp\df2\door_run1).** The
+  owner's real save SFORCE31_24 as in df1's run (Flagard requested: SYNTHETIC; placements: SYNTHETIC). 24 of 24 checks pass.
+  - (w1) The leader on (16, 40), Saturn B: the walk starts (word 8 0x80006000, frame 6); Frank put inside his box off the walk's
+    path. Frame 7: word 0 = 100 with word 8 still set; frame 8: word 8 = 0 (the walk ended), word 0 still 100
+    (`x008_region2` running). Lines 0x968 and 0x969, flag 0x51A set, no scene change (Flagard). (w2) the same from (16, 42).
+    Before this change (read from the code, not run on an older image) the walk cleared word 0 before the next frame, so 100
+    was lost and the walk went on to the HQ exit.
+  - (bd2) House door 1 from its neighbouring cells, Saturn B: (28, 15), (29, 15), (28, 16) and (30, 16) enter the house
+    (114, entry 9); the walk notes the door's id in word 8 bits 16-19 (0x8001xxxx) as soon as it is in word 0. (28, 17),
+    (29, 17) and (30, 17), on the door's far side, do not: the walk toward the door's middle is stopped on row 17 (z 552
+    from (29, 17)), then the event's direction (+z) leads away; word 0 stays 0, so this change plays no part there.
+  - df1's cases pass again: Frank in his box without B (word 0 = 100, 0x968, 0x51A); B beside the HQ exit (b1: the HQ
+    loads; b0, no input: nothing); house door 1's own cell (bd0, no input: nothing; bd1, B: the house); X1RINO's 101 (0x988).
+
+## The Difficulty page's flag bytes 0x1FB-0x1FF, and flag 0xFFF as every disc's "no guard" flag (code + data + census, 16 Dec 2026; dfc1, branch difficulty-config-2; `OPT_DIFFICULTY_CONFIG`)
+- **The bytes.** The owner's DFC1 "A)": the Difficulty page's values live in the last five event flag bytes, 0x1FB-0x1FF (flags 0xFD8-0xFFF; save +0x3A7-+0x3AB), shared by the Synchronology's scenarios and reached by the options page (config_page.h `CFG_FB_DC1`-`CFG_FB_DC5`). 0x1FB HP (bits 0-3) and MP (4-7), 0x1FC Attack and Defence, 0x1FD Agility and Luck, 0x1FE Move (0-3) and HP Regen (4-6), 0x1FF MP Regen (0-2) and Custom (bit 3). A percent or points field holds its slider position XOR its default position, so 0 (a new game, an original save) is "no change". Bits 4-7 of 0x1FF and bit 7 of 0x1FE are never set: All Stats' row reads bits 4-5 of 0x1FF as its knob and never stores them (x018_options intercepts the row).
+- **No scenario uses them (the proof, every disc S1, S2, S3, PD; scripts and outputs in WorkingFiles\decomp\dfc1 and its proof folder).** Writes and reads both:
+  - The C (782 files) and the Ghidra drafts of every scene function of the four discs (S1 136,969, S2 163,954, S3 151,560, PD 24,847 lines): no flag call with a constant in 0xFD8-0xFFF except S2's X12BALJI (below); the highest constant flags are S1 0x799, S2 0x972, S3 0xF11, PD 0xCF1. The variable flag arguments (`& 0xFFF`) are the engine's data-driven readers, covered next. No flag-byte index or address 0x0603119B-0x0603119F in any C or binary literal pool (range_readers).
+  - The object scripts' flag ops (X005 ops 17-20): none in the range (253 op candidates in S3, every argument under 0x100).
+  - The data the engine reads as flags, read as the engine reads it: every scene header's warps (+0x18), events (+0x0C), field actors (+0x24), entries (+0x30), guides (+0x60) and battle handlers (+0xFC); every battle file's placement slots (+50 as a flag) and its fronts' static lists (+0x180); every map's flag-switched scenery groups (MPD header +20); S3's X023 deal lists and X025 bookcase entries. In 0xFD8-0xFFF only flag 0xFFF, and only as a guard that must read clear (below).
+  - Raw 16-bit words in 0xFD8-0xFFF elsewhere in the scene files: read by no function's literal pool within 0x400 bytes before them (271), or read by functions whose flag calls all take constants (103), and one in S2's X1OPMOV (the opening film) whose function has no draft (its S3 twin, the same function, reads no flag): data (pictures, positions, film tables).
+  - The census: 6,494 saved states and 1,165 saves (the owner's, the test saves, the Synchronology's campaign blocks' inactive banks): the five bytes are 0 in every one. Eight SF3X-format saves (`SF3Z`, zero-run-length compressed) read raw show bytes there; decoded (tools/sf3save.py) they are 0 too.
+  - The save format keeps the flags whole (0x200 bytes at +0x1AC); the carry-overs from an older scenario's save copy flags below 0xC00 only, so a carried new game starts at the defaults.
+- **Flag 0xFFF must stay clear.** `x002_warp` (0x0602C6F8) takes a warp word's guard as bits 15-26 (12 bits) and treats only 0x7FF as "none"; the discs' tables write 0xFFF (all ones) for "none" in hundreds of words (S3 832, S1 576, S2 995, PD 62), which the code tests as flag 0xFFF: clear, the word is taken. With flag 0xFFF set those exits would fall to their section's first destination. The battle handler tables' condition 0xFFFF also reads flag 0xFFF. S2's X12BALJI (0x0605E1D8) tests flag 0xFFF three times in a condition that cannot hold and whose body has no effect. So no option may ever set bit 7 of 0x1FF; the Difficulty page's fields stop at bit 3 of 0x1FF.
+- **The Synchronology.** The scenario layer's per-bank swap stops five bytes short of the flags' end with the item (banks.c `BANK_KEEP_TAIL`: `story_switch` at level 0, `slot_switch` at levels 1 and 2), so one value serves every scenario; with the item off the loops are the original's, byte for byte. Layer sizes (layer_size.py, the ALL layer's flags): level 0 15,592 -> 15,596 of 15,600; level 1 15,256 either way; level 2 15,660 -> 15,684 (over by 60 already without the item).

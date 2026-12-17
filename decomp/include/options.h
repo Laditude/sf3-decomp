@@ -1325,6 +1325,13 @@
 #ifndef OPT_MENU_AUTO_CAMERA            /* page 2: Auto Camera Angle (+0x11B; off sets flag 0x125). menu-auto-camera */
 #define OPT_MENU_AUTO_CAMERA 0
 #endif
+#ifndef OPT_DIFFICULTY_CONFIG           /* the Difficulty page (the options' last page, CONFIG_PAGE): the AI row (Standard, Hard, Hardest, Insane, Custom)
+                                         * and, with Custom, the enemies' modifiers (HP, MP, Attack, Defence, Agility as a per cent, Luck and Move
+                                         * and the two regen rows in points) applied to each monster at its set-up (x012_deploy_monsters). Takes
+                                         * page 2's Difficulty row's place. Its values: flag bytes 0x1FB-0x1FF, which the scenario layer then keeps
+                                         * shared (banks.c BANK_KEEP_TAIL). difficulty-config (3 Dec 2026; dfc1 16 Dec 2026) */
+#define OPT_DIFFICULTY_CONFIG 0
+#endif
 #ifndef OPT_MENU_DIFFICULTY             /* page 2: Difficulty (flags 0x11C / 0x11D, FIX_DIFFICULTY_ORDER's order; shown while
                                          * 0x060214D1 is set, and Down past it the sound test, as the original's). menu-difficulty */
 #define OPT_MENU_DIFFICULTY 0
