@@ -850,7 +850,10 @@
  * x1opmov.c, f_0605E194) writes X003's "no window" span (0x02F00000, x003_task2's) to the table's 240 lines right before
  * that call (+20 bytes in the scene; not in x002_opening, where it would cost X002 24 of its few spare bytes in the
  * Definitive build; OPT(): the PC too). The build step stays (the picture's own column): BUILD_DATA_SWITCHES (tools/
- * builder/catalog.py). Catalog title-column-fix */
+ * builder/catalog.py). (16 Dec 2026, tdot) The Standalones' own titles the same (the same opening clear, the same NBG1
+ * load): S1's X1OPMOV (decomp/s1/scenes/x1opmov.c, f_0605E1A4), S2's X1OPMOV (decomp/s2/scenes/x1opmov.c, f_0605E194) and
+ * the PD's Mode Select X1OPPREM (decomp/pd/scenes/x1opprem.c, f_0605E1F0; the PD has no title) write the same span right
+ * before their x003_text_graphics_load call; the item applies to S1, S2, S3 and the PD. Catalog title-column-fix */
 #ifndef OPT_FIX_TITLE_COLUMN
 #define OPT_FIX_TITLE_COLUMN 0
 #endif

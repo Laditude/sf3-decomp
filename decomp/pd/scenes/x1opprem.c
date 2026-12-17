@@ -369,6 +369,14 @@ LAB_0605e300:
     s1st_load_wait();
     iVar6 = x002_chapter_file_id();
     bank_pd_s3_file_load_wait(iVar6,0x2e0000);
+    /* FIX_TITLE_COLUMN (16 Dec 2026, tdot; as S3's X1OPMOV, decomp/s3/scenes/x1opmov.c; docs/ENGINE_NOTES.md "The title's
+     * second line"): x002_opening's clear left NBG1's line window table (W0, 0x25E57C00, 240 longwords) all 0, so NBG1's
+     * column 0 shows over the PD's Mode Select once x003_text_graphics_load fills it; X003's "no window" span on every line
+     * first (also on the way back from a mode, where it is X003's own idle table) */
+    if (OPT(FIX_TITLE_COLUMN)) {
+        u32 *p = (u32 *)0x25E57C00;
+        do *p++ = 0x02F00000; while (p != (u32 *)0x25E57FC0);
+    }
     x003_text_graphics_load();
     s1st_task_add(FN(0x0605E164),0x100);
     (*(volatile u32 *)0x06064FE8) = 10;
