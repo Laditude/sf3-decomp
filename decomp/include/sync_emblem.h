@@ -72,7 +72,7 @@
 #define EMBLEM_TABLE_OFS    (EMBLEM_CODE_BYTES - 0x80)
 #define EMBLEM_TABLE        (EMBLEM_BASE + EMBLEM_TABLE_OFS)
 #define EMBLEM_MAGIC        0x454D424Cu     /* 'EMBL' */
-#define EMBLEM_VERSION      1
+#define EMBLEM_VERSION      2               /* (16 Dec 2026, sycl) 2: the chapters' cards and block (sync_chapters.h) */
 #define EMBLEM_BANKS        3               /* banks 0-2 (S3, S1, S2): the Synchronology's */
 #define EMBLEM_NONE         0xFF
 
@@ -127,9 +127,14 @@ typedef struct {
     u32 ton_offset, seq_offset;             /* the tune, each at a sector's start: its tone bank and its sequence bank */
     u16 ton_bytes, seq_bytes;               /* (0: no tune; the picture still shows) */
     u16 tune_frames, pad2;                  /* the tune's length in V-blanks (the PC's wait below) */
+    /* (version 2, 16 Dec 2026: the Synchronology's chapters, sync_chapters.h) */
+    struct { u32 offset, bytes; } card[4];  /* chapter 1-4's card picture (as the emblems': 256 colours, 320 x 240), 0 none */
+    u32 chap_offset, chap_bytes;            /* the chapter block (sync_chapters.h): the summaries' codes, the "End" mark */
 } EmblemTable;
+_Static_assert(sizeof(EmblemTable) <= EMBLEM_CODE_BYTES - EMBLEM_TABLE_OFS, "the table is past its room");
 
-/* the entry (the overlay's first word): (the bank switched to) */
-#define EMBLEM_ENTRY        CALLF(EMBLEM_BASE, void, (u32))
+/* the entry (the overlay's first word): (the bank switched to, 0, 0); (16 Dec 2026) with pend set, the Synchronology's
+ * screens at a scene load (sync_chapters.h: a, news, pend) */
+#define EMBLEM_ENTRY        CALLF(EMBLEM_BASE, void, (u32, u32, volatile u8 *))
 
 #endif

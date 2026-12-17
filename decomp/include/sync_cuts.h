@@ -24,4 +24,12 @@
 #define SYNC_FALL_WON          26   /* switch 27: battle B10 won (a retry after it keeps it) */
 #define SYNC_FALL_S2_SCENE    102   /* S2's place in the group's first stretch: its resume point */
 #define SYNC_FALL_S2_ENTRY      1
+/* (16 Dec 2026) the Synchronology's chapters (the owner's 15 Dec order): chapter n ends at switch SYNC_CHAPTER_END_n
+ * (its done index); chapter n + 1's start card waits in done bit SYNC_CHAPTER_PEND + n - 1 (n = 1-3), past the table's */
+#define SYNC_CHAPTERS           4
+#define SYNC_CHAPTER_END_1     12   /* switch 13: S2 9 -> 77, into S1 */
+#define SYNC_CHAPTER_END_2     17   /* switch 18: S1 71 -> 110, into S2 */
+#define SYNC_CHAPTER_END_3     21   /* switch 22: S1 17 -> 92, into S2 */
+#define SYNC_CHAPTER_END_4     29   /* switch 30: S1 97 -> 128, into S2 */
+#define SYNC_CHAPTER_PEND     120
 #endif

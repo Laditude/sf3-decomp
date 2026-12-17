@@ -591,6 +591,11 @@ ORIG(0x0605EED0) undefined4 f_0605EED0(undefined4 param_1,undefined4 param_2,int
     s1st_fade_wait();
     x002_flag_set(0x113);
     x002_flag_set(0x10f);
+    /* (16 Dec 2026, sycl) the Synchronology's chapters (the owner's 15 Dec order; SYC2 "B)": "Left out entirely: heal and
+     * save only at the new chapter ends (their flags still set)"): S1's chapter 1 end, inside the Synchronology's chapter 2,
+     * shows nothing (no summary, card or jingle, so no flag 0x119: no heal, no save offer); its flags are set as before. Its
+     * summary shows at chapter 2's end (sync_chapters.h) */
+    if (!bank_sync_on()) {
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
     iVar5 = 0x101;
@@ -603,6 +608,7 @@ ORIG(0x0605EED0) undefined4 f_0605EED0(undefined4 param_1,undefined4 param_2,int
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
     f_06060B48(1,1);
+    }
     x002_flag_clear(0x113);
     x002_flag_clear(0x10f);
     x002_scene_load_files(1);
