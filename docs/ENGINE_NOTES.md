@@ -1811,7 +1811,10 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   bytes larger, measured on R7's banks). With the owner's R7 plan the all-in-one's table is at DIR_HIGH (0x0020B800, S2's
   banks laid out tight) and S2's battle bank `_2T02D2` (rows 33-35, 184-187, 189) would end at 0x0020B89C with every
   name, past it: that bank takes its own rows' names first, then the others in row order as far as it fits (98 of
-  206). That rule waits for the owner (Work/runs/agents/2026-12-16_pn1_handover.md, question PN-A).
+  206). That rule is the lead's choice of 17 Dec 2026 under the owner's PN 1 "A", because the bank has no room for every
+  name (Work/runs/agents/2026-12-16_pn1_handover.md, PN-A). While S1's or S2's bank is loaded the file menu's details
+  give an original S3 file no place (X032 `x032_fm_detail`, the lead's PN-B: the name at 0x20A + its scene would be the
+  loaded scenario's).
 - (data, verified 15 Oct 2026) **Stats rows** (X033 0x06079030 and the X031 copy, 123 bytes per
   character x class; SF3Tools `Stats.cs` names):
   * +0x02, +0x0A, +0x12, +0x1A, +0x22 per stat (HP, MP, AT, DF, AG): a promotion bonus, then 7 curve
@@ -5530,8 +5533,11 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   spilled names), with no place; S3's label 0x2B3 + n shows only while S3's bank is active. With EXTENDED_SPELLS S3's rows
   read "S3 row n" as before and S2's rows 199-205 show no place (0x2D1 up are the spells' names). After "Sn row" and the
   number the place is at x 96 (`DBG_PLACE_X`; at 88 it covered the number's third digit: Beetle showed "S1 row 11Flagard"
-  for row 113, as main's EXTENDED_SPELLS rows did). STRIP_DEBUG drops the tool; without the all-in-one's layer (`banks` 0)
-  it is the original's, byte for byte.
+  for row 113, as main's EXTENDED_SPELLS rows did). (17 Dec 2026, pn1; the lead's PN-C "B") The Definitive Standalones
+  S1 and S2 (the layer without `BANK_ALL`, `DBG_SA`) name their rows the same way: "S1 row n" / "S2 row n" and the place
+  from the loaded text, at x 96; their range stays 0-0xA8 (S1's rows 169-172 and S2's 169-205 are not reached there).
+  STRIP_DEBUG drops the tool; without the layer it is the original's, byte for byte; with the layer and S3's or the PD's
+  bank active (a Standalone S3 or PD) it shows as before.
 
 ### The options menu's second page (code + census, 24 Nov 2026; `OPT_CONFIG_PAGE`, `decomp/include/config_page.h`)
 

@@ -23,7 +23,8 @@ Indoors" (docs/ENGINE_NOTES.md "The location banner", 15 Oct 2026). This step wr
   (item_text.place_limit, as Leaders Speak and the art pass). A bank that would pass it with every name (S2's battle
   bank _2T02D2 with the owner's R7 plan: 47,260 bytes laid out tight, 0xB800 = 47,104) takes the names of its own scene
   rows first (the rows whose scene loads it: the banner's), then the other rows' in row order as far as it fits; the rest
-  keep the bank's text, reported. (16 Dec 2026: this rule waits for the owner's answer, the handover's question PN-A.)
+  keep the bank's text, reported. (17 Dec 2026: this rule is the lead's choice under the owner's PN 1 "A", because the
+  bank has no room for every name: the pn1 handover's PN-A.)
 
 The S3 bank's own text banks (the root's X5 files) are not touched: S3 keeps S3's text.
 

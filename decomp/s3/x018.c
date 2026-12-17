@@ -719,11 +719,15 @@ ORIG(0x06088D90) void x018_items(void)
  * active one: the game state's version word that bank's (S1 0xF310, S2 0xF321, S3 0xF331: SAVE_FORMAT.md 11.1.1) and the
  * bank read in as a save of it would be (the layer's bank_after_load: its block, directory and swaps; the campaign
  * cleared, one scenario), then the warp as before. Compiled only into the all-in-one with the layer, and out with
- * STRIP_DEBUG (nothing reaches the debug menu then) */
+ * STRIP_DEBUG (nothing reaches the debug menu then).
+ * (17 Dec 2026, pn1; the lead's PN-C "B") The Definitive Standalones S1 and S2 (the layer, no BANK_ALL, the debug menu) name
+ * their rows the same way: "S1 row" / "S2 row", the number and the place 0x20A + n of the text loaded (their own names, the
+ * build's place_names.py). Their range stays 0 to 0xA8; with S3's or the PD's bank active (`sa` 0) as before */
 #ifndef BANK_ALL
 #define BANK_ALL            0
 #endif
 #define DBG_BANKS           (OPT_SCENARIO_BANKS && BANK_ALL && !OPT_STRIP_DEBUG)
+#define DBG_SA              (OPT_SCENARIO_BANKS && !BANK_ALL && !OPT_STRIP_DEBUG)
 #define DBG_ROWS(b)         ((b) == 0 ? 169 : (b) == 1 ? 173 : 206)
 #define DBG_WORD(b)         ((b) == 0 ? 0xF331 : (b) == 1 ? 0xF310 : 0xF321)
 /* the active bank's row n has its place at 0x20A + n (above): every row, but with EXTENDED_SPELLS none at 0x2D1 or past it
@@ -732,7 +736,7 @@ ORIG(0x06088D90) void x018_items(void)
 /* (pn1's Beetle check, 16 Dec 2026) the place after "Sn row" and a three-digit row: at 88 it covered the number's third
  * digit (the digits end at 92: "S1 row 11Flagard" for row 113), so at 96 with the layer; a build without it, `banks` 0,
  * as before (88) */
-#define DBG_PLACE_X         (banks ? 96 : 88)
+#define DBG_PLACE_X         (banks || sa ? 96 : 88)
 /* the labels as words in the code (a hybrid module has no data of its own outside its functions): "S1 row", and
  * "Scenario 1" for the scenario row, written into a buffer on the stack */
 static inline __attribute__((always_inline)) void dbg_label(u32 *t, s32 bank, s32 which)
@@ -756,6 +760,7 @@ ORIG(0x06088FE0) void x018_scenes(void)
     u32 win, cursor;
     s32 old = *(s16 *)(GS + 16), scene = old, sub = 0, col = 0, flags = 1, k;
     s32 bank = 0, cur = 0, last = 0xA8, banks = DBG_BANKS && BANK_LAYER_READY;
+    s32 sa = DBG_SA && BANK_LAYER_READY && (u32)(BANK_ACTIVE - 1) <= 1 ? BANK_ACTIVE : 0;  /* a Standalone S1 or S2: 1, 2 */
     u32 label[3];
 
     if (banks) {
@@ -774,8 +779,8 @@ ORIG(0x06088FE0) void x018_scenes(void)
         if (k) {
             x003_export6(win);
             x003_style_reset();
-            if ((banks && (bank || cur)) || OPT_EXTENDED_SPELLS) {      /* (EXTENDED_SPELLS: S3's labels 0x2B3-0x35B are emptied, the names of the new spells take 0x2D1-0x33C: the row number, as the other banks') */
-                dbg_label(label, bank ? bank : 3, 0);
+            if ((banks && (bank || cur)) || sa || OPT_EXTENDED_SPELLS) {      /* (EXTENDED_SPELLS: S3's labels 0x2B3-0x35B are emptied, the names of the new spells take 0x2D1-0x33C: the row number, as the other banks') */
+                dbg_label(label, sa ? sa : bank ? bank : 3, 0);
                 x003_string((u32)label, win, 8, 2);
                 x003_number(scene, 3, win, 64, 2);
                 if (bank == cur && DBG_PLACE(scene))

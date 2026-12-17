@@ -507,8 +507,8 @@ static inline __attribute__((always_inline)) void su_place_out_body(u32 w, const
 
 /* su_place: the save's scene's place name at SU_PLACE_AT (24 Nov 2026; round 19: "each scenarios own place names must
  * show correctly"): in S1's and S2's banks their own (the block their X033 build carries: the translated discs' text S1
- * 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG + scene: S3's 0x20A, the PD Standalone's 0x20B; every
- * text bank holds S3's), as ASCII */
+ * 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG + scene: S3's 0x20A, the PD Standalone's 0x20B; S3's
+ * text banks hold S3's), as ASCII */
 static inline __attribute__((always_inline)) void su_place_body(u8 *buf)
 {
     u8 *p = buf + SU_PLACE_AT;
