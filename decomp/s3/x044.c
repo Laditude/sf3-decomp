@@ -381,8 +381,9 @@ ORIG(0x060781D0) void x044_viewer(s32 unit)
     }
     MEM32(0x0607EDF4) = s1st_handle_layout(100, 0xE00, 64, 3, 0, 32);
     MEM8(0x0607EE1C) = x002_flag(0x120) != 0;
-    s1st_E5EC(0, 0, (s16)(MEM16(0x060FFC80) - 1), (s16)(MEM16(0x060FFC82) - 1), 0x7FFF, MEM16(0x060FFC80) >> 1,
-              MEM16(0x060FFC82) >> 1);
+    /* the window from the TV mode's size; the PC's widened by its pad on both sides (widescreen.h) */
+    s1st_E5EC(WIDE_WIN_X0, 0, (s16)(MEM16(0x060FFC80) - 1 + WIDE_PAD), (s16)(MEM16(0x060FFC82) - 1), 0x7FFF,
+              MEM16(0x060FFC80) >> 1, MEM16(0x060FFC82) >> 1);
     s1st_C7D4(10);
     s1st_E6BC(5);
     s1st_CCF0(0x0E38);

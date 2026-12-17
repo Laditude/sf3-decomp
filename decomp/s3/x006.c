@@ -5,7 +5,7 @@
  * it doesn't (tools/decomp/hybrid.py, overflow 0x0270C000). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
-#include "widescreen.h"    /* OPT_WIDESCREEN_3D: the view window further ahead (x006_view_window) */
+#include "widescreen.h"    /* OPT_WIDESCREEN_3D: the view window further ahead (x006_view_window); the PC's pad (the window, x006_map_init) */
 #include "weather.h"        /* OPT_CHANGING_WEATHER: the weather in force (WX_NOW), the battle map light ramp's offsets (x006_wx) */
 #include "first_person_view.h"  /* OPT_FIRST_PERSON_VIEW: the view window nearer in the field's first person (FPV_ACTIVE) */
 #if OPT_FIRST_PERSON
@@ -392,7 +392,7 @@ ORIG(0x06044040) void x006_map_init(void)
     u32 t;
     u8 *p;
     s16 *o;
-    s1st_E5EC(0, 8, WIDE_X1, 0xE7, 0x800, WIDE_CX, 120);      /* 0x13F, 0xA0; OPT_WIDESCREEN_352 0x15F, 0xB0 */
+    s1st_E5EC(WIDE_WIN_X0, 8, WIDE_WIN_X1, 0xE7, 0x800, WIDE_CX, 120);   /* 0, 0x13F, 0xA0; 352 0x15F, 0xB0; PC -pad, 319 + pad */
     s1st_CCD4(0, 8, WIDE_X1, 0xE7);
     s1st_CB28(5, 12);
     s1st_CB28(1, 12);
@@ -2259,6 +2259,16 @@ ORIG(0x0604775C) void x006_view_window(s32 x, s32 z)
 #else
     MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * VIEW_AHEAD)) / 128 - X006_HALF;
     MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * VIEW_AHEAD)) / 128 - X006_HALF;
+#endif
+#ifdef PLATFORM_PC
+    /* (W0 A, the PC's widescreen) a window of 16 blocks or more on a wide picture is put on the map (its first block 0, 0): the
+     * map is at most 16 x 16 blocks (x006_block_places), so the whole map counts and the wider view's sides, behind the point
+     * the window is put about, are never left out (SF3PC's P29 option C, widescreen_places.md item 4). At 4:3 (pad 0) the
+     * window is put as above, today's picture */
+    if (WIDE_PAD > 0 && X006_W >= 16) {
+        MEM16(VIEW_BX) = 0;
+        MEM16(VIEW_BZ) = 0;
+    }
 #endif
 }
 

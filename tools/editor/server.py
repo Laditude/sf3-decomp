@@ -1950,6 +1950,14 @@ def weapons():
     return _WEAPONS[0]
 
 
+# the data editor (the editors program's table tabs, tools/editor/data_api.py, docs/DATA_EDITOR.md): made on first use
+import data_api
+_DATA = []
+def data():
+    if not _DATA: _DATA.append(data_api.Data(WORK))
+    return _DATA[0]
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *a): pass
 
@@ -2082,6 +2090,7 @@ class Handler(BaseHTTPRequestHandler):
             if (p == '/audio' or p.startswith('/api/audio/')) and audio_api.routes_get(self, p, q, audio()): return
             if (p == '/looks' or p.startswith('/api/looks/')) and looks_api.routes_get(self, p, q, looks()): return
             if (p == '/weapons' or p.startswith('/api/weapons/')) and weapons_api.routes_get(self, p, q, weapons()): return
+            if p.startswith('/api/data/') and data_api.routes_get(self, p, q, data()): return
             return self.send(404, {'error': 'not found'})
         except Exception as ex:
             traceback.print_exc()
@@ -2095,6 +2104,7 @@ class Handler(BaseHTTPRequestHandler):
             if p.startswith('/api/audio/') and audio_api.routes_post(self, p, b, audio()): return
             if p.startswith('/api/looks/') and looks_api.routes_post(self, p, b, looks()): return
             if p.startswith('/api/weapons/') and weapons_api.routes_post(self, p, b, weapons()): return
+            if p.startswith('/api/data/') and data_api.routes_post(self, p, b, data()): return
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
             if p == '/api/castgroups':               # scenes/cast_groups.json from the cast's right-click menu
                 return self.send(200, {'id': int(b['id']), 'groups': set_cast_group(b['id'], b['group'], bool(b.get('on')))})

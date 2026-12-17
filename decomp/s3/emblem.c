@@ -11,6 +11,7 @@
  * rings on from tone bank 2 until then. */
 #include "sf3.h"
 #include "sync_emblem.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): the emblem at 4:3 with black side bars (WIDE_BARS) */
 #include "sync_chapters.h"     /* (16 Dec 2026) the Synchronology's chapter screens: the modes below emb_main's emblem */
 #include "sync_cuts.h"         /*  and the switches that end the chapters (SYNC_CHAPTER_END_n) */
 
@@ -268,6 +269,7 @@ static void emblem(const EmblemTable *t, u32 bank)
     show();
 #ifdef PLATFORM_PC
     sf3_pc_emblem_show = k + 1;
+    WIDE_BARS(1);                                               /* (W2: NBG0's picture is 320 wide) */
 #endif
     if (snd) tune(t);
     t0 = FRAMES;
@@ -280,6 +282,7 @@ static void emblem(const EmblemTable *t, u32 bank)
     s1st_frame_wait(1);
 #ifdef PLATFORM_PC
     sf3_pc_emblem_show = 0;
+    WIDE_BARS(0);
 #endif
     for (i = 0; i < EMBLEM_PIC_COLOURS; i++) MEM16(EMBLEM_CRAM + 2 * i) = saved_cram[i];
     for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
@@ -371,6 +374,9 @@ static s32 card_up(const EmblemTable *t, u32 n, u32 end)
     s1st_load_at(EMBLEM_FILE, EMBLEM_BUF, t->card[n - 1].offset, t->card[n - 1].bytes);
     if (end) end_mark();
     show();
+#ifdef PLATFORM_PC
+    WIDE_BARS(1);                                               /* (17 Dec 2026, PC Native: the card is NBG0's 320-wide picture, as the emblem) */
+#endif
     s1st_fade_in(EMBLEM_FADE_MODE, EMB_CARD_FADE);
     s1st_fade_wait();
     return 1;
@@ -383,6 +389,9 @@ static void card_off(void)
     s1st_fade_black(EMBLEM_FADE_MODE, EMB_CARD_FADE);
     s1st_fade_wait();
     s1st_frame_wait(1);
+#ifdef PLATFORM_PC
+    WIDE_BARS(0);
+#endif
     for (i = 0; i < EMBLEM_PIC_COLOURS; i++) MEM16(EMBLEM_CRAM + 2 * i) = saved_cram[i];
     for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
 }

@@ -1,5 +1,6 @@
 /* X1DREAM.BIN: the scene's own code (the rest is the library's) */
 #include "scene.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): side bars (WIDE_BARS) */
 
 /* tasks drawing one of the file's VDP1 command lists, each with its own list (the title card's stile and "End"
  * mark: lib_town3.c's sc_card_task adds them), so the scene's own code rather than a library block */
@@ -166,6 +167,7 @@ ORIG(0x0605E5D0) undefined4 f_0605E5D0(void)
   s1st_09D0C(-5,1);
   s1st_09D0C(-6,2);
   s1st_A234(0,0);
+  WIDE_BARS(1);   /* the PC's widescreen (W2): Gabriel's room, RBG0's 512 x 256 picture (320 wide shown): black side bars */
   iVar9 = 0;
   s1st_task_add(FN(0x0605E4A8),0x100);
   dVar11 = 0x280000;
@@ -701,6 +703,7 @@ switchD_0605ede0_default:
   pcVar6 = (code *)FN1ST(0x06014090);
 LAB_0605f77c:
   (*pcVar6)();
+  WIDE_BARS(0);
   return 0;
 }
 
