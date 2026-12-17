@@ -188,6 +188,8 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   0 in free-cursor mode and 1 while a character's move range is up (it flickers 0/2 during enemy
   turns and camera moves). Cancel toggles between the two, and confirm in free-cursor mode opens
   the general menu (Status/Map/Advice/Save), not the battle commands.
+  (16 Dec 2026, sav2, the all-in-one Definitive, S1 battles 1-14 from power-on: the byte stays 2 at a waiting S1 turn, not 1;
+  a waiting turn is found more reliably as the turn entry, game state +0x2A and +0x2C, unchanged for 300 frames while the fight runs.)
 - Battle command menu (S1 US and S2 T24, Beetle 22 Oct 2026): a cross, Up ATTACK, Left MAGIC, Right ITEMS,
   Down HOLD. It opens on ATTACK when an enemy is in reach (otherwise on HOLD), so confirm, confirm attacks:
   hold a turn with confirm, Down, confirm. Event flags and dormant units: BATTLE_TABLES.md, AI orders.
@@ -653,6 +655,10 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
 - 0x060111C0(n): wait n frames; 0x0600E722: SGL's frame synch (`sgl_frame_synch`: posts the frame-end job and
   polls gbr + 19, set by the V-blank interrupt). 0x06016ED4(src, dst, bytes): copy through SH-2 DMAC channel 0. X006 waits on byte
   0x06048892 in its map streaming (0x06045148).
+- (17 Dec 2026, from SF3PC r8 bcf1278) The copy lands after the CPU's next writes. x006_backdrop_load (X006 0x06045A64) starts the
+  512-byte copy to CRAM 0x25F00A00-0x25F00BFF, then writes 0x8000 to 0x25F00BFE, the copy's last word. On the Saturn the DMA
+  writes that word after the CPU's store, so the 0x8000 never shows; a copy done at once keeps it (the PC before bcf1278: black
+  peaks in S3's epilogue). Code that writes into a DMA's target must not assume the copy has finished.
 - Monster map sprite id = 0xC8 + X005 alias(monster id) (X007 0x06054E44; alias table pointer
   X005 0x0604141C). MPD header: S3 24 words, S2 22 (`PORT_S2.md` §6–7).
 

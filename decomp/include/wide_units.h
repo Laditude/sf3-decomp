@@ -49,7 +49,12 @@ static inline void pc_wide_chars_in(const u8 *buf, u32 first, u32 n)
 {
     u8 sp[PC_WU_CHARS * 4], cl[PC_WU_CHARS];
     u32 c, k;
-    if (!OPT(WIDE_SPELLS) && !OPT(WIDE_CLASSES)) return;
+    if (!OPT(WIDE_SPELLS) && !OPT(WIDE_CLASSES)) {
+        /* (17 Dec 2026) the Bestiary Trackers' counters still follow the carried or imported file, as su_bt does on the Saturn after
+         * its bt_clear (x002_new_game ran it before su_carry); only that kind: the count planes stay as without WIDE_* */
+        if (OPT(BESTIARY_TRACKERS)) pc_save_in_kind(buf, "bt_records");
+        return;
+    }
     for (c = 0; c < PC_WU_CHARS; c++) {
         for (k = 0; k < 4; k++) sp[c * 4 + k] = *pc_spell_hi(SPELL_PL_UNIT, (PC_WU_CHAR0 + c) * 4 + k);
         cl[c] = *pc_cls_hi(CLASS_PL_UNIT, PC_WU_CHAR0 + c);
