@@ -111,6 +111,9 @@ def reasons(cat, rec, facts=None):
     optional = catalog.core_for(cat, tmpl, un, set(catalog.LINKS), optional=True)
     unmet = catalog.unmet_optional(cat, list(onset | set(optional)), optional)
     built = {s.split('=')[0] for s in rec.get('switches') or []}
+    # (17 Dec 2026, the lead's review) the edit sets (the data editor's player mods) whose table changes the build wrote: the
+    # S3 image's recipes write them too (recipes.table_pass_step, shop_lists_step), so they are not switch-only
+    sets_built = {x.get('id') for x in (rec.get('table_sets') or []) + (rec.get('shop_sets') or []) if x.get('id')}
     out = {}
     for i, m in cat.items.items():
         if m['kind'] == 'template': continue
@@ -126,6 +129,10 @@ def reasons(cat, rec, facts=None):
                 else:
                     out[i] = (False, 'planned, not built (the plan had it on; the build passed it over)')
                 continue
+            if i in sets_built:
+                out[i] = (True, 'an edit set: its table changes are built in (the build record\'s table_sets and shop_sets)'); continue
+            if m.get('x-edit-set') is not None:
+                out[i] = (False, 'an edit set with no table changes: nothing of it to build in'); continue
             if switch_only and m['kind'] == 'mod' and not m['switches'] and not m['off_switches'] and not m.get('setting_switches'):
                 out[i] = (False, 'chosen, but this template\'s recipe applies engine switches only: nothing of it is built in '
                                  '(the disc\'s own content stays as it is)')

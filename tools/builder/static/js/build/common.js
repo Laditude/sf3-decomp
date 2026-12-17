@@ -3,7 +3,19 @@
 
 import { h } from '../dom.js';
 import { store } from '../store.js';
-import { t } from '../wording.js';
+import { t, pcOver } from '../wording.js';
+
+// (17 Dec 2026, R7's finding F2) the PC's own description of an edition's template (template.<edition>.pc_description), '' for
+// another item: the Link step's PC card and the Review step show it in place of the item's summary, which is the Saturn disc's
+export const pcText = id => ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] ? t('template.' + ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] + '.pc_description') : '';
+
+// (17 Dec 2026, PC Native) an item's text FIELD as the page shows it: on a PC card the PC's own text when it has one (the installer's
+// launcher.over.item.<id>.<field>), else the catalog's. changes and known_issues are lists, one line each (catalog.WORDING_LINES)
+export function itemText(m, field) {
+  const o = pcOver(`item.${m.id}.${field}`);
+  if (o === undefined) return m[field];
+  return field === 'changes' || field === 'known_issues' ? o.split('\n').filter(l => l.trim()) : o;
+}
 
 // what language the build's text will be: English when the translation's patch folder is linked or every disc linked is
 // English; Japanese when an original Japanese disc is linked without the patch folder; unknown with no disc yet

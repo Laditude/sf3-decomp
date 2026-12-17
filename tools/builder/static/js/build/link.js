@@ -5,7 +5,7 @@
 import { h, clear, icon, toast } from '../dom.js';
 import { store } from '../store.js';
 import { api, pick } from '../api.js';
-import { textLanguage } from './common.js';
+import { textLanguage, pcText } from './common.js';
 import { t } from '../wording.js';
 import { isPC } from '../platform.js';
 import { point } from '../pcpoints.js';
@@ -20,7 +20,6 @@ const TILE_ICON = { 'base-edition': 'box', definitive: 'layers', enhanced: 'slid
 // (15 Nov 2026: the Complete templates became Definitive Edition: Scenario One ... Premium Disc, and their art files were
 // renamed with them: definitive-s1.webp ... definitive-pd.webp; the old complete-*.webp names still work when they are what's there)
 // the text under the cards for a PC card: its own wording, by template (the Saturn text is the catalog's summary)
-const pcText = id => ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] ? t('template.' + ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] + '.pc_description') : '';
 const EDITION_ART = { 'base-edition': 'base', definitive: 'definitive', enhanced: 'enhanced' };
 const artKey = id => EDITION_ART[id] || id.replace(/^(base-edition|enhanced)-/, 'definitive-');
 const OLD_ART = f => f.replace(/^definitive-(s1|s2|s3|pd)/, 'complete-$1');

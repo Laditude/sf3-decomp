@@ -67,6 +67,8 @@ with every folder and disc of the run its own, set by the environment (unset, ev
   (S3's directory and base image, ENEMY.CHP, FACE64M.DAT, the items' names and icons, the specials block's names, the
   sound driver's SOUND.ENV) is then the player's, and a disc not given stops the step instead of reading the
   developer's; --base then only names the image given;
+- SF3_SNOW_SETS (16 Dec 2026, snow6): the snow sets the builder's recipe made (tools/builder/snow_sets.py) for the all-in-one's snow
+  ground (Changing Weather; snow_ground_files); unset, the image step makes them from SF3_DISCS into BANKS/snow_sets;
 - `image --out PREFIX`: the image's files PREFIX.cue / PREFIX (Track N).bin in place of Work/banks/images/<name>/SF3
   Complete <S>.* (image.txt stays in IMAGES/<name>).
 """
@@ -232,6 +234,13 @@ CART_ID = BSKIP_ID + 1                                                          
 # chapter cards and the summaries the file also holds: decomp/include/sync_chapters.h)
 EMBLEM = '_EMBLEM.BIN'
 EMBLEM_ID = CART_ID + 1                                                              # 1209
+# The snow ground (16 Dec 2026, snow6; decomp/include/snow_ground.h, the lead's SN3 A and SN4 A): with Changing Weather (or Select
+# Weather) in the all-in-one, each scenario's snow twins in one container file (snow_ground_files): S3's in the root at SNOW_ID,
+# S1's and S2's in their directories at the next free id, named as their scenario's map files (type M, the last of the block:
+# tools/disc/layout.py puts them beside the maps). 1ST's table (SNOW_TAB_AT) names each bank's container and twins
+SNOW3 = '_SNOW3.BIN'
+SNOW_ID = EMBLEM_ID + 1                                                              # 1210
+SNOW_DIR = {'S1': '_SMFFFF.BIN', 'S2': '_2MFFFF.BIN'}
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -305,17 +314,38 @@ def item_word(w):
     return (w & ~0x1FF) | ITEM_REMAP[w & 0x1FF] if w not in (0, 0xFFFF) and (w & 0x1FF) in ITEM_REMAP else w
 
 
-def item_rows():
-    """the rows of ids 300-317 (0x12C-0x13D) from their discs' X002 (the registry's records), 24 bytes each"""
+def table_pass():
+    """tools/data/table_pass.py (16 Dec 2026, the data editor's edit sets: their table changes in the build)"""
+    d = os.path.join(ROOT, 'tools', 'data')
+    if d not in sys.path: sys.path.insert(0, d)
+    import table_pass as TP
+    return TP
+
+
+def item_rows(rep=None):
+    """the rows of ids 300-317 (0x12C-0x13D) from their discs' X002 (the registry's records), 24 bytes each; (16 Dec 2026)
+    with the ticked edit sets' changes (SF3_TABLE_SETS: table_pass.bank_rows, on the discs' own values), REP their lines"""
     reg = json.load(open(os.path.join(ROOT, 'data', 'registry', 'items.json'), encoding='utf-8'))
-    out = bytearray(24 * ITEM_ROWS_N)
+    raw = bytearray(24 * ITEM_ROWS_N)
+    src_of = {}
     for it in reg['items']:
         i = int(it['id'], 16)
         if not ITEM_FIRST <= i < ITEM_FIRST + ITEM_ROWS_N: continue
         src = reg['sources'][it['from']]['rows']
         x = open(os.path.join(WORK, it['from'], src['file']), 'rb').read()
         o = int(src['addr'], 16) - int(src['base'], 16) + 24 * int(it['record'], 16)
-        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = wide_weapon_special(x[o:o + 24], it['from'])
+        raw[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = x[o:o + 24]
+        src_of[i] = it['from']
+    TP = table_pass()
+    try:
+        raw, lines = TP.bank_rows(raw, TP.sets_setting())
+    except TP.Problem as e:
+        sys.exit(str(e))
+    if rep is not None: rep.extend(lines)
+    out = bytearray(24 * ITEM_ROWS_N)
+    for i, disc in src_of.items():
+        k = 24 * (i - ITEM_FIRST)
+        out[k:k + 24] = wide_weapon_special(raw[k:k + 24], disc)
     return bytes(out)
 
 
@@ -406,6 +436,29 @@ def item_text_hole():
         return max(4, min(ITEM_TEXT_ROOM, len(item_text_table()[0])))
     except (Exception, SystemExit):
         return ITEM_TEXT_ROOM
+
+
+def snow_tab(flags=None):
+    """(16 Dec 2026, snow6) SNOW_GROUND on (flags, else HYBRID_EXTRA_CFLAGS): (SNOW_TAB_AT, its bytes, the table's end) from the source's
+    snow_ground.h, the room 1ST's relinked layout keeps for the snow ground's table (filled by `image`); else None"""
+    fl = (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split()
+    if '-DSNOW_GROUND=1' not in fl: return None
+    h = open(os.path.join(NEW, 'decomp', 'include', 'snow_ground.h'), encoding='utf-8').read()
+    v = {k: re.search(r'#define\s+%s\s+(0x[0-9A-Fa-f]+|\d+)' % k, h) for k in ('SNOW_TAB_END', 'SNOW_TAB_N', 'SNOW_TAB_HEAD', 'SNOW_TAB_ENTRY')}
+    if not all(v.values()): sys.exit('snow_ground.h: SNOW_TAB_END / SNOW_TAB_N / SNOW_TAB_HEAD / SNOW_TAB_ENTRY not found')
+    end, n, head, ent = (int(m.group(1), 0) for m in v.values())
+    if (end - head - ent * n) & 3: sys.exit('snow_ground.h: SNOW_TAB_AT is not 4-aligned')
+    return (end - head - ent * n, head + ent * n, end)
+
+
+def first_hole(flags=None):
+    """1ST's reservation in its relinked layout (relink_modules.HOLE['1ST'], one a module: zero-filled): the spell slots' extension
+    (spell_slots_ext), the snow ground's table (snow_tab) right below it, or both as one; None for neither"""
+    ss, sn = spell_slots_ext(flags), snow_tab(flags)
+    if not sn: return ss
+    if not ss: return (sn[0], sn[1], 0)
+    if sn[2] != ss[0]: sys.exit(f'snow_ground.h SNOW_TAB_END {sn[2]:08X} is not spell_slots.h SS_EXT_AT {ss[0]:08X}: one reservation needs both')
+    return (sn[0], sn[1] + ss[1], 0)
 
 
 def spell_slots_ext(flags=None):
@@ -523,6 +576,11 @@ def set_opt_flags(options, scenario):
     # the switch emblem's file id (EMBLEM_ID: the all-in-one with the Synchronology only)
     if emblem_on() and '-DEMBLEM_FILE=' not in OPT_FLAGS:
         OPT_FLAGS += f' -DEMBLEM_FILE={EMBLEM_ID}'
+    # (16 Dec 2026, snow6) the snow ground: Changing Weather's snow in the all-in-one (not in a data-only run: no compiler, no 1ST
+    # relinked), in the flags so every stage's stamp carries it (snow_ground.h SNOW_GROUND; 1ST's table reserved by first_hole)
+    if ALL and not dataonly.on() and {'CHANGING_WEATHER', 'SELECT_WEATHER'} & set(on_switches()) \
+            and '-DSNOW_GROUND=1' not in OPT_FLAGS.split():
+        OPT_FLAGS += ' -DSNOW_GROUND=1'
     # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
     # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
@@ -639,22 +697,32 @@ def shop_inventories():
     return shop_inventory.setting()
 
 
+def shop_lists_given():
+    """(16 Dec 2026) whether the build was given shop lists: the workbook (shop_inventories) or edit sets (SF3_SHOP_SETS)"""
+    if shop_inventories(): return True
+    import shop_inventory
+    return bool(shop_inventory.sets_setting())
+
+
 def shop_lists_x023(x23, scen, rep):
-    """X023's bytes (a build with SCEN's own lists, deals and rare items) with the workbook's lists for SCEN laid out anew
-    (tools/data/shop_inventory.py: the disc's place, then after X023's variables, the file made longer only then); the
-    workbook's problems stop the build. Without the setting, X23 as it is"""
+    """X023's bytes (a build with SCEN's own lists, deals and rare items) with the workbook's lists for SCEN, then the ticked
+    edit sets' (16 Dec 2026, the data editor: SF3_SHOP_SETS in load order, a later list replacing an earlier one), laid out
+    anew (tools/data/shop_inventory.py: the disc's place, then after X023's variables, the file made longer only then); their
+    problems stop the build. Without the workbook and the sets, or when they name no SCEN list, X23 as it is"""
     path = shop_inventories()
-    if not path: return bytes(x23)
     import shop_inventory as SI
+    sets = SI.sets_setting()
+    if not path and not sets: return bytes(x23)
+    given = ', '.join(([os.path.basename(path)] if path else []) + [SI._set_name(q) for q in sets])
     try:
-        lists = SI.load(path, scen)
+        lists, notes = SI.load_all(path, sets, scen)
         if not lists:
-            rep.append(f'X023: {scen}: the shop inventories workbook ({os.path.basename(path)}) has no {scen} lists: kept')
+            rep.append(f'X023: {scen}: the shop lists given ({given}) have no {scen} lists: kept')
             return bytes(x23)
         new, lines = SI.apply(bytes(x23), scen, lists, f'X023 ({scen})')
     except SI.Problem as e:
         sys.exit(str(e))
-    rep.extend(lines)
+    rep.extend(lines + [f'X023 ({scen}): {n}' for n in notes])
     return new
 
 
@@ -1325,7 +1393,7 @@ def relink(a):
     # OPT_SPELL_SLOTS (5 Dec 2026, decomp/include/spell_slots.h): the record's extension (the spell slots 5-7 of the 60
     # characters) is RAM reserved in 1ST's relinked room, SS_EXT_AT for SS_EXT_BYTES: kept out of 1ST's layout and zero-filled
     # (a third element). The packed 1ST has code there, so 1ST must relink (checked below)
-    ss_ext = spell_slots_ext()
+    ss_ext = first_hole()                            # (16 Dec 2026, snow6: with the snow ground's table below it, first_hole)
     if ss_ext: relink_modules.HOLE['1ST'] = ss_ext
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
@@ -1336,7 +1404,7 @@ def relink(a):
     # (1ST too since 24 Nov 2026: its pins keep their addresses, a jump where its C doesn't fit there; OPEN_ISSUES O17)
     man, bad = relink_modules.relink_all(sorted(build_modules.MODULES), out, pins)
     if ss_ext and '1ST' in bad:
-        sys.exit(f'OPT_SPELL_SLOTS: 1ST did not relink, so the spell slots\' RAM at {ss_ext[0]:08X} is code in the packed 1ST')
+        sys.exit(f'OPT_SPELL_SLOTS / SNOW_GROUND: 1ST did not relink, so the reservation at {ss_ext[0]:08X} is code in the packed 1ST')
     json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     relink_data_passes(out, build_modules.originals())    # (Single Weapon's start kit, Growth Randomizer: hybrid.build's passes, in its order)
     poison_modules(out)                              # (OPT_POISON_ELEMENT: the class rows' and monster records' Poison resistance)
@@ -2268,6 +2336,25 @@ def s1_transplant(wanted, at, data=()):
     return blob, new, rep
 
 
+def x002_bank(x02, map_text, lo02, hi02, end02, rep):
+    """(17 Dec 2026, from the build step, for tools/builder/test_table_pass.py) every bank's X002: the relinked module X02
+    (its map MAP_TEXT; its code region LO02-HI02, the code to END02) with the rows of the scenarios' own items at the region's
+    end (item_rows: the ticked edit sets' changes in them), the sets' changes to S3's table's rows (table_pass, the table's
+    place from the map), then Revised Soundtrack's songs -> (bytearray, the rows' address); REP takes the report lines"""
+    x02 = bytearray(x02)
+    rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
+    if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
+    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(rep), rows_at, 'the items\' rows in X002')
+    TP = table_pass()                                           # (16 Dec 2026) the edit sets' item changes: S3's table's rows
+    try:
+        x02, lines = TP.apply_x002(x02, map_text, TP.sets_setting())
+    except TP.Problem as e:
+        sys.exit(str(e))
+    x02 = bytearray(x02); rep += lines
+    rep += revised_soundtrack(None, x02)                        # (Revised Soundtrack: S3's scene table and front table)
+    return x02, rows_at
+
+
 def put_in_region(mod, base, lo, hi, end, blob, at, what):
     """blob into a relinked module's code region at `at` (after its code, 4-aligned, within the region, on free bytes:
     the relink's nops)"""
@@ -2741,12 +2828,9 @@ def banks(a):
         x08[S1_PARTS - 0x06054500:S1_PARTS - 0x06054500 + size08] = s1x08[src08:src08 + size08]
         open(os.path.join(OUT_BANKS, '_S1X008.BIN'), 'wb').write(x08)
     # X002 (the engine's, every bank) with the rows of the scenarios' own items at its code region's end
-    x02 = bytearray(open(module_of('X002.BIN'), 'rb').read())
     lo02, hi02, end02, _ = relinked_maps(('X002',))['X002']
-    rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
-    if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
-    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(), rows_at, 'the items\' rows in X002')
-    rep += revised_soundtrack(None, x02)                        # (Revised Soundtrack: S3's scene table and front table)
+    x02, rows_at = x002_bank(open(module_of('X002.BIN'), 'rb').read(), open(module_of('X002.BIN') + '.map', encoding='utf-8').read(),
+                             lo02, hi02, end02, rep)
     open(os.path.join(OUT_BANKS, 'X002.BIN'), 'wb').write(x02)
     rep.append(f'X002: the rows of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {rows_at:08X} (its code ends at '
                f'{end02:08X})')
@@ -3712,6 +3796,7 @@ def all_dirs(rep, base='original'):
         sl_, slrep = sync_lines_banks(files)
         files.update(sl_); rep += slrep
         mb_, mrep = map_anims(files)
+        pre_anims = {n: files[n] for n in mb_}         # (the snow ground: a twin is made from the map before its table was widened)
         files.update(mb_); rep += mrep
         nb, nrep = art_names(files, SCEN, os.path.join(BANKS, 'artnames_' + SCEN.lower()))
         files.update(nb); rep += nrep
@@ -3720,7 +3805,7 @@ def all_dirs(rep, base='original'):
         if S2_BOOK_TEXT in ids: files.update(s2_book_text(files, rep))   # (the bookcase's text bank, after the text steps)
         rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
                    f'relinked), not built: {missing or "none"}')
-        out[scen] = dict(ids=ids, reuse=set(pl['reuse']), new_game=pl['new_game'], files=files, built=built)
+        out[scen] = dict(ids=ids, reuse=set(pl['reuse']), new_game=pl['new_game'], files=files, built=built, pre_anims=pre_anims)
     use_scenario(ALL_SCENARIOS[0])
     return out
 
@@ -4182,6 +4267,171 @@ def bake_dirs(tmp, rep):
     open(f'{tmp} (Track 1).bin', 'wb').write(t1.raw)
 
 
+def snow_on():
+    """the snow ground goes on the disc: SNOW_GROUND in the run's flags (set_opt_flags: Changing Weather in the all-in-one)"""
+    return '-DSNOW_GROUND=1' in OPT_FLAGS.split()
+
+
+def snow_reserve(dirs, root_files, fixed):
+    """(16 Dec 2026, snow6) the snow ground's containers given their names and ids before the directories are counted: S3's in the root
+    at SNOW_ID, S1's and S2's in their directories at the next free id (empty files, which snow_ground_files fills)"""
+    out = os.path.join(BANKS, 'snow_ground')
+    if os.path.isdir(out): shutil.rmtree(out)
+    paths = {None: os.path.join(out, SNOW3), **{s: os.path.join(out, s, SNOW_DIR[s]) for s in ALL_SCENARIOS}}
+    for p in paths.values():
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, 'wb').close()
+    if SNOW_ID in fixed: sys.exit(f'the snow ground: the root\'s id {SNOW_ID} is {fixed[SNOW_ID]}\'s')
+    fixed[SNOW_ID] = SNOW3; root_files[SNOW3] = paths[None]
+    for s in ALL_SCENARIOS:
+        n = SNOW_DIR[s]
+        if n in dirs[s]['files'] or n in dirs[s]['ids']: sys.exit(f'the snow ground: {s}\'s directory already has a {n}')
+        dirs[s]['ids'][n] = max(dirs[s]['ids'].values()) + 1
+        dirs[s]['files'][n] = paths[s]
+    return paths
+
+
+def snow_modules():
+    """(snow_sets, mpd_anims): two tool folders have a module named mpd (tools/data's map writer, which snow_sets' snow_ground reads maps
+    with; tools/port's, which mpd_anims widens tables with), so each is imported with its own and tools/port's is left in sys.modules"""
+    import importlib
+    def load(name, folders, mpd_from):
+        if name in sys.modules: return sys.modules[name]
+        m = sys.modules.get('mpd')
+        if m is not None and os.path.normcase(os.path.dirname(os.path.abspath(m.__file__))) != os.path.normcase(os.path.join(ROOT, *mpd_from)):
+            sys.modules.pop('mpd')
+        else: m = None
+        ds = [os.path.join(ROOT, *f) for f in folders]
+        for d in reversed(ds): sys.path.insert(0, d)
+        try:
+            return importlib.import_module(name)
+        finally:
+            for d in ds: sys.path.remove(d)
+            if m is not None: sys.modules['mpd'] = m
+    anims = load('mpd_anims', [('tools', 'port')], ('tools', 'port'))
+    keep = sys.modules.get('mpd')
+    try:
+        sets = load('snow_sets', [('tools', 'data'), ('tools', 'builder'), ('tools', 'text')], ('tools', 'data'))
+    finally:
+        if keep is not None: sys.modules['mpd'] = keep
+    return sets, anims
+
+
+def snow_sets_dir():
+    """the snow sets (tools/builder/snow_sets.py): the builder's, made by its recipe before this step (SF3_SNOW_SETS), else made here
+    from the player's discs (SF3_DISCS, x5lib.DISCS) into BANKS/snow_sets"""
+    p = os.environ.get('SF3_SNOW_SETS')
+    if p and os.path.isdir(p): return p
+    snow_sets, _ = snow_modules()
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    out = os.path.join(BANKS, 'snow_sets')
+    try:
+        snow_sets.make(None, {t: x5lib.DISCS[x5lib.original(t)] for t in ('S1', 'S2', 'S3', 'PD')}, out, say=print)
+    except snow_sets.SnowError as e:
+        sys.exit(f'the snow ground: {e}')
+    return out
+
+
+def snow_ground_files(a, dirs, replace, s3, paths, root_built, rep):
+    """(16 Dec 2026, snow6; decomp/include/snow_ground.h, the lead's SN3 A / SN4 A) every listed map's snow twin (snow_sets.twin_file: the
+    map's final bytes with its set in place), each scenario's in its container (PATHS, snow_reserve) a twin a sector run (2,048-byte
+    aligned: 1ST reads a twin as a part of the container), and 1ST's table (SNOW_TAB_AT, the reservation first_hole kept) filled in a
+    copy of the 1ST the image takes. S3's maps are the root's (REPLACE's, else the base disc's); S1's and S2's are their ports
+    (_SMnnnn.MPD, _2Mnnnn.MPD: nnnn the map's file id on the scenario's disc), made from the bytes before FIX_MAP_ANIMS widened their
+    animation table and widened the same way after (the twin is read as the map's own disc's: tools/port/mpd.py to_s3 and the twin
+    commute, snow5's check)"""
+    snow_sets, mpd_anims = snow_modules()
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    tab = snow_tab(OPT_FLAGS)
+    if not tab: sys.exit('the snow ground: SNOW_GROUND without its table (snow_tab)')
+    sets = snow_sets_dir()
+    scratch = os.path.join(BANKS, 'snow_ground', '_scratch')
+    s3id = {n: i for i, n in s3.items()}
+    biso, bfiles = x5lib.disc_files(x5lib.original('S3'))
+    bfiles = {f['name']: f for f in bfiles}
+    v = x5lib.DISCS.get('S3')                         # (the translation's English files, as english_base adds them after this step)
+    if v and x5lib.is_folder(v) and not x5lib.is_folder(x5lib.DISCS[x5lib.original('S3')]):
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+        import patch_view
+        pv = patch_view.patched_files(v)
+    else:
+        pv = {}
+    entries, lines, skipped = [], [], []
+    for bank, scen in ((0, None), (1, 'S1'), (2, 'S2')):
+        tag = scen or 'S3'
+        todo = []                                     # (the map's id in the bank's directory, its set's name, its bytes, widen after)
+        if scen is None:
+            for f in sorted(glob.glob(os.path.join(sets, 'S3', '*.snw'))):
+                n = os.path.basename(f)[:-4] + '.MPD'
+                if n not in s3id: skipped.append(f'S3 {n}: not on the base disc'); continue
+                p = replace.get(n) or pv.get(n)
+                todo.append((s3id[n], n, open(p, 'rb').read() if p else biso.read(bfiles[n]['lba'], bfiles[n]['size']), False))
+        else:
+            _, files = x5lib.disc_files(x5lib.original(scen))
+            by_index = {f['dirindex']: f['name'] for f in files}
+            pre = dirs[scen].get('pre_anims') or {}
+            pfx = '_SM' if scen == 'S1' else '_2M'
+            for n, p in sorted(dirs[scen]['files'].items()):
+                m = re.fullmatch(re.escape(pfx) + r'([0-9A-F]{4})\.MPD', n.upper())
+                if not m: continue
+                src = by_index.get(int(m.group(1), 16))
+                if not src or not os.path.isfile(os.path.join(sets, scen, src[:-4] + '.snw')): continue
+                todo.append((dirs[scen]['ids'][n], src, open(pre.get(n, p), 'rb').read(), n in pre))
+        blob, n_ok, grew = bytearray(), 0, 0
+        for fid, name, data, widen in todo:
+            try:
+                t = snow_sets.twin_file(sets, tag, name, data, scratch)
+            except (ValueError, KeyError, OSError) as e:
+                skipped.append(f'{tag} {name}: {e}'); continue
+            if t is None: continue
+            if widen:
+                # (17 Dec 2026, snow7) the twin's Snow Freeze list holds the header area's last 32 bytes (snow_ground.with_freeze,
+                # FREEZE_AT 0x1FE0), so widen_anims, which writes after the area's last non-zero byte, found no room (the Definitive's
+                # image, FIX_MAP_ANIMS on: "no free room ... at 0x1ff0", Work/jobq/snow7_img2.log). The table is widened on the twin
+                # without its list, where the map's own table went, and the list put back; a twin that still has no room is left out
+                sg = snow_sets.SG
+                ids = sg.freeze_of(t)
+                try:
+                    t, ch = mpd_anims.widen_anims(sg.without_freeze(t))
+                    if ch and ids: t = sg.with_freeze(t, ids)
+                except ValueError as e:
+                    skipped.append(f'{tag} {name}: its animation table found no room ({e})'); continue
+                if not ch: skipped.append(f'{tag} {name}: its animation table did not widen as the map\'s did'); continue
+            if len(t) > 0x70000: skipped.append(f'{tag} {name}: the twin is {len(t):,} bytes, past 0x70000'); continue
+            if len(blob) // 2048 >= 1 << 13 or len(t) >= 1 << 19:      # (snow_ground.h: the entry's sector << 19 | bytes)
+                sys.exit(f'the snow ground: {tag}\'s container past 8,192 sectors or a twin of 0x80000 bytes or more ({name})')
+            entries.append((bank, fid, len(blob) // 2048 << 19 | len(t)))
+            grew += len(t) - len(data)
+            blob += t + bytes(-len(t) % 2048)
+            n_ok += 1
+        p = paths[scen]
+        open(p, 'wb').write(blob)
+        lines.append(f'{tag} {n_ok} twins, {len(blob) // 2048:,} sectors ({os.path.basename(p)}; the twins {grew:+,} bytes against their maps)')
+    shutil.rmtree(scratch, ignore_errors=True)
+    at, size, _ = tab
+    head, ent = 20, 6                                 # (snow_ground.h SNOW_TAB_HEAD, SNOW_TAB_ENTRY)
+    if len(entries) > (size - head) // ent: sys.exit(f'the snow ground: {len(entries)} twins, 1ST\'s table holds {(size - head) // ent} (snow_ground.h SNOW_TAB_N)')
+    ids = [0, 0, 0, 0]
+    ids[0] = SNOW_ID
+    for b, s in ((1, 'S1'), (2, 'S2')): ids[b] = dirs[s]['ids'][SNOW_DIR[s]]
+    counts = [sum(1 for e in entries if e[0] == b) for b in range(4)]
+    if max(counts) > 255 or [e[0] for e in entries] != sorted(e[0] for e in entries): sys.exit('the snow ground: the entries are not grouped by bank, or a bank has over 255')
+    t = struct.pack('>I4H4BI', 0x534E4F57, *ids, *counts, 0) + b''.join(struct.pack('>HI', fid, v) for _, fid, v in entries)
+    src = replace.get('1ST.BIN') or module_of('1ST.BIN')
+    first = bytearray(open(src, 'rb').read())
+    o = at - 0x06004000
+    if not (0 < o and o + size <= len(first)): sys.exit(f'the snow ground: 1ST ({src}) ends before the table at {at:08X}')
+    if any(first[o:o + size]): sys.exit(f'the snow ground: 1ST ({src}) has bytes in the table\'s room {at:08X}-{at + size:08X} (no reservation)')
+    first[o:o + len(t)] = t
+    out = os.path.join(BANKS, 'snow_ground', '1ST.BIN')
+    open(out, 'wb').write(first)
+    root_built['1ST.BIN'] = src; replace['1ST.BIN'] = out
+    rep.append('the snow ground (Changing Weather, SNOW_GROUND): ' + '; '.join(lines) + f'; 1ST\'s table at {at:08X}: {len(entries)} '
+               f'twins of {(size - head) // ent} (S3 {counts[0]}, S1 {counts[1]}, S2 {counts[2]})' + (f'; no twin for {len(skipped)}: ' + ' | '.join(skipped) if skipped else ''))
+
+
 def image_all(a):
     """the all-in-one Definitive's image: S3's root with ALL_ROOT, a directory a scenario (section 17's layout)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
@@ -4213,7 +4463,7 @@ def image_all(a):
         if len({open(p, 'rb').read() for p in have}) != 1: sys.exit(f'{n}: the scenarios\' bank steps wrote other bytes ({have})')
         replace[n] = have[0]
     root_built = {}                                  # (the build record: a root file the image step changed after its build)
-    if shop_inventories() and 'X023.BIN' in replace:  # (14 Dec 2026, the Extended shop lists) S3's own lists from the workbook
+    if shop_lists_given() and 'X023.BIN' in replace:  # (14 Dec 2026, the Extended shop lists) S3's own lists from the workbook (and the edit sets)
         x23 = open(replace['X023.BIN'], 'rb').read()
         new = shop_lists_x023(x23, 'S3', rep)
         if new != x23:
@@ -4244,6 +4494,7 @@ def image_all(a):
     for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
         for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK, CART, EMBLEM) + tuple(f_add):
             if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])
+    snow = snow_reserve(dirs, root_files, fixed) if snow_on() else None   # (16 Dec 2026, snow6: filled below, before the files are hashed)
     # the directory table's place: every text bank of the disc (S3's X5 files, both scenarios' banks) ends before
     # DIR_RAML; else the long ones laid out tight and DIR_HIGH; else the cartridge
     texts = {n: p for s in ALL_SCENARIOS for n, p in dirs[s]['files'].items()}
@@ -4295,6 +4546,7 @@ def image_all(a):
     room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
     rename_root(a, replace, rep, None if at == DIR_CART else at, 'all')  # (Rename characters: the names a build gives the cast)
     jp_font_banks(rep, 'all', None, root_files, *[dirs[s]['files'] for s in ALL_SCENARIOS])     # (Japanese English text font: before the files are hashed once each)
+    if snow: snow_ground_files(a, dirs, replace, s3, snow, root_built, rep)    # (the maps final: the twins, the containers, 1ST's table)
     # every file once on the disc: the root's added files and each directory's own under one name each (a name two
     # directories hold with other bytes gets a disc name of its own, its records the directory's name)
     disc, by_hash, rename = dict(root_files), {}, {}
@@ -4576,7 +4828,7 @@ def main():
         # unless BANKS_RELAX=0), not packed: no function kept as the original's code (OPEN_ISSUES O17)
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink_modules.py'), 'build', '1ST',
                '--packed', os.path.join(BANKS, NEWOUT, 'modules'), '--out', out] + (['--relax'] if relax_on() else [])
-        ss_ext = spell_slots_ext(OPT_FLAGS)       # (5 Dec 2026) the spell slots' reservation, as `relink` keeps it
+        ss_ext = first_hole(OPT_FLAGS)            # (5 Dec 2026) the spell slots' reservation, as `relink` keeps it (and the snow table's)
         if ss_ext: cmd += ['--hole', f'1ST:{ss_ext[0]:#x}:{ss_ext[1]}:zero']
         clear_stamp(out)                          # (16 Nov 2026: stamped as the other stages; `image` checks it when it
         if dataonly.on():                         # (data-only) the packed 1ST as the relinked one, the record's map and manifest

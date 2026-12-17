@@ -47,7 +47,7 @@ SAVE_TARGETS = {
     'external': wording.Record('save_target.external.', ('name', 'text'), {'bytes': 524288, 'estimate': True}),
 }
 FILE_CATEGORIES = wording.names('file_category.', ('text', 'names', 'tables', 'portraits', 'art', 'sprites', 'models', 'music', 'sounds', 'maps'))
-FILE_ACTIONS = ('replaces', 'adds')
+FILE_ACTIONS = ('replaces', 'adds', 'changes')    # (16 Dec 2026) changes: a table's override rows (tables only: table_changes_problems)
 CODE_EXT = {'.exe', '.dll', '.com', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.wsf', '.js', '.mjs', '.jse', '.py', '.pyw',
             '.pyc', '.sh', '.bash', '.jar', '.msi', '.scr', '.lnk', '.c', '.h', '.cpp', '.s', '.asm', '.so', '.dylib', '.app',
             '.apk', '.cs', '.rb', '.pl', '.lua'}
@@ -59,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'unlocked', 'hidden', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'with_mods', 'starts_off', 'pc_only'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'preset_of', 'text_choice', 'with_extension', 'cart_only', 'cart_safe_without', 'cart_in', 'with_mods', 'starts_off', 'pc_only'}
 LINKS = SLOTS + ('patch', 'jp-original')      # what a mod's (or a choice's) needs_linked can name: a disc, the translation patch folder, or an original Japanese disc (jpfont.find_japanese_disc, 10 Dec 2026)
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (14 Dec 2026, round 102 SH4) what a Builder setting can give an Extension's auto rule ("given"): on whenever the setting is given
@@ -673,6 +673,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('cart_only: true or false, on a mod ("4MB only": it works only with the 4 MB RAM cartridge, and does nothing without one)')
     if 'cart_safe_without' in m and (not is_mod or not isinstance(m['cart_safe_without'], bool) or not m.get('cart_only')):
         e.append('cart_safe_without: true or false, on a cart_only mod (6 Dec 2026: it only does nothing without the cartridge, so the plan warns; without this a cart_only mod is refused on the no-cartridge target)')
+    if 'cart_in' in m and (not is_mod or not isinstance(m['cart_in'], list) or not all(isinstance(t, str) and ID_RE.fullmatch(t) for t in m['cart_in'])):
+        e.append('cart_in: a list of template ids, on a mod (17 Dec 2026: the templates whose Saturn build has its code in the cartridge code block, so there it brings CART_CODE and needs the 4 MB cartridge)')
     if 'pc_only' in m and (not is_mod or not isinstance(m['pc_only'], bool)):
         e.append('pc_only: true or false, on a mod (16 Dec 2026, BT1: offered on the PC\'s cards only; a Saturn plan lists it as unavailable with its reason, item.<id>.pc_only_why)')
     if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
@@ -724,7 +726,9 @@ def check_files(m, base, mod_dir):
             e.append(f"! files: {p}: mods can't contain code ({ext})"); continue
         if f.get('category') not in FILE_CATEGORIES:
             e.append(f"files: {p}: category is one of {', '.join(FILE_CATEGORIES)}")
-        if f.get('action', 'replaces') not in FILE_ACTIONS: e.append(f'files: {p}: action is replaces or adds')
+        if f.get('action', 'replaces') not in FILE_ACTIONS: e.append(f'files: {p}: action is replaces, adds or changes')
+        elif f.get('action') == 'changes':
+            e += [f'files: {p}: {x}' for x in table_changes_problems(f, parts, os.path.join(base, *parts) if base else None)]
         if not isinstance(f.get('what'), str) or not f['what'].strip():
             e.append(f'files: {p}: "what" says in plain words what it replaces or adds')
         for k in f:
@@ -740,6 +744,21 @@ def check_files(m, base, mod_dir):
                     rel = os.path.relpath(os.path.join(d, n), base).replace(os.sep, '/')
                     e.append(f"! the mod's folder holds {rel}: mods can't contain code")
     return e
+
+
+def table_changes_problems(f, parts, full=None):
+    """(16 Dec 2026, the data editor's edit sets: docs/BUILDER_MODS.md) a file with the action "changes": override rows for
+    one merged table (columns sf3sync_id, the columns it changes, note), in tables/<table>.csv; FULL (a player's mod's file)
+    has its columns checked by tools/data/merge.py override_problems, the rules the merge applies them by"""
+    if f.get('category') != 'tables': return ['the action changes is for tables only']
+    if len(parts) != 2 or parts[0] != 'tables' or not parts[1].endswith('.csv'): return ['a table\'s changes are tables/<table>.csv']
+    d = app_paths.repo_path('tools', 'data')
+    if not full or not os.path.isfile(full) or not d or not os.path.isfile(os.path.join(d, 'merge.py')): return []
+    if d not in sys.path: sys.path.insert(0, d)
+    import csv, merge                           # (only for a mod with changes: merge imports every table's module)
+    try: head = next(csv.reader(open(full, encoding='utf-8-sig', newline='')), [])
+    except (OSError, UnicodeDecodeError) as ex: return [f'could not be read ({ex})']
+    return merge.override_problems(parts[1][:-4], head)
 
 
 def normalise(m, fpath, user=False):
@@ -897,11 +916,23 @@ def config_start_switches(cat, on, config_values=None):
     return out
 
 
-def build_switches(cat, template, on, settings=None, config_values=None):
+def build_switches(cat, template, on, settings=None, config_values=None, cart=()):
     """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches(), soundtrack_switches(), off_switches(), and
-    the Config rows' starting values (config_start_switches; CONFIG_VALUES the selection's `config_values`)"""
+    the Config rows' starting values (config_start_switches; CONFIG_VALUES the selection's `config_values`). CART: the items whose code the
+    plan puts in the cartridge code block (cart_in_items): CART_CODE with any"""
     return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(guest_switches(cat, on)) | set(soundtrack_switches(on))
-                  | set(off_switches(cat, template, on)) | set(config_start_switches(cat, on, config_values)))
+                  | set(off_switches(cat, template, on)) | set(config_start_switches(cat, on, config_values)) | ({'CART_CODE'} if cart else set()))
+
+
+def cart_in_items(cat, template, on, env=None):
+    """(17 Dec 2026, snow7) the items ON whose code TEMPLATE's Saturn build has in the cartridge code block: an item's "cart_in" names the
+    templates (base_template ids) whose modules have no room for its code (Changing Weather in the Definitive: the lead's G1 A, under the
+    owner's 10 Dec rule that a Tweak's code goes into the cartridge code block when its module is full; decomp/include/weather.h WX_CART).
+    There the item brings CART_CODE and needs the 4 MB cartridge as the cartridge-only items do. A PC plan (env 'platform' not 'saturn':
+    the PC has no cartridge code) has none"""
+    if (env or {}).get('platform') != 'saturn': return []
+    b = base_template(template)
+    return [i for i in on if b in (cat.items[i].get('cart_in') or ())]
 
 
 def setting_values(m, given, ranges=None):
@@ -1958,11 +1989,12 @@ def plan(cat, sel, env):
             issues.append({'level': 'bad', 'item': x, 'text': wording.t('msg.plan.step_over_the_largest', name=cat.items[x]['name'], n=info['count'],
                                                                          fits=max(t['fits'] for t in info['steps']))})
     step_cart = [cat.items[x]['name'] for x, info in ext_steps.items() if info['cartridge']]     # a cartridge-only step is built (the specials list's 120 / 300 / 512)
-    only_cart = [cat.items[x]['name'] for x in on if cat.items[x].get('cart_only')]          # "4MB only" mods: they work only with the cartridge
+    cart_items = cart_in_items(cat, template, on, env)       # (17 Dec 2026) the items whose code this template has in the cartridge code block
+    only_cart = [cat.items[x]['name'] for x in on if cat.items[x].get('cart_only') or x in cart_items]          # "4MB only" mods: they work only with the cartridge
     # (6 Dec 2026, round 93) a cart-only item refused on the no-cartridge target ('bad': it would break, or leave the engine reading a
     # cartridge that is not there), except the ones that only do nothing without it (cart_safe_without: the read cache, a warning)
     cart_break = [cat.items[x]['name'] for x in on if cat.items[x].get('cart_only') and not cat.items[x].get('cart_safe_without')
-                  or (set(cat.items[x].get('switches') or []) & CART_USER_SWITCHES and not cat.items[x].get('cart_safe_without'))]
+                  or (set(cat.items[x].get('switches') or []) & CART_USER_SWITCHES and not cat.items[x].get('cart_safe_without')) or x in cart_items]
     cart_warn = [n for n in only_cart if n not in cart_break]
     if cart_break and target == 'none':
         issues.append({'level': 'bad', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
@@ -2021,7 +2053,7 @@ def plan(cat, sel, env):
             issues.append({'level': 'warn', 'item': 'storage-extension' if kept else 'unified-save',
                            'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
                            'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
-    opts_on = build_switches(cat, template, on, settings, sel.get('config_values'))
+    opts_on = build_switches(cat, template, on, settings, sel.get('config_values'), cart_items)
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
                        'text': wording.t('msg.plan.guest_character_clash', name=cat.items[GUEST_CHARACTERS[g][0]]['name'], mods=_and().join(who))})

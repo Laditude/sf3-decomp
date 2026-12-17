@@ -14,6 +14,8 @@
 #include "spell_slots.h"   /* OPT_SPELL_SLOTS: s1st_ss_slot, s1st_ss_list (the accessor's HELPERs) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: s1st_bs_sparkle (the Temper sparkle's HELPER) */
 #include "sync_emblem.h"   /* OPT_SYNC_EMBLEM: the dong's ring and fade (s1st_sound_pump, emb_rings) */
+#include "weather.h"       /* OPT_CHANGING_WEATHER: the weather byte (s1st_snow_load) */
+#include "snow_ground.h"   /* SNOW_ON_GROUND: a map's snow twin read on a snow day (s1st_snow_load) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -313,7 +315,8 @@ ORIG(0x0601019C) void s1st_main(void)
     s1st_11B54();
     s1st_callbacks_reset();
     s1st_int_func(FN(0x06010EDC));
-    RC_START();                                         /* (rcc2) RAMCART_CACHE: the cartridge code block loaded, the read cache started (cart_map.h) */
+    RC_START();                                         /* (rcc2) RAMCART_CACHE: the cartridge code block loaded, the read cache started (cart_map.h);
+                                                         * (snow7) the block loaded with Changing Weather's code in it (weather.h WX_CART) */
     s1st_load_cb_file(0x19E, 0x25C20000, FN(0x06010180), 0);
     s1st_queue_load(0xB2, 0x25E40000);
     s1st_1252C();
@@ -590,7 +593,7 @@ ORIG(0x06010844) void s1st_display_init(void)
     MEM32(0x060FFDBC) = 0x10000;
     s1st_A2A0(23);
     s1st_13814(-1);
-    s1st_E5EC(0, 8, WIDE_X1, 0xE7, 0x1000, WIDE_CX, 120);     /* 0x13F, 0xA0; OPT_WIDESCREEN_352 0x15F, 0xB0 */
+    s1st_E5EC(WIDE_WIN_X0, 8, WIDE_WIN_X1, 0xE7, 0x1000, WIDE_CX, 120);  /* 0, 0x13F, 0xA0; 352 0x15F, 0xB0; PC -pad, 319 + pad */
     s1st_CCD4(0, 8, WIDE_X1, 0xE7);
     if (WIDE_352)
         MEM16(0x060FFD84) = WIDE_SPAN_MAX - 2;              /* VDP2 W0's end (SGL's register image +0xC4): 638 -> 702 */
@@ -2981,6 +2984,67 @@ __attribute__((noinline, noclone))
 ORIG(0x06018330) void s1st_debug_menu(void)
 {
     dbg_menu_resident();
+}
+#endif
+
+#if SNOW_ON_GROUND
+/* the snow ground (snow_ground.h; the owner's SNW1 A, SNW2 B, SN1 A, SN2 A, 16 Dec 2026): a map file queued (id, to: 0 a read-ahead, as
+ * s1st_queue_load) by X002's x002_scene_files (1 the prefetch, 2 the load; X007's combat exit too), x002_prefetch_map and the battle
+ * preparation screen's read back. On a snow day (the weather byte's bits 0-1 snow; bit 2, an indoor battle, counts in a battle scene
+ * only) a map the table names for the active bank is read from its bank's container at the twin's sector, the twin's bytes, to the
+ * same place: the snow ground. Else, or with no table (SNOW_TAB_MAGIC not there), the map's own file, as before.
+ * The container is one file for many twins, and 1ST's load slots keep a file's stream by its id: a read-ahead with sectors left is
+ * taken by the next read of that id, whatever its offset (s1st_load_cb). So before a twin's read the container's slot is forgotten
+ * (closed, as the banks layer's slots_forget does, after the queued reads are done) when its stream may be another twin's (+16). In
+ * sl_cmd0E's dead tail (the sound library's command 0x0E, never called on S3: slot 0x06018158-0x06018230, 216 bytes, its C about
+ * 70); a helper longer than its room goes to a free part with a jump here (hybrid.py --pack, the relink) */
+HELPER(0x060181C0)
+__attribute__((noinline, noclone, optimize("no-tree-switch-conversion", "no-jump-tables")))
+ORIG(0x060181C0) s32 s1st_snow_load(s32 id, u32 to)
+{
+    u8 *t = (u8 *)SNOW_TAB_AT, *e;
+    u32 w = WX_BYTE, b, c, n, s, k, v, slot, h, busy;
+    if ((w & 3) == WX_SNOW && (!(w & 4) || !MEMS16(MEM32(0x06030260) + MEMS16(MEM32(0x0602A054) + 16) * 16 + 4)) &&
+        MEM32(t) == SNOW_TAB_MAGIC) {
+        b = OPT_SCENARIO_BANKS && BANK_LAYER_READY ? BANK_ACTIVE & 3 : BANK_S3;
+        c = MEM16(t + 4 + 2 * b);
+        for (e = t + SNOW_TAB_HEAD, k = 0; k < b; k++)     /* past the banks before this one */
+            e += SNOW_TAB_ENTRY * t[12 + k];
+        for (n = c ? t[12 + b] : 0; n; n--, e += SNOW_TAB_ENTRY) {
+            if (MEM16(e) != (u32)id)
+                continue;
+            v = (u32)MEM16(e + 2) << 16 | MEM16(e + 4);    /* the first sector << 19 | the bytes */
+            s = (v >> 19) + 1;
+            if (MEM32(t + 16) != (c << 16 | s)) {
+                for (k = 0; k <= 15; k++)
+                    if (MEM32(LOAD_REC(k) + 24) && MEM32(LOAD_REC(k)) == c)
+                        s1st_load_wait();
+                busy = LOAD_BUSY;
+                LOAD_BUSY = 1;
+                for (k = 0; k <= 7; k++) {
+                    slot = LOAD_SLOTS(k);
+                    if (MEM32(slot) != c)
+                        continue;
+                    h = MEM32(slot + 8);
+                    if (h) {
+                        gfs_1A344(h);
+                        gfs_close(h);
+                    }
+                    MEM32(slot + 8) = 0;
+                    MEM32(slot + 4) = 0;
+                    MEM32(slot) = 0;
+                }
+#if OPT_RAMCART_CACHE
+                if (RC_READY())
+                    CART_CALL(rc_vdrop, void, (s32))(c);    /* (the cache's virtual read-ahead of the container) */
+#endif
+                LOAD_BUSY = busy;
+                MEM32(t + 16) = c << 16 | s;
+            }
+            return s1st_load_cb(c, to, (s - 1) * 0x800, v & 0x7FFFF, 0, 0);
+        }
+    }
+    return s1st_queue_load(id, to);
 }
 #endif
 

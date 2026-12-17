@@ -83,6 +83,10 @@ SCENE_RE = {'S1': re.compile(r'^(_S[%s][0-9A-F]{4}|_S1\w+)\.' % TYPES), 'S2': re
 S3_SCENE = re.compile(r'^(X1\w*\.BIN|X5\w*\.BIN|\w+\.CHR|\w+\.MPD)$')
 TAIL = re.compile(r'^(X\dPC\w*\.BIN|X\dST\w*\.BIN|EFFECT\.BIN|MGCIRCLE\.BIN)$')
 CORE2 = re.compile(r'^(CB[FPW]\d+\.CHP|ENEMY\w*\.CHP|ITEM_CG\.DAT)$')
+# (16 Dec 2026, snow6) S3's snow twins (banks_build.SNOW3, Changing Weather's snow ground): an added file of S3's own, placed right
+# after the last of the base's .MPD files (plan), so a snow day's map read seeks within S3's zone as the map's own read does.
+# (S1's and S2's containers, _SMFFFF / _2MFFFF, are scene files of type M and sort at the end of their scenario's M block.)
+SNOW3 = '_SNOW3.BIN'
 
 
 def role_of(name, base):
@@ -93,6 +97,7 @@ def role_of(name, base):
         if S3_SCENE.match(n) and n != 'FIELD.MPD': return 'S3', None
         return ('core2' if CORE2.match(n) else 'core'), None
     if PORT_CORE.match(n): return 'pcore', None
+    if n == SNOW3: return 'S3', None
     for g, rx in SCENE_RE.items():
         if rx.match(n): return g, None
     return 'rest', None
@@ -185,6 +190,10 @@ def plan(entries, scenarios, order=None):
     first = min((e.base for e in entries if e.base is not None and '1ST.BIN' in [n.upper() for n in e.names]), default=0)
     for e in entries:
         if e.base is not None and e.base < first: e.role = 'pre'
+    mpd = max((e.base for e in entries if e.base is not None and any(n.upper().split(';')[0].endswith('.MPD') for n in e.names)),
+              default=None)
+    for e in entries:                            # S3's snow twins: right after the base's last map (SNOW3)
+        if e.base is None and e.role == 'S3' and mpd is not None: e.key = (mpd, '\uffff')
     order = order or DEFAULT_ORDER
     if 'S2near' not in order:
         for e in entries:

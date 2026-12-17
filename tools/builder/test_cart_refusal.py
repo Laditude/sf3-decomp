@@ -47,6 +47,29 @@ assert len(s) == 1 and s[0]['level'] == 'bad' and s[0]['text'] in p['reasons'], 
 p = plan(['extended-specials'], 'none', {'extended-specials': {'step': '75'}})
 assert not issues(p, TECH_STEP)
 
+# (17 Dec 2026, snow7) an item whose code a template has in the cartridge code block (cart_in: Changing Weather in the Definitive and its
+# Enhanced preset, the lead's G1 A): there, on the Saturn, it brings CART_CODE and is refused with no cartridge; the Base edition and the
+# standalones keep its code in their modules (no CART_CODE, nothing about the cartridge); a PC plan never brings it
+def plan_t(template, enabled, target=None, platform='saturn'):
+    sel = {'template': template, 'enabled': list(enabled)}
+    if target: sel['target'] = target
+    return catalog.plan(cat, sel, dict(env, platform=platform) if platform else env)
+for item in ('changing-weather', 'select-weather'):
+    assert cat.items[item]['cart_in'] == ['definitive'], item
+    for t in ('definitive', 'enhanced'):
+        p = plan_t(t, [item], 'none')
+        b = issues(p, TECH_BAD)
+        assert item in p['on'] and 'CART_CODE' in p['switches'], (t, item, p['switches'])
+        assert len(b) == 1 and b[0]['fix'] == {'target': 'cart'} and cat.items[item]['name'] in b[0]['text'] and not p['can_build'], (t, item, p['issues'])
+        p = plan_t(t, [item], 'cart')
+        assert 'CART_CODE' in p['switches'] and not issues(p, TECH_BAD), (t, item)
+        p = plan_t(t, [item], 'none', None)          # (a plan with no platform: the PC's pcapp) no cartridge code
+        assert 'CART_CODE' not in p['switches'] and not issues(p, TECH_BAD), (t, item)
+    for t in ('base-edition', 'definitive-s1', 'definitive-s2', 'definitive-s3'):
+        p = plan_t(t, [item], 'none')
+        if item not in p['on']: continue           # (a standalone the catalog still lists as planned)
+        assert 'CART_CODE' not in p['switches'] and not issues(p, TECH_BAD) and not issues(p, TECH_WARN), (t, item, p['switches'])
+
 # nothing cartridge-only on: nothing about the cartridge
 p = plan([], 'none')
 assert not (issues(p, TECH_BAD) or issues(p, TECH_WARN) or issues(p, TECH_STEP))

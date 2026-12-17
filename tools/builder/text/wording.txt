@@ -1,3 +1,4 @@
+editset.table.items	Items
 emulator.kronos.name	Kronos
 emulator.kronos.note	Untested: the form comes from Kronos's Yabause lineage (-i image, -a start at once); its own documentation lists no command line. If it only opens its window, load the .cue from its menu.
 emulator.mednafen.name	Mednafen
@@ -541,7 +542,7 @@ item.cart-code-test.changes	A test function runs from the 4 MB RAM cartridge at 
 item.cart-code-test.description	For developers. The build puts a small block of new code on the disc; the game loads it into the 4 MB RAM cartridge when it starts, and at the end of every turn in battle it runs a test function from the cartridge and from the console's own memory, times both and notes the results where a test can read them. The game plays exactly as without it, only the end of a turn takes a little longer.\n\nNeeds the 4 MB RAM cartridge: without it the test does nothing. Not tested on a real Saturn.
 item.cart-code-test.name	Cartridge code test (developer)
 item.cart-code-test.summary	A developer test: new code is loaded into the 4 MB RAM cartridge and called at the end of every turn in battle. Nothing in the game changes.
-item.changing-weather.description	After every battle you finish, the weather is rolled again: clear 70 %, rain 10 %, storm 10 %, snow 10 %. It stays the same until the next battle ends, and it is kept in your save.\n\nWhat it does in a battle (indoor battles are left out: the caves, ruins, shrines, prison, train hold and so on of the first-person camera's list):\n- The battle map and the combat scenes are tinted: rain a dim grey-blue, a storm darker still, snow a cold bright white. In snow the combat snowfall also runs on every map (the original has it on four).\n- Rain: every unit resists Fire 15 % more and Spark and Ice 10 % less. Storm: every unit resists Fire and Ice 15 % less. Both sides, spells and specials alike.\n- Snow: Snow Freeze's check is on, as if that Tweak were chosen, on cells with snow textures only.\n\nNot in yet: leaving a settlement does not roll the weather, towns and the world map show nothing, and rooms are not tinted. The engine has no rain or storm particle effect; the tint stands in for it.\n\nA Tweak: off by default.
+item.changing-weather.description	After every battle you finish, the weather is rolled again: clear 70 %, rain 10 %, storm 10 %, snow 10 %. It stays the same until the next battle ends, and it is kept in your save.\n\nWhat it does in a battle (indoor battles are left out: the caves, ruins, shrines, prison, train hold and so on of the first-person camera's list):\n- The battle map and the combat scenes are tinted: rain a dim grey-blue, a storm darker still, snow a cold bright white. In snow the combat snowfall also runs on every map (the original has it on four).\n- Rain: every unit resists Fire 15 % more and Spark and Ice 10 % less. Storm: every unit resists Fire and Ice 15 % less. Both sides, spells and specials alike.\n- Snow: Snow Freeze's check is on, as if that Tweak were chosen. In the all-in-one editions it counts every cell whose ground is at least half snow; in the Standalones, only the snow and ice cells of Scenario 3's snowy battle maps.\n\nSnow on the ground, in the all-in-one editions only (Definitive, Enhanced and Base Edition): on a snow day the outdoor maps of Scenarios 1, 2 and 3 show snow on their ground: battle maps, towns and the field. The snow versions are made from your discs when you build. Ground textures that are at least half green grass stay without snow, and the two volcano maps have none. The Standalones have no snow on the ground.\n\nThe 4 MB RAM cartridge: the Definitive Edition and the Enhanced Edition need it for Changing Weather. Their other changes leave no room in the console's memory for its code, so the game loads that code into the cartridge. The Base Edition and the Standalones need no cartridge for it.\n\nNot in yet: leaving a settlement does not roll the weather, towns show only the snow on the ground, the world map and the Premium Disc's maps show nothing, and rooms are not tinted. The engine has no rain or storm particle effect; the tint stands in for it.\n\nA Tweak: off by default.
 item.changing-weather.name	Changing Weather
 item.changing-weather.summary	The weather changes after each battle: tints combat scenes and shifts fire, ice and spark resistances.
 item.chapter-death.description	A recruited member who falls stays in the force but can't be deployed (greyed-out portrait) until their force's next chapter starts; churches find no dead members to raise.\n\nA chapter starts at the game's chapter title scene and its save prompt; the fallen of that force come back at full HP. In Synchronology only the force whose chapter it is gets its members back.\n\nGuests don't count, only recruited members.\n\nWhen a key character falls (the battle is lost), a game over screen replaces the original's church restart and takes you to load your last save.\n\nNeeds one bit per character in the save; the builder shows the save and RAM change.
@@ -632,7 +633,7 @@ item.death-fade.setting.style.help	Fade is the original. Gibs bursts the defeate
 item.death-fade.setting.style.label	Style
 item.death-fade.summary	How the defeated leave a combat scene: the original fade, or bursting into pieces at the killing blow.
 item.debug-menu.changes	Opens the debug menu with the options button\nScn, Flg, Prm, Itm, Sav, Lod, Snd, 12P, Cfg
-item.debug-menu.description	The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old "Enable debug mode" item.\n\nIts nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).\n\nThe menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks.\n\nAdds a Debug Hotkeys page to the options (fourth page, with L and R) with one On / Off row for each hotkey: Instant Win (Z), Instant Defeat (Y), Kill Target (X), Kill Active Unit (Start), Walk Through Walls (Z), Control Enemies (pad 2 Start in a combat scene), the debug menu's button, the pause (X + Y + Z), the animation cut (R in a combat scene) and the cutscene skip (R on, L off). A Debug Hotkeys row on the second page turns every hotkey off at once. Each save keeps its own settings, all On at first. The three single buttons Z, Y and X act only when held alone for a moment (about eight frames), so pressing X + Y + Z together never fires one of them on the way. Needs Retail debug mode.
+item.debug-menu.description	The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old "Enable debug mode" item.\n\nIts nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).\n\nThe menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks.\n\nAdds a Debug Hotkeys page to the options (fourth page, with L and R) with one On / Off row for each hotkey: Instant Win (Z), Instant Defeat (Y), Kill Target (X), Kill Active Unit (Start), Walk Through Walls (Z), Control Enemies (pad 2 Start in a combat scene), the debug menu's button, the pause (X + Y + Z), the animation cut (R in a combat scene) and the cutscene skip (R on, L off). A Debug Hotkeys row at the top of that page turns every hotkey off at once. Each save keeps its own settings, all On at first. The three single buttons Z, Y and X act only when held alone for a moment (about eight frames), so pressing X + Y + Z together never fires one of them on the way. Needs Retail debug mode.
 item.debug-menu.name	Debug menu
 item.debug-menu.summary	The developers' debug menu, opened from the options button. For modders and testers, not for playing.
 item.definitive-pd.changes	Premium Disc's campaign on the rebuilt engine\nThe fixes and improvements you choose
@@ -1381,7 +1382,7 @@ item.scene-reread-skip.changes	The leader's field sprites are not read again at 
 item.scene-reread-skip.description	Every time you go through a door or onto another map, the game reads the leader's field sprites (about 85 KB, 40 to 45 sectors) from the disc again before the picture comes back, although the memory they go to often still holds them from the last place. With this, the game keeps a note of which file it last read there and a checksum of a sample of the bytes (the start of the file and one longword in 16, taken when the read finished); the next time it is asked for the same file it checks the note and the sample, that nothing else is queued for that memory and that nothing has been read over it since, and if all agree it does not read the file and goes on as if it had. If anything differs, or anything is in doubt, the file is read as before.\n\nNothing you see changes except a shorter black screen at the scene changes where the sprites were still there (a little under half of them in Scenario 1 play, more in Scenario 3). Songs start at the same points, and the changed timing can make random outcomes differ. It needs no cartridge; it works beside the RAM cartridge cache, and with that on the check comes first.
 item.scene-reread-skip.name	Faster scene changes
 item.scene-reread-skip.summary	Going through a door or onto another map reads the leader's sprites from the disc again only when the memory no longer holds them: a shorter black screen.
-item.select-weather.description	Manually select the active weather conditions. May require a change of scene for the new weather to take effect.
+item.select-weather.description	Manually select the active weather conditions. May require a change of scene for the new weather to take effect. The Definitive Edition and the Enhanced Edition need the 4 MB RAM cartridge for it, as for Changing Weather: its code runs from the cartridge there.
 item.select-weather.name	Select Weather
 item.select-weather.setting.weather.choice.clear	Clear
 item.select-weather.setting.weather.choice.off	Off
@@ -1436,7 +1437,7 @@ item.snd-slot-lru-fix.description	A new note was given the lowest-numbered free 
 item.snd-slot-lru-fix.name	Sound driver: note slots
 item.snd-slot-lru-fix.summary	A new note takes the free slot released longest ago, so a note that just ended keeps its fading tail (the clicks in busy songs).
 item.snow-freeze.changes	A non-flying unit on a snow-textured cell gets frozen feet from a Freeze or other ice spell, or an ice special, that hits it (S3)
-item.snow-freeze.description	An ice spell or ice special always freezes the feet of a non-flying unit standing on snow or ice, so it can't move on its next turn. Only some of Scenario 3's battle maps have such cells.\n\nSnow cells are battle-map cells whose ground texture is snow or ice: in Scenario 3 Outside Bowlet Cabin (including its pale-blue ice patches), Bowlet Mountain Pass, Remotest Gate, Bulzome Temple Shrines and the Frozen Sea (its teal ice and ice blocks). Only the ground texture counts: Changing Weather's snow does not widen it, and no map of Scenario 1, Scenario 2 or the Premium Disc has snow. The list of textures is data/snow_textures.csv.\n\nIce damage spells are those of the ice element (Freeze at every level, Blizzard, Blizzard Breath, Wendigo, Proserpina and the two Bubble Breaths); Ice Prison already freezes every target and is unchanged. Ice specials are the fixed-damage specials of the ice element; those that already freeze (Cold, Ice Breaker, Flash Gazer, Midas Strike, Stone Circle) do so on any ground and are unchanged. A target that is already frozen, is knocked out by the hit, or is a flier (movement types 5 and 6) is left alone. No other status is touched.\n\nA tweak: off by default. Analysis: Work/analysis/weather_and_snow.md.
+item.snow-freeze.description	An ice spell or ice special always freezes the feet of a non-flying unit standing on snow or ice, so it can't move on its next turn. Only some of Scenario 3's battle maps have such cells, unless Changing Weather brings snow (below).\n\nSnow cells are battle-map cells whose ground texture is snow or ice: in Scenario 3 Outside Bowlet Cabin (including its pale-blue ice patches), Bowlet Mountain Pass, Remotest Gate, Bulzome Temple Shrines and the Frozen Sea (its teal ice and ice blocks). Only the ground texture counts. The list of textures is data/snow_textures.csv.\n\nWith Changing Weather in the all-in-one editions, a snow day adds every outdoor battle map of Scenarios 1, 2 and 3 that shows snow on its ground: there a cell counts when its ground texture is at least half snow. The Premium Disc's maps and the Standalones keep the list above.\n\nIce damage spells are those of the ice element (Freeze at every level, Blizzard, Blizzard Breath, Wendigo, Proserpina and the two Bubble Breaths); Ice Prison already freezes every target and is unchanged. Ice specials are the fixed-damage specials of the ice element; those that already freeze (Cold, Ice Breaker, Flash Gazer, Midas Strike, Stone Circle) do so on any ground and are unchanged. A target that is already frozen, is knocked out by the hit, or is a flier (movement types 5 and 6) is left alone. No other status is touched.\n\nA tweak: off by default. Analysis: Work/analysis/weather_and_snow.md.
 item.snow-freeze.name	Snow Freeze
 item.snow-freeze.summary	A non-flying unit standing on snow gets frozen feet when an ice attack hits it.
 item.soft-reset-reload.changes	Start held after a soft reset loads your newest save in every scenario\nWith it off, Scenario 1 goes on to the title after a reset, as on its own disc
@@ -1882,6 +1883,7 @@ msg.build.jp_font_made	Text font: the Japanese English font is made from your {s
 msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
 msg.build.making_the_battle_preparation_screen	Making the battle preparation screen (its views from your Scenario 1 disc).
 msg.build.making_the_bestiary	Making the HQ Bestiary from your disc (its chapters, the screen, the bookcase).
+msg.build.making_the_snow_ground	Making the snow ground from your discs ({discs}): the snow versions of the outdoor maps' ground textures.
 msg.build.making_the_specials_block	Making the specials block (the special attacks past 255 and their names, from your discs).
 msg.build.name_can_t_be_built_into	{name} can't be built into this template yet: this builder only applies the engine switches.
 msg.build.no_room	{parts} has no room for all the code your choices add, so the build stopped.
@@ -1913,8 +1915,12 @@ msg.build.revised_soundtrack_refused	Revised Soundtrack stopped: {why}
 msg.build.shop_lists	Laying out the shop lists of {name}.
 msg.build.shop_lists_failed	The shop lists could not be laid out. The lines above say why.
 msg.build.skill_tree_failed	The Skill Tree's steps could not be read: {why}
+msg.build.snow_ground_cached	The snow ground was made before from these same discs: reused.
+msg.build.snow_ground_failed	The snow ground could not be made from your discs: {reason}
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
+msg.build.table_pass	Writing the item changes of {name}.
+msg.build.table_pass_failed	The item changes of the edit sets could not be written into X002: the log says why.
 msg.build.the_battle_preparation_screen_could_not	The battle preparation screen could not be made. Turn that change off, or tell the developer.
 msg.build.the_battle_preparation_screen_s_file_id	The battle preparation screen's file went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
 msg.build.the_bestiary_could_not_be_made	The HQ Bestiary could not be made. Turn that change off, or tell the developer.
@@ -2054,6 +2060,16 @@ msg.editors.starting_the_editors_this_takes_a	Starting the editors. This takes a
 msg.editors.the_editors_are_running	The editors are running.
 msg.editors.the_name_isn_t_part_of	The {name} isn't part of this copy of the builder.
 msg.editors.the_name_opens_in_its_own	The {name} opens in its own window.
+msg.editset.change_shops	Shops: {count} lists
+msg.editset.change_shops_one	Shops: {count} list
+msg.editset.change_table	{table}: {count} rows
+msg.editset.change_table_one	{table}: {count} row
+msg.editset.description	An edit set made in the data editor: changes to the game's tables (items, shops and the rest), applied after the project's own.
+msg.editset.file_shops	Shops: {count} lists replaced (scenario, shop, the Definitive's item ids)
+msg.editset.file_shops_one	Shops: {count} list replaced (scenario, shop, the Definitive's item ids)
+msg.editset.file_table	{table}: {count} rows changed (override rows)
+msg.editset.file_table_one	{table}: {count} row changed (override rows)
+msg.editset.summary	Your own table edits, made in the data editor.
 msg.job.something_went_wrong_in_the_builder	Something went wrong in the builder: {ex}
 msg.job.stopped	Stopped.
 msg.plan.4_mb_ram_cartridge	4 MB RAM cartridge
@@ -2092,6 +2108,9 @@ msg.plan.disc_files_over_room	{scenario}'s disc would have {files} files, more t
 msg.plan.disc_files_unknown	Shown once the project's files for {scenario} are there.
 msg.plan.disc_files_unknown_disc	Shown once your Scenario 3 disc is linked (Discs tab).
 msg.plan.doesn_t_fit_needs_the_external	doesn't fit: needs the external backup cartridge
+msg.plan.edit_set_list_replaced	Edit sets: {scenario} {list}: {name} replaces the list of {was}
+msg.plan.edit_set_problem	Edit sets: {problem}
+msg.plan.edit_set_value_replaced	Edit sets: {table} {id} {column}: {name} replaces the value of {was}
 msg.plan.emulator_only	Emulator only
 msg.plan.emulator_only_because_because	Emulator only, because: {because}.
 msg.plan.emulator_only_item	{name}: {text}.
@@ -2152,6 +2171,7 @@ msg.plan.runs_on_a_saturn_with_using	Runs on a Saturn with: {using}.
 msg.plan.save_unified	The unified save: {blocks} of the internal memory's 510 blocks.
 msg.plan.saves	Saves
 msg.plan.saves_to	Saves to
+msg.plan.shop_lists_given_problem	Shop lists: {problem}
 msg.plan.shop_lists_missing	the file {path} is not there (the Builder setting shop_inventories names it).
 msg.plan.shop_lists_problem	Your shop inventories workbook: {problem}
 msg.plan.slot_is_the_original_japanese_disc	{slot} is the original Japanese disc and the English translation isn't linked (Discs tab), so it builds in Japanese.
@@ -2690,6 +2710,11 @@ ui.config.row.out_scale.choice.1	Fit (4:3)
 ui.config.row.out_scale.choice.2	Stretch
 ui.config.row.out_scale.help	How the picture fills the window.
 ui.config.row.out_scale.label	Output Scaling
+ui.config.row.pc_shape.choice.0	4:3
+ui.config.row.pc_shape.choice.1	16:9
+ui.config.row.pc_shape.choice.2	21:9
+ui.config.row.pc_shape.help	The picture's shape. A wider shape shows more of the scene at each side; menus and text boxes stay in the middle.
+ui.config.row.pc_shape.label	Screen Shape
 ui.config.row.pd-start-promoted.help	Every character of the Premium Disc starts at the second promotion, level 10.
 ui.config.row.portrait_style.help	Portrait artwork used in menus.
 ui.config.row.preset.help	The preset chosen in the Link step sets every row's default here and the Mods page's ticks.

@@ -1,5 +1,6 @@
 /* X1DREAM.BIN: the scene's own code (the rest is the library's) */
 #include "scene.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): side bars (WIDE_BARS) */
 
 /* tasks drawing one of the file's VDP1 command lists, each with its own list (the title card's stile and "End"
  * mark: lib_town3.c's sc_card_task adds them), so the scene's own code rather than a library block */
@@ -92,6 +93,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   ((s32 (*)())FN1ST(0x06009D0C))(-5, 1);
   ((s32 (*)())FN1ST(0x06009D0C))(-6, 2);
   ((s32 (*)())0x0600A234)(0, 0);
+  WIDE_BARS(1);   /* the PC's widescreen (W2): Gabriel's room, RBG0's 512 x 256 picture (320 wide shown): black side bars */
   s1st_task_add(FN(0x0605E4A8), 0x100);
   for (i = 0; i <= 2; i++) {
     r = s1st_vdp1_slot_find_free();
@@ -185,6 +187,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     s1st_fade_to_black(DM_FADE_A, DM_FADE_B);
     s1st_fade_wait();
     x002_cutscene_end();
+    WIDE_BARS(0);
     return 0;
   }
   if (kind > 2) {                               /* 0x0605FD24 */
@@ -342,6 +345,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     x002_flag_clear(0x10f);
     x002_flag_clear(0x113);
     x002_cutscene_end();
+    WIDE_BARS(0);
     return 0;
   }
 
@@ -819,6 +823,7 @@ leave:                                          /* 0x0605FA78 */
   DM_FILE_LIST(DM_GS[0x102]);
   DM_FILE_WAIT(DM_F_X032B, 0x06088000);
   s1st_fade_wait();
+  WIDE_BARS(0);
   return 0;
 }
 

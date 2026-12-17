@@ -1,6 +1,7 @@
 /* X1EPILOG.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): side bars (WIDE_BARS) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -61,6 +62,7 @@ ORIG(0x0605E594) undefined4 f_0605E594(void)
   s1st_E590(0x53);
   s1st_09D0C(0,0);
   s1st_A234(0,0);
+  WIDE_BARS(1);   /* the PC's widescreen (W2): the epilogue's 320 x 224 pictures (VDP1, file 0x9D): black side bars */
   s1st_task_add(FN(0x0605E52C),0x100);
   s1st_task_add(FN(0x0605E2A4),0);
   x002_cutscene_begin();
@@ -126,6 +128,7 @@ ORIG(0x0605E594) undefined4 f_0605E594(void)
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
   s1st_09D0C(0,4);
   s1st_CB28(1,0);
+  WIDE_BARS(0);
   return 0;
 }
 

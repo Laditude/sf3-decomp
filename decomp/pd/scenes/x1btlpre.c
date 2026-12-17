@@ -1,6 +1,7 @@
 /* X1BTLPRE.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): side bars (WIDE_BARS) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -470,6 +471,7 @@ ORIG(0x0605E45C) undefined4 f_0605E45C(void)
   s1st_09D0C(-5,1);
   s1st_09D0C(-6,2);
   s1st_A234(0,0);
+  WIDE_BARS(1);   /* the PC's widescreen (W2): RBG0's 512 x 256 picture and a 320 x 224 VDP1 picture (file 0xB4): black side bars */
   s1st_task_add(FN(0x0605E2F0),0x100);
   (*(volatile u32 *)0x06062398) = s1st_vdp1_slot_find_free();
   iVar5 = s1st_vdp1_slot_alloc((*(volatile u32 *)0x06062398),0x140,0xe0,1,0,0x20);
@@ -556,6 +558,7 @@ ORIG(0x0605E45C) undefined4 f_0605E45C(void)
   if (a5 != 0) {
     x002_flag_set(0x15b);
   }
+  WIDE_BARS(0);
   return 0;
 }
 

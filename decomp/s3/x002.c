@@ -32,8 +32,10 @@
 #include "bestiary_trackers.h"  /* the Bestiary Trackers' counters (bt_clear in a new game) */
 #endif
 #include "first_person.h"       /* fp_kind: the project's indoor battles (wx_set) */
+#include "widescreen.h"         /* the PC's widescreen (W2): the side bars cleared between scenes, set for the title picture */
 #define WX_DEFINE_SET 1
 #include "weather.h"            /* OPT_CHANGING_WEATHER: the roll and the indoor mark (wx_set) */
+#include "snow_ground.h"        /* SNOW_ON_GROUND: the scene's map through 1ST's s1st_snow_load (x002_scene_files 1 and 2, x002_prefetch_map) */
 #include "blacksmith.h"         /* OPT_BLACKSMITH: the Temper mark (x002_recompute) */
 #include "spell_slots.h"        /* OPT_SPELL_SLOTS: the accessory spell (slot 5) of x002_recompute */
 #include "cart_map.h"           /* OPT_CART_CODE: the cartridge code block loaded (x002_main) */
@@ -1356,6 +1358,12 @@ ORIG(0x0602C6EC) void x002_scene_cache_clear(void)
 #define PREFETCHED  (*(s32 *)0x0603665C)
 
 #define s1st_queue_load  CALLF(FN1ST(0x060124BC), void, (s32, u32))   /* a file queued (id, address; 0 its own) */
+#if SNOW_ON_GROUND
+/* (snow_ground.h) the scene's map: 1ST's s1st_snow_load (SNOW_AT_LOAD), its snow twin on a snow day, else the map as queued */
+#define s1st_map_load    CALLF(FN1ST(0x060181C0), void, (s32, u32))
+#else
+#define s1st_map_load    s1st_queue_load
+#endif
 #define s1st_load_flush  CALLF(FN1ST(0x06011F7C), void, (void))
 #define s1st_load_wait   CALLF(FN1ST(0x060120D8), void, (void))
 #define s1st_sound_pump  CALLF(FN1ST(0x0601293C), void, (void))
@@ -1454,9 +1462,9 @@ ORIG(0x0602CE78) s32 x002_scene_files(s32 mode)
         x002_flag_set_stub(0x107);
         PREFETCHED = scene;
     } else if (mode == 1) {
-        s1st_queue_load(*(s16 *)(row + 10), 0);
+        s1st_map_load(*(s16 *)(row + 10), 0);
     } else if (mode == 2) {
-        s1st_queue_load(*(s16 *)(row + 10), 0x00290000);
+        s1st_map_load(*(s16 *)(row + 10), 0x00290000);
     } else if (mode == 3) {
         if (*(s16 *)(row + 2) != LOADED_X1) {
             s1st_queue_load(*(s16 *)(row + 2), 0x0605E000);
@@ -1486,7 +1494,7 @@ ORIG(0x0602CE78) s32 x002_scene_files(s32 mode)
 /* export 4: the scene's map and file 0xE5 prefetched */
 ORIG(0x0602D02C) void x002_prefetch_map(void)
 {
-    s1st_queue_load(*(s16 *)(SCENE_ROW + 10), 0);
+    s1st_map_load(*(s16 *)(SCENE_ROW + 10), 0);
     s1st_queue_load(0xE5, 0);
 }
 
@@ -1591,6 +1599,7 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
     }
     *(s32 *)0x06036654 = 1;
     *(u8 *)0x060214D0 = 0;
+    WIDE_BARS(1);           /* (W2, the PC) LOGO.SPR, the title's 320 x 224 picture: black side bars (off at x002_main's next scene) */
     s1st_load_file(0x191, 0x25C30000);
     s1st_task_add(0x0602D1A8, 0x100);
     s1st_sound(39);
@@ -2083,6 +2092,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         entry = *(s16 *)(GS + 18);
         x002_scene_files(0);
         s1st_fade_wait();
+        WIDE_BARS(0);                               /* (W2, the PC) the screen is black: no side bars from the scene that ran */
         s1st_task_off();
         s1st_callbacks_reset();
         /* (OPT_SYNC_EMBLEM, sync_emblem.h) a move into another bank in the Synchronology's mode: the emblem of the force

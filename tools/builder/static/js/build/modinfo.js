@@ -7,7 +7,7 @@
 import { h, clear, icon, badgeFor, pref } from '../dom.js';
 import { store } from '../store.js';
 import { settingsForm } from './options.js';
-import { withTip, issuesFor, statusOf, techOf } from './common.js';
+import { withTip, issuesFor, statusOf, techOf, itemText } from './common.js';
 import { t } from '../wording.js';
 
 const SRC_CLASS = { 'SF3Sync': 'sf', 'Premium Disc': 'pd', 'Translation patcher': 'tp' };
@@ -75,7 +75,7 @@ function dependencyRows(m) {
   }
   const away = store.why(m.id);
   if (away) rows.push({ type: t('ui.modinfo.not_available'), ok: false, what: away, plain: away, tech: `plan.unavailable[${m.id}]` });
-  if (m.built_in) rows.push({ type: t('ui.common.built_in'), ok: true, what: t('ui.modinfo.the_rebuilt_engine_already_does_this'), plain: m.notes || t('ui.modinfo.nothing_to_apply_it_stays_on'), tech: 'built_in: true' });
+  if (m.built_in) rows.push({ type: t('ui.common.built_in'), ok: true, what: t('ui.modinfo.the_rebuilt_engine_already_does_this'), plain: itemText(m, 'notes') || t('ui.modinfo.nothing_to_apply_it_stays_on'), tech: 'built_in: true' });
   for (const x of issuesFor(m.id)) {
     if (x.other) continue;          // a requirement or conflict: shown above with its live state
     rows.push({ type: x.level === 'bad' ? t('ui.common.problem') : x.level === 'warn' ? t('ui.common.warning') : t('ui.modinfo.note'), ok: x.level === 'bad' ? false : x.level === 'warn' ? 'warn' : null,
@@ -129,10 +129,10 @@ function modView(m) {
     // (10 Dec 2026, notes row 8) the Options come first, at the top of the box
     (m.settings || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.options')), settingsForm(m)] : null,
     h('h4', { class: 'gold' }, t('ui.modinfo.description')),
-    m.summary ? h('p', { class: 'lead' }, m.summary) : null,
-    paragraphs(m.description),
-    m.notes && !m.built_in ? h('div', { class: 'callout info' }, icon('info'), h('div', null, m.notes)) : null,
-    (m.changes || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.what_it_changes')), h('ul', { class: 'plain' }, m.changes.map(c => h('li', null, c)))] : null,
+    itemText(m, 'summary') ? h('p', { class: 'lead' }, itemText(m, 'summary')) : null,
+    paragraphs(itemText(m, 'description')),
+    itemText(m, 'notes') && !m.built_in ? h('div', { class: 'callout info' }, icon('info'), h('div', null, itemText(m, 'notes'))) : null,
+    (itemText(m, 'changes') || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.what_it_changes')), h('ul', { class: 'plain' }, itemText(m, 'changes').map(c => h('li', null, c)))] : null,
     m.author ? [h('h4', { class: 'gold' }, t('ui.modinfo.authors')), h('p', { class: 'desc' }, [].concat(m.author).join(', '))] : null,
     h('h4', { class: 'gold' }, t('ui.modinfo.section_and_package')), chips(pkg),
     h('h4', { class: 'gold' }, t('ui.modinfo.applies_to')),

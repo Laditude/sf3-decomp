@@ -81,9 +81,11 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items (ids to BANK_ITEM_LAST) in the depot */
 #include "battle_prep.h"
+#include "snow_ground.h"     /* SNOW_ON_GROUND: the map read back as X002 read it (battle_back) */
 #include "wide_classes.h"   /* CLS_REC: the member panel's class name (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE, 1ST's HELPER) */
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 5): SPELL_ICON_TAB, SPELL_NAME_MSG, SPELL_DESC_MSG */
+#include "widescreen.h"    /* the PC's widescreen (W2): the screen at 4:3 with black side bars (WIDE_BARS) */
 
 /* OPT_FIX_LEVEL_LABEL (options.h): the level label reads "L" as the engine's other windows do */
 #if OPT_FIX_LEVEL_LABEL
@@ -1761,6 +1763,7 @@ static s32 front_run(u32 bank, s32 file)       /* 0: no screen (nothing outside 
      * force or nobody in it: no screen */
     if (grid && !force_read()) return 0;
     for (i = 0; i < VREGS_BYTES / 2; i++) saved_regs[i] = VREG(2 * i);
+    WIDE_BARS(1);                       /* (W2, the PC: NBG0's picture, or the back screen, is 320 wide: side bars) */
     if (t->magic == BPREP_MAGIC && file) k = t->bank_pic[bank & 3];
     pic = k < t->n && k < BPREP_PICS_MAX;
     if (pic) {
@@ -1826,6 +1829,7 @@ static s32 front_run(u32 bank, s32 file)       /* 0: no screen (nothing outside 
     if (pic)
         for (i = 0; i < BPREP_PIC_COLOURS; i++) MEM16(BPREP_CRAM + 2 * i) = saved_cram[2][i];
     for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
+    WIDE_BARS(0);
     return 1;
 }
 
@@ -1860,7 +1864,14 @@ static void battle_back(void)
     s1st_load_file(0x1D1, 0x0609D800);
     s1st_load_wait();
     CALLF(X014_SLOT(64), void, (void))();
+#if SNOW_ON_GROUND
+    if (end > ITEM_CG) {                /* (snow_ground.h) the map as X002 read it: its snow twin on a snow day (1ST s1st_snow_load) */
+        CALLF(FN1ST(0x060181C0), s32, (s32, u32))(MEMS16(row + 10), 0x00290000);
+        s1st_load_wait();
+    }
+#else
     if (end > ITEM_CG) s1st_load_file(MEMS16(row + 10), 0x00290000);
+#endif
 }
 
 /* BP8 / BP9: a screen for each of the battle's tables in turn (FR above). A battle with an id above 109 deploys only the

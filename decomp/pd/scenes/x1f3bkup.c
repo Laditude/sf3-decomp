@@ -1,6 +1,7 @@
 /* X1F3BKUP.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "widescreen.h"    /* the PC's widescreen (W2): side bars (WIDE_BARS) */
 #include "wide_classes.h"   /* the tier tests and CLS_REC (the PC's 16-bit classes; wfix, 2 Dec 2026) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
@@ -975,6 +976,7 @@ undefined4 f_0605F1BC(void)
   s1st_09D0C(-5,1);
   s1st_09D0C(-6,2);
   s1st_A234(0,0);
+  WIDE_BARS(1);   /* the PC's widescreen (W2): Gabriel's room, RBG0's 512 x 256 picture (320 wide shown): black side bars (off: x002_main) */
   iVar4 = 0;
   s1st_task_add(FN(0x0605E420),0x100);
   dVar7 = 0x280000;

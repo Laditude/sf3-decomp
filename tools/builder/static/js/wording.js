@@ -26,6 +26,10 @@ let platform = 'saturn';
 // called by platform.js when the choice's platform changes
 export function setWordingPlatform(p) { platform = p; }
 
+// (17 Dec 2026, PC Native) the PC's own text of KEY while the platform is pc, else undefined: for the texts the page takes from the
+// catalog, which holds the builder's (an item's summary, description, notes and lines, an Option's help; common.js itemText)
+export function pcOver(key) { return platform === 'pc' ? OVER[key] : undefined; }
+
 export function t(key, params) {
   const s = platform === 'pc' && OVER[key] !== undefined ? OVER[key] : MAP[key];
   if (s === undefined) {

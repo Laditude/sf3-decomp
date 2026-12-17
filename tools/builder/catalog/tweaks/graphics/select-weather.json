@@ -17,6 +17,9 @@
     "type": "decomp-option",
     "item": "SELECT_WEATHER"
   },
+  "cart_in": [
+    "definitive"
+  ],
   "settings": [
     {
       "id": "weather",

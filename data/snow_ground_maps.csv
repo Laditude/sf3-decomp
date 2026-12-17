@@ -1,0 +1,215 @@
+disc,map,kind,category,plane,reason
+S1,SARA05,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,MUHASI,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,BTL02,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,BTL03,battle,tiles,keep: not shown (tiles everywhere),"outdoor, ground drawn by surface tiles"
+S1,BTL04A,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,HRRAIL,battle,indoor,,on data/first_person_indoor.csv (battles 0x06)
+S1,BTL06,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,POINT,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S1,GDI5,battle,indoor,,"not on the list; by its look: inside a train car (wooden floor between walls, 110 cells)"
+S1,GDI,battle,models,ground,Train Roof: the train cars are models over the moving ground plane; 107 of 587 walkable cells have a tile
+S1,BOCHI,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S1,YAKATA,battle,indoor,,on data/first_person_indoor.csv (battles 0x0C)
+S1,BTL12,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,BTL13,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,TURI01,battle,tiles,keep: mist,"outdoor, ground drawn by surface tiles"
+S1,BTL19,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,BTL17,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,MGMA01,battle,volcano,,volcano map: no snow ground (SNW6 A)
+S1,BTL019,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,FURAIN,battle,indoor,,on data/first_person_indoor.csv (battles 0x14)
+S1,BTL21,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,TOMT00,battle,tiles,keep: cloud,"outdoor, ground drawn by surface tiles"
+S1,CHOU00,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S1,BTL24,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,MY_BTL,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S1,BTL26,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,INKA00,battle,indoor,,on data/first_person_indoor.csv (battles 0x1B)
+S1,Z_AS,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S1,TURI00,battle,tiles,keep: mist,"outdoor, ground drawn by surface tiles"
+S1,ZLV1,battle,indoor,,on data/first_person_indoor.csv (battles 0x1E)
+S1,ZLV2,battle,indoor,,on data/first_person_indoor.csv (battles 0x1F)
+S1,ZLV3,battle,indoor,,on data/first_person_indoor.csv (battles 0x20)
+S1,ZLV4,battle,indoor,,on data/first_person_indoor.csv (battles 0x21)
+S1,SHIEF1,battle,indoor,,"not on the list; by its look: front 4 scene: the enemy commander's rooms (stone floor, walls)"
+S1,HRNAKA,battle,indoor,,not on the list; by its look: front 4 scene: the railhead building's rooms (wooden floors)
+S1,SHIEF2,battle,indoor,,not on the list; by its look: front 4 scene: a dark hall
+S1,SHIEF3,battle,indoor,,not on the list; by its look: front 4 scene: a cave and rooms
+S1,SHIEF4,battle,indoor,,not on the list; by its look: front 4 scene: rooms
+S1,SHIEF5,battle,indoor,,not on the list; by its look: front 4 scene: a cave
+S1,ZOKU00,battle,indoor,,not on the list; by its look: front 4 scene: corridors on black
+S1,DAM,battle,models,ground,"front 4 scene of the Titan battle: 615 of 3,396 walkable cells have a tile; the rest is the ground plane (a green picture)"
+S1,ASCASL,town,indoor,,by its look: separate rooms in a black void (interiors)
+S1,BAKA,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,BAKA2,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,BALSA,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,BOCHIM,field,tiles,ground,listed as a room; by its look the graveyard (as BOCHI); no walk terrain (an event map)
+S1,FED06,field,tiles,ground,"outdoor, ground drawn by surface tiles"
+S1,FURIN2,town,indoor,,by its look: separate rooms in a black void (interiors)
+S1,GDI4,field,models,ground,listed as a room; by its look the train on a grass plane; no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,GDI6,field,models,ground,listed as a room; by its look the train on a grass plane; no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,HNSN00,field,models,keep: sea round the ship,by its look: ships on the sea; the decks are models (as S2 HNSN00/HNSN02 and S3 HNSNOP in the battle list)
+S1,HOME,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,JOUSAI,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,MARY,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,NASU00,field,tiles,ground,listed as a room; by its look an outdoor brown-earth plane with fences; no walk terrain (an event map)
+S1,OBAKE,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,OBAKEN,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,OBU,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,RAIL1,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,RINO,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,SARA02,town,models,keep: water,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,SARA03,town,models,keep: water,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,SARA04,town,models,keep: water,listed as a room; by its look Saraband town (as SARA02/03); no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,SARA06,field,tiles,keep: water,outdoor terrain: harbour piers over water
+S1,SHIO00,field,tiles,keep: grey (not checked: left),listed as a room; by its look an outdoor shore strip on a grey plane; no walk terrain (an event map)
+S1,STRI,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,TANIDA,town,models,keep: water,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S1,TNKA00,town,indoor,,"listed outdoor (walk terrain); by its look a temple interior (aisle, pews) on a plain plane"
+S1,TORI00,town,indoor,,listed outdoor (walk terrain); by its look wooden-floored rooms with walls on a plain plane
+S1,TOUE00,field,tiles,keep: cloud,tower top over a cloud plane (as TOMT00)
+S1,TREE00,field,tiles,keep: treetop leaves,wooden walkways over a treetop (leaf) plane
+S2,SNIOKI,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,BTL42,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,BTL43,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,B4_DAS,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S2,BTL45,battle,tiles,keep: not shown (tiles everywhere),"outdoor, ground drawn by surface tiles"
+S2,HASBTL,battle,tiles,keep: dark water,"outdoor, ground drawn by surface tiles"
+S2,BTL47,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,TAID00,battle,indoor,,on data/first_person_indoor.csv (battles 0x30)
+S2,BTL49,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,TURIHA,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S2,BTL51A,battle,tiles,keep: black void,"outdoor, ground drawn by surface tiles"
+S2,BTL52,battle,tiles,keep: sky,"outdoor, ground drawn by surface tiles"
+S2,BTL53,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,BTL54,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,MITI00,battle,tiles,keep: not shown (tiles everywhere),"outdoor, ground drawn by surface tiles"
+S2,BTL56,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,ELBTL,battle,tiles,keep: dark (not checked: left),"outdoor, ground drawn by surface tiles"
+S2,ELINA,battle,tiles,keep: starry water,"outdoor, ground drawn by surface tiles"
+S2,HNSN00,battle,models,keep: sea round the ship,Seagate: the ship decks are models (the tiles under them do not show)
+S2,HNSN02,battle,models,keep: sea round the ship,Seagate and Executor: the ship decks are models
+S2,S_ROYA,battle,indoor,,on data/first_person_indoor.csv (battles 0x3D)
+S2,S_SOTO,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S2,BTL63,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,SWND,battle,indoor,,on data/first_person_indoor.csv (battles 0x40)
+S2,BTL65,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,MGMA02,battle,volcano,,volcano map: no snow ground (SNW6 A)
+S2,CHIKA,battle,indoor,,on data/first_person_indoor.csv (battles 0x43)
+S2,AT_BTL,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S2,ATBTL2,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S2,LVD_A,battle,indoor,,"on data/first_person_indoor.csv (battles 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C)"
+S2,LVD_B,battle,indoor,,"on data/first_person_indoor.csv (battles 0x4D, 0x4E, 0x4F)"
+S2,ZOKU01,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,TMAP01,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,BTL51B,battle,tiles,keep: sky,"outdoor, ground drawn by surface tiles"
+S2,AMIDA,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,ZOKU04,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,ELINB,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,GURABI,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,T_KABE,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,MGHA02,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,T_MIZU,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,SENNAI,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S2,AIRO,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,AS_BRK,town,models,ground,listed as a room; by its look a town (as S3 ASBRK3); no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,BALSA2,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,B_LAND,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,B_SANB,town,models,keep: shallow water,listed as a room; by its look a castle by the sea (as B_LAND); no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,DUSTY,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,ELT,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,FED45,field,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,FED50,field,tiles,keep: water,"listed as a room; by its look a field (river, grass, rock); no walk terrain (an event map)"
+S2,FED63,field,tiles,keep: water,"listed as a room; by its look a field (coast, grass, sand); no walk terrain (an event map)"
+S2,FED68,field,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S2,FTIN_A,town,indoor,,by its look: separate rooms in a black void (interiors)
+S2,FUNE_T,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,HNEND,field,models,keep: night sea,by its look: ships on the sea; the decks are models (as S2 HNSN00/HNSN02 and S3 HNSNOP in the battle list)
+S2,HNSN01,field,models,keep: sea round the ship,by its look: ships on the sea; the decks are models (as S2 HNSN00/HNSN02 and S3 HNSNOP in the battle list)
+S2,HOR,town,models,ground,listed as a room; by its look a sandy outdoor patch with a building; no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,LINE,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,SARA21,town,models,keep: water,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,SARA22,town,models,keep: water,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,SARA23,town,models,keep: water,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,ST2,town,models,ground,listed as a room; by its look a town (as ST2OLD); no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,ST2OLD,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,STAMP,field,tiles,ground,forest; no walk terrain (an event map)
+S2,STAMP2,field,models,ground,listed as a room; by its look the Stump forest; no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,STAMP3,field,models,ground,listed as a room; by its look the Stump forest; no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,SWA_CT,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,S_HASI,field,tiles,keep: water,harbour piers over water (as S1 SARA06)
+S2,TANK00,field,tiles,ground,a wooden structure (deck) drawn by tiles on a forest plane
+S2,TEST01,field,indoor,,listed outdoor (walk terrain); by its look dark rooms in a void
+S2,TURI21,field,tiles,keep: black,grass and stone islands joined by a bridge in a starry void
+S2,UMI,field,models,keep: water,listed as a room; by its look the open sea; no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S2,Z_AS2,field,tiles,keep: water,piers over water (as S3 Z_AS)
+S3,HNSNOP,battle,models,keep: night sea,Flagship Deck: the deck is a model (ENGINE_NOTES: the tiles under it do not show)
+S3,HARBOR,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,IWAOKA,battle,tiles,keep: not shown (tiles everywhere),"outdoor, ground drawn by surface tiles"
+S3,DESUTO,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S3,DIDO00,battle,indoor,,not on the list; by its look: Great Cavern: a cave (dark rock walls on black)
+S3,DORA,battle,tiles,keep: yellow cloud,"outdoor, ground drawn by surface tiles"
+S3,BTL87,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,BARRIE,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S3,BTL89,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,DAIDAI,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,BTL91,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,BTL92,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,BORO,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S3,SIGERU,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S3,BTL95,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,BTL96,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,AHIRU,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S3,MAYA,battle,tiles,ground,"outdoor, ground drawn by surface tiles"
+S3,BTLAHL,battle,tiles,keep: not shown (tiles everywhere),"outdoor, ground drawn by surface tiles"
+S3,SNDN00,battle,void,,Ark Hill - Second Trial: a stone platform floating in space (no ground to snow on)
+S3,PARIN,battle,kept,,"already snow (S3 snow map, weather_and_snow.md Part A)"
+S3,SNRK00,battle,kept,,already snow (S3 snow map)
+S3,BTLA3,battle,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,SINKO,battle,indoor,,not on the list; by its look: Dormant Cave: a cave (water and rock inside walls)
+S3,BTLA5,battle,tiles,keep: not shown (tiles everywhere),"outdoor, ground drawn by surface tiles"
+S3,REMOTE,battle,kept,,"Frozen Sea: ice already (the owner counted it as snow ground, 14 Nov 2026)"
+S3,LEMON,battle,kept,,already snow (S3 snow map)
+S3,KUNIEI,battle,kept,,already snow (S3 snow map)
+S3,JASN00,battle,indoor,,on data/first_person_indoor.csv (battles 0x6D)
+S3,SD_30,battle,indoor,,"on data/first_person_indoor.csv (battles 0x6E, 0x6F, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77)"
+S3,ZEEE,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S3,ZOKU,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S3,TODI00,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S3,TM_OC,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S3,YAMIDA,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S3,AHIRU2,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S3,TROCCO,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S3,DEKA,battle,indoor,,"not on the list; by its look: front 4 scene: a room or corridor on black (walls, no sky, ground plane black), drawn by tiles inside walls"
+S3,BTLA8,battle,kept,,already snow (S3 snow map)
+S3,ASBRK3,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,ATBTL2,field,tiles,ground,S3's own ATBTL2
+S3,BEER,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,BTL19,field,tiles,keep: water,S3's own BTL19 (not S1's)
+S3,BTL24,field,tiles,keep: water,S3's own BTL24
+S3,B_KOYA,town,indoor,,by its look: separate rooms in a black void (interiors)
+S3,DESU02,town,models,ground,listed as a room; by its look the castle outside (models on a plain plane); no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,DLMANT,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,D_PORT,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,D_SAN,town,tiles,keep: water,a pier over water with a ship
+S3,FED83,field,tiles,keep: water,"listed as a room; by its look a field (coast, road, town gate); no walk terrain (an event map)"
+S3,FED89,field,tiles,keep: water,"outdoor, ground drawn by surface tiles"
+S3,FED97,field,tiles,keep: not shown (tiles everywhere),"outdoor, ground drawn by surface tiles"
+S3,FEDA5,field,kept,,its only land strip is already snow; the rest is sea
+S3,FEDEND,field,kept,,"already snow (white ground, snowy trees)"
+S3,FNKA01,town,indoor,,by its look: separate rooms in a black void (interiors)
+S3,FUTTO,field,tiles,ground,a cliff road on a grass plane; no walk terrain (an event map)
+S3,GUILD,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,HNEND2,field,models,keep: night sea,by its look: ships on the sea; the decks are models (as S2 HNSN00/HNSN02 and S3 HNSNOP in the battle list)
+S3,HNKO00,field,models,keep: water,by its look: ships on the sea; the decks are models (as S2 HNSN00/HNSN02 and S3 HNSNOP in the battle list)
+S3,KANPO,field,kept,,listed as a room; by its look already ice (blue-grey ground in a starry void)
+S3,LEMIN1,town,indoor,,by its look: separate rooms in a black void (interiors)
+S3,LEMONC,town,kept,,already a snow town (and no surface tiles)
+S3,MAYA2,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,MAYAE1,town,models,ground,listed as a room; by its look Maya at an event (models only); no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,MAYAE2,town,models,"keep: pale pink-grey (sky or cloud, not checked: left)",listed as a room; by its look Maya over a cloud plane (models only); no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,OHRAL,town,models,ground,no surface tiles (the map has no surface chunk or no textured tile): its ground is models and the scroll plane; for the model sample
+S3,Z_AS,field,tiles,keep: water,S3's own Z_AS: piers over water
+PD,PD_MAP,battle,void,,"the Premium Disc's battle arena: panels in a void, 89 of 242 walkable cells have a tile, the rest models"
+PD,HNSNOP,field,models,keep: night sea,by its look: ships on the sea; the decks are models (as S2 HNSN00/HNSN02 and S3 HNSNOP in the battle list); the opening screen

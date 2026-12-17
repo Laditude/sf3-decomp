@@ -281,8 +281,27 @@ and its `files` are found next to it.
 |---|---|
 | `path` | the file in the mod's folder: forward slashes, no `..`, not absolute, up to 64 MiB, not code |
 | `category` | what kind of data: `text` (script and menu text), `names`, `tables` (stats, prices, items), `portraits`, `art`, `sprites`, `models`, `music`, `sounds`, `maps` |
-| `action` | `replaces` (default) or `adds` |
-| `what` | in plain words, what it replaces or adds (shown to the player) |
+| `action` | `replaces` (default), `adds` or `changes` (below) |
+| `what` | in plain words, what it replaces, adds or changes (shown to the player) |
+
+`changes` (16 Dec 2026, the data editor's edit sets: `docs/DATA_EDITOR.md`) is for `tables` only: the file is
+`tables/<table>.csv`, override rows for one merged table (`Work/data/merged/<table>.csv`) in the form of
+`data/overrides/<table>.csv`: a `sf3sync_id` column, the columns it changes (a scenario's own value as
+`<column>@S1`/`@S2`/`@S3`/`@PD`), a `note`. An empty cell leaves the table's value. The check
+(`catalog.table_changes_problems`, the rules of `tools/data/merge.py` `override_problems`) refuses another category,
+another path, a table that isn't merged, a column the table doesn't have, a derived (info) column (other than the project's
+text, `name` and `description`) and the disc's own id. The rows apply after `data/overrides`, then each mod's in load order
+(`merge.apply_sets`): a cell a later mod changes again takes the later value, the build's report names whose value it
+replaced, and the Mods step shows the same as a note before the build (`recipes.table_notes`). A builder older than R8 has
+no `changes` and refuses such a mod (its check: "action is replaces or adds").
+
+What a build applies (16 Dec 2026, `tools/data/table_pass.py`; `docs/DATA_TABLES.md` §6): only the cells the mods change,
+over the build's own rows with `data/overrides`. Applied today: `tables/items.csv` (the item rows: X002's table, found
+from the build's map, and the banks' rows 0x12C-0x13D). Not applied yet: the other tables, an item's `name` and
+`description`, a scenario's own value (`<column>@S1` ...), new entries. A mod that has any of those is shown on the Mods
+step with "not applied in builds yet" and the build is refused (`recipes.edit_set_issues`), as is a value outside its
+column's range. An edit set's shop lists are built in too: the file `tables/shop_inventories.csv` with the action
+`replaces` (`docs/DATA_EDITOR.md`, Builds).
 
 The check (`catalog.py --check`, and the app's problem list) reports: `files` in a format 1 manifest, an unknown
 category or action, a missing `what`, a path outside the folder, a file that isn't there, a file that is too big, a

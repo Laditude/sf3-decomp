@@ -5,7 +5,7 @@
 import { h, clear, icon, badgeFor } from '../dom.js';
 import { store } from '../store.js';
 import { changes, issue, meter, hardware, knownIssues } from './summary.js';
-import { textLanguage } from './common.js';
+import { textLanguage, pcText } from './common.js';
 import { t } from '../wording.js';
 
 export function mountReview(page) {
@@ -21,7 +21,7 @@ export function mountReview(page) {
       h('h3', { class: 'gold', id: 'rv-h1' }, t('ui.review.your_build')),
       h('div', { class: 'template-card' },
         h('div', { class: 'pname' }, icon('layers'), p.name, h('span', { style: { marginLeft: 'auto' } }, badgeFor(p.status))),
-        h('div', { class: 'muted small' }, p.summary),
+        h('div', { class: 'muted small' }, store.platform === 'pc' && pcText(p.id) ? pcText(p.id) : p.summary),
         h('div', { class: 'small' }, t('ui.review.built_for_target_saves_to_save', { target: cat.targets[plan.target].name.toLowerCase(), save_target: cat.save_targets[plan.save_target].name.toLowerCase(), language: lang.label }))),
       changes(plan, cat),
       h('div', { class: 'sum-block' }, h('h4', null, t('ui.review.discs')),

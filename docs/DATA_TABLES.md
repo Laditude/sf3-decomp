@@ -210,6 +210,16 @@ the project's text (`name`, `description`), every stored column, `@disc` columns
 - **Checks** (`merge.py`, in the report): ids in §4.1's ranges, not reserved; every reference names an entry of the
   merged table it refers to; every value within its column's size.
 - The files hold the project's data only: they are empty until the user's edits come in through the diff tool.
+- **What a build applies (16 Dec 2026).** Builds don't write `data/overrides` into the engine's records: the items come
+  from the built X002 and the banks' rows (`banks_build.item_rows`), and the merged tables are read only where a step
+  names them (the specials block, the monster bank's battle units). A player's **edit set** (the data editor,
+  `docs/DATA_EDITOR.md`; the mod file action `changes`, `docs/BUILDER_MODS.md`) is applied by `tools/data/table_pass.py`:
+  for a table a ticked set changes, the build's own rows with `data/overrides`, then with `data/overrides` and the sets
+  in load order; only the cells that differ are written, so `data/overrides` alone still writes nothing. Applied today:
+  **items** (X002's rows, ids 0x000-0x12B, the table's place from the build's map; the banks' rows 0x12C-0x13D). Not
+  applied yet, and refused by the builder by name: the other tables, an item's `name` and `description`, a scenario's
+  own value (`<column>@S1` ...: every bank shares one X002), new entries. Each value is checked against its column's
+  range (`Col`) before the build and again when written.
 
 ## 7. Editing a copy of the merged tables
 
@@ -327,7 +337,9 @@ bytes nothing reads (below) are machine values in one manifest per file: `Work/d
 (the scene files, S1's X002.BIN for its warps), `Work/data/<disc>/shops/manifests/X023.BIN.json` and `shop_calls.json`.
 The writers take the values from the CSV and the places from the manifests; they patch the original file. (The shop
 lists have a second way since 14 Dec 2026: the Extension Extended shop lists, `tools/data/shop_inventory.py`, lays the
-owner's workbook out anew in each bank's X023 at build time, longer lists included; ENGINE_NOTES "The shops, X023".)
+owner's workbook out anew in each bank's X023 at build time, longer lists included; ENGINE_NOTES "The shops, X023". Since
+16 Dec 2026 the ticked edit sets' `tables/shop_inventories.csv` follow the workbook there, a later set's list replacing an
+earlier one: `docs/DATA_EDITOR.md`, Builds.)
 
 **Keys and merged copies.** Rows are keyed by the file (`X1BEER.BIN`), the list's address where a file has several
 (`list`: the address in the scene's memory, as the scene's code names it; the header's comes first), and the place in
@@ -572,7 +584,8 @@ is empty on every disc.
   kinds and scale: `MONSTER_BANKS.md`; X007's battle music is §9f), friendship-level names, the difficulty multipliers. The NPC faces, portraits,
   sprite rows, icons (items and spells, with their copies) and model tables are §9a.
 - **The build side:** packing the merged tables into the engine's binaries (items: `items.pack_merged`), the per-disc
-  id lookups (§4.2), the widened id fields.
+  id lookups (§4.2), the widened id fields. Started 16 Dec 2026 for the edit sets: `tools/data/table_pass.py` writes the
+  cells a set changes (items' rows today; §6 "What a build applies").
 
 ## 11. Column reference
 
