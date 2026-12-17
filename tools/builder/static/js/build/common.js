@@ -5,6 +5,10 @@ import { h } from '../dom.js';
 import { store } from '../store.js';
 import { t } from '../wording.js';
 
+// (17 Dec 2026, R7's finding F2) the PC's own description of an edition's template (template.<edition>.pc_description), '' for
+// another item: the Link step's PC card and the Review step show it in place of the item's summary, which is the Saturn disc's
+export const pcText = id => ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] ? t('template.' + ({ definitive: 'definitive', enhanced: 'enhanced', 'base-edition': 'base' })[id] + '.pc_description') : '';
+
 // what language the build's text will be: English when the translation's patch folder is linked or every disc linked is
 // English; Japanese when an original Japanese disc is linked without the patch folder; unknown with no disc yet
 export function textLanguage() {
