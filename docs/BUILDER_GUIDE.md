@@ -341,11 +341,14 @@ work folder (the same steps as a Standalone's, for Scenario 1 and for Scenario 2
 
 **What you get.** Power on: the films (one of the three openings, picked at random), Scenario 3's title. Start goes
 to Gabriel's room (one room for every campaign, Scenario 3's picture): Scenario 1's five wake-up lines, then the menu: Begin, Load,
-Erase, Copy. **Begin** opens the **Campaign select**: Synchronology (open when the plan has it, which it is by default), Scenario 1, 2 and 3, Gaiden Chapters,
+Erase, Copy. **Begin** first asks, when your memory holds a finished (COMPLETE) Scenario 1 or Scenario 2 game, "Would you like to
+continue your previous adventure?" (18 Dec 2026): Yes lists your finished games; a finished Scenario 1 game goes on into Scenario 2,
+a finished Scenario 2 game into Scenario 3, each with its heroes carried over as the scenario's own disc does, without the list. No
+(or no finished game) opens the **Campaign select**: Synchronology (open when the plan has it, which it is by default), Scenario 1, 2 and 3, Gaiden Chapters,
 Challenge Battles, Options and Extras (grey); a button you are still holding from Begin does not choose (the list ignores the confirm
 buttons for the first second). Choose a campaign, and that campaign's own opening plays in the same room, as it would had you
-chosen Begin in that scenario (its lines, the three name entries, its farewell; Scenario 2 and 3 first ask whether to continue
-a finished earlier game, as on their discs; the Synchronology uses Scenario 2's lines with your hero's name), then it fades into
+chosen Begin in that scenario (its lines, the three name entries, its farewell; no campaign asks again for a finished earlier
+game: that question is Begin's; a finished Scenario 3 game is not offered yet; the Synchronology uses Scenario 2's lines with your hero's name), then it fades into
 that campaign: Scenario 1's in Synbios's
 homeland, Scenario 2's on Medion's ship, Scenario 3's on Julian's flagship. Cancel on the list goes back to the menu. Load lists every
 scenario's saves and ends with Scenario 1's two lines for every save. Quitting a scenario goes back to the title

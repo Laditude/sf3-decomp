@@ -7754,7 +7754,28 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
   (the cut starts from nothing; the PD has no such room). `DM_E5D0` is called only without `OPT_CAMPAIGN_SELECT`. Measured (codespace's scene build, `-DOPT_CAMPAIGN_SELECT`
   `-DCAMPSEL_FILE=1190`): main 0x0605E714 7,272 bytes with the debug code kept, 7,252 with DEBUG_PAD1, 7,148 stripped, in its 7,360-byte slot
   (the questions are now in every build, so STRIP_DEBUG no longer drops their ~1,700 bytes).
-- **Differences from each own room, kept on purpose**: S1 and the Synchronology offer no earlier game; S2 offers the S1 import as
+- **The previous-adventure check at Begin (18 Dec 2026, branch begin-import-check; IN5r A, the owner's answer of 16 Dec to
+  "one check at 'Begin' ... before a campaign is chosen")**: replaces the per-campaign offers below (S2's of a complete S1 record,
+  S3's of a complete S1 or S2 record, after the campaign was chosen). Begin first counts the complete Scenario 1 and Scenario 2
+  records (X032 export 10 `which` 2 with the scenario 2, then 3: the complete files of the scenario before; a complete Scenario 3
+  record is not counted: its restart in Scenario 1 at endgame stats is not built). With any, S3's own question 0x96D ("Would you
+  like to continue your previous adventure?", S3's disc text, its window as S3's room shows it) and yes / no, before the list.
+  No: the Campaign select as before, and no campaign asks again (S2 and S3 then go to the names and the questionnaire). Yes:
+  the choice byte S3's, `x002_new_game`, X032's file menu mode 9 (X032's own list: every complete, unbroken record of any
+  scenario; cancelled: the question again), the picked record carried in (X002 export 32 with S3's version word). The helper
+  `dream_import(0)` reads the record's scenario digit from X032's save buffer (the word at 0x06097C54, its +11 byte >> 4):
+  - **Scenario 2 record** -> Scenario 3's import exactly as S3's room makes it (`f_06060584(GS[0x102])`, `GS[0x102] = 3`), then
+    S3's lines 0x9AA-0x9B2 and S3's first scene; the list is not shown.
+  - **Scenario 1 record** -> Scenario 2's import as S2's own room makes it: the choice byte 0x12, `x002_new_game` again (its scene
+    the S2 portal's), S2's word 0xF321 + `DM_SCENARIO`, the record carried again from the same buffer with S2's word
+    (`dream_import(2)`: so x002_carry_over's S3-only flag copy stays out), S2's walk, `CAMPSEL_IMPORT` 1, S2's nine lines, S2's
+    first scene through the portal (`bank_new_game` keeps records 0-19).
+  - **any other** (a complete Scenario 3 record picked from the list): no route yet, the question again.
+  Code: the question loop in the main function 0x0605E714; the helper 0x06060FA4 (same HELPER place, renamed from
+  `dream_s2_import`) holds the dispatch (0), S2's nine lines (1) and the carry + S2's walk (2); its gold bytes are a loop now (32
+  bytes saved). Sizes (objects, ALL's plan + `-DOPT_CAMPAIGN_SELECT -DCAMPSEL_FILE=1190 -DBANK_ALL=1`): main 7,340 -> 7,352 bytes
+  (slot 7,360), the helper 532 -> 532. Switch off: x1dream.c's objects identical (off, S1, S2, ALL lists).
+- **Differences from each own room, kept on purpose** (until 18 Dec 2026; the import part replaced by the check above): S1 and the Synchronology offer no earlier game; S2 offers the S1 import as
   its own room does (`DM_FILES_COUNT(2, 0)`: X032 counts by the scenario digit, so the room writes the S2 version word 0xF321 right
   after `x002_new_game`, whose X033 wrote S3's, and calls `DM_SCENARIO`), then `dream_carry_s2` (S2's `f_0605F84C`: the same walk as
   S3's kind 1 carry, S3's table 0x06061D94 + 0x26, whose 60 rows equal S2's at 0x06060F34 on both discs, without S3's extra clears
