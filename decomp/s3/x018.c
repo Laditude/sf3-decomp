@@ -1506,7 +1506,7 @@ ORIG(0x06088340) s32 x018_cfg_store(s32 k, s32 v)
  * (o180, 18 Dec 2026; OPEN_ISSUES O180) The chapter file's palette part is read when the options open and after the sound test,
  * as the original reads it, but not at a page turn: PALETTE_BUF still holds it (x003_window_colours only reads it). Read again at
  * each turn, a turn in the frame the last read ended started a second read of the file before GFS had finished its handle, which
- * never completed (1ST's CD error screen; ENGINE_NOTES "Two reads of one file in a row"; Beetle, turns 10 V-blanks apart) */
+ * never completed (1ST's CD error screen; ENGINE_NOTES "Two reads of one file in a row"; Beetle, scripted turns from real saves) */
 #if CFG_PAGES
 ORIG(0x060895C8) s32 x018_options(void)
 {
@@ -1515,7 +1515,7 @@ ORIG(0x060895C8) s32 x018_options(void)
     OpCtx c;
     u8 keep[CFG_PAGE_N];
     u32 win, cursor;
-    s32 page = 0, dir = 1, tries = 0, item, flags, test = 0, k;
+    s32 page = 0, dir = 1, tries = 0, item, flags, test, k, turn = 0;
 
     keep[0] = keep[1] = keep[2] = 0;
 #if CFG_HAS_DK
@@ -1540,8 +1540,9 @@ ORIG(0x060895C8) s32 x018_options(void)
             continue;
         }
         tries = 0;
-        if (test != 2)                              /* (O180) not at a page turn: PALETTE_BUF still holds the part */
+        if (!turn)                                  /* (O180) not at a page turn: PALETTE_BUF still holds the part */
             s1st_load_part(x002_chapter_file(), PALETTE_BUF, 0, 0x800);
+        turn = 0;
         win = x003_export2(0xA0, 120, 300, 200, 0);
         if (!win) return 0;
         x018_bars_init();
@@ -1660,6 +1661,7 @@ ORIG(0x060895C8) s32 x018_options(void)
         x003_window_close_se(win);
         if (!test) return 0;
         if (test == 2) {                            /* the other page, its cursor where it was */
+            turn = 1;
             page += dir;
             if (page > CFG_PAGE_N - 1) page = 0;
             if (page < 0) page = CFG_PAGE_N - 1;
@@ -1672,12 +1674,12 @@ ORIG(0x060895C8) s32 x018_options(void)
             GS[0xFD] = 1;
             s1st_sound(0xF4);
         }
-        flags = CFG_FLAGS[CFG_FB_C];                    /* (O180: not test, which stays 1, so the part is read again) */
+        test = CFG_FLAGS[CFG_FB_C];
         if (CFG_ON(BATTLE_SOUNDS) || CFG_ON(MENU_SOUNDS) || CFG_ON(MAP_SOUNDS))
-            CFG_FLAGS[CFG_FB_C] = flags & 3;            /* (bits 0-1 Smart Target's) */
+            CFG_FLAGS[CFG_FB_C] = test & 3;             /* (bits 0-1 Smart Target's) */
         x018_sound_test();
         if (CFG_ON(BATTLE_SOUNDS) || CFG_ON(MENU_SOUNDS) || CFG_ON(MAP_SOUNDS))
-            CFG_FLAGS[CFG_FB_C] = flags;
+            CFG_FLAGS[CFG_FB_C] = test;
         if (k) {
             GS[0xFD] = 2;
             s1st_sound(0xF4);
