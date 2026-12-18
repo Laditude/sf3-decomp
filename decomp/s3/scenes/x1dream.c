@@ -227,6 +227,8 @@ s32 f_0605E714(void);
 #define DM_FILE_LIST     ((s32 (*)())0x060880CC)  /* X032 export 17: the files SFORCE3<n> listed */
 #define DM_SCENARIO      ((s32 (*)())0x06088120)  /* X032 export 24: the scenario digit kept */
 #define DM_COMPLETE_ANY  ((s32 (*)())0x06088138)  /* X032 export 26: complete saves of scenarios 1-3 */
+#define DM_CARRY         ((s32 (*)())0x0602A180)  /* X002 export 32: an earlier scenario's save carried over */
+#define DM_SAVE_BUF      0x06097C54                /* X032's word: the save buffer (x032.c SAVE_BUF) */
 #if OPT_CAMPAIGN_SELECT
 /* (28 Nov 2026, DECISIONS round 52: the one Gabriel's room of the all-in-one Definitive.) The room is this one, S3's, for every
  * campaign: S1's wake-up lines before the menu, then Begin opens the Campaign select (campsel.c) and the chosen campaign's own
@@ -265,14 +267,27 @@ s32 f_0605E714(void);
 #define SAME_NAME        0x9cb
 #endif
 #if OPT_CAMPAIGN_SELECT
-/* S2's own import of a complete Scenario 1 record (S2's X1DREAM f_0605F84C, run after X032's file menu mode 9 has carried the
- * record in), in this room for Scenario 2 chosen on the Campaign select. The same walk as f_06060584's kind 1 below: item k's
- * count (depot + deals bytes from the record) goes by the carry table {item, flag, limit} into flags (0x0602A108 for a limit
- * under 16, else 0x0602A0CC), what is not carried is sold at 4/3 of its price into the gold, which goes to the flag bytes
- * 0x6C0-0x6D8 for S2's start; then 500 gold and S1's flags 0x600-0x67E cleared. The table is S3's kind 1 table (0x06061D94 + 0x26:
- * its 60 rows equal S2's at 0x06060F34 on both discs, checked 28 Nov 2026). Debug printing left out */
+/* (18 Dec 2026, IN5r A; the owner, 28 Nov: "'Begin' should check for a COMPLETE save from S1/2/3 and ask if the player wants to
+ * continue") the one previous-adventure check is the room's, at Begin before the Campaign select opens (f_0605E714 below:
+ * with a complete Scenario 1 or Scenario 2 record in the memory, S3's own question 0x96D "Would you like to continue your
+ * previous adventure?", yes / no; yes: S3's new game and X032's file menu mode 9, every complete record listed, the one
+ * picked carried in). It replaces the per-campaign checks after the campaign was chosen (28 Nov 2026, round 52: Scenario 2
+ * offered a complete Scenario 1 record, Scenario 3 a complete Scenario 1 or 2 record). This helper does the rest:
+ *  lines 0: the record picked, by the scenario digit of its version word 0xF3n0 + k (X032's save buffer, the word at 0x06097C54,
+ *    still holds the file): a Scenario 2 record goes on as Scenario 3's import in S3's own room (the new game and the carry
+ *    with S3's word as done; S3's carry walk f_06060584 and game state +0x102 3 here; the room then says S3's lines): 2. A
+ *    Scenario 1 record goes on as Scenario 2's import in S2's own room: the choice byte Scenario 2's (the room then runs the new
+ *    game again, its scene the bank portal's, x002.c; S2's version word 0xF321; then lines 2): 1. Any other (a complete
+ *    Scenario 3 record: its restart in Scenario 1 is not built): 0, the room asks again
+ *  lines 1: S2's nine lines after a carried record
+ *  lines 2: the record carried again from the save buffer with S2's word (as X032's mode 9 does: x002_carry_over's S3-only
+ *    flags then stay out), then S2's walk (S2's X1DREAM f_0605F84C) and CAMPSEL_IMPORT set for bank_new_game: item k's count
+ *    (depot + deals bytes from the record) goes by the carry table {item, flag, limit} into flags (0x0602A108 for a limit
+ *    under 16, else 0x0602A0CC), what is not carried is sold at 4/3 of its price into the gold, which goes to the flag bytes
+ *    0x6C0-0x6D8 for S2's start; then 500 gold and S1's flags 0x600-0x67E cleared. The table is S3's kind 1 table (0x06061D94 +
+ *    0x26: its 60 rows equal S2's at 0x06060F34 on both discs, checked 28 Nov 2026). Debug printing left out */
 HELPER(0x06060FA4)
-ORIG(0x06060FA4) s32 dream_s2_import(int lines)
+ORIG(0x06060FA4) s32 dream_import(int lines)
 {
     u8 *pa, *pb;
     s16 *p;
@@ -280,11 +295,24 @@ ORIG(0x06060FA4) s32 dream_s2_import(int lines)
     int id, n, found, total, use;
     u16 *item;
     s32 (*fn)();
-    if (lines) {                                    /* S2's nine lines after the carried record: three runs of says (+16 one, +18 three, +22
+    if (lines == 0) {                               /* the record X032's file menu carried in, by its version word (X032's save
+                                                     * buffer still holds it) */
+        id = ((u8 *)MEM32(DM_SAVE_BUF))[11] >> 4;   /* the scenario digit of the version word 0xF3n0 + k (buffer +8) */
+        if (id == 2) {                              /* a Scenario 2 record: Scenario 3's import, S3's carry walk */
+            DM_E584(DM_GS[0x102]);
+            DM_GS[0x102] = 3;
+            return 2;
+        }
+        if (id != 1) return 0;                      /* (a Scenario 3 record: no route yet) */
+        MEM8(CAMPSEL_CHOICE) = CAMP_S2;             /* a Scenario 1 record: Scenario 2's import (the room: the new game again,
+                                                     * S2's word, then lines 2): 1 */
+        return 1;
+    }
+    if (lines == 1) {                               /* S2's nine lines after the carried record: three runs of says (+16 one, +18 three, +22
                                                      * two), each followed by a window (+17, +21, +24) */
         id = 16;
         for (n = 0; n < 3; n++) {
-            use = n == 1 ? 3 : n ? 2 : 1;
+            use = n == 1 ? 3 : (n >> 1) + 1;
             DM_TALK = 1;
             DM_MSG = RL_S2 + id;
             for (found = 0; found < use; found++) DM_SAY();
@@ -294,13 +322,8 @@ ORIG(0x06060FA4) s32 dream_s2_import(int lines)
         }
         return 0;
     }
-    if (DM_FILES_COUNT(2, 0) == 0) return 0;        /* S2's own prompt: a complete Scenario 1 record? 0 no import, 1 imported,
-                                                     * -1 asked again (the room's, moved here for its size) */
-    DM_TALK = 0;
-    DM_WIN(RL_S2 + 7);
-    if (DM_YESNO() != 0) return 0;
-    if (DM_FILE_MENU(0, 9) == -1) return -1;
-    pa = (u8 *)MEM32(0x0602A390);                   /* read after the file menu has carried the record in */
+    DM_CARRY((u8 *)MEM32(DM_SAVE_BUF));             /* lines 2: the record carried again (X032's save buffer), with S2's word */
+    pa = (u8 *)MEM32(0x0602A390);                   /* read after the record was carried in */
     pb = (u8 *)MEM32(0x0602A39C);
     gold = *(int *)(MEM32(0x0602A054) + 0xc);
 #if OPT_FIX_CARRY_ITEM_SHIFT
@@ -336,10 +359,10 @@ ORIG(0x06060FA4) s32 dream_s2_import(int lines)
         pb = pb + 1;
         id = id + 1;
     } while (id <= 0xfe);
-    x002_flagbyte_set(0x6c0, gold & 0xff);
-    x002_flagbyte_set(0x6c8, (gold >> 8) & 0xff);
-    x002_flagbyte_set(0x6d0, (gold >> 16) & 0xff);
-    x002_flagbyte_set(0x6d8, (gold >> 24) & 0xff);
+    for (n = 0x6c0; n < 0x6e0; n += 8) {            /* the gold's four bytes, low first, to flag bytes 0x6C0, 0x6C8, 0x6D0, 0x6D8 */
+        x002_flagbyte_set(n, gold & 0xff);
+        gold = gold >> 8;
+    }
     *(int *)(MEM32(0x0602A054) + 0xc) = 500;
     for (id = 0x600; id < 0x67f; id++) x002_flag_clear(id);
     MEM8(CAMPSEL_IMPORT) = 1;                       /* bank_new_game keeps the carried records */
@@ -891,10 +914,25 @@ loaded:
 
   /* 0x0605EFB8: a new game */
 #if OPT_CAMPAIGN_SELECT
-  /* (28 Nov 2026, round 52) Begin opens the Campaign select over this room (X032's windows are closed), X033 loaded
+  /* (18 Dec 2026, IN5r A) Begin first asks the one previous-adventure question (dream_import): a complete Scenario 1 record
+   * carried in goes on to Scenario 2's lines, a Scenario 2 record to Scenario 3's, without the list (the choice byte set there).
+   * Otherwise (28 Nov 2026, round 52) Begin opens the Campaign select over this room (X032's windows are closed), X033 loaded
    * again into the overlay's place; cancel (CAMPSEL_BACK) returns to the menu (IN7). Its choice byte then says which
-   * campaign's opening plays here: X002's new game (below) reads it for the scene the room leaves to */
-  if (CAMPSEL_FILE) {
+   * campaign's opening plays here: X002's new game (below) reads it for the scene the room leaves to; no campaign asks for an
+   * earlier game after it */
+  MEM8(CAMPSEL_IMPORT) = 0;
+  for (;;) {                                      /* complete Scenario 1 and Scenario 2 records: S3's own question */
+    if (DM_FILES_COUNT(2, 2) + DM_FILES_COUNT(2, 3) == 0) break;
+    DM_TALK = 0;
+    DM_WIN(0x96d);
+    if (DM_YESNO() != 0) break;
+    MEM8(CAMPSEL_CHOICE) = CAMP_S3;
+    x002_new_game();
+    if (DM_FILE_MENU(0, 9) == -1) continue;
+    started = dream_import(0);                    /* by the record's scenario (a Scenario 3 record: 0, the question again) */
+    if (started) break;
+  }
+  if (!started && CAMPSEL_FILE) {
     r = CAMPSEL_OPEN(0);
     DM_FILE_LOAD(DM_F_X033, 0x06078000);
     s1st_load_wait();
@@ -907,23 +945,17 @@ loaded:
   nm_id = camp == CAMP_S1 ? RL_S1 + 12 : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2 + 8 : 0x998;
   same_id = camp == CAMP_S1 ? RL_S1_SAME : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2_SAME : 0x9cb;
   if (camp != told_for) told = 0;                 /* each campaign's own told lines, once a campaign */
-  MEM8(CAMPSEL_IMPORT) = 0;
-#endif
-  for (;;) {
+  if (started != 2) {                             /* (a Scenario 1 record: the new game again, as Scenario 2's room has it) */
     x002_new_game();
-#if OPT_CAMPAIGN_SELECT
     if (camp == CAMP_S1 || camp == CAMP_S2) {     /* the scenario's own version word (the new game's X033 wrote S3's): its */
       MEM32(DM_GS) = camp == CAMP_S1 ? 0xF310 : 0xF321;     /* file menu and carry read the digit (campsel.c cs_word) */
       DM_SCENARIO();
     }
-    if (camp == CAMP_S1 || camp == CAMP_SYNC) break;    /* no earlier game to continue */
-    if (camp == CAMP_S2) {                        /* S2's own: a complete Scenario 1 record? (dream_carry_s2) */
-      r = dream_s2_import(0);
-      if (r < 0) continue;
-      started = r;
-      break;
-    }
-#endif
+    if (started) dream_import(2);                 /* the record carried again with S2's word, then S2's walk */
+  }
+#else
+  for (;;) {
+    x002_new_game();
     if (DM_COMPLETE_ANY() == 0) break;
     DM_TALK = 0;
     DM_WIN(0x96d);
@@ -935,6 +967,7 @@ loaded:
       break;
     }
   }
+#endif
   if (started) {
     if (OPT(SCENARIO_COLOURS)) {                /* (P28) the carried file's palette at pal_make: */
       pal = 5;
@@ -945,7 +978,7 @@ loaded:
 carried:
 #if OPT_CAMPAIGN_SELECT
     if (camp == CAMP_S2) {                        /* S2's lines after a carried Scenario 1 record */
-      dream_s2_import(1);
+      dream_import(1);
       goto leave;
     }
 #endif
