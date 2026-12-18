@@ -288,8 +288,8 @@ ORIG(0x0605E978) void f_0605E978(undefined4 param_1,undefined4 param_2,int param
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   /* (18 Dec 2026, syc12) the Synchronology (the owner's SYC11 "A)"): no S1 "Chapter 5 End" card or jingle;
-   * the summary above shows, and what the card leaves is done (scene.h SYNC_OWN_END_CARD: flag 0x119, the heal and the save offer) */
-  if (bank_sync_on()) SYNC_OWN_END_CARD(); else f_0605EF40(5,1);
+   * the summary above shows, and what the card leaves is done (scene.h SYNC_OWN_END_CARD_S1: no fade length store, as S1's card; flag 0x119, the heal and the save offer) */
+  if (bank_sync_on()) SYNC_OWN_END_CARD_S1(); else f_0605EF40(5,1);
   x002_play_scene_music();
   x002_flag_clear(0x113);
   x002_flag_clear(0x10f);

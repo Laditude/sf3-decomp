@@ -391,4 +391,16 @@ typedef struct {
         x002_flag_clear(0x10F);                                                                                       \
     } while (0)
 
+/* (18 Dec 2026, syc12c; the lead's Q3 "A)") S1's END sites (X1FURIN2, X1BTL124): S1's card (LIB X1ASPI_H 0x0605F044, its copies
+ * X1FURIN2 0x06060810 and X1BTL124 0x0605EF40) never sets the fade length 0x06023AF4: it fades with the scene's own value (90 in
+ * X1FURIN2, 15 in X1BTL124), which stays after it. So no store here, the fade with the current 0x06023AF4; the rest as above */
+#define SYNC_OWN_END_CARD_S1() do {                                                                                  \
+        s1st_fade_to_black((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));                            \
+        s1st_fade_wait();                                                                                             \
+        s1st_sound_cmd(0);                                                                                            \
+        x002_flag_set(0x119);                                                                                         \
+        x002_flag_clear(0x113);                                                                                       \
+        x002_flag_clear(0x10F);                                                                                       \
+    } while (0)
+
 #endif
