@@ -8,6 +8,7 @@
 #include "wide_classes.h"   /* OPT_WIDE_CLASSES: CLS_REC and the tier tests (the PC's 16-bit classes; wfix 2 Dec 2026) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a face made from a speaker's sprite */
 #include "config_page.h"       /* (options2a) Auto Orientate at a cutscene's start and end (CFG_F_ORIENTATE) */
+#include "widescreen.h"        /* the PC's widescreen (W3 (3)): a dialogue's portrait from the nearer edge (WIDE_DLG_DX) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by a switch or if chain stay code, not a table
                                                        in .rodata (0x06074450); set here so other modules build as
@@ -120,7 +121,9 @@ static inline __attribute__((always_inline)) void x022_say_point(u8 *o, s32 *sx,
 
 /* where the current message and its portrait go from the point (sx, sy): the message 32 above or below it (by its
  * half height; with off, at it), kept 8 from the sides and 20 from the top and bottom; the portrait 64 to the side
- * (right for side 0x1000, left for 0x2000, else away from the middle), within 40-280, 48 up or down from the message */
+ * (right for side 0x1000, left for 0x2000, else away from the middle), within 40-280, 48 up or down from the message.
+ * The PC's widescreen (W3 (3)): the portrait then moved as X003 moves the message (from the edge nearer *x); a message in
+ * the middle zone (within 8 dots of 160) stays and its portrait moves alone, from the edge nearer its own x (v2) */
 static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy, s32 off, s32 side, s32 *x, s32 *y,
                                                                  s32 *px, s32 *py)
 {
@@ -154,6 +157,10 @@ static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy,
     if (*px > 280)
         *px = 280;
     *py = *y > 119 ? *y - 48 - h : *y + 48 + h;
+#ifdef PLATFORM_PC
+    *px += WIDE_DLG_MSG_DX(*x) ? WIDE_DLG_MSG_DX(*x)   /* (W3 (3), the PC) the portrait moves with its message (X003 moves */
+                               : WIDE_DLG_DX(*px);    /* the message by its centre *x); the message stays: by its own x (v2) */
+#endif
 }
 #define s1st_fade           CALLF(FN1ST(0x0601417C), void, (u32, s32, s16 *))   /* a colour offset (mask, frames, RGB) */
 #define s1st_sequence       CALLF(FN1ST(0x060141A4), void, (u32, u32))    /* a colour sequence started (mask, table) */
@@ -789,6 +796,9 @@ ORIG(0x06070E54) void x022_say_keep(s32 who, s32 pflags)
     if (!FADE[2]) {
         x022_say_point(o, &sx, &sy);
         x022_say_place(sx, sy, o != 0, side, &x, &y, &px, &py);
+#ifdef PLATFORM_PC
+        pflags |= WIDE_DLG_PLACED;      /* (W3 (3)) px moved with the message already */
+#endif
         x022_portrait_open(a, px, py, pflags);
         x003_say(FADE[5], x, y, 1);
     }
@@ -826,6 +836,9 @@ ORIG(0x06071060) void x022_say_face_keep(s32 who, s32 pflags, s32 face)
             FACE_CACHE[1] = FACE_CACHE[0];
             FACE_CACHE[0] = face;
         }
+#ifdef PLATFORM_PC
+        pflags |= WIDE_DLG_PLACED;      /* (W3 (3)) px moved with the message already */
+#endif
         x022_portrait_open_face(face, px, py, 1, pflags);
         x003_say(FADE[5], x, y, 1);
     }
@@ -858,6 +871,9 @@ ORIG(0x06071290) void x022_say_at_keep(s32 face, s32 pflags, s32 dx, s32 dy)
         FACE_CACHE[1] = FACE_CACHE[0];
         FACE_CACHE[0] = face;
     }
+#ifdef PLATFORM_PC
+    pflags |= WIDE_DLG_PLACED;          /* (W3 (3)) px moved with the message already */
+#endif
     x022_portrait_open_face(face, px, py, 1, pflags);
     x003_say(FADE[5], x, y, 1);
     FADE[5] = FADE[5] + 1;
@@ -2163,6 +2179,15 @@ ORIG(0x0607387C) s32 x022_portrait_open_face(s32 face, s32 x, s32 y, s32 a3, s32
     s8 i, j, old;
     u8 *h = (u8 *)FACE_HDR, *p, *w, *c;
     s32 kind = 0, used, hd, v;
+#ifdef PLATFORM_PC
+    /* (W3 (3), the PC's widescreen) a conversation's portrait (room mode a3 1: a scene's, a shop's, a church's, an inn's, the
+     * HQ's; the name entry X032 and the face test open theirs with 0 and stay) from the edge nearer its x; X022's say
+     * functions have moved theirs with its message (WIDE_DLG_PLACED) */
+    if (pflags & WIDE_DLG_PLACED)
+        pflags &= ~WIDE_DLG_PLACED;
+    else if (a3)
+        x += WIDE_DLG_DX(x);
+#endif
     if (pflags & 0x800)
         kind = 2;
     pflags &= ~0x800;

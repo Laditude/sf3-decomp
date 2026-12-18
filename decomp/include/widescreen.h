@@ -92,6 +92,36 @@ extern u32 sf3_pc_wide_bars;                    /* W2: 1 while the picture ends 
 #define WIDE_SPAN_MAX   (WIDE_W * 2 + 2 * WIDE_PAD)   /* the VDP2 window's end in half pixels: 640, 704; the PC 640 + 2 pad */
 #define WIDE_LEFT(x)    ((x) - WIDE_PAD)        /* W1: a corner box on the left (its centre x), moved to the wide screen's edge */
 #define WIDE_RIGHT(x)   ((x) + WIDE_PAD)        /* and on the right */
+/* W3 (3) (17 Dec 2026, the owner's answer 35: "portraits and text window during dialogue to keep their position relative to
+ * the edge"): a dialogue's text window (X003 x003_msg_window, export 14: every message's window, by the x its caller gives,
+ * the top-left corner's or the centre's) and its portrait (X022 x022_portrait_open_face, export 101, by its centre x; X022's
+ * say functions move a portrait by its message's x, WIDE_DLG_PLACED) keep their distance from the nearer edge: an x left of
+ * the 4:3 screen's centre (160) moves left by the pad, right of it right by the pad, 160 itself stays (the centred messages:
+ * the battle's, the field's, an item found). 0 at 4:3, while the side bars are on (WIDE_BARS: the sides are black; Gabriel's
+ * room has dialogue) and on the Saturn. Menus (X003 export 2 / 3 windows: the icon menus, lists, the yes/no question) stay.
+ * v2 (18 Dec 2026, the owner's W3d-2 B and W3d-3 A): a text window placed by its centre (X022's speakers, the centred
+ * messages) stays when its centre, after X003's own placement and clamp, is at most WIDE_DLG_ZONE (8) dots from 160
+ * (WIDE_DLG_MSG_DX); its portrait then moves alone, by its own x (X022 x022_say_place). A text window placed by its top-left
+ * corner (the keepers: shops, churches, inns, the HQ at 87 / 90) moves by the x given, as v1, with its portrait */
+#ifdef PLATFORM_PC
+static inline s32 wide_dlg_dx(s32 x)
+{
+    s32 pad = WIDE_PAD;
+    if (pad <= 0 || sf3_pc_wide_bars || x == 160)
+        return 0;
+    return x < 160 ? -pad : pad;
+}
+#define WIDE_DLG_DX(x)      wide_dlg_dx(x)
+#define WIDE_DLG_ZONE       8                   /* v2: the middle zone, dots from 160 each side (the owner's W3d-3 A) */
+static inline s32 wide_dlg_msg_dx(s32 cx)
+{
+    if (cx >= 160 - WIDE_DLG_ZONE && cx <= 160 + WIDE_DLG_ZONE)
+        return 0;
+    return wide_dlg_dx(cx);
+}
+#define WIDE_DLG_MSG_DX(cx) wide_dlg_msg_dx(cx)   /* v2: a text window by its centre cx: 0 in the middle zone */
+#define WIDE_DLG_PLACED     0x10000             /* X022's pflags (PC only): the portrait's x is placed already (its message's move) */
+#endif
 /* the effects (EFFECT.BIN; VDP1 coordinates about the centre): a full-screen polygon's left and right x, -0xA0 and 0x9F; a
  * glow's centre (a projected point) is held between them (x below WIDE_FX_X0 to WIDE_FX_X0, above WIDE_FX_X1 to WIDE_FX_X1 + 1,
  * the original's 0xA0) */

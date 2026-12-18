@@ -2214,12 +2214,19 @@ ORIG(0x06039D44) void x003_msg_size(s32 msg, s32 *w, s32 *h)
 /* export 14: a message in windows sized to its text (flags: bit 0 wait until each is typed, bit 7 (x, y) the top left
  * corner, else the centre, kept on screen; bits 8-11 the window's kind), one window per part (the parts split by a
  * wait code), the typing given to a text stream; the arguments cleared at the end. (OPT_INTRO_ONCE) the name heading a
- * part keeps is marked shown (intro_once.h: only here, not when X022 measures the message first) */
+ * part keeps is marked shown (intro_once.h: only here, not when X022 measures the message first). The PC's widescreen (W3 (3),
+ * widescreen.h WIDE_DLG_DX): each window, placed and kept on the 4:3 screen as here, then moved out by the pad towards the
+ * nearer edge (a dialogue's window keeps its distance from that edge): placed by its top-left corner (the keepers), by the
+ * x given; placed by its centre, by its centre after the clamp, and not at all within 8 dots of 160 (v2, WIDE_DLG_MSG_DX:
+ * the centred messages and a speaker in the middle stay) */
 ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
 {
     s32 wh[2], kind = (flags & 0xF00) >> 8, topleft = flags & 0x80, wait = flags & 1, idx, s, hw, hh, cx, cy;
     u8 *win;
     u32 *rec;
+#ifdef PLATFORM_PC
+    s32 wdx = topleft ? WIDE_DLG_DX(x) : 0;     /* (W3 (3), the PC) placed by the top-left corner: the x given, every part */
+#endif
     x003_open(msg);
     for (;;) {
         idx = x003_expand();
@@ -2250,6 +2257,10 @@ ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
             cy = 232 - hh;
         if (cy - hh <= 7)
             cy = hh + 8;
+#ifdef PLATFORM_PC
+        cx += topleft ? wdx : WIDE_DLG_MSG_DX(cx);  /* (W3 (3)) placed on the 4:3 screen as the original, then out by the pad;
+                                                       by its centre: that centre's side, the middle zone stays (v2) */
+#endif
         win = x003_window_open(cx, cy, wh[0], wh[1], kind);
         if (win && (rec = x003_style_new((u32)win, idx, 0, 0)) != 0 && wait && rec[0])
             do
@@ -2295,7 +2306,9 @@ ORIG(0x06039F7C) void x003_task2(void)
     MEM32(0x0603C860) = 0;
     s1st_15620();
     for (k = 0; k <= 0xEF; k++)
-        MEM32(0x0603B6F0 + k * 4) = 0x02F00000 + ((2 * WIDE_PAD) << 16);   /* none: the start past the end (752; the PC + 2 pad) */
+        MEM32(0x0603B6F0 + k * 4) = ((u32)(0x2F0 + 2 * WIDE_PAD) << 16) | (u16)WIDE_SPAN_MIN;   /* none: the start past the end
+                                                    (752, the end 0; the PC: 752 + 2 pad, the end -2 pad (W3 (3): a window wholly
+                                                    left of the 4:3 edge, a portrait moved out, keeps its own end, not 0)) */
     for (k = 0, w = (u8 *)WINDOWS; k <= 11; k++, w += 56) {
         if (!MEM32(w + 4) || w[54] || MEMS16(w + 50) == 99)
             continue;
