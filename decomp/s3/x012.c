@@ -4868,7 +4868,7 @@ ORIG(0x06079520) s32 x012_ai_item(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
  * unless slot flag 0x1000. Then +0x47 0, +0x98 the table (+0x80 for arrival kinds above 1: not on the field yet),
  * +0x99 1, the AI word, the AI counter and the rest as export 10. Code 95 whose param flag is set is taken off again.
  * The next id advances per monster; past 0xBB the deployment stops */
-#if CFG_HAS_DCFG
+#if CFG_HAS_DCFG || defined(PLATFORM_PC)
 /* (OPT_DIFFICULTY_CONFIG, 3 Dec 2026; the user's Difficulty page, DECISIONS "Difficulty Config": enemies only, only with the AI row on
  * Custom) the page's modifiers on a monster record r just set up from its monster row, before x012_stats_from_base copies the base
  * into the current stats: max HP (+0x10, to 999, at least 1), max MP (+0x12), attack, defence and agility (+0x14-+0x16, to 250) by
@@ -4877,7 +4877,10 @@ ORIG(0x06079520) s32 x012_ai_item(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
  * copies to +0x8B / +0x8C: x013's points per turn) by the page's points. The cap of each is the engine's own (x002 recompute's
  * clamps). Standard (Custom bit clear) leaves the record as it was. Inlined into its one caller (dfc1, 16 Dec 2026: the dead tail
  * of x012_deploy_monsters' slot, its HELPER place on 3 Dec, holds FIX_STATUS_CASTERS_ALL's helpers now; the relink places the
- * longer function) */
+ * longer function).
+ * (18 Dec 2026, SF3PC; the owner's DC-PC "A)") on the PC (PLATFORM_PC) always compiled: the PC has no options pages (CONFIG_PAGE is
+ * fixed off there), its Escape menu's Difficulty page writes the same five flag bytes, and the call below follows DIFFICULTY_CONFIG
+ * alone */
 static inline __attribute__((always_inline)) void x012_dcfg(u8 *r)
 {
     s32 v;
@@ -4969,6 +4972,8 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
             }
 #if CFG_HAS_DCFG
             if (sl[17]) x012_dcfg(r);                   /* (the enemy side only: a monster on the player's side keeps its row's stats) */
+#elif defined(PLATFORM_PC)
+            if (OPT(DIFFICULTY_CONFIG) && sl[17]) x012_dcfg(r);    /* (SF3PC: the switch at run time; DC-PC A) */
 #endif
             for (j = 0; j <= 3; j++)
                 if (*(s16 *)(r + 48 + j * 2)) *(s16 *)(r + 48 + j * 2) |= 0x2000;
