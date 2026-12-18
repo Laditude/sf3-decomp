@@ -179,6 +179,11 @@ if os.path.isfile(os.path.join(_d, 'codespace.py')):
     assert measure.pairs_to_build(rec) == ['C|DEBUG_ROOM', 'CART_CODE|DEBUG_ROOM'], measure.pairs_to_build(rec)
     rec['pairs'] = {'CART_CODE|DEBUG_ROOM': {'ok': True, 'funcs': [[0x1000, 0, 36]]}}
     assert codespace.estimate(['DEBUG_ROOM', 'CART_CODE'], {'units': {'P1': rec}})['P1']['taken'] == 36
+    # --relinked-check's real free bytes: the manifest's free less the end another file takes; X003's hole is not in `free`
+    # (the fit of PC Native's choice on xspells-room: X003 112 free, X002 624 with 432 of them X002's item rows, 1ST 754)
+    assert measure.real_free({'free': 112}, {'reserved': 1544, 'layout': {'hole': [0x0603A604, 1544]}}) == 112
+    assert measure.real_free({'free': 624}, {'reserved': 432, 'layout': {'hole': None}}) == 192
+    assert measure.real_free({'free': 754, 'hole': [0x0602076C, 920, 0]}, {'reserved': 0, 'layout': {}}) == 754
 
 # (cs7) the can't-judge warning names the chosen items whose switches have no sizes, never a switch: one no item sets (the
 # build's own, SCENARIO_BANKS) leaves the item list, and with no item at all the text names the part alone

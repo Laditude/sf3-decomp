@@ -737,6 +737,15 @@ def show(est):
               + (f'  [not measured: {", ".join(r["unknown"])}]' if r['unknown'] else ''))
 
 
+def real_free(m, rr):
+    """(xsfit2, 18 Dec 2026) a relink's free code bytes in a module as the relinked estimate counts them (the room less the code),
+    from its manifest entry M and the module's relinked layout RR (--relinked's record): the manifest's `free` less the end
+    another file takes (`reserved` less the measured hole). X003's items' text hole is one of the layout's islands and never in
+    `free`, so taking it off again (as --relinked-check did) showed X003 1,544 bytes short of a relink that fitted"""
+    hole = (rr.get('layout') or {}).get('hole')
+    return m['free'] - rr['reserved'] + (hole[1] if hole else 0)
+
+
 def main():
     ap = argparse.ArgumentParser(description='code space: measure, check, estimate')
     ap.add_argument('switches', nargs='*', help='UNIT names to measure, or with --estimate/--verify the switches')
@@ -781,10 +790,11 @@ def main():
         for u, e in sorted(est.items()):
             if e.get('layout') != 'relinked' or u not in man: continue
             rr = lay['units'][u]
-            real = man[u]['free'] - rr['reserved']
+            real = real_free(man[u], rr)
             worst = max(worst, abs((e['free'] - e['need']) - real))
             print(f'{u:5} estimate free {e["free"] - e["need"]:6d}   real {real:6d}   ({(e["free"] - e["need"]) - real:+d})'
-                  + ('' if e['fits'] else '   estimate: NO ROOM' + (f' ({e["placed"][:100]})' if e.get('placed') else '')))
+                  + ('' if e['fits'] else f'   estimate: can\'t judge (no sizes for {e.get("unknown")})' if e['fits'] is None
+                     else '   estimate: NO ROOM' + (f' ({e["placed"][:100]})' if e.get('placed') else '')))
         print(f'largest difference {worst} bytes')
         return
     if a.check:
