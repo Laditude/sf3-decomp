@@ -26,6 +26,7 @@ scene file (the defaults' scene files are the images' own concern); a --with run
   (3 Dec 2026) the plain run (no --enable, no --sync) also runs `pc_compile`, beside the Saturn builds: SF3PC's tools/pc_check.py
            --changed-since <merge base with main> (PLATFORM_PC; ~5 s a unit warm, 13-18 min cold); "skipped (no SF3PC)" when missing
   --sync   ALL with the Synchronology (BANKS_SYNC=1, its 'on' run; 27 Nov 2026): the all-in-one images the builder makes
+  --developer, --target T   the plan as build.py --developer / --target T makes it (planned items, cartridge items; 18 Dec 2026)
   --enable ITEM[,ITEM]   catalog items on beside the template's defaults (x018room, 25 Nov 2026: `--enable retail-debug-mode`,
            the Tweak that keeps the debug code: DEBUG_PAD1 on, STRIP_DEBUG off; O83). Unlike --with, an item's plan can
            also turn a default switch off
@@ -43,16 +44,24 @@ NEAR = 300                                           # a module with fewer bytes
 lock = threading.Lock()
 
 
-def plan_switches(template, enable=()):
+def plan_switches(template, enable=(), developer=False, target=None):
+    """the plan's switches as build.py makes them: DEVELOPER as its --developer (the planned items are in the plan: without it an
+    --enable of a planned item such as extended-spells was dropped and never fit-checked, xsfit 18 Dec 2026), TARGET as its --target"""
     import server
     s = app_paths.load_settings()
+    if developer: s['show_developer'] = True        # this run only, as build.py --developer
     cat = server.get_catalog()
     tm = cat.items.get(template) or {}
     bad = [i for i in enable if i not in cat.items]
     if bad: sys.exit(f'--enable: no such catalog item {bad}')
-    plan = server.make_plan({'template': template, 'enabled': list(dict.fromkeys(list(tm.get('defaults') or []) + list(enable))),
-                             'disabled': []}, s)
+    sel = {'template': template, 'enabled': list(dict.fromkeys(list(tm.get('defaults') or []) + list(enable))), 'disabled': []}
+    if target: sel['target'] = target
+    plan = server.make_plan(sel, s)
     if plan.get('template') != template: sys.exit(f'{template}: no such template')
+    # (xsfit) a planned item --enable'd without --developer was left out of the plan unseen: now an error (an item the template
+    # doesn't apply to, e.g. sync-emblem on a scenario's own Definitive, is still left out quietly, as the builder does)
+    held = [i for i in enable if i in (plan.get('planned_held') or [])]
+    if held: sys.exit(f'--enable {",".join(held)}: planned (in development); the builder takes them only with --developer')
     return list(plan['switches'])
 
 
@@ -112,7 +121,7 @@ def gen_headers(sw, d):
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
     if a.template: template = a.template                # (10 Dec 2026, mrg9) another edition's plan (base-edition, enhanced) on the same target
-    on = set(plan_switches(template, a.enable))
+    on = set(plan_switches(template, a.enable, a.developer, a.target))
     # (9 Dec 2026, coordinator) a --with switch replaces the template's switch of the same name (NAME or NAME=value): the
     # Definitive plan's SPECIALS_RAM=1 (its auto step 16) stayed beside --with SPECIALS_CART=1,SPECIALS_RAM=0 and the
     # cartridge fits stopped on registry_specials.h's assertion
@@ -127,7 +136,7 @@ def check_one(target, a, out, results):
     names = [('on', sorted(on | set(a.with_)))] + ([('off', [])] if a.off else [])
     # the switches this run adds to the template's defaults (--with, and what --enable's items turn on): the scene files
     # whose C tests one are built too (scene_check)
-    given = sorted(set(a.with_) | ((on - set(plan_switches(template))) if a.enable else set()))
+    given = sorted(set(a.with_) | ((on - set(plan_switches(template, (), a.developer, a.target))) if a.enable else set()))
     base = os.path.join(out, target)
     os.makedirs(base, exist_ok=True)
     for mode, sw in names:
@@ -359,6 +368,9 @@ def main(argv=None):
     ap.add_argument('--parallel', type=int, default=2)
     ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')
     ap.add_argument('--enable', default='', help='ITEM[,ITEM]: catalog items on beside the defaults (retail-debug-mode)')
+    ap.add_argument('--developer', action='store_true', help="the plan as build.py --developer makes it: planned items (extended-spells, "
+                    "spell-looks) can be --enable'd (18 Dec 2026, xsfit: without it they were left out of the plan unseen)")
+    ap.add_argument('--target', choices=('none', 'cart', 'emulator'), help="the plan's target as build.py --target (the cartridge items need cart)")
     ap.add_argument('--scene', default='', help='DISC:NAME[,DISC:NAME]: scene files (X1S_RM23) built as well as the listed ones, with the --with / --enable '
                     'switches on (a file the list should have named: the proof the list is wrong; 8 Dec 2026)')
     ap.add_argument('--sync', action='store_true', help='ALL with the Synchronology (banks_build.py BANKS_SYNC=1: the catalog item '

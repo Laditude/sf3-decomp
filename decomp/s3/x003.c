@@ -2748,7 +2748,7 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
 #ifdef PLATFORM_PC
     cart_debug_menu();
 #else
-    if (CART_CODE_READY())
+    if (CART_HOOK_READY())                         /* (xsfit) no test where 1ST's boot loads the block (cart_map.h CART_CODE_AT_BOOT) */
         CART_CALL(cart_debug_menu, void, (void))();
 #endif
 #elif OPT_DEBUG_ROOM
