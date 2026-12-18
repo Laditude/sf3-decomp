@@ -667,7 +667,9 @@ ORIG(0x0605EAA4) undefined4 f_0605EAA4(void)
     x022_wait(0x1e);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
-    f_06060810(4,1);
+    /* (18 Dec 2026, syc12) the Synchronology (the owner's SYC11 "A)"): no S1 "Chapter 4 End" card or jingle;
+     * the summary above shows, and what the card leaves is done (scene.h SYNC_OWN_END_CARD: flag 0x119, the heal and the save offer) */
+    if (bank_sync_on()) SYNC_OWN_END_CARD(); else f_06060810(4,1);
     x002_flag_set(0x52a);
     x002_cutscene_end();
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xe;
