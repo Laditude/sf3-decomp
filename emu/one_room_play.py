@@ -3,7 +3,8 @@ an all-in-one Definitive image: from power-on, the title, Start, S3's Gabriel's 
 play, the Begin / Load / Erase / Copy menu, Begin opening the Campaign select, the chosen campaign's own lines in the same
 room, the three name entries, the farewell and the fade into that campaign.
 
-    python -I emu/one_room_play.py IMAGE.cue OUT --case s1|s2|s3|sync|cancel|lock|load2|load3|instant|q2|q3|q3imp [--frames N]
+    python -I emu/one_room_play.py IMAGE.cue OUT --case s1|s2|s3|sync|cancel|lock|load2|load3|instant|q2|q3|q3imp|q3imp2|s2imp|
+        begin1|begin2|begin3|beginno2|beginno3|cmpimp [--frames N] [--snaps NEW OLD]
 
   s1 s2 s3 sync   the campaign's whole opening; the message ids read from X003's open message (0x0603B6E0, the stream's
                   place in the room's text bank, mapped to ids through the image's X5DREAM) and the scene numbers from the
@@ -17,6 +18,14 @@ room, the three name entries, the farewell and the fade into that campaign.
                   0x96E, Yes, S3's questions (S2: the S1 part only, ids 0x96F-0x980 on an all-Yes path; S3 on to 0x990), S3's
                   no 'name everyone?' (0x99E, 0x9A0-0x9A3 never shown: dropped, round 61 RM1), then the farewell
   q3imp           S3 with the user's complete S1 save in the memory, Yes to the earlier-game prompt: no question is asked
+  q3imp2 s2imp    (the per-campaign route, images before 18 Dec 2026 / b75bd1c9) q3imp with the complete S2 save; s2imp: S2 chosen with
+                  the complete S1 save; both write OUT/snap_<case>.json at the first frame of the campaign's first scene
+  begin1 begin2   (18 Dec 2026, IN5r A) the complete S1 / S2 save in the memory: Begin asks 0x96D before any list, Yes, the first
+                  record: S2's import (its nine lines, S2's first scene 46, CAMPSEL_IMPORT 1) / S3's (0x9AA-0x9B2); no list, no
+                  told lines; OUT/snap_<case>.json as q3imp2 / s2imp write theirs
+  begin3          the complete S3 save alone: no question, the list opens at once
+  beginno2 beginno3  the S1 save, No: the list opens; S2 / S3 chosen: its told lines, no earlier-game question after the list
+  cmpimp          --snaps NEW OLD: begin1's snapshot against s2imp's on the base image (begin2's against q3imp2's)
   load2 load3     Load of the real Scenario 2 / Scenario 3 save from Work/saves (internal memory): S1's closing pair (0x9E2,
                   0x9E3, not S3's 0x9B3 / 0x9B4; since round 58 IN9 with the leader's name code {0010}, the leader of the save,
                   GS+0x100: Medion 0x14 / Julian 7 here) and the fade into the save's own scene
@@ -499,6 +508,7 @@ def run_s2imp(a):
     for t in range(a.frames):
         p.step(('B',) if t % 40 in range(20, 24) else ())
         if 0x9FD in p.ids_seen() and t > 100 and not p.in_room() and p.where()[1] == 46: break
+    leave_snapshot(a, p, 's2imp')                  # (18 Dec 2026, in5) against begin1's (cmpimp)
     p.run(120); p.r.shot('after')
     ids = [m for m in p.ids_seen() if m >= 0x9E5]
     C.check(0x9EC in ids, f's2imp: the earlier-game prompt 0x9EC shown: {[hex(m) for m in ids][:12]}')
@@ -511,31 +521,36 @@ def run_s2imp(a):
     return all(c for c in C.checks)
 
 
-def run_q3imp(a):
-    """Scenario 3 chosen with the user's complete Scenario 1 record in the memory: the earlier-game prompt 0x96D, Yes, the record
-    picked: an imported game is the answer, so no question (0x96E-0x990, S3's 0x99E) is asked and the lines
-    of the import (0x9AA-0x9B2) follow"""
-    raw = open(os.path.join(C.WORK, 'saves', 'mednafen_InternalBackupRAM - Sc1 COMPLETE.bkr'), 'rb').read()
-    p = Play(a, 'q3imp', raw=raw)
-    if p.boot_to_room() is None: return C.check(False, 'q3imp: the room')
+def run_q3imp(a, case='q3imp'):
+    """Scenario 3 chosen with the user's complete Scenario 1 record in the memory (q3imp2: the complete Scenario 2 record): the
+    earlier-game prompt 0x96D, Yes, the record picked: an imported game is the answer, so no question (0x96E-0x990, S3's 0x99E) is
+    asked and the lines of the import (0x9AA-0x9B2) follow"""
+    raw = open(os.path.join(C.WORK, 'saves', SAVES['s2' if case == 'q3imp2' else 's1']), 'rb').read()
+    p = Play(a, case, raw=raw)
+    if p.boot_to_room() is None: return C.check(False, f'{case}: the room')
     to_menu(p)
     f = begin_to_list(p)
-    C.check(f is not None, 'q3imp: Begin opens the list')
+    C.check(f is not None, f'{case}: Begin opens the list')
     if f is None: return False
     p.run(170)
     p.tap('DOWN', 12); p.tap('DOWN', 12); p.run(10); p.r.shot('list_s3'); p.tap('B', 4)
     for t in range(a.frames):
         p.step(('B',) if t % 40 in range(20, 24) else ())
         if 0x9B2 in p.ids_seen() and t > 100 and not p.in_room(): break
+    for t in range(600):                            # (18 Dec 2026, in5) the first frame out of the room's scene, as run_begin's
+        w = p.where()
+        if w and w[1:3] != (1, 1): break
+        p.step()
+    leave_snapshot(a, p, case)
     p.run(120); p.r.shot('after')
     ids = sorted({m for m in p.ids_seen() if m not in WAKE})
-    C.say(f'q3imp: ids seen: {[hex(m) for m in ids]}')
-    C.check(0x96D in ids, 'q3imp: the earlier-game prompt 0x96D shown')
-    C.check(not [m for m in ids if 0x96E <= m <= 0x990 or m == 0x99E], 'q3imp: no questionnaire line (0x96E-0x990, 0x99E) shown')
-    C.check(all(m in ids for m in range(0x9AA, 0x9B3)), 'q3imp: the import\'s lines 0x9AA-0x9B2 shown')
+    C.say(f'{case}: ids seen: {[hex(m) for m in ids]}')
+    C.check(0x96D in ids, f'{case}: the earlier-game prompt 0x96D shown')
+    C.check(not [m for m in ids if 0x96E <= m <= 0x990 or m == 0x99E], f'{case}: no questionnaire line (0x96E-0x990, 0x99E) shown')
+    C.check(all(m in ids for m in range(0x9AA, 0x9B3)), f'{case}: the import\'s lines 0x9AA-0x9B2 shown')
     w = p.where()
-    C.say('q3imp: scenes: ' + '; '.join(f'frame {f}: {w_[1]:#x}.{w_[2]} table {w_[0]:08X}' for f, w_ in p.scenes))
-    C.check(not p.in_room(), f'q3imp: the room left for scene {w[1]:#x}.{w[2]} table {w[0]:08X}')
+    C.say(f'{case}: scenes: ' + '; '.join(f'frame {f}: {w_[1]:#x}.{w_[2]} table {w_[0]:08X}' for f, w_ in p.scenes))
+    C.check(not p.in_room(), f'{case}: the room left for scene {w[1]:#x}.{w[2]} table {w[0]:08X}')
     return all(c for c in C.checks)
 
 
@@ -641,12 +656,148 @@ def compare(a):
     return True
 
 
+# ---- (18 Dec 2026, in5; IN5r A, the owner's answer "A" of 16 Dec) one previous-adventure check at Begin ---------------------------
+# x1dream.c: Begin asks S3's own 0x96D ("Would you like to continue your previous adventure?") before the Campaign select opens,
+# when the memory holds a complete Scenario 1 or Scenario 2 record; yes: X032's file menu (every complete record), a Scenario 1
+# record goes on as Scenario 2's import (S2's nine lines 0x9F5-0x9FD, S2's first scene), a Scenario 2 record as Scenario 3's (S3's
+# lines 0x9AA-0x9B2); no: the list, and no campaign asks again. The owner's real saves from Work/saves (read, never written).
+SAVES = {'s1': 'mednafen_InternalBackupRAM - Sc1 COMPLETE.bkr', 's2': 'mednafen_SFORCE32_01.bkr', 's3': 'mednafen_SFORCE33_01.bkr'}
+IMPORT_BYTE = 0x060FC441
+BEGIN = {   # case: (save, the answer, the campaign chosen on the list after No)
+    'begin1': ('s1', 'yes', None), 'begin2': ('s2', 'yes', None), 'begin3': ('s3', None, None),
+    'beginno2': ('s1', 'no', 's2'), 'beginno3': ('s1', 'no', 's3'),
+}
+
+
+def leave_snapshot(a, p, tag):
+    """the game state at the first frame of the campaign's first scene after the room (snapshot(): game state, flags, records,
+    depot, gold, leader, scenario, force), to OUT/snap_<tag>.json, for --case cmpimp against the as-built route's"""
+    import json
+    s = snapshot(p)
+    s['frame'] = p.r.frame
+    json.dump(s, open(os.path.join(a.out, f'snap_{tag}.json'), 'w'))
+    return s
+
+
+def answer(p, want, limit=900):
+    """X011's yes / no (0x06068090; its label 0x77 Yes / 0x78 No through the stream, the cursor starting on Yes): right while
+    label 0x77 is shown when No is wanted, the confirm once the wanted label is shown. Returns the frame of the confirm"""
+    lab = 0x77 if want == 'yes' else 0x78
+    for t in range(limit):
+        last = p.seq[-1][1] if p.seq else None
+        b = ()
+        if last == lab: b = ('B',) if t % 40 in range(20, 24) else ()
+        elif last == 0x77: b = ('RIGHT',) if t % 40 in range(10, 14) else ()
+        p.step(b)
+        if b == ('B',) and t % 40 == 23: return p.r.frame
+    return None
+
+
+def run_begin(a, case):
+    save, ans, pick = BEGIN[case]
+    raw = open(os.path.join(C.WORK, 'saves', SAVES[save]), 'rb').read()
+    C.say(f'{case}: the memory holds the owner\'s {SAVES[save]} (Work/saves, a copy)')
+    p = Play(a, case, raw=raw)
+    if p.boot_to_room() is None: return C.check(False, f'{case}: the room')
+    to_menu(p)
+    C.check(menu_choose(p, 0) is not None, f'{case}: Begin chosen on the room\'s menu')
+    asked = listed = None
+    for t in range(2500):
+        p.step()
+        if asked is None and 0x96D in p.ids_seen(): asked = p.r.frame
+        if list_open(p.h): listed = p.r.frame; break
+        if asked is not None and p.r.frame - asked > 120: break
+    if save == 's3':
+        C.check(asked is None and listed is not None,
+                f'{case}: with only a complete Scenario 3 record, Begin opens the list at once (question at {asked}, list at {listed})')
+        p.run(170); p.r.shot('list')
+        return all(c for c in C.checks)
+    C.check(asked is not None and listed is None and not list_open(p.h),
+            f'{case}: Begin asks 0x96D ("Would you like to continue your previous adventure?") at frame {asked}, before any list (list at {listed})')
+    if asked is None: return False
+    p.run(60); p.r.shot('question')
+    f = answer(p, ans)
+    C.check(f is not None, f'{case}: answered {ans} at frame {f}')
+    if ans == 'no':
+        for t in range(1500):
+            p.step()
+            if list_open(p.h): break
+        C.check(list_open(p.h), f'{case}: No: the Campaign select opens (frame {p.r.frame})')
+        n96d = p.ids_seen().count(0x96D)
+        p.run(170)
+        if pick == 's2': p.tap('DOWN', 12)
+        else: p.tap('DOWN', 12); p.tap('DOWN', 12)
+        p.run(10); p.r.shot('list_' + pick); p.tap('B', 4)
+        told = RL_S2 if pick == 's2' else 0x991
+        for t in range(4000):
+            p.step(('B',) if t % 40 in range(20, 24) else ())
+            if told + 1 in p.ids_seen(): break
+        ids = p.ids_seen()
+        C.say(f'{case}: ids after the list: {[hex(m) for m in ids[ids.index(0x96D) + 1:]][:20]}')
+        C.check(p.h.read(CHOICE, 1)[0] == {'s2': 0x12, 's3': 0x10}[pick], f'{case}: {pick} chosen: choice byte {p.h.read(CHOICE, 1)[0]:#x}')
+        C.check(told in ids and told + 1 in ids, f'{case}: the campaign\'s own told lines follow ({told:#x}, {told + 1:#x})')
+        C.check(ids.count(0x96D) == n96d == 1 and 0x9EC not in ids,
+                f'{case}: no earlier-game question after the list (0x96D shown {ids.count(0x96D)} time(s), S2\'s own 0x9EC {"shown" if 0x9EC in ids else "not shown"})')
+        return all(c for c in C.checks)
+    # yes: X032's file menu; the first complete record confirmed, then the import's lines and the fade into the campaign
+    want_lines = list(range(0x9F5, 0x9FE)) if save == 's1' else list(range(0x9AA, 0x9B3))
+    first_scene = None
+    menu_shot = False
+    for t in range(a.frames):
+        p.step(('B',) if t % 40 in range(20, 24) else ())
+        if not menu_shot and t == 200: p.r.shot('file_menu'); menu_shot = True
+        w = p.where()
+        if want_lines[-1] in p.ids_seen() and not p.in_room() and w and w[1:3] != (1, 1):
+            if save == 's1' and w[1] != 46: continue
+            first_scene = w
+            break
+    ids = p.ids_seen()
+    C.say(f'{case}: ids after the question: {[hex(m) for m in ids[ids.index(0x96D) + 1:]][:30]}')
+    C.check(all(m in ids for m in want_lines), f'{case}: the import\'s lines {want_lines[0]:#x}-{want_lines[-1]:#x} shown')
+    C.check(0x9EC not in ids and not [m for m in ids if 0x96E <= m <= 0x990], f'{case}: no other earlier-game prompt (0x9EC) and no questionnaire (0x96E-0x990)')
+    told = list(range(RL_S2, RL_S2 + 7)) + list(range(0x991, 0x998)) + list(range(RL_S1 + 5, RL_S1 + 12))
+    C.check(not [m for m in ids if m in told], f'{case}: no campaign\'s told lines (the list and the new-game opening skipped)')
+    choice = p.h.read(CHOICE, 1)[0]
+    C.check(choice == (0x12 if save == 's1' else 0x10), f'{case}: choice byte {choice:#x} (want {0x12 if save == "s1" else 0x10:#x})')
+    C.say(f'{case}: scenes: ' + '; '.join(f'frame {f}: {w_[1]:#x}.{w_[2]} table {w_[0]:08X}' for f, w_ in p.scenes))
+    C.check(first_scene is not None, f'{case}: the room left for the campaign\'s first scene: {first_scene and f"{first_scene[1]:#x}.{first_scene[2]} table {first_scene[0]:08X}"}')
+    if first_scene is None: return False
+    if save == 's1':
+        C.check(first_scene[0] != S3_TABLE and p.h.read(IMPORT_BYTE, 1)[0] == 1,
+                f'{case}: Scenario 2\'s first scene on the bank\'s table, CAMPSEL_IMPORT {p.h.read(IMPORT_BYTE, 1)[0]}')
+    s = leave_snapshot(a, p, case)
+    rec = bytes.fromhex(s['rec'])
+    names = [rec[0xB0 * k:0xB0 * k + 12].split(bytes(1))[0] for k in range(20)]
+    C.say(f'{case}: records 0-19 names {names}; gold {s["gold"]}; leader {s["leader"]:#x}; force byte {s["force"]}')
+    C.check(any(names[:10]), f'{case}: the carried heroes\' records hold names')
+    p.run(120); p.r.shot('after')
+    return all(c for c in C.checks)
+
+
+def run_cmpimp(a):
+    """the snapshot of the new route (OUT/snap_begin1.json or begin2) against the as-built route's on the base image
+    (snap_s2imp.json / snap_q3imp2.json): each region's differing bytes (--snaps NEW OLD)"""
+    import json
+    A, B = (json.load(open(f, encoding='utf-8')) for f in a.snaps)
+    same = True
+    for reg in ('gs', 'flags', 'rec', 'depot'):
+        x, y = bytes.fromhex(A[reg]), bytes.fromhex(B[reg])
+        d = [i for i in range(min(len(x), len(y))) if x[i] != y[i]]
+        C.say(f'cmpimp {reg}: {len(d)} differing bytes of {len(x)}' + (': ' + ', '.join(f'+{i:#x} {y[i]:#04x}->{x[i]:#04x}' for i in d[:40]) if d else ''))
+        same = same and not d
+    for k in ('gold', 'leader', 'scenario', 'force', 'scene', 'entry', 'song'):
+        C.say(f'cmpimp {k}: new {A[k]:#x}, as built {B[k]:#x}')
+    C.say(f'cmpimp: {"the same" if same else "differences listed above (game state +4 and +0x0C-ish are clocks: read them)"}')
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('out')
-    ap.add_argument('--case', required=True, choices=('s1open', 'compare', 's1', 's2', 's3', 'sync', 'cancel', 'lock', 'load2', 'load3', 'instant', 's2imp', 'q2', 'q3', 'q3imp'))
+    ap.add_argument('--case', required=True, choices=('s1open', 'compare', 's1', 's2', 's3', 'sync', 'cancel', 'lock', 'load2', 'load3', 'instant', 's2imp', 'q2', 'q3', 'q3imp', 'q3imp2')
+                    + tuple(BEGIN) + ('cmpimp',))
     ap.add_argument('--frames', type=int, default=14000)
-    ap.add_argument('--snaps', nargs=2, help='compare: the two snapshot files (OUT/snap_s1open.json of two s1open runs): original flow, new flow')
+    ap.add_argument('--snaps', nargs=2, help='compare: the two snapshot files (OUT/snap_s1open.json of two s1open runs): original flow, new flow; cmpimp: snap_begin1.json (or begin2) and the base image\'s snap_s2imp.json (or snap_q3imp2.json)')
     a = ap.parse_args()
     a.cue, a.out = os.path.abspath(a.cue), os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
@@ -658,7 +809,9 @@ def main():
     elif a.case == 'compare': ok = compare(a)
     elif a.case == 'instant': ok = run_campaign(a, 's3')
     elif a.case in ('q2', 'q3'): ok = run_campaign(a, 's' + a.case[1], quest=int(a.case[1]))
-    elif a.case == 'q3imp': ok = run_q3imp(a)
+    elif a.case in ('q3imp', 'q3imp2'): ok = run_q3imp(a, a.case)
+    elif a.case in BEGIN: ok = run_begin(a, a.case)
+    elif a.case == 'cmpimp': ok = run_cmpimp(a)
     elif a.case == 'cancel': ok = run_cancel(a)
     elif a.case == 's2imp': ok = run_s2imp(a)
     elif a.case == 'lock': ok = run_lock(a)
