@@ -7774,7 +7774,17 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
   Code: the question loop in the main function 0x0605E714; the helper 0x06060FA4 (same HELPER place, renamed from
   `dream_s2_import`) holds the dispatch (0), S2's nine lines (1) and the carry + S2's walk (2); its gold bytes are a loop now (32
   bytes saved). Sizes (objects, ALL's plan + `-DOPT_CAMPAIGN_SELECT -DCAMPSEL_FILE=1190 -DBANK_ALL=1`): main 7,340 -> 7,352 bytes
-  (slot 7,360), the helper 532 -> 532. Switch off: x1dream.c's objects identical (off, S1, S2, ALL lists).
+  (slot 7,360), the helper 532 -> 532. Switch off: x1dream.c's objects identical (off, S1, S2, ALL lists). In the real ALL
+  build (the owner's plan) main is 7,356 of 7,360 (main a3a996d8: 7,344); the relink lays the file out as 14,796 of 15,004
+  bytes; 0x06061A50 (60 bytes of C for 56) stays the disc's code, as on main a3a996d8 (no option code in it).
+  Measured against the per-campaign route (base image main a3a996d8, the owner's real saves, at the first frame of the
+  campaign's first scene): the game state's 0x180 bytes, the flags' 0x200 and the depot are the same byte for byte, and so is
+  every carried record. Only members the new game sets up and the record does not carry differ (S1 record -> S2: 11 records
+  among 24-39; S2 record -> S3: 19, 31 (Gracia) and among 40-58), and only in max HP (low byte), max MP, attack, defence and
+  agility (+0x11, +0x12, +0x14-+0x16) and their current copies (+0x83-+0x87), by 1 to 3 (S2) and 1 to 6 (S3), with the level
+  (+0x13) the same: the stats X033's new game rolls at each level-up ("A level": two random 0-127 a gain). The new route reaches
+  the new game at another moment (and an S1 record takes it twice: S3's, then S2's), so the random numbers differ: timing, not
+  a logic difference.
 - **Differences from each own room, kept on purpose** (until 18 Dec 2026; the import part replaced by the check above): S1 and the Synchronology offer no earlier game; S2 offers the S1 import as
   its own room does (`DM_FILES_COUNT(2, 0)`: X032 counts by the scenario digit, so the room writes the S2 version word 0xF321 right
   after `x002_new_game`, whose X033 wrote S3's, and calls `DM_SCENARIO`), then `dream_carry_s2` (S2's `f_0605F84C`: the same walk as
