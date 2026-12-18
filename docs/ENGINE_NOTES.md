@@ -4806,6 +4806,17 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   `banks_build.py` stops a build whose block is longer (S1's is 3,000 bytes, S2's 3,772), and pads the file a sector past
   the block, so the read stays inside it. O81 (25 Nov) had read the name's sector second and blamed the re-read of the
   table's offset; the second read itself was the fault.
+  The original game keeps clear of the race where it reads part after part of one file: X007's monster sheets
+  (`x007_sheets_load` 0x06054A30) and the HQ's figures (lib_town1) read files 0xC4 ENEMYS.CHP and 0xC5 ENEMYS2.CHP by turns,
+  two byte-identical copies (3,053,568 bytes each on S3's disc). The one read's cost, Beetle frames from the same saves: a
+  name in the block's first sector ends at most a frame later than the old one-sector read (S1 115: frames 4456-4467 against
+  4456-4466 for the old first read; the save at S1 row 119: 10804-10832 both ways); a name past 0x800 takes one read instead of
+  two (S2 132: 4326-4335 against 4326-4344); su_place's code 240 bytes against 276. The other reads of one file in a row in
+  our C (usv2b, 18 Dec 2026): banks.c closes the file between the bank file's head and its table (`slots_forget`, above);
+  emblem.c and bprep.c wait for the handle (`file_idle`); campsel.c's banner parts and bestiary.c's `part_load` flush the
+  loader and wait a frame; registry_monsters.h waits (`mon_file_idle`); `su_rebuild` reads 0x1DF once at a load. X018's
+  Config pages queue the chapter file's palette sector again at each page turn with no wait between (OPEN_ISSUES O180, by
+  the code only).
 - (code + states, 12 Nov 2026; `SCENARIO_BANKS.md` §13.11) **Only text banks load into 0x00200000-0x0020FFFF**: X002's
   scene loader (the row's +6), 1ST's start (`s1st_main` loads X5SAMPLE, file 0x314, before X002 runs: right after
   GFS starts), X001 (0x2E3 X5BTL99), X025-X027, X1ASPI_H and X1BEERJI (0x300 X5JINMEI), X046 (0x301 X5KANSHO); 1ST's
