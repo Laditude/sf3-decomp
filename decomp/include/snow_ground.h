@@ -17,7 +17,10 @@
  * after it has the stored weather (the roll keeps bit 2).
  *
  * The table (SNOW_TAB_AT, in 1ST's relinked room: a reservation the relink leaves zero, which banks_build.py's image step fills; 1ST is
- * loaded once at boot and never again), big-endian:
+ * loaded once at boot and never again), big-endian. On the PC (PSN1 A, 18 Dec 2026) the place is the PC's own: SF3PC's
+ * m3/tools/pc_layer.py passes -DSNOW_TAB_AT (its addrplan.h PC_SNOWTAB_AT; the PC runs 1ST in the original's layout, whose code
+ * fills this room), and the program writes the table there at start from the install's banks/snow_table.bin, which banks_build.py
+ * writes in the PC installer's data-only run (SNOW_PC=1: snow_pc):
  *   +0   u32 SNOW_TAB_MAGIC (the image step's; anything else: no snow ground)
  *   +4   u16 x 4: each bank's container file id in its own directory (banks.h BANK_S3 0, BANK_S1 1, BANK_S2 2, BANK_PD 3; 0 none)
  *   +12  u8 x 4: each bank's twins (the entries are grouped by bank in that order)
@@ -40,7 +43,7 @@
 #define SNOW_GROUND         0
 #endif
 #ifdef PLATFORM_PC
-#define SNOW_ON_GROUND      0                       /* (the PC's loader is its own: not built there yet) */
+#define SNOW_ON_GROUND      OPT_CHANGING_WEATHER    /* (PSN1 A) a runtime switch on the PC: acts with the install's table there */
 #else
 #define SNOW_ON_GROUND      (OPT_CHANGING_WEATHER && SNOW_GROUND)
 #endif
@@ -51,7 +54,9 @@
 #define SNOW_TAB_ENTRY      6
 #define SNOW_TAB_BYTES      (SNOW_TAB_HEAD + SNOW_TAB_ENTRY * SNOW_TAB_N)   /* 920: kept by tools/decomp/banks_build.py first_hole, filled by snow_ground_files */
 #define SNOW_TAB_END        0x06020B04              /* spell_slots.h SS_EXT_AT: the table ends where that reservation starts */
+#ifndef SNOW_TAB_AT                                 /* (the PC passes its own place: the header comment) */
 #define SNOW_TAB_AT         (SNOW_TAB_END - SNOW_TAB_BYTES)
+#endif
 #define SNOW_AT_LOAD        0x060181C0              /* 1ST s1st_snow_load (a HELPER in sl_cmd0E's dead tail) */
 
 #define SNOW_FREEZE_DIR     (0x00292000 + 8 * 31)   /* the loaded map's directory entry 31: {SNOW_LIST_AT, 32} on a twin */
