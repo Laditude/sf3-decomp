@@ -145,6 +145,32 @@ try:                    # D: tested, no sizes now nor when the layout was measur
     assert r['fits'] is True and not r['unknown'] and r['free'] == 50, r
 finally:
     codespace._cache['tests'] = None
+# (xsfit3, 18 Dec 2026) X003's items' text hole: a choice's layout is judged with the longest known text (1,600 bytes, the
+# original US Scenario 1), the measured layout keeps its own (1,544, the fit seed's translated S1): 56 bytes less room, never
+# more; a layout measured with the longest text loses nothing. Only X003's hole (a 2-tuple, filled by the banks step) grows
+saved_rl = codespace._relinker.get('mod', None)
+codespace._relinker['mod'] = None                                                 # (no placement: the bytes alone)
+try:
+    rec4 = unit('X003', 900, 1000, {'SB': 0, 'A': 40, 'B': 60})['X003']
+    rr4 = {'room': 1000, 'used': 900, 'c': 900, 'keys': ['SB'], 'relax': 0, 'layout': {'hole': [0x0603A604, 1544]}}
+    lay4 = {'switches': ['SB'], 'added': ['SB']}
+    short = codespace.ITEM_TEXT_LONGEST - 1544
+    assert short == 56, short
+    r = codespace.relinked_result('X003', rr4, rec4, [], lay4)
+    assert r['fits'] is True and r['room'] == 1000 - short and r['free'] == 100 - short, r
+    r = codespace.relinked_result('X003', rr4, rec4, ['A'], lay4)               # 100 - 40 - 56: 4 left
+    assert r['fits'] is True and r['free'] == 4, r
+    r = codespace.relinked_result('X003', rr4, rec4, ['B'], lay4)               # 100 - 60 - 56: 16 short (the US S1's build)
+    assert r['fits'] is False and r['need'] == 16, r
+    r = codespace.relinked_result('X003', dict(rr4, layout={'hole': [0x0603A604, 1600]}), rec4, ['B'], lay4)
+    assert r['fits'] is True and r['room'] == 1000 and r['free'] == 40, r
+    assert codespace.relinked_hole('X003', rr4, [], True) == (0x0603A604, 1600)
+    assert codespace.relinked_hole('X003', rr4, []) == (0x0603A604, 1544)
+    assert codespace.relinked_hole('1ST', {'layout': {'hole': [0x0602076C, 920, 0]}}, [], True) == (0x0602076C, 920, 0)
+finally:
+    codespace._relinker['mod'] = saved_rl
+    if saved_rl is None: codespace._relinker.pop('mod', None)
+
 # the shipped measurement: no relinked module is judged with a measured switch whose sizes its record has lost
 real = codespace.data()
 rd = codespace.relinked_data()

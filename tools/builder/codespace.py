@@ -318,16 +318,29 @@ def build_switches(switches, lay):
                   | set(lay.get('added') or ()) | {BANKS_SWITCH})
 
 
-def relinked_hole(unit, rr, keys):
+# (xsfit3, 18 Dec 2026) the items' text hole a choice's layout keeps in X003: the measured one or the longest text a source disc
+# gives, whichever is longer. The build keeps the text's own length (tools/decomp/banks_build.py item_text_hole: the names and
+# descriptions of 12 items from the S1 disc and 6 from S2; 1,544 bytes with the translated discs, 1,600 with the original US
+# Scenario 1; X003's room for it 1,696), and the layouts were measured with the fit seed's translated S1. The plan doesn't read the
+# discs' text, so with the measured 1,544 the estimate was 56 bytes too generous for PC Native's build from the US S1 (xsfit2, 18
+# Dec 2026: one of the four causes of its 320-byte miss). Now never too generous for the known discs; 56 bytes too careful with the
+# translated S1 (Q-L1 in Work\runs\agents\2026-12-18_xsfit_handover.md: the plan could give the chosen discs' own length)
+ITEM_TEXT_LONGEST = 1600
+
+
+def relinked_hole(unit, rr, keys, longest=False):
     """the hole UNIT's relinked layout keeps with the build's switch KEYS (all of them, not the unit's alone): X003's items'
-    text (the measured one); 1ST's spell slots' RAM (banks_build.spell_slots_ext: SPELL_SLOTS on without the cartridge
-    code block, the measurement's `ss_ext`); None"""
+    text (the measured one; LONGEST: at least ITEM_TEXT_LONGEST, as a choice's layout is judged); 1ST's spell slots' RAM
+    (banks_build.spell_slots_ext: SPELL_SLOTS on without the cartridge code block, the measurement's `ss_ext`); None"""
     lay = rr.get('layout') or {}
     ss = lay.get('ss_ext')
     if ss is not None:
         names = {k.split('=')[0] for k in keys}
         return (ss['at'], ss['bytes'], 0) if ss['on'] in names and not names & set(ss['unless']) else None
-    return tuple(lay['hole']) if lay.get('hole') else None
+    if not lay.get('hole'): return None
+    h = tuple(lay['hole'])
+    if longest and unit == 'X003' and len(h) == 2: h = (h[0], max(h[1], ITEM_TEXT_LONGEST))
+    return h
 
 
 def relinked_result(unit, rr, rec, switches, lay=None):
@@ -354,7 +367,7 @@ def relinked_result(unit, rr, rec, switches, lay=None):
     base_keys = keys_for(rec, build_switches([], lay))[0]
     now, errors = c_bytes(rec, keys)
     base, _ = c_bytes(rec, base_keys)
-    hole, hole0 = relinked_hole(unit, rr, switches), relinked_hole(unit, rr, lay.get('switches') or rr['keys'])
+    hole, hole0 = relinked_hole(unit, rr, switches, True), relinked_hole(unit, rr, lay.get('switches') or rr['keys'])   # (xsfit3: the longest text)
     room = rr['room'] + (hole0[1] if hole0 else 0) - (hole[1] if hole else 0)
     need, need0 = rr['used'] + now - rr['c'], rr['used'] + base - rr['c']
     spare, free = room - need0, room - need
