@@ -802,6 +802,13 @@ def main():
     print(f'{len(todo)} of {len(us)} units to measure ({sum(len(k) + 1 for _, _, k in jobs)} builds, then the pairs)'
           + (f': {" ".join(todo)}' if todo else '')
           + (f'; {len(only_groups)} only for their requires groups: {" ".join(only_groups)}' if only_groups else ''), flush=True)
+    # (xsfit2, 18 Dec 2026) the SCENARIO_BANKS builds include banks_map.h from WORK\banks\layer (LAYER, on CPATH). The remeasures
+    # of 17 and 18 Dec ran with SF3_WORK a copy of the fit seed, which has no banks folder: every module's SCENARIO_BANKS build
+    # failed ("compilation terminated."), was recorded as a switch that fails alone, and the builder's relinked estimate
+    # counted that code as gone (X003 196 bytes, X002 416)
+    if any('SCENARIO_BANKS' in keys for _, _, keys in jobs) and not os.path.isfile(os.path.join(LAYER, 'banks_map.h')):
+        sys.exit(f'{os.path.join(LAYER, "banks_map.h")} is missing: every SCENARIO_BANKS build would fail. Measure with a work '
+                 f'folder (SF3_WORK) that has banks\\layer (copy it from the project\'s Work folder)')
     runs = run_builds([(u, kind, k) for u, kind, keys in jobs for k in [''] + keys], a.jobs)
     for u, kind, keys in jobs:
         data['units'][u] = record(u, kind, keys, runs[u])

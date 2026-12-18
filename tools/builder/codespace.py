@@ -336,7 +336,12 @@ def relinked_result(unit, rr, rec, switches, lay=None):
     The verdict: the bytes against the room, then (cs7) the layout placed (placed()). (cs7) Can't be judged (fits None, the
     keys in `unknown`): a switch the unit's C tests with no sizes, on in the choice and not in the measured layout's build,
     or the other way round. (cs7) Every key in the unit record's form (norm_keys): a layout measured while a switch was
-    measured as NAME, the record now NAME=1 and NAME=2 (a setting's "also" switch), compares as the same build"""
+    measured as NAME, the record now NAME=1 and NAME=2 (a setting's "also" switch), compares as the same build.
+    (xsfit2, 18 Dec 2026) A switch on in both with no sizes now is the same build only when the layout's measurement had
+    none either (not in rr['keys']): one it measured (rr['c'] counts its bytes) whose sizes the record has since lost is
+    can't judge too. The remeasures of 17 and 18 Dec ran without Work\\banks\\layer (banks_map.h): every module's
+    SCENARIO_BANKS build failed, and each relinked module counted its SCENARIO_BANKS code as gone (X003 196 bytes, X002
+    416): PC Native's choice with Retail debug mode was judged 308 bytes free in X003, which the build refused"""
     lay = lay or {}
     known = rec.get('switches') or {}
     rr = dict(rr, keys=norm_keys(rr['keys'], known))
@@ -344,7 +349,8 @@ def relinked_result(unit, rr, rec, switches, lay=None):
     t = tested(unit)
     keys, unknown = keys_for(rec, switches, t)
     meas = set(norm_keys(lay.get('switches') or (), known) or rr['keys'])
-    unknown = sorted((set(unknown) - meas) | set(keys_for(rec, sorted(meas - set(switches)), t)[1]))
+    same = meas - set(rr['keys'])                  # (xsfit2) on in both, and no sizes in the layout's measurement either
+    unknown = sorted((set(unknown) - same) | set(keys_for(rec, sorted(meas - set(switches)), t)[1]))
     base_keys = keys_for(rec, build_switches([], lay))[0]
     now, errors = c_bytes(rec, keys)
     base, _ = c_bytes(rec, base_keys)

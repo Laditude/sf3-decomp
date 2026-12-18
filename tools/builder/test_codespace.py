@@ -125,6 +125,40 @@ rec2 = unit('R1', 900, 1000, {'SB': 0, 'A=1': 40, 'A=2': 40, 'B': 100})['R1']
 r = codespace.relinked_result('R1', dict(rr, keys=['SB', 'A']), rec2, ['A=1'], {'switches': ['SB', 'A'], 'added': ['SB']})
 assert r['fits'] is True and r['loss'] == 0 and r['free'] == 10 and not r['unknown'], r       # not 'changed': no loss
 
+# (xsfit2, 18 Dec 2026) a switch the layout's measurement had sizes for (in rr['keys']: rr['c'] counts its bytes) and the
+# record has lost since (its build failed in a later remeasure: SCENARIO_BANKS without Work\banks\layer, 17 and 18 Dec) is
+# can't judge, not the same code in both: before, its bytes counted as gone (X003 judged 308 bytes free with PC Native's
+# choice + Retail debug mode, which the build refused 12 bytes short)
+rec3 = unit('R2', 900, 1000, {'SB': 40, 'A': 40})['R2']
+rec3['switches']['SB'] = {'ok': False, 'error': 'compilation terminated.'}
+rr3 = {'room': 1000, 'used': 950, 'c': 940, 'keys': ['SB'], 'relax': 0}        # measured with SB's 40 bytes: 50 free
+lay3 = {'switches': ['SB'], 'added': ['SB']}
+for ch in ([], ['A']):
+    r = codespace.relinked_result('R2', rr3, rec3, ch, lay3)
+    assert r['fits'] is None and r['unknown'] == ['SB'], (ch, r)
+r = codespace.relinked_result('R2', rr3, unit('R2', 900, 1000, {'SB': 40, 'A': 40})['R2'], ['A'], lay3)
+assert r['fits'] is True and r['free'] == 10 and not r['unknown'], r                  # (with its sizes: 50 - 40)
+codespace._cache['tests'] = {'R2': ['SB', 'A', 'D']}
+try:                    # D: tested, no sizes now nor when the layout was measured, on in both: the same build (judged)
+    r = codespace.relinked_result('R2', dict(rr3, keys=[], c=900, used=910), dict(rec3, switches={'A': rec3['switches']['A']}),
+                                  ['A', 'D'], {'switches': ['D'], 'added': []})
+    assert r['fits'] is True and not r['unknown'] and r['free'] == 50, r
+finally:
+    codespace._cache['tests'] = None
+# the shipped measurement: no relinked module is judged with a measured switch whose sizes its record has lost
+real = codespace.data()
+rd = codespace.relinked_data()
+for tg in ((rd.get('targets') or {}) if rd else {}):
+    lay = codespace.relinked_layout(rd, tg)
+    for u, rr in (lay.get('units') or {}).items():
+        rec = (real.get('units') or {}).get(u)
+        if not rec or 'error' in rec: continue
+        sw = rec.get('switches') or {}
+        lost = [k for k in codespace.norm_keys(rr['keys'], sw) if 'funcs' not in (sw.get(k) or {})]
+        if lost:
+            r = codespace.relinked_unit(u, list(lay.get('switches') or ()), real, lay)
+            assert r['fits'] is None and set(lost) <= set(r['unknown']), (tg, u, lost, r['fits'], r['unknown'])
+
 # (cs7) the can't-judge warning names the chosen items whose switches have no sizes, never a switch: one no item sets (the
 # build's own, SCENARIO_BANKS) leaves the item list, and with no item at all the text names the part alone
 de = cat.items['damage-estimate']
