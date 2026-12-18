@@ -2784,6 +2784,9 @@ def banks(a):
     # the file. X033's load at a new game takes the block too: it stays inside the 0x06078000 overlay's 32 KB
     if 'SAVE_UNIFIED' in on_switches():
         plc = place_block(bd, offs['places'])
+        # (18 Dec 2026) su_place reads the block in one read of its first two sectors (SU_PLACE_READ: a second read of the
+        # file right after the first can never end, ENGINE_NOTES "Two reads of one file in a row")
+        if len(plc) > 4096: sys.exit(f'{SCEN}\'s place-name block is {len(plc)} bytes: past su_place\'s one read of 4096 (save_unified.h SU_PLACE_READ)')
         if len(x33) > X033_PLACES: sys.exit(f'X033\'s build is {len(x33)} bytes: past its place-name block at {X033_PLACES:#x}')
         x33 += bytes(X033_PLACES - len(x33)) + plc
         x33 += bytes(-len(x33) % 2048 + 2048)

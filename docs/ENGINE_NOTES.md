@@ -4791,6 +4791,35 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   `s1st_load_wait` waits them; one frame was enough there). The original waits too where it reads a file again at once:
   `lib_town3`'s two reads of 0x1B7 have a frame between them, and X017's portrait reload flushes the loader and waits a
   frame first (the HQ Bestiary's partial reads, below, found a sector-late read without that).
+  (18 Dec 2026, Beetle traces of the Definitive with the owner's plan, `WorkingFiles\decomp\usv2`) The same race stopped
+  every S1 save at a place whose name sits at 0x800 or more in the place-name block (S1 116 Flagard HQ, 115 Flagard
+  Church: 1ST's CD error screen): `su_place` (save_unified.h) read the block's table (X033 0x1DF, offset 0x6000, a sector),
+  then the name's sector (0x6800). Traced every frame at S1 115: the first read's record counted done at frame 4466 with
+  the handle still at access state 1, pending 1, server state 1, request FAD 0x3E033-0x3E034 (the first read's sector);
+  the second read's record started in that same frame; from 4467 the server state 4, the request range still
+  0x3E033-0x3E034, the drive idle at 0x3E034, the record at state 1 for good. The directory entry 1ST's GFS opened was
+  the bank's own (0x1DF: FAD 0x3E027, 30,720 bytes; the swap copies the whole 12-byte entry), so a size mismatch was not
+  the cause. At S2 132 (Elbesem Church, name at 0xA42) the same two reads passed: the first counted done at 4335, the
+  second started at 4336, a frame later, when GFS had finished the handle (the new range 0x1C828-0x1C829 set). Which side
+  of the frame the second read lands on is timing, so either scenario can stop (Beetle, main 86bf6954, the user's real
+  saves at priests: S1 108, 115, 129, 133, 139, 149 and a save at row 119 all stopped, the second read in the frame the first
+  ended; S2 110, 119, 132, 144, 165, 170, 181 all passed, the second read a frame later; with the fix all of them save,
+  list their names and load). Fixed by one read: `su_place` reads the
+  block's first two sectors at once (`SU_PLACE_READ`, 4,096 bytes into its 4 KB scratch at the save buffer's +0x4A00);
+  `banks_build.py` stops a build whose block is longer (S1's is 3,000 bytes, S2's 3,772), and pads the file a sector past
+  the block, so the read stays inside it. O81 (25 Nov) had read the name's sector second and blamed the re-read of the
+  table's offset; the second read itself was the fault.
+  The original game keeps clear of the race where it reads part after part of one file: X007's monster sheets
+  (`x007_sheets_load` 0x06054A30) and the HQ's figures (lib_town1) read files 0xC4 ENEMYS.CHP and 0xC5 ENEMYS2.CHP by turns,
+  two byte-identical copies (3,053,568 bytes each on S3's disc). The one read's cost, Beetle frames from the same saves: a
+  name in the block's first sector ends at most a frame later than the old one-sector read (S1 115: frames 4456-4467 against
+  4456-4466 for the old first read; the save at S1 row 119: 10804-10832 both ways); a name past 0x800 takes one read instead of
+  two (S2 132: 4326-4335 against 4326-4344); su_place's code 240 bytes against 276. The other reads of one file in a row in
+  our C (usv2b, 18 Dec 2026): banks.c closes the file between the bank file's head and its table (`slots_forget`, 1 Dec 2026);
+  emblem.c and bprep.c wait for the handle (`file_idle`); campsel.c's banner parts and bestiary.c's `part_load` flush the
+  loader and wait a frame; registry_monsters.h waits (`mon_file_idle`); `su_rebuild` reads 0x1DF once at a load. X018's
+  Config pages queue the chapter file's palette sector again at each page turn with no wait between (OPEN_ISSUES O180, by
+  the code only).
 - (code + states, 12 Nov 2026; `SCENARIO_BANKS.md` §13.11) **Only text banks load into 0x00200000-0x0020FFFF**: X002's
   scene loader (the row's +6), 1ST's start (`s1st_main` loads X5SAMPLE, file 0x314, before X002 runs: right after
   GFS starts), X001 (0x2E3 X5BTL99), X025-X027, X1ASPI_H and X1BEERJI (0x300 X5JINMEI), X046 (0x301 X5KANSHO); 1ST's
