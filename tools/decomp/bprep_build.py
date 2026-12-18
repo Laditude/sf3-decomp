@@ -345,8 +345,16 @@ def compiled_calls(calls):
     an image without Changing Weather, where the source scan stopped the owner's plan's build"""
     flags = list(hybrid.CFLAGS)
     if '-DOPT_BATTLE_PREP=1' not in flags: flags.append('-DOPT_BATTLE_PREP=1')
-    t = hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-E', '-P', SRC]).upper()
-    return [a for a in calls if f'0X{a:08X}' in t]
+    return calls_compiled(SRC, flags, calls)
+
+
+def calls_compiled(src, flags, calls, inc=INC):
+    """(18 Dec 2026, the lead) the addresses in CALLS whose literal is in SRC as the compiler sees it (preprocessed with FLAGS,
+    the compile's own): the overlays' 1ST pin check (bprep_build, bskip_build, cart_build) counts only calls that are compiled.
+    A literal is matched by value, so 0x60181C0 and 0x060181C0 are the same address"""
+    t = hybrid.run([hybrid.tool('gcc'), *flags, '-I', inc, '-E', '-P', src])
+    seen = {int(x, 16) for x in re.findall(r'0[xX]([0-9A-Fa-f]+)', t)}
+    return [a for a in calls if a in seen]
 
 
 def overlay(out, mods=None):
