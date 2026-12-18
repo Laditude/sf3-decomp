@@ -4801,7 +4801,10 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   the bank's own (0x1DF: FAD 0x3E027, 30,720 bytes; the swap copies the whole 12-byte entry), so a size mismatch was not
   the cause. At S2 132 (Elbesem Church, name at 0xA42) the same two reads passed: the first counted done at 4335, the
   second started at 4336, a frame later, when GFS had finished the handle (the new range 0x1C828-0x1C829 set). Which side
-  of the frame the second read lands on is timing, so either scenario can stop. Fixed by one read: `su_place` reads the
+  of the frame the second read lands on is timing, so either scenario can stop (Beetle, main 86bf6954, the user's real
+  saves at priests: S1 108, 115, 129, 133, 139, 149 and a save at row 119 all stopped, the second read in the frame the first
+  ended; S2 110, 119, 132, 144, 165, 170, 181 all passed, the second read a frame later; with the fix all of them save,
+  list their names and load). Fixed by one read: `su_place` reads the
   block's first two sectors at once (`SU_PLACE_READ`, 4,096 bytes into its 4 KB scratch at the save buffer's +0x4A00);
   `banks_build.py` stops a build whose block is longer (S1's is 3,000 bytes, S2's 3,772), and pads the file a sector past
   the block, so the read stays inside it. O81 (25 Nov) had read the name's sector second and blamed the re-read of the
@@ -4812,7 +4815,7 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   name in the block's first sector ends at most a frame later than the old one-sector read (S1 115: frames 4456-4467 against
   4456-4466 for the old first read; the save at S1 row 119: 10804-10832 both ways); a name past 0x800 takes one read instead of
   two (S2 132: 4326-4335 against 4326-4344); su_place's code 240 bytes against 276. The other reads of one file in a row in
-  our C (usv2b, 18 Dec 2026): banks.c closes the file between the bank file's head and its table (`slots_forget`, above);
+  our C (usv2b, 18 Dec 2026): banks.c closes the file between the bank file's head and its table (`slots_forget`, 1 Dec 2026);
   emblem.c and bprep.c wait for the handle (`file_idle`); campsel.c's banner parts and bestiary.c's `part_load` flush the
   loader and wait a frame; registry_monsters.h waits (`mon_file_idle`); `su_rebuild` reads 0x1DF once at a load. X018's
   Config pages queue the chapter file's palette sector again at each page turn with no wait between (OPEN_ISSUES O180, by
