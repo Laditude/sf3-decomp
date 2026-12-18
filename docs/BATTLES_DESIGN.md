@@ -159,6 +159,12 @@ banks needs one per bank, chosen at the bank switch, since the slot is the battl
 
 ## 4. Challenge Battles
 
+**Superseded in part (18 Dec 2026): `CHALLENGE_BATTLES.md` is the spec now.** The owner's rules of 18 Dec 2026 replace
+4.6 (forces preset per battle: now worked out from the battle number) and 4.7 (random weighted friendships: now 2 points
+per battle number by pick order), answer B-1 and B-5, and add the global file's unlock and recruit bits (its section 5).
+The rest of this section stands as it was written; `CHALLENGE_BATTLES.md` section 3 lists what stands and what changes,
+and its section 8 asks each difference (CB-1 to CB-19).
+
 ### 4.1 The way in
 
 The opening menu's "Challenge Battles" (catalog `new-opening-menu`, 15 Nov). A challenge is played **outside any story

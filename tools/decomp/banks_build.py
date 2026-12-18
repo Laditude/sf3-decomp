@@ -438,11 +438,12 @@ def item_text_hole():
         return ITEM_TEXT_ROOM
 
 
-def snow_tab(flags=None):
+def snow_tab(flags=None, need_flag=True):
     """(16 Dec 2026, snow6) SNOW_GROUND on (flags, else HYBRID_EXTRA_CFLAGS): (SNOW_TAB_AT, its bytes, the table's end) from the source's
-    snow_ground.h, the room 1ST's relinked layout keeps for the snow ground's table (filled by `image`); else None"""
+    snow_ground.h, the room 1ST's relinked layout keeps for the snow ground's table (filled by `image`); else None. NEED_FLAG False
+    (snow_pc): the sizes whatever the flags"""
     fl = (os.environ.get('HYBRID_EXTRA_CFLAGS', '') if flags is None else flags).split()
-    if '-DSNOW_GROUND=1' not in fl: return None
+    if need_flag and '-DSNOW_GROUND=1' not in fl: return None
     h = open(os.path.join(NEW, 'decomp', 'include', 'snow_ground.h'), encoding='utf-8').read()
     v = {k: re.search(r'#define\s+%s\s+(0x[0-9A-Fa-f]+|\d+)' % k, h) for k in ('SNOW_TAB_END', 'SNOW_TAB_N', 'SNOW_TAB_HEAD', 'SNOW_TAB_ENTRY')}
     if not all(v.values()): sys.exit('snow_ground.h: SNOW_TAB_END / SNOW_TAB_N / SNOW_TAB_HEAD / SNOW_TAB_ENTRY not found')
@@ -4267,9 +4268,18 @@ def bake_dirs(tmp, rep):
     open(f'{tmp} (Track 1).bin', 'wb').write(t1.raw)
 
 
+def snow_pc():
+    """(18 Dec 2026, PSN1 A) the PC installer's all-in-one run (SNOW_PC=1, set by SF3PC's tools/installer/banks.py in its data-only
+    builder run): the containers made whatever the switches (the PC turns Changing Weather on at launch), and 1ST's table written as a
+    file of its own, BANKS/snow_ground/snow_table.bin, which the PC writes to its own place (snow_ground.h); 1ST is left as it is (the
+    PC runs 1ST's C; a data-only run's 1ST has no reservation). A Saturn build never sets it"""
+    return ALL and os.environ.get('SNOW_PC') == '1'
+
+
 def snow_on():
-    """the snow ground goes on the disc: SNOW_GROUND in the run's flags (set_opt_flags: Changing Weather in the all-in-one)"""
-    return '-DSNOW_GROUND=1' in OPT_FLAGS.split()
+    """the snow ground goes on the disc: SNOW_GROUND in the run's flags (set_opt_flags: Changing Weather in the all-in-one), or
+    the PC installer's run (snow_pc)"""
+    return '-DSNOW_GROUND=1' in OPT_FLAGS.split() or snow_pc()
 
 
 def snow_reserve(dirs, root_files, fixed):
@@ -4344,7 +4354,7 @@ def snow_ground_files(a, dirs, replace, s3, paths, root_built, rep):
     snow_sets, mpd_anims = snow_modules()
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import x5lib
-    tab = snow_tab(OPT_FLAGS)
+    tab = snow_tab(OPT_FLAGS, need_flag=not snow_pc())
     if not tab: sys.exit('the snow ground: SNOW_GROUND without its table (snow_tab)')
     sets = snow_sets_dir()
     scratch = os.path.join(BANKS, 'snow_ground', '_scratch')
@@ -4419,6 +4429,12 @@ def snow_ground_files(a, dirs, replace, s3, paths, root_built, rep):
     counts = [sum(1 for e in entries if e[0] == b) for b in range(4)]
     if max(counts) > 255 or [e[0] for e in entries] != sorted(e[0] for e in entries): sys.exit('the snow ground: the entries are not grouped by bank, or a bank has over 255')
     t = struct.pack('>I4H4BI', 0x534E4F57, *ids, *counts, 0) + b''.join(struct.pack('>HI', fid, v) for _, fid, v in entries)
+    if snow_pc():                                    # (PSN1 A) the PC's table: a file of the table's size (the PC installer copies it)
+        open(os.path.join(BANKS, 'snow_ground', 'snow_table.bin'), 'wb').write(t + bytes(size - len(t)))
+    if '-DSNOW_GROUND=1' not in OPT_FLAGS.split():   # (the PC's run: 1ST untouched)
+        rep.append('the snow ground (the PC, SNOW_PC): ' + '; '.join(lines) + f'; the table -> snow_ground/snow_table.bin: {len(entries)} '
+                   f'twins of {(size - head) // ent} (S3 {counts[0]}, S1 {counts[1]}, S2 {counts[2]})' + (f'; no twin for {len(skipped)}: ' + ' | '.join(skipped) if skipped else ''))
+        return
     src = replace.get('1ST.BIN') or module_of('1ST.BIN')
     first = bytearray(open(src, 'rb').read())
     o = at - 0x06004000
