@@ -159,6 +159,27 @@ for tg in ((rd.get('targets') or {}) if rd else {}):
             r = codespace.relinked_unit(u, list(lay.get('switches') or ()), real, lay)
             assert r['fits'] is None and set(lost) <= set(r['unknown']), (tg, u, lost, r['fits'], r['unknown'])
 
+# (xsfit2) the measure builds as a pair two switches one #if, #elif or #define line names together (code under `#if A && B`
+# neither changes alone: R8's x003_debug_menu, 48 bytes with DEBUG_ROOM && CART_CODE, 12 with DEBUG_ROOM alone, the whole menu
+# with CART_CODE alone), only of switches measured alone; the estimate then adds the pair's correction
+import importlib.util
+_d = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tools', 'decomp')
+if os.path.isfile(os.path.join(_d, 'codespace.py')):
+    if _d not in sys.path: sys.path.append(_d)
+    _s = importlib.util.spec_from_file_location('codespace_measure_test', os.path.join(_d, 'codespace.py'))
+    measure = importlib.util.module_from_spec(_s); _s.loader.exec_module(measure)
+    src = ('#if !OPT_STRIP_DEBUG\n#if OPT_DEBUG_ROOM && OPT_CART_CODE\n#elif OPT_DEBUG_ROOM\n#endif\n#endif\n'
+           '#if OPT_A == 1 || \\\n    OPT_B\n#define BOTH (OPT_C && OPT_D)\nif (OPT_E && OPT_F) { }\n')
+    cp = measure.cond_pairs(src, ['STRIP_DEBUG', 'DEBUG_ROOM', 'CART_CODE', 'A=1', 'A=2', 'B', 'C', 'D', 'E', 'F'])
+    assert cp == ['A=1|B', 'A=2|B', 'CART_CODE|DEBUG_ROOM', 'C|D'], cp           # (not C code's `if`: the compiler's own)
+    rec = unit('P1', 50, 100, {'CART_CODE': 0, 'DEBUG_ROOM': 0, 'C': 0})['P1']
+    rec['switches']['CART_CODE']['funcs'] = []                                   # (alone it changes no function)
+    rec['switches']['D'] = {'ok': False, 'error': 'failed'}
+    rec['cond_pairs'] = ['C|D', 'CART_CODE|DEBUG_ROOM']
+    assert measure.pairs_to_build(rec) == ['C|DEBUG_ROOM', 'CART_CODE|DEBUG_ROOM'], measure.pairs_to_build(rec)
+    rec['pairs'] = {'CART_CODE|DEBUG_ROOM': {'ok': True, 'funcs': [[0x1000, 0, 36]]}}
+    assert codespace.estimate(['DEBUG_ROOM', 'CART_CODE'], {'units': {'P1': rec}})['P1']['taken'] == 36
+
 # (cs7) the can't-judge warning names the chosen items whose switches have no sizes, never a switch: one no item sets (the
 # build's own, SCENARIO_BANKS) leaves the item list, and with no item at all the text names the part alone
 de = cat.items['damage-estimate']

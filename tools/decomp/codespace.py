@@ -40,7 +40,8 @@ keeps the pair's correction to the first-order sum (code under `#if OPT_A || OPT
 register choices). (cs10, 16 Dec 2026) Requires groups: a catalog item with `requires` has its switches built together with
 those of the items it requires (followed down; requires_groups), in each unit whose C tests one of each: code under
 `#if OPT_A && OPT_B` that no switch alone changes (debug-menu's DEBUG_HOTKEYS: config_page.h CFG_HAS_DK = CONFIG_PAGE &&
-DEBUG_HOTKEYS && !STRIP_DEBUG). Two switches: a pair as above; three or more: `groups`, the correction to the first-order
+DEBUG_HOTKEYS && !STRIP_DEBUG). (xsfit2, 18 Dec 2026) And every two switches the unit's own C (with its folder's includes)
+names on one #if, #elif or #define line are a pair (cond_pairs: X003's OPT_DEBUG_ROOM && OPT_CART_CODE). Two switches: a pair as above; three or more: `groups`, the correction to the first-order
 sum with the pairs and the smaller groups in it; `requires` the group keys measured (check() compares them with the
 catalog's). How far off the estimate can be: three or more switches on one function get only the pairs'
 corrections; the functions --pack-keep keeps original are compiled again noipa in the real build, which changes their
@@ -338,11 +339,36 @@ def run_builds(tasks, jobs):
 
 def pairs_to_build(rec):
     """the pairs of switch keys (of two different switches) that change the same function or define the same new one:
-    built together, their first-order sum is corrected (tools/builder/codespace.py second_order)"""
+    built together, their first-order sum is corrected (tools/builder/codespace.py second_order). (xsfit2, 18 Dec 2026) And
+    the record's `cond_pairs` (cond_pairs()) of two switches measured alone"""
     touched = {k: {a for a, s, c in v.get('funcs') or ()} for k, v in rec.get('switches', {}).items()}
     ks = sorted(touched)
-    return [f'{k1}|{k2}' for i, k1 in enumerate(ks) for k2 in ks[i + 1:]
-            if k1.split('=')[0] != k2.split('=')[0] and touched[k1] & touched[k2]]
+    out = [f'{k1}|{k2}' for i, k1 in enumerate(ks) for k2 in ks[i + 1:]
+           if k1.split('=')[0] != k2.split('=')[0] and touched[k1] & touched[k2]]
+    ok = {k for k, v in rec.get('switches', {}).items() if 'funcs' in v}
+    have = set(out)
+    return out + [p for p in rec.get('cond_pairs') or () if p not in have and set(p.split('|')) <= ok]
+
+
+COND = re.compile(r'^[ \t]*#[ \t]*(?:if|elif|define)\b(.*)$', re.M)
+
+
+def cond_pairs(text, keys):
+    """(xsfit2, 18 Dec 2026) the pairs of the switch keys KEYS (two different switches) that the source TEXT names together on
+    one #if, #elif or #define line, sorted as pairs_to_build writes them: code under `#if OPT_A && OPT_B` that neither switch
+    alone changes, which the same-function rule never built and the requires groups build only for items that require each
+    other. X003's x003_debug_menu under OPT_DEBUG_ROOM && OPT_CART_CODE (R8) is 48 bytes where DEBUG_ROOM alone makes it 12 and
+    CART_CODE alone leaves the whole menu: the estimate took 12, and PC Native's choice with Retail debug mode was 36 bytes
+    short of it. A #define names both for a test elsewhere (X003_MARKS_SHARED)"""
+    by = {}
+    for k in keys: by.setdefault(k.split('=')[0], []).append(k)
+    out = set()
+    for m in COND.finditer(re.sub(r'\\\r?\n', ' ', text)):          # (a condition continued over lines: one line)
+        ns = sorted(set(re.findall(r'\bOPT_(\w+)', m.group(1))) & set(by))
+        for i, n1 in enumerate(ns):
+            for n2 in ns[i + 1:]:
+                out |= {'|'.join(sorted((k1, k2))) for k1 in by[n1] for k2 in by[n2]}
+    return sorted(out)
 
 
 def pair_record(rec, pair, r, est):
@@ -424,6 +450,8 @@ def record(unit, kind, keys, runs):
                               'kept': sorted(a for a, v in r['funcs'].items() if v[2] == 'kept')}
         if r['ok']: rec['switches'][k].update(free=r['free'], largest=r['largest'])
         else: rec['switches'][k]['error'] = r['error']        # refused alone: the sizes it packed (HYBRID_REFUSAL_REPORT)
+    cp = cond_pairs(allmarks, [k for k in keys if 'funcs' in rec['switches'][k]])     # (xsfit2) pairs_to_build builds them
+    if cp: rec['cond_pairs'] = cp
     return rec
 
 
