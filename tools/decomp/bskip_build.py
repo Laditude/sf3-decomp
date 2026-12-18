@@ -14,7 +14,7 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path[:0] = [HERE, os.path.join(ROOT, 'emu')]
 import hybrid                                              # noqa: E402
 from paths import WORK                                     # noqa: E402
-from bprep_build import pinned_1st                         # noqa: E402  (the same check of the image's 1ST pins)
+from bprep_build import pinned_1st, calls_compiled         # noqa: E402  (the same check of the image's 1ST pins)
 
 NAME = '_BSKIP.BIN'
 OUT = os.path.join(WORK, 'decomp_build', 'S3', 'bskip')
@@ -39,7 +39,10 @@ def build(scenario, out, mods=None):
     if os.environ.get('SF3_DATA_ONLY') == '1': sys.exit('data-only: Battle Skip (MENU_BATTLE_SKIP) has no stand-in yet')
     os.makedirs(out, exist_ok=True)
     calls = sorted({int(a, 16) for a in re.findall(r'FN1ST\((0x[0-9A-Fa-f]+)\)', open(SRC, encoding='utf-8').read())})
+    flags = list(hybrid.CFLAGS)
+    if os.environ.get('BSKIP_ONE_WINDOW', '0') == '1': flags.append('-DBSKIP_ONE_WINDOW=1')    # phase 4: the scrolling three-line window
     pins = pinned_1st(mods) if mods else None
+    if pins is not None: calls = calls_compiled(SRC, flags, calls, INC)    # (18 Dec 2026) only the calls this compile keeps (bprep's snow fault)
     if pins is not None:
         lost = [a for a in calls if a not in pins]
         if lost: sys.exit('the overlay calls 1ST functions the image\'s 1ST doesn\'t keep at their address: '
@@ -55,8 +58,6 @@ def build(scenario, out, mods=None):
     work = tempfile.mkdtemp(prefix='bskip_', dir=tmp)
     try:
         obj, so, s, ld, elf, binf = (os.path.join(work, n) for n in ('bskip.o', 'head.o', 'head.s', 'bskip.ld', 'bskip.elf', 'bskip.bin'))
-        flags = list(hybrid.CFLAGS)
-        if os.environ.get('BSKIP_ONE_WINDOW', '0') == '1': flags.append('-DBSKIP_ONE_WINDOW=1')    # phase 4: the scrolling three-line window
         hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-c', SRC, '-o', obj])
         open(s, 'w', encoding='utf-8', newline='\n').write('\n'.join([
             '\t.section .head,"ax"', '\t.align 2', '\t.global _bskip_entry', '_bskip_entry:',

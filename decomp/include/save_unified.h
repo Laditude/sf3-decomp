@@ -174,6 +174,8 @@
 #define SU_X033_PLACES  0x6000                          /* S1's and S2's X033 builds: their place-name block (on a sector,
                                                            banks_build.py place_block: 'PLC1', u16 count, u16 offsets) */
 #define SU_PLACE_MAGIC  0x504C4331                      /* 'PLC1' */
+#define SU_PLACE_READ   4096                            /* su_place's one read of the block (its first two sectors, into
+                                                           SU_PLACE_SCRATCH's 4 KB; banks_build.py keeps the block in it) */
 
 #define SU_X002_SAVE    CALLF(0x0602A168, s32, (u8 *))  /* X002 export 30: the game into the buffer, S3's layout */
 #define SU_X002_LOAD    CALLF(0x0602A174, s32, (u8 *))  /* export 31: the buffer (S3's layout) into the game */
@@ -520,22 +522,16 @@ static inline __attribute__((always_inline)) void su_place_body(u8 *buf)
     u32 off;
     if (BANK_LAYER_READY && (u32)(BANK_ACTIVE - 1) <= 1) {
         /* S1's or S2's bank: the place-name block its X033 build carries (file 0x1DF through the bank's swap;
-         * banks_build.py place_block): the table's sector, then the name's, a sector read at a time from the sector's
-         * own start (25 Nov 2026, O81: a name that ran into the next sector was read by a second read of the table's
-         * sector, 4 KB from the same offset, and that read never ended: "CD READ ERROR!" at S1's X1RAIL1 save; every
-         * read now begins on a sector not read since, the table's own sector kept in the scratch for a name in it) */
-        SU_LOAD_AT(SU_X033, (u32)t, SU_X033_PLACES, 2048);
-        if (MEM32(t) == SU_PLACE_MAGIC && (u32)row < MEM16(t + 4) && (off = MEM16(t + 6 + 2 * row))) {
-            u32 sec = 0;                                     /* the block's sector now in the scratch */
-            for (k = 0; k < SU_PLACE - 1; k++, off++) {
-                if ((off & ~2047) != sec) {
-                    sec = off & ~2047;
-                    SU_LOAD_AT(SU_X033, (u32)t, SU_X033_PLACES + sec, 2048);
-                }
-                if (!t[off & 2047]) break;
-                p[k] = t[off & 2047];
-            }
-        }
+         * banks_build.py place_block), its table and names in ONE read of SU_PLACE_READ (18 Dec 2026, usv2): 1ST counts
+         * a part read done once its bytes are in, before GFS's handle is idle, and a second read of the file started in
+         * that frame never gets its sectors (ENGINE_NOTES "Two reads of one file in a row"): O81's read of the name's
+         * sector after the table's stopped every S1 save whose name is past 0x800 (S1 116 Flagard HQ, Beetle) on 1ST's
+         * CD error screen; S2's passed only when the second read started a frame later. The builder keeps the block
+         * inside the read (banks_build.py); the read inside the file (it pads a sector past the block) */
+        SU_LOAD_AT(SU_X033, (u32)t, SU_X033_PLACES, SU_PLACE_READ);
+        if (MEM32(t) == SU_PLACE_MAGIC && (u32)row < MEM16(t + 4) && (off = MEM16(t + 6 + 2 * row)))
+            for (k = 0; k < SU_PLACE - 1 && off + k < SU_PLACE_READ && t[off + k]; k++)
+                p[k] = t[off + k];
         return;
     }
 #endif

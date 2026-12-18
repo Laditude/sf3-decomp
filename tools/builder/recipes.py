@@ -1765,7 +1765,9 @@ def _definitive_run(job, plan, ctx, work, final):
         if rc:
             if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
             fail('banks', s)
-    if snow_ground_on(switches) and not data_only:   # (16 Dec 2026, snow6) the snow sets for the image step's twins (banks_build snow_ground_files)
+    # (16 Dec 2026, snow6) the snow sets for the image step's twins (banks_build snow_ground_files); (18 Dec 2026, PSN1 A) also in the PC
+    # installer's run (SNOW_PC=1: banks_build snow_pc), data-only, whatever the switches
+    if (snow_ground_on(switches) and not data_only) or os.environ.get('SNOW_PC') == '1':
         import snow_sets
         sets = os.path.join(work, 'snow_sets')
         try:

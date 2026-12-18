@@ -14,7 +14,8 @@ snow twin of engine plan A (Work/runs/agents/2026-12-16_snow5_handover.md, the l
 all-in-one Definitive's recipe (recipes._definitive_run) calls make() with Changing Weather or Select Weather on, turning a
 SnowError into its Failed message (msg.build.snow_ground_failed), and banks_build.py's image step (snow_ground_files) makes
 the twins from the build's final maps into each scenario's container, which 1ST reads on a snow day
-(decomp/include/snow_ground.h). Not yet: the Standalones, the S3 base and the PC; the System date item (SDM1)."""
+(decomp/include/snow_ground.h). Since 18 Dec 2026 (PSN1 A) the PC installer's data-only run makes them too (SNOW_PC=1: recipes,
+banks_build snow_pc; the table as snow_ground/snow_table.bin). Not yet: the Standalones, the S3 base; the System date item (SDM1)."""
 import os, sys, json, struct, hashlib, shutil, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, '..', 'data')
