@@ -679,12 +679,17 @@ def leave_snapshot(a, p, tag):
     return s
 
 
-def answer(p, want, limit=900):
+def answer(p, want, limit=900, shot=None):
     """X011's yes / no (0x06068090; its label 0x77 Yes / 0x78 No through the stream, the cursor starting on Yes): right while
-    label 0x77 is shown when No is wanted, the confirm once the wanted label is shown. Returns the frame of the confirm"""
+    label 0x77 is shown when No is wanted, the confirm once the wanted label is shown. Returns the frame of the confirm.
+    shot: (18 Dec 2026, in5) a screenshot of that name 30 frames after label 0x77 is first seen, before any press (the question
+    with its yes / no up, for the owner's picture)"""
     lab = 0x77 if want == 'yes' else 0x78
     for t in range(limit):
         last = p.seq[-1][1] if p.seq else None
+        if shot and last == 0x77:
+            p.run(30); p.r.shot(shot); shot = None
+            continue
         b = ()
         if last == lab: b = ('B',) if t % 40 in range(20, 24) else ()
         elif last == 0x77: b = ('RIGHT',) if t % 40 in range(10, 14) else ()
@@ -716,7 +721,7 @@ def run_begin(a, case):
             f'{case}: Begin asks 0x96D ("Would you like to continue your previous adventure?") at frame {asked}, before any list (list at {listed})')
     if asked is None: return False
     p.run(60); p.r.shot('question')
-    f = answer(p, ans)
+    f = answer(p, ans, shot='question_yesno')
     C.check(f is not None, f'{case}: answered {ans} at frame {f}')
     if ans == 'no':
         for t in range(1500):
