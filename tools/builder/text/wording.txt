@@ -549,7 +549,7 @@ item.chapter-death.description	A recruited member who falls stays in the force b
 item.chapter-death.name	Chapter Death
 item.chapter-death.summary	Death lasts until the end of the current chapter.
 item.character-randomizer.changes	The playable cast\nItems (optional)\nEnemies (optional)
-item.character-randomizer.description	Randomizes characters based on a variety of presets and customisable settings.\n\nA newcomer plays the replaced character's part everywhere: scenes, battles, menus and names. Items and enemies can be shuffled too. Today the randomizer works on the original discs (Randomizer tab); this entry is the planned version for builder images.
+item.character-randomizer.description	Randomizes characters based on a variety of presets and customisable settings.\n\nA newcomer plays the replaced character's part everywhere: scenes, battles, menus and names. Items and enemies can be shuffled too. Today the randomizer works on the original discs; this entry is the planned version for builder images.
 item.character-randomizer.name	Character randomizer
 item.character-randomizer.setting.enemies.label	Shuffle enemies
 item.character-randomizer.setting.items.label	Shuffle items

@@ -7,7 +7,7 @@ import { mountLog } from './log.js';
 import { clearToBuild } from './pause.js';
 import { confirmBuild } from './confirm.js';
 import { t } from '../wording.js';
-import { isPC } from '../platform.js';
+import { isPC, tabShown } from '../platform.js';
 import { point } from '../pcpoints.js';
 
 export function mountBuildStep(page) {
@@ -21,6 +21,7 @@ export function mountBuildStep(page) {
     if (!plan || !cat) return clear(left, h('p', { class: 'muted' }, t('ui.common.working_out_your_build')));
     const p = cat.items[plan.template];
     const running = store.job && store.job.status === 'running';
+    const options = [['characters', 'user'], ['randomizer', 'shuffle']].filter(([tab]) => tabShown(tab));      // (both hidden for now: platform.js UNFINISHED)
     clear(left,
       h('h3', { class: 'gold', id: 'bd-h1' }, t('ui.build.build_the_image')),
       h('div', { class: 'template-card' },
@@ -28,12 +29,11 @@ export function mountBuildStep(page) {
         h('div', { class: 'muted small' }, t('ui.build.count_changes_on_built_for_target', { count: plan.on.length, target: cat.targets[plan.target].name.toLowerCase() }))),
       isPC() ? null : output(plan),                 // (11 Dec 2026, PC Native F4) the PC has no output folder: pcapp's panel shows the profile and its saves folder
       // (10 Dec 2026, the owner, OS1) Characters and Randomizer are tabs, linked here as options before the build
-      h('div', { class: 'sum-block build-options' },
+      !options.length ? null : h('div', { class: 'sum-block build-options' },
         h('h4', null, t(isPC() ? 'ui.build.options_head_pc' : 'ui.build.options_head')),
         h('p', { class: 'muted small', style: { margin: '0 0 6px' } }, t(isPC() ? 'ui.build.options_lead_pc' : 'ui.build.options_lead')),
         h('div', { class: 'build-option-links' },
-          h('a', { class: 'btn btn-sm', href: '#characters', 'data-opt': 'characters' }, icon('user'), t('ui.nav.characters')),
-          h('a', { class: 'btn btn-sm', href: '#randomizer', 'data-opt': 'randomizer' }, icon('shuffle'), t('ui.nav.randomizer')))),
+          options.map(([tab, ic]) => h('a', { class: 'btn btn-sm', href: '#' + tab, 'data-opt': tab }, icon(ic), t('ui.nav.' + tab))))),
       h('div', { class: 'build-box' },
         isPC() ? point('build.launch', { plan, clearToBuild, confirmBuild, running }) : h('button', { class: 'btn btn-primary btn-big', type: 'button', disabled: !plan.can_build || running, onclick: async () => { if (await clearToBuild() && await confirmBuild(store.currentPlan() || plan)) build(store.currentPlan() || plan); } },
           running ? [h('span', { class: 'spinner' }), t('ui.build.building')] : [icon('play'), p.status === 'planned' ? t('ui.build.name_is_planned', { name: p.name }) : t('ui.common.build')]),

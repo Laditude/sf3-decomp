@@ -7,6 +7,7 @@ import { h, clear, icon, toast } from '../dom.js';
 import { store } from '../store.js';
 import { api, pick } from '../api.js';
 import { playButtons } from './testplay.js';
+import { sectionShown } from '../platform.js';
 import { t } from '../wording.js';
 
 const EXPECT = {
@@ -48,9 +49,9 @@ export function mountDiscs(view) {
     const rows = made.builds.filter(b => b.image_ok);
     if (!rows.length) return h('p', { class: 'muted' }, t('ui.discs.none_yet_images_you_build_in'));
     return h('div', { class: 'table-wrap' }, h('table', { class: 'list' },
-      h('thead', null, h('tr', null, h('th', null, t('ui.common.image')), h('th', null, t('ui.common.built')), h('th', null, t('ui.common.test_play')))),
+      h('thead', null, h('tr', null, h('th', null, t('ui.common.image')), h('th', null, t('ui.common.built')), sectionShown('play') ? h('th', null, t('ui.common.test_play')) : null)),
       h('tbody', null, rows.map(b => h('tr', null, h('td', null, b.image), h('td', null, (b.built || '').replace('T', ' ')),
-        h('td', null, playButtons(b.image_path)))))));
+        sectionShown('play') ? h('td', null, playButtons(b.image_path)) : null)))));
   }
 
   function needList(l) { return !l.length ? t('ui.discs.nothing_yet') : l.length > 4 ? l.slice(0, 3).join(', ') + (' ' + t('ui.discs.and_more_more', { more: l.length - 3 })) : l.join(', '); }
@@ -84,7 +85,7 @@ export function mountDiscs(view) {
         h('dt', null, t('ui.discs.language')), h('dd', null, r.translated ? t('ui.discs.english_translation_translation_version', { translation_version: r.translation_version }) : r.region === 'USA' ? t('ui.common.english') : t('ui.common.japanese')),
         h('dt', null, t('ui.discs.size')), h('dd', null, t('ui.discs.mib_mib_minutes_of_the_80', { mib: r.mib, minutes: Math.floor(r.minutes) })),
         r.build ? [h('dt', null, t('ui.discs.made_by')), h('dd', null, t('ui.discs.this_builder'))] : null)) : null,
-      r.build && r.state === 'ok' && r.cue ? h('div', { class: 'tp-row' }, playButtons(r.cue)) : null,
+      r.build && r.state === 'ok' && r.cue && sectionShown('play') ? h('div', { class: 'tp-row' }, playButtons(r.cue)) : null,
       r.state === 'ok' && !r.translated && r.region === 'Japan' ? h('div', { class: 'msg note' },
         t('ui.discs.an_original_japanese_disc_unless_the')) : null,
       r.message ? h('div', { class: 'msg ' + (r.state === 'ok' ? 'warn' : 'bad') }, r.message) :

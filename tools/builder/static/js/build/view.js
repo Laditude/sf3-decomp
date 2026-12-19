@@ -2,9 +2,10 @@
 // the page, and a footer (the page's own buttons on the left, Previous and Next on the right). The steps (R7, the owner, 15 Dec 2026:
 // "we need the progression to go from Link>Config (with a button to go to Mods)>Review>Build"): 1 Link (the template and the discs,
 // translation and folders), 2 Config, 3 Review, 4 Build, the same on a Saturn and a PC card; a Saturn card then has 5 Test-play, after
-// the build. Mods is a page of the wizard but not a step: the Config step's Mods button (in its row of buttons under the steps) opens it
+// the build, and a PC card with pcapp attached has 5 Install (19 Dec 2026, the owner: "the 'Install' tab can be a 5th stage of the Build tab
+// stages"). Test-play is hidden for now (platform.js UNFINISHED). Mods is a page of the wizard but not a step: the Config step's Mods button (in its row of buttons under the steps) opens it
 // and its Back to Config button goes back; while it shows, the row marks Config and Previous / Next act as on Config.
-// The address names the page: #build/link, #build/config, #build/mods, #build/review, #build/build, #build/play; #build/mods/<id> shows
+// The address names the page: #build/link, #build/config, #build/mods, #build/review, #build/build, #build/install, #build/play; #build/mods/<id> shows
 // that mod; #build/<id> is the old address of a template or a mod and opens the Mods page on it.
 
 import { staticPoint, pcModule } from '../pcpoints.js';
@@ -19,9 +20,16 @@ import { mountBuildStep } from './buildstep.js';
 import { mountPlay } from './playstep.js';
 import { textLanguage } from './common.js';
 import { t } from '../wording.js';
-import { isPC } from '../platform.js';
+import { isPC, pcShown, sectionShown } from '../platform.js';
 import { clearToBuild } from './pause.js';
 import { confirmBuild } from './confirm.js';
+
+// the PC's Install step: pcapp draws the page (its point tab.install), again each time the step is shown
+function mountInstall(page) {
+  const el = h('div', { id: 'pt-tab-install' });
+  page.append(h('div', { class: 'page' }, el));
+  return { onShow: staticPoint(el, 'tab.install') };
+}
 
 // every page of the wizard, in the order they are mounted; `of` names the step a page that is not a step belongs to
 const PAGES = [
@@ -30,14 +38,15 @@ const PAGES = [
   { id: 'config', label: t('ui.steps.config'), title: t('ui.steps.config_title'), icon: 'sliders', mount: mountConfig },
   { id: 'review', label: t('ui.steps.review'), title: t('ui.steps.review_your_build'), icon: 'checkCircle', mount: mountReview },
   { id: 'build', label: t('ui.common.build'), get title() { return t(isPC() ? 'ui.steps.launch_the_game' : 'ui.steps.build_the_image'); }, icon: 'play', mount: mountBuildStep },
+  { id: 'install', label: t('ui.nav.install'), title: t('ui.nav.install'), icon: 'box', mount: mountInstall },
   { id: 'play', label: t('ui.common.test_play'), title: t('ui.common.test_play'), icon: 'route', mount: mountPlay },
 ];
-// the numbered steps, in order: Link > Config > Review > Build, then the Saturn's Test-play
-const STEP_ORDER = ['link', 'config', 'review', 'build', 'play'];
-const STEPS = STEP_ORDER.map(id => PAGES.find(p => p.id === id));
+// the numbered steps, in order: Link > Config > Review > Build, then the PC's Install or the Saturn's Test-play
+const STEP_ORDER = ['link', 'config', 'review', 'build', 'install', 'play'];
+const STEPS = STEP_ORDER.map(id => PAGES.find(p => p.id === id)).filter(Boolean);        // (SF3PC's retired launcher serves this file without Test-play)
 
-// the steps the platform has: a PC choice has no Test-play step (the game is launched from the Build step)
-const steps = () => (isPC() ? STEPS.filter(s => s.id !== 'play') : STEPS);
+// the steps the platform has: Install on a PC card with pcapp, Test-play on a Saturn one (the PC launches the game from the Build step)
+const steps = () => STEPS.filter(s => (s.id === 'install' ? pcShown() : s.id === 'play' ? !isPC() && sectionShown('play') : true));
 // the step a page counts as (the Mods page: Config)
 const stepOf = id => (PAGES.find(p => p.id === id) || {}).of || id;
 
@@ -94,16 +103,16 @@ export function mountBuild(view) {
     const ev = new CustomEvent('sf3:pc-next', { cancelable: true, detail: { template: store.template, platform: 'pc', discs, text_language: textLanguage().code, voice_language: store.voiceLanguage() } });
     if (window.dispatchEvent(ev)) toast(t('ui.steps.the_pc_setup_continues_in_the_sf3pc'));
   }
-  // IA5 "A)": with pcapp attached, Next on a PC card goes to the Install tab while nothing is installed, to Config once there is an install.
-  // Previous / Next follow the steps; on the Mods page they act as on the Config step it belongs to
-  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcAvailable()) return pcNext(); if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcInstalled()) { location.hash = '#install'; return; } const list = steps(), i = list.findIndex(s => s.id === stepOf(step)); const n = list[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
+  // (19 Dec 2026) Install is the last step, so Next on a PC card goes on to Config whether or not the game is installed (IA5 "A)" sent it to
+  // the Install tab while nothing was). Previous / Next follow the steps; on the Mods page they act as on the Config step it belongs to
+  function move(d) { if (d > 0 && step === 'link' && store.platform === 'pc' && !store.pcAvailable()) return pcNext(); const list = steps(), i = list.findIndex(s => s.id === stepOf(step)); const n = list[i + d]; if (n) { goStep(n.id); document.getElementById('views').scrollTop = 0; } }
 
   // the page the address names (or the last one used, or the first)
   function fromAddress() {
     const [, a, b] = location.hash.replace('#', '').split('/');
     if (a === 'mods') return { id: 'mods', item: b || null };
     if (a && steps().some(s => s.id === a)) return { id: a, item: null };
-    if (a === 'play') return { id: 'build', item: null };        // a PC choice has no Test-play step
+    if (a === 'play') return { id: 'build', item: null };        // no Test-play step here (a PC choice, or hidden)
     if (a && store.item(a)) return { id: 'mods', item: a === 'reference' ? 'base' : a };
     const saved = pref.get('step', 'link');
     return { id: saved === 'mods' || steps().some(s => s.id === saved) ? saved : 'link', item: null };
