@@ -4818,8 +4818,15 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   our C (usv2b, 18 Dec 2026): banks.c closes the file between the bank file's head and its table (`slots_forget`, 1 Dec 2026);
   emblem.c and bprep.c wait for the handle (`file_idle`); campsel.c's banner parts and bestiary.c's `part_load` flush the
   loader and wait a frame; registry_monsters.h waits (`mon_file_idle`); `su_rebuild` reads 0x1DF once at a load. X018's
-  Config pages queue the chapter file's palette sector again at each page turn with no wait between (OPEN_ISSUES O180, by
-  the code only).
+  Config pages (`x018_options` with CFG_PAGES) queued the chapter file's first sector (file 0x2CB with all three saves
+  below, into PALETTE_BUF 0x0608A6C0) again at every R / L page turn with no wait (OPEN_ISSUES O180). Beetle (o180, 18 Dec
+  2026; an image with the owner's plan; real saves S1 44 and 115, S2 132; SYNTHETIC presses, four phases each): a read takes
+  about 8 V-blanks and a turn 10-14; a press every 4 V-blanks (R, L, or both by turns) stopped on 1ST's CD error screen in
+  36 of 36 runs, every 8 in 24 of 24, every 10 in 10 of 12, every 6 in 13 of 24, every 5, 12 or 16 in none of 36; R held
+  turns one page (none of 12); the sound test's round trips, one every 16 V-blanks, none of 12. In all 79 stops traced the
+  stuck read started in the frame the read before ended. Fixed (12fa016c): the sector is read when the options open and
+  after the sound test, as the original reads it, and not at a page turn; PALETTE_BUF still holds it
+  (`x003_window_colours` only reads it). After-fix run pending: the same runs on an image with the fix (o180_after) wait for D: space (20 Dec).
 - (code + states, 12 Nov 2026; `SCENARIO_BANKS.md` §13.11) **Only text banks load into 0x00200000-0x0020FFFF**: X002's
   scene loader (the row's +6), 1ST's start (`s1st_main` loads X5SAMPLE, file 0x314, before X002 runs: right after
   GFS starts), X001 (0x2E3 X5BTL99), X025-X027, X1ASPI_H and X1BEERJI (0x300 X5JINMEI), X046 (0x301 X5KANSHO); 1ST's
