@@ -300,7 +300,9 @@
 #endif
 #define DEPOT_LAST          (BPREP_BANK_ITEMS ? BANK_ITEM_FIRST + BANK_ITEM_ROWS_N - 1 : BANK_ITEM_LAST)
 #ifdef PLATFORM_PC
-#define KINDS_N             (BANK_ITEM_FIRST + BANK_ITEM_ROWS_N + 1)    /* (the PC's last item is known when the program runs: room for the most) */
+#define KINDS_N             (ITEM_ID_LIMIT + 1)     /* (the PC's last item is known when the program runs: room for the most, every
+                                                       id the item word holds and the end; a constant, where BANK_ITEM_ROWS_N follows
+                                                       OPT_EXTENDED_ITEMS, a run-time flag on the PC: xit1, 21 Dec 2026) */
 #else
 #define KINDS_N             (DEPOT_LAST + 2)
 #endif
