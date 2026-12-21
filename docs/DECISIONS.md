@@ -1201,6 +1201,10 @@ and QoL are in).
   a cleaned snapshot". 3-5 (when public, licence, content repo) still on the sheet.
 - **23 Nov 2026, repos, the rest** (round 23): when to go public: "3 - as soon as the decomp tool is stable and a code
   review has been conducted."; licence: "4 - b" (GPL-3.0); a separate content repo for non-programmers: "5 - yes".
+- **21 Dec 2026, the licence** (chat, after the differences between the Apache License 2.0 and the GPL-3.0 were set out):
+  "yes, delete r5ref and update the README licence. GPL license it is then." Changed: `LICENSE` (the GPL-3.0 text) and
+  README.md's Licence section added here; SF3PC's R8 README and notes (public branch installer-r8, f9cb66b) say the GPL-3.0
+  covers this project's own work and sf3pc64.exe as a whole, the Apache License 2.0 SF3PC's own work, neither the game.
 - **23 Nov 2026, where to draw the no-cartridge line** (round 22): "1 - we're only optimizing for the sync/unity +
   bugfixes + qol, not any of the content expansion mods, that's just a nice-to-have if we can get them. 2 - ideally no
   cartridge, compacted (not compressed) saves. as above, all the definitives - standalone or sync with bugfixes and
