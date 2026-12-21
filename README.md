@@ -45,16 +45,17 @@ build reads the player's own discs. `.gitignore` keeps disc images, extracted fi
 - **Command line:** `python -I tools/builder/build.py definitive --out FOLDER [--enable ITEM ...]`.
 - **Room check before a merge:** `python -I tools/builder/build.py fitcheck ALL S1 S2 --off --ident`. It checks that every
   module and scene file fits, compares the output with the accepted baseline, and compiles the C for the PC.
-- **Toolchain:** two compilers build the disc, and Ghidra 12 is used for drafts only. Neither compiler needs a fixed folder:
-  each has an environment variable that wins over the default.
-  - **SH-2 GCC 14.2 (`sh2eb-elf`)** compiles the game's engine and scene code. It is a prebuilt download (the Windows
-    sh-elf build of GCC 14.2.0, unpacked as `sh-gcc-14.2.0`). `SF3_SH2_TOOLCHAIN` names its `sh2eb-elf\bin` folder; without
-    it the build looks in `Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin` beside the repository (two folders above the main checkout).
-  - **m68k GCC 14.2 (`m68k-elf`)** compiles the sound driver (SOUND.ENV). It is built from source by
-    `tools/drv68k/build_toolchain.sh` (run under MSYS2's mingw64 shell; its `SRC`, `BUILD` and `PREFIX` variables place the
-    work). `SF3_M68K_TOOLCHAIN` names its `bin` folder (the one holding `m68k-elf-gcc.exe`), and `SF3_MINGW_BIN` names the
-    MSYS2 `mingw64\bin` folder whose runtime DLLs its programs load. Defaults, the owner's machine: `P:\sf3-toolchain\m68k-elf-14.2.0\bin`
-    and `P:\sf3-toolchain\msys64\mingw64\bin`.
+- **Toolchain:** two compilers build the disc, and Ghidra 12 is used for drafts only. `tools/build_paths.py` is the one
+  place a build looks them up, set by set: the set's environment variable, else the `saturn_toolchain` folder of an install
+  (SF3PC's setup), else the developer's folders. `python -I tools/build_paths.py` says which folder each set comes from.
+  - **SH-2 GCC 14.2.0 with binutils 2.43 (`sh2eb-elf`)** compiles the game's engine and scene code. It is a prebuilt
+    download (willll's Saturn-SDK-GCC-SH2 build for Windows, unpacked as `sh-gcc-14.2.0`). `SF3_SH2_TOOLCHAIN` names its
+    `sh2eb-elf\bin` folder.
+  - **m68k GCC 14.2.0 with binutils 2.43 (`m68k-elf`)** compiles the sound driver (SOUND.ENV). It is built from the GNU
+    release archives by `tools/drv68k/build_toolchain.sh` (MSYS2's mingw64 shell). `SF3_M68K_TOOLCHAIN` names its `bin`
+    folder, and `SF3_MINGW_BIN` the folder of the MinGW-w64 runtime DLLs its programs load.
+  - The files a Saturn build uses from each set are listed in `tools/saturn_toolchain.json`; `python -I tools/build_paths.py
+    copy DEST` copies them into an install's layout.
   - A build that only writes data (`--data-only`, see `docs/BUILDING.md`) needs neither compiler.
 
 ## Licence

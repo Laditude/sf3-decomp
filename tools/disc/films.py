@@ -230,7 +230,11 @@ def compact_file(tag, name, out_dir, as_name=None, discs=None, log=print):
     with open(tmp + '.src', 'wb') as f: f.write(data)
     del data
     try:
-        r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'video', 'cinepak.py'), 'compact', tmp + '.src', tmp + '.part',
+        # (21 Dec 2026, sat1) imported, not run as a script: a Python with a ._pth file (the embeddable package SF3PC's setup
+        # ships) puts no script's own folder on sys.path, and cinepak.py imports cinepak_lite from beside it. Its folder goes
+        # first and its main() runs (the encoder's files and the film cache's key are unchanged)
+        boot = 'import sys; sys.path.insert(0, sys.argv.pop(1)); import cinepak; cinepak.main()'
+        r = subprocess.run([sys.executable, '-c', boot, os.path.join(ROOT, 'tools', 'video'), 'compact', tmp + '.src', tmp + '.part',
                             '--lam', str(LAM), '--key', str(KEY), '--workers', str(min(4, os.cpu_count() or 1))],
                            capture_output=True, text=True)
         if r.returncode: raise SystemExit(f'compact films: the encoder failed on {name} (needs numpy: pip install numpy): {r.stderr[-400:]}')

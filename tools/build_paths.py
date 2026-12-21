@@ -47,7 +47,15 @@ THIS_PC = {
     'mingw': r'P:\sf3-toolchain\msys64\mingw64\bin',                                        # (MSYS2's mingw64 runtime)
 }
 FAST_WORK = r'D:\SF3Sync\build_work'      # a build's temporary work folder on the fast disk (recipes.fast_work_root: used when D:\SF3Sync is there)
+DEV_SCRATCH = 'D:/SF3Sync/tmp'             # the developer tools' scratch on the fast disk (dev_scratch: used when D:/SF3Sync is there)
 PYPY = r'P:\sf3-toolchain\pypy\pypy3.12-v8.0.1-win64\pypy3.exe'    # funcdiff's faster interpreter (emu/paths.py FAST_PY; tests only)
+# this PC's emulator files: the trace and check tools' (emu/classify_trace.py, which the relink imports for its UNUSED list);
+# no image build opens them
+EMU = {
+    'reads_core': 'P:/sf3-toolchain/beetle-saturn-reads/mednafen_saturn_reads_libretro.dll',     # the core with the read log
+    'official_core': 'P:/Projects/Modding - SF3 Project/Toolchain/libretro/mednafen_saturn_libretro.dll',
+    'play_states': 'E:/RetroArch-Win64/states/Beetle Saturn',                                     # RetroArch's own save states (read only)
+}
 
 
 def MISSING(name):
@@ -95,6 +103,11 @@ def dirs():
 def fast_work_default():
     """this PC's fast work folder for builds, '' on a computer without its parent folder (never a player's D: drive)"""
     return FAST_WORK if os.path.isdir(os.path.dirname(FAST_WORK)) else ''
+
+
+def dev_scratch(name):
+    """DEV_SCRATCH/NAME, '' on a computer without its parent folder (codespace.py's measurements, patch_view.py prove)"""
+    return DEV_SCRATCH + '/' + name if os.path.isdir(os.path.dirname(DEV_SCRATCH)) else ''
 
 
 def pypy():

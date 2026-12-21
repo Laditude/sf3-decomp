@@ -16,16 +16,30 @@ Nothing of the translation patcher goes into a build (docs/BUGS_AND_FIXES.md sec
 |---|---|
 | Python 3.10 or later | The builder and every build tool run on it. **openpyxl** is needed (the builder's wording and the sheets are `.xlsx`). **numpy** and **Pillow** are needed only when a build includes compact films (`tools/video/cinepak.py`). Nothing else is installed with pip. |
 | The player's discs | Scenario 1, 2, 3 and the Premium Disc, each a `.cue` with its tracks or a single-track `.bin`; which ones a build reads depends on the template (a standalone reads one). The English text comes from the translation's `Patches` folder (`SF3_PATCH_FOLDER`) or from discs that are already translated; an original Japanese disc without it builds Japanese. |
-| The SH-2 compiler | A prebuilt download (`sh-gcc-14.2.0`). Put it in `Toolchain\sh-gcc-14.2.0` beside the repository, or point `SF3_SH2_TOOLCHAIN` at its `sh2eb-elf\bin` folder. Compiles the engine and scenes. |
-| The m68k compiler | Built from source by `tools/drv68k/build_toolchain.sh` (MSYS2 mingw64 shell). Point `SF3_M68K_TOOLCHAIN` at its `bin` folder and `SF3_MINGW_BIN` at MSYS2's `mingw64\bin`. Compiles the sound driver (SOUND.ENV), which every image build makes. |
+| The SH-2 compiler | GCC 14.2.0 and binutils 2.43 for `sh-elf` (programs `sh2eb-elf-*`), a prebuilt download (`sh-gcc-14.2.0`). Point `SF3_SH2_TOOLCHAIN` at its `sh2eb-elf\bin` folder. Compiles the engine and scenes. |
+| The m68k compiler | GCC 14.2.0 and binutils 2.43 for `m68k-elf`, built from the GNU release archives by `tools/drv68k/build_toolchain.sh` (MSYS2 mingw64 shell). Point `SF3_M68K_TOOLCHAIN` at its `bin` folder and `SF3_MINGW_BIN` at the folder of the MinGW-w64 runtime DLLs it loads. Compiles the sound driver (SOUND.ENV) when the plan has a sound fix (`FIX_SND_` switches). |
 | A work folder | `SF3_WORK`, else `Work` beside the main checkout's parent folders. Receives what is extracted from the discs and the build cache (`<Work>/cache/build`, 1.5 GB at most). |
 | An output folder | The finished image and its record. |
 
 Neither compiler is needed for `--data-only` builds (SF3PC's: no code is compiled; see `tools/builder/build.py`).
+
+**Where the compilers are found (21 Dec 2026, sat1).** `tools/build_paths.py` is the one place: no other file of a build names
+a folder of a machine. For each set (sh2, m68k, mingw) the first of these that names it wins: (1) its variable
+(`SF3_SH2_TOOLCHAIN`, or the older `SF3_TOOLCHAIN` naming the folder above `sh2eb-elf\bin`; `SF3_M68K_TOOLCHAIN`;
+`SF3_MINGW_BIN`), used as it is even when the folder has no compiler; (2) the `saturn_toolchain` folder of an install, the
+folder beside the one `SF3PC_INSTALLER` names (`saturn_toolchain\sh2eb-elf\bin`, `saturn_toolchain\m68k-elf\bin`,
+`saturn_toolchain\mingw64\bin`), when it holds the set's program; (3) the developer's folders (`build_paths.THIS_PC`),
+when they hold it, unless `SF3_NO_DEV_TOOLCHAIN=1`. A set found nowhere gets a name that is no folder, so the Build step
+reports the compiler missing and no program is taken from the PATH. `python -I tools/build_paths.py [--json]` prints each
+set's folder and where it came from.
+
+**The toolchain set** (`tools/saturn_toolchain.json`): the files a Saturn image build reads from each set, found by a build
+that saw only a copy of the folders (the files' last-access times), each with its size and SHA-1. `python -I
+tools/build_paths.py copy DEST` copies them into DEST in the install's layout and checks each file.
 The full list of environment variables a host sets is in docs/BUILDER_GUIDE.md ("The SF3PC attach contract", "The
 environment a host sets"). No fixed drive letter is needed: the optional fast scratch disk (`SF3_BUILD_WORK_FAST`, default
-`D:\SF3Sync\build_work`, and the code-room scratch `D:/SF3Sync/tmp/codespace`) is used only when `D:\SF3Sync` exists, and a
-machine without it builds in the output folder and `<Work>/tmp`.
+the developer's `build_paths.FAST_WORK`, and the code-room scratch `D:/SF3Sync/tmp/codespace`) is used only when its parent
+folder exists, and a machine without it builds in the output folder and `<Work>/tmp`.
 
 ## Building
 
