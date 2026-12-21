@@ -217,7 +217,7 @@ ORIG(0x0028C1A8) NO_TABLES s32 x024_icons4_draw(u32 win, s32 *list, s32 x, s32 y
     s1st_decompress(MEM32(0x06068000), BUF_FRAME);
     for (k = 0; k <= 3; k++, rec += 7, it++) {
         src = 0;
-        *it = list[k] & 0x1FF;
+        *it = list[k] & ITEM_ID_MASK;
         rec[5] = 24;
         rec[6] = 24;
         if (mode == 1 || mode == 3)
@@ -508,7 +508,7 @@ ORIG(0x0028CA60) s32 x024_panel_items(u32 win, s32 m, s32 item, s32 flag, s32 mo
     s32 k;
 
     for (k = 0; k <= 6; k++)
-        if (ITEMS7[k] & 0x1FF) {
+        if (ITEMS7[k] & ITEM_ID_MASK) {
             if (ICON7(k)[1] != (u32)-1) {
                 s1st_text_free(ICON7(k)[1]);
                 ICON7(k)[1] = -1;
@@ -828,7 +828,7 @@ ORIG(0x0028D330) s32 x024_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
     for (i = first; i < n + first; i++) {
         rec = ICON7(i);
         item = *list++;
-        if (!(item & 0x1FF)) continue;
+        if (!(item & ITEM_ID_MASK)) continue;
         if (mode <= 8) {
             rec[3] = (i - first) * 30 + x + 16;
             rec[4] = 14;
@@ -838,7 +838,7 @@ ORIG(0x0028D330) s32 x024_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
         }
         rec[5] = 24;
         rec[6] = 24;
-        s1st_decompress(ITEM_ICONS21[item & 0x1FF] + 0x002D0000, (u32)icon);
+        s1st_decompress(ITEM_ICONS21[item & ITEM_ID_MASK] + 0x002D0000, (u32)icon);
         d = icon;
         s = marks;
         if (i <= 1 && x024_usable(item, i, um) && mode <= 8 && !OPT_BLACKSMITH)   /* the Blacksmith mod drops the worn items' "E" here too (round 95 BS18 A) */

@@ -715,7 +715,7 @@ void bank_store_sync(void)
 /* (P1b A) an item's count in store s: the plane's when it has one, else the table's (X002's reading of a table that is not the live one) */
 static s32 store_count(u32 s, s32 k)
 {
-    u8 c = PC_STORE_COUNTS(s)[k & 0x1FF];
+    u8 c = PC_STORE_COUNTS(s)[k & ITEM_ID_MASK];
     return c ? c : x002_count(bank_campaign.store[s].depot, k);
 }
 
@@ -725,7 +725,7 @@ static s32 store_count(u32 s, s32 k)
 static void store_count_set(u32 s, s32 k, s32 v)
 {
     s32 most = PC_DEPOT_MOST;
-    u8 *c = &PC_STORE_COUNTS(s)[k & 0x1FF];
+    u8 *c = &PC_STORE_COUNTS(s)[k & ITEM_ID_MASK];
     if (most < *c) most = *c;
     if (v > 99) v = 99;
     *c = 0;

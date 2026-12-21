@@ -117,6 +117,11 @@ their original balance (question 1).
 
 `OPT_REGISTRY_ITEMS` isn't a build option yet: `options.h` doesn't name it, so every build gets the original's values.
 
+(21 Dec 2026, xit1: the Extended items' step 1) The C names every item-id mask `ITEM_ID_MASK` (`REGISTRY_SITES.md` §1.1), and
+banks.h's `BANK_ITEM_*` follow one count, `BANK_ITEM_COUNT`: `ITEM_COUNT_MERGED` (318), or `ITEM_ID_LIMIT` (512) with
+`OPT_EXTENDED_ITEMS` (options.h; the Extension's 512 step). The switch is refused at compile time until its tables are built
+(the build plan's steps 2-6: `Work/runs/agents/2026-12-21_xit1_handover.md`).
+
 ### 1.6 The merged table: what was built (12 Nov 2026, behind `OPT_SCENARIO_BANKS`)
 
 The appended items 300-317 (S1's 12, S2's 6) are built as `SCENARIO_BANKS.md` §13.8.9-13.8.10 describe; option off,

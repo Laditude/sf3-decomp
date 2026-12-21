@@ -1424,7 +1424,7 @@ ORIG(0x0605656C) s16 *x008_use_event(s32 item)
 {
     s16 *e = EVENTS;
     s32 a = MEMS16(x008_unit_obj(GS[0x100]) + 8), who = x008_talk_target(GS[0x100]), c, id, w;
-    item &= 0x1FF;
+    item &= ITEM_ID_MASK;
     c = x008_cell_ahead();
     id = c & 15;
     if (c >> 4 != 4)
@@ -1654,7 +1654,7 @@ ORIG(0x06056C5C) s32 x008_use_item(s32 unit, s32 slot, s32 worn)
             x003_msg_arg_set(item, 2);
             x003_say(0x89D, 0xA0, 0xB0, 1);
         }
-        ((void (*)(s32, s32, s32)) * (u32 *)(e + 4))(item & 0x1FF, unit, slot);
+        ((void (*)(s32, s32, s32)) * (u32 *)(e + 4))(item & ITEM_ID_MASK, unit, slot);
         if (x002_flag_stub(0x142))
             x003_say(0x8D1, 0xA0, 0xB0, 1);
         if (x002_flag_stub(0x140) && !worn)
@@ -2278,7 +2278,7 @@ member:
             x008_menu_redraw(who, 0);
             goto member;
         }
-        it = MEM16(x002_record_stub(who) + 48 + slot * 2) & 0x1FF;
+        it = MEM16(x002_record_stub(who) + 48 + slot * 2) & ITEM_ID_MASK;
         flags = x002_item_row_stub(it)[3];
         if (x008_item_event(who, slot, 0)) {
             x008_menu_close();
@@ -2377,7 +2377,7 @@ item:
     }
 pickwho:
     x008_menu_redraw(who, 0);
-    it = raw & 0x1FF;
+    it = raw & ITEM_ID_MASK;
     x003_msg_arg_set(it, 2);
     x008_prompt(0x93B);
     x008_item_info(who, it);
@@ -2430,9 +2430,9 @@ pickwho:
     x008_menu_close();
     x003_style_reset();
     x003_msg_arg_set(who, 1);
-    x003_msg_arg_set(raw & 0x1FF, 2);
+    x003_msg_arg_set(raw & ITEM_ID_MASK, 2);
     x003_msg_arg_set(target, 1);
-    x003_msg_arg_set(raw2 & 0x1FF, 2);
+    x003_msg_arg_set(raw2 & ITEM_ID_MASK, 2);
     x003_say(0x89F, 0xA0, 0x98, 1);
     x002_item_remove(who, slot);
     x002_item_remove(target, s2);
@@ -2477,7 +2477,7 @@ member:
                 goto member;
             }
             raw = MEMS16(x002_record_stub(who) + 48 + slot * 2);
-            it = raw & 0x1FF;
+            it = raw & ITEM_ID_MASK;
             if ((x002_item_row_stub(it)[3] & 32) && !MEM16(x002_item_row_stub(it))) {
                 x003_msg_arg_set(it, 2);
                 x008_prompt(0x942);
@@ -2485,7 +2485,7 @@ member:
                 continue;
             }
             x003_window_close_se((void *)MW(3));
-            it = raw & 0x1FF;
+            it = raw & ITEM_ID_MASK;
             x003_msg_arg_set(it, 2);
             x003_msg_width(0x943);
             MW(3) = 0;
@@ -2544,7 +2544,7 @@ choose:
     }
     if (!(m & 1)) {
         k = m > 1;
-        raw = MEM16(x002_record_stub(who) + 44 + k * 2) & 0x1FF;
+        raw = MEM16(x002_record_stub(who) + 44 + k * 2) & ITEM_ID_MASK;
         if ((x002_item_row_stub(raw)[3] & 1) || (x002_item_row_stub(raw)[3] & 8)) {
             x008_prompt(0x64);
             x008_wait_abc();
@@ -2577,12 +2577,12 @@ again:
         x035_refresh(who);
         goto choose;
     }
-    if (x002_item_row_stub(MEM16(x002_record_stub(who) + 44 + k * 2) & 0x1FF)[3] & 1) {
+    if (x002_item_row_stub(MEM16(x002_record_stub(who) + 44 + k * 2) & ITEM_ID_MASK)[3] & 1) {
         x008_prompt(0x951);
         goto again;
     }
     r = x002_record_stub(who);
-    raw = MEM16(r + 48 + slot * 2) & 0x1FF;
+    raw = MEM16(r + 48 + slot * 2) & ITEM_ID_MASK;
     x035_refresh(who);
     if (raw == 0xFF) {
         x002_give_item(who, MEMS16(r + 44 + k * 2));
@@ -2591,7 +2591,7 @@ again:
         goto done;
     }
     x002_equip(who, slot);
-    if (x002_item_row_stub(MEM16(x002_record_stub(who) + 44 + k * 2) & 0x1FF)[3] & 1) {
+    if (x002_item_row_stub(MEM16(x002_record_stub(who) + 44 + k * 2) & ITEM_ID_MASK)[3] & 1) {
         s1st_sound(0x104);
         x003_style_reset();
         x003_msg_arg_set(who, 1);
@@ -2628,7 +2628,7 @@ use_worn:
         if (*x002_spell_row_stub((s16)sp) != 2)
             break;
         x008_menu_redraw(target, 0);
-        x003_msg_arg_set(raw & 0x1FF, 2);
+        x003_msg_arg_set(raw & ITEM_ID_MASK, 2);
         x008_prompt(0x938);
         target = x008_member_pick(target, 0, 0);
         if (target == -1) {
@@ -2642,7 +2642,7 @@ use_worn:
     x008_menu_close();
     x003_style_reset();
     x003_msg_arg_set(who, 1);
-    x003_msg_arg_set(raw & 0x1FF, 2);
+    x003_msg_arg_set(raw & ITEM_ID_MASK, 2);
     x003_say(0x89D, 0xA0, 0x98, 1);
     x008_field_effect(target, sp, lv);
 done:
@@ -2766,14 +2766,14 @@ ORIG(0x0605907C) s32 x008_info_panel(s32 u, s32 mode)
     x003_style_reset();
     if (!mode) {
         for (i = 0, y = 0; i <= 1; i++, y += 15) {
-            it = MEM16(x002_record_stub(u) + 44 + i * 2) & 0x1FF;
+            it = MEM16(x002_record_stub(u) + 44 + i * 2) & ITEM_ID_MASK;
             if (it) {
                 x003_string(0x06059078, MW(5), -2, i * 15);
                 x003_text_at(it + BANK_ITEM_NAME_MSG, MW(5), 8, y);
             }
         }
         for (i = 0, y = 32; i <= 3; i++, y += 15) {
-            it = MEM16(x002_record_stub(u) + 48 + i * 2) & 0x1FF;
+            it = MEM16(x002_record_stub(u) + 48 + i * 2) & ITEM_ID_MASK;
             if (it)
                 x003_text_at(it + BANK_ITEM_NAME_MSG, MW(5), 8, y);
         }
@@ -3152,7 +3152,7 @@ ORIG(0x06059A40) s32 x008_who_for_item(s32 u, s32 kind, s32 a)
  * and message 0x8BD; 1 when it was put on, else 0 */
 ORIG(0x06059DE4) s32 x008_equip_ask(s32 unit, s32 item, s32 slot)
 {
-    s32 it = item & 0x1FF, k = x002_equip_slot(it), worn = MEM16(x002_record_stub(unit) + 44 + k * 2) & 0x1FF;
+    s32 it = item & ITEM_ID_MASK, k = x002_equip_slot(it), worn = MEM16(x002_record_stub(unit) + 44 + k * 2) & ITEM_ID_MASK;
     if (x002_can_equip(unit, it))
         return 0;
     if (x002_item_row_stub(worn)[3] & 1)
@@ -3233,7 +3233,7 @@ ORIG(0x0605A06C) NO_TABLES s32 x008_list_draw(u32 win, s32 *list, s32 x, s32 y, 
     s1st_decompress(MEM32(0x06068000), 0x060BE180);
     for (k = 0; k <= 3; k++, rec += 7, it++) {
         src = 0;
-        *it = list[k] & 0x1FF;
+        *it = list[k] & ITEM_ID_MASK;
         rec[5] = 24;
         rec[6] = 24;
         if (mode == 1 || mode == 3)
@@ -3367,7 +3367,7 @@ ORIG(0x0605A454) s32 x008_item_count(s32 unit, s32 item)
     s16 *it = (s16 *)(x002_record_stub(unit) + 0x30);
     s32 n = 0, k;
     for (k = 0; k <= 3; k++)
-        if ((it[k] & 0x1FF) == item) n++;
+        if ((it[k] & ITEM_ID_MASK) == item) n++;
     return n;
 }
 

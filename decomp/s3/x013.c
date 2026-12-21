@@ -1547,7 +1547,7 @@ static void x013_poison_drop(s32 unit)
         while (*l) l++;
     if (U_4C(r) == 14) {
         for (k = 0; k <= 3; k++) {
-            item = *(s16 *)(r + 0x30) & 0x1FF;
+            item = *(s16 *)(r + 0x30) & ITEM_ID_MASK;
             if (!item) continue;
             if (!n) *l++ = 0x7F00 + GS_LEADER;
             *l++ = item;
@@ -3191,17 +3191,17 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
             if (HPI >= U_HP(r)) return 0;
             p = (s16 *)DROP_PTR;
             DROP_PTR = (u32)(p + 1);
-            *p = item = *(s16 *)(r + 0x30) & 0x1FF;
+            *p = item = *(s16 *)(r + 0x30) & ITEM_ID_MASK;
             DROP_N++;
             x002_item_remove(unit, 0);
             ret = 1;
         } else {
             VAR16S(0x06087F3C)++;
             for (k = 0; k <= 3; k++) {
-                if (!(*(s16 *)(r + 0x30) & 0x1FF)) continue;
+                if (!(*(s16 *)(r + 0x30) & ITEM_ID_MASK)) continue;
                 p = (s16 *)DROP_PTR;
                 DROP_PTR = (u32)(p + 1);
-                *p = item = *(s16 *)(r + 0x30) & 0x1FF;
+                *p = item = *(s16 *)(r + 0x30) & ITEM_ID_MASK;
                 DROP_N++;
                 ret = 1;
                 x002_item_remove(unit, 0);
@@ -3406,9 +3406,9 @@ ORIG(0x06083F64) void x013_use_item(s32 unit)
     if (DEBUG_ONLY(VAR8(0x06087F40) == 1)) NO_BONUS = *(s16 *)(ACT_F4C + 2);
     else if (*(s16 *)(ACT_F4C + 2) == -1) NO_BONUS = 0;
     else if (*(s16 *)ACT_F4C == 2) NO_BONUS = *(s16 *)(r + 0x30 + slot * 2);
-    else if (*(s16 *)ACT_F4C == 3) NO_BONUS = *(s16 *)(r + 0x2C + slot * 2) & 0x1FF;
+    else if (*(s16 *)ACT_F4C == 3) NO_BONUS = *(s16 *)(r + 0x2C + slot * 2) & ITEM_ID_MASK;
     row = x002_item(NO_BONUS);
-    ACT_SPELL = SPELL_XGET(SPELL_PL_ITEM, NO_BONUS & 0x1FF, &row[22]);
+    ACT_SPELL = SPELL_XGET(SPELL_PL_ITEM, NO_BONUS & ITEM_ID_MASK, &row[22]);
     ACT_LEVEL = row[23] - 1;
     if (BEH_NOW == 59) {
         ACT_SPELL = x013_random_summon();
