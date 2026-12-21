@@ -48,6 +48,13 @@ build reads the player's own discs. `.gitignore` keeps disc images, extracted fi
 - **Toolchain:** SH-2 GCC 14.2 (`sh2eb-elf`), m68k GCC 14.2 (the sound driver), and Ghidra 12 for drafts. They are looked
   for in the project's `Toolchain` folder beside the repository.
 
+## Licence
+
+This project's own work, its tools, data and own C code, is licensed under the GNU General Public License version 3
+(`LICENSE`). The licence does not cover the game: the C code decompiled from Shining Force III, the game and everything on
+its discs belong to their owners. The translation belongs to the Shining Force III Translation Project. This is a fan
+project. It is not made, supported or approved by SEGA.
+
 ## Related repositories
 
 - **SF3-Tools** (private for now; to become public): the Builder and the decomp tool, exported from here only after leak

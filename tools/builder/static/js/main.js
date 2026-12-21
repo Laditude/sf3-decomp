@@ -2,7 +2,7 @@
 
 import { h, icon, clear, toast } from './dom.js';
 import { store } from './store.js';
-import { api } from './api.js';
+import { api, settled } from './api.js';
 import { show, whenShown, go } from './router.js';
 import { mountBuild } from './build/view.js';
 import { mountDiscs } from './pages/discs.js';
@@ -43,18 +43,6 @@ function jobChip() {
     j.status === 'done' ? [icon('check'), t(k.done || 'ui.app.build_finished')] : [icon('alert'), j.status === 'cancelled' ? t(k.stopped || 'ui.app.build_stopped') : t(k.failed || 'ui.app.build_failed')]);
 }
 
-// (10 Dec 2026, the owner) the application icon: <data folder>/art/app-icon-32.png as the page's icon and app-icon-52.png (26 px at 2x) in the app bar in place of the
-// generic target icon. Art is never in the repo: without the files (a fresh checkout) the page keeps static/img/icon.svg
-// (made by Work/builder/art/make_icon.py from the owner's app-icon_src.png, with app-icon.png and app-icon.ico beside them)
-function appIcon(art) {
-  if (!art.includes('app-icon-52.png') && !art.includes('app-icon.png')) return;
-  const small = art.includes('app-icon-32.png') ? 'app-icon-32.png' : 'app-icon.png', header = art.includes('app-icon-52.png') ? 'app-icon-52.png' : 'app-icon.png';
-  const link = document.querySelector('link[rel="icon"]');
-  if (link) { link.type = 'image/png'; link.href = '/art/' + small; }
-  const img = document.querySelector('.brand img');
-  if (img) img.src = '/art/' + header;
-}
-
 async function boot() {
   applyStatic();
   setTheme(new URLSearchParams(location.search).get('theme') || getTheme());
@@ -71,11 +59,9 @@ async function boot() {
     return;
   }
   store.load(state);
-  appIcon(state.art || []);
   await loadPcModules();                       // /pc/js/main.js, once, when the server has pcapp attached
   staticPoint($('pt-header-profile'), 'header.profile')();
-  const tabRoots = [['install', 'pt-tab-install', 'tab.install'], ['profiles', 'pt-tab-profiles', 'tab.profiles']];
-  for (const [tab, id, name] of tabRoots) whenShown(tab, staticPoint($(id), name));
+  whenShown('profiles', staticPoint($('pt-tab-profiles'), 'tab.profiles'));       // (tab.install: the wizard's Install step, view.js)
   let booted = false;
   onPlatform(() => { if (booted) { applyStatic(); show(); } });      // the words and the tabs follow the platform
   applyStatic();                                                      // again: a saved PC choice has its `over` words from the start
@@ -98,4 +84,7 @@ async function boot() {
 // (11 Dec 2026, PC Native F3) a light heartbeat: the server's --idle-exit ends it when no page has been in touch for the time given
 setInterval(() => { fetch('/api/ping', { cache: 'no-store' }).catch(() => { /* the server is gone: nothing to do */ }); }, 30000);
 
-boot();
+// (19 Dec 2026, the owner: "I just don't want it to show multiple interfaces when it does load") the page draws itself in several goes (the
+// Saturn's words and tabs, then the platform's, the PC profile's choice, its plan, the discs); index.html's loading cover stays over it until
+// the last of them. A start that fails takes the cover away too: the page says what is wrong
+boot().then(() => settled()).finally(() => $('boot').remove());

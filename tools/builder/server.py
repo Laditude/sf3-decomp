@@ -10,6 +10,7 @@ The page talks to the server through /api/... only (static/js/api.js), so a desk
 show the same page: start serve() in a thread and point the window at its URL. Settings live in app_paths.DATA_DIR.
 """
 import os, sys, json, re, time, threading, traceback, argparse, webbrowser, urllib.request, secrets, hmac, types
+from html import escape
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -276,8 +277,17 @@ def pc_wording():
 
 
 def index_html():
-    """index.html with this run's token in a meta tag"""
+    """index.html with this run's token in a meta tag, and (19 Dec 2026) the application icon, the window's title and the loading cover's
+    word put in here: the page has them in its first picture, not once main.js has run. The icon is the owner's, <data folder>/art/
+    app-icon-32.png for the window, app-icon-52.png (26 px at 2x) in the app bar, app-icon.png on the cover (made by Work/builder/art/
+    make_icon.py from app-icon_src.png); art is never in the repo, so without the files (a fresh checkout) static/img/icon.svg stays"""
     html = open(os.path.join(app_paths.STATIC, 'index.html'), 'rb').read().decode('utf-8')
+    art = art_names()
+    for tag, name in (('<link rel="icon" href=', 'app-icon-32.png'), ('<img class="brand-icon" src=', 'app-icon-52.png'), ('<img class="boot-icon" src=', 'app-icon.png')):
+        name = name if name in art else 'app-icon.png'
+        if name in art: html = html.replace(tag + '"/static/img/icon.svg"', f'{tag}"/art/{name}"')
+    for key in ('ui.nav.title', 'ui.settings.loading'):
+        html = html.replace(f'data-t="{key}"><', f'data-t="{key}">{escape(wording.t(key))}<')
     tag = f'<meta name="sf3-token" content="{TOKEN}">'
     return (html.replace('</head>', tag + '\n</head>', 1) if '</head>' in html else tag + html).encode('utf-8')
 
@@ -478,7 +488,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=DEFAULT_PORT)
     ap.add_argument('--no-browser', action='store_true', help="don't open the page in the browser")
-    # (11 Dec 2026, the one front door) the page address to open, e.g. "#build/build" or "#install"; the PC setup opens the app at Launch
+    # (11 Dec 2026, the one front door) the page address to open, e.g. "#build/build" or "#build/install"; the PC setup opens the app at Launch
     ap.add_argument('--open', default='', metavar='ADDRESS', help='open the page at this address (e.g. "#build/build")')
     # (11 Dec 2026, PC Native F2) preselect the platform for this start only (the page reads state.start_platform; a platform the page then saves is saved as usual)
     ap.add_argument('--platform', choices=('pc', 'saturn'), default=None, help='open on this platform for this start (the saved one is kept until the page saves its own)')

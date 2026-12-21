@@ -83,7 +83,7 @@ assert 'skipsStep' not in open(os.path.join(HERE, 'static', 'js', 'store.js'), e
 assert "['enhanced', 'ui.config.b_enhanced'" in open(os.path.join(HERE, 'static', 'js', 'build', 'config.js'), encoding='utf-8').read()
 # (R7, the owner, 15 Dec 2026) the steps are Link > Config > Review > Build on every card (the Saturn's Test-play after); Mods is a page the Config step opens
 _vw = open(os.path.join(HERE, 'static', 'js', 'build', 'view.js'), encoding='utf-8').read()
-assert "const STEP_ORDER = ['link', 'config', 'review', 'build', 'play'];" in _vw and "s.id !== 'play')" in _vw and "mount: mountMods, of: 'config' }" in _vw
+assert "const STEP_ORDER = ['link', 'config', 'review', 'build', 'install', 'play'];" in _vw and "!isPC() && sectionShown('play')" in _vw and "mount: mountMods, of: 'config' }" in _vw
 assert "onclick: () => goStep('mods') }, icon('box'), t('ui.steps.core_mods'))" in _vw and "goStep('config') }, icon('sliders'), t('ui.steps.back_to_config'))" in _vw
 # (R7) a PC card's Config step takes pcapp's own Next (config.next, ctx.next = on to Review) from a module of version 2 or later
 assert "staticPoint(cfgNext, 'config.next', { next: () => move(1) })" in _vw and "((pcModule() || {}).version || 0) >= 2" in _vw and "next.hidden = i === list.length - 1 || pcNextHere;" in _vw
@@ -117,7 +117,7 @@ link, store, main, css = read('js', 'build', 'link.js'), read('js', 'store.js'),
 assert "const EDITIONS = ['base-edition', 'definitive', 'enhanced'];" in link and 'standaloneOf' in link and 'back_to_editions' in link
 assert "base-edition': 'base'" in link and 'enhanced' in link and "_card.webp" in link
 assert "templateBase(id)" in store and "this.pcOffered(this.template) ? 'pc'" in store and "this.template === 'definitive' ? 'pc'" not in store
-assert 'app-icon-52.png' in main and 'app-icon-32.png' in main and 'static/img/icon.svg' in read('index.html'), 'the generic icon stays as the fallback'
+assert read('index.html').count('"/static/img/icon.svg"') == 3, 'the generic icon stays as the fallback'
 assert '.tiles-ed.open' in css and '.tile.chosen' in css
 assert 'width: max-content' not in css[css.index('.cfgb.sf3 .b-rail'):css.index('.cfgb.sf3 .b-rail') + 200], 'the group list does not grow'
 sh = css[css.index('.cfgb.sf3 .t {'):css.index('.cfgb.sf3 .c-w {')]
@@ -132,6 +132,13 @@ assert not [f for f in tracked if re.search(r'app-icon|base_card|base_src|_card\
 import theme, fontttf
 assert theme.FONT_SCALES == (1, 2, 3, 4, 5, 6) and theme.font_file(2) == 'sf3text.ttf' and theme.font_file(3) == 'sf3text_k3.ttf'
 import server
+_art = server.art_names                             # (19 Dec 2026) the page comes with the owner's icons already in it, where the art folder has them
+server.art_names = lambda: ['app-icon.png', 'app-icon-32.png', 'app-icon-52.png']
+page = server.index_html().decode()
+assert 'icon.svg' not in page and all(x in page for x in ('<link rel="icon" href="/art/app-icon-32.png"', 'class="brand-icon" src="/art/app-icon-52.png"', 'class="boot-icon" src="/art/app-icon.png"'))
+server.art_names = lambda: []
+assert server.index_html().count(b'/static/img/icon.svg') == 3
+server.art_names = _art
 assert all(theme.font_file(k) in server.THEME_FILES for k in theme.FONT_SCALES) and '.ico' in server.ART_TYPES
 font = bytearray()
 import struct

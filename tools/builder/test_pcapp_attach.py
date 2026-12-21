@@ -105,6 +105,9 @@ assert w['slot.S1'] == server.wording.load()['slot.S1'] and 'over' not in server
 st, html = req('GET', '/', raw=True)
 assert st == 200 and f'<meta name="sf3-token" content="{server.TOKEN}">'.encode() in html and html.index(b'sf3-token') < html.index(b'</head>')
 assert b'sf3-token' not in open(os.path.join(server.app_paths.STATIC, 'index.html'), 'rb').read()
+# (19 Dec 2026) the first picture is the loading cover, with the window's title and the cover's word already in it; main.js takes it away last
+assert b'<title data-t="ui.nav.title">' + server.wording.t('ui.nav.title').encode() + b'</title>' in html
+assert b'id="boot"' in html and b'data-t="ui.settings.loading">' + server.wording.t('ui.settings.loading').encode() + b'</span>' in html
 del pcapp.CALLS[:]
 for path in ('/api/plan', '/api/settings', '/api/pc/ping', '/api/job/cancel', '/api/build'):
     st, a = req('POST', path, {'selection': {}, 'platform': 'pc'}, token=False)
@@ -127,8 +130,8 @@ assert req('GET', '/api/job')[0] == 200
 st, a = req('POST', '/api/job/cancel', {})
 assert st == 200
 
-# pcapp's state: GET /api/pc/state and POST /api/pc/open-install carry `installed`; /api/state's platforms.pc follows it (Next on a PC card:
-# false goes to Install, true to Config (step 2 since R7, 15 Dec 2026), in static/js/build/view.js)
+# pcapp's state: GET /api/pc/state and POST /api/pc/open-install carry `installed`; /api/state's platforms.pc follows it (the page's small
+# Launch button shows by it, in static/js/build/view.js)
 st, a = req('GET', '/api/pc/state')
 assert st == 200 and a['installed'] is False and a['install'] is None
 assert req('POST', '/api/pc/open-install', {'installed': True}) == (200, {'installed': True, 'install': None})
@@ -136,7 +139,12 @@ assert req('GET', '/api/pc/state')[1]['installed'] is True and req('GET', '/api/
 assert req('POST', '/api/pc/open-install', {'installed': True}, token=False)[0] == 403
 assert req('POST', '/api/pc/open-install', {'installed': False})[1]['installed'] is False
 _v = open(os.path.join(server.app_paths.STATIC, 'js', 'build', 'view.js'), encoding='utf-8').read()
-assert "!store.pcInstalled()) { location.hash = '#install'" in _v and 'store.refreshPc()' in _v
+assert 'store.refreshPc()' in _v
+# (19 Dec 2026, the owner) Install is the PC's fifth step and its old address opens it; the unfinished sections are hidden on both platforms
+_js = lambda *a: open(os.path.join(server.app_paths.STATIC, 'js', *a), encoding='utf-8').read()
+assert "const STEP_ORDER = ['link', 'config', 'review', 'build', 'install', 'play'];" in _v and "staticPoint(el, 'tab.install')" in _v
+assert "location.hash === '#install') return location.replace('#build/install')" in _js('router.js')
+assert "UNFINISHED = ['characters', 'randomizer', 'patch', 'settings', 'play'];" in _js('platform.js')
 # (c) the rows pcapp draws at config.pc are shown rows (keyboard, details window), and the mount gets the cursor row and a way to move it
 _c = open(os.path.join(server.app_paths.STATIC, 'js', 'build', 'config.js'), encoding='utf-8').read()
 assert "shownRows.push(...pcRows)" in _c and "selected: selKey, select:" in _c
