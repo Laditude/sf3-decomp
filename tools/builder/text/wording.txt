@@ -1468,6 +1468,10 @@ item.spell-slots.summary	Eight spell boxes for each character: three personal sp
 item.sprite-portraits.description	New portraits made from sprites, used on the status screens, in dialogue and so on.
 item.sprite-portraits.name	Sprite Portraits
 item.sprite-portraits.summary	New portraits made from sprites, used on the status screens, in dialogue and so on.
+item.sprite-resize-fix.changes	A map sprite given a sprite of another size draws its new frames at their own size\nEdmund's fall at the Suspension Bridge (Scenario 1, battle 15) shows the fall's frames
+item.sprite-resize-fix.description	A map sprite keeps the texture place and size of its first sprite. When a scene gives it a sprite of another size, the new frames go to a new place, but the sprite goes on drawing the old place (X005 0x0603CCCC). In the original Scenario 1, Edmund shows his standing frame while he falls in battle 15. With sprite portraits, his speaking portrait takes the old place and the falling sprite is drawn as garbled colours. The fix draws the sprite from its new place at its new size.
+item.sprite-resize-fix.name	Sprites that change size
+item.sprite-resize-fix.summary	A map sprite given a sprite of another size draws its new frames (Edmund's fall at the Suspension Bridge).
 item.sprite-unload-slot-fix.changes	Unloading a sprite sheet frees the directory slot of each entry, not only the first
 item.sprite-unload-slot-fix.description	Unloading a VRAM sprite sheet frees the first entry's directory slot once for every entry (X005 0x0603D4A4). Nothing on the discs calls it; the fix frees each entry's own slot.
 item.sprite-unload-slot-fix.name	Sprite sheet unloading
