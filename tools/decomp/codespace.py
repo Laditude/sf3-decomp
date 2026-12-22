@@ -40,7 +40,8 @@ keeps the pair's correction to the first-order sum (code under `#if OPT_A || OPT
 register choices). (cs10, 16 Dec 2026) Requires groups: a catalog item with `requires` has its switches built together with
 those of the items it requires (followed down; requires_groups), in each unit whose C tests one of each: code under
 `#if OPT_A && OPT_B` that no switch alone changes (debug-menu's DEBUG_HOTKEYS: config_page.h CFG_HAS_DK = CONFIG_PAGE &&
-DEBUG_HOTKEYS && !STRIP_DEBUG). Two switches: a pair as above; three or more: `groups`, the correction to the first-order
+DEBUG_HOTKEYS && !STRIP_DEBUG). (xsfit2, 18 Dec 2026) And every two switches the unit's own C (with its folder's includes)
+names on one #if, #elif or #define line are a pair (cond_pairs: X003's OPT_DEBUG_ROOM && OPT_CART_CODE). Two switches: a pair as above; three or more: `groups`, the correction to the first-order
 sum with the pairs and the smaller groups in it; `requires` the group keys measured (check() compares them with the
 catalog's). How far off the estimate can be: three or more switches on one function get only the pairs'
 corrections; the functions --pack-keep keeps original are compiled again noipa in the real build, which changes their
@@ -339,11 +340,36 @@ def run_builds(tasks, jobs):
 
 def pairs_to_build(rec):
     """the pairs of switch keys (of two different switches) that change the same function or define the same new one:
-    built together, their first-order sum is corrected (tools/builder/codespace.py second_order)"""
+    built together, their first-order sum is corrected (tools/builder/codespace.py second_order). (xsfit2, 18 Dec 2026) And
+    the record's `cond_pairs` (cond_pairs()) of two switches measured alone"""
     touched = {k: {a for a, s, c in v.get('funcs') or ()} for k, v in rec.get('switches', {}).items()}
     ks = sorted(touched)
-    return [f'{k1}|{k2}' for i, k1 in enumerate(ks) for k2 in ks[i + 1:]
-            if k1.split('=')[0] != k2.split('=')[0] and touched[k1] & touched[k2]]
+    out = [f'{k1}|{k2}' for i, k1 in enumerate(ks) for k2 in ks[i + 1:]
+           if k1.split('=')[0] != k2.split('=')[0] and touched[k1] & touched[k2]]
+    ok = {k for k, v in rec.get('switches', {}).items() if 'funcs' in v}
+    have = set(out)
+    return out + [p for p in rec.get('cond_pairs') or () if p not in have and set(p.split('|')) <= ok]
+
+
+COND = re.compile(r'^[ \t]*#[ \t]*(?:if|elif|define)\b(.*)$', re.M)
+
+
+def cond_pairs(text, keys):
+    """(xsfit2, 18 Dec 2026) the pairs of the switch keys KEYS (two different switches) that the source TEXT names together on
+    one #if, #elif or #define line, sorted as pairs_to_build writes them: code under `#if OPT_A && OPT_B` that neither switch
+    alone changes, which the same-function rule never built and the requires groups build only for items that require each
+    other. X003's x003_debug_menu under OPT_DEBUG_ROOM && OPT_CART_CODE (R8) is 48 bytes where DEBUG_ROOM alone makes it 12 and
+    CART_CODE alone leaves the whole menu: the estimate took 12, and PC Native's choice with Retail debug mode was 36 bytes
+    short of it. A #define names both for a test elsewhere (X003_MARKS_SHARED)"""
+    by = {}
+    for k in keys: by.setdefault(k.split('=')[0], []).append(k)
+    out = set()
+    for m in COND.finditer(re.sub(r'\\\r?\n', ' ', text)):          # (a condition continued over lines: one line)
+        ns = sorted(set(re.findall(r'\bOPT_(\w+)', m.group(1))) & set(by))
+        for i, n1 in enumerate(ns):
+            for n2 in ns[i + 1:]:
+                out |= {'|'.join(sorted((k1, k2))) for k1 in by[n1] for k2 in by[n2]}
+    return sorted(out)
 
 
 def pair_record(rec, pair, r, est):
@@ -425,6 +451,8 @@ def record(unit, kind, keys, runs):
                               'kept': sorted(a for a, v in r['funcs'].items() if v[2] == 'kept')}
         if r['ok']: rec['switches'][k].update(free=r['free'], largest=r['largest'])
         else: rec['switches'][k]['error'] = r['error']        # refused alone: the sizes it packed (HYBRID_REFUSAL_REPORT)
+    cp = cond_pairs(allmarks, [k for k in keys if 'funcs' in rec['switches'][k]])     # (xsfit2) pairs_to_build builds them
+    if cp: rec['cond_pairs'] = cp
     return rec
 
 
@@ -710,6 +738,15 @@ def show(est):
               + (f'  [not measured: {", ".join(r["unknown"])}]' if r['unknown'] else ''))
 
 
+def real_free(m, rr):
+    """(xsfit2, 18 Dec 2026) a relink's free code bytes in a module as the relinked estimate counts them (the room less the code),
+    from its manifest entry M and the module's relinked layout RR (--relinked's record): the manifest's `free` less the end
+    another file takes (`reserved` less the measured hole). X003's items' text hole is one of the layout's islands and never in
+    `free`, so taking it off again (as --relinked-check did) showed X003 1,544 bytes short of a relink that fitted"""
+    hole = (rr.get('layout') or {}).get('hole')
+    return m['free'] - rr['reserved'] + (hole[1] if hole else 0)
+
+
 def main():
     ap = argparse.ArgumentParser(description='code space: measure, check, estimate')
     ap.add_argument('switches', nargs='*', help='UNIT names to measure, or with --estimate/--verify the switches')
@@ -754,10 +791,11 @@ def main():
         for u, e in sorted(est.items()):
             if e.get('layout') != 'relinked' or u not in man: continue
             rr = lay['units'][u]
-            real = man[u]['free'] - rr['reserved']
+            real = real_free(man[u], rr)
             worst = max(worst, abs((e['free'] - e['need']) - real))
             print(f'{u:5} estimate free {e["free"] - e["need"]:6d}   real {real:6d}   ({(e["free"] - e["need"]) - real:+d})'
-                  + ('' if e['fits'] else '   estimate: NO ROOM' + (f' ({e["placed"][:100]})' if e.get('placed') else '')))
+                  + ('' if e['fits'] else f'   estimate: can\'t judge (no sizes for {e.get("unknown")})' if e['fits'] is None
+                     else '   estimate: NO ROOM' + (f' ({e["placed"][:100]})' if e.get('placed') else '')))
         print(f'largest difference {worst} bytes')
         return
     if a.check:
@@ -803,6 +841,13 @@ def main():
     print(f'{len(todo)} of {len(us)} units to measure ({sum(len(k) + 1 for _, _, k in jobs)} builds, then the pairs)'
           + (f': {" ".join(todo)}' if todo else '')
           + (f'; {len(only_groups)} only for their requires groups: {" ".join(only_groups)}' if only_groups else ''), flush=True)
+    # (xsfit2, 18 Dec 2026) the SCENARIO_BANKS builds include banks_map.h from WORK\banks\layer (LAYER, on CPATH). The remeasures
+    # of 17 and 18 Dec ran with SF3_WORK a copy of the fit seed, which has no banks folder: every module's SCENARIO_BANKS build
+    # failed ("compilation terminated."), was recorded as a switch that fails alone, and the builder's relinked estimate
+    # counted that code as gone (X003 196 bytes, X002 416)
+    if any('SCENARIO_BANKS' in keys for _, _, keys in jobs) and not os.path.isfile(os.path.join(LAYER, 'banks_map.h')):
+        sys.exit(f'{os.path.join(LAYER, "banks_map.h")} is missing: every SCENARIO_BANKS build would fail. Measure with a work '
+                 f'folder (SF3_WORK) that has banks\\layer (copy it from the project\'s Work folder)')
     runs = run_builds([(u, kind, k) for u, kind, keys in jobs for k in [''] + keys], a.jobs)
     for u, kind, keys in jobs:
         data['units'][u] = record(u, kind, keys, runs[u])

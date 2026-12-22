@@ -125,6 +125,92 @@ rec2 = unit('R1', 900, 1000, {'SB': 0, 'A=1': 40, 'A=2': 40, 'B': 100})['R1']
 r = codespace.relinked_result('R1', dict(rr, keys=['SB', 'A']), rec2, ['A=1'], {'switches': ['SB', 'A'], 'added': ['SB']})
 assert r['fits'] is True and r['loss'] == 0 and r['free'] == 10 and not r['unknown'], r       # not 'changed': no loss
 
+# (xsfit2, 18 Dec 2026) a switch the layout's measurement had sizes for (in rr['keys']: rr['c'] counts its bytes) and the
+# record has lost since (its build failed in a later remeasure: SCENARIO_BANKS without Work\banks\layer, 17 and 18 Dec) is
+# can't judge, not the same code in both: before, its bytes counted as gone (X003 judged 308 bytes free with PC Native's
+# choice + Retail debug mode, which the build refused 12 bytes short)
+rec3 = unit('R2', 900, 1000, {'SB': 40, 'A': 40})['R2']
+rec3['switches']['SB'] = {'ok': False, 'error': 'compilation terminated.'}
+rr3 = {'room': 1000, 'used': 950, 'c': 940, 'keys': ['SB'], 'relax': 0}        # measured with SB's 40 bytes: 50 free
+lay3 = {'switches': ['SB'], 'added': ['SB']}
+for ch in ([], ['A']):
+    r = codespace.relinked_result('R2', rr3, rec3, ch, lay3)
+    assert r['fits'] is None and r['unknown'] == ['SB'], (ch, r)
+r = codespace.relinked_result('R2', rr3, unit('R2', 900, 1000, {'SB': 40, 'A': 40})['R2'], ['A'], lay3)
+assert r['fits'] is True and r['free'] == 10 and not r['unknown'], r                  # (with its sizes: 50 - 40)
+codespace._cache['tests'] = {'R2': ['SB', 'A', 'D']}
+try:                    # D: tested, no sizes now nor when the layout was measured, on in both: the same build (judged)
+    r = codespace.relinked_result('R2', dict(rr3, keys=[], c=900, used=910), dict(rec3, switches={'A': rec3['switches']['A']}),
+                                  ['A', 'D'], {'switches': ['D'], 'added': []})
+    assert r['fits'] is True and not r['unknown'] and r['free'] == 50, r
+finally:
+    codespace._cache['tests'] = None
+# (xsfit3, 18 Dec 2026) X003's items' text hole: a choice's layout is judged with the longest known text (1,600 bytes, the
+# original US Scenario 1), the measured layout keeps its own (1,544, the fit seed's translated S1): 56 bytes less room, never
+# more; a layout measured with the longest text loses nothing. Only X003's hole (a 2-tuple, filled by the banks step) grows
+saved_rl = codespace._relinker.get('mod', None)
+codespace._relinker['mod'] = None                                                 # (no placement: the bytes alone)
+try:
+    rec4 = unit('X003', 900, 1000, {'SB': 0, 'A': 40, 'B': 60})['X003']
+    rr4 = {'room': 1000, 'used': 900, 'c': 900, 'keys': ['SB'], 'relax': 0, 'layout': {'hole': [0x0603A604, 1544]}}
+    lay4 = {'switches': ['SB'], 'added': ['SB']}
+    short = codespace.ITEM_TEXT_LONGEST - 1544
+    assert short == 56, short
+    r = codespace.relinked_result('X003', rr4, rec4, [], lay4)
+    assert r['fits'] is True and r['room'] == 1000 - short and r['free'] == 100 - short, r
+    r = codespace.relinked_result('X003', rr4, rec4, ['A'], lay4)               # 100 - 40 - 56: 4 left
+    assert r['fits'] is True and r['free'] == 4, r
+    r = codespace.relinked_result('X003', rr4, rec4, ['B'], lay4)               # 100 - 60 - 56: 16 short (the US S1's build)
+    assert r['fits'] is False and r['need'] == 16, r
+    r = codespace.relinked_result('X003', dict(rr4, layout={'hole': [0x0603A604, 1600]}), rec4, ['B'], lay4)
+    assert r['fits'] is True and r['room'] == 1000 and r['free'] == 40, r
+    assert codespace.relinked_hole('X003', rr4, [], True) == (0x0603A604, 1600)
+    assert codespace.relinked_hole('X003', rr4, []) == (0x0603A604, 1544)
+    assert codespace.relinked_hole('1ST', {'layout': {'hole': [0x0602076C, 920, 0]}}, [], True) == (0x0602076C, 920, 0)
+finally:
+    codespace._relinker['mod'] = saved_rl
+    if saved_rl is None: codespace._relinker.pop('mod', None)
+
+# the shipped measurement: no relinked module is judged with a measured switch whose sizes its record has lost
+real = codespace.data()
+rd = codespace.relinked_data()
+for tg in ((rd.get('targets') or {}) if rd else {}):
+    lay = codespace.relinked_layout(rd, tg)
+    for u, rr in (lay.get('units') or {}).items():
+        rec = (real.get('units') or {}).get(u)
+        if not rec or 'error' in rec: continue
+        sw = rec.get('switches') or {}
+        lost = [k for k in codespace.norm_keys(rr['keys'], sw) if 'funcs' not in (sw.get(k) or {})]
+        if lost:
+            r = codespace.relinked_unit(u, list(lay.get('switches') or ()), real, lay)
+            assert r['fits'] is None and set(lost) <= set(r['unknown']), (tg, u, lost, r['fits'], r['unknown'])
+
+# (xsfit2) the measure builds as a pair two switches one #if, #elif or #define line names together (code under `#if A && B`
+# neither changes alone: R8's x003_debug_menu, 48 bytes with DEBUG_ROOM && CART_CODE, 12 with DEBUG_ROOM alone, the whole menu
+# with CART_CODE alone), only of switches measured alone; the estimate then adds the pair's correction
+import importlib.util
+_d = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tools', 'decomp')
+if os.path.isfile(os.path.join(_d, 'codespace.py')):
+    if _d not in sys.path: sys.path.append(_d)
+    _s = importlib.util.spec_from_file_location('codespace_measure_test', os.path.join(_d, 'codespace.py'))
+    measure = importlib.util.module_from_spec(_s); _s.loader.exec_module(measure)
+    src = ('#if !OPT_STRIP_DEBUG\n#if OPT_DEBUG_ROOM && OPT_CART_CODE\n#elif OPT_DEBUG_ROOM\n#endif\n#endif\n'
+           '#if OPT_A == 1 || \\\n    OPT_B\n#define BOTH (OPT_C && OPT_D)\nif (OPT_E && OPT_F) { }\n')
+    cp = measure.cond_pairs(src, ['STRIP_DEBUG', 'DEBUG_ROOM', 'CART_CODE', 'A=1', 'A=2', 'B', 'C', 'D', 'E', 'F'])
+    assert cp == ['A=1|B', 'A=2|B', 'CART_CODE|DEBUG_ROOM', 'C|D'], cp           # (not C code's `if`: the compiler's own)
+    rec = unit('P1', 50, 100, {'CART_CODE': 0, 'DEBUG_ROOM': 0, 'C': 0})['P1']
+    rec['switches']['CART_CODE']['funcs'] = []                                   # (alone it changes no function)
+    rec['switches']['D'] = {'ok': False, 'error': 'failed'}
+    rec['cond_pairs'] = ['C|D', 'CART_CODE|DEBUG_ROOM']
+    assert measure.pairs_to_build(rec) == ['C|DEBUG_ROOM', 'CART_CODE|DEBUG_ROOM'], measure.pairs_to_build(rec)
+    rec['pairs'] = {'CART_CODE|DEBUG_ROOM': {'ok': True, 'funcs': [[0x1000, 0, 36]]}}
+    assert codespace.estimate(['DEBUG_ROOM', 'CART_CODE'], {'units': {'P1': rec}})['P1']['taken'] == 36
+    # --relinked-check's real free bytes: the manifest's free less the end another file takes; X003's hole is not in `free`
+    # (the fit of PC Native's choice on xspells-room: X003 112 free, X002 624 with 432 of them X002's item rows, 1ST 754)
+    assert measure.real_free({'free': 112}, {'reserved': 1544, 'layout': {'hole': [0x0603A604, 1544]}}) == 112
+    assert measure.real_free({'free': 624}, {'reserved': 432, 'layout': {'hole': None}}) == 192
+    assert measure.real_free({'free': 754, 'hole': [0x0602076C, 920, 0]}, {'reserved': 0, 'layout': {}}) == 754
+
 # (cs7) the can't-judge warning names the chosen items whose switches have no sizes, never a switch: one no item sets (the
 # build's own, SCENARIO_BANKS) leaves the item list, and with no item at all the text names the part alone
 de = cat.items['damage-estimate']

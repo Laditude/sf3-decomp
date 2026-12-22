@@ -187,8 +187,9 @@ SPELL_INL void spell_rows_install(void)
 #define SPELL_ROW_EXT_CALL(id)      spell_row_ext(id)
 #define SPELL_ROWS_INSTALL_CALL()   SPELL_ROWS_INSTALL()
 #else
-#define SPELL_ROW_EXT_CALL(id)      (CART_CODE_READY() ? CART_CALL(cart_spell_row_ext, u8 *, (s32))((s32)(id)) : (u8 *)SPELL_GAME_ROWS_ADDR)
-#define SPELL_ROWS_INSTALL_CALL()   do { if (CART_CODE_READY()) CART_CALL(cart_spell_rows_install, void, (void))(); } while (0)
+/* (xsfit, 18 Dec 2026) CART_HOOK_READY: no test where 1ST's boot loads the block (cart_map.h CART_CODE_AT_BOOT) */
+#define SPELL_ROW_EXT_CALL(id)      (CART_HOOK_READY() ? CART_CALL(cart_spell_row_ext, u8 *, (s32))((s32)(id)) : (u8 *)SPELL_GAME_ROWS_ADDR)
+#define SPELL_ROWS_INSTALL_CALL()   do { if (CART_HOOK_READY()) CART_CALL(cart_spell_rows_install, void, (void))(); } while (0)
 #endif
 
 /* phase 4 (7 Dec 2026, xs5): the extra row read by field. spell_x(id, f): f 0-7 the extra row's byte f (0: behaves as, 1: animation spell, 2: the
