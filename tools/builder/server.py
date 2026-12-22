@@ -151,6 +151,9 @@ def boot_check(cue):
     import subprocess
     if not app_paths.REPO: return {'ok': False, 'message': wording.t('msg.server.the_quick_check_needs_the_sf3sync')}
     if not (cue.lower().endswith('.cue') and os.path.isfile(cue)): return {'ok': False, 'message': wording.t('msg.server.that_image_is_not_there')}
+    import boot_check as bc                 # (22 Dec 2026, xqc1) the core and BIOS: this PC's, else the player's RetroArch's
+    files = bc.emulator_files(cue)
+    if not files['ok']: return {'ok': True, 'passed': False, 'ran': False, 'needs_settings': True, 'message': files['message']}
     try:
         r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'boot_check.py'), cue], capture_output=True, text=True,
                            timeout=240, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
