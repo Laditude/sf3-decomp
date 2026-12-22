@@ -10,7 +10,10 @@
         build on its unified file (the library's directory read and the file read stubbed): the list records;
   write x032_save_write (0x06088B30) of the switch-on build on the unified file: the size and the directory comment.
 Needs the builds (python -I tools/decomp/build_modules.py --opt SAVE_UNIFIED --out DIR X002 X032 X039, and the same
-without --opt into OFF). PyPy is faster.
+without --opt into OFF). PyPy is faster. cont (--cont) takes the X002, X032 and X039 of an all-in-one image with SAVE_UNIFIED
+and SPLIT_BATTLE, copied out of its track 1 (21:28, 22 Dec 2026, wfw1): with SPLIT_BATTLE X039 exists only relinked
+(x039_map.json: x039_split_resume pinned at 0x060C5DF0 in pcm_spin's slot, layouts ['relinked']), so build_modules.py
+builds it neither unpacked (pcm_spin keeps 4 bytes: no room for its jump) nor packed (the HELPER would stay original).
     pypy3 -I emu/save_unified_test.py ON_DIR OFF_DIR [--saves N] [STEP ...]"""
 import os, sys, struct, glob, hashlib, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -912,7 +915,7 @@ def step_cont(env, cases):
     the block (the build without SPLIT_BATTLE's) clears both on a Continue; a file with a version 1 block {3, 1, 1600} (saved
     before) puts the record back and clears the copy"""
     if not env.cont_dir:
-        print('  (needs --cont: the switch-on X002, X032, X039 built with SAVE_UNIFIED,SPLIT_BATTLE)'); return 1
+        print("  (needs --cont: X002, X032, X039 of an all-in-one image with SAVE_UNIFIED and SPLIT_BATTLE: the relink's)"); return 1
     bad = 0
     HOME, RST, N = 0x060C6D4C, 0x06001640, 1600
     mods = {m: open(os.path.join(env.cont_dir, m + '.BIN'), 'rb').read() for m in ('X002', 'X032', 'X039')}
@@ -1156,7 +1159,8 @@ def main():
     ap.add_argument('--originals', type=int, default=6, help='widen: real S1 and S2 saves, this many of each')
     ap.add_argument('--storage', help='storage: the folder of the Storage Extension builds (w_h0, w_hall, w_hk_<GROUP>)')
     ap.add_argument('--all', help='continue: the folder of the switch-on X032 built with BANK_ALL (the all-in-one)')
-    ap.add_argument('--cont', help='cont: the folder of X002, X032, X039 built with SAVE_UNIFIED,SPLIT_BATTLE')
+    ap.add_argument('--cont', help="cont: the folder of X002, X032, X039 out of an all-in-one image with SAVE_UNIFIED and "
+                                   "SPLIT_BATTLE (with SPLIT_BATTLE X039 exists only relinked: the module docstring)")
     ap.add_argument('--layer', help='bankplace: banks_map.h the --banks X039 was built with (BANKSYM_bank_campaign: where the active bank is planted)')
     ap.add_argument('--banks', help='bankplace: the folder of X039 built with SAVE_UNIFIED,SCENARIO_BANKS (the layer map in decomp/include)')
     a = ap.parse_args()
