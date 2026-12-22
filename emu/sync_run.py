@@ -380,7 +380,7 @@ def main():
                     'frames while a switch\'s measure is open (--switch-black\'s window, the alternation\'s round end to the other '
                     'battle lit), else every 8: the 68000 driver\'s song player 0 (sound RAM 0x9900: +0x40 its fade step, +0x42 '
                     'the target, +0x48 the level, +0x4C paused) with its state byte (0x780), player 1\'s level and state byte '
-                    '(jingles, Unbroken Music\'s combat songs) and the chip\'s master volume (SCSP MVOL): a VOL line at each '
+                    '(jingles, Unbroken Music\'s combat songs) with its id (1ST\'s SND_CUR(1), 0x06023854) and the chip\'s master volume (SCSP MVOL): a VOL line at each '
                     'change but the level\'s, and at the level\'s when no fade runs or every 8 levels of a fade')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--colours', metavar='B:C,..', help='(pwc1, 10 Dec 2026) the build\'s start window colours by bank (0 S3, 1 S1, 2 S2, 3 PD): at every switch the entering bank\'s '
@@ -716,7 +716,7 @@ def main():
         mvol = mv[at_['MVOL'][0]] if 'MVOL' in at_ else -1
         p0 = 0x9900
         cur = dict(on=b_(0x780), pause=b_(p0 + 0x4C), step=w_(p0 + 0x40), target=w_(p0 + 0x42), on1=b_(0x782),
-                   lv1=w_(0x9960 + 0x48), mvol=mvol)
+                   lv1=w_(0x9960 + 0x48), mvol=mvol, id1=h.r32(0x06023854))     # (18:4x: slot 1's id, 1ST's SND_CUR(1))
         lv = w_(p0 + 0x48)
         vol_st['n'] += 1
         last = vol_st['last']
@@ -725,7 +725,8 @@ def main():
             try: cb_ = h.read(camp + C_BANK, 1)[0]
             except Exception: cb_ = -1
             say(f'  frame {f}: VOL slot 0 level {lv:#x} step {cur["step"]:#x} target {cur["target"]:#x} paused {cur["pause"]:#x} '
-                f'state {cur["on"]:#x}; slot 1 level {cur["lv1"]:#x} state {cur["on1"]:#x}; master {cur["mvol"]} '
+                f'state {cur["on"]:#x}; slot 1 level {cur["lv1"]:#x} state {cur["on1"]:#x} id {h.r32(0x06023854):#x}; '
+                f'master {cur["mvol"]} '
                 f'(bank {cb_} scene {scene()[0]}; music id {h.r32(0x06023850):#x})')
             vol_st['last'] = cur; vol_st['lv'] = lv
 
