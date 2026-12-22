@@ -1588,8 +1588,11 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
     (he joins at Lookover after B22). S2's (0x0602B614) gives group 2 face 0xB4 always (KAO084, the file of S3's
     0xF0) and the PD's is S3's. KAO026 is byte-identical to S3's KAO060 (S3's face 0xB4) and KAO057 to S3's KAO121
     (0xF6). S3's X002 gives group 1 0xF6 whatever the battle, so every S1 battle on S3's engine showed Palsis for
-    the adviser's lines until `x002_portrait` took S1's rule in S1's bank (the bank's leader faces 0xB4 -> 120,
-    0xF6 -> 186 = S1's own numbers).
+    the adviser's lines until the layer's `bank_leader_face` (banks.c, which `x002_portrait`'s LEADER_FACE calls)
+    took S1's rule for 0xF6 in S1's bank (the bank's leader faces 0xB4 -> 120, 0xF6 -> 186 = S1's own numbers;
+    Dantares through export 67 with actor 1). Checked by running both functions in sh2emu: S1's own on the
+    original disc's state (scene 20) for battle ids 0-130 gives 0: 120, 1: 61, 2-15: 120, 16-22: 61, 23-90: 186,
+    91-130: 120 (Dantares promoted there: 61); S3's engine before the fix 186 for all.
 - (code + Beetle, 15 Oct 2026) **NPC portraits in battle cutscenes.** X002 slot 67 looks an
   actor 61+ up itself (0x0602B998 -> the X007/X008 export 0x0605450C) and keys the face on the object's
   sprite data (+0x58 -> +0x22) when its +0x5C low nibble is 1; generic soldiers (no face key) speak without one.
@@ -1753,7 +1756,7 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   Benetram's portrait where S3's KAO024.DAT is Waltz's. (22 Dec 2026, ptf1: KAO024 is record 24's face, S1 face 24,
   a helmeted bird warrior, which the S1 bank gives actor 24 (actor faces 24 -> 169); the record's name string reads
   "Benetram" (Work/data/S1/characters.csv). The face S1's own X002 shows for the adviser's lines (actor 60) in
-  battles 2-15, the bearded man with the orange headband whom battle 15's ambush answers "Enough with your speeches,
+  battles 2-15, the grey-haired bearded man with the gold circlet whom battle 15's ambush answers "Enough with your speeches,
   Benetram", is S1 face 120, KAO026; see "Actor → portrait".)
 - (verified) Character names sit at string 0x137 of every dialogue bank (S1 has no X5JINMEI);
   monster names from 0x44A.
