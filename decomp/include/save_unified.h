@@ -55,10 +55,12 @@
 #define SU_BLOCKS_AT    (SU_PLACE_AT + SU_PLACE)        /* 0x49BC */
 #define SU_PLACE_SCRATCH 0x4A00                         /* su_place: the bank file's sectors read into the buffer from here
                                                            (4 KB, behind the file before its blocks are written) */
-#define SU_PLACES       0x06096674                      /* x032_list: each listed unified file's place name, SU_PLACE
-                                                           bytes a record, in X032's 1,024 dead bytes behind its buffer
-                                                           (SAVE_FORMAT.md 11.5.3: nothing reads or writes them) */
-#define SU_PLACES_N     42                              /* records with room there (the record's +26: its entry + 1) */
+/* x032_list: each listed unified file's place name, SU_PLACE bytes a record, in X032's 1,024 dead bytes behind its buffer
+ * (SAVE_FORMAT.md 11.5.3: nothing reads or writes them); SU_PLACES_N records with room there (the record's +26: its entry
+ * + 1). (22 Dec 2026, wfw1: the owner's WX3 A) in a build whose file is larger than the buffer (SU_BIG, below: the file is
+ * read into those bytes) in the chapter sector instead, with the file menu's other lists (SU_LARGE_*) */
+#define SU_PLACES       (SU_BIG ? SU_LARGE_PLACES : 0x06096674)
+#define SU_PLACES_N     (SU_BIG ? 41 : 42)
 /* the Storage Extension (stage h; options.h OPT_SAVE_KEEP_*, the user's decisions of 23 Nov 2026): the field groups
  * left out of the record that the build keeps instead of rebuilding, a bit each (record offset, bytes a character):
  *     1 the non-heroes' names +0x00 15 (characters but 0, 7, 20: the file holds theirs at SU_HERO_AT)
@@ -97,19 +99,36 @@
  * at run time in X039's reserved home (tools/decomp/x039_map.json: relinked builds, X039's code ends below it), in the file
  * as a block {SU_BLK_CONT, version 1, u16 SU_CONT_BYTES} after the storage block, copied whole on every save (byte 0 is
  * its state: 0 none, split.h's SPLIT_ARMED or SPLIT_VERSION), put back on every Continue, cleared by a carry-over and by a
- * file without one */
+ * file without one.
+ * (22 Dec 2026, wfw1: the owner's WX3 "A)": the waterfall's restart point kept whole in a save) the block's version 2 holds
+ * the waterfall's restart copy too (split.h SPLIT_RST, sync_fall.h: Synbios's battle B15 as it stood right after the
+ * ambush's tail, 1,600 bytes), after the record: {SU_BLK_CONT, 2, u16 SU_CONT_BYTES + SU_RST_BYTES}, the record, the copy.
+ * Saved on every save as the record is (byte 0 its state: 0 none, SPLIT_VERSION), put back on every Continue; a version 1
+ * block (a file made before) puts back the record and clears the copy, as do a carry-over and a file without the block.
+ * The layer's clear at a load (banks.c bank_after_load) leaves it to this for a Continue */
 #define SU_BLK_CONT     3
 #if OPT_SPLIT_BATTLE
 #define SU_CONT_BYTES   1600                            /* split.h SPLIT_REC_MAX */
+#define SU_RST_BYTES    1600                            /* the restart copy (split.h SPLIT_RST: SPLIT_REC_MAX) */
+#define SU_CONT_VERSION 2                               /* 2: the record and the restart copy (wfw1); 1: the record only */
 #ifdef SPLIT_REC_ADDR
 #define SU_CONT_REC     SPLIT_REC_ADDR
 #else
 #define SU_CONT_REC     0x060C6D4C                      /* X039's reserved home (x039_map.json "reservations") */
 #endif
-#define SU_CONT_BLOCK   (4 + SU_CONT_BYTES)
+#if defined(SPLIT_RST_ADDR)
+#define SU_RST_REC      SPLIT_RST_ADDR
+#elif defined(SPLIT_TMP_ADDR)
+#define SU_RST_REC      (SPLIT_TMP_ADDR + 1600)         /* split.h SPLIT_RST_ADDR (the PC's -D place) */
+#else
+#define SU_RST_REC      (0x06001000 + 1600)             /* split.h SPLIT_RST_ADDR: the slave stack's unused depth */
+#endif
+#define SU_CONT_BLOCK   (4 + SU_CONT_BYTES + SU_RST_BYTES)
 #else
 #define SU_CONT_BYTES   0
+#define SU_RST_BYTES    0
 #define SU_CONT_REC     0
+#define SU_RST_REC      0
 #define SU_CONT_BLOCK   0
 #endif
 /* the campaign block (the Synchronology, BANK_SYNC; SAVE_FORMAT.md 11.1, the user's naming of 24 Nov 2026, round 31: its
@@ -166,6 +185,25 @@
 #endif
 #define SU_BLOCK_BYTES  ((SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0) + SU_CONT_BLOCK + SU_CAMP_BLOCK + SU_SKILL_BLOCK + SU_BT_BLOCK)
 #define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 18,876 bytes */
+/* (22 Dec 2026, wfw1: the owner's WX3 "A)", the restart copy in the save; the "larger-save route") X032's room for the file.
+ * Its buffer is 24,344 bytes (0x0609075C-0x06096673, SU_BUF_BYTES); a file larger than that (SU_BIG: the Synchronology with
+ * the record and the restart copy, 24,732 bytes with the owner's plan) is read and written over what lies behind it, so a
+ * build with such a file moves what the file menu keeps there into the chapter sector (0x06097040, 2,048 bytes: X032 writes
+ * it only at the end of its load menu and the layer only in bank_after_load, both after the file is read and taken; nothing
+ * reads it while the file menu runs: SAVE_FORMAT.md 11.5.4): the place names (SU_PLACES, 41 records instead of 42), the
+ * list's order table (ORDER, 328), the directory read (DIR, 720: 20 entries, the room the FIX_SAVE_DIR_ROOM fix asks for,
+ * which this layout always takes) and the free name (NEW_NAME, 12). The file then has the 1,024 dead bytes and those
+ * variables' 1,060 to FM_RECS (0x06096E98, which stays): 26,428 bytes, SU_ROOM. A build whose file is larger is not built
+ * (the builder refuses it: catalog.py's save check) */
+#define SU_BUF_BYTES    0x5F18                          /* X032's buffer: 24,344 bytes from 0x0609075C */
+#define SU_BIG          (SU_BYTES > SU_BUF_BYTES)
+#define SU_LARGE_PLACES 0x06097040                      /* the chapter sector: the place names, 41 x 24 */
+#define SU_LARGE_ORDER  (SU_LARGE_PLACES + 41 * SU_PLACE)   /* 0x06097418: the order table, 328 */
+#define SU_LARGE_DIR    (SU_LARGE_ORDER + 328)          /* 0x06097560: the directory read, 20 x 36 */
+#define SU_LARGE_NAME   (SU_LARGE_DIR + 720)            /* 0x06097830: the free name, 12 (to 0x0609783B; FM_FORCE at 0x06097840) */
+#define SU_ROOM         (SU_BIG ? 0x06096E98 - 0x0609075C : SU_BUF_BYTES)   /* 26,428 bytes, else 24,344 */
+_Static_assert(SU_LARGE_NAME + 12 <= 0x06097840, "the file menu's moved lists run into FM_FORCE");
+_Static_assert(SU_BYTES <= (0x06096E98 - 0x0609075C), "the save is larger than X032's room (26,428 bytes with the file menu's lists moved)");
 #define SU_BLOCKS       ((SU_BYTES + 30 + 57) / 58)     /* internal memory's blocks for it: a 30-byte entry, 2 bytes a
                                                            block in its list, 58 of each 64 (S3's 24,344: 421) */
 #define SU_X033         0x1DF                           /* X033's file (the bank's build through its swap) */
@@ -398,7 +436,43 @@ static inline __attribute__((always_inline)) void su_camp_body(u8 *buf, s32 op)
 
 /* su_cont (stage g): OP 1 the continuation record from its home into the file's block, after the storage block (a save);
  * 0 the file's block (found among its blocks, by the file's size) back into its home, or the home cleared when the file
- * has none (a Continue); 2 the home cleared (a carry-over: the new game has no waiting battle) */
+ * has none (a Continue); 2 the home cleared (a carry-over: the new game has no waiting battle). (wfw1, WX3 A) The restart
+ * copy with it each time: after the record in the block (version 2), back on a Continue of such a file, else cleared */
+#if OPT_SPLIT_BATTLE
+static inline __attribute__((always_inline)) void su_cont_body(u8 *buf, s32 op)
+{
+    u8 *p = buf + SU_BLOCKS_AT, *end = buf + MEM32(buf) + 8;
+    u32 n;
+    if (op == 1) {
+        p += SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0;
+        p[0] = SU_BLK_CONT;
+        p[1] = SU_CONT_VERSION;
+        /* (13 Dec 2026, review) the size a byte at a time: after a storage block of odd size (the names, 855 bytes) p + 2 is odd,
+         * and a word store there is an address error on the Saturn */
+        p[2] = (SU_CONT_BYTES + SU_RST_BYTES) >> 8;
+        p[3] = (SU_CONT_BYTES + SU_RST_BYTES) & 0xFF;
+        SU_MEMCPY(p + 4, (u8 *)SU_CONT_REC, SU_CONT_BYTES);
+        SU_MEMCPY(p + 4 + SU_CONT_BYTES, (u8 *)SU_RST_REC, SU_RST_BYTES);     /* (wfw1, WX3 A) the restart copy */
+        return;
+    }
+    for (; !op && p + 4 <= end; p += 4 + n) {
+        n = p[2] << 8 | p[3];
+        if (p[0] == SU_BLK_CONT && (n == SU_CONT_BYTES || n == SU_CONT_BYTES + SU_RST_BYTES)) {
+            SU_MEMCPY((u8 *)SU_CONT_REC, p + 4, SU_CONT_BYTES);
+            if (n == SU_CONT_BYTES)                     /* (a version 1 block: no restart copy) */
+                *(u8 *)SU_RST_REC = 0;
+            else
+                SU_MEMCPY((u8 *)SU_RST_REC, p + 4 + SU_CONT_BYTES, SU_RST_BYTES);
+            return;
+        }
+    }
+    *(u8 *)SU_CONT_REC = 0;
+    *(u8 *)SU_RST_REC = 0;
+}
+#else
+/* (wfw1) a build without SPLIT_BATTLE (the Standalones) never calls su_cont (SU_CONT_BLOCK 0), but X039 compiles it as its
+ * own function: the body before WX3, unchanged, so that those builds' X039 stays as it was (the version 2 block above needs
+ * SU_CONT_VERSION and SU_RST_REC, which only SPLIT_BATTLE has) */
 static inline __attribute__((always_inline)) void su_cont_body(u8 *buf, s32 op)
 {
     u8 *p = buf + SU_BLOCKS_AT, *end = buf + MEM32(buf) + 8;
@@ -420,6 +494,7 @@ static inline __attribute__((always_inline)) void su_cont_body(u8 *buf, s32 op)
         }
     *(u8 *)SU_CONT_REC = 0;
 }
+#endif
 
 /* su_skill (Skill Tree phase 2): OP 1 the cartridge's skill state into the file's block, after the others (a save; zeros without
  * the cartridge). OP 0 (a Continue or a carry-over, before the records unpack over the blocks): the file's block (found among

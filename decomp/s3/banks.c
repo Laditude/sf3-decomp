@@ -1341,10 +1341,16 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
     bank_fresh = 0;
     bank_last = 0xFFFFFFFF;
 #if BANK_SYNC
-    /* (22 Dec 2026, wfp3's clear in X002's load; wfi1: here, X002 had no room left) the waterfall's restart copy is not saved
-     * (split.h SPLIT_RST): an earlier game's is never applied to the one loaded (x002_load calls this in every image with
-     * the layer; the debug menu's bank read, x018, too). Not OPT(SPLIT_BATTLE): see bank_new_game_arm */
-    SPLIT_RST[0] = 0;
+    /* (22 Dec 2026, wfp3's clear in X002's load; wfi1: here, X002 had no room left) the waterfall's restart copy (split.h
+     * SPLIT_RST): an earlier game's is never applied to the one loaded (x002_load calls this in every image with the layer;
+     * the debug menu's bank read, x018, too). Not OPT(SPLIT_BATTLE): see bank_new_game_arm.
+     * (22 Dec 2026, wfw1: the owner's WX3 A, the copy kept in the save) with the unified save the file's own copy is in place
+     * already (save_unified.h su_cont, in su_load before X002's load: the file's, or cleared), so only a load without the
+     * file's campaign (SAVED 0: x018's bank read, a build without the unified save) clears it here */
+#if OPT_SAVE_UNIFIED
+    if (!saved)
+#endif
+        SPLIT_RST[0] = 0;
 #endif
     if (saved && saved->version == BANK_CAMPAIGN_VERSION) {
         for (k = 0; k < sizeof bank_campaign; k++) d[k] = s[k];

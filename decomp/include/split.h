@@ -36,9 +36,10 @@
 #endif
 /* (22 Dec 2026, wfp3: the waterfall's restart, the owner's WO3 B; sync_fall.h) the restart copy: Synbios's battle B15 as it
  * stood right after the ambush's tail (X1BTL115 slot 6 at the resume after switch W4), a record like the home's, which a
- * fall while both battles are on puts back into the home. Not saved (the save format unchanged: WX3 pending); cleared at
- * every new game and load (the layer: banks.c bank_new_game_arm and bank_after_load; x002.c until 22 Dec 2026), so an
- * earlier game's is never applied. The slave stack's unused depth above the second
+ * fall while both battles are on puts back into the home. Saved since 22 Dec 2026 (wfw1, the owner's WX3 "A)": the restart
+ * point kept whole) after the record in the save's continuation block (save_unified.h su_cont, block version 2), put back on
+ * a Continue; cleared at every new game, carry-over and other load (the layer: banks.c bank_new_game_arm and
+ * bank_after_load; su_cont), so an earlier game's is never applied. The slave stack's unused depth above the second
  * place: 0x06001640-0x06001C7F, under emu/ram_watch.py's read watch (wfp3, 22 Dec 2026: the tracing core over
  * 0x06001640-0x06001C83 on R8's image, docs/SYNC_BATTLES.md "The waterfall's restart, Egress and old saves": an S1 and an
  * S2 battle with combat scenes, the battle map's menu and Save, a Load from the title, a town: nothing of the game wrote,

@@ -2160,6 +2160,23 @@ s32 s1st_town_keep(s32 id);                            /* (not built: the call i
  * 0x100-0x1FF, effects 0x200 up) on the effect queue; the queues locked meanwhile. (options2a) With a sound row's item, a
  * jingle or effect its row turns off is not queued (s1st_sound_off). (OPT_FIX_WINDOW_SOUND_REPEAT) The window sound 0x203
  * is not queued while one waits in the effect queue (between its read and write indexes) */
+/* (22 Dec 2026, wfw1: the owner's WP2 "B)", "in this Waterfall case they have the same track", and WP2r: "both play 0x19 while
+ * both battles are on") in the Synchronology, while both waterfall battles are on (switch W4 done, no end yet: from B10's first
+ * start, which only an alternation switch after W4 makes, to the first battle won), a request of battle B10's own song (S2's
+ * scene 16: its row's +8, X002's table at 0x06030260; Revised Soundtrack's 0x43, else 0x19) in that scene is a request of
+ * B15's, 0x19 (S1's row 15 in data/music/battle_music.csv: the song B15 plays from W4's resume on). So the song B15 plays
+ * goes on through every switch into B10 and back (a request of the song playing is dropped below: no stop, no new start),
+ * a Continue into B10 starts 0x19, and B10 fought alone (after B15 is won first, E1') or in Scenario 2 on its own keeps its
+ * own (Revised Soundtrack's 0x43). Other songs in the battle (its scenes' own) are left as they are */
+#if BANK_SYNC && OPT_SCENARIO_BANKS
+#include "sync_cuts.h"
+#define SYNC_SONG_B15       0x19
+#define SYNC_SONG(id)       (BANK_LAYER_READY && bank_sync_on() && BANK_ACTIVE == BANK_S2 \
+                             && MEMS16(MEM32(0x0602A054) + 16) == SYNC_FALL_S2_SCENE && !BANK_DONE_BIT(SYNC_FALL_END1) \
+                             && id == MEMS16(MEM32(0x06030260) + SYNC_FALL_S2_SCENE * 16 + 8) ? SYNC_SONG_B15 : id)
+#else
+#define SYNC_SONG(id)       (id)
+#endif
 ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
 {
     u32 w, q, i;
@@ -2174,6 +2191,7 @@ ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
                 if (SND_EQ(i) == 0x203)
                     goto out;
     } else {
+        id = SYNC_SONG(id);
         if ((u32)id == SND_CUR(0))
             goto out;
         if (CFG_HAS_TOWNS && s1st_town_keep(id))

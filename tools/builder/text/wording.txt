@@ -2180,6 +2180,7 @@ msg.plan.on_because_why	on because {why}
 msg.plan.parked_waiting_on_something_else	parked: waiting on something else
 msg.plan.region	Region
 msg.plan.runs_on_a_saturn_with_using	Runs on a Saturn with: {using}.
+msg.plan.save_large_layout	The save is {bytes} bytes, more than the file menu's usual {buffer}. This build moves the file menu's lists to other memory, which gives the save room for up to {room} bytes. Saves stay uncompressed, and no cartridge is needed.
 msg.plan.save_unified	The unified save: {blocks} of the internal memory's 510 blocks.
 msg.plan.saves	Saves
 msg.plan.saves_to	Saves to
@@ -2211,7 +2212,7 @@ msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB
 msg.plan.step_over_the_largest	{name}: the content adds {n}, more than its largest step holds ({fits}).
 msg.plan.step_picked	you picked step {step}
 msg.plan.step_specials	{names} add {n} special attacks past 255
-msg.plan.storage_buffer	The save is {bytes} bytes; the file menu has room for {room}. A larger save needs the file menu moved to other memory (not built yet) or the 4 MB RAM cartridge.
+msg.plan.storage_buffer	The save is {bytes} bytes; the file menu has room for {room}, with its lists moved to other memory. Turn off some of what makes the save larger (the Save storage groups, the Skill Tree) to build.
 msg.plan.storage_group	{group} ({bytes} bytes, for {mods})
 msg.plan.storage_groups	Save storage keeps {groups}: {bytes} bytes in all.
 msg.plan.storage_picked	your choice
@@ -2246,7 +2247,7 @@ msg.plan.this_build_needs_the_original_of	This build needs the original of {slot
 msg.plan.this_builder_can_t_make_name	This builder can't make {name} yet.
 msg.plan.this_is_game	This is {game}.
 msg.plan.this_is_game_not_slot	This is {game}, not {slot}.
-msg.plan.trackers_buffer	The Bestiary Trackers make the save {bytes} bytes; the file menu has room for {room}. Choose a build with a smaller save, or leave the Bestiary Trackers out (the file menu's memory moving to the cartridge is not built yet).
+msg.plan.trackers_buffer	The Bestiary Trackers make the save {bytes} bytes; the file menu has room for {room}, with its lists moved to other memory. Choose a build with a smaller save, or leave the Bestiary Trackers out.
 msg.plan.turn_the_emulator_s_on	Turn the emulator's on
 msg.rename.cannot_type	{char} can't be typed here: use the keyboard's letters, digits and punctuation, or the half-width katakana.
 msg.rename.empty	Type a name.

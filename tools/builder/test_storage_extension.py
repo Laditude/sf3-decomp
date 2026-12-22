@@ -79,10 +79,23 @@ allg = ['d-' + g for g in catalog.KEEP_FIELDS]
 p = plan(*allg)
 assert save(p)['value'] == 22315 and not any('file menu' in (x.get('text') or '') for x in p['issues']), save(p)
 p = plan(*allg, template='definitive')
-assert save(p)['value'] == 22315 + 2652, save(p)
+# (22 Dec 2026, wfw1) the all-in-one template has the Synchronology on: its continuation block (3,204 bytes) is counted
+SYNC = catalog.CONT_BLOCK if 'chronological-cut' in p['on'] else 0
+assert save(p)['value'] == 22315 + 2652 + SYNC, save(p)
 p = plan(*allg, 'd-plain', template='definitive')
 assert save(p)['value'] <= catalog.X032_BUFFER or any('file menu' in (x.get('text') or '') for x in p['issues'])
 big = dummy('d-big', keeps_fields=list(catalog.KEEP_FIELDS))
-sv = 18876 + 2652 + 4 + 3435
-assert (sv > catalog.X032_BUFFER) == any('file menu' in (x.get('text') or '') for x in plan('d-big', template='definitive')['issues'])
+sv = 18876 + 2652 + SYNC + 4 + 3435
+# (22 Dec 2026, wfw1: the owner's WX3 A) over X032's buffer (24,344) the build moves the file menu's lists and has room for 26,428:
+# an info on the page; over that room a refusal ('bad')
+iss = plan('d-big', template='definitive')['issues']
+assert save(plan('d-big', template='definitive'))['value'] == sv
+assert (catalog.X032_SAVE_BUF < sv <= catalog.X032_BUFFER) == any(x['level'] == 'info' and 'file menu' in (x.get('text') or '') for x in iss), iss
+assert (sv > catalog.X032_BUFFER) == any(x['level'] == 'bad' and 'file menu' in (x.get('text') or '') for x in iss), iss
+# the template alone (the Synchronology on, no storage): 18,876 + 2,652 + 3,204 = 24,732, over the buffer: the larger layout, built
+p = plan(template='definitive')
+if SYNC:
+    assert save(p)['value'] == 18876 + 2652 + SYNC == 24732, save(p)
+    assert any(x['level'] == 'info' and x['item'] == 'chronological-cut' and '26,428' in x['text'] for x in p['issues']), p['issues']
+    assert not any(x['level'] == 'bad' and 'file menu' in (x.get('text') or '') for x in p['issues']), p['issues']
 print('OK')

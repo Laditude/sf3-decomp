@@ -432,6 +432,14 @@ ORIG(0x0605E134) void f_0605E134(void)
   return;
 }
 
+/* (22 Dec 2026, wfw1: WP2 B, WP2r A; f_0605EB38's last stop below) both waterfall battles on (W4 done, no end yet) in the
+ * Synchronology (ff) and B15's 0x19 on slot 0 (1ST's SND_CUR(0), 0x06023850); 0 without the Synchronology */
+#if BANK_SYNC && OPT_SCENARIO_BANKS
+#define EV210_SONG_GOES_ON(ff) ((ff) && BANK_DONE_BIT(SYNC_FALL_BOTH) && !BANK_DONE_BIT(SYNC_FALL_END1) \
+                                && *(volatile u32 *)0x06023850 == 0x19)
+#else
+#define EV210_SONG_GOES_ON(ff) 0
+#endif
 ORIG(0x0605EB38) void f_0605EB38(void)
 {
   int iVar1;
@@ -674,7 +682,14 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   x022_say(0x3e,0x80);
   x022_wait(10);
   x022_say(0x48,0x80);
-  s1st_sound_cmd(0xf0);
+  /* (22 Dec 2026, wfw1: the owner's WP2 "B)", "in this Waterfall case they have the same track", and WP2r "A)": "both play
+   * 0x19 while both battles are on"; wfw1_p15_w's song check) the event's last stop is not asked while both waterfall
+   * battles are on (W4 done, no end yet: this event leads into B10's first start, alternation switch A1 #1) with B15's 0x19
+   * playing on slot 0 (1ST SND_CUR(0)): the field's 0x19 goes on into B10, whose own request (1st.c SYNC_SONG: 0x19) is then
+   * the song playing, dropped. Until this date the fade-out stopped 0x19 and B10 started it again (82 frames of silence at
+   * A1 #1). Anything else (not the Synchronology, B10 after an end, another song playing): the stop as before */
+  if (!EV210_SONG_GOES_ON(ff))
+    s1st_sound_cmd(0xf0);
   x002_flag_set(0x109);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
   iVar1 = (*(volatile u32 *)0x0602A054);
