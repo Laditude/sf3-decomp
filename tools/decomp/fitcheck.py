@@ -174,14 +174,27 @@ def check_one(target, a, out, results):
         if mode == 'on':
             steps += [(['banks', '--scenario', s, '--switches', ','.join(sw)], eall) for s in (['S1', 'S2'] if target == 'ALL' else [scen])]
         bad = gen_err
+        nocheck = None
         for args, e in ([] if gen_err else steps):
             if run(tool + args, e, log):
+                # (22 Dec 2026, wfi1) a bank file that can't be built for a missing input of SF3_WORK (a fit seed without the
+                # scenario's tables: fit_work_r4cfg has no data/S1/scenes.csv, which HQ_BESTIARY's map reads) is not checked,
+                # not a failure: one line says what is missing (the image build checks the bank files)
+                miss = re.search(r"FileNotFoundError: .*No such file or directory: '([^']+)'",
+                                 ([ln for ln in open(log, encoding='utf-8', errors='replace').read().splitlines() if ln.strip()] or [''])[-1])
+                if args[0] == 'banks' and miss and os.path.normcase(os.path.abspath(miss.group(1))).startswith(
+                        os.path.normcase(os.path.abspath(app_paths.WORK or '?')) + os.sep):
+                    nocheck = (f'{args[2]} bank file: NOT CHECKED: SF3_WORK has no {os.path.relpath(miss.group(1), app_paths.WORK)} '
+                               '(a fit seed without the scenario\'s tables: the bank files are built and checked with it, else by '
+                               'the image build)')
+                    break
                 bad = ' '.join(args[:3])
                 break
             if args[:2] == ['new', 'modules'] and len(args) == 2 + len(every) and a.ident and mode == 'on' and target == (a.targets[0]):
                 ident(os.path.join(banks, 'new', 'modules'), results, target)
         secs = time.time() - t0
         rep = report(target, mode, banks, log, bad, secs)
+        if nocheck: rep = (rep[0], rep[1][:-1] + [nocheck] + rep[1][-1:])
         if mode == 'on' and given and (bad is None or not bad.startswith(('copy', 'layer'))):
             t1 = time.time()
             ok, lines = scene_check(target, sw, given, banks, env, eall, os.path.join(d, 'scenes_log.txt'), a.scene)
