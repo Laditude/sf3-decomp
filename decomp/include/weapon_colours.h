@@ -1,5 +1,6 @@
 /* weapon_colours.h: OPT_WEAPON_COLOURS (Quality of life: each weapon drawn in the colours of the item the unit wears; the owner, 4 Dec 2026).
- * Included by x014.c (the data is a HELPER of its own, 0x06096E0C: a section placed freely in the relinked layout). tools/builder/weapon_colours.py writes the data from
+ * Included by x014.c (the hook and the role table, a HELPER data section at 0x06096E14) and x039.c (the head, the item rows and the small
+ * tables: below). tools/builder/weapon_colours.py writes the data from
  * data/weapon_models/item_colours.json (the project's own) and the player's discs (roles by Weapon.roles(); game data: not in the
  * repository) into weapon_colours_gen.h; without that file the hook is not compiled and the switch changes nothing.
  *
@@ -28,24 +29,33 @@
  * is loaded in a combat (tools/decomp/x039_map.json). x039.c defines the data (WC_DEFINE_DATA) as three HELPER sections that the relinked
  * layout places freely, and x039_wc_head (a pin, 0x060C0584, 12 bytes: it returns &wc_head); x014's wc_apply asks it once. The head holds
  * the other two sections' addresses (the layout moves the sections; nothing else names them), then the small tables. On the PC the data is
- * defined in the includer's own file (no addresses). */
+ * defined in the includer's own file (no addresses).
+ * (22 Dec 2026, xr1) The role table (wc_roles, the largest part: about 2 KB) is X014's own again: wc_apply, its only reader, is X014's
+ * code, so X014 is in memory whenever it is read, and X014 has the most room of the modules a combat has (the all-in-one's relinked X014
+ * 3,538 bytes spare with the developer options, X039 246 in parts; S2's stage lists keep their 640 bytes: banks_build.py S2_X014_ROOM, the
+ * reservation that answered 4 Dec's stop). x014.c defines it (WC_DEFINE_ROLES) as a HELPER data section (0x06096E14, its mark before
+ * 4 Dec) that the relinked layout places freely in X014; wc_apply reads it directly, not through the head. Work/runs/agents/
+ * 2026-12-22_xr1_review.md. */
 #define WC_AT_HEAD 0x060C0584      /* X039's x039_wc_head (the table tools/decomp/x039_map.json holds it) */
 struct wc_head {
-    const u8 *items, *roles;       /* +0, +4: wc_items[], wc_roles[] */
-    const u16 *pal, *off;          /* +8, +12: wc_pal[], wc_off[] (no size macro of their own: the gen header's names are unchanged) */
-    u16 hash[WC_MODELS];           /* +16: the hash's high halfword */
-    u8 idx[WC_MODELS];             /* +16 + 2 * WC_MODELS */
-    u8 t0[WC_TEXN];                /* +16 + 3 * WC_MODELS (the models with textures come first in hash[]) */
+    const u8 *items;               /* +0: wc_items[] (wc_roles[] is X014's: below) */
+    const u16 *pal, *off;          /* +4, +8: wc_pal[], wc_off[] (no size macro of their own: the gen header's names are unchanged) */
+    u16 hash[WC_MODELS];           /* +12: the hash's high halfword */
+    u8 idx[WC_MODELS];             /* +12 + 2 * WC_MODELS */
+    u8 t0[WC_TEXN];                /* +12 + 3 * WC_MODELS (the models with textures come first in hash[]) */
 };
 #if defined(WC_DEFINE_DATA) || defined(PLATFORM_PC)
 #define WC_DATA_ITEMS __attribute__((section(".orig.0x" "060C0590"), used, no_reorder))
-#define WC_DATA_ROLES __attribute__((section(".orig.0x" "060C0594"), used, no_reorder))
 #define WC_DATA __attribute__((section(".orig.0x" "060C0598"), used, no_reorder))
 static const u8 wc_items[] WC_DATA_ITEMS = { WC_ITEMS_INIT };
-static const u8 wc_roles[] WC_DATA_ROLES = { WC_ROLES_INIT };
 static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
 static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
-static const struct wc_head wc_head WC_DATA = { wc_items, wc_roles, wc_pal, wc_off, { WC_HASH_INIT }, { WC_IDX_INIT }, { WC_T0_INIT } };
+static const struct wc_head wc_head WC_DATA = { wc_items, wc_pal, wc_off, { WC_HASH_INIT }, { WC_IDX_INIT }, { WC_T0_INIT } };
+#endif
+#if defined(WC_DEFINE_ROLES) || defined(PLATFORM_PC)
+#define WC_ROLES_ON 1
+#define WC_DATA_ROLES __attribute__((section(".orig.0x" "06096E14"), used, no_reorder))
+static const u8 wc_roles[] WC_DATA_ROLES = { WC_ROLES_INIT };
 #endif
 #ifndef WC_HEAD
 #ifdef PLATFORM_PC
@@ -62,8 +72,10 @@ static const struct wc_head wc_head WC_DATA = { wc_items, wc_roles, wc_pal, wc_o
 /* one channel (5 bits at SH) of the colour word C at brightness Y (1/256): C * Y, at most 31 (constant shifts: the hybrid has no variable ones) */
 #define WC_CH(C, Y, SH) ({ u32 q_ = ((((C) >> (SH)) & 31) * (Y) + 128) >> 8; (q_ > 31 ? 31 : q_) << (SH); })
 
+#ifdef WC_ROLES_ON
 /* the model step's last state, for the model m: the weapon part's colours by the worn item (phase 2: its textures tinted too, and
- * the body weapons': Turk's anchor, found in the body list at his model numbers) */
+ * the body weapons': Turk's anchor, found in the body list at his model numbers). Only where the role table is defined (x014.c, the
+ * PC, the test): x039.c defines the rest of the data and never calls it */
 static inline __attribute__((always_inline)) void wc_apply(u8 *m)
 {
     u32 *lt, *e, h, a, t, n, mask, opt[6], i, j, nt, v, x, y, z, c;
@@ -112,7 +124,7 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
         }
         for (j = 0, h >>= 16; j < WC_MODELS && wh->hash[j] != h; j++)
             ;
-        b = j == WC_MODELS ? 0 : wh->roles + wh->off[wh->idx[j]];
+        b = j == WC_MODELS ? 0 : wc_roles + wh->off[wh->idx[j]];
         if (b && b[0] == e[3]) {
             a = e[4];
             for (b++, n = e[3]; n; b++)
@@ -150,6 +162,7 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
         }
     }
 }
+#endif
 #endif
 #endif
 

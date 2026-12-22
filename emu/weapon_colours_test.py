@@ -44,7 +44,7 @@ def build_test():
     """the test function and the header's data, compiled and linked as the build does -> (bytes at TEST_BASE, wc_test's address)"""
     os.makedirs(OUT, exist_ok=True)
     src = os.path.join(OUT, 'wc_test.c')
-    open(src, 'w').write('#include "sf3.h"\n#define WC_DEFINE_DATA 1\n#define WC_HEAD() (&wc_head)\n#include "weapon_colours.h"\nvoid wc_test(u8 *m) { wc_apply(m); }\n')
+    open(src, 'w').write('#include "sf3.h"\n#define WC_DEFINE_DATA 1\n#define WC_DEFINE_ROLES 1\n#define WC_HEAD() (&wc_head)\n#include "weapon_colours.h"\nvoid wc_test(u8 *m) { wc_apply(m); }\n')
     obj, elf, binf = (os.path.join(OUT, n) for n in ('wc_test.o', 'wc_test.elf', 'wc_test.bin'))
     # (4 Dec 2026) the build's own header, written here from the project's discs (the file is not in the repository: a frozen copy has none)
     gen = os.path.join(OUT, 'gen')
@@ -55,7 +55,7 @@ def build_test():
     hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DOPT_WEAPON_COLOURS=1', '-I', gen, '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', src, '-o', obj])
     hybrid.run([hybrid.tool('ld'), '-EB', f'-Ttext={TEST_BASE:#x}', f'--section-start=.orig.0x06096DCC={DATA_BASE:#x}', '-e', 'wc_test',
                 *[f'--defsym={k}={v:#x}' for k, v in hybrid.LIBGCC.items()], '-o', elf, obj])
-    hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.text', '-j', '.orig.0x060C0590', '-j', '.orig.0x060C0594', '-j', '.orig.0x060C0598', elf, binf])
+    hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.text', '-j', '.orig.0x060C0590', '-j', '.orig.0x06096E14', '-j', '.orig.0x060C0598', elf, binf])
     nm = hybrid.run([hybrid.tool('nm'), elf])
     fn = next(int(ln.split()[0], 16) for ln in nm.splitlines() if len(ln.split()) == 3 and ln.split()[-1] == '_wc_test')
     return open(binf, 'rb').read(), fn

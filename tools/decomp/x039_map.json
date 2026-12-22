@@ -53,8 +53,7 @@
  ],
  "helpers": [
   {"name": "wc_items",      "at": "060C0590", "room": 4,   "option": "WEAPON_COLOURS (a HELPER data section; the relinked layout places it freely)"},
-  {"name": "wc_roles",      "at": "060C0594", "room": 4,   "option": "WEAPON_COLOURS (a HELPER data section; the relinked layout places it freely)"},
-  {"name": "wc_head_data",  "at": "060C0598", "room": 60,  "option": "WEAPON_COLOURS (a HELPER data section: the head and the small tables; placed freely in the relinked layout)"},
+  {"name": "wc_head_data",  "at": "060C0598", "room": 60,  "option": "WEAPON_COLOURS (a HELPER data section: the head and the small tables; placed freely in the relinked layout; 22 Dec 2026, xr1: the role table, wc_roles at 060C0594 until then, is X014's own section, weapon_colours.h)"},
   {"name": "su_place",      "at": "060C1524", "room": 12,  "option": "SAVE_UNIFIED"},
   {"name": "su_runs",       "at": "060C1530", "room": 120, "option": "SAVE_UNIFIED"},
   {"name": "su_camp",       "at": "060C15A8", "room": 156, "option": "SAVE_UNIFIED and BANK_SYNC (the relinked all-in-one only)"},
