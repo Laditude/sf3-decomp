@@ -935,3 +935,20 @@ relink takes code and data in ORIG() sections only): placeholders ('MSU0'-'MSU5'
 their place). Not in the bank head, as the plan said: S2's resident part is 6,112 of its 6,144 bytes, and a record after the
 baked directory table would change `dirtab_n`, which SF3PC's installer checks (its last counted entry must be the end
 entry). Any other time, a different size or any byte differing: the load as before. A data-only run (the PC's) is not baked.
+X039's two functions are compiled under `OPT_SPLIT_BATTLE && !defined(PLATFORM_PC)` (the split battles come only with the
+Synchronology; the PC's switch model takes no `#if` on a macro defined in two arms, as `SYNC_T4A_ON` is).
+
+**Not built in phase 5:**
+- **T7 (COMMON1.SEQ not read again while sound RAM holds it):** 1ST reads a SEQ group only when the group asked for differs
+  from the one loaded (`SND_GROUP`, 0x0602831C). Whether the alternation's switches read COMMON1.SEQ at all is measured by
+  `emu/sync_run.py --switch-black` (its SEQ group column: a change is a read); code only if that shows a read of the group
+  already loaded.
+- **T3 (one streaming read for the map sprite parts):** the parts (CBPnn.CHP, 7-12 sectors each) are separate files, already
+  next to each other on the disc (wfx1's reads: 1-2 frames between them, each at the drive's 80 ms floor). One read over them
+  would take the whole span, other files included, and the parts are written one under the other in VDP1 RAM by 1ST's
+  queue: a change of 1ST's queue for about 22 frames of command gaps.
+- **T5 (a disc zone per battle):** at the alternation's switches the battle's files are already read in order, close together
+  (wfx1's B10 reload: 20 reads, 1-6 frames between them); the time above the drive's 80 ms floor is about 30 frames on the
+  S1 -> S2 side and 66 on the S2 -> S1 side, in the battle's own files (X1, X5, the sheet, X007, the CBP group's first part,
+  _SK0000, X019). A zone means second copies with the bank's directory pointing at them, so every other battle of that bank
+  reads the copies too (the S2 zone's lesson: 1.03 s more seeks elsewhere). For the lead, measured on phase 5's reads.
