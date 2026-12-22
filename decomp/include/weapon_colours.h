@@ -38,11 +38,13 @@
  * 2026-12-22_xr1_review.md. */
 #define WC_AT_HEAD 0x060C0584      /* X039's x039_wc_head (the table tools/decomp/x039_map.json holds it) */
 struct wc_head {
-    const u8 *items;               /* +0: wc_items[] (wc_roles[] is X014's: below) */
-    const u16 *pal, *off;          /* +4, +8: wc_pal[], wc_off[] (no size macro of their own: the gen header's names are unchanged) */
-    u16 hash[WC_MODELS];           /* +12: the hash's high halfword */
-    u8 idx[WC_MODELS];             /* +12 + 2 * WC_MODELS */
-    u8 t0[WC_TEXN];                /* +12 + 3 * WC_MODELS (the models with textures come first in hash[]) */
+    const u8 *items, *roles;       /* +0: wc_items[]; +4: 0 since 22 Dec 2026 (xr1: wc_roles[] is X014's, below). The word stays so that the
+                                    * offsets stay: SF3PC's installer and program write hash / idx / t0 at +16 (tools/installer/wcdata.py
+                                    * HEAD_AT, p0/src/wcdata.cpp head_member) */
+    const u16 *pal, *off;          /* +8, +12: wc_pal[], wc_off[] (no size macro of their own: the gen header's names are unchanged) */
+    u16 hash[WC_MODELS];           /* +16: the hash's high halfword */
+    u8 idx[WC_MODELS];             /* +16 + 2 * WC_MODELS */
+    u8 t0[WC_TEXN];                /* +16 + 3 * WC_MODELS (the models with textures come first in hash[]) */
 };
 #if defined(WC_DEFINE_DATA) || defined(PLATFORM_PC)
 #define WC_DATA_ITEMS __attribute__((section(".orig.0x" "060C0590"), used, no_reorder))
@@ -50,7 +52,7 @@ struct wc_head {
 static const u8 wc_items[] WC_DATA_ITEMS = { WC_ITEMS_INIT };
 static const u16 wc_pal[] WC_DATA = { WC_PAL_INIT };
 static const u16 wc_off[] WC_DATA = { WC_OFF_INIT };
-static const struct wc_head wc_head WC_DATA = { wc_items, wc_pal, wc_off, { WC_HASH_INIT }, { WC_IDX_INIT }, { WC_T0_INIT } };
+static const struct wc_head wc_head WC_DATA = { wc_items, 0, wc_pal, wc_off, { WC_HASH_INIT }, { WC_IDX_INIT }, { WC_T0_INIT } };
 #endif
 #if defined(WC_DEFINE_ROLES) || defined(PLATFORM_PC)
 #define WC_ROLES_ON 1
