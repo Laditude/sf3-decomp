@@ -9174,3 +9174,28 @@ Facts measured for the owner's J1 "C" ("Every new game fills all 60 records from
   to the ground, 19 pixels lower on screen. S1's and S2's scenes set +93 = 3 or OR in 2 where they want gravity (21 writes of
   3, two of `| 2`), and S2's lifts set 0x15 first. Since dfx1 the create stores 1 in the S1 and S2 banks
   (`OPT_SCENARIO_BANKS`, BANK_ACTIVE S1 or S2), as those discs do.
+
+## The unified save at the S2 -> S3 carry: the word su_rebuild writes over, and S2's Julian between 31 and 7 (code + states, 22 Dec 2026, dfx1; the J1 study's items 1 and 2)
+
+- **su_rebuild writes over the save buffer.** It loads X033's bytes (from +0x1000, 17,638 bytes, to START_FORCE) at the
+  buffer's start for the class rows. Since 18 Dec 2026 (b75bd1c9, IN5r A) S3's X1DREAM decides Begin's previous adventure
+  by the carried record's scenario digit, read from the buffer's word after X032's mode 9 (dream_import 0): after a unified
+  file's carry it read X033's 0x00090009 (digit 0) and the room asked its question again, for every unified COMPLETE file
+  (Beetle: a game-made unified S2 COMPLETE file on the lead_int image, X032's FM_ACT 1, the carry's GS +0x102 2, then the
+  word 0x00090009 and 0x96D again). Since dfx1 su_carry puts an S2 file's word back after su_rebuild (16 bytes of X039).
+  Not an S1 file's, not fixed: its route, dream_import 2 (the record's second carry, into S2's room), carries the buffer
+  again, which after a unified S1 file's first carry holds X033's bytes, so with its word back X002 would import those;
+  the room's question again stays for a unified S1 COMPLETE file.
+- **S2's Julian is 31 in an S2 file, 7 in the unified game (open: no room in X039).** The S2 disc keeps S2's Julian at 31
+  and S1's (imported, unused) at 7; X002's F320 carry makes S3's 7 the file's 31. The S2 bank's scenes name him 7
+  (tools/port/charmap.py) and its new game keeps him at 7, so a unified S2 file from a new game has Julian at 7 and S3's
+  Gracia's record at 31: su_carry gives X002 the records as they are, and S3's 7 becomes Gracia's record (Julian's
+  friendships lost; the heal and flag 0xE07 go to her record). And su_widen leaves an original S2 file's Julian at 31 on
+  Continue, where the S2 bank's scenes, joins and battles use the S1 Julian's copy at 7. The fixes (su_widen moves 31 to
+  7: record, force nibble, friendships, 31 the game's; su_carry puts a unified S2 file's 7 back at 31 before X002, not
+  for a file whose 31 has Julian's class 0x20 or 0x48, which an earlier build saved from a continued original) work in
+  sh2emu (emu/save_unified_test.py, branch dfx1_full, dfx1_min) and fit S1's and S2's X039 (3,800 bytes free), but not
+  the all-in-one's with wfw1 (R9's plan, the developer options or not): X039's functions need 30-126 bytes more than its
+  free parts hold, by where the code goes (the linker relaxation's sizes move with the layout); the carry's fix alone is
+  2 bytes short or 6 over by the sum and the packer places it in neither layout; F320's own test for it (24 bytes in
+  X002) leaves X002 116 bytes short. Waits for the room step (R10: X039's rarely used save code out). (20:25)

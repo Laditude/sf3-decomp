@@ -744,7 +744,12 @@ static inline __attribute__((always_inline)) s32 su_import_body(u8 *buf)
  * S2 20-39, and 0-19 with flag 0x160, its S1 import; S3 all) that the source game had in a force comes over, its record
  * and force nibble; the records back into the word's own layout (S1 21, S2 40 at +0x23F8, the first byte first) and
  * X002's export 32 as the original runs it (the flags, the original's ranges, S2's 31 into 7, the heals); a unified
- * file's characters rebuilt after. X002's result */
+ * file's characters rebuilt after. X002's result.
+ * (dfx1, 22 Dec 2026) An S2 file's word kept in the buffer through su_rebuild (which loads X033 over the buffer's first
+ * 17,638 bytes): S3's X1DREAM reads its scenario digit after the carry (dream_import 0, Begin's previous adventure since
+ * 18 Dec 2026), and read X033's bytes there (0x00090009: digit 0), so the room asked its question again. Not an S1
+ * file's: its route (dream_import 2) carries the buffer a second time, which then holds X033's bytes; with the word back
+ * that would import them (the question again is left for it) */
 static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
 {
     u8 names[4 * SU_NAME + 4], *f;
@@ -769,7 +774,11 @@ static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
         for (c = 0; c < (d == 0x10 ? 21 : 40) * SU_REC; c++) buf[SU_ORIG_CHARS + c] = buf[SU_CHARS_AT + c];
     res = SU_X002_CARRY(buf);
     if (SU_SKILL_BLOCK) su_skill(buf, 2);
-    if (uni) su_rebuild(buf, names);
+    if (uni) {
+        n = MEM32(buf + 8);                             /* (dfx1) an S2 file's word, which su_rebuild's load of X033 writes over */
+        su_rebuild(buf, names);
+        if (d == 0x20) MEM32(buf + 8) = n;
+    }
     return res;
 }
 
