@@ -545,6 +545,10 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   frame, same top-left), and shrunk to fit if it is larger than that. Made in the game from the
   sprites it already loads: nothing is read from your discs for it and nothing is added to the image. Open: OPEN_ISSUES O92
   (a weapon with a two-number range meets the points) and O93 (the look, for review).
+  (22 Dec 2026, the owner's EF1 "A") Sprite Portraits turns the bug fix **Sprite Resize Fix** on with it: without the fix a
+  sprite that changes size (Edmund's fall at the Suspension Bridge, Scenario 1's battle 15) draws a portrait's pixels as garbage.
+  In the Base edition, where the fix starts off, ticking Sprite Portraits ticks the fix and fixes it on; its row says
+  *Automatic: on because Sprite Portraits needs it*. With Sprite Portraits off the fix is an ordinary choice again.
 - **Unbroken Music** is available (26 Nov 2026, rounds 37-38; Quality of life, **on by default**): after a combat scene the
   battle map's music carries on from where it stopped, fading back in, instead of starting again from the top. During the
   combat scene the map music waits, paused, while the scene plays its own music as before. Its component **Continues through

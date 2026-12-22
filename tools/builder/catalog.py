@@ -630,7 +630,7 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     if 'needs_extensions' in m and (not is_mod or not isinstance(m['needs_extensions'], list)):
         e.append('needs_extensions: the list of Extension ids it needs')
     if 'with_mods' in m and (not is_mod or not isinstance(m['with_mods'], list) or not m['with_mods'] or any(not isinstance(x, str) for x in m['with_mods'])):
-        e.append('with_mods: the list of ids of the mods this Menu row belongs to (it is on whenever one of them is)')
+        e.append('with_mods: the list of ids of the mods this Menu row (or item) belongs to (it is on whenever one of them is)')
     if 'starts_off' in m and (not is_template(m) or not isinstance(m['starts_off'], list)):
         e.append('starts_off: the list of Core item ids a template leaves off to start with (the player can tick any of them), on a template')
     if 'with_extension' in m and (not is_mod or not isinstance(m['with_extension'], str)):
@@ -1432,13 +1432,18 @@ def auto_frameworks(cat, on, unavailable):
 def auto_belongs(cat, on, unavailable):
     """(10 Dec 2026, the owner, D8: "a Menu row is ticked automatically when the mod it belongs to is on, as Framework items are,
     and it can't be ticked alone") the Menu rows (items with `with_mods`) that belong to a mod in ON: on, and fixed, while one of
-    those mods is on. Returns ([(id, why)] the rows to switch on or lock, [(id, why)] the template can't take); WHY as
-    auto_frameworks gives it: (a sentence, the reason)"""
+    those mods is on. (22 Dec 2026, the owner's EF1 "A": "Sprite portraits turns this fix on with it") An item with `with_mods` that
+    is not hidden (sprite-resize-fix) is the same while one of its mods is on, and an ordinary choice otherwise; its reason is that
+    the mod needs it, not that it belongs to it. Returns ([(id, why)] the rows to switch on or lock, [(id, why)] the template can't
+    take); WHY as auto_frameworks gives it: (a sentence, the reason)"""
     got, blocked = [], []
     for x in sorted((m for m in cat.items.values() if m.get('with_mods')), key=lambda m: m['_sort']):
         owners = [cat.items[i] for i in x['with_mods'] if i in on and i != x['id']]
         if not owners: continue
-        reason = wording.t('msg.plan.belongs_to_one' if len(owners) == 1 else 'msg.plan.belongs_to_many', names=_names(owners))
+        if x.get('hidden'):
+            reason = wording.t('msg.plan.belongs_to_one' if len(owners) == 1 else 'msg.plan.belongs_to_many', names=_names(owners))
+        else:
+            reason = wording.t('msg.plan.names_needs_it_one' if len(owners) == 1 else 'msg.plan.names_need_it', names=_names(owners))
         why = (wording.t('msg.plan.name_is_needed_reason', name=x['name'], reason=reason), reason)
         if x['id'] in unavailable: blocked.append((x['id'], why))
         else: got.append((x['id'], why))
@@ -1842,8 +1847,9 @@ def plan(cat, sel, env):
         issues.append({'level': 'bad', 'item': xid,
                        'text': wording.t('msg.plan.name_is_needed_why_but_name', name=cat.items[xid]['name'], why=why[1], template=template['name'])})
     for xid, why in auto_belongs(cat, on, unavailable)[0]:
+        if xid in locked: continue                      # (EF1: a Core item the template has on already, the Definitive's sprite-resize-fix: Core's lock and reason)
         if xid not in on: on.append(xid)
-        if xid not in locked: locked.append(xid)
+        locked.append(xid)
         auto[xid] = wording.t('msg.plan.on_because_why', why=why[1])
     # Framework items (Core > Framework): on automatically when a chosen item requires one, as the Extensions are
     fw_got, fw_blocked = auto_frameworks(cat, on, unavailable)
