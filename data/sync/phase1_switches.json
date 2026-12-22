@@ -1,6 +1,6 @@
 {
  "format": 1,
- "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry), or (target \"scene\", phase 2) at that scene and entry; after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene's message counter at the switch (its first line not shown), first: the counter where the other half is shown from (a cut with one of the two has that half alone, and no mark), set / clear: story flags the leaving bank holds then (its skipped tail's saved writes made, or its end's left for later); join_lvl: the replan's Join Lvl of the stretch's steps (the level a member who joins from then on joins at; data, nothing reads it yet); times (13 Dec 2026): the table's Time of the stretch's steps, time_at: the switch row's own (data, nothing reads them yet); hold (phase 3, 27 Nov 2026): the leaving bank resumes there, not at the move's target (banks.h BANK_TR_HOLD: a split battle comes back from its record, a cut scene to its other half; the move's target 255 only names the switch); armed_with (27 Nov 2026): the switch whose `after` this one takes, armed that early (a battle won before its cut falls back on it); retry (27 Nov 2026): switches out of the chain, done bit seq, armed only by the bit after - 1 that a scene sets (the waterfall's: S2's battle B10 lost after it was resumed; group: the first and last switch its defeat hook plays again, decomp/include/sync_fall.h); ends (22 Dec 2026, the waterfall in the owner's new order): switches out of the chain, done bit seq (two ends share one: the first to fire disarms the other), armed by bit after - 1, each a battle won first or second (battles: its row); chapter_end / chapter_start (16 Dec 2026, the owner's 15 Dec order): the Synchronology's chapter that ends at this switch (its summaries, card, jingle, both forces healed, one save from the bank it enters) and the one whose card shows after it; chapters: each chapter's title, the switch its start card follows (null: the cut's start) and the switch it ends at (decomp/include/sync_chapters.h)",
+ "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry), or (target \"scene\", phase 2) at that scene and entry; after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene's message counter at the switch (its first line not shown), first: the counter where the other half is shown from (a cut with one of the two has that half alone, and no mark), set / clear: story flags the leaving bank holds then (its skipped tail's saved writes made, or its end's left for later); join_lvl: the replan's Join Lvl of the stretch's steps (the level a member who joins from then on joins at; data, nothing reads it yet); times (13 Dec 2026): the table's Time of the stretch's steps, time_at: the switch row's own (data, nothing reads them yet); hold (phase 3, 27 Nov 2026): the leaving bank resumes there, not at the move's target (banks.h BANK_TR_HOLD: a split battle comes back from its record, a cut scene to its other half; the move's target 255 only names the switch); armed_with (27 Nov 2026): the switch whose `after` this one takes, armed that early (a battle won before its cut falls back on it); retry (27 Nov 2026): switches out of the chain, done bit seq, armed only by the bit after - 1 that a scene sets (the waterfall's: S2's battle B10 lost after it was resumed; group: the first and last switch its defeat hook plays again, decomp/include/sync_fall.h); ends (22 Dec 2026, the waterfall in the owner's new order): switches out of the chain, done bit seq (two ends share one: the first to fire disarms the other), armed by bit after - 1, each a battle won first or second (battles: its row); alternation (22 Dec 2026, phase 2 of the owner's new order): switches out of the chain, one out of each of the waterfall's two battles at a round's end (X039 x039_split_alt makes the move to 255 and clears both done bits first, so each fires every round), armed by bit after - 1 (W4's), hold: the leaving bank's battle, battle: its id; chapter_end / chapter_start (16 Dec 2026, the owner's 15 Dec order): the Synchronology's chapter that ends at this switch (its summaries, card, jingle, both forces healed, one save from the bank it enters) and the one whose card shows after it; chapters: each chapter's title, the switch its start card follows (null: the cut's start) and the switch it ends at (decomp/include/sync_chapters.h)",
  "start": {
   "bank": 2,
   "scenario": "S2",
@@ -1450,6 +1450,54 @@
     1
    ],
    "after": 60,
+   "battles": [
+    16
+   ]
+  }
+ ],
+ "alternation": [
+  {
+   "seq": 61,
+   "name": "A1",
+   "key": "(the waterfall: S1 battle B15 at a round's end)",
+   "out": "S1",
+   "bank_out": 1,
+   "from": 20,
+   "to": 255,
+   "entry": null,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": null,
+   "after": 27,
+   "hold": [
+    20,
+    1
+   ],
+   "battle": 15,
+   "battles": [
+    20
+   ]
+  },
+  {
+   "seq": 62,
+   "name": "A2",
+   "key": "(the waterfall: S2 battle B10 at a round's end)",
+   "out": "S2",
+   "bank_out": 2,
+   "from": 16,
+   "to": 255,
+   "entry": null,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": null,
+   "after": 27,
+   "hold": [
+    16,
+    0
+   ],
+   "battle": 50,
    "battles": [
     16
    ]

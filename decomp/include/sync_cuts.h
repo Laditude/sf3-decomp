@@ -26,6 +26,14 @@
 #define SYNC_FALL_END2         60
 #define SYNC_FALL_S2_SCENE    102   /* S2's place in the group's first stretch: its resume point */
 #define SYNC_FALL_S2_ENTRY      1
+/* (22 Dec 2026) the waterfall's alternation (x039.c x039_split_alt): at a round's end in battle SYNC_ALT_Sn_BATTLE of
+ * bank Sn the move to 255 fires switch SYNC_ALT_Sn (out of the chain, armed by SYNC_FALL_BOTH); both bits cleared
+ * before each move (done byte SYNC_ALT_S1 >> 3, mask SYNC_ALT_MASK) */
+#define SYNC_ALT_S1            61   /* S1 20 -> 255, into S2 (held 20.1) */
+#define SYNC_ALT_S1_BATTLE    0x0F   /* its battle's id (game state +0x18's low byte) */
+#define SYNC_ALT_S2            62   /* S2 16 -> 255, into S1 (held 16.0) */
+#define SYNC_ALT_S2_BATTLE    0x32   /* its battle's id (game state +0x18's low byte) */
+#define SYNC_ALT_MASK      0x60
 /* (16 Dec 2026) the Synchronology's chapters (the owner's 15 Dec order): chapter n ends at switch SYNC_CHAPTER_END_n
  * (its done index); chapter n + 1's start card waits in done bit SYNC_CHAPTER_PEND + n - 1 (n = 1-3), past the table's */
 #define SYNC_CHAPTERS           4

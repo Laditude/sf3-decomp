@@ -4460,6 +4460,14 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
         GS[0x11E] = CFG_ZOOM_MODE(CFG_V_AUTO_ZOOM);
 loop:
     if (TURN_CUR == -1) {
+        /* (OPT_SPLIT_BATTLE, 22 Dec 2026, wfp2: the waterfall's alternation, phase 2 of the owner's new order; split.h
+         * x039_split_alt) the round's end in the Synchronology's two-battle stretch: the battle waits in its record (61,
+         * kept below) while the other scenario's battle plays a round; at a round-start resume X039 sets flag 0x147 instead
+         * (slot 6 for the new round's first unit) */
+        if (OPT(SPLIT_BATTLE) && x039_split_alt()) {
+            res = 61;
+            goto done;
+        }
         x007_front_change();
         if (GS[0x101] == GS[0x102] && GS[0x11F] <= 99) GS[0x11F]++;
         x007_turn_order();

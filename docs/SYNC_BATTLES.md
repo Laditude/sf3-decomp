@@ -783,3 +783,45 @@ Then as before: switch 28 (S1 97's cut after Kahn's 0x8AB into S2 103.1), part D
   B15 lost before W3: the game's own defeat, W1 and W2 staying done (WO5r A).
 - `emu/sync_run.py`: the ends (a new done bit that is an armed end of the playing bank), the guide's due switch the armed end
   of the playing bank first; `--split-aids` by the battles' own flags (B15: 0x280 the ambush, 0x281 the bridge; B10: 0x856).
+
+### The waterfall's alternation (22 Dec 2026, wfp2: phase 2 of the owner's order)
+
+The owner's order: "from this point, alternate between S1 and S2 at the end of every round" and "When one force finishes their
+battle, the game simply stops alternating until both are finished" (`Work/incoming/waterfall_order_2026-12-22`; the spec's
+step 9). From W4 on the two battles alternate at the end of every round, B15's first (the rest of its ambush round): S1's
+ambush round, B10's round 1 (fresh, its intro first), B15's next round, and so on, until one is won; the other then plays
+alone to its end, so the ends E1 (B10 won first) and E1' + E2' (B15 won first) are both reached in play.
+
+| Switch | Move | What | The leaving bank comes back at |
+|---|---|---|---|
+| A1 (bit 61) | S1 20 -> 255, into S2 at its resume point (16.0) | B15's round end: the record armed, X007 ends the battle (61) | 20.1 (held: B15 from its record) |
+| A2 (bit 62) | S2 16 -> 255, into S1 at its resume point (20.1) | B10's round end, likewise | 16.0 (held: B10 from its record) |
+
+- The table (`tools/sync/switch_table.py` ALTS): out of the chain like the ends (the JSON's `alternation`), armed by W4's bit
+  (after 27); `banks_build.sync_blocks` writes them after the ends. sync_cuts.h: `SYNC_ALT_S1` / `SYNC_ALT_S2` (the bits),
+  `SYNC_ALT_Sn_BATTLE` (the battle ids 0x0F and 0x32), `SYNC_ALT_MASK` (both bits in one done byte).
+- X007 (`x007_battle` at `loop:`, with the turn list done): one call, `x039_split_alt()` (split.h `SP_AT_ALT`); 1: result 61,
+  to `done:` (`x039_split_cut` writes the record, flag 0x10B: no healing).
+- X039 (`x039_split_alt`, pin 0x060C6800, 168 bytes, in the free part after `x039_split_cut`'s room): in the Synchronology
+  with W4 done (`SYNC_FALL_BOTH`), in bank S1 with battle 0x0F or bank S2 with 0x32: with flag 0x109 set (the first pass after
+  a round-end record was laid over the fresh set-up) flag 0x147, so slot 6 runs for the new round's first unit (the engine's
+  own resume skips slots 5 and 6; B10's part B and C checks are its slot 6), and no move; else, unless round 0 (a battle's
+  first pass) or one battle is won (bit 59, E1 or E1'), `split_arm()`, both alternation bits cleared (each switch fires
+  every round) and `bank_cut_move(255, 1)`. The fade out is X002's (as at any battle's end); no music command.
+- The records: unchanged code. The cut writes the home, or the second place while the other battle's record waits in the
+  home; the resume moves a second-place record to the home after applying the home's. So during play the waiting battle's
+  record is always in the home (the one a save keeps); the second place holds one only through A2's switch.
+- No growth of the campaign block: the alternation's state is the two done bits (61, 62: free since the ends took 59 and 60)
+  and the done bits already there (W4's, the ends'), so every save of a build is still one size and the save bar is as it was.
+- Medion's part B and part C and Synbios's bridge scene keep their own triggers in whichever battle is on (slot 6 and slot 8).
+- WP1 (the lead under the owner's rule of 20 Nov 2026, "music and sound changes after the specified line are cut too";
+  this file: "staging, music and sound go"): part C's unseen stretch requests neither its music nor its sound effects
+  (X1EV210 `f_0605F300`: 0x16, 0x218, 0x22E, 0xF0, 0x246, 0x270, 0xF1 and 0x19 under `!ff`): the battle's song plays on, no
+  effects in the black.
+- Emblems: none (`EMB_FALL_QUIET`, W2 to switch 28).
+- The retry is main's: B10 lost while B15 waits (W4 done, no end) arms the retry switch; B15 lost plays the waterfall again
+  from W1; the alternation's bits need no clearing (X039 clears them before each move, and W4's bit arms them).
+- Tests: `emu/sync_switch_test.py` (A2 not armed before W4; three rounds each way; a stale bit holds the move; E1 from B10's
+  round; E1' from B15's round, then E2'); `emu/sync_run.py` (each alternation switch checked as a switch; per switch the black
+  frames and the frames from the round's end to the other battle lit; `--first-win BANK:ROW:N` picks the battle won first,
+  SYNTHETIC; the triggers' first rises with the round and the waiting record).

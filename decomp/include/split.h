@@ -68,16 +68,22 @@ s32 split_apply(u8 *rec, const SplitVar *vars, s32 nvars);
  *   0x060610EC), then flag 0x109 (the engine's own resume: no slots 5 and 6 first) and a second waiting record into the home;
  * - x039_split_cut: at the end of a battle with result 61, the flag X007 sets: 0x10B (no healing) after writing the record
  *   when a scene armed the cut (the home, or the second place while another waits there), else 0x109 (the original's)
+ * - x039_split_alt (22 Dec 2026, wfp2: the waterfall's alternation, phase 2 of the owner's order): at `loop:` with the turn
+ *   list done (the round's end), 1 when the battle is to wait in its record while the other scenario's plays a round (the
+ *   cut armed and the move to 255 made: X007 ends the battle with result 61), else 0; at a round-start resume (flag 0x109)
+ *   flag 0x147, so slot 6 runs for the new round's first unit (decomp/s3/x039.c)
  * Pins in the relinked layout's free tail, clear of the other pins, islands and the record's home (x039_map.json, each
  * with its whole code: 108, 776 and 856 bytes); the packed layout holds none of them (its largest free part is 300 bytes),
  * so with the switch X039 is built by the relink only */
 #define SP_AT_BEGIN     0x060C59FC      /* in 0x060C59DC's slot, to 0x060C5A68 (the island at 0x060C5CEC above) */
 #define SP_AT_RESUME    0x060C5DF0      /* in 0x060C5DEC's, to 0x060C60F8 (su_keep's packed mark 0x060C6104 above) */
 #define SP_AT_CUT       0x060C64A8      /* in 0x060C644C's, to 0x060C6800 (after TURN_ORDER_STRIP's x039_ts_marks) */
+#define SP_AT_ALT       0x060C6800      /* (22 Dec 2026, wfp2) in 0x060C6764's, after x039_split_cut's room (to x039_bc_sort's pin) */
 #ifndef SPLIT_X039
 #define x039_split_begin    CALLF(SP_AT_BEGIN, u8 *, (void))
 #define x039_split_resume   CALLF(SP_AT_RESUME, void, (u8 *))
 #define x039_split_cut      CALLF(SP_AT_CUT, s32, (void))
+#define x039_split_alt      CALLF(SP_AT_ALT, s32, (void))
 #endif
 
 #endif

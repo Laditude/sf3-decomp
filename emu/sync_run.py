@@ -62,6 +62,16 @@ won first, one done bit; E2' B10 won after B15): a new done bit that is an end a
 that end's switch and leaves the next one of the chain as it was; the guide's due switch is the armed end of the playing
 bank when there is one (after W4 the bank that is not the chain's next one plays its battle to its end).
 
+(22 Dec 2026, wfp2) The waterfall's alternation (the table's `alternation`, out of the chain: A1 out of S1's B15, A2 out of
+S2's B10, at each round's end from W4 until one battle is won; X039 x039_split_alt): a new done bit that is an alternation
+switch is checked as a switch (every check above: the bank, its resume point, the held one, the forces, gold and flags) and
+leaves the chain's next as it was; X039 clears both alternation bits before its move (not a retry). Each one's record (the
+round's end) starts a measure: the switch's frame, the frames whose picture is black (picture_level under 3) and the frame
+the other battle is lit again for 30 frames (a table in the report), with pictures of the first --alt-shots each way. No
+forced win in the two battles while they alternate, but --first-win BANK:ROW:N's (SYNTHETIC: which battle is won first).
+The triggers inside them (TRIG: the ambush, the bridge, part B's and part C's flags) are logged at their first rise with
+the scene, the round and the record waiting in the home.
+
 (27 Nov 2026, sync5) The waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"): a switch armed early (the table's
 `armed_with`: S1 97 -> 128 after battle B15 won before its ambush) is taken as the switch that fired when it comes before
 the due one, and the chain goes on after it; done bits cleared (a resumed waterfall battle lost: its defeat hook,
@@ -324,6 +334,13 @@ def main():
     ap.add_argument('--fade-scene', metavar='BANK:SCENE', help='--fade-csv: the scene whose frames are written (and 300 after it)')
     ap.add_argument('--fade-shots', action='store_true', help='with --fade-csv: a picture when the picture goes dark or comes back '
                     '(at most 400)')
+    ap.add_argument('--first-win', metavar='BANK:ROW:N', help='(22 Dec 2026, wfp2) SYNTHETIC like every forced win: while the '
+                    'waterfall\'s alternation is on (W4 done, neither battle won: the table\'s `alternation`), the forced wins '
+                    'only in that bank\'s battle row, once N alternation switches are done and its --split-aids aids are '
+                    'done, from 600 frames into its round; the other battle\'s wait for the end (it then plays alone, its '
+                    'forced wins as in any battle). Without it, no forced win in the two battles while they alternate')
+    ap.add_argument('--alt-shots', type=int, default=2, help='(wfp2) pictures (the round\'s end, the black, the other battle '
+                    'lit) of the first N alternation switches each way, and their states with --states')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--colours', metavar='B:C,..', help='(pwc1, 10 Dec 2026) the build\'s start window colours by bank (0 S3, 1 S1, 2 S2, 3 PD): at every switch the entering bank\'s '
                     'colour (game state +0xF5) must be its start colour on a first entry, else the one it had when left; the cut\'s start too')
@@ -342,6 +359,12 @@ def main():
     sws = table['switches']
     retry = (table.get('retry') or [None])[0]                # (27 Nov 2026) the waterfall's retry switch (out of the chain)
     ends = table.get('ends', [])                             # (22 Dec 2026, wfp1) the waterfall's ends (out of the chain)
+    alts = table.get('alternation', [])                      # (22 Dec 2026, wfp2) the waterfall's alternation (out of the chain)
+    alt_seq = {x['seq']: x for x in alts}
+    alt_rows = {(x['bank_out'], x['from']): x for x in alts}  # its two battles: (bank, row)
+    alt_both = retry['both'] if retry and alts else None     # W4's bit: the alternation armed
+    alt_end = ends[0]['seq'] if ends and alts else None      # E1 / E1''s bit: one battle won, the alternation over
+    first_win = tuple(int(x) for x in a.first_win.split(':')) if a.first_win else None
     force_win = {tuple(int(x) for x in v.split(':')) for v in a.force_win}
     force_loss = {tuple(int(x) for x in v.split(':')[:2]): 1 for v in a.force_loss}
     loss_after = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) if v.count(':') > 1 else 600
@@ -495,6 +518,42 @@ def main():
             if not getattr(fade_row, 'warned', False):
                 fade_row.warned = True; say(f'# --fade-csv: frame {f}: {e_!r}')
 
+    # (22 Dec 2026, wfp2) the alternation's switches: per switch the frame its record was written (the round's end), the
+    # switch's frame, the black (frames with the picture's level under 3, picture_level) and the frame the other battle is
+    # lit again (30 frames on); pictures of the first --alt-shots each way (the round's end, the first black frame, the other
+    # battle lit). The triggers inside the two battles (TRIG): each flag's first rise, with the round and the record waiting
+    altm, alt_tab, n_alt, alt_by = [None], [], [0], {}
+
+    def alt_on(d):
+        return alt_both is not None and alt_both in d and alt_end not in d
+
+    def alt_shot(tag):
+        m_ = altm[0]
+        if not m_ or not m_['shots']: return
+        try: h.screenshot(os.path.join(a.out, f'alt_{m_["name"]}_{m_["k"]}_{tag}_{f}.png'))
+        except Exception: pass
+
+    def alt_sample():
+        m_ = altm[0]
+        fr0 = getattr(h, 'frame', None)
+        lu = picture_level(fr0, h.pixfmt)[0] if fr0 else -1.0
+        if lu < 0: return
+        if lu < 3.0:
+            m_['dark'] += 1; m_['lit'] = 0
+            if m_['d0'] is None:
+                m_['d0'] = f; alt_shot('b_black')
+        elif m_['sw'] is not None:
+            m_['lit'] += 1
+        if (m_['sw'] is not None and m_['lit'] >= 30) or f - m_['r'] > 6000:
+            m_['lit_at'] = f - 29 if m_['lit'] >= 30 else None
+            alt_shot('c_lit')
+            alt_tab.append(dict(m_))
+            say(f'  frame {f}: ALT {m_["name"]} #{m_["n"]}: the record at frame {m_["r"]} (round {m_["round"]}), the switch at '
+                f'{m_["sw"]}, ' + (f'the other battle lit from frame {m_["lit_at"]}: {m_["lit_at"] - m_["r"]} frames from the '
+                                   f'round\'s end, {m_["dark"]} of them black' if m_['lit_at'] else
+                                   f'NOT lit again within 6,000 frames ({m_["dark"]} black)'))
+            altm[0] = None
+
     def step(buttons):
         nonlocal f
         m = h.r32(MSG)
@@ -514,6 +573,7 @@ def main():
         if a.cards: card_check()
         if a.prep_watch: prep_check()
         if fade_csv[0] is not None: fade_row()
+        if altm[0] is not None: alt_sample()
 
     def bypass(choice):
         """--bypass-select (SYNTHETIC): the title scene's call of the Campaign select's overlay (X1OPMOV: the pool word
@@ -828,6 +888,12 @@ def main():
                                    f'{n_c} characters, turn {g[0x2B]} of {next((k for k in range(80) if g[0x2C + 2 * k] == 0xFF), 80)}', None))
                     say(f'  frame {f}: SPLIT a record of battle {bid:#x} written at {at:08X} ({size} bytes): round '
                         f'{g[0x11F]}, {n_m} monsters, {n_c} characters (bank {snap.bank} scene {snap.scene})')
+                    x_ = alt_rows.get((snap.bank, snap.scene[0]))
+                    if x_ and x_['battle'] == bid and alt_on(snap.done) and altm[0] is None:   # (wfp2: a round's end)
+                        k_ = alt_by.get(x_['name'], 0) + 1; alt_by[x_['name']] = k_
+                        altm[0] = dict(name=x_['name'], k=k_, n=None, r=f, round=g[0x11F], sw=None, d0=None, dark=0, lit=0,
+                                       lit_at=None, shots=k_ <= a.alt_shots)
+                        alt_shot('a_roundend')
                 else:
                     say(f'  frame {f}: SPLIT battle {bid:#x}\'s record now at {at:08X} ({size} bytes)')
             sw_seen[at] = b
@@ -860,6 +926,29 @@ def main():
                 f'its units, the round and turn order as at the cut: ' + ('ok' if ok else 'FAIL ' + ', '.join(bad[:12])))
             if not ok and first_fail[0] is None: first_fail[0] = f'the continuation of battle {bid:#x} at frame {f}'
             applied[0] = (bid, f)
+
+    # (22 Dec 2026, wfp2) the triggers inside the waterfall's two battles: each flag's first rise in its bank (a record laid
+    # over a fresh set-up sets the scene-local ones again: not counted), with the scene, the round and the record waiting
+    TRIG = {1: [(0x280, 'the ambush (B15, slot 17)'), (0x282, 'a member on the bridge\'s middle (B15 slot 8)'),
+                (0x281, 'the bridge scene (B15 slot 8)')],
+            2: [(0x213, 'region 3 (B10: part B\'s trigger)'), (0x855, 'part B played (B10 slot 6 -> scene 102)'),
+                (0x217, 'region 7 (B10: part C\'s trigger)'), (0x856, 'part C played (B10 -> scene 102)')]}
+    trig, trig_seen, trig_prev = [], set(), [None, None]
+
+    def trig_watch(snap):
+        if snap.bank not in TRIG: trig_prev[0] = None; return
+        cur = {fl: snap.flags[fl >> 3] >> (fl & 7) & 1 for fl, _ in TRIG[snap.bank]}
+        if trig_prev[0] == snap.bank:
+            for fl, what in TRIG[snap.bank]:
+                if cur[fl] and not trig_prev[1][fl] and (snap.bank, fl) not in trig_seen:
+                    trig_seen.add((snap.bank, fl))
+                    rh = h.read(SPLIT_HOME, 5)
+                    waits = rh[4] if rh[0] == 2 else None
+                    trig.append((f, snap.bank, snap.scene, snap.gs[0x11F], fl, what, waits, alt_on(snap.done), n_alt[0]))
+                    say(f'  frame {f}: TRIGGER {fl:#x} {what}: bank {snap.bank} scene {snap.scene}, round {snap.gs[0x11F]}; '
+                        + (f'battle {waits:#x}\'s record waits in the home' if waits is not None else 'no record waits')
+                        + (f'; the alternation on ({n_alt[0]} switches)' if alt_on(snap.done) else ''))
+        trig_prev[:] = [snap.bank, cur]
 
     def aid_due():
         """--split-aids: the aid for this battle row (its first scene not played yet, by its flag) and what it is for, or None"""
@@ -924,6 +1013,7 @@ def main():
         # where it ends must be the table's `first` of the last cut made, and nothing shown before
         sk = h.r32(SKIP)
         split_watch(snap)
+        if alts: trig_watch(snap)
         if sk == SKIP_CODE and ff[0] is None:                # (phase 3) an unseen run to a code point
             ff[0], ff[1] = f, sk
             say(f'  frame {f}: bank {snap.bank} scene {snap.scene}: a cutscene runs unseen (X022\'s skip to {sk:#x}: a code point)')
@@ -993,6 +1083,9 @@ def main():
         # cleared (and the retry switch's arming bit set, which no switch sets): its first switch is the next again
         gone = [d for d in prev.done if d not in snap.done]
         armbit = retry['after'] - 1 if retry else None
+        if gone and all(d in alt_seq for d in gone):        # (22 Dec 2026, wfp2) X039 cleared the alternation's bits before
+            prev = snap                                      # its move (each fires every round): no retry
+            continue
         if gone:
             retries.append((f, gone, snap.bank, snap.scene))
             say(f'  frame {f}: RETRY the waterfall\'s done bits {gone} cleared (bank {snap.bank} scene {snap.scene}): switch '
@@ -1000,6 +1093,7 @@ def main():
                 f'{snap.cut}' + ('; the retry switch armed' if armbit in snap.done and armbit not in prev.done else ''))
             done = min(gone)
             held.clear(); pre_held.clear(); applied[0] = None
+            trig_seen.clear()                                # (wfp2) the waterfall again: its triggers again
             prev = snap
             continue
         if armbit is not None and armbit in snap.done and armbit not in prev.done:
@@ -1011,7 +1105,13 @@ def main():
             new = [d for d in snap.done if d not in prev.done]
             if sw is not None and new and new[0] != sw['seq']:
                 alt = sws[new[0]] if new[0] < len(sws) else retry if retry and new[0] == retry['seq'] else None
-                if alt is not None and alt.get('armed_with') and done + 1 >= alt['armed_with']:
+                if new[0] in alt_seq:                        # (22 Dec 2026, wfp2) the waterfall's alternation
+                    n_alt[0] += 1
+                    sw = dict(alt_seq[new[0]], key='alt', n=n_alt[0])
+                    say(f'  frame {f}: the alternation {sw["name"]} #{n_alt[0]} fired ({sw["out"]} {sw["from"]} -> {sw["to"]}, into '
+                        f'{sw["into"]}; round {prev.gs[0x11F]} of battle row {sw["from"]})')
+                    if altm[0] is not None and altm[0]['name'] == sw['name']: altm[0]['sw'], altm[0]['n'] = f, n_alt[0]
+                elif alt is not None and alt.get('armed_with') and done + 1 >= alt['armed_with']:
                     say(f'  frame {f}: switch {alt["seq"] + 1} fired before switch {k + 1}: armed with switch '
                         f'{alt["armed_with"]} (the fallback: a battle won before its cut)')
                     sw, k = alt, alt['seq']
@@ -1039,7 +1139,7 @@ def main():
             report.append((sw, f, how_sw, checks))
             bad = [x for x in checks if not x[1]]
             nm_ = 'the retry switch' if sw.get('key') == 'retry' else f'the end {sw["name"]}' if sw.get('key') == 'end' \
-                else 'switch ' + str(k + 1)
+                else f'the alternation {sw["name"]} #{sw["n"]}' if sw.get('key') == 'alt' else 'switch ' + str(k + 1)
             say(f'== {nm_}/{len(sws)} ({sw["out"]} '
                 f'{sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
                 f'{how_sw}: ' + ('all checks ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad)))
@@ -1052,16 +1152,18 @@ def main():
                 say(f'# note: {note}')
                 if first_fail[0].startswith(f'switch {k + 1}: '): first_fail[0] += f' ({note})'
             # (27 Nov 2026) the fallback: the chain goes on after it; the retry switch: the group's first is still the next
-            if sw.get('key') not in ('retry', 'end'): done = k + 1
+            if sw.get('key') not in ('retry', 'end', 'alt'): done = k + 1
             last_switch_f = f
-            first_line[:] = [k + 1 if sw.get('key') != 'end' else sw['name'], h.r32(MSG), f]
-            tag = f'{k + 1:02d}' if sw.get('key') not in ('retry', 'end') else f'retry_{f}' if sw.get('key') == 'retry' \
-                else 'end_' + sw['name'].replace("'", 'p')
-            if a.states: h.save_state(os.path.join(states, f'switch_{tag}.state'))
+            first_line[:] = [k + 1 if sw.get('key') not in ('end', 'alt') else sw['name'] + (f' #{sw["n"]}' if sw.get('n') else ''),
+                             h.r32(MSG), f]
+            tag = f'{k + 1:02d}' if sw.get('key') not in ('retry', 'end', 'alt') else f'retry_{f}' if sw.get('key') == 'retry' \
+                else f'alt_{sw["n"]:03d}_{sw["name"]}' if sw.get('key') == 'alt' else 'end_' + sw['name'].replace("'", 'p')
+            if a.states and (sw.get('key') != 'alt' or alt_by.get(sw['name'], 0) <= a.alt_shots):
+                h.save_state(os.path.join(states, f'switch_{tag}.state'))
             try: h.screenshot(os.path.join(a.out, f'switch_{tag}.png'))
             except Exception: pass
             prev, pre, req, how_sw = after, after, None, 'by the game'
-            if bad: stop = f'a failed check at switch {k + 1}'; break
+            if bad: stop = f'a failed check at {nm_}'; break
             if a.until and done >= a.until:
                 for _ in range(a.until_tail): step({PAD['B']} if _ % 40 in range(20, 24) else set()); split_watch(Snap(h, camp))
                 stop = f'--until {a.until}: done'; break
@@ -1104,6 +1206,10 @@ def main():
                     say(f'  frame {f}: units {", ".join(hex((r - MONS) // 0xB0) for r in hit2)} to 0 HP inside a combat scene '
                         f'(--kill-in-action, SYNTHETIC; {len(en2) - len(hit2)} others standing; slot 8 and the win check follow)')
         ad = aid_due() if in_battle and (snap.bank, scene()[0]) not in force_win else None
+        alt_fw = alt_hold = False                            # (22 Dec 2026, wfp2) the alternation's battles: --first-win
+        if in_battle and (snap.bank, scene()[0]) in alt_rows and alt_on(snap.done):
+            alt_fw = first_win is not None and (snap.bank, scene()[0]) == first_win[:2] and n_alt[0] >= first_win[2]
+            alt_hold = not alt_fw
         fl_key = (snap.bank, scene()[0])
         if in_battle and force_loss.get(fl_key) and applied[0] and applied[0][0] == battle_id() & 0xFF \
                 and f - applied[0][1] >= loss_after[fl_key]:   # --force-loss (SYNTHETIC): the resumed battle's leader down
@@ -1125,9 +1231,9 @@ def main():
                 setf(0x217); say(f'  frame {f}: flag 0x217 set, region 7: part C a round on (--split-aids, SYNTHETIC)')
             elif isinstance(ad[0], int) and not fl_(ad[0]):
                 setf(ad[0]); say(f'  frame {f}: flag {ad[0]:#x} set (--split-aids, SYNTHETIC: before {ad[1]})')
-        if ad and ad[0] is not None:
-            pass                                         # (before its cut: no forced win)
-        elif in_battle and f - b_start > (600 if quick_win.get((snap.bank, scene()[0])) == done else a.ai) \
+        if (ad and ad[0] is not None) or alt_hold:
+            pass                                         # (before its cut: no forced win; wfp2: the alternation's battles)
+        elif in_battle and f - b_start > (600 if quick_win.get((snap.bank, scene()[0])) == done or alt_fw else a.ai) \
                 and f % (300 if not forced_win else 3000) == 0:
             en_ = enemies()
             ex_ = battle_exit.get((snap.bank, scene()[0]))
@@ -1256,7 +1362,8 @@ def main():
                  + '; first failure: ' + (first_fail[0] or 'none') + '.\n\n')
         md.write('| # | Switch | Frame | How | Checks |\n|---|---|---|---|---|\n')
         for sw, fr, hw, checks in report:
-            name = f'{sw["seq"] + 1}: {sw["out"]} {sw["from"]} -> {sw["to"]} into {sw["into"]}' if sw else 'start'
+            name = (f'{sw["name"]} #{sw["n"]}: ' if sw and sw.get('key') == 'alt' else f'{sw["name"]}: ' if sw and sw.get('key') == 'end'
+                    else '') + (f'{sw["seq"] + 1}: {sw["out"]} {sw["from"]} -> {sw["to"]} into {sw["into"]}' if sw else 'start')
             bad = [x for x in checks if not x[1]]
             md.write(f'| {sw["seq"] + 1 if sw else ""} | {name} | {fr} | {hw} | ' +
                      (f'{len(checks)} ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad))
@@ -1287,6 +1394,29 @@ def main():
                      '|---|---|---|---|---|---|\n')
             for k_, fs, fr, bk, sc, m_ in firsts:
                 md.write(f'| {k_} | {fs} | {fr} | {bk} | {sc} | {m_:#x} |\n')
+        if alt_tab or n_alt[0]:                              # (22 Dec 2026, wfp2) the waterfall's alternation
+            byn = {}
+            for x in alt_tab: byn.setdefault(x['name'], []).append(x)
+            md.write(f'\n## The waterfall\'s alternation (phase 2): {n_alt[0]} switches (' +
+                     ', '.join(f'{nm} {sum(1 for r_ in report if r_[0] and r_[0].get("key") == "alt" and r_[0]["name"] == nm)}'
+                               for nm in sorted({x["name"] for x in alts})) + ')\n\n'
+                     '| # | Switch | Round ended | Record (frame) | Switch (frame) | First black | Black frames | Other battle lit (frame) | '
+                     'Round end to lit |\n|---|---|---|---|---|---|---|---|---|\n')
+            for x in alt_tab:
+                md.write(f'| {x["n"]} | {x["name"]} | {x["round"]} | {x["r"]} | {x["sw"]} | {x["d0"]} | {x["dark"]} | '
+                         f'{x["lit_at"] if x["lit_at"] else "not lit"} | {x["lit_at"] - x["r"] if x["lit_at"] else "-"} |\n')
+            for nm, xs in sorted(byn.items()):
+                ok_ = [x for x in xs if x['lit_at']]
+                if ok_:
+                    md.write(f'\n{nm}: {len(ok_)} measured; black {min(x["dark"] for x in ok_)}-{max(x["dark"] for x in ok_)} frames '
+                             f'(mean {sum(x["dark"] for x in ok_) / len(ok_):.0f}); round end to lit {min(x["lit_at"] - x["r"] for x in ok_)}-'
+                             f'{max(x["lit_at"] - x["r"] for x in ok_)} (mean {sum(x["lit_at"] - x["r"] for x in ok_) / len(ok_):.0f})\n')
+        if trig:
+            md.write('\n## Triggers in the two battles (phase 2)\n\n| Frame | Bank | Scene | Round | Flag | What | Record waiting | '
+                     'Alternation on (switches) |\n|---|---|---|---|---|---|---|---|\n')
+            for fr, bk, sc, rd, fl, what, w_, on_, na in trig:
+                md.write(f'| {fr} | {bk} | {sc} | {rd} | {fl:#x} | {what} | {hex(w_) if w_ is not None else "none"} | '
+                         f'{"yes (" + str(na) + ")" if on_ else "no"} |\n')
         if a.cards:
             md.write('\n## Chapter title cards (--cards)\n\n| Frame | Bank | Scene | Stile in VDP1 memory |\n|---|---|---|---|\n')
             for fr, bk, sc, who in cards:

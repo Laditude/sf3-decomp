@@ -324,6 +324,51 @@ def main():
                 check(f'ends: after E1, S1 {a_} -> {b_} ({why}): no switch', (bank(), scene()[0], done_bits()), (1, b_, bits0))
             request(DUMMY, 1); request(ch['from'], 1); request(ch['to'], 1)
             check(f'ends: after E1, switch #{ch["seq"] + 1} into S2 at 103.1', (bank(), scene()), (2, (e1['to'], 1)))
+        # (22 Dec 2026, wfp2) the alternation (the table's `alternation`, out of the chain), from the RAM before W4: a round's
+        # end as X039's x039_split_alt makes it (both alternation bits cleared, then the move to 255; SYNTHETIC: the test does
+        # what the C does), three rounds each way, then the ends from a round of each (E1 from B10; E1' from B15, then E2')
+        alts = {a_['name']: a_ for a_ in table.get('alternation', [])}
+        if ends and alts:
+            a1, a2 = alts['A1'], alts['A2']
+            abits = (a1['seq'], a2['seq'])
+
+            def alt_move(a_):
+                for k_ in abits: setbit(k_, 0)
+                request(DUMMY, 1); request(a_['from'], 1); request(a_['to'], 1)
+            c.write_bytes(0x06000000, snaps[first + 3])
+            request(DUMMY, 1); request(a2['from'], 1); request(a2['to'], 1)
+            check(f'alternation: before W4, S2 {a2["from"]} -> {a2["to"]}: no switch (A2 armed by W4 only)',
+                  (bank(), scene()[0], [d for d in done_bits() if d in abits]), (2, a2['to'], []))
+            c.write_bytes(0x06000000, snaps[first + 3])
+            request(DUMMY, 1); request(w4['from'], 1); request(w4['to'], 1)
+            s2_w4 = resume(2)
+            check('alternation: W4 into S1 at B15 (held)', (bank(), scene()), (1, tuple(a1['hold'])))
+            for rnd in range(1, 4):
+                s1_at, s2_at = resume(1), resume(2)
+                alt_move(a1)
+                check(f'alternation: round {rnd}: A1 S1 {a1["from"]} -> {a1["to"]} (B15\'s round end) into S2 at its resume point '
+                      f'{s2_at}, S1 held at {tuple(a1["hold"])}, bit {a1["seq"]} alone', (bank(), scene(), resume(1),
+                      [d for d in done_bits() if d in abits]), (2, s2_at, tuple(a1['hold']), [a1['seq']]))
+                if rnd == 1: check('alternation: round 1: B10 from its start (W4\'s target)', scene(), s2_w4)
+                alt_move(a2)
+                check(f'alternation: round {rnd}: A2 S2 {a2["from"]} -> {a2["to"]} (B10\'s round end) into S1 at B15 {tuple(a1["hold"])}, '
+                      f'S2 held at {tuple(a2["hold"])}, bit {a2["seq"]} alone', (bank(), scene(), resume(2),
+                      [d for d in done_bits() if d in abits]), (1, tuple(a1['hold']), tuple(a2['hold']), [a2['seq']]))
+                if rnd == 2: snaps['alt'] = c.read_bytes(0x06000000, 0x100000)    # (S1 playing B15, B10 held: for E1' below)
+            alt_move(a1)
+            setbit(a2['seq'], 1)                                 # (a stale bit: X039 clears both before its move)
+            request(DUMMY, 1); request(a2['from'], 1); request(a2['to'], 1)
+            check(f'alternation: S2 {a2["from"]} -> {a2["to"]} with A2\'s bit set (not cleared first): no switch', (bank(), scene()[0]), (2, a2['to']))
+            request(DUMMY, 1); request(e1['from'], 1); request(e1['to'], 1)
+            check(f'alternation: E1 S2 {e1["from"]} -> {e1["to"]} (B10 won in its round) into S1 at B15 {tuple(a1["hold"])}, S2 left at '
+                  f'{e1["to"]}.1', (bank(), scene(), resume(2)), (1, tuple(a1['hold']), (e1['to'], 1)))
+            c.write_bytes(0x06000000, snaps['alt'])
+            request(DUMMY, 1); request(e1p['from'], 1); request(e1p['to'], 1)
+            check(f'alternation: E1\' S1 {e1p["from"]} -> {e1p["to"]} (B15 won in its round) into S2 at B10 {tuple(a2["hold"])} '
+                  '(held: from its record)', (bank(), scene(), resume(1)), (2, tuple(a2['hold']), (e1p['to'], 1)))
+            request(DUMMY, 1); request(e2p['from'], 1); request(e2p['to'], 1)
+            check(f'alternation: then E2\' S2 {e2p["from"]} -> {e2p["to"]} (B10 won alone) into S1 at {e1p["to"]}.1',
+                  (bank(), scene()), (1, (e1p['to'], 1)))
         c.write_bytes(0x06000000, snaps[first + 3])          # B10 lost while B15 waits (phase 2: W4 done, no end; here before
         # W4, as the hook clears the group's bits either way)
         s1_at = resume(1)

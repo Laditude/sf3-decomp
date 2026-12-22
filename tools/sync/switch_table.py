@@ -327,6 +327,27 @@ ENDS = [
          why='S2 battle B10 won after E1\': its exit 1 to scene 103 goes to S1 instead, at its resume point (97.1: scene 97 '
              'to its cut before S1\'s chapter end, switch 28); S2 resumes at 103.1'),
 ]
+# (22 Dec 2026, wfp2: the waterfall's phase 2; the owner's order, "from this point, alternate between S1 and S2 at the end of
+# every round"; the spec's step 9) the alternation: two switches out of the chain, one out of each battle at its round's end
+# (X039's x039_split_alt, called by X007 at `loop:` with the turn list done, moves to scene HOLD_KEY with the record armed:
+# X007 ends the battle, 61, and keeps it), into the other bank at its resume point, the leaving bank held at its battle
+# (BANK_TR_HOLD: it comes back from its record at the next round's start). Armed once W4 (ENDS_AFTER) has fired, like the ends;
+# X039 clears both done bits (one byte: ALT_BYTE) before each move, so each fires every round; once one battle is won
+# (END_BIT, E1 or E1') X039 makes no move and the other battle plays alone to its end. `battle`: the battle's id (game state
+# +0x18's low byte, the record's +4), which X039 tests with the bank
+ALT_BITS = (61, 62)
+ALTS = [
+    dict(key='(the waterfall: S1 battle B15 at a round\'s end)', name='A1', out='S1', move=(20, HOLD_KEY), into='S2',
+         done=ALT_BITS[0], hold=(20, 1), battle=0x0F, unchecked='a split battle\'s round-end cut: the move only names the switch',
+         why='S1 battle B15 (row 20) at the end of a round while B10 has not been won (W4 done, END_BIT not): B15 waits in its '
+             'record (taken at the round\'s end: the next round\'s turn order is made at its resume), S2 at its resume point '
+             '(16.0 after W4: B10 fresh, its intro first; later 16.0 held: B10 from its record); S1 held at 20.1'),
+    dict(key='(the waterfall: S2 battle B10 at a round\'s end)', name='A2', out='S2', move=(16, HOLD_KEY), into='S1',
+         done=ALT_BITS[1], hold=(16, 0), battle=0x32, unchecked='a split battle\'s round-end cut: the move only names the switch',
+         why='S2 battle B10 (row 16) at the end of a round while B15 has not been won: B10 waits in its record (in the second '
+             'place while B15\'s is in the home; X039 moves it to the home as B15\'s is applied), S1 at its resume point (20.1, '
+             'held: B15 from its record); S2 held at 16.0'),
+]
 CHRONO_OPENING = [
     dict(key='Synbios enters Imperial district', out='S1', move=(41, 43),
          why='Central Saraband\'s exit 2 to West Saraband, the Imperial district (43.1); CAMPAIGN.md B'),
@@ -748,6 +769,13 @@ def build(rows, replan=None):
         x = dict(seq=e['done'], name=e['name'], key=e['key'], out=e['out'], frm=e['move'][0], to=e['move'][1], entry=entry,
                  into=e['into'], target='resume', at=None, why=e['why'], evidence=ev, after_bit=e.get('after_bit'))
         ends_.append(x); by_end[e['name']] = x
+    # (22 Dec 2026, wfp2) the alternation (ALTS): out of the chain like the ends, armed with them
+    alts_ = []
+    for e in ALTS:
+        entry, ev = check(e, blocks)
+        alts_.append(dict(seq=e['done'], name=e['name'], key=e['key'], out=e['out'], frm=e['move'][0], to=e['move'][1],
+                          entry=entry, into=e['into'], target='resume', at=None, hold=e['hold'], battle=e['battle'],
+                          why=e['why'], evidence=ev))
     for sw in out:
         if sw['out'] != live: sys.exit(f'switch_table: switch {sw["seq"]} ({sw["key"]}) leaves {sw["out"]} while {live} plays')
         resume[sw['out']] = tuple(sw['hold']) if sw.get('hold') else (sw['to'], sw['entry'])   # (phase 3: hold)
@@ -767,6 +795,7 @@ def build(rows, replan=None):
             entered.add(nxt)
         live = nxt
         if sw['key'] == ENDS_AFTER:                       # (22 Dec 2026, wfp1) the ends after W4: E1 (B10 first) into S1's
+            held_at = {'S1': resume.get('S1'), 'S2': (sw['to'], sw['entry'])}   # (wfp2: the alternation's, below)
             by_end['E1']['at'] = resume.get(by_end['E1']['into'])   # held B15; phase 1's order E1' then E2' goes on the
             for nm in ('E1\'', 'E2\''):                   # resume model, so the next switch's target is E2''s
                 e = by_end[nm]
@@ -776,6 +805,14 @@ def build(rows, replan=None):
                 live = e['into']
             for e in ends_:
                 e['after'] = (e['after_bit'] + 1) if e['after_bit'] is not None else sw['seq'] + 1
+            # (22 Dec 2026, wfp2) the alternation: armed by W4 too; each leaves its bank held at its battle, which is the
+            # bank's battle after W4 (S1: W3's hold, B15; S2: W4's move, B10) and the end leaving that bank leaves from
+            for a_ in alts_:
+                a_['after'] = sw['seq'] + 1
+                if tuple(a_['hold']) != tuple(held_at[a_['out']] or ()):
+                    sys.exit(f'switch_table: {a_["key"]}: hold {a_["hold"]} is not {a_["out"]}\'s battle after W4 {held_at[a_["out"]]}')
+                if any(e['out'] == a_['out'] and e['frm'] != a_['frm'] for e in ends_):
+                    sys.exit(f'switch_table: {a_["key"]}: its battle row {a_["frm"]} is not the one {a_["out"]}\'s ends leave')
         # (30 Nov 2026) the bank build's rule (banks_build.sync_blocks) at the table's own build: one scene/entry pair per
         # record, so a switch with a hold cannot also name a set place (into_at) for the bank it enters
         if sw.get('hold') and sw['target'] != 'resume':
@@ -787,6 +824,14 @@ def build(rows, replan=None):
     if any('after' not in e for e in ends_): sys.exit(f'switch_table: no switch {ENDS_AFTER} for the waterfall\'s ends')
     if min(e['seq'] for e in ends_) <= len(out) + 2: sys.exit('switch_table: an end\'s done bit inside the table, retry or merge')
     by_key.update({e['key']: e for e in ends_})
+    # (22 Dec 2026, wfp2) the alternation's bits: past the ends', below the chapters' pending bits, both in one done byte (X039
+    # clears them with one write: sync_cuts.h SYNC_ALT_MASK)
+    if any('after' not in a_ for a_ in alts_): sys.exit(f'switch_table: no switch {ENDS_AFTER} for the alternation')
+    ab = sorted(a_['seq'] for a_ in alts_)
+    if ab[0] <= max(e['seq'] for e in ends_) or ab[-1] >= CHAPTER_PEND_BIT or len(set(ab)) != len(ab):
+        sys.exit(f'switch_table: the alternation\'s done bits {ab} are not past the ends\' and below the chapters\'')
+    if len({b >> 3 for b in ab}) != 1: sys.exit(f'switch_table: the alternation\'s done bits {ab} are not in one byte')
+    by_key.update({a_['key']: a_ for a_ in alts_})
     # (27 Nov 2026) the waterfall's retry switch: after the table's switches, out of the chain (the JSON's `retry`)
     entry, ev = check(RETRY, blocks)
     first, last = by_key[FALL_FIRST]['seq'], by_key[FALL_LAST]['seq']
@@ -801,7 +846,7 @@ def build(rows, replan=None):
     if retry['into'] != out[first]['out']: sys.exit('switch_table: the retry must go to the bank of the waterfall\'s first cut')
     shared, why = shared_flags(rows)
     return dict(switches=out, collapsed=notes, tail=tail, start=first_bank, shared=shared, shared_why=why, retry=retry,
-                ends=ends_, chapters=chapter_table(chapters, out, by_key) if replan else [])
+                ends=ends_, alternation=alts_, chapters=chapter_table(chapters, out, by_key) if replan else [])
 
 
 def chapter_table(rows, out, by_key):
@@ -866,6 +911,12 @@ def write_json(t, path):
                  to=e['to'], entry=e['entry'], into=e['into'], bank_into=BANK[e['into']], target='resume',
                  at=list(e['at']) if e['at'] else None, after=e['after'], battles=[e['frm']])
             for e in t.get('ends', [])]
+    # (22 Dec 2026, wfp2) the waterfall's alternation (ALTS): out of the chain, done bit seq (X039 clears both before each move),
+    # armed by bit after - 1 (W4's), hold: where the leaving bank comes back (its battle, from its record); battle: its id
+    alts = [dict(seq=a_['seq'], name=a_['name'], key=a_['key'], out=a_['out'], bank_out=BANK[a_['out']], **{'from': a_['frm']},
+                 to=a_['to'], entry=a_['entry'], into=a_['into'], bank_into=BANK[a_['into']], target='resume', at=None,
+                 after=a_['after'], hold=list(a_['hold']), battle=a_['battle'], battles=[a_['frm']])
+            for a_ in t.get('alternation', [])]
     j = dict(format=1, about='The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 '
                              'and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono '
                              'screenplay; docs/SYNC_BATTLES.md "Phase 1"). Each switch: the move in bank_out (from -> to, '
@@ -891,6 +942,10 @@ def write_json(t, path):
                              'decomp/include/sync_fall.h); ends (22 Dec 2026, the waterfall in the owner\'s new order): '
                              'switches out of the chain, done bit seq (two ends share one: the first to fire disarms the '
                              'other), armed by bit after - 1, each a battle won first or second (battles: its row); '
+                             'alternation (22 Dec 2026, phase 2 of the owner\'s new order): switches out of the chain, one out '
+                             'of each of the waterfall\'s two battles at a round\'s end (X039 x039_split_alt makes the move to '
+                             '255 and clears both done bits first, so each fires every round), armed by bit after - 1 (W4\'s), '
+                             'hold: the leaving bank\'s battle, battle: its id; '
                              'chapter_end / chapter_start (16 Dec 2026, the owner\'s 15 Dec order): '
                              'the Synchronology\'s chapter that ends at this switch (its summaries, card, jingle, both forces '
                              'healed, one save from the bank it enters) and the one whose card shows after it; chapters: each '
@@ -898,7 +953,7 @@ def write_json(t, path):
                              'ends at (decomp/include/sync_chapters.h)',
              start=dict(bank=BANK[t['start']], scenario=t['start'], scene=FIRST[t['start']][0], entry=FIRST[t['start']][1]),
              first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
-             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, ends=ends,
+             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, ends=ends, alternation=alts,
              merges=merges(len(t['switches'])),
              **({'chapters': [dict(n=c['n'], title=c['title'], start=c['start'], end=c['end']) for c in t['chapters']]}
                 if t.get('chapters') else {}))
@@ -993,6 +1048,21 @@ def write_md(t, path):
                   f'{e["entry"]}; then {e["into"]} resumes at scene {e["at"][0]} entry {e["at"][1]} (in phase 1\'s order). '
                   f'{e["why"]}. Workbook: {"; ".join(e["evidence"])}.']
         L.append('')
+    if t.get('alternation'):                             # (22 Dec 2026, wfp2) the alternation, out of the chain
+        L += ['## The waterfall\'s alternation (22 Dec 2026, phase 2 of the owner\'s new order)', '',
+              'Out of the chain: from switch ' f'{t["retry"]["both"] + 1} (W4) on, the two battles alternate at the end of every '
+              'round, B15\'s first (its ambush round). At a round\'s end (the turn list done) X039\'s x039_split_alt arms the '
+              'record and moves to scene 255; X007 ends the battle (61) and keeps it; the layer\'s switch below enters the other '
+              'bank at its resume point and holds the leaving bank at its battle. X039 clears both bits before each move, so '
+              'each switch fires every round; not on a battle\'s first pass (round 0) nor on the first pass after a resume '
+              '(flag 0x109: slot 6 runs for the new round\'s first unit instead, flag 0x147), and not once one battle is won (E1 '
+              f'or E1\', bit {t["ends"][0]["seq"]}): the other then plays alone to its end.', '']
+        for a_ in t['alternation']:
+            L += [f'- **{a_["name"]}** (done bit {a_["seq"]}, armed by bit {a_["after"] - 1}): {a_["out"]} {a_["frm"]} -> '
+                  f'{a_["to"]} (battle id {a_["battle"]:#04x}\'s round end); then {a_["into"]} resumes where it was left; '
+                  f'{a_["out"]} comes back at scene {a_["hold"][0]} entry {a_["hold"][1]} (held). {a_["why"]}. Workbook: '
+                  f'{"; ".join(a_["evidence"])}.']
+        L.append('')
     r = t['retry']
     L += ['## The waterfall\'s retry (27 Nov 2026)', '',
           f'- A battle of the waterfall lost after its record was applied: switches {r["first"] + 1}-{r["last"] + 1} are played '
@@ -1058,6 +1128,18 @@ def write_cuts(t, path):
           f'#define SYNC_FALL_END2        {r["ends"][1]:3d}',
           f'#define SYNC_FALL_S2_SCENE    {r["hold"][0]:3d}   /* {r["out"]}\'s place in the group\'s first stretch: its resume point */',
           f'#define SYNC_FALL_S2_ENTRY    {r["hold"][1]:3d}']
+    if t.get('alternation'):                             # (22 Dec 2026, wfp2) the alternation (x039.c x039_split_alt)
+        al = {a_['name']: a_ for a_ in t['alternation']}
+        bt = sorted(a_['seq'] for a_ in t['alternation'])
+        L += ['/* (22 Dec 2026) the waterfall\'s alternation (x039.c x039_split_alt): at a round\'s end in battle SYNC_ALT_Sn_BATTLE of',
+              ' * bank Sn the move to 255 fires switch SYNC_ALT_Sn (out of the chain, armed by SYNC_FALL_BOTH); both bits cleared',
+              ' * before each move (done byte SYNC_ALT_S1 >> 3, mask SYNC_ALT_MASK) */']
+        for nm, sn in (('A1', 'S1'), ('A2', 'S2')):
+            a_ = al[nm]
+            if a_['out'] != sn: sys.exit(f'switch_table: the alternation {nm} leaves {a_["out"]}, not {sn}')
+            L += [f'#define SYNC_ALT_{sn}           {a_["seq"]:3d}   /* {a_["out"]} {a_["frm"]} -> {a_["to"]}, into {a_["into"]} (held {a_["hold"][0]}.{a_["hold"][1]}) */',
+                  f'#define SYNC_ALT_{sn}_BATTLE    0x{a_["battle"]:02X}   /* its battle\'s id (game state +0x18\'s low byte) */']
+        L.append(f'#define SYNC_ALT_MASK      0x{sum(1 << (b & 7) for b in bt):02X}')
     if (r['hold'][0], r['hold'][1]) != tuple(t['switches'][r['first']]['at']):
         sys.exit(f'switch_table: the retry\'s hold {r["hold"]} is not the first cut\'s entry into {r["out"]} {t["switches"][r["first"]]["at"]}')
     if t.get('chapters'):                                # (16 Dec 2026) the chapters (decomp/include/sync_chapters.h)

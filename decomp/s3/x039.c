@@ -421,6 +421,44 @@ ORIG(0x060C64A8) s32 x039_split_cut(void)
     split_capture(SPLIT_REC[0] == SPLIT_VERSION ? SPLIT_TMP : SPLIT_REC, &sv, SP_NVARS);
     return 0x10B;
 }
+
+/* (22 Dec 2026, wfp2: the waterfall's alternation, phase 2 of the owner's new order, "from this point, alternate between S1
+ * and S2 at the end of every round" (Work/incoming/waterfall_order_2026-12-22); the spec's step 9; docs/SYNC_BATTLES.md)
+ * X007's x007_battle at `loop:` with the turn list done (TURN_CUR -1: a round's end, or a battle's first pass), in the
+ * Synchronology once switch W4 has fired (SYNC_FALL_BOTH: both battles on), in S1's battle B15 or S2's battle B10 (the
+ * active bank and the battle id, sync_cuts.h SYNC_ALT_Sn_BATTLE):
+ * - nothing in round 0 (a battle's first pass: the fresh B10 after its intro; also the engine's own resume after a slot-5
+ *   scene, which X007 has only there);
+ * - flag 0x109 set (the first pass after a resume: a record taken at a round's end laid over the fresh set-up,
+ *   x039_split_resume): flag 0x147, so slot 6 runs for the new round's first unit (the engine's own resume skips slots 5
+ *   and 6 once; B10's part B and C checks are its slot 6), and no move: the round the other battle played comes first;
+ * - else, while neither battle is won
+ *   (SYNC_FALL_END1: E1 or E1' fired; the other then plays alone to its end), the cut: the record armed (x039_split_cut
+ *   writes it at X007's end with result 61: the home, or the second place while the other battle's waits in the home),
+ *   both alternation bits cleared (each switch fires every round: the layer's switch SYNC_ALT_S1 or SYNC_ALT_S2 into the
+ *   other bank at its resume point, this bank held at its battle) and the move to 255 (banks.h bank_cut_move); 1.
+ * The fade out is X002's at the battle's end, as any battle's; no music command (the other battle's set-up starts its own
+ * song); the next round's turn order is made at the resume. Flags 0x109 and 0x147: bytes 0x21 and 0x28 of the flags */
+HELPER(0x060C6800)
+__attribute__((noinline, noclone))
+ORIG(0x060C6800) s32 x039_split_alt(void)
+{
+    u8 *g = SPLIT_GS;
+    u32 b = BANK_ACTIVE, id = g[0x19];
+    if (!bank_sync_on() || !BANK_DONE_BIT(SYNC_FALL_BOTH)) return 0;
+    if (b == BANK_S1 ? id != SYNC_ALT_S1_BATTLE : b != BANK_S2 || id != SYNC_ALT_S2_BATTLE) return 0;
+    if (!g[0x11F]) return 0;
+    if (SPLIT_FLAGS[0x109 >> 3] & (1 << (0x109 & 7))) {
+        SPLIT_FLAGS[0x147 >> 3] |= 1 << (0x147 & 7);
+        return 0;
+    }
+    if (BANK_DONE_BIT(SYNC_FALL_END1)) return 0;
+    split_arm();
+    BANK_DONE_BYTE(SYNC_ALT_S1) &= ~SYNC_ALT_MASK;
+    bank_cut_move(255, 1);
+    return 1;
+}
+_Static_assert(SYNC_ALT_S1 >> 3 == SYNC_ALT_S2 >> 3, "the alternation's done bits are not in one byte");
 #undef sp_flag_set
 #undef sp_flag_clear
 #endif

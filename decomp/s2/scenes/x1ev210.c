@@ -690,6 +690,10 @@ ORIG(0x0605F300) void f_0605F300(void)
    * Garzel's "One problem down": S1 shows them) unseen; the barrier ends as in the original */
   ff = bank_sync_on();
   if (ff) bank_ff_start(0x7FFF);
+  /* (BANK_SYNC, 22 Dec 2026, wfp2: WP1, the lead's decision under the owner's rule of 20 Nov 2026, "music and sound changes
+   * after the specified line are cut too"; docs/SYNC_BATTLES.md: "staging, music and sound go") the unseen stretch asks for
+   * neither its music nor its sound effects (each s1st_sound_cmd below under !ff): the battle's song plays on, no effects in
+   * the black; the shown part from 0x918 has the original's sound */
   x022_camera_follow(0x3e,0);
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -719,7 +723,7 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_say(0x41,0x80);
   x022_actor_boing(0x42,2);
   x022_say(0x42,0x80);
-  s1st_sound_cmd(0x16);
+  if (!ff) s1st_sound_cmd(0x16);
   s1st_sound_pump();
   s1st_load_wait();
   x022_actor_set_speed(0x42,0x40000,0x20000);
@@ -751,7 +755,7 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_actor_walk_to(0x41,0x4d00000,0x5300000);
   x022_actor_wait_move(0x41);
   x022_actor_set_anim(0x41,1);
-  s1st_sound_cmd(0x218);
+  if (!ff) s1st_sound_cmd(0x218);
   /* (BANK_SYNC, wfs3's fix A) no white flash in the unseen run (the display off does not hide it) */
   if (!ff) x022_flash(4);
   x022_actor_set_speed(0x42,0x80000,0x40000);
@@ -775,7 +779,7 @@ ORIG(0x0605F300) void f_0605F300(void)
   iVar1 = x022_actor_get(0x42);
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;
   x022_wait(0xf);
-  s1st_sound_cmd(0x22e);
+  if (!ff) s1st_sound_cmd(0x22e);
   x022_actor_turn_toward(0x42,0x41);
   x022_wait(10);
   x022_actor_run_script(0x42,0x6063204);
@@ -783,22 +787,24 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_actor_boing(0x41,2);
   x022_say(0x41,0x80);
   x022_say(0x42,0x80);
-  s1st_sound_cmd(0xf0);
+  if (!ff) s1st_sound_cmd(0xf0);
   x022_wait(0x3c);
   x022_actor_run_script(0x42,0x6062aa8);
   x022_wait(0x10);
   iVar1 = x022_actor_get(0x42);
   x005_obj_set_sprite(iVar1,0x12e);
   x022_actor_set_anim(0x42,3);
-  s1st_sound_cmd(0x246);
+  if (!ff) s1st_sound_cmd(0x246);
   x022_wait(0x28);
-  s1st_sound_cmd(0x270);
+  if (!ff) s1st_sound_cmd(0x270);
   x022_actor_set_pos(0x42,0x10000000,0x10000000);
   x022_wait(0x3c);
   x022_actor_boing(0x41,2);
   x022_wait(0xf);
-  s1st_sound_cmd(0xf1);
-  s1st_sound_cmd(0x19);
+  if (!ff) {
+    s1st_sound_cmd(0xf1);
+    s1st_sound_cmd(0x19);
+  }
   x022_actor_turn_to(0x41,-0x4000);
   x022_actor_boing(0x41,2);
   x022_say(0x41,0x80);
