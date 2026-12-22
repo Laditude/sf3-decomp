@@ -993,6 +993,13 @@ def main():
                         + (f'; the alternation on ({n_alt[0]} switches)' if alt_on(snap.done) else ''))
         trig_prev[:] = [snap.bank, cur]
 
+    def trig_again():
+        """(wfp3) the scenes inside the battles came again: after each restart's set-up the bridge (bank 1, 0x281) and part C
+        (bank 2, 0x856); after each Egress's return that battle's (0x281 in B15, 0x856 in B10)"""
+        def seen(after, bk, fl): return any(t_[0] > after and t_[1] == bk and t_[4] == fl for t_ in trig)
+        return all(seen(r_['setup'][0], 1, 0x281) and seen(r_['setup'][0], 2, 0x856) for r_ in p3['restarts']) and \
+            all(seen(x['back'], x['bank'], 0x281 if x['bank'] == 1 else 0x856) for x in p3['egr'])
+
     def aid_due():
         """--split-aids: the aid for this battle row (its first scene not played yet, by its flag) and what it is for, or None"""
         if not a.split_aids: return None
@@ -1044,6 +1051,7 @@ def main():
                     rh_ = h.read(SPLIT_HOME, 5)
                     eg_['back'] = f
                     p3['lit'] = ('egress', f, 0)
+                    for k_ in [k_ for k_ in trig_seen if k_[0] == prev.bank]: trig_seen.discard(k_)   # its triggers again
                     say(f'  frame {f}: back in battle row {sc} after the Egress (frame {eg_["f"]}): the home holds {rh_[0]} '
                         f'{rh_[4]:#x}, flag 0x109 {h.read(FLAGS + (0x109 >> 3), 1)[0] >> (0x109 & 7) & 1} (a fresh start: 0)')
             if lost_at[0] and prev.bank == lost_at[0][0] and sc != lost_at[0][1]:
@@ -1109,6 +1117,12 @@ def main():
             if bad_h and first_fail[0] is None: first_fail[0] = f'the restart\'s healing at frame {f}'
             p3['lit'] = ('restart', f, 0)
             p3['setup'] = f
+        if lost_at[0] and in_battle and f % 60 == 0 and not any(x['f'] == lost_at[0][2] for x in p3['egr']):
+            try:                                             # (wfp3) the battle's last frames after the forced fall: the
+                h.screenshot(os.path.join(a.out, f'fallwatch_{lost_at[0][2]}_{f}.png'))   # "has fallen" window among them
+                old_ = sorted(int(q_.rsplit('_', 1)[1][:-4]) for q_ in os.listdir(a.out) if q_.startswith(f'fallwatch_{lost_at[0][2]}_'))
+                for o_ in old_[:-4]: os.remove(os.path.join(a.out, f'fallwatch_{lost_at[0][2]}_{o_}.png'))
+            except Exception: pass
         if p3['fall_shots'] and f >= p3['fall_shots'][0]:
             try: h.screenshot(os.path.join(a.out, f'fall_{p3["restarts"][-1]["f"] if p3["restarts"] else 0}_{f}.png'))
             except Exception: pass
@@ -1433,7 +1447,7 @@ def main():
                 stop = f'a fault, PC {p:08X}'; h.screenshot(os.path.join(a.out, 'fault.png')); break
         if a.end_after and p3['end_at'] is None and not egress and not any(force_loss.values()) and (a.egress or a.force_loss) \
                 and all(r_['setup'] for r_ in p3['restarts']) and all(x['back'] for x in p3['egr']) \
-                and (p3['restarts'] or p3['egr']):
+                and (p3['restarts'] or p3['egr']) and trig_again():
             p3['end_at'] = f + a.end_after
             say(f'  frame {f}: every --force-loss and --egress used and back: the run stops at frame {p3["end_at"]} (--end-after)')
         if p3['end_at'] is not None and f >= p3['end_at']:
