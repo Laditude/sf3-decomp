@@ -22,7 +22,6 @@
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the screen armed (x002_main: BPREP_ARMED), a joiner marked (BPREP_JOINED) */
 #include "sync_emblem.h"       /* OPT_SYNC_EMBLEM: the Synchronology's switch emblem (x002_main, after a switch) */
 #include "sync_chapters.h"     /* BANK_SYNC: the Synchronology's chapter ends and cards (x002_main, after a switch) */
-#include "sync_fast.h"         /* BANK_SYNC: the waterfall's faster switches (x002_main: T4a's MOD_LOAD) */
 #include "hq_sell.h"           /* OPT_HQ_SELL: the pending sales paid at a scene change (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
@@ -2167,15 +2166,12 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
                 *(u16 *)BPREP_PICKS = set != 1 || OPT(BATTLE_PREP_PARTS) != 1 ? BPREP_ARMED : 0;
             if (set != 1) {
                 set = 1;
-                /* (BANK_SYNC, 22 Dec 2026, wfp5: T4a, sync_fast.h) through X039's x039_mod_load, which queues each as before
-                 * but X011, X012 and X015 at the alternation's switches when the bytes in RAM are still the file's (all six
-                 * through it: one call address, X002's room) */
-                MOD_LOAD(0x1CA, 0x06054500);
-                MOD_LOAD(0x1CD, 0x06068000);
-                MOD_LOAD(0x1CE, 0x06070000);
-                MOD_LOAD(0x1CF, 0x06080000);
-                MOD_LOAD(0x1D0, 0x06088000);
-                MOD_LOAD(0x1D1, 0x0609D800);
+                s1st_queue_load(0x1CA, 0x06054500);
+                s1st_queue_load(0x1CD, 0x06068000);
+                s1st_queue_load(0x1CE, 0x06070000);
+                s1st_queue_load(0x1CF, 0x06080000);
+                s1st_queue_load(0x1D0, 0x06088000);
+                s1st_queue_load(0x1D1, 0x0609D800);
             }
             s1st_load_wait();
             CALLF(FN1ST(0x060150F0), void, (void))();

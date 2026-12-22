@@ -932,27 +932,26 @@ scene: X022). The cut now calls only X022's own end (its export 2, 0x06070018, w
 units' spawn (`x007_unit_appear`) and X007's end of the battle call X007, X005, X003 and 1ST only. The other cuts that arm a
 record (B3's, `sync_rst_take`, `x039_split_alt`) have no cutscene end to drop.
 
-**X011, X012 and X015 not read again at the alternation's switches (T4a; wfx1 2.5):** an alternation switch reads the battle
-set again (X002 x002_main: the bank changed, `set` -1), but X011, X012 and X015 are the same files in both banks and mostly
-still right in RAM after a battle (wfx1: X011 and X012 0 bytes differ, X015 0-7). X002 queues its six battle set files through
-X039's `x039_mod_load` (`sync_fast.h` MOD_LOAD; X002's cost: the call's address, 4 bytes), which queues each as 1ST's
-`s1st_queue_load` does, except X011, X012 or X015 while both battles are on (W4's done bit 26 on, E1's 59 off) when the bytes
-where it goes, as many as GFS's table gives the file, have the file's Fletcher pair: then the file is not read. The pairs are
-six words in X039 (`x039_mod_sums`, 0x060C693C), placeholders the builder replaces after the image's layout
-(`banks_build.py` `bake_mod_sums`, every copy of X039 on the disc). About 86 KB summed through the cache-through mirror:
-about one frame. Any byte differing: the load as before. The bank files' head is unchanged (no format change for SF3PC's
-installer). In X039 at 0x060C68A8 (148 bytes) and 0x060C693C (28), in the free part after `x039_split_alt`'s room to
-`x039_bc_sort`'s pin (`x039_map.json`); the relinked all-in-one only (OPT_SPLIT_BATTLE), not the PC's.
-- wfp5 built it (c0eb6810, ee75ae74). Its room stop (wfp5_nfith) was measured at 03c109f6, which still had phase 3's 20 bytes
-  in X002; at sync-order-4's 8f234fa2 X002 has 56 bytes spare and X039 382 (wfi1_fith3, ALL with the Synchronology, the
-  owner's plan and the developer options). The lead (22 Dec 2026, revised Q4 step 2 and Q3 A) kept wfp5's form; wfp6 put it
-  back on the W1 fix without X002's test.
-- `bake_mod_sums` (wfp6) also checks that a directory naming its own copy of a file (S1's zone keeps its own X011, X012 and
-  X015) has the root's bytes there: the sums are the root's, so a copy with other bytes of the same size would be skipped
-  wrongly. The build stops on that.
-- The form in the layer that the lead's first Q4 B asked for (X011 and X012 only, the sums in the bank head at +84, the
-  retired stub `bank_cd_stall`'s slot as the entry) was built and measured on its own branch (sync-order-5-t4a, 12eb6da4):
-  its C is 136 bytes, the layer then 15,688 of 15,600 bytes (88 over; a local link with the layer's flags). Not kept.
+**X011, X012 and X015 not read again at the alternation's switches (T4a; wfx1 2.5): not kept, it does not fit.** An
+alternation switch reads the battle set again (X002 x002_main: the bank changed, `set` -1), but X011, X012 and X015 are the
+same files in both banks and mostly still right in RAM after a battle (wfx1: X011 and X012 0 bytes differ, X015 0-7). T4a
+would queue X002's battle set through a check that leaves such a file unread when its bytes in RAM have the file's Fletcher
+pair. Measured with the builder's fit check (wfp6, 22 Dec 2026), ALL with the Synchronology, the owner's plan and the
+developer options, without and with the cartridge (the same result both times):
+- **wfp5's form in X039** (`x039_mod_load` 148 bytes pinned at 0x060C68A8, `x039_mod_sums` 28 at 0x060C693C, X002's call
+  +4 bytes; on the branch sync-order-5-t4a-x039, fb2a7e43; the lead's revised Q4 step 2): neither module relinks.
+  - X039: "the functions still to place need 21434 bytes and the free parts hold 21428": 6 over. Its 382 spare bytes at
+    sync-order-4's 8f234fa2 (wfi1_fith3) are gaps between the relinked functions; the two pins take 176 bytes inside the
+    largest gap and the functions that filled it no longer fit in the others.
+  - X002: its last function (12 bytes) finds no free part: 8 bytes left in all, the largest part 8. X002's 56 spare bytes are
+    gaps too; the 4 bytes of x002_main moved the layout, and the relaxed sizes grew (calls farther apart: bsr becomes jsr):
+    48 bytes in all.
+- **The slim form in the layer** (the lead's first Q4 B: X011 and X012 only, the sums in the bank head at +84, the retired
+  stub `bank_cd_stall`'s slot as the entry; sync-order-5-t4a, 12eb6da4): `bank_mod_load` is 136 bytes of C and the layer
+  has 48 left after the W1 fix (15,552 of 15,600 bytes, wfp6_Afdn), so 88 over (a local link with the layer's flags: 15,688
+  bytes). It also needs X002's +4 bytes for the call, which X002 cannot take (above).
+The bank files' head is unchanged (84 bytes): no format change for SF3PC's installer. What would make room is for the lead:
+see wfp6's handover (`Work/runs/agents/2026-12-22_wfp6_handover.md`).
 
 **Not built in phase 5:**
 - **T7 (COMMON1.SEQ not read again while sound RAM holds it):** 1ST reads a SEQ group only when the group asked for differs
