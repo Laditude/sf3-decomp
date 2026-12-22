@@ -2780,7 +2780,7 @@ battle ends, each switch like a Continue of that scenario. The order, its eviden
 
 The switch is the cut's transition of section 7 (`bank_transition`, `bank_enter`), which was there and unused (no bank
 file had transitions). Phase 1 adds, compiled only with `BANK_SYNC` (banks.h; every other build's layer is as before):
-- **The order.** `BankTransition`'s last byte (a pad, 0) is `after`: the switch that must have fired first (its `done`
+- **The order.** `BankTransition`'s last byte (a pad, 0) is `after` (`BankSyncTransition`'s too, 22 Dec 2026): the switch that must have fired first (its `done`
   index + 1). The builder numbers the switches in the chronological order (`done` = their place, `after` = the one
   before), so of the 43 only the next is armed, whichever bank holds it and however often its move happened before (a
   town's exit taken on an earlier visit). 128 done bits, so a table of up to 128 switches.

@@ -336,7 +336,8 @@ the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_ph
   Medion's side (the options and the joint-dialogue merge for P9 are in `Work/runs/agents/2026-11-25_syncopen.md`).
 - **The shared story flags** (35, every bank file's list): the flags of 0x400-0xFFF one scenario writes and a later one
   reads, from the workbook's flag rows and `CAMPAIGN.md`'s list, less those two scenarios write (0x46F).
-- **Room for phases 2 and 3.** A switch is a `BankTransition` (16 bytes: from, to, the target, its order); the line cuts and
+- **Room for phases 2 and 3.** A switch is a `BankTransition` (16 bytes: from, to, the target, its order; since 22 Dec 2026 a
+  `BankSyncTransition` of 12, the same fields less the unused flag condition: SCENARIO_BANKS.md 18.2); the line cuts and
   the split battles are data of their own (a scene's cut list; the continuation record above), the transition's bank
   byte keeps bits 0x04-0x20 free, and the table's `phase2` / `phase3` marks name the switches they refine.
 
