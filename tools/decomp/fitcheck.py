@@ -178,10 +178,16 @@ def check_one(target, a, out, results):
         for args, e in ([] if gen_err else steps):
             if run(tool + args, e, log):
                 # (22 Dec 2026, wfi1) a bank file that can't be built for a missing input of SF3_WORK (a fit seed without the
-                # scenario's tables: fit_work_r4cfg has no data/S1/scenes.csv, which HQ_BESTIARY's map reads) is not checked,
+                # scenario's tables: fit_work_r4cfg has no data/S1 or S2: scenes.csv for HQ_BESTIARY's map, the Bestiary's
+                # monsters.csv and warps.csv) is not checked,
                 # not a failure: one line says what is missing (the image build checks the bank files)
-                miss = re.search(r"FileNotFoundError: .*No such file or directory: '([^']+)'",
-                                 ([ln for ln in open(log, encoding='utf-8', errors='replace').read().splitlines() if ln.strip()] or [''])[-1])
+                # (the main log's last line, and a sub-step's own log when that line names one: the Bestiary's data.log)
+                tail = lambda f: ([ln for ln in open(f, encoding='utf-8', errors='replace').read().splitlines() if ln.strip()] or [''])[-1]
+                last = tail(log)
+                subs = [f for f in re.findall(r'([A-Za-z]:[^\s:]*\.log)\b', last) if os.path.isfile(f)]
+                miss = None
+                for ln in [last] + [tail(f) for f in subs]:
+                    miss = miss or re.search(r"FileNotFoundError: .*No such file or directory: '([^']+)'", ln)
                 if args[0] == 'banks' and miss and os.path.normcase(os.path.abspath(miss.group(1))).startswith(
                         os.path.normcase(os.path.abspath(app_paths.WORK or '?')) + os.sep):
                     nocheck = (f'{args[2]} bank file: NOT CHECKED: SF3_WORK has no {os.path.relpath(miss.group(1), app_paths.WORK)} '
