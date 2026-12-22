@@ -2850,7 +2850,10 @@ condition (`flag1`, always 0) and has one store action, MERGE_ALL on a move that
 `store_b` always 0). `BankSyncTransition` (banks.h) is {from, to, scene, entry, bank, done, merge, after}: 12 bytes, `merge`
 the merge's force. Only the layer built with `BANK_SYNC` reads it (`bank_transition`); every other layer's object is
 byte-identical (no build without the Synchronology has transitions), and the Synchronology's layer is 108 bytes smaller
-before relaxing (its `bank_scene_request`, where `bank_transition` is inlined: 0x3B4 -> 0x348). No RAM, no read and no
+before relaxing (its `bank_scene_request`, where `bank_transition` is inlined: 0x3B4 -> 0x348). Since c0a7893a the same
+layer also clears the waterfall's restart copy (split.h `SPLIT_RST`) in `bank_new_game_arm` and `bank_after_load`, which
+X002 did until it had no room left: 20 bytes, under `#if BANK_SYNC` with no `OPT(SPLIT_BATTLE)` test, as the layer's flags
+(`layer()`) don't carry `OPT_SPLIT_BATTLE` (every SYNC build has it). No RAM, no read and no
 gameplay change. The fit check (`fitcheck.py`) did not build the bank files, so it passed this head (wfp1_fith) and the
 image's bank step was the first to stop; since 22 Dec 2026 its 'on' run writes them after the relink (banks_build.py `banks`,
 S1's or S2's, both for ALL) and lists each bank file's resident part and new game against the buffer, DOES NOT FIT past it.

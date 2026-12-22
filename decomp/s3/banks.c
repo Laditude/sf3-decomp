@@ -12,7 +12,7 @@
 #include "campsel.h"        /* CAMPSEL_IMPORT (bank_new_game) */
 #include "wide_units.h"     /* WIDE_UNITS_CLEAR: the wide ids' unit planes with the records cleared (bank_new_game) */
 #include "char_ext.h"       /* CHX_CLEAR_CALL: the Extended characters' records cleared with the 60 (bank_new_game) */
-#include "split.h"          /* (BANK_SYNC, OPT_SPLIT_BATTLE) SPLIT_RST: the waterfall's restart copy, cleared at a new game and a load */
+#include "split.h"          /* (BANK_SYNC) SPLIT_RST: the waterfall's restart copy, cleared at a new game and a load */
 
 #if OPT_SCENARIO_BANKS
 
@@ -1132,8 +1132,10 @@ void bank_new_game_arm(void)
     bank_armed = 1;
 #if BANK_SYNC
     /* (22 Dec 2026, wfp3's clear in X002's new game; wfi1: here, X002 had no room left) no waterfall restart copy in a new
-     * game (split.h SPLIT_RST; x002_new_game calls this at its end in every image with the layer) */
-    if (OPT(SPLIT_BATTLE)) SPLIT_RST[0] = 0;
+     * game (split.h SPLIT_RST; x002_new_game calls this at its end in every image with the layer). No OPT(SPLIT_BATTLE)
+     * test: the layer's flags don't carry OPT_SPLIT_BATTLE (banks_build.py layer(), so OPT() would read options.h's 0:
+     * wfp6's finding), and every BANK_SYNC build has the split battles (banks_build.py adds -DOPT_SPLIT_BATTLE=1 with SYNC) */
+    SPLIT_RST[0] = 0;
 #endif
 }
 
@@ -1332,8 +1334,8 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
 #if BANK_SYNC
     /* (22 Dec 2026, wfp3's clear in X002's load; wfi1: here, X002 had no room left) the waterfall's restart copy is not saved
      * (split.h SPLIT_RST): an earlier game's is never applied to the one loaded (x002_load calls this in every image with
-     * the layer; the debug menu's bank read, x018, too) */
-    if (OPT(SPLIT_BATTLE)) SPLIT_RST[0] = 0;
+     * the layer; the debug menu's bank read, x018, too). Not OPT(SPLIT_BATTLE): see bank_new_game_arm */
+    SPLIT_RST[0] = 0;
 #endif
     if (saved && saved->version == BANK_CAMPAIGN_VERSION) {
         for (k = 0; k < sizeof bank_campaign; k++) d[k] = s[k];
