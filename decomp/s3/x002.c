@@ -41,6 +41,7 @@
 #include "cart_map.h"           /* OPT_CART_CODE: the cartridge code block loaded (x002_main) */
 #include "registry_spells.h"    /* OPT_EXTENDED_SPELLS: the rows of the ids past 73 (x002_spell_row) */
 #include "char_ext.h"          /* OPT_EXTENDED_CHARS: the records of the ids past 60 on the cartridge (x002_record, x002_new_game, x002_main) */
+#include "item_block.h"        /* OPT_EXTENDED_ITEMS: the rows of the ids past the resident ones on the cartridge (x002_item_row, x002_main) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -887,9 +888,15 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
 #define WORN(r)   ((s16 *)((r) + 0x2C))
 
 /* export 41: an item's row. OPT_SCENARIO_BANKS: the ids past S3's 300 (the scenarios' own items) from the rows the
- * image's builder puts at the end of X002's code region (banks.h BANK_ITEM_ROWS) */
+ * image's builder puts at the end of X002's code region (banks.h BANK_ITEM_ROWS). (xit2, 22 Dec 2026) OPT_EXTENDED_ITEMS: the
+ * ids from banks.h BANK_ITEM_BLOCK_FIRST (318 with the layer, 300 without) to 511 from the item block's rows on the cartridge
+ * (item_block.h), which x002_main reads at its start; a build with the switch does not start without the cartridge */
 ORIG(0x0602BC48) u8 *x002_item_row(s32 kind)
 {
+#if ITEM_BLOCK_ON
+    if ((u32)(kind & ITEM_ID_MASK) >= BANK_ITEM_BLOCK_FIRST)
+        return (u8 *)ITEM_BLOCK_ROWS + ((kind & ITEM_ID_MASK) - BANK_ITEM_BLOCK_FIRST) * ITEM_ROW_SIZE;
+#endif
     if (OPT_SCENARIO_BANKS && (u32)((kind & ITEM_ID_MASK) - BANK_ITEM_FIRST) < BANK_ITEM_ROWS_N)
         return (u8 *)BANK_ITEM_ROWS + ((kind & ITEM_ID_MASK) - BANK_ITEM_FIRST) * 24;
     return (u8 *)ITEM_ROWS_REFERENCE + (kind & ITEM_ID_MASK) * 24;
@@ -1988,6 +1995,9 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     CHX_INIT_CALL();                                /* the Extended characters' header on the cartridge (char_ext.h) */
 #endif
     if (OPT(EXTENDED_SPELLS)) SPELL_ROWS_INSTALL_CALL(); /* the Extended Spells' rows, from the block's tail (registry_spells.h) */
+#if ITEM_BLOCK_ON
+    ITEM_BLOCK_LOAD_CALL();             /* (xit2) the item block read into the cartridge's free tail and checked (item_block.h) */
+#endif
     *(u32 *)0x060214C8 = 0;
     PREFETCHED = -1;
     LOADED_X1 = -1;

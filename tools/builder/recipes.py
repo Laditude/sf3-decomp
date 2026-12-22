@@ -129,6 +129,8 @@ def switch_modules(switches, discs=None):
             continue
         if sw_name(o).startswith('FILM_'):         # (24 Nov 2026) the films: placed by the image step (tools/disc/films.py),
             continue                                # tested by no C, as catalog.load() allows (the S3 recipe stopped here)
+        if sw_name(o) == 'EXTENDED_ITEMS_TEST':     # (xit2, 22 Dec 2026) the item block's SYNTHETIC test rows: build_items_block's step
+            continue                                # (tools/data/items_block.py --test-rows), tested by no C (catalog BUILD_STEP_SWITCHES)
         r = idx.get(sw_name(o))
         if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']):
             raise Failed(wording.t('msg.build.the_switch_o_changes_nothing_no', o=o))
@@ -234,6 +236,7 @@ def specials_block_id(switches, cue):
 BPREP = '_BPREP.BIN'            # the battle preparation screen's file (BATTLE_PREP: decomp/include/battle_prep.h)
 BSKIP = '_BSKIP.BIN'            # Battle Skip's overlay (MENU_BATTLE_SKIP: decomp/include/battle_skip.h)
 CART = '_CART.BIN'              # the cartridge code block (CART_CODE: decomp/include/cart_map.h)
+ITEMS = '_ITEMS.BIN'            # (xit2, 22 Dec 2026) Extended items' block (EXTENDED_ITEMS: decomp/include/item_block.h)
 
 
 def added_file_ids(switches, cue):
@@ -241,7 +244,8 @@ def added_file_ids(switches, cue):
     screen's file): build_disc.added_ids over all of them, as the image gives them (in ISO order)"""
     names = {sw_name(o) for o in switches}
     add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else []) + ([BSKIP] if 'MENU_BATTLE_SKIP' in names else []) \
-        + ([CART] if names & {'CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'EXTENDED_CHARS', 'RAMCART_CACHE'} else [])   # (rcc2: the read cache's code is the block's)
+        + ([CART] if names & {'CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'EXTENDED_CHARS', 'RAMCART_CACHE', 'EXTENDED_ITEMS'} else []) \
+        + ([ITEMS] if 'EXTENDED_ITEMS' in names else [])   # (rcc2: the read cache's code is the block's; xit2: the item block's read is the block's)
     if not add: return {}
     sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
     import build_disc
@@ -278,9 +282,10 @@ def build_bskip(job, switches, work, modules, scen='S3'):
     return os.path.join(out, BSKIP)
 
 
-def build_cart(job, switches, work, modules):
+def build_cart(job, switches, work, modules, cflags=''):
     """the cartridge code block (switch CART_CODE; tools/decomp/cart_build.py): built with the build's switches, the 1ST pins checked
-    against MODULES (the image's engine). Its path, for decomp_image.py --add"""
+    against MODULES (the image's engine). CFLAGS: more flags (xit2: the item block's file id, -DITEM_BLOCK_FILE). Its path, for
+    decomp_image.py --add"""
     out = os.path.join(work, 'cart')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
@@ -290,9 +295,23 @@ def build_cart(job, switches, work, modules):
         if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'spells_block.py'), spl], cwd=app_paths.REPO) or not os.path.isfile(spl):
             raise Failed(wording.t('msg.build.the_spell_block_could_not_be_made'))
         cmd += ['--spells', spl] + (['--spell-icons', os.path.join(out, 'spells.pics')] if os.path.isfile(os.path.join(out, 'spells.pics')) else [])
-    if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, CART)):
+    if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': ' '.join(x for x in (sw_flags(switches), cflags) if x)}) or not os.path.isfile(os.path.join(out, CART)):
         raise Failed(wording.t('msg.build.the_cartridge_code_block_could_not'))
     return os.path.join(out, CART)
+
+
+def build_items_block(job, switches, work, modules):
+    """(xit2, 22 Dec 2026) Extended items' block (switch EXTENDED_ITEMS; tools/data/items_block.py): the rows of ids 300-511 (this path
+    builds S3 without the scenario layer: rows 300-317 empty); with EXTENDED_ITEMS_TEST the SYNTHETIC test rows from MODULES' X002 (the
+    image's engine). Its path, for decomp_image.py --add"""
+    out = os.path.join(work, 'items')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'data', 'items_block.py'), os.path.join(out, ITEMS), '--first', '300']
+    if 'EXTENDED_ITEMS_TEST' in {sw_name(o) for o in switches}: cmd += ['--test-rows', os.path.join(modules, 'X002.BIN')]
+    if job.run(cmd, cwd=app_paths.REPO) or not os.path.isfile(os.path.join(out, ITEMS)):
+        raise Failed(wording.t('msg.build.the_item_block_could_not_be_made'))
+    return os.path.join(out, ITEMS)
 
 
 def linked_discs(discs):
@@ -651,24 +670,27 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
     shop_check(job, plan, ('S3',))
-    extra, spbk, bprep, bskip, cart = ['--layout'], None, None, None, None     # (P13) the files placed where their reads happen
+    extra, spbk, bprep, bskip, cart, items = ['--layout'], None, None, None, None, None     # (P13) the files placed where their reads happen
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
         bprep = added_file_ids(plan['switches'], cue).get(BPREP)  # (BATTLE_PREP) X002 loads the screen's file by this id
         bskip = added_file_ids(plan['switches'], cue).get(BSKIP)  # (MENU_BATTLE_SKIP) X007 reads Battle Skip's overlay by this id
         cart = added_file_ids(plan['switches'], cue).get(CART)    # (CART_CODE) X002 loads the cartridge code block by this id
+        items = added_file_ids(plan['switches'], cue).get(ITEMS)  # (EXTENDED_ITEMS, xit2) the code block reads the item block by this id
         end_fl = films_mod().end_flags(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))   # X1ENDING's offsets
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
                                                                 cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else [])
                                                                                 + ([f'-DBPREP_FILE={bprep}'] if bprep else []) + ([f'-DBSKIP_FILE={bskip}'] if bskip else [])
-                                                                                + ([f'-DCART_CODE_FILE={cart}'] if cart else []) + end_fl),
+                                                                                + ([f'-DCART_CODE_FILE={cart}'] if cart else [])
+                                                                                + ([f'-DITEM_BLOCK_FILE={items}'] if items else []) + end_fl),
                                                                 scene_cflags=' '.join(end_fl))
         if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
         if bprep: extra += ['--add', f'{BPREP}={build_bprep(job, plan["switches"], work, merged, ctx.get("discs"))}']
         extra += pd_art_step(job, plan['switches'], work, merged, ctx)       # (core-pd: before --modules is used: it patches X022 in it)
         if bskip: extra += ['--add', f'{BSKIP}={build_bskip(job, plan["switches"], work, merged)}']
-        if cart: extra += ['--add', f'{CART}={build_cart(job, plan["switches"], work, merged)}']
+        if cart: extra += ['--add', f'{CART}={build_cart(job, plan["switches"], work, merged, f"-DITEM_BLOCK_FILE={items}" if items else "")}']
+        if items: extra += ['--add', f'{ITEMS}={build_items_block(job, plan["switches"], work, merged)}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
@@ -726,6 +748,8 @@ def s3_base_run(job, plan, ctx):
         raise Failed(f"Battle Skip's overlay file id {added.get(BSKIP)} is not the one X007 was built with ({bskip})")
     if cart and added.get(CART) != cart:    # (and the cartridge code block)
         raise Failed(wording.t('msg.build.the_cartridge_code_block_s_file_id', got=added.get(CART), want=cart))
+    if items and added.get(ITEMS) != items:  # (xit2: and Extended items' block)
+        raise Failed(wording.t('msg.build.the_item_block_s_file_id', got=added.get(ITEMS), want=items))
     if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
     write_record(prefix, plan, ctx)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t)}

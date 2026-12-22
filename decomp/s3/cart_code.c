@@ -129,6 +129,13 @@ CART_FN s32 wx_cart_resist(s32 e) { (void)e; return 0; }
 CART_FN s32 wx_snow_cell(const u8 *r) { (void)r; return 0; }
 #endif
 
+/* entry 30 (xit2, 22 Dec 2026), with OPT_EXTENDED_ITEMS only (cart_map.h CART_FUNCS_ITEMS: no entry, no stub without it): Extended
+ * items' block read and checked (item_block.h); x002_main calls it at each start */
+#if OPT_EXTENDED_ITEMS
+#include "item_block.h"
+CART_FN void cart_item_block(void) { item_block_load(); }
+#endif
+
 #define CART_ENTRY_(name)       (u32)name,
 
 /* the header (cart_build.py writes +8, the bytes used) and the table */

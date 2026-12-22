@@ -800,6 +800,9 @@ item.extended-characters.step.126.label	Up to 126 characters (the engine maximum
 item.extended-characters.step.80.cost	Work RAM 14,080 bytes for the records (176 bytes a character; 10,560 at 60) and 3,160 for the friendship table; the save holds only the slots in use (93 bytes a slot); no new file. Unproven (planned).
 item.extended-characters.step.80.label	Up to 80 characters
 item.extended-characters.summary	The character list grows past the original 60, to fit the characters your mods add (placeholder).
+item.extended-items-test.description	A development proof of the Extended items' second step: the rows (the stats) of the item ids from 318 to 511 are kept in a block on the 4 MB RAM cartridge, read from the disc when the game starts, and the game looks those ids up there. For the test the rows are copies of Scenario 3's first 194 items. No item uses those ids yet, so the game plays as it does without this item. Needs the 4 MB cartridge. Not tested on a real Saturn.
+item.extended-items-test.name	Extended items (rows test)
+item.extended-items-test.summary	The rows of the item ids past 317 on the 4 MB cartridge, filled with test copies, for testing. Nothing in the game changes.
 item.extended-items.auto_when	a campaign needs more than the 300 items Scenario 3 has, or a mod adds items
 item.extended-items.changes	The item list, shops and storage
 item.extended-items.description	The item list grows so that every item of the four discs fits, each with its own number, instead of the 300 places Scenario 3 has.
@@ -1929,6 +1932,8 @@ msg.build.the_build_stopped_with_an_error	The build stopped with an error. The l
 msg.build.the_cartridge_code_block_could_not	The cartridge code block could not be made. Turn the change that needs it off, or tell the developer.
 msg.build.the_cartridge_code_block_s_file_id	The cartridge code block went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
 msg.build.the_image_tool	The image tool
+msg.build.the_item_block_could_not_be_made	The item block could not be made (see the log above).
+msg.build.the_item_block_s_file_id	The item block went to file {got} on the image, but the engine was built to read file {want}, so the build stopped. Tell the developer.
 msg.build.the_rebuilt_engine	The rebuilt engine
 msg.build.the_rebuilt_scenes	The rebuilt scenes
 msg.build.the_scene_file_files_can_t_one	The scene file {files} can't be rebuilt with {switches} on: some of its code no longer fits where the original's was, so it would stay as the original. Turn that change off, or tell the developer.

@@ -40,7 +40,7 @@ TARGETS = {
     'cart': wording.Record('target.cart.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal',)}),
     'emulator': wording.Record('target.emulator.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal', 'external')}),
 }
-CART_USER_SWITCHES = {'CART_CODE', 'CART_CODE_TEST', 'SPECIALS_CART', 'BANK_DIR_ON_CART', 'EXTENDED_CHARS'}     # engine switches that read or run from the cartridge: no use without it (the read cache is safe: it checks the ID)
+CART_USER_SWITCHES = {'CART_CODE', 'CART_CODE_TEST', 'SPECIALS_CART', 'BANK_DIR_ON_CART', 'EXTENDED_CHARS', 'EXTENDED_ITEMS'}     # engine switches that read or run from the cartridge: no use without it (the read cache is safe: it checks the ID)
 SAVE_TARGETS = {
     # where a save goes: the file size it has to fit (bytes). The words (name, text) are save_target.<id>.* in wording.xlsx
     'internal': wording.Record('save_target.internal.', ('name', 'text'), {'bytes': 29548, 'estimate': False}),
@@ -209,11 +209,12 @@ class Catalog:
 
 
 BUILD_STEP_SWITCHES = {'FIX_MAP_ANIMS', 'PD_PORTRAITS', 'FIX_SPRITES', 'JANE_PD_DATA', 'GROWTH_RANDOMIZER', 'GROWTH_METHOD', 'GROWTH_LEVEL_CAP',
-                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C', 'SPECIALS_TABLE', 'S1_TOWN_GUIDE'}
+                      'GROWTH_PROMO_CAP', 'GROWTH_SCOPE', 'EFFECTS_FROM_C', 'SPECIALS_TABLE', 'S1_TOWN_GUIDE', 'EXTENDED_ITEMS_TEST'}
                                              # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
                                              # X008 tested it, 24 Nov 2026; LEADERS_SPEAK until S1's scene C tested it for
                                              # the answer's line, 26 Nov 2026, round 39; FIX_TITLE_COLUMN until S3's title
-                                             # scene X1OPMOV tested it, 15 Dec 2026: now in BUILD_DATA_SWITCHES)
+                                             # scene X1OPMOV tested it, 15 Dec 2026: now in BUILD_DATA_SWITCHES; EXTENDED_ITEMS_TEST,
+                                             # 22 Dec 2026, xit2: the item block's SYNTHETIC test rows, tools/data/items_block.py)
 # switches whose DATA a build step makes beyond the C (a build made with the switch on differs in data from one made with it off, though the C
 # is a run-time test or the same): a launcher or installer that turns one of these on for an install made without it has to say so (SF3PC's
 # launcher warns from this list; review rev3 P3, 10 Dec 2026). A sibling of BUILD_STEP_SWITCHES, which only exempts switches no C tests from

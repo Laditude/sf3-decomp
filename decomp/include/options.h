@@ -1792,14 +1792,26 @@
  * AG3 "A)": the 512 step first): item ids past the merged 318, 0x13E-0x1FF (194 new items), with the item word as it is (the id in
  * its low 9 bits, registry_items.h ITEM_ID_MASK). The value is the step: 1 the 512 step. Step 1 of the build plan (xit1, 21 Dec 2026;
  * Work/runs/agents/2026-12-21_xit1_handover.md, after Work/runs/agents/2026-12-03_xit_survey.md section 6) is the count alone:
- * banks.h BANK_ITEM_COUNT, which every BANK_ITEM_* follows, and the C's item-id masks named ITEM_ID_MASK. The rows' home, the
- * depot and deals counts, the text, the icons and the list buffers (steps 2-6) are not built, so no build may turn it on yet:
- * the #error below stays until they are. Off byte-identical. In no preset */
+ * banks.h BANK_ITEM_COUNT and the C's item-id masks named ITEM_ID_MASK. Step 2 (xit2, 22 Dec 2026) the rows: the ids 318-511 (300-511
+ * without the scenario layer) in the item block on the 4 MB cartridge (item_block.h, cart_map.h CART_ITEMS), a file x002_main reads
+ * whole at its start (the cartridge code block's cart_item_block: the read and the header's check), and X002's row look-up
+ * (x002_item_row) answering them from it. Cartridge-only (XI1): a build with it does not start without one (1st.c CART_ONLY_USERS).
+ * Brings OPT_CART_CODE. The depot and deals counts, the text, the icons and the list buffers (steps 3-6) are not
+ * built: the new ids have rows and no count (the lists stop at banks.h BANK_ITEM_LAST as before), the empty text and the bytes past
+ * the icon tables. Only the planned test item tweaks/debug/extended-items-test turns it on (a developer build). Off byte-identical.
+ * In no preset */
 #ifndef OPT_EXTENDED_ITEMS
 #define OPT_EXTENDED_ITEMS 0
 #endif
-#if OPT_EXTENDED_ITEMS
-#error "OPT_EXTENDED_ITEMS: only step 1 of the 512 step is built (the count); its rows, counts, text, icons and lists (steps 2-6) are not"
+#if OPT_EXTENDED_ITEMS && !OPT_CART_CODE
+#undef OPT_CART_CODE
+#define OPT_CART_CODE 1
+#endif
+/* (xit2) EXTENDED_ITEMS_TEST: the builder's data only (no C reads it): the item block's rows of ids 318-511 are copies of S3's rows
+ * 1-194 (id 318 + k gets row 1 + k), SYNTHETIC test rows for the play proofs (emu/items_block_play.py). With the switch off the new ids'
+ * rows are empty. The planned test item tweaks/debug/extended-items-test only */
+#ifndef OPT_EXTENDED_ITEMS_TEST
+#define OPT_EXTENDED_ITEMS_TEST 0
 #endif
 /* SKILL_TREE (Skill Tree phase 2, st2, 6 Dec 2026; the owner's rounds 85-93, docs/DECISIONS.md; skill tree spec v2 section 10,
  * Work/runs/agents/2026-12-04_skill_tree_spec_v2.md): the characters' skill points and the state of their skill trees: 15 steps

@@ -71,12 +71,23 @@ _Static_assert(BANK_DIR_CART == CART_GFS_DIR_ADDR && BANK_DIR_ENTRIES * 12 <= CA
  * id the item word holds (ITEM_ID_LIMIT). Every BANK_ITEM_* that depends on how many items there are follows it */
 #define BANK_ITEM_FIRST     ITEM_COUNT_REFERENCE    /* 300, 0x12C: the first id past S3's table (0x0602D54C, 300 rows) */
 #define BANK_ITEM_COUNT     (OPT_EXTENDED_ITEMS ? ITEM_ID_LIMIT : ITEM_COUNT_MERGED)
-#define BANK_ITEM_ROWS_N    (BANK_ITEM_COUNT - BANK_ITEM_FIRST)   /* 18: S1's 12 (0x12C-0x137) and S2's 6 (0x138-0x13D) */
+/* (22 Dec 2026, xit2: the Extension's step 2, its rows) the ids past S3's 300 come in two parts. The resident ones, S1's and S2's
+ * 18 (BANK_ITEM_ROWS_N, the same with the Extension or without): their rows at the end of X002's code region, their text in X003's
+ * table (BANK_ITEM_TEXT_*), their icon entries (BANK_X026_ITEM_ICONS), their counts a byte each (BANK_ITEM_COUNT_AT). And with the
+ * Extension the block's (item_block.h, on the 4 MB cartridge): ids BANK_ITEM_BLOCK_FIRST to 511, BANK_ITEM_BLOCK_N rows: 318-511
+ * (194) with the scenario layer, 300-511 (212, rows 300-317 empty) without it: the builds without the layer (the Definitive S3
+ * single, S3's Base) have no resident rows */
+#define BANK_ITEM_ROWS_N    (ITEM_COUNT_MERGED - BANK_ITEM_FIRST)   /* 18: S1's 12 (0x12C-0x137) and S2's 6 (0x138-0x13D) */
 #define BANK_ITEM_ROWS      (0x0602D38C - BANK_ITEM_ROWS_N * 24)   /* X002's relinked code region ends at 0x0602D38C */
+#define BANK_ITEM_BLOCK_FIRST (OPT_SCENARIO_BANKS ? ITEM_COUNT_MERGED : ITEM_COUNT_REFERENCE)
+#define BANK_ITEM_BLOCK_N   (OPT_EXTENDED_ITEMS ? ITEM_ID_LIMIT - BANK_ITEM_BLOCK_FIRST : 0)
 #define BANK_ITEM_S1(id)    (OPT_SCENARIO_BANKS ? (id) : (id) - 0x12C + 0x1D0)
 #define BANK_ITEM_S2(id)    (OPT_SCENARIO_BANKS ? (id) : (id) - 0x138 + 0x1E0)   /* S2's 6 (SF3X's 0x1E0-0x1E5) */
-#define BANK_ITEM_LAST      ((OPT_SCENARIO_BANKS ? BANK_ITEM_COUNT : ITEM_COUNT_REFERENCE) - 1)   /* the lists' last (0x12B
-                                                       without the banks) */
+/* the lists' last (the deals, the depot: X023, X026, X027, bprep, the layer's store merge): the last id the counts hold, 0x13D with the
+ * layer, 0x12B without. (xit2) It stays there with the Extension until its step 3 gives ids 300-511 their counts: x002_count answers
+ * -1 for an id it holds no count of, and the lists take any count that is not 0 (x023_deals_list's weapons, x026_depot_count's
+ * items: every new id would be listed, past the lists' buffers) */
+#define BANK_ITEM_LAST      ((OPT_SCENARIO_BANKS ? ITEM_COUNT_MERGED : ITEM_COUNT_REFERENCE) - 1)
 
 /* Their text (12 Nov 2026). S3's item names (0x51C + id) run into the monster names at 0x648 and its descriptions
  * (0x3A6 + id) into the spell names, so the ids past 299 have no messages there; and the text banks can't take a

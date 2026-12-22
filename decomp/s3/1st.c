@@ -1034,7 +1034,7 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
  * of cart_map.h ends there). Returns 1 when the cartridge is ready. The users that cannot work without it check the ID before
  * their own use (BANK_DIR_ON_CART below: the system menu; spec_block_load: no load; CART_CODE_LOAD: no load) and the builder
  * refuses them on the no-cartridge target. UNVERIFIED ON REAL HARDWARE (Beetle needs none of it) */
-#define CART_USERS      (OPT_RAMCART_CACHE || OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE)
+#define CART_USERS      (OPT_RAMCART_CACHE || OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE || OPT_EXTENDED_ITEMS)   /* (xit2: the item block, item_block.h) */
 #if CART_USERS
 #include "cart_map.h"
 /* cart_setup(): cart_map.h */
@@ -1057,7 +1057,7 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
  * at a special's name mark). CART_ONLY_USERS = the builder's CART_USER_SWITCHES (catalog.py: CART_CODE, CART_CODE_TEST,
  * SPECIALS_CART, BANK_DIR_ON_CART; the Skill Tree, Extended Spells and the test bring CART_CODE in options.h). The read cache
  * alone is NOT one: it checks the ID byte and works without the cartridge */
-#define CART_ONLY_USERS (OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE || OPT_EXTENDED_CHARS)   /* (the last brings OPT_CART_CODE, options.h; named for the reader: its records are on the cartridge) */
+#define CART_ONLY_USERS (OPT_SPECIALS_CART || BANK_DIR_ON_CART || OPT_CART_CODE || OPT_EXTENDED_CHARS || OPT_EXTENDED_ITEMS)   /* (EXTENDED_CHARS brings OPT_CART_CODE, options.h; named for the reader: its records are on the cartridge. EXTENDED_ITEMS, xit2: the item rows) */
 /* (8 Dec 2026, PC Native's report from the PC build of 6697646e) the PC (PLATFORM_PC) has no cartridge hardware and no
  * cart_setup (cart_map.h defines it for the Saturn only): its cartridge users run from ordinary memory (CART_CALL, a plain
  * call), so nothing is set up at the boot and nothing resets */
