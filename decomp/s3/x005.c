@@ -833,7 +833,14 @@ ORIG(0x0603D904) void x005_obj_free(u8 *o)
  * kind 1 gets a sprite instance of the id, animation 0, kind byte 1 and the entry's height / 2 as its radius (none
  * free: kind byte 0, "NO SPRITE" and the id on the debug screen, sound 0x202 and, in debug mode, a wait for a
  * button), kind 4 the kind byte 0, kind 8 the kind byte 8; then its place (export 3), script 0x0604156C, scale 1.0,
- * speeds 4.0 and 2.0, +93 3, +76 2.0, +72 0x4000, +97 0, +98 1, facing 0x8000, +84 0. 0 when none is free */
+ * speeds 4.0 and 2.0, +93 3, +76 2.0, +72 0x4000, +97 0, +98 1, facing 0x8000, +84 0. 0 when none is free.
+ * OPT_SCENARIO_BANKS (dfx1, 22 Dec 2026): in the S1 and S2 banks +93 is 1, as those discs' own X005 create it (the US S1
+ * disc's create 0x0603EB9C, X005 at 0x0603DC00, stores 1 at 0x0603ECF6; S2's (GS-9188) 0x0603D188 at 0x0603D342; S3's
+ * 0x0603DB3A and the PD's store 3): bit 0, the ground's height
+ * followed, without bit 1, gravity. Their scenes were made for it: S1's X1ASPI_H lifts the birdman Zero (actor 0x39) and
+ * actor 9 by 20.0 with +80 = 0x140000 (the next move adds the ground's height minus +80 to y), and S1's engine keeps them
+ * there (y -20.0 on the original disc); with S3's 3 gravity pulled them back to the ground, 19 pixels lower on screen.
+ * S3's own scenes that lift an actor clear bit 1 themselves (+93 = 0x15 before +80) */
 ORIG(0x0603D964) NO_BIT_TESTS u8 *x005_obj_create(s32 code, s32 x, s32 y, s32 z)
 {
     s32 kind, id, h;
@@ -886,7 +893,11 @@ ORIG(0x0603D964) NO_BIT_TESTS u8 *x005_obj_create(s32 code, s32 x, s32 y, s32 z)
     MEM32(o + 36) = 0x10000;
     MEM32(o + 52) = 0x40000;
     MEM32(o + 56) = 0x20000;
+#if OPT_SCENARIO_BANKS
+    o[93] = (u32)(BANK_ACTIVE - BANK_S1) <= BANK_S2 - BANK_S1 ? 1 : 3;   /* (dfx1) S1's and S2's X005: 1 */
+#else
     o[93] = 3;
+#endif
     MEM32(o + 76) = 0x20000;
     MEM32(o + 72) = 0x4000;
     o[97] = 0;
