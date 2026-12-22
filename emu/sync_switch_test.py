@@ -38,6 +38,7 @@ LAYER_ADDR = 0x06024620
 GSP, FLAGS, DEPOT, CHARS = 0x0602A054, 0x06030FA0, 0x060311A0, 0x06033BE0
 LOAD_AT, LOAD_FILE, X033, X033_START, FRAMES = 0x06012510, 0x060124F4, 0x06078000, 0x0607D4E6, 0x060214CC
 GFS_STOP, GFS_CLOSE = 0x0601A344, 0x06019C98                # banks.c gfs_stop, gfs_close (GFS: wait on the CD block)
+X003_PALETTE = 0x060369EC                                    # banks.c bank_x003_palette: X003's export 41 (PWC1)
 BANK_FILE = {b: 0x0F70 + b for b in range(4)}               # the test's bank files' ids
 X033_FILE = 0x0F7A
 FIRST = {0: (7, 3, 3, 0), 1: (0, 1, 1, 0), 2: (20, 2, 2, 0)}
@@ -144,6 +145,12 @@ def main():
     # CD block (HIRQ 0x25890008, CR1-4), which sh2emu reads as 0: bank_reset never returned ("step limit at 0601F7C6").
     # The test has no drive: the stop and close return, and the layer's C still clears the slots
     c.stubs[GFS_STOP] = c.stubs[GFS_CLOSE] = lambda cpu: None
+    # (22 Dec 2026, wfd1) a layer with OPT_SCENARIO_COLOURS (PWC1, the owner's plan) reads the chapter's palette when the
+    # scenario's colour comes in (bank_scene_request: s1st_load_part of BANK_CHAPTER_IDS[], then X003's export 41). The
+    # test has no chapter files (load_at answers its bank files only), so export 41 decompressed what 0x06097040 held
+    # (1ST's decompress at 0x06012244, its source 0x5A62B94B) until the step limit ("step limit at 0601234E", the cut's
+    # new game). The windows' palette is not what this test checks: export 41 returns
+    c.stubs[X003_PALETTE] = lambda cpu: None
     call =lambda name, *args: c.call(S[name], *args, sp=0x060FF400)
     gs = c.rl(GSP)
     flag = lambda f: (c.rb(FLAGS + (f >> 3)) >> (f & 7)) & 1
