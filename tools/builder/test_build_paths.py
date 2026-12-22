@@ -116,7 +116,8 @@ try:
             for f in fn:
                 if not f.endswith('.py') or f == os.path.basename(__file__): continue
                 t = open(os.path.join(dp, f), encoding='utf-8', errors='replace').read().replace('\\\\', '/').replace('\\', '/').lower()
-                if any(n in t for n in ('p:/sf3-toolchain/m68k', 'p:/sf3-toolchain/msys64', 'modding - sf3 project/toolchain/sh-gcc')):
+                if any(n in t for n in ('p:/sf3-toolchain/m68k', 'p:/sf3-toolchain/msys64', 'p:/sf3-toolchain/sh2eb-elf',
+                                        'modding - sf3 project/toolchain/sh-gcc')):
                     hits.append(os.path.relpath(os.path.join(dp, f), ROOT))
     assert not hits, 'a build file names this PC\'s toolchain folders: ' + ', '.join(hits)
 finally:

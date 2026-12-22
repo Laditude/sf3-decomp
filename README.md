@@ -48,9 +48,9 @@ build reads the player's own discs. `.gitignore` keeps disc images, extracted fi
 - **Toolchain:** two compilers build the disc, and Ghidra 12 is used for drafts only. `tools/build_paths.py` is the one
   place a build looks them up, set by set: the set's environment variable, else the `saturn_toolchain` folder of an install
   (SF3PC's setup), else the developer's folders. `python -I tools/build_paths.py` says which folder each set comes from.
-  - **SH-2 GCC 14.2.0 with binutils 2.43 (`sh2eb-elf`)** compiles the game's engine and scene code. It is a prebuilt
-    download (willll's Saturn-SDK-GCC-SH2 build for Windows, unpacked as `sh-gcc-14.2.0`). `SF3_SH2_TOOLCHAIN` names its
-    `sh2eb-elf\bin` folder.
+  - **SH-2 GCC 14.2.0 with binutils 2.43 (`sh2eb-elf`)** compiles the game's engine and scene code. It is built
+    from the GNU release archives by `tools/build_toolchain_sh2.sh` (22 Dec 2026; it replaced willll's prebuilt
+    Saturn-SDK-GCC-SH2 with byte-identical output). `SF3_SH2_TOOLCHAIN` names its `bin` folder.
   - **m68k GCC 14.2.0 with binutils 2.43 (`m68k-elf`)** compiles the sound driver (SOUND.ENV). It is built from the GNU
     release archives by `tools/drv68k/build_toolchain.sh` (MSYS2's mingw64 shell), which strips its host programs. `SF3_M68K_TOOLCHAIN` names its `bin`
     folder, and `SF3_MINGW_BIN` the folder of the MinGW-w64 runtime DLLs its programs load.

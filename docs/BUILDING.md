@@ -16,7 +16,7 @@ Nothing of the translation patcher goes into a build (docs/BUGS_AND_FIXES.md sec
 |---|---|
 | Python 3.10 or later | The builder and every build tool run on it. **openpyxl** is needed (the builder's wording and the sheets are `.xlsx`). **numpy** and **Pillow** are needed only when a build includes compact films (`tools/video/cinepak.py`). Nothing else is installed with pip. |
 | The player's discs | Scenario 1, 2, 3 and the Premium Disc, each a `.cue` with its tracks or a single-track `.bin`; which ones a build reads depends on the template (a standalone reads one). The English text comes from the translation's `Patches` folder (`SF3_PATCH_FOLDER`) or from discs that are already translated; an original Japanese disc without it builds Japanese. |
-| The SH-2 compiler | GCC 14.2.0 and binutils 2.43 for `sh-elf` (programs `sh2eb-elf-*`), a prebuilt download (`sh-gcc-14.2.0`). Point `SF3_SH2_TOOLCHAIN` at its `sh2eb-elf\bin` folder. Compiles the engine and scenes. |
+| The SH-2 compiler | GCC 14.2.0 and binutils 2.43 for `sh-elf` (programs `sh2eb-elf-*`), built from the GNU release archives by `tools/build_toolchain_sh2.sh` (MSYS2 mingw64 shell; 22 Dec 2026: it replaced a prebuilt download, `sh-gcc-14.2.0`, and every decomp object and the owner's Definitive image came out byte-identical). Point `SF3_SH2_TOOLCHAIN` at its `bin` folder. Compiles the engine and scenes. |
 | The m68k compiler | GCC 14.2.0 and binutils 2.43 for `m68k-elf`, built from the GNU release archives by `tools/drv68k/build_toolchain.sh` (MSYS2 mingw64 shell), which strips the host programs and DLLs it installs (`--strip` strips an installed one; 22 Dec 2026: the set's 13 files 872 MB -> 57 MB, the sound driver byte-identical). Point `SF3_M68K_TOOLCHAIN` at its `bin` folder and `SF3_MINGW_BIN` at the folder of the MinGW-w64 runtime DLLs it loads. Compiles the sound driver (SOUND.ENV) when the plan has a sound fix (`FIX_SND_` switches). |
 | A work folder | `SF3_WORK`, else `Work` beside the main checkout's parent folders. Receives what is extracted from the discs and the build cache (`<Work>/cache/build`, 1.5 GB at most). |
 | An output folder | The finished image and its record. |
@@ -36,10 +36,10 @@ set's folder and where it came from.
 **The toolchain set** (`tools/saturn_toolchain.json`): the files a Saturn image build reads from each set, found by a build
 that saw only a copy of the folders (the files' last-access times), each with its size and SHA-1. `python -I
 tools/build_paths.py copy DEST` copies them into DEST in the install's layout and checks each file.
-The developer's m68k folder (`build_paths.THIS_PC`) is the stripped copy of those files (`P:\sf3-toolchain\m68k-elf-14.2.0-stripped`),
-so `copy --from-this-pc` takes the stripped programs. Sizes (raw, zipped with deflate 9): sh2 52,040,269 / 17,629,083;
+The developer's SH-2 folder (`build_paths.THIS_PC`) is the set `tools/build_toolchain_sh2.sh` built (`P:\sf3-toolchain\sh2eb-elf-14.2.0`); the m68k folder is the stripped copy of those files (`P:\sf3-toolchain\m68k-elf-14.2.0-stripped`),
+so `copy --from-this-pc` takes the stripped programs. Sizes (raw, zipped with deflate 9): sh2 (20 files) 42,581,900 / 19,167,688 (the prebuilt set's 15 files were 52,040,269 / 17,629,083);
 m68k 57,078,292 / 25,052,385
-(unstripped 871,913,055 / 286,966,404); mingw 6,596,775 / 3,167,955; all 37 files 115,715,336 / 45,850,057.
+(unstripped 871,913,055 / 286,966,404); mingw 6,596,775 / 3,167,955; all 42 files 106,256,967 / 47,388,762.
 The full list of environment variables a host sets is in docs/BUILDER_GUIDE.md ("The SF3PC attach contract", "The
 environment a host sets"). No fixed drive letter is needed: the optional fast scratch disk (`SF3_BUILD_WORK_FAST`, default
 the developer's `build_paths.FAST_WORK`, and the code-room scratch `D:/SF3Sync/tmp/codespace`) is used only when its parent
