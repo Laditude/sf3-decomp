@@ -3961,7 +3961,7 @@ def sync_blocks(bank):
     tr = b''
     # (27 Nov 2026) the retry switches after the chain's (out of it: done bit seq, armed by the bit after - 1 a scene sets)
     # (22 Dec 2026, wfp1) and the waterfall's ends (E1 / E1' share one done bit: the first that fires disarms the other)
-    # (22 Dec 2026, wfp2) and its alternation (a move to 255 at a round's end, X039 x039_split_alt; held at the battle)
+    # (22 Dec 2026, wfp2) and its alternation (a move to 255 at a round's end, X007 x007_split_alt; held at the battle)
     for s in j['switches'] + j.get('retry', []) + j.get('ends', []) + j.get('alternation', []):
         if s['bank_out'] != bank: continue
         new = s['target'] == 'new game'

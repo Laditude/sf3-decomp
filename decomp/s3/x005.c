@@ -450,7 +450,16 @@ ORIG(0x0603CCCC) void x005_instance_draw(u8 *s, s32 angle)
             else
                 s1st_decompress2((u32)fr, 0x060B0000);
             PC_SPRITE_TEX(MEMS16(s + 34), 0x060B0000, MEM16(s + 52), MEM16(s + 54));
-            s1st_handle_layout(MEMS16(s + 32), MEM16(s + 52), MEM16(s + 54), 1, 0x060B0000, 16);
+            if (OPT(FIX_SPRITE_RESIZE)) {
+                /* the slot moves when the size changed (export 7 to a sprite of another size): the command follows it
+                 * (its address / 8 and size, as x005_instance_new sets them); no room (0): the command as it was */
+                u32 t = s1st_handle_layout(MEMS16(s + 32), MEM16(s + 52), MEM16(s + 54), 1, 0x060B0000, 16);
+                if (t) {
+                    MEM16(s + 8) = t >> 3;
+                    MEM16(s + 10) = ((MEM16(s + 52) >> 3) << 8) | MEM16(s + 54);
+                }
+            } else
+                s1st_handle_layout(MEMS16(s + 32), MEM16(s + 52), MEM16(s + 54), 1, 0x060B0000, 16);
             MEM32(FRAMES_UPLOADED) = MEM32(FRAMES_UPLOADED) + 1;
         }
     } else {

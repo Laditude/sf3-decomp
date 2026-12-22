@@ -63,6 +63,7 @@
     "pd-yasha-boss-rule-fix",
     "raised-tile-flips-fix",
     "save-list-faces-fix",
+    "sprite-resize-fix",
     "snd-command-10-fix",
     "snd-hold-pedal-fix",
     "snd-pan-controller-fix",

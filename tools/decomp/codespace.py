@@ -59,6 +59,7 @@ if HERE not in sys.path: sys.path.append(HERE)
 import option_index
 import build_modules
 import hybrid
+import build_paths                                 # (tools/; hybrid.py puts it on the path)
 
 VERSION = 3                                       # of what is measured (a new one makes every unit out of date; 3: cs7's per-file digests)
 DATA = os.path.join(ROOT, 'tools', 'builder', 'data', 'codespace.json')
@@ -67,7 +68,7 @@ EFFECTS = os.path.join(HERE, 'effects.py')
 INCLUDE = os.path.join(ROOT, 'decomp', 'include')
 LAYER = os.path.join(build_modules.WORK, 'banks', 'layer')      # banks_map.h: SCENARIO_BANKS builds name the layer by it
 # (4 Dec 2026: ~1,000 builds writing here kept the P: HDD 97 % busy) on the SSD when there is one; SF3_CODESPACE_TMP overrides
-SCRATCH = (os.environ.get('SF3_CODESPACE_TMP') or ('D:/SF3Sync/tmp/codespace' if os.path.isdir('D:/SF3Sync') else '')
+SCRATCH = (os.environ.get('SF3_CODESPACE_TMP') or build_paths.dev_scratch('codespace')     # (tools/build_paths.py DEV_SCRATCH)
            or os.path.join(build_modules.WORK, 'tmp', 'codespace'))
 LINE = re.compile(r'([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+(?:\s+-> (moved|kept))?')
 

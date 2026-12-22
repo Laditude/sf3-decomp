@@ -325,7 +325,7 @@ def main():
             request(DUMMY, 1); request(ch['from'], 1); request(ch['to'], 1)
             check(f'ends: after E1, switch #{ch["seq"] + 1} into S2 at 103.1', (bank(), scene()), (2, (e1['to'], 1)))
         # (22 Dec 2026, wfp2) the alternation (the table's `alternation`, out of the chain), from the RAM before W4: a round's
-        # end as X039's x039_split_alt makes it (both alternation bits cleared, then the move to 255; SYNTHETIC: the test does
+        # end as X007's x007_split_alt makes it (both alternation bits cleared, then the move to 255; SYNTHETIC: the test does
         # what the C does), three rounds each way, then the ends from a round of each (E1 from B10; E1' from B15, then E2')
         alts = {a_['name']: a_ for a_ in table.get('alternation', [])}
         if ends and alts:

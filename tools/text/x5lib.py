@@ -41,7 +41,26 @@ KANJI_GLYPH_SIZE = 24
 X5_RAM_LIMIT = 0x10000          # scene CHR file is loaded at 0x00210000 (X002 0x0602CF9A)
 MAX_STRING_BYTES = 255          # length byte
 
-PROJECT = 'P:/Projects/Modding - SF3 Project/'
+
+def _project():
+    """the project folder (holds SF3Sync/, Work/, Discs/): SF3_PROJECT, else the main checkout's ../.. (emu/paths.py's rule: a
+    git worktree counts as its main checkout), with a trailing slash. The discs below are only the developer's defaults: a
+    build that is given SF3_DISCS (the builder's, SF3PC's) never reads them."""
+    env = os.environ.get('SF3_PROJECT')
+    if env: return os.path.normpath(env).replace('\\', '/').rstrip('/') + '/'
+    root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+    try:
+        with open(os.path.join(root, '.git'), encoding='utf-8') as f: line = f.read().strip()
+        if line.startswith('gitdir:'):
+            gd = os.path.normpath(os.path.join(root, line[7:].strip()))
+            main = os.path.dirname(os.path.dirname(os.path.dirname(gd)))
+            if os.path.basename(os.path.dirname(gd)) == 'worktrees' and os.path.isdir(main): root = main
+    except OSError: pass
+    return os.path.normpath(os.path.join(root, '..', '..')).replace('\\', '/').rstrip('/') + '/'
+
+
+PROJECT = _project()
+WORK_ROOT = (os.environ.get('SF3_WORK') or (PROJECT + 'Work')).replace('\\', '/').rstrip('/') + '/'      # the Work folder
 DISCS = {
     # translated discs (what players supply)
     'S1': PROJECT + 'SF3Sync/MK-81383_V1.001.bin',
@@ -66,7 +85,7 @@ TRANSLATED = {v: k for k, v in ORIGINALS.items()}
 # scene_states and scene_lockstep still name DISCS['S3'] (the same image): their code is in verify_cache's keys, so
 # they change with the corpus, not before (every cached result would be run again for nothing)
 TEST_DISC = os.environ.get('SF3_TEST_DISC', 'S3')
-WORK = PROJECT + 'Work/text/'
+WORK = WORK_ROOT + 'text/'
 # SF3_DISCS (16 Nov 2026, the builder's Definitive S1 / S2 recipes, tools/builder/recipes.py): the player's discs, a JSON
 # object {scenario tag: the image's .cue (or its first track)}. Each given image stands for both of its scenario's
 # entries above (the tag and its original's: a player has one disc of each scenario, translated or not, and every value

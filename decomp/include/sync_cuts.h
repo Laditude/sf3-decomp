@@ -26,7 +26,7 @@
 #define SYNC_FALL_END2         60
 #define SYNC_FALL_S2_SCENE     16   /* S2's place after a restart (WO3 B): battle B10's start */
 #define SYNC_FALL_S2_ENTRY      0
-/* (22 Dec 2026) the waterfall's alternation (x039.c x039_split_alt): at a round's end in battle SYNC_ALT_Sn_BATTLE of
+/* (22 Dec 2026) the waterfall's alternation (x007.c x007_split_alt): at a round's end in battle SYNC_ALT_Sn_BATTLE of
  * bank Sn the move to 255 fires switch SYNC_ALT_Sn (out of the chain, armed by SYNC_FALL_BOTH); both bits cleared
  * before each move (done byte SYNC_ALT_S1 >> 3, mask SYNC_ALT_MASK) */
 #define SYNC_ALT_S1            61   /* S1 20 -> 255, into S2 (held 20.1) */
