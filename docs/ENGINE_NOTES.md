@@ -9186,16 +9186,20 @@ Facts measured for the owner's J1 "C" ("Every new game fills all 60 records from
   Not an S1 file's, not fixed: its route, dream_import 2 (the record's second carry, into S2's room), carries the buffer
   again, which after a unified S1 file's first carry holds X033's bytes, so with its word back X002 would import those;
   the room's question again stays for a unified S1 COMPLETE file.
-- **S2's Julian is 31 in an S2 file, 7 in the unified game (open: no room in X039).** The S2 disc keeps S2's Julian at 31
-  and S1's (imported, unused) at 7; X002's F320 carry makes S3's 7 the file's 31. The S2 bank's scenes name him 7
-  (tools/port/charmap.py) and its new game keeps him at 7, so a unified S2 file from a new game has Julian at 7 and S3's
-  Gracia's record at 31: su_carry gives X002 the records as they are, and S3's 7 becomes Gracia's record (Julian's
-  friendships lost; the heal and flag 0xE07 go to her record). And su_widen leaves an original S2 file's Julian at 31 on
-  Continue, where the S2 bank's scenes, joins and battles use the S1 Julian's copy at 7. The fixes (su_widen moves 31 to
-  7: record, force nibble, friendships, 31 the game's; su_carry puts a unified S2 file's 7 back at 31 before X002, not
-  for a file whose 31 has Julian's class 0x20 or 0x48, which an earlier build saved from a continued original) work in
-  sh2emu (emu/save_unified_test.py, branch dfx1_full, dfx1_min) and fit S1's and S2's X039 (3,800 bytes free), but not
-  the all-in-one's with wfw1 (R9's plan, the developer options or not): X039's functions need 30-126 bytes more than its
-  free parts hold, by where the code goes (the linker relaxation's sizes move with the layout); the carry's fix alone is
-  2 bytes short or 6 over by the sum and the packer places it in neither layout; F320's own test for it (24 bytes in
-  X002) leaves X002 116 bytes short. Waits for the room step (R10: X039's rarely used save code out). (20:25)
+- **S2's Julian is 31 in an S2 file, 7 in the unified game.** The S2 disc keeps S2's Julian at 31 and S1's (imported,
+  unused) at 7; X002's F320 carry makes S3's 7 the file's 31. The S2 bank's scenes name him 7 (tools/port/charmap.py) and
+  its new game keeps him at 7, so a unified S2 file from a new game has Julian at 7 and S3's Gracia's record at 31: su_carry
+  gave X002 the records as they are, and S3's 7 became Gracia's record (Julian's friendships lost; the heal and flag 0xE07
+  went to her record). And su_widen left an original S2 file's Julian at 31 on Continue, where the S2 bank's scenes, joins
+  and battles use the S1 Julian's copy at 7. On branch dfx1_julian (dfx1, 22 Dec 2026) su_widen moves 31 to 7 (record,
+  force nibble, friendships; 31 the game's) and su_carry puts a unified S2 file's Julian back at 31 before X002 runs (7's
+  record to 31, the force nibbles and friendships swapped; X002 then writes 7 and 31 whole); a unified file saved by an
+  earlier build from a continued original (31 of class 0x20 or 0x48, Julian's) is carried as it is. One copy of the code
+  (save_unified.h su_julian), in su_widen (su_carry calls su_widen(buf, -1)). It fits S1's and S2's X039 (3,800 bytes
+  free) but not the all-in-one's with wfw1 (R9's plan, with the developer options or not): this layout's functions need
+  126 bytes more than X039's free parts hold, other layouts of the same fix 30-50 (the linker relaxation's sizes move
+  with the layout); the carry's fix alone is 2 bytes short or 6 over by the sum, and the packer places it in neither
+  layout; F320's own test for it (24 bytes in X002) leaves X002 116 bytes short. Waits for the room step (R10: X039's
+  rarely used save code out). su_fix_row stays as main has it (31 takes 7's class rows in an S2 game), which a file
+  whose Julian is still at 31 needs; Gracia at 31 then keeps class-row bytes 0 in the S2 game, unseen there (X002 gives
+  S3's 31 its own record at the carry). (20:27)

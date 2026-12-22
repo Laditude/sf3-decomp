@@ -221,7 +221,7 @@ def count_set(t, k, v, rare):
 def widen(orig, chars, rare, own=None):
     """an original S1 or S2 file -> S3's layout as su_widen leaves it (before X002's load): the records moved, monsters
     34-59 cleared, characters past the file's from CHARS (the game's, 60 x 176 bytes), the own items' ids, the depot and
-    deals (a byte per id in S1 and S2) into the build's counts"""
+    deals (a byte per id in S1 and S2) into the build's counts; an S2 file's Julian from 31 to 7 (31 CHARS's)"""
     own = own_items() if own is None else own
     digit = (orig[11] >> 4) & 15
     n = 40 if digit == 2 else 21
@@ -232,6 +232,18 @@ def widen(orig, chars, rare, own=None):
         for o in range(0x2C, 0x38, 2):
             w = struct.unpack_from('>H', out, base + o)[0]
             if w: struct.pack_into('>H', out, base + o, (w & ~0x1FF) | item_id(w & 0x1FF, digit, own))
+    if digit == 2:
+        # (dfx1, 22 Dec 2026) S2's Julian from its 31 to 7, where the unified game keeps him (su_widen's su_julian): his record,
+        # force nibble (the high halves of flag bytes 3 and 15) and friendships with the others (pair lo < hi at
+        # 0x5AC + (hi - 1) hi / 2 + lo); 31 the game's (CHARS), its nibble and friendships 0; pair (7, 31) as it is
+        pair = lambda a, b: 0x5AC + (max(a, b) - 1) * max(a, b) // 2 + min(a, b)
+        out[CHARS_AT + 7 * REC:CHARS_AT + 8 * REC] = out[CHARS_AT + 31 * REC:CHARS_AT + 32 * REC]
+        out[CHARS_AT + 31 * REC:CHARS_AT + 32 * REC] = chars[31 * REC:32 * REC]
+        out[0x1AC + 3] = (out[0x1AC + 3] & 0x0F) | (out[0x1AC + 15] & 0xF0)
+        out[0x1AC + 15] &= 0x0F
+        for c in range(60):
+            if c in (7, 31): continue
+            out[pair(7, c)], out[pair(31, c)] = out[pair(31, c)], 0
     for t in (0x3AC, 0x4AC):
         src, tab = orig[t:t + 0x100], bytearray(0x100)
         for k in range(1, 0x100):
