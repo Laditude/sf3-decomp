@@ -625,6 +625,21 @@ typedef struct {
     u8 after;               /* (BANK_SYNC) the transition that fires first: its done + 1; 0 none (was a pad byte, 0) */
 } BankTransition;
 
+/* (22 Dec 2026, wfi1) the Synchronology's transitions (BANK_SYNC: every transition is the switch table's, banks_build.py
+ * sync_blocks) in 12 bytes instead of BankTransition's 16: the table sets no flag condition (flag1 was always 0) and its one
+ * store action is BANK_STORE_MERGE_ALL on a move that keeps its scene and entry (SY4; store_b was always 0), so `merge` is
+ * that merge's force a, 0 none. The same data, denser: with the owner's new waterfall order (its ends E1, E2' and the
+ * alternation's A2) S2's resident part and its new game no longer fitted the layer's buffer (BANK_BUFFER_BYTES, 3 sectors:
+ * S2's new game ended at 6,160 with 16-byte records, at 6,064 with these; docs/SCENARIO_BANKS.md section 13.5) */
+typedef struct {
+    u16 from, to;
+    u16 scene, entry;
+    u8 bank;                /* target bank | BANK_TR_RESUME | BANK_TR_NEW_GAME | BANK_TR_HOLD */
+    u8 done;                /* its bit in BankCampaign.done */
+    u8 merge;               /* BANK_STORE_MERGE_ALL into this force (with `entry` BANK_TR_KEEP), 0 none */
+    u8 after;               /* the transition that fires first: its done + 1; 0 none */
+} BankSyncTransition;
+
 #define BANK_TR_RESUME      0x80
 #define BANK_TR_NEW_GAME    0x40    /* (BANK_SYNC) the target bank's first entry: its new game's start, the campaign kept */
 #define BANK_TR_ANY         0xFFFF  /* (BANK_SYNC) `to`: any move out of `from` */

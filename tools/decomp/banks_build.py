@@ -3947,10 +3947,16 @@ TR_RESUME, TR_NEW_GAME, TR_ANY = 0x80, 0x40, 0xFFFF     # banks.h BANK_TR_RESUME
 TR_HOLD = 0x20                                          # banks.h BANK_TR_HOLD (phase 3): the leaving bank resumes at scene.entry
 
 
+TR_BYTES = 12                                           # banks.h sizeof(BankSyncTransition)
+
+
 def sync_blocks(bank):
-    """bank's switches as BankTransition records (banks.h: from, to, scene, entry, flag + 1, target bank | RESUME |
-    NEW_GAME, done (the switch's place in the order), store action and forces (none: each force keeps its own store),
-    after (the switch before it + 1)) and the shared story flags (u16 ids): (transitions, count, shared, count)"""
+    """bank's switches as BankSyncTransition records (banks.h, 12 bytes: from, to, scene, entry, target bank | RESUME |
+    NEW_GAME | HOLD, done (the switch's place in the order), merge (BANK_STORE_MERGE_ALL's force, 0 none: each force keeps
+    its own store), after (the switch before it + 1)) and the shared story flags (u16 ids): (transitions, count, shared,
+    count). (22 Dec 2026, wfi1) 12 bytes, not BankTransition's 16: the table has no flag condition and no other store
+    action, and S2's resident part with the waterfall's ends and alternation no longer left its new game room in the
+    buffer (BUFFER_BYTES)"""
     j = sync_table()
     tr = b''
     # (27 Nov 2026) the retry switches after the chain's (out of it: done bit seq, armed by the bit after - 1 a scene sets)
@@ -3966,16 +3972,17 @@ def sync_blocks(bank):
             if how != TR_RESUME: sys.exit(f'switch {s["seq"] + 1}: "hold" needs the target "resume"')
             sc, en = s['hold']
             how |= TR_HOLD
-        tr += struct.pack('>HHHHHBBBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en, 0,
-                          s['bank_into'] | how, s['seq'], 0, 0, 0, s['after'])
+        tr += struct.pack('>HHHHBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en,
+                          s['bank_into'] | how, s['seq'], 0, s['after'])
     # (4 Dec 2026, SY4) the stores' merge: a detour in the bank (its own bank, no RESUME) that keeps the move's scene and
     # entry (entry 0xFFFF, banks.h BANK_TR_KEEP) and merges every other force's store into force `force`'s (BANK_STORE_MERGE_ALL)
     for m in j.get('merges', []):
         if m['bank_out'] != bank: continue
         if m['entry'] != 'keep' or m['action'] != 'merge_all': sys.exit(f'{SYNC_TABLE}: merge {m["seq"]}: only keep / merge_all')
-        tr += struct.pack('>HHHHHBBBBBB', m['from'], m['to'], 0, 0xFFFF, 0, bank, m['seq'], 3, m['force'], 0, m['after'])
+        if not 1 <= m['force'] <= 255: sys.exit(f'{SYNC_TABLE}: merge {m["seq"]}: force {m["force"]}')
+        tr += struct.pack('>HHHHBBBB', m['from'], m['to'], 0, 0xFFFF, bank, m['seq'], m['force'], m['after'])
     sh = b''.join(struct.pack('>H', int(f, 16)) for f in j['shared_flags'])
-    return tr, len(tr) // 16, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
+    return tr, len(tr) // TR_BYTES, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
 
 
 # S3's first entry in the cut (BANK_TR_NEW_GAME into bank 0; its X033 export 0, x033.c x033_new_game): leader 7 (Julian),

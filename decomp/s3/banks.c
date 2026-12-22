@@ -944,12 +944,18 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
     return 0;
 }
 
-/* the cut's transitions out of the active bank for the move last -> to (BankTransition) */
+/* the cut's transitions out of the active bank for the move last -> to (BankTransition; the Synchronology's in 12 bytes,
+ * BankSyncTransition, 22 Dec 2026: no flag condition, its one store action MERGE_ALL) */
 static s32 bank_transition(u32 from, u32 to)
 {
     BankCampaign *c = &bank_campaign;
+#if BANK_SYNC
+    const BankSyncTransition *t = bank_block ? (const BankSyncTransition *)at(bank_block->transitions_at) : 0;
+    BankSyncTransition tr;
+#else
     const BankTransition *t = bank_block ? (const BankTransition *)at(bank_block->transitions_at) : 0;
     BankTransition tr;
+#endif
     u32 k, b, cur = c->bank, sc, en, f;
     for (k = 0; t && k < bank_block->transitions; k++, t++) {
 #if BANK_SYNC
@@ -960,7 +966,9 @@ static s32 bank_transition(u32 from, u32 to)
         if (t->from != from || t->to != to) continue;
 #endif
         if (c->done[t->done >> 3] & BIT8(t->done & 7)) continue;
+#if !BANK_SYNC
         if ((f = t->flag1) && !(FLAGS[((f - 1) & 0xFFF) >> 3] & BIT8((f - 1) & 7))) continue;
+#endif
 #if BANK_SYNC
         b = t->bank & ~(BANK_TR_RESUME | BANK_TR_NEW_GAME | BANK_TR_HOLD);
 #else
@@ -970,9 +978,9 @@ static s32 bank_transition(u32 from, u32 to)
             c->done[t->done >> 3] |= BIT8(t->done & 7);
 #if BANK_SYNC
             if (t->entry == BANK_TR_KEEP) {                  /* (SY4) a store action on a move that keeps its scene and entry */
-                if (t->store_action == BANK_STORE_MERGE_ALL)
+                if (t->merge)                                /* (BANK_STORE_MERGE_ALL into force t->merge) */
                     for (f = 1; f <= BANK_FORCES; f++)
-                        if (f != t->store_a) bank_store_merge(t->store_a, f);
+                        if (f != t->merge) bank_store_merge(t->merge, f);
                 return 1;
             }
 #endif
@@ -1002,9 +1010,10 @@ static s32 bank_transition(u32 from, u32 to)
         c->done[tr.done >> 3] |= BIT8(tr.done & 7);
 #if BANK_SYNC
         if (tr.bank & BANK_TR_NEW_GAME) bank_new_game(0, 0, 2);  /* the bank's first entry: its new game's start */
-#endif
+#else
         if (tr.store_action == BANK_STORE_MERGE) bank_store_merge(tr.store_a, tr.store_b);
         else if (tr.store_action == BANK_STORE_SPLIT) bank_store_split(tr.store_a, 0);
+#endif
         return 1;
     }
     return 0;
