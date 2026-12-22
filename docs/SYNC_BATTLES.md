@@ -922,8 +922,13 @@ were read a second time after the emblem: about 120 frames of black. The fix has
   display, and X002's mode 3 finds the three files in the CD block's buffer.
 Only where the emblem is built (`sync_fast.h` `SYNC_W1_ON`: BANK_SYNC, OPT_SYNC_EMBLEM, EMBLEM_FILE; the layer is compiled with
 the last two since wfp6, `banks_build.py` layer): without the emblem nothing would read ahead in its place. A W1 whose emblem
-does not show (its picture missing) loads the three files without a read-ahead: time only. The layer's cost: 44 bytes of code
-(a local compile with the layer's flags; the fit check's layer.txt has the linked figure).
+does not show (its picture missing) loads the three files without a read-ahead: time only. Its cost (wfp6's fit checks, ALL
+with the Synchronology, the owner's plan with and without the developer options, with and without the cartridge): the layer
+15,500 -> 15,552 of 15,600 bytes (48 left), the emblem overlay 2,952 -> 3,008 of 3,968; no module's room changes.
+Measured (wfp6, 22 Dec 2026; SYNTHETIC: the test driver to S1 78, then sync_run AI-led with --switch-black, B15 won first;
+before = sync-order-4's 709e29ad, after = sync-order-5's 2e81b43e): W1's black from the done bit to the scene lit 729 -> 420
+frames (309 saved, 5.2 s), the done bit to the scene lit 841 -> 550 (291 saved); the emblem's first lit frame 294 -> 114
+frames after the done bit. Both of A's plays (B15 won first and B10 won first) show the same W1 numbers.
 
 **No X012 read at W3's cut** (wfx1 T8): X1BTL115's ambush cut (W3, its slot 17) ended its cutscene with X002's export 69,
 which reads X012 back over the cutscene module X022 at 0x06070000 (24 sectors, about 27 frames). Nothing calls X012 before the
@@ -931,6 +936,9 @@ battle ends there (61), and the switch's scene load reads a module set over that
 scene: X022). The cut now calls only X022's own end (its export 2, 0x06070018, which export 69 calls first). The arrived
 units' spawn (`x007_unit_appear`) and X007's end of the battle call X007, X005, X003 and 1ST only. The other cuts that arm a
 record (B3's, `sync_rst_take`, `x039_split_alt`) have no cutscene end to drop.
+Measured with the W1 fix's runs: W3's black from the done bit is 752 frames before and after (the read was before the done
+bit); from the ambush's trigger (0x280) to the done bit 591 frames before, 605 after, inside the spread of the driver's text
+timing (the cutscene's lines are pressed on by the driver). The saving (about 27 frames, wfx1) is not shown by these runs.
 
 **X011, X012 and X015 not read again at the alternation's switches (T4a; wfx1 2.5): not kept, it does not fit.** An
 alternation switch reads the battle set again (X002 x002_main: the bank changed, `set` -1), but X011, X012 and X015 are the
@@ -950,6 +958,9 @@ developer options, without and with the cartridge (the same result both times):
   stub `bank_cd_stall`'s slot as the entry; sync-order-5-t4a, 12eb6da4): `bank_mod_load` is 136 bytes of C and the layer
   has 48 left after the W1 fix (15,552 of 15,600 bytes, wfp6_Afdn), so 88 over (a local link with the layer's flags: 15,688
   bytes). It also needs X002's +4 bytes for the call, which X002 cannot take (above).
+Its estimated saving (wfx1 2.5, Beetle): 41 frames at each S2 -> S1 and 43 at each S1 -> S2 switch of the alternation
+(wfp6's B15-first play: 5 A1 and 4-5 A2 switches before the first win). S1's own copies of X011, X012 and X015 hold the
+root's bytes (wfp6's image check), so the sums would hold in both banks.
 The bank files' head is unchanged (84 bytes): no format change for SF3PC's installer. What would make room is for the lead:
 see wfp6's handover (`Work/runs/agents/2026-12-22_wfp6_handover.md`).
 
