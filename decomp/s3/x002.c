@@ -22,6 +22,7 @@
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the screen armed (x002_main: BPREP_ARMED), a joiner marked (BPREP_JOINED) */
 #include "sync_emblem.h"       /* OPT_SYNC_EMBLEM: the Synchronology's switch emblem (x002_main, after a switch) */
 #include "sync_chapters.h"     /* BANK_SYNC: the Synchronology's chapter ends and cards (x002_main, after a switch) */
+#include "sync_fast.h"         /* BANK_SYNC: the waterfall's faster switches (x002_main: the W1 fix's read-ahead) */
 #include "hq_sell.h"           /* OPT_HQ_SELL: the pending sales paid at a scene change (x002_main) */
 #include "wide_ids.h"         /* pc_save_out / pc_save_in (PLATFORM_PC) */
 #include "wide_spells.h"       /* OPT_WIDE_SPELLS: 16-bit spell ids on the PC (the slots' high bytes, the rows past the original) */
@@ -2093,7 +2094,9 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && bank_scene_request() > 1) set = -1;
         row = SCENE_ROW;
         entry = *(s16 *)(GS + 18);
-        x002_scene_files(0);
+        /* (BANK_SYNC, 22 Dec 2026, wfp5: the W1 fix, sync_fast.h) not at the waterfall's first switch: the emblem's overlay
+         * reads ahead after its own reads */
+        if (!SYNC_W1_NOW()) x002_scene_files(0);
         s1st_fade_wait();
         WIDE_BARS(0);                               /* (W2, the PC) the screen is black: no side bars from the scene that ran */
         s1st_task_off();

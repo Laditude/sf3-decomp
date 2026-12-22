@@ -896,3 +896,19 @@ copy watched; a RESTART row: the home against the copy, the second place, the ar
 both forces' living at their maxima; the split watch compares B15's application with the copy; the triggers logged again;
 `--force-loss BANK:ROW:FRAMES:NALT`, `--egress BANK:ROW:N`, `--old-save FRAMES`, `--end-after N`; pictures of the fall, the
 restart's and the return's first lit frames); `emu/ram_watch.py` (the read watch).
+
+### Faster switches without the cartridge (22 Dec 2026, wfp5: phase 5 of the owner's order)
+
+Engine work for the waterfall's switches only, from wfx1's study (`Work/runs/agents/2026-12-22_wfx1_handover.md`): what is read
+and when changes, nothing shown or played. `decomp/include/sync_fast.h`; each of its macros is 0 (no code) without BANK_SYNC, so
+every other build's objects are main's. Not the PC's (its reads take no time; T-PC1 is the PC's own). Each trick is its own
+commit.
+
+**The W1 fix** (wfx1 2.3): at W1 (S1 78 redirected into S2 102.1, the waterfall's only switch with the switch emblem) X002
+read the next scene's files ahead (`x002_scene_files` mode 0: the scene file, its text bank and its sheet, into the CD block's
+buffer) before the emblem's own reads (the overlay's code, its picture, tone bank and sequence). The emblem's reads waited
+behind the read-ahead and then pushed it out of the CD block's buffer (S2 102's sheet is 166-175 sectors), so the three files
+were read a second time after the emblem: about 120 frames of black. X002 now leaves the read-ahead out there (`SYNC_W1_NOW`:
+done bit 23 on, 24 off; W1's load is the only one of this order's play between them) and the emblem overlay makes it once its
+own reads are done (emblem.c `ahead`, after `file_idle` on its own file), during its picture's fade-in and display. A save of
+an older build (R8's, after its switch 24) loaded there is not read ahead at its first load either: time only.

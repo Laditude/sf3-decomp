@@ -255,7 +255,13 @@ static void tune(const EmblemTable *t)
     SND_LOCK = 0;
 }
 
-static void emblem(const EmblemTable *t, u32 bank)
+/* (BANK_SYNC, 22 Dec 2026, wfp5: the W1 fix, sync_fast.h) X002's export 1 mode 0: the scene's files read ahead (scene file, text
+ * bank, sheet; the loader emptied first) */
+#define x002_files_ahead()  CALLF(0x0602A00C, s32, (s32))(0)
+
+/* AHEAD (the W1 fix): X002 left the next scene's read-ahead to the overlay; it is made once the overlay's own reads are done and
+ * GFS is idle on its file, so it streams into the CD block's buffer while the picture fades in and shows */
+static void emblem(const EmblemTable *t, u32 bank, u32 ahead)
 {
     u32 k, t0, i, snd, skip = 0;
     if (bank >= EMBLEM_BANKS || (k = t->bank_pic[bank]) >= t->n || k >= EMBLEM_BANKS) return;
@@ -272,6 +278,12 @@ static void emblem(const EmblemTable *t, u32 bank)
     WIDE_BARS(1);                                               /* (W2: NBG0's picture is 320 wide) */
 #endif
     if (snd) tune(t);
+#ifndef PLATFORM_PC
+    if (ahead) {
+        file_idle(EMBLEM_FILE);
+        x002_files_ahead();
+    }
+#endif
     t0 = FRAMES;
     s1st_sequence(EMBLEM_FADE_MODE, (u32)fade_in_rows[k]);      /* (the PC's big emblem follows NBG0's colour offset) */
     while ((FADE_SEQ || FADE_LEN) && FRAMES - t0 < EMBLEM_LIT)  /* (EM4 A: no button until the fade-in is over) */
@@ -477,6 +489,13 @@ static void card_start(const EmblemTable *t, u32 n)
  * (switch 28), no emblem; from part D on as before (EMB_FALL_VISIT, then the emblem into S2 after the chapter 4 end) */
 #define EMB_FALL_QUIET      SYNC_CUT_S2_PARTA
 _Static_assert(EMB_FALL_VISIT + 1 == SYNC_CHAPTER_END_4, "the waterfall's S1 visit is the switch just before chapter 4's end");
+/* (22 Dec 2026, wfp5: the W1 fix, sync_fast.h SYNC_W1_NOW) the waterfall's first switch W1 (its done bit on, W2's not): X002 did
+ * not read ahead, the overlay does (emblem's `ahead`) */
+#ifndef PLATFORM_PC
+#define EMB_W1(p)           (EMB_DONE(p, SYNC_FALL_FIRST) && !EMB_DONE(p, SYNC_CUT_S2_PARTA))
+#else
+#define EMB_W1(p)           0               /* (the PC: X002 reads ahead as before, sync_fast.h SYNC_W1_ON) */
+#endif
 
 /* the entry (X002, sync_emblem.h EMBLEM_ENTRY): pend 0: a = the bank switched to, its emblem; else the Synchronology's screens
  * at a scene load (sync_chapters.h): a = flags | the bank, news = the chapter ends' done bits the move turned on (the done
@@ -494,7 +513,7 @@ void emb_main(u32 a, u32 news, volatile u8 *pend)
     u32 n, m;
     if (t->magic != EMBLEM_MAGIC) return;
     if (!pend) {
-        emblem(t, a);
+        emblem(t, a, 0);
         return;
     }
     for (n = 1, m = 1; n <= EMB_CHAPTERS; n++, m <<= 1)
@@ -508,7 +527,7 @@ void emb_main(u32 a, u32 news, volatile u8 *pend)
      * visit itself and the flags it sets are as before, and so is the emblem into S2 after the chapter 4 end */
     if ((a & EMB_SYNC_EMBLEM) && !((EMB_DONE(pend, EMB_FALL_QUIET) || EMB_DONE(pend, EMB_FALL_VISIT))
                                    && !EMB_DONE(pend, SYNC_CHAPTER_END_4)))
-        emblem(t, a & EMB_SYNC_BANK);
+        emblem(t, a & EMB_SYNC_BANK, EMB_W1(pend));
     if (a & EMB_SYNC_FIRST) card_start(t, 1);
     for (n = 2, m = 1; n <= EMB_CHAPTERS; n++, m <<= 1)
         if (*pend & m) {
