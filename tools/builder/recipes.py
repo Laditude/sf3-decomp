@@ -2138,8 +2138,10 @@ def source_facts(repo=None, copy=None):
             return r.stdout if r.returncode == 0 else None
         except (OSError, subprocess.SubprocessError):
             return None
+    # (22 Dec 2026, PC Native's acceptance check: a setup started git by bare name 13 times) git only where REPO is a checkout
+    # or a worktree (its own .git folder or file): an export, a setup's sf3sync_src, never starts a program from PATH
     if repo and os.path.isdir(repo):
-        top = git('rev-parse', '--show-toplevel')
+        top = git('rev-parse', '--show-toplevel') if os.path.exists(os.path.join(repo, '.git')) else None
         if top and os.path.normcase(os.path.abspath(top.strip())) == os.path.normcase(os.path.abspath(repo)):
             head = git('rev-parse', 'HEAD')
             if head: out['commit'], out['commit_from'] = head.strip(), 'git'

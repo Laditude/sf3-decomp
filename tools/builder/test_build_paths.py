@@ -121,6 +121,16 @@ try:
                                         'modding - sf3 project/toolchain/sh-gcc')):
                     hits.append(os.path.relpath(os.path.join(dp, f), ROOT))
     assert not hits, 'a build file names this PC\'s toolchain folders: ' + ', '.join(hits)
+    # (22 Dec 2026) an export (a setup's sf3sync_src: no .git) takes its commit from its stamp and starts no git from PATH
+    import recipes
+    exp = os.path.join(tmp, 'export')
+    os.makedirs(os.path.join(exp, 'tools', 'builder'))
+    with open(os.path.join(exp, 'tools', 'builder', 'COMMIT'), 'w', encoding='ascii') as f: f.write('ab' * 20)
+    started, real_run = [], subprocess.run
+    subprocess.run = lambda cmd, *a, **k: (started.append(cmd), real_run(cmd, *a, **k))[1]
+    try: facts = recipes.source_facts(exp)
+    finally: subprocess.run = real_run
+    assert (facts.get('commit'), facts.get('commit_from')) == ('ab' * 20, 'COMMIT') and not started, (facts, started)
 finally:
     for k, v in saved.items():
         if v is None: os.environ.pop(k, None)
