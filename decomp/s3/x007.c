@@ -4387,15 +4387,33 @@ ORIG(0x060583E0) void x007_rf_guard_sprites(s32 a, s32 b)
  *   writes it at X007's end with result 61: the home, or the second place while the other battle's waits in the home),
  *   both alternation bits cleared (each switch fires every round: the layer's switch SYNC_ALT_S1 or SYNC_ALT_S2 into the
  *   other bank at its resume point, this bank held at its battle) and the move to 255 (banks.h bank_cut_move); 1.
- * The fade out is X002's at the battle's end, as any battle's; no music command (the other battle's set-up starts its own
- * song); the next round's turn order is made at the resume. Flags 0x109 and 0x147: bytes 0x21 and 0x28 of the flags */
+ * The fade out is X002's at the battle's end, as any battle's; no music command (the other battle's set-up asks for its song:
+ * B15's 0x19, which 1ST drops as the one playing; B10's too while both battles are on, 1st.c SYNC_SONG: wfw1, WP2 B); the
+ * next round's turn order is made at the resume. Flags 0x109 and 0x147: bytes 0x21 and 0x28 of the flags */
 #define X007_SA_FLAGS       ((u8 *)0x06030FA0)
+/* (22 Dec 2026, wfw1: the owner's WX1 "A)", "Keep both battles' files in the cache while the alternation lasts") with the read
+ * cache (RAMCART_CACHE, the 4 MB cartridge: ramcart_cache.h RC_KEEP) the keep's state at every pass here: 2 in a battle of the
+ * alternation (its switch's reads are done: kept, nothing more marked), 1 at its cut (the other battle's reads to come
+ * marked), 0 anywhere else (no alternation, or one battle won: released). Nothing without the cartridge */
+#if OPT_RAMCART_CACHE
+#include "ramcart_cache.h"
+#define X007_RC_KEEP(v)     do { if (RC_READY()) RC_W(RC_KEEP) = (v); } while (0)
+#else
+#define X007_RC_KEEP(v)     ((void)0)
+#endif
 static inline __attribute__((always_inline)) s32 x007_split_alt(void)
 {
     u8 *g = GS;
     u32 b = BANK_ACTIVE, id = g[0x19];
-    if (!bank_sync_on() || !BANK_DONE_BIT(SYNC_FALL_BOTH)) return 0;
-    if (b == BANK_S1 ? id != SYNC_ALT_S1_BATTLE : b != BANK_S2 || id != SYNC_ALT_S2_BATTLE) return 0;
+    if (!bank_sync_on() || !BANK_DONE_BIT(SYNC_FALL_BOTH)) {
+        X007_RC_KEEP(0);
+        return 0;
+    }
+    if (b == BANK_S1 ? id != SYNC_ALT_S1_BATTLE : b != BANK_S2 || id != SYNC_ALT_S2_BATTLE) {
+        X007_RC_KEEP(0);
+        return 0;
+    }
+    X007_RC_KEEP(BANK_DONE_BIT(SYNC_FALL_END1) ? 0 : 2);
     if (!g[0x11F]) return 0;
     if (X007_SA_FLAGS[0x109 >> 3] & (1 << (0x109 & 7))) {
         X007_SA_FLAGS[0x147 >> 3] |= 1 << (0x147 & 7);
@@ -4405,6 +4423,7 @@ static inline __attribute__((always_inline)) s32 x007_split_alt(void)
     split_arm();
     BANK_DONE_BYTE(SYNC_ALT_S1) &= ~SYNC_ALT_MASK;
     bank_cut_move(255, 1);
+    X007_RC_KEEP(1);
     return 1;
 }
 _Static_assert(SYNC_ALT_S1 >> 3 == SYNC_ALT_S2 >> 3, "the alternation's done bits are not in one byte");

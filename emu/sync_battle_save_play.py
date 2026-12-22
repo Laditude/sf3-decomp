@@ -95,6 +95,10 @@ def main():
     ap.add_argument('--first', type=lambda x: int(x, 0), default=0x9A1, help='the first line shown in S2 after the cut')
     ap.add_argument('--cut-mark', type=int, default=7, help='the mark due at the save (BankCampaign.cut)')
     ap.add_argument('--tag', default='b3')
+    ap.add_argument('--waterfall', action='store_true', help='(22 Dec 2026, wfw1: the owner\'s WX3 A) the waterfall\'s alternation: '
+                    'STATE a state of a battle of it (sync_run --states: switch_alt_*); no cut mark checked; the file\'s '
+                    'continuation block {3, 2, 3200} holds the home (0x060C6D4C) and the restart copy (0x06001640) as they were at '
+                    'the save, and the Continue puts both back; ends at the load (loaded.state: the fall is sync_run --from it)')
     a = ap.parse_args()
     out = os.path.join(a.out, a.tag)
     os.makedirs(out, exist_ok=True)
@@ -169,6 +173,7 @@ def main():
         return finish(out)
     r.shot('move')
     at_save, g_save, u_save = cb(), gs(0, 0x120), units()
+    home_s, rst_s = h.read(0x060C6D4C, 1600), h.read(0x06001640, 1600)     # (wfw1) split.h SPLIT_REC_ADDR, SPLIT_RST_ADDR
     before = {n: v['data'] for n, v in r.bram().items()}
     saved = _save(r, before)
     check(saved, 'the battle map menu\'s Save wrote a file to the Saturn\'s memory')
@@ -191,7 +196,17 @@ def main():
     want = SP.WORDS.get(bank)
     check(b8 == want and b12 == want, f'the file\'s word is the active scenario\'s ({want:#x}): +8 {b8:#x}, +12 {b12:#x}')
     check(name.startswith('SF3SYNC_'), f'the file is the Synchronology\'s SF3SYNC_nn: {name!r}')
-    check(at_save[CUT_AT] == a.cut_mark, f'the cut mark due at the save is {a.cut_mark} (BankCampaign.cut +{CUT_AT}): {at_save[CUT_AT]}')
+    if not a.waterfall:
+        check(at_save[CUT_AT] == a.cut_mark, f'the cut mark due at the save is {a.cut_mark} (BankCampaign.cut +{CUT_AT}): {at_save[CUT_AT]}')
+    else:                                                    # (wfw1, WX3 A) the record and the restart copy in the file
+        a.cut_mark = at_save[CUT_AT]
+        cont_ = [x for x in blocks if x[0] == 3]
+        say(f'SAVE SIZE: {size} bytes (X032\'s buffer; the file in the memory: {SP.bram(h)[1].get(name, {}).get("size")} bytes)')
+        say(f'at the save: the home {home_s[0]} (battle {home_s[4]:#x}), the restart copy {rst_s[0]} (battle {rst_s[4]:#x})')
+        check(bool(cont_) and cont_[0][1] == 2 and cont_[0][2] == 3200
+              and h.read(buf + cont_[0][3] + 4, 3200) == home_s + rst_s,
+              'the file\'s continuation block is version 2, 3,200 bytes: the home and the restart copy as they were at the save')
+        check(rst_s[0] == 2 and rst_s[4] == 0x0F, f'the restart copy at the save is B15\'s (byte 0 {rst_s[0]}, battle {rst_s[4]:#x})')
     camp_blk = [x for x in blocks if x[0] == 2]
     check(bool(camp_blk) and camp_blk[0][2] == SP.CAMP_BYTES and h.read(buf + camp_blk[0][3] + 4, SP.CAMP_BYTES) == at_save,
           f'the file carries the campaign block (id 2, {SP.CAMP_BYTES} bytes) equal to the layer\'s at the save, the mark in it')
@@ -283,6 +298,15 @@ def main():
     chg = [(k, u_save[k], u_now[k]) for k in u_save if k in u_now and u_save[k] != u_now[k]]
     say(f'units at the save {len(u_save)}, after the load {len(u_now)}: missing {gone}, new {new}, changed {chg[:6]}')
     check(not gone and not new and not chg, 'every unit\'s HP and cell are the saved ones (the battle is where it was saved)')
+    if a.waterfall:                                          # (wfw1, WX3 A) the home and the restart copy back from the file
+        home_l, rst_l = h.read(0x060C6D4C, 1600), h.read(0x06001640, 1600)
+        nh_ = home_s[2] << 8 | home_s[3]
+        check(home_l[:max(nh_, 5)] == home_s[:max(nh_, 5)] if home_s[0] == 2 else home_l[0] == home_s[0],
+              f'the home after the load is the saved one (byte 0 {home_l[0]}, battle {home_l[4]:#x})')
+        check(rst_l == rst_s, f'the restart copy after the load is the saved one, all 1,600 bytes (byte 0 {rst_l[0]}, battle {rst_l[4]:#x})')
+        open(os.path.join(out, 'loaded.state'), 'wb').write(h.state_bytes())
+        say(f'loaded.state written (the move phase after the load): the fall is sync_run --from it')
+        return finish(out)
     # the cut: the first boss falls (SYNTHETIC), the force on AI
     rec = MONS + 0xB0 * a.kill
     check(h.read(rec + 0x99, 1)[0] != 0 and h.r16(rec + 0x82) > 0, f'enemy {a.kill:#x} stands with {h.r16(rec + 0x82)} HP')

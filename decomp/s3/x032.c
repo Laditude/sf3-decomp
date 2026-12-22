@@ -44,14 +44,16 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
 #define GS                  ((u8 *)MEM32(0x0602A054))
 #define RECS                ((u8 *)0x06099CE0)     /* the list: 80 records of 76 bytes (+0 the file name, 0 the end) */
-#define ORDER               ((u8 **)0x06096A74)    /* the records newest first, ended by the empty one */
-#define DIR                 0x06096BBC             /* the BUP directory read: entries of 36 bytes */
+/* (22 Dec 2026, wfw1: WX3 A) ORDER, DIR and NEW_NAME in the chapter sector when the build's file is larger than the buffer
+ * (save_unified.h SU_BIG, SU_LARGE_*: the file is read and written over their places) */
+#define ORDER               ((u8 **)(SU_BIG ? SU_LARGE_ORDER : 0x06096A74))   /* the records newest first, ended by the empty one */
+#define DIR                 (SU_BIG ? SU_LARGE_DIR : 0x06096BBC)    /* the BUP directory read: entries of 36 bytes */
 #define DIR_ROOM            20                     /* entries DIR has room for: 720 bytes to NEW_NAME (FIX_SAVE_DIR_ROOM) */
 #define BROKEN              ((u16 *)0x06097C50)    /* broken files, per device */
 #define s1st_debug_value    CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
 #define s1st_bcd            CALLF(FN1ST(0x0600D12C), s32, (u32))          /* a BCD number's value */
 #define x002_load           CALLF(0x0602A174, s32, (u8 *))         /* X002 export 31: a save loaded from a buffer */
-#define NEW_NAME            ((u8 *)0x06096E8C)     /* a free file name made by export 23 */
+#define NEW_NAME            ((u8 *)(SU_BIG ? SU_LARGE_NAME : 0x06096E8C))   /* a free file name made by export 23 */
 #define ICON_BUF            ((u8 *)0x0609FA50)      /* 24 x 24 bytes: an icon composed */
 #define M_ICON(m, k)        (((u8 **)(m))[k])
 #define M_W(m, off)         (*(s32 *)((u8 *)(m) + (off)))
@@ -555,9 +557,12 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
         if (cnt > DIR_ROOM)
             cnt = DIR_ROOM;
 #else
-        cnt = x032_bup_dir(dev, name, 99, (u8 *)DIR);
+        /* (wfw1, WX3 A) the larger-save layout (save_unified.h SU_BIG) has DIR's 20 entries' room only, the fix's */
+        cnt = x032_bup_dir(dev, name, SU_BIG ? DIR_ROOM : 99, (u8 *)DIR);
         if (cnt < 0)
             cnt = -cnt;
+        if (SU_BIG && cnt > DIR_ROOM)
+            cnt = DIR_ROOM;
 #endif
         for (j = 0; j < cnt; j++) {
             v = x032_read(dev, (u8 *)DIR + j * 36);

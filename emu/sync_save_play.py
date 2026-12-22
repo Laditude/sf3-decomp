@@ -33,7 +33,9 @@ from campsel_nav import list_open
 GSP, TABLE, S3_TABLE = 0x0602A054, 0x06030260, 0x0602F7D0
 SYS_PTR, SAVE_BUF = 0x0602A060, 0x06097C54
 RECS, FILES, FM_STATE, FM_SCEN, MENU_REC = 0x06099CE0, 0x0609F9F0, 0x06090089, 0x0609008C, 0x0609F860
-PLACES = 0x06096674
+PLACES = 0x06096674                                          # x032_list's place names (save_unified.h SU_PLACES); (22 Dec 2026,
+PLACES_BIG = 0x06097040                                      # wfw1) 0x06097040 in a build whose save is over 24,344 bytes (SU_BIG:
+                                                             # the larger-save layout, SAVE_FORMAT.md 11.5.4): --big-save
 CAMP_BYTES = 2636                                            # banks.h BankCampaign without OPT_BANK_BATTLES
 C_VERSION, C_BANK, C_MODE, C_ENTERED, C_GAME, C_RESUME, C_DONE = 0, 1, 2, 3, 4, 20, 36
 WORDS = {0: 0xF331, 1: 0xF310, 2: 0xF321}
@@ -49,7 +51,11 @@ def main():
     ap.add_argument('--priest', type=lambda x: int(x, 0), default=0x3D)
     ap.add_argument('--priest-dx', type=int, default=30)
     ap.add_argument('--tag', default='s1')
+    ap.add_argument('--big-save', action='store_true', help='(wfw1) the image\'s save is over 24,344 bytes (SU_BIG): the place '
+                    'names at 0x06097040')
     a = ap.parse_args()
+    global PLACES
+    if a.big_save: PLACES = PLACES_BIG
     out = os.path.join(a.out, a.tag)
     os.makedirs(out, exist_ok=True)
     camp = int(re.search(r'BANKSYM_bank_campaign\s+0x([0-9A-Fa-f]+)', open(a.layer_map, encoding='utf-8').read()).group(1), 16)

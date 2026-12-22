@@ -37,15 +37,18 @@
  * restart, Egress and old saves") The fallen battle's defeat hook (X007 runs slot 10 at a result 2) calls sync_fall_retry while both battles are
  * on (switch W4 done, SYNC_FALL_BOTH; no end yet, SYNC_FALL_END1). No done bit changes: the alternation goes on after it.
  * - the home takes the restart copy (split.h SPLIT_RST: Synbios's battle B15 as it stood right after the ambush's tail,
- *   taken by sync_rst_take at its resume after W4); none (a save made while both battles were on: the copy is not saved,
- *   WX3 pending): the home cleared, so B15 starts from its beginning (its pre-battle scene as the game has it after a
- *   defeat, the ambush whole: no cut, the bits are done), and the alternation goes on from its first round's end;
+ *   taken by sync_rst_take at its resume after W4; since 22 Dec 2026, wfw1, the owner's WX3 "A)", kept in every save with
+ *   the record, save_unified.h su_cont, so a save made while both battles are on restarts the same way after a Continue);
+ *   none (a file made before that, or a carry-over): the home cleared, so B15 starts from its beginning (its pre-battle
+ *   scene as the game has it after a defeat, the ambush whole: no cut, the bits are done), and the alternation goes on
+ *   from its first round's end;
  * - the second place and the arming byte cleared (Medion's battle's record dropped: B10 starts from its beginning);
  * - S2's resume point 16.0 (battle B10's start, the retry's hold);
  * - the restart's mark, the retry's own (SYNC_FALL_RETRY + 1): B15's slot 16 takes it at the battle's next set-up (from
  *   the copy, or fresh) and calls sync_restart_forces.
- * The fallen side keeps the game's own defeat (WX4 pending, A as built): X007's "has fallen", the keys at 1 HP, half the
- * gold, the living healed, the defeat exit. Synbios's: Vagabond (98.6), then S1's own way back to the bridge, where B15
+ * The fallen side keeps the game's own defeat (the owner's WX4 "A)": EXP, levels and items stay, the fallen leader's force
+ * loses half its gold, both forces healed): X007's "has fallen", the keys at 1 HP, half the gold (game state +12: the live
+ * gold, the fallen force's own; the other force's is in its store), the living healed, the defeat exit. Synbios's: Vagabond (98.6), then S1's own way back to the bridge, where B15
  * comes back from the copy. Medion's: the retry switch (its bit cleared and its arming bit set here, sync_fall_arm), so
  * the exit 16 -> 93 goes to S1 at its resume point (20.1: B15 from the copy) and S2 is held at 16.0.
  * (28 Nov 2026, sync6; the user, round 48 WF4 "B)") B15 lost after battle B10 was won (E1's bit, SYNC_FALL_WON: one battle
@@ -73,9 +76,14 @@ static inline __attribute__((always_inline)) void sync_fall_retry(u32 other)
 /* B10's loss: the retry switch armed (its own bit cleared, the bit its `after` names set) */
 #define sync_fall_arm()     (BANK_DONE_CLR(SYNC_FALL_RETRY), BANK_DONE_SET(SYNC_FALL_ARM))
 
-/* (wfp3) the restart's forces: the ONE place of what the forces keep and get at a restart (WX4 pending; A as built: each
- * force keeps what it gained, everyone living healed). Both forces (1 Synbios's, 2 Medion's) healed as a battle's end heals
- * the controlled one: X002 export 65 (the living to their maxima, X002 export 20 mode 0's members of force GS +0x102) */
+/* (wfp3) the restart's forces: the ONE place of what the forces keep and get at a restart. (22 Dec 2026, wfw1: the owner's
+ * WX4 "A)", checked: "Each force keeps what it gained in the alternation (EXP, levels, items, gold). Only the battles start
+ * again, with everyone healed", by the game's own defeat rule) Nothing here takes EXP, levels, items or gold: the record and
+ * the restart copy hold none of them (splitbtl.c: a unit's place, facing, HP, MP and statuses), and the fallen force's half
+ * of its gold is X007's own defeat (x007.c `done:`, the live gold only). Both forces (1 Synbios's, 2 Medion's) healed as the
+ * game's defeat and a battle's end heal the controlled one: X002 export 65 (the living to their maxima, statuses cleared:
+ * X002 export 20 mode 0's members of force GS +0x102). A member down when the copy was taken (before the alternation began)
+ * stays down in B15, as the battle had it then; B10 starts fresh, its fallen members as after any lost or won battle */
 static inline __attribute__((always_inline)) void sync_restart_forces(void)
 {
     u8 *g = (u8 *)MEM32(0x0602A054), f = g[0x102];

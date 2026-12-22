@@ -519,7 +519,7 @@ user's rule: every save of one build is one size), listed for the save bar in `t
 |---|---|---|
 | the campaign block (the Synchronology) | 2,640 / 2,304 / 2,688 by battle numbering off / 1 / 2; +12 with `OPT_SCENARIO_COLOURS` (2,652 / 2,316 / 2,700) | as built (`BankCampaign` + 4). PWC2 (11 Dec 2026, the owner WC4 B): `BankCampaign.win[4]` (bank 0 S3, 1 S1, 2 S2, 3 PD; three bytes each {colour +0xF5, brightness +0xF6, transparency +0xF9}), the last field, each INACTIVE bank's window settings (the active bank's are the live bytes); the block grows by 12 and its version byte stays (a 2,644 block was never released). A block of the size before (2,640) is still read (`su_camp`: the bytes it lacks 0xFF) and `bank_after_load` gives every scenario the file's own settings, so an old save loads with its settings for all scenarios; a save of a build without the switch is read the same way |
 | a Gaiden bank in it | +408 (numbering 1) / +536 (2) | *(computed)* |
-| the continuation record | 1,604 | the worst case of the waterfall battles (§11.1.2) |
+| the continuation record | 3,204 (1,604 until 22 Dec 2026) | the worst case of the waterfall battles and, since 22 Dec 2026 (wfw1, the owner's WX3 A), the waterfall's restart copy (§11.1.2) |
 | the weapon-type trainer | 8 + 4 at 60 characters | *(assumption)* |
 | Extended items past 448 ids | +64 single / +192 the Synchronology, + 4 | *(estimate)* |
 | the merchant special | 60 + 4 (1 a character) | |
@@ -564,6 +564,16 @@ back on a Continue (the block found among the file's blocks by the file's size) 
 and clears the home's state byte on a carry-over (`su_import`, `su_carry`) and for a file without the block. 20,480 bytes
 without the storage block. sh2emu `cont` step PASS (SYNTHETIC record bytes). The switch flow (arming, capture at the cut,
 apply on re-entry) is the Synchronology phase 1's.
+
+*(22 Dec 2026, wfw1: the owner's WX3 "A)": a save made during the waterfall's alternation keeps the restart point whole.)* The
+block's **version 2** holds the waterfall's restart copy too (split.h `SPLIT_RST`, 0x06001640: B15 as it stood right after the
+ambush's tail, which a fall while both battles are on puts back, `sync_fall.h`; 1,600 bytes): {3, 2, u16 3200}, the record, the
+copy; 3,204 bytes with the head. `su_cont` writes both on every save and puts both back on a Continue; a version 1 block (a file
+made before, {3, 1, 1600}) puts back the record and clears the copy (that file's fall restarts B15 from its beginning, as before);
+a carry-over and a file without the block clear both. The layer's clear of the copy at a load (`banks.c` `bank_after_load`)
+runs only for a load without the file's campaign (x018's bank read, a build without the unified save). The Synchronology's file
+is then 24,732 bytes with the owner's plan, over X032's buffer: the build takes the larger-save layout of §11.5.4. sh2emu
+`cont` step (version 2, SYNTHETIC bytes): `emu/save_unified_test.py`.
 
 **Built and measured (22 Nov 2026; `SYNC_BATTLES.md` "The continuation record", `decomp/s3/splitbtl.c`, `emu/split_battle_test.py`).**
 The record is smaller than estimated above: a unit costs a 6-byte bitmap and its non-zero bytes among 41 named fields
@@ -949,6 +959,13 @@ The packed layout (the Standalone S3, the PD Standalone) has no one tail: X039's
 hold the helpers (HELPERs, each in an original function's dead tail: the scrutiny's §7 lists every one); the waiting
 battle exists only in the Synchronology (the relinked Definitive).
 
+*(22 Dec 2026, wfw1)* **Two corrections to this section.** (1) The 1,024 bytes behind the buffer are **not** free: `x032_list`
+keeps the place names of the listed files there (`SU_PLACES`, 0x06096674, 42 x 24 = 1,008 bytes: written while the list is
+built, read by `x032_fm_detail`), so a file larger than 24,344 bytes would be overwritten by the list (and write over the names)
+in a build without §11.5.4; the builder's room was 25,368 until this date. (2) The Synchronology's continuation block was not
+in the builder's sum. Both are fixed: the builder counts the block (3,204 bytes with the Synchronology) and its room is 24,344,
+or 26,428 with the larger-save layout (§11.5.4), past which it refuses the build.
+
 #### 11.5.3 RAM where a save larger than 24,344 bytes could be built (measured 22 Nov 2026; kept for reference)
 
 With the unified layout no build needs more than the buffer and the dead 1,024 bytes behind it; the measurement stays
@@ -1075,6 +1092,40 @@ RAM, no cartridge, a new size case and moved variables. Failing that, in-place c
 bytes with room to spare. Two files is the fallback for any size, at a cost in atomicity and menu code. Outside X032's
 BSS there is **no** work RAM-H or work RAM-L run of 5 KB that the game leaves unused, in a build without the cartridge;
 the cartridge's RAM is free but not for every player.
+
+#### 11.5.4 The larger-save layout (22 Dec 2026, wfw1: the owner's WX3 "A)")
+
+A build whose file is larger than X032's buffer (`save_unified.h` `SU_BIG`: `SU_BYTES` > 24,344; the Synchronology with the
+restart copy, 24,732 bytes with the owner's plan) moves the file menu's list memory out of the way of the file, into the
+chapter sector (0x06097040, 2,048 bytes):
+
+| What | Before | `SU_BIG` | Bytes |
+|---|---|---|---|
+| `SU_PLACES`, the listed files' place names | 0x06096674 (42 names) | 0x06097040 (41 names: the list's 41st file and later show none) | 984 |
+| `ORDER`, the list's order | 0x06096A74 | 0x06097418 | 328 |
+| `DIR`, the library's directory read | 0x06096BBC (up to 99 entries asked) | 0x06097560 (at most 20 entries asked and kept: `DIR_ROOM`, as `FIX_SAVE_DIR_ROOM` does) | 720 |
+| `NEW_NAME`, the free name | 0x06096E8C | 0x06097830 (ends 0x0609783B, before `FM_FORCE` 0x06097840) | 12 |
+
+The buffer then runs from 0x0609075C to `FM_RECS` (0x06096E98, which stays): **26,428 bytes** (`SU_ROOM`; `_Static_assert`s
+in `save_unified.h` stop a build whose file is larger, and the builder refuses it first). *Why the chapter sector is free for
+them (from the C):* its only writers are `x032_load_menu`'s end (`s1st_load_at(chapter, 0x06097040, 0, 0x800)`, then
+`x003_palette` reads it) and the layer's window palette (`banks.c` `BANK_PALETTE_BUF`, in `bank_after_load` during
+`su_load`'s X002 load); both run after the list was built and the file chosen (`x032_fm_do` reads `list[FILES[4]]` before the
+load and the save), and `NEW_NAME` is written after `x002_save`. The PD's import variant (0x060970F0) is the PD Standalone's,
+whose file is 18,876 bytes (no `SU_BIG`). The emulator check of reads and writes over 0x06096674-0x06097848 during the file
+menu's list, a save and a load: `emu/range_watch.py`, the wfw1 handover. Without the larger layout the alternative was the
+cartridge (the owner's WX3 A asked to try this first). Saves stay uncompressed.
+
+| Build (the owner's plan) | File | Internal blocks | Room |
+|---|---|---|---|
+| S1 or S2 Standalone | 18,876 | 326 | 24,344 (+5,468) |
+| the same with the Skill Tree and Extended Items (xit3, layout A: +68) | 19,488 | 337 | 24,344 (+4,856) |
+| the all-in-one with the Synchronology (campaign 2,652 + continuation 3,204) | 24,732 | 427 | 26,428 (+1,696) |
+| the same with Extended Items (+196) | 24,928 | 431 | 26,428 (+1,500) |
+| the same with the Skill Tree and Extended Items | 25,472 | 440 | 26,428 (+956) |
+| the all-in-one with numbering 2, a Gaiden bank, the continuation and every storage group | 28,743 | 497 | refused |
+
+(`python -I tools/save_unified.py sizes` prints these; the measured sizes of the wfw1 builds are in its handover.)
 
 ### 11.6 Trade-offs *(changed 23 Nov)*
 

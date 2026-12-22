@@ -371,6 +371,10 @@ def main():
                     'SEQ group (0x0602831C) at each change: a SEQ read (T7); a table in the report, a SWBLACK line in the log')
     ap.add_argument('--alt-shots', type=int, default=2, help='(wfp2) pictures (the round\'s end, the black, the other battle '
                     'lit) of the first N alternation switches each way, and their states with --states')
+    ap.add_argument('--song-log', action='store_true', help='(22 Dec 2026, wfw1: WP2 B / WP2r A) every music request 1ST queues '
+                    '(its music queue, 0x06023880: ids up to 0xFF, the songs and the commands 0xF0-0xFF and 0), every change of '
+                    'slot 0\'s music id (0x06023850) and of the SEQ group loaded (0x0602831C), with the frame, bank and scene: a '
+                    'SONG line in the log each, and the run\'s song table in the report')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--colours', metavar='B:C,..', help='(pwc1, 10 Dec 2026) the build\'s start window colours by bank (0 S3, 1 S1, 2 S2, 3 PD): at every switch the entering bank\'s '
                     'colour (game state +0xF5) must be its start colour on a first entry, else the one it had when left; the cut\'s start too')
@@ -634,6 +638,31 @@ def main():
                                    f'NOT lit again within 6,000 frames ({m_["dark"]} black)'))
             altm[0] = None
 
+    # (22 Dec 2026, wfw1) --song-log: 1ST's music queue (write index 0x06023874, 8 entries at 0x06023880) read every frame, so
+    # every request is seen (the pump empties it in the frame it is asked); slot 0's id and the SEQ group at each change
+    song_st = dict(w=None, cur=None, grp=None, rows=[])
+
+    def song_sample():
+        try: cb_ = h.read(camp + C_BANK, 1)[0]
+        except Exception: cb_ = -1
+        sc_ = scene()[0]
+        w_ = h.r32(0x06023874) & 7
+        if song_st['w'] is None: song_st['w'] = w_
+        while song_st['w'] != w_:
+            v_ = h.r32(0x06023880 + song_st['w'] * 4)
+            v_ = v_ if v_ < 0x80000000 else v_ - 0x100000000
+            song_st['rows'].append((f, cb_, sc_, 'asked', v_))
+            say(f'  frame {f}: SONG asked {v_:#x} (bank {cb_} scene {sc_})')
+            song_st['w'] = (song_st['w'] + 1) & 7
+        for k_, ad_, nm_ in (('cur', 0x06023850, 'playing'), ('grp', 0x0602831C, 'SEQ group')):
+            v_ = h.r32(ad_)
+            v_ = v_ if v_ < 0x80000000 else v_ - 0x100000000
+            if v_ != song_st[k_]:
+                if song_st[k_] is not None:
+                    song_st['rows'].append((f, cb_, sc_, nm_, v_))
+                    say(f'  frame {f}: SONG {nm_} {song_st[k_]:#x} -> {v_:#x} (bank {cb_} scene {sc_})')
+                song_st[k_] = v_
+
     def step(buttons):
         nonlocal f
         m = h.r32(MSG)
@@ -655,6 +684,7 @@ def main():
         if fade_csv[0] is not None: fade_row()
         if altm[0] is not None: alt_sample()
         if swm[0] is not None: sw_sample()
+        if a.song_log: song_sample()
 
     def bypass(choice):
         """--bypass-select (SYNTHETIC): the title scene's call of the Campaign select's overlay (X1OPMOV: the pool word
@@ -1179,6 +1209,18 @@ def main():
                     heal_.append(k_)
                     if hp_ != mhp_ or r_[0x84] != r_[0x12]: bad_h.append(f'{k_} HP {hp_}/{mhp_} MP {r_[0x84]}/{r_[0x12]}')
             r3_['setup'], r3_['heal'] = (f, snap.bank, snap.scene), (len(heal_), bad_h)
+            g0_ = p3.get('gold')                             # (22 Dec 2026, wfw1: WX4 A) the fallen leader's force: half its gold
+            if g0_:                                          # (X007's `done:`, an s32 halved); the other force's: unchanged
+                gl_ = {snap.bank: snap.gold}
+                for b_ in (1, 2):
+                    if b_ != snap.bank: gl_[b_] = snap.store(FORCE[b_] - 1)
+                want_ = {g0_['bank']: int(g0_['live'] / 2), g0_['ob']: g0_['other']}
+                okg_ = all(gl_.get(b_) == want_[b_] for b_ in want_)
+                r3_['gold'] = (g0_, gl_, want_, okg_)
+                say(f'  frame {f}: GOLD after the restart: ' + ', '.join(f'bank {b_}\'s force {gl_.get(b_)} (was {g0_["live"] if b_ == g0_["bank"] else g0_["other"]}, '
+                    f'want {want_[b_]})' for b_ in sorted(want_)) + (': ok' if okg_ else ': FAIL'))
+                if not okg_ and first_fail[0] is None: first_fail[0] = f'the restart\'s gold at frame {f}'
+                p3['gold'] = None
             say(f'  frame {f}: RESTART set-up in bank {snap.bank} scene {snap.scene} (the mark taken): both forces\' living members '
                 f'({len(heal_)}) at their maximum HP and MP: ' + ('ok' if not bad_h else 'FAIL ' + ', '.join(bad_h[:8])))
             if bad_h and first_fail[0] is None: first_fail[0] = f'the restart\'s healing at frame {f}'
@@ -1457,6 +1499,10 @@ def main():
             h.write(CHARS + 0xB0 * ld + 0x82, b'\x00\x00')
             force_loss[fl_key] -= 1
             lost_at[0] = (snap.bank, scene()[0], f)
+            ob_ = 2 if snap.bank == 1 else 1                 # (22 Dec 2026, wfw1: WX4 A) both forces' gold at the fall
+            p3['gold'] = dict(f=f, bank=snap.bank, live=snap.gold, other=snap.store(FORCE[ob_] - 1), ob=ob_)
+            say(f'  frame {f}: GOLD at the fall: bank {snap.bank}\'s force (the fallen leader\'s) {snap.gold}, bank {ob_}\'s '
+                f'force (in its store) {p3["gold"]["other"]}')
             say(f'  frame {f}: unit {ld} (the leader) to 0 HP, ' + (f'{f - applied[0][1]} frames after battle {applied[0][0]:#x} '
                 f'came back from its record, {n_alt[0]} alternation switches done' if nl_ >= 0 else
                 f'{f - b_start} frames into the battle (no record needed)') + ' (--force-loss, SYNTHETIC)')
@@ -1680,6 +1726,15 @@ def main():
                     md.write(f'\n{nm}: {len(ok_)} measured; black {min(x["dark"] for x in ok_)}-{max(x["dark"] for x in ok_)} frames '
                              f'(mean {sum(x["dark"] for x in ok_) / len(ok_):.0f}); round end to lit {min(x["lit_at"] - x["r"] for x in ok_)}-'
                              f'{max(x["lit_at"] - x["r"] for x in ok_)} (mean {sum(x["lit_at"] - x["r"] for x in ok_) / len(ok_):.0f})\n')
+        if a.song_log:                                       # (22 Dec 2026, wfw1) WP2 B / WP2r A
+            rows_ = song_st['rows']
+            md.write(f'\n## The music (--song-log, wfw1)\n\nEvery request queued to 1ST\'s music queue ("asked"), every change of '
+                     f'slot 0\'s song ("playing") and of the SEQ group loaded ("SEQ group"), {len(rows_)} rows. Slot 0 at the end: '
+                     f'{song_st["cur"]:#x}, the group {song_st["grp"]}.\n\n| Frame | Bank | Scene | What | Id |\n|---|---|---|---|---|\n'
+                     if song_st['cur'] is not None else '\n## The music (--song-log, wfw1)\n\nNothing sampled.\n')
+            for fr_, bk_, sc_, wh_, v_ in rows_[:400]:
+                md.write(f'| {fr_} | {bk_} | {sc_} | {wh_} | {v_:#x} |\n')
+            if len(rows_) > 400: md.write(f'\n({len(rows_) - 400} more rows in the log: SONG lines)\n')
         if trig:
             md.write('\n## Triggers in the two battles (phase 2)\n\n| Frame | Bank | Scene | Round | Flag | What | Record waiting | '
                      'Alternation on (switches) |\n|---|---|---|---|---|---|---|---|\n')
@@ -1696,7 +1751,10 @@ def main():
                          + ('checks ok' if not bad_ else 'FAIL ' + '; '.join(f'{n_}: {fmt(g_)} (want {fmt(w_)})' for n_, _, g_, w_ in bad_))
                          + (f'; set-up at frame {r_["setup"][0]} (bank {r_["setup"][1]} scene {r_["setup"][2]}), {r_["heal"][0]} living '
                             f'members healed: ' + ('ok' if not r_['heal'][1] else 'FAIL ' + ', '.join(r_['heal'][1][:6]))
-                            if r_['setup'] else '; NO set-up seen') + f'; lit from frame {r_["lit"]}\n')
+                            if r_['setup'] else '; NO set-up seen') + f'; lit from frame {r_["lit"]}'
+                         + (f'; gold ' + ', '.join(f'bank {b_} {r_["gold"][0]["live"] if b_ == r_["gold"][0]["bank"] else r_["gold"][0]["other"]}'
+                                                   f' -> {r_["gold"][1].get(b_)}' for b_ in sorted(r_['gold'][2]))
+                            + (' ok' if r_['gold'][3] else ' FAIL') if r_.get('gold') else '') + '\n')
             for x in p3['egr']:
                 md.write(f'- frame {x["f"]}: Egress in bank {x["bank"]} battle row {x["row"]} after {x["alt"]} alternation switches '
                          f'(home {x["rec"][0]} {x["rec"][1]:#x}); left: {x["left"]}; back in at frame {x["back"]}; lit from frame {x["lit"]}\n')

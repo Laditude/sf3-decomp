@@ -91,7 +91,14 @@ SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.
 CAMPAIGN_BLOCK = 2652           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
 BESTIARY_BLOCK = 4750           # the Bestiary Trackers' block (save_unified.h SU_BT_BLOCK: 4 + 339 x 14; tools/save_unified.py BLOCKS 'bestiary_trackers')
 SKILL_BLOCK = 544               # the Skill Tree's block (save_unified.h SU_SKILL_BLOCK: 4 + 540; tools/save_unified.py BLOCKS 'skill_tree')
-X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
+CONT_BLOCK = 3204               # (22 Dec 2026, wfw1: the owner's WX3 A) the Synchronology's continuation block (save_unified.h SU_CONT_BLOCK:
+                                # 4 + the waiting battle's record 1,600 + the waterfall's restart copy 1,600; the item 'chronological-cut')
+X032_SAVE_BUF = 24344           # X032's save buffer (save_unified.h SU_BUF_BYTES, 0x0609075C-0x06096673)
+X032_BUFFER = 26428             # (wfw1) the most a save can be: with a save larger than the buffer the build moves the file menu's
+                                # list memory (place names, order, directory, new name) into the chapter sector and the buffer runs
+                                # to the file records at 0x06096E98 (save_unified.h SU_BIG, SU_ROOM; SAVE_FORMAT.md 11.5.4). Until this
+                                # date 24,344 + 1,024 here: the 1,024 bytes behind the buffer were taken as free, but x032_list keeps
+                                # the place names there (SU_PLACES, 1,008 bytes), so they were not
 RENAME_ITEM = 'rename-characters'   # the hidden item behind the Characters tab (renames.py, static/js/pages/characters.js)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
@@ -2037,7 +2044,10 @@ def plan(cat, sel, env):
         # (16 Dec 2026, BT1) the PC's game save has no Trackers' block (save_unified.h under PLATFORM_PC: the counters are in the .sf3sav
         # container's wide key), so only a Saturn plan counts it
         bt_block = BESTIARY_BLOCK if 'bestiary-trackers' in onset and saturn else 0
-        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0) + bt_block
+        # (22 Dec 2026, wfw1) the Synchronology's continuation block (the waiting battle's record and, the owner's WX3 A, the waterfall's
+        # restart copy): built with it (banks_build --sync: OPT_SPLIT_BATTLE), so counted with it (until this date it was left out)
+        cont = CONT_BLOCK if 'chronological-cut' in onset and campaign else 0
+        sv['value'] = SAVE_UNIFIED_BYTES + campaign + cont + storage_bytes(kept) + (SKILL_BLOCK if 'skill-tree' in onset else 0) + bt_block
         sv['estimate'] = False
         sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))
         if kept:
@@ -2048,12 +2058,17 @@ def plan(cat, sel, env):
                 for g, who in kept.items()), bytes=format(storage_bytes(kept), ',')) + ' ' + sv['note']
         if sv['value'] > X032_BUFFER and bt_block:          # (8 Dec 2026, fu3) the Trackers' block takes the all-in-one past the buffer: not buildable
             issues.append({'level': 'bad', 'item': 'bestiary-trackers',
-                           'tech': f'bestiary trackers: unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
+                           'tech': f'bestiary trackers: unified save {sv["value"]} bytes > the file menu\'s room ({X032_BUFFER})',
                            'text': wording.t('msg.plan.trackers_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
-        elif sv['value'] > X032_BUFFER:
-            issues.append({'level': 'warn', 'item': 'storage-extension' if kept else 'unified-save',
-                           'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
+        elif sv['value'] > X032_BUFFER:                     # (wfw1) a build over the room is refused (save_unified.h asserts it)
+            issues.append({'level': 'bad', 'item': 'storage-extension' if kept else 'unified-save',
+                           'tech': f'unified save {sv["value"]} bytes > the file menu\'s room ({X032_BUFFER})',
                            'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
+        elif sv['value'] > X032_SAVE_BUF:                   # (wfw1, WX3 A) the larger-save layout: said on the page
+            issues.append({'level': 'info', 'item': 'chronological-cut' if cont else 'storage-extension' if kept else 'unified-save',
+                           'tech': f'unified save {sv["value"]} bytes > X032\'s buffer ({X032_SAVE_BUF}): the file menu\'s lists moved (SU_BIG), room {X032_BUFFER}',
+                           'text': wording.t('msg.plan.save_large_layout', bytes=format(sv['value'], ','), buffer=format(X032_SAVE_BUF, ','),
+                                             room=format(X032_BUFFER, ','))})
     opts_on = build_switches(cat, template, on, settings, sel.get('config_values'), cart_items)
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',

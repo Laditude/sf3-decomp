@@ -58,8 +58,13 @@ X033_ROWS, ROW = 0x1030, 123
 
 # the blocks a build may write (SAVE_FORMAT.md 11.1), with their 4-byte head: the builder's save bar adds them
 BLOCKS = {'campaign': 2636 + 4, 'campaign_n1': 2300 + 4, 'campaign_n2': 2684 + 4, 'gaiden_n1': 408, 'gaiden_n2': 536,
-          'continuation': 1600 + 4, 'storage_all': 4 + 3435,
-          'skill_tree': 4 + 540, 'bestiary_trackers': 4 + 4746}    # (storage_all: the Storage Extension's every group, stage h)
+          'continuation': 1600 + 1600 + 4, 'storage_all': 4 + 3435,
+          'skill_tree': 4 + 540, 'bestiary_trackers': 4 + 4746,     # (storage_all: the Storage Extension's every group, stage h)
+          'extended_items_sync': 196, 'extended_items': 68}         # (xit3's Extended Items layout A, branch extended-items-3)
+# (22 Dec 2026, wfw1: the owner's WX3 A) 'continuation' holds the waiting battle's record and the waterfall's restart copy (block
+# version 2; version 1, 1,604 bytes, the record only, is still read). The most a file can be: X032's buffer (S3_BYTES) or, for a
+# larger file, ROOM_LARGE with the file menu's lists moved (save_unified.h SU_BIG, SU_ROOM; SAVE_FORMAT.md 11.5.4)
+ROOM_LARGE = 0x06096E98 - 0x0609075C
 
 
 def size(blocks=()):
@@ -314,11 +319,19 @@ def sizes():
             ('  with the continuation record', ('campaign_n2', 'gaiden_n2', 'continuation')),
             ('a Standalone, every storage group (stage h)', ('storage_all',)),
             ('the Synchronology, numbering off, every storage group', ('campaign', 'storage_all')),
-            ('the Synchronology, numbering 2, Gaiden, record, every group', ('campaign_n2', 'gaiden_n2', 'continuation', 'storage_all'))]
-    print(f'X032\'s buffer: {S3_BYTES} bytes. The unified layout: {BLOCKS_AT} bytes before any block.')
+            ('the Synchronology, numbering 2, Gaiden, record, every group', ('campaign_n2', 'gaiden_n2', 'continuation', 'storage_all')),
+            ('the Synchronology as the owner\'s plan (campaign 2,652 with colours)', (2652, 'continuation')),
+            ('  with the Skill Tree', (2652, 'continuation', 'skill_tree')),
+            ('  with Extended Items (xit3, layout A)', (2652, 'continuation', 'extended_items_sync')),
+            ('  with the Skill Tree and Extended Items', (2652, 'continuation', 'skill_tree', 'extended_items_sync')),
+            ('a Standalone with the Skill Tree and Extended Items', ('skill_tree', 'extended_items'))]
+    print(f'X032\'s buffer: {S3_BYTES} bytes; with the file menu\'s lists moved (a larger file): {ROOM_LARGE}. The unified layout: '
+          f'{BLOCKS_AT} bytes before any block.')
     for t, b in rows:
         n = size(b)
-        print(f'{t:62s} {n:6,d} bytes {internal_blocks(n):4d} blocks; buffer {S3_BYTES - n:+6,d} (with the 1,024 behind it {S3_BYTES + 1024 - n:+6,d})')
+        room = S3_BYTES if n <= S3_BYTES else ROOM_LARGE
+        print(f'{t:62s} {n:6,d} bytes {internal_blocks(n):4d} blocks; room {room:,d} ({"the buffer" if room == S3_BYTES else "lists moved"}) '
+              f'{room - n:+6,d}{"" if n <= ROOM_LARGE else "  DOES NOT FIT"}')
 
 
 if __name__ == '__main__':

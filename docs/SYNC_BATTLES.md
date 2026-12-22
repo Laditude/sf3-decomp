@@ -844,8 +844,9 @@ was taken after a read watch (`emu/ram_watch.py`, the result in `WorkingFiles/de
 `ram_watch2.txt`): in an S1 battle (B15, 12,000 frames AI-led with combat scenes) and an S2 battle (B10, 20,000 frames), a
 battle-map menu and save in each, a save loaded from the title and a town (Dusty Church, 8,000 frames), nothing of the game
 wrote, read or ran there; the BIOS uses it at power-on only (frames 0-690 of a boot: its own clear, code and reads, before
-the game's first code), when no game exists. Not saved (WX3 pending); cleared at every new game and every load (the
-layer: banks.c `bank_new_game_arm`, `bank_after_load`; x002.c until 22 Dec 2026, when X002 had no room left).
+the game's first code), when no game exists. Saved since 22 Dec 2026 (wfw1, the owner's WX3 A: below, "The waterfall's
+song, saves, forces and cache"); cleared at every new game, carry-over and load without the file's copy (the layer: banks.c
+`bank_new_game_arm`, `bank_after_load`; `su_cont`; x002.c until 22 Dec 2026, when X002 had no room left).
 
 **The restart** (`sync_fall_retry`, sync_fall.h; X1BTL115 slot 10 with other 2, X1BTL210 slot 10 with other 1, while W4 is
 done and no end is, as before): no done bit changes; the home takes the restart copy (none: the home cleared, below); the
@@ -857,16 +858,19 @@ hold, now W4's target: `switch_table.py` checks it); the restart's mark, the ret
   so the defeat exit 16 -> 93 goes into S1 at its resume point (20.1: B15 from the copy), S2 held at 16.0.
 - B15's next set-up (slot 16, X007's map set-up, after the copy was laid over it) takes the mark and calls
   `sync_restart_forces`: both forces (1 and 2) restored as a battle's end restores the controlled one (X002 export 65: the
-  living to their maximum HP and MP, the statuses cleared). This is the ONE function of what the forces keep (WX4 pending;
-  built as its A: each force keeps its EXP, levels, items and gold, everyone living healed).
+  living to their maximum HP and MP, the statuses cleared). This is the ONE function of what the forces keep (the owner's
+  WX4 A, checked by wfw1 on 22 Dec 2026: each force keeps its EXP, levels and items, the fallen leader's force loses half its
+  gold by X007's own defeat, both forces healed).
 - The alternation goes on: B15's round end (A1) into S2 at 16.0, B10 fresh (no record of it: its deployment), and so on.
 - The scenes inside the battles (WO4r A): B15's bridge scene by the copy's flags (0x280 set, 0x281 / 0x282 clear as after the
   ambush); B10's parts B and C by its fresh start (flags 0x200-0x2FF cleared by X002 at the scene; 0x855 / 0x856 cleared by
   X1BTL210's new slot 18, at a fresh start in the Synchronology, as the original's slots 10 and 11 clear them).
 - B15 lost after B10 was won (E1's bit): B15 again whole, the records cleared (round 48 WF4 "B)", unchanged).
-- **Pending WX3** (a save made while both battles are on: the copy is not saved): a fall after loading it finds no copy, so
-  the home is cleared and B15 starts from its beginning (its pre-battle scene as the game shows it after a defeat, the
-  ambush whole: no cut, its bits are done), and the alternation goes on from B15's first round's end, B10 from its start.
+- **A save made while both battles are on** (the owner's WX3 A, wfw1, 22 Dec 2026): the copy is saved with the record, so a
+  fall after loading it restarts as above. A file saved before that date (its continuation block version 1) has no copy: a
+  fall after loading it clears the home and B15 starts from its beginning (its pre-battle scene as the game shows it after a
+  defeat, the ambush whole: no cut, its bits are done), and the alternation goes on from B15's first round's end, B10 from
+  its start.
 
 **Egress or the Angel Wing** (WO6 A): no code. X007 takes its own path (result 62: slot 11, the force healed); that side goes
 where the game sends it, and no switch fires outside the two battles (the alternation fires only at a round's end inside
@@ -892,7 +896,8 @@ each test fails once it has run, and none holds in this order's own play):
     mark cleared; B10 comes back from its record (part C plays from 0x918 when its trigger is reached again);
   - in B10 after R8's switch 26 (bits 23-25, not 26): W4 counted, the mark cleared;
   - in B15 after R8's switch 27 (bit 26, no end, S2 at 103.1): E1's bit (B10 won).
-  For these (their B15 not resumed after the tail in this order) a fall finds no copy: as pending WX3, B15 from its start.
+  For these (their B15 not resumed after the tail in this order) a fall finds no copy: B15 from its start (as a file saved
+  before WX3 A, above).
 
 **Tests:** `emu/sync_switch_test.py` (the retry section: W4, A1, B10's hook as the C makes it, the retry switch into S1 at B15,
 S2 held at 16.0, the bits kept, the mark kept for slot 16, A1 into S2 at B10's start; twice); `emu/sync_run.py` (the restart
@@ -981,3 +986,46 @@ see wfp6's handover (`Work/runs/agents/2026-12-22_wfp6_handover.md`).
   reads the copies too (the S2 zone's lesson: 1.03 s more seeks elsewhere). For the lead, measured on phase 5's reads.
   The lead (22 Dec 2026, Q1): not built. The copies would make the bank's other battles seek further, and battle loads are
   protected (load times first; battle and exploration loads must not slow).
+
+### The waterfall's song, saves, forces and cache (22 Dec 2026, wfw1: the owner's WP2 B + WP2r A, WX3 A, WX4 A, WX1 A)
+
+**The song (WP2 "B)", "in this Waterfall case they have the same track"; WP2r: "both play 0x19 while both battles are on").**
+B15 plays 0x19 (`data/music/battle_music.csv` S1 row 15, scene 20) and B10 its row's song (S2 row 10, scene 16: 0x19, or 0x43
+with Revised Soundtrack). 1ST's `s1st_sound` drops a music request of the song already playing (`SND_CUR(0)`, 0x06023850),
+so the switches keep 0x19 playing without Revised Soundtrack (wfp6's runs: "music unchanged; SEQ group 10 kept"). With it, B10's
+set-up asked for 0x43 at every switch into B10 and for 0x19 back. Now (1st.c `SYNC_SONG`, BANK_SYNC builds only): while both
+battles are on (the Synchronology, S2 active in scene 16, W4 done, `SYNC_FALL_END1` not), a request of B10's own row song is a
+request of 0x19, so the song playing goes on through every switch (no stop, no new start: the switch's own commands 0xFB and
+0xFE stop sound slots 2 and 1, not the music's 0), and a Continue into B10 during the alternation starts 0x19. Outside the
+alternation nothing changes: B10 fought alone after B15 is won (E1') and B10 in Scenario 2 on its own play its own song (0x43
+with Revised Soundtrack). Other songs inside the battles (B15's arrivals 0x13 / 0x17 / 0x16) are left as they are: a switch
+made while one of them plays starts 0x19 in the other battle. Not the PC's concern beyond the shared C (the same code).
+
+**The restart point in a save (WX3 "A)").** `SAVE_FORMAT.md` 11.1.2 and 11.5.4: the continuation block's version 2 holds the
+restart copy after the record (3,204 bytes), put back on a Continue, so a fall after loading a save made during the alternation
+restarts both battles as WO3 B. The Synchronology's file is then 24,732 bytes with the owner's plan (25,472 with the Skill Tree
+and Extended Items), over X032's 24,344-byte buffer: those builds move the file menu's list memory into the chapter sector and
+have room for 26,428 bytes; the builder says so on the page (`msg.plan.save_large_layout`) and refuses a plan whose save is
+larger (`msg.plan.storage_buffer`, `msg.plan.trackers_buffer`). No cartridge needed; saves stay uncompressed.
+
+**The forces after a fall (WX4 "A)": the game's own defeat rule).** Checked in the C: X007's `done:` (the leader fallen, result
+2) shows "has fallen", sets the keys (0, 20, 7, 31) at 1 HP if down, halves the live gold (`*(s32 *)(GS + 12) /= 2`: the active
+force's, the fallen leader's; the other force's gold is in its store in the layer and is not touched) and heals the living
+(X002 export 65, flag 0x10B clear). `sync_restart_forces` (sync_fall.h, B15's slot 16 at the restart's set-up) heals the living
+of both forces the same way. Nothing takes EXP, levels or items (neither the record nor the copy holds them). A member down
+when the copy was taken (B15 before the alternation) stays down in B15 at the restart, as the battle had it then. The code
+already did this (wfp3); comments updated; `emu/sync_run.py` logs both forces' gold at the forced fall and after the restart
+(GOLD lines; the check: the fallen force's halved, the other's unchanged).
+
+**The read cache keeps both battles (WX1 "A)", wfx1's T1; with the 4 MB cartridge and RAMCART_CACHE).** `ramcart_cache.h`
+`RC_KEEP` (header word 0x4C): X007's `x007_split_alt` writes 1 at an alternation switch's cut (the other battle's reads to come
+are marked kept, whether read from the disc or served from the cache), 2 in a battle of the alternation (kept entries held,
+nothing more marked), 0 in any other battle or after one of the two is won (released). While it is not 0 the ring never writes
+over a kept entry (the write point steps past kept data, their slots are skipped), so from each battle's second visit on a
+switch reads that battle's files from the cartridge. Nothing is read in the background. Kept: about 2.2 MB (wfx1); the ring is
+3.68 MB (0x22442000-0x227F0000; 80 KB less with Extended Characters), so about 1.5 MB stays for every other read while both
+battles are on. The marks stay after the alternation until the next battle's first turn (a field stretch, or a soft reset
+or another game loaded before any battle). Extended Items' item pictures (XQ1 A, its step 5, not built) take cache room sized
+by the builder: the ring's end moves down, the kept files stay the same, so the rest shrinks by that room. Measured in the
+wfw1 handover (`Work/runs/agents/2026-12-22_wfw1_handover.md`): the switches' black and the combat loads during the alternation
+with the cartridge, before and after.

@@ -905,17 +905,20 @@ def step_continue(env, cases):
 
 def step_cont(env, cases):
     """stage g, the waiting battle's continuation record in the save (X039 built with SPLIT_BATTLE, --cont): a record
-    (SYNTHETIC bytes: a version byte and a pattern, 1,600) planted at its home 0x060C6D4C; su_save writes the block {3, 1,
-    1600} after the names (no storage block in this build) and the file is 18,876 + 1,604 bytes; the home cleared, su_load
-    of that file puts the record back; su_import (a carry-over) clears it; a file without the block (the build without
-    SPLIT_BATTLE's) clears it on a Continue"""
+    (SYNTHETIC bytes: a version byte and a pattern, 1,600) planted at its home 0x060C6D4C and a restart copy (SYNTHETIC, another
+    pattern, 1,600) at split.h's SPLIT_RST_ADDR 0x06001640; su_save writes the block {3, 2, 3200} after the names (no storage
+    block in this build; version 2 since 22 Dec 2026, wfw1, the owner's WX3 A: the record, then the restart copy) and the file is
+    18,876 + 3,204 bytes; both cleared, su_load of that file puts both back; su_import (a carry-over) clears both; a file without
+    the block (the build without SPLIT_BATTLE's) clears both on a Continue; a file with a version 1 block {3, 1, 1600} (saved
+    before) puts the record back and clears the copy"""
     if not env.cont_dir:
         print('  (needs --cont: the switch-on X002, X032, X039 built with SAVE_UNIFIED,SPLIT_BATTLE)'); return 1
     bad = 0
-    HOME, N = 0x060C6D4C, 1600
+    HOME, RST, N = 0x060C6D4C, 0x06001640, 1600
     mods = {m: open(os.path.join(env.cont_dir, m + '.BIN'), 'rb').read() for m in ('X002', 'X032', 'X039')}
     ovl = [x for m in ('X002', 'X032', 'X039') for x in F.overflow(os.path.join(env.cont_dir, m + '.BIN'))]
     rec = bytes([1, 0]) + struct.pack('>H', N) + bytes((k * 7 + 3) & 0xFF for k in range(N - 4))
+    rst = bytes([2, 0x0F]) + struct.pack('>H', N) + bytes((k * 11 + 5) & 0xFF for k in range(N - 4))
     def runner():
         R = F.Runner(STATE, 0x060C0100, len(mods['X039']), [])
         R.extra = ovl
@@ -925,30 +928,41 @@ def step_cont(env, cases):
     name, d = cases[0]
     R = runner()
     for ram, off, n in REGIONS: R.loads.append((ram, d[off:off + n]))
+    R.loads.append((RST, rst))
     R.fixed += [(HOME + i, v) for i, v in enumerate(rec)]   # (inside X039's file: written after the module)
     r = R.run(mods['X039'], HELPER_SAVE, (BUF,), steps=20_000_000)
-    f = bytes(R.c.rb(BUF + i) for i in range(U.BLOCKS_AT + 4 + N))
+    f = bytes(R.c.rb(BUF + i) for i in range(U.BLOCKS_AT + 4 + 2 * N))
     blk = f[U.BLOCKS_AT:]
-    ok = r[0] == ('ret', 0) and blk[:4] == bytes([3, 1]) + struct.pack('>H', N) and blk[4:] == rec
+    ok = r[0] == ('ret', 0) and blk[:4] == bytes([3, 2]) + struct.pack('>H', 2 * N) and blk[4:4 + N] == rec and blk[4 + N:] == rst
     bad += not ok
-    print(f'  cont save: block head {blk[:4].hex()}, record {"copied" if blk[4:] == rec else "DIFFERENT"} ({"OK" if ok else "DIFFERENT"}; {r[0]})')
+    print(f'  cont save: block head {blk[:4].hex()}, record {"copied" if blk[4:4 + N] == rec else "DIFFERENT"}, restart copy '
+          f'{"copied" if blk[4 + N:] == rst else "DIFFERENT"} ({"OK" if ok else "DIFFERENT"}; {r[0]})')
     f = bytearray(f); struct.pack_into('>I', f, 0, len(f) - 8)
+    v1 = bytearray(f[:U.BLOCKS_AT]) + bytes([3, 1]) + struct.pack('>H', N) + rec
     x033 = env.x033
     def load_at(cpu):
         to, off, n = cpu.r[5], cpu.r[6], cpu.r[7]
         cpu.write_bytes(to, x033[off:off + n]); cpu.r[0] = 16
-    for label, fn, data, want in (('Continue', HELPER_LOAD, bytes(f), rec[:1]), ('carry-over (su_import)', 0x060C1BF0, bytes(f), b'\0'),
-                                  ('Continue of a file without the block', HELPER_LOAD, bytes(f[:U.BLOCKS_AT]), b'\0')):
+    for label, fn, data, want_rec, want_rst in (
+            ('Continue', HELPER_LOAD, bytes(f), True, True),
+            ('carry-over (su_import)', 0x060C1BF0, bytes(f), False, False),
+            ('Continue of a file without the block', HELPER_LOAD, bytes(f[:U.BLOCKS_AT]), False, False),
+            ('Continue of a version 1 block (the record only)', HELPER_LOAD, bytes(v1), True, False)):
         R = runner()
         data = bytearray(data); struct.pack_into('>I', data, 0, len(data) - 8)
         R.loads.append((BUF, bytes(data)))
-        R.fixed += [(HOME + i, v) for i, v in enumerate(bytes([0xFE]) + bytes(N - 1) if label.startswith('Continue') else rec)]
+        cont_ = label.startswith('Continue')
+        R.loads.append((RST, bytes([0xFE]) + bytes(N - 1) if cont_ else rst))
+        R.fixed += [(HOME + i, v) for i, v in enumerate(bytes([0xFE]) + bytes(N - 1) if cont_ else rec)]
         R.c.stubs[0x06012510] = load_at
         r = R.run(mods['X039'], fn, (BUF,), steps=60_000_000)
         home = bytes(R.c.rb(HOME + i) for i in range(N))
-        ok = r[0][0] == 'ret' and (home == rec if want == rec[:1] else home[:1] == b'\0')
+        rs_ = bytes(R.c.rb(RST + i) for i in range(N))
+        ok = (r[0][0] == 'ret' and (home == rec if want_rec else home[:1] == b'\0')
+              and (rs_ == rst if want_rst else rs_[:1] == b'\0'))
         bad += not ok
-        print(f'  cont {label}: the home\'s state byte {home[0]:#x}, {"the record back whole" if home == rec else "not the record"} '
+        print(f'  cont {label}: the home\'s state byte {home[0]:#x}, {"the record back whole" if home == rec else "not the record"}; '
+              f'the restart copy\'s byte {rs_[0]:#x}, {"back whole" if rs_ == rst else "not the copy"} '
               f'({"OK" if ok else "DIFFERENT"}; {r[0]})')
     return bad
 
