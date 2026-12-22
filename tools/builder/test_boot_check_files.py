@@ -3,7 +3,7 @@ BIOS. Fake folders, each laid out like RetroArch (retroarch.exe, cores\\, system
   - the developer case: this PC's folder (build_paths.EMU['official_core'], pointed at a fake one here);
   - SF3_NO_DEV_TOOLCHAIN=1 with an emulator set in Settings, and with only detect_retroarch;
   - no core (none, or not Beetle Saturn); no BIOS; retroarch.cfg's system_directory;
-  - the BIOS file by the image's region (its IP's area symbols);
+  - the BIOS file: mpr-17933.bin (the check runs a North American Saturn), sega_101.bin alone is not enough;
   - the player's system folder given to the core is a temporary copy of just the BIOS file;
   - the command line's answer without a core (FAIL line, exit 2), with nothing of this PC's set.
 In every NO_DEV case nothing under the developer folder (the fake one, and this PC's real one) is opened, listed or looked at.
@@ -76,13 +76,8 @@ testplay.detect_retroarch = lambda dirs=None: real_detect(list(detect_dirs))
 os.environ['APPDATA'] = os.path.join(tmp, 'appdata')        # detect_retroarch's second core folder
 
 us = image('us', 'JTUBKAEL')
-jp = image('jp', 'J')
 try:
-    # the region: the BIOS file Beetle loads
-    assert bc.image_areas(us).startswith('JTUBKAEL'), bc.image_areas(us)
-    assert bc.bios_for(us) == 'mpr-17933.bin' and bc.bios_for(jp) == 'sega_101.bin'
-    assert bc.bios_for(image('eu', 'E')) == 'mpr-17933.bin' and bc.bios_for(image('asia', 'T')) == 'sega_101.bin'
-    assert bc.bios_for(mk('img', 'none.cue')) == 'mpr-17933.bin'      # unreadable: Beetle's fallback region (North America)
+    assert bc.BIOS == 'mpr-17933.bin' and bc.REGION == 'North America'
 
     # 1. the developer case: as before
     f = bc.emulator_files(us, {'emulator': {}})
@@ -107,16 +102,17 @@ try:
     run = os.path.join(tmp, 'run1'); os.makedirs(run)
     c2, s2 = bc.check_files(f, run)
     assert c2 == core and s2 == os.path.join(run, 'system') and os.listdir(s2) == ['mpr-17933.bin'], (c2, s2)
-    # a JP image needs the other file, which RA1 lacks
-    f = bc.emulator_files(jp, {'emulator': {'kind': 'retroarch', 'path': exe, 'core': core}})
-    assert not f['ok'] and 'sega_101.bin' in f['message'] and os.path.join(ra, 'system') in f['message'], f
+    # a system folder with only the Japanese BIOS: not enough (the check runs as a North American Saturn)
+    exej, corej, raj = retroarch('RAJ', bios=('sega_101.bin',))
+    f = bc.emulator_files(us, {'emulator': {'kind': 'retroarch', 'path': exej, 'core': corej}})
+    assert not f['ok'] and 'mpr-17933.bin' in f['message'] and os.path.join(raj, 'system') in f['message'], f
 
     # 3. NO_DEV, only detect_retroarch (no emulator set, or another kind set)
     exe3, core3, ra3 = retroarch('RA3', bios=('mpr-17933.bin', 'sega_101.bin'))
     detect_dirs[:] = [os.path.join(tmp, 'nowhere'), ra3]
     for st in ({}, {'emulator': {'kind': 'mednafen', 'path': exe}}):
-        f = bc.emulator_files(jp, st)
-        assert f['ok'] and f['core'] == core3 and f['bios'] == 'sega_101.bin' and f['system'] == os.path.join(ra3, 'system'), f
+        f = bc.emulator_files(us, st)
+        assert f['ok'] and f['core'] == core3 and f['bios'] == 'mpr-17933.bin' and f['system'] == os.path.join(ra3, 'system'), f
     detect_dirs[:] = []
 
     # 4. no core: nothing set and nothing found; a set core that is not Beetle Saturn; a set core that is gone
@@ -166,4 +162,4 @@ finally:
     if saved_nodev is None: os.environ.pop('SF3_NO_DEV_TOOLCHAIN', None)
     else: os.environ['SF3_NO_DEV_TOOLCHAIN'] = saved_nodev
     shutil.rmtree(tmp, ignore_errors=True)
-print('OK: boot_check.emulator_files (developer, NO_DEV set/detected, no core, no BIOS, system_directory, region)')
+print('OK: boot_check.emulator_files (developer, NO_DEV set/detected, no core, no BIOS, system_directory)')

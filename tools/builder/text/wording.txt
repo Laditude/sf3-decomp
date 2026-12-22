@@ -1961,7 +1961,7 @@ msg.check.did_not_reach_the_title_screen	Did not reach the title screen in {fram
 msg.check.found	The check found {count} problem(s) after {seconds} s; the build would stop at them.
 msg.check.got_past_the_title_scene_scene	Got past the title (scene {scene}) after about {frames} frames.
 msg.check.needs_beetle_core	The check did not run: it needs RetroArch with the Beetle Saturn core (mednafen_saturn_libretro.dll), set in Settings under Emulator, and the BIOS file {bios} in RetroArch's system folder. No Beetle Saturn core was found.
-msg.check.needs_bios	The check did not run: it needs the BIOS file {bios} in RetroArch's system folder ({folder}), and that file is not there. The Beetle Saturn core loads it for this image's region.
+msg.check.needs_bios	The check did not run: it needs the BIOS file {bios} in RetroArch's system folder ({folder}), and that file is not there. The Beetle Saturn core loads it for the North American Saturn the check runs.
 msg.check.none	The check found no problems in {seconds} s ({skipped} check(s) not made, listed above).
 msg.check.ported	The port made from these discs is there from an earlier run ({folder}): its text banks fit, its maps and sprites load, the checks the port makes are passed.
 msg.check.ported_now	The port is made and kept for the build: its text banks fit, its maps and sprites load.

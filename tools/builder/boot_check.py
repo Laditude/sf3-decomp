@@ -48,18 +48,18 @@ RECORD_EXT = '.sf3sync.json'                                # recipes.RECORD_EXT
 # Setup or player (SF3_NO_DEV_TOOLCHAIN=1, or no developer folder): the player's own RetroArch, the one the Play button starts
 # (testplay.py): the emulator settings' core when the kind is retroarch, else the core detect_retroarch() finds; only the
 # Beetle Saturn core. The BIOS from RetroArch's system folder (retroarch.cfg's system_directory, else <RetroArch>\system);
-# the file is the one the core picks for the image's region (bios_for). The developer folder is never looked at then.
+# the file is BIOS below. The developer folder is never looked at then.
 # The player's RetroArch is only read: saves go to a temporary folder, and the core gets a temporary system folder holding a
 # copy of just the BIOS file (check_files).
 
 CORE_NAMES = ('mednafen_saturn_libretro.dll', 'mednafen_saturn_libretro.so', 'mednafen_saturn_libretro.dylib')
-# Beetle Saturn's two BIOS files (libretro: ss.bios_jp and ss.bios_na_eu): the Japanese one for a disc whose region is Japan
-# or Asia NTSC, the other for every other region
-BIOS_JP, BIOS_NA_EU = 'sega_101.bin', 'mpr-17933.bin'
-# the region Beetle's Auto Detect picks from the area symbols of the disc's IP (mednafen ss.cpp DetectRegion: the first of
-# these the disc lists; 'J' Japan, 'T' Asia NTSC, 'U' North America, 'B' Brazil, 'K' Korea, 'A' Asia PAL, 'E' Europe,
-# 'L' Latin America PAL)
-REGION_ORDER = 'UJKTEABL'
+# The BIOS file (measured 22 Dec 2026, xqc1 jobs xqc1_bios, xqc1_bios2, xqc1_bios3, on the developer folder's core): Beetle Saturn
+# loads ONE file, by the region it emulates: mpr-17933.bin for North America, sega_101.bin for Japan; with only the
+# other file in the system folder it refuses the game. With region Auto Detect (the Host's default) it loaded mpr-17933.bin for
+# our images (IP area symbols JTUBKAEL) and also for a SYNTHETIC copy whose area symbols were 'J' only. So the player's check
+# runs with the region set to North America (REGION), and that file is what it needs, whatever a newer core's detection does.
+BIOS = 'mpr-17933.bin'
+REGION = 'North America'                                    # Beetle's beetle_saturn_region value
 
 
 def dev_core():
@@ -70,32 +70,6 @@ def dev_core():
     if build_paths._flag(os.environ.get(build_paths.NO_DEV)): return None
     core = build_paths.EMU['official_core']
     return core if os.path.isfile(core) else None
-
-
-def image_areas(cue):
-    """the area symbols of the image's IP (its first track's first sector, bytes 0x40-0x4F), '' when unreadable"""
-    try:
-        base = os.path.dirname(os.path.abspath(cue)); f = mode = None
-        for ln in open(cue, encoding='utf-8', errors='replace'):
-            p = ln.strip().split()
-            if p and p[0] == 'FILE' and f is None: f = os.path.join(base, ln.split('"')[1])
-            elif p and p[0] == 'TRACK' and mode is None: mode = p[2].upper()
-        skip = {'MODE1/2352': 16, 'MODE2/2352': 24}.get(mode, 0)
-        with open(f, 'rb') as fh:
-            fh.seek(skip); ip = fh.read(0x50)
-    except (OSError, TypeError, IndexError):
-        return ''
-    if not ip.startswith(b'SEGA SEGASATURN'): return ''
-    return ip[0x40:0x50].decode('latin1')
-
-
-def bios_for(cue):
-    """the BIOS file Beetle loads for the image CUE (region Auto Detect, as the Host runs it): sega_101.bin when the region it
-    picks is Japan or Asia NTSC, else mpr-17933.bin (also when the image says nothing: Beetle's fallback region is North
-    America)"""
-    areas = image_areas(cue)
-    region = next((c for c in REGION_ORDER if c in areas), 'U')
-    return BIOS_JP if region in 'JT' else BIOS_NA_EU
 
 
 def retroarch_system_dir(folder):
@@ -129,15 +103,15 @@ def player_emulator(settings=None):
     return (f['core'], os.path.normpath(f['folder'])) if f.get('found') and f.get('core') else ('', '')
 
 
-def emulator_files(cue, settings=None):
+def emulator_files(cue=None, settings=None):
     """-> {ok, source, core, system, bios, message}: the core and the system folder the check runs with. source 'developer'
     (this PC's folder) or 'player' (their RetroArch). ok False, with the plain message of what is needed, when the player's
     RetroArch has no Beetle Saturn core or its system folder lacks the BIOS file the image needs"""
     core = dev_core()
     if core:
         return {'ok': True, 'source': 'developer', 'core': core, 'system': os.path.join(os.path.dirname(core), 'system'),
-                'bios': bios_for(cue), 'message': ''}
-    bios = bios_for(cue)
+                'bios': BIOS, 'message': ''}
+    bios = BIOS
     core, folder = player_emulator(settings)
     out = {'ok': False, 'source': 'player', 'core': core, 'system': '', 'bios': bios}
     if not (core and os.path.basename(core).lower() in CORE_NAMES and os.path.isfile(core)):
@@ -204,6 +178,7 @@ def _host(Host, d, cart, files):
     opts = {'beetle_saturn_cart': CARTS[cart]}
     if files is None: return Host(saves=d, options=opts)
     core, system = check_files(files, d)
+    if files['source'] == 'player': opts['beetle_saturn_region'] = REGION     # the one BIOS file it needs (BIOS)
     return Host(core=core, system=system, saves=d, options=opts)
 
 
