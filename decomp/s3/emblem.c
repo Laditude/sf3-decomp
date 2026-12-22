@@ -257,17 +257,14 @@ static void tune(const EmblemTable *t)
 
 /* (BANK_SYNC, 22 Dec 2026, wfp5: the W1 fix, sync_fast.h) X002's export 1 mode 0: the scene's files read ahead (scene file, text
  * bank, sheet; the loader emptied first); PREFETCHED its mark of the scene read ahead (x002.c), which the layer set at W1 so that
- * X002's own read-ahead returned at once (wfp6: banks.c bank_transition, no X002 byte). EMB_AHEAD_ON: the overlay as the
+ * X002's own read-ahead returned at once (wfp6: banks.c bank_transition, no X002 byte). The read-ahead below: in the overlay as the
  * Synchronology's builds compile it (banks_build.py emblem_build: the build's flags, BANK_SYNC among them, without
- * OPT_SCENARIO_BANKS; the overlay is on the disc only with the Synchronology); 0 (no code: main's object) in any other compile
- * and on the PC (X002 reads ahead as before there) */
-#if BANK_SYNC && !defined(PLATFORM_PC)
-#define EMB_AHEAD_ON        1
+ * OPT_SCENARIO_BANKS; the overlay is on the disc only with the Synchronology); no code (main's object) in any other compile
+ * and on the PC (X002 reads ahead as before there). Plain #ifndef PLATFORM_PC and #if BANK_SYNC around the code: the PC's
+ * switch rewrite (pc_check) turns an #if on a macro defined in two arms into a runtime test, and the code is then compiled
+ * there (wfp6_Apcc: PREFETCHED undeclared) */
 #define x002_files_ahead()  CALLF(0x0602A00C, s32, (s32))(0)
 #define PREFETCHED          MEMS32(0x0603665C)
-#else
-#define EMB_AHEAD_ON        0
-#endif
 
 /* AHEAD (the W1 fix): X002 left the next scene's read-ahead to the overlay; it is made once the overlay's own reads are done and
  * GFS is idle on its file, so it streams into the CD block's buffer while the picture fades in and shows. The layer's mark is
@@ -289,12 +286,14 @@ static void emblem(const EmblemTable *t, u32 bank, u32 ahead)
     WIDE_BARS(1);                                               /* (W2: NBG0's picture is 320 wide) */
 #endif
     if (snd) tune(t);
-#if EMB_AHEAD_ON
+#ifndef PLATFORM_PC
+#if BANK_SYNC
     if (ahead) {
         file_idle(EMBLEM_FILE);
         PREFETCHED = -1;
         x002_files_ahead();
     }
+#endif
 #endif
     t0 = FRAMES;
     s1st_sequence(EMBLEM_FADE_MODE, (u32)fade_in_rows[k]);      /* (the PC's big emblem follows NBG0's colour offset) */
@@ -503,9 +502,12 @@ static void card_start(const EmblemTable *t, u32 n)
 _Static_assert(EMB_FALL_VISIT + 1 == SYNC_CHAPTER_END_4, "the waterfall's S1 visit is the switch just before chapter 4's end");
 /* (22 Dec 2026, wfp5: the W1 fix, sync_fast.h; wfp6: the layer marks it) the waterfall's first switch W1 (its done bit on, W2's
  * not): X002 did not read ahead (the layer's mark, banks.c bank_transition), the overlay does (emblem's `ahead`) */
-#if EMB_AHEAD_ON
+#ifndef PLATFORM_PC
+#if BANK_SYNC
 #define EMB_W1(p)           (EMB_DONE(p, SYNC_FALL_FIRST) && !EMB_DONE(p, SYNC_CUT_S2_PARTA))
-#else
+#endif
+#endif
+#ifndef EMB_W1
 #define EMB_W1(p)           0               /* (the PC: X002 reads ahead as before, sync_fast.h SYNC_W1_ON) */
 #endif
 
