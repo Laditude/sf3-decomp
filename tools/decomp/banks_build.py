@@ -1202,6 +1202,9 @@ def layer(a):
             ids = [f'-DBANK_FILE_{s}={ALL_BANK_FILE[b]}' for s, b in (('S3', 0), ('S1', 1), ('S2', 2))] + ['-DBANK_ALL=1']
             ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_SAVE_UNIFIED=')]   # bank by its word or scenario)
             ids += [f for f in OPT_FLAGS.split() if f == '-DBANK_SYNC=1']      # (the Synchronology's switches: SYNC)
+            # (22 Dec 2026, wfp6: phase 5's W1 fix, sync_fast.h SYNC_W1_ON) the switch emblem built: at W1 the layer leaves X002's
+            # read-ahead to the emblem's overlay (banks.c bank_transition)
+            ids += [f for f in OPT_FLAGS.split() if f.startswith(('-DOPT_SYNC_EMBLEM=', '-DEMBLEM_FILE='))]
         # the switches the layer itself reads (19 Nov 2026: per-bank battle numbering, OPT_BANK_BATTLES); none else
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_BATTLES=')]
         # (15 Dec 2026, P21) the Campaign select (banks.c bank_new_game: its Scenario 2's force nibbles and 0x46F, round 52's carried
@@ -3025,8 +3028,8 @@ def banks(a):
     f += bytes(pad_to(len(f)) - len(f))
     open(os.path.join(OUT_BANKS, f'_BANK{SC["bank"]}.BIN'), 'wb').write(f)
     rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, ' + ', '.join(f'{n} {len(b)}' for n, b in blocks)
-               + f'); new game: scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file '
-                 f'{s3["X033.BIN"]}; swaps ' + ', '.join(f'{a} -> {b}' for a, b in sw))
+               + f'); new game to {at_["ng"] + len(newg)} of the buffer\'s {BUFFER_BYTES}: scene {sc} entry {en}, joins {joins}, '
+                 f'gold {gold}, version {ver:#x}, X033 file {s3["X033.BIN"]}; swaps ' + ', '.join(f'{a} -> {b}' for a, b in sw))
     # the S3 bank file: no tables of its own; one portal, Complete S1's start: S3's opening (0x2B) after a new game
     # (BANKS_OWN_TITLE: unused, the layer booting into the scenario's bank; kept, so the file ids stay)
     portal = struct.pack('>HBBHH', 0x2B, SC['bank'], 1, sc, en)  # BankPortal: number, the bank, BANK_PORTAL_NEW_GAME
@@ -4004,6 +4007,8 @@ def sync_table():
     if j.get('format') != 1: sys.exit(f'{SYNC_TABLE}: not format 1')
     if len(j['switches']) > 128: sys.exit(f'{SYNC_TABLE}: {len(j["switches"])} switches, more than the layer\'s 128 done bits')
     if any(r['after'] > 128 for r in j.get('retry', [])): sys.exit(f'{SYNC_TABLE}: a retry switch past the layer\'s 128 done bits')
+    # (22 Dec 2026, wfp1) the waterfall's ends (out of the chain, as the retry: done bit seq, armed by the bit after - 1)
+    if any(r['after'] > 128 or r['seq'] >= 128 for r in j.get('ends', [])): sys.exit(f'{SYNC_TABLE}: an end past the layer\'s 128 done bits')
     return j
 
 
@@ -4011,14 +4016,22 @@ TR_RESUME, TR_NEW_GAME, TR_ANY = 0x80, 0x40, 0xFFFF     # banks.h BANK_TR_RESUME
 TR_HOLD = 0x20                                          # banks.h BANK_TR_HOLD (phase 3): the leaving bank resumes at scene.entry
 
 
+TR_BYTES = 12                                           # banks.h sizeof(BankSyncTransition)
+
+
 def sync_blocks(bank):
-    """bank's switches as BankTransition records (banks.h: from, to, scene, entry, flag + 1, target bank | RESUME |
-    NEW_GAME, done (the switch's place in the order), store action and forces (none: each force keeps its own store),
-    after (the switch before it + 1)) and the shared story flags (u16 ids): (transitions, count, shared, count)"""
+    """bank's switches as BankSyncTransition records (banks.h, 12 bytes: from, to, scene, entry, target bank | RESUME |
+    NEW_GAME | HOLD, done (the switch's place in the order), merge (BANK_STORE_MERGE_ALL's force, 0 none: each force keeps
+    its own store), after (the switch before it + 1)) and the shared story flags (u16 ids): (transitions, count, shared,
+    count). (22 Dec 2026, wfi1) 12 bytes, not BankTransition's 16: the table has no flag condition and no other store
+    action, and S2's resident part with the waterfall's ends and alternation no longer left its new game room in the
+    buffer (BUFFER_BYTES)"""
     j = sync_table()
     tr = b''
     # (27 Nov 2026) the retry switches after the chain's (out of it: done bit seq, armed by the bit after - 1 a scene sets)
-    for s in j['switches'] + j.get('retry', []):
+    # (22 Dec 2026, wfp1) and the waterfall's ends (E1 / E1' share one done bit: the first that fires disarms the other)
+    # (22 Dec 2026, wfp2) and its alternation (a move to 255 at a round's end, X007 x007_split_alt; held at the battle)
+    for s in j['switches'] + j.get('retry', []) + j.get('ends', []) + j.get('alternation', []):
         if s['bank_out'] != bank: continue
         new = s['target'] == 'new game'
         # (26 Nov 2026, phase 2) target "scene": that scene and entry, not the bank's resume point (a line cut's other half)
@@ -4028,16 +4041,17 @@ def sync_blocks(bank):
             if how != TR_RESUME: sys.exit(f'switch {s["seq"] + 1}: "hold" needs the target "resume"')
             sc, en = s['hold']
             how |= TR_HOLD
-        tr += struct.pack('>HHHHHBBBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en, 0,
-                          s['bank_into'] | how, s['seq'], 0, 0, 0, s['after'])
+        tr += struct.pack('>HHHHBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en,
+                          s['bank_into'] | how, s['seq'], 0, s['after'])
     # (4 Dec 2026, SY4) the stores' merge: a detour in the bank (its own bank, no RESUME) that keeps the move's scene and
     # entry (entry 0xFFFF, banks.h BANK_TR_KEEP) and merges every other force's store into force `force`'s (BANK_STORE_MERGE_ALL)
     for m in j.get('merges', []):
         if m['bank_out'] != bank: continue
         if m['entry'] != 'keep' or m['action'] != 'merge_all': sys.exit(f'{SYNC_TABLE}: merge {m["seq"]}: only keep / merge_all')
-        tr += struct.pack('>HHHHHBBBBBB', m['from'], m['to'], 0, 0xFFFF, 0, bank, m['seq'], 3, m['force'], 0, m['after'])
+        if not 1 <= m['force'] <= 255: sys.exit(f'{SYNC_TABLE}: merge {m["seq"]}: force {m["force"]}')
+        tr += struct.pack('>HHHHBBBB', m['from'], m['to'], 0, 0xFFFF, bank, m['seq'], m['force'], m['after'])
     sh = b''.join(struct.pack('>H', int(f, 16)) for f in j['shared_flags'])
-    return tr, len(tr) // 16, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
+    return tr, len(tr) // TR_BYTES, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
 
 
 # S3's first entry in the cut (BANK_TR_NEW_GAME into bank 0; its X033 export 0, x033.c x033_new_game): leader 7 (Julian),

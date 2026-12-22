@@ -7,23 +7,36 @@
 #define SYNC_CUT_S2_GENERALS        6   /* switch 7: S2 56 -> 49, into S1 */
 #define SYNC_CUT_S2_SWITCHPOINT    14   /* switch 15: S2 83 -> 11, into S1 */
 #define SYNC_CUT_S2_POSTBATTLE     17   /* switch 18: S1 71 -> 110, into S2 */
-#define SYNC_CUT_S1_FLANKED        23   /* switch 24: S1 20 -> 255, into S2 */
-#define SYNC_CUT_S2_PARTC          24   /* switch 25: S2 102 -> 255, into S1 */
-#define SYNC_CUT_S1_BRIDGE         25   /* switch 26: S1 20 -> 255, into S2 */
+#define SYNC_CUT_S2_PARTA          24   /* switch 25: S2 102 -> 255, into S1 */
+#define SYNC_CUT_S1_EDMUND         25   /* switch 26: S1 20 -> 255, into S2 */
 #define SYNC_CUT_S1_CHAPTER        27   /* switch 28: S1 97 -> 255, into S2 */
 #define SYNC_CUT_S2_PARTD          28   /* switch 29: S2 102 -> 255, into S1 */
 #define SYNC_CUT_S1_B3            255   /* not in the table */
 #define SYNC_CUT_S2_GENERALS2     255   /* not in the table */
 #define SYNC_CUT_S1_OBRIGHT         9   /* switch 10: S1 58 -> 255, into S2 */
 #define SYNC_ARM_S1_CHAPTER        22   /* its arming bit: switch 23's, as switch 24 (armed with it) */
-/* (27 Nov 2026) the waterfall's retry (sync_fall.h): a resumed battle lost plays its switches FIRST..LAST again */
-#define SYNC_FALL_FIRST        23   /* switch 24: the waterfall's first cut */
+/* (27 Nov 2026) the waterfall's retry (sync_fall.h); (22 Dec 2026, wfp3) a restart from the alternation's start */
+#define SYNC_FALL_FIRST        23   /* switch 24: the waterfall's first switch */
 #define SYNC_FALL_LAST         29   /* switch 30: its last switch */
 #define SYNC_FALL_RETRY        53   /* the retry switch: S2 16 -> 93, into S1 */
 #define SYNC_FALL_ARM          54   /* its arming bit (the defeat hook's) */
-#define SYNC_FALL_WON          26   /* switch 27: battle B10 won (a retry after it keeps it) */
-#define SYNC_FALL_S2_SCENE    102   /* S2's place in the group's first stretch: its resume point */
-#define SYNC_FALL_S2_ENTRY      1
+#define SYNC_FALL_WON          59   /* battle B10 won first (the end E1's bit: a retry after it keeps it) */
+#define SYNC_FALL_BOTH         26   /* switch 27 (W4): both battles on from here (B15 from its record) */
+#define SYNC_FALL_END1         59   /* the ends' bits (out of the chain): E1 / E1' (one bit), E2' */
+#define SYNC_FALL_END2         60
+#define SYNC_FALL_S2_SCENE     16   /* S2's place after a restart (WO3 B): battle B10's start */
+#define SYNC_FALL_S2_ENTRY      0
+/* (22 Dec 2026) the waterfall's alternation (x007.c x007_split_alt): at a round's end in battle SYNC_ALT_Sn_BATTLE of
+ * bank Sn the move to 255 fires switch SYNC_ALT_Sn (out of the chain, armed by SYNC_FALL_BOTH); both bits cleared
+ * before each move (done byte SYNC_ALT_S1 >> 3, mask SYNC_ALT_MASK) */
+#define SYNC_ALT_S1            61   /* S1 20 -> 255, into S2 (held 20.1) */
+#define SYNC_ALT_S1_BATTLE    0x0F   /* its battle's id (game state +0x18's low byte) */
+#define SYNC_ALT_S2            62   /* S2 16 -> 255, into S1 (held 16.0) */
+#define SYNC_ALT_S2_BATTLE    0x32   /* its battle's id (game state +0x18's low byte) */
+#define SYNC_ALT_MASK      0x60
+/* (22 Dec 2026, wfp3: WO9 A) an old save's Medion's pre-battle scene shown whole after the ambush (no switch's bit) */
+#define SYNC_OLD_PARTA         63
+#define SYNC_FALL_E1_SCENE    103   /* E1's target (B10 won first: S2 left at 103.1), the old saves' rule */
 /* (16 Dec 2026) the Synchronology's chapters (the owner's 15 Dec order): chapter n ends at switch SYNC_CHAPTER_END_n
  * (its done index); chapter n + 1's start card waits in done bit SYNC_CHAPTER_PEND + n - 1 (n = 1-3), past the table's */
 #define SYNC_CHAPTERS           4

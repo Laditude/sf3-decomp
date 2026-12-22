@@ -95,7 +95,7 @@ them).
 | swaps | yes | {u16 engine file, u16 the bank's file}: X019, X007, X013, X014, X017, X022, X023, X033, FACE64M.DAT, ENEMY*.CHP, BTLENKEI.DAT ... |
 | fronts | yes | X002's per-front maps |
 | NPC faces, leader faces | yes | X002 export 67's tables |
-| transitions | yes | 16 bytes each (`BankTransition`): the cut's moves out of this bank |
+| transitions | yes | 16 bytes each (`BankTransition`); the Synchronology's 12 bytes each (`BankSyncTransition`, 22 Dec 2026, §18.2): the cut's moves out of this bank |
 | portals | yes | 8 bytes each (`BankPortal`) |
 | shared | yes | the shared outcome flags (u16 ids) |
 | new game | no | start scene and entry, gold, members (`BankNewGame`) |
@@ -2780,7 +2780,7 @@ battle ends, each switch like a Continue of that scenario. The order, its eviden
 
 The switch is the cut's transition of section 7 (`bank_transition`, `bank_enter`), which was there and unused (no bank
 file had transitions). Phase 1 adds, compiled only with `BANK_SYNC` (banks.h; every other build's layer is as before):
-- **The order.** `BankTransition`'s last byte (a pad, 0) is `after`: the switch that must have fired first (its `done`
+- **The order.** `BankTransition`'s last byte (a pad, 0) is `after` (`BankSyncTransition`'s too, 22 Dec 2026): the switch that must have fired first (its `done`
   index + 1). The builder numbers the switches in the chronological order (`done` = their place, `after` = the one
   before), so of the 43 only the next is armed, whichever bank holds it and however often its move happened before (a
   town's exit taken on an earlier visit). 128 done bits, so a table of up to 128 switches.
@@ -2821,11 +2821,42 @@ store f - 1). The force nibbles, records, system flags 0x000-0x3FF, won flags an
 ### 18.2 The bank files
 
 `banks_build.py` with `BANKS_ALL=1 BANKS_SYNC=1` (`SYNC`): `-DBANK_SYNC=1` in every stage's flags; `sync_blocks(bank)`
-writes each bank's own switches (16 bytes each) and the shared list into its resident part; `all_s3_bank` gives `_BANK0`
+writes each bank's own switches (16 bytes each; 12 since 22 Dec 2026, below) and the shared list into its resident part; `all_s3_bank` gives `_BANK0`
 S3's first-entry bytes (7, 3, 3, 0: Julian, scenario 3, force 3), its new game (43.4, gold 500, 0xF331, joins 7, 31, 32,
 40, 42, S3's X033), its switches, the shared list and the portal 0x1F4; `all_campsel` opens the Synchronology entry.
 Sizes (resident part, of the 6,144-byte buffer): S2's 5,584 + 19 switches (304) + the shared list (72); S1's 4,440 + 18
 (288) + 72; S3's 268 (portals, 6 switches, the shared list) + its new game.
+
+**12-byte switches (22 Dec 2026, wfi1).** The owner's new waterfall order (phases 1-3: the ends E1 and E2' and the
+alternation's A2 out of S2, E1' and A1 out of S1) took S2's bank over its buffer: the image build stopped with "S2's new
+game ends past the buffer (6160)". The bank's new game is read with the resident part (`bank_new_game` reads it from the
+buffer: the builder places it right after the resident part, inside `BANK_BUFFER_BYTES`). Measured, the all-in-one with
+the Synchronology and the owner's plan, the image builds' own lines ("S2 bank file: ... resident ..."; the phases' 12-byte rows
+computed from the records, then confirmed by wfi1's image build):
+
+| Bank | Block sizes (bytes) | Resident | New game ends | Spare |
+|---|---|---|---|---|
+| S2, main 1702e49f / eeaa160d | head 84, rows 3,296, map 1,128, swaps 56, fronts 444, npc 576, lead 20, act 4, portals 32, transitions 400 (25), shared 72 | 6,112 | 6,128 | 16 |
+| S2, phase 1 (E1, E2') | transitions 432 (27) | 6,144 | 6,160 | -16 |
+| S2, phases 1-3 (+A2), 16-byte records | transitions 448 (28) | 6,160 | 6,176 | -32 |
+| S2, phases 1-3, 12-byte records | transitions 336 (28) | 6,048 | 6,064 | 80 |
+| S1, main | head 84, rows 2,768, map 772, swaps 52, fronts 324, npc 416, lead 20, act 8, portals 24, transitions 368 (23), shared 72 | 4,908 | 4,924 | 1,220 |
+| S1, phases 1-3, 12-byte records | transitions 300 (25: + E1', A1) | 4,840 | 4,856 | 1,288 |
+| S3 (bank 0), phases 1-3, 12-byte records | portals, transitions 112 -> 84 (7), shared 72, then its new game | far under | | |
+
+The new order needs every S2 record (the switches W2, W4, 29, the retry B10's defeat still takes, E1 and E2' (the two
+orders of the first win) and A2), so the records were made denser instead: the Synchronology's table sets no flag
+condition (`flag1`, always 0) and has one store action, MERGE_ALL on a move that keeps its scene and entry (SY4;
+`store_b` always 0). `BankSyncTransition` (banks.h) is {from, to, scene, entry, bank, done, merge, after}: 12 bytes, `merge`
+the merge's force. Only the layer built with `BANK_SYNC` reads it (`bank_transition`); every other layer's object is
+byte-identical (no build without the Synchronology has transitions), and the Synchronology's layer is 108 bytes smaller
+before relaxing (its `bank_scene_request`, where `bank_transition` is inlined: 0x3B4 -> 0x348). Since c0a7893a the same
+layer also clears the waterfall's restart copy (split.h `SPLIT_RST`) in `bank_new_game_arm` and `bank_after_load`, which
+X002 did until it had no room left: 20 bytes, under `#if BANK_SYNC` with no `OPT(SPLIT_BATTLE)` test, as the layer's flags
+(`layer()`) don't carry `OPT_SPLIT_BATTLE` (every SYNC build has it). No RAM, no read and no
+gameplay change. The fit check (`fitcheck.py`) did not build the bank files, so it passed this head (wfp1_fith) and the
+image's bank step was the first to stop; since 22 Dec 2026 its 'on' run writes them after the relink (banks_build.py `banks`,
+S1's or S2's, both for ALL) and lists each bank file's resident part and new game against the buffer, DOES NOT FIT past it.
 
 ### 18.3 Tests
 

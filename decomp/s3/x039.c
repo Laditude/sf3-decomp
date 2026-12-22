@@ -421,6 +421,9 @@ ORIG(0x060C64A8) s32 x039_split_cut(void)
     split_capture(SPLIT_REC[0] == SPLIT_VERSION ? SPLIT_TMP : SPLIT_REC, &sv, SP_NVARS);
     return 0x10B;
 }
+
+/* (22 Dec 2026, wfi1) wfp2's x039_split_alt (pin 0x060C6800) is X007's x007_split_alt now, inline in x007_battle: X039's
+ * relink had no free part left for its last functions with it (the all-in-one with the Synchronology) */
 #undef sp_flag_set
 #undef sp_flag_clear
 #endif

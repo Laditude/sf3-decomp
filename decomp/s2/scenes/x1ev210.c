@@ -18,8 +18,9 @@ ORIG(0x0605E084) undefined4 f_0605E084(void)
   undefined4 uVar2;
 
   /* (BANK_SYNC, 27 Nov 2026: the waterfall's retry, sync_fall.h) back after a battle of the waterfall was lost once it had
-   * been resumed: parts A-C and battle B10 again, as the first time (B10's won flag 0x3B2 too, when it had been won) */
-  if (bank_cut_in(SYNC_CUT_S1_FLANKED)) {
+   * been resumed: parts A-C and battle B10 again, as the first time (B10's won flag 0x3B2 too, when it had been won).
+   * (22 Dec 2026, wfp1) the retry's mark is the waterfall's first switch's (SYNC_FALL_FIRST, W1) + 1 */
+  if (bank_cut_in(SYNC_FALL_FIRST)) {
     x002_flag_clear(0x854);
     x002_flag_clear(0x855);
     x002_flag_clear(0x856);
@@ -28,6 +29,9 @@ ORIG(0x0605E084) undefined4 f_0605E084(void)
   iVar1 = x002_flag_test(0x854);
   if (iVar1 == 0) {
     f_0605E134();
+    /* (BANK_SYNC, 22 Dec 2026, wfp1: the owner's new order, W2) part A left after Medion's 0x8D2 for Synbios's battle B15:
+     * its move made, flag 0x854 and the exit left for its second half (S2 back here after switch W3, SYNC_CUT_S1_EDMUND) */
+    if (bank_cut_due(SYNC_CUT_S2_PARTA)) return 0;
     x002_flag_set(0x854);
     uVar2 = 1;
   }
@@ -42,9 +46,6 @@ ORIG(0x0605E084) undefined4 f_0605E084(void)
       iVar1 = x002_flag_test(0x856);
       if (iVar1 == 0) {
         f_0605F300();
-        /* (BANK_SYNC, the waterfall, phase 3) part C left after 0x90E for Synbios's side: its move made, flag 0x856 and
-         * the exit left for its other half (S2 back here after switch SYNC_CUT_S2_PARTC + 2) */
-        if (bank_cut_due(SYNC_CUT_S2_PARTC)) return 0;
         x002_flag_set(0x856);
         uVar2 = 1;
       }
@@ -71,11 +72,30 @@ ORIG(0x0605E134) void f_0605E134(void)
   undefined2 *puVar1;
   undefined2 *puVar2;
   int iVar3;
+  int sy;
+  int ff;
   
   x002_cutscene_begin();
   x022_load_char_sprites(0x6062b88,0x267500);
   s1st_load_wait();
   x022_cutscene_start(0x6062ba8);
+  /* (BANK_SYNC, 22 Dec 2026, wfp1: the owner's new order, the spec's steps 2 and 6; answers_123.md) in the Synchronology
+   * Edmund (actor 0x4D) is not in this scene: put off the map at its start (both halves), his commands below left out
+   * (his walk_to would bring him back). The second half (S2 back after switch W3, the mark of SYNC_CUT_S1_EDMUND: not
+   * cleared here, B15's resume takes it) runs unseen from the start (X022's skip to no message, the display off: after
+   * x022_cutscene_start, whose x022_begin clears the skip flag) to the cut point below */
+  sy = bank_sync_on();
+  ff = bank_cut_due(SYNC_CUT_S1_EDMUND);
+  /* (22 Dec 2026, wfp3: WO9 "A)") a save of the old orders (made inside B15 before the ambush: the first half was never shown)
+   * shows the whole scene after the ambush's cut: B15's slot 16 marked it (sync_fall.h sync_old_s1), taken here */
+#if BANK_SYNC && OPT_SCENARIO_BANKS
+  if (ff && BANK_DONE_BIT(SYNC_OLD_PARTA)) {
+    BANK_DONE_BYTE(SYNC_OLD_PARTA) &= ~(1 << (SYNC_OLD_PARTA & 7));
+    ff = 0;
+  }
+#endif
+  if (sy) x022_actor_set_pos(0x4d,0x10000000,0x10000000);
+  if (ff) bank_ff_start(0x7FFF);
   iVar3 = x022_actor_get(0);
   *(undefined1 *)(iVar3 + 0x5c) = 0;
   iVar3 = x022_actor_get(1);
@@ -167,14 +187,14 @@ ORIG(0x0605E134) void f_0605E134(void)
   x022_wait(0x1e);
   x022_actor_boing(0x4c,1);
   x022_wait(0x14);
-  x022_actor_boing(0x4d,1);
+  if (!sy) x022_actor_boing(0x4d,1);
   x022_wait(0x14);
   x022_actor_boing(0x3e,1);
   x022_actor_wait_script(0x3e);
   x022_wait(10);
   x022_actor_boing(0x4c,1);
   x022_wait(0x1e);
-  x022_actor_boing(0x4d,1);
+  if (!sy) x022_actor_boing(0x4d,1);
   x022_wait(0x1e);
   x022_say(0x16,0x80);
   x022_actor_boing(0x3e,1);
@@ -182,50 +202,53 @@ ORIG(0x0605E134) void f_0605E134(void)
   x022_wait(10);
   x022_actor_boing(0x4c,1);
   x022_wait(0x1e);
-  x022_actor_boing(0x4d,1);
+  if (!sy) x022_actor_boing(0x4d,1);
   x022_wait(0x14);
   x022_actor_boing(0x3e,2);
-  x022_say(0x1b,0x80);
+  /* (BANK_SYNC, wfp1) Zero's 0x8D0 (C 0x96A) left out in the Synchronology, the message counter kept (the next line is
+   * 0x8D1 either way) */
+  if (sy) (*(volatile u32 *)0x06023B04) = (*(volatile u32 *)0x06023B04) + 1;
+  else x022_say(0x1b,0x80);
   x022_actor_set_pos(0x3f,0x3700000,0x6100000);
   x022_actor_walk_to(0x3f,0x3900000,0x5300000);
   x022_actor_boing(0x4c,2);
-  x022_actor_boing(0x4d,2);
+  if (!sy) x022_actor_boing(0x4d,2);
   x022_actor_boing(0x3e,2);
   x022_wait(10);
   x022_actor_turn_to(0x4c,-0x4000);
-  x022_actor_turn_to(0x4d,-0x4000);
+  if (!sy) x022_actor_turn_to(0x4d,-0x4000);
   x022_actor_turn_to(0x3e,-0x4000);
   x022_actor_wait_move(0x3f);
   x022_actor_turn_to(0x3f,0x4000);
   x022_actor_boing(0x3f,2);
   x022_wait(0x1e);
   x022_actor_boing(0x4c,2);
-  x022_actor_boing(0x4d,2);
+  if (!sy) x022_actor_boing(0x4d,2);
   x022_actor_boing(0x3e,2);
   x022_wait(0x10);
   x022_say(0x17,0x80);
   x022_actor_boing(0x4c,2);
-  x022_actor_boing(0x4d,2);
+  if (!sy) x022_actor_boing(0x4d,2);
   x022_actor_boing(0x3e,2);
   x022_actor_wait_script(0x3e);
   x022_wait(0x10);
   x022_actor_walk_to(0x3f,0x3900000,0x6700000);
   x022_wait(0x10);
   x022_actor_turn_to(0x4c,-0x8000);
-  x022_actor_turn_to(0x4d,-0x2000);
+  if (!sy) x022_actor_turn_to(0x4d,-0x2000);
   x022_actor_turn_to(0x3e,0x4000);
   x022_wait(0x14);
   x022_actor_boing(0x4c,1);
-  x022_actor_boing(0x4d,1);
+  if (!sy) x022_actor_boing(0x4d,1);
   x022_actor_boing(0x3e,1);
   x022_actor_wait_script(0x3e);
   x022_wait(0x10);
   x022_actor_set_speed(0x4c,0x40000,0x20000);
-  x022_actor_set_speed(0x4d,0x40000,0x20000);
+  if (!sy) x022_actor_set_speed(0x4d,0x40000,0x20000);
   x022_actor_set_anim(0x4c,2);
   x022_actor_walk_to(0x4c,0x5300000,0x5300000);
-  x022_actor_set_anim(0x4d,2);
-  x022_actor_walk_to(0x4d,0x5500000,0x5300000);
+  if (!sy) x022_actor_set_anim(0x4d,2);
+  if (!sy) x022_actor_walk_to(0x4d,0x5500000,0x5300000);
   x022_actor_set_anim(0x3e,2);
   x022_actor_walk_to(0x3e,0x3f00000,0x4f00000);
   x022_actor_wait_move(0x3e);
@@ -239,11 +262,30 @@ ORIG(0x0605E134) void f_0605E134(void)
   x022_actor_set_pos(0x3f,0x10000000,0x10000000);
   x022_say(0x14,0x80);
   x022_wait(0x10);
+  /* (BANK_SYNC, wfp1: W2, the spec's step 3) the first visit stops after Medion's 0x8D2 ". . . . . . .!" (C 0x96C) and its
+   * 16-frame wait, before Synbios is placed: a fade to black, the mark (the second half due after W3) and the move (S2
+   * comes back here, BANK_TR_HOLD 102.1; the dispatcher leaves flag 0x854 and the exit); S1 plays battle B15 from its
+   * start. The second visit (the spec's step 6) ends its unseen run here (the screen faded to black, the display on), and
+   * fades in once Synbios is placed and the camera on him: shown from his walk-in and Zero's 0x8D3 (C 0x96D) to the
+   * part's end */
+  if (bank_cut_out(SYNC_CUT_S2_PARTA)) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    bank_cut_move(255, 1);
+    x002_cutscene_end();
+    return;
+  }
+  if (ff) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    bank_ff_end();
+  }
   x022_actor_set_pos(0,0x2300000,0x5b00000);
   iVar3 = x022_actor_get(0);
   *(undefined1 *)(iVar3 + 0x5c) = 1;
   (*(s16 *volatile *)0x0603CA80)[1] = 0;
   x022_camera_follow(0,1);
+  if (ff) s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));   /* (BANK_SYNC) as he walks in */
   x022_actor_walk_to(0,0x2900000,0x5900000);
   x022_actor_wait_move(0);
   x022_actor_turn_to(0,0x4000);
@@ -424,17 +466,20 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   x022_say(0x3e,0x80);
   x022_wait(0x18);
   x022_say(0x48,0x80);
-  /* (BANK_SYNC, 27 Nov 2026: the waterfall, transitions_flow_2026-11-22 5; the user 22 Nov, round 19 "1 - agreed") in the
-   * waterfall's first stretch, after Grantack's 0x8E5 "The Edmund army appears to be folding under our offensive!" (C
-   * 0x97F): the trap's dialogue 0x8E6-0x8FB (Garzel's trap, Edmund revealing himself, "flanked": S1 showed it) unseen,
-   * X022's skip to no message with the screen faded out: its placings of Garzel, Edmund and the others made (moves end at
-   * once), its music left out (the user 20 Nov: "Music and sound change should also be cut if they're after the specified
-   * line"); shown again from the camera's lead-in before Garzel's 0x8FC (round 22: "Keep it") to 0x90C. Phase 1's order
-   * (battle B15 won before its ambush: S1 never showed the trap) plays it whole. (28 Nov 2026; the user, round 48 WF6 "B)
-   * for now, will see how it looks") a fade out and in instead of the cut to black: the scene's own fade to black first,
-   * the skip with the display on (the screen stays faded), the fade back in at the lead-in */
-  ff = bank_cut_next(SYNC_CUT_S2_PARTC);
+  /* (BANK_SYNC, 22 Dec 2026, wfp1: the owner's new order, the spec's step 10; answers_123.md) in the Synchronology, after
+   * Grantack's 0x8E5 "The Edmund army appears to be folding under our offensive!" (C 0x97F) the commander's 0x90B (C
+   * 0x9A5, the line before the part's last; his hop and wait as there), then the rest unseen: 0x8E6-0x90A and 0x90C (the
+   * trap, Edmund, "flanked": S1 showed them), X022's skip to no message with the screen faded out (the display on, the
+   * screen stays faded: the battle's own fade-in follows). Everything the scene does to the battle still happens (its
+   * placings, flags 0x109 and the exit to 16.0); its music left out (the user 20 Nov: "Music and sound change should also
+   * be cut if they're after the specified line"), its last stop (0xF0) kept */
+  ff = bank_sync_on();
   if (ff) {
+    x022_actor_boing(0x3e,1);
+    x022_wait(10);
+    (*(volatile u32 *)0x06023B04) = 0x9a5;
+    x022_say(0x3e,0x80);
+    (*(volatile u32 *)0x06023B04) = 0x980;
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
     BANK_SKIP_MSG = 0x7FFF;
@@ -517,13 +562,6 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   x022_actor_turn_to(0,-0x6000);
   x022_actor_turn_to(1,-0x4000);
   x022_actor_turn_to(0x3d,-0x8000);
-  /* (BANK_SYNC) shown again from the camera's lead-in to Garzel's 0x8FC (its glide, turn, wait and pause): Synbios's hop
-   * (a reaction) unseen, the three turns made (faces placed); (28 Nov 2026) the fade back in */
-  if (ff) {
-    BANK_SKIP_MSG = 0;
-    s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
-    s1st_fade_wait();
-  }
   x022_camera_move(0x2900000,-1,0x4500000,1);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xc000;
   x022_camera_wait();
@@ -584,7 +622,7 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   x022_wait(0x3c);
   x022_actors_face_each_other(0x41,0x42);
   x022_say(0x42,0x80);
-  s1st_sound_cmd(0x17);
+  if (!ff) s1st_sound_cmd(0x17);
   s1st_sound_pump();
   s1st_load_wait();
   x022_say(0x14,0x80);
@@ -653,12 +691,17 @@ ORIG(0x0605F300) void f_0605F300(void)
   int ff;
   x002_cutscene_begin();
   x022_cutscene_start(0x6062fc8);
-  /* (BANK_SYNC, the waterfall, phase 3: transitions_flow_2026-11-22 11) part C's other half: S2 back after Synbios's
-   * bridge scene (the cut below marked it): unseen from its start (X022's skip, the display off: after
-   * x022_cutscene_start, whose x022_begin clears the skip flag) to the camera move before "Damned Empire... Set us up..."
-   * (0x918, C 0x9B2; the user 19 Nov: "cut to S2 and the unit saying 'Damned Empire'"), shown from there */
-  ff = bank_cut_in(SYNC_CUT_S2_PARTC);
+  /* (BANK_SYNC, 22 Dec 2026, wfp1: the owner's new order, the spec's step 12 with WO1 "A)"; answers_123.md) part C on its
+   * own triggers (region 7 or the commander at 1 HP: X1BTL210), in the Synchronology unseen from its start (X022's skip,
+   * the display off: after x022_cutscene_start, whose x022_begin clears the skip flag) to the camera move before "Damned
+   * Empire... Set us up..." (0x918, C 0x9B2), shown from there to its end: 0x90D-0x917 (the soldiers, Edmund, his fall,
+   * Garzel's "One problem down": S1 shows them) unseen; the barrier ends as in the original */
+  ff = bank_sync_on();
   if (ff) bank_ff_start(0x7FFF);
+  /* (BANK_SYNC, 22 Dec 2026, wfp2: WP1, the lead's decision under the owner's rule of 20 Nov 2026, "music and sound changes
+   * after the specified line are cut too"; docs/SYNC_BATTLES.md: "staging, music and sound go") the unseen stretch asks for
+   * neither its music nor its sound effects (each s1st_sound_cmd below under !ff): the battle's song plays on, no effects in
+   * the black; the shown part from 0x918 has the original's sound */
   x022_camera_follow(0x3e,0);
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -671,17 +714,6 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_actor_turn_to(0x3e,0x2000);
   x022_wait(0x10);
   x022_say(0x3e,0x80);
-  /* (BANK_SYNC, the waterfall, phase 3: transitions_flow_2026-11-22 7) Medion's side stops after the soldier's 0x90E
-   * "We're facing annihilation. General, please, we need reinforcements...!" (C 0x9A8; the user 18 Nov): a fade out,
-   * the switch's move (S2 comes back to this scene, BANK_TR_HOLD: the rest from "Damned Empire" above); dropped here:
-   * Edmund's lines, his fall and Garzel's "One problem down" (S1's side shows them) */
-  if (bank_cut_out(SYNC_CUT_S2_PARTC)) {
-    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
-    s1st_fade_wait();
-    bank_cut_move(255, 1);
-    x002_cutscene_end();
-    return;
-  }
   x022_wait(0x18);
   x022_camera_follow(0x41,1);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x2000;
@@ -699,7 +731,7 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_say(0x41,0x80);
   x022_actor_boing(0x42,2);
   x022_say(0x42,0x80);
-  s1st_sound_cmd(0x16);
+  if (!ff) s1st_sound_cmd(0x16);
   s1st_sound_pump();
   s1st_load_wait();
   x022_actor_set_speed(0x42,0x40000,0x20000);
@@ -731,8 +763,9 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_actor_walk_to(0x41,0x4d00000,0x5300000);
   x022_actor_wait_move(0x41);
   x022_actor_set_anim(0x41,1);
-  s1st_sound_cmd(0x218);
-  x022_flash(4);
+  if (!ff) s1st_sound_cmd(0x218);
+  /* (BANK_SYNC, wfs3's fix A) no white flash in the unseen run (the display off does not hide it) */
+  if (!ff) x022_flash(4);
   x022_actor_set_speed(0x42,0x80000,0x40000);
   iVar1 = x022_actor_get(0x42);
   *(int *)(iVar1 + 0x1c) = *(int *)(iVar1 + 0x1c) + -0x1000;
@@ -754,7 +787,7 @@ ORIG(0x0605F300) void f_0605F300(void)
   iVar1 = x022_actor_get(0x42);
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;
   x022_wait(0xf);
-  s1st_sound_cmd(0x22e);
+  if (!ff) s1st_sound_cmd(0x22e);
   x022_actor_turn_toward(0x42,0x41);
   x022_wait(10);
   x022_actor_run_script(0x42,0x6063204);
@@ -762,22 +795,24 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_actor_boing(0x41,2);
   x022_say(0x41,0x80);
   x022_say(0x42,0x80);
-  s1st_sound_cmd(0xf0);
+  if (!ff) s1st_sound_cmd(0xf0);
   x022_wait(0x3c);
   x022_actor_run_script(0x42,0x6062aa8);
   x022_wait(0x10);
   iVar1 = x022_actor_get(0x42);
   x005_obj_set_sprite(iVar1,0x12e);
   x022_actor_set_anim(0x42,3);
-  s1st_sound_cmd(0x246);
+  if (!ff) s1st_sound_cmd(0x246);
   x022_wait(0x28);
-  s1st_sound_cmd(0x270);
+  if (!ff) s1st_sound_cmd(0x270);
   x022_actor_set_pos(0x42,0x10000000,0x10000000);
   x022_wait(0x3c);
   x022_actor_boing(0x41,2);
   x022_wait(0xf);
-  s1st_sound_cmd(0xf1);
-  s1st_sound_cmd(0x19);
+  if (!ff) {
+    s1st_sound_cmd(0xf1);
+    s1st_sound_cmd(0x19);
+  }
   x022_actor_turn_to(0x41,-0x4000);
   x022_actor_boing(0x41,2);
   x022_say(0x41,0x80);

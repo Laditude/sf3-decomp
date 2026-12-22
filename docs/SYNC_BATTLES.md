@@ -336,7 +336,8 @@ the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_ph
   Medion's side (the options and the joint-dialogue merge for P9 are in `Work/runs/agents/2026-11-25_syncopen.md`).
 - **The shared story flags** (35, every bank file's list): the flags of 0x400-0xFFF one scenario writes and a later one
   reads, from the workbook's flag rows and `CAMPAIGN.md`'s list, less those two scenarios write (0x46F).
-- **Room for phases 2 and 3.** A switch is a `BankTransition` (16 bytes: from, to, the target, its order); the line cuts and
+- **Room for phases 2 and 3.** A switch is a `BankTransition` (16 bytes: from, to, the target, its order; since 22 Dec 2026 a
+  `BankSyncTransition` of 12, the same fields less the unused flag condition: SCENARIO_BANKS.md 18.2); the line cuts and
   the split battles are data of their own (a scene's cut list; the continuation record above), the transition's bank
   byte keeps bits 0x04-0x20 free, and the table's `phase2` / `phase3` marks name the switches they refine.
 
@@ -587,6 +588,10 @@ Proof (27 Nov 2026, sync_run on the branch's all-in-one, the nightly's SYNC_EVEN
 
 ## Phase 3: the waterfall's split battles (27 Nov 2026; built and proven; the follow-up of the same day, sync5, below)
 
+(22 Dec 2026) The owner's new order of the waterfall replaces switches 24-27 and the cuts below (S1_FLANKED, S2_PARTC, S1_BRIDGE):
+"The waterfall in the owner's order (22 Dec 2026)" at the end of this section. The record, X039's code and X007's hooks are as
+described here.
+
 The user's plan ("Battle 2, the waterfall" above; `transitions_flow_2026-11-22.md` "The waterfall" steps 1-17) needs both
 battles held, one at a time and once both at once, across bank switches. Phase 1 had made the waterfall one switch (S1 97
 -> 128: battle B15 whole with scene 97, then S2's 102 and battle B10 whole); phase 2 had built none of the waterfall's cuts.
@@ -744,3 +749,235 @@ music back: X1BTL115 `SYNC_TAIL_QUIET`; the user, 20 Nov: music after a cut line
 tail). Left (questions in the report): the two bank loads of S1's chapter end in its own bank (moving S1's summary and card
 into S2's bank needs port and builder work; round 48 WF1 "A for now"). (28 Nov 2026, sync6: round 48 WF2, WF4, WF6 built,
 `Work/runs/agents/2026-11-28_sync6.md`.)
+
+### The waterfall in the owner's order (22 Dec 2026, wfp1: its phase 1)
+
+The owner's order (`Work/runs/agents/2026-12-22_wfo1_spec.md` steps 1-8 and 13-14, with `answers_123.md`): W1-W4 take the
+table's switches 24-27 (seq 23-26), the ends are out of the chain (`ends` in the table, like the retry). No alternation yet.
+
+| # | Switch | What | The leaving bank comes back at |
+|---|---|---|---|
+| 24 | W1: S1 78 -> 20, into S2 102.1 | S1 into battle B15 (its emblem shown, WO2 A) | (S1 at B15's start, 20.1) |
+| 25 | W2: S2 102 -> 255, into S1 20.1 | `SYNC_CUT_S2_PARTA`: X1EV210 part A (`f_0605E134`) after Medion's 0x8D2 and its 16-frame wait, before Synbios is placed (fade, mark 25, `bank_cut_move`; the dispatcher leaves 0x854 and the exit). In the Synchronology Edmund (actor 0x4D) is put off the map at the part's start and his commands are left out, and Zero's 0x8D0 is left out with the counter kept | 102.1 (held) |
+| 26 | W3: S1 20 -> 255, into S2 102.1 | `SYNC_CUT_S1_EDMUND`: X1BTL115's ambush (`f_0605E7D4`) after Edmund's 0x872, before Dantares's 0x873: fade, Garzel's and Edmund's places written back (X022 export 96), `split_arm()`, mark 26; slot 17 returns 0 (the arrived units appear, the screen black) and X007 ends the battle (61) with its record | 20.1 (held) |
+| 27 | W4: S2 102 -> 16, into S1 20.1 | part A's second visit (mark 26: unseen from its start to the cut point, then shown from Synbios's walk-in and Zero's 0x8D3 to 0x8E2), its own exit 1 into B10 (16.0) | S2 at 16.0 (B10 not begun) |
+| E1 (bit 59) | S2 16 -> 103, into S1 20.1 | B10 won first, while B15 waits in its record (phase 2's alternation only) | S2 at 103 |
+| E1' (bit 59) | S1 20 -> 97, into S2 16.0 | B15 won first (phase 1's only end: S1 plays B15 to its end after W4); E1 and E1' share the bit | S1 at 97 |
+| E2' (bit 60) | S2 16 -> 103, into S1 97.1 | B10 won after B15 (armed by bit 59) | S2 at 103 |
+
+Then as before: switch 28 (S1 97's cut after Kahn's 0x8AB into S2 103.1), part D, 29, 30 (the Chapter 4 End).
+
+- B15's resume after W4: X1BTL115 slot 16 (`f_0605E3B0`, in `x007_map_return` after the units' objects) sees mark 26 and flag
+  0x109 (the record applied): units 0x94-0x98 put out of sight as X007 had them at the arrival, flag 0x147; slot 6
+  (`f_0605E2C8`, before the waiting unit's turn) takes the mark and plays the ambush's tail (`ambush_tail`: 0x873-0x881, the
+  camera and song 0x13 as the ambush left them, the arrival's music 0x17, the write-backs, sound 0xF0, the scene music), then
+  walks 0x94-0x99 to their cells as `x007_units_walk_home` does (X005 script 0x0605D6B0). The bridge scene plays whole on
+  Synbios's own trigger (no cut); `SYNC_TAIL_QUIET` is gone (nothing runs unseen in the ambush).
+- Part B (B10's first trigger): shown to Grantack's 0x8E5, then the commander's 0x90B (C 0x9A5), the rest unseen with the screen
+  faded (0x8E6-0x90A, 0x90C; its music 0x13 / 0xF0 / 0x17 left out, its placings, flags and exit made). Part C on its own
+  triggers (region 7 or the commander at 1 HP; WO1 A): unseen to the camera move before 0x918, shown from there (no cut, no
+  record), wfs3's flash fix A.
+- Emblems (WO2 A, emblem.c `EMB_FALL_QUIET`): none from W2's move to switch 28 (S1 97 into S2); from part D on as before.
+- The retry: B15 lost after W4 (`SYNC_FALL_BOTH`) plays the waterfall again from W1 (the group's bits and the ends' cleared,
+  mark 24, S2 at 102.1); after E1 (B10 won first, `SYNC_FALL_WON` = bit 59) B10 stays won. B10 lost while B15 waits (W4 done,
+  no end: phase 2 only) arms the retry switch; in phase 1 B10 is fought after B15's end, so its loss is the game's own.
+  B15 lost before W3: the game's own defeat, W1 and W2 staying done (WO5r A).
+- `emu/sync_run.py`: the ends (a new done bit that is an armed end of the playing bank), the guide's due switch the armed end
+  of the playing bank first; `--split-aids` by the battles' own flags (B15: 0x280 the ambush, 0x281 the bridge; B10: 0x856).
+
+### The waterfall's alternation (22 Dec 2026, wfp2: phase 2 of the owner's order)
+
+The owner's order: "from this point, alternate between S1 and S2 at the end of every round" and "When one force finishes their
+battle, the game simply stops alternating until both are finished" (`Work/incoming/waterfall_order_2026-12-22`; the spec's
+step 9). From W4 on the two battles alternate at the end of every round, B15's first (the rest of its ambush round): S1's
+ambush round, B10's round 1 (fresh, its intro first), B15's next round, and so on, until one is won; the other then plays
+alone to its end, so the ends E1 (B10 won first) and E1' + E2' (B15 won first) are both reached in play.
+
+| Switch | Move | What | The leaving bank comes back at |
+|---|---|---|---|
+| A1 (bit 61) | S1 20 -> 255, into S2 at its resume point (16.0) | B15's round end: the record armed, X007 ends the battle (61) | 20.1 (held: B15 from its record) |
+| A2 (bit 62) | S2 16 -> 255, into S1 at its resume point (20.1) | B10's round end, likewise | 16.0 (held: B10 from its record) |
+
+- The table (`tools/sync/switch_table.py` ALTS): out of the chain like the ends (the JSON's `alternation`), armed by W4's bit
+  (after 27); `banks_build.sync_blocks` writes them after the ends. sync_cuts.h: `SYNC_ALT_S1` / `SYNC_ALT_S2` (the bits),
+  `SYNC_ALT_Sn_BATTLE` (the battle ids 0x0F and 0x32), `SYNC_ALT_MASK` (both bits in one done byte).
+- X007 (`x007_battle` at `loop:`, with the turn list done): `x007_split_alt()`, inline; 1: result 61, to `done:`
+  (`x039_split_cut` writes the record, flag 0x10B: no healing). (Until 22 Dec 2026 X039's `x039_split_alt`, pin 0x060C6800,
+  168 bytes, called by address; wfi1 moved it into X007: with it X039's relink found no free part for its last functions in
+  the all-in-one with the Synchronology and the owner's plan, wfi1_fitpre: 52 bytes left in 17 parts, the largest 4.)
+- The alternation's test (`x007_split_alt`): in the Synchronology
+  with W4 done (`SYNC_FALL_BOTH`), in bank S1 with battle 0x0F or bank S2 with 0x32: with flag 0x109 set (the first pass after
+  a round-end record was laid over the fresh set-up) flag 0x147, so slot 6 runs for the new round's first unit (the engine's
+  own resume skips slots 5 and 6; B10's part B and C checks are its slot 6), and no move; else, unless round 0 (a battle's
+  first pass) or one battle is won (bit 59, E1 or E1'), `split_arm()`, both alternation bits cleared (each switch fires
+  every round) and `bank_cut_move(255, 1)`. The fade out is X002's (as at any battle's end); no music command.
+- The records: unchanged code. The cut writes the home, or the second place while the other battle's record waits in the
+  home; the resume moves a second-place record to the home after applying the home's. So during play the waiting battle's
+  record is always in the home (the one a save keeps); the second place holds one only through A2's switch.
+- No growth of the campaign block: the alternation's state is the two done bits (61, 62: free since the ends took 59 and 60)
+  and the done bits already there (W4's, the ends'), so every save of a build is still one size and the save bar is as it was.
+- Medion's part B and part C and Synbios's bridge scene keep their own triggers in whichever battle is on (slot 6 and slot 8).
+- WP1 (the lead under the owner's rule of 20 Nov 2026, "music and sound changes after the specified line are cut too";
+  this file: "staging, music and sound go"): part C's unseen stretch requests neither its music nor its sound effects
+  (X1EV210 `f_0605F300`: 0x16, 0x218, 0x22E, 0xF0, 0x246, 0x270, 0xF1 and 0x19 under `!ff`): the battle's song plays on, no
+  effects in the black.
+- Emblems: none (`EMB_FALL_QUIET`, W2 to switch 28).
+- The retry is main's: B10 lost while B15 waits (W4 done, no end) arms the retry switch; B15 lost plays the waterfall again
+  from W1; the alternation's bits need no clearing (X039 clears them before each move, and W4's bit arms them).
+- Tests: `emu/sync_switch_test.py` (A2 not armed before W4; three rounds each way; a stale bit holds the move; E1 from B10's
+  round; E1' from B15's round, then E2'); `emu/sync_run.py` (each alternation switch checked as a switch; per switch the black
+  frames and the frames from the round's end to the other battle lit; `--first-win BANK:ROW:N` picks the battle won first,
+  SYNTHETIC; the triggers' first rises with the round and the waiting record).
+
+### The waterfall's restart, Egress and old saves (22 Dec 2026, wfp3: phase 3 of the owner's order)
+
+The owner's answers (`Work/incoming/open_questions_2026-11-14/answers_123.md`, `answers_124.md`): WO3 "B)" (a leader falls
+while both battles are on: both battles start again from the start of the alternation, both forces healed), WO4r "A)" (the
+scenes inside the battles play again at their triggers), WO5r "A)" (a fall before the ambush is the game's own defeat),
+WO6 "A)" (Egress or the Angel Wing during the alternation), WO9 "A)" (saves made inside the old waterfall load and play on).
+
+**The restart copy** (`split.h` `SPLIT_RST`, 0x06001640-0x06001C7F, 1,600 bytes after the second place): B15 as it stands
+right after the ambush's tail. X1BTL115's slot 6, at B15's resume after W4 (the tail and the walk of Edmund's men home),
+calls `sync_rst_take` (sync_fall.h): X039's capture as at a cut (`split_arm`, `x039_split_cut`: into the home, free since
+B15's record was applied, or the second place), copied to `SPLIT_RST`, and the place it went to cleared again. The place
+was taken after a read watch (`emu/ram_watch.py`, the result in `WorkingFiles/decomp/wfp3/results/ram_watch.txt` and
+`ram_watch2.txt`): in an S1 battle (B15, 12,000 frames AI-led with combat scenes) and an S2 battle (B10, 20,000 frames), a
+battle-map menu and save in each, a save loaded from the title and a town (Dusty Church, 8,000 frames), nothing of the game
+wrote, read or ran there; the BIOS uses it at power-on only (frames 0-690 of a boot: its own clear, code and reads, before
+the game's first code), when no game exists. Not saved (WX3 pending); cleared at every new game and every load (the
+layer: banks.c `bank_new_game_arm`, `bank_after_load`; x002.c until 22 Dec 2026, when X002 had no room left).
+
+**The restart** (`sync_fall_retry`, sync_fall.h; X1BTL115 slot 10 with other 2, X1BTL210 slot 10 with other 1, while W4 is
+done and no end is, as before): no done bit changes; the home takes the restart copy (none: the home cleared, below); the
+second place and the arming byte cleared (B10's record dropped: B10 from its start); S2's resume point 16.0 (the retry's
+hold, now W4's target: `switch_table.py` checks it); the restart's mark, the retry's own (`SYNC_FALL_RETRY` + 1, 54).
+- Synbios falls: X007's own defeat ("has fallen", the keys at 1 HP, half the gold, the living healed), S1's defeat exit
+  (Vagabond 98.6), the player's own way back to the bridge; B15 comes back from the copy.
+- Medion falls: the same defeat; B10's hook also arms the retry switch (`sync_fall_arm`: its bit cleared, its arming bit set),
+  so the defeat exit 16 -> 93 goes into S1 at its resume point (20.1: B15 from the copy), S2 held at 16.0.
+- B15's next set-up (slot 16, X007's map set-up, after the copy was laid over it) takes the mark and calls
+  `sync_restart_forces`: both forces (1 and 2) restored as a battle's end restores the controlled one (X002 export 65: the
+  living to their maximum HP and MP, the statuses cleared). This is the ONE function of what the forces keep (WX4 pending;
+  built as its A: each force keeps its EXP, levels, items and gold, everyone living healed).
+- The alternation goes on: B15's round end (A1) into S2 at 16.0, B10 fresh (no record of it: its deployment), and so on.
+- The scenes inside the battles (WO4r A): B15's bridge scene by the copy's flags (0x280 set, 0x281 / 0x282 clear as after the
+  ambush); B10's parts B and C by its fresh start (flags 0x200-0x2FF cleared by X002 at the scene; 0x855 / 0x856 cleared by
+  X1BTL210's new slot 18, at a fresh start in the Synchronology, as the original's slots 10 and 11 clear them).
+- B15 lost after B10 was won (E1's bit): B15 again whole, the records cleared (round 48 WF4 "B)", unchanged).
+- **Pending WX3** (a save made while both battles are on: the copy is not saved): a fall after loading it finds no copy, so
+  the home is cleared and B15 starts from its beginning (its pre-battle scene as the game shows it after a defeat, the
+  ambush whole: no cut, its bits are done), and the alternation goes on from B15's first round's end, B10 from its start.
+
+**Egress or the Angel Wing** (WO6 A): no code. X007 takes its own path (result 62: slot 11, the force healed); that side goes
+where the game sends it, and no switch fires outside the two battles (the alternation fires only at a round's end inside
+them), so the other battle waits in the home. Going back in, the battle's id is not the home's record's: it starts fresh
+(B15 from its beginning, with the ambush whole; B10 from its start, slot 18 clearing parts B and C), and its round ends go
+on alternating with the waiting battle (from its record).
+
+**A fall before the ambush** (WO5r A): W4 not done, so the hooks do nothing: the game's own defeat, W1 and W2 staying done.
+
+**Old saves** (WO9 A; `sync_old_s1`, `sync_old_s2` in sync_fall.h, called by the battles' slot 16 at the set-up after a load;
+each test fails once it has run, and none holds in this order's own play):
+- R7 saves, and R8 saves made before R8's switch 24, inside B15 before the ambush (done bit 22 set, 23 not, flag 0x280 clear):
+  W1 and W2 counted as played, and `SYNC_OLD_PARTA` (done bit 63, no switch's: `switch_table.py` checks it is past every
+  switch's and below the chapters'). The ambush's cut W3 then goes into S2's part A, which X1EV210 shows whole (bit 63 taken:
+  no fast-forward of its first half; Edmund still hidden and Zero's 0x96A still out, as in the Synchronology), then W4 and
+  the alternation. An R7 save made after the ambush (0x280 set) is left as phase 1 built it: B15 alone to its end.
+  The emblem: W3's has none here (`EMB_FALL_QUIET` from W2's bit on), as in this order's own play.
+- R8 saves made after R8's switch 24 (its bits 23-27 named other switches: 24 Synbios's cut at "flanked", 25 part C's cut,
+  26 the bridge's cut, 27 B10 won):
+  - in B10 after R8's switch 24 (bit 23, not 24; B15 waiting at "flanked", where W3 cuts it): W2-W4 counted (both battles on)
+    and W3's mark (the ambush's tail due at B15's resume, which then takes the restart copy);
+  - in B15 after R8's switch 25 (bits 23-24, not 25; B10's record in the home): W3 and W4 counted, S2's resume point 16.0, the
+    mark cleared; B10 comes back from its record (part C plays from 0x918 when its trigger is reached again);
+  - in B10 after R8's switch 26 (bits 23-25, not 26): W4 counted, the mark cleared;
+  - in B15 after R8's switch 27 (bit 26, no end, S2 at 103.1): E1's bit (B10 won).
+  For these (their B15 not resumed after the tail in this order) a fall finds no copy: as pending WX3, B15 from its start.
+
+**Tests:** `emu/sync_switch_test.py` (the retry section: W4, A1, B10's hook as the C makes it, the retry switch into S1 at B15,
+S2 held at 16.0, the bits kept, the mark kept for slot 16, A1 into S2 at B10's start; twice); `emu/sync_run.py` (the restart
+copy watched; a RESTART row: the home against the copy, the second place, the arming byte, S2's resume, the bits; the set-up:
+both forces' living at their maxima; the split watch compares B15's application with the copy; the triggers logged again;
+`--force-loss BANK:ROW:FRAMES:NALT`, `--egress BANK:ROW:N`, `--old-save FRAMES`, `--end-after N`; pictures of the fall, the
+restart's and the return's first lit frames); `emu/ram_watch.py` (the read watch).
+
+### Faster switches without the cartridge (22 Dec 2026, wfp5: phase 5 of the owner's order)
+
+Engine work for the waterfall's switches only, from wfx1's study (`Work/runs/agents/2026-12-22_wfx1_handover.md`): what is read
+and when changes, nothing shown or played. `decomp/include/sync_fast.h`; each of its macros is 0 (no code) without BANK_SYNC, so
+every other build's objects are main's. Not the PC's (its reads take no time; T-PC1 is the PC's own). Each trick is its own
+commit.
+
+**The W1 fix** (wfx1 2.3): at W1 (S1 78 redirected into S2 102.1, the waterfall's only switch with the switch emblem) X002
+read the next scene's files ahead (`x002_scene_files` mode 0: the scene file, its text bank and its sheet, into the CD block's
+buffer) before the emblem's own reads (the overlay's code, its picture, tone bank and sequence). The emblem's reads waited
+behind the read-ahead and then pushed it out of the CD block's buffer (S2 102's sheet is 166-175 sectors), so the three files
+were read a second time after the emblem: about 120 frames of black. The fix has no byte in X002 (the lead's Q4 A, wfp6, 22 Dec
+2026; wfp5's first form, a test in X002, did not fit: X002 is full with the Synchronology):
+- the layer, as W1's switch fires (banks.c `bank_transition`: the switch whose done bit is `SYNC_FALL_FIRST`, 23), writes X002's
+  own mark of a scene read ahead: PREFETCHED (0x0603665C) = the new scene, flag 0x107 set. X002's mode 0 (`if (!flag 0x107)
+  PREFETCHED = -1; if (PREFETCHED == scene) return 0;`) then returns at once, as for a scene it read ahead itself;
+- the emblem overlay, once its own reads are done (emblem.c `ahead`: W1's done bit on, W2's off; after `file_idle` on its own
+  file), sets PREFETCHED to -1 and calls X002's export 1 mode 0, so the read-ahead streams during its picture's fade-in and
+  display, and X002's mode 3 finds the three files in the CD block's buffer.
+Only where the emblem is built (`sync_fast.h` `SYNC_W1_ON`: BANK_SYNC, OPT_SYNC_EMBLEM, EMBLEM_FILE; the layer is compiled with
+the last two since wfp6, `banks_build.py` layer): without the emblem nothing would read ahead in its place. A W1 whose emblem
+does not show (its picture missing) loads the three files without a read-ahead: time only. Its cost (wfp6's fit checks, ALL
+with the Synchronology, the owner's plan with and without the developer options, with and without the cartridge): the layer
+15,500 -> 15,552 of 15,600 bytes (48 left), the emblem overlay 2,952 -> 3,008 of 3,968; no module's room changes.
+Measured (wfp6, 22 Dec 2026; SYNTHETIC: the test driver to S1 78, then sync_run AI-led with --switch-black, B15 won first;
+before = sync-order-4's 709e29ad, after = sync-order-5's 2e81b43e): W1's black from the done bit to the scene lit 729 -> 420
+frames (309 saved, 5.2 s), the done bit to the scene lit 841 -> 550 (291 saved); the emblem's first lit frame 294 -> 114
+frames after the done bit. Both of A's plays (B15 won first and B10 won first) show the same W1 numbers.
+
+**No X012 read at W3's cut** (wfx1 T8): X1BTL115's ambush cut (W3, its slot 17) ended its cutscene with X002's export 69,
+which reads X012 back over the cutscene module X022 at 0x06070000 (24 sectors, about 27 frames). Nothing calls X012 before the
+battle ends there (61), and the switch's scene load reads a module set over that place again (the bank changed; S2's field
+scene: X022). The cut now calls only X022's own end (its export 2, 0x06070018, which export 69 calls first). The arrived
+units' spawn (`x007_unit_appear`) and X007's end of the battle call X007, X005, X003 and 1ST only. The other cuts that arm a
+record (B3's, `sync_rst_take`, `x039_split_alt`) have no cutscene end to drop.
+Measured with the W1 fix's runs: W3's black from the done bit is 752 frames before and after (the read was before the done
+bit); from the ambush's trigger (0x280) to the done bit 591 frames before, 605 after, inside the spread of the driver's text
+timing (the cutscene's lines are pressed on by the driver). The saving (about 27 frames, wfx1) is not shown by these runs.
+
+**X011, X012 and X015 not read again at the alternation's switches (T4a; wfx1 2.5): not kept, it does not fit.** An
+alternation switch reads the battle set again (X002 x002_main: the bank changed, `set` -1), but X011, X012 and X015 are the
+same files in both banks and mostly still right in RAM after a battle (wfx1: X011 and X012 0 bytes differ, X015 0-7). T4a
+would queue X002's battle set through a check that leaves such a file unread when its bytes in RAM have the file's Fletcher
+pair. Measured with the builder's fit check (wfp6, 22 Dec 2026), ALL with the Synchronology, the owner's plan and the
+developer options, without and with the cartridge (the same result both times):
+- **wfp5's form in X039** (`x039_mod_load` 148 bytes pinned at 0x060C68A8, `x039_mod_sums` 28 at 0x060C693C, X002's call
+  +4 bytes; on the branch sync-order-5-t4a-x039, fb2a7e43; the lead's revised Q4 step 2): neither module relinks.
+  - X039: "the functions still to place need 21434 bytes and the free parts hold 21428": 6 over. Its 382 spare bytes at
+    sync-order-4's 8f234fa2 (wfi1_fith3) are gaps between the relinked functions; the two pins take 176 bytes inside the
+    largest gap and the functions that filled it no longer fit in the others.
+  - X002: its last function (12 bytes) finds no free part: 8 bytes left in all, the largest part 8. X002's 56 spare bytes are
+    gaps too; the 4 bytes of x002_main moved the layout, and the relaxed sizes grew (calls farther apart: bsr becomes jsr):
+    48 bytes in all.
+- **The slim form in the layer** (the lead's first Q4 B: X011 and X012 only, the sums in the bank head at +84, the retired
+  stub `bank_cd_stall`'s slot as the entry; sync-order-5-t4a, 12eb6da4): `bank_mod_load` is 136 bytes of C and the layer
+  has 48 left after the W1 fix (15,552 of 15,600 bytes, wfp6_Afdn), so 88 over (a local link with the layer's flags: 15,688
+  bytes). It also needs X002's +4 bytes for the call, which X002 cannot take (above).
+Its estimated saving (wfx1 2.5, Beetle): 41 frames at each S2 -> S1 and 43 at each S1 -> S2 switch of the alternation
+(wfp6's B15-first play: 5 A1 and 4-5 A2 switches before the first win). S1's own copies of X011, X012 and X015 hold the
+root's bytes (wfp6's image check), so the sums would hold in both banks.
+The bank files' head is unchanged (84 bytes): no format change for SF3PC's installer. What would make room is for the lead:
+see wfp6's handover (`Work/runs/agents/2026-12-22_wfp6_handover.md`).
+
+**Not built in phase 5:**
+- **T7 (COMMON1.SEQ not read again while sound RAM holds it):** 1ST reads a SEQ group only when the group asked for differs
+  from the one loaded (`SND_GROUP`, 0x0602831C). Whether the alternation's switches read COMMON1.SEQ at all is measured by
+  `emu/sync_run.py --switch-black` (its SEQ group column: a change is a read); code only if that shows a read of the group
+  already loaded.
+- **T3 (one streaming read for the map sprite parts):** the parts (CBPnn.CHP, 7-12 sectors each) are separate files, already
+  next to each other on the disc (wfx1's reads: 1-2 frames between them, each at the drive's 80 ms floor). One read over them
+  would take the whole span, other files included, and the parts are written one under the other in VDP1 RAM by 1ST's
+  queue: a change of 1ST's queue for about 22 frames of command gaps.
+  The lead (22 Dec 2026, Q2): left out.
+- **T5 (a disc zone per battle):** at the alternation's switches the battle's files are already read in order, close together
+  (wfx1's B10 reload: 20 reads, 1-6 frames between them); the time above the drive's 80 ms floor is about 30 frames on the
+  S1 -> S2 side and 66 on the S2 -> S1 side, in the battle's own files (X1, X5, the sheet, X007, the CBP group's first part,
+  _SK0000, X019). A zone means second copies with the bank's directory pointing at them, so every other battle of that bank
+  reads the copies too (the S2 zone's lesson: 1.03 s more seeks elsewhere). For the lead, measured on phase 5's reads.
+  The lead (22 Dec 2026, Q1): not built. The copies would make the bank's other battles seek further, and battle loads are
+  protected (load times first; battle and exploration loads must not slow).

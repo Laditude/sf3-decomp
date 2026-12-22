@@ -12,6 +12,8 @@
 #include "campsel.h"        /* CAMPSEL_IMPORT (bank_new_game) */
 #include "wide_units.h"     /* WIDE_UNITS_CLEAR: the wide ids' unit planes with the records cleared (bank_new_game) */
 #include "char_ext.h"       /* CHX_CLEAR_CALL: the Extended characters' records cleared with the 60 (bank_new_game) */
+#include "split.h"          /* (BANK_SYNC) SPLIT_RST: the waterfall's restart copy, cleared at a new game and a load */
+#include "sync_fast.h"      /* (BANK_SYNC) the waterfall's faster switches: the W1 fix (bank_transition) */
 
 #if OPT_SCENARIO_BANKS
 
@@ -944,23 +946,33 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
     return 0;
 }
 
-/* the cut's transitions out of the active bank for the move last -> to (BankTransition) */
+/* the cut's transitions out of the active bank for the move last -> to (BankTransition; the Synchronology's in 12 bytes,
+ * BankSyncTransition, 22 Dec 2026: no flag condition, its one store action MERGE_ALL) */
 static s32 bank_transition(u32 from, u32 to)
 {
     BankCampaign *c = &bank_campaign;
+#if BANK_SYNC
+    const BankSyncTransition *t = bank_block ? (const BankSyncTransition *)at(bank_block->transitions_at) : 0;
+    BankSyncTransition tr;
+#else
     const BankTransition *t = bank_block ? (const BankTransition *)at(bank_block->transitions_at) : 0;
     BankTransition tr;
+#endif
     u32 k, b, cur = c->bank, sc, en, f;
     for (k = 0; t && k < bank_block->transitions; k++, t++) {
 #if BANK_SYNC
         /* (the Synchronology) any move out of `from` for BANK_TR_ANY; only once the switch before it has fired */
         if (t->from != from || (t->to != to && t->to != BANK_TR_ANY)) continue;
         if ((f = t->after) && !(c->done[((f - 1) & (BANK_TRANSITIONS - 1)) >> 3] & BIT8(f - 1))) continue;
+        if (c->done[t->done >> 3] & BIT8(t->done & 7)) continue;
 #else
+        /* (one #if BANK_SYNC / #else group, not an #if !BANK_SYNC of its own: SF3PC's runtime switches write this function
+         * per combination of its declarations' condition, BANK_SYNC, and resolve only that condition's groups in it; a
+         * group on !BANK_SYNC stayed a runtime `if` and compiled flag1 against BankSyncTransition, wfi1_pcc 22 Dec 2026) */
         if (t->from != from || t->to != to) continue;
-#endif
         if (c->done[t->done >> 3] & BIT8(t->done & 7)) continue;
         if ((f = t->flag1) && !(FLAGS[((f - 1) & 0xFFF) >> 3] & BIT8((f - 1) & 7))) continue;
+#endif
 #if BANK_SYNC
         b = t->bank & ~(BANK_TR_RESUME | BANK_TR_NEW_GAME | BANK_TR_HOLD);
 #else
@@ -970,9 +982,9 @@ static s32 bank_transition(u32 from, u32 to)
             c->done[t->done >> 3] |= BIT8(t->done & 7);
 #if BANK_SYNC
             if (t->entry == BANK_TR_KEEP) {                  /* (SY4) a store action on a move that keeps its scene and entry */
-                if (t->store_action == BANK_STORE_MERGE_ALL)
+                if (t->merge)                                /* (BANK_STORE_MERGE_ALL into force t->merge) */
                     for (f = 1; f <= BANK_FORCES; f++)
-                        if (f != t->store_a) bank_store_merge(t->store_a, f);
+                        if (f != t->merge) bank_store_merge(t->merge, f);
                 return 1;
             }
 #endif
@@ -1000,11 +1012,20 @@ static s32 bank_transition(u32 from, u32 to)
         c->resume[cur].entry = GS_ENTRY;
         if (bank_enter(b, sc, en) < 0) continue;             /* (the old block is back: t still valid) */
         c->done[tr.done >> 3] |= BIT8(tr.done & 7);
+#if SYNC_W1_ON
+        /* (22 Dec 2026, wfp6: the W1 fix, sync_fast.h) the waterfall's first switch: X002's read-ahead of the new scene's files
+         * is the emblem overlay's, after its own reads; X002 finds them read ahead already (its own words) and goes on */
+        if (tr.done == SYNC_FALL_FIRST) {
+            PREFETCHED = sc;
+            FLAGS[SYNC_PREFETCH_FLAG >> 3] |= 1 << (SYNC_PREFETCH_FLAG & 7);
+        }
+#endif
 #if BANK_SYNC
         if (tr.bank & BANK_TR_NEW_GAME) bank_new_game(0, 0, 2);  /* the bank's first entry: its new game's start */
-#endif
+#else
         if (tr.store_action == BANK_STORE_MERGE) bank_store_merge(tr.store_a, tr.store_b);
         else if (tr.store_action == BANK_STORE_SPLIT) bank_store_split(tr.store_a, 0);
+#endif
         return 1;
     }
     return 0;
@@ -1118,6 +1139,13 @@ void bank_reset(void)
 void bank_new_game_arm(void)
 {
     bank_armed = 1;
+#if BANK_SYNC
+    /* (22 Dec 2026, wfp3's clear in X002's new game; wfi1: here, X002 had no room left) no waterfall restart copy in a new
+     * game (split.h SPLIT_RST; x002_new_game calls this at its end in every image with the layer). No OPT(SPLIT_BATTLE)
+     * test: the layer's flags don't carry OPT_SPLIT_BATTLE (banks_build.py layer(), so OPT() would read options.h's 0:
+     * wfp6's finding), and every BANK_SYNC build has the split battles (banks_build.py adds -DOPT_SPLIT_BATTLE=1 with SYNC) */
+    SPLIT_RST[0] = 0;
+#endif
 }
 
 #if BANK_SYNC || OPT_CAMPAIGN_SELECT
@@ -1312,6 +1340,12 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
     bank_armed = 0;
     bank_fresh = 0;
     bank_last = 0xFFFFFFFF;
+#if BANK_SYNC
+    /* (22 Dec 2026, wfp3's clear in X002's load; wfi1: here, X002 had no room left) the waterfall's restart copy is not saved
+     * (split.h SPLIT_RST): an earlier game's is never applied to the one loaded (x002_load calls this in every image with
+     * the layer; the debug menu's bank read, x018, too). Not OPT(SPLIT_BATTLE): see bank_new_game_arm */
+    SPLIT_RST[0] = 0;
+#endif
     if (saved && saved->version == BANK_CAMPAIGN_VERSION) {
         for (k = 0; k < sizeof bank_campaign; k++) d[k] = s[k];
     } else {

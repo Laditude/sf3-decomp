@@ -34,9 +34,22 @@
 #ifndef SPLIT_TMP_ADDR
 #define SPLIT_TMP_ADDR  0x06001000      /* the slave stack's unused depth (above) */
 #endif
+/* (22 Dec 2026, wfp3: the waterfall's restart, the owner's WO3 B; sync_fall.h) the restart copy: Synbios's battle B15 as it
+ * stood right after the ambush's tail (X1BTL115 slot 6 at the resume after switch W4), a record like the home's, which a
+ * fall while both battles are on puts back into the home. Not saved (the save format unchanged: WX3 pending); cleared at
+ * every new game and load (the layer: banks.c bank_new_game_arm and bank_after_load; x002.c until 22 Dec 2026), so an
+ * earlier game's is never applied. The slave stack's unused depth above the second
+ * place: 0x06001640-0x06001C7F, under emu/ram_watch.py's read watch (wfp3, 22 Dec 2026: the tracing core over
+ * 0x06001640-0x06001C83 on R8's image, docs/SYNC_BATTLES.md "The waterfall's restart, Egress and old saves": an S1 and an
+ * S2 battle with combat scenes, the battle map's menu and Save, a Load from the title, a town: nothing of the game wrote,
+ * read or ran there; the BIOS only at power-on, before the game's first code) */
+#ifndef SPLIT_RST_ADDR
+#define SPLIT_RST_ADDR  (SPLIT_TMP_ADDR + SPLIT_REC_MAX)
+#endif
 #define SPLIT_ARM_ADDR  (SPLIT_REC_ADDR + SPLIT_REC_MAX)
 #define SPLIT_REC       ((u8 *)SPLIT_REC_ADDR)
 #define SPLIT_TMP       ((u8 *)SPLIT_TMP_ADDR)
+#define SPLIT_RST       ((u8 *)SPLIT_RST_ADDR)
 #define SPLIT_ARM       (*(volatile u8 *)SPLIT_ARM_ADDR)
 /* a scene's cut: the battle ends at X007's next check (after the scene hook that armed it: slot 17's reinforcements, or
  * the hook returns 61 itself) and its record is written */
@@ -68,6 +81,8 @@ s32 split_apply(u8 *rec, const SplitVar *vars, s32 nvars);
  *   0x060610EC), then flag 0x109 (the engine's own resume: no slots 5 and 6 first) and a second waiting record into the home;
  * - x039_split_cut: at the end of a battle with result 61, the flag X007 sets: 0x10B (no healing) after writing the record
  *   when a scene armed the cut (the home, or the second place while another waits there), else 0x109 (the original's)
+ * - (22 Dec 2026, wfp2: the waterfall's alternation, phase 2 of the owner's order) x039_split_alt, pinned at 0x060C6800,
+ *   is X007's own x007_split_alt since 22 Dec 2026 (wfi1: X039's relink had no room left with it), inline at `loop:`
  * Pins in the relinked layout's free tail, clear of the other pins, islands and the record's home (x039_map.json, each
  * with its whole code: 108, 776 and 856 bytes); the packed layout holds none of them (its largest free part is 300 bytes),
  * so with the switch X039 is built by the relink only */
