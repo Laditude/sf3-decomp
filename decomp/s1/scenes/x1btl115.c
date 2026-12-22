@@ -48,7 +48,10 @@ ORIG(0x0605E2A0) undefined4 f_0605E2A0(void)
  * (the user, round 45 "b)"), Medion's force (2) healed; S1 then goes its own way back to the battle (its defeat exit,
  * Vagabond 98.6). (28 Nov 2026) Lost after battle B10 was won first (the end E1's bit, SYNC_FALL_WON): B10 stays won, B15
  * alone again, whole (round 48 WF4). (22 Dec 2026, wfp1: the owner's new order) B15 comes back from its record at switch
- * W4 (SYNC_FALL_BOTH); lost before its ambush (W3 not done) it is the game's own defeat, W1 and W2 staying done (WO5r "A)") */
+ * W4 (SYNC_FALL_BOTH); lost before its ambush (W3 not done) it is the game's own defeat, W1 and W2 staying done (WO5r "A)").
+ * (22 Dec 2026, wfp3: WO3 "B)") lost while both battles are on: both start again from the alternation's start (sync_fall.h
+ * sync_fall_retry: the restart copy into the home, B10 from its start, the restart's mark for slot 16); S1 goes its own way
+ * back to the battle (Vagabond, the defeat exit), the game's own defeat for the fallen side (WX4 pending) */
 ORIG(0x0605E344) undefined4 f_0605E344(void)
 {
   if (bank_done(SYNC_FALL_BOTH)) sync_fall_retry(2);
@@ -703,6 +706,7 @@ ORIG(0x0605E2C8) undefined4 f_0605E2C8(int param_1)
       o = x007_unit_obj(i);
       if (o) x005_obj_wait_move(o);
     }
+    sync_rst_take();              /* (wfp3: WO3 B) the restart copy: B15 as it stands right after the ambush's tail */
   }
 #endif
   return 0;
@@ -717,6 +721,10 @@ ORIG(0x0605E3B0) undefined4 f_0605E3B0(void)
 #if BANK_SYNC
   int i;
   int o;
+  sync_old_s1(x002_flag_test(0x280));   /* (wfp3: WO9 A) a save of the old orders: its done bits read in this order
+                                         * (sync_fall.h; 0x280: the ambush played) */
+  if (bank_cut_in(SYNC_FALL_RETRY))
+    sync_restart_forces();        /* (wfp3: WO3 B) the restart's set-up (from the copy, or fresh): both forces healed */
   if (bank_cut_due(SYNC_CUT_S1_EDMUND) && x002_flag_test(0x109)) {
     for (i = 0x94; i <= 0x98; i++) {
       o = x007_unit_obj(i);

@@ -825,3 +825,74 @@ alone to its end, so the ends E1 (B10 won first) and E1' + E2' (B15 won first) a
   round; E1' from B15's round, then E2'); `emu/sync_run.py` (each alternation switch checked as a switch; per switch the black
   frames and the frames from the round's end to the other battle lit; `--first-win BANK:ROW:N` picks the battle won first,
   SYNTHETIC; the triggers' first rises with the round and the waiting record).
+
+### The waterfall's restart, Egress and old saves (22 Dec 2026, wfp3: phase 3 of the owner's order)
+
+The owner's answers (`Work/incoming/open_questions_2026-11-14/answers_123.md`, `answers_124.md`): WO3 "B)" (a leader falls
+while both battles are on: both battles start again from the start of the alternation, both forces healed), WO4r "A)" (the
+scenes inside the battles play again at their triggers), WO5r "A)" (a fall before the ambush is the game's own defeat),
+WO6 "A)" (Egress or the Angel Wing during the alternation), WO9 "A)" (saves made inside the old waterfall load and play on).
+
+**The restart copy** (`split.h` `SPLIT_RST`, 0x06001640-0x06001C7F, 1,600 bytes after the second place): B15 as it stands
+right after the ambush's tail. X1BTL115's slot 6, at B15's resume after W4 (the tail and the walk of Edmund's men home),
+calls `sync_rst_take` (sync_fall.h): X039's capture as at a cut (`split_arm`, `x039_split_cut`: into the home, free since
+B15's record was applied, or the second place), copied to `SPLIT_RST`, and the place it went to cleared again. The place
+was taken after a read watch (`emu/ram_watch.py`, the result in `WorkingFiles/decomp/wfp3/results/ram_watch.txt` and
+`ram_watch2.txt`): in an S1 battle (B15, 12,000 frames AI-led with combat scenes) and an S2 battle (B10, 20,000 frames), a
+battle-map menu and save in each, a save loaded from the title and a town (Dusty Church, 8,000 frames), nothing of the game
+wrote, read or ran there; the BIOS uses it at power-on only (frames 0-690 of a boot: its own clear, code and reads, before
+the game's first code), when no game exists. Not saved (WX3 pending); cleared at every new game and every load (x002.c).
+
+**The restart** (`sync_fall_retry`, sync_fall.h; X1BTL115 slot 10 with other 2, X1BTL210 slot 10 with other 1, while W4 is
+done and no end is, as before): no done bit changes; the home takes the restart copy (none: the home cleared, below); the
+second place and the arming byte cleared (B10's record dropped: B10 from its start); S2's resume point 16.0 (the retry's
+hold, now W4's target: `switch_table.py` checks it); the restart's mark, the retry's own (`SYNC_FALL_RETRY` + 1, 54).
+- Synbios falls: X007's own defeat ("has fallen", the keys at 1 HP, half the gold, the living healed), S1's defeat exit
+  (Vagabond 98.6), the player's own way back to the bridge; B15 comes back from the copy.
+- Medion falls: the same defeat; B10's hook also arms the retry switch (`sync_fall_arm`: its bit cleared, its arming bit set),
+  so the defeat exit 16 -> 93 goes into S1 at its resume point (20.1: B15 from the copy), S2 held at 16.0.
+- B15's next set-up (slot 16, X007's map set-up, after the copy was laid over it) takes the mark and calls
+  `sync_restart_forces`: both forces (1 and 2) restored as a battle's end restores the controlled one (X002 export 65: the
+  living to their maximum HP and MP, the statuses cleared). This is the ONE function of what the forces keep (WX4 pending;
+  built as its A: each force keeps its EXP, levels, items and gold, everyone living healed).
+- The alternation goes on: B15's round end (A1) into S2 at 16.0, B10 fresh (no record of it: its deployment), and so on.
+- The scenes inside the battles (WO4r A): B15's bridge scene by the copy's flags (0x280 set, 0x281 / 0x282 clear as after the
+  ambush); B10's parts B and C by its fresh start (flags 0x200-0x2FF cleared by X002 at the scene; 0x855 / 0x856 cleared by
+  X1BTL210's new slot 18, at a fresh start in the Synchronology, as the original's slots 10 and 11 clear them).
+- B15 lost after B10 was won (E1's bit): B15 again whole, the records cleared (round 48 WF4 "B)", unchanged).
+- **Pending WX3** (a save made while both battles are on: the copy is not saved): a fall after loading it finds no copy, so
+  the home is cleared and B15 starts from its beginning (its pre-battle scene as the game shows it after a defeat, the
+  ambush whole: no cut, its bits are done), and the alternation goes on from B15's first round's end, B10 from its start.
+
+**Egress or the Angel Wing** (WO6 A): no code. X007 takes its own path (result 62: slot 11, the force healed); that side goes
+where the game sends it, and no switch fires outside the two battles (the alternation fires only at a round's end inside
+them), so the other battle waits in the home. Going back in, the battle's id is not the home's record's: it starts fresh
+(B15 from its beginning, with the ambush whole; B10 from its start, slot 18 clearing parts B and C), and its round ends go
+on alternating with the waiting battle (from its record).
+
+**A fall before the ambush** (WO5r A): W4 not done, so the hooks do nothing: the game's own defeat, W1 and W2 staying done.
+
+**Old saves** (WO9 A; `sync_old_s1`, `sync_old_s2` in sync_fall.h, called by the battles' slot 16 at the set-up after a load;
+each test fails once it has run, and none holds in this order's own play):
+- R7 saves, and R8 saves made before R8's switch 24, inside B15 before the ambush (done bit 22 set, 23 not, flag 0x280 clear):
+  W1 and W2 counted as played, and `SYNC_OLD_PARTA` (done bit 63, no switch's: `switch_table.py` checks it is past every
+  switch's and below the chapters'). The ambush's cut W3 then goes into S2's part A, which X1EV210 shows whole (bit 63 taken:
+  no fast-forward of its first half; Edmund still hidden and Zero's 0x96A still out, as in the Synchronology), then W4 and
+  the alternation. An R7 save made after the ambush (0x280 set) is left as phase 1 built it: B15 alone to its end.
+  The emblem: W3's has none here (`EMB_FALL_QUIET` from W2's bit on), as in this order's own play.
+- R8 saves made after R8's switch 24 (its bits 23-27 named other switches: 24 Synbios's cut at "flanked", 25 part C's cut,
+  26 the bridge's cut, 27 B10 won):
+  - in B10 after R8's switch 24 (bit 23, not 24; B15 waiting at "flanked", where W3 cuts it): W2-W4 counted (both battles on)
+    and W3's mark (the ambush's tail due at B15's resume, which then takes the restart copy);
+  - in B15 after R8's switch 25 (bits 23-24, not 25; B10's record in the home): W3 and W4 counted, S2's resume point 16.0, the
+    mark cleared; B10 comes back from its record (part C plays from 0x918 when its trigger is reached again);
+  - in B10 after R8's switch 26 (bits 23-25, not 26): W4 counted, the mark cleared;
+  - in B15 after R8's switch 27 (bit 26, no end, S2 at 103.1): E1's bit (B10 won).
+  For these (their B15 not resumed after the tail in this order) a fall finds no copy: as pending WX3, B15 from its start.
+
+**Tests:** `emu/sync_switch_test.py` (the retry section: W4, A1, B10's hook as the C makes it, the retry switch into S1 at B15,
+S2 held at 16.0, the bits kept, the mark kept for slot 16, A1 into S2 at B10's start; twice); `emu/sync_run.py` (the restart
+copy watched; a RESTART row: the home against the copy, the second place, the arming byte, S2's resume, the bits; the set-up:
+both forces' living at their maxima; the split watch compares B15's application with the copy; the triggers logged again;
+`--force-loss BANK:ROW:FRAMES:NALT`, `--egress BANK:ROW:N`, `--old-save FRAMES`, `--end-after N`; pictures of the fall, the
+restart's and the return's first lit frames); `emu/ram_watch.py` (the read watch).

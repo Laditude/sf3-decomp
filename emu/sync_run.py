@@ -72,6 +72,19 @@ forced win in the two battles while they alternate, but --first-win BANK:ROW:N's
 The triggers inside them (TRIG: the ambush, the bridge, part B's and part C's flags) are logged at their first rise with
 the scene, the round and the record waiting in the home.
 
+(22 Dec 2026, wfp3: phase 3 of the owner's new order, WO3 B, WO6 A, WO9 A) The restart: a leader falls while both battles
+are on (X007's defeat hook, sync_fall.h sync_fall_retry): no done bit changes (the retry switch's own bit 53 cleared and its
+arming bit set by B10's hook are taken as its arming), the restart's mark (the retry's + 1) set, the home given the restart
+copy (split.h SPLIT_RST 0x06001640, taken at B15's resume after W4: watched here, its tables kept), S2 at 16.0; a RESTART row
+checks the home against the copy, the second place and the arming byte cleared, S2's resume point, the bits; at B15's next
+set-up (the mark taken by its slot 16) both forces' living members at their maximum HP and MP. The split watch then compares
+B15's application with the copy's tables, B10 starts fresh, and the triggers are logged again. --force-loss's 4th field: the
+alternation switches done first (-1: no record needed, FRAMES into the battle: a fall before the ambush). --egress
+BANK:ROW:N (SYNTHETIC): once N alternation switches are done, at a combat scene's end in that battle the action's kind
+written 97 (X007's own Egress path, result 62); the guide goes back into the battle. --old-save FRAMES: done bits that come
+with no switch in the first FRAMES frames (WO9 A: an old save's bits read in this order by B15's or B10's slot 16) are a
+conversion, not a switch; the restart's pictures (the "has fallen" window, the restart's and the return's first lit frames).
+
 (27 Nov 2026, sync5) The waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"): a switch armed early (the table's
 `armed_with`: S1 97 -> 128 after battle B15 won before its ambush) is taken as the switch that fired when it comes before
 the due one, and the chain goes on after it; done bits cleared (a resumed waterfall battle lost: its defeat hook,
@@ -108,6 +121,8 @@ SKIP = 0x06023AF8                                            # X022's skip flag:
 SKIP_CODE = 0x7FFF                                           # (phase 3) a skip to a message never reached: an unseen run to
                                                              # a code point (bank_ff_end) or to the cutscene's end
 SPLIT_HOME, SPLIT_TMP2, SPLIT_ARM = 0x060C6D4C, 0x06001000, 0x060C738C   # split.h: the record's two places, the arming byte
+SPLIT_RST = 0x06001640                                       # (22 Dec 2026, wfp3) split.h SPLIT_RST: the restart copy
+ACTION = 0x0605DC00                                          # (wfp3) X007's action (+0 its kind: 97 Egress)
 SPLIT_D = [0x01, 0x45, 0x47, 0x74, 0x75, 0x76, 0x77, 0x7C, 0x7D, 0x7E, 0x80, 0x81, 0x82, 0x83, 0x84, 0x96, 0x97, 0x98, 0x99,
            0x9A] + list(range(0x9B, 0xB0))                   # splitbtl.c SPLIT_D: the 41 record bytes a record keeps
 # --split-aids (SYNTHETIC): (bank, battle row, the cut its switch makes) -> what moves the battle to the cut
@@ -321,10 +336,18 @@ def main():
     ap.add_argument('--msg-shot-delay', type=int, default=0, help='--msg-shot: frames after the counter changes (the text is drawn a few frames after it)')
     ap.add_argument('--force-win', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle'
                     'row the forced wins as in any battle, the split aids off (a battle won before its cut: the fallback)')
-    ap.add_argument('--force-loss', action='append', default=[], metavar='BANK:ROW[:FRAMES]', help='SYNTHETIC: in that bank\'s '
+    ap.add_argument('--egress', action='append', default=[], metavar='BANK:ROW:N', help='(22 Dec 2026, wfp3) SYNTHETIC: in that '
+                    'bank\'s battle row, once N alternation switches are done, at a combat scene\'s end the action\'s kind (0x0605DC00) '
+                    'written 97: X007 takes its own Egress path (result 62, slot 11); once, then the guide goes back into the battle')
+    ap.add_argument('--old-save', type=int, default=0, metavar='FRAMES', help='(22 Dec 2026, wfp3: WO9 A) done bits set with no '
+                    'switch in the first FRAMES frames: an old save\'s bits read in this order (B15\'s or B10\'s slot 16), not a switch')
+    ap.add_argument('--end-after', type=int, default=0, metavar='N', help='(wfp3) N frames after every --force-loss and --egress '
+                    'has been used and its battle is back (the restart\'s set-up, the return), the run stops (as --until)')
+    ap.add_argument('--force-loss', action='append', default=[], metavar='BANK:ROW[:FRAMES[:NALT]]', help='SYNTHETIC: in that bank\'s '
                     'battle row, FRAMES (default 600) after its record was applied (a split battle resumed), its leader to 0 HP '
                     'once (the battle lost: the waterfall\'s retry). (28 Nov 2026) A small FRAMES puts it before the first turn '
-                    'X007 checks: a turn already under way can reach the battle\'s next cut first (sync5_lossA3)')
+                    'X007 checks: a turn already under way can reach the battle\'s next cut first (sync5_lossA3). (wfp3) NALT: '
+                    'only once that many alternation switches are done; -1: no record needed, FRAMES into the battle')
     ap.add_argument('--luma', metavar='[BANK:]HEX:N', help='(28 Nov 2026) from the message counter becoming HEX (C id), for N '
                     'frames: the picture\'s mean level every 4 frames (a fade shows as steps, a cut to black as one jump); '
                     '(22 Dec 2026, wfp1) BANK: only in that bank')
@@ -369,6 +392,12 @@ def main():
     force_loss = {tuple(int(x) for x in v.split(':')[:2]): 1 for v in a.force_loss}
     loss_after = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) if v.count(':') > 1 else 600
                   for v in a.force_loss}
+    loss_nalt = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[3]) if v.count(':') > 2 else 0
+                 for v in a.force_loss}                      # (wfp3) the alternation switches first; -1: no record needed
+    egress = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) for v in a.egress}   # (wfp3) row -> N
+    old_bit = table.get('old_parta')                         # (wfp3) WO9 A's done bit (no switch's)
+    p3 = dict(conv=[], restarts=[], rst=None, rst_tabs=None, setup=None, egr=[], back=None, lit=None, end_at=None,
+              in_cmb=False, fall_shots=[])               # (wfp3) phase 3's rows and state
     lost_at, again = [None], [None]                          # (28 Nov 2026) a forced loss: (bank, row, frame); a row to fight again
     lp_ = a.luma.split(':') if a.luma else []
     luma_bank = int(lp_.pop(0)) if len(lp_) == 3 else None   # (22 Dec 2026, wfp1) [BANK:]HEX:N
@@ -867,6 +896,20 @@ def main():
 
     def split_watch(snap):
         """the continuation records written and applied (the docstring's Phase 3)"""
+        rb_ = h.read(SPLIT_RST, 5)                           # (wfp3) the restart copy taken (B15's slot 6 at its resume)
+        if rb_[0] == 2 and (p3['rst'] is None or p3['rst'][:5] != rb_):
+            n_ = rb_[2] << 8 | rb_[3]
+            mons, chars, g = tables()
+            r_ = h.read(SPLIT_RST, 16 + 128)
+            rg = dict(round=r_[5], lead=tuple(r_[6:10]), turn=r_[14], order=list(r_[16:16 + r_[15]]))
+            p3['rst'], p3['rst_tabs'] = h.read(SPLIT_RST, n_), (mons, chars, rg, f)
+            held.pop(rb_[4], None) if held.get(rb_[4], (0, 0, 0, -1))[3] == f else None
+            splits.append((f, 'restart copy', rb_[4], f'{n_} bytes at {SPLIT_RST:08X}', f'round {g[0x11F]}, turn {g[0x2B]}', None))
+            say(f'  frame {f}: RESTART COPY of battle {rb_[4]:#x} taken at {SPLIT_RST:08X} ({n_} bytes): round {g[0x11F]}, turn '
+                f'{g[0x2B]} (bank {snap.bank} scene {snap.scene}); home {h.read(SPLIT_HOME, 1)[0]}, second place '
+                f'{h.read(SPLIT_TMP2, 1)[0]}')
+        elif rb_[0] != 2 and p3['rst'] is not None:
+            say(f'  frame {f}: the restart copy cleared (byte 0 {rb_[0]})'); p3['rst'] = None
         bid0 = h.read(gs() + 0x19, 1)[0] if 0x06000000 <= gs() < 0x06100000 else None
         if bid0 in pre_held and all(h.read(at, 5)[0] != 2 or h.read(at, 5)[4] != bid0 for at in (SPLIT_HOME, SPLIT_TMP2)) \
                 and h.read(FLAGS + (0x109 >> 3), 1)[0] >> (0x109 & 7) & 1:
@@ -994,9 +1037,23 @@ def main():
             scene_up[0] = f
             in_battle, b_start, forced_win = bool(bid), f, False
             if bid: played[prev.bank].add(sc)
-            if again[0] and again[0] == (prev.bank, sc): again[0] = None
+            if again[0] and again[0] == (prev.bank, sc):
+                again[0] = None
+                eg_ = next((x for x in reversed(p3['egr']) if (x['bank'], x['row']) == (prev.bank, sc) and x['back'] is None), None)
+                if eg_ is not None:                          # (wfp3) back into the battle after the Egress
+                    rh_ = h.read(SPLIT_HOME, 5)
+                    eg_['back'] = f
+                    p3['lit'] = ('egress', f, 0)
+                    say(f'  frame {f}: back in battle row {sc} after the Egress (frame {eg_["f"]}): the home holds {rh_[0]} '
+                        f'{rh_[4]:#x}, flag 0x109 {h.read(FLAGS + (0x109 >> 3), 1)[0] >> (0x109 & 7) & 1} (a fresh start: 0)')
             if lost_at[0] and prev.bank == lost_at[0][0] and sc != lost_at[0][1]:
-                if not any(r_[0] >= lost_at[0][2] for r_ in retries):   # (28 Nov 2026) no done bit cleared: a retry
+                eg_ = next((x for x in p3['egr'] if x['f'] == lost_at[0][2]), None)
+                if eg_ is not None:                          # (wfp3) the Egress: the battle left by the game's own path
+                    eg_['left'] = (f, sc, en)
+                    say(f'  frame {f}: the Egress left battle row {lost_at[0][1]} for scene {sc}.{en}; done bits {Snap(h, camp).done[-6:]}, '
+                        f'home {h.read(SPLIT_HOME, 5)[0]} {h.read(SPLIT_HOME, 5)[4]:#x}; the row to be fought again')
+                    again[0] = (lost_at[0][0], lost_at[0][1]); lost_at[0] = None
+                elif not any(r_[0] >= lost_at[0][2] for r_ in retries):   # (28 Nov 2026) no done bit cleared: a retry
                     sn_ = Snap(h, camp)                      # after battle B10 was won (round 48 WF4), or none at all
                     won_ = retry.get('won') if retry else None
                     say(f'  frame {f}: the battle lost (row {lost_at[0][1]}) and left with no done bit cleared'
@@ -1013,6 +1070,64 @@ def main():
         # where it ends must be the table's `first` of the last cut made, and nothing shown before
         sk = h.r32(SKIP)
         split_watch(snap)
+        if retry and snap.cut == retry['seq'] + 1 and prev.cut != retry['seq'] + 1:   # (wfp3) the restart: the defeat hook ran
+            rh_ = h.read(SPLIT_HOME, 5)
+            nh_ = rh_[2] << 8 | rh_[3]
+            home_ = h.read(SPLIT_HOME, nh_) if rh_[0] == 2 else b''
+            bits_ = [d for d in snap.done if d not in (retry['seq'], retry['after'] - 1)]
+            pbits_ = [d for d in prev.done if d not in (retry['seq'], retry['after'] - 1)]
+            tmp_, arm_ = h.read(SPLIT_TMP2, 1)[0], h.read(SPLIT_ARM, 1)[0]
+            ck_ = [('the done bits kept (but the retry\'s own and its arming bit)', bits_ == pbits_, bits_, pbits_),
+                   ('the home: the restart copy (B15 right after the ambush\'s tail)', bool(p3['rst']) and home_ == p3['rst'],
+                    f'{rh_[0]} {rh_[4]:#x} {nh_} bytes' if rh_[0] == 2 else 'empty', f'the copy ({len(p3["rst"]) if p3["rst"] else 0} bytes)'),
+                   ('the second place cleared', tmp_ != 2, tmp_, 'not 2'),
+                   ('the arming byte cleared', arm_ == 0, arm_, 0),
+                   ('S2\'s resume point: B10\'s start', snap.resume(2) == tuple(retry['hold']), snap.resume(2), tuple(retry['hold']))]
+            bad_ = [x for x in ck_ if not x[1]]
+            p3['restarts'].append(dict(f=f, bank=snap.bank, scene=snap.scene, checks=ck_, setup=None, heal=None, lit=None))
+            say(f'  frame {f}: RESTART (WO3 B): bank {snap.bank}\'s leader fell while both battles are on (scene {snap.scene}): '
+                + ('all checks ok' if not bad_ else 'FAIL: ' + '; '.join(f'{n_}: {fmt(g_)} (want {fmt(w_)})' for n_, _, g_, w_ in bad_)))
+            if bad_ and first_fail[0] is None: first_fail[0] = f'the restart at frame {f}: ' + bad_[0][0]
+            held.clear(); pre_held.clear(); applied[0] = None    # B10's record dropped (from its start); B15's: the copy's
+            if p3['rst_tabs'] and home_ == p3['rst']: held[home_[4]] = p3['rst_tabs']
+            sw_seen[SPLIT_HOME] = rh_
+            trig_seen.clear()                                # the triggers again
+            p3['fall_shots'] = [f + 40, f + 90]
+        elif retry and prev.cut == retry['seq'] + 1 and snap.cut != retry['seq'] + 1 and p3['restarts']:
+            r3_ = p3['restarts'][-1]                         # the restart's set-up: B15's slot 16 took the mark
+            heal_, bad_h = [], []
+            for fc_ in (1, 2):
+                for k_ in snap.members(fc_):
+                    r_ = h.read(CHARS + 0xB0 * k_, 0xB0)
+                    hp_, mhp_ = struct.unpack_from('>hh', r_, 0x82)[0], struct.unpack_from('>h', r_, 0x10)[0]
+                    if hp_ <= 0: continue
+                    heal_.append(k_)
+                    if hp_ != mhp_ or r_[0x84] != r_[0x12]: bad_h.append(f'{k_} HP {hp_}/{mhp_} MP {r_[0x84]}/{r_[0x12]}')
+            r3_['setup'], r3_['heal'] = (f, snap.bank, snap.scene), (len(heal_), bad_h)
+            say(f'  frame {f}: RESTART set-up in bank {snap.bank} scene {snap.scene} (the mark taken): both forces\' living members '
+                f'({len(heal_)}) at their maximum HP and MP: ' + ('ok' if not bad_h else 'FAIL ' + ', '.join(bad_h[:8])))
+            if bad_h and first_fail[0] is None: first_fail[0] = f'the restart\'s healing at frame {f}'
+            p3['lit'] = ('restart', f, 0)
+            p3['setup'] = f
+        if p3['fall_shots'] and f >= p3['fall_shots'][0]:
+            try: h.screenshot(os.path.join(a.out, f'fall_{p3["restarts"][-1]["f"] if p3["restarts"] else 0}_{f}.png'))
+            except Exception: pass
+            p3['fall_shots'].pop(0)
+        if p3['lit'] is not None:                            # (wfp3) the restart's / the return's first lit frame
+            fr0 = getattr(h, 'frame', None)
+            lu_ = picture_level(fr0, h.pixfmt)[0] if fr0 else -1.0
+            kind_, f0_, n_ = p3['lit']
+            n_ = n_ + 1 if lu_ >= 3.0 else 0
+            if n_ == 1:
+                try: h.screenshot(os.path.join(a.out, f'{kind_}_lit_{f}.png'))
+                except Exception: pass
+            if n_ >= 30 or f - f0_ > 3000:
+                say(f'  frame {f}: the {kind_}\'s picture lit from frame {f - n_ + 1 if n_ >= 30 else "-"} ({f - f0_} frames after its set-up)')
+                if kind_ == 'restart' and p3['restarts']: p3['restarts'][-1]['lit'] = f - n_ + 1 if n_ >= 30 else None
+                if kind_ == 'egress' and p3['egr']: p3['egr'][-1]['lit'] = f - n_ + 1 if n_ >= 30 else None
+                p3['lit'] = None
+            else:
+                p3['lit'] = (kind_, f0_, n_)
         if alts: trig_watch(snap)
         if sk == SKIP_CODE and ff[0] is None:                # (phase 3) an unseen run to a code point
             ff[0], ff[1] = f, sk
@@ -1083,6 +1198,13 @@ def main():
         # cleared (and the retry switch's arming bit set, which no switch sets): its first switch is the next again
         gone = [d for d in prev.done if d not in snap.done]
         armbit = retry['after'] - 1 if retry else None
+        quiet_ = [d for d in gone if d == old_bit or (retry and d == retry['seq'])]   # (wfp3) no retry: WO9's bit taken by
+        if quiet_:                                           # X1EV210's part A; the retry switch's own bit cleared by B10's hook
+            say(f'  frame {f}: done bit{"s" if len(quiet_) > 1 else ""} {quiet_} cleared (' + ', '.join(
+                'WO9\'s old-save bit taken by part A' if d == old_bit else 'the retry switch re-armed by B10\'s defeat hook'
+                for d in quiet_) + ')')
+            prev.done = [d for d in prev.done if d not in quiet_]
+            gone = [d for d in gone if d not in quiet_]
         if gone and all(d in alt_seq for d in gone):        # (22 Dec 2026, wfp2) X039 cleared the alternation's bits before
             prev.done = [d for d in prev.done if d not in gone]   # its move (each fires every round): no retry (a new bit
             gone = []                                        # in the same frame is still the switch)
@@ -1098,6 +1220,17 @@ def main():
             continue
         if armbit is not None and armbit in snap.done and armbit not in prev.done:
             say(f'  frame {f}: the retry switch\'s arming bit {armbit} set'); prev = snap; continue
+        # (wfp3: WO9 A) an old save's done bits read in this order (B15's / B10's slot 16 at the battle's set-up after the load):
+        # several bits at once, or WO9's own bit, in the first --old-save frames, with the bank and scene unchanged: no switch
+        new_ = [d for d in snap.done if d not in prev.done]
+        if a.old_save and f <= a.old_save and new_ and (len(new_) > 1 or old_bit in new_) and snap.bank == prev.bank:
+            done = next(k_ for k_ in range(len(sws) + 1) if k_ == len(sws) or k_ not in snap.done)
+            p3['conv'].append((f, snap.bank, snap.scene, new_, done))
+            say(f'  frame {f}: WO9 an old save\'s done bits read in this order: {new_} set (bank {snap.bank} scene {snap.scene}, '
+                f'no switch); the next switch is {done + 1}; mark {snap.cut}, S2\'s resume {snap.resume(2)}, home '
+                f'{h.read(SPLIT_HOME, 5)[0]} {h.read(SPLIT_HOME, 5)[4]:#x}')
+            prev = snap
+            continue
         # a switch: a new done bit
         if len(snap.done) != len(prev.done):
             k = done
@@ -1118,6 +1251,7 @@ def main():
                 elif alt is not None and alt is retry:
                     say(f'  frame {f}: the retry switch fired ({retry["out"]} {retry["from"]} -> {retry["to"]})')
                     sw = dict(retry, key='retry')
+                    lost_at[0] = None                        # (wfp3) S2's fall: S1 takes B15 at once
                 elif end_armed(prev.bank, prev.done) and new[0] == end_armed(prev.bank, prev.done)['seq']:
                     e_ = end_armed(prev.bank, prev.done)
                     say(f'  frame {f}: the end {e_["name"]} fired ({e_["out"]} {e_["from"]} -> {e_["to"]}, into {e_["into"]})')
@@ -1205,20 +1339,37 @@ def main():
                     kill_rw.extend(hit2); kill_done.add(kf_k); forced_win = True; since = 0; kill_watch[0] = f
                     say(f'  frame {f}: units {", ".join(hex((r - MONS) // 0xB0) for r in hit2)} to 0 HP inside a combat scene '
                         f'(--kill-in-action, SYNTHETIC; {len(en2) - len(hit2)} others standing; slot 8 and the win check follow)')
+        cm_ = in_battle and h.r32(0x0601621C) != 0
+        eg_k = (snap.bank, scene()[0])
+        if p3['in_cmb'] and not cm_ and in_battle and egress.get(eg_k) is not None and n_alt[0] >= egress[eg_k] \
+                and alt_on(snap.done):                       # (wfp3) --egress (SYNTHETIC): X007's own Egress path
+            h.write(ACTION, struct.pack('>h', 97))
+            del egress[eg_k]
+            p3['egr'].append(dict(f=f, bank=snap.bank, row=scene()[0], alt=n_alt[0], left=None, back=None, lit=None,
+                                  rec=(h.read(SPLIT_HOME, 5)[0], h.read(SPLIT_HOME, 5)[4])))
+            lost_at[0] = (snap.bank, scene()[0], f)
+            say(f'  frame {f}: the action\'s kind written 97 at a combat scene\'s end in bank {snap.bank} battle row {scene()[0]}, '
+                f'{n_alt[0]} alternation switches done (--egress, SYNTHETIC: X007\'s Egress path); the home holds '
+                f'{h.read(SPLIT_HOME, 5)[0]} {h.read(SPLIT_HOME, 5)[4]:#x}')
+        p3['in_cmb'] = cm_
         ad = aid_due() if in_battle and (snap.bank, scene()[0]) not in force_win else None
         alt_fw = alt_hold = False                            # (22 Dec 2026, wfp2) the alternation's battles: --first-win
         if in_battle and (snap.bank, scene()[0]) in alt_rows and alt_on(snap.done):
             alt_fw = first_win is not None and (snap.bank, scene()[0]) == first_win[:2] and n_alt[0] >= first_win[2]
             alt_hold = not alt_fw
         fl_key = (snap.bank, scene()[0])
-        if in_battle and force_loss.get(fl_key) and applied[0] and applied[0][0] == battle_id() & 0xFF \
-                and f - applied[0][1] >= loss_after[fl_key]:   # --force-loss (SYNTHETIC): the resumed battle's leader down
+        nl_ = loss_nalt.get(fl_key, 0)
+        if in_battle and force_loss.get(fl_key) and (
+                (nl_ >= 0 and n_alt[0] >= nl_ and applied[0] and applied[0][0] == battle_id() & 0xFF
+                 and f - applied[0][1] >= loss_after[fl_key]) or
+                (nl_ < 0 and f - b_start >= loss_after[fl_key] and h.r32(0x0601621C) == 0)):   # --force-loss (SYNTHETIC)
             ld = h.read(gs() + 0x100, 1)[0]
             h.write(CHARS + 0xB0 * ld + 0x82, b'\x00\x00')
             force_loss[fl_key] -= 1
             lost_at[0] = (snap.bank, scene()[0], f)
-            say(f'  frame {f}: unit {ld} (the leader) to 0 HP, {f - applied[0][1]} frames after battle {applied[0][0]:#x} '
-                f'came back from its record (--force-loss, SYNTHETIC)')
+            say(f'  frame {f}: unit {ld} (the leader) to 0 HP, ' + (f'{f - applied[0][1]} frames after battle {applied[0][0]:#x} '
+                f'came back from its record, {n_alt[0]} alternation switches done' if nl_ >= 0 else
+                f'{f - b_start} frames into the battle (no record needed)') + ' (--force-loss, SYNTHETIC)')
         if ad and ad[0] is not None and f - b_start >= a.aid_after and (f - b_start - a.aid_after) % 3000 == 0:
             fl_ = lambda x: h.read(FLAGS + (x >> 3), 1)[0] >> (x & 7) & 1
             setf = lambda x: h.write(FLAGS + (x >> 3), bytes([h.read(FLAGS + (x >> 3), 1)[0] | 1 << (x & 7)]))
@@ -1280,6 +1431,13 @@ def main():
                 p = pc()
             if bad(p):
                 stop = f'a fault, PC {p:08X}'; h.screenshot(os.path.join(a.out, 'fault.png')); break
+        if a.end_after and p3['end_at'] is None and not egress and not any(force_loss.values()) and (a.egress or a.force_loss) \
+                and all(r_['setup'] for r_ in p3['restarts']) and all(x['back'] for x in p3['egr']) \
+                and (p3['restarts'] or p3['egr']):
+            p3['end_at'] = f + a.end_after
+            say(f'  frame {f}: every --force-loss and --egress used and back: the run stops at frame {p3["end_at"]} (--end-after)')
+        if p3['end_at'] is not None and f >= p3['end_at']:
+            stop = '--until: --end-after'; break
         if f - last_switch_f > a.give_up:
             stop = f'no switch for {a.give_up} frames'; break
         control = menu_at is not None and f - menu_at > a.control
@@ -1356,6 +1514,11 @@ def main():
         say(f'  frame {f}: {"control" if control else "stuck"} in scene {scene()}: {how}')
         since, still, menu_at = 0, 0, None
     say(f'# the run ended at frame {f}: {done} of {len(sws)} switches; ' + (stop or 'the frame budget'))
+    if p3['conv'] or p3['restarts'] or p3['egr']:
+        say(f'# phase 3: {len(p3["conv"])} old-save conversions, {len(p3["restarts"])} restarts ('
+            + ', '.join(f'frame {r_["f"]} ' + ('ok' if all(x[1] for x in r_['checks']) and r_['setup'] and not r_['heal'][1] else 'FAIL')
+                        for r_ in p3['restarts']) + f'), {len(p3["egr"])} Egress (' + ', '.join(
+                f'bank {x["bank"]} frame {x["f"]}: back {x["back"]}' for x in p3['egr']) + ')')
     with open(os.path.join(a.out, 'sync_run.md'), 'w', encoding='utf-8', newline='\n') as md:
         md.write(f'# The Synchronology\'s scripted run ({os.path.basename(a.image)})\n\n')
         md.write(f'{done} of {len(sws)} switches in {f} frames; ' + (f'stopped: {stop}' if stop else 'the frame budget ran out')
@@ -1417,6 +1580,20 @@ def main():
             for fr, bk, sc, rd, fl, what, w_, on_, na in trig:
                 md.write(f'| {fr} | {bk} | {sc} | {rd} | {fl:#x} | {what} | {hex(w_) if w_ is not None else "none"} | '
                          f'{"yes (" + str(na) + ")" if on_ else "no"} |\n')
+        if p3['conv'] or p3['restarts'] or p3['egr']:       # (22 Dec 2026, wfp3) phase 3 of the owner's new order
+            md.write('\n## Phase 3: old saves (WO9 A), restarts (WO3 B), Egress (WO6 A)\n\n')
+            for fr, bk, sc, new_, nx in p3['conv']:
+                md.write(f'- frame {fr}: an old save\'s done bits {new_} set in bank {bk} scene {sc} (no switch); next switch {nx + 1}\n')
+            for r_ in p3['restarts']:
+                bad_ = [x for x in r_['checks'] if not x[1]]
+                md.write(f'- frame {r_["f"]}: RESTART from bank {r_["bank"]} scene {r_["scene"]}: '
+                         + ('checks ok' if not bad_ else 'FAIL ' + '; '.join(f'{n_}: {fmt(g_)} (want {fmt(w_)})' for n_, _, g_, w_ in bad_))
+                         + (f'; set-up at frame {r_["setup"][0]} (bank {r_["setup"][1]} scene {r_["setup"][2]}), {r_["heal"][0]} living '
+                            f'members healed: ' + ('ok' if not r_['heal'][1] else 'FAIL ' + ', '.join(r_['heal'][1][:6]))
+                            if r_['setup'] else '; NO set-up seen') + f'; lit from frame {r_["lit"]}\n')
+            for x in p3['egr']:
+                md.write(f'- frame {x["f"]}: Egress in bank {x["bank"]} battle row {x["row"]} after {x["alt"]} alternation switches '
+                         f'(home {x["rec"][0]} {x["rec"][1]:#x}); left: {x["left"]}; back in at frame {x["back"]}; lit from frame {x["lit"]}\n')
         if a.cards:
             md.write('\n## Chapter title cards (--cards)\n\n| Frame | Bank | Scene | Stile in VDP1 memory |\n|---|---|---|---|\n')
             for fr, bk, sc, who in cards:

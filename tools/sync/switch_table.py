@@ -298,11 +298,19 @@ FALL_FIRST, FALL_LAST = 'Dantares: The gods', '(the waterfall: S1 after its chap
 # is fought whole, scene 97's cut and S2's part D follow as in the waterfall), only the records, and keeps S2's resume point
 # (22 Dec 2026, wfp1) in the new order: the end E1 (B10 won while B15 waits), whose done bit E1' shares
 FALL_WON = '(the waterfall: S2 battle B10 won first)'
-RETRY = dict(key='(the waterfall: S2 battle B10 lost after it was resumed)', out='S2', move=(16, 93), into='S1', hold=(102, 1),
-             why='S2 battle B10 lost after its record was applied (in the new order only with phase 2\'s alternation: switch '
-                 '27 done, neither end): its defeat exit 2 to Rhineside Church (93.1) goes to S1 instead, at its resume point '
-                 '(20.1: battle B15 fresh, its record gone), and S2 comes back at 102.1 (part A again) after switch 24; armed '
-                 'by X1BTL210\'s defeat hook only')
+# (22 Dec 2026, wfp3: the owner's WO3 "B)", answers_123.md: "a leader falls while both battles are on -> both battles start
+# again from the start of the alternation, both forces healed") the retry retargeted: no done bit is cleared; Synbios's battle
+# comes back from the restart copy (split.h SPLIT_RST: B15 right after the ambush's tail), Medion's from its start (16.0,
+# the hold below, W4's target); the restart's mark is the retry's own (SYNC_FALL_RETRY + 1), which B15's slot 16 takes
+RETRY = dict(key='(the waterfall: S2 battle B10 lost after it was resumed)', out='S2', move=(16, 93), into='S1', hold=(16, 0),
+             why='S2 battle B10 lost while both battles are on (switch 27 done, neither end; the owner\'s WO3 B): its defeat '
+                 'exit 2 to Rhineside Church (93.1) goes to S1 instead, at its resume point (20.1: battle B15 from the restart '
+                 'copy, right after the ambush\'s tail), and S2 comes back at 16.0 (battle B10 from its start) at B15\'s first '
+                 'round end; armed by X1BTL210\'s defeat hook only')
+# (22 Dec 2026, wfp3: the owner's WO9 "A)") an old save's (R7, or R8 before its switch 24) Medion's pre-battle scene shown whole
+# after the ambush: a done bit no switch has (past the alternation's, below the chapters'), which B15's slot 16 sets with W1 and
+# W2 at such a save's battle and X1EV210's part A takes (sync_cuts.h SYNC_OLD_PARTA)
+OLD_PARTA_BIT = 63
 # (22 Dec 2026, wfp1; the spec's step 13, "the end in either order") the waterfall's ends, out of the chain: the battle won
 # first ends the waterfall's two-battle stretch. E1 (B10 won first: S2 16 -> 103 into S1 at its resume point, B15 from its
 # record) and E1' (B15 won first: S1 20 -> 97 into S2 at its resume point, 16.0: B10) share one done bit (END_BIT), so the
@@ -955,6 +963,7 @@ def write_json(t, path):
              first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
              shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry, ends=ends, alternation=alts,
              merges=merges(len(t['switches'])),
+             old_parta=OLD_PARTA_BIT if alts else None,    # (22 Dec 2026, wfp3: WO9 A) sync_cuts.h SYNC_OLD_PARTA (no switch's bit)
              **({'chapters': [dict(n=c['n'], title=c['title'], start=c['start'], end=c['end']) for c in t['chapters']]}
                 if t.get('chapters') else {}))
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1117,7 +1126,7 @@ def write_cuts(t, path):
     # (27 Nov 2026) the waterfall's retry (decomp/include/sync_fall.h): its group of switches, the retry switch's done bit and
     # the bit that arms it (its after - 1, set by no switch), S2's resume point at the group's first entry into S2
     r = t['retry']
-    L += ['/* (27 Nov 2026) the waterfall\'s retry (sync_fall.h): a resumed battle lost plays its switches FIRST..LAST again */',
+    L += ['/* (27 Nov 2026) the waterfall\'s retry (sync_fall.h); (22 Dec 2026, wfp3) a restart from the alternation\'s start */',
           f'#define SYNC_FALL_FIRST       {r["first"]:3d}   /* switch {r["first"] + 1}: the waterfall\'s first switch */',
           f'#define SYNC_FALL_LAST        {r["last"]:3d}   /* switch {r["last"] + 1}: its last switch */',
           f'#define SYNC_FALL_RETRY       {r["seq"]:3d}   /* the retry switch: {r["out"]} {r["frm"]} -> {r["to"]}, into {r["into"]} */',
@@ -1126,7 +1135,7 @@ def write_cuts(t, path):
           f'#define SYNC_FALL_BOTH        {r["both"]:3d}   /* switch {r["both"] + 1} (W4): both battles on from here (B15 from its record) */',
           f'#define SYNC_FALL_END1        {r["ends"][0]:3d}   /* the ends\' bits (out of the chain): E1 / E1\' (one bit), E2\' */',
           f'#define SYNC_FALL_END2        {r["ends"][1]:3d}',
-          f'#define SYNC_FALL_S2_SCENE    {r["hold"][0]:3d}   /* {r["out"]}\'s place in the group\'s first stretch: its resume point */',
+          f'#define SYNC_FALL_S2_SCENE    {r["hold"][0]:3d}   /* {r["out"]}\'s place after a restart (WO3 B): battle B10\'s start */',
           f'#define SYNC_FALL_S2_ENTRY    {r["hold"][1]:3d}']
     if t.get('alternation'):                             # (22 Dec 2026, wfp2) the alternation (x039.c x039_split_alt)
         al = {a_['name']: a_ for a_ in t['alternation']}
@@ -1140,8 +1149,18 @@ def write_cuts(t, path):
             L += [f'#define SYNC_ALT_{sn}           {a_["seq"]:3d}   /* {a_["out"]} {a_["frm"]} -> {a_["to"]}, into {a_["into"]} (held {a_["hold"][0]}.{a_["hold"][1]}) */',
                   f'#define SYNC_ALT_{sn}_BATTLE    0x{a_["battle"]:02X}   /* its battle\'s id (game state +0x18\'s low byte) */']
         L.append(f'#define SYNC_ALT_MASK      0x{sum(1 << (b & 7) for b in bt):02X}')
-    if (r['hold'][0], r['hold'][1]) != tuple(t['switches'][r['first']]['at']):
-        sys.exit(f'switch_table: the retry\'s hold {r["hold"]} is not the first cut\'s entry into {r["out"]} {t["switches"][r["first"]]["at"]}')
+    # (22 Dec 2026, wfp3: WO3 B) the retry holds S2 at battle B10's start: W4's target (B10 from its start)
+    w4 = t['switches'][r['both']]
+    if (r['hold'][0], r['hold'][1]) != (w4['to'], w4['entry']):
+        sys.exit(f'switch_table: the retry\'s hold {r["hold"]} is not W4\'s target {w4["to"]}.{w4["entry"]} (battle B10\'s start)')
+    used = {s_['seq'] for s_ in t['switches']} | {r['seq'], r['arm']} | {e['seq'] for e in t.get('ends', [])} \
+        | {a_['seq'] for a_ in t.get('alternation', [])} | {len(t['switches']) + 2}
+    if OLD_PARTA_BIT in used or not max(used) < OLD_PARTA_BIT < CHAPTER_PEND_BIT:
+        sys.exit(f'switch_table: the old saves\' part A bit {OLD_PARTA_BIT} is a switch\'s or not past them and below the chapters\'')
+    L += ['/* (22 Dec 2026, wfp3: WO9 A) an old save\'s Medion\'s pre-battle scene shown whole after the ambush (no switch\'s bit) */',
+          f'#define SYNC_OLD_PARTA        {OLD_PARTA_BIT:3d}']
+    e1_ = next(e for e in t['ends'] if e['name'] == 'E1')
+    L += [f'#define SYNC_FALL_E1_SCENE    {e1_["to"]:3d}   /* E1\'s target (B10 won first: S2 left at {e1_["to"]}.{e1_["entry"]}), the old saves\' rule */']
     if t.get('chapters'):                                # (16 Dec 2026) the chapters (decomp/include/sync_chapters.h)
         L += ['/* (16 Dec 2026) the Synchronology\'s chapters (the owner\'s 15 Dec order): chapter n ends at switch SYNC_CHAPTER_END_n',
               ' * (its done index); chapter n + 1\'s start card waits in done bit SYNC_CHAPTER_PEND + n - 1 (n = 1-3), past the table\'s */',

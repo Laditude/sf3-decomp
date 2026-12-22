@@ -369,24 +369,36 @@ def main():
             request(DUMMY, 1); request(e2p['from'], 1); request(e2p['to'], 1)
             check(f'alternation: then E2\' S2 {e2p["from"]} -> {e2p["to"]} (B10 won alone) into S1 at {e1p["to"]}.1',
                   (bank(), scene()), (1, (e1p['to'], 1)))
-        c.write_bytes(0x06000000, snaps[first + 3])          # B10 lost while B15 waits (phase 2: W4 done, no end; here before
-        # W4, as the hook clears the group's bits either way)
-        s1_at = resume(1)
-        check(f'retry: before switch #{first + 4}, S2 playing', bank(), 2)
-        for k_ in range(first, last + 1): setbit(k_, 0)      # X1BTL210's defeat hook (sync_fall.h), as the scene C does it
-        c.wb(camp + C_CUT, first + 1)
-        c.ww(camp + C_RESUME + 8, retry['hold'][0] + 1); c.ww(camp + C_RESUME + 10, retry['hold'][1])
-        setbit(retry['seq'], 0); setbit(retry['after'] - 1, 1)
-        request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
-        check(f'retry: S2 {retry["from"]} -> {retry["to"]} (B10 lost) into S1 at its resume point', (bank(), scene()), (1, s1_at))
-        check('retry: S2 held at its first entry', resume(2), tuple(retry['hold']))
-        check('retry: its done bit set, the group\'s clear', [d for d in done_bits() if d >= first and d != retry['after'] - 1],
-              [retry['seq']])
-        f0 = sws[first]
-        request(DUMMY, 1); request(f0['from'], 1); request(f0['to'], 1)
-        check(f'retry: switch #{first + 1} again into S2 at {retry["hold"]}', (bank(), scene()), (2, tuple(retry['hold'])))
-        request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
-        check('retry: B10 lost again before its cut (not resumed): no switch', (bank(), scene()[0]), (2, retry['to']))
+        # (22 Dec 2026, wfp3: the owner's WO3 "B)") B10 lost while both battles are on: from the RAM before W4, W4 and a round's
+        # A1 (S2 in B10), then X1BTL210's defeat hook as the scene C does it (sync_fall.h: no done bit changed, the restart's
+        # mark, S2's resume point at B10's start, the retry switch armed); the retry switch into S1 at B15 (held), S2 held at
+        # 16.0, then the alternation on (A1 into S2 at B10's start); a second fall the same
+        alts_ = {a_['name']: a_ for a_ in table.get('alternation', [])}
+        if alts_:
+            a1 = alts_['A1']
+            c.write_bytes(0x06000000, snaps[first + 3])
+            request(DUMMY, 1); request(w4['from'], 1); request(w4['to'], 1)
+            s1_at = resume(1)
+            for k_ in (a1['seq'], alts_['A2']['seq']): setbit(k_, 0)
+            request(DUMMY, 1); request(a1['from'], 1); request(a1['to'], 1)
+            check('retry: W4, then A1 into S2 at B10', (bank(), scene()), (2, (w4['to'], 1)))
+            bits_ = [d for d in done_bits() if first <= d < 120]
+            for n_ in (1, 2):
+                c.wb(camp + C_CUT, retry['seq'] + 1)
+                c.ww(camp + C_RESUME + 8, retry['hold'][0] + 1); c.ww(camp + C_RESUME + 10, retry['hold'][1])
+                setbit(retry['seq'], 0); setbit(retry['after'] - 1, 1)
+                request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
+                check(f'retry {n_}: S2 {retry["from"]} -> {retry["to"]} (B10 lost) into S1 at B15 (held)', (bank(), scene()), (1, s1_at))
+                check(f'retry {n_}: S2 held at B10\'s start', resume(2), tuple(retry['hold']))
+                check(f'retry {n_}: the done bits kept, the retry\'s set', [d for d in done_bits() if first <= d < 120 and d != retry['after'] - 1],
+                      sorted(set(bits_) | {retry['seq']}))
+                check(f'retry {n_}: the restart\'s mark kept for B15\'s slot 16', c.rb(camp + C_CUT), retry['seq'] + 1)
+                c.wb(camp + C_CUT, 0)                        # (X1BTL115's slot 16 takes it: bank_cut_in)
+                for k_ in (a1['seq'], alts_['A2']['seq']): setbit(k_, 0)
+                request(DUMMY, 1); request(a1['from'], 1); request(a1['to'], 1)
+                check(f'retry {n_}: then A1 into S2 at B10\'s start', (bank(), scene(), resume(1)), (2, tuple(retry['hold']), tuple(a1['hold'])))
+            request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
+            check('retry: B10 lost with the retry not armed (no hook): no switch', (bank(), scene()[0]), (2, retry['to']))
         c.write_bytes(0x06000000, end_ram)
     # (4 Dec 2026, SY4) the forces' gold and storage merge at Remotest: S3's move 30 -> 150 (Remotest Gate to X1LEMON), a detour
     # that keeps its scene and entry; SYNTHETIC stores: a gold amount and one item count in each force's store

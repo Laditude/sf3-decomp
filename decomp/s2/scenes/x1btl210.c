@@ -12,6 +12,8 @@ undefined4 f_0605E2F4(void);
 undefined4 f_0605E384(void);
 undefined4 f_0605E3A8(void);
 undefined4 f_0605E3CC(void);
+undefined4 f_0605E44C(void);
+undefined4 f_0605E67C(void);
 undefined4 f_060606D8(short param_1);
 undefined4 f_06060788(undefined2 param_1,short param_2,short param_3);
 
@@ -91,7 +93,10 @@ ORIG(0x0605E3A8) undefined4 f_0605E3A8(void)
    * record: the whole waterfall again from the first switch (the user, round 45 "b)"), Synbios's force (1) healed, and the
    * retry switch armed: this defeat's exit (16 -> 93) goes to S1's battle B15, fresh. (22 Dec 2026, wfp1: the owner's new
    * order) B15 waits only between switch W4 (SYNC_FALL_BOTH) and an end (SYNC_FALL_END1): with phase 1's order (no
-   * alternation) B10 is fought after B15 has ended, so a B10 lost there is the game's own defeat (Rhineside Church) */
+   * alternation) B10 is fought after B15 has ended, so a B10 lost there is the game's own defeat (Rhineside Church).
+   * (22 Dec 2026, wfp3: WO3 "B)") lost while both battles are on: both start again from the alternation's start (sync_fall.h:
+   * B15 from the restart copy, this battle from its start, both forces healed at B15's set-up); the retry switch takes S2's
+   * defeat exit to S1 at once, S2 held at 16.0 */
   if (bank_done(SYNC_FALL_BOTH) && !bank_done(SYNC_FALL_END1)) {
     sync_fall_retry(1);
     sync_fall_arm();
@@ -103,6 +108,32 @@ ORIG(0x0605E3CC) undefined4 f_0605E3CC(void)
 {
   x002_flag_clear(0x855);
   x002_flag_clear(0x856);
+  return 0;
+}
+
+/* slot 16, the map set up again (X007's x007_map_return and export 17; the original's does nothing). (BANK_SYNC, 22 Dec 2026,
+ * wfp3: WO9 "A)") a save of the old orders made in this battle: its done bits read in this order (sync_fall.h sync_old_s2) */
+ORIG(0x0605E44C) undefined4 f_0605E44C(void)
+{
+#if BANK_SYNC
+  sync_old_s2();
+#endif
+  return 0;
+}
+
+/* slot 18, a fresh start (X007: flag 0x109 clear and no waiting record; the original's does nothing). (BANK_SYNC, 22 Dec 2026,
+ * wfp3: WO4r "A)", WO6 "A)") parts B and C play again when their triggers are reached: their flags 0x855 / 0x856 cleared, as
+ * the original's defeat and Egress hooks (slots 10, 11) clear them; in the Synchronology B10 also starts fresh after a fall
+ * on Synbios's side (the restart, sync_fall.h), while S2's flags waited in its slot. The original never starts it fresh
+ * with them set (its win sets them, and the battle is not entered again) */
+ORIG(0x0605E67C) undefined4 f_0605E67C(void)
+{
+#if BANK_SYNC
+  if (bank_sync_on()) {
+    x002_flag_clear(0x855);
+    x002_flag_clear(0x856);
+  }
+#endif
   return 0;
 }
 

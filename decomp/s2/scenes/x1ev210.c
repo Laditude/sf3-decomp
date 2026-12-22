@@ -86,6 +86,14 @@ ORIG(0x0605E134) void f_0605E134(void)
    * x022_cutscene_start, whose x022_begin clears the skip flag) to the cut point below */
   sy = bank_sync_on();
   ff = bank_cut_due(SYNC_CUT_S1_EDMUND);
+  /* (22 Dec 2026, wfp3: WO9 "A)") a save of the old orders (made inside B15 before the ambush: the first half was never shown)
+   * shows the whole scene after the ambush's cut: B15's slot 16 marked it (sync_fall.h sync_old_s1), taken here */
+#if BANK_SYNC && OPT_SCENARIO_BANKS
+  if (ff && BANK_DONE_BIT(SYNC_OLD_PARTA)) {
+    BANK_DONE_BYTE(SYNC_OLD_PARTA) &= ~(1 << (SYNC_OLD_PARTA & 7));
+    ff = 0;
+  }
+#endif
   if (sy) x022_actor_set_pos(0x4d,0x10000000,0x10000000);
   if (ff) bank_ff_start(0x7FFF);
   iVar3 = x022_actor_get(0);
