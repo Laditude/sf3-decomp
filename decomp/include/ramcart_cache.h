@@ -69,6 +69,13 @@ _Static_assert(RC_HDR == CART_RC_ADDR && RC_END == CART_RC_END, "the read cache 
 #define RC_KEEP         0x4C
 #define RC_KEEP_SEEN    0x50
 #define RC_KEPT(e)      (RC_W(RC_KEEP) && MEM32((e) + 28) == 1)
+/* (19:22, wfw1: the lead's note on wfw1_obj2) the keep's code only in a build with the Synchronology (BANK_SYNC: banks_build's
+ * flags, which cart_build passes on), as X007's writer of RC_KEEP is: a build without it carries the cache's fixes only */
+#if defined(BANK_SYNC) && BANK_SYNC
+#define RC_KEEP_ON      1
+#else
+#define RC_KEEP_ON      0
+#endif
 
 #ifdef CART_CODE_BUILD
 /* ---- the block's code (cart_code.c includes this; 1ST only the layout above) ---- */
@@ -211,10 +218,16 @@ static inline __attribute__((always_inline)) void rc_lookup(u32 id, u32 to, u32 
 static inline __attribute__((always_inline)) void rc_store(u32 rec)
 {
     u32 id = MEM32(rec), to = MEM32(rec + 4), len = MEM32(rec + 12), n = (len + 3) & ~3u, wp = RC_W(4), d, i, j, e, slot;
+#if RC_KEEP_ON
     u32 req = MEM32(rec + 28) == 2 ? 0x01000000u : len, moved, wraps = 0;
+#else
+    u32 req = MEM32(rec + 28) == 2 ? 0x01000000u : len;
+#endif
     if (!len || len > RC_MAXLEN)
         return;
-    d = RC_DIR + id * 12;
+#if RC_KEEP_ON
+    d = RC_DIR + id * 12;                                /* (without the keep: below, after the slot, as before) */
+#endif
     /* (22 Dec 2026, 19:08, wfw1: wfw1_p15_wc2's cache, entry 50) a read INTO GFS's directory table is not kept. The key is taken
      * from that table here, when the read has ended, and a bank switch's read of the next bank's table (banks.c bank_load_block:
      * the bank file, by the root's entry put at its id for the read, into BANK_DIR_NOW) has just replaced it: _BANK2.BIN's table
@@ -222,6 +235,7 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
      * X033 at that offset and size. The table read's own lookup (the root's entry) never found it */
     if ((to & 0x0FFFFFFF) < (RC_DIR & 0x0FFFFFFF) + (RC_DIRN + 1) * 12 && (to & 0x0FFFFFFF) + len > (RC_DIR & 0x0FFFFFFF))
         return;
+#if RC_KEEP_ON
     if (RC_W(RC_KEEP)) {
         /* (wfw1, WX1 A) the waterfall's keep (RC_KEEP above): a kept copy of this read is not made again; the write point steps
          * past every kept entry it would write over (to the start when the rest does not fit: none when it has gone round
@@ -252,9 +266,13 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
         if (i == RC_NENT)
             return;
     }
+#endif
     if (wp + n > RC_END)
         wp = RC_DATA;
     slot = RC_ENT + (RC_W(8) % RC_NENT) * 32;
+#if !RC_KEEP_ON
+    d = RC_DIR + id * 12;                                /* (with the keep: above, before it) */
+#endif
 #define RC_VICTIM(e)    (MEM32((e) + 24) && ((e) == slot || !(MEM32((e) + 20) >= wp + n || MEM32((e) + 20) + ((MEM32((e) + 16) + 3) & ~3u) <= wp)                          || (MEM32(e) == MEM32(d) && MEM32((e) + 4) == MEM32(d + 4) && MEM32((e) + 8) == MEM32(rec + 8) && MEM32((e) + 12) == req)))
     for (i = 0; i < RC_NENT; i++) {
         e = RC_ENT + i * 32;
@@ -278,7 +296,9 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
     MEM32(slot + 16) = len;
     MEM32(slot + 20) = wp;
     MEM32(slot + 24) = 1;
+#if RC_KEEP_ON
     MEM32(slot + 28) = RC_W(RC_KEEP) == 1;              /* (wfw1, WX1 A) read in an alternation switch: kept */
+#endif
     RC_W(4) = wp + n;
     RC_W(36) = RC_W(36) + 1;
     RC_W(44) = RC_W(44) + len;
@@ -376,6 +396,7 @@ CART_FN u32 rc_job_hit(u32 rec)
 CART_FN u32 rc_cb_lookup(u32 rec, u32 slot)
 {
     u32 id = MEM32(rec), to = MEM32(rec + 4), bytes = MEM32(rec + 12), rce = 0, rcf = 0, rcm = 0, rcp = 0, rcl = 0, rcr = RC_REQ(bytes);
+#if RC_KEEP_ON
     u32 keyed = id < RC_DIRN, i;
     if (!RC_W(RC_KEEP))                           /* (wfw1, WX1 A) the waterfall's keep (RC_KEEP): released, or a new one's marks */
         RC_W(RC_KEEP_SEEN) = 0;
@@ -384,10 +405,15 @@ CART_FN u32 rc_cb_lookup(u32 rec, u32 slot)
             MEM32(RC_ENT + i * 32 + 28) = 0;
         RC_W(RC_KEEP_SEEN) = 1;
     }
+#else
+    u32 keyed = id < RC_DIRN;
+#endif
     if (keyed)
         rc_lookup(id, to, MEM32(rec + 8), bytes, rcr, rec, slot, &rce, &rcf, &rcm, &rcp, &rcl);
+#if RC_KEEP_ON
     if (rce && RC_W(RC_KEEP) == 1)               /* (wfw1) served in an alternation switch: kept from now on */
         MEM32(rce + 28) = 1;
+#endif
     if (rce) {                                    /* in the cache: no slot, no file system */
         MEM32(rec + 12) = MEM32(rce + 16);
         if (to)
