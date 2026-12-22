@@ -8,12 +8,38 @@
 #
 # Sources (the projects' own release files, unpacked in place): $SRC/binutils-2.43.tar.xz, $SRC/gcc-14.2.0.tar.xz.
 # Installs to $PREFIX (no spaces in the path: GCC's build can't take them).
+#
+# Stripped (22 Dec 2026, sat2): after the install every host program and DLL under $PREFIX (the Windows PE files: .exe
+# --strip-all, .dll --strip-unneeded, with MSYS2 mingw64's GNU strip; the header keeps the file's own link time) loses its symbols; nothing else is touched, so
+# libgcc.a (68000 code linked into SOUND.ENV) stays as built. The symbols are host debug data only: cc1.exe 403 MB -> 23 MB,
+# and the sound driver built with the stripped programs is byte-identical (WorkingFiles\decomp\sat2\drv_compare.txt).
+# NOSTRIP=1 keeps them. `build_toolchain.sh --strip` strips an installed $PREFIX only (no build). This PC's m68k folder
+# (tools/build_paths.py THIS_PC, P:\sf3-toolchain\m68k-elf-14.2.0-stripped) holds the 13 files of tools/saturn_toolchain.json
+# from the install of 10 Nov 2026 ($PREFIX below), stripped this way.
 set -e
+strip_prefix() {
+    local n=0 f
+    while IFS= read -r -d '' f; do
+        [ "$(head -c 2 "$f")" = "MZ" ] || continue                       # PE files only
+        # strip writes the time into the PE header unless SOURCE_DATE_EPOCH is set: the file's own link time (its
+        # header's TimeDateStamp) is kept, so the same input always gives the same stripped bytes
+        local pe ts
+        pe=$(od -An -t u4 -j 60 -N 4 "$f" | tr -d ' ')
+        ts=$(od -An -t u4 -j $((pe + 8)) -N 4 "$f" | tr -d ' ')
+        case "${f,,}" in
+            *.exe) SOURCE_DATE_EPOCH=$ts strip --strip-all "$f";;
+            *.dll) SOURCE_DATE_EPOCH=$ts strip --strip-unneeded "$f";;
+        esac
+        n=$((n + 1))
+    done < <(find "$PREFIX" -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0)
+    echo "stripped $n host programs and DLLs under $PREFIX"
+}
 SRC=${SRC:-/p/sf3-toolchain/downloads/m68k_src}
 BUILD=${BUILD:-/p/sf3-toolchain/build-m68k}
 PREFIX=${PREFIX:-/p/sf3-toolchain/m68k-elf-14.2.0}
 JOBS=${JOBS:-4}
 export PATH=/mingw64/bin:/usr/bin:$PATH
+if [ "${1:-}" = "--strip" ]; then strip_prefix; exit 0; fi
 HOSTSYS=x86_64-w64-mingw32                  # native Windows tools (MSYS2's mingw64 gcc), whatever the shell reports
 # GCC's build compares generated files with cmp (move-if-change, the tm.texi check); MSYS2 here has no diffutils, so
 # a stand-in for "cmp [-s] FILE1 FILE2" (exit 0 alike, 1 different, 2 unreadable) when there is none
@@ -57,4 +83,5 @@ cd "$BUILD/gcc"
 make -j"$JOBS" all-gcc all-target-libgcc MAKEINFO=true
 make install-gcc install-target-libgcc MAKEINFO=true
 "$PREFIX/bin/m68k-elf-gcc" --version | head -1
+[ "${NOSTRIP:-0}" = 1 ] || strip_prefix
 echo "installed: $PREFIX"

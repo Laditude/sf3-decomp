@@ -68,8 +68,9 @@ from iso import Iso
 import x5lib
 import screenplay
 
-TOOLCHAIN = os.environ.get('SF3_TOOLCHAIN', 'P:/Projects/Modding - SF3 Project/Toolchain/sh-gcc-14.2.0')
-CC = os.path.join(TOOLCHAIN, 'sh2eb-elf', 'bin', 'sh2eb-elf-')
+sys.path.append(os.path.join(HERE, '..'))
+import build_paths                 # (21 Dec 2026, sat1: the one place a build's compilers are looked up; SF3_TOOLCHAIN is read there)
+CC = os.path.join(build_paths.folder('sh2'), 'sh2eb-elf-')
 CFLAGS = ['-m2', '-mb', '-Os', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fno-tree-loop-distribute-patterns',
           '-fno-pic', '-fomit-frame-pointer', '-Wall', '-Wno-unused-function']
 B = 0x0605E000
