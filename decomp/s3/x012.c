@@ -4864,7 +4864,8 @@ ORIG(0x06079520) s32 x012_ai_item(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
  * least 0), then the difficulty (flag 0x11D 1, 0x11C 2): 1 attack +1/4, 2 attack +1/2 and defence +1/4, 3 both +1/2;
  * carried items marked 0x2000; the slot's item (+6; +8 into +0x4C) given (export 43) and kept at +0x4A, else the one
  * the row names there. A guest (code 91) is character byte 12; with slot flag 0x100 it keeps its place (skipped with
- * no HP). Placed: the cell, +0x7D 0, the facing, +0x97 slot byte 17 (+0x96 1 when 0; 9 for code 95), stats from base
+ * no HP). Placed: the cell, +0x7D 0, the facing, +0x97 slot byte 17 (+0x96 1 when 0, not for a guest in an S1 battle with
+ * OPT_SCENARIO_BANKS; 9 for code 95), stats from base
  * unless slot flag 0x1000. Then +0x47 0, +0x98 the table (+0x80 for arrival kinds above 1: not on the field yet),
  * +0x99 1, the AI word, the AI counter and the rest as export 10. Code 95 whose param flag is set is taken off again.
  * The next id advances per monster; past 0xBB the deployment stops */
@@ -4998,7 +4999,15 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
             r[0x7D] = 0;
             *(u16 *)(r + 0x80) = (sl[16] >> 5) * 0x2000;
             r[0x97] = sl[17];
-            if (!sl[17]) r[0x96] = 1;
+            /* OPT_SCENARIO_BANKS (21 Dec 2026, jul1; the owner's R8 report: Julian under the AI in S1's battle 7 after his join):
+             * in an S1 battle a guest character (code 91) keeps its AI flag. S1's own X012 places a guest without it (S1 X012
+             * 0x06074EE2-0x06074F3E: cell, facing and side only; its +0x96 = 1 for side 0, 0x06074C48, is on the monster path
+             * alone), and S1's scenes set and clear the flag themselves (X1BTL111 Kahn, X1BTL102 Hayward, X1BTL106 Irene, X1BTL123
+             * Murasame). S1's battle 7 joins Julian in its pre-fight scene (slot 4, before this deployment) with the flag cleared:
+             * S3's rule gave it back here, and as nothing reads it off again until the battle's end, he stayed the AI's; S1's
+             * battle 11 likewise for him (slot 29). S2's and S3's X012 set it for guests too (S2 X012 0x0607518C), so only S1's
+             * battles take the exception */
+            if (!sl[17] && !(BANK_BATTLE_S1 && *(s16 *)sl == 91)) r[0x96] = 1;
             if (*(s16 *)sl == 95) r[0x97] = 9;
             if (!(*(s16 *)(sl + 48) & 0x1000)) x012_stats_from_base(r);
         }
