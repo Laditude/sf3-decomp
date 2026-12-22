@@ -49,12 +49,18 @@ and turn order of that frame; when the battle comes back and its record is appli
 battle's row), every present unit's 41 kept record bytes, the round and the turn order are compared with those of the cut
 (a table in the report). A skip to message 0x7FFF is an unseen run to a code point (a cut's out half, or a cut-in that its
 scene ends itself): logged, not checked against `first`. --split-aids (SYNTHETIC, like the forced wins) moves the
-waterfall's battles to their cut points when the AI-led force has not got there: S1 battle B15 (bank 1 row 20) before
-SYNC_CUT_S1_FLANKED, unit 0 (Synbios) set on cell (18, 19) in region 3 (its ambush's arrival test, X1BTL115 hook 22);
-before SYNC_CUT_S1_BRIDGE flag 0x282 (a force member on the middle of the bridge, which slot 8 sets); S2 battle B10 (bank
-2 row 16) before SYNC_CUT_S2_PARTC flags 0x213 (region 3: part B) and, after part B, 0x217 (region 7: part C, a round
-later); each --aid-after frames into the battle (default 1,500), again every 3,000; no forced win in these battles
-before their cut.
+waterfall's battles to their scenes when the AI-led force has not got there (22 Dec 2026, wfp1: by the battle's own flags,
+not by the due cut, so the whole battles of an old save's path get them too): S1 battle B15 (bank 1 row 20) before its
+ambush (flag 0x280 clear), unit 0 (Synbios) set on cell (18, 19) in region 3 (its arrival test, X1BTL115 hook 22); before
+its bridge scene (0x281 clear) flag 0x282 (a force member on the middle of the bridge, which slot 8 sets); S2 battle B10
+(bank 2 row 16) before part C (0x856 clear) flags 0x213 (region 3: part B) and, after part B, 0x217 (region 7: part C, a
+round later); each --aid-after frames into the battle (default 1,500), again every 3,000; no forced win in these battles
+before their scenes have played.
+
+(22 Dec 2026, wfp1) The waterfall's ends (the table's `ends`, out of the chain like the retry: E1 B10 won first, E1' B15
+won first, one done bit; E2' B10 won after B15): a new done bit that is an end armed for the bank that played is checked as
+that end's switch and leaves the next one of the chain as it was; the guide's due switch is the armed end of the playing
+bank when there is one (after W4 the bank that is not the chain's next one plays its battle to its end).
 
 (27 Nov 2026, sync5) The waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"): a switch armed early (the table's
 `armed_with`: S1 97 -> 128 after battle B15 won before its ambush) is taken as the switch that fired when it comes before
@@ -95,7 +101,8 @@ SPLIT_HOME, SPLIT_TMP2, SPLIT_ARM = 0x060C6D4C, 0x06001000, 0x060C738C   # split
 SPLIT_D = [0x01, 0x45, 0x47, 0x74, 0x75, 0x76, 0x77, 0x7C, 0x7D, 0x7E, 0x80, 0x81, 0x82, 0x83, 0x84, 0x96, 0x97, 0x98, 0x99,
            0x9A] + list(range(0x9B, 0xB0))                   # splitbtl.c SPLIT_D: the 41 record bytes a record keeps
 # --split-aids (SYNTHETIC): (bank, battle row, the cut its switch makes) -> what moves the battle to the cut
-SPLIT_AIDS = {(1, 20, 'S1_FLANKED'): 'cell', (1, 20, 'S1_BRIDGE'): 0x282, (2, 16, 'S2_PARTC'): 'parts'}
+# (22 Dec 2026, wfp1) by the battle's own flags: (bank, battle row) -> [(the flag that says it is done, the aid)]
+SPLIT_AIDS = {(1, 20): [(0x280, 'cell'), (0x281, 0x282)], (2, 16): [(0x856, 'parts')]}
 # (15 Dec 2026, r6sync) the --event steps a run takes when it is given none (--no-default-events: none). A line cut switch is
 # made by the leaving scene's own code at its cut line, inside the scene's own event: the guide's forced move out of that
 # scene skips the event, and the cut's checks fail by construction (S1_MEETING, switch 2: next line 0x9b0, mark 0, flag 0x432
@@ -308,6 +315,7 @@ def main():
     table = json.load(open(a.table, encoding='utf-8'))
     sws = table['switches']
     retry = (table.get('retry') or [None])[0]                # (27 Nov 2026) the waterfall's retry switch (out of the chain)
+    ends = table.get('ends', [])                             # (22 Dec 2026, wfp1) the waterfall's ends (out of the chain)
     force_win = {tuple(int(x) for x in v.split(':')) for v in a.force_win}
     force_loss = {tuple(int(x) for x in v.split(':')[:2]): 1 for v in a.force_loss}
     loss_after = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) if v.count(':') > 1 else 600
@@ -782,10 +790,16 @@ def main():
             applied[0] = (bid, f)
 
     def aid_due():
-        """--split-aids: the aid for this battle row and the due switch's cut, or None"""
-        if not a.split_aids or done >= len(sws): return None
-        cut = (sws[done].get('cut') or {}).get('name')
-        return SPLIT_AIDS.get((prev.bank, scene()[0], cut)), cut
+        """--split-aids: the aid for this battle row (its first scene not played yet, by its flag) and what it is for, or None"""
+        if not a.split_aids: return None
+        fl_ = lambda x: h.read(FLAGS + (x >> 3), 1)[0] >> (x & 7) & 1
+        for flag_, aid_ in SPLIT_AIDS.get((prev.bank, scene()[0]), []):
+            if not fl_(flag_): return aid_, f'flag {flag_:#x}'
+        return None
+
+    def end_armed(bank, d):
+        """the waterfall's end armed in that bank with these done bits (its arming bit set, its own not), or None"""
+        return next((e for e in ends if e['bank_out'] == bank and (e['after'] - 1) in d and e['seq'] not in d), None)
     aid_at = [None]
     first_line, firsts = [None, None, None], []              # the switch whose first line is awaited, the counter, its frame
     kill_first = {}                                          # --kill-first: battle row -> unit ids its first forced win drops
@@ -932,6 +946,10 @@ def main():
                 elif alt is not None and alt is retry:
                     say(f'  frame {f}: the retry switch fired ({retry["out"]} {retry["from"]} -> {retry["to"]})')
                     sw = dict(retry, key='retry')
+                elif end_armed(prev.bank, prev.done) and new[0] == end_armed(prev.bank, prev.done)['seq']:
+                    e_ = end_armed(prev.bank, prev.done)
+                    say(f'  frame {f}: the end {e_["name"]} fired ({e_["out"]} {e_["from"]} -> {e_["to"]}, into {e_["into"]})')
+                    sw = dict(e_, key='end')
             if sw is None:
                 stop = f'a done bit past the table ({snap.done})'; break
             # the scene request goes on after the done bit is set (a first entry loads the bank's X033: 1ST's load-now
@@ -948,7 +966,9 @@ def main():
             checks = check_switch(sw, before, after)
             report.append((sw, f, how_sw, checks))
             bad = [x for x in checks if not x[1]]
-            say(f'== {"switch " + str(k + 1) if sw.get("key") != "retry" else "the retry switch"}/{len(sws)} ({sw["out"]} '
+            nm_ = 'the retry switch' if sw.get('key') == 'retry' else f'the end {sw["name"]}' if sw.get('key') == 'end' \
+                else 'switch ' + str(k + 1)
+            say(f'== {nm_}/{len(sws)} ({sw["out"]} '
                 f'{sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
                 f'{how_sw}: ' + ('all checks ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad)))
             if bad and first_fail[0] is None: first_fail[0] = f'switch {k + 1}: ' + bad[0][0]
@@ -960,10 +980,11 @@ def main():
                 say(f'# note: {note}')
                 if first_fail[0].startswith(f'switch {k + 1}: '): first_fail[0] += f' ({note})'
             # (27 Nov 2026) the fallback: the chain goes on after it; the retry switch: the group's first is still the next
-            if sw.get('key') != 'retry': done = k + 1
+            if sw.get('key') not in ('retry', 'end'): done = k + 1
             last_switch_f = f
-            first_line[:] = [k + 1, h.r32(MSG), f]
-            tag = f'{k + 1:02d}' if sw.get('key') != 'retry' else f'retry_{f}'
+            first_line[:] = [k + 1 if sw.get('key') != 'end' else sw['name'], h.r32(MSG), f]
+            tag = f'{k + 1:02d}' if sw.get('key') not in ('retry', 'end') else f'retry_{f}' if sw.get('key') == 'retry' \
+                else 'end_' + sw['name'].replace("'", 'p')
             if a.states: h.save_state(os.path.join(states, f'switch_{tag}.state'))
             try: h.screenshot(os.path.join(a.out, f'switch_{tag}.png'))
             except Exception: pass
@@ -1023,7 +1044,7 @@ def main():
         if ad and ad[0] is not None and f - b_start >= a.aid_after and (f - b_start - a.aid_after) % 3000 == 0:
             fl_ = lambda x: h.read(FLAGS + (x >> 3), 1)[0] >> (x & 7) & 1
             setf = lambda x: h.write(FLAGS + (x >> 3), bytes([h.read(FLAGS + (x >> 3), 1)[0] | 1 << (x & 7)]))
-            if ad[0] == 'cell' and not fl_(0x280):
+            if ad[0] == 'cell':
                 h.write(CHARS + 0x7C, b'\x12'); h.write(CHARS + 0x7E, b'\x13')
                 say(f'  frame {f}: unit 0 set on cell (18, 19), region 3 (--split-aids, SYNTHETIC: before {ad[1]})')
             elif ad[0] == 'parts' and fl_(0x854) and not fl_(0x855) and not fl_(0x213):
@@ -1089,6 +1110,7 @@ def main():
         if not control and not stuck and not long_battle: continue
         # the guide: the next switch's stretch, scene and move
         due = sws[done] if done < len(sws) else None
+        due = end_armed(snap.bank, snap.done) or due         # (22 Dec 2026, wfp1) the playing bank's armed end first
         if due is None: continue                             # past the last switch: S3 plays on
         if due['bank_out'] != snap.bank:
             stop = f'switch {done + 1} is due in bank {due["bank_out"]}, but bank {snap.bank} plays'; break

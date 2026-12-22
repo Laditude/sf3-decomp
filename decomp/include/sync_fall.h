@@ -4,7 +4,7 @@
  * X1BTL210's for B10) calls sync_fall_retry when its battle had come back from its record (a switch of the group done that
  * only a continuation follows), and the waterfall then plays again from its first cut, as the first time:
  * - the group's switches (sync_cuts.h SYNC_FALL_FIRST..LAST, from the table) not done: switch FIRST is the next again (S1's
- *   cut at "flanked", armed when B15 reaches its ambush);
+ *   move into battle B15, W1, in the owner's order of 22 Dec 2026), and the ends' bits (SYNC_FALL_END1, END2);
  * - both records and the arming byte cleared (split.h): every battle of the group starts fresh, with its intro;
  * - S2's resume point back at the group's first entry into S2 (102.1, part A; it is there already unless B10 was won);
  * - the cut mark set to the first cut's (SYNC_FALL_FIRST + 1): S2's scene 102 (X1EV210's dispatcher) clears part A-C's
@@ -50,6 +50,10 @@ static inline __attribute__((always_inline)) void sync_fall_retry(u32 other)
         BANK_CUT_MARK = SYNC_FALL_FIRST + 1;
         BANK_RESUME16(BANK_S2, 0) = SYNC_FALL_S2_SCENE + 1;
         BANK_RESUME16(BANK_S2, 1) = SYNC_FALL_S2_ENTRY;
+#ifdef SYNC_FALL_END1
+        BANK_DONE_CLR(SYNC_FALL_END1);              /* (22 Dec 2026, wfp1) the ends' bits too (out of the chain) */
+        BANK_DONE_CLR(SYNC_FALL_END2);
+#endif
     }
     SPLIT_REC[0] = 0;
     SPLIT_TMP[0] = 0;

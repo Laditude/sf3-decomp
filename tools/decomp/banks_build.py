@@ -3938,6 +3938,8 @@ def sync_table():
     if j.get('format') != 1: sys.exit(f'{SYNC_TABLE}: not format 1')
     if len(j['switches']) > 128: sys.exit(f'{SYNC_TABLE}: {len(j["switches"])} switches, more than the layer\'s 128 done bits')
     if any(r['after'] > 128 for r in j.get('retry', [])): sys.exit(f'{SYNC_TABLE}: a retry switch past the layer\'s 128 done bits')
+    # (22 Dec 2026, wfp1) the waterfall's ends (out of the chain, as the retry: done bit seq, armed by the bit after - 1)
+    if any(r['after'] > 128 or r['seq'] >= 128 for r in j.get('ends', [])): sys.exit(f'{SYNC_TABLE}: an end past the layer\'s 128 done bits')
     return j
 
 
@@ -3952,7 +3954,8 @@ def sync_blocks(bank):
     j = sync_table()
     tr = b''
     # (27 Nov 2026) the retry switches after the chain's (out of it: done bit seq, armed by the bit after - 1 a scene sets)
-    for s in j['switches'] + j.get('retry', []):
+    # (22 Dec 2026, wfp1) and the waterfall's ends (E1 / E1' share one done bit: the first that fires disarms the other)
+    for s in j['switches'] + j.get('retry', []) + j.get('ends', []):
         if s['bank_out'] != bank: continue
         new = s['target'] == 'new game'
         # (26 Nov 2026, phase 2) target "scene": that scene and entry, not the bank's resume point (a line cut's other half)

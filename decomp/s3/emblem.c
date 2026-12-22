@@ -472,6 +472,10 @@ static void card_start(const EmblemTable *t, u32 n)
  * before chapter 4's end, S2 102 (part D's cut) -> S1 97, whose switch emblem is not shown */
 #define EMB_DONE(p, k)      ((p)[((k) >> 3) - (SYNC_CHAPTER_PEND >> 3)] & (1 << ((k) & 7)))
 #define EMB_FALL_VISIT      SYNC_CUT_S2_PARTD
+/* (22 Dec 2026, wfp1: the owner's new order, WO2 "A)") the waterfall's switches after its first (W1, S1 into battle B15, its
+ * emblem shown): from W2 (S2 part A's cut, SYNC_CUT_S2_PARTA) through the ends and the switch into S2 after S1's scene 97
+ * (switch 28), no emblem; from part D on as before (EMB_FALL_VISIT, then the emblem into S2 after the chapter 4 end) */
+#define EMB_FALL_QUIET      SYNC_CUT_S2_PARTA
 _Static_assert(EMB_FALL_VISIT + 1 == SYNC_CHAPTER_END_4, "the waterfall's S1 visit is the switch just before chapter 4's end");
 
 /* the entry (X002, sync_emblem.h EMBLEM_ENTRY): pend 0: a = the bank switched to, its emblem; else the Synchronology's screens
@@ -502,7 +506,8 @@ void emb_main(u32 a, u32 news, volatile u8 *pend)
      * and out, so the screens go straight from S2 to the Chapter 4 End card) no emblem for the move the switch just before
      * chapter 4's end made (EMB_FALL_VISIT, switch 29, S2 102 -> S1 97: its done bit set, chapter 4's end's not yet). The
      * visit itself and the flags it sets are as before, and so is the emblem into S2 after the chapter 4 end */
-    if ((a & EMB_SYNC_EMBLEM) && !(EMB_DONE(pend, EMB_FALL_VISIT) && !EMB_DONE(pend, SYNC_CHAPTER_END_4)))
+    if ((a & EMB_SYNC_EMBLEM) && !((EMB_DONE(pend, EMB_FALL_QUIET) || EMB_DONE(pend, EMB_FALL_VISIT))
+                                   && !EMB_DONE(pend, SYNC_CHAPTER_END_4)))
         emblem(t, a & EMB_SYNC_BANK);
     if (a & EMB_SYNC_FIRST) card_start(t, 1);
     for (n = 2, m = 1; n <= EMB_CHAPTERS; n++, m <<= 1)

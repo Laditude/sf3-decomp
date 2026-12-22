@@ -44,13 +44,14 @@ ORIG(0x0605E2A0) undefined4 f_0605E2A0(void)
 }
 
 /* slot 10, the battle lost (X007 at a result 2; the original's does nothing). (BANK_SYNC, 27 Nov 2026: the waterfall's
- * retry, sync_fall.h) battle B15 lost after it came back from its record (switch 25 done, the first continuation; the
- * battle is won before switch 28): the whole waterfall again from the first cut (the user, round 45 "b)"), Medion's force
- * (2), waiting at its cut, healed; S1 then goes its own way back to the battle (its defeat exit, Vagabond 98.6). (28 Nov
- * 2026) Lost in its third part (battle B10 won, switch 27 done): B10 stays won, B15 alone again, whole (round 48 WF4) */
+ * retry, sync_fall.h) battle B15 lost after it came back from its record: the whole waterfall again from the first switch
+ * (the user, round 45 "b)"), Medion's force (2) healed; S1 then goes its own way back to the battle (its defeat exit,
+ * Vagabond 98.6). (28 Nov 2026) Lost after battle B10 was won first (the end E1's bit, SYNC_FALL_WON): B10 stays won, B15
+ * alone again, whole (round 48 WF4). (22 Dec 2026, wfp1: the owner's new order) B15 comes back from its record at switch
+ * W4 (SYNC_FALL_BOTH); lost before its ambush (W3 not done) it is the game's own defeat, W1 and W2 staying done (WO5r "A)") */
 ORIG(0x0605E344) undefined4 f_0605E344(void)
 {
-  if (bank_done(SYNC_CUT_S2_PARTC)) sync_fall_retry(2);
+  if (bank_done(SYNC_FALL_BOTH)) sync_fall_retry(2);
   return 0;
 }
 
@@ -387,6 +388,8 @@ ORIG(0x0605F560) undefined4 f_0605F560(short param_1,int param_2,int param_3,und
 undefined4 f_0605E3B4(int param_1);
 void f_0605E7D4(void);
 void f_0605ED78(void);
+undefined4 f_0605E2C8(int param_1);
+undefined4 f_0605E3B0(void);
 
 ORIG(0x0605E3B4) undefined4 f_0605E3B4(int param_1)
 {
@@ -400,6 +403,10 @@ ORIG(0x0605E3B4) undefined4 f_0605E3B4(int param_1)
       f_0605E7D4();
       x002_flag_set(0x280);
       uVar2 = 1;
+      /* (BANK_SYNC, wfp1) the ambush cut after Edmund's 0x872 (W3): the arrived units appear at their cells (X007's spawn,
+       * the screen black) instead of walking there, and the battle ends (61) and waits in its record; their walk comes
+       * after the tail, at the resume (f_0605E2C8) */
+      if (bank_cut_due(SYNC_CUT_S1_EDMUND)) uVar2 = 0;
     }
   }
   else {
@@ -414,9 +421,121 @@ ORIG(0x0605E3B4) undefined4 f_0605E3B4(int param_1)
  * X5B210EV 0x8F6 with flag 0x42A, 0x8F8 without. The build step (tools/text/leaders_speak.py, data/text/leaders_speak.csv)
  * puts S2's Yes line at 0x9A4 and appends its No line to the bank at LS_NO_MSG (the bank's next id), which a No shows */
 #define LS_NO_MSG 0x9ee
-/* (BANK_SYNC, the Synchronology's phase 3) the ambush's tail running unseen after the cut at "flanked" (X022's skip to
- * 0x7FFF, set by the cut below) */
-#define SYNC_TAIL_QUIET (BANK_SYNC && BANK_SKIP_MSG == 0x7FFF)
+/* (BANK_SYNC, the Synchronology, 22 Dec 2026, wfp1: the owner's new order, the spec's step 8) the ambush's tail, from
+ * Dantares's 0x873 "The gods! We've been flanked!" (C 0x9A8) to Benetram's 0x881 (C 0x9B6): Medion's arrival from S1's
+ * side, Edmund's men 0x94-0x98 walking in (their scripts place them), the arrival's music (0x17), the places written back
+ * (X022 export 96), sound 0xF0, the scene music, the cutscene's end. In the ambush (f_0605E7D4) as the original has it;
+ * in the Synchronology's build its own function (slot 6's, f_0605E2C8), played there too at battle B15's resume after
+ * switch W4 */
+static inline __attribute__((always_inline)) void ambush_tail(void)
+{
+  int iVar2;
+  dword dVar3;
+  int iVar4;
+  int a3;
+  dword dVar5;
+  int a1 = 0x80;
+  int iVar6;
+
+  x012_e19(1,0x80);
+  x012_unit_has_held_triggers(0, 0x2);
+  x012_unit_slot_param(0, -0x8000);
+  dVar3 = 0xb00000;
+  iVar6 = 1;
+  iVar2 = -1;
+  x012_ai_return_home_ex(0x1500000,-1,0xb00000,1);
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x9000;
+  x012_occ_clear();
+  x012_cost_fill(0x3c);
+  x012_e19(0x80,0x80);
+  x012_e19(0x99,0x80);
+  dVar5 = 0x20000;
+  x012_unit_path_to_partial(0x94,0x40000,0x20000);
+  x012_unit_path_to_partial(0x95,0x40000,0x20000);
+  x012_unit_path_to_partial(0x96,0x40000,0x20000);
+  x012_unit_path_to_partial(0x97,0x40000,0x20000);
+  x012_unit_path_to_partial(0x98,0x40000,0x20000);
+  dVar3 = 0x6061488;
+  x012_path_dirs(0x94,0x6061488);
+  x012_cost_fill(0xf);
+  dVar3 = 0x60614cc;
+  x012_path_dirs(0x95,0x60614cc);
+  x012_cost_fill(0xf);
+  dVar3 = 0x60614f4;
+  x012_path_dirs(0x96,0x60614f4);
+  x012_cost_fill(0xf);
+  dVar3 = 0x606151c;
+  x012_path_dirs(0x97,0x606151c);
+  x012_cost_fill(0xf);
+  dVar3 = 0x6061544;
+  x012_path_dirs(0x98,0x6061544);
+  x012_ai_return_home(0x98);
+  x012_unit_slot_param(0x94, 0x2000);
+  x012_unit_slot_param(0x95,0x2000);
+  x012_unit_slot_param(0x96,0x2000);
+  x012_unit_slot_param(0x97,0x2000);
+  x012_unit_slot_param(0x98,0x2000);
+  x012_e19(0x80,0x80);
+  dVar3 = 0x2600000;
+  a3 = 1;
+  iVar2 = -1;
+  x012_ai_return_home_ex(0x4700000,-1,0x2600000,1);
+  x012_occ_clear();
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x3000;
+  x012_occ_clear();
+  x012_cost_fill(0x3c);
+  x012_monster(0x80,0x99);
+  x012_e19(0x99,0x80);
+  s1st_sound_cmd(0x17);
+  s1st_sound_pump();
+  s1st_load_wait();
+  x012_e19(0x814,0x80);
+  x012_unit_has_held_triggers(0x80, 0x2);
+  x012_unit_set_trigger_mask(0x99,0x98);
+  x012_unit_set_trigger_mask(0x80,0x98);
+  x012_e19(0x80,0x80);
+  x012_e19(0x814,0x80);
+  x012_unit_has_held_triggers(0x99, 0x2);
+  x012_e19(0x8c7,0x80);
+  x012_unit_has_held_triggers(0x80, 0x2);
+  x012_e19(0x80,0x80);
+  iVar2 = a1;
+  x012_e19(0x815,0x80);
+  iVar2 = x012_unit_path_to(0x80);
+  iVar4 = 0x290;
+  iVar6 = 0x470;
+  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
+  ((s32 (*)())f_0605E258)(0x80, 0x470, 0x290);
+  x012_cost_fill(1);
+  iVar2 = x012_unit_path_to(0x80);
+  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 1;
+  x012_unit_has_held_triggers(0x80, 0x2);
+  iVar2 = a1;
+  x012_e19(0x80,0x80);
+  iVar2 = x012_unit_path_to(0x99);
+  iVar4 = 0x230;
+  iVar6 = 0x4b0;
+  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
+  ((s32 (*)())f_0605E258)(0x99, 0x4b0, 0x230);
+  x012_cost_fill(1);
+  iVar2 = x012_unit_path_to(0x99);
+  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 1;
+  x012_unit_has_held_triggers(0x99, 0x2);
+  x012_e19(0x99,0x80);
+  x012_e19(0x814,0x80);
+  x012_e19(0x3c,0x80);
+  FUN_06070480(0x80);
+  FUN_06070480(0x99);
+  FUN_06070480(0x94);
+  FUN_06070480(0x95);
+  FUN_06070480(0x96);
+  FUN_06070480(0x97);
+  FUN_06070480(0x98);
+  s1st_sound_cmd(0xf0);
+  x012_cost_fill(0x1e);
+  x002_play_scene_music();
+  x002_cutscene_end();
+}
 
 ORIG(0x0605E7D4) void f_0605E7D4(void)
 {
@@ -520,122 +639,97 @@ ORIG(0x0605E7D4) void f_0605E7D4(void)
   (*(volatile u32 *)0x06023B04) = 0x9a7;
   a1 = 0x80;
   x012_e19(0x99,0x80);
-  x012_e19(1,0x80);
-  /* (BANK_SYNC, the Synchronology's waterfall, phase 3: transitions_flow_2026-11-22 1, docs/SYNC_BATTLES.md "Phase 3")
-   * Synbios's side stops after Dantares's 0x873 "The gods! We've been flanked!" (C 0x9A8): a fade out; the rest of the
-   * ambush (Medion's arrival from Synbios's side, 0x874-0x881: dropped, the user 18 Nov) runs unseen (X022's skip to a
-   * message never reached, the display off), so its positions written back (X022 export 96) and the flag 0x280 its caller
-   * sets come about; the record armed: X007 ends the battle after this hook (61) and keeps it; the move only names the
-   * switch (S1 comes back to this battle, BANK_TR_HOLD) */
-  if (bank_cut_next(SYNC_CUT_S1_FLANKED)) {
+  /* (BANK_SYNC, 22 Dec 2026, wfp1: the owner's new order, W3: the spec's step 4; answers_123.md) Synbios's side stops after
+   * Edmund's 0x872 "If you won't listen to reason, you leave me no choice. To arms, my men! Advance on the enemy!" (C
+   * 0x9A7), before Dantares's 0x873: a fade to black, Garzel's and Edmund's places written back (X022 export 96: the rest
+   * of the scene's write-backs are the tail's), the record armed (X007 ends the battle after slot 17, 61, and keeps it),
+   * the mark (the tail due at the resume, f_0605E2C8; S2's part A knows its second visit by it) and the move (S1 comes
+   * back to this battle, BANK_TR_HOLD 20.1). Nothing runs unseen: the tail waits for switch W4 */
+#if BANK_SYNC
+  if (bank_cut_out(SYNC_CUT_S1_EDMUND)) {
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
+    FUN_06070480(0x80);
+    FUN_06070480(0x99);
     split_arm();
     bank_cut_move(255, 1);
-    bank_ff_start(0x7FFF);
+    x002_cutscene_end();
+    return;
   }
-  x012_unit_has_held_triggers(0, 0x2);
-  x012_unit_slot_param(0, -0x8000);
-  dVar3 = 0xb00000;
-  iVar6 = 1;
-  iVar2 = -1;
-  x012_ai_return_home_ex(0x1500000,-1,0xb00000,1);
-  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x9000;
-  x012_occ_clear();
-  x012_cost_fill(0x3c);
-  x012_e19(0x80,0x80);
-  x012_e19(0x99,0x80);
-  dVar5 = 0x20000;
-  x012_unit_path_to_partial(0x94,0x40000,0x20000);
-  x012_unit_path_to_partial(0x95,0x40000,0x20000);
-  x012_unit_path_to_partial(0x96,0x40000,0x20000);
-  x012_unit_path_to_partial(0x97,0x40000,0x20000);
-  x012_unit_path_to_partial(0x98,0x40000,0x20000);
-  dVar3 = 0x6061488;
-  x012_path_dirs(0x94,0x6061488);
-  x012_cost_fill(0xf);
-  dVar3 = 0x60614cc;
-  x012_path_dirs(0x95,0x60614cc);
-  x012_cost_fill(0xf);
-  dVar3 = 0x60614f4;
-  x012_path_dirs(0x96,0x60614f4);
-  x012_cost_fill(0xf);
-  dVar3 = 0x606151c;
-  x012_path_dirs(0x97,0x606151c);
-  x012_cost_fill(0xf);
-  dVar3 = 0x6061544;
-  x012_path_dirs(0x98,0x6061544);
-  x012_ai_return_home(0x98);
-  x012_unit_slot_param(0x94, 0x2000);
-  x012_unit_slot_param(0x95,0x2000);
-  x012_unit_slot_param(0x96,0x2000);
-  x012_unit_slot_param(0x97,0x2000);
-  x012_unit_slot_param(0x98,0x2000);
-  x012_e19(0x80,0x80);
-  dVar3 = 0x2600000;
-  a3 = 1;
-  iVar2 = -1;
-  x012_ai_return_home_ex(0x4700000,-1,0x2600000,1);
-  x012_occ_clear();
-  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x3000;
-  x012_occ_clear();
-  x012_cost_fill(0x3c);
-  x012_monster(0x80,0x99);
-  x012_e19(0x99,0x80);
-  /* (BANK_SYNC, phase 3) after the cut (the user, 20 Nov: "Music and sound change should also be cut if they're after
-   * the specified line"): the unseen tail's music requests left out (SYNC_TAIL_QUIET) */
-  if (!SYNC_TAIL_QUIET) {
-    s1st_sound_cmd(0x17);
-    s1st_sound_pump();
-  }
-  s1st_load_wait();
-  x012_e19(0x814,0x80);
-  x012_unit_has_held_triggers(0x80, 0x2);
-  x012_unit_set_trigger_mask(0x99,0x98);
-  x012_unit_set_trigger_mask(0x80,0x98);
-  x012_e19(0x80,0x80);
-  x012_e19(0x814,0x80);
-  x012_unit_has_held_triggers(0x99, 0x2);
-  x012_e19(0x8c7,0x80);
-  x012_unit_has_held_triggers(0x80, 0x2);
-  x012_e19(0x80,0x80);
-  iVar2 = a1;
-  x012_e19(0x815,0x80);
-  iVar2 = x012_unit_path_to(0x80);
-  iVar4 = 0x290;
-  iVar6 = 0x470;
-  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
-  ((s32 (*)())f_0605E258)(0x80, 0x470, 0x290);
-  x012_cost_fill(1);
-  iVar2 = x012_unit_path_to(0x80);
-  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 1;
-  x012_unit_has_held_triggers(0x80, 0x2);
-  iVar2 = a1;
-  x012_e19(0x80,0x80);
-  iVar2 = x012_unit_path_to(0x99);
-  iVar4 = 0x230;
-  iVar6 = 0x4b0;
-  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
-  ((s32 (*)())f_0605E258)(0x99, 0x4b0, 0x230);
-  x012_cost_fill(1);
-  iVar2 = x012_unit_path_to(0x99);
-  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 1;
-  x012_unit_has_held_triggers(0x99, 0x2);
-  x012_e19(0x99,0x80);
-  x012_e19(0x814,0x80);
-  x012_e19(0x3c,0x80);
-  FUN_06070480(0x80);
-  FUN_06070480(0x99);
-  FUN_06070480(0x94);
-  FUN_06070480(0x95);
-  FUN_06070480(0x96);
-  FUN_06070480(0x97);
-  FUN_06070480(0x98);
-  if (!SYNC_TAIL_QUIET) s1st_sound_cmd(0xf0);
-  x012_cost_fill(0x1e);
-  if (!SYNC_TAIL_QUIET) x002_play_scene_music();
-  x002_cutscene_end();
+  f_0605E2C8(-1);                                  /* the tail (its own function in the Synchronology's build) */
+#else
+  ambush_tail();
+#endif
   return;
+}
+
+/* slot 6, before a unit's turn (X007: on a fresh start, or once under flag 0x147; the original's does nothing). (BANK_SYNC,
+ * 22 Dec 2026, wfp1: the owner's new order, the spec's step 8) the ambush's tail (ambush_tail): param_1 -1 from the ambush
+ * itself; at battle B15's resume after switch W4 (the mark of SYNC_CUT_S1_EDMUND, taken here; flag 0x147 from slot 16),
+ * before the turn of the unit that was waiting when the reinforcements arrived: a cutscene with the camera and the music as
+ * the ambush left them at its cut (its last camera move and turn; song 0x13, which played from Dantares's first line),
+ * the tail, then the arrived units 0x94-0x99 walk to their cells as X007 walks them after slot 17 (x007_units_walk_home:
+ * X005 script 0x0605D6B0, X007's data, and the move to the cell's centre, each waited for) */
+#if BANK_SYNC
+#define X007_WALK_HOME_SCRIPT 0x0605D6B0
+#define x007_unit_obj ((s32 (*)())0x0605450C)      /* X007 export 1 */
+#endif
+ORIG(0x0605E2C8) undefined4 f_0605E2C8(int param_1)
+{
+#if BANK_SYNC
+  int i;
+  int o;
+  u8 *r;
+  if (param_1 >= 0) {
+    if (!bank_cut_in(SYNC_CUT_S1_EDMUND)) return 0;
+    x002_cutscene_begin();
+    x012_ai_return_home_ex(0x4700000,-1,0x2600000,1);
+    *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x3000;
+    x012_occ_clear();
+    s1st_sound_cmd(0xf0);
+    s1st_sound_cmd(0x13);
+    (*(volatile u32 *)0x06023B04) = 0x9a8;
+  }
+  ambush_tail();
+  if (param_1 >= 0) {
+    for (i = 0x94; i <= 0x99; i++) {
+      o = x007_unit_obj(i);
+      if (!o) continue;
+      r = (u8 *)x002_get_unit_record(i);
+      x005_obj_set_script(o, X007_WALK_HOME_SCRIPT);
+      x005_obj_move_to(o, r[0x7C] * 0x200000 + 0x100000, 0, r[0x7E] * 0x200000 + 0x100000);
+    }
+    for (i = 0x94; i <= 0x99; i++) {
+      o = x007_unit_obj(i);
+      if (o) x005_obj_wait_move(o);
+    }
+  }
+#endif
+  return 0;
+}
+
+/* slot 16, the map set up again (X007's x007_map_return and export 17, after the units' objects; the original's does
+ * nothing). (BANK_SYNC, wfp1) at battle B15's resume after W4 (its record applied: flag 0x109; the tail due): Edmund's men
+ * 0x94-0x98 out of sight as X007 had them when the reinforcements arrived (x007_units_hidden: x, z and the move target's
+ * 0x80000000; the tail's scripts place them), and flag 0x147, so slot 6 runs before the waiting unit's turn */
+ORIG(0x0605E3B0) undefined4 f_0605E3B0(void)
+{
+#if BANK_SYNC
+  int i;
+  int o;
+  if (bank_cut_due(SYNC_CUT_S1_EDMUND) && x002_flag_test(0x109)) {
+    for (i = 0x94; i <= 0x98; i++) {
+      o = x007_unit_obj(i);
+      if (!o) continue;
+      *(u32 *)(o + 12) = 0x80000000;
+      *(u32 *)(o + 20) = 0x80000000;
+      *(u32 *)(o + 60) = 0x80000000;
+      *(u32 *)(o + 68) = 0x80000000;
+    }
+    x002_flag_set(0x147);
+  }
+#endif
+  return 0;
 }
 
 ORIG(0x0605ED78) void f_0605ED78(void)
@@ -795,7 +889,6 @@ ORIG(0x0605E2D0) undefined4 f_0605E2D0(int param_1)
 {
   /* funcdiff: --stub 0605ED78=0,0605F6AC=0 */  /* the two child cutscenes stubbed; their calls are compared, only they do not run */
   int iVar1;
-  int cut = 0;
   
   iVar1 = f_0605E3F8(param_1);
   if (iVar1 != 0) {
@@ -806,19 +899,8 @@ ORIG(0x0605E2D0) undefined4 f_0605E2D0(int param_1)
      (iVar1 = x002_flag_test(0x282), iVar1 != 0)) {
     f_0605ED78();
     x002_flag_set(0x281);
-    cut = bank_cut_next(SYNC_CUT_S1_BRIDGE);
   }
   f_0605F6AC();
-  /* (BANK_SYNC, the waterfall, phase 3: transitions_flow_2026-11-22 9) the bridge scene (to Garzel's 0x88A "One problem
-   * down...") has gone back into the battle (the user, 19 Nov): a fade out, the record armed, the battle ended (61)
-   * and kept; S1 comes back to it (BANK_TR_HOLD) */
-  if (cut) {
-    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
-    s1st_fade_wait();
-    split_arm();
-    bank_cut_move(255, 1);
-    return 0x3d;
-  }
   return 0;
 }
 

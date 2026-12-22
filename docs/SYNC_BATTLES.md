@@ -587,6 +587,10 @@ Proof (27 Nov 2026, sync_run on the branch's all-in-one, the nightly's SYNC_EVEN
 
 ## Phase 3: the waterfall's split battles (27 Nov 2026; built and proven; the follow-up of the same day, sync5, below)
 
+(22 Dec 2026) The owner's new order of the waterfall replaces switches 24-27 and the cuts below (S1_FLANKED, S2_PARTC, S1_BRIDGE):
+"The waterfall in the owner's order (22 Dec 2026)" at the end of this section. The record, X039's code and X007's hooks are as
+described here.
+
 The user's plan ("Battle 2, the waterfall" above; `transitions_flow_2026-11-22.md` "The waterfall" steps 1-17) needs both
 battles held, one at a time and once both at once, across bank switches. Phase 1 had made the waterfall one switch (S1 97
 -> 128: battle B15 whole with scene 97, then S2's 102 and battle B10 whole); phase 2 had built none of the waterfall's cuts.
@@ -744,3 +748,38 @@ music back: X1BTL115 `SYNC_TAIL_QUIET`; the user, 20 Nov: music after a cut line
 tail). Left (questions in the report): the two bank loads of S1's chapter end in its own bank (moving S1's summary and card
 into S2's bank needs port and builder work; round 48 WF1 "A for now"). (28 Nov 2026, sync6: round 48 WF2, WF4, WF6 built,
 `Work/runs/agents/2026-11-28_sync6.md`.)
+
+### The waterfall in the owner's order (22 Dec 2026, wfp1: its phase 1)
+
+The owner's order (`Work/runs/agents/2026-12-22_wfo1_spec.md` steps 1-8 and 13-14, with `answers_123.md`): W1-W4 take the
+table's switches 24-27 (seq 23-26), the ends are out of the chain (`ends` in the table, like the retry). No alternation yet.
+
+| # | Switch | What | The leaving bank comes back at |
+|---|---|---|---|
+| 24 | W1: S1 78 -> 20, into S2 102.1 | S1 into battle B15 (its emblem shown, WO2 A) | (S1 at B15's start, 20.1) |
+| 25 | W2: S2 102 -> 255, into S1 20.1 | `SYNC_CUT_S2_PARTA`: X1EV210 part A (`f_0605E134`) after Medion's 0x8D2 and its 16-frame wait, before Synbios is placed (fade, mark 25, `bank_cut_move`; the dispatcher leaves 0x854 and the exit). In the Synchronology Edmund (actor 0x4D) is put off the map at the part's start and his commands are left out, and Zero's 0x8D0 is left out with the counter kept | 102.1 (held) |
+| 26 | W3: S1 20 -> 255, into S2 102.1 | `SYNC_CUT_S1_EDMUND`: X1BTL115's ambush (`f_0605E7D4`) after Edmund's 0x872, before Dantares's 0x873: fade, Garzel's and Edmund's places written back (X022 export 96), `split_arm()`, mark 26; slot 17 returns 0 (the arrived units appear, the screen black) and X007 ends the battle (61) with its record | 20.1 (held) |
+| 27 | W4: S2 102 -> 16, into S1 20.1 | part A's second visit (mark 26: unseen from its start to the cut point, then shown from Synbios's walk-in and Zero's 0x8D3 to 0x8E2), its own exit 1 into B10 (16.0) | S2 at 16.0 (B10 not begun) |
+| E1 (bit 59) | S2 16 -> 103, into S1 20.1 | B10 won first, while B15 waits in its record (phase 2's alternation only) | S2 at 103 |
+| E1' (bit 59) | S1 20 -> 97, into S2 16.0 | B15 won first (phase 1's only end: S1 plays B15 to its end after W4); E1 and E1' share the bit | S1 at 97 |
+| E2' (bit 60) | S2 16 -> 103, into S1 97.1 | B10 won after B15 (armed by bit 59) | S2 at 103 |
+
+Then as before: switch 28 (S1 97's cut after Kahn's 0x8AB into S2 103.1), part D, 29, 30 (the Chapter 4 End).
+
+- B15's resume after W4: X1BTL115 slot 16 (`f_0605E3B0`, in `x007_map_return` after the units' objects) sees mark 26 and flag
+  0x109 (the record applied): units 0x94-0x98 put out of sight as X007 had them at the arrival, flag 0x147; slot 6
+  (`f_0605E2C8`, before the waiting unit's turn) takes the mark and plays the ambush's tail (`ambush_tail`: 0x873-0x881, the
+  camera and song 0x13 as the ambush left them, the arrival's music 0x17, the write-backs, sound 0xF0, the scene music), then
+  walks 0x94-0x99 to their cells as `x007_units_walk_home` does (X005 script 0x0605D6B0). The bridge scene plays whole on
+  Synbios's own trigger (no cut); `SYNC_TAIL_QUIET` is gone (nothing runs unseen in the ambush).
+- Part B (B10's first trigger): shown to Grantack's 0x8E5, then the commander's 0x90B (C 0x9A5), the rest unseen with the screen
+  faded (0x8E6-0x90A, 0x90C; its music 0x13 / 0xF0 / 0x17 left out, its placings, flags and exit made). Part C on its own
+  triggers (region 7 or the commander at 1 HP; WO1 A): unseen to the camera move before 0x918, shown from there (no cut, no
+  record), wfs3's flash fix A.
+- Emblems (WO2 A, emblem.c `EMB_FALL_QUIET`): none from W2's move to switch 28 (S1 97 into S2); from part D on as before.
+- The retry: B15 lost after W4 (`SYNC_FALL_BOTH`) plays the waterfall again from W1 (the group's bits and the ends' cleared,
+  mark 24, S2 at 102.1); after E1 (B10 won first, `SYNC_FALL_WON` = bit 59) B10 stays won. B10 lost while B15 waits (W4 done,
+  no end: phase 2 only) arms the retry switch; in phase 1 B10 is fought after B15's end, so its loss is the game's own.
+  B15 lost before W3: the game's own defeat, W1 and W2 staying done (WO5r A).
+- `emu/sync_run.py`: the ends (a new done bit that is an armed end of the playing bank), the guide's due switch the armed end
+  of the playing bank first; `--split-aids` by the battles' own flags (B15: 0x280 the ambush, 0x281 the bridge; B10: 0x856).
