@@ -570,7 +570,7 @@ ORIG(0x0605B01C) s32 x007_item_count(s32 unit, s32 item)
     s16 *it = (s16 *)(x002_record_stub(unit) + 0x30);
     s32 n = 0, k;
     for (k = 0; k <= 3; k++)
-        if ((it[k] & 0x1FF) == item) n++;
+        if ((it[k] & ITEM_ID_MASK) == item) n++;
     return n;
 }
 
@@ -2058,7 +2058,7 @@ ORIG(0x0605BBC0) s32 x007_item_discard(s32 unit, s32 pick_only)
         slot = x011_item_pick(unit, 0, 0);
         s1st_frame_wait(5);
         if (slot == -1) return -1;
-        item = *(s16 *)(x002_record_stub(unit) + 48 + slot * 2) & 0x1FF;
+        item = *(s16 *)(x002_record_stub(unit) + 48 + slot * 2) & ITEM_ID_MASK;
         if ((x002_item_row_stub(item)[3] & 32) && !*(u16 *)x002_item_row_stub(item)) {
             x003_msg_arg_set(item, 2);
             x003_say(0x960, 0xA0, 0x80, 1);
@@ -2192,9 +2192,9 @@ ORIG(0x060594CC) s32 x007_map_menu(void)
  * Returns 1 when it was put on, else 0 */
 ORIG(0x0605C194) s32 x007_item_equip(s32 unit, s32 kind, s32 slot)
 {
-    s32 it = kind & 0x1FF, k, cur, w;
+    s32 it = kind & ITEM_ID_MASK, k, cur, w;
     k = x002_equip_slot(it);
-    cur = *(s16 *)(x002_record_stub(unit) + 44 + k * 2) & 0x1FF;
+    cur = *(s16 *)(x002_record_stub(unit) + 44 + k * 2) & ITEM_ID_MASK;
     if (x002_can_equip(unit, it)) return 0;
     if (x002_item_row_stub(cur)[3] & 1) return 0;
     if (x002_item_row_stub(cur)[3] & 8) return 0;
@@ -2492,7 +2492,7 @@ ORIG(0x0605BA10) s32 x007_item_give(s32 a, s32 slot, s32 b)
     s32 it = *(s16 *)(x002_record_stub(a) + 48 + slot * 2), k, bk, sa, sb;
     if (a == b) {
         x003_msg_arg_set(a, 1);
-        x003_msg_arg_set(it & 0x1FF, 2);
+        x003_msg_arg_set(it & ITEM_ID_MASK, 2);
         x003_say(0x95B, 0xA0, 0x98, 1);
         x002_item_remove(a, slot);
         x002_give_item(a, it);
@@ -2500,7 +2500,7 @@ ORIG(0x0605BA10) s32 x007_item_give(s32 a, s32 slot, s32 b)
     }
     if (!*(s16 *)(x002_record_stub(b) + 54)) {
         x003_msg_arg_set(a, 1);
-        x003_msg_arg_set(it & 0x1FF, 2);
+        x003_msg_arg_set(it & ITEM_ID_MASK, 2);
         x003_msg_arg_set(b, 1);
         x003_say(0x959, 0xA0, 0x98, 1);
         x002_item_remove(a, slot);
@@ -2518,9 +2518,9 @@ ORIG(0x0605BA10) s32 x007_item_give(s32 a, s32 slot, s32 b)
     }
     bk = *(s16 *)(x002_record_stub(b) + 48 + k * 2);
     x003_msg_arg_set(a, 1);
-    x003_msg_arg_set(it & 0x1FF, 2);
+    x003_msg_arg_set(it & ITEM_ID_MASK, 2);
     x003_msg_arg_set(b, 1);
-    x003_msg_arg_set(bk & 0x1FF, 2);
+    x003_msg_arg_set(bk & ITEM_ID_MASK, 2);
     x003_say(0x95A, 0xA0, 0x98, 1);
     x002_item_remove(a, slot);
     x002_item_remove(b, k);
@@ -2626,7 +2626,7 @@ ORIG(0x0605BD00) s32 x007_equip_screen(s32 unit, s32 *out)
             break;
         }
         place = k > 1;
-        cur = *(s16 *)(x002_record_stub(unit) + 44 + place * 2) & 0x1FF;
+        cur = *(s16 *)(x002_record_stub(unit) + 44 + place * 2) & ITEM_ID_MASK;
         if ((x002_item_row_stub(cur)[3] & 1) || (x002_item_row_stub(cur)[3] & 8)) {
             s1st_sound(0x202);
             continue;
@@ -2650,7 +2650,7 @@ ORIG(0x0605BD00) s32 x007_equip_screen(s32 unit, s32 *out)
         }
         x002_equip(unit, sl);
         res = 0;
-        if (!(x002_item_row_stub(*(s16 *)(x002_record_stub(unit) + 44 + place * 2) & 0x1FF)[3] & 1)) break;
+        if (!(x002_item_row_stub(*(s16 *)(x002_record_stub(unit) + 44 + place * 2) & ITEM_ID_MASK)[3] & 1)) break;
         s1st_sound(0x104);
         x002_record_stub(unit)[0xA6] = 1;
         x003_msg_arg_set(unit, 1);
@@ -2722,12 +2722,12 @@ ORIG(0x0605BF1C) s32 x007_items_receive(s32 unit)
             if (k != -1) {
                 bk = *(s16 *)(x002_record_stub(unit) + 48 + k * 2);
                 x003_close_all();
-                if ((x002_item_row_stub(bk & 0x1FF)[3] & 32) && !*(u16 *)x002_item_row_stub(bk & 0x1FF)) {
-                    x003_msg_arg_set(bk & 0x1FF, 2);
+                if ((x002_item_row_stub(bk & ITEM_ID_MASK)[3] & 32) && !*(u16 *)x002_item_row_stub(bk & ITEM_ID_MASK)) {
+                    x003_msg_arg_set(bk & ITEM_ID_MASK, 2);
                     x003_say(0x960, 0xA0, 0x80, 1);
                     continue;
                 }
-                bk &= 0x1FF;
+                bk &= ITEM_ID_MASK;
                 x003_msg_arg_set(bk, 2);
                 w = (s16)x003_msg_width(0x961);
                 x003_msg_arg_set(bk, 2);
@@ -2744,8 +2744,8 @@ ORIG(0x0605BF1C) s32 x007_items_receive(s32 unit)
                 break;
             }
             x003_close_all();
-            if ((x002_item_row_stub(it & 0x1FF)[3] & 32) && !*(u16 *)x002_item_row_stub(it & 0x1FF)) {
-                x003_msg_arg_set(it & 0x1FF, 2);
+            if ((x002_item_row_stub(it & ITEM_ID_MASK)[3] & 32) && !*(u16 *)x002_item_row_stub(it & ITEM_ID_MASK)) {
+                x003_msg_arg_set(it & ITEM_ID_MASK, 2);
                 x003_say(0x960, 0xA0, 0x80, 1);
                 continue;
             }
@@ -3387,8 +3387,8 @@ ORIG(0x06059D64) void x007_search(s32 unit, s32 x, s32 y)
                 }
                 bk = *(s16 *)(x002_record_stub(unit) + 48 + k * 2);
                 x003_close_all();
-                if ((x002_item_row_stub(bk & 0x1FF)[3] & 32) && !*(u16 *)x002_item_row_stub(bk & 0x1FF)) {
-                    x003_msg_arg_set(bk & 0x1FF, 2);
+                if ((x002_item_row_stub(bk & ITEM_ID_MASK)[3] & 32) && !*(u16 *)x002_item_row_stub(bk & ITEM_ID_MASK)) {
+                    x003_msg_arg_set(bk & ITEM_ID_MASK, 2);
                     x003_say(0x960, 0xA0, 0x80, 1);
                     continue;
                 }

@@ -302,7 +302,7 @@ ORIG(0x0607892C) NO_TABLES s32 x023_icons4_draw(u32 win, s32 *list, s32 x, s32 y
     s1st_decompress(MEM32(0x06068000), BUF_FRAME);
     for (k = 0; k <= 3; k++, rec += 7, it++) {
         src = 0;
-        *it = list[k] & 0x1FF;
+        *it = list[k] & ITEM_ID_MASK;
         rec[5] = 24;
         rec[6] = 24;
         if (mode == 1 || mode == 3)
@@ -736,7 +736,7 @@ ORIG(0x060795A4) s32 x023_sell(void)
             }
             x003_close_all();
             word = *(s16 *)(x002_record(id) + 44 + 2 * slot);
-            item = word & 0x1FF;
+            item = word & ITEM_ID_MASK;
             if (slot <= 1 && (x002_item(item)[3] & 1)) {
                 x003_msg_arg_set(item, 2);
                 SAY(14);
@@ -844,7 +844,7 @@ ORIG(0x0607990C) s32 x023_repair(void)
             goto said;
         }
         w = *(s16 *)(rec + 44 + 2 * slot);
-        item = w & 0x1FF;
+        item = w & ITEM_ID_MASK;
         x003_msg_arg_set(w, 2);
         x003_close_all();
         if (!(w & 0x4000))
@@ -1667,7 +1667,7 @@ ORIG(0x0607B698) s32 x023_panel_items(u32 win, s32 m, s32 item, s32 flag, s32 mo
     s32 k;
 
     for (k = 0; k <= 6; k++)
-        if (ITEMS7[k] & 0x1FF) {
+        if (ITEMS7[k] & ITEM_ID_MASK) {
             if (ICON7(k)[1] != (u32)-1) {
                 s1st_text_free(ICON7(k)[1]);
                 ICON7(k)[1] = -1;
@@ -1865,23 +1865,23 @@ ORIG(0x0607BC80) NO_TABLES void x023_item_info(s32 item, s32 n, s32 mode, s32 sl
 
     if (mode == 1) {
         if (OPT(SELL_RETURN))                            /* Items retain value (options.h) */
-            v = SELL_PAID(PRICE(item & 0x1FF) * n);
+            v = SELL_PAID(PRICE(item & ITEM_ID_MASK) * n);
         else
-            v = PRICE(item & 0x1FF) * n * 3 / 4;
+            v = PRICE(item & ITEM_ID_MASK) * n * 3 / 4;
         v = BS_SALE(item, v);
         x = 0xA5;
     } else if (mode == 2) {
-        v = (s32)(PRICE(item & 0x1FF) * n) / 4;
+        v = (s32)(PRICE(item & ITEM_ID_MASK) * n) / 4;
         x = 0xA5;
     } else if (mode == 4) {
-        v = PRICE(item & 0x1FF) * n;
+        v = PRICE(item & ITEM_ID_MASK) * n;
         x = 0xA5;
     } else if (mode == 5 || mode == 7) {
-        x023_find_e2a0(item & 0x1FF);
+        x023_find_e2a0(item & ITEM_ID_MASK);
         v = E2A0_VALUE;
         x = 0xA5;
     } else {
-        v = PRICE(item & 0x1FF) * n;
+        v = PRICE(item & ITEM_ID_MASK) * n;
         x = 88;
     }
     if (!WIN_A) {
@@ -1890,7 +1890,7 @@ ORIG(0x0607BC80) NO_TABLES void x023_item_info(s32 item, s32 n, s32 mode, s32 sl
     } else
         x003_export6(WIN_A);
     if (item == -1) return;
-    x003_text_at((item & 0x1FF) + BANK_ITEM_NAME_MSG, WIN_A, 0, 0);
+    x003_text_at((item & ITEM_ID_MASK) + BANK_ITEM_NAME_MSG, WIN_A, 0, 0);
     r = x023_usable(item, slot, mode);
     if (r) {
         if (r == 2) {
@@ -2071,13 +2071,13 @@ ORIG(0x0607C168) s32 x023_slot_pick(s32 m, s32 mode)
         do {
             if (++k > 5) k = 0;
         } while (!ITEMS7[k]);
-    x023_item_info(ITEMS7[k] & 0x1FF, 1, mode, 2);
+    x023_item_info(ITEMS7[k] & ITEM_ID_MASK, 1, mode, 2);
     s1st_frame_wait(1);
     for (;;) {
         if (redraw) {
             x003_export6(WIN_NAME);
             x023_item_info(ITEMS7[k], 1, mode, k);
-            x003_text_at((ITEMS7[k] & 0x1FF) + BANK_ITEM_DESC_MSG, WIN_NAME, 0, -1);
+            x003_text_at((ITEMS7[k] & ITEM_ID_MASK) + BANK_ITEM_DESC_MSG, WIN_NAME, 0, -1);
             if (LIST_CURSOR) x003_export33(LIST_CURSOR, k * 30 + (k > 1 ? 30 : 4), 0, 6);
             redraw = 0;
         }
@@ -2086,16 +2086,16 @@ ORIG(0x0607C168) s32 x023_slot_pick(s32 m, s32 mode)
         if ((PAD_PRESS & 0x8000) && k != -1) {
             s1st_sound(0x200);
             k++;
-            if (!(ITEMS7[k] & 0x1FF))
+            if (!(ITEMS7[k] & ITEM_ID_MASK))
                 do {
                     if (++k > 5) k = 0;
-                } while (!(ITEMS7[k] & 0x1FF));
+                } while (!(ITEMS7[k] & ITEM_ID_MASK));
             redraw = 1;
         }
         if ((PAD_PRESS & 0x4000) && k != -1) {
             s1st_sound(0x200);
             if (--k < 0) k = 5;
-            while (!(ITEMS7[k] & 0x1FF))
+            while (!(ITEMS7[k] & ITEM_ID_MASK))
                 if (--k < 0) k = 5;
             redraw = 1;
         }
@@ -2140,7 +2140,7 @@ ORIG(0x0607C63C) s32 x023_question(s32 msg, s32 y)
  * found); others 0 */
 ORIG(0x0607C670) s32 x023_usable(s32 item, s32 slot, s32 mode)
 {
-    s32 id = item & 0x1FF;
+    s32 id = item & ITEM_ID_MASK;
     u8 *row = x002_item(id);
 
     if (mode == 1) {
@@ -2174,7 +2174,7 @@ ORIG(0x0607C724) s32 x023_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
     for (i = first; i < n + first; i++) {
         rec = ICON7(i);
         item = *list++;
-        if (!(item & 0x1FF)) continue;
+        if (!(item & ITEM_ID_MASK)) continue;
         if (mode <= 8) {
             rec[3] = (i - first) * 30 + x + 16;
             rec[4] = 14;
@@ -2184,7 +2184,7 @@ ORIG(0x0607C724) s32 x023_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
         }
         rec[5] = 24;
         rec[6] = 24;
-        s1st_decompress(ITEM_ICONS21[item & 0x1FF] + 0x002D0000, (u32)icon);
+        s1st_decompress(ITEM_ICONS21[item & ITEM_ID_MASK] + 0x002D0000, (u32)icon);
         d = icon;
         s = marks;
         if (i <= 1 && x023_usable(item, i, um) && mode <= 8 && !OPT_BLACKSMITH)   /* the Blacksmith mod drops the worn items' "E" here too (round 95 BS18 A) */

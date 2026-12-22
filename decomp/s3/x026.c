@@ -637,13 +637,13 @@ ORIG(0x06078554) void x026_grid_build(void)
         *(s32 *)(f + 12) = *(s16 *)x026_rec_field(id, -84);                                                          \
         *(s32 *)(f + 16) = *(s16 *)(x026_rec_field(id, -84) + 2);                                                    \
         FACE_SPELLS_FILL(f, id);                                                                                     \
-        s1st_decompress(ITEM_ICONS[*(s32 *)(f + 12) & 0x1FF] + 0x002D0000, BUF);                                     \
-        if (*(s32 *)(f + 12) & 0x1FF) x026_broken_mark(BUF, *(s32 *)(f + 12));                                     \
+        s1st_decompress(ITEM_ICONS[*(s32 *)(f + 12) & ITEM_ID_MASK] + 0x002D0000, BUF);                                     \
+        if (*(s32 *)(f + 12) & ITEM_ID_MASK) x026_broken_mark(BUF, *(s32 *)(f + 12));                                     \
         *(s32 *)(f + 20) = s1st_handle_alloc();                                                                      \
         PC_ICON_TEX(BUF, 24, 24);                                                                                   \
         *(s32 *)(f + 28) = s1st_handle_layout(*(s32 *)(f + 20), 24, 24, 2, BUF, 64);                                \
-        s1st_decompress(ITEM_ICONS[*(s32 *)(f + 16) & 0x1FF] + 0x002D0000, BUF);                                     \
-        if (*(s32 *)(f + 16) & 0x1FF) x026_broken_mark(BUF, *(s32 *)(f + 16));                                     \
+        s1st_decompress(ITEM_ICONS[*(s32 *)(f + 16) & ITEM_ID_MASK] + 0x002D0000, BUF);                                     \
+        if (*(s32 *)(f + 16) & ITEM_ID_MASK) x026_broken_mark(BUF, *(s32 *)(f + 16));                                     \
         *(s32 *)(f + 24) = s1st_handle_alloc();                                                                      \
         PC_ICON_TEX(BUF, 24, 24);                                                                                   \
         *(s32 *)(f + 32) = s1st_handle_layout(*(s32 *)(f + 24), 24, 24, 2, BUF, 64);                                \
@@ -1456,7 +1456,7 @@ ORIG(0x0607ABC4) s32 x026_deposit(s32 msg, s32 arg)
                 break;
             }
             w12 = *(s16 *)(x002_record(who) + 44 + 2 * k);
-            item = *(s16 *)(x002_record(who) + 44 + 2 * k) & 0x1FF;
+            item = *(s16 *)(x002_record(who) + 44 + 2 * k) & ITEM_ID_MASK;
             if (item == 0x100 || item == 0x12A) {
                 x003_msg_arg_set(item, 2);
                 x003_say_at(5);
@@ -2094,12 +2094,12 @@ ORIG(0x0607C044) s32 x026_slot_pick(s32 m, s32 mode)
         do {
             if (++k > 5) k = 0;
         } while (!ITEMS7[k]);
-    x026_item_info(ITEMS7[k] & 0x1FF, 1, mode, 2);
+    x026_item_info(ITEMS7[k] & ITEM_ID_MASK, 1, mode, 2);
     for (;;) {
         if (redraw) {
             x003_export6(WIN_DC68);
-            x026_item_info(ITEMS7[k] & 0x1FF, 1, mode, k);
-            x003_text_at((ITEMS7[k] & 0x1FF) + BANK_ITEM_DESC_MSG, WIN_DC68, 0, -1);
+            x026_item_info(ITEMS7[k] & ITEM_ID_MASK, 1, mode, k);
+            x003_text_at((ITEMS7[k] & ITEM_ID_MASK) + BANK_ITEM_DESC_MSG, WIN_DC68, 0, -1);
             if (LIST_CURSOR) x003_export33(LIST_CURSOR, k * 30 + (k > 1 ? 30 : 4), 0, 6);
             redraw = 0;
         }
@@ -2159,7 +2159,7 @@ ORIG(0x0607C4FC) s32 x026_question(s32 msg, s32 y)
  * item 0x100; 2 broken (bit 14) and not locked in the hands; 4 items 101-103; 5 item 102; others all */
 ORIG(0x0607C530) s32 x026_usable(s32 item, s32 slot, s32 mode)
 {
-    s32 id = item & 0x1FF;
+    s32 id = item & ITEM_ID_MASK;
     u8 *row = x002_item(id);
 
     if (mode == 1) {
@@ -2196,7 +2196,7 @@ ORIG(0x0607C5F0) s32 x026_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
     for (i = first; i < n + first; i++) {
         rec = ICON7(i);
         item = *list++;
-        if (!(item & 0x1FF)) continue;
+        if (!(item & ITEM_ID_MASK)) continue;
         if (mode <= 8) {
             rec[3] = (i - first) * 30 + x + 16;
             rec[4] = 14;
@@ -2206,7 +2206,7 @@ ORIG(0x0607C5F0) s32 x026_item_list(u32 win, s32 *list, s32 x, s32 first, s32 n,
         }
         rec[5] = 24;
         rec[6] = 24;
-        s1st_decompress(ITEM_ICONS21[item & 0x1FF] + 0x002D0000, (u32)icon);
+        s1st_decompress(ITEM_ICONS21[item & ITEM_ID_MASK] + 0x002D0000, (u32)icon);
         d = icon;
         s = marks;
         if (i <= 1 && x026_usable(item, i, um) && mode <= 8 && !OPT_BLACKSMITH)   /* the Blacksmith mod drops the worn items' "E" here too (round 95 BS18 A) */

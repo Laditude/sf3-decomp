@@ -65,13 +65,18 @@ _Static_assert(BANK_DIR_CART == CART_GFS_DIR_ADDR && BANK_DIR_ENTRIES * 12 <= CA
  * Their rows (24 bytes each, the source disc's own) sit at the end of X002's code region in the image's X002 build
  * (tools/decomp/banks_build.py writes them; the relink leaves nops there): X002's item-row look-up (export 41) reads
  * ids 300 and up from there. The S1 scene C names S1's items by the registry's ids with the option and by SF3X's
- * port's (0x1D0-0x1DB, which the port's data and the option-off builds keep) without */
-#define BANK_ITEM_FIRST     300                     /* 0x12C: the first id past S3's table (0x0602D54C, 300 rows) */
-#define BANK_ITEM_ROWS_N    18                      /* S1's 12 (0x12C-0x137) and S2's 6 (0x138-0x13D) */
+ * port's (0x1D0-0x1DB, which the port's data and the option-off builds keep) without.
+ * (21 Dec 2026, xit1: the Extended items' step 1, options.h OPT_EXTENDED_ITEMS) One count: BANK_ITEM_COUNT, the ids the item tables
+ * know: the merged 318 (registry_items.h ITEM_COUNT_MERGED: S3's 300, then S1's 12 and S2's 6), or with the Extension's 512 step every
+ * id the item word holds (ITEM_ID_LIMIT). Every BANK_ITEM_* that depends on how many items there are follows it */
+#define BANK_ITEM_FIRST     ITEM_COUNT_REFERENCE    /* 300, 0x12C: the first id past S3's table (0x0602D54C, 300 rows) */
+#define BANK_ITEM_COUNT     (OPT_EXTENDED_ITEMS ? ITEM_ID_LIMIT : ITEM_COUNT_MERGED)
+#define BANK_ITEM_ROWS_N    (BANK_ITEM_COUNT - BANK_ITEM_FIRST)   /* 18: S1's 12 (0x12C-0x137) and S2's 6 (0x138-0x13D) */
 #define BANK_ITEM_ROWS      (0x0602D38C - BANK_ITEM_ROWS_N * 24)   /* X002's relinked code region ends at 0x0602D38C */
 #define BANK_ITEM_S1(id)    (OPT_SCENARIO_BANKS ? (id) : (id) - 0x12C + 0x1D0)
 #define BANK_ITEM_S2(id)    (OPT_SCENARIO_BANKS ? (id) : (id) - 0x138 + 0x1E0)   /* S2's 6 (SF3X's 0x1E0-0x1E5) */
-#define BANK_ITEM_LAST      (OPT_SCENARIO_BANKS ? BANK_ITEM_FIRST + BANK_ITEM_ROWS_N - 1 : 0x12B)   /* the lists' last */
+#define BANK_ITEM_LAST      ((OPT_SCENARIO_BANKS ? BANK_ITEM_COUNT : ITEM_COUNT_REFERENCE) - 1)   /* the lists' last (0x12B
+                                                       without the banks) */
 
 /* Their text (12 Nov 2026). S3's item names (0x51C + id) run into the monster names at 0x648 and its descriptions
  * (0x3A6 + id) into the spell names, so the ids past 299 have no messages there; and the text banks can't take a
@@ -93,10 +98,10 @@ _Static_assert(BANK_DIR_CART == CART_GFS_DIR_ADDR && BANK_DIR_ENTRIES * 12 <= CA
 #define BANK_ITEM_TEXT_N    (2 * BANK_ITEM_ROWS_N + 1)
 /* a mark's text: S3's message (msg changed, 0 returned) or the address of the id's codes */
 #define BANK_ITEM_OPEN(msg)                                                                                        \
-    ((u32)(((msg) & 0x1FF) - BANK_ITEM_FIRST) >= 0x200 - BANK_ITEM_FIRST                                          \
-     ? ((msg) = ((msg) & 0x1FF) + ((msg) & 0x200 ? 0x3A6 : 0x51C), 0u)                                            \
-     : BANK_ITEM_TEXT_AT + ((const u16 *)BANK_ITEM_TEXT_AT)[(u32)(((msg) & 0x1FF) - BANK_ITEM_FIRST) < BANK_ITEM_ROWS_N \
-                                                             ? ((msg) & 0x1FF) - BANK_ITEM_FIRST + ((msg) & 0x200 ? BANK_ITEM_ROWS_N : 0) \
+    ((u32)(((msg) & ITEM_ID_MASK) - BANK_ITEM_FIRST) >= ITEM_ID_LIMIT - BANK_ITEM_FIRST                           \
+     ? ((msg) = ((msg) & ITEM_ID_MASK) + ((msg) & 0x200 ? 0x3A6 : 0x51C), 0u)                                     \
+     : BANK_ITEM_TEXT_AT + ((const u16 *)BANK_ITEM_TEXT_AT)[(u32)(((msg) & ITEM_ID_MASK) - BANK_ITEM_FIRST) < BANK_ITEM_ROWS_N \
+                                                             ? ((msg) & ITEM_ID_MASK) - BANK_ITEM_FIRST + ((msg) & 0x200 ? BANK_ITEM_ROWS_N : 0) \
                                                              : 2 * BANK_ITEM_ROWS_N])
 
 /* Their icons. ITEM_CG.DAT's offset tables (X011's and X021's, read through their data words 4 and 5, and X026's
@@ -108,7 +113,7 @@ _Static_assert(BANK_DIR_CART == CART_GFS_DIR_ADDR && BANK_DIR_ENTRIES * 12 <= CA
  * that disc's ITEM_CG.DAT; where S3's ITEM_CG.DAT has an icon with the same bytes the table points at it, the rest
  * follow S3's icons in the image's ITEM_CG.DAT (to 0x002E8000, where the leader's field sprite sheet loads) */
 #define BANK_X026_SPELL_ICONS  (0x0607D5E4 - 300)   /* X026's code region ends at 0x0607D5E4 */
-#define BANK_X026_ITEM_ICONS   (0x0607D758 - 72)
+#define BANK_X026_ITEM_ICONS   (0x0607D758 - 4 * BANK_ITEM_ROWS_N)   /* 72 bytes earlier: the 18 appended entries */
 
 /* Their counts in the depot and the deals (256 bytes each: S3's nibbles for 0-299 in bytes 0-149, byte counters
  * from 150 for the 22 items with row flag 0x80): ids 300 on take a byte each from the table's end down, 0-9 as
@@ -619,6 +624,21 @@ typedef struct {
     u8 store_a, store_b;    /* the forces it acts on */
     u8 after;               /* (BANK_SYNC) the transition that fires first: its done + 1; 0 none (was a pad byte, 0) */
 } BankTransition;
+
+/* (22 Dec 2026, wfi1) the Synchronology's transitions (BANK_SYNC: every transition is the switch table's, banks_build.py
+ * sync_blocks) in 12 bytes instead of BankTransition's 16: the table sets no flag condition (flag1 was always 0) and its one
+ * store action is BANK_STORE_MERGE_ALL on a move that keeps its scene and entry (SY4; store_b was always 0), so `merge` is
+ * that merge's force a, 0 none. The same data, denser: with the owner's new waterfall order (its ends E1, E2' and the
+ * alternation's A2) S2's resident part and its new game no longer fitted the layer's buffer (BANK_BUFFER_BYTES, 3 sectors:
+ * S2's new game ended at 6,160 with 16-byte records, at 6,064 with these; docs/SCENARIO_BANKS.md section 13.5) */
+typedef struct {
+    u16 from, to;
+    u16 scene, entry;
+    u8 bank;                /* target bank | BANK_TR_RESUME | BANK_TR_NEW_GAME | BANK_TR_HOLD */
+    u8 done;                /* its bit in BankCampaign.done */
+    u8 merge;               /* BANK_STORE_MERGE_ALL into this force (with `entry` BANK_TR_KEEP), 0 none */
+    u8 after;               /* the transition that fires first: its done + 1; 0 none */
+} BankSyncTransition;
 
 /* (22 Dec 2026, wfp5: T4a, BANK_SYNC; sync_fast.h) the battle modules X039's x039_mod_load may leave out at the alternation's
  * switches, with their sums (x039.c x039_mod_sums, baked by tools/decomp/banks_build.py bake_mod_sums) */

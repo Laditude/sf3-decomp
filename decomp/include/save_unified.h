@@ -32,6 +32,7 @@
 #define SAVE_UNIFIED_H
 
 #include "skill_state.h"                                /* OPT_SKILL_TREE: the characters' skill state (block 4) */
+#include "registry_items.h"                             /* ITEM_ID_MASK (su_widen_body) */
 #if OPT_BESTIARY_TRACKERS
 #include "bestiary_trackers.h"                          /* OPT_BESTIARY_TRACKERS: the Bestiary's counters (block 5) */
 #endif
@@ -621,7 +622,7 @@ static inline __attribute__((always_inline)) void su_widen_body(u8 *buf, s32 cou
         p = (c < n ? d + SU_REC * c : buf + 0xC98 + SU_REC * (c - n)) + 0x2C;
         for (k = 0; k < 12; k += 2) {
             w = MEM16(p + k);
-            if (w) MEM16(p + k) = (w & ~0x1FF) | su_item_id(w & 0x1FF, s2);
+            if (w) MEM16(p + k) = (w & ~ITEM_ID_MASK) | su_item_id(w & ITEM_ID_MASK, s2);
         }
     }
     for (t = buf + 0x3AC; counts && t <= buf + 0x4AC; t += 0x100) {

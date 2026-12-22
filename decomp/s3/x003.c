@@ -1118,7 +1118,7 @@ ORIG(0x060392CC) s32 x003_code(void)
 #endif
 /* the mark resolved to S3's message without the banks' text table (no item past 299 then): the names 0x51C + id, the
  * descriptions 0x3A6 + id */
-#define WR_PLAIN_OPEN(msg)  ((msg) = ((msg) & 0x1FF) + ((msg) & 0x200 ? 0x3A6 : 0x51C), 0u)
+#define WR_PLAIN_OPEN(msg)  ((msg) = ((msg) & ITEM_ID_MASK) + ((msg) & 0x200 ? 0x3A6 : 0x51C), 0u)
 
 /* (17 Nov 2026) in the scenarios' images with the Extended monster list, x003_open and x003_open2 ask one helper for a
  * mark's text (x003_mark_at) instead of each holding the three look-ups: X003's code then ends before the scenarios'
@@ -1160,7 +1160,7 @@ ORIG(0x060392F0) void x003_open(s32 msg)
 #if OPT_WEAPON_RANK
     u32 one = 1;                  /* the open flag: with a weapon's description mark its ranks to add (WR_ARMED) */
     if (ITEM_MARK(msg) && (msg & 0x200)) {
-        p = x002_item_row(msg & 0x1FF);
+        p = x002_item_row(msg & ITEM_ID_MASK);
         if ((u32)(p[2] - 10) < 90) one = 1 | WR_ARMED | p[8] << 16 | p[9] << 24;
     }
 #define ONE one
@@ -1626,7 +1626,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
             x003_msg_to(x003_arg_take(3) + 0x19F, w);
             goto put;
         } else if (code == 20) {
-            x003_msg_to((x003_arg_take(2) & 0x1FF) + BANK_ITEM_NAME_MSG, w);
+            x003_msg_to((x003_arg_take(2) & ITEM_ID_MASK) + BANK_ITEM_NAME_MSG, w);
 #if TI_NAME_END
             /* a cursed name's end {8, 0xFFFE} (tools/text/item_text.py mode 2) = the colour before its purple: the
              * message's last colour code, else left for x003_print_codes (its entry colour) and the stream (7) */
@@ -2226,12 +2226,22 @@ ORIG(0x06039D44) void x003_msg_size(s32 msg, s32 *w, s32 *h)
 /* export 14: a message in windows sized to its text (flags: bit 0 wait until each is typed, bit 7 (x, y) the top left
  * corner, else the centre, kept on screen; bits 8-11 the window's kind), one window per part (the parts split by a
  * wait code), the typing given to a text stream; the arguments cleared at the end. (OPT_INTRO_ONCE) the name heading a
- * part keeps is marked shown (intro_once.h: only here, not when X022 measures the message first) */
+ * part keeps is marked shown (intro_once.h: only here, not when X022 measures the message first). The PC's widescreen (W3 (3),
+ * widescreen.h WIDE_DLG_DX): each window, placed and kept on the 4:3 screen as here, then moved out by the pad towards the
+ * nearer edge (a dialogue's window keeps its distance from that edge): placed by its top-left corner (the keepers), by the
+ * x given; placed by its centre, by its centre after the clamp, and not at all within 8 dots of 160 (v2, WIDE_DLG_MSG_DX:
+ * the centred messages and a line without a portrait in the middle stay); a speaker's window that X022 gives a move
+ * (WIDE_DLG_GO in FLAGS, v3), by that move: it goes with its portrait */
 ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
 {
     s32 wh[2], kind = (flags & 0xF00) >> 8, topleft = flags & 0x80, wait = flags & 1, idx, s, hw, hh, cx, cy;
     u8 *win;
     u32 *rec;
+#ifdef PLATFORM_PC
+    s32 wdx = topleft ? WIDE_DLG_DX(x) : WIDE_DLG_GO_OF(flags);   /* (W3 (3), the PC) placed by the top-left corner: the x
+                                                   given, every part; v3: X022's move, with the speaker's portrait */
+    s32 wgo = topleft || WIDE_DLG_GOES(flags);
+#endif
     x003_open(msg);
     for (;;) {
         idx = x003_expand();
@@ -2262,6 +2272,11 @@ ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
             cy = 232 - hh;
         if (cy - hh <= 7)
             cy = hh + 8;
+#ifdef PLATFORM_PC
+        cx += wgo ? wdx : WIDE_DLG_MSG_DX(cx);  /* (W3 (3)) placed on the 4:3 screen as the original, then out by the pad;
+                                                   by its centre: that centre's side, the middle zone stays (v2); with a
+                                                   portrait: the pair's move (v3) */
+#endif
         win = x003_window_open(cx, cy, wh[0], wh[1], kind);
         if (win && (rec = x003_style_new((u32)win, idx, 0, 0)) != 0 && wait && rec[0])
             do
@@ -2307,7 +2322,9 @@ ORIG(0x06039F7C) void x003_task2(void)
     MEM32(0x0603C860) = 0;
     s1st_15620();
     for (k = 0; k <= 0xEF; k++)
-        MEM32(0x0603B6F0 + k * 4) = 0x02F00000 + ((2 * WIDE_PAD) << 16);   /* none: the start past the end (752; the PC + 2 pad) */
+        MEM32(0x0603B6F0 + k * 4) = ((u32)(0x2F0 + 2 * WIDE_PAD) << 16) | (u16)WIDE_SPAN_MIN;   /* none: the start past the end
+                                                    (752, the end 0; the PC: 752 + 2 pad, the end -2 pad (W3 (3): a window wholly
+                                                    left of the 4:3 edge, a portrait moved out, keeps its own end, not 0)) */
     for (k = 0, w = (u8 *)WINDOWS; k <= 11; k++, w += 56) {
         if (!MEM32(w + 4) || w[54] || MEMS16(w + 50) == 99)
             continue;

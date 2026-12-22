@@ -1309,7 +1309,9 @@ ORIG(0x0605FDD8) void f_0605FDD8(void)
   x022_wait(0x1e);
   x003_msg_window(0xa09,0xa0,100,0x101);
   x022_wait(0x1e);
-  f_06062E6C(1,1);
+  /* (18 Dec 2026, syc12) the Synchronology (the owner's SYC11 "A)"): no S3 "Chapter 1 End" card or jingle;
+   * the summary above shows, and what the card leaves is done (scene.h SYNC_OWN_END_CARD: flag 0x119, the heal and the save offer) */
+  if (bank_sync_on()) SYNC_OWN_END_CARD(); else f_06062E6C(1,1);
   return;
 }
 

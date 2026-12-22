@@ -16,6 +16,7 @@
  * {polygon count, runs (role code << 4 | run - 1)}, codes in weapon_colours.py. */
 #ifndef WEAPON_COLOURS_H
 #define WEAPON_COLOURS_H
+#include "registry_items.h"     /* ITEM_ID_MASK */
 
 #if OPT_WEAPON_COLOURS && defined(__has_include)
 #if __has_include("weapon_colours_gen.h")
@@ -74,7 +75,7 @@ static inline __attribute__((always_inline)) void wc_apply(u8 *m)
         body = 1;
     if ((u32)unit > 59 || (k <= 0 && !body))
         return;
-    t = MEM16(s3_unit_record(unit) + 0x2C) & 0x1FF;
+    t = MEM16(s3_unit_record(unit) + 0x2C) & ITEM_ID_MASK;
     for (r = wh->items; r[0] | r[1]; r += 5 + n) {
         mask = r[1] >> 1;
         for (n = 0; mask; mask &= mask - 1)

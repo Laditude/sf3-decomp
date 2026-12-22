@@ -657,9 +657,9 @@ static void page_draw(void)
     }
     /* Equipment: weapon, accessory, the carried item (the drop when it isn't worn); the d on the drop */
     text_c(&w[W_EQU], "Equipment", 227, 93, 119, COL_YELLOW);
-    it[0] = (r[0x1C] << 8 | r[0x1D]) & 0x1FF;
-    it[1] = (r[0x1E] << 8 | r[0x1F]) & 0x1FF;
-    drop = (r[0x3A] << 8 | r[0x3B]) & 0x1FF;
+    it[0] = (r[0x1C] << 8 | r[0x1D]) & ITEM_ID_MASK;
+    it[1] = (r[0x1E] << 8 | r[0x1F]) & ITEM_ID_MASK;
+    drop = (r[0x3A] << 8 | r[0x3B]) & ITEM_ID_MASK;
     it[2] = drop && drop != it[0] && drop != it[1] ? drop : 0;
     for (k = 0; k < 3; k++)
         if (it[k]) icon(&w[W_EQU], G.rec[R_EQU + k], it[k], EQU_X[k], 135, 0, 0);
@@ -985,9 +985,9 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
         return;
     }
     /* ITEM: the weapon's type, range and the monster's specials; the weapon, the accessory and the drop (again) */
-    it[0] = (r[0x1C] << 8 | r[0x1D]) & 0x1FF;
-    it[1] = (r[0x1E] << 8 | r[0x1F]) & 0x1FF;
-    it[2] = (r[0x3A] << 8 | r[0x3B]) & 0x1FF;
+    it[0] = (r[0x1C] << 8 | r[0x1D]) & ITEM_ID_MASK;
+    it[1] = (r[0x1E] << 8 | r[0x1F]) & ITEM_ID_MASK;
+    it[2] = (r[0x3A] << 8 | r[0x3B]) & ITEM_ID_MASK;
     msg(w, 0xAF, 90, 54, COL_YELLOW);
     text(w, "RNG", 90, 85, COL_YELLOW);
     msg(w, 0xB0, 144, 85, COL_YELLOW);
@@ -1063,7 +1063,7 @@ static void record(void)
         } else if (PAD_REPEAT & 0x3000 && tab) {
             for (k = n = 0; k < 3; k++)
                 n += tab == 1 ? r[0x14 + 2 * k] != 0 : ((k < 2 ? r[0x1C + 2 * k] << 8 | r[0x1D + 2 * k]
-                                                               : r[0x3A] << 8 | r[0x3B]) & 0x1FF) != 0;
+                                                               : r[0x3A] << 8 | r[0x3B]) & ITEM_ID_MASK) != 0;
             k = sel + (PAD_REPEAT & 0x1000 ? -1 : 1);
             if (k < 0 || k >= n) continue;
             sel = k;

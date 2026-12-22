@@ -12,7 +12,10 @@ lists, X002's rows ...). One line a
 module that is over: unit, bytes over, the limit address; then the tightest modules' spare bytes (always X003's). Exit
 code 1 when a module doesn't fit. The builds are the image build's own (the builder's analysis cache, SF3_BUILD_JOBS
 workers), in DIR/<target>/ (default SF3_FITCHECK_OUT, else D:/SF3Sync/tmp/fitcheck/<checkout> when D:/SF3Sync exists, else
-Work/tmp/fitcheck/<checkout>; <checkout> the repository folder's name and a hash of its path); the banks step and the image are not part of it.
+Work/tmp/fitcheck/<checkout>; <checkout> the repository folder's name and a hash of its path); the image is not part of it.
+(22 Dec 2026) After the relink the 'on' run also writes the bank files (banks_build.py `banks`: S1's or S2's, both for ALL,
+about 10 s each), as the image does: a resident part or new game past the layer's buffer (BUFFER_BYTES) gets a DOES NOT FIT
+line, each bank file a line with its measure; a room check of the bank's own builds that fails fails the step.
 Scene files (26 Nov 2026, wide352p1b): with --with / --enable, the scene files whose C tests one of the switches the run
 adds (option_index; S1 / S2: the target's disc's, ALL: S1's, S2's and S3's) are built as the image builds them
 (banks_build.py `new <disc> --opt --files`: packed, then relinked) and get a line each: FIT when the packed build keeps
@@ -164,6 +167,12 @@ def check_one(target, a, out, results):
         steps += [(['layer', '--scenario', s, '--switches', ','.join(sw)], env) for s in (['S1'] if scen == 'S1' else ['S1', scen])]
         if target == 'ALL': steps += [(['layer'] + every, eall)]
         steps += [(['new', 'modules'] + every, eall), (['new', 'modules', '--opt'] + every, eall), (['relink'] + every, eall)]
+        # (22 Dec 2026, wfi1) then the bank files as the image writes them (banks_build.py `banks`, each scenario bank of the
+        # target, the 'on' run): their resident part and new game against the layer's buffer (BUFFER_BYTES) and the room
+        # checks of the scenario's own builds (X007's battle block, X013, X014, X023 ...). S2's bank with the waterfall's ends
+        # passed every fit check and stopped the image ("S2's new game ends past the buffer (6160)", wfp1_img)
+        if mode == 'on':
+            steps += [(['banks', '--scenario', s, '--switches', ','.join(sw)], eall) for s in (['S1', 'S2'] if target == 'ALL' else [scen])]
         bad = gen_err
         for args, e in ([] if gen_err else steps):
             if run(tool + args, e, log):
@@ -301,8 +310,16 @@ def report(target, mode, banks, log, bad, secs):
     for u, why in over: lines.append(over_line(u, why)); ok = False
     for m in re.finditer(r'^(X\w+|1ST): FAILED (.*)$', text, re.M): lines.append(f'{m.group(1)}: FAILED in the packed build: {m.group(2)[:200]}'); ok = False
     mf = os.path.join(banks, 'new_opt', 'relinked', 'manifest.json')
+    # (22 Dec 2026, wfi1) the bank files (the banks step): a resident part or new game past the layer's buffer, else each one's measure
+    for m in re.finditer(r"^\s*(S\d)'s (resident part is \d+ bytes: more than the buffer's \d+|new game ends past the buffer \(\d+\))", text, re.M):
+        lines.append(f'{m.group(1)} bank file: DOES NOT FIT: {m.group(2)} (banks_build.BUFFER_BYTES: the layer reads the resident part '
+                     'and the new game in one read)'); ok = False
+    for m in re.finditer(r"^\s*(S\d) bank file: \d+ bytes, resident (\d+) .*?; new game to (\d+) of the buffer's (\d+)", text, re.M):
+        lines.append(f'{m.group(1)} bank file: resident part {m.group(2)} bytes, its new game ends at {m.group(3)} of the buffer\'s '
+                     f'{m.group(4)} ({int(m.group(4)) - int(m.group(3))} spare)')
     if bad and not over and ok:
-        lines.append(f'step `{bad}` failed (see {log})'); ok = False
+        last = [ln.strip() for ln in text.splitlines() if ln.strip()][-1:] if bad.startswith('banks') else []
+        lines.append(f'step `{bad}` failed (see {log})' + (f': {last[0][:200]}' if last else '')); ok = False
     if os.path.isfile(mf) and not bad:
         import relink_modules
         man = json.load(open(mf))

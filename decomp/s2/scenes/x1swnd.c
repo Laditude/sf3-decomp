@@ -608,7 +608,9 @@ ORIG(0x0605E724) undefined4 f_0605E724(void)
   x003_msg_window(0x9a0,0xa0,100,0x101);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
-  f_06060F2C(5,1);
+  /* (18 Dec 2026, syc12) the Synchronology (the owner's SYC11 "A)"): no S2 "Chapter 5 End" card or jingle;
+   * the summary above shows, and what the card leaves is done (scene.h SYNC_OWN_END_CARD: flag 0x119, the heal and the save offer) */
+  if (bank_sync_on()) SYNC_OWN_END_CARD(); else f_06060F2C(5,1);
   (*(volatile u16 *)0x060FFDA0) = 0x2024;
   x002_flag_clear(0x113);
   x002_flag_clear(0x10f);
