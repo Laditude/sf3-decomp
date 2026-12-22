@@ -4,7 +4,8 @@
 //     mount(point, element, ctx)    draws the named point into ELEMENT
 // and ctx = { store, api, t, h, toast, icon } plus what the point itself adds (`point`, and `slot` for link.disc-detail;
 // build.launch and step.launch also get `clearToBuild` and `confirmBuild`). The points:
-//     tab.install  tab.profiles    the two PC tabs' pages
+//     tab.install                  the page of the Build tab's Install step (a tab of its own until 19 Dec 2026)
+//     tab.profiles                 the Profiles tab's page
 //     header.profile               a chip in the app bar
 //     link.disc-detail             a line under each disc field of the Link step (ctx.slot: S1, S2, S3 or PD)
 //     build.launch                 replaces the Build button on the Build step

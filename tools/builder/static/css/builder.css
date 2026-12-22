@@ -77,6 +77,11 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 [hidden] { display: none !important; }
 svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 
+/* (19 Dec 2026) the loading cover: over the whole page until main.js has the finished one (the page is laid out under it: the Link step
+   measures its panels), under the toasts, so a start's own message still shows */
+.boot { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 14px; background: var(--bg); color: var(--text-2); }
+.boot p { margin: 0; }
+
 /* ---------------------------------------------------------------- app bar */
 .appbar {
   flex: none; display: flex; align-items: center; gap: 20px; height: 52px; padding: 0 16px;
@@ -351,7 +356,7 @@ details.maker .kv { margin-top: 8px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------------------------------------------------------------- Discs view */
-.disc-card .path-row { display: flex; gap: 6px; }
+.path-row { display: flex; gap: 6px; }
 .disc-card .ident { border-top: 1px solid var(--border); padding-top: 10px; }
 .disc-card .msg { font-size: 13px; }
 .disc-card .msg.bad { color: var(--bad); }
@@ -895,7 +900,8 @@ table.rn-table tr.changed .rn-input { border-color: var(--ok); }
 @media (prefers-reduced-motion: reduce) { .cfgb.sf3 .hl > b, .cfgb.sf3 .cur > b { animation: none; } }
 .view-config .wiz-page { padding-top: 16px; }
 /* the Config step is far taller than the window: its page scrolls at every width, not only under 1180 px (pgm1, 10 Dec 2026: it spilled over the footer) */
-.wiz-page[data-step="config"], .view-config .wiz-page { overflow: auto; }
+.wiz-page[data-step="config"], .wiz-page[data-step="install"], .view-config .wiz-page { overflow: auto; }
+.wiz-page > .page { width: 100%; padding-top: 8px; }       /* (the Install step: the wizard's header has its title) */
 /* the editions (10 Dec 2026): three portrait cards in a row (Saturn: Base | Definitive | Enhanced; PC: Definitive | Enhanced). Once one is
    chosen on the Saturn it spans two rows and the four single-scenario cards take the two columns the others left, two rows each */
 .tiles-ed, .tiles-pc { grid-template-columns: repeat(3, minmax(0, 1fr)); }

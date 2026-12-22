@@ -19,9 +19,15 @@ export const pcAvailable = () => available;
 export const pcShown = () => platform === 'pc' && available;
 export const onPlatform = fn => { listeners.push(fn); };
 
+// (19 Dec 2026, the owner: "hide ... for the moment") the sections left out on both platforms until they are finished: the Characters,
+// Randomizer, Patch an image and Settings tabs, and 'play', Test-play (the Saturn's step and the test-play buttons of the log and the
+// Discs tab; Settings holds nothing but its emulator). Take a name out of this list to show that section again
+export const UNFINISHED = ['characters', 'randomizer', 'patch', 'settings', 'play'];
+export const sectionShown = id => !UNFINISHED.includes(id);
+
 // the tabs a PC choice hides (PC_PARTS Q6 (a)), and the ones only a PC choice with pcapp shows
 export const PC_HIDDEN_TABS = ['settings', 'patch'];
-export const PC_ONLY_TABS = ['install', 'config', 'profiles'];
+export const PC_ONLY_TABS = ['config', 'profiles'];
 
 export function setAvailable(a) {
   available = !!a;
@@ -38,6 +44,7 @@ export function setPlatform(p) {
 
 // is this tab shown for the platform now?
 export function tabShown(tab) {
+  if (!sectionShown(tab)) return false;
   if (PC_ONLY_TABS.includes(tab)) return pcShown();
   if (PC_HIDDEN_TABS.includes(tab)) return !isPC();
   return true;
