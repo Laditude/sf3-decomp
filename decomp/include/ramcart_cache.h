@@ -168,7 +168,14 @@ static inline __attribute__((always_inline)) void rc_lookup(u32 id, u32 to, u32 
                     MEM32(v) = 0;
                 else
                     MEM32(v + 8) -= n;
-            }
+            } else if (MEM32(v + 4) >= MEM32(RC_DIR + id * 12 + 4))
+                /* (22 Dec 2026, wfw1: wfw1_drv_wc's fault) a stream to the file's end ends at the file's end (the directory's
+                 * second word: its bytes; the position is whole sectors), as the file system's own does (its slot's sectors
+                 * left reach 0): until this date it stayed, and the file's next read was taken as the stream's at a position
+                 * past the end (X007's read of X012 back after the battle preparation overlay, s1st_load_file(0x1CE): at
+                 * 0xC000, X012's tail left as the overlay, its deployment then ran the overlay's code: the address error in
+                 * x003_elem_remove at S2's battle 47). Now that read opens the file again (rc_find at its own offset) */
+                MEM32(v) = 0;
             return;
         }
         *rcm = 1;
