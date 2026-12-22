@@ -382,6 +382,18 @@ def main():
                     'the target, +0x48 the level, +0x4C paused) with its state byte (0x780), player 1\'s level and state byte '
                     '(jingles, Unbroken Music\'s combat songs) with its id (1ST\'s SND_CUR(1), 0x06023854) and the chip\'s master volume (SCSP MVOL): a VOL line at each '
                     'change but the level\'s, and at the level\'s when no fade runs or every 8 levels of a fade')
+    ap.add_argument('--combat-log', action='store_true', help='(22 Dec 2026, 19:1x, wfw1: the lead\'s question on wfw1_p15_wc2\'s '
+                    'fall) each combat scene in a battle (0x0601621C not 0): the attacker (the word 0x06087E84, a unit id below '
+                    '0x200) and every unit record whose HP, MP or status bytes changed from the scene\'s start to its end, with its '
+                    'level, maximum HP and MP, base and current attack, defence and agility: a COMBAT line each')
+    ap.add_argument('--rc-log', action='store_true', help='(22 Dec 2026, 19:1x, wfw1: the same question) every read the RAM '
+                    'cartridge\'s cache serves (a 1ST read record whose +28 names a cache entry, ramcart_cache.h rc_cb_lookup), '
+                    'checked when it is first seen: the entry\'s key against the file\'s entry in GFS\'s directory table now, and the '
+                    'entry\'s bytes on the cartridge (from a state) against the image\'s track 1 at the key\'s disc address and offset: '
+                    'an RCHIT line each, and a count against the cache\'s own hit counter at the end')
+    ap.add_argument('--f0', type=int, default=0, metavar='N', help='(22 Dec 2026, 19:2x, wfw1) the run\'s frame count starts at N: '
+                    'a --from state an earlier run saved at its frame N, replayed with that run\'s frame-timed steps (each 300th frame ...) '
+                    'at the same frames; --frames counts from 0 as before')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--colours', metavar='B:C,..', help='(pwc1, 10 Dec 2026) the build\'s start window colours by bank (0 S3, 1 S1, 2 S2, 3 PD): at every switch the entering bank\'s '
                     'colour (game state +0xF5) must be its start colour on a first entry, else the one it had when left; the cut\'s start too')
@@ -443,7 +455,7 @@ def main():
     bram = tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP'))
     h = Host(core=POKE_CORE, saves=bram, options={'beetle_saturn_cart': {'none': 'None', '4mb': 'Extended RAM (4MB)'}[a.cart]})
     h.load_game(a.image + '.cue')
-    f = 0
+    f = a.f0                                                # (22 Dec 2026, wfw1) --f0: 0 unless asked
 
     def gs(): return h.r32(GSP)
     col_start = {int(x.split(':')[0]): int(x.split(':')[1]) for x in a.colours.split(',')} if a.colours else {}
@@ -730,6 +742,86 @@ def main():
                 f'(bank {cb_} scene {scene()[0]}; music id {h.r32(0x06023850):#x})')
             vol_st['last'] = cur; vol_st['lv'] = lv
 
+    # (22 Dec 2026, 19:1x, wfw1) --rc-log: the cache's served reads, each checked against GFS's directory and the disc
+    rc_st = dict(seen={}, hits=0, bad=0, keybad=0, buf=None, tr=None, h0=None, err=None)
+
+    def rc_state():
+        import ctypes as C_
+        L_ = h.lib; n_ = L_.retro_serialize_size()
+        if rc_st['buf'] is None or len(rc_st['buf']) != n_:
+            rc_st['buf'] = C_.create_string_buffer(n_)
+        if not L_.retro_serialize(rc_st['buf'], n_): return None, None
+        mv = memoryview(rc_st['buf']).cast('B')
+        if bytes(mv[:8]) != b'MDFNSVST': return None, None
+        p_, at_ = 32, {}
+        while p_ + 36 <= len(mv):                            # (the sections as state_patch.offsets walks them)
+            nm_ = bytes(mv[p_:p_ + 32]).rstrip(b'\0'); ln_ = struct.unpack_from('<I', mv, p_ + 32)[0]
+            if nm_ in (b'CART_EXTRAM', b'MAIN'):
+                q_, e_ = p_ + 36, p_ + 36 + ln_
+                while q_ < e_:
+                    nl_ = mv[q_]; vn_ = bytes(mv[q_ + 1:q_ + 1 + nl_]); vs_ = struct.unpack_from('<I', mv, q_ + 1 + nl_)[0]
+                    if (nm_, vn_) in ((b'CART_EXTRAM', b'LO'), (b'CART_EXTRAM', b'HI'), (b'MAIN', b'WorkRAML')):
+                        at_[vn_.decode()] = (q_ + 5 + nl_, vs_)
+                    q_ += 5 + nl_ + vs_
+            p_ += 36 + ln_
+        return (mv, at_) if len(at_) == 3 else (None, None)
+
+    def rc_rd(mv, at_, a_, n_):
+        """bytes at a_ (the cartridge, work RAM-L from the state; work RAM-H through Host.read): kept as little-endian words"""
+        if 0x06000000 <= a_ < 0x06100000: return h.read(a_, n_)
+        out, x = bytearray(), a_ & 0x1FFFFFFF
+        while n_ > 0:
+            if 0x02400000 <= x < 0x02600000: sec_, base_ = 'LO', 0x02400000
+            elif 0x02600000 <= x < 0x02800000: sec_, base_ = 'HI', 0x02600000
+            elif 0x00200000 <= x < 0x00300000: sec_, base_ = 'WorkRAML', 0x00200000
+            else: raise ValueError(f'{x:08X} is not on the cartridge or in work RAM')
+            o_, sz_ = at_[sec_]
+            rel_ = x - base_; k_ = min(n_, sz_ - rel_)
+            s_, e_ = rel_ & ~1, (rel_ + k_ + 1) & ~1
+            raw_ = bytearray(mv[o_ + s_:o_ + e_]); raw_[0::2], raw_[1::2] = raw_[1::2], raw_[0::2]
+            out += raw_[rel_ - s_:rel_ - s_ + k_]; x += k_; n_ -= k_
+        return bytes(out)
+
+    def rc_disc(fad, off, n):
+        if rc_st['tr'] is None:
+            cue_ = open(a.image + '.cue', encoding='latin1').read()
+            rc_st['tr'] = open(os.path.join(os.path.dirname(os.path.abspath(a.image + '.cue')),
+                                            re.search(r'FILE "([^"]+)"', cue_).group(1)), 'rb')
+        out, lba_, o_ = bytearray(), fad - 150 + off // 2048, off % 2048
+        while len(out) < n:
+            rc_st['tr'].seek(lba_ * 2352 + 16); s_ = rc_st['tr'].read(2048)
+            if len(s_) < 2048: break
+            out += s_[o_:]; o_ = 0; lba_ += 1
+        return bytes(out[:n])
+
+    def rc_hits(mv, at_):
+        return struct.unpack('>I', rc_rd(mv, at_, 0x22440020, 4))[0]
+
+    def rc_sample():
+        recs_ = h.read(0x06024400, 16 * 32)
+        for i_ in range(16):
+            w_ = struct.unpack_from('>8I', recs_, 32 * i_)
+            if not (0x22440100 <= w_[7] < 0x22440100 + 128 * 32):
+                rc_st['seen'].pop(i_, None); continue
+            k_ = (w_[7], w_[0], w_[1], w_[2])
+            if rc_st['seen'].get(i_) == k_: continue
+            rc_st['seen'][i_] = k_
+            mv, at_ = rc_state()
+            if mv is None:
+                rc_st['err'] = 'no state with the cartridge'; continue
+            if rc_st['h0'] is None: rc_st['h0'] = (f, rc_hits(mv, at_))
+            k0, k1, off_, req_, ln_, ad_, val_, mk_ = struct.unpack('>8I', rc_rd(mv, at_, w_[7], 32))
+            dp_ = h.r32(0x06024618) + w_[0] * 12
+            d0_, d1_ = struct.unpack('>2I', rc_rd(mv, at_, dp_, 8))
+            okk_ = (d0_, d1_) == (k0, k1)
+            data_ = rc_rd(mv, at_, ad_, ln_) if 0 < ln_ <= 0x80000 else b''
+            okb_ = bool(data_) and data_ == rc_disc(k0, off_, ln_)
+            rc_st['hits'] += 1; rc_st['keybad'] += not okk_; rc_st['bad'] += not okb_
+            say(f'  frame {f}: RCHIT record {i_}: file {w_[0]:#x} to {w_[1]:08X} offset {w_[2]:#x} <- entry {(w_[7] - 0x22440100) // 32} '
+                f'(key FAD {k0:#x} size {k1:#x}, offset {off_:#x}, asked {req_:#x}, {ln_} bytes at {ad_:08X}, valid {val_}, kept {mk_}): '
+                + ('the key = the file\'s directory entry' if okk_ else f'the key != the file\'s directory entry ({d0_:#x} {d1_:#x})')
+                + ('; its bytes = the disc\'s' if okb_ else '; its bytes DIFFER from the disc\'s'))
+
     def step(buttons):
         nonlocal f
         m = h.r32(MSG)
@@ -753,6 +845,7 @@ def main():
         if swm[0] is not None: sw_sample()
         if a.song_log: song_sample()
         if a.vol_log: vol_sample()
+        if a.rc_log: rc_sample()
 
     def bypass(choice):
         """--bypass-select (SYNTHETIC): the title scene's call of the Campaign select's overlay (X1OPMOV: the pool word
@@ -1072,7 +1165,7 @@ def main():
             # live tables are then another moment's (wx3's loaded.state: B10's), so B15's application after a restart is not
             # compared (as a record waiting in the state)
             bl_ = h.read(gs() + 0x19, 1)[0] if 0x06000000 <= gs() < 0x06100000 else None
-            live_ = f > 2 and bl_ == rb_[4]
+            live_ = f > a.f0 + 2 and bl_ == rb_[4]
             p3['rst'], p3['rst_tabs'] = h.read(SPLIT_RST, n_), ((mons, chars, rg, f) if live_ else None)
             held.pop(rb_[4], None) if held.get(rb_[4], (0, 0, 0, -1))[3] == f else None
             splits.append((f, 'restart copy', rb_[4], f'{n_} bytes at {SPLIT_RST:08X}', f'round {g[0x11F]}, turn {g[0x2B]}', None))
@@ -1205,7 +1298,7 @@ def main():
         h.write(gs() + 0x10, struct.pack('>HH', to_, en_)); h.write(h.r32(FIELD) + 4, struct.pack('>I', 999))
         how = how_sw = f'its move {sw["from"]} -> {to_}.{en_} made at once (SYNTHETIC: the layer\'s last scene set to {sw["from"]})'
         say('# switch ' + str(done + 1) + ': ' + how)
-    while f < a.frames and stop is None:
+    while f - a.f0 < a.frames and stop is None:
         sc, en = scene()
         cur = (sc, en)
         if cur != last and sc is not None:
@@ -1559,6 +1652,37 @@ def main():
             say(f'  frame {f}: the action\'s kind written 97 at a combat scene\'s end in bank {snap.bank} battle row {scene()[0]}, '
                 f'{n_alt[0]} alternation switches done (--egress, SYNTHETIC: X007\'s Egress path); the home holds '
                 f'{h.read(SPLIT_HOME, 5)[0]} {h.read(SPLIT_HOME, 5)[4]:#x}')
+        if a.combat_log:                                     # (22 Dec 2026, 19:1x, wfw1) --combat-log
+            if cm_ and not p3['in_cmb']:
+                p3['cmb'] = dict(f=f, att=None, tgt=None, c=h.read(CHARS, 0x40 * 0xB0), m=h.read(MONS + 0xB0 * 0x80, 60 * 0xB0), bank=snap.bank,
+                                 row=scene()[0])
+            if cm_ and p3.get('cmb') and p3['cmb']['att'] is None:
+                w_ = h.r32(0x06087E84)
+                if w_ < 0x200: p3['cmb']['att'] = w_; p3['cmb']['tgt'] = h.r32(0x06087E98)    # (the other side: cleave_pierce_test's)
+            if p3['in_cmb'] and not cm_ and p3.get('cmb'):
+                c0_ = p3.pop('cmb'); c1_, m1_ = h.read(CHARS, 0x40 * 0xB0), h.read(MONS + 0xB0 * 0x80, 60 * 0xB0)
+
+                def u_desc(r_, u_):
+                    nm_ = bytes(r_[0:12]).split(b'\0')[0].decode('latin1', 'replace')
+                    return (f'unit {u_:#x} {nm_!r} level {r_[0x13]} max HP {struct.unpack_from(">h", r_, 0x10)[0]} MP {r_[0x12]}, '
+                            f'attack {r_[0x14]}/{r_[0x85]} defence {r_[0x15]}/{r_[0x86]} agility {r_[0x16]}/{r_[0x87]} (base/now)')
+                ch_ = []
+                for base_, old_, new_, n_ in ((0, c0_['c'], c1_, 0x40), (0x80, c0_['m'], m1_, 60)):
+                    for k_ in range(n_):
+                        o_, n2_ = old_[0xB0 * k_:0xB0 * k_ + 0xB0], new_[0xB0 * k_:0xB0 * k_ + 0xB0]
+                        if struct.unpack_from('>h', n2_, 0x10)[0] <= 0: continue
+                        hp0_, hp1_ = struct.unpack_from('>h', o_, 0x82)[0], struct.unpack_from('>h', n2_, 0x82)[0]
+                        if hp0_ != hp1_ or o_[0x84] != n2_[0x84] or o_[0x9B:0xA3] != n2_[0x9B:0xA3]:
+                            ch_.append(f'{u_desc(n2_, base_ + k_)}: HP {hp0_} -> {hp1_}, MP {o_[0x84]} -> {n2_[0x84]}'
+                                       + (f', status {o_[0x9B:0xA3].hex()} -> {n2_[0x9B:0xA3].hex()}' if o_[0x9B:0xA3] != n2_[0x9B:0xA3] else ''))
+                at_ = c0_['att']
+                if at_ is None: at_s = 'not seen'
+                else:
+                    ar_ = (c1_ if at_ < 0x80 else m1_)[0xB0 * (at_ & 0x7F):0xB0 * (at_ & 0x7F) + 0xB0]
+                    at_s = u_desc(ar_, at_) + f', HP {struct.unpack_from(">h", ar_, 0x82)[0]}'
+                say(f'  frame {f}: COMBAT frames {c0_["f"]}-{f} (bank {c0_["bank"]} battle row {c0_["row"]}): the attacker {at_s}'
+                    + (f' (the word 0x06087E98: {c0_["tgt"]:#x})' if c0_['tgt'] is not None else '') + '; '
+                    + ('; '.join(ch_) if ch_ else 'no unit\'s HP, MP or status changed'))
         p3['in_cmb'] = cm_
         ad = aid_due() if in_battle and (snap.bank, scene()[0]) not in force_win else None
         alt_fw = alt_hold = False                            # (22 Dec 2026, wfp2) the alternation's battles: --first-win
@@ -1582,6 +1706,18 @@ def main():
             say(f'  frame {f}: unit {ld} (the leader) to 0 HP, ' + (f'{f - applied[0][1]} frames after battle {applied[0][0]:#x} '
                 f'came back from its record, {n_alt[0]} alternation switches done' if nl_ >= 0 else
                 f'{f - b_start} frames into the battle (no record needed)') + ' (--force-loss, SYNTHETIC)')
+        if in_battle and alt_on(snap.done) and p3.get('gold') is None:
+            # (22 Dec 2026, 19:1x, wfw1: wfw1_p15_wc2's fall in play had no gold lines) the leader brought down in play while both
+            # battles are on: both forces' gold taken as --force-loss takes it, in the frame the leader's HP is first 0
+            ld_ = h.read(gs() + 0x100, 1)[0]
+            r_ = h.read(CHARS + 0xB0 * ld_, 0x84)
+            hp_, mhp_ = struct.unpack_from('>h', r_, 0x82)[0], struct.unpack_from('>h', r_, 0x10)[0]
+            if mhp_ > 0 and hp_ <= 0 and p3.get('nat_hp', 1) > 0:
+                ob_ = 2 if snap.bank == 1 else 1
+                p3['gold'] = dict(f=f, bank=snap.bank, live=snap.gold, other=snap.store(FORCE[ob_] - 1), ob=ob_, play=True)
+                say(f'  frame {f}: GOLD at the fall: bank {snap.bank}\'s force (the fallen leader\'s) {snap.gold}, bank {ob_}\'s '
+                    f'force (in its store) {p3["gold"]["other"]} (the leader, unit {ld_}, brought down in play: HP {hp_} of {mhp_})')
+            p3['nat_hp'] = hp_ if mhp_ > 0 else 1
         if ad and ad[0] is not None and f - b_start >= a.aid_after and (f - b_start - a.aid_after) % 3000 == 0:
             fl_ = lambda x: h.read(FLAGS + (x >> 3), 1)[0] >> (x & 7) & 1
             setf = lambda x: h.write(FLAGS + (x >> 3), bytes([h.read(FLAGS + (x >> 3), 1)[0] | 1 << (x & 7)]))
@@ -1726,9 +1862,18 @@ def main():
         say(f'  frame {f}: {"control" if control else "stuck"} in scene {scene()}: {how}')
         since, still, menu_at = 0, 0, None
     say(f'# the run ended at frame {f}: {done} of {len(sws)} switches; ' + (stop or 'the frame budget'))
+    if a.rc_log:                                         # (22 Dec 2026, 19:1x, wfw1) --rc-log's count
+        mv_, at_ = rc_state()
+        h1_ = rc_hits(mv_, at_) if mv_ is not None else None
+        say(f'# RCHIT: {rc_st["hits"]} reads served from the cache seen and checked: {rc_st["bad"]} with bytes other than the '
+            f'disc\'s, {rc_st["keybad"]} with a key other than the file\'s directory entry; the cache\'s hit counter '
+            + (f'{rc_st["h0"][1]} at frame {rc_st["h0"][0]} (the first hit seen) -> {h1_} at the end ({h1_ - rc_st["h0"][1]} more after '
+               f'it)' if rc_st['h0'] and h1_ is not None else f'not read ({rc_st["err"] or "no hit seen"})'))
     if p3['conv'] or p3['restarts'] or p3['egr']:
         say(f'# phase 3: {len(p3["conv"])} old-save conversions, {len(p3["restarts"])} restarts ('
-            + ', '.join(f'frame {r_["f"]} ' + ('ok' if all(x[1] for x in r_['checks']) and r_['setup'] and not r_['heal'][1] else 'FAIL')
+            + ', '.join(f'frame {r_["f"]} ' + ('ok' if all(x[1] for x in r_['checks']) and r_['setup'] and not r_['heal'][1]
+                                                   and (r_.get('gold') or (0, 0, 0, True))[3] else 'FAIL')
+                        + ('' if r_.get('gold') else ' (no gold measured)')
                         for r_ in p3['restarts']) + f'), {len(p3["egr"])} Egress (' + ', '.join(
                 f'bank {x["bank"]} frame {x["f"]}: back {x["back"]}' for x in p3['egr']) + ')')
     with open(os.path.join(a.out, 'sync_run.md'), 'w', encoding='utf-8', newline='\n') as md:
