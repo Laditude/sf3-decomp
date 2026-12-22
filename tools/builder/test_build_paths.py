@@ -52,6 +52,7 @@ try:
         assert not os.path.isfile(os.path.join(d, 'm68k-elf-gcc' + bp.EXE))
         del os.environ['SF3PC_INSTALLER']
         assert all(bp.find(k)[1] == 'missing' for k in bp.SETS)
+        assert bp.fast_work_default() == '', 'a setup build never uses this PC\'s fast work folder'
         del os.environ['SF3_NO_DEV_TOOLCHAIN']
         # recipes.build_tool_dirs reads the same function (the Build step's check and the build agree)
         import recipes

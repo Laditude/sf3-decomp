@@ -101,7 +101,10 @@ def dirs():
 
 
 def fast_work_default():
-    """this PC's fast work folder for builds, '' on a computer without its parent folder (never a player's D: drive)"""
+    """this PC's fast work folder for builds, '' on a computer without its parent folder (never a player's D: drive), and ''
+    with SF3_NO_DEV_TOOLCHAIN=1 (22 Dec 2026, PC Native's finding: a setup's build on this PC used, and cleaned stale folders
+    in, the decomp's own D:\\SF3Sync\\build_work; with the variable a build sees nothing of this PC's, as on a player's)"""
+    if os.environ.get(NO_DEV) == '1': return ''
     return FAST_WORK if os.path.isdir(os.path.dirname(FAST_WORK)) else ''
 
 
