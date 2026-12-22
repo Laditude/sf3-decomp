@@ -27,6 +27,9 @@
  *   0x227F0000  64 KB   (free tail)       the set-up's test cells (0x227F0000, 0x227FFFFC); 0x227F0800 is the Bestiary Trackers' (below)
  *   0x227F0800   6 KB   CART_BT           the Bestiary Trackers' counters (OPT_BESTIARY_TRACKERS; bestiary_trackers.h: 8 + 339 x 14 =
  *                                         4,754 B, save block 5), inside the free tail
+ *   0x227F2000  54 KB   CART_ITEMS        Extended items' block (OPT_EXTENDED_ITEMS; item_block.h, xit2 22 Dec 2026): the rest of the free
+ *                                         tail to 0x227FF800, whole sectors (the last sector keeps the set-up's test cell 0x227FFFFC); a
+ *                                         file read whole at each start (step 2: the rows of ids 300 / 318-511, 4,688-5,120 B used, 3 sectors)
  *
  * 0x22420000-0x2243FFFF was proven unused before this map gave it out (cart1: the cart-watch tracing core's read, write and
  * execute marks over real play on the Definitive with every cartridge switch; docs/ENGINE_NOTES.md "The cartridge map").
@@ -71,6 +74,8 @@
 #define CART_END                0x22800000
 #define CART_BT_ADDR            0x227F0800              /* the Bestiary Trackers' state, inside the free tail (above the set-up's test cell) */
 #define CART_BT_BYTES           0x1800
+#define CART_ITEMS_ADDR         0x227F2000              /* (xit2, 22 Dec 2026) Extended items' block (item_block.h): the free tail after the Trackers' */
+#define CART_ITEMS_BYTES        0xD800                  /* to 0x227FF800: the last sector keeps the set-up's test cell (0x227FFFFC) */
 
 /* who may use a range (ca3, 7 Dec 2026): the build switches that own it, space-separated. emu/cart_watch.py reads these lines as text
  * (with the range names above) and holds every range whose owners are all off in the build untouched: no read, write or run. The
@@ -86,7 +91,8 @@
 #define CART_OWNERS_RC          "RAMCART_CACHE"
 #define CART_OWNERS_CHARS       "EXTENDED_CHARS"        /* (the read cache's, not this range's, with the switch off: emu/cart_watch.py joins them) */
 #define CART_OWNERS_BT          "BESTIARY_TRACKERS"
-#define CART_OWNERS_FREE        "RAMCART_CACHE SPECIALS_CART BANK_DIR_ON_CART CART_CODE"
+#define CART_OWNERS_ITEMS       "EXTENDED_ITEMS"
+#define CART_OWNERS_FREE        "RAMCART_CACHE SPECIALS_CART BANK_DIR_ON_CART CART_CODE EXTENDED_ITEMS"   /* (xit2: the item block is in it, CART_ITEMS) */
 
 /* every range follows the one before, whole sectors, inside the cartridge */
 _Static_assert(CART_GFS_DIR_ADDR + CART_GFS_DIR_BYTES == CART_SPECIALS_ADDR, "cart map: GFS directory / specials");
@@ -101,6 +107,8 @@ _Static_assert(CART_CHARS_ADDR + CART_CHARS_BYTES == CART_FREE_ADDR, "cart map: 
 _Static_assert(CART_RC_ADDR < CART_CHARS_ADDR && ((CART_CHARS_ADDR | CART_CHARS_BYTES) & 0x7FF) == 0, "cart map: the characters' range off whole sectors");
 _Static_assert(CART_BT_ADDR >= CART_FREE_ADDR + 4 && CART_BT_ADDR + CART_BT_BYTES <= CART_END - 4 && (CART_BT_ADDR & 0x7FF) == 0 &&
                (CART_BT_BYTES & 0x7FF) == 0, "cart map: the Bestiary Trackers' range: inside the free tail, off the set-up's test cells");
+_Static_assert(CART_ITEMS_ADDR == CART_BT_ADDR + CART_BT_BYTES && CART_ITEMS_ADDR + CART_ITEMS_BYTES <= CART_END - 0x800 &&
+               ((CART_ITEMS_ADDR | CART_ITEMS_BYTES) & 0x7FF) == 0, "cart map: Extended items' range: after the Trackers', whole sectors, off the set-up's last test cell");
 _Static_assert(((CART_SPELL_ROWS_ADDR | CART_SPELL_ROWS_BYTES | CART_SKILL_STATE_ADDR | CART_SKILL_STATE_BYTES
                  | CART_SKILL_TABLE_ADDR | CART_SKILL_TABLE_BYTES | CART_BATTLE_ADDR | CART_BATTLE_BYTES
                  | CART_CODE_ADDR | CART_CODE_BYTES) & 0x7FF) == 0, "cart map: a range not on whole sectors");
@@ -170,7 +178,17 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     X(rc_vdrop)                 /* 26: s1st_load_cb with SCENE_REREAD_SKIP: a read-ahead not started */ \
     X(wx_cart_set)              /* 27-29 (snow7, 17 Dec 2026): Changing Weather's code (weather.h WX_CART; stubs without it): 27 the roll and the indoor mark (X039's x039_weather is the hook) */ \
     X(wx_cart_resist)           /* 28: the weather's resistance change (X013's x013_wx_resist is the hook) */ \
-    X(wx_snow_cell)             /* 29: whether a unit's map cell shows snow, the snow ground's list included (X013's x013_snow_target calls it) */
+    X(wx_snow_cell)             /* 29: whether a unit's map cell shows snow, the snow ground's list included (X013's x013_snow_target calls it) */ \
+    CART_FUNCS_ITEMS(X)         /* 30 (xit2, 22 Dec 2026) with OPT_EXTENDED_ITEMS only: cart_item_block (below) */
+
+/* (xit2, 22 Dec 2026) an entry only a switch's build has: CART_FUNCS's last, so a build without the switch keeps its table and block as
+ * before (byte-identical). cart_build.py reads the #if below for the build's list. Entries appended later go before it. The PC has no
+ * code block and keeps the switch off (item_block.h ITEM_BLOCK_ON): its run-time switch model cannot follow a macro with a value per arm */
+#if OPT_EXTENDED_ITEMS && !defined(PLATFORM_PC)
+#define CART_FUNCS_ITEMS(X)     X(cart_item_block)      /* Extended items' block read into CART_ITEMS and its header checked (item_block.h item_block_load; x002_main is the hook) */
+#else
+#define CART_FUNCS_ITEMS(X)
+#endif
 
 #define CART_ID_(name)          CART_ID_##name,
 enum { CART_FUNCS(CART_ID_) CART_FN_COUNT };

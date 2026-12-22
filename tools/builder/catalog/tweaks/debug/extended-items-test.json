@@ -1,0 +1,28 @@
+{
+  "format": 2,
+  "id": "extended-items-test",
+  "kind": "mod",
+  "status": "planned",
+  "order": 96,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "CART_CODE",
+    "EXTENDED_ITEMS",
+    "EXTENDED_ITEMS_TEST"
+  ],
+  "cart_only": true,
+  "source": {
+    "type": "decomp-option",
+    "item": "EXTENDED_ITEMS"
+  },
+  "x-built": "22 Dec 2026 (xit2, step 2 of the Extended items' build plan, Work/runs/agents/2026-12-21_xit1_handover.md 4.6): the item rows of ids 318-511 (300-511 without the scenario layer) in the item block on the 4 MB cartridge (decomp/include/item_block.h, cart_map.h CART_ITEMS), read at each start by the cartridge code block (cart_item_block), and X002's row look-up answering those ids from it. EXTENDED_ITEMS_TEST fills the rows of ids 318-511 with SYNTHETIC copies of S3's rows 1-194 (tools/data/items_block.py --test-rows). No game change: no content gives an id past 317, and the ids have no counts, text or icons yet (steps 3-6). For the play proofs; the Extension itself (core/extensions/extended-items) is wired to the steps in step 7.",
+  "x-open": "Real hardware is unproven: the rows are read on the A-bus and Beetle has no wait states."
+}

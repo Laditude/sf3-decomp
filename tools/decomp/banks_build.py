@@ -241,6 +241,13 @@ EMBLEM_ID = CART_ID + 1                                                         
 SNOW3 = '_SNOW3.BIN'
 SNOW_ID = EMBLEM_ID + 1                                                              # 1210
 SNOW_DIR = {'S1': '_SMFFFF.BIN', 'S2': '_2MFFFF.BIN'}
+# Extended items' block (OPT_EXTENDED_ITEMS, 22 Dec 2026, xit2: decomp/include/item_block.h): tools/data/items_block.py's _XITEMS.BIN (the
+# rows of the item ids past the resident ones; the same file in every directory, the root's, as the cartridge code block) at the id after
+# the snow ground's, which X002 is built with (-DITEM_BLOCK_FILE); x002_main reads it into the 4 MB cartridge at each start. The PD
+# Standalone: the next free id after its other added files. Not `_ITEMS.BIN`: an added file named `_?T...` is a text bank to
+# text_room (22 Dec 2026, xit2's first image stopped there)
+ITEMS = '_XITEMS.BIN'
+ITEMS_ID = SNOW_ID + 1                                                               # 1211
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -471,6 +478,7 @@ def spell_slots_ext(flags=None):
     # which options.h also sets for the Extended Spells, the Skill Tree and the code block's test): no reservation in 1ST
     if any(f'-DOPT_{n}=1' in fl for n in ('CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE')): return None
     if any(f.startswith('-DOPT_EXTENDED_CHARS=') and f != '-DOPT_EXTENDED_CHARS=0' for f in fl): return None      # (cex2: the step 1-4 brings the code block)
+    if any(f.startswith('-DOPT_EXTENDED_ITEMS=') and f != '-DOPT_EXTENDED_ITEMS=0' for f in fl): return None      # (xit2: the step brings it too)
     h = open(os.path.join(NEW, 'decomp', 'include', 'spell_slots.h'), encoding='utf-8').read()
     at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
     n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
@@ -574,6 +582,9 @@ def set_opt_flags(options, scenario):
     # the cartridge code block's file id (cart_id: CART_ID, the PD Standalone's the next free after the others)
     if cart_on(scenario) and '-DCART_CODE_FILE=' not in OPT_FLAGS:
         OPT_FLAGS += f' -DCART_CODE_FILE={cart_id(scenario)}'
+    # (xit2) Extended items' block's file id (items_id: ITEMS_ID, the PD Standalone's the next free after the others)
+    if items_on() and '-DITEM_BLOCK_FILE=' not in OPT_FLAGS:
+        OPT_FLAGS += f' -DITEM_BLOCK_FILE={items_id(scenario)}'
     # the switch emblem's file id (EMBLEM_ID: the all-in-one with the Synchronology only)
     if emblem_on() and '-DEMBLEM_FILE=' not in OPT_FLAGS:
         OPT_FLAGS += f' -DEMBLEM_FILE={EMBLEM_ID}'
@@ -671,8 +682,9 @@ def bskip_id(scenario=None):
 
 def cart_on(scenario=None):
     """the cartridge code block's file goes on the disc: OPT_CART_CODE is on (its users bring it: CART_CODE_TEST, options.h), or
-    RAMCART_CACHE (rcc2, 16 Dec 2026: the read cache's code is the block's, which 1ST's boot loads for it: cart_map.h RC_START)"""
-    return bool({'CART_CODE', 'CART_CODE_TEST', 'RAMCART_CACHE'} & set(on_switches()))
+    RAMCART_CACHE (rcc2, 16 Dec 2026: the read cache's code is the block's, which 1ST's boot loads for it: cart_map.h RC_START), or
+    EXTENDED_ITEMS (xit2, 22 Dec 2026: it brings CART_CODE; the item block's read is the block's, item_block.h)"""
+    return bool({'CART_CODE', 'CART_CODE_TEST', 'RAMCART_CACHE', 'EXTENDED_ITEMS'} & set(on_switches()))
 
 
 def cart_id(scenario=None):
@@ -680,6 +692,19 @@ def cart_id(scenario=None):
     sc = SCENARIOS.get(scenario or SCEN)
     return FIRST_NEW + len(sc['new_files']) + (1 if bprep_on() else 0) + (1 if bskip_on() else 0) \
         if sc and 'standalone' in sc else CART_ID
+
+
+def items_on(scenario=None):
+    """(xit2, 22 Dec 2026) Extended items' block goes on the disc: its switch is on (decomp/include/item_block.h)"""
+    return 'EXTENDED_ITEMS' in on_switches()
+
+
+def items_id(scenario=None):
+    """its file's id: ITEMS_ID, or in the PD Standalone the next free one after the bank file, the screen's, Battle Skip's and the
+    cartridge code block's"""
+    sc = SCENARIOS.get(scenario or SCEN)
+    return FIRST_NEW + len(sc['new_files']) + (1 if bprep_on() else 0) + (1 if bskip_on() else 0) + (1 if cart_on() else 0) \
+        if sc and 'standalone' in sc else ITEMS_ID
 
 
 def emblem_on(scenario=None):
@@ -733,7 +758,8 @@ def added_files():
     switch emblem's)"""
     return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
         + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else []) + ([BSKIP] if bskip_on() else []) \
-        + ([CART] if cart_on() else []) + ([EMBLEM] if emblem_on() else []) + (S2_BOOK_FILES if s2_book_on() else [])
+        + ([CART] if cart_on() else []) + ([EMBLEM] if emblem_on() else []) + ([ITEMS] if items_on() else []) \
+        + (S2_BOOK_FILES if s2_book_on() else [])
 
 
 def end_files():
@@ -1692,7 +1718,7 @@ def plan():
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
-    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on()), (CART, CART_ID, cart_on()), (EMBLEM, EMBLEM_ID, emblem_on())) if on}
+    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on()), (BSKIP, BSKIP_ID, bskip_on()), (CART, CART_ID, cart_on()), (EMBLEM, EMBLEM_ID, emblem_on()), (ITEMS, ITEMS_ID, items_on())) if on}
     fixed.update({n: FILM_ID + k for k, (n, _, _) in enumerate(film_extras())})     # the films past the first (films.py)
     if len(set(fixed.values())) != len(fixed): sys.exit(f'{SCEN}: two added files at one id: {fixed}')
     for n, i in fixed.items():
@@ -2180,6 +2206,35 @@ def emblem_file(ids, rep):
         sys.exit(f'the switch emblem: file {ids.get(EMBLEM)}, the flags '
                  f'{[f for f in OPT_FLAGS.split() if "EMBLEM_FILE" in f]}: not {EMBLEM_ID}')
     shutil.copyfile(emblem_build(SCEN, os.path.join(OUT_BANKS, 'emblem'), rep), out)
+
+
+def items_build(out, rep, x002=None):
+    """(xit2, 22 Dec 2026) Extended items' block (tools/data/items_block.py) into OUT -> the file's path: the rows of ids 318-511 (every
+    build here has the scenario layer, whose X002 keeps 300-317); empty rows, or with EXTENDED_ITEMS_TEST the SYNTHETIC test rows (S3's
+    rows 1-194 from X002, the image's relinked build)"""
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    test = 'EXTENDED_ITEMS_TEST' in on_switches()
+    cmd = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'items_block.py'), os.path.join(out, ITEMS), '--first', '318']
+    if test: cmd += ['--test-rows', x002 or module_of('X002.BIN')]
+    if run(cmd, os.path.join(out, 'items.log'), None, cwd=ROOT):
+        sys.exit(f"Extended items' block: {os.path.join(out, 'items.log')}")
+    rep.append(f'EXTENDED_ITEMS: ' + open(os.path.join(out, 'items.log'), encoding='utf-8').read().strip().split('\n')[-1]
+               + ': x002_main reads it into the RAM CARTRIDGE (0x227F2000): the image needs it')
+    return os.path.join(out, ITEMS)
+
+
+def items_file(ids, rep):
+    """(xit2) Extended items' block (OPT_EXTENDED_ITEMS: decomp/include/item_block.h) -> OUT_BANKS/_XITEMS.BIN; the image puts it at
+    items_id(), which the switch-on builds read (-DITEM_BLOCK_FILE). Without the switch an older one is removed"""
+    out = os.path.join(OUT_BANKS, ITEMS)
+    if not items_on():
+        if os.path.exists(out): os.remove(out)
+        return
+    if ids.get(ITEMS) != items_id() or f'-DITEM_BLOCK_FILE={items_id()}' not in OPT_FLAGS.split():
+        sys.exit(f"Extended items' block: file {ids.get(ITEMS)}, the flags "
+                 f'{[f for f in OPT_FLAGS.split() if "ITEM_BLOCK_FILE" in f]}: not {items_id()}')
+    shutil.copyfile(items_build(os.path.join(OUT_BANKS, 'items'), rep), out)
 
 
 def mbank_file(ids, j, rep):
@@ -2886,6 +2941,7 @@ def banks(a):
     bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
     cart_file(ids, rep)                              # the cartridge code block (CART_CODE)
     emblem_file(ids, rep)                            # the switch emblem (SYNC_EMBLEM, the Synchronology)
+    items_file(ids, rep)                             # (xit2) Extended items' block (EXTENDED_ITEMS)
     port_files = {}                                  # port files the image takes from elsewhere (the HQ map: the Bestiary's or the bookcase's)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
@@ -3063,6 +3119,9 @@ def standalone_plan(which):
     if cart_on():                                    # the cartridge code block after that
         ids[CART] = nxt
         nxt += 1
+    if items_on():                                   # (xit2) Extended items' block after that
+        ids[ITEMS] = nxt
+        nxt += 1
     return ids, reuse, holes, s3, pd, nxt
 
 
@@ -3113,6 +3172,7 @@ def banks_pd(a):
     bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP), its picture the PD's (BPS3)
     bskip_file(ids, rep)                             # Battle Skip's overlay (MENU_BATTLE_SKIP)
     cart_file(ids, rep)                              # the cartridge code block (CART_CODE)
+    items_file(ids, rep)                             # (xit2) Extended items' block (EXTENDED_ITEMS)
     rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, '
                + ', '.join(f'{n} {len(b)}' for n, b in blocks) + f'); the layer boots into it (BANK_BOOT {SC["bank"]}); '
                f'new game (unused): scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file {x33}; '
@@ -3198,6 +3258,7 @@ def image_pd(a):
     if BSKIP in ids: add[BSKIP] = os.path.join(OUT_BANKS, BSKIP)
     if CART in ids: add[CART] = os.path.join(OUT_BANKS, CART)
     if EMBLEM in ids: add[EMBLEM] = os.path.join(OUT_BANKS, EMBLEM)
+    if ITEMS in ids: add[ITEMS] = os.path.join(OUT_BANKS, ITEMS)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
@@ -3207,6 +3268,7 @@ def image_pd(a):
         if n == BSKIP: src[n] = 'our build (Battle Skip\'s overlay)'; continue
         if n == CART: src[n] = 'our build (the cartridge code block)'; continue
         if n == EMBLEM: src[n] = 'our build (the switch emblem)'; continue
+        if n == ITEMS: src[n] = 'our build (Extended items\' block)'; continue
         src[n] = ('our build (' + _relw(p) + ')' if n in scenes or n in NEW_FILES else
                   'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
     big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())
@@ -3639,6 +3701,9 @@ def image(a):
     if EMBLEM in ids:                                           # the switch emblem (`banks` with SYNC_EMBLEM)
         add[EMBLEM] = os.path.join(OUT_BANKS, EMBLEM)
         rep.append(f'{EMBLEM}: the switch emblem at file {ids[EMBLEM]} (x002_main loads it: -DEMBLEM_FILE={EMBLEM_ID})')
+    if ITEMS in ids:                                            # (xit2) Extended items' block (`banks` with EXTENDED_ITEMS)
+        add[ITEMS] = os.path.join(OUT_BANKS, ITEMS)
+        rep.append(f'{ITEMS}: Extended items\' block at file {ids[ITEMS]} (x002_main reads it: -DITEM_BLOCK_FILE={ITEMS_ID})')
     add.update(pl.get('port_files', {}))
     # the own title (BANKS_OWN_TITLE, 20 Nov 2026): the scenario's own LOGO.SPR in S3's place (its title code draws it); the films
     # chosen (films.py: the first opening and logo in S3's places, the others at their ids, plan's `fixed`), all from
@@ -3774,6 +3839,7 @@ def all_dirs(rep, base='original'):
         if BSKIP in ids: files[BSKIP] = os.path.join(OUT_BANKS, BSKIP)     # (each directory its own build of the overlay)
         if CART in ids: files[CART] = os.path.join(OUT_BANKS, CART)        # (replaced by the root's below: one block resident)
         if EMBLEM in ids: files[EMBLEM] = os.path.join(OUT_BANKS, EMBLEM)  # (replaced by the root's below: one file)
+        if ITEMS in ids: files[ITEMS] = os.path.join(OUT_BANKS, ITEMS)     # (xit2: replaced by the root's below: one block)
         if MBANK in ids: sys.exit('WIDE_MONSTER_IDS: the all-in-one carries no monster bank files yet (one per directory)')
         files.update(pl.get('port_files', {}))
         fdir = os.path.join(BANKS, 'films_all')
@@ -4510,8 +4576,10 @@ def image_all(a):
         fixed[CART_ID] = CART; root_files[CART] = cart_build('S3', os.path.join(BANKS, 'cart_s3'), rep)   # loads it there)
     if emblem_on():                                  # the switch emblem: the root's, in every directory too (X002 reads it in
         fixed[EMBLEM_ID] = EMBLEM; root_files[EMBLEM] = emblem_build('S3', os.path.join(BANKS, 'emblem_s3'), rep, root=True)   # the bank's)
+    if items_on():                                   # (xit2) Extended items' block: the root's, in every directory too (x002_main
+        fixed[ITEMS_ID] = ITEMS; root_files[ITEMS] = items_build(os.path.join(BANKS, 'items_s3'), rep)   # reads it in the bank's)
     for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
-        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK, CART, EMBLEM) + tuple(f_add):
+        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK, CART, EMBLEM, ITEMS) + tuple(f_add):
             if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])
     snow = snow_reserve(dirs, root_files, fixed) if snow_on() else None   # (16 Dec 2026, snow6: filled below, before the files are hashed)
     # the directory table's place: every text bank of the disc (S3's X5 files, both scenarios' banks) ends before

@@ -704,7 +704,7 @@ def measure_relinked(folder, switches, data, plan=None):
                 at = re.search(r'#define\s+SS_EXT_AT\s+(0x[0-9A-Fa-f]+)', h)
                 n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
                 out[u]['layout']['ss_ext'] = {'at': int(at.group(1), 16), 'bytes': int(n.group(1)), 'on': 'SPELL_SLOTS',
-                                              'unless': ['CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE', 'EXTENDED_CHARS']}
+                                              'unless': ['CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE', 'EXTENDED_CHARS', 'EXTENDED_ITEMS']}
     rec = {'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
            'switches': keys_all, 'units': out}
     if plan is not None:                          # (a plan's NAME=1 of a switch with no values is the build's NAME)

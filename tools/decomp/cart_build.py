@@ -33,7 +33,17 @@ def header():
     h = {k: int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1), 0)
          for k in ('CART_CODE_ADDR', 'CART_CODE_BYTES', 'CART_SS_EXT_BYTES', 'CART_CODE_MAGIC', 'CART_CODE_VERSION', 'CART_CODE_HDR', 'CART_TEST_COPY')}
     body = re.search(r'#define\s+CART_FUNCS\(X\)((?:[^\n]*\\\n)*[^\n]*)', t).group(1)
-    h['funcs'] = re.findall(r'\bX\((\w+)\)', body)
+    # (xit2, 22 Dec 2026) a switch's own entries (CART_FUNCS_<NAME>(X), defined under `#if OPT_<SWITCH>` (`&& !defined(PLATFORM_PC)`: the
+    # PC has no code block) with an empty #else): in the list when the build's flags turn the switch on (hybrid.CFLAGS, HYBRID_EXTRA_CFLAGS included)
+    on = {m.group(1) for m in (re.match(r'-D(OPT_\w+)(?:=(.*))?$', f) for f in hybrid.CFLAGS) if m and m.group(2) not in ('0',)}
+    h['funcs'] = []
+    for name, sub in re.findall(r'\bX\((\w+)\)|\b(CART_FUNCS_\w+)\(X\)', body):
+        if name:
+            h['funcs'].append(name)
+            continue
+        d = re.search(r'#if\s+(OPT_\w+)(?:\s*&&\s*!defined\(PLATFORM_PC\))?\s*\n#define\s+' + sub + r'\(X\)([^\n]*)\n#else\s*\n#define\s+' + sub + r'\(X\)\s*\n#endif', t)
+        if not d: sys.exit(f'cart_map.h: {sub} is not `#if OPT_X` / #define / #else / empty #define / #endif')
+        if d.group(1) in on: h['funcs'] += re.findall(r'\bX\((\w+)\)', d.group(2))
     h['CART_CODE_RUN'] = h['CART_CODE_ADDR'] & 0x0FFFFFFF
     h['CART_CODE_USABLE'] = h['CART_CODE_BYTES'] - h['CART_SS_EXT_BYTES']      # (the range's last bytes are Spell Slots' extension: cart_map.h)
     return h
@@ -61,7 +71,8 @@ def build(out, mods=None, spells=None, spell_pics=None):
     os.makedirs(out, exist_ok=True)
     calls = sorted({int(a, 16) for f in (SRC, os.path.join(INC, 'cart_test.h'), os.path.join(INC, 'skill_tab.h'), os.path.join(INC, 'skill_state.h'), os.path.join(INC, 'debug_room.h'),
                                          os.path.join(INC, 'ramcart_cache.h'),      # (rcc2, 16 Dec 2026: the read cache's GFS call)
-                                         os.path.join(INC, 'weather.h'))            # (snow7, 17 Dec 2026: wx_set's random number)
+                                         os.path.join(INC, 'weather.h'),            # (snow7, 17 Dec 2026: wx_set's random number)
+                                         os.path.join(INC, 'item_block.h'))         # (xit2, 22 Dec 2026: the item block's read and clear)
                     for a in re.findall(r'FN1ST\((0x[0-9A-Fa-f]+)\)', open(f, encoding='utf-8').read())})
     pins = pinned_1st(mods) if mods else None
     if pins is not None: calls = calls_compiled(SRC, list(hybrid.CFLAGS), calls, INC)   # (18 Dec 2026) only the calls this compile keeps
