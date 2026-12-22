@@ -324,8 +324,11 @@ def main():
             check(f'ends: E1 S2 {e1["from"]} -> {e1["to"]} (B10 won first, SYNTHETIC: W4 marked done in S2) into S1 at its held point',
                   (bank(), scene()), (1, tuple(sws[first + 2]['hold'])))
             bits0 = done_bits()
+            # (22 Dec 2026, wfd1) no longer the ambush's cut move S1 20 -> 255 here: since phase 2 that move is the alternation's
+            # A1 (SYNC_ALT_S1, armed by W4's bit), so the test's own move fired it into S2 (and the two checks after it failed
+            # with it). The game makes no such move after E1: x007_split_alt returns once SYNC_FALL_END1 is set, and the
+            # ambush's bank_cut_out(SYNC_CUT_S1_EDMUND) is 0 with its done bit 25 set (banks.h BANK_CUT_NEXT)
             for a_, b_, why in ((20, 98, 'B15 lost: its defeat exit to Vagabond'), (98, 20, 'back to B15'),
-                                (20, 255, 'the ambush\'s cut move (not made: no cut armed; none fires)'),
                                 (20, 97, 'B15 won (whole): E1\' shares E1\'s bit')):
                 request(DUMMY, 1); request(a_, 1); request(b_, 1)
                 check(f'ends: after E1, S1 {a_} -> {b_} ({why}): no switch', (bank(), scene()[0], done_bits()), (1, b_, bits0))
