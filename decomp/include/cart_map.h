@@ -190,6 +190,7 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
 
 #ifdef PLATFORM_PC
 #define CART_CODE_READY()       1
+#define CART_HOOK_READY()       1
 #define CART_CALL(name, ret, args)      name
 #define CART_CODE_LOAD()        ((void)0)
 #else
@@ -203,8 +204,23 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
  * address; waited for) into CART_CODE_ADDR when the 4 MB cartridge is there. cart_build.py pads the file to whole sectors
  * and keeps it within CART_CODE_BYTES. Nothing in the SH-2's cache can be stale: nothing runs from or reads the block's
  * cached mirror before the first load, and a later load (the debug new game's second x002_main) writes the same bytes */
-#if OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)
-#define CART_CODE_LOAD()        ((void)0)       /* (snow7) 1ST's boot loads the block in this build: RC_START below */
+/* (xsfit, 18 Dec 2026) CART_CODE_AT_BOOT: 1ST's boot loads the block (RC_START below, s1st_main before its first read) in every build
+ * with the code block (snow7 did it first for Changing Weather; the read cache, RAMCART_CACHE, loads it there in every build). Then:
+ *   - x002_main does not load it again (CART_CODE_LOAD empty): the second load wrote the same bytes (the block is the same file in
+ *     every directory); one whole-file read less at each start;
+ *   - a hook may call the block without CART_CODE_READY's test (CART_HOOK_READY 1, as weather.h's hooks): such a build goes back to
+ *     the system menu at the boot without the 4 MB cartridge (1st.c CART_ONLY_USERS: OPT_CART_CODE), and with it the block is in
+ *     place before any module runs. With the owner's plan + Extended Spells + the read cache the all-in-one's X002 and X003 had no room
+ *     for x002_main's load and the hooks' tests (X002 8 bytes, X003 4 bytes short: Work/runs/agents/2026-12-18_xsfit_handover.md).
+ * Without the code block nothing calls it: CART_CODE_LOAD and RC_START are as before */
+#if OPT_CART_CODE
+#define CART_CODE_AT_BOOT       1
+#else
+#define CART_CODE_AT_BOOT       0
+#endif
+#define CART_HOOK_READY()       (CART_CODE_AT_BOOT || CART_CODE_READY())
+#if CART_CODE_AT_BOOT
+#define CART_CODE_LOAD()        ((void)0)       /* (snow7, xsfit) 1ST's boot loads the block in this build: RC_START below */
 #else
 #define CART_CODE_LOAD()        do { if (CART_CODE_FILE && CART_PRESENT())                                         \
                                          ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); } while (0)
@@ -225,11 +241,13 @@ _Static_assert(CART_CODE_HDR + 4 * CART_FN_COUNT <= 0x400, "cart map: the code b
                                          ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR);    \
                                          if (MEM32(CART_CODE_ADDR) == CART_CODE_MAGIC)                              \
                                              CART_CALL(rc_start, void, (void))(); } } while (0)
-#elif OPT_CHANGING_WEATHER && OPT_CART_CODE && !defined(PLATFORM_PC)
+#elif OPT_CART_CODE && !defined(PLATFORM_PC)
 /* (snow7, 17 Dec 2026) Changing Weather's code in the block (weather.h WX_CART: the Definitive and the Enhanced edition): 1ST's boot
  * (s1st_main, the read cache's place above) loads the block and x002_main does not (CART_CODE_LOAD above is empty): with the owner's
  * plan, the debug menu and Changing Weather the all-in-one's X002 had no room for x002_main's load (fitcheck ALL: 136 bytes over,
- * Work/jobq/snow7_fit.log). The same file, read once per start as before, only earlier; nothing calls the block before x002_main */
+ * Work/jobq/snow7_fit.log). The same file, read once per start as before, only earlier; nothing calls the block before x002_main.
+ * (xsfit, 18 Dec 2026) every build with the code block (CART_CODE_AT_BOOT above): the Extended Spells beside the owner's plan had
+ * the same lack of room in X002 and X003 without the read cache */
 #define RC_START()              do { if (CART_PRESENT() && CART_CODE_FILE)                                          \
                                          ((s32 (*)(s32, u32))FN1ST(0x060124F4))(CART_CODE_FILE, CART_CODE_ADDR); } while (0)
 #else

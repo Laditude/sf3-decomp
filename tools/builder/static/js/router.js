@@ -1,9 +1,10 @@
-// Tabs: the address's #hash names the tab (#build, #install, #config, #profiles, #characters, #randomizer, #discs, #patch, #settings).
-// Install, Config and Profiles show only while PC is chosen and pcapp is attached; Patch and Settings (the emulator) not while PC is chosen.
+// Tabs: the address's #hash names the tab (#build, #config, #profiles, #characters, #randomizer, #discs, #patch, #settings).
+// Config and Profiles show only while PC is chosen and pcapp is attached; Patch and Settings (the emulator) not while PC is chosen; the
+// unfinished ones (platform.js UNFINISHED) nowhere. #install, the PC's Install tab until 19 Dec 2026, opens its step of the Build tab.
 
 import { tabShown } from './platform.js';
 
-const TABS = ['build', 'install', 'config', 'profiles', 'characters', 'randomizer', 'discs', 'patch', 'settings'];
+const TABS = ['build', 'config', 'profiles', 'characters', 'randomizer', 'discs', 'patch', 'settings'];
 const shown = new Set();
 const onShow = {};
 
@@ -20,6 +21,7 @@ export function go(tab) {
 export function whenShown(tab, fn) { (onShow[tab] = onShow[tab] || []).push(fn); }
 
 export function show() {
+  if (location.hash === '#install') return location.replace('#build/install');       // (its hashchange comes back here)
   const t = current();
   document.querySelectorAll('.tabs [data-tab]').forEach(a => { a.setAttribute('aria-selected', String(a.dataset.tab === t)); a.hidden = !tabShown(a.dataset.tab); });
   document.querySelectorAll('#views > .view').forEach(v => { v.hidden = v.dataset.tab !== t; });

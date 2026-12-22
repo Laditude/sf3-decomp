@@ -18,7 +18,7 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path[:0] = [HERE, os.path.join(ROOT, 'emu')]
 import hybrid                                              # noqa: E402
 from paths import WORK                                     # noqa: E402
-from bprep_build import pinned_1st                         # noqa: E402  (the same check of the image's 1ST pins)
+from bprep_build import pinned_1st, calls_compiled         # noqa: E402  (the same check of the image's 1ST pins)
 
 NAME = '_CART.BIN'
 OUT = os.path.join(WORK, 'decomp_build', 'S3', 'cart')
@@ -64,6 +64,7 @@ def build(out, mods=None, spells=None, spell_pics=None):
                                          os.path.join(INC, 'weather.h'))            # (snow7, 17 Dec 2026: wx_set's random number)
                     for a in re.findall(r'FN1ST\((0x[0-9A-Fa-f]+)\)', open(f, encoding='utf-8').read())})
     pins = pinned_1st(mods) if mods else None
+    if pins is not None: calls = calls_compiled(SRC, list(hybrid.CFLAGS), calls, INC)   # (18 Dec 2026) only the calls this compile keeps
     if pins is not None:
         lost = [a for a in calls if a not in pins]
         if lost: sys.exit('the code block calls 1ST functions the image\'s 1ST doesn\'t keep at their address: '

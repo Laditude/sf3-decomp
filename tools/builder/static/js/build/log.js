@@ -5,7 +5,7 @@ import { store } from '../store.js';
 import { api } from '../api.js';
 import { playButtons } from '../pages/testplay.js';
 import { t } from '../wording.js';
-import { isPC } from '../platform.js';
+import { isPC, sectionShown } from '../platform.js';
 
 let lines = [], jobId = null, timer = null;
 
@@ -27,7 +27,7 @@ export function mountLog(pane) {
   } });
   body.classList.toggle('hide-out', !raw.checked);
   const playBox = h('div', { class: 'log-play', hidden: true });
-  pane.append(h('div', { class: 'log-head' }, h('h4', null, t('ui.common.build_log')), status, h('span', { class: 'spacer' }),
+  pane.append(h('div', { class: 'log-head' }, h('h4', { 'data-t': 'ui.common.build_log' }, t('ui.common.build_log')), status, h('span', { class: 'spacer' }),
     h('label', { class: 'check small', title: t('ui.log.the_build_tools_own_messages_for') }, raw, t('ui.log.tool_output')),
     stop, open, copy, fold), playBox, body);
 
@@ -45,8 +45,9 @@ export function mountLog(pane) {
     stop.hidden = !(j && j.status === 'running');
     open.hidden = !(j && j.status === 'done' && j.result && (j.result.image || j.result.folder));
     const img = j && j.status === 'done' && j.result && j.result.image;
-    if (img && !isPC() && playBox.dataset.image !== img) { playBox.dataset.image = img; clear(playBox, playButtons(img)); }
-    playBox.hidden = !img || isPC();                 // PC: no emulator play buttons
+    const playable = img && !isPC() && sectionShown('play');       // PC: no emulator play buttons
+    if (playable && playBox.dataset.image !== img) { playBox.dataset.image = img; clear(playBox, playButtons(img)); }
+    playBox.hidden = !playable;
     if (!img) delete playBox.dataset.image;
     if (!j) {
       status.textContent = '';

@@ -7,17 +7,28 @@ const token = () => { const m = document.querySelector('meta[name="sf3-token"]')
 // the store's hook: any /api/pc/ answer that carries pcapp's state ({installed: bool, ...}) updates platforms.pc (Next on a PC card follows it)
 let pcStateHook = null;
 export const setPcStateHook = fn => { pcStateHook = fn; };
+let waiting = 0, lastAnswer = 0;      // the requests not answered yet, and when the last one was
 async function call(method, path, body) {
-  const r = await fetch(path, {
-    method,
-    headers: method === 'POST' ? { 'Content-Type': 'application/json', 'X-SF3-Token': token() } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  let data = null;
-  try { data = await r.json(); } catch (e) { /* empty */ }
+  let r, data = null;
+  waiting++;
+  try {
+    r = await fetch(path, {
+      method,
+      headers: method === 'POST' ? { 'Content-Type': 'application/json', 'X-SF3-Token': token() } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    try { data = await r.json(); } catch (e) { /* empty */ }
+  } finally { waiting--; lastAnswer = Date.now(); }
   if (data && typeof data.installed === 'boolean' && path.startsWith('/api/pc/') && pcStateHook) pcStateHook(data);       // pcapp answered with its state
   if (!r.ok) throw new Error((data && data.error) || t('ui.app.the_builder_answered_status', { status: r.status }));
   return data;
+}
+
+// (19 Dec 2026) resolves when every request is answered and nothing more was asked for QUIET ms, or after MOST ms: the page as it stays.
+// An answer often asks for more (the PC's state: its profile's choice, then that choice's plan), which no single promise covers
+export async function settled(quiet = 250, most = 30000) {
+  const start = Date.now();
+  while (Date.now() - start < most && (waiting || Date.now() - lastAnswer < quiet)) await new Promise(done => setTimeout(done, 50));
 }
 
 export const get = path => call('GET', path);
