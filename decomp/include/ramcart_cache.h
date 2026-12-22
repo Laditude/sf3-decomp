@@ -155,7 +155,14 @@ static inline __attribute__((always_inline)) void rc_lookup(u32 id, u32 to, u32 
                     MEM32(v) = 0;
                 else
                     MEM32(v + 8) -= n;
-            }
+            } else if (MEM32(v + 4) >= MEM32(RC_DIR + id * 12 + 4))
+                /* (22 Dec 2026, wfw1: wfw1_drv_wc's fault) a stream to the file's end ends at the file's end (the directory's
+                 * second word: its bytes; the position is whole sectors), as the file system's own does (its slot's sectors
+                 * left reach 0): until this date it stayed, and the file's next read was taken as the stream's at a position
+                 * past the end (X007's read of X012 back after the battle preparation overlay, s1st_load_file(0x1CE): at
+                 * 0xC000, X012's tail left as the overlay, its deployment then ran the overlay's code: the address error in
+                 * x003_elem_remove at S2's battle 47). Now that read opens the file again (rc_find at its own offset) */
+                MEM32(v) = 0;
             return;
         }
         *rcm = 1;
@@ -193,6 +200,13 @@ static inline __attribute__((always_inline)) void rc_store(u32 rec)
     u32 id = MEM32(rec), to = MEM32(rec + 4), len = MEM32(rec + 12), n = (len + 3) & ~3u, wp = RC_W(4), d, i, j, e, slot;
     u32 req = MEM32(rec + 28) == 2 ? 0x01000000u : len;
     if (!len || len > RC_MAXLEN)
+        return;
+    /* (22 Dec 2026, 19:08, wfw1: wfw1_p15_wc2's cache, entry 50) a read INTO GFS's directory table is not kept. The key is taken
+     * from that table here, when the read has ended, and a bank switch's read of the next bank's table (banks.c bank_load_block:
+     * the bank file, by the root's entry put at its id for the read, into BANK_DIR_NOW) has just replaced it: _BANK2.BIN's table
+     * (0x1800, 18,324 bytes) was kept under bank 2's entry for that id, S2's X033 (FAD 0x1C81D), and would be served for a read of
+     * X033 at that offset and size. The table read's own lookup (the root's entry) never found it */
+    if ((to & 0x0FFFFFFF) < (RC_DIR & 0x0FFFFFFF) + (RC_DIRN + 1) * 12 && (to & 0x0FFFFFFF) + len > (RC_DIR & 0x0FFFFFFF))
         return;
     if (wp + n > RC_END)
         wp = RC_DATA;
