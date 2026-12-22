@@ -229,6 +229,12 @@ s32 f_0605E714(void);
 #define DM_COMPLETE_ANY  ((s32 (*)())0x06088138)  /* X032 export 26: complete saves of scenarios 1-3 */
 #define DM_CARRY         ((s32 (*)())0x0602A180)  /* X002 export 32: an earlier scenario's save carried over */
 #define DM_SAVE_BUF      0x06097C54                /* X032's word: the save buffer (x032.c SAVE_BUF) */
+#define DM_FILE_READ     ((s32 (*)())0x060880F0)  /* X032 export 20: a file read into the save buffer, its device and name kept in
+                                                   * the system bytes (x032.c x032_load) */
+#define DM_SYS           (*(u8 *volatile *)0x0602A060)  /* X002 data slot 8: the system bytes (+0 a file's name, +12 its device or
+                                                   * the save slot, 99 none: x032.c SYS_BYTES) */
+#define DM_SU_CARRY      ((s32 (*)())0x060C37C8)  /* X039's su_carry (save_unified.h SU_AT_CARRY): X032's carry of a file, mode 9
+                                                   * (x032.c x002_carry) */
 #if OPT_CAMPAIGN_SELECT
 /* (28 Nov 2026, DECISIONS round 52: the one Gabriel's room of the all-in-one Definitive.) The room is this one, S3's, for every
  * campaign: S1's wake-up lines before the menu, then Begin opens the Campaign select (campsel.c) and the chosen campaign's own
@@ -273,19 +279,26 @@ s32 f_0605E714(void);
  * previous adventure?", yes / no; yes: S3's new game and X032's file menu mode 9, every complete record listed, the one
  * picked carried in). It replaces the per-campaign checks after the campaign was chosen (28 Nov 2026, round 52: Scenario 2
  * offered a complete Scenario 1 record, Scenario 3 a complete Scenario 1 or 2 record). This helper does the rest:
- *  lines 0: the record picked, by the scenario digit of its version word 0xF3n0 + k (X032's save buffer, the word at 0x06097C54,
- *    still holds the file): a Scenario 2 record goes on as Scenario 3's import in S3's own room (the new game and the carry
+ *  lines 0: the record picked, by the scenario digit of its version word 0xF3n0 + k in X032's save buffer (the word at
+ *    0x06097C54; a unified file read into it again first, dfx2 below): a Scenario 2 record goes on as Scenario 3's import in
+ *    S3's own room (the new game and the carry
  *    with S3's word as done; S3's carry walk f_06060584 and game state +0x102 3 here; the room then says S3's lines): 2. A
  *    Scenario 1 record goes on as Scenario 2's import in S2's own room: the choice byte Scenario 2's (the room then runs the new
  *    game again, its scene the bank portal's, x002.c; S2's version word 0xF321; then lines 2): 1. Any other (a complete
  *    Scenario 3 record: its restart in Scenario 1 is not built): 0, the room asks again
  *  lines 1: S2's nine lines after a carried record
- *  lines 2: the record carried again from the save buffer with S2's word (as X032's mode 9 does: x002_carry_over's S3-only
- *    flags then stay out), then S2's walk (S2's X1DREAM f_0605F84C) and CAMPSEL_IMPORT set for bank_new_game: item k's count
+ *  lines 2: the record carried again from the save buffer with S2's word, as X032's mode 9 carries it (su_carry with the
+ *    unified save: a unified file's layout and unity; x002_carry_over's S3-only flags then stay out), then S2's walk (S2's
+ *    X1DREAM f_0605F84C) and CAMPSEL_IMPORT set for bank_new_game: item k's count
  *    (depot + deals bytes from the record) goes by the carry table {item, flag, limit} into flags (0x0602A108 for a limit
  *    under 16, else 0x0602A0CC), what is not carried is sold at 4/3 of its price into the gold, which goes to the flag bytes
  *    0x6C0-0x6D8 for S2's start; then 500 gold and S1's flags 0x600-0x67E cleared. The table is S3's kind 1 table (0x06061D94 +
- *    0x26: its 60 rows equal S2's at 0x06060F34 on both discs, checked 28 Nov 2026). Debug printing left out */
+ *    0x26: its 60 rows equal S2's at 0x06060F34 on both discs, checked 28 Nov 2026). Debug printing left out.
+ * (dfx2, 22 Dec 2026: D4 and D5) The carry of a unified file (su_carry) ends with su_rebuild, which loads X033's bytes over
+ * the save buffer's first 17,638 bytes for the class rows: the word read there was X033's 0x00090009 (digit 0), so Begin
+ * asked again for every unified COMPLETE file, and a unified Scenario 1 file's second carry would have read X033's bytes.
+ * Lines 0 reads such a file again (X032 export 20, by its slot in the system bytes: x032_load keeps a unified file's device
+ * at +12, an original file's 99, which X002's carry only reads and so stays in the buffer as read) */
 HELPER(0x06060FA4)
 ORIG(0x06060FA4) s32 dream_import(int lines)
 {
@@ -295,8 +308,11 @@ ORIG(0x06060FA4) s32 dream_import(int lines)
     int id, n, found, total, use;
     u16 *item;
     s32 (*fn)();
-    if (lines == 0) {                               /* the record X032's file menu carried in, by its version word (X032's save
-                                                     * buffer still holds it) */
+    if (lines == 0) {                               /* the record X032's file menu carried in, by its version word */
+#if OPT_SAVE_UNIFIED
+        if ((s8)DM_SYS[12] != 99)                   /* (dfx2) a unified file: read again, its carry's su_rebuild wrote over it */
+            DM_FILE_READ((s8)DM_SYS[12], DM_SYS);
+#endif
         id = ((u8 *)MEM32(DM_SAVE_BUF))[11] >> 4;   /* the scenario digit of the version word 0xF3n0 + k (buffer +8) */
         if (id == 2) {                              /* a Scenario 2 record: Scenario 3's import, S3's carry walk */
             DM_E584(DM_GS[0x102]);
@@ -322,7 +338,12 @@ ORIG(0x06060FA4) s32 dream_import(int lines)
         }
         return 0;
     }
+#if OPT_SAVE_UNIFIED
+    DM_SU_CARRY((u8 *)MEM32(DM_SAVE_BUF));          /* lines 2: the record carried again (X032's save buffer, the file as read), with
+                                                     * S2's word, as X032's mode 9 carries it (dfx2: a unified file through su_carry) */
+#else
     DM_CARRY((u8 *)MEM32(DM_SAVE_BUF));             /* lines 2: the record carried again (X032's save buffer), with S2's word */
+#endif
     pa = (u8 *)MEM32(0x0602A390);                   /* read after the record was carried in */
     pb = (u8 *)MEM32(0x0602A39C);
     gold = *(int *)(MEM32(0x0602A054) + 0xc);
