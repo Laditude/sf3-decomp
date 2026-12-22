@@ -722,7 +722,14 @@ ORIG(0x0602B7FC) s32 x002_force_restore(s32 which)
 /* export 67: a unit's portrait id: 0x800 | n is n itself; a character its id + 60 x its class tier; 60 by the current
  * group (1 0xF6, 2 0xF0, 3 0xB4 once past scene 93 (game state +0x18) else 0xD9, others 0); a monster through its
  * map object (+92 low nibble 1; its model, *(+88) + 34) in the table 0x0602D3B0 ({model, portrait, ?}, -1 ended); -1
- * for a negative id or none */
+ * for a negative id or none.
+ * (22 Dec 2026, ptf1: the owner saw Palsis's portrait for Benetram's lines in S1's battle 15) In S1's bank, actor 60 (group
+ * 1's adviser) takes S1's own rule, S1 X002 0x06029BA0, by the battle id (game state +0x18), where S3's engine gives group 1
+ * face 0xF6 (Palsis) whatever the battle: above 90 (S1's 0x79-0x7B) and 2-15 Benetram, S1's face 120 (KAO026, the file
+ * of S3's face 0xB4, KAO060); 23-90 Palsis, S1's face 0xBA (KAO057, S3's 0xF6, KAO121); 1 and 16-22 Dantares, character
+ * 1's own portrait (S1's code goes on with id 1); 0 (the field) Benetram too. The S1 bank's leader faces number those two
+ * files as S1 does (0xB4 -> 120, 0xF6 -> 186), so the picture and the number are S1's. The S2 and PD banks keep S3's
+ * rule: their own X002 give their group the same file (S2 0x0602B614: face 0xB4 = S3's 0xF0, KAO115; the PD's is S3's) */
 __attribute__((optimize("no-tree-switch-conversion")))
 #define LEADER_FACE(f)  (OPT_SCENARIO_BANKS && BANK_LAYER_READY ? bank_leader_face(f) : (f))
 ORIG(0x0602B918) s32 x002_portrait(s32 id)
@@ -734,12 +741,19 @@ ORIG(0x0602B918) s32 x002_portrait(s32 id)
     if (id & 0x800) return id & 0x7FF;
     if (id == 60) {
         k = g[0x102];
-        if (k == 2) return LEADER_FACE(0xF0);
-        if (k > 2) {
-            if (k != 3) return 0;
-            return sc > 93 ? LEADER_FACE(0xB4) : LEADER_FACE(0xD9);
+        if (OPT_SCENARIO_BANKS && k == 1 && BANK_LAYER_READY && BANK_ACTIVE == BANK_S1) {
+            if (sc > 90) return bank_leader_face(0xB4);
+            if (sc > 22) return bank_leader_face(0xF6);
+            if (sc <= 15 && sc != 1) return bank_leader_face(0xB4);
+            id = 1;
+        } else {
+            if (k == 2) return LEADER_FACE(0xF0);
+            if (k > 2) {
+                if (k != 3) return 0;
+                return sc > 93 ? LEADER_FACE(0xB4) : LEADER_FACE(0xD9);
+            }
+            return k == 1 ? LEADER_FACE(0xF6) : 0;
         }
-        return k == 1 ? LEADER_FACE(0xF6) : 0;
     }
     if (id <= 60) {
         if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && (k = bank_actor_face(id)) >= 0) return k;
