@@ -932,10 +932,27 @@ scene: X022). The cut now calls only X022's own end (its export 2, 0x06070018, w
 units' spawn (`x007_unit_appear`) and X007's end of the battle call X007, X005, X003 and 1ST only. The other cuts that arm a
 record (B3's, `sync_rst_take`, `x039_split_alt`) have no cutscene end to drop.
 
-**X011, X012 and X015 not read again at the alternation's switches (T4a):** wfp5's form (X039's `x039_mod_load` and
-`x039_mod_sums`, the sums baked into X039) did not fit (X039 and X002 full with the Synchronology: wfp5_nfith) and is taken out
-(wfp6, the lead's Q4 A). A slimmer form in the layer, X011 and X012 only with their sums in the bank head (Q4 B, Q3 B), is
-built and measured separately below, and kept only if every target fits.
+**X011, X012 and X015 not read again at the alternation's switches (T4a; wfx1 2.5):** an alternation switch reads the battle
+set again (X002 x002_main: the bank changed, `set` -1), but X011, X012 and X015 are the same files in both banks and mostly
+still right in RAM after a battle (wfx1: X011 and X012 0 bytes differ, X015 0-7). X002 queues its six battle set files through
+X039's `x039_mod_load` (`sync_fast.h` MOD_LOAD; X002's cost: the call's address, 4 bytes), which queues each as 1ST's
+`s1st_queue_load` does, except X011, X012 or X015 while both battles are on (W4's done bit 26 on, E1's 59 off) when the bytes
+where it goes, as many as GFS's table gives the file, have the file's Fletcher pair: then the file is not read. The pairs are
+six words in X039 (`x039_mod_sums`, 0x060C693C), placeholders the builder replaces after the image's layout
+(`banks_build.py` `bake_mod_sums`, every copy of X039 on the disc). About 86 KB summed through the cache-through mirror:
+about one frame. Any byte differing: the load as before. The bank files' head is unchanged (no format change for SF3PC's
+installer). In X039 at 0x060C68A8 (148 bytes) and 0x060C693C (28), in the free part after `x039_split_alt`'s room to
+`x039_bc_sort`'s pin (`x039_map.json`); the relinked all-in-one only (OPT_SPLIT_BATTLE), not the PC's.
+- wfp5 built it (c0eb6810, ee75ae74). Its room stop (wfp5_nfith) was measured at 03c109f6, which still had phase 3's 20 bytes
+  in X002; at sync-order-4's 8f234fa2 X002 has 56 bytes spare and X039 382 (wfi1_fith3, ALL with the Synchronology, the
+  owner's plan and the developer options). The lead (22 Dec 2026, revised Q4 step 2 and Q3 A) kept wfp5's form; wfp6 put it
+  back on the W1 fix without X002's test.
+- `bake_mod_sums` (wfp6) also checks that a directory naming its own copy of a file (S1's zone keeps its own X011, X012 and
+  X015) has the root's bytes there: the sums are the root's, so a copy with other bytes of the same size would be skipped
+  wrongly. The build stops on that.
+- The form in the layer that the lead's first Q4 B asked for (X011 and X012 only, the sums in the bank head at +84, the
+  retired stub `bank_cd_stall`'s slot as the entry) was built and measured on its own branch (sync-order-5-t4a, 12eb6da4):
+  its C is 136 bytes, the layer then 15,688 of 15,600 bytes (88 over; a local link with the layer's flags). Not kept.
 
 **Not built in phase 5:**
 - **T7 (COMMON1.SEQ not read again while sound RAM holds it):** 1ST reads a SEQ group only when the group asked for differs

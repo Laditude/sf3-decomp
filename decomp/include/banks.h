@@ -640,6 +640,11 @@ typedef struct {
     u8 after;               /* the transition that fires first: its done + 1; 0 none */
 } BankSyncTransition;
 
+/* (22 Dec 2026, wfp5: T4a, BANK_SYNC; sync_fast.h) the battle modules X039's x039_mod_load may leave out at the alternation's
+ * switches, with their sums (x039.c x039_mod_sums, baked by tools/decomp/banks_build.py bake_mod_sums) */
+#define BANK_MODSUMS        3
+#define BANK_MODSUM_ID0     0x1CD           /* the sums' files: 0x1CD (X011), 0x1CE (X012), 0x1D1 (X015) */
+
 #define BANK_TR_RESUME      0x80
 #define BANK_TR_NEW_GAME    0x40    /* (BANK_SYNC) the target bank's first entry: its new game's start, the campaign kept */
 #define BANK_TR_ANY         0xFFFF  /* (BANK_SYNC) `to`: any move out of `from` */
