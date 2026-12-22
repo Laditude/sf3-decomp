@@ -559,7 +559,7 @@ def main():
     altm, alt_tab, n_alt, alt_by = [None], [], [0], {}
     # (22 Dec 2026, wfp5) --switch-black: per switch the black from its done bit to the picture lit for 30 frames, and the
     # music id's changes (the song's request) until 600 frames after it is lit
-    swm, sw_tab = [None], []
+    swm, sw_tab, swm_cur = [None], [], [None]
 
     def sw_sample():
         m_ = swm[0]
@@ -569,24 +569,38 @@ def main():
         g_ = h.r32(0x0602831C)                               # (T7) the group whose SEQ is loaded: a change is a SEQ read
         if g_ != m_['grp']:
             m_['grps'].append((f, g_ if g_ < 0x80000000 else g_ - 0x100000000)); m_['grp'] = g_
-        if m_['lit_at'] is None:
-            fr0 = getattr(h, 'frame', None)
-            lu = picture_level(fr0, h.pixfmt)[0] if fr0 else -1.0
-            if lu < 0: return
-            if lu < 3.0:
+        fr0 = getattr(h, 'frame', None)
+        lu = picture_level(fr0, h.pixfmt)[0] if fr0 else -1.0
+        if lu < 0: return
+        dk = lu < 3.0
+        runs = m_['runs']
+        if runs and runs[-1][0] == dk: runs[-1][1] += 1
+        else: runs.append([dk, 1])
+        if m_['lit_at'] is None:                             # the first 30 lit frames (a switch with the emblem: the emblem)
+            if dk:
                 m_['dark'] += 1; m_['lit'] = 0
                 if m_['d0'] is None: m_['d0'] = f
             else:
                 m_['lit'] += 1
-            if m_['lit'] >= 30: m_['lit_at'] = f - 29
-            elif f - m_['sw'] > 6000: m_['lit_at'] = -1
-        if m_['lit_at'] is not None and (m_['lit_at'] < 0 or f - m_['lit_at'] >= 600):
-            sw_tab.append(dict(m_)); swm[0] = None
-            say(f'  frame {f}: SWBLACK {m_["name"]}: the done bit at {m_["sw"]}, ' +
-                (f'lit from {m_["lit_at"]} ({m_["lit_at"] - m_["sw"]} frames, {m_["dark"]} black)' if m_['lit_at'] > 0 else
-                 f'NOT lit within 6,000 frames ({m_["dark"]} black)') +
-                '; music ' + (', '.join(f'{v:#x} at {fr_}' for fr_, v in m_['snd']) or 'unchanged') +
-                f'; SEQ group {m_["grp0"]}' + (' -> ' + ', '.join(f'{v} at {fr_}' for fr_, v in m_['grps']) if m_['grps'] else ' kept'))
+                if m_['lit'] >= 30: m_['lit_at'] = f - 29
+        # the window ends with a lit run of 600 frames (the scene shown) or 2,400 frames after the done bit
+        if (not dk and runs[-1][1] >= 600) or f - m_['sw'] >= 2400:
+            sw_close(m_); swm[0] = None
+
+    def sw_close(m_, cut=False):
+        runs, at, blk, long_at = m_['runs'], m_['sw'], 0, None
+        for dk, n in runs:
+            if not dk and n >= 600: long_at = at; break
+            if dk: blk += n
+            at += n
+        m_.update(cut=cut, black_all=blk, long_at=long_at,
+                  runs_s=' '.join(f'{"D" if dk else "L"}{n}' for dk, n in runs[:14]) + (' ...' if len(runs) > 14 else ''))
+        sw_tab.append(m_)                                    # (the object: a switch named after its window closed is named)
+        say(f'  frame {f}: SWBLACK {m_["name"]}{" (cut short by the next switch)" if cut else ""}: the done bit at {m_["sw"]}; '
+            f'first lit {m_["lit_at"]} ({m_["dark"]} black before it); runs {m_["runs_s"]}; black before the scene '
+            f'{blk}, the scene lit from ' + (f'{long_at} ({long_at - m_["sw"]} frames after the done bit)' if long_at else 'not within the window')
+            + '; music ' + (', '.join(f'{v:#x} at {fr_}' for fr_, v in m_['snd']) or 'unchanged')
+            + f'; SEQ group {m_["grp0"]}' + (' -> ' + ', '.join(f'{v} at {fr_}' for fr_, v in m_['grps']) if m_['grps'] else ' kept'))
 
     def alt_on(d):
         return alt_both is not None and alt_both in d and alt_end not in d
@@ -1284,10 +1298,10 @@ def main():
         # a switch: a new done bit
         if len(snap.done) != len(prev.done):
             if a.switch_black:                               # (wfp5) a measure still open is closed as it stands
-                if swm[0] is not None: sw_tab.append(dict(swm[0], cut=True))
+                if swm[0] is not None: sw_close(swm[0], cut=True)
                 g0_ = h.r32(0x0602831C)
-                swm[0] = dict(name='?', sw=f, dark=0, lit=0, d0=None, lit_at=None, snd=[], cur=h.r32(0x06023850), grps=[],
-                              grp=g0_, grp0=g0_ if g0_ < 0x80000000 else g0_ - 0x100000000)
+                swm[0] = swm_cur[0] = dict(name='?', sw=f, dark=0, lit=0, d0=None, lit_at=None, snd=[], cur=h.r32(0x06023850),
+                                           grps=[], grp=g0_, grp0=g0_ if g0_ < 0x80000000 else g0_ - 0x100000000, runs=[])
             k = done
             sw = sws[k] if k < len(sws) else None
             new = [d for d in snap.done if d not in prev.done]
@@ -1326,8 +1340,8 @@ def main():
             left[sw['bank_out']] = before.members(FORCE[sw['bank_out']])
             checks = check_switch(sw, before, after)
             report.append((sw, f, how_sw, checks))
-            if swm[0] is not None and swm[0]['name'] == '?':
-                swm[0]['name'] = ('retry' if sw.get('key') == 'retry' else sw['name'] if sw.get('key') == 'end'
+            if swm_cur[0] is not None and swm_cur[0]['name'] == '?':
+                swm_cur[0]['name'] = ('retry' if sw.get('key') == 'retry' else sw['name'] if sw.get('key') == 'end'
                                   else f'{sw["name"]}#{sw["n"]}' if sw.get('key') == 'alt' else f'switch {k + 1}')
             bad = [x for x in checks if not x[1]]
             nm_ = 'the retry switch' if sw.get('key') == 'retry' else f'the end {sw["name"]}' if sw.get('key') == 'end' \
@@ -1616,17 +1630,20 @@ def main():
             for k_, fs, fr, bk, sc, m_ in firsts:
                 md.write(f'| {k_} | {fs} | {fr} | {bk} | {sc} | {m_:#x} |\n')
         if a.switch_black and (sw_tab or swm[0] is not None):   # (22 Dec 2026, wfp5) every switch's black and song
-            if swm[0] is not None: sw_tab.append(dict(swm[0], cut=True))
-            md.write('\n## Every switch: black and the song (phase 5, --switch-black)\n\n'
-                     '| Switch | Done bit (frame) | First black | Black frames | Lit (frame) | Done bit to lit | Music changes '
-                     '(frame: id) | Last music change - lit | SEQ group (1ST 0x0602831C) |\n|---|---|---|---|---|---|---|---|---|\n')
+            if swm[0] is not None: sw_close(swm[0], cut=True)
+            md.write('\n## Every switch: black and the song (phase 5, --switch-black)\n\nFrom the frame the done bit is seen. Runs: '
+                     'D = frames with the picture black (level under 3), L = lit, in order (a switch with the emblem: its picture '
+                     'is the first L). "The scene lit": the first lit run of 600 frames, within 2,400 frames.\n\n'
+                     '| Switch | Done bit (frame) | Runs | Black before the scene | The scene lit (frame) | Done bit to the scene | '
+                     'Music changes (frame: id) | Last music change - the scene lit | SEQ group (1ST 0x0602831C) |\n'
+                     '|---|---|---|---|---|---|---|---|---|\n')
             for x in sw_tab:
-                lit_ = x['lit_at'] if x['lit_at'] and x['lit_at'] > 0 else None
+                la_ = x['long_at']
                 last_ = x['snd'][-1][0] if x['snd'] else None
-                md.write(f'| {x["name"]}{" (cut short)" if x.get("cut") else ""} | {x["sw"]} | {x["d0"]} | {x["dark"]} | '
-                         f'{lit_ or "not lit"} | {lit_ - x["sw"] if lit_ else "-"} | '
+                md.write(f'| {x["name"]}{" (cut short)" if x.get("cut") else ""} | {x["sw"]} | {x["runs_s"]} | {x["black_all"]} | '
+                         f'{la_ or "-"} | {la_ - x["sw"] if la_ else "-"} | '
                          f'{"; ".join(f"{fr_}: {v:#x}" for fr_, v in x["snd"]) or "-"} | '
-                         f'{last_ - lit_ if lit_ and last_ is not None else "-"} | '
+                         f'{last_ - la_ if la_ and last_ is not None else "-"} | '
                          f'{x["grp0"]}{" -> " + ", ".join(f"{v} ({fr_})" for fr_, v in x["grps"]) if x["grps"] else " kept"} |\n')
         if alt_tab or n_alt[0]:                              # (22 Dec 2026, wfp2) the waterfall's alternation
             byn = {}
