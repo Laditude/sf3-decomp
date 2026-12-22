@@ -382,16 +382,16 @@ def main():
                     'the target, +0x48 the level, +0x4C paused) with its state byte (0x780), player 1\'s level and state byte '
                     '(jingles, Unbroken Music\'s combat songs) with its id (1ST\'s SND_CUR(1), 0x06023854) and the chip\'s master volume (SCSP MVOL): a VOL line at each '
                     'change but the level\'s, and at the level\'s when no fade runs or every 8 levels of a fade')
-    ap.add_argument('--combat-log', action='store_true', help='(22 Dec 2026, 19:1x, wfw1: the lead\'s question on wfw1_p15_wc2\'s '
+    ap.add_argument('--combat-log', action='store_true', help='(22 Dec 2026, 19:06, wfw1: the lead\'s question on wfw1_p15_wc2\'s '
                     'fall) each combat scene in a battle (0x0601621C not 0): the attacker (the word 0x06087E84, a unit id below '
                     '0x200) and every unit record whose HP, MP or status bytes changed from the scene\'s start to its end, with its '
                     'level, maximum HP and MP, base and current attack, defence and agility: a COMBAT line each')
-    ap.add_argument('--rc-log', action='store_true', help='(22 Dec 2026, 19:1x, wfw1: the same question) every read the RAM '
+    ap.add_argument('--rc-log', action='store_true', help='(22 Dec 2026, 19:06, wfw1: the same question) every read the RAM '
                     'cartridge\'s cache serves (a 1ST read record whose +28 names a cache entry, ramcart_cache.h rc_cb_lookup), '
                     'checked when it is first seen: the entry\'s key against the file\'s entry in GFS\'s directory table now, and the '
                     'entry\'s bytes on the cartridge (from a state) against the image\'s track 1 at the key\'s disc address and offset: '
                     'an RCHIT line each, and a count against the cache\'s own hit counter at the end')
-    ap.add_argument('--f0', type=int, default=0, metavar='N', help='(22 Dec 2026, 19:2x, wfw1) the run\'s frame count starts at N: '
+    ap.add_argument('--f0', type=int, default=0, metavar='N', help='(22 Dec 2026, 19:06, wfw1) the run\'s frame count starts at N: '
                     'a --from state an earlier run saved at its frame N, replayed with that run\'s frame-timed steps (each 300th frame ...) '
                     'at the same frames; --frames counts from 0 as before')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
@@ -742,7 +742,7 @@ def main():
                 f'(bank {cb_} scene {scene()[0]}; music id {h.r32(0x06023850):#x})')
             vol_st['last'] = cur; vol_st['lv'] = lv
 
-    # (22 Dec 2026, 19:1x, wfw1) --rc-log: the cache's served reads, each checked against GFS's directory and the disc
+    # (22 Dec 2026, 19:06, wfw1) --rc-log: the cache's served reads, each checked against GFS's directory and the disc
     rc_st = dict(seen={}, hits=0, bad=0, keybad=0, buf=None, tr=None, h0=None, err=None)
 
     def rc_state():
@@ -1652,7 +1652,7 @@ def main():
             say(f'  frame {f}: the action\'s kind written 97 at a combat scene\'s end in bank {snap.bank} battle row {scene()[0]}, '
                 f'{n_alt[0]} alternation switches done (--egress, SYNTHETIC: X007\'s Egress path); the home holds '
                 f'{h.read(SPLIT_HOME, 5)[0]} {h.read(SPLIT_HOME, 5)[4]:#x}')
-        if a.combat_log:                                     # (22 Dec 2026, 19:1x, wfw1) --combat-log
+        if a.combat_log:                                     # (22 Dec 2026, 19:06, wfw1) --combat-log
             if cm_ and not p3['in_cmb']:
                 p3['cmb'] = dict(f=f, att=None, tgt=None, c=h.read(CHARS, 0x40 * 0xB0), m=h.read(MONS + 0xB0 * 0x80, 60 * 0xB0), bank=snap.bank,
                                  row=scene()[0])
@@ -1707,7 +1707,7 @@ def main():
                 f'came back from its record, {n_alt[0]} alternation switches done' if nl_ >= 0 else
                 f'{f - b_start} frames into the battle (no record needed)') + ' (--force-loss, SYNTHETIC)')
         if in_battle and alt_on(snap.done) and p3.get('gold') is None:
-            # (22 Dec 2026, 19:1x, wfw1: wfw1_p15_wc2's fall in play had no gold lines) the leader brought down in play while both
+            # (22 Dec 2026, 19:06, wfw1: wfw1_p15_wc2's fall in play had no gold lines) the leader brought down in play while both
             # battles are on: both forces' gold taken as --force-loss takes it, in the frame the leader's HP is first 0
             ld_ = h.read(gs() + 0x100, 1)[0]
             r_ = h.read(CHARS + 0xB0 * ld_, 0x84)
@@ -1862,7 +1862,7 @@ def main():
         say(f'  frame {f}: {"control" if control else "stuck"} in scene {scene()}: {how}')
         since, still, menu_at = 0, 0, None
     say(f'# the run ended at frame {f}: {done} of {len(sws)} switches; ' + (stop or 'the frame budget'))
-    if a.rc_log:                                         # (22 Dec 2026, 19:1x, wfw1) --rc-log's count
+    if a.rc_log:                                         # (22 Dec 2026, 19:06, wfw1) --rc-log's count
         mv_, at_ = rc_state()
         h1_ = rc_hits(mv_, at_) if mv_ is not None else None
         say(f'# RCHIT: {rc_st["hits"]} reads served from the cache seen and checked: {rc_st["bad"]} with bytes other than the '
