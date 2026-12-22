@@ -38,8 +38,9 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
 from paths import WORK
+import build_paths                  # (tools/; paths.py puts it on the path): this PC's emulator files
 
-READS_CORE = 'P:/sf3-toolchain/beetle-saturn-reads/mednafen_saturn_reads_libretro.dll'
+READS_CORE = build_paths.EMU['reads_core']
 FLAGS = 1 | 2 | 8 | 16 | 32         # master calls and jumps, coverage, reads; slave coverage and reads; DMA reads
 BASE = 0x0605E000
 KINDS = ('x', 'sx', 'r', 'sr', 'dr', 'rc')
@@ -49,7 +50,7 @@ KINDS = ('x', 'sx', 'r', 'sr', 'dr', 'rc')
 # read log: 64 KB read from 0x06070000 by 0x060117AC in sc7_s0194_load)
 COPIERS = [(0x06011740, 0x06011878, '1ST s1st_fb_copy')]
 FLUSH = 120
-PLAY_STATES = ['E:/RetroArch-Win64/states/Beetle Saturn/GS-9203_V1.001.state*',
+PLAY_STATES = [build_paths.EMU['play_states'] + '/GS-9203_V1.001.state*',
                os.path.join(WORK, '..', 'Emulators', 'Retroarch', 'states', 'GS-9203_V1.001.state*')]
 # the files the scope leaves out (10 Nov 2026, the user: the developer-test rows and the files no row loads stay in
 # the build, not inspected): tools/decomp/classify_check.py counts them as "unused area"
@@ -333,7 +334,7 @@ def play_one(path, frames, boot):
 
 
 # ---- the core's check: emulation unchanged --------------------------------------------------------------------------
-OFFICIAL = 'P:/Projects/Modding - SF3 Project/Toolchain/libretro/mednafen_saturn_libretro.dll'
+OFFICIAL = build_paths.EMU['official_core']
 VALIDATE = [  # (image, state, cart): an S1 real-play state (the patch's first check), an S3 field and an S3 battle load
     (os.path.join(WORK, '..', 'SF3Sync', 'Shining Force III (USA).cue'),
      os.path.join(WORK, '..', 'Emulators', 'Retroarch', 'states', 'Shining Force III (USA).state1'), 'Backup Memory'),

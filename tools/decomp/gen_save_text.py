@@ -17,7 +17,7 @@ import save_text                                           # noqa: E402
 OUT = os.path.join(ROOT, 'decomp', 'include', 'save_text.h')
 MAXLEN = 60                                                # characters (a sanity cap; the limit is the pixel width below)
 PX_MAX = 296                                               # the header / label windows are sized to the text at run time (x032_replace_ask): at most this wide
-FONT = os.path.join(os.environ.get('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work'), 'S3', 'X5', 'X5DREAM.BIN')
+FONT = None                                                # (a file of the work folder's S3/X5 copy, if SF3_WORK has one; else the S3 disc's X5DREAM)
 
 
 def px(s):
@@ -25,8 +25,11 @@ def px(s):
     try:
         sys.path.insert(0, os.path.join(ROOT, 'tools', 'text')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
         import rename_names
-        return rename_names.Info(open(FONT, 'rb').read()).width([ord(c) for c in s])
-    except (OSError, ImportError, ValueError):
+        import x5lib
+        f = FONT or os.path.join(x5lib.WORK_ROOT, 'S3', 'X5', 'X5DREAM.BIN')
+        data = open(f, 'rb').read() if os.path.isfile(f) else rename_names._x5dream(x5lib.DISCS['S3'])     # the player's S3 disc (SF3_DISCS) when no copy
+        return rename_names.Info(data).width([ord(c) for c in s])
+    except (OSError, ImportError, ValueError, StopIteration):
         return None
 
 

@@ -363,7 +363,10 @@ def main(argv):
         sys.path.insert(0, os.path.join(HERE, '..', 'text'))
         import x5lib
         args = argv[2:]
-        out = os.environ.get('SF3_TPF_OUT', 'D:/SF3Sync/tmp/tpf1_prove')
+        sys.path.append(os.path.join(HERE, '..'))
+        import build_paths, tempfile
+        out = (os.environ.get('SF3_TPF_OUT') or build_paths.dev_scratch('tpf1_prove')
+               or os.path.join(tempfile.gettempdir(), 'tpf1_prove'))
         if '--out' in args: i = args.index('--out'); out = args[i + 1]; del args[i:i + 2]
         tags = args or ['S1', 'S2', 'S3', 'PD']
         pf = os.environ.get('SF3_PATCH_FOLDER') or (x5lib.PROJECT + 'Translator/SF3Translation/SF3PatchWizardV25.1/Patches')

@@ -20,8 +20,10 @@ from hybrid import TC, CFLAGS as HY_CFLAGS
 
 DEC = os.path.join(ROOT, 'decomp')
 LF = chr(10)
-M68K = r'P:\sf3-toolchain\m68k-elf-14.2.0\bin\m68k-elf-gcc.exe'
-MINGW = r'P:\sf3-toolchain\msys64\mingw64\bin'
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'drv68k'))
+from paths_drv import TOOLBIN, MINGW_BIN
+M68K = os.path.join(TOOLBIN, 'm68k-elf-gcc.exe')
+MINGW = MINGW_BIN
 STRICT = ['-Wall', '-Wextra', '-Warray-bounds=2', '-Wuninitialized', '-Wmaybe-uninitialized', '-Wsign-compare',
           '-Wshift-overflow=2', '-Wnull-dereference', '-Wimplicit-fallthrough', '-Wstringop-overflow', '-O2',
           '-fdiagnostics-plain-output']

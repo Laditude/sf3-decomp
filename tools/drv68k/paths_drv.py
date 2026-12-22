@@ -1,4 +1,9 @@
-"""Where the 68000 toolchain lives (tools/drv68k/build_toolchain.sh installs it there; its programs need MSYS2's
-mingw64 runtime DLLs on the PATH)."""
-TOOLBIN = r'P:\sf3-toolchain\m68k-elf-14.2.0\bin'
-MINGW_BIN = r'P:\sf3-toolchain\msys64\mingw64\bin'
+"""Where the 68000 toolchain is (tools/drv68k/build_toolchain.sh builds it; its programs need the MinGW-w64 runtime DLLs on the
+PATH): tools/build_paths.py, the one place a build's compilers are looked up (SF3_M68K_TOOLCHAIN / SF3_MINGW_BIN, else the
+install's saturn_toolchain folder, else this PC's folders)."""
+import os, sys
+_TOOLS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+if _TOOLS not in sys.path: sys.path.append(_TOOLS)
+import build_paths
+TOOLBIN = build_paths.folder('m68k')
+MINGW_BIN = build_paths.folder('mingw')
