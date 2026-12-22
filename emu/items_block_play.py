@@ -6,7 +6,8 @@ item tweaks/debug/extended-items-test: EXTENDED_ITEMS and EXTENDED_ITEMS_TEST, w
     there (x002_main -> the code block's cart_item_block);
  2. the image's own x002_item_row (X002 export 41, at its relinked address from the image's X002.BIN.map, run from the state's work RAM-H in
     tools/sh2emu.py with the state's cartridge bytes) answers id 5 with S3's row (0x0602D54C + 5 x 24), id 305 with the layer's resident
-    row, ids 318, 400, 511 (and 400 with the high bits 0xC000) with the block's rows (0x227F2000 + 32 + (id - 318) x 24), and the 24 bytes
+    row (an image with the scenario layer: the block's first id 318) or the block's empty row (without it, the Definitive S3: first id 300),
+    ids 318, 400, 511 (and 400 with the high bits 0xC000) with the block's rows (0x227F2000 + 32 + (id - first) x 24), and the 24 bytes
     there are the file's: id 400 = S3's row 83 as the state's X002 holds it.
 The function call runs in the interpreter on the state's memory, not in the game's own play: SYNTHETIC test rows, a SYNTHETIC call.
 
@@ -18,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [HERE, os.path.join(ROOT, 'tools')]
 GS_PTR = 0x0602A054
-BLOCK, FIRST, S3_ROWS, RES_ROWS = 0x227F2000, 318, 0x0602D54C, 0x0602D38C - 18 * 24
+BLOCK, S3_ROWS, RES_ROWS = 0x227F2000, 0x0602D54C, 0x0602D38C - 18 * 24
 lines, checks = [], []
 
 
@@ -57,6 +58,8 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     f = open(a.items, 'rb').read()
+    first = struct.unpack_from('>H', f, 8)[0]
+    row = lambda i: BLOCK + 32 + (i - first) * 24
     m = re.search(r'^0602BC48 -> ([0-9A-F]{8})', open(a.map, encoding='utf-8').read(), re.M)
     fn = int(m.group(1), 16) if m else 0x0602BC48
     say(f'SYNTHETIC: {os.path.basename(a.cue)}; the item block {len(f)} bytes ({f[:4]!r}, first id {struct.unpack_from(">H", f, 8)[0]}, '
@@ -96,14 +99,16 @@ def main():
     c.r[15] = 0x060FF000
     seen = []
     c.read_hook = lambda ad, n, v: seen.append(ad) if 0x02400000 <= ad < 0x02800000 else None
-    want = {5: S3_ROWS + 5 * 24, 305: RES_ROWS + 5 * 24, 318: BLOCK + 32, 400: BLOCK + 32 + 82 * 24, 511: BLOCK + 32 + 193 * 24,
-            400 | 0xC000: BLOCK + 32 + 82 * 24}
+    want = {5: S3_ROWS + 5 * 24, 305: RES_ROWS + 5 * 24 if first == 318 else row(305), 318: row(318), 400: row(400), 511: row(511),
+            400 | 0xC000: row(400)}
     got = {k: c.call(fn, k) for k in want}
     check(got == want, 'x002_item_row: ' + ', '.join(f'{k:#x} -> {v:#010x}' + ('' if v == want[k] else f' (want {want[k]:#010x})') for k, v in got.items()))
     rows = {k: c.read_bytes(got[k], 24) for k in (318, 400, 511)}
-    fr = lambda i: f[32 + (i - FIRST) * 24:32 + (i - FIRST + 1) * 24]
+    fr = lambda i: f[32 + (i - first) * 24:32 + (i - first + 1) * 24]
     s3 = lambda r: ram[S3_ROWS - 0x06000000 + r * 24:S3_ROWS - 0x06000000 + (r + 1) * 24]
     check(all(rows[k] == fr(k) for k in rows), 'the rows read through it are the file\'s (318, 400, 511)')
+    if first == 300:
+        check(c.read_bytes(got[305], 24) == bytes(24), 'without the layer id 305 is the block\'s empty row')
     check(rows[400] == s3(83) and rows[318] == s3(1) and rows[511] == s3(194) and any(rows[400]),
           f'and they are the test copies: id 400 = S3 row 83 of the state\'s X002 ({rows[400][:8].hex()}...), 318 = row 1, 511 = row 194')
     return finish(a)
