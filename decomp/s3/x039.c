@@ -463,10 +463,7 @@ _Static_assert(SYNC_ALT_S1 >> 3 == SYNC_ALT_S2 >> 3, "the alternation's done bit
 #undef sp_flag_clear
 #endif
 
-#if BANK_SYNC
-#include "sync_fast.h"
-#endif
-#if SYNC_T4A_ON
+#if OPT_SPLIT_BATTLE && !defined(PLATFORM_PC)   /* (OPT_SPLIT_BATTLE: the Synchronology only, banks_build.py; sync_fast.h SYNC_T4A_ON) */
 /* (22 Dec 2026, wfp5: T4a, the waterfall's faster switches without the cartridge; sync_fast.h, docs/SYNC_BATTLES.md "Phase 5")
  * X002's battle set load calls this for each of its six files (sync_fast.h MOD_LOAD): the file queued as before (1ST
  * s1st_queue_load), except while both battles of the alternation are on (W4 done, neither won: x039_split_alt's window;
