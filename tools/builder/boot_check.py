@@ -108,7 +108,7 @@ def retroarch_system_dir(folder):
             if sep and k.strip() == 'system_directory': val = v.strip().strip('"').strip()
     except OSError:
         pass
-    if not val or val.lower() == 'default': return os.path.join(folder, 'system')
+    if not val or val.lower() == 'default': return os.path.normpath(os.path.join(folder, 'system'))
     if val.startswith(':'): val = os.path.join(folder, val[1:].lstrip('\\/'))
     val = os.path.expanduser(val)
     return os.path.normpath(val if os.path.isabs(val) else os.path.join(folder, val))
@@ -124,9 +124,9 @@ def player_emulator(settings=None):
     em = settings.get('emulator') or {}
     if em.get('kind') == 'retroarch' and em.get('core'):
         folder = os.path.dirname(em['path']) if em.get('path') else os.path.dirname(os.path.dirname(em['core']))
-        return em['core'], folder
+        return em['core'], os.path.normpath(folder)
     f = testplay.detect_retroarch()
-    return (f['core'], f['folder']) if f.get('found') and f.get('core') else ('', '')
+    return (f['core'], os.path.normpath(f['folder'])) if f.get('found') and f.get('core') else ('', '')
 
 
 def emulator_files(cue, settings=None):
